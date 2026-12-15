@@ -1,0 +1,313 @@
+/*
+ * A monster building's own window (`ui/monsters/BuildingWindow.ts`, owner
+ * 15 Dec 2026): the building's job (Unlock, Hatch, Housing, Juice, Bunker,
+ * Train, Lab, Champion, Freeze) and Upgrade as two tabs. It wears the old
+ * Monsters screen's frame (`.monsters-screen`, monsters.css and hatch.css),
+ * so the Hatch tab keeps its 1160px and its phone sheet.
+ *
+ * The frame fits its tab (the owner's look B, desk mon-panels1): on Upgrade
+ * it shrinks to the building card's size.
+ */
+
+/* ── The two tab plates: centred, a picture and a word ─────────────────── */
+
+.building-window .building-window__tabs {
+  flex: 0 1 auto;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-inline: auto;
+}
+
+/* 48px tall, on or off: the skin's off plate is shallower (42px, 38px on a
+   phone), under the 44px a finger needs (astra round 1). */
+:root[data-skin] .building-window .building-window__tab,
+.building-window .building-window__tab {
+  height: 48px;
+  min-height: 48px;
+  margin-top: 0;
+}
+
+.building-window .building-window__tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  /* 172px, giving way down to 128px where a narrow frame (iPad Split View,
+     a short job's 640px) has less room: the row never slides. */
+  flex: 0 1 172px;
+  width: 172px;
+  min-width: 128px;
+  min-height: 48px;
+}
+
+.building-window .building-window__tab-pic {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.building-window .building-window__tab-word {
+  font-size: var(--text-md);
+}
+
+/* On a computer the plates stand in the true middle of the frame, the "?"
+   at its right end (a flex row shared its auto margins with the "?", so the
+   plates sat left of centre). */
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .building-window > .panel__titlebar {
+    display: grid;
+    /* The plates' track gives way in a narrow frame (the plates shrink to 128px). */
+    grid-template-columns: 1fr minmax(0, auto) 1fr;
+    align-items: center;
+  }
+
+  .building-window > .panel__titlebar > .building-window__tabs {
+    grid-column: 2;
+    margin: 0;
+  }
+
+  .building-window > .panel__titlebar > .guide-help {
+    grid-column: 3;
+    justify-self: end;
+    margin-right: var(--space-5);
+  }
+}
+
+/* ── The Upgrade tab: the building panel, without its own frame ────────── */
+
+.building-window__upgrade {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-3);
+}
+
+.building-window__upgrade[hidden],
+.building-window__job[hidden] {
+  display: none;
+}
+
+:root[data-skin] .building-window .building-panel--hosted,
+.building-window .building-panel--hosted {
+  width: 300px;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-image: none;
+  background: none;
+  box-shadow: none;
+  filter: none;
+}
+
+.building-window .building-panel--hosted > .panel__titlebar {
+  display: none;
+}
+
+.building-window .building-panel--hosted > .panel__body {
+  overflow: visible;
+  max-height: none;
+}
+
+/* ── Short jobs: the frame fits them ───────────────────────────────────── */
+
+/* The Juicer's, the Bunker's and the Chamber's jobs are a few rows: the frame
+   takes their height (its body scrolls past the band, as every middle
+   window's does) and a narrower width, not the tall Monsters frame. */
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .building-window:is([data-tab="juice"], [data-tab="bunker"], [data-tab="freeze"]) {
+    width: min(640px, calc(100vw - 2 * var(--space-4)));
+    --centre-height: max-content;
+    --centre-min-height: 0px;
+    --centre-min-width: 0px;
+  }
+}
+
+/* ── Upgrade: the frame fits the card ──────────────────────────────────── */
+
+/* Narrow there: the two plates share the row, the "?" beside them. */
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .building-window[data-tab="upgrade"] > .panel__titlebar {
+    grid-template-columns: auto auto;
+    justify-content: center;
+    column-gap: var(--space-2);
+  }
+
+  .building-window[data-tab="upgrade"] > .panel__titlebar > .building-window__tabs {
+    grid-column: 1;
+  }
+
+  .building-window[data-tab="upgrade"] > .panel__titlebar > .guide-help {
+    grid-column: 2;
+    margin-right: 0;
+  }
+
+  .building-window[data-tab="upgrade"] .building-window__tab {
+    width: 136px;
+  }
+}
+
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .building-window[data-tab="upgrade"] {
+    width: 400px;
+    --centre-height: max-content;
+    /* Tall enough for the whole card, Details included, on a 720px screen:
+       it reaches over the dock there, as the Hatch tab does (astra round 1). */
+    --centre-min-height: 600px;
+    --centre-min-width: 0px;
+  }
+}
+
+/* The building's picture stands small in its square: shown larger on the
+   plate, as big to the eye as the Upgrade arrow (astra round 1). */
+.building-window .building-window__tab--job .building-window__tab-pic {
+  width: 36px;
+  height: 36px;
+  transform: scale(1.7);
+}
+
+/* The "?" stays in the plates' row at every width. monsters.css lifts it onto
+   the frame beside the name plate in a narrow window (a 1024px iPad, the Upgrade
+   tab, a phone), where the building's long name ("Monster Locker ·
+   Level 4") would run under it. */
+:root[data-skin] .building-window.monsters-screen > .panel__titlebar > .guide-help {
+  position: static;
+  width: 44px;
+  height: 44px;
+}
+
+:root[data-skin] .building-window.monsters-screen[data-tab="upgrade"] > .panel__titlebar > .guide-help {
+  margin: 0;
+}
+
+/* A phone: the name plate holds the building's long name ("Monster Locker ·
+   Level 4"), so the "?" leaves it and stands at the end of the plates' row. */
+@media (max-width: 620px), (max-height: 500px) {
+  :root[data-skin] .building-window.monsters-screen > .panel__titlebar > .guide-help {
+    position: static;
+    order: 2;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin: 0;
+  }
+
+  .building-window.monsters-screen > .panel__titlebar > .building-window__tabs {
+    order: 1;
+    flex: 1 1 0;
+  }
+
+  .building-window .building-window__tab {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+}
+
+/* Classic's build-menu pictures are Flash's, on a white square: let the paper show through. */
+:root[data-skin="flash"] .building-window .building-window__tab--job .building-window__tab-pic {
+  mix-blend-mode: multiply;
+}
+
+/* ── Round 1 (astra): targets, scroll cue, the owner's card ─────────────── */
+
+/* The card's buttons and its Details row are 44px to a finger here. */
+.building-window .building-panel--hosted .btn {
+  min-height: 44px;
+}
+
+.building-window .building-panel--hosted .building-panel__summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* A shadow at the top or foot of the Upgrade tab while there is more to
+   scroll to (the "local" backgrounds cover it at either end). */
+.building-window__upgrade {
+  background:
+    linear-gradient(var(--skin-fill, var(--colour-surface-base)) 30%, transparent) top / 100% 28px no-repeat local,
+    linear-gradient(transparent, var(--skin-fill, var(--colour-surface-base)) 70%) bottom / 100% 28px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgb(0 0 0 / 35%), transparent) top / 100% 12px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgb(0 0 0 / 35%), transparent) bottom / 100% 12px no-repeat scroll;
+}
+
+/* The Hatch tab's card for the building this window belongs to: ringed and
+   numbered as the title names it ("Hatchery 2"). */
+.building-window .building-window__owner {
+  position: relative;
+  outline: 3px solid var(--colour-accent);
+  outline-offset: 2px;
+}
+
+.building-window .building-window__owner[data-bw-number]::after {
+  content: attr(data-bw-number);
+  /* Inside the card's corner: the hatchery row clips anything above it. */
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  z-index: 1;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--colour-accent);
+  color: #1b1206;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* A phone: the sheet takes the whole screen under the name plate, over the
+   resource bar (astra round 1), its edges clear of the notch and home bar. */
+@media (max-width: 620px), (max-height: 500px) {
+  .overlay__layer > .building-window.monsters-screen {
+    top: calc(env(safe-area-inset-top, 0px) + var(--skin-title-lift, 38px) - var(--skin-edge, 24px) + 6px);
+    bottom: 0;
+    left: env(safe-area-inset-left, 0px);
+    right: env(safe-area-inset-right, 0px);
+    width: auto;
+    height: auto;
+    max-height: none;
+    z-index: calc(var(--z-hud) + 2);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* The card takes the sheet's width, its order kept. */
+  :root[data-skin] .building-window .building-panel--hosted,
+  .building-window .building-panel--hosted {
+    width: 100%;
+  }
+}
+
+/* A phone on its side: the card's numbers beside its upgrade, so the running
+   upgrade and all its speed-ups are in sight at once. */
+@media (min-width: 620.02px) and (max-height: 500px) {
+  .building-window .building-panel--hosted > .panel__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    column-gap: var(--space-4);
+    align-items: start;
+  }
+
+  .building-window .building-panel--hosted > .panel__body > * {
+    grid-column: 1;
+    min-width: 0;
+  }
+
+  .building-window .building-panel--hosted > .panel__body > .building-panel__actions {
+    grid-column: 2;
+    grid-row: 1 / span 6;
+  }
+
+  .building-window__upgrade {
+    padding: var(--space-2) var(--space-3);
+  }
+}
+
+/* The Champion tab's view switch when its window offers one view (the
+   Chamber's Freeze tab): the hidden attribute wins over its flex. */
+.building-window .champion-tab__views[hidden] {
+  display: none;
+}

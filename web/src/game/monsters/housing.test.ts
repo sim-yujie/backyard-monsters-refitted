@@ -8,7 +8,6 @@ import {
   housingCapacity,
   housingSummary,
   housingUsed,
-  stalledHatcheries,
 } from "./housing";
 import { housingSummary as headerSummary } from "./housingSummary";
 import { housingSpace, INFERNO_LISTED_MONSTERS, maxTrainingLevel } from "./monsterCatalogue";
@@ -183,28 +182,5 @@ describe("housedRows", () => {
   it("is empty for a yard with no army", () => {
     expect(housedRows(saveOf({}))).toEqual([]);
     expect(housingUsed(saveOf({ monsters: {} }))).toBe(0);
-  });
-});
-
-describe("stalledHatcheries", () => {
-  it("counts the hatcheries at stage 2 holding a finished monster", () => {
-    const save = saveOf({
-      monsters: {
-        h: [
-          ["C1", 0, []],
-          ["C2", 30, []],
-          ["C3", 0, []],
-          ["", 0, []],
-        ],
-        hid: [10, 11, 12, 13],
-        hstage: [2, 1, 2, 2],
-      },
-    });
-    expect(stalledHatcheries(save)).toBe(2);
-  });
-
-  it("is 0 without production state", () => {
-    expect(stalledHatcheries(saveOf({}))).toBe(0);
-    expect(stalledHatcheries(saveOf({ monsters: { housed: { C1: 1 } } }))).toBe(0);
   });
 });

@@ -21,11 +21,11 @@ import { ShinyButton } from "./ShinyButton";
 import { refusalText } from "@/ui/dom";
 
 /**
- * The Monster Bunker's controls, in the Monsters screen's Housing tab
- * (`HousingTab.ts`; owner, 12 Nov 2026; `docs/design/yard-buildings.md`
+ * The Monster Bunker's controls, the bunker's own window's Bunker tab
+ * (`BunkerTab.ts`; owner, 15 Dec 2026; `docs/design/yard-buildings.md`
  * §7.1, decision D11; issue #121).
  *
- * Opened by the bunker's **Open Monster Bunker**. Top to bottom: the space used against
+ * Top to bottom: the space used against
  * the bunker's room; **Put monsters in**, a From housing / Buy switch over one
  * row per monster with a {@link QuantityStepper} (Fill takes as many as are
  * housed and fit), and one **Move to bunker** (putty) or **Buy** (Shiny, two

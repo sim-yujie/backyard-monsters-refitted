@@ -333,11 +333,6 @@
   bottom: 26px;
 }
 
-.yard-dock__right > .yard-dock__button--monsters {
-  right: var(--dock-row);
-  bottom: 30px;
-}
-
 .yard-dock__right > .yard-dock__button--layout {
   right: 40px;
   bottom: 170px;
@@ -1193,11 +1188,6 @@
   .yard-dock__right > .yard-dock__button--attack {
     right: var(--space-4);
     bottom: var(--space-4);
-  }
-
-  .yard-dock__right > .yard-dock__button--monsters {
-    right: 116px;
-    bottom: 18px;
   }
 
   .yard-dock__right > .yard-dock__button--layout {

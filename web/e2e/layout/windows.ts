@@ -6,6 +6,7 @@ import {
   openBrukwarBoard,
   openBrukwarIntro,
   openBaseWindow,
+  openBuildingWindow,
   openChampionAbilities,
   openChampionChamber,
   openChampionStory,
@@ -181,42 +182,60 @@ export const WINDOWS: readonly WindowCase[] = [
     tabs: true,
     open: dock("mail"),
   },
+  // The monster buildings' own windows (owner, 15 Dec 2026: the Monsters
+  // button and its six-tab screen are gone): each building's job first,
+  // Upgrade second (the building panel). The Locker's walks both plates
+  // (Upgrade is the same card in every window), the picked monster's cost
+  // and buttons in sight without scrolling (a phone on its side had them
+  // below the fold, beta 9); the others are checked as they open, on their
+  // job. The HCC's Hatch is the Hatchery's tab; the Cage's and Chamber's
+  // windows are the champion cases below. Kept to these so the check stays
+  // inside its 40 minutes.
+  ...(
+    [
+      ["monster-locker", "Monster Locker: Unlock", 8, false, true, ".locker-detail__action"],
+      ["monster-hatchery", "Hatchery: Hatch", 13, false, false, null],
+      ["monster-housing", "Housing: Housing", 15, false, false, null],
+      ["monster-juicer", "Monster Juicer: Juice", 9, true, false, null],
+      ["monster-bunker", "Monster Bunker: Bunker", 22, true, false, null],
+      ["monster-academy", "Monster Academy: Train", 26, true, false, null],
+      ["monster-lab", "Monster Lab: Lab", 116, true, false, null],
+    ] as const
+  ).map(
+    ([id, label, type, optional, tabs, inSight]): WindowCase => ({
+      id,
+      label,
+      panel: ".building-window",
+      items: null,
+      tabs,
+      allTabs: true,
+      ...(optional ? { optional: true, why: `the yard has no ${label.split(":")[0]}` } : {}),
+      ...(inSight ? { inSight } : {}),
+      open: (page) => openBuildingWindow(page, type),
+    }),
+  ),
   {
-    id: "monsters",
-    label: "Monsters",
-    panel: ".monsters-screen",
-    items: null,
-    tabs: true,
-    // Its six tabs all in sight (768 px iPad upright showed "La" and no
-    // Champion), and on Unlock, Train and Lab the picked monster's cost and
-    // buttons without scrolling (a phone on its side had Research below the
-    // fold). Old-layout fix, beta 9.
-    allTabs: true,
-    inSight: ".locker-detail__action",
-    open: dock("monsters"),
-  },
-  {
-    // The Champion tab's Abilities view (Monster Madness crystals, 27 Nov
-    // 2026): four champion rows and Unlock, the first row's Unlock in sight.
+    // The Champion Cage window's Abilities view (Monster Madness crystals, 27
+    // Nov 2026): four champion rows and Unlock, the first row's Unlock in sight.
     id: "champion-abilities",
     optional: true,
-    why: "the yard has no Champion Cage or Chamber, so no Champion tab",
+    why: "the yard has no Champion Cage",
     label: "Champion abilities",
-    panel: ".monsters-screen",
+    panel: ".building-window",
     items: ".crystal-row",
     tabs: false,
     inSight: ".crystal-abilities__held",
     open: openChampionAbilities,
   },
   {
-    // The Champion tab's Chamber view (owner, 30 Nov 2026): one sideways row
-    // of cards, the first card's Freeze or Thaw (or the empty line) in sight
-    // at every size, a phone on its side too.
+    // The Champion Chamber's Freeze window (owner, 15 Dec 2026; the view of 30
+    // Nov 2026): one sideways row of cards, the first card's Freeze or Thaw
+    // (or the empty line) in sight at every size, a phone on its side too.
     id: "champion-chamber",
     optional: true,
-    why: "the yard has no Champion Chamber, so no Chamber view",
+    why: "the yard has no Champion Chamber",
     label: "Champion chamber",
-    panel: ".monsters-screen",
+    panel: ".building-window",
     items: null,
     tabs: false,
     inSight: ".chamber__empty .champion__note, .chamber-card:first-child .chamber-card__act",
@@ -231,7 +250,7 @@ export const WINDOWS: readonly WindowCase[] = [
     optional: true,
     why: "the yard has no Champion Cage, so no champion to tell of",
     label: "Champion story",
-    panel: ".monsters-screen",
+    panel: ".building-window",
     items: null,
     tabs: false,
     inSight: ".champion__header--hero .champion__about-tabs, .champion__header--hero .champion__story",

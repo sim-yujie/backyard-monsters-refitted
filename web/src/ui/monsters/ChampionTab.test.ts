@@ -33,7 +33,11 @@ const building = (
   ...extra,
 });
 
-const setup = (buildings: BuildingData[], focus: { buildingId?: number } = {}) => {
+const setup = (
+  buildings: BuildingData[],
+  focus: { buildingId?: number } = {},
+  views?: readonly ("cage" | "chamber" | "abilities")[],
+) => {
   const api = {
     state: vi.fn(() => new Promise<YardResponse<null>>(() => undefined)),
   } as unknown as YardApi;
@@ -53,13 +57,18 @@ const setup = (buildings: BuildingData[], focus: { buildingId?: number } = {}) =
     clock: () => T0,
     timers: { set: () => 0, clear: () => undefined },
   });
-  const tab = new ChampionTab({
-    binding: { store, scene: { selectBuilding: vi.fn() }, notices: {} as Notices },
-    showTab: vi.fn(),
-  });
+  const showTab = vi.fn();
+  const tab = new ChampionTab(
+    {
+      binding: { store, scene: { selectBuilding: vi.fn() }, notices: {} as Notices },
+      showTab,
+    },
+    undefined,
+    views ? { views } : {},
+  );
   document.body.replaceChildren(tab.element);
   tab.show(focus);
-  return { tab, element: tab.element };
+  return { tab, element: tab.element, showTab };
 };
 
 afterEach(() => {
@@ -71,11 +80,12 @@ const CAGE = building(2, 114, 1);
 const CHAMBER = building(3, 119, 1);
 
 describe("Champion tab", () => {
-  it("is the main yard's last tab; outposts and the Inferno have none", () => {
-    expect(MONSTERS_TABS.map((tab) => tab.id).at(-1)).toBe("champion");
-    expect(MONSTERS_TABS.find((tab) => tab.id === "champion")!.buildings).toEqual([114, 119]);
-    expect(OUTPOST_MONSTERS_TABS.some((tab) => tab.id === "champion")).toBe(false);
-    expect(INFERNO_MONSTERS_TABS.some((tab) => tab.id === "champion")).toBe(false);
+  it("is the Cage's job, Freeze the Chamber's (owner, 15 Dec 2026); outposts and the Inferno have neither", () => {
+    expect(MONSTERS_TABS.find((tab) => tab.id === "champion")!.buildings).toEqual([114]);
+    expect(MONSTERS_TABS.find((tab) => tab.id === "freeze")!.buildings).toEqual([119]);
+    for (const tabs of [OUTPOST_MONSTERS_TABS, INFERNO_MONSTERS_TABS]) {
+      expect(tabs.some((tab) => tab.id === "champion" || tab.id === "freeze")).toBe(false);
+    }
   });
 
   it("shows the cage's controls, and no Chamber part without a Chamber", () => {
@@ -118,6 +128,22 @@ describe("Champion tab", () => {
     const chamberOnly = setup([HALL, CHAMBER]);
     expect(chamberOnly.element.querySelector<HTMLElement>(".champion-tab__view--cage")!.hidden).toBe(true);
     expect(chamberOnly.element.querySelector<HTMLElement>(".champion-tab__chamber-view")!.hidden).toBe(false);
+  });
+
+  it("as the Cage's window offers Cage and Abilities only, and as the Chamber's Freeze the Chamber alone (owner, 15 Dec 2026)", () => {
+    const cage = setup([HALL, CAGE, CHAMBER], { buildingId: 2 }, ["cage", "abilities"]);
+    const switches = (root: HTMLElement) =>
+      [...root.querySelectorAll<HTMLButtonElement>(".champion-tab__view")].filter((one) => !one.hidden).map((one) => one.className);
+    expect(switches(cage.element)).toEqual([
+      "champion-tab__view champion-tab__view--cage",
+      "champion-tab__view champion-tab__view--abilities",
+    ]);
+    expect(cage.element.querySelector(".champion-tab__chamber .chamber")).toBeNull();
+    const freeze = setup([HALL, CAGE, CHAMBER], { buildingId: 3 }, ["chamber"]);
+    expect(freeze.element.querySelector<HTMLElement>(".champion-tab__views")!.hidden).toBe(true);
+    expect(freeze.element.querySelector<HTMLElement>(".champion-tab__chamber-view")!.hidden).toBe(false);
+    expect(freeze.element.querySelector<HTMLElement>(".champion-tab__cage-view")!.hidden).toBe(true);
+    expect(freeze.element.querySelector(".champion-tab__cage .champion")).toBeNull();
   });
 
   it("destroys its panels with it", () => {

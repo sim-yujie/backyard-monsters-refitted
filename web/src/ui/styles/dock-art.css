@@ -168,26 +168,20 @@
   bottom: var(--dock-edge);
 }
 
-:root .yard-dock.yard-dock--bubbles .yard-dock__right > .yard-dock__button--monsters,
+/* More beside Build, where Monsters stood until it left the dock (owner,
+   15 Dec 2026): the row is one button shorter. */
 :root .yard-dock.yard-dock--bubbles .yard-dock__right > .bubble-menu {
   top: auto;
+  right: var(--dock-row);
   bottom: calc(var(--dock-edge) + (var(--dock-disc-big) - var(--dock-disc)) / 2);
   width: var(--dock-disc);
-}
-
-:root .yard-dock.yard-dock--bubbles .yard-dock__right > .yard-dock__button--monsters {
-  right: var(--dock-row);
-}
-
-:root .yard-dock.yard-dock--bubbles .yard-dock__right > .bubble-menu {
-  right: calc(var(--dock-row) + var(--dock-pitch));
 }
 
 /* A computer: Collect all (an outpost's Kits) ends the bottom row, left of More. */
 :root .yard-dock.yard-dock--bubbles .yard-dock__right > .yard-collect,
 :root .yard-dock.yard-dock--bubbles .yard-dock__right > .yard-dock__button--kits {
   top: auto;
-  right: calc(var(--dock-row) + 2 * var(--dock-pitch));
+  right: calc(var(--dock-row) + var(--dock-pitch));
   bottom: calc(var(--dock-edge) - var(--dock-collect-ring));
   transform: none;
 }
@@ -216,14 +210,9 @@
   }
 }
 
-/* A phone held upright: a square of four under the thumb, More over
-   Monsters and Collect all (or Kits) over Build. */
+/* A phone held upright: three under the thumb, More beside Build and
+   Collect all (or Kits) over Build. */
 @media (max-width: 620px) {
-  :root .yard-dock.yard-dock--bubbles .yard-dock__right > .bubble-menu {
-    right: var(--dock-row);
-    bottom: calc(var(--dock-edge) + (var(--dock-disc-big) + var(--dock-disc)) / 2 + var(--dock-gap));
-  }
-
   :root .yard-dock.yard-dock--bubbles .yard-dock__right > .yard-collect {
     right: calc(var(--dock-edge) - var(--dock-collect-ring));
     bottom: calc(var(--dock-edge) + var(--dock-disc-big) + var(--dock-gap) - var(--dock-collect-ring));

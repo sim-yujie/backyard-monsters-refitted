@@ -572,26 +572,15 @@ describe("BuildingPanel: the Observatory (alliances, beta 7)", () => {
   });
 });
 
-describe("BuildingPanel: the monster buildings", () => {
-  it("opens the Monster Locker's Unlock tab from Open, with the building named", () => {
+describe("BuildingPanel: the monster buildings (owner, 15 Dec 2026)", () => {
+  // Each has its own window now, with this card as its Upgrade tab: no Open button to a Monsters screen.
+  it.each([8, 13, 16, 9, 22, 26, 116, 114, 119])("type %i shows its plain card with no Open button", (type) => {
     const openMonsters = vi.fn();
-    const { element } = setup([HALL, building(2, 8, 2)], 2, { scene: { openMonsters } });
-    const open = buttonNamed(element, "Open")!;
-    expect(open).toBeDefined();
-    open.click();
-    expect(openMonsters).toHaveBeenCalledWith("unlock", { buildingId: 2 });
-  });
-
-  it("opens a Hatchery on Hatch", () => {
-    const openMonsters = vi.fn();
-    const { element } = setup([HALL, building(3, 13, 1)], 3, { scene: { openMonsters } });
-    buttonNamed(element, "Open")!.click();
-    expect(openMonsters).toHaveBeenCalledWith("hatch", { buildingId: 3 });
-  });
-
-  it("offers no Open where the scene has no Monsters screen", () => {
-    const { element } = setup([HALL, building(2, 8, 2)], 2);
+    const { element } = setup([HALL, building(2, type, 1)], 2, { scene: { openMonsters } });
+    expect(element.querySelector(".champion, .chamber, .bunker")).toBeNull();
+    expect(element.querySelector('[role="tablist"]')).toBeNull();
     expect(buttonNamed(element, "Open")).toBeUndefined();
+    expect(openMonsters).not.toHaveBeenCalled();
   });
 });
 
@@ -655,32 +644,6 @@ describe("BuildingPanel: the Wild Monster Baiter (#126, #22, #308)", () => {
     damaged.panel.openBaiter();
     expect(document.querySelector(".baiter")).toBeNull();
     expect(damaged.element.textContent).toContain("Repair the Baiter to run a test attack.");
-  });
-});
-
-describe("BuildingPanel: the buildings whose controls live in the Monsters screen (owner, 12 Nov 2026)", () => {
-  it.each([
-    [114, "Open Champion Cage", "champion"],
-    [119, "Open Champion Chamber", "champion"],
-    [9, "Open Monster Juicer", "housing"],
-    [22, "Open Monster Bunker", "housing"],
-  ] as const)("type %i shows its plain card with %s, which opens the %s tab on it", (type, label, tab) => {
-    const openMonsters = vi.fn();
-    const { element } = setup([HALL, building(2, type, 1)], 2, { scene: { openMonsters } });
-    // The building's own card, not its controls: no champion, bunker or tabs in the panel.
-    expect(element.querySelector(".champion, .chamber, .bunker")).toBeNull();
-    expect(element.querySelector('[role="tablist"]')).toBeNull();
-    expect(element.querySelector<HTMLElement>(".building-panel__actions")!.hidden).toBe(false);
-    const open = buttonNamed(element, label)!;
-    expect(open.textContent).toBe(label);
-    open.click();
-    expect(openMonsters).toHaveBeenCalledWith(tab, { buildingId: 2 });
-  });
-
-  it("offers no Open on one still on its first build", () => {
-    const openMonsters = vi.fn();
-    const { element } = setup([HALL, building(2, 114, 0, { cB: 20 })], 2, { scene: { openMonsters } });
-    expect(buttonNamed(element, "Open Champion Cage")).toBeUndefined();
   });
 });
 

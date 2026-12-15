@@ -22,7 +22,6 @@ import "@/ui/styles/dock-art.css";
 export const DOCK_ART = [
   "map",
   "friends",
-  "monsters",
   "build",
   "more",
   "collect",

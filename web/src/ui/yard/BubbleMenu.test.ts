@@ -329,7 +329,7 @@ describe("YardDock with the bubble menu", () => {
     expect(more).not.toBeNull();
     expect(fan.querySelector('[data-dock="layout"]')).not.toBeNull();
 
-    dock.placeBesideMonsters(button("mail", "1"));
+    dock.placeInRow(button("mail", "1"));
     await settle();
     expect(fan.querySelector('[data-dock="mail"]')).not.toBeNull();
     expect(more.querySelector(".bubble-menu__badge")?.textContent).toBe("1");
