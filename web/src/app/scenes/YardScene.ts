@@ -720,8 +720,8 @@ export class YardScene implements Scene {
   async enter(context: SceneContext): Promise<void> {
     this.context = context;
     this.smooth = this.makeSmoothGuard(context);
-    if (import.meta.env.DEV) {
-      // For film scripts: open a building's pop-up by id, centred on screen.
+    if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
+      // For film scripts and the layout check's own build: open a building's pop-up by id, centred on screen.
       (window as unknown as { __yardSelect?: (id: number) => boolean }).__yardSelect = (id) => {
         const building = this.yard?.buildings.find((one) => one.id === id) ?? null;
         if (!building) return false;
@@ -736,6 +736,9 @@ export class YardScene implements Scene {
       // And to find them: every building's id, type, level and name.
       (window as unknown as { __yardBuildings?: () => unknown[] }).__yardBuildings = () =>
         (this.yard?.buildings ?? []).map(({ id, type, level, name }) => ({ id, type, level, name }));
+      // And to go to another of the player's yards: the Inferno, an outpost.
+      (window as unknown as { __yardOpen?: (target: OwnYardTarget) => void }).__yardOpen = (target) =>
+        this.openOwnYard(target);
     }
     this.viewportWidth = context.width;
     this.viewportHeight = context.height;
@@ -2083,6 +2086,7 @@ export class YardScene implements Scene {
     if (!building) {
       const open = this.panel !== null;
       this.buildingWindow?.close(true);
+      this.renderer.setWindowBuilding(null);
       this.panel?.close();
       this.panel = null;
       if (open) guideBus.emit("panel", { building: null });
@@ -2099,6 +2103,7 @@ export class YardScene implements Scene {
     const job =
       this.binding && !this.planner && building.level > 0 ? jobTabFor(this.binding, building.type) : null;
     this.buildingWindow?.close(true);
+    this.renderer.setWindowBuilding(null);
 
     if (centredLayout()) closeCentreWindow();
     else this.buildMenu?.close();
@@ -2113,6 +2118,7 @@ export class YardScene implements Scene {
         onClose: () => {
           this.panel = null;
           this.buildingWindow?.close(true);
+          this.renderer.setWindowBuilding(null);
           this.selected = null;
           this.renderer.setSelected(null);
           guideBus.emit("panel", { building: null });
@@ -2146,6 +2152,7 @@ export class YardScene implements Scene {
       this.buildingWindow.upgradeSlot.append(this.panel.element);
       this.panel.show(building);
       this.buildingWindow.open(building, job, focus);
+      this.renderer.setWindowBuilding(building.id);
       guideBus.emit("panel", { building: { id: building.id, type: building.type } });
       return;
     }

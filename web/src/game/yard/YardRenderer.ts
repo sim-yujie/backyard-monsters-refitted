@@ -1320,6 +1320,16 @@ export class YardRenderer {
   }
 
   /**
+   * The building whose own window is open (a monster building's, owner 15 Dec
+   * 2026), or null: its progress bar steps aside, the window showing the
+   * same countdown.
+   */
+  setWindowBuilding(id: number | null): void {
+    this.jobBars.hide(id);
+    this.chromeDirty = true;
+  }
+
+  /**
    * Numbers the hatcheries and outlines the chosen one while the Hatch tab is
    * open (#268), or clears them when passed null; see `YardHatchMarks`.
    */

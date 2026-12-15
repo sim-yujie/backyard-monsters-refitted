@@ -210,6 +210,8 @@ export class YardJobBars {
   /** The whole second last drawn, so a frame inside the same second costs nothing. */
   private drawnSecond = Number.NaN;
   private zoom = 1;
+  /** The building whose own window is open: its bar would peek over the window's name plate. */
+  private hiddenId: number | null = null;
 
   constructor(private readonly anchorOf: JobBarAnchor) {
     this.root.eventMode = "none";
@@ -251,11 +253,22 @@ export class YardJobBars {
     this.reposition();
   }
 
+  /**
+   * Leaves out one building's bar and helper badge, or none when passed null:
+   * a monster building's own window shows the same countdown, and the bar
+   * over the building peeked out above the window's name plate (astra, 15 Dec 2026).
+   */
+  hide(id: number | null): void {
+    if (this.hiddenId === id) return;
+    this.hiddenId = id;
+    this.reposition();
+  }
+
   /** Puts every bar back over its building: after a planner move or a drawer change. */
   reposition(): void {
     for (const [id, bar] of this.bars) {
       const anchor = this.anchorOf(id);
-      bar.root.visible = anchor !== null && !bar.done;
+      bar.root.visible = anchor !== null && !bar.done && id !== this.hiddenId;
       if (anchor) bar.root.position.set(anchor.x, anchor.y - BAR_GAP);
     }
     const scale = jobBarScale(this.zoom);
@@ -263,7 +276,8 @@ export class YardJobBars {
       const anchor = this.anchorOf(id);
       const bar = this.bars.get(id);
       const onBar = bar !== undefined && bar.root.visible;
-      helper.root.visible = anchor !== null && !helper.done && (onBar || bar === undefined);
+      helper.root.visible =
+        anchor !== null && !helper.done && id !== this.hiddenId && (onBar || bar === undefined);
       if (!anchor) continue;
       if (onBar) {
         helper.root.position.set(

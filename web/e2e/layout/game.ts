@@ -911,59 +911,66 @@ export const openMoveTray = async (page: Page, state: "in" | "out"): Promise<boo
 };
 
 /**
- * The Champion tab's Abilities view (Monster Madness crystals, 27 Nov 2026):
- * Monsters, then Champion, then Abilities. False without a Champion tab.
+ * A monster building's own window (owner, 15 Dec 2026: the Monsters button
+ * and its screen are gone): the first built building of `type`, opened on
+ * its job tab through the build's `__yardBuildings` and `__yardSelect`
+ * (YardScene, installed in the layout check's build). False when the yard
+ * has none.
  */
-export const openChampionAbilities = async (page: Page): Promise<boolean> => {
-  if (!(await pressDock(page, "monsters"))) return false;
-  const tab = page.locator(".monsters-screen").getByRole("tab", { name: "Champion" });
-  const shown = await tab
+export const openBuildingWindow = async (page: Page, type: number): Promise<boolean> => {
+  const opened = await page.evaluate((wanted) => {
+    const hooks = globalThis as Record<string, unknown>;
+    const list = hooks["__yardBuildings"];
+    const select = hooks["__yardSelect"];
+    if (typeof list !== "function" || typeof select !== "function") return false;
+    const found = (list() as { id: number; type: number; level: number }[])
+      .filter((one) => one.type === wanted && one.level > 0)
+      .sort((a, b) => a.id - b.id)[0];
+    return found ? select(found.id) === true : false;
+  }, type);
+  if (!opened) return false;
+  return page
+    .locator(".overlay__layer .building-window")
+    .first()
     .waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT })
     .then(() => true)
     .catch(() => false);
-  if (!shown) return false;
-  await tab.click();
-  const abilities = page.locator(".champion-tab__view--abilities");
+};
+
+const CHAMPION_CAGE = 114;
+const CHAMPION_CHAMBER = 119;
+
+/**
+ * The Champion Cage window's Abilities view (Monster Madness crystals, 27 Nov
+ * 2026). False without a Champion Cage.
+ */
+export const openChampionAbilities = async (page: Page): Promise<boolean> => {
+  if (!(await openBuildingWindow(page, CHAMPION_CAGE))) return false;
+  const abilities = page.locator(".building-window .champion-tab__view--abilities");
   if (!(await abilities.isVisible())) return false;
   await abilities.click();
   return true;
 };
 
-/** The Champion tab's Chamber view (owner, 30 Nov 2026): the row of champions on ice, or its empty line. */
+/** The Champion Chamber's window, its Freeze tab (owner, 15 Dec 2026): the row of champions on ice, or its empty line. */
 export const openChampionChamber = async (page: Page): Promise<boolean> => {
-  if (!(await pressDock(page, "monsters"))) return false;
-  const tab = page.locator(".monsters-screen").getByRole("tab", { name: "Champion" });
-  const shown = await tab
+  if (!(await openBuildingWindow(page, CHAMPION_CHAMBER))) return false;
+  return page
+    .locator(".building-window .champion-tab__chamber-view")
     .waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT })
     .then(() => true)
     .catch(() => false);
-  if (!shown) return false;
-  await tab.click();
-  const chamber = page.locator(".champion-tab__view--chamber");
-  if (!(await chamber.isVisible())) return false;
-  await chamber.click();
-  return true;
 };
 
 /**
- * The Champion Cage's Story (owner, 13 Dec 2026, beta 12): Monsters, then
- * Champion, then Cage, then the champion's Story switch. The sandbox yard's
- * cage is empty, so the first champion on offer is raised first (raising is
- * free; the account keeps it for the rest of the run). False without a
- * Champion tab or a cage.
+ * The Champion Cage's Story (owner, 13 Dec 2026, beta 12): the Cage's window,
+ * then the champion's Story switch. The sandbox yard's cage is empty, so the
+ * first champion on offer is raised first (raising is free; the account keeps
+ * it for the rest of the run). False without a cage.
  */
 export const openChampionStory = async (page: Page): Promise<boolean> => {
-  if (!(await pressDock(page, "monsters"))) return false;
-  const tab = page.locator(".monsters-screen").getByRole("tab", { name: "Champion" });
-  const shown = await tab
-    .waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT })
-    .then(() => true)
-    .catch(() => false);
-  if (!shown) return false;
-  await tab.click();
-  const cageView = page.locator(".champion-tab__view--cage");
-  if (await cageView.isVisible()) await cageView.click();
-  const cage = page.locator(".monsters-screen .champion-tab__cage");
+  if (!(await openBuildingWindow(page, CHAMPION_CAGE))) return false;
+  const cage = page.locator(".building-window .champion-tab__cage");
   const story = cage.locator('.champion__header--hero [data-about="story"]');
   if (!(await story.isVisible())) {
     const raise = cage.locator(".champion-card__raise").first();

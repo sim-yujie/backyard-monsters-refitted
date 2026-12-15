@@ -170,6 +170,21 @@ describe("YardJobBars", () => {
     expect([...bars.barIds].sort()).toEqual([2, 3, 5]);
   });
 
+  it("leaves out the bar of the building whose own window is open, and brings it back (15 Dec 2026)", () => {
+    const bars = new YardJobBars(anchor);
+    bars.setClock(() => SAVED);
+    bars.show(yardOf(mixed()));
+    bars.hide(2);
+    expect(bars.ids).not.toContain(2);
+    expect(bars.ids).toContain(3);
+    // A redraw keeps it out; its countdown badge stays hidden too (#230).
+    bars.reposition();
+    expect(bars.ids).not.toContain(2);
+    expect(bars.barIds.has(2)).toBe(true);
+    bars.hide(null);
+    expect(bars.ids).toContain(2);
+  });
+
   it("sits a fixed gap above its anchor, whatever the building (#230)", () => {
     const bars = new YardJobBars(anchor);
     bars.setClock(() => SAVED);
