@@ -411,7 +411,8 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".shielded-outposts-dialog",
     items: ".shielded-outposts-dialog__row",
     tabs: false,
-    inSight: ".shielded-outposts-dialog__row, .shielded-outposts-dialog [data-use-shielded]",
+    // On a phone on its side the rows scroll in their own box; both buttons stay in sight.
+    inSight: ".shielded-outposts-dialog [data-use-shielded]",
     open: (page) => openSmartMove(page, "shielded-warning"),
   },
   {

@@ -129,6 +129,52 @@
   }
 }
 
+/* A short, wide screen (an iPad on its side, a zoomed page, a phone on its
+   side): the shielded outposts' line shares the name's row, and smart
+   moving's note goes under both, so the monsters keep the height (layout
+   check: 120 px of the list). Where the row is too narrow it wraps as before. */
+@media (max-height: 620px) and (min-width: 621px) {
+  .attack-window > .panel__head:has(> .attack-window__shields) {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 2px var(--space-4);
+  }
+
+  .attack-window > .panel__head:has(> .attack-window__shields) > .smart-move-note {
+    margin-top: 0;
+  }
+
+  .attack-window > .panel__head:has(> .attack-window__shields) > .attack-window__target {
+    flex: 0 1 auto;
+  }
+
+  .attack-window > .panel__head:has(> .attack-window__shields) > .attack-window__shields {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+  }
+
+  .attack-window > .panel__head:has(> .attack-window__shields) > :not(.attack-window__target, .attack-window__shields) {
+    flex: 1 0 100%;
+    order: 1;
+  }
+}
+
+/* A phone on its side: the line's words a size down, so it fits beside the
+   name, and with smart moving's note too that note's rows scroll in a lower
+   box, so the monsters keep their rows (layout check). */
+@media (max-height: 480px) and (min-width: 600px) {
+  .attack-window__shields {
+    font-size: var(--text-sm);
+  }
+
+  .attack-window > .panel__head:has(> .attack-window__shields) > .smart-move-note > :is(.repeat-prompt__shorts, .repeat-prompt__room) {
+    max-height: 44px;
+  }
+}
+
 /* ── Sections ──────────────────────────────────────────────────────────── */
 
 .attack-window__section {
