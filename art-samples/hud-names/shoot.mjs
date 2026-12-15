@@ -50,6 +50,18 @@ for (const screen of SCREENS) {
         } else break;
       }
       await page.waitForTimeout(1500);
+      // OUTPOST=1: the next yard in the switcher (an outpost), where the board's button shows too.
+      if (process.env.OUTPOST) {
+        await page.getByRole("button", { name: "Next yard" }).first().click();
+        await page.waitForTimeout(7000);
+        for (let i = 0; i < 4; i++) {
+          const close = page.locator(".nb [aria-label^='Close'], .window__close, .panel [aria-label^='Close']").first();
+          if (await close.isVisible().catch(() => false)) {
+            await close.click().catch(() => {});
+            await page.waitForTimeout(800);
+          } else break;
+        }
+      }
       const measure = () =>
         page.evaluate(() =>
           [...document.querySelectorAll(".yard-dock__button, .yard-collect, .friends-button, .yard-switcher, .chat-box, .yard-viewtools--rail, .hud__bar, .hud-status, .guide-help, .reset-clock")]

@@ -254,6 +254,11 @@ def sheets(made):
             items.append((n, im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)))
         row = artlib.row(items, gap=16, fsize=14)
         row.save(os.path.join(HERE, "sheets", f"row-{look}.png"))
+        # The owner's 14 alone, the dock's seven over the More fan's seven.
+        mine = dict(items)
+        dock = artlib.row([(n, mine[n]) for n in list(BUTTONS)[:7]], gap=16, fsize=14)
+        fan = artlib.row([(n, mine[n]) for n in list(BUTTONS)[7:]], gap=16, fsize=14)
+        artlib.stack([dock, fan], gap=10).save(os.path.join(HERE, "sheets", f"row14-{look}.png"))
         print("sheet", look, row.size)
 
 
