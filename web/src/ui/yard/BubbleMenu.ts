@@ -1,5 +1,5 @@
 import { tutTarget, TUT_FOLD_ATTRIBUTE, TutTarget } from "@/game/guide/targets";
-import { icon } from "@/ui/icons";
+import { paintDockButton } from "./dockArt";
 import "@/ui/styles/bubble-menu.css";
 import { menuBadgeLabel, menuBadgeText } from "./YardMenu";
 
@@ -246,7 +246,8 @@ export class BubbleMenu {
     this.badge = document.createElement("span");
     this.badge.className = "yard-dock__badge bubble-menu__badge";
     this.badge.hidden = true;
-    disc.append(icon("more", 29), this.badge);
+    paintDockButton(this.button, disc, "more");
+    disc.append(this.badge);
     const label = document.createElement("span");
     label.className = "yard-dock__label";
     label.textContent = "More";
@@ -420,13 +421,19 @@ export class BubbleMenu {
       .map((element) => element.getBoundingClientRect())
       .filter((rect) => rect.width > 0 && rect.height > 0 && rect.top < y)
       .map((rect) => ({ left: rect.left - x, right: rect.right - x, up: y - rect.top }));
-    const word = this.button.querySelector(".yard-dock__label")?.getBoundingClientRect().height ?? 0;
+    // A painted button's word is in its picture: its hidden text takes no room.
+    const label = this.button.querySelector(".yard-dock__label");
+    const word = label && getComputedStyle(label).clipPath === "none" ? label.getBoundingClientRect().height : 0;
+    // The zoom rail on the right edge (a phone on its side) is as good as the screen's edge.
+    const rail = document.querySelector(".yard-viewtools--rail")?.getBoundingClientRect();
+    const edge = rail && rail.width > 0 && rail.left > x ? rail.left : window.innerWidth;
     return {
       up: y - top - FAN_GAP,
       left: x - FAN_GAP,
-      right: window.innerWidth - x - FAN_GAP,
+      right: edge - x - FAN_GAP,
       obstacles,
-      ...(word > 0 ? { label: word } : {}),
+      // No word under a bubble: none to keep clear of the dock below it.
+      label: word,
     };
   }
 

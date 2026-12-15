@@ -2,7 +2,8 @@ import type { Friend } from "@/api/friends";
 import { canHelp } from "@/game/friends/friendText";
 import { friendsStore as sharedStore, type FriendsStore } from "@/game/friends/friendsStore";
 import { formatAmount } from "@/ui/format";
-import { gameIcon, gameIconUrl } from "@/ui/gameIcon";
+import { gameIcon } from "@/ui/gameIcon";
+import { paintDockButton } from "@/ui/yard/dockArt";
 import { make } from "./rows";
 import { FriendsWindow, type FriendsWindowOptions } from "./FriendsWindow";
 import "./friends-button.css";
@@ -132,14 +133,10 @@ export class FriendsButton {
     this.element.setAttribute("aria-expanded", "false");
     const disc = make("span", "yard-dock__disc");
     this.badge.hidden = true;
-    // The painted two monster heads (the profile's Friends icon), as Monsters
-    // beside it wears its painted monster: no line icon (owner, 9 Nov).
-    const picture = make("img", "yard-dock__picture friends-button__picture");
-    picture.src = gameIconUrl("friends", 64);
-    picture.alt = "";
-    picture.decoding = "async";
-    picture.draggable = false;
-    disc.append(picture, this.badge);
+    // The painted two monster heads (the profile's Friends icon) with the
+    // name on the nameplate under them (dockArt.ts, owner 15 Dec 2026).
+    paintDockButton(this.element, disc, "friends");
+    disc.append(this.badge);
     this.element.append(disc, make("span", "yard-dock__label", "Friends"));
     this.element.addEventListener("click", (event) => {
       if (this.window) {
