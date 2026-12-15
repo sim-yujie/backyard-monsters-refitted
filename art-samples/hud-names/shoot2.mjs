@@ -87,7 +87,12 @@ for (const screen of SCREENS) {
         // A friend's yard (Prev / Next beside Map): Friends, then the first Visit.
         await page.locator(".friends-button").first().click();
         await page.waitForTimeout(2500);
-        await page.getByRole("button", { name: /^Visit/ }).first().click();
+        const visit = page.getByRole("button", { name: /^Visit/ }).first();
+        if (!(await visit.isVisible().catch(() => false))) {
+          await page.getByText("agenttester", { exact: true }).first().click();
+          await page.waitForTimeout(2000);
+        }
+        if (await visit.isVisible().catch(() => false)) await visit.click();
         await page.waitForTimeout(9000);
       }
       const measure = () =>

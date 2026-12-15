@@ -35,19 +35,22 @@ SCALE = 3  # output px per phone CSS px
 # The phone's disc sizes (dock-art.css); other screens scale them together. The Notice Board is a
 # normal button now that its word is BOARD.
 DISC_CSS = {"small": 72, "big": 88}
-CAP_CSS = 8.0  # letter (cap) height on the phone, CSS px, the same on every button
+CAP_CSS = 8.5  # letter (cap) height on the phone, CSS px, the same on every button
 WORD_SQUEEZE = 0.74  # Titan One is wide: condensed so MONSTERS / DAYDREAM / DEFENCES fit the band
 TRACK = 0.03  # extra room between letters, in caps
 # How far inside the band the letters (with the Classic outline) must stay: from its top edge, the
-# disc's edge, a rivet, in caps. 8 px letters fit both bands with this; 8.5 px no longer fit Classic's.
+# disc's edge, a rivet, in caps. 8.5 px letters fit both bands with this; 9 px no longer fit Modern's.
 MARGIN = 0.12
 # The arc every word follows, as fractions of the disc: centred on its upright middle line, radius
 # ARC_R, crossing that line ARC_BOTTOM down. The rim's own curve (R 0.5), chosen with a search over
 # radius and height (the gentler arcs of 0.55+ push MONSTERS / DAYDREAM out of the band's ends).
 ARC_R = 0.50
-ARC_BOTTOM = 0.84
-INK = {"modern": (44, 26, 4), "classic": (255, 246, 220)}
-EDGE = {"modern": (255, 226, 140), "classic": (107, 16, 16)}
+ARC_BOTTOM = 0.845
+# Dark letters pressed into the band in both looks, a light edge under them. Classic first had the B
+# sample's cream letters with a dark red outline; astra (round 1) found cream on gold the weakest at
+# 8 px, so Classic is engraved dark brown too (and without the outline the letters can be larger).
+INK = {"modern": (44, 26, 4), "classic": (66, 26, 6)}
+EDGE = {"modern": (255, 226, 140), "classic": (255, 246, 214)}
 
 # name: (word, icon, base, size)
 BUTTONS = {
@@ -193,23 +196,18 @@ def word_masks(text, cap_px, look):
     track = TRACK * cap
     widths = [font.getlength(ch) for ch in text]
     total = sum(widths) + track * (len(text) - 1)
-    stroke = max(1, round(0.13 * cap)) if look == "classic" else 0
     pad = 12 * big
     W, H = round(total + 2 * pad), round(cap * 2 + 2 * pad)
     ink = Image.new("L", (W, H), 0)
-    edge = Image.new("L", (W, H), 0)
-    di, de = ImageDraw.Draw(ink), ImageDraw.Draw(edge)
+    di = ImageDraw.Draw(ink)
     x = pad
     y = pad - cap_top
     for ch, w in zip(text, widths):
-        if look == "classic":
-            de.text((x, y), ch, font=font, fill=255, stroke_width=stroke, stroke_fill=255)
         di.text((x, y), ch, font=font, fill=255)
         x += w + track
-    if look == "modern":
-        # A light edge one px (at the phone's 3x) under the letters: pressed into the metal.
-        edge = ImageChops.offset(ink, 0, round(big * 1.0)).filter(ImageFilter.GaussianBlur(big * 0.4))
-        edge = ImageChops.subtract(edge, ink)
+    # A light edge one px (at the phone's 3x) under the letters: pressed into the band.
+    edge = ImageChops.offset(ink, 0, round(big * 1.0)).filter(ImageFilter.GaussianBlur(big * 0.4))
+    edge = ImageChops.subtract(edge, ink)
     # Condense across, then back to 1x of the output for the warp's sampling (still 4x supersampled below).
     sq = lambda m: m.resize((round(W * WORD_SQUEEZE), H), Image.LANCZOS)  # noqa: E731
     return sq(ink), sq(edge), pad + cap / 2, big
@@ -263,7 +261,7 @@ def word_layer(word, look, side, cy, R):
     ink, edge = bend((ink, edge), mid_y, big, side, cy, R)
     out = Image.new("RGBA", (side, side), (0, 0, 0, 0))
     lit = Image.new("RGBA", (side, side), EDGE[look] + (0,))
-    lit.putalpha(edge.point(lambda v: int(v * 0.55)) if look == "modern" else edge)
+    lit.putalpha(edge.point(lambda v: int(v * 0.55)))
     out.alpha_composite(lit)
     fill = Image.new("RGBA", (side, side), INK[look] + (0,))
     fill.putalpha(ink)
@@ -352,7 +350,6 @@ def sheets(made):
         mine = dict(items)
         parts = [artlib.row([(n, mine[n]) for n in list(BUTTONS)[:7]], gap=16, fsize=14),
                  artlib.row([(n, mine[n]) for n in list(BUTTONS)[7:]], gap=16, fsize=14)]
-        artlib.stack(parts, gap=10).save(os.path.join(HERE, "sheets", f"row14-{look}.png"))
         extra = [n for n in EXTRA if n in mine]
         parts.append(artlib.row([(n, mine[n]) for n in extra], gap=16, fsize=14))
         artlib.stack(parts, gap=10).save(os.path.join(HERE, "sheets", f"rows-all-{look}.png"))

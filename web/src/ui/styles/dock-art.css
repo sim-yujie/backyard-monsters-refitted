@@ -100,6 +100,11 @@
   background-image: var(--dock-art-classic);
 }
 
+/* They stand on Map's line (no signs under the discs now). */
+:root .overlay__layer > .friend-hop {
+  bottom: calc(var(--dock-edge) + (var(--dock-disc-big) - var(--dock-disc)) / 2);
+}
+
 /* ── Collect all: the painted face inside the fill ring, its amount real text ── */
 
 :root .yard-collect--painted .yard-collect__ring {
