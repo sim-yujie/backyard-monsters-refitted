@@ -108,6 +108,7 @@ jobs:
       HEALTH_TEST_DB: bym_ci
       INFERNO_TEST_DB: bym_ci
       LIVE_MAP_TEST_DB: bym_ci
+      MAP_DATA_TEST_DB: bym_ci
       NEIGHBOURS_TEST_DB: bym_ci
       NOTICES_TEST_DB: bym_ci
       NOTIF_TEST_DB: bym_ci
