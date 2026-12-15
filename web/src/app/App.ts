@@ -228,6 +228,8 @@ export class App {
       onLapse: (lapsed) => idle.lapse(lapsed),
       stay: stayProtected,
       account: getAuthToken,
+      // A sign-out in the page stops it; the next sign-in starts it again (15 Dec 2026).
+      signIn: authGeneration,
     });
     this.protection = protection;
     this.stayPrompt = prompt;
@@ -257,6 +259,8 @@ export class App {
         holdBack();
       },
       account: getAuthToken,
+      // A sign-out in the page stops it; the next sign-in starts it again (live bug, 15 Dec 2026).
+      signIn: authGeneration,
     });
     this.botCheck = botCheck;
     this.botCheckCard = card;

@@ -32,6 +32,12 @@ export type BotCheckView =
 /** How long after a failed request the watch asks again. */
 export const RETRY_MS = 15_000;
 
+/**
+ * How long a request may take before the watch gives up on it: one that never
+ * settles must not keep the watch from ever asking again (live bug, 15 Dec 2026).
+ */
+export const REQUEST_TIMEOUT_MS = 20_000;
+
 export interface BotCheckWatchOptions {
   /** Asks the server for the check waiting. */
   readonly fetch: () => Promise<BotCheckAnswer>;
@@ -42,6 +48,11 @@ export interface BotCheckWatchOptions {
   readonly onHide: () => void;
   /** Who is signed in; a new account forgets the old one's check. */
   readonly account?: () => string | null;
+  /**
+   * Which sign-in this is (`authGeneration`): it moves on with every sign-in,
+   * which starts a stopped watch again ({@link BotCheckWatch.stop}).
+   */
+  readonly signIn?: () => number;
   /** Milliseconds; `Date.now` by default. */
   readonly now?: () => number;
 }
@@ -52,12 +63,14 @@ export class BotCheckWatch {
   private readonly onShow: (view: BotCheckView) => void;
   private readonly onHide: () => void;
   private readonly account: () => string | null;
+  private readonly signIn: () => number;
   private readonly now: () => number;
   private pending = false;
   private pendingAccount: string | null = null;
   private view: BotCheckView | null = null;
   private holders = 0;
-  private stopped = false;
+  /** The sign-in the watch was stopped in, or null: a later sign-in starts it again. */
+  private stoppedIn: number | null = null;
   private shown = false;
   /** A request is out: the check's fetch, or a tap. */
   private busy = false;
@@ -69,6 +82,7 @@ export class BotCheckWatch {
     this.onShow = options.onShow;
     this.onHide = options.onHide;
     this.account = options.account ?? (() => null);
+    this.signIn = options.signIn ?? (() => 0);
     this.now = options.now ?? Date.now;
   }
 
@@ -124,17 +138,31 @@ export class BotCheckWatch {
     const view = this.view;
     if (view?.kind !== "challenge" || this.busy) return;
     this.busy = true;
+    const account = this.account();
     try {
-      this.apply(await this.sendAnswer(view.challenge.id, taps), true);
+      const answer = await this.within(this.sendAnswer(view.challenge.id, taps));
+      // Signed out (and maybe in as someone else) while it was on its way.
+      if (this.account() === account) this.apply(answer, true);
     } finally {
       this.busy = false;
     }
   }
 
-  /** For good: the idle disconnect. */
+  /**
+   * Until the next sign-in: the idle disconnect and Daydream (which only a
+   * reload leaves), and every sign-out inside the page (ban, another tab
+   * signed in, the session ran out, maintenance). Signing in again in the same
+   * page starts the watch again (live bug, 15 Dec 2026: a player who switched
+   * accounts in one tab was refused "Solve the picture check first." with no
+   * check ever shown).
+   */
   stop(): void {
-    this.stopped = true;
+    this.stoppedIn = this.signIn();
     this.update();
+  }
+
+  private get stopped(): boolean {
+    return this.stoppedIn !== null && this.stoppedIn === this.signIn();
   }
 
   /** Forgets a check heard for another account; says whether there was one to forget. */
@@ -168,11 +196,15 @@ export class BotCheckWatch {
   private load(): void {
     if (this.busy) return;
     this.busy = true;
-    this.fetchCheck()
+    const account = this.account();
+    this.within(this.fetchCheck())
       .then(
         (answer) => {
           this.busy = false;
-          this.apply(answer, false);
+          // Another account's check (a sign-out and in while it was on its
+          // way) is not this one's: look again for the account signed in now.
+          if (this.account() === account) this.apply(answer, false);
+          else this.update();
         },
         () => {
           this.busy = false;
@@ -180,6 +212,23 @@ export class BotCheckWatch {
         },
       )
       .catch(() => {});
+  }
+
+  /** The request, or a failure after {@link REQUEST_TIMEOUT_MS} if it has not settled by then. */
+  private within<T>(request: Promise<T>): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("The picture check did not answer.")), REQUEST_TIMEOUT_MS);
+      request.then(
+        (value) => {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        (error: unknown) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+      );
+    });
   }
 
   private later(ms: number): void {
@@ -193,6 +242,8 @@ export class BotCheckWatch {
   }
 
   private readonly update = (): void => {
+    // Never another account's check: signed out, or in as someone else.
+    this.forgetOtherAccount();
     const live = this.pending && this.holders > 0 && !this.stopped;
     if (!live) {
       this.clear();
