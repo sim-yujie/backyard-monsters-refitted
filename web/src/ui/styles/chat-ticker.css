@@ -50,6 +50,7 @@
   --tk-mod-badge: linear-gradient(180deg, #4fa1eb 0%, #226ab0 100%);
   --tk-unread: #e23c26;
   --tk-unread-ring: #fff3d6;
+  --tk-other-unread: #f59e0b;
   --tk-composer: #ede0c4;
   --tk-input-bg: #ffffff;
   --tk-input-border: #b89866;
@@ -145,6 +146,8 @@
 :root section.chat-box.chat-box--ticker {
   gap: 0;
   color: var(--tk-text);
+  /* The looks' plates shade light words for dark steel; on parchment that blurs them. */
+  text-shadow: none;
   font-size: 13px;
   line-height: 1.28;
   pointer-events: none;
@@ -180,6 +183,7 @@
   color: var(--tk-text);
   font: inherit;
   font-weight: 400;
+  text-shadow: none;
   text-align: left;
   overflow: hidden;
   cursor: pointer;
@@ -201,14 +205,16 @@
   display: none;
 }
 
-/* Other rooms' new lines: the amber dot, on the bubble. */
+/* Other rooms' new lines: the amber dot, top right by the chevron (the room
+   tabs carry the same dot when open). */
 :root section.chat-box.chat-box--ticker:not(.chat-box--open)[data-unread="true"] .chat-box__tab::after {
   top: 5px;
-  left: 30px;
-  right: auto;
+  right: 6px;
+  left: auto;
   width: 9px;
   height: 9px;
-  border: 1px solid var(--tk-unread-ring);
+  border: 1.5px solid var(--tk-unread-ring);
+  background: var(--tk-other-unread);
   z-index: 1;
 }
 
@@ -216,8 +222,11 @@
 :root section.chat-box.chat-box--ticker .chat-box__mark {
   position: relative;
   flex: none;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   width: 44px;
   background: var(--tk-ticker-left);
   border-right: 1px solid var(--tk-ticker-border);
@@ -226,7 +235,6 @@
 
 :root section.chat-box.chat-box--ticker .chat-box__badge,
 :root section.chat-box.chat-box--ticker .chat-box__ping {
-  position: absolute;
   display: grid;
   place-items: center;
   box-sizing: border-box;
@@ -241,21 +249,23 @@
 }
 
 :root section.chat-box.chat-box--ticker .chat-box__badge {
-  right: 1px;
-  bottom: 2px;
   background: var(--tk-unread);
   color: #ffffff;
 }
 
 :root section.chat-box.chat-box--ticker .chat-box__ping {
-  top: 2px;
-  left: 2px;
+  order: -1;
   background: linear-gradient(180deg, #ffd24d 0%, #f2a518 100%);
   color: #3a1d00;
   font-size: 11px;
 }
 
 :root section.chat-box.chat-box--ticker :is(.chat-box__badge, .chat-box__ping)[hidden] {
+  display: none;
+}
+
+/* With a count or an "@" to show, they take the bubble's place: one mark per row, none on another. */
+:root section.chat-box.chat-box--ticker .chat-box__mark:has(> :is(.chat-box__badge, .chat-box__ping):not([hidden])) > .chat-box__bubble {
   display: none;
 }
 
@@ -431,11 +441,12 @@
 
 /* Room tabs: pills on the bar, the shown room a gold plaque. */
 :root section.chat-box.chat-box--ticker .chat-box__room {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
+  flex: 0 1 auto;
+  display: block;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   min-height: 32px;
   padding: 2px 8px;
   border: 1px solid var(--tk-tab-border);
@@ -460,11 +471,20 @@
   box-shadow: 0 2px 0 rgb(0 0 0 / 30%), inset 0 1px 0 rgb(255 251 222 / 85%);
 }
 
+:root section.chat-box.chat-box--ticker .chat-box__room :is(img, .country-flag) {
+  vertical-align: -3px;
+  margin-right: 3px;
+}
+
+:root section.chat-box.chat-box--ticker .chat-box__room--unread {
+  padding-right: 13px;
+}
+
 :root section.chat-box.chat-box--ticker .chat-box__room--unread::after {
   top: 3px;
   right: 3px;
-  border: 1px solid var(--tk-unread-ring);
-  background: var(--tk-unread);
+  border: 1.5px solid var(--tk-unread-ring);
+  background: var(--tk-other-unread);
 }
 
 /* A picked player's strip: the dock keeps its height, so the room tabs and
@@ -475,6 +495,12 @@
 
 :root section.chat-box.chat-box--ticker.chat-box--open:has(> .chat-box__player:not([hidden])) {
   overflow: hidden;
+}
+
+@media (min-height: 501px) {
+  :root section.chat-box.chat-box--ticker.chat-box--open:has(> .chat-box__player:not([hidden])) > .chat-box__rule:not([hidden]) {
+    display: block;
+  }
 }
 
 /* The bar's two buttons: full screen, and fold (the tab, as a chevron). */
@@ -498,6 +524,11 @@
 
 :root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__full {
   margin-right: 0;
+}
+
+:root section.chat-box.chat-box--ticker :is(.chat-box__full, .chat-box__room),
+:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__tab {
+  position: relative;
 }
 
 :root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__tab > :is(.chat-box__mark, .chat-box__ticker) {
@@ -552,7 +583,10 @@
   border: 1px solid var(--tk-surface-border);
   border-radius: 6px;
   background: var(--tk-surface);
-  box-shadow: inset 0 2px 6px rgb(102 68 28 / 10%);
+  /* A soft shade under the top edge: the line cut there reads as history above. */
+  box-shadow:
+    inset 0 8px 8px -6px rgb(77 36 9 / 24%),
+    inset 0 2px 6px rgb(102 68 28 / 10%);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -602,7 +636,7 @@
 :root section.chat-box.chat-box--ticker .chat-line[data-level]::after {
   content: attr(data-level);
   position: absolute;
-  top: 18px;
+  top: 17px;
   left: 5px;
   box-sizing: border-box;
   min-width: 26px;
@@ -694,12 +728,19 @@
   font-weight: 700;
 }
 
-:root section.chat-box.chat-box--ticker .chat-line__at--me,
-:root section.chat-box.chat-box--ticker .chat-box__tick .chat-line__at--me {
+:root section.chat-box.chat-box--ticker .chat-line__at--me {
   padding: 0 3px;
   border-radius: 4px;
   background: var(--tk-at-me-bg);
   color: var(--tk-at-me-text);
+}
+
+/* In the ticker a cut pill would end square: the player's @name in bold amber instead. */
+:root section.chat-box.chat-box--ticker .chat-box__tick .chat-line__at--me {
+  padding: 0;
+  background: none;
+  color: #8a4a00;
+  font-weight: 800;
 }
 
 :root section.chat-box.chat-box--ticker .chat-line__cut {
@@ -749,6 +790,39 @@
   font-weight: var(--display-weight, 400);
 }
 
+:root section.chat-box.chat-box--ticker .chat-box__player-name::after {
+  content: " \203A";
+  color: var(--tk-muted);
+}
+
+/* The strip's picture buttons: light plates with dark words on the parchment
+   (Modern's steel plates carried white words, unreadable here); Classic's
+   painted cream plates already read well. Every word shows, on a phone too. */
+:root:not([data-skin="flash"]) section.chat-box.chat-box--ticker .chat-box__player .btn:not(.btn--primary, .chat-box__ban) {
+  border: 1px solid var(--tk-surface-border);
+  border-image: none;
+  border-radius: 7px;
+  background: var(--tk-surface);
+  box-shadow: 0 1px 0 rgb(77 36 9 / 22%);
+  color: var(--tk-text);
+  text-shadow: none;
+  filter: none;
+}
+
+:root:not([data-skin="flash"]) section.chat-box.chat-box--ticker .chat-box__player .btn:not(.btn--primary, .chat-box__ban):hover:not(:disabled) {
+  background: #fffdf7;
+  color: var(--tk-text);
+}
+
+:root section.chat-box.chat-box--ticker .chat-box__action--icon .chat-box__action-label {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  font-size: 10px;
+}
+
 :root section.chat-box.chat-box--ticker .chat-box__note {
   color: var(--tk-text);
 }
@@ -790,8 +864,11 @@
   min-width: 72px;
 }
 
-/* A touch screen: the room tabs and the bar's buttons are 36px tall, and
-   the input's words 16px so the phone does not zoom in on them. */
+/* A touch screen: the room tabs and the bar's buttons are 44px to a finger.
+   On a phone they look 36px tall (the lines need the room) and reach 4px
+   past their edges into the bar's padding; on a tablet they are 44px. The
+   input's words are 16px so the phone does not zoom in on them, and every
+   other button in the dock is 44px too. */
 @media (pointer: coarse) {
   :root section.chat-box.chat-box--ticker .chat-box__room {
     min-height: 36px;
@@ -803,9 +880,91 @@
     height: 36px;
   }
 
+  :root section.chat-box.chat-box--ticker :is(.chat-box__room, .chat-box__full)::before,
+  :root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__tab::before {
+    content: "";
+    position: absolute;
+    inset: -4px -2px;
+  }
+
   :root section.chat-box.chat-box--ticker .chat-box__input {
     min-height: 40px;
     font-size: 16px;
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-box__player-close {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    top: 0;
+    right: 0;
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-box__action.chat-box__action--icon {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  :root section.chat-box.chat-box--ticker.chat-box--open button.chat-line__name {
+    padding-block: 5px;
+    margin-block: -5px;
+  }
+}
+
+@media (pointer: coarse) and (min-width: 621px) and (min-height: 501px) {
+  :root section.chat-box.chat-box--ticker .chat-box__room {
+    min-height: 44px;
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-box__full,
+  :root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__tab {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Wider docks (a tablet, a PC, a phone on its side): a picked player's strip
+   is one row, their name and then the four pictures, as tall as the input. */
+@media (min-width: 621px) {
+  :root section.chat-box.chat-box--ticker .chat-box__player {
+    flex-wrap: nowrap;
+    padding: 4px 48px 4px 10px;
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-box__player-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-right: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-box__actions {
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-box__player-close {
+    top: 50%;
+    transform: translateY(-50%);
+  }
+
+  :root section.chat-box.chat-box--ticker.chat-box--open .chat-box__player.chat-box__player--ban {
+    padding-right: 116px;
+  }
+
+  :root[data-skin] section.chat-box.chat-box--ticker .chat-box__player .btn.chat-box__ban {
+    top: 50%;
+    right: 46px;
+    transform: translateY(-50%);
+  }
+
+  /* The level stamp keeps 2px clear of a one-row line's edge. */
+  :root section.chat-box.chat-box--ticker .chat-line {
+    min-height: 31px;
   }
 }
 
@@ -837,6 +996,11 @@
     bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
     width: min(760px, calc(100% - 2 * var(--hud-inset) - 2 * var(--space-2)));
     z-index: calc(var(--z-hud) + 3);
+    /* The game behind dims, so the panel over the dock's buttons reads as chosen. */
+    box-shadow:
+      0 0 0 100vmax rgb(12 8 4 / 42%),
+      0 10px 26px rgb(32 18 6 / 45%),
+      inset 0 0 0 1px var(--tk-rim);
   }
 }
 
@@ -861,6 +1025,26 @@
     left: calc(var(--hud-inset) + var(--space-2) + env(safe-area-inset-left, 0px));
     width: min(420px, calc(100% - 2 * var(--hud-inset) - 2 * var(--space-2) - 110px));
   }
+
+  /* Folded at the top, it opens downward and folds back up: the chevron says so. */
+  :root section.chat-box.chat-box--ticker:not(.chat-box--open) .chat-box__chevron {
+    transform: rotate(180deg);
+  }
+
+  :root section.chat-box.chat-box--ticker.chat-box--open .chat-box__chevron {
+    transform: none;
+  }
+
+  /* Full screen is the whole screen (a panel under the HUD cut the Events door in two). */
+  :root section.chat-box.chat-box--ticker.chat-box--full {
+    top: env(safe-area-inset-top, 0px);
+    right: env(safe-area-inset-right, 0px);
+    bottom: env(safe-area-inset-bottom, 0px);
+    left: env(safe-area-inset-left, 0px);
+    width: auto;
+    border-radius: 0;
+    box-shadow: none;
+  }
 }
 
 /* A phone on its side: folded in the bottom strip between Friends and
@@ -872,14 +1056,28 @@
     right: auto;
     bottom: calc(16px + env(safe-area-inset-bottom, 0px));
     left: calc(168px + env(safe-area-inset-left, 0px));
-    width: calc(50% - 180px);
+    width: calc(50% - 176px);
     --tk-ticker-height: 46px;
   }
 
+  /* A narrow ticker: a slimmer plate and smaller words keep a line's gist. */
+  :root section.chat-box.chat-box--ticker .chat-box__mark {
+    width: 38px;
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-box__chevron {
+    margin-right: 5px;
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-box__tick {
+    font-size: 11.5px;
+  }
+
   :root section.chat-box.chat-box--ticker.chat-box--open {
-    top: 76px;
+    top: 74px;
     right: calc(72px + env(safe-area-inset-right, 0px));
-    bottom: calc(116px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(114px + env(safe-area-inset-bottom, 0px));
+    padding: 4px;
     left: calc(306px + env(safe-area-inset-left, 0px));
     width: auto;
   }
@@ -920,9 +1118,81 @@
   }
 
   :root section.chat-box.chat-box--ticker.chat-box--open {
-    top: calc(var(--chat-top) + 32px);
-    bottom: calc(240px + env(safe-area-inset-bottom, 0px));
+    top: calc(var(--chat-top) + 28px);
+    bottom: calc(236px + env(safe-area-inset-bottom, 0px));
     width: calc(100% - 2 * var(--space-3));
+    column-gap: 2px;
+    padding: 4px;
+  }
+
+  :root section.chat-box.chat-box--ticker:not(.chat-box--open) .chat-box__chevron {
+    transform: rotate(180deg);
+  }
+
+  :root section.chat-box.chat-box--ticker.chat-box--open .chat-box__chevron {
+    transform: none;
+  }
+
+  /* A narrow header: three rooms and two buttons share 350px. */
+  :root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__rooms {
+    gap: 2px;
+    padding: 4px 3px;
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-box__room {
+    padding: 2px 6px;
+    font-size: 11.5px;
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-box__room--unread {
+    padding-right: 12px;
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-box__shield {
+    width: 15px;
+    height: 15px;
+  }
+
+  /* Tighter rows and foot, for about eight lines open and twenty full screen. */
+  :root section.chat-box.chat-box--ticker .chat-box__rule {
+    margin-top: 3px;
+    padding: 2px 6px;
+    font-size: 10.5px;
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-box__form {
+    margin-top: 3px;
+    padding: 4px;
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-line {
+    min-height: 27px;
+    padding: 2px 6px 2px 32px;
+    font-size: 12.5px;
+    line-height: 1.24;
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-line__name {
+    font-size: 13px;
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-line > .chat-line__pic {
+    left: 5px;
+    width: 22px;
+    height: 22px;
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-line[data-level]::after {
+    top: 15px;
+    left: 4px;
+    min-width: 24px;
+    font-size: 8px;
+    line-height: 9px;
+  }
+
+  /* The strip's four pictures share the row, each with its word. */
+  :root section.chat-box.chat-box--ticker .chat-box__actions > .btn {
+    flex: 1 1 0;
   }
 }
 

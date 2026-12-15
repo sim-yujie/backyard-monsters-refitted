@@ -696,6 +696,10 @@ export class ChatBox {
     this.picked = line;
     this.pickedNote = null;
     this.renderPlayer();
+    // Ticker Dock: the strip is taller than the input it replaces; the picked line stays in view.
+    if (line && this.ticker) {
+      this.lines.querySelector<HTMLElement>(`[data-line="${line.id}"]`)?.scrollIntoView?.({ block: "nearest" });
+    }
   }
 
   private renderPlayer(): void {
@@ -712,6 +716,13 @@ export class ChatBox {
     name.type = "button";
     name.className = "chat-box__player-name";
     name.textContent = line.name;
+    // The Ticker Dock's strip is one row: its level is for a screen reader only (the line's stamp shows it).
+    if (this.ticker && levelOf(line.name) !== null) {
+      const lv = document.createElement("span");
+      lv.className = "chat-line__lv";
+      lv.textContent = line.name.slice(0, line.name.length - nameOnly(line.name).length);
+      name.replaceChildren(lv, document.createTextNode(nameOnly(line.name)));
+    }
     name.title = CHAT_STRIP_TEXT.profile(line.name);
     name.setAttribute("aria-label", CHAT_STRIP_TEXT.profile(line.name));
     name.addEventListener("click", () => void openProfile({ container: modalLayer(), userid: line.userId }));
