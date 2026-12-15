@@ -2,7 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatApi, ChatLineWire } from "@/api/chat";
 import { ChatSession, type ChatSocket } from "@/game/chat/chatSession";
-import { ChatBox, GLOBAL_LABEL } from "./ChatBox";
+import { ChatBox, GLOBAL_LABEL, TICKER_GLOBAL_LABEL } from "./ChatBox";
+import { CHAT_TICKER } from "./chatTicker";
+
+/** Global's tab: "🌐 Global" in the old box, "Global" in the Ticker Dock. */
+const GLOBAL_TAB = CHAT_TICKER ? TICKER_GLOBAL_LABEL : GLOBAL_LABEL;
 
 /**
  * The chat box's room tabs (owner 3 Nov 2026): Global and the player's
@@ -64,6 +68,20 @@ const rooms = () => box.element.querySelector<HTMLElement>(".chat-box__rooms")!;
 const rule = () => box.element.querySelector<HTMLElement>(".chat-box__rule")!;
 const lineTexts = () => [...box.element.querySelectorAll(".chat-line")].map((line) => line.textContent);
 
+/**
+ * Global alone: the old box shows no tabs; the Ticker Dock (`chatTicker.ts`)
+ * keeps Global's tab, as its header's one room.
+ */
+const expectGlobalAlone = () => {
+  if (CHAT_TICKER) {
+    expect(rooms().hidden).toBe(false);
+    expect(tabs().map((tab) => tab.textContent)).toEqual([GLOBAL_TAB]);
+  } else {
+    expect(rooms().hidden).toBe(true);
+    expect(tabs()).toHaveLength(0);
+  }
+};
+
 beforeEach(() => {
   api = { report: vi.fn().mockResolvedValue(true), yardOf: vi.fn() };
 });
@@ -78,7 +96,7 @@ describe("with a country room", () => {
     expect(rooms().hidden).toBe(true);
     box.setOpen(true);
     expect(rooms().hidden).toBe(false);
-    expect(tabs().map((tab) => tab.textContent)).toEqual([GLOBAL_LABEL, "Philippines"]);
+    expect(tabs().map((tab) => tab.textContent)).toEqual([GLOBAL_TAB, "Philippines"]);
     const flag = tabs()[1]!.querySelector("img")!;
     expect(flag.getAttribute("src")).toBe("/flags/ph.svg");
     expect(flag.alt).toBe("PH");
@@ -143,8 +161,7 @@ describe("with a country room", () => {
     box.setOpen(true);
     tabs()[1]!.click();
     session.setCountryRoom(null, "SG");
-    expect(rooms().hidden).toBe(true);
-    expect(tabs()).toHaveLength(0);
+    expectGlobalAlone();
     expect(lineTexts()).toEqual(["[12] p5hello all"]);
     expect(rule().textContent).toBe("Global chat is in English.");
   });
@@ -154,7 +171,7 @@ describe("without a country room", () => {
   it("has no tabs, and Global's English line alone", () => {
     mount(false);
     box.setOpen(true);
-    expect(rooms().hidden).toBe(true);
+    expectGlobalAlone();
     expect(rule().hidden).toBe(false);
     expect(rule().textContent).toBe("Global chat is in English.");
   });

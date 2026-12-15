@@ -485,7 +485,8 @@ button.chat-line__name {
    The box then runs down to the bottom edge. Hidden, not removed, so Friends
    keeps its place by Map. A touch screen gets this from 670px down (an iPad
    with Safari's bars); a laptop (a 1366x768 screen's browser is about 650px
-   tall) keeps its corner down to 635px, with a smaller room instead (neon). */
+   tall) keeps its corner down to 635px, with a smaller room instead (neon).
+   The Ticker Dock (chat-ticker.css) covers none of them, so they stay. */
 @media (min-width: 621px) and (max-height: 635px), (pointer: coarse) and (min-width: 621px) and (max-height: 670px) {
   .chat-box--open {
     --chat-bottom-reserve: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
@@ -495,9 +496,9 @@ button.chat-line__name {
     min-height: 48px;
   }
 
-  .overlay__layer:has(> .chat-box--open) > .yard-dock .yard-dock__left,
-  .overlay__layer:has(> .chat-box--open) > .friends-button,
-  .overlay__layer:has(> .chat-box--open) > .friend-hop {
+  .overlay__layer:has(> .chat-box--open:not(.chat-box--ticker)) > .yard-dock .yard-dock__left,
+  .overlay__layer:has(> .chat-box--open:not(.chat-box--ticker)) > .friends-button,
+  .overlay__layer:has(> .chat-box--open:not(.chat-box--ticker)) > .friend-hop {
     visibility: hidden;
   }
 
@@ -584,7 +585,7 @@ button.chat-line__name {
 /* On its side the Events door hangs from the HUD at 226px from the left
    (events.css), its sign over the open box's top edge: it steps aside too. */
 @media (min-width: 621px) and (max-height: 500px) {
-  .overlay__layer:has(> .chat-box--open) > .yard-dock > .events-door {
+  .overlay__layer:has(> .chat-box--open:not(.chat-box--ticker)) > .yard-dock > .events-door {
     visibility: hidden;
   }
 }
@@ -593,7 +594,7 @@ button.chat-line__name {
    sit within the box's 360px as well (Collect all starts about 428px from the
    right edge), so they step aside with the corner. */
 @media (min-width: 621px) and (max-width: 820px) and (max-height: 500px) {
-  .overlay__layer:has(> .chat-box--open) > .yard-dock :is(.yard-collect, .yard-dock__button--more) {
+  .overlay__layer:has(> .chat-box--open:not(.chat-box--ticker)) > .yard-dock :is(.yard-collect, .yard-dock__button--more) {
     visibility: hidden;
   }
 }
