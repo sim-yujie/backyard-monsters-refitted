@@ -1,8 +1,7 @@
 """Before/after sheets of the dock, one per look: python3 before_after.py <before dir> <after dir> <out dir>
 
-Each row is one screen (shoot.mjs names): before on the left, after on the right, at the same scale;
-phones whole, the computer and the iPad as their bottom band, where the dock is, plus the top right
-corner (the Notice Board's button)."""
+Each row is one screen (shoot2.mjs names): before on the left, after on the right, at the same scale,
+whole screens (CSS px scale, the big computer at 0.6)."""
 import os
 import sys
 from PIL import Image, ImageDraw
@@ -11,9 +10,11 @@ sys.path.insert(0, "/home/yujiesim/Coding/backyard-monsters-refitted/.claude/ski
 import artlib  # noqa: E402
 
 before, after, out = sys.argv[1:4]
+LABELS = sys.argv[4:6] if len(sys.argv) > 5 else ("before", "after")
 os.makedirs(out, exist_ok=True)
 CASES = [("phone", 1 / 3, None), ("phone-fan", 1 / 3, None), ("phone-side", 1 / 3, None),
-         ("desktop", 1.0, (0, 0.55, 1, 1)), ("ipad", 0.5, (0, 0.5, 1, 1))]
+         ("phone-side-fan", 1 / 3, None), ("desktop", 0.75, None), ("desktop-hd", 0.5, None),
+         ("ipad", 0.375, None), ("inferno-phone", 1 / 3, None), ("inferno-desktop", 0.75, None)]
 for look in ("modern", "classic"):
     rows = []
     for case, k, band in CASES:
@@ -34,8 +35,8 @@ for look in ("modern", "classic"):
         row = Image.new("RGBA", (w, max(p.height for p in pair) + 26), (236, 232, 222, 255))
         d = ImageDraw.Draw(row)
         f = artlib.font(16)
-        d.text((4, 2), f"{case}: before", fill=artlib.INK, font=f)
-        d.text((pair[0].width + 34, 2), "after", fill=artlib.INK, font=f)
+        d.text((4, 2), f"{case}: {LABELS[0]}", fill=artlib.INK, font=f)
+        d.text((pair[0].width + 34, 2), LABELS[1], fill=artlib.INK, font=f)
         row.alpha_composite(pair[0], (0, 24))
         row.alpha_composite(pair[1], (pair[0].width + 30, 24))
         rows.append(row)

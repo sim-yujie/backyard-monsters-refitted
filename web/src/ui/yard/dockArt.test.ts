@@ -19,9 +19,9 @@ const webpSize = (file: string): [number, number] => {
 
 /** The phone's CSS sizes the pictures are made for, 3 px per CSS px (dock-art.css, make.py). */
 const BIG = new Set(["build", "stop", "attack", "collect"]);
-const sideFor = (name: string): number => (name === "board" ? 94 : BIG.has(name) ? 88 : 72) * 3;
+const sideFor = (name: string): number => (BIG.has(name) ? 88 : 72) * 3;
 
-describe("the dock's painted buttons (owner, 15 Dec 2026: names painted in, no signs)", () => {
+describe("the dock's painted buttons (owner, 15 Dec 2026: names stamped into the rim, no signs)", () => {
   it("ships every button in both looks, square, at 3x the phone's disc", () => {
     for (const look of DOCK_ART_LOOKS) {
       for (const name of DOCK_ART) {
@@ -37,8 +37,10 @@ describe("the dock's painted buttons (owner, 15 Dec 2026: names painted in, no s
       expect(isDockArt(name), name).toBe(true);
     for (const name of ["layout", "goals", "defences", "mail", "alliance", "reports", "daydream"])
       expect(isDockArt(name), name).toBe(true);
+    // A friend's yard's Prev and Next have their words on the rim too.
+    expect(isDockArt("friend-prev")).toBe(true);
+    expect(isDockArt("friend-next")).toBe(true);
     expect(isDockArt("events")).toBe(false);
-    expect(isDockArt("friend-next")).toBe(false);
   });
 
   it("puts both looks' pictures on the disc and hides the sign, not the word", () => {

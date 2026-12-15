@@ -3,11 +3,13 @@ import "@/ui/styles/dock-art.css";
 
 /**
  * The dock's painted buttons (owner, 15 Dec 2026, Notice Board follow-up 4):
- * each round button's name is painted on a nameplate in its art, Modern and
- * Classic, and the label signs under the buttons are gone. Style C
- * "nameplate" (desk card hud-buttons1); made from one painted base per look,
- * one painted icon per button and the word in the game's own lettering by
- * `art-samples/hud-names/make.py`.
+ * each round button's name is stamped into a thick crescent at the bottom of
+ * its rim, Modern and Classic, and the label signs under the buttons are
+ * gone. Style B "stamped rim" (desk cards hud-buttons1, hud-names1: the owner
+ * first took C, the nameplate, then switched to B because long names took
+ * almost half the disc; "Notice board can be trimmed to Board"). Made from
+ * one painted base per look, one painted icon per button and the word in the
+ * game's own lettering, bent along the rim, by `art-samples/hud-names/make.py`.
  *
  * A painted button keeps its word as text, visually hidden, so its name is
  * still what a screen reader says; badges, Collect all's amount and the
@@ -37,6 +39,9 @@ export const DOCK_ART = [
   "home",
   "attack",
   "kits",
+  // A friend's yard: Prev and Next (FriendHopButtons), the game's painted arrows on the same disc.
+  "friend-prev",
+  "friend-next",
 ] as const;
 export type DockArtName = (typeof DOCK_ART)[number];
 

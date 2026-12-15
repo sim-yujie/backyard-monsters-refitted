@@ -308,9 +308,9 @@ describe("YardDock", () => {
     expect(button("home").querySelector<HTMLElement>(".yard-dock__disc")!.dataset["art"]).toBe("home");
     expect(button("attack").querySelector<HTMLElement>(".yard-dock__disc")!.dataset["art"]).toBe("attack");
     // A name without a painted picture keeps its own art and its sign.
-    const hop = dockButton("friend-next", "Next", document.createElement("img"), vi.fn());
-    expect(hop.element.classList.contains("yard-dock__button--painted")).toBe(false);
-    expect(hop.disc.querySelector("img")).not.toBeNull();
+    const other = dockButton("inferno-portal", "Portal", document.createElement("img"), vi.fn());
+    expect(other.element.classList.contains("yard-dock__button--painted")).toBe(false);
+    expect(other.disc.querySelector("img")).not.toBeNull();
   });
 
   it("turns Build into Stop while a building is in hand", () => {

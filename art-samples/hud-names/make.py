@@ -1,10 +1,16 @@
-"""Builds every painted HUD button from parts (style C "nameplate", owner pick 15 Dec 2026).
+"""Builds every painted HUD button from parts (style B "stamped rim", owner pick 15 Dec 2026).
 
-One painted base per look (b1/sheet.png: Modern slate + Build orange, Classic brown + Build orange, all
-Codex), one painted icon per button (i1/i2/i3 sheets, Codex, the same icon in both looks except More),
-and the button's word set on the plate in the game's own display font (Titan One, web/public/fonts),
-condensed by WORD_SQUEEZE, at ONE letter height for every button in CSS px (CAP_CSS). So the set shares
-one rim, one plate, one lettering; only the icon and the word change.
+The owner first chose style C (a nameplate across the lower disc), saw it on all 14 buttons and switched
+to B (desk hud-names1, 15 Dec): "long words tend to take a lot of space. Like almost half of the circle.
+Notice board can be trimmed to Board." So the name now runs along a thick crescent at the bottom of the
+rim, like the lettering round a coin, and the face above it holds a larger icon.
+
+One painted base per look (r2/sheet.png: Modern slate + Build orange, Classic brown + Build orange, all
+Codex, the band blank), one painted icon per button (i1/i2/i3 sheets, Codex, the same icon in both looks
+except More; Prev/Next use the game's own painted friend arrows), and the button's word set along the
+band in the game's own display font (Titan One, web/public/fonts), at ONE letter height for every button
+in CSS px (CAP_CSS), bent round one shared arc (ARC_R, ARC_BOTTOM), checked to stay inside the band. So the set
+shares one rim, one band, one lettering; only the icon and the word change.
 
     python3 make.py            # all buttons, both looks -> out/<look>/<name>.png + game files
     python3 make.py --sheet    # also the side-by-side rows (sheets/row-<look>.png)
@@ -12,6 +18,7 @@ one rim, one plate, one lettering; only the icon and the word change.
 Game files: web/public/ui/dock/<look>/<name>.webp at 3x the phone's CSS size of that button's disc
 (DISC_CSS), i.e. at least 2x of the desktop's.
 """
+import math
 import os
 import sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
@@ -23,17 +30,24 @@ import artlib  # noqa: E402
 
 FONT = os.path.join(WT, "web/public/fonts/titan-one/titan-one-latin.woff2")
 OUT_GAME = os.path.join(WT, "web/public/ui/dock")
+GAME_ICONS = os.path.join(WT, "web/public/ui/icons")
 SCALE = 3  # output px per phone CSS px
-# The phone's disc sizes (yard-hud.css, bubble-menu.css, noticeBoard.css); other screens scale them together.
-DISC_CSS = {"small": 72, "big": 88, "board": 94}
+# The phone's disc sizes (dock-art.css); other screens scale them together. The Notice Board is a
+# normal button now that its word is BOARD.
+DISC_CSS = {"small": 72, "big": 88}
 CAP_CSS = 8.0  # letter (cap) height on the phone, CSS px, the same on every button
-WORD_SQUEEZE = 0.72  # Titan One is wide: condensed so the longest names fit the plate at one height
-# One line for every word: its caps' middle this far down the disc (the upper plate, where it is widest).
-WORD_Y = 0.69
-# The plate's inner edge (the rim's inside), measured on the painted bases: 0.44 of the disc across.
-PLATE_R = 0.44
-INK = {"modern": (44, 26, 4), "classic": (58, 28, 0)}
-EDGE = {"modern": (255, 226, 140), "classic": (255, 248, 228)}
+WORD_SQUEEZE = 0.74  # Titan One is wide: condensed so MONSTERS / DAYDREAM / DEFENCES fit the band
+TRACK = 0.03  # extra room between letters, in caps
+# How far inside the band the letters (with the Classic outline) must stay: from its top edge, the
+# disc's edge, a rivet, in caps. 8 px letters fit both bands with this; 8.5 px no longer fit Classic's.
+MARGIN = 0.12
+# The arc every word follows, as fractions of the disc: centred on its upright middle line, radius
+# ARC_R, crossing that line ARC_BOTTOM down. The rim's own curve (R 0.5), chosen with a search over
+# radius and height (the gentler arcs of 0.55+ push MONSTERS / DAYDREAM out of the band's ends).
+ARC_R = 0.50
+ARC_BOTTOM = 0.84
+INK = {"modern": (44, 26, 4), "classic": (255, 246, 220)}
+EDGE = {"modern": (255, 226, 140), "classic": (107, 16, 16)}
 
 # name: (word, icon, base, size)
 BUTTONS = {
@@ -43,7 +57,7 @@ BUTTONS = {
     "build": ("BUILD", "build", "build", "big"),
     "more": ("MORE", "more-{look}", "plain", "small"),
     "collect": ("COLLECT ALL", "collect", "plain", "big"),
-    "board": ("NOTICE BOARD", "board", "plain", "board"),
+    "board": ("BOARD", "board", "plain", "small"),
     "layout": ("LAYOUT", "layout", "plain", "small"),
     "goals": ("GOALS", "goals", "plain", "small"),
     "defences": ("DEFENCES", "defences", "plain", "small"),
@@ -58,6 +72,8 @@ EXTRA = {
     "home": ("HOME", "home", "plain", "small"),
     "attack": ("ATTACK", "attack", "build", "big"),
     "kits": ("KITS", "kits", "plain", "small"),
+    "friend-prev": ("PREV", "game:friendprev", "plain", "small"),
+    "friend-next": ("NEXT", "game:friendnext", "plain", "small"),
 }
 
 # Icon sheets: 4 columns x 2 rows, names in reading order ("-" = unused cell); keyed "connected" where an
@@ -70,13 +86,8 @@ ICON_SHEETS = {
 CONNECTED = {"friends", "monsters", "daydream", "reports"}
 # Per icon size against the shared box (1 = fills it): flat wide rows of dots stay smaller.
 ICON_AREA = 0.50
-ICON_FIT = {"more-modern": 0.86, "more-classic": 0.86, "collect": 0.62, "stop": 0.82}
-
-# The Modern plate's two rivets sit at the plate's ends half way down, right where the longest names
-# need the room: they move up into the plate's top corners (fractions of the 400 px painted base).
-RIVETS_FROM = ((67 / 400, 281 / 400), (334 / 400, 280 / 400))
-RIVETS_TO = ((47 / 400, 254 / 400), (353 / 400, 254 / 400))
-RIVET_R = 16 / 400
+ICON_FIT = {"more-modern": 0.86, "more-classic": 0.86, "collect": 0.62, "stop": 0.82, "game:friendprev": 0.9,
+            "game:friendnext": 0.9}
 
 
 def keyed(im, connected):
@@ -85,65 +96,65 @@ def keyed(im, connected):
     return im.crop(im.getbbox())
 
 
-def disc_mask(size, r, feather=2.0):
-    m = Image.new("L", (size, size), 0)
-    ImageDraw.Draw(m).ellipse((size / 2 - r, size / 2 - r, size / 2 + r, size / 2 + r), fill=255)
-    return m.filter(ImageFilter.GaussianBlur(feather))
-
-
-def move_rivets(im):
-    W = im.width
-    r = round(RIVET_R * W)
-    box = 2 * r + 6
-    out = im.copy()
-    crops = []
-    for (fx, fy) in RIVETS_FROM:
-        cx, cy = round(fx * W), round(fy * W)
-        crops.append(im.crop((cx - box // 2, cy - box // 2, cx - box // 2 + box, cy - box // 2 + box)))
-    for (fx, fy) in RIVETS_FROM:
-        cx, cy = round(fx * W), round(fy * W)
-        shift = 34 if fx < 0.5 else -34  # bare plate beside it, towards the middle
-        patch = im.crop((cx + shift - box // 2, cy - box // 2, cx + shift - box // 2 + box, cy - box // 2 + box))
-        out.paste(patch, (cx - box // 2, cy - box // 2), disc_mask(box, r + 2))
-    for crop, (fx, fy) in zip(crops, RIVETS_TO):
-        cx, cy = round(fx * W), round(fy * W)
-        rivet = crop.copy()
-        rivet.putalpha(ImageChops.multiply(crop.getchannel("A"), disc_mask(box, r, 1.2)))
-        out.alpha_composite(rivet, (cx - box // 2, cy - box // 2))
-    return out
-
-
 def bases():
-    sheet = Image.open(os.path.join(HERE, "b1/sheet.png")).convert("RGBA")
+    sheet = Image.open(os.path.join(HERE, "r2/sheet.png")).convert("RGBA")
     c = artlib.cells(sheet, 3, 2)
     out = {}
     for look, row in (("modern", 0), ("classic", 1)):
         for kind, col in (("plain", 0), ("build", 1)):
-            im = keyed(c[row * 3 + col], False)
-            out[(look, kind)] = move_rivets(im) if look == "modern" else im
+            out[(look, kind)] = keyed(c[row * 3 + col], False)
     return out
 
 
-def _is_plate(c, look):
+def _is_band(c, look):
     r, g, b, a = c
-    return (r > 170 and g > 120 and b < 110) if look == "modern" else (r > 220 and g > 200 and b > 150)
+    if a < 200:
+        return False
+    if look == "modern":  # worn yellow scrap metal
+        return r > 160 and g > 100 and b < 120 and r - b > 80
+    return r > 190 and g > 140 and r - b > 45  # polished gold-cream
 
 
-def plate_top(base, look):
-    """The plate's straight top edge, as a fraction of the base's height (scanned down the middle)."""
+def band_shape(base, look):
+    """The band's top edge, as a fraction of the base's height, for each column (None where there is
+    none), and the columns its two ends (the rivets) reach to."""
     px = base.load()
-    x = base.width // 2
-    for y in range(base.height // 3, base.height - 6):
-        if all(_is_plate(px[x, y + k], look) for k in range(0, 6)):
-            return y / base.height
-    raise SystemExit(f"no plate found ({look})")
+    W, H = base.size
+    top = []
+    for x in range(W):
+        y0 = None
+        for y in range(H // 2, H):
+            if _is_band(px[x, y], look) and all(_is_band(px[x, y + k], look) for k in range(1, 4) if y + k < H):
+                y0 = y
+                break
+        top.append(None if y0 is None else y0 / H)
+    return top
 
 
-def plate_room(side, bottom):
-    """Width the word may take: the plate's chord on the word's lowest row, less a margin each side."""
-    dy = bottom - side / 2
-    half = max(0.0, (PLATE_R * side) ** 2 - dy * dy) ** 0.5
-    return 2 * half - 0.06 * side
+def allowed(side, top, look, base):
+    """Where letters may go on a `side` px button: inside the band by MARGIN, clear of the rivets."""
+    W = len(top)
+    m = Image.new("L", (side, side), 0)
+    px = m.load()
+    k = side / W
+    for x in range(side):
+        t = top[min(W - 1, int(x / k))]
+        if t is None:
+            continue
+        dx = (x + 0.5) / side - 0.5
+        for y in range(round(t * side), side):
+            dy = (y + 0.5) / side - 0.5
+            if (dx * dx + dy * dy) ** 0.5 < 0.475:
+                px[x, y] = 255
+    # Not on a rivet: the painted base's dark round heads within the band's ends.
+    bpx = base.resize((side, side), Image.LANCZOS).load()
+    for x in range(side):
+        for y in range(side // 2, side):
+            if px[x, y]:
+                r, g, b, a = bpx[x, y]
+                if look == "modern" and max(r, g, b) - min(r, g, b) < 40 and abs(x / side - 0.5) > 0.3:
+                    px[x, y] = 0
+    return m
 
 
 def icons():
@@ -159,81 +170,164 @@ def icons():
     return out
 
 
-def word_image(text, cap_px, look):
-    """The word in Titan One at `cap_px` cap height, condensed: ink, with a faint light edge under it."""
-    big = 4  # drawn 4x, then scaled down: clean, even edges
+def game_icon(name, look):
+    """One of the game's own painted icons (web/public/ui/icons), its Classic paint for Classic."""
+    for n in ((name + "classic", name) if look == "classic" else (name,)):
+        path = os.path.join(GAME_ICONS, f"{n}-128.webp")
+        if os.path.exists(path):
+            im = Image.open(path).convert("RGBA")
+            return im.crop(im.getbbox())
+    raise SystemExit(f"no game icon {name}")
+
+
+def word_masks(text, cap_px, look):
+    """The word straight, in Titan One at `cap_px` cap height, condensed, as masks drawn 4x larger:
+    (ink, edge), and where the caps' top and bottom are."""
+    big = 4
     font = ImageFont.truetype(FONT, 100)
     bb = font.getbbox("H")
     size = round(100 * cap_px * big / (bb[3] - bb[1]))
     font = ImageFont.truetype(FONT, size)
-    l, t, r, b = font.getbbox(text)
-    pad = 8 * big
-    mask = Image.new("L", (r - l + 2 * pad, b - t + 2 * pad), 0)
-    ImageDraw.Draw(mask).text((pad - l, pad - t), text, font=font, fill=255)
-    mask = mask.resize((round(mask.width * WORD_SQUEEZE / big), round(mask.height / big)), Image.LANCZOS)
-    # A light edge one px below: pressed into the plate (letterpress), as on the approved sample.
-    edge = ImageChops.offset(mask, 0, 1).filter(ImageFilter.GaussianBlur(0.4))
-    out = Image.new("RGBA", mask.size, (0, 0, 0, 0))
-    lit = Image.new("RGBA", mask.size, EDGE[look] + (0,))
-    lit.putalpha(edge.point(lambda v: int(v * 0.55)))
+    cap_top = font.getbbox("H")[1]
+    cap = font.getbbox("H")[3] - cap_top
+    track = TRACK * cap
+    widths = [font.getlength(ch) for ch in text]
+    total = sum(widths) + track * (len(text) - 1)
+    stroke = max(1, round(0.13 * cap)) if look == "classic" else 0
+    pad = 12 * big
+    W, H = round(total + 2 * pad), round(cap * 2 + 2 * pad)
+    ink = Image.new("L", (W, H), 0)
+    edge = Image.new("L", (W, H), 0)
+    di, de = ImageDraw.Draw(ink), ImageDraw.Draw(edge)
+    x = pad
+    y = pad - cap_top
+    for ch, w in zip(text, widths):
+        if look == "classic":
+            de.text((x, y), ch, font=font, fill=255, stroke_width=stroke, stroke_fill=255)
+        di.text((x, y), ch, font=font, fill=255)
+        x += w + track
+    if look == "modern":
+        # A light edge one px (at the phone's 3x) under the letters: pressed into the metal.
+        edge = ImageChops.offset(ink, 0, round(big * 1.0)).filter(ImageFilter.GaussianBlur(big * 0.4))
+        edge = ImageChops.subtract(edge, ink)
+    # Condense across, then back to 1x of the output for the warp's sampling (still 4x supersampled below).
+    sq = lambda m: m.resize((round(W * WORD_SQUEEZE), H), Image.LANCZOS)  # noqa: E731
+    return sq(ink), sq(edge), pad + cap / 2, big
+
+
+def _bilinear(px, w, h, x, y):
+    if x < 0 or y < 0 or x >= w - 1 or y >= h - 1:
+        return 0
+    x0, y0 = int(x), int(y)
+    fx, fy = x - x0, y - y0
+    a = px[x0, y0] * (1 - fx) + px[x0 + 1, y0] * fx
+    b = px[x0, y0 + 1] * (1 - fx) + px[x0 + 1, y0 + 1] * fx
+    return a * (1 - fy) + b * fy
+
+
+def bend(masks, mid_y, big, side, cy, R):
+    """Bends the straight word round the arc (centre (side/2, cy*side), radius R*side), the caps'
+    middle on the arc, the letters' tops towards the centre, the word's middle at the bottom."""
+    ss = 2  # supersampling of the output
+    S = side * ss
+    cx, ccy, rr = S / 2, cy * S, R * S
+    k = big / ss  # source px per output px
+    w0, h0 = masks[0].size
+    outs = []
+    pxs = [m.load() for m in masks]
+    res = [Image.new("L", (S, S), 0) for _ in masks]
+    rpx = [r.load() for r in res]
+    half = w0 / 2
+    # Only the band's rows: from the arc's radius less two caps to the disc's edge.
+    y_from = int(ccy + rr - h0 / k)
+    for y in range(max(0, y_from), S):
+        dy = y + 0.5 - ccy
+        for x in range(S):
+            dx = x + 0.5 - cx
+            rho = math.hypot(dx, dy)
+            phi = math.atan2(dx, dy)
+            sx = half + rr * phi * k
+            sy = mid_y + (rho - rr) * k
+            if 0 <= sx < w0 and 0 <= sy < h0:
+                for p, rp in zip(pxs, rpx):
+                    v = _bilinear(p, w0, h0, sx, sy)
+                    if v:
+                        rp[x, y] = int(v)
+    for r in res:
+        outs.append(r.resize((side, side), Image.LANCZOS))
+    return outs
+
+
+def word_layer(word, look, side, cy, R):
+    ink, edge, mid_y, big = word_masks(word, CAP_CSS * SCALE, look)
+    ink, edge = bend((ink, edge), mid_y, big, side, cy, R)
+    out = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    lit = Image.new("RGBA", (side, side), EDGE[look] + (0,))
+    lit.putalpha(edge.point(lambda v: int(v * 0.55)) if look == "modern" else edge)
     out.alpha_composite(lit)
-    ink = Image.new("RGBA", mask.size, INK[look] + (0,))
-    ink.putalpha(mask)
-    out.alpha_composite(ink)
-    bbox = out.getbbox()
-    # The ink's cap top inside the cropped picture, so every word sits on one line.
-    return out.crop(bbox), mask.getbbox()[1] - bbox[1]
+    fill = Image.new("RGBA", (side, side), INK[look] + (0,))
+    fill.putalpha(ink)
+    out.alpha_composite(fill)
+    return out
 
 
-def build_button(name, spec, look, kit, icon_set):
+def build_button(name, spec, look, kit, icon_set, shapes):
     word, icon_name, base_kind, size = spec
     icon_name = icon_name.format(look=look)
     side = DISC_CSS[size] * SCALE
     base = kit[(look, base_kind)]
-    top_frac = plate_top(base, look)
+    top, (cy, R) = shapes[(look, base_kind)]
     out = base.resize((side, round(base.height * side / base.width)), Image.LANCZOS)
-    plate_y = top_frac * out.height
+    band_y = min(t for t in top[len(top) // 2 - 4: len(top) // 2 + 4] if t is not None) * side
     # The icon: one shared box in the face, centred (the top right stays clear for a badge).
-    icon = icon_set.get(icon_name)
+    icon = game_icon(icon_name[5:], look) if icon_name.startswith("game:") else icon_set.get(icon_name)
     if icon is not None:
         fit = ICON_FIT.get(icon_name, 1.0)
-        bw, bh = 0.54 * side * fit, (plate_y - 0.10 * side) * 0.86 * fit
+        bw, bh = 0.54 * side * fit, (band_y - 0.10 * side) * 0.80 * fit
         k = min(bw / icon.width, bh / icon.height)
         # One visual weight for the set: a wide or chunky icon (Mail, Monsters) takes no more painted area
         # than ICON_AREA of its box; a slim one (Reports, Daydream) fills the box.
-        area = sum(icon.getchannel("A").point(lambda v: v // 255 if v > 127 else 0).getdata()) * k * k
+        area = icon.getchannel("A").point(lambda v: 1 if v > 127 else 0).histogram()[1] * k * k
         k *= min(1.0, (ICON_AREA * bw * bh / max(area, 1)) ** 0.5)
         ic = icon.resize((max(1, round(icon.width * k)), max(1, round(icon.height * k))), Image.LANCZOS)
         if icon_name == "collect":  # high in the face: the amount stands under it as real text
-            cy = 0.12 * side + ic.height / 2
+            cy_icon = 0.13 * side + ic.height / 2
         else:
-            cy = (0.07 * side + plate_y) / 2 + 0.01 * side
-        out.alpha_composite(ic, (round(side / 2 - ic.width / 2), round(cy - ic.height / 2)))
-    cap = CAP_CSS * SCALE
-    w, cap_top = word_image(word, cap, look)
-    wy = WORD_Y * side - cap / 2 - cap_top
-    room = plate_room(side, WORD_Y * side + cap / 2 + 1)
-    if w.width > room:
-        raise SystemExit(f"{name} ({look}): word {w.width}px wider than the plate's {room:.0f}px")
-    out.alpha_composite(w, (round(side / 2 - w.width / 2), round(wy)))
-    return out, w.width / room
+            cy_icon = (0.07 * side + band_y) / 2 + 0.015 * side
+        out.alpha_composite(ic, (round(side / 2 - ic.width / 2), round(cy_icon - ic.height / 2)))
+    w = word_layer(word, look, side, cy, R)
+    # The word stays inside the band: every inked px on the allowed area, eroded by MARGIN.
+    room = allowed(side, top, look, base)
+    grow = max(1, round(MARGIN * CAP_CSS * SCALE))
+    room = room.filter(ImageFilter.MinFilter(2 * grow + 1))
+    ink = w.getchannel("A").point(lambda v: 255 if v > 96 else 0)
+    outside = ImageChops.subtract(ink, room)
+    if outside.getbbox():
+        raise SystemExit(f"{name} ({look}): word leaves the band at {outside.getbbox()}")
+    out.alpha_composite(w)
+    span = ink.getbbox()
+    return out, (span[2] - span[0]) / side
 
 
 def main():
     kit = bases()
     icon_set = icons()
+    shapes = {}
+    for key, base in kit.items():
+        top = band_shape(base, key[0])
+        shapes[key] = (top, (ARC_BOTTOM - ARC_R, ARC_R))
+        print(f"{key[0]:8s} {key[1]:6s} band top {top[len(top) // 2]:.3f}")
     made = {}
+    only = [a for a in sys.argv[1:] if not a.startswith("--")]
     for look in ("modern", "classic"):
         os.makedirs(os.path.join(HERE, "out", look), exist_ok=True)
         os.makedirs(os.path.join(OUT_GAME, look), exist_ok=True)
         for name, spec in {**BUTTONS, **EXTRA}.items():
-            icon_name = spec[1].format(look=look)
-            if icon_name not in icon_set:
-                print(f"skip {name} ({look}): no icon {icon_name} yet")
+            if only and name not in only:
                 continue
-            im, full = build_button(name, spec, look, kit, icon_set)
+            im, span = build_button(name, spec, look, kit, icon_set, shapes)
             if look == "modern":
-                print(f"{name:9s} {im.width}px  word fills {full:.0%} of the plate's room")
+                print(f"{name:11s} {im.width}px  word {span:.0%} of the disc across")
             im.save(os.path.join(HERE, "out", look, f"{name}.png"))
             im.save(os.path.join(OUT_GAME, look, f"{name}.webp"), "WEBP", quality=90, method=6)
             made[(look, name)] = im
@@ -254,11 +348,14 @@ def sheets(made):
             items.append((n, im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)))
         row = artlib.row(items, gap=16, fsize=14)
         row.save(os.path.join(HERE, "sheets", f"row-{look}.png"))
-        # The owner's 14 alone, the dock's seven over the More fan's seven.
+        # The owner's 14 alone, the dock's seven over the More fan's seven, then the other yards' six.
         mine = dict(items)
-        dock = artlib.row([(n, mine[n]) for n in list(BUTTONS)[:7]], gap=16, fsize=14)
-        fan = artlib.row([(n, mine[n]) for n in list(BUTTONS)[7:]], gap=16, fsize=14)
-        artlib.stack([dock, fan], gap=10).save(os.path.join(HERE, "sheets", f"row14-{look}.png"))
+        parts = [artlib.row([(n, mine[n]) for n in list(BUTTONS)[:7]], gap=16, fsize=14),
+                 artlib.row([(n, mine[n]) for n in list(BUTTONS)[7:]], gap=16, fsize=14)]
+        artlib.stack(parts, gap=10).save(os.path.join(HERE, "sheets", f"row14-{look}.png"))
+        extra = [n for n in EXTRA if n in mine]
+        parts.append(artlib.row([(n, mine[n]) for n in extra], gap=16, fsize=14))
+        artlib.stack(parts, gap=10).save(os.path.join(HERE, "sheets", f"rows-all-{look}.png"))
         print("sheet", look, row.size)
 
 

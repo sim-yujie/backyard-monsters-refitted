@@ -1,17 +1,16 @@
 /*
  * The dock's painted buttons (`ui/yard/dockArt.ts`; owner, 15 Dec 2026): the
- * name is painted on each button's nameplate, so the signs under the buttons
- * are gone and the discs are a little larger. One letter height on every
- * button of a screen: the pictures are made for these sizes (8 px letters on
- * a phone, art-samples/hud-names/make.py `DISC_CSS`), so the three sizes move
- * together.
+ * name is stamped into the bottom of each button's rim (style B), so the
+ * signs under the buttons are gone and the discs are a little larger. One
+ * letter height on every button of a screen: the pictures are made for these
+ * sizes (art-samples/hud-names/make.py `DISC_CSS`, `CAP_CSS`), so the two
+ * sizes move together. The Notice Board is a normal button: its word is BOARD.
  */
 
 :root {
-  /* A dock button, Build (and Collect all's face), the Notice Board. */
+  /* A dock button (the Notice Board too), Build (and Collect all's face). */
   --dock-disc: 80px;
   --dock-disc-big: 98px;
-  --dock-disc-board: 104px;
   /* From the screen's edges, and between two buttons. */
   --dock-edge: 20px;
   --dock-gap: 16px;
@@ -25,7 +24,6 @@
   :root {
     --dock-disc: 72px;
     --dock-disc-big: 88px;
-    --dock-disc-board: 94px;
     --dock-edge: 12px;
     --dock-gap: min(16px, calc((100vw - 2 * var(--dock-edge) - 3 * var(--dock-disc) - var(--dock-disc-big)) / 3));
   }
@@ -62,11 +60,6 @@
   height: var(--dock-disc-big);
 }
 
-:root .yard-dock .nb-door .yard-dock__disc.yard-dock__disc--painted {
-  width: var(--dock-disc-board);
-  height: var(--dock-disc-board);
-}
-
 /* The word is in the picture: the sign goes, the word stays for screen readers. */
 :root .yard-dock__button--painted .yard-dock__label,
 :root .yard-collect--painted .yard-collect__label {
@@ -93,6 +86,18 @@
 
 :root .yard-dock__button:focus-visible .yard-dock__disc.yard-dock__disc--painted {
   box-shadow: var(--focus-ring), 0 3px 6px rgb(0 0 0 / 45%);
+}
+
+/* A friend's yard's Prev and Next at either end (or while Help all runs):
+   the painted disc greys and darkens, still opaque (friend-hop.css, astra
+   19 Nov 2026), its picture kept. */
+:root .friend-hop .friend-hop__button:disabled .yard-dock__disc.yard-dock__disc--painted {
+  background: var(--dock-art-modern) center / 100% 100% no-repeat;
+  filter: grayscale(1) brightness(0.8);
+}
+
+:root[data-skin="flash"] .friend-hop .friend-hop__button:disabled .yard-dock__disc.yard-dock__disc--painted {
+  background-image: var(--dock-art-classic);
 }
 
 /* ── Collect all: the painted face inside the fill ring, its amount real text ── */
@@ -268,7 +273,7 @@
 /* A phone held upright: folded left of the Notice Board's button. */
 @media (max-width: 620px) {
   :root section.chat-box.chat-box--ticker:not(.chat-box--open) {
-    width: calc(100% - 2 * var(--space-3) - var(--dock-disc-board) - var(--space-2));
+    width: calc(100% - 2 * var(--space-3) - var(--dock-disc) - var(--space-2));
   }
 }
 
@@ -294,7 +299,7 @@
     top: var(--chat-top);
     bottom: auto;
     left: calc(var(--hud-inset) + var(--space-2) + env(safe-area-inset-left, 0px));
-    width: min(420px, calc(100% - 2 * var(--hud-inset) - 2 * var(--space-2) - var(--dock-disc-board) - var(--space-3)));
+    width: min(420px, calc(100% - 2 * var(--hud-inset) - 2 * var(--space-2) - var(--dock-disc) - var(--space-3)));
   }
 }
 
@@ -322,5 +327,5 @@
 /* What stands right of the button there (reset-clock.css, outpost-bonus.css)
    steps past its painted disc. */
 :root:root:root {
-  --events-door-side-width: calc(var(--dock-disc-board) + 4px);
+  --events-door-side-width: calc(var(--dock-disc) + 4px);
 }
