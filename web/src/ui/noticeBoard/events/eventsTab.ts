@@ -40,7 +40,7 @@ import {
   type EventsBoardRequest,
   type EventsSource,
 } from "./eventsSource";
-import { countdownLine, eventArt, featureBand, paintedArt, paintedBand, paintedPoster, posterLettering, utcDay } from "./posterArt";
+import { countdownLine, eventArt, featureBand, glassCard, paintedArt, paintedBand, paintedPoster, posterLettering, utcDay } from "./posterArt";
 
 /**
  * The Notice Board's Events tab (beta 12, owner 14 Dec 2026): the Events page
@@ -326,7 +326,7 @@ const weekendPoster = (source: EventsSource, view: ListView): PosterSpec | null 
         }),
         footRow(viewButton(() => source.options.onOpenWeekend?.(run))),
       );
-      return body;
+      return glassCard(body, band);
     },
   };
 };
@@ -455,7 +455,7 @@ const rookiePoster = (ctx: BoardContext, source: EventsSource, status: RookiePas
     buttons.push(viewButton(() => openRookieBig(ctx, source)));
     if (view.refusal?.key === ROOKIE_CLAIM_KEY) body.append(refusalLine(view.refusal.message));
     body.append(footRow(...buttons));
-    return body;
+    return glassCard(body, stamp);
   },
 });
 
@@ -531,7 +531,7 @@ const frostmawPoster = (ctx: BoardContext, source: EventsSource, event: EventVie
       body.append(story.steps);
       if (story.next) body.append(story.next);
       body.append(story.wasteland ? footRow(story.wasteland, viewButton(() => openEventBig(ctx, source, event))) : footRow(viewButton(() => openEventBig(ctx, source, event))));
-      return body;
+      return glassCard(body, art);
     },
   };
 };
@@ -644,7 +644,7 @@ const eventPoster = (ctx: BoardContext, source: EventsSource, event: EventView, 
       if (!treat && !ladder) body.append(el("p", "nb-event__text", event.text));
       body.append(footRow(viewButton(() => openEventBig(ctx, source, event))));
       if (painted) body.classList.add("nb-event--has-art");
-      return body;
+      return glassCard(body, art);
     },
   };
 };

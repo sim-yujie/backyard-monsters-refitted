@@ -17,9 +17,11 @@
 .nb-poster--notice { --nb-sheet: #f3ead8; }
 .nb-poster--gift { --nb-sheet: #fbe0d9; }
 .nb-poster--past { --nb-sheet: #e9e1cf; }
+.nb-poster--fund { --nb-sheet: #e7f1d6; }
 .nb--classic .nb-poster--weekend { --nb-sheet: #cfdcaa; }
 .nb--classic .nb-poster--pass { --nb-sheet: #c3d0d8; }
 .nb--classic .nb-poster--gift { --nb-sheet: #e9cbbf; }
+.nb--classic .nb-poster--fund { --nb-sheet: #d3dcb6; }
 
 /* ── Shared bits ──────────────────────────────────────────────────────────── */
 
@@ -747,3 +749,206 @@
   .nb-big--art .nb-big__art { height: 42vh; height: 42dvh; }
   .nb-big--art .nb-big__sheet { padding: 22px 26px; }
 }
+
+/* ── Server fund (owner, 15 Dec 2026) ─────────────────────────────────────── */
+
+.nb-fund { gap: 8px; }
+.nb-fund__figure { display: flex; align-items: center; gap: 12px; }
+.nb-fund__heart { flex: 0 0 auto; width: 64px; height: 64px; object-fit: contain; filter: drop-shadow(0 3px 3px rgb(0 0 0 / 35%)); }
+.nb-fund__side { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.nb-fund__amounts { margin: 0; font-family: var(--font-display); line-height: 1; color: var(--nb-ink); }
+.nb-fund__donated { font-size: 34px; color: #2f7a12; }
+.nb-fund__goal { font-size: 20px; color: var(--nb-ink-soft); }
+.nb-fund__bar { flex: 0 0 auto; height: 18px; border-radius: 9px; }
+.nb-fund__bar .nb-bar__fill { border-radius: 9px; }
+.nb-fund--paid .nb-fund__bar .nb-bar__fill { background: linear-gradient(#ffe27a, #e0a213); box-shadow: 0 0 8px rgb(255 200 40 / 70%); }
+.nb-fund__line { margin: 0; text-align: center; font: 17px/1.2 var(--font-display); color: var(--nb-ink); }
+.nb-fund--paid .nb-fund__line { color: #2f7a12; }
+.nb-fund__extra { margin: 0; text-align: center; font: 15px var(--font-display); color: #a36a08; }
+.nb-fund__help { margin-top: auto; align-self: center; white-space: normal; text-align: center; line-height: 1.1; }
+.nb--classic .nb-fund__donated { color: #3d6b16; }
+
+/*
+ * The big view's sheet scrolls inside its frame (owner, 15 Dec 2026: "the
+ * Bugle isn't scrollable"). A paper-only big view (What's new, an
+ * announcement) is one sheet in a frame with only a max-height: as a grid its
+ * one row grew to the whole story and the frame cut it off. A flex column
+ * gives the sheet the frame's room, and the sheet scrolls (layout rules:
+ * start from the content, flex 1 1 auto, min-height 0).
+ */
+.nb-big:not(.nb-big--art) .nb-big__frame { display: flex; flex-direction: column; }
+.nb-big:not(.nb-big--art) .nb-big__sheet { flex: 1 1 auto; min-height: 0; }
+
+/* The big view's close: the game's painted close disc, as the board's own (owner, 15 Dec 2026). */
+.nb-big__close {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--skin-close, url("/ui/skin/scrap/close.webp")) center / contain no-repeat;
+  box-shadow: none;
+  color: transparent;
+  font-size: 0;
+  filter: drop-shadow(0 3px 2px rgb(0 0 0 / 55%));
+}
+
+.nb-big__close:hover { filter: drop-shadow(0 3px 2px rgb(0 0 0 / 55%)) brightness(1.1); }
+.nb-big__close:active { transform: translateY(1px); }
+.nb-big__close:focus-visible { outline: 3px solid #ffe066; outline-offset: 2px; }
+
+/* The Bugle on a short poster (a phone on its side): a thin scrollbar says there is more below. */
+.nb-paper { scrollbar-width: thin; scrollbar-color: rgb(80 50 20 / 45%) transparent; }
+
+/* ── Glass event cards (owner, 15 Dec 2026) ───────────────────────────────── */
+/*
+ * The event's picture is the whole card (`.nb-glass__bg`, behind), an open
+ * part at the top shows it (`.nb-glass__window`), and the words and buttons
+ * sit on frosted glass (`.nb-glass__panel`). Light glass, so the paper's dark
+ * ink and the poster's own pieces read on it unchanged. Versions A/B/C
+ * (`posterArt.ts` glassVersion) differ only in the panel's shape.
+ */
+.nb-poster:has(> .nb-glass) {
+  padding: 0;
+  border: 6px solid #f6ecd2;
+}
+
+.nb--classic .nb-poster:has(> .nb-glass) { border-color: #e6d6a8; }
+
+/* The body is the scroller; the picture holds still behind it (its box is the poster's). */
+.nb-poster__body.nb-glass { position: static; gap: 0; }
+
+.nb-glass__bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  margin: 0;
+  height: auto;
+  aspect-ratio: auto;
+  border-radius: 0;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.nb-glass__bg.nb-ev__band:not(.nb-ev__band--template, .nb-ev__band--painted) { height: auto; aspect-ratio: auto; }
+
+/* A painted poster (3:4) covers the card, its top (the face) in the open part. */
+.nb-glass[data-glass-art="painted"] .nb-glass__bg .nb-ev__band-img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+.nb-glass[data-glass-art="painted"] { --nb-glass-open: 210px; }
+.nb-glass--b[data-glass-art="painted"] { --nb-glass-open: 170px; }
+
+/* A template band fills the card: its monsters stand in the open part. */
+.nb-glass__bg.nb-ev__band--template { align-items: flex-start; padding-top: 22px; }
+.nb-glass__bg .nb-ev__band-monster--l, .nb-glass__bg .nb-ev__band-monster--r { transform: none; }
+.nb-glass__bg .nb-ev__band-stamp { top: 12px; bottom: auto; left: 10px; right: auto; }
+.nb-glass__bg.nb-ev__band--template .nb-ev__band-middle { height: auto; }
+
+/* A wide banner shows whole across the top, over a blurred, bigger copy of itself. */
+.nb-glass__smear {
+  position: absolute;
+  inset: -24px;
+  width: calc(100% + 48px);
+  height: calc(100% + 48px);
+  object-fit: cover;
+  filter: blur(8px) saturate(1.3);
+}
+
+.nb-glass__window--art.nb-ev__band {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  height: auto;
+  aspect-ratio: auto;
+  margin: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: 0 6px 14px rgb(0 0 0 / 35%);
+}
+
+.nb-glass__window--art .nb-ev__band-img { width: 100%; height: auto; object-fit: contain; }
+
+/* The open part over the picture: clicks fall through to the picture (opens the big view). */
+.nb-glass__window { flex: 1 0 var(--nb-glass-open, 150px); pointer-events: none; }
+/* Above a banner: nothing on a PC; on a phone's tall card the blurred copy above the banner. */
+.nb-glass__window--above { flex: 1 0 0; }
+.nb-glass--c .nb-glass__window--art { margin-bottom: 8px; }
+
+.nb-glass__panel {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 12px;
+  color: var(--nb-ink);
+  background: rgb(255 248 232 / 52%);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  backdrop-filter: blur(14px) saturate(1.5);
+}
+
+/* No glass in this browser: the same panel, nearly solid, so the words stay readable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .nb-glass__panel { background: rgb(255 248 232 / 90%); }
+}
+
+.nb--classic .nb-glass__panel { background: rgb(244 230 196 / 66%); }
+
+/* The parts that had their own paper boxes keep a lighter frost of their own. */
+.nb-glass__panel .nb-poster__title { text-shadow: 0 1px 0 rgb(255 255 255 / 70%); }
+
+/* A: a glass strip along the bottom, edge to edge, a bright line along its top. */
+.nb-glass--a .nb-glass__panel { box-shadow: inset 0 1px 0 rgb(255 255 255 / 85%), 0 -6px 16px rgb(0 0 0 / 25%); }
+
+/* B: a taller glass over the lower part, rounded top, a softer frost that melts into the picture. */
+.nb-glass--b { --nb-glass-open: 110px; }
+.nb-glass--b .nb-glass__panel {
+  padding-top: 26px;
+  border-radius: 22px 22px 0 0;
+  background: linear-gradient(rgb(255 248 232 / 30%), rgb(255 248 232 / 62%) 60px);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 60%);
+}
+
+.nb--classic .nb-glass--b .nb-glass__panel { background: linear-gradient(rgb(244 230 196 / 34%), rgb(244 230 196 / 68%) 60px); }
+
+/* C: a glass card floating inside the picture, margins all round, a bright rim and a shadow. */
+.nb-glass--c { --nb-glass-open: 140px; }
+.nb-glass--c .nb-glass__panel {
+  margin: 0 10px 10px;
+  border-radius: 16px;
+  border: 1px solid rgb(255 255 255 / 70%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), inset 0 -1px 0 rgb(255 255 255 / 35%), 0 8px 18px rgb(0 0 0 / 40%);
+}
+
+
+/* Phones: the card fills its place, the glass at its foot, the picture over the rest. */
+@media (max-width: 620px), (max-height: 500px) {
+  .nb__slot > .nb-poster:has(> .nb-glass) { height: 100%; }
+  .nb__slot > .nb-poster:has(> .nb-glass) > .nb-poster__body.nb-glass { flex: 1 1 auto; }
+}
+
+@media (max-height: 500px) {
+  .nb-glass { --nb-glass-open: 64px; }
+  .nb-glass--b { --nb-glass-open: 48px; }
+  .nb-glass--c { --nb-glass-open: 56px; }
+  .nb-glass[data-glass-art="painted"] { --nb-glass-open: 96px; }
+  .nb-glass__panel { gap: 6px; padding: 8px 10px; }
+}
+
+/* The big view shows the picture whole (owner, 15 Dec 2026): contained, over a blurred copy that fills the rest. */
+.nb-big__img { object-fit: contain; object-position: 50% 50%; z-index: 1; }
+.nb-big__smear {
+  position: absolute;
+  inset: -30px;
+  width: calc(100% + 60px);
+  height: calc(100% + 60px);
+  object-fit: cover;
+  filter: blur(22px) saturate(1.2) brightness(0.7);
+}
+
+.nb-big__art--template > .nb-ev__band { position: relative; z-index: 1; }
+.nb-big__art--template > .nb-ev__band:not(.nb-ev__band--template) { background: none; box-shadow: none; }
+.nb-big__art > .nb-painted__title { position: relative; z-index: 2; }

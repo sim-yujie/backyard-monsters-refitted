@@ -159,3 +159,60 @@ export const featureBand = (
   band.append(left, box, ...right, el("span", `nb-weekend__pct nb-ev__band-stamp`, stamp));
   return band;
 };
+
+/* ── Glass cards (owner, 15 Dec 2026) ────────────────────────────────────── */
+
+/**
+ * The look of an event card's "liquid glass" panel, while the owner picks one
+ * from pictures: A a glass strip along the bottom, B a glass panel over the
+ * lower part with a soft top edge, C a glass card inset with margins. A
+ * dev-only `?nbglass=a|b|c` switches it; A otherwise.
+ */
+export type GlassVersion = "a" | "b" | "c";
+
+export const glassVersion = (search: string = typeof location === "undefined" ? "" : location.search): GlassVersion => {
+  if (!import.meta.env.DEV) return "a";
+  const pick = new URLSearchParams(search).get("nbglass");
+  return pick === "b" || pick === "c" ? pick : "a";
+};
+
+/** How an event's picture fills its card, by its shape. */
+export type GlassArtShape = "painted" | "banner" | "template";
+
+export const glassArtShape = (art: HTMLElement): GlassArtShape =>
+  art.classList.contains("nb-ev__band--painted") ? "painted" : art.classList.contains("nb-ev__band--template") ? "template" : "banner";
+
+/**
+ * An event card with its picture as the whole card's background and its
+ * words and buttons on a frosted glass panel (owner, 15 Dec 2026). `body`
+ * holds the picture first (`art`, from {@link eventArt}, {@link paintedBand}
+ * or {@link featureBand}), then everything else, which moves onto the glass.
+ *
+ * - A painted poster (3:4) covers the card, its top (the face) in the open part.
+ * - A template band (the event's colours and two monsters) fills the card, the monsters in the open part.
+ * - A wide banner (6:1, 3:1) would lose most of itself covering a tall card,
+ *   so it shows whole across the card (at the top on a PC, just above the glass
+ *   on a phone's tall card), over a blurred, enlarged copy of itself that fills
+ *   the rest of the card.
+ */
+export const glassCard = (body: HTMLElement, art: HTMLElement, version: GlassVersion = glassVersion()): HTMLElement => {
+  const shape = glassArtShape(art);
+  body.classList.add("nb-glass", `nb-glass--${version}`);
+  body.dataset["glassArt"] = shape;
+  const panel = el("div", "nb-glass__panel");
+  panel.append(...[...body.children].filter((child) => child !== art));
+  if (shape === "banner") {
+    const bg = el("div", "nb-glass__bg nb-glass__bg--smear");
+    const source = art.querySelector("img")?.getAttribute("src");
+    if (source) bg.append(posterPicture(source, "nb-glass__smear"));
+    bg.addEventListener("click", () => art.click());
+    art.classList.add("nb-glass__window", "nb-glass__window--art");
+    // The open part above the banner shows its blurred copy: nothing on a PC (the banner on top), most of a
+    // phone's tall card (the banner sits on the glass, the blurred scene above it).
+    body.replaceChildren(bg, el("div", "nb-glass__window nb-glass__window--above"), art, panel);
+  } else {
+    art.classList.add("nb-glass__bg");
+    body.replaceChildren(art, el("div", "nb-glass__window"), panel);
+  }
+  return body;
+};
