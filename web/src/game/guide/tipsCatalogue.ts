@@ -126,7 +126,13 @@ export const TIPS: Readonly<Partial<Record<GuideScreen, readonly Tip[]>>> = {
   ],
   [GuideScreen.MONSTERS_HOUSING]: [
     {
-      text: "This is your army. Juicing a monster turns it back into {goo}.",
+      text: "This is your army. Bigger {Housing} means a bigger army.",
+      target: [{ selector: ".housing-living" }, { selector: ".housing-space" }],
+    },
+  ],
+  [GuideScreen.MONSTERS_JUICE]: [
+    {
+      text: "Juicing a monster turns it back into {goo}.",
       target: { selector: ".housing-juice" },
     },
   ],

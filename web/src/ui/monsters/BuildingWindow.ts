@@ -1,4 +1,5 @@
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
+import { tutTarget, TutTarget } from "@/game/guide/targets";
 import { YardChangeReason, type YardChange, type YardUiBinding } from "@/game/yard/YardStore";
 import type { YardBuilding } from "@/game/yard/yardModel";
 import { centreWindow, type CentreWindow } from "@/ui/centreWindow";
@@ -12,58 +13,56 @@ import {
   type MonstersTab,
   type MonstersTabDefinition,
 } from "./monstersTab";
-import { monstersTabsFor } from "./tabs";
+import { jobFor } from "./tabs";
 
 /**
  * A monster building's own window (owner, 15 Dec 2026: "go back to how flash
- * did it"). Clicking the Monster Locker, a Hatchery or the HCC opens ONE
- * window with two tabs: the building's job (Unlock, Hatch) first, then
- * Upgrade, which holds the yard's own building panel (`BuildingPanel`)
- * unchanged. The scene keeps driving that panel as before (show, tick, its
- * redraws); this window only hosts its element in the Upgrade tab.
+ * did it"). Clicking a monster building opens ONE window with two tabs: the
+ * building's job first (`tabs.ts`: Unlock, Hatch, Housing, Juice, Bunker,
+ * Train, Lab, Champion, Freeze), then Upgrade, which holds the yard's own
+ * building panel (`BuildingPanel`) unchanged. The scene keeps driving that
+ * panel as before (show, tick, its redraws); this window only hosts its
+ * element in the Upgrade tab. It replaced the HUD's Monsters button and its
+ * six-tab Monsters screen.
  *
- * PROTOTYPE (feat/monster-panels): `?mpanel=a|b|c` picks one of the looks the
- * owner chooses between; without it the game keeps today's Monsters window.
- * The look only changes the frame's size and the tab plates (monster-window.css).
+ * The frame fits its tab (the owner's look B, desk mon-panels1): the job tab
+ * at its own width (the Hatch tab its 1160px), Upgrade shrunk to the
+ * building card (`monster-window.css`). A phone shows it as a full-screen sheet.
+ *
+ * The window stays its building's: on a Hatchery's Hatch tab the player can
+ * pick another hatchery to fill, but the title and the Upgrade tab stay on
+ * the hatchery that was clicked (owner, desk mon-panels1 "follow=clicked").
  */
-
-/** The looks on trial (see `monster-window.css`). */
-export type BuildingWindowLook = "a" | "b" | "c";
 
 /** Which of the two tabs is showing. */
 export type BuildingWindowTab = "job" | "upgrade";
 
-/** `?mpanel=a|b|c`, or null for today's flow. Read once per page. */
-export const buildingWindowLook = (): BuildingWindowLook | null => {
-  if (typeof location === "undefined") return null;
-  const value = new URLSearchParams(location.search).get("mpanel");
-  return value === "a" || value === "b" || value === "c" ? value : null;
-};
+/** The building's job tab, when it has a window (a monster building on the own yard), else null. */
+export const jobTabFor = (binding: YardUiBinding, type: number): MonstersTabDefinition | null =>
+  jobFor(binding.store.kind, type);
 
-/** The buildings the prototype gives a window: the Locker, the Hatcheries and the HCC. */
-const JOB_FOR: Readonly<Record<number, MonstersTabId>> = {
-  [MonsterBuilding.LOCKER]: MonstersTabId.UNLOCK,
-  [MonsterBuilding.HATCHERY]: MonstersTabId.HATCH,
-  [MonsterBuilding.HCC]: MonstersTabId.HATCH,
-};
-
-/** The building's job tab, when it gets a window of its own here. */
-export const jobTabFor = (binding: YardUiBinding, type: number): MonstersTabDefinition | null => {
-  const id = JOB_FOR[type];
-  if (!id) return null;
-  return monstersTabsFor(binding.store.kind).find((tab) => tab.id === id) ?? null;
-};
-
-const JOB_SCREEN: Partial<Record<MonstersTabId, GuideScreen>> = {
+/** The tutorial's screen id for each job (issue #227, `guideBus.ts`). */
+const JOB_SCREEN: Readonly<Record<MonstersTabId, GuideScreen>> = {
   [MonstersTabId.UNLOCK]: GuideScreen.MONSTERS_UNLOCK,
   [MonstersTabId.HATCH]: GuideScreen.MONSTERS_HATCH,
+  [MonstersTabId.HOUSING]: GuideScreen.MONSTERS_HOUSING,
+  [MonstersTabId.JUICE]: GuideScreen.MONSTERS_JUICE,
+  [MonstersTabId.BUNKER]: GuideScreen.MONSTERS_BUNKER,
+  [MonstersTabId.TRAIN]: GuideScreen.MONSTERS_TRAIN,
+  [MonstersTabId.LAB]: GuideScreen.MONSTERS_LAB,
+  [MonstersTabId.CHAMPION]: GuideScreen.CHAMPION,
+  [MonstersTabId.FREEZE]: GuideScreen.MONSTERS_FREEZE,
 };
 
 export interface BuildingWindowOptions {
   readonly binding: YardUiBinding;
-  readonly look: BuildingWindowLook;
   /** After the player (or another window) closes it: the scene drops the selection. */
   readonly onClose: () => void;
+  /**
+   * A job tab asks for another job (the Locker's "Hatch", Housing's "Juice
+   * some"): the scene opens the window of the building that does it.
+   */
+  readonly openJob: (id: MonstersTabId, focus?: MonstersFocus) => void;
 }
 
 export class BuildingWindow {
@@ -73,21 +72,21 @@ export class BuildingWindow {
 
   private readonly binding: YardUiBinding;
   private readonly onClose: () => void;
+  private readonly openJob: BuildingWindowOptions["openJob"];
   private readonly panel: Panel;
   private readonly centre: CentreWindow;
   private readonly jobButton: HTMLButtonElement;
   private readonly jobLabel: HTMLElement;
   private readonly jobPic: HTMLImageElement;
   private readonly upgradeButton: HTMLButtonElement;
+  private readonly closeButton: HTMLButtonElement;
   private readonly jobSlot: HTMLElement;
-  /** Look c's big picture of the building beside its card on Upgrade. */
-  private readonly picture: HTMLImageElement;
-  private readonly pictureName: HTMLElement;
   private readonly created = new Map<MonstersTabId, MonstersTab>();
   private readonly unsubscribe: () => void;
 
   private job: MonstersTabDefinition | null = null;
   private visible: MonstersTab | null = null;
+  /** The building the window belongs to: the one clicked. */
   private building: YardBuilding | null = null;
   private tab: BuildingWindowTab = "job";
   private opened = false;
@@ -96,9 +95,9 @@ export class BuildingWindow {
   constructor(options: BuildingWindowOptions) {
     this.binding = options.binding;
     this.onClose = options.onClose;
+    this.openJob = options.openJob;
     this.panel = new Panel({ title: "", className: "monsters-screen building-window", closable: false });
     this.element = this.panel.element;
-    this.element.dataset["look"] = options.look;
     this.element.hidden = true;
     this.element.setAttribute("role", "region");
     this.centre = centreWindow(this.element, () => this.close());
@@ -125,6 +124,7 @@ export class BuildingWindow {
     upWord.className = "building-window__tab-word";
     upWord.textContent = "Upgrade";
     this.upgradeButton = this.tabButton("upgrade", upPic, upWord);
+    tutTarget(this.upgradeButton, `${TutTarget.MONSTERS_TAB}upgrade`);
     strip.append(this.jobButton, this.upgradeButton);
     strip.addEventListener("keydown", (event) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
@@ -134,13 +134,13 @@ export class BuildingWindow {
       (next === "job" ? this.jobButton : this.upgradeButton).focus();
     });
 
-    const close = document.createElement("button");
-    close.type = "button";
-    close.className = "btn btn--ghost btn--icon monsters-screen__close";
-    close.setAttribute("aria-label", "Close building window");
-    close.textContent = "×";
-    close.addEventListener("click", () => this.close());
-    this.panel.titlebar.append(strip, close);
+    this.closeButton = document.createElement("button");
+    this.closeButton.type = "button";
+    this.closeButton.className = "btn btn--ghost btn--icon monsters-screen__close";
+    this.closeButton.setAttribute("aria-label", "Close");
+    this.closeButton.textContent = "×";
+    this.closeButton.addEventListener("click", () => this.close());
+    this.panel.titlebar.append(strip, this.closeButton);
 
     this.jobSlot = document.createElement("div");
     this.jobSlot.className = "monsters-body building-window__job";
@@ -148,15 +148,6 @@ export class BuildingWindow {
     this.upgradeSlot = document.createElement("div");
     this.upgradeSlot.className = "building-window__upgrade";
     this.upgradeSlot.setAttribute("role", "tabpanel");
-    const figure = document.createElement("figure");
-    figure.className = "building-window__picture";
-    this.picture = document.createElement("img");
-    this.picture.alt = "";
-    this.picture.draggable = false;
-    this.pictureName = document.createElement("figcaption");
-    this.pictureName.className = "building-window__picture-name";
-    figure.append(this.picture, this.pictureName);
-    this.upgradeSlot.append(figure);
     this.panel.setContent(this.jobSlot, this.upgradeSlot);
     this.unsubscribe = this.binding.store.subscribe((change) => this.onChange(change));
   }
@@ -169,31 +160,46 @@ export class BuildingWindow {
     return this.tab;
   }
 
+  /** The building the window belongs to while open. */
+  get buildingId(): number | null {
+    return this.opened ? (this.building?.id ?? null) : null;
+  }
+
+  /** The job showing (or last shown). */
+  get jobId(): MonstersTabId | null {
+    return this.job?.id ?? null;
+  }
+
   mount(container: HTMLElement): this {
     container.append(this.element);
     return this;
   }
 
-  /** Opens on `building` with `job` as its first tab (or `tab` when given). */
-  open(building: YardBuilding, job: MonstersTabDefinition, tab: BuildingWindowTab = "job"): void {
+  /** Opens on `building` with `job` as its first tab (or on `tab` when given), the job told `focus`. */
+  open(building: YardBuilding, job: MonstersTabDefinition, focus: MonstersFocus = {}, tab: BuildingWindowTab = "job"): void {
     if (this.destroyed) return;
     const sameJob = this.job?.id === job.id;
     this.job = job;
     this.building = building;
     this.jobLabel.textContent = job.label;
     this.jobPic.src = buildPictureUrl(building.type, this.binding.store.kind);
+    tutTarget(this.jobButton, `${TutTarget.MONSTERS_TAB}${job.id}`);
     this.element.dataset["job"] = job.id;
     this.setTitle(building);
     if (!sameJob) this.hideVisible();
     const wasOpen = this.opened;
     this.opened = true;
     this.element.hidden = false;
-    this.show(tab, { buildingId: building.id }, !wasOpen);
+    this.show(tab, { buildingId: building.id, ...focus }, !wasOpen);
   }
 
-  /** The building changed under the window (the Hatch tab picked another hatchery): its name follows. */
-  follow(building: YardBuilding): void {
-    if (!this.opened) return;
+  /**
+   * The clicked building changed under the window (a level gained, a new
+   * yard drawn): its title follows. Another building is ignored: the window
+   * stays the clicked one's (follow=clicked).
+   */
+  refresh(building: YardBuilding): void {
+    if (!this.opened || building.id !== this.building?.id) return;
     this.building = building;
     this.setTitle(building);
     this.markOwner();
@@ -203,14 +209,6 @@ export class BuildingWindow {
     const job = this.job;
     if (!job || !this.opened) return;
     const switched = first || this.tab !== tab;
-    // Looks a and c keep the frame's size on Upgrade: its height as the job tab left it.
-    if (!first && this.tab === "job" && tab === "upgrade") {
-      const box = this.element.getBoundingClientRect();
-      this.element.style.setProperty("--bw-job-height", `${Math.round(box.height)}px`);
-      this.element.style.setProperty("--bw-job-width", `${Math.round(box.width)}px`);
-      // And its place: the tabs and the close button stay where they were (astra round 1).
-      this.element.style.setProperty("--bw-job-top", `${Math.round(this.element.offsetTop)}px`);
-    }
     this.tab = tab;
     // The frame's width and height follow the tab (monster-window.css); set
     // before the middle window measures itself.
@@ -221,11 +219,11 @@ export class BuildingWindow {
     this.upgradeButton.tabIndex = tab === "upgrade" ? 0 : -1;
     this.jobSlot.hidden = tab !== "job";
     this.upgradeSlot.hidden = tab !== "upgrade";
-    if (first || switched) this.centre.opened();
+    if (switched) this.centre.opened();
     if (tab === "job") {
       let view = this.created.get(job.id);
       if (!view) {
-        view = job.create({ binding: this.binding, showTab: () => undefined });
+        view = job.create({ binding: this.binding, showTab: (id, next) => this.openJob(id, next) });
         this.created.set(job.id, view);
       }
       if (this.visible !== view) {
@@ -233,7 +231,7 @@ export class BuildingWindow {
         this.jobSlot.replaceChildren(view.element);
       }
       this.visible = view;
-      view.show(focus.buildingId === undefined && this.building ? { buildingId: this.building.id } : focus);
+      view.show(focus.buildingId === undefined && this.building ? { ...focus, buildingId: this.building.id } : focus);
       this.markOwner();
     } else {
       this.hideVisible();
@@ -241,7 +239,7 @@ export class BuildingWindow {
     if (first) (tab === "job" ? this.jobButton : this.upgradeButton).focus({ preventScroll: true });
     if (switched) {
       const screen = tab === "job" ? JOB_SCREEN[job.id] : GuideScreen.BUILDING;
-      if (screen) guideBus.emit("screen", { id: screen, root: this.element, header: this.panel.titlebar });
+      guideBus.emit("screen", { id: screen, root: this.element, header: this.panel.titlebar });
     }
   }
 
@@ -295,7 +293,7 @@ export class BuildingWindow {
     return ids.length > 1 ? `${building.name} ${ids.indexOf(building.id) + 1}` : building.name;
   }
 
-  /** Rings the owner's card in the Hatch tab and badges it with its number. */
+  /** Rings the window's own hatchery card in the Hatch tab and badges it with its number. */
   private markOwner(): void {
     const building = this.building;
     if (!building) return;
@@ -311,8 +309,7 @@ export class BuildingWindow {
   private setTitle(building: YardBuilding): void {
     const name = this.nameOf(building);
     this.panel.setTitle(building.level > 0 ? `${name} · Level ${building.level}` : name);
-    this.picture.src = buildPictureUrl(building.type, this.binding.store.kind);
-    this.pictureName.textContent = name;
+    this.closeButton.setAttribute("aria-label", `Close ${name}`);
   }
 
   private onChange(change: YardChange): void {

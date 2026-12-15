@@ -277,7 +277,7 @@ describe("YardDock", () => {
 
     const onClick = vi.fn();
     const goals = dockButton("goals", "Goals", document.createElement("span"), onClick);
-    dock.placeBesideMonsters(goals.element);
+    dock.placeInRow(goals.element);
     expect(goals.element.getAttribute("data-tut")).toBe("dock-goals");
     expect(goals.element.dataset["dock"]).toBe("goals");
     goals.element.click();

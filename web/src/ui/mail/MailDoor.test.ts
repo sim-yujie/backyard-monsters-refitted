@@ -117,7 +117,7 @@ describe("the yard dock's place for Mail", () => {
   it("puts the Mail button right after Monsters", () => {
     const dock = new YardDock({ onMap: vi.fn(), onLayout: vi.fn(), onBuild: vi.fn() });
     const mail = new MailButton({ style: "dock", onOpen: vi.fn() });
-    dock.placeBesideMonsters(mail.element);
+    dock.placeInRow(mail.element);
     const names = [...dock.element.querySelectorAll<HTMLElement>("[data-dock]")].map((one) => one.dataset["dock"]);
     expect(names.indexOf("mail")).toBe(names.indexOf("monsters") + 1);
     dock.destroy();

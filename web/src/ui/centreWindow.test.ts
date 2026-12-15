@@ -131,7 +131,7 @@ describe("centreWindow: computer or phone", () => {
 describe("Middle windows: which windows", () => {
   /** Every window the owner wants in the middle, by its source. */
   const MIDDLE = [
-    "monsters/MonstersScreen.ts", // Locker, Hatch, Housing, Train, Lab tabs
+    "monsters/BuildingWindow.ts", // every monster building: its job and Upgrade
     "siege/SiegeScreen.ts",
     "yard/ShopScreen.ts",
     "mail/MailboxScreen.ts",

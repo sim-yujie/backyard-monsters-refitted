@@ -364,7 +364,8 @@ export const TOUR: readonly TourStop[] = [
   { text: LINES.raidStart, raid: true },
   { text: LINES.raidEnd },
   { text: GUIDE_BUILDS["build-housing"]!.lines.open, cue: BUILD_CUE, target: TutTarget.DOCK_BUILD },
-  { text: LINES.pokeys, cue: CUES.pokeys!, target: TutTarget.DOCK_MONSTERS },
+  // The Pokeys live in Housing: tap it to see them (the Monsters button left the dock, 15 Dec 2026).
+  { text: LINES.pokeys, cue: CUES.pokeys!, target: `${TutTarget.BUILDING_TYPE}${GUIDE_BUILDS["build-housing"]!.type}` },
   { text: GUIDE_BUILDS["build-maproom"]!.lines.open, cue: { kind: "building", type: GUIDE_BUILDS["build-maproom"]!.type } },
   { text: GUIDE_BUILDS["build-flinger"]!.lines.open, cue: { kind: "building", type: GUIDE_BUILDS["build-flinger"]!.type } },
   { text: LINES.openMap, cue: CUES.openMap!, target: TutTarget.DOCK_MAP },

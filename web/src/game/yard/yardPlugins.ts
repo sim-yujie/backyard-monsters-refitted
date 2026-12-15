@@ -33,17 +33,15 @@ export interface YardSceneControls {
   openBuildMenu(type?: number): void;
   /** Closes the Build menu and puts down any building in hand. */
   closeBuildMenu(): void;
-  /**
-   * Pans to a building and opens its panel; with `champion`, the Monsters
-   * screen's Champion tab too, on the Cage's or Chamber's part.
-   */
-  focusBuilding(id: number, champion?: boolean): void;
+  /** Pans to a building and opens its panel (a monster building's own window). */
+  focusBuilding(id: number): void;
   /** Closes the building panel. */
   closePanel(): void;
   /** The building whose panel is open, or null. */
   selectedBuilding(): number | null;
   /** The Map door: Map Room 1 or 2, or the way to build a Map Room. */
   openMap(): void;
+  /** Opens the window of the building that does a job (`YardSceneHooks.openMonsters`). */
   openMonsters(tab: MonstersTabId, focus?: MonstersFocus): void;
   /** Opens the Shop; with "repairs", scrolled to its Repairs card (Flash's `STORE.ShowB(3, 1, ["FIX"])`). */
   openShop(section?: "repairs"): void;
@@ -75,7 +73,7 @@ export interface YardMounts {
   readonly canvas: HTMLCanvasElement;
   /** The overlay: `content`, `modal`, and `guide` for Bob. */
   readonly overlay: Overlay;
-  /** The round buttons; `placeBesideMonsters` takes a new one (`dockButton` makes it). */
+  /** The round buttons; `placeInRow` takes a new one (`dockButton` makes it). */
   readonly dock: YardDock;
   readonly hud: Hud;
   readonly notices: Notices;

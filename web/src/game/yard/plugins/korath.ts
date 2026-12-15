@@ -76,10 +76,10 @@ export const korathPlugin = (
           scene.openBuildMenu(CHAMPION_CHAMBER_TYPE);
           break;
         case "openCage":
-          scene.focusBuilding(step.cage, true);
+          scene.focusBuilding(step.cage);
           break;
         case "openChamber":
-          scene.focusBuilding(step.chamber, true);
+          scene.focusBuilding(step.chamber);
           break;
         case "cageBuilding":
           break;

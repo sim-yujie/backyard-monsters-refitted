@@ -59,9 +59,6 @@ export const housingExpansionOf = (
 ): typeof HOUSING_EXPANSION | typeof INFERNO_HOUSING_EXPANSION =>
   isInfernoSave(save) ? INFERNO_HOUSING_EXPANSION : HOUSING_EXPANSION;
 
-/** The `hstage` value of a hatchery whose monster is done and waits for room (`production.ts`). */
-const STAGE_WAITING = 2;
-
 export interface HousingSummary {
   readonly used: number;
   readonly total: number;
@@ -163,19 +160,3 @@ export const housingSummary = (save: BaseLoadResponse, now: number): HousingSumm
   used: housingUsed(save),
   total: housingCapacity(save, now),
 });
-
-/**
- * How many hatcheries have a finished monster waiting for room: `hstage` 2
- * with a monster in its `h` entry (`server/src/services/yard/production.ts`,
- * `readProduction`).
- */
-export const stalledHatcheries = (save: BaseLoadResponse): number => {
-  const stages = save.monsters?.hstage ?? [];
-  const entries = save.monsters?.h ?? [];
-  let stalled = 0;
-  stages.forEach((stage, i) => {
-    const monster = entries[i]?.[0];
-    if (Number(stage) === STAGE_WAITING && typeof monster === "string" && monster !== "") stalled++;
-  });
-  return stalled;
-};

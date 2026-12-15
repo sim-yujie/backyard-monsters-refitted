@@ -97,7 +97,6 @@ import { YardViewBar } from "@/ui/YardViewBar";
 import { DaydreamButton } from "@/ui/yard/DaydreamButton";
 import { quality } from "@/game/quality";
 import { currentScreenName } from "@/game/bugReport/screenCapture";
-import { finishedMonstersJobs } from "@/game/monsters/finishedJobs";
 import { onJuiced } from "@/game/monsters/juiceNews";
 import { onFed } from "@/game/monsters/feedNews";
 import { openInfernoMap } from "@/game/inferno/tribeEntry";
@@ -112,7 +111,7 @@ import {
 import { BuildCategory, buildOffer, buildsAtOnce, categoryOf } from "@/game/yard/buildCatalogue";
 import { spurtzAllowed } from "@/game/yard/spurtzReward";
 import { topUpPrice } from "@/game/yard/resourcePacks";
-import { WALL_TYPES } from "@/game/yard/buildingCosts";
+import { nameOf, WALL_TYPES } from "@/game/yard/buildingCosts";
 import { RIME_WALL_TYPE } from "@/game/combat/rules/frostmaw";
 import { lineBudgetOf, readLineModePreference, writeLineModePreference } from "@/game/yard/wallLine";
 import { BuildPlacement } from "@/game/yard/BuildPlacement";
@@ -187,8 +186,7 @@ import { Notices } from "@/ui/maproom/Notices";
 import { krallenPenaltyNotice } from "@/game/events/eventsModel";
 import { showTakenOver } from "@/ui/maproom/TakeoverDialog";
 import { showBuildMapRoom } from "@/ui/maproom1/MapRoomPrompt";
-import { MonstersScreen } from "@/ui/monsters/MonstersScreen";
-import { BuildingWindow, buildingWindowLook, jobTabFor } from "@/ui/monsters/BuildingWindow";
+import { BuildingWindow, jobTabFor } from "@/ui/monsters/BuildingWindow";
 import { SiegeScreen } from "@/ui/siege/SiegeScreen";
 import type { SiegeSite } from "@/game/siege/siege";
 import { ShopScreen } from "@/ui/yard/ShopScreen";
@@ -206,13 +204,7 @@ import { noteYardLoading } from "@/game/safeModeYard";
 import { reportLook } from "@/app/lookReport";
 import { takeSettingsPlace } from "@/app/settingsReopen";
 import { holdReload } from "@/app/settingsReload";
-import {
-  MONSTERS_TAB_ORDER,
-  MonsterBuilding,
-  MonstersTabId,
-  monstersTabFor,
-  type MonstersFocus,
-} from "@/ui/monsters/monstersTab";
+import { MONSTERS_TAB_ORDER, MonsterBuilding, MonstersTabId, type MonstersFocus } from "@/ui/monsters/monstersTab";
 import { monstersTabsFor } from "@/ui/monsters/tabs";
 import { setResourceRealm } from "@/ui/resourceIcon";
 import { setScreenTune } from "@/game/sound/sound";
@@ -518,9 +510,10 @@ export class YardScene implements Scene {
   private panelDock: HTMLElement | null = null;
   /** Stops hearing middle windows open (`ui/centreWindow.ts`). */
   private stopCentreWatch: (() => void) | null = null;
-  /** The own yard's Monsters screen (§4.1), built the first time it opens. */
-  private monsters: MonstersScreen | null = null;
-  /** A monster building's own window (prototype `?mpanel=`), hosting the building panel as its Upgrade tab. */
+  /**
+   * A monster building's own window (owner, 15 Dec 2026), hosting the
+   * building panel as its Upgrade tab; built the first time one opens.
+   */
   private buildingWindow: BuildingWindow | null = null;
   /** The Chaos Lab and Chaos Factory screen (Inferno WP 6.4), made on first open. */
   private siege: SiegeScreen | null = null;
@@ -740,6 +733,9 @@ export class YardScene implements Scene {
         this.select(building);
         return true;
       };
+      // And to find them: every building's id, type, level and name.
+      (window as unknown as { __yardBuildings?: () => unknown[] }).__yardBuildings = () =>
+        (this.yard?.buildings ?? []).map(({ id, type, level, name }) => ({ id, type, level, name }));
     }
     this.viewportWidth = context.width;
     this.viewportHeight = context.height;
@@ -905,7 +901,7 @@ export class YardScene implements Scene {
         // An alliance invite accepted in the mail (beta 7): the yard's load carries the alliance.
         onAllianceJoined: () => void this.store?.refresh(),
       });
-      this.dock?.placeBesideMonsters(tutTarget(this.mail.button.element, TutTarget.DOCK_MAIL));
+      this.dock?.placeInRow(tutTarget(this.mail.button.element, TutTarget.DOCK_MAIL));
       // A friend-test notice opens the Baiter window's tab (beta 9 #4).
       // Its own undo: the canvas targets' list is cleared whenever the camera is set up again.
       this.clearBaiterOpener?.();
@@ -963,7 +959,7 @@ export class YardScene implements Scene {
     // 2026, option A), as the Build menu always did.
     // On a phone the panel waits under the sheet, as before.
     this.stopCentreWatch = onCentreWindowOpen(() => {
-      // Not the building's own window (prototype `?mpanel=`): it holds the panel.
+      // Not a monster building's own window: it holds the panel.
       if (openCentreWindow() !== null && openCentreWindow() === this.buildingWindow?.element) return;
       if (centredLayout()) this.select(null);
     });
@@ -983,7 +979,7 @@ export class YardScene implements Scene {
         ready: () => this.yard !== null && !this.planner && !this.compare && !this.attackGuard?.locked && !sceneLocked(),
       });
       this.daydreamButton = new DaydreamButton();
-      this.dock?.placeBesideMonsters(this.daydreamButton.element);
+      this.dock?.placeInRow(this.daydreamButton.element);
     }
     // A Style, Music or Monster detail change waits for unsaved planner work to be saved or dropped.
     this.releaseReload ??= holdReload(() => (this.planner?.hasUnsavedChanges ? "planner" : null));
@@ -1257,7 +1253,6 @@ export class YardScene implements Scene {
       // after it closes.
       if (!this.planner) this.store?.tick();
       this.panel?.tick(Date.now() / 1000);
-      this.monsters?.tick();
       this.buildingWindow?.tick();
       this.siege?.tick();
       this.shop?.tick();
@@ -2067,7 +2062,8 @@ export class YardScene implements Scene {
     window.setTimeout(remove, 2_000);
   }
 
-  private select(building: YardBuilding | null): void {
+  /** Selects a building (its panel, or its own window with `focus` for the job tab), or none. */
+  private select(building: YardBuilding | null, focus: MonstersFocus = {}): void {
     // In planner mode the selection belongs to the planner, which draws its own
     // chrome and has its own multi-selection; the read-only panel stays shut.
     if (this.planner) return;
@@ -2093,14 +2089,15 @@ export class YardScene implements Scene {
       return;
     }
 
-    // The panel and a middle window (the Build menu, the Monsters screen, the
-    // Shop, ...) make way for each other on a computer (owner, 9 Nov 2026,
-    // option A): the window in the middle shuts as a building's panel opens
-    // on the right. A phone keeps its old way: only the Build menu shuts.
-    // A monster building's own window (prototype `?mpanel=`) steps aside
-    // quietly; it opens again below when this building has one too.
-    const look = buildingWindowLook();
-    const job = look && this.binding && building.level > 0 ? jobTabFor(this.binding, building.type) : null;
+    // The panel and a middle window (the Build menu, the Shop, ...) make way
+    // for each other on a computer (owner, 9 Nov 2026, option A): the window
+    // in the middle shuts as a building's panel opens on the right. A phone
+    // keeps its old way: only the Build menu shuts. A monster building's own
+    // window steps aside quietly; it opens again below when this building
+    // has one too. Still on its first build (level 0), a building has no
+    // working window yet: its panel's construction info is all a click opens (#281).
+    const job =
+      this.binding && !this.planner && building.level > 0 ? jobTabFor(this.binding, building.type) : null;
     this.buildingWindow?.close(true);
 
     if (centredLayout()) closeCentreWindow();
@@ -2134,21 +2131,21 @@ export class YardScene implements Scene {
             }),
       }).mount(dock);
     }
-    // The monster building's own window: Hatch or Unlock first, the panel as
-    // its Upgrade tab (owner, 15 Dec 2026; prototype `?mpanel=a|b|c`).
+    // A monster building's own window: its job first (Unlock, Hatch, ...),
+    // the panel as its Upgrade tab (owner, 15 Dec 2026), on a phone too, as
+    // a full-screen sheet.
     const binding = this.binding;
     const context = this.context;
-    if (look && job && binding && context) {
+    if (job && binding && context) {
       this.buildingWindow ??= new BuildingWindow({
         binding,
-        look,
         onClose: () => this.select(null),
+        openJob: (id, next) => this.openMonsters(id, next),
       }).mount(context.overlay.content);
-      this.monsters?.close();
       this.panel.setHosted(true);
       this.buildingWindow.upgradeSlot.append(this.panel.element);
       this.panel.show(building);
-      this.buildingWindow.open(building, job);
+      this.buildingWindow.open(building, job, focus);
       guideBus.emit("panel", { building: { id: building.id, type: building.type } });
       return;
     }
@@ -2158,51 +2155,55 @@ export class YardScene implements Scene {
     }
     this.panel.show(building);
     guideBus.emit("panel", { building: { id: building.id, type: building.type } });
-
-    // On a computer a monster building's click opens its panel only, as
-    // every building's does: the panel keeps its upgrade, and its Open button
-    // brings the Monsters screen to the middle, which closes the panel
-    // (owner, 9 Nov 2026, option A; it opened beside the panel before, D4).
-    // A phone keeps its old way: the click opens the building's tab as a
-    // sheet over the panel, which waits under it (the Champion Cage and
-    // Chamber their Champion tab, the Juicer and Monster Bunker the Housing
-    // tab, since 12 Nov 2026). A Housing's panel is the Housing panel itself
-    // (#170), with the tab's army in it, so the screen steps aside for it.
-    // Still on its first build (level 0), the building has no working window
-    // yet: the panel's construction info is all a click should open (#281).
-    if (centredLayout()) return;
-    const tab = monstersTabFor(building.type);
-    if (building.type === MonsterBuilding.HOUSING || building.type === MonsterBuilding.HOUSING_BUNKER) {
-      this.monsters?.close();
-    } else if (tab && this.binding && building.level > 0) {
-      this.openMonsters(tab, { buildingId: building.id });
-    }
   }
 
   /**
-   * Opens the Monsters screen on a tab (§4.1): the HUD's Monsters button, a
-   * monster building's click and its panel's Open button come here. Own yard
-   * only, and not over the planner.
+   * Opens the window of the building that does a job (owner, 15 Dec 2026:
+   * the Monsters screen and its HUD button are gone): a Map Room 1 card's
+   * Hatch, the events' champion abilities, a tab's link to another job
+   * (the Locker's "Hatch", Housing's "Juice some"). The building is the one
+   * `focus` names when it does that job, else the HCC before a Hatchery,
+   * else the first built. With none built a note says to build one. Own
+   * yard only, and not over the planner.
    */
   private openMonsters(tab: MonstersTabId, focus: MonstersFocus = {}): void {
     const binding = this.binding;
-    const context = this.context;
-    if (!binding || !context || this.planner) return;
-    // An outpost's screen has Hatch and Housing only; the HUD's Monsters
-    // button, which asks for Unlock, opens its first tab there.
-    const tabs = monstersTabsFor(binding.store.kind);
-    const shown = tabs.some((one) => one.id === tab) ? tab : tabs[0]?.id;
-    if (!shown) return;
+    if (!binding || !this.context || this.planner) return;
+    const kind = binding.store.kind;
+    // The Champion Chamber's frozen champions are its own Freeze window now.
+    const id = tab === MonstersTabId.CHAMPION && focus.view === "chamber" ? MonstersTabId.FREEZE : tab;
+    const job = monstersTabsFor(kind).find((one) => one.id === id);
+    if (!job) return;
+    const buildings = binding.store.yard.buildings;
+    const named = focus.buildingId === undefined ? undefined : buildings.find((one) => one.id === focus.buildingId);
+    const building =
+      (named && job.buildings.includes(named.type) && named.level > 0 ? named : undefined) ??
+      job.buildings
+        .map((type) =>
+          buildings.filter((one) => one.type === type && one.level > 0).sort((a, b) => a.id - b.id)[0],
+        )
+        .find((one) => one !== undefined);
+    if (!building) {
+      const type = job.id === MonstersTabId.HATCH ? MonsterBuilding.HATCHERY : (job.buildings[0] ?? 0);
+      const name = nameOf(type, kind) || job.label;
+      this.notices.show("build-first", `Build ${/^[aeiou]/i.test(name) ? "an" : "a"} ${name} first.`, {
+        level: "info",
+        timeoutMs: 6_000,
+      });
+      return;
+    }
+    const open = this.buildingWindow;
+    if (open?.isOpen && open.buildingId === building.id && open.jobId === job.id) {
+      open.show("job", focus);
+      return;
+    }
     this.buildMenu?.close();
     this.shop?.close();
     this.mail?.close();
     this.defences?.close();
     this.hud?.achievements?.close();
     this.siege?.close();
-    this.monsters ??= new MonstersScreen({ binding, tabs }).mount(context.overlay.content);
-    this.monsters.open(shown, focus);
-    // The player is looking: the Monsters button's cyan count starts again (#192).
-    finishedMonstersJobs.clear();
+    this.select(building, focus);
   }
 
   /**
@@ -2220,7 +2221,7 @@ export class YardScene implements Scene {
     this.mail?.close();
     this.defences?.close();
     this.hud?.achievements?.close();
-    this.monsters?.close();
+    this.buildingWindow?.close();
     this.siege ??= new SiegeScreen({ binding, openMap: () => this.openMap() }).mount(context.overlay.content);
     this.siege.open(site);
   }
@@ -2234,6 +2235,9 @@ export class YardScene implements Scene {
     this.renderer.setHatcheryMarks(marks);
     const chosen = marks?.chosen ?? null;
     const selected = this.selected;
+    // A hatchery's own window stays the clicked one's: its title and its
+    // Upgrade tab (owner, desk mon-panels1 "follow=clicked").
+    if (this.buildingWindow?.isOpen) return;
     if (chosen === null || !this.panel || !selected || selected.id === chosen) return;
     if (selected.type !== MonsterBuilding.HATCHERY) return;
     const building = this.yard?.buildings.find((one) => one.id === chosen);
@@ -2241,7 +2245,6 @@ export class YardScene implements Scene {
     this.selected = building;
     this.renderer.setSelected(building);
     this.panel.show(building);
-    this.buildingWindow?.follow(building);
     guideBus.emit("panel", { building: { id: building.id, type: building.type } });
   }
 
@@ -2256,7 +2259,7 @@ export class YardScene implements Scene {
     this.endPlacement();
     this.select(null);
     this.buildMenu?.close();
-    this.monsters?.close();
+    this.buildingWindow?.close();
     this.siege?.close();
     this.shop?.close();
   }
@@ -2274,7 +2277,7 @@ export class YardScene implements Scene {
     if (!binding || !context || this.planner) return;
     this.endPlacement();
     this.buildMenu?.close();
-    this.monsters?.close();
+    this.buildingWindow?.close();
     this.siege?.close();
     this.mail?.close();
     this.defences?.close();
@@ -2320,7 +2323,7 @@ export class YardScene implements Scene {
 
     // The menu docks where the building panel and the Monsters screen do.
     this.select(null);
-    this.monsters?.close();
+    this.buildingWindow?.close();
     this.siege?.close();
     this.shop?.close();
     this.mail?.close();
@@ -3222,7 +3225,7 @@ export class YardScene implements Scene {
     if (!yard || !camera || !context || !hud) return;
 
     this.select(null);
-    this.monsters?.close();
+    this.buildingWindow?.close();
     this.siege?.close();
     this.shop?.close();
     this.mail?.close();
@@ -3732,11 +3735,8 @@ export class YardScene implements Scene {
         this.endPlacement();
         this.buildMenu?.close();
       },
-      focusBuilding: (id, champion) => {
-        this.focusBuilding(id);
-        // The champions' controls live in the Monsters screen's Champion tab (owner, 12 Nov 2026).
-        if (champion && this.selected?.id === id) this.openMonsters(MonstersTabId.CHAMPION, { buildingId: id });
-      },
+      // The Champion Cage and Chamber open their own windows (owner, 15 Dec 2026).
+      focusBuilding: (id) => this.focusBuilding(id),
       closePanel: () => this.select(null),
       selectedBuilding: () => this.selected?.id ?? null,
       openMap: () => this.openMap(),
@@ -3803,6 +3803,14 @@ export class YardScene implements Scene {
       registerCanvasTarget(TutTarget.BUILDING, (param) => {
         const id = Number(param);
         const building = this.yard?.buildings.find((one) => one.id === id);
+        return building && !this.planner ? onScreen(building.box) : null;
+      }),
+      // The first built building of a type (the Help tour's Housing, where the Pokeys live).
+      registerCanvasTarget(TutTarget.BUILDING_TYPE, (param) => {
+        const type = Number(param);
+        const building = this.yard?.buildings
+          .filter((one) => one.type === type && one.level > 0)
+          .sort((a, b) => a.id - b.id)[0];
         return building && !this.planner ? onScreen(building.box) : null;
       }),
       registerCanvasTarget(TutTarget.CARRY_GHOST, () => {
@@ -4105,8 +4113,6 @@ export class YardScene implements Scene {
     this.endPlacement();
     this.buildMenu?.destroy();
     this.buildMenu = null;
-    this.monsters?.destroy();
-    this.monsters = null;
     this.buildingWindow?.destroy();
     this.buildingWindow = null;
     this.siege?.destroy();
@@ -4145,9 +4151,6 @@ export class YardScene implements Scene {
   private onStoreChange(change: YardChange): void {
     const store = this.store;
     if (!store || !this.camera) return;
-    // Monster jobs that finished out of the player's sight, for the Monsters
-    // button's cyan count (#192); one that ends with the screen open is seen.
-    if (!this.monsters?.isOpen) finishedMonstersJobs.add(change.completed);
     if (change.completed.length > 0) guideBus.emit("jobFinished", { jobs: change.completed });
     if (change.reason === YardChangeReason.PENDING || change.reason === YardChangeReason.AWAY) return;
     if (change.reason === YardChangeReason.INCOME) {
@@ -4183,7 +4186,7 @@ export class YardScene implements Scene {
         this.selected = same;
         this.renderer.setSelected(same);
         this.panel?.show(same);
-        this.buildingWindow?.follow(same);
+        this.buildingWindow?.refresh(same);
       } else {
         this.select(null);
       }

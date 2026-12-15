@@ -8,7 +8,7 @@ import "@/ui/styles/mail.css";
  * opens the mailbox screen.
  *
  * It lives on two screens in their own dress: on the yard it is one of the
- * dock's round buttons, beside Monsters (`YardDock.placeBesideMonsters`); on
+ * dock's round buttons (`YardDock.placeInRow`); on
  * the Map Room 2 map it is a tool button at the head of the tool row. The
  * button only shows and reports; the scene opens the screen and says what the
  * count is.

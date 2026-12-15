@@ -39,7 +39,7 @@ import { formatAmount, formatCountdown } from "@/ui/format";
 import { icon } from "@/ui/icons";
 import { HousingJuice } from "@/ui/monsters/HousingJuice";
 import { HousingView } from "@/ui/monsters/HousingView";
-import { MonsterBuilding, MonstersTabId } from "@/ui/monsters/monstersTab";
+import { MonstersTabId } from "@/ui/monsters/monstersTab";
 import { gameIcon, iconAmount, type GameIconName } from "@/ui/gameIcon";
 import {
   costAmounts,
@@ -190,17 +190,6 @@ const SPEEDUP_LABEL: Readonly<Record<SpeedupItem, string>> = {
 type Status = { readonly tone: "good" | "bad"; readonly content: (Node | string)[] };
 
 
-/**
- * The monster buildings whose Open button names them ("Open Champion Cage"):
- * the four whose own controls moved into the Monsters screen on 12 Nov 2026.
- */
-const NAMED_OPEN: ReadonlySet<number> = new Set([
-  MonsterBuilding.CHAMPION_CAGE,
-  MonsterBuilding.CHAMPION_CHAMBER,
-  MonsterBuilding.JUICER,
-  MonsterBuilding.BUNKER,
-]);
-
 /** The live parts of the job block, refreshed every second without a redraw. */
 interface JobRefs {
   readonly countdown: HTMLElement;
@@ -274,8 +263,9 @@ export class BuildingPanel {
   private confirmingRecycle: number | null = null;
   /**
    * Inside a monster building's own window (`ui/monsters/BuildingWindow.ts`,
-   * prototype `?mpanel=`): the window's Upgrade tab, so no Open button to
-   * the Monsters screen and no frame or title of its own (monster-window.css).
+   * owner 15 Dec 2026): the window's Upgrade tab, so the plain card (a
+   * Housing's too: its army is the window's Housing tab) with no frame or
+   * title of its own (monster-window.css).
    */
   private hosted = false;
 
@@ -494,6 +484,7 @@ export class BuildingPanel {
    */
   private isHousing(building: YardBuilding): boolean {
     return (
+      !this.hosted &&
       this.yard !== undefined &&
       building.type === housingTypeOf(this.yard.store.save) &&
       building.level > 0
@@ -829,20 +820,6 @@ export class BuildingPanel {
       const button = actionButton(SITE_NAME[site], () => scene.openSiege?.(site), "btn--primary");
       button.classList.add("building-panel__planner");
       button.title = site === "lab" ? "Research Chaos Weapons" : "Build Chaos Weapons";
-      return button;
-    }
-    if (model?.open === "monsters" && model.monstersTab && scene?.openMonsters && !this.hosted) {
-      const tab = model.monstersTab;
-      // The buildings whose controls moved into the screen say whose they open
-      // (owner, 12 Nov 2026: "an 'Open Champion Cage' button").
-      const named = NAMED_OPEN.has(building.type);
-      const button = actionButton(
-        named ? `Open ${building.name}` : "Open",
-        () => scene.openMonsters?.(tab, { buildingId: building.id }),
-        "btn--primary",
-      );
-      button.classList.add("building-panel__planner");
-      button.title = "Open the Monsters screen";
       return button;
     }
     if (this.planner && (model ? model.open === "planner" : isPlanner(building))) {

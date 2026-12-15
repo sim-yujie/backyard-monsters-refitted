@@ -1,15 +1,7 @@
 import { tutTarget } from "@/game/guide/targets";
-import {
-  finishedMonstersJobs,
-  finishedText,
-  type FinishedMonstersJobs,
-} from "@/game/monsters/finishedJobs";
-import { stalledHatcheries } from "@/game/monsters/housing";
 import type { OwnYardTarget } from "@/game/yard/ownYards";
-import { YardChangeReason, type YardUiBinding } from "@/game/yard/YardStore";
-import { formatAmount } from "@/ui/format";
+import type { YardUiBinding } from "@/game/yard/YardStore";
 import { icon, type IconName } from "@/ui/icons";
-import { MonstersTabId } from "@/ui/monsters/monstersTab";
 import "@/ui/styles/yard-hud.css";
 import { BubbleMenu, bubbleMenuOn } from "./BubbleMenu";
 import { CollectAll } from "./CollectAll";
@@ -22,10 +14,7 @@ import { isDockArt, paintDisc, paintDockButton } from "./dockArt";
  * the owner: "It's a game, not a dashboard").
  *
  * Bottom right, under the right thumb: Build, large, in the accent; the
- * Collect all harvest bubble (`CollectAll`) above and left of it; Monsters
- * beside Build, with an amber badge for monsters waiting for room, or else a
- * cyan one for monster jobs finished since the player last looked
- * (`finishedJobs.ts`, #192); Layout above
+ * Collect all harvest bubble (`CollectAll`) above and left of it; Layout above
  * Build, on the player's own yards only. Bottom left, the ways out: Map, and above it the yard switcher
  * (`YardSwitcher`, #146) on the own yard or Home on a visit. A visit whose
  * gate passed has Attack in Build's place.
@@ -40,7 +29,7 @@ import { isDockArt, paintDisc, paintDockButton } from "./dockArt";
  * the main yard, since an outpost banks by itself (`BUILDINGINFO.as:130-131`);
  * Kits only on an outpost, in Collect's place (the Starter Kits, #188; Flash
  * showed Kits on Map Room 2 outposts only, `UI_MENU.as:39-41`, `:100-101`);
- * Monsters wherever the scene can open the Monsters screen; the switcher once
+ * the switcher once
  * an own yard is bound; Layout only where the scene can open the planner,
  * which is never someone else's yard (owner report 2026-10-22).
  *
@@ -51,8 +40,14 @@ import { isDockArt, paintDisc, paintDockButton } from "./dockArt";
  * Goals, Alerts, Defences and Mail fan out of one More button instead of
  * standing in the bottom row, and the phone has no Menu: the dock wears
  * `yard-dock--bubbles` and `bubble-menu.css` places the buttons, Map and the
- * switcher in the left corner, More, Monsters, Collect all and Build in the
- * right one, on a desktop and a phone alike.
+ * switcher in the left corner, More, Collect all and Build in the right
+ * one, on a desktop and a phone alike.
+ *
+ * No Monsters button (owner, 15 Dec 2026: "go back to how flash did it"):
+ * each monster building opens its own window, and the dock is one button
+ * shorter. Its badges went with it: nothing says monsters wait for room
+ * (Flash had no such signal), and finished hatches, unlocks, trainings and
+ * research are the Notice Board's Alerts.
  */
 
 export interface YardDockOptions {
@@ -70,8 +65,6 @@ export interface YardDockOptions {
   readonly onYardSelect?: (target: OwnYardTarget) => void;
   /** Kits: the Starter Kit picker, on an own outpost only. */
   readonly onKits?: () => void;
-  /** The finished monster jobs to count; the tab's own by default. */
-  readonly finished?: FinishedMonstersJobs;
 }
 
 /** Which of the dock's optional buttons show. Map always does. */
@@ -80,7 +73,6 @@ export interface DockButtons {
   readonly layout: boolean;
   readonly collect: boolean;
   readonly kits: boolean;
-  readonly monsters: boolean;
   readonly switcher: boolean;
   readonly home: boolean;
   readonly attack: boolean;
@@ -98,16 +90,11 @@ export const dockButtonsFor = (
   layout: options.onLayout !== undefined,
   collect: binding !== null && binding.store.kind !== "outpost",
   kits: binding !== null && binding.store.kind === "outpost" && options.onKits !== undefined,
-  monsters: binding?.scene.openMonsters !== undefined,
   // Not in the Inferno (owner 2 Dec): it has no outposts to switch to.
   switcher: binding !== null && binding.store.kind !== "inferno" && options.onYardSelect !== undefined,
   home: options.onHome !== undefined,
   attack: options.onAttack !== undefined,
 });
-
-/** "2 monsters are waiting for room", the Monsters badge's tooltip. */
-export const waitingText = (count: number): string =>
-  count === 1 ? "1 monster is waiting for room" : `${formatAmount(count)} monsters are waiting for room`;
 
 /** How the Build button reads (`setBuild`). */
 export interface BuildState {
@@ -164,7 +151,7 @@ const roundButton = (
 /**
  * A round dock button like the dock's own, for a package that adds one
  * (the tutorial's Goals button, issue #227): put it in with
- * `YardDock.placeBesideMonsters`. Tagged `dock-<name>` for Bob's pointer;
+ * `YardDock.placeInRow`. Tagged `dock-<name>` for Bob's pointer;
  * `disc` takes a badge. A name with a painted picture (`DOCK_ART`) shows it
  * in place of `art`.
  */
@@ -195,9 +182,7 @@ export class YardDock {
   private readonly layout: RoundButton | null;
   private readonly build: RoundButton | null;
   private readonly attack: RoundButton | null;
-  private readonly monsters: RoundButton;
   private readonly kits: RoundButton | null;
-  private readonly monstersBadge: HTMLElement;
   private readonly collect = new CollectAll();
   private readonly switcher: YardSwitcher | null;
   /** The phone's Menu: the own yard only (a visit has few buttons). */
@@ -206,12 +191,9 @@ export class YardDock {
   private readonly bubble: BubbleMenu | null;
   private binding: YardUiBinding | null = null;
   private unsubscribe: (() => void) | null = null;
-  private readonly finished: FinishedMonstersJobs;
-  private readonly unsubscribeFinished: () => void;
 
   constructor(options: YardDockOptions, bubbles: boolean = bubbleMenuOn()) {
     this.options = options;
-    this.finished = options.finished ?? finishedMonstersJobs;
     this.element = document.createElement("div");
     this.element.className = "yard-dock";
 
@@ -240,16 +222,6 @@ export class YardDock {
       ? iconButton("layout", "Layout", "layout", 29, () => options.onLayout?.())
       : null;
     this.layout?.element.setAttribute("aria-pressed", "false");
-
-    // Painted (a Pokey, the first monster every player has, on its nameplate).
-    this.monsters = roundButton("monsters", "Monsters", document.createElement("span"), () =>
-      this.binding?.scene.openMonsters?.(MonstersTabId.UNLOCK),
-    );
-    this.monsters.element.title = "Monsters: unlock, hatch and house your monsters";
-    this.monstersBadge = document.createElement("span");
-    this.monstersBadge.className = "yard-dock__badge yard-dock__badge--warning";
-    this.monstersBadge.hidden = true;
-    this.monsters.disc.append(this.monstersBadge);
 
     this.build = options.onBuild
       ? iconButton("build", "Build", "build", 39, () => options.onBuild?.())
@@ -280,14 +252,13 @@ export class YardDock {
       this.collect.element,
       ...(this.kits ? [this.kits.element] : []),
       ...(this.layout ? [this.layout.element] : []),
-      this.monsters.element,
       ...(this.build ? [this.build.element] : []),
       ...(this.attack ? [this.attack.element] : []),
     );
     this.element.append(left, right);
     this.bubble = this.build && bubbles ? new BubbleMenu({ host: right, scope: this.element }) : null;
-    // The fan holds what the phone's Menu folded away, and Map, Monsters and
-    // the switcher fit on a phone without it: one menu, not two.
+    // The fan holds what the phone's Menu folded away, and Map and the
+    // switcher fit on a phone without it: one menu, not two.
     this.element.classList.toggle("yard-dock--bubbles", this.bubble !== null);
     this.menu =
       this.build && !this.bubble
@@ -302,7 +273,6 @@ export class YardDock {
       left.append(this.menu.button);
       this.element.append(this.menu.sheet);
     }
-    this.unsubscribeFinished = this.finished.subscribe(() => this.refreshBadge());
     this.bind(null);
   }
 
@@ -318,8 +288,8 @@ export class YardDock {
 
   /**
    * The own yard's binding, or null (a visit, or before the load answers).
-   * Collect all, Monsters and the switcher follow it; the dock listens to
-   * its store for the bubble and the Monsters badge.
+   * Collect all and the switcher follow it; the dock listens to its store
+   * for the bubble.
    */
   bind(binding: YardUiBinding | null): void {
     this.unsubscribe?.();
@@ -328,15 +298,10 @@ export class YardDock {
     const shown = dockButtonsFor(this.options, binding);
     this.collect.bind(shown.collect ? binding : null);
     this.switcher?.bind(shown.switcher ? binding : null);
-    this.monsters.element.hidden = !shown.monsters;
     if (this.kits) this.kits.element.hidden = !shown.kits;
     if (binding) {
-      this.unsubscribe = binding.store.subscribe((change) => {
-        this.collect.refresh();
-        if (change.reason !== YardChangeReason.PENDING) this.refreshBadge();
-      });
+      this.unsubscribe = binding.store.subscribe(() => this.collect.refresh());
     }
-    this.refreshBadge();
   }
 
   setBuild(state: BuildState): void {
@@ -381,38 +346,21 @@ export class YardDock {
     else element.removeAttribute("aria-busy");
   }
 
-  /** Puts a button another part of the scene owns beside Monsters: the Mail button (#193). */
-  placeBesideMonsters(element: HTMLElement): void {
-    this.monsters.element.after(element);
+  /**
+   * Puts a button another part of the scene owns in the right-hand row,
+   * where Monsters stood, after Layout (the newest first, as before): the
+   * Mail button (#193), Goals.
+   */
+  placeInRow(element: HTMLElement): void {
+    (this.layout?.element ?? this.kits?.element ?? this.collect.element).after(element);
   }
 
   destroy(): void {
-    this.unsubscribeFinished();
     this.bubble?.destroy();
     this.menu?.destroy();
     this.bind(null);
     this.collect.destroy();
     this.switcher?.destroy();
     this.element.remove();
-  }
-
-  /**
-   * The Monsters badge: hatched monsters waiting for room (amber, #169), or,
-   * when none are, the monster jobs finished since the player last opened
-   * the screen (cyan, #192). The amber one is the one to act on, so it wins.
-   */
-  private refreshBadge(): void {
-    const store = this.binding?.store;
-    const waiting = store ? stalledHatcheries(store.save) : 0;
-    const finished = store && waiting <= 0 ? this.finished.value : 0;
-    const count = waiting > 0 ? waiting : finished;
-    const text = waiting > 0 ? waitingText(waiting) : finished > 0 ? finishedText(finished) : null;
-    this.monstersBadge.hidden = count <= 0;
-    this.monstersBadge.textContent = count > 0 ? formatAmount(count) : "";
-    this.monstersBadge.classList.toggle("yard-dock__badge--warning", waiting > 0);
-    this.monstersBadge.classList.toggle("yard-dock__badge--finished", waiting <= 0 && finished > 0);
-    const monsters = this.monsters.element;
-    monsters.title = text ? `Monsters: ${text}` : "Monsters: unlock, hatch and house your monsters";
-    monsters.setAttribute("aria-label", text ? `Monsters. ${text}` : "Monsters");
   }
 }

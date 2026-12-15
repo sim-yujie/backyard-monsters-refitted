@@ -149,7 +149,7 @@ describe("tab rows fill the width", () => {
     ["friends/FriendsScreen.ts", "friends-tabs"],
     ["inferno/InfernoMapScreen.ts", "inferno-map__tabs"],
     ["monsters/HatchTab.ts", "hatch-tabs"],
-    ["monsters/MonstersScreen.ts", "monsters-tabs"],
+    ["monsters/BuildingWindow.ts", "monsters-tabs"],
     ["siege/SiegeScreen.ts", "siege-tabs"],
     ["yard/BaiterPanel.ts", "baiter__tabs"],
     ["yard/PlannerHelp.ts", "planner-help__tabs"],

@@ -1,15 +1,12 @@
 /*
  * A monster building's own window (`ui/monsters/BuildingWindow.ts`, owner
- * 15 Dec 2026): the building's job (Hatch, Unlock) and Upgrade as two tabs.
- * It wears the Monsters screen's frame (`.monsters-screen`, monsters.css and
- * hatch.css), so the Hatch tab keeps its 1160px and its phone sheet.
+ * 15 Dec 2026): the building's job (Unlock, Hatch, Housing, Juice, Bunker,
+ * Train, Lab, Champion, Freeze) and Upgrade as two tabs. It wears the old
+ * Monsters screen's frame (`.monsters-screen`, monsters.css and hatch.css),
+ * so the Hatch tab keeps its 1160px and its phone sheet.
  *
- * PROTOTYPE looks, picked with `?mpanel=`:
- *   a  Stable: the frame keeps the job tab's size on Upgrade; the building
- *      card stands centred in it.
- *   b  Fitted: on Upgrade the frame shrinks to the building card's size.
- *   c  Stable, spread: the frame keeps its size and Upgrade uses it: the
- *      building's picture, its numbers and its upgrade side by side.
+ * The frame fits its tab (the owner's look B, desk mon-panels1): on Upgrade
+ * it shrinks to the building card's size.
  */
 
 /* ── The two tab plates: centred, a picture and a word ─────────────────── */
@@ -110,144 +107,52 @@
   max-height: none;
 }
 
-/* ── Look b: the frame fits the card on Upgrade ────────────────────────── */
+/* ── Short jobs: the frame fits them ───────────────────────────────────── */
+
+/* The Juicer's, the Bunker's and the Chamber's jobs are a few rows: the frame
+   takes their height (its body scrolls past the band, as every middle
+   window's does) and a narrower width, not the tall Monsters frame. */
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .building-window:is([data-tab="juice"], [data-tab="bunker"], [data-tab="freeze"]) {
+    width: min(640px, calc(100vw - 2 * var(--space-4)));
+    --centre-height: max-content;
+    --centre-min-height: 0px;
+    --centre-min-width: 0px;
+  }
+}
+
+/* ── Upgrade: the frame fits the card ──────────────────────────────────── */
 
 /* Narrow there: the two plates share the row, the "?" beside them. */
 @media (min-width: 620.02px) and (min-height: 500.02px) {
-  .building-window[data-look="b"][data-tab="upgrade"] > .panel__titlebar {
+  .building-window[data-tab="upgrade"] > .panel__titlebar {
     grid-template-columns: auto auto;
     justify-content: center;
     column-gap: var(--space-2);
   }
 
-  .building-window[data-look="b"][data-tab="upgrade"] > .panel__titlebar > .building-window__tabs {
+  .building-window[data-tab="upgrade"] > .panel__titlebar > .building-window__tabs {
     grid-column: 1;
   }
 
-  .building-window[data-look="b"][data-tab="upgrade"] > .panel__titlebar > .guide-help {
+  .building-window[data-tab="upgrade"] > .panel__titlebar > .guide-help {
     grid-column: 2;
     margin-right: 0;
   }
 
-  .building-window[data-look="b"][data-tab="upgrade"] .building-window__tab {
+  .building-window[data-tab="upgrade"] .building-window__tab {
     width: 136px;
   }
 }
 
 @media (min-width: 620.02px) and (min-height: 500.02px) {
-  .building-window[data-look="b"][data-tab="upgrade"] {
+  .building-window[data-tab="upgrade"] {
     width: 400px;
     --centre-height: max-content;
     /* Tall enough for the whole card, Details included, on a 720px screen:
        it reaches over the dock there, as the Hatch tab does (astra round 1). */
     --centre-min-height: 600px;
     --centre-min-width: 0px;
-  }
-
-  /* Look a and c: the frame keeps the job tab's size (width from data-job,
-     height measured by BuildingWindow as it leaves the job tab). */
-  .overlay__layer > .panel.panel--centre.building-window:is([data-look="a"], [data-look="c"])[data-tab="upgrade"] {
-    top: var(--bw-job-top, var(--centre-top));
-    bottom: auto;
-    margin-top: 0;
-  }
-
-  .building-window:is([data-look="a"], [data-look="c"])[data-tab="upgrade"] {
-    --centre-height: var(--bw-job-height, var(--monsters-height));
-    width: var(--bw-job-width, min(760px, calc(100vw - 2 * var(--space-4))));
-    --centre-min-width: var(--bw-job-width, 660px);
-  }
-}
-
-/* ── Look c: Upgrade spread over the wide frame ─────────────────────────── */
-
-.building-window__picture {
-  display: none;
-}
-
-@media (min-width: 620.02px) and (min-height: 500.02px) {
-  .building-window[data-look="c"] .building-window__upgrade {
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
-    gap: var(--space-5);
-    padding: var(--space-4);
-  }
-
-  .building-window[data-look="c"] .building-window__upgrade[hidden] {
-    display: none;
-  }
-
-  .building-window[data-look="c"] .building-window__picture {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-2);
-    flex: 0 0 auto;
-    width: 200px;
-    padding: var(--space-3);
-    border-radius: var(--radius-md);
-    background: var(--colour-surface-sunken);
-  }
-
-  /* The build-menu pictures stand small in their square: shown larger. */
-  .building-window[data-look="c"] .building-window__picture img {
-    width: 168px;
-    height: 168px;
-    object-fit: contain;
-    transform: scale(1.15);
-  }
-
-  .building-window[data-look="c"] .building-window__picture-name {
-    margin: 0;
-    font-size: var(--text-lg);
-    font-weight: 700;
-    text-align: center;
-  }
-
-  .building-window[data-look="c"][data-job="unlock"] .building-window__picture {
-    width: 150px;
-  }
-
-  .building-window[data-look="c"][data-job="unlock"] .building-window__picture img {
-    width: 120px;
-    height: 120px;
-  }
-
-  :root[data-skin] .building-window[data-look="c"] .building-panel--hosted,
-  .building-window[data-look="c"] .building-panel--hosted {
-    flex: 0 1 auto;
-    width: auto;
-    max-width: 760px;
-    margin: 0;
-  }
-
-  .building-window[data-look="c"] .building-panel--hosted > .panel__body {
-    display: grid;
-    grid-template-columns: minmax(240px, 340px) minmax(260px, 360px);
-    column-gap: var(--space-5);
-    align-content: start;
-    align-items: start;
-  }
-
-  .building-window[data-look="c"][data-job="unlock"] .building-panel--hosted > .panel__body {
-    grid-template-columns: minmax(200px, 260px) minmax(220px, 270px);
-    column-gap: var(--space-4);
-  }
-
-  .building-window[data-look="c"] .building-panel--hosted > .panel__body > * {
-    grid-column: 1;
-    min-width: 0;
-  }
-
-  .building-window[data-look="c"] .building-panel--hosted > .panel__body > .building-panel__actions,
-  .building-window[data-look="c"] .building-panel--hosted > .panel__body > .building-panel__status {
-    grid-column: 2;
-    grid-row: 1 / span 6;
-  }
-
-  .building-window[data-look="c"] .building-panel--hosted > .panel__body > .building-panel__status {
-    grid-row: auto;
   }
 }
 
@@ -260,8 +165,8 @@
 }
 
 /* The "?" stays in the plates' row at every width. monsters.css lifts it onto
-   the frame beside the name plate in a narrow window (a 1024px iPad, look b's
-   Upgrade, a phone), where the building's long name ("Monster Locker ·
+   the frame beside the name plate in a narrow window (a 1024px iPad, the Upgrade
+   tab, a phone), where the building's long name ("Monster Locker ·
    Level 4") would run under it. */
 :root[data-skin] .building-window.monsters-screen > .panel__titlebar > .guide-help {
   position: static;
@@ -269,7 +174,7 @@
   height: 44px;
 }
 
-:root[data-skin] .building-window.monsters-screen[data-look="b"][data-tab="upgrade"] > .panel__titlebar > .guide-help {
+:root[data-skin] .building-window.monsters-screen[data-tab="upgrade"] > .panel__titlebar > .guide-help {
   margin: 0;
 }
 
@@ -298,8 +203,7 @@
 }
 
 /* Classic's build-menu pictures are Flash's, on a white square: let the paper show through. */
-:root[data-skin="flash"] .building-window .building-window__tab--job .building-window__tab-pic,
-:root[data-skin="flash"] .building-window .building-window__picture img {
+:root[data-skin="flash"] .building-window .building-window__tab--job .building-window__tab-pic {
   mix-blend-mode: multiply;
 }
 
@@ -351,12 +255,6 @@
   line-height: 1.3;
 }
 
-@media (min-width: 620.02px) and (min-height: 500.02px) {
-  .building-window[data-look="c"] .building-panel--hosted > .panel__body > .building-panel__details {
-    grid-column: 1 / -1;
-  }
-}
-
 /* A phone: the sheet takes the whole screen under the name plate, over the
    resource bar (astra round 1), its edges clear of the notch and home bar. */
 @media (max-width: 620px), (max-height: 500px) {
@@ -402,4 +300,10 @@
   .building-window__upgrade {
     padding: var(--space-2) var(--space-3);
   }
+}
+
+/* The Champion tab's view switch when its window offers one view (the
+   Chamber's Freeze tab): the hidden attribute wins over its flex. */
+.building-window .champion-tab__views[hidden] {
+  display: none;
 }
