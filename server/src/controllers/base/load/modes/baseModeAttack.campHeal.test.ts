@@ -323,3 +323,33 @@ describe("Repeat attack's putty fee: the attack load's beforeCommit hook (owner,
     expect(sessions.get(CAMP_ROW)?.attackerResources?.r3).toBe(1_000);
   });
 });
+
+/*
+ * The shield (owner, 15 Dec 2026: "warn for camps too"): a Map Room 2 camp's
+ * attack ends the attacker's own damage protection, as a player's does, which
+ * is why the page asks first (`web/src/game/attack/ownShield.ts`,
+ * `attackEndsShield`). An attack refused before it starts keeps it.
+ */
+describe("attacking a Map Room 2 camp ends the attacker's shield", () => {
+  const shielded = () => {
+    const own = tables.get(Save)!.find((row) => row.saveuserid === ATTACKER && row.type === "main")!;
+    own.protected = now() + 7 * 24 * 60 * 60;
+    return own;
+  };
+
+  test("the attack starts: the shield is gone", async () => {
+    seed(damagedCamp(60 * 60));
+    const own = shielded();
+    await attack();
+    expect(own.protected).toBe(0);
+  });
+
+  test("refused for range: the shield stays", async () => {
+    seed(damagedCamp(60 * 60));
+    const own = shielded();
+    const until = own.protected;
+    refuseRange = true;
+    await expect(attack()).rejects.toThrow("out of range");
+    expect(own.protected).toBe(until);
+  });
+});

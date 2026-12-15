@@ -81,6 +81,17 @@ mock.module("../../../../services/base/attackSessionStore.js", () => ({
   endAttackSession: async () => {},
 }));
 
+// Pairs split for good (`newcomerSplit.ts`): a set the tests fill; the
+// attack log counts nothing, so no attack here ever splits a pair.
+const splitPairs = new Set<string>();
+mock.module("../../../../services/maproom/v1/newcomerSplitStore.js", () => ({
+  isSplitPair: async (_em: unknown, a: number, b: number) => splitPairs.has(`${a}:${b}`) || splitPairs.has(`${b}:${a}`),
+  splitPartnersOf: async () => [],
+  mainYardAttacksSince: async () => 0,
+  recordSplit: async () => false,
+  splitsOf: async () => [],
+}));
+
 // A Map Room 1 tribe's own rules (range, respawn) are `mr1TribeAttack.test.ts`'s; here every tribe may be attacked.
 // The query makes the real module one no mock replaces.
 const REAL_TRIBE_ATTACK = "../../../../services/maproom/v1/mr1TribeAttack.ts?real";
@@ -155,6 +166,7 @@ const setup = (
 ) => {
   store.clear();
   sessions.clear();
+  splitPairs.clear();
   tables = new Map<unknown, Row[]>([
     [Save, [yardRow(2526, ATTACKER, ATTACKER_BASEID, attacker), yardRow(700, OWNER, MAIN_BASEID, owner)]],
     [User, [{ userid: ATTACKER, username: "alice" }, { userid: OWNER, username: "bob" }]],
@@ -211,6 +223,20 @@ describe("Map Room 1 attacks need a neighbour", () => {
     await goesAhead();
     expect(entryOn(OWNER, ATTACKER)).toMatchObject({ attacksfrom: 1, vengeance: 0 });
     expect(entryOn(OWNER, ATTACKER)?.lastattackfrom).toBeGreaterThan(now() - 5);
+  });
+});
+
+describe("a pair split for good (newcomer split, 14 Dec 2026)", () => {
+  test("a split pair still named on a stale list: refused as not a neighbour, nothing written", async () => {
+    splitPairs.add(`${ATTACKER}:${OWNER}`);
+    await refused(NOT_NEIGHBOUR);
+  });
+
+  test("the newcomer cannot hit back either: refused the other way round", async () => {
+    splitPairs.add(`${ATTACKER}:${OWNER}`);
+    tables.get(Maproom)!.find((row) => row.userid === OWNER)!.neighbors = [neighbour(ATTACKER, { vengeance: 2, lastattackfrom: now() })];
+    await expect(attack(OWNER)).rejects.toMatchObject({ message: NOT_NEIGHBOUR });
+    expect(saveOf(ATTACKER)).toMatchObject({ attackid: 0, attacks: [] });
   });
 });
 

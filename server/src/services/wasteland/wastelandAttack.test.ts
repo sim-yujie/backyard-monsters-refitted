@@ -939,3 +939,17 @@ describe("Frostmaw's answer after a battle (owner, 13 Dec 2026)", () => {
     await expect(wastelandAnswer(bad, async () => {})).rejects.toMatchObject({ data: { reason: "badRequest" } });
   });
 });
+
+/*
+ * The shield (owner, 15 Dec 2026): a Frozen Wasteland attack never touches
+ * the attacker's own damage protection (unlike a Map Room 2 camp or a player,
+ * `baseModeAttack.ts`), so the page asks nothing before it.
+ */
+describe("the attacker's shield", () => {
+  test("a Wasteland attack starts and the shield stays", async () => {
+    const until = now() + 7 * 24 * 60 * 60;
+    userSave.protected = until;
+    await start(LEAF);
+    expect(userSave.protected).toBe(until);
+  });
+});
