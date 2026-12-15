@@ -39,8 +39,8 @@ export const FRIENDS_BUTTON_GAP = 8;
  * past the corner column's bottom button (Map, or Menu), whose box holds its
  * word too. Null while that button is not on screen.
  */
-export const friendsButtonLeft = (layer: DOMRect, anchor: DOMRect | null): number | null =>
-  anchor && anchor.width > 0 ? Math.round(anchor.right - layer.left + FRIENDS_BUTTON_GAP) : null;
+export const friendsButtonLeft = (layer: DOMRect, anchor: DOMRect | null, gap: number = FRIENDS_BUTTON_GAP): number | null =>
+  anchor && anchor.width > 0 ? Math.round(anchor.right - layer.left + gap) : null;
 
 /**
  * Keeps `element` just right of the corner column's bottom button (Map, or
@@ -61,7 +61,9 @@ export const followMapColumn = (layer: HTMLElement, element: HTMLElement, rightV
       const box = child.getBoundingClientRect();
       if (box.width > 0 && (!anchor || box.bottom >= anchor.bottom)) anchor = box;
     }
-    const at = friendsButtonLeft(layer.getBoundingClientRect(), anchor);
+    // A painted button (no sign, dock-art.css) keeps the dock's own gap between buttons, the column's.
+    const columnGap = left && element.classList.contains("yard-dock__button--painted") ? Number.parseFloat(getComputedStyle(left).rowGap) : NaN;
+    const at = friendsButtonLeft(layer.getBoundingClientRect(), anchor, Number.isFinite(columnGap) ? columnGap : FRIENDS_BUTTON_GAP);
     if (at === null) return;
     element.style.left = `${at}px`;
     layer.style.setProperty(rightVar, `${at + element.offsetWidth}px`);
