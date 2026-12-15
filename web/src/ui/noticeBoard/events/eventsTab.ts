@@ -726,9 +726,9 @@ const statusPoster = (source: EventsSource, view: Exclude<EventsPanelView, ListV
 });
 
 /**
- * On an outpost (owner, 15 Dec 2026: the board's button is there too): the
- * events run from the main yard (their claims, waves and map rooms are the
- * main yard's), so the tab is one poster that goes there.
+ * On an outpost or in the Inferno (owner, 15 Dec 2026: the board's button is
+ * there too): the events run from the main yard (their claims, waves and map
+ * rooms are the main yard's), so the tab is one poster that goes there.
  */
 const mainYardPoster: PosterSpec = {
   id: "events-main-yard",
@@ -820,7 +820,7 @@ export const eventsTab: BoardTab = {
   posters: (ctx) => {
     follow(ctx);
     const source = eventsSource();
-    if (!source) return ctx.mounts.store.kind === "outpost" ? [mainYardPoster] : [];
+    if (!source) return ctx.mounts.store.kind !== "main" ? [mainYardPoster] : [];
     // Opened on Events: a fresh read, as the page did when it opened (not more than once a minute).
     if (showingEvents(ctx) && Date.now() - lastRead > READ_EVERY_MS) {
       lastRead = Date.now();

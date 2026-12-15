@@ -6,6 +6,8 @@ import { setFriendsOpener } from "@/game/friends/friendsView";
 import type { YardMounts } from "@/game/yard/yardPlugins";
 import { tabCount, type AlertsFeed, type BoardContext, type PosterSpec } from "./contract";
 import { questsNewKey, resetTodayTab, tickCountdowns, todayPosters, todayTab, weekOf } from "./todayTab";
+import { resourceChip } from "./poster";
+import { resourceRealm, setResourceRealm } from "@/ui/resourceIcon";
 
 /**
  * Today's quests and alerts (owner, 15 Dec 2026): the daily card gains the
@@ -72,13 +74,15 @@ const feed = (over: Partial<AlertsFeed> = {}): AlertsFeed & { markRead: ReturnTy
 
 /** An outpost's baseid, for the board opened on an outpost. */
 const OUTPOST = "22913802238208";
+/** The Inferno yard's baseid, for the board opened in the Inferno. */
+const INFERNO = "4400";
 
 const contextOf = (quests: QuestsView | null = questsView(), alerts: AlertsFeed = feed(), yard: string | null = null) => {
   const focusBuilding = vi.fn();
   const ctx = {
     mounts: {
       scene: { focusBuilding, openYard: vi.fn() },
-      store: { kind: yard === null ? "main" : "outpost", baseid: yard ?? undefined, save: {} },
+      store: { kind: yard === null ? "main" : yard === INFERNO ? "inferno" : "outpost", baseid: yard ?? undefined, save: {} },
     } as unknown as YardMounts,
     view: { unlocks: [] },
     quests,
@@ -137,9 +141,12 @@ describe("Today's posters", () => {
   });
 });
 
-describe("Today on an outpost (owner, 15 Dec 2026: the board's button is there too)", () => {
+describe.each([
+  ["an outpost", OUTPOST],
+  ["the Inferno", INFERNO],
+])("Today on %s (owner, 15 Dec 2026: the board's button is there too)", (_where, yard) => {
   it("the same posters, and the claims and Swap go through the board as on the main yard", async () => {
-    const ctx = contextOf(questsView({ swapsLeft: 1 }), feed(), OUTPOST);
+    const ctx = contextOf(questsView({ swapsLeft: 1 }), feed(), yard);
     expect(todayPosters(ctx).map((one) => one.id)).toEqual(["claim", "quests", "weekly", "alerts"]);
     const body = build(ctx, "quests");
     body.querySelector<HTMLButtonElement>('[data-swap="0"]')!.click();
@@ -150,7 +157,7 @@ describe("Today on an outpost (owner, 15 Dec 2026: the board's button is there t
   });
 
   it("Korath's poster sends the player to the main yard, where his cage is", () => {
-    const ctx = contextOf(questsView(), feed(), OUTPOST);
+    const ctx = contextOf(questsView(), feed(), yard);
     (ctx as { view: unknown }).view = { unlocks: [{ id: "korath", at: null }] };
     const body = build(ctx, "unlock-korath");
     const go = [...body.querySelectorAll<HTMLButtonElement>("button")];
@@ -299,6 +306,47 @@ describe("the Alerts poster", () => {
     expect(outpost.querySelector('.nb-alert[data-id="1"] .nb-alert__meta')?.textContent).not.toContain("Outpost");
     outpost.querySelector<HTMLButtonElement>('.nb-alert[data-id="1"] button')!.click();
     expect(onOutpost.mounts.scene.focusBuilding).toHaveBeenCalledWith(7);
+  });
+
+  it("an alert about the Inferno yard says \"Inferno\" elsewhere, and selects its building in the Inferno only", () => {
+    const built = (id: number, baseid: string | null, inferno = false): GameNotification =>
+      alert(id, {
+        kind: "jobs",
+        baseid,
+        ...(inferno && { inferno: true }),
+        jobs: [{ kind: "build", id: 7, t: 6, at: NOW - 600, detail: { from: 0, level: 1, points: 5 } }] as never,
+      });
+    const list = [built(3, INFERNO, true), built(2, null), built(1, OUTPOST)];
+    const meta = (body: HTMLElement, id: number): string => body.querySelector(`.nb-alert[data-id="${id}"] .nb-alert__meta`)?.textContent ?? "";
+    // On the main yard and on an outpost: the Inferno's alert names it and selects nothing.
+    for (const yard of [null, OUTPOST]) {
+      const body = build(contextOf(questsView(), feed({ list, unread: 0 }), yard), "alerts");
+      expect(meta(body, 3)).toContain("Inferno");
+      expect(meta(body, 3)).not.toContain("Outpost");
+      expect(body.querySelector('.nb-alert[data-id="3"] button')).toBeNull();
+      document.body.replaceChildren();
+    }
+    // In the Inferno: its own alert selects its building; the others say which yard.
+    const inInferno = contextOf(questsView(), feed({ list, unread: 0 }), INFERNO);
+    const body = build(inInferno, "alerts");
+    expect(meta(body, 3)).not.toContain("Inferno");
+    expect(meta(body, 2)).toContain("Main yard");
+    expect(meta(body, 1)).toContain("Outpost");
+    expect(body.querySelector('.nb-alert[data-id="2"] button')).toBeNull();
+    expect(body.querySelector('.nb-alert[data-id="1"] button')).toBeNull();
+    body.querySelector<HTMLButtonElement>('.nb-alert[data-id="3"] button')!.click();
+    expect(inInferno.mounts.scene.focusBuilding).toHaveBeenCalledWith(7);
+  });
+
+  it("its rewards are drawn as the surface's in the Inferno too (they are the main yard's)", () => {
+    const before = resourceRealm();
+    setResourceRealm("inferno");
+    try {
+      const chip = resourceChip("r1", "+500");
+      expect(chip.querySelector<HTMLElement>(".res-icon")?.dataset["realm"]).toBe("surface");
+    } finally {
+      setResourceRealm(before);
+    }
   });
 
   it("is never NEW itself: its unread count goes on the Today sign (and so the button)", () => {

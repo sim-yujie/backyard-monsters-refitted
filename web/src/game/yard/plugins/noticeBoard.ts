@@ -8,6 +8,7 @@ import type { NotificationsApi } from "@/api/notifications";
 import { questsActions, type QuestPeriod, type QuestsActions, type QuestsReport, type QuestsView } from "@/api/quests";
 import { guideRunning } from "@/game/announcements/announcementQueue";
 import { classicLook } from "@/game/classicLook";
+import type { EventReward } from "@/api/events";
 import { offBarRewards } from "@/game/events/eventsModel";
 import { BoardAlerts } from "@/game/noticeBoard/alerts";
 import { mainYardRunner } from "@/game/noticeBoard/mainYardRunner";
@@ -61,11 +62,12 @@ import { screenBusyExceptBoard } from "./announcements";
  *   pop-ups that stay wait for it.
  * - A test server's quiet login: it never opens by itself and holds nothing.
  *
- * - **Outposts** (owner, 15 Dec 2026: the bell's alerts had to stay in reach
- *   there): the button is there too, with its count and glow, and opens on
- *   Today. Its routes and the claims still act on the main yard
- *   (`game/noticeBoard/mainYardRunner.ts`); it never opens by itself there
- *   and holds nothing. Not in the Inferno.
+ * - **Outposts and the Inferno** (owner, 15 Dec 2026: the bell's alerts had
+ *   to stay in reach there; "Yes appear in inferno too"): the button is there
+ *   too, with its count and glow, and opens on Today. Its routes and the
+ *   claims still act on the main yard (`game/noticeBoard/mainYardRunner.ts`);
+ *   it never opens by itself there and holds nothing. Leaving the yard
+ *   unmounts it (`destroy`).
  */
 
 /** How often it checks whether the screen is free to open by itself. */
@@ -82,16 +84,25 @@ export const STALE_RETRY_MS = 30_000;
 const QUESTS_NOTICE = "quests";
 
 /**
- * A claim's notice, only for what the top bar cannot show (an item, a
- * speed-up, a decoration, a champion): resources, Shiny and Glimmers float on
- * the bar and the row flips to claimed (owner, 13 Nov 2026, as the Quests
- * window had it).
+ * What of a claim's rewards the top bar cannot show: an item, a speed-up, a
+ * decoration, a champion. Resources, Shiny and Glimmers float on the bar
+ * (owner, 13 Nov 2026, as the Quests window had it), except in the Inferno,
+ * whose bar shows its own resources: there the main yard's resources a claim
+ * paid are on the notice too (Notice Board in the Inferno, 15 Dec 2026).
  */
-const offBarLine = (key: string, report: QuestsReport): HTMLElement | null => {
-  const rewards = offBarRewards(grantedRewards(report.granted ?? []));
+export const offBarClaimRewards = (granted: readonly EventReward[], inferno: boolean): EventReward[] =>
+  granted.filter((reward) => offBarRewards([reward]).length > 0 || (inferno && reward.kind === "resources"));
+
+/**
+ * A claim's notice, only for what the top bar cannot show
+ * ({@link offBarClaimRewards}); the row flips to claimed. Every reward is the
+ * main yard's, so its resources are drawn as the surface's in the Inferno too.
+ */
+const offBarLine = (key: string, report: QuestsReport, inferno: boolean): HTMLElement | null => {
+  const rewards = offBarClaimRewards(grantedRewards(report.granted ?? []), inferno);
   if (rewards.length === 0) return null;
   const title = key === LOGIN_CLAIM ? `Day ${report.day ?? ""} claimed` : key.startsWith("bonus:") ? "Bonus claimed" : "Quest claimed";
-  return claimedLine(title, rewards);
+  return claimedLine(title, rewards, "surface");
 };
 
 /** The button's picture: a tiny cork board on its post with three pinned notes. */
@@ -299,8 +310,8 @@ export class NoticeBoardDoor implements BoardContext {
   /**
    * The first read on mount, then the decision: open by itself now (once the
    * screen is free) or not at all this visit. Holds the screen until then,
-   * except during the guided start, a quiet login or on an outpost (where it
-   * never opens by itself).
+   * except during the guided start, a quiet login, on an outpost or in the
+   * Inferno (where it never opens by itself).
    */
   start(): void {
     const mayOpen = this.mounts.store.kind === "main" && !this.guidedThisVisit && !quietLogin() && noticeBoardOn();
@@ -369,7 +380,7 @@ export class NoticeBoardDoor implements BoardContext {
     if (this.destroyed) return null;
     if (result.ok) {
       this.questsView = result.report.quests;
-      const line = offBarLine(key, result.report);
+      const line = offBarLine(key, result.report, this.mounts.store.kind === "inferno");
       if (line) this.mounts.notices.show(QUESTS_NOTICE, line, { level: "info", timeoutMs: 5_000 });
       this.changed();
       return null;
@@ -481,8 +492,8 @@ registerPlaceholderTabs();
 registerTodayTab();
 
 export const noticeBoardPlugin: YardPlugin = (mounts) => {
-  // The own main yard and its outposts (not the Inferno).
-  if ((mounts.store.kind !== "main" && mounts.store.kind !== "outpost") || !noticeBoardOn()) return;
+  // Every own yard: the main yard, its outposts and the Inferno (owner, 15 Dec 2026).
+  if (!noticeBoardOn()) return;
   const door = new NoticeBoardDoor(mounts);
   door.start();
   window.__noticeBoard = {

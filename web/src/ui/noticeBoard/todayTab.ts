@@ -333,16 +333,20 @@ const alertIcon = (alert: GameNotification, line: HTMLElement): GameIconName => 
 /** At most this many rows (the server keeps the last 20 of 7 days). */
 export const ALERT_ROWS = 20;
 
-/** Which yard an alert is about, when it is not the yard on screen: "Outpost", or "Main yard" seen from an outpost. */
-const alertYard = (alert: GameNotification, here: string | null): string[] =>
-  alert.baseid === here ? [] : [alert.baseid === null ? "Main yard" : "Outpost"];
+/**
+ * Which yard an alert is about, when it is not the yard on screen: "Main yard"
+ * seen from an outpost or the Inferno, "Inferno" (the server marks its rows),
+ * or "Outpost".
+ */
+export const alertYard = (alert: GameNotification, here: string | null): string[] =>
+  alert.baseid === here ? [] : [alert.baseid === null ? "Main yard" : alert.inferno === true ? "Inferno" : "Outpost"];
 
 const alertRow = (ctx: BoardContext, alert: GameNotification): HTMLElement => {
   const row = el("li", `nb-alert${alert.read ? "" : " nb-alert--unread"}`);
   row.dataset["id"] = String(alert.id);
   row.tabIndex = 0;
   const words = alertText(alert);
-  // A building named in an alert about the yard on screen (the main yard, or this outpost) is a
+  // A building named in an alert about the yard on screen (the main yard, this outpost or the Inferno) is a
   // button that shows it, as the bell's list did.
   const here = ctx.mounts.store.baseid ?? null;
   const select =
@@ -466,7 +470,7 @@ const unlockPoster = (unlock: UnlockView): PosterSpec => ({
     const stage = el("div", "nb-unlock__stage");
     stage.append(el("span", "nb-unlock__rays"), posterPicture(championPortrait("G4", 3, "card"), "nb-unlock__img"));
     body.append(stage, posterHead("Korath unlocked!", "A new champion"));
-    // His cage and chamber are on the main yard: from an outpost the button goes there first.
+    // His cage and chamber are on the main yard: from an outpost or the Inferno the button goes there first.
     if (ctx.mounts.store.kind !== "main") {
       body.append(
         posterButton("Go to main yard", () => {
