@@ -184,29 +184,30 @@ export const WINDOWS: readonly WindowCase[] = [
   },
   // The monster buildings' own windows (owner, 15 Dec 2026: the Monsters
   // button and its six-tab screen are gone): each building's job first,
-  // Upgrade second (the building panel), both plates in sight. `tabs` walks
-  // the two. On the Locker, the picked monster's cost and buttons without
-  // scrolling (a phone on its side had them below the fold, beta 9).
+  // Upgrade second (the building panel). The Locker's walks both plates
+  // (Upgrade is the same card in every window), the picked monster's cost
+  // and buttons in sight without scrolling (a phone on its side had them
+  // below the fold, beta 9); the others are checked as they open, on their
+  // job. The HCC's Hatch is the Hatchery's tab; the Cage's and Chamber's
+  // windows are the champion cases below. Kept to these so the check stays
+  // inside its 40 minutes.
   ...(
     [
-      ["monster-locker", "Monster Locker: Unlock", 8, false, ".locker-detail__action"],
-      ["monster-hatchery", "Hatchery: Hatch", 13, false, null],
-      ["monster-hcc", "Hatchery Control Center: Hatch", 16, true, null],
-      ["monster-housing", "Housing: Housing", 15, false, null],
-      ["monster-juicer", "Monster Juicer: Juice", 9, true, null],
-      ["monster-bunker", "Monster Bunker: Bunker", 22, true, null],
-      ["monster-academy", "Monster Academy: Train", 26, true, null],
-      ["monster-lab", "Monster Lab: Lab", 116, true, null],
-      ["monster-cage", "Champion Cage: Champion", 114, true, null],
-      ["monster-chamber", "Champion Chamber: Freeze", 119, true, null],
+      ["monster-locker", "Monster Locker: Unlock", 8, false, true, ".locker-detail__action"],
+      ["monster-hatchery", "Hatchery: Hatch", 13, false, false, null],
+      ["monster-housing", "Housing: Housing", 15, false, false, null],
+      ["monster-juicer", "Monster Juicer: Juice", 9, true, false, null],
+      ["monster-bunker", "Monster Bunker: Bunker", 22, true, false, null],
+      ["monster-academy", "Monster Academy: Train", 26, true, false, null],
+      ["monster-lab", "Monster Lab: Lab", 116, true, false, null],
     ] as const
   ).map(
-    ([id, label, type, optional, inSight]): WindowCase => ({
+    ([id, label, type, optional, tabs, inSight]): WindowCase => ({
       id,
       label,
       panel: ".building-window",
       items: null,
-      tabs: true,
+      tabs,
       allTabs: true,
       ...(optional ? { optional: true, why: `the yard has no ${label.split(":")[0]}` } : {}),
       ...(inSight ? { inSight } : {}),
