@@ -12,7 +12,10 @@ import type { Profile } from "./profiles";
  *
  * - no poster but the Alerts has its content squeezed (it scrolls inside):
  *   a screen too short for them scrolls the cork instead;
- * - from 720 px high up, nothing scrolls the cork: every poster is whole;
+ * - three columns from 720 px high up (1280x720, 1366x768, 1024x768 and
+ *   up), two columns from 1000 px high up (an upright iPad, 768x1024):
+ *   nothing scrolls the cork. A narrower two-column board (Split View,
+ *   694x768) has three posters down its second column and scrolls the cork;
  * - the posters stand where the owner put them.
  *
  * Phones swipe the posters one at a time (Daily Shiny, daily quests, weekly
@@ -21,12 +24,15 @@ import type { Profile } from "./profiles";
 
 /** Rounding, and the poster's paper drawn a little tilted inside its slot. */
 const TOLERANCE = 2;
-/** From this height up the whole Today tab fits on the cork (1280x720 and up). */
+/** From this height up the whole Today tab fits on a three-column cork (1280x720 and up). */
 const FITS_FROM_HEIGHT = 720;
+/** And on a two-column cork (an upright iPad, 768x1024). */
+const FITS_TWO_COLUMNS_FROM_HEIGHT = 1000;
 
 interface Args {
   readonly tolerance: number;
   readonly fitsFrom: number;
+  readonly fitsTwoFrom: number;
 }
 
 interface Report {
@@ -35,7 +41,7 @@ interface Report {
   readonly notes: string[];
 }
 
-const measure = ({ tolerance, fitsFrom }: Args): Report => {
+const measure = ({ tolerance, fitsFrom, fitsTwoFrom }: Args): Report => {
   const phone = matchMedia("(max-width: 620px), (max-height: 500px)").matches;
   if (phone) return { phone, problems: [], notes: [] };
   const problems: string[] = [];
@@ -52,8 +58,10 @@ const measure = ({ tolerance, fitsFrom }: Args): Report => {
     }
   }
   const scrolls = track.scrollHeight > track.clientHeight + 1;
-  if (scrolls && window.innerHeight >= fitsFrom)
-    problems.push(`the cork scrolls (${track.scrollHeight}px in ${track.clientHeight}px): Today must fit from ${fitsFrom}px high`);
+  const columns = getComputedStyle(track).gridTemplateColumns.split(" ").length;
+  const mustFit = columns >= 3 ? fitsFrom : fitsTwoFrom;
+  if (scrolls && window.innerHeight >= mustFit)
+    problems.push(`the cork scrolls (${track.scrollHeight}px in ${track.clientHeight}px): Today must fit from ${mustFit}px high`);
   const alerts = slot("alerts");
   const claim = slot("claim");
   const quests = slot("quests");
@@ -69,7 +77,7 @@ const measure = ({ tolerance, fitsFrom }: Args): Report => {
       problems.push(`the Daily Shiny is not over the daily quests (${fmt(c)}, quests ${fmt(q)})`);
     if (weekly) {
       const w = box(weekly);
-      const threeColumns = getComputedStyle(track).gridTemplateColumns.split(" ").length >= 3;
+      const threeColumns = columns >= 3;
       if (threeColumns && (w.left < q.right - tolerance || Math.abs(w.top - c.top) > tolerance))
         problems.push(`the weekly quests are not down the third column (${fmt(w)}, quests ${fmt(q)})`);
       if (!threeColumns && w.top < q.bottom - tolerance) problems.push(`the weekly quests are not under the daily quests (${fmt(w)})`);
@@ -103,7 +111,11 @@ export const checkTodayBoard = async (page: Page, profile: Profile): Promise<str
   }
   // The posters settle (fonts, pictures) before they are measured.
   await page.waitForTimeout(800);
-  const report = await page.evaluate(measure, { tolerance: TOLERANCE, fitsFrom: FITS_FROM_HEIGHT });
+  const report = await page.evaluate(measure, {
+    tolerance: TOLERANCE,
+    fitsFrom: FITS_FROM_HEIGHT,
+    fitsTwoFrom: FITS_TWO_COLUMNS_FROM_HEIGHT,
+  });
   if (report.phone) {
     await closeAll(page);
     return "a phone swipes the posters one at a time";
