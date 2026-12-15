@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { el } from "@/ui/dom";
-import { glassArtShape, glassCard, glassVersion, paintedBand, templateArt } from "./posterArt";
+import { glassArtShape, glassCard, paintedBand, templateArt } from "./posterArt";
 
 /**
  * Event cards on glass (owner, 15 Dec 2026): the picture is the whole card,
- * the words and buttons move onto a frosted panel, and a dev flag picks the
- * panel's version while the owner chooses.
+ * the words and buttons move onto a floating Liquid Glass panel.
  */
 
 const banner = (): HTMLElement => {
@@ -23,15 +22,6 @@ const cardWith = (art: HTMLElement): HTMLElement => {
   return body;
 };
 
-describe("glassVersion: ?nbglass=a|b|c while the owner picks", () => {
-  it("reads the flag, A otherwise", () => {
-    expect(glassVersion("?nbglass=b")).toBe("b");
-    expect(glassVersion("?skin=auto&nbglass=c")).toBe("c");
-    expect(glassVersion("?nbglass=z")).toBe("a");
-    expect(glassVersion("")).toBe("a");
-  });
-});
-
 describe("glassCard", () => {
   it("knows each picture's shape", () => {
     expect(glassArtShape(paintedBand("/p.webp"))).toBe("painted");
@@ -41,8 +31,8 @@ describe("glassCard", () => {
 
   it("a painted poster or a template fills the card behind; the words go onto the glass", () => {
     const art = paintedBand("/p.webp");
-    const body = glassCard(cardWith(art), art, "a");
-    expect(body.classList.contains("nb-glass--a")).toBe(true);
+    const body = glassCard(cardWith(art), art);
+    expect(body.classList.contains("nb-glass")).toBe(true);
     expect(body.dataset["glassArt"]).toBe("painted");
     expect([...body.children].map((child) => child.className.split(" ").find((name) => name.startsWith("nb-glass__")))).toEqual([
       "nb-glass__bg",
@@ -56,7 +46,7 @@ describe("glassCard", () => {
     const art = banner();
     let opened = 0;
     art.addEventListener("click", () => (opened += 1));
-    const body = glassCard(cardWith(art), art, "c");
+    const body = glassCard(cardWith(art), art);
     expect(body.dataset["glassArt"]).toBe("banner");
     expect(body.querySelector<HTMLImageElement>(".nb-glass__smear")?.getAttribute("src")).toBe("/events/christmas-2026-banner.png");
     expect(art.classList.contains("nb-glass__window--art")).toBe(true);

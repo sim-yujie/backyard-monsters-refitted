@@ -7,6 +7,7 @@ import { waveFeed } from "@/game/waves/waveFeed";
 import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
 import { boardArt, posterIcon, posterPicture } from "../poster";
+import { liquidGlass } from "./liquidGlass";
 
 /**
  * The pictures on the Events tab's posters (beta 12), so every event looks
@@ -162,20 +163,6 @@ export const featureBand = (
 
 /* ── Glass cards (owner, 15 Dec 2026) ────────────────────────────────────── */
 
-/**
- * The look of an event card's "liquid glass" panel, while the owner picks one
- * from pictures: A a glass strip along the bottom, B a glass panel over the
- * lower part with a soft top edge, C a glass card inset with margins. A
- * dev-only `?nbglass=a|b|c` switches it; A otherwise.
- */
-export type GlassVersion = "a" | "b" | "c";
-
-export const glassVersion = (search: string = typeof location === "undefined" ? "" : location.search): GlassVersion => {
-  if (!import.meta.env.DEV) return "a";
-  const pick = new URLSearchParams(search).get("nbglass");
-  return pick === "b" || pick === "c" ? pick : "a";
-};
-
 /** How an event's picture fills its card, by its shape. */
 export type GlassArtShape = "painted" | "banner" | "template";
 
@@ -184,7 +171,8 @@ export const glassArtShape = (art: HTMLElement): GlassArtShape =>
 
 /**
  * An event card with its picture as the whole card's background and its
- * words and buttons on a frosted glass panel (owner, 15 Dec 2026). `body`
+ * words and buttons on a floating card of Apple-style Liquid Glass (owner,
+ * 15-16 Dec 2026: picked shape C, "apple's liquid glass"; `liquidGlass.ts`). `body`
  * holds the picture first (`art`, from {@link eventArt}, {@link paintedBand}
  * or {@link featureBand}), then everything else, which moves onto the glass.
  *
@@ -195,9 +183,9 @@ export const glassArtShape = (art: HTMLElement): GlassArtShape =>
  *   on a phone's tall card), over a blurred, enlarged copy of itself that fills
  *   the rest of the card.
  */
-export const glassCard = (body: HTMLElement, art: HTMLElement, version: GlassVersion = glassVersion()): HTMLElement => {
+export const glassCard = (body: HTMLElement, art: HTMLElement): HTMLElement => {
   const shape = glassArtShape(art);
-  body.classList.add("nb-glass", `nb-glass--${version}`);
+  body.classList.add("nb-glass");
   body.dataset["glassArt"] = shape;
   const panel = el("div", "nb-glass__panel");
   panel.append(...[...body.children].filter((child) => child !== art));
@@ -214,5 +202,6 @@ export const glassCard = (body: HTMLElement, art: HTMLElement, version: GlassVer
     art.classList.add("nb-glass__bg");
     body.replaceChildren(art, el("div", "nb-glass__window"), panel);
   }
+  liquidGlass(panel);
   return body;
 };

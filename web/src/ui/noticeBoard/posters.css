@@ -800,13 +800,22 @@
 /* The Bugle on a short poster (a phone on its side): a thin scrollbar says there is more below. */
 .nb-paper { scrollbar-width: thin; scrollbar-color: rgb(80 50 20 / 45%) transparent; }
 
-/* ── Glass event cards (owner, 15 Dec 2026) ───────────────────────────────── */
+/* ── Glass event cards: Liquid Glass (owner, 15-16 Dec 2026) ────────────────── */
 /*
  * The event's picture is the whole card (`.nb-glass__bg`, behind), an open
  * part at the top shows it (`.nb-glass__window`), and the words and buttons
- * sit on frosted glass (`.nb-glass__panel`). Light glass, so the paper's dark
- * ink and the poster's own pieces read on it unchanged. Versions A/B/C
- * (`posterArt.ts` glassVersion) differ only in the panel's shape.
+ * sit on a floating card of Apple-style Liquid Glass (`.nb-glass__panel`;
+ * owner picked shape C, then: "apple's liquid glass").
+ *
+ * The material, as Apple's: clear (the picture shows through), barely
+ * blurred, more colourful than what is behind it, a bright specular rim that
+ * catches the light top-left and bottom-right, an inner shadow giving it
+ * thickness, a soft glare across the top. In Chromium the backdrop is also
+ * bent at the rounded rim with a colour fringe (`liquidGlass.ts`, an SVG
+ * displacement filter; `.nb-glass__panel--refract`). Safari and Firefox cannot
+ * use an SVG filter there: they get the same rim, glare and tint over a light
+ * CSS blur. Words are light with a dark shadow, over a faint dark tint, so they
+ * read over bright and dark pictures alike.
  */
 .nb-poster:has(> .nb-glass) {
   padding: 0;
@@ -835,8 +844,8 @@
 
 /* A painted poster (3:4) covers the card, its top (the face) in the open part. */
 .nb-glass[data-glass-art="painted"] .nb-glass__bg .nb-ev__band-img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
-.nb-glass[data-glass-art="painted"] { --nb-glass-open: 210px; }
-.nb-glass--b[data-glass-art="painted"] { --nb-glass-open: 170px; }
+.nb-glass { --nb-glass-open: 140px; }
+.nb-glass[data-glass-art="painted"] { --nb-glass-open: 200px; }
 
 /* A template band fills the card: its monsters stand in the open part. */
 .nb-glass__bg.nb-ev__band--template { align-items: flex-start; padding-top: 22px; }
@@ -872,57 +881,82 @@
 .nb-glass__window { flex: 1 0 var(--nb-glass-open, 150px); pointer-events: none; }
 /* Above a banner: nothing on a PC; on a phone's tall card the blurred copy above the banner. */
 .nb-glass__window--above { flex: 1 0 0; }
-.nb-glass--c .nb-glass__window--art { margin-bottom: 8px; }
+.nb-glass__window--art { margin-bottom: 8px; }
 
 .nb-glass__panel {
+  /* The poster's ink turns light on the glass: titles gold, words cream. */
+  --nb-ink: #fffaf0;
+  --nb-ink-soft: #f3e6cc;
+  --nb-title: #ffd773;
   position: relative;
   z-index: 1;
+  isolation: isolate;
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 14px 12px;
-  color: var(--nb-ink);
-  background: rgb(255 248 232 / 52%);
-  -webkit-backdrop-filter: blur(14px) saturate(1.5);
-  backdrop-filter: blur(14px) saturate(1.5);
-}
-
-/* No glass in this browser: the same panel, nearly solid, so the words stay readable. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .nb-glass__panel { background: rgb(255 248 232 / 90%); }
-}
-
-.nb--classic .nb-glass__panel { background: rgb(244 230 196 / 66%); }
-
-/* The parts that had their own paper boxes keep a lighter frost of their own. */
-.nb-glass__panel .nb-poster__title { text-shadow: 0 1px 0 rgb(255 255 255 / 70%); }
-
-/* A: a glass strip along the bottom, edge to edge, a bright line along its top. */
-.nb-glass--a .nb-glass__panel { box-shadow: inset 0 1px 0 rgb(255 255 255 / 85%), 0 -6px 16px rgb(0 0 0 / 25%); }
-
-/* B: a taller glass over the lower part, rounded top, a softer frost that melts into the picture. */
-.nb-glass--b { --nb-glass-open: 110px; }
-.nb-glass--b .nb-glass__panel {
-  padding-top: 26px;
-  border-radius: 22px 22px 0 0;
-  background: linear-gradient(rgb(255 248 232 / 30%), rgb(255 248 232 / 62%) 60px);
-  -webkit-backdrop-filter: blur(20px) saturate(1.6);
-  backdrop-filter: blur(20px) saturate(1.6);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 60%);
-}
-
-.nb--classic .nb-glass--b .nb-glass__panel { background: linear-gradient(rgb(244 230 196 / 34%), rgb(244 230 196 / 68%) 60px); }
-
-/* C: a glass card floating inside the picture, margins all round, a bright rim and a shadow. */
-.nb-glass--c { --nb-glass-open: 140px; }
-.nb-glass--c .nb-glass__panel {
   margin: 0 10px 10px;
-  border-radius: 16px;
-  border: 1px solid rgb(255 255 255 / 70%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), inset 0 -1px 0 rgb(255 255 255 / 35%), 0 8px 18px rgb(0 0 0 / 40%);
+  padding: 14px 14px 12px;
+  border-radius: 18px;
+  color: var(--nb-ink);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 75%), 0 0 8px rgb(0 0 0 / 35%);
+  /* Clear glass: a faint dark tint for the words, a glare from the top. */
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 22%) 0%, rgb(255 255 255 / 6%) 38%, rgb(255 255 255 / 0%) 60%),
+    rgb(14 12 22 / 26%);
+  -webkit-backdrop-filter: blur(5px) saturate(1.8) brightness(0.96);
+  backdrop-filter: blur(5px) saturate(1.8) brightness(0.96);
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 70%),
+    inset 0 -1px 1px rgb(255 255 255 / 25%),
+    inset 0 0 14px rgb(255 255 255 / 14%),
+    inset 0 -10px 18px rgb(0 0 0 / 12%),
+    0 10px 24px rgb(0 0 0 / 38%),
+    0 2px 4px rgb(0 0 0 / 25%);
 }
 
+/* The specular rim: a bright line that catches the light top-left and bottom-right, fading between. */
+.nb-glass__panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: linear-gradient(135deg, rgb(255 255 255 / 95%) 0%, rgb(255 255 255 / 35%) 18%, rgb(255 255 255 / 5%) 42%, rgb(255 255 255 / 5%) 58%, rgb(255 255 255 / 30%) 82%, rgb(255 255 255 / 80%) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* Chromium: the refracting filter takes the backdrop (set on the panel by liquidGlass.ts); a little less tint is needed. */
+.nb-glass__panel--refract {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 20%) 0%, rgb(255 255 255 / 5%) 38%, rgb(255 255 255 / 0%) 60%),
+    rgb(14 12 22 / 24%);
+}
+
+/* No backdrop-filter at all (old browsers): a darker tint keeps the words readable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .nb-glass__panel { background: linear-gradient(180deg, rgb(255 255 255 / 18%), rgb(255 255 255 / 0%) 60%), rgb(20 16 26 / 62%); }
+}
+
+/* The poster's pieces on the glass: light on clear glass instead of dark on paper. */
+.nb-glass__panel .nb-treat { background: rgb(255 255 255 / 12%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 30%), inset 0 1px 0 rgb(255 255 255 / 40%); }
+.nb-glass__panel .nb-treat__day { background: rgb(255 255 255 / 24%); box-shadow: inset 0 1px 2px rgb(0 0 0 / 35%); }
+.nb-glass__panel .nb-treat__day--claimed { background: radial-gradient(circle at 35% 30%, #b8ef7a, #4e9a1f); }
+.nb-glass__panel .nb-treat__day--today { background: radial-gradient(circle at 35% 30%, #fff2a8, #ffb21f); }
+.nb-glass__panel .nb-bar { background: rgb(255 255 255 / 22%); box-shadow: inset 0 1px 2px rgb(0 0 0 / 40%); }
+.nb-glass__panel .events-reward, .nb-glass__panel .events-reward__figure { color: var(--nb-ink); text-shadow: 0 1px 2px rgb(0 0 0 / 80%); }
+.nb-glass__panel .nb-frost__step { background: rgb(255 255 255 / 16%); }
+.nb-glass__panel .nb-time { background: rgb(0 0 0 / 45%); text-shadow: none; }
+.nb .nb-glass__panel .nb-btn.btn--ghost { color: #fff; border-color: rgb(255 255 255 / 75%); background: rgb(255 255 255 / 14%); text-shadow: 0 1px 2px rgb(0 0 0 / 60%); }
+.nb .nb-glass__panel .nb-btn.btn--ghost:hover:not(:disabled) { color: #fff; background: rgb(255 255 255 / 26%); }
+.nb-glass__panel .nb-btn.btn--primary { text-shadow: none; }
+.nb--classic .nb-glass__panel { --nb-title: #ffcf6a; }
+/* Classic letters its titles dark on light paper: on the glass they are gold over a dark shadow, as in Modern. */
+.nb--classic .nb-glass__panel .nb-poster__title { color: var(--nb-title); text-shadow: 0 1px 2px rgb(0 0 0 / 75%), 0 0 8px rgb(0 0 0 / 35%); }
 
 /* Phones: the card fills its place, the glass at its foot, the picture over the rest. */
 @media (max-width: 620px), (max-height: 500px) {
@@ -931,11 +965,9 @@
 }
 
 @media (max-height: 500px) {
-  .nb-glass { --nb-glass-open: 64px; }
-  .nb-glass--b { --nb-glass-open: 48px; }
-  .nb-glass--c { --nb-glass-open: 56px; }
+  .nb-glass { --nb-glass-open: 56px; }
   .nb-glass[data-glass-art="painted"] { --nb-glass-open: 96px; }
-  .nb-glass__panel { gap: 6px; padding: 8px 10px; }
+  .nb-glass__panel { gap: 6px; padding: 8px 10px; margin: 0 8px 8px; }
 }
 
 /* The big view shows the picture whole (owner, 15 Dec 2026): contained, over a blurred copy that fills the rest. */
