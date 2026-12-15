@@ -6,7 +6,7 @@ import { BaseType } from "../enums/Base.js";
 import { sessionUser } from "../middleware/auth.js";
 import { postgres, redis } from "../server.js";
 import { LIVE_LOG_KEY, LIVE_PRESENT_KEY, PRESENT_MS, readZoneVersions, type CellsMessage } from "../services/maproom/live/liveZones.js";
-import { getPlayerSight } from "../services/maproom/sight/sightService.js";
+import { getPlayerSightView } from "../services/maproom/sight/sightService.js";
 import { devConfig } from "../config/GameConfig.js";
 import { mr2HexShape } from "../config/MapRoom2Config.js";
 import { logger } from "../utils/logger.js";
@@ -74,8 +74,8 @@ export const liveGatewayDeps = (): LiveGatewayDeps => ({
       if (devConfig.disableFogOfWar) return null;
       const user = await postgres.em.findOne(User, { userid: userId });
       if (!user) return { sv: "", sources: [], revealed: [] };
-      const { sv, sources, revealed } = await getPlayerSight(user);
-      return { sv, sources, revealed };
+      const { sv, zone } = await getPlayerSightView(user);
+      return { sv, zone };
     }),
   shape: () => mr2HexShape(),
   readLog: (since) => readLiveLog((command, args) => redis.send(command, args), since),

@@ -1,4 +1,5 @@
 import type { BotCheckLogRow } from "../user/botCheckLog.js";
+import { CHALLENGE_PENDING_TTL_SECONDS } from "../user/online.js";
 
 /**
  * The picture checks' solve times and the script-flag blocks, per player, for
@@ -10,6 +11,11 @@ import type { BotCheckLogRow } from "../user/botCheckLog.js";
  * player's next `solved` row, and its wrong answers the `wrong` rows between.
  * A check raised on the scan's day counts there even when it was solved after
  * midnight. A check still open (or whose answer fell off the log) has no time.
+ * A check left unanswered for {@link CHALLENGE_PENDING_TTL_SECONDS} ran out
+ * (the pending flag expired): it is closed there with no time, so a later
+ * answer goes to the check raised after it. The log rows carry no check id,
+ * so this is how a run-out check is told apart from the next one. Rows in the
+ * same second keep the log's order (an answer, then the next trigger).
  * Nothing is flagged on these numbers: the owner reads them (decision 10, no
  * automatic flag on fast solvers).
  */
@@ -52,7 +58,9 @@ const windowOf = (day: string, coveredHours: number): { start: number; end: numb
  */
 export const checkTimes = (rows: readonly BotCheckLogRow[], day: string, coveredHours: number): ScanCheckTimes[] => {
   const { start, end } = windowOf(day, coveredHours);
-  const oldestFirst = [...rows].sort((a, b) => a.at - b.at);
+  // The log is newest first: reverse it, then a stable sort by time keeps the
+  // order of rows written in the same second (an answer before the next trigger).
+  const oldestFirst = [...rows].reverse().sort((a, b) => a.at - b.at);
   interface Open {
     at: number;
     inDay: boolean;
@@ -67,6 +75,9 @@ export const checkTimes = (rows: readonly BotCheckLogRow[], day: string, covered
     return p;
   };
   for (const row of oldestFirst) {
+    const waiting = per.get(row.userid);
+    // An unanswered check runs out when its pending flag expires: closed, no time.
+    if (waiting?.open && row.at - waiting.open.at >= CHALLENGE_PENDING_TTL_SECONDS) waiting.open = null;
     if (row.at >= end && !per.get(row.userid)?.open?.inDay) continue;
     if (row.event === "trigger") {
       const p = of(row.userid);

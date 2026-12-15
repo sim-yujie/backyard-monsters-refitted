@@ -137,6 +137,33 @@ describe("ProtectionWatch", () => {
     watch.stop();
     expect(watch.showing).toBe(false);
   });
+
+  it("a sign-out in the page stops it until the next sign-in, which starts it again (15 Dec 2026)", () => {
+    let signIn = 1;
+    const fresh = new ProtectionWatch({
+      onShow: (endsAt) => shown.push(endsAt),
+      onHide: () => {},
+      stay: (plan) => stayAnswer(plan),
+      account: () => account,
+      signIn: () => signIn,
+      now: () => Date.now(),
+    });
+    const release = fresh.hold();
+    fresh.stop();
+    release();
+    account = null;
+    fresh.hear({ now: serverNow(), lastAction: serverNow() });
+    vi.advanceTimersByTime(minutes(9));
+    expect(fresh.showing).toBe(false);
+    // Signed in again in the same page: a new token, a new sign-in.
+    account = "token-a2";
+    signIn = 2;
+    fresh.hold();
+    fresh.hear({ now: serverNow(), lastAction: serverNow() });
+    vi.advanceTimersByTime(minutes(9));
+    expect(fresh.showing).toBe(true);
+    fresh.stop();
+  });
 });
 
 describe("ProtectionWatch: the protection running out", () => {

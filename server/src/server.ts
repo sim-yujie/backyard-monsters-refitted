@@ -36,6 +36,7 @@ import { pageBuildContext } from "./middleware/pageBuild.js";
 import { closeConnectionsWhileStopping, keepCaddyConnections, stopGracefullyOnSigterm } from "./utils/gracefulShutdown.js";
 import { dispose as disposeLogs } from "@logtape/logtape";
 import { startLiveMap } from "./services/maproom/live/startLiveMap.js";
+import { startSightNotices } from "./services/maproom/sight/sightNotices.js";
 import { publishMailNudge } from "./chat/chatControl.js";
 import { setMailNudge } from "./services/mail/mailNudge.js";
 import { exitOnRedisReconnect } from "./utils/redisReconnectGuard.js";
@@ -117,6 +118,21 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   }
 
   await redis.connect();
+
+  // Map Room 2 alliance sight (server lag fix, 15 Dec 2026): the database's
+  // notices of every write to what an alliance's sight is built from, heard on
+  // a connection of its own (`services/maproom/sight/sightNotices.ts`).
+  // `SIGHT_NOTICES=off` turns it off (the explicit marks still apply).
+  const sightNotices =
+    process.env.SIGHT_NOTICES === "off"
+      ? undefined
+      : startSightNotices({
+          host: ormConfig.host,
+          port: ormConfig.port,
+          user: ormConfig.user,
+          password: typeof ormConfig.password === "string" ? ormConfig.password : undefined,
+          database: ormConfig.dbName,
+        });
 
   // The maintenance switch (`services/admin/maintenance.ts`), read before the
   // first request or chat connection so a restart during maintenance never
@@ -413,6 +429,7 @@ Server running on: ${BASE_URL}:${PORT}
     closers: [
       ["server error buffer", () => flushServerErrors(postgres.em.fork())],
       ["CSP report buffer", () => cspReportBuffer.flush(postgres.em.fork())],
+      ["sight notices", () => sightNotices?.stop()],
       ["database", () => postgres.orm.close()],
       ["Redis", () => redis.close()],
       ["log files", () => disposeLogs()],

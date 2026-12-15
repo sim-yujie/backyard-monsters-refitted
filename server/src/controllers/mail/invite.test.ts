@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { recordSightAlliances } from "../../testing/sightAllianceMarks.js";
+import { setLiveMarkSink } from "../../services/maproom/live/liveMarks.js";
 import type { Context } from "koa";
 import { matchesWhere } from "../../testing/matchesWhere.js";
 
@@ -548,12 +550,13 @@ describe("accepting an invitation: sight cache invalidation (#329, #330 WP1)", (
     // `invalidateSight` with one — only the inviter's alliance is live here.
     const threadid = (await invite()).threadid as number;
     user(ALICE).alliance_id = 9;
+    const allies = recordSightAlliances();
 
     expect(await accept(BOB, threadid)).toMatchObject({ error: 0 });
 
     expect(delCalls).toContain(`sight:${BOB}`);
     expect(delCalls).toContain(`sight:${ALICE}`);
-    expect(delCalls).toContain("sight:ally:9");
+    expect(allies).toContain(9);
   });
 
   test("a soft refusal invalidates neither", async () => {
@@ -634,3 +637,5 @@ describe("what the mailbox and the map are told", () => {
     expect([...(await pendingInvitesOn(em as never, ALICE, [OUTPOST], now()))]).toEqual([]);
   });
 });
+
+afterEach(() => setLiveMarkSink(null));

@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { recordSightAlliances } from "../../../testing/sightAllianceMarks.js";
+import { setLiveMarkSink } from "../../../services/maproom/live/liveMarks.js";
 import type { Context } from "koa";
 import { Save } from "../../../database/models/save.model.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
@@ -363,10 +365,11 @@ describe("owner's own load: sight cache invalidation (#329, #330 WP1)", () => {
       meetsDiscordAgeCheck: true,
       request: { body: { type: "build", userid: String(OWNER), baseid: MAIN_BASEID, mapversion: "2" } },
     } as unknown as Context;
+    const allies = recordSightAlliances();
     await baseLoad(ctx, async () => {});
 
     expect(delCalls).toContain(`sight:${OWNER}`);
-    expect(delCalls).toContain("sight:ally:11");
+    expect(allies).toContain(11);
   });
 
   test("an outpost build load with no flinger change invalidates nothing", async () => {
@@ -424,3 +427,5 @@ test("the own main yard carries announcement and notice fields; an outpost does 
   expect(outpost).not.toHaveProperty("moderationNotice");
   expect(noticeReads).toBe(1);
 });
+
+afterEach(() => setLiveMarkSink(null));

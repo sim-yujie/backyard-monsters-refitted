@@ -722,6 +722,8 @@ export interface YardAnswer {
    */
   flingerBefore?: FlingerClock;
   flingerAfter?: FlingerClock;
+  /** The `baseid` of the yard those two clocks are of (the alliance sight reads only that Flinger again). */
+  flingerYard?: string;
 }
 
 /**
@@ -824,6 +826,7 @@ export const runYardAction = async <Schema extends z.ZodType, Report>(
         save,
         now,
         flingerAfter: flingerClockOf(save, now),
+        flingerYard: save.baseid,
         completed,
         report,
         playerlevel: playerLevelOf(yard.main),
@@ -879,6 +882,7 @@ export const runYardAction = async <Schema extends z.ZodType, Report>(
       outpost: answer.outpost,
       flingerBefore,
       flingerAfter: answer.flingerAfter,
+      flingerYard: answer.flingerYard,
     };
   } catch (err) {
     if (!(err instanceof ClientSafeError)) throw err;
