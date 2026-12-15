@@ -541,6 +541,18 @@ export class Save {
   flingerdata?: import("../../services/yard/flingerData.js").FlingerData | null;
 
   /**
+   * An outpost's map slice, `{ v, b }`: its `buildingdata` with only the
+   * entries its army catch-up and its worker read, which the owner's map
+   * reads instead of the whole layout (`services/maproom/v2/ownOutpostsNow.ts`).
+   * NULL on every other row. Written only by the database: the trigger from
+   * migration `20261225_AddOutpostMapData` works it out on every insert and
+   * every update that sets `buildingdata` or `type`, so the code never sets
+   * it. Lazy, so only a query that names it reads it; never sent to the client.
+   */
+  @Property({ type: "json", columnType: "jsonb", nullable: true, lazy: true })
+  mapdata?: import("../../services/maproom/v2/ownOutpostsNow.js").OutpostMapData | null;
+
+  /**
    * Empire points (`points` + `basevalue`, the Flash score from
    * `client/scripts/BASE.as:4835-4877`), whole, so the leaderboard can order
    * main yards by an index rather than casting two strings on every row
