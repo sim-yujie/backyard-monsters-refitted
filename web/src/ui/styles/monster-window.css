@@ -239,10 +239,17 @@
   transform: scale(1.5);
 }
 
-/* Look b's narrow Upgrade frame: the "?" stays in the plates' row, not on the
-   frame beside the name plate (monsters.css puts it there in a narrow window). */
-:root[data-skin] .building-window.monsters-screen[data-look="b"][data-tab="upgrade"] > .panel__titlebar > .guide-help {
+/* The "?" stays in the plates' row at every width. monsters.css lifts it onto
+   the frame beside the name plate in a narrow window (a 1024px iPad, look b's
+   Upgrade, a phone), where the building's long name ("Monster Locker ·
+   Level 4") would run under it. */
+:root[data-skin] .building-window.monsters-screen > .panel__titlebar > .guide-help {
   position: static;
+  width: 44px;
+  height: 44px;
+}
+
+:root[data-skin] .building-window.monsters-screen[data-look="b"][data-tab="upgrade"] > .panel__titlebar > .guide-help {
   margin: 0;
 }
 
@@ -268,4 +275,10 @@
     width: auto;
     min-width: 0;
   }
+}
+
+/* Classic's build-menu pictures are Flash's, on a white square: let the paper show through. */
+:root[data-skin="flash"] .building-window .building-window__tab--job .building-window__tab-pic,
+:root[data-skin="flash"] .building-window .building-window__picture img {
+  mix-blend-mode: multiply;
 }
