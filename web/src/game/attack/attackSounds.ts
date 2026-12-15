@@ -55,7 +55,12 @@ import { ATTACK_EFFECTS, type Effect } from "@/game/sound/EffectsPlayer";
  * from rattling, and stays silent with sound effects off.
  */
 
-export type PlaySound = (effect: Effect, volume?: number) => void;
+/**
+ * Plays one effect. `pace` is the battle's speed, so the sound player keeps
+ * its gaps on the battle's clock (`EffectsPlayer.play`); the battle layer
+ * passes it, {@link AttackSounds} does not.
+ */
+export type PlaySound = (effect: Effect, volume?: number, pace?: number) => void;
 
 export interface AttackSoundsOptions {
   readonly play: PlaySound;

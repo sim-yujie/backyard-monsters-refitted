@@ -74,8 +74,8 @@ export const setScreenTune = (tune: Tune | null | undefined): void => {
  * Plays a sound effect, at `volume` or its own, unless the player has sound
  * effects off (or the switches are not known yet).
  */
-export const playEffect = (effect: Effect, volume?: number): void => {
-  const played = effectsPlayer().play(effect, volume);
+export const playEffect = (effect: Effect, volume?: number, pace?: number): void => {
+  const played = effectsPlayer().play(effect, volume, pace);
   if (import.meta.env.DEV) {
     // `__effectsLog` for the browser checks: every effect asked for, and whether it sounded.
     const log = ((globalThis as Record<string, unknown>)["__effectsLog"] ??= []) as unknown[];
