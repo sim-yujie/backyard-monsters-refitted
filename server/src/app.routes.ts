@@ -158,6 +158,7 @@ import { adminOnly, moderationEffects, mountAdminRoutes } from "./controllers/ad
 import { mountModReportsRoutes } from "./controllers/moderator/routes.js";
 import { removeChatLine, removeRecentChatLines } from "./services/chat/removeChatLines.js";
 import { mountAnnouncementRoutes } from "./controllers/announcements/routes.js";
+import { mountServerFundRoutes } from "./controllers/serverFund/routes.js";
 import { mountProfileRoutes } from "./controllers/profile/routes.js";
 import { mountOutpostLabelRoutes } from "./controllers/outposts/labelRoutes.js";
 import { sharedWordFilter } from "./services/chat/badWords.js";
@@ -547,6 +548,16 @@ mountAnnouncementRoutes(router, {
   signedIn: [verifyUserAuth, verifyAccountStatus, announcementsLimiter],
   adminOnly,
   imageLimiter: announcementImageLimiter,
+});
+
+/**  ────────────────────────────────────────────────
+* 📦 Server fund (beta 12): this month's donations and server cost, typed by the owner on the
+* dashboard, shown on the Notice Board's News tab (`controllers/serverFund/routes.ts`).
+* ──────────────────────────────────────────────── */
+mountServerFundRoutes(router, {
+  em: () => postgres.em.fork(),
+  signedIn: [verifyUserAuth, verifyAccountStatus, announcementsLimiter],
+  adminOnly,
 });
 
 /**  ────────────────────────────────────────────────

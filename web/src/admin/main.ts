@@ -47,6 +47,7 @@ import {
   type Level,
 } from "./sections";
 import { QueueView } from "./queue";
+import { ServerFundView } from "./serverFund";
 import { ShinyView } from "./shiny";
 import { EventsView, liveLine, type EventsCalls } from "./events";
 import { fetchLive, type LiveSummary } from "./eventsApi";
@@ -280,6 +281,8 @@ class Dashboard {
   /** The global chat's Telegram bridge switch, under the chat on the Chat page (`telegramBridge.ts`). */
   private readonly telegramBridge = new TelegramBridgeView({ say: (message) => this.say(message) });
   private readonly announcements = new AnnouncementsView({ say: (message) => this.say(message) });
+  /** The server fund's two numbers (owner, 15 Dec 2026), a tab of Announcements. */
+  private readonly serverFund = new ServerFundView({ say: (message) => this.say(message) });
   /**
    * The Events page (owner, 30 Nov 2026: mock-up A, the Agenda): every event
    * in one schedule. Read the first time it is opened; its running events
@@ -474,6 +477,7 @@ class Dashboard {
       shiny: section("shiny"),
       chat: section("chat"),
       announcements: section("announcements"),
+      serverfund: section("serverfund"),
       events: section("events"),
       players: section("players", rangeButtons),
       activity: section("activity"),
@@ -494,6 +498,7 @@ class Dashboard {
     replace(this.sections.chat.body, this.chat.element, this.telegramBridge.element);
     replace(this.sections.shiny.body, this.shiny.element);
     replace(this.sections.announcements.body, this.announcements.element);
+    replace(this.sections.serverfund.body, this.serverFund.element);
     replace(this.sections.events.body, this.events.element);
     // "+ Schedule event" beside the page title.
     const eventsTitle = this.sections.events.element.querySelector(".page-heading h1");
@@ -624,6 +629,7 @@ class Dashboard {
       this.telegramBridge.refresh(),
       this.shiny.refresh(),
       this.announcements.refresh(),
+      this.serverFund.refresh(),
       this.photos.refresh(),
       this.loadLive(),
       route.view === "events" ? this.readEvents(route.params) : Promise.resolve(),
@@ -759,6 +765,7 @@ class Dashboard {
       this.modMail.refresh(),
       this.telegramBridge.refresh(),
       this.shiny.refresh(),
+      this.serverFund.refresh(),
       this.photos.refresh(),
       this.loadLive(),
       this.eventsRead ? this.events.refresh() : Promise.resolve(),

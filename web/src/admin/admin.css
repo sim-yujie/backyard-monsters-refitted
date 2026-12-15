@@ -6878,3 +6878,25 @@ tbody th {
   color: var(--accent-ink);
   box-shadow: none;
 }
+
+/* ── Server fund (`serverFund.ts`, owner 15 Dec 2026) ────────────────── */
+
+.fund-admin {
+  max-width: 640px;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.fund-admin__sentence {
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+
+.fund-admin__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
