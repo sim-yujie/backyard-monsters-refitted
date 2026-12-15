@@ -86,7 +86,7 @@ export class ServerFundView {
     };
     const goal = field("fund-goal", "Monthly server cost (US$)", panel.stored.goal);
     const donated = field("fund-donated", `Donations in ${thisMonth} (US$)`, donatedNow);
-    const error = h("p", { class: "form-error", attrs: { role: "alert" } });
+    const error = h("p", { class: "form-error", attrs: { role: "alert", hidden: "" } });
     const save = h(
       "button",
       {
@@ -97,9 +97,10 @@ export class ServerFundView {
           const d = Number(donated.input.value || 0);
           if (!Number.isFinite(g) || !Number.isFinite(d) || g < 0 || d < 0 || g > panel.max || d > panel.max) {
             error.textContent = `Type amounts from 0 to ${panel.max}.`;
+            error.hidden = false;
             return;
           }
-          error.textContent = "";
+          error.hidden = true;
           void this.save(g, d);
         },
       },

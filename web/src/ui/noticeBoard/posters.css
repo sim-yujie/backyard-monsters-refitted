@@ -951,4 +951,5 @@
 
 .nb-big__art--template > .nb-ev__band { position: relative; z-index: 1; }
 .nb-big__art--template > .nb-ev__band:not(.nb-ev__band--template) { background: none; box-shadow: none; }
-.nb-big__art > .nb-painted__title { position: relative; z-index: 2; }
+.nb-big__art:not(.nb-big__art--template) > .nb-painted__title { position: relative; z-index: 2; }
+.nb-big__art--template > .nb-painted__title { z-index: 2; }
