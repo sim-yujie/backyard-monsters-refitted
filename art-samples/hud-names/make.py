@@ -52,11 +52,12 @@ ARC_BOTTOM = 0.845
 INK = {"modern": (44, 26, 4), "classic": (66, 26, 6)}
 EDGE = {"modern": (255, 226, 140), "classic": (255, 246, 214)}
 
-# name: (word, icon, base, size)
+# name: (word, icon, base, size). No Monsters (owner, 15 Dec 2026, via the lead): that button is being
+# removed from the dock (the monster buildings open their own panels), so it is not painted in this set and
+# keeps its earlier picture until it goes. MONSTERS still sized the letters: DAYDREAM and DEFENCES are as long.
 BUTTONS = {
     "map": ("MAP", "map", "plain", "small"),
     "friends": ("FRIENDS", "friends", "plain", "small"),
-    "monsters": ("MONSTERS", "monsters", "plain", "small"),
     "build": ("BUILD", "build", "build", "big"),
     "more": ("MORE", "more-{look}", "plain", "small"),
     "collect": ("COLLECT ALL", "collect", "plain", "big"),
@@ -346,10 +347,12 @@ def sheets(made):
             items.append((n, im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)))
         row = artlib.row(items, gap=16, fsize=14)
         row.save(os.path.join(HERE, "sheets", f"row-{look}.png"))
-        # The owner's 14 alone, the dock's seven over the More fan's seven, then the other yards' six.
+        # The dock's six over the More fan's seven, then the states and other yards' six.
         mine = dict(items)
-        parts = [artlib.row([(n, mine[n]) for n in list(BUTTONS)[:7]], gap=16, fsize=14),
-                 artlib.row([(n, mine[n]) for n in list(BUTTONS)[7:]], gap=16, fsize=14)]
+        dock = ["map", "friends", "build", "more", "collect", "board"]
+        fan = [n for n in BUTTONS if n not in dock]
+        parts = [artlib.row([(n, mine[n]) for n in dock], gap=16, fsize=14),
+                 artlib.row([(n, mine[n]) for n in fan], gap=16, fsize=14)]
         extra = [n for n in EXTRA if n in mine]
         parts.append(artlib.row([(n, mine[n]) for n in extra], gap=16, fsize=14))
         artlib.stack(parts, gap=10).save(os.path.join(HERE, "sheets", f"rows-all-{look}.png"))
