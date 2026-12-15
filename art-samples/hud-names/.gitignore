@@ -1,0 +1,14 @@
+# The painted HUD buttons (15 Dec): keep what rebuilds them (make.py reads the Codex sheets b1, i1-i3), their
+# prompts, the reference sheets made for Codex, the scripts and the side-by-side rows. The built buttons
+# (out/) are the game's files in web/public/ui/dock.
+!*.txt
+!*.mjs
+!*/sheet.png
+!refs/approved-c.png
+!refs/icons-today.png
+!refs/icons-set.png
+!refs/bases.png
+!sheets/*.png
+out/
+__pycache__/
+*.out

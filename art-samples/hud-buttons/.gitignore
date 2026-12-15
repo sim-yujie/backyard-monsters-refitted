@@ -1,0 +1,10 @@
+# HUD button name samples (15 Dec): keep the picked @2x buttons, the one-plate kit pieces, the prompts,
+# the Codex reference sheets and the scripts. Codex's raw sheets and the cut takes stay on disk only.
+!*.txt
+!*.mjs
+!*/modern/*@2x.png
+!*/classic/*@2x.png
+!refs/ref-*.png
+!d-oneplate/*/out/base.full.png
+!d-oneplate/*/out/icon-*.full.png
+!d-oneplate/*/out/word-*.full.png

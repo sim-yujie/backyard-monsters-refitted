@@ -1,0 +1,5 @@
+
+STYLE OF THE NAME: A BANNER ACROSS THE BOTTOM.
+The name sits on a small horizontal banner laid across the LOWER part of the disc: it overlaps the bottom of the rim and sticks out a little on both sides of the disc (banner about 1.15x the disc's width, about 28% of the disc's height tall). The icon sits in the disc above it. The banner is part of the same painted object (it casts a slight shade on the disc), not a sticker.
+- Modern (row 1): the banner is the yellow riveted scrap-metal plate of ref-modern.png (worn chipped yellow paint, one rivet at each end), bent slightly to follow the disc. Lettering near-black brown (#2c1a04).
+- Classic (row 2): the banner is the red cloth ribbon of ref-classic.png with its little bone ends and folded tails, curving gently. Lettering cream-white (#fff6dc) with a dark red-brown outline (#6b1010).

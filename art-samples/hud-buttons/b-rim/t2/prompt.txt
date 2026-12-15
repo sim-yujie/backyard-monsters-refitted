@@ -1,0 +1,33 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+We are redrawing the round HUD buttons of our mobile/web game Backyard Monsters Revamped so that each button carries its NAME painted into the button art itself (today the name sits on a separate little sign under each button, which wastes space on phones).
+
+The attached images are REAL art from the game:
+- dock-modern-today.png and dock-classic-today.png: today's button dock in the game, in its two looks ("Modern" and "Classic"), at 2x phone size. Today the discs are plain CSS circles with a simple line icon; the name signs under them are the game's real painted label plates.
+- ref-modern.png: the Modern look's real painted UI pieces: a riveted rusty steel close disc, a yellow riveted scrap-metal title plate, an orange riveted metal button, a dark iron chip, a steel tab, a rusty riveted iron frame, and two of the game's painted icons (calendar with star, shield).
+- ref-classic.png: the Classic look's real painted UI pieces: a glossy red close disc with a thick gold-brown ring, a red cloth ribbon with bone ends, a glossy golden pill button, a brown chip, cream parchment tab and frame with crossed bones at the corners, and the same two painted icons.
+Study them closely: the new buttons must look like they were painted by the same artist as these pieces, for the same game.
+
+Make a SHEET of 6 round HUD buttons. Canvas 1536x1024 split into 3 columns x 2 rows of equal 512x512 cells. One button centred in each cell, the whole button about 78% of the cell width, generous margins, nothing touching a cell edge, all six the same size.
+- Row 1 = the MODERN look (rusty riveted scrap metal, like ref-modern.png): disc face a dark slate blue-grey (#63778a lit top to #26313c), its rim riveted steel with a touch of rust and copper.
+- Row 2 = the CLASSIC look (warm, smooth, softly lit, like ref-classic.png): disc face a warm brown (#a06a32 to #40220a), its rim a thick polished gold-cream ring like the Classic close disc.
+- The BUILD button (middle column) in both rows has an orange disc face instead (Modern: burnt orange #a35624 to #3e1a06 with an orange-steel rim; Classic: warm orange #c4560e to #5a1e02 with the gold ring). It is the main button.
+- Columns, left to right: 1 = MAP (icon: a small folded paper treasure map, three panels, a dotted trail and a red X), 2 = BUILD (icon: a chunky wooden-handled hammer, steel head, tilted), 3 = MORE (icon: three big round dots in a row, like a "more" menu, painted as three chunky metal studs (Modern) / three smooth cream pearls (Classic)).
+- Each icon is painted (not a line icon), sits in the UPPER part of the disc, and is a little smaller than today's so the name fits.
+
+STYLE OF THE NAME: STAMPED INTO THE RIM.
+The name is stamped into the BOTTOM of the button's rim, like the lettering round the edge of a coin or medal. The rim stays a thin ring at the top but swells into a thick crescent band along the bottom (about 26% of the disc's diameter at its thickest, spanning about the lower 150 degrees of the circle) to give the letters room. The letters follow the curve only GENTLY (nearly straight, so they stay easy to read), centred at the bottom. The icon sits in the disc face above the band.
+- Modern (row 1): the crescent band is yellow scrap metal riveted onto the steel rim (a rivet at each end of the band, worn chipped paint), letters pressed/debossed into it in near-black brown (#2c1a04).
+- Classic (row 2): the crescent band is the polished gold-cream ring thickened, letters raised cream-white (#fff6dc) with a dark red-brown outline (#6b1010), like embossed lettering on a medal.
+Lettering rules (very important; this will be shown at about 60 px wide on a phone, so it must stay readable at that tiny size):
+- The words are exactly "MAP", "BUILD", "MORE", spelled exactly so, in capitals, in a heavy, chunky, rounded game display font (like a bold rounded cartoon headline font), very large for the space, letters thick with tight even spacing. No other text anywhere.
+- High contrast, the ink colours given in the style above.
+- The top-right of each disc stays clear (no lettering, no ornament there): the game draws a small round number badge there.
+- Light from the upper left, soft bevels, a soft dark edge so the button reads on grass. No glow, no neon, no sparkles, no drop shadow under the button, no ground.
+
+Consistency (very important, the buttons are a SET):
+- Within each row, the three buttons are built from the SAME parts: identical rim, identical rivets/bones in the same places, identical name-holder shape and size, identical lettering (same font, same letter height, same stroke weight, same ink and outline thickness). Only the icon and the word change (and the Build disc face colour). No detail that appears on only one button: no extra glow, corner, crack, outline or colour on one of them.
+- Restrained, hand-made game art from the game's own world (Modern = worn steel, scrap metal and bone; Classic = the refreshed 2009 Flash look): matte with modest highlights, few big readable parts. NOT the over-shiny, over-detailed "generated" finish: no glossy plastic sheen everywhere, no tiny noisy scratches, no ornament for its own sake.
+
+The whole sheet on a flat solid magenta (#FF00FF) background, no grid lines, no labels outside the buttons, no frame.
+Save the final PNG as sheet.png in the current working directory.
