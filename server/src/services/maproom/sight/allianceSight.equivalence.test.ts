@@ -269,7 +269,7 @@ describe.each<HexShape>(["flat", "pointy"])("the in-memory alliance sight equals
         const label = await steps[Math.floor(rand() * steps.length)]!();
         const result = await compare(shape, now(), `seed ${seed} step ${i} (${label})`);
         // `sv` moves exactly when the sight does.
-        expect(result.sv === last.sv).toBe(result.content === last.content);
+        expect({ label, svMoved: result.sv !== last.sv }).toEqual({ label, svMoved: result.content !== last.content });
         cells += result.checked;
         svChecks++;
         last = result;

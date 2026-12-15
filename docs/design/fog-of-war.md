@@ -198,6 +198,12 @@ map. **[suggested]** (fact)
   An offline tool that changes a member's bases deletes `sight:ally:<id>:gen`; the next look
   reads the alliance whole. A member's own half read again (every 30 seconds while they look)
   is compared with what the union holds for them, and a difference has them read again.
+  Behind the write paths' own marks, the database itself marks every write to what the union
+  is built from (migration `20261226_AddSightNotices`): triggers on `bym.save` (main and outpost
+  rows: owner, world, home, outposts, Flinger columns, `savetime` while a Flinger counts down)
+  and `bym."user"` (`alliance_id`, insert, delete) `pg_notify('bym_sight', ...)` at commit, ORM,
+  `nativeUpdate` and hand-run SQL alike. The server listens on its own connection
+  (`sightNotices.ts`); after any (re)connect every alliance is read whole at its next look.
 - Clear the cache at the moments the player would notice: P's flinger level changes
   (`derivedLevels.ts` on save/catch-up), or a yard write moves when P's Flinger upgrade finishes
   without changing its level (an upgrade started, sped up, helped by a friend, cancelled, a

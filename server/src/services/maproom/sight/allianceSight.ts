@@ -40,6 +40,14 @@ import { SightCountGrid } from "./sightGrid.js";
  * - **A Flinger finishing on its own clock**, which nothing writes: every
  *   yard's next change is known, so a look at or after the earliest one reads
  *   those yards again. Exact to the second, nothing runs while nobody looks.
+ * - **Every write to what the union is built from, announced or not**: the
+ *   database itself tells the server (`sightNotices.ts`, migration
+ *   `20261226_AddSightNotices`): triggers on `bym.save` and `bym."user"` send
+ *   the member (or the alliance whose member list changed) on the
+ *   `bym_sight` channel when the write commits, ORM flush, `nativeUpdate` or
+ *   hand-run SQL alike, and each notice becomes the same mark as above. A
+ *   gap in hearing them (the first connect, a reconnect) has every alliance
+ *   read whole at its next look ({@link forgetAllAllianceSights}).
  * - **A change made outside the server** (an offline account tool): it deletes
  *   the alliance's generation key in Redis (`sightCacheKeys.ts`); a look that
  *   finds the key gone or changed reads the alliance whole again.
@@ -125,28 +133,61 @@ class AllianceState {
   version = 0;
   /** Sum of every circle's and cell's hash: the same union always sums the same, whatever order it was built in. */
   hash = 0;
+  /** How many circles reach at all: only those grow with the alliance's extra reach (`withExtraReach`). */
+  reaching = 0;
   dueAt: number | undefined;
   grid: SightCountGrid | undefined;
   gridExtra = 0;
   lists: { version: number; extra: number; sources: SightSource[]; revealed: RevealedCell[] } | undefined;
   /** Looks run one after another, so a member is never read twice at once. */
   queue: Promise<unknown> = Promise.resolve();
+  /** The alliance's generation in Redis when it was read whole (set before the read starts). */
+  generation = "";
+  /** How many players the member list held when last read (0: disbanded, the state is dropped). */
+  listed = 0;
 
   constructor(
     readonly allianceId: number,
     readonly worldid: string,
-    readonly generation: string,
+    /** {@link listenEpoch} when the state was made: one made before the database's notices were heard is read whole again. */
+    readonly epoch: number,
   ) {}
 }
 
 const states = new Map<string, AllianceState>();
-/** Alliances being read whole: a write announced meanwhile marks them too, and is read right after. */
+/**
+ * Alliances being read whole: a write announced meanwhile marks them too, and
+ * is read right after. A state is in here from before its first read until it
+ * is in `states`, so a mark announced at any moment of the read reaches it.
+ */
 const reading = new Set<AllianceState>();
 const building = new Map<string, Promise<AllianceState>>();
 const stateKey = (allianceId: number, worldid: string): string => `${allianceId}:${worldid}`;
 
 const statesOf = (allianceId: number): AllianceState[] =>
   [...states.values(), ...reading].filter((state) => state.allianceId === allianceId);
+
+/**
+ * Counts up every time the database's notices of sight changes start being
+ * heard again (`sightNotices.ts`): a state made before then may have missed a
+ * notice, so it is read whole at its next look. Stays 0 where nothing listens
+ * (tests, scripts): there every state is trusted.
+ */
+let listenEpoch = 0;
+
+/** Runs `work` on the state after every earlier look's, so a member is never read twice at once. */
+const inTurn = (state: AllianceState, work: () => Promise<void>): Promise<void> => {
+  const next = state.queue.then(work);
+  state.queue = next.catch(() => undefined);
+  return next;
+};
+
+/** Drops a disbanded alliance's state (its member list came back empty), unless something was announced for it since. */
+const dropIfDisbanded = (state: AllianceState): void => {
+  if (state.listed || state.recheck || state.dirty.size) return;
+  const key = stateKey(state.allianceId, state.worldid);
+  if (states.get(key) === state) states.delete(key);
+};
 
 /** A member's Flinger levels as `ownSources` reads them. */
 const levelsOf = (clocks: ReadonlyMap<string, YardClock>): Map<string, number | undefined> =>
@@ -197,7 +238,10 @@ const addToGrid = (grid: SightCountGrid, member: Member, extra: number, delta: 1
 
 const addToHash = (state: AllianceState, member: Member, sign: 1 | -1): void => {
   let sum = 0;
-  for (const source of member.sources) sum = (sum + sourceHash(source)) >>> 0;
+  for (const source of member.sources) {
+    sum = (sum + sourceHash(source)) >>> 0;
+    if (source.reach > 0) state.reaching += sign;
+  }
   for (const cell of member.revealed) sum = (sum + revealedHash(cell)) >>> 0;
   state.hash = (state.hash + sign * sum) >>> 0;
 };
@@ -269,19 +313,38 @@ const readMember = async (state: AllianceState, userid: number, mark: Mark): Pro
 /** Reads the member list again: newcomers are read whole, leavers taken out. */
 const recheckMembers = async (state: AllianceState): Promise<void> => {
   const rows = await postgres.em.find(User, { alliance_id: state.allianceId }, { fields: ["userid"], disableIdentityMap: true });
+  state.listed = rows.length;
   const now = new Set(rows.map(({ userid }) => userid));
   for (const userid of state.members.keys()) if (!now.has(userid)) replaceMember(state, userid, undefined);
   // A member with no yard on this world is not in `members`; reading them costs one lookup and adds nothing.
   for (const userid of now) if (!state.members.has(userid)) mergeMark(state.dirty, userid, "all");
 };
 
-/** Brings a known alliance up to date: member list, marked members, Flingers whose clock has run out. */
+/**
+ * Brings a known alliance up to date: member list, marked members, Flingers
+ * whose clock has run out. A mark announced while it runs is never lost: it
+ * lands in `dirty` (or `recheck`) after the part it marks was taken out, so
+ * this look's next pass or the next look reads it. Drops the state once its
+ * member list comes back empty.
+ */
 const catchUp = async (state: AllianceState): Promise<void> => {
+  await catchUpPasses(state);
+  dropIfDisbanded(state);
+};
+
+const catchUpPasses = async (state: AllianceState): Promise<void> => {
   // A few passes: a write announced while a member was being read is picked up by the same look.
   for (let pass = 0; pass < 3; pass++) {
     if (state.recheck) {
+      // Cleared before the read, so a change announced during it marks it again;
+      // put back if the read fails, so the change is not lost with it.
       state.recheck = false;
-      await recheckMembers(state);
+      try {
+        await recheckMembers(state);
+      } catch (error) {
+        state.recheck = true;
+        throw error;
+      }
     }
     const now = getCurrentDateTime();
     if (state.dueAt !== undefined && state.dueAt <= now) {
@@ -308,6 +371,7 @@ const catchUp = async (state: AllianceState): Promise<void> => {
 const readWhole = async (state: AllianceState): Promise<void> => {
   const { allianceId, worldid } = state;
   const users = await postgres.em.find(User, { alliance_id: allianceId }, { fields: ["userid"], disableIdentityMap: true });
+  state.listed = users.length;
   const memberIds = users.map(({ userid }) => userid);
   if (!memberIds.length) return;
 
@@ -333,23 +397,49 @@ const generationOf = async (allianceId: number): Promise<string> => {
   return (await redis.get(key)) ?? "";
 };
 
-/** Reads an alliance whole and keeps it, unless its generation moved during the read (then again, up to three times). */
+/** Moves what was announced for a state given up to the one replacing it. */
+const carryMarks = (from: AllianceState, to: AllianceState): void => {
+  to.recheck ||= from.recheck;
+  for (const [userid, mark] of from.dirty) mergeMark(to.dirty, userid, mark);
+};
+
+/**
+ * Reads an alliance whole and keeps it, unless its generation (or the
+ * listener's epoch) moved during the read (then again, up to three times).
+ *
+ * The state is reachable for marks (`reading`, then `states`) from before its
+ * generation is read until the end: no await of this function falls between
+ * the two, so nothing announced during the read is lost.
+ */
 const build = async (allianceId: number, worldid: string): Promise<AllianceState> => {
   let state: AllianceState | undefined;
   for (let attempt = 0; attempt < 3; attempt++) {
-    state = new AllianceState(allianceId, worldid, await generationOf(allianceId));
-    reading.add(state);
-    try {
-      await readWhole(state);
-    } finally {
-      reading.delete(state);
+    const previous = state;
+    const next = new AllianceState(allianceId, worldid, listenEpoch);
+    reading.add(next);
+    if (previous) {
+      carryMarks(previous, next);
+      reading.delete(previous);
     }
-    if ((await redis.get(allianceSightGenerationKey(allianceId))) === state.generation) break;
+    state = next;
+    let settled: boolean;
+    try {
+      next.generation = await generationOf(allianceId);
+      await readWhole(next);
+      settled =
+        (await redis.get(allianceSightGenerationKey(allianceId))) === next.generation && next.epoch === listenEpoch;
+    } catch (error) {
+      reading.delete(next);
+      throw error;
+    }
+    if (settled) break;
   }
   // Kept even if it kept moving: the next look finds the generation changed and reads it whole again.
+  // Into `states` before out of `reading`, with no await between: a mark reaches it either way.
   states.set(stateKey(allianceId, worldid), state!);
-  // What a write announced during the read.
-  await catchUp(state!);
+  reading.delete(state!);
+  // What a write announced during the read; in turn with any look that found it in `states` meanwhile.
+  await inTurn(state!, () => catchUp(state!));
   return state!;
 };
 
@@ -361,10 +451,8 @@ const upToDate = async (allianceId: number, worldid: string): Promise<AllianceSt
 
   const generation = await redis.get(allianceSightGenerationKey(allianceId));
   const known = states.get(key);
-  if (known && generation === known.generation) {
-    const next = known.queue.then(() => catchUp(known));
-    known.queue = next.catch(() => undefined);
-    await next;
+  if (known && generation === known.generation && known.epoch === listenEpoch) {
+    await inTurn(known, () => catchUp(known));
     return known;
   }
 
@@ -430,8 +518,10 @@ export const allianceSight = async (
     }
     return state.lists;
   };
+  // The extra reach as it changes the union: none while no circle reaches (`withExtraReach`).
+  const grows = state.reaching > 0 ? withExtraReach(1, extra) - 1 : 0;
   return {
-    fingerprint: `${state.hash.toString(16)}:${state.members.size}:${extra}`,
+    fingerprint: `${state.hash.toString(16)}:${state.members.size}:${grows}`,
     shape,
     visible: (x, y) => grid.visible(x, y),
     sources: () => lists().sources,
@@ -480,8 +570,20 @@ export const allianceSightMemory = (): { alliances: number; gridBytes: number; s
   return { alliances: states.size, gridBytes, sources };
 };
 
+/**
+ * The database's notices of sight changes are heard again after a gap (the
+ * listener's first connect, or a reconnect): anything announced in the gap
+ * was missed, so every alliance is read whole at its next look.
+ */
+export const forgetAllAllianceSights = (): void => {
+  listenEpoch += 1;
+  states.clear();
+};
+
 /** Forgets every alliance (tests). */
 export const resetAllianceSights = (): void => {
   states.clear();
+  reading.clear();
   building.clear();
+  listenEpoch = 0;
 };
