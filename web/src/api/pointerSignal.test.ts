@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   LOOK_BACK_MS,
   PRESS_FRESH_MS,
   PointerSignal,
   installPointerSignal,
+  noteCellOpen,
   pressParam,
   resetPointerSignal,
 } from "./pointerSignal";
@@ -91,7 +92,47 @@ describe("the mouse signal", () => {
     }
     listeners.get("pointerdown")!({ isTrusted: true, pointerType: "mouse", timeStamp: 2_000 });
     expect(pressParam(2_000)).toBe("pi=m0");
-    // A key, a timer or the game's own request long after the last press: still a note, "no press".
-    expect(pressParam(2_000 + PRESS_FRESH_MS + 1)).toBe("pi=n");
+    // A key, a timer or the game's own request long after the last press: still a note, "no press",
+    // with how old that press is (the no-press log).
+    expect(pressParam(2_000 + PRESS_FRESH_MS + 1)).toMatch(/^pi=n&pa=10001&/);
+  });
+
+  it("a write with no fresh press carries the press and key ages and how the last card was opened (patch 11.8)", () => {
+    const listeners = new Map<string, (event: unknown) => void>();
+    installPointerSignal({ addEventListener: (type: string, fn: (event: unknown) => void) => listeners.set(type, fn) } as never);
+    // Nothing pressed, nothing opened: the note alone.
+    expect(pressParam(100)).toBe("pi=n");
+    const now = vi.spyOn(performance, "now");
+    // A mouse press heard 2 ms after its event's time.
+    now.mockReturnValue(1_002);
+    listeners.get("pointerdown")!({ isTrusted: true, pointerType: "mouse", timeStamp: 1_000 });
+    // Later the minimap's keys: arrows then Enter, which opens a camp's card.
+    now.mockReturnValue(20_000);
+    listeners.get("keydown")!({ isTrusted: true });
+    noteCellOpen("minimap", 20_005);
+    expect(pressParam(20_100)).toBe("pi=n&pa=19100&ph=19098&pk=m0&ka=100&os=minimap&ov=k&oa=95");
+    // A fresh press: the note only, as before; a Repeat attack (full) carries the numbers all the same.
+    now.mockReturnValue(21_000);
+    listeners.get("pointerdown")!({ isTrusted: true, pointerType: "touch", timeStamp: 21_000 });
+    noteCellOpen("bookmark", 21_000);
+    expect(pressParam(21_050)).toBe("pi=t");
+    expect(pressParam(21_050, true)).toBe("pi=t&pa=50&ph=50&pk=t&ka=1050&os=bookmark&ov=p&oa=50");
+    // A key press made up by the page is not a key; a press made up by the page is s.
+    listeners.get("keydown")!({ isTrusted: false });
+    now.mockReturnValue(40_000);
+    listeners.get("click")!({ isTrusted: false, timeStamp: 40_000 });
+    expect(pressParam(40_000 + PRESS_FRESH_MS + 1, true)).toContain("&pk=s&ka=");
+    now.mockRestore();
+  });
+
+  it("an open with neither a key nor a press just before says -", () => {
+    const signal = new PointerSignal();
+    expect(signal.via(5_000)).toBe("-");
+    signal.pressed(1_000, "mouse", true);
+    signal.keyed(1_500);
+    expect(signal.via(1_600)).toBe("k");
+    signal.pressed(1_700, "mouse", true);
+    expect(signal.via(1_800)).toBe("p");
+    expect(signal.via(1_700 + 1_001)).toBe("-");
   });
 });

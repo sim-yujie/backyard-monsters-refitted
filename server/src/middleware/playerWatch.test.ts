@@ -40,6 +40,7 @@ const hooksWith = (over: Partial<PlayerWatchHooks> = {}) => {
   const learnt: (string | null)[] = [];
   const fed: [number, string, PressInput][] = [];
   const clicks: [number, boolean][] = [];
+  const lines: [string, Record<string, unknown>][] = [];
   const raiseDeps: MouseCheckDeps = {
     send: async () => 1,
     pending: async () => false,
@@ -53,6 +54,7 @@ const hooksWith = (over: Partial<PlayerWatchHooks> = {}) => {
     noteWatched: (userid, route, _at, _ip, _ua, input) => void fed.push([userid, route, input]),
     watched: () => false,
     mouseOn: () => false,
+    logLine: (message, properties) => void lines.push([message, properties]),
     mouseCheck: async () => {
       checks++;
       return {
@@ -65,7 +67,7 @@ const hooksWith = (over: Partial<PlayerWatchHooks> = {}) => {
     },
     ...over,
   };
-  return { hooks, mouse, fed, clicks, learnt, checks: () => checks };
+  return { hooks, mouse, fed, clicks, learnt, lines, checks: () => checks };
 };
 
 const run = async (hooks: PlayerWatchHooks, ctx: Context) => {
@@ -216,5 +218,34 @@ describe("sorting a no-note action by its page (an old tab is never counted agai
     await settle();
     expect(sorter.sort("other", T + 100 * OLD_PAGE_GRACE_MS)).toBe("oldpage");
     expect(sorter.sort("new1", T)).toBe("unsigned");
+  });
+
+  test("the no-press log (patch 11.8): an unpressed real action or camp open is one line, every Repeat one more", async () => {
+    const t = hooksWith();
+    // A pressed build and a read cost nothing; an unpressed build is one line with its trail.
+    await run(t.hooks, ctxOf({ querystring: "pi=m1" }));
+    await run(t.hooks, ctxOf({ method: "GET", querystring: "" }));
+    await run(t.hooks, ctxOf({ querystring: "pi=n&pa=15000&ph=15002&pk=m0&ka=40" }));
+    // A camp's card opened by the minimap's keys asks for its Repeat plan (not a real action, logged all the same).
+    const PLAN = "/worldmapv2/autoattackplan";
+    await run(t.hooks, ctxOf({ _matchedRoute: PLAN, querystring: "pi=n&ka=12&os=minimap&ov=k&oa=30" }));
+    // An unpressed map read is not logged.
+    await run(t.hooks, ctxOf({ _matchedRoute: "/worldmapv2/getarea", querystring: "pi=n" }));
+    expect(t.lines.map(([message]) => message)).toEqual(["no-press", "no-press"]);
+    expect(t.lines[0]![1]).toMatchObject({ userid: 7, route: BUILD, note: "n", ok: true, pressAgeMs: 15000, pressHeardMs: 15002, pressKind: "m0", keyAgeMs: 40, openSource: null });
+    expect(t.lines[1]![1]).toMatchObject({ route: PLAN, openSource: "minimap", openVia: "k", openAgeMs: 30, pressAgeMs: null });
+
+    // A pressed Repeat: its start only; an unpressed one: its start and a no-press line.
+    t.lines.length = 0;
+    const REPEAT = "/worldmapv2/autoattack";
+    const repeat = { _matchedRoute: REPEAT, request: { body: { baseid: "123" } } };
+    await run(t.hooks, ctxOf({ ...repeat, querystring: "pi=m1&pa=200&ph=201&pk=m1&os=bookmark&ov=p&oa=4000" }));
+    await run(t.hooks, ctxOf({ ...repeat, querystring: "pi=n&os=bookmark&ov=k&oa=9000", status: 409, body: { error: "x" } }));
+    expect(t.lines.map(([message]) => message)).toEqual(["repeat-start", "repeat-start", "no-press"]);
+    expect(t.lines[0]![1]).toMatchObject({ userid: 7, note: "m1", ok: true, status: 200, baseid: "123", pressAgeMs: 200, openSource: "bookmark", openVia: "p" });
+    expect(typeof t.lines[0]![1].startedAt).toBe("string");
+    expect(t.lines[0]![1].tookMs).toBeGreaterThanOrEqual(0);
+    expect(t.lines[1]![1]).toMatchObject({ note: "n", ok: false, status: 409, openVia: "k", openAgeMs: 9000 });
+    expect(t.lines[2]![1]).toMatchObject({ route: REPEAT, note: "n", ok: false });
   });
 });
