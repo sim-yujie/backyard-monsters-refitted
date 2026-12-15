@@ -148,6 +148,11 @@ describe("relocateTargetRefusal", () => {
   test("an outpost under attack is refused", () => {
     expect(relocateTargetRefusal(input({ underAttack: true }))).toBe("underAttack");
   });
+
+  test("the destroyer's takeover chance still running on it: refused (desk card pvp-war1)", () => {
+    expect(relocateTargetRefusal(input({ takeoverOpen: true }))).toBe("takeoverOpen");
+    expect(relocateTargetRefusal(input({ takeoverOpen: false }))).toBeNull();
+  });
 });
 
 describe("chargeRelocation", () => {

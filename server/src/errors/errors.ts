@@ -1121,6 +1121,7 @@ const RELOCATE_REFUSAL_MESSAGES: Record<RelocateRefusal, string> = {
   notAnOutpost: "you can only move your main yard onto one of your outposts.",
   notYours: "that outpost is not yours.",
   underAttack: "that yard is under attack. Try again when the attack is over.",
+  takeoverOpen: "the player who destroyed that outpost can still take it over. Try again in a few minutes.",
   notEnoughShiny: "you do not have enough Shiny.",
   notEnoughResources: "you do not have enough resources.",
 };
