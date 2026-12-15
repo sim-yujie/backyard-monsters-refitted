@@ -12,8 +12,8 @@ import { mapRoomDisabledErr } from "../../../errors/errors.js";
 import { getAllianceRoster } from "../../../services/alliance/allianceData.js";
 import { visibleCredits } from "../../../services/user/shinyLock.js";
 import { emptyAreaResponse, hasWorldPlacement } from "../../../services/maproom/v2/emptyAreaResponse.js";
-import { getPlayerSight } from "../../../services/maproom/sight/sightService.js";
-import { zoneCellKey, zoneVisibility as visibilityOfZone } from "../../../services/maproom/sight/zoneVisibility.js";
+import { getPlayerSightView } from "../../../services/maproom/sight/sightService.js";
+import { zoneCellKey } from "../../../services/maproom/sight/zoneVisibility.js";
 import { mr2HexShape } from "../../../config/MapRoom2Config.js";
 import { readZoneVersion, zoneId } from "../../../services/maproom/live/liveZones.js";
 import {
@@ -121,18 +121,19 @@ export const buildAreas = async (
   // see of each zone, before any `world_map_cell` row is touched. `sv` rides
   // on every response below so the client can tell its cached zones apart
   // from a sight that has changed.
-  const sight = await getPlayerSight(user);
+  const sight = await getPlayerSightView(user);
 
   // `getarea`'s 11×11 block can run past the world edge (`x+10` etc.),
   // unwrapped; each cell is tested at its wrapped coordinates, so one near
   // the seam compares correctly against `revealed`'s exact coordinates
   // (`fog-of-war.md` §5.1 step 3). Only the circles and cells that can reach
-  // this zone are asked (`zoneVisibility.ts`): the same answer, without
+  // this zone are asked, and an alliance's union is one look-up per cell
+  // (`sightService.ts`'s `zone`, `allianceSight.ts`): the same answer, without
   // testing every cell against a big alliance's whole sight.
   const visibilities = zones.map((zone) =>
     devConfig.disableFogOfWar
       ? allVisible(zone.x, zone.y, width, height)
-      : visibilityOfZone(sight, zone.x, zone.y, width, height, mr2HexShape()),
+      : sight.zone(zone.x, zone.y, width, height, mr2HexShape()),
   );
   const fogged = visibilities.map((visibility) => ![...visibility.values()].some(Boolean));
 

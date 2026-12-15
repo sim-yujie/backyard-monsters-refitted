@@ -13,11 +13,17 @@ import { ZONE_SIZE } from "./liveZones.js";
  * there).
  */
 
-/** A watcher's sight as `getPlayerSight` gives it; null when the fog is switched off. */
+/**
+ * A watcher's sight as `getPlayerSightView` gives it (its fingerprint and each
+ * zone's cells), or as plain lists of circles and cells; null when the fog is
+ * switched off.
+ */
 export interface LiveSight {
   sv: string;
-  sources: readonly SightSource[];
-  revealed: readonly RevealedCell[];
+  /** Each cell of a zone mapped to whether the sight shows it (`sightService.ts`). Asked first when given. */
+  zone?: (x: number, y: number, width: number, height: number, shape: HexShape) => Map<string, boolean>;
+  sources?: readonly SightSource[];
+  revealed?: readonly RevealedCell[];
 }
 
 /**
@@ -37,10 +43,14 @@ export const zoneOrigin = (id: number): { x: number; y: number } => ({
 export const zoneMask = (sight: LiveSight | null, id: number, shape: HexShape): ZoneMask => {
   if (!sight) return 1;
   const { x, y } = zoneOrigin(id);
-  // Nothing of the sight can reach the zone: all fog, without testing a cell.
-  const near = sightNear(sight.sources, sight.revealed, x, y, ZONE_SIZE, ZONE_SIZE);
-  if (!near.sources.length && !near.revealed.length) return 0;
-  const visibility = zoneVisibility(near, x, y, ZONE_SIZE, ZONE_SIZE, shape);
+  let visibility: Map<string, boolean>;
+  if (sight.zone) visibility = sight.zone(x, y, ZONE_SIZE, ZONE_SIZE, shape);
+  else {
+    // Nothing of the sight can reach the zone: all fog, without testing a cell.
+    const near = sightNear(sight.sources ?? [], sight.revealed ?? [], x, y, ZONE_SIZE, ZONE_SIZE);
+    if (!near.sources.length && !near.revealed.length) return 0;
+    visibility = zoneVisibility(near, x, y, ZONE_SIZE, ZONE_SIZE, shape);
+  }
   const bytes = new Uint8Array(SPAN * SPAN);
   let seen = 0;
   for (let dx = 0; dx < SPAN; dx++) {

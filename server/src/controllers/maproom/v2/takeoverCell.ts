@@ -289,8 +289,9 @@ export const takeoverCell: KoaController = async (ctx) => {
   // (issue #329, `docs/design/fog-of-war.md` §9).
   await Promise.all(
     [
-      invalidateSight(currentUser),
-      ...(previousOwnerId !== undefined ? [invalidateSight(previousOwnerId)] : []),
+      // A cell changed hands; no Flinger moved: the union reads only the yard new to the taker.
+      invalidateSight(currentUser, "bases"),
+      ...(previousOwnerId !== undefined ? [invalidateSight(previousOwnerId, "bases")] : []),
     ],
   );
 
