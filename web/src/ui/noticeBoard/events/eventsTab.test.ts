@@ -140,6 +140,8 @@ const ctxOf = (): BoardContext & { closed: number; changes: number } => {
     claimLogin: async () => null,
     claimQuest: async () => null,
     claimBonus: async () => null,
+    swapQuest: async () => null,
+    alerts: { list: [], failed: false, unread: 0, load: async () => undefined, markRead: async () => undefined },
     open: () => undefined,
     close: () => (ctx.closed += 1),
     changed: () => (ctx.changes += 1),
@@ -346,6 +348,19 @@ describe("the Events tab's posters", () => {
 });
 
 describe("the Events tab", () => {
+  it("on an outpost (no events plugin there): one poster that goes to the main yard; on the main yard, nothing", () => {
+    const openYard = vi.fn();
+    const ctx = ctxOf();
+    const outpost = { ...ctx, mounts: { ...ctx.mounts, store: { kind: "outpost" }, scene: { openYard } } } as unknown as typeof ctx;
+    const posters = eventsTab.posters(outpost);
+    expect(posters.map((one) => one.id)).toEqual(["events-main-yard"]);
+    press(posters[0]!.build(outpost), "Go to main yard");
+    expect(openYard).toHaveBeenCalledWith(expect.objectContaining({ kind: "main" }));
+    resetEventsTab();
+    const main = { ...ctx, mounts: { ...ctx.mounts, store: { kind: "main" } } } as unknown as typeof ctx;
+    expect(eventsTab.posters(main)).toEqual([]);
+  });
+
   it("takes over the weekend and wave intro pop-ups", () => {
     expect(eventsTab.takesOver).toEqual(["weekend", "waveIntro"]);
   });

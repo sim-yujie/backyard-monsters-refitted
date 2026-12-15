@@ -4,17 +4,23 @@ import {
   type NoticeBoardMarks,
   type NoticeBoardView,
 } from "@/api/noticeBoard";
+import type { NotificationsApi } from "@/api/notifications";
 import { questsActions, type QuestPeriod, type QuestsActions, type QuestsReport, type QuestsView } from "@/api/quests";
 import { guideRunning } from "@/game/announcements/announcementQueue";
 import { classicLook } from "@/game/classicLook";
+import { offBarRewards } from "@/game/events/eventsModel";
+import { BoardAlerts } from "@/game/noticeBoard/alerts";
+import { mainYardRunner } from "@/game/noticeBoard/mainYardRunner";
+import { grantedRewards } from "@/game/quests/questsModel";
 import { holdForBoard, releaseBoardHold, setBoardOpen } from "@/game/noticeBoard/startupGate";
 import { quietLogin } from "@/game/quietLogin";
-import type { YardActionResult } from "@/game/yard/YardStore";
+import { YardChangeReason, type YardActionResult, type YardChange } from "@/game/yard/YardStore";
+import { claimedLine } from "@/ui/events/EventsPanel";
 import { el, refusalText } from "@/ui/dom";
 import {
   boardTabs,
-  newCount,
   noticeBoardOn,
+  tabCount,
   onBoardTabsChange,
   type BoardContext,
   type BoardTabId,
@@ -22,7 +28,14 @@ import {
 } from "@/ui/noticeBoard/contract";
 import { NoticeBoard } from "@/ui/noticeBoard/NoticeBoard";
 import { registerPlaceholderTabs } from "@/ui/noticeBoard/placeholderTabs";
-import { BONUS_CLAIM, LOGIN_CLAIM, questClaimKey, registerTodayTab } from "@/ui/noticeBoard/todayTab";
+import {
+  bonusClaimKey,
+  LOGIN_CLAIM,
+  questClaimKey,
+  registerTodayTab,
+  swapClaimKey,
+  tickCountdowns,
+} from "@/ui/noticeBoard/todayTab";
 import { isPhoneLayout } from "@/ui/phoneLayout";
 import { dockButton } from "@/ui/yard/YardDock";
 import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
@@ -34,8 +47,9 @@ import { screenBusyExceptBoard } from "./announcements";
  * {@link BoardContext}, and when the board opens by itself.
  *
  * - **Button.** Always there on the own main yard (hidden only while Bob's
- *   guided start runs). Its red number counts the NEW posters on every tab;
- *   while there are any it glows.
+ *   guided start runs). Its red number counts the NEW posters on every tab
+ *   and the unread alerts (the bell's count, which moved here on 15 Dec
+ *   2026); while there are any it glows. A new alert never opens the board.
  * - **Opens by itself** once per UTC day, on the first visit of the day
  *   (the server's `autoOpen`), once nothing else has the screen. New posters
  *   later that day only make the button glow. Never during the guided start,
@@ -47,7 +61,11 @@ import { screenBusyExceptBoard } from "./announcements";
  *   pop-ups that stay wait for it.
  * - A test server's quiet login: it never opens by itself and holds nothing.
  *
- * Main yard only: its routes refuse elsewhere.
+ * - **Outposts** (owner, 15 Dec 2026: the bell's alerts had to stay in reach
+ *   there): the button is there too, with its count and glow, and opens on
+ *   Today. Its routes and the claims still act on the main yard
+ *   (`game/noticeBoard/mainYardRunner.ts`); it never opens by itself there
+ *   and holds nothing. Not in the Inferno.
  */
 
 /** How often it checks whether the screen is free to open by itself. */
@@ -56,6 +74,25 @@ export const OPEN_LOOK_MS = 500;
 export const RECOUNT_MS = 5_000;
 /** Seen keys wait this long, so one tab's posters go to the server in one call. */
 export const SEEN_SEND_MS = 400;
+/** While the board is open its quest countdowns move on this often. */
+export const TICK_MS = 1_000;
+/** A read after the day (or the week) turned that came back still stale waits this long before the next. */
+export const STALE_RETRY_MS = 30_000;
+
+const QUESTS_NOTICE = "quests";
+
+/**
+ * A claim's notice, only for what the top bar cannot show (an item, a
+ * speed-up, a decoration, a champion): resources, Shiny and Glimmers float on
+ * the bar and the row flips to claimed (owner, 13 Nov 2026, as the Quests
+ * window had it).
+ */
+const offBarLine = (key: string, report: QuestsReport): HTMLElement | null => {
+  const rewards = offBarRewards(grantedRewards(report.granted ?? []));
+  if (rewards.length === 0) return null;
+  const title = key === LOGIN_CLAIM ? `Day ${report.day ?? ""} claimed` : key.startsWith("bonus:") ? "Bonus claimed" : "Quest claimed";
+  return claimedLine(title, rewards);
+};
 
 /** The button's picture: a tiny cork board on its post with three pinned notes. */
 const boardArt = (): HTMLElement => {
@@ -84,6 +121,8 @@ declare global {
 export interface NoticeBoardDeps {
   readonly actions?: NoticeBoardActions;
   readonly quests?: QuestsActions;
+  /** The alerts' routes, for a test. */
+  readonly notifications?: NotificationsApi;
   /** Whether something other than the board has the screen. */
   readonly busy?: () => boolean;
 }
@@ -91,6 +130,8 @@ export interface NoticeBoardDeps {
 export class NoticeBoardDoor implements BoardContext {
   readonly mounts: YardMounts;
   readonly button: HTMLButtonElement;
+  /** The player's alerts (the old bell's list), on Today's Alerts poster; the unread count on the button. */
+  readonly alerts: BoardAlerts;
   private readonly badge: HTMLElement;
   private readonly actions: NoticeBoardActions;
   private readonly questActions: QuestsActions;
@@ -105,6 +146,10 @@ export class NoticeBoardDoor implements BoardContext {
   private readonly unsent = new Set<string>();
   private seenTimer: ReturnType<typeof setTimeout> | null = null;
   private openTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The countdowns' tick while the board is open. */
+  private ticker: ReturnType<typeof setInterval> | null = null;
+  /** When the quests were last read because the day or the week had turned (ms), so a stale answer is not asked again every second. */
+  private staleReadAt = 0;
   private sending: string | null = null;
   private loading: Promise<void> | null = null;
   private destroyed = false;
@@ -114,8 +159,9 @@ export class NoticeBoardDoor implements BoardContext {
 
   constructor(mounts: YardMounts, deps: NoticeBoardDeps = {}) {
     this.mounts = mounts;
-    this.actions = deps.actions ?? noticeBoardActions(mounts.store);
-    this.questActions = deps.quests ?? questsActions(mounts.store);
+    // On an outpost they go to the main yard, without the outpost's store merging the answer.
+    this.actions = deps.actions ?? noticeBoardActions(mainYardRunner(mounts.store, { refreshAfter: false }));
+    this.questActions = deps.quests ?? questsActions(mainYardRunner(mounts.store, { refreshAfter: true }));
     this.busy = deps.busy ?? (() => screenBusyExceptBoard(mounts));
     const { element, disc } = dockButton("board", "Notice Board", boardArt(), () => this.toggle());
     this.button = element;
@@ -125,10 +171,12 @@ export class NoticeBoardDoor implements BoardContext {
     this.badge.hidden = true;
     disc.append(this.badge);
     mounts.dock.element.append(element);
+    this.alerts = new BoardAlerts({ changed: () => this.changed(), ...(deps.notifications && { api: deps.notifications }) });
+    this.alerts.setSaveCount(mounts.store.save.notifications);
     this.guidedThisVisit = this.guiding();
     this.button.hidden = this.guidedThisVisit;
     this.stops.push(onBoardTabsChange(() => this.changed()));
-    this.stops.push(mounts.store.subscribe(() => this.followGuide()));
+    this.stops.push(mounts.store.subscribe((change) => this.storeChanged(change)));
     // Other tabs' feeds (events, news) move on their own: recount now and then.
     const recount = window.setInterval(() => {
       if (!this.board) this.refreshButton();
@@ -186,13 +234,15 @@ export class NoticeBoardDoor implements BoardContext {
   }
 
   claimQuest(period: QuestPeriod, slot: number): Promise<ClaimOutcome> {
-    return this.claim(period === "daily" ? questClaimKey(slot) : `${period}:${slot}`, () =>
-      this.questActions.claim(period, slot),
-    );
+    return this.claim(questClaimKey(slot, period), () => this.questActions.claim(period, slot));
   }
 
   claimBonus(period: QuestPeriod): Promise<ClaimOutcome> {
-    return this.claim(period === "daily" ? BONUS_CLAIM : `bonus:${period}`, () => this.questActions.claimBonus(period));
+    return this.claim(bonusClaimKey(period), () => this.questActions.claimBonus(period));
+  }
+
+  swapQuest(slot: number): Promise<ClaimOutcome> {
+    return this.claim(swapClaimKey(slot), () => this.questActions.swap(slot));
   }
 
   open(tab?: BoardTabId, auto = false): void {
@@ -216,6 +266,9 @@ export class NoticeBoardDoor implements BoardContext {
     });
     // Opened by hand: read again, so a claim or an attack since shows.
     if (!auto) void this.load();
+    // The alerts are read each time it opens, as the bell's list was.
+    void this.alerts.load();
+    this.ticker = setInterval(() => this.tick(), TICK_MS);
   }
 
   close(): void {
@@ -246,10 +299,11 @@ export class NoticeBoardDoor implements BoardContext {
   /**
    * The first read on mount, then the decision: open by itself now (once the
    * screen is free) or not at all this visit. Holds the screen until then,
-   * except during the guided start or a quiet login.
+   * except during the guided start, a quiet login or on an outpost (where it
+   * never opens by itself).
    */
   start(): void {
-    const mayOpen = !this.guidedThisVisit && !quietLogin() && noticeBoardOn();
+    const mayOpen = this.mounts.store.kind === "main" && !this.guidedThisVisit && !quietLogin() && noticeBoardOn();
     if (mayOpen) holdForBoard();
     void this.load().then(() => {
       if (this.destroyed) return;
@@ -315,6 +369,8 @@ export class NoticeBoardDoor implements BoardContext {
     if (this.destroyed) return null;
     if (result.ok) {
       this.questsView = result.report.quests;
+      const line = offBarLine(key, result.report);
+      if (line) this.mounts.notices.show(QUESTS_NOTICE, line, { level: "info", timeoutMs: 5_000 });
       this.changed();
       return null;
     }
@@ -333,7 +389,41 @@ export class NoticeBoardDoor implements BoardContext {
     });
   }
 
+  /** Each second while open: the countdowns, and a fresh read once the day or the week has turned. */
+  private tick(): void {
+    const board = this.board;
+    if (!board) return;
+    const now = this.now();
+    tickCountdowns(board.element, now);
+    const quests = this.questsView;
+    const stale = quests !== null && (now >= quests.nextDayAt || now >= quests.nextWeekAt);
+    if (stale && !this.loading && Date.now() - this.staleReadAt >= STALE_RETRY_MS) {
+      this.staleReadAt = Date.now();
+      void this.load();
+    }
+  }
+
+  /**
+   * The yard moved on: the guided start may have ended, the alerts' count
+   * and what the catch-up finished, and a quest finished somewhere in the
+   * game (the answer's `questsClaimable` above what the board shows): the
+   * board reads again, so its poster turns NEW and the button glows.
+   */
+  private storeChanged(change: YardChange): void {
+    this.followGuide();
+    if (this.destroyed) return;
+    const save = this.mounts.store.save;
+    this.alerts.setSaveCount(save.notifications);
+    if (change.reason !== YardChangeReason.AWAY && change.completed.length > 0) this.alerts.jobsFinished(change.completed);
+    const claimable = Number(save.questsClaimable);
+    if (Number.isFinite(claimable) && this.questsView && claimable > this.questsView.claimable && this.sending === null) {
+      void this.load();
+    }
+  }
+
   private closed(): void {
+    if (this.ticker !== null) clearInterval(this.ticker);
+    this.ticker = null;
     this.board = null;
     this.seenAtOpen = null;
     setBoardOpen(false);
@@ -356,9 +446,9 @@ export class NoticeBoardDoor implements BoardContext {
     void this.load();
   }
 
-  /** The NEW posters on every tab. */
+  /** The NEW posters on every tab, and the unread alerts. */
   newTotal(): number {
-    return boardTabs().reduce((sum, tab) => sum + newCount(tab, this), 0);
+    return boardTabs().reduce((sum, tab) => sum + tabCount(tab, this), 0);
   }
 
   private refreshButton(): void {
@@ -374,6 +464,8 @@ export class NoticeBoardDoor implements BoardContext {
     this.destroyed = true;
     for (const stop of this.stops) stop();
     if (this.openTimer !== null) clearTimeout(this.openTimer);
+    if (this.ticker !== null) clearInterval(this.ticker);
+    this.alerts.destroy();
     if (this.seenTimer !== null) {
       clearTimeout(this.seenTimer);
       this.sendSeen();
@@ -389,7 +481,8 @@ registerPlaceholderTabs();
 registerTodayTab();
 
 export const noticeBoardPlugin: YardPlugin = (mounts) => {
-  if (mounts.store.kind !== "main" || !noticeBoardOn()) return;
+  // The own main yard and its outposts (not the Inferno).
+  if ((mounts.store.kind !== "main" && mounts.store.kind !== "outpost") || !noticeBoardOn()) return;
   const door = new NoticeBoardDoor(mounts);
   door.start();
   window.__noticeBoard = {

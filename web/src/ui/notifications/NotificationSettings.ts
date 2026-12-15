@@ -25,7 +25,7 @@ interface CategoryText {
 
 export const NOTIFICATION_SETTINGS_TEXT = {
   title: "Notifications",
-  intro: "Choose what shows in your notification bell.",
+  intro: "Choose what shows on the Alerts poster of your Notice Board.",
   on: "On",
   off: "Off",
   alwaysOn: "Always on",

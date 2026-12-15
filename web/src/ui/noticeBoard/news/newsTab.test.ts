@@ -68,6 +68,8 @@ const ctxOf = (): BoardContext => {
     claimLogin: async () => null,
     claimQuest: async () => null,
     claimBonus: async () => null,
+    swapQuest: async () => null,
+    alerts: { list: [], failed: false, unread: 0, load: async () => undefined, markRead: async () => undefined },
     open: () => undefined,
     close: () => undefined,
     changed: () => undefined,

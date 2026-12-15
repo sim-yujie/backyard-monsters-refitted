@@ -12,7 +12,8 @@ registerEventsTab();
 registerNewsTab();
 
 export const noticeBoardPostersPlugin: YardPlugin = (mounts) => {
-  if (mounts.store.kind !== "main") return;
+  // Where the board is: the main yard and its outposts (the Events tab sends an outpost home).
+  if (mounts.store.kind !== "main" && mounts.store.kind !== "outpost") return;
   return () => {
     resetEventsTab();
     resetNewsTab();

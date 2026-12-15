@@ -13,6 +13,7 @@ import {
 import { checkAttackDock, openAttack } from "./attackDock";
 import { checkFan, checkFanPresses } from "./fan";
 import { checkOutpostBonus, checkOutpostBonusBesidePanel } from "./outpostBonus";
+import { checkTodayBoard } from "./todayBoard";
 import { checkTopBar } from "./topBar";
 import { checkWeatherLock } from "./weatherLock";
 import { checkFriendMenu, leaveFriendYard, openFriendYard } from "./friendYard";
@@ -293,6 +294,20 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
         // Quick presses on More (fan.ts): never a hidden bubble (live bug #94).
         const fanPresses: WindowCase = { ...fan, id: "more-presses", label: "Quick presses on More" };
         await windowStep(page, profile, fanPresses, fanPresses.id, tally, () => checkFanPresses(page, profile));
+
+        // The Notice Board's Today tab on a desktop board (todayBoard.ts): every
+        // poster whole, the Alerts down the first column (owner, 15 Dec 2026).
+        const today: WindowCase = {
+          id: "notice-board-today",
+          label: "Notice Board Today",
+          panel: ".nb__board",
+          items: null,
+          optional: true,
+          why: "phones swipe it; the layout account may have no quests",
+          tabs: false,
+          open: async () => true,
+        };
+        await windowStep(page, profile, today, today.id, tally, () => checkTodayBoard(page, profile));
 
         // The outpost view's bonus button and its busiest rows (OutpostBonus.ts),
         // put on the sandbox yard's row under the top bar: a sandbox has no outposts.

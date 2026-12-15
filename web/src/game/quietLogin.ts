@@ -11,7 +11,7 @@
  * `?damageWindow=1` still opens it), Bob's one-time tips and the Notice
  * Board's daily opening (its button still opens it). Nothing is
  * written as seen, here or on the server, and each still opens by hand (the
- * Events page, Quests, News, Achievements, Settings' Quality, a "?" button).
+ * Events page, the Notice Board, News, Achievements, Settings' Quality, a "?" button).
  * The server itself holds back Moloch's emergence and the country question.
  *
  * A live server never sends it, so for players this is always off.

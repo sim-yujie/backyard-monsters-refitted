@@ -153,22 +153,6 @@ export const WINDOWS: readonly WindowCase[] = [
     open: openWaveIntro,
   },
   {
-    id: "quests",
-    label: "Quests",
-    panel: ".quests-panel",
-    items: null,
-    tabs: true,
-    open: dock("quests"),
-  },
-  {
-    id: "alerts",
-    label: "Alerts",
-    panel: ".notif-screen",
-    items: null,
-    tabs: true,
-    open: dock("bell"),
-  },
-  {
     id: "defences",
     // Its dock button shows only on a Map Room 2 main yard or an outpost
     // (YardScene setAvailable, mapRoute.ts mapRoomFor); the sandbox yard

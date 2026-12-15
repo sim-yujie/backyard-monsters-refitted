@@ -79,8 +79,13 @@ describe("bubbleMenuOn", () => {
 });
 
 describe("BubbleMenu", () => {
-  it("holds Quests, Layout, Goals, Alerts, Defences, Mail and Alliance, nearest More first; a new one only needs its name", () => {
-    expect(BUBBLE_ITEMS).toEqual(["quests", "layout", "goals", "bell", "defences", "mail", "alliance", "reports", "daydream"]);
+  it("holds Layout, Goals, Defences, Mail, Alliance, Reports and Daydream, nearest More first; a new one only needs its name", () => {
+    expect(BUBBLE_ITEMS).toEqual(["layout", "goals", "defences", "mail", "alliance", "reports", "daydream"]);
+  });
+
+  it("no longer holds Quests or the Alerts bell: both moved onto the Notice Board (owner, 15 Dec 2026)", () => {
+    expect(BUBBLE_ITEMS).not.toContain("quests");
+    expect(BUBBLE_ITEMS).not.toContain("bell");
   });
 
   it("gathers Layout into the fan and leaves Monsters on the bottom row", () => {
@@ -99,13 +104,13 @@ describe("BubbleMenu", () => {
     const mail = button("mail");
     monsters.after(mail);
     await settle();
-    // The bell and Defences go in after Mail, which is in the fan by now.
-    mail.after(button("bell"));
+    // Alliance and Defences go in after Mail, which is in the fan by now.
+    mail.after(button("alliance"));
     mail.after(button("defences"));
     monsters.after(button("goals"));
     await settle();
 
-    expect(names()).toEqual(["layout", "goals", "bell", "defences", "mail"]);
+    expect(names()).toEqual(["layout", "goals", "defences", "mail", "alliance"]);
     const ks = menu.items.map((item) => item.style.getPropertyValue("--bubble-k"));
     expect(ks).toEqual(["1", "2", "3", "4", "5"]);
   });
@@ -135,7 +140,7 @@ describe("BubbleMenu", () => {
     const { menu, monsters } = setup();
     const goals = button("goals", "6");
     const mail = button("mail", "2");
-    const bell = button("bell", "");
+    const bell = button("alliance", "");
     monsters.after(goals, mail, bell);
     await settle();
 
@@ -277,7 +282,7 @@ describe("BubbleMenu", () => {
 
   it("on a phone on its side stands the bubbles in rows of three, and in a column again upright", async () => {
     const { menu, right, monsters, layout, flip } = setup();
-    monsters.after(button("goals"), button("bell"), button("defences"), button("mail"));
+    monsters.after(button("goals"), button("defences"), button("mail"), button("alliance"));
     await settle();
     menu.button.click();
 

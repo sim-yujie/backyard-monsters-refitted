@@ -165,7 +165,6 @@ describe("Glimmers picture tester, 9 Nov", () => {
     // Over the middle windows, which sit one step over --z-hud (ui.css `.panel--centre`).
     expect(hud).toMatch(/\n\.yard-notices \{\s*z-index: calc\(var\(--z-hud\) \+ 2\);/);
     // One rule for every window, not one per window.
-    expect(css("quests/quests.css")).not.toMatch(/> \.yard-notices \{/);
   });
 
   it("Build: the painted title bar keeps the body's inset; on a phone the line shares the '?' row", () => {

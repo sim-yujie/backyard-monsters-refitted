@@ -2,11 +2,11 @@
  * Ways out of the Notice Board into the game's older windows, set by the
  * plugins that own them, so a poster can open them without importing the
  * plugin: the Events page (`plugins/events.ts`, the placeholder Events tab's
- * button until the Events posters land) and the Quests window
- * (`plugins/quests.ts`, Today's "All quests").
+ * button until the Events posters land). The Quests window it also led to is
+ * gone (owner, 15 Dec 2026): its quests are on Today.
  */
 
-export type BoardLink = "eventsPage" | "questsWindow";
+export type BoardLink = "eventsPage";
 
 const links = new Map<BoardLink, () => void>();
 
