@@ -5,8 +5,18 @@ import type { QuestsView, QuestView } from "@/api/quests";
 import { setFriendsOpener } from "@/game/friends/friendsView";
 import type { YardMounts } from "@/game/yard/yardPlugins";
 import { tabCount, type AlertsFeed, type BoardContext, type PosterSpec } from "./contract";
-import { questsNewKey, resetTodayTab, tickCountdowns, todayPosters, todayTab, weekOf } from "./todayTab";
+import {
+  questsNewKey,
+  resetTodayFlip,
+  resetTodayTab,
+  tickCountdowns,
+  todayPosters,
+  todayTab,
+  USED_BACK_MS,
+  weekOf,
+} from "./todayTab";
 import { resourceChip } from "./poster";
+import { typeName } from "@/game/yard/planner/summary";
 import { resourceRealm, setResourceRealm } from "@/ui/resourceIcon";
 
 /**
@@ -119,6 +129,7 @@ const build = (ctx: BoardContext, id: string): HTMLElement => {
 afterEach(() => {
   document.body.replaceChildren();
   resetTodayTab();
+  resetTodayFlip();
   setFriendsOpener(null);
 });
 
@@ -150,6 +161,7 @@ describe.each([
     expect(todayPosters(ctx).map((one) => one.id)).toEqual(["claim", "quests", "weekly", "alerts"]);
     const body = build(ctx, "quests");
     body.querySelector<HTMLButtonElement>('[data-swap="0"]')!.click();
+    body.querySelector<HTMLButtonElement>('[data-swap-yes="0"]')!.click();
     body.querySelector<HTMLButtonElement>('[data-claim="daily:1"]')!.click();
     await Promise.resolve();
     expect(ctx.swapQuest).toHaveBeenCalledWith(0);
@@ -168,30 +180,179 @@ describe.each([
   });
 });
 
-describe("the daily quests' Swap", () => {
-  it("shows on each daily quest not done yet while the free swap is left, and swaps that slot", async () => {
+describe("a daily quest's card turns over to its Swap (owner, 15 Dec 2026)", () => {
+  const face = (body: HTMLElement, slot: number) => {
+    const row = body.querySelector<HTMLElement>(`.nb-quest[data-slot="${slot}"]`)!;
+    return {
+      row,
+      front: row.querySelector<HTMLElement>(".nb-quest__front")!,
+      back: row.querySelector<HTMLElement>(".nb-quest__back"),
+      over: () => row.querySelector(".nb-quest__flip")?.classList.contains("nb-quest__flip--over") ?? false,
+    };
+  };
+
+  it("a daily quest in progress is a button; finished and claimed ones do not turn; no Swap button any more", () => {
+    const body = build(contextOf(), "quests");
+    expect(body.querySelector(".nb-quest__swap")).toBeNull();
+    expect([...body.querySelectorAll("button")].map((one) => one.textContent?.trim())).not.toContain("Swap");
+    const open = face(body, 0);
+    expect(open.front.tagName).toBe("BUTTON");
+    expect(open.front.getAttribute("aria-label")).toContain("Press to swap it");
+    expect(open.back).not.toBeNull();
+    // The back cannot be reached while it faces away.
+    expect(open.back!.inert).toBe(true);
+    expect(face(body, 1).back).toBeNull();
+    expect(face(body, 2).back).toBeNull();
+    expect(face(body, 2).front.tagName).toBe("DIV");
+  });
+
+  it("a tap turns it over to 'Swap this quest?'; Yes swaps that slot", async () => {
     const ctx = contextOf();
     const body = build(ctx, "quests");
-    const swaps = [...body.querySelectorAll<HTMLButtonElement>(".nb-quest__swap")];
-    // Slot 0 only: slot 1 is ready to claim, slot 2 claimed.
-    expect(swaps.map((one) => one.dataset["swap"])).toEqual(["0"]);
-    expect(swaps[0]?.textContent?.trim()).toBe("Swap");
-    swaps[0]!.click();
-    await Promise.resolve();
+    const card = face(body, 0);
+    card.front.click();
+    expect(card.over()).toBe(true);
+    expect(card.back!.inert).toBe(false);
+    expect(card.front.inert).toBe(true);
+    expect(card.back!.textContent).toContain("Swap this quest?");
+    // The focus goes to Yes, for a keyboard.
+    expect(document.activeElement).toBe(card.back!.querySelector("[data-swap-yes]"));
+    card.back!.querySelector<HTMLButtonElement>("[data-swap-yes]")!.click();
+    await vi.waitFor(() => expect(ctx.changed).toHaveBeenCalled());
     expect(ctx.swapQuest).toHaveBeenCalledWith(0);
   });
 
-  it("is gone once the day's swap is used", () => {
-    const body = build(contextOf(questsView({ swapsLeft: 0 })), "quests");
-    expect(body.querySelector(".nb-quest__swap")).toBeNull();
+  it("after a swap the new quest is drawn over, then turns to its front", async () => {
+    vi.useFakeTimers();
+    try {
+      const ctx = contextOf();
+      const body = build(ctx, "quests");
+      face(body, 0).front.click();
+      body.querySelector<HTMLButtonElement>("[data-swap-yes]")!.click();
+      await vi.waitFor(() => expect(ctx.changed).toHaveBeenCalled());
+      document.body.replaceChildren();
+      const again = build(ctx, "quests");
+      expect(face(again, 0).over()).toBe(true);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(face(again, 0).over()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it("shows a refusal under the poster when the server says no", async () => {
+  it("No, Escape or a tap anywhere else turns it back without swapping", () => {
+    const ctx = contextOf();
+    const body = build(ctx, "quests");
+    const card = face(body, 0);
+    card.front.click();
+    card.back!.querySelector<HTMLButtonElement>("[data-swap-no]")!.click();
+    expect(card.over()).toBe(false);
+    expect(document.activeElement).toBe(card.front);
+    card.front.click();
+    card.back!.querySelector<HTMLButtonElement>("[data-swap-yes]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(card.over()).toBe(false);
+    card.front.click();
+    // A tap on the card itself keeps it over; one elsewhere turns it back.
+    card.back!.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(card.over()).toBe(true);
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(card.over()).toBe(false);
+    expect(ctx.swapQuest).not.toHaveBeenCalled();
+  });
+
+  it("stays over when the board draws its posters again, and is on its front after resetTodayFlip (the board closed)", () => {
+    const ctx = contextOf();
+    face(build(ctx, "quests"), 0).front.click();
+    document.body.replaceChildren();
+    const again = build(ctx, "quests");
+    expect(face(again, 0).over()).toBe(true);
+    // A tap elsewhere still turns the card drawn again back.
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(face(again, 0).over()).toBe(false);
+    face(again, 0).front.click();
+    resetTodayFlip();
+    document.body.replaceChildren();
+    expect(face(build(ctx, "quests"), 0).over()).toBe(false);
+  });
+
+  it("with the day's swap used: the back says so and turns back by itself", async () => {
+    vi.useFakeTimers();
+    try {
+      const ctx = contextOf(questsView({ swapsLeft: 0 }));
+      const body = build(ctx, "quests");
+      const card = face(body, 0);
+      expect(card.front.getAttribute("aria-label")).toContain("Swap used today");
+      card.front.click();
+      expect(card.over()).toBe(true);
+      expect(card.back!.textContent).toContain("Swap used today");
+      expect(card.back!.textContent).toContain("A new one tomorrow");
+      expect(card.back!.querySelector("button")).toBeNull();
+      await vi.advanceTimersByTimeAsync(USED_BACK_MS + 10);
+      expect(card.over()).toBe(false);
+      expect(ctx.swapQuest).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows a refusal under the poster when the server says no, and turns back", async () => {
     const ctx = contextOf();
     ctx.swapQuest.mockResolvedValueOnce("No swaps left today.");
-    build(ctx, "quests").querySelector<HTMLButtonElement>(".nb-quest__swap")!.click();
+    const body = build(ctx, "quests");
+    face(body, 0).front.click();
+    body.querySelector<HTMLButtonElement>("[data-swap-yes]")!.click();
     await vi.waitFor(() => expect(ctx.changed).toHaveBeenCalled());
-    expect(build(ctx, "quests").querySelector(".nb-poster__refusal")?.textContent).toBe("No swaps left today.");
+    expect(face(body, 0).over()).toBe(false);
+    document.body.replaceChildren();
+    const again = build(ctx, "quests");
+    expect(again.querySelector(".nb-poster__refusal")?.textContent).toBe("No swaps left today.");
+    expect(face(again, 0).over()).toBe(false);
+  });
+
+  it("a weekly quest in progress does not turn", () => {
+    const body = build(contextOf(), "weekly");
+    const open = face(body, 1);
+    expect(open.front.tagName).toBe("DIV");
+    expect(open.back).toBeNull();
+    expect(body.querySelector(".nb-quest__flip")).toBeNull();
+  });
+});
+
+describe("a finished quest glows and is its own Claim (owner, 15 Dec 2026)", () => {
+  it("daily: 'Tap to claim' for its bar, no Claim button, and a tap (or Enter, as a button) claims it", async () => {
+    const ctx = contextOf();
+    const body = build(ctx, "quests");
+    const row = body.querySelector<HTMLElement>('.nb-quest[data-slot="1"]')!;
+    expect(row.classList.contains("nb-quest--ready")).toBe(true);
+    const front = row.querySelector<HTMLButtonElement>(".nb-quest__front")!;
+    expect(front.tagName).toBe("BUTTON");
+    expect(front.getAttribute("aria-label")).toBe(`Claim: ${row.querySelector(".nb-quest__name")?.textContent}`);
+    expect(row.textContent).toContain("Tap to claim");
+    expect(row.querySelector(".nb-bar")).toBeNull();
+    expect([...row.querySelectorAll(".btn")].map((one) => one.textContent?.trim())).not.toContain("Claim");
+    front.click();
+    await Promise.resolve();
+    expect(ctx.claimQuest).toHaveBeenCalledWith("daily", 1);
+  });
+
+  it("weekly: the same", async () => {
+    const ctx = contextOf();
+    const body = build(ctx, "weekly");
+    const front = body.querySelector<HTMLButtonElement>('.nb-quest[data-slot="0"] .nb-quest__front')!;
+    expect(front.dataset["claim"]).toBe("weekly:0");
+    expect(front.textContent).toContain("Tap to claim");
+    front.click();
+    await Promise.resolve();
+    expect(ctx.claimQuest).toHaveBeenCalledWith("weekly", 0);
+  });
+
+  it("while a claim is on its way the cards cannot be pressed", () => {
+    const ctx = contextOf();
+    (ctx as { claiming: () => string | null }).claiming = () => "daily:1";
+    const body = build(ctx, "quests");
+    const front = body.querySelector<HTMLButtonElement>('.nb-quest[data-slot="1"] .nb-quest__front')!;
+    expect(front.disabled).toBe(true);
+    expect(front.textContent).toContain("Claiming…");
   });
 });
 
@@ -200,7 +361,7 @@ describe("the Weekly poster", () => {
     const body = build(contextOf(), "weekly");
     expect(body.querySelector(".nb-poster__title")?.textContent).toBe("Weekly quests");
     expect(body.querySelectorAll(".nb-quest")).toHaveLength(3);
-    expect(body.querySelector(".nb-quest__swap")).toBeNull();
+    expect(body.querySelector(".nb-quest__back")).toBeNull();
     expect(body.querySelector('.nb-quests__bonus[data-bonus="weekly"] .nb-quests__bonus-words')?.textContent).toBe("All 3");
     expect(body.querySelector(".nb-quests__bonus")?.textContent).toContain("+10");
     // Wednesday 10:00 to Monday 00:00.
@@ -217,6 +378,19 @@ describe("the Weekly poster", () => {
     await Promise.resolve();
     expect(ctx.claimQuest).toHaveBeenCalledWith("weekly", 0);
     expect(ctx.claimBonus).toHaveBeenCalledWith("weekly");
+  });
+
+  it("big figures read in B, never 1100M (owner, 15 Dec 2026)", () => {
+    const loot = quest(0, {
+      kind: "weeklyLootGoo",
+      need: 1_100_000_000,
+      have: 999_900_000,
+      rewards: [{ kind: "resources", amounts: { r4: 1_100_000_000 } }],
+    });
+    const body = build(contextOf(questsView({ weekly: [loot] })), "weekly");
+    expect(body.querySelector(".nb-quest__count")?.textContent).toBe("999.9M/1.1B");
+    expect(body.querySelector(".nb-quest__reward")?.textContent).toBe("+1.1B");
+    expect(body.textContent).not.toContain("1100M");
   });
 
   it("its countdown moves on with the door's tick", () => {
@@ -336,6 +510,26 @@ describe("the Alerts poster", () => {
     expect(body.querySelector('.nb-alert[data-id="1"] button')).toBeNull();
     body.querySelector<HTMLButtonElement>('.nb-alert[data-id="3"] button')!.click();
     expect(inInferno.mounts.scene.focusBuilding).toHaveBeenCalledWith(7);
+  });
+
+  it("an Inferno alert names its building as the Inferno does; an achievement names no yard", () => {
+    const upgrade = (id: number, baseid: string | null, inferno = false): GameNotification =>
+      alert(id, {
+        kind: "jobs",
+        baseid,
+        ...(inferno && { inferno: true }),
+        jobs: [{ kind: "upgrade", id: 2, t: 1, at: NOW - 600, detail: { from: 1, level: 2, points: 5 } }] as never,
+      });
+    expect(typeName(1, "inferno")).not.toBe(typeName(1));
+    const list = [upgrade(3, INFERNO, true), upgrade(2, null), alert(1)];
+    for (const yard of [null, OUTPOST, INFERNO]) {
+      const body = build(contextOf(questsView(), feed({ list, unread: 0 }), yard), "alerts");
+      const text = (id: number): string => body.querySelector(`.nb-alert[data-id="${id}"] .nb-alert__text`)?.textContent ?? "";
+      expect(text(3)).toContain(typeName(1, "inferno"));
+      expect(text(2)).toContain(typeName(1));
+      expect(body.querySelector('.nb-alert[data-id="1"] .nb-alert__meta')?.textContent).not.toMatch(/Main yard|Outpost|Inferno/);
+      document.body.replaceChildren();
+    }
   });
 
   it("its rewards are drawn as the surface's in the Inferno too (they are the main yard's)", () => {

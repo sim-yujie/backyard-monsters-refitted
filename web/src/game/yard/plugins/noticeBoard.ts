@@ -34,6 +34,7 @@ import {
   LOGIN_CLAIM,
   questClaimKey,
   registerTodayTab,
+  resetTodayFlip,
   swapClaimKey,
   tickCountdowns,
 } from "@/ui/noticeBoard/todayTab";
@@ -433,6 +434,8 @@ export class NoticeBoardDoor implements BoardContext {
   }
 
   private closed(): void {
+    // A quest card left turned over is on its front at the next open.
+    resetTodayFlip();
     if (this.ticker !== null) clearInterval(this.ticker);
     this.ticker = null;
     this.board = null;
