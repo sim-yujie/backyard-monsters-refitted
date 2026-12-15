@@ -12,6 +12,7 @@ import {
   bombSlots,
   championSlots,
   confirmAttackWindow,
+  openAttackWindow,
   showsAttackWindow,
 } from "./AttackWindow";
 
@@ -115,6 +116,26 @@ describe("showsAttackWindow", () => {
     expect(showsAttackWindow({ cell, kind: "main", infernoPlayer: true })).toBe(false);
     expect(showsAttackWindow({ cell, kind: "main", descentYard: 1 })).toBe(false);
     expect(showsAttackWindow({ kind: "main" })).toBe(false);
+  });
+});
+
+describe("openAttackWindow: shielded outposts kept out (desk card pvp-war1)", () => {
+  it("says how many outposts keep their shield, and Use them leaves the window with that choice", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const answer = openAttackWindow(host, { name: "Kozu", kind: "outpost", roster: roster() }, { shieldsKept: 2 });
+    const line = host.querySelector(".panel__head .attack-window__shields");
+    expect(line?.textContent).toContain(ATTACK_WINDOW_TEXT.shieldsKept(2));
+    host.querySelector<HTMLButtonElement>(".attack-window__use-shielded")!.click();
+    expect(await answer).toBe("useShielded");
+    expect(host.querySelector(".attack-window")).toBeNull();
+  });
+
+  it("no line without shielded outposts kept out", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    void openAttackWindow(host, { name: "Kozu", kind: "outpost", roster: roster() });
+    expect(host.querySelector(".attack-window__shields")).toBeNull();
   });
 });
 

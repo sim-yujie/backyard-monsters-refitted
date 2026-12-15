@@ -642,9 +642,9 @@ export const openSmartMove = async (page: Page, state: string): Promise<boolean>
     return typeof shut === "function";
   }, state);
   if (!opened) return false;
-  await page.locator(".overlay__layer .attack-window").first().waitFor({ timeout: 10_000 });
+  await page.locator(".overlay__layer .attack-window, .overlay__layer .shielded-outposts-dialog").first().waitFor({ timeout: 10_000 });
   await page
-    .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .attack-window img")].every((image) => (image as HTMLImageElement).complete), null, {
+    .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .attack-window img, .overlay__layer .shielded-outposts-dialog img")].every((image) => (image as HTMLImageElement).complete), null, {
       timeout: 10_000,
     })
     .catch(() => undefined);

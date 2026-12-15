@@ -156,6 +156,17 @@ describe("loadAttack", () => {
     expect(RULES_STAMP).toMatch(/^[0-9a-f]{16}$/);
   });
 
+  it("says what to do with the shielded outposts in reach (desk card pvp-war1)", async () => {
+    stubFetch();
+    const roster = sandboxRoster();
+    const shielded = { ...roster, sources: [...roster.sources, { baseid: "9", m: { housed: { C1: 1 } }, shield: { ends: 1, col: 1, row: 1 } }] };
+    await loadAttack("1000", "main", roster);
+    await loadAttack("1000", "main", shielded);
+    await loadAttack("1000", "main", { ...roster, keepShields: true });
+    await loadAttack("1000", "wild", roster, { smartMoves: "k", shields: "keep" });
+    expect(sent.map((call) => call.body.get("shields"))).toEqual([null, "use", "keep", "keep"]);
+  });
+
   it("carries this page's attack-stats stamp beside it (beta 10)", async () => {
     stubFetch();
     await loadAttack("1000", "main", sandboxRoster());

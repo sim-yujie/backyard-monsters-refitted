@@ -127,7 +127,7 @@ const ownCoinsOnLoad = async (
 
 export const baseLoad: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
-  const { baseid, type, mapversion: requestedVersion, attackData, screen, smartmoves } = BaseLoadSchema.parse(
+  const { baseid, type, mapversion: requestedVersion, attackData, screen, smartmoves, shields } = BaseLoadSchema.parse(
     ctx.request.body
   );
 
@@ -229,6 +229,7 @@ export const baseLoad: KoaController = async (ctx) => {
         baseid,
         mapversion,
         attackerLevel,
+        keepShields: shields === "keep",
       }));
       break;
 
@@ -241,11 +242,15 @@ export const baseLoad: KoaController = async (ctx) => {
       if (!ctx.meetsDiscordAgeCheck && !MR1_TRIBE_IDS.has(baseid) && !isEventYardId(baseid)) throw discordAgeErr();
       
       await validateAttack(user, attackData, mapversion, oldPageLog);
-      const start = () => baseModeAttack({ user, baseid, mapversion, attackerLevel });
+      const start = (keepShields: boolean) => baseModeAttack({ user, baseid, mapversion, attackerLevel, keepShields });
       // Smart moving (beta 9): the saved plan's army moves into the yards in
       // range first, in this same request, and goes back should the attack
-      // not start (`smartMove.ts`).
-      const started = smartmoves === undefined ? await start() : await startWithSmartMoves(user, baseid, smartmoves, start);
+      // not start (`smartMove.ts`). Whether the shielded outposts in reach
+      // fling is then the moves' to say (desk card pvp-war1).
+      const started =
+        smartmoves === undefined
+          ? await start(shields === "keep")
+          : await startWithSmartMoves(user, baseid, smartmoves, start, shields === "use");
       ({ save: baseSave, defenderForces, championBrains, championHealth, attackerAcademy, attackerRanks, flingRoom } =
         started);
       smartMoved = (started as { smartMoved?: SmartMoved }).smartMoved;

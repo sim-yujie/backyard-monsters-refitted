@@ -191,6 +191,8 @@ mock.module("../../../utils/logger.js", () => ({
 // Bun keeps a module mock for every file that runs after this one, so each
 // stand-in below hands over to the real module once this file is done.
 let standIn = true;
+/** What the stand-in attack load was last asked (Repeat attack's `keepShields`, desk card pvp-war1). */
+let lastLoad: { keepShields?: boolean } | null = null;
 afterAll(() => {
   standIn = false;
 });
@@ -281,6 +283,7 @@ mock.module("../../../controllers/base/load/modes/baseModeAttack.js", () => ({
     // The real load's rule for a camp past its 12 hours: regrown in place,
     // never under someone else's attack (`regrowCamp.ts`, `campInPlay.ts`).
     if (camp.savetime < now() - 12 * 60 * 60 && (await isCampInPlay(BASESAVEID))) throw baseUnderAttackErr();
+    lastLoad = args[0];
     await mint();
     if (mintRefuses) throw new Error("the attack load said no");
     // Someone spends putty between the checks and the commit.
@@ -1247,6 +1250,100 @@ describe("Repeat attack's plan check (beta 9, owner's fix 2)", () => {
  * makes before it starts the attack, put back should it not start.
  */
 const { smartMoveFor, startWithSmartMoves } = await import("./smartMove.js");
+
+describe("shielded outposts in reach (desk card pvp-war1, owner 15 Dec 2026)", () => {
+  const NEAR = "1000242208";
+  const FAR = "1000244208";
+  const shield = () => now() + 8 * 3600;
+  /** A shielded outpost in reach holds the army; the main yard, in reach too, holds none. */
+  const shieldedArmy = (mainRoom: boolean) => {
+    userSave.buildingdata = mainRoom ? housing(3) : {};
+    userSave.monsters.housed = {};
+    addOutpost(242, 208, 2, { C1: 200 });
+    outpostRows[0]!.protected = shield();
+  };
+
+  test("Repeat gathers the army out of the shielded outpost into the main yard, leaving the shield alone", async () => {
+    shieldedArmy(true);
+    const answer = await autoAttackPlanFor(user() as never, CAMP);
+    expect(answer.shielded).toEqual([]);
+    expect(answer.moves).toEqual([{ from: NEAR, to: HOME, monsters: { C1: 150 } }]);
+
+    lastLoad = null;
+    const ends = outpostRows[0]!.protected;
+    await runAutoAttack(user() as never, CAMP, answer.movesKey!);
+    // The attack load leaves the shielded outpost out of the roster.
+    expect((lastLoad as { keepShields?: boolean } | null)?.keepShields).toBe(true);
+    expect(outpostRows[0]!.protected).toBe(ends);
+    expect(outpostRows[0]!.monsters.housed).toEqual({ C1: 50 });
+  });
+
+  test("Repeat with only the shielded outpost able to fling: refused `shielded`, nothing spent or moved", async () => {
+    shieldedArmy(false);
+    const answer = await autoAttackPlanFor(user() as never, CAMP);
+    expect(answer.shielded).toEqual([{ baseid: NEAR, x: 242, y: 208, ends: outpostRows[0]!.protected }]);
+    expect(answer.moves).toEqual([]);
+    expect(answer.noRoom).toBeNull();
+
+    const refused = await refusal(runAutoAttack(user() as never, CAMP));
+    expect(refused.reason).toBe("shielded");
+    expect(refused.shielded).toEqual(answer.shielded);
+    expect(mint).not.toHaveBeenCalled();
+    expect(transactions).toBe(0);
+    expect(outpostRows[0]!.monsters.housed).toEqual({ C1: 200 });
+  });
+
+  test("a shield that has run out is no shield: Repeat flings from that outpost as before", async () => {
+    shieldedArmy(false);
+    outpostRows[0]!.protected = now() - 5;
+    const answer = await autoAttackPlanFor(user() as never, CAMP);
+    expect(answer).toMatchObject({ shielded: [], moves: [], missing: [], noRoom: null });
+  });
+
+  /** The army out of reach; only the shielded outpost in reach has room for it. */
+  const onlyShieldedRoom = () => {
+    userSave.buildingdata = {};
+    userSave.monsters.housed = {};
+    addOutpost(242, 208, 2, {});
+    outpostRows[0]!.buildingdata = housing(3);
+    outpostRows[0]!.protected = shield();
+    addOutpost(244, 208, 2, { C1: 200 });
+  };
+  const KEY = `${FAR}>${NEAR}:C1=150`;
+  const start = (seen: boolean[]) => async (keepShields: boolean) => {
+    seen.push(keepShields);
+    return { save: camp, started: true };
+  };
+
+  test("smart moving offers moves that keep shields with nothing to ask", async () => {
+    shieldedArmy(true);
+    const answer = await smartMoveFor(user() as never, CAMP);
+    expect(answer).toMatchObject({ verdict: "moves", shielded: [] });
+
+    const seen: boolean[] = [];
+    await startWithSmartMoves(user() as never, CAMP, answer.movesKey!, start(seen));
+    expect(seen).toEqual([true]);
+  });
+
+  test("smart moving that needs the shielded outpost names it, and moves only on the player's yes", async () => {
+    onlyShieldedRoom();
+    const answer = await smartMoveFor(user() as never, CAMP);
+    expect(answer).toMatchObject({ verdict: "moves", movesKey: KEY });
+    expect(answer.shielded.map((yard) => yard.baseid)).toEqual([NEAR]);
+
+    const seen: boolean[] = [];
+    const refused = await refusal(startWithSmartMoves(user() as never, CAMP, KEY, start(seen)));
+    expect(refused.reason).toBe("shielded");
+    expect(seen).toEqual([]);
+    expect(transactions).toBe(0);
+    expect(outpostRows[1]!.monsters.housed).toEqual({ C1: 200 });
+
+    await startWithSmartMoves(user() as never, CAMP, KEY, start(seen), true);
+    // The attack may fling from the shielded outpost: not started with keepShields.
+    expect(seen).toEqual([false]);
+    expect(outpostRows[0]!.monsters.housed).toEqual({ C1: 150 });
+  });
+});
 
 describe("Smart moving for hand attacks", () => {
   const FAR = "1000244208";

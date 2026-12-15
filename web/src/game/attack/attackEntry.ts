@@ -183,7 +183,13 @@ export const rosterInRange = (
 
     const m = own.cell.m;
     if (typeof m !== "object" || m === null) continue;
-    sources.push({ baseid: own.cell.bid, m });
+    // An outpost under damage protection: flinging from it ends that (desk card pvp-war1).
+    const shielded = own.cell.b === CellType.OUTPOST && own.cell.p === 1;
+    sources.push({
+      baseid: own.cell.bid,
+      m,
+      ...(shielded ? { shield: { ends: own.cell.pe ?? 0, col: own.col, row: own.row } } : {}),
+    });
   }
   sources.sort((a, b) => (a.baseid < b.baseid ? -1 : a.baseid > b.baseid ? 1 : 0));
 
@@ -254,7 +260,7 @@ const rosterOf = (
 };
 
 /** Monsters per id summed over sources' `housed`, positive counts only. */
-const monstersOf = (sources: readonly RosterSource[]): Record<string, number> => {
+export const monstersOf = (sources: readonly RosterSource[]): Record<string, number> => {
   const monsters: Record<string, number> = {};
   for (const { m } of sources) {
     const housed = m["housed"];
@@ -280,7 +286,8 @@ export const rosterWithHousing = (
 ): AttackRoster => {
   const byId = new Map(roster.sources.map((source) => [source.baseid, source]));
   for (const [baseid, counts] of Object.entries(housed)) {
-    byId.set(baseid, { baseid, m: { ...(byId.get(baseid)?.m ?? {}), housed: { ...counts } } });
+    const known = byId.get(baseid);
+    byId.set(baseid, { ...known, baseid, m: { ...(known?.m ?? {}), housed: { ...counts } } });
   }
   const sources = [...byId.values()].sort((a, b) => (a.baseid < b.baseid ? -1 : a.baseid > b.baseid ? 1 : 0));
   return { ...roster, sources, monsters: monstersOf(sources) };

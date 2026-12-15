@@ -110,8 +110,16 @@ export const repeatRefusal = (answer: AutoAttackPlanResponse, context: "sheet" |
   if (answer.overRoom) return overRoomText(answer.overRoom);
   if (answer.missing.length > 0) return missingHeadline(answer.missing, context);
   if (answer.noRoom) return NO_ROOM_TEXT;
+  if ((answer.shielded?.length ?? 0) > 0) return SHIELDED_REPEAT_TEXT;
   return null;
 };
+
+/**
+ * The refusal when only the player's shielded outposts could fling the army
+ * (desk card pvp-war1): Repeat attack never ends a shield on its own; an
+ * attack by hand asks first.
+ */
+export const SHIELDED_REPEAT_TEXT = "Needs your shielded outposts. Attack by hand to use them.";
 
 /* ── Smart Repeat attack (owner, 16 Nov 2026) ─────────────────────────── */
 

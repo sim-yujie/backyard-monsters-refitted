@@ -340,3 +340,91 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+/* Before an attack that needs the player's shielded outposts (desk card pvp-war1): one line each, shield, name, time left. */
+.shielded-outposts-dialog__list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shielded-outposts-dialog__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-md);
+  background: var(--colour-surface-sunken);
+}
+
+.shielded-outposts-dialog__row > .game-icon {
+  flex: none;
+}
+
+.shielded-outposts-dialog__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shielded-outposts-dialog__left {
+  flex: none;
+  color: var(--colour-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.shielded-outposts-dialog__more {
+  padding-inline: var(--space-2);
+}
+
+/* "+N more" for a short screen: hidden until the media rule below. */
+.shielded-outposts-dialog__more--short {
+  display: none;
+}
+
+/* Cancel and Use them: the game's painted plates side by side, as the Attack
+   window's Cancel and Attack (`attack-window.css`). */
+.shielded-outposts-dialog__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.shielded-outposts-dialog__actions > .btn {
+  min-width: 0;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* A phone on its side (390 px tall): three rows and their own "+N more", so no
+   row is cut and both buttons stay in sight (layout check); the note goes. */
+@media (max-height: 480px) {
+  .shielded-outposts-dialog__row--tall,
+  .shielded-outposts-dialog__more--tall {
+    display: none;
+  }
+
+  .shielded-outposts-dialog__more--short {
+    display: block;
+  }
+
+  .shielded-outposts-dialog .u-muted:not(li) {
+    display: none;
+  }
+
+  .shielded-outposts-dialog .panel__body {
+    gap: var(--space-2);
+  }
+
+  :root[data-skin] .panel.shielded-outposts-dialog .shielded-outposts-dialog__actions > .btn {
+    min-height: 38px;
+  }
+}

@@ -32,7 +32,8 @@ import { buildActions } from "@/api/yardBuild";
 import { decorActions } from "@/api/yardDecor";
 import { consumeViewTarget, setAttackTarget, setViewTarget, type ViewTarget } from "@/game/attack/attackTarget";
 import { attackWithFriendWarning } from "@/game/friends/attackWarning";
-import { confirmAttackWindow, showsAttackWindow } from "@/ui/attack/AttackWindow";
+import { showsAttackWindow } from "@/ui/attack/AttackWindow";
+import { attackWindowWithShields } from "@/ui/attack/shieldedAttackFlow";
 import { smartMoveBeforeAttack } from "@/ui/attack/smartMoveFlow";
 import { hasAnythingToSend, NOTHING_IN_RANGE } from "@/game/attack/attackEntry";
 import { setPlayerPool } from "@/game/friends/friendsView";
@@ -1694,11 +1695,17 @@ export class YardScene implements Scene {
     }
     // The map's attack window next (`ui/attack/AttackWindow.ts`): what the
     // player can bring, then Attack or Cancel, as from the map itself.
-    const go =
-      smart.kind === "window" &&
-      (!windowed || (hasAnythingToSend(attack.roster) && (await confirmAttackWindow(context.overlay.modal, attack, { note: smart.note }))));
-    if (go && this.context === context) {
-      await attackWithFriendWarning(attack, context.overlay.modal, () => {
+    // The shielded outposts in reach sit out when they can (desk card pvp-war1).
+    const chosen =
+      smart.kind !== "window"
+        ? null
+        : !windowed
+          ? attack
+          : hasAnythingToSend(attack.roster)
+            ? await attackWindowWithShields(context.overlay.modal, attack, { note: smart.note })
+            : null;
+    if (chosen && this.context === context) {
+      await attackWithFriendWarning(chosen, context.overlay.modal, () => {
         confirmed = true;
       });
     }
@@ -1708,13 +1715,15 @@ export class YardScene implements Scene {
       this.dock?.setAttack({ disabled: false, title });
       return;
     }
+    // What the window settled on: the roster without the shielded outposts, or with them.
+    const target = chosen ?? attack;
     // The Attack button shows the start (busy) until the scene changes: no notice.
     this.dock?.setAttack({ disabled: true, title: `Starting the attack on ${attack.name}…`, busy: true });
 
     try {
-      const load = await loadAttackOn(attack);
+      const load = await loadAttackOn(target);
       if (this.context !== context) return;
-      setAttackTarget({ ...attack, load });
+      setAttackTarget({ ...target, load });
       context.goTo(SceneName.ATTACK);
     } catch (caught) {
       if (this.context !== context) return;

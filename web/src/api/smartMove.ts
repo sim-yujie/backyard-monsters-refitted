@@ -1,4 +1,4 @@
-import type { NoRoom, PlanShortfall, YardLabel, YardMove } from "./autoAttack";
+import type { NoRoom, PlanShortfall, ShieldedYard, YardLabel, YardMove } from "./autoAttack";
 import { post } from "./http";
 import type { ApiEnvelope } from "./types";
 
@@ -34,6 +34,12 @@ export interface SmartMoveResponse extends ApiEnvelope {
   readonly noRoom: NoRoom | null;
   /** Where each yard named above sits. */
   readonly yards: Readonly<Record<string, YardLabel>>;
+  /**
+   * The shielded outposts in range the moves cannot do without (desk card
+   * pvp-war1): the player is warned before "Move & attack". Empty or absent
+   * when the army is gathered into yards without a shield.
+   */
+  readonly shielded?: readonly ShieldedYard[];
 }
 
 /** `POST /worldmapv2/smartmove`: what Attack on a camp offers. Reads only. */
