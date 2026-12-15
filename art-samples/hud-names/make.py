@@ -75,7 +75,7 @@ ICON_FIT = {"more-modern": 0.86, "more-classic": 0.86, "collect": 0.62, "stop": 
 # The Modern plate's two rivets sit at the plate's ends half way down, right where the longest names
 # need the room: they move up into the plate's top corners (fractions of the 400 px painted base).
 RIVETS_FROM = ((67 / 400, 281 / 400), (334 / 400, 280 / 400))
-RIVETS_TO = ((54 / 400, 258 / 400), (346 / 400, 258 / 400))
+RIVETS_TO = ((47 / 400, 254 / 400), (353 / 400, 254 / 400))
 RIVET_R = 16 / 400
 
 
