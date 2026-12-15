@@ -1577,8 +1577,9 @@ export class AttackBattleLayer {
     if (!options.playSound) preloadEffects(attackSoundsFor(inferno, siegeAlong));
     this.sounds = new AttackSounds({
       // Nothing sounds once the battle is put to rest: a skip to the end is silent.
+      // At the battle's speed: 2x sounds like the 1x battle played faster.
       play: (effect, volume) => {
-        if (!this.settled) play(effect, volume);
+        if (!this.settled) play(effect, volume, this.session.speed);
       },
       inferno,
       building: (id) => buildingOf.get(id),
@@ -3857,10 +3858,14 @@ export class AttackBattleLayer {
     if (this.session.ended && this.endedAt && tick - this.endedAt.tick <= 8) this.slowEnd = true;
   }
 
-  /** Holds the picture still for `ms` of wall clock; the battle runs on. */
+  /**
+   * Holds the picture still for `ms` of wall clock at 1x, the battle running
+   * on; at 2x for half that, so a faster battle is not held still for more
+   * of its time (2x is the 1x battle, only sooner).
+   */
   private hitStop(ms: number): void {
     if (this.juice !== "full" || this.reducedMotion) return;
-    this.holdUntil = Math.max(this.holdUntil, this.now() + ms);
+    this.holdUntil = Math.max(this.holdUntil, this.now() + ms / this.session.speed);
   }
 
   /* ── Shots and deaths ───────────────────────────────────────────────── */

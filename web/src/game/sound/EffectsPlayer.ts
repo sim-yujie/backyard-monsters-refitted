@@ -298,8 +298,14 @@ export class EffectsPlayer {
   /**
    * Starts `effect` now, at `volume` or its own; false when it stays silent
    * (off, held back, not loaded yet, or it or its family just played).
+   *
+   * `pace` is how fast the battle that asks runs (an attack's 2x, a
+   * playback's 4x): the gaps are kept on the battle's clock, not the wall's,
+   * so 2x lets out twice as many monster hits a second as 1x, as it does
+   * tower shots, and sounds like the 1x battle played faster (player report,
+   * Dec 2026: at 2x the towers seemed to speed up and the monsters not).
    */
-  play(effect: Effect, volume?: number): boolean {
+  play(effect: Effect, volume?: number, pace = 1): boolean {
     if (!this.enabled || this.scale <= 0) return false;
     const backend = this.open();
     if (!backend) return false;
@@ -315,10 +321,11 @@ export class EffectsPlayer {
     }
     const now = this.now();
     const last = this.lastStart.get(effect);
-    if (last !== undefined && now - last < MIN_GAP_MS) return false;
+    const speed = Number.isFinite(pace) && pace > 0 ? pace : 1;
+    if (last !== undefined && now - last < MIN_GAP_MS / speed) return false;
     const group = file.group;
     const lastOfGroup = group === undefined ? undefined : this.lastGroupStart.get(group);
-    if (group !== undefined && lastOfGroup !== undefined && now - lastOfGroup < groupGap(group)) return false;
+    if (group !== undefined && lastOfGroup !== undefined && now - lastOfGroup < groupGap(group) / speed) return false;
     this.lastStart.set(effect, now);
     if (group !== undefined) this.lastGroupStart.set(group, now);
     backend.start(sound, (volume ?? file.volume) * this.scale);

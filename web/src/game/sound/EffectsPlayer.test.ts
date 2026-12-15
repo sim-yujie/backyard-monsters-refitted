@@ -172,6 +172,26 @@ describe("EffectsPlayer", () => {
     expect(card.starts).toHaveLength(1);
   });
 
+  it("keeps the gaps on the battle's clock: at 2x a family and an effect may start twice as often", async () => {
+    const { card, clock, player } = await ready();
+    player.preload(ATTACK_EFFECTS);
+    await card.loadAll();
+    expect(player.play("hit1", undefined, 2)).toBe(true);
+    expect(player.play("laser", undefined, 2)).toBe(true);
+    clock.now += GROUP_GAP_MS / 2 - 1;
+    expect(player.play("hit2", undefined, 2)).toBe(false);
+    clock.now += 1;
+    // Half the family's gap and half an effect's: both sound again at 2x, as they would a 1x gap later.
+    expect(player.play("hit2", undefined, 2)).toBe(true);
+    expect(player.play("laser", undefined, 2)).toBe(true);
+    // At 1x the same wall time is too soon.
+    clock.now += GROUP_GAP_MS / 2;
+    expect(player.play("hit3")).toBe(false);
+    // A pace that makes no sense counts as 1x.
+    expect(player.play("hit3", undefined, 0)).toBe(false);
+    expect(player.play("hit3", undefined, Number.NaN)).toBe(false);
+  });
+
   it("does not start one effect again within the gap, so a big bank does not rattle", async () => {
     const { card, clock, player } = await ready();
     // Collect all on a big yard: forty balls leave in the same frame.
