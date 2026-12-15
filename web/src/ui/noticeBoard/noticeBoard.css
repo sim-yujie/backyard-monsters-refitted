@@ -871,3 +871,6 @@
 /* A plain poster with one big picture and a button (the placeholder Events and News tabs) */
 .nb-link__art { flex: 1 1 auto; display: grid; place-items: center; min-height: 64px; }
 .nb-link__art .nb-icon { width: 72px; height: 72px; filter: drop-shadow(0 3px 3px rgb(0 0 0 / 35%)); }
+
+/* A claim's notice (an item or a speed-up the top bar cannot show) sits over the open board, not under it. */
+:root.nb-open .yard-notices { z-index: calc(var(--z-popup) + 1); }
