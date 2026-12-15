@@ -138,6 +138,21 @@ describe("the ban wave's candidates", () => {
     expect(writes()).toEqual([]);
   });
 
+  it("says a signal is unavailable when its source could not be read (patch 11.8)", async () => {
+    const missing = candidate(3159, "ZxCristian");
+    missing.signals = missing.signals.map((s) =>
+      s.signal === "pictureChecks"
+        ? { ...s, summary: "Unavailable: the picture-check log could not be read.", unavailable: "The bot-check log could not be read. Not counted against the player." }
+        : s,
+    );
+    answers["GET /admin/banwave"] = [200, { error: 0, ...list([missing]) }];
+    await mount();
+    const pictures = document.querySelector('[data-signal="pictureChecks"]')!;
+    expect(pictures.classList.contains("is-unavailable")).toBe(true);
+    expect(pictures.querySelector(".bw-unavailable")!.textContent).toBe("Unavailable The bot-check log could not be read. Not counted against the player.");
+    expect(document.querySelector('[data-signal="longDays"] .bw-unavailable')).toBeNull();
+  });
+
   it("bans nobody until names are ticked, Ban wave pressed and the confirm step answered", async () => {
     const { said } = await mount();
     const wave = document.querySelector<HTMLButtonElement>('[data-action="ban-wave"]')!;

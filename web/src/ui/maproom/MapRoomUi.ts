@@ -1,3 +1,4 @@
+import type { CellOpenSource } from "@/api/pointerSignal";
 import { shieldUrl } from "@/game/alliance/allianceRules";
 import type { AutoAttackPlanResponse } from "@/api/autoAttack";
 import type { Bookmark } from "@/api/bookmarks";
@@ -76,7 +77,8 @@ export interface MapRoomUiHandlers {
   onMessageFriend?: (friend: Friend) => void;
   onHome: () => void;
   onRefresh: () => void;
-  onJump: (cell: OffsetCell) => void;
+  /** `source`: what in Find asked for it, for the no-press log (`api/pointerSignal.ts` noteCellOpen). */
+  onJump: (cell: OffsetCell, source?: CellOpenSource) => void;
   onBookmarkAdd: (name: string) => void;
   onBookmarkRemove: (index: number) => void;
   /** The cell inspector's own Bookmark button. */
@@ -228,13 +230,13 @@ export class MapRoomUi {
     this.navPanel = new NavPanel({
       onHome: () => went(handlers.onHome),
       onRefresh: handlers.onRefresh,
-      onJump: (x, y) => went(() => handlers.onJump({ col: x, row: y })),
-      onBookmarkJump: (bookmark) => went(() => handlers.onJump({ col: bookmark.x, row: bookmark.y })),
+      onJump: (x, y) => went(() => handlers.onJump({ col: x, row: y }, "outpost")),
+      onBookmarkJump: (bookmark) => went(() => handlers.onJump({ col: bookmark.x, row: bookmark.y }, "bookmark")),
       onBookmarkAdd: handlers.onBookmarkAdd,
       onBookmarkRemove: handlers.onBookmarkRemove,
     });
 
-    this.minimap = new Minimap({ onJump: handlers.onJump });
+    this.minimap = new Minimap({ onJump: (cell) => handlers.onJump(cell, "minimap") });
     // The Navigate panel and the world map sit behind one Find button (#176).
     const world = document.createElement("div");
     world.className = "mr2-find__world";

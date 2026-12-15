@@ -6431,8 +6431,14 @@ tbody th {
 }
 
 .bw-signal-summary,
-.bw-days {
+.bw-days,
+.bw-unavailable {
   margin: 0;
+}
+
+.bw-unavailable {
+  font-size: 0.8125rem;
+  color: var(--ink-2);
 }
 
 .bw-days {

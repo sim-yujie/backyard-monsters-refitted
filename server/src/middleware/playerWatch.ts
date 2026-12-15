@@ -4,6 +4,7 @@ import { answeredOk, isRealActionRequest } from "../services/user/realActions.js
 import { observeMouseClick, type MouseCheckDeps, type PressInput } from "../services/watch/mouseCheck.js";
 import { noteMousePress, type CountedNote } from "../services/watch/mouseCounts.js";
 import { pageSorter, writeNoteOf, type NoNoteKind, type WriteNote } from "../services/watch/noNote.js";
+import { logNoPress, type LogLine } from "../services/watch/noPressLog.js";
 import { noteWatchedAction, noteWatchedMap } from "../services/watch/watchFeed.js";
 import { MAP_TIMELINE_ROUTES, mapLineOf, type MapLine } from "../services/watch/watchMap.js";
 import { mouseCheckOn, watchIdOf } from "../services/watch/watchState.js";
@@ -26,6 +27,8 @@ export interface PlayerWatchHooks {
   readonly mouseOn: () => boolean;
   /** The mouse check's Redis and bot check; loaded on first use, so a test never reaches the server's Redis. */
   readonly mouseCheck: () => Promise<MouseCheckDeps>;
+  /** The no-press log's lines (`watch/noPressLog.ts`). */
+  readonly logLine: LogLine;
 }
 
 const serverMouseCheck = async (): Promise<MouseCheckDeps> => {
@@ -50,6 +53,7 @@ const defaultHooks: PlayerWatchHooks = {
   watched: (userid) => watchIdOf(userid) !== undefined,
   mouseOn: mouseCheckOn,
   mouseCheck: serverMouseCheck,
+  logLine: (message, properties) => logger.info(message, properties),
 };
 
 /**
@@ -67,7 +71,9 @@ const defaultHooks: PlayerWatchHooks = {
  *   (`watchFeed.ts`), an attack start or takeover with its target named;
  * - a watched player's looks at the map (areas, yards, takeover prices;
  *   beta 12, `watchMap.ts`) go on the feed too, by their own path: they
- *   stay "not real actions" for every other rule.
+ *   stay "not real actions" for every other rule;
+ * - a write with no press (`n`) that is a real action or opens a camp, and
+ *   every Repeat attack, is one log line (`noPressLog.ts`, patch 11.8).
  *
  * A read (GET) from a player nobody watches costs one Map lookup; a write one
  * route lookup more.
@@ -77,6 +83,8 @@ const defaultHooks: PlayerWatchHooks = {
 export const playerWatchTracker =
   (hooks: PlayerWatchHooks = defaultHooks) =>
   async (ctx: Context, next: Next): Promise<void> => {
+    // When a Repeat attack arrived (the no-press log): one clock read a request.
+    const arrivedMs = Date.now();
     await next();
     try {
       const userid = (ctx as { authUser?: { userid?: unknown } }).authUser?.userid;
@@ -98,7 +106,12 @@ export const playerWatchTracker =
           hooks.noteMap(userid, `${ctx.method} ${matched}`, map, atMs, ctx.ip, ctx.get("user-agent") || undefined);
         }
       }
-      if (typeof matched !== "string" || !isRealActionRequest(ctx, matched) || !answeredOk(ctx)) return;
+      if (typeof matched !== "string") return;
+      const realAction = isRealActionRequest(ctx, matched);
+      if (note !== "") {
+        logNoPress(hooks.logLine, ctx, { userid, route: matched, note, realAction, ok: answeredOk(ctx), arrivedMs, nowMs: atMs });
+      }
+      if (!realAction || !answeredOk(ctx)) return;
       const input: PressInput = note === "m1" || note === "m0" || note === "t" ? note : "";
       if (note !== "") hooks.noteMouse(userid, atMs, note === "none" ? hooks.sortNoNote(build, atMs) : note);
       if ((input === "m0" || input === "m1") && hooks.mouseOn()) {

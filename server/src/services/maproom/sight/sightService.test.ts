@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test";
 
 import { BaseType } from "../../../enums/Base.js";
 import { AttackLogs } from "../../../database/models/attacklogs.model.js";
@@ -19,7 +19,7 @@ import { memoryRedis } from "../../../testing/memoryRedis.js";
 type Row = Record<string, unknown>;
 
 let tables: Map<unknown, Row[]>;
-let findCalls: { entity: unknown; where: Row }[];
+let findCalls: { entity: unknown; where: Row; one?: true }[];
 /** What `allianceBonusesOfUser`'s one SQL query answers (type and lit stars). */
 let allianceRows: Row[];
 
@@ -32,8 +32,10 @@ const em = {
     return (tables.get(entity) ?? []).filter((row) => matchesWhere(row, where));
   },
   // `invalidateSight` reads a bare userid's alliance off `User` with this.
-  findOne: async (entity: unknown, where: Row) =>
-    (tables.get(entity) ?? []).find((row) => matchesWhere(row, where)) ?? null,
+  findOne: async (entity: unknown, where: Row) => {
+    findCalls.push({ entity, where, one: true });
+    return (tables.get(entity) ?? []).find((row) => matchesWhere(row, where)) ?? null;
+  },
   // The fixtures below always attach `save` directly, so there is nothing to load.
   populate: async () => {},
   execute: async () => allianceRows,
@@ -42,20 +44,17 @@ const em = {
 mock.module("../../../server.js", () => ({ postgres: { em }, redis }));
 
 const {
-  ALLIANCE_SIGHT_CACHE_TTL_SECONDS,
-  ALLIANCE_SIGHT_MIN_TTL_SECONDS,
   SIGHT_CACHE_TTL_SECONDS,
-  allianceSightBuildKey,
-  allianceSightKey,
-  allianceSightLockKey,
-  allianceSightOldKey,
+  allianceSightGenerationKey,
   getPlayerSight,
+  getPlayerSightView,
   invalidateAllianceSight,
   invalidatePlayerSight,
   invalidateSight,
   invalidateSightIfFlingerChanged,
   playerSightKey,
 } = await import("./sightService.js");
+const { allianceSightMemory, resetAllianceSights } = await import("./allianceSight.js");
 
 const WORLD = "world-1";
 const OTHER_WORLD = "world-2";
@@ -83,6 +82,7 @@ const user = (userid: number, over: Partial<Row> = {}): User =>
   }) as unknown as User;
 
 beforeEach(() => {
+  resetAllianceSights();
   strings.clear();
   tables = new Map();
   findCalls = [];
@@ -99,7 +99,7 @@ describe("getPlayerSight: a player with no world placement", () => {
 
     const sight = await getPlayerSight(noWorld);
 
-    expect(sight).toEqual({ sv: sight.sv, sources: [], revealed: [] });
+    expect(sight).toEqual({ sv: sight.sv, sources: [], revealed: [], zone: sight.zone });
     expect(await redis.get(playerSightKey(1))).toBeNull();
   });
 });
@@ -308,12 +308,13 @@ describe("getPlayerSight: alliance union", () => {
     expect(sight.revealed).not.toContainEqual({ x: 999, y: 999 });
   });
 
-  test("no alliance: no union, and the alliance cache is never touched", async () => {
+  test("no alliance: no union, and the alliance's sight is never read", async () => {
     const p = user(1);
 
     await getPlayerSight(p);
 
     expect(findCalls.some(({ entity }) => entity === User)).toBe(false);
+    expect(allianceSightMemory().alliances).toBe(0);
   });
 });
 
@@ -332,7 +333,7 @@ describe("the Redis cache", () => {
     expect(findCalls.length).toBe(queriesAfterFirst);
   });
 
-  test("caches the player's own sight and the alliance's separately", async () => {
+  test("caches the player's own sight in Redis; the alliance's is kept in memory under a generation key", async () => {
     const p = user(1, { alliance_id: 9 });
     tables.set(User, [
       { userid: 1, alliance_id: 9 },
@@ -343,7 +344,8 @@ describe("the Redis cache", () => {
     await getPlayerSight(p);
 
     expect(await redis.get(playerSightKey(1))).not.toBeNull();
-    expect(await redis.get(allianceSightKey(9))).not.toBeNull();
+    expect(await redis.get(allianceSightGenerationKey(9))).not.toBeNull();
+    expect(allianceSightMemory().alliances).toBe(1);
   });
 
   test("the cache lives for the normal TTL", async () => {
@@ -361,21 +363,26 @@ describe("the Redis cache", () => {
 
     await getPlayerSight(p);
     await invalidatePlayerSight(1);
+    findCalls.length = 0;
+    await getPlayerSight(p);
 
-    expect(await redis.get(playerSightKey(1))).toBeNull();
-    expect(await redis.get(allianceSightKey(9))).not.toBeNull();
+    expect(await redis.get(playerSightKey(1))).not.toBeNull();
+    // The own half is read again; the union is not.
+    expect(findCalls.some(({ entity, where }) => entity === User && "alliance_id" in where)).toBe(false);
   });
 
-  test("invalidateAllianceSight drops only the alliance's cache", async () => {
+  test("invalidateAllianceSight leaves the own cache and has the union read its member list again", async () => {
     const p = user(1, { alliance_id: 9 });
     tables.set(User, [{ userid: 1, alliance_id: 9 }]);
     tables.set(Save, []);
 
     await getPlayerSight(p);
     await invalidateAllianceSight(9);
+    findCalls.length = 0;
+    await getPlayerSight(p);
 
-    expect(await redis.get(allianceSightKey(9))).toBeNull();
     expect(await redis.get(playerSightKey(1))).not.toBeNull();
+    expect(findCalls.some(({ entity, where }) => entity === User && where.alliance_id === 9)).toBe(true);
   });
 
   test("a dropped cache is rebuilt from Postgres on the next call", async () => {
@@ -398,7 +405,7 @@ describe("the Redis cache", () => {
 });
 
 describe("invalidateSight", () => {
-  test("given an already-loaded user, drops their own cache and their alliance's, without a Postgres lookup", async () => {
+  test("given an already-loaded user, drops their own cache and marks them in their alliance's union, without a Postgres lookup", async () => {
     const p = user(1, { alliance_id: 9 });
     tables.set(User, [{ userid: 1, alliance_id: 9 }]);
     tables.set(Save, []);
@@ -409,8 +416,10 @@ describe("invalidateSight", () => {
     await invalidateSight(p);
 
     expect(await redis.get(playerSightKey(1))).toBeNull();
-    expect(await redis.get(allianceSightKey(9))).toBeNull();
     expect(findCalls).toEqual([]);
+    // The next look reads that member again.
+    await getPlayerSight(p);
+    expect(findCalls.some(({ entity, where, one }) => one && entity === User && where.userid === 1)).toBe(true);
   });
 
   test("given an already-loaded user with no alliance, drops only their own cache", async () => {
@@ -423,16 +432,18 @@ describe("invalidateSight", () => {
     expect(await redis.get(playerSightKey(1))).toBeNull();
   });
 
-  test("given a bare userid, reads their alliance off Postgres and drops both caches", async () => {
+  test("given a bare userid, reads their alliance off Postgres, drops their own cache and marks them in the union", async () => {
     const p = user(1, { alliance_id: 9 });
     tables.set(User, [{ userid: 1, alliance_id: 9 }]);
     tables.set(Save, []);
 
     await getPlayerSight(p);
     await invalidateSight(1);
+    findCalls.length = 0;
 
     expect(await redis.get(playerSightKey(1))).toBeNull();
-    expect(await redis.get(allianceSightKey(9))).toBeNull();
+    await getPlayerSight(p);
+    expect(findCalls.some(({ entity, where }) => entity === Save && where.type === BaseType.MAIN && where.userid === 1)).toBe(true);
   });
 
   test("given a bare userid with no User row (already gone), still drops their own cache", async () => {
@@ -454,9 +465,11 @@ describe("invalidateSightIfFlingerChanged", () => {
 
     await getPlayerSight(p);
     await invalidateSightIfFlingerChanged(p, 3, 3);
+    findCalls.length = 0;
+    await getPlayerSight(p);
 
     expect(await redis.get(playerSightKey(1))).not.toBeNull();
-    expect(await redis.get(allianceSightKey(9))).not.toBeNull();
+    expect(findCalls).toEqual([]);
   });
 
   test("a no-op when both are undefined (an outpost whose level was never read)", async () => {
@@ -469,7 +482,7 @@ describe("invalidateSightIfFlingerChanged", () => {
     expect(await redis.get(playerSightKey(1))).not.toBeNull();
   });
 
-  test("invalidates the player's own cache and their alliance's when the level moved", async () => {
+  test("invalidates the player's own cache and has the union read them again when the level moved", async () => {
     const p = user(1, { alliance_id: 9 });
     tables.set(User, [{ userid: 1, alliance_id: 9 }]);
     tables.set(Save, []);
@@ -478,7 +491,9 @@ describe("invalidateSightIfFlingerChanged", () => {
     await invalidateSightIfFlingerChanged(p, 3, 4);
 
     expect(await redis.get(playerSightKey(1))).toBeNull();
-    expect(await redis.get(allianceSightKey(9))).toBeNull();
+    findCalls.length = 0;
+    await getPlayerSight(p);
+    expect(findCalls.some(({ entity, where, one }) => one && entity === User && where.userid === 1)).toBe(true);
   });
 });
 
@@ -513,227 +528,178 @@ describe("getPlayerSight: alliance extra reach (Conquest's full Teratorn)", () =
   });
 });
 
-describe("the alliance union's long life (map-lag fix, 25 Nov 2026)", () => {
-  const nowSeconds = () => Math.floor(Date.now() / 1000);
-  const allianceOf = (mate: Row) => {
+
+describe("the alliance union, kept up to date in memory (server lag fix, 15 Dec 2026)", () => {
+  const NOW = 1_800_000_000;
+  const member = (userid: number) => user(userid, { alliance_id: 9 });
+  const allianceReads = () => findCalls.filter(({ entity, where }) => entity === User && where.alliance_id === 9).length;
+  const flingerReads = () => findCalls.filter(({ entity, where }) => entity === Save && "baseid" in where);
+  // Each yard once: a row with no `flingerdata` is read a second time for its buildings (`flingerClocksNow`).
+  const askedBaseids = () => [...new Set(flingerReads().flatMap(({ where }) => (where.baseid as { $in: string[] }).$in))];
+  /** Two members: 1 (the looker, no rows) and 2 with a main yard and two outposts. */
+  const twoMembers = () => {
     tables.set(User, [
       { userid: 1, alliance_id: 9 },
       { userid: 2, alliance_id: 9 },
     ]);
-    tables.set(Save, [mate]);
-  };
-
-  test("lives for the long TTL while no member's Flinger is about to change, the own half still 30 s", async () => {
-    allianceOf(mainSaveRow(2, { baseid: "home-2" }));
-
-    await getPlayerSight(user(1, { alliance_id: 9 }));
-
-    expect(ALLIANCE_SIGHT_CACHE_TTL_SECONDS).toBeGreaterThan(SIGHT_CACHE_TTL_SECONDS);
-    expect(await redis.ttl(allianceSightKey(9))).toBe(ALLIANCE_SIGHT_CACHE_TTL_SECONDS);
-    expect(await redis.ttl(playerSightKey(1))).toBe(SIGHT_CACHE_TTL_SECONDS);
-  });
-
-  test("runs out when a member's Flinger upgrade finishes on its clock, which no write announces", async () => {
-    // Saved 10 s ago with 130 s left: done 120 s from now.
-    allianceOf(
-      mainSaveRow(2, {
-        baseid: "home-2",
-        savetime: nowSeconds() - 10,
-        buildingdata: { "9": { id: 9, t: 5, l: 2, X: 0, Y: 0, cU: 130, cL: 32_400 } },
-        buildinghealthdata: {},
-      }),
-    );
-
-    await getPlayerSight(user(1, { alliance_id: 9 }));
-
-    const ttl = await redis.ttl(allianceSightKey(9));
-    expect(ttl).toBeGreaterThanOrEqual(119);
-    expect(ttl).toBeLessThanOrEqual(121);
-  });
-
-  test("three cancelled attempts return own sight only", async () => {
-    allianceOf(mainSaveRow(2, { baseid: "home-2" }));
-    const find = em.find;
-    let loads = 0;
-    // A mate takes an outpost during every attempt.
-    em.find = async (entity: unknown, where: Row) => {
-      if (entity === User) { loads++; await invalidateAllianceSight(9); }
-      return find(entity, where);
-    };
-    try {
-      const result = await getPlayerSight(user(1, { alliance_id: 9 }));
-      expect(result.sources.filter((source) => source.kind === "ally")).toEqual([]);
-      expect(loads).toBe(3);
-    } finally {
-      em.find = find;
-    }
-
-    expect(await redis.get(allianceSightKey(9))).toBeNull();
-  });
-
-  test("invalidateAllianceSight drops a running rebuild's mark with the union", async () => {
-    await redis.set(allianceSightBuildKey(9), "a rebuild", "EX", 60);
-    await invalidateAllianceSight(9);
-
-    expect(await redis.get(allianceSightBuildKey(9))).toBeNull();
-  });
-});
-
-describe("the alliance union's rebuild lock (live map stage 2, 26 Nov 2026)", () => {
-  const nowSeconds = () => Math.floor(Date.now() / 1000);
-  /** Alliance 9: players 1 and 2, player 2's yard at (102, 102). */
-  const alliance = (mate: Row = mainSaveRow(2, { baseid: "home-2" })) => {
-    tables.set(User, [
-      { userid: 1, alliance_id: 9 },
-      { userid: 2, alliance_id: 9 },
+    tables.set(Save, [
+      mainSaveRow(2, { baseid: "home-2", outposts: [[300, 300, "out-a"], [310, 310, "out-b"]] }),
+      { baseid: "out-a", flinger: 2 },
+      { baseid: "out-b", flinger: 3 },
     ]);
-    tables.set(Save, [mate]);
   };
-  /** How many union rebuilds ran (each reads the members once). */
-  const rebuilds = () => findCalls.filter((call) => call.entity === User && call.where.alliance_id === 9).length;
-  /** Makes each union rebuild take `ms`, so readers overlap it. */
-  const slowRebuilds = (ms: number) => {
-    const find = em.find;
-    em.find = async (entity: unknown, where: Row) => {
-      if (entity === User && where.alliance_id === 9) await Bun.sleep(ms);
-      return find(entity, where);
-    };
-    return () => {
-      em.find = find;
-    };
-  };
+  const saveOf = (baseid: string) => tables.get(Save)!.find((row) => row.baseid === baseid)!;
+  const visibleAt = async (x: number, y: number) =>
+    (await getPlayerSightView(member(1))).zone(x, y, 0, 0, "flat").get(`${x},${y}`);
 
-  test("invalidation removes revoked old sight; concurrent readers share one rebuild", async () => {
-    alliance();
-    await getPlayerSight(user(1, { alliance_id: 9 }));
-    await redis.setex(allianceSightOldKey(9), 600, strings.get(allianceSightKey(9))!);
-    // A mate's yard moves: invalidation must revoke both copies.
-    tables.set(Save, [mainSaveRow(2, { baseid: "home-2", homebase: ["150", "150"] })]);
+  beforeEach(() => setSystemTime(new Date(NOW * 1000)));
+  afterEach(() => setSystemTime());
+
+  test("is read whole once; later looks read nothing for it", async () => {
+    twoMembers();
+    await getPlayerSight(member(1));
+    expect(allianceReads()).toBe(1);
+
+    findCalls.length = 0;
+    await getPlayerSight(member(1));
+    expect(findCalls.filter(({ entity }) => entity === Save || entity === User)).toEqual([]);
+  });
+
+  test("a member's write reads that member again, and only them", async () => {
+    twoMembers();
+    expect(await visibleAt(303, 300)).toBe(false); // out-a reaches 2
+    saveOf("out-a").flinger = 4;
+    await invalidateSight(2);
+    findCalls.length = 0;
+
+    expect(await visibleAt(303, 300)).toBe(true);
+    expect(allianceReads()).toBe(0);
+    expect(askedBaseids().sort()).toEqual(["home-2", "out-a", "out-b"]);
+  });
+
+  test("a Flinger write on one yard reads only that yard (and any new to the member)", async () => {
+    twoMembers();
+    expect(await visibleAt(303, 300)).toBe(false);
+    saveOf("out-a").flinger = 4;
+    await invalidateSightIfFlingerChanged(2, 2, 4, "out-a");
+    findCalls.length = 0;
+
+    expect(await visibleAt(303, 300)).toBe(true);
+    expect(askedBaseids()).toEqual(["out-a"]);
+  });
+
+  test("a takeover ('bases') reads only the yard new to the member", async () => {
+    twoMembers();
+    await getPlayerSight(member(1));
+    const home = tables.get(Save)!.find((row) => row.userid === 2)!;
+    home.outposts = [...(home.outposts as unknown[]), [320, 320, "out-c"]];
+    tables.get(Save)!.push({ baseid: "out-c", flinger: 1 });
+    await invalidateSight(2, "bases");
+    findCalls.length = 0;
+
+    expect(await visibleAt(321, 320)).toBe(true);
+    expect(askedBaseids()).toEqual(["out-c"]);
+  });
+
+  test("a lost base leaves the union, its cell and its circle both", async () => {
+    twoMembers();
+    expect(await visibleAt(311, 310)).toBe(true);
+    const home = tables.get(Save)!.find((row) => row.userid === 2)!;
+    home.outposts = [[300, 300, "out-a"]];
+    await invalidateSight(2, "bases");
+
+    expect(await visibleAt(310, 310)).toBe(false);
+    expect(await visibleAt(311, 310)).toBe(false);
+    expect(askedBaseids()).toEqual(expect.arrayContaining(["home-2", "out-a", "out-b"]));
+  });
+
+  test("a member leaving or joining is read at the next look after invalidateAllianceSight", async () => {
+    twoMembers();
+    expect(await visibleAt(300, 300)).toBe(true);
+
+    tables.get(User)![1]!.alliance_id = null;
     await invalidateAllianceSight(9);
-    findCalls = [];
+    expect(await visibleAt(300, 300)).toBe(false);
 
-    const restore = slowRebuilds(60);
-    try {
-      const readers = await Promise.all(
-        Array.from({ length: 5 }, (_, i) => getPlayerSight(user(10 + i, { alliance_id: 9 }))),
-      );
-      expect(rebuilds()).toBe(1);
-      // Every local waiter receives the new union; nobody sees the revoked yard.
-      const old = readers.filter((sight) => sight.revealed.some((cell) => cell.x === 102 && cell.y === 102));
-      expect(old.length).toBe(0);
-      for (const sight of readers) expect(sight.revealed).toContainEqual({ x: 150, y: 150 });
-    } finally {
-      restore();
-    }
-    // The new union is in place, and the lock is gone.
-    expect(JSON.parse(strings.get(allianceSightKey(9))!).revealed).toContainEqual({ x: 150, y: 150 });
-    expect(await redis.get(allianceSightLockKey(9))).toBeNull();
-  });
-
-  test("a cancelled build retries fresh state for all waiters with exactly two loads", async () => {
-    alliance();
-    const find = em.find;
-    let loads = 0;
-    em.find = async (entity: unknown, where: Row) => {
-      const rows = await find(entity, where);
-      if (entity === Save && where.type === BaseType.MAIN) {
-        loads++;
-        if (loads === 1) {
-          await Bun.sleep(30);
-          tables.set(Save, [mainSaveRow(2, { baseid: "home-2", homebase: ["150", "150"] })]);
-          await invalidateAllianceSight(9);
-        }
-      }
-      return rows;
-    };
-    try {
-      const readers = await Promise.all(Array.from({ length: 8 }, (_, i) =>
-        getPlayerSight(user(10 + i, { alliance_id: 9 }))));
-      expect(loads).toBe(2);
-      expect(rebuilds()).toBe(2);
-      for (const sight of readers) {
-        expect(sight.revealed).toContainEqual({ x: 150, y: 150 });
-        expect(sight.revealed).not.toContainEqual({ x: 102, y: 102 });
-      }
-    } finally { em.find = find; }
-  });
-
-  test("with no old copy, the other readers wait for the one rebuild instead of running their own", async () => {
-    alliance();
-    const restore = slowRebuilds(60);
-    try {
-      const readers = await Promise.all(Array.from({ length: 4 }, (_, i) => getPlayerSight(user(10 + i, { alliance_id: 9 }))));
-      expect(rebuilds()).toBe(1);
-      for (const sight of readers) expect(sight.revealed).toContainEqual({ x: 102, y: 102 });
-    } finally {
-      restore();
-    }
-  });
-
-  test("a later local reader never takes the old copy", async () => {
-    alliance();
-    await getPlayerSight(user(1, { alliance_id: 9 }));
-    tables.set(Save, [mainSaveRow(2, { baseid: "home-2", homebase: ["150", "150"] })]);
+    tables.get(User)![1]!.alliance_id = 9;
     await invalidateAllianceSight(9);
-    const restore = slowRebuilds(60);
-    try {
-      const [first, waiting] = await Promise.all([
-        getPlayerSight(user(10, { alliance_id: 9 })),
-        Bun.sleep(5).then(() => getPlayerSight(user(11, { alliance_id: 9 }))),
-      ]);
-      expect(first.revealed).toContainEqual({ x: 150, y: 150 });
-      expect(waiting.revealed).toContainEqual({ x: 150, y: 150 });
-      expect(waiting.revealed).not.toContainEqual({ x: 102, y: 102 });
-    } finally {
-      restore();
-    }
+    expect(await visibleAt(300, 300)).toBe(true);
   });
 
-  test("a lock left by a dead process does not stop the union for good", async () => {
-    alliance();
-    await redis.set(allianceSightLockKey(9), "someone else", "EX", 10);
-    const sight = await getPlayerSight(user(1, { alliance_id: 9 }));
-    // A foreign lock never permits a competing rebuild; return only own sight.
-    expect(sight.sources.filter((source) => source.kind === "ally")).toEqual([]);
-    expect(rebuilds()).toBe(0);
-    // Somebody else's lock is not released by this reader.
-    expect(await redis.get(allianceSightLockKey(9))).toBe("someone else");
-  });
-
-  test("a Flinger finishing seconds away no longer makes the union live for a second", async () => {
-    // Saved 10 s ago with 13 s left: done in 3 s.
-    alliance(
-      mainSaveRow(2, {
-        baseid: "home-2",
-        savetime: nowSeconds() - 10,
-        buildingdata: { "9": { id: 9, t: 5, l: 2, X: 0, Y: 0, cU: 13, cL: 32_400 } },
+  test("a Flinger finishing on its own clock counts from that second, with nothing written", async () => {
+    // Saved now with 120 s left on a level 1 -> 2 upgrade: outpost reach 1, then 2.
+    tables.set(User, [{ userid: 1, alliance_id: 9 }, { userid: 2, alliance_id: 9 }]);
+    tables.set(Save, [
+      mainSaveRow(2, { baseid: "home-2", outposts: [[300, 300, "out-a"]] }),
+      {
+        baseid: "out-a",
+        flinger: 1,
+        savetime: NOW,
+        buildingdata: { "9": { id: 9, t: 5, l: 1, X: 0, Y: 0, cU: 120, cL: 32_400 } },
         buildinghealthdata: {},
-      }),
-    );
-    await getPlayerSight(user(1, { alliance_id: 9 }));
-    expect(await redis.ttl(allianceSightKey(9))).toBe(ALLIANCE_SIGHT_MIN_TTL_SECONDS);
+      },
+    ]);
+    expect(await visibleAt(302, 300)).toBe(false);
+
+    setSystemTime(new Date((NOW + 119) * 1000));
+    findCalls.length = 0;
+    expect(await visibleAt(302, 300)).toBe(false);
+    expect(flingerReads()).toEqual([]);
+
+    setSystemTime(new Date((NOW + 120) * 1000));
+    expect(await visibleAt(302, 300)).toBe(true);
+    expect(askedBaseids()).toEqual(["out-a"]);
   });
 
-  test("a drop preserves mutual exclusion while cancelling publication", async () => {
-    await redis.set(allianceSightLockKey(9), "a rebuild", "EX", 10);
-    await invalidateAllianceSight(9);
-    expect(await redis.get(allianceSightLockKey(9))).toBe("a rebuild");
+  test("an offline tool dropping the generation key has the union read whole again", async () => {
+    twoMembers();
+    await getPlayerSight(member(1));
+    saveOf("out-a").flinger = 4;
+    await redis.del(allianceSightGenerationKey(9));
+    findCalls.length = 0;
+
+    expect(await visibleAt(303, 300)).toBe(true);
+    expect(allianceReads()).toBe(1);
   });
-});
 
+  test("a member's own sight read again heals a write that announced nothing", async () => {
+    tables.set(User, [{ userid: 1, alliance_id: 9 }]);
+    const own = member(1);
+    own.save!.baseid = "home-1";
+    own.save!.outposts = [[300, 300, "out-a"]];
+    tables.set(Save, [{ ...own.save, userid: 1 } as Row, { baseid: "out-a", flinger: 2 }]);
+    expect(await visibleAt(303, 300)).toBe(false);
 
-test("a cancelled or expired builder cannot publish or release a replacement lock", async () => {
-  tables.set(User, [{ userid: 2, alliance_id: 9 }]);
-  tables.set(Save, [mainSaveRow(2, { baseid: "home-2" })]);
-  const find = em.find;
-  em.find = async (entity: unknown, where: Row) => {
-    if (entity === User) await redis.set(allianceSightLockKey(9), "replacement", "EX", 10);
-    return find(entity, where);
-  };
-  try {
-    const result = await getPlayerSight(user(1, { alliance_id: 9 }));
-    expect(result.sources.filter((source) => source.kind === "ally")).toEqual([]);
-    expect(await redis.get(allianceSightKey(9))).toBeNull();
-    expect(await redis.get(allianceSightLockKey(9))).toBe("replacement");
-  } finally { em.find = find; }
+    saveOf("out-a").flinger = 4; // no invalidation
+    await invalidatePlayerSight(1); // as the own half's 30 seconds running out would
+    const view = await getPlayerSightView(own);
+    expect(view.zone(303, 300, 0, 0, "flat").get("303,300")).toBe(true);
+  });
+
+  test("sv: a write that changes nothing keeps it, one that changes a circle moves it, a restart keeps it", async () => {
+    twoMembers();
+    const first = (await getPlayerSightView(member(1))).sv;
+
+    await invalidateSight(2);
+    expect((await getPlayerSightView(member(1))).sv).toBe(first);
+
+    saveOf("out-a").flinger = 4;
+    await invalidateSight(2);
+    const moved = (await getPlayerSightView(member(1))).sv;
+    expect(moved).not.toBe(first);
+
+    resetAllianceSights(); // a server restart
+    expect((await getPlayerSightView(member(1))).sv).toBe(moved);
+  });
+
+  test("the /sight lists and the zone answer agree with the shared rule cell by cell", async () => {
+    twoMembers();
+    const sight = await getPlayerSight(member(1));
+    const zone = sight.zone(290, 290, 30, 30, "flat");
+    const { isVisible } = await import("../../../game-rules/maproom/sight.js");
+    for (const [key, seen] of zone) {
+      const [x, y] = key.split(",").map(Number);
+      expect(seen).toBe(isVisible({ x: x!, y: y! }, sight.sources, sight.revealed, "flat"));
+    }
+  });
 });

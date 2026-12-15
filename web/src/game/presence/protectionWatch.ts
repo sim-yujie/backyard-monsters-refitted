@@ -107,6 +107,11 @@ export interface ProtectionWatchOptions {
   readonly onLapse?: (lapsed: boolean) => void;
   /** Who is signed in; a new account starts the clock again. */
   readonly account?: () => string | null;
+  /**
+   * Which sign-in this is (`authGeneration`): it moves on with every sign-in,
+   * which starts a stopped watch again ({@link ProtectionWatch.stop}).
+   */
+  readonly signIn?: () => number;
   /** Milliseconds; `Date.now` by default. */
   readonly now?: () => number;
 }
@@ -118,6 +123,7 @@ export class ProtectionWatch {
   private readonly onLapse: ((lapsed: boolean) => void) | undefined;
   private readonly sendStay: (plan?: string) => Promise<ProtectionAnswer>;
   private readonly account: () => string | null;
+  private readonly signIn: () => number;
   private readonly now: () => number;
   /** The server's clock minus the browser's, milliseconds. */
   private offsetMs = 0;
@@ -129,7 +135,8 @@ export class ProtectionWatch {
   private suppressed = false;
   /** When the prompt may show again after the idle countdown, a browser-clock time. */
   private resumeAt = 0;
-  private stopped = false;
+  /** The sign-in the watch was stopped in, or null: a later sign-in starts it again. */
+  private stoppedIn: number | null = null;
   /** An {@link active} tap is on its way. */
   private activeBusy = false;
   /** No {@link active} tap before this, a browser-clock time: the last one failed. */
@@ -153,6 +160,7 @@ export class ProtectionWatch {
     this.onLapse = options.onLapse;
     this.sendStay = options.stay;
     this.account = options.account ?? (() => null);
+    this.signIn = options.signIn ?? (() => 0);
     this.now = options.now ?? Date.now;
     document.addEventListener("visibilitychange", this.onVisibility);
   }
@@ -189,7 +197,11 @@ export class ProtectionWatch {
   /** Holds the watch for one game screen; the returned function gives it back. */
   hold(): () => void {
     this.holders += 1;
-    if (this.holders === 1) this.schedule();
+    if (this.holders === 1) {
+      // Back after a stop and a new sign-in: hear the tab coming back again (adding it twice adds it once).
+      if (!this.stopped) document.addEventListener("visibilitychange", this.onVisibility);
+      this.schedule();
+    }
     let released = false;
     return () => {
       if (released) return;
@@ -252,11 +264,20 @@ export class ProtectionWatch {
       });
   }
 
-  /** For good: the idle disconnect. */
+  /**
+   * Until the next sign-in: the idle disconnect and Daydream (which only a
+   * reload leaves), and every sign-out inside the page. Signing in again in
+   * the same page starts the watch again (15 Dec 2026, as the picture check's
+   * `BotCheckWatch.stop`).
+   */
   stop(): void {
-    this.stopped = true;
+    this.stoppedIn = this.signIn();
     this.schedule();
     document.removeEventListener("visibilitychange", this.onVisibility);
+  }
+
+  private get stopped(): boolean {
+    return this.stoppedIn !== null && this.stoppedIn === this.signIn();
   }
 
   /** When the prompt is due, a browser-clock time; null while nothing is known. */

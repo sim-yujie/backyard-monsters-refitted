@@ -3,7 +3,7 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { isAdminUser } from "../../config/AdminConfig.js";
 import { logger } from "../../utils/logger.js";
 import { BOT_BAN_REASON, moderate, type ModerationEffects } from "../admin/moderation.js";
-import type { BotCheckLogRow } from "../user/botCheckLog.js";
+import { BOT_CHECK_LOG_MAX, type BotCheckLogRow } from "../user/botCheckLog.js";
 import { MOUSE_CHECK } from "../watch/mouseCheck.js";
 import { checkTimes, failedChecks } from "./checkTimes.js";
 
@@ -66,6 +66,12 @@ export interface EvidenceRow {
   readonly summary: string;
   /** Newest first; only days the signal saw something. */
   readonly days: EvidenceDay[];
+  /**
+   * Set when some or all of the row's data could not be read (patch 11.8): what
+   * is missing, for the reviewer. Missing data is unknown, never a mark
+   * against the player.
+   */
+  readonly unavailable?: string;
 }
 
 export interface BanCandidate {
@@ -154,9 +160,15 @@ interface PlayRow {
 
 const byDayDesc = (a: EvidenceDay, b: EvidenceDay): number => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0);
 
-const row = (signal: SignalKey, label: string, days: EvidenceDay[], summary: (hot: number) => string): EvidenceRow => {
+const row = (
+  signal: SignalKey,
+  label: string,
+  days: EvidenceDay[],
+  summary: (hot: number) => string,
+  unavailable?: string,
+): EvidenceRow => {
   const sorted = [...days].sort(byDayDesc);
-  return { signal, label, summary: summary(sorted.filter((day) => day.hot).length), days: sorted };
+  return { signal, label, summary: summary(sorted.filter((day) => day.hot).length), days: sorted, ...(unavailable ? { unavailable } : {}) };
 };
 
 /**
@@ -218,20 +230,36 @@ export const evidenceFor = async (
   );
   const wanted = new Set(ids);
   let log: BotCheckLogRow[] = [];
+  /** False when the bot-check log could not be read: its signals are unknown, not clean. */
+  let logRead = true;
+  /** The log's first day when its row cap dropped rows inside the window; earlier days are unknown. */
+  let logFrom: string | null = null;
   try {
-    log = (await deps.botLog()).filter((entry) => wanted.has(entry.userid) && entry.at >= fromSec);
+    const all = await deps.botLog();
+    log = all.filter((entry) => wanted.has(entry.userid) && entry.at >= fromSec);
+    const oldest = all.reduce((min, entry) => Math.min(min, entry.at), Infinity);
+    if (all.length >= BOT_CHECK_LOG_MAX && oldest > fromSec) logFrom = dayOf(oldest * 1000);
   } catch (err) {
+    logRead = false;
     logger.warn(`Ban wave: bot-check log not read: ${err}`);
   }
+  const logGap = !logRead
+    ? "The bot-check log could not be read, so its part of this row is missing. Not counted against the player."
+    : logFrom
+      ? `The bot-check log keeps its newest ${fmt(BOT_CHECK_LOG_MAX)} rows: it covers ${logFrom} on; days before are unknown.`
+      : undefined;
 
   // Turnstile: only the days a candidate played long enough for a missing result to mean something.
   const turnstileAsk = new Map<string, number[]>();
   for (const p of play) if (p.hours >= TURNSTILE_PLAY_HOURS) turnstileAsk.set(p.day, [...(turnstileAsk.get(p.day) ?? []), p.userid]);
   const turnstile = new Map<string, Map<number, number>>();
+  /** Days whose Turnstile results could not be read: unknown, never "no result". */
+  const turnstileMissed = new Set<string>();
   for (const [day, users] of turnstileAsk) {
     try {
       turnstile.set(day, await deps.turnstile(day, users));
     } catch (err) {
+      turnstileMissed.add(day);
       logger.warn(`Ban wave: Turnstile day ${day} not read: ${err}`);
     }
   }
@@ -281,6 +309,7 @@ export const evidenceFor = async (
         hot
           ? `${plural(hot, "day")} with the robot-browser (webdriver) flag or requests from a script agent.`
           : "None in the days kept (webdriver flag, script agents).",
+      logGap,
     );
 
     const regularPer = new Map<string, number>();
@@ -301,6 +330,7 @@ export const evidenceFor = async (
         hot
           ? `${plural(hot, "day")} with runs of actions at steady gaps, or a picture check for it.`
           : "None in the days kept (runs of actions at steady gaps).",
+      logGap,
     );
 
     const long = row(
@@ -347,22 +377,43 @@ export const evidenceFor = async (
         hot: failed > 0 || (c?.medianSecs !== null && c?.medianSecs !== undefined && c.medianSecs <= FAST_SOLVE_SECS),
       });
     }
-    const pictures = row("pictureChecks", "Picture checks", checkDays, (hot) =>
-      checkDays.length === 0
-        ? "No picture check in the days kept."
-        : `${plural(checkDays.length, "day")} with checks; ${plural(hot, "day")} solved in ${FAST_SOLVE_SECS} s or less (median) or failed.`,
+    const pictures = row(
+      "pictureChecks",
+      "Picture checks",
+      checkDays,
+      (hot) =>
+        !logRead
+          ? "Unavailable: the picture-check log could not be read."
+          : checkDays.length === 0
+            ? logFrom
+              ? `No picture check since ${logFrom}.`
+              : "No picture check in the days kept."
+            : `${plural(checkDays.length, "day")} with checks; ${plural(hot, "day")} solved in ${FAST_SOLVE_SECS} s or less (median) or failed.`,
+      logGap,
     );
 
+    const turnstileAsked = myPlay.filter((p) => p.hours >= TURNSTILE_PLAY_HOURS);
+    const turnstileUnread = turnstileAsked.filter((p) => turnstileMissed.has(p.day));
     const noTurnstile = row(
       "noTurnstile",
       "No Turnstile result",
-      myPlay
-        .filter((p) => p.hours >= TURNSTILE_PLAY_HOURS && turnstile.get(p.day)?.has(userid) === false)
-        .map((p) => ({ day: p.day, value: `${p.hours} h play, no result`, hot: true })),
+      [
+        ...turnstileAsked
+          .filter((p) => turnstile.get(p.day)?.has(userid) === false)
+          .map((p) => ({ day: p.day, value: `${p.hours} h play, no result`, hot: true })),
+        ...turnstileUnread.map((p) => ({ day: p.day, value: `${p.hours} h play, unavailable`, hot: false })),
+      ],
       (hot) =>
-        hot
-          ? `${plural(hot, "day")} with ${TURNSTILE_PLAY_HOURS}+ hours of play and no Cloudflare check sent at all.`
-          : "Every day with 2+ hours of play sent Cloudflare checks.",
+        turnstileUnread.length > 0 && turnstileUnread.length === turnstileAsked.length
+          ? "Unavailable: the Turnstile results could not be read."
+          : hot
+            ? `${plural(hot, "day")} with ${TURNSTILE_PLAY_HOURS}+ hours of play and no Cloudflare check sent at all.`
+            : turnstileUnread.length
+              ? `Every day read with 2+ hours of play sent Cloudflare checks.`
+              : "Every day with 2+ hours of play sent Cloudflare checks.",
+      turnstileUnread.length
+        ? `Turnstile results could not be read for ${plural(turnstileUnread.length, "day")}: those days are unknown. Not counted against the player.`
+        : undefined,
     );
 
     const f = factsOf.get(userid);

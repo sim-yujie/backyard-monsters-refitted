@@ -417,7 +417,7 @@ export const baseLoad: KoaController = async (ctx) => {
     const { invalidateSightIfFlingerChanged } = await import(
       "../../../services/maproom/sight/sightService.js"
     );
-    await invalidateSightIfFlingerChanged(user, flingerBefore, baseSave.flinger);
+    await invalidateSightIfFlingerChanged(user, flingerBefore, baseSave.flinger, baseSave.baseid);
   }
 
   // An attack load is committed by now (`baseModeAttack`):

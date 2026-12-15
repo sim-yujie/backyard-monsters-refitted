@@ -146,11 +146,23 @@ export const addAllianceMember = async (
   user.alliance_joined_at = now;
 
   if (shoutType) await emitShout({ allianceId: id, author: user, type: shoutType, body: "", em });
+  // The sight is told by the caller once its transaction commits (`announceAllianceJoin`).
+};
 
-  // A Map Room 2 fog of war sight cached before this join is missing the
-  // alliance's shared sight, and the alliance's own cache is missing this
-  // member's (issue #329, `docs/design/fog-of-war.md` §9).
-  await Promise.all([invalidatePlayerSight(user.userid), invalidateAllianceSight(id)]);
+/**
+ * Tells the Map Room 2 fog of war that a join has committed: a sight cached
+ * before it is missing the alliance's shared sight, and the alliance's union
+ * is missing this member's (issue #329, `docs/design/fog-of-war.md` §9).
+ * Call it after the transaction that ran {@link addAllianceMember} commits,
+ * never inside it: a look between the announcement and the commit would read
+ * the member list without them and use the announcement up. (The database
+ * also sends a notice at the commit, `sightNotices.ts`; this one is at once.)
+ *
+ * @param userid - The player who joined.
+ * @param allianceId - The alliance they joined.
+ */
+export const announceAllianceJoin = async (userid: number, allianceId: number): Promise<void> => {
+  await Promise.all([invalidatePlayerSight(userid), invalidateAllianceSight(allianceId)]);
 };
 
 /**
