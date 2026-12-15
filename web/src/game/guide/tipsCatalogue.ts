@@ -136,6 +136,12 @@ export const TIPS: Readonly<Partial<Record<GuideScreen, readonly Tip[]>>> = {
       target: { selector: ".housing-juice" },
     },
   ],
+  [GuideScreen.MONSTERS_BUNKER]: [
+    {
+      text: "Monsters you put in a bunker never go back to {Housing}. Taking them out destroys them.",
+      target: { selector: ".housing-bunkers" },
+    },
+  ],
   [GuideScreen.MONSTERS_TRAIN]: [
     {
       text: "The {Monster Academy} trains a monster type to a higher level: more health, more damage.",
@@ -191,6 +197,12 @@ export const TIPS: Readonly<Partial<Record<GuideScreen, readonly Tip[]>>> = {
   ],
   [GuideScreen.CHAMPION]: [
     { text: "Feed your champion every day to keep it growing.", target: TutTarget.CHAMPION_FEED },
+  ],
+  [GuideScreen.MONSTERS_FREEZE]: [
+    {
+      text: "Frozen champions keep their level and do not get hungry. Thaw one to bring it back to the cage.",
+      target: { selector: ".champion-tab__chamber" },
+    },
   ],
   [GuideScreen.GOALS]: [
     {

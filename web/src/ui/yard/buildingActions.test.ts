@@ -366,7 +366,7 @@ describe("panelModel: which blocks each building gets", () => {
     expect(model.maxed).toBe(true);
   });
 
-  it("each monster building opens its tab of the Monsters screen (D4)", () => {
+  it("a monster building opens no door from its card: its click opens its own window (owner, 15 Dec 2026)", () => {
     const context = contextOf({
       buildings: [
         HALL(6),
@@ -376,14 +376,13 @@ describe("panelModel: which blocks each building gets", () => {
         building(5, 15, 1),
         building(6, 26, 1),
         building(7, 116, 1),
+        building(8, 9, 1),
+        building(9, 22, 1),
+        building(10, 114, 1),
+        building(11, 119, 1),
       ],
     });
-    const tabs = [2, 3, 4, 5, 6, 7].map((id) => {
-      const model = panelModel(pick(context, id), context);
-      expect(model.open).toBe("monsters");
-      return model.monstersTab;
-    });
-    expect(tabs).toEqual(["unlock", "hatch", "hatch", "housing", "train", "lab"]);
+    for (const id of [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) expect(panelModel(pick(context, id), context).open).toBeNull();
   });
 
   it("a monster building still on its first build opens no working window (#281)", () => {
@@ -403,26 +402,6 @@ describe("panelModel: which blocks each building gets", () => {
       // The job (its construction info) is offered instead.
       expect(model.job?.kind).toBe("build");
     }
-  });
-
-  it("a built Juicer, Bunker, Champion Cage or Chamber opens its Monsters tab; one still being built does not (owner, 12 Nov 2026)", () => {
-    for (const [type, tab] of [
-      [9, "housing"],
-      [22, "housing"],
-      [114, "champion"],
-      [119, "champion"],
-    ] as const) {
-      const context = contextOf({
-        buildings: [HALL(6), building(2, type, 1), building(3, type, 0, { cB: 600 })],
-      });
-      expect(panelModel(pick(context, 2), context)).toMatchObject({ open: "monsters", monstersTab: tab });
-      expect(panelModel(pick(context, 3), context).open).toBeNull();
-    }
-  });
-
-  it("no other building names a Monsters tab", () => {
-    const context = contextOf({ buildings: [HALL(6), building(2, 20, 4), building(3, 11, 1)] });
-    for (const id of [2, 3]) expect(panelModel(pick(context, id), context).monstersTab).toBeNull();
   });
 
   it("a decoration offers nothing", () => {

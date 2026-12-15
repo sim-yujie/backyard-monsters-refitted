@@ -221,7 +221,7 @@ describe("YardDock on a phone", () => {
     const folded = [...own.element.querySelectorAll<HTMLElement>(".yard-menu__grid > [data-dock]")].map(
       (element) => element.dataset["dock"],
     );
-    expect(folded).toEqual(expect.arrayContaining(["map", "layout", "monsters"]));
+    expect(folded).toEqual(expect.arrayContaining(["map", "layout"]));
     expect(own.element.querySelector(".yard-dock__right > .yard-dock__button--build")).not.toBeNull();
     expect(own.element.querySelector<HTMLElement>(".yard-dock__button--menu")?.hidden).toBe(false);
 

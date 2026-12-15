@@ -1,35 +1,163 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { YardUiBinding } from "@/game/yard/YardStore";
-import { buildingWindowLook, jobTabFor } from "./BuildingWindow";
-import { MonsterBuilding, MonstersTabId } from "./monstersTab";
+import type { YardBuilding } from "@/game/yard/yardModel";
+import { BuildingWindow, jobTabFor } from "./BuildingWindow";
+import { MonsterBuilding, MonstersTabId, type MonstersTab, type MonstersTabDefinition } from "./monstersTab";
+import { jobFor } from "./tabs";
 
-const binding = (kind: "main" | "outpost" | "inferno"): YardUiBinding =>
-  ({ store: { kind } }) as unknown as YardUiBinding;
+const binding = (kind: "main" | "outpost" | "inferno", buildings: YardBuilding[] = []): YardUiBinding =>
+  ({
+    store: { kind, yard: { buildings }, subscribe: () => () => undefined },
+    scene: { selectBuilding: () => undefined },
+    notices: {},
+  }) as unknown as YardUiBinding;
 
-describe("A monster building's own window (prototype ?mpanel=)", () => {
-  afterEach(() => window.history.replaceState(null, "", "/"));
+const building = (id: number, type: number, name: string, level = 2): YardBuilding =>
+  ({ id, type, name, level }) as unknown as YardBuilding;
 
-  it("is off without the switch, and only a, b or c turn it on", () => {
-    expect(buildingWindowLook()).toBeNull();
-    for (const look of ["a", "b", "c"] as const) {
-      window.history.replaceState(null, "", `/?mpanel=${look}`);
-      expect(buildingWindowLook()).toBe(look);
+describe("A monster building's job (owner, 15 Dec 2026)", () => {
+  it("gives every monster building of the main yard its own job; nothing is left out", () => {
+    const jobs = [
+      [MonsterBuilding.LOCKER, MonstersTabId.UNLOCK, "Unlock"],
+      [MonsterBuilding.HATCHERY, MonstersTabId.HATCH, "Hatch"],
+      [MonsterBuilding.HCC, MonstersTabId.HATCH, "Hatch"],
+      [MonsterBuilding.HOUSING, MonstersTabId.HOUSING, "Housing"],
+      [MonsterBuilding.JUICER, MonstersTabId.JUICE, "Juice"],
+      [MonsterBuilding.BUNKER, MonstersTabId.BUNKER, "Bunker"],
+      [MonsterBuilding.ACADEMY, MonstersTabId.TRAIN, "Train"],
+      [MonsterBuilding.LAB, MonstersTabId.LAB, "Lab"],
+      [MonsterBuilding.CHAMPION_CAGE, MonstersTabId.CHAMPION, "Champion"],
+      [MonsterBuilding.CHAMPION_CHAMBER, MonstersTabId.FREEZE, "Freeze"],
+    ] as const;
+    for (const [type, id, label] of jobs) {
+      const job = jobTabFor(binding("main"), type);
+      expect([job?.id, job?.label], String(type)).toEqual([id, label]);
     }
-    window.history.replaceState(null, "", "/?mpanel=z");
-    expect(buildingWindowLook()).toBeNull();
-  });
-
-  it("gives the Locker Unlock and the Hatchery and HCC Hatch; other buildings none yet", () => {
-    expect(jobTabFor(binding("main"), MonsterBuilding.LOCKER)?.id).toBe(MonstersTabId.UNLOCK);
-    expect(jobTabFor(binding("main"), MonsterBuilding.HATCHERY)?.id).toBe(MonstersTabId.HATCH);
-    expect(jobTabFor(binding("main"), MonsterBuilding.HCC)?.id).toBe(MonstersTabId.HATCH);
-    expect(jobTabFor(binding("main"), MonsterBuilding.HOUSING)).toBeNull();
+    // Not a monster building: no window, its panel as before.
     expect(jobTabFor(binding("main"), 14)).toBeNull();
+    expect(jobTabFor(binding("main"), MonsterBuilding.HOUSING_BUNKER)).toBeNull();
   });
 
-  it("keeps to the yard's own tabs: an outpost has no Locker tab", () => {
-    expect(jobTabFor(binding("outpost"), MonsterBuilding.LOCKER)).toBeNull();
-    expect(jobTabFor(binding("outpost"), MonsterBuilding.HATCHERY)?.id).toBe(MonstersTabId.HATCH);
+  it("keeps to what an outpost can build: Hatch, Housing, Juice and Bunker", () => {
+    expect(jobFor("outpost", MonsterBuilding.LOCKER)).toBeNull();
+    expect(jobFor("outpost", MonsterBuilding.ACADEMY)).toBeNull();
+    expect(jobFor("outpost", MonsterBuilding.CHAMPION_CAGE)).toBeNull();
+    expect(jobFor("outpost", MonsterBuilding.HATCHERY)?.id).toBe(MonstersTabId.HATCH);
+    expect(jobFor("outpost", MonsterBuilding.HCC)?.id).toBe(MonstersTabId.HATCH);
+    expect(jobFor("outpost", MonsterBuilding.HOUSING)?.id).toBe(MonstersTabId.HOUSING);
+    expect(jobFor("outpost", MonsterBuilding.JUICER)?.id).toBe(MonstersTabId.JUICE);
+    expect(jobFor("outpost", MonsterBuilding.BUNKER)?.id).toBe(MonstersTabId.BUNKER);
+  });
+
+  it("names the Inferno's in its own words: its Compound's job is Compound", () => {
+    expect(jobFor("inferno", MonsterBuilding.HOUSING_BUNKER)?.label).toBe("Compound");
+    expect(jobFor("inferno", MonsterBuilding.HOUSING)).toBeNull();
+    expect(jobFor("inferno", MonsterBuilding.LOCKER)?.id).toBe(MonstersTabId.UNLOCK);
+    expect(jobFor("inferno", MonsterBuilding.ACADEMY)?.id).toBe(MonstersTabId.TRAIN);
+    expect(jobFor("inferno", MonsterBuilding.LAB)?.id).toBe(MonstersTabId.LAB);
+    expect(jobFor("inferno", MonsterBuilding.JUICER)?.id).toBe(MonstersTabId.JUICE);
+    expect(jobFor("inferno", MonsterBuilding.CHAMPION_CAGE)).toBeNull();
+    expect(jobFor("inferno", MonsterBuilding.BUNKER)).toBeNull();
+  });
+});
+
+describe("BuildingWindow: one window, the job first and Upgrade second", () => {
+  afterEach(() => document.body.replaceChildren());
+
+  const fakeJob = (id: MonstersTabId, label: string) => {
+    const shown: unknown[] = [];
+    let openJob: ((id: MonstersTabId) => void) | null = null;
+    const definition: MonstersTabDefinition = {
+      id,
+      label,
+      buildings: [],
+      create: (context) => {
+        openJob = (next) => context.showTab(next);
+        const element = document.createElement("div");
+        element.className = "fake-job";
+        const tab: MonstersTab = {
+          element,
+          show: (focus) => shown.push(focus),
+          update: () => undefined,
+          tick: () => undefined,
+          destroy: () => undefined,
+        };
+        return tab;
+      },
+    };
+    return { definition, shown, ask: (next: MonstersTabId) => openJob?.(next) };
+  };
+
+  const setup = (buildings: YardBuilding[]) => {
+    const onClose = vi.fn();
+    const openJob = vi.fn();
+    const window = new BuildingWindow({ binding: binding("main", buildings), onClose, openJob }).mount(document.body);
+    return { window, onClose, openJob, element: window.element };
+  };
+  const title = (root: HTMLElement) => root.querySelector(".panel__title")!.textContent;
+  const plates = (root: HTMLElement) =>
+    [...root.querySelectorAll<HTMLButtonElement>(".building-window__tab")].map((one) => [
+      one.textContent,
+      one.getAttribute("aria-selected"),
+    ]);
+
+  it("opens on the job with the building's name and level, and Upgrade shows the building's card", () => {
+    const locker = building(81, MonsterBuilding.LOCKER, "Monster Locker", 4);
+    const { window, element } = setup([locker]);
+    const job = fakeJob(MonstersTabId.UNLOCK, "Unlock");
+    window.open(locker, job.definition, { monster: "C5" });
+    expect(element.hidden).toBe(false);
+    expect(title(element)).toBe("Monster Locker · Level 4");
+    expect(plates(element)).toEqual([
+      ["Unlock", "true"],
+      ["Upgrade", "false"],
+    ]);
+    expect(element.dataset["tab"]).toBe("unlock");
+    expect(job.shown.at(-1)).toEqual({ buildingId: 81, monster: "C5" });
+    window.upgradeSlot.append(Object.assign(document.createElement("div"), { className: "card" }));
+    element.querySelector<HTMLButtonElement>(".building-window__tab--upgrade")!.click();
+    expect(element.dataset["tab"]).toBe("upgrade");
+    expect(window.upgradeSlot.hidden).toBe(false);
+    expect(element.querySelector<HTMLElement>(".building-window__job")!.hidden).toBe(true);
+    expect(plates(element)).toEqual([
+      ["Unlock", "false"],
+      ["Upgrade", "true"],
+    ]);
+  });
+
+  it("numbers a hatchery when there are several, and stays on the one clicked (follow=clicked)", () => {
+    const one = building(587, MonsterBuilding.HATCHERY, "Hatchery", 3);
+    const two = building(591, MonsterBuilding.HATCHERY, "Hatchery", 2);
+    const { window, element } = setup([one, two]);
+    window.open(two, fakeJob(MonstersTabId.HATCH, "Hatch").definition);
+    expect(title(element)).toBe("Hatchery 2 · Level 2");
+    // Another hatchery redrawn (picked on the Hatch tab) leaves the title alone.
+    window.refresh({ ...one, level: 4 } as YardBuilding);
+    expect(title(element)).toBe("Hatchery 2 · Level 2");
+    // Its own level gained: the title follows.
+    window.refresh({ ...two, level: 3 } as YardBuilding);
+    expect(title(element)).toBe("Hatchery 2 · Level 3");
+    expect(window.buildingId).toBe(591);
+  });
+
+  it("sends a tab's link to another job to the scene, and closes on the X or Escape", () => {
+    const juicer = building(596, MonsterBuilding.JUICER, "Monster Juicer", 1);
+    const { window, element, openJob, onClose } = setup([juicer]);
+    const job = fakeJob(MonstersTabId.HOUSING, "Housing");
+    window.open(juicer, job.definition);
+    job.ask(MonstersTabId.JUICE);
+    expect(openJob).toHaveBeenCalledWith(MonstersTabId.JUICE, undefined);
+    element.querySelector<HTMLButtonElement>(".monsters-screen__close")!.click();
+    expect(element.hidden).toBe(true);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    window.open(juicer, job.definition);
+    element.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(element.hidden).toBe(true);
+    expect(onClose).toHaveBeenCalledTimes(2);
+    // A quiet close (the scene moving on) does not call back.
+    window.open(juicer, job.definition);
+    window.close(true);
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 });

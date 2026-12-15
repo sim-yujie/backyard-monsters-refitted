@@ -33,7 +33,6 @@ import {
   surfaceInfernoStanding,
   UNDER_HALL_REQUIREMENT,
 } from "@/game/yard/surfaceInferno";
-import { monstersTabFor, type MonstersTabId } from "@/ui/monsters/monstersTab";
 import { availableAgainText, outpostCountOf, randomMoveWait } from "@/game/maproom/randomMove";
 
 /**
@@ -247,14 +246,13 @@ export interface CancelOffer {
 
 /**
  * Which door a building opens: the world map, the layout planner, the
- * Monsters screen (the monster buildings, and since 12 Nov 2026 the Juicer,
- * the Monster Bunker and the Champion Cage and Chamber too), the Baiter's
- * test window, the Shop (the General Store, §8.2), or the Siege screen.
+ * Baiter's test window, the Shop (the General Store, §8.2), or the Siege
+ * screen. The monster buildings open their own windows on a click
+ * (`ui/monsters/BuildingWindow.ts`, owner 15 Dec 2026), with no door here.
  */
 export type OpenTarget =
   | "map"
   | "planner"
-  | "monsters"
   | "baiter"
   | "shop"
   /** The alliance window: a built Observatory (beta 7). */
@@ -270,13 +268,6 @@ export interface PanelModel {
   readonly maxed: boolean;
   readonly job: JobOffer | null;
   readonly open: OpenTarget | null;
-  /**
-   * With `open: "monsters"`, the tab the building opens (§4.1, D4): Monster
-   * Locker → Unlock, Hatchery and HCC → Hatch, Housing, Juicer and Monster
-   * Bunker → Housing, Academy → Train, Lab → Lab, Champion Cage and Chamber →
-   * Champion. Null otherwise.
-   */
-  readonly monstersTab: MonstersTabId | null;
   /** Why an Open button cannot be pressed (the Map Room below Town Hall 6). */
   readonly openBlocked: string | null;
   /** A walls-and-traps pointer to where they are upgraded instead. */
@@ -615,15 +606,12 @@ export const jobOffer = (building: YardBuilding, context: PanelContext): JobOffe
 /** Everything the own-yard panel shows for a building. */
 export const panelModel = (building: YardBuilding, context: PanelContext): PanelModel => {
   const upgrade = upgradeOffer(building, context);
-  const monstersTab = monstersTabFor(building.type);
   const open: OpenTarget | null =
     building.type === MAP_ROOM_TYPE
       ? "map"
       : building.type === YARD_PLANNER_TYPE
         ? "planner"
-        : monstersTab && building.level > 0
-          ? "monsters"
-          : building.type === BAITER_TYPE && building.level > 0 && context.yard.kind !== "outpost"
+        : building.type === BAITER_TYPE && building.level > 0 && context.yard.kind !== "outpost"
             ? "baiter"
             : building.type === GENERAL_STORE_TYPE && building.level > 0
               ? "shop"
@@ -637,7 +625,6 @@ export const panelModel = (building: YardBuilding, context: PanelContext): Panel
     maxed: upgrade?.gate?.reason === "maxLevel",
     job: jobOffer(building, context),
     open,
-    monstersTab,
     openBlocked:
       open === "map"
         ? mapBlocked(building, context)

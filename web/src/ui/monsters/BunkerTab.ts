@@ -67,6 +67,8 @@ export class BunkerTab implements MonstersTab {
     const bunkers = this.store.yard.buildings
       .filter((building) => building.type === MonsterBuilding.BUNKER && building.level > 0)
       .sort((a, b) => a.id - b.id);
+    const title = this.section.querySelector(".housing-section__title");
+    if (title) title.textContent = bunkers.length > 1 ? "Monster Bunkers" : "Monster Bunker";
     const chosen = bunkers.find((building) => building.id === this.choice) ?? bunkers[0] ?? null;
     if (this.bunker && this.bunker.bunkerId !== chosen?.id) {
       this.bunker.destroy();

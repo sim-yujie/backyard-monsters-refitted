@@ -6,13 +6,15 @@ import type { JuiceActions, JuiceReport } from "@/api/yardJuice";
 import { YardStore, type YardActionResult } from "@/game/yard/YardStore";
 import type { Notices } from "@/ui/maproom/Notices";
 import { spokenText } from "@/ui/resourceIcon";
+import { BunkerTab } from "./BunkerTab";
 import { HousingTab } from "./HousingTab";
+import { JuiceTab } from "./JuiceTab";
 
 /**
  * The Housing tab as a player meets it: the space over one block per Housing
  * and why one counts zero, the monsters waiting for room, the army as
- * pictures (the Housing panel's view, #170), the Juicer and the expansion.
- * The arithmetic is `housing.test.ts`'s and `housingPanel.test.ts`'s; this
+ * pictures (the Housing panel's view, #170) and the expansion; and the
+ * Juicer's and the Bunker's own tabs (owner, 15 Dec 2026). The arithmetic is `housing.test.ts`'s and `housingPanel.test.ts`'s; this
  * checks the drawing and the wiring.
  */
 
@@ -52,6 +54,7 @@ const setup = (
   load: Partial<BaseLoadResponse> = {},
   focus: { buildingId?: number } = {},
   juice?: JuiceActions,
+  kind: "housing" | "juice" | "bunker" = "housing",
 ) => {
   const api = { state: vi.fn(() => never<YardResponse<null>>()) } as unknown as YardApi;
   let now = T0;
@@ -64,13 +67,12 @@ const setup = (
   const showTab = vi.fn();
   const selectBuilding = vi.fn();
   const openMonsters = vi.fn();
-  const tab = new HousingTab(
-    {
-      binding: { store, scene: { selectBuilding, openMonsters }, notices: {} as Notices },
-      showTab,
-    },
-    juice,
-  );
+  const context = {
+    binding: { store, scene: { selectBuilding, openMonsters }, notices: {} as Notices },
+    showTab,
+  };
+  const tab =
+    kind === "juice" ? new JuiceTab(context, juice) : kind === "bunker" ? new BunkerTab(context) : new HousingTab(context);
   document.body.replaceChildren(tab.element);
   tab.show(focus);
   return {
@@ -270,7 +272,7 @@ describe("HousingTab: Housing Expansion", () => {
   });
 });
 
-describe("HousingTab: the Monster Juicer", () => {
+describe("JuiceTab: the Monster Juicer's own window (owner, 15 Dec 2026)", () => {
   const juicer = (extra: Partial<BuildingData> = {}): BuildingData => ({
     id: 9,
     t: 9,
@@ -289,26 +291,26 @@ describe("HousingTab: the Monster Juicer", () => {
     [...root.querySelectorAll(".housing-juice__note")].map((one) => one.textContent).join(" | ");
 
   it("says to build one when there is none, and why one cannot juice", () => {
-    expect(note(setup().element)).toBe("Build a Monster Juicer to turn monsters back into goo.");
-    expect(note(setup(withJuicer({ cU: 600 })).element)).toContain("being upgraded");
-    expect(note(setup(withJuicer({ cB: 600, l: 0 })).element)).toContain("still being built");
+    expect(note(setup({}, {}, undefined, "juice").element)).toBe("Build a Monster Juicer to turn monsters back into goo.");
+    expect(note(setup(withJuicer({ cU: 600 }), {}, undefined, "juice").element)).toContain("being upgraded");
+    expect(note(setup(withJuicer({ cB: 600, l: 0 }), {}, undefined, "juice").element)).toContain("still being built");
     // Level 2 Juicer: 32,000 health, so 16,000 is half and too damaged.
-    const damaged = setup(withJuicer({}, { buildinghealthdata: { "9": 16_000 } })).element;
+    const damaged = setup(withJuicer({}, { buildinghealthdata: { "9": 16_000 } }), {}, undefined, "juice").element;
     expect(note(damaged)).toContain("too damaged");
     expect(juiceRows(damaged)).toHaveLength(0);
   });
 
   it("says Inferno monsters housed in the main yard juice into Magma (HCC Inferno, 13 Dec 2026)", () => {
-    const { element } = setup(withJuicer({}, { monsters: { housed: { C15: 2, IC1: 4 } } }));
+    const { element } = setup(withJuicer({}, { monsters: { housed: { C15: 2, IC1: 4 } } }), {}, undefined, "juice");
     expect(note(element)).toContain(
       "Level 2 Juicer: each monster gives back 80% of its hatch cost in goo (Inferno monsters: Magma).",
     );
     // Without an Inferno monster housed, the line is as before.
-    expect(note(setup(withJuicer()).element)).toContain("hatch cost in goo. Juiced");
+    expect(note(setup(withJuicer(), {}, undefined, "juice").element)).toContain("hatch cost in goo. Juiced");
   });
 
   it("lists each housed type with a stepper and prices the selection at the Juicer's rate", () => {
-    const { element } = setup(withJuicer());
+    const { element } = setup(withJuicer(), {}, undefined, "juice");
     expect(note(element)).toContain("Level 2 Juicer: each monster gives back 80% of its hatch cost in goo.");
     const rows = juiceRows(element);
     expect(rows.map((row) => row.dataset["monster"])).toEqual(["C15", "C14"]);
@@ -331,7 +333,7 @@ describe("HousingTab: the Monster Juicer", () => {
   });
 
   it("Select all and Clear", () => {
-    const { element } = setup(withJuicer());
+    const { element } = setup(withJuicer(), {}, undefined, "juice");
     buttonNamed(element, "Select all")!.click();
     const go = element.querySelector<HTMLButtonElement>(".housing-juice__go")!;
     expect(spokenText(go)).toBe(`Juice 27 · Goo ${(2 * 96_000 + 25 * 56_000).toLocaleString("en-US")}`);
@@ -342,11 +344,7 @@ describe("HousingTab: the Monster Juicer", () => {
 
   it("confirms before juicing, states what the cap would swallow, and can back out", () => {
     const juice = vi.fn();
-    const { element } = setup(
-      withJuicer({}, { resources: { r1: 0, r2: 0, r3: 0, r4: 90_000 } }),
-      {},
-      { juice },
-    );
+    const { element } = setup(withJuicer({}, { resources: { r1: 0, r2: 0, r3: 0, r4: 90_000 } }), {}, { juice }, "juice");
     const rows = juiceRows(element);
     plus(rows[1]!).click();
     element.querySelector<HTMLButtonElement>(".housing-juice__go")!.click();
@@ -362,7 +360,7 @@ describe("HousingTab: the Monster Juicer", () => {
   });
 
   it("says what the goo cap would swallow", () => {
-    const { element, store } = setup(withJuicer({}, { resources: { r1: 0, r2: 0, r3: 0, r4: 90_000 } }));
+    const { element, store } = setup(withJuicer({}, { resources: { r1: 0, r2: 0, r3: 0, r4: 90_000 } }), {}, undefined, "juice");
     vi.spyOn(store, "caps", "get").mockReturnValue({ r1: 100_000, r2: 100_000, r3: 100_000, r4: 100_000 });
     plus(juiceRows(element)[1]!).click();
     element.querySelector<HTMLButtonElement>(".housing-juice__go")!.click();
@@ -377,7 +375,7 @@ describe("HousingTab: the Monster Juicer", () => {
   it("juices the selection on Yes and reports the goo", async () => {
     const report: JuiceReport = { juiced: { C14: 3 }, goo: 168_000, lost: 0, rate: 0.8 };
     const juice = vi.fn(() => Promise.resolve({ ok: true as const, report, completed: [] }));
-    const { element } = setup(withJuicer(), {}, { juice });
+    const { element } = setup(withJuicer(), {}, { juice }, "juice");
     const row = juiceRows(element)[1]!;
     const input = row.querySelector<HTMLInputElement>("input")!;
     input.value = "3";
@@ -399,7 +397,7 @@ describe("HousingTab: the Monster Juicer", () => {
         refusal: { reason: "damaged", message: "Your Monster Juicer is too damaged to work.", detail: {} },
       }),
     );
-    const { element } = setup(withJuicer(), {}, { juice });
+    const { element } = setup(withJuicer(), {}, { juice }, "juice");
     plus(juiceRows(element)[0]!).click();
     element.querySelector<HTMLButtonElement>(".housing-juice__go")!.click();
     buttonNamed(element, "Yes, juice")!.click();
@@ -411,7 +409,7 @@ describe("HousingTab: the Monster Juicer", () => {
   });
 });
 
-describe("Housing tab: the Monster Juicer's and Monster Bunkers' Open buttons land here (owner, 12 Nov 2026)", () => {
+describe("BunkerTab: the Monster Bunker's own window (owner, 15 Dec 2026)", () => {
   const bunker = (id: number, l = 1, extra: Partial<BuildingData> = {}): BuildingData => ({
     id,
     t: 22,
@@ -428,22 +426,20 @@ describe("Housing tab: the Monster Juicer's and Monster Bunkers' Open buttons la
   });
   const section = (root: HTMLElement) => root.querySelector<HTMLElement>(".housing-bunkers")!;
 
-  it("has no bunker section without a built bunker", () => {
-    const { element } = setup(withBuildings(bunker(7, 0, { cB: 600 })));
-    expect(section(element).hidden).toBe(true);
+  it("shows no controls for a bunker still on its first build", () => {
+    const { element } = setup(withBuildings(bunker(7, 0, { cB: 600 })), {}, undefined, "bunker");
     expect(element.querySelector(".bunker")).toBeNull();
   });
 
   it("shows the one bunker's controls under its heading, with no picker", () => {
-    const { element } = setup(withBuildings(bunker(7)));
-    expect(section(element).hidden).toBe(false);
+    const { element } = setup(withBuildings(bunker(7)), {}, undefined, "bunker");
     expect(section(element).querySelector(".housing-section__title")!.textContent).toBe("Monster Bunker");
     expect(section(element).querySelectorAll(".bunker")).toHaveLength(1);
     expect(element.querySelector<HTMLElement>(".housing-bunkers__pick")!.hidden).toBe(true);
   });
 
   it("with several, picks the bunker it was opened from, and switches with a button each", () => {
-    const { element } = setup(withBuildings(bunker(7), bunker(9, 2)), { buildingId: 9 });
+    const { element } = setup(withBuildings(bunker(7), bunker(9, 2)), { buildingId: 9 }, undefined, "bunker");
     expect(section(element).querySelector(".housing-section__title")!.textContent).toBe("Monster Bunkers");
     const pick = [...element.querySelectorAll<HTMLButtonElement>(".housing-bunkers__pick button")];
     expect(pick.map((one) => [one.textContent, one.getAttribute("aria-pressed")])).toEqual([
@@ -460,19 +456,19 @@ describe("Housing tab: the Monster Juicer's and Monster Bunkers' Open buttons la
     expect(section(element).querySelectorAll(".bunker")).toHaveLength(1);
   });
 
-  it("brings the Juicer's or the bunker's section into view when opened from that building", () => {
-    const scrolled: string[] = [];
-    const original = HTMLElement.prototype.scrollIntoView;
-    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
-      scrolled.push(this.className);
-    };
-    try {
-      setup(withBuildings(bunker(7), { id: 8, t: 9, l: 1, X: 0, Y: 80 }), { buildingId: 8 });
-      setup(withBuildings(bunker(7), { id: 8, t: 9, l: 1, X: 0, Y: 80 }), { buildingId: 7 });
-      setup(withBuildings(bunker(7)), { buildingId: 1 });
-    } finally {
-      HTMLElement.prototype.scrollIntoView = original;
-    }
-    expect(scrolled).toEqual(["housing-section housing-juicer", "housing-section housing-bunkers"]);
+});
+
+describe("HousingTab: the Juicer and the bunkers have windows of their own (owner, 15 Dec 2026)", () => {
+  it("has no Juicer or bunker section, and Juice some opens the Juicer's window", () => {
+    const { element, showTab } = setup({
+      buildingdata: { "1": housing(1, 1), "8": { id: 8, t: 9, l: 1, X: 0, Y: 80 }, "7": { id: 7, t: 22, l: 1, X: 0, Y: 40 } },
+      monsters: { housed: { C14: 25 }, h: [["C14", 0, 0]], hid: [3], hstage: [2] },
+    } as unknown as Partial<BaseLoadResponse>);
+    expect(element.querySelector(".housing-juicer")).toBeNull();
+    expect(element.querySelector(".housing-bunkers")).toBeNull();
+    const juice = element.querySelector<HTMLButtonElement>(".housing-waiting__juice");
+    expect(juice).not.toBeNull();
+    juice!.click();
+    expect(showTab).toHaveBeenCalledWith("juice");
   });
 });
