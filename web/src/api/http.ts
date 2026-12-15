@@ -2,6 +2,9 @@ import { API_VERSION, SERVER_URL } from "@/config";
 import type { ApiEnvelope, ApiErrorDetails } from "./types";
 import { pressParam } from "./pointerSignal";
 
+/** A Repeat attack (`autoAttack.ts`): it carries the no-press log's numbers even when pressed. */
+const REPEAT_ATTACK_PATH = "/worldmapv2/autoattack";
+
 /**
  * A request the server rejected.
  *
@@ -410,7 +413,8 @@ export const send = async <T extends ApiEnvelope>(
 
   // The last press rides on writes (the mouse signal, `pointerSignal.ts`): a few bytes, no request of its own.
   // Every write carries it, `pi=n` when no press is fresh (patch 11.7), so a write without it did not come from this page.
-  const press = method === "POST" ? pressParam() : "";
+  // Such a write, and every Repeat attack, also carries the no-press log's numbers (patch 11.8, `pointerSignal.ts` TRAIL_PARAMS).
+  const press = method === "POST" ? pressParam(performance.now(), path === REPEAT_ATTACK_PATH) : "";
   const search = [options.query ? encodeForm(options.query) : "", pageBuildParam(), press].filter(Boolean).join("&");
   // A path that already carries a query string (`territory?type=...`) takes the extra search after `&`.
   const url = `${apiUrl(path)}${search ? `${path.includes("?") ? "&" : "?"}${search}` : ""}`;
