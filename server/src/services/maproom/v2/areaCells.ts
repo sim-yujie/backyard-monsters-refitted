@@ -9,7 +9,7 @@ import { getTruces } from "../getTruces.js";
 import { attackersAmong } from "./attackers.js";
 import { attackedBetween } from "./hostiles.js";
 import { friendMarksAmong } from "../../friends/friendFlags.js";
-import { outpostWorkerSaves } from "./idleWorkers.js";
+import { ownOutpostsNow } from "./ownOutpostsNow.js";
 import { pendingInvitesOn } from "../../mail/inviteRules.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { visiblePhotos } from "../../profile/visiblePhoto.js";
@@ -136,20 +136,25 @@ export const rowPayloads = async (
   const own = stranger ? [] : rows.filter((cell) => cell.uid === user.userid);
   // The player's own outposts here, for their invitations still waiting (`pi`, #205).
   const ownOutposts = own.filter((cell) => cell.base_type === MapRoomCell.OUTPOST).map((cell) => cell.baseid);
-  // Own outposts whose worker is free (#338) or busy, by base-save id.
+  // Own outposts, for their armies as of now (`m`) and whether their worker is free (#338) or
+  // busy (`ownOutpostsNow`), by base-save id: one query, reading each outpost's map slice rather
+  // than its whole layout (patch 11.8, server lag fix 1).
   const ownOutpostSaveIds = own
     .filter((cell) => cell.base_type === MapRoomCell.OUTPOST && cell.save)
     .map((cell) => cell.save!.basesaveid);
+  const outpostSaveIds = new Set(ownOutpostSaveIds);
   // The player's own yard and outposts here, for their Flinger level as of now (`f`).
   const ownBaseids = own.map((cell) => cell.baseid);
-  // ... and for their armies as of now (`m`), all in one query (`monstersForMapMany`).
-  const ownSaveIds = own.filter((cell) => cell.save?.basesaveid).map((cell) => cell.save!.basesaveid);
+  // ... and the armies of their other own cells (the main yard), all in one query (`monstersForMapMany`).
+  const ownSaveIds = own
+    .filter((cell) => cell.save?.basesaveid && !outpostSaveIds.has(cell.save.basesaveid))
+    .map((cell) => cell.save!.basesaveid);
   const viewerMainId = user.save?.basesaveid;
   const viewerMain = () => (viewerMainId ? loadArmyOwner(viewerMainId) : Promise.resolve(null));
 
   const none = <T>(value: T): Promise<T> => Promise.resolve(value);
 
-  const [ownersList, online, truces, pendingInvites, workers, attackers, friendMarks, attacked, photos, flingers, ownMonsters] =
+  const [ownersList, online, truces, pendingInvites, outposts, attackers, friendMarks, attacked, photos, flingers, ownMonsters] =
     await Promise.all([
       others && ownerIds.length
         ? postgres.em.find(User, { userid: { $in: ownerIds } }, { populate: ["save"], fields: CELL_OWNER_FIELDS })
@@ -159,7 +164,7 @@ export const rowPayloads = async (
       others ? onlinePlayers(ownerIds, now) : none(new Set<number>()),
       stranger || !others ? none(new Map()) : getTruces(user.userid, ownerIds),
       stranger ? none(new Map()) : pendingInvitesOn(postgres.em, user.userid, ownOutposts, now),
-      stranger ? none({ idle: new Set<number>(), busy: new Map<number, number | null>() }) : outpostWorkerSaves(postgres.em, ownOutpostSaveIds, now),
+      ownOutpostSaveIds.length ? ownOutpostsNow(ownOutpostSaveIds, viewerMain, now) : none(undefined),
       // Who has ever attacked the viewer: the red "attacked you" plate (`ak`).
       stranger || !others ? none(new Set<number>()) : attackersAmong(postgres.em, user.userid, ownerIds),
       // Friends among them: the `fr` flag (friends WP2, #369), and the pinned ones' `fp` (beta 7).
@@ -183,14 +188,15 @@ export const rowPayloads = async (
   ctx.state.online = online;
   ctx.state.truces = truces;
   ctx.state.pendingInvites = pendingInvites;
-  ctx.state.idleWorkers = workers.idle;
-  ctx.state.busyWorkers = workers.busy;
+  ctx.state.idleWorkers = outposts?.idle ?? new Set<number>();
+  ctx.state.busyWorkers = outposts?.busy ?? new Map<number, number | null>();
   ctx.state.attackers = attackers;
   ctx.state.friends = friendMarks.friends;
   ctx.state.pinnedFriends = friendMarks.pinned;
   ctx.state.attacked = attacked;
   ctx.state.photos = photos;
   ctx.state.flingers = flingers;
+  for (const [basesaveid, monsters] of outposts?.monsters ?? []) ownMonsters.set(basesaveid, monsters);
   ctx.state.ownMonsters = ownMonsters;
 
   const alliances = new Set<number>();

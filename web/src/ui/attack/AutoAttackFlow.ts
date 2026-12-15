@@ -589,6 +589,13 @@ export class AutoAttackFlow {
       void this.replan(PLAN_CHANGED);
       return;
     }
+    // A picture check waits (live bug, 15 Dec 2026): no window with only
+    // Close. The app brings the check up on this refusal (`App.ts`
+    // `onRefusal`, its card saying the same words); this window goes.
+    if (reason === "checkFirst") {
+      this.close();
+      return;
+    }
     const { message, missing } = autoAttackErrorText(caught);
     const data = caught instanceof ApiError ? (caught.details?.data as Partial<AutoAttackPlanResponse> | undefined) : undefined;
     // Refused for what is short or for room after "Move and attack" (owner,

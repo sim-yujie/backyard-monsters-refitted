@@ -52,18 +52,25 @@ const SKIP_WORDS: Record<string, string> = {
 
 type Tab = "candidates" | "log";
 
-/** One signal's row: its name, its line, and its days (amber where it looks like a bot). */
+/**
+ * One signal's row: its name, its line, and its days (amber where it looks
+ * like a bot). A source that could not be read (patch 11.8) says so with an
+ * "Unavailable" chip, so a missing log never reads as a clean one.
+ */
 export const signalRow = (row: EvidenceRow): HTMLElement => {
   const hot = row.days.some((day) => day.hot);
   const shown = row.days.slice(0, DAYS_SHOWN);
   return h(
     "div",
-    { class: `bw-signal${hot ? " is-hot" : ""}`, attrs: { "data-signal": row.signal, role: "row" } },
+    { class: `bw-signal${hot ? " is-hot" : ""}${row.unavailable ? " is-unavailable" : ""}`, attrs: { "data-signal": row.signal, role: "row" } },
     h("span", { class: "bw-signal-name", attrs: { role: "rowheader" } }, row.label),
     h(
       "div",
       { class: "bw-signal-body", attrs: { role: "cell" } },
       h("p", { class: "bw-signal-summary" }, row.summary),
+      row.unavailable
+        ? h("p", { class: "bw-unavailable" }, h("span", { class: "chip chip-info" }, "Unavailable"), " ", row.unavailable)
+        : null,
       shown.length
         ? h(
             "p",

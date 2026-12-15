@@ -23,6 +23,8 @@ const WORLD = "world-a";
 
 let tables: Map<unknown, Row[]>;
 let findCalls: { entity: unknown; where: Row }[];
+/** Plain-SQL reads: the friend lookup, and the own outposts' map read (`ownOutpostsNow`). */
+let executeCalls: { sql: string; params: unknown[] }[] = [];
 
 const strings = new Map<string, string>();
 const redis = memoryRedis(strings);
@@ -38,8 +40,14 @@ const em = {
   // there is nothing for either `getArea` or `getPlayerSight`'s own
   // populate calls to actually load.
   populate: async () => {},
-  // The friend lookup (friends WP2, #369): plain SQL, no friends here.
-  execute: async () => [],
+  // The friend lookup (friends WP2, #369): plain SQL, no friends here. The own outposts' map
+  // read (`ownOutpostsNow`) gets the save rows it names (`basesaveid = ANY('{..}')`).
+  execute: async (sql: string, params: unknown[] = []) => {
+    executeCalls.push({ sql, params });
+    if (!sql.includes("FROM bym.save WHERE basesaveid = ANY")) return [];
+    const ids = String(params[0]).replace(/[{}]/g, "").split(",").map(Number);
+    return (tables.get(Save) ?? []).filter((row) => ids.includes(row.basesaveid as number));
+  },
 };
 
 mock.module("../../../server.js", () => ({ postgres: { em }, redis }));
@@ -186,6 +194,7 @@ const run = async (authUser: Row, body: Row): Promise<Row> => (await runCtx(auth
 beforeEach(() => {
   tables = new Map();
   findCalls = [];
+  executeCalls = [];
   strings.clear();
 });
 
@@ -382,6 +391,8 @@ describe("getArea: own cells' armies", () => {
       monsters: { housed: { C1: basesaveid } },
       buildingdata: {},
       buildinghealthdata: {},
+      // The outposts' map slice, as the database's trigger keeps it.
+      mapdata: type === "outpost" ? { v: 1, b: {} } : null,
     });
     tables.set(Save, [yardRow(100, "main", 1), yardRow(101, "outpost", 1), yardRow(102, "outpost", 1), yardRow(300, "main", 3)]);
     tables.set(User, [ownerRow(3, "neighbour")]);
@@ -394,11 +405,14 @@ describe("getArea: own cells' armies", () => {
 
     const ctx = await runCtx(p, { x: 0, y: 0 });
 
-    // (The outposts' worker read, `outpostWorkerSaves`, asks for the outposts by save id too.)
+    // The main yard's army through the ORM, the outposts' armies and workers in one plain read of
+    // their map slices (`ownOutpostsNow`, patch 11.8).
     const armyReads = findCalls.filter(
-      ({ entity, where }) => entity === Save && JSON.stringify(where) === JSON.stringify({ basesaveid: { $in: [100, 101, 102] } }),
+      ({ entity, where }) => entity === Save && JSON.stringify(where) === JSON.stringify({ basesaveid: { $in: [100] } }),
     );
     expect(armyReads).toHaveLength(1);
+    const outpostReads = executeCalls.filter(({ sql }) => sql.includes("FROM bym.save WHERE basesaveid = ANY"));
+    expect(outpostReads.map(({ params }) => params)).toEqual([["{101,102}"]]);
     expect(findCalls.filter(({ where }) => JSON.stringify(where).includes("300"))).toEqual([]);
     const ownMonsters = ctx.state.ownMonsters as Map<number, Row>;
     expect([...ownMonsters.keys()].sort()).toEqual([100, 101, 102]);

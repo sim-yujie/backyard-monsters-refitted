@@ -41,7 +41,7 @@ export const yardRoute =
     // `runYardAction` stays drivable without a server (its own file comment),
     // so the actual Redis invalidation happens here instead (issue #329,
     // #330 WP1).
-    await invalidateSightIfFlingerClockChanged(user, answer.flingerBefore, answer.flingerAfter);
+    await invalidateSightIfFlingerClockChanged(user, answer.flingerBefore, answer.flingerAfter, answer.flingerYard);
 
     if (answer.outpost !== undefined) {
       const completed = (answer.body["completed"] ?? []) as CompletedJob[];

@@ -267,6 +267,7 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
     store.strings.set(`sight:ally:${allianceId}`, "{}");
     store.strings.set(`sight:ally:${allianceId}:old`, "revoked");
     store.strings.set(`sight:ally:${allianceId}:build`, "cancel");
+    store.strings.set(`sight:ally:${allianceId}:gen`, "generation");
     store.strings.set(`bot-check:routes:${p}:3`, "1");
     store.strings.set(`attackLogs:${q}:both`, "[]");
     store.strings.set(`attackLogs:${p}:undefined`, "[]");
@@ -357,6 +358,7 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
         `sight:ally:${account.alliance_id}`,
         `sight:ally:${account.alliance_id}:old`,
         `sight:ally:${account.alliance_id}:build`,
+        `sight:ally:${account.alliance_id}:gen`,
         `bot-check:routes:${p}:3`,
         `attackLogs:${p}:undefined`,
         `attackLogs:${q}:both`,

@@ -43,8 +43,37 @@ export const flingerLevelsWithNextChange = async (
   baseids: readonly (string | null | undefined)[],
   horizon: number,
 ): Promise<{ levels: Map<string, number | undefined>; nextChangeIn: number | undefined }> => {
+  const clocks = await flingerClocksNow(baseids, horizon);
+  const levels = new Map<string, number | undefined>();
+  let nextChangeIn: number | undefined;
+  for (const [baseid, { level, changeIn }] of clocks) {
+    levels.set(baseid, level);
+    if (changeIn !== undefined && (nextChangeIn === undefined || changeIn < nextChangeIn)) nextChangeIn = changeIn;
+  }
+  return { levels, nextChangeIn };
+};
+
+/** One yard's Flinger as of now: its level, and in how many seconds its clock alone changes it (undefined: not within the horizon). */
+export interface FlingerClockNow {
+  level: number | undefined;
+  changeIn: number | undefined;
+}
+
+/**
+ * {@link flingerLevelsWithNextChange} per yard: each yard's level as of now
+ * and when its own clock next changes it, so a sight kept up to date base by
+ * base (`allianceSight.ts`) knows which yard to read again, and when.
+ *
+ * @param baseids - As {@link flingerLevelsNow}.
+ * @param horizon - Seconds ahead to look; 0 skips the look ahead.
+ */
+export const flingerClocksNow = async (
+  baseids: readonly (string | null | undefined)[],
+  horizon: number,
+): Promise<Map<string, FlingerClockNow>> => {
   const unique = [...new Set(baseids.filter((baseid): baseid is string => Boolean(baseid)))];
-  if (!unique.length) return { levels: new Map(), nextChangeIn: undefined };
+  const clocks = new Map<string, FlingerClockNow>();
+  if (!unique.length) return clocks;
 
   const rows = await postgres.em.find(
     Save,
@@ -62,17 +91,12 @@ export const flingerLevelsWithNextChange = async (
   }) : [];
   const whole = new Map(fallback.map((row) => [row.baseid, row]));
   const now = getCurrentDateTime();
-  const levels = new Map<string, number | undefined>();
-  let nextChangeIn: number | undefined;
   for (const row of rows) {
     const input = flingerDataSave(row.flingerdata, row) ?? whole.get(row.baseid);
     if (!input) continue;
     const level = flingerLevelAt(input, now);
-    levels.set(row.baseid, level);
-    if (horizon > 0) {
-      const changeIn = secondsUntilFlingerLevelChanges(input, now, level, horizon);
-      if (changeIn !== undefined && (nextChangeIn === undefined || changeIn < nextChangeIn)) nextChangeIn = changeIn;
-    }
+    const changeIn = horizon > 0 ? secondsUntilFlingerLevelChanges(input, now, level, horizon) : undefined;
+    clocks.set(row.baseid, { level, changeIn });
   }
-  return { levels, nextChangeIn };
+  return clocks;
 };
