@@ -4215,7 +4215,11 @@ export class YardScene implements Scene {
     if (!camera || !building || this.planner) return;
     camera.centreOn({ x: building.centreX, y: building.centreY });
     camera.dirty = true;
+    // From inside a monster building's window (the Hatch tab's locked slot
+    // "Upgrade"): that building's window opens on its Upgrade tab.
+    const fromWindow = this.buildingWindow?.isOpen === true;
     this.select(building);
+    if (fromWindow && this.buildingWindow?.isOpen) this.buildingWindow.show("upgrade");
   }
 
   /**

@@ -196,6 +196,7 @@ export class BuildingWindow {
     if (!this.opened) return;
     this.building = building;
     this.setTitle(building);
+    this.markOwner();
   }
 
   show(tab: BuildingWindowTab, focus: MonstersFocus = {}, first = false): void {
@@ -207,6 +208,8 @@ export class BuildingWindow {
       const box = this.element.getBoundingClientRect();
       this.element.style.setProperty("--bw-job-height", `${Math.round(box.height)}px`);
       this.element.style.setProperty("--bw-job-width", `${Math.round(box.width)}px`);
+      // And its place: the tabs and the close button stay where they were (astra round 1).
+      this.element.style.setProperty("--bw-job-top", `${Math.round(this.element.offsetTop)}px`);
     }
     this.tab = tab;
     // The frame's width and height follow the tab (monster-window.css); set
@@ -231,6 +234,7 @@ export class BuildingWindow {
       }
       this.visible = view;
       view.show(focus.buildingId === undefined && this.building ? { buildingId: this.building.id } : focus);
+      this.markOwner();
     } else {
       this.hideVisible();
     }
@@ -253,7 +257,9 @@ export class BuildingWindow {
 
   /** Once a second, from the scene. */
   tick(): void {
-    if (this.opened && this.tab === "job") this.visible?.tick();
+    if (!this.opened || this.tab !== "job") return;
+    this.visible?.tick();
+    this.markOwner();
   }
 
   destroy(): void {
@@ -275,10 +281,38 @@ export class BuildingWindow {
     return button;
   }
 
+  /**
+   * "Hatchery 2" when the yard has more than one: the number the Hatch tab
+   * and the yard show (#268, oldest is 1), so the player knows which one
+   * Upgrade spends on (astra round 1).
+   */
+  private nameOf(building: YardBuilding): string {
+    if (building.type !== MonsterBuilding.HATCHERY) return building.name;
+    const ids = this.binding.store.yard.buildings
+      .filter((one) => one.type === MonsterBuilding.HATCHERY)
+      .map((one) => one.id)
+      .sort((a, b) => a - b);
+    return ids.length > 1 ? `${building.name} ${ids.indexOf(building.id) + 1}` : building.name;
+  }
+
+  /** Rings the owner's card in the Hatch tab and badges it with its number. */
+  private markOwner(): void {
+    const building = this.building;
+    if (!building) return;
+    const number = this.nameOf(building).match(/ (\d+)$/)?.[1] ?? "";
+    for (const card of this.jobSlot.querySelectorAll<HTMLElement>("[data-hatchery]")) {
+      const mine = card.dataset["hatchery"] === String(building.id) && card.classList.contains("hatch-now");
+      card.classList.toggle("building-window__owner", mine);
+      if (mine && number) card.dataset["bwNumber"] = `#${number}`;
+      else delete card.dataset["bwNumber"];
+    }
+  }
+
   private setTitle(building: YardBuilding): void {
-    this.panel.setTitle(building.level > 0 ? `${building.name} · Level ${building.level}` : building.name);
+    const name = this.nameOf(building);
+    this.panel.setTitle(building.level > 0 ? `${name} · Level ${building.level}` : name);
     this.picture.src = buildPictureUrl(building.type, this.binding.store.kind);
-    this.pictureName.textContent = building.name;
+    this.pictureName.textContent = name;
   }
 
   private onChange(change: YardChange): void {
@@ -288,6 +322,7 @@ export class BuildingWindow {
       if (now) this.setTitle(now);
     }
     this.visible?.update(change);
+    this.markOwner();
   }
 
   private hideVisible(): void {
