@@ -707,8 +707,10 @@ export interface YardAnswer {
   status: number;
   body: Record<string, unknown>;
   /**
-   * The outpost the action ran on, null for the main yard; set on a success
-   * only, for the notification list (`yardRoute`, issue #257).
+   * The outpost or the Inferno yard the action ran on (its `baseid`), null
+   * for the main yard; set on a success only, for the notification list
+   * (`yardRoute`, issue #257), so an alert names the yard its jobs finished
+   * in (the Inferno's since the Notice Board came there, 15 Dec 2026).
    */
   outpost?: string | null;
   /**
@@ -843,7 +845,12 @@ export const runYardAction = async <Schema extends z.ZodType, Report>(
         onboarding: onboardingSummary(yard.inferno ? save : yard.main),
         achievements: unseenAchievements(yard.main),
         questsClaimable: yard.main.dailyquests ? claimableCount(readQuests(yard.main.dailyquests), now) : null,
-        outpost: yard.outpost ? String(yard.outpost.baseid) : null,
+        // The yard the catch-up ran in, for its alerts: an outpost's or the Inferno's.
+        outpost: yard.outpost
+          ? String(yard.outpost.baseid)
+          : yard.inferno
+            ? String(yard.inferno.baseid)
+            : null,
         // The main row's store, for the account's free speed-ups shown on an
         // outpost or in the Inferno (`withAccountFreeSpeedups`); null on the main yard.
         mainStore: onMain ? null : (yard.main.storedata ?? {}),

@@ -1,5 +1,7 @@
 import type { EntityManager } from "@mikro-orm/core";
 import { Notification, type NotificationKind } from "../../database/models/notification.model.js";
+import { Save } from "../../database/models/save.model.js";
+import { BaseType } from "../../enums/Base.js";
 import { logger } from "../../utils/logger.js";
 import { mutedSetOf, visibleEntries, type MutableCategory } from "./notificationCategories.js";
 
@@ -21,9 +23,10 @@ import { mutedSetOf, visibleEntries, type MutableCategory } from "./notification
  *   included (`baseLoad.ts`).
  *
  * Each row keeps the catch-up's `completed` entries as they were, and the
- * client words them as the toasts did. `baseid` is the outpost they finished
- * on, null for the main yard, so a click selects a building only in its own
- * yard.
+ * client words them as the toasts did. `baseid` is the outpost or the Inferno
+ * yard they finished on, null for the main yard, so a click selects a
+ * building only in its own yard; the list marks the Inferno's `inferno: true`
+ * ({@link withInfernoYard}), so the Notice Board names it.
  *
  * The list keeps the newest {@link NOTIFICATION_LIMIT} per player and nothing
  * older than {@link NOTIFICATION_MAX_AGE_MS}: every write prunes, and every
@@ -59,8 +62,10 @@ export interface JobLike {
 export interface NotificationView {
   id: number;
   kind: NotificationKind;
-  /** The outpost it is about; null for the main yard. */
+  /** The outpost or the Inferno yard it is about; null for the main yard. */
   baseid: string | null;
+  /** Set when `baseid` is the player's Inferno yard ({@link withInfernoYard}). */
+  inferno?: true;
   /** Unix seconds it was written. */
   at: number;
   read: boolean;
@@ -156,7 +161,7 @@ export const pruneNotifications = async (
  * nothing the player wants (every entry in a category they turned off) is
  * written already read, so it never lights the bell.
  *
- * @param baseid - The outpost the jobs finished on; null for the main yard.
+ * @param baseid - The outpost or the Inferno yard the jobs finished on; null for the main yard.
  * @param muted - The player's muted categories, when the caller has read them.
  */
 export const recordNotifications = async (
@@ -217,6 +222,24 @@ export const listNotifications = async (
     .map((view) => shownView(view, off))
     .filter((view): view is NotificationView => view !== null)
     .slice(0, NOTIFICATION_LIMIT);
+};
+
+/**
+ * Marks the rows about the player's Inferno yard with `inferno: true` (its
+ * `baseid` is the main yard's `baseid_inferno`), so the client says
+ * "Inferno" rather than "Outpost" for them. Reads the main row only when a
+ * row names a yard other than the main one.
+ */
+export const withInfernoYard = async (
+  em: EntityManager,
+  userid: number,
+  views: readonly NotificationView[],
+): Promise<NotificationView[]> => {
+  if (!views.some((view) => view.baseid !== null)) return [...views];
+  const main = await em.findOne(Save, { userid, type: BaseType.MAIN }, { fields: ["baseid_inferno"] });
+  const inferno = main && Number(main.baseid_inferno) > 0 ? String(main.baseid_inferno) : null;
+  if (inferno === null) return [...views];
+  return views.map((view) => (view.baseid === inferno ? { ...view, inferno: true } : view));
 };
 
 /** How many of the player's listed notifications are unread. */

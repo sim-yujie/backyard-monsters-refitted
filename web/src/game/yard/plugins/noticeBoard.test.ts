@@ -16,7 +16,9 @@ import {
 } from "@/ui/noticeBoard/contract";
 import { noticeBoardApi } from "@/api/noticeBoard";
 import { notificationsApi } from "@/api/notifications";
-import { NoticeBoardDoor, noticeBoardPlugin } from "./noticeBoard";
+import { questsApi } from "@/api/quests";
+import { resourceRealm, setResourceRealm } from "@/ui/resourceIcon";
+import { NoticeBoardDoor, noticeBoardPlugin, offBarClaimRewards } from "./noticeBoard";
 
 /**
  * The Notice Board's button and when it opens (beta 12): by itself only when
@@ -82,7 +84,7 @@ const mountsOf = (guide = "done", kind: "main" | "outpost" | "inferno" = "main")
   const save = { onboarding: { guide: { state: guide } }, buildingdata: {} } as Record<string, unknown>;
   const store = {
     kind,
-    baseid: kind === "outpost" ? "22913802238208" : undefined,
+    baseid: kind === "outpost" ? "22913802238208" : kind === "inferno" ? "4400" : undefined,
     save,
     now: () => NOW,
     subscribe: (listener: (change: unknown) => void) => {
@@ -90,6 +92,7 @@ const mountsOf = (guide = "done", kind: "main" | "outpost" | "inferno" = "main")
       return () => listeners.delete(listener);
     },
     run: vi.fn(),
+    refresh: vi.fn(async () => ({ ok: true, report: null, completed: [] })),
   };
   const mounts = {
     store,
@@ -387,9 +390,9 @@ describe("quests on the board (owner, 15 Dec 2026: the Quests window is gone)", 
   });
 });
 
-describe("on an outpost (owner, 15 Dec 2026: the bell's alerts stay in reach there)", () => {
+describe.each(["outpost", "inferno"] as const)("on an %s (owner, 15 Dec 2026: the bell's alerts stay in reach there)", (kind) => {
   it("the button is there with the unread count and the glow, and opens on Today", async () => {
-    const { mounts, modal, dock, save, notify } = mountsOf("done", "outpost");
+    const { mounts, modal, dock, save, notify } = mountsOf("done", kind);
     save["notifications"] = 0;
     const door = doorOf(mounts, fakeActions(view({ autoOpen: false }), quests(true)).actions);
     door.start();
@@ -406,7 +409,7 @@ describe("on an outpost (owner, 15 Dec 2026: the bell's alerts stay in reach the
   });
 
   it("never opens by itself there, even on the day's first read, and holds nothing", async () => {
-    const { mounts, modal } = mountsOf("done", "outpost");
+    const { mounts, modal } = mountsOf("done", kind);
     const { actions, calls } = fakeActions(view({ autoOpen: true }));
     const door = doorOf(mounts, actions);
     door.start();
@@ -417,25 +420,84 @@ describe("on an outpost (owner, 15 Dec 2026: the bell's alerts stay in reach the
     expect(calls.opened).toEqual([]);
   });
 
-  it("the plugin mounts on the main yard and an outpost, not in the Inferno; an outpost's reads go to the main yard", async () => {
+  it("the plugin mounts there; its reads go to the main yard; leaving the yard takes it all away", async () => {
     const state = vi.spyOn(noticeBoardApi, "state").mockResolvedValue({
       error: 0,
-      report: { board: view({ autoOpen: false }), quests: quests(true) },
+      report: { board: view({ autoOpen: true }), quests: quests(true) },
     } as never);
     vi.spyOn(notificationsApi, "unread").mockResolvedValue(0);
     vi.spyOn(notificationsApi, "list").mockResolvedValue({ notifications: [], unread: 0 });
-    const inferno = mountsOf("done", "inferno");
-    expect(noticeBoardPlugin(inferno.mounts)).toBeUndefined();
-    expect(inferno.dock.querySelector(".nb-door")).toBeNull();
-    const outpost = mountsOf("done", "outpost");
-    const stop = noticeBoardPlugin(outpost.mounts);
-    expect(outpost.dock.querySelector(".nb-door")).not.toBeNull();
-    await flush();
+    const yard = mountsOf("done", kind);
+    const stop = noticeBoardPlugin(yard.mounts);
+    expect(stop).toBeTypeOf("function");
+    expect(yard.dock.querySelector(".nb-door")).not.toBeNull();
+    expect(boardHoldsScreen()).toBe(false);
+    await vi.advanceTimersByTimeAsync(2_000);
     expect(state).toHaveBeenCalledTimes(1);
-    // Not through the outpost's store, which would merge the main yard's answer into the outpost.
-    expect((outpost.mounts.store.run as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(0);
-    if (stop) stop();
+    // Never by itself here, even when the main yard's day is new.
+    expect(yard.modal.querySelector(".nb")).toBeNull();
+    // Not through this yard's store, which would merge the main yard's answer into it.
+    expect((yard.mounts.store.run as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(0);
+    window.__noticeBoard?.open("today");
+    expect(yard.modal.querySelector('.nb[data-tab="today"]')).not.toBeNull();
+    // Leaving the yard: the board, its button and its hooks go, and nothing holds the screen.
+    stop?.();
+    expect(yard.modal.querySelector(".nb")).toBeNull();
+    expect(yard.dock.querySelector(".nb-door")).toBeNull();
+    expect(window.__noticeBoard).toBeUndefined();
+    expect(boardHoldsScreen()).toBe(false);
     vi.restoreAllMocks();
+  });
+
+  it("a claim there goes to the main yard and reads this yard again for the top bar", async () => {
+    const claimLogin = vi.spyOn(questsApi, "claimLogin").mockResolvedValue({
+      error: 0,
+      report: { quests: quests(true), granted: [], day: 3 },
+    } as never);
+    const yard = mountsOf("done", kind);
+    const door = new NoticeBoardDoor(yard.mounts, {
+      actions: fakeActions(view({ autoOpen: false })).actions,
+      notifications: fakeNotifications([]).api,
+    });
+    doors.push(door);
+    expect(await door.claimLogin()).toBeNull();
+    // No yard argument: the main yard's quests.
+    expect(claimLogin).toHaveBeenCalledWith();
+    expect((yard.mounts.store.run as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(0);
+    expect(yard.mounts.store.refresh).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+});
+
+describe("in the Inferno (owner, 15 Dec 2026: \"Yes appear in inferno too\")", () => {
+  it("a claim's notice shows the main yard's resources it paid, as the surface's, since the Inferno's bar shows its own", async () => {
+    const before = resourceRealm();
+    setResourceRealm("inferno");
+    try {
+      const granted = [{ kind: "resources", credited: { r1: 500, r2: 500 } }, { kind: "shiny", amount: 2 }];
+      const claimLogin = vi.fn(async () => ({ ok: true as const, report: { quests: quests(true), granted, day: 3 } as never, completed: [] }));
+      const yard = mountsOf("done", "inferno");
+      const door = doorOf(yard.mounts, fakeActions(view({ autoOpen: false })).actions, () => false, {
+        quests: { claimLogin } as unknown as QuestsActions,
+      });
+      await door.claimLogin();
+      const show = yard.mounts.notices.show as ReturnType<typeof vi.fn>;
+      expect(show).toHaveBeenCalledTimes(1);
+      const line = show.mock.calls[0]![1] as HTMLElement;
+      const icons = [...line.querySelectorAll<HTMLElement>(".res-icon")];
+      expect(icons.map((icon) => icon.dataset["realm"])).toEqual(["surface", "surface"]);
+      expect(line.getAttribute("aria-label")).toContain("500 Twigs");
+    } finally {
+      setResourceRealm(before);
+    }
+  });
+
+  it("on the main yard and an outpost the bar shows the resources, so only what it cannot show makes a notice", () => {
+    const resources = { kind: "resources", amounts: { r1: 500 } } as const;
+    const speedup = { kind: "speedup", item: "SP2", count: 1 } as const;
+    const shiny = { kind: "shiny", amount: 2 } as const;
+    expect(offBarClaimRewards([resources, speedup, shiny], false)).toEqual([speedup]);
+    expect(offBarClaimRewards([resources, speedup, shiny], true)).toEqual([resources, speedup]);
   });
 });
 

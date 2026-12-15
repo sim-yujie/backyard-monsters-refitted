@@ -87,7 +87,8 @@ export const posterIcon = (name: GameIconName, size: 16 | 24 | 32 = 24): HTMLIma
  */
 export const resourceChip = (key: ResourceKey, amount: string, tone: "" | "lost" | "gain" = ""): HTMLElement => {
   const chip = el("span", `nb-res${tone ? ` nb-res--${tone}` : ""}`);
-  chip.append(resourceIcon(key, { decorative: true, tooltip: false }), el("span", "nb-res__n", amount));
+  // The board's rewards are the main yard's: the surface's pictures in the Inferno too.
+  chip.append(resourceIcon(key, { decorative: true, tooltip: false, realm: "surface" }), el("span", "nb-res__n", amount));
   return chip;
 };
 

@@ -627,18 +627,136 @@
 /* Daily quests */
 .nb-quests { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 
-.nb-quest {
+/*
+ * A quest's card (owner, 15 Dec 2026): a daily one in progress turns over to
+ * its Swap (a 3D flip, both faces in one grid cell so the card keeps its
+ * height); a finished one glows and is the Claim.
+ */
+.nb-quest { position: relative; perspective: 800px; }
+
+.nb-quest__flip {
+  position: relative;
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 300ms cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+
+.nb-quest__flip > * {
+  grid-area: 1 / 1;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.nb-quest__flip--over { transform: rotateY(180deg); }
+.nb-quest__back { transform: rotateY(180deg); }
+
+.nb-quest__front {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 0;
   padding: 6px 8px;
+  border: 0;
   border-radius: 10px;
   background: rgb(255 255 255 / 40%);
+  color: inherit;
+  font: inherit;
+  text-align: left;
 }
 
-.nb-quest--ready { background: rgb(176 230 120 / 55%); }
-.nb-quest--claimed { opacity: 0.6; }
+button.nb-quest__front { cursor: pointer; touch-action: manipulation; }
+button.nb-quest__front:hover:not(:disabled) { background: rgb(255 255 255 / 62%); }
+button.nb-quest__front:focus-visible { outline: 3px solid #e2381f; outline-offset: 1px; }
+button.nb-quest__front:disabled { cursor: progress; }
+.nb-quest--claimed .nb-quest__front { opacity: 0.6; }
+
+/* Finished: a soft gold glow round the card, breathing; "Tap to claim" for its bar. */
+.nb-quest--ready .nb-quest__front {
+  background: linear-gradient(rgb(255 250 214 / 92%), rgb(255 226 140 / 88%));
+  box-shadow: 0 0 0 2px #ffc23a, 0 0 10px 2px rgb(255 196 50 / 70%);
+  animation: nb-quest-glow 1.6s ease-in-out infinite alternate;
+}
+
+.nb-quest--ready button.nb-quest__front:hover:not(:disabled) { background: linear-gradient(#fffbe0, #ffe49a); }
+
+@keyframes nb-quest-glow {
+  from { box-shadow: 0 0 0 2px #ffc23a, 0 0 6px 1px rgb(255 196 50 / 55%); }
+  to { box-shadow: 0 0 0 2px #ffd864, 0 0 16px 5px rgb(255 206 70 / 90%); }
+}
+
+.nb--classic .nb-quest--ready .nb-quest__front { box-shadow: 0 0 0 2px #e8a019, 0 0 10px 2px rgb(240 150 20 / 70%); animation-name: nb-quest-glow-classic; }
+
+@keyframes nb-quest-glow-classic {
+  from { box-shadow: 0 0 0 2px #e8a019, 0 0 6px 1px rgb(240 150 20 / 55%); }
+  to { box-shadow: 0 0 0 2px #ffbf3a, 0 0 16px 5px rgb(250 170 30 / 90%); }
+}
+
+.nb-quest__tap { font: 15px/1.1 var(--font-display); color: #2f7d12; text-shadow: 0 1px 0 rgb(255 255 255 / 70%); }
+
+/* The back: "Swap this quest?" and the game's painted Yes / No plates. */
+.nb-quest__back {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 8px 4px 12px;
+  border-radius: 10px;
+  background: linear-gradient(#5b3a1c, #3f2612);
+  color: #fff3d6;
+  box-shadow: inset 0 0 0 2px rgb(255 220 150 / 35%);
+}
+
+.nb-quest__back:focus-visible { outline: 3px solid #e2381f; outline-offset: 1px; }
+.nb-quest__ask { font: 17px/1.1 var(--font-display); text-shadow: 0 2px 0 rgb(0 0 0 / 45%); }
+.nb-quest__answer { display: flex; flex: 0 0 auto; gap: 6px; }
+.nb-quest__answer .nb-btn { min-width: 64px; min-height: 44px; padding-inline: 12px; font-size: 16px; }
+
+.nb-quest__back--used { flex-direction: column; justify-content: center; gap: 2px; text-align: center; }
+.nb-quest__later { font: 14px var(--font-display); color: #f0d9a8; }
+
+:root[data-skin] .nb-quest__answer .btn {
+  padding: 0 2px;
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image-repeat: stretch;
+  background: none;
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+}
+
+:root[data-skin] .nb-quest__answer .btn--primary {
+  border-width: 0 var(--skin-button-cap);
+  border-image-source: var(--skin-button);
+  border-image-slice: 0 var(--skin-button-slice) fill;
+  border-image-width: 0 var(--skin-button-cap);
+  color: #fff;
+  text-shadow:
+    0 2px 0 var(--skin-button-stroke), 2px 0 0 var(--skin-button-stroke), -2px 0 0 var(--skin-button-stroke), 0 -2px 0 var(--skin-button-stroke),
+    1.5px 1.5px 0 var(--skin-button-stroke), -1.5px 1.5px 0 var(--skin-button-stroke), 1.5px -1.5px 0 var(--skin-button-stroke), -1.5px -1.5px 0 var(--skin-button-stroke);
+}
+
+:root[data-skin] .nb-quest__answer .btn--ghost {
+  border-width: 0 var(--skin-button2-cap, 22px);
+  border-image-source: var(--skin-button2);
+  border-image-slice: 0 var(--skin-button2-slice) fill;
+  border-image-width: 0 var(--skin-button2-cap, 22px);
+  color: var(--skin-button2-ink);
+  text-shadow: 0 1px 0 var(--skin-button2-stroke), 1px 0 0 var(--skin-button2-stroke), -1px 0 0 var(--skin-button2-stroke), 0 -1px 0 var(--skin-button2-stroke);
+}
+
+:root[data-skin] .nb-quest__answer .btn:hover:not(:disabled) { background: none; filter: brightness(1.08); }
+:root[data-skin] .nb-quest__answer .btn:disabled { background: none; filter: grayscale(1) brightness(0.85); }
+
+@media (prefers-reduced-motion: reduce) {
+  .nb-quest__flip { transition: none; }
+  .nb-quest--ready .nb-quest__front { animation: none; }
+}
 .nb-quest__pic { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 8px; overflow: hidden; background: rgb(0 0 0 / 10%); }
 .nb-quest__img { width: 100%; height: 100%; object-fit: cover; }
 .nb-quest__pic .nb-icon { width: 36px; height: 36px; }
@@ -660,24 +778,19 @@
 .nb-quests__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-around; gap: 8px; margin-top: auto; }
 .nb-quests__reset { flex: 0 0 auto; }
 
-/* The one free swap a day: a small outlined button at the end of the quest's bar */
-.nb-quest__swap.nb-btn {
-  flex: 0 0 auto;
-  min-height: 30px;
-  padding: 0 10px;
-  font-size: 14px;
-  border-width: 2px;
-}
-
 /* Five or more quests (a high level): tighter rows, so all fit on the poster */
 .nb-quests:has(> .nb-quest:nth-child(4)) { gap: 5px; }
-.nb-quests:has(> .nb-quest:nth-child(4)) .nb-quest { grid-template-columns: 40px minmax(0, 1fr) auto; padding: 3px 8px; gap: 8px; }
+.nb-quests:has(> .nb-quest:nth-child(4)) .nb-quest__front { grid-template-columns: 40px minmax(0, 1fr) auto; padding: 3px 8px; gap: 8px; }
 .nb-quests:has(> .nb-quest:nth-child(4)) .nb-quest__pic { width: 40px; height: 40px; }
 .nb-quests:has(> .nb-quest:nth-child(4)) .nb-quest__name { font-size: 14px; }
-.nb-quests:has(> .nb-quest:nth-child(4)) .nb-quest__swap.nb-btn { min-height: 26px; font-size: 13px; }
 
-/* Alerts: the old bell's list, one row per alert, an unread dot on the new ones */
-.nb-alerts__body { gap: 8px; }
+/*
+ * Alerts: the old bell's list, one row per alert, an unread dot on the new
+ * ones. The list scrolls inside the paper (with a thin bar to say so); the
+ * title and Mark all read stay in sight above it.
+ */
+.nb-alerts__body { gap: 8px; overflow: hidden; }
+.nb-alerts__body > :not(.nb-alerts) { flex: 0 0 auto; }
 .nb-alerts {
   display: flex;
   flex-direction: column;
@@ -686,8 +799,11 @@
   margin: 0;
   padding: 0 2px;
   list-style: none;
+  flex: 0 1 auto;
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
+  scrollbar-color: rgb(60 90 120 / 55%) transparent;
 }
 
 .nb-alert {
@@ -777,18 +893,12 @@
   .nb[data-tab="today"] .nb__slot--claim .nb-claim__button.nb-btn--big { min-width: 0; min-height: 42px; padding-inline: 14px; font-size: 18px; }
   .nb[data-tab="today"] .nb__slot--claim .nb-claim__done { max-width: 8.5em; font-size: 14px; line-height: 1.15; }
 
-  .nb[data-tab="today"] .nb__slot .nb-quest {
+  .nb[data-tab="today"] .nb__slot .nb-quest__front {
     grid-template-areas:
       "pic name name"
       "pic progress reward";
     row-gap: 2px;
     padding-block: 3px;
-  }
-
-  .nb[data-tab="today"] .nb__slot .nb-quest--ready {
-    grid-template-areas:
-      "pic name reward"
-      "pic progress reward";
   }
 
   .nb[data-tab="today"] .nb-quest__words { display: contents; }
@@ -798,7 +908,9 @@
   .nb[data-tab="today"] .nb-quest__reward { grid-area: reward; justify-self: end; }
   .nb[data-tab="today"] .nb__slot .nb-quests { gap: 4px; }
   .nb[data-tab="today"] .nb__slot .nb-quest__pic { width: 38px; height: 38px; }
-  .nb[data-tab="today"] .nb__slot .nb-quest { grid-template-columns: 38px minmax(0, 1fr) auto; }
+  .nb[data-tab="today"] .nb__slot .nb-quest__front { grid-template-columns: 38px minmax(0, 1fr) auto; }
+  .nb[data-tab="today"] .nb__slot .nb-quest__answer .nb-btn { min-height: 34px; }
+  .nb[data-tab="today"] .nb__slot .nb-quest__ask { font-size: 16px; }
   .nb[data-tab="today"] .nb-quest__reward.nb-res { line-height: 1; }
   .nb[data-tab="today"] .nb-quest__reward.nb-res .res-icon { width: 18px; height: 18px; }
   .nb[data-tab="today"] .nb-quests__chest { width: 30px; height: 30px; }
@@ -833,7 +945,6 @@
   .nb[data-tab="today"] .nb-poster__body { gap: 5px; }
   .nb[data-tab="today"] .nb__slot--claim .nb-poster__body { gap: 5px 10px; }
   .nb[data-tab="today"] .nb__slot .nb-quests { gap: 3px; }
-  .nb[data-tab="today"] .nb__slot .nb-quest__swap.nb-btn { min-height: 22px; padding: 0 8px; }
 }
 
 /* An unlock (Korath first) */
@@ -938,12 +1049,25 @@
   .nb__slot--peek > .nb-poster > * { pointer-events: none; }
   .nb__slot--peek { cursor: pointer; }
   .nb__slot > .nb-poster--painted { height: 100%; }
-  .nb-poster__body { height: auto; max-height: 100%; }
+  /*
+   * The paper is as tall as its words, up to the card's room; past that the
+   * words scroll inside the paper, never out of it (owner, 15 Dec 2026: a long
+   * Alerts list spilled off its poster). A flex column, so the body's limit is
+   * the paper's own height (a percentage of an auto height is no limit).
+   */
+  .nb__slot > .nb-poster:not(.nb-poster--painted) { display: flex; flex-direction: column; }
+  .nb__slot > .nb-poster:not(.nb-poster--painted) > .nb-poster__body { flex: 0 1 auto; height: auto; min-height: 0; max-height: none; }
   .nb-poster--painted .nb-poster__body { height: 100%; }
   .nb__empty { flex: 1 0 100%; }
 
   .nb-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .nb-day--last { grid-column: span 2; }
+
+  /* A quest card's back on a narrow card: the words on two lines, slimmer plates. */
+  .nb-quest__back { padding: 4px 6px 4px 10px; }
+  .nb-quest__ask { font-size: 16px; }
+  .nb-quest__answer { gap: 4px; }
+  .nb-quest__answer .nb-btn { --skin-button-cap: 14px; --skin-button2-cap: 14px; min-width: 54px; padding-inline: 6px; }
   .nb-poster__title { font-size: 22px; }
 }
 

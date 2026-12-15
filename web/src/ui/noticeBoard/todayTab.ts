@@ -3,6 +3,7 @@ import type { EventReward } from "@/api/events";
 import type { GameNotification } from "@/api/notifications";
 import type { QuestPeriod, QuestSetView, QuestView, QuestsView } from "@/api/quests";
 import { achievementLineText } from "@/game/achievements/unlockText";
+import { shortAmount } from "@/game/events/eventsModel";
 import { baiterOpener } from "@/game/baiter/baiterOpener";
 import { friendLineBaiter, friendLineTab, friendLineText } from "@/game/friends/friendText";
 import { friendsOpener } from "@/game/friends/friendsView";
@@ -13,10 +14,11 @@ import { korathStep, korathStepText, type KorathStep } from "@/game/inferno/kora
 import { championPortrait } from "@/game/portraits";
 import { canSwap, loginDays, progressText, questPicture, questTitle, utcDayOf } from "@/game/quests/questsModel";
 import { CHAMPION_CAGE_TYPE, CHAMPION_CHAMBER_TYPE } from "@/game/yard/championModel";
+import type { YardKind } from "@/game/yard/buildingCostData";
 import { MAIN_YARD } from "@/game/yard/ownYards";
 import { el } from "@/ui/dom";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
-import { formatCompact, formatCountdown } from "@/ui/format";
+import { formatCountdown } from "@/ui/format";
 import { resourceIcon } from "@/ui/resourceIcon";
 import { jobLine, jobLineText } from "@/ui/yard/JobNotices";
 import { artUrl } from "../../artUrl";
@@ -123,7 +125,7 @@ const rewardChip = (rewards: readonly EventReward[]): HTMLElement => {
   if (first?.kind === "shiny") return resourceChip("shiny", `+${first.amount}`);
   if (first?.kind === "resources") {
     const entry = Object.entries(first.amounts).find(([, amount]) => typeof amount === "number" && amount > 0);
-    if (entry) return resourceChip(entry[0] as "r1", `+${formatCompact(entry[1] as number)}`);
+    if (entry) return resourceChip(entry[0] as "r1", `+${shortAmount(entry[1] as number)}`);
   }
   const chip = el("span", "nb-res");
   chip.append(posterIcon("gift", 16));
@@ -153,54 +155,231 @@ export const tickCountdowns = (root: ParentNode, now: number): void => {
   }
 };
 
+/* ── A daily quest turned over: its Swap (owner, 15 Dec 2026) ─────────── */
+
+/**
+ * Tapping a daily quest in progress turns its card over (a 3D flip, ~300 ms;
+ * at once when the device asks for less motion) to "Swap this quest?" with
+ * Yes and No: Yes is the day's free swap, and the new quest turns to the
+ * front; No, Escape or a tap anywhere else turns it back. With the day's swap
+ * used the back says so and turns back by itself. Weekly quests do not turn.
+ *
+ * Which card is over is kept here, not on the card: the board draws its
+ * posters again after every answer, and the card must stay where it was. The
+ * door forgets it when the board closes ({@link resetTodayFlip}).
+ */
+interface QuestFlip {
+  readonly slot: number;
+  /** `offer`: Yes / No; `used`: the day's swap is gone; `swapping`: Yes was pressed, the answer is on its way. */
+  readonly side: "offer" | "used" | "swapping";
+}
+
+/** How long "Swap used today" shows before the card turns back by itself. */
+export const USED_BACK_MS = 2_000;
+
+let flip: QuestFlip | null = null;
+/** The card of the quest turned over, as last drawn. */
+let flipRow: HTMLElement | null = null;
+/** A slot whose new quest turns to the front at the next draw (after a swap). */
+let turnToFront: number | null = null;
+let usedTimer: ReturnType<typeof setTimeout> | null = null;
+let stopOutside: (() => void) | null = null;
+
+const forgetOutside = (): void => {
+  stopOutside?.();
+  stopOutside = null;
+};
+
+const clearUsedTimer = (): void => {
+  if (usedTimer !== null) clearTimeout(usedTimer);
+  usedTimer = null;
+};
+
+/** Forgets the card turned over (the board closed), and its timer and listener. */
+export const resetTodayFlip = (): void => {
+  flip = null;
+  flipRow = null;
+  turnToFront = null;
+  clearUsedTimer();
+  forgetOutside();
+};
+
+/** Shows `row`'s front or its back: the faces' classes, which one can be reached, where the focus goes. */
+const showFace = (row: HTMLElement, over: boolean, focus: boolean): void => {
+  const card = row.querySelector<HTMLElement>(".nb-quest__flip");
+  const front = row.querySelector<HTMLElement>(".nb-quest__front");
+  const back = row.querySelector<HTMLElement>(".nb-quest__back");
+  if (!card || !front || !back) return;
+  card.classList.toggle("nb-quest__flip--over", over);
+  front.inert = over;
+  back.inert = !over;
+  front.setAttribute("aria-hidden", String(over));
+  back.setAttribute("aria-hidden", String(!over));
+  if (!focus) return;
+  if (over) (back.querySelector<HTMLElement>("[data-swap-yes]") ?? back).focus({ preventScroll: true });
+  else front.focus({ preventScroll: true });
+};
+
+/** Turns `row`'s card back to its front. */
+const turnBack = (row: HTMLElement, focus = true): void => {
+  flip = null;
+  flipRow = null;
+  clearUsedTimer();
+  forgetOutside();
+  showFace(row, false, focus && row.contains(document.activeElement));
+};
+
+/** Turns the card back when a tap lands anywhere but on it (the card as last drawn). */
+const watchOutside = (): void => {
+  forgetOutside();
+  const outside = (event: Event): void => {
+    const row = flipRow;
+    if (!row?.isConnected) {
+      forgetOutside();
+      return;
+    }
+    if (event.target instanceof Node && row.contains(event.target)) return;
+    if (flip && flip.side !== "swapping") turnBack(row, false);
+  };
+  document.addEventListener("pointerdown", outside, true);
+  stopOutside = () => document.removeEventListener("pointerdown", outside, true);
+};
+
+/** Turns `row`'s card over to `side`. A tap anywhere else, or Escape, turns it back. */
+const turnOver = (row: HTMLElement, slot: number, side: "offer" | "used"): void => {
+  if (flipRow && flipRow !== row && flipRow.isConnected) turnBack(flipRow, false);
+  flip = { slot, side };
+  flipRow = row;
+  showFace(row, true, true);
+  watchOutside();
+  clearUsedTimer();
+  if (side === "used") {
+    usedTimer = setTimeout(() => {
+      usedTimer = null;
+      if (flip?.slot === slot && flipRow?.isConnected) turnBack(flipRow);
+    }, USED_BACK_MS);
+  }
+};
+
+/** The back of a daily quest's card: "Swap this quest?" with Yes and No, or "Swap used today". */
+const questBack = (ctx: BoardContext, quest: QuestView, title: string, swapsLeft: number): HTMLElement => {
+  const back = el("div", "nb-quest__back");
+  back.tabIndex = -1;
+  if (!canSwap(quest, swapsLeft)) {
+    back.classList.add("nb-quest__back--used");
+    back.append(el("span", "nb-quest__ask", "Swap used today"), el("span", "nb-quest__later", "A new one tomorrow"));
+    back.setAttribute("role", "status");
+    return back;
+  }
+  const key = swapClaimKey(quest.slot);
+  const swapping = ctx.claiming() === key;
+  const ask = el("span", "nb-quest__ask", "Swap this quest?");
+  const yes = posterButton(swapping ? "…" : "Yes", () => {
+    const row = back.closest<HTMLElement>(".nb-quest");
+    flip = { slot: quest.slot, side: "swapping" };
+    clearUsedTimer();
+    forgetOutside();
+    refusals.delete(key);
+    void ctx.swapQuest(quest.slot).then((refused) => {
+      flip = null;
+      if (refused) refusals.set(key, refused);
+      else turnToFront = quest.slot;
+      // Not drawn again (the board closed, or a test): the card turns back where it is.
+      if (row?.isConnected) showFace(row, false, false);
+      ctx.changed();
+    });
+  });
+  yes.classList.add("nb-quest__yes");
+  yes.dataset["swapYes"] = String(quest.slot);
+  yes.setAttribute("aria-label", `Yes, swap ${title}`);
+  yes.disabled = ctx.claiming() !== null;
+  const no = posterButton("No", () => {
+    const row = back.closest<HTMLElement>(".nb-quest");
+    if (row) turnBack(row);
+  }, "ghost");
+  no.classList.add("nb-quest__no");
+  no.dataset["swapNo"] = String(quest.slot);
+  no.setAttribute("aria-label", `No, keep ${title}`);
+  no.disabled = swapping;
+  const buttons = el("span", "nb-quest__answer");
+  buttons.append(yes, no);
+  back.append(ask, buttons);
+  back.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || flip?.side === "swapping") return;
+    event.stopPropagation();
+    const row = back.closest<HTMLElement>(".nb-quest");
+    if (row) turnBack(row);
+  });
+  return back;
+};
+
+/**
+ * One quest's card. In progress: its picture, name, bar and reward; a daily
+ * one is a button that turns the card over to its Swap ({@link turnOver}).
+ * Finished: a glowing border and "Tap to claim" for the bar, and the card is
+ * the Claim. Claimed: a tick.
+ */
 const questRow = (ctx: BoardContext, period: QuestPeriod, quest: QuestView, swapsLeft: number): HTMLElement => {
   const state = quest.claimed ? "claimed" : quest.ready ? "ready" : "open";
   const row = el("li", `nb-quest nb-quest--${state}`);
   row.dataset["slot"] = String(quest.slot);
   const title = questTitle(quest);
+  const turns = period === "daily" && state === "open";
+  const claimKey = questClaimKey(quest.slot, period);
+  const front = el(turns || state === "ready" ? "button" : "div", "nb-quest__front");
   const pic = el("span", "nb-quest__pic");
   pic.append(posterPicture(questPicture(quest), "nb-quest__img"));
   const words = el("span", "nb-quest__words");
   const progress = el("span", "nb-quest__progress");
-  progress.append(
-    progressBar(Math.min(quest.have, quest.need), quest.need),
-    el("span", "nb-quest__count", progressText(quest)),
-  );
-  // The one free swap a day (as the Quests window had it): on a daily quest not done yet.
-  if (period === "daily" && canSwap(quest, swapsLeft)) {
-    const key = swapClaimKey(quest.slot);
-    const swap = posterButton(
-      ctx.claiming() === key ? "…" : "Swap",
-      () => void claim(ctx, key, () => ctx.swapQuest(quest.slot)),
-      "ghost",
+  if (state === "ready") {
+    progress.append(el("span", "nb-quest__tap", ctx.claiming() === claimKey ? "Claiming…" : "Tap to claim"));
+  } else {
+    progress.append(
+      progressBar(Math.min(quest.have, quest.need), quest.need),
+      el("span", "nb-quest__count", progressText(quest)),
     );
-    swap.classList.add("nb-quest__swap");
-    swap.dataset["swap"] = String(quest.slot);
-    swap.title = "Swap for another quest (1 free a day)";
-    swap.setAttribute("aria-label", `Swap: ${title}`);
-    swap.disabled = ctx.claiming() !== null;
-    progress.append(swap);
   }
   words.append(el("span", "nb-quest__name", title), progress);
-  let reward: HTMLElement;
-  if (quest.claimed) {
-    reward = tick();
-  } else if (quest.ready) {
-    const key = questClaimKey(quest.slot, period);
-    const button = posterButton(
-      ctx.claiming() === key ? "…" : "Claim",
-      () => void claim(ctx, key, () => ctx.claimQuest(period, quest.slot)),
-      "primary",
-    );
-    button.dataset["claim"] = key;
-    button.setAttribute("aria-label", `Claim: ${title}`);
-    button.disabled = ctx.claiming() !== null;
-    reward = button;
-  } else {
-    reward = rewardChip(quest.rewards);
-  }
+  const reward = quest.claimed ? tick() : rewardChip(quest.rewards);
   reward.classList.add("nb-quest__reward");
-  row.append(pic, words, reward);
+  front.append(pic, words, reward);
+  if (front instanceof HTMLButtonElement) {
+    front.type = "button";
+    front.disabled = state === "ready" && ctx.claiming() !== null;
+  }
+  if (state === "ready") {
+    front.dataset["claim"] = claimKey;
+    front.setAttribute("aria-label", `Claim: ${title}`);
+    front.title = "Tap to claim";
+    front.addEventListener("click", () => void claim(ctx, claimKey, () => ctx.claimQuest(period, quest.slot)));
+  }
+  if (!turns) {
+    row.append(front);
+    return row;
+  }
+  // A daily quest in progress: a card with its Swap on the back.
+  const free = canSwap(quest, swapsLeft);
+  front.dataset["swap"] = String(quest.slot);
+  front.setAttribute("aria-label", `${title}, ${progressText(quest)}. ${free ? "Press to swap it" : "Swap used today"}`);
+  front.title = free ? "Tap to swap this quest (1 free a day)" : "The day's free swap is used";
+  front.addEventListener("click", () => turnOver(row, quest.slot, free ? "offer" : "used"));
+  const card = el("div", "nb-quest__flip");
+  card.append(front, questBack(ctx, quest, title, swapsLeft));
+  row.append(card);
+  const over = flip?.slot === quest.slot;
+  // Drawn again while over: it stays over, and a tap elsewhere still turns it back.
+  if (over) {
+    flipRow = row;
+    if (flip?.side !== "swapping" && stopOutside === null) watchOutside();
+  }
+  showFace(row, over || turnToFront === quest.slot, false);
+  if (turnToFront === quest.slot) {
+    // Swapped: drawn over, then turned to its new front once it is on the board.
+    turnToFront = null;
+    requestAnimationFrame(() => requestAnimationFrame(() => showFace(row, false, row.contains(document.activeElement))));
+  } else if (over && flip?.side === "used" && usedTimer === null) {
+    turnBack(row, false);
+  }
   return row;
 };
 
@@ -313,13 +492,23 @@ export const starterLine = (ctx: BoardContext): HTMLElement | null => {
 
 /* ── 4. Alerts ────────────────────────────────────────────────────────── */
 
+/**
+ * Which yard's names an alert's buildings take: the Inferno's (the server
+ * marks its rows; seen from the Inferno itself, its own rows), else the
+ * surface's.
+ */
+const alertYardKind = (alert: GameNotification, here: Pick<BoardContext["mounts"]["store"], "kind" | "baseid"> | null): YardKind =>
+  alert.inferno === true || (here?.kind === "inferno" && alert.baseid !== null && alert.baseid === (here.baseid ?? null))
+    ? "inferno"
+    : "main";
+
 /** What an alert's row says, in plain words (its tooltip and screen reader line). */
-export const alertText = (alert: GameNotification): string =>
+export const alertText = (alert: GameNotification, yard: YardKind = alert.inferno === true ? "inferno" : "main"): string =>
   alert.kind === "achievement"
     ? achievementLineText(alert.jobs)
     : alert.kind === "friend"
       ? friendLineText(alert.jobs)
-      : jobLineText(alert.kind, alert.jobs);
+      : jobLineText(alert.kind, alert.jobs, yard);
 
 /** The painted icon an alert's row leads with: an attack, a finished job, an achievement, a friend, a catch-up. */
 const alertIcon = (alert: GameNotification, line: HTMLElement): GameIconName => {
@@ -333,16 +522,24 @@ const alertIcon = (alert: GameNotification, line: HTMLElement): GameIconName => 
 /** At most this many rows (the server keeps the last 20 of 7 days). */
 export const ALERT_ROWS = 20;
 
-/** Which yard an alert is about, when it is not the yard on screen: "Outpost", or "Main yard" seen from an outpost. */
-const alertYard = (alert: GameNotification, here: string | null): string[] =>
-  alert.baseid === here ? [] : [alert.baseid === null ? "Main yard" : "Outpost"];
+/**
+ * Which yard an alert is about, when it is not the yard on screen: "Main yard"
+ * seen from an outpost or the Inferno, "Inferno" (the server marks its rows),
+ * or "Outpost". An achievement or a friend's doing is the account's, of no
+ * yard: none.
+ */
+export const alertYard = (alert: GameNotification, here: string | null): string[] =>
+  alert.kind === "achievement" || alert.kind === "friend" || alert.baseid === here
+    ? []
+    : [alert.baseid === null ? "Main yard" : alert.inferno === true ? "Inferno" : "Outpost"];
 
 const alertRow = (ctx: BoardContext, alert: GameNotification): HTMLElement => {
   const row = el("li", `nb-alert${alert.read ? "" : " nb-alert--unread"}`);
   row.dataset["id"] = String(alert.id);
   row.tabIndex = 0;
-  const words = alertText(alert);
-  // A building named in an alert about the yard on screen (the main yard, or this outpost) is a
+  const yard = alertYardKind(alert, ctx.mounts.store);
+  const words = alertText(alert, yard);
+  // A building named in an alert about the yard on screen (the main yard, this outpost or the Inferno) is a
   // button that shows it, as the bell's list did.
   const here = ctx.mounts.store.baseid ?? null;
   const select =
@@ -353,7 +550,7 @@ const alertRow = (ctx: BoardContext, alert: GameNotification): HTMLElement => {
         }
       : null;
   const line =
-    alert.kind === "achievement" || alert.kind === "friend" ? el("span", "", words) : jobLine(alert.kind, alert.jobs, select);
+    alert.kind === "achievement" || alert.kind === "friend" ? el("span", "", words) : jobLine(alert.kind, alert.jobs, select, yard);
   line.classList.add("nb-alert__text");
   const badge = el("span", "nb-alert__icon");
   badge.append(posterIcon(alertIcon(alert, line), 24));
@@ -466,7 +663,7 @@ const unlockPoster = (unlock: UnlockView): PosterSpec => ({
     const stage = el("div", "nb-unlock__stage");
     stage.append(el("span", "nb-unlock__rays"), posterPicture(championPortrait("G4", 3, "card"), "nb-unlock__img"));
     body.append(stage, posterHead("Korath unlocked!", "A new champion"));
-    // His cage and chamber are on the main yard: from an outpost the button goes there first.
+    // His cage and chamber are on the main yard: from an outpost or the Inferno the button goes there first.
     if (ctx.mounts.store.kind !== "main") {
       body.append(
         posterButton("Go to main yard", () => {

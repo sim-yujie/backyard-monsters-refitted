@@ -38,7 +38,7 @@ import { formatAmount, formatCountdown } from "@/ui/format";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { centreWindow, type CentreWindow } from "@/ui/centreWindow";
 import { Panel } from "@/ui/Panel";
-import { resourceIcon, RESOURCE_KEYS } from "@/ui/resourceIcon";
+import { resourceIcon, RESOURCE_KEYS, type ResourceRealm } from "@/ui/resourceIcon";
 import { eventsArt } from "./eventsArt";
 import { mr2WelcomeCard, paintWelcomeReward, paintWelcomeTimeline, welcomeDaysText, welcomeStartsText } from "./mr2WelcomeCard";
 import { ROOKIE_CLAIM_KEY, rookiePassCard, tickRookieCard } from "./rookiePassCard";
@@ -180,15 +180,16 @@ export const rewardsText = (rewards: readonly EventReward[]): string =>
  * pictures and short figures, "[twig][pebble] +1K", the resources and Shiny
  * green with a plus as gains (owner, 28 Oct); the full words ("Day 3
  * claimed, gained 1,000 Twigs + 1,000 Pebbles") on hover and for a screen
- * reader.
+ * reader. `realm` draws the resources as that realm's whatever the screen's
+ * is (the Notice Board's claims in the Inferno pay the surface's).
  */
-export const claimedLine = (title: string, rewards: readonly EventReward[]): HTMLElement => {
+export const claimedLine = (title: string, rewards: readonly EventReward[], realm?: ResourceRealm): HTMLElement => {
   const words = rewards.length > 0 ? `${title}, gained ${rewardsText(rewards)}` : title;
   const line = el("span", "events-claimed");
   line.setAttribute("role", "img");
   line.setAttribute("aria-label", words);
   line.title = words;
-  line.append(el("span", "events-claimed__title", title), ...rewards.map((reward) => rewardBadge(reward, true)));
+  line.append(el("span", "events-claimed__title", title), ...rewards.map((reward) => rewardBadge(reward, true, realm)));
   return line;
 };
 
@@ -229,9 +230,10 @@ export const readyLine = (need: number, rewards: readonly EventReward[], kind: s
 
 /**
  * A small picture for one reward, and its short figure. A reward `gained`
- * (claimed, not on offer) signs its resources and Shiny "+10K", in green.
+ * (claimed, not on offer) signs its resources and Shiny "+10K", in green;
+ * `realm` draws its resources as that realm's ({@link claimedLine}).
  */
-export const rewardBadge = (reward: EventReward, gained = false): HTMLElement => {
+export const rewardBadge = (reward: EventReward, gained = false, realm?: ResourceRealm): HTMLElement => {
   const badge = el("span", `events-reward events-reward--${reward.kind}`);
   const pictures = el("span", "events-reward__pictures");
   let figure = "";
@@ -241,7 +243,7 @@ export const rewardBadge = (reward: EventReward, gained = false): HTMLElement =>
         const amount = reward.amounts[key] ?? 0;
         return amount > 0 ? [[key, amount] as const] : [];
       });
-      for (const [key] of amounts) pictures.append(resourceIcon(key, { decorative: true }));
+      for (const [key] of amounts) pictures.append(resourceIcon(key, { decorative: true, ...(realm && { realm }) }));
       // Three or four piles side by side spill out of a phone's day tile: a 2 x 2 block instead.
       if (amounts.length > 2) pictures.classList.add("events-reward__pictures--block");
       if (amounts.length === 2) pictures.classList.add("events-reward__pictures--pair");

@@ -7,6 +7,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
   unreadNotificationCount,
+  withInfernoYard,
 } from "../../services/notifications/notifications.js";
 
 /**
@@ -33,7 +34,7 @@ const ReadSchema = z.object({ id: z.coerce.number().int().positive() });
 
 export const listAnswer = async (em: EntityManager, user: User): Promise<NotificationAnswer> => {
   const now = new Date();
-  const notifications = await listNotifications(em, user.userid, now);
+  const notifications = await withInfernoYard(em, user.userid, await listNotifications(em, user.userid, now));
   return {
     status: Status.OK,
     body: { error: 0, notifications, unread: notifications.filter((one) => !one.read).length },

@@ -13,7 +13,7 @@ import {
 import { checkAttackDock, openAttack } from "./attackDock";
 import { checkFan, checkFanPresses } from "./fan";
 import { checkOutpostBonus, checkOutpostBonusBesidePanel } from "./outpostBonus";
-import { checkTodayBoard } from "./todayBoard";
+import { checkLongAlerts, checkTodayBoard } from "./todayBoard";
 import { checkTopBar } from "./topBar";
 import { checkWeatherLock } from "./weatherLock";
 import { checkFriendMenu, leaveFriendYard, openFriendYard } from "./friendYard";
@@ -308,6 +308,19 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
           open: async () => true,
         };
         await windowStep(page, profile, today, today.id, tally, () => checkTodayBoard(page, profile));
+
+        // A long Alerts list scrolls inside its own paper, phones too (owner, 15 Dec 2026).
+        const longAlerts: WindowCase = {
+          id: "notice-board-alerts",
+          label: "Notice Board long Alerts",
+          panel: ".nb__board",
+          items: null,
+          optional: true,
+          why: "no Notice Board on this yard",
+          tabs: false,
+          open: async () => true,
+        };
+        await windowStep(page, profile, longAlerts, longAlerts.id, tally, () => checkLongAlerts(page, profile));
 
         // The outpost view's bonus button and its busiest rows (OutpostBonus.ts),
         // put on the sandbox yard's row under the top bar: a sandbox has no outposts.

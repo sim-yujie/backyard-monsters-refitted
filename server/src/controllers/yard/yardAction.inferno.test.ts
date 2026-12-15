@@ -248,7 +248,8 @@ describe("which yard a request acts on", () => {
     });
     expect(state.caps).toEqual({ r1: START_CAP, r2: START_CAP, r3: START_CAP, r4: START_CAP });
     expect(state.workers).toEqual({ total: 1, busy: 0 });
-    expect(answer.outpost).toBeNull();
+    // Its catch-up's alerts name the Inferno yard, not the main yard (Notice Board in the Inferno, 15 Dec 2026).
+    expect(answer.outpost).toBe(INFERNO_BASEID);
   });
 
   test("while the new Inferno is switched off: 403 infernoOff, nothing read past the main row", async () => {

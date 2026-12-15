@@ -129,3 +129,81 @@ export const checkTodayBoard = async (page: Page, profile: Profile): Promise<str
   await closeAll(page);
   return null;
 };
+
+/** How many rows the long Alerts list gets: the most the server keeps. */
+const LONG_ALERTS = 20;
+
+/**
+ * A long Alerts list (owner, 15 Dec 2026: "If its too long, its not
+ * scrollable and out of the 'dimensions' of the poster"), on every screen,
+ * phones too: the list scrolls inside its own paper, never past it, and the
+ * title and Mark all read stay on the paper. The list is the server's 20 rows,
+ * faked at the route, so any account shows it.
+ */
+const measureAlerts = (tolerance: number): string[] => {
+  const problems: string[] = [];
+  const paper = document.querySelector<HTMLElement>('.nb[data-tab="today"] .nb__slot--alerts .nb-poster');
+  const list = paper?.querySelector<HTMLElement>(".nb-alerts");
+  const all = paper?.querySelector<HTMLElement>(".nb-alerts__all");
+  const head = paper?.querySelector<HTMLElement>(".nb-poster__head");
+  if (!paper || !list || !all || !head) return ["the Alerts poster has no list, title or Mark all read"];
+  const p = paper.getBoundingClientRect();
+  const fmt = (b: DOMRect): string => `${Math.round(b.top)} to ${Math.round(b.bottom)}`;
+  for (const [name, part] of [
+    ["the list", list],
+    ["Mark all read", all],
+    ["the title", head],
+  ] as const) {
+    const b = part.getBoundingClientRect();
+    if (b.top < p.top - tolerance || b.bottom > p.bottom + tolerance)
+      problems.push(`${name} (${fmt(b)}) sticks out of the Alerts paper (${fmt(p)})`);
+  }
+  if (list.scrollHeight <= list.clientHeight + 1) problems.push(`the list does not scroll (${list.scrollHeight}px in ${list.clientHeight}px)`);
+  if (getComputedStyle(list).overflowY !== "auto") problems.push("the list cannot be scrolled");
+  if (list.clientHeight < 60) problems.push(`the list shows almost nothing (${list.clientHeight}px)`);
+  return problems;
+};
+
+export const checkLongAlerts = async (page: Page, profile: Profile): Promise<string | null> => {
+  const at = Math.floor(Date.now() / 1000);
+  const notifications = Array.from({ length: LONG_ALERTS }, (_, i) => ({
+    id: 9000 + i,
+    kind: "achievement",
+    baseid: null,
+    at: at - i * 600,
+    read: i > 3,
+    jobs: [{ kind: "achievement", id: 20 + i, at: at - i * 600, t: null, detail: { name: `Layout check badge number ${i + 1}`, shiny: 5 } }],
+  }));
+  const route = "**/bm/notifications";
+  await page.route(route, (request) =>
+    request.request().method() === "GET"
+      ? request.fulfill({ json: { error: 0, notifications, unread: 4 } })
+      : request.fallback(),
+  );
+  try {
+    const opened = await page.evaluate(() => {
+      const hooks = (window as { __noticeBoard?: { open(tab?: string): void } }).__noticeBoard;
+      hooks?.open("today");
+      return hooks !== undefined;
+    });
+    if (!opened) return "no Notice Board on this yard";
+    const ready = await page
+      .locator('.nb[data-tab="today"] .nb-alert')
+      .nth(LONG_ALERTS - 1)
+      .waitFor({ state: "attached", timeout: 20_000 })
+      .then(() => true)
+      .catch(() => false);
+    if (!ready) return "the long Alerts list did not come";
+    await page.waitForTimeout(500);
+    const problems = await page.evaluate(measureAlerts, TOLERANCE);
+    if (problems.length > 0) {
+      const body = await page.screenshot({ timeout: 15_000 }).catch(() => null);
+      if (body) await test.info().attach(`${profile.id}-notice-board-alerts.png`, { body, contentType: "image/png" });
+    }
+    expect.soft(problems, `Notice Board long Alerts on ${profile.label} (${profile.width}x${profile.height})`).toEqual([]);
+    return null;
+  } finally {
+    await page.unroute(route);
+    await closeAll(page);
+  }
+};
