@@ -54,4 +54,14 @@ describe("every write the game sends carries its note", () => {
     expect(urls[0]!.split("?")).toHaveLength(2);
     expect(urls[1]).not.toContain("pi=");
   });
+
+  it("a Repeat attack carries the no-press log's numbers even when pressed; another pressed write does not (patch 11.8)", async () => {
+    vi.spyOn(performance, "now").mockReturnValue(1_000);
+    listeners.get("pointerdown")!({ isTrusted: true, pointerType: "touch", timeStamp: 1_000 });
+    vi.spyOn(performance, "now").mockReturnValue(1_400);
+    await post("/worldmapv2/autoattack", { baseid: "1" });
+    await post("/api/:apiVersion/bm/yard/bank", {});
+    expect(urls[0]).toMatch(/[?&]pi=t&pa=400&ph=400&pk=t$/);
+    expect(urls[1]).toMatch(/[?&]pi=t$/);
+  });
 });

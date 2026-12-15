@@ -1,3 +1,4 @@
+import { noteCellOpen, type CellOpenSource } from "@/api/pointerSignal";
 import { ClusterLayer } from "@/game/maproom/cluster/ClusterLayer";
 import { cellKey } from "@/game/maproom/cluster/clusterRules";
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
@@ -530,7 +531,7 @@ export class MapRoom2Scene implements Scene {
         onMessageFriend: (friend) => void this.mail?.openCompose({ userid: friend.userid, name: friend.username }),
         onHome: () => this.goHome(),
         onRefresh: () => this.refreshNow(),
-        onJump: (cell) => this.jumpTo(cell),
+        onJump: (cell, source) => this.jumpTo(cell, undefined, true, source),
         onBookmarkAdd: (name) => this.addBookmark(name),
         onBookmarkRemove: (index) => {
           this.bookmarks.remove(index);
@@ -664,7 +665,7 @@ export class MapRoom2Scene implements Scene {
       },
       onShowOnMap: (cell) => {
         this.mail?.close();
-        this.jumpTo(cell);
+        this.jumpTo(cell, undefined, true, "mail");
       },
       // A truce accepted in the mailbox: its mark and its Attack block come with fresh zones (#203).
       onTruceAccepted: () => this.store.refreshVisible(),
@@ -705,7 +706,7 @@ export class MapRoom2Scene implements Scene {
       // In move mode a tap on one of the player's yards ticks it (beta 9 #7).
       onSelect: (cell) => {
         if (this.transfer?.tapCell(cell.col, cell.row)) return;
-        this.selectCell(cell);
+        this.selectCell(cell, "click");
       },
       onZoomToCell: (cell) => {
         if (this.transfer?.tapCell(cell.col, cell.row)) return;
@@ -759,7 +760,7 @@ export class MapRoom2Scene implements Scene {
       };
       // The live map's test hooks (beta 9): open a cell, hold the rings for stills, read the link.
       (globalThis as Record<string, unknown>)["__liveMap"] = {
-        select: (col: number, row: number, zoom?: number) => this.jumpTo({ col, row }, zoom),
+        select: (col: number, row: number, zoom?: number) => this.jumpTo({ col, row }, zoom, true, "test"),
         view: (col: number, row: number, zoom?: number) => this.jumpTo({ col, row }, zoom, false),
         freezeRings: (fraction: number | null) => this.renderer.rings.freeze(fraction),
         rings: () => this.renderer.rings.active,
@@ -1028,7 +1029,7 @@ export class MapRoom2Scene implements Scene {
         }));
       },
       zoomToFit: (box, insets) => this.zoomToFit(box, insets),
-      openCell: (col, row) => this.selectCell({ col, row }),
+      openCell: (col, row) => this.selectCell({ col, row }, "click"),
       scaleAt: (y) => (this.tilt ? this.tilt.scaleAt(y) : 1),
       squash: () => (this.tilt ? this.tilt.squash : 1),
       canvas,
@@ -1336,7 +1337,7 @@ export class MapRoom2Scene implements Scene {
     this.pendingFocus = null;
     if (!focus || !inWorld(focus.cell.col, focus.cell.row)) return;
     // Its card opens only when the player asked for that cell (`MapFocus.open`).
-    this.jumpTo(focus.cell, DEFAULT_ZOOM, cardOnEntry(focus));
+    this.jumpTo(focus.cell, DEFAULT_ZOOM, cardOnEntry(focus), "back");
     if (focus.takenOver) this.ui?.showTakenOver(focus.takenOver.kind, focus.takenOver.name);
   }
 
@@ -1473,15 +1474,16 @@ export class MapRoom2Scene implements Scene {
   private zoomToCell(cell: OffsetCell): void {
     this.camera.zoom = Math.min(this.camera.zoom * 2, this.camera.maxZoom);
     this.camera.centreOn(this.cellPoint(cell));
-    this.selectCell(cell);
+    this.selectCell(cell, "click");
   }
 
-  private jumpTo(cell: OffsetCell, zoom?: number, select = true): void {
+  /** `source`: what asked, when the card opens (the no-press log, `api/pointerSignal.ts` noteCellOpen). */
+  private jumpTo(cell: OffsetCell, zoom?: number, select = true, source?: CellOpenSource): void {
     if (!inWorld(cell.col, cell.row)) return;
     if (zoom !== undefined) this.camera.zoom = zoom;
     this.camera.centreOn(this.cellPoint(cell));
     this.camera.dirty = true;
-    if (select) this.selectCell(cell);
+    if (select) this.selectCell(cell, source);
   }
 
   /**
@@ -1575,7 +1577,7 @@ export class MapRoom2Scene implements Scene {
       });
       return;
     }
-    this.jumpTo(this.home);
+    this.jumpTo(this.home, undefined, true, "home");
   }
 
   /* ── Selection ──────────────────────────────────────────────────────── */
@@ -1617,7 +1619,9 @@ export class MapRoom2Scene implements Scene {
     ui.showHover(content, { left: centre.x - half, right: centre.x + half, middle: centre.y });
   }
 
-  private selectCell(cell: OffsetCell): void {
+  /** `source`: how the card was opened, kept for the no-press log (`api/pointerSignal.ts`); none for a card shown again. */
+  private selectCell(cell: OffsetCell, source?: CellOpenSource): void {
+    if (source) noteCellOpen(source);
     this.selected = cell;
     this.cluster?.setSelected(cellKey(cell.col, cell.row));
     this.renderer.setSelected(cell);
