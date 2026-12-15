@@ -2,7 +2,8 @@ import type { Friend } from "@/api/friends";
 import { canHelp } from "@/game/friends/friendText";
 import { friendsStore as sharedStore, type FriendsStore } from "@/game/friends/friendsStore";
 import { formatAmount } from "@/ui/format";
-import { gameIcon, gameIconUrl } from "@/ui/gameIcon";
+import { gameIcon } from "@/ui/gameIcon";
+import { paintDockButton } from "@/ui/yard/dockArt";
 import { make } from "./rows";
 import { FriendsWindow, type FriendsWindowOptions } from "./FriendsWindow";
 import "./friends-button.css";
@@ -38,8 +39,8 @@ export const FRIENDS_BUTTON_GAP = 8;
  * past the corner column's bottom button (Map, or Menu), whose box holds its
  * word too. Null while that button is not on screen.
  */
-export const friendsButtonLeft = (layer: DOMRect, anchor: DOMRect | null): number | null =>
-  anchor && anchor.width > 0 ? Math.round(anchor.right - layer.left + FRIENDS_BUTTON_GAP) : null;
+export const friendsButtonLeft = (layer: DOMRect, anchor: DOMRect | null, gap: number = FRIENDS_BUTTON_GAP): number | null =>
+  anchor && anchor.width > 0 ? Math.round(anchor.right - layer.left + gap) : null;
 
 /**
  * Keeps `element` just right of the corner column's bottom button (Map, or
@@ -60,7 +61,9 @@ export const followMapColumn = (layer: HTMLElement, element: HTMLElement, rightV
       const box = child.getBoundingClientRect();
       if (box.width > 0 && (!anchor || box.bottom >= anchor.bottom)) anchor = box;
     }
-    const at = friendsButtonLeft(layer.getBoundingClientRect(), anchor);
+    // A painted button (no sign, dock-art.css) keeps the dock's own gap between buttons, the column's.
+    const columnGap = left && element.classList.contains("yard-dock__button--painted") ? Number.parseFloat(getComputedStyle(left).rowGap) : NaN;
+    const at = friendsButtonLeft(layer.getBoundingClientRect(), anchor, Number.isFinite(columnGap) ? columnGap : FRIENDS_BUTTON_GAP);
     if (at === null) return;
     element.style.left = `${at}px`;
     layer.style.setProperty(rightVar, `${at + element.offsetWidth}px`);
@@ -132,14 +135,10 @@ export class FriendsButton {
     this.element.setAttribute("aria-expanded", "false");
     const disc = make("span", "yard-dock__disc");
     this.badge.hidden = true;
-    // The painted two monster heads (the profile's Friends icon), as Monsters
-    // beside it wears its painted monster: no line icon (owner, 9 Nov).
-    const picture = make("img", "yard-dock__picture friends-button__picture");
-    picture.src = gameIconUrl("friends", 64);
-    picture.alt = "";
-    picture.decoding = "async";
-    picture.draggable = false;
-    disc.append(picture, this.badge);
+    // The painted two monster heads (the profile's Friends icon) with the
+    // name on the nameplate under them (dockArt.ts, owner 15 Dec 2026).
+    paintDockButton(this.element, disc, "friends");
+    disc.append(this.badge);
     this.element.append(disc, make("span", "yard-dock__label", "Friends"));
     this.element.addEventListener("click", (event) => {
       if (this.window) {

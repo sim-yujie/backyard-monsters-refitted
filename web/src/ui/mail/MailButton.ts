@@ -1,5 +1,6 @@
 import { formatAmount } from "@/ui/format";
 import { icon } from "@/ui/icons";
+import { paintDockButton } from "@/ui/yard/dockArt";
 import "@/ui/styles/mail.css";
 
 /**
@@ -48,7 +49,8 @@ export class MailButton {
       const disc = document.createElement("span");
       disc.className = "yard-dock__disc";
       this.badge.className = "yard-dock__badge mail-badge";
-      disc.append(icon("mail", 29), this.badge);
+      paintDockButton(this.element, disc, "mail");
+      disc.append(this.badge);
       label.className = "yard-dock__label";
       this.element.append(disc, label);
     } else {

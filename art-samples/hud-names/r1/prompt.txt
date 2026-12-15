@@ -1,0 +1,31 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+We are painting the round HUD buttons of our mobile/web game Backyard Monsters Revamped. Each button carries its name stamped into a thick crescent at the bottom of its rim, like the lettering round the edge of a coin. The owner has CHOSEN this design (approved-b.png: Map, Build, More, Modern look on top, Classic look below). We will build all 18 buttons from ONE shared painted base per look, adding the icon and the curved word by script, so the set is perfectly consistent. This sheet is that KIT OF BLANK BASES.
+
+The attached images:
+- approved-b.png: the chosen design. Reproduce its build, materials and proportions closely: a clean circle with a rim; the rim is a thin ring at the top and swells into a thick crescent band along the bottom. Modern: the band is worn yellow scrap metal riveted onto the steel rim. Classic: the band is the polished gold-cream ring thickened.
+- ref-modern.png: the Modern look's REAL painted UI pieces (riveted rusty steel close disc, yellow riveted scrap-metal title plate, orange riveted button, iron chip, steel tab, rusty riveted frame).
+- ref-classic.png: the Classic look's REAL painted UI pieces (red close disc with a thick gold-brown ring, cream parchment tab and frame, golden pill button, brown chip).
+The bases must look painted by the same artist as these real pieces.
+
+Canvas 1536x1024 split into 3 columns x 2 rows of equal 512x512 cells. One base centred in each cell, every base EXACTLY the same size: a circle 400 px across, nothing touching a cell edge.
+- Row 1 = MODERN look (worn riveted scrap metal, like the top row of approved-b.png):
+  - column 1: disc face dark slate blue-grey (#63778a lit at the top to #26313c), thin rim of worn riveted steel with a touch of rust and copper. Crescent band of yellow scrap metal (worn chipped yellow paint, #e8a817 to #b87a0a), one small dark rivet at each pointed tip of the band, nowhere else on the band.
+  - column 2: the same base with a burnt-orange face (#a35624 to #3e1a06) and an orange-rust steel rim (the main Build button); the same yellow band.
+  - column 3: an exact copy of column 1 (a second take of the same base).
+- Row 2 = CLASSIC look (warm, smooth, softly lit, like the bottom row of approved-b.png):
+  - column 1: disc face warm brown (#a06a32 at the top to #40220a), rim a polished gold-cream ring like the Classic close disc, swelling into a smooth gold-cream crescent band (#f3d58a to #c9973e) at the bottom, a thin darker gold line along the band's top edge where it meets the face.
+  - column 2: the same base with a warm orange face (#c4560e to #5a1e02) and the same gold ring and band.
+  - column 3: an exact copy of column 1.
+
+GEOMETRY (very important, the same in all six):
+- The crescent band's OUTER edge is the circle itself. Its INNER (top) edge is a gentle arc, flatter than the circle, curving the same way (lowest in the middle).
+- At the very bottom the band is 26% of the circle's diameter thick (about 104 px). It stays thick across most of its length (still about 20% of the diameter thick 45 degrees either side of the bottom) and only then tapers to pointed tips that merge into the thin rim about 80 degrees either side of the bottom, so the band spans the lower 160 degrees of the circle.
+- The band is BLANK: no letters, no marks, no rivets in its middle, an even clean surface (a curved word will be added along it).
+- The disc face above the band is EMPTY: no icon, no symbol, an even softly lit surface (icons will be added there). The top-right of each disc has no ornament.
+- The thin rim round the top half is the same thickness in all six.
+
+Restrained, hand-made game art: matte with modest highlights, few big readable parts, soft bevels, light from the upper left, a soft dark outer edge so the button reads on grass. NOT the over-shiny, over-detailed "generated" finish: no glossy plastic sheen, no tiny noisy scratches, no ornament for its own sake. No glow, no neon, no sparkles, no drop shadow under the buttons, no ground. No text anywhere.
+
+The whole sheet on a flat solid magenta (#FF00FF) background, no grid lines, no labels, no frame.
+Save the final PNG as sheet.png in the current working directory.

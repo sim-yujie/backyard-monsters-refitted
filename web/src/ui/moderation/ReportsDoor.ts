@@ -3,7 +3,7 @@ import { modReportsApi, type ModReportsApi, type ModStatus } from "@/api/modRepo
 import { make } from "@/ui/friends/rows";
 import { ReportsWindow } from "./ReportsWindow";
 import { setModStatus } from "./modStatus";
-import { artUrl } from "../../artUrl";
+import { paintDockButton } from "@/ui/yard/dockArt";
 
 /**
  * The moderators' way into Reports (owner, 12 Nov 2026): a button in the
@@ -30,7 +30,6 @@ export interface ReportsDoorOptions {
 export const REPORTS_DOOR_TEXT = {
   label: "Reports",
   title: "Reports: chat lines players reported and the word filter caught",
-  picture: artUrl("/assets/popups/military.png"),
 } as const;
 
 /** The badge caps here, so it stays one small disc. */
@@ -65,14 +64,11 @@ export class ReportsDoor {
     this.button.setAttribute("aria-haspopup", "dialog");
     this.button.title = REPORTS_DOOR_TEXT.title;
     const disc = make("span", "yard-dock__disc");
-    const picture = make("img", "yard-dock__picture");
-    picture.src = REPORTS_DOOR_TEXT.picture;
-    picture.alt = "";
-    picture.decoding = "async";
-    picture.draggable = false;
+    // Its painted picture (the mock-up's monster, the name on its nameplate; dockArt.ts).
+    paintDockButton(this.button, disc, "reports");
     this.badge = make("span", "yard-dock__badge reports-door__badge");
     this.badge.hidden = true;
-    disc.append(picture, this.badge);
+    disc.append(this.badge);
     this.button.append(disc, make("span", "yard-dock__label", REPORTS_DOOR_TEXT.label));
     this.button.addEventListener("click", () => this.toggle());
     this.button.hidden = true;

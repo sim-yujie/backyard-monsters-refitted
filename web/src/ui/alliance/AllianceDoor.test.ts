@@ -24,7 +24,10 @@ describe("AllianceDoor", () => {
     const door = new AllianceDoor({ container: document.body, api: api() });
     expect(door.button.dataset["dock"]).toBe("alliance");
     expect(door.button.hidden).toBe(true);
-    expect(door.button.querySelector<HTMLImageElement>(".yard-dock__picture")!.src).toContain("ui/icons/alliance-64.webp");
+    const disc = door.button.querySelector<HTMLElement>(".yard-dock__disc--painted")!;
+    expect(disc.dataset["art"]).toBe("alliance");
+    expect(disc.style.getPropertyValue("--dock-art-modern")).toContain("/ui/dock/modern/alliance.webp");
+    expect(door.button.querySelector(".yard-dock__label")!.textContent).toBe("Alliance");
     door.setAvailable(true);
     expect(door.button.hidden).toBe(false);
     door.destroy();

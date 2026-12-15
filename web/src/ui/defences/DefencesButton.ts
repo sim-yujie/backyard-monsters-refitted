@@ -1,4 +1,4 @@
-import { icon } from "@/ui/icons";
+import { paintDockButton } from "@/ui/yard/dockArt";
 import "@/ui/styles/defences.css";
 
 /**
@@ -20,7 +20,7 @@ export class DefencesButton {
 
     const disc = document.createElement("span");
     disc.className = "yard-dock__disc";
-    disc.append(icon("shield", 29));
+    paintDockButton(this.element, disc, "defences");
 
     const label = document.createElement("span");
     label.className = "yard-dock__label";

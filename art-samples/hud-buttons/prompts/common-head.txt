@@ -1,0 +1,16 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+We are redrawing the round HUD buttons of our mobile/web game Backyard Monsters Revamped so that each button carries its NAME painted into the button art itself (today the name sits on a separate little sign under each button, which wastes space on phones).
+
+The attached images are REAL art from the game:
+- dock-modern-today.png and dock-classic-today.png: today's button dock in the game, in its two looks ("Modern" and "Classic"), at 2x phone size. Today the discs are plain CSS circles with a simple line icon; the name signs under them are the game's real painted label plates.
+- ref-modern.png: the Modern look's real painted UI pieces: a riveted rusty steel close disc, a yellow riveted scrap-metal title plate, an orange riveted metal button, a dark iron chip, a steel tab, a rusty riveted iron frame, and two of the game's painted icons (calendar with star, shield).
+- ref-classic.png: the Classic look's real painted UI pieces: a glossy red close disc with a thick gold-brown ring, a red cloth ribbon with bone ends, a glossy golden pill button, a brown chip, cream parchment tab and frame with crossed bones at the corners, and the same two painted icons.
+Study them closely: the new buttons must look like they were painted by the same artist as these pieces, for the same game.
+
+Make a SHEET of 6 round HUD buttons. Canvas 1536x1024 split into 3 columns x 2 rows of equal 512x512 cells. One button centred in each cell, the whole button about 78% of the cell width, generous margins, nothing touching a cell edge, all six the same size.
+- Row 1 = the MODERN look (rusty riveted scrap metal, like ref-modern.png): disc face a dark slate blue-grey (#63778a lit top to #26313c), its rim riveted steel with a touch of rust and copper.
+- Row 2 = the CLASSIC look (warm, smooth, softly lit, like ref-classic.png): disc face a warm brown (#a06a32 to #40220a), its rim a thick polished gold-cream ring like the Classic close disc.
+- The BUILD button (middle column) in both rows has an orange disc face instead (Modern: burnt orange #a35624 to #3e1a06 with an orange-steel rim; Classic: warm orange #c4560e to #5a1e02 with the gold ring). It is the main button.
+- Columns, left to right: 1 = MAP (icon: a small folded paper treasure map, three panels, a dotted trail and a red X), 2 = BUILD (icon: a chunky wooden-handled hammer, steel head, tilted), 3 = MORE (icon: three big round dots in a row, like a "more" menu, painted as three chunky metal studs (Modern) / three smooth cream pearls (Classic)).
+- Each icon is painted (not a line icon), sits in the UPPER part of the disc, and is a little smaller than today's so the name fits.
