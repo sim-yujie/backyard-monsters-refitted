@@ -3,7 +3,7 @@ import { MikroORM, type EntityManager } from "@mikro-orm/postgresql";
 
 import ormConfig from "../../../mikro-orm.config.js";
 import { memoryRedis } from "../../../testing/memoryRedis.js";
-import { armyShapedOutpost, mapSliceLikeSql } from "../../../testing/outpostMapData.js";
+import { armyShapedOutpost, mapSliceKeptByRule, mapSliceLikeSql } from "../../../testing/outpostMapData.js";
 import { seeded } from "../../../testing/outpostIncome.js";
 
 /**
@@ -112,10 +112,12 @@ describe.skipIf(!dbName)("the outpost map slice on a real database", () => {
       const layout = JSON.parse(JSON.stringify(cases[i] ?? null));
       const want = expected(layout);
       if (Bun.deepEquals(row.data, want, true)) return [];
-      // Nothing kept but one entry: the database's first in its own key order, any one of the layout's.
+      // Only where the rule kept nothing and fell back to one entry: the database's first in its own
+      // key order, any one of the layout's. Any other slice must match exactly.
+      const fellBack = isObject(layout) && Object.keys(layout).length > 0 && Object.keys(mapSliceKeptByRule(layout)).length === 0;
       const got = row.data as { v: number; b: Record<string, unknown> };
-      const kept = Object.entries(got?.b ?? {});
-      const one = kept.length === 1 && Object.keys(want.b as object).length === 1 && Bun.deepEquals(layout[kept[0]![0]], kept[0]![1], true);
+      const kept = isObject(got?.b) ? Object.entries(got.b) : [];
+      const one = fellBack && got?.v === 1 && kept.length === 1 && Object.hasOwn(layout, kept[0]![0]) && Bun.deepEquals(layout[kept[0]![0]], kept[0]![1], true);
       return one ? [] : [{ i, got: row.data, want }];
     });
     expect(differ.slice(0, 3)).toEqual([]);
@@ -232,7 +234,11 @@ describe.skipIf(!dbName)("the outpost map slice on a real database", () => {
     await sql(`ALTER TABLE bym.save DISABLE TRIGGER save_sync_mapdata`);
     try {
       await sql(`UPDATE bym.save SET mapdata = NULL WHERE basesaveid = ANY(?::int[])`, [`{${ids.slice(0, 50).join(",")}}`]);
-      await sql(`UPDATE bym.save SET mapdata = '{"v": 0, "b": {}}'::jsonb WHERE basesaveid = ANY(?::int[])`, [`{${ids.slice(50, 80).join(",")}}`]);
+      await sql(`UPDATE bym.save SET mapdata = '{"v": 0, "b": {}}'::jsonb WHERE basesaveid = ANY(?::int[])`, [`{${ids.slice(50, 65).join(",")}}`]);
+      // No `b`, a `v` that is a string, not an object: not trusted either.
+      await sql(`UPDATE bym.save SET mapdata = '{"v": 1}'::jsonb WHERE basesaveid = ANY(?::int[])`, [`{${ids.slice(65, 72).join(",")}}`]);
+      await sql(`UPDATE bym.save SET mapdata = '{"v": "1", "b": {}}'::jsonb WHERE basesaveid = ANY(?::int[])`, [`{${ids.slice(72, 77).join(",")}}`]);
+      await sql(`UPDATE bym.save SET mapdata = '[1]'::jsonb WHERE basesaveid = ANY(?::int[])`, [`{${ids.slice(77, 80).join(",")}}`]);
     } finally {
       await sql(`ALTER TABLE bym.save ENABLE TRIGGER save_sync_mapdata`);
     }

@@ -78,7 +78,8 @@ describe("the map slice answers as the whole row", () => {
     expect(freed).toBeGreaterThan(50);
     // Junk entries make today's catch-up throw; the slice keeps them, so it throws alike. Most rows read fine.
     expect(threw).toBeLessThan(compared / 5);
-  });
+    // 24,000 comparisons: over bun's default 5 s on a busy PC, more on a CI runner.
+  }, 60_000);
 
   test("a layout with buildings but none the army reads still culls, an empty one does not", () => {
     const walls = { "7": { t: 17, id: 7, l: 3 }, "8": { t: 17, id: 8, l: 3 } } as unknown as BuildingDataMap;

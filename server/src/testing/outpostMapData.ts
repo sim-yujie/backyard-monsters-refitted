@@ -24,6 +24,21 @@ const ARMY_TYPES = new Set([13, 15, 16, 128]);
  */
 export const mapSliceLikeSql = (buildingdata: unknown): unknown => {
   if (buildingdata === null || typeof buildingdata !== "object" || Array.isArray(buildingdata)) return buildingdata;
+  const kept = mapSliceKeptByRule(buildingdata as Record<string, unknown>);
+  if (Object.keys(kept).length === 0) {
+    const first = Object.entries(buildingdata)[0];
+    if (first) kept[first[0]] = first[1];
+  }
+  return kept;
+};
+
+/**
+ * The entries of a layout object the slice rule keeps on their own merits,
+ * before {@link mapSliceLikeSql} falls back to one entry when that is none:
+ * so a test can tell the fallback (where the database's pick of entry may
+ * differ) from a slice that must match exactly.
+ */
+export const mapSliceKeptByRule = (buildingdata: Record<string, unknown>): Record<string, unknown> => {
   const kept: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(buildingdata)) {
     if (value === null || typeof value !== "object" || Array.isArray(value)) {
@@ -39,10 +54,6 @@ export const mapSliceLikeSql = (buildingdata: unknown): unknown => {
     if (t === undefined || t === null) continue;
     if (typeof t === "number" && !ARMY_TYPES.has(t)) continue;
     kept[key] = value;
-  }
-  if (Object.keys(kept).length === 0) {
-    const first = Object.entries(buildingdata)[0];
-    if (first) kept[first[0]] = first[1];
   }
   return kept;
 };

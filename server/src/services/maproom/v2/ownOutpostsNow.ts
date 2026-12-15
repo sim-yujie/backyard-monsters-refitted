@@ -22,7 +22,9 @@ import { outpostWorkerAt } from "./idleWorkers.js";
  * being written or polled. `mapOutpostsEquivalence.test.ts` holds the two
  * side by side.
  *
- * A row whose slice is missing or of another format is read whole, as before.
+ * A row whose slice is missing or of another format is read whole, as before,
+ * in the same query, so its layout is always of the same write as its other
+ * columns.
  */
 
 /** The slice's format; a slice of any other is not trusted. */
@@ -40,6 +42,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 /**
  * The `buildingdata` to read for a row from its slice, or undefined when the
  * slice cannot be trusted (missing, another format): then the whole row.
+ * {@link MAP_COLUMNS} asks the database the same question ({@link SLICE_OR_LAYOUT}).
  */
 export const mapDataBuildings = (value: unknown): { buildingdata: BuildingDataMap | null } | undefined => {
   if (!isObject(value) || value.v !== MAP_DATA_VERSION || !("b" in value)) return undefined;
@@ -47,12 +50,21 @@ export const mapDataBuildings = (value: unknown): { buildingdata: BuildingDataMa
 };
 
 /**
+ * The row's `buildingdata` as {@link mapDataBuildings} picks it, worked out in
+ * the query: the slice's buildings when the slice is an object of this format
+ * with a `b` (`->` gives SQL NULL only for a missing key, a JSON null `b` is
+ * kept as null), the whole layout otherwise. A trusted slice never loads the
+ * layout.
+ */
+const SLICE_OR_LAYOUT = `CASE WHEN jsonb_typeof(mapdata) = 'object' AND mapdata->'v' = '${MAP_DATA_VERSION}'::jsonb AND mapdata->'b' IS NOT NULL
+  THEN mapdata->'b' ELSE buildingdata END AS buildingdata`;
+
+/**
  * The columns the map reads off an own outpost: those the army catch-up
  * (`monstersForMapMany`'s) and the worker (`outpostWorkerSaves`'s) read, with
- * the slice in place of the layout.
+ * the slice in place of the layout where it can be trusted.
  */
-const MAP_COLUMNS =
-  "basesaveid, type, savetime, monsters, buildinghealthdata, storedata, academy, resources, outposts, mapversion, points, mapdata";
+const MAP_COLUMNS = `basesaveid, type, savetime, monsters, buildinghealthdata, storedata, academy, resources, outposts, mapversion, points, ${SLICE_OR_LAYOUT}`;
 
 /** One row of {@link MAP_COLUMNS}, as the database driver gives it. */
 type MapRow = Pick<
@@ -61,6 +73,7 @@ type MapRow = Pick<
   | "type"
   | "savetime"
   | "monsters"
+  | "buildingdata"
   | "buildinghealthdata"
   | "storedata"
   | "academy"
@@ -68,7 +81,6 @@ type MapRow = Pick<
   | "outposts"
   | "mapversion"
   | "points"
-  | "mapdata"
 >;
 
 /** A Postgres int array literal of the ids. */
@@ -87,7 +99,8 @@ export interface OwnOutpostsNow {
 /**
  * The army and the worker of each of the viewer's own outposts as of `now`:
  * what `monstersForMapMany` and `outpostWorkerSaves` give for them, from one
- * query that reads each outpost's slice rather than its layout.
+ * query that reads each outpost's slice rather than its layout (or, with no
+ * slice to trust, its layout).
  *
  * Read as plain rows, outside the ORM: they are read, never written (a
  * layout slice must never be written back), and a thousand outposts' entities
@@ -109,26 +122,13 @@ export const ownOutpostsNow = async (
   const rows = await postgres.em.execute<MapRow[]>(`SELECT ${MAP_COLUMNS} FROM bym.save WHERE basesaveid = ANY(?::int[])`, [
     idArray(unique),
   ]);
-  const sliced = new Map(rows.map((row) => [row.basesaveid, mapDataBuildings(row.mapdata)]));
-  const missing = rows.filter((row) => !sliced.get(row.basesaveid)).map((row) => row.basesaveid);
-  const whole = missing.length
-    ? await postgres.em.execute<Pick<Save, "basesaveid" | "buildingdata">[]>(
-        "SELECT basesaveid, buildingdata FROM bym.save WHERE basesaveid = ANY(?::int[])",
-        [idArray(missing)],
-      )
-    : [];
-  const layouts = new Map(whole.map((row) => [row.basesaveid, row.buildingdata]));
-
   let viewerMain: Promise<ArmyOwner> | undefined;
   for (const row of rows) {
-    const slice = sliced.get(row.basesaveid);
-    // A row whose layout went between the two reads reads as one with none, as before it would have.
-    const buildingdata = slice ? slice.buildingdata : layouts.get(row.basesaveid);
     const yard = {
       type: row.type,
       savetime: row.savetime,
       monsters: row.monsters,
-      buildingdata,
+      buildingdata: row.buildingdata,
       buildinghealthdata: row.buildinghealthdata,
       storedata: row.storedata,
       academy: row.academy,
