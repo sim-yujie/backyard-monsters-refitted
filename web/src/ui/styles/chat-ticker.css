@@ -971,6 +971,15 @@
   }
 }
 
+/* More's fan of bubbles rises from the dock into the middle of the screen,
+   where the open dock sits on a phone on its side and the bottom-left dock on
+   a narrow tablet (layout check: Goals could not be pressed). While the fan
+   is out the chat steps aside at every size, as it already did on an upright
+   phone (bubble-menu.css), and is back as the fan folds. */
+:root .overlay__layer:has(> .yard-dock .bubble-menu--open) > .chat-box.chat-box--ticker {
+  display: none;
+}
+
 /* ── Where it sits ─────────────────────────────────────────────────── */
 
 /* iPad and PC: folded beside Friends in the strip above the bottom edge;
