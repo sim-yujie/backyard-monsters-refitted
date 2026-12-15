@@ -255,7 +255,7 @@ describe.skipIf(!dbName)("releasing a banned player's outposts (releaseOutposts.
     expect(await n(`bym.world_map_cell WHERE uid = ? AND base_type = 3`, [B])).toBe(4);
     expect(await n(`bym.outpost_label WHERE userid = ?`, [B])).toBe(1);
     expect(await untouched()).toEqual(before);
-    expect(store.strings.size).toBe(9);
+    expect(store.strings.size).toBe(10);
     expect(store.hashes.size).toBe(0);
   });
 
