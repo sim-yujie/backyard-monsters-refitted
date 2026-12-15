@@ -1,4 +1,6 @@
 import { quietLogin } from "@/game/quietLogin";
+import { setBoardLink } from "@/game/noticeBoard/boardLinks";
+import { boardTakesOver } from "@/ui/noticeBoard/contract";
 import { questsActions, type QuestPeriod, type QuestsActions, type QuestsReport, type QuestsView } from "@/api/quests";
 import type { YardActionResult } from "@/game/yard/YardStore";
 import { offBarRewards } from "@/game/events/eventsModel";
@@ -121,6 +123,10 @@ export class QuestsDoor {
     this.badge.hidden = true;
     disc.append(this.badge);
     placeQuestsButton(mounts, element);
+    // The Notice Board's "All quests" (its Today tab).
+    setBoardLink("questsWindow", () => {
+      if (!this.panel) this.toggle();
+    });
     this.unsubscribe = mounts.store.subscribe(() => this.refreshBadge());
     this.timer = window.setInterval(() => this.tick(), TICK_MS);
     this.refreshBadge();
@@ -298,6 +304,8 @@ export class QuestsDoor {
     this.popupChecked = true;
     // A test server's quiet login: no pop-up; the card still opens from Quests.
     if (quietLogin()) return;
+    // The Notice Board's Today tab has the card as its Daily Shiny poster (beta 12).
+    if (boardTakesOver("loginCard")) return;
     if (this.view.login.claimedToday) return;
     const baseid = String(this.mounts.store.save.baseid ?? "");
     if (readShownDay(baseid) === utcDayOf(this.view.now)) return;
@@ -340,6 +348,7 @@ export class QuestsDoor {
 
   destroy(): void {
     this.destroyed = true;
+    setBoardLink("questsWindow", null);
     this.unsubscribe();
     if (this.timer !== null) window.clearInterval(this.timer);
     if (this.popupTimer !== null) window.clearTimeout(this.popupTimer);

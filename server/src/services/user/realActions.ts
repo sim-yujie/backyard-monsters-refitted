@@ -154,6 +154,10 @@ export const NOT_REAL_ACTION_YARD_PATHS: readonly string[] = [
   "quests/state",
   "quests/login/claim",
   "quests/swap",
+  // The Notice Board's read, "opened" and "seen" (beta 12): looking, not playing.
+  "noticeboard/state",
+  "noticeboard/opened",
+  "noticeboard/seen",
   // The HCC's preset edits and its level 3 yard list (beta 9): setting up, not playing.
   "hatchery/preset/save",
   "hatchery/outposts",

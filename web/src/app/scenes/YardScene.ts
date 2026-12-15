@@ -254,6 +254,8 @@ import { BAITER_REFUSAL_TEXT, baiterRefusalOf, baiterTestsApi, type ReceivedInvi
 import { openFriendTestWindow, openInvitesWindow } from "@/ui/yard/BaiterInvitesWindow";
 import { setBaiterOpener } from "@/game/baiter/baiterOpener";
 import { afterGuide } from "@/game/announcements/announcementQueue";
+import { boardHoldsScreen, whenScreenFree } from "@/game/noticeBoard/startupGate";
+import { isPopupOver } from "@/ui/Popup";
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
 import { registerCanvasTarget, tutTarget, TutTarget, type TargetRect } from "@/game/guide/targets";
 import { footprintBox } from "@/game/yard/YardGrid";
@@ -1408,14 +1410,25 @@ export class YardScene implements Scene {
       this.stopCountryAsk?.();
       this.stopCountryAsk = null;
       if (store?.kind === "main" && response.countryask && !quietLogin()) {
-        this.stopCountryAsk = afterGuide(store, () => {
-          this.stopCountryAsk = null;
-          if (this.context !== context || this.store !== store) return;
-          openCountryPrompt({
-            container: context.overlay.modal,
-            onSaved: (settings) => worldChat.setCountryRoom(settings.countryChannel, settings.country),
-          });
+        // It takes its turn after the Notice Board and the other pop-ups (beta 12: it used to open over them).
+        let stopWait: (() => void) | null = null;
+        const stopGuide = afterGuide(store, () => {
+          stopWait = whenScreenFree(
+            () => boardHoldsScreen() || isPopupOver(document.body),
+            () => {
+              this.stopCountryAsk = null;
+              if (this.context !== context || this.store !== store) return;
+              openCountryPrompt({
+                container: context.overlay.modal,
+                onSaved: (settings) => worldChat.setCountryRoom(settings.countryChannel, settings.country),
+              });
+            },
+          );
         });
+        this.stopCountryAsk = () => {
+          stopGuide();
+          stopWait?.();
+        };
       }
       // The rare "Support the game" reminder may show only here, on the own
       // main yard, and never while Bob's guided start runs
@@ -1426,6 +1439,8 @@ export class YardScene implements Scene {
         this.stopSupportOffer = supportReminder.offer(() => {
           if (this.context !== context || this.store !== store) return null;
           const guide = store.save.onboarding?.guide.state;
+          // Not while the Notice Board has the screen (beta 12): it waits its turn.
+          if (boardHoldsScreen()) return null;
           return guide === "pending" || guide === "active" ? null : context.overlay.modal;
         });
       }

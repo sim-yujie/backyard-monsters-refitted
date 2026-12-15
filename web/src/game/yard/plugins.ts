@@ -5,7 +5,8 @@
  * the Hatchery walk-out (#228), the achievement unlock pop-up (#204), wild
  * monster raids (#226), events (the Events button, "What's new"), Moloch's
  * cave (the Inferno, WP 1.10), "Korath unlocked" (Inferno WP 5.2), the
- * owner's announcements, Flash's "Call the repairman!" window, and the one-time "Slow internet?" suggestion.
+ * owner's announcements, Flash's "Call the repairman!" window, the one-time "Slow internet?" suggestion,
+ * and the Notice Board (beta 12: its button takes the Events button's spot).
  * Imported once by YardScene.ts.
  */
 import "./plugins/achievements";
@@ -22,6 +23,8 @@ import "./plugins/hatchWalkOut";
 import "./plugins/inferno";
 import "./plugins/pit";
 import "./plugins/korath";
+import "./plugins/noticeBoard";
+import "./plugins/noticeBoardPosters";
 import "./plugins/quests";
 import "./plugins/raid";
 import "./plugins/resetClock";

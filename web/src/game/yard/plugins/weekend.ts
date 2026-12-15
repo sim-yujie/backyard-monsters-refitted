@@ -13,6 +13,7 @@ import {
 import { openWeekendPopup } from "@/ui/events/weekendUi";
 import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
 import { screenBusy } from "./announcements";
+import { boardTakesOver } from "@/ui/noticeBoard/contract";
 
 /**
  * Own-yard plugin for the weekend event (`game/weekend.ts`):
@@ -85,6 +86,8 @@ export const weekendPlugin: YardPlugin = (mounts) => {
     window.clearTimeout(waitTimer);
     // A test server's quiet login: no pop-up by itself; the Events card still opens it.
     if (stopped || popupOpen || quietLogin()) return;
+    // The Notice Board's Events tab has the weekend as a NEW poster (beta 12).
+    if (boardTakesOver("weekend")) return;
     const run = popupRun(weekendNow(), currentWeekend(), seenKey());
     if (!run) return;
     if (screenBusy(mounts)) {

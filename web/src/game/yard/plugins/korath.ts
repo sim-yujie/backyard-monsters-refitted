@@ -1,4 +1,6 @@
 import { quietLogin } from "@/game/quietLogin";
+import { boardHoldsScreen } from "@/game/noticeBoard/startupGate";
+import { boardTakesOver } from "@/ui/noticeBoard/contract";
 import { markKorathSeen } from "@/api/inferno";
 import { emergencePlaying } from "@/game/inferno/emergenceHold";
 import { korathStep } from "@/game/inferno/korathNotice";
@@ -33,7 +35,7 @@ export const resetKorathPlugin = (): void => {
   shown = false;
 };
 
-const popupOpen = (): boolean => document.querySelector(".popup-backdrop") !== null;
+const popupOpen = (): boolean => document.querySelector(".popup-backdrop") !== null || boardHoldsScreen();
 
 export const korathPlugin = (
   mounts: Pick<YardMounts, "store" | "overlay" | "scene">,
@@ -43,6 +45,8 @@ export const korathPlugin = (
   if (store.kind !== "main" || shown || store.save.infernostate?.korathNotice !== true) return;
   // A test server's quiet login: not shown, and the server not told.
   if (quietLogin()) return;
+  // The Notice Board's Today tab has it as an unlock poster (beta 12); the board's `seen` tells the server.
+  if (boardTakesOver("korath")) return;
 
   let alive = true;
   let timer: ReturnType<typeof setTimeout> | null = null;

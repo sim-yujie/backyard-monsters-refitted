@@ -1,0 +1,161 @@
+import type { EventView } from "@/api/events";
+import { countdownText, type CountdownTimes } from "@/game/events/eventsModel";
+import { brukkargPicture } from "@/game/maproom/tribeAvatars";
+import { artUrl } from "@/artUrl";
+import { championPortrait, monsterPortrait } from "@/game/portraits";
+import { waveFeed } from "@/game/waves/waveFeed";
+import { el } from "@/ui/dom";
+import { gameIcon } from "@/ui/gameIcon";
+import { boardArt, posterIcon, posterPicture } from "../poster";
+
+/**
+ * The pictures on the Events tab's posters (beta 12), so every event looks
+ * right with no new art: a painted poster when one exists (Codex, in both
+ * looks), else the event's own banner (its Classic one in the Classic look),
+ * else a template made of the game's own art: the event's picture or the
+ * events calendar, between two monsters, on a band in the event's colours.
+ */
+
+/**
+ * The painted posters that exist, by name (`public/noticeboard/poster-<name>-<look>.webp`).
+ * The rest (weekend, rookie, monster-madness) are painted outside the repo
+ * (the prompts are kept in the owner's archive, not shipped); add a name here
+ * when its two files land. neon painted `frostmaw`.
+ */
+export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "frostmaw"]);
+
+/** Which painted poster an event would wear, painted yet or not. */
+export const paintedName = (event: Pick<EventView, "id" | "kind">): string | null => {
+  if (event.id.startsWith("brukwar-")) return "brukkarg";
+  if (event.kind === "monster-madness") return "monster-madness";
+  if (event.kind === "frostmaw") return "frostmaw";
+  return null;
+};
+
+/** A painted poster by name for the look (`weekend`, `rookie`, ...), or null while it is not painted yet. */
+export const paintedArt = (name: string | null, classic: boolean): string | null =>
+  name && PAINTED_POSTERS.has(name) ? boardArt(`poster-${name}-${classic ? "classic" : "modern"}.webp`) : null;
+
+/** The event's painted poster for the look, or null while it has none. */
+export const paintedPoster = (event: Pick<EventView, "id" | "kind">, classic: boolean): string | null =>
+  paintedArt(paintedName(event), classic);
+
+/** The event's own picture for a template, by kind (files under `public/events/`). */
+const KIND_PICTURES: Readonly<Record<string, string>> = {
+  christmas: "events/christmas-2026-present.png",
+  "monster-madness": "events/monster-madness-logo.png",
+};
+
+/** The two monsters either side of a template's picture: the game's own portraits (Flash's in Classic). */
+const KIND_MONSTERS: Readonly<Record<string, readonly [string, string]>> = {
+  halloween: ["C3", "C6"],
+  christmas: ["C1", "C9"],
+  "monster-madness": ["C5", "C10"],
+  wave: ["C2", "C4"],
+  yards: ["C8", "C11"],
+  krallen: ["C7", "C12"],
+  frostmaw: ["C9", "C13"],
+};
+
+const DEFAULT_MONSTERS: readonly [string, string] = ["C1", "C2"];
+
+/** A poster's picture of the event: its banner, else a template band. */
+export const eventArt = (event: EventView, classic: boolean, className = "nb-ev__banner"): HTMLElement => {
+  const painted = paintedPoster(event, classic);
+  if (painted) return paintedBand(painted, className);
+  const feed = waveFeed().status;
+  const waveBanner = feed && feed.run === event.id ? (classic ? feed.banner.classic : feed.banner.modern) : "";
+  const banner = classic && event.bannerClassic ? event.bannerClassic : event.banner || waveBanner || null;
+  if (banner) {
+    const box = el("div", `${className} nb-ev__band`);
+    const image = posterPicture(banner, "nb-ev__band-img");
+    // A banner that does not load leaves the template in its place.
+    image.addEventListener("error", () => box.replaceWith(templateArt(event, className)), { once: true });
+    box.append(image);
+    return box;
+  }
+  return templateArt(event, className);
+};
+
+/** A painted poster's picture as a poster's top band (a crop of its middle; the big view shows it whole). */
+export const paintedBand = (art: string, className = "nb-ev__banner"): HTMLElement => {
+  const box = el("div", `${className} nb-ev__band nb-ev__band--painted`);
+  box.append(posterPicture(art, "nb-ev__band-img"));
+  return box;
+};
+
+/** The template band: the event's picture (or the events calendar) between two of the game's monsters. */
+export const templateArt = (event: Pick<EventView, "id" | "kind">, className = "nb-ev__banner"): HTMLElement => {
+  const band = el("div", `${className} nb-ev__band nb-ev__band--template nb-ev__band--${event.kind}`);
+  const [left, right] = KIND_MONSTERS[event.kind] ?? DEFAULT_MONSTERS;
+  const middle = el("span", "nb-ev__band-middle");
+  const picture = KIND_PICTURES[event.kind];
+  if (event.id.startsWith("brukwar-") || event.id.startsWith("carnage-")) middle.append(posterPicture(brukkargPicture(), "nb-ev__band-boss"));
+  else if (event.kind === "krallen") middle.append(posterPicture(championPortrait("G5", 3, "card"), "nb-ev__band-boss"));
+  else if (event.kind === "frostmaw") middle.append(posterPicture(championPortrait("G6", 6, "card"), "nb-ev__band-boss"));
+  else if (picture) middle.append(posterPicture(`${import.meta.env.BASE_URL}${picture}`, "nb-ev__band-pic"));
+  else {
+    const icon = gameIcon("event", { size: 32, decorative: true, className: "nb-ev__band-icon" });
+    icon.sizes = "72px";
+    middle.append(icon);
+  }
+  band.append(
+    posterPicture(monsterPortrait(left, "icon"), "nb-ev__band-monster nb-ev__band-monster--l"),
+    middle,
+    posterPicture(monsterPortrait(right, "icon"), "nb-ev__band-monster nb-ev__band-monster--r"),
+  );
+  return band;
+};
+
+/** The poster's title lettered over a painted picture: the first word, then the rest bigger and gold ("Brukkarg / War"). */
+export const posterLettering = (title: string): HTMLElement => {
+  const lettering = el("h3", "nb-painted__title");
+  const [first, ...rest] = title.split(" ");
+  lettering.append(el("span", "nb-painted__line1", first ?? title));
+  if (rest.length > 0) lettering.append(el("span", "nb-painted__line2", rest.join(" ")));
+  return lettering;
+};
+
+/** Longer than any event runs (a year): a run with no real end. */
+const FOREVER = 365 * 86_400;
+
+/** A countdown chip ("Ends in 3d 4h") the events plugin's tick moves on (`tickEventsPage`). */
+export const countdownLine = (times: CountdownTimes, now: number): HTMLElement => {
+  // A run switched on by hand for testing ends in decades: no countdown then.
+  if (times.status === "active" && times.endsAt - now > FOREVER) return el("span", "nb-ev__time nb-ev__time--none");
+  const chip = el("span", "nb-time nb-ev__time");
+  const words = el("span", "", countdownText(times, now));
+  words.dataset["countdown"] = times.status;
+  words.dataset["startsAt"] = String(times.startsAt);
+  words.dataset["endsAt"] = String(times.endsAt);
+  if (times.claimUntil != null) words.dataset["claimUntil"] = String(times.claimUntil);
+  chip.append(posterIcon("time", 16), words);
+  return chip;
+};
+
+/** The UTC day number of a unix time: the day part of a daily NEW key. */
+export const utcDay = (unixSeconds: number): number => Math.floor(unixSeconds / 86_400);
+
+/**
+ * A template band for a poster that is not an event of the list (the
+ * weekend, the Rookie Pass) until its painted art lands: the game's own
+ * pictures on a band in the poster's colours, `stamp` (its "-30%", "-1h")
+ * slapped on the right.
+ */
+export const featureBand = (
+  kind: "weekend" | "rookie",
+  middle: HTMLElement,
+  stamp: string,
+  classic: boolean,
+): HTMLElement => {
+  const band = el("div", `nb-ev__banner nb-ev__band nb-ev__band--template nb-ev__band--${kind}`);
+  const left =
+    kind === "weekend"
+      ? posterPicture(classic ? artUrl("/assets/popups/build.png") : artUrl("/assets/popups/build.v2.png"), "nb-ev__band-monster nb-ev__band-worker")
+      : posterPicture(monsterPortrait("C1", "icon"), "nb-ev__band-monster nb-ev__band-monster--l");
+  const right = kind === "rookie" ? [posterPicture(monsterPortrait("C2", "icon"), "nb-ev__band-monster nb-ev__band-monster--r")] : [];
+  const box = el("span", "nb-ev__band-middle");
+  box.append(middle);
+  band.append(left, box, ...right, el("span", `nb-weekend__pct nb-ev__band-stamp`, stamp));
+  return band;
+};

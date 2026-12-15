@@ -17,9 +17,11 @@ import type { Profile } from "./profiles";
 const TOLERANCE = 2;
 
 /**
- * The HUD parts an outpost shows (no Events door there: it is the main
- * yard's), each by the selector the yard draws it with: the button covers
- * none of them.
+ * The HUD parts an outpost shows (no Events door and no Notice Board button
+ * there: both are the main yard's, `plugins/events.ts` and
+ * `plugins/noticeBoard.ts` mount only on it; the check previews the panel on
+ * the sandbox main yard), each by the selector the yard draws it with: the
+ * button covers none of them.
  */
 const OTHERS: Readonly<Record<string, string>> = {
   "top bar": ".hud--corner .hud__bar",
@@ -30,7 +32,7 @@ const OTHERS: Readonly<Record<string, string>> = {
   "World chat": ".chat-box__tab",
   "status strip": ".hud-status__chip",
   "yard switcher": ".yard-switcher",
-  "dock button": '.yard-dock__button:not([data-dock="events"])',
+  "dock button": '.yard-dock__button:not([data-dock="events"]):not([data-dock="board"])',
 };
 
 /**

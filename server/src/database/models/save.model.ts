@@ -424,6 +424,15 @@ export class Save {
   @Property({ type: "json", columnType: "jsonb", nullable: true })
   dailyquests?: JsonObject | null = null;
 
+  /**
+   * The Notice Board's record (beta 12, `services/noticeBoard/state.ts`): the
+   * UTC day it last opened by itself, the poster keys seen, where "while you
+   * were away" starts. Main saves only; `NULL` until the board's first read.
+   * Server-only like {@link Save.dailyquests}: `/base/save` can never write it.
+   */
+  @Property({ type: "json", columnType: "jsonb", nullable: true })
+  noticeboard?: JsonObject | null = null;
+
   @Property({ type: Date })
   takeoverDate: Opt<Date> = new Date();
 

@@ -1,0 +1,749 @@
+/*
+ * The Notice Board's Events and News posters and the big view (beta 12,
+ * helper nb-posters). The board, the paper, the pins and the rosette are the
+ * board's (noticeBoard.css); this file only adds each poster kind's insides.
+ * Pictures and numbers before words (owner: "It's a game. Make it immersive").
+ */
+
+/* ── Paper colours per kind ───────────────────────────────────────────────── */
+
+.nb-poster--event { --nb-sheet: #f8ecd0; }
+.nb-poster--wave { --nb-sheet: #f1dcc0; }
+.nb-poster--weekend { --nb-sheet: #dff1c4; }
+.nb-poster--pass { --nb-sheet: #d6e6f0; }
+.nb-poster--prize { --nb-sheet: #ffe3a1; }
+.nb-poster--soon { --nb-sheet: #ebe4d6; }
+.nb-poster--whatsnew { --nb-sheet: #f7f0de; }
+.nb-poster--notice { --nb-sheet: #f3ead8; }
+.nb-poster--gift { --nb-sheet: #fbe0d9; }
+.nb-poster--past { --nb-sheet: #e9e1cf; }
+.nb--classic .nb-poster--weekend { --nb-sheet: #cfdcaa; }
+.nb--classic .nb-poster--pass { --nb-sheet: #c3d0d8; }
+.nb--classic .nb-poster--gift { --nb-sheet: #e9cbbf; }
+
+/* ── Shared bits ──────────────────────────────────────────────────────────── */
+
+/*
+ * Desktop: Events and News rows grow to their posters (a treat, a ladder and a
+ * check-in each keep their buttons in view); the board scrolls instead of each
+ * poster hiding its foot. The doubled classes outrank the board's own rows.
+ */
+@media (min-width: 621px) and (min-height: 501px) {
+  .nb.nb:is([data-tab="events"], [data-tab="news"]) .nb__track.nb__track {
+    grid-template-rows: none;
+    grid-auto-rows: max-content;
+  }
+
+  .nb:is([data-tab="events"], [data-tab="news"]) .nb__slot { min-height: var(--nb-row-min); }
+  .nb:is([data-tab="events"], [data-tab="news"]) .nb__slot:is(.nb__slot--big, .nb__slot--tall) { min-height: calc(2 * var(--nb-row-min) + var(--nb-gap)); }
+}
+
+.nb-ev { gap: 8px; }
+.nb-ev__time { align-self: center; }
+
+.nb-ev__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.nb-ev__foot .nb-btn { align-self: auto; }
+.nb-btn--view { min-width: 84px; }
+
+/* A ghost button keeps its ink on paper when hovered (the game's own hover is white, for dark windows). */
+.nb .nb-poster .nb-btn.btn--ghost:hover:not(:disabled) { color: var(--nb-title); background: rgb(255 255 255 / 60%); }
+.nb .nb-painted__foot .nb-btn.btn--ghost:hover:not(:disabled) { color: #fff3d0; background: rgb(0 0 0 / 45%); }
+.nb-btn--busy { opacity: 0.7; cursor: progress; }
+
+/* The event's picture: its banner, or the template band (two monsters and the event's picture). */
+.nb-ev__band {
+  position: relative;
+  flex: 0 0 auto;
+  height: 92px;
+  margin: -4px -4px 0;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #3a2410;
+  box-shadow: inset 0 0 0 2px rgb(60 30 10 / 35%);
+  cursor: pointer;
+}
+
+.nb-ev__band-img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; display: block; }
+
+.nb-ev__band--template {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  background:
+    radial-gradient(circle at 50% 120%, rgb(255 214 120 / 75%), transparent 60%),
+    linear-gradient(#6b3d1a, #2f1808);
+}
+
+.nb-ev__band--halloween { background: radial-gradient(circle at 50% 120%, rgb(255 150 40 / 80%), transparent 60%), linear-gradient(#4a2266, #1d0b2a); }
+.nb-ev__band--christmas { background: radial-gradient(circle at 50% 120%, rgb(255 240 200 / 70%), transparent 60%), linear-gradient(#1f5a36, #0b2a17); }
+.nb-ev__band--monster-madness { background: radial-gradient(circle at 50% 120%, rgb(255 120 60 / 80%), transparent 60%), linear-gradient(#5c1f6e, #210a2a); }
+.nb-ev__band--krallen { background: radial-gradient(circle at 50% 120%, rgb(140 230 90 / 70%), transparent 60%), linear-gradient(#3a4a1a, #141c08); }
+.nb-ev__band--wave, .nb-ev__band--yards { background: radial-gradient(circle at 50% 120%, rgb(255 110 40 / 70%), transparent 60%), linear-gradient(#5a2a10, #200b04); }
+.nb--classic .nb-ev__band--template { filter: saturate(0.75) brightness(0.9); }
+
+.nb-ev__band-monster { width: 64px; height: 64px; object-fit: contain; filter: drop-shadow(0 3px 3px rgb(0 0 0 / 60%)); }
+.nb-ev__band-monster--l { transform: translateY(6px) rotate(-6deg); }
+.nb-ev__band-monster--r { transform: translateY(6px) rotate(6deg) scaleX(-1); }
+.nb-ev__band-middle { display: grid; place-items: center; height: 100%; }
+.nb-ev__band-pic { max-height: 84px; max-width: 120px; object-fit: contain; filter: drop-shadow(0 3px 4px rgb(0 0 0 / 60%)); }
+.nb-ev__band-boss { height: 88px; width: auto; object-fit: contain; filter: drop-shadow(0 3px 4px rgb(0 0 0 / 60%)); }
+.nb-ev__band-icon { width: 72px; height: 72px; align-self: center; filter: drop-shadow(0 3px 4px rgb(0 0 0 / 60%)); }
+
+.nb-event__text { margin: 0; text-align: center; font: 15px/1.25 var(--font-body); color: var(--nb-ink); }
+
+/* ── Today's treat (the calendar) ─────────────────────────────────────────── */
+
+.nb-treat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 6px 6px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 40%);
+  box-shadow: inset 0 0 0 1px rgb(120 70 20 / 25%);
+}
+
+.nb-treat__prize { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+.nb-treat__prize .events-reward { font-size: 16px; }
+.nb-treat__note { margin: 0; display: inline-flex; align-items: center; gap: 4px; font: 15px var(--font-display); color: var(--nb-ink-soft); }
+
+.nb-treat__days {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 3px;
+  width: 100%;
+  max-width: 300px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nb-treat__day {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(60 30 10 / 18%);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 30%);
+}
+
+.nb-treat__day--claimed { background: radial-gradient(circle at 35% 30%, #b8ef7a, #4e9a1f); box-shadow: none; }
+.nb-treat__day--today { background: radial-gradient(circle at 35% 30%, #fff2a8, #ffb21f); box-shadow: 0 0 0 2px #fff, 0 0 8px #ffb21f; transform: scale(1.2); }
+.nb-treat__day--tomorrow { box-shadow: inset 0 0 0 2px #ffb21f; }
+
+/* ── Ladders ──────────────────────────────────────────────────────────────── */
+
+.nb-ladder { display: flex; flex-direction: column; gap: 5px; }
+.nb-ladder__head { display: flex; align-items: baseline; gap: 6px; font: 15px var(--font-display); }
+.nb-ladder__label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nb-ladder__count { color: var(--nb-title); white-space: nowrap; }
+
+.nb-ladder__steps {
+  padding: 0 6px;
+  border-radius: 8px;
+  background: rgb(60 30 10 / 15%);
+  font-size: 12px;
+  color: var(--nb-ink-soft);
+}
+
+.nb-ladder__prize { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; min-height: 36px; }
+.nb-ladder__prize .nb-btn { align-self: auto; }
+.nb-ladder__locked { margin: 0; display: flex; align-items: center; justify-content: center; gap: 4px; font: 13px var(--font-display); color: #8a3a12; }
+
+/* ── Wave events (Brukkarg War) ───────────────────────────────────────────── */
+
+.nb-painted { gap: 0; overflow: hidden; border-radius: inherit; container-type: inline-size; }
+.nb-painted__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; cursor: pointer; }
+
+.nb-painted__title {
+  position: relative;
+  margin: 14px 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--font-display);
+  line-height: 0.9;
+  text-transform: uppercase;
+  text-align: center;
+  color: #ffe08a;
+  -webkit-text-stroke: 2px #3a1306;
+  paint-order: stroke fill;
+  text-shadow: 0 4px 0 #3a1306, 0 6px 12px rgb(0 0 0 / 70%);
+  pointer-events: none;
+}
+
+.nb-painted__line1 { font-size: 40px; letter-spacing: 1px; }
+.nb-painted__line2 { font-size: 30px; color: #ff9b3d; }
+/* The title always fits the poster's width, however narrow ("Brukkarg" on a phone). */
+@container (max-width: 400px) {
+  .nb-painted__line1 { font-size: min(40px, 12.5cqi); }
+  .nb-painted__line2 { font-size: min(30px, 9.5cqi); }
+}
+/* The NEW rosette sits on the top right corner: the painted title keeps clear of it, smaller on a narrow poster (a phone). */
+.nb-poster:has(> .nb-new) .nb-painted__title { padding-inline: 30px; }
+@container (max-width: 400px) {
+  .nb-poster:has(> .nb-new) .nb-painted__line1 { font-size: min(40px, 10cqi); }
+  .nb-poster:has(> .nb-new) .nb-painted__line2 { font-size: min(30px, 8cqi); }
+}
+.nb--classic .nb-painted__title { color: #f0d79a; }
+.nb--classic .nb-painted__line2 { color: #e0843a; }
+
+.nb-painted__foot {
+  position: relative;
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 26px 12px 12px;
+  background: linear-gradient(transparent, rgb(20 8 2 / 85%) 30%);
+  color: #ffe9b8;
+}
+
+.nb-wave__foot { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
+.nb-wave__waves { display: flex; align-items: center; gap: 6px; font: 15px var(--font-display); }
+.nb-wave__count { white-space: nowrap; }
+.nb-painted__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.nb-painted__row .nb-time { align-self: auto; }
+.nb-wave__yards { display: flex; gap: 6px; }
+
+.nb-wave__yard {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #8d6a3b;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 50%);
+}
+
+.nb-wave__yard--open { border-color: #ffd34d; background: #5ba82a; box-shadow: 0 0 8px #ffd34d; }
+.nb-painted__foot .nb-btn.btn--ghost { color: #ffe9b8; background: rgb(0 0 0 / 30%); }
+.nb-wave__start .nb-icon { width: 22px; height: 22px; }
+
+/* ── Weekend ──────────────────────────────────────────────────────────────── */
+
+.nb-weekend__stamp { position: relative; display: grid; place-items: center; min-height: 80px; cursor: pointer; }
+.nb-weekend__icon { width: 80px; height: 80px; filter: drop-shadow(0 4px 4px rgb(0 0 0 / 40%)); }
+
+.nb-weekend__pct {
+  position: absolute;
+  right: 8%;
+  bottom: 2%;
+  padding: 2px 10px;
+  border: 3px solid #b3170c;
+  border-radius: 8px;
+  color: #c41f12;
+  font: 30px/1 var(--font-display);
+  transform: rotate(-10deg);
+  background: rgb(255 245 220 / 85%);
+}
+
+.nb-weekend--plunder .nb-weekend__pct { border-color: #2f7a12; color: #2f7a12; }
+.nb-weekend__line { margin: 0; text-align: center; font: 16px/1.2 var(--font-display); }
+.nb-weekend .weekend-checkin { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.nb-weekend .weekend-checkin__day { color: var(--nb-ink); border-color: rgb(80 50 20 / 45%); }
+.nb-weekend .weekend-checkin__day--today { border-color: #e08a10; color: var(--nb-title); }
+.nb-weekend .weekend-checkin__done, .nb-weekend .weekend-checkin__info { color: var(--nb-ink); }
+.nb-weekend .weekend-checkin__error { color: #b3170c; }
+
+/* ── Frontier Pass ────────────────────────────────────────────────────────── */
+
+.nb-pass__rewards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+.nb-pass__reward {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px 6px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 50%);
+}
+
+.nb-pass__reward--ready { background: linear-gradient(#fff6c4, #ffd35a); box-shadow: 0 0 0 2px #ffb21f, 0 0 10px rgb(255 190 40 / 60%); }
+.nb-pass__reward--used { opacity: 0.7; }
+.nb-pass__reward > .nb-icon { position: absolute; top: 4px; right: 4px; width: 18px; height: 18px; }
+.nb-pass__pic { display: grid; place-items: center; width: 72px; height: 60px; }
+.nb-pass__img { max-width: 72px; max-height: 60px; object-fit: contain; }
+.nb-pass__price { font: 20px/1 var(--font-display); color: var(--nb-title); }
+.nb-pass__left { font: 13px var(--font-display); color: var(--nb-ink-soft); }
+
+/* ── An event clear's prize ───────────────────────────────────────────────── */
+
+.nb-prize__art { position: relative; display: flex; justify-content: center; align-items: flex-end; gap: 4px; min-height: 90px; }
+.nb-prize__gift { width: 84px; height: 84px; filter: drop-shadow(0 4px 4px rgb(0 0 0 / 40%)); }
+.nb-prize__crystal { width: 56px; height: 56px; object-fit: contain; filter: drop-shadow(0 3px 3px rgb(0 0 0 / 40%)); }
+.nb-prize__count { position: absolute; top: 0; right: 18%; font: 26px var(--font-display); color: var(--nb-title); }
+
+/* ── Coming up ────────────────────────────────────────────────────────────── */
+
+.nb-soon__lead { display: flex; align-items: center; gap: 12px; }
+.nb-soon__pic { position: relative; flex: 1 1 55%; min-width: 0; }
+.nb-soon__pic > .nb-soon__art { height: 110px; margin: 0; filter: saturate(0.6) brightness(0.9); }
+
+.nb-soon__art--icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: linear-gradient(#cfe6a8, #8fb65a);
+}
+
+.nb-soon__art--icon .nb-weekend__pct { font-size: 18px; right: 4px; bottom: 2px; }
+.nb-soon__icon { width: 72px; height: 72px; }
+
+.nb-soon__stamp {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  padding: 4px 16px;
+  border: 4px solid #2b5fa6;
+  border-radius: 8px;
+  color: #2b5fa6;
+  background: rgb(255 255 255 / 75%);
+  font: 28px/1 var(--font-display);
+  text-transform: uppercase;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  pointer-events: none;
+}
+
+.nb-soon__words { flex: 1 1 45%; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.nb-soon__title { margin: 0; font: 20px/1.1 var(--font-display); color: var(--nb-title); }
+.nb-soon__words .nb-time { align-self: flex-start; }
+.nb-soon__list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+
+.nb-soon__row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 40%);
+}
+
+.nb-soon__row > .nb-soon__art { height: 40px; margin: 0; }
+.nb-soon__row .nb-soon__icon { width: 32px; height: 32px; }
+.nb-soon__row .nb-weekend__pct { display: none; }
+.nb-soon__row .nb-ev__band-monster { width: 30px; height: 30px; }
+.nb-soon__row .nb-ev__band-pic, .nb-soon__row .nb-ev__band-boss, .nb-soon__row .nb-ev__band-icon { max-height: 36px; height: 36px; width: auto; }
+.nb-soon__name { font: 15px var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── What's new: a little newspaper ───────────────────────────────────────── */
+
+.nb-paper { gap: 8px; }
+.nb-paper__mast { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-bottom: 4px; border-bottom: 3px double rgb(40 25 10 / 70%); }
+.nb-paper__name { font: 24px/1 var(--font-display); color: #2a1a0c; }
+.nb-paper__issue { font: 15px var(--font-display); color: #a3301a; white-space: nowrap; }
+.nb-poster:has(> .nb-new) .nb-paper__mast { padding-right: 34px; }
+.nb-paper__lead { position: relative; margin: 0; flex: 0 0 auto; aspect-ratio: 16 / 9; cursor: pointer; }
+.nb-paper__lead .nb-paper__photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 4px; }
+
+.nb-paper__headline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 18px 10px 8px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 75%));
+  color: #fff;
+  font: 22px/1.05 var(--font-display);
+  border-radius: 0 0 4px 4px;
+}
+
+.nb-paper__more { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.nb-paper__small { margin: 0; display: flex; flex-direction: column; gap: 3px; cursor: pointer; }
+.nb-paper__small .nb-paper__photo { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 3px; }
+.nb-paper__caption { font: 13px/1.1 var(--font-display); }
+.nb--classic .nb-paper__photo { filter: sepia(0.2) saturate(0.85); }
+
+/* ── Past updates ─────────────────────────────────────────────────────────── */
+
+.nb-past__pile { position: relative; flex: 0 0 auto; height: 150px; cursor: pointer; }
+
+.nb-past__photo {
+  position: absolute;
+  width: auto;
+  height: 105px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border: 4px solid #fff;
+  box-shadow: 0 3px 6px rgb(0 0 0 / 40%);
+}
+
+.nb-past__photo:nth-child(1) { top: 0; left: calc(50% - 112px); transform: rotate(-6deg); }
+.nb-past__photo:nth-child(2) { top: 14px; left: calc(50% - 78px); transform: rotate(4deg); }
+.nb-past__photo:nth-child(3) { top: 30px; left: calc(50% - 96px); transform: rotate(-1deg); }
+
+/* ── Announcements ────────────────────────────────────────────────────────── */
+
+.nb-notice { gap: 8px; }
+.nb-notice__photo { width: 100%; max-height: 150px; object-fit: cover; border-radius: 4px; cursor: pointer; flex: 0 0 auto; }
+.nb-notice__art { position: relative; display: grid; place-items: center; min-height: 88px; cursor: pointer; }
+.nb-notice__icon { width: 80px; height: 80px; filter: drop-shadow(0 4px 4px rgb(0 0 0 / 40%)); }
+
+.nb-notice__seal {
+  position: absolute;
+  left: calc(50% + 18px);
+  bottom: 8px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e86a5a, #a3170c 60%, #5e0a04);
+  box-shadow: 0 2px 3px rgb(0 0 0 / 40%);
+}
+
+.nb-notice__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+  font: 15px/1.3 var(--font-body);
+  color: var(--nb-ink);
+  text-align: center;
+  flex: 0 0 auto;
+}
+
+.nb-notice__text p { margin: 0 0 4px; }
+.nb-notice__text, .nb-notice__text * { color: var(--nb-ink); }
+.nb-notice__text a { color: #1f5fa8; }
+.nb-notice .announcement-gift { justify-content: center; }
+
+/* ── The big view ─────────────────────────────────────────────────────────── */
+
+.nb-big {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.nb-big--in { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nb-big { transition: none; }
+}
+
+.nb-big__scrim { position: absolute; inset: 0; background: rgb(10 6 2 / 60%); border-radius: inherit; }
+
+.nb-big__frame {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(720px, calc(100% - 32px));
+  max-height: calc(100% - 24px);
+  box-sizing: border-box;
+  border: 8px solid #f6ecd2;
+  border-radius: 4px;
+  background: var(--nb-paper) center / 380px, #f6ecd2;
+  background-blend-mode: multiply;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 60%);
+  color: var(--nb-ink);
+  overflow: hidden;
+}
+
+.nb-big--art .nb-big__frame {
+  width: min(1060px, calc(100% - 32px));
+  height: calc(100% - 24px);
+  grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+}
+
+.nb-big__art { position: relative; min-height: 0; background: #2a1006; overflow: hidden; display: flex; flex-direction: column; }
+.nb-big__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.nb-big__art--template { justify-content: center; }
+.nb-big__art--template > .nb-ev__band { height: 100%; margin: 0; border-radius: 0; }
+.nb-big__art--template > .nb-ev__band .nb-ev__band-img { object-fit: contain; }
+.nb-big__art .nb-painted__line1 { font-size: 48px; }
+.nb-big__art .nb-painted__line2 { font-size: 36px; }
+.nb-big__art--template .nb-painted__title { position: absolute; top: 12px; left: 0; right: 0; margin: 0; }
+.nb-big__art--template .nb-ev__band-monster { width: 34%; height: auto; max-height: 45%; }
+.nb-big__art--template .nb-ev__band-icon, .nb-big__art--template .nb-ev__band-pic { width: 90%; height: auto; max-width: 180px; max-height: 60%; }
+.nb-big__art--template .nb-ev__band-boss { height: 60%; }
+.nb-big__art--template .nb-ev__band-middle { flex: 0 0 34%; align-content: center; justify-items: center; }
+
+.nb-big__sheet {
+  min-height: 0;
+  /* The game's own window colours (steel in Modern, brown in Classic): the Events page's card and the pop-ups' pieces are drawn for them. */
+  background: var(--colour-surface-base, #1d252d);
+  color: var(--colour-text, #f6f9fc);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 16px 20px;
+  font-family: var(--font-body);
+  scrollbar-width: thin;
+}
+
+.nb-big__title { margin: 0 0 10px; padding-right: 40px; font: 26px/1.1 var(--font-display); color: var(--colour-text, #fff5e0); }
+
+.nb-big__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  border: 3px solid #fff1c9;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ff7a5c, #c8261a 60%, #7d1009);
+  color: #fff;
+  font: 22px/1 var(--font-display);
+  box-shadow: 0 3px 0 #4a0a04, 0 4px 8px rgb(0 0 0 / 50%);
+  cursor: pointer;
+}
+
+/* The Events page's card on the big sheet: no second banner, no card box of its own. */
+.nb-big__card .events-card { margin: 0; border: 0; background: none; box-shadow: none; padding: 0; }
+.nb-big--art .nb-big__card .events-card__banner { display: none; }
+.nb-big__card .events-card__head { padding-right: 44px; }
+.nb-big__card.whats-new { padding-right: 4px; }
+.nb-big__card.whats-new .whats-new__release { padding-right: 44px; }
+
+/* Phones: the big view fills the board, the picture on top. */
+@media (max-width: 620px) {
+  .nb-big__frame, .nb-big--art .nb-big__frame {
+    width: calc(100% - 12px);
+    height: calc(100% - 12px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    border-width: 5px;
+  }
+
+  .nb-big--art .nb-big__art { height: 34vh; height: 34dvh; }
+  .nb-big__art .nb-painted__line1 { font-size: 34px; }
+  .nb-big__art .nb-painted__line2 { font-size: 26px; }
+  .nb-big__sheet { padding: 12px 10px 16px; }
+}
+
+/* A phone on its side: picture beside, short. */
+@media (max-height: 500px) {
+  .nb-big__frame, .nb-big--art .nb-big__frame { height: calc(100% - 12px); max-height: none; border-width: 5px; }
+  .nb-big--art .nb-big__frame { grid-template-columns: minmax(0, 38fr) minmax(0, 62fr); grid-template-rows: minmax(0, 1fr); }
+  .nb-big--art .nb-big__art { height: auto; }
+  .nb-big__art .nb-painted__line1 { font-size: 28px; }
+  .nb-big__art .nb-painted__line2 { font-size: 22px; }
+}
+
+/* ── Phones: the posters ──────────────────────────────────────────────────── */
+
+@media (max-width: 620px), (max-height: 500px) {
+  .nb-ev__band { height: 80px; }
+  .nb-soon__lead { flex-direction: column; align-items: stretch; }
+  .nb-soon__words { align-items: center; }
+  .nb-soon__words .nb-time { align-self: center; }
+  .nb-soon__title { text-align: center; }
+}
+
+@media (max-height: 500px) {
+  .nb-ev__band { height: 64px; }
+  .nb-ev__band-monster { width: 48px; height: 48px; }
+  .nb-weekend__icon { width: 64px; height: 64px; }
+  .nb-weekend__stamp { min-height: 64px; }
+  .nb-painted__line1 { font-size: 28px; }
+  .nb-painted__line2 { font-size: 22px; }
+}
+
+/* ── Rookie Pass ──────────────────────────────────────────────────────────── */
+
+.nb-poster--rookie { --nb-sheet: #e3f0d2; }
+.nb--classic .nb-poster--rookie { --nb-sheet: #d0dcb8; }
+.nb-rookie__stamp { cursor: pointer; }
+.nb-rookie__pct { border-color: #1f6fd6; color: #1f5fb8; }
+.nb-rookie__row { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.nb-rookie__row .nb-time { align-self: auto; }
+.nb-rookie__left { font: 18px var(--font-display); color: var(--nb-title); }
+.nb-rookie__days { grid-template-columns: repeat(10, minmax(0, 1fr)); max-width: 240px; align-self: center; }
+.nb-treat__day--missed { opacity: 0.45; }
+.nb-ev .nb-treat__note { align-self: center; }
+
+/* ── Review round 1 (astra stand-in, 14 Dec 2026) ─────────────────────────── */
+
+/* Reward figures on paper: dark ink with a light halo, not the page's light text. */
+.nb-poster .events-reward, .nb-poster .events-reward__figure { color: var(--nb-ink); text-shadow: 0 1px 0 rgb(255 255 255 / 85%), 0 0 3px rgb(255 255 255 / 70%); }
+.nb-poster .events-reward__figure { font: 15px/1 var(--font-display); }
+.nb-ladder__steps { display: inline-flex; align-items: center; gap: 2px; }
+.nb-ladder__steps .nb-icon { width: 16px; height: 16px; }
+
+/* The weekend and Rookie Pass bands: the game's own pictures until the painted posters land. */
+.nb-ev__band--weekend { background: radial-gradient(circle at 50% 120%, rgb(255 236 150 / 80%), transparent 60%), linear-gradient(#5f9a3a, #2c5a1a); }
+.nb-ev__band--rookie { background: radial-gradient(circle at 50% 120%, rgb(190 230 255 / 80%), transparent 60%), linear-gradient(#3f7fa8, #1b3c58); }
+.nb--classic .nb-ev__band--weekend, .nb--classic .nb-ev__band--rookie { filter: saturate(0.75) brightness(0.9); }
+.nb-ev__band-worker { width: 92px; height: 88px; transform: none; }
+.nb-ev__band-stamp { right: 6px; bottom: 6px; font-size: 24px; }
+.nb-ev__band--painted .nb-ev__band-stamp { position: absolute; }
+.nb-weekend__gift { margin: 0; display: flex; align-items: center; justify-content: center; gap: 6px; font: 15px var(--font-display); color: var(--nb-title); }
+.nb-weekend .weekend-checkin { margin-top: 0; }
+.nb-rookie__left { display: inline-flex; align-items: center; gap: 2px; }
+.nb-pass__name { font: 13px/1.1 var(--font-display); color: var(--nb-ink-soft); text-align: center; }
+
+/* Brukkarg War's details on a dark band at the foot, clear of his face; the yards marked with an outpost. */
+.nb-painted__foot { background: linear-gradient(transparent, rgb(20 8 2 / 88%) 22%, rgb(20 8 2 / 94%)); padding-top: 34px; }
+.nb-wave__yards { align-items: center; }
+.nb-wave__yards .nb-icon { width: 18px; height: 18px; margin-right: 2px; }
+
+/* Coming up: one column (the next event big, the rest as rows). */
+.nb-soon__lead { flex-direction: column; align-items: stretch; }
+.nb-soon__words { align-items: center; }
+.nb-soon__words .nb-time { align-self: center; }
+.nb-soon__title { text-align: center; }
+
+/* The newspaper fills its poster: the front page grows. */
+.nb-paper .nb-paper__lead { flex: 1 1 auto; min-height: 140px; aspect-ratio: auto; }
+
+/* The big view: the board's own close and tab badges stand back while it is open. */
+.nb__board:has(> .nb-big) > .nb__close { visibility: hidden; }
+.nb__board:has(> .nb-big) .nb__tab-new { display: none; }
+.nb-big__art--template > .nb-ev__band { align-items: center; }
+.nb-big__art--template .nb-ev__band-monster { transform: none; max-height: 40%; }
+
+/* Phones: bigger pictures and figures (the poster sits in the middle of the cork, as on Today). */
+@media (max-width: 620px) {
+  .nb-ev__band { height: 150px; }
+  .nb-paper .nb-paper__lead { min-height: 190px; }
+  .nb-ev__band-monster { width: 84px; height: 84px; }
+  .nb-ev__band-icon { width: 88px; height: 88px; }
+  .nb-poster .events-reward__figure { font-size: 17px; }
+  .nb-poster .events-reward .res-icon, .nb-poster .events-reward img { width: 30px; height: 30px; }
+  .nb-pass__pic { width: 96px; height: 80px; }
+  .nb-pass__img { max-width: 96px; max-height: 80px; }
+  .nb-treat__days { max-width: none; }
+}
+
+/* ── Frostmaw ─────────────────────────────────────────────────────────────── */
+
+.nb-poster--frostmaw { --nb-sheet: #dcebf5; }
+.nb--classic .nb-poster--frostmaw { --nb-sheet: #c9d6de; }
+.nb-ev__band--frostmaw { background: radial-gradient(circle at 50% 120%, rgb(220 245 255 / 85%), transparent 60%), linear-gradient(#3a6c9a, #13263c); }
+.nb-frost__steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+
+.nb-frost__step {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  max-width: 44px;
+  justify-self: center;
+  width: 100%;
+  border-radius: 50%;
+  background: rgb(40 70 100 / 18%);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 30%);
+}
+
+.nb-frost__step .nb-icon { width: 20px; height: 20px; opacity: 0.45; }
+.nb-frost__step--done { background: radial-gradient(circle at 35% 30%, #e6f6ff, #6fb4e8); box-shadow: none; }
+.nb-frost__step--done .nb-icon { opacity: 1; }
+.nb-frost__step--next { box-shadow: 0 0 0 2px #fff, 0 0 8px #6fb4e8; }
+.nb-frost__next { margin: 0; text-align: center; font: 15px var(--font-display); color: var(--nb-ink); }
+
+/* ── Review round 2 (astra stand-in) ──────────────────────────────────────── */
+
+@media (min-width: 621px) and (min-height: 501px) {
+  /* Each poster as tall as its own content, pinned at the top of its row: the cork shows below a short one. */
+  .nb:is([data-tab="events"], [data-tab="news"]) .nb__slot { align-self: start; min-height: 0; }
+  .nb:is([data-tab="events"], [data-tab="news"]) .nb__slot > .nb-poster { height: auto; }
+  /* The painted poster fits the board's first screen, its buttons in sight. */
+  .nb:is([data-tab="events"], [data-tab="news"]) .nb__slot:is(.nb__slot--big, .nb__slot--tall) { min-height: 0; }
+  .nb[data-tab="events"] .nb__slot--big > .nb-poster--painted {
+    height: clamp(380px, calc(100vh - var(--hud-height, 80px) - 210px), 620px);
+    height: clamp(380px, calc(100dvh - var(--hud-height, 80px) - 210px), 620px);
+  }
+}
+
+/* A banner shows whole (the tree and the snowman, not only the sky); templates and painted bands keep their height. */
+.nb-ev__band:not(.nb-ev__band--template, .nb-ev__band--painted) { height: auto; aspect-ratio: 620 / 236; }
+
+/*
+ * Names never cut off: they wrap, never narrower than their longest word,
+ * and what stands beside them (the count, the time) goes under them when a
+ * narrow poster has no room (an iPad's three columns), never over them.
+ */
+.nb-soon__name, .nb-ladder__label { white-space: normal; overflow: visible; text-overflow: clip; min-width: min-content; }
+.nb-ladder__head { flex-wrap: wrap; row-gap: 2px; }
+.nb-ladder__count { margin-left: auto; }
+.nb-soon__row { display: flex; flex-wrap: wrap; row-gap: 4px; }
+.nb-soon__row > .nb-soon__art { flex: 0 0 72px; }
+.nb-soon__row > .nb-soon__name { flex: 1 1 0; }
+.nb-soon__row > .nb-time { margin-left: auto; }
+
+/* Frostmaw's steps: darker, each named under it. */
+.nb-frost__steps { gap: 4px; }
+.nb-frost__step { position: relative; background: rgb(30 60 95 / 30%); }
+.nb-frost__step .nb-icon { opacity: 0.75; }
+.nb-frost__step-name { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 2px; font: 11px/1 var(--font-display); color: var(--nb-ink-soft); white-space: nowrap; }
+.nb-frost__step--done .nb-frost__step-name { color: #1f5f9a; }
+.nb-frost__steps { margin-bottom: 14px; }
+
+/* The big template picture: the monsters inset on paper, tilted, the group bigger. */
+.nb-big__art--template > .nb-ev__band { padding: 0 8%; gap: 4%; }
+.nb-big__art--template .nb-ev__band-monster { width: 30%; max-height: 50%; border: 5px solid #f6ecd2; box-shadow: 0 6px 12px rgb(0 0 0 / 45%); background: #f6ecd2; }
+.nb-big__art--template .nb-ev__band-monster--l { transform: rotate(-6deg); }
+.nb-big__art--template .nb-ev__band-monster--r { transform: rotate(6deg) scaleX(-1); }
+
+/* A gift opened big: its picture and amounts lead; the sheet only as tall as its story. */
+.nb-notice-big .nb-notice__art { min-height: 120px; }
+.nb-notice-big .nb-notice__icon { width: 120px; height: 120px; }
+.nb-notice-big .announcement-gift { justify-content: center; font-size: 22px; }
+.nb-notice-big .announcement-gift img, .nb-notice-big .announcement-gift .res-icon { width: 36px; height: 36px; }
+@media (max-width: 620px) {
+  .nb-big:not(.nb-big--art) .nb-big__frame { height: auto; max-height: calc(100% - 12px); }
+}
+
+/* Frostmaw's steps in his big view, under his words, on the window's own colours. */
+.nb-frost--big {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 16px 12px 14px;
+  border-radius: 10px;
+  background: rgb(120 180 230 / 12%);
+  box-shadow: inset 0 0 0 1px rgb(160 210 250 / 25%);
+}
+
+.nb-frost--big .nb-frost__steps { gap: 8px; margin-bottom: 18px; }
+.nb-frost--big .nb-frost__step { max-width: 56px; background: rgb(160 210 250 / 18%); }
+.nb-frost--big .nb-frost__step .nb-icon { width: 26px; height: 26px; }
+.nb-frost--big .nb-frost__step-name { font-size: 13px; color: #cfe6ff; }
+.nb-frost--big .nb-frost__step--done .nb-frost__step-name { color: #8fd0ff; }
+.nb-frost--big .nb-frost__next { color: inherit; font-size: 17px; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 6px; }
+
+/*
+ * A painted poster opened big on an iPad or a PC (lead, 15 Dec 2026): the
+ * picture a little wider, and the story beside it sized for the screen and
+ * centred in its column, not a thin line at the top over an empty sheet.
+ * When the story is long it starts at the top and scrolls (auto margins give
+ * way). Phones keep their own layout above.
+ */
+@media (min-width: 621px) and (min-height: 501px) {
+  .nb-big--art .nb-big__frame { grid-template-columns: minmax(0, 52fr) minmax(0, 48fr); }
+  .nb-big--art .nb-big__sheet { display: flex; flex-direction: column; padding: 28px 30px; }
+  .nb-big--art .nb-big__card { margin-block: auto; }
+  .nb-big--art .nb-big__card .events-card__head { padding-right: 48px; margin-bottom: 6px; }
+  .nb-big--art .nb-big__card .events-card__title { font: 34px/1.05 var(--font-display); }
+  .nb-big--art .nb-big__card .events-card__countdown { font-size: 18px; }
+  .nb-big--art .nb-big__card .events-card__text { font-size: 18px; line-height: 1.45; }
+
+  .nb-big--art .nb-frost--big { gap: 18px; margin-top: 24px; padding: 24px 18px 20px; }
+  .nb-big--art .nb-frost--big .nb-frost__steps { gap: 12px; margin-bottom: 24px; }
+  .nb-big--art .nb-frost--big .nb-frost__step { max-width: 78px; }
+  .nb-big--art .nb-frost--big .nb-frost__step .nb-icon { width: 36px; height: 36px; }
+  .nb-big--art .nb-frost--big .nb-frost__step-name { margin-top: 6px; font-size: 16px; }
+  .nb-big--art .nb-frost--big .nb-frost__next { font-size: 22px; }
+  .nb-big--art .nb-frost--big .nb-btn { min-height: 52px; padding-inline: 26px; font-size: 20px; }
+}
+
+/* An upright iPad (621-900px wide): the story's column beside the picture was too narrow (names ran into each other), so the picture goes on top, as on a phone. */
+@media (min-width: 621px) and (max-width: 900px) and (min-height: 501px) {
+  .nb-big--art .nb-big__frame { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .nb-big--art .nb-big__art { height: 42vh; height: 42dvh; }
+  .nb-big--art .nb-big__sheet { padding: 22px 26px; }
+}

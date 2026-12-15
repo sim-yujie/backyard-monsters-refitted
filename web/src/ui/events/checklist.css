@@ -61,6 +61,28 @@
   width: auto;
 }
 
+/* Brought up by the Notice Board's "First steps" line: a short golden glow. */
+.checklist--yard.checklist--spot {
+  animation: checklist-spot 1.6s ease-out;
+}
+
+@keyframes checklist-spot {
+  0%,
+  40% {
+    box-shadow: 0 0 0 3px #ffd34d, 0 0 18px 6px rgb(255 211 77 / 70%), var(--shadow-float);
+  }
+
+  100% {
+    box-shadow: var(--shadow-float);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .checklist--yard.checklist--spot {
+    animation-duration: 0.01s;
+  }
+}
+
 .checklist__head {
   display: flex;
   align-items: center;

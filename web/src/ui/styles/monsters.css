@@ -35,6 +35,11 @@
   --monsters-height: 820px;
   --centre-height: var(--monsters-height);
   --centre-min-height: 560px;
+  /* Never narrowed below its six tabs' row (Hatch to Champion) to clear the
+     button column under the HUD's right end: on a narrow screen (iPad Split
+     View) it covers the Notice Board button instead, which is always there
+     since beta 12 (the Events button it replaced was hidden outside events). */
+  --centre-min-width: 660px;
 }
 
 .monsters-screen[hidden] {

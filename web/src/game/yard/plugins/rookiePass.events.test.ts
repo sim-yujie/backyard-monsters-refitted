@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventsActions, EventsApi, RookiePassStatus, StarterChecklistStatus } from "@/api/events";
 import { Notices } from "@/ui/maproom/Notices";
 import type { YardMounts } from "../yardPlugins";
+import { setNoticeBoardOn } from "@/ui/noticeBoard/contract";
+import { starterChecklistFeed } from "@/game/noticeBoard/boardLinks";
 import { EventsDoor } from "./events";
 
 // The "What's new" pop-up is another test's business; keep it quiet here.
@@ -87,6 +89,7 @@ const setup = async (
 };
 
 beforeEach(() => {
+  setNoticeBoardOn(false);
   doors = [];
   document.body.replaceChildren();
   window.localStorage.removeItem("bymr.checklistFolded");
@@ -159,6 +162,24 @@ describe("Events: the starter checklist on the yard", () => {
     content.querySelector<HTMLButtonElement>(".checklist__head")!.click();
     expect(content.querySelector(".checklist--folded")).not.toBeNull();
     expect(window.localStorage.getItem("bymr.checklistFolded")).toBe("1");
+  });
+
+  it("the Notice Board's 'First steps' line unfolds the card and makes it glow (owner, 15 Dec 2026)", async () => {
+    const { content } = await setup(null, checklist());
+    content.querySelector<HTMLButtonElement>(".checklist__head")!.click();
+    expect(content.querySelector(".checklist--folded")).not.toBeNull();
+    const feed = starterChecklistFeed();
+    expect(feed?.steps()).toHaveLength(4);
+    feed!.open();
+    const card = content.querySelector<HTMLElement>(".checklist--yard");
+    expect(card!.classList.contains("checklist--folded")).toBe(false);
+    expect(card!.classList.contains("checklist--spot")).toBe(true);
+    expect(window.localStorage.getItem("bymr.checklistFolded")).not.toBe("1");
+  });
+
+  it("gives the board no line while Bob's guide runs (the card is hidden then)", async () => {
+    await setup(null, checklist(), "active");
+    expect(starterChecklistFeed()?.steps()).toBeNull();
   });
 });
 

@@ -243,6 +243,11 @@ const WINDOW_CLASSES = [
   // A wave event's arrival pop-up (beta 10): it opens by itself on a yard
   // while a wave event is on, so it is closed with the rest.
   ".wave-intro",
+  // The Notice Board (beta 12) and a poster opened big on it: one Escape
+  // closes only the big poster, so both are closed by their ✕ ("Close the
+  // big poster", then "Close the Notice Board"). The board also opens by
+  // itself on a yard's first load of a UTC day, as on a run past midnight.
+  ".nb",
 ];
 
 /**
