@@ -13,6 +13,8 @@ import { isEventYardId } from "../../../../game-data/tribes/events/index.js";
 import { viewEventYard } from "../../../../services/events/yards/yardEventGate.js";
 import { isWildMonsterExpired } from "../../../../services/maproom/wildMonsterExpiry.js";
 import { isVisible } from "../../../../game-rules/maproom/sight.js";
+import { MAP_HEIGHT, MAP_WIDTH } from "../../../../game-rules/maproom/range.js";
+import { zoneCellKey } from "../../../../services/maproom/sight/zoneVisibility.js";
 import { mr2HexShape } from "../../../../config/MapRoom2Config.js";
 import { isCampInPlay } from "../../../../services/maproom/campInPlay.js";
 
@@ -43,10 +45,18 @@ const isCellVisibleTo = async (user: User, baseid: string): Promise<boolean> => 
   // Imported on use: `sightService.ts` reaches the server's shared Redis
   // handle through a chain that loops back to this module, the same reason
   // `baseLoad.ts`'s own call into it is late too.
-  const { getPlayerSight } = await import("../../../../services/maproom/sight/sightService.js");
-  const sight = await getPlayerSight(user);
-
-  return isVisible(cell, sight.sources, sight.revealed, mr2HexShape());
+  const { getPlayerSight, getPlayerSightView } = await import("../../../../services/maproom/sight/sightService.js");
+  const shape = mr2HexShape();
+  // A cell of the world: one look-up (an alliance's union is a grid, `allianceSight.ts`). Anything
+  // else (an id decoded off the world) is asked of the rule over the whole lists, as it always was.
+  const inWorld = Number.isInteger(cell.x) && Number.isInteger(cell.y) &&
+    cell.x >= 0 && cell.y >= 0 && cell.x < MAP_WIDTH && cell.y < MAP_HEIGHT;
+  if (!inWorld) {
+    const sight = await getPlayerSight(user);
+    return isVisible(cell, sight.sources, sight.revealed, shape);
+  }
+  const sight = await getPlayerSightView(user);
+  return sight.zone(cell.x, cell.y, 0, 0, shape).get(zoneCellKey(cell.x, cell.y)) === true;
 };
 
 /**

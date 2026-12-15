@@ -149,7 +149,7 @@ export const secondsUntilFlingerLevelChanges = (
 };
 
 /** How far ahead {@link flingerClockOf} looks: as far as a countdown is ever played forward (`advanceBuildingTimers`). */
-const FLINGER_CLOCK_HORIZON_SECONDS = 60 * 60 * 24 * 30;
+export const FLINGER_CLOCK_HORIZON_SECONDS = 60 * 60 * 24 * 30;
 
 /**
  * A yard's Flinger as the Map Room 2 sight sees it: its stored level and the

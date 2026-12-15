@@ -185,6 +185,19 @@ map. **[suggested]** (fact)
   first member's Flinger upgrade runs out on its clock (no write announces that); a rebuild that
   overlapped a drop is kept 30 seconds only. The own key stays at 30 seconds: a past attacker
   taking, losing or moving a base drops nothing, so it rides on that TTL.
+- **Since patch 11.8 (server lag fix, 15 Dec 2026) the alliance union is no longer in Redis.**
+  Rebuilding it froze the one server process 0.25-0.65 s for alliances of 3,000-5,400 outposts,
+  and every `getarea` by a member paid 15-30 ms to parse and fingerprint it. The server now keeps
+  each alliance's union in memory (`allianceSight.ts`): read whole once after a start, then only
+  the member a write names is read again, at the next look ("drops" below mark that member; a
+  takeover reads only the yard new to them). Visibility is a count grid (every circle +1 on the
+  cells in its reach; visible above 0), so a member's `getarea` is one look-up per cell. Each
+  Flinger's next clock change is known, so a look at or after it reads that yard again: exact to
+  the second, no expiry, no polling. `sv` for a member is the own half's fingerprint plus an
+  order-free hash of the union, so it moves exactly when the sight does, also across a restart.
+  An offline tool that changes a member's bases deletes `sight:ally:<id>:gen`; the next look
+  reads the alliance whole. A member's own half read again (every 30 seconds while they look)
+  is compared with what the union holds for them, and a difference has them read again.
 - Clear the cache at the moments the player would notice: P's flinger level changes
   (`derivedLevels.ts` on save/catch-up), or a yard write moves when P's Flinger upgrade finishes
   without changing its level (an upgrade started, sped up, helped by a friend, cancelled, a

@@ -1,16 +1,21 @@
-import { allianceSightKey, allianceSightBuildKey, allianceSightLockKey, allianceSightInvalidationKeys } from "./sightCacheKeys.js";
-export { allianceSightKey, allianceSightBuildKey, allianceSightLockKey, allianceSightOldKey } from "./sightCacheKeys.js";
-import { BaseType } from "../../../enums/Base.js";
+export {
+  allianceSightKey,
+  allianceSightBuildKey,
+  allianceSightGenerationKey,
+  allianceSightLockKey,
+  allianceSightOldKey,
+} from "./sightCacheKeys.js";
 import { AttackLogs } from "../../../database/models/attacklogs.model.js";
-import { Save } from "../../../database/models/save.model.js";
+import type { Save } from "../../../database/models/save.model.js";
 import { User } from "../../../database/models/user.model.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { postgres, redis } from "../../../server.js";
 import { logger } from "../../../utils/logger.js";
-import { flingerLevelsNow, flingerLevelsWithNextChange } from "../../yard/flingerLevelsNow.js";
+import { flingerLevelsNow } from "../../yard/flingerLevelsNow.js";
 import type { FlingerClock } from "../../yard/derivedLevels.js";
-import type { RevealedCell, SightSource } from "../../../game-rules/maproom/sight.js";
-import { withExtraReach } from "../../../game-rules/maproom/range.js";
+import { isVisible, type RevealedCell, type SightSource } from "../../../game-rules/maproom/sight.js";
+import { MAP_HEIGHT, MAP_WIDTH, withExtraReach, type HexShape } from "../../../game-rules/maproom/range.js";
+import { mr2HexShape } from "../../../config/MapRoom2Config.js";
 import { allianceBonusesOfUser } from "../../alliance/allianceBonuses.js";
 import {
   attackerRevealedCells,
@@ -20,17 +25,27 @@ import {
   type OwnBaseSave,
 } from "./sightBuilder.js";
 import { markSightAlliances, markSightUsers } from "../live/liveMarks.js";
+import {
+  allianceSight,
+  checkMember,
+  noteMemberChanged,
+  noteMembershipChanged,
+  type AllianceSightView,
+  type MemberChange,
+} from "./allianceSight.js";
+import { sightNear, zoneCellKey, zoneVisibility } from "./zoneVisibility.js";
 
 /**
  * The Map Room 2 fog of war sight service (issue #329,
  * `docs/design/fog-of-war.md` §4, §9): a player's whole sight — their own
  * circles and always-visible cells, their alliance's union of the same, and
- * the bases of anyone who has ever attacked them — loaded from Postgres and
- * cached in Redis.
+ * the bases of anyone who has ever attacked them. The player's own half is
+ * loaded from Postgres and cached in Redis for 30 seconds; the alliance's
+ * union is kept up to date in memory (`allianceSight.ts`, patch 11.8).
  *
- * Nobody reads {@link getPlayerSight} yet: WP2 wires it into `getarea`'s
- * redaction, the new `/worldmapv2/sight` route and the view gate. This WP
- * only has to get the rule right and keep it cheap to ask twice.
+ * Read by `getarea`'s redaction, the live map and the view gate
+ * ({@link getPlayerSightView}: the fingerprint and each zone's cells) and by
+ * the `/worldmapv2/sight` route ({@link getPlayerSight}: the whole lists).
  *
  * `sightBuilder.ts` holds the database-free half: given a save's own fields
  * and its outposts' flinger levels, what circles and cells it contributes.
@@ -43,34 +58,6 @@ export const playerSightKey = (userid: number): string => `sight:${userid}`;
 export const SIGHT_CACHE_TTL_SECONDS = 30;
 
 /**
- * The alliance union's life (map-lag fix, 25 Nov 2026). Rebuilding it reads
- * every member's yard and outposts: 250-390 ms for 30 members owning ~1,400
- * outposts, every 30 seconds while anyone in the alliance has the map open.
- * Every change to what it holds already drops it at once: a member joining,
- * leaving or being removed (`membership.ts`, `allianceModeration.ts`), a
- * member winning, losing or moving a base or a Flinger level changing on a
- * write (`invalidateSight`), a member's Flinger finish moved by a write
- * (an upgrade started, sped up, helped or cancelled:
- * {@link invalidateSightIfFlingerClockChanged}), an account deleted
- * (`deleteAccount.ts`). The one change no write announces, a member's
- * Flinger upgrade running out on its clock, ends the entry early instead
- * ({@link cachedAllianceSight}). Its
- * members' attackers are not in it (each player's own half, which keeps the
- * 30-second life: a past attacker moving drops nothing).
- */
-export const ALLIANCE_SIGHT_CACHE_TTL_SECONDS = 300;
-
-/**
- * Set by a rebuild of the alliance union before it reads, and dropped with
- * the union, so a rebuild that overlapped a drop (and so may have read the
- * members as they were) does not store its stale answer for the union's long
- * life ({@link cachedAllianceSight}).
- */
-
-/** How long a rebuild's mark lasts: well past any rebuild. */
-const BUILD_MARK_TTL_SECONDS = 60;
-
-/**
  * A sight circle, tagged with whose it is (`fog-of-war.md` §5.2, §7): the
  * client's minimap paints the two in different tints. Not part of the shared,
  * byte-for-byte-copied rule file — `isVisible` tests `x`, `y` and `reach`
@@ -80,10 +67,22 @@ export interface TaggedSightSource extends SightSource {
   kind: "own" | "ally";
 }
 
-/** A player's complete sight, ready for `isVisible` (`game-rules/maproom/sight.ts`) to test a cell against. */
-export interface PlayerSight {
-  /** A short fingerprint of `sources` and `revealed`, so a caller can tell when either has changed. */
+/**
+ * Each cell of a `getarea` zone (`x..x+width`, `y..y+height`, unwrapped) mapped
+ * to whether the sight shows it, exactly as `zoneVisibility.ts` answers it over
+ * the sight's whole list of circles and cells.
+ */
+export type ZoneVisibilityOf = (x: number, y: number, width: number, height: number, shape: HexShape) => Map<string, boolean>;
+
+/** A player's sight as the map's cells are cut to it (`getarea`, the live map, the view gate). */
+export interface PlayerSightView {
+  /** A short fingerprint of the sight, so a caller (the client) can tell when it has changed. */
   sv: string;
+  zone: ZoneVisibilityOf;
+}
+
+/** A player's complete sight, ready for `isVisible` (`game-rules/maproom/sight.ts`) to test a cell against. */
+export interface PlayerSight extends PlayerSightView {
   sources: TaggedSightSource[];
   revealed: RevealedCell[];
 }
@@ -130,7 +129,7 @@ const attackerBasesOn = async (
   return bases.map(({ x, y }) => ({ x, y }));
 };
 
-/** The fields `loadOwnSight` and `loadAllianceSight` need off a main save. */
+/** The fields `loadOwnSight` needs off a main save. */
 const SIGHT_SAVE_FIELDS = ["baseid", "homebase", "flinger", "outposts", "worldid"] as const;
 
 /**
@@ -163,50 +162,16 @@ const loadOwnSight = async (user: User): Promise<CachedHalf> => {
     attackerBasesOn(user.userid, save.worldid),
   ]);
   const baseSave = asOwnBaseSave(save, flingerLevels);
+  const sources = ownSources(baseSave, flingerLevels);
+  const cells = ownRevealedCells(baseSave);
+  // The alliance's union holds the same circles and cells for them: if it does not, a write changed
+  // their sight without saying so, and the union reads them again (`allianceSight.ts`).
+  if (user.alliance_id) checkMember(user.alliance_id, save.worldid, user.userid, sources, cells);
 
   return {
-    sources: ownSources(baseSave, flingerLevels),
-    revealed: [...ownRevealedCells(baseSave), ...attackerRevealedCells(attackerBases)],
+    sources,
+    revealed: [...cells, ...attackerRevealedCells(attackerBases)],
   };
-};
-
-/**
- * An alliance's unioned sight, uncached: every member on `worldid`'s own
- * circles and own cells (`fog-of-war.md` §3 rule 3 — rules 1 and 2 shared,
- * not rule 4: each player keeps their own attacker history private).
- *
- * @param allianceId - The alliance.
- * @param worldid - Only members on this world contribute (`fog-of-war.md` §8).
- */
-const loadAllianceSight = async (
-  allianceId: number,
-  worldid: string,
-): Promise<{ half: CachedHalf; nextChangeIn: number | undefined }> => {
-  const members = await postgres.em.find(User, { alliance_id: allianceId }, { fields: ["userid"], disableIdentityMap: true });
-  const memberIds = members.map(({ userid }) => userid);
-  if (!memberIds.length) return { half: EMPTY_HALF, nextChangeIn: undefined };
-
-  const saves = await postgres.em.find(
-    Save,
-    { type: BaseType.MAIN, userid: { $in: memberIds }, worldid },
-    { fields: SIGHT_SAVE_FIELDS, disableIdentityMap: true },
-  );
-
-  const { levels: flingerLevels, nextChangeIn } = await flingerLevelsWithNextChange(
-    flingerBaseids(saves),
-    ALLIANCE_SIGHT_CACHE_TTL_SECONDS,
-  );
-
-  const sources: SightSource[] = [];
-  const revealed: RevealedCell[] = [];
-
-  for (const save of saves) {
-    const baseSave = asOwnBaseSave(save, flingerLevels);
-    sources.push(...ownSources(baseSave, flingerLevels));
-    revealed.push(...ownRevealedCells(baseSave));
-  }
-
-  return { half: { sources, revealed }, nextChangeIn };
 };
 
 /** Reads a cached half, or null on a miss or a value Redis can no longer parse. */
@@ -231,84 +196,102 @@ const cachedOwnSight = async (user: User): Promise<CachedHalf> => {
   return fresh;
 };
 
-/** A rebuild lock left by a process that died runs out after this. */
-const REBUILD_LOCK_TTL_SECONDS = 10;
-/**
- * The union's shortest life, even when a member's Flinger finishes sooner: with one finish a
- * second away it used to be rebuilt every second. A circle grown by a Flinger finish shows up to
- * this late on the map.
- */
-export const ALLIANCE_SIGHT_MIN_TTL_SECONDS = 15;
+/** A zone coordinate onto the world's `0..size-1` (a zone can run past the edge). */
+const wrap = (n: number, size: number): number => ((n % size) + size) % size;
 
+/** djb2, as `sightVersionOf`, over a short string. */
+const djb2 = (text: string): string => {
+  let hash = 5381;
+  for (let i = 0; i < text.length; i++) hash = (hash * 33 + text.charCodeAt(i)) >>> 0;
+  return hash.toString(16).padStart(8, "0");
+};
 
-/** Local waiters share work. Foreign-process lock contenders fail closed without polling. */
-const allianceBuilds = new Map<string, Promise<CachedHalf>>();
+/** What a look at a player's sight is made of, before it is shaped for a caller. */
+interface ResolvedSight {
+  sv: string;
+  /** The player's own circles (widened) and cells, attackers' bases included. */
+  own: CachedHalf;
+  /** Their alliance's union on their world, or null outside an alliance. */
+  ally: AllianceSightView | null;
+  extraReach: number;
+}
+
+const EMPTY_SIGHT: ResolvedSight = { sv: sightVersionOf([], []), own: EMPTY_HALF, ally: null, extraReach: 0 };
+
 /**
- * Reads the union or shares one local rebuild, including its cancellation retries.
- * A foreign lock gets one cache re-read, then own sight only if still missing;
- * no polling or competing load. A crashed holder's lock expires after 10 seconds.
+ * A player's sight: their own half (cached 30 s in Redis) and their alliance's
+ * union, kept up to date in memory (`allianceSight.ts`).
  */
-const cachedAllianceSight = async (allianceId: number, worldid: string): Promise<CachedHalf> => {
-  const key = allianceSightKey(allianceId);
-  const cached = await readCached(key);
-  if (cached) return cached;
-  const pending = allianceBuilds.get(key);
-  if (pending) return pending;
-  const build = rebuildAllianceSight(allianceId, worldid);
-  allianceBuilds.set(key, build);
-  try { return await build; }
-  finally { if (allianceBuilds.get(key) === build) allianceBuilds.delete(key); }
+const resolveSight = async (user: User): Promise<ResolvedSight> => {
+  await postgres.em.populate(user, ["save"], {
+    fields: ["save.basesaveid", ...SIGHT_SAVE_FIELDS.map((field) => `save.${field}` as const)],
+  });
+
+  const save = user.save;
+  if (!save?.worldid) return EMPTY_SIGHT;
+
+  const own = await cachedOwnSight(user);
+  // Conquest's full Teratorn (+1 attack reach) widens every circle by the
+  // same cells, so a target the flinger now reaches is never fogged. Every
+  // circle here is the player's or an alliance mate's, and mates share the
+  // alliance's bonus. Added after the caches, so a star bought shows at once.
+  const extraReach = user.alliance_id ? (await allianceBonusesOfUser(postgres.em, user.userid)).reach : 0;
+  const ally = user.alliance_id ? await allianceSight(user.alliance_id, save.worldid, extraReach, mr2HexShape()) : null;
+
+  const widen = (source: SightSource): SightSource =>
+    extraReach > 0 ? { ...source, reach: withExtraReach(source.reach, extraReach) } : source;
+  const ownWidened: CachedHalf = { sources: own.sources.map(widen), revealed: own.revealed };
+
+  // Outside an alliance, the fingerprint of the circles and cells themselves, as always. In one, the
+  // own half's and the union's (an order-free hash of every member's circles and cells, kept as they
+  // change), so a look costs nothing per member however big the alliance.
+  const ownSv = sightVersionOf(ownWidened.sources, ownWidened.revealed);
+  const sv = ally ? djb2(`${ownSv}|${ally.fingerprint}`) : ownSv;
+  return { sv, own: ownWidened, ally, extraReach };
 };
 
 /**
- * Re-reads membership and yards after cancellation, at most three times in total.
- * All local waiters share these attempts. Repeated cancellation fails closed.
+ * {@link ZoneVisibilityOf} for a resolved sight: the union's grid, or the own
+ * half's circles and cells near the zone, asked of the shared rule.
  */
-const rebuildAllianceSight = async (allianceId: number, worldid: string): Promise<CachedHalf> => {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const cached = await readCached(allianceSightKey(allianceId));
-    if (cached) return cached;
-    const half = await tryRebuildAllianceSight(allianceId, worldid);
-    if (half) return half;
+const zoneOf = ({ own, ally }: ResolvedSight): ZoneVisibilityOf => (x, y, width, height, shape) => {
+  // No union, or one kept for another hex shape: the lists, as `zoneVisibility.ts` always asked them.
+  if (!ally || ally.shape !== shape) {
+    const sources = ally ? [...own.sources, ...ally.sources()] : own.sources;
+    const revealed = ally ? [...own.revealed, ...ally.revealed()] : own.revealed;
+    return zoneVisibility({ sources, revealed }, x, y, width, height, shape);
   }
-  return EMPTY_HALF;
+  const near = sightNear(own.sources, own.revealed, x, y, width, height);
+  const visibility = new Map<string, boolean>();
+  for (let cellX = x; cellX <= x + width; cellX++) {
+    for (let cellY = y; cellY <= y + height; cellY++) {
+      const wrapped = { x: wrap(cellX, MAP_WIDTH), y: wrap(cellY, MAP_HEIGHT) };
+      const seen = ally.visible(wrapped.x, wrapped.y) || isVisible(wrapped, near.sources, near.revealed, shape);
+      visibility.set(zoneCellKey(cellX, cellY), seen);
+    }
+  }
+  return visibility;
 };
 
-/** One token-owned load; undefined means invalidation or lock expiry cancelled it. */
-const tryRebuildAllianceSight = async (allianceId: number, worldid: string): Promise<CachedHalf | undefined> => {
-  const key = allianceSightKey(allianceId);
-  const lock = allianceSightLockKey(allianceId);
-  const mark = allianceSightBuildKey(allianceId);
-  const token = crypto.randomUUID();
-  // Acquisition and the cancellation mark must be atomic with invalidation.
-  const acquired = await redis.send("EVAL", [`-- bymr:sight-acquire
-    if redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2], 'NX') then
-      redis.call('SET', KEYS[2], ARGV[1], 'EX', ARGV[3]); return 1
-    end
-    return 0`, "2", lock, mark, token, String(REBUILD_LOCK_TTL_SECONDS), String(BUILD_MARK_TTL_SECONDS)]);
-  if (!Number(acquired)) return (await readCached(key)) ?? EMPTY_HALF;
-  try {
-    const { half, nextChangeIn } = await loadAllianceSight(allianceId, worldid);
-    const life = Math.max(ALLIANCE_SIGHT_MIN_TTL_SECONDS,
-      Math.ceil(Math.min(ALLIANCE_SIGHT_CACHE_TTL_SECONDS, nextChangeIn ?? ALLIANCE_SIGHT_CACHE_TTL_SECONDS)));
-    const published = await redis.send("EVAL", [`-- bymr:sight-publish
-      if redis.call('GET', KEYS[1]) ~= ARGV[1] or redis.call('GET', KEYS[2]) ~= ARGV[1] then return 0 end
-      redis.call('SET', KEYS[3], ARGV[2], 'EX', ARGV[3]); return 1`,
-      "3", lock, mark, key, token, JSON.stringify(half), String(life)]);
-    // An invalidation during the read cancels both publication and this response.
-    return Number(published) ? half : undefined;
-  } finally {
-    await redis.send("EVAL", [`-- bymr:sight-release
-      if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end
-      return 0`, "1", lock, token]);
-  }
+/**
+ * A player's sight as the map's cells are cut to it: its fingerprint and each
+ * zone's cells (`getarea`, the live map, the view gate). Never lists the
+ * alliance's circles, so a member of a big alliance pays for their own half
+ * only.
+ *
+ * @param user - The player. `user.save` is populated here if it is not
+ *   already (`user.alliance_id` is a plain column, always loaded).
+ */
+export const getPlayerSightView = async (user: User): Promise<PlayerSightView> => {
+  const resolved = await resolveSight(user);
+  return { sv: resolved.sv, zone: zoneOf(resolved) };
 };
 
 /**
  * A player's complete sight: their own circles and cells, their alliance's
- * union of the same, and every attacker's base — cached in Redis, the own
- * half 30 seconds at most, the alliance union until a change drops it
- * (`fog-of-war.md` §9, {@link ALLIANCE_SIGHT_CACHE_TTL_SECONDS}).
+ * union of the same, and every attacker's base (`fog-of-war.md` §9). The own
+ * half is cached in Redis for 30 seconds at most; the alliance union is kept
+ * up to date in memory (`allianceSight.ts`).
  *
  * A player with no save yet, or a save never placed on a Map Room 2 world,
  * sees nothing: an empty sight, not an error (`emptyAreaResponse.ts` already
@@ -318,38 +301,14 @@ const tryRebuildAllianceSight = async (allianceId: number, worldid: string): Pro
  *   already (`user.alliance_id` is a plain column, always loaded).
  */
 export const getPlayerSight = async (user: User): Promise<PlayerSight> => {
-  await postgres.em.populate(user, ["save"], {
-    fields: ["save.basesaveid", ...SIGHT_SAVE_FIELDS.map((field) => `save.${field}` as const)],
-  });
-
-  const save = user.save;
-  if (!save?.worldid) return { sv: sightVersionOf([], []), sources: [], revealed: [] };
-
-  const own = await cachedOwnSight(user);
-  const ally = user.alliance_id
-    ? await cachedAllianceSight(user.alliance_id, save.worldid)
-    : EMPTY_HALF;
-
-  // Conquest's full Teratorn (+1 attack reach) widens every circle by the
-  // same cells, so a target the flinger now reaches is never fogged. Every
-  // circle here is the player's or an alliance mate's, and mates share the
-  // alliance's bonus. Added after the caches, so a star bought shows at once.
-  const extraReach = user.alliance_id ? (await allianceBonusesOfUser(postgres.em, user.userid)).reach : 0;
-  const widen = (source: SightSource): SightSource =>
-    extraReach > 0 ? { ...source, reach: withExtraReach(source.reach, extraReach) } : source;
-  const ownSources = own.sources.map(widen);
-  const allySources = ally.sources.map(widen);
-
-  const revealed = [...own.revealed, ...ally.revealed];
-  // The fingerprint is taken on the untagged circles, so `kind` (added only
-  // for the minimap's two-tint drawing) can never change `sv` on its own.
-  const sv = sightVersionOf([...ownSources, ...allySources], revealed);
+  const resolved = await resolveSight(user);
+  const { own, ally } = resolved;
   const sources: TaggedSightSource[] = [
-    ...ownSources.map((source) => ({ ...source, kind: "own" as const })),
-    ...allySources.map((source) => ({ ...source, kind: "ally" as const })),
+    ...own.sources.map((source) => ({ ...source, kind: "own" as const })),
+    ...(ally?.sources() ?? []).map((source) => ({ ...source, kind: "ally" as const })),
   ];
-
-  return { sv, sources, revealed };
+  const revealed = ally ? [...own.revealed, ...ally.revealed()] : own.revealed;
+  return { sv: resolved.sv, sources, revealed, zone: zoneOf(resolved) };
 };
 
 /**
@@ -366,14 +325,17 @@ export const invalidatePlayerSight = (userid: number): Promise<number> => {
 };
 
 /**
- * Drops an alliance's cached unioned sight: a member joined or left
- * (`fog-of-war.md` §9).
+ * An alliance's member list changed: someone joined, left or was removed
+ * (`fog-of-war.md` §9). The union reads its member list again at its next look
+ * (`allianceSight.ts`), and the members' open maps ask `/sight` again.
  *
  * @param allianceId - The alliance whose membership changed.
+ * @returns 0, as the Redis drop it replaced answered for a key with nothing left to drop.
  */
-export const invalidateAllianceSight = (allianceId: number): Promise<number> => {
+export const invalidateAllianceSight = async (allianceId: number): Promise<number> => {
   markSightAlliances([allianceId]);
-  return redis.del(...allianceSightInvalidationKeys(allianceId));
+  noteMembershipChanged(allianceId);
+  return 0;
 };
 
 /** A player's alliance, read fresh for a caller holding only their id. */
@@ -383,10 +345,10 @@ const allianceIdOf = async (userid: number): Promise<Pick<User, "userid" | "alli
 };
 
 /**
- * Drops a player's own cached sight and, when they have one, their
- * alliance's cached union too: a player's own sources or revealed cells
- * changed (a flinger level, a won, lost or relocated base), so whatever the
- * alliance cache combined them into is stale as well (`fog-of-war.md` §9).
+ * Drops a player's own cached sight and, when they have one, has their
+ * alliance's union read them again at its next look: a player's own sources
+ * or revealed cells changed (a flinger level, a won, lost or relocated base),
+ * so their part of the union is stale as well (`fog-of-war.md` §9).
  * `invalidatePlayerSight`/`invalidateAllianceSight` stay the right call on
  * their own where only one side moved (an attacker's revealed base is never
  * shared into the alliance union).
@@ -395,12 +357,21 @@ const allianceIdOf = async (userid: number): Promise<Pick<User, "userid" | "alli
  *   straight off it), or just their id for a caller holding only the other
  *   side's `Save` (a takeover's previous owner, a relocate invite's
  *   inviter).
+ * @param change - What the union reads again for them: `all` (the default)
+ *   every one of their Flingers; `bases` only yards new to them, for a write
+ *   that moved or traded bases but changed no Flinger (a takeover).
  */
-export const invalidateSight = async (who: number | Pick<User, "userid" | "alliance_id">): Promise<void> => {
+export const invalidateSight = async (
+  who: number | Pick<User, "userid" | "alliance_id">,
+  change: MemberChange = "all",
+): Promise<void> => {
   const { userid, alliance_id } = typeof who === "number" ? await allianceIdOf(who) : who;
 
   await invalidatePlayerSight(userid);
-  if (alliance_id) await invalidateAllianceSight(alliance_id);
+  if (alliance_id) {
+    markSightAlliances([alliance_id]);
+    noteMemberChanged(alliance_id, userid, change);
+  }
 };
 
 /**
@@ -427,10 +398,10 @@ export const invalidateSightIfFlingerChanged = async (
 /**
  * {@link invalidateSight} when a write moved a yard's Flinger level or the
  * moment its countdown runs out ({@link FlingerClock}). The alliance union
- * runs out at the first member's Flinger finish it read
- * ({@link cachedAllianceSight}); an upgrade started, sped up, helped or
- * cancelled after that changes the moment without changing the level, so
- * only this drops it in time. Call it once the write has committed.
+ * reads a member's Flinger again when its clock runs out
+ * (`allianceSight.ts`); an upgrade started, sped up, helped or cancelled
+ * after that changes the moment without changing the level, so only this
+ * tells it. Call it once the write has committed.
  *
  * @param user - The yard's owner, loaded or just their id.
  * @param before - `flingerClockOf` the yard before the write (undefined: the
@@ -451,8 +422,9 @@ export const invalidateSightIfFlingerClockChanged = async (
  * {@link invalidateSightIfFlingerChanged} for a yard an attack has just
  * landed on: the landing's catch-up can finish a Flinger upgrade
  * (`syncAttackedYardLevels`). Called after the landing commits, so it never
- * throws: a cache it could not drop runs out by itself within
- * {@link SIGHT_CACHE_TTL_SECONDS}, and the attack must not fail for it.
+ * throws: the attack must not fail for it (the own cache runs out by itself
+ * within {@link SIGHT_CACHE_TTL_SECONDS}, and the union reads the yard again
+ * when the owner's own sight is next read, `allianceSight.ts`'s `checkMember`).
  *
  * @param yard - The defender's row as it was written: its owner and new `flinger`.
  * @param flingerBefore - Its `flinger` before the catch-up.

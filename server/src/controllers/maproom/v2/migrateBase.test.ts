@@ -1,7 +1,9 @@
 import { Save } from "../../../database/models/save.model.js";
+import { recordSightAlliances } from "../../../testing/sightAllianceMarks.js";
+import { setLiveMarkSink } from "../../../services/maproom/live/liveMarks.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { incomeProjectionStandIn } from "../../../testing/incomeProjection.js";
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { Context } from "koa";
 
 /**
@@ -332,10 +334,11 @@ describe("migrateBase, type=outpost", () => {
     });
 
     test("...and their alliance's too, if they have one", async () => {
+      const allies = recordSightAlliances();
       const result = await run({ baseid: MY_OUTPOST, shiny: "1" }, { userid: ME, shiny_locked: false, alliance_id: 7 });
       expect(result.ok).toBe(true);
       expect(delCalls).toContain(`sight:${ME}`);
-      expect(delCalls).toContain("sight:ally:7");
+      expect(allies).toContain(7);
     });
 
     test("a refused relocate (another refusal reason) does not invalidate", async () => {
@@ -435,3 +438,5 @@ describe("migrateBase, type=random (Flash's lost-main-base gate, owner's answer 
     expect(moves).toEqual([]);
   });
 });
+
+afterEach(() => setLiveMarkSink(null));
