@@ -289,6 +289,12 @@ export const SPLAT_TICKS = 32;
  */
 export const RAID_QUIET_MAX_MS = 3_000;
 
+/**
+ * The fastest the sound player's gaps follow the battle: 4x (replays, watched
+ * raids) sounds as if at 2x, as there is no voice limiter (owner, 15 Dec 2026).
+ */
+export const MAX_SOUND_PACE = 2;
+
 /** The walking hop of a single-pose creep, in px, and its period in ticks. */
 const HOP_HEIGHT = 2;
 const HOP_PERIOD_TICKS = 12;
@@ -1577,8 +1583,10 @@ export class AttackBattleLayer {
     if (!options.playSound) preloadEffects(attackSoundsFor(inferno, siegeAlong));
     this.sounds = new AttackSounds({
       // Nothing sounds once the battle is put to rest: a skip to the end is silent.
+      // At the battle's speed: 2x sounds like the 1x battle played faster.
+      // Capped at 2x (`MAX_SOUND_PACE`): no voice limiter, so 4x would pile up.
       play: (effect, volume) => {
-        if (!this.settled) play(effect, volume);
+        if (!this.settled) play(effect, volume, Math.min(this.session.speed, MAX_SOUND_PACE));
       },
       inferno,
       building: (id) => buildingOf.get(id),
@@ -3857,10 +3865,14 @@ export class AttackBattleLayer {
     if (this.session.ended && this.endedAt && tick - this.endedAt.tick <= 8) this.slowEnd = true;
   }
 
-  /** Holds the picture still for `ms` of wall clock; the battle runs on. */
+  /**
+   * Holds the picture still for `ms` of wall clock at 1x, the battle running
+   * on; at 2x for half that, so a faster battle is not held still for more
+   * of its time (2x is the 1x battle, only sooner).
+   */
   private hitStop(ms: number): void {
     if (this.juice !== "full" || this.reducedMotion) return;
-    this.holdUntil = Math.max(this.holdUntil, this.now() + ms);
+    this.holdUntil = Math.max(this.holdUntil, this.now() + ms / this.session.speed);
   }
 
   /* ── Shots and deaths ───────────────────────────────────────────────── */
