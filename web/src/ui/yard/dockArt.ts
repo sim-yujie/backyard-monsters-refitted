@@ -76,4 +76,9 @@ export const paintDisc = (disc: HTMLElement, name: DockArtName): void => {
 export const paintDockButton = (button: HTMLElement, disc: HTMLElement, name: DockArtName): void => {
   button.classList.add("yard-dock__button--painted");
   paintDisc(disc, name);
+  // The full name in straight letters on a computer's hover (astra, round 2:
+  // the rim's small curved words; BOARD is the Notice Board), unless the
+  // button has a title of its own.
+  const word = button.querySelector(".yard-dock__label")?.textContent?.trim();
+  if (word && !button.title) button.title = word;
 };

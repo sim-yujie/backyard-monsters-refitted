@@ -151,12 +151,12 @@ const roundButton = (
   disc.className = "yard-dock__disc";
   // A button with a painted picture (its name on it) wears that instead of
   // the line icon and its sign; the word stays as hidden text.
-  if (isDockArt(name)) paintDockButton(element, disc, name);
-  else disc.append(art);
+  if (!isDockArt(name)) disc.append(art);
   const text = document.createElement("span");
   text.className = "yard-dock__label";
   text.textContent = label;
   element.append(disc, text);
+  if (isDockArt(name)) paintDockButton(element, disc, name);
   element.addEventListener("click", onClick);
   return { element, disc, label: text };
 };
