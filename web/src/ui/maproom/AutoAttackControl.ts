@@ -44,8 +44,8 @@ import "@/ui/styles/autoattack.css";
  *
  * The cap (owner, beta 12): 100 Repeat attacks in any rolling 24 hours, kept
  * by the server, which sends what is left with every answer. {@link meter}
- * shows it above the button ("Repeats left", "73 / 100", a smooth bar and
- * "Next one back in 2h 10m"); at 0 the button greys and says when the next is
+ * shows it above the button ("Repeats left", "73 / 100", a smooth bar, green
+ * then yellow then orange as it drains, and "Next one back in 2h 10m"); at 0 the button greys and says when the next is
  * back. The countdown runs on {@link tick}; when the next one is due the
  * server is asked again (once per due time), so nothing polls.
  */
@@ -109,8 +109,20 @@ export const runsFromWindow = (answer: AutoAttackPlanResponse): boolean =>
 
 /** The button's own words. */
 const REPEAT_WORDS = "Repeat attack";
-/** At or below this share left the bar turns amber, as the game's other bars do when low. */
+/**
+ * The bar's colour by share left (owner, 16 Dec: "green to yellow to orange"):
+ * over half green, over a fifth yellow, a fifth or less orange; 0 a hatched red
+ * track. Of 100: 51+ green, 21-50 yellow, 1-20 orange.
+ */
+const HIGH_SHARE = 0.5;
 const LOW_SHARE = 0.2;
+
+/** The meter's colour band for an allowance. */
+export const repeatsBand = (repeats: Pick<RepeatAllowance, "left" | "cap">): "high" | "mid" | "low" | "empty" => {
+  if (repeats.left <= 0 || repeats.cap <= 0) return "empty";
+  const share = repeats.left / repeats.cap;
+  return share > HIGH_SHARE ? "high" : share > LOW_SHARE ? "mid" : "low";
+};
 
 /** A Map Room 2 wild camp's base id and tribe, or null for anything else. */
 const campOf = (payload: MapCell | undefined): { baseid: string; tribe: string; level: number } | null => {
@@ -373,8 +385,10 @@ export class AutoAttackControl implements CellPanelAction {
     this.meterBar.setAttribute("aria-valuemax", String(repeats.cap));
     this.meterBar.setAttribute("aria-valuenow", String(repeats.left));
     this.meterBar.setAttribute("aria-valuetext", `${repeats.left} of ${repeats.cap} Repeat attacks left`);
-    this.meter.classList.toggle("auto-attack-meter--low", repeats.left > 0 && share <= LOW_SHARE);
-    this.meter.classList.toggle("auto-attack-meter--empty", repeats.left <= 0);
+    const band = repeatsBand(repeats);
+    for (const name of ["high", "mid", "low", "empty"] as const) {
+      this.meter.classList.toggle(`auto-attack-meter--${name}`, band === name);
+    }
     this.showCountdown(repeats, this.now());
   }
 

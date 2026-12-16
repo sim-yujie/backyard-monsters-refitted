@@ -163,7 +163,7 @@ describe("Repeat attack's cap (beta 12)", () => {
     expect(nextRepeatBackText({ left: 73, cap: 100, nextBackAt: now + 7_800 }, now)).toBe("Next one back in 2h 10m");
     expect(nextRepeatBackText({ left: 100, cap: 100, nextBackAt: null }, now)).toBeNull();
     expect(nextRepeatButtonText({ left: 0, cap: 100, nextBackAt: now + 7_800 }, now)).toBe("Next Repeat in 2h 10m");
-    expect(capReachedText({ cap: 100 })).toBe("All 100 Repeats used in the last 24 hours. Attack by hand meanwhile.");
+    expect(capReachedText({ cap: 100 })).toBe("All 100 Repeats used. Attack by hand.");
   });
 
   it("the server's capReached refusal says when the next one comes back", () => {

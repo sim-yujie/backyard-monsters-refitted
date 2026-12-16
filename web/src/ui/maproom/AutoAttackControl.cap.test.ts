@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AutoAttackPlanResponse, PlanSummary, RepeatAllowance } from "@/api/autoAttack";
 import type { WildMonsterCell } from "@/api/types";
 import { RepeatPlanMemory } from "@/game/autoAttack/repeatPlanMemory";
-import { AutoAttackControl, runsFromWindow } from "./AutoAttackControl";
+import { AutoAttackControl, repeatsBand, runsFromWindow } from "./AutoAttackControl";
 
 /**
  * Repeat attack's cap in the camp window (owner, beta 12, spot A): "Repeats
@@ -96,6 +96,7 @@ describe("Repeats left above the Repeat attack button (beta 12)", () => {
     expect(view.bar().getAttribute("role")).toBe("meter");
     expect(view.bar().getAttribute("aria-valuenow")).toBe("73");
     expect(view.bar().getAttribute("aria-valuemax")).toBe("100");
+    expect(view.meter.classList.contains("auto-attack-meter--high")).toBe(true);
     expect(view.meter.classList.contains("auto-attack-meter--low")).toBe(false);
     expect(view.control.button.disabled).toBe(false);
     expect(view.words()).toBe("Repeat attack");
@@ -108,7 +109,25 @@ describe("Repeats left above the Repeat attack button (beta 12)", () => {
     expect(view.next().hidden).toBe(true);
   });
 
-  it("3 left: the bar turns low, and the button still runs", async () => {
+  it("green over 50 left, yellow 21 to 50, orange 20 or fewer, red-hatched at 0 (owner, 16 Dec)", () => {
+    const band = (left: number) => repeatsBand({ left, cap: 100 });
+    expect([100, 73, 51].map(band)).toEqual(["high", "high", "high"]);
+    expect([50, 35, 21].map(band)).toEqual(["mid", "mid", "mid"]);
+    expect([20, 10, 1].map(band)).toEqual(["low", "low", "low"]);
+    expect(band(0)).toBe("empty");
+    expect(repeatsBand({ left: 5, cap: 0 })).toBe("empty");
+  });
+
+  it("the meter carries one band class at a time: 73 green, 35 yellow, 10 orange, 0 empty", async () => {
+    const bands = (view: Awaited<ReturnType<typeof open>>) =>
+      ["high", "mid", "low", "empty"].filter((name) => view.meter.classList.contains(`auto-attack-meter--${name}`));
+    expect(bands(await open(answerOf(allowance(73))))).toEqual(["high"]);
+    expect(bands(await open(answerOf(allowance(35))))).toEqual(["mid"]);
+    expect(bands(await open(answerOf(allowance(10))))).toEqual(["low"]);
+    expect(bands(await open(answerOf(allowance(0))))).toEqual(["empty"]);
+  });
+
+  it("3 left: the bar turns orange, and the button still runs", async () => {
     const view = await open(answerOf(allowance(3, 47 * 60)));
     expect(view.count()).toBe("3 / 100");
     expect(view.fill()).toBe("3%");
@@ -124,7 +143,7 @@ describe("Repeats left above the Repeat attack button (beta 12)", () => {
     expect(view.meter.classList.contains("auto-attack-meter--empty")).toBe(true);
     expect(view.control.button.disabled).toBe(true);
     expect(view.words()).toBe("Next Repeat in 2h 10m");
-    expect(view.control.button.title).toBe("All 100 Repeats used in the last 24 hours. Attack by hand meanwhile.");
+    expect(view.control.button.title).toBe("All 100 Repeats used. Attack by hand.");
     expect(runsFromWindow(answer)).toBe(false);
     view.control.button.click();
     expect(view.onRepeat).not.toHaveBeenCalled();
