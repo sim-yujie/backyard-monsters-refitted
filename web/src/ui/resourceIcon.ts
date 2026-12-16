@@ -122,7 +122,7 @@ const PAINTED_FILES: Readonly<Record<"r1" | "r2" | "r3" | "r4", string>> = {
 
 /** A painted icon's file in a look (the Look switch is read once at load, so a page never mixes them). */
 export const paintedIconUrl = (key: "r1" | "r2" | "r3" | "r4", classic: boolean = classicLook()): string =>
-  `${import.meta.env.BASE_URL}ui/resicons/${classic ? "classic" : "modern"}/${PAINTED_FILES[key]}.webp`;
+  artUrl(`/ui/resicons/${classic ? "classic" : "modern"}/${PAINTED_FILES[key]}.webp`);
 
 const painted = (key: "r1" | "r2" | "r3" | "r4"): IconArt => ({
   url: paintedIconUrl(key),
