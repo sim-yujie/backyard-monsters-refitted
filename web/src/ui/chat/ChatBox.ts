@@ -91,8 +91,17 @@ const DRAG_SLOP = 8;
 export const SHEET_FLICK = 60;
 /** The shortest a sheet is drawn while dragged down: its head and a line. */
 const SHEET_MIN_DRAG = 96;
+/** The room the window's sign takes above a full sheet (chat-ticker.css `--tk-sign-room`). */
+const SHEET_SIGN_ROOM = 26;
 /** Keyboard heights under this are the browser's own bars coming and going. */
 const KEYBOARD_MIN = 80;
+
+/**
+ * Whether a half sheet leaves room for a conversation: not on a phone on its
+ * side (500 px tall or less), where half way up showed about one line
+ * (astra, 16 Dec 2026). There the ticker opens the full sheet.
+ */
+export const halfSheetFits = (): boolean => typeof window === "undefined" || window.innerHeight > 500;
 
 /**
  * Where a phone's chat sheet settles after its head is dragged `pulled`
@@ -179,6 +188,10 @@ export const globalRuleText = (hasCountryRoom: boolean): string =>
   hasCountryRoom
     ? "Global chat is in English. Use your country chat for your own language."
     : "Global chat is in English.";
+
+/** Ticker Dock: Global's line, short enough for a phone's row (astra, 16 Dec 2026). */
+export const tickerRuleText = (hasCountryRoom: boolean): string =>
+  hasCountryRoom ? "Global: English. Your own language: your country tab." : "Global: English.";
 
 /** What the chat filter puts where it cut a link (`services/chat/chatFilter.ts` `LINK_REMOVED`). */
 export const LINK_REMOVED = "[link removed]";
@@ -438,7 +451,7 @@ export class ChatBox {
       // Opened or folded, what the chat shows now counts as seen.
       this.seenTs = this.newestTs(this.state) ?? this.seenTs;
       // A phone's sheet opens half way up (the dock stays usable) and folds from there.
-      if (!open || !this.element.dataset["sheet"]) this.setSheet("half");
+      if (!open || !this.element.dataset["sheet"]) this.setSheet(halfSheetFits() ? "half" : "full");
       this.followKeyboard(open);
     }
     if (!open) this.pick(null);
@@ -499,7 +512,10 @@ export class ChatBox {
     drag.moved = true;
     if (drag.from === "head") {
       this.element.classList.add("chat-box--dragging");
-      this.element.style.setProperty("--sheet-drag", `${Math.max(SHEET_MIN_DRAG, drag.height + pulled)}px`);
+      // Never taller than the screen under the sign's room (the full sheet's top).
+      const tallest = this.element.getBoundingClientRect().bottom - SHEET_SIGN_ROOM;
+      const height = Math.min(Math.max(SHEET_MIN_DRAG, drag.height + pulled), Math.max(SHEET_MIN_DRAG, tallest));
+      this.element.style.setProperty("--sheet-drag", `${height}px`);
     }
   }
 
@@ -510,7 +526,7 @@ export class ChatBox {
     const pulled = drag.y - event.clientY;
     if (!drag.moved) {
       // A tap on the head's grip: half and full in turn.
-      if (drag.from === "head" && this.open) this.setSheet(this.sheet === "half" ? "full" : "half");
+      if (drag.from === "head" && this.open && halfSheetFits()) this.setSheet(this.sheet === "half" ? "full" : "half");
       return;
     }
     if (drag.from === "tab") {
@@ -522,7 +538,9 @@ export class ChatBox {
       }
       return;
     }
-    const next = sheetAfterDrag(this.sheet, pulled);
+    let next = sheetAfterDrag(this.sheet, pulled);
+    // Too short a screen for a half sheet: up is full, down is folded.
+    if (next === "half" && !halfSheetFits()) next = pulled > 0 ? "full" : null;
     if (next === null) this.setOpen(false);
     else this.setSheet(next);
   }
@@ -649,7 +667,7 @@ export class ChatBox {
     }
 
     this.rule.hidden = !this.open || shown?.kind !== "global";
-    this.rule.textContent = globalRuleText(!!country);
+    this.rule.textContent = this.ticker ? tickerRuleText(!!country) : globalRuleText(!!country);
 
     const where = inCountry && shown?.country
       ? countryName(shown.country)

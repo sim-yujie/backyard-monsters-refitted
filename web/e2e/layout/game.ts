@@ -534,8 +534,10 @@ export const tapYardMiddle = async (page: Page, profile: Profile): Promise<boole
  */
 export const fillWorldChat = async (page: Page, lines = 6): Promise<string> => {
   const tab = page.locator(".chat-box__tab").first();
-  if (!(await tab.isVisible().catch(() => false))) return "no World chat tab on this screen";
-  if ((await tab.getAttribute("aria-expanded")) !== "true") await tab.click();
+  // Open, the ticker steps aside for the window's head (beta 12).
+  const open = await page.locator(".chat-box--open").count() > 0;
+  if (!open && !(await tab.isVisible().catch(() => false))) return "no World chat tab on this screen";
+  if (!open) await tab.click();
   const input = page.locator(".chat-box__input").first();
   if (!(await input.isVisible().catch(() => false)))
     return "World chat opened but has no input";
@@ -561,13 +563,9 @@ export const chatLines = (page: Page): Promise<number> => page.locator(".chat-li
 
 /** Shuts World chat again so later checks see the plain yard. */
 export const closeWorldChat = async (page: Page): Promise<void> => {
-  const tab = page.locator(".chat-box__tab").first();
-  if (
-    (await tab.isVisible().catch(() => false)) &&
-    (await tab.getAttribute("aria-expanded")) === "true"
-  ) {
-    await tab.click().catch(() => undefined);
-  }
+  // Open, the chat folds by its painted close disc (beta 12).
+  const close = page.locator(".chat-box--open .chat-box__close").first();
+  if (await close.isVisible().catch(() => false)) await close.click().catch(() => undefined);
 };
 
 /**

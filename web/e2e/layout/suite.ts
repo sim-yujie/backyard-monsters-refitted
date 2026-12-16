@@ -11,6 +11,7 @@ import {
   type Game,
 } from "./game";
 import { checkAttackDock, openAttack } from "./attackDock";
+import { checkChatLayouts } from "./chatLayouts";
 import { checkFan, checkFanPresses } from "./fan";
 import { checkOutpostBonus, checkOutpostBonusBesidePanel } from "./outpostBonus";
 import { checkLongAlerts, checkTodayBoard } from "./todayBoard";
@@ -265,6 +266,20 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
           });
         }
         await closeAll(page);
+        await closeWorldChat(page);
+
+        // World chat open in each direction, with the yards list (chatLayouts.ts, beta 12).
+        const chatLayouts: WindowCase = {
+          id: "chat-layouts",
+          label: "World chat open with the yards list",
+          panel: ".chat-box",
+          items: null,
+          optional: true,
+          why: "World chat is off on this yard",
+          tabs: false,
+          open: async () => true,
+        };
+        await windowStep(page, profile, chatLayouts, chatLayouts.id, tally, () => checkChatLayouts(page, profile));
         await closeWorldChat(page);
 
         // The top bar (topBar.ts): every readout whole, clear of the account

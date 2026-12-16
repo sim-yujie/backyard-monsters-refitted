@@ -572,3 +572,10 @@
     animation: none;
   }
 }
+
+/* The capsule while its list is open: lit, so the list reads as its own
+   (astra, 16 Dec 2026: the list beside World chat could look detached). */
+.yard-switcher__button[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 2px #ffd35a;
+  border-radius: 6px;
+}

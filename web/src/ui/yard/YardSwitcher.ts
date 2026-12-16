@@ -152,10 +152,11 @@ const make = <K extends keyof HTMLElementTagNameMap>(
 
 /**
  * What stands above the list: the World chat tab and, when chat is off, the
- * floating "?" on the left, and the top bar (a list opened beside a chat
- * drawer, chatLayout.ts B). The open list stops this far below the lowest.
+ * floating "?" on the left, and the top bar and the Notice Board's button (a
+ * list opened beside a chat drawer, chatLayout.ts B). The open list stops
+ * this far below the lowest.
  */
-const LIST_CEILING = ".chat-box__tab, .guide-help--float, .hud--corner .hud__bar";
+const LIST_CEILING = ".chat-box__tab, .guide-help--float, .hud--corner .hud__bar, .nb-door";
 const LIST_CEILING_GAP = 8;
 /** How long the arrows wait for the yard to go before they wake again. */
 const STEP_WAIT_MS = 2500;

@@ -34,6 +34,7 @@
   /* Open: Modern's steel window. */
   --tk-text: #f6f9fc;
   --tk-muted: #c8d3df;
+  --tk-helper: #c6d1da;
   --tk-name: #ffd35a;
   --tk-own: #8be892;
   --tk-own-bg: rgb(139 232 146 / 9%);
@@ -55,7 +56,7 @@
   --tk-input-bg: #202d39;
   --tk-input-border: rgb(255 255 255 / 24%);
   --tk-input-text: #f6f9fc;
-  --tk-placeholder: #9fb0c0;
+  --tk-placeholder: #b4c2cf;
   --tk-input-focus: #ff8a2a;
   --tk-lv-bg: #2b3640;
   --tk-lv-border: #ffd35a;
@@ -100,6 +101,7 @@
 
   --tk-text: #3d2410;
   --tk-muted: #6e4f30;
+  --tk-helper: #654627;
   --tk-name: #854008;
   --tk-own: #176b31;
   --tk-own-bg: #ece2bd;
@@ -347,6 +349,11 @@
   touch-action: none;
 }
 
+/* Under the sign only the tabs: no gap under the window head's row. */
+:root[data-skin] section.chat-box.chat-box--ticker .chat-box__head {
+  padding-bottom: 0;
+}
+
 :root[data-skin="flash"] section.chat-box.chat-box--ticker.chat-box--open {
   --skin-title-height: 50px;
   --skin-title-cap: 40px;
@@ -394,6 +401,12 @@
 :root:not([data-skin]) section.chat-box.chat-box--ticker .chat-box__title {
   margin: 0;
   font-size: var(--text-md, 16px);
+}
+
+/* The chat's tabs are smaller than a window's: narrower painted ends, so
+   three rooms keep their names in a chat's width. */
+:root[data-skin] section.chat-box.chat-box--ticker.chat-box--open {
+  --skin-tab-cap: 13px;
 }
 
 /* The phone sheet's grip: drawn only on a phone (below). */
@@ -485,13 +498,13 @@
 :root section.chat-box.chat-box--ticker .chat-box__rule {
   flex: none;
   margin: 0;
-  padding: 3px 8px;
+  padding: 2px 8px;
   border-radius: 6px;
   background: var(--tk-well);
-  color: var(--tk-muted);
+  color: var(--tk-helper);
   font-family: var(--tk-body);
-  font-size: 11.5px;
-  line-height: 1.3;
+  font-size: 12px;
+  line-height: 16px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -516,13 +529,24 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--tk-scroll) transparent;
+  scrollbar-gutter: stable;
+}
+
+/* A thumb that shows there is more above (astra: a cut row alone did not say so). */
+:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__lines::-webkit-scrollbar {
+  width: 6px;
+}
+
+:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__lines::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--tk-scroll);
 }
 
 :root section.chat-box.chat-box--ticker .chat-line {
   position: relative;
   box-sizing: border-box;
-  min-height: 36px;
-  padding: 5px 8px 5px 42px;
+  min-height: 34px;
+  padding: 4px 8px 4px 42px;
   border: 0;
   border-bottom: 1px solid var(--tk-line-rule);
   color: var(--tk-text);
@@ -950,6 +974,17 @@
     max-height: min(60dvh, 34rem, calc(100dvh - var(--corner-list-top) - var(--tk-capsule-height) - var(--tk-left-top)));
   }
 
+  /* Its caret points the way the list opens: down, and up while open. */
+  :root[data-chat-layout="a"] .yard-dock .yard-switcher__caret {
+    top: auto;
+    bottom: 3px;
+    transform: rotate(225deg);
+  }
+
+  :root[data-chat-layout="a"] .yard-dock .yard-switcher__button[aria-expanded="true"] .yard-switcher__caret {
+    transform: rotate(45deg);
+  }
+
   :root[data-chat-layout="a"] .yard-dock .yard-switcher__flash {
     top: calc(100% + var(--space-2));
     bottom: auto;
@@ -957,6 +992,8 @@
 
   /* With the chat open the list opens in the column beside it. */
   :root[data-chat-layout="a"] .overlay__layer:has(> .chat-box--ticker.chat-box--open) > .yard-dock .yard-switcher__list {
+    /* Its top level with the chat's frame (astra), a gap beside it. */
+    top: calc(100% + var(--tk-gap) + var(--tk-sign-room));
     left: calc(var(--tk-open-width) + var(--tk-gap));
     width: min(20rem, calc(100vw - var(--tk-open-width) - var(--tk-gap) - 2 * var(--tk-edge)));
   }
@@ -1008,6 +1045,11 @@
   }
 
   :root[data-chat-layout="b"] .overlay__layer:has(> .chat-box--ticker.chat-box--open) > .yard-dock .yard-switcher__list {
+    /* Its foot over the right-hand buttons where they stand taller than the capsule. */
+    bottom: calc(
+      100% + var(--space-2) +
+        max(0px, var(--tk-right-top) + var(--tk-gap) - var(--tk-capsule-bottom) - var(--tk-capsule-height))
+    );
     left: calc(var(--tk-open-width) + var(--tk-gap) - var(--dock-edge));
     width: min(20rem, calc(100vw - var(--tk-open-width) - var(--tk-gap) - 2 * var(--tk-edge)));
   }
@@ -1026,6 +1068,7 @@
   }
 
   :root[data-chat-layout="b"] .overlay__layer:has(> .chat-box--ticker.chat-box--open) > .yard-dock .yard-switcher__list {
+    bottom: calc(100% + var(--space-2));
     left: 0;
     width: min(20rem, calc(100vw - 2 * var(--tk-edge)));
   }
@@ -1068,7 +1111,6 @@
    keeps its corner. A drag shows the sheet's height under the finger. */
 @media (max-width: 620px), (max-height: 500px) {
   :root section.chat-box.chat-box--ticker.chat-box--open {
-    z-index: calc(var(--z-hud, 10) + 3);
     padding-inline: 0;
   }
 
@@ -1085,13 +1127,17 @@
     font-size: 15px;
   }
 
+  /* The grip: a pale bar on a dark plate of its own on the frame's top edge,
+     clear of the rivets (astra: the bare bar was easy to miss), in a box a
+     finger finds (88 x 44). */
   :root section.chat-box.chat-box--ticker .chat-box__grip {
     position: absolute;
-    top: calc(-1 * var(--skin-edge, 0px) - 14px);
+    top: calc(-1 * var(--skin-edge, 0px) - 22px);
     left: 50%;
+    z-index: 2;
     display: block;
-    width: 64px;
-    height: 34px;
+    width: 88px;
+    height: 44px;
     transform: translateX(-50%);
     cursor: grab;
   }
@@ -1101,12 +1147,44 @@
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 44px;
-    height: 6px;
-    border-radius: 3px;
-    background: var(--tk-grip);
-    box-shadow: 0 1px 0 rgb(0 0 0 / 35%);
+    width: 64px;
+    height: 18px;
+    box-sizing: border-box;
+    border: 2px solid rgb(255 255 255 / 22%);
+    border-radius: 9px;
+    background: rgb(16 22 30 / 78%);
+    box-shadow: 0 2px 3px rgb(0 0 0 / 45%);
     transform: translate(-50%, -50%);
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-box__grip::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 36px;
+    height: 5px;
+    border-radius: 3px;
+    background: #e8eef4;
+    transform: translate(-50%, -50%);
+  }
+
+  :root[data-skin="flash"] section.chat-box.chat-box--ticker .chat-box__grip::before {
+    border-color: rgb(255 236 190 / 40%);
+    background: rgb(74 36 10 / 85%);
+  }
+
+  :root[data-skin="flash"] section.chat-box.chat-box--ticker .chat-box__grip::after {
+    background: #fff1d0;
+  }
+
+  /* A finger's composer: 48 px, words at 16 px (no zoom), Send as tall. */
+  :root section.chat-box.chat-box--ticker .chat-box__input {
+    min-height: 48px;
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-box__send {
+    min-height: 48px;
   }
 
   /* The whole top of the sheet takes the drag, not just the grip. */
@@ -1124,6 +1202,7 @@
 
   /* The whole screen: the game behind it dims, so the sheet reads as on top. */
   :root section.chat-box.chat-box--ticker.chat-box--open[data-sheet="full"] {
+    z-index: calc(var(--z-hud, 10) + 3);
     box-shadow: 0 0 0 100vmax rgb(8 10 14 / 55%);
   }
 
@@ -1175,7 +1254,12 @@
   }
 
   :root section.chat-box.chat-box--ticker .chat-line {
-    font-size: 14px;
+    font-size: 15px;
+    line-height: 1.38;
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-line__name {
+    font-size: 15px;
   }
 }
 
