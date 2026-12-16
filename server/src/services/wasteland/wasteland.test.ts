@@ -13,6 +13,7 @@ import {
   HELPER_MAX_DAMAGE,
   NO_WASTELAND,
   callRefusal,
+  helperAddedDamage,
   helperShinyFor,
   ringOpensAt,
   riftOpen,
@@ -24,6 +25,7 @@ import {
   type WastelandAttackFacts,
   type WastelandRecord,
 } from "./wasteland.js";
+import { wastelandView } from "./wastelandView.js";
 
 const DAY = 86_400;
 const START = 1_797_609_600;
@@ -343,5 +345,29 @@ describe("the helper's Shiny (owner, 12-13 Dec 2026: 20 points of damage, once p
     expect(helperShinyFor({ ...RUN, helperShiny: 12 }, { ...help, paidToday: 2 })).toBe(12);
     expect(helperShinyFor({ ...RUN, helperMinDamage: 30 }, help)).toBe(0);
     expect(helperShinyFor({ ...RUN, helperMinDamage: 30 }, { ...help, damageAfter: 60 })).toBe(5);
+  });
+});
+
+describe("who helped (patch 11.9, owner 16 Dec 2026)", () => {
+  test("the points a helper's attack added are the fight's own, whole, the same the Shiny weighs", () => {
+    expect(helperAddedDamage({ damageBefore: 10, damageAfter: 44 })).toBe(34);
+    // 75 to 100 in the fight: 25 points, though the cap holds the yard at 89%.
+    expect(helperAddedDamage({ damageBefore: 75, damageAfter: 100 })).toBe(25);
+    expect(helperAddedDamage({ damageBefore: 10.9, damageAfter: 30.2 })).toBe(20);
+    expect(helperAddedDamage({ damageBefore: 50, damageAfter: 40 })).toBe(0);
+  });
+
+  const HELPED = [
+    { username: "Shiro", baseid: "302", damage: 34, at: DAY5, seen: false },
+    { username: "Kuro", baseid: "302", damage: 21, at: DAY5 - 60, seen: true },
+  ];
+  const view = (owner: { userid: number; username: string } | null, window: FrostWindow | null = RUN) =>
+    wastelandView({ window, now: DAY5, chain: DONE, record: MAP, owner, friendCalls: [], helped: HELPED });
+
+  test("the own map carries the paid helps as read; a friend's map and a closed run carry none", () => {
+    expect(view(null).helped).toEqual(HELPED);
+    expect(view({ userid: FRIEND, username: "Friend" }).helped).toEqual([]);
+    expect(view(null, null).helped).toEqual([]);
+    expect(wastelandView({ window: RUN, now: DAY5, chain: DONE, record: MAP, owner: null, friendCalls: [] }).helped).toEqual([]);
   });
 });

@@ -29,7 +29,8 @@ const { Migration20261221_CreateFrostmawWasteland } = await import("../../databa
 const { default: ormConfig } = await import("../../mikro-orm.config.js");
 const { landWastelandYard, wastelandAttackGate, wastelandViewGate, wastelandYardLockKey } = await import("./wastelandFight.js");
 const { viewWastelandYard } = await import("../../controllers/wasteland/wastelandAttack.js");
-const { friendCalls, lockWasteland, markKrampusClaimed, readWasteland, writeWasteland } = await import("./wastelandStore.js");
+const { friendCalls, lockWasteland, markHelpsSeen, markKrampusClaimed, paidHelps, readWasteland, writeWasteland } = await import("./wastelandStore.js");
+const { Migration20261231_AddWastelandHelpDamage } = await import("../../database/migrations/20261231_AddWastelandHelpDamage.js");
 const { markFrostStep, setFrostChainForTest } = await import("../raids/frostChainStore.js");
 
 const OWNER = 996_201;
@@ -106,10 +107,12 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
 
   const credits = async (id: number) => Number((await sql<{ credits: number }>(`SELECT credits FROM bym.save WHERE userid = ?`, [id]))[0]!.credits);
 
-  test("the migration can run again", async () => {
-    const migration = new Migration20261221_CreateFrostmawWasteland(orm.em.getDriver(), orm.config);
-    await migration.up();
-    for (const query of migration.getQueries()) await sql(String(query));
+  test("the migrations can run again", async () => {
+    for (const Made of [Migration20261221_CreateFrostmawWasteland, Migration20261231_AddWastelandHelpDamage]) {
+      const migration = new Made(orm.em.getDriver(), orm.config);
+      await migration.up();
+      for (const query of migration.getQueries()) await sql(String(query));
+    }
   });
 
   test("a map is made on first use and starts afresh in a new run, keeping the Krampus claim", async () => {
@@ -222,7 +225,54 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
     // 49% to 95% in the fight: held at 89%, and this yard has paid this friend already.
     expect(await land(95)).toMatchObject({ damage: 89, capped: true, cleared: false, helperShiny: 0 });
     expect(await credits(FRIEND)).toBe(start + 5);
-    expect(await sql(`SELECT baseid, shiny FROM bym.frostmaw_wasteland_help WHERE helper_userid = ?`, [FRIEND])).toEqual([{ baseid: "304", shiny: 5 }]);
+    // The points the paid attack added (29 to 49) are kept with the help (patch 11.9).
+    expect(await sql(`SELECT baseid, shiny, damage FROM bym.frostmaw_wasteland_help WHERE helper_userid = ?`, [FRIEND])).toEqual([
+      { baseid: "304", shiny: 5, damage: 20 },
+    ]);
+  });
+
+  test("who helped: the caller reads their paid helps with damage, newest first; the note's seen mark keeps later helps new", async () => {
+    await em().transactional(async (tx) => {
+      const record = await lockWasteland(tx, OWNER, RUN);
+      await writeWasteland(tx, OWNER, { ...record, call: { baseid: "304", at: NOW } });
+    });
+    // A help paid before the patch: no damage kept, so it is left out (owner, 16 Dec 2026).
+    await sql(
+      `INSERT INTO bym.frostmaw_wasteland_help (helper_userid, owner_userid, run_start, baseid, shiny, at)
+       VALUES (?, ?, to_timestamp(?), '301', 5, to_timestamp(?))`,
+      [STRANGER, OWNER, RUN, NOW - 600]
+    );
+    const help = async (baseid: string, damage: number, now: number) => {
+      await wastelandAttackGate(em(), { attackerId: FRIEND, ownerId: OWNER, baseid, now, window: WINDOW });
+      return em().transactional((tx) =>
+        landWastelandYard(tx, { attackerId: FRIEND, ownerId: OWNER, runStart: RUN, baseid, damage, health: {}, loot: NO_LOOT, now })
+      );
+    };
+    // An unpaid help (0 to 12 points) is never written, so never named; then a paid one, 12 to 46: 34 points.
+    expect((await help("304", 12, NOW - 30)).helperShiny).toBe(0);
+    expect((await help("304", 46, NOW)).helperShiny).toBe(5);
+    expect(await paidHelps(em(), OWNER, RUN)).toEqual([{ username: `wl${FRIEND}`, baseid: "304", damage: 34, at: NOW, seen: false }]);
+    expect(await paidHelps(em(), FRIEND, RUN)).toEqual([]);
+    expect(await paidHelps(em(), OWNER, RUN + 365 * DAY)).toEqual([]);
+
+    // The note showed helps up to NOW - 1: nothing marked; up to NOW: FRIEND's, once.
+    expect(await markHelpsSeen(em(), OWNER, RUN, NOW - 1)).toBe(0);
+    expect(await markHelpsSeen(em(), OWNER, RUN, NOW)).toBe(1);
+    expect(await markHelpsSeen(em(), OWNER, RUN, NOW)).toBe(0);
+    expect(await paidHelps(em(), OWNER, RUN)).toEqual([{ username: `wl${FRIEND}`, baseid: "304", damage: 34, at: NOW, seen: true }]);
+    // The pre-patch help stays unmarked and unshown.
+    expect(await sql(`SELECT seen_at FROM bym.frostmaw_wasteland_help WHERE helper_userid = ?`, [STRANGER])).toEqual([{ seen_at: null }]);
+
+    // A later paid help on another yard is new, and listed first.
+    await em().transactional(async (tx) => {
+      const record = await lockWasteland(tx, OWNER, RUN);
+      await writeWasteland(tx, OWNER, { ...record, call: { baseid: "302", at: NOW + 60 } });
+    });
+    expect((await help("302", 100, NOW + 60)).helperShiny).toBe(5);
+    expect(await paidHelps(em(), OWNER, RUN)).toEqual([
+      { username: `wl${FRIEND}`, baseid: "302", damage: 100, at: NOW + 60, seen: false },
+      { username: `wl${FRIEND}`, baseid: "304", damage: 34, at: NOW, seen: true },
+    ]);
   });
 
   test("View: the own map's open and locked yards with their kept damage, a friend's called yard; nothing changes", async () => {

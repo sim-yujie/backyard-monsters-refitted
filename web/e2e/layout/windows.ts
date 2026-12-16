@@ -668,7 +668,7 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".wl-room__card",
     items: null,
     tabs: false,
-    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-room__friends, .wl-card__view, .wl-card__go",
+    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-room__friends, .wl-card__view, .wl-card__go, .wl-card__helped",
     open: (page) => openWastelandRoom(page, "modern"),
   },
   {
@@ -678,8 +678,27 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".wl-room__card",
     items: null,
     tabs: false,
-    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-room__friends, .wl-card__view, .wl-card__go",
+    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-room__friends, .wl-card__view, .wl-card__go, .wl-card__helped",
     open: (page) => openWastelandRoom(page, "classic"),
+  },
+  {
+    // The Wasteland's "who helped" note (patch 11.9): once, over the map room, a line a friend's paid help and OK.
+    id: "wasteland-helped-note",
+    label: "Frozen Wasteland who-helped note",
+    panel: ".wl-helped-note",
+    items: null,
+    tabs: false,
+    inSight: ".wl-helped-note .panel__title, .wl-helped-note__line, .wl-helped-note__ok",
+    open: (page) => openWastelandRoom(page, "modern", true),
+  },
+  {
+    id: "wasteland-helped-note-classic",
+    label: "Frozen Wasteland who-helped note, Classic",
+    panel: ".wl-helped-note",
+    items: null,
+    tabs: false,
+    inSight: ".wl-helped-note .panel__title, .wl-helped-note__line, .wl-helped-note__ok",
+    open: (page) => openWastelandRoom(page, "classic", true),
   },
   {
     // A Frozen Wasteland yard's View bar (owner, 12 Dec 2026) at its longest, over the yard: title, why it waits, Help attack, Back.

@@ -14,6 +14,7 @@ import {
   yardName,
 } from "@/game/wasteland/wastelandMap";
 import { HELPER_MAX_DAMAGE, finalBlowWords } from "@/game/wasteland/helperCap";
+import { helpedByWords, yardHelps } from "@/game/wasteland/helped";
 import { mayLook } from "@/game/wasteland/wastelandLook";
 import { gameIconUrl } from "@/ui/gameIcon";
 import { resourceAmount } from "@/ui/resourceIcon";
@@ -464,6 +465,9 @@ export class WastelandRoomHud {
     } else if (yard.status === "cleared" || (yard.status === "locked" && needs.length === 0)) {
       body.append(el("p", "wl-card__line", yardLine(state, yard)));
     }
+    // Who helped (patch 11.9, owner 16 Dec 2026): the friends paid for helping on this yard, own map only.
+    const helped = helpedByWords(yardHelps(state, yard.baseid));
+    if (helped) body.append(el("p", "wl-card__line wl-card__helped", helped));
     const actions = el("div", "wl-card__actions");
     // View (owner, 12 Dec 2026): look at the yard first, next to Attack; locked and waiting yards too.
     if (mayLook(state, yard)) {
