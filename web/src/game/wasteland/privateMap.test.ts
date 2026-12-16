@@ -70,6 +70,15 @@ describe("home from a Wasteland attack: always the player's own map", () => {
     expect(entry.notice).toContain("+5 Shiny for helping.");
   });
 
+  it("a help that dealt a little: the own map, the word naming whose yard it was", async () => {
+    await attack(7, "pal");
+    noteWastelandLanded(landedOf({ capped: false, damage: 6, helperShiny: 0 }));
+    expect(wastelandReturnEntry(null, takeWastelandReturn()!).notice).toBe("pal's yard 6% destroyed. The damage stays.");
+    await attack(7);
+    noteWastelandLanded(landedOf({ capped: false, damage: 30, helperShiny: 5 }));
+    expect(wastelandReturnEntry(null, takeWastelandReturn()!).notice).toBe("Your friend's yard 30% destroyed. +5 Shiny for helping.");
+  });
+
   it("a help retreated or left before anything landed: the own map, no word", async () => {
     await attack(7, "pal");
     const back = takeWastelandReturn();

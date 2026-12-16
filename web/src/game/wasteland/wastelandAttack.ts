@@ -117,14 +117,18 @@ export const takeWastelandReturn = (): WastelandReturn | null => {
 /**
  * The map room's entry home from a Wasteland attack (won, lost, retreated or
  * left): ALWAYS the player's own map, a help on a friend's yard included,
- * with the landing's word (owner, 16 Dec 2026: "Don't let players see other
- * players' Frozen Wasteland").
+ * with the landing's word, a help's naming the friend's yard (owner, 16 Dec
+ * 2026: "Don't let players see other players' Frozen Wasteland").
  */
-export const wastelandReturnEntry = (save: BaseLoadResponse | null, back: WastelandReturn): RoomEntry => ({
-  save,
-  notice: back.landed ? wastelandLandedWords(back.landed, back.ownerName) : null,
-  owner: null,
-});
+export const wastelandReturnEntry = (save: BaseLoadResponse | null, back: WastelandReturn): RoomEntry => {
+  const words = back.landed ? wastelandLandedWords(back.landed, back.ownerName) : null;
+  return {
+    save,
+    // Said over the own map, a help's words name whose yard it was: "pal's yard 30% destroyed."
+    notice: words && back.help && words.startsWith("Yard ") ? `${back.ownerName ?? "Your friend"}'s yard ${words.slice(5)}` : words,
+    owner: null,
+  };
+};
 
 /** A clear's prize in words: " +10 Glimmers.", " +3 Shiny.", or "" for none. */
 const prizeWords = (prize: WastelandLanded["prize"]): string => {
