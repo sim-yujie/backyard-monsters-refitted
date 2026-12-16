@@ -502,6 +502,15 @@
   }
 }
 
+/* Narrower still (the tabs beside the sign on a short upright phone): the
+   tabs' ends and words a size smaller, so "Global" and "Alliance" stay whole. */
+@container (max-width: 260px) {
+  :root section.chat-box.chat-box--ticker .chat-box__room {
+    padding-inline: 0;
+    font-size: 11px;
+  }
+}
+
 /* Global's manners line: one row, the rest in its tooltip. */
 :root section.chat-box.chat-box--ticker .chat-box__rule {
   flex: none;
@@ -1422,12 +1431,13 @@
 }
 
 /* A short screen (a laptop at 125%, an iPad on its side with Safari's bars,
-   a phone on its side): the open chat keeps its room for the lines. The
+   a phone on its side, an upright phone under Safari's bars): the open chat
+   keeps its room for the lines. The
    thinner frame of the game's cards, the sign at the left end and the room
    tabs beside it on the head's row (short of the close disc), and Global's
    English line only on a phone's full sheet (the input still says where
    the words go). */
-@media (min-width: 621px) and (max-height: 700px) {
+@media (min-width: 621px) and (max-height: 700px), (max-width: 620px) and (max-height: 719px) {
   :root[data-skin="scrap"] section.chat-box.chat-box--ticker.chat-box--open {
     --skin-frame-width: 32px;
     --skin-edge: 15px;
@@ -1457,10 +1467,14 @@
   }
 
   :root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__rooms {
+    --skin-tab-cap: 10px;
+  }
+
+  :root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__rooms {
     position: absolute;
     top: 0;
-    right: 34px;
-    left: 122px;
+    right: 30px;
+    left: 112px;
     z-index: 1;
     height: 38px;
   }
@@ -1527,5 +1541,17 @@
   :root section.chat-box.chat-box--ticker .chat-box__shield {
     width: 15px;
     height: 15px;
+  }
+}
+
+/* An upright phone under Safari's bars: the tabs need the head's whole row,
+   so the sign steps aside (the tabs and the grip say what the sheet is). */
+@media (max-width: 620px) and (max-height: 719px) {
+  :root section.chat-box.chat-box--ticker.chat-box--open .chat-box__title {
+    display: none;
+  }
+
+  :root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__rooms {
+    left: 0;
   }
 }

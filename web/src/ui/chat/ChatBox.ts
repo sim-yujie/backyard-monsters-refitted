@@ -96,17 +96,12 @@ const SHEET_SIGN_ROOM = 26;
 /** Keyboard heights under this are the browser's own bars coming and going. */
 const KEYBOARD_MIN = 80;
 
-/** The shortest screen whose half sheet (between the Notice Board's button and the dock) holds a few lines. */
-const HALF_SHEET_MIN_SCREEN = 720;
-
 /**
  * Whether a half sheet leaves room for a conversation: not on a phone on its
- * side, where half way up showed about one line (astra, 16 Dec 2026), nor on
- * an upright phone under Safari's bars (390x664: one line, layout check).
- * There the ticker opens the full sheet.
+ * side (500 px tall or less), where half way up showed about one line
+ * (astra, 16 Dec 2026). There the ticker opens the full sheet.
  */
-export const halfSheetFits = (): boolean =>
-  typeof window === "undefined" || window.innerHeight >= HALF_SHEET_MIN_SCREEN;
+export const halfSheetFits = (): boolean => typeof window === "undefined" || window.innerHeight > 500;
 
 /**
  * Where a phone's chat sheet settles after its head is dragged `pulled`
