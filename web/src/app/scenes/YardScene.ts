@@ -1642,7 +1642,10 @@ export class YardScene implements Scene {
     }
   }
 
-  /** Back from a Wasteland yard's View to its map (whose it was), the yard picked again; `notice` said there. */
+  /**
+   * Back from a Wasteland yard's View to the player's own map, the yard's card again (a friend's called yard's
+   * card over the own map, never the friend's map); `notice` said there.
+   */
   private backToWasteland(notice: string | null = null): void {
     const context = this.context;
     const look = this.target?.wastelandLook;

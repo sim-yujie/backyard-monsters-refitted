@@ -35,13 +35,19 @@ import "@/ui/styles/wasteland-room.css";
 export interface RoomHudActions {
   readonly back: () => void;
   readonly attack: (yard: WastelandYard, owner: number | null) => Promise<void> | void;
-  /** A yard's View (owner, 12 Dec 2026): the yard as it is now, on the map shown (`wastelandLook.ts`). */
-  readonly view: (yard: WastelandYard) => Promise<void> | void;
+  /**
+   * A yard's View (owner, 12 Dec 2026): the yard as it is now (`wastelandLook.ts`), `state` the map it is
+   * on: the own, or a friend's call (only their called yard).
+   */
+  readonly view: (yard: WastelandYard, state: WastelandState) => Promise<void> | void;
   /** A friend's call row's View: their called yard. */
   readonly viewCall: (call: WastelandFriendCall) => Promise<void> | void;
   readonly callForHelp: (baseid: string | null) => Promise<WastelandState | null>;
+  /**
+   * A friend's call row's Help: their map's answer for the call (the server's carries only the called yard),
+   * shown as that one yard's card over the own map ({@link WastelandRoomHud.showFriendCall}).
+   */
   readonly openFriend: (call: WastelandFriendCall) => Promise<WastelandState | null>;
-  readonly openOwn: () => Promise<WastelandState | null>;
   readonly claimKrampus: () => Promise<void> | void;
   readonly select: (baseid: string | null) => void;
   readonly zoom: (factor: number) => void;
@@ -127,6 +133,11 @@ export class WastelandRoomHud {
   readonly element: HTMLElement;
   private state: WastelandState | null = null;
   private selected: string | null = null;
+  /**
+   * A friend's called yard, its card shown over the own map (owner, 16 Dec 2026: a player sees only their own
+   * Frozen Wasteland and the yards friends ask them to help on, never a friend's whole map).
+   */
+  private friend: { readonly state: WastelandState; readonly yard: WastelandYard } | null = null;
   private callsOpen = false;
   private busy = false;
   private readonly top: HTMLElement;
@@ -198,7 +209,6 @@ export class WastelandRoomHud {
   setState(state: WastelandState): void {
     this.state = state;
     this.busy = false;
-    if (state.owner && state.call) this.selected = state.call.baseid;
     if (this.selected && !state.yards.some((yard) => yard.baseid === this.selected)) this.selected = null;
     this.buildTags(state);
     this.render();
@@ -206,6 +216,7 @@ export class WastelandRoomHud {
 
   select(baseid: string | null): void {
     this.selected = baseid;
+    this.friend = null;
     if (baseid) this.callsOpen = false;
     this.render();
   }
@@ -214,8 +225,32 @@ export class WastelandRoomHud {
     return this.state !== null;
   }
 
+  /**
+   * A friend's call (`state`: their map's answer, carrying only the called yard): that yard's card over the own
+   * map, with View and Help attack; its close goes back to the friends' calls. False, and said, when the call has
+   * gone (answered, ended, the yard cleared).
+   */
+  showFriendCall(state: WastelandState): boolean {
+    const yard = state.owner && state.call ? state.yards.find((one) => one.baseid === state.call!.baseid) : undefined;
+    if (!state.owner || !yard || !mayLook(state, yard)) {
+      this.notice(`${state.owner?.username ?? "Your friend"} no longer needs help there.`);
+      return false;
+    }
+    this.selected = null;
+    this.callsOpen = false;
+    this.friend = { state, yard };
+    this.render();
+    return true;
+  }
+
+  /** The friend whose called yard's card is shown, or null. */
+  get friendShown(): number | null {
+    return this.friend?.state.owner?.userid ?? null;
+  }
+
+  /** The own map's picked yard (none while a friend's called yard is shown: its baseid is of their map, not this one). */
   get picked(): string | null {
-    return this.selected;
+    return this.friend ? null : this.selected;
   }
 
   notice(message: string): void {
@@ -333,7 +368,7 @@ export class WastelandRoomHud {
     this.top.replaceChildren();
     this.side.replaceChildren();
     this.element.classList.remove("wl-room--side-open");
-    for (const [baseid, tag] of this.tags) tag.root.classList.toggle("wl-tag--picked", baseid === this.selected);
+    for (const [baseid, tag] of this.tags) tag.root.classList.toggle("wl-tag--picked", baseid === this.picked);
     if (!state) {
       this.top.append(el("p", "wl-room__goal", "Loading the Frozen Wasteland…"));
       return;
@@ -342,8 +377,8 @@ export class WastelandRoomHud {
       this.top.append(el("p", "wl-room__goal", !state.on ? "The Frozen Wasteland is closed: the Frostmaw event is over." : "The Frozen Rift has not opened yet."));
       return;
     }
-    // The goal and the next ring; on a friend's map, whose.
-    const title = el("h1", "wl-room__title", state.owner ? `${state.owner.username}'s Wasteland` : "Frozen Wasteland");
+    // The goal and the next ring.
+    const title = el("h1", "wl-room__title", "Frozen Wasteland");
     const goal = el("p", "wl-room__goal");
     // What to do first, the timer second (critique r4: a phone led with the timer, read as a reason to wait).
     goal.append(
@@ -360,9 +395,6 @@ export class WastelandRoomHud {
     }
     this.top.append(title, goal, this.rings(state), this.key());
     this.sideKey.replaceChildren(...this.key().children);
-    if (state.owner) {
-      this.top.append(button("My Wasteland", "btn btn--secondary wl-room__mine", () => void this.actions.openOwn().then((fresh) => fresh && this.setState(fresh))));
-    }
 
     this.friendsCount.textContent = String(state.friendCalls.length);
     this.friendsCount.hidden = state.friendCalls.length === 0;
@@ -370,7 +402,8 @@ export class WastelandRoomHud {
 
     this.measure();
     const yard = this.selected ? state.yards.find((one) => one.baseid === this.selected) : undefined;
-    if (yard) this.side.append(this.card(state, yard).element);
+    if (this.friend) this.side.append(this.card(this.friend.state, this.friend.yard).element);
+    else if (yard) this.side.append(this.card(state, yard).element);
     else if (this.callsOpen) this.side.append(this.calls(state).element);
     this.element.classList.toggle("wl-room--side-open", this.side.childElementCount > 0);
   }
@@ -419,7 +452,12 @@ export class WastelandRoomHud {
   /** The tapped yard's card, a game window. */
   private card(state: WastelandState, yard: WastelandYard): Panel {
     const own = state.owner === null;
-    const panel = new Panel({ title: yardName(yard), className: `wl-room__card wl-card--${yard.status}`, onClose: () => this.actions.select(null) });
+    // A friend's called yard: whose, and its close goes back to the friends' calls.
+    const panel = new Panel({
+      title: own ? yardName(yard) : `${state.owner?.username ?? ""}'s ${yardName(yard)}`,
+      className: `wl-room__card wl-card--${yard.status}${own ? "" : " wl-room__card--friend"}`,
+      onClose: own ? () => this.actions.select(null) : () => this.closeFriend(),
+    });
     panel.element.dataset["baseid"] = yard.baseid;
     const body = el("div", `wl-card wl-card--${yard.status} wl-card--${yard.kind}`);
     body.setAttribute("aria-live", "polite");
@@ -468,14 +506,14 @@ export class WastelandRoomHud {
     const actions = el("div", "wl-card__actions");
     // View (owner, 12 Dec 2026): look at the yard first, next to Attack; locked and waiting yards too.
     if (mayLook(state, yard)) {
-      const look = button("View", "btn btn--secondary wl-card__view", () => void this.actions.view(yard));
+      const look = button("View", "btn btn--secondary wl-card__view", () => void this.actions.view(yard, state));
       look.dataset["view"] = yard.baseid;
       look.disabled = this.busy;
       look.setAttribute("aria-label", `View ${yardName(yard)}`);
       actions.append(look);
     }
     if (yard.status === "open") {
-      const go = button(own ? "Attack" : "Help attack", "btn btn--primary wl-card__go", () => void this.attack(yard));
+      const go = button(own ? "Attack" : "Help attack", "btn btn--primary wl-card__go", () => void this.attack(yard, state));
       go.disabled = this.busy || (!own && state.call?.baseid !== yard.baseid);
       go.dataset["attack"] = yard.baseid;
       actions.append(go);
@@ -527,7 +565,7 @@ export class WastelandRoomHud {
         el("span", "wl-call__name", call.username),
         el("span", "wl-call__line", `Weaken their yard · +${state.helperShiny} Shiny`),
         this.callView(call),
-        button("Help", "btn btn--primary wl-call__go", () => void this.actions.openFriend(call).then((fresh) => fresh && this.setState(fresh))),
+        button("Help", "btn btn--primary wl-call__go", () => void this.actions.openFriend(call).then((fresh) => fresh && this.showFriendCall(fresh))),
       );
       box.append(row);
     }
@@ -545,12 +583,19 @@ export class WastelandRoomHud {
     return look;
   }
 
-  private async attack(yard: WastelandYard): Promise<void> {
+  /** A friend's called yard's card closed: back to the friends' calls. */
+  private closeFriend(): void {
+    this.friend = null;
+    this.callsOpen = true;
+    this.render();
+  }
+
+  private async attack(yard: WastelandYard, state: WastelandState): Promise<void> {
     if (this.busy) return;
     this.busy = true;
     this.render();
     try {
-      await this.actions.attack(yard, this.state?.owner?.userid ?? null);
+      await this.actions.attack(yard, state.owner?.userid ?? null);
     } finally {
       this.busy = false;
       if (this.element.isConnected) this.render();

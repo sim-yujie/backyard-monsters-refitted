@@ -88,6 +88,12 @@ const busy = (): WastelandState =>
     }),
   );
 
+/** A friend's call as the server answers it (owner, 16 Dec 2026): their called yard alone, never their whole map. */
+const friendCall = (baseid = "305"): WastelandState => {
+  const map = busy();
+  return { ...map, owner: { userid: 7, username: "pal" }, call: { baseid, at: NOW }, yards: map.yards.filter((yard) => yard.baseid === baseid) };
+};
+
 const actions = (): RoomHudActions & {
   attack: ReturnType<typeof vi.fn>;
   callForHelp: ReturnType<typeof vi.fn>;
@@ -101,7 +107,6 @@ const actions = (): RoomHudActions & {
   attack: vi.fn(),
   callForHelp: vi.fn(async () => null),
   openFriend: vi.fn(async () => null),
-  openOwn: vi.fn(async () => null),
   claimKrampus: vi.fn(),
   view: vi.fn(),
   viewCall: vi.fn(),
@@ -252,9 +257,8 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
     expect(document.querySelector(".wl-card__note")!.textContent).toContain("Only you can clear it.");
     hud.select("304");
     expect(document.querySelector(".wl-card__helped")).toBeNull();
-    // A friend's map, and a server before the patch: no names.
-    hud.setState({ ...busy(), owner: { userid: 7, username: "pal" }, call: { baseid: "305", at: NOW }, helped });
-    hud.select("305");
+    // A friend's call, and a server before the patch: no names.
+    hud.showFriendCall({ ...friendCall(), helped });
     expect(document.querySelector(".wl-card__helped")).toBeNull();
     hud.setState({ ...busy(), call: { baseid: "305", at: NOW } });
     hud.select("305");
@@ -264,31 +268,58 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
 
   it("the helper's Help card: they weaken the yard, their friend lands the final blow (owner, 13 Dec 2026)", () => {
     const hud = new WastelandRoomHud(host(), actions(), look);
-    hud.setState({ ...busy(), owner: { userid: 7, username: "pal" }, call: { baseid: "305", at: NOW } });
-    hud.select("305");
+    hud.setState(busy());
+    hud.showFriendCall(friendCall());
     expect(document.querySelector(".wl-card__note")!.textContent).toBe("Weaken it: pal lands the final blow. Deal 20% for 5 Shiny.");
     expect(document.querySelector(".wl-card__line--damage")!.textContent).toContain("Helpers stop at 89%");
-    // Not on a yard they were not called to.
+    // A tap on the own map: the own yard's card, the own words.
     hud.select("304");
-    expect(document.querySelector(".wl-card__note")).toBeNull();
+    expect(document.querySelector(".wl-card__line--damage")!.textContent).toContain("Clears at 90%");
     hud.destroy();
   });
 
-  it("on a friend's map, only the yard they called on can be attacked, and no Call for help", () => {
-    const hud = new WastelandRoomHud(host(), actions(), look);
-    hud.setState({ ...busy(), owner: { userid: 7, username: "pal" }, call: { baseid: "305", at: NOW } });
-    expect(document.querySelector(".wl-room__title")!.textContent).toContain("pal's Wasteland");
-    expect(document.querySelector<HTMLButtonElement>(".wl-room__card [data-attack='305']")!.disabled).toBe(false);
+  it("a friend's call: their called yard's card over the OWN map, Help attack with their id, no Call for help (owner, 16 Dec 2026)", () => {
+    const run = actions();
+    const hud = new WastelandRoomHud(host(), run, look);
+    hud.setState(busy());
+    expect(hud.showFriendCall(friendCall())).toBe(true);
+    // The map stays the player's own: its title, and no own yard picked under the friend's card.
+    expect(document.querySelector(".wl-room__title")!.textContent).toBe("Frozen Wasteland");
+    expect(document.querySelector(".wl-room__mine")).toBeNull();
+    expect(hud.picked).toBeNull();
+    expect(hud.friendShown).toBe(7);
+    const card = document.querySelector(".wl-room__card--friend")!;
+    expect(card.querySelector(".panel__title")!.textContent).toMatch(/^pal's /);
     expect(document.querySelector(".wl-card__help")).toBeNull();
-    hud.select("304");
-    expect(document.querySelector<HTMLButtonElement>(".wl-room__card [data-attack='304']")!.disabled).toBe(true);
+    const go = document.querySelector<HTMLButtonElement>(".wl-room__card [data-attack='305']")!;
+    expect(go.textContent).toBe("Help attack");
+    expect(go.disabled).toBe(false);
+    go.click();
+    expect(run.attack).toHaveBeenCalledWith(expect.objectContaining({ baseid: "305" }), 7);
+    hud.destroy();
+  });
+
+  it("a friend's called yard's card closes back to the friends' calls; a gone call is said", () => {
+    const hud = new WastelandRoomHud(host(), actions(), look);
+    hud.setState({ ...busy(), friendCalls: [{ userid: 7, username: "pal", baseid: "305", at: NOW }] });
+    hud.showFriendCall(friendCall());
+    document.querySelector<HTMLButtonElement>(".wl-room__card--friend [aria-label='Close']")!.click();
+    expect(document.querySelector(".wl-room__card--friend")).toBeNull();
+    expect(document.querySelector(".wl-room__calls")).not.toBeNull();
+    expect(hud.friendShown).toBeNull();
+    // The call ended (no call, or its yard gone from the answer): no card, a word instead.
+    expect(hud.showFriendCall({ ...friendCall(), call: null })).toBe(false);
+    expect(hud.showFriendCall({ ...friendCall(), yards: [] })).toBe(false);
+    expect(document.querySelector(".wl-room__card--friend")).toBeNull();
+    expect(document.querySelector(".wl-room__toast")!.textContent).toBe("pal no longer needs help there.");
     hud.destroy();
   });
 
   it("offers View on every yard of the own map but a cleared one, next to Attack (owner, 12 Dec 2026)", () => {
     const run = actions();
     const hud = new WastelandRoomHud(host(), run, look);
-    hud.setState(busy());
+    const own = busy();
+    hud.setState(own);
     // Open (damaged), locked and waiting: View; Attack only on the open one.
     for (const [baseid, attack] of [["304", true], ["325", false], ["343", false]] as const) {
       hud.select(baseid);
@@ -298,7 +329,7 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
       expect(view.disabled).toBe(false);
       expect(card.querySelector("[data-attack]") !== null).toBe(attack);
       view.click();
-      expect(run.view).toHaveBeenLastCalledWith(expect.objectContaining({ baseid }));
+      expect(run.view).toHaveBeenLastCalledWith(expect.objectContaining({ baseid }), expect.objectContaining({ owner: null, yards: own.yards }));
     }
     // Cleared: nothing kept to show.
     hud.select("301");
@@ -306,15 +337,27 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
     hud.destroy();
   });
 
-  it("on a friend's map, View only on the yard they called on", () => {
-    const hud = new WastelandRoomHud(host(), actions(), look);
-    hud.setState({ ...busy(), owner: { userid: 7, username: "pal" }, call: { baseid: "305", at: NOW } });
-    hud.select("305");
-    expect(document.querySelector(".wl-room__card [data-view='305']")).not.toBeNull();
-    hud.select("304");
-    expect(document.querySelector(".wl-room__card [data-view]")).toBeNull();
-    hud.select("325");
-    expect(document.querySelector(".wl-room__card [data-view]")).toBeNull();
+  it("a friend's called yard's card has View, on their call's answer", () => {
+    const run = actions();
+    const hud = new WastelandRoomHud(host(), run, look);
+    hud.setState(busy());
+    const friend = friendCall();
+    hud.showFriendCall(friend);
+    document.querySelector<HTMLButtonElement>(".wl-room__card [data-view='305']")!.click();
+    expect(run.view).toHaveBeenLastCalledWith(expect.objectContaining({ baseid: "305" }), friend);
+    hud.destroy();
+  });
+
+  it("a friend's call row's Help opens their called yard's card, not their map", async () => {
+    const run = { ...actions(), openFriend: vi.fn(async () => friendCall()) };
+    const hud = new WastelandRoomHud(host(), run, look);
+    const call = { userid: 7, username: "pal", baseid: "305", at: NOW };
+    hud.setState({ ...busy(), friendCalls: [call] });
+    document.querySelector<HTMLButtonElement>(".wl-room__friends")!.click();
+    document.querySelector<HTMLButtonElement>(".wl-call__go")!.click();
+    await vi.waitFor(() => expect(document.querySelector(".wl-room__card--friend")).not.toBeNull());
+    expect(run.openFriend).toHaveBeenCalledWith(call);
+    expect(document.querySelector(".wl-room__title")!.textContent).toBe("Frozen Wasteland");
     hud.destroy();
   });
 
