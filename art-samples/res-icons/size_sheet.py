@@ -1,7 +1,10 @@
-"""Size sheet: today's icons and every trial set at 16/24/32/64 px tall on dark, light and look-B pills.
+"""Size sheet: today's piles, round 1's direction 1 and the final icons at 16/24/32/64 px tall,
+on dark, light and look-B pills.
 
-python3 -I size_sheet.py <out.png> [sets...]   (default sets 1 2 3; one section per look)
+python3 -I size_sheet.py <out.png> [sets...]   (sets: today, r1, final; default all three; one section per look)
 """
+import io
+import subprocess
 import sys
 from pathlib import Path
 
@@ -20,13 +23,19 @@ font = ImageFont.truetype(F, 16)
 big = ImageFont.truetype(F, 22)
 
 out = Path(sys.argv[1])
-sets = sys.argv[2:] or ["1", "2", "3"]
+sets = sys.argv[2:] or ["today", "r1", "final"]
+NAMES = {"r1": "twigs", "r2": "pebbles", "r3": "putty", "r4": "goo"}
+LABEL = {"today": "Today", "r1": "Round 1", "final": "Final"}
 
 
 def art(s, look, key):
     if s == "today":
         return Image.open(TODAY / f"resource{TODAY_FILE[key]}.png").convert("RGBA").crop((0, 22, 128, 106))
-    return Image.open(ICONS / f"d{s}-{look}-{key}.webp").convert("RGBA")
+    if s == "r1":
+        data = subprocess.run(["git", "-C", str(W), "show", f"5cb396ffa:web/public/ui/resicons/d1-{look}-{key}.webp"],
+                              capture_output=True, check=True).stdout
+        return Image.open(io.BytesIO(data)).convert("RGBA")
+    return Image.open(ICONS / look / f"{NAMES[key]}.webp").convert("RGBA")
 
 
 def at(im, h):
@@ -58,7 +67,7 @@ def panel(s, look, bg):
 rows = []
 for look in ("modern", "classic"):
     rows.append(("title", f"{look.upper()} look", None))
-    for s in ["today"] + sets:
+    for s in sets:
         rows.append(("row", s, look))
 
 width = LABEL_W + 3 * (PANEL_W + GAP)
@@ -74,7 +83,7 @@ for kind, s, look in rows:
         d.text((8, y + 8), s, fill=(255, 220, 120), font=big)
         y += 40
         continue
-    d.text((8, y + ROW_H // 2 - 10), "Today" if s == "today" else f"Direction {s}", fill="white", font=font)
+    d.text((8, y + ROW_H // 2 - 10), LABEL[s], fill="white", font=font)
     for i, bg in enumerate(("dark", "light", "pill")):
         sheet.alpha_composite(panel(s, look, bg), (LABEL_W + i * (PANEL_W + GAP), y))
     y += ROW_H + GAP

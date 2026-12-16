@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { classicLook, setClassicLook } from "../game/classicLook";
 import { formatCompact } from "./format";
 import {
   costAmounts,
   iconStyle,
   resourceAmount,
+  paintedIconUrl,
   resourceIcon,
-  resIconTrialFrom,
-  resIconTrialUrl,
   resourceKeyOf,
   spokenText,
 } from "./resourceIcon";
@@ -15,27 +15,29 @@ import {
 /** The one helper every amount on screen is drawn with (#93). */
 
 describe("resource icons", () => {
-  it("shows each pile's full width, trims the empty rows, and shows the shiny coins whole", () => {
+  it("draws the painted icons whole and centred, in the box every layout was made for", () => {
     const twigs = iconStyle("r1");
-    expect(twigs.backgroundImage).toBe('url("/assets/popups/resourcetwigs.png")');
-    // 128 x 128 image, 128 x 84 band at (0, 22).
-    expect(twigs.backgroundSize).toBe("100% 152.381%");
-    expect(twigs.backgroundPosition).toBe("0% 50%");
-    expect(twigs.aspectRatio).toBe("128 / 84");
+    expect(twigs.backgroundImage).toBe('url("/ui/resicons/modern/twigs.webp")');
+    expect(twigs.backgroundSize).toBe("contain");
+    expect(twigs.backgroundPosition).toBe("50% 50%");
+    // 256 x 168 files: twice the 128 x 84 box of the piles they replaced.
+    expect(twigs.aspectRatio).toBe("256 / 168");
+
+    const files = (["r2", "r3", "r4"] as const).map((key) => iconStyle(key).backgroundImage);
+    expect(files).toEqual([
+      'url("/ui/resicons/modern/pebbles.webp")',
+      'url("/ui/resicons/modern/putty.webp")',
+      'url("/ui/resicons/modern/goo.webp")',
+    ]);
+    for (const key of ["r2", "r3", "r4"] as const) {
+      expect(iconStyle(key).backgroundSize).toBe(twigs.backgroundSize);
+      expect(iconStyle(key).aspectRatio).toBe(twigs.aspectRatio);
+    }
 
     const shiny = iconStyle("shiny");
     expect(shiny.backgroundImage).toBe('url("/assets/alliances/shiny-icon.png")');
-    expect(shiny.backgroundSize).toBe("100% 100%");
-    expect(shiny.backgroundPosition).toBe("0% 0%");
-
-    // One band for all four, so the piles are drawn at the same scale.
-    for (const key of ["r2", "r3", "r4"] as const) {
-      const style = iconStyle(key);
-      expect(style.backgroundImage).toMatch(/^url\("\/assets\/popups\/resource[a-z]+\.png"\)$/);
-      expect(style.backgroundSize).toBe(twigs.backgroundSize);
-      expect(style.backgroundPosition).toBe(twigs.backgroundPosition);
-      expect(style.aspectRatio).toBe(twigs.aspectRatio);
-    }
+    expect(shiny.backgroundSize).toBe("contain");
+    expect(shiny.backgroundPosition).toBe("50% 50%");
   });
 
   it("keeps the word as the icon's accessible name and tooltip", () => {
@@ -118,22 +120,21 @@ describe("resource icons", () => {
   });
 });
 
-/** Trial only (res-icons round 1): `?resicons=1|2|3` picks a new painted set. */
-describe("resource icon trial switch", () => {
-  it("takes 1, 2 or 3 and nothing else", () => {
-    expect(resIconTrialFrom("?resicons=2")).toBe("2");
-    expect(resIconTrialFrom("?hud=new&resicons=3")).toBe("3");
-    expect(resIconTrialFrom("")).toBeNull();
-    expect(resIconTrialFrom("?resicons=4")).toBeNull();
-    expect(resIconTrialFrom("?resicons=")).toBeNull();
+/** Two painted sets, Modern and Classic, following the Look switch (owner, 16 Dec 2026). */
+describe("the painted icons in each look", () => {
+  const before = classicLook();
+  afterEach(() => setClassicLook(before));
+
+  it("draws the Classic set with the Classic look and the Modern set without it", () => {
+    setClassicLook(true);
+    expect(iconStyle("r4").backgroundImage).toBe('url("/ui/resicons/classic/goo.webp")');
+    expect(resourceIcon("r2").style.backgroundImage).toBe('url("/ui/resicons/classic/pebbles.webp")');
+    setClassicLook(false);
+    expect(iconStyle("r4").backgroundImage).toBe('url("/ui/resicons/modern/goo.webp")');
   });
 
-  it("names one file per set, look and resource", () => {
-    expect(resIconTrialUrl("1", false, "r1")).toBe("/ui/resicons/d1-modern-r1.webp");
-    expect(resIconTrialUrl("3", true, "r4")).toBe("/ui/resicons/d3-classic-r4.webp");
-  });
-
-  it("keeps today's piles when no set is asked", () => {
-    expect(iconStyle("r3").backgroundImage).toBe('url("/assets/popups/resourceputty.png")');
+  it("names one file per look and resource", () => {
+    expect(paintedIconUrl("r1", false)).toBe("/ui/resicons/modern/twigs.webp");
+    expect(paintedIconUrl("r3", true)).toBe("/ui/resicons/classic/putty.webp");
   });
 });

@@ -13,14 +13,14 @@ import { classicLook } from "../game/classicLook";
  *
  * ## The art
  *
- * The four resources are piles drawn for the game (`/assets/popups/resource*.png`,
- * 128 x 128 with a transparent ground): sticks, grey stones, purple putty,
- * green goo. The old popup art was a sack spilling its contents and had to be
- * cropped to the pile on the right; these are all pile, so the whole width
- * shows. Only the empty rows above and below are trimmed, by one band shared
- * by every pile so all four are drawn at the same scale. The trim is done with
- * `background-size`/`background-position` on the one served image, so there is
- * no second copy of the art to keep in step.
+ * Twigs, Pebbles, Putty and Goo are painted icons made for them (res-icons,
+ * owner's pick 16 Dec 2026: "Cleaner piles"): two crossed logs, three
+ * stones, a putty mound and a goo puddle with a curl, in a Modern and a
+ * Classic set that follow the Look switch (`web/public/ui/resicons/`). Each
+ * file is 256 x 168, twice the 128 x 84 box every layout was made for, with
+ * the object fitted and centred in it: its middle, halfway between the
+ * outline's and the paint's centre, is the file's middle, so a box centred
+ * on a line of text puts the picture's middle on it too.
  *
  * Shiny is the coin stack from `/assets/alliances/shiny-icon.png`, used whole:
  * it is already square and small, and it reads as money at any size, where
@@ -112,27 +112,43 @@ interface IconArt {
   readonly crop: readonly [number, number, number, number];
 }
 
+/** The painted icons' files, by look: `ui/resicons/classic/goo.webp`. */
+const PAINTED_FILES: Readonly<Record<"r1" | "r2" | "r3" | "r4", string>> = {
+  r1: "twigs",
+  r2: "pebbles",
+  r3: "putty",
+  r4: "goo",
+};
+
+/** A painted icon's file in a look (the Look switch is read once at load, so a page never mixes them). */
+export const paintedIconUrl = (key: "r1" | "r2" | "r3" | "r4", classic: boolean = classicLook()): string =>
+  `${import.meta.env.BASE_URL}ui/resicons/${classic ? "classic" : "modern"}/${PAINTED_FILES[key]}.webp`;
+
+const painted = (key: "r1" | "r2" | "r3" | "r4"): IconArt => ({
+  url: paintedIconUrl(key),
+  width: 256,
+  height: 168,
+  crop: [0, 0, 256, 168],
+});
+
 /**
- * The rows every pile sits within: measured from the alpha of all four, and of
- * the Inferno's bone, coal, sulfur and magma drawn to the same frame.
+ * The rows every Inferno pile sits within: measured from the alpha of the
+ * surface's old piles and of the Inferno's bone, coal, sulfur and magma drawn
+ * to the same frame.
  */
 const PILE_CROP = [0, 22, 128, 84] as const;
 
 const pile = (url: string): IconArt => ({ url, width: 128, height: 128, crop: PILE_CROP });
 
-const ART: Readonly<Record<ResourceKey, IconArt>> = {
-  r1: pile(artUrl("/assets/popups/resourcetwigs.png")),
-  r2: pile(artUrl("/assets/popups/resourcepebbles.png")),
-  r3: pile(artUrl("/assets/popups/resourceputty.png")),
-  r4: pile(artUrl("/assets/popups/resourcegoo.png")),
-  shiny: { url: artUrl("/assets/alliances/shiny-icon.png"), width: 40, height: 41, crop: [0, 0, 40, 41] },
-};
+const SHINY: IconArt = { url: artUrl("/assets/alliances/shiny-icon.png"), width: 40, height: 41, crop: [0, 0, 40, 41] };
+
+/** The surface's art, made when asked so it follows the look the page loaded with. */
+const surfaceArt = (key: ResourceKey): IconArt => (key === "shiny" ? SHINY : painted(key));
 
 /**
  * The Inferno's icons. Flash's are vector art inside `assets.swf`, which was
  * not recovered (`docs/design/inferno.md` §4, art track A2), so they are piles
- * painted for the game in the surface's frame: bone, coal, sulfur and magma,
- * 128 x 128, trimmed by the same band as the surface's.
+ * painted for the game, 128 x 128, all within one band of rows.
  */
 export const INFERNO_ICON_FILES: Readonly<Record<"r1" | "r2" | "r3" | "r4", string>> = {
   r1: artUrl("/assets/popups/resourcebone.png"),
@@ -146,38 +162,8 @@ const INFERNO_ART: Readonly<Record<ResourceKey, IconArt>> = {
   r2: pile(INFERNO_ICON_FILES.r2),
   r3: pile(INFERNO_ICON_FILES.r3),
   r4: pile(INFERNO_ICON_FILES.r4),
-  shiny: ART.shiny,
+  shiny: SHINY,
 };
-
-/**
- * Trial only (res-icons round 1, 16 Dec 2026): `?resicons=1`, `2` or `3`
- * draws Twigs, Pebbles, Putty and Goo with one of three new painted sets so
- * the owner can compare them in the real game; no value, or any other, keeps
- * today's piles. Each set has a Modern and a Classic version and follows the
- * Look switch. The files are 256 x 168, twice the crop's 128 x 84, so the
- * icon's box (and every layout around it) is the same size as today's.
- * Goes away once the owner picks one: the pick replaces {@link ART}.
- */
-export const RES_ICON_TRIAL_SETS = ["1", "2", "3"] as const;
-export type ResIconTrialSet = (typeof RES_ICON_TRIAL_SETS)[number];
-
-/** The asked trial set in `search` (`?resicons=2`), or null for today's art. */
-export const resIconTrialFrom = (search: string): ResIconTrialSet | null => {
-  const asked = new URLSearchParams(search).get("resicons");
-  return (RES_ICON_TRIAL_SETS as readonly string[]).includes(asked ?? "") ? (asked as ResIconTrialSet) : null;
-};
-
-const trialSet: ResIconTrialSet | null =
-  typeof location === "undefined" ? null : resIconTrialFrom(location.search);
-
-/** A trial icon's file: `ui/resicons/d2-classic-r3.webp`. */
-export const resIconTrialUrl = (set: ResIconTrialSet, classic: boolean, key: "r1" | "r2" | "r3" | "r4"): string =>
-  `${import.meta.env.BASE_URL}ui/resicons/d${set}-${classic ? "classic" : "modern"}-${key}.webp`;
-
-const trialArt = (key: ResourceKey): IconArt | null =>
-  trialSet === null || key === "shiny"
-    ? null
-    : { url: resIconTrialUrl(trialSet, classicLook(), key), width: 256, height: 168, crop: [0, 0, 256, 168] };
 
 /** A percentage with no more digits than a stylesheet needs. */
 const percent = (value: number): string => `${+value.toFixed(3)}%`;
@@ -188,18 +174,30 @@ const percent = (value: number): string => `${+value.toFixed(3)}%`;
  * `background-size` scales the image so the crop's width is the box's width;
  * `background-position` as a percentage lines up that fraction of the image
  * with the same fraction of the box, which for a crop at `x` is
- * `x / (imageWidth - cropWidth)`. A crop that is the whole image has nothing
- * to line up and sits at 0.
+ * `x / (imageWidth - cropWidth)`.
+ *
+ * A crop that is the whole image (the painted icons, Shiny) is drawn
+ * `contain`, centred: in a box of its own shape that is the same as filling
+ * it, and in a box a stylesheet made square (the Notice Board's prizes) the
+ * picture keeps its shape and sits in the box's middle rather than being
+ * stretched to fill it.
  */
 export const iconStyle = (
   key: ResourceKey,
   inRealm: ResourceRealm = realm,
 ): { backgroundImage: string; backgroundSize: string; backgroundPosition: string; aspectRatio: string } => {
-  const { url, width, height, crop } =
-    (inRealm === "surface" ? trialArt(key) : null) ?? (inRealm === "inferno" ? INFERNO_ART : ART)[key];
+  const { url, width, height, crop } = inRealm === "inferno" ? INFERNO_ART[key] : surfaceArt(key);
   const [x, y, w, h] = crop;
+  if (x === 0 && y === 0 && w === width && h === height) {
+    return {
+      backgroundImage: `url("${url}")`,
+      backgroundSize: "contain",
+      backgroundPosition: "50% 50%",
+      aspectRatio: `${w} / ${h}`,
+    };
+  }
   const along = (offset: number, image: number, part: number): string =>
-    image === part ? "0%" : percent((offset / (image - part)) * 100);
+    image === part ? "50%" : percent((offset / (image - part)) * 100);
   return {
     backgroundImage: `url("${url}")`,
     backgroundSize: `${percent((width / w) * 100)} ${percent((height / h) * 100)}`,
