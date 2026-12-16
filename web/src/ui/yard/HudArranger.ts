@@ -37,7 +37,7 @@ interface Slot {
 export const PHONE_UPRIGHT = "(max-width: 620px)";
 
 /** The sizes {@link HudArranger} measures for the top-left box, set on the page's root. */
-const BOX_SIZES = ["--hn-chip-width", "--hn-row-width"] as const;
+const BOX_SIZES = ["--hn-chip-width", "--hn-row-width", "--hn-bar-bottom"] as const;
 
 export const HUD_SLOTS: readonly Slot[] = [
   {
@@ -90,6 +90,7 @@ export class HudArranger {
   /** Measures the profile chip and the row for their shared frame (hud-new.css: "The top-left box"). */
   private readonly sizes: ResizeObserver | null;
   private chip: HTMLElement | null = null;
+  private bar: HTMLElement | null = null;
   private arranging = false;
 
   constructor(options: HudArrangerOptions) {
@@ -177,20 +178,23 @@ export class HudArranger {
 
   private readonly onMediaChange = (): void => this.arrange();
 
-  /** Follows the profile chip (the top bar may draw it again). */
+  /** Follows the profile chip and the readouts' bar (the top bar may draw them again). */
   private watchChip(): void {
     const chip = this.options.hud.querySelector<HTMLElement>(".account-menu__button");
-    if (chip === this.chip) return;
-    if (this.chip) this.sizes?.unobserve(this.chip);
+    const bar = this.options.hud.querySelector<HTMLElement>(".hud__bar");
+    if (chip === this.chip && bar === this.bar) return;
+    for (const old of [this.chip, this.bar]) if (old) this.sizes?.unobserve(old);
     this.chip = chip;
-    if (chip) this.sizes?.observe(chip);
+    this.bar = bar;
+    for (const element of [chip, bar]) if (element) this.sizes?.observe(element);
     this.measureBox();
   }
 
   /**
    * The chip and the row share one frame: the row is at least as wide as the
    * chip (`--hn-chip-width`), and the top bar keeps clear of the frame
-   * (`--hn-row-width`). Neither width depends on what it sets, so no loop.
+   * (`--hn-row-width`), and the right-hand column under the readouts
+   * (`--hn-bar-bottom`). None depends on what it sets, so no loop.
    */
   private measureBox(): void {
     if (!this.sizes) return;
@@ -198,6 +202,8 @@ export class HudArranger {
     const chip = this.chip?.getBoundingClientRect().width ?? 0;
     style.setProperty("--hn-chip-width", `${Math.ceil(chip)}px`);
     style.setProperty("--hn-row-width", `${Math.ceil(this.boxes.row.getBoundingClientRect().width)}px`);
+    // Beside the box on a narrow screen the readouts may take a third line: the column stays under them.
+    style.setProperty("--hn-bar-bottom", `${Math.ceil(this.bar?.getBoundingClientRect().bottom ?? 0)}px`);
   }
 
   /** What its old place set on it inline (Friends follows Map's column, `followMapColumn`) no longer applies. */

@@ -220,7 +220,8 @@ html[data-hud="new"]:not(#_) .hud-new__row .yard-switcher__flash {
 
 html[data-hud="new"]:not(#_) .hud-new__column {
   position: absolute;
-  top: calc(var(--hud-height) + var(--space-3));
+  /* Under the readouts, however many lines they take (HudArranger measures them). */
+  top: calc(max(var(--hud-height), var(--hn-bar-bottom, 0px)) + var(--space-3));
   right: env(safe-area-inset-right, 0px);
   display: flex;
   flex-direction: column;
@@ -468,7 +469,7 @@ html[data-hud="new"]:not(#_) .chat-box__page > .yard-switcher__list {
   }
 
   html[data-hud="new"]:not(#_) .hud-new__column {
-    top: calc(var(--hud-height) + 6px);
+    top: calc(max(var(--hud-height), var(--hn-bar-bottom, 0px)) + 6px);
   }
 
   html[data-hud="new"]:not(#_) .hud-new__corner {
