@@ -895,7 +895,7 @@
   --tk-gap: 12px;
 }
 
-:root:has(.yard-dock__left > .yard-dock__button--home) {
+:root .overlay__layer:has(> .yard-dock > .yard-dock__left > .yard-dock__button--home) {
   --tk-left-top: calc(var(--tk-capsule-bottom) + var(--dock-disc));
 }
 
@@ -1050,7 +1050,7 @@
   }
 
   /* Folded, the ticker takes the capsule's place over Map and Friends. */
-  :root .overlay__layer:has(> .yard-dock .yard-switcher:not([hidden])) > section.chat-box.chat-box--ticker:not(.chat-box--open) {
+  :root .overlay__layer:has(> .yard-dock > .yard-dock__left > .yard-switcher:not([hidden])) > section.chat-box.chat-box--ticker:not(.chat-box--open) {
     bottom: calc(var(--tk-capsule-bottom) + env(safe-area-inset-bottom, 0px));
     left: calc(var(--dock-edge) + env(safe-area-inset-left, 0px));
     width: min(440px, calc(100% - 2 * var(--dock-edge) - var(--dock-disc-big) - 2 * var(--dock-collect-ring) - var(--space-4)));
@@ -1069,7 +1069,7 @@
     transform-origin: bottom left;
   }
 
-  :root .overlay__layer:has(> .yard-dock .yard-switcher:not([hidden])) > section.chat-box.chat-box--ticker.chat-box--open {
+  :root .overlay__layer:has(> .yard-dock > .yard-dock__left > .yard-switcher:not([hidden])) > section.chat-box.chat-box--ticker.chat-box--open {
     top: max(
       calc(var(--corner-list-top) + var(--tk-capsule-height) + var(--tk-gap) + var(--tk-sign-room)),
       calc(100% - var(--tk-capsule-bottom) - 660px)
@@ -1218,7 +1218,7 @@
 
   /* The yards list is a sheet too; one sheet at a time (astra), and the
      ticker waits under it. */
-  .overlay__layer:has(.yard-switcher__list:not([hidden])) > section.chat-box.chat-box--ticker {
+  .overlay__layer:has(> .yard-dock > .yard-dock__left > .yard-switcher > .yard-switcher__list:not([hidden])) > section.chat-box.chat-box--ticker {
     display: none;
   }
 }

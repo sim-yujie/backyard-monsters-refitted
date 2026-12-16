@@ -511,7 +511,7 @@
    or a press elsewhere puts it away (YardSwitcher.ts). Its rows keep their
    finger-sized height, and the heading stays while they scroll. */
 @media (max-width: 620px), (max-height: 500px) {
-  .yard-dock:has(.yard-switcher__list:not([hidden])) {
+  .yard-dock:has(> .yard-dock__left > .yard-switcher > .yard-switcher__list:not([hidden])) {
     z-index: calc(var(--z-hud, 10) + 4);
   }
 
