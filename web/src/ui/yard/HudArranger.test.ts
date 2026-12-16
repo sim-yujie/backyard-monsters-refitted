@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TUT_FOLD_ATTRIBUTE } from "@/game/guide/targets";
 import { BUBBLE_ITEMS } from "./BubbleMenu";
-import { HUD_NEW_BUBBLES, HUD_SLOTS, HudArranger } from "./HudArranger";
+import { HUD_NEW_BUBBLES, HUD_SLOTS, HudArranger, PHONE_SIDE } from "./HudArranger";
 import { YardDock } from "./YardDock";
 
 /**
@@ -126,6 +126,46 @@ describe("HudArranger", () => {
     expect(status.parentElement).toBe(hud);
     phone.set(true);
     expect(status.parentElement).toBe(arranger.boxes.row);
+  });
+
+  it("on a phone on its side runs the top-left box round the critter and Workers, Shiny and the Glimmers", () => {
+    const side = media(true);
+    vi.stubGlobal("matchMedia", (query: string) => (query === PHONE_SIDE ? side.list : media(false).list));
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+    );
+    const { layer, hud, dock } = scene();
+    const box = (element: HTMLElement, left: number, width: number): void => {
+      const rect = new DOMRect(left, 0, width, 36);
+      element.getBoundingClientRect = () => rect;
+      element.getClientRects = () => [rect] as unknown as DOMRectList;
+    };
+    const chip = el("button", "account-menu__button");
+    const bar = el("div", "hud__bar");
+    const workers = el("div", "hud__workers");
+    const shiny = el("li", "hud__resource hud__resource--shiny");
+    const coins = el("li", "hud__resource hud__resource--coins");
+    bar.append(shiny, coins, workers);
+    hud.append(chip, bar);
+    box(hud, 0, 844);
+    box(chip, 0, 68);
+    box(workers, 72, 63);
+    box(shiny, 139, 82);
+    box(coins, 225, 55);
+    document.documentElement.style.setProperty("--hn-box-pad", "12px");
+    arranger = new HudArranger({ layer, hud, dock: dock.element });
+    const root = document.documentElement.style;
+    expect(root.getPropertyValue("--hn-purse-right")).toBe("280px");
+    expect(root.getPropertyValue("--hn-chip-width")).toBe("292px");
+    side.set(false);
+    expect(root.getPropertyValue("--hn-purse-right")).toBe("");
+    expect(root.getPropertyValue("--hn-chip-width")).toBe("68px");
+    document.documentElement.style.removeProperty("--hn-box-pad");
   });
 
   it("takes its boxes away again", () => {

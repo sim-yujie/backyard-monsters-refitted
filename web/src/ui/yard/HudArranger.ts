@@ -2,8 +2,8 @@ import "@/ui/styles/hud-new.css";
 import "@/ui/styles/hud-new-surface.css";
 
 /**
- * The own yard's new HUD arrangement (owner's grilling, 16 Dec 2026; behind
- * `?hud=new`, `ui/hudLayout.ts`). It moves the yard's existing buttons, not
+ * The own yard's new HUD arrangement (owner's grilling, 16 Dec 2026; the
+ * default, `ui/hudLayout.ts`). It moves the yard's existing buttons, not
  * copies, into three boxes inside the dock, so every button keeps its own
  * press, badge, show/hide rules and Bob's pointer name (`data-tut`), and the
  * dock's own hide rules (the planner, a phone's sheets) still cover them:
@@ -37,8 +37,17 @@ interface Slot {
 /** An upright phone, as hud-new.css has it. */
 export const PHONE_UPRIGHT = "(max-width: 620px)";
 
+/**
+ * A phone on its side, as hud-new.css has it: Workers, Shiny and the Glimmers
+ * stand in the top-left box beside the critter, not in the top bar.
+ */
+export const PHONE_SIDE = "(min-width: 621px) and (max-height: 500px)";
+
+/** The readouts that stand beside the critter on a phone on its side ({@link PHONE_SIDE}). */
+const PURSE = ".hud__workers, .hud__resource--shiny, .hud__resource--coins";
+
 /** The sizes {@link HudArranger} measures for the top-left box, set on the page's root. */
-const BOX_SIZES = ["--hn-chip-width", "--hn-row-width", "--hn-bar-bottom"] as const;
+const BOX_SIZES = ["--hn-chip-width", "--hn-row-width", "--hn-bar-bottom", "--hn-purse-right"] as const;
 
 export const HUD_SLOTS: readonly Slot[] = [
   {
@@ -88,10 +97,13 @@ export class HudArranger {
   private readonly options: HudArrangerOptions;
   private readonly watch: MutationObserver | null;
   private readonly media: MediaQueryList | null;
+  private readonly side: MediaQueryList | null;
   /** Measures the profile chip and the row for their shared frame (hud-new.css: "The top-left box"). */
   private readonly sizes: ResizeObserver | null;
   private chip: HTMLElement | null = null;
   private bar: HTMLElement | null = null;
+  /** Workers, Shiny and the Glimmers, measured on a phone on its side. */
+  private purse: readonly HTMLElement[] = [];
   private arranging = false;
 
   constructor(options: HudArrangerOptions) {
@@ -116,6 +128,8 @@ export class HudArranger {
     this.watch?.observe(options.dock, { childList: true, subtree: true });
     this.media = typeof window === "undefined" ? null : (window.matchMedia?.(PHONE_UPRIGHT) ?? null);
     this.media?.addEventListener?.("change", this.onMediaChange);
+    this.side = typeof window === "undefined" ? null : (window.matchMedia?.(PHONE_SIDE) ?? null);
+    this.side?.addEventListener?.("change", this.onSideChange);
     this.sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => this.measureBox());
     this.sizes?.observe(this.boxes.row);
     this.arrange();
@@ -158,6 +172,7 @@ export class HudArranger {
     this.sizes?.disconnect();
     for (const name of BOX_SIZES) document.documentElement.style.removeProperty(name);
     this.media?.removeEventListener?.("change", this.onMediaChange);
+    this.side?.removeEventListener?.("change", this.onSideChange);
     for (const box of Object.values(this.boxes)) box.remove();
     this.options.dock.classList.remove("yard-dock--hud-new");
   }
@@ -178,16 +193,20 @@ export class HudArranger {
   }
 
   private readonly onMediaChange = (): void => this.arrange();
+  private readonly onSideChange = (): void => this.measureBox();
 
-  /** Follows the profile chip and the readouts' bar (the top bar may draw them again). */
+  /** Follows the profile chip, the readouts' bar and the three beside the critter (the top bar may draw them again). */
   private watchChip(): void {
     const chip = this.options.hud.querySelector<HTMLElement>(".account-menu__button");
     const bar = this.options.hud.querySelector<HTMLElement>(".hud__bar");
-    if (chip === this.chip && bar === this.bar) return;
-    for (const old of [this.chip, this.bar]) if (old) this.sizes?.unobserve(old);
+    const purse = bar ? [...bar.querySelectorAll<HTMLElement>(PURSE)] : [];
+    const same = purse.length === this.purse.length && purse.every((element, index) => this.purse[index] === element);
+    if (chip === this.chip && bar === this.bar && same) return;
+    for (const old of [this.chip, this.bar, ...this.purse]) if (old) this.sizes?.unobserve(old);
     this.chip = chip;
     this.bar = bar;
-    for (const element of [chip, bar]) if (element) this.sizes?.observe(element);
+    this.purse = purse;
+    for (const element of [chip, bar, ...purse]) if (element) this.sizes?.observe(element);
     this.measureBox();
   }
 
@@ -202,11 +221,39 @@ export class HudArranger {
   private measureBox(): void {
     if (!this.sizes) return;
     const style = document.documentElement.style;
-    const chip = this.chip?.getBoundingClientRect().width ?? 0;
+    let chip = this.chip?.getBoundingClientRect().width ?? 0;
+    // On a phone on its side the three stand beside the critter: the frame goes round them too.
+    if (this.side?.matches === true) {
+      const left = this.options.hud.getBoundingClientRect().left;
+      const right = Math.max(
+        this.chip?.getBoundingClientRect().right ?? left,
+        ...this.purse.filter((element) => element.getClientRects().length > 0).map((element) => element.getBoundingClientRect().right),
+      );
+      style.setProperty("--hn-purse-right", `${Math.ceil(right - left)}px`);
+      chip = right - left + parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hn-box-pad") || "0");
+    } else {
+      style.removeProperty("--hn-purse-right");
+    }
     style.setProperty("--hn-chip-width", `${Math.ceil(chip)}px`);
     style.setProperty("--hn-row-width", `${Math.ceil(this.boxes.row.getBoundingClientRect().width)}px`);
     // Beside the box on a narrow screen the readouts may take a third line: the column stays under them.
-    style.setProperty("--hn-bar-bottom", `${Math.ceil(this.bar?.getBoundingClientRect().bottom ?? 0)}px`);
+    // (On a phone on its side the bar has no box of its own: its readouts' foot, and the rail's padding.)
+    style.setProperty("--hn-bar-bottom", `${Math.ceil(this.barBottom())}px`);
+  }
+
+  /** The foot of the readouts' bar, or of the rail behind them where the bar has no box (a phone on its side). */
+  private barBottom(): number {
+    const bar = this.bar;
+    if (!bar) return 0;
+    if (bar.getClientRects().length > 0) return bar.getBoundingClientRect().bottom;
+    // An upright phone lays the readouts out in its own two-row top (yard-hud.css): the column has its own place there.
+    if (this.side?.matches !== true) return 0;
+    let foot = 0;
+    for (const item of bar.querySelectorAll<HTMLElement>(".hud__resource")) {
+      if (item.matches(PURSE) || item.getClientRects().length === 0) continue;
+      foot = Math.max(foot, item.getBoundingClientRect().bottom + parseFloat(getComputedStyle(item).marginBottom || "0"));
+    }
+    return foot;
   }
 
   /** What its old place set on it inline (Friends follows Map's column, `followMapColumn`) no longer applies. */
