@@ -216,6 +216,32 @@ html[data-hud="new"]:not(#_) .hud-new__row .yard-switcher__flash {
   }
 }
 
+/* The chip as wide as the row under it, so the box reads as one even block
+   (owner, 16 Dec 2026): its right edge on the row's, the name and the level's
+   bar stretched to fill it, a long name cut with "…". The row starts a frame's
+   padding in from the chip's left edge, the screen's; --hn-row-width is the
+   row's own width (HudArranger), which the chip never widens (the row's
+   min-width above is the chip less both paddings, so a stretched chip leaves
+   it as it was). Only where the name shows: under 1024 px wide (820 on a
+   phone on its side) and where Hud.fit drops the name, the critter stands
+   alone. */
+@media (min-width: 1024px), (min-width: 820.02px) and (max-height: 500px) {
+  html[data-hud="new"]:not(#_) .hud--corner:not(.hud--nameless) .account-menu__button--pill {
+    /* No fallback: until HudArranger has measured the row, the chip keeps its own width. */
+    width: calc(var(--hn-row-width) + var(--hn-box-pad));
+  }
+
+  html[data-hud="new"]:not(#_) .hud--corner:not(.hud--nameless) .account-menu__pill-text {
+    flex: 1 1 auto;
+    align-items: stretch;
+    text-align: start;
+  }
+
+  html[data-hud="new"]:not(#_) .hud--corner:not(.hud--nameless) .account-menu__pill-name {
+    max-width: none;
+  }
+}
+
 /* ── The right-hand column under the top bar ─────────────────────────── */
 
 html[data-hud="new"]:not(#_) .hud-new__column {

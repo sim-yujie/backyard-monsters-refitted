@@ -195,7 +195,9 @@ export class HudArranger {
    * The chip and the row share one frame: the row is at least as wide as the
    * chip (`--hn-chip-width`), and the top bar keeps clear of the frame
    * (`--hn-row-width`), and the right-hand column under the readouts
-   * (`--hn-bar-bottom`). None depends on what it sets, so no loop.
+   * (`--hn-bar-bottom`). Where the name shows, the chip is stretched to the
+   * row's width (hud-new.css); the row's least width is then the chip's less
+   * two paddings, narrower than the row, so it settles at once: no loop.
    */
   private measureBox(): void {
     if (!this.sizes) return;
