@@ -60,12 +60,57 @@ export const hudNewOn = (
 /** The attribute on `<html>` while an own yard wears the new HUD. */
 export const HUD_ATTRIBUTE = "data-hud";
 
-/** Marks (or unmarks) `<html>` for `hud-new.css`; returns the undo. */
-export const markHudNew = (on: boolean, root: HTMLElement = document.documentElement): (() => void) => {
+/**
+ * The top bar's and top-left box's surface proposals (owner, 16 Dec 2026:
+ * "the resource bar just feels 'plain', and so does the box at the top
+ * left"), behind a second dev switch while the owner compares them:
+ * `?hudbg=a` … `?hudbg=d` picks one and remembers it on this browser,
+ * `?hudbg=off` (or `auto`) goes back to today's plate. Only with the new HUD
+ * (`hud-new-surface.css`).
+ */
+export const HUD_STYLES = ["a", "b", "c", "d"] as const;
+export type HudStyle = (typeof HUD_STYLES)[number];
+
+/** Where this browser keeps a tester's `?hudbg=` choice. */
+export const HUD_STYLE_KEY = "bymr.hudbg";
+
+/** The attribute on `<html>` naming the surface proposal. */
+export const HUD_STYLE_ATTRIBUTE = "data-hudbg";
+
+const isHudStyle = (value: string | null): value is HudStyle => HUD_STYLES.includes(value as HudStyle);
+
+/** The asked (`?hudbg=`) or remembered surface proposal; none means today's plate. */
+export const hudStyle = (
+  search: string = typeof location === "undefined" ? "" : location.search,
+  store: Storage | null = storage(),
+): HudStyle | null => {
+  const asked = new URLSearchParams(search).get("hudbg")?.toLowerCase() ?? null;
+  try {
+    if (isHudStyle(asked)) store?.setItem(HUD_STYLE_KEY, asked);
+    else if (asked !== null) store?.removeItem(HUD_STYLE_KEY);
+    const saved = store?.getItem(HUD_STYLE_KEY) ?? null;
+    return isHudStyle(saved) ? saved : null;
+  } catch {
+    return isHudStyle(asked) ? asked : null;
+  }
+};
+
+/** Marks (or unmarks) `<html>` for `hud-new.css` (and the surface proposal, if one is picked); returns the undo. */
+export const markHudNew = (
+  on: boolean,
+  root: HTMLElement = document.documentElement,
+  style: HudStyle | null = on ? hudStyle() : null,
+): (() => void) => {
   if (!on) {
     root.removeAttribute(HUD_ATTRIBUTE);
+    root.removeAttribute(HUD_STYLE_ATTRIBUTE);
     return () => undefined;
   }
   root.setAttribute(HUD_ATTRIBUTE, "new");
-  return () => root.removeAttribute(HUD_ATTRIBUTE);
+  if (style) root.setAttribute(HUD_STYLE_ATTRIBUTE, style);
+  else root.removeAttribute(HUD_STYLE_ATTRIBUTE);
+  return () => {
+    root.removeAttribute(HUD_ATTRIBUTE);
+    root.removeAttribute(HUD_STYLE_ATTRIBUTE);
+  };
 };
