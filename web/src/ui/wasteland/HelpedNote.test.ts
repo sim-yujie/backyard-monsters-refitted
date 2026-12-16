@@ -21,4 +21,15 @@ describe("the \"who helped\" note (patch 11.9)", () => {
     expect(document.querySelector(".wl-helped-note")).toBeNull();
     expect(closed).toHaveBeenCalledTimes(1);
   });
+
+  it("thanks the helper in the same note (patch 11.10)", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    helpedNote(host, ["Your help on uwupeasant's Gate 2 did +34%"], undefined, "thanks");
+    expect(document.querySelector(".wl-helped-note--thanks .panel__title")!.textContent).toBe("Thanks for helping");
+    expect(document.querySelector(".wl-helped-note__lead")!.textContent).toBe("Thank you for answering the call for help:");
+    expect(document.querySelector(".wl-helped-note__line")!.textContent).toBe("Your help on uwupeasant's Gate 2 did +34%");
+    (document.querySelector(".wl-helped-note__ok") as HTMLButtonElement).click();
+    expect(document.querySelector(".wl-helped-note")).toBeNull();
+  });
 });

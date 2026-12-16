@@ -29,8 +29,21 @@ const { Migration20261221_CreateFrostmawWasteland } = await import("../../databa
 const { default: ormConfig } = await import("../../mikro-orm.config.js");
 const { landWastelandYard, wastelandAttackGate, wastelandViewGate, wastelandYardLockKey } = await import("./wastelandFight.js");
 const { viewWastelandYard } = await import("../../controllers/wasteland/wastelandAttack.js");
-const { friendCalls, lockWasteland, markHelpsSeen, markKrampusClaimed, paidHelps, readWasteland, writeWasteland } = await import("./wastelandStore.js");
+const {
+  friendCalls,
+  helperPaidFacts,
+  helperThanks,
+  lockWasteland,
+  markHelpsSeen,
+  markKrampusClaimed,
+  markThanksSeen,
+  paidHelps,
+  readWasteland,
+  recordUnpaidHelp,
+  writeWasteland,
+} = await import("./wastelandStore.js");
 const { Migration20261231_AddWastelandHelpDamage } = await import("../../database/migrations/20261231_AddWastelandHelpDamage.js");
+const { Migration20270101_AddWastelandHelpTotals } = await import("../../database/migrations/20270101_AddWastelandHelpTotals.js");
 const { markFrostStep, setFrostChainForTest } = await import("../raids/frostChainStore.js");
 
 const OWNER = 996_201;
@@ -108,7 +121,7 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
   const credits = async (id: number) => Number((await sql<{ credits: number }>(`SELECT credits FROM bym.save WHERE userid = ?`, [id]))[0]!.credits);
 
   test("the migrations can run again", async () => {
-    for (const Made of [Migration20261221_CreateFrostmawWasteland, Migration20261231_AddWastelandHelpDamage]) {
+    for (const Made of [Migration20261221_CreateFrostmawWasteland, Migration20261231_AddWastelandHelpDamage, Migration20270101_AddWastelandHelpTotals]) {
       const migration = new Made(orm.em.getDriver(), orm.config);
       await migration.up();
       for (const query of migration.getQueries()) await sql(String(query));
@@ -225,9 +238,9 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
     // 49% to 95% in the fight: held at 89%, and this yard has paid this friend already.
     expect(await land(95)).toMatchObject({ damage: 89, capped: true, cleared: false, helperShiny: 0 });
     expect(await credits(FRIEND)).toBe(start + 5);
-    // The points the paid attack added (29 to 49) are kept with the help (patch 11.9).
+    // The points the friend's three attacks added (19, 20 and 46) are kept with the help, summed (patch 11.10); one Shiny.
     expect(await sql(`SELECT baseid, shiny, damage FROM bym.frostmaw_wasteland_help WHERE helper_userid = ?`, [FRIEND])).toEqual([
-      { baseid: "304", shiny: 5, damage: 20 },
+      { baseid: "304", shiny: 5, damage: 85 },
     ]);
   });
 
@@ -248,18 +261,20 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
         landWastelandYard(tx, { attackerId: FRIEND, ownerId: OWNER, runStart: RUN, baseid, damage, health: {}, loot: NO_LOOT, now })
       );
     };
-    // An unpaid help (0 to 12 points) is never written, so never named; then a paid one, 12 to 46: 34 points.
+    // An unpaid help (0 to 12 points) is kept but under the bar, so not named; then a paid one, 12 to 46: 12 + 34 points.
     expect((await help("304", 12, NOW - 30)).helperShiny).toBe(0);
+    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([]);
+    expect(await markHelpsSeen(em(), OWNER, RUN, NOW, 20)).toBe(0);
     expect((await help("304", 46, NOW)).helperShiny).toBe(5);
-    expect(await paidHelps(em(), OWNER, RUN)).toEqual([{ username: `wl${FRIEND}`, baseid: "304", damage: 34, at: NOW, seen: false }]);
-    expect(await paidHelps(em(), FRIEND, RUN)).toEqual([]);
-    expect(await paidHelps(em(), OWNER, RUN + 365 * DAY)).toEqual([]);
+    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([{ username: `wl${FRIEND}`, baseid: "304", damage: 46, at: NOW, seen: false }]);
+    expect(await paidHelps(em(), FRIEND, RUN, 20)).toEqual([]);
+    expect(await paidHelps(em(), OWNER, RUN + 365 * DAY, 20)).toEqual([]);
 
     // The note showed helps up to NOW - 1: nothing marked; up to NOW: FRIEND's, once.
-    expect(await markHelpsSeen(em(), OWNER, RUN, NOW - 1)).toBe(0);
-    expect(await markHelpsSeen(em(), OWNER, RUN, NOW)).toBe(1);
-    expect(await markHelpsSeen(em(), OWNER, RUN, NOW)).toBe(0);
-    expect(await paidHelps(em(), OWNER, RUN)).toEqual([{ username: `wl${FRIEND}`, baseid: "304", damage: 34, at: NOW, seen: true }]);
+    expect(await markHelpsSeen(em(), OWNER, RUN, NOW - 1, 20)).toBe(0);
+    expect(await markHelpsSeen(em(), OWNER, RUN, NOW, 20)).toBe(1);
+    expect(await markHelpsSeen(em(), OWNER, RUN, NOW, 20)).toBe(0);
+    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([{ username: `wl${FRIEND}`, baseid: "304", damage: 46, at: NOW, seen: true }]);
     // The pre-patch help stays unmarked and unshown.
     expect(await sql(`SELECT seen_at FROM bym.frostmaw_wasteland_help WHERE helper_userid = ?`, [STRANGER])).toEqual([{ seen_at: null }]);
 
@@ -269,10 +284,84 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
       await writeWasteland(tx, OWNER, { ...record, call: { baseid: "302", at: NOW + 60 } });
     });
     expect((await help("302", 100, NOW + 60)).helperShiny).toBe(5);
-    expect(await paidHelps(em(), OWNER, RUN)).toEqual([
+    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([
       { username: `wl${FRIEND}`, baseid: "302", damage: 100, at: NOW + 60, seen: false },
-      { username: `wl${FRIEND}`, baseid: "304", damage: 34, at: NOW, seen: true },
+      { username: `wl${FRIEND}`, baseid: "304", damage: 46, at: NOW, seen: true },
     ]);
+    // The pre-patch help is never thanked either; FRIEND's two are, newest first.
+    expect(await helperThanks(em(), STRANGER, RUN, 20)).toEqual([]);
+    expect((await helperThanks(em(), FRIEND, RUN, 20)).map((one) => [one.baseid, one.damage, one.username])).toEqual([
+      ["302", 100, `wl${OWNER}`],
+      ["304", 46, `wl${OWNER}`],
+    ]);
+  });
+
+  test("every friend's help is kept, paid or not: summed per yard, named at the bar, thanked once; the Shiny is unchanged", async () => {
+    await em().transactional(async (tx) => {
+      const record = await lockWasteland(tx, OWNER, RUN);
+      await writeWasteland(tx, OWNER, { ...record, call: { baseid: "304", at: NOW } });
+    });
+    let yardDamage = 0;
+    const help = async (added: number, now: number) => {
+      yardDamage += added;
+      await wastelandAttackGate(em(), { attackerId: FRIEND, ownerId: OWNER, baseid: "304", now, window: WINDOW });
+      return em().transactional((tx) =>
+        landWastelandYard(tx, { attackerId: FRIEND, ownerId: OWNER, runStart: RUN, baseid: "304", damage: yardDamage, health: {}, loot: NO_LOOT, now })
+      );
+    };
+    // FRIEND was paid for 3 helps today on other maps (the run's helpsPerDay, 3 by default): this one cannot pay.
+    for (const other of [1, 2, 3]) {
+      await sql(
+        `INSERT INTO bym.frostmaw_wasteland_help (helper_userid, owner_userid, run_start, baseid, shiny, at, damage, last_at)
+         VALUES (?, ?, to_timestamp(?), '301', 5, to_timestamp(?), 30, to_timestamp(?))`,
+        [FRIEND, 996_290 + other, RUN, NOW - 60 * other, NOW - 60 * other]
+      );
+    }
+    await sql(`UPDATE bym.frostmaw_wasteland_help SET helper_seen_at = now() WHERE helper_userid = ?`, [FRIEND]);
+    const start = await credits(FRIEND);
+    // +15: past the day's paid helps, and under the bar: kept, unpaid, not named, not thanked.
+    expect((await help(15, NOW)).helperShiny).toBe(0);
+    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([]);
+    expect(await helperThanks(em(), FRIEND, RUN, 20)).toEqual([]);
+    expect(await markThanksSeen(em(), FRIEND, RUN, NOW, 20)).toBe(0);
+    // +12 more: 27 in all, still unpaid (the day is full), and now named and thanked, the same as a paid help.
+    expect((await help(12, NOW + 30)).helperShiny).toBe(0);
+    expect(await credits(FRIEND)).toBe(start);
+    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([{ username: `wl${FRIEND}`, baseid: "304", damage: 27, at: NOW + 30, seen: false }]);
+    expect(await helperThanks(em(), FRIEND, RUN, 20)).toEqual([{ username: `wl${OWNER}`, baseid: "304", damage: 27, at: NOW + 30, seen: false }]);
+    expect(await sql(`SELECT shiny, damage FROM bym.frostmaw_wasteland_help WHERE helper_userid = ? AND owner_userid = ?`, [FRIEND, OWNER])).toEqual([
+      { shiny: 0, damage: 27 },
+    ]);
+    // The unpaid help neither blocks this yard nor counts in the day's paid helps.
+    expect(await helperPaidFacts(em(), FRIEND, OWNER, RUN, "304", NOW + 30)).toEqual({ paidForYard: false, paidToday: 3 });
+    // Many unpaid helps on other maps today never fill the day.
+    for (const other of [4, 5, 6, 7]) await recordUnpaidHelp(em(), FRIEND, 996_290 + other, RUN, "301", NOW, 40);
+    expect(await helperPaidFacts(em(), FRIEND, OWNER, RUN, "304", NOW + 30)).toEqual({ paidForYard: false, paidToday: 3 });
+    // The thank-you note shows once, on any device: marked up to the newest it showed (the four at NOW, then OWNER's).
+    expect(await markThanksSeen(em(), FRIEND, RUN, NOW + 29, 20)).toBe(4);
+    expect(await helperThanks(em(), FRIEND, RUN, 20)).toHaveLength(1);
+    expect(await markThanksSeen(em(), FRIEND, RUN, NOW + 30, 20)).toBe(1);
+    expect(await markThanksSeen(em(), FRIEND, RUN, NOW + 30, 20)).toBe(0);
+    expect(await helperThanks(em(), FRIEND, RUN, 20)).toEqual([]);
+
+    // Next day the paid helps are free again: +20 on the same yard pays, once (the unpaid help did not use the yard up).
+    const nextDay = NOW + DAY;
+    expect((await help(20, nextDay)).helperShiny).toBe(5);
+    expect(await credits(FRIEND)).toBe(start + 5);
+    // Paid now: `at` moves to the payment, so the day's count is right.
+    expect(
+      await sql(`SELECT shiny, damage, extract(epoch FROM at)::int AS at FROM bym.frostmaw_wasteland_help WHERE helper_userid = ? AND owner_userid = ?`, [FRIEND, OWNER])
+    ).toEqual([{ shiny: 5, damage: 47, at: nextDay }]);
+    expect(await helperPaidFacts(em(), FRIEND, OWNER, RUN, "304", nextDay)).toEqual({ paidForYard: true, paidToday: 1 });
+    // Another +25 the same day: the yard paid already, so no Shiny; the total grows, the seen thank-you stays seen.
+    expect((await help(25, nextDay + 60)).helperShiny).toBe(0);
+    expect(await credits(FRIEND)).toBe(start + 5);
+    expect(await helperPaidFacts(em(), FRIEND, OWNER, RUN, "304", nextDay + 60)).toEqual({ paidForYard: true, paidToday: 1 });
+    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([{ username: `wl${FRIEND}`, baseid: "304", damage: 72, at: nextDay + 60, seen: false }]);
+    // The paid help keeps when it was paid.
+    expect(
+      await sql(`SELECT extract(epoch FROM at)::int AS at FROM bym.frostmaw_wasteland_help WHERE helper_userid = ? AND owner_userid = ?`, [FRIEND, OWNER])
+    ).toEqual([{ at: nextDay }]);
   });
 
   test("View: the own map's open and locked yards with their kept damage, a friend's called yard; nothing changes", async () => {

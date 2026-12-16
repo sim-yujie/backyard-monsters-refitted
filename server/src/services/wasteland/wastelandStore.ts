@@ -6,7 +6,8 @@ import { NO_WASTELAND, type WastelandRecord, type WastelandYardState } from "./w
 
 /**
  * `bym.frostmaw_wasteland` and `bym.frostmaw_wasteland_help` (migrations
- * `20261221_CreateFrostmawWasteland.ts`, `20261231_AddWastelandHelpDamage.ts`). Server-only: no client route writes
+ * `20261221_CreateFrostmawWasteland.ts`, `20261231_AddWastelandHelpDamage.ts`,
+ * `20270101_AddWastelandHelpTotals.ts`). Server-only: no client route writes
  * a yard's state or a clear; only an attack's landing does
  * (`wastelandFight.ts`), under the row's lock.
  */
@@ -135,9 +136,12 @@ export const friendCalls = async (em: EntityManager, userid: number, runStart: n
 };
 
 /**
- * Whether `helper` was paid for clearing `baseid` of `owner`'s map in the
+ * Whether `helper` was paid for helping on `baseid` of `owner`'s map in the
  * run, and how many helps they were paid for today (UTC). `daySeconds`: the
  * run's day (a real one but on a dev server's Frostmaw clock, `FrostmawDevClock.ts`).
+ * Only paid rows count (`shiny > 0`; `at` is when it was paid): a help that
+ * paid nothing (patch 11.10, kept so the caller is shown it) never blocks or
+ * causes a payment.
  */
 export const helperPaidFacts = async (
   em: EntityManager,
@@ -154,17 +158,22 @@ export const helperPaidFacts = async (
         COUNT(*) FILTER (WHERE owner_userid = ? AND run_start = to_timestamp(?) AND baseid = ?) AS for_yard,
         COUNT(*) FILTER (WHERE at >= to_timestamp(?)) AS today
        FROM bym.frostmaw_wasteland_help
-      WHERE helper_userid = ? AND (at >= to_timestamp(?) OR (owner_userid = ? AND run_start = to_timestamp(?) AND baseid = ?))`,
+      WHERE helper_userid = ? AND shiny > 0
+        AND (at >= to_timestamp(?) OR (owner_userid = ? AND run_start = to_timestamp(?) AND baseid = ?))`,
     [owner, runStart, baseid, dayStart, helper, dayStart, owner, runStart, baseid]
   );
   return { paidForYard: Number(row?.for_yard ?? 0) > 0, paidToday: Number(row?.today ?? 0) };
 };
 
+const points = (damage: number): number => Math.max(0, Math.min(100, Math.floor(damage)));
+
 /**
- * Records a paid help, with the points of damage the helper's attack added
- * itself (`wasteland.ts` `helperAddedDamage`; patch 11.9, the caller is shown
- * it); false when that help was paid already (a race), so the Shiny is not
- * paid twice.
+ * Records a paid help: the Shiny, `at` now (when it was paid), and the points
+ * of damage the helper's attack added itself (`wasteland.ts`
+ * `helperAddedDamage`) added to what their earlier attacks on the yard did
+ * (patch 11.10). An earlier help on the yard that paid nothing becomes this
+ * paid one. False when the yard was paid already (a race), so the Shiny is
+ * not paid twice: record the damage with {@link recordUnpaidHelp} then.
  */
 export const recordHelp = async (
   em: EntityManager,
@@ -177,43 +186,82 @@ export const recordHelp = async (
   damage: number
 ): Promise<boolean> => {
   const rows = await sql(em).execute<{ helper_userid: number }[]>(
-    `INSERT INTO bym.frostmaw_wasteland_help (helper_userid, owner_userid, run_start, baseid, shiny, at, damage)
-     VALUES (?, ?, to_timestamp(?), ?, ?, to_timestamp(?), ?)
-     ON CONFLICT DO NOTHING RETURNING helper_userid`,
-    [helper, owner, runStart, baseid, shiny, now, Math.max(0, Math.min(100, Math.floor(damage)))]
+    `INSERT INTO bym.frostmaw_wasteland_help AS h (helper_userid, owner_userid, run_start, baseid, shiny, at, damage, last_at)
+     VALUES (?, ?, to_timestamp(?), ?, ?, to_timestamp(?), ?, to_timestamp(?))
+     ON CONFLICT (helper_userid, owner_userid, run_start, baseid) DO UPDATE
+        SET shiny = EXCLUDED.shiny, at = EXCLUDED.at, last_at = EXCLUDED.last_at,
+            damage = LEAST(100, COALESCE(h.damage, 0) + EXCLUDED.damage)
+      WHERE h.shiny <= 0
+     RETURNING helper_userid`,
+    [helper, owner, runStart, baseid, shiny, now, points(damage), now]
   );
   return rows.length > 0;
 };
 
-/** A friend's paid help on the caller's map, for the caller (patch 11.9, owner 16 Dec 2026). */
+/**
+ * Records a friend's help that paid no Shiny (patch 11.10, owner 16 Dec
+ * 2026: every friend who did a big share is named, paid or not): the points
+ * their attack added go onto what their earlier attacks on the yard did, and
+ * `last_at` moves to now. A paid row keeps its Shiny and `at` (when it was
+ * paid), so the Shiny's counts never move; a new row has `shiny` 0. Nothing
+ * for an attack that added nothing.
+ */
+export const recordUnpaidHelp = async (
+  em: EntityManager,
+  helper: number,
+  owner: number,
+  runStart: number,
+  baseid: string,
+  now: number,
+  damage: number
+): Promise<void> => {
+  const added = points(damage);
+  if (added <= 0) return;
+  await sql(em).execute(
+    `INSERT INTO bym.frostmaw_wasteland_help AS h (helper_userid, owner_userid, run_start, baseid, shiny, at, damage, last_at)
+     VALUES (?, ?, to_timestamp(?), ?, 0, to_timestamp(?), ?, to_timestamp(?))
+     ON CONFLICT (helper_userid, owner_userid, run_start, baseid) DO UPDATE
+        SET damage = LEAST(100, COALESCE(h.damage, 0) + EXCLUDED.damage), last_at = EXCLUDED.last_at`,
+    [helper, owner, runStart, baseid, now, added, now]
+  );
+};
+
+/**
+ * A friend's help on the caller's map, for the caller (patch 11.9; from 11.10
+ * paid or not, owner 16 Dec 2026). Also a helper's own help, for their
+ * thank-you note ({@link helperThanks}), with the caller's name.
+ */
 export interface PaidHelp {
+  /** The friend who helped (for the caller), or the caller helped (for the helper's thanks). */
   readonly username: string;
   readonly baseid: string;
-  /** Points of damage the friend's attack added itself. */
+  /** Points of damage the friend's attacks on the yard added themselves, summed. */
   readonly damage: number;
-  /** Unix seconds it landed. */
+  /** Unix seconds the latest of them landed. */
   readonly at: number;
-  /** The caller has had the "who helped" note for it (on any device). */
+  /** The note for it has shown (on any device). */
   readonly seen: boolean;
 }
 
 /**
- * The paid helps on `owner`'s map in the run that started at `runStart`,
- * newest first: only those saved with their damage (helps paid before patch
- * 11.9 have none and are left out, owner 16 Dec 2026). Unpaid helps were
- * never written. Read when the caller's map opens (the owner index).
+ * The friends' helps the caller is shown on `owner`'s map in the run that
+ * started at `runStart`, newest first: those whose attacks on the yard added
+ * up to `minDamage` points or more (the run's `helperMinDamage`, the same bar
+ * as the Shiny; paid or not, patch 11.10). Only rows saved with their damage:
+ * helps paid before patch 11.9 have none and are left out (owner 16 Dec 2026).
+ * Read when the caller's map opens (the owner index).
  */
-export const paidHelps = async (em: EntityManager, owner: number, runStart: number, limit = 60): Promise<PaidHelp[]> => {
+export const paidHelps = async (em: EntityManager, owner: number, runStart: number, minDamage = 0, limit = 60): Promise<PaidHelp[]> => {
   const rows = await sql(em).execute<
     { username: string | null; baseid: string; damage: number | string; at: Date | string; seen_at: Date | string | null }[]
   >(
-    `SELECT u.username, h.baseid, h.damage, h.at, h.seen_at
+    `SELECT u.username, h.baseid, h.damage, COALESCE(h.last_at, h.at) AS at, h.seen_at
        FROM bym.frostmaw_wasteland_help h
        LEFT JOIN bym."user" u ON u.userid = h.helper_userid
-      WHERE h.owner_userid = ? AND h.run_start = to_timestamp(?) AND h.damage IS NOT NULL
-      ORDER BY h.at DESC, h.helper_userid
+      WHERE h.owner_userid = ? AND h.run_start = to_timestamp(?) AND h.damage IS NOT NULL AND h.damage >= ?
+      ORDER BY COALESCE(h.last_at, h.at) DESC, h.helper_userid
       LIMIT ?`,
-    [owner, runStart, limit]
+    [owner, runStart, Math.max(0, minDamage), limit]
   );
   return rows.map((row) => ({
     username: String(row.username ?? ""),
@@ -225,17 +273,59 @@ export const paidHelps = async (em: EntityManager, owner: number, runStart: numb
 };
 
 /**
- * Marks the caller's paid helps that landed at or before `upTo` (unix
+ * Marks the caller's helps shown (those at `minDamage` or more, as
+ * {@link paidHelps}) whose latest attack landed at or before `upTo` (unix
  * seconds; the newest the note showed) seen, so the note does not come back
- * on any device. A help landing after the note was drawn stays new. Returns
- * how many were marked; again is no harm.
+ * on any device. A help landing, or reaching the bar, after the note was
+ * drawn stays new; a help seen stays seen when its total grows (the card
+ * shows the new total). Returns how many were marked; again is no harm.
  */
-export const markHelpsSeen = async (em: EntityManager, owner: number, runStart: number, upTo: number): Promise<number> => {
+export const markHelpsSeen = async (em: EntityManager, owner: number, runStart: number, upTo: number, minDamage = 0): Promise<number> => {
   const rows = await sql(em).execute<{ baseid: string }[]>(
     `UPDATE bym.frostmaw_wasteland_help SET seen_at = now()
-      WHERE owner_userid = ? AND run_start = to_timestamp(?) AND damage IS NOT NULL AND seen_at IS NULL AND at <= to_timestamp(?)
+      WHERE owner_userid = ? AND run_start = to_timestamp(?) AND damage IS NOT NULL AND damage >= ?
+        AND seen_at IS NULL AND COALESCE(last_at, at) <= to_timestamp(?)
      RETURNING baseid`,
-    [owner, runStart, upTo]
+    [owner, runStart, Math.max(0, minDamage), upTo]
+  );
+  return rows.length;
+};
+
+/**
+ * The helper's thank-you notes not shown yet (patch 11.10, owner 16 Dec
+ * 2026): their helps in the run whose attacks on a yard added up to
+ * `minDamage` points or more, paid or not, newest first, each with the
+ * caller's name ("Your help on uwupeasant's Gate 2 did +34%"). Only helps
+ * from this patch on (`last_at` set); the primary key leads with the helper.
+ */
+export const helperThanks = async (em: EntityManager, helper: number, runStart: number, minDamage = 0, limit = 20): Promise<PaidHelp[]> => {
+  const rows = await sql(em).execute<{ username: string | null; baseid: string; damage: number | string; last_at: Date | string }[]>(
+    `SELECT u.username, h.baseid, h.damage, h.last_at
+       FROM bym.frostmaw_wasteland_help h
+       LEFT JOIN bym."user" u ON u.userid = h.owner_userid
+      WHERE h.helper_userid = ? AND h.run_start = to_timestamp(?) AND h.last_at IS NOT NULL
+        AND h.damage >= ? AND h.helper_seen_at IS NULL
+      ORDER BY h.last_at DESC, h.owner_userid
+      LIMIT ?`,
+    [helper, runStart, Math.max(0, minDamage), limit]
+  );
+  return rows.map((row) => ({
+    username: String(row.username ?? ""),
+    baseid: String(row.baseid),
+    damage: Number(row.damage),
+    at: seconds(row.last_at) ?? 0,
+    seen: false,
+  }));
+};
+
+/** Marks the helper's thank-you notes up to `upTo` (unix seconds, the newest shown) seen, on any device; as {@link markHelpsSeen}. */
+export const markThanksSeen = async (em: EntityManager, helper: number, runStart: number, upTo: number, minDamage = 0): Promise<number> => {
+  const rows = await sql(em).execute<{ baseid: string }[]>(
+    `UPDATE bym.frostmaw_wasteland_help SET helper_seen_at = now()
+      WHERE helper_userid = ? AND run_start = to_timestamp(?) AND last_at IS NOT NULL AND damage >= ?
+        AND helper_seen_at IS NULL AND last_at <= to_timestamp(?)
+     RETURNING baseid`,
+    [helper, runStart, Math.max(0, minDamage), upTo]
   );
   return rows.length;
 };

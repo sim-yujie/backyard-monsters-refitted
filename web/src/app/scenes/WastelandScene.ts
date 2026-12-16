@@ -6,6 +6,7 @@ import {
   callForHelp,
   claimKrampus,
   markHelpedSeen,
+  markThanksSeen,
   wastelandState,
   type WastelandFriendCall,
   type WastelandState,
@@ -36,7 +37,7 @@ import { takeRoomEntry } from "@/game/wasteland/roomEntry";
 import { wastelandAttacker } from "@/game/wasteland/wastelandAttack";
 import { calledYard, lookTarget, ownPoolOf } from "@/game/wasteland/wastelandLook";
 import { SNOWFLAKE_LAYOUTS } from "@/game/wasteland/wastelandMap";
-import { helpedNoteLines, newestAt, newHelps } from "@/game/wasteland/helped";
+import { helpedNoteLines, newestAt, newHelps, newThanks, thanksNoteLines } from "@/game/wasteland/helped";
 import { helpedNote } from "@/ui/wasteland/HelpedNote";
 import { WastelandRoomHud } from "@/ui/wasteland/WastelandRoomHud";
 import type { Scene, SceneContext } from "../SceneManager";
@@ -127,11 +128,16 @@ export class WastelandScene implements Scene {
   private textures = new Map<string, Texture>();
   /** The newest friend's help the "who helped" note has shown this visit (the server keeps it for every device). */
   private helpedNoted = 0;
+  /** The newest of the player's own helps the thank-you note has shown this visit (patch 11.10). */
+  private thanksNoted = 0;
+  /** A "who helped" or thank-you note is up: the next waits for its OK (one note at a time). */
+  private noteUp = false;
   private clock = 0;
   private press: { x: number; y: number } | null = null;
 
   async enter(context: SceneContext): Promise<void> {
     this.context = context;
+    this.noteUp = false;
     this.look = classicLook() ? "classic" : "modern";
     const entry = takeRoomEntry();
     this.save = entry?.save ?? null;
@@ -461,13 +467,39 @@ export class WastelandScene implements Scene {
    */
   private noteHelped(state: WastelandState): void {
     const context = this.context;
-    if (!context || state.owner !== null) return;
-    const fresh = newHelps(state).filter((help) => help.at > this.helpedNoted);
-    if (fresh.length === 0) return;
+    if (!context || this.noteUp) return;
+    const fresh = state.owner === null ? newHelps(state).filter((help) => help.at > this.helpedNoted) : [];
+    if (fresh.length === 0) {
+      this.noteThanks(state);
+      return;
+    }
     const upTo = newestAt(fresh);
     this.helpedNoted = upTo;
-    helpedNote(context.overlay.modal, helpedNoteLines(state, fresh));
+    // The player's own thank-you, if any, after this one: one note at a time.
+    this.noteUp = true;
+    helpedNote(context.overlay.modal, helpedNoteLines(state, fresh), () => {
+      this.noteUp = false;
+      this.noteThanks(state);
+    });
     if (!this.preview) void markHelpedSeen(upTo).catch(() => undefined);
+  }
+
+  /**
+   * The helper's thank-you note (patch 11.10, owner 16 Dec 2026): once, on
+   * whichever map the player opens (after helping, the friend's), for their
+   * helps on friends' yards that added up to the run's bar, paid or not.
+   * Marked seen on the server as it shows, as the "who helped" note.
+   */
+  private noteThanks(state: WastelandState): void {
+    const context = this.context;
+    if (!context || this.noteUp) return;
+    const fresh = newThanks(state).filter((help) => help.at > this.thanksNoted);
+    if (fresh.length === 0) return;
+    const upTo = newestAt(fresh);
+    this.thanksNoted = upTo;
+    this.noteUp = true;
+    helpedNote(context.overlay.modal, thanksNoteLines(state, fresh), () => (this.noteUp = false), "thanks");
+    if (!this.preview) void markThanksSeen(upTo).catch(() => undefined);
   }
 
   private pick(baseid: string | null): void {

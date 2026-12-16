@@ -51,8 +51,10 @@ export const previewYards = (): WastelandYard[] => {
  * Day 7: arms I and II's outer leaves cleared and arm I's gate too; a damaged,
  * called yard two friends helped on; the rest as the calendar says.
  * `helpedNew`: their helps not seen yet, so the "who helped" note pops.
+ * `thanksNew`: the player's own helps on two friends' yards not thanked yet,
+ * so the thank-you note pops (patch 11.10).
  */
-export const previewState = (now = Math.floor(Date.now() / 1000), helpedNew = false): WastelandState => {
+export const previewState = (now = Math.floor(Date.now() / 1000), helpedNew = false, thanksNew = false): WastelandState => {
   const start = now - 6 * DAY - 3600;
   const cleared = new Set(["301", "302", "303", "304", "305", "306", "319"]);
   const yards = previewYards().map((yard): WastelandYard => {
@@ -86,6 +88,13 @@ export const previewState = (now = Math.floor(Date.now() / 1000), helpedNew = fa
       { username: "FriendTest1", baseid: "307", damage: 34, at: now - 240, seen: !helpedNew },
       { username: "agenttester", baseid: "307", damage: 21, at: now - 900, seen: !helpedNew },
     ],
+    // The player's own helps, thanked once (patch 11.10): on any map, so on this one too.
+    thanks: thanksNew
+      ? [
+          { username: "FriendTest1", baseid: "308", damage: 34, at: now - 120, seen: false },
+          { username: "agenttester", baseid: "320", damage: 27, at: now - 600, seen: false },
+        ]
+      : [],
     throne: { cleared: false, claimed: false, claimable: false },
     helperShiny: 5,
     helperMinDamage: 20,
