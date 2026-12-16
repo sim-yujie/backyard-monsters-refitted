@@ -4,6 +4,7 @@ import type { WastelandState, WastelandYard } from "@/api/wasteland";
 import {
   armYards,
   clearedCount,
+  goalWords,
   nextRing,
   readyYards,
   ringDay,
@@ -442,5 +443,26 @@ describe("the snowflake's spread (owner, 9 Dec 2026: \"too clumped\")", () => {
     // Arm 0 points up (y down the screen): the leaf is further out than where its branch leaves the spine.
     expect(leaf.y).toBeLessThan(stem.y);
     expect(branchStem({ ring: 1, arm: 0, place: 0 })).toBeNull();
+  });
+});
+
+describe("the map header's goal once the Ice Throne falls (patch 11.10, owner 16 Dec 2026)", () => {
+  const allCleared = (list: WastelandYard[]): WastelandYard[] => list.map((yard) => ({ ...yard, status: "cleared" as const }));
+
+  it("says to clear inward until the Throne falls, then to claim Krampus, then that it is done", () => {
+    expect(goalWords(busy())).toBe("Clear inward to the Ice Throne");
+    const throne = { cleared: true, claimed: false, claimable: true };
+    expect(goalWords(state(allCleared, { throne }))).toBe("Claim Krampus at the Ice Throne");
+    expect(goalWords(state(allCleared, { throne: { ...throne, claimed: true, claimable: false } }))).toBe("The Ice Throne has fallen");
+    // A friend's map never asks the visitor to claim the owner's Krampus.
+    expect(goalWords(state(allCleared, { throne, owner: { userid: 9, username: "Shiro" } }))).toBe("The Ice Throne has fallen");
+  });
+
+  it("no longer reads \"Clear inward to the Ice Throne\" at 43/43", () => {
+    const hud = new WastelandRoomHud(host(), actions(), "modern");
+    hud.setState(state(allCleared, { throne: { cleared: true, claimed: true, claimable: false } }));
+    const goal = document.querySelector(".wl-room__goal")?.textContent ?? "";
+    expect(goal).toContain("43/43 cleared");
+    expect(goal).not.toContain("Clear inward");
   });
 });

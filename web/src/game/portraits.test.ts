@@ -8,6 +8,7 @@ import {
   CHAMPION_CREATURE_BOX,
   PAINTED_CHAMPION_LEVELS,
   PAINTED_MONSTERS,
+  cageZoom,
   championCrop,
   championPortrait,
   monsterPortrait,
@@ -197,5 +198,29 @@ describe("showPortrait", () => {
     image.addEventListener("error", later);
     image.dispatchEvent(new Event("error"));
     expect(later).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("cageZoom (patch 11.10: a level-1 Krampus was a speck in the cage)", () => {
+  it("zooms Krampus, raid and owned, at levels 1-2 only, standing on the bottom edge", () => {
+    const one = cageZoom("G7", 1)!;
+    expect(one).toEqual(cageZoom("G6", 1));
+    expect(one.size).toBe(150);
+    // The window stays inside the frame: its bottom is the frame's bottom.
+    expect(one.y).toBeCloseTo(-50, 0);
+    expect(one.x).toBeCloseTo(-25, 0);
+    expect(cageZoom("G7", 2)!.size).toBe(125);
+    expect(cageZoom("G7", 3)).toBeNull();
+    expect(cageZoom("G7", 6)).toBeNull();
+  });
+
+  it("leaves every other champion's whole frame", () => {
+    for (const id of ["G1", "G2", "G3", "G4", "G5"]) expect(cageZoom(id, 1)).toBeNull();
+  });
+
+  it("still lets him grow: more of the box at level 2 than at 1, and at 3 than at 2", () => {
+    const share = (left: number, right: number, zoom: number) => (right - left) * zoom;
+    expect(share(0.312, 0.688, 1.5)).toBeLessThan(share(0.256, 0.75, 1.25));
+    expect(share(0.256, 0.75, 1.25)).toBeLessThan(share(0.182, 0.824, 1));
   });
 });

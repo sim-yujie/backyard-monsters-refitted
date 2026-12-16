@@ -4,7 +4,8 @@
  * agents building them in parallel never edit the same file, and one each for
  * the Hatchery walk-out (#228), the achievement unlock pop-up (#204), wild
  * monster raids (#226), events (the Events button, "What's new"), Moloch's
- * cave (the Inferno, WP 1.10), "Korath unlocked" (Inferno WP 5.2), the
+ * cave (the Inferno, WP 1.10), "Korath unlocked" (Inferno WP 5.2), "Krampus
+ * unlocked" (patch 11.10), the
  * owner's announcements, Flash's "Call the repairman!" window, and the one-time "Slow internet?" suggestion.
  * Imported once by YardScene.ts.
  */
@@ -21,6 +22,7 @@ import "./plugins/guidedStart";
 import "./plugins/hatchWalkOut";
 import "./plugins/inferno";
 import "./plugins/korath";
+import "./plugins/krampus";
 import "./plugins/quests";
 import "./plugins/raid";
 import "./plugins/resetClock";
