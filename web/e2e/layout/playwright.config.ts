@@ -48,10 +48,13 @@ export default defineConfig({
   // A window test clicks through up to eight tabs, each polled until settled.
   timeout: 150_000,
   expect: { timeout: 10_000 },
-  // Each spec file is one group of screens sharing a signed-in page per
-  // screen; files spread over the workers, one account per worker.
-  fullyParallel: false,
-  workers: Number(process.env["LAYOUT_WORKERS"] ?? (ci ? 2 : 1)),
+  // One test per screen, each booting its own signed-in page; the screens
+  // spread over the workers one by one (not a spec file's group at a time),
+  // one account per worker. CI: three workers on the runner's 4 processors
+  // (16 Dec 2026: with two, the 12 screens' 60+ minutes of work came to
+  // 34-37 minutes on a slow runner and once ran past the 40-minute limit).
+  fullyParallel: true,
+  workers: Number(process.env["LAYOUT_WORKERS"] ?? (ci ? 3 : 1)),
   // No retries: a retry reboots a whole screen (minutes), and a layout fault
   // that only shows sometimes should be seen, not hidden.
   retries: 0,
