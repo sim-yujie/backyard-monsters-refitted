@@ -12,6 +12,14 @@ import type { Profile } from "./profiles";
  *   cluster and the folded chat) is wholly on the screen, at least a finger
  *   wide on a touch screen, and no two of them overlap;
  * - the column starts under the top bar;
+ * - the pieces along an edge touch it, with no margin (owner, 16 Dec 2026):
+ *   the chip (left, top), the top bar (top), the column (right), Build
+ *   (right, bottom), Map (bottom; left on a phone) and the folded chat (left
+ *   and bottom; left and right on a phone); on an upright phone the row
+ *   (left);
+ * - off an upright phone the chip and the row share one frame from the
+ *   screen's top-left corner, and the top bar is in the middle of the
+ *   screen, or as near it as clears that box (owner, 16 Dec 2026);
  * - the open chat shows its Chat and My yards tabs, uncovered; My yards shows
  *   the yards list with at least one yard, inside the chat, and the yard
  *   switcher's capsule opens the chat on that tab.
@@ -100,8 +108,52 @@ const measureHud = ({ tolerance, minTap, touch }: { tolerance: number; minTap: n
       if (overlap(ra, rc)) problems.push(`${a.name} ${fmt(ra)} overlaps ${c.name} ${fmt(rc)}`);
     }
   }
+  // No margin from the screen's edges (owner, 16 Dec 2026): each piece on an edge touches it.
+  const phone = vw <= 620;
+  const flush = (name: string, element: Element | null, edges: readonly ("left" | "top" | "right" | "bottom")[]): void => {
+    if (!shown(element)) return;
+    const b = element.getBoundingClientRect();
+    const gap = { left: b.left, top: b.top, right: vw - b.right, bottom: vh - b.bottom };
+    for (const edge of edges) {
+      if (Math.abs(gap[edge]) > tolerance) problems.push(`${name} stands ${Math.round(gap[edge])} px off the screen's ${edge} edge (${fmt(b)})`);
+    }
+  };
+  flush("the profile chip", hud.querySelector(".account-menu__button"), ["left", "top"]);
+  if (!phone) flush("the top bar", bar, ["top"]);
+  const row = document.querySelector<HTMLElement>(".hud-new__row");
+  if (phone) flush("the row under the chip", row?.querySelector(":scope > :not([hidden])") ?? null, ["left"]);
+  else if (row && shown(row)) {
+    // The chip and the row share one frame (the row's ::before) from the screen's top-left corner.
+    const r = row.getBoundingClientRect();
+    const f = getComputedStyle(row, "::before");
+    const frame = new DOMRect(
+      r.left + parseFloat(f.left),
+      r.top + parseFloat(f.top),
+      r.width - parseFloat(f.left) - parseFloat(f.right),
+      r.height - parseFloat(f.top) - parseFloat(f.bottom),
+    );
+    if (f.content === "none" || Number.isNaN(frame.width)) problems.push("the chip and the row have no frame of their own");
+    else {
+      if (Math.abs(frame.left) > tolerance || Math.abs(frame.top) > tolerance)
+        problems.push(`the top-left box stands off the screen's corner (${fmt(frame)})`);
+      const chip = hud.querySelector(".account-menu__button")?.getBoundingClientRect();
+      if (chip && (chip.right > frame.right + tolerance || chip.bottom > frame.bottom + tolerance))
+        problems.push(`the profile chip ${fmt(chip)} sticks out of the top-left box ${fmt(frame)}`);
+      const b = bar.getBoundingClientRect();
+      if (overlap(frame, b)) problems.push(`the top bar ${fmt(b)} overlaps the top-left box ${fmt(frame)}`);
+      // The readouts in the middle of the screen, unless that would put them on the box.
+      const centred = Math.abs((b.left + b.right) / 2 - vw / 2) <= tolerance;
+      if (!centred && b.left > frame.right + 24)
+        problems.push(`the top bar ${fmt(b)} is neither in the middle of the screen nor beside the top-left box ${fmt(frame)}`);
+    }
+  }
+  for (const element of document.querySelectorAll(".hud-new__column > *")) flush(`column: ${label(element)}`, element, ["right"]);
+  flush("corner: build", document.querySelector(".hud-new__corner > .yard-dock__button--build"), ["right", "bottom"]);
+  flush("corner: map", document.querySelector(".hud-new__corner > .yard-dock__button--map"), phone ? ["left", "bottom"] : ["bottom"]);
+  flush("the folded chat", document.querySelector(".chat-box--ticker:not(.chat-box--open)"), phone ? ["left", "right"] : ["left", "bottom"]);
+
   const column = document.querySelector<HTMLElement>(".hud-new__column");
-  const top = Math.max(bar.getBoundingClientRect().bottom, hud.querySelector(".account-menu__button")?.getBoundingClientRect().bottom ?? 0);
+  const top =Math.max(bar.getBoundingClientRect().bottom, hud.querySelector(".account-menu__button")?.getBoundingClientRect().bottom ?? 0);
   if (shown(column) && column.getBoundingClientRect().top < top - tolerance)
     problems.push(`the column starts under the top bar (${fmt(column.getBoundingClientRect())}, bar's foot ${Math.round(top)})`);
   return { problems, notes: [`${pieces.length} pieces`] };
