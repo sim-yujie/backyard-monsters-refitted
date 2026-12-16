@@ -111,6 +111,10 @@ import { writeAmount, type AmountChange } from "./amountChange";
  * wax seal (painted by Codex, 9 Nov: Flash's gold `icon_mail` read as a gem at
  * 22 px, tester 9 Nov).
  *
+ * World chat's button (`chat`, painted by Codex 16 Dec 2026, `shots/chat-icon` on
+ * branch feat/chat-rework): a puffy round cream speech bubble with a thick dark
+ * outline, a tail at the bottom-left and three dark dots; one icon for both looks.
+ *
  * The Yard Planner's "Yard picture" button (owner 12 Nov: a photo icon,
  * `art-samples/camera-icon`, painted by Codex): `camera`, a chunky red camera
  * with a big blue lens and a yellow flash bulb; `camera2`, the other option, a
@@ -194,6 +198,7 @@ export const GAME_ICONS = {
   event: "Events",
   gift: "Gift",
   mail: "Friend requests",
+  chat: "Chat",
   camera: "Yard picture",
   camera2: "Yard picture",
   goals: "Goals",

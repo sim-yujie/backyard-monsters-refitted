@@ -36,6 +36,7 @@ import { installGameUiSounds } from "@/game/sound/sound";
 import { takeQualityParam } from "@/game/qualityParam";
 import { bootSafeMode } from "@/game/safeMode";
 import { installPointerSignal } from "@/api/pointerSignal";
+import { applyChatLayout } from "@/ui/chat/chatLayout";
 
 // The bug report's list of recent errors, from the very start, and the
 // owner's dashboard's copy of uncaught errors (the Privacy Policy says so).
@@ -58,6 +59,8 @@ bootSafeMode();
 applySkin();
 // The player's Font choice (Account Settings): the game font, Clear or Extra readable.
 applyFontChoice();
+// Where World chat opens (`?chatlayout=a|b|c` in a dev or layout-check build).
+applyChatLayout();
 // Flash's click on every button and tab, and its close on close buttons.
 installGameUiSounds();
 // Whether the mouse moved before each press, riding on the next requests (`api/pointerSignal.ts`).

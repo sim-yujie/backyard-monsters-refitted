@@ -54,17 +54,12 @@ const STILL_FRAMES = 3;
  */
 const STILL_CAP_MS = 20_000;
 
-/** What the banner must not cover, by the selector the yard draws each with: the one part still usable under the lock. */
-const KEEP_CLEAR: Readonly<Record<string, string>> = {
-  "zoom rail": ".yard-viewtools--rail",
-};
 
 interface Args {
   readonly tolerance: number;
   readonly centreSlack: number;
   readonly minTap: number;
   readonly minXOnCard: number;
-  readonly keepClear: Readonly<Record<string, string>>;
 }
 
 interface Report {
@@ -72,7 +67,7 @@ interface Report {
   readonly notes: string[];
 }
 
-const measure = ({ tolerance, centreSlack, minTap, minXOnCard, keepClear }: Args): Report => {
+const measure = ({ tolerance, centreSlack, minTap, minXOnCard }: Args): Report => {
   const fmt = (b: DOMRect): string =>
     `${Math.round(b.left)},${Math.round(b.top)} to ${Math.round(b.right)},${Math.round(b.bottom)}`;
   const shown = (element: Element): boolean => element.getClientRects().length > 0;
@@ -159,18 +154,6 @@ const measure = ({ tolerance, centreSlack, minTap, minXOnCard, keepClear }: Args
     wrap.style.pointerEvents = kept[0] ?? "";
     card.style.pointerEvents = kept[1] ?? "";
   }
-  const covered: string[] = [];
-  for (const [name, selector] of Object.entries(keepClear)) {
-    for (const other of document.querySelectorAll<HTMLElement>(selector)) {
-      if (!shown(other)) continue;
-      const o = other.getBoundingClientRect();
-      const overlap =
-        Math.min(c.right, o.right) - Math.max(c.left, o.left) > tolerance &&
-        Math.min(c.bottom, o.bottom) - Math.max(c.top, o.top) > tolerance;
-      if (overlap) covered.push(`${name} (${fmt(o)})`);
-    }
-  }
-  if (covered.length > 0) problems.push(`the banner ${fmt(c)} covers ${covered.join(", ")}`);
   return { problems, notes: [`banner ${fmt(c)} on ${vw}x${vh}`] };
 };
 
@@ -252,7 +235,6 @@ export const checkWeatherLock = async (page: Page, profile: Profile): Promise<st
       centreSlack: CENTRE_SLACK,
       minTap: MIN_TAP,
       minXOnCard: MIN_X_ON_CARD,
-      keepClear: KEEP_CLEAR,
     });
     // The X: the banner goes, the yard stays locked. With a REAL FINGER on a
     // touch screen, never a mouse click (banner-tap, 10 Dec 2026: the owner's

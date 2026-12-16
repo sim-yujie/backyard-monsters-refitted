@@ -28,6 +28,7 @@ import type { FriendsApi } from "@/api/friends";
 import type { FriendRelations } from "@/game/friends/friendRelations";
 import "@/ui/styles/chat.css";
 import "@/ui/styles/chat-ticker.css";
+import { isPhoneLayout } from "@/ui/phoneLayout";
 import {
   CHAT_TICKER,
   CHAT_TICKER_TEXT,
@@ -35,7 +36,6 @@ import {
   levelOf,
   mentions,
   nameOnly,
-  tickerIcon,
 } from "./chatTicker";
 
 /**
@@ -81,6 +81,31 @@ export interface ChatBoxOptions {
   /** The Ticker Dock (`chatTicker.ts`) or the old box; {@link CHAT_TICKER} unless a test picks. */
   readonly ticker?: boolean;
 }
+
+/** How far a phone's open chat sheet is pulled up: half way (the dock stays usable) or the whole screen. */
+export type ChatSheet = "half" | "full";
+
+/** Pixels a finger moves before a press on the sheet's head counts as a drag. */
+const DRAG_SLOP = 8;
+/** Pixels a drag must cover to move the sheet a step up or down. */
+export const SHEET_FLICK = 60;
+/** The shortest a sheet is drawn while dragged down: its head and a line. */
+const SHEET_MIN_DRAG = 96;
+/** Keyboard heights under this are the browser's own bars coming and going. */
+const KEYBOARD_MIN = 80;
+
+/**
+ * Where a phone's chat sheet settles after its head is dragged `pulled`
+ * pixels up (negative: down): a step up or down per {@link SHEET_FLICK},
+ * two steps for a long drag; null is folded back to the ticker.
+ */
+export const sheetAfterDrag = (from: ChatSheet, pulled: number): ChatSheet | null => {
+  const steps = ["fold", "half", "full"] as const;
+  const at = steps.indexOf(from);
+  const by = Math.abs(pulled) < SHEET_FLICK ? 0 : Math.abs(pulled) < SHEET_FLICK * 4 ? 1 : 2;
+  const next = steps[Math.max(0, Math.min(2, at + Math.sign(pulled) * by))] ?? "fold";
+  return next === "fold" ? null : next;
+};
 
 /** The strip's words: each button's tooltip and screen-reader name, and its tiny label. */
 export const CHAT_STRIP_TEXT = {
@@ -222,9 +247,17 @@ export class ChatBox {
   private readonly badge: HTMLElement | null = null;
   /** Ticker Dock: one of those lines names the player. */
   private readonly ping: HTMLElement | null = null;
-  /** Ticker Dock: full screen in and out. */
-  private readonly fullButton: HTMLButtonElement | null = null;
-  private full = false;
+  /** Ticker Dock: the open chat's head, a game window's: its sign, its close disc and (a phone's sheet) its grip. */
+  private readonly head: HTMLElement | null = null;
+  private readonly closeButton: HTMLButtonElement | null = null;
+  /** Ticker Dock on a phone: how far the bottom sheet is pulled up while open. */
+  private sheet: ChatSheet = "half";
+  /** A drag of the sheet's head (or the folded ticker) under way. */
+  private drag: { readonly id: number; readonly y: number; readonly height: number; moved: boolean; readonly from: "head" | "tab" } | null = null;
+  /** The press that ended a drag of the ticker: its click must not open the chat again. */
+  private dragged = false;
+  /** Stops following the phone's on-screen keyboard (visualViewport). */
+  private stopKeyboard: (() => void) | null = null;
   /** Ticker Dock: the newest line's time when the chat was last open (or first heard); null before any. */
   private seenTs: number | null = null;
   /** Ticker Dock: what the ticker was last drawn from. */
@@ -263,11 +296,17 @@ export class ChatBox {
     this.tabLabel.textContent = "World chat";
     const close = icon("close", 14, "chat-box__close-icon");
     this.tab.append(this.dot, this.tabLabel, close);
-    this.tab.addEventListener("click", () => this.setOpen(!this.open));
+    this.tab.addEventListener("click", () => {
+      if (this.dragged) {
+        this.dragged = false;
+        return;
+      }
+      this.setOpen(!this.open);
+    });
 
     if (this.ticker) {
       this.element.classList.add("chat-box--ticker");
-      // The folded ticker: a speech bubble with its marks, the two newest lines, a chevron.
+      // The folded ticker: the painted speech bubble with its marks, then the two newest lines.
       const mark = document.createElement("span");
       mark.className = "chat-box__mark";
       this.badge = document.createElement("span");
@@ -278,23 +317,38 @@ export class ChatBox {
       this.ping.textContent = "@";
       this.ping.title = CHAT_TICKER_TEXT.mentioned;
       this.ping.hidden = true;
-      mark.append(tickerIcon("bubble", 16, "chat-box__bubble"), this.badge, this.ping);
+      mark.append(gameIcon("chat", { size: 32, decorative: true, className: "chat-box__bubble" }), this.badge, this.ping);
       this.tickerLines = document.createElement("span");
       this.tickerLines.className = "chat-box__ticker";
       this.tab.prepend(mark);
-      this.tab.append(this.tickerLines, tickerIcon("chevron", 14, "chat-box__chevron"));
+      this.tab.append(this.tickerLines);
+      this.tab.addEventListener("pointerdown", (event) => this.startDrag(event, "tab"));
 
-      this.fullButton = document.createElement("button");
-      this.fullButton.type = "button";
-      this.fullButton.className = "chat-box__full";
-      this.fullButton.append(
-        tickerIcon("expand", 15, "chat-box__full-in"),
-        tickerIcon("shrink", 15, "chat-box__full-out"),
-      );
-      this.fullButton.title = CHAT_TICKER_TEXT.full;
-      this.fullButton.setAttribute("aria-label", CHAT_TICKER_TEXT.full);
-      this.fullButton.setAttribute("aria-pressed", "false");
-      this.fullButton.addEventListener("click", () => this.setFull(!this.full));
+      // Open, the chat is a game window (owner, beta 12): the window's sign on
+      // its top edge and the painted close disc, which folds it back to the
+      // ticker. On a phone the head is the sheet's handle, with a grip.
+      this.head = document.createElement("div");
+      this.head.className = "panel__titlebar chat-box__head";
+      const grip = document.createElement("span");
+      grip.className = "chat-box__grip";
+      grip.setAttribute("aria-hidden", "true");
+      const title = document.createElement("h2");
+      title.className = "panel__title chat-box__title";
+      title.textContent = CHAT_TICKER_TEXT.title;
+      this.closeButton = document.createElement("button");
+      this.closeButton.type = "button";
+      this.closeButton.className = "btn chat-box__close";
+      this.closeButton.setAttribute("aria-label", CHAT_TICKER_TEXT.close);
+      this.closeButton.title = CHAT_TICKER_TEXT.fold;
+      this.closeButton.textContent = "\u00d7";
+      this.closeButton.addEventListener("click", () => this.setOpen(false));
+      this.head.append(grip, title, this.closeButton);
+      this.head.addEventListener("pointerdown", (event) => this.startDrag(event, "head"));
+      for (const target of [this.head, this.tab]) {
+        target.addEventListener("pointermove", (event) => this.moveDrag(event));
+        target.addEventListener("pointerup", (event) => this.endDrag(event));
+        target.addEventListener("pointercancel", () => this.cancelDrag());
+      }
     }
 
     this.rooms = document.createElement("div");
@@ -354,9 +408,13 @@ export class ChatBox {
     this.input.addEventListener("keydown", (event) => {
       if (event.key === "Escape") this.setOpen(false);
     });
+    // A phone's sheet goes full height while typing, its input kept over the keyboard.
+    if (this.ticker) this.input.addEventListener("focus", () => {
+      if (this.open && isPhoneLayout()) this.setSheet("full");
+    });
 
     this.element.append(this.tab, this.rooms, this.rule, this.lines, this.status, this.player, this.form);
-    if (this.fullButton) this.rooms.after(this.fullButton);
+    if (this.head) this.tab.after(this.head);
     options.container.append(this.element);
 
     this.unsubscribe = options.session.subscribe((state) => this.render(state));
@@ -375,9 +433,13 @@ export class ChatBox {
     this.tab.title = open ? "Fold world chat away" : "Open world chat";
     if (this.ticker) {
       this.tab.setAttribute("aria-label", open ? CHAT_TICKER_TEXT.fold : CHAT_TICKER_TEXT.open);
+      // Folded, the ticker is the way in; open, the close disc is the way out.
+      this.tab.tabIndex = open ? -1 : 0;
       // Opened or folded, what the chat shows now counts as seen.
       this.seenTs = this.newestTs(this.state) ?? this.seenTs;
-      if (!open) this.setFull(false);
+      // A phone's sheet opens half way up (the dock stays usable) and folds from there.
+      if (!open || !this.element.dataset["sheet"]) this.setSheet("half");
+      this.followKeyboard(open);
     }
     if (!open) this.pick(null);
     this.render(this.state);
@@ -393,26 +455,108 @@ export class ChatBox {
     this.element.hidden = hidden;
   }
 
-  get isFull(): boolean {
-    return this.full;
+  /** Ticker Dock on a phone: how far the open bottom sheet is pulled up. */
+  get sheetHeight(): ChatSheet {
+    return this.sheet;
   }
 
-  /** Ticker Dock: takes the open chat full screen, or back to its dock; full screen opens it. */
-  setFull(full: boolean): void {
-    if (!this.fullButton) return;
-    this.full = full;
-    this.element.classList.toggle("chat-box--full", full);
-    const label = full ? CHAT_TICKER_TEXT.leaveFull : CHAT_TICKER_TEXT.full;
-    this.fullButton.title = label;
-    this.fullButton.setAttribute("aria-label", label);
-    this.fullButton.setAttribute("aria-pressed", String(full));
-    if (full && !this.open) this.setOpen(true);
-    else if (this.open) this.scrollToEnd();
+  /**
+   * Ticker Dock on a phone: pulls the open bottom sheet half way up (clear of
+   * the dock) or to the full screen. Elsewhere the stylesheet ignores it.
+   */
+  setSheet(sheet: ChatSheet): void {
+    if (!this.ticker) return;
+    this.sheet = sheet;
+    this.element.dataset["sheet"] = sheet;
+    if (this.open) this.scrollToEnd();
   }
 
   destroy(): void {
+    this.followKeyboard(false);
     this.unsubscribe();
     this.element.remove();
+  }
+
+  /**
+   * A finger (or the mouse) on the sheet's head or the folded ticker, on a
+   * phone: the sheet follows it up and down, and where it is let go picks
+   * folded, half or full ({@link sheetAfterDrag}). The close disc and the
+   * room tabs keep their own presses.
+   */
+  private startDrag(event: PointerEvent, from: "head" | "tab"): void {
+    if (!isPhoneLayout() || event.button !== 0) return;
+    if (from === "head" && event.target instanceof Element && event.target.closest("button")) return;
+    if (from === "tab" && this.open) return;
+    this.drag = { id: event.pointerId, y: event.clientY, height: this.element.getBoundingClientRect().height, moved: false, from };
+    (event.currentTarget as HTMLElement | null)?.setPointerCapture?.(event.pointerId);
+  }
+
+  private moveDrag(event: PointerEvent): void {
+    const drag = this.drag;
+    if (!drag || drag.id !== event.pointerId) return;
+    const pulled = drag.y - event.clientY;
+    if (!drag.moved && Math.abs(pulled) < DRAG_SLOP) return;
+    drag.moved = true;
+    if (drag.from === "head") {
+      this.element.classList.add("chat-box--dragging");
+      this.element.style.setProperty("--sheet-drag", `${Math.max(SHEET_MIN_DRAG, drag.height + pulled)}px`);
+    }
+  }
+
+  private endDrag(event: PointerEvent): void {
+    const drag = this.drag;
+    if (!drag || drag.id !== event.pointerId) return;
+    this.cancelDrag();
+    const pulled = drag.y - event.clientY;
+    if (!drag.moved) {
+      // A tap on the head's grip: half and full in turn.
+      if (drag.from === "head" && this.open) this.setSheet(this.sheet === "half" ? "full" : "half");
+      return;
+    }
+    if (drag.from === "tab") {
+      // The ticker pulled up: open, all the way when pulled far.
+      this.dragged = true;
+      if (pulled > DRAG_SLOP) {
+        this.setOpen(true);
+        if (pulled > SHEET_FLICK * 2) this.setSheet("full");
+      }
+      return;
+    }
+    const next = sheetAfterDrag(this.sheet, pulled);
+    if (next === null) this.setOpen(false);
+    else this.setSheet(next);
+  }
+
+  private cancelDrag(): void {
+    this.drag = null;
+    this.element.classList.remove("chat-box--dragging");
+    this.element.style.removeProperty("--sheet-drag");
+  }
+
+  /**
+   * While open on a touch screen, keeps `--chat-kb` at the height the
+   * on-screen keyboard takes off the bottom of the page (iOS Safari leaves
+   * the page its full height and lays the keyboard over it): the phone's
+   * sheet stands on it, so the input stays in sight.
+   */
+  private followKeyboard(on: boolean): void {
+    this.stopKeyboard?.();
+    this.stopKeyboard = null;
+    this.element.style.removeProperty("--chat-kb");
+    const viewport = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!on || !viewport) return;
+    const update = (): void => {
+      const covered = Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop));
+      if (covered > KEYBOARD_MIN) this.element.style.setProperty("--chat-kb", `${covered}px`);
+      else this.element.style.removeProperty("--chat-kb");
+    };
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    this.stopKeyboard = () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+    };
+    update();
   }
 
   private render(state: ChatState): void {

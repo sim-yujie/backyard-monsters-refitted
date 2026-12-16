@@ -3,17 +3,20 @@
  * not like it and revert so take note"): World chat's look from neon's design
  * round 2, in place of the see-through box in the top-left corner.
  *
- * Folded, the chat is a two-line ticker of the room's newest lines, with a
- * count of lines that came in since it was folded and an "@" when one of them
- * names the player. Open, it is a parchment dock: the room tabs on one row,
- * the lines with the speaker's picture and level beside them, @names picked
- * out, and the input. A button takes it full screen.
+ * Folded, the chat is a two-line ticker of the room's newest lines on the
+ * HUD's painted plate, with the painted speech bubble, a count of lines that
+ * came in since it was folded and an "@" when one of them names the player.
+ * Open (owner, beta 12, 16 Dec 2026: "Chat look and feel doesn't match the
+ * theme at all"), it is a game window in the player's look, Modern's steel or
+ * Classic's parchment (skin.css): the "Chat" sign on its top edge, the
+ * painted close disc (which folds it back to the ticker), the room tabs, the
+ * lines with the speaker's picture and level, @names picked out, and the
+ * input with the Send plate. There is no full-screen mode any more.
  *
- * Where it sits (chat-ticker.css): on a phone held upright, folded under the
- * "?" and open in the middle band between the Events door and More; on its
- * side, folded in the bottom strip between Friends and Collect all and open
- * in the middle; on an iPad or a PC, folded beside Friends and open in the
- * bottom-left corner above the yard switcher. None of it covers a button.
+ * Where it sits (chat-ticker.css, chatLayout.ts): on an iPad or a PC, one of
+ * three directions the owner is comparing; on a phone, either way up, a
+ * bottom sheet: folded the ticker just above the dock, open half way up
+ * (clear of the dock) or to the whole screen, dragged by its head.
  *
  * TO GO BACK to the old World chat box: set {@link CHAT_TICKER} to false.
  * Every Ticker Dock rule is under `.chat-box--ticker`, which the box then
@@ -21,12 +24,14 @@
  */
 export const CHAT_TICKER = true;
 
-/** The Ticker Dock's words: its buttons' names and its marks' tooltips. */
+/** The Ticker Dock's words: its buttons' names, its window's sign and its marks' tooltips. */
 export const CHAT_TICKER_TEXT = {
   open: "Open world chat",
   fold: "Fold world chat away",
-  full: "Full screen chat",
-  leaveFull: "Leave full screen",
+  /** The open chat's sign: "Chat", as World would be wrong in the Alliance room (astra, 16 Dec 2026). */
+  title: "Chat",
+  /** The close disc (its name starts "Close", as every window's does). */
+  close: "Close chat",
   newLines: (count: number): string => (count === 1 ? "1 new line" : `${count} new lines`),
   mentioned: "Someone mentioned you",
 } as const;
@@ -69,39 +74,4 @@ export const atNodes = (text: string, username: string | null): Node[] => {
   }
   if (from < text.length) nodes.push(document.createTextNode(text.slice(from)));
   return nodes;
-};
-
-const SVG = "http://www.w3.org/2000/svg";
-
-/** The Ticker Dock's few drawn marks: a speech bubble, a chevron, and full screen in and out. */
-export type TickerIcon = "bubble" | "chevron" | "expand" | "shrink";
-
-const PATHS: Record<TickerIcon, string> = {
-  bubble:
-    "M3 4.5A2.5 2.5 0 0 1 5.5 2h9A2.5 2.5 0 0 1 17 4.5v6A2.5 2.5 0 0 1 14.5 13H9l-3.6 3.1A.55.55 0 0 1 4.5 15.7V13A2.5 2.5 0 0 1 3 10.5v-6Z",
-  chevron: "M5 12.5l5-5 5 5",
-  expand: "M3 7.5V3h4.5M12.5 3H17v4.5M17 12.5V17h-4.5M7.5 17H3v-4.5",
-  shrink: "M7.5 3v4.5H3M17 7.5h-4.5V3M12.5 17v-4.5H17M3 12.5h4.5V17",
-};
-
-/** One of {@link TickerIcon}, drawn in the text's colour. */
-export const tickerIcon = (name: TickerIcon, size: number, className: string): SVGSVGElement => {
-  const svg = document.createElementNS(SVG, "svg");
-  svg.setAttribute("viewBox", "0 0 20 20");
-  svg.setAttribute("width", String(size));
-  svg.setAttribute("height", String(size));
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("class", className);
-  const path = document.createElementNS(SVG, "path");
-  path.setAttribute("d", PATHS[name]);
-  if (name === "bubble") path.setAttribute("fill", "currentColor");
-  else {
-    path.setAttribute("fill", "none");
-    path.setAttribute("stroke", "currentColor");
-    path.setAttribute("stroke-width", "2.4");
-    path.setAttribute("stroke-linecap", "round");
-    path.setAttribute("stroke-linejoin", "round");
-  }
-  svg.append(path);
-  return svg;
 };

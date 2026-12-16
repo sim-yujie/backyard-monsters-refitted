@@ -60,7 +60,7 @@ export const BUBBLE_ITEMS: readonly string[] = [
 /** Where the fan lays its bubbles out in rows: a phone on its side, too short for one column. */
 export const GRID_QUERY = "(min-width: 620.02px) and (max-height: 500px)";
 
-/** Bubbles in one row of the sideways grid: as many as fit between More and the zoom rail. */
+/** Bubbles in one row of the sideways grid: as many as fit between More and the screen's edge. */
 export const GRID_COLUMNS = 3;
 
 /** Kept free between the fan and the top bar or the screen's side. */
@@ -424,9 +424,7 @@ export class BubbleMenu {
     // A painted button's word is in its picture: its hidden text takes no room.
     const label = this.button.querySelector(".yard-dock__label");
     const word = label && getComputedStyle(label).clipPath === "none" ? label.getBoundingClientRect().height : 0;
-    // The zoom rail on the right edge (a phone on its side) is as good as the screen's edge.
-    const rail = document.querySelector(".yard-viewtools--rail")?.getBoundingClientRect();
-    const edge = rail && rail.width > 0 && rail.left > x ? rail.left : window.innerWidth;
+    const edge = window.innerWidth;
     return {
       up: y - top - FAN_GAP,
       left: x - FAN_GAP,

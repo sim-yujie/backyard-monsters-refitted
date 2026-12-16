@@ -224,8 +224,6 @@ import { YardDock, type YardDockOptions } from "@/ui/yard/YardDock";
 import { kitBoughtText, StarterKitPicker } from "@/ui/yard/StarterKitPicker";
 import { YardMinimap } from "@/ui/yard/YardMinimap";
 import { askForWorker } from "@/ui/yard/WorkersBusyBox";
-import { icon } from "@/ui/icons";
-import { MusicButton } from "@/ui/MusicButton";
 import { ZoomControl } from "@/ui/ZoomControl";
 import { YardPlanner, type AppliedStorage, type CompareVisuals } from "./YardPlanner";
 import { sceneForMap } from "./MapGateScene";
@@ -693,7 +691,6 @@ export class YardScene implements Scene {
    * and to know where they are just as much as one editing it.
    */
   private viewTools: HTMLElement | null = null;
-  private musicButton: MusicButton | null = null;
   private zoomControl: ZoomControl | null = null;
   private minimap: YardMinimap | null = null;
 
@@ -1161,8 +1158,6 @@ export class YardScene implements Scene {
     this.minimap = null;
     this.zoomControl?.destroy();
     this.zoomControl = null;
-    this.musicButton?.destroy();
-    this.musicButton = null;
     this.viewTools?.remove();
     this.viewTools = null;
 
@@ -1819,9 +1814,14 @@ export class YardScene implements Scene {
   }
 
   /**
-   * Builds the zoom control and the minimap: a rail on the right edge with a
-   * button for the minimap (#171), or, while the planner is open, the slider,
-   * Fit and the minimap in the bottom-right corner.
+   * Builds the Yard Planner's zoom control and minimap: the slider, Fit and
+   * the minimap in the bottom-right corner, shown only while the planner is
+   * open.
+   *
+   * Outside the planner the yard has no view tools on screen (owner, beta 12:
+   * the bottom-right strip of +, -, Yard overview and music is "no longer
+   * necessary"): zoom is the wheel, a pinch or the keys, and music is in the
+   * Account menu.
    *
    * Both are created once the camera exists and destroyed with the scene; the
    * planner never owns them, it only marks the minimap dirty when it moves
@@ -1831,7 +1831,8 @@ export class YardScene implements Scene {
    */
   private startViewTools(camera: Camera, context: SceneContext): void {
     const tools = document.createElement("div");
-    tools.className = this.planner ? "yard-viewtools" : "yard-viewtools yard-viewtools--rail";
+    tools.className = "yard-viewtools";
+    tools.hidden = !this.planner;
     context.overlay.content.append(tools);
     this.viewTools = tools;
 
@@ -1854,32 +1855,14 @@ export class YardScene implements Scene {
     }).mount(tools);
     this.minimap.refreshBuildings();
 
-    // On the rail the minimap waits behind a button of its own (#171).
-    const overview = document.createElement("button");
-    overview.type = "button";
-    overview.className = "yard-viewtools__overview";
-    overview.title = "Yard overview: click on it to move the view";
-    overview.setAttribute("aria-label", "Yard overview");
-    overview.setAttribute("aria-pressed", "false");
-    overview.append(icon("overview", 20));
-    overview.addEventListener("click", () => {
-      const on = tools.classList.toggle("yard-viewtools--overview");
-      overview.setAttribute("aria-pressed", String(on));
-      if (on) this.minimap?.markDirty();
-    });
-    tools.append(overview);
-
-    // The speaker: music on or off with one press (beta.5). Rail only, like Overview.
-    this.musicButton = new MusicButton("yard-viewtools__overview yard-viewtools__music").mount(tools);
-
     this.placeViewTools();
   }
 
   /**
    * Keeps the planner's bottom-right furniture clear of its action bar, and
    * the status line above it on the left, where "Yard centre" is read (#56:
-   * it sat behind the bar). Out of the planner the tools are the zoom rail on
-   * the right edge and the line is back beside Map.
+   * it sat behind the bar). Out of the planner the tools are hidden and the
+   * line is back beside Map.
    *
    * The same number `applyZoomLimits` keeps the fit floor out from under, so
    * the two cannot disagree about where the bottom of the canvas is.
@@ -1888,7 +1871,6 @@ export class YardScene implements Scene {
     const above = this.planner ? `calc(${this.inset.bottom}px + var(--space-3))` : "";
     if (this.status) this.status.style.bottom = above;
     if (!this.viewTools) return;
-    // The rail is centred on the right edge by its stylesheet.
     this.viewTools.style.bottom = above;
   }
 
@@ -3334,9 +3316,12 @@ export class YardScene implements Scene {
       label: open ? "Close layout" : "Layout",
       title: open ? "Leave the layout planner (P)" : plannerEntryTooltip(this.access),
     });
-    // Outside the planner the zoom is the rail on the right edge (#171); the
-    // planner keeps the slider, Fit and the minimap along its bottom bar.
-    this.viewTools?.classList.toggle("yard-viewtools--rail", !open);
+    // The planner's slider, Fit and minimap along its bottom bar; outside it
+    // the yard shows no view tools (beta 12).
+    if (this.viewTools) {
+      this.viewTools.hidden = !open;
+      if (open) this.minimap?.markDirty();
+    }
     this.placeViewTools();
     this.refreshBuildButton();
   }
