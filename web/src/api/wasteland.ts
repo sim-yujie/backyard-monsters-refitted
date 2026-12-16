@@ -7,6 +7,7 @@ import type { ApiEnvelope, BaseLoadResponse, YardResponse } from "./types";
  *   GET  /api/:apiVersion/bm/wasteland/state[?owner=]   the map: own, or a friend's who called for help
  *   POST /api/:apiVersion/bm/wasteland/help  baseid     Call for help on one open yard; null ends it
  *   POST /api/:apiVersion/bm/wasteland/helped/seen upTo  the "who helped" note shown (patch 11.9)
+ *   POST /api/:apiVersion/bm/wasteland/thanks/seen upTo  the helper's thank-you note shown (patch 11.10)
  *   POST /api/:apiVersion/bm/yard/wasteland/krampus/claim  the Ice Throne's Krampus (a yard action)
  *   POST /api/:apiVersion/bm/wasteland/dev/attack       DEV only: a stand-in attack until the fight's route exists
  *
@@ -52,16 +53,19 @@ export interface WastelandFriendCall {
 }
 
 /**
- * A friend's paid help on the player's own map (patch 11.9, owner 16 Dec
- * 2026): their name and the damage their attack added. Only helps that paid
- * Shiny, and only those saved with their damage.
+ * A friend's help on the player's own map (patch 11.9, owner 16 Dec 2026):
+ * their name and the damage their attacks on the yard added, summed. From
+ * patch 11.10 paid Shiny or not: every friend whose attacks on the yard added
+ * up to `helperMinDamage` points. Also the player's own help on a friend's
+ * yard, for the thank-you note (`thanks`), with the friend's name.
  */
 export interface WastelandHelp {
+  /** The friend who helped; in `thanks`, the friend helped. */
   readonly username: string;
   readonly baseid: string;
-  /** Points of damage the friend's attack added itself. */
+  /** Points of damage the friend's attacks on the yard added themselves, summed. */
   readonly damage: number;
-  /** Unix seconds it landed. */
+  /** Unix seconds the latest of them landed. */
   readonly at: number;
   /** The "who helped" note has shown it (on any device). */
   readonly seen: boolean;
@@ -83,6 +87,8 @@ export interface WastelandState extends ApiEnvelope {
   readonly friendCalls: readonly WastelandFriendCall[];
   /** Who helped on the own map, newest first (patch 11.9); absent from a server before it. */
   readonly helped?: readonly WastelandHelp[];
+  /** The player's own helps on friends' yards not thanked yet, newest first, on any map (patch 11.10); absent from a server before it. */
+  readonly thanks?: readonly WastelandHelp[];
   readonly throne: { readonly cleared: boolean; readonly claimed: boolean; readonly claimable: boolean };
   /** Shiny a friend earns for helping on a called yard: `helperMinDamage` points of damage of their own, or the clear. */
   readonly helperShiny: number;
@@ -102,9 +108,13 @@ export const wastelandState = (owner?: number): Promise<WastelandState> =>
 export const callForHelp = (baseid: string | null): Promise<ApiEnvelope & { readonly call: WastelandState["call"] }> =>
   postJson(`${PATH}/help`, { baseid });
 
-/** The "who helped" note has shown the paid helps up to `upTo` (unix seconds): it does not come back on any device. */
+/** The "who helped" note has shown the helps up to `upTo` (unix seconds): it does not come back on any device. */
 export const markHelpedSeen = (upTo: number): Promise<ApiEnvelope & { readonly marked: number }> =>
   postJson(`${PATH}/helped/seen`, { upTo });
+
+/** The thank-you note has shown the player's helps up to `upTo` (unix seconds): it does not come back on any device (patch 11.10). */
+export const markThanksSeen = (upTo: number): Promise<ApiEnvelope & { readonly marked: number }> =>
+  postJson(`${PATH}/thanks/seen`, { upTo });
 
 /** What the claim reports: whether Krampus joined, and where (the cage, or frozen in the Chamber). */
 export interface KrampusClaimReport {
