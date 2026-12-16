@@ -183,6 +183,14 @@ describe("ChampionPanel: whose health each number is", () => {
 });
 
 describe("ChampionPanel: a fed champion", () => {
+  it("zooms a level-1 Krampus in the picture's box, keeping the box (patch 11.10)", () => {
+    const { element } = setup([gorgo({ t: 7, hp: 30_000 })]);
+    const box = element.querySelector<HTMLElement>(".champion__header--hero > .champion__picture")!;
+    expect(box.classList.contains("champion__picture--zoom")).toBe(true);
+    expect(box.style.getPropertyValue("--crop-size")).toBe("150%");
+    expect(box.querySelector(".champion__picture-art")!.getAttribute("src")).toBe("/portraits/G6-L1.webp");
+  });
+
   it("shows name, level, health, feeds and the time to hunger", () => {
     const { element } = setup([gorgo({ hp: 20_000 })]);
     expect(textOf(element, ".champion__name")).toBe("Gorgo");

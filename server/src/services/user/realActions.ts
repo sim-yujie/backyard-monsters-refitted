@@ -335,6 +335,7 @@ export const NOT_REAL_ACTION_ROUTES: readonly string[] = [
   "POST /worldmapv2/setmapversion",
   // Marked seen.
   "POST /api/:apiVersion/bm/inferno/korath/seen",
+  "POST /api/:apiVersion/bm/wasteland/krampus/seen",
   "POST /api/:apiVersion/bm/raid/frostchain/seen",
   "POST /api/:apiVersion/bm/wasteland/helped/seen",
   "POST /api/:apiVersion/bm/notifications/read",

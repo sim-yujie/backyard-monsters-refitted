@@ -70,7 +70,8 @@ describe("when he speaks", () => {
     expect(landingMoment({ cleared: true, throneCleared: false, ring: 2 })).toBe("yardWon");
     expect(landingMoment({ cleared: true, throneCleared: false, ring: 3 })).toBe("keepCleared");
     expect(landingMoment({ cleared: true, throneCleared: true, ring: 4 })).toBe("throneCleared");
-    expect(landingMoment({ cleared: true, throneCleared: true, ring: 4, mapCleared: true })).toBe("mapCleared");
+    // The Throne line when the Throne's clear is also the map's last (patch 11.10): it used to be hidden.
+    expect(landingMoment({ cleared: true, throneCleared: true, ring: 4, mapCleared: true })).toBe("throneCleared");
     expect(landingMoment({ cleared: true, throneCleared: false, ring: 0, mapCleared: true })).toBe("mapCleared");
     // An older server, with no ring: a yard.
     expect(landingMoment({ cleared: true, throneCleared: false })).toBe("yardWon");

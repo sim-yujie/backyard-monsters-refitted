@@ -259,8 +259,9 @@ export class ChamberPanel {
     const problem = card.problem;
     const sentence =
       thawGate(view, special) ??
-      (special ? `Thaw ${frozen.name} to wake beside the cage.` : `Thaw ${frozen.name}: it goes back into the Champion Cage.`);
-    const done = special ? `${frozen.name} is awake beside the cage.` : `${frozen.name} is back in the cage.`;
+      (special ? `Thaw ${frozen.name} to wake beside the cage.` : `Thaw ${frozen.name}: it goes into the Champion Cage.`);
+    // Not "back in": a champion claimed straight into the Chamber (owned Krampus) was never in the cage (patch 11.10).
+    const done = special ? `${frozen.name} is awake beside the cage.` : `${frozen.name} is in the cage now.`;
     const press = () => void this.run(() => this.actions.thaw(frozen.entry.t), done);
     const button =
       size === "tile"
@@ -276,7 +277,7 @@ export class ChamberPanel {
                   ? THAW_SHORT[problem]
                   : special
                     ? "Wakes beside the cage"
-                    : "Back to the cage",
+                    : "Into the cage",
             sentence,
             locked: problem !== null,
             missing: problem === "noCage",
