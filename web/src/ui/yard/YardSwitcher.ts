@@ -152,9 +152,8 @@ const make = <K extends keyof HTMLElementTagNameMap>(
 
 /**
  * What stands above the list: the World chat tab and, when chat is off, the
- * floating "?" on the left, and the top bar and the Notice Board's button (a
- * list opened beside a chat drawer, chatLayout.ts B). The open list stops
- * this far below the lowest.
+ * floating "?" on the left, and the top bar and the Notice Board's button.
+ * The open list stops this far below the lowest.
  */
 const LIST_CEILING = ".chat-box__tab, .guide-help--float, .hud--corner .hud__bar, .nb-door";
 const LIST_CEILING_GAP = 8;
@@ -635,7 +634,7 @@ export class YardSwitcher {
    * World chat button. The list hangs from the switcher, so only its top moves.
    *
    * Only a list that opens upward: on a phone it is a bottom sheet, and where
-   * the capsule sits at the top left (chat layout A, chatLayout.ts) it hangs
+   * the capsule sits at the top left (beta 12, chat-ticker.css) it hangs
    * down; their stylesheets cap those.
    */
   private fitList(): void {

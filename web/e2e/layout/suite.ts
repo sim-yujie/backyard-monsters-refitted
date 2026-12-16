@@ -277,7 +277,7 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
         await closeAll(page);
         await closeWorldChat(page);
 
-        // World chat open in each direction, with the yards list (chatLayouts.ts, beta 12).
+        // World chat open, then with the yards list (chatLayouts.ts, beta 12).
         const chatLayouts: WindowCase = {
           id: "chat-layouts",
           label: "World chat open with the yards list",

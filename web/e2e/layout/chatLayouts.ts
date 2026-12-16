@@ -3,9 +3,9 @@ import type { Profile } from "./profiles";
 
 /**
  * World chat open, then with the yards list open too (owner, beta 12, 16 Dec 2026: the
- * open chat covered the "Your yards" list on a computer). For each of the
- * three directions of `ui/chat/chatLayout.ts` (the layout check's build lets
- * `data-chat-layout` be set, as `?chatlayout=` would), on every screen:
+ * open chat covered the "Your yards" list on a computer; the owner picked
+ * layout A of three: the capsule at the top left, the chat growing up from
+ * the bottom left, the list opening beside it). On every screen:
  *
  * - the open chat, its sign and its close disc are on the screen and the
  *   close disc, the room tabs and the input are not covered;
@@ -17,8 +17,6 @@ import type { Profile } from "./profiles";
  * - the yards list stays on the screen and off the dock, the Notice Board's
  *   button and the top bar.
  */
-
-const LAYOUTS = ["a", "b", "c"] as const;
 
 /** Rounding and borders. */
 const TOLERANCE = 1;
@@ -132,39 +130,34 @@ const settled = (page: Page): Promise<unknown> =>
     ),
   );
 
-/** Opens the chat (and the yards list where the yard has one) in each direction and measures. */
+/** Opens the chat, then the yards list too where the yard has one, and measures. */
 export const checkChatLayouts = async (page: Page, profile: Profile): Promise<string | null> => {
   const tab = page.locator(".chat-box__tab").first();
   if ((await page.locator(".chat-box").count()) === 0) return "no World chat on this yard";
-  for (const layout of LAYOUTS) {
-    await page.evaluate((value) => {
-      document.documentElement.dataset["chatLayout"] = value;
-    }, layout);
-    const close = page.locator(".chat-box--open .chat-box__close").first();
-    if (await close.isVisible().catch(() => false)) await close.click();
-    await page.keyboard.press("Escape").catch(() => undefined);
-    await tab.click();
+  const close = page.locator(".chat-box--open .chat-box__close").first();
+  if (await close.isVisible().catch(() => false)) await close.click();
+  await page.keyboard.press("Escape").catch(() => undefined);
+  await tab.click();
+  await page.waitForTimeout(400);
+  await settled(page);
+  const where = `World chat on ${profile.label} (${profile.width}x${profile.height})`;
+  const alone = await page.evaluate(measure, { tolerance: TOLERANCE, minLines: MIN_LINES_PX, withList: false });
+  expect.soft(alone.problems, `${where}: ${alone.notes.join("; ")}`).toEqual([]);
+  // A full sheet (a phone on its side) stands over the dock: the yards
+  // list is opened with the chat folded, as a player would.
+  if (await page.locator('.chat-box--open[data-sheet="full"]').isVisible().catch(() => false)) {
+    await close.click();
+    await page.waitForTimeout(300);
+  }
+  const capsule = page.locator(".yard-switcher__button").first();
+  if (await capsule.isVisible().catch(() => false)) {
+    await capsule.click();
     await page.waitForTimeout(400);
     await settled(page);
-    const where = `World chat layout ${layout.toUpperCase()} on ${profile.label} (${profile.width}x${profile.height})`;
-    const alone = await page.evaluate(measure, { tolerance: TOLERANCE, minLines: MIN_LINES_PX, withList: false });
-    expect.soft(alone.problems, `${where}: ${alone.notes.join("; ")}`).toEqual([]);
-    // A full sheet (a phone on its side) stands over the dock: the yards
-    // list is opened with the chat folded, as a player would.
-    if (await page.locator('.chat-box--open[data-sheet="full"]').isVisible().catch(() => false)) {
-      await close.click();
-      await page.waitForTimeout(300);
-    }
-    const capsule = page.locator(".yard-switcher__button").first();
-    if (await capsule.isVisible().catch(() => false)) {
-      await capsule.click();
-      await page.waitForTimeout(400);
-      await settled(page);
-      const both = await page.evaluate(measure, { tolerance: TOLERANCE, minLines: MIN_LINES_PX, withList: true });
-      expect.soft(both.problems, `${where}, yards list open: ${both.notes.join("; ")}`).toEqual([]);
-    }
-    await page.keyboard.press("Escape").catch(() => undefined);
-    if (await close.isVisible().catch(() => false)) await close.click();
+    const both = await page.evaluate(measure, { tolerance: TOLERANCE, minLines: MIN_LINES_PX, withList: true });
+    expect.soft(both.problems, `${where}, yards list open: ${both.notes.join("; ")}`).toEqual([]);
   }
+  await page.keyboard.press("Escape").catch(() => undefined);
+  if (await close.isVisible().catch(() => false)) await close.click();
   return null;
 };

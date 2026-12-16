@@ -17,9 +17,9 @@
  * chat's own, from astra's design round (16 Dec 2026): light words and gold
  * names on steel, dark words and brown names on parchment.
  *
- * Where it sits is at the end of the file: on an iPad or a PC one of the
- * three directions of chatLayout.ts (`data-chat-layout` on <html>), on a
- * phone a bottom sheet.
+ * Where it sits is at the end of the file: on an iPad or a PC the owner's
+ * pick of three directions (16 Dec 2026, "A": the yards capsule at the top
+ * left, the chat owning the bottom left), on a phone a bottom sheet.
  */
 
 /* ── Inks ───────────────────────────────────────────────────────────── */
@@ -874,14 +874,6 @@
   }
 }
 
-/* C on a computer: a building's panel docks on the right, where the open
-   chat stands; the chat waits behind it until the panel shuts. */
-@media (min-width: 621px) and (min-height: 501px) {
-  :root[data-chat-layout="c"] .overlay__layer:has(> .map-dock--right > *) > section.chat-box.chat-box--ticker.chat-box--open {
-    display: none;
-  }
-}
-
 /* ── Where it sits ─────────────────────────────────────────────────── */
 
 /* The dock's measures (dock-art.css) the chat keeps clear of, from the
@@ -924,7 +916,7 @@
   }
 }
 
-/* ── iPad and PC (all three directions) ────────────────────────────── */
+/* ── iPad and PC ───────────────────────────────────────────────────── */
 
 @media (min-width: 621px) and (min-height: 501px) {
   /* Folded: beside Friends in the bottom row, up to Collect all (then More
@@ -962,7 +954,7 @@
 
   /* While the chat is open on the left the notices (top centre) keep to the
      yard right of it, so a standing one (Repair all) never sits on its sign. */
-  :root:is([data-chat-layout="a"], [data-chat-layout="b"]) .overlay__layer:has(> .chat-box--ticker.chat-box--open) > .yard-notices {
+  :root .overlay__layer:has(> .chat-box--ticker.chat-box--open) > .yard-notices {
     --tk-dock-right: calc(var(--tk-edge) + var(--tk-open-width, 440px) + var(--space-3));
     width: min(460px, calc(100% - var(--tk-dock-right) - 96px));
     left: max(50%, calc(var(--tk-dock-right) + min(460px, calc(100% - var(--tk-dock-right) - 96px)) / 2));
@@ -1006,33 +998,27 @@
   }
 }
 
-@keyframes tk-drawer {
-  from {
-    transform: translateX(-100%);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   :root section.chat-box.chat-box--ticker.chat-box--open {
     animation: none;
   }
 }
 
-/* ── A: the yards capsule at the top left; the chat owns the bottom left ── */
+/* ── iPad and PC: the yards capsule at the top left; the chat owns the bottom left ── */
 
 @media (min-width: 621px) and (min-height: 501px) {
-  :root[data-chat-layout="a"] {
+  :root {
     --tk-open-width: clamp(300px, calc(100vw - 20rem - 3 * var(--tk-edge)), 480px);
   }
 
   /* The capsule under the row of round buttons, its list opening downward. */
-  :root[data-chat-layout="a"] .yard-dock .yard-switcher {
+  :root .yard-dock .yard-switcher {
     position: fixed;
     top: var(--corner-list-top);
     left: calc(var(--corner-row-left) + env(safe-area-inset-left, 0px));
   }
 
-  :root[data-chat-layout="a"] .yard-dock .yard-switcher__list {
+  :root .yard-dock .yard-switcher__list {
     top: calc(100% + var(--space-2));
     bottom: auto;
     max-height: min(60vh, 34rem, calc(100vh - var(--corner-list-top) - var(--tk-capsule-height) - var(--tk-left-top)));
@@ -1040,23 +1026,23 @@
   }
 
   /* Its caret points the way the list opens: down, and up while open. */
-  :root[data-chat-layout="a"] .yard-dock .yard-switcher__caret {
+  :root .yard-dock .yard-switcher__caret {
     top: auto;
     bottom: 3px;
     transform: rotate(225deg);
   }
 
-  :root[data-chat-layout="a"] .yard-dock .yard-switcher__button[aria-expanded="true"] .yard-switcher__caret {
+  :root .yard-dock .yard-switcher__button[aria-expanded="true"] .yard-switcher__caret {
     transform: rotate(45deg);
   }
 
-  :root[data-chat-layout="a"] .yard-dock .yard-switcher__flash {
+  :root .yard-dock .yard-switcher__flash {
     top: calc(100% + var(--space-2));
     bottom: auto;
   }
 
   /* With the chat open the list opens in the column beside it. */
-  :root[data-chat-layout="a"] .overlay__layer:has(> .chat-box--ticker.chat-box--open) > .yard-dock .yard-switcher__list {
+  :root .overlay__layer:has(> .chat-box--ticker.chat-box--open) > .yard-dock .yard-switcher__list {
     /* Its top level with the chat's frame (astra), a gap beside it. */
     top: calc(100% + var(--tk-gap) + var(--tk-sign-room));
     left: calc(var(--tk-open-width) + var(--tk-gap));
@@ -1064,7 +1050,7 @@
   }
 
   /* Folded, the ticker takes the capsule's place over Map and Friends. */
-  :root[data-chat-layout="a"] .overlay__layer:has(> .yard-dock .yard-switcher:not([hidden])) > section.chat-box.chat-box--ticker:not(.chat-box--open) {
+  :root .overlay__layer:has(> .yard-dock .yard-switcher:not([hidden])) > section.chat-box.chat-box--ticker:not(.chat-box--open) {
     bottom: calc(var(--tk-capsule-bottom) + env(safe-area-inset-bottom, 0px));
     left: calc(var(--dock-edge) + env(safe-area-inset-left, 0px));
     width: min(440px, calc(100% - 2 * var(--dock-edge) - var(--dock-disc-big) - 2 * var(--dock-collect-ring) - var(--space-4)));
@@ -1072,7 +1058,7 @@
   }
 
   /* Open, it grows straight up out of the ticker, up to the capsule. */
-  :root[data-chat-layout="a"] section.chat-box.chat-box--ticker.chat-box--open {
+  :root section.chat-box.chat-box--ticker.chat-box--open {
     top: max(
       calc(var(--corner-list-top) + var(--tk-sign-room)),
       calc(100% - var(--tk-left-top) - var(--tk-gap) - 660px)
@@ -1083,89 +1069,12 @@
     transform-origin: bottom left;
   }
 
-  :root[data-chat-layout="a"] .overlay__layer:has(> .yard-dock .yard-switcher:not([hidden])) > section.chat-box.chat-box--ticker.chat-box--open {
+  :root .overlay__layer:has(> .yard-dock .yard-switcher:not([hidden])) > section.chat-box.chat-box--ticker.chat-box--open {
     top: max(
       calc(var(--corner-list-top) + var(--tk-capsule-height) + var(--tk-gap) + var(--tk-sign-room)),
       calc(100% - var(--tk-capsule-bottom) - 660px)
     );
     bottom: calc(var(--tk-capsule-bottom) + env(safe-area-inset-bottom, 0px));
-  }
-}
-
-/* ── B: a tall drawer against the left edge ─────────────────────────── */
-
-@media (min-width: 621px) and (min-height: 501px) {
-  :root[data-chat-layout="b"] {
-    --tk-open-width: clamp(300px, calc(100vw - 20rem - 3 * var(--tk-edge)), 440px);
-  }
-
-  /* Where the screen is narrow it stops over the capsule (or Home), and the
-     yards list opens in the column beside it. */
-  :root[data-chat-layout="b"] section.chat-box.chat-box--ticker.chat-box--open {
-    top: calc(var(--corner-list-top) + var(--tk-sign-room));
-    bottom: calc(var(--tk-left-top) + var(--tk-gap) + env(safe-area-inset-bottom, 0px));
-    left: env(safe-area-inset-left, 0px);
-    width: var(--tk-open-width);
-    animation-name: tk-drawer;
-  }
-
-  :root[data-chat-layout="b"] .overlay__layer:has(> .chat-box--ticker.chat-box--open) > .yard-dock .yard-switcher__list {
-    /* Its foot over the right-hand buttons where they stand taller than the capsule. */
-    bottom: calc(
-      100% + var(--space-2) +
-        max(0px, var(--tk-right-top) + var(--tk-gap) - var(--tk-capsule-bottom) - var(--tk-capsule-height))
-    );
-    left: calc(var(--tk-open-width) + var(--tk-gap) - var(--dock-edge));
-    width: min(20rem, calc(100vw - var(--tk-open-width) - var(--tk-gap) - 2 * var(--tk-edge)));
-  }
-}
-
-/* Wide enough: the drawer runs to the bottom edge, and Map, Friends and the
-   capsule (Home and Prev and Next on a visit) step right beside it. */
-@media (min-width: 1100px) and (min-height: 501px) {
-  :root[data-chat-layout="b"] {
-    --tk-open-width: clamp(360px, calc(100vw - 720px), 460px);
-    --tk-drawer-shift: calc(var(--tk-open-width) + var(--tk-gap) - var(--dock-edge));
-  }
-
-  :root[data-chat-layout="b"] section.chat-box.chat-box--ticker.chat-box--open {
-    bottom: env(safe-area-inset-bottom, 0px);
-  }
-
-  :root[data-chat-layout="b"] .overlay__layer:has(> .chat-box--ticker.chat-box--open) > .yard-dock .yard-switcher__list {
-    bottom: calc(100% + var(--space-2));
-    left: 0;
-    width: min(20rem, calc(100vw - 2 * var(--tk-edge)));
-  }
-
-  :root[data-chat-layout="b"] .overlay__layer > .yard-dock > .yard-dock__left,
-  :root[data-chat-layout="b"] .overlay__layer > :is(.friends-button, .friend-hop) {
-    transition: transform 0.2s var(--easing, ease-out);
-  }
-
-  :root[data-chat-layout="b"] .overlay__layer:has(> .chat-box--ticker.chat-box--open) > .yard-dock > .yard-dock__left,
-  :root[data-chat-layout="b"] .overlay__layer:has(> .chat-box--ticker.chat-box--open) > :is(.friends-button, .friend-hop) {
-    transform: translateX(var(--tk-drawer-shift));
-  }
-}
-
-/* ── C: the open chat in the bottom-right corner ────────────────────── */
-
-@media (min-width: 621px) and (min-height: 501px) {
-  :root[data-chat-layout="c"] {
-    --tk-open-width: clamp(300px, calc(100vw - 20rem - 4 * var(--tk-edge)), 460px);
-  }
-
-  :root[data-chat-layout="c"] section.chat-box.chat-box--ticker.chat-box--open {
-    top: max(
-      calc(var(--tk-board-bottom) + var(--tk-gap) + var(--tk-sign-room)),
-      calc(100% - var(--tk-right-top) - var(--tk-gap) - 620px)
-    );
-    right: calc(var(--tk-edge) + env(safe-area-inset-right, 0px));
-    bottom: calc(var(--tk-right-top) + var(--tk-gap) + env(safe-area-inset-bottom, 0px));
-    left: auto;
-    width: var(--tk-open-width);
-    transform-origin: bottom right;
   }
 }
 

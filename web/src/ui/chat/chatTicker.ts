@@ -13,10 +13,12 @@
  * lines with the speaker's picture and level, @names picked out, and the
  * input with the Send plate. There is no full-screen mode any more.
  *
- * Where it sits (chat-ticker.css, chatLayout.ts): on an iPad or a PC, one of
- * three directions the owner is comparing; on a phone, either way up, a
- * bottom sheet: folded the ticker just above the dock, open half way up
- * (clear of the dock) or to the whole screen, dragged by its head.
+ * Where it sits (chat-ticker.css): on an iPad or a PC (owner's pick, layout
+ * A of three, 16 Dec 2026), the yard switcher's capsule moves to the top
+ * left, the ticker takes its place over Map and Friends and the open chat
+ * grows up out of it, the yards list opening beside it. On a phone, either
+ * way up, a bottom sheet: folded the ticker just above the dock, open half
+ * way up (clear of the dock) or to the whole screen, dragged by its head.
  *
  * TO GO BACK to the old World chat box: set {@link CHAT_TICKER} to false.
  * Every Ticker Dock rule is under `.chat-box--ticker`, which the box then
