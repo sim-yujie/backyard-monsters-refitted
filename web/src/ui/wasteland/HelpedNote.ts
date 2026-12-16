@@ -2,14 +2,29 @@ import { Popup } from "@/ui/Popup";
 import { badgeUrl } from "./WastelandRoomHud";
 import "@/ui/styles/wasteland-room.css";
 
+/** The note's words: the caller's "who helped", or the helper's thank-you (patch 11.10). */
+const WORDS = {
+  helped: { title: "Friends helped", lead: "Your friends answered your call for help:" },
+  thanks: { title: "Thanks for helping", lead: "Thank you for answering the call for help:" },
+} as const;
+
+export type HelpedNoteKind = keyof typeof WORDS;
+
 /**
  * The "who helped" note (patch 11.9, owner 16 Dec 2026): pops once when the
- * caller opens the Wasteland after a friend's new paid help, one line a help
+ * caller opens the Wasteland after a friend's new help, one line a help
  * (`game/wasteland/helped.ts` `helpedNoteLines`), and OK. The Call for help
- * horn beside them, as the yard's badge shows a call.
+ * horn beside them, as the yard's badge shows a call. `kind` "thanks" (patch
+ * 11.10): the same note thanking the helper (`thanksNoteLines`).
  */
-export const helpedNote = (host: HTMLElement, lines: readonly string[], onClose: () => void = () => {}): Popup => {
-  const popup = new Popup({ title: "Friends helped", className: "wl-helped-note", onClose });
+export const helpedNote = (
+  host: HTMLElement,
+  lines: readonly string[],
+  onClose: () => void = () => {},
+  kind: HelpedNoteKind = "helped"
+): Popup => {
+  const words = WORDS[kind];
+  const popup = new Popup({ title: words.title, className: `wl-helped-note wl-helped-note--${kind}`, onClose });
   const head = document.createElement("div");
   head.className = "wl-helped-note__head";
   const horn = document.createElement("img");
@@ -19,7 +34,7 @@ export const helpedNote = (host: HTMLElement, lines: readonly string[], onClose:
   horn.draggable = false;
   const lead = document.createElement("p");
   lead.className = "wl-helped-note__lead";
-  lead.textContent = "Your friends answered your call for help:";
+  lead.textContent = words.lead;
   head.append(horn, lead);
 
   const list = document.createElement("ul");
