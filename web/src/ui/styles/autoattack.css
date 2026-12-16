@@ -788,3 +788,39 @@
   border-color: rgb(224 82 82 / 55%);
   background: repeating-linear-gradient(135deg, rgb(224 82 82 / 22%) 0 4px, transparent 4px 8px), #3a2616;
 }
+
+/* One line over the plates (a phone on its side, `BaseWindow`): label, bar, count, when the next is back. */
+.auto-attack-meter--row {
+  position: relative;
+  z-index: 1;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 var(--space-4) var(--space-1);
+  padding: 3px 10px;
+}
+
+.auto-attack-meter--row .auto-attack-meter__head {
+  display: contents;
+}
+
+.auto-attack-meter--row .auto-attack-meter__label {
+  flex: none;
+  white-space: nowrap;
+}
+
+.auto-attack-meter--row .auto-attack-meter__bar {
+  flex: 1 1 auto;
+  order: 1;
+  min-width: 60px;
+}
+
+.auto-attack-meter--row .auto-attack-meter__count {
+  order: 2;
+}
+
+.auto-attack-meter--row .auto-attack-meter__next {
+  flex: none;
+  order: 3;
+  white-space: nowrap;
+}

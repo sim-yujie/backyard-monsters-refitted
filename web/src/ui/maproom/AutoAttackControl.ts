@@ -123,7 +123,11 @@ export class AutoAttackControl implements CellPanelAction {
   readonly detail: HTMLElement;
   /** "Damaged" for a camp scratched below 1%, where the panel's damage chip goes. */
   readonly damageChip: HTMLElement;
-  /** "Repeats left 73 / 100", a smooth bar, "Next one back in 2h 10m": shown with a plan, above the button. */
+  /**
+   * "Repeats left 73 / 100", a smooth bar, "Next one back in 2h 10m": shown
+   * with a plan. Not part of {@link detail}: the window places it, right above
+   * the button (`BaseWindow`).
+   */
   readonly meter: HTMLElement;
 
   private readonly options: AutoAttackControlOptions;
@@ -178,8 +182,7 @@ export class AutoAttackControl implements CellPanelAction {
     this.missing.className = "auto-attack-action__missing";
     this.detail = document.createElement("div");
     this.detail.className = "auto-attack-action";
-    // The meter leads the detail; a window with its own place for it moves it there (`BaseWindow`).
-    this.detail.append(this.meter, this.line, this.missing);
+    this.detail.append(this.line, this.missing);
 
     this.damageChip = el("span", "mr2-chip mr2-chip--danger auto-attack-scratch");
     this.damageChip.title = SCRATCH_CHIP_TITLE;
