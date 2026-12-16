@@ -561,12 +561,15 @@ export class ChatBox {
     this.stopKeyboard?.();
     this.stopKeyboard = null;
     this.element.style.removeProperty("--chat-kb");
+    this.element.classList.remove("chat-box--typing");
     const viewport = typeof window !== "undefined" ? window.visualViewport : null;
     if (!on || !viewport) return;
     const update = (): void => {
       const covered = Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop));
-      if (covered > KEYBOARD_MIN) this.element.style.setProperty("--chat-kb", `${covered}px`);
+      const typing = covered > KEYBOARD_MIN;
+      if (typing) this.element.style.setProperty("--chat-kb", `${covered}px`);
       else this.element.style.removeProperty("--chat-kb");
+      this.element.classList.toggle("chat-box--typing", typing);
     };
     viewport.addEventListener("resize", update);
     viewport.addEventListener("scroll", update);
@@ -642,7 +645,17 @@ export class ChatBox {
             button.setAttribute("role", "tab");
             button.dataset["room"] = room.channel;
             if (room.kind === "country" && room.country) {
-              button.replaceChildren(...countryLabelNodes(room.country));
+              // The name in a span of its own: a narrow Ticker Dock shows the flag alone.
+              button.classList.add("chat-box__room--country");
+              button.replaceChildren(
+                ...countryLabelNodes(room.country).map((node) => {
+                  if (!(node instanceof Text)) return node;
+                  const name = document.createElement("span");
+                  name.className = "chat-box__room-name";
+                  name.append(node);
+                  return name;
+                }),
+              );
               button.title = countryName(room.country);
             } else if (room.kind === "alliance") {
               button.classList.add("chat-box__room--alliance");

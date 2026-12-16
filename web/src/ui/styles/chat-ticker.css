@@ -74,9 +74,6 @@
   --tk-body: "Nunito", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --tk-body-weight: 600;
 
-  /* The window's sign and close disc stand this far above its frame. */
-  --tk-sign-room: 24px;
-
   /* The old box's inks, for its rules still in play (the player's strip). */
   --chat-text: var(--tk-text);
   --chat-name: var(--tk-name);
@@ -131,7 +128,6 @@
   --tk-unread-ring: #f0c97a;
   --tk-grip: rgb(92 52 20 / 60%);
   --tk-scroll: rgb(120 80 30 / 40%);
-  --tk-sign-room: 26px;
 }
 
 /* ── The box ───────────────────────────────────────────────────────── */
@@ -494,6 +490,18 @@
   background: var(--tk-other-unread);
 }
 
+/* A narrow chat (an upright iPad's C, a phone): the country tab is its flag
+   alone (its name is the tab's tooltip), so Global and Alliance keep theirs. */
+:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__rooms {
+  container-type: inline-size;
+}
+
+@container (max-width: 330px) {
+  :root section.chat-box.chat-box--ticker .chat-box__room--country .chat-box__room-name {
+    display: none;
+  }
+}
+
 /* Global's manners line: one row, the rest in its tooltip. */
 :root section.chat-box.chat-box--ticker .chat-box__rule {
   flex: none;
@@ -503,8 +511,8 @@
   background: var(--tk-well);
   color: var(--tk-helper);
   font-family: var(--tk-body);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 17px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -797,11 +805,15 @@
    input's words are 16px so the phone does not zoom in on them. */
 @media (pointer: coarse) {
   :root section.chat-box.chat-box--ticker .chat-box__room {
-    min-height: 40px;
+    min-height: 44px;
   }
 
   :root[data-skin] section.chat-box.chat-box--ticker .chat-box__room--on {
-    min-height: 44px;
+    min-height: 46px;
+  }
+
+  :root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__rooms {
+    gap: 6px;
   }
 
   :root section.chat-box.chat-box--ticker .chat-box__input {
@@ -843,6 +855,8 @@
    them, and the top of the right-hand buttons (Collect all ends the bottom
    row on a short screen and stands over Build on a tall one). */
 :root {
+  /* The open chat's sign and close disc stand this far above its frame. */
+  --tk-sign-room: 24px;
   --tk-dock-row: calc(var(--dock-edge) + (var(--dock-disc-big) + var(--dock-disc)) / 2);
   --tk-capsule-bottom: calc(var(--tk-dock-row) + var(--dock-gap));
   --tk-capsule-height: 52px;
@@ -857,6 +871,10 @@
 
 :root:has(.yard-dock__left > .yard-dock__button--home) {
   --tk-left-top: calc(var(--tk-capsule-bottom) + var(--dock-disc));
+}
+
+:root[data-skin="flash"] {
+  --tk-sign-room: 26px;
 }
 
 @media (min-width: 620.02px) and (min-height: 780.02px) {
@@ -938,6 +956,18 @@
   from {
     opacity: 0;
     transform: translateY(12px);
+  }
+}
+
+@keyframes tk-grip-nudge {
+  50% {
+    transform: translate(-50%, -6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root section.chat-box.chat-box--ticker .chat-box__grip {
+    animation: none;
   }
 }
 
@@ -1203,7 +1233,7 @@
   /* The whole screen: the game behind it dims, so the sheet reads as on top. */
   :root section.chat-box.chat-box--ticker.chat-box--open[data-sheet="full"] {
     z-index: calc(var(--z-hud, 10) + 3);
-    box-shadow: 0 0 0 100vmax rgb(8 10 14 / 55%);
+    box-shadow: 0 0 0 100vmax rgb(8 10 14 / 82%);
   }
 
   /* Three room tabs share a phone's width: the tabs' painted ends narrower. */
@@ -1214,6 +1244,16 @@
   :root section.chat-box.chat-box--ticker .chat-box__room {
     padding-inline: 2px;
     font-size: 12px;
+  }
+
+  /* Typing (the keyboard up): Global's line steps aside for the lines. */
+  :root section.chat-box.chat-box--ticker.chat-box--typing > .chat-box__rule {
+    display: none;
+  }
+
+  /* The half sheet's grip nudges up twice as it opens: it can be pulled. */
+  :root section.chat-box.chat-box--ticker.chat-box--open[data-sheet="half"] .chat-box__grip {
+    animation: tk-grip-nudge 0.5s ease-in-out 0.35s 2;
   }
 
   /* Dragged: the sheet's top follows the finger. */
@@ -1397,6 +1437,16 @@
 
   :root[data-skin] section.chat-box.chat-box--ticker.chat-box--open {
     --skin-tab-cap: 13px;
+  }
+
+  /* Typing on a phone on its side: the keyboard takes half the screen, so
+     the composer and the gaps are a little smaller and the lines keep room. */
+  :root section.chat-box.chat-box--ticker.chat-box--open.chat-box--typing {
+    gap: 2px;
+  }
+
+  :root section.chat-box.chat-box--ticker.chat-box--typing :is(.chat-box__input, .chat-box__send) {
+    min-height: 40px;
   }
 
   :root section.chat-box.chat-box--ticker .chat-box__room {
