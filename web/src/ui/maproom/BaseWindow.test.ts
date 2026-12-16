@@ -381,6 +381,8 @@ describe("Repeats left in the window (beta 12, spot A)", () => {
     try {
       const { root } = await show(camp(45), { answer: plan({ repeats: capped }) });
       expect(meter(root).classList.contains("auto-attack-meter--row")).toBe(true);
+      // Beside the reasons, in one line over the plates.
+      expect(meter(root).parentElement?.classList.contains("base-window__note-row")).toBe(true);
       expect(meter(root).nextElementSibling?.classList.contains("base-window__foot-note")).toBe(true);
       expect(shownMeter(root)).toBe(true);
       expect(root.querySelector<HTMLElement>(".base-window__foot-note")?.textContent ?? "").not.toContain("Repeats used");

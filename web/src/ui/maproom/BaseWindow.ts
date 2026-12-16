@@ -172,6 +172,8 @@ export class BaseWindow {
   private takeoverGreyed = false;
 
   private readonly options: BaseWindowOptions;
+  /** Over the plates on a phone on its side: Repeats left beside the reasons (empty elsewhere). */
+  private readonly noteRow: HTMLElement;
   /** The plan's column, where Repeats left sits (but on a phone on its side). */
   private readonly side: HTMLElement;
   /** A phone on its side (the layout whose columns scroll), or null without matchMedia. */
@@ -247,7 +249,9 @@ export class BaseWindow {
     this.footNote = make("p", "base-window__foot-note");
     this.footNote.setAttribute("role", "status");
     foot.append(this.mainRow, this.secondRow);
-    this.popup.element.append(this.footNote, foot);
+    // A phone on its side: Repeats left and the reasons share one line over the plates.
+    this.noteRow = make("div", "base-window__note-row");
+    this.popup.element.append(this.footNote, this.noteRow, foot);
     // Repeats left (owner, beta 12, spot A): last in the plan's column, right
     // above the Repeat attack plate; on a phone on its side, where the column
     // scrolls, one line over the plates so it never scrolls out of sight.
@@ -368,15 +372,19 @@ export class BaseWindow {
     this.relayout();
   };
 
-  /** Repeats left in the plan's column, or over the plates on a phone on its side. */
+  /** Repeats left in the plan's column, or over the plates (beside the reasons) on a phone on its side. */
   private readonly placeMeter = (): void => {
     const meter = this.repeat?.meter;
     if (!meter) return;
     const row = this.sideways?.matches ?? false;
     meter.classList.toggle("auto-attack-meter--row", row);
+    // One line, so the plan's column (which scrolls there) loses no more height than the reasons took.
     if (row) {
-      if (meter.nextElementSibling !== this.footNote) this.footNote.before(meter);
-    } else if (meter.parentElement !== this.side) this.side.append(meter);
+      if (meter.parentElement !== this.noteRow) this.noteRow.append(meter, this.footNote);
+    } else {
+      if (this.footNote.parentElement === this.noteRow) this.noteRow.before(this.footNote);
+      if (meter.parentElement !== this.side) this.side.append(meter);
+    }
   };
 
   /** After the panel drew: its parts into this window's places. */
