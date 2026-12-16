@@ -1,0 +1,45 @@
+import { Popup } from "@/ui/Popup";
+import { badgeUrl } from "./WastelandRoomHud";
+import "@/ui/styles/wasteland-room.css";
+
+/**
+ * The "who helped" note (patch 11.9, owner 16 Dec 2026): pops once when the
+ * caller opens the Wasteland after a friend's new paid help, one line a help
+ * (`game/wasteland/helped.ts` `helpedNoteLines`), and OK. The Call for help
+ * horn beside them, as the yard's badge shows a call.
+ */
+export const helpedNote = (host: HTMLElement, lines: readonly string[], onClose: () => void = () => {}): Popup => {
+  const popup = new Popup({ title: "Friends helped", className: "wl-helped-note", onClose });
+  const head = document.createElement("div");
+  head.className = "wl-helped-note__head";
+  const horn = document.createElement("img");
+  horn.className = "wl-helped-note__badge";
+  horn.src = badgeUrl("call");
+  horn.alt = "";
+  horn.draggable = false;
+  const lead = document.createElement("p");
+  lead.className = "wl-helped-note__lead";
+  lead.textContent = "Your friends answered your call for help:";
+  head.append(horn, lead);
+
+  const list = document.createElement("ul");
+  list.className = "wl-helped-note__list";
+  for (const line of lines) {
+    const item = document.createElement("li");
+    item.className = "wl-helped-note__line";
+    item.textContent = line;
+    list.append(item);
+  }
+
+  const actions = document.createElement("div");
+  actions.className = "wl-helped-note__actions";
+  const ok = document.createElement("button");
+  ok.type = "button";
+  ok.className = "btn btn--primary wl-helped-note__ok";
+  ok.textContent = "OK";
+  ok.addEventListener("click", () => popup.close());
+  actions.append(ok);
+
+  popup.setContent(head, list, actions);
+  return popup.mount(host);
+};

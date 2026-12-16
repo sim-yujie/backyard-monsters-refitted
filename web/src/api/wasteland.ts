@@ -6,6 +6,7 @@ import type { ApiEnvelope, BaseLoadResponse, YardResponse } from "./types";
  *
  *   GET  /api/:apiVersion/bm/wasteland/state[?owner=]   the map: own, or a friend's who called for help
  *   POST /api/:apiVersion/bm/wasteland/help  baseid     Call for help on one open yard; null ends it
+ *   POST /api/:apiVersion/bm/wasteland/helped/seen upTo  the "who helped" note shown (patch 11.9)
  *   POST /api/:apiVersion/bm/yard/wasteland/krampus/claim  the Ice Throne's Krampus (a yard action)
  *   POST /api/:apiVersion/bm/wasteland/dev/attack       DEV only: a stand-in attack until the fight's route exists
  *
@@ -50,6 +51,22 @@ export interface WastelandFriendCall {
   readonly at: number;
 }
 
+/**
+ * A friend's paid help on the player's own map (patch 11.9, owner 16 Dec
+ * 2026): their name and the damage their attack added. Only helps that paid
+ * Shiny, and only those saved with their damage.
+ */
+export interface WastelandHelp {
+  readonly username: string;
+  readonly baseid: string;
+  /** Points of damage the friend's attack added itself. */
+  readonly damage: number;
+  /** Unix seconds it landed. */
+  readonly at: number;
+  /** The "who helped" note has shown it (on any device). */
+  readonly seen: boolean;
+}
+
 export interface WastelandState extends ApiEnvelope {
   readonly on: boolean;
   readonly riftOpen: boolean;
@@ -64,6 +81,8 @@ export interface WastelandState extends ApiEnvelope {
   /** Whose map: null for the player's own. */
   readonly owner: { readonly userid: number; readonly username: string } | null;
   readonly friendCalls: readonly WastelandFriendCall[];
+  /** Who helped on the own map, newest first (patch 11.9); absent from a server before it. */
+  readonly helped?: readonly WastelandHelp[];
   readonly throne: { readonly cleared: boolean; readonly claimed: boolean; readonly claimable: boolean };
   /** Shiny a friend earns for helping on a called yard: `helperMinDamage` points of damage of their own, or the clear. */
   readonly helperShiny: number;
@@ -82,6 +101,10 @@ export const wastelandState = (owner?: number): Promise<WastelandState> =>
 /** Call for help on `baseid` (an open yard of the player's map); null ends the call. */
 export const callForHelp = (baseid: string | null): Promise<ApiEnvelope & { readonly call: WastelandState["call"] }> =>
   postJson(`${PATH}/help`, { baseid });
+
+/** The "who helped" note has shown the paid helps up to `upTo` (unix seconds): it does not come back on any device. */
+export const markHelpedSeen = (upTo: number): Promise<ApiEnvelope & { readonly marked: number }> =>
+  postJson(`${PATH}/helped/seen`, { upTo });
 
 /** What the claim reports: whether Krampus joined, and where (the cage, or frozen in the Chamber). */
 export interface KrampusClaimReport {

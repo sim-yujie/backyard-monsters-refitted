@@ -28,6 +28,7 @@ import { frostWindowAt } from "../raids/frostRaid.js";
 import {
   HELPER_MAX_DAMAGE,
   WASTELAND_REFUSAL_WORDS,
+  helperAddedDamage,
   helperShinyFor,
   wastelandAfter,
   wastelandInRun,
@@ -294,13 +295,10 @@ export const landWastelandYard = async (
   if (help && damageBefore !== null) {
     const numbers = frostRunOf(runStart) ?? DEFAULT_NUMBERS;
     const facts = await helperPaidFacts(em, attackerId, ownerId, runStart, baseid, now, dayOf(frostRunOf(runStart)));
-    const shiny = helperShinyFor(numbers, {
-      isHelp: true,
-      damageBefore,
-      damageAfter: Math.max(0, Math.min(100, args.damage)),
-      ...facts,
-    });
-    if (shiny > 0 && (await recordHelp(em, attackerId, ownerId, runStart, baseid, shiny, now))) {
+    const attack = { damageBefore, damageAfter: Math.max(0, Math.min(100, args.damage)) };
+    const shiny = helperShinyFor(numbers, { isHelp: true, ...attack, ...facts });
+    // The points the helper added are kept with the help: the caller is shown them by the helper's name (patch 11.9).
+    if (shiny > 0 && (await recordHelp(em, attackerId, ownerId, runStart, baseid, shiny, now, helperAddedDamage(attack)))) {
       await addShinyToMainYard(em, attackerId, shiny);
       helperShiny = shiny;
     }

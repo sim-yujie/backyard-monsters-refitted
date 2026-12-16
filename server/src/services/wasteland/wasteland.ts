@@ -296,6 +296,15 @@ export interface HelperAttack {
 }
 
 /**
+ * The points of damage a helper's attack added itself: the fight's damage at
+ * its end less what earlier attacks left, whole points, 0-100. What
+ * {@link helperShinyFor} weighs, and what the caller is shown beside the
+ * helper's name (owner, 16 Dec 2026: "Helped by Shiro (+34%)").
+ */
+export const helperAddedDamage = (help: Pick<HelperAttack, "damageBefore" | "damageAfter">): number =>
+  Math.max(0, Math.min(100, Math.floor(help.damageAfter) - Math.floor(help.damageBefore)));
+
+/**
  * The Shiny a helper earns for this attack (owner, 12 Dec 2026: "helpers earn
  * shiny if they deal at least 20% damage [...] Each yard pays a given helper
  * once. Yes max 25 shiny a day"): the run's `helperShiny` when the attack on

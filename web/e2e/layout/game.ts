@@ -1095,19 +1095,22 @@ export const openWastelandViewBar = async (page: Page, look: "modern" | "classic
   return true;
 };
 
-export const openWastelandRoom = async (page: Page, look: "modern" | "classic"): Promise<boolean> => {
-  const opened = await page.evaluate(async (which) => {
+export const openWastelandRoom = async (page: Page, look: "modern" | "classic", helpedNote = false): Promise<boolean> => {
+  const opened = await page.evaluate(async ([which, note]) => {
     const open = (globalThis as Record<string, unknown>)["__wastelandRoomPreview"];
     if (typeof open !== "function") return false;
-    const shut = await (open as (look: string) => Promise<() => void>)(which);
+    const shut = await (open as (look: string, pick: string | null, helpedNew: boolean) => Promise<() => void>)(which, "307", note);
     (globalThis as Record<string, unknown>)["__repeatSheetClose"] = () => {
+      document.querySelector(".popup-backdrop:has(> .wl-helped-note)")?.remove();
       document.querySelector(".wl-room")?.remove();
       shut();
     };
     return typeof shut === "function";
-  }, look);
+  }, [look, helpedNote] as const);
   if (!opened) return false;
   await page.locator(".overlay__layer .wl-room .wl-room__card .wl-card__go").first().waitFor({ timeout: 20_000 });
+  // The "who helped" note (patch 11.9) pops over the room once its map is read.
+  if (helpedNote) await page.locator(".wl-helped-note .wl-helped-note__ok").first().waitFor({ timeout: 20_000 });
   return true;
 };
 

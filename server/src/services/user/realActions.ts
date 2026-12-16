@@ -344,6 +344,7 @@ export const NOT_REAL_ACTION_ROUTES: readonly string[] = [
   // Marked seen.
   "POST /api/:apiVersion/bm/inferno/korath/seen",
   "POST /api/:apiVersion/bm/raid/frostchain/seen",
+  "POST /api/:apiVersion/bm/wasteland/helped/seen",
   "POST /api/:apiVersion/bm/notifications/read",
   "POST /api/:apiVersion/bm/notifications/readall",
   // Reports.

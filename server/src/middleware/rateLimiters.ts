@@ -871,7 +871,8 @@ export const waveSurrenderLimiter = RateLimit.middleware({
  * Rate limit for `POST /bm/raid/frostchain/seen` (patch 11.1) - 10 a minute
  * per user. The yard sends it once when a Frostmaw scene's watchers fade in,
  * or once on a load that finds this browser saw a scene the server has not
- * heard of.
+ * heard of. Shared with `POST /bm/wasteland/helped/seen` (patch 11.9), sent
+ * once when the Wasteland's "who helped" note shows.
  */
 export const frostSeenLimiter = RateLimit.middleware({
   interval: { min: 1 },
