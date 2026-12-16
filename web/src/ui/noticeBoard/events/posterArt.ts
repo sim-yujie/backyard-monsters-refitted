@@ -35,16 +35,23 @@ export const paintedName = (event: Pick<EventView, "id" | "kind">): string | nul
 };
 
 /**
- * Round-1 concepts of the four unpainted posters (art/nb-posters2, Modern only), for review shots:
- * dev builds only, `localStorage["bymr.posterConcept"] = "1".."4"` shows concept k of each
- * (`public/noticeboard/concepts/poster-<name>-m<k>.webp`). Drop this once the owner has picked.
+ * Concepts of the four unpainted posters (art/nb-posters2, Modern only), for review shots: dev builds
+ * only, `localStorage["bymr.posterConcept"]`:
+ * - "1".."4": round 1, concept k of each poster (`public/noticeboard/concepts/poster-<name>-m<k>.webp`);
+ * - "5", "6": round 2 (likeness redo): Krallen and Weekend take a or b, Monster Madness its one
+ *   poster, Rookie Pass the picked concept 4.
+ * Drop this once the owner has picked.
  */
 const CONCEPT_POSTERS: ReadonlySet<string> = new Set(["krallen", "monster-madness", "weekend", "rookie"]);
+const ROUND2: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  "5": { krallen: "r2a", weekend: "r2a", "monster-madness": "r2", rookie: "m4" },
+  "6": { krallen: "r2b", weekend: "r2b", "monster-madness": "r2", rookie: "m4" },
+};
 const posterConcept = (): string | null => {
   if (!import.meta.env.DEV) return null;
   try {
     const k = localStorage.getItem("bymr.posterConcept");
-    return k && /^[1-4]$/.test(k) ? k : null;
+    return k && /^[1-6]$/.test(k) ? k : null;
   } catch {
     return null;
   }
@@ -53,7 +60,7 @@ const posterConcept = (): string | null => {
 /** A painted poster by name for the look (`weekend`, `rookie`, ...), or null while it is not painted yet. */
 export const paintedArt = (name: string | null, classic: boolean): string | null => {
   const concept = name && CONCEPT_POSTERS.has(name) ? posterConcept() : null;
-  if (concept) return boardArt(`concepts/poster-${name}-m${concept}.webp`);
+  if (concept && name) return boardArt(`concepts/poster-${name}-${ROUND2[concept]?.[name] ?? `m${concept}`}.webp`);
   return name && PAINTED_POSTERS.has(name) ? boardArt(`poster-${name}-${classic ? "classic" : "modern"}.webp`) : null;
 };
 
