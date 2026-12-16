@@ -2362,6 +2362,95 @@ button.hatch-slot:disabled {
   }
 }
 
+/* An upright iPad (768 x 1024, 820 x 1180): the grid stands over the chosen
+   monster, which put the picked card, the count and Add under the fold
+   (owner, 16 Dec 2026). The panel is a bar stuck to the bottom of the
+   scrolling tab, as on a tall phone, in two short rows: the monster and its
+   price, then the steps beside Add. Only on a tall screen: on a short one
+   (iPad Split View 694 x 768, 980 x 551) the bar would cover the monsters,
+   so it scrolls under them as before. The split steps aside so the bar's
+   containing block is the whole scrolling tab. Placed after the
+   `max-height: 960px` rule above and written a step more particular than
+   hcc-levels.css's "stays beside the grid" rule, which would unstick it. The
+   bar reaches down over the box's bottom padding, so no monster shows under it. */
+@media (min-width: 620.02px) and (min-height: 900px) {
+  @container hatch (width < 880px) {
+    .hatch .hatch__split {
+      display: contents;
+    }
+
+    .hatch .hatch__split > .hatch-info {
+      position: sticky;
+      top: auto;
+      bottom: calc(-1 * var(--space-3));
+      z-index: 3;
+      align-self: stretch;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 6px var(--space-4);
+      margin: 0 calc(-1 * var(--hatch-pad)) calc(-1 * var(--space-3));
+      padding: var(--space-2) var(--hatch-pad) var(--space-3);
+      border-width: 1px 0 0;
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      background: var(--colour-surface-base);
+      box-shadow: var(--shadow-float);
+    }
+
+    .hatch .hatch-info .hatch-info__head {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .hatch .hatch-info .hatch-info__blurb,
+    .hatch .hatch-info .hatch-info__stats,
+    .hatch .hatch-info .hatch-add {
+      grid-column: 1 / -1;
+    }
+
+    .hatch .hatch-info .hatch-info__portrait {
+      width: 48px;
+      height: 48px;
+    }
+
+    .hatch .hatch-info .hatch-info__picture {
+      width: 44px;
+      height: 44px;
+    }
+
+    .hatch .hatch-info .hatch-info__name {
+      font-size: var(--text-lg);
+    }
+
+    .hatch .hatch-info .hatch-info__each {
+      grid-column: 2;
+      grid-row: 1;
+      justify-self: end;
+      white-space: nowrap;
+    }
+
+    .hatch .hatch-info .hatch-add {
+      display: grid;
+      grid-template-columns: auto minmax(140px, 1fr);
+      align-items: center;
+      gap: 6px var(--space-3);
+      margin-top: 0;
+    }
+
+    .hatch .hatch-add > * {
+      grid-column: 1 / -1;
+    }
+
+    .hatch .hatch-add > .hatch-add__controls {
+      grid-column: 1;
+    }
+
+    .hatch .hatch-add > .hatch-add__add {
+      grid-column: 2;
+    }
+  }
+}
+
 /* `hidden` wins over the display each block sets above. */
 .hatch [hidden] {
   display: none;

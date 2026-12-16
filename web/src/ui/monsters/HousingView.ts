@@ -1,68 +1,47 @@
 import {
   expansionEndsAt,
   housingBuildings,
-  housingExpansionOf,
   housingSummary,
   type HousedRow,
   type HousingBuildingRow,
 } from "@/game/monsters/housing";
-import {
-  housingBlocks,
-  livingHere,
-  sharedRoom,
-  waitingForRoom,
-  waitingText,
-  type WaitingMonster,
-} from "@/game/monsters/housingPanel";
+import { housingBlocks, livingHere, sharedRoom } from "@/game/monsters/housingPanel";
 import { monsterRealmOf, monsterWords, type MonsterWords } from "@/game/monsters/realm";
-import { actionKey, type YardUiBinding } from "@/game/yard/YardStore";
+import type { YardUiBinding } from "@/game/yard/YardStore";
 import { formatAmount, formatCountdown } from "@/ui/format";
 import { icon } from "@/ui/icons";
-import { resourceAmount } from "@/ui/resourceIcon";
 import "@/ui/styles/housing.css";
-import { ShinyButton } from "@/ui/yard/ShinyButton";
 import { monsterPicture } from "./LockerTab";
 import { MonstersTabId } from "./monstersTab";
-import { refusalText } from "@/ui/dom";
 
 /**
  * What lives in the yard's Housing, drawn as the approved Housing panel
  * (#170, mock-up R-Housing): the space as one big figure over a bar split
- * into one block per Housing, a card for the monsters waiting for room
- * (#169) that is gone when none wait, and the army as pictures with counts,
- * biggest space first, ending in a "Hatch more" tile.
+ * into one block per Housing, and the army as pictures with counts, biggest
+ * space first, ending in a "Hatch more" tile. No card for monsters waiting
+ * for room (owner, 16 Dec 2026: no such signal anywhere, as in Flash).
  *
  * Shared by the Housing building's panel (`BuildingPanel`), where the clicked
- * Housing's block is ringed "This one" and the waiting card offers Housing
- * Expansion, and the Monsters screen's Housing tab (`HousingTab`), which has
- * the Juicer and the expansion in sections of their own below it.
+ * Housing's block is ringed "This one", and the Housing window's Housing tab
+ * (`HousingTab`), which has the expansion in a section of its own below it.
  *
  * A block is the way to that Housing in the yard; a picture opens its
  * monster's card on the Unlock tab (the first tab on an outpost, which has
  * none).
  *
- * On the Inferno yard every Housing is a Compound, the juice is Magma and the
- * expansion is the Compound Expansion (`EXHI`, Inferno WP 2.4).
+ * On the Inferno yard every Housing is a Compound and the expansion is the Compound Expansion (`EXHI`, Inferno WP 2.4).
  */
-
-type Status = { readonly tone: "good" | "bad"; readonly content: (Node | string)[] };
 
 export interface HousingViewOptions {
   readonly binding: YardUiBinding;
   /** "Hatch more", and the empty army's way to hatch. */
   readonly onHatch: () => void;
-  /** The waiting card's "Juice some". */
-  readonly onJuice: () => void;
   /**
-   * With it, the view has Housing Expansion: its time left under the bar
-   * while one runs, and its buy in the waiting card, reported here. The
-   * Housing tab leaves it out: it has an expansion section of its own.
+   * True: Housing Expansion's time left shows under the bar while one runs.
+   * The Housing tab leaves it out: it has an expansion section of its own.
    */
-  readonly onStatus?: (status: Status) => void;
+  readonly showExpansion?: boolean;
 }
-
-/** How many of the waiting monsters' pictures the card stacks. */
-const WAITING_PICTURES = 2;
 
 /** "10 free", "1,950 over". */
 export const freeText = (used: number, total: number): string =>
@@ -90,15 +69,12 @@ export class HousingView {
 
   private readonly options: HousingViewOptions;
   private readonly space: HTMLElement;
-  private readonly waiting: HTMLElement;
   private readonly living: HTMLElement;
   /** The Housing the panel is for, ringed "This one"; null in the Monsters screen. */
   private focus: number | null = null;
   /** The running expansion's end as last drawn, so its expiry redraws. */
   private drawnExpansion: number | null = null;
   private expansionClock: HTMLElement | null = null;
-  /** Long-lived, so an armed button survives the redraws. */
-  private buyButton: ShinyButton | null = null;
 
   constructor(options: HousingViewOptions) {
     this.options = options;
@@ -106,13 +82,10 @@ export class HousingView {
     this.element.className = "housing-view";
     this.space = document.createElement("div");
     this.space.className = "housing-space";
-    this.waiting = document.createElement("div");
-    this.waiting.className = "housing-waiting";
-    this.waiting.setAttribute("role", "status");
     this.living = document.createElement("section");
     this.living.className = "housing-living";
     this.living.setAttribute("aria-label", "Living here");
-    this.element.append(this.space, this.waiting, this.living);
+    this.element.append(this.space, this.living);
   }
 
   private get store() {
@@ -124,11 +97,6 @@ export class HousingView {
     return monsterWords(monsterRealmOf(this.store.kind));
   }
 
-  /** The expansion this yard sells: `EXH`, or `EXHI` in the Inferno. */
-  private get offer() {
-    return housingExpansionOf(this.store.save);
-  }
-
   /** The Housing to ring as "This one", or null for none. */
   setFocus(id: number | null): void {
     this.focus = id;
@@ -138,12 +106,9 @@ export class HousingView {
     const save = this.store.save;
     const now = this.store.now();
     const summary = housingSummary(save, now);
-    const waiting = waitingForRoom(save);
     this.drawnExpansion = expansionEndsAt(save, now);
-    this.renderSpace(housingBuildings(save, now), summary.used, summary.total, waiting.length > 0, now);
-    this.renderWaiting(waiting);
+    this.renderSpace(housingBuildings(save, now), summary.used, summary.total, now);
     this.renderLiving(livingHere(save));
-    this.syncPending();
   }
 
   /** Once a second: the expansion's clock, and a redraw when it runs out. */
@@ -157,13 +122,7 @@ export class HousingView {
     if (ends !== null && this.expansionClock) this.expansionClock.textContent = formatCountdown(ends - now);
   }
 
-  syncPending(): void {
-    this.buyButton?.setBusy(this.store.isRunning(actionKey("buy", this.offer.item)));
-  }
-
   destroy(): void {
-    this.buyButton?.destroy();
-    this.buyButton = null;
     this.element.remove();
   }
 
@@ -173,10 +132,9 @@ export class HousingView {
     buildings: readonly HousingBuildingRow[],
     used: number,
     total: number,
-    waiting: boolean,
     now: number,
   ): void {
-    const tight = waiting || used >= total;
+    const tight = used >= total;
     this.space.classList.toggle("housing-space--tight", tight);
 
     const head = document.createElement("div");
@@ -255,7 +213,7 @@ export class HousingView {
     const parts: HTMLElement[] = [head, bar, legend];
     this.expansionClock = null;
     const ends = this.drawnExpansion;
-    if (ends !== null && this.options.onStatus) {
+    if (ends !== null && this.options.showExpansion) {
       const on = document.createElement("p");
       on.className = "housing-space__expansion";
       const clock = document.createElement("strong");
@@ -265,89 +223,6 @@ export class HousingView {
       parts.push(on);
     }
     this.space.replaceChildren(...parts);
-  }
-
-  /* ── Waiting for room ───────────────────────────────────────────────── */
-
-  private renderWaiting(waiting: readonly WaitingMonster[]): void {
-    const words = waitingText(waiting, monsterRealmOf(this.store.kind));
-    this.waiting.hidden = words === null;
-    if (!words) {
-      this.buyButton?.destroy();
-      this.buyButton = null;
-      this.waiting.replaceChildren();
-      return;
-    }
-
-    const top = document.createElement("div");
-    top.className = "housing-waiting__top";
-    const faces = document.createElement("div");
-    faces.className = "housing-waiting__faces";
-    faces.setAttribute("aria-hidden", "true");
-    for (const entry of waiting.slice(0, WAITING_PICTURES)) {
-      const face = document.createElement("span");
-      face.className = "housing-waiting__face";
-      face.append(monsterPicture(entry.monster, "small", "housing-waiting__picture"));
-      faces.append(face);
-    }
-    const text = document.createElement("div");
-    text.className = "housing-waiting__text";
-    const title = document.createElement("span");
-    title.className = "housing-waiting__title";
-    title.append(icon("warning", 16, "housing-waiting__icon"), words.title);
-    const line = document.createElement("span");
-    line.className = "housing-waiting__line";
-    line.textContent = words.text;
-    text.append(title, line);
-    top.append(faces, text);
-
-    const buttons = document.createElement("div");
-    buttons.className = "housing-waiting__buttons";
-    const juice = document.createElement("button");
-    juice.type = "button";
-    juice.className = "btn housing-waiting__juice";
-    juice.append(icon("drop", 16), "Juice some");
-    juice.title = `Turn some of your monsters into ${this.words.goo} to make room`;
-    juice.addEventListener("click", () => this.options.onJuice());
-    buttons.append(juice);
-
-    if (this.options.onStatus && this.drawnExpansion === null) {
-      if (!this.buyButton) {
-        this.buyButton = new ShinyButton({
-          label: "+25% · 24 h",
-          spell: formatAmount,
-          onSpend: () => void this.runBuy(),
-          className: "housing-waiting__expand",
-        });
-        this.buyButton.element.title = `${this.words.expansion}: every ${this.words.housing} houses 25% more for 24 hours`;
-      }
-      this.buyButton.setPrice(this.offer.price);
-      this.buyButton.setBlocked(this.store.credits < this.offer.price ? "Not enough Shiny." : null);
-      buttons.append(this.buyButton.element);
-    } else {
-      this.buyButton?.destroy();
-      this.buyButton = null;
-    }
-    buttons.classList.toggle("housing-waiting__buttons--one", buttons.childElementCount === 1);
-    this.waiting.replaceChildren(top, buttons);
-  }
-
-  private async runBuy(): Promise<void> {
-    const onStatus = this.options.onStatus;
-    const result = await this.store.buy(this.offer.item);
-    if (result.ok) {
-      onStatus?.({
-        tone: "good",
-        content: [
-          `${this.words.expansion} on for 24 hours: `,
-          resourceAmount("shiny", result.report.credits),
-          " spent.",
-        ],
-      });
-    } else {
-      onStatus?.({ tone: "bad", content: [refusalText(result.refusal)] });
-    }
-    this.render();
   }
 
   /* ── Living here ────────────────────────────────────────────────────── */

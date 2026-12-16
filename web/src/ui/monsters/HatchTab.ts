@@ -2633,15 +2633,8 @@ export const lineSentence = (
         tone: "warning",
       };
     }
+    // No "hatched monsters wait for room" line (owner, 16 Dec 2026: no such signal, as in Flash).
     const producing = yard.hatcheries.filter((one) => one.monster && one.stage === 1);
-    const stalled = yard.hatcheries.filter((one) => one.stage === 2);
-    // Waiting monsters first: they are what a player cannot otherwise see (#169).
-    if (stalled.length > 0) {
-      return {
-        title: `${housingNoun(words, true)} is full: ${stalled.length === 1 ? "a hatched monster waits" : `${formatAmount(stalled.length)} hatched monsters wait`} in the ${words.hatcheries} for room.`,
-        tone: "warning",
-      };
-    }
     if (producing.length > 0) return { title: `Hatching ${names(producing.map((one) => one.monster!))}.${tail}`, tone: "plain" };
     if (yard.shared.length > 0) return { title: `Waiting for a free ${words.hatchery}.${tail}`, tone: "plain" };
     return { title: "Nothing is hatching.", tone: "plain" };

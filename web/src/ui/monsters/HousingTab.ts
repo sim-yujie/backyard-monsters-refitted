@@ -15,11 +15,11 @@ import { refusalText } from "@/ui/dom";
  * job (owner, 15 Dec 2026).
  *
  * Top to bottom: what lives in Housing as the Housing panel drew it
- * (`HousingView`, #170): the space over one block per Housing, the monsters
- * waiting for room, and the army as pictures with counts; then Housing
+ * (`HousingView`, #170): the space over one block per Housing and the army
+ * as pictures with counts; then Housing
  * Expansion (`EXH`), a {@link ShinyButton} while none runs, its time left
  * while one does. The Monster Juicer and the Monster Bunkers have windows of
- * their own (`JuiceTab.ts`, `BunkerTab.ts`): "Juice some" opens the Juicer's.
+ * their own (`JuiceTab.ts`, `BunkerTab.ts`).
  *
  * Every figure comes from `game/monsters/housing.ts`, so the tab and the
  * Hatch tab's housing line always agree. The purchase goes through the
@@ -53,7 +53,6 @@ export class HousingTab implements MonstersTab {
     this.view = new HousingView({
       binding: context.binding,
       onHatch: () => context.showTab(MonstersTabId.HATCH),
-      onJuice: () => context.showTab(MonstersTabId.JUICE),
     });
     const words = monsterWords(monsterRealmOf(context.binding.store.kind));
     this.expansion = housingSection("housing-expansion", words.expansion);
@@ -148,7 +147,6 @@ export class HousingTab implements MonstersTab {
   }
 
   private syncPending(): void {
-    this.view.syncPending();
     this.buyButton?.setBusy(this.store.isRunning(actionKey("buy", this.offer.item)));
   }
 

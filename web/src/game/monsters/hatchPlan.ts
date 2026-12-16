@@ -351,14 +351,16 @@ export const readHatchYard = (save: BaseLoadResponse, now: number): HatchYard =>
       ? "building"
       : damaged
         ? "damaged"
-        : !monster
-          ? upgrading
-            ? "upgrading" // empty: the HCC hands it nothing until the upgrade ends
-            : "idle"
-          : stage === 2
-            ? "stalled"
-            : upgrading
-              ? "upgrading"
+        : upgrading
+          ? // Empty, the HCC hands it nothing until the upgrade ends; holding a
+            // monster, finished or not, it keeps it until then (Flash houses a
+            // finished one only once the upgrade is over, BUILDING13.as:313-332).
+            // Not "stalled": housing may have room, it is the upgrade that waits.
+            "upgrading"
+          : !monster
+            ? "idle"
+            : stage === 2
+              ? "stalled"
               : "producing";
     const endsAt = stage === 1 && works ? acceleratedEnd(from, countdown, overdrive) : null;
 

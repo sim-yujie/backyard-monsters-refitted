@@ -805,7 +805,6 @@
   height: 22px;
 }
 
-/* The housing warning: always in the strip while hatched monsters wait; a tap opens the housing box. */
 /* The jump to the Inferno monsters at the end of the grid (13 Dec 2026). */
 .hcc-inferno {
   display: flex;
@@ -821,35 +820,6 @@
   font-size: 14px;
   white-space: nowrap;
   cursor: pointer;
-}
-.hcc-warn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  margin-left: auto;
-  padding: 0 12px;
-  border: 2px solid var(--colour-danger);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--colour-danger) 16%, var(--colour-surface-control));
-  color: var(--colour-text);
-  font-family: var(--font-display);
-  font-size: 14px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.hcc-warn__words {
-  color: var(--colour-danger);
-}
-.hcc-warn__short {
-  display: none;
-  color: var(--colour-danger);
-}
-.hcc-warn__count--short {
-  display: none;
-}
-.hcc-on.hcc-show-housing .hcc-warn {
-  background: color-mix(in srgb, var(--colour-danger) 34%, var(--colour-surface-control));
 }
 .hcc-on .hatch-message {
   margin: 0 0 8px;
@@ -880,11 +850,10 @@
 }
 
 /* Round 4 (owner, 22 Nov): while a preset is built, the hatcheries, the queue, the yard and
-   housing strip and the housing warning are off the page; only the preset shows above the
+   housing strip are off the page; only the preset shows above the
    monsters. */
 .hcc-editing .hcc-strip,
-.hcc-editing .hcc-bench,
-.hcc-editing .hcc-warn {
+.hcc-editing .hcc-bench {
   display: none;
 }
 .hcc-editing .hcc-tabs {
@@ -1234,14 +1203,14 @@
     margin: 6px 0 4px;
     gap: 6px;
   }
-  /* Round 6: the switch keeps its width whether or not the housing warning stands beside it. */
+  /* Round 6: the switch keeps its width whatever stands beside it. */
   .hcc-switch {
     flex: 0 1 232px;
     /* Presets wears its list's picture: it gets the room that leaves. */
     grid-template-columns: auto minmax(0, 1fr);
   }
   /* The Inferno jump is its icon alone here (its name stays its label): with
-     the switch, it and the housing warning the row overran a 390px phone and
+     the switch, it and the old housing warning the row overran a 390px phone and
      "Monsters" ran under Presets (astra, 15 Dec 2026). */
   .hcc-inferno {
     padding: 0 10px;
@@ -1253,36 +1222,16 @@
     padding: 0 6px;
     font-size: 14px;
   }
-  /* The warning keeps its words ("Full ×3") and gives its house picture's room to the switch. */
-  .hcc-warn__icon {
-    display: none;
-  }
   .hcc-tab > span {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .hcc-warn {
-    padding: 0 8px;
-    gap: 4px;
-  }
-  .hcc-warn__words,
-  .hcc-warn__count:not(.hcc-warn__count--short) {
-    display: none;
-  }
-  .hcc-warn__short,
-  .hcc-warn__count--short {
-    display: inline;
-  }
   .hcc-presets {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
     min-height: 0;
-  }
-  /* Building: the warning shrinks to its picture and number. */
-  .hcc-editing .hcc-warn__short {
-    display: none;
   }
   .hcc-editing .hcc-set {
     display: grid;
