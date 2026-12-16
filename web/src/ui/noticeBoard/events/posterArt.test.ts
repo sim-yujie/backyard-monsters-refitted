@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { el } from "@/ui/dom";
-import { glassArtShape, glassCard, paintedBand, templateArt } from "./posterArt";
+import { CLASSIC_POSTERS, glassArtShape, glassCard, PAINTED_POSTERS, paintedArt, paintedBand, templateArt } from "./posterArt";
 
 /**
  * Event cards on glass (owner, 15 Dec 2026): the picture is the whole card,
@@ -53,5 +55,37 @@ describe("glassCard", () => {
     expect(body.lastElementChild?.classList.contains("nb-glass__panel")).toBe(true);
     body.querySelector<HTMLElement>(".nb-glass__bg")!.click();
     expect(opened).toBe(1);
+  });
+});
+
+/** The game's Notice Board pictures (tests run from web/). */
+const BOARD = join(process.cwd(), "public", "noticeboard");
+
+/** A lossy WebP's width and height, from its `VP8 ` frame header. */
+const webpSize = (file: string): [number, number] => {
+  const bytes = readFileSync(file);
+  expect(bytes.toString("latin1", 12, 16), file).toBe("VP8 ");
+  return [bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff];
+};
+
+describe("painted posters (16 Dec 2026: the owner's picks, the Modern painting in both looks)", () => {
+  it("every painted poster has a 720x960 picture for each look it has", () => {
+    for (const name of PAINTED_POSTERS) {
+      for (const look of CLASSIC_POSTERS.has(name) ? ["modern", "classic"] : ["modern"]) {
+        const file = join(BOARD, `poster-${name}-${look}.webp`);
+        expect(existsSync(file), file).toBe(true);
+        expect(webpSize(file), file).toEqual([720, 960]);
+      }
+    }
+  });
+
+  it("the Codex posters show their Modern painting in both looks", () => {
+    for (const name of ["krallen", "monster-madness", "weekend", "rookie"]) {
+      expect(paintedArt(name, false)).toMatch(new RegExp(`noticeboard/poster-${name}-modern\\.webp$`));
+      expect(paintedArt(name, true)).toMatch(new RegExp(`noticeboard/poster-${name}-modern\\.webp$`));
+    }
+    expect(paintedArt("frostmaw", true)).toMatch(/noticeboard\/poster-frostmaw-classic\.webp$/);
+    expect(paintedArt("christmas", false)).toBeNull();
+    expect(paintedArt(null, true)).toBeNull();
   });
 });

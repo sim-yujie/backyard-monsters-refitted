@@ -18,24 +18,32 @@ import { liquidGlass } from "./liquidGlass";
  */
 
 /**
- * The painted posters that exist, by name (`public/noticeboard/poster-<name>-<look>.webp`).
- * The rest (weekend, rookie, monster-madness) are painted outside the repo
- * (the prompts are kept in the owner's archive, not shipped); add a name here
- * when its two files land. neon painted `frostmaw`.
+ * The painted posters that exist, by name (`public/noticeboard/poster-<name>-modern.webp`, plus
+ * `poster-<name>-classic.webp` for those in {@link CLASSIC_POSTERS}).
+ * neon painted `frostmaw`; Codex sol painted the rest (prompts and takes in `art-samples/nb-posters2`).
  */
-export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "frostmaw"]);
+export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "frostmaw", "krallen", "monster-madness", "rookie", "weekend"]);
+
+/**
+ * The painted posters with a picture of their own for the Classic look. The rest show their Modern
+ * painting in both looks (owner, 16 Dec 2026: "just use modern version. Its just a poster.").
+ */
+export const CLASSIC_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "frostmaw"]);
 
 /** Which painted poster an event would wear, painted yet or not. */
 export const paintedName = (event: Pick<EventView, "id" | "kind">): string | null => {
   if (event.id.startsWith("brukwar-")) return "brukkarg";
   if (event.kind === "monster-madness") return "monster-madness";
   if (event.kind === "frostmaw") return "frostmaw";
+  if (event.kind === "krallen") return "krallen";
   return null;
 };
 
 /** A painted poster by name for the look (`weekend`, `rookie`, ...), or null while it is not painted yet. */
 export const paintedArt = (name: string | null, classic: boolean): string | null =>
-  name && PAINTED_POSTERS.has(name) ? boardArt(`poster-${name}-${classic ? "classic" : "modern"}.webp`) : null;
+  name && PAINTED_POSTERS.has(name)
+    ? boardArt(`poster-${name}-${classic && CLASSIC_POSTERS.has(name) ? "classic" : "modern"}.webp`)
+    : null;
 
 /** The event's painted poster for the look, or null while it has none. */
 export const paintedPoster = (event: Pick<EventView, "id" | "kind">, classic: boolean): string | null =>

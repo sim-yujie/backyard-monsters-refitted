@@ -1,0 +1,38 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+You are painting a premium EVENT POSTER for our game Backyard Monsters Revamped (a monster base-building and raiding strategy game). It hangs on the game's Notice Board and opens big when tapped. The game's owner rejected the last round because it showed Krallen at a LOWER level: this poster must show her at LEVEL 5, so LIKENESS TO THE LEVEL-5 MODEL IS THE FIRST PRIORITY, above drama and style.
+
+Attached references:
+- krallen-l5-ref.png (THE MOST IMPORTANT REFERENCE): KRALLEN, the hero, as the game's in-game 3D model at LEVEL 5, from many angles, with close-ups of her face and tusks. Paint HER, exactly this model, at this level (with all her spikes and both tusks).
+- finish-posters-modern.png: our two APPROVED posters (Frostmaw, left; Brukkarg, right). Match their finish, quality and framing: one big hero, dramatic cinematic light, a rich environment, polished key-art finish. Do NOT copy their characters, colours or scenes.
+- yard-buildings-ref.png: the REAL buildings of a player's yard (wooden, bolted, junk-built, chunky). Any building in the scene must look like these, not like medieval castles.
+
+WHO KRALLEN IS AT LEVEL 5 (copy the 3D model in krallen-l5-ref.png exactly; describe-by-shape):
+- A sculpted, toy-like 3D creature with a SMOOTH, glossy, hairless surface like a vinyl figure: NO fur texture, NO fluffy hair, NO whiskers, and NO MANE or ruff of HAIR.
+- Colour: warm golden-yellow body covered in irregular DARK-BROWN blotch spots (solid uneven patches, big on the back and flanks, small on the legs and face); pale cream on the muzzle, jaw, throat and belly.
+- SPIKES (her level-5 armour, the most important difference from her lower levels): dozens of long, thin, glossy DARK-MAROON SPIKES, hard and horn-like, tapering to needle points, bristle from her back, neck, shoulders and the back of her head, and run along the tops of her shoulder arms and her tail. Some are as long as her head, most are shorter, all point up and backward. Between them sit dark-brown knobbly bumps. ONE big thick maroon spike rises from the top of her head between the ears, pointing up and back. The spikes are separate hard horns, never hair, never a mane.
+- TUSKS: TWO LONG, CURVED, SMOOTH DARK-MAROON TUSKS grow from the corners of her mouth, one each side, each about as long as her head: they sweep down and out past her jaw and curve forward at the tips (see the FACE close-ups).
+- Head: broad, short head with a heavy brow; small narrow amber eyes; small round BLACK ears set wide; a cream muzzle with a dark nose; the dark-brown spots continue over her brow; a wide open snarling mouth with black lips, a dark-red inside, rows of small white teeth and two big pale-cream lower fangs.
+- Body plan: a lean, low, powerful body on FOUR golden legs with big pale-cream claws, PLUS a SECOND PAIR of long jointed golden ARMS growing from the tops of her shoulders, lifted up and forward, each ending in a hand of long pale-cream hooked claws, with maroon spikes along them. Exactly 4 legs + 2 shoulder arms, one head, one tail.
+- Tail: long and thin with maroon spikes along it and a little curled hook at the tip.
+- She is THIS game monster at level 5, not a lion, leopard, tiger or porcupine.
+
+THE MODERN LOOK:
+1. Premium stylised 3D-render key art, like the splash art of a top mobile strategy game, with the characters rendered like the game's own clean 3D models: smooth sculpted forms, crisp edges, glossy highlights, careful materials, rich but not neon colour.
+2. Cinematic light: warm key light from the upper left, a coloured rim light separating the hero from the background, readable medium shadows, atmospheric depth behind.
+3. No humans, no invented creatures, not photoreal, not grainy, not a sticker or clip-art look, no thick cartoon outlines.
+
+FORMAT AND COMPOSITION (strict; the game's poster card covers the lower part with a glass panel, so the face MUST sit high):
+- Portrait 3:4 (for example 1152x1536). If your tool can only make 2:3 (1024x1536), keep the top 6% and bottom 6% as simple continuing background so it can be cropped to 3:4.
+- The TOP 15% is calm background only (sky, haze, distant scenery); only the tips of her tallest spikes may reach into it. The game prints the title there.
+- Her FACE (eyes, snarl and tusks) sits HIGH: between 22% and 40% of the height from the top, centred left-to-right. Nothing important below 45% except her legs and the ground.
+- On a phone the poster is cropped to the CENTRAL 45% of the width: her face, tusks and the front of her body must sit inside that central column.
+- The bottom 40% is calmer and a little darker (her legs, the ground, foreground): a glass text panel covers it.
+- Full-bleed painting: no border, no frame, no vignette box.
+- ABSOLUTELY NO text, letters, numbers, logos, signatures or watermarks anywhere.
+
+THE CONCEPT FOR THIS POSTER:
+Bright late afternoon. Krallen LEAPS straight at the viewer over a smashed wooden yard wall of planks and bolted scrap, high in the frame: front legs and both shoulder arms reaching forward with claws spread (kept within the central column), mouth wide in a snarl, both maroon tusks clearly visible, her maroon spikes bristling, splinters and dust flying. Behind and below her, the player's yard: a Cannon Tower and a Storage Silo (as in the yard reference) with a little smoke, under a warm golden sky. In the darker foreground at the bottom, broken planks and a few spilled gold coins and goo. Dynamic, low camera looking up at her, close: she is big in the frame, her face big and HIGH in the centre.
+
+Before saving, compare your result with krallen-l5-ref.png side by side: if her body plan, head, spikes, tusks, surface or colours differ from the model, or any text crept in, or her face sits lower than 40% of the height, regenerate once with the fix.
+Save the final PNG as krallen-r3b.png in the current working directory.

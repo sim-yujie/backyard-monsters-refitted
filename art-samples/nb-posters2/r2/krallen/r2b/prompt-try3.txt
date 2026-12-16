@@ -1,0 +1,47 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+You are painting a premium EVENT POSTER for our game Backyard Monsters Revamped (a monster base-building and raiding strategy game). It hangs on the game's Notice Board and opens big when tapped. The game's owner rejected the last round because the characters did NOT look like the game's real characters, so LIKENESS TO THE REFERENCE IS THE FIRST PRIORITY, above drama and style.
+
+Attached references:
+- krallen-3d-ref.png (THE MOST IMPORTANT REFERENCE): KRALLEN, the hero, as the game's in-game 3D model from many angles, with close-ups of her face. Paint HER, exactly this model.
+- finish-posters-modern.png: our two APPROVED posters (Frostmaw, left; Brukkarg, right). Match their finish, quality and framing: one big hero, dramatic cinematic light, a rich environment, polished key-art finish. Do NOT copy their characters, colours or scenes.
+- yard-buildings-ref.png: the REAL buildings of a player's yard (wooden, bolted, junk-built, chunky). Any building in the scene must look like these, not like medieval castles.
+
+WHO KRALLEN IS (describe-by-shape; copy the 3D model, not any other animal):
+- She is a sculpted, toy-like 3D creature with a SMOOTH, glossy, hairless-looking surface like a vinyl figure: NO fur texture, NO fluffy hair, NO whiskers, and absolutely NO MANE or ruff or crest of hair around the head or neck. Her head outline is smooth and compact.
+- Colour: warm golden-yellow body with irregular DARK-BROWN blotch spots (solid uneven patches, not ringed rosettes) all over; pale cream on the muzzle, jaw, throat and belly.
+- Her back, the top of her neck and the back of her head are covered in many KNOBBLY, ROUNDED DARK-BROWN BUMPS (like warts or rounded studs, a few slightly pointed), packed densely along the spine. They are hard bumps, never hair.
+- Head: short, wide, wedge-shaped head close to the body; small round black ears set wide; small amber eyes under a heavy brow; a short cream muzzle; a wide snarling mouth with black lips, a dark-red inside and white fangs. A snarling monster face, NOT a lion's or a leopard's face.
+- Body plan: a lean, low body on FOUR slim golden legs with big pale-cream claws, PLUS a SECOND PAIR of long, thin, jointed golden ARMS growing from the tops of her shoulders and reaching FORWARD and out, each ending in a hand of long pale-cream hooked claws. Exactly 4 legs + 2 shoulder arms, one head, one tail.
+- Tail: long, thin, smooth, with a little curled hook at the tip.
+- Not a lion, not a leopard, not a tiger, not a big cat with fur: she is THIS game monster.
+
+LIKENESS FIXES FROM OUR ART DIRECTOR (the last take still drifted toward a big cat):
+- HEAD: copy the face close-ups in krallen-3d-ref.png. A low, flat-topped, WEDGE-shaped head that continues the line of her back (the knobbly bumps run over the back of her head almost to the brow); SMALL round black ears set low and wide at the sides; a short, narrow cream muzzle with NO puffy cat cheek/whisker pads; the mouth is a wide straight snarling slit with black lips across the front of the wedge, showing a dark-red inside and rows of small white teeth with two lower fangs. Narrow amber eyes under a heavy straight brow.
+- LEGS: her four walking legs are SLIM and long with neat pale-cream claws (not chunky cat paws); her two shoulder arms are long and thin and are lifted forward in the air, never touching the ground. Count: exactly 4 paws on the ground.
+- SIZE: she is the BIG hero: she fills about 65-75% of the poster width and her body spans from about 22% to 70% of the height, her face at about 35-45% of the height, centred. Camera close.
+
+THE MODERN LOOK:
+1. Premium stylised 3D-render key art, like the splash art of a top mobile strategy game, with the characters rendered like the game's own clean 3D models: smooth sculpted forms, crisp edges, glossy highlights, careful materials, rich but not neon colour.
+2. Cinematic light: warm key light from the upper left, a coloured rim light separating the hero from the background, readable medium shadows, atmospheric depth behind.
+3. No humans, no invented creatures, not photoreal, not grainy, not a sticker or clip-art look, no thick cartoon outlines.
+
+FORMAT AND COMPOSITION (strict):
+- Portrait 3:4 (for example 1152x1536). If your tool can only make 2:3 (1024x1536), keep the top 6% and bottom 6% as simple continuing background so it can be cropped to 3:4.
+- The TOP 18% is calm background only (sky, haze, distant scenery): nothing reaches into it; the game prints the title there.
+- The hero's FACE and the key action sit between 25% and 50% of the height, centred left-to-right.
+- On a phone the poster is cropped to the CENTRAL 45% of the width: the hero's face and body (and for Krallen her claws) must sit inside that central column.
+- The bottom 25% is calmer and a little darker (ground, foreground): a glass text panel covers it.
+- Full-bleed painting: no border, no frame, no vignette box.
+- ABSOLUTELY NO text, letters, numbers, logos, signatures or watermarks anywhere.
+
+THE CONCEPT FOR THIS POSTER:
+Bright late afternoon. Krallen LEAPS straight at the viewer over a smashed wooden yard wall of planks and bolted scrap, front legs and both shoulder arms reaching forward with claws spread (kept within the central column), mouth wide in a snarl, splinters and dust flying. Behind her, the player's yard: a Cannon Tower and a Storage Silo (as in the yard reference) with a little smoke, under a warm golden sky. In the darker foreground at the bottom, broken planks and a few spilled gold coins and goo. Dynamic, low camera, close: she is big in the frame, her face big in the centre.
+
+Before saving, compare your result with the main reference side by side: if the hero's body plan, head, surface or colours differ from the reference, or any text crept in, or something reaches into the top 18%, regenerate once with the fix.
+
+THIS IS A FIX PASS. The LAST attached image, poster.png, is our previous take of this poster. KEEP its composition, scene, pose, character design, colours, lighting and finish, and change ONLY this:
+- Move the whole Krallen UP in the frame so her entire face, including her open jaw and lower fangs, sits between 26% and 40% of the poster height (on the PC card a glass panel covers everything below about 42%) (extend the ground below her; nothing may enter the top 18%).
+- Her muzzle: a short, NARROW wedge that flows straight down from her brow, like the face close-ups in krallen-3d-ref.png; NO round puffy cheek or whisker pads, no feline nose pad bulges, no whisker dots. The mouth stays a wide snarling slit with black lips.
+- Her front legs a little slimmer and longer, like the 3D model's.
+Save the final PNG as krallen-r2b.png in the current working directory.

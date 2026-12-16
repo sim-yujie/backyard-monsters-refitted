@@ -1,0 +1,27 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+You are painting a premium EVENT POSTER for our game Backyard Monsters Revamped (a monster base-building and raiding strategy game). It hangs on the game's Notice Board and opens big when tapped. Players and the game owner judge it beside the two event posters we already approved:
+- finish-posters-modern.png: our two APPROVED posters (Frostmaw, left; Brukkarg, right). Match their finish, quality, format and framing: one big hero subject, dramatic cinematic light, a rich believable environment, a polished painterly fantasy key-art finish. Do NOT copy their characters, colours or scenes; they only show the quality bar and format.
+- krallen-ref.png: KRALLEN, the hero of this poster, a champion monster of the game: the in-game 3D model from several angles, her Modern portrait card and her original Flash portrait. Study her body plan exactly: a big muscular golden-yellow big-cat beast with dark-brown leopard rosettes all over, a cream belly and jaw, a wide fanged mouth, a ridge of dark-brown spikes/quills along her back and neck, a long thin tail with a curled tip, FOUR legs she walks on with cream claws, AND a SECOND PAIR OF LONG CLAWED ARMS growing from her upper back/shoulders that reach up and forward like a mantis's. Exactly that: four legs plus two back arms, one head, one tail.
+- yard-ref.png: the REAL buildings of a player's yard in the game (Town Hall, Hatchery, Academy, Monster Lab, Map Room, Goo Factory, Twig Snapper, Cannon Tower, Storage Silo, Housing) and the game's BUILDER WORKER, a little blue monster in a yellow hard hat carrying planks and a hammer. Buildings in the scene must look like these (wooden, bolted, junk-built, chunky), not generic medieval castles.
+
+THE MODERN LOOK (follow every point):
+1. Premium stylised fantasy key art, like the splash art of a top mobile strategy game: bold painted forms, crisp clean edges, glossy highlights, careful materials (fur, wet slime, polished metal, wood grain), rich but not neon colour.
+2. Cinematic light: a warm key light from the upper left, a strong coloured rim light separating the hero from the background, readable medium shadows (not crushed to black), atmospheric depth (haze, dust, glow) behind.
+3. Characters are the game's REAL characters, true to the attached reference art: the same body plan, colours, markings, number of limbs, horns, teeth and proportions. No new invented creatures; no humans.
+4. Not photoreal, not grainy, no candy colours, not a cheap sticker or clip-art look, no thick cartoon outlines.
+
+FORMAT AND COMPOSITION (strict):
+- Portrait 3:4 (for example 1152x1536). If your tool can only make 2:3 (1024x1536), keep the top 6% and bottom 6% as simple continuing background so it can be cropped to 3:4 without losing anything.
+- The TOP 18% is calm background only (sky, haze, distant scenery): no head, horn, claw, flag or object reaching into it, because the game prints the title there.
+- The hero's FACE and the key action sit between 25% and 50% of the height, centred left-to-right: on the board only the upper-middle part of the poster shows above a panel of text, so the face must read there even at small size.
+- On a phone the poster is cropped to a tall narrow strip, keeping only the CENTRAL 45% of the width: the hero's face and body must sit in that central column; side elements are bonus, not essential.
+- The bottom 25% is calmer and a little darker (ground, foreground), because a glass text panel covers it on the board.
+- Full-bleed painting: no border, no frame, no paper edge, no pins, no vignette box.
+- ABSOLUTELY NO text, letters, numbers, digits, logos, signatures, watermarks or UI anywhere (no numbers on clocks or dials either; plain tick marks only).
+
+THE CONCEPT FOR THIS POSTER:
+Night. Krallen STALKS toward the viewer out of tall dark jungle grass at the edge of a player's yard, body low and coiled like a leopard about to pounce, head slightly lowered, eyes catching the light, fangs bared, her two back arms raised high and spread with claws open, framing her head like a predator's crown. Behind her, far away and small, the warm lit windows and torches of a yard (wooden junk-built buildings) she is about to raid. Cold moonlight rim on her spikes and back arms, warm torchlight on her face from below-left, drifting mist and fireflies. Mood: tense, dangerous, beautiful. Camera at her eye level, close, her face big.
+
+Look at your result before saving: if the hero is off-model (wrong number of limbs, wrong markings, wrong colours), if any text crept in, or if something reaches into the top 18%, regenerate once with the fix.
+Save the final PNG as krallen-m1.png in the current working directory.

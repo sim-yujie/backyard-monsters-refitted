@@ -1,0 +1,5 @@
+{"krallen/r2a": {"take": "take2", "top": 0.12},
+ "krallen/r2b": {"take": "take2", "top": 0.12},
+ "weekend/r2a": {"take": "take2", "top": 0},
+ "weekend/r2b": {"take": "take2", "top": 0},
+ "madness/r2": {"take": "take1", "top": 0.10}}
