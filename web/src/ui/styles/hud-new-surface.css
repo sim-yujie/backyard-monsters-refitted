@@ -6,18 +6,21 @@
  * the owner compares them; without it nothing here applies. Only surfaces
  * change: every position and outer size stays as hud-new.css has it.
  *
- *   A  Bolted gauge rack: dark brushed steel (Classic: dark walnut) inside the
- *      window's own painted frame at full scale, a recessed bay per resource,
- *      a socket behind each icon, a bolted strut before Shiny; the box an
- *      engraved nameplate over a sunken tray.
- *   B  Scrap plates: a dark iron rail (Classic: a chestnut cradle) carrying a
- *      painted plate per readout, cut from the windows' own button and chip
- *      art; the profile on the steel chip plate (Classic: the brown pill).
- *   C  Armoured glass: the owner's Notice Board liquid glass, tinted dark
- *      (Classic: honey), held in the painted frame.
- *   D  Cartoon crest: chunky inked bevels and a warm crest band, as the big
- *      dock buttons have; a glowing medallion in each resource's colour; the
- *      box a crest banner over a dark tray.
+ *   A  Workshop plates: the window's painted frame at full scale round
+ *      riveted steel plates (Classic: nailed honey-wood planks), a dark bay
+ *      per readout, a socket behind each pile, a bolted strut before Shiny;
+ *      the box a plated nameplate over a sunken tray.
+ *   B  Resource pills: a dark iron rail (Classic: a chestnut cradle), each
+ *      readout on its own colour (Twigs amber, Pebbles slate, Putty purple,
+ *      Goo green, Shiny gold, Glimmers blue, Workers red): enamelled steel
+ *      plates in Modern, Flash's glossy candy pills in Classic.
+ *   C  Armoured glass: the owner's Notice Board liquid glass, light and
+ *      clear (Modern icy, Classic amber), held in the painted frame, the
+ *      words on smoked capsules.
+ *   D  Crest banner: the dock buttons' gold ring and a thick inked slab
+ *      round the bar, a medallion glowing each resource's colour; the box a
+ *      hanging banner with swallowtails.
+ *   A, C and D: a slow shine sweeps across a full silo's readout.
  *
  * The painted frames with their middle cut out, the brushed steel and the wood
  * grain are made with code (tools/hud-surface/make.py). Every rule starts
@@ -36,13 +39,20 @@ html[data-hud="new"][data-skin="scrap"][data-hudbg]:not(#_) {
   --hs-warm: #ff8a2a;
   --hs-stud: radial-gradient(circle at 40% 35%, #f0a15c 0 1px, #b8652c 1.6px, #3b1e0c 2.6px, transparent 3.2px);
   /* A */
-  --hs-a-base: linear-gradient(180deg, #2f3b48 0%, #1e2731 58%, #151c24 100%);
-  --hs-a-tone: linear-gradient(180deg, rgb(36 46 58 / 18%), rgb(20 27 35 / 18%));
+  --hs-a-base: linear-gradient(180deg, #66788a 0%, #4b5a6a 55%, #36424f 100%);
+  --hs-a-tone: linear-gradient(180deg, rgb(36 46 58 / 0%), rgb(20 27 35 / 0%));
+  /* Plates 300px wide: a dark joint with a light lip, four rivets round each joint. */
+  --hs-a-boards:
+    repeating-linear-gradient(90deg, transparent 0 297px, rgb(0 0 0 / 60%) 297px 299px, rgb(200 220 240 / 25%) 299px 300px) 0 0 / 100% 100%,
+    radial-gradient(circle at 290px 8px, #c9d3dc 0 1px, #6e7a86 1.5px 2.6px, #1a2128 3px, transparent 3.6px) 0 0 / 300px 100% repeat-x,
+    radial-gradient(circle at 290px calc(100% - 8px), #c9d3dc 0 1px, #6e7a86 1.5px 2.6px, #1a2128 3px, transparent 3.6px) 0 0 / 300px 100% repeat-x,
+    radial-gradient(circle at 7px 8px, #c9d3dc 0 1px, #6e7a86 1.5px 2.6px, #1a2128 3px, transparent 3.6px) 0 0 / 300px 100% repeat-x,
+    radial-gradient(circle at 7px calc(100% - 8px), #c9d3dc 0 1px, #6e7a86 1.5px 2.6px, #1a2128 3px, transparent 3.6px) 0 0 / 300px 100% repeat-x;
   --hs-a-sheen: linear-gradient(180deg, rgb(140 170 200 / 20%) 0%, rgb(60 78 96 / 6%) 38%, rgb(5 8 12 / 30%) 100%);
-  --hs-a-bay: linear-gradient(180deg, rgb(6 10 15 / 52%) 0%, rgb(14 20 28 / 38%) 100%);
+  --hs-a-bay: linear-gradient(180deg, rgb(6 10 15 / 62%) 0%, rgb(14 20 28 / 50%) 100%);
   --hs-a-bay-edge: rgb(165 195 220 / 14%);
   --hs-a-well: radial-gradient(ellipse at 50% 60%, #26323e 0%, #0d131a 75%);
-  --hs-a-plate: linear-gradient(180deg, #3a4857 0%, #283441 100%);
+  --hs-a-plate: linear-gradient(180deg, #6e8193 0%, #4b5a6a 100%);
   --hs-a-tray: linear-gradient(180deg, #121920 0%, #0e141a 100%);
   /* B */
   --hs-b-rail: linear-gradient(180deg, #1c232b 0%, #10151b 100%);
@@ -54,12 +64,13 @@ html[data-hud="new"][data-skin="scrap"][data-hudbg]:not(#_) {
   --hs-b-chip: url("/ui/skin/scrap/chip.webp") 20 40 20 96 fill / 10px 20px 10px 50px stretch;
   --hs-b-chip-filter: brightness(0.82);
   /* C */
-  --hs-c-tint: linear-gradient(180deg, rgb(18 28 40 / 58%) 0%, rgb(10 16 24 / 70%) 100%);
-  --hs-c-glare: linear-gradient(180deg, rgb(210 235 255 / 22%) 0%, rgb(160 205 240 / 6%) 32%, rgb(255 255 255 / 0%) 50%);
+  --hs-c-tint: linear-gradient(180deg, rgb(170 215 245 / 26%) 0%, rgb(40 70 100 / 40%) 100%);
+  --hs-c-glare: linear-gradient(180deg, rgb(225 245 255 / 42%) 0%, rgb(180 220 245 / 12%) 30%, rgb(255 255 255 / 0%) 48%);
+  --hs-c-glow: 0 0 14px rgb(120 220 255 / 40%);
   --hs-c-rim: linear-gradient(135deg, rgb(235 248 255 / 85%) 0%, rgb(200 225 255 / 22%) 20%, rgb(255 255 255 / 4%) 48%, rgb(255 165 85 / 24%) 82%, rgb(255 185 110 / 70%) 100%);
   --hs-c-in: inset 0 1px 1px rgb(225 242 255 / 55%), inset 0 -1px 1px rgb(255 160 80 / 28%), inset 0 0 16px rgb(10 18 28 / 45%);
-  --hs-c-cell: rgb(8 14 22 / 40%);
-  --hs-c-backdrop: blur(8px) saturate(0.75) brightness(0.72);
+  --hs-c-cell: rgb(6 12 20 / 62%);
+  --hs-c-backdrop: blur(6px) saturate(0.55) brightness(1.05);
   --hs-c-cell-edge: rgb(210 235 255 / 16%);
   /* D */
   --hs-d-base: linear-gradient(180deg, #34445a 0%, #232f3d 48%, #161e28 100%);
@@ -70,6 +81,8 @@ html[data-hud="new"][data-skin="scrap"][data-hudbg]:not(#_) {
   --hs-d-banner-ink: #2c1404;
   --hs-d-tray: linear-gradient(180deg, #121a23 0%, #0e141b 100%);
   --hs-d-ring: linear-gradient(180deg, #ffd27a 0%, #f39a2e 42%, #c0661a 70%, #7e3a0c 100%);
+  --hs-d-slab: #6e3008;
+  --hs-d-edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0H100V100L50 87L0 100Z' fill='none' stroke='%23140800' stroke-width='16' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M0 0H100V100L50 87L0 100Z' fill='none' stroke='%23f0a13a' stroke-width='11' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
 }
 
 html[data-hud="new"][data-skin="flash"][data-hudbg]:not(#_) {
@@ -81,13 +94,22 @@ html[data-hud="new"][data-skin="flash"][data-hudbg]:not(#_) {
   --hs-warm: #ffb52a;
   --hs-stud: radial-gradient(circle at 40% 35%, #fff0b0 0 1px, #e6b35a 1.6px, #5a3006 2.6px, transparent 3.2px);
   /* A */
-  --hs-a-base: linear-gradient(180deg, #55301a 0%, #3a1c09 58%, #261105 100%);
-  --hs-a-tone: linear-gradient(180deg, rgb(80 44 18 / 30%), rgb(40 18 5 / 30%));
+  --hs-a-base: linear-gradient(180deg, #b47a40 0%, #93592a 55%, #74431d 100%);
+  --hs-a-tone: linear-gradient(180deg, rgb(80 44 18 / 0%), rgb(40 18 5 / 0%));
+  /* Two planks: the seam across the middle, butt joints staggered, a nail each side of a joint. */
+  --hs-a-boards:
+    linear-gradient(180deg, transparent calc(50% - 1px), rgb(30 10 0 / 70%) calc(50% - 1px) calc(50% + 1px), rgb(255 220 160 / 28%) calc(50% + 1px) calc(50% + 2px), transparent calc(50% + 2px)),
+    repeating-linear-gradient(90deg, transparent 0 278px, rgb(30 10 0 / 65%) 278px 280px, rgb(255 220 160 / 22%) 280px 281px, transparent 281px 300px) 0 0 / 100% 50% no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 278px, rgb(30 10 0 / 65%) 278px 280px, rgb(255 220 160 / 22%) 280px 281px, transparent 281px 300px) 150px 100% / 100% 50% no-repeat,
+    radial-gradient(circle at 272px 50%, #f2dcb0 0 1px, #7a5a30 1.6px 2.6px, #2a1404 3px, transparent 3.6px) 0 0 / 300px 50% repeat-x,
+    radial-gradient(circle at 287px 50%, #f2dcb0 0 1px, #7a5a30 1.6px 2.6px, #2a1404 3px, transparent 3.6px) 0 0 / 300px 50% repeat-x,
+    radial-gradient(circle at 122px 50%, #f2dcb0 0 1px, #7a5a30 1.6px 2.6px, #2a1404 3px, transparent 3.6px) 0 100% / 300px 50% repeat-x,
+    radial-gradient(circle at 137px 50%, #f2dcb0 0 1px, #7a5a30 1.6px 2.6px, #2a1404 3px, transparent 3.6px) 0 100% / 300px 50% repeat-x;
   --hs-a-sheen: linear-gradient(180deg, rgb(255 210 130 / 18%) 0%, rgb(255 180 80 / 4%) 36%, rgb(18 6 0 / 32%) 100%);
-  --hs-a-bay: linear-gradient(180deg, rgb(24 9 2 / 55%) 0%, rgb(38 17 5 / 38%) 100%);
+  --hs-a-bay: linear-gradient(180deg, rgb(30 11 2 / 66%) 0%, rgb(44 18 4 / 56%) 100%);
   --hs-a-bay-edge: rgb(255 205 125 / 18%);
   --hs-a-well: radial-gradient(ellipse at 50% 60%, #4d270e 0%, #1c0b03 78%);
-  --hs-a-plate: linear-gradient(180deg, #6a3a1a 0%, #4a250d 100%);
+  --hs-a-plate: linear-gradient(180deg, #b47a40 0%, #8a5226 100%);
   --hs-a-tray: linear-gradient(180deg, #241004 0%, #1c0b02 100%);
   /* B */
   --hs-b-rail: linear-gradient(180deg, #3a1a07 0%, #240f03 100%);
@@ -99,12 +121,13 @@ html[data-hud="new"][data-skin="flash"][data-hudbg]:not(#_) {
   --hs-b-chip: url("/ui/skin/flash/chip.webp") 30 44 fill / 14px 22px stretch;
   --hs-b-chip-filter: none;
   /* C */
-  --hs-c-tint: linear-gradient(180deg, rgb(60 26 5 / 62%) 0%, rgb(30 11 2 / 76%) 100%);
-  --hs-c-glare: linear-gradient(180deg, rgb(255 236 185 / 22%) 0%, rgb(255 205 120 / 6%) 32%, rgb(255 205 120 / 0%) 50%);
+  --hs-c-tint: linear-gradient(180deg, rgb(255 190 90 / 28%) 0%, rgb(150 72 14 / 44%) 100%);
+  --hs-c-glare: linear-gradient(180deg, rgb(255 244 205 / 46%) 0%, rgb(255 215 140 / 12%) 30%, rgb(255 205 120 / 0%) 48%);
+  --hs-c-glow: 0 0 14px rgb(255 200 90 / 42%);
   --hs-c-rim: linear-gradient(135deg, rgb(255 244 205 / 90%) 0%, rgb(255 210 130 / 24%) 22%, rgb(255 200 120 / 4%) 50%, rgb(255 190 90 / 28%) 82%, rgb(255 224 150 / 75%) 100%);
   --hs-c-in: inset 0 1px 1px rgb(255 236 185 / 60%), inset 0 -1px 1px rgb(255 185 75 / 26%), inset 0 0 16px rgb(25 10 2 / 48%);
-  --hs-c-cell: rgb(26 10 2 / 42%);
-  --hs-c-backdrop: blur(8px) sepia(0.75) saturate(1.25) brightness(0.62);
+  --hs-c-cell: rgb(36 14 2 / 64%);
+  --hs-c-backdrop: blur(6px) sepia(0.9) saturate(1.4) brightness(0.92);
   --hs-c-cell-edge: rgb(255 228 165 / 20%);
   /* D */
   --hs-d-base: linear-gradient(180deg, #6a3814 0%, #472209 50%, #2d1304 100%);
@@ -115,6 +138,8 @@ html[data-hud="new"][data-skin="flash"][data-hudbg]:not(#_) {
   --hs-d-banner-ink: #3a0804;
   --hs-d-tray: linear-gradient(180deg, #2a1205 0%, #1e0c02 100%);
   --hs-d-ring: linear-gradient(180deg, #fff3c4 0%, #f2d085 40%, #d29a45 70%, #8a5418 100%);
+  --hs-d-slab: #7a4612;
+  --hs-d-edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0H100V100L50 87L0 100Z' fill='none' stroke='%23140800' stroke-width='16' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M0 0H100V100L50 87L0 100Z' fill='none' stroke='%23ecc77e' stroke-width='11' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
 }
 
 /* The readouts' fill bar: a sunk gauge track, not an underline (its size kept). */
@@ -123,6 +148,16 @@ html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="b"], [data-hud
   background: rgb(0 0 0 / 55%);
   box-shadow: 0 0 0 1px rgb(0 0 0 / 55%), 0 1px 0 1px var(--hs-light);
 }
+
+/* Each readout's own colour: Twigs amber, Pebbles slate, Putty purple, Goo green,
+   Shiny gold, Glimmers blue, Workers red. */
+html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner .hud__bar .hud__resource--r1 { --hs-res: #c8741f; }
+html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner .hud__bar .hud__resource--r2 { --hs-res: #7f9bb8; }
+html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner .hud__bar .hud__resource--r3 { --hs-res: #b25ae0; }
+html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner .hud__bar .hud__resource--r4 { --hs-res: #62c22a; }
+html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner .hud__bar .hud__resource--shiny { --hs-res: #e6ae22; }
+html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner .hud__bar .hud__resource--coins { --hs-res: #3f78e8; }
+html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner .hud__bar .hud__workers { --hs-res: #d8452c; }
 
 /* ── An iPad or a PC, and a phone on its side ───────────────────────── */
 
@@ -170,7 +205,8 @@ html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="b"], [data-hud
 
   html[data-hud="new"][data-skin][data-hudbg="a"]:not(#_) .hud--corner > .hud__bar,
   html[data-hud="new"][data-skin][data-hudbg="a"]:not(#_) .hud-new__row::before {
-    background: var(--hs-a-sheen), var(--hs-a-tone), var(--hs-texture) 0 0 / 256px 256px, var(--hs-a-base);
+    background: var(--hs-a-boards), var(--hs-a-sheen), var(--hs-texture) 0 0 / 256px 256px, var(--hs-a-base);
+    filter: drop-shadow(0 6px 6px rgb(0 0 0 / 55%));
     box-shadow:
       inset 0 2px 0 var(--hs-light),
       inset 0 6px 12px rgb(0 0 0 / 50%),
@@ -186,8 +222,8 @@ html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="b"], [data-hud
       /* the groove: a dark line, a light lip under it */
       linear-gradient(180deg, rgb(0 0 0 / 70%) 0 2px, var(--hs-light) 2px 3px, rgb(0 0 0 / 45%) 3px, transparent 10px) 0 var(--hs-split) / 100% 10px no-repeat,
       var(--hs-a-tray) 0 var(--hs-split) / 100% 100% no-repeat,
+      var(--hs-a-boards),
       var(--hs-a-sheen),
-      var(--hs-a-tone),
       var(--hs-texture) 0 0 / 256px 256px,
       var(--hs-a-plate);
   }
@@ -252,7 +288,7 @@ html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="b"], [data-hud
     pointer-events: none;
   }
 
-  /* ── B: scrap plates on an iron rail ──────────────────────────────── */
+  /* ── B: resource pills on an iron rail (Classic: a chestnut cradle) ── */
 
   html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner > .hud__bar,
   html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud-new__row::before {
@@ -298,6 +334,43 @@ html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="b"], [data-hud
   html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner .hud__bar :is(.hud__resource-button, .hud__workers-button):hover {
     background: none;
     filter: brightness(1.15);
+  }
+
+  /* Modern: the steel plate enamelled in that colour (its scratches and rivets show through). */
+  html[data-hud="new"][data-skin="scrap"][data-hudbg="b"]:not(#_) .hud--corner .hud__bar :is(.hud__resource .hud__resource-button, .hud__workers .hud__workers-button)::after {
+    z-index: -2;
+    border-image: var(--hs-b-plate);
+    filter: brightness(0.85) contrast(1.15) drop-shadow(0 2px 1px rgb(0 0 0 / 55%));
+  }
+
+  html[data-hud="new"][data-skin="scrap"][data-hudbg="b"]:not(#_) .hud--corner .hud__bar :is(.hud__resource-button, .hud__workers-button)::before {
+    content: "";
+    position: absolute;
+    inset: 1px 3px;
+    z-index: -1;
+    border-radius: 6px;
+    background:
+      linear-gradient(90deg, var(--hs-res) 0 5px, transparent 5px),
+      linear-gradient(180deg, color-mix(in srgb, var(--hs-res) 55%, #000) 0%, color-mix(in srgb, var(--hs-res) 30%, #000) 100%);
+    mix-blend-mode: hard-light;
+    opacity: 0.9;
+    pointer-events: none;
+  }
+
+  /* Classic: Flash's glossy candy pill in that colour, a cream rim, inked. */
+  html[data-hud="new"][data-skin="flash"][data-hudbg="b"]:not(#_) .hud--corner .hud__bar :is(.hud__resource .hud__resource-button, .hud__workers .hud__workers-button)::after {
+    inset: 0 1px;
+    border: 0;
+    border-image: none;
+    border-radius: 999px;
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 22%) 0%, rgb(255 255 255 / 6%) 34%, transparent 36%),
+      linear-gradient(180deg, color-mix(in srgb, var(--hs-res) 52%, #1a0800) 0%, color-mix(in srgb, var(--hs-res) 26%, #120500) 100%);
+    box-shadow:
+      inset 0 0 0 2px color-mix(in srgb, var(--hs-res) 55%, #fff0c8),
+      inset 0 -3px 0 2px rgb(0 0 0 / 28%),
+      0 0 0 2px var(--hs-ink);
+    filter: drop-shadow(0 3px 2px rgb(0 0 0 / 50%));
   }
 
   /* The box: the profile on the chip plate (Modern: its socket round the critter). */
@@ -347,7 +420,7 @@ html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="b"], [data-hud
       var(--hs-c-tint);
     -webkit-backdrop-filter: var(--hs-c-backdrop);
     backdrop-filter: var(--hs-c-backdrop);
-    box-shadow: var(--hs-c-in), 0 8px 20px rgb(0 0 0 / 40%);
+    box-shadow: var(--hs-c-in), var(--hs-c-glow), 0 8px 20px rgb(0 0 0 / 40%);
     filter: none;
     text-shadow: 0 1px 2px rgb(0 0 0 / 85%), 0 0 8px rgb(0 0 0 / 45%);
   }
@@ -416,9 +489,6 @@ html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="b"], [data-hud
     mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0);
   }
 
-  html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud-new__row::after {
-    border-radius: 0 0 14px;
-  }
 
   html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud--corner > .hud__bar {
     border-radius: 12px;
@@ -429,22 +499,38 @@ html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="b"], [data-hud
   html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud--corner > .hud__bar {
     background: var(--hs-d-crest), var(--hs-d-base);
     box-shadow: inset 0 0 0 2px var(--hs-ink), var(--hs-d-bevel);
+    /* a thick slab: the ring's dark underside, then the shadow on the yard */
+    filter: drop-shadow(0 4px 0 var(--hs-d-slab)) drop-shadow(0 5px 0 var(--hs-ink)) drop-shadow(0 8px 6px rgb(0 0 0 / 50%));
   }
 
   /* The box: a crest banner behind the profile, an inked moulding, a dark tray for the row. */
   html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud-new__row::before {
     --hs-split: calc(var(--corner-row-top) - env(safe-area-inset-top, 0px) - 6px);
 
+    /* A hanging banner: its tails 18px below the box, a V cut between them (the shape a mask). */
+    bottom: calc(-1 * var(--hn-box-pad) - 18px);
+    z-index: -2;
     background:
       linear-gradient(180deg, var(--hs-ink) 0 3px, var(--hs-warm) 3px 4px, rgb(0 0 0 / 45%) 4px, transparent 10px) 0 calc(var(--hs-split) - 3px) / 100% 12px no-repeat,
-      var(--hs-d-tray) 0 var(--hs-split) / 100% 100% no-repeat,
+      var(--hs-d-tray) 8px var(--hs-split) / calc(100% - 16px) calc(100% - var(--hs-split) - 26px) no-repeat,
       linear-gradient(125deg, transparent 40%, rgb(255 255 255 / 8%) 40.5% 54%, transparent 54.5%),
       var(--hs-d-crest),
       var(--hs-d-banner);
-    border-radius: 0 0 14px;
-    /* the ink just inside the ring (the ring takes the edge's width) */
-    box-shadow: inset 0 0 0 calc(var(--skin-bar-edge) + 2px) var(--hs-ink), var(--hs-d-bevel);
-    outline: 2px solid var(--hs-ink);
+    border-radius: 0;
+    box-shadow: none;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0H100V100L50 87L0 100Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0H100V100L50 87L0 100Z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+  }
+
+  /* Its edge: the dock buttons' gold, inked inside, a dark line round the outside. */
+  html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud-new__row::after {
+    bottom: calc(-1 * var(--hn-box-pad) - 18px);
+    border: 0;
+    border-radius: 0;
+    background: var(--hs-d-edge) 0 0 / 100% 100% no-repeat;
+    -webkit-mask: none;
+    mask: none;
+    filter: drop-shadow(1.5px 0 0 var(--hs-ink)) drop-shadow(0 1.5px 0 var(--hs-ink)) drop-shadow(0 6px 5px rgb(0 0 0 / 45%));
   }
 
   /* The banner's name and level in dark-outlined cream, as the title signs letter theirs. */
@@ -544,6 +630,30 @@ html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="b"], [data-hud
   }
 }
 
+/* A full silo's readout: a slow shine sweeps across it (A, C, D; B's pills have their gloss). */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="c"], [data-hudbg="d"]):not(#_) .hud--corner .hud__resource-button--full::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 8px;
+    background: linear-gradient(105deg, transparent 38%, rgb(255 250 220 / 26%) 48%, rgb(255 255 255 / 34%) 50%, rgb(255 250 220 / 26%) 52%, transparent 62%) 0 0 / 300% 100% no-repeat;
+    animation: hs-shine 3.2s ease-in-out infinite;
+    pointer-events: none;
+  }
+}
+
+@keyframes hs-shine {
+  0% {
+    background-position: 100% 0;
+  }
+
+  55%,
+  100% {
+    background-position: 0% 0;
+  }
+}
+
 @keyframes hs-breathe {
   50% {
     box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%), 0 0 10px 2px var(--hs-glow);
@@ -572,6 +682,17 @@ html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="b"], [data-hud
     box-shadow: inset 0 2px 0 var(--hs-light), inset 0 -3px 6px rgb(0 0 0 / 55%), 0 0 0 1px var(--hs-b-trim), 0 4px 8px rgb(0 0 0 / 45%);
   }
 
+  /* A: each readout in a dark bay (the planks / plates show round them), the chips too. */
+  html[data-hud="new"][data-skin][data-hudbg="a"]:not(#_) .hud--corner .hud__resource:not(.hud__resource--shiny, .hud__resource--coins) .hud__resource-button {
+    border-radius: 6px;
+    background: var(--hs-a-bay);
+    box-shadow: inset 0 1px 3px rgb(0 0 0 / 65%), inset 0 -1px 0 var(--hs-a-bay-edge);
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="a"]:not(#_) .hud--corner :is(.hud__workers-button, .hud__resource--shiny .hud__resource-button, .hud__coins-button) {
+    background: var(--hs-a-bay), var(--hs-a-sheen), var(--hs-texture) 0 0 / 256px 256px, var(--hs-a-base);
+  }
+
   /* A: hairline grooves between the four columns. */
   html[data-hud="new"][data-skin][data-hudbg="a"]:not(#_) .hud--corner::before {
     background:
@@ -590,6 +711,14 @@ html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="b"], [data-hud
     box-shadow: inset 0 3px 0 var(--hs-light), inset 0 -3px 5px rgb(0 0 0 / 70%), 0 0 0 2px var(--hs-b-trim), 0 4px 8px rgb(0 0 0 / 45%);
   }
 
+  /* B: each readout on its own colour, as on a PC. */
+  html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner .hud__resource:not(.hud__resource--shiny, .hud__resource--coins) .hud__resource-button {
+    /* the colour fades out by the income line, a bright cap on top (the words stay on dark) */
+    border-radius: 8px 8px 0 0;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--hs-res) 60%, #120500) 0%, color-mix(in srgb, var(--hs-res) 30%, #0a0300) 55%, transparent 100%);
+    box-shadow: inset 0 2px 0 color-mix(in srgb, var(--hs-res) 70%, #fff0c8);
+  }
+
   /* B: the three chips on the end plate, behind their words (a filter on the chip would dim them). */
   html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner :is(.hud__workers-button, .hud__resource--shiny .hud__resource-button, .hud__coins-button) {
     isolation: isolate;
@@ -605,9 +734,12 @@ html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="b"], [data-hud
     inset: -2px;
     z-index: -1;
     box-sizing: border-box;
-    border: 10px solid transparent;
-    border-image: var(--hs-b-end);
-    filter: var(--hs-b-end-filter) drop-shadow(0 2px 2px rgb(0 0 0 / 50%));
+    border: 0;
+    border-radius: 12px;
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 20%) 0%, rgb(255 255 255 / 5%) 34%, transparent 36%),
+      linear-gradient(180deg, color-mix(in srgb, var(--hs-res) 52%, #120500) 0%, color-mix(in srgb, var(--hs-res) 26%, #0a0300) 100%);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--hs-res) 60%, #fff0c8), 0 0 0 1px var(--hs-ink), 0 3px 3px rgb(0 0 0 / 45%);
     pointer-events: none;
   }
 
