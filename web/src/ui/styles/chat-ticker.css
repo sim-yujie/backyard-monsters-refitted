@@ -1448,6 +1448,35 @@
   :root section.chat-box.chat-box--ticker.chat-box--typing :is(.chat-box__input, .chat-box__send) {
     min-height: 40px;
   }
+}
+
+/* Typing on a phone on its side: the sign steps aside and the sheet takes
+   the screen's top edge (astra round 2: one line showed over the keyboard);
+   the close disc moves inside the frame's corner. */
+@media (min-width: 621px) and (max-height: 500px) {
+  :root section.chat-box.chat-box--ticker.chat-box--open.chat-box--typing[data-sheet="full"] {
+    top: env(safe-area-inset-top, 0px);
+  }
+
+  :root section.chat-box.chat-box--ticker.chat-box--typing .chat-box__title {
+    display: none;
+  }
+
+  :root section.chat-box.chat-box--ticker.chat-box--typing .chat-box__grip {
+    display: none;
+  }
+
+  :root[data-skin] section.chat-box.chat-box--ticker.chat-box--typing .chat-box__head > .chat-box__close {
+    top: -10px;
+    right: -10px;
+    width: 40px;
+    height: 40px;
+  }
+
+  :root section.chat-box.chat-box--ticker.chat-box--open.chat-box--typing > .chat-box__rooms {
+    left: 0;
+    right: 40px;
+  }
 
   :root section.chat-box.chat-box--ticker .chat-box__room {
     padding-inline: 2px;
