@@ -1,84 +1,87 @@
 /*
  * The Ticker Dock (ui/chat/chatTicker.ts; owner, beta 12): World chat as a
- * two-line ticker that opens to a parchment dock. Everything here is under
+ * two-line ticker that opens to a game window. Everything here is under
  * `.chat-box--ticker`, which the box carries only while CHAT_TICKER is on:
  * set it to false and the old box (chat.css) draws exactly as before.
  *
  * The selectors start `:root section.chat-box.chat-box--ticker` so they
- * outrank the old box's rules (chat.css) and the looks' frame and plates
- * (skin.css) in any load order, without !important.
+ * outrank the old box's rules (chat.css) in any load order, without
+ *.
  *
- * Looks: Modern is light parchment in a wood and gold frame; Classic is the
- * cream of the game's Classic windows in a dark chocolate frame.
+ * The look is the game's own (owner, 16 Dec 2026: "Chat look and feel doesn't
+ * match the theme at all"): skin.css paints the folded ticker as one of the
+ * HUD's plates and the open chat as a window, Modern's riveted steel or
+ * Classic's parchment, with its sign and close disc (the window head,
+ * `.panel__titlebar`). These rules never set a border or a border image on
+ * either, so the paint is always the look's. Only the words' inks are the
+ * chat's own, from astra's design round (16 Dec 2026): light words and gold
+ * names on steel, dark words and brown names on parchment.
+ *
+ * Where it sits is at the end of the file: on an iPad or a PC one of the
+ * three directions of chatLayout.ts (`data-chat-layout` on <html>), on a
+ * phone a bottom sheet.
  */
 
 /* ── Inks ───────────────────────────────────────────────────────────── */
 
 :root section.chat-box.chat-box--ticker {
-  --tk-frame: linear-gradient(180deg, #b86c2c 0%, #924e1c 50%, #753b12 100%);
-  --tk-frame-border: #4d2409;
-  --tk-rim: #f3c474;
-  --tk-head: linear-gradient(180deg, #4b6177 0%, #3a4d60 100%);
-  --tk-surface: #fbf6ea;
-  --tk-stripe: #f2e8d2;
-  --tk-surface-border: #d9c39b;
-  --tk-text: #232f3d;
-  --tk-muted: #6f5f4a;
-  --tk-name: #b85109;
-  --tk-own: #1f7a38;
-  --tk-colon: #9b8466;
-  --tk-tab-bg: rgb(34 46 58 / 55%);
-  --tk-tab-border: rgb(226 178 102 / 35%);
-  --tk-tab-text: #eef3f8;
-  --tk-tab-on-bg: linear-gradient(180deg, #ffd24d 0%, #f2a518 65%, #d6810a 100%);
-  --tk-tab-on-border: #6e3a05;
-  --tk-tab-on-text: #2a1402;
-  --tk-notice-bg: #efe3c6;
-  --tk-notice-text: #654e2e;
-  --tk-mention-bg: #fff2c2;
-  --tk-mention-bar: #e89b10;
-  --tk-at-me-bg: #ffe07d;
-  --tk-at-me-text: #633400;
-  --tk-at: #1c649c;
-  --tk-gm-bg: #e7f6ea;
-  --tk-gm-bar: #239042;
-  --tk-gm-name: #166a2e;
-  --tk-gm-badge: linear-gradient(180deg, #3ec464 0%, #20883d 100%);
-  --tk-mod-bg: #e8f1fb;
-  --tk-mod-bar: #2a78c2;
-  --tk-mod-name: #1a5794;
-  --tk-mod-badge: linear-gradient(180deg, #4fa1eb 0%, #226ab0 100%);
+  /* The folded ticker sits on the HUD's dark plate in both looks. */
+  --tk-tick-text: #f6f9fc;
+  --tk-tick-name: #ffd35a;
+  --tk-tick-own: #8be892;
+  --tk-tick-muted: #c8d3df;
+
+  /* Open: Modern's steel window. */
+  --tk-text: #f6f9fc;
+  --tk-muted: #c8d3df;
+  --tk-name: #ffd35a;
+  --tk-own: #8be892;
+  --tk-own-bg: rgb(139 232 146 / 9%);
+  --tk-own-bar: rgb(139 232 146 / 55%);
+  --tk-well: rgb(8 14 22 / 34%);
+  --tk-well-edge: rgb(0 0 0 / 38%);
+  --tk-line-rule: rgb(255 255 255 / 7%);
+  --tk-hover: rgb(255 255 255 / 5%);
+  --tk-mention-bg: #55492f;
+  --tk-mention-bar: #ffd35a;
+  --tk-at: #9fd3ff;
+  --tk-at-me-bg: #ffd35a;
+  --tk-at-me-text: #2c1a04;
+  --tk-gm: #216137;
+  --tk-mod: #245581;
+  --tk-cut: #ff8a7a;
+  --tk-alert-bg: rgb(197 58 28 / 26%);
+  --tk-alert-bar: #ff7a70;
+  --tk-input-bg: #202d39;
+  --tk-input-border: rgb(255 255 255 / 24%);
+  --tk-input-text: #f6f9fc;
+  --tk-placeholder: #9fb0c0;
+  --tk-input-focus: #ff8a2a;
+  --tk-lv-bg: #2b3640;
+  --tk-lv-border: #ffd35a;
+  --tk-lv-text: #fff7df;
+  --tk-pic-ground: #2b3640;
   --tk-unread: #e23c26;
   --tk-unread-ring: #fff3d6;
   --tk-other-unread: #f59e0b;
-  --tk-composer: #ede0c4;
-  --tk-input-bg: #ffffff;
-  --tk-input-border: #b89866;
-  --tk-input-focus: #e28b18;
-  --tk-input-text: #1f2b38;
-  --tk-placeholder: #7a6850;
-  --tk-btn-bg: rgb(29 40 52 / 60%);
-  --tk-btn-border: rgb(243 196 116 / 45%);
-  --tk-btn-text: #f5efe2;
-  --tk-lv-bg: #36485b;
-  --tk-lv-border: #f3b538;
-  --tk-lv-text: #fff7df;
-  --tk-ticker-bg: linear-gradient(180deg, #fdf8ec 0%, #f1e4c8 100%);
-  --tk-ticker-left: linear-gradient(180deg, #4b6177 0%, #374a5d 100%);
-  --tk-ticker-border: #96521e;
-  --tk-scroll: rgb(146 98 42 / 40%);
-  /* Names in the game's lettering (--font-display); the words in a plain
-     rounded face that fits about twice as many on a line, unless the player
-     picked Extra readable (Atkinson Hyperlegible) for everything. */
+  --tk-grip: rgb(226 234 242 / 75%);
+  --tk-scroll: rgb(255 255 255 / 28%);
+
+  /* Names and words in a plain rounded face that fits about twice as many on
+     a line as the game's lettering (astra: keep the game's lettering for
+     signs, tabs and buttons), unless the player picked Extra readable. */
   --tk-body: "Nunito", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --tk-body-weight: 600;
 
-  /* The old box's inks, for words on parchment. */
+  /* The window's sign and close disc stand this far above its frame. */
+  --tk-sign-room: 24px;
+
+  /* The old box's inks, for its rules still in play (the player's strip). */
   --chat-text: var(--tk-text);
   --chat-name: var(--tk-name);
   --chat-own: var(--tk-own);
-  --chat-gm: var(--tk-gm-name);
-  --chat-mod: var(--tk-mod-name);
+  --chat-gm: var(--tk-name);
+  --chat-mod: var(--tk-name);
   --chat-gm-ink: #ffffff;
   --chat-mod-ink: #ffffff;
 }
@@ -88,116 +91,89 @@
   --tk-body-weight: 400;
 }
 
+/* Classic: the Flash parchment window; the ticker on Flash's dark brown plate. */
 :root[data-skin="flash"] section.chat-box.chat-box--ticker {
-  --tk-frame: linear-gradient(180deg, #6b3b18 0%, #4e270e 55%, #3d1d09 100%);
-  --tk-frame-border: #2a1204;
-  --tk-rim: #d9ae62;
-  --tk-head: linear-gradient(180deg, #5d3214 0%, #41200a 100%);
-  --tk-surface: #f5e8cc;
-  --tk-stripe: #ecdcba;
-  --tk-surface-border: #c9ae7e;
-  --tk-text: #261509;
-  --tk-muted: #6c5236;
-  --tk-name: #b55410;
-  --tk-own: #1f6f2b;
-  --tk-colon: #8b6c48;
-  --tk-tab-bg: #401f0b;
-  --tk-tab-border: #b48540;
-  --tk-tab-text: #f3dfb8;
-  --tk-tab-on-bg: linear-gradient(180deg, #f7ecd2 0%, #e4d1aa 100%);
-  --tk-tab-on-border: #c99c54;
-  --tk-tab-on-text: #2c1506;
-  --tk-notice-bg: #e5d5b5;
-  --tk-notice-text: #594127;
-  --tk-mention-bg: #fce99f;
-  --tk-mention-bar: #c9770a;
+  --tk-tick-text: #fff6dc;
+  --tk-tick-name: #ffd35a;
+  --tk-tick-own: #a8ef9a;
+  --tk-tick-muted: #e8d3b0;
+
+  --tk-text: #3d2410;
+  --tk-muted: #6e4f30;
+  --tk-name: #854008;
+  --tk-own: #176b31;
+  --tk-own-bg: #ece2bd;
+  --tk-own-bar: rgb(23 107 49 / 55%);
+  --tk-well: rgb(255 250 236 / 55%);
+  --tk-well-edge: #d8b98a;
+  --tk-line-rule: rgb(120 80 30 / 13%);
+  --tk-hover: rgb(120 80 30 / 7%);
+  --tk-mention-bg: #f6d989;
+  --tk-mention-bar: #8a5000;
+  --tk-at: #1a5485;
   --tk-at-me-bg: #f6cf59;
   --tk-at-me-text: #4d2200;
-  --tk-at: #1a5485;
-  --tk-gm-bg: #e3f0dc;
-  --tk-gm-bar: #287f35;
-  --tk-gm-name: #1c6127;
-  --tk-gm-badge: linear-gradient(180deg, #3ba84b 0%, #22752e 100%);
-  --tk-mod-bg: #dfe9f5;
-  --tk-mod-bar: #2766a3;
-  --tk-mod-name: #1c4c7d;
-  --tk-mod-badge: linear-gradient(180deg, #4b8fd1 0%, #235c94 100%);
-  --tk-unread: #b81b1b;
-  --tk-unread-ring: #f0c97a;
-  --tk-composer: #e9d9b8;
-  --tk-input-bg: #fbf8f0;
+  --tk-cut: #b3261e;
+  --tk-alert-bg: #f6d6c8;
+  --tk-alert-bar: #b8331a;
+  --tk-input-bg: #fffaf0;
   --tk-input-border: #b49464;
+  --tk-input-text: #3d2410;
+  --tk-placeholder: #8a6c4a;
   --tk-input-focus: #b96d12;
-  --tk-input-text: #241307;
-  --tk-placeholder: #75604a;
-  --tk-btn-bg: #361908;
-  --tk-btn-border: #c49650;
-  --tk-btn-text: #f7e4be;
   --tk-lv-bg: #4b240b;
   --tk-lv-border: #dfb362;
   --tk-lv-text: #fff2ce;
-  --tk-ticker-bg: linear-gradient(180deg, #f6e9cc 0%, #e9d7b1 100%);
-  --tk-ticker-left: linear-gradient(180deg, #5d3214 0%, #41200a 100%);
-  --tk-ticker-border: #6b3b18;
+  --tk-pic-ground: #ead6b0;
+  --tk-unread: #b81b1b;
+  --tk-unread-ring: #f0c97a;
+  --tk-grip: rgb(92 52 20 / 60%);
+  --tk-scroll: rgb(120 80 30 / 40%);
+  --tk-sign-room: 26px;
 }
 
-/* ── The box: where it sits (see the sizes below) ──────────────────── */
+/* ── The box ───────────────────────────────────────────────────────── */
 
 :root section.chat-box.chat-box--ticker {
   gap: 0;
   color: var(--tk-text);
-  /* The looks' plates shade light words for dark steel; on parchment that blurs them. */
   text-shadow: none;
   font-size: 13px;
   line-height: 1.28;
   pointer-events: none;
 }
 
-/* Folded, only the ticker shows: the rooms, lines and input wait inside. */
+/* Folded, only the ticker shows: the head, rooms, lines and input wait inside. */
 :root section.chat-box.chat-box--ticker:not(.chat-box--open) > :not(.chat-box__tab) {
   display: none;
 }
 
-/* ── The ticker: the folded chat ───────────────────────────────────── */
+/* ── The ticker: the folded chat, one of the HUD's plates ──────────── */
 
+/* skin.css paints it (the bar list and its edge); this only lays it out. */
 :root section.chat-box.chat-box--ticker .chat-box__tab {
   box-sizing: border-box;
   align-self: stretch;
   display: flex;
-  align-items: stretch;
-  gap: 0;
+  align-items: center;
+  gap: 8px;
   width: 100%;
-  height: var(--tk-ticker-height, 48px);
+  height: var(--tk-ticker-height, 52px);
   min-height: 0;
-  padding: 0;
-  border: 2px solid var(--tk-ticker-border);
-  border-image: none;
-  border-radius: 10px;
-  background: var(--tk-ticker-bg);
-  box-shadow:
-    0 4px 10px rgb(0 0 0 / 38%),
-    inset 0 1px 0 rgb(255 255 255 / 65%);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  filter: none;
-  color: var(--tk-text);
+  padding: 0 10px 0 2px;
+  color: var(--tk-tick-text);
   font: inherit;
   font-weight: 400;
-  text-shadow: none;
   text-align: left;
-  overflow: hidden;
+  overflow: visible;
   cursor: pointer;
   pointer-events: auto;
-}
-
-:root section.chat-box.chat-box--ticker .chat-box__tab:hover {
-  background: var(--tk-ticker-bg);
-  filter: brightness(1.03);
+  touch-action: none;
 }
 
 :root section.chat-box.chat-box--ticker .chat-box__tab:focus-visible {
   outline: 3px solid var(--tk-input-focus);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
 /* The old tab's words, dot and ×: the ticker says it with its marks. */
@@ -205,56 +181,63 @@
   display: none;
 }
 
-/* Other rooms' new lines: the amber dot, top right by the chevron (the room
-   tabs carry the same dot when open). */
+/* Other rooms' new lines: the amber dot in the plate's top right corner. */
 :root section.chat-box.chat-box--ticker:not(.chat-box--open)[data-unread="true"] .chat-box__tab::after {
-  top: 5px;
-  right: 6px;
+  top: -3px;
+  right: -3px;
   left: auto;
-  width: 9px;
-  height: 9px;
-  border: 1.5px solid var(--tk-unread-ring);
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--tk-unread-ring);
   background: var(--tk-other-unread);
   z-index: 1;
 }
 
-/* The bubble on its slate plate, the count and the "@" on it. */
+/* The painted speech bubble, always there (astra: never swapped for a bare
+   number); the count of new lines on its corner as the dock buttons wear
+   theirs, and a gold "@" under it when a new line names the player. */
 :root section.chat-box.chat-box--ticker .chat-box__mark {
   position: relative;
   flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  width: 44px;
-  background: var(--tk-ticker-left);
-  border-right: 1px solid var(--tk-ticker-border);
-  color: #f6ead2;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
 }
 
-:root section.chat-box.chat-box--ticker .chat-box__badge,
-:root section.chat-box.chat-box--ticker .chat-box__ping {
+:root section.chat-box.chat-box--ticker .chat-box__bubble {
+  display: block;
+  width: 32px;
+  height: 32px;
+  filter: drop-shadow(0 2px 1px rgb(0 0 0 / 45%));
+}
+
+:root section.chat-box.chat-box--ticker :is(.chat-box__badge, .chat-box__ping) {
+  position: absolute;
+  right: -5px;
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  min-width: 18px;
-  height: 18px;
+  min-width: 19px;
+  height: 19px;
   padding: 0 4px;
-  border: 1.5px solid var(--tk-unread-ring);
-  border-radius: 9px;
+  border: 2px solid var(--tk-unread-ring);
+  border-radius: 10px;
   font-family: var(--font-display);
   font-size: 10px;
   line-height: 1;
+  text-shadow: none;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 45%);
 }
 
 :root section.chat-box.chat-box--ticker .chat-box__badge {
+  top: -5px;
   background: var(--tk-unread);
   color: #ffffff;
 }
 
 :root section.chat-box.chat-box--ticker .chat-box__ping {
-  order: -1;
+  bottom: -5px;
   background: linear-gradient(180deg, #ffd24d 0%, #f2a518 100%);
   color: #3a1d00;
   font-size: 11px;
@@ -264,17 +247,9 @@
   display: none;
 }
 
-/* With a count or an "@" to show, they take the bubble's place: one mark per row, none on another. */
-:root section.chat-box.chat-box--ticker .chat-box__mark:has(> :is(.chat-box__badge, .chat-box__ping):not([hidden])) > .chat-box__bubble {
-  display: none;
-}
-
-/* Named in a new line: the ticker's frame glows gold until the chat is opened. */
-:root section.chat-box.chat-box--ticker:not(.chat-box--open)[data-mention="true"] .chat-box__tab {
-  border-color: var(--tk-mention-bar);
-  box-shadow:
-    0 0 0 2px rgb(255 210 77 / 55%),
-    0 4px 10px rgb(0 0 0 / 38%);
+/* Named in a new line: the plate glows gold until the chat is opened. */
+:root[data-skin] section.chat-box.chat-box--ticker:not(.chat-box--open)[data-mention="true"] .chat-box__tab {
+  filter: drop-shadow(0 0 3px #ffd35a) drop-shadow(0 0 6px rgb(255 190 40 / 70%));
 }
 
 /* The two newest lines, one row each, cut with "…". */
@@ -285,7 +260,6 @@
   flex-direction: column;
   justify-content: center;
   gap: 1px;
-  padding: 0 6px 0 8px;
 }
 
 :root section.chat-box.chat-box--ticker .chat-box__tick {
@@ -296,179 +270,203 @@
   white-space: nowrap;
   font-family: var(--tk-body);
   font-weight: var(--tk-body-weight);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.3;
-  color: var(--tk-text);
+  color: var(--tk-tick-text);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
 }
 
 :root section.chat-box.chat-box--ticker .chat-box__tick-name {
   margin-right: 0.35em;
-  font-family: var(--font-display);
-  font-weight: var(--display-weight, 400);
-  color: var(--tk-name);
+  font-weight: 800;
+  color: var(--tk-tick-name);
 }
 
 :root section.chat-box.chat-box--ticker .chat-box__tick-name::after {
   content: ":";
-  color: var(--tk-colon);
 }
 
 :root section.chat-box.chat-box--ticker .chat-box__tick--own .chat-box__tick-name {
-  color: var(--tk-own);
-}
-
-:root section.chat-box.chat-box--ticker .chat-box__tick--gm .chat-box__tick-name {
-  color: var(--tk-gm-name);
-}
-
-:root section.chat-box.chat-box--ticker .chat-box__tick--mod .chat-box__tick-name {
-  color: var(--tk-mod-name);
+  color: var(--tk-tick-own);
 }
 
 :root section.chat-box.chat-box--ticker :is(.chat-box__tick--note, .chat-box__tick--status) {
-  color: var(--tk-muted);
+  color: var(--tk-tick-muted);
   font-style: italic;
 }
 
 :root section.chat-box.chat-box--ticker :is(.chat-box__tick-gm, .chat-box__tick-mod) {
   display: inline-block;
   margin-right: 0.3em;
-  padding: 0 0.3em;
+  padding: 0 0.35em;
   border-radius: 3px;
-  background: var(--tk-gm-badge);
+  background: var(--tk-gm);
   color: #ffffff;
   font-family: var(--font-display);
   font-size: 9px;
-  line-height: 1.45;
+  line-height: 1.5;
   vertical-align: 0.12em;
+  text-shadow: none;
 }
 
 :root section.chat-box.chat-box--ticker .chat-box__tick-mod {
-  background: var(--tk-mod-badge);
+  background: var(--tk-mod);
 }
 
-:root section.chat-box.chat-box--ticker .chat-box__chevron {
-  flex: none;
-  align-self: center;
-  margin-right: 8px;
-  color: var(--tk-ticker-border);
-}
+/* ── Open: a game window ───────────────────────────────────────────── */
 
-/* ── Open: the dock ────────────────────────────────────────────────── */
-
+/* skin.css paints the frame (`.chat-box--open` is in its window list). */
 :root section.chat-box.chat-box--ticker.chat-box--open {
   box-sizing: border-box;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
-  grid-template-areas:
-    "rooms full tab"
-    "rule rule rule"
-    "lines lines lines"
-    "status status status"
-    "player player player"
-    "form form form";
-  column-gap: 4px;
-  row-gap: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   max-height: none;
-  padding: 5px;
-  border: 2px solid var(--tk-frame-border);
-  border-image: none;
-  border-radius: 12px;
-  background: var(--tk-frame);
-  box-shadow:
-    0 10px 26px rgb(32 18 6 / 45%),
-    inset 0 0 0 1px var(--tk-rim);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  filter: none;
-  overflow: hidden;
+  padding: 0 2px 2px;
+  overflow: visible;
   visibility: visible;
   pointer-events: auto;
   z-index: 2;
-  --chat-text: var(--tk-text);
-  --chat-name: var(--tk-name);
-  --chat-own: var(--tk-own);
 }
 
-/* The header: one slate (Classic: dark wood) bar under the tabs and buttons. */
-:root section.chat-box.chat-box--ticker.chat-box--open::before {
-  content: "";
-  grid-area: 1 / 1 / 2 / 4;
-  border-radius: 8px;
-  background: var(--tk-head);
-  box-shadow: inset 0 -1px 0 rgb(243 196 116 / 45%);
+/* The ticker is the way in; open, the close disc (and a phone's grip) is the way out. */
+:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__tab {
+  display: none;
 }
 
-:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__rooms {
-  grid-area: rooms;
-  align-self: center;
-  gap: 3px;
-  min-width: 0;
+/* The head: the "Chat" sign riding on the frame's top edge and the painted
+   close disc on its corner, as on every window (skin.css `.panel__titlebar`).
+   The sign is the smaller one of the docked windows (skin.css `.map-panel`). */
+:root section.chat-box.chat-box--ticker .chat-box__head {
+  position: relative;
+  flex: none;
+  display: block;
   margin: 0;
-  padding: 4px;
   border: 0;
   background: none;
+  touch-action: none;
 }
 
-:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__full {
-  grid-area: full;
+:root[data-skin="flash"] section.chat-box.chat-box--ticker.chat-box--open {
+  --skin-title-height: 50px;
+  --skin-title-cap: 40px;
+  --skin-title-lift: 40px;
+  --skin-title-pad: 6px;
 }
 
-:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__tab {
-  grid-area: tab;
+:root[data-skin] section.chat-box.chat-box--ticker .chat-box__title {
+  min-width: 128px;
+  margin: 0;
+  padding-inline: 18px;
+  font-size: 19px;
 }
 
-:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__rule {
-  grid-area: rule;
+:root[data-skin="flash"] section.chat-box.chat-box--ticker .chat-box__title {
+  padding-inline: 10px;
+  font-size: 18px;
 }
 
-:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__lines {
-  grid-area: lines;
+/* The close disc: the look's painted disc, as on every window (the steel
+   plate the look gives the window's other buttons would cover it). */
+:root[data-skin] section.chat-box.chat-box--ticker .chat-box__head > .chat-box__close,
+:root[data-skin] section.chat-box.chat-box--ticker .chat-box__head > .chat-box__close:hover:not(:disabled) {
+  border: 0;
+  border-image: none;
+  background: var(--skin-close) center / contain no-repeat;
+  box-shadow: none;
+  color: transparent;
+  font-size: 0;
+  text-shadow: none;
 }
 
-:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__status {
-  grid-area: status;
+:root[data-skin] section.chat-box.chat-box--ticker .chat-box__head > .chat-box__close:hover:not(:disabled) {
+  filter: drop-shadow(0 3px 2px rgb(0 0 0 / 35%)) brightness(1.1);
 }
 
-:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__player {
-  grid-area: player;
+/* No look (a tester's `?skin=glass`): a plain title row and a plain ×. */
+:root:not([data-skin]) section.chat-box.chat-box--ticker .chat-box__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
 }
 
-:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__form {
-  grid-area: form;
+:root:not([data-skin]) section.chat-box.chat-box--ticker .chat-box__title {
+  margin: 0;
+  font-size: var(--text-md, 16px);
 }
 
-/* Room tabs: pills on the bar, the shown room a gold plaque. */
+/* The phone sheet's grip: drawn only on a phone (below). */
+:root section.chat-box.chat-box--ticker .chat-box__grip {
+  display: none;
+}
+
+/* Room tabs: the window's painted tabs (skin.css's `.panel .tabs__tab`),
+   on their own row under the sign, clear of the close disc (astra). */
+:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__rooms {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__rooms[hidden] {
+  display: none;
+}
+
 :root section.chat-box.chat-box--ticker .chat-box__room {
+  position: relative;
   flex: 0 1 auto;
   display: block;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  min-height: 32px;
-  padding: 2px 8px;
-  border: 1px solid var(--tk-tab-border);
-  border-radius: 7px;
-  background: var(--tk-tab-bg);
-  color: var(--tk-tab-text);
+  min-height: 36px;
+  padding: 3px 4px 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
   font-family: var(--font-display);
   font-weight: var(--display-weight, 400);
-  font-size: 12px;
-  box-shadow: none;
+  font-size: 13px;
 }
 
-:root section.chat-box.chat-box--ticker .chat-box__room:hover {
-  background: var(--tk-tab-bg);
-  filter: brightness(1.15);
+:root[data-skin] section.chat-box.chat-box--ticker .chat-box__room {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0 var(--skin-tab-cap);
+  border-image-source: var(--skin-tab-off);
+  border-image-slice: 0 var(--skin-tab-slice) fill;
+  border-image-width: 0 var(--skin-tab-cap);
+  border-image-repeat: stretch;
+  color: var(--skin-tab-ink-off);
+  text-shadow: none;
 }
 
-:root section.chat-box.chat-box--ticker .chat-box__room--on {
-  border-color: var(--tk-tab-on-border);
-  background: var(--tk-tab-on-bg);
-  color: var(--tk-tab-on-text);
-  box-shadow: 0 2px 0 rgb(0 0 0 / 30%), inset 0 1px 0 rgb(255 251 222 / 85%);
+:root[data-skin] section.chat-box.chat-box--ticker .chat-box__room:hover {
+  background: none;
+  filter: brightness(1.1);
+}
+
+:root[data-skin] section.chat-box.chat-box--ticker .chat-box__room--on {
+  min-height: 40px;
+  border-image-source: var(--skin-tab-on);
+  color: var(--skin-tab-ink);
+  text-shadow: 0 1px 0 rgb(255 255 255 / 45%);
+}
+
+:root section.chat-box.chat-box--ticker .chat-box__room:focus-visible {
+  outline: 2px solid var(--tk-input-focus);
+  outline-offset: -2px;
 }
 
 :root section.chat-box.chat-box--ticker .chat-box__room :is(img, .country-flag) {
@@ -476,96 +474,23 @@
   margin-right: 3px;
 }
 
-:root section.chat-box.chat-box--ticker .chat-box__room--unread {
-  padding-right: 13px;
-}
-
 :root section.chat-box.chat-box--ticker .chat-box__room--unread::after {
-  top: 3px;
-  right: 3px;
+  top: 2px;
+  right: -8px;
   border: 1.5px solid var(--tk-unread-ring);
   background: var(--tk-other-unread);
 }
 
-/* A picked player's strip: the dock keeps its height, so the room tabs and
-   Global's line stay (the old box let them step aside for the strip). */
-:root section.chat-box.chat-box--ticker.chat-box--open:has(> .chat-box__player:not([hidden])) > .chat-box__rooms:not([hidden]) {
-  display: flex;
-}
-
-:root section.chat-box.chat-box--ticker.chat-box--open:has(> .chat-box__player:not([hidden])) {
-  overflow: hidden;
-}
-
-@media (min-height: 501px) {
-  :root section.chat-box.chat-box--ticker.chat-box--open:has(> .chat-box__player:not([hidden])) > .chat-box__rule:not([hidden]) {
-    display: block;
-  }
-}
-
-/* The bar's two buttons: full screen, and fold (the tab, as a chevron). */
-:root section.chat-box.chat-box--ticker .chat-box__full,
-:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__tab {
-  box-sizing: border-box;
-  align-self: center;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 32px;
-  margin: 4px 4px 4px 0;
-  padding: 0;
-  border: 1px solid var(--tk-btn-border);
-  border-radius: 7px;
-  background: var(--tk-btn-bg);
-  box-shadow: none;
-  color: var(--tk-btn-text);
-  cursor: pointer;
-}
-
-:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__full {
-  margin-right: 0;
-}
-
-:root section.chat-box.chat-box--ticker :is(.chat-box__full, .chat-box__room),
-:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__tab {
-  position: relative;
-}
-
-:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__tab > :is(.chat-box__mark, .chat-box__ticker) {
-  display: none;
-}
-
-:root section.chat-box.chat-box--ticker.chat-box--open .chat-box__chevron {
-  margin: 0;
-  color: inherit;
-  transform: rotate(180deg);
-}
-
-:root section.chat-box.chat-box--ticker :is(.chat-box__full, .chat-box__tab):focus-visible {
-  outline: 2px solid var(--tk-rim);
-  outline-offset: 1px;
-}
-
-:root section.chat-box.chat-box--ticker .chat-box__full-out,
-:root section.chat-box.chat-box--ticker.chat-box--full .chat-box__full-in {
-  display: none;
-}
-
-:root section.chat-box.chat-box--ticker.chat-box--full .chat-box__full-out {
-  display: block;
-}
-
 /* Global's manners line: one row, the rest in its tooltip. */
 :root section.chat-box.chat-box--ticker .chat-box__rule {
-  margin: 5px 0 0;
+  flex: none;
+  margin: 0;
   padding: 3px 8px;
-  border: 1px solid var(--tk-surface-border);
-  border-bottom: 0;
-  border-radius: 6px 6px 0 0;
-  background: var(--tk-notice-bg);
-  color: var(--tk-notice-text);
+  border-radius: 6px;
+  background: var(--tk-well);
+  color: var(--tk-muted);
   font-family: var(--tk-body);
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1.3;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -574,19 +499,18 @@
 
 /* ── The lines ─────────────────────────────────────────────────────── */
 
+/* The box has a set height everywhere it opens, so the lines start from
+   their content and give way (layout-rules: never a zero basis). */
 :root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__lines {
-  flex: none;
+  flex: 1 1 auto;
   height: auto;
   min-height: 0;
   max-height: none;
-  margin: 5px 0 0;
-  border: 1px solid var(--tk-surface-border);
+  margin: 0;
+  padding: 2px 0;
+  border: 1px solid var(--tk-well-edge);
   border-radius: 6px;
-  background: var(--tk-surface);
-  /* A soft shade under the top edge: the line cut there reads as history above. */
-  box-shadow:
-    inset 0 8px 8px -6px rgb(77 36 9 / 24%),
-    inset 0 2px 6px rgb(102 68 28 / 10%);
+  background: var(--tk-well);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -594,60 +518,56 @@
   scrollbar-color: var(--tk-scroll) transparent;
 }
 
-:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__rule:not([hidden]) + .chat-box__lines {
-  margin-top: 0;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-}
-
 :root section.chat-box.chat-box--ticker .chat-line {
   position: relative;
   box-sizing: border-box;
-  min-height: 29px;
-  padding: 2px 8px 2px 36px;
+  min-height: 36px;
+  padding: 5px 8px 5px 42px;
   border: 0;
-  border-bottom: 1px solid rgb(120 90 50 / 10%);
+  border-bottom: 1px solid var(--tk-line-rule);
   color: var(--tk-text);
   font-family: var(--tk-body);
   font-weight: var(--tk-body-weight);
+  font-size: 14px;
+  line-height: 1.32;
   text-shadow: none;
 }
 
-:root section.chat-box.chat-box--ticker .chat-line:nth-child(even) {
-  background: var(--tk-stripe);
+:root section.chat-box.chat-box--ticker .chat-line:last-child {
+  border-bottom: 0;
 }
 
 :root section.chat-box.chat-box--ticker .chat-line:hover {
-  background: var(--tk-stripe);
+  background: var(--tk-hover);
 }
 
 /* The speaker's picture, with their level on a stamp under it. */
 :root section.chat-box.chat-box--ticker .chat-line > .chat-line__pic {
   position: absolute;
-  top: 2px;
-  left: 6px;
-  width: 24px;
-  height: 24px;
+  top: 4px;
+  left: 7px;
+  width: 26px;
+  height: 26px;
   margin: 0;
   border: 2px solid var(--tk-lv-bg);
-  background: #e9dcc0;
+  background: var(--tk-pic-ground);
 }
 
 :root section.chat-box.chat-box--ticker .chat-line[data-level]::after {
   content: attr(data-level);
   position: absolute;
-  top: 17px;
+  top: 21px;
   left: 5px;
   box-sizing: border-box;
-  min-width: 26px;
+  min-width: 30px;
   padding: 0 2px;
   border: 1px solid var(--tk-lv-border);
   border-radius: 6px;
   background: var(--tk-lv-bg);
   color: var(--tk-lv-text);
   font-family: var(--font-display);
-  font-size: 8.5px;
-  line-height: 10px;
+  font-size: 10px;
+  line-height: 12px;
   text-align: center;
   pointer-events: none;
 }
@@ -664,37 +584,54 @@
 
 :root section.chat-box.chat-box--ticker .chat-line__name {
   margin-right: 0.3em;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--tk-name);
-  font-family: var(--font-display);
-  font-weight: var(--display-weight, 400);
-  font-size: 13.5px;
+  font-family: var(--tk-body);
+  font-weight: 800;
+  font-size: 14px;
   text-shadow: none;
 }
 
 :root section.chat-box.chat-box--ticker .chat-line__name::after {
-  color: var(--tk-colon);
+  color: var(--tk-muted);
+}
+
+:root section.chat-box.chat-box--ticker .chat-line--own {
+  background: var(--tk-own-bg);
+  box-shadow: inset 3px 0 0 var(--tk-own-bar);
 }
 
 :root section.chat-box.chat-box--ticker .chat-line--own .chat-line__name {
   color: var(--tk-own);
 }
 
-:root section.chat-box.chat-box--ticker .chat-line--gm {
-  background: var(--tk-gm-bg);
-  box-shadow: inset 4px 0 0 var(--tk-gm-bar);
+/* The game team and moderators: a badge by the name, the line untinted (astra). */
+:root section.chat-box.chat-box--ticker :is(.chat-line--gm, .chat-line--mod) {
+  background: none;
+  box-shadow: none;
 }
 
-:root section.chat-box.chat-box--ticker .chat-line--gm .chat-line__name {
-  color: var(--tk-gm-name);
+:root section.chat-box.chat-box--ticker :is(.chat-line--gm, .chat-line--mod) .chat-line__name {
+  color: var(--tk-name);
 }
 
-:root section.chat-box.chat-box--ticker .chat-line--mod {
-  background: var(--tk-mod-bg);
-  box-shadow: inset 4px 0 0 var(--tk-mod-bar);
+:root section.chat-box.chat-box--ticker :is(.chat-line__gm, .chat-line__mod) {
+  margin-right: 0.35em;
+  padding: 0 0.4em;
+  border-radius: 4px;
+  background: var(--tk-gm);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 10px;
+  line-height: 1.6;
+  vertical-align: 0.1em;
+  text-shadow: none;
 }
 
-:root section.chat-box.chat-box--ticker .chat-line--mod .chat-line__name {
-  color: var(--tk-mod-name);
+:root section.chat-box.chat-box--ticker .chat-line__mod {
+  background: var(--tk-mod);
 }
 
 /* A line that names the player: gold, a bar down the side. */
@@ -703,29 +640,9 @@
   box-shadow: inset 4px 0 0 var(--tk-mention-bar);
 }
 
-:root section.chat-box.chat-box--ticker .chat-line--own {
-  box-shadow: inset 4px 0 0 rgb(31 122 56 / 45%);
-}
-
-:root section.chat-box.chat-box--ticker :is(.chat-line__gm, .chat-line__mod) {
-  margin-right: 0.3em;
-  padding: 0 0.35em;
-  border-radius: 4px;
-  background: var(--tk-gm-badge);
-  color: #ffffff;
-  font-family: var(--font-display);
-  font-size: 10px;
-  line-height: 1.5;
-  vertical-align: 0.12em;
-}
-
-:root section.chat-box.chat-box--ticker .chat-line__mod {
-  background: var(--tk-mod-badge);
-}
-
 :root section.chat-box.chat-box--ticker .chat-line__at {
   color: var(--tk-at);
-  font-weight: 700;
+  font-weight: 800;
 }
 
 :root section.chat-box.chat-box--ticker .chat-line__at--me {
@@ -735,16 +652,19 @@
   color: var(--tk-at-me-text);
 }
 
-/* In the ticker a cut pill would end square: the player's @name in bold amber instead. */
+/* In the ticker a cut pill would end square: the player's @name in bold gold instead. */
+:root section.chat-box.chat-box--ticker .chat-box__tick .chat-line__at {
+  color: var(--tk-tick-text);
+}
+
 :root section.chat-box.chat-box--ticker .chat-box__tick .chat-line__at--me {
   padding: 0;
   background: none;
-  color: #8a4a00;
-  font-weight: 800;
+  color: var(--tk-tick-name);
 }
 
 :root section.chat-box.chat-box--ticker .chat-line__cut {
-  color: #b3261e;
+  color: var(--tk-cut);
 }
 
 /* The chat's own words and an Alliance room's automatic lines: no picture, a quiet note. */
@@ -756,62 +676,45 @@
 }
 
 :root section.chat-box.chat-box--ticker .chat-line--alert {
-  background: #fbe3dc;
-  box-shadow: inset 4px 0 0 #c53a1c;
+  background: var(--tk-alert-bg);
+  box-shadow: inset 4px 0 0 var(--tk-alert-bar);
   color: var(--tk-text);
   font-style: normal;
 }
 
 /* What the chat is doing while not joined ("Reconnecting…"). */
 :root section.chat-box.chat-box--ticker .chat-box__status {
-  margin-top: 4px;
-  padding: 2px 8px;
-  color: #fbeed2;
-  font-size: 11px;
+  flex: none;
+  padding: 0 8px;
+  color: var(--tk-muted);
+  font-size: 12px;
 }
 
 :root section.chat-box.chat-box--ticker .chat-box__link {
-  color: #ffd24d;
+  color: var(--tk-name);
 }
 
-/* ── A picked player's strip and the input, on the frame's foot ────── */
+/* ── A picked player's strip and the input ─────────────────────────── */
 
+/* The strip's buttons are the window's own (skin.css); only its ground is the chat's. */
 :root section.chat-box.chat-box--ticker .chat-box__player {
-  margin-top: 5px;
-  border: 1px solid var(--tk-surface-border);
+  flex: none;
+  margin: 0;
+  border: 1px solid var(--tk-well-edge);
   border-radius: 7px;
-  background: var(--tk-composer);
+  background: var(--tk-well);
   color: var(--tk-text);
 }
 
 :root section.chat-box.chat-box--ticker .chat-box__player-name {
   color: var(--tk-name);
-  font-family: var(--font-display);
-  font-weight: var(--display-weight, 400);
+  font-family: var(--tk-body);
+  font-weight: 800;
 }
 
 :root section.chat-box.chat-box--ticker .chat-box__player-name::after {
   content: " \203A";
   color: var(--tk-muted);
-}
-
-/* The strip's picture buttons: light plates with dark words on the parchment
-   (Modern's steel plates carried white words, unreadable here); Classic's
-   painted cream plates already read well. Every word shows, on a phone too. */
-:root:not([data-skin="flash"]) section.chat-box.chat-box--ticker .chat-box__player .btn:not(.btn--primary, .chat-box__ban) {
-  border: 1px solid var(--tk-surface-border);
-  border-image: none;
-  border-radius: 7px;
-  background: var(--tk-surface);
-  box-shadow: 0 1px 0 rgb(77 36 9 / 22%);
-  color: var(--tk-text);
-  text-shadow: none;
-  filter: none;
-}
-
-:root:not([data-skin="flash"]) section.chat-box.chat-box--ticker .chat-box__player .btn:not(.btn--primary, .chat-box__ban):hover:not(:disabled) {
-  background: #fffdf7;
-  color: var(--tk-text);
 }
 
 :root section.chat-box.chat-box--ticker .chat-box__action--icon .chat-box__action-label {
@@ -823,31 +726,31 @@
   font-size: 10px;
 }
 
-:root section.chat-box.chat-box--ticker .chat-box__note {
-  color: var(--tk-text);
-}
-
-:root section.chat-box.chat-box--ticker .chat-box__player-close {
+:root section.chat-box.chat-box--ticker :is(.chat-box__note, .chat-box__player-close) {
   color: var(--tk-text);
 }
 
 :root section.chat-box.chat-box--ticker .chat-box__form {
+  flex: none;
+  display: flex;
+  align-items: center;
   gap: 6px;
-  margin-top: 5px;
-  padding: 5px;
-  border-radius: 7px;
-  background: var(--tk-composer);
+  margin: 0;
+  padding: 0;
 }
 
 :root section.chat-box.chat-box--ticker .chat-box__input {
-  min-height: 36px;
-  padding: 0 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 12px;
   border: 1.5px solid var(--tk-input-border);
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--tk-input-bg);
   color: var(--tk-input-text);
   font-family: var(--tk-body);
-  font-size: 14px;
+  font-size: 15px;
+  text-shadow: none;
 }
 
 :root section.chat-box.chat-box--ticker .chat-box__input::placeholder {
@@ -857,38 +760,28 @@
 
 :root section.chat-box.chat-box--ticker .chat-box__input:focus-visible {
   border-color: var(--tk-input-focus);
-  box-shadow: 0 0 0 2px rgb(226 139 24 / 30%);
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tk-input-focus) 35%, transparent);
 }
 
 :root section.chat-box.chat-box--ticker .chat-box__send {
-  min-width: 72px;
+  flex: none;
+  min-width: 80px;
 }
 
-/* A touch screen: the room tabs and the bar's buttons are 44px to a finger.
-   On a phone they look 36px tall (the lines need the room) and reach 4px
-   past their edges into the bar's padding; on a tablet they are 44px. The
-   input's words are 16px so the phone does not zoom in on them, and every
-   other button in the dock is 44px too. */
+/* A touch screen: tabs, the strip's buttons and names take a finger. The
+   input's words are 16px so the phone does not zoom in on them. */
 @media (pointer: coarse) {
   :root section.chat-box.chat-box--ticker .chat-box__room {
-    min-height: 36px;
+    min-height: 40px;
   }
 
-  :root section.chat-box.chat-box--ticker .chat-box__full,
-  :root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__tab {
-    width: 40px;
-    height: 36px;
-  }
-
-  :root section.chat-box.chat-box--ticker :is(.chat-box__room, .chat-box__full)::before,
-  :root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__tab::before {
-    content: "";
-    position: absolute;
-    inset: -4px -2px;
+  :root[data-skin] section.chat-box.chat-box--ticker .chat-box__room--on {
+    min-height: 44px;
   }
 
   :root section.chat-box.chat-box--ticker .chat-box__input {
-    min-height: 40px;
+    min-height: 44px;
     font-size: 16px;
   }
 
@@ -912,29 +805,428 @@
   }
 }
 
-@media (pointer: coarse) and (min-width: 621px) and (min-height: 501px) {
-  :root section.chat-box.chat-box--ticker .chat-box__room {
-    min-height: 44px;
+/* More's fan of bubbles rises from the dock into the middle of the screen:
+   while it is out the chat steps aside at every size, and is back as the
+   fan folds (layout check: Goals could not be pressed). */
+:root .overlay__layer:has(> .yard-dock .bubble-menu--open) > .chat-box.chat-box--ticker {
+  display: none;
+}
+
+/* ── Where it sits ─────────────────────────────────────────────────── */
+
+/* The dock's measures (dock-art.css) the chat keeps clear of, from the
+   bottom edge: the top of Map and Friends, the yard switcher's capsule over
+   them, and the top of the right-hand buttons (Collect all ends the bottom
+   row on a short screen and stands over Build on a tall one). */
+:root {
+  --tk-dock-row: calc(var(--dock-edge) + (var(--dock-disc-big) + var(--dock-disc)) / 2);
+  --tk-capsule-bottom: calc(var(--tk-dock-row) + var(--dock-gap));
+  --tk-capsule-height: 52px;
+  /* The left column's top: the capsule on an own yard, Home on a visit. */
+  --tk-left-top: calc(var(--tk-capsule-bottom) + var(--tk-capsule-height));
+  --tk-right-top: calc(var(--dock-edge) + var(--dock-disc-big) + var(--dock-collect-ring));
+  /* The Notice Board's button (events.css: the Events door's place). */
+  --tk-board-bottom: calc(var(--hud-height) + var(--space-3) + var(--dock-disc));
+  --tk-edge: calc(var(--hud-inset) + var(--space-2));
+  --tk-gap: 12px;
+}
+
+:root:has(.yard-dock__left > .yard-dock__button--home) {
+  --tk-left-top: calc(var(--tk-capsule-bottom) + var(--dock-disc));
+}
+
+@media (min-width: 620.02px) and (min-height: 780.02px) {
+  :root {
+    --tk-right-top: calc(var(--dock-edge) + 2 * var(--dock-disc-big) + var(--dock-gap) + var(--dock-collect-ring));
+  }
+}
+
+@media (max-width: 620px) {
+  :root {
+    --tk-right-top: calc(var(--dock-edge) + 2 * var(--dock-disc-big) + var(--dock-gap) + var(--dock-collect-ring));
+    --tk-board-bottom: calc(var(--hud-height) + var(--space-2) + var(--dock-disc));
+  }
+}
+
+/* ── iPad and PC (all three directions) ────────────────────────────── */
+
+@media (min-width: 621px) and (min-height: 501px) {
+  /* Folded: beside Friends in the bottom row, up to Collect all. */
+  :root section.chat-box.chat-box--ticker {
+    top: auto;
+    right: auto;
+    bottom: calc(var(--dock-edge) + (var(--dock-disc-big) - var(--dock-disc)) / 2 + env(safe-area-inset-bottom, 0px));
+    left: calc(var(--dock-edge) + 2 * var(--dock-disc) + 2 * var(--dock-gap) + env(safe-area-inset-left, 0px));
+    width: min(
+      420px,
+      calc(
+        100% - 2 * var(--dock-edge) - 2 * var(--dock-disc) - 2 * var(--dock-gap) -
+          (2 * var(--dock-disc-big) + 4 * var(--dock-gap) + 2 * var(--dock-disc) + 2 * var(--dock-collect-ring))
+      )
+    );
+    --tk-ticker-height: 56px;
   }
 
-  :root section.chat-box.chat-box--ticker .chat-box__full,
-  :root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__tab {
+  /* Open, the window's full frame, as every other window wears it. */
+  :root[data-skin="scrap"] section.chat-box.chat-box--ticker.chat-box--open {
+    --skin-frame-width: 50px;
+    --skin-edge: 24px;
+  }
+
+  :root[data-skin="flash"] section.chat-box.chat-box--ticker.chat-box--open {
+    --skin-frame-width: 47.5px;
+    --skin-edge: 26px;
+  }
+
+  :root section.chat-box.chat-box--ticker.chat-box--open {
+    width: var(--tk-open-width, 440px);
+    animation: tk-rise 0.18s var(--easing, ease-out);
+  }
+
+  /* While the chat is open on the left the notices (top centre) keep to the
+     yard right of it, so a standing one (Repair all) never sits on its sign. */
+  :root:is([data-chat-layout="a"], [data-chat-layout="b"]) .overlay__layer:has(> .chat-box--ticker.chat-box--open) > .yard-notices {
+    --tk-dock-right: calc(var(--tk-edge) + var(--tk-open-width, 440px) + var(--space-3));
+    width: min(460px, calc(100% - var(--tk-dock-right) - 96px));
+    left: max(50%, calc(var(--tk-dock-right) + min(460px, calc(100% - var(--tk-dock-right) - 96px)) / 2));
+  }
+}
+
+/* A narrow upright tablet: Collect all and More come close to Friends, so
+   the folded ticker stands over Map and Friends (over the capsule). */
+@media (min-width: 621px) and (max-width: 900px) and (min-height: 501px) {
+  :root section.chat-box.chat-box--ticker:not(.chat-box--open) {
+    bottom: calc(var(--tk-left-top) + var(--tk-gap) + env(safe-area-inset-bottom, 0px));
+    left: calc(var(--dock-edge) + env(safe-area-inset-left, 0px));
+    width: min(420px, calc(100% - 2 * var(--dock-edge) - var(--dock-disc-big) - 2 * var(--dock-collect-ring) - var(--space-4)));
+  }
+}
+
+/* A friend's yard: past Prev and Next, where Map's column ends. */
+@media (min-width: 901px) and (min-height: 501px) {
+  :root .overlay__layer:has(> .friend-hop:not([hidden])) > section.chat-box.chat-box--ticker:not(.chat-box--open) {
+    left: calc(var(--friend-hop-right, 280px) + var(--space-3));
+    width: min(420px, calc(100% - var(--friend-hop-right, 280px) - 2 * var(--space-3) - var(--dock-edge) - 80px));
+  }
+}
+
+@keyframes tk-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes tk-drawer {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root section.chat-box.chat-box--ticker.chat-box--open {
+    animation: none;
+  }
+}
+
+/* ── A: the yards capsule at the top left; the chat owns the bottom left ── */
+
+@media (min-width: 621px) and (min-height: 501px) {
+  :root[data-chat-layout="a"] {
+    --tk-open-width: clamp(300px, calc(100vw - 20rem - 3 * var(--tk-edge)), 480px);
+  }
+
+  /* The capsule under the row of round buttons, its list opening downward. */
+  :root[data-chat-layout="a"] .yard-dock .yard-switcher {
+    position: fixed;
+    top: var(--corner-list-top);
+    left: calc(var(--corner-row-left) + env(safe-area-inset-left, 0px));
+  }
+
+  :root[data-chat-layout="a"] .yard-dock .yard-switcher__list {
+    top: calc(100% + var(--space-2));
+    bottom: auto;
+    max-height: min(60vh, 34rem, calc(100vh - var(--corner-list-top) - var(--tk-capsule-height) - var(--tk-left-top)));
+    max-height: min(60dvh, 34rem, calc(100dvh - var(--corner-list-top) - var(--tk-capsule-height) - var(--tk-left-top)));
+  }
+
+  :root[data-chat-layout="a"] .yard-dock .yard-switcher__flash {
+    top: calc(100% + var(--space-2));
+    bottom: auto;
+  }
+
+  /* With the chat open the list opens in the column beside it. */
+  :root[data-chat-layout="a"] .overlay__layer:has(> .chat-box--ticker.chat-box--open) > .yard-dock .yard-switcher__list {
+    left: calc(var(--tk-open-width) + var(--tk-gap));
+    width: min(20rem, calc(100vw - var(--tk-open-width) - var(--tk-gap) - 2 * var(--tk-edge)));
+  }
+
+  /* Folded, the ticker takes the capsule's place over Map and Friends. */
+  :root[data-chat-layout="a"] .overlay__layer:has(> .yard-dock .yard-switcher:not([hidden])) > section.chat-box.chat-box--ticker:not(.chat-box--open) {
+    bottom: calc(var(--tk-capsule-bottom) + env(safe-area-inset-bottom, 0px));
+    left: calc(var(--dock-edge) + env(safe-area-inset-left, 0px));
+    width: min(440px, calc(100% - 2 * var(--dock-edge) - var(--dock-disc-big) - 2 * var(--dock-collect-ring) - var(--space-4)));
+    --tk-ticker-height: var(--tk-capsule-height);
+  }
+
+  /* Open, it grows straight up out of the ticker, up to the capsule. */
+  :root[data-chat-layout="a"] section.chat-box.chat-box--ticker.chat-box--open {
+    top: max(
+      calc(var(--corner-list-top) + var(--tk-sign-room)),
+      calc(100% - var(--tk-left-top) - var(--tk-gap) - 660px)
+    );
+    bottom: calc(var(--tk-left-top) + var(--tk-gap) + env(safe-area-inset-bottom, 0px));
+    left: calc(var(--tk-edge) + env(safe-area-inset-left, 0px));
+    width: var(--tk-open-width);
+    transform-origin: bottom left;
+  }
+
+  :root[data-chat-layout="a"] .overlay__layer:has(> .yard-dock .yard-switcher:not([hidden])) > section.chat-box.chat-box--ticker.chat-box--open {
+    top: max(
+      calc(var(--corner-list-top) + var(--tk-capsule-height) + var(--tk-gap) + var(--tk-sign-room)),
+      calc(100% - var(--tk-capsule-bottom) - 660px)
+    );
+    bottom: calc(var(--tk-capsule-bottom) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* ── B: a tall drawer against the left edge ─────────────────────────── */
+
+@media (min-width: 621px) and (min-height: 501px) {
+  :root[data-chat-layout="b"] {
+    --tk-open-width: clamp(300px, calc(100vw - 20rem - 3 * var(--tk-edge)), 440px);
+  }
+
+  /* Where the screen is narrow it stops over the capsule (or Home), and the
+     yards list opens in the column beside it. */
+  :root[data-chat-layout="b"] section.chat-box.chat-box--ticker.chat-box--open {
+    top: calc(var(--corner-list-top) + var(--tk-sign-room));
+    bottom: calc(var(--tk-left-top) + var(--tk-gap) + env(safe-area-inset-bottom, 0px));
+    left: env(safe-area-inset-left, 0px);
+    width: var(--tk-open-width);
+    animation-name: tk-drawer;
+  }
+
+  :root[data-chat-layout="b"] .overlay__layer:has(> .chat-box--ticker.chat-box--open) > .yard-dock .yard-switcher__list {
+    left: calc(var(--tk-open-width) + var(--tk-gap) - var(--dock-edge));
+    width: min(20rem, calc(100vw - var(--tk-open-width) - var(--tk-gap) - 2 * var(--tk-edge)));
+  }
+}
+
+/* Wide enough: the drawer runs to the bottom edge, and Map, Friends and the
+   capsule (Home and Prev and Next on a visit) step right beside it. */
+@media (min-width: 1100px) and (min-height: 501px) {
+  :root[data-chat-layout="b"] {
+    --tk-open-width: clamp(360px, calc(100vw - 720px), 460px);
+    --tk-drawer-shift: calc(var(--tk-open-width) + var(--tk-gap) - var(--dock-edge));
+  }
+
+  :root[data-chat-layout="b"] section.chat-box.chat-box--ticker.chat-box--open {
+    bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  :root[data-chat-layout="b"] .overlay__layer:has(> .chat-box--ticker.chat-box--open) > .yard-dock .yard-switcher__list {
+    left: 0;
+    width: min(20rem, calc(100vw - 2 * var(--tk-edge)));
+  }
+
+  :root[data-chat-layout="b"] .overlay__layer > .yard-dock > .yard-dock__left,
+  :root[data-chat-layout="b"] .overlay__layer > :is(.friends-button, .friend-hop) {
+    transition: transform 0.2s var(--easing, ease-out);
+  }
+
+  :root[data-chat-layout="b"] .overlay__layer:has(> .chat-box--ticker.chat-box--open) > .yard-dock > .yard-dock__left,
+  :root[data-chat-layout="b"] .overlay__layer:has(> .chat-box--ticker.chat-box--open) > :is(.friends-button, .friend-hop) {
+    transform: translateX(var(--tk-drawer-shift));
+  }
+}
+
+/* ── C: the open chat in the bottom-right corner ────────────────────── */
+
+@media (min-width: 621px) and (min-height: 501px) {
+  :root[data-chat-layout="c"] {
+    --tk-open-width: clamp(300px, calc(100vw - 20rem - 4 * var(--tk-edge)), 460px);
+  }
+
+  :root[data-chat-layout="c"] section.chat-box.chat-box--ticker.chat-box--open {
+    top: max(
+      calc(var(--tk-board-bottom) + var(--tk-gap) + var(--tk-sign-room)),
+      calc(100% - var(--tk-right-top) - var(--tk-gap) - 620px)
+    );
+    right: calc(var(--tk-edge) + env(safe-area-inset-right, 0px));
+    bottom: calc(var(--tk-right-top) + var(--tk-gap) + env(safe-area-inset-bottom, 0px));
+    left: auto;
+    width: var(--tk-open-width);
+    transform-origin: bottom right;
+  }
+}
+
+/* ── Phones: a bottom sheet ────────────────────────────────────────── */
+
+/* Either way up: the sheet's head is its handle. The sign moves to the left
+   end so the grip has the middle of the frame's top edge; the close disc
+   keeps its corner. A drag shows the sheet's height under the finger. */
+@media (max-width: 620px), (max-height: 500px) {
+  :root section.chat-box.chat-box--ticker.chat-box--open {
+    z-index: calc(var(--z-hud, 10) + 3);
+    padding-inline: 0;
+  }
+
+  :root[data-skin] section.chat-box.chat-box--ticker .chat-box__title {
+    left: 4px;
+    min-width: 96px;
+    padding-inline: 12px;
+    font-size: 16px;
+    transform: none;
+  }
+
+  :root[data-skin="flash"] section.chat-box.chat-box--ticker .chat-box__title {
+    padding-inline: 6px;
+    font-size: 15px;
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-box__grip {
+    position: absolute;
+    top: calc(-1 * var(--skin-edge, 0px) - 14px);
+    left: 50%;
+    display: block;
+    width: 64px;
+    height: 34px;
+    transform: translateX(-50%);
+    cursor: grab;
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-box__grip::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
     width: 44px;
-    height: 44px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--tk-grip);
+    box-shadow: 0 1px 0 rgb(0 0 0 / 35%);
+    transform: translate(-50%, -50%);
+  }
+
+  /* The whole top of the sheet takes the drag, not just the grip. */
+  :root section.chat-box.chat-box--ticker .chat-box__head {
+    min-height: 22px;
+  }
+
+  :root section.chat-box.chat-box--ticker.chat-box--open[data-sheet="full"] {
+    top: calc(env(safe-area-inset-top, 0px) + var(--tk-sign-room));
+    right: env(safe-area-inset-right, 0px);
+    bottom: calc(var(--chat-kb, 0px) + env(safe-area-inset-bottom, 0px));
+    left: env(safe-area-inset-left, 0px);
+    width: auto;
+  }
+
+  /* The whole screen: the game behind it dims, so the sheet reads as on top. */
+  :root section.chat-box.chat-box--ticker.chat-box--open[data-sheet="full"] {
+    box-shadow: 0 0 0 100vmax rgb(8 10 14 / 55%);
+  }
+
+  /* Three room tabs share a phone's width: the tabs' painted ends narrower. */
+  :root[data-skin] section.chat-box.chat-box--ticker.chat-box--open {
+    --skin-tab-cap: 13px;
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-box__room {
+    padding-inline: 2px;
+    font-size: 12px;
+  }
+
+  /* Dragged: the sheet's top follows the finger. */
+  :root section.chat-box.chat-box--ticker.chat-box--open.chat-box--dragging {
+    top: auto;
+    height: var(--sheet-drag);
+    animation: none;
+  }
+
+  /* The yards list is a sheet too; one sheet at a time (astra), and the
+     ticker waits under it. */
+  .overlay__layer:has(.yard-switcher__list:not([hidden])) > section.chat-box.chat-box--ticker {
+    display: none;
   }
 }
 
-/* The level stamp keeps 2px clear of a one-row line's edge where there is room. */
-@media (min-width: 621px) {
+/* Upright: folded, a full-width ticker just over the dock; open, half way
+   up from there (clear of the dock and under the Notice Board's button) or
+   the whole screen. */
+@media (max-width: 620px) {
+  :root section.chat-box.chat-box--ticker {
+    top: auto;
+    right: calc(var(--space-3) + env(safe-area-inset-right, 0px));
+    bottom: calc(var(--tk-right-top) + var(--space-2) + env(safe-area-inset-bottom, 0px));
+    left: calc(var(--space-3) + env(safe-area-inset-left, 0px));
+    width: auto;
+    --tk-ticker-height: 48px;
+  }
+
+  :root section.chat-box.chat-box--ticker.chat-box--open {
+    top: max(
+      calc(var(--tk-board-bottom) + var(--space-2) + var(--tk-sign-room)),
+      calc(100% - var(--tk-right-top) - var(--space-2) - 420px)
+    );
+    right: calc(var(--space-1) + env(safe-area-inset-right, 0px));
+    left: calc(var(--space-1) + env(safe-area-inset-left, 0px));
+    animation: tk-rise 0.18s var(--easing, ease-out);
+  }
+
   :root section.chat-box.chat-box--ticker .chat-line {
-    min-height: 31px;
+    font-size: 14px;
   }
 }
 
-/* A phone on its side, where the dock is short: a picked player's strip is
-   one row, their name and then the four pictures, about as tall as the input.
-   (Elsewhere the name has its own row, so a long one is not cut.) */
+/* On its side: folded in the bottom row between Friends and Collect all;
+   open half way, right of the Notice Board's button and over the
+   right-hand buttons, or the whole screen. */
 @media (min-width: 621px) and (max-height: 500px) {
+  :root section.chat-box.chat-box--ticker {
+    top: auto;
+    right: auto;
+    bottom: calc(var(--dock-edge) + (var(--dock-disc-big) - 46px) / 2 + env(safe-area-inset-bottom, 0px));
+    left: calc(var(--dock-edge) + 2 * var(--dock-disc) + 2 * var(--dock-gap) + env(safe-area-inset-left, 0px));
+    width: calc(
+      100% - 2 * var(--dock-edge) - 2 * var(--dock-disc) - 3 * var(--dock-gap) -
+        (2 * var(--dock-disc-big) + 3 * var(--dock-gap) + 2 * var(--dock-disc) + 2 * var(--dock-collect-ring))
+    );
+    --tk-ticker-height: 46px;
+  }
+
+  :root .overlay__layer:has(> .friend-hop:not([hidden])) > section.chat-box.chat-box--ticker:not(.chat-box--open) {
+    left: calc(var(--friend-hop-right, 280px) + var(--space-3));
+    width: min(420px, calc(100% - var(--friend-hop-right, 280px) - 2 * var(--space-3) - var(--dock-edge) - 80px));
+  }
+
+  :root section.chat-box.chat-box--ticker .chat-box__tick {
+    font-size: 12px;
+  }
+
+  :root section.chat-box.chat-box--ticker.chat-box--open {
+    top: calc(var(--hud-height) + var(--tk-sign-room));
+    right: calc(var(--space-3) + env(safe-area-inset-right, 0px));
+    bottom: calc(var(--tk-right-top) + var(--space-2) + env(safe-area-inset-bottom, 0px));
+    left: calc(226px + var(--dock-disc) + var(--space-3) + env(safe-area-inset-left, 0px));
+    width: auto;
+    gap: 4px;
+  }
+
+
+  :root section.chat-box.chat-box--ticker.chat-box--open .chat-box__room {
+    min-height: 34px;
+  }
+
+  :root[data-skin] section.chat-box.chat-box--ticker.chat-box--open .chat-box__room--on {
+    min-height: 38px;
+  }
+
+  :root section.chat-box.chat-box--ticker.chat-box--open .chat-box__input {
+    min-height: 38px;
+  }
+
+  /* A picked player's strip is one row, their name and then the pictures. */
   :root section.chat-box.chat-box--ticker .chat-box__player {
     flex-wrap: nowrap;
     padding: 4px 48px 4px 10px;
@@ -971,262 +1263,72 @@
   }
 }
 
-/* More's fan of bubbles rises from the dock into the middle of the screen,
-   where the open dock sits on a phone on its side and the bottom-left dock on
-   a narrow tablet (layout check: Goals could not be pressed). While the fan
-   is out the chat steps aside at every size, as it already did on an upright
-   phone (bubble-menu.css), and is back as the fan folds. */
-:root .overlay__layer:has(> .yard-dock .bubble-menu--open) > .chat-box.chat-box--ticker {
-  display: none;
-}
-
-/* ── Where it sits ─────────────────────────────────────────────────── */
-
-/* iPad and PC: folded beside Friends in the strip above the bottom edge;
-   open in the bottom-left corner, above the yard switcher (its capsule's top
-   is 186px above the bottom), up to the corner row under the HUD, at most
-   about 14 lines tall on a big screen. */
-@media (min-width: 621px) and (min-height: 501px) {
-  :root section.chat-box.chat-box--ticker {
-    top: auto;
-    right: auto;
-    bottom: calc(26px + env(safe-area-inset-bottom, 0px));
-    left: calc(191px + env(safe-area-inset-left, 0px));
-    width: min(420px, calc(100% - 191px - 452px));
-    --tk-ticker-height: 52px;
+/* A short screen (a laptop at 125%, an iPad on its side with Safari's bars,
+   a phone on its side): the open chat keeps its room for the lines. The
+   thinner frame of the game's cards, the sign at the left end and the room
+   tabs beside it on the head's row (short of the close disc), and Global's
+   English line only on a phone's full sheet (the input still says where
+   the words go). */
+@media (min-width: 621px) and (max-height: 700px) {
+  :root[data-skin="scrap"] section.chat-box.chat-box--ticker.chat-box--open {
+    --skin-frame-width: 32px;
+    --skin-edge: 15px;
   }
 
-  :root section.chat-box.chat-box--ticker.chat-box--open {
-    top: max(var(--chat-top), calc(100% - 194px - 660px));
-    bottom: calc(194px + env(safe-area-inset-bottom, 0px));
-    left: calc(var(--hud-inset) + var(--space-2) + env(safe-area-inset-left, 0px));
-    width: clamp(400px, 34vw, 540px);
+  :root[data-skin="flash"] section.chat-box.chat-box--ticker.chat-box--open {
+    --skin-frame-width: 30px;
+    --skin-edge: 16px;
   }
 
-  :root section.chat-box.chat-box--ticker.chat-box--full {
-    top: var(--chat-top);
-    bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
-    width: min(760px, calc(100% - 2 * var(--hud-inset) - 2 * var(--space-2)));
-    z-index: calc(var(--z-hud) + 3);
-    /* The game behind dims, so the panel over the dock's buttons reads as chosen. */
-    box-shadow:
-      0 0 0 100vmax rgb(12 8 4 / 42%),
-      0 10px 26px rgb(32 18 6 / 45%),
-      inset 0 0 0 1px var(--tk-rim);
-  }
-}
-
-/* A visit's "whose yard, read-only" line (YardScene's status readout) has the
-   strip beside Map: the folded ticker sits just above it. */
-@media (min-width: 901px) and (min-height: 501px) {
-  .overlay__layer:has(> .cell-readout:not([hidden])) > section.chat-box.chat-box--ticker:not(.chat-box--open) {
-    bottom: calc(26px + 50px + env(safe-area-inset-bottom, 0px));
-    left: calc(24px + 68px + var(--space-4) + env(safe-area-inset-left, 0px));
-  }
-}
-
-/* While the dock is open the notices (top centre) keep to the yard right of
-   it, so a standing one (Repair all) never sits on the room tabs. */
-@media (min-width: 621px) and (min-height: 501px) {
-  .overlay__layer:has(> .chat-box--ticker.chat-box--open:not(.chat-box--full)) > .yard-notices {
-    --tk-dock-right: calc(var(--hud-inset) + var(--space-2) + clamp(400px, 34vw, 540px) + var(--space-3));
-    width: min(460px, calc(100% - var(--tk-dock-right) - 96px));
-    left: max(50%, calc(var(--tk-dock-right) + min(460px, calc(100% - var(--tk-dock-right) - 96px)) / 2));
-  }
-}
-
-/* A narrow upright tablet or Split View (694 to 900 wide): Collect all and
-   More come close to Friends, so the folded ticker sits where the old Chat
-   tab was, under the "?" (clear of the Events door), and the yard switcher's
-   list still opens upward under it. Open, it is the bottom-left dock. */
-@media (min-width: 621px) and (max-width: 900px) and (min-height: 501px) {
-  :root section.chat-box.chat-box--ticker:not(.chat-box--open) {
-    top: var(--chat-top);
-    bottom: auto;
-    left: calc(var(--hud-inset) + var(--space-2) + env(safe-area-inset-left, 0px));
-    width: min(420px, calc(100% - 2 * var(--hud-inset) - 2 * var(--space-2) - 110px));
-  }
-
-  /* Folded at the top, it opens downward and folds back up: the chevron says so. */
-  :root section.chat-box.chat-box--ticker:not(.chat-box--open) .chat-box__chevron {
-    transform: rotate(180deg);
-  }
-
-  :root section.chat-box.chat-box--ticker.chat-box--open .chat-box__chevron {
+  :root[data-skin] section.chat-box.chat-box--ticker .chat-box__title {
+    left: 4px;
+    min-width: 96px;
+    padding-inline: 12px;
+    font-size: 16px;
     transform: none;
   }
 
-  /* Full screen is the whole screen (a panel under the HUD cut the Events door in two). */
-  :root section.chat-box.chat-box--ticker.chat-box--full {
-    top: env(safe-area-inset-top, 0px);
-    right: env(safe-area-inset-right, 0px);
-    bottom: env(safe-area-inset-bottom, 0px);
-    left: env(safe-area-inset-left, 0px);
-    width: auto;
-    border-radius: 0;
-    box-shadow: none;
-  }
-}
-
-/* A phone on its side: folded in the bottom strip between Friends and
-   Collect all, open in the middle between the Events door and the zoom
-   rail, above Collect all. */
-@media (min-width: 621px) and (max-height: 500px) {
-  :root section.chat-box.chat-box--ticker {
-    top: auto;
-    right: auto;
-    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-    left: calc(168px + env(safe-area-inset-left, 0px));
-    width: calc(50% - 176px);
-    --tk-ticker-height: 46px;
+  :root[data-skin="flash"] section.chat-box.chat-box--ticker .chat-box__title {
+    padding-inline: 6px;
+    font-size: 15px;
   }
 
-  /* A narrow ticker: a slimmer plate and smaller words keep a line's gist. */
-  :root section.chat-box.chat-box--ticker .chat-box__mark {
-    width: 38px;
+  :root section.chat-box.chat-box--ticker.chat-box--open .chat-box__head {
+    min-height: 36px;
+    padding: 0;
   }
 
-  :root section.chat-box.chat-box--ticker .chat-box__chevron {
-    margin-right: 5px;
+  :root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__rooms {
+    position: absolute;
+    top: 0;
+    right: 34px;
+    left: 122px;
+    z-index: 1;
+    height: 38px;
   }
 
-  :root section.chat-box.chat-box--ticker .chat-box__tick {
-    font-size: 11.5px;
-  }
-
-  :root section.chat-box.chat-box--ticker.chat-box--open {
-    top: 74px;
-    right: calc(72px + env(safe-area-inset-right, 0px));
-    bottom: calc(114px + env(safe-area-inset-bottom, 0px));
-    padding: 4px;
-    left: calc(306px + env(safe-area-inset-left, 0px));
-    width: auto;
-  }
-
-  /* So short a dock keeps its room for the lines: Global's English line
-     waits for full screen (the input still says where the words go), and
-     the bar and the input are a little lower. */
-  :root section.chat-box.chat-box--ticker.chat-box--open:not(.chat-box--full) > .chat-box__rule {
+  :root section.chat-box.chat-box--ticker.chat-box--open:not([data-sheet="full"]) > .chat-box__rule {
     display: none;
   }
 
-  :root section.chat-box.chat-box--ticker.chat-box--open :is(.chat-box__room, .chat-box__full, .chat-box__tab, .chat-box__input) {
-    min-height: 32px;
-    height: auto;
-  }
-
-  :root section.chat-box.chat-box--ticker.chat-box--open :is(.chat-box__full, .chat-box__tab) {
-    height: 32px;
-  }
-
-  :root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__form {
-    margin-top: 4px;
-    padding: 3px;
-  }
-}
-
-/* A phone held upright: folded under the "?" and left of the Events door,
-   where the old Chat strip was; open in the middle band from under the
-   Events door to above More and Collect all. */
-@media (max-width: 620px) {
-  :root section.chat-box.chat-box--ticker {
-    top: var(--chat-top);
-    right: auto;
-    bottom: auto;
-    left: var(--space-3);
-    width: calc(100% - 2 * var(--space-3) - 80px);
-    --tk-ticker-height: 46px;
-  }
-
-  :root section.chat-box.chat-box--ticker.chat-box--open {
-    top: calc(var(--chat-top) + 28px);
-    bottom: calc(236px + env(safe-area-inset-bottom, 0px));
-    width: calc(100% - 2 * var(--space-3));
-    column-gap: 2px;
-    padding: 4px;
-  }
-
-  :root section.chat-box.chat-box--ticker:not(.chat-box--open) .chat-box__chevron {
-    transform: rotate(180deg);
-  }
-
-  :root section.chat-box.chat-box--ticker.chat-box--open .chat-box__chevron {
-    transform: none;
-  }
-
-  /* A narrow header: three rooms and two buttons share 350px. */
-  :root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__rooms {
-    gap: 2px;
-    padding: 4px 3px;
+  :root[data-skin] section.chat-box.chat-box--ticker.chat-box--open {
+    --skin-tab-cap: 13px;
   }
 
   :root section.chat-box.chat-box--ticker .chat-box__room {
-    padding: 2px 6px;
-    font-size: 11.5px;
+    padding-inline: 2px;
+    font-size: 12px;
   }
+}
 
-  :root section.chat-box.chat-box--ticker .chat-box__room--unread {
-    padding-right: 12px;
+/* An upright phone: the strip's four pictures share the row, each with its word. */
+@media (max-width: 620px) {
+  :root section.chat-box.chat-box--ticker .chat-box__actions > .btn {
+    flex: 1 1 0;
   }
 
   :root section.chat-box.chat-box--ticker .chat-box__shield {
     width: 15px;
     height: 15px;
-  }
-
-  /* Tighter rows and foot, for about eight lines open and twenty full screen. */
-  :root section.chat-box.chat-box--ticker .chat-box__rule {
-    margin-top: 3px;
-    padding: 2px 6px;
-    font-size: 10.5px;
-  }
-
-  :root section.chat-box.chat-box--ticker .chat-box__form {
-    margin-top: 3px;
-    padding: 4px;
-  }
-
-  :root section.chat-box.chat-box--ticker .chat-line {
-    min-height: 27px;
-    padding: 2px 6px 2px 32px;
-    font-size: 12.5px;
-    line-height: 1.24;
-  }
-
-  :root section.chat-box.chat-box--ticker .chat-line__name {
-    font-size: 13px;
-  }
-
-  :root section.chat-box.chat-box--ticker .chat-line > .chat-line__pic {
-    left: 5px;
-    width: 22px;
-    height: 22px;
-  }
-
-  :root section.chat-box.chat-box--ticker .chat-line[data-level]::after {
-    top: 15px;
-    left: 4px;
-    min-width: 24px;
-    font-size: 8px;
-    line-height: 9px;
-  }
-
-  /* The strip's four pictures share the row, each with its word. */
-  :root section.chat-box.chat-box--ticker .chat-box__actions > .btn {
-    flex: 1 1 0;
-  }
-}
-
-/* Full screen on a phone (either way up): the whole screen, clear of the
-   notch and the home bar, over the HUD and the dock until it is left. */
-@media (max-width: 620px), (max-height: 500px) {
-  :root section.chat-box.chat-box--ticker.chat-box--full {
-    top: env(safe-area-inset-top, 0px);
-    right: env(safe-area-inset-right, 0px);
-    bottom: env(safe-area-inset-bottom, 0px);
-    left: env(safe-area-inset-left, 0px);
-    width: auto;
-    border-radius: 0;
-    z-index: calc(var(--z-hud) + 3);
   }
 }

@@ -168,14 +168,6 @@
     right: 28px;
     width: 92px;
   }
-
-  /* Centred over Build (28px in, 92px wide); 298px clears Collect all. */
-  .overlay__layer:has(> .yard-dock--bubbles):not(:has(> .planner-bar)) > .yard-viewtools--rail {
-    top: auto;
-    right: calc(28px + 46px - 35px);
-    bottom: 298px;
-    transform: none;
-  }
 }
 
 /* A phone held upright: the switcher over Map and Friends beside it in the
@@ -231,24 +223,6 @@
     bottom: var(--space-4);
     transform: scale(0.76);
     transform-origin: bottom center;
-  }
-
-  /* The rail a little tighter, so it ends above Build rather than on it. */
-  .overlay__layer:has(> .yard-dock--bubbles) > .yard-viewtools--rail {
-    top: calc(var(--hud-height) + var(--space-1));
-    gap: 4px;
-    padding: 4px;
-  }
-
-  .overlay__layer:has(> .yard-dock--bubbles) > .yard-viewtools--rail .yard-zoom {
-    gap: 4px;
-  }
-
-  .overlay__layer:has(> .yard-dock--bubbles) > .yard-viewtools--rail .yard-zoom__step,
-  .overlay__layer:has(> .yard-dock--bubbles) > .yard-viewtools--rail .yard-viewtools__overview {
-    width: 36px;
-    min-width: 36px;
-    height: 36px;
   }
 
   .yard-dock--bubbles .yard-dock__right > .yard-dock__button--kits {
