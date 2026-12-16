@@ -16,6 +16,9 @@ export class WorldChatBox {
   /** Where the box goes, so one made later sits where the first one did. */
   private readonly anchor: Comment;
   private readonly stopListening: () => void;
+  /** The second tab's listeners and whether it is offered, kept for a box made later. */
+  private readonly pageListeners = new Set<(page: string | null) => void>();
+  private pageAvailable = true;
 
   constructor(private readonly options: ChatBoxOptions) {
     this.anchor = document.createComment("world chat");
@@ -29,8 +32,25 @@ export class WorldChatBox {
     return this.box;
   }
 
-  setOpen(open: boolean): void {
-    this.box?.setOpen(open);
+  setOpen(open: boolean, page?: string): void {
+    this.box?.setOpen(open, page);
+  }
+
+  /** The open chat's second tab's page (`ChatBoxOptions.page`), while world chat is on. */
+  get pageElement(): HTMLElement | null {
+    return this.box?.pageElement ?? null;
+  }
+
+  /** Calls back with the tab the open chat shows (null folded, or world chat off); returns the stop. */
+  onPage(listener: (page: string | null) => void): () => void {
+    this.pageListeners.add(listener);
+    return () => this.pageListeners.delete(listener);
+  }
+
+  /** Whether the second tab is offered (`ChatBox.setPageAvailable`). */
+  setPageAvailable(available: boolean): void {
+    this.pageAvailable = available;
+    this.box?.setPageAvailable(available);
   }
 
   /** Steps aside while something else takes the screen (the planner). */
@@ -43,6 +63,7 @@ export class WorldChatBox {
     this.stopListening();
     this.box?.destroy();
     this.box = null;
+    this.pageListeners.clear();
     this.anchor.remove();
   }
 
@@ -51,6 +72,10 @@ export class WorldChatBox {
       const box = new ChatBox(this.options);
       this.anchor.after(box.element);
       box.setHidden(this.hidden);
+      box.setPageAvailable(this.pageAvailable);
+      box.onPage((page) => {
+        for (const listener of this.pageListeners) listener(page);
+      });
       this.box = box;
     } else if (!on && this.box) {
       this.box.destroy();

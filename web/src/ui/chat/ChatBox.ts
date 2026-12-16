@@ -80,7 +80,22 @@ export interface ChatBoxOptions {
   readonly friends?: { readonly api?: FriendsApi; readonly relations?: FriendRelations };
   /** The Ticker Dock (`chatTicker.ts`) or the old box; {@link CHAT_TICKER} unless a test picks. */
   readonly ticker?: boolean;
+  /**
+   * A second tab beside Chat in the open chat (the new HUD's My yards, owner
+   * 16 Dec 2026): its page ({@link ChatBox.pageElement}) holds what another
+   * part of the screen puts there. Chat is the tab shown on opening.
+   */
+  readonly page?: ChatPage;
 }
+
+/** The open chat's second tab: its id and its word. */
+export interface ChatPage {
+  readonly id: string;
+  readonly label: string;
+}
+
+/** The open chat's own tab: the rooms, the lines and the input. */
+export const CHAT_PAGE = "chat";
 
 /** How far a phone's open chat sheet is pulled up: half way (the dock stays usable) or the whole screen. */
 export type ChatSheet = "half" | "full";
@@ -282,6 +297,15 @@ export class ChatBox {
 
   private state: ChatState;
   private open = false;
+  /** The Chat / second-page tabs, with a {@link ChatBoxOptions.page}. */
+  private readonly pageTabs: HTMLElement | null = null;
+  /** The second tab's page: the part of the screen that asked for it fills it. */
+  readonly pageElement: HTMLElement | null = null;
+  /** The tab the open chat shows: {@link CHAT_PAGE} or the second page's id. */
+  private shownPage: string = CHAT_PAGE;
+  private readonly pageListeners = new Set<(page: string | null) => void>();
+  /** The page the listeners last heard. */
+  private lastToldPage: string | null = null;
   /** The line whose speaker's strip is showing; null when none is. */
   private picked: ChatLine | null = null;
   /** The strip's question or answer, when it shows one instead of the actions. */
@@ -443,6 +467,30 @@ export class ChatBox {
 
     this.element.append(this.tab, this.rooms, this.rule, this.lines, this.status, this.player, this.form);
     if (this.head) this.tab.after(this.head);
+    if (options.page) {
+      // Chat | My yards (owner, 16 Dec 2026): under the sign, over the rooms.
+      this.pageTabs = document.createElement("div");
+      this.pageTabs.className = "tab-row chat-box__pages";
+      this.pageTabs.setAttribute("role", "tablist");
+      this.pageTabs.setAttribute("aria-label", "Chat and your yards");
+      for (const [id, label] of [[CHAT_PAGE, CHAT_TICKER_TEXT.title], [options.page.id, options.page.label]] as const) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "chat-box__page-tab";
+        button.dataset["page"] = id;
+        button.setAttribute("role", "tab");
+        button.textContent = label;
+        button.addEventListener("click", () => this.showPage(id));
+        this.pageTabs.append(button);
+      }
+      (this.head ?? this.tab).after(this.pageTabs);
+      this.pageElement = document.createElement("div");
+      this.pageElement.className = "chat-box__page";
+      this.pageElement.setAttribute("role", "tabpanel");
+      this.pageElement.hidden = true;
+      this.form.after(this.pageElement);
+      this.element.classList.add("chat-box--pages");
+    }
     options.container.append(this.element);
 
     this.unsubscribe = options.session.subscribe((state) => this.render(state));
@@ -453,9 +501,13 @@ export class ChatBox {
     return this.open;
   }
 
-  /** Opens the box to the whole room and the input, or folds it back. */
-  setOpen(open: boolean): void {
+  /**
+   * Opens the box to the whole room and the input (or on the second tab,
+   * `page`), or folds it back; folded, it opens on Chat next time.
+   */
+  setOpen(open: boolean, page: string = CHAT_PAGE): void {
     this.open = open;
+    this.setShownPage(open ? page : CHAT_PAGE);
     this.element.classList.toggle("chat-box--open", open);
     this.tab.setAttribute("aria-expanded", String(open));
     this.tab.title = open ? "Fold world chat away" : "Open world chat";
@@ -474,8 +526,55 @@ export class ChatBox {
     if (open) {
       this.scrollToEnd();
       // Not on a touch screen: opening to read should not throw the keyboard up.
-      if (!coarsePointer()) this.input.focus({ preventScroll: true });
+      if (!coarsePointer() && this.shownPage === CHAT_PAGE) this.input.focus({ preventScroll: true });
     }
+    this.tellPage();
+  }
+
+  /** The tab the open chat shows, or null while it is folded. */
+  get page(): string | null {
+    return this.open ? this.shownPage : null;
+  }
+
+  /** Shows Chat or the second tab in the open chat. */
+  showPage(page: string): void {
+    if (!this.pageElement || page === this.shownPage) return;
+    this.setShownPage(page);
+    if (page === CHAT_PAGE && this.open) this.scrollToEnd();
+    this.tellPage();
+  }
+
+  /** Whether the second tab is offered (the yards list exists on this yard); without it the chat is Chat alone. */
+  setPageAvailable(available: boolean): void {
+    if (!this.pageTabs) return;
+    this.pageTabs.hidden = !available;
+    if (!available && this.shownPage !== CHAT_PAGE) this.showPage(CHAT_PAGE);
+  }
+
+  /** Calls back with {@link page} whenever it changes; returns the stop. */
+  onPage(listener: (page: string | null) => void): () => void {
+    this.pageListeners.add(listener);
+    return () => this.pageListeners.delete(listener);
+  }
+
+  private setShownPage(page: string): void {
+    const shown = this.pageElement ? page : CHAT_PAGE;
+    this.shownPage = shown;
+    if (!this.pageElement || !this.pageTabs) return;
+    this.element.dataset["page"] = shown;
+    this.pageElement.hidden = shown === CHAT_PAGE;
+    for (const tab of this.pageTabs.querySelectorAll<HTMLElement>("[data-page]")) {
+      const on = tab.dataset["page"] === shown;
+      tab.classList.toggle("chat-box__page-tab--on", on);
+      tab.setAttribute("aria-selected", String(on));
+    }
+  }
+
+  private tellPage(): void {
+    const page = this.page;
+    if (page === this.lastToldPage) return;
+    this.lastToldPage = page;
+    for (const listener of this.pageListeners) listener(page);
   }
 
   /** Steps aside while something else takes the screen (the planner). */
@@ -504,6 +603,11 @@ export class ChatBox {
     this.resizeWatch?.disconnect();
     this.unsubscribe();
     this.element.remove();
+    if (this.lastToldPage !== null) {
+      this.lastToldPage = null;
+      for (const listener of this.pageListeners) listener(null);
+    }
+    this.pageListeners.clear();
   }
 
   /**
