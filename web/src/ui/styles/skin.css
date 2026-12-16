@@ -656,7 +656,6 @@
   .help-all-bar,
   .account-menu__button--pill,
   .account-menu__list,
-  .yard-viewtools--rail,
   .yard-menu,
   .yard-switcher__list,
   .chat-box__tab,
@@ -718,16 +717,6 @@
    their box's edge. */
 :root[data-skin] :is(.hud-status__chip, .chat-box__tab) {
   border-image-outset: var(--skin-bar-bleed, 0);
-}
-
-/* The yard's zoom rail is one plate: the zoom group inside it (+ and −) wears
-   none of its own, so the four buttons line up in one column instead of +
-   and − sitting in a second frame, pushed right (owner, beta 6). The list
-   above names `.yard-zoom` for the planner's zoom bar, which stands alone. */
-:root[data-skin] .yard-viewtools.yard-viewtools--rail .yard-zoom {
-  border: 0;
-  border-image: none;
-  filter: none;
 }
 
 /* Bars inside a window (Map Room 1's map tools, world chat's tab) would take

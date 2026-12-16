@@ -48,7 +48,7 @@ export const WEATHER_LOCK_CLOSE_LABEL = "Close the weather warning";
 export const WEATHER_LOCK_KICKER = "Weather anomaly detected";
 export const WEATHER_LOCK_TITLE = "Stay indoors!";
 
-/** What stays usable under the lock: the banner and the zoom rail (pan and zoom are allowed). */
+/** What stays usable under the lock: the banner and the planner's view tools (pan and zoom are allowed). */
 const KEPT = ".weather-lock, .yard-viewtools";
 
 /** The class on the screen's content layer while the lock is on: greys what it made inert. */

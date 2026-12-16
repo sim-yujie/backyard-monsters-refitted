@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatApi, ChatLineWire } from "@/api/chat";
 import { ChatSession, type ChatSocket } from "@/game/chat/chatSession";
-import { ChatBox, GLOBAL_LABEL, TICKER_GLOBAL_LABEL } from "./ChatBox";
+import { ChatBox, GLOBAL_LABEL, TICKER_GLOBAL_LABEL, globalRuleText, tickerRuleText } from "./ChatBox";
 import { CHAT_TICKER } from "./chatTicker";
 
 /** Global's tab: "🌐 Global" in the old box, "Global" in the Ticker Dock. */
@@ -108,7 +108,7 @@ describe("with a country room", () => {
     mount(true);
     box.setOpen(true);
     expect(rule().hidden).toBe(false);
-    expect(rule().textContent).toBe("Global chat is in English. Use your country chat for your own language.");
+    expect(rule().textContent).toBe(CHAT_TICKER ? tickerRuleText(true) : globalRuleText(true));
   });
 
   it("switches to the country room's lines on its tab, without the English line", () => {
@@ -163,7 +163,7 @@ describe("with a country room", () => {
     session.setCountryRoom(null, "SG");
     expectGlobalAlone();
     expect(lineTexts()).toEqual(["[12] p5hello all"]);
-    expect(rule().textContent).toBe("Global chat is in English.");
+    expect(rule().textContent).toBe(CHAT_TICKER ? tickerRuleText(false) : globalRuleText(false));
   });
 });
 
@@ -173,7 +173,7 @@ describe("without a country room", () => {
     box.setOpen(true);
     expectGlobalAlone();
     expect(rule().hidden).toBe(false);
-    expect(rule().textContent).toBe("Global chat is in English.");
+    expect(rule().textContent).toBe(CHAT_TICKER ? tickerRuleText(false) : globalRuleText(false));
   });
 
   it("keeps the folded box as it was: no tabs and no English line", () => {

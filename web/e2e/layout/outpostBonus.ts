@@ -26,7 +26,6 @@ const TOLERANCE = 2;
 const OTHERS: Readonly<Record<string, string>> = {
   "top bar": ".hud--corner .hud__bar",
   "account pill": ".account-menu__button--pill",
-  "zoom rail": ".yard-viewtools--rail",
   "Bob's ?": ".guide-help--float",
   "reset clock": ".reset-clock",
   "World chat": ".chat-box__tab",
@@ -45,14 +44,13 @@ const NOTICES: Readonly<Record<string, string>> = { "yard notice": ".yard-notice
 
 /**
  * What the open rows must never cover: the top of the HUD (the bar, the
- * account pill, the zoom rail) and the row they hang from. Like the reset
+ * account pill) and the row they hang from. Like the reset
  * clock's list, they may stand over World chat's tab, the yard switcher and
  * the dock for the moment they are open.
  */
 const TOP: Readonly<Record<string, string>> = {
   "top bar": ".hud--corner .hud__bar",
   "account pill": ".account-menu__button--pill",
-  "zoom rail": ".yard-viewtools--rail",
   "Bob's ?": ".guide-help--float",
   "reset clock": ".reset-clock",
   "status strip": ".hud-status__chip",

@@ -37,13 +37,6 @@ const ICONS = {
   eyeOff: ["M3 3l18 18", "M10 6.2c.6-.1 1.3-.2 2-.2 6.5 0 10 6 10 6a16 16 0 0 1-3 3.3", "M6 7.8A17 17 0 0 0 2 12s3.5 6 10 6c1.7 0 3.2-.4 4.5-1"],
   plus: ["M12 5v14", "M5 12h14"],
   minus: ["M5 12h14"],
-  overview: [
-    "M3.5 8V5.5a2 2 0 0 1 2-2H8",
-    "M16 3.5h2.5a2 2 0 0 1 2 2V8",
-    "M20.5 16v2.5a2 2 0 0 1-2 2H16",
-    "M8 20.5H5.5a2 2 0 0 1-2-2V16",
-    { rect: [8, 8, 8, 8], rx: 1.5 },
-  ],
   warning: ["M12 4l9 16H3z", "M12 10v4.5", "M12 17.5h.01"],
   drop: ["M12 3c-4 0-7 6-7 11a7 7 0 0 0 14 0c0-5-3-11-7-11z"],
   paw: [
@@ -75,9 +68,6 @@ const ICONS = {
     { circle: [16.5, 9, 2.6] },
     "M15.5 14.2c2.6-.2 4.6 1.3 5 4.3",
   ],
-  // A speaker with its sound waves, and crossed out: the yard's music button (beta.5).
-  speaker: ["M3.5 9.5h4l5-4.5v14l-5-4.5h-4z", "M16 9a4.2 4.2 0 0 1 0 6", "M18.5 6.5a7.8 7.8 0 0 1 0 11"],
-  speakerOff: ["M3.5 9.5h4l5-4.5v14l-5-4.5h-4z", "M16 9.5l5 5", "M21 9.5l-5 5"],
   // A music note, and struck through: the music slider's mute (owner, 4 Nov 2026).
   note: ["M9 17.5V5.5l10-2v12", { circle: [6.5, 17.5, 2.5] }, { circle: [16.5, 15.5, 2.5] }],
   noteOff: ["M9 17.5V5.5l10-2v12", { circle: [6.5, 17.5, 2.5] }, { circle: [16.5, 15.5, 2.5] }, "M3.5 3.5l17 17"],

@@ -26,6 +26,7 @@ import type { YardUiBinding } from "@/game/yard/YardStore";
 import { HOP_ART_LARGE_SIDES, hopArt } from "@/ui/friends/FriendHopButtons";
 import { gameIcon, gameIconUrl, iconAmount } from "@/ui/gameIcon";
 import { icon } from "@/ui/icons";
+import { isPhoneLayout } from "@/ui/phoneLayout";
 import "@/ui/styles/yard-switcher.css";
 
 /**
@@ -150,15 +151,18 @@ const make = <K extends keyof HTMLElementTagNameMap>(
 };
 
 /**
- * What stands above the list on the left: the World chat tab and, when chat
- * is off, the floating "?". The open list stops this far below the lowest.
+ * What stands above the list: the World chat tab and, when chat is off, the
+ * floating "?" on the left, and the top bar and the Notice Board's button.
+ * The open list stops this far below the lowest.
  */
-const LIST_CEILING = ".chat-box__tab, .guide-help--float";
+const LIST_CEILING = ".chat-box__tab, .guide-help--float, .hud--corner .hud__bar, .nb-door";
 const LIST_CEILING_GAP = 8;
 /** How long the arrows wait for the yard to go before they wake again. */
 const STEP_WAIT_MS = 2500;
 /** The name's fade, as `.yard-switcher__flash--out` runs it. */
 const FLASH_FADE_MS = 400;
+/** Pixels a finger moves down a phone's yards sheet heading to put the sheet away. */
+const SHEET_SWIPE = 50;
 /** The list never gets shorter than this, even on a very short screen. */
 const LIST_MIN_HEIGHT = 120;
 /** The fade at the top of a scrolled list (`.yard-switcher__rows--scrolled`): the open yard's row stays below it. */
@@ -240,6 +244,15 @@ export class YardSwitcher {
     this.rows.addEventListener("click", this.onRowClick);
     this.rows.addEventListener("scroll", () => this.markScrolled(), { passive: true });
     this.list.append(this.heading, this.error, this.rows);
+    // A phone's sheet: a swipe down on its heading (or its grip above it) puts it away.
+    let swipeFrom: number | null = null;
+    this.heading.addEventListener("pointerdown", (event) => {
+      swipeFrom = isPhoneLayout() ? event.clientY : null;
+    });
+    this.heading.addEventListener("pointerup", (event) => {
+      if (swipeFrom !== null && event.clientY - swipeFrom > SHEET_SWIPE) this.toggle(false);
+      swipeFrom = null;
+    });
 
     this.element.append(this.flash, capsule, this.list);
     document.addEventListener("pointerdown", this.dismiss, true);
@@ -619,10 +632,16 @@ export class YardSwitcher {
    * Caps the open list's height so its top stays clear of what stands above
    * it on the left ({@link LIST_CEILING}), instead of running under the
    * World chat button. The list hangs from the switcher, so only its top moves.
+   *
+   * Only a list that opens upward: on a phone it is a bottom sheet, and where
+   * the capsule sits at the top left (beta 12, chat-ticker.css) it hangs
+   * down; their stylesheets cap those.
    */
   private fitList(): void {
     this.list.style.removeProperty("max-height");
+    if (isPhoneLayout()) return;
     const list = this.list.getBoundingClientRect();
+    if (list.top >= this.button.getBoundingClientRect().bottom - 1) return;
     let ceiling = Number.NEGATIVE_INFINITY;
     for (const above of document.querySelectorAll<HTMLElement>(LIST_CEILING)) {
       const box = above.getBoundingClientRect();

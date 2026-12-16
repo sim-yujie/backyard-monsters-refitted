@@ -505,3 +505,77 @@
 .yard-dock__left:has(> .yard-switcher:not([hidden])) {
   align-items: flex-start;
 }
+
+/* A phone, either way up (owner, beta 12): the list is a bottom sheet across
+   the screen's foot, over the dock, with a grip; a swipe down on its heading
+   or a press elsewhere puts it away (YardSwitcher.ts). Its rows keep their
+   finger-sized height, and the heading stays while they scroll. */
+@media (max-width: 620px), (max-height: 500px) {
+  .yard-dock:has(> .yard-dock__left > .yard-switcher > .yard-switcher__list:not([hidden])) {
+    z-index: calc(var(--z-hud, 10) + 4);
+  }
+
+  .yard-switcher__list {
+    position: fixed;
+    top: auto;
+    right: env(safe-area-inset-right, 0px);
+    bottom: 0;
+    left: env(safe-area-inset-left, 0px);
+    width: auto;
+    max-height: min(70vh, 34rem);
+    max-height: min(70dvh, 34rem);
+    padding: 20px var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+    animation: yard-switcher-sheet-in 0.18s var(--easing, ease-out);
+  }
+
+  .yard-switcher__list::before {
+    content: "";
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: 44px;
+    height: 6px;
+    border-radius: 3px;
+    background: rgb(226 234 242 / 75%);
+    box-shadow: 0 1px 0 rgb(0 0 0 / 35%);
+    transform: translateX(-50%);
+  }
+
+  .yard-switcher__heading {
+    touch-action: none;
+    font-size: var(--text-sm);
+  }
+
+}
+
+/* On its side the sheet is short and the screen wide: one column of rows,
+   from the left edge, a little narrower than the screen. */
+@media (min-width: 621px) and (max-height: 500px) {
+  .yard-switcher__list {
+    right: auto;
+    left: calc(env(safe-area-inset-left, 0px) + var(--space-3));
+    width: min(26rem, calc(100vw - 2 * var(--space-3)));
+    max-height: calc(100vh - var(--hud-height) - var(--space-2));
+    max-height: calc(100dvh - var(--hud-height) - var(--space-2));
+  }
+}
+
+@keyframes yard-switcher-sheet-in {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yard-switcher__list {
+    animation: none;
+  }
+}
+
+/* The capsule while its list is open: lit, so the list reads as its own
+   (astra, 16 Dec 2026: the list beside World chat could look detached). */
+.yard-switcher__button[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 2px #ffd35a;
+  border-radius: 6px;
+}

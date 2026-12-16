@@ -2,15 +2,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatApi, ChatLineWire } from "@/api/chat";
 import { ChatSession, type ChatSocket } from "@/game/chat/chatSession";
-import { ChatBox, TICKER_GLOBAL_LABEL } from "./ChatBox";
+import { ChatBox, SHEET_FLICK, TICKER_GLOBAL_LABEL, sheetAfterDrag } from "./ChatBox";
 import { CHAT_TICKER_TEXT, atNodes, levelOf, mentions, nameOnly } from "./chatTicker";
 
 vi.mock("@/ui/profile/ProfileDialog", () => ({ openProfile: vi.fn() }));
 
 /**
  * The Ticker Dock (owner, beta 12): the folded two-line ticker with its new
- * lines count and "@", the open dock's level stamps and @names, and full
- * screen. Built with `ticker: true`, whatever CHAT_TICKER says, so going
+ * lines count and "@", the open window's sign, close disc and level stamps
+ * and @names, and a phone's bottom sheet. Built with `ticker: true`, whatever CHAT_TICKER says, so going
  * back to the old box (ChatBox.test.ts) keeps this honest too.
  */
 
@@ -70,7 +70,6 @@ const tab = () => box.element.querySelector<HTMLButtonElement>(".chat-box__tab")
 const ticks = () => [...box.element.querySelectorAll(".chat-box__tick")].map((tick) => tick.textContent);
 const badge = () => box.element.querySelector<HTMLElement>(".chat-box__badge")!;
 const ping = () => box.element.querySelector<HTMLElement>(".chat-box__ping")!;
-const full = () => box.element.querySelector<HTMLButtonElement>(".chat-box__full")!;
 
 beforeEach(() => {
   document.body.replaceChildren();
@@ -185,33 +184,57 @@ describe("the open dock", () => {
     expect(tabs.map((room) => room.classList.contains("chat-box__room--unread"))).toEqual([false, true]);
   });
 
-  it("goes full screen and back; full screen opens a folded chat, folding leaves it", () => {
+  it("open, is a game window: the Chat sign and the close disc, which folds it; no full screen", () => {
     mount([wire(5, "hello", 1)]);
-    expect(full().getAttribute("aria-label")).toBe(CHAT_TICKER_TEXT.full);
-    expect(full().getAttribute("aria-pressed")).toBe("false");
-    full().click();
-    expect(box.isOpen).toBe(true);
-    expect(box.isFull).toBe(true);
-    expect(box.element.classList.contains("chat-box--full")).toBe(true);
-    expect(full().getAttribute("aria-label")).toBe(CHAT_TICKER_TEXT.leaveFull);
-    expect(full().getAttribute("aria-pressed")).toBe("true");
-    full().click();
-    expect(box.isFull).toBe(false);
-    expect(box.isOpen).toBe(true);
-    box.setFull(true);
     tab().click();
+    const head = box.element.querySelector<HTMLElement>(".chat-box__head")!;
+    expect(head.classList.contains("panel__titlebar")).toBe(true);
+    expect(head.querySelector(".panel__title")?.textContent).toBe(CHAT_TICKER_TEXT.title);
+    const close = head.querySelector<HTMLButtonElement>(".chat-box__close")!;
+    expect(close.getAttribute("aria-label")).toBe(CHAT_TICKER_TEXT.close);
+    expect(close.getAttribute("aria-label")?.startsWith("Close")).toBe(true);
+    expect(box.element.querySelector(".chat-box__full, .chat-box__chevron")).toBeNull();
+    close.click();
     expect(box.isOpen).toBe(false);
-    expect(box.isFull).toBe(false);
-    expect(box.element.classList.contains("chat-box--full")).toBe(false);
   });
 
-  it("the tab folds the open dock, named for what it does", () => {
+  it("the folded ticker shows the painted bubble, kept beside a count", () => {
     mount([wire(5, "hello", 1)]);
+    expect(box.element.querySelector(".chat-box__mark img.chat-box__bubble")).not.toBeNull();
+  });
+
+  it("a phone's sheet opens half way, goes full while typing, and folds back to half", () => {
+    const query = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    try {
+      mount([wire(5, "hello", 1)]);
+      tab().click();
+      expect(box.element.dataset["sheet"]).toBe("half");
+      box.element.querySelector<HTMLInputElement>(".chat-box__input")!.dispatchEvent(new FocusEvent("focus"));
+      expect(box.sheetHeight).toBe("full");
+      box.setOpen(false);
+      expect(box.element.dataset["sheet"]).toBe("half");
+    } finally {
+      window.matchMedia = query;
+    }
+  });
+
+  it("a drag of the sheet's head moves a step per flick, two for a long one, folding at the bottom", () => {
+    expect(sheetAfterDrag("half", 20)).toBe("half");
+    expect(sheetAfterDrag("half", SHEET_FLICK + 1)).toBe("full");
+    expect(sheetAfterDrag("half", -(SHEET_FLICK + 1))).toBeNull();
+    expect(sheetAfterDrag("full", -(SHEET_FLICK + 1))).toBe("half");
+    expect(sheetAfterDrag("full", -(SHEET_FLICK * 4 + 1))).toBeNull();
+    expect(sheetAfterDrag("full", 500)).toBe("full");
+  });
+
+  it("the ticker opens the chat and then steps out of the Tab order, named for what it does", () => {
+    mount([wire(5, "hello", 1)]);
+    expect(tab().getAttribute("aria-label")).toBe(CHAT_TICKER_TEXT.open);
     tab().click();
     expect(tab().getAttribute("aria-expanded")).toBe("true");
     expect(tab().getAttribute("aria-label")).toBe(CHAT_TICKER_TEXT.fold);
-    tab().click();
-    expect(box.isOpen).toBe(false);
+    expect(tab().tabIndex).toBe(-1);
   });
 });
 
@@ -228,8 +251,6 @@ describe("the old box (CHAT_TICKER off)", () => {
       ticker: false,
     });
     expect(box.element.classList.contains("chat-box--ticker")).toBe(false);
-    expect(box.element.querySelector(".chat-box__full, .chat-box__ticker, .chat-box__badge")).toBeNull();
-    box.setFull(true);
-    expect(box.isFull).toBe(false);
+    expect(box.element.querySelector(".chat-box__head, .chat-box__ticker, .chat-box__badge")).toBeNull();
   });
 });
