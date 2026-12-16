@@ -1,4 +1,5 @@
 import "@/ui/styles/hud-new.css";
+import "@/ui/styles/hud-new-surface.css";
 
 /**
  * The own yard's new HUD arrangement (owner's grilling, 16 Dec 2026; behind

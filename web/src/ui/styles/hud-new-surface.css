@@ -1,0 +1,630 @@
+/*
+ * Surface proposals for the new HUD's top bar and top-left box (owner, 16 Dec
+ * 2026: "the resource bar just feels 'plain', and so does the box at the top
+ * left ... something about the background feels dull"). Four directions from
+ * neon (hud-style round 1), behind `?hudbg=a|b|c|d` (ui/hudLayout.ts) while
+ * the owner compares them; without it nothing here applies. Only surfaces
+ * change: every position and outer size stays as hud-new.css has it.
+ *
+ *   A  Bolted gauge rack: dark brushed steel (Classic: dark walnut) inside the
+ *      window's own painted frame at full scale, a recessed bay per resource,
+ *      a socket behind each icon, a bolted strut before Shiny; the box an
+ *      engraved nameplate over a sunken tray.
+ *   B  Scrap plates: a dark iron rail (Classic: a chestnut cradle) carrying a
+ *      painted plate per readout, cut from the windows' own button and chip
+ *      art; the profile on the steel chip plate (Classic: the brown pill).
+ *   C  Armoured glass: the owner's Notice Board liquid glass, tinted dark
+ *      (Classic: honey), held in the painted frame.
+ *   D  Cartoon crest: chunky inked bevels and a warm crest band, as the big
+ *      dock buttons have; a glowing medallion in each resource's colour; the
+ *      box a crest banner over a dark tray.
+ *
+ * The painted frames with their middle cut out, the brushed steel and the wood
+ * grain are made with code (tools/hud-surface/make.py). Every rule starts
+ * `html[data-hud="new"][data-skin][data-hudbg="…"]:not(#_)` to win over
+ * skin.css's plate (`:root[data-skin] :is(…)`) and hud-new.css.
+ */
+
+/* ── Each look's materials ──────────────────────────────────────────── */
+
+html[data-hud="new"][data-skin="scrap"][data-hudbg]:not(#_) {
+  --hs-rim: url("/ui/hud-surface/scrap-rim.webp");
+  --hs-rim-slice: 100;
+  --hs-texture: url("/ui/hud-surface/brushed.png");
+  --hs-ink: #0a0e13;
+  --hs-light: rgb(175 204 230 / 18%);
+  --hs-warm: #ff8a2a;
+  --hs-stud: radial-gradient(circle at 40% 35%, #f0a15c 0 1px, #b8652c 1.6px, #3b1e0c 2.6px, transparent 3.2px);
+  /* A */
+  --hs-a-base: linear-gradient(180deg, #2f3b48 0%, #1e2731 58%, #151c24 100%);
+  --hs-a-tone: linear-gradient(180deg, rgb(36 46 58 / 18%), rgb(20 27 35 / 18%));
+  --hs-a-sheen: linear-gradient(180deg, rgb(140 170 200 / 20%) 0%, rgb(60 78 96 / 6%) 38%, rgb(5 8 12 / 30%) 100%);
+  --hs-a-bay: linear-gradient(180deg, rgb(6 10 15 / 52%) 0%, rgb(14 20 28 / 38%) 100%);
+  --hs-a-bay-edge: rgb(165 195 220 / 14%);
+  --hs-a-well: radial-gradient(ellipse at 50% 60%, #26323e 0%, #0d131a 75%);
+  --hs-a-plate: linear-gradient(180deg, #3a4857 0%, #283441 100%);
+  --hs-a-tray: linear-gradient(180deg, #121920 0%, #0e141a 100%);
+  /* B */
+  --hs-b-rail: linear-gradient(180deg, #1c232b 0%, #10151b 100%);
+  --hs-b-trim: #6a3d1c;
+  --hs-b-plate: url("/ui/skin/scrap/button-small.webp") 24 34 fill / 8px 12px stretch;
+  --hs-b-plate-filter: brightness(0.5) contrast(1.15);
+  --hs-b-end: url("/ui/skin/scrap/button-alt.webp") 24 45 fill / 8px 14px stretch;
+  --hs-b-end-filter: brightness(0.5) contrast(1.1) saturate(0.85);
+  --hs-b-chip: url("/ui/skin/scrap/chip.webp") 20 40 20 96 fill / 10px 20px 10px 50px stretch;
+  --hs-b-chip-filter: brightness(0.82);
+  /* C */
+  --hs-c-tint: linear-gradient(180deg, rgb(18 28 40 / 58%) 0%, rgb(10 16 24 / 70%) 100%);
+  --hs-c-glare: linear-gradient(180deg, rgb(210 235 255 / 22%) 0%, rgb(160 205 240 / 6%) 32%, rgb(255 255 255 / 0%) 50%);
+  --hs-c-rim: linear-gradient(135deg, rgb(235 248 255 / 85%) 0%, rgb(200 225 255 / 22%) 20%, rgb(255 255 255 / 4%) 48%, rgb(255 165 85 / 24%) 82%, rgb(255 185 110 / 70%) 100%);
+  --hs-c-in: inset 0 1px 1px rgb(225 242 255 / 55%), inset 0 -1px 1px rgb(255 160 80 / 28%), inset 0 0 16px rgb(10 18 28 / 45%);
+  --hs-c-cell: rgb(8 14 22 / 40%);
+  --hs-c-backdrop: blur(8px) saturate(0.75) brightness(0.72);
+  --hs-c-cell-edge: rgb(210 235 255 / 16%);
+  /* D */
+  --hs-d-base: linear-gradient(180deg, #34445a 0%, #232f3d 48%, #161e28 100%);
+  --hs-d-crest: linear-gradient(180deg, rgb(255 190 90 / 40%) 0, rgb(255 150 50 / 22%) 9px, transparent 10px);
+  --hs-d-bevel: inset 0 2px 0 rgb(255 196 112 / 34%), inset 0 -3px 0 rgb(7 10 15 / 75%), inset 0 0 0 1px rgb(255 145 55 / 24%);
+  --hs-d-socket: #111820;
+  --hs-d-banner: linear-gradient(180deg, #8c4a1a 0%, #66310e 55%, #4a2208 100%);
+  --hs-d-banner-ink: #2c1404;
+  --hs-d-tray: linear-gradient(180deg, #121a23 0%, #0e141b 100%);
+  --hs-d-ring: linear-gradient(180deg, #ffd27a 0%, #f39a2e 42%, #c0661a 70%, #7e3a0c 100%);
+}
+
+html[data-hud="new"][data-skin="flash"][data-hudbg]:not(#_) {
+  --hs-rim: url("/ui/hud-surface/flash-rim.webp");
+  --hs-rim-slice: 95;
+  --hs-texture: url("/ui/hud-surface/grain.png");
+  --hs-ink: #1c0902;
+  --hs-light: rgb(255 215 145 / 24%);
+  --hs-warm: #ffb52a;
+  --hs-stud: radial-gradient(circle at 40% 35%, #fff0b0 0 1px, #e6b35a 1.6px, #5a3006 2.6px, transparent 3.2px);
+  /* A */
+  --hs-a-base: linear-gradient(180deg, #55301a 0%, #3a1c09 58%, #261105 100%);
+  --hs-a-tone: linear-gradient(180deg, rgb(80 44 18 / 30%), rgb(40 18 5 / 30%));
+  --hs-a-sheen: linear-gradient(180deg, rgb(255 210 130 / 18%) 0%, rgb(255 180 80 / 4%) 36%, rgb(18 6 0 / 32%) 100%);
+  --hs-a-bay: linear-gradient(180deg, rgb(24 9 2 / 55%) 0%, rgb(38 17 5 / 38%) 100%);
+  --hs-a-bay-edge: rgb(255 205 125 / 18%);
+  --hs-a-well: radial-gradient(ellipse at 50% 60%, #4d270e 0%, #1c0b03 78%);
+  --hs-a-plate: linear-gradient(180deg, #6a3a1a 0%, #4a250d 100%);
+  --hs-a-tray: linear-gradient(180deg, #241004 0%, #1c0b02 100%);
+  /* B */
+  --hs-b-rail: linear-gradient(180deg, #3a1a07 0%, #240f03 100%);
+  --hs-b-trim: #c58a3c;
+  --hs-b-plate: url("/ui/skin/flash/chip.webp") 30 44 fill / 8px 12px stretch;
+  --hs-b-plate-filter: none;
+  --hs-b-end: url("/ui/skin/flash/chip.webp") 30 44 fill / 8px 12px stretch;
+  --hs-b-end-filter: hue-rotate(-8deg) saturate(1.3) brightness(1.15);
+  --hs-b-chip: url("/ui/skin/flash/chip.webp") 30 44 fill / 14px 22px stretch;
+  --hs-b-chip-filter: none;
+  /* C */
+  --hs-c-tint: linear-gradient(180deg, rgb(60 26 5 / 62%) 0%, rgb(30 11 2 / 76%) 100%);
+  --hs-c-glare: linear-gradient(180deg, rgb(255 236 185 / 22%) 0%, rgb(255 205 120 / 6%) 32%, rgb(255 205 120 / 0%) 50%);
+  --hs-c-rim: linear-gradient(135deg, rgb(255 244 205 / 90%) 0%, rgb(255 210 130 / 24%) 22%, rgb(255 200 120 / 4%) 50%, rgb(255 190 90 / 28%) 82%, rgb(255 224 150 / 75%) 100%);
+  --hs-c-in: inset 0 1px 1px rgb(255 236 185 / 60%), inset 0 -1px 1px rgb(255 185 75 / 26%), inset 0 0 16px rgb(25 10 2 / 48%);
+  --hs-c-cell: rgb(26 10 2 / 42%);
+  --hs-c-backdrop: blur(8px) sepia(0.75) saturate(1.25) brightness(0.62);
+  --hs-c-cell-edge: rgb(255 228 165 / 20%);
+  /* D */
+  --hs-d-base: linear-gradient(180deg, #6a3814 0%, #472209 50%, #2d1304 100%);
+  --hs-d-crest: linear-gradient(180deg, rgb(255 228 150 / 44%) 0, rgb(255 190 70 / 22%) 9px, transparent 10px);
+  --hs-d-bevel: inset 0 2px 0 rgb(255 228 158 / 46%), inset 0 -3px 0 rgb(22 8 1 / 80%), inset 0 0 0 1px rgb(245 190 95 / 30%);
+  --hs-d-socket: #220d03;
+  --hs-d-banner: linear-gradient(180deg, #982b18 0%, #701a0e 55%, #521108 100%);
+  --hs-d-banner-ink: #3a0804;
+  --hs-d-tray: linear-gradient(180deg, #2a1205 0%, #1e0c02 100%);
+  --hs-d-ring: linear-gradient(180deg, #fff3c4 0%, #f2d085 40%, #d29a45 70%, #8a5418 100%);
+}
+
+/* The readouts' fill bar: a sunk gauge track, not an underline (its size kept). */
+html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="b"], [data-hudbg="d"]):not(#_) .hud--corner .hud__cap-bar {
+  border-radius: 99px;
+  background: rgb(0 0 0 / 55%);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 55%), 0 1px 0 1px var(--hs-light);
+}
+
+/* ── An iPad or a PC, and a phone on its side ───────────────────────── */
+
+@media (min-width: 621px) {
+  /* The bar keeps its edge's width (its outer size), loses the squeezed plate. */
+  html[data-hud="new"][data-skin][data-hudbg]:not(#_) .hud--corner > .hud__bar {
+    position: relative;
+    isolation: isolate;
+    border-image: none;
+    border-color: transparent;
+    border-radius: 10px;
+  }
+
+  /* The box's surface (hud-new.css draws the frame here). */
+  html[data-hud="new"][data-skin][data-hudbg]:not(#_) .hud-new__row::before {
+    border-image: none;
+    border-width: 0;
+    border-radius: 0 0 10px;
+  }
+
+  /* A, C, D: the window's painted frame at full scale over the surface, its middle open. */
+  html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="c"], [data-hudbg="d"]):not(#_) .hud--corner > .hud__bar::after,
+  html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="c"], [data-hudbg="d"]):not(#_) .hud-new__row::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    box-sizing: border-box;
+    border: 20px solid transparent;
+    border-image: var(--hs-rim) var(--hs-rim-slice) / 20px / 4px round;
+    pointer-events: none;
+  }
+
+  html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="c"], [data-hudbg="d"]):not(#_) .hud--corner > .hud__bar::after {
+    inset: calc(-1 * var(--skin-bar-edge));
+  }
+
+  html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="c"], [data-hudbg="d"]):not(#_) .hud-new__row::after {
+    top: calc(env(safe-area-inset-top, 0px) - var(--corner-row-top));
+    right: calc(-1 * var(--hn-box-pad));
+    bottom: calc(-1 * var(--hn-box-pad));
+    left: calc(-1 * var(--hn-box-pad));
+  }
+
+  /* ── A: bolted gauge rack ─────────────────────────────────────────── */
+
+  html[data-hud="new"][data-skin][data-hudbg="a"]:not(#_) .hud--corner > .hud__bar,
+  html[data-hud="new"][data-skin][data-hudbg="a"]:not(#_) .hud-new__row::before {
+    background: var(--hs-a-sheen), var(--hs-a-tone), var(--hs-texture) 0 0 / 256px 256px, var(--hs-a-base);
+    box-shadow:
+      inset 0 2px 0 var(--hs-light),
+      inset 0 6px 12px rgb(0 0 0 / 50%),
+      inset 0 -3px 6px rgb(0 0 0 / 55%);
+  }
+
+  /* The box: an engraved nameplate on top, a sunken tray under the row
+     (the groove 6px above the row; the rails hide the band's ends). */
+  html[data-hud="new"][data-skin][data-hudbg="a"]:not(#_) .hud-new__row::before {
+    --hs-split: calc(var(--corner-row-top) - env(safe-area-inset-top, 0px) - 6px);
+
+    background:
+      /* the groove: a dark line, a light lip under it */
+      linear-gradient(180deg, rgb(0 0 0 / 70%) 0 2px, var(--hs-light) 2px 3px, rgb(0 0 0 / 45%) 3px, transparent 10px) 0 var(--hs-split) / 100% 10px no-repeat,
+      var(--hs-a-tray) 0 var(--hs-split) / 100% 100% no-repeat,
+      var(--hs-a-sheen),
+      var(--hs-a-tone),
+      var(--hs-texture) 0 0 / 256px 256px,
+      var(--hs-a-plate);
+  }
+
+  /* A bay per readout: a shallow pocket in the plate. */
+  html[data-hud="new"][data-skin][data-hudbg="a"]:not(#_) .hud--corner .hud__bar .hud__resource-button,
+  html[data-hud="new"][data-skin][data-hudbg="a"]:not(#_) .hud--corner .hud__bar .hud__workers-button {
+    border-radius: 8px;
+    background: var(--hs-a-bay);
+    box-shadow: inset 0 1px 3px rgb(0 0 0 / 65%), inset 0 -1px 0 var(--hs-a-bay-edge);
+    transition: filter 120ms ease-out;
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="a"]:not(#_) .hud--corner .hud__bar :is(.hud__resource-button, .hud__workers-button):hover {
+    filter: brightness(1.18);
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="a"]:not(#_) .hud--corner .hud__bar :is(.hud__resource-button, .hud__workers-button):focus-visible {
+    box-shadow: var(--focus-ring), inset 0 1px 3px rgb(0 0 0 / 65%);
+  }
+
+  /* A socket behind each resource's pile. */
+  html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="d"]):not(#_) .hud--corner .hud__resource:not(.hud__resource--shiny, .hud__resource--coins) .hud__resource-button::before {
+    content: "";
+    grid-column: 1;
+    grid-row: 1 / 4;
+    align-self: center;
+    justify-self: center;
+    width: calc(100% + 8px);
+    height: 34px;
+    border-radius: 17px;
+    pointer-events: none;
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="a"]:not(#_) .hud--corner .hud__resource:not(.hud__resource--shiny, .hud__resource--coins) .hud__resource-button::before {
+    background: var(--hs-a-well);
+    box-shadow: inset 0 2px 4px rgb(0 0 0 / 80%), 0 1px 0 var(--hs-light);
+  }
+
+  html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="d"]):not(#_) .hud--corner .hud__resource-button .res-icon {
+    position: relative;
+  }
+
+  /* A bolted strut between the four resources and the rest. */
+  html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="d"]):not(#_) .hud--corner .hud__bar .hud__resource--shiny {
+    position: relative;
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="a"]:not(#_) .hud--corner .hud__bar .hud__resource--shiny::before {
+    content: "";
+    position: absolute;
+    top: -2px;
+    bottom: -2px;
+    left: -5px;
+    width: 6px;
+    border-radius: 2px;
+    background:
+      var(--hs-stud) 50% 3px / 7px 7px no-repeat,
+      var(--hs-stud) 50% calc(100% - 3px) / 7px 7px no-repeat,
+      linear-gradient(90deg, rgb(0 0 0 / 75%) 0 1px, var(--hs-a-bay-edge) 1px 2px, rgb(0 0 0 / 35%) 2px 4px, rgb(0 0 0 / 75%) 4px 5px, var(--hs-light) 5px);
+    pointer-events: none;
+  }
+
+  /* ── B: scrap plates on an iron rail ──────────────────────────────── */
+
+  html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner > .hud__bar,
+  html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud-new__row::before {
+    background:
+      var(--hs-stud) 7px 7px / 7px 7px no-repeat,
+      var(--hs-stud) calc(100% - 7px) 7px / 7px 7px no-repeat,
+      var(--hs-stud) 7px calc(100% - 7px) / 7px 7px no-repeat,
+      var(--hs-stud) calc(100% - 7px) calc(100% - 7px) / 7px 7px no-repeat,
+      var(--hs-texture) 0 0 / 256px 256px,
+      var(--hs-b-rail);
+    background-blend-mode: normal, normal, normal, normal, soft-light, normal;
+    box-shadow:
+      inset 0 0 0 2px var(--hs-ink),
+      inset 0 3px 0 var(--hs-light),
+      inset 0 -3px 5px rgb(0 0 0 / 70%),
+      0 0 0 2px var(--hs-b-trim),
+      0 0 0 3px var(--hs-ink);
+  }
+
+  /* Each readout on its own painted plate (the plate behind the button, the button's words on top). */
+  html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner .hud__bar :is(.hud__resource-button, .hud__workers-button) {
+    isolation: isolate;
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner .hud__bar :is(.hud__resource-button, .hud__workers-button)::after {
+    content: "";
+    position: absolute;
+    inset: -2px 0;
+    z-index: -1;
+    box-sizing: border-box;
+    border: 8px solid transparent;
+    border-image: var(--hs-b-plate);
+    filter: var(--hs-b-plate-filter) drop-shadow(0 2px 1px rgb(0 0 0 / 55%));
+    pointer-events: none;
+  }
+
+  /* Shiny, Glimmers and Workers on the rustier end plate. */
+  html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner .hud__bar :is(.hud__resource--shiny .hud__resource-button, .hud__coins-button, .hud__workers-button)::after {
+    border-image: var(--hs-b-end);
+    filter: var(--hs-b-end-filter) drop-shadow(0 2px 1px rgb(0 0 0 / 55%));
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner .hud__bar :is(.hud__resource-button, .hud__workers-button):hover {
+    background: none;
+    filter: brightness(1.15);
+  }
+
+  /* The box: the profile on the chip plate (Modern: its socket round the critter). */
+  html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner .account-menu__button--pill {
+    position: relative;
+    isolation: isolate;
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner .account-menu__button--pill::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    box-sizing: border-box;
+    border: 10px solid transparent;
+    border-image: var(--hs-b-chip);
+    filter: var(--hs-b-chip-filter) drop-shadow(0 2px 2px rgb(0 0 0 / 50%));
+    pointer-events: none;
+  }
+
+  /* Where the name gives way (yard-hud.css), the critter alone: no plate to squeeze round it. */
+  html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner.hud--nameless .account-menu__button--pill::before {
+    display: none;
+  }
+
+  /* B's box: a trim seam over a sunken tray for the row, as A's. */
+  html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud-new__row::before {
+    --hs-split: calc(var(--corner-row-top) - env(safe-area-inset-top, 0px) - 6px);
+
+    background:
+      var(--hs-stud) 7px calc(100% - 7px) / 7px 7px no-repeat,
+      var(--hs-stud) calc(100% - 7px) calc(100% - 7px) / 7px 7px no-repeat,
+      linear-gradient(180deg, var(--hs-ink) 0 1px, var(--hs-b-trim) 1px 2px, var(--hs-ink) 2px 3px, rgb(0 0 0 / 40%) 3px, transparent 9px) 0 var(--hs-split) / 100% 9px no-repeat,
+      linear-gradient(180deg, rgb(0 0 0 / 38%), rgb(0 0 0 / 25%)) 0 var(--hs-split) / 100% 100% no-repeat,
+      var(--hs-texture) 0 0 / 256px 256px,
+      var(--hs-b-rail);
+    background-blend-mode: normal, normal, normal, normal, soft-light, normal;
+  }
+
+  /* ── C: armoured glass ───────────────────────────────────────────── */
+
+  html[data-hud="new"][data-skin][data-hudbg="c"]:not(#_) .hud--corner > .hud__bar,
+  html[data-hud="new"][data-skin][data-hudbg="c"]:not(#_) .hud-new__row::before {
+    background:
+      linear-gradient(112deg, transparent 18%, rgb(255 255 255 / 9%) 19% 27%, transparent 28% 31%, rgb(255 255 255 / 6%) 32% 34%, transparent 35%),
+      var(--hs-c-glare),
+      var(--hs-c-tint);
+    -webkit-backdrop-filter: var(--hs-c-backdrop);
+    backdrop-filter: var(--hs-c-backdrop);
+    box-shadow: var(--hs-c-in), 0 8px 20px rgb(0 0 0 / 40%);
+    filter: none;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 85%), 0 0 8px rgb(0 0 0 / 45%);
+  }
+
+  /* The frame keeps the shadow the glass gave up (a filter would stop the blur). */
+  html[data-hud="new"][data-skin][data-hudbg="c"]:not(#_) .hud--corner > .hud__bar::after,
+  html[data-hud="new"][data-skin][data-hudbg="c"]:not(#_) .hud-new__row::after {
+    filter: drop-shadow(0 3px 4px rgb(0 0 0 / 45%));
+  }
+
+  /* The specular rim just inside the frame, bright top-left and bottom-right. */
+  html[data-hud="new"][data-skin][data-hudbg="c"]:not(#_) .hud--corner > .hud__bar::before {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    z-index: 0;
+    padding: 1.5px;
+    border-radius: 6px;
+    background: var(--hs-c-rim);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+
+  /* The box: a darker glass shelf under the row, a glass hairline over it. */
+  html[data-hud="new"][data-skin][data-hudbg="c"]:not(#_) .hud-new__row::before {
+    --hs-split: calc(var(--corner-row-top) - env(safe-area-inset-top, 0px) - 6px);
+
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 26%) 0 1px, rgb(0 0 0 / 30%) 1px 2px, transparent 2px) 0 var(--hs-split) / 100% 4px no-repeat,
+      linear-gradient(180deg, rgb(0 0 0 / 34%), rgb(0 0 0 / 22%)) 0 var(--hs-split) / 100% 100% no-repeat,
+      var(--hs-c-glare),
+      var(--hs-c-tint);
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="c"]:not(#_) .hud--corner .hud__bar :is(.hud__resource-button, .hud__workers-button) {
+    border-radius: 8px;
+    background: var(--hs-c-cell);
+    box-shadow: inset 0 1px 0 var(--hs-c-cell-edge), inset 0 -1px 2px rgb(0 0 0 / 45%);
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="c"]:not(#_) .hud--corner .hud__bar :is(.hud__resource-button, .hud__workers-button):hover {
+    background: var(--hs-c-cell);
+    filter: brightness(1.2);
+  }
+
+  /* No backdrop blur at all (old browsers): a darker tint keeps the words readable. */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    html[data-hud="new"][data-skin][data-hudbg="c"]:not(#_) .hud--corner > .hud__bar {
+      background: var(--hs-c-glare), var(--hs-c-tint), rgb(12 14 20 / 70%);
+    }
+  }
+
+  /* ── D: cartoon crest ────────────────────────────────────────────── */
+
+  /* The frame: the big dock buttons' gold ring, inked inside and out, not the window's rails. */
+  html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud--corner > .hud__bar::after,
+  html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud-new__row::after {
+    border: var(--skin-bar-edge) solid transparent;
+    border-image: none;
+    border-radius: 12px;
+    background: var(--hs-d-ring) border-box;
+    -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0);
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud-new__row::after {
+    border-radius: 0 0 14px;
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud--corner > .hud__bar {
+    border-radius: 12px;
+    outline: 2px solid var(--hs-ink);
+    outline-offset: 0;
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud--corner > .hud__bar {
+    background: var(--hs-d-crest), var(--hs-d-base);
+    box-shadow: inset 0 0 0 2px var(--hs-ink), var(--hs-d-bevel);
+  }
+
+  /* The box: a crest banner behind the profile, an inked moulding, a dark tray for the row. */
+  html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud-new__row::before {
+    --hs-split: calc(var(--corner-row-top) - env(safe-area-inset-top, 0px) - 6px);
+
+    background:
+      linear-gradient(180deg, var(--hs-ink) 0 3px, var(--hs-warm) 3px 4px, rgb(0 0 0 / 45%) 4px, transparent 10px) 0 calc(var(--hs-split) - 3px) / 100% 12px no-repeat,
+      var(--hs-d-tray) 0 var(--hs-split) / 100% 100% no-repeat,
+      linear-gradient(125deg, transparent 40%, rgb(255 255 255 / 8%) 40.5% 54%, transparent 54.5%),
+      var(--hs-d-crest),
+      var(--hs-d-banner);
+    border-radius: 0 0 14px;
+    /* the ink just inside the ring (the ring takes the edge's width) */
+    box-shadow: inset 0 0 0 calc(var(--skin-bar-edge) + 2px) var(--hs-ink), var(--hs-d-bevel);
+    outline: 2px solid var(--hs-ink);
+  }
+
+  /* The banner's name and level in dark-outlined cream, as the title signs letter theirs. */
+  html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud--corner .account-menu__pill-text {
+    text-shadow:
+      0 2px 0 var(--hs-d-banner-ink),
+      1px 0 0 var(--hs-d-banner-ink),
+      -1px 0 0 var(--hs-d-banner-ink),
+      0 -1px 0 var(--hs-d-banner-ink);
+  }
+
+  /* Each pile on a medallion glowing its own colour. */
+  html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud--corner .hud__resource:not(.hud__resource--shiny, .hud__resource--coins) .hud__resource-button::before {
+    --hs-glow: rgb(255 255 255 / 20%);
+
+    border: 2px solid var(--hs-ink);
+    background: radial-gradient(ellipse at 50% 45%, var(--hs-glow), var(--hs-d-socket) 76%);
+    box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%), 0 1px 0 var(--hs-light), 0 0 0 1px rgb(255 190 110 / 22%);
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud--corner .hud__resource--r1 .hud__resource-button::before {
+    --hs-glow: rgb(240 155 60 / 70%);
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud--corner .hud__resource--r2 .hud__resource-button::before {
+    --hs-glow: rgb(185 215 245 / 62%);
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud--corner .hud__resource--r3 .hud__resource-button::before {
+    --hs-glow: rgb(220 125 255 / 66%);
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud--corner .hud__resource--r4 .hud__resource-button::before {
+    --hs-glow: rgb(120 245 70 / 60%);
+  }
+
+  /* A full silo's medallion breathes. */
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud--corner .hud__resource-button--full::before {
+      animation: hs-breathe 2.4s ease-in-out infinite;
+    }
+  }
+
+  /* Shiny, Glimmers and Workers: a warmer end bay after an inked notch. */
+  html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud--corner .hud__bar :is(.hud__resource--shiny .hud__resource-button, .hud__coins-button, .hud__workers-button) {
+    border-radius: 8px;
+    background: linear-gradient(180deg, rgb(255 165 65 / 16%) 0%, rgb(0 0 0 / 30%) 100%);
+    box-shadow: inset 0 1px 0 rgb(255 200 120 / 26%), inset 0 -2px 0 rgb(0 0 0 / 40%);
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud--corner .hud__bar .hud__resource--shiny::before {
+    content: "";
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    left: -3px;
+    width: 3px;
+    background: linear-gradient(90deg, var(--hs-ink) 0 2px, var(--hs-warm) 2px);
+    opacity: 0.85;
+    pointer-events: none;
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud--corner .hud__resource-value {
+    text-shadow: 0 2px 0 rgb(0 0 0 / 80%), 0 0 4px rgb(0 0 0 / 55%);
+  }
+}
+
+/* Workers' bay as tall as its neighbours' where the readouts keep one line. */
+@media (min-width: 1024px) {
+  html[data-hud="new"][data-skin][data-hudbg]:not(#_) .hud--corner .hud__bar .hud__workers {
+    display: flex;
+    align-self: stretch;
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg]:not(#_) .hud--corner .hud__bar .hud__workers-button {
+    align-self: stretch;
+  }
+}
+
+/* An upright iPad and narrower: Shiny wraps to a line of its own (no strut
+   left of it), the frame a little thinner, the name gives way (B's plate with it). */
+@media (min-width: 621px) and (max-width: 900px) {
+  html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="d"]):not(#_) .hud--corner .hud__bar .hud__resource--shiny::before {
+    display: none;
+  }
+
+  html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="c"]):not(#_) .hud--corner > .hud__bar::after,
+  html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="c"]):not(#_) .hud-new__row::after {
+    border-width: 16px;
+    border-image-width: 16px;
+  }
+}
+
+@media (min-width: 620.02px) and (max-width: 1023.98px) and (min-height: 500.02px), (min-width: 620.02px) and (max-width: 820px) and (max-height: 500px) {
+  html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner .account-menu__button--pill::before {
+    display: none;
+  }
+}
+
+@keyframes hs-breathe {
+  50% {
+    box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%), 0 0 10px 2px var(--hs-glow);
+  }
+}
+
+/* ── An upright phone: the readouts' strip and the three chips over it ── */
+
+@media (max-width: 620px) {
+  html[data-hud="new"][data-skin][data-hudbg]:not(#_) .hud--corner::before,
+  html[data-hud="new"][data-skin][data-hudbg]:not(#_) .hud--corner :is(.hud__workers-button, .hud__resource--shiny .hud__resource-button, .hud__coins-button) {
+    border: 2px solid var(--hs-ink);
+    border-radius: 12px;
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="a"]:not(#_) .hud--corner::before,
+  html[data-hud="new"][data-skin][data-hudbg="a"]:not(#_) .hud--corner :is(.hud__workers-button, .hud__resource--shiny .hud__resource-button, .hud__coins-button) {
+    background: var(--hs-a-sheen), var(--hs-a-tone), var(--hs-texture) 0 0 / 256px 256px, var(--hs-a-base);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: inset 0 2px 0 var(--hs-light), inset 0 -3px 6px rgb(0 0 0 / 55%), 0 0 0 1px var(--hs-b-trim), 0 4px 8px rgb(0 0 0 / 45%);
+  }
+
+  /* A: hairline grooves between the four columns. */
+  html[data-hud="new"][data-skin][data-hudbg="a"]:not(#_) .hud--corner::before {
+    background:
+      linear-gradient(90deg, transparent calc(25% - 1px), rgb(0 0 0 / 60%) calc(25% - 1px) 25%, var(--hs-light) 25% calc(25% + 1px), transparent calc(25% + 1px) calc(50% - 1px), rgb(0 0 0 / 60%) calc(50% - 1px) 50%, var(--hs-light) 50% calc(50% + 1px), transparent calc(50% + 1px) calc(75% - 1px), rgb(0 0 0 / 60%) calc(75% - 1px) 75%, var(--hs-light) 75% calc(75% + 1px), transparent calc(75% + 1px)) 0 50% / 100% 70% no-repeat,
+      var(--hs-a-sheen),
+      var(--hs-a-tone),
+      var(--hs-texture) 0 0 / 256px 256px,
+      var(--hs-a-base);
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner::before {
+    background: var(--hs-texture) 0 0 / 256px 256px, var(--hs-b-rail);
+    background-blend-mode: soft-light, normal;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: inset 0 3px 0 var(--hs-light), inset 0 -3px 5px rgb(0 0 0 / 70%), 0 0 0 2px var(--hs-b-trim), 0 4px 8px rgb(0 0 0 / 45%);
+  }
+
+  /* B: the three chips on the end plate, behind their words (a filter on the chip would dim them). */
+  html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner :is(.hud__workers-button, .hud__resource--shiny .hud__resource-button, .hud__coins-button) {
+    isolation: isolate;
+    border-color: transparent;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="b"]:not(#_) .hud--corner :is(.hud__workers-button, .hud__resource--shiny .hud__resource-button, .hud__coins-button)::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    z-index: -1;
+    box-sizing: border-box;
+    border: 10px solid transparent;
+    border-image: var(--hs-b-end);
+    filter: var(--hs-b-end-filter) drop-shadow(0 2px 2px rgb(0 0 0 / 50%));
+    pointer-events: none;
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="c"]:not(#_) .hud--corner::before,
+  html[data-hud="new"][data-skin][data-hudbg="c"]:not(#_) .hud--corner :is(.hud__workers-button, .hud__resource--shiny .hud__resource-button, .hud__coins-button) {
+    border: 1.5px solid var(--hs-b-trim);
+    background: var(--hs-c-glare), var(--hs-c-tint);
+    -webkit-backdrop-filter: var(--hs-c-backdrop);
+    backdrop-filter: var(--hs-c-backdrop);
+    box-shadow: var(--hs-c-in), 0 6px 14px rgb(0 0 0 / 40%);
+    text-shadow: 0 1px 2px rgb(0 0 0 / 85%), 0 0 8px rgb(0 0 0 / 45%);
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="c"]:not(#_) .hud--corner .hud__resource:not(.hud__resource--shiny, .hud__resource--coins) .hud__resource-button {
+    border-radius: 6px;
+    background: var(--hs-c-cell);
+  }
+
+  html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud--corner::before,
+  html[data-hud="new"][data-skin][data-hudbg="d"]:not(#_) .hud--corner :is(.hud__workers-button, .hud__resource--shiny .hud__resource-button, .hud__coins-button) {
+    background: var(--hs-d-crest), var(--hs-d-base);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: var(--hs-d-bevel), 0 4px 0 rgb(0 0 0 / 40%);
+  }
+}

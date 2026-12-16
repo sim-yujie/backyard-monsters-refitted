@@ -214,9 +214,14 @@ const report = async (page: Page, profile: Profile, what: string, result: Report
   expect.soft(result.problems, `New HUD ${what} on ${profile.label} (${profile.width}x${profile.height})`).toEqual([]);
 };
 
-/** Opens the yard again with `?hud=new` (remembered by the page; the steps after it run in it). */
+/**
+ * Opens the yard again with `?hud=new` (remembered by the page; the steps
+ * after it run in it). `LAYOUT_HUDBG=a` … `d` checks one of the top bar's
+ * surface proposals with it (`?hudbg=`, hud-new-surface.css).
+ */
 export const openNewHud = async (page: Page): Promise<void> => {
-  await page.goto("/?hud=new");
+  const surface = process.env["LAYOUT_HUDBG"]?.trim();
+  await page.goto(surface ? `/?hud=new&hudbg=${encodeURIComponent(surface)}` : "/?hud=new");
   await waitForYard(page);
 };
 
