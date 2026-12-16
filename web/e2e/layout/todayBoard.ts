@@ -174,7 +174,10 @@ export const checkLongAlerts = async (page: Page, profile: Profile): Promise<str
     read: i > 3,
     jobs: [{ kind: "achievement", id: 20 + i, at: at - i * 600, t: null, detail: { name: `Layout check badge number ${i + 1}`, shiny: 5 } }],
   }));
-  const route = "**/bm/notifications";
+  // Matched on the path: every GET carries the page's build (`?pb=`), which a
+  // "**/bm/notifications" glob never matched, so the list never came and the
+  // step waited out its 20 s on every screen, measuring nothing (16 Dec 2026).
+  const route = (url: URL): boolean => url.pathname.endsWith("/bm/notifications");
   await page.route(route, (request) =>
     request.request().method() === "GET"
       ? request.fulfill({ json: { error: 0, notifications, unread: 4 } })
