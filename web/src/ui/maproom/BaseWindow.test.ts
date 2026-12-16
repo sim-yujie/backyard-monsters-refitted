@@ -362,7 +362,7 @@ describe("Repeats left in the window (beta 12, spot A)", () => {
     expect(root.querySelector<HTMLElement>(".base-window__side-note")?.hidden).toBe(true);
     expect(meter(root).textContent).toContain("0 / 100");
     // The reason over the plates, once (a computer: the meter is in the column).
-    expect(root.querySelector(".base-window__foot-note")?.textContent).toContain("All 100 Repeats used in the last 24 hours");
+    expect(root.querySelector(".base-window__foot-note")?.textContent).toBe("All 100 Repeats used. Attack by hand.");
   });
 
   it("no plan, or a destroyed camp: no meter", async () => {

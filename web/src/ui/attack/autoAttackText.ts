@@ -143,9 +143,12 @@ export const nextRepeatBackText = (repeats: RepeatAllowance, nowSeconds: number)
 export const nextRepeatButtonText = (repeats: RepeatAllowance, nowSeconds: number): string =>
   repeats.nextBackAt === null ? "No Repeats left" : `Next Repeat in ${waitText(repeats.nextBackAt - nowSeconds)}`;
 
-/** Why Repeat attack is greyed at 0 left; the time is on the button and the meter. */
+/**
+ * Why Repeat attack is greyed at 0 left; the time is on the button and the
+ * meter. Short, so it fits whole on an upright phone (owner, 16 Dec: "shorten it").
+ */
 export const capReachedText = (repeats: Pick<RepeatAllowance, "cap">): string =>
-  `All ${repeats.cap} Repeats used in the last 24 hours. Attack by hand meanwhile.`;
+  `All ${repeats.cap} Repeats used. Attack by hand.`;
 
 /**
  * The refusal when only the player's shielded outposts could fling the army
