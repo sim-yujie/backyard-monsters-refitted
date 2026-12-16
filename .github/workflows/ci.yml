@@ -151,9 +151,39 @@ jobs:
   # server (QUIET_LOGIN, DEV_SANDBOX) and a built web page against a database
   # built as the server job builds it; every run uploads the report, with a
   # picture of each broken window. Rules: .claude/skills/layout-rules.
-  layout:
+  #
+  # Split over four runners at once (owner, 17 Dec 2026): on one runner the
+  # 12 screens took 27-40 minutes and ran out of time on a slow one (an AMD
+  # EPYC 7763 is ~1.5x slower than an Intel Xeon 6975P-C). Each shard runs
+  # three screens on two workers, grouped by their minutes on one runner with
+  # two workers (run 49877327178): the longest screen alone on one worker, two
+  # shorter ones after each other on the other, ~8-10 minutes a shard. The
+  # screens are picked with LAYOUT_PROFILES (not Playwright's --shard, which
+  # splits by count and would put the two desktops together). Shard 2 also
+  # runs the Android Chrome yard-card file (seconds). The `layout` job after
+  # them passes only when every shard passed: the one name to rely on.
+  layout-shard:
+    name: layout shard ${{ matrix.shard }} (${{ matrix.profiles }})
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # About twice a shard's time on a fast runner; the check's own limit
+    # (LAYOUT_GLOBAL_TIMEOUT_MIN) stops it first, so the report still uploads.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            profiles: desktop-large,odd-980,ipad-side-short
+            projects: --project webkit
+          - shard: 2
+            profiles: desktop,ipad-split,phone-upright
+            projects: ""
+          - shard: 3
+            profiles: ipad-upright,ipad-side-bars,phone-upright-bars
+            projects: --project webkit
+          - shard: 4
+            profiles: ipad-small-upright,ipad-pro-side,phone-side
+            projects: --project webkit
     services:
       postgres:
         image: postgres:18.1
@@ -187,6 +217,11 @@ jobs:
       LAYOUT_REDIS_URL: redis://localhost:6379/1
       # The game server's log in the job's output, for a sign-in or boot failure.
       LAYOUT_SERVER_LOG: "1"
+      LAYOUT_PROFILES: ${{ matrix.profiles }}
+      # Two workers (and their friend: three sign-ups, inside the server's
+      # three a minute) on the runner's 4 processors; three slowed each screen.
+      LAYOUT_WORKERS: "2"
+      LAYOUT_GLOBAL_TIMEOUT_MIN: "25"
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -219,17 +254,43 @@ jobs:
           echo "$(nproc) processors, $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
       - name: Layout check (WebKit, and Chromium for the yard card)
         working-directory: web
-        run: npm run test:layout
+        run: npm run test:layout -- ${{ matrix.projects }}
       - name: Upload the layout report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: layout-report
+          name: layout-report-${{ matrix.shard }}
           path: |
             web/e2e/layout/report
             web/e2e/layout/results
           retention-days: 14
           if-no-files-found: ignore
+
+  # The whole layout check passed: every shard above succeeded. Release and
+  # merge checks can keep reading the one job named `layout`.
+  layout:
+    needs: layout-shard
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github/workflows/ci.yml
+            web/e2e/layout/profiles.ts
+          sparse-checkout-cone-mode: false
+      # A screen added to profiles.ts but to no shard would never be checked.
+      - name: Every screen is in a shard
+        run: |
+          want=$(grep -oP '^\s*profile\("\K[^"]+' web/e2e/layout/profiles.ts | sort)
+          have=$(grep -oP '^\s*profiles: \K\S+' .github/workflows/ci.yml | tr ',' '\n' | sort)
+          echo "screens: $(echo $want)"
+          diff <(echo "$want") <(echo "$have")
+      - name: Every layout shard passed
+        run: |
+          echo "layout shards: ${{ needs.layout-shard.result }}"
+          test "${{ needs.layout-shard.result }}" = "success"
 
   # The tutorial walk (web/e2e/tutorial, owner 14 Dec 2026: the tutorial must
   # work after every patch and release, and cannot be skipped). A brand-new
