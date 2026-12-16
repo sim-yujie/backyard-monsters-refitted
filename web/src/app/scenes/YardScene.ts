@@ -220,7 +220,12 @@ import { FriendHopButtons } from "@/ui/friends/FriendHopButtons";
 import { HelpAllBar, type HelpAllLine } from "@/ui/friends/HelpAllBar";
 import { helpAllFxMaker, type HelpAllFx, type HelpFxStage } from "@/ui/friends/helpAllFx";
 import { rewardNode, VISIT_REWARD_MS } from "@/ui/friends/visitReward";
-import { YardDock, type YardDockOptions } from "@/ui/yard/YardDock";
+import { YardDock, dockButton, type YardDockOptions } from "@/ui/yard/YardDock";
+import { HudArranger, HUD_NEW_BUBBLES } from "@/ui/yard/HudArranger";
+import { hudNewOn, markHudNew } from "@/ui/hudLayout";
+import { gameIcon } from "@/ui/gameIcon";
+import { resourceIcon } from "@/ui/resourceIcon";
+import type { YardsDrawer } from "@/ui/yard/YardSwitcher";
 import { kitBoughtText, StarterKitPicker } from "@/ui/yard/StarterKitPicker";
 import { YardMinimap } from "@/ui/yard/YardMinimap";
 import { askForWorker } from "@/ui/yard/WorkersBusyBox";
@@ -415,6 +420,9 @@ export const plannerAccessFor = (target: ViewTarget | null): PlannerAccess =>
     target === null,
   );
 
+/** The new HUD's chat drawer's second tab: the yard switcher's list. */
+const YARDS_PAGE = "yards";
+
 /** What the dock's buttons do, one handler each; which of them a yard gets is {@link yardDockOptions}. */
 export interface YardDockActions {
   readonly map: () => void;
@@ -568,6 +576,9 @@ export class YardScene implements Scene {
    * the yard switcher on the own yard; Layout, Map, Home and Attack on a visit.
    */
   private dock: YardDock | null = null;
+  /** The new HUD's arrangement (owner 16 Dec 2026; `?hud=old` for the one before): the own yards only. */
+  private hudArranger: HudArranger | null = null;
+  private unmarkHud: (() => void) | null = null;
   /** The friends bar (#371): own yard only; null on a visit. */
   private friendsButton: FriendsButton | null = null;
   /** Takes back the pool the Gifts tab reads and refreshes after a collect (#375). */
@@ -777,6 +788,12 @@ export class YardScene implements Scene {
      * doors as round buttons along the bottom (`YardDock`). Map is the way to
      * the world; on a visit, Home is the way back.
      */
+    // The new HUD arrangement (owner's grilling, 16 Dec 2026), the default
+    // (`?hud=old` shows the one before): the player's own yards only (home,
+    // outposts, the Inferno); a visit, the tribe editor and the Wasteland keep the old.
+    const hudNew = hudNewOn() && !this.target && !this.tribe;
+    this.unmarkHud?.();
+    this.unmarkHud = markHudNew(hudNew);
     this.hud = new Hud({
       scenes: [],
       layout: "corner",
@@ -807,6 +824,8 @@ export class YardScene implements Scene {
       session: worldChat,
       api: chatApi,
       container: context.overlay.content,
+      // The new HUD's chat drawer: Chat and My yards (the yard switcher's list).
+      ...(hudNew && { page: { id: YARDS_PAGE, label: "My yards" } }),
       onViewYard: (userId) => this.viewChatPlayer(userId),
       // An Alliance room under-attack alert's Map button (beta 7): the map, opened on that yard.
       onShowOnMap: (cell) => {
@@ -843,21 +862,23 @@ export class YardScene implements Scene {
     }
     const dock = look
       ? null
-      : new YardDock(
-      yardDockOptions(target, {
-        map: () => this.openMap(),
-        home: () => {
-          // A look at another player's Inferno yard goes home to the own Inferno yard (WP 3.4).
-          if (target?.inferno) backToInferno(false);
-          context.goTo(SceneName.YARD);
-        },
-        layout: () => this.togglePlanner(),
-        build: () => this.toggleBuildMenu(),
-        yardSelect: (next) => this.openOwnYard(next),
-        kits: () => this.openKits(),
-        attack: () => void this.startAttack(),
-      }),
-    ).mount(context.overlay.content);
+      : new YardDock({
+          ...yardDockOptions(target, {
+            map: () => this.openMap(),
+            home: () => {
+              // A look at another player's Inferno yard goes home to the own Inferno yard (WP 3.4).
+              if (target?.inferno) backToInferno(false);
+              context.goTo(SceneName.YARD);
+            },
+            layout: () => this.togglePlanner(),
+            build: () => this.toggleBuildMenu(),
+            yardSelect: (next) => this.openOwnYard(next),
+            kits: () => this.openKits(),
+            attack: () => void this.startAttack(),
+          }),
+          // The new HUD: Mail and Layout have their own buttons; the yards list is the chat's My yards tab.
+          ...(hudNew && { bubbleItems: HUD_NEW_BUBBLES, yardsDrawer: this.yardsDrawer() }),
+        }).mount(context.overlay.content);
     this.dock = dock;
     dock?.setLayout({
       disabled: true,
@@ -950,7 +971,9 @@ export class YardScene implements Scene {
       });
       this.alliance.button.after(this.reports.button);
     }
-    context.overlay.content.append(this.status);
+    // The hover status line is gone in the new HUD (owner, 16 Dec 2026).
+    if (!hudNew) context.overlay.content.append(this.status);
+    if (hudNew && dock) this.arrangeNewHud(context.overlay.content, dock);
     this.inset = { top: this.hud.element.getBoundingClientRect().bottom, bottom: 0 };
 
     window.addEventListener("keydown", this.onKeyDown);
@@ -1145,8 +1168,12 @@ export class YardScene implements Scene {
     if (import.meta.env.DEV) delete (window as unknown as { __helpMarks?: unknown }).__helpMarks;
     this.helpBlock = null;
     this.visitorPool = null;
+    this.hudArranger?.destroy();
+    this.hudArranger = null;
     this.dock?.destroy();
     this.dock = null;
+    this.unmarkHud?.();
+    this.unmarkHud = null;
     this.wastelandView?.destroy();
     this.wastelandView = null;
     this.input?.detach();
@@ -2260,6 +2287,36 @@ export class YardScene implements Scene {
    * "repairs" it opens on its Repairs card: "Repair Now" in the damaged
    * buildings window (`plugins/damageWindow.ts`).
    */
+  /**
+   * The new HUD's own buttons (owner, 16 Dec 2026): Settings, out of the
+   * account menu, and Shop, the Shiny shop (a tap on Shiny still opens it), in
+   * the right-hand column with the game's existing icons for now; then the
+   * arrangement itself (`HudArranger`).
+   */
+  private arrangeNewHud(layer: HTMLElement, dock: YardDock): void {
+    if (!this.hud) return;
+    const hud = this.hud;
+    const settings = dockButton("settings", "Settings", gameIcon("tools", { size: 32, decorative: true }), () =>
+      hud.openSettings(),
+    );
+    settings.element.title = "Settings";
+    const shop = dockButton("shop", "Shop", resourceIcon("shiny", { decorative: true }), () => this.openShop());
+    shop.element.title = "The Shiny shop";
+    dock.element.append(settings.element, shop.element);
+    this.hudArranger = new HudArranger({ layer, dock: dock.element, hud: hud.element });
+  }
+
+  /** The new HUD's chat drawer for the yard switcher's list: World chat's My yards tab. */
+  private yardsDrawer(): YardsDrawer {
+    return {
+      page: () => this.chat?.pageElement ?? null,
+      open: () => this.chat?.setOpen(true, YARDS_PAGE),
+      close: () => this.chat?.setOpen(false),
+      watch: (listener) => this.chat?.onPage((page) => listener(page === YARDS_PAGE)) ?? (() => undefined),
+      setAvailable: (available) => this.chat?.setPageAvailable(available),
+    };
+  }
+
   private openShop(section?: "repairs"): void {
     const binding = this.binding;
     const context = this.context;

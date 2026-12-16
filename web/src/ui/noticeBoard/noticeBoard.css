@@ -521,7 +521,9 @@
   white-space: nowrap;
 }
 
-.nb-res .res-icon { width: 20px; height: 20px; }
+/* 0.1em down: the row centres the icon on the line, and the display face's
+   figures sit that far under the line's middle (measured 1.6 px at 15 px). */
+.nb-res .res-icon { width: 20px; height: 20px; translate: 0 0.1em; }
 .nb-res--lost { color: #c62316; }
 .nb-res--gain { color: #2f8a1d; }
 

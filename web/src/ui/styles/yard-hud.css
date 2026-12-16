@@ -56,25 +56,38 @@
   min-width: 0;
 }
 
-/* Icon on the left, the amount over its fill bar on the right. */
+/* Icon on the left, the amount over its fill bar on the right.
+   The picture is centred on the whole readout, the amount to the income
+   (owner, 16 Dec 2026: "Please ensure icons are centered vertically"). The
+   lines on the right (the amount, the cap, the fill bar, the income) are
+   spaced by margins rather than a row gap, so the picture can span four rows
+   whichever of them a screen shows: a row left empty adds nothing. Spanning
+   three, it sat 8 px above the readout's middle once the income came (#280). */
 .hud--corner .hud__resource-button {
   display: grid;
   grid-template-columns: auto auto;
   align-items: center;
   column-gap: var(--space-2);
-  row-gap: 3px;
+  row-gap: 0;
   min-height: 36px;
   padding: var(--space-1) 10px;
+}
+
+.hud--corner .hud__resource-button :is(.hud__resource-cap, .hud__cap-bar, .hud__rate) {
+  margin-top: 3px;
 }
 
 .hud--corner .hud__resource-button .res-amount {
   display: contents;
 }
 
+/* 2 px down from the area's middle (1 px for a centred box): the amount's
+   line has more room over its figures than the income's under them, so the
+   figures' middle is 1 px under the lines' (measured, 16 Dec 2026). */
 .hud--corner .hud__resource-button .res-icon {
-  grid-row: 1 / 4;
+  grid-row: 1 / span 4;
   height: 26px;
-  margin: 0;
+  margin: 2px 0 0;
   vertical-align: middle;
 }
 
@@ -115,12 +128,13 @@
 /* Shiny has no silo: its figure sits in the middle. */
 .hud--corner .hud__resource--shiny .res-icon {
   height: 24px;
+  margin-top: 0;
 }
 
 /* The figure spans the same three rows as the coins and is centred on them;
    left in row 1 it sat above the coins (owner screenshot, 4 Nov). */
 .hud--corner .hud__resource--shiny .hud__resource-value {
-  grid-row: 1 / 4;
+  grid-row: 1 / span 4;
   align-self: center;
 }
 
@@ -957,6 +971,7 @@
   .hud--corner .hud__resource:not(.hud__resource--shiny, .hud__resource--coins) .res-icon {
     grid-row: 1;
     height: 20px;
+    margin-top: 0;
   }
 
   .hud--corner .hud__resource:not(.hud__resource--shiny, .hud__resource--coins) .hud__resource-value {

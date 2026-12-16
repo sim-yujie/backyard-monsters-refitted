@@ -1,0 +1,4 @@
+# Raw in-game shots (tens of MB): kept in the worktree only.
+shots/game/
+shots-r2/game/
+shots-r2/work/

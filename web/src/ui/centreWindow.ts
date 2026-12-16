@@ -146,9 +146,14 @@ export const fitCentreWindow = (
   };
 };
 
-/** The dock's buttons as laid out in the yard (not the More fan's bubbles, which fold away). */
+/**
+ * The dock's buttons as laid out in the yard (not the More fan's bubbles, which fold away).
+ * The new HUD's top-left row (the switcher, "?", the hourglass; HudArranger) is not one: a
+ * middle window may stand over it, as it stood over the "?" and the hourglass there before
+ * (kept clear of it, a 980 px wide window was squeezed to 290 px between it and the column).
+ */
 const DOCK_BUTTONS = [
-  ":scope > .yard-dock > :not(.yard-dock__left, .yard-dock__right, .yard-menu)",
+  ":scope > .yard-dock > :not(.yard-dock__left, .yard-dock__right, .yard-menu, .hud-new__row)",
   ":scope > .yard-dock > .yard-dock__left > *",
   ":scope > .yard-dock > .yard-dock__right > *",
   ":scope > .friends-button",

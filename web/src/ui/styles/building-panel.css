@@ -222,8 +222,12 @@
   white-space: nowrap;
 }
 
+/* The coins' middle on the figures' middle (0.35em over the baseline, as
+   ui.css's .res-icon does for its own height): ui.css's -0.3em drop is for a
+   1.3em tall icon and left this 16 px one 2 px low. */
 .shiny-button .res-icon {
   height: 16px;
+  vertical-align: calc(0.35em - 8px);
 }
 
 /* Lines under the label and price (a held −1 h / −2 h that finishes the job:

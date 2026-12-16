@@ -133,10 +133,31 @@ export interface YardSwitcherApi {
   readonly pin: (baseid: string, pin: boolean) => Promise<OutpostLabels>;
 }
 
+/**
+ * Where the list opens in the new HUD (owner, 16 Dec 2026): World chat's
+ * My yards tab, the chat drawer's second tab, instead of under the capsule.
+ * While world chat is off there is no drawer ({@link page} null) and the list
+ * opens under the capsule as before.
+ */
+export interface YardsDrawer {
+  /** The My yards tab's page, or null while world chat is off. */
+  readonly page: () => HTMLElement | null;
+  /** Opens the chat on its My yards tab. */
+  readonly open: () => void;
+  /** Folds the chat (a yard picked, Escape). */
+  readonly close: () => void;
+  /** Calls back when the My yards tab shows (true) or goes (false); returns the stop. */
+  readonly watch: (listener: (shown: boolean) => void) => () => void;
+  /** Whether the tab is offered: only while the switcher shows (not in the Inferno). */
+  readonly setAvailable: (available: boolean) => void;
+}
+
 export interface YardSwitcherOptions {
   /** A yard other than the open one was picked. */
   readonly onSelect: (target: OwnYardTarget) => void;
   readonly api?: YardSwitcherApi;
+  /** The new HUD's drawer the list opens in (`YardsDrawer`); none: under the capsule. */
+  readonly drawer?: YardsDrawer;
 }
 
 const DEFAULT_API: YardSwitcherApi = { rename: renameOutpost, pin: pinOutpost };
@@ -201,10 +222,15 @@ export class YardSwitcher {
   private editing: { baseid: string; saving: boolean } | null = null;
   /** Outposts whose pin is on its way to the server. */
   private readonly pinning = new Set<string>();
+  /** The new HUD's drawer, and whether the list is showing in it now. */
+  private readonly drawer: YardsDrawer | null;
+  private inDrawer = false;
+  private readonly unwatchDrawer: () => void;
 
   constructor(options: YardSwitcherOptions) {
     this.onSelect = options.onSelect;
     this.api = options.api ?? DEFAULT_API;
+    this.drawer = options.drawer ?? null;
 
     this.element = make("div", "yard-switcher");
     this.element.hidden = true;
@@ -258,6 +284,7 @@ export class YardSwitcher {
     document.addEventListener("pointerdown", this.dismiss, true);
     document.addEventListener("keydown", this.dismiss, true);
     this.unsubscribe = onOutpostLabels(() => this.render());
+    this.unwatchDrawer = this.drawer?.watch((shown) => this.drawerShown(shown)) ?? (() => undefined);
   }
 
   get open(): boolean {
@@ -286,12 +313,16 @@ export class YardSwitcher {
     document.removeEventListener("pointerdown", this.dismiss, true);
     document.removeEventListener("keydown", this.dismiss, true);
     this.unsubscribe();
+    this.unwatchDrawer();
+    this.drawer?.setAvailable(false);
+    this.list.remove();
     this.element.remove();
   }
 
   private render(): void {
     const store = this.binding?.store;
     this.element.hidden = !store;
+    this.drawer?.setAvailable(Boolean(store));
     if (!store) return;
 
     const labels = outpostLabels();
@@ -580,6 +611,37 @@ export class YardSwitcher {
   }
 
   private toggle(open: boolean): void {
+    // The new HUD: the list is World chat's My yards tab (the drawer's
+    // watcher, `drawerShown`, shows and puts it away); with world chat off
+    // it opens under the capsule as before.
+    if (this.drawer) {
+      if (open && this.drawer.page()) {
+        this.drawer.open();
+        return;
+      }
+      if (!open && this.inDrawer) {
+        this.drawer.close();
+        return;
+      }
+      if (this.list.parentElement !== this.element) this.element.append(this.list);
+    }
+    this.showList(open);
+  }
+
+  /** The drawer's My yards tab came up (the list moves in and fills it) or went. */
+  private drawerShown(shown: boolean): void {
+    const page = this.drawer?.page() ?? null;
+    if (shown && page) {
+      if (this.list.parentElement !== page) page.append(this.list);
+      this.inDrawer = true;
+      this.showList(true);
+    } else if (this.inDrawer) {
+      this.showList(false);
+      this.inDrawer = false;
+    }
+  }
+
+  private showList(open: boolean): void {
     // Only a list on screen has a place to keep: a hidden one reads 0.
     if (!open && this.open && this.rows.clientHeight > 0) lastListScroll = this.rows.scrollTop;
     if (!open && this.editing && !this.editing.saving) {
@@ -639,7 +701,8 @@ export class YardSwitcher {
    */
   private fitList(): void {
     this.list.style.removeProperty("max-height");
-    if (isPhoneLayout()) return;
+    // In the chat drawer the drawer's own height holds it (hud-new.css).
+    if (isPhoneLayout() || this.inDrawer) return;
     const list = this.list.getBoundingClientRect();
     if (list.top >= this.button.getBoundingClientRect().bottom - 1) return;
     let ceiling = Number.NEGATIVE_INFINITY;
@@ -672,6 +735,8 @@ export class YardSwitcher {
       this.button.focus();
       return;
     }
+    // In the chat drawer the chat stays open as it does for any press beside it.
+    if (this.inDrawer) return;
     if (event.target instanceof Node && this.element.contains(event.target)) return;
     this.toggle(false);
   };

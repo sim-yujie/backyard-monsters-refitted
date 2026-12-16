@@ -6,7 +6,7 @@ import "@/ui/styles/yard-hud.css";
 import { BubbleMenu, bubbleMenuOn } from "./BubbleMenu";
 import { CollectAll } from "./CollectAll";
 import { YardMenu } from "./YardMenu";
-import { YardSwitcher } from "./YardSwitcher";
+import { YardSwitcher, type YardsDrawer } from "./YardSwitcher";
 import { isDockArt, paintDisc, paintDockButton } from "./dockArt";
 
 /**
@@ -65,6 +65,10 @@ export interface YardDockOptions {
   readonly onYardSelect?: (target: OwnYardTarget) => void;
   /** Kits: the Starter Kit picker, on an own outpost only. */
   readonly onKits?: () => void;
+  /** The More fan's bubbles by `data-dock` name, when not the usual (`BubbleMenu.BUBBLE_ITEMS`). */
+  readonly bubbleItems?: readonly string[];
+  /** The yard switcher's list opens in World chat's My yards tab, when there is one (the new HUD). */
+  readonly yardsDrawer?: YardsDrawer;
 }
 
 /** Which of the dock's optional buttons show. Map always does. */
@@ -211,7 +215,9 @@ export class YardDock {
       ? iconButton("home", "Home", "home", 29, () => options.onHome?.())
       : null;
     if (this.home) this.home.element.title = "Back to your own yard";
-    this.switcher = options.onYardSelect ? new YardSwitcher({ onSelect: options.onYardSelect }) : null;
+    this.switcher = options.onYardSelect
+      ? new YardSwitcher({ onSelect: options.onYardSelect, ...(options.yardsDrawer && { drawer: options.yardsDrawer }) })
+      : null;
     left.append(
       ...(this.switcher ? [this.switcher.element] : []),
       ...(this.home ? [this.home.element] : []),
@@ -256,7 +262,10 @@ export class YardDock {
       ...(this.attack ? [this.attack.element] : []),
     );
     this.element.append(left, right);
-    this.bubble = this.build && bubbles ? new BubbleMenu({ host: right, scope: this.element }) : null;
+    this.bubble =
+      this.build && bubbles
+        ? new BubbleMenu({ host: right, scope: this.element, ...(options.bubbleItems && { items: options.bubbleItems }) })
+        : null;
     // The fan holds what the phone's Menu folded away, and Map and the
     // switcher fit on a phone without it: one menu, not two.
     this.element.classList.toggle("yard-dock--bubbles", this.bubble !== null);

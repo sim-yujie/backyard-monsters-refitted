@@ -827,6 +827,11 @@ export class Hud {
     return true;
   }
 
+  /** Opens Settings, as the account menu's Settings does (the new HUD's own Settings button). */
+  openSettings(): void {
+    this.accountMenu?.openSettings();
+  }
+
   destroy(): void {
     this.bindYard(null);
     if (this.frame) window.cancelAnimationFrame(this.frame);

@@ -13,6 +13,7 @@ import {
 import { checkAttackDock, openAttack } from "./attackDock";
 import { checkChatLayouts } from "./chatLayouts";
 import { checkFan, checkFanPresses } from "./fan";
+import { checkHudNew } from "./hudNew";
 import { checkOutpostBonus, checkOutpostBonusBesidePanel } from "./outpostBonus";
 import { checkLongAlerts, checkTodayBoard } from "./todayBoard";
 import { checkTopBar } from "./topBar";
@@ -432,6 +433,19 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
           }
           return null;
         });
+
+        // The new HUD arrangement, the default (owner's grilling, 16 Dec 2026;
+        // hudNew.ts): every step above ran in it; here its pieces, every
+        // readout whole, and the chat drawer's tabs.
+        const hudNew: WindowCase = {
+          id: "hud-new",
+          label: "New HUD arrangement",
+          panel: ".hud--corner",
+          items: null,
+          tabs: false,
+          open: async () => true,
+        };
+        await windowStep(page, profile, hudNew, hudNew.id, tally, () => checkHudNew(page, profile));
 
         // Very last: the attack screen's dock (owner, 18 Nov 2026), on a real
         // attack on a wild monster tribe. It leaves the yard, so nothing follows.

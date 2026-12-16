@@ -202,6 +202,8 @@ export interface BubbleMenuOptions {
   readonly scope: HTMLElement;
   /** The phone-on-its-side test; `matchMedia(GRID_QUERY)` by default, none where there is no window. */
   readonly media?: MediaQueryList | null;
+  /** The buttons it gathers, by `data-dock` name; {@link BUBBLE_ITEMS} by default (the new HUD leaves Mail and Layout out). */
+  readonly items?: readonly string[];
 }
 
 export class BubbleMenu {
@@ -239,7 +241,8 @@ export class BubbleMenu {
     this.button.className = "yard-dock__button yard-dock__button--more";
     this.button.dataset["dock"] = "more";
     tutTarget(this.button, TutTarget.DOCK_MORE);
-    this.button.title = "Layout, Goals, Alerts, Defences and Mail";
+    // The new HUD (its own list, `options.items`) keeps Layout and Mail out of the fan.
+    this.button.title = options.items ? "Goals, Defences and more" : "Layout, Goals, Alerts, Defences and Mail";
     this.button.setAttribute("aria-expanded", "false");
     const disc = document.createElement("span");
     disc.className = "yard-dock__disc";
@@ -381,7 +384,7 @@ export class BubbleMenu {
   /** Moves the fan's buttons in from wherever they are in the dock, in the list's order. */
   private gather(): void {
     const wanted: HTMLElement[] = [];
-    for (const name of BUBBLE_ITEMS) {
+    for (const name of this.options.items ?? BUBBLE_ITEMS) {
       const found = this.options.scope.querySelector<HTMLElement>(
         `.yard-dock__button[data-dock="${CSS.escape(name)}"]`,
       );

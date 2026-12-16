@@ -37,12 +37,17 @@ describe("the Inferno's resources", () => {
     expect(SIEGE_NAMES.r3).toBe(INFERNO_RESOURCE_NAMES.r3);
   });
 
-  it("draws the Inferno's painted piles in the Inferno and the surface's piles on the surface", () => {
-    expect(iconStyle("r1").backgroundImage).toContain("/assets/popups/resourcetwigs.png");
+  it("draws the Inferno's painted piles in the Inferno and the surface's icons on the surface", () => {
+    expect(iconStyle("r1").backgroundImage).toContain("/ui/resicons/modern/twigs.webp");
     setResourceRealm("inferno");
     expect(iconStyle("r1").backgroundImage).toContain("/assets/popups/resourcebone.png");
     expect(iconStyle("r4").backgroundImage).toContain("/assets/popups/resourcemagma.png");
-    expect(iconStyle("r1").aspectRatio).toBe(iconStyle("r1", "surface").aspectRatio);
+    // The same box as the surface's icons (128 x 84 and 256 x 168), so a layout fits both.
+    const ratio = (value: string): number => {
+      const [w, h] = value.split("/").map(Number);
+      return w! / h!;
+    };
+    expect(ratio(iconStyle("r1").aspectRatio)).toBe(ratio(iconStyle("r1", "surface").aspectRatio));
     expect(iconStyle("shiny").backgroundImage).toContain("/assets/alliances/shiny-icon.png");
   });
 

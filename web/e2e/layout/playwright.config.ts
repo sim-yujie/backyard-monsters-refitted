@@ -56,7 +56,8 @@ export default defineConfig({
   // that only shows sometimes should be seen, not hidden.
   retries: 0,
   // Under the CI job's 60 minutes, so the report is still written and uploaded.
-  globalTimeout: 40 * 60_000,
+  // (Every step in the new HUD and its own step, beta 12: 50 of the job's 60 minutes.)
+  globalTimeout: 50 * 60_000,
   reporter: [
     ["list"],
     ["html", { outputFolder: resolve(here, "report"), open: "never" }],
