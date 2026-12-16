@@ -105,7 +105,7 @@ for look in ("modern", "classic"):
         parts.append(titled(f"BEFORE (today's piles): {label}, {LOOK}", opened(before)))
         parts.append(titled(f"AFTER (new icons): {label}, {LOOK}", opened(after)))
     panel = side([
-        titled("BEFORE: Build menu, Booby Trap (2x)", opened(TODAY / f"today-{look}-desk-panel@2x.png")),
+        titled("BEFORE: Build menu (2x)", opened(TODAY / f"today-{look}-desk-panel@2x.png")),
         titled("AFTER", opened(G / f"desk-1920-{look}-build@2x.png")),
     ])
     parts.append(panel)
@@ -113,8 +113,8 @@ for look in ("modern", "classic"):
 
     # A cost panel and an upgrade window, both at 2x.
     up = G / f"desk-1280-{look}-upgrade@2x.png"
-    items = [titled(f"Build menu cost, desktop 1280 (2x), {LOOK}", opened(G / f"desk-1280-{look}-build@2x.png"))]
+    items = [titled(f"Build menu, {LOOK}", opened(G / f"desk-1280-{look}-build@2x.png"))]
     if up.exists():
-        items.append(titled(f"Upgrade window, desktop 1280 (2x), {LOOK}", opened(up)))
+        items.append(titled(f"Upgrade, {LOOK}", opened(up)))
     side(items).save(D / f"panels-{look}.png")
     print("sheets", look)
