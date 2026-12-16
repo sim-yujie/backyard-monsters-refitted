@@ -1,6 +1,7 @@
 import { enterYardView, onYardViewAvailable, yardViewAvailable } from "@/game/yard/ambient/yardView";
 import { dockButton } from "./YardDock";
 import "./daydream-button.css";
+import { artUrl } from "@/artUrl";
 
 /**
  * Daydream's round button (owner, 5 Dec 2026): a bubble in the More fan
@@ -32,7 +33,7 @@ export const DAYDREAM_TAKE: DaydreamTake = "moon";
 export const DAYDREAM_SIDES = [48, 96, 144] as const;
 
 export const daydreamArtUrl = (take: DaydreamTake, side: (typeof DAYDREAM_SIDES)[number]): string =>
-  `${import.meta.env.BASE_URL}ui/daydream/daydream-${take}-${side}.webp`;
+  artUrl(`${import.meta.env.BASE_URL}ui/daydream/daydream-${take}-${side}.webp`);
 
 export const DAYDREAM_TEXT = {
   label: "Daydream",

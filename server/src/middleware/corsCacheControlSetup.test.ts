@@ -1,13 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import Koa from "koa";
-import serve from "koa-static";
 import type { Server } from "node:http";
 
 import { cacheControlFor, makeCorsCacheControl } from "./corsCacheControlSetup.js";
 import { corsSettings } from "../config/CorsConfig.js";
 import { isStaticPath } from "../utils/staticPaths.js";
-import { byteRanges } from "./byteRanges.js";
-import { notModified, tagFile } from "./notModified.js";
+import { makeStaticFiles } from "./staticFiles.js";
 
 describe("cacheControlFor", () => {
   test("keeps a picture a week, versioned or not", () => {
@@ -19,6 +17,17 @@ describe("cacheControlFor", () => {
     expect(cacheControlFor("/assets/sounds/music/yard-theme.mp3", true)).toBe("public, max-age=604800");
     expect(cacheControlFor("/assets/sounds/music/yard-theme-lite.ogg", true)).toBe("public, max-age=604800");
     expect(cacheControlFor("/assets/sounds/uisounds/click.WAV", true)).toBe("public, max-age=604800");
+  });
+
+  test("keeps the page's pictures a week, and a day where they are changed in place", () => {
+    expect(cacheControlFor("/avatars/owl.webp", true)).toBe("public, max-age=604800");
+    expect(cacheControlFor("/tribes/kozu-256.png", true)).toBe("public, max-age=604800");
+    expect(cacheControlFor("/flags/ph.svg", true)).toBe("public, max-age=604800");
+    expect(cacheControlFor("/guide/hand.webp", true)).toBe("public, max-age=604800");
+    for (const path of ["/ui/skin/scrap/frame.webp", "/portraits/C1.webp", "/maproom/land/a.webp", "/events/x.png", "/whats-new/b.webp"]) {
+      expect(cacheControlFor(path, true), path).toBe("public, max-age=86400");
+    }
+    expect(cacheControlFor("/ui/skin/scrap/frame.webp", false)).toBe("no-cache");
   });
 
   test("keeps any other static file an hour", () => {
@@ -107,11 +116,8 @@ describe("art headers for a shared cache (Cloudflare)", () => {
   beforeAll(async () => {
     const app = new Koa();
     app.use(makeCorsCacheControl(corsSettings({ ENV: "production", WEB_URL: "https://play.example.test" })));
-    // The same chain as server.ts: ranges, then 304s, then the files in public/.
-    const files = serve("public/", { setHeaders: tagFile });
-    app.use((ctx, next) =>
-      isStaticPath(ctx.path) ? byteRanges(ctx, () => notModified(ctx, () => files(ctx, next))) : next(),
-    );
+    // The same chain as server.ts: ranges, then 304s, then the files in public/ and the page's pictures.
+    app.use(makeStaticFiles());
     app.use((ctx) => {
       if (isStaticPath(ctx.path)) return; // not on disk: Koa's own 404
       ctx.body = { error: 0 };
@@ -163,6 +169,34 @@ describe("art headers for a shared cache (Cloudflare)", () => {
     expect(answer.headers.get("Content-Range")).toMatch(/^bytes 0-99\//);
     expect(answer.headers.get("Access-Control-Allow-Origin")).toBe("*");
     expect(answer.headers.get("Cache-Control")).not.toContain("no-store");
+  });
+
+  test("the web page's own pictures are served too, with the same headers (Vercel request cut)", async () => {
+    for (const path of ["/avatars/owl-64.webp", "/tribes/kozu-256.png", "/ui/icons/addfriend-24.webp", "/guide/hand.webp"]) {
+      const answer = await fetch(`${base}${path}`, { headers: { Origin: "https://play.example.test" } });
+      expect(answer.status, path).toBe(200);
+      expect(answer.headers.get("Content-Type"), path).toMatch(/^image\//);
+      expect(answer.headers.get("Access-Control-Allow-Origin"), path).toBe("*");
+      expect(answer.headers.get("ETag"), path).toBeTruthy();
+      expect(answer.headers.get("Cache-Control"), path).not.toContain("no-store");
+      await answer.arrayBuffer();
+    }
+  });
+
+  test("but not the page's fonts, nor anything outside its picture folders", async () => {
+    // Fonts are not static files here: they reach the routes (this test's `{ error: 0 }`).
+    const font = await fetch(`${base}/fonts/nunito/nunito-latin.woff2`);
+    expect(font.headers.get("Content-Type")).toContain("json");
+    expect(font.headers.get("Access-Control-Allow-Origin")).toBeNull();
+    await font.arrayBuffer();
+    // A way out of the pictures' folder is refused (koa-send), as for public/.
+    const escape = await fetch(`${base}/ui/..%2f..%2fserver%2f.env`);
+    expect(escape.status).toBe(403);
+    await escape.arrayBuffer();
+    const missing = await fetch(`${base}/avatars/zz-missing.webp`);
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get("Cache-Control")).toBe("no-cache, no-store, must-revalidate");
+    await missing.arrayBuffer();
   });
 
   test("a missing picture is a 404 nobody keeps (was a week)", async () => {

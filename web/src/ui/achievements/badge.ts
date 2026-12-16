@@ -1,4 +1,5 @@
 import type { BadgeTier } from "@/game/achievements/achievements";
+import { artUrl } from "@/artUrl";
 
 /**
  * Every achievement has a painted badge (#298): seventeen from beta.4, Huge Rage (9) added then, and in
@@ -12,7 +13,7 @@ export const PAINTED: ReadonlySet<number> = new Set([
  * The painted badge for an achievement: its symbol on a round medal whose rim
  * is bronze, silver or gold by reward, 176 px square, shown at 60 px.
  */
-export const badgeArtUrl = (id: number): string => `${import.meta.env.BASE_URL}achievements/badge-${id}.webp`;
+export const badgeArtUrl = (id: number): string => artUrl(`${import.meta.env.BASE_URL}achievements/badge-${id}.webp`);
 
 /** The CSS medal of `docs/design/achievements.md` §10.4: a cup on a disc in the tier's colour. */
 const cup = (): HTMLElement => {

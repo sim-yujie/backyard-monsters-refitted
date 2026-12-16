@@ -1,4 +1,5 @@
 import { writeAmount, type AmountChange } from "./amountChange";
+import { artUrl } from "@/artUrl";
 
 /**
  * The painted icons that stand in for words on screen (owner, 28 Oct: "icons
@@ -232,7 +233,7 @@ export const GAME_ICON_SIDES = [16, 24, 32, 48, 64] as const;
 
 /** Where one size of an icon is served from. */
 export const gameIconUrl = (name: GameIconName, side: (typeof GAME_ICON_SIDES)[number]): string =>
-  `${import.meta.env.BASE_URL}ui/icons/${name}-${side}.webp`;
+  artUrl(`${import.meta.env.BASE_URL}ui/icons/${name}-${side}.webp`);
 
 /** Every file of an icon, for the browser to pick the sharpest it needs. */
 export const gameIconSrcset = (name: GameIconName): string =>

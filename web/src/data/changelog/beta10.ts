@@ -1,3 +1,4 @@
+import { artUrl } from "@/artUrl";
 import type { ChangelogRelease } from "./types";
 
 /**
@@ -23,47 +24,47 @@ export const BETA_10: ChangelogRelease = {
   moreLabel: "Full details on Patreon",
   cards: [
     {
-      image: "/whats-new/beta10-map.webp",
+      image: artUrl("/whats-new/beta10-map.webp"),
       title: "Map Room 2 base window",
       text: "Tap a camp or yard on Map Room 2 for its health bar, Repeat plan or Take over price. At 10% health left, Take over is the main button.",
     },
     {
-      image: "/whats-new/beta10-raids.webp",
+      image: artUrl("/whats-new/beta10-raids.webp"),
       title: "Wild raids grow",
       text: "Each raid you end with 90% or more of your yard standing raises your Threat. Higher Threat brings more monsters, up to 4 sides and, from Threat 10, a wild champion.",
     },
     {
-      image: "/whats-new/beta10-monsters.webp",
+      image: artUrl("/whats-new/beta10-monsters.webp"),
       title: "Monster changes",
       text: "Crabatron hatches in 5 min, Wormzer takes 40 housing and many monsters cost less Goo. Ichi is slower, and its Lab Thorns is now 7/10/13%, with no refund.",
     },
     {
-      image: "/whats-new/beta10-inferno.webp",
+      image: artUrl("/whats-new/beta10-inferno.webp"),
       title: "Inferno level",
       text: "Your Inferno now shows its own level in the top bar, separate from your main yard. It never drops, and Inferno loot bonuses use it.",
     },
     {
-      image: "/whats-new/beta10-waves.webp",
+      image: artUrl("/whats-new/beta10-waves.webp"),
       title: "Events in the weeks ahead",
       text: "Wild Monster Invasion 1 and 2, Brukkarg War and Monster Madness are coming. Start event waves from Events; a wave costs only repairs.",
     },
     {
-      image: "/whats-new/beta10-prize.webp",
+      image: artUrl("/whats-new/beta10-prize.webp"),
       title: "Pick your event prize",
       text: "Clear one of these events and pick a Spurtz Cannon (up to 2), a cannon upgrade to Gold or Black, or 1 crystal. Tap Later and it waits in Events.",
     },
     {
-      image: "/whats-new/beta10-cannon.webp",
+      image: artUrl("/whats-new/beta10-cannon.webp"),
       title: "Gold Spurtz Cannon",
       text: "Gold is a new middle tier: Spurtz Cannons come plain, Gold or Black, with no levels. On your main yard they reload half as fast as in Flash.",
     },
     {
-      image: "/whats-new/beta10-abilities.webp",
+      image: artUrl("/whats-new/beta10-abilities.webp"),
       title: "Champion abilities",
       text: "Gorgo, Drull, Fomor and Korath learn 3 abilities (1 crystal each) at champion levels 3, 4 and 5. Open Monsters → Champion → Abilities.",
     },
     {
-      image: "/whats-new/beta10-christmas.webp",
+      image: artUrl("/whats-new/beta10-christmas.webp"),
       title: "Christmas",
       text: "25 Dec to 8 Jan: a gift a day, presents in your yard and snow.",
     },

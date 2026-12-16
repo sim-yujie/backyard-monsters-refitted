@@ -6,6 +6,7 @@ import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
 import { eventsArt } from "./eventsArt";
 import "./checklist.css";
+import { artUrl } from "@/artUrl";
 
 /**
  * The starter checklist (owner, 14 Dec 2026; server
@@ -85,7 +86,7 @@ const stepPicture = (id: ChecklistStepId): HTMLElement => {
   image.width = 28;
   image.height = 28;
   // The Modern button art in both looks: Classic's Flash button is a white tile.
-  image.src = id === "hatchery" ? buildPicture(HATCHERY, "main", false).url : "/tribes/legionnaire-256.png";
+  image.src = id === "hatchery" ? buildPicture(HATCHERY, "main", false).url : artUrl("/tribes/legionnaire-256.png");
   return image;
 };
 

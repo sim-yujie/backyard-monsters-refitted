@@ -1,3 +1,5 @@
+import { artUrl } from "@/artUrl";
+
 /**
  * The countries a player can pick (country chat rooms, owner 3 Nov 2026):
  * every ISO 3166-1 alpha-2 code, as the server keeps them
@@ -30,7 +32,7 @@ export const countryFlag = (code: string): string =>
  * the 4x3 flags of the MIT-licensed `flag-icons` set, kept in `public/flags`.
  */
 export const countryFlagUrl = (code: string): string =>
-  isCountryCode(code) ? `${import.meta.env.BASE_URL}flags/${code.toLowerCase()}.svg` : "";
+  isCountryCode(code) ? artUrl(`${import.meta.env.BASE_URL}flags/${code.toLowerCase()}.svg`) : "";
 
 let names: Intl.DisplayNames | null | undefined;
 

@@ -262,4 +262,4 @@ export const groundUrls = (spec: GroundSpec, level: Quality = downloadQuality())
 };
 
 /** The swatch picture of a ground, served with the UI (`public/ui/grounds/`). */
-export const groundSwatchUrl = (id: GroundId): string => `${import.meta.env.BASE_URL}ui/grounds/${id}.webp`;
+export const groundSwatchUrl = (id: GroundId): string => artUrl(`${import.meta.env.BASE_URL}ui/grounds/${id}.webp`);

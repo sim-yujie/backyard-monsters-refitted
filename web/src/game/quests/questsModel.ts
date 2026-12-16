@@ -129,7 +129,7 @@ export const lootResource = (kind: string): keyof typeof RESOURCE_WORDS | null =
  * empty square. The Modern build pictures (feat/build-pictures) can replace
  * these once both are merged.
  */
-const CANNON_TOWER: Portrait = { src: `${import.meta.env.BASE_URL}quests/cannon-tower.png`, fallback: `${POPUP}building-cannon.png` };
+const CANNON_TOWER: Portrait = { src: artUrl(`${import.meta.env.BASE_URL}quests/cannon-tower.png`), fallback: `${POPUP}building-cannon.png` };
 const BUILDING_ART: Readonly<Record<number, Portrait>> = {
   6: { src: `${POPUP}building-storage.v2.png`, fallback: null },
   14: { src: `${POPUP}building-townhall.png`, fallback: null },
@@ -150,7 +150,7 @@ const monsterPicture = (id: string): Portrait => {
  * which carry their own backdrop) that fills its tile, rather than
  * see-through art that sits on the tile.
  */
-export const pictureFillsTile = (portrait: Portrait): boolean => portrait.src.includes("/portraits/");
+export const pictureFillsTile = (portrait: Portrait): boolean => portrait.src.includes("/portraits/"); // art path, not fetched
 
 /** The quest's painted picture: the monster, tribe or building it names, or Flash's own art. */
 export const questPicture = (quest: Pick<QuestView, "kind" | "variant">): Portrait => {

@@ -1,3 +1,4 @@
+import { artUrl } from "@/artUrl";
 import type { ChangelogRelease } from "./types";
 
 /**
@@ -14,27 +15,27 @@ export const BETA_8: ChangelogRelease = {
   moreLabel: "Full details on Patreon",
   cards: [
     {
-      image: "/whats-new/beta8-inferno.webp",
+      image: artUrl("/whats-new/beta8-inferno.webp"),
       title: "The Inferno in 3D",
       text: "In the Modern look, the Coal Extractor, Sulfur Swirler, Magma Pump, Strongbox, Incubator and Academy are now 3D. All 8 Inferno monsters are repainted.",
     },
     {
-      image: "/whats-new/beta8-siege.webp",
+      image: artUrl("/whats-new/beta8-siege.webp"),
       title: "Siege buildings in 3D",
       text: "The Siege Factory and Siege Works on your main yard are now 3D.",
     },
     {
-      image: "/whats-new/beta8-trade.webp",
+      image: artUrl("/whats-new/beta8-trade.webp"),
       title: "Alliance trading",
       text: "Swap resources with alliance mates; each side gets 90% of what the other sends. A swap is up to 10% of each player's storage for that resource, 1 swap a day.",
     },
     {
-      image: "/whats-new/beta8-repeat.webp",
+      image: artUrl("/whats-new/beta8-repeat.webp"),
       title: "Repeat attack moves monsters",
       text: "If your yards in Flinger range lack monsters, Repeat attack moves them in from your other yards first. Its window now looks like the Attack window.",
     },
     {
-      image: "/whats-new/beta8-planner.webp",
+      image: artUrl("/whats-new/beta8-planner.webp"),
       title: "Yard Planner",
       text: "The full Yard Planner tools now need a Yard Planner built in that yard. Without one, you get 1 layout slot.",
     },

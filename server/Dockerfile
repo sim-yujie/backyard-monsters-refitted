@@ -12,6 +12,9 @@ RUN bun install
 # Copy source and static files
 COPY src ./src
 COPY public ./public
+# The web page's own pictures (web/public), which release.sh copies here on the
+# live server before the build (src/utils/pagePictures.ts); in git only a .gitkeep.
+COPY page-pictures ./page-pictures
 
 EXPOSE 3001
 

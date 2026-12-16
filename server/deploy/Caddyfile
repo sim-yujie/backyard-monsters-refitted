@@ -89,11 +89,14 @@
 
 # The art only, for Cloudflare's cache (VITE_ART_URL in the web client points
 # here). A CNAME to API_DOMAIN, so moving the server stays one DNS change.
-# Nothing but the three art folders is passed on, so no API answer can ever be
-# cached through this name. The certificate is renewed over port 80 (HTTP-01),
+# Nothing but the art folders is passed on, so no API answer can ever be
+# cached through this name: the game's three (server/public) and the web
+# page's own picture folders (web/public but fonts, copied to the server at
+# release: server/src/utils/pagePictures.ts; a web test keeps this list equal
+# to web/src/artFolders.ts). The certificate is renewed over port 80 (HTTP-01),
 # which Cloudflare passes through as long as its "Always Use HTTPS" is off.
 {$CDN_DOMAIN} {
-	@art path /assets/* /gamestage/* /templates/*
+	@art path /assets/* /gamestage/* /templates/* /achievements/* /avatars/* /events/* /flags/* /friends/* /guide/* /maproom/* /noticeboard/* /popups/* /portraits/* /quests/* /status-icons/* /tribes/* /ui/* /whats-new/*
 	handle @art {
 		encode zstd gzip
 		reverse_proxy web:3001 {

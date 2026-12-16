@@ -12,6 +12,7 @@ import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
 import "@/ui/styles/waves.css";
 import { totemImage } from "./waveArt";
+import { artUrl } from "@/artUrl";
 
 /**
  * The wave events' pop-ups (beta 10; neon's direction A): the wave's result,
@@ -309,7 +310,8 @@ export const waveIntroPopup = (status: WaveStatus, onStart: () => void, onClose:
   const band = el("div", "wave-intro__banner");
   const picture = el("img", "wave-intro__banner-image");
   picture.alt = "";
-  picture.src = classicLook() ? status.banner.classic : status.banner.modern;
+  // The server names the banner by its path on the page (`/events/...`).
+  picture.src = artUrl(classicLook() ? status.banner.classic : status.banner.modern);
   picture.addEventListener("error", () => band.remove(), { once: true });
   band.append(picture);
   const parts: HTMLElement[] = [band];

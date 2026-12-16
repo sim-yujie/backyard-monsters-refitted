@@ -47,6 +47,9 @@ agent-handoffs/
 server/production.env
 server/backups/
 server/status/
+# The web page's pictures, copied from web/public by release.sh on the live server only.
+server/page-pictures/*
+!server/page-pictures/.gitkeep
 
 # Env variants (.env.local, .env.production, ...); the example files stay tracked
 .env.*

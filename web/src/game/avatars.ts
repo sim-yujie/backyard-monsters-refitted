@@ -1,3 +1,5 @@
+import { artUrl } from "@/artUrl";
+
 /**
  * Player avatars (issue #175): twelve backyard critters a player picks one of
  * in the Account menu.
@@ -34,7 +36,7 @@ export const AVATARS = [
 export type AvatarId = (typeof AVATARS)[number]["id"];
 
 /** "/avatars/owl.webp": what the server stores for a picked avatar. */
-export const avatarPath = (id: AvatarId): string => `/avatars/${id}.webp`;
+export const avatarPath = (id: AvatarId): string => `/avatars/${id}.webp`; // art path, not fetched
 
 const BY_PATH: ReadonlyMap<string, AvatarId> = new Map(AVATARS.map(({ id }) => [avatarPath(id), id]));
 const NAMES: ReadonlyMap<AvatarId, string> = new Map(AVATARS.map(({ id, name }) => [id, name]));
@@ -60,4 +62,4 @@ export const avatarName = (id: AvatarId): string => NAMES.get(id) ?? id;
  * less; the full one is 256 px.
  */
 export const avatarUrl = (id: AvatarId, size: "full" | "small" = "full"): string =>
-  `${import.meta.env.BASE_URL}avatars/${id}${size === "small" ? "-64" : ""}.webp`;
+  artUrl(`${import.meta.env.BASE_URL}avatars/${id}${size === "small" ? "-64" : ""}.webp`);

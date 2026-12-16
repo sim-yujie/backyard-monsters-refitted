@@ -8,9 +8,10 @@ import { CLOUD_FRAGMENT, CLOUD_VERTEX } from "./cloudShader";
 import { flushRegion } from "../regionUpload";
 import { cloudTime, fogDistances, fogDistancesIn, fogInRange } from "./clouds";
 import type { GroundData } from "./GroundData";
+import { artUrl } from "@/artUrl";
 
 /** Codex's seamless cloud tops (`web/tools/mr2-cloud-kit`), 1024 / 512 / 256 px by Quality. */
-const DECK_URL = `${import.meta.env.BASE_URL}maproom/painted/cloud-deck@4x.webp`;
+const DECK_URL = artUrl(`${import.meta.env.BASE_URL}maproom/painted/cloud-deck@4x.webp`);
 
 /** The cloud picture's average colour, drawn until it lands. */
 const DECK_COLOUR = [0.85, 0.87, 0.9] as const;

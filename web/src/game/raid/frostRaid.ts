@@ -104,7 +104,7 @@ export const REVEAL_BUTTON = "See battle results";
 
 /** The Frost Shaman, big, for the reveal: the Modern look's flat painting, or the Classic one. */
 export const frostmawPicture = (classic = classicLook()): string =>
-  `${import.meta.env.BASE_URL}tribes/frostmaw-${classic ? "classic" : "modern"}.webp`;
+  artUrl(`${import.meta.env.BASE_URL}tribes/frostmaw-${classic ? "classic" : "modern"}.webp`);
 
 /**
  * Where the Frost Shaman's two eyes are on the alert's splash

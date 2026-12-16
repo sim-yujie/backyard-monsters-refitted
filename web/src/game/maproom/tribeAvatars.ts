@@ -1,6 +1,7 @@
 import { Assets, Rectangle, Texture } from "pixi.js";
 
 import { classicLook } from "@/game/classicLook";
+import { artUrl } from "@/artUrl";
 
 /**
  * The four wild monster tribes' portrait art.
@@ -49,7 +50,7 @@ const AVATAR_FILES: Record<string, string> = {
  */
 const ALPHA_FLOOR = 8;
 
-const urlFor = (file: string): string => `${import.meta.env.BASE_URL}tribes/${file}`;
+const urlFor = (file: string): string => artUrl(`${import.meta.env.BASE_URL}tribes/${file}`);
 
 /** A tribe's portrait as a URL, for the DOM (the cell panel, the hover card), or null. */
 export const tribePictureUrl = (tribe: string): string | null => {

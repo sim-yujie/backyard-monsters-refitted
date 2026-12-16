@@ -2,6 +2,7 @@ import type { Context, Next } from "koa";
 import { Env } from "../enums/Env.js";
 import { Status } from "../enums/StatusCodes.js";
 import { isStaticPath } from "../utils/staticPaths.js";
+import { isDailyPicturePath } from "../utils/pagePictures.js";
 import { type CorsSettings, corsSettings, isAllowedOrigin } from "../config/CorsConfig.js";
 
 const STATIC_MAX_AGE = 3600;
@@ -16,6 +17,15 @@ const STATIC_MAX_AGE = 3600;
 const PICTURE_MAX_AGE = 7 * 24 * 3600;
 
 const PICTURE = /\.(png|jpe?g|gif|webp|svg)$/i;
+
+/**
+ * The web page's pictures that are changed in place under the same name
+ * (`DAILY_PICTURE_FOLDERS`, `utils/pagePictures.ts`: the UI's skins and
+ * icons, portraits, the map's sheets, event and What's new pictures) are kept
+ * a day, as on the page's own address (`web/vercel.json`), so a change shows
+ * the next day; Cloudflare keeps them as long.
+ */
+const DAILY_PICTURE_MAX_AGE = 24 * 3600;
 
 /**
  * Sounds and music are kept a week too (beta 9, owner 21 Nov 2026, card
@@ -38,10 +48,13 @@ const STATIC_CACHE_CONTROL = `public, max-age=${STATIC_MAX_AGE}`;
 
 const PICTURE_CACHE_CONTROL = `public, max-age=${PICTURE_MAX_AGE}`;
 
+const DAILY_PICTURE_CACHE_CONTROL = `public, max-age=${DAILY_PICTURE_MAX_AGE}`;
+
 const cacheStaticAssets = process.env.ENV !== Env.LOCAL;
 
 /**
- * The Cache-Control for a request: a week for a picture or a sound in public/, an hour
+ * The Cache-Control for a request: a week for a picture or a sound in public/
+ * or the page's pictures (a day for those changed in place), an hour
  * for any other file there, checked every time on a local server, and nothing
  * kept for the API.
  *
@@ -52,6 +65,7 @@ const cacheStaticAssets = process.env.ENV !== Env.LOCAL;
 export const cacheControlFor = (path: string, cacheable = cacheStaticAssets): string => {
   if (!isStaticPath(path)) return NO_STORE;
   if (!cacheable) return REVALIDATE;
+  if (PICTURE.test(path) && isDailyPicturePath(path)) return DAILY_PICTURE_CACHE_CONTROL;
   return PICTURE.test(path) || SOUND.test(path) ? PICTURE_CACHE_CONTROL : STATIC_CACHE_CONTROL;
 };
 

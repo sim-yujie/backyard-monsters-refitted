@@ -1,5 +1,6 @@
 import { LandFeature, landFeatureOf, type LandFeatureId } from "@/game/combat/rules";
 import { sheetAtQuality } from "@/game/quality";
+import { artUrl } from "@/artUrl";
 
 /**
  * Names and picture files of the Map Room 2 land features (`landFeatures.ts`).
@@ -36,7 +37,7 @@ export const LAND_FEATURE_KEYS: Readonly<Record<LandFeatureId, string>> = {
 };
 
 /** Where the land pictures are served from. */
-export const LAND_ART_BASE = `${import.meta.env.BASE_URL}maproom/land/`;
+export const LAND_ART_BASE = artUrl(`${import.meta.env.BASE_URL}maproom/land/`);
 
 /** The pop-up icon of a feature, in the copy the Quality setting asks for. */
 export const landFeatureIconUrl = (feature: number): string =>

@@ -1,47 +1,27 @@
 import { ART_URL } from "./config";
+import { artBase, joinArtUrl } from "./artFolders";
+
+export { artBase, joinArtUrl } from "./artFolders";
 
 /**
- * The address of a piece of game art (Cloudflare plan, 18 Nov 2026).
+ * The address of a piece of game art (Cloudflare plan, 18 Nov 2026; the
+ * page's pictures too since the Vercel request cut, 16 Dec 2026).
  *
- * Every picture, sound and language file the game server serves is written in
- * the code as a path on the page's own address (`/assets/...`), which Vercel
- * passes on to the server (`web/vercel.json` rewrites). With `VITE_ART_URL`
- * set, for example to `https://cdn.bymrevamped.com`, those paths are asked of
- * that address instead, so Cloudflare's cache answers them and Vercel no
- * longer counts each one.
+ * Every picture, sound and language file is written in the code as a path on
+ * the page's own address: the game server's art (`/assets/...`, which Vercel
+ * passes on to the server, `web/vercel.json` rewrites) and the page's own
+ * pictures in `web/public` (`/ui/...`, `/avatars/...`, `/tribes/...`, every
+ * folder in `PAGE_ART_FOLDERS`, `artFolders.ts`). With `VITE_ART_URL` set, for
+ * example to `https://cdn.bymrevamped.com`, those paths are asked of that
+ * address instead, so Cloudflare's cache answers them and Vercel no longer
+ * counts each one (the game server serves both kinds there).
  *
- * Only the server's art folders move. Anything else comes back unchanged: the
- * page's own files in `web/public` (`/portraits/...`, `/tribes/...`, `/ui/...`),
- * an address that is already whole (`https://...`, `//...`), `data:` and
- * `blob:` pictures. So passing an address through twice changes nothing.
+ * Anything else comes back unchanged: the page's fonts (`/fonts/...`) and its
+ * scripts, an address that is already whole (`https://...`, `//...`), `data:`
+ * and `blob:` pictures. So passing an address through twice changes nothing.
+ * The pictures CSS names in `url(...)` are sent the same way by the build
+ * (`vite.config.ts`, `pageArtBuiltUrl`).
  */
-
-/** The game server's art folders: the paths Vercel rewrites to the server. */
-const ART_PATH = /^\/(?:assets|gamestage|templates)\//;
-
-/**
- * The origin to put in front of the art, from `VITE_ART_URL`: no trailing
- * slash, and empty unless it is a whole `http(s)://` address. A value without
- * one (`cdn.example.com`) would turn every picture into a broken relative
- * path, so it is ignored and the art stays where it was.
- *
- * @param {string | undefined} raw - The setting as given.
- * @returns {string} The origin, or "" for the page's own address.
- */
-export const artBase = (raw: string | undefined): string => {
-  const value = (raw ?? "").trim().replace(/\/+$/, "");
-  return /^https?:\/\/[^/]+/i.test(value) ? value : "";
-};
-
-/**
- * The address of `path` on `base` (see {@link artUrl}); the pure part, for tests.
- *
- * @param {string} base - From {@link artBase}; "" leaves every path as it is.
- * @param {string} path - The art's path, e.g. `/assets/buildings/flinger/top.1.png`.
- * @returns {string} The address to ask for.
- */
-export const joinArtUrl = (base: string, path: string): string =>
-  base && ART_PATH.test(path) ? `${base}${path}` : path;
 
 const BASE = artBase(ART_URL);
 
@@ -64,3 +44,13 @@ export const artUrl = (path: string): string => joinArtUrl(BASE, path);
  */
 export const artPath = (url: string): string =>
   BASE && url.startsWith(`${BASE}/`) ? url.slice(BASE.length) : url;
+
+/**
+ * Whether `origin` is the art address's origin (`VITE_ART_URL`), so a picture
+ * from there may be read like one of the page's own (it is served to any page,
+ * `Access-Control-Allow-Origin: *`).
+ *
+ * @param {string} origin - An origin, e.g. `https://cdn.bymrevamped.com`.
+ * @returns {boolean} True only when `VITE_ART_URL` is set and names it.
+ */
+export const isArtOrigin = (origin: string): boolean => BASE !== "" && new URL(BASE).origin === origin;

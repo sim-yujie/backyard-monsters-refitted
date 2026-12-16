@@ -2,6 +2,7 @@ import { fileURLToPath, URL } from "node:url";
 import { loadEnv, type Plugin, type ProxyOptions } from "vite";
 // vitest/config re-exports Vite's defineConfig with the `test` block typed.
 import { defineConfig } from "vitest/config";
+import { artBase, pageArtBuiltUrl } from "./src/artFolders";
 
 /**
  * Every top-level path the game server owns.
@@ -124,6 +125,9 @@ export default defineConfig(({ mode }) => {
   // directly, so the dev proxy would only get in the way.
   const useProxy = !env["VITE_SERVER_URL"];
 
+  // The art address (VITE_ART_URL, `src/artUrl.ts`); "" keeps every picture on the page.
+  const art = artBase(env["VITE_ART_URL"]);
+
   const proxy: Record<string, ProxyOptions> = {};
   if (useProxy) {
     for (const path of SERVER_PATHS) proxy[path] = { target, changeOrigin: true };
@@ -135,6 +139,12 @@ export default defineConfig(({ mode }) => {
     // even if someone puts it in this .env.
     envPrefix: ["VITE_", "TURNSTILE_SITE_KEY"],
     plugins: [preloadPixiStart()],
+    // The pictures of web/public that the CSS names in `url(...)` (the window skins, the stars)
+    // come from the art address like those the code names through `artUrl()` (Vercel request
+    // cut, 16 Dec 2026); fonts and the build's own files stay on the page.
+    experimental: {
+      renderBuiltUrl: (filename, { type }) => (type === "public" ? pageArtBuiltUrl(art, filename) : undefined),
+    },
     resolve: {
       alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
     },

@@ -5,6 +5,7 @@ import { formatAmount } from "@/ui/format";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { make } from "@/ui/friends/rows";
 import { CONSTELLATION_MONSTERS, FIGURE_HEIGHT, FIGURE_WIDTH, figureFor } from "@/ui/alliance/starFigures";
+import { artUrl } from "@/artUrl";
 
 /**
  * The alliance dashboard's phase 2 parts (design v5 §7b, §8, §9a, §11): the
@@ -211,7 +212,7 @@ export const STAR_TINTS = ["white", "blue", "white", "gold", "blue", "white", "g
 /** How far a line stops short of each star, in box units, as on a star map. */
 const LINE_GAP = 6;
 
-const starArt = (file: string): string => `${import.meta.env.BASE_URL}ui/stars/${file}`;
+const starArt = (file: string): string => artUrl(`${import.meta.env.BASE_URL}ui/stars/${file}`);
 
 /** One figure: 10 stars, lit ones shining, the next one haloed and tagged with its price. */
 const figure = (c: ConstellationView, slot: number, saved: MyAlliance["star_figures"]): SVGSVGElement => {
