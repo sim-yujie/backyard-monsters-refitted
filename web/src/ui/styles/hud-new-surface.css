@@ -215,9 +215,10 @@ html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="b"], [data-hud
     grid-column: 1;
     grid-row: 1 / 4;
     align-self: center;
-    justify-self: center;
-    width: calc(100% + 8px);
+    justify-self: stretch;
+    /* 34px tall and 8px wider than the pile, the margins keeping it out of the cell's size */
     height: 34px;
+    margin: -4px;
     border-radius: 17px;
     pointer-events: none;
   }
@@ -552,9 +553,14 @@ html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="b"], [data-hud
 /* ── An upright phone: the readouts' strip and the three chips over it ── */
 
 @media (max-width: 620px) {
-  html[data-hud="new"][data-skin][data-hudbg]:not(#_) .hud--corner::before,
-  html[data-hud="new"][data-skin][data-hudbg]:not(#_) .hud--corner :is(.hud__workers-button, .hud__resource--shiny .hud__resource-button, .hud__coins-button) {
+  html[data-hud="new"][data-skin][data-hudbg]:not(#_) .hud--corner::before {
     border: 2px solid var(--hs-ink);
+    border-radius: 12px;
+  }
+
+  /* The chips keep their 1px edge (their width). */
+  html[data-hud="new"][data-skin][data-hudbg]:not(#_) .hud--corner :is(.hud__workers-button, .hud__resource--shiny .hud__resource-button, .hud__coins-button) {
+    border: 1px solid var(--hs-ink);
     border-radius: 12px;
   }
 
@@ -607,7 +613,7 @@ html[data-hud="new"][data-skin]:is([data-hudbg="a"], [data-hudbg="b"], [data-hud
 
   html[data-hud="new"][data-skin][data-hudbg="c"]:not(#_) .hud--corner::before,
   html[data-hud="new"][data-skin][data-hudbg="c"]:not(#_) .hud--corner :is(.hud__workers-button, .hud__resource--shiny .hud__resource-button, .hud__coins-button) {
-    border: 1.5px solid var(--hs-b-trim);
+    border-color: var(--hs-b-trim);
     background: var(--hs-c-glare), var(--hs-c-tint);
     -webkit-backdrop-filter: var(--hs-c-backdrop);
     backdrop-filter: var(--hs-c-backdrop);
