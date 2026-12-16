@@ -87,7 +87,7 @@ for look in ("modern", "classic"):
             d.line(((r["iconX0"] * k - ox - 6, yi), (r["iconX1"] * k - ox + 6, yi)), fill=(0, 255, 255), width=2)
             d.line(((r["textX0"] * k - ox - 6, yt), (r["x1"] * k - ox - 8, yt)), fill=(255, 0, 255), width=2)
             notes.append(f"{r['key']}: {r['icon'] - r['text']:+.1f} px")
-        label = f"{'Desktop 1280 at 4x' if zoom == 2 else 'Phone 390 at 3x'}, {LOOK}: cyan = icon middle, magenta = middle of the numbers (amount to income); icon minus numbers: " + ", ".join(notes)
+        label = f"{'Desktop 1280 at 4x' if zoom == 2 else 'Phone 390 at 3x'}, {LOOK}: cyan = icon middle, magenta = middle of the {'numbers (amount to income)' if zoom == 2 else 'amount (its row)'}; icon minus numbers: " + ", ".join(notes)
         out = Image.new("RGB", (max(crop.width, 1900), crop.height + 76), BG)
         ImageDraw.Draw(out).text((10, 8), label.split("; icon minus")[0], fill="white", font=small)
         ImageDraw.Draw(out).text((10, 40), "icon minus numbers: " + ", ".join(notes), fill="white", font=small)
