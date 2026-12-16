@@ -241,7 +241,8 @@ export class BubbleMenu {
     this.button.className = "yard-dock__button yard-dock__button--more";
     this.button.dataset["dock"] = "more";
     tutTarget(this.button, TutTarget.DOCK_MORE);
-    this.button.title = "Layout, Goals, Alerts, Defences and Mail";
+    // The new HUD (its own list, `options.items`) keeps Layout and Mail out of the fan.
+    this.button.title = options.items ? "Goals, Defences and more" : "Layout, Goals, Alerts, Defences and Mail";
     this.button.setAttribute("aria-expanded", "false");
     const disc = document.createElement("span");
     disc.className = "yard-dock__disc";

@@ -523,3 +523,13 @@ html[data-hud="new"]:not(#_) .chat-box__page > .yard-switcher__list {
 html[data-hud="new"][data-skin="flash"]:not(#_) .chat-box__page .yard-switcher__item[aria-current="true"] {
   color: var(--tk-name);
 }
+
+/* A narrow iPad (upright, Split View): beside the bottom-right cluster the
+   open chat would be too narrow, so it opens over the cluster's row, up to
+   the column. */
+@media (min-width: 621px) and (max-width: 900px) and (min-height: 501px) {
+  html[data-hud="new"]:not(#_) .overlay__layer > section.chat-box.chat-box--ticker.chat-box--open {
+    bottom: calc(var(--dock-edge) + var(--dock-disc-big) + var(--dock-gap) + env(safe-area-inset-bottom, 0px));
+    width: min(480px, calc(100% - 2 * var(--tk-edge) - var(--hn-board-disc) - var(--space-3)));
+  }
+}
