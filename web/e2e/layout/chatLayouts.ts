@@ -118,6 +118,19 @@ const measure = ({ tolerance, minLines, withList }: { tolerance: number; minLine
   return { problems, notes: [`chat ${fmt(c)}${full ? " (full sheet)" : ""}, list ${shown(list) ? fmt(list.getBoundingClientRect()) : "closed"}`] };
 };
 
+/**
+ * Lets the chat's and the yards list's opening slides end: measured mid-slide
+ * (WebKit draws slowly in CI) a sheet still stands 12 or 40 px low.
+ */
+const settled = (page: Page): Promise<unknown> =>
+  page.evaluate(() =>
+    Promise.all(
+      [...document.querySelectorAll(".chat-box, .yard-switcher__list")]
+        .flatMap((element) => element.getAnimations())
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ),
+  );
+
 /** Opens the chat (and the yards list where the yard has one) in each direction and measures. */
 export const checkChatLayouts = async (page: Page, profile: Profile): Promise<string | null> => {
   const tab = page.locator(".chat-box__tab").first();
@@ -131,6 +144,7 @@ export const checkChatLayouts = async (page: Page, profile: Profile): Promise<st
     await page.keyboard.press("Escape").catch(() => undefined);
     await tab.click();
     await page.waitForTimeout(400);
+    await settled(page);
     const where = `World chat layout ${layout.toUpperCase()} on ${profile.label} (${profile.width}x${profile.height})`;
     const alone = await page.evaluate(measure, { tolerance: TOLERANCE, minLines: MIN_LINES_PX, withList: false });
     expect.soft(alone.problems, `${where}: ${alone.notes.join("; ")}`).toEqual([]);
@@ -138,6 +152,7 @@ export const checkChatLayouts = async (page: Page, profile: Profile): Promise<st
     if (await capsule.isVisible().catch(() => false)) {
       await capsule.click();
       await page.waitForTimeout(400);
+      await settled(page);
       const both = await page.evaluate(measure, { tolerance: TOLERANCE, minLines: MIN_LINES_PX, withList: true });
       expect.soft(both.problems, `${where}, yards list open: ${both.notes.join("; ")}`).toEqual([]);
     }
