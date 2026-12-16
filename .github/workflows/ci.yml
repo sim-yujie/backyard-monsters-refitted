@@ -215,7 +215,8 @@ jobs:
       # The same check takes 1.5x longer on some runners than on others (16 Dec 2026):
       # the processor in the log tells a slow runner from a slow change.
       - name: Runner processor
-        run: echo "$(nproc) processors, $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
+        run: |
+          echo "$(nproc) processors, $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
       - name: Layout check (WebKit, and Chromium for the yard card)
         working-directory: web
         run: npm run test:layout
