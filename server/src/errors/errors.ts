@@ -1221,7 +1221,8 @@ export type AutoAttackRefusal =
   | "planOnBuilding"
   | "smartMoveOff"
   | "flingRoom"
-  | "shielded";
+  | "shielded"
+  | "capReached";
 
 const AUTO_ATTACK_REFUSAL_MESSAGES: Record<AutoAttackRefusal, string> = {
   notMapRoom2: "Auto-attack is for Map Room 2 only.",
@@ -1239,6 +1240,7 @@ const AUTO_ATTACK_REFUSAL_MESSAGES: Record<AutoAttackRefusal, string> = {
   smartMoveOff: "Smart moving is off in Settings.",
   flingRoom: "This plan flings more than your Flinger holds. Attack a fresh camp once by hand to record a new plan.",
   shielded: "Only your shielded outposts could fling this army, and Repeat never ends their shield. Attack by hand to use them.",
+  capReached: "You have used all your Repeat attacks for the last 24 hours. Attack by hand, or wait for the next one to come back.",
 };
 
 /**
@@ -1260,6 +1262,9 @@ const AUTO_ATTACK_REFUSAL_MESSAGES: Record<AutoAttackRefusal, string> = {
  * `flingRoom` (patch 10.1): the plan's biggest fling is more than the
  * Flinger in range holds now (`autoAttack/planFlingRoom.ts`; carries
  * `biggest` and `room`); refused before the fee, never trimmed.
+ * `capReached` (beta 12, `autoAttack/repeatCap.ts`): 100 Repeat attacks
+ * started in the last 24 hours; carries `repeats` (`left`, `cap`,
+ * `nextBackAt`) so the window can say when the next one comes back.
  *
  * @param {AutoAttackRefusal} reason - Which rule refused it.
  * @param {object} [details] - Anything the refusal carries, such as `missing`.

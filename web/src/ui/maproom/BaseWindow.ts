@@ -57,6 +57,9 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, 
   return node;
 };
 
+/** A phone on its side: the base window's columns scroll on their own (base-window.css). */
+const PHONE_SIDEWAYS_QUERY = "(min-width: 620.02px) and (max-height: 500px)";
+
 /** The game's "destroyed" (`VICTORY_THRESHOLD`): Take over from here. */
 export const TAKEOVER_AT = 90;
 
@@ -169,6 +172,12 @@ export class BaseWindow {
   private takeoverGreyed = false;
 
   private readonly options: BaseWindowOptions;
+  /** Over the plates on a phone on its side: Repeats left beside the reasons (empty elsewhere). */
+  private readonly noteRow: HTMLElement;
+  /** The plan's column, where Repeats left sits (but on a phone on its side). */
+  private readonly side: HTMLElement;
+  /** A phone on its side (the layout whose columns scroll), or null without matchMedia. */
+  private readonly sideways: MediaQueryList | null;
 
   constructor(options: BaseWindowOptions) {
     this.options = options;
@@ -182,6 +191,7 @@ export class BaseWindow {
       title: "Tribe camp",
       className: "yard-card base-window",
       onClose: () => {
+        this.sideways?.removeEventListener("change", this.onSidewaysChange);
         this.observer?.disconnect();
         this.stopHints();
         this.panel.close();
@@ -226,6 +236,7 @@ export class BaseWindow {
     // The camp's damage first, on its own (neon r1: under "Repeat plan" it read as the plan's damage).
     side.append(this.bar, this.barCaption, sideHead, this.planFrom, this.sideBody, this.sideNote);
     for (const extra of parts.extras) this.sideNote.append(extra.detail);
+    this.side = side;
 
     const columns = make("div", "yard-card__columns base-window__columns");
     columns.append(about, side);
@@ -238,7 +249,15 @@ export class BaseWindow {
     this.footNote = make("p", "base-window__foot-note");
     this.footNote.setAttribute("role", "status");
     foot.append(this.mainRow, this.secondRow);
-    this.popup.element.append(this.footNote, foot);
+    // A phone on its side: Repeats left and the reasons share one line over the plates.
+    this.noteRow = make("div", "base-window__note-row");
+    this.popup.element.append(this.footNote, this.noteRow, foot);
+    // Repeats left (owner, beta 12, spot A): last in the plan's column, right
+    // above the Repeat attack plate; on a phone on its side, where the column
+    // scrolls, one line over the plates so it never scrolls out of sight.
+    this.sideways = typeof window.matchMedia === "function" ? window.matchMedia(PHONE_SIDEWAYS_QUERY) : null;
+    this.sideways?.addEventListener("change", this.onSidewaysChange);
+    this.placeMeter();
 
     // The plates' own classes, so the phone layout can tell them apart.
     parts.attackButton.classList.add("base-window__attack");
@@ -337,6 +356,36 @@ export class BaseWindow {
   update(payload: MapCell | undefined, live = false): void {
     this.panel.update(payload, live);
   }
+
+  /**
+   * At the cap on a phone on its side, Repeats left (0 / 100, when the next is
+   * back) is the line over the plates already: the reason is not said again
+   * (astra r1: the extra line hid the army).
+   */
+  private capSaidOverPlates(): boolean {
+    return !!this.repeat?.capped && this.repeat.meter.classList.contains("auto-attack-meter--row");
+  }
+
+  /** On turning the phone: the meter moves, and the reasons over the plates are said again. */
+  private readonly onSidewaysChange = (): void => {
+    this.placeMeter();
+    this.relayout();
+  };
+
+  /** Repeats left in the plan's column, or over the plates (beside the reasons) on a phone on its side. */
+  private readonly placeMeter = (): void => {
+    const meter = this.repeat?.meter;
+    if (!meter) return;
+    const row = this.sideways?.matches ?? false;
+    meter.classList.toggle("auto-attack-meter--row", row);
+    // One line, so the plan's column (which scrolls there) loses no more height than the reasons took.
+    if (row) {
+      if (meter.parentElement !== this.noteRow) this.noteRow.append(meter, this.footNote);
+    } else {
+      if (this.footNote.parentElement === this.noteRow) this.noteRow.before(this.footNote);
+      if (meter.parentElement !== this.side) this.side.append(meter);
+    }
+  };
 
   /** After the panel drew: its parts into this window's places. */
   private relayout(): void {
@@ -462,6 +511,7 @@ export class BaseWindow {
     this.bar.classList.remove("base-window__bar--good", "base-window__bar--hurt", "base-window__bar--low", "base-window__bar--empty");
     this.sideNote.hidden = true;
     for (const extra of this.panel.parts.extras) extra.detail.classList.add("base-window__detail-hidden");
+    this.repeat?.meter.classList.add("base-window__detail-hidden");
 
     if (kind === "camp" && payload && !isWaterCell(payload) && !isFogCell(payload)) this.campSide(payload.dm, payload.bid);
     else if (kind === "destroyed" && payload && !isWaterCell(payload) && !isFogCell(payload)) this.takeoverSide(payload.dm);
@@ -531,6 +581,9 @@ export class BaseWindow {
       this.sideTag.append(pill);
     }
     this.sideBody.append(this.armyGrid(plan, answer.missing));
+    this.repeat?.meter.classList.remove("base-window__detail-hidden");
+    // At the cap the meter and the greyed plate say it all (0 / 100, when the next is back).
+    if (this.repeat?.capped) return;
     if (this.repeat && this.repeat.button.disabled) {
       // Anything in the way (monsters, housing, putty, range, someone attacking): its own words under the army.
       this.sideNote.hidden = false;
@@ -770,7 +823,7 @@ export class BaseWindow {
     this.arrangeFootNote([
       ["Take over", this.takeoverReason()],
       ["Attack", statusSaid ? null : this.attackReason()],
-      ["Repeat attack", repeat && !repeat.hidden && repeat.disabled && this.repeat?.view.status === "answered" ? repeat.title : null],
+      ["Repeat attack", repeat && !repeat.hidden && repeat.disabled && this.repeat?.view.status === "answered" && !this.capSaidOverPlates() ? repeat.title : null],
     ]);
 
     if (kind === "player") {

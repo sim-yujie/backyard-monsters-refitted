@@ -1,8 +1,18 @@
-import type { AutoAttackPlanResponse } from "@/api/autoAttack";
+import type { AutoAttackPlanResponse, RepeatAllowance } from "@/api/autoAttack";
 import { CellType, isFogCell, isWaterCell, type MapCell } from "@/api/types";
 import { repeatPlanMemory, type RepeatPlanMemory } from "@/game/autoAttack/repeatPlanMemory";
 import type { OffsetCell } from "@/game/HexGrid";
-import { movesLineText, noPlanHint, planSourceText, repeatRefusal } from "@/ui/attack/autoAttackText";
+import {
+  movesLineText,
+  nextRepeatBackText,
+  nextRepeatButtonText,
+  noPlanHint,
+  planSourceText,
+  repeatRefusal,
+  REPEATS_LEFT_LABEL,
+  repeatsCountText,
+  waitText,
+} from "@/ui/attack/autoAttackText";
 import { missingList, roomList } from "@/ui/attack/AutoAttackFlow";
 import { el, icon } from "@/ui/maproom1/icons";
 import type { CellPanelAction } from "./CellPanel";
@@ -31,6 +41,13 @@ import "@/ui/styles/autoattack.css";
  * before the fresh answer is in waits for it: the same plan, still able to
  * run, runs; anything else opens the sheet. Only events ask (the window
  * opening, the camp's damage changing); nothing polls.
+ *
+ * The cap (owner, beta 12): 100 Repeat attacks in any rolling 24 hours, kept
+ * by the server, which sends what is left with every answer. {@link meter}
+ * shows it above the button ("Repeats left", "73 / 100", a smooth bar and
+ * "Next one back in 2h 10m"); at 0 the button greys and says when the next is
+ * back. The countdown runs on {@link tick}; when the next one is due the
+ * server is asked again (once per due time), so nothing polls.
  */
 
 /** The chip's words, and its tooltip: the damage is real but rounds to 0%. */
@@ -90,6 +107,11 @@ export const sameRunnablePlan = (shown: AutoAttackPlanResponse, fresh: AutoAttac
 export const runsFromWindow = (answer: AutoAttackPlanResponse): boolean =>
   !!answer.plan && repeatRefusal(answer) === null && (answer.moves?.length ?? 0) === 0;
 
+/** The button's own words. */
+const REPEAT_WORDS = "Repeat attack";
+/** At or below this share left the bar turns amber, as the game's other bars do when low. */
+const LOW_SHARE = 0.2;
+
 /** A Map Room 2 wild camp's base id and tribe, or null for anything else. */
 const campOf = (payload: MapCell | undefined): { baseid: string; tribe: string; level: number } | null => {
   if (!payload || isWaterCell(payload) || payload.b !== CellType.WILD_MONSTER) return null;
@@ -101,8 +123,23 @@ export class AutoAttackControl implements CellPanelAction {
   readonly detail: HTMLElement;
   /** "Damaged" for a camp scratched below 1%, where the panel's damage chip goes. */
   readonly damageChip: HTMLElement;
+  /**
+   * "Repeats left 73 / 100", a smooth bar, "Next one back in 2h 10m": shown
+   * with a plan. Not part of {@link detail}: the window places it, right above
+   * the button (`BaseWindow`).
+   */
+  readonly meter: HTMLElement;
 
   private readonly options: AutoAttackControlOptions;
+  private readonly buttonWords: HTMLElement;
+  private readonly meterCount: HTMLElement;
+  private readonly meterBar: HTMLElement;
+  private readonly meterFill: HTMLElement;
+  private readonly meterNext: HTMLElement;
+  /** The allowance shown, for the countdown. */
+  private repeats: RepeatAllowance | null = null;
+  /** The due time already asked about, so a due countdown asks once. */
+  private askedForBack: number | null = null;
   private readonly line: HTMLElement;
   private readonly missing: HTMLElement;
   private cell: OffsetCell | null = null;
@@ -122,8 +159,23 @@ export class AutoAttackControl implements CellPanelAction {
     this.button = document.createElement("button");
     this.button.type = "button";
     this.button.className = "btn btn--outline mr2-cell__secondary auto-attack-action__button";
-    this.button.append(icon("attack", 18, "map-icon"), el("span", "", "Repeat attack"));
+    this.buttonWords = el("span", "", REPEAT_WORDS);
+    this.button.append(icon("attack", 18, "map-icon"), this.buttonWords);
     this.button.addEventListener("click", () => this.repeat());
+
+    this.meter = el("div", "auto-attack-meter");
+    const meterHead = el("div", "auto-attack-meter__head");
+    this.meterCount = el("span", "auto-attack-meter__count");
+    meterHead.append(el("span", "auto-attack-meter__label", REPEATS_LEFT_LABEL), this.meterCount);
+    this.meterBar = el("div", "auto-attack-meter__bar");
+    this.meterBar.setAttribute("role", "meter");
+    this.meterBar.setAttribute("aria-label", REPEATS_LEFT_LABEL);
+    this.meterBar.setAttribute("aria-valuemin", "0");
+    this.meterFill = el("span", "auto-attack-meter__fill");
+    this.meterBar.append(this.meterFill);
+    this.meterNext = el("p", "auto-attack-meter__next");
+    this.meter.append(meterHead, this.meterBar, this.meterNext);
+    this.meter.hidden = true;
 
     this.line = el("span", "auto-attack-action__line");
     this.missing = document.createElement("div");
@@ -174,7 +226,17 @@ export class AutoAttackControl implements CellPanelAction {
     if (this.camp) void this.fetch();
   }
 
-  tick(): void {}
+  /** The countdown; once the next Repeat is due, the server is asked again (once). */
+  tick(nowSeconds: number): void {
+    const repeats = this.repeats;
+    if (!repeats || this.meter.hidden) return;
+    this.showCountdown(repeats, nowSeconds);
+    const due = repeats.nextBackAt;
+    if (due !== null && nowSeconds >= due && this.askedForBack !== due) {
+      this.askedForBack = due;
+      this.refresh();
+    }
+  }
 
   /** What is shown, for the tests. */
   get view(): AutoAttackPlanState {
@@ -185,6 +247,7 @@ export class AutoAttackControl implements CellPanelAction {
     this.request += 1;
     this.button.remove();
     this.detail.remove();
+    this.meter.remove();
     this.damageChip.remove();
   }
 
@@ -234,6 +297,7 @@ export class AutoAttackControl implements CellPanelAction {
     this.line.classList.remove("auto-attack-action__line--warn");
     this.detail.querySelector(".auto-attack-action__history")?.remove();
     this.damageChip.hidden = true;
+    this.showMeter(state.status === "answered" && state.answer.plan ? (state.answer.repeats ?? null) : null);
 
     if (!camp || state.status === "none" || state.status === "failed") {
       this.button.hidden = true;
@@ -271,6 +335,8 @@ export class AutoAttackControl implements CellPanelAction {
     this.button.disabled = refusal !== null;
     this.button.title = refusal ?? source;
     this.button.setAttribute("aria-label", `Repeat attack. ${refusal ?? source}`);
+    this.button.classList.toggle("auto-attack-action__button--capped", this.capped);
+    if (this.repeats && this.capped) this.showCountdown(this.repeats, this.now());
     // Smart Repeat attack: monsters move into the yards in range first.
     const moves = answer.moves?.length ?? 0;
     this.line.textContent = refusal
@@ -287,6 +353,43 @@ export class AutoAttackControl implements CellPanelAction {
       // Smart Repeat attack (astra): explain the saved attack before its refusal.
       this.detail.prepend(el("p", "auto-attack-action__history", source));
     }
+  }
+
+  /** None left (the cap): the button greys and counts down to the next one, and the meter says why. */
+  get capped(): boolean {
+    return !this.meter.hidden && !!this.repeats && this.repeats.left <= 0;
+  }
+
+  /** The meter for an allowance, or hidden without one (no plan, or an older server). */
+  private showMeter(repeats: RepeatAllowance | null): void {
+    this.repeats = repeats;
+    this.meter.hidden = repeats === null;
+    this.button.classList.remove("auto-attack-action__button--capped");
+    this.buttonWords.textContent = REPEAT_WORDS;
+    if (!repeats) return;
+    const share = repeats.cap > 0 ? Math.max(0, Math.min(1, repeats.left / repeats.cap)) : 0;
+    this.meterCount.textContent = repeatsCountText(repeats);
+    this.meterFill.style.width = `${Math.round(share * 1_000) / 10}%`;
+    this.meterBar.setAttribute("aria-valuemax", String(repeats.cap));
+    this.meterBar.setAttribute("aria-valuenow", String(repeats.left));
+    this.meterBar.setAttribute("aria-valuetext", `${repeats.left} of ${repeats.cap} Repeat attacks left`);
+    this.meter.classList.toggle("auto-attack-meter--low", repeats.left > 0 && share <= LOW_SHARE);
+    this.meter.classList.toggle("auto-attack-meter--empty", repeats.left <= 0);
+    this.showCountdown(repeats, this.now());
+  }
+
+  /** The time-dependent words: the meter's small line, and the greyed button's. */
+  private showCountdown(repeats: RepeatAllowance, nowSeconds: number): void {
+    const next = nextRepeatBackText(repeats, nowSeconds);
+    this.meterNext.hidden = next === null;
+    this.meterNext.textContent = next ?? "";
+    const capped = this.button.classList.contains("auto-attack-action__button--capped");
+    const words = capped ? nextRepeatButtonText(repeats, nowSeconds) : REPEAT_WORDS;
+    if (this.buttonWords.textContent !== words) this.buttonWords.textContent = words;
+    // The base window's phone plate has short words of its own ("Repeat"): the wait alone there.
+    const short = this.button.querySelector(".yard-card__label--short");
+    const shortWords = capped && repeats.nextBackAt !== null ? waitText(repeats.nextBackAt - nowSeconds) : "Repeat";
+    if (short && short.textContent !== shortWords) short.textContent = shortWords;
   }
 
   private repeat(): void {
