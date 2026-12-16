@@ -238,6 +238,30 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
     hud.destroy();
   });
 
+  it("names the friends paid for helping on the yard, with the damage each added (patch 11.9), own map only", () => {
+    const helped = [
+      { username: "Shiro", baseid: "305", damage: 34, at: NOW, seen: false },
+      { username: "Kuro", baseid: "305", damage: 21, at: NOW - 60, seen: true },
+      { username: "Mika", baseid: "306", damage: 25, at: NOW - 90, seen: true },
+    ];
+    const hud = new WastelandRoomHud(host(), actions(), look);
+    hud.setState({ ...busy(), call: { baseid: "305", at: NOW }, helped });
+    hud.select("305");
+    expect(document.querySelector(".wl-card__helped")!.textContent).toBe("Helped by Shiro (+34%) and Kuro (+21%)");
+    // The note about what a helper earns stays.
+    expect(document.querySelector(".wl-card__note")!.textContent).toContain("Only you can clear it.");
+    hud.select("304");
+    expect(document.querySelector(".wl-card__helped")).toBeNull();
+    // A friend's map, and a server before the patch: no names.
+    hud.setState({ ...busy(), owner: { userid: 7, username: "pal" }, call: { baseid: "305", at: NOW }, helped });
+    hud.select("305");
+    expect(document.querySelector(".wl-card__helped")).toBeNull();
+    hud.setState({ ...busy(), call: { baseid: "305", at: NOW } });
+    hud.select("305");
+    expect(document.querySelector(".wl-card__helped")).toBeNull();
+    hud.destroy();
+  });
+
   it("the helper's Help card: they weaken the yard, their friend lands the final blow (owner, 13 Dec 2026)", () => {
     const hud = new WastelandRoomHud(host(), actions(), look);
     hud.setState({ ...busy(), owner: { userid: 7, username: "pal" }, call: { baseid: "305", at: NOW } });

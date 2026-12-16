@@ -5,7 +5,7 @@ import type { FrostWindow } from "../events/eventSchedule/scheduleGame.js";
 import type { FrostChainRecord } from "../raids/frostChain.js";
 import { riftOpen, ringOpensAt, runOn, yardStatus, type WastelandRecord, type WastelandYardStatus } from "./wasteland.js";
 import { ringPayout } from "./wastelandLoot.js";
-import type { FriendCall } from "./wastelandStore.js";
+import type { FriendCall, PaidHelp } from "./wastelandStore.js";
 
 /**
  * The map screen's answer (`GET /bm/wasteland/state`): the player's own map,
@@ -55,6 +55,14 @@ export interface WastelandView {
   readonly owner: { readonly userid: number; readonly username: string } | null;
   /** The player's friends' open calls (own map only). */
   readonly friendCalls: readonly FriendCall[];
+  /**
+   * Who helped (patch 11.9, owner 16 Dec 2026), own map only: the friends
+   * paid for helping on the player's yards this run, each with the damage
+   * their attack added, newest first; `seen` false until the "who helped"
+   * note has shown (`POST /bm/wasteland/helped/seen`). Helps paid before the
+   * patch (no damage kept) are left out. Absent from older servers.
+   */
+  readonly helped: readonly PaidHelp[];
   /** The Ice Throne: cleared this run, the Krampus claimed, and whether a claim can be made yet. */
   readonly throne: { readonly cleared: boolean; readonly claimed: boolean; readonly claimable: boolean };
   /** Shiny a friend earns for helping on a called yard: at least `helperMinDamage` points of damage (a helper never clears). */
@@ -73,6 +81,8 @@ export const wastelandView = (args: {
   record: WastelandRecord;
   owner: WastelandView["owner"];
   friendCalls: readonly FriendCall[];
+  /** The owner's paid helps (`wastelandStore.ts` `paidHelps`); ignored on a friend's map. */
+  helped?: readonly PaidHelp[];
 }): WastelandView => {
   const { window, now, record } = args;
   const on = runOn(window, now);
@@ -113,6 +123,7 @@ export const wastelandView = (args: {
     call: record.call,
     owner: args.owner,
     friendCalls: args.friendCalls,
+    helped: on && args.owner === null ? (args.helped ?? []) : [],
     throne: {
       cleared,
       claimed: record.krampusClaimedAt !== null,

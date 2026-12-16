@@ -47,8 +47,12 @@ export const previewYards = (): WastelandYard[] => {
   return list;
 };
 
-/** Day 7: arms I and II's outer leaves cleared and arm I's gate too; a damaged, called yard; the rest as the calendar says. */
-export const previewState = (now = Math.floor(Date.now() / 1000)): WastelandState => {
+/**
+ * Day 7: arms I and II's outer leaves cleared and arm I's gate too; a damaged,
+ * called yard two friends helped on; the rest as the calendar says.
+ * `helpedNew`: their helps not seen yet, so the "who helped" note pops.
+ */
+export const previewState = (now = Math.floor(Date.now() / 1000), helpedNew = false): WastelandState => {
   const start = now - 6 * DAY - 3600;
   const cleared = new Set(["301", "302", "303", "304", "305", "306", "319"]);
   const yards = previewYards().map((yard): WastelandYard => {
@@ -77,6 +81,11 @@ export const previewState = (now = Math.floor(Date.now() / 1000)): WastelandStat
     call: { baseid: "307", at: now - 600 },
     owner: null,
     friendCalls: [{ userid: 2, username: "agenttester", baseid: "313", at: now - 300 }],
+    // Who helped (patch 11.9): two friends paid on the called yard; `helpedNew` for the note (once).
+    helped: [
+      { username: "FriendTest1", baseid: "307", damage: 34, at: now - 240, seen: !helpedNew },
+      { username: "agenttester", baseid: "307", damage: 21, at: now - 900, seen: !helpedNew },
+    ],
     throne: { cleared: false, claimed: false, claimable: false },
     helperShiny: 5,
     helperMinDamage: 20,

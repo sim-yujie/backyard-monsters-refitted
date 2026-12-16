@@ -17,7 +17,9 @@ import {
 import {
   friendCalls,
   lockWasteland,
+  markHelpsSeen,
   markKrampusClaimed,
+  paidHelps,
   readWasteland,
   writeWasteland,
 } from "../../services/wasteland/wastelandStore.js";
@@ -35,6 +37,7 @@ import { devCheckEnabled } from "../maproom/botCheck.js";
  *   player's own map or, with `owner`, a friend's who has called for help.
  * - `POST /bm/wasteland/help { baseid }`: Call for help on one open yard of
  *   the player's own map (replaces an earlier call); `{ baseid: null }` ends it.
+ * - `POST /bm/wasteland/helped/seen { upTo }`: the "who helped" note shown.
  * - `wasteland/krampus/claim` (a yard action, `/bm/yard/`): the Ice Throne's
  *   owned Krampus.
  * - DEV only: `POST /bm/wasteland/dev/attack { baseid, damage, owner? }`,
@@ -64,9 +67,31 @@ export const wastelandState: KoaController = async (ctx) => {
   const [chain, stored] = await Promise.all([readFrostChain(em, ownerId), readWasteland(em, ownerId)]);
   const record = window ? wastelandInRun(stored, window) : stored;
   if (owner && !record.call) throw wastelandRefusedErr("noCall");
-  const calls = window && !owner ? await friendCalls(em, user.userid, window.startsAt) : [];
+  const [calls, helped] = window && !owner
+    ? await Promise.all([friendCalls(em, user.userid, window.startsAt), paidHelps(em, user.userid, window.startsAt)])
+    : [[], []];
   ctx.status = Status.OK;
-  ctx.body = { error: 0, ...wastelandView({ window, now, chain, record, owner, friendCalls: calls }) };
+  ctx.body = { error: 0, ...wastelandView({ window, now, chain, record, owner, friendCalls: calls, helped }) };
+};
+
+const SeenSchema = z.object({ upTo: z.number().int().nonnegative() });
+
+/**
+ * `POST /bm/wasteland/helped/seen { upTo }` (patch 11.9, owner 16 Dec 2026):
+ * the "who helped" note has shown the caller their paid helps up to `upTo`
+ * (unix seconds, the newest it showed), so it does not come back on any
+ * device. Marks only the run on now; again is no harm. Answers
+ * `{ error: 0, marked }`.
+ */
+export const wastelandHelpedSeen: KoaController = async (ctx) => {
+  const user: User = ctx.authUser;
+  const parsed = SeenSchema.safeParse(ctx.request.body ?? {});
+  if (!parsed.success) throw wastelandRefusedErr("notWasteland");
+  const window = frostWindowAt(getCurrentDateTime());
+  if (!window) throw wastelandRefusedErr("off");
+  const marked = await markHelpsSeen(postgres.em.fork(), user.userid, window.startsAt, parsed.data.upTo);
+  ctx.status = Status.OK;
+  ctx.body = { error: 0, marked };
 };
 
 const HelpSchema = z.object({ baseid: z.union([z.string().max(8), z.null()]) });

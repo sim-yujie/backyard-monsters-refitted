@@ -14,6 +14,7 @@ import {
   yardName,
 } from "@/game/wasteland/wastelandMap";
 import { HELPER_MAX_DAMAGE, finalBlowWords } from "@/game/wasteland/helperCap";
+import { helpedByWords, yardHelps } from "@/game/wasteland/helped";
 import { mayLook } from "@/game/wasteland/wastelandLook";
 import { gameIconUrl } from "@/ui/gameIcon";
 import { resourceAmount } from "@/ui/resourceIcon";
@@ -493,6 +494,10 @@ export class WastelandRoomHud {
       actions.append(claim);
     }
     if (actions.childElementCount > 0) body.append(actions);
+    // Who helped (patch 11.9, owner 16 Dec 2026): the friends paid for helping on this yard, own map only.
+    // Under the buttons, with the call's note: on a short phone Attack stays in sight, this scrolls.
+    const helped = helpedByWords(yardHelps(state, yard.baseid));
+    if (helped) body.append(el("p", "wl-card__line wl-card__helped", helped));
     if (own && yard.status === "open") {
       body.append(
         el(

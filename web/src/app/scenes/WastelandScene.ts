@@ -5,6 +5,7 @@ import type { BaseLoadResponse } from "@/api/types";
 import {
   callForHelp,
   claimKrampus,
+  markHelpedSeen,
   wastelandState,
   type WastelandFriendCall,
   type WastelandState,
@@ -35,6 +36,8 @@ import { takeRoomEntry } from "@/game/wasteland/roomEntry";
 import { wastelandAttacker } from "@/game/wasteland/wastelandAttack";
 import { calledYard, lookTarget, ownPoolOf } from "@/game/wasteland/wastelandLook";
 import { SNOWFLAKE_LAYOUTS } from "@/game/wasteland/wastelandMap";
+import { helpedNoteLines, newestAt, newHelps } from "@/game/wasteland/helped";
+import { helpedNote } from "@/ui/wasteland/HelpedNote";
 import { WastelandRoomHud } from "@/ui/wasteland/WastelandRoomHud";
 import type { Scene, SceneContext } from "../SceneManager";
 import { SceneName } from "../sceneName";
@@ -122,6 +125,8 @@ export class WastelandScene implements Scene {
   /** DEV only: a map with no server (`roomEntry.ts` `preview`). */
   private preview: { readonly state: WastelandState; readonly pick: string | null } | null = null;
   private textures = new Map<string, Texture>();
+  /** The newest friend's help the "who helped" note has shown this visit (the server keeps it for every device). */
+  private helpedNoted = 0;
   private clock = 0;
   private press: { x: number; y: number } | null = null;
 
@@ -445,6 +450,24 @@ export class WastelandScene implements Scene {
     this.hud?.setState(state);
     // The top bar has its rings now: fit the first look to it.
     if (first && this.context) this.resize(this.context.width, this.context.height);
+    this.noteHelped(state);
+  }
+
+  /**
+   * The "who helped" note (patch 11.9, owner 16 Dec 2026): once, as the
+   * caller opens their own map after a friend's new paid help. Marked seen on
+   * the server as it shows, so it does not come back on any device; a DEV
+   * preview has no server and marks nothing.
+   */
+  private noteHelped(state: WastelandState): void {
+    const context = this.context;
+    if (!context || state.owner !== null) return;
+    const fresh = newHelps(state).filter((help) => help.at > this.helpedNoted);
+    if (fresh.length === 0) return;
+    const upTo = newestAt(fresh);
+    this.helpedNoted = upTo;
+    helpedNote(context.overlay.modal, helpedNoteLines(state, fresh));
+    if (!this.preview) void markHelpedSeen(upTo).catch(() => undefined);
   }
 
   private pick(baseid: string | null): void {
