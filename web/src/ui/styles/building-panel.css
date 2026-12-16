@@ -487,7 +487,6 @@
 .building-panel__chip[hidden],
 .building-panel__blurb[hidden],
 .building-panel__housing[hidden],
-.building-panel__sheet[hidden],
 .building-panel__foot[hidden] {
   display: none;
 }
@@ -565,27 +564,6 @@
   justify-content: flex-start;
   text-align: start;
   color: var(--colour-text);
-}
-
-/* "Juice some": the Juicer as a sheet of the panel, with a way back. */
-.building-panel__sheet {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.building-panel__back {
-  display: inline-flex;
-  align-self: flex-start;
-  align-items: center;
-  gap: var(--space-1);
-  padding-inline: var(--space-2);
-}
-
-.building-panel__sheet-title {
-  margin: 0;
-  font-size: var(--text-md);
-  font-weight: 800;
 }
 
 /* A phone (R-Housing-phone): a sheet from the bottom with a handle, no

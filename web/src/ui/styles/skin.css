@@ -861,17 +861,11 @@
 }
 
 /* Classic's cream fill under words the glass drew light for dark steel: the
-   champion's "Flies · ranged" line (white) and Housing's "monsters are
-   waiting for room" heading (pale yellow) could hardly be read. The dark
-   inks of the other Classic windows: the secondary one for the champion's
-   line, a step above the level line over it and below the name (neon, 24
-   Nov 2026), and the warning's brown for the heading, as its icon has. */
+   champion's "Flies · ranged" line (white) could hardly be read. The
+   secondary dark ink of the other Classic windows, a step above the level
+   line over it and below the name (neon, 24 Nov 2026). */
 :root[data-skin="flash"] .panel .champion__nature {
   color: var(--colour-text-secondary);
-}
-
-:root[data-skin="flash"] .panel .housing-waiting__title {
-  color: var(--colour-warning);
 }
 
 /* Housing's "80 free" when room is tight: the warning's brown fill under

@@ -507,7 +507,7 @@ export class HccBench {
     return box;
   }
 
-  /* ── The switch: Monsters | Presets, and the housing warning ──────── */
+  /* ── The switch: Monsters | Presets ──────────────────────────────── */
 
   private setTab(tab: "monsters" | "presets"): void {
     this.tab = tab;
@@ -585,19 +585,6 @@ export class HccBench {
       const full = el("span", "hcc-note hcc-note--full", "Queue full");
       full.title = this.tab === "presets" ? "Send works again when a box is free" : "Add works again when a box is free";
       parts.push(full);
-    }
-    const waiting = this.root.querySelectorAll(".hatch-now--stalled").length;
-    if (waiting > 0) {
-      const warn = btn("hcc-warn", `Housing is full: ${waiting} hatched monsters wait in the Hatcheries for room`);
-      warn.append(
-        art("housing", 24, "hcc-warn__icon"),
-        el("span", "hcc-warn__words", "Housing full"),
-        el("span", "hcc-warn__short", "Full"),
-        el("span", "hcc-warn__count", `${waiting} waiting`),
-        el("span", "hcc-warn__count hcc-warn__count--short", `×${waiting}`),
-      );
-      warn.addEventListener("click", () => this.root.classList.toggle("hcc-show-housing"));
-      parts.push(warn);
     }
     this.tabs.replaceChildren(...parts);
   }

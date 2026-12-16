@@ -12,7 +12,7 @@ import { JuiceTab } from "./JuiceTab";
 
 /**
  * The Housing tab as a player meets it: the space over one block per Housing
- * and why one counts zero, the monsters waiting for room, the army as
+ * and why one counts zero, the army as
  * pictures (the Housing panel's view, #170) and the expansion; and the
  * Juicer's and the Bunker's own tabs (owner, 15 Dec 2026). The arithmetic is `housing.test.ts`'s and `housingPanel.test.ts`'s; this
  * checks the drawing and the wiring.
@@ -182,30 +182,19 @@ describe("HousingTab: the buildings", () => {
   });
 });
 
-describe("HousingTab: monsters waiting for room", () => {
-  it("names what waits and how much room it needs, and hides the card when nothing does", () => {
-    const card = (hstage: number[], h: string[] = hstage.map(() => "C14")) =>
-      setup({
-        monsters: {
-          housed: { C14: 25, C15: 2 },
-          h: h.map((id) => [id, 0, []] as const),
-          hid: hstage.map((_, i) => 100 + i),
-          hstage,
-        },
-      } as Partial<BaseLoadResponse>).element.querySelector<HTMLElement>(".housing-waiting")!;
-    const two = card([2, 2, 1], ["C14", "C3", "C1"]);
-    expect(two.hidden).toBe(false);
-    expect(two.querySelector(".housing-waiting__title")!.textContent).toBe("2 monsters are waiting for room");
-    expect(two.querySelector(".housing-waiting__line")!.textContent).toBe(
-      "A Teratorn (70) and a Bolt (15) have hatched. They move in by themselves once 85 spaces are free. Until then those 2 hatcheries are paused.",
-    );
-    expect(two.querySelectorAll(".housing-waiting__picture")).toHaveLength(2);
-    // The tab has its own expansion section; the card offers only the Juicer.
-    expect(two.querySelector(".housing-waiting__expand")).toBeNull();
-    expect(card([2, 0]).querySelector(".housing-waiting__title")!.textContent).toBe(
-      "1 monster is waiting for room",
-    );
-    expect(card([1, 0]).hidden).toBe(true);
+describe("HousingTab: no waiting-for-room card (owner, 16 Dec 2026)", () => {
+  it("draws no card for hatched monsters waiting in their hatcheries; the count stays", () => {
+    const { element } = setup({
+      monsters: {
+        housed: { C14: 25, C15: 2 },
+        h: [["C14", 0, []], ["C3", 0, []], ["C1", 0, []]],
+        hid: [100, 101, 102],
+        hstage: [2, 2, 1],
+      },
+    } as Partial<BaseLoadResponse>);
+    expect(element.querySelector(".housing-waiting")).toBeNull();
+    expect(element.textContent).not.toContain("waiting for room");
+    expect(element.querySelector(".housing-space__used")!.textContent).toBe("2,150");
   });
 });
 
@@ -459,16 +448,12 @@ describe("BunkerTab: the Monster Bunker's own window (owner, 15 Dec 2026)", () =
 });
 
 describe("HousingTab: the Juicer and the bunkers have windows of their own (owner, 15 Dec 2026)", () => {
-  it("has no Juicer or bunker section, and Juice some opens the Juicer's window", () => {
-    const { element, showTab } = setup({
+  it("has no Juicer or bunker section", () => {
+    const { element } = setup({
       buildingdata: { "1": housing(1, 1), "8": { id: 8, t: 9, l: 1, X: 0, Y: 80 }, "7": { id: 7, t: 22, l: 1, X: 0, Y: 40 } },
       monsters: { housed: { C14: 25 }, h: [["C14", 0, 0]], hid: [3], hstage: [2] },
     } as unknown as Partial<BaseLoadResponse>);
     expect(element.querySelector(".housing-juicer")).toBeNull();
     expect(element.querySelector(".housing-bunkers")).toBeNull();
-    const juice = element.querySelector<HTMLButtonElement>(".housing-waiting__juice");
-    expect(juice).not.toBeNull();
-    juice!.click();
-    expect(showTab).toHaveBeenCalledWith("juice");
   });
 });

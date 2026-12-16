@@ -72,12 +72,17 @@ export interface WindowCase {
   readonly allTabs?: boolean;
   /** Parts wholly in sight on every tab, without scrolling (measure.ts `inSight`). */
   readonly inSight?: string;
+  /** The screens (profile ids) `inSight` is judged on; every screen when left out. */
+  readonly inSightOn?: readonly string[];
   /** The window's own scroll box, when a bigger box scrolls inside it (measure.ts `listSelector`). */
   readonly list?: string;
   readonly open: (page: Page) => Promise<boolean>;
 }
 
 const dock = (name: string) => (page: Page) => pressDock(page, name);
+
+/** Where the Hatchery's Add shows as its window opens, without a scroll (`monster-hatchery`). */
+const HATCH_ADD_IN_SIGHT = ["ipad-small-upright", "ipad-upright", "desktop", "desktop-large"] as const;
 
 export const WINDOWS: readonly WindowCase[] = [
   {
@@ -190,19 +195,21 @@ export const WINDOWS: readonly WindowCase[] = [
   // below the fold, beta 9); the others are checked as they open, on their
   // job. The HCC's Hatch is the Hatchery's tab; the Cage's and Chamber's
   // windows are the champion cases below. Kept to these so the check stays
-  // inside its 40 minutes.
+  // inside its 40 minutes. The Hatchery's Add is in sight as it opens on an
+  // upright iPad (768x1024 had it under the monster grid, owner 16 Dec 2026)
+  // and a desktop; a phone and a short screen scroll to it.
   ...(
     [
-      ["monster-locker", "Monster Locker: Unlock", 8, false, true, ".locker-detail__action"],
-      ["monster-hatchery", "Hatchery: Hatch", 13, false, false, null],
-      ["monster-housing", "Housing: Housing", 15, false, false, null],
-      ["monster-juicer", "Monster Juicer: Juice", 9, true, false, null],
-      ["monster-bunker", "Monster Bunker: Bunker", 22, true, false, null],
-      ["monster-academy", "Monster Academy: Train", 26, true, false, null],
-      ["monster-lab", "Monster Lab: Lab", 116, true, false, null],
+      ["monster-locker", "Monster Locker: Unlock", 8, false, true, ".locker-detail__action", null],
+      ["monster-hatchery", "Hatchery: Hatch", 13, false, false, ".hatch-add__add", HATCH_ADD_IN_SIGHT],
+      ["monster-housing", "Housing: Housing", 15, false, false, null, null],
+      ["monster-juicer", "Monster Juicer: Juice", 9, true, false, null, null],
+      ["monster-bunker", "Monster Bunker: Bunker", 22, true, false, null, null],
+      ["monster-academy", "Monster Academy: Train", 26, true, false, null, null],
+      ["monster-lab", "Monster Lab: Lab", 116, true, false, null, null],
     ] as const
   ).map(
-    ([id, label, type, optional, tabs, inSight]): WindowCase => ({
+    ([id, label, type, optional, tabs, inSight, inSightOn]): WindowCase => ({
       id,
       label,
       panel: ".building-window",
@@ -211,6 +218,7 @@ export const WINDOWS: readonly WindowCase[] = [
       allTabs: true,
       ...(optional ? { optional: true, why: `the yard has no ${label.split(":")[0]}` } : {}),
       ...(inSight ? { inSight } : {}),
+      ...(inSightOn ? { inSightOn } : {}),
       open: (page) => openBuildingWindow(page, type),
     }),
   ),

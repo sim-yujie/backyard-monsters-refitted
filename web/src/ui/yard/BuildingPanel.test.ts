@@ -848,7 +848,8 @@ describe("BuildingPanel: the Housing panel (#170)", () => {
     expect(element.querySelector(".housing-space__figures")!.textContent).toBe("2,150/ 2,160 spaces");
     expect(element.querySelector(".housing-space__free")!.textContent).toBe("10 free");
     expect(element.querySelector<HTMLElement>(".housing-space__block--this")!.dataset["building"]).toBe("3");
-    expect(element.querySelector(".housing-waiting__title")!.textContent).toBe("2 monsters are waiting for room");
+    // No card for the hatched monsters waiting for room (owner, 16 Dec 2026).
+    expect(element.querySelector(".housing-waiting")).toBeNull();
     expect(
       [...element.querySelectorAll(".housing-living__name")].map((name) => name.textContent),
     ).toEqual(["Teratorn", "Zafreeti", "D.A.V.E.", "Fang", "Eye-ra", "Pokey", "Bolt"]);
@@ -865,31 +866,6 @@ describe("BuildingPanel: the Housing panel (#170)", () => {
     // The construction info: a running "build" job with its Cancel.
     expect(buttonNamed(element, "Cancel build")).toBeDefined();
     expect(buttonNamed(element, "Open")).toBeUndefined();
-  });
-
-  it("offers Housing Expansion in the waiting card, spent on the second tap", () => {
-    const { element, store } = setup([HALL, ...HOUSINGS], 3, { load: WAITING });
-    const buy = vi.spyOn(store, "buy").mockImplementation(() => new Promise(() => undefined));
-    const expand = element.querySelector<HTMLButtonElement>(".housing-waiting__expand")!;
-    expect(spokenText(expand)).toContain("+25% · 24 h");
-    expect(spokenText(expand)).toContain("375");
-    expand.click();
-    expect(buy).not.toHaveBeenCalled();
-    expand.click();
-    expect(buy).toHaveBeenCalledWith("EXH");
-  });
-
-  it("opens the Juicer as a sheet of the panel, and goes back", () => {
-    const { element } = setup([HALL, ...HOUSINGS], 3, { load: WAITING });
-    element.querySelector<HTMLButtonElement>(".housing-waiting__juice")!.click();
-    const sheet = element.querySelector<HTMLElement>(".building-panel__sheet")!;
-    expect(sheet.hidden).toBe(false);
-    expect(sheet.querySelector(".housing-juice")).not.toBeNull();
-    expect(element.querySelector<HTMLElement>(".building-panel__housing")!.hidden).toBe(true);
-    expect(element.querySelector<HTMLElement>(".building-panel__foot")!.hidden).toBe(true);
-    sheet.querySelector<HTMLButtonElement>(".building-panel__back")!.click();
-    expect(element.querySelector<HTMLElement>(".building-panel__sheet")!.hidden).toBe(true);
-    expect(element.querySelector<HTMLElement>(".building-panel__housing")!.hidden).toBe(false);
   });
 
   it("opens Monsters on Housing, Hatch more on Hatch, and a picture on its card", () => {

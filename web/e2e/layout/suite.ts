@@ -91,7 +91,7 @@ const expectWindow = async (
     tolerance: TOLERANCE,
     ...(win.closeButton === undefined ? {} : { closeSelector: win.closeButton }),
     ...(win.allTabs ? { allTabs: true } : {}),
-    ...(win.inSight ? { inSight: win.inSight } : {}),
+    ...(win.inSight && (!win.inSightOn || win.inSightOn.includes(profile.id)) ? { inSight: win.inSight } : {}),
     ...(win.list ? { listSelector: win.list } : {}),
   });
   const box = report.panel

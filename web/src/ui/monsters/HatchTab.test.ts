@@ -1169,7 +1169,7 @@ describe("HatchTab: with a Hatchery Control Centre", () => {
     expect(markHatcheries.mock.calls.every(([marks]) => marks === null)).toBe(true);
   });
 
-  it("says hatched monsters are waiting for housing even while another hatchery works (#169)", () => {
+  it("says no line about hatched monsters waiting for room (owner, 16 Dec 2026); the card keeps its state", () => {
     // Hatchery 10's Pokey is done and stalled; hatchery 11 is still hatching a Bolt.
     const stalled = loadOf(
       {
@@ -1189,9 +1189,33 @@ describe("HatchTab: with a Hatchery Control Centre", () => {
     );
     const { element } = setup(stalled, { buildingId: 10, monster: "C1" });
     expect(spokenText(nowCard(element, 10))).toBe("Hatchery 1 Pokey Needs housing");
-    expect(text(element, ".hatch-message__title")).toBe(
-      "Housing is full: a hatched monster waits in the Hatcheries for room.",
+    expect(element.querySelector(".hatch-message__title")).toBeNull();
+    expect(element.querySelector(".hcc-warn")).toBeNull();
+    expect(element.textContent).not.toContain("waiting");
+  });
+
+  it("calls a finished monster in an upgrading hatchery paused, not waiting for housing", () => {
+    // The owner's bug (16 Dec 2026): housing 640 of 2,160 and the Hatch tab said
+    // "Housing full · 1 waiting". The monster sat finished in Hatchery 5, which
+    // was upgrading: it keeps it until the upgrade is over (Flash, BUILDING13.as:313).
+    const upgrading = loadOf(
+      {
+        monsters: {
+          saved: T0,
+          housed: { C1: 10 },
+          hid: [10, 11],
+          h: [
+            ["C3", 9, []],
+            ["C1", 0, []],
+          ],
+          hstage: [1, 2],
+          hcc: [],
+        },
+      },
+      [building(10, 13, 3), building(11, 13, 3, { cU: 3_600 }), building(20, 16, 1)],
     );
+    const { element } = setup(upgrading, { buildingId: 10, monster: "C1" });
+    expect(spokenText(nowCard(element, 11))).toBe("Hatchery 2 Pokey Upgrading");
   });
 });
 

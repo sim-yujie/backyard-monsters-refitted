@@ -37,7 +37,6 @@ import { artStateFor, BuildingCondition, type YardBuilding } from "@/game/yard/y
 import { Panel } from "@/ui/Panel";
 import { formatAmount, formatCountdown } from "@/ui/format";
 import { icon } from "@/ui/icons";
-import { HousingJuice } from "@/ui/monsters/HousingJuice";
 import { HousingView } from "@/ui/monsters/HousingView";
 import { MonstersTabId } from "@/ui/monsters/monstersTab";
 import { gameIcon, iconAmount, type GameIconName } from "@/ui/gameIcon";
@@ -129,9 +128,8 @@ export const AUTO_BANKING = "Auto-banking: what it makes goes straight to your m
  * A Housing on the player's own yard is the Housing panel (#170, mock-up
  * R-Housing): one panel in place of the small card and the Monsters screen's
  * tables. Under "Housing" and its level, what lives there (`HousingView`):
- * the space over one block per Housing, this one ringed; the monsters waiting
- * for room, with "Juice some" (the Juicer as a sheet of this panel) and
- * Housing Expansion; the army as pictures. Then the building's own job,
+ * the space over one block per Housing, this one ringed, and the army as
+ * pictures. Then the building's own job,
  * upgrade or repair when it has one, and at the foot "Open Monsters" and a
  * "···" menu with Recycle and the Details.
  *
@@ -223,12 +221,9 @@ export class BuildingPanel {
   private readonly chip: HTMLElement;
   /** A Housing's one-line purpose under the title. */
   private readonly blurb: HTMLElement;
-  /** A Housing's space, waiting monsters and army (`HousingView`). */
+  /** A Housing's space and army (`HousingView`). */
   private readonly housingSlot: HTMLElement;
   private housing: HousingView | null = null;
-  /** The Juicer, while "Juice some" has it open as this panel's sheet. */
-  private readonly juiceSheet: HTMLElement;
-  private juice: HousingJuice | null = null;
   /** A Housing's foot: Open Monsters and the "···" menu. */
   private readonly footer: HTMLElement;
   private readonly moreButton: HTMLButtonElement;
@@ -319,10 +314,6 @@ export class BuildingPanel {
     this.housingSlot.className = "building-panel__housing";
     this.housingSlot.hidden = true;
 
-    this.juiceSheet = document.createElement("div");
-    this.juiceSheet.className = "building-panel__sheet";
-    this.juiceSheet.hidden = true;
-
     this.footer = document.createElement("div");
     this.footer.className = "building-panel__foot";
     this.footer.hidden = true;
@@ -366,7 +357,6 @@ export class BuildingPanel {
       this.info,
       this.unlocks,
       this.housingSlot,
-      this.juiceSheet,
       this.actions,
       this.footer,
       this.status,
@@ -403,7 +393,6 @@ export class BuildingPanel {
       for (const button of this.shiny.values()) button.destroy();
       this.shiny.clear();
       this.closeBaiter();
-      this.closeJuice();
       this.toggleMore(false);
       this.detailsShown = false;
     }
@@ -493,20 +482,18 @@ export class BuildingPanel {
 
   /**
    * The Housing panel's own parts, shown or hidden: the chip, the blurb, what
-   * lives there, the Juicer sheet and the foot. The plain card's kind line,
+   * lives there and the foot. The plain card's kind line,
    * numbers and Details step aside for it.
    */
   private renderHousing(building: YardBuilding): void {
     const yard = this.yard;
     const on = yard !== undefined && this.isHousing(building);
-    const juicing = on && this.juice !== null;
     this.element.classList.toggle("building-panel--housing", on);
     this.chip.hidden = !on;
-    this.blurb.hidden = !on || juicing;
-    this.housingSlot.hidden = !on || juicing;
-    this.juiceSheet.hidden = !juicing;
-    this.footer.hidden = !on || juicing;
-    this.details.hidden = on && (juicing || !this.detailsShown);
+    this.blurb.hidden = !on;
+    this.housingSlot.hidden = !on;
+    this.footer.hidden = !on;
+    this.details.hidden = on && !this.detailsShown;
     if (on) {
       this.kind.hidden = true;
       this.info.hidden = true;
@@ -532,44 +519,13 @@ export class BuildingPanel {
       this.housing = new HousingView({
         binding: yard,
         onHatch: () => yard.scene.openMonsters?.(MonstersTabId.HATCH),
-        onJuice: () => this.openJuice(),
-        onStatus: (status) => this.setStatus(status),
+        showExpansion: true,
       });
       this.housingSlot.replaceChildren(this.housing.element);
     }
     this.housing.setFocus(building.id);
     this.housing.render();
-    this.juice?.render();
     this.renderMore(building);
-  }
-
-  /** "Juice some": the Juicer as a sheet of this panel, with a way back. */
-  private openJuice(): void {
-    const yard = this.yard;
-    if (!yard || this.juice) return;
-    this.juice = new HousingJuice({ store: yard.store, onStatus: (status) => this.setStatus(status) });
-    const back = document.createElement("button");
-    back.type = "button";
-    back.className = "btn btn--ghost building-panel__back";
-    back.append(icon("back", 18), "Back to Housing");
-    back.addEventListener("click", () => {
-      this.closeJuice();
-      this.render();
-      this.housingSlot.querySelector<HTMLElement>(".housing-waiting__juice")?.focus();
-    });
-    const title = document.createElement("h3");
-    title.className = "building-panel__sheet-title";
-    title.textContent = "Juice monsters";
-    this.juiceSheet.replaceChildren(back, title, this.juice.element);
-    this.render();
-    back.focus();
-  }
-
-  private closeJuice(): void {
-    this.juice?.destroy();
-    this.juice = null;
-    this.juiceSheet.replaceChildren();
-    this.juiceSheet.hidden = true;
   }
 
   /** The "···" menu: Recycle (or why not) and the Details. */
@@ -1475,8 +1431,6 @@ export class BuildingPanel {
   private syncPending(): void {
     const store = this.yard?.store;
     if (!store) return;
-    this.housing?.syncPending();
-    this.juice?.syncPending();
     for (const { key, button } of this.pendingButtons) {
       const running = store.isRunning(key);
       if (button instanceof ShinyButton) {
@@ -1721,7 +1675,6 @@ export class BuildingPanel {
   private dispose(): void {
     this.yard?.scene.previewUpgrade?.(null, null);
     this.closeBaiter();
-    this.closeJuice();
     this.toggleMore(false);
     this.housing?.destroy();
     this.housing = null;
