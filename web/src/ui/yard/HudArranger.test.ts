@@ -1,0 +1,185 @@
+// @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { TUT_FOLD_ATTRIBUTE } from "@/game/guide/targets";
+import { BUBBLE_ITEMS } from "./BubbleMenu";
+import { HUD_NEW_BUBBLES, HUD_SLOTS, HudArranger } from "./HudArranger";
+import { YardDock } from "./YardDock";
+
+/**
+ * The new HUD's arrangement (owner's grilling, 16 Dec 2026): the yard's own
+ * buttons, moved (not copied) into the row under the profile chip, the
+ * right-hand column and the bottom-right cluster, late ones too.
+ */
+
+const flush = () => new Promise((done) => setTimeout(done, 0));
+
+const el = (tag: string, className: string, dock?: string): HTMLElement => {
+  const element = document.createElement(tag);
+  element.className = className;
+  if (dock) element.dataset["dock"] = dock;
+  return element;
+};
+
+const media = (matches: boolean) => {
+  const listeners = new Set<() => void>();
+  const list = {
+    matches,
+    addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+    removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+  };
+  return {
+    list: list as unknown as MediaQueryList,
+    set(next: boolean) {
+      list.matches = next;
+      for (const listener of listeners) listener();
+    },
+  };
+};
+
+let arranger: HudArranger | null = null;
+
+afterEach(() => {
+  arranger?.destroy();
+  arranger = null;
+  document.body.replaceChildren();
+  vi.unstubAllGlobals();
+});
+
+const scene = () => {
+  const layer = el("div", "overlay__layer");
+  const hud = el("div", "hud hud--corner");
+  const dock = new YardDock({ onMap: vi.fn(), onBuild: vi.fn(), onLayout: vi.fn(), onYardSelect: vi.fn(), onKits: vi.fn(), bubbleItems: HUD_NEW_BUBBLES });
+  layer.append(hud);
+  dock.mount(layer);
+  document.body.append(layer);
+  return { layer, hud, dock };
+};
+
+const names = (box: HTMLElement): string[] =>
+  [...box.children].map((child) => (child as HTMLElement).dataset["dock"] ?? child.classList[0] ?? "");
+
+describe("HudArranger", () => {
+  it("puts the dock's own buttons in the bottom-right cluster, Build last (the corner)", () => {
+    const { layer, hud, dock } = scene();
+    arranger = new HudArranger({ layer, hud, dock: dock.element });
+    expect(names(arranger.boxes.corner)).toEqual(["map", "bubble-menu", "yard-collect", "kits", "build"]);
+    // The switcher's capsule is under the profile chip; Layout in the column.
+    expect(names(arranger.boxes.row)).toEqual(["yard-switcher"]);
+    expect(names(arranger.boxes.column)).toEqual(["layout"]);
+  });
+
+  it("gathers buttons that arrive later, each in its box's order", async () => {
+    const { layer, hud, dock } = scene();
+    arranger = new HudArranger({ layer, hud, dock: dock.element });
+    const friends = el("button", "yard-dock__button yard-dock__button--friends friends-button", "friends");
+    friends.style.left = "120px";
+    layer.append(friends);
+    const board = el("button", "yard-dock__button yard-dock__button--board", "board");
+    const mail = el("button", "yard-dock__button yard-dock__button--mail", "mail");
+    const settings = el("button", "yard-dock__button yard-dock__button--settings", "settings");
+    const shop = el("button", "yard-dock__button yard-dock__button--shop", "shop");
+    dock.element.append(shop, mail, board, settings);
+    const help = el("button", "guide-help guide-help--float");
+    const clock = el("div", "reset-clock");
+    layer.append(clock, help);
+    const bonus = el("div", "outpost-bonus");
+    hud.append(bonus);
+    await flush();
+    expect(names(arranger.boxes.column)).toEqual(["board", "settings", "mail", "shop", "layout"]);
+    expect(names(arranger.boxes.row)).toEqual(["yard-switcher", "guide-help", "reset-clock", "outpost-bonus"]);
+    expect(names(arranger.boxes.corner)).toEqual(["map", "friends", "bubble-menu", "yard-collect", "kits", "build"]);
+    // What Friends' old place set on it inline (it followed Map's column) is gone.
+    expect(friends.style.left).toBe("");
+  });
+
+  it("leaves Goals, Defences and the rest in More's fan, where a pointer at one still points at More", async () => {
+    const { layer, hud, dock } = scene();
+    arranger = new HudArranger({ layer, hud, dock: dock.element });
+    const goals = el("button", "yard-dock__button yard-dock__button--goals", "goals");
+    dock.placeInRow(goals);
+    await flush();
+    await flush();
+    expect(goals.closest(".bubble-menu__fan")).not.toBeNull();
+    expect(goals.closest(`[${TUT_FOLD_ATTRIBUTE}]`)).not.toBeNull();
+    // Mail and Layout have their own buttons: not in the fan, no fold.
+    const mail = el("button", "yard-dock__button yard-dock__button--mail", "mail");
+    dock.placeInRow(mail);
+    await flush();
+    await flush();
+    expect(mail.parentElement).toBe(arranger.boxes.column);
+    expect(mail.closest(`[${TUT_FOLD_ATTRIBUTE}]`)).toBeNull();
+    expect(dock.element.querySelector('[data-dock="layout"]')?.closest(`[${TUT_FOLD_ATTRIBUTE}]`)).toBeNull();
+  });
+
+  it("moves the shield and boosts into the row on an upright phone only, and back to the top bar", async () => {
+    const phone = media(true);
+    vi.stubGlobal("matchMedia", () => phone.list);
+    const { layer, hud, dock } = scene();
+    const status = el("div", "hud-status");
+    hud.append(status);
+    arranger = new HudArranger({ layer, hud, dock: dock.element });
+    expect(status.parentElement).toBe(arranger.boxes.row);
+    phone.set(false);
+    expect(status.parentElement).toBe(hud);
+    phone.set(true);
+    expect(status.parentElement).toBe(arranger.boxes.row);
+  });
+
+  it("takes its boxes away again", () => {
+    const { layer, hud, dock } = scene();
+    arranger = new HudArranger({ layer, hud, dock: dock.element });
+    arranger.destroy();
+    arranger = null;
+    expect(dock.element.querySelector(".hud-new__row, .hud-new__column, .hud-new__corner")).toBeNull();
+    expect(dock.element.classList.contains("yard-dock--hud-new")).toBe(false);
+  });
+
+  it("keeps Mail and Layout out of the fan, and the fan's other bubbles as they were", () => {
+    expect(HUD_NEW_BUBBLES).toEqual(BUBBLE_ITEMS.filter((name) => name !== "mail" && name !== "layout"));
+    const column = HUD_SLOTS.find((slot) => slot.name === "column")!;
+    expect(column.selectors.map((selector) => /data-dock="(\w+)"|--(\w+)$/.exec(selector)?.slice(1).find(Boolean))).toEqual([
+      "board",
+      "settings",
+      "mail",
+      "shop",
+      "layout",
+    ]);
+  });
+});
+
+describe("hud-new.css", () => {
+  const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../styles/hud-new.css"), "utf8");
+  const rules = css.replace(/\/\*[\s\S]*?\*\//g, "");
+
+  it("only ever applies on an own yard wearing the new HUD", () => {
+    const selectors = [...rules.matchAll(/(^|})\s*([^{}@]+)\{/g)]
+      .map((match) => match[2]!.trim())
+      .filter((selector) => selector && !/^(from|to|\d+%)$/.test(selector));
+    expect(selectors.length).toBeGreaterThan(20);
+    // The selector list's own commas, not those inside :is() or :not().
+    const topLevel = (selector: string): string[] => {
+      const parts: string[] = [];
+      let depth = 0;
+      let start = 0;
+      [...selector].forEach((char, index) => {
+        if (char === "(") depth += 1;
+        else if (char === ")") depth -= 1;
+        else if (char === "," && depth === 0) {
+          parts.push(selector.slice(start, index));
+          start = index + 1;
+        }
+      });
+      return [...parts, selector.slice(start)];
+    };
+    for (const selector of selectors) {
+      for (const one of topLevel(selector)) expect(one.trim(), one).toMatch(/^html\[data-hud="new"\]/);
+    }
+  });
+
+  it("uses old-iPad media queries (no range syntax)", () => {
+    expect(rules).not.toMatch(/@media[^{]*[<>]=?/);
+  });
+});
