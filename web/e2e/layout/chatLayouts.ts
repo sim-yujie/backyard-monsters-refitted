@@ -150,7 +150,9 @@ export const checkChatLayouts = async (page: Page, profile: Profile): Promise<st
     await page.waitForTimeout(300);
   }
   const capsule = page.locator(".yard-switcher__button").first();
-  if (await capsule.isVisible().catch(() => false)) {
+  // The new HUD (the default since 16 Dec 2026) opens the yards list as the chat's My yards tab: hudNew.ts checks it.
+  const drawer = await page.evaluate(() => document.documentElement.getAttribute("data-hud") === "new");
+  if (!drawer && (await capsule.isVisible().catch(() => false))) {
     await capsule.click();
     await page.waitForTimeout(400);
     await settled(page);

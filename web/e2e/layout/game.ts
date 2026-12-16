@@ -470,6 +470,15 @@ export const openShop = async (page: Page): Promise<boolean> => {
  * living yard's Weather rows are (5 Dec 2026).
  */
 export const openSettings = async (page: Page): Promise<boolean> => {
+  // The new HUD (the default since 16 Dec 2026) has Settings in its right-hand column, not the account menu.
+  const button = page.locator('.hud-new__column .yard-dock__button[data-dock="settings"]').first();
+  if (await button.isVisible().catch(() => false)) {
+    await button.click();
+    const tab = page.locator("#account-settings-tab-look");
+    await tab.waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT });
+    await tab.click();
+    return true;
+  }
   const menu = page.locator(".account-menu__button").first();
   if (!(await menu.isVisible())) return false;
   await menu.click();

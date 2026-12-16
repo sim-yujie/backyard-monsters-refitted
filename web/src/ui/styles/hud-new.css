@@ -520,9 +520,11 @@ html[data-hud="new"]:not(#_) .chat-box__page > .yard-switcher__list {
    and the three, or the row, whichever is wider: HudArranger measures where
    the three end (--hn-purse-right) and gives that to the frame
    (--hn-chip-width). The name gives way, the critter and its level stay.
+   The same between 901 and 1023 px wide (a small tablet, a zoomed page:
+   980x551 cut the Glimmers), where the readouts keep their income lines.
 
      critter Workers Shiny Glimmers | box's rest | Twigs Pebbles Putty Goo | … | shield */
-@media (min-width: 621px) and (max-height: 500px) {
+@media (min-width: 621px) and (max-height: 500px), (min-width: 901px) and (max-width: 1023.98px) {
   html[data-hud="new"]:not(#_) .hud--corner {
     grid-template-columns:
       auto auto auto auto
@@ -770,6 +772,27 @@ html[data-hud="new"][data-skin="flash"]:not(#_) .chat-box__page .yard-switcher__
   }
 }
 
+/* An outpost's bonus rows hang under the row, where the yard's notices hang
+   in the middle: a standing notice (Repair all, the Kits hint) waits while
+   they are open, as it waits for a window or More's fan (yard-hud.css). */
+html[data-hud="new"]:not(#_) .overlay__layer:has(.outpost-bonus__panel:not([hidden])) > .yard-notices > .notice--standing {
+  display: none;
+}
+
+/* Up to about 1100 px wide (an iPad either way, a phone on its side) the
+   yard's notices, 460 px in the middle of the screen, reach over the
+   top-left box: they hang under it and under the top bar, not on them (the
+   outpost bonus stands in the box). A PC's are clear of both as they are. */
+@media (min-width: 621px) and (max-width: 1100px) {
+  html[data-hud="new"]:not(#_) .overlay__layer > .yard-notices {
+    top: max(
+      calc(var(--notice-top-inset) + var(--space-3)),
+      calc(var(--corner-row-top) + var(--hn-row-height) + var(--hn-box-pad) + var(--space-3)),
+      calc(var(--hn-bar-bottom, 0px) + var(--space-3))
+    );
+  }
+}
+
 /* An upright iPad and Split View: the four resources an even two by two,
    Shiny, the Glimmers and Workers stacked beside them (owner, 16 Dec 2026:
    beside the top-left box the old wrap left Goo alone on a line of its own).
@@ -781,8 +804,12 @@ html[data-hud="new"][data-skin="flash"]:not(#_) .chat-box__page .yard-switcher__
     display: grid;
     grid-template-columns: 1fr 1fr auto;
     grid-template-rows: repeat(6, auto);
-    gap: 4px;
+    gap: 2px 4px;
     align-items: stretch;
+    /* As short as it can be (104 px): a window under it is sized by the HUD's band, not the bar.
+       The skin's edge is see-through on the rail (hud-new-surface.css): a thinner one at top and foot. */
+    padding-block: var(--space-1);
+    border-block-width: 2px;
   }
 
   html[data-hud="new"]:not(#_) .hud--corner > .hud__bar > .hud__resources {
