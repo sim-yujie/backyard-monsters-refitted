@@ -37,6 +37,25 @@ html[data-hud="new"]:not(#_) {
   --corner-list-top: calc(var(--corner-row-top) + var(--hn-row-height) + var(--space-2));
   /* The bottom-right cluster's width (Map, Friends, More, Build), for the chat beside it. */
   --hn-corner-width: calc(3 * var(--dock-disc) + var(--dock-disc-big) + 3 * var(--dock-gap));
+  /* Flush with the screen's edges (owner, 16 Dec 2026: "no margin from the
+     edge"): the top bar, the profile chip and its row, the column, the
+     bottom-right cluster and the chat touch the edge they stand on. Only a
+     phone's or iPad's safe area (notch, home bar, round corners) stays, added
+     where each piece is placed; the gaps between pieces stay as they were. */
+  --hud-inset: 0px;
+  --hud-height: calc(var(--hud-bar-height) + env(safe-area-inset-top, 0px));
+  --dock-edge: 0px;
+  --tk-edge: 0px;
+  --corner-row-left: 0px;
+  /* Inside the top-left box's frame, round the row (below). */
+  --hn-box-pad: 12px;
+}
+
+/* The top bar: on the screen's top edge, its ends on the side edges. */
+html[data-hud="new"]:not(#_) .hud--corner {
+  top: env(safe-area-inset-top, 0px);
+  right: env(safe-area-inset-right, 0px);
+  left: env(safe-area-inset-left, 0px);
 }
 
 /* ── Top: the profile chip on the left, the readouts in the middle ─────── */
@@ -44,14 +63,24 @@ html[data-hud="new"]:not(#_) {
 /* An iPad or a PC, and a phone on its side: an upright phone keeps its own
    two-row top (the critter at the left end already, yard-hud.css). */
 @media (min-width: 621px) {
+  /* Three columns: the readouts in the middle of the screen (owner, 16 Dec
+     2026), the sides sharing what is left alike. The left one is never
+     narrower than the top-left box, so on a narrower screen the readouts
+     move right only as far as they must to clear it (and give way to its
+     width before that, as the bar's own fitting allows: HudFit in Hud.ts). */
   html[data-hud="new"]:not(#_) .hud--corner {
-    justify-content: flex-start;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns:
+      minmax(calc(var(--hn-row-width, 0px) + 2 * var(--hn-box-pad)), 1fr)
+      minmax(0, auto)
+      minmax(auto, 1fr);
+    align-items: start;
   }
 
   html[data-hud="new"]:not(#_) .hud--corner > .account-menu {
-    order: -1;
-    flex: none;
+    grid-area: 1 / 1;
+    justify-self: start;
+    min-width: 0;
   }
 
   /* The chip: the critter first, then the name, the level and its bar. */
@@ -66,16 +95,17 @@ html[data-hud="new"]:not(#_) {
   }
 
   html[data-hud="new"]:not(#_) .hud--corner > .hud__bar {
-    flex: 0 1 auto;
-    margin-inline: auto;
+    grid-area: 1 / 2;
+    min-width: 0;
+    margin-inline: 0;
   }
 
   /* The shield and the boosts beside the readouts, in the bar's row. */
   html[data-hud="new"]:not(#_) .hud--corner > .hud-status {
     position: relative;
     inset: auto;
-    order: 2;
-    flex: none;
+    grid-area: 1 / 3;
+    justify-self: end;
     align-self: center;
     margin: 0;
   }
@@ -128,15 +158,74 @@ html[data-hud="new"]:not(#_) .hud-new__row .yard-switcher__flash {
   bottom: auto;
 }
 
+/* ── The top-left box: the profile chip and the row under it in one frame ──
+
+   Owner, 16 Dec 2026. The frame is the row's: it stands behind the chip,
+   which the top bar draws over it, and runs from the screen's top-left
+   corner round the chip and the row, at least as wide as the chip
+   (HudArranger measures both). The chip gives up its own plate. An iPad or
+   a PC, and a phone on its side: an upright phone's chip is in its two-row
+   top. */
+@media (min-width: 621px) {
+  html[data-hud="new"]:not(#_) .hud-new__row {
+    left: calc(var(--hn-box-pad) + env(safe-area-inset-left, 0px));
+    z-index: 0;
+    min-width: calc(var(--hn-chip-width, 0px) - 2 * var(--hn-box-pad));
+  }
+
+  html[data-hud="new"]:not(#_) .hud-new__row::before {
+    content: "";
+    position: absolute;
+    /* The row stands --corner-row-top down: the frame's top is the screen's (its safe area's). */
+    top: calc(env(safe-area-inset-top, 0px) - var(--corner-row-top));
+    right: calc(-1 * var(--hn-box-pad));
+    bottom: calc(-1 * var(--hn-box-pad));
+    left: calc(-1 * var(--hn-box-pad));
+    z-index: -1;
+    box-sizing: border-box;
+    border: 1px solid var(--colour-border);
+    border-radius: 18px;
+    background: var(--colour-surface-raised);
+    box-shadow: var(--shadow-float);
+    pointer-events: none;
+  }
+
+  html[data-hud="new"][data-skin]:not(#_) .hud-new__row::before {
+    border-style: solid;
+    border-color: transparent;
+    border-width: var(--skin-bar-edge);
+    border-radius: 0;
+    border-image-source: var(--skin-bar);
+    border-image-slice: var(--skin-bar-slice) fill;
+    border-image-width: var(--skin-bar-width);
+    border-image-repeat: round;
+    background: none;
+    box-shadow: none;
+    filter: drop-shadow(0 4px 6px rgb(0 0 0 / 45%));
+  }
+
+  html[data-hud="new"]:not(#_) .hud--corner .account-menu__button--pill,
+  html[data-hud="new"][data-skin]:not(#_) .hud--corner .account-menu__button--pill {
+    border-color: transparent;
+    border-image: none;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    filter: none;
+  }
+}
+
 /* ── The right-hand column under the top bar ─────────────────────────── */
 
 html[data-hud="new"]:not(#_) .hud-new__column {
   position: absolute;
   top: calc(var(--hud-height) + var(--space-3));
-  right: calc(var(--hud-inset) + env(safe-area-inset-right, 0px));
+  right: env(safe-area-inset-right, 0px);
   display: flex;
   flex-direction: column;
-  align-items: center;
+  /* Every button on the right edge, the bigger Notice Board too. */
+  align-items: flex-end;
   gap: var(--hn-col-gap);
   width: var(--hn-board-disc);
   pointer-events: none;
@@ -179,7 +268,8 @@ html[data-hud="new"]:not(#_) .hud-new__corner {
     ". . . collect"
     "map friends more build";
   gap: var(--dock-gap);
-  align-items: center;
+  /* On the bottom edge, every button of the row; Build and Collect all on the right edge. */
+  align-items: end;
   justify-items: center;
   pointer-events: none;
 }
@@ -214,10 +304,12 @@ html[data-hud="new"]:not(#_) .hud-new__corner > .bubble-menu {
 
 html[data-hud="new"]:not(#_) .hud-new__corner > :is(.yard-collect, .yard-dock__button--kits) {
   grid-area: collect;
+  justify-self: end;
 }
 
 html[data-hud="new"]:not(#_) .hud-new__corner > :is(.yard-dock__button--build, .yard-dock__button--attack) {
   grid-area: build;
+  justify-self: end;
 }
 
 /* A building in hand: its placing bar has the bottom of the screen; only Build (Stop) stays. */
@@ -384,7 +476,7 @@ html[data-hud="new"]:not(#_) .chat-box__page > .yard-switcher__list {
   }
 
   html[data-hud="new"]:not(#_) .overlay__layer > section.chat-box.chat-box--ticker:not(.chat-box--open) {
-    bottom: calc(var(--dock-edge) + (var(--dock-disc-big) - 46px) / 2 + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--dock-edge) + env(safe-area-inset-bottom, 0px));
     left: calc(var(--dock-edge) + env(safe-area-inset-left, 0px));
     width: min(420px, calc(100% - 2 * var(--dock-edge) - var(--hn-corner-width) - var(--space-3)));
   }
@@ -394,7 +486,6 @@ html[data-hud="new"]:not(#_) .chat-box__page > .yard-switcher__list {
    corner; the column's icons small on the right edge, under the row. */
 @media (max-width: 620px) {
   html[data-hud="new"]:not(#_) {
-    --dock-edge: 10px;
     --dock-disc: min(62px, 15.5vw);
     --dock-disc-big: min(76px, 19vw);
     --dock-collect-ring: 4px;
@@ -418,6 +509,22 @@ html[data-hud="new"]:not(#_) .chat-box__page > .yard-switcher__list {
   html[data-hud="new"]:not(#_) .hud-new__row {
     right: calc(var(--hud-inset) + var(--hn-board-disc) + var(--space-2) + env(safe-area-inset-right, 0px));
     flex-wrap: wrap;
+  }
+
+  /* The critter's disc is 8px taller than the top row it is centred in:
+     the row starts 4px down, so the disc touches the top edge and no more. */
+  html[data-hud="new"]:not(#_) {
+    --hud-height: calc(var(--hud-bar-height) + env(safe-area-inset-top, 0px) + 4px);
+  }
+
+  html[data-hud="new"]:not(#_) .hud--corner {
+    top: calc(env(safe-area-inset-top, 0px) + 4px);
+  }
+
+  /* The chat over the row, folded or open, from edge to edge. */
+  html[data-hud="new"]:not(#_) .overlay__layer > section.chat-box.chat-box--ticker {
+    right: env(safe-area-inset-right, 0px);
+    left: env(safe-area-inset-left, 0px);
   }
 }
 

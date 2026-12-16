@@ -36,6 +36,9 @@ interface Slot {
 /** An upright phone, as hud-new.css has it. */
 export const PHONE_UPRIGHT = "(max-width: 620px)";
 
+/** The sizes {@link HudArranger} measures for the top-left box, set on the page's root. */
+const BOX_SIZES = ["--hn-chip-width", "--hn-row-width"] as const;
+
 export const HUD_SLOTS: readonly Slot[] = [
   {
     name: "row",
@@ -84,6 +87,9 @@ export class HudArranger {
   private readonly options: HudArrangerOptions;
   private readonly watch: MutationObserver | null;
   private readonly media: MediaQueryList | null;
+  /** Measures the profile chip and the row for their shared frame (hud-new.css: "The top-left box"). */
+  private readonly sizes: ResizeObserver | null;
+  private chip: HTMLElement | null = null;
   private arranging = false;
 
   constructor(options: HudArrangerOptions) {
@@ -108,6 +114,8 @@ export class HudArranger {
     this.watch?.observe(options.dock, { childList: true, subtree: true });
     this.media = typeof window === "undefined" ? null : (window.matchMedia?.(PHONE_UPRIGHT) ?? null);
     this.media?.addEventListener?.("change", this.onMediaChange);
+    this.sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => this.measureBox());
+    this.sizes?.observe(this.boxes.row);
     this.arrange();
   }
 
@@ -137,6 +145,7 @@ export class HudArranger {
         }
         box.append(...wanted);
       }
+      this.watchChip();
     } finally {
       this.arranging = false;
     }
@@ -144,6 +153,8 @@ export class HudArranger {
 
   destroy(): void {
     this.watch?.disconnect();
+    this.sizes?.disconnect();
+    for (const name of BOX_SIZES) document.documentElement.style.removeProperty(name);
     this.media?.removeEventListener?.("change", this.onMediaChange);
     for (const box of Object.values(this.boxes)) box.remove();
     this.options.dock.classList.remove("yard-dock--hud-new");
@@ -165,6 +176,29 @@ export class HudArranger {
   }
 
   private readonly onMediaChange = (): void => this.arrange();
+
+  /** Follows the profile chip (the top bar may draw it again). */
+  private watchChip(): void {
+    const chip = this.options.hud.querySelector<HTMLElement>(".account-menu__button");
+    if (chip === this.chip) return;
+    if (this.chip) this.sizes?.unobserve(this.chip);
+    this.chip = chip;
+    if (chip) this.sizes?.observe(chip);
+    this.measureBox();
+  }
+
+  /**
+   * The chip and the row share one frame: the row is at least as wide as the
+   * chip (`--hn-chip-width`), and the top bar keeps clear of the frame
+   * (`--hn-row-width`). Neither width depends on what it sets, so no loop.
+   */
+  private measureBox(): void {
+    if (!this.sizes) return;
+    const style = document.documentElement.style;
+    const chip = this.chip?.getBoundingClientRect().width ?? 0;
+    style.setProperty("--hn-chip-width", `${Math.ceil(chip)}px`);
+    style.setProperty("--hn-row-width", `${Math.ceil(this.boxes.row.getBoundingClientRect().width)}px`);
+  }
 
   /** What its old place set on it inline (Friends follows Map's column, `followMapColumn`) no longer applies. */
   private release(element: HTMLElement): void {
