@@ -6,6 +6,8 @@ import {
   iconStyle,
   resourceAmount,
   resourceIcon,
+  resIconTrialFrom,
+  resIconTrialUrl,
   resourceKeyOf,
   spokenText,
 } from "./resourceIcon";
@@ -113,5 +115,25 @@ describe("resource icons", () => {
       "−300",
     );
     expect(spokenText(resourceAmount("r2", "-300", { change: "loss" }))).toBe("Pebbles 300 lost");
+  });
+});
+
+/** Trial only (res-icons round 1): `?resicons=1|2|3` picks a new painted set. */
+describe("resource icon trial switch", () => {
+  it("takes 1, 2 or 3 and nothing else", () => {
+    expect(resIconTrialFrom("?resicons=2")).toBe("2");
+    expect(resIconTrialFrom("?hud=new&resicons=3")).toBe("3");
+    expect(resIconTrialFrom("")).toBeNull();
+    expect(resIconTrialFrom("?resicons=4")).toBeNull();
+    expect(resIconTrialFrom("?resicons=")).toBeNull();
+  });
+
+  it("names one file per set, look and resource", () => {
+    expect(resIconTrialUrl("1", false, "r1")).toBe("/ui/resicons/d1-modern-r1.webp");
+    expect(resIconTrialUrl("3", true, "r4")).toBe("/ui/resicons/d3-classic-r4.webp");
+  });
+
+  it("keeps today's piles when no set is asked", () => {
+    expect(iconStyle("r3").backgroundImage).toBe('url("/assets/popups/resourceputty.png")');
   });
 });

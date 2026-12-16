@@ -1,6 +1,7 @@
 import { writeAmount, type AmountChange } from "./amountChange";
 import { formatAmount } from "./format";
 import { artUrl } from "../artUrl";
+import { classicLook } from "../game/classicLook";
 
 /**
  * The resource icons every amount on screen is drawn with (issue #93).
@@ -148,6 +149,36 @@ const INFERNO_ART: Readonly<Record<ResourceKey, IconArt>> = {
   shiny: ART.shiny,
 };
 
+/**
+ * Trial only (res-icons round 1, 16 Dec 2026): `?resicons=1`, `2` or `3`
+ * draws Twigs, Pebbles, Putty and Goo with one of three new painted sets so
+ * the owner can compare them in the real game; no value, or any other, keeps
+ * today's piles. Each set has a Modern and a Classic version and follows the
+ * Look switch. The files are 256 x 168, twice the crop's 128 x 84, so the
+ * icon's box (and every layout around it) is the same size as today's.
+ * Goes away once the owner picks one: the pick replaces {@link ART}.
+ */
+export const RES_ICON_TRIAL_SETS = ["1", "2", "3"] as const;
+export type ResIconTrialSet = (typeof RES_ICON_TRIAL_SETS)[number];
+
+/** The asked trial set in `search` (`?resicons=2`), or null for today's art. */
+export const resIconTrialFrom = (search: string): ResIconTrialSet | null => {
+  const asked = new URLSearchParams(search).get("resicons");
+  return (RES_ICON_TRIAL_SETS as readonly string[]).includes(asked ?? "") ? (asked as ResIconTrialSet) : null;
+};
+
+const trialSet: ResIconTrialSet | null =
+  typeof location === "undefined" ? null : resIconTrialFrom(location.search);
+
+/** A trial icon's file: `ui/resicons/d2-classic-r3.webp`. */
+export const resIconTrialUrl = (set: ResIconTrialSet, classic: boolean, key: "r1" | "r2" | "r3" | "r4"): string =>
+  `${import.meta.env.BASE_URL}ui/resicons/d${set}-${classic ? "classic" : "modern"}-${key}.webp`;
+
+const trialArt = (key: ResourceKey): IconArt | null =>
+  trialSet === null || key === "shiny"
+    ? null
+    : { url: resIconTrialUrl(trialSet, classicLook(), key), width: 256, height: 168, crop: [0, 0, 256, 168] };
+
 /** A percentage with no more digits than a stylesheet needs. */
 const percent = (value: number): string => `${+value.toFixed(3)}%`;
 
@@ -164,7 +195,8 @@ export const iconStyle = (
   key: ResourceKey,
   inRealm: ResourceRealm = realm,
 ): { backgroundImage: string; backgroundSize: string; backgroundPosition: string; aspectRatio: string } => {
-  const { url, width, height, crop } = (inRealm === "inferno" ? INFERNO_ART : ART)[key];
+  const { url, width, height, crop } =
+    (inRealm === "surface" ? trialArt(key) : null) ?? (inRealm === "inferno" ? INFERNO_ART : ART)[key];
   const [x, y, w, h] = crop;
   const along = (offset: number, image: number, part: number): string =>
     image === part ? "0%" : percent((offset / (image - part)) * 100);
