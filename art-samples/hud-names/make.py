@@ -78,6 +78,10 @@ EXTRA = {
     "kits": ("KITS", "kits", "plain", "small"),
     "friend-prev": ("PREV", "game:friendprev", "plain", "small"),
     "friend-next": ("NEXT", "game:friendnext", "plain", "small"),
+    # The new HUD's right-hand column (owner, 16 Dec 2026: "use the game's existing icons for now"):
+    # Settings with the game's tools icon, Shop with the HUD's own Shiny coin stack.
+    "settings": ("SETTINGS", "game:tools", "plain", "small"),
+    "shop": ("SHOP", "file:server/public/assets/alliances/shiny-icon.png", "plain", "small"),
 }
 
 # Icon sheets: 4 columns x 2 rows, names in reading order ("-" = unused cell); keyed "connected" where an
@@ -175,12 +179,17 @@ def icons():
 
 
 def game_icon(name, look):
-    """One of the game's own painted icons (web/public/ui/icons), its Classic paint for Classic."""
+    """One of the game's own painted icons (web/public/ui/icons), its Classic paint for Classic, at the
+    largest size made (128, else 96, else 64); or `file:<path from the worktree>`, a picture used whole."""
+    if name.startswith("file:"):
+        im = Image.open(os.path.join(WT, name[5:])).convert("RGBA")
+        return im.crop(im.getbbox())
     for n in ((name + "classic", name) if look == "classic" else (name,)):
-        path = os.path.join(GAME_ICONS, f"{n}-128.webp")
-        if os.path.exists(path):
-            im = Image.open(path).convert("RGBA")
-            return im.crop(im.getbbox())
+        for side in (128, 96, 64):
+            path = os.path.join(GAME_ICONS, f"{n}-{side}.webp")
+            if os.path.exists(path):
+                im = Image.open(path).convert("RGBA")
+                return im.crop(im.getbbox())
     raise SystemExit(f"no game icon {name}")
 
 
@@ -279,7 +288,13 @@ def build_button(name, spec, look, kit, icon_set, shapes):
     out = base.resize((side, round(base.height * side / base.width)), Image.LANCZOS)
     band_y = min(t for t in top[len(top) // 2 - 4: len(top) // 2 + 4] if t is not None) * side
     # The icon: one shared box in the face, centred (the top right stays clear for a badge).
-    icon = game_icon(icon_name[5:], look) if icon_name.startswith("game:") else icon_set.get(icon_name)
+    icon = (
+        game_icon(icon_name[5:], look)
+        if icon_name.startswith("game:")
+        else game_icon(icon_name, look)
+        if icon_name.startswith("file:")
+        else icon_set.get(icon_name)
+    )
     if icon is not None:
         fit = ICON_FIT.get(icon_name, 1.0)
         bw, bh = 0.54 * side * fit, (band_y - 0.10 * side) * 0.80 * fit

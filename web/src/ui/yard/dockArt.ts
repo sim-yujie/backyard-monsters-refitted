@@ -41,6 +41,10 @@ export const DOCK_ART = [
   // A friend's yard: Prev and Next (FriendHopButtons), the game's painted arrows on the same disc.
   "friend-prev",
   "friend-next",
+  // The new HUD's right-hand column (owner, 16 Dec 2026): the game's existing tools icon and Shiny coins
+  // on the same disc for now (art-samples/hud-names/make.py), until they are painted.
+  "settings",
+  "shop",
 ] as const;
 export type DockArtName = (typeof DOCK_ART)[number];
 
