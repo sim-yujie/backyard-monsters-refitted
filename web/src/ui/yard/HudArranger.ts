@@ -38,11 +38,11 @@ interface Slot {
 export const PHONE_UPRIGHT = "(max-width: 620px)";
 
 /**
- * A phone on its side, and a small tablet or zoomed page (901 to 1023 px
- * wide), as hud-new.css has it: Workers, Shiny and the Glimmers stand in the
+ * A phone on its side, and 901 to 1119 px wide (a small tablet, a zoomed
+ * page, an iPad on its side), as hud-new.css has it: Workers, Shiny and the Glimmers stand in the
  * top-left box beside the critter, not in the top bar.
  */
-export const PHONE_SIDE = "(min-width: 621px) and (max-height: 500px), (min-width: 901px) and (max-width: 1023.98px)";
+export const PHONE_SIDE = "(min-width: 621px) and (max-height: 500px), (min-width: 901px) and (max-width: 1119.98px)";
 
 /** The readouts that stand beside the critter on a phone on its side ({@link PHONE_SIDE}). */
 const PURSE = ".hud__workers, .hud__resource--shiny, .hud__resource--coins";
