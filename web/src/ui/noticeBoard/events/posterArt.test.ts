@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { el } from "@/ui/dom";
-import { glassArtShape, glassCard, PAINTED_POSTERS, paintedArt, paintedBand, templateArt } from "./posterArt";
+import { CLASSIC_POSTERS, glassArtShape, glassCard, PAINTED_POSTERS, paintedArt, paintedBand, templateArt } from "./posterArt";
 
 /**
  * Event cards on glass (owner, 15 Dec 2026): the picture is the whole card,
@@ -68,10 +68,10 @@ const webpSize = (file: string): [number, number] => {
   return [bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff];
 };
 
-describe("painted posters (round 3, 16 Dec 2026: the owner's picks in both looks)", () => {
-  it("every painted poster has a 720x960 picture in each look", () => {
-    for (const name of [...PAINTED_POSTERS, "krallen-b"]) {
-      for (const look of ["modern", "classic"]) {
+describe("painted posters (16 Dec 2026: the owner's picks, the Modern painting in both looks)", () => {
+  it("every painted poster has a 720x960 picture for each look it has", () => {
+    for (const name of PAINTED_POSTERS) {
+      for (const look of CLASSIC_POSTERS.has(name) ? ["modern", "classic"] : ["modern"]) {
         const file = join(BOARD, `poster-${name}-${look}.webp`);
         expect(existsSync(file), file).toBe(true);
         expect(webpSize(file), file).toEqual([720, 960]);
@@ -79,23 +79,13 @@ describe("painted posters (round 3, 16 Dec 2026: the owner's picks in both looks
     }
   });
 
-  it("each event poster wears its own picture for the look", () => {
+  it("the Codex posters show their Modern painting in both looks", () => {
     for (const name of ["krallen", "monster-madness", "weekend", "rookie"]) {
       expect(paintedArt(name, false)).toMatch(new RegExp(`noticeboard/poster-${name}-modern\\.webp$`));
-      expect(paintedArt(name, true)).toMatch(new RegExp(`noticeboard/poster-${name}-classic\\.webp$`));
+      expect(paintedArt(name, true)).toMatch(new RegExp(`noticeboard/poster-${name}-modern\\.webp$`));
     }
+    expect(paintedArt("frostmaw", true)).toMatch(/noticeboard\/poster-frostmaw-classic\.webp$/);
     expect(paintedArt("christmas", false)).toBeNull();
     expect(paintedArt(null, true)).toBeNull();
-  });
-
-  it("the dev switch shows Krallen's take B until the owner picks", () => {
-    const store = new Map<string, string>([["bymr.krallenPoster", "b"]]);
-    vi.stubGlobal("localStorage", { getItem: (key: string) => store.get(key) ?? null });
-    try {
-      expect(paintedArt("krallen", true)).toMatch(/noticeboard\/poster-krallen-b-classic\.webp$/);
-      expect(paintedArt("weekend", true)).toMatch(/noticeboard\/poster-weekend-classic\.webp$/);
-    } finally {
-      vi.unstubAllGlobals();
-    }
   });
 });

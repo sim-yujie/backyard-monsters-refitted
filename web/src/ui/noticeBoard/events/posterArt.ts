@@ -18,10 +18,17 @@ import { liquidGlass } from "./liquidGlass";
  */
 
 /**
- * The painted posters that exist, by name (`public/noticeboard/poster-<name>-<look>.webp`, both looks).
+ * The painted posters that exist, by name (`public/noticeboard/poster-<name>-modern.webp`, plus
+ * `poster-<name>-classic.webp` for those in {@link CLASSIC_POSTERS}).
  * neon painted `frostmaw`; Codex sol painted the rest (prompts and takes in `art-samples/nb-posters2`).
  */
 export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "frostmaw", "krallen", "monster-madness", "rookie", "weekend"]);
+
+/**
+ * The painted posters with a picture of their own for the Classic look. The rest show their Modern
+ * painting in both looks (owner, 16 Dec 2026: "just use modern version. Its just a poster.").
+ */
+export const CLASSIC_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "frostmaw"]);
 
 /** Which painted poster an event would wear, painted yet or not. */
 export const paintedName = (event: Pick<EventView, "id" | "kind">): string | null => {
@@ -32,26 +39,11 @@ export const paintedName = (event: Pick<EventView, "id" | "kind">): string | nul
   return null;
 };
 
-/**
- * Krallen's poster has two takes until the owner picks one (round 3, 16 Dec 2026): A ("The stalk") is
- * `poster-krallen-<look>.webp`, B ("The raid") `poster-krallen-b-<look>.webp`. Dev builds only,
- * `localStorage["bymr.krallenPoster"] = "b"` shows B. Drop this and the B files once the owner has picked.
- */
-const krallenTake = (): "b" | null => {
-  if (!import.meta.env.DEV) return null;
-  try {
-    return localStorage.getItem("bymr.krallenPoster") === "b" ? "b" : null;
-  } catch {
-    return null;
-  }
-};
-
 /** A painted poster by name for the look (`weekend`, `rookie`, ...), or null while it is not painted yet. */
-export const paintedArt = (name: string | null, classic: boolean): string | null => {
-  if (!name || !PAINTED_POSTERS.has(name)) return null;
-  const file = name === "krallen" && krallenTake() === "b" ? "krallen-b" : name;
-  return boardArt(`poster-${file}-${classic ? "classic" : "modern"}.webp`);
-};
+export const paintedArt = (name: string | null, classic: boolean): string | null =>
+  name && PAINTED_POSTERS.has(name)
+    ? boardArt(`poster-${name}-${classic && CLASSIC_POSTERS.has(name) ? "classic" : "modern"}.webp`)
+    : null;
 
 /** The event's painted poster for the look, or null while it has none. */
 export const paintedPoster = (event: Pick<EventView, "id" | "kind">, classic: boolean): string | null =>
