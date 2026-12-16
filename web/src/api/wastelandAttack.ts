@@ -106,6 +106,11 @@ export const wastelandAttackLoad = (start: WastelandAttackStart): BaseLoadRespon
     ...(start.attackeracademy === undefined ? {} : { attackeracademy: start.attackeracademy }),
     ...(start.attackerranks === undefined ? {} : { attackerranks: start.attackerranks }),
     ...(typeof start.currenttime === "number" ? { currenttime: start.currenttime } : {}),
+    // The Flinger room the server holds every fling to (`requireFlingsInRoom`),
+    // where the attack scene reads it (`AttackSession.flingRoom`). Without it the
+    // page filled 2,250 whatever the Flinger's level, and a level 1-3 Flinger's
+    // attack was refused whole (jhin, 16 Dec 2026).
+    ...(typeof start.flingercapacity === "number" ? { flingroom: start.flingercapacity } : {}),
   }) as BaseLoadResponse;
 
 /** The `wasteland` block of a save's answer, or null. */
