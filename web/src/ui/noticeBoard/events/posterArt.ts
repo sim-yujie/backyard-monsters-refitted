@@ -18,12 +18,10 @@ import { liquidGlass } from "./liquidGlass";
  */
 
 /**
- * The painted posters that exist, by name (`public/noticeboard/poster-<name>-<look>.webp`).
- * The rest (weekend, rookie, monster-madness) are painted outside the repo
- * (the prompts are kept in the owner's archive, not shipped); add a name here
- * when its two files land. neon painted `frostmaw`.
+ * The painted posters that exist, by name (`public/noticeboard/poster-<name>-<look>.webp`, both looks).
+ * neon painted `frostmaw`; Codex sol painted the rest (prompts and takes in `art-samples/nb-posters2`).
  */
-export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "frostmaw"]);
+export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "frostmaw", "krallen", "monster-madness", "rookie", "weekend"]);
 
 /** Which painted poster an event would wear, painted yet or not. */
 export const paintedName = (event: Pick<EventView, "id" | "kind">): string | null => {
@@ -35,23 +33,14 @@ export const paintedName = (event: Pick<EventView, "id" | "kind">): string | nul
 };
 
 /**
- * Concepts of the four unpainted posters (art/nb-posters2, Modern only), for review shots: dev builds
- * only, `localStorage["bymr.posterConcept"]`:
- * - "1".."4": round 1, concept k of each poster (`public/noticeboard/concepts/poster-<name>-m<k>.webp`);
- * - "5", "6": round 2 (likeness redo): Krallen and Weekend take a or b, Monster Madness its one
- *   poster, Rookie Pass the picked concept 4.
- * Drop this once the owner has picked.
+ * Krallen's poster has two takes until the owner picks one (round 3, 16 Dec 2026): A ("The stalk") is
+ * `poster-krallen-<look>.webp`, B ("The raid") `poster-krallen-b-<look>.webp`. Dev builds only,
+ * `localStorage["bymr.krallenPoster"] = "b"` shows B. Drop this and the B files once the owner has picked.
  */
-const CONCEPT_POSTERS: ReadonlySet<string> = new Set(["krallen", "monster-madness", "weekend", "rookie"]);
-const ROUND2: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  "5": { krallen: "r2a", weekend: "r2a", "monster-madness": "r2", rookie: "m4" },
-  "6": { krallen: "r2b", weekend: "r2b", "monster-madness": "r2", rookie: "m4" },
-};
-const posterConcept = (): string | null => {
+const krallenTake = (): "b" | null => {
   if (!import.meta.env.DEV) return null;
   try {
-    const k = localStorage.getItem("bymr.posterConcept");
-    return k && /^[1-6]$/.test(k) ? k : null;
+    return localStorage.getItem("bymr.krallenPoster") === "b" ? "b" : null;
   } catch {
     return null;
   }
@@ -59,9 +48,9 @@ const posterConcept = (): string | null => {
 
 /** A painted poster by name for the look (`weekend`, `rookie`, ...), or null while it is not painted yet. */
 export const paintedArt = (name: string | null, classic: boolean): string | null => {
-  const concept = name && CONCEPT_POSTERS.has(name) ? posterConcept() : null;
-  if (concept && name) return boardArt(`concepts/poster-${name}-${ROUND2[concept]?.[name] ?? `m${concept}`}.webp`);
-  return name && PAINTED_POSTERS.has(name) ? boardArt(`poster-${name}-${classic ? "classic" : "modern"}.webp`) : null;
+  if (!name || !PAINTED_POSTERS.has(name)) return null;
+  const file = name === "krallen" && krallenTake() === "b" ? "krallen-b" : name;
+  return boardArt(`poster-${file}-${classic ? "classic" : "modern"}.webp`);
 };
 
 /** The event's painted poster for the look, or null while it has none. */

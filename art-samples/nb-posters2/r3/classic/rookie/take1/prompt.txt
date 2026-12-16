@@ -1,0 +1,26 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+You are repainting one of our EVENT POSTERS for the game Backyard Monsters Revamped in its CLASSIC look. The game has a global Classic/Modern switch: every picture exists in both looks, and the Classic one must be the SAME picture as the Modern one, only rendered in the 2009 Flash game's style.
+
+Attached:
+- modern-rookie.png (THE PICTURE TO REPAINT): the approved MODERN poster. The road ahead: Bob on a grassy hilltop pointing toward a grand monster base glowing far away across a valley, a winding path of little golden markers between them, a big evening sky.
+- classic-look-ref.png: our two shipped posters (Brukkarg, Frostmaw) in BOTH looks, Modern beside Classic, with close-ups. Do to modern-rookie.png exactly what was done there: same scene, same characters, darker, muted, grittier pre-rendered finish.
+- flash-yard-ref.png: the REAL 2009 Flash yard buildings, for the Classic rendering of any building in the scene.
+- bob-ref.png: BOB, the hero, the game's friendly tutorial guide: a round, pear-shaped LIME-GREEN monster with a pale belly, two small curved cream horns, darker green freckle spots, big round amber-brown eyes, a wide happy mouth with two big buck teeth, a green glove with two buttons on his pointing hand. Keep him exactly on-model (in the Classic look his green turns a little deeper and more olive, as Brukkarg's moss does in classic-look-ref.png).
+
+KEEP EXACTLY (the game crops the poster in fixed places, so the layout must not move):
+- The same composition and camera: every character, building and object at the same place, the same size and the same pose; the hero's face at the same height; the same calm sky at the top and the same calmer, darker bottom.
+- The same characters, on-model: same body plan, number of limbs, colours of each part, markings and expression. Nothing added, nothing removed.
+- The same time of day and mood (a sunny scene stays sunny, only dustier and more muted).
+
+THE CLASSIC LOOK (the 2009 Flash game's look; follow every point):
+1. A late-2000s PRE-RENDERED 3D look (like a 3ds Max render of that era), not clean modern CG: real-looking materials with soft grain and texture everywhere (wood grain, worn and rusty metal, dusty ground, rough stone, mottled skin, small leaf clumps), a little gritty and weathered. Less gloss: small soft highlights only on wet or polished parts.
+2. Palette: natural, muted, dusty and overall DARKER: about 10 points darker and 10 points less saturated than the Modern original (classic-look-ref.png shows exactly this step on our two shipped posters). Skies become deeper and greyer; greens go olive and forest green; whites go cream; glows stay but are less neon. Only one or two accents stay fully saturated.
+3. Light: one soft key light from the upper left; the shaded sides fall into DEEP shadow (the darkest parts near-black), gentle ambient occlusion in creases. Strong 3D form, moody.
+4. No outlines, no cel shading, no flat colour fills, no airbrushed mobile-game gloss, no bloom haze.
+5. Any yard building in the scene looks like the 2009 Flash yard buildings in flash-yard-ref.png (same kind of building, same place, Flash-style rendering).
+
+FORMAT: portrait 3:4 like the original (for example 1152x1536; if your tool can only make 2:3 (1024x1536), keep the top 6% and bottom 6% as simple continuing background so it can be cropped to 3:4). Full-bleed, no border, no frame. ABSOLUTELY NO text, letters, numbers, logos, signatures or watermarks.
+
+Before saving, compare your result with modern-rookie.png side by side: if anything moved, changed size, changed on a character, or text crept in, regenerate once with the fix.
+Save the final PNG as classic-rookie.png in the current working directory.
