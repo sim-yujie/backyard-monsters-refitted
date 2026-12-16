@@ -148,6 +148,12 @@ export const checkChatLayouts = async (page: Page, profile: Profile): Promise<st
     const where = `World chat layout ${layout.toUpperCase()} on ${profile.label} (${profile.width}x${profile.height})`;
     const alone = await page.evaluate(measure, { tolerance: TOLERANCE, minLines: MIN_LINES_PX, withList: false });
     expect.soft(alone.problems, `${where}: ${alone.notes.join("; ")}`).toEqual([]);
+    // A full sheet (a phone on its side) stands over the dock: the yards
+    // list is opened with the chat folded, as a player would.
+    if (await page.locator('.chat-box--open[data-sheet="full"]').isVisible().catch(() => false)) {
+      await close.click();
+      await page.waitForTimeout(300);
+    }
     const capsule = page.locator(".yard-switcher__button").first();
     if (await capsule.isVisible().catch(() => false)) {
       await capsule.click();

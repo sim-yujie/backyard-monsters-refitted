@@ -257,6 +257,15 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
               tally.skipped.push(`${win.id}+chat (${said})`);
               return false;
             }
+            // A phone on its side opens World chat as a full sheet over the
+            // dock (beta 12): there is no window to open beside it.
+            if (await page.locator('.chat-box--open[data-sheet="full"]').isVisible().catch(() => false)) {
+              const why = "World chat is a full sheet on this screen";
+              tally.skipped.push(`${win.id}+chat (${why})`);
+              test.info().annotations.push({ type: "skipped", description: `${win.id}+chat: ${why}` });
+              await closeWorldChat(page);
+              return false;
+            }
             expect
               .soft(await chatLines(page), `World chat lines on ${profile.label}`)
               .toBeGreaterThanOrEqual(CHAT_MIN_LINES);
