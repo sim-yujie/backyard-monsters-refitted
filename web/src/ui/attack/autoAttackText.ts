@@ -1,4 +1,4 @@
-import type { AutoAttackPlanResponse, PlanShortfall, PlanSummary, YardLabel } from "@/api/autoAttack";
+import type { AutoAttackPlanResponse, PlanShortfall, PlanSummary, RepeatAllowance, YardLabel } from "@/api/autoAttack";
 import { ApiError, NetworkError } from "@/api/http";
 import { championName, monsterName } from "@/ui/attack/ArmyPanel";
 import { BOMBS } from "@/game/combat/rules";
@@ -105,6 +105,7 @@ export const overRoomText = (over: { readonly biggest: number; readonly room: nu
  */
 export const repeatRefusal = (answer: AutoAttackPlanResponse, context: "sheet" | "panel" = "sheet"): string | null => {
   if (!answer.plan) return null;
+  if (answer.repeats && answer.repeats.left <= 0) return capReachedText(answer.repeats);
   if (answer.underAttack) return "Someone else is attacking this camp right now.";
   if (answer.outOfRange) return "This camp is out of your Flingers' range.";
   if (answer.overRoom) return overRoomText(answer.overRoom);
@@ -113,6 +114,38 @@ export const repeatRefusal = (answer: AutoAttackPlanResponse, context: "sheet" |
   if ((answer.shielded?.length ?? 0) > 0) return SHIELDED_REPEAT_TEXT;
   return null;
 };
+
+/* ── Repeat attack's cap (owner, beta 12): 100 in any rolling 24 hours ─── */
+
+/** The meter's label in the camp window. */
+export const REPEATS_LEFT_LABEL = "Repeats left";
+
+/**
+ * A wait in hours and minutes, rounded up to the minute so it never reads 0:
+ * "2h 10m", "3h", "45m", "1m".
+ */
+export const waitText = (seconds: number): string => {
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m}m`;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+};
+
+/** "73 / 100" */
+export const repeatsCountText = (repeats: RepeatAllowance): string => `${repeats.left} / ${repeats.cap}`;
+
+/** The meter's small line: "Next one back in 2h 10m"; null when none is used (100 / 100). */
+export const nextRepeatBackText = (repeats: RepeatAllowance, nowSeconds: number): string | null =>
+  repeats.nextBackAt === null || repeats.left >= repeats.cap ? null : `Next one back in ${waitText(repeats.nextBackAt - nowSeconds)}`;
+
+/** The greyed button at 0 left: "Next Repeat in 2h 10m". */
+export const nextRepeatButtonText = (repeats: RepeatAllowance, nowSeconds: number): string =>
+  repeats.nextBackAt === null ? "No Repeats left" : `Next Repeat in ${waitText(repeats.nextBackAt - nowSeconds)}`;
+
+/** Why Repeat attack is greyed at 0 left; the time is on the button and the meter. */
+export const capReachedText = (repeats: Pick<RepeatAllowance, "cap">): string =>
+  `All ${repeats.cap} Repeats used in the last 24 hours. Attack by hand meanwhile.`;
 
 /**
  * The refusal when only the player's shielded outposts could fling the army
@@ -210,6 +243,12 @@ export const autoAttackErrorText = (caught: unknown): { message: string; missing
     const missing = Array.isArray(data?.missing) ? (data.missing as PlanShortfall[]) : [];
     if (caught.status === 429) return { message: "That is ten auto-attacks this minute. Wait a moment.", missing };
     if (data?.reason === "missing") return { message: missingHeadline(missing), missing };
+    if (data?.reason === "capReached") {
+      const repeats = (data as { repeats?: RepeatAllowance }).repeats;
+      const cap = repeats?.cap ?? 100;
+      const back = repeats?.nextBackAt ? ` Next one back in ${waitText(repeats.nextBackAt - Date.now() / 1000)}.` : "";
+      return { message: `All ${cap} Repeats used in the last 24 hours.${back}`, missing };
+    }
     return { message: caught.message || "The auto-attack was refused.", missing };
   }
   if (caught instanceof NetworkError || !(caught instanceof Error)) {

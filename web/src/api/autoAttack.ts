@@ -114,6 +114,21 @@ export interface AutoAttackPlanResponse extends ApiEnvelope {
    * hand to record a new one. Null or absent when it fits.
    */
   readonly overRoom?: { readonly biggest: number; readonly room: number } | null;
+  /**
+   * The player's Repeat attacks left in the rolling 24 hours (beta 12, server
+   * `repeatCap.ts`); absent from an older server. At 0 a Repeat is refused.
+   */
+  readonly repeats?: RepeatAllowance;
+}
+
+/** Repeat attack's cap (owner, beta 12): 100 in any rolling 24 hours, each back 24 hours after it was used. */
+export interface RepeatAllowance {
+  /** Repeat attacks the player may still start now. */
+  readonly left: number;
+  /** The cap (100). */
+  readonly cap: number;
+  /** Unix seconds when the next one comes back; null when none is used. */
+  readonly nextBackAt: number | null;
 }
 
 export interface ResourceAmounts {
@@ -146,6 +161,8 @@ export interface AutoAttackResponse extends ApiEnvelope {
   readonly yards?: Readonly<Record<string, YardLabel>>;
   /** The putty fee burned before the attack started. */
   readonly fee?: number;
+  /** The Repeat attacks left after this one (beta 12); absent from an older server. */
+  readonly repeats?: RepeatAllowance;
 }
 
 /** The last auto-attack's battle, for Watch. */

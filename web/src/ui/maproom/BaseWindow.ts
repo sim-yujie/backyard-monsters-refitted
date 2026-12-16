@@ -226,6 +226,8 @@ export class BaseWindow {
     // The camp's damage first, on its own (neon r1: under "Repeat plan" it read as the plan's damage).
     side.append(this.bar, this.barCaption, sideHead, this.planFrom, this.sideBody, this.sideNote);
     for (const extra of parts.extras) this.sideNote.append(extra.detail);
+    // Repeats left (owner, beta 12, spot A): last in the plan's column, right above the Repeat attack button.
+    if (this.repeat) side.append(this.repeat.meter);
 
     const columns = make("div", "yard-card__columns base-window__columns");
     columns.append(about, side);
@@ -462,6 +464,7 @@ export class BaseWindow {
     this.bar.classList.remove("base-window__bar--good", "base-window__bar--hurt", "base-window__bar--low", "base-window__bar--empty");
     this.sideNote.hidden = true;
     for (const extra of this.panel.parts.extras) extra.detail.classList.add("base-window__detail-hidden");
+    this.repeat?.meter.classList.add("base-window__detail-hidden");
 
     if (kind === "camp" && payload && !isWaterCell(payload) && !isFogCell(payload)) this.campSide(payload.dm, payload.bid);
     else if (kind === "destroyed" && payload && !isWaterCell(payload) && !isFogCell(payload)) this.takeoverSide(payload.dm);
@@ -531,6 +534,9 @@ export class BaseWindow {
       this.sideTag.append(pill);
     }
     this.sideBody.append(this.armyGrid(plan, answer.missing));
+    this.repeat?.meter.classList.remove("base-window__detail-hidden");
+    // At the cap the meter and the greyed plate say it all (0 / 100, when the next is back).
+    if (this.repeat?.capped) return;
     if (this.repeat && this.repeat.button.disabled) {
       // Anything in the way (monsters, housing, putty, range, someone attacking): its own words under the army.
       this.sideNote.hidden = false;
