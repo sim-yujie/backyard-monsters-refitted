@@ -927,7 +927,8 @@
 /* ── iPad and PC (all three directions) ────────────────────────────── */
 
 @media (min-width: 621px) and (min-height: 501px) {
-  /* Folded: beside Friends in the bottom row, up to Collect all. */
+  /* Folded: beside Friends in the bottom row, up to Collect all (then More
+     and Build: Monsters left the dock, 15 Dec 2026). */
   :root section.chat-box.chat-box--ticker {
     top: auto;
     right: auto;
@@ -937,7 +938,7 @@
       420px,
       calc(
         100% - 2 * var(--dock-edge) - 2 * var(--dock-disc) - 2 * var(--dock-gap) -
-          (2 * var(--dock-disc-big) + 4 * var(--dock-gap) + 2 * var(--dock-disc) + 2 * var(--dock-collect-ring))
+          (2 * var(--dock-disc-big) + 3 * var(--dock-gap) + var(--dock-disc) + 2 * var(--dock-collect-ring))
       )
     );
     --tk-ticker-height: 56px;
@@ -1357,7 +1358,7 @@
     left: calc(var(--dock-edge) + 2 * var(--dock-disc) + 2 * var(--dock-gap) + env(safe-area-inset-left, 0px));
     width: calc(
       100% - 2 * var(--dock-edge) - 2 * var(--dock-disc) - 3 * var(--dock-gap) -
-        (2 * var(--dock-disc-big) + 3 * var(--dock-gap) + 2 * var(--dock-disc) + 2 * var(--dock-collect-ring))
+        (2 * var(--dock-disc-big) + 2 * var(--dock-gap) + var(--dock-disc) + 2 * var(--dock-collect-ring))
     );
     --tk-ticker-height: 46px;
   }
