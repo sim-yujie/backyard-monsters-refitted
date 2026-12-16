@@ -88,9 +88,9 @@ describe("the helper's thank-you (patch 11.10)", () => {
   const OWED = help("uwupeasant", "319", 34, 1_200);
   const OWED2 = help("Kuro", "303", 27, 1_100);
 
-  it("the player's own helps not thanked yet, on any map while the run is on", () => {
+  it("the player's own helps not thanked yet, on the own map while the run is on", () => {
     expect(newThanks(state({ thanks: [OWED, OWED2] }))).toEqual([OWED, OWED2]);
-    expect(newThanks(state({ thanks: [OWED], owner: { userid: 7, username: "uwupeasant" } }))).toEqual([OWED]);
+    expect(newThanks(state({ thanks: [OWED], owner: { userid: 7, username: "uwupeasant" } }))).toEqual([]);
     expect(newThanks(state({ thanks: [OWED], on: false }))).toEqual([]);
     expect(newThanks(state())).toEqual([]);
   });

@@ -701,7 +701,7 @@ export const WINDOWS: readonly WindowCase[] = [
     open: (page) => openWastelandRoom(page, "classic", true),
   },
   {
-    // The helper's thank-you note (patch 11.10): the same note, once, over whichever map the helper opens.
+    // The helper's thank-you note (patch 11.10): the same note, once, over the helper's own map.
     id: "wasteland-thanks-note",
     label: "Frozen Wasteland helper thank-you note",
     panel: ".wl-helped-note--thanks",
