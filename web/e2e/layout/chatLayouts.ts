@@ -78,7 +78,8 @@ const measure = ({ tolerance, minLines, withList }: { tolerance: number; minLine
   if (offScreen(c)) problems.push(`the open chat runs off the screen (${fmt(c)})`);
   for (const [name, part] of parts) {
     if (!shown(part)) {
-      if (name !== "room tabs") problems.push(`the chat's ${name} does not show`);
+      // The sign steps aside where the tabs need its row (a short upright phone, a phone typing on its side).
+      if (name !== "room tabs" && name !== "sign") problems.push(`the chat's ${name} does not show`);
       continue;
     }
     const b = part.getBoundingClientRect();
