@@ -848,6 +848,31 @@
   display: none;
 }
 
+/* A building in hand: its placing bar has the bottom of the screen and the
+   dock's buttons step aside (yard-hud.css); so does the folded ticker, which
+   would take the press meant for Build here (tutorial walk, beta 12). */
+:root .overlay__layer:has(> .build-placing) > section.chat-box.chat-box--ticker:not(.chat-box--open) {
+  display: none;
+}
+
+/* A phone: a sheet along the bottom (a building's panel, the Monsters screen,
+   the Build window) has the dock's place, and the ticker's over it. */
+@media (max-width: 620px), (max-height: 500px) {
+  :root .overlay__layer:has(> .map-dock--right > *) > section.chat-box.chat-box--ticker:not(.chat-box--open),
+  :root .overlay__layer:has(> .monsters-screen:not([hidden])) > section.chat-box.chat-box--ticker,
+  :root .overlay__layer:has(> .build-menu:not([hidden])) > section.chat-box.chat-box--ticker {
+    display: none;
+  }
+}
+
+/* C on a computer: a building's panel docks on the right, where the open
+   chat stands; the chat waits behind it until the panel shuts. */
+@media (min-width: 621px) and (min-height: 501px) {
+  :root[data-chat-layout="c"] .overlay__layer:has(> .map-dock--right > *) > section.chat-box.chat-box--ticker.chat-box--open {
+    display: none;
+  }
+}
+
 /* ── Where it sits ─────────────────────────────────────────────────── */
 
 /* The dock's measures (dock-art.css) the chat keeps clear of, from the
