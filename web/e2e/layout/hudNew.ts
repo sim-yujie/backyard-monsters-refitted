@@ -1,11 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { waitForYard } from "./game";
 import type { Profile } from "./profiles";
 
 /**
- * The new HUD arrangement (owner's grilling, 16 Dec 2026), behind `?hud=new`
- * while the owner reviews it (web/src/ui/hudLayout.ts). The yard is opened
- * again with the switch on, and on every screen:
+ * The new HUD arrangement (owner's grilling, 16 Dec 2026), the yard's default
+ * (web/src/ui/hudLayout.ts). On every screen:
  *
  * - every piece of the HUD (the profile chip, the readouts, the shield and
  *   boosts, the row under the chip, the right-hand column, the bottom-right
@@ -22,7 +20,13 @@ import type { Profile } from "./profiles";
  *   screen, or as near it as clears that box (owner, 16 Dec 2026);
  * - the open chat shows its Chat and My yards tabs, uncovered; My yards shows
  *   the yards list with at least one yard, inside the chat, and the yard
- *   switcher's capsule opens the chat on that tab.
+ *   switcher's capsule opens the chat on that tab;
+ * - every readout shows whole (owner, 16 Dec 2026: a phone on its side cut
+ *   Shiny to "90" and hid the Glimmers): on the screen, inside its bar, its
+ *   figure not cut; on a phone on its side Workers, Shiny and the Glimmers
+ *   stand inside the top-left box and the four resources beside it;
+ * - the four resources make one row or an even two by two (owner, 16 Dec
+ *   2026: an upright iPad left Goo alone on a line of its own).
  *
  * The More fan is checked again by the caller (fan.ts) in this arrangement.
  */
@@ -53,7 +57,7 @@ const measureHud = ({ tolerance, minTap, touch }: { tolerance: number; minTap: n
   const problems: string[] = [];
 
   if (document.documentElement.getAttribute("data-hud") !== "new") {
-    return { problems: ["the yard did not wear the new HUD (?hud=new)"], notes: [] };
+    return { problems: ["the yard did not wear the new HUD"], notes: [] };
   }
   const hud = document.querySelector<HTMLElement>(".hud--corner");
   const bar = hud?.querySelector<HTMLElement>(".hud__bar");
@@ -141,6 +145,14 @@ const measureHud = ({ tolerance, minTap, touch }: { tolerance: number; minTap: n
         problems.push(`the profile chip ${fmt(chip)} sticks out of the top-left box ${fmt(frame)}`);
       const b = bar.getBoundingClientRect();
       if (overlap(frame, b)) problems.push(`the top bar ${fmt(b)} overlaps the top-left box ${fmt(frame)}`);
+      // A phone on its side: the bar has no box; the three in the box, the four beside it.
+      for (const readout of hud.querySelectorAll(".hud__resource, .hud__workers")) {
+        if (!shown(readout)) continue;
+        const r = readout.getBoundingClientRect();
+        const inside = r.left >= frame.left - tolerance && r.right <= frame.right + tolerance && r.bottom <= frame.bottom + tolerance;
+        if (!inside && overlap(frame, r))
+          problems.push(`the readout .${[...readout.classList].find((c) => c.includes("--")) ?? readout.classList[0]} ${fmt(r)} is half in the top-left box ${fmt(frame)}`);
+      }
       // The readouts in the middle of the screen, unless that would put them on the box.
       const centred = Math.abs((b.left + b.right) / 2 - vw / 2) <= tolerance;
       if (!centred && b.left > frame.right + 24)
@@ -151,6 +163,31 @@ const measureHud = ({ tolerance, minTap, touch }: { tolerance: number; minTap: n
   flush("corner: build", document.querySelector(".hud-new__corner > .yard-dock__button--build"), ["right", "bottom"]);
   flush("corner: map", document.querySelector(".hud-new__corner > .yard-dock__button--map"), phone ? ["left", "bottom"] : ["bottom"]);
   flush("the folded chat", document.querySelector(".chat-box--ticker:not(.chat-box--open)"), phone ? ["left", "right"] : ["left", "bottom"]);
+
+  // Every readout whole: on the screen, inside its list where the list has a box, its figure not cut.
+  const list = bar.querySelector<HTMLElement>(".hud__resources");
+  const listBox = list && list.getClientRects().length > 0 ? list.getBoundingClientRect() : null;
+  for (const readout of hud.querySelectorAll<HTMLElement>(".hud__resource, .hud__workers")) {
+    if (!shown(readout)) continue;
+    const name = `the readout .${[...readout.classList].find((c) => c.includes("--")) ?? readout.classList[0]}`;
+    const r = readout.getBoundingClientRect();
+    if (r.left < -tolerance || r.right > vw + tolerance) problems.push(`${name} runs off the screen (${fmt(r)})`);
+    if (listBox && list!.contains(readout) && (r.left < listBox.left - tolerance || r.right > listBox.right + tolerance))
+      problems.push(`${name} ${fmt(r)} is cut off by its bar ${fmt(listBox)}`);
+    const value = readout.querySelector<HTMLElement>(".hud__resource-value");
+    if (value && shown(value) && value.scrollWidth > value.clientWidth + 1) problems.push(`${name}'s figure is cut ("${value.textContent}")`);
+  }
+  // The four resources: one row, or an even two by two.
+  const four = [1, 2, 3, 4].map((n) => hud.querySelector(`.hud__resource--r${n}`)).filter(shown).map((e) => e.getBoundingClientRect());
+  if (four.length === 4) {
+    const same = (a: number, b: number): boolean => Math.abs(a - b) <= tolerance;
+    const row = four.every((r) => same(r.top, four[0]!.top));
+    const [a, b, c, d] = four as [DOMRect, DOMRect, DOMRect, DOMRect];
+    const square =
+      same(a.top, b.top) && same(c.top, d.top) && same(a.left, c.left) && same(b.left, d.left) &&
+      same(a.width, c.width) && same(b.width, d.width) && c.top > a.bottom - tolerance;
+    if (!row && !square) problems.push(`the four resources are neither one row nor an even two by two (${four.map(fmt).join("; ")})`);
+  }
 
   const column = document.querySelector<HTMLElement>(".hud-new__column");
   const top =Math.max(bar.getBoundingClientRect().bottom, hud.querySelector(".account-menu__button")?.getBoundingClientRect().bottom ?? 0);
@@ -212,12 +249,6 @@ const report = async (page: Page, profile: Profile, what: string, result: Report
     if (body) await test.info().attach(`${profile.id}-hud-new-${what}.png`, { body, contentType: "image/png" });
   }
   expect.soft(result.problems, `New HUD ${what} on ${profile.label} (${profile.width}x${profile.height})`).toEqual([]);
-};
-
-/** Opens the yard again with `?hud=new` (remembered by the page; the steps after it run in it). */
-export const openNewHud = async (page: Page): Promise<void> => {
-  await page.goto("/?hud=new");
-  await waitForYard(page);
 };
 
 /** The arrangement, then the chat drawer on each tab and from the switcher's capsule. */

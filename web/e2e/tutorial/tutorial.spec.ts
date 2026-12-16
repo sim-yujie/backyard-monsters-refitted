@@ -20,8 +20,6 @@ test("a new player finishes the whole tutorial", async ({ context, page }, testI
   const project = testInfo.project;
   const touch = project.use.hasTouch === true;
   const look = (project.metadata as { look?: string } | undefined)?.look ?? "modern";
-  // The new HUD arrangement behind ?hud=new (owner, 16 Dec 2026), on its own projects.
-  const hud = (project.metadata as { hud?: string } | undefined)?.hud ?? "old";
 
   const account = await signUp(project.name.slice(0, 12));
   const session = await signIn(account.email);
@@ -49,7 +47,7 @@ test("a new player finishes the whole tutorial", async ({ context, page }, testI
       }
     }).observe(document.documentElement, { childList: true, subtree: true });
   });
-  await page.goto(hud === "new" ? "/?hud=new" : "/");
+  await page.goto("/");
   // The new yard is up and Bob has said hello (the guide layer names its step).
   await expect(page.locator(".overlay__layer--guide[data-guide-step]")).toBeAttached({
     timeout: settings.bootTimeout,
@@ -59,7 +57,7 @@ test("a new player finishes the whole tutorial", async ({ context, page }, testI
   // A step that took many taps worked, but not smoothly: said in the log, not failed (the fight aside).
   const fiddly = result.steps.filter((one) => one.taps > 8 && one.step !== "attack" && one.step !== "raid");
   if (fiddly.length) console.log(`[${project.name}] WARNING many taps: ${fiddly.map((one) => `${one.step} ${one.taps}`).join(", ")}`);
-  console.log(`[${project.name}] tutorial done in ${result.seconds} s (${look} look, ${hud} HUD): ${table}`);
+  console.log(`[${project.name}] tutorial done in ${result.seconds} s (${look} look): ${table}`);
   if (result.pageErrors.length) console.log(`[${project.name}] page errors: ${result.pageErrors.join(" | ")}`);
   await testInfo.attach("steps", { body: table, contentType: "text/plain" });
   // The milestones were all seen (a step that vanished would be a skipped or broken one).

@@ -821,15 +821,15 @@ export class Hud {
    * Opens Settings at `place` (its tab, scroll and changed row), as it was when
    * its own reload fired (`app/settingsReopen.ts`); false without the account menu.
    */
-  /** Opens Settings, as the account menu's Settings does (the new HUD's own Settings button). */
-  openSettings(): void {
-    this.accountMenu?.openSettings();
-  }
-
   reopenSettings(place: SettingsPlace): boolean {
     if (!this.accountMenu) return false;
     this.accountMenu.openSettings(place);
     return true;
+  }
+
+  /** Opens Settings, as the account menu's Settings does (the new HUD's own Settings button). */
+  openSettings(): void {
+    this.accountMenu?.openSettings();
   }
 
   destroy(): void {

@@ -13,7 +13,7 @@ import {
 import { checkAttackDock, openAttack } from "./attackDock";
 import { checkChatLayouts } from "./chatLayouts";
 import { checkFan, checkFanPresses } from "./fan";
-import { checkHudNew, openNewHud } from "./hudNew";
+import { checkHudNew } from "./hudNew";
 import { checkOutpostBonus, checkOutpostBonusBesidePanel } from "./outpostBonus";
 import { checkLongAlerts, checkTodayBoard } from "./todayBoard";
 import { checkTopBar } from "./topBar";
@@ -434,10 +434,9 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
           return null;
         });
 
-        // The new HUD arrangement behind ?hud=new (owner's grilling, 16 Dec 2026;
-        // hudNew.ts): the yard opened again with it on, the arrangement and the
-        // chat drawer's tabs, then More's fan in it. The attack steps after it
-        // run in it too (an attack has its own HUD either way).
+        // The new HUD arrangement, the default (owner's grilling, 16 Dec 2026;
+        // hudNew.ts): every step above ran in it; here its pieces, every
+        // readout whole, and the chat drawer's tabs.
         const hudNew: WindowCase = {
           id: "hud-new",
           label: "New HUD arrangement",
@@ -446,12 +445,7 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
           tabs: false,
           open: async () => true,
         };
-        await windowStep(page, profile, hudNew, hudNew.id, tally, async () => {
-          await openNewHud(page);
-          return checkHudNew(page, profile);
-        });
-        const hudNewFan: WindowCase = { ...fan, id: "hud-new-more-fan", label: "More's fan in the new HUD" };
-        await windowStep(page, profile, hudNewFan, hudNewFan.id, tally, () => checkFan(page, profile));
+        await windowStep(page, profile, hudNew, hudNew.id, tally, () => checkHudNew(page, profile));
 
         // Very last: the attack screen's dock (owner, 18 Nov 2026), on a real
         // attack on a wild monster tribe. It leaves the yard, so nothing follows.

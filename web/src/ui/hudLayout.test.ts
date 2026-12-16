@@ -9,7 +9,7 @@ import {
   pickHudNew,
 } from "./hudLayout";
 
-/** The new HUD's dev switch (owner's grilling, 16 Dec 2026): `?hud=new` while the owner reviews it. */
+/** The new HUD, the default (owner, 16 Dec 2026); `?hud=old` shows the one before it for comparison. */
 
 const memory = (): Storage => {
   const values = new Map<string, string>();
@@ -26,29 +26,30 @@ const memory = (): Storage => {
 };
 
 describe("the new HUD's switch", () => {
-  it("is today's HUD by default", () => {
-    expect(HUD_NEW_DEFAULT).toBe(false);
-    expect(pickHudNew(null, null)).toBe(false);
-    expect(hudNewOn("", memory())).toBe(false);
+  it("is the new HUD by default", () => {
+    expect(HUD_NEW_DEFAULT).toBe(true);
+    expect(pickHudNew(null, null)).toBe(true);
+    expect(hudNewOn("", memory())).toBe(true);
   });
 
   it("follows ?hud=new and ?hud=old, the page's word over the saved one", () => {
     expect(pickHudNew("new", "old")).toBe(true);
     expect(pickHudNew("old", "new")).toBe(false);
     expect(pickHudNew(null, "new")).toBe(true);
-    expect(pickHudNew("nonsense", null)).toBe(false);
+    expect(pickHudNew("nonsense", null)).toBe(true);
+    expect(pickHudNew(null, "old")).toBe(false);
   });
 
-  it("remembers ?hud=new on this browser until ?hud=old or ?hud=auto", () => {
+  it("remembers ?hud=old on this browser until ?hud=new or ?hud=auto", () => {
     const store = memory();
-    expect(hudNewOn("?hud=new", store)).toBe(true);
-    expect(store.getItem(HUD_KEY)).toBe("new");
-    expect(hudNewOn("", store)).toBe(true);
-    expect(hudNewOn("?hud=auto", store)).toBe(false);
-    expect(store.getItem(HUD_KEY)).toBeNull();
-    hudNewOn("?hud=new", store);
     expect(hudNewOn("?hud=old", store)).toBe(false);
+    expect(store.getItem(HUD_KEY)).toBe("old");
     expect(hudNewOn("", store)).toBe(false);
+    expect(hudNewOn("?hud=auto", store)).toBe(true);
+    expect(store.getItem(HUD_KEY)).toBeNull();
+    hudNewOn("?hud=old", store);
+    expect(hudNewOn("?hud=new", store)).toBe(true);
+    expect(hudNewOn("", store)).toBe(true);
   });
 
   it("marks <html> while an own yard wears it, and the undo takes the mark off", () => {

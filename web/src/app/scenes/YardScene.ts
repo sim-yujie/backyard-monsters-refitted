@@ -576,7 +576,7 @@ export class YardScene implements Scene {
    * the yard switcher on the own yard; Layout, Map, Home and Attack on a visit.
    */
   private dock: YardDock | null = null;
-  /** The new HUD's arrangement (`?hud=new`, owner 16 Dec 2026): the own yards only. */
+  /** The new HUD's arrangement (owner 16 Dec 2026; `?hud=old` for the one before): the own yards only. */
   private hudArranger: HudArranger | null = null;
   private unmarkHud: (() => void) | null = null;
   /** The friends bar (#371): own yard only; null on a visit. */
@@ -788,9 +788,9 @@ export class YardScene implements Scene {
      * doors as round buttons along the bottom (`YardDock`). Map is the way to
      * the world; on a visit, Home is the way back.
      */
-    // The new HUD arrangement (owner's grilling, 16 Dec 2026), behind `?hud=new`
-    // while the owner reviews it: the player's own yards only (home, outposts,
-    // the Inferno); a visit, the tribe editor and the Wasteland keep today's.
+    // The new HUD arrangement (owner's grilling, 16 Dec 2026), the default
+    // (`?hud=old` shows the one before): the player's own yards only (home,
+    // outposts, the Inferno); a visit, the tribe editor and the Wasteland keep the old.
     const hudNew = hudNewOn() && !this.target && !this.tribe;
     this.unmarkHud?.();
     this.unmarkHud = markHudNew(hudNew);

@@ -103,19 +103,6 @@ export default defineConfig({
       use: { ...screen(iphone, 390, 844), browserName: "webkit" },
       metadata: { look: "classic" },
     },
-    // The new HUD arrangement behind ?hud=new (owner's grilling, 16 Dec 2026): Bob's
-    // pointer follows the buttons to their new places (data-tut).
-    { name: "phone-upright-hudnew", use: { ...screen(iphone, 390, 844), browserName: "webkit" }, metadata: { hud: "new" } },
-    { name: "phone-side-hudnew", use: { ...screen(iphone, 844, 390), browserName: "webkit" }, metadata: { hud: "new" } },
-    {
-      name: "desktop-hudnew",
-      use: {
-        ...screen(chrome, 1366, 768),
-        browserName: "chromium",
-        launchOptions: { args: ["--mute-audio"] },
-      },
-      metadata: { hud: "new" },
-    },
   ],
   webServer: [
     {

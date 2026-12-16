@@ -1,9 +1,11 @@
 /**
- * The own yard's new HUD arrangement (owner's grilling, 16 Dec 2026), behind a
- * dev switch while the owner reviews it: `?hud=new` turns it on for this
- * browser and remembers it, `?hud=old` (or `?hud=auto`) goes back to today's
- * HUD. Nothing else changes with it: the game's own skin, Modern and Classic,
- * and every button's own rules for when it shows.
+ * The own yard's new HUD arrangement (owner's grilling, 16 Dec 2026), the
+ * default since the owner approved it (16 Dec 2026: "merge all of it with the
+ * new HUD as the default"). `?hud=old` still shows the HUD before it, for
+ * comparison, and remembers that on this browser until `?hud=new` or
+ * `?hud=auto`; it costs nothing, as a visit, the tribe editor and the
+ * Wasteland wear that HUD anyway. Nothing else changes with it: the game's
+ * own skin, Modern and Classic, and every button's own rules for when it shows.
  *
  * Only the player's own yards wear it (the home yard, outposts and the
  * Inferno yard, one shared HUD): the yard scene marks `<html>` with
@@ -15,8 +17,8 @@
 /** Where this browser keeps a tester's `?hud=` choice. */
 export const HUD_KEY = "bymr.hud";
 
-/** The default while the owner reviews: today's HUD. */
-export const HUD_NEW_DEFAULT = false;
+/** The default: the new HUD (owner, 16 Dec 2026). */
+export const HUD_NEW_DEFAULT = true;
 
 const storage = (): Storage | null => {
   try {
