@@ -191,7 +191,7 @@ export const globalRuleText = (hasCountryRoom: boolean): string =>
 
 /** Ticker Dock: Global's line, short enough for a phone's row (astra, 16 Dec 2026). */
 export const tickerRuleText = (hasCountryRoom: boolean): string =>
-  hasCountryRoom ? "Global: English. Your own language: your country tab." : "Global: English.";
+  hasCountryRoom ? "Global: English · your language: flag tab" : "Global: English";
 
 /** What the chat filter puts where it cut a link (`services/chat/chatFilter.ts` `LINK_REMOVED`). */
 export const LINK_REMOVED = "[link removed]";
@@ -269,6 +269,10 @@ export class ChatBox {
   private drag: { readonly id: number; readonly y: number; readonly height: number; moved: boolean; readonly from: "head" | "tab" } | null = null;
   /** The press that ended a drag of the ticker: its click must not open the chat again. */
   private dragged = false;
+  /** Whether the lines were last scrolled to the newest. */
+  private atEnd = true;
+  /** Keeps the newest line in sight as the lines' box changes height. */
+  private resizeWatch: ResizeObserver | null = null;
   /** Stops following the phone's on-screen keyboard (visualViewport). */
   private stopKeyboard: (() => void) | null = null;
   /** Ticker Dock: the newest line's time when the chat was last open (or first heard); null before any. */
@@ -385,6 +389,17 @@ export class ChatBox {
     this.lines.className = "chat-box__lines";
     this.lines.setAttribute("aria-live", "polite");
     this.lines.addEventListener("click", (event) => this.onLinesClick(event));
+    // Read to the newest line, the newest line stays in sight when the lines
+    // get shorter (the keyboard coming up, a sheet pulled down: astra, round 3).
+    this.lines.addEventListener("scroll", () => {
+      this.atEnd = this.lines.scrollHeight - this.lines.scrollTop - this.lines.clientHeight < 24;
+    }, { passive: true });
+    if (typeof ResizeObserver === "function") {
+      this.resizeWatch = new ResizeObserver(() => {
+        if (this.open && this.atEnd) this.scrollToEnd();
+      });
+      this.resizeWatch.observe(this.lines);
+    }
 
     this.status = document.createElement("div");
     this.status.className = "chat-box__status";
@@ -486,6 +501,7 @@ export class ChatBox {
 
   destroy(): void {
     this.followKeyboard(false);
+    this.resizeWatch?.disconnect();
     this.unsubscribe();
     this.element.remove();
   }

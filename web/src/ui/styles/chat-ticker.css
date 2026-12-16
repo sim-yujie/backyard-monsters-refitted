@@ -1187,16 +1187,26 @@
     transform: translate(-50%, -50%);
   }
 
+  /* On the plate, a chevron that says which way a tap takes the sheet: up
+     from half, down from full (astra round 3: a bare bar did not say a tap
+     works). */
   :root section.chat-box.chat-box--ticker .chat-box__grip::after {
     content: "";
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 36px;
-    height: 5px;
-    border-radius: 3px;
-    background: #e8eef4;
-    transform: translate(-50%, -50%);
+    width: 9px;
+    height: 9px;
+    margin: 2px 0 0 -5px;
+    border-top: 3px solid #e8eef4;
+    border-left: 3px solid #e8eef4;
+    border-top-left-radius: 2px;
+    transform: translateY(-50%) rotate(45deg);
+  }
+
+  :root section.chat-box.chat-box--ticker.chat-box--open[data-sheet="full"] .chat-box__grip::after {
+    margin-top: -3px;
+    transform: translateY(-50%) rotate(225deg);
   }
 
   :root[data-skin="flash"] section.chat-box.chat-box--ticker .chat-box__grip::before {
@@ -1205,7 +1215,7 @@
   }
 
   :root[data-skin="flash"] section.chat-box.chat-box--ticker .chat-box__grip::after {
-    background: #fff1d0;
+    border-color: #fff1d0;
   }
 
   /* A finger's composer: 48 px, words at 16 px (no zoom), Send as tall. */
