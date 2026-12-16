@@ -72,7 +72,29 @@ const upsert = mock(async () => {});
 const mint = mock(async () => {});
 const removeRow = mock((_row: unknown) => {});
 
+/** Repeat attack's starts (`repeatCap.ts`, beta 12), as `bym.repeat_start` holds them. */
+let repeatStarts: { id: number; userid: number; at: number }[] = [];
+let repeatStartId = 0;
+/** The few statements `repeatCap.ts` runs, over {@link repeatStarts}; other SQL reads nothing. */
+const execute = async (sql: string, params: unknown[] = []): Promise<unknown[]> => {
+  const [a, b] = params.map(Number);
+  // Anything else (an alliance's bonuses, say) finds nothing, as it did before this stand-in had `execute`.
+  if (!sql.includes("repeat_start")) return [];
+  if (sql.trimStart().startsWith("SELECT")) {
+    return repeatStarts.filter((row) => row.userid === a && row.at > b).sort((x, y) => x.at - y.at).map((row) => ({ at: String(row.at) }));
+  }
+  if (sql.trimStart().startsWith("INSERT")) {
+    repeatStartId += 1;
+    repeatStarts.push({ id: repeatStartId, userid: a, at: b });
+    return [{ id: String(repeatStartId) }];
+  }
+  if (sql.includes("WHERE id = ?")) repeatStarts = repeatStarts.filter((row) => row.id !== a);
+  else repeatStarts = repeatStarts.filter((row) => !(row.userid === a && row.at <= b));
+  return [];
+};
+
 const reset = () => {
+  repeatStarts = [];
   store.clear();
   sets.clear();
   flush.mockClear();
@@ -145,6 +167,7 @@ mock.module("../../../server.js", () => ({
       find: async (_entity: unknown, where: { baseid?: { $in?: string[] } }) =>
         outpostRows.filter((row) => where?.baseid?.$in?.includes(row.baseid)),
       populate: async () => {},
+      execute,
       persist: () => {},
       remove: removeRow,
       upsert,
@@ -1211,6 +1234,83 @@ describe("Repeat attack's putty fee (owner, 20 Nov 2026)", () => {
     expect(userSave.resources.r3).toBe(5_000_000);
     expect(flush).toHaveBeenCalled();
     expect(store.has(attackCheckpointKey(BASESAVEID))).toBe(false);
+  });
+});
+
+describe("Repeat attack's cap: 100 in a rolling 24 hours (owner, desk repeat-cap2, beta 12)", () => {
+  const DAY = 24 * 60 * 60;
+  /** `count` starts by the attacker, the oldest `oldest` seconds ago, the rest a minute apart after it. */
+  const startsAgo = (count: number, oldest: number) => {
+    const t = now();
+    for (let i = 0; i < count; i += 1) repeatStarts.push({ id: 10_000 + i, userid: ATTACKER, at: t - oldest + i * 60 });
+  };
+
+  test("the plan answer carries the Repeats left and when the next one comes back", async () => {
+    expect((await autoAttackPlanFor(user() as never, CAMP)).repeats).toEqual({ left: 100, cap: 100, nextBackAt: null });
+    startsAgo(27, 3_600);
+    const answer = await autoAttackPlanFor(user() as never, CAMP);
+    expect(answer.repeats.left).toBe(73);
+    expect(answer.repeats.nextBackAt).toBe(repeatStarts[0]!.at + DAY);
+    // Another player's starts are theirs alone.
+    repeatStarts.push({ id: 1, userid: ATTACKER + 1, at: now() });
+    expect((await autoAttackPlanFor(user() as never, CAMP)).repeats.left).toBe(73);
+  });
+
+  test("a Repeat counts as it starts, and its result says how many are left", async () => {
+    startsAgo(2, 600);
+    const result = await runAutoAttack(user() as never, CAMP);
+    expect(repeatStarts.filter((row) => row.userid === ATTACKER)).toHaveLength(3);
+    expect(result.repeats.left).toBe(97);
+    // The oldest seeded start is the next back.
+    expect(result.repeats.nextBackAt).toBe(repeatStarts[0]!.at + DAY);
+  });
+
+  test("the 101st start in 24 hours is refused capReached, saying when the next comes back, nothing spent", async () => {
+    startsAgo(100, DAY - 120);
+    const refused = await refusal(runAutoAttack(user() as never, CAMP));
+    expect(refused.reason).toBe("capReached");
+    expect(refused.repeats).toEqual({ left: 0, cap: 100, nextBackAt: repeatStarts[0]!.at + DAY });
+    nothingWritten();
+    expect(repeatStarts).toHaveLength(100);
+    // The window greys its button on the plan answer's own count.
+    expect((await autoAttackPlanFor(user() as never, CAMP)).repeats.left).toBe(0);
+  });
+
+  test("a start 24 hours and 1 second old no longer counts, and is cleared as the next is written", async () => {
+    startsAgo(1, DAY + 1);
+    startsAgo(99, 3_600);
+    expect((await autoAttackPlanFor(user() as never, CAMP)).repeats.left).toBe(1);
+    const result = await runAutoAttack(user() as never, CAMP);
+    expect(result.repeats.left).toBe(0);
+    // The old one is gone from the table; the 99 and the new one stay.
+    expect(repeatStarts).toHaveLength(100);
+    expect(repeatStarts.every((row) => row.at > now() - DAY)).toBe(true);
+    expect((await refusal(runAutoAttack(user() as never, CAMP))).reason).toBe("capReached");
+  });
+
+  test("a start exactly 24 hours old is back", async () => {
+    startsAgo(100, DAY);
+    expect((await autoAttackPlanFor(user() as never, CAMP)).repeats.left).toBe(1);
+  });
+
+  test("a refused Repeat does not count", async () => {
+    userSave.monsters.housed = { C1: 149 };
+    expect((await refusal(runAutoAttack(user() as never, CAMP))).reason).toBe("missing");
+    slotFree = false;
+    userSave.monsters.housed = { C1: 200 };
+    expect((await refusal(runAutoAttack(user() as never, CAMP))).reason).toBe("busy");
+    expect(repeatStarts).toHaveLength(0);
+  });
+
+  test("a Repeat the attack load refuses, or that can never land, is taken back with its fee", async () => {
+    mintRefuses = true;
+    await refusal(runAutoAttack(user() as never, CAMP));
+    expect(repeatStarts).toHaveLength(0);
+    mintRefuses = false;
+    mintFailsAfterCommit = true;
+    await refusal(runAutoAttack(user() as never, CAMP));
+    expect(repeatStarts).toHaveLength(0);
+    expect(userSave.resources.r3).toBe(5_000_000);
   });
 });
 

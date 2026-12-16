@@ -52,6 +52,7 @@ import { planOverRoom, requirePlanInRoom, type PlanOverRoom } from "./planFlingR
 import { surfaceAcademy } from "../../inferno/surfaceLevels.js";
 import { isInfernoMonster } from "../../../game-data/monsterCatalogue.js";
 import { repeatFeeFor } from "./repeatFee.js";
+import { forgetRepeatStart, recordRepeatStart, repeatAllowanceFor, type RepeatAllowance } from "./repeatCap.js";
 import { movesKey, type MovePlan, type YardMove } from "./movePlan.js";
 import {
   makeRepeatMoves,
@@ -319,6 +320,11 @@ export interface PlanAnswer {
    * Null when it fits or the camp is out of range.
    */
   readonly overRoom: PlanOverRoom | null;
+  /**
+   * The player's Repeat attacks left in the rolling 24 hours (`repeatCap.ts`,
+   * beta 12): at 0 a Repeat is refused `capReached`.
+   */
+  readonly repeats: RepeatAllowance;
 }
 
 /**
@@ -339,8 +345,10 @@ export const autoAttackPlanFor = async (user: User, baseid: string): Promise<Pla
   const damage = camp.row && !camp.expired ? (camp.row.damage ?? 0) : 0;
   const fresh = !camp.row || camp.expired || isUntouchedCamp(camp.row.buildinghealthdata);
   const fee = feeOf(camp);
+  const repeats = await repeatAllowanceFor(postgres.em, user.userid, now);
   const none = { moves: [], movesKey: null, noRoom: null, yards: {}, shielded: [] };
-  if (!stored) return { baseid, plan: null, missing: [], ...none, outOfRange: false, underAttack, damage, fresh, fee, overRoom: null };
+  if (!stored)
+    return { baseid, plan: null, missing: [], ...none, outOfRange: false, underAttack, damage, fresh, fee, overRoom: null, repeats };
 
   const { verdict } = await rangeCheckV2(user, { baseid, cell: camp.cell });
   const assessed = await assess(user, camp, stored, now, fee);
@@ -356,6 +364,7 @@ export const autoAttackPlanFor = async (user: User, baseid: string): Promise<Pla
     fresh,
     fee,
     overRoom,
+    repeats,
   };
 };
 
@@ -388,6 +397,8 @@ export interface AutoAttackResult {
   readonly yards: Readonly<Record<string, YardLabel>>;
   /** The putty fee burned before the attack started. */
   readonly fee: number;
+  /** The Repeat attacks left after this one (`repeatCap.ts`, beta 12). */
+  readonly repeats: RepeatAllowance;
 }
 
 /**
@@ -461,6 +472,9 @@ export const runAutoAttack = async (
     if (playerMapVersion(userSave) !== MapRoomVersion.V2) throw autoAttackRefusedErr("notMapRoom2");
 
     const now = getCurrentDateTime();
+    // The cap (beta 12): 100 Repeat attacks started in the last 24 hours, and no more.
+    const allowance = await repeatAllowanceFor(postgres.em, userid, now);
+    if (allowance.left <= 0) throw autoAttackRefusedErr("capReached", { repeats: allowance });
     const camp = await campOf(userSave, baseid, now);
     if (camp.row && !camp.expired && isAttackActive(camp.row)) throw baseUnderAttackErr();
     // An expired camp is regrown below, but never under someone's attack (`campInPlay.ts`).
@@ -568,6 +582,16 @@ export const runAutoAttack = async (
       await postgres.em.flush();
     };
 
+    // The start counts from here (owner: counted when a Repeat starts, win or
+    // lose); taken back below if the attack never begins or never lands.
+    let startId: number | null = null;
+    const forgetStart = async () => {
+      if (startId === null) return;
+      const id = startId;
+      startId = null;
+      await forgetRepeatStart(postgres.em, id);
+    };
+
     let save: Save;
     let defenderForces: Awaited<ReturnType<typeof baseModeAttack>>["defenderForces"];
     let session: Awaited<ReturnType<typeof readAttackSession>>;
@@ -579,6 +603,7 @@ export const runAutoAttack = async (
       // place, in one conditional write, and refuses while anyone else's
       // attack is on it (`regrowCamp.ts`, `campInPlay.ts`).
 
+      startId = await recordRepeatStart(postgres.em, userid, getCurrentDateTime());
       // Past this point the attack is committed, as a hand-played one is once
       // its load returns: the camp is under attack and the session is minted.
       ({ save, defenderForces } = await baseModeAttack({
@@ -609,8 +634,10 @@ export const runAutoAttack = async (
         fightOn: true,
       });
     } catch (err) {
-      // No attack to land: the fee comes back, and the moves go back where they came from.
+      // No attack to land: the fee comes back, the start does not count, and
+      // the moves go back where they came from.
       await refundFee();
+      await forgetStart();
       if (moved.length > 0) await undoRepeatMoves(user, moved, now);
       throw err;
     }
@@ -637,8 +664,9 @@ export const runAutoAttack = async (
     // Another landing holds it, or has landed it already: it lands, fee and all.
     if (landed.status === "busy" || landed.status === "none") throw attackResultPendingErr();
     if (landed.status !== "finalised" || !landed.landed) {
-      // The row moved on and the checkpoint was dropped: nothing landed, so nothing is spent.
+      // The row moved on and the checkpoint was dropped: nothing landed, so nothing is spent or counted.
       await refundFee();
+      await forgetStart();
       throw autoAttackRefusedErr("failed");
     }
     const { outcome, damageBefore, damageAfter, credited, overflow, bombs, fought } = landed.landed;
@@ -678,6 +706,7 @@ export const runAutoAttack = async (
       moved,
       yards: assessed.yards,
       fee,
+      repeats: await repeatAllowanceFor(postgres.em, userid, getCurrentDateTime()),
     };
 
     logger.info("Auto-attack by {username} on camp {baseid}: {damageBefore}% to {damageAfter}%", {
