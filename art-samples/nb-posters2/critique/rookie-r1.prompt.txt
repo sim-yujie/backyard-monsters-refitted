@@ -1,0 +1,13 @@
+You are the ART DIRECTOR for the game Backyard Monsters Revamped. Do NOT generate or edit any image; only look and write.
+Attached: finish-posters-modern.png (our two APPROVED event posters, Frostmaw and Brukkarg: the quality bar and format), the character reference, yard-ref.png (the game's real buildings and builder worker), and four new Modern-look poster concepts for the "rookie" event poster:
+- rookie-m1.png: concept 1, "Welcome to the yard"
+- rookie-m2.png: concept 2, "Bob's gift"
+- rookie-m3.png: concept 3, "Bob winds the clock"
+- rookie-m4.png: concept 4, "The road ahead"
+
+The poster is shown 3:4. Rules it must meet: the hero must be BOB (bob-ref.png: round green monster, two cream horns, darker green spots on the head, big brown eyes, two buck teeth, pale-yellow belly, green glove-like cuffs with two silver rivets), true to the reference (body plan, colours, markings, limb count); no invented creatures, no humans; the top 18% calm (the game prints the title there); the hero's face between 25% and 50% of the height; on a phone the card shows only the CENTRAL 45% of the width, so the hero must read in that strip; the bottom 25% calmer and darker (a text panel covers it); no text, letters, digits, logos or watermark anywhere; Modern look = premium stylised fantasy key art, crisp, glossy, cinematic light, not photoreal, not sticker/clip-art.
+
+Write a SHORT critique in Markdown (at most ~220 words in total):
+1. A ranking of the four concepts, best first, one line each with the main reason.
+2. For each concept, the concrete faults you can see, described factually (wrong character/limb count/markings, garbled anatomy or hands/claws, text or letters, things in the top 18%, hero outside the central 45%, off-style). Say "none" if none.
+3. A final line: "REPAINT: <list of concepts that are clearly broken and must be repainted, with the one-line fix each>" or "REPAINT: none". Only call a concept broken for a real fault (wrong character, garbled anatomy, text, off-style, hero lost in the phone strip), not for taste.

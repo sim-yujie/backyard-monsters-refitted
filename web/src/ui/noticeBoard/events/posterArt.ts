@@ -30,12 +30,32 @@ export const paintedName = (event: Pick<EventView, "id" | "kind">): string | nul
   if (event.id.startsWith("brukwar-")) return "brukkarg";
   if (event.kind === "monster-madness") return "monster-madness";
   if (event.kind === "frostmaw") return "frostmaw";
+  if (event.kind === "krallen") return "krallen";
   return null;
 };
 
+/**
+ * Round-1 concepts of the four unpainted posters (art/nb-posters2, Modern only), for review shots:
+ * dev builds only, `localStorage["bymr.posterConcept"] = "1".."4"` shows concept k of each
+ * (`public/noticeboard/concepts/poster-<name>-m<k>.webp`). Drop this once the owner has picked.
+ */
+const CONCEPT_POSTERS: ReadonlySet<string> = new Set(["krallen", "monster-madness", "weekend", "rookie"]);
+const posterConcept = (): string | null => {
+  if (!import.meta.env.DEV) return null;
+  try {
+    const k = localStorage.getItem("bymr.posterConcept");
+    return k && /^[1-4]$/.test(k) ? k : null;
+  } catch {
+    return null;
+  }
+};
+
 /** A painted poster by name for the look (`weekend`, `rookie`, ...), or null while it is not painted yet. */
-export const paintedArt = (name: string | null, classic: boolean): string | null =>
-  name && PAINTED_POSTERS.has(name) ? boardArt(`poster-${name}-${classic ? "classic" : "modern"}.webp`) : null;
+export const paintedArt = (name: string | null, classic: boolean): string | null => {
+  const concept = name && CONCEPT_POSTERS.has(name) ? posterConcept() : null;
+  if (concept) return boardArt(`concepts/poster-${name}-m${concept}.webp`);
+  return name && PAINTED_POSTERS.has(name) ? boardArt(`poster-${name}-${classic ? "classic" : "modern"}.webp`) : null;
+};
 
 /** The event's painted poster for the look, or null while it has none. */
 export const paintedPoster = (event: Pick<EventView, "id" | "kind">, classic: boolean): string | null =>
