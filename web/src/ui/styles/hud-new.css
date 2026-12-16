@@ -431,7 +431,8 @@ html[data-hud="new"]:not(#_) .chat-box__page > .yard-switcher__list {
 
 /* The tribe editor's way in (a local game only): under the row, out of the column's way. */
 html[data-hud="new"]:not(#_) .tribe-editor-open {
-  top: calc(var(--corner-list-top) + var(--space-1));
+  /* Under a second line of the row too (an upright phone's shield and boosts wrap). */
+  top: calc(var(--corner-list-top) + 48px);
   right: auto;
   left: calc(var(--corner-row-left) + env(safe-area-inset-left, 0px));
 }
