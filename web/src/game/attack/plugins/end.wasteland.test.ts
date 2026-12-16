@@ -134,7 +134,8 @@ describe("a Frozen Wasteland attack's end", () => {
     ["yardWon", { ring: 0 }],
     ["keepCleared", { ring: 3 }],
     ["throneCleared", { baseid: "343", ring: 4, throneCleared: true }],
-    ["mapCleared", { baseid: "343", ring: 4, throneCleared: true, mapCleared: true }],
+    // An outer camp cleared last, after the Throne (patch 11.10: the Throne's own clear plays its line).
+    ["mapCleared", { baseid: "301", ring: 0, mapCleared: true }],
   ];
   it.each(clears)("%s: the two answers", async (moment, landed) => {
     await run(targetOf(landed.baseid ?? "337"), landing(landed));
@@ -202,9 +203,10 @@ describe("a Frozen Wasteland attack's end", () => {
     expect(answered).not.toHaveBeenCalled();
   });
 
-  it("the map's last yard: the whole map's line, not the Throne's", async () => {
+  it("the Throne as the map's last yard: the Throne's line, not the whole map's (patch 11.10, owner 16 Dec 2026)", async () => {
     await run(targetOf("343", true), landing({ baseid: "343", ring: 4, throneCleared: true, mapCleared: true }));
-    for (const line of FROSTMAW_LINES.mapCleared) expect(said()!.textContent).toContain(line);
+    for (const line of FROSTMAW_LINES.throneCleared) expect(said()!.textContent).toContain(line);
+    for (const line of FROSTMAW_LINES.mapCleared) expect(said()!.textContent).not.toContain(line);
     expect(modal.querySelectorAll(".inferno-popup--frostmaw")).toHaveLength(1);
   });
 
