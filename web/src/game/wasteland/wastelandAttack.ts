@@ -5,6 +5,7 @@ import {
   type WastelandLanded,
 } from "@/api/wastelandAttack";
 import type { BaseLoadResponse } from "@/api/types";
+import type { RoomEntry } from "./roomEntry";
 import { mainYardRoster } from "@/game/attack/attackEntry";
 import type { AttackTarget } from "@/game/attack/attackTarget";
 import { attackBlocker } from "@/game/eventYards/eventYardAttack";
@@ -18,7 +19,9 @@ import { heldWords } from "./helperCap";
  * the yard it serves. Fought as a Brukkarg event yard is: from the main
  * yard's housing, the yard drawn and fought as a tribe (`wild`, Map Room 1)
  * under the Frostmaw rules (`frostmaw`), its way out leading home, where the
- * map opens again ({@link takeWastelandReturn}) with the landing's word.
+ * player's OWN map opens again ({@link takeWastelandReturn},
+ * {@link wastelandReturnEntry}) with the landing's word: a help on a friend's
+ * yard too (owner, 16 Dec 2026: a player never sees a friend's map).
  */
 
 /** Frostmaw's yards are anonymous on the map: the name the attack scene shows. */
@@ -80,12 +83,19 @@ export const wastelandAttacker =
       return;
     }
     const start = await (deps.start ?? startWastelandAttack)(baseid, owner);
-    returning = { owner: start.owner, ...(start.owner !== null && start.ownerName && { ownerName: start.ownerName }) };
+    returning = { help: start.owner !== null, ...(start.owner !== null && start.ownerName && { ownerName: start.ownerName }) };
     deps.closeMap?.();
     deps.openAttack(wastelandTarget(save, start, baseid));
   };
 
-let returning: { owner: number | null; ownerName?: string } | null = null;
+/** What home opens after a Wasteland attack: whether it was a help, and the caller's name for its words. */
+export interface WastelandReturn {
+  readonly help: boolean;
+  readonly ownerName?: string;
+  readonly landed: WastelandLanded | null;
+}
+
+let returning: Omit<WastelandReturn, "landed"> | null = null;
 let landed: WastelandLanded | null = null;
 
 /** The end panel keeps the landing, for the map's word once home. */
@@ -94,15 +104,27 @@ export const noteWastelandLanded = (value: WastelandLanded | null): void => {
 };
 
 /**
- * Back home from a Wasteland attack: the map to open again (whose, and the
- * landing's word on the yard), taken once; null after any other attack.
+ * Back home from a Wasteland attack: the landing's word for the map, taken
+ * once; null after any other attack.
  */
-export const takeWastelandReturn = (): { owner: number | null; ownerName?: string; landed: WastelandLanded | null } | null => {
+export const takeWastelandReturn = (): WastelandReturn | null => {
   const value = returning ? { ...returning, landed } : null;
   returning = null;
   landed = null;
   return value;
 };
+
+/**
+ * The map room's entry home from a Wasteland attack (won, lost, retreated or
+ * left): ALWAYS the player's own map, a help on a friend's yard included,
+ * with the landing's word (owner, 16 Dec 2026: "Don't let players see other
+ * players' Frozen Wasteland").
+ */
+export const wastelandReturnEntry = (save: BaseLoadResponse | null, back: WastelandReturn): RoomEntry => ({
+  save,
+  notice: back.landed ? wastelandLandedWords(back.landed, back.ownerName) : null,
+  owner: null,
+});
 
 /** A clear's prize in words: " +10 Glimmers.", " +3 Shiny.", or "" for none. */
 const prizeWords = (prize: WastelandLanded["prize"]): string => {

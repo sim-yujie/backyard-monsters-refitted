@@ -24,6 +24,7 @@ import {
   writeWasteland,
 } from "../../services/wasteland/wastelandStore.js";
 import { wastelandView } from "../../services/wasteland/wastelandView.js";
+import { friendCallView } from "../../services/wasteland/friendCallView.js";
 import { yardRefusedErr } from "../../services/yard/yardErrors.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import type { KoaController } from "../../utils/KoaController.js";
@@ -34,7 +35,8 @@ import { devCheckEnabled } from "../maproom/botCheck.js";
  * The Frozen Wasteland's routes (`services/wasteland/`):
  *
  * - `GET /bm/wasteland/state[?owner=<userid>]`: the map screen's answer, the
- *   player's own map or, with `owner`, a friend's who has called for help.
+ *   player's own map or, with `owner`, a friend's call for help: only the
+ *   called yard, never the friend's whole map (`friendCallView.ts`).
  * - `POST /bm/wasteland/help { baseid }`: Call for help on one open yard of
  *   the player's own map (replaces an earlier call); `{ baseid: null }` ends it.
  * - `POST /bm/wasteland/helped/seen { upTo }`: the "who helped" note shown.
@@ -71,7 +73,9 @@ export const wastelandState: KoaController = async (ctx) => {
     ? await Promise.all([friendCalls(em, user.userid, window.startsAt), paidHelps(em, user.userid, window.startsAt)])
     : [[], []];
   ctx.status = Status.OK;
-  ctx.body = { error: 0, ...wastelandView({ window, now, chain, record, owner, friendCalls: calls, helped }) };
+  const view = wastelandView({ window, now, chain, record, owner, friendCalls: calls, helped });
+  // A friend's: their called yard alone (owner, 16 Dec 2026).
+  ctx.body = { error: 0, ...(owner ? friendCallView(view) : view) };
 };
 
 const SeenSchema = z.object({ upTo: z.number().int().nonnegative() });

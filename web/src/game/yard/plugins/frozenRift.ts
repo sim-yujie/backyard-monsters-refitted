@@ -1,7 +1,7 @@
 import { frostChainOf } from "@/game/raid/frostChain";
 import { FrozenRift, RIFT_SPOT, RIFT_TAP, riftTake } from "@/game/wasteland/FrozenRift";
 import { handToRoom } from "@/game/wasteland/roomEntry";
-import { takeWastelandReturn, wastelandLandedWords } from "@/game/wasteland/wastelandAttack";
+import { takeWastelandReturn, wastelandReturnEntry } from "@/game/wasteland/wastelandAttack";
 import { yardToWorld } from "@/game/yard/YardGrid";
 import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
 import "@/ui/styles/frozen-rift.css";
@@ -39,14 +39,18 @@ export const frozenRiftPlugin: YardPlugin = (mounts) => {
 
   // Round 3 (owner, 9 Dec 2026: "a proper map room rather than a panel"): the portal opens the Wasteland's own
   // full-screen scene (`app/scenes/WastelandScene.ts`), handed the yard's load for the attack's army.
-  const open = (notice: string | null = null, owner: number | null = null): void => {
-    handToRoom({ save: store.save, notice, owner });
+  // It always opens the player's OWN map (owner, 16 Dec 2026: never a friend's).
+  const open = (): void => {
+    handToRoom({ save: store.save, notice: null, owner: null });
     mounts.scene.openWasteland();
   };
   badge.addEventListener("click", () => open());
-  // Home from a Wasteland attack: its map again, with the landing's word.
+  // Home from a Wasteland attack, a help on a friend's yard too: the own map again, with the landing's word.
   const back = takeWastelandReturn();
-  if (back) open(back.landed ? wastelandLandedWords(back.landed, back.ownerName) : null, back.owner);
+  if (back) {
+    handToRoom(wastelandReturnEntry(store.save, back));
+    mounts.scene.openWasteland();
+  }
 
   /** The rift's world point, or null before the yard is drawn. */
   const world = () => {
