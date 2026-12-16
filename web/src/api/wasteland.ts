@@ -131,6 +131,9 @@ export interface KrampusClaimReport {
 export const claimKrampus = (): Promise<YardResponse<KrampusClaimReport>> =>
   postJson<YardResponse<KrampusClaimReport>>("/api/:apiVersion/bm/yard/wasteland/krampus/claim", {});
 
+/** "Krampus unlocked" was shown (patch 11.10): the main yard's load stops asking for it on any device. */
+export const markKrampusSeen = (): Promise<ApiEnvelope & { readonly marked: boolean }> => postJson(`${PATH}/krampus/seen`, {});
+
 /** DEV only: a stand-in attack on `baseid` doing `damage` (the fight's own route comes from wasteland-fights). */
 export const devWastelandAttack = (
   baseid: string,

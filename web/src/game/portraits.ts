@@ -158,6 +158,35 @@ export const championCrop = (id: string, level: number): PortraitCrop | null => 
 };
 
 /**
+ * How much the Champion Cage's big picture zooms in at levels 1, 2, ... (patch
+ * 11.10, owner 16 Dec 2026): the cage keeps the whole frame so a champion
+ * grows with its level, but a level-1 or 2 Krampus filled barely a third of
+ * it. Zoomed so he still grows (L1 ~56%, L2 ~62%, L3 64% of the box, as
+ * painted), standing on the box's bottom edge.
+ */
+const CAGE_ZOOM: Readonly<Record<string, readonly number[]>> = {
+  G6: [1.5, 1.25],
+};
+
+/**
+ * The Cage picture's zoom at a level, as a crop (the image's width and offsets
+ * in % of its square box), kept inside the frame; null to show the whole frame.
+ */
+export const cageZoom = (id: string, level: number): PortraitCrop | null => {
+  const look = championLookId(id);
+  const zoom = CAGE_ZOOM[look]?.[Math.max(Math.trunc(level) || 1, 1) - 1];
+  const box = CHAMPION_CREATURE_BOX[look]?.[Math.max(Math.trunc(level) || 1, 1) - 1];
+  if (zoom === undefined || zoom <= 1 || box === undefined) return null;
+  const [left, top, right, bottom] = box;
+  const side = 1 / zoom;
+  const clamp = (value: number): number => Math.min(Math.max(value, 0), 1 - side);
+  const startX = clamp((left + right) / 2 - side / 2);
+  const startY = clamp((top + bottom) / 2 - side / 2);
+  const round = (value: number): number => Math.round(value * 10) / 10;
+  return { size: round(zoom * 100), x: round(-startX * zoom * 100), y: round(-startY * zoom * 100) };
+};
+
+/**
  * Points an image at a portrait. If the painted file fails, the image tries
  * the original once, and that error is kept from the image's other `error`
  * listeners; so add this before any listener of the caller's own, which then

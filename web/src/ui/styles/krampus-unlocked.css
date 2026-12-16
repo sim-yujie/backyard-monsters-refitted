@@ -1,0 +1,54 @@
+/*
+ * "Krampus unlocked" (patch 11.10, `ui/wasteland/KrampusUnlocked.ts`): laid
+ * out as "Korath unlocked" is (`inferno.css`), in the Wasteland's ice colour
+ * rather than the Inferno's red. Every value comes from tokens.css.
+ */
+
+.krampus-popup {
+  width: min(92vw, 30rem);
+  border: 2px solid var(--colour-accent-line);
+}
+
+.krampus-popup .panel__body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* His portrait (176 px square), kept short enough that the words show under it on a short screen. */
+.krampus-popup__art {
+  justify-self: center;
+  width: min(60vw, 11rem, 34vh);
+  width: min(60vw, 11rem, 34dvh);
+  aspect-ratio: 1;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 0 var(--colour-art-shadow));
+}
+
+.krampus-popup__lead {
+  margin: 0;
+  text-align: center;
+  font-weight: 700;
+  font-size: var(--text-lg);
+}
+
+.krampus-popup__line {
+  margin: 0;
+  text-align: center;
+  line-height: var(--leading-normal);
+}
+
+.krampus-popup__line--refused {
+  color: var(--colour-warning);
+}
+
+.krampus-popup__actions {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+@media (max-width: 620px) {
+  .krampus-popup__actions > .btn {
+    flex: 1 1 auto;
+  }
+}

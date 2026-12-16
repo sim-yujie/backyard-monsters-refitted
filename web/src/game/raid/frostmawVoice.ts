@@ -56,8 +56,8 @@ const KEEP_RING = 3;
 
 /**
  * A Wasteland attack's end, once the server has landed it: what he says of
- * it. The biggest clear wins: the whole map, then the Throne, then a Keep,
- * then any yard; an attack that left its yard standing is a loss. The server
+ * it. The Throne's clear wins, then the whole map (cleared last from an outer
+ * camp), then a Keep, then any yard; an attack that left its yard standing is a loss. The server
  * says which ring the yard is and whether this clear was the map's last.
  * A friend's help never clears (owner, 13 Dec 2026): taken to 89%, where
  * helpers stop, the yard is weakened for the caller to finish; short of it,
@@ -69,8 +69,10 @@ export const landingMoment = (
 ): WastelandEndMoment => {
   if (landed.owner !== undefined && landed.owner !== null) return landed.capped ? "yardWeakened" : "yardLost";
   if (!landed.cleared && !landed.throneCleared) return "yardLost";
-  if (landed.mapCleared) return "mapCleared";
+  // The Throne first (patch 11.10, owner 16 Dec 2026): it opens last, so its clear is nearly always the map's
+  // last too, and the map line used to hide "Fine. Keep the chair." for good.
   if (landed.throneCleared || landed.ring === 4) return "throneCleared";
+  if (landed.mapCleared) return "mapCleared";
   if (landed.ring === KEEP_RING) return "keepCleared";
   return "yardWon";
 };

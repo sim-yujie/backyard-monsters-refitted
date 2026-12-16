@@ -36,9 +36,12 @@ const matches = (row: Row, where: Row): boolean =>
 
 const notice = { id: 71, action: "warn", reason: "A notice", until: null, created_at: "2026-11-29T00:00:00Z" };
 let noticeReads = 0;
+/** Whether the stand-in Wasteland row says "Krampus unlocked" is due (patch 11.10). */
+let krampusDue = false;
 const em = {
   execute: async (sql: string) => {
     if (sql.includes("FROM bym.moderation_action")) { noticeReads++; return [notice]; }
+    if (sql.includes("krampus_notice_at IS NULL")) return krampusDue ? [{ userid: 1 }] : [];
     return [];
   },
   findOne: async (entity: unknown, where: Row) =>
@@ -429,3 +432,15 @@ test("the own main yard carries announcement and notice fields; an outpost does 
 });
 
 afterEach(() => setLiveMarkSink(null));
+
+
+test("the own main yard asks for \"Krampus unlocked\" while it is due; an outpost never does (patch 11.10)", async () => {
+  expect(await load(MAIN_BASEID)).not.toHaveProperty("krampusnotice");
+  krampusDue = true;
+  try {
+    expect(await load(MAIN_BASEID)).toHaveProperty("krampusnotice", true);
+    expect(await load(OUTPOST_BASEID)).not.toHaveProperty("krampusnotice");
+  } finally {
+    krampusDue = false;
+  }
+});

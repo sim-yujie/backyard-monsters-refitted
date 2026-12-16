@@ -10,7 +10,7 @@ import {
   type FeedMode,
 } from "@/api/yardChampion";
 import { monsterEntry } from "@/game/monsters/monsterCatalogue";
-import { championPortrait, showPortrait, type Portrait } from "@/game/portraits";
+import { cageZoom, championPortrait, showPortrait, type Portrait } from "@/game/portraits";
 import { buttonUrl, silhouetteUrl } from "@/game/yard/buildButtonArt";
 import type { YardKind } from "@/game/yard/buildingCosts";
 import { KRALLEN_ID } from "@/game/combat/rules/champions";
@@ -504,7 +504,7 @@ export class ChampionPanel {
 
     // The next level's picture on the feeds bar says what the arrows mean: the words for screen readers only.
     const about = this.about(view, true);
-    header.append(portrait(championPicture(view.entry, view.level), "champion__picture"), words, about, ...this.acts(view));
+    header.append(cagePicture(view.entry, view.level), words, about, ...this.acts(view));
     return header;
   }
 
@@ -779,7 +779,7 @@ export class ChampionPanel {
       words.append(aura, strength);
     }
     words.append(this.about(view, false));
-    header.append(portrait(championPicture(view.entry, view.level), "champion__picture"), words);
+    header.append(cagePicture(view.entry, view.level), words);
     block.append(heading("Your second champion"), header);
     const health = document.createElement("p");
     health.className = "champion__line";
@@ -1230,6 +1230,25 @@ const portrait = (picture: Portrait, className: string): HTMLImageElement => {
   image.height = 150;
   image.decoding = "async";
   return image;
+};
+
+/**
+ * The Cage's big picture of a champion: the whole frame, or zoomed in a box
+ * where the painting leaves a low level a speck ({@link cageZoom}, Krampus
+ * at levels 1-2, patch 11.10).
+ */
+const cagePicture = (entry: ChampionEntry, level: number): HTMLElement => {
+  const image = portrait(championPicture(entry, level), "champion__picture");
+  const crop = cageZoom(entry.id, level);
+  if (!crop) return image;
+  const box = document.createElement("span");
+  box.className = "champion__picture champion__picture--zoom";
+  image.className = "champion__picture-art";
+  box.style.setProperty("--crop-size", `${crop.size}%`);
+  box.style.setProperty("--crop-x", `${crop.x}%`);
+  box.style.setProperty("--crop-y", `${crop.y}%`);
+  box.append(image);
+  return box;
 };
 
 /** A champion at a level, small, for the two ends of the evolution bar (Flash's `mcCurrGuardian`, `mcNextGuardian`). */

@@ -5,6 +5,7 @@ import type { RoomLook } from "@/game/wasteland/mapRoom";
 import {
   STATUS_WORDS,
   clearedCount,
+  goalWords,
   opensAt,
   readyYards,
   ringProgress,
@@ -383,7 +384,7 @@ export class WastelandRoomHud {
     // What to do first, the timer second (critique r4: a phone led with the timer, read as a reason to wait).
     goal.append(
       el("strong", "", `${clearedCount(state)}/43 cleared`),
-      el("span", "wl-room__goal-more", " · Clear inward to the Ice Throne"),
+      el("span", "wl-room__goal-more", ` · ${goalWords(state)}`),
       this.cue(),
     );
     // The next ring's opening: here where the rings' chips are hidden (phones), on its chip elsewhere.
