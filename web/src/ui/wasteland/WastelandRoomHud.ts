@@ -465,9 +465,6 @@ export class WastelandRoomHud {
     } else if (yard.status === "cleared" || (yard.status === "locked" && needs.length === 0)) {
       body.append(el("p", "wl-card__line", yardLine(state, yard)));
     }
-    // Who helped (patch 11.9, owner 16 Dec 2026): the friends paid for helping on this yard, own map only.
-    const helped = helpedByWords(yardHelps(state, yard.baseid));
-    if (helped) body.append(el("p", "wl-card__line wl-card__helped", helped));
     const actions = el("div", "wl-card__actions");
     // View (owner, 12 Dec 2026): look at the yard first, next to Attack; locked and waiting yards too.
     if (mayLook(state, yard)) {
@@ -497,6 +494,10 @@ export class WastelandRoomHud {
       actions.append(claim);
     }
     if (actions.childElementCount > 0) body.append(actions);
+    // Who helped (patch 11.9, owner 16 Dec 2026): the friends paid for helping on this yard, own map only.
+    // Under the buttons, with the call's note: on a short phone Attack stays in sight, this scrolls.
+    const helped = helpedByWords(yardHelps(state, yard.baseid));
+    if (helped) body.append(el("p", "wl-card__line wl-card__helped", helped));
     if (own && yard.status === "open") {
       body.append(
         el(

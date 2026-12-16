@@ -128,7 +128,7 @@
   color: var(--colour-text-secondary);
 }
 
-/* Who helped (patch 11.9): the friends paid for helping on this yard, read before the "Called" note. */
+/* Who helped (patch 11.9): the friends paid for helping on this yard, under the buttons, before the "Called" note. */
 .wl-card__helped {
   color: var(--colour-text);
   font-weight: 600;

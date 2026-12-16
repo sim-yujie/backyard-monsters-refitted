@@ -668,7 +668,7 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".wl-room__card",
     items: null,
     tabs: false,
-    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-room__friends, .wl-card__view, .wl-card__go, .wl-card__helped",
+    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-room__friends, .wl-card__view, .wl-card__go",
     open: (page) => openWastelandRoom(page, "modern"),
   },
   {
@@ -678,7 +678,7 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".wl-room__card",
     items: null,
     tabs: false,
-    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-room__friends, .wl-card__view, .wl-card__go, .wl-card__helped",
+    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-room__friends, .wl-card__view, .wl-card__go",
     open: (page) => openWastelandRoom(page, "classic"),
   },
   {
