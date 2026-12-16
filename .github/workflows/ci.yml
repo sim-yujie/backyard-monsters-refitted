@@ -175,15 +175,19 @@ jobs:
           - shard: 1
             profiles: desktop-large,odd-980,ipad-side-short
             projects: --project webkit
+            browsers: webkit
           - shard: 2
             profiles: desktop,ipad-split,phone-upright
             projects: ""
+            browsers: webkit chromium
           - shard: 3
             profiles: ipad-upright,ipad-side-bars,phone-upright-bars
             projects: --project webkit
+            browsers: webkit
           - shard: 4
             profiles: ipad-small-upright,ipad-pro-side,phone-side
             projects: --project webkit
+            browsers: webkit
     services:
       postgres:
         image: postgres:18.1
@@ -243,10 +247,10 @@ jobs:
         run: |
           bun --bun x mikro-orm schema:create -r
           bun --bun x mikro-orm migration:up
-      # Chromium only for android.spec.ts: the yard card's buttons under Android Chrome's taps.
-      - name: Install WebKit and Chromium
+      # Chromium only for android.spec.ts (shard 2): the yard card's buttons under Android Chrome's taps.
+      - name: Install the test browsers (${{ matrix.browsers }})
         working-directory: web
-        run: npx playwright install --with-deps webkit chromium
+        run: npx playwright install --with-deps ${{ matrix.browsers }}
       # The same check takes 1.5x longer on some runners than on others (16 Dec 2026):
       # the processor in the log tells a slow runner from a slow change.
       - name: Runner processor
