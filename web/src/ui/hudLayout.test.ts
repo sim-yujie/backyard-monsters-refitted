@@ -4,10 +4,7 @@ import {
   HUD_ATTRIBUTE,
   HUD_KEY,
   HUD_NEW_DEFAULT,
-  HUD_STYLE_ATTRIBUTE,
-  HUD_STYLE_KEY,
   hudNewOn,
-  hudStyle,
   markHudNew,
   pickHudNew,
 } from "./hudLayout";
@@ -63,42 +60,5 @@ describe("the new HUD's switch", () => {
     root.setAttribute(HUD_ATTRIBUTE, "new");
     markHudNew(false, root);
     expect(root.hasAttribute(HUD_ATTRIBUTE)).toBe(false);
-  });
-
-  it("marks the picked surface proposal with the new HUD only, and takes it off with it", () => {
-    const root = document.createElement("html");
-    const undo = markHudNew(true, root, "b");
-    expect(root.getAttribute(HUD_STYLE_ATTRIBUTE)).toBe("b");
-    undo();
-    expect(root.hasAttribute(HUD_STYLE_ATTRIBUTE)).toBe(false);
-    markHudNew(true, root, null);
-    expect(root.hasAttribute(HUD_STYLE_ATTRIBUTE)).toBe(false);
-    root.setAttribute(HUD_STYLE_ATTRIBUTE, "c");
-    markHudNew(false, root, "c");
-    expect(root.hasAttribute(HUD_STYLE_ATTRIBUTE)).toBe(false);
-  });
-});
-
-describe("the surface proposals' switch (?hudbg=)", () => {
-  it("is today's plate by default", () => {
-    expect(hudStyle("", memory())).toBeNull();
-  });
-
-  it("remembers ?hudbg=a..d on this browser until ?hudbg=off", () => {
-    const store = memory();
-    expect(hudStyle("?hudbg=c", store)).toBe("c");
-    expect(store.getItem(HUD_STYLE_KEY)).toBe("c");
-    expect(hudStyle("", store)).toBe("c");
-    expect(hudStyle("?hudbg=D", store)).toBe("d");
-    expect(hudStyle("?hudbg=off", store)).toBeNull();
-    expect(store.getItem(HUD_STYLE_KEY)).toBeNull();
-  });
-
-  it("ignores an unknown word (forgets the old pick) and a broken saved value", () => {
-    const store = memory();
-    hudStyle("?hudbg=a", store);
-    expect(hudStyle("?hudbg=zebra", store)).toBeNull();
-    store.setItem(HUD_STYLE_KEY, "x");
-    expect(hudStyle("", store)).toBeNull();
   });
 });

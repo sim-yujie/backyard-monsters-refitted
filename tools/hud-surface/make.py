@@ -1,47 +1,18 @@
-"""Art for the new HUD's surface proposals (hud-new-surface.css), made with code, no AI images.
+"""Textures for the new HUD's surface (hud-new-surface.css), made with code, no AI images.
 
 python3 tools/hud-surface/make.py  ->  web/public/ui/hud-surface/
-  scrap-rim.webp, flash-rim.webp  the window frames (skin/*/frame.webp) with their middle cut
-                                  out (flood fill from the centre, stopped by the frame's dark
-                                  inner line and the bones' outlines), for a frame over a surface
-  brushed.png                     a seamless brushed-steel grain (grey, alpha), Modern
-  grain.png                       a seamless wood grain (brown-black, alpha), Classic
+  brushed.png  a seamless brushed-steel grain (grey, alpha), Modern
+  grain.png    a seamless wood grain (brown-black, alpha), Classic
 """
 import math
 import os
 import random
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-SKIN = os.path.join(ROOT, "web", "public", "ui", "skin")
 OUT = os.path.join(ROOT, "web", "public", "ui", "hud-surface")
 os.makedirs(OUT, exist_ok=True)
-KEY = (255, 0, 255)
-
-
-def rim(look, thresh, grow):
-    src = Image.open(os.path.join(SKIN, look, "frame.webp")).convert("RGBA")
-    rgb = src.convert("RGB")
-    w, h = rgb.size
-    ImageDraw.floodfill(rgb, (w // 2, h // 2), KEY, thresh=thresh)
-    # The keyed middle, grown a little so no light fringe stays on the inner line.
-    mask = Image.new("L", (w, h), 0)
-    mp, rp = mask.load(), rgb.load()
-    for y in range(h):
-        for x in range(w):
-            if rp[x, y] == KEY:
-                mp[x, y] = 255
-    mask = mask.filter(ImageFilter.MaxFilter(grow))
-    out = src.copy()
-    op, mp = out.load(), mask.load()
-    for y in range(h):
-        for x in range(w):
-            if mp[x, y]:
-                r, g, b, a = op[x, y]
-                op[x, y] = (r, g, b, 0)
-    out.save(os.path.join(OUT, f"{look}-rim.webp"), lossless=True, quality=100)
-    print("rim", look, out.size)
 
 
 def tileable_noise(size, fx, fy, seed, octaves=3):
@@ -112,7 +83,5 @@ def grain():
     print("grain", im.size)
 
 
-rim("scrap", 70, 5)
-rim("flash", 60, 7)
 brushed()
 grain()
