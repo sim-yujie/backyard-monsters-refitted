@@ -11,6 +11,7 @@ import {
 import { chart, type ChartPoint } from "./charts";
 import { h, replace, svg, type Child } from "./dom";
 import { count, dayLabel, plural } from "./format";
+import { artUrl } from "@/artUrl";
 
 /**
  * The Monsters tab of Game activity (owner, 23 Nov 2026; layout A "Balance
@@ -76,7 +77,7 @@ const face = (file: string, size: number): HTMLImageElement =>
   h("img", {
     class: "mon-face",
     attrs: {
-      src: `${import.meta.env.BASE_URL}portraits/${file}-icon.webp`,
+      src: artUrl(`${import.meta.env.BASE_URL}portraits/${file}-icon.webp`),
       width: String(size),
       height: String(size),
       alt: "",

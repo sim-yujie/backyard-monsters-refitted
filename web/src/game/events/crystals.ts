@@ -67,7 +67,7 @@ export const canTakeCrystal = (save: { readonly rewards?: unknown; readonly cham
  *   his colour (owner: Fomor purple, Gorgo dark blue, Drull deep crimson,
  *   Korath dark orange, Krampus snow blue).
  */
-const CRYSTAL_DIR = "/events/crystal";
+const CRYSTAL_DIR = "/events/crystal"; // art path, not fetched (its users ask through artUrl())
 
 /** The crystal's still picture: gem and mist together. */
 export const CRYSTAL_ICON = `${CRYSTAL_DIR}/still.webp`;

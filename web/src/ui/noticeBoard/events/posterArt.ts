@@ -69,7 +69,8 @@ export const eventArt = (event: EventView, classic: boolean, className = "nb-ev_
   const banner = classic && event.bannerClassic ? event.bannerClassic : event.banner || waveBanner || null;
   if (banner) {
     const box = el("div", `${className} nb-ev__band`);
-    const image = posterPicture(banner, "nb-ev__band-img");
+    // The server names the banner by its path on the page (`/events/...`).
+    const image = posterPicture(artUrl(banner), "nb-ev__band-img");
     // A banner that does not load leaves the template in its place.
     image.addEventListener("error", () => box.replaceWith(templateArt(event, className)), { once: true });
     box.append(image);
@@ -94,7 +95,7 @@ export const templateArt = (event: Pick<EventView, "id" | "kind">, className = "
   if (event.id.startsWith("brukwar-") || event.id.startsWith("carnage-")) middle.append(posterPicture(brukkargPicture(), "nb-ev__band-boss"));
   else if (event.kind === "krallen") middle.append(posterPicture(championPortrait("G5", 3, "card"), "nb-ev__band-boss"));
   else if (event.kind === "frostmaw") middle.append(posterPicture(championPortrait("G6", 6, "card"), "nb-ev__band-boss"));
-  else if (picture) middle.append(posterPicture(`${import.meta.env.BASE_URL}${picture}`, "nb-ev__band-pic"));
+  else if (picture) middle.append(posterPicture(artUrl(`${import.meta.env.BASE_URL}${picture}`), "nb-ev__band-pic"));
   else {
     const icon = gameIcon("event", { size: 32, decorative: true, className: "nb-ev__band-icon" });
     icon.sizes = "72px";

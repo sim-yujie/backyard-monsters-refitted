@@ -1,3 +1,5 @@
+import { artUrl } from "@/artUrl";
+
 /**
  * Moloch's Pit's map (beta 12, round 2: owner, desk pit-pick, 13 Dec 2026:
  * "Its meant to be a game. Do it drawing based similar to the inferno
@@ -12,14 +14,12 @@
 
 export const PIT_MAP_SIZE = { width: 1024, height: 1536 } as const;
 
-const base = (): string => import.meta.env.BASE_URL ?? "/";
-
 /** The painting for the look in use. */
-export const pitMapArt = (classic: boolean): string => `${base()}ui/pit/pit-map-${classic ? "classic" : "modern"}.webp`;
+export const pitMapArt = (classic: boolean): string => artUrl(`${import.meta.env.BASE_URL}ui/pit/pit-map-${classic ? "classic" : "modern"}.webp`);
 
 /** The floor badge's picture for a state and look (painted by sol; the number is drawn over it). */
 export const pitBadgeArt = (state: "next" | "cleared" | "locked", classic: boolean): string =>
-  `${base()}ui/pit/badge-${state}-${classic ? "classic" : "modern"}.webp`;
+  artUrl(`${import.meta.env.BASE_URL}ui/pit/badge-${state}-${classic ? "classic" : "modern"}.webp`);
 
 /** The middle of each floor's landing, floor 1 first. */
 export const PIT_FLOOR_SPOTS: readonly { readonly x: number; readonly y: number }[] = [

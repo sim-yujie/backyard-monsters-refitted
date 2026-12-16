@@ -51,7 +51,7 @@ export const isDockArt = (name: string): name is DockArtName =>
   (DOCK_ART as readonly string[]).includes(name);
 
 /** Where a button's picture is: `web/public/ui/dock/<look>/<name>.webp`. */
-export const dockArtPath = (look: DockArtLook, name: DockArtName): string => `/ui/dock/${look}/${name}.webp`;
+export const dockArtPath = (look: DockArtLook, name: DockArtName): string => `/ui/dock/${look}/${name}.webp`; // art path, not fetched (dockArtUrl asks for it)
 
 /** The address to ask for (`artUrl`, as all game art). */
 export const dockArtUrl = (look: DockArtLook, name: DockArtName): string => artUrl(dockArtPath(look, name));

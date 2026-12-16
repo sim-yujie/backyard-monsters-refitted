@@ -6,7 +6,6 @@ import { getCurrentDateTime } from "./utils/getCurrentDateTime.js";
 import { ensureWelcomeLaunch } from "./services/events/mr2Welcome.js";
 import { ensureRookieLaunch } from "./services/events/rookiePass.js";
 import Koa, { type Next } from "koa";
-import serve from "koa-static";
 import ormConfig from "./mikro-orm.config.js";
 import router from "./app.routes.js";
 
@@ -25,9 +24,7 @@ import { playTracker } from "./middleware/playTracker.js";
 import { processLanguagesFile } from "./middleware/processLanguageFile.js";
 import { logMissingAssets, requestLogging } from "./middleware/requestLogging.js";
 import { corsCacheControl } from "./middleware/corsCacheControlSetup.js";
-import { byteRanges } from "./middleware/byteRanges.js";
-import { notModified, tagFile } from "./middleware/notModified.js";
-import { isStaticPath } from "./utils/staticPaths.js";
+import { makeStaticFiles } from "./middleware/staticFiles.js";
 import { Env } from "./enums/Env.js";
 import { initAnticheat } from "./scripts/anticheat/anticheat.js";
 import { initialize as initVersionManifest } from "./config/VersionManifestConfig.js";
@@ -172,12 +169,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // Serve static files
   app.use(processLanguagesFile);
 
-  const staticFiles = serve("public/", { setHeaders: tagFile });
-  // Range requests get just the bytes asked for, which iPhone Safari needs to
-  // play music; a file the browser already has gets an empty 304.
-  app.use((ctx, next) =>
-    isStaticPath(ctx.path) ? byteRanges(ctx, () => notModified(ctx, () => staticFiles(ctx, next))) : next(),
-  );
+  // The game's art in public/ and the web page's own pictures (`middleware/staticFiles.ts`).
+  app.use(makeStaticFiles());
 
   process.on("unhandledRejection", (reason, promise) => {
     logger.error(`Unhandled Rejection at: ${promise} reason: ${reason}`);

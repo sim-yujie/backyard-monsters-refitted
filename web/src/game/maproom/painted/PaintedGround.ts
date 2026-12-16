@@ -27,9 +27,10 @@ import { RiverLayer } from "./RiverLayer";
 import type { RiverCells } from "./riverPaths";
 import type { ProgramWarmer } from "./shaderWarmup";
 import { MR2_FULL_LOOK, markOnce, timeArt, timeCut } from "../openMarks";
+import { artUrl } from "@/artUrl";
 
 /** The ground texture atlas, 4 textures a row (`web/tools/mr2-paint/build.py`). */
-const ATLAS_URL = `${import.meta.env.BASE_URL}maproom/painted/ground@4x.webp`;
+const ATLAS_URL = artUrl(`${import.meta.env.BASE_URL}maproom/painted/ground@4x.webp`);
 const ATLAS_COLUMNS = 4;
 /**
  * Each atlas square is its texture framed in a gutter of itself, wrapped, 1/32 of the texture's size
@@ -44,16 +45,16 @@ export const GROUND_GUTTER = 1 / 32;
  * (2 rows), edge trees and pines (2 rows), boulders and the marsh pieces (4 rows), 4 frames a row,
  * joined into one 4 x 11 sheet on load so they take one sampler (`canopy.ts` `SPRITE_SHEET_ROWS`).
  */
-const DECALS_URL = `${import.meta.env.BASE_URL}maproom/painted/decals@4x.webp`;
+const DECALS_URL = artUrl(`${import.meta.env.BASE_URL}maproom/painted/decals@4x.webp`);
 const SPRITE_SHEETS: readonly { url: string; rows: number }[] = [
   { url: DECALS_URL, rows: SPRITE_SHEET_ROWS.decals },
-  { url: `${import.meta.env.BASE_URL}maproom/painted/sea-rocks@4x.webp`, rows: SPRITE_SHEET_ROWS.seaRocks },
-  { url: `${import.meta.env.BASE_URL}maproom/painted/forest-bits-pieces@4x.webp`, rows: SPRITE_SHEET_ROWS.forest },
-  { url: `${import.meta.env.BASE_URL}maproom/painted/marsh-rocks@4x.webp`, rows: SPRITE_SHEET_ROWS.marshRocks },
+  { url: artUrl(`${import.meta.env.BASE_URL}maproom/painted/sea-rocks@4x.webp`), rows: SPRITE_SHEET_ROWS.seaRocks },
+  { url: artUrl(`${import.meta.env.BASE_URL}maproom/painted/forest-bits-pieces@4x.webp`), rows: SPRITE_SHEET_ROWS.forest },
+  { url: artUrl(`${import.meta.env.BASE_URL}maproom/painted/marsh-rocks@4x.webp`), rows: SPRITE_SHEET_ROWS.marshRocks },
 ];
 const SPRITE_COLUMNS = 4;
 /** The cliff faces and their pieces (plan step 5, `hills.ts` says where each strip sits). */
-const CLIFFS_URL = `${import.meta.env.BASE_URL}maproom/painted/cliffs@4x.webp`;
+const CLIFFS_URL = artUrl(`${import.meta.env.BASE_URL}maproom/painted/cliffs@4x.webp`);
 
 /** World points one texture repeat covers across: two cells. */
 const TEXTURE_CELLS = 2;

@@ -27,6 +27,7 @@ import {
 import { championPortrait, showPortrait } from "@/game/portraits";
 import { brukkargPicture } from "@/game/maproom/tribeAvatars";
 import { KRALLEN_AURA_LEVEL, krallenAuraTimes } from "@/game/yard/krallenAura";
+import { artUrl } from "@/artUrl";
 
 /** The Krallen picture the aura reward shows: her level 3 icon, as before the 15 Nov 2026 rebalance. */
 const AURA_PICTURE_LEVEL = 3;
@@ -275,7 +276,7 @@ export const rewardBadge = (reward: EventReward, gained = false, realm?: Resourc
       // Flash's own Monster Madness prize pictures (upstream `events/wotc/wotc_reward<n>.png`).
       const power = Math.min(Math.max(Math.floor(reward.power), 1), KORATH_POWER_SHORT.length);
       const image = el("img", "events-reward__image events-reward__image--korath");
-      image.src = `/events/korath-power-${power}.png`;
+      image.src = artUrl(`/events/korath-power-${power}.png`);
       image.alt = "";
       image.decoding = "async";
       pictures.append(image);
@@ -285,7 +286,7 @@ export const rewardBadge = (reward: EventReward, gained = false, realm?: Resourc
     case "crystal": {
       // A Monster Madness crystal: it unlocks a champion's next ability.
       const image = el("img", "events-reward__image events-reward__image--crystal");
-      image.src = `${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`;
+      image.src = artUrl(`${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`);
       image.alt = "";
       image.decoding = "async";
       pictures.append(image);
@@ -295,7 +296,7 @@ export const rewardBadge = (reward: EventReward, gained = false, realm?: Resourc
     case "eventClear": {
       // The clear's pick: the cannon's next tier or a crystal (owner, 30 Nov 2026).
       const image = el("img", "events-reward__image events-reward__image--crystal");
-      image.src = `${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`;
+      image.src = artUrl(`${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`);
       image.alt = "";
       image.decoding = "async";
       pictures.append(gameIcon("gift", { size: 24, decorative: true, className: "events-reward__icon" }), image);
@@ -481,7 +482,8 @@ const banner = (event: EventView): HTMLElement[] => {
   const classic = classicLook() && Boolean(event.bannerClassic);
   const band = el("div", `events-card__banner events-card__banner--${event.kind}${classic ? " events-card__banner--classic" : ""}`);
   const image = el("img", "events-card__banner-image");
-  image.src = classic ? event.bannerClassic! : event.banner;
+  // The server names the banner by its path on the page (`/events/...`).
+  image.src = artUrl(classic ? event.bannerClassic! : event.banner);
   image.alt = "";
   image.decoding = "async";
   image.addEventListener("error", () => band.remove(), { once: true });
@@ -964,7 +966,7 @@ export class EventCards {
     const strip = el("div", "events-clear-strip");
     const art = el("span", "events-clear-strip__art");
     const crystal = el("img", "events-clear-strip__crystal");
-    crystal.src = `${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`;
+    crystal.src = artUrl(`${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`);
     crystal.alt = "";
     art.append(gameIcon("gift", { size: 32, decorative: true, className: "events-clear-strip__gift" }), crystal);
     const words = el("span", "events-clear-strip__words");

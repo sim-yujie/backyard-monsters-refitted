@@ -41,6 +41,7 @@
 
 import { Assets, Container, Sprite, Texture } from "pixi.js";
 import type { CreepSnapshot } from "@/game/combat/rules";
+import { artUrl } from "@/artUrl";
 
 /** A sticker: its picture and what a player would call it. */
 export interface StatusIcon {
@@ -132,7 +133,7 @@ export const STATUS_ICON_FILES = [
 ] as const;
 
 /** Where an effect's picture is served from. */
-export const statusIconUrl = (id: string): string => `${import.meta.env.BASE_URL}status-icons/${id}.webp`;
+export const statusIconUrl = (id: string): string => artUrl(`${import.meta.env.BASE_URL}status-icons/${id}.webp`);
 
 /** One icon to show: the effect and how many stacks it has. */
 export interface ActiveStatus {

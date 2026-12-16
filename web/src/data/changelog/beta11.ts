@@ -1,3 +1,4 @@
+import { artUrl } from "@/artUrl";
 import type { ChangelogRelease } from "./types";
 
 /**
@@ -21,37 +22,37 @@ export const BETA_11: ChangelogRelease = {
   moreLabel: "Full details on Patreon",
   cards: [
     {
-      image: "/whats-new/beta11-moloch.webp",
+      image: artUrl("/whats-new/beta11-moloch.webp"),
       title: "Moloch raids the Inferno",
       text: "Moloch's monsters now raid your Inferno yard while you are there. Higher Inferno levels bring more sides, and from level 30 a wild Korath. 90% or more pays 10 Shiny.",
     },
     {
-      image: "/whats-new/beta11-yard.webp",
+      image: artUrl("/whats-new/beta11-yard.webp"),
       title: "Your yard comes alive",
       text: "In the Modern look your main yard has weather, grass, flowers and critters. Pick the look, weather and sounds in Settings → Look and sound.",
     },
     {
-      image: "/whats-new/beta11-daydream.webp",
+      image: artUrl("/whats-new/beta11-daydream.webp"),
       title: "Daydream",
       text: "More → Daydream shows your yard with no buttons, with day and night. You are offline while it runs. Tap, then Back to game.",
     },
     {
-      image: "/whats-new/beta11-map.webp",
+      image: artUrl("/whats-new/beta11-map.webp"),
       title: "Map Room 2 filters",
       text: "Filter shows only your outposts with idle workers, and Next idle jumps to each one. Camps filter by destroyed or not and by tribe.",
     },
     {
-      image: "/whats-new/beta11-alliance.webp",
+      image: artUrl("/whats-new/beta11-alliance.webp"),
       title: "Alliance members",
       text: "Leaders and Officers see who helped today and each member's outposts on the Members tab, and can sort by them.",
     },
     {
-      image: "/whats-new/beta11-outpost.webp",
+      image: artUrl("/whats-new/beta11-outpost.webp"),
       title: "Outpost bonus",
       text: "Your own outposts show their land, height and neighbours bonus under the top bar. Tap a row to see what it does.",
     },
     {
-      image: "/whats-new/beta11-repair.webp",
+      image: artUrl("/whats-new/beta11-repair.webp"),
       title: "Call the repairman!",
       text: "Flash's repair window is back when your yard has damaged buildings: start the repairs for free, or finish them now in the Shop.",
     },

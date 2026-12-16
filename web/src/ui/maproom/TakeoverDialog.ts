@@ -15,6 +15,7 @@ import { formatAmount } from "@/ui/format";
 import { Popup } from "@/ui/Popup";
 import { RESOURCE_KEYS, resourceAmount, resourceIcon, type ResourceKey } from "@/ui/resourceIcon";
 import { GROUND_BONUS_TITLE, groundBonusIcons } from "./groundBonus";
+import { artUrl } from "@/artUrl";
 
 /**
  * The takeover confirm dialog (issue #82): Flash's `PopupTakeover`
@@ -342,7 +343,7 @@ export const showTakenOver = (
 };
 
 /** Monster Madness's logo (Flash `events/wotc/mm_logo_meter.png`). */
-export const MONSTER_MADNESS_LOGO = "/events/monster-madness-logo.png";
+export const MONSTER_MADNESS_LOGO = artUrl("/events/monster-madness-logo.png");
 
 /** One event's points from the takeover: its logo (or name), "+2.1M", "Total 45M". */
 const scoreRow = (score: TakeoverScore): HTMLElement => {

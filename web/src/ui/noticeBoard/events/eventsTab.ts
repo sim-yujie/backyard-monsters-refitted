@@ -41,6 +41,7 @@ import {
   type EventsSource,
 } from "./eventsSource";
 import { countdownLine, eventArt, featureBand, glassCard, paintedArt, paintedBand, paintedPoster, posterLettering, utcDay } from "./posterArt";
+import { artUrl } from "@/artUrl";
 
 /**
  * The Notice Board's Events tab (beta 12, owner 14 Dec 2026): the Events page
@@ -194,7 +195,7 @@ const prizePoster = (source: EventsSource, waiting: number): PosterSpec => ({
   build: () => {
     const body = posterBody("nb-ev nb-prize");
     const art = el("div", "nb-prize__art");
-    const crystal = posterPicture(`${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`, "nb-prize__crystal");
+    const crystal = posterPicture(artUrl(`${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`), "nb-prize__crystal");
     art.append(gameIcon("gift", { size: 32, decorative: true, className: "nb-prize__gift" }), crystal);
     if (waiting > 1) art.append(el("span", "nb-prize__count", `×${waiting}`));
     body.append(

@@ -117,7 +117,8 @@ export class UpdateCheck {
 
 /** The live game page's HTML, past every cache. */
 export const fetchLivePage = async (): Promise<string> => {
-  const response = await fetch(import.meta.env.BASE_URL, {
+  const page = import.meta.env.BASE_URL; // the page itself, not art
+  const response = await fetch(page, {
     cache: "no-store",
     credentials: "same-origin",
   });

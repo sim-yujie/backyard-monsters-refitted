@@ -118,6 +118,33 @@ describe("vercel.json", () => {
   });
 
   /**
+   * Vercel request cut (16 Dec 2026): with VITE_ART_URL set the page's pictures come from the
+   * art name (`src/artFolders.ts`), but old open tabs, a build without it and the rollback still
+   * ask Vercel, so every folder of web/public is kept there too, never re-asked on each showing.
+   * A week where pictures are not changed in place (new art gets a new name); a day where they
+   * are (the UI's skins and icons, portraits, the map's sheets, event and What's new pictures).
+   * The game server sends the same times (`server/src/middleware/corsCacheControlSetup.ts`).
+   */
+  it("keeps every picture folder of web/public, a week or a day", () => {
+    const PUBLIC = fileURLToPath(new URL("../public/", import.meta.url));
+    const folders = readdirSync(PUBLIC, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+    const cacheOf = (folder: string) =>
+      config.headers
+        .filter((rule) => {
+          const pattern = new RegExp(`^${rule.source.replace("(.*)", ".*").replace(":path*", ".*")}$`);
+          return pattern.test(`/${folder}/x.webp`) && rule.source !== "/(.*)";
+        })
+        .flatMap((rule) => rule.headers.filter((h) => h.key === "Cache-Control").map((h) => h.value));
+    const DAY = ["events", "maproom", "portraits", "ui", "whats-new"];
+    for (const folder of folders) {
+      const values = cacheOf(folder);
+      expect(values, folder).toHaveLength(1);
+      if (folder === "fonts") continue;
+      expect(values[0], folder).toMatch(DAY.includes(folder) ? /^public, max-age=86400\b/ : /^public, max-age=604800$/);
+    }
+  });
+
+  /**
    * Beta 9 (speed item 9): the game's script is split into pieces the page fetches as it
    * goes (`vite.config.ts` bundles them to /static/, named after their contents). They
    * must stay on Vercel and be kept for good; a rewrite would send them to the server.

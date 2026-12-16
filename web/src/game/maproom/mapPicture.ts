@@ -1,4 +1,5 @@
 import { Assets, type Texture } from "pixi.js";
+import { artUrl } from "@/artUrl";
 
 /**
  * A picture drawn beside the player's own outpost on the map, fetched once and
@@ -9,7 +10,7 @@ import { Assets, type Texture } from "pixi.js";
  * - Classic's idle helper: Flash's blue helper, redrawn sharp (owner, 5 Nov 2026),
  *   shown while a helper there is free, the opposite of the badge.
  */
-const BASE = `${import.meta.env.BASE_URL}maproom/`;
+const BASE = artUrl(`${import.meta.env.BASE_URL}maproom/`);
 export const CONSTRUCTION_BADGE_URL = `${BASE}construction@2x.webp`;
 export const IDLE_HELPER_URL = `${BASE}idle-helper@4x.webp`;
 

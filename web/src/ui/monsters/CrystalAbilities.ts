@@ -18,6 +18,7 @@ import { crystalArt, crystalImage, crystalShadeImage, crystalStill } from "@/ui/
 import { eventsArt } from "@/ui/events/eventsArt";
 import { Popup } from "@/ui/Popup";
 import "@/ui/styles/crystals.css";
+import { artUrl } from "@/artUrl";
 
 /**
  * The Champion tab's Abilities view and its pop-ups (Monster Madness
@@ -34,9 +35,6 @@ import "@/ui/styles/crystals.css";
  * The words and counts are `game/events/crystals.ts`; the server checks every
  * spend (`champion/crystal`).
  */
-
-const BASE = import.meta.env.BASE_URL;
-const url = (path: string): string => `${BASE}${path.replace(/^\//, "")}`;
 
 /**
  * Each ability's icon: its painting (the Obsidian Hide style, owner's pick C1, 28 Nov 2026) seen through a
@@ -61,7 +59,7 @@ const ABILITY_ICON: Readonly<Record<AbilityInfo["id"], string>> = {
 
 /** The ability's gem; its dull stone when `locked`. */
 export const abilityIconUrl = (ability: AbilityInfo, locked = false): string =>
-  url(`/ui/abilities/gem-c/${ABILITY_ICON[ability.id]}${locked ? ".locked" : ""}.webp`);
+  artUrl(`/ui/abilities/gem-c/${ABILITY_ICON[ability.id]}${locked ? ".locked" : ""}.webp`);
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string) => {
   const element = document.createElement(tag);

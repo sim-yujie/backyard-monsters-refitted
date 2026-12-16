@@ -2,6 +2,7 @@ import { tutTarget, TutTarget } from "@/game/guide/targets";
 import { el } from "@/ui/dom";
 import { Popup } from "@/ui/Popup";
 import "./damageWindow.css";
+import { artUrl } from "@/artUrl";
 
 /**
  * Flash's "Call the repairman!" window, back in place of the one-line
@@ -49,7 +50,7 @@ export const devShowDamageWindow = (search: string = window.location.search): bo
  * Desk 9 Dec 2026: "use the Flash monster in Modern too"). Its 159 x 129
  * source is shown at that size or smaller, never enlarged.
  */
-export const DAMAGE_PICTURE = `${import.meta.env.BASE_URL}popups/duct-tape.png`;
+export const DAMAGE_PICTURE = artUrl(`${import.meta.env.BASE_URL}popups/duct-tape.png`);
 
 export interface DamageWindowOptions {
   /** Where it mounts: the modal layer. */

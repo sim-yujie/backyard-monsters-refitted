@@ -14,6 +14,7 @@ import "@/ui/events/whats-new.css";
 import { openBigView } from "../bigView";
 import { registerBoardTab, type BoardContext, type BoardTab, type PosterSpec } from "../contract";
 import { posterBody, posterButton, posterHead, posterPicture, progressBar } from "../poster";
+import { artUrl } from "@/artUrl";
 
 /**
  * The Notice Board's News tab (beta 12, owner 14 Dec 2026): "What's new" and
@@ -238,7 +239,7 @@ const monthName = (month: string): string => MONTHS[Number(month.slice(5, 7)) - 
 
 /** The painted heart of the Support panel (`public/ui/support/`). */
 const fundHeart = (): HTMLImageElement => {
-  const base = `${import.meta.env.BASE_URL}ui/support/heart`;
+  const base = artUrl(`${import.meta.env.BASE_URL}ui/support/heart`);
   const image = posterPicture(`${base}-128.webp`, "nb-fund__heart");
   image.srcset = `${base}-128.webp 128w, ${base}-256.webp 256w`;
   image.sizes = "64px";

@@ -122,10 +122,9 @@ const devFreeze = (): number | null => {
 /** One marcher: its portrait (a round token for Modern's square paintings) and its count or "Lv" on a chip. */
 const unitOf = (marcher: Marcher, index: number): HTMLElement => {
   const champion = marcher.count === null;
+  const token = !champion && marcher.picture.src.includes("/portraits/"); // art path, not fetched
   const unit = part(
-    `repeat-bar__unit${champion ? " repeat-bar__unit--champion" : ""}${
-      !champion && marcher.picture.src.includes("/portraits/") ? " repeat-bar__unit--token" : ""
-    }`,
+    `repeat-bar__unit${champion ? " repeat-bar__unit--champion" : ""}${token ? " repeat-bar__unit--token" : ""}`,
   );
   unit.style.setProperty("--marcher", String(index));
   const image = document.createElement("img");

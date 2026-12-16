@@ -60,7 +60,7 @@ export interface Portrait {
 /** `card` for the big picture on a monster's card, `icon` for a row or a slot. */
 export type PortraitSize = "card" | "icon";
 
-const painted = (file: string): string => `${import.meta.env.BASE_URL}portraits/${file}.webp`;
+const painted = (file: string): string => artUrl(`${import.meta.env.BASE_URL}portraits/${file}.webp`);
 
 const portrait = (paintedFile: string | null, original: string): Portrait =>
   paintedFile === null || classicLook() ? { src: original, fallback: null } : { src: painted(paintedFile), fallback: original };

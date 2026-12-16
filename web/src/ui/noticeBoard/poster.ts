@@ -3,6 +3,7 @@ import { el } from "@/ui/dom";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { resourceIcon, type ResourceKey } from "@/ui/resourceIcon";
 import type { BoardContext, PosterSpec } from "./contract";
+import { artUrl } from "@/artUrl";
 
 /**
  * The Notice Board's poster (look A, owner pick 14 Dec 2026): a sheet of
@@ -20,7 +21,7 @@ import type { BoardContext, PosterSpec } from "./contract";
 export const POSTER_TILTS: readonly number[] = [-1.6, 1.2, -0.8, 1.8, -1.2];
 
 /** A file under `public/noticeboard/`. */
-export const boardArt = (file: string): string => `${import.meta.env.BASE_URL}noticeboard/${file}`;
+export const boardArt = (file: string): string => artUrl(`${import.meta.env.BASE_URL}noticeboard/${file}`);
 
 /** The NEW rosette. */
 export const newRosette = (): HTMLElement => {
