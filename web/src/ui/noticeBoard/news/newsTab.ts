@@ -1,4 +1,5 @@
 import { announcementImageUrl, dismissAnnouncement, fetchAnnouncements, type Announcement } from "@/api/announcements";
+import { fetchServerFund, type ServerFund } from "@/api/serverFund";
 import { markShownOnThisPage } from "@/game/announcements/announcementQueue";
 import { latestRelease, localSeen, markSeen } from "@/game/events/whatsNew";
 import { CHANGELOG, type ChangelogRelease } from "@/data/changelog";
@@ -7,11 +8,12 @@ import { announcementGift, onGiftClaimed } from "@/ui/announcements/announcement
 import { el } from "@/ui/dom";
 import { releaseBody } from "@/ui/events/WhatsNewDialog";
 import { gameIcon } from "@/ui/gameIcon";
+import { openSupportPanel } from "@/ui/support/SupportPanel";
 import "@/ui/announcements/announcements.css";
 import "@/ui/events/whats-new.css";
 import { openBigView } from "../bigView";
 import { registerBoardTab, type BoardContext, type BoardTab, type PosterSpec } from "../contract";
-import { posterBody, posterButton, posterHead, posterPicture } from "../poster";
+import { posterBody, posterButton, posterHead, posterPicture, progressBar } from "../poster";
 
 /**
  * The Notice Board's News tab (beta 12, owner 14 Dec 2026): "What's new" and
@@ -24,9 +26,18 @@ import { posterBody, posterButton, posterHead, posterPicture } from "../poster";
  *   a template (a gift box for a gift, a sealed letter otherwise), its first
  *   lines and its gift's Claim; Read opens it whole. Showing them does what the
  *   Account menu's News did: each the player had not dismissed is dismissed.
- * - **Past updates**: the older releases, opened big.
+ * - **Server fund** (owner, 15 Dec 2026), right after What's new: this
+ *   month's donations against the server's monthly cost, both typed by the
+ *   owner on the dashboard, and a button to the Support panel. Hidden while
+ *   the owner has set no monthly cost.
+ * - **Past updates** (owner, 15 Dec 2026): the {@link PAST_BUGLES} releases
+ *   before the newest each get their own Bugle, the same newspaper as What's
+ *   new; the ones older still lie in one "Older updates" pile, opened big.
  *
- * The list is read when the tab is first counted, again when it is shown after
+ * Order: a gift to claim, What's new, Server fund, the other announcements,
+ * the past Bugles (newest first), the Older updates pile.
+ *
+ * The list (and the fund) is read when the tab is first counted, again when it is shown after
  * a while, and after a gift is claimed.
  */
 
@@ -35,12 +46,14 @@ const NEWS_FRESH_MS = 120_000;
 
 interface NewsFeed {
   list: Announcement[] | null;
+  /** This month's server fund; null while unread, unreadable or with no monthly cost set. */
+  fund: ServerFund | null;
   readAt: number;
   loading: boolean;
   failed: boolean;
 }
 
-const feed: NewsFeed = { list: null, readAt: 0, loading: false, failed: false };
+const feed: NewsFeed = { list: null, fund: null, readAt: 0, loading: false, failed: false };
 let boardCtx: BoardContext | null = null;
 let stopGifts: (() => void) | null = null;
 /** Announcements dismissed from this page, so a redraw does not send it again. */
@@ -51,7 +64,7 @@ const releasesSeen = new Set<string>();
 const load = (ctx: BoardContext): void => {
   if (feed.loading) return;
   feed.loading = true;
-  void fetchAnnouncements().then(
+  const news = fetchAnnouncements().then(
     (answer) => {
       feed.list = answer.announcements;
       feed.failed = false;
@@ -59,7 +72,15 @@ const load = (ctx: BoardContext): void => {
     () => {
       feed.failed = feed.list === null;
     },
-  ).finally(() => {
+  );
+  // The fund's read failing only keeps what was shown (or no card): it never fails the tab.
+  const fund = fetchServerFund().then(
+    (answer) => {
+      feed.fund = answer.fund ?? null;
+    },
+    () => undefined,
+  );
+  void Promise.all([news, fund]).finally(() => {
     feed.loading = false;
     feed.readAt = Date.now();
     ctx.changed();
@@ -121,16 +142,23 @@ const openReleaseBig = (ctx: BoardContext, releases: readonly ChangelogRelease[]
   });
 };
 
-/** The newest release as "The Backyard Bugle": front-page picture and headline, three small ones, Read all. */
-const whatsNewPoster = (release: ChangelogRelease): PosterSpec => ({
-  id: "whats-new",
+/** How many releases before the newest get their own Bugle (owner, 15 Dec 2026); older ones lie in one pile. */
+export const PAST_BUGLES = 6;
+
+/**
+ * A release as "The Backyard Bugle": front-page picture and headline, three
+ * small ones, Read. The newest is What's new (NEW until seen, and shown marks
+ * it seen, as the pop-up did); a past one is the same paper, never NEW.
+ */
+const buglePoster = (release: ChangelogRelease, latest: boolean): PosterSpec => ({
+  id: latest ? "whats-new" : `bugle-${release.version}`,
   kind: "whatsnew",
-  title: `What's new: ${release.title}`,
+  title: latest ? `What's new: ${release.title}` : `The Backyard Bugle: ${release.title}`,
   size: "big",
-  newKey: releaseKey(release),
+  newKey: latest ? releaseKey(release) : null,
   build: (ctx) => {
-    // The poster replaces the login pop-up: being shown marks the release seen.
-    if (!releasesSeen.has(release.version)) {
+    // The newest poster replaces the login pop-up: being shown marks the release seen.
+    if (latest && !releasesSeen.has(release.version)) {
       releasesSeen.add(release.version);
       void markSeen(release.version);
     }
@@ -138,7 +166,7 @@ const whatsNewPoster = (release: ChangelogRelease): PosterSpec => ({
     const mast = el("div", "nb-paper__mast");
     mast.append(el("span", "nb-paper__name", "The Backyard Bugle"), el("span", "nb-paper__issue", release.title));
     const [lead, ...rest] = release.cards;
-    const open = (): void => openReleaseBig(ctx, [release], `What's new: ${release.title}`);
+    const open = (): void => openReleaseBig(ctx, [release], `${latest ? "What's new" : "The Backyard Bugle"}: ${release.title}`);
     body.append(mast);
     if (lead) {
       const front = el("figure", "nb-paper__lead");
@@ -160,28 +188,91 @@ const whatsNewPoster = (release: ChangelogRelease): PosterSpec => ({
   },
 });
 
-/** The releases before the newest: the last one's picture, opened big with every older one under it. */
-const pastPoster = (older: readonly ChangelogRelease[]): PosterSpec | null => {
-  const [last] = older;
-  if (!last) return null;
+/** The releases older than the past Bugles: one pile, the newest's picture on top, opened big with every one. */
+const olderPoster = (older: readonly ChangelogRelease[]): PosterSpec | null => {
+  if (older.length === 0) return null;
   return {
-    id: "past-updates",
+    id: "older-updates",
     kind: "past",
-    title: "Past updates",
+    title: "Older updates",
     build: (ctx) => {
       const body = posterBody("nb-past");
-      const open = (): void => openReleaseBig(ctx, older, "Past updates");
+      const open = (): void => openReleaseBig(ctx, older, "Older updates");
       const pile = el("div", "nb-past__pile");
       for (const release of older.slice(0, 3).reverse()) {
         const card = release.cards[0];
         if (card) pile.append(posterPicture(card.image, "nb-past__photo"));
       }
       pile.addEventListener("click", open);
-      body.append(posterHead("Past updates", older.map((release) => release.title).slice(0, 3).join(" · ")), pile, posterButton("Read", open, "ghost"));
+      body.append(posterHead("Older updates", older.map((release) => release.title).slice(0, 3).join(" · ")), pile, posterButton("Read", open, "ghost"));
       return body;
     },
   };
 };
+
+/* ── Server fund ───────────────────────────────────────────────────────── */
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** "$18", "$18.50". */
+export const dollars = (amount: number): string => {
+  const value = Math.round(Math.max(0, amount) * 100) / 100;
+  return `$${Number.isInteger(value) ? value : value.toFixed(2)}`;
+};
+
+/** The fund's words (owner, 15 Dec 2026): short of the goal, or paid for with any extra toward next month. */
+export const fundWords = (fund: ServerFund): { readonly paid: boolean; readonly line: string; readonly extra: string | null } => {
+  if (fund.donated >= fund.goal) {
+    const extra = fund.donated - fund.goal;
+    return {
+      paid: true,
+      line: "This month's server is paid for. Thank you!",
+      extra: extra >= 0.01 ? `+${dollars(extra)} toward next month` : null,
+    };
+  }
+  return { paid: false, line: `${dollars(fund.donated)} of ${dollars(fund.goal)} this month — ${dollars(fund.goal - fund.donated)} short`, extra: null };
+};
+
+/** The month's name for "YYYY-MM". */
+const monthName = (month: string): string => MONTHS[Number(month.slice(5, 7)) - 1] ?? "";
+
+/** The painted heart of the Support panel (`public/ui/support/`). */
+const fundHeart = (): HTMLImageElement => {
+  const base = `${import.meta.env.BASE_URL}ui/support/heart`;
+  const image = posterPicture(`${base}-128.webp`, "nb-fund__heart");
+  image.srcset = `${base}-128.webp 128w, ${base}-256.webp 256w`;
+  image.sizes = "64px";
+  return image;
+};
+
+/** The server fund: the heart, the month's bar and dollars, and the way to the Support panel. */
+const fundPoster = (fund: ServerFund): PosterSpec => ({
+  id: "server-fund",
+  kind: "fund",
+  title: "Server fund",
+  build: (ctx) => {
+    const words = fundWords(fund);
+    const body = posterBody(`nb-fund${words.paid ? " nb-fund--paid" : ""}`);
+    const month = monthName(fund.month);
+    body.append(posterHead("Server fund", month ? `${month}'s server bill` : undefined));
+    const figure = el("div", "nb-fund__figure");
+    const amounts = el("p", "nb-fund__amounts");
+    amounts.append(el("span", "nb-fund__donated", dollars(fund.donated)), el("span", "nb-fund__goal", ` / ${dollars(fund.goal)}`));
+    const bar = progressBar(fund.donated, fund.goal);
+    bar.classList.add("nb-fund__bar");
+    bar.setAttribute("role", "img");
+    bar.setAttribute("aria-label", `${dollars(fund.donated)} of ${dollars(fund.goal)}`);
+    const side = el("div", "nb-fund__side");
+    side.append(amounts, bar);
+    figure.append(fundHeart(), side);
+    body.append(figure, el("p", "nb-fund__line", words.line));
+    if (words.extra) body.append(el("p", "nb-fund__extra", words.extra));
+    const help = posterButton("Help keep the server running", () => openSupportPanel({ container: ctx.mounts.overlay.modal }));
+    help.classList.add("nb-fund__help");
+    body.append(help);
+    return body;
+  },
+});
 
 /* ── Announcements ─────────────────────────────────────────────────────── */
 
@@ -271,6 +362,7 @@ const follow = (ctx: BoardContext): void => {
   stopGifts?.();
   boardCtx = ctx;
   feed.list = null;
+  feed.fund = null;
   feed.readAt = 0;
   stopGifts = onGiftClaimed(() => load(ctx));
   // A release this device has seen already (its pop-up, before the board) is not NEW.
@@ -282,18 +374,25 @@ const follow = (ctx: BoardContext): void => {
 const showingNews = (ctx: BoardContext): boolean => ctx.mounts.overlay.modal.querySelector('.nb[data-tab="news"]') !== null;
 
 /** Every poster of the tab, in order. */
-export const newsPosters = (list: readonly Announcement[] | null, failed: boolean, releases: readonly ChangelogRelease[] = CHANGELOG): PosterSpec[] => {
+export const newsPosters = (
+  list: readonly Announcement[] | null,
+  failed: boolean,
+  releases: readonly ChangelogRelease[] = CHANGELOG,
+  fund: ServerFund | null = null,
+): PosterSpec[] => {
   const posters: PosterSpec[] = [];
-  const [latest, ...older] = releases;
+  const [latest, ...past] = releases;
   // A gift still to claim goes first, where it cannot be missed (astra stand-in, 14 Dec 2026).
   const waiting = (item: Announcement): boolean => giftOf(item) !== null && item.claimed !== true;
   const items = list ?? [];
   items.filter(waiting).forEach((item) => posters.push(announcementPoster(item, 1)));
-  if (latest) posters.push(whatsNewPoster(latest));
+  if (latest) posters.push(buglePoster(latest, true));
+  if (fund && fund.goal > 0) posters.push(fundPoster(fund));
   items.filter((item) => !waiting(item)).forEach((item, index) => posters.push(announcementPoster(item, index)));
   if (!list && failed && boardCtx) posters.push(statusPoster(boardCtx));
-  const past = pastPoster(older);
-  if (past) posters.push(past);
+  past.slice(0, PAST_BUGLES).forEach((release) => posters.push(buglePoster(release, false)));
+  const older = olderPoster(past.slice(PAST_BUGLES));
+  if (older) posters.push(older);
   return posters;
 };
 
@@ -306,7 +405,7 @@ export const newsTab: BoardTab = {
   posters: (ctx) => {
     follow(ctx);
     if (showingNews(ctx) && Date.now() - feed.readAt > NEWS_FRESH_MS) load(ctx);
-    return newsPosters(feed.list, feed.failed);
+    return newsPosters(feed.list, feed.failed, CHANGELOG, feed.fund);
   },
 };
 
@@ -319,6 +418,7 @@ export const resetNewsTab = (): void => {
   stopGifts = null;
   boardCtx = null;
   feed.list = null;
+  feed.fund = null;
   feed.readAt = 0;
   feed.loading = false;
   feed.failed = false;

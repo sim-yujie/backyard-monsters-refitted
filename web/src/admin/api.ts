@@ -1480,3 +1480,31 @@ export const fetchModConversations = (
 
 export const fetchModConversation = (threadid: number): Promise<Envelope<{ conversation: ModConversation }>> =>
   adminGet(`${ADMIN}/modmail/${threadid}`);
+
+/**
+ * The server fund (server `controllers/serverFund/routes.ts`, owner 15 Dec
+ * 2026): this month's donations and the monthly server cost, both typed by
+ * the owner; the game's Notice Board shows them on its News tab.
+ */
+export interface ServerFundStored {
+  goal: number;
+  donated: number;
+  /** "YYYY-MM" (Philippine time) the donations were typed for; null if never. */
+  month: string | null;
+}
+
+export interface ServerFundPanelView {
+  stored: ServerFundStored;
+  /** This month, "YYYY-MM", Philippine time. */
+  month: string;
+  /** What players see now; null while no monthly cost is set (no card). */
+  fund: { goal: number; donated: number; month: string } | null;
+  updatedAt: string | null;
+  updatedBy: number | null;
+  max: number;
+}
+
+export const fetchServerFundPanel = (): Promise<Envelope<ServerFundPanelView>> => adminGet(`${ADMIN}/server-fund`);
+
+export const changeServerFund = (change: { goal: number; donated: number }): Promise<Envelope<ServerFundPanelView>> =>
+  adminPost(`${ADMIN}/server-fund`, change as unknown as JsonBody);

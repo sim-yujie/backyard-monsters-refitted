@@ -59,7 +59,7 @@ describe("the menu", () => {
     expect(pageHome("moderation")).toBe("moderation");
     expect(pageViews("moderation")).toEqual(["moderation", "photos", "find", "attacks", "flagged", "suspicious", "watch", "moderators", "chatfilter", "modmail"]);
     expect(pageViews("support")).toEqual(["bugs", "shiny", "chat"]);
-    expect(pageViews("announcements")).toEqual(["announcements"]);
+    expect(pageViews("announcements")).toEqual(["announcements", "serverfund"]);
     expect(pageViews("events")).toEqual(["events"]);
     expect(pageViews("server")).toEqual(["health"]);
     expect(pageOf("health")).toBe("server");

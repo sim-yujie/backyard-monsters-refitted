@@ -68,6 +68,9 @@ export class BigView {
     const frame = el("div", "nb-big__frame");
     if (options.art) {
       const art = el("div", "nb-big__art");
+      // The picture whole (owner, 15 Dec 2026), over a blurred, bigger copy of itself that fills the rest.
+      const whole = typeof options.art === "string" ? options.art : options.art.querySelector(".nb-ev__band-img")?.getAttribute("src");
+      if (whole) art.append(posterPicture(whole, "nb-big__smear"));
       art.append(typeof options.art === "string" ? posterPicture(options.art, "nb-big__img") : options.art);
       if (typeof options.art !== "string") art.classList.add("nb-big__art--template");
       if (options.lettering) art.append(options.lettering);
@@ -77,8 +80,9 @@ export class BigView {
     this.sheet.append(options.content());
     const close = el("button", "nb-big__close");
     close.type = "button";
+    // The game's painted close disc (`--skin-close`, Modern and Classic), as the board's own (owner, 15 Dec 2026).
     close.setAttribute("aria-label", "Close the big poster");
-    close.textContent = "✕";
+    close.title = "Close";
     close.addEventListener("click", () => this.close());
     frame.append(this.sheet, close);
     root.append(scrim, frame);

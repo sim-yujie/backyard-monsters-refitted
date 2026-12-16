@@ -251,8 +251,8 @@ describe("the owner's first look", () => {
     ]);
     expect(document.querySelector("#view-attacks .subnav-more")?.classList.contains("is-current")).toBe(true);
     expect(document.querySelector("#view-attacks .subnav-more .more-wide")?.textContent).toBe("Attack log");
-    // Announcements keeps only announcements: no tab row; Events has its own menu link.
-    expect(tabs("announcements")).toEqual([]);
+    // Announcements and its Server fund tab (owner, 15 Dec 2026); Events has its own menu link.
+    expect(tabs("announcements")).toEqual(["Announcements", "Server fund"]);
     expect(tabs("events")).toEqual([]);
     expect([...document.querySelectorAll(".nav .nav-label")].map((l) => l.textContent)).toContain("Events");
     // The Events link counts the live events, and Home names them.

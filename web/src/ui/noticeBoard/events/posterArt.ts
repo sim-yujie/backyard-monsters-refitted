@@ -7,6 +7,7 @@ import { waveFeed } from "@/game/waves/waveFeed";
 import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
 import { boardArt, posterIcon, posterPicture } from "../poster";
+import { liquidGlass } from "./liquidGlass";
 
 /**
  * The pictures on the Events tab's posters (beta 12), so every event looks
@@ -158,4 +159,49 @@ export const featureBand = (
   box.append(middle);
   band.append(left, box, ...right, el("span", `nb-weekend__pct nb-ev__band-stamp`, stamp));
   return band;
+};
+
+/* ── Glass cards (owner, 15 Dec 2026) ────────────────────────────────────── */
+
+/** How an event's picture fills its card, by its shape. */
+export type GlassArtShape = "painted" | "banner" | "template";
+
+export const glassArtShape = (art: HTMLElement): GlassArtShape =>
+  art.classList.contains("nb-ev__band--painted") ? "painted" : art.classList.contains("nb-ev__band--template") ? "template" : "banner";
+
+/**
+ * An event card with its picture as the whole card's background and its
+ * words and buttons on a floating card of Apple-style Liquid Glass (owner,
+ * 15-16 Dec 2026: picked shape C, "apple's liquid glass"; `liquidGlass.ts`). `body`
+ * holds the picture first (`art`, from {@link eventArt}, {@link paintedBand}
+ * or {@link featureBand}), then everything else, which moves onto the glass.
+ *
+ * - A painted poster (3:4) covers the card, its top (the face) in the open part.
+ * - A template band (the event's colours and two monsters) fills the card, the monsters in the open part.
+ * - A wide banner (6:1, 3:1) would lose most of itself covering a tall card,
+ *   so it shows whole across the card (at the top on a PC, just above the glass
+ *   on a phone's tall card), over a blurred, enlarged copy of itself that fills
+ *   the rest of the card.
+ */
+export const glassCard = (body: HTMLElement, art: HTMLElement): HTMLElement => {
+  const shape = glassArtShape(art);
+  body.classList.add("nb-glass");
+  body.dataset["glassArt"] = shape;
+  const panel = el("div", "nb-glass__panel");
+  panel.append(...[...body.children].filter((child) => child !== art));
+  if (shape === "banner") {
+    const bg = el("div", "nb-glass__bg nb-glass__bg--smear");
+    const source = art.querySelector("img")?.getAttribute("src");
+    if (source) bg.append(posterPicture(source, "nb-glass__smear"));
+    bg.addEventListener("click", () => art.click());
+    art.classList.add("nb-glass__window", "nb-glass__window--art");
+    // The open part above the banner shows its blurred copy: nothing on a PC (the banner on top), most of a
+    // phone's tall card (the banner sits on the glass, the blurred scene above it).
+    body.replaceChildren(bg, el("div", "nb-glass__window nb-glass__window--above"), art, panel);
+  } else {
+    art.classList.add("nb-glass__bg");
+    body.replaceChildren(art, el("div", "nb-glass__window"), panel);
+  }
+  liquidGlass(panel);
+  return body;
 };
