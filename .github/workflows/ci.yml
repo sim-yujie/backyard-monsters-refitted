@@ -68,9 +68,27 @@ jobs:
       - name: Combat-rules copies in the server match the web originals
         run: node tools/sync-combat-rules.mjs --check
 
-  server:
+  # The server's typecheck, lint and tests (owner, 17 Dec 2026: faster CI).
+  # One after another on one runner the tests took 11-14 minutes, so they
+  # are split over two runners at once: bun test --shard, balanced by each
+  # file's seconds in server/test-timings.json (from CI run 50060488574; a
+  # file not in it still runs, in one shard or the other). Each shard runs
+  # its files exactly as before (one at a time, --isolate) against its own
+  # Postgres and Redis. Not --parallel on one runner: four files at once
+  # slowed each test ~10% and pushed one that takes 3.3-4.6 s alone past
+  # bun's 5 s limit (run 50072220673). The `server` job after the shards
+  # passes only when both passed and together ran every server test file.
+  server-shard:
+    name: server shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    outputs:
+      files-1: ${{ steps.tests.outputs.files-1 }}
+      files-2: ${{ steps.tests.outputs.files-2 }}
     defaults:
       run:
         working-directory: server
@@ -135,8 +153,10 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
       - name: Typecheck
+        if: matrix.shard == 1
         run: bun run typecheck
       - name: Lint
+        if: matrix.shard == 1
         run: bun run lint
       - name: Build the test database (as db:init does)
         env:
@@ -150,48 +170,37 @@ jobs:
       # Bun runs files in the order the disk lists them, which differs between
       # GitHub's Azure and AWS runners; without it the leaks failed CI at
       # random (18 Nov 2026, RECURRING-PROBLEMS.md).
-      #
-      # The suite in two steps (owner, 17 Dec 2026: faster CI). One after
-      # another on one processor it took 11-14 minutes, nearly all of it
-      # battle simulations that touch no database. So the files that use the
-      # test database or Redis (they read a *_TEST_DB or *_TEST_REDIS
-      # variable, ~90 files, under a minute) still run one at a time, as
-      # before, and every other file runs on all the runner's processors at
-      # once: --parallel, which implies --isolate, slowest files first by
-      # test-timings.json (seconds per file from CI run 50060488574; a file
-      # not in it still runs, only later in the queue). The last step fails if
-      # the two together ran fewer files than the server has.
-      - name: Which test files use the database
-        id: dbfiles
-        run: |
-          files=$(grep -rlE '_TEST_(DB|REDIS)\b' src scripts --include='*.test.ts' | sort)
-          echo "$(echo "$files" | wc -l) files use the test database or Redis:"
-          echo "$files"
-          echo "list=$(echo $files)" >> "$GITHUB_OUTPUT"
-      - name: Tests without the database (all processors)
+      - name: Tests (shard ${{ matrix.shard }} of 2)
+        id: tests
         shell: bash
+        run: |
+          bun test --isolate --shard=${{ matrix.shard }}/2 --timings=test-timings.json 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          files=$(grep -oE 'Ran [0-9]+ tests? across [0-9]+ files?' "$RUNNER_TEMP/tests.log" | tail -1 | grep -oE '[0-9]+ files?' | grep -oE '[0-9]+')
+          echo "files-${{ matrix.shard }}=$files" >> "$GITHUB_OUTPUT"
+
+  # The server check passed: both shards above passed, and between them they
+  # ran every test file under server/ (a file left out by the split would
+  # otherwise never run). The one name for merge and release checks to read.
+  server:
+    needs: server-shard
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Only the file list is needed: no file contents (blob:none).
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+      - name: Both shards passed and ran every test file
         env:
-          DB_FILES: ${{ steps.dbfiles.outputs.list }}
+          SHARDS: ${{ needs.server-shard.result }}
+          FILES_1: ${{ needs.server-shard.outputs.files-1 }}
+          FILES_2: ${{ needs.server-shard.outputs.files-2 }}
         run: |
-          ignore=()
-          for f in $DB_FILES; do ignore+=("--path-ignore-patterns=$f"); done
-          bun test --parallel="$(nproc)" --timings=test-timings.json "${ignore[@]}" 2>&1 | tee "$RUNNER_TEMP/tests-fast.log"
-      - name: Tests on the database (one file at a time)
-        shell: bash
-        env:
-          DB_FILES: ${{ steps.dbfiles.outputs.list }}
-        run: |
-          paths=()
-          for f in $DB_FILES; do paths+=("./$f"); done
-          bun test --isolate "${paths[@]}" 2>&1 | tee "$RUNNER_TEMP/tests-db.log"
-      - name: Every test file ran
-        shell: bash
-        run: |
-          total=$(find . -path ./node_modules -prune -o -type f \( -name '*.test.*' -o -name '*_test.*' -o -name '*.spec.*' -o -name '*_spec.*' \) -print | wc -l)
-          ran() { grep -oE 'Ran [0-9]+ tests? across [0-9]+ files?' "$1" | tail -1 | grep -oE '[0-9]+ files?' | grep -oE '[0-9]+'; }
-          fast=$(ran "$RUNNER_TEMP/tests-fast.log"); db=$(ran "$RUNNER_TEMP/tests-db.log")
-          echo "test files: $total; ran without the database: $fast; on the database: $db"
-          test "$((fast + db))" -eq "$total"
+          total=$(git ls-tree -r --name-only HEAD -- server | grep -cE '/[^/]*[._](test|spec)\.[^/]*$')
+          echo "server shards: $SHARDS; test files: $total; shard 1 ran $FILES_1, shard 2 ran $FILES_2"
+          test "$SHARDS" = success
+          test "$((FILES_1 + FILES_2))" -eq "$total"
 
   # The layout check (web/e2e/layout, owner 15 Nov 2026): every window opened
   # in Safari's engine (Playwright WebKit) on phone, iPad and desktop sizes,
