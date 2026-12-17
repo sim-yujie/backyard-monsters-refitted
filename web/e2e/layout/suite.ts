@@ -380,8 +380,9 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
         // friend's-yard step after it reloads the page anyway).
         const building: WindowCase = {
           id: "building",
-          label: "Building side panel",
-          panel: ".building-panel",
+          // Every building's card is a centred window now (owner, 17 Dec 2026).
+          label: "Building window",
+          panel: ".building-window",
           items: null,
           optional: true,
           tabs: false,
@@ -395,12 +396,12 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
           return null;
         });
 
-        // A building's side panel beside the outpost bonus (live bug #99,
-        // 13 Dec 2026): its rows shut, and open again beside it, clear of it.
+        // A building's window beside the outpost bonus (live bug #99,
+        // 13 Dec 2026): its rows shut, and open again, its name and close clear.
         const bonusBeside: WindowCase = {
           id: "outpost-bonus-beside-panel",
-          label: "Outpost bonus beside a building's panel",
-          panel: ".building-panel",
+          label: "Outpost bonus beside a building's window",
+          panel: ".building-window",
           items: null,
           optional: true,
           tabs: false,

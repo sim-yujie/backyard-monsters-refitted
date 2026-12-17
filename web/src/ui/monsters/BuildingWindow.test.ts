@@ -5,6 +5,7 @@ import type { YardBuilding } from "@/game/yard/yardModel";
 import { BuildingWindow, jobTabFor } from "./BuildingWindow";
 import { MonsterBuilding, MonstersTabId, type MonstersTab, type MonstersTabDefinition } from "./monstersTab";
 import { jobFor } from "./tabs";
+import { BLACK_SPURTZ_TYPE } from "@/game/yard/spurtzReward";
 
 const binding = (kind: "main" | "outpost" | "inferno", buildings: YardBuilding[] = []): YardUiBinding =>
   ({
@@ -159,5 +160,54 @@ describe("BuildingWindow: one window, the job first and Upgrade second", () => {
     window.open(juicer, job.definition);
     window.close(true);
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("opens any other building as its card alone: no tabs, the card, its name and level (owner, 17 Dec 2026)", () => {
+    const goo = building(12, 3, "Goo Factory", 2);
+    const { window, element, onClose } = setup([goo]);
+    window.upgradeSlot.append(Object.assign(document.createElement("div"), { className: "card" }));
+    window.open(goo, null);
+    expect(element.hidden).toBe(false);
+    expect(element.hasAttribute("data-plain")).toBe(true);
+    expect(element.dataset["tab"]).toBe("upgrade");
+    expect(element.dataset["job"]).toBeUndefined();
+    expect(element.querySelector<HTMLElement>(".building-window__tabs")!.hidden).toBe(true);
+    expect(window.upgradeSlot.hidden).toBe(false);
+    expect(window.jobId).toBeNull();
+    expect(title(element)).toBe("Goo Factory · Level 2");
+    expect(element.querySelector(".monsters-screen__close")!.getAttribute("aria-label")).toBe("Close Goo Factory");
+    // Asking for the job tab changes nothing: there is none.
+    window.show("job");
+    expect(element.dataset["tab"]).toBe("upgrade");
+    element.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(element.hidden).toBe(true);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("brings the tabs back for a monster building after a plain one, and drops them again", () => {
+    const goo = building(12, 3, "Goo Factory", 2);
+    const locker = building(81, MonsterBuilding.LOCKER, "Monster Locker", 4);
+    const { window, element } = setup([goo, locker]);
+    const job = fakeJob(MonstersTabId.UNLOCK, "Unlock");
+    window.open(goo, null);
+    window.close(true);
+    window.open(locker, job.definition);
+    expect(element.hasAttribute("data-plain")).toBe(false);
+    expect(element.querySelector<HTMLElement>(".building-window__tabs")!.hidden).toBe(false);
+    expect(element.dataset["tab"]).toBe("unlock");
+    expect(window.jobId).toBe(MonstersTabId.UNLOCK);
+    window.close(true);
+    window.open(goo, null);
+    expect(element.hasAttribute("data-plain")).toBe(true);
+    expect(element.querySelector<HTMLElement>(".building-window__job")!.hidden).toBe(true);
+  });
+
+  it("names a building of someone else's yard (no binding) without its level, and a Spurtz Cannon by its tier", () => {
+    const visit = new BuildingWindow({ binding: null, onClose: vi.fn(), openJob: vi.fn() }).mount(document.body);
+    visit.open(building(5, 14, "Town Hall", 7), null);
+    expect(title(visit.element)).toBe("Town Hall");
+    const { window, element } = setup([]);
+    window.open(building(9, BLACK_SPURTZ_TYPE, "Black Spurtz Cannon", 3), null);
+    expect(title(element)).toBe("Black Spurtz Cannon");
   });
 });

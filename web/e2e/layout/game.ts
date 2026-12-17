@@ -554,8 +554,8 @@ export const openAchievements = async (page: Page): Promise<boolean> => {
 
 /**
  * Taps the middle of the yard, where the Town Hall usually stands, hoping to
- * open a building's side panel. Best effort: the yard is a canvas, so the test
- * skips when nothing opens.
+ * open a building's window (centred since 17 Dec 2026, a side panel before).
+ * Best effort: the yard is a canvas, so the test skips when nothing opens.
  */
 export const tapYardMiddle = async (page: Page, profile: Profile): Promise<boolean> => {
   const x = Math.round(profile.width / 2);
@@ -564,7 +564,7 @@ export const tapYardMiddle = async (page: Page, profile: Profile): Promise<boole
   else await page.mouse.click(x, y);
   try {
     await page
-      .locator(".overlay__layer .building-panel")
+      .locator(".overlay__layer .building-window")
       .first()
       .waitFor({ state: "visible", timeout: 4000 });
     return true;

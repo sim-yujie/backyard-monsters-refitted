@@ -979,14 +979,18 @@ export class YardScene implements Scene {
     window.addEventListener("keydown", this.onKeyDown);
     document.addEventListener("visibilitychange", this.onVisibilityChange);
     // A window opening in the middle closes the building panel (owner, 9 Nov
-    // 2026, option A), as the Build menu always did.
-    // On a phone the panel waits under the sheet, as before.
+    // 2026, option A), as the Build menu always did. Every building's panel
+    // is in its own middle window since 17 Dec 2026, which another middle
+    // window (or sheet, on a phone) shuts anyway; this is for a friend's
+    // building's help panel, still on the right.
     this.stopCentreWatch = onCentreWindowOpen(() => {
-      // Not a monster building's own window: it holds the panel.
+      // Not the building's own window: it holds the panel.
       if (openCentreWindow() !== null && openCentreWindow() === this.buildingWindow?.element) return;
       if (centredLayout()) this.select(null);
     });
 
+    // The right dock: a friend's building's help panel only (every building's
+    // own panel is a middle window since 17 Dec 2026).
     this.panelDock = document.createElement("div");
     this.panelDock.className = "map-dock map-dock--right";
     context.overlay.content.append(this.panelDock);
@@ -2105,13 +2109,12 @@ export class YardScene implements Scene {
       return;
     }
 
-    // The panel and a middle window (the Build menu, the Shop, ...) make way
-    // for each other on a computer (owner, 9 Nov 2026, option A): the window
-    // in the middle shuts as a building's panel opens on the right. A phone
-    // keeps its old way: only the Build menu shuts. A monster building's own
-    // window steps aside quietly; it opens again below when this building
-    // has one too. Still on its first build (level 0), a building has no
-    // working window yet: its panel's construction info is all a click opens (#281).
+    // Every building's panel is a middle window now (owner, 17 Dec 2026): the
+    // window in the middle (the Build menu, the Shop, ...) shuts as it opens,
+    // as it did for the side panel (owner, 9 Nov 2026, option A), and a
+    // phone's sheet too. The building window steps aside quietly; it opens
+    // again below. Still on its first build (level 0), a building has no
+    // working job yet: its card's construction info is all a click opens (#281).
     const job =
       this.binding && !this.planner && building.level > 0 ? jobTabFor(this.binding, building.type) : null;
     this.buildingWindow?.close(true);
@@ -2120,9 +2123,9 @@ export class YardScene implements Scene {
     if (centredLayout()) closeCentreWindow();
     else this.buildMenu?.close();
 
+    const context = this.context;
+    if (!context) return;
     if (!this.panel) {
-      const dock = this.panelDock;
-      if (!dock) return;
       this.panel = new BuildingPanel({
         ...(this.binding ? { yard: this.binding } : {}),
         // The Map Room's door: on the own yard only, where the map is the player's.
@@ -2147,32 +2150,24 @@ export class YardScene implements Scene {
               },
               upgradeWalls: (id: number) => this.openWallPick(id),
             }),
-      }).mount(dock);
+      });
     }
-    // A monster building's own window: its job first (Unlock, Hatch, ...),
-    // the panel as its Upgrade tab (owner, 15 Dec 2026), on a phone too, as
-    // a full-screen sheet.
-    const binding = this.binding;
-    const context = this.context;
-    if (job && binding && context) {
-      this.buildingWindow ??= new BuildingWindow({
-        binding,
-        onClose: () => this.select(null),
-        openJob: (id, next) => this.openMonsters(id, next),
-      }).mount(context.overlay.content);
-      this.panel.setHosted(true);
+    // The building's own window (owner, 15 Dec 2026): a monster building's
+    // job first (Unlock, Hatch, ...), the panel as its Upgrade tab; every
+    // other building's panel alone in the same fitted card, centred (owner,
+    // 17 Dec 2026). On a phone a sheet from the bottom.
+    this.buildingWindow ??= new BuildingWindow({
+      binding: this.binding,
+      onClose: () => this.select(null),
+      openJob: (id, next) => this.openMonsters(id, next),
+    }).mount(context.overlay.content);
+    this.panel.setHosted(true);
+    if (this.panel.element.parentElement !== this.buildingWindow.upgradeSlot) {
       this.buildingWindow.upgradeSlot.append(this.panel.element);
-      this.panel.show(building);
-      this.buildingWindow.open(building, job, focus);
-      this.renderer.setWindowBuilding(building.id);
-      guideBus.emit("panel", { building: { id: building.id, type: building.type } });
-      return;
-    }
-    if (this.panel.element.parentElement !== this.panelDock && this.panelDock) {
-      this.panel.setHosted(false);
-      this.panelDock.append(this.panel.element);
     }
     this.panel.show(building);
+    this.buildingWindow.open(building, job, focus);
+    if (job) this.renderer.setWindowBuilding(building.id);
     guideBus.emit("panel", { building: { id: building.id, type: building.type } });
   }
 
@@ -4165,6 +4160,9 @@ export class YardScene implements Scene {
     this.endPlacement();
     this.buildMenu?.destroy();
     this.buildMenu = null;
+    // The building's card reads the store it was made with, and stands in its window.
+    this.panel?.close();
+    this.panel = null;
     this.buildingWindow?.destroy();
     this.buildingWindow = null;
     this.siege?.destroy();

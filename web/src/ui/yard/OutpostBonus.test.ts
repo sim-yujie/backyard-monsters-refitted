@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { LandFeature } from "@/game/combat/rules";
+import { centreWindow } from "@/ui/centreWindow";
 import { OutpostBonus, outpostBonusModel, outpostBonusParts, partSentence, type OutpostBonusModel } from "./OutpostBonus";
 
 const rocks: OutpostBonusModel = { land: LandFeature.ROCKS, height: 173, neighbours: 3 };
@@ -247,6 +248,28 @@ describe("round 3's fixes", () => {
     expect(close.getAttribute("aria-label")).toBe("Close: Height +73 m");
     close.click();
     expect(panel.open).toBeNull();
+  });
+});
+
+describe("a building's window shuts the rows (every building's window centred, 17 Dec 2026)", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it("shuts the rows as a middle window opens, and lets the player open them again over it", () => {
+    const chips = new OutpostBonus(rocks);
+    document.body.append(chips.element);
+    const element = document.createElement("section");
+    element.className = "panel building-window";
+    document.body.append(element);
+    const middle = centreWindow(element, () => undefined);
+    openRows(chips);
+    middle.opened();
+    expect(chips.expanded).toBe(false);
+    openRows(chips);
+    expect(chips.expanded).toBe(true);
+    middle.closed();
+    chips.destroy();
   });
 });
 

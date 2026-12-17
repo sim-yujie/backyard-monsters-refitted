@@ -6,6 +6,7 @@ import { landFeatureIconUrl, LAND_FEATURE_NAMES } from "@/game/maproom/landArt";
 import { heightBonus } from "@/game/maproom/heightBonus";
 import { neighbourBonusView } from "@/game/maproom/neighbourBonus";
 import type { Yard } from "@/game/yard/yardModel";
+import { onCentreWindowOpen } from "@/ui/centreWindow";
 import "@/ui/styles/outpost-bonus.css";
 
 /**
@@ -269,6 +270,8 @@ export class OutpostBonus {
       : null;
   private watchedLayer: HTMLElement | null = null;
   private watchedDock: HTMLElement | null = null;
+  /** Stops hearing middle windows open (a building's window since 17 Dec 2026), while the rows are open. */
+  private stopCentreWatch: (() => void) | null = null;
 
   private readonly onDocumentDown = (event: Event): void => {
     if (event.target instanceof Node && this.element.contains(event.target)) return;
@@ -437,6 +440,9 @@ export class OutpostBonus {
   show(): void {
     if (this.shown) return;
     this.watchDock();
+    // A building's window (every building's, centred since 17 Dec 2026) or
+    // any other middle window opening shuts the rows, as the side panel did.
+    this.stopCentreWatch ??= onCentreWindowOpen(() => this.hide());
     this.shown = true;
     this.panel.hidden = false;
     this.button.setAttribute("aria-expanded", "true");
@@ -449,6 +455,8 @@ export class OutpostBonus {
     if (!this.shown) return;
     this.close();
     this.shown = false;
+    this.stopCentreWatch?.();
+    this.stopCentreWatch = null;
     this.panel.hidden = true;
     this.button.setAttribute("aria-expanded", "false");
     document.removeEventListener("pointerdown", this.onDocumentDown, true);
