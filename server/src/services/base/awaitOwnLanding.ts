@@ -82,10 +82,9 @@ const waitForOwnLanding = async (userid: number, deps: AwaitOwnLandingDeps): Pro
   const now = deps.now ?? (() => Date.now());
 
   const keys = await ownLandingLocks(userid);
-  const held = async (): Promise<boolean> => {
-    for (const key of keys) if ((await redis.get(key)) !== null) return true;
-    return false;
-  };
+  // Every lock in one MGET: some forty keys (each Map Room 1 tribe and event
+  // yard has its own), read one GET at a time on every load until 17 Dec 2026.
+  const held = async (): Promise<boolean> => (await redis.mget(...keys)).some((value) => value !== null);
 
   if (!(await held())) return false;
   const until = now() + waitMs;

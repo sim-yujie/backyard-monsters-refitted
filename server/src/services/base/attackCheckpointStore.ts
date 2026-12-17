@@ -60,14 +60,22 @@ export const discardCheckpoint = async (basesaveid: number): Promise<void> => {
 /**
  * Every row that holds a checkpoint, with the checkpoint. An index entry whose
  * key has gone (expired, or lost) is dropped from the index on the way.
+ *
+ * Two round trips however many attacks are running: the index, then every
+ * checkpoint in one MGET (every yard load and attack start lists them twice,
+ * `finaliseBeforeLoad`).
  */
 export const listCheckpoints = async (): Promise<{ basesaveid: number; checkpoint: AttackCheckpoint }[]> => {
   const members = (await redis.smembers(ATTACK_CHECKPOINT_INDEX)) ?? [];
+  const rows = members.map(Number);
+  const readable = rows.filter((basesaveid) => Number.isSafeInteger(basesaveid));
+  const raws = readable.length === 0 ? [] : await redis.mget(...readable.map(attackCheckpointKey));
+  const stored = new Map(readable.map((basesaveid, index) => [basesaveid, raws[index]] as const));
   const found: { basesaveid: number; checkpoint: AttackCheckpoint }[] = [];
 
-  for (const member of members) {
-    const basesaveid = Number(member);
-    const checkpoint = Number.isSafeInteger(basesaveid) ? await readCheckpoint(basesaveid) : null;
+  for (const [index, member] of members.entries()) {
+    const basesaveid = rows[index]!;
+    const checkpoint = Number.isSafeInteger(basesaveid) ? parseStoredCheckpoint(stored.get(basesaveid)) : null;
 
     if (checkpoint) found.push({ basesaveid, checkpoint });
     else await redis.srem(ATTACK_CHECKPOINT_INDEX, member);
