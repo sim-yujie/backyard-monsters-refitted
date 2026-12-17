@@ -76,9 +76,16 @@ const cellRow = (baseid: string, uid: number, base_type: number, save: Row): Row
 
 const saves = () => [takerSave, ownerSave, ...cells.map((cell) => cell.save as Row)];
 
+/** The save rows the takeover locked, in order, by what it asked for. */
+let locks: Row[];
+
 const txEm = {
-  findOne: async (_entity: unknown, where: Row) =>
-    saves().find((save) => Object.entries(where).every(([key, value]) => save[key] === value)) ?? null,
+  findOne: async (_entity: unknown, where: Row, options?: { lockMode?: unknown }) => {
+    if (options?.lockMode !== undefined) locks.push(where);
+    return saves().find((save) => Object.entries(where).every(([key, value]) => save[key] === value)) ?? null;
+  },
+  // The thread number's sequence (`nextThreadId.ts`), for the previous owner's notice.
+  execute: async (sql: string) => (sql.includes("nextval") ? [{ id: "1" }] : []),
   find: async () => [],
   create: (_entity: unknown, data: Row) => {
     created.push(data);
@@ -204,6 +211,7 @@ beforeEach(() => {
     cellRow(CAMP, 0, 1, { basesaveid: 901, userid: 0, saveuserid: 0, type: "tribe", damage: 95, wmid: 41 }),
   ];
   flushed = 0;
+  locks = [];
   created = [];
   bell = [];
   achievementConfig.rewards = false;
@@ -251,6 +259,19 @@ describe("takeoverCell", () => {
     expect(ownerSave.buildingresources).toEqual({});
     // The takeover's writes, and the previous owner's notice with them (#187).
     expect(flushed).toBe(2);
+  });
+
+  test("locks the taker's, the outpost's and its owner's rows in basesaveid order, as a landing does (deadlock, live 9-10 Dec)", async () => {
+    // taker 2526, outpost 900, owner's main 700: locked taker first, then outpost, then owner, before
+    const result = await run({ baseid: OUTPOST, resources: "{}" });
+    expect(result.body).toEqual({ error: 0 });
+    expect(locks).toEqual([{ basesaveid: 700 }, { basesaveid: 900 }, { basesaveid: 2526 }]);
+    expect(ownerSave.outposts).toEqual([]);
+  });
+
+  test("a wild camp: only the taker's and the camp's rows, in basesaveid order", async () => {
+    expect((await run({ baseid: CAMP, shiny: "1" })).ok).toBe(true);
+    expect(locks).toEqual([{ basesaveid: 901 }, { basesaveid: 2526 }]);
   });
 
   test("the previous owner, and only they, is told who took the outpost (#187)", async () => {
