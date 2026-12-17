@@ -23,6 +23,7 @@ import {
 import { PerfOverlay } from "@/ui/PerfOverlay";
 import { SceneManager, type SceneFactory } from "./SceneManager";
 import { usePlainPictures } from "./plainPictures";
+import { antialiasLogLine, chooseAntialias } from "./antialias";
 import { notePictureLoads, releaseOnLeave } from "./releaseOnLeave";
 import { withHold, withPresence, withProtection } from "./presenceScene";
 import { holdReload } from "./settingsReload";
@@ -151,6 +152,13 @@ export class App {
     // texture loader makes none, so this only matters if that ever changes.
     notePictureLoads();
 
+    // Antialiasing off where WebGL draws in software, with no graphics card
+    // (owner, 17 Dec 2026): there it was ~40% of every frame. Decided before
+    // the renderer is made, since it cannot change afterwards (`antialias.ts`).
+    const smoothing = chooseAntialias();
+    // eslint-disable-next-line no-console
+    console.info(antialiasLogLine(smoothing));
+
     try {
       await this.pixi.init({
         // The canvas fills the game area (#game-root, pinned to the screen by
@@ -161,7 +169,7 @@ export class App {
         // top-left corner (bug #51). The element's own size is its layout size,
         // which zoom never changes.
         resizeTo: this.host,
-        antialias: true,
+        antialias: smoothing.antialias,
         background: "#11141a",
         // Render at the display's true pixel density, capped so a 3x phone does
         // not ask the GPU for nine times the work for no visible gain.
