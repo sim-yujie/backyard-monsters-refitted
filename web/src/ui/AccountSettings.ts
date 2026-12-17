@@ -138,7 +138,7 @@ export const SETTINGS_TEXT = {
   lookLabel: "Style",
   lookModern: "Modern",
   lookClassic: "Classic (original Flash)",
-  lookHint: "Classic shows and plays the game as the original did. The game reloads to switch.",
+  lookHint: "Classic: the original buildings, monsters and effects. Windows stay the same. The game reloads to switch.",
   musicLabel: "Music",
   musicStyle: "Same as Style",
   musicNew: "New",
@@ -964,8 +964,9 @@ const downloadRow = (): HTMLElement[] => {
 };
 
 /**
- * Look and sound (owner, 28 Oct 2026): Modern, or Classic, the game as Flash
- * looked and sounded wherever Flash had a version (`game/classicLook.ts`).
+ * Look and sound (owner, 28 Oct 2026): Modern, or Classic, the yard art and
+ * sound as Flash had them wherever Flash had a version (`game/classicLook.ts`);
+ * the windows are the same in both (owner, 17 Dec 2026).
  * The yard is already drawn, so a change reloads the game (owner, 9 Dec 2026:
  * by itself, never mid-fight; `app/settingsReload.ts`).
  */

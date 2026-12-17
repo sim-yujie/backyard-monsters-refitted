@@ -1,4 +1,3 @@
-import { classicLook } from "@/game/classicLook";
 import type { HopDirection, HopView } from "@/game/friends/friendHop";
 import type { GameIconName } from "@/ui/gameIcon";
 import { dockButton } from "@/ui/yard/YardDock";
@@ -40,12 +39,11 @@ const BADGE_MAX = 99;
 
 /**
  * The painted arrows (owner, 18 Nov 2026: painted, not line icons;
- * `ui/gameIcon.ts`), golden in Modern and in the softer Classic paint, chosen
- * by the look the game loaded with. The yard switcher shows them; Prev and
+ * `ui/gameIcon.ts`), golden, the same in both looks (owner, 17 Dec 2026: one
+ * interface). The yard switcher shows them; Prev and
  * Next here have the same arrows painted into their discs (`dockArt.ts`).
  */
-export const hopArt = (direction: HopDirection, classic: boolean = classicLook()): GameIconName =>
-  `friend${direction === 1 ? "next" : "prev"}${classic ? "classic" : ""}` as GameIconName;
+export const hopArt = (direction: HopDirection): GameIconName => (direction === 1 ? "friendnext" : "friendprev");
 
 /** Files past the usual 64 px that these four ship, sharp on a 3x phone. */
 export const HOP_ART_LARGE_SIDES = [96, 128] as const;

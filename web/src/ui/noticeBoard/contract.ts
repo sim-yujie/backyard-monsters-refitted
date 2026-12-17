@@ -135,8 +135,6 @@ export interface BoardContext {
   readonly quests: QuestsView | null;
   /** The server's clock, unix seconds. */
   now(): number;
-  /** The Classic (Flash) look is on. */
-  classic(): boolean;
   /** The phone layout (`ui/phoneLayout.ts`) is on: one poster at a time, swiped. */
   phone(): boolean;
   /**

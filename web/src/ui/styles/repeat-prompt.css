@@ -79,8 +79,9 @@
   font-size: var(--text-sm);
 }
 
-/* Modern's text shadow is heavy for the small numbers: a lighter one. */
-:root:not([data-skin="flash"]) .auto-attack--prompt :is(.repeat-prompt__yard-place, .attack-window__caption) {
+/* The steel's text shadow is heavy for the small numbers: a lighter one (`:root:root` keeps the weight
+   the old Classic check gave it). */
+:root:root .auto-attack--prompt :is(.repeat-prompt__yard-place, .attack-window__caption) {
   text-shadow: 0 1px 1px rgb(0 0 0 / 75%);
 }
 
@@ -143,8 +144,9 @@
   object-position: 50% 30%;
 }
 
-/* Modern's painting stands small in a wide margin: drawn bigger than its frame. */
-:root:not([data-skin="flash"]) .repeat-prompt__tribe > img {
+/* Modern's painting stands small in a wide margin: drawn bigger than its frame. The picture follows the
+   Classic/Modern switch (Classic's is Flash's splash, which fills its frame); the window does not. */
+.repeat-prompt__tribe:not(.repeat-prompt__tribe--classic) > img {
   width: 150%;
   height: 150%;
   max-width: none;

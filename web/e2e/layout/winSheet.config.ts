@@ -6,8 +6,10 @@ import layout from "./playwright.config";
 /**
  * The window sheet (owner, 17 Dec 2026): after every merge into revamp, a
  * picture of every window the layout check opens, on a phone (390x844) and a
- * PC (1366x768), in the Modern and the Classic look, for the lead to look
- * through (.github/workflows/win-sheet.yml). It judges nothing: a window that
+ * PC (1366x768), in the Modern look, for the lead to look through
+ * (.github/workflows/win-sheet.yml). The interface is the same in both looks
+ * (owner, 17 Dec 2026), so Classic is shot only when asked
+ * (WIN_SHEET_LOOKS=classic, or modern,classic). It judges nothing: a window that
  * will not open is listed, not failed; only a game that never boots fails.
  *
  * The layout check's own harness (playwright.config.ts: its game server, web

@@ -248,10 +248,6 @@
 
 /* Classic's ribbon ends are wider than Modern's: in a row the neighbours'
    ends touched ("Mail", "Defences", "Alerts"); shorter ends keep them apart. */
-:root[data-skin="flash"] .bubble-menu--grid .bubble-menu__fan .yard-dock__label {
-  border-width: 0 9px;
-  border-image-width: 0 9px;
-}
 
 .bubble-menu--grid.bubble-menu--open .bubble-menu__fan > .yard-dock__button {
   transform: translate(

@@ -334,10 +334,6 @@
   background: #607285;
 }
 
-:root[data-skin="flash"] .friends-row__divider {
-  background: #b59f7e;
-}
-
 /* Desktop and iPad: "Level 40" and last seen at 13px (neon, 26 Nov). */
 @media (min-width: 621px) and (min-height: 501px) {
   .friends-row__meta {
@@ -418,11 +414,6 @@
 .friends-row--pinned {
   border-color: rgb(242 194 48 / 55%);
   background: rgb(242 194 48 / 8%);
-}
-
-:root[data-skin="flash"] .friends-row--pinned {
-  border-color: #c98a12;
-  background: rgb(255 214 102 / 22%);
 }
 
 .friends-summary__pins {
@@ -1027,20 +1018,6 @@
 .gift-wish:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-}
-
-/* Classic: faded to 45 % the tile all but vanished on the parchment (tester,
-   7 Nov). There the rim stays readable but dashed, and only the pile greys
-   out, so it still reads as "not available". */
-:root[data-skin="flash"] .gift-wish:disabled {
-  opacity: 1;
-  border-style: dashed;
-  background: transparent;
-}
-
-:root[data-skin="flash"] .gift-wish:disabled > .res-icon {
-  filter: grayscale(1);
-  opacity: 0.6;
 }
 
 /* One gift's size over the choices (owner, 13 Nov 2026), and a resource the

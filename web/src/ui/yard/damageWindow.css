@@ -108,12 +108,6 @@
   background: rgb(0 0 0 / 0.32);
 }
 
-/* Classic's yellow plate: a solid dark-brown fill reads at 4.5:1 alone (sol r3). */
-:root[data-skin="flash"] .damage-window__now .damage-window__hint {
-  background: rgb(74 40 12 / 0.92);
-  text-shadow: none;
-}
-
 .damage-window__hint {
   font-family: var(--font-body);
   font-size: var(--text-sm);

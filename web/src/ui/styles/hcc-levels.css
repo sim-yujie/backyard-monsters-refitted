@@ -641,9 +641,6 @@
 .hcc-yards {
   background: linear-gradient(var(--colour-surface-raised), var(--colour-surface-raised)), var(--hcc-solid, #303d4b);
 }
-:root[data-skin="flash"] .hcc-on {
-  --hcc-solid: #e7d6ad;
-}
 
 /* Review 1 (astra), kept: widths that wrap, 44 px targets, contrast. Its scroll-box and sticky
    rules were taken out again in round 2: they pushed Add off a phone and cut the bar on an iPad. */
@@ -1749,14 +1746,6 @@
 .hcc-yardcard__why {
   font-size: 11px;
   color: var(--colour-text-muted);
-}
-/* Running an outpost from home in the Flash look: a frame the parchment cannot swallow. */
-:root[data-skin="flash"] .hcc-remote::after {
-  border-width: 4px;
-  border-color: #c87800;
-}
-:root[data-skin="flash"] .hcc-remote .hcc-strip {
-  background: rgb(232 160 32 / 0.28);
 }
 /* A phone on its side: the strip scrolls away with the bench (`HccBench` moves it into the scroll box). */
 .hatch__scroll > .hcc-strip {

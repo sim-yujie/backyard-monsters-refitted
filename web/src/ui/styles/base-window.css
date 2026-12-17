@@ -170,12 +170,6 @@
   box-shadow: inset 0 1px 2px rgb(0 0 0 / 50%);
 }
 
-/* Classic: a dark espresso track in the cream window, so green and amber keep their contrast. */
-:root[data-skin="flash"] .base-window .base-window__bar {
-  border: 1.5px solid #8f6f47;
-  background: #3a2616;
-}
-
 .base-window .base-window__bar--hurt {
   --health-fill: #f2b230;
 }
@@ -221,11 +215,6 @@
   background: repeating-linear-gradient(135deg, rgb(224 82 82 / 18%) 0 4px, transparent 4px 8px), #18202a;
 }
 
-:root[data-skin="flash"] .base-window .base-window__bar--empty {
-  border-color: rgb(224 82 82 / 55%);
-  background: repeating-linear-gradient(135deg, rgb(224 82 82 / 22%) 0 4px, transparent 4px 8px), #3a2616;
-}
-
 /* Empty: no take-over zone or mark, the hatching runs end to end (neon r2). */
 .base-window__bar--empty :is(.base-window__bar-zone, .base-window__bar-marker) {
   display: none;
@@ -235,11 +224,6 @@
 .base-window__bar--empty + .base-window__bar-caption .game-icon--health {
   filter: grayscale(1) brightness(2.6);
   opacity: 0.8;
-}
-
-:root[data-skin="flash"] .base-window__bar--empty + .base-window__bar-caption .game-icon--health {
-  filter: grayscale(1);
-  opacity: 0.6;
 }
 
 .base-window__health {
@@ -773,11 +757,6 @@
   .base-window .base-window__foot-note {
     margin-bottom: 4px;
   }
-}
-
-/* Classic: a greyed plate's icon keeps a dark edge, like its words (neon r2). */
-:root[data-skin="flash"] .base-window__foot .btn[disabled] .map-icon {
-  filter: drop-shadow(0 1px 0 rgb(0 0 0 / 65%)) drop-shadow(0 -1px 0 rgb(0 0 0 / 40%));
 }
 
 /* Repeats left (beta 12): at the foot of the plan's column, right above the Repeat attack plate. */

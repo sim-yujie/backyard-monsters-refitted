@@ -445,11 +445,6 @@
   flex-basis: 100%;
 }
 
-:root[data-skin="flash"] .wl-danger__skulls {
-  color: #c22a10;
-  text-shadow: 0 0 1px #5a1004, 0 1px 1px #5a1004;
-}
-
 .wl-room__chip-badge {
   width: 20px;
   height: 20px;
@@ -736,33 +731,16 @@
   display: block;
 }
 
-/* Modern: a carved-ice plate. */
-.wl-room--modern .wl-tag__name {
+/* A carved-ice plate, in both looks: the names are interface, not map art (owner, 17 Dec 2026). */
+.wl-room .wl-tag__name {
   background: linear-gradient(#2a5a7a, #173852);
   box-shadow: inset 0 0 0 1px rgb(191 233 255 / 55%), 0 2px 4px rgb(0 0 0 / 45%);
   color: #eaf7ff;
 }
 
-/* Classic: the Flash skin's parchment. */
-.wl-room--classic .wl-tag__name {
-  background: linear-gradient(#f1e4c2, #d9c393);
-  box-shadow: inset 0 0 0 1px #7a5a2c, 0 2px 3px rgb(0 0 0 / 45%);
-  color: #3a2412;
-}
-
 .wl-tag--picked .wl-tag__name {
   background: var(--wl-open);
   color: #2c1a04;
-}
-
-
-/* Classic (the Flash skin's light parchment): the ice-blue words on the windows go dark; on the dark brown top bar, gold. */
-:root[data-skin="flash"] .wasteland {
-  --wl-ice: #12446b;
-}
-
-:root[data-skin="flash"] .wl-room__top {
-  --wl-ice: #ffd98a;
 }
 
 /* Two lines, no dot left hanging at a wrap (review r2). */

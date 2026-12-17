@@ -138,10 +138,10 @@ describe("6 Nov UI check: phone faults", () => {
   });
 });
 
-describe("tester, 6 Nov: Classic on a phone", () => {
-  it("Settings: the tab words keep off Classic's painted ends", () => {
+describe("tester, 6 Nov: Settings on a phone", () => {
+  // The Classic window style and its 10px ends are gone (owner, 17 Dec 2026: one interface).
+  it("Settings: the tab words fit across, the strip's margins halved", () => {
     const skin = block(css("styles/skin.css"), "@media (max-width: 620px), (max-height: 500px) {");
-    expect(skin).toMatch(/:root\[data-skin="flash"\] \.panel \.tab-row > \.account-settings__tab \{\s*padding-inline: 10px;/);
     expect(skin).toMatch(/:root\[data-skin\] \.panel \.account-settings__tabs \{\s*margin-inline: var\(--space-2\);/);
     // After the shared 6px rule, so it wins at the same specificity.
     expect(skin.indexOf("account-settings__tab {")).toBeGreaterThan(

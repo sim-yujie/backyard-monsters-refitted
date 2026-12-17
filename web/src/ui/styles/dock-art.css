@@ -45,11 +45,6 @@
   box-shadow: 0 3px 6px rgb(0 0 0 / 45%);
 }
 
-:root[data-skin="flash"] .yard-dock__button .yard-dock__disc.yard-dock__disc--painted,
-:root[data-skin="flash"] .yard-collect .yard-collect__core.yard-dock__disc--painted {
-  background-image: var(--dock-art-classic);
-}
-
 :root .yard-dock__button .yard-dock__disc.yard-dock__disc--painted {
   width: var(--dock-disc);
   height: var(--dock-disc);
@@ -94,10 +89,6 @@
 :root .friend-hop .friend-hop__button:disabled .yard-dock__disc.yard-dock__disc--painted {
   background: var(--dock-art-modern) center / 100% 100% no-repeat;
   filter: grayscale(1) brightness(0.8);
-}
-
-:root[data-skin="flash"] .friend-hop .friend-hop__button:disabled .yard-dock__disc.yard-dock__disc--painted {
-  background-image: var(--dock-art-classic);
 }
 
 /* ── Collect all: the painted face inside the fill ring, its amount real text ── */

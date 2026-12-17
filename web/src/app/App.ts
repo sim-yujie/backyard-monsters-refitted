@@ -410,7 +410,7 @@ export class App {
         const { previewState } = await import("@/ui/wasteland/roomPreview");
         const was = classicLook();
         setClassicLook(look === "classic");
-        document.documentElement.dataset["skin"] = look === "classic" ? "flash" : "scrap";
+        document.documentElement.dataset["skin"] = "scrap";
         handToRoom({ save: null, notice: null, owner: null, preview: { state: previewState(undefined, helpedNew, thanksNew), pick } });
         scenes.goTo(SceneName.WASTELAND);
         return () => {
@@ -425,7 +425,7 @@ export class App {
         const { WastelandViewBar } = await import("@/ui/wasteland/WastelandViewBar");
         const was = classicLook();
         setClassicLook(look === "classic");
-        document.documentElement.dataset["skin"] = look === "classic" ? "flash" : "scrap";
+        document.documentElement.dataset["skin"] = "scrap";
         const host = this.overlay?.content;
         if (!host) return () => {};
         const bar = new WastelandViewBar({

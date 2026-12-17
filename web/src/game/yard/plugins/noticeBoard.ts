@@ -7,7 +7,6 @@ import {
 import type { NotificationsApi } from "@/api/notifications";
 import { questsActions, type QuestPeriod, type QuestsActions, type QuestsReport, type QuestsView } from "@/api/quests";
 import { guideRunning } from "@/game/announcements/announcementQueue";
-import { classicLook } from "@/game/classicLook";
 import type { EventReward } from "@/api/events";
 import { offBarRewards } from "@/game/events/eventsModel";
 import { BoardAlerts } from "@/game/noticeBoard/alerts";
@@ -209,10 +208,6 @@ export class NoticeBoardDoor implements BoardContext {
 
   now(): number {
     return this.mounts.store.now();
-  }
-
-  classic(): boolean {
-    return classicLook();
   }
 
   phone(): boolean {

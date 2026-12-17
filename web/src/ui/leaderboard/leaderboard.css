@@ -88,11 +88,6 @@
   color: var(--colour-medal-bronze);
 }
 
-/* beta 8 (astra round 2): Classic's light silver sank into the parchment and the lit row's wash. */
-:root[data-skin="flash"] .leaderboard__row--medal-2 .leaderboard__rank {
-  color: #737b80;
-}
-
 .leaderboard__face {
   width: 2.5rem;
   height: 2.5rem;
@@ -145,11 +140,6 @@
 /* beta 8 (astra round 1): quiet Modern's flag so the count reads first. */
 :root[data-skin="scrap"] .leaderboard__outposts > .game-icon {
   filter: brightness(0.94) saturate(0.95);
-}
-
-:root[data-skin="flash"] .leaderboard__outposts {
-  background: rgb(120 80 30 / 14%);
-  box-shadow: inset 0 1px 2px rgb(90 55 20 / 22%);
 }
 
 /* The total and a small "pts" after it, on one line. */

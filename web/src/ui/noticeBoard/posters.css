@@ -18,10 +18,6 @@
 .nb-poster--gift { --nb-sheet: #fbe0d9; }
 .nb-poster--past { --nb-sheet: #e9e1cf; }
 .nb-poster--fund { --nb-sheet: #e7f1d6; }
-.nb--classic .nb-poster--weekend { --nb-sheet: #cfdcaa; }
-.nb--classic .nb-poster--pass { --nb-sheet: #c3d0d8; }
-.nb--classic .nb-poster--gift { --nb-sheet: #e9cbbf; }
-.nb--classic .nb-poster--fund { --nb-sheet: #d3dcb6; }
 
 /* ── Shared bits ──────────────────────────────────────────────────────────── */
 
@@ -90,7 +86,6 @@
 .nb-ev__band--monster-madness { background: radial-gradient(circle at 50% 120%, rgb(255 120 60 / 80%), transparent 60%), linear-gradient(#5c1f6e, #210a2a); }
 .nb-ev__band--krallen { background: radial-gradient(circle at 50% 120%, rgb(140 230 90 / 70%), transparent 60%), linear-gradient(#3a4a1a, #141c08); }
 .nb-ev__band--wave, .nb-ev__band--yards { background: radial-gradient(circle at 50% 120%, rgb(255 110 40 / 70%), transparent 60%), linear-gradient(#5a2a10, #200b04); }
-.nb--classic .nb-ev__band--template { filter: saturate(0.75) brightness(0.9); }
 
 .nb-ev__band-monster { width: 64px; height: 64px; object-fit: contain; filter: drop-shadow(0 3px 3px rgb(0 0 0 / 60%)); }
 .nb-ev__band-monster--l { transform: translateY(6px) rotate(-6deg); }
@@ -195,8 +190,6 @@
   .nb-poster:has(> .nb-new) .nb-painted__line1 { font-size: min(40px, 10cqi); }
   .nb-poster:has(> .nb-new) .nb-painted__line2 { font-size: min(30px, 8cqi); }
 }
-.nb--classic .nb-painted__title { color: #f0d79a; }
-.nb--classic .nb-painted__line2 { color: #e0843a; }
 
 .nb-painted__foot {
   position: relative;
@@ -384,7 +377,6 @@
 .nb-paper__small { margin: 0; display: flex; flex-direction: column; gap: 3px; cursor: pointer; }
 .nb-paper__small .nb-paper__photo { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 3px; }
 .nb-paper__caption { font: 13px/1.1 var(--font-display); }
-.nb--classic .nb-paper__photo { filter: sepia(0.2) saturate(0.85); }
 
 /* ── Past updates ─────────────────────────────────────────────────────────── */
 
@@ -580,7 +572,6 @@
 /* ── Rookie Pass ──────────────────────────────────────────────────────────── */
 
 .nb-poster--rookie { --nb-sheet: #e3f0d2; }
-.nb--classic .nb-poster--rookie { --nb-sheet: #d0dcb8; }
 .nb-rookie__stamp { cursor: pointer; }
 .nb-rookie__pct { border-color: #1f6fd6; color: #1f5fb8; }
 .nb-rookie__row { display: flex; align-items: center; justify-content: center; gap: 10px; }
@@ -601,7 +592,6 @@
 /* The weekend and Rookie Pass bands: the game's own pictures until the painted posters land. */
 .nb-ev__band--weekend { background: radial-gradient(circle at 50% 120%, rgb(255 236 150 / 80%), transparent 60%), linear-gradient(#5f9a3a, #2c5a1a); }
 .nb-ev__band--rookie { background: radial-gradient(circle at 50% 120%, rgb(190 230 255 / 80%), transparent 60%), linear-gradient(#3f7fa8, #1b3c58); }
-.nb--classic .nb-ev__band--weekend, .nb--classic .nb-ev__band--rookie { filter: saturate(0.75) brightness(0.9); }
 .nb-ev__band-worker { width: 92px; height: 88px; transform: none; }
 .nb-ev__band-stamp { right: 6px; bottom: 6px; font-size: 24px; }
 .nb-ev__band--painted .nb-ev__band-stamp { position: absolute; }
@@ -646,7 +636,6 @@
 /* ── Frostmaw ─────────────────────────────────────────────────────────────── */
 
 .nb-poster--frostmaw { --nb-sheet: #dcebf5; }
-.nb--classic .nb-poster--frostmaw { --nb-sheet: #c9d6de; }
 .nb-ev__band--frostmaw { background: radial-gradient(circle at 50% 120%, rgb(220 245 255 / 85%), transparent 60%), linear-gradient(#3a6c9a, #13263c); }
 .nb-frost__steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
 
@@ -784,7 +773,6 @@
 .nb-fund--paid .nb-fund__line { color: #2f7a12; }
 .nb-fund__extra { margin: 0; text-align: center; font: 15px var(--font-display); color: #a36a08; }
 .nb-fund__help { margin-top: auto; align-self: center; white-space: normal; text-align: center; line-height: 1.1; }
-.nb--classic .nb-fund__donated { color: #3d6b16; }
 
 /*
  * The big view's sheet scrolls inside its frame (owner, 15 Dec 2026: "the
@@ -840,7 +828,6 @@
   border: 6px solid #f6ecd2;
 }
 
-.nb--classic .nb-poster:has(> .nb-glass) { border-color: #e6d6a8; }
 
 /* The body is the scroller; the picture holds still behind it (its box is the poster's). */
 .nb-poster__body.nb-glass { position: static; gap: 0; }
@@ -972,9 +959,6 @@
 .nb .nb-glass__panel .nb-btn.btn--ghost { color: #fff; border-color: rgb(255 255 255 / 75%); background: rgb(255 255 255 / 14%); text-shadow: 0 1px 2px rgb(0 0 0 / 60%); }
 .nb .nb-glass__panel .nb-btn.btn--ghost:hover:not(:disabled) { color: #fff; background: rgb(255 255 255 / 26%); }
 .nb-glass__panel .nb-btn.btn--primary { text-shadow: none; }
-.nb--classic .nb-glass__panel { --nb-title: #ffcf6a; }
-/* Classic letters its titles dark on light paper: on the glass they are gold over a dark shadow, as in Modern. */
-.nb--classic .nb-glass__panel .nb-poster__title { color: var(--nb-title); text-shadow: 0 1px 2px rgb(0 0 0 / 75%), 0 0 8px rgb(0 0 0 / 35%); }
 
 /* Phones: the card fills its place, the glass at its foot, the picture over the rest. */
 @media (max-width: 620px), (max-height: 500px) {

@@ -19,7 +19,7 @@ import {
 } from "@/game/wasteland/wastelandMap";
 import { frostTowerWords, lootAmounts, WastelandRoomHud, type RoomHudActions } from "./WastelandRoomHud";
 
-/** The Frozen Wasteland's map: its geometry and words, and the map room's HTML (its top bar, the yard's card) in both looks. */
+/** The Frozen Wasteland's map: its geometry and words, and the map room's HTML (its top bar, the yard's card) (one interface for both looks). */
 
 const DAY = 86_400;
 const START = 1_797_609_600;
@@ -194,10 +194,10 @@ describe("the map's geometry and words", () => {
 });
 
 
-describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) => {
+describe("the map room's HTML", () => {
   it("draws a tag for each of the 43 yards and attacks an open one from its card", () => {
     const run = actions();
-    const hud = new WastelandRoomHud(host(), run, look);
+    const hud = new WastelandRoomHud(host(), run);
     hud.setState(busy());
     expect(document.querySelectorAll(".wl-room__tags .wl-tag")).toHaveLength(43);
     expect(document.querySelector(".wl-room__goal")!.textContent).toContain("3/43 cleared");
@@ -213,7 +213,7 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
   });
 
   it("offers no attack on a cleared or waiting yard", () => {
-    const hud = new WastelandRoomHud(host(), actions(), look);
+    const hud = new WastelandRoomHud(host(), actions());
     hud.setState(busy());
     hud.select("301");
     expect(document.querySelector(".wl-room__card [data-attack]")).toBeNull();
@@ -225,7 +225,7 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
 
   it("calls for help on an open yard of the player's own map", () => {
     const run = actions();
-    const hud = new WastelandRoomHud(host(), run, look);
+    const hud = new WastelandRoomHud(host(), run);
     hud.setState(busy());
     hud.select("305");
     document.querySelector<HTMLButtonElement>(".wl-card__help")!.click();
@@ -234,7 +234,7 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
   });
 
   it("tells the owner what a helper earns on the called yard, and that only they clear it (owner, 12-13 Dec 2026)", () => {
-    const hud = new WastelandRoomHud(host(), actions(), look);
+    const hud = new WastelandRoomHud(host(), actions());
     hud.setState({ ...busy(), call: { baseid: "305", at: NOW } });
     hud.select("305");
     expect(document.querySelector(".wl-card__note")!.textContent).toBe(
@@ -250,7 +250,7 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
       { username: "Kuro", baseid: "305", damage: 21, at: NOW - 60, seen: true },
       { username: "Mika", baseid: "306", damage: 25, at: NOW - 90, seen: true },
     ];
-    const hud = new WastelandRoomHud(host(), actions(), look);
+    const hud = new WastelandRoomHud(host(), actions());
     hud.setState({ ...busy(), call: { baseid: "305", at: NOW }, helped });
     hud.select("305");
     expect(document.querySelector(".wl-card__helped")!.textContent).toBe("Helped by Shiro (+34%) and Kuro (+21%)");
@@ -268,7 +268,7 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
   });
 
   it("the helper's Help card: they weaken the yard, their friend lands the final blow (owner, 13 Dec 2026)", () => {
-    const hud = new WastelandRoomHud(host(), actions(), look);
+    const hud = new WastelandRoomHud(host(), actions());
     hud.setState(busy());
     hud.showFriendCall(friendCall());
     expect(document.querySelector(".wl-card__note")!.textContent).toBe("Weaken it: pal lands the final blow. Deal 20% for 5 Shiny.");
@@ -281,7 +281,7 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
 
   it("a friend's call: their called yard's card over the OWN map, Help attack with their id, no Call for help (owner, 16 Dec 2026)", () => {
     const run = actions();
-    const hud = new WastelandRoomHud(host(), run, look);
+    const hud = new WastelandRoomHud(host(), run);
     hud.setState(busy());
     expect(hud.showFriendCall(friendCall())).toBe(true);
     // The map stays the player's own: its title, and no own yard picked under the friend's card.
@@ -301,7 +301,7 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
   });
 
   it("a friend's called yard's card closes back to the friends' calls; a gone call is said", () => {
-    const hud = new WastelandRoomHud(host(), actions(), look);
+    const hud = new WastelandRoomHud(host(), actions());
     hud.setState({ ...busy(), friendCalls: [{ userid: 7, username: "pal", baseid: "305", at: NOW }] });
     hud.showFriendCall(friendCall());
     document.querySelector<HTMLButtonElement>(".wl-room__card--friend [aria-label='Close']")!.click();
@@ -318,7 +318,7 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
 
   it("offers View on every yard of the own map but a cleared one, next to Attack (owner, 12 Dec 2026)", () => {
     const run = actions();
-    const hud = new WastelandRoomHud(host(), run, look);
+    const hud = new WastelandRoomHud(host(), run);
     const own = busy();
     hud.setState(own);
     // Open (damaged), locked and waiting: View; Attack only on the open one.
@@ -340,7 +340,7 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
 
   it("a friend's called yard's card has View, on their call's answer", () => {
     const run = actions();
-    const hud = new WastelandRoomHud(host(), run, look);
+    const hud = new WastelandRoomHud(host(), run);
     hud.setState(busy());
     const friend = friendCall();
     hud.showFriendCall(friend);
@@ -351,7 +351,7 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
 
   it("a friend's call row's Help opens their called yard's card, not their map", async () => {
     const run = { ...actions(), openFriend: vi.fn(async () => friendCall()) };
-    const hud = new WastelandRoomHud(host(), run, look);
+    const hud = new WastelandRoomHud(host(), run);
     const call = { userid: 7, username: "pal", baseid: "305", at: NOW };
     hud.setState({ ...busy(), friendCalls: [call] });
     document.querySelector<HTMLButtonElement>(".wl-room__friends")!.click();
@@ -364,7 +364,7 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
 
   it("a friend's call row has View beside Help", () => {
     const run = actions();
-    const hud = new WastelandRoomHud(host(), run, look);
+    const hud = new WastelandRoomHud(host(), run);
     const call = { userid: 3259, username: "FriendTest1", baseid: "319", at: NOW };
     hud.setState({ ...busy(), friendCalls: [call] });
     document.querySelector<HTMLButtonElement>(".wl-room__friends")!.click();
@@ -379,7 +379,7 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
   });
 
   it("says so when the event is over", () => {
-    const hud = new WastelandRoomHud(host(), actions(), look);
+    const hud = new WastelandRoomHud(host(), actions());
     hud.setState(state(() => [], { on: false, riftOpen: false, rings: [] }));
     expect(document.querySelector(".wl-room__goal")!.textContent).toContain("event is over");
     expect(document.querySelector(".wl-room__card")).toBeNull();
@@ -387,7 +387,7 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
   });
 
   it("says what the Ice Throne holds and what it waits for", () => {
-    const hud = new WastelandRoomHud(host(), actions(), look);
+    const hud = new WastelandRoomHud(host(), actions());
     hud.setState(busy());
     hud.select("343");
     const card = document.querySelector(".wl-room__card")!;
@@ -399,7 +399,7 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
 
   it("names only the picked yard on the map till zoomed in, and closes its card from the card", () => {
     const run = actions();
-    const hud = new WastelandRoomHud(host(), run, look);
+    const hud = new WastelandRoomHud(host(), run);
     hud.setState(busy());
     hud.place(() => ({ x: 10, y: 10, foot: 30 }), false, 0.8);
     expect(document.querySelector(".wl-room__tags--names")).toBeNull();
@@ -412,9 +412,10 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
     hud.destroy();
   });
 
-  it("marks itself with its look", () => {
-    const hud = new WastelandRoomHud(host(), actions(), look);
-    expect(document.querySelector(`.wl-room--${look}`)).not.toBeNull();
+  it("has no look of its own: the same HUD in both looks (owner, 17 Dec 2026)", () => {
+    const hud = new WastelandRoomHud(host(), actions());
+    expect(document.querySelector(".wl-room")).not.toBeNull();
+    expect(document.querySelector(".wl-room--classic, .wl-room--modern")).toBeNull();
     hud.destroy();
   });
 });
@@ -459,7 +460,7 @@ describe("the map header's goal once the Ice Throne falls (patch 11.10, owner 16
   });
 
   it("no longer reads \"Clear inward to the Ice Throne\" at 43/43", () => {
-    const hud = new WastelandRoomHud(host(), actions(), "modern");
+    const hud = new WastelandRoomHud(host(), actions());
     hud.setState(state(allCleared, { throne: { cleared: true, claimed: true, claimable: false } }));
     const goal = document.querySelector(".wl-room__goal")?.textContent ?? "";
     expect(goal).toContain("43/43 cleared");

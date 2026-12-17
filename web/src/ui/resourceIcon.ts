@@ -1,7 +1,6 @@
 import { writeAmount, type AmountChange } from "./amountChange";
 import { formatAmount } from "./format";
 import { artUrl } from "../artUrl";
-import { classicLook } from "../game/classicLook";
 
 /**
  * The resource icons every amount on screen is drawn with (issue #93).
@@ -120,9 +119,8 @@ const PAINTED_FILES: Readonly<Record<"r1" | "r2" | "r3" | "r4", string>> = {
   r4: "goo",
 };
 
-/** A painted icon's file in a look (the Look switch is read once at load, so a page never mixes them). */
-export const paintedIconUrl = (key: "r1" | "r2" | "r3" | "r4", classic: boolean = classicLook()): string =>
-  artUrl(`/ui/resicons/${classic ? "classic" : "modern"}/${PAINTED_FILES[key]}.webp`);
+/** A painted icon's file: the Modern paint in both looks (owner, 17 Dec 2026: one interface). */
+export const paintedIconUrl = (key: "r1" | "r2" | "r3" | "r4"): string => artUrl(`/ui/resicons/modern/${PAINTED_FILES[key]}.webp`);
 
 const painted = (key: "r1" | "r2" | "r3" | "r4"): IconArt => ({
   url: paintedIconUrl(key),

@@ -160,9 +160,8 @@ const button = (className: string, label?: string): HTMLButtonElement => {
 const icon = (name: GameIconName, size: 16 | 24 | 32 = 24, className = ""): HTMLImageElement =>
   gameIcon(name, { size, decorative: true, className });
 
-/** The game's painted outpost icon, the Classic one in Classic. */
-const outpostIcon = (size: 16 | 24 | 32 = 24, className = ""): HTMLImageElement =>
-  icon(classicLook() ? "outpostclassic" : "outpost", size, className);
+/** The game's painted outpost icon. */
+const outpostIcon = (size: 16 | 24 | 32 = 24, className = ""): HTMLImageElement => icon("outpost", size, className);
 
 const portrait = (id: string, className: string): HTMLImageElement => {
   const image = el("img", className);
@@ -598,8 +597,10 @@ export class TransferMode {
         // building: never on the plates of the row above.
         if (plate.tag) {
           const top = y - 21 * fit;
-          // Just above its own plate, clear of its counts. Classic's rows sit
-          // closer, so there the (slimmer) tag only just meets the plate's edge.
+          // Just above its own plate, clear of its counts. Classic's map rows
+          // sit closer, so there the tag only just meets the plate's edge (the
+          // tag is the same size in both looks since 17 Dec 2026; checked in
+          // game: Modern's lift would put it over the row above's counts).
           const lift = classicLook() ? 4 : -1;
           plate.tag.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(top + lift)}px) translate(-50%, -100%)`;
         }

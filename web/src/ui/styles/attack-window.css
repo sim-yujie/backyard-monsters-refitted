@@ -63,13 +63,6 @@
   mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 28px), transparent);
 }
 
-/* Classic: "Attack" sat about 3 px above the middle of the red ribbon (tester,
-   9 Nov); this nudges it down onto the band's centre. The shared ribbon in
-   skin.css is left alone: the other windows measure right. */
-:root[data-skin="flash"] .attack-window .panel__title {
-  padding-top: 3px;
-}
-
 /* ── Who is being attacked ─────────────────────────────────────────────── */
 
 .attack-window__target {

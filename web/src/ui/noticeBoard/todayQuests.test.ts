@@ -97,7 +97,6 @@ const contextOf = (quests: QuestsView | null = questsView(), alerts: AlertsFeed 
     view: {},
     quests,
     now: () => NOW,
-    classic: () => false,
     phone: () => false,
     isNew: () => false,
     markSeen: vi.fn(),

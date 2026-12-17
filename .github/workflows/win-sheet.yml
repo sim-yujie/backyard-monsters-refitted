@@ -1,8 +1,11 @@
 # The window sheet (owner, 17 Dec 2026): after every merge into revamp, a
 # picture of every window the layout check opens (web/e2e/layout/windows.ts,
 # each tab, a building's side panel, the attack dock) on a phone (390x844)
-# and a PC (1366x768), in the Modern and the Classic look, laid out on
-# labelled contact sheets for the lead to look through. One artifact,
+# and a PC (1366x768), laid out on
+# labelled contact sheets for the lead to look through. Modern only: the
+# interface is the same in both looks (owner, 17 Dec 2026, desk win-one-ui1;
+# the Classic switch changes only the yard art), so Classic pages would repeat
+# the Modern ones (WIN_SHEET_LOOKS=classic still shoots them by hand). One artifact,
 # `win-sheet`: sheets/<look>-<screen>-pNN.jpg (+ .txt lists) and every single
 # picture in shots/<look>-<screen>/. Fetch the newest with
 # tools/win-sheet-fetch.sh.
@@ -34,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        look: [modern, classic]
+        look: [modern]
         profile: [phone-upright, desktop]
     services:
       postgres:
@@ -118,7 +121,7 @@ jobs:
           retention-days: 3
           if-no-files-found: ignore
 
-  # The four parts in one artifact, `win-sheet` (what tools/win-sheet-fetch.sh downloads).
+  # The parts in one artifact, `win-sheet` (what tools/win-sheet-fetch.sh downloads).
   sheet:
     needs: shots
     if: always()

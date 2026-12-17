@@ -151,12 +151,6 @@
   color: var(--colour-accent-text);
 }
 
-/* Classic's accent words are white (for a solid orange button); on the light
-   tint over the card's cream they all but vanish, so Free takes a dark orange. */
-:root[data-skin="flash"] .kit-card__free-tag {
-  color: #8a3a00;
-}
-
 .kit-card__free-label {
   font-size: var(--text-sm);
   font-weight: 400;
