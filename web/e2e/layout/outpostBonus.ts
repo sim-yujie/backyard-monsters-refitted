@@ -260,23 +260,28 @@ export const checkOutpostBonus = async (page: Page, profile: Profile): Promise<s
 /**
  * Bug #99 (live report, 13 Dec 2026): a building's side panel opened under
  * the open bonus panel, which hid its name, its close and its first lines.
- * Measured in the page: neither the button nor (`rows`) the open rows cross
- * the building's panel, and its close and title take a press at their middle.
+ * Measured in the page: the button never crosses the building's window, and
+ * its close and title take a press at their middle. Since 17 Dec 2026 the
+ * window is centred, not docked on the right: rows the player opens over it
+ * on purpose may reach its left edge on a narrow screen (the rows are a
+ * pop-up, shut by a tap anywhere), so they are judged by the name and close
+ * only.
  */
 const besidePanel = ({ tolerance, rows }: { readonly tolerance: number; readonly rows: boolean }): string[] => {
-  const side = document.querySelector<HTMLElement>(".overlay__layer .building-panel");
-  if (!side) return ["no building panel"];
+  const side = [...document.querySelectorAll<HTMLElement>(".overlay__layer > .building-window")].find(
+    (one) => !one.hidden && one.getClientRects().length > 0,
+  );
+  if (!side) return ["no building window"];
   const problems: string[] = [];
-  // An upright phone: the flag steps away while the sheet is open (outpost-bonus.css).
-  const upright = window.innerWidth <= 620;
+  // A phone, upright or on its side: the flag steps away while the sheet is open (outpost-bonus.css).
+  const upright = window.innerWidth <= 620 || window.innerHeight <= 500;
   const button = document.querySelector<HTMLElement>(".outpost-bonus__button");
   const away = !button || button.getClientRects().length === 0;
-  if (upright && !away) problems.push("the bonus button stays on an upright phone while a building's sheet is open");
+  if (upright && !away) problems.push("the bonus button stays on a phone while a building's sheet is open");
   if (upright) return problems;
   const fmt = (r: DOMRect): string => `${Math.round(r.left)},${Math.round(r.top)} to ${Math.round(r.right)},${Math.round(r.bottom)}`;
   const b = side.getBoundingClientRect();
   const parts: [string, string][] = [["the bonus button", ".outpost-bonus__button"]];
-  if (rows) parts.push(["the bonus rows", ".outpost-bonus__panel"]);
   for (const [name, selector] of parts) {
     const element = document.querySelector<HTMLElement>(selector);
     if (!element || element.getClientRects().length === 0) {
@@ -288,8 +293,8 @@ const besidePanel = ({ tolerance, rows }: { readonly tolerance: number; readonly
       problems.push(`${name} covers the building's panel (${fmt(a)} over ${fmt(b)})`);
   }
   const own: [string, HTMLElement | null][] = [
-    ["close", side.querySelector<HTMLElement>('button[aria-label^="Close"]')],
-    ["title", side.querySelector<HTMLElement>(".panel__title")],
+    ["close", side.querySelector<HTMLElement>(':scope > .panel__titlebar > button[aria-label^="Close"]')],
+    ["title", side.querySelector<HTMLElement>(":scope > .panel__titlebar > .panel__title")],
   ];
   for (const [name, element] of own) {
     if (!element || element.getClientRects().length === 0) continue;
@@ -304,11 +309,12 @@ const besidePanel = ({ tolerance, rows }: { readonly tolerance: number; readonly
 };
 
 /**
- * The busiest bonus with its rows open, then a building's side panel opened
- * by a blind tap on the yard's middle: the rows shut, the button stays clear
- * of the side panel, and a tap on the button opens the rows beside it, clear
- * of it too (bug #99). On an upright phone the button steps away while the
- * sheet is open. The reason when it cannot run, else null.
+ * The busiest bonus with its rows open, then a building's window opened by a
+ * blind tap on the yard's middle: the rows shut, the button stays clear of
+ * the window, and a tap on the button opens the rows again, the window's name
+ * and close still clear (bug #99). On a phone, upright or on its side, the
+ * button steps away while the sheet is open. The reason when it cannot run,
+ * else null.
  */
 export const checkOutpostBonusBesidePanel = async (page: Page, profile: Profile): Promise<string | null> => {
   await closeAll(page);
@@ -323,7 +329,7 @@ export const checkOutpostBonusBesidePanel = async (page: Page, profile: Profile)
     const problems = await page.evaluate(besidePanel, { tolerance: TOLERANCE, rows: false });
     const shut = await page.evaluate(() => document.querySelector<HTMLElement>(".outpost-bonus__panel")?.hidden === true);
     if (!shut) problems.push("the bonus rows stay open as a building's panel opens");
-    if (problems.length === 0 && profile.width > 620) {
+    if (problems.length === 0 && profile.width > 620 && profile.height > 500) {
       await tapOrClick(page, profile, ".outpost-bonus__button");
       await page.waitForTimeout(400);
       problems.push(...(await page.evaluate(besidePanel, { tolerance: TOLERANCE, rows: true })));

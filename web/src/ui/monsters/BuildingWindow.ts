@@ -5,6 +5,7 @@ import type { YardBuilding } from "@/game/yard/yardModel";
 import { centreWindow, type CentreWindow } from "@/ui/centreWindow";
 import { buildPictureUrl } from "@/game/yard/buildButtonArt";
 import { gameIcon } from "@/ui/gameIcon";
+import { isSpurtzCannonType } from "@/game/yard/spurtzReward";
 import { Panel } from "@/ui/Panel";
 import {
   MonsterBuilding,
@@ -32,6 +33,12 @@ import { jobFor } from "./tabs";
  * The window stays its building's: on a Hatchery's Hatch tab the player can
  * pick another hatchery to fill, but the title and the Upgrade tab stay on
  * the hatchery that was clicked (owner, desk mon-panels1 "follow=clicked").
+ *
+ * Every other building opens in it too (owner, 17 Dec 2026: "every building
+ * opens as the same centred fitted card as the Hatchery's Upgrade tab"), with
+ * no job: no tabs, only the card, the frame fitted to it (`data-plain`,
+ * monster-window.css). So does a monster building still on its first build,
+ * and every building of someone else's yard (no binding).
  */
 
 /** Which of the two tabs is showing. */
@@ -55,7 +62,8 @@ const JOB_SCREEN: Readonly<Record<MonstersTabId, GuideScreen>> = {
 };
 
 export interface BuildingWindowOptions {
-  readonly binding: YardUiBinding;
+  /** The own yard's; null on someone else's yard, where no building has a job. */
+  readonly binding: YardUiBinding | null;
   /** After the player (or another window) closes it: the scene drops the selection. */
   readonly onClose: () => void;
   /**
@@ -70,7 +78,7 @@ export class BuildingWindow {
   /** Where the scene mounts its `BuildingPanel` (the Upgrade tab). */
   readonly upgradeSlot: HTMLElement;
 
-  private readonly binding: YardUiBinding;
+  private readonly binding: YardUiBinding | null;
   private readonly onClose: () => void;
   private readonly openJob: BuildingWindowOptions["openJob"];
   private readonly panel: Panel;
@@ -81,10 +89,13 @@ export class BuildingWindow {
   private readonly upgradeButton: HTMLButtonElement;
   private readonly closeButton: HTMLButtonElement;
   private readonly jobSlot: HTMLElement;
+  private readonly strip: HTMLElement;
   private readonly created = new Map<MonstersTabId, MonstersTab>();
   private readonly unsubscribe: () => void;
 
   private job: MonstersTabDefinition | null = null;
+  /** Opened with no job (any building but a working monster building): the card alone. */
+  private plain = false;
   private visible: MonstersTab | null = null;
   /** The building the window belongs to: the one clicked. */
   private building: YardBuilding | null = null;
@@ -108,7 +119,7 @@ export class BuildingWindow {
       }
     });
 
-    const strip = document.createElement("div");
+    const strip = (this.strip = document.createElement("div"));
     strip.className = "tabs tab-row monsters-tabs building-window__tabs";
     strip.setAttribute("role", "tablist");
     // The job tab carries the building's own build-menu picture; Upgrade the painted level-up arrow.
@@ -127,7 +138,7 @@ export class BuildingWindow {
     tutTarget(this.upgradeButton, `${TutTarget.MONSTERS_TAB}upgrade`);
     strip.append(this.jobButton, this.upgradeButton);
     strip.addEventListener("keydown", (event) => {
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      if ((event.key !== "ArrowLeft" && event.key !== "ArrowRight") || this.plain) return;
       event.preventDefault();
       const next = this.tab === "job" ? "upgrade" : "job";
       this.show(next);
@@ -149,7 +160,7 @@ export class BuildingWindow {
     this.upgradeSlot.className = "building-window__upgrade";
     this.upgradeSlot.setAttribute("role", "tabpanel");
     this.panel.setContent(this.jobSlot, this.upgradeSlot);
-    this.unsubscribe = this.binding.store.subscribe((change) => this.onChange(change));
+    this.unsubscribe = this.binding?.store.subscribe((change) => this.onChange(change)) ?? (() => undefined);
   }
 
   get isOpen(): boolean {
@@ -165,9 +176,9 @@ export class BuildingWindow {
     return this.opened ? (this.building?.id ?? null) : null;
   }
 
-  /** The job showing (or last shown). */
+  /** The job showing (or last shown); null on a building with none. */
   get jobId(): MonstersTabId | null {
-    return this.job?.id ?? null;
+    return this.plain ? null : (this.job?.id ?? null);
   }
 
   mount(container: HTMLElement): this {
@@ -175,22 +186,38 @@ export class BuildingWindow {
     return this;
   }
 
-  /** Opens on `building` with `job` as its first tab (or on `tab` when given), the job told `focus`. */
-  open(building: YardBuilding, job: MonstersTabDefinition, focus: MonstersFocus = {}, tab: BuildingWindowTab = "job"): void {
+  /**
+   * Opens on `building` with `job` as its first tab (or on `tab` when given),
+   * the job told `focus`. With no job (`null`) it is the building's card alone.
+   */
+  open(
+    building: YardBuilding,
+    job: MonstersTabDefinition | null,
+    focus: MonstersFocus = {},
+    tab: BuildingWindowTab = "job",
+  ): void {
     if (this.destroyed) return;
-    const sameJob = this.job?.id === job.id;
-    this.job = job;
-    this.building = building;
-    this.jobLabel.textContent = job.label;
-    this.jobPic.src = buildPictureUrl(building.type, this.binding.store.kind);
-    tutTarget(this.jobButton, `${TutTarget.MONSTERS_TAB}${job.id}`);
-    this.element.dataset["job"] = job.id;
-    this.setTitle(building);
-    if (!sameJob) this.hideVisible();
     const wasOpen = this.opened;
+    const wasPlain = this.plain;
+    this.building = building;
+    this.plain = job === null;
+    this.strip.hidden = this.plain;
+    this.element.toggleAttribute("data-plain", this.plain);
+    if (job) {
+      if (this.job?.id !== job.id || wasPlain) this.hideVisible();
+      this.job = job;
+      this.jobLabel.textContent = job.label;
+      if (this.binding) this.jobPic.src = buildPictureUrl(building.type, this.binding.store.kind);
+      tutTarget(this.jobButton, `${TutTarget.MONSTERS_TAB}${job.id}`);
+      this.element.dataset["job"] = job.id;
+    } else {
+      this.hideVisible();
+      delete this.element.dataset["job"];
+    }
+    this.setTitle(building);
     this.opened = true;
     this.element.hidden = false;
-    this.show(tab, { buildingId: building.id, ...focus }, !wasOpen);
+    this.show(this.plain ? "upgrade" : tab, { buildingId: building.id, ...focus }, !wasOpen || this.plain !== wasPlain);
   }
 
   /**
@@ -206,13 +233,16 @@ export class BuildingWindow {
   }
 
   show(tab: BuildingWindowTab, focus: MonstersFocus = {}, first = false): void {
-    const job = this.job;
-    if (!job || !this.opened) return;
+    if (!this.opened) return;
+    // A building with no job has only its card.
+    if (this.plain) tab = "upgrade";
+    const job = this.plain ? null : this.job;
+    if (!job && tab === "job") return;
     const switched = first || this.tab !== tab;
     this.tab = tab;
     // The frame's width and height follow the tab (monster-window.css); set
     // before the middle window measures itself.
-    this.element.dataset["tab"] = tab === "job" ? job.id : "upgrade";
+    this.element.dataset["tab"] = tab === "job" && job ? job.id : "upgrade";
     this.jobButton.setAttribute("aria-selected", String(tab === "job"));
     this.upgradeButton.setAttribute("aria-selected", String(tab === "upgrade"));
     this.jobButton.tabIndex = tab === "job" ? 0 : -1;
@@ -220,10 +250,12 @@ export class BuildingWindow {
     this.jobSlot.hidden = tab !== "job";
     this.upgradeSlot.hidden = tab !== "upgrade";
     if (switched) this.centre.opened();
-    if (tab === "job") {
+    if (tab === "job" && job) {
+      const binding = this.binding;
+      if (!binding) return;
       let view = this.created.get(job.id);
       if (!view) {
-        view = job.create({ binding: this.binding, showTab: (id, next) => this.openJob(id, next) });
+        view = job.create({ binding, showTab: (id, next) => this.openJob(id, next) });
         this.created.set(job.id, view);
       }
       if (this.visible !== view) {
@@ -236,9 +268,9 @@ export class BuildingWindow {
     } else {
       this.hideVisible();
     }
-    if (first) (tab === "job" ? this.jobButton : this.upgradeButton).focus({ preventScroll: true });
+    if (first) (this.plain ? this.closeButton : tab === "job" ? this.jobButton : this.upgradeButton).focus({ preventScroll: true });
     if (switched) {
-      const screen = tab === "job" ? JOB_SCREEN[job.id] : GuideScreen.BUILDING;
+      const screen = tab === "job" && job ? JOB_SCREEN[job.id] : GuideScreen.BUILDING;
       guideBus.emit("screen", { id: screen, root: this.element, header: this.panel.titlebar });
     }
   }
@@ -285,7 +317,7 @@ export class BuildingWindow {
    * Upgrade spends on (astra round 1).
    */
   private nameOf(building: YardBuilding): string {
-    if (building.type !== MonsterBuilding.HATCHERY) return building.name;
+    if (building.type !== MonsterBuilding.HATCHERY || !this.binding) return building.name;
     const ids = this.binding.store.yard.buildings
       .filter((one) => one.type === MonsterBuilding.HATCHERY)
       .map((one) => one.id)
@@ -308,13 +340,16 @@ export class BuildingWindow {
 
   private setTitle(building: YardBuilding): void {
     const name = this.nameOf(building);
-    this.panel.setTitle(building.level > 0 ? `${name} · Level ${building.level}` : name);
+    // As the building's own card names it (BuildingPanel.show): no level on
+    // someone else's yard, nor on a Spurtz Cannon, which has only its tier.
+    const levelled = building.level > 0 && this.binding !== null && !isSpurtzCannonType(building.type);
+    this.panel.setTitle(levelled ? `${name} · Level ${building.level}` : name);
     this.closeButton.setAttribute("aria-label", `Close ${name}`);
   }
 
   private onChange(change: YardChange): void {
     if (!this.opened || this.tab !== "job") return;
-    if (change.reason !== YardChangeReason.PENDING && this.building) {
+    if (change.reason !== YardChangeReason.PENDING && this.building && this.binding) {
       const now = this.binding.store.yard.buildings.find((one) => one.id === this.building?.id);
       if (now) this.setTitle(now);
     }

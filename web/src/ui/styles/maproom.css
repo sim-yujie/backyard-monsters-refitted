@@ -106,7 +106,8 @@
     max-height: none;
   }
 
-  .overlay__layer:has(> .map-dock--right > *) > :is(.map-dock--left, .map-dock--bottom-right, .yard-viewtools) {
+  .overlay__layer:has(> .map-dock--right > *) > :is(.map-dock--left, .map-dock--bottom-right, .yard-viewtools),
+  .overlay__layer:has(> .building-window:not([hidden])) > :is(.map-dock--left, .map-dock--bottom-right, .yard-viewtools) {
     display: none;
   }
 

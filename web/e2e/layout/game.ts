@@ -68,11 +68,17 @@ export interface Game {
   readonly page: Page;
 }
 
-/** A new context with the profile's device, signed in, on the yard. */
+/**
+ * A new context with the profile's device, signed in, on the yard. `look`
+ * "classic" starts the page in the Classic look (Account Settings' switch,
+ * web/src/game/classicLook.ts CLASSIC_LOOK_KEY), as the window sheet's
+ * Classic pictures need; left out, the game's default (Modern).
+ */
 export const openGame = async (
   browser: Browser,
   profile: Profile,
   workerIndex: number,
+  look?: "modern" | "classic",
 ): Promise<Game> => {
   const { email, password } = account(workerIndex);
   const session = await signIn(email, password);
@@ -89,6 +95,15 @@ export const openGame = async (
     }
   }, JSON.stringify(session));
   await context.addInitScript(quietYard, { keys: YARD_QUIET, smoothKey: SMOOTH_GUARD_KEY });
+  if (look === "classic") {
+    await context.addInitScript(() => {
+      try {
+        window.localStorage.setItem("bymr.look", "classic");
+      } catch {
+        // No storage: the page stays Modern.
+      }
+    });
+  }
   await context.addInitScript(capFrames, settings.fps);
   if (!settings.antialias) await context.addInitScript(plainEdges);
   await damageOwnYard(context);
@@ -539,8 +554,8 @@ export const openAchievements = async (page: Page): Promise<boolean> => {
 
 /**
  * Taps the middle of the yard, where the Town Hall usually stands, hoping to
- * open a building's side panel. Best effort: the yard is a canvas, so the test
- * skips when nothing opens.
+ * open a building's window (centred since 17 Dec 2026, a side panel before).
+ * Best effort: the yard is a canvas, so the test skips when nothing opens.
  */
 export const tapYardMiddle = async (page: Page, profile: Profile): Promise<boolean> => {
   const x = Math.round(profile.width / 2);
@@ -549,7 +564,7 @@ export const tapYardMiddle = async (page: Page, profile: Profile): Promise<boole
   else await page.mouse.click(x, y);
   try {
     await page
-      .locator(".overlay__layer .building-panel")
+      .locator(".overlay__layer .building-window")
       .first()
       .waitFor({ state: "visible", timeout: 4000 });
     return true;

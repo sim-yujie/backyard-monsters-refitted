@@ -16,12 +16,6 @@ import { settings } from "./settings";
 export const KNOWN_FAILURES: Readonly<Record<string, string>> = {
   "odd-980/mail":
     "Mail stops above Main yard at 194px, list 9px; fix/ipad-panels (Mail --centre-min-height)",
-  "odd-980/building":
-    "side panel runs off the bottom (top 102, bottom 602); fix/ipad-panels (right dock panel shrinks)",
-  "ipad-side-short/building":
-    "side panel runs off the bottom (top 102, bottom 608); fix/ipad-panels (right dock panel shrinks)",
-  "phone-side/building":
-    "side panel runs off the bottom (top 86, bottom 455); fix/ipad-panels (right dock panel shrinks)",
   "phone-upright/goals+chat":
     "More's fan opens under the open World chat, Goals cannot be pressed; fix/ipad-panels (chat steps aside)",
   "phone-upright-bars/goals+chat":
