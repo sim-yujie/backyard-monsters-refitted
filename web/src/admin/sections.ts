@@ -368,7 +368,8 @@ const errorsCard = (report: AdminHealthReport, errors: ErrorReading | null): HTM
   return serverCard({
     id: "errors",
     title: "Recorded errors",
-    level: flagged ? "warn" : "ok",
+    // Amber (needs a look) while anything needs action: green would read as all good (owner, 18 Dec 2026).
+    level: flagged || (action !== null && action.groups > 0) ? "warn" : "ok",
     status,
     detail,
     extra: [

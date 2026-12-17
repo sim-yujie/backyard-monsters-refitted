@@ -2,7 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SESSION_STORAGE_KEY } from "@/config";
 import fixture from "../../test/fixtures/admin-dashboard.json";
+import type { AdminHealthReport } from "./api";
 import { ErrorsView } from "./errors";
+import { renderHealth } from "./sections";
 
 /**
  * The owner's errors page shows who hit each error (name, account number,
@@ -124,5 +126,32 @@ describe("the errors page", () => {
     expect(view.element.querySelectorAll(".error-row")).toHaveLength(1);
     expect(view.element.querySelector('[aria-label="Which list"]')?.textContent).toBe("Needs actionWatchNoise");
     expect(view.element.querySelector(".error-versions")).toBeNull();
+  });
+});
+
+/** The Recorded errors card: green only when nothing needs action (owner, 18 Dec 2026). */
+describe("the Recorded errors card", () => {
+  const card = (action: number) => {
+    const zero = { groups: 0, reports: 0 };
+    const buckets = {
+      browser: { action: { groups: action, reports: action * 4 }, watch: { groups: 2, reports: 9 }, noise: { groups: 1, reports: 3 } },
+      server: { action: zero, watch: zero, noise: zero },
+    };
+    const report = { ...fixture.health, problems: [] } as unknown as AdminHealthReport;
+    const box = document.createElement("div");
+    box.append(...(renderHealth(report, { totals: fixture.errors.totals, buckets, at: new Date().toISOString() }) as Node[]));
+    return box.querySelector<HTMLElement>('[data-card="errors"]')!;
+  };
+
+  it("shows the amber attention style while anything needs action", () => {
+    const shown = card(35);
+    expect(shown.classList.contains("is-warn")).toBe(true);
+    expect(shown.querySelector(".badge")?.textContent).toBe("35 need action");
+  });
+
+  it("keeps the green tick for nothing to do", () => {
+    const shown = card(0);
+    expect(shown.classList.contains("is-ok")).toBe(true);
+    expect(shown.querySelector(".badge")?.textContent).toBe("Nothing needs action");
   });
 });

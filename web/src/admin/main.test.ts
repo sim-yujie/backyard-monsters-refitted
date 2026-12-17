@@ -358,6 +358,9 @@ describe("the owner's first look", () => {
     // The error totals come from the list's own answer, and only Needs action is counted (owner,
     // 17 Dec 2026): 1 group from browsers + 2 from the server; Watch and Noise are named, not counted.
     expect(card("errors").querySelector(".badge")?.textContent).toBe("3 need action");
+    // Something needs action: the amber attention style, not the green tick.
+    expect(card("errors").classList.contains("is-warn")).toBe(true);
+    expect(card("errors").classList.contains("is-ok")).toBe(false);
     expect(card("errors").textContent).toContain("3 kinds of error in the game's own code or on the server, 49 times in all");
     expect(card("errors").textContent).toContain("Also kept, not counted: 3 groups to watch and 1 group of noise");
     expect(card("machine").querySelector(".badge")?.textContent).toBe("Received");
