@@ -37,7 +37,7 @@ const saveFedAt = (userid: number, fedAt: number, extra: Partial<QuestSave> = {}
   poolCap: 6_730_000,
   // Town Hall 6, a harvester, Juicer, Map Room, Hatchery, a tower, the catapult.
   buildingdata: Object.fromEntries(
-    [CHAMPION_CAGE_TYPE, 14, 1, 9, 11, 13, 20, 51].map((t, i) => [String(i + 1), { id: i + 1, t, X: i * 10, Y: 0, l: t === 14 ? 6 : 1 }])
+    [CHAMPION_CAGE_TYPE, 14, 1, 9, 11, 13, 20, 51].map((t, i) => [String(i + 1), { id: i + 1, t, x: i * 10, y: 0, l: t === 14 ? 6 : 1 }])
   ),
   champion: [{ t: 3, l: 3, fd: 4, fb: 0, ft: fedAt + FEED_TIME, hp: 20_000, status: 0, pl: 1 }],
   monsters: { housed: { C1: 500, C2: 500, C3: 500, C4: 500, C5: 500, C6: 500, C7: 500, C8: 500 } },
