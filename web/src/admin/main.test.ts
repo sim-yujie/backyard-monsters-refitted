@@ -355,9 +355,11 @@ describe("the owner's first look", () => {
     expect(card("backups").querySelector(".badge")?.textContent).toBe("Overdue");
     expect(card("backups").classList.contains("is-bad")).toBe(true);
     expect(card("backups").textContent).toContain("1 half-written file");
-    // The error totals come from the list's own answer (311 in browsers + 16 on the server).
-    expect(card("errors").querySelector(".badge")?.textContent).toBe("327 recorded");
-    expect(card("errors").textContent).toContain("311 in players' browsers, 16 on the game server");
+    // The error totals come from the list's own answer, and only Needs action is counted (owner,
+    // 17 Dec 2026): 1 group from browsers + 2 from the server; Watch and Noise are named, not counted.
+    expect(card("errors").querySelector(".badge")?.textContent).toBe("3 need action");
+    expect(card("errors").textContent).toContain("3 kinds of error in the game's own code or on the server, 49 times in all");
+    expect(card("errors").textContent).toContain("Also kept, not counted: 3 groups to watch and 1 group of noise");
     expect(card("machine").querySelector(".badge")?.textContent).toBe("Received");
     // The server's parts, Telegram and the error list stay on the page.
     expect(page.textContent).toContain("The server's parts");

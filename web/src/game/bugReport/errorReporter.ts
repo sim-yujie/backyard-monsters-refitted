@@ -91,7 +91,7 @@ export const isNoise = (message: string, place: string, stack: string): boolean 
   message.trim() === "" || NOISE.some((pattern) => pattern.test(message.trim())) || EXTENSION_URL.test(place) || EXTENSION_URL.test(stack);
 
 let uninstall: (() => void) | null = null;
-let reportCaught: ((error: unknown, urgent: boolean, detail?: string) => void) | null = null;
+let reportCaught: ((error: unknown, urgent: boolean, detail?: string, kind?: "error" | "info") => void) | null = null;
 
 /**
  * Sends an error the game caught itself but still wants on the owner's
@@ -112,6 +112,22 @@ export const reportCaughtError = (error: unknown): void => {
  */
 export const reportCaughtErrorWithDetail = (message: string, detail: string): void => {
   reportCaught?.(message, false, detail);
+};
+
+/**
+ * {@link reportCaughtError} for something the game handled and only records,
+ * not an error: a graphics fallback (graphics off in the browser, the map on
+ * Low or plain tiles, graphics lowered to keep the game smooth). Sent as
+ * `info`, so the dashboard lists it under Watch, not as an error (owner,
+ * 17 Dec 2026). `detail` as in {@link reportCaughtErrorWithDetail}.
+ */
+export const reportCaughtInfo = (message: unknown, detail?: string): void => {
+  reportCaught?.(message, false, detail, "info");
+};
+
+/** {@link reportCaughtInfo}, sent at once as a request that outlives the page (the map held at Low or on plain tiles). */
+export const reportCaughtInfoNow = (message: unknown): void => {
+  reportCaught?.(message, true, undefined, "info");
 };
 
 /**
@@ -225,7 +241,7 @@ export const installErrorReporter = (target: Window = window, overrides: Partial
   target.addEventListener("unhandledrejection", onRejection);
   target.addEventListener("pagehide", onLeave);
   if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisibility);
-  reportCaught = (error, urgent, detail) => add("error", messageOf(error), "", detail ?? stackOf(error), urgent);
+  reportCaught = (error, urgent, detail, kind = "error") => add(kind, messageOf(error), "", detail ?? stackOf(error), urgent);
 
   uninstall = () => {
     target.removeEventListener("error", onError);

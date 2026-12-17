@@ -18,6 +18,9 @@ describe("the errors page", () => {
     await view.refresh();
     return view.element;
   };
+  /** The addresses the page asked for. */
+  const asked = () =>
+    (vi.mocked(fetch).mock.calls as unknown as [string][]).map(([url]) => new URL(String(url), "http://x.test"));
 
   beforeEach(() => {
     localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token: "t", userId: 2505 }));
@@ -64,5 +67,62 @@ describe("the errors page", () => {
     );
     // No senders kept (an older error): the account numbers as before.
     expect(page.textContent).toContain("#3, #7, #8");
+  });
+
+  it("opens on Needs action, counts each list, and keeps Noise one click away (owner, 17 Dec 2026)", async () => {
+    const page = await show(fixture.errors.groups);
+    expect(asked()[0]!.searchParams.get("bucket")).toBe("action");
+    const lists = page.querySelector('[aria-label="Which list"]')!;
+    const buttons = [...lists.querySelectorAll<HTMLButtonElement>(".seg")];
+    expect(buttons.map((b) => b.textContent)).toEqual(["Needs action 3", "Watch 3", "Noise 1"]);
+    expect(buttons[0]!.getAttribute("aria-pressed")).toBe("true");
+    expect(page.querySelector(".bucket-note")?.textContent).toContain("the only ones counted");
+    expect(page.querySelector(".note")?.textContent).toContain("Needs action: 3 groups (49 times)");
+
+    buttons[2]!.click();
+    await vi.waitFor(() => expect(asked()).toHaveLength(2));
+    expect(asked()[1]!.searchParams.get("bucket")).toBe("noise");
+  });
+
+  it("marks a graphics fallback as info, and lists a folded group's versions with their totals", async () => {
+    const [group] = fixture.errors.groups;
+    const page = await show([
+      {
+        ...group,
+        bucket: "watch",
+        level: "info",
+        why: "Info, not an error: the game switched to simpler graphics, or the player's browser has graphics off",
+        message: "Graphics: map on plain tiles here, its loading failed at Low too",
+        place: "",
+        stack: "",
+        count: 539,
+        kinds: 19,
+        versionCount: 23,
+        versions: [
+          { message: "Graphics: map on plain tiles here, its loading failed at Low too: Map Room 2 | gpu ANGLE (Imagination Technologies, PowerVR Rogue GE8320)", place: "", count: 124, lastSeen: group!.lastSeen },
+          { message: "Graphics: map on plain tiles here, its loading failed at Low too: Map Room 2 | gpu Apple GPU", place: "", count: 61, lastSeen: group!.lastSeen },
+        ],
+      },
+    ]);
+    expect(page.querySelector(".row-title")?.textContent).toBe("Info Graphics: map on plain tiles here, its loading failed at Low too");
+    expect(page.querySelector(".row-meta")?.textContent).toContain("23 versions");
+    const versions = page.querySelector(".error-versions")!;
+    expect(versions.querySelector("strong")?.textContent).toBe("23 versions folded together");
+    expect([...versions.querySelectorAll("li .row-count")].map((n) => n.textContent)).toEqual(["124×", "61×"]);
+    expect(versions.textContent).toContain("and 21 more versions");
+    expect(page.textContent).toContain("Why here");
+  });
+
+  it("an older server's list (no lists, no folding) still shows", async () => {
+    const [group] = fixture.errors.groups;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ error: 0, groups: [{ ...group, bucket: undefined, versions: undefined, versionCount: undefined }], totals: fixture.errors.totals })),
+    );
+    const view = new ErrorsView(() => {});
+    await view.refresh();
+    expect(view.element.querySelectorAll(".error-row")).toHaveLength(1);
+    expect(view.element.querySelector('[aria-label="Which list"]')?.textContent).toBe("Needs actionWatchNoise");
+    expect(view.element.querySelector(".error-versions")).toBeNull();
   });
 });
