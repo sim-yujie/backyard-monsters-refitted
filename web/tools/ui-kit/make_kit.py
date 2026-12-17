@@ -16,8 +16,16 @@ def mirror_join(im,x0,x1,keep='left'):
   if keep=='left': out.paste(part,(0,0)); out.paste(flip,(part.width,0))
   else: out.paste(flip,(0,0)); out.paste(part,(part.width,0))
   return out
-for n in ['panel-plate','slot','slot-on','badge','card','card-on','button-second','stepper','tag','plate-red']:
+for n in ['panel-plate','slot','slot-on','badge','button-second','stepper','tag','plate-red']:
   save(Image.open(R+n+'.png'),n)
+# Cards: the silver strip under the picture window darkened (astra: the names sit on it), wood and cream kept.
+for n in ['card','card-on']:
+  c=np.asarray(Image.open(R+n+'.png').convert('RGBA')).astype(float)
+  r,g,b=c[...,0],c[...,1],c[...,2]
+  rows=np.zeros(c.shape[0],bool); rows[150:210]=True
+  silver=(np.abs(r-b)<20)&(c[...,:3].mean(-1)>85)&rows[:,None]
+  c[...,:3][silver]*=0.6
+  save(Image.fromarray(c.astype(np.uint8),'RGBA'),n)
 save(Image.open(R+'heading.png'),'sign')
 sw=Image.open(R+'switch.png')
 save(mirror_join(sw,0,150,'left'),'seg-on')
@@ -27,6 +35,8 @@ save(mirror_join(pill,pill.width-200,pill.width,'right'),'pill')
 # Codex: window background (opaque) and the wooden rack (magenta key)
 bg=Image.open('codex/out/window-bg.png').convert('RGB')
 save(bg,'window-bg',q=80)
+if os.path.exists('codex/out/window-bg-tall.png'):
+  save(Image.open('codex/out/window-bg-tall.png').convert('RGB'),'window-bg-tall',q=80)
 rk=np.asarray(Image.open('codex/out/rack.png').convert('RGB')).astype(float)
 r,g,b=rk[...,0],rk[...,1],rk[...,2]
 mag=(r>200)&(b>200)&(g<90)

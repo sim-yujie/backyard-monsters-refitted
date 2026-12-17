@@ -27,6 +27,7 @@
 
 :root {
   --kit-bg: url("/ui/kit/scrap/window-bg.webp");
+  --kit-bg-tall: url("/ui/kit/scrap/window-bg-tall.webp");
   --kit-frame: url("/ui/kit/scrap/frame-open.webp");
   --kit-plate: url("/ui/kit/scrap/panel-plate.webp");
   --kit-plate-slice: 64;
@@ -277,7 +278,7 @@
 /* A key: a small dark riveted plate. The stepper's keys and count, the "?",
    the housing stepper's ends and the queue's side keys. */
 .kit-key,
-:root[data-skin] .panel.kit :is(.qty-stepper__step, .qty-stepper__count, .guide-help, .hatch-line__boost-link, .hatch-clear) {
+:root[data-skin] .panel.kit :is(.qty-stepper__step, .guide-help, .hatch-line__boost-link, .hatch-clear) {
   border-style: solid;
   border-color: transparent;
   border-radius: 0;
@@ -290,6 +291,19 @@
 :root[data-skin] .panel.kit :is(.qty-stepper__step, .guide-help, .hatch-line__boost-link, .hatch-clear):hover:not(:disabled) {
   background: none;
   filter: brightness(1.15);
+}
+
+/* The stepper's count: a well sunk into the plate (the slot), not a key. */
+:root[data-skin] .panel.kit .qty-stepper__count {
+  --kit-slot-width: 11px;
+
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / var(--kit-slot-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
 }
 
 /* A status pill: a long dark tin strip with round ends; the game's own lamp
@@ -371,4 +385,33 @@
 :root[data-skin] .panel.kit .building-recycle__open:hover:not(:disabled) {
   background: none;
   filter: brightness(1.1);
+}
+
+/* ── Phones: the phone layout's smaller slots and keys (phoneLayout.ts) ── */
+
+@media (max-width: 620px), (max-height: 500px) {
+  /* A phone's sheet is tall and narrow: the patchwork painted for it, so
+     its plates stay the size they are in a PC window. */
+  :root[data-skin] .panel.kit {
+    background-image: var(--kit-bg-tall);
+  }
+
+  /* The queue's slots are about 54px: thinner rims keep the words on the
+     dark well, and the "#1" tag is smaller. */
+  .kit {
+    --kit-slot-width: 10px;
+  }
+
+  .kit .building-window__owner[data-bw-number]::after {
+    padding: 1px 5px 0;
+    border-image-width: 5px;
+    font-size: 11px;
+  }
+}
+
+/* A phone on its side: the window is wide again. */
+@media (max-height: 500px) and (orientation: landscape) {
+  :root[data-skin] .panel.kit {
+    background-image: var(--kit-bg);
+  }
 }
