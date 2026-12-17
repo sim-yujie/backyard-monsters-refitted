@@ -34,7 +34,7 @@ import { CHAT_WINDOWS, MAX_TABS, WINDOWS, type WindowCase } from "./windows";
 const TOLERANCE = 2;
 
 /** Lets a window finish opening: its finite animations end (glows that loop forever are ignored). */
-const animationsDone = async (page: Page, selector: string): Promise<void> => {
+export const animationsDone = async (page: Page, selector: string): Promise<void> => {
   await page
     .evaluate(async (panelSelector) => {
       const panel = [...document.querySelectorAll(`.overlay__layer ${panelSelector}`)].pop();
