@@ -20,9 +20,10 @@ import { liquidGlass } from "./liquidGlass";
 /**
  * The painted posters that exist, by name (`public/noticeboard/poster-<name>-modern.webp`, plus
  * `poster-<name>-classic.webp` for those in {@link CLASSIC_POSTERS}).
- * neon painted `frostmaw`; Codex sol painted the rest (prompts and takes in `art-samples/nb-posters2`).
+ * neon painted `frostmaw`; Codex sol painted the rest (prompts and takes in `art-samples/nb-posters2`;
+ * `christmas`, Octo-ooze trimming the tree, in `art-samples/nb-comingup`, owner's pick 17 Dec 2026).
  */
-export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "frostmaw", "krallen", "monster-madness", "rookie", "weekend"]);
+export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "christmas", "frostmaw", "krallen", "monster-madness", "rookie", "weekend"]);
 
 /**
  * The painted posters with a picture of their own for the Classic look. The rest show their Modern
@@ -36,6 +37,7 @@ export const paintedName = (event: Pick<EventView, "id" | "kind">): string | nul
   if (event.kind === "monster-madness") return "monster-madness";
   if (event.kind === "frostmaw") return "frostmaw";
   if (event.kind === "krallen") return "krallen";
+  if (event.kind === "christmas") return "christmas";
   return null;
 };
 
@@ -94,10 +96,8 @@ export const paintedBand = (art: string, className = "nb-ev__banner"): HTMLEleme
   return box;
 };
 
-/** The template band: the event's picture (or the events calendar) between two of the game's monsters. */
-export const templateArt = (event: Pick<EventView, "id" | "kind">, className = "nb-ev__banner"): HTMLElement => {
-  const band = el("div", `${className} nb-ev__band nb-ev__band--template nb-ev__band--${event.kind}`);
-  const [left, right] = KIND_MONSTERS[event.kind] ?? DEFAULT_MONSTERS;
+/** The template's middle: the boss, the event's own picture or the events calendar. */
+const templateMiddle = (event: Pick<EventView, "id" | "kind">): HTMLElement => {
   const middle = el("span", "nb-ev__band-middle");
   const picture = KIND_PICTURES[event.kind];
   if (event.id.startsWith("brukwar-") || event.id.startsWith("carnage-")) middle.append(posterPicture(brukkargPicture(), "nb-ev__band-boss"));
@@ -109,11 +109,32 @@ export const templateArt = (event: Pick<EventView, "id" | "kind">, className = "
     icon.sizes = "72px";
     middle.append(icon);
   }
+  return middle;
+};
+
+/** The template band: the event's picture (or the events calendar) between two of the game's monsters. */
+export const templateArt = (event: Pick<EventView, "id" | "kind">, className = "nb-ev__banner"): HTMLElement => {
+  const band = el("div", `${className} nb-ev__band nb-ev__band--template nb-ev__band--${event.kind}`);
+  const [left, right] = KIND_MONSTERS[event.kind] ?? DEFAULT_MONSTERS;
   band.append(
     posterPicture(monsterPortrait(left, "icon"), "nb-ev__band-monster nb-ev__band-monster--l"),
-    middle,
+    templateMiddle(event),
     posterPicture(monsterPortrait(right, "icon"), "nb-ev__band-monster nb-ev__band-monster--r"),
   );
+  return band;
+};
+
+/**
+ * A small square picture of an event for a list row (Coming up's later
+ * events): the middle of its painted poster, else its template's middle
+ * picture on the event's colours. Never a wide banner squeezed into a square
+ * (owner, 17 Dec 2026).
+ */
+export const eventThumb = (event: Pick<EventView, "id" | "kind">, classic: boolean, className = "nb-soon__art"): HTMLElement => {
+  const painted = paintedPoster(event, classic);
+  if (painted) return paintedBand(painted, `${className} nb-ev__band--thumb`);
+  const band = el("div", `${className} nb-ev__band nb-ev__band--template nb-ev__band--thumb nb-ev__band--${event.kind}`);
+  band.append(templateMiddle(event));
   return band;
 };
 
