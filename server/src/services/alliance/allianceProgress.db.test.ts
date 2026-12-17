@@ -94,6 +94,35 @@ describe.skipIf(!enabled)("alliance progress", () => {
     expect(view.top_helpers[0]).toMatchObject({ userid: MEMBER, quests: 4 });
   });
 
+  test("a feed line naming the leader goes through while their goal waits for the alliance row (deadlock, live 30 Nov and 7 Dec)", async () => {
+    // Live: one transaction held the alliance row and wrote a feed line by the leader; the
+    // leader's goal had locked their user row and waited for the alliance row. The line's foreign
+    // key check waited on the user row lock: each waited on the other.
+    let goal: Promise<unknown> | undefined;
+    await em().transactional(async (tx) => {
+      await tx.execute(`SELECT id FROM bym.alliance WHERE id = ? FOR UPDATE`, [ALLIANCE]);
+      goal = progress.setGoal(em(), LEADER, "tribeDestroy", "easy", NOW);
+      goal.catch(() => {});
+      // Until the goal waits for the alliance row (it has the leader's row by then).
+      for (let i = 0; i < 100; i++) {
+        const [row] = await sql<{ n: number }>(
+          `SELECT count(*)::int AS n FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE '%FROM bym.alliance WHERE id%FOR UPDATE%'`
+        );
+        if (Number(row?.n) > 0) break;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      await tx.execute(`SET LOCAL lock_timeout = '3s'`);
+      await tx.execute(
+        `INSERT INTO bym.alliance_message (alliance_id, user_id, body, message_type, created_at) VALUES (?, ?, '{}', 'goal_set', now())`,
+        [ALLIANCE, LEADER]
+      );
+    });
+    await goal;
+    const [set] = await sql(`SELECT count(*)::int AS n FROM bym.alliance_goal WHERE alliance_id = ?`, [ALLIANCE]);
+    expect(Number(set!.n)).toBe(1);
+  });
+
   test("a goal pays once when reached; members cannot set goals; the menu gives each tier's target and points", async () => {
     await expect(progress.setGoal(em(), MEMBER, "tribeDestroy", "easy", NOW)).rejects.toThrow("Leader and Officers");
     await progress.setGoal(em(), LEADER, "tribeDestroy", "easy", NOW);

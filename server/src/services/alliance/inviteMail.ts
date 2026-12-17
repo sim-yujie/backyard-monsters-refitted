@@ -7,6 +7,7 @@ import { AllianceInvite } from "../../database/models/allianceinvite.model.js";
 import { Message } from "../../database/models/message.model.js";
 import { Thread } from "../../database/models/thread.model.js";
 import { refreshUnread } from "../maproom/v2/outpostNotices.js";
+import { nextThreadId } from "../mail/nextThreadId.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 
 /*
@@ -60,9 +61,8 @@ export const mailAllianceInvite = async (em: EntityManager, input: AllianceInvit
   const now = input.now ?? getCurrentDateTime();
   const text = inviteMailText(inviter.username, alliance.name);
 
-  const [last] = await em.find(Thread, {}, { orderBy: { threadid: "DESC" }, limit: 1 });
   const thread = new Thread();
-  thread.threadid = (last?.threadid ?? 0) + 1;
+  thread.threadid = await nextThreadId(em);
   thread.userid = inviter.userid;
   thread.targetid = invitedId;
   thread.messagecount = 1;

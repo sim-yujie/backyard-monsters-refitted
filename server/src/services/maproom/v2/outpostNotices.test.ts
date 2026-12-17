@@ -56,6 +56,8 @@ const em = {
     if (!threads.includes(row)) threads.push(row);
   },
   flush: async () => {},
+  // The thread number's sequence (`nextThreadId.ts`), as Postgres answers it: a string.
+  execute: async (sql: string) => (sql.includes("nextval") ? [{ id: String(threads.length + 1) }] : []),
   count: async (_entity: unknown, where: Row) => messages.filter((row) => matches(row, where)).length,
   nativeUpdate: async (_entity: unknown, where: Row, data: Row) => {
     unread.set(where.saveuserid as number, data.unreadmessages as number);

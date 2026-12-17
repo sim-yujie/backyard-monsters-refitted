@@ -95,7 +95,9 @@ const em = {
   flush: async () => {},
   populate: async () => {},
   // The moderators list (beta 7): nobody here is a moderator.
-  execute: async () => [],
+  // The thread number's sequence (`nextThreadId.ts`): one past the highest thread, as Postgres answers it (a string).
+  execute: async (sql: string) =>
+    sql.includes("nextval") ? [{ id: String(Math.max(0, ...(tables.get("Thread") ?? []).map((row) => Number(row.threadid))) + 1) }] : [],
   transactional: async <T>(run: (tx: object) => Promise<T>): Promise<T> => run(em),
 };
 

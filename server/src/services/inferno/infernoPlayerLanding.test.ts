@@ -71,6 +71,8 @@ const em = {
     return 1;
   },
   find: async () => [],
+  // The notice's thread number (`nextThreadId.ts`).
+  execute: async (sql: string) => (sql.includes("nextval") ? [{ id: "1" }] : []),
   transactional: async (run: (tx: unknown) => Promise<unknown>) => {
     transactions += 1;
     onTransaction?.();

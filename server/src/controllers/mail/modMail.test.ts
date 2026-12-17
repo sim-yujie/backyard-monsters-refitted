@@ -54,6 +54,8 @@ const em = {
   count: async () => 1,
   populate: async () => {},
   execute: async (sql: string, params: unknown[] = []) => {
+    // The thread number's sequence (`nextThreadId.ts`): a new thread is number 1, as before.
+    if (sql.includes("nextval")) return [{ id: "1" }];
     if (/FROM bym\.chat_moderator WHERE userid = \?/.test(sql)) {
       return moderators.has(params[0] as number) ? [{ userid: params[0] }] : [];
     }

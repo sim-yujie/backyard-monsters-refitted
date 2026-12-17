@@ -166,6 +166,23 @@ describe.skipIf(!enabled)("alliance trading on a real database", () => {
     );
   });
 
+  test("a row naming a member goes through while a trade holds their row (deadlock with a help, live 9 Dec)", async () => {
+    // Live: a trade held both members' rows and waited for a yard a help held; the help's
+    // friend_help row, naming the member, waited for the trade's lock on their row.
+    await orm!.em.fork().transactional(async (tx) => {
+      await trade.lockMembers(tx as never, [A, B]);
+      await orm!.em.fork().transactional(async (other) => {
+        await other.execute(`SET LOCAL lock_timeout = '2s'`);
+        await other.execute(
+          `INSERT INTO bym.alliance_message (alliance_id, user_id, body, message_type, created_at) VALUES (?, ?, '{}', 'message', now())`,
+          [ALLIANCE, A]
+        );
+      });
+    });
+    const [line] = await sql(`SELECT count(*)::int AS n FROM bym.alliance_message WHERE alliance_id = ? AND user_id = ?`, [ALLIANCE, A]);
+    expect(Number(line!.n)).toBeGreaterThan(0);
+  });
+
   afterAll(async () => {
     setSwitch(savedSwitch);
     await clear();

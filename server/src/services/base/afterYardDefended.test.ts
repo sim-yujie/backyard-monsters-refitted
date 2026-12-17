@@ -57,6 +57,7 @@ const em = {
   count: async (_entity: unknown, where: Row) => messages.filter((row) => matches(row, where)).length,
   nativeUpdate: async () => 1,
   execute: async (sql: string, params: unknown[]) => {
+    if (sql.includes("nextval")) return [{ id: String(threads.length + 1) }];
     if (sql.startsWith("INSERT")) {
       jobs.push({ sql, params });
       return [{ id: jobs.length }];
