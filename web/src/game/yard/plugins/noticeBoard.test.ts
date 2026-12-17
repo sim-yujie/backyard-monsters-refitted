@@ -51,7 +51,6 @@ const view = (over: Partial<NoticeBoardView> = {}): NoticeBoardView => ({
   openedAt: null,
   seen: [],
   away: { since: null, attacks: [], builds: [] },
-  unlocks: [],
   ...over,
 });
 
@@ -276,10 +275,9 @@ describe("NEW posters and the button", () => {
 });
 
 describe("the tabs and the login pop-ups they take over", () => {
-  it("Today, Events and News, in that order; Today takes the login card and Korath", () => {
+  it("Today, Events and News, in that order; Today takes the login card", () => {
     expect(boardTabs().map((tab) => tab.id)).toEqual(["today", "events", "news"]);
     expect(boardTakesOver("loginCard")).toBe(true);
-    expect(boardTakesOver("korath")).toBe(true);
     // The placeholders take nothing: those pop-ups still open, after the board.
     expect(boardTakesOver("weekend")).toBe(false);
     expect(boardTakesOver("whatsNew")).toBe(false);

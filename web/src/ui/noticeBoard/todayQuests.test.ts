@@ -94,7 +94,7 @@ const contextOf = (quests: QuestsView | null = questsView(), alerts: AlertsFeed 
       scene: { focusBuilding, openYard: vi.fn() },
       store: { kind: yard === null ? "main" : yard === INFERNO ? "inferno" : "outpost", baseid: yard ?? undefined, save: {} },
     } as unknown as YardMounts,
-    view: { unlocks: [] },
+    view: {},
     quests,
     now: () => NOW,
     classic: () => false,
@@ -168,15 +168,10 @@ describe.each([
     expect(ctx.claimQuest).toHaveBeenCalledWith("daily", 1);
   });
 
-  it("Korath's poster sends the player to the main yard, where his cage is", () => {
+  it("has no Korath poster, even from an older server's answer (owner, 17 Dec 2026: his own pop-up)", () => {
     const ctx = contextOf(questsView(), feed(), yard);
     (ctx as { view: unknown }).view = { unlocks: [{ id: "korath", at: null }] };
-    const body = build(ctx, "unlock-korath");
-    const go = [...body.querySelectorAll<HTMLButtonElement>("button")];
-    expect(go.map((one) => one.textContent?.trim())).toEqual(["Go to main yard"]);
-    go[0]!.click();
-    expect(ctx.close).toHaveBeenCalled();
-    expect(ctx.mounts.scene.openYard).toHaveBeenCalledWith(expect.objectContaining({ kind: "main" }));
+    expect(todayPosters(ctx).map((one) => one.id)).toEqual(["claim", "quests", "weekly", "alerts"]);
   });
 });
 

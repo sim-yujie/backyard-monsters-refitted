@@ -1,18 +1,14 @@
 import type { EntityManager } from "@mikro-orm/core";
 import { DefenceReplay } from "../../database/models/defencereplay.model.js";
 import { Notification } from "../../database/models/notification.model.js";
-import { infernoConfig } from "../../config/InfernoConfig.js";
-import { readInfernoProgress } from "../inferno/infernoProgress.js";
-import { korathUnlocked } from "../inferno/korath.js";
 import { playersAndPhotos } from "../profile/visiblePhoto.js";
-import { utcDay } from "./state.js";
 
 /**
  * What the Notice Board's Today tab gathers from records that already exist
  * (beta 12): "while you were away" from the defence replays (who attacked,
  * the loot they took, the damage) and the notifications the catch-up wrote
- * (builds and upgrades that finished), and the unlocks not yet seen (Korath,
- * from `inferno_progress`).
+ * (builds and upgrades that finished). "Korath unlocked" is no poster (owner,
+ * 17 Dec 2026): the yard shows its own pop-up after the board closes.
  */
 
 /** The most attacks and the most finished builds listed. */
@@ -43,11 +39,6 @@ export interface AwayView {
   since: number | null;
   attacks: AwayAttack[];
   builds: AwayBuild[];
-}
-
-export interface UnlockView {
-  id: "korath";
-  at: number | null;
 }
 
 const secondsOf = (at: Date | string): number => Math.floor(new Date(at).getTime() / 1000);
@@ -147,22 +138,4 @@ export const awayView = async (em: EntityManager, userid: number, awayFrom: numb
   const attacks = await awayAttacks(em, userid, since);
   const builds = await awayBuilds(em, userid, since);
   return { since: awayFrom, attacks, builds };
-};
-
-/**
- * The unlocks to show: Korath once he is unlocked and the new Inferno is on,
- * until the UTC day after the player was shown him (his poster stays up for
- * the rest of that day, no longer NEW).
- */
-export const unlocksFor = async (
-  em: EntityManager,
-  userid: number,
-  now: number,
-  enabled: boolean = infernoConfig.enabled,
-): Promise<UnlockView[]> => {
-  if (!enabled) return [];
-  const progress = await readInfernoProgress(em, userid);
-  if (!korathUnlocked(progress)) return [];
-  if (progress.korathNoticeAt !== null && utcDay(progress.korathNoticeAt) !== utcDay(now)) return [];
-  return [{ id: "korath", at: progress.korathUnlockedAt }];
 };

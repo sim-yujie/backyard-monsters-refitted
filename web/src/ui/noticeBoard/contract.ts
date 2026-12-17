@@ -38,8 +38,6 @@ export const BOARD_TAB_IDS: readonly BoardTabId[] = ["today", "events", "news"];
 export type LoginPopupId =
   /** The daily login card's pop-up (gone with the Quests window, 15 Dec 2026: the Daily Shiny poster is the card). */
   | "loginCard"
-  /** "Korath unlocked" (`plugins/korath.ts`). */
-  | "korath"
   /** The weekend pop-up (`plugins/weekend.ts`). */
   | "weekend"
   /** Brukkarg War's wave intro (`plugins/waves.ts`). */
@@ -58,7 +56,7 @@ export interface PosterSpec {
   readonly id: string;
   /**
    * The poster's kind: its paper colour and its CSS (`nb-poster--<kind>`).
-   * The board knows `claim`, `quests`, `weekly`, `alerts`, `unlock`, `note`;
+   * The board knows `claim`, `quests`, `weekly`, `alerts`, `note`;
    * a new kind brings its own CSS (`--nb-sheet` sets the paper colour).
    */
   readonly kind: string;

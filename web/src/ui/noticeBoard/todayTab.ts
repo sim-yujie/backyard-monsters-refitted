@@ -1,4 +1,3 @@
-import type { UnlockView } from "@/api/noticeBoard";
 import type { EventReward } from "@/api/events";
 import type { GameNotification } from "@/api/notifications";
 import type { QuestPeriod, QuestSetView, QuestView, QuestsView } from "@/api/quests";
@@ -10,12 +9,8 @@ import { friendsOpener } from "@/game/friends/friendsView";
 import { sentText } from "@/game/mail/mailbox";
 import { starterChecklistFeed } from "@/game/noticeBoard/boardLinks";
 import { CHECKLIST_TITLE } from "@/ui/events/starterChecklist";
-import { korathStep, korathStepText, type KorathStep } from "@/game/inferno/korathNotice";
-import { championPortrait } from "@/game/portraits";
 import { canSwap, loginDays, progressText, questPicture, questTitle, utcDayOf } from "@/game/quests/questsModel";
-import { CHAMPION_CAGE_TYPE, CHAMPION_CHAMBER_TYPE } from "@/game/yard/championModel";
 import type { YardKind } from "@/game/yard/buildingCostData";
-import { MAIN_YARD } from "@/game/yard/ownYards";
 import { el } from "@/ui/dom";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { formatCountdown } from "@/ui/format";
@@ -41,15 +36,15 @@ import {
  * through them in this order): the daily Shiny claim (2, 2, 3, 3, 5, 5, 10);
  * today's daily quests with Claim and the one free Swap; the weekly quests
  * (3, the all-3 chest, the countdown to Monday); the Alerts (the old bell's
- * list: the last 20, unread dots, Mark all read); and an unlock poster for
- * each unlock not yet seen (Korath first). Under them, for new players, a
+ * list: the last 20, unread dots, Mark all read). Under them, for new players, a
  * small "First steps 0/4" line that brings up the yard's checklist card.
  * Since 15 Dec 2026 the quests live only here: the Quests window and its
  * button are gone, and so is the bell (its count is on the board's button).
  * Pictures before words: coins for the days, the quest's own picture, a
- * painted icon on each alert, Korath himself.
+ * painted icon on each alert.
  *
- * It takes over the daily login card's pop-up and "Korath unlocked".
+ * It takes over the daily login card's pop-up. "Korath unlocked" is no
+ * poster (owner, 17 Dec 2026): its own pop-up shows after the board closes.
  */
 
 /** The claim being sent, as `ctx.claiming()` names it. */
@@ -630,56 +625,6 @@ const alertsPoster = (): PosterSpec => ({
   },
 });
 
-/* ── 5. Unlocks ───────────────────────────────────────────────────────── */
-
-const goKorath = (ctx: BoardContext, step: KorathStep): void => {
-  const scene = ctx.mounts.scene;
-  ctx.close();
-  switch (step.kind) {
-    case "buildCage":
-      scene.openBuildMenu(CHAMPION_CAGE_TYPE);
-      break;
-    case "buildChamber":
-      scene.openBuildMenu(CHAMPION_CHAMBER_TYPE);
-      break;
-    case "openCage":
-      scene.focusBuilding(step.cage);
-      break;
-    case "openChamber":
-      scene.focusBuilding(step.chamber);
-      break;
-    case "cageBuilding":
-      break;
-  }
-};
-
-const unlockPoster = (unlock: UnlockView): PosterSpec => ({
-  id: `unlock-${unlock.id}`,
-  kind: "unlock",
-  title: "Korath unlocked!",
-  newKey: `unlock:${unlock.id}`,
-  build: (ctx) => {
-    const body = posterBody();
-    const stage = el("div", "nb-unlock__stage");
-    stage.append(el("span", "nb-unlock__rays"), posterPicture(championPortrait("G4", 3, "card"), "nb-unlock__img"));
-    body.append(stage, posterHead("Korath unlocked!", "A new champion"));
-    // His cage and chamber are on the main yard: from an outpost or the Inferno the button goes there first.
-    if (ctx.mounts.store.kind !== "main") {
-      body.append(
-        posterButton("Go to main yard", () => {
-          ctx.close();
-          ctx.mounts.scene.openYard(MAIN_YARD);
-        }),
-      );
-      return body;
-    }
-    const step = korathStep(ctx.mounts.store.save);
-    const words = korathStepText(step);
-    if (step.kind !== "cageBuilding") body.append(posterButton(words.button, () => goKorath(ctx, step)));
-    return body;
-  },
-});
-
 /* ── The tab ──────────────────────────────────────────────────────────── */
 
 export const todayPosters = (ctx: BoardContext): PosterSpec[] => {
@@ -693,7 +638,6 @@ export const todayPosters = (ctx: BoardContext): PosterSpec[] => {
     if (quests.weekly.quests.length > 0) posters.push(weeklyPoster(quests));
   }
   posters.push(alertsPoster());
-  for (const unlock of ctx.view?.unlocks ?? []) posters.push(unlockPoster(unlock));
   return posters;
 };
 
@@ -705,7 +649,7 @@ export const todayTab: BoardTab = {
   // The unread alerts count on the Today sign and the button, as they did on the bell.
   count: (ctx) => ctx.alerts.unread,
   strip: starterLine,
-  takesOver: ["loginCard", "korath"],
+  takesOver: ["loginCard"],
   emptyLine: "Loading today's posters…",
 };
 

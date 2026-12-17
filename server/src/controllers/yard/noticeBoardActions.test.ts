@@ -3,7 +3,7 @@ import type { EntityManager } from "@mikro-orm/core";
 import type z from "zod";
 
 import type { User } from "../../database/models/user.model.js";
-import type { AwayView, UnlockView } from "../../services/noticeBoard/away.js";
+import type { AwayView } from "../../services/noticeBoard/away.js";
 import { readNoticeBoard, VISIT_GAP_S } from "../../services/noticeBoard/state.js";
 import { noticeBoardActions, type NoticeBoardMarksReport, type NoticeBoardReport } from "./noticeBoardActions.js";
 import { runYardAction, type YardAction, type YardAnswer } from "./yardAction.js";
@@ -74,7 +74,6 @@ const rowOf = (overrides: Row = {}): Row => ({
 });
 
 const awayCalls: (number | null)[] = [];
-let korathTold = 0;
 const ATTACK: AwayView["attacks"][number] = {
   id: 981,
   attacker: { name: "Grumblefist", pic: "frog", userid: 77, photo: null },
@@ -83,17 +82,12 @@ const ATTACK: AwayView["attacks"][number] = {
   damageAfter: 34,
   loot: { r1: 4200, r2: 3100 },
 };
-let unlocks: UnlockView[] = [];
 
 const actions = noticeBoardActions({
   hasFriend: async () => false,
   away: async (_em, _userid, awayFrom) => {
     awayCalls.push(awayFrom);
     return { since: awayFrom, attacks: [ATTACK], builds: [] };
-  },
-  unlocks: async () => unlocks,
-  korathSeen: async () => {
-    korathTold += 1;
   },
 });
 
@@ -107,8 +101,6 @@ beforeEach(() => {
   at(LATE);
   db.row = rowOf();
   awayCalls.length = 0;
-  korathTold = 0;
-  unlocks = [];
 });
 
 afterEach(() => {
@@ -117,7 +109,6 @@ afterEach(() => {
 
 describe("POST /bm/yard/noticeboard/state", () => {
   test("answers the board, today's quests and the away list, and writes the visit", async () => {
-    unlocks = [{ id: "korath", at: LATE - HOUR }];
     const answer = await call(actions.state);
     expect(answer.status).toBe(200);
     const report = stateOf(answer);
@@ -128,8 +119,9 @@ describe("POST /bm/yard/noticeboard/state", () => {
       openedAt: null,
       seen: [],
       away: { since: null, attacks: [ATTACK], builds: [] },
-      unlocks: [{ id: "korath", at: LATE - HOUR }],
     });
+    // "Korath unlocked" is the yard's pop-up now, not a poster (owner, 17 Dec 2026).
+    expect(report.board).not.toHaveProperty("unlocks");
     expect(report.quests.login).toMatchObject({ day: 1, claimedToday: false });
     expect(report.quests.daily.quests.length).toBeGreaterThanOrEqual(3);
     expect(readNoticeBoard(db.row!.noticeboard)).toMatchObject({ visitAt: LATE, awayFrom: null });
@@ -173,17 +165,15 @@ describe("POST /bm/yard/noticeboard/opened", () => {
 });
 
 describe("POST /bm/yard/noticeboard/seen", () => {
-  test("remembers the keys; Korath's poster also tells the Inferno", async () => {
-    const answer = await call(actions.seen, { keys: JSON.stringify(["login:2030-01-07", "unlock:korath"]) });
+  test("remembers the keys", async () => {
+    const answer = await call(actions.seen, { keys: JSON.stringify(["login:2030-01-07", "event:42"]) });
     expect(answer.status).toBe(200);
-    expect(marksOf(answer).board.seen.sort()).toEqual(["login:2030-01-07", "unlock:korath"]);
-    expect(korathTold).toBe(1);
-    expect(stateOf(await call(actions.state)).board.seen.sort()).toEqual(["login:2030-01-07", "unlock:korath"]);
+    expect(marksOf(answer).board.seen.sort()).toEqual(["event:42", "login:2030-01-07"]);
+    expect(stateOf(await call(actions.state)).board.seen.sort()).toEqual(["event:42", "login:2030-01-07"]);
   });
 
   test("refuses a body that is not a JSON array of short strings", async () => {
     expect((await call(actions.seen, { keys: "nope" })).status).toBe(400);
     expect((await call(actions.seen, { keys: JSON.stringify(["x".repeat(81)]) })).status).toBe(400);
-    expect(korathTold).toBe(0);
   });
 });

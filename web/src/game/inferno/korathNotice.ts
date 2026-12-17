@@ -11,7 +11,9 @@ import {
  * "Korath unlocked" (Inferno WP 5.2, `docs/design/inferno.md` §2.9, owner
  * I10): shown once, on the main yard's next load after the player captures
  * their Inferno yard (`infernostate.korathNotice`), then reported with
- * `POST /bm/inferno/korath/seen`.
+ * `POST /bm/inferno/korath/seen`. A pop-up with his painting, the line and
+ * one "Nice!" that closes it (owner, 17 Dec 2026: like Krampus's; no longer
+ * a Notice Board poster), shown after the board closes.
  *
  * Flash had no Inferno unlock for Korath; he came from the Monster Madness
  * event, whose "found Korath" popup picked one of four lines by the cage
@@ -23,7 +25,7 @@ import {
  * in the cage the only way to make room is to freeze it in a Chamber.
  */
 
-/** What the player does next to raise Korath, and where the button goes. */
+/** What the player does next to raise Korath. */
 export type KorathStep =
   /** `mm_goal1_completed1`: no cage. */
   | { readonly kind: "buildCage" }
@@ -55,19 +57,21 @@ export const KORATH_UNLOCKED_TITLE = "Korath unlocked";
 /** `fp_wotcreward1`'s first line: Flash's word when Korath became the player's. */
 export const KORATH_UNLOCKED_LINE = "Korath is now one of your own!";
 
-/** The step's line and button. */
-export const korathStepText = (step: KorathStep): { readonly line: string; readonly button: string } => {
+/** The pop-up's one button: it only closes the pop-up (owner, 17 Dec 2026, as Krampus's). */
+export const KORATH_NICE = "Nice!";
+
+/** The step's line: what the player does next to raise him. */
+export const korathStepLine = (step: KorathStep): string => {
   switch (step.kind) {
     case "buildCage":
-      return { line: "Build a Champion Cage to raise him.", button: "Build Cage" };
+      return "Build a Champion Cage to raise him.";
     case "cageBuilding":
-      return { line: "Raise him once your Champion Cage is built.", button: "OK" };
+      return "Raise him once your Champion Cage is built.";
     case "openCage":
-      // `btn_opencage`.
-      return { line: "Open your Champion Cage to raise him.", button: "Open Cage" };
+      return "Open your Champion Cage to raise him.";
     case "openChamber":
-      return { line: `${step.champion} is in your cage. Freeze it in the Champion Chamber first.`, button: "Open Chamber" };
+      return `${step.champion} is in your cage. Freeze it in the Champion Chamber first.`;
     case "buildChamber":
-      return { line: `${step.champion} is in your cage. Build a Champion Chamber to freeze it first.`, button: "Build Chamber" };
+      return `${step.champion} is in your cage. Build a Champion Chamber to freeze it first.`;
   }
 };
