@@ -1,8 +1,10 @@
 import {
-  KRAMPUS_CLAIM_TEXT,
+  KRAMPUS_CLAIMING_LINE,
+  KRAMPUS_NICE,
   KRAMPUS_UNLOCKED_LINE,
   KRAMPUS_UNLOCKED_TITLE,
-  krampusStepText,
+  krampusStepLine,
+  krampusStepWaits,
   type KrampusStep,
 } from "@/game/wasteland/krampusNotice";
 import { championPortrait, showPortrait } from "@/game/portraits";
@@ -14,14 +16,13 @@ const KRAMPUS_TOP_LEVEL = 6;
 
 /**
  * "Krampus unlocked" (patch 11.10, `game/wasteland/krampusNotice.ts`): the
- * owned Krampus's painting, the line, and one button. First it claims him
- * (`claim`, which answers the step it came to); then the same pop-up says
- * where he went and its button goes there (`act`, after it closes).
+ * owned Krampus's painting, the line, and one button, "Nice!", that only
+ * closes it (owner, 17 Dec 2026: no claim button). The game claims him as
+ * it opens (`claim`); the short line under the title then says where he went.
  */
 export const krampusUnlocked = (
   host: HTMLElement,
-  claim: () => Promise<KrampusStep>,
-  act: (step: KrampusStep) => void,
+  claim: Promise<KrampusStep>,
   onClose: () => void = () => {},
 ): Popup => {
   const popup = new Popup({ title: KRAMPUS_UNLOCKED_TITLE, className: "krampus-popup", onClose });
@@ -36,36 +37,20 @@ export const krampusUnlocked = (
   lead.textContent = KRAMPUS_UNLOCKED_LINE;
   const line = document.createElement("p");
   line.className = "krampus-popup__line";
-  line.textContent = KRAMPUS_CLAIM_TEXT.line;
+  line.textContent = KRAMPUS_CLAIMING_LINE;
+  void claim.then((step) => {
+    line.textContent = krampusStepLine(step);
+    line.classList.toggle("krampus-popup__line--refused", krampusStepWaits(step));
+  });
 
   const actions = document.createElement("div");
   actions.className = "krampus-popup__actions";
-  const go = document.createElement("button");
-  go.type = "button";
-  go.className = "btn btn--primary";
-  go.textContent = KRAMPUS_CLAIM_TEXT.button;
-  let step: KrampusStep | null = null;
-  go.addEventListener("click", () => {
-    if (step) {
-      const done = step;
-      popup.close();
-      act(done);
-      return;
-    }
-    if (go.disabled) return;
-    go.disabled = true;
-    go.textContent = "Claiming…";
-    void claim().then((next) => {
-      step = next;
-      const text = krampusStepText(next);
-      line.textContent = text.line;
-      line.classList.toggle("krampus-popup__line--refused", next.kind.startsWith("noRoom") || next.kind === "failed");
-      go.textContent = text.button;
-      go.disabled = false;
-      go.focus();
-    });
-  });
-  actions.append(go);
+  const nice = document.createElement("button");
+  nice.type = "button";
+  nice.className = "btn btn--primary";
+  nice.textContent = KRAMPUS_NICE;
+  nice.addEventListener("click", () => popup.close());
+  actions.append(nice);
 
   popup.setContent(art, lead, line, actions);
   return popup.mount(host);
