@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { Context } from "koa";
 import { AttackLogs } from "../../../database/models/attacklogs.model.js";
+import { attackerBasesLike } from "../../../testing/attackerBases.js";
 import { Save } from "../../../database/models/save.model.js";
 import { User } from "../../../database/models/user.model.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
@@ -44,6 +45,9 @@ const em = {
   // read (`ownOutpostsNow`) gets the save rows it names (`basesaveid = ANY('{..}')`).
   execute: async (sql: string, params: unknown[] = []) => {
     executeCalls.push({ sql, params });
+    // The fog of war's attacker bases (`ATTACKER_BASES_SQL`).
+    if (sql.includes("FROM bym.world_map_cell"))
+      return attackerBasesLike(tables.get(AttackLogs) ?? [], tables.get(WorldMapCell) ?? [], params);
     if (!sql.includes("FROM bym.save WHERE basesaveid = ANY")) return [];
     const ids = String(params[0]).replace(/[{}]/g, "").split(",").map(Number);
     return (tables.get(Save) ?? []).filter((row) => ids.includes(row.basesaveid as number));
