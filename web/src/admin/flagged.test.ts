@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SESSION_STORAGE_KEY } from "@/config";
-import type { CheatCounts, CheatEntry, CheatPlayer, CheatYard } from "./api";
-import { FlaggedSection, fieldWord, recentFlagged, shownPlayers, triesOf, yardName } from "./flagged";
+import type { CheatBug, CheatCounts, CheatEntry, CheatPlayer, CheatYard } from "./api";
+import { FlaggedSection, bugWords, fieldWord, recentFlagged, shownPlayers, triesOf, tryQuiet, yardName } from "./flagged";
 
 /**
  * The Flagged list: one row per player, newest first, with refused fight and
@@ -11,8 +11,9 @@ import { FlaggedSection, fieldWord, recentFlagged, shownPlayers, triesOf, yardNa
  * row opens. Read-only: it only ever sends GETs.
  *
  * Tidied (owner, 17 Dec 2026): a player with only tucked-away entries (after
- * an update, siege only) waits behind "Show all", retries fold into one try,
- * and the figures, the tab's badge and Home count real tries once.
+ * an update, siege only, a known bug since fixed) waits behind "Show all",
+ * retries fold into one try, and the figures, the tab's badge and Home count
+ * real tries once.
  */
 
 interface Call {
@@ -68,6 +69,7 @@ const bluetenit = (over: Partial<CheatPlayer> = {}): CheatPlayer => ({
     lastReal: ago(5),
     afterUpdate: 0,
     siegeOnly: 0,
+    knownBugs: [],
     folded: 0,
   },
   ...over,
@@ -89,6 +91,7 @@ const saver: CheatPlayer = bluetenit({
     lastReal: ago(90),
     afterUpdate: 0,
     siegeOnly: 0,
+    knownBugs: [],
     folded: 0,
   },
 });
@@ -101,7 +104,26 @@ const stale: CheatPlayer = bluetenit({
   fields: [{ name: "attackloot", count: 3 }, { name: "attackersiege", count: 1 }],
   last: ago(2),
   entries: 4,
-  tidy: { real: 0, realCounts: counts(), realFields: [], lastReal: null, afterUpdate: 2, siegeOnly: 1, folded: 1 },
+  tidy: { real: 0, realCounts: counts(), realFields: [], lastReal: null, afterUpdate: 2, siegeOnly: 1, knownBugs: [], folded: 1 },
+});
+
+/** The Wasteland Flinger bug, fixed in 11.9, as the server names it. */
+const FLING_BUG: CheatBug = {
+  id: "wasteland-fling",
+  label: "Flinger room in the Wasteland",
+  fixedIn: "11.9",
+  why: "Wasteland attacks filled the Flinger to 2,250 whatever its level, and the server refused the fuller fling. Fixed in 11.9",
+};
+
+/** A player whose only entries came from a known bug: 2 tries, refused, this week. */
+const flung: CheatPlayer = bluetenit({
+  userid: 44,
+  username: "Flung",
+  counts: counts({ fight: { refused: 2, flagged: 0 } }),
+  fields: [{ name: "flingOverRoom", count: 2 }],
+  last: ago(30),
+  entries: 2,
+  tidy: { real: 0, realCounts: counts(), realFields: [], lastReal: null, afterUpdate: 0, siegeOnly: 0, knownBugs: [{ ...FLING_BUG, count: 2 }], folded: 0 },
 });
 
 const entry = (over: Partial<CheatEntry> = {}): CheatEntry => ({
@@ -113,6 +135,7 @@ const entry = (over: Partial<CheatEntry> = {}): CheatEntry => ({
   message: "Attack save on base 1200 rejected (reject): disagrees with the replay on damage, buildinghealthdata, attackloot [save 1200]",
   yard: { key: "save:1200", kind: "yard", baseid: "1200", type: "main", owner: { userid: 2199, username: "yardlord", bot: true } },
   afterUpdate: false,
+  bug: null,
   quiet: null,
   try: 0,
   ...over,
@@ -242,6 +265,21 @@ describe("tidying helpers", () => {
     expect(real.map((group) => group.length)).toEqual([2, 1]);
     expect(quiet.map((group) => group[0]!.quiet)).toEqual(["update", "siege"]);
   });
+
+  it("names a try's reason as the server does: the siege, else a known bug, else an update", () => {
+    const bugged = entry({ quiet: "bug", bug: FLING_BUG, afterUpdate: true });
+    expect(tryQuiet([entry()])).toBeNull();
+    expect(tryQuiet([entry({ quiet: "siege" })])).toBe("siege");
+    expect(tryQuiet([bugged, entry({ quiet: "update", afterUpdate: true })])).toBe("bug");
+    expect(tryQuiet([entry({ quiet: "update", afterUpdate: true })])).toBe("update");
+    expect(tryQuiet([bugged, entry()])).toBeNull();
+    expect(bugWords(FLING_BUG)).toBe("Known bug: Flinger room in the Wasteland, fixed in 11.9");
+  });
+
+  it("never counts a player with only known-bug entries in the badge and Home", () => {
+    expect(recentFlagged([flung], NOW)).toBe(0);
+    expect(shownPlayers([flung, bluetenit()], false).map((p) => p.userid)).toEqual([552]);
+  });
 });
 
 describe("the Flagged list", () => {
@@ -283,6 +321,60 @@ describe("the Flagged list", () => {
 
     view.element.querySelector<HTMLButtonElement>(".flagged-toggle button")!.click();
     expect(ids()).toEqual(["552", "77"]);
+  });
+
+  it("tucks a known bug's entries away behind Show all, labelled with the bug and the release that fixed it", async () => {
+    answers["GET /admin/flagged"] = [200, { error: 0, players: [flung, bluetenit()] }];
+    answers["GET /admin/flagged/44"] = [
+      200,
+      {
+        error: 0,
+        player: flung,
+        history: [
+          entry({ try: 0, time: ago(30), quiet: "bug", bug: FLING_BUG, fields: ["flingOverRoom"] }),
+          entry({ try: 1, time: ago(90), quiet: "bug", bug: FLING_BUG, fields: ["flingOverRoom"], afterUpdate: true }),
+          entry({ try: 2, time: ago(400), afterUpdate: true, quiet: "update" }),
+        ],
+      },
+    ];
+    const recent: number[] = [];
+    const view = new FlaggedSection({
+      say: () => undefined,
+      onRecent: (n) => recent.push(n),
+      openPlayer: () => undefined,
+      openAttacks: () => undefined,
+    });
+    document.body.append(view.element);
+    await view.refresh();
+    // Not in the badge or Home, not shown by default; its 2 tries count as tucked away.
+    expect(recent).toEqual([1]);
+    const ids = () => [...view.element.querySelectorAll<HTMLElement>(".flagged-row")].map((row) => row.dataset["player"]);
+    expect(ids()).toEqual(["552"]);
+    const figures = [...view.element.querySelectorAll(".figure-value")].map((el) => el.textContent);
+    expect(figures.at(-1)).toBe("2");
+    view.element.querySelector<HTMLButtonElement>(".flagged-toggle button")!.click();
+    expect(ids()).toEqual(["44", "552"]);
+
+    const row = view.element.querySelector<HTMLDetailsElement>('.flagged-row[data-player="44"]')!;
+    expect(row.classList.contains("is-quiet")).toBe(true);
+    const chip = row.querySelector<HTMLElement>('.flagged-quiet-count[data-quiet="bug"]')!;
+    expect(chip.textContent).toBe("Known bug: Flinger room in the Wasteland, fixed in 11.9 ×2");
+    expect(chip.title).toContain("filled the Flinger to 2,250");
+
+    row.open = true;
+    row.dispatchEvent(new Event("toggle"));
+    await settle();
+    expect(row.querySelector(".flagged-tries")).toBeNull();
+    const quiet = row.querySelector<HTMLDetailsElement>(".flagged-quiet")!;
+    expect(quiet.querySelector("summary")!.textContent).toBe("Show 3 tucked-away entries (1 after an update, 2 from known bugs)");
+    const marks = [...quiet.querySelectorAll<HTMLElement>(".flagged-mark")].map((el) => el.textContent);
+    // Newest first; the second try also came soon after an update, and says so.
+    expect(marks).toEqual([
+      "Known bug: Flinger room in the Wasteland, fixed in 11.9",
+      "After an update",
+      "Known bug: Flinger room in the Wasteland, fixed in 11.9",
+      "After an update",
+    ]);
   });
 
   it("shows the two new signals as refused entries in plain words", async () => {

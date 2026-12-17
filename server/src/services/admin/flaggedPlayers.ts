@@ -1,4 +1,5 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
+import { KNOWN_FLAG_BUGS, knownBugOf } from "./knownFlagBugs.js";
 import { serverStarts } from "./serverStarts.js";
 
 /**
@@ -44,7 +45,9 @@ import { serverStarts } from "./serverStarts.js";
  * on a log-only figure (the siege) and one that came within 3 hours after the
  * server started (an update: pages opened before it disagree) are tucked away,
  * and entries on one yard minutes apart (a retry) fold into one try with a
- * count. Nothing is dropped: every entry is still returned, marked.
+ * count. So is an entry a known game bug caused, since fixed
+ * (`knownFlagBugs.ts`; owner, desk card flag-tidy1, 18 Dec 2026). Nothing is
+ * dropped: every entry is still returned, marked.
  *
  * Read-only: nothing here changes a player or a report.
  */
@@ -98,13 +101,26 @@ export interface FlagCounts {
   other: number;
 }
 
-/** Why an entry or try is tucked away: only the siege differs, or it came soon after an update. */
-export type FlagQuiet = "siege" | "update";
+/**
+ * Why an entry or try is tucked away: only the siege differs, a known game
+ * bug since fixed caused it, or it came soon after an update.
+ */
+export type FlagQuiet = "siege" | "bug" | "update";
+
+/** A known game bug as the dashboard names it (`knownFlagBugs.ts`). */
+export interface FlagBug {
+  id: string;
+  label: string;
+  fixedIn: string;
+  why: string;
+}
 
 /** An entry, tidied: whether it came soon after an update, why it is tucked away, and its try. */
 export interface TidyEntry extends FlagEntry {
   /** Came within {@link AFTER_UPDATE_MS} after a server start (a release or restart). */
   afterUpdate: boolean;
+  /** The known bug, since fixed, that caused it ({@link KNOWN_FLAG_BUGS}); null for none. */
+  bug: FlagBug | null;
   /** Why this entry alone is tucked away; null for a real one. */
   quiet: FlagQuiet | null;
   /** Its try's place, newest try 0: entries with the same number are one try (a retry folded in). */
@@ -114,8 +130,13 @@ export interface TidyEntry extends FlagEntry {
 /** One try: an entry and the retries folded into it, newest first. */
 export interface FlagTry {
   entries: TidyEntry[];
-  /** Null when any entry in it is real; "siege" when all are siege only; else "update". */
+  /**
+   * Null when any entry in it is real; "siege" when all are siege only; else
+   * "bug" when any is a known bug's; else "update".
+   */
   quiet: FlagQuiet | null;
+  /** The known bug of a "bug" try (its newest entry's that has one); null otherwise. */
+  bug: FlagBug | null;
   /** Its newest entry's time. */
   time: string;
 }
@@ -134,6 +155,8 @@ export interface FlagTidy {
   afterUpdate: number;
   /** Tries tucked away for differing only on the siege. */
   siegeOnly: number;
+  /** Tries tucked away as a known bug's, by bug, in {@link KNOWN_FLAG_BUGS} order; only bugs with a try. */
+  knownBugs: (FlagBug & { count: number })[];
   /** Entries folded into another as retries (entries less tries). */
   folded: number;
 }
@@ -321,10 +344,17 @@ export const isAfterUpdate = (time: string, starts: readonly number[]): boolean 
   return found >= 0 && at - starts[found]! < AFTER_UPDATE_MS;
 };
 
-/** Why one entry alone is tucked away, or null for a real one. */
-const quietOf = (entry: FlagEntry, afterUpdate: boolean): FlagQuiet | null => {
+/** A known bug as an entry carries it. */
+const flagBug = (entry: FlagEntry): FlagBug | null => {
+  const bug = knownBugOf(entry);
+  return bug ? { id: bug.id, label: bug.label, fixedIn: bug.fixedIn, why: bug.why } : null;
+};
+
+/** Why one entry alone is tucked away, or null for a real one: the siege first, then a known bug, then an update. */
+const quietOf = (entry: FlagEntry, afterUpdate: boolean, bug: FlagBug | null): FlagQuiet | null => {
   if (entry.kind === "fight" && entry.fields.length > 0 && entry.fields.every((field) => SIEGE_ONLY_FIELDS.has(field)))
     return "siege";
+  if (bug) return "bug";
   if (afterUpdate && STALE_KINDS.has(entry.kind)) return "update";
   return null;
 };
@@ -335,6 +365,9 @@ const quietOf = (entry: FlagEntry, afterUpdate: boolean): FlagQuiet | null => {
  *
  * - **siege only** — a fight entry whose every field is log-only (the siege,
  *   never refused) is tucked away;
+ * - **known bug** — an entry a known game bug since fixed caused (its check,
+ *   yard and field inside the bug's time, `knownFlagBugs.ts`) is labelled
+ *   with the bug and tucked away;
  * - **after an update** — any other entry a stale page can cause that came
  *   within {@link AFTER_UPDATE_MS} after a server start is marked and tucked
  *   away (a tampered attack request never is);
@@ -372,15 +405,19 @@ export const tidyEntries = (
     .map((group) => {
       const tidied = group.map((entry) => {
         const afterUpdate = isAfterUpdate(entry.time, starts);
-        return { ...entry, afterUpdate, quiet: quietOf(entry, afterUpdate), try: 0 };
+        const bug = flagBug(entry);
+        return { ...entry, afterUpdate, bug, quiet: quietOf(entry, afterUpdate, bug), try: 0 };
       });
       tidied.reverse();
       const quiet: FlagQuiet | null = tidied.some((entry) => entry.quiet === null)
         ? null
         : tidied.every((entry) => entry.quiet === "siege")
           ? "siege"
-          : "update";
-      return { entries: tidied, quiet, time: tidied[0]!.time };
+          : tidied.some((entry) => entry.quiet === "bug")
+            ? "bug"
+            : "update";
+      const bug = quiet === "bug" ? (tidied.find((entry) => entry.quiet === "bug")?.bug ?? null) : null;
+      return { entries: tidied, quiet, bug, time: tidied[0]!.time };
     })
     .sort((one, other) => other.time.localeCompare(one.time));
   tries.forEach((one, index) => {
@@ -411,9 +448,11 @@ export const tidyOf = (tries: readonly FlagTry[], entries: number): FlagTidy => 
   let lastReal: string | null = null;
   let afterUpdate = 0;
   let siegeOnly = 0;
+  const bugs = new Map<string, number>();
   for (const one of tries) {
     if (one.quiet === "siege") siegeOnly += 1;
     else if (one.quiet === "update") afterUpdate += 1;
+    else if (one.quiet === "bug") bugs.set(one.bug!.id, (bugs.get(one.bug!.id) ?? 0) + 1);
     else {
       real += 1;
       const shown = one.entries.filter((entry) => entry.quiet === null);
@@ -425,7 +464,23 @@ export const tidyOf = (tries: readonly FlagTry[], entries: number): FlagTidy => 
       if (head.time && (lastReal === null || head.time > lastReal)) lastReal = head.time;
     }
   }
-  return { real, realCounts, realFields: tally(realFields), lastReal, afterUpdate, siegeOnly, folded: entries - tries.length };
+  const knownBugs = KNOWN_FLAG_BUGS.filter((bug) => bugs.has(bug.id)).map((bug) => ({
+    id: bug.id,
+    label: bug.label,
+    fixedIn: bug.fixedIn,
+    why: bug.why,
+    count: bugs.get(bug.id)!,
+  }));
+  return {
+    real,
+    realCounts,
+    realFields: tally(realFields),
+    lastReal,
+    afterUpdate,
+    siegeOnly,
+    knownBugs,
+    folded: entries - tries.length,
+  };
 };
 
 const tally = (names: readonly string[]): { name: string; count: number }[] => {

@@ -1,6 +1,7 @@
 import {
   fetchCheatPlayer,
   fetchCheatPlayers,
+  type CheatBug,
   type CheatCounts,
   type CheatEntry,
   type CheatKind,
@@ -24,7 +25,9 @@ import { errorWords } from "./shiny";
  * 17 Dec 2026; the server marks them, `flaggedPlayers.ts` `tidyEntries`):
  * entries from within 3 hours after an update and ones where only the siege
  * differs are tucked away, and retries on one yard minutes apart are one try
- * with a count. The list shows the players with a real try; "Show all" brings
+ * with a count. So are entries a known game bug caused, since fixed, each
+ * labelled with the bug (owner, desk card flag-tidy1, 18 Dec 2026; server
+ * `knownFlagBugs.ts`). The list shows the players with a real try; "Show all" brings
  * back the rest, and an opened player keeps every entry one click away. The
  * figures, the tab's badge and Home count real tries, each once.
  */
@@ -78,6 +81,20 @@ const KIND_HINTS: Readonly<Record<CheatKind, string>> = {
 const AFTER_UPDATE_HINT =
   "Came within 3 hours after the game server was updated or restarted. Pages opened before it can disagree with the new game, so this is usually not cheating";
 const SIEGE_HINT = "Only the siege number differed. The server never refuses a save for it";
+
+/** A known bug's label: "Known bug: Descent loot, fixed in 9". */
+export const bugWords = (bug: Pick<CheatBug, "label" | "fixedIn">): string => `Known bug: ${bug.label}, fixed in ${bug.fixedIn}`;
+const bugHint = (bug: CheatBug): string => `${bug.why}. Not cheating`;
+
+/** Why a try (its entries) is tucked away, as the server decides it: the siege, else a known bug, else an update. */
+export const tryQuiet = (group: readonly CheatEntry[]): "siege" | "bug" | "update" | null =>
+  group.some((entry) => entry.quiet === null)
+    ? null
+    : group.every((entry) => entry.quiet === "siege")
+      ? "siege"
+      : group.some((entry) => entry.quiet === "bug")
+        ? "bug"
+        : "update";
 
 /** How far back the tab's badge and Home count flagged players. */
 export const RECENT_DAYS = 7;
@@ -193,6 +210,19 @@ const quietChip = (quiet: "update" | "siege", n: number): Child =>
         `${quiet === "update" ? "After an update" : "Siege only"} ×${count(n)}`,
       );
 
+/** A grey chip per known bug with tucked-away tries: "Known bug: Descent loot, fixed in 9 ×3". */
+const bugChips = (bugs: readonly (CheatBug & { count: number })[]): Child[] =>
+  bugs.map((bug) =>
+    h(
+      "span",
+      {
+        class: "chip chip-quiet flagged-quiet-count",
+        attrs: { title: `${bug.count} tucked away · ${bugHint(bug)}`, "data-quiet": "bug", "data-bug": bug.id },
+      },
+      `${bugWords(bug)} ×${count(bug.count)}`,
+    ),
+  );
+
 const fieldChips = (fields: readonly { name: string; count?: number }[]): Child[] =>
   fields.map(({ name, count: n }) =>
     h(
@@ -228,7 +258,8 @@ export class FlaggedSection {
         "p",
         { class: "lede" },
         "Players the cheat checks caught. A refused save gave the player nothing for that fight or save. " +
-          "Entries from the 3 hours after an update, and ones where only the siege differs, are tucked away; " +
+          "Entries from the 3 hours after an update, ones where only the siege differs, and ones a known game bug " +
+          "(since fixed) caused are tucked away; " +
           "retries on the same yard a few minutes apart count once.",
       ),
       this.body,
@@ -265,6 +296,7 @@ export class FlaggedSection {
     const tampered = real.reduce((sum, p) => sum + p.tidy.realCounts.attack, 0);
     const afterUpdate = players.reduce((sum, p) => sum + p.tidy.afterUpdate, 0);
     const siegeOnly = players.reduce((sum, p) => sum + p.tidy.siegeOnly, 0);
+    const knownBug = players.reduce((sum, p) => sum + p.tidy.knownBugs.reduce((n, bug) => n + bug.count, 0), 0);
     const hiddenPlayers = players.length - real.length;
     const shown = shownPlayers(players, this.all);
     replace(
@@ -303,11 +335,11 @@ export class FlaggedSection {
           {
             class: "figure",
             attrs: {
-              title: `${count(afterUpdate)} within 3 hours after an update, ${count(siegeOnly)} where only the siege differs. Open a player or press Show all to see them`,
+              title: `${count(afterUpdate)} within 3 hours after an update, ${count(siegeOnly)} where only the siege differs, ${count(knownBug)} from known bugs since fixed. Open a player or press Show all to see them`,
             },
           },
           h("span", { class: "figure-label" }, icon("minus", 14), " Tucked away"),
-          h("span", { class: "figure-value" }, count(afterUpdate + siegeOnly)),
+          h("span", { class: "figure-value" }, count(afterUpdate + siegeOnly + knownBug)),
         ),
       ),
       hiddenPlayers || this.all
@@ -383,6 +415,7 @@ export class FlaggedSection {
             counts.other ? h("span", { class: "chip chip-quiet" }, `Other ×${count(counts.other)}`) : null,
             quietChip("update", tidy.afterUpdate),
             quietChip("siege", tidy.siegeOnly),
+            ...bugChips(tidy.knownBugs),
             tidy.folded
               ? h(
                   "span",
@@ -460,8 +493,10 @@ export class FlaggedSection {
       return;
     }
     const { real, quiet } = triesOf(history);
-    const updates = quiet.filter((group) => !group.every((entry) => entry.quiet === "siege")).length;
-    const sieges = quiet.length - updates;
+    const why = quiet.map(tryQuiet);
+    const updates = why.filter((one) => one === "update").length;
+    const sieges = why.filter((one) => one === "siege").length;
+    const bugs = why.filter((one) => one === "bug").length;
     replace(
       into,
       real.length
@@ -478,7 +513,11 @@ export class FlaggedSection {
               h(
                 "span",
                 { class: "hint" },
-                ` (${[updates ? `${count(updates)} after an update` : null, sieges ? `${count(sieges)} siege only` : null]
+                ` (${[
+                  updates ? `${count(updates)} after an update` : null,
+                  sieges ? `${count(sieges)} siege only` : null,
+                  bugs ? `${count(bugs)} from ${bugs === 1 ? "a known bug" : "known bugs"}` : null,
+                ]
                   .filter(Boolean)
                   .join(", ")})`,
               ),
@@ -549,6 +588,13 @@ export class FlaggedSection {
           : null,
         entry.quiet === "siege"
           ? h("span", { class: "chip chip-quiet flagged-mark", attrs: { title: SIEGE_HINT, "data-mark": "siege" } }, "Siege only")
+          : null,
+        entry.bug
+          ? h(
+              "span",
+              { class: "chip chip-quiet flagged-mark", attrs: { title: bugHint(entry.bug), "data-mark": "bug", "data-bug": entry.bug.id } },
+              bugWords(entry.bug),
+            )
           : null,
         entry.time
           ? h("span", { class: "row-when", attrs: { title: new Date(entry.time).toLocaleString() } }, dateTime(entry.time))

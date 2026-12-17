@@ -547,8 +547,21 @@ export const fetchAttackLog = (userid: number, query: AttackLogQuery): Promise<E
  * yard save, refused; loot: an attack save claimed more loot than allowed.
  */
 export type CheatKind = "fight" | "economy" | "attack" | "yardSave" | "loot" | "other";
-/** Why an entry is tucked away: only the siege differs, or it came within 3 h after an update. */
-export type CheatQuiet = "siege" | "update";
+/**
+ * Why an entry is tucked away: only the siege differs, a known game bug since
+ * fixed caused it, or it came within 3 h after an update.
+ */
+export type CheatQuiet = "siege" | "bug" | "update";
+/** A known game bug, since fixed, that made the checks flag honest players (server `knownFlagBugs.ts`). */
+export interface CheatBug {
+  id: string;
+  /** "Descent loot": shown as "Known bug: Descent loot, fixed in 9". */
+  label: string;
+  /** The release that fixed it ("11.9"). */
+  fixedIn: string;
+  /** What went wrong, one sentence. */
+  why: string;
+}
 /** refused: the server did not take the save; flagged: taken and only recorded. */
 export type CheatOutcome = "refused" | "flagged";
 
@@ -581,6 +594,8 @@ export interface CheatEntry {
   yard: CheatYard | null;
   /** Came within 3 h after the server started (an update or restart). */
   afterUpdate: boolean;
+  /** The known bug, since fixed, that caused it; null for none. */
+  bug: CheatBug | null;
   /** Why this entry alone is tucked away; null for a real one. */
   quiet: CheatQuiet | null;
   /** Its try, newest 0: entries with the same number are one try (retries folded in). */
@@ -623,6 +638,8 @@ export interface CheatPlayer {
     afterUpdate: number;
     /** Tries tucked away for differing only on the siege. */
     siegeOnly: number;
+    /** Tries tucked away as a known bug's (since fixed), by bug; only bugs with a try. */
+    knownBugs: (CheatBug & { count: number })[];
     /** Entries folded into another as retries. */
     folded: number;
   };

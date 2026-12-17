@@ -6,7 +6,9 @@ import { readFileSync } from "node:fs";
  * only entries and entries within 3 hours after a server start are tucked
  * away, retries on one yard minutes apart fold into one try, and the two
  * signals that used to reach only the server log (a hand-made yard save, loot
- * claimed over the limit) are entries the list reads.
+ * claimed over the limit) are entries the list reads. Entries a known game bug
+ * caused, since fixed, are labelled and tucked away too (owner, desk card
+ * flag-tidy1, 18 Dec 2026; `knownFlagBugs.ts`).
  *
  * The last block runs the rules over the 344 live entries the lead's review
  * read on 17 Dec 2026 (`fixtures/flagReview20261217.json`, players renamed
@@ -30,6 +32,7 @@ const {
   tidyOf,
 } = await import("./flaggedPlayers.js");
 const { cappedLootMessage, yardSaveMessage } = await import("../base/flagReports.js");
+const { KNOWN_FLAG_BUGS, knownBugOf } = await import("./knownFlagBugs.js");
 
 const SRC = new URL("../../", import.meta.url).pathname;
 const T0 = Date.parse("2026-12-01T00:00:00.000Z");
@@ -174,6 +177,90 @@ describe("tidyEntries", () => {
   });
 });
 
+describe("known game bugs, since fixed", () => {
+  const MINUTE = 60_000;
+  /** A fight entry at `time` on a yard of `yard` kind naming `fields`, as the server writes it. */
+  const bugFight = (time: number, fields: string, yard: string) => ({
+    message:
+      fields === "flingOverRoom"
+        ? `Attack save on base 312 rejected (reject): fling over Flinger room, 1920 of 1750 in fling 1 [${yard}]`
+        : `Attack save on base 213 rejected (reject): disagrees with the replay on ${fields} [${yard}]`,
+    timestamp: new Date(time).toISOString(),
+  });
+  const read = (raw: { message: string; timestamp: string }) => readEntry(raw)!;
+
+  test("the table: one row per bug, a window that starts before it ends, a release that fixed it", () => {
+    expect(KNOWN_FLAG_BUGS.map((bug) => bug.id)).toEqual(["mr1-tribe-7.9", "descent-loot", "wasteland-fling"]);
+    expect(new Set(KNOWN_FLAG_BUGS.map((bug) => bug.id)).size).toBe(KNOWN_FLAG_BUGS.length);
+    for (const bug of KNOWN_FLAG_BUGS) {
+      expect(Date.parse(bug.from)).toBeLessThan(Date.parse(bug.until));
+      expect(bug.fixedIn).toMatch(/^\d+(\.\d+)*$/);
+      expect(bug.label.length).toBeGreaterThan(0);
+    }
+  });
+
+  for (const bug of KNOWN_FLAG_BUGS) {
+    const from = Date.parse(bug.from);
+    const until = Date.parse(bug.until);
+    const middle = Math.floor((from + until) / 2);
+    const field = bug.field ?? "buildinghealthdata, attackloot";
+
+    test(`${bug.label}: inside its window with its check, yard and field is tucked away and labelled`, () => {
+      for (const time of [from, middle, until - MINUTE]) {
+        const entry = read(bugFight(time, field, bug.yard!));
+        expect(knownBugOf(entry)?.id).toBe(bug.id);
+        const { tries } = tidyEntries([entry], []);
+        expect(tries[0]!.quiet).toBe("bug");
+        expect(tries[0]!.bug).toMatchObject({ id: bug.id, label: bug.label, fixedIn: bug.fixedIn });
+        expect(tries[0]!.entries[0]!.bug?.id).toBe(bug.id);
+      }
+    });
+
+    test(`${bug.label}: inside its window but another yard or another field still shows`, () => {
+      const otherYard = read(bugFight(middle, field, "save 1200"));
+      expect(knownBugOf(otherYard)).toBeNull();
+      expect(tidyEntries([otherYard], []).tries[0]!.quiet).toBeNull();
+      if (bug.field !== null) {
+        const otherField = read(bugFight(middle, "damage, buildinghealthdata", bug.yard!));
+        expect(knownBugOf(otherField)).toBeNull();
+        expect(tidyEntries([otherField], []).tries[0]!.quiet).toBeNull();
+      }
+      // Another check (a tampered attack request) at the same moment is never a bug's.
+      const tampered = read({ message: "ATTACK VIOLATION: troops not owned", timestamp: new Date(middle).toISOString() });
+      expect(knownBugOf(tampered)).toBeNull();
+    });
+
+    test(`${bug.label}: outside its window still shows (the fix's release is the edge)`, () => {
+      for (const time of [from - MINUTE, until, until + 24 * 60 * MINUTE]) {
+        const entry = read(bugFight(time, field, bug.yard!));
+        expect(knownBugOf(entry)).toBeNull();
+        expect(tidyEntries([entry], []).tries[0]!.quiet).toBeNull();
+      }
+    });
+  }
+
+  test("a known bug's tries never count as real (the badge and Home); the siege still wins, a bug beats an update", () => {
+    const descent = KNOWN_FLAG_BUGS.find((bug) => bug.id === "descent-loot")!;
+    const t = Date.parse(descent.from) + 24 * 60 * MINUTE;
+    const { entries, tries } = tidyEntries(
+      readEntries([
+        bugFight(t, "attackloot", "descent"),
+        bugFight(t + 5 * MINUTE, "attackloot", "descent"), // a retry: the same try
+        bugFight(t + 60 * MINUTE, "attackersiege", "descent"), // siege only
+        bugFight(t + 120 * MINUTE, "damage, buildinghealthdata", "descent"), // not the loot: real
+      ]),
+      [t - 60 * MINUTE], // all of them within 3 h after a start
+    );
+    expect(tries.map((one) => one.quiet)).toEqual([null, "siege", "bug"]);
+    expect(entries.filter((entry) => entry.quiet === "bug").every((entry) => entry.afterUpdate)).toBe(true);
+    const tidy = tidyOf(tries, entries.length);
+    expect(tidy).toMatchObject({ real: 1, afterUpdate: 0, siegeOnly: 1, folded: 1 });
+    expect(tidy.knownBugs).toEqual([
+      { id: "descent-loot", label: descent.label, fixedIn: descent.fixedIn, why: descent.why, count: 1 },
+    ]);
+  });
+});
+
 describe("the 344 live entries of 17 Dec 2026", () => {
   const fixture: Record<string, unknown[]> = JSON.parse(
     readFileSync(`${SRC}services/admin/fixtures/flagReview20261217.json`, "utf8"),
@@ -195,24 +282,41 @@ describe("the 344 live entries of 17 Dec 2026", () => {
     expect(new Date(starts.at(-1)!).toISOString()).toBe("2026-12-17T09:48:01.000Z");
   });
 
-  test("before: 143 players, 344 entries; after: 74 players with 132 real tries show by default", () => {
+  const bugTries = (id: string) => sum((p) => p.tidy.knownBugs.find((bug) => bug.id === id)?.count ?? 0);
+  const bugEntries = (id: string) => players.flatMap((p) => p.tries.flatMap((one) => one.entries.filter((e) => e.bug?.id === id)));
+
+  test("before: 143 players, 344 entries; after: 25 players with 38 real tries show by default", () => {
     expect(players).toHaveLength(143);
     expect(sum((p) => p.entries.length)).toBe(344);
-    expect(players.filter((p) => p.tidy.real > 0)).toHaveLength(74);
-    expect(sum((p) => p.tidy.real)).toBe(132);
-    // Tucked away: 129 tries within 3 h after a release, 16 siege only; 67 retries folded.
-    expect(sum((p) => p.tidy.afterUpdate)).toBe(129);
+    // 74 players and 132 real tries before the known-bug rule (18 Dec).
+    expect(players.filter((p) => p.tidy.real > 0)).toHaveLength(25);
+    expect(sum((p) => p.tidy.real)).toBe(38);
+    // Tucked away: 174 tries of known bugs, 49 more within 3 h after a release, 16 siege only; 67 retries folded.
+    expect(bugTries("mr1-tribe-7.9") + bugTries("descent-loot") + bugTries("wasteland-fling")).toBe(174);
+    expect(sum((p) => p.tidy.afterUpdate)).toBe(49);
     expect(sum((p) => p.tidy.siegeOnly)).toBe(16);
     expect(sum((p) => p.tidy.folded)).toBe(67);
     // Nothing lost: every entry is in exactly one try.
     expect(sum((p) => p.tries.reduce((n, one) => n + one.entries.length, 0))).toBe(344);
   });
 
-  test("since 27 Nov: the lead's 12 real refusals stand out, beside the 6 Flinger-bug entries of 16 Dec", () => {
+  test("each known bug: its entries, tries and players", () => {
+    // Map Room 1 tribe after 7.9: every Map Room 1 tribe fight 18 Nov 13:16 - 19 Nov 23:48.
+    expect(bugEntries("mr1-tribe-7.9")).toHaveLength(126);
+    expect(bugTries("mr1-tribe-7.9")).toBe(87);
+    // Descent loot: 16 Nov 11:09 - 26 Nov 13:40, every Descent fight naming the loot.
+    expect(bugEntries("descent-loot")).toHaveLength(90);
+    expect(bugTries("descent-loot")).toBe(81);
+    // The Wasteland Flinger: jhin, Xahryx and Morph on 16 Dec.
+    expect(bugEntries("wasteland-fling")).toHaveLength(6);
+    expect(bugTries("wasteland-fling")).toBe(6);
+    expect(players.filter((p) => p.tidy.knownBugs.some((bug) => bug.id === "wasteland-fling"))).toHaveLength(3);
+  });
+
+  test("since 27 Nov: only the lead's 12 real refusals stand out; the 6 Flinger-bug entries of 16 Dec are tucked away", () => {
     const recent = players.flatMap((p) => p.tries.filter((one) => one.quiet === null && one.time >= "2026-11-27"));
-    const flinger = recent.filter((one) => one.entries.every((entry) => entry.fields.includes("flingOverRoom")));
-    expect(recent).toHaveLength(18);
-    expect(flinger).toHaveLength(6);
+    expect(recent).toHaveLength(12);
+    expect(recent.some((one) => one.entries.some((entry) => entry.fields.includes("flingOverRoom")))).toBe(false);
     // Every siege-only entry since 27 Nov (15 of them) is tucked away.
     const siege = players.flatMap((p) => p.tries.filter((one) => one.quiet === "siege" && one.time >= "2026-11-27"));
     expect(siege).toHaveLength(15);
@@ -223,6 +327,8 @@ describe("the 344 live entries of 17 Dec 2026", () => {
       p.tries.filter((one) => one.time >= "2026-11-18T13:18" && one.time < "2026-11-18T16:10"),
     );
     expect(burst.length).toBeGreaterThan(20);
-    expect(burst.every((one) => one.quiet === "update")).toBe(true);
+    // Most of it on Map Room 1 tribes and Descent loot, now named as those bugs; the rest after the update.
+    expect(burst.every((one) => one.quiet === "update" || one.quiet === "bug")).toBe(true);
+    expect(burst.filter((one) => one.bug?.id === "mr1-tribe-7.9").length).toBeGreaterThan(20);
   });
 });
