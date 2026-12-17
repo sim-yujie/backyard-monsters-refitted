@@ -1,8 +1,9 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
-import { tallyOutposts, type OutpostTally } from "../maproom/v2/outpostPoints.js";
+import type { OutpostTally } from "../maproom/v2/outpostPoints.js";
+import { outpostTallies } from "../maproom/v2/outpostPointsStore.js";
 import { visiblePhotos } from "../profile/visiblePhoto.js";
-import type { BuildingDataMap } from "../../types/BuildingData.js";
+import { logger } from "../../utils/logger.js";
 
 /**
  * The leaderboard (beta.4): one board for every player, ordered by empire
@@ -11,7 +12,10 @@ import type { BuildingDataMap } from "../../types/BuildingData.js";
  * `basevalue`, `client/scripts/BASE.as:4835-4877`), plus the outpost points
  * (`services/maproom/v2/outpostPoints.ts`) of every Map Room 2 outpost they
  * hold when the board is built, less the main points each outpost already
- * paid them (`mainpointsearned`, patch 8.1), so no level counts twice. The outpost part is never stored: a lost or
+ * paid them (`mainpointsearned`, patch 8.1), so no level counts twice. Each
+ * outpost's points are stored on its own row (`save.outpostpoints`, patch
+ * 11.10, `outpostPointsStore.ts`) and added up per owner in SQL; who holds
+ * which outpost is read at each build, so a lost or
  * abandoned outpost stops counting at the next build, the new owner of a
  * taken-over one gains it, and the save's `points`, `basevalue` and
  * `empirepoints` stay the main yard's alone (player level, raids and attack
@@ -33,12 +37,31 @@ import type { BuildingDataMap } from "../../types/BuildingData.js";
  * row into a hash under a name unique to that build, so a reader never sees
  * half of one build and half of the next. The ordered scan walks the partial
  * index `save_main_empire_board_index` (migration `AddEmpirePointsToSave`).
+ *
+ * One build at a time (patch 11.10): a build older than {@link BOARD_TTL} is
+ * still served while a single request rebuilds it behind a Redis lock
+ * ({@link BOARD_LOCK_KEY}), so a cache miss never starts a second build.
  */
 
 export const TOP_SIZE = 100;
 
-/** Seconds a build of the board is served before the next read builds it again. */
+/** Seconds a build of the board is served as it is; after that the next read rebuilds it. */
 export const BOARD_TTL = 10 * 60;
+
+/**
+ * Seconds a build is kept in the store: past {@link BOARD_TTL} it is still
+ * served while the next one is built, so readers never wait for a rebuild.
+ */
+export const BOARD_KEEP = 24 * 60 * 60;
+
+/** Held while one request builds the board (Redis SET NX), so no other starts a build. */
+export const BOARD_LOCK_KEY = "leaderboards_empire_board_lock";
+
+/** The lock's lifetime, and how long a request with no build to serve waits for another's. */
+export const BOARD_LOCK_SECONDS = 60;
+
+/** How often a request with no build to serve looks for the one another process is making. */
+const BOARD_WAIT_STEP_MS = 200;
 
 /** Under `leaderboards_`, so deleting an account clears it (`LEADERBOARD_PATTERN`). */
 export const BOARD_KEY = "leaderboards_empire_board";
@@ -89,9 +112,14 @@ interface StoredBoard {
 /** The part of Bun's `RedisClient` the board uses. */
 export interface BoardRedis {
   get(key: string): Promise<string | null>;
+  set(key: string, value: string, ...options: string[]): Promise<unknown>;
   setex(key: string, ttlSeconds: number, value: string): Promise<unknown>;
+  del(...keys: string[]): Promise<unknown>;
   send(command: string, args: string[]): Promise<unknown>;
 }
+
+/** Each outpost owner's count and points, by user id (`outpostPointsStore.ts`). */
+export type OutpostTallies = (em: EntityManager) => Promise<ReadonlyMap<number, OutpostTally>>;
 
 interface BoardSqlRow {
   userid: number | string;
@@ -100,13 +128,6 @@ interface BoardSqlRow {
   empirepoints: number | string;
   /** When the main yard's score last changed, unix seconds; absent sorts last. */
   empirepointsat?: number | string | null;
-}
-
-interface OutpostSqlRow {
-  userid: number | string;
-  buildingdata: BuildingDataMap | string | null;
-  /** Main points the outpost already paid its owner, taken off its points (patch 8.1). */
-  mainpointsearned: number | string | null;
 }
 
 /**
@@ -126,17 +147,6 @@ export const BOARD_SQL = `
     AND u.banned = false
     AND NOT EXISTS (SELECT 1 FROM bym.bot b WHERE b.userid = u.userid)
   ORDER BY s.empirepoints DESC, s.empirepointsat ASC, s.userid ASC
-`;
-
-/**
- * Every Map Room 2 outpost, who holds it and the main points it already paid
- * them, in one query for the whole board (not one per player). Inferno yards
- * are `inferno`, never `outpost`, so they stay out.
- */
-export const OUTPOSTS_SQL = `
-  SELECT o.userid, o.buildingdata, o.mainpointsearned
-  FROM bym.save o
-  WHERE o.type = 'outpost'
 `;
 
 /**
@@ -169,12 +179,25 @@ export const rankRows = (
     .sort((a, b) => b.empirePoints - a.empirePoints || a.at - b.at || a.userId - b.userId)
     .map(({ at: _at, ...row }, index) => ({ rank: index + 1, ...row }));
 
-/** Works the board out from the database and stores it; returns the stored build. */
-const buildBoard = async (em: EntityManager, redis: BoardRedis, now: number): Promise<StoredBoard> => {
-  const connection = em.getConnection();
-  const players = await connection.execute<BoardSqlRow[]>(BOARD_SQL);
-  const outposts = tallyOutposts(await connection.execute<OutpostSqlRow[]>(OUTPOSTS_SQL));
-  const ranked = rankRows(players, outposts);
+/** Where each process's in-flight build is shared (one build at a time per process). */
+let building: Promise<StoredBoard> | null = null;
+
+/**
+ * Works the board out from the database and stores it; returns the stored
+ * build. The outpost part comes from the stored points
+ * (`outpostPointsStore.ts`), so no outpost layout is read once every row has
+ * its points. The build it replaces keeps its ranks for one more minute (a
+ * reader may be between reading that board and its own row), then they go.
+ */
+const buildBoard = async (
+  em: EntityManager,
+  redis: BoardRedis,
+  now: number,
+  tallies: OutpostTallies,
+  previous: StoredBoard | null,
+): Promise<StoredBoard> => {
+  const players = await em.getConnection().execute<BoardSqlRow[]>(BOARD_SQL);
+  const ranked = rankRows(players, await tallies(em));
   const ranksKey = `${RANKS_KEY_PREFIX}${now}`;
 
   // The hash first, so a board in the store always has its ranks.
@@ -183,11 +206,80 @@ const buildBoard = async (em: EntityManager, redis: BoardRedis, now: number): Pr
     await redis.send("HSET", [ranksKey, ...fields]);
   }
   // A minute longer than the board, so the board never outlives its hash.
-  if (ranked.length > 0) await redis.send("EXPIRE", [ranksKey, String(BOARD_TTL + 60)]);
+  if (ranked.length > 0) await redis.send("EXPIRE", [ranksKey, String(BOARD_KEEP + 60)]);
 
   const board: StoredBoard = { top: ranked.slice(0, TOP_SIZE), total: ranked.length, builtAt: now, ranksKey };
-  await redis.setex(BOARD_KEY, BOARD_TTL, JSON.stringify(board));
+  await redis.setex(BOARD_KEY, BOARD_KEEP, JSON.stringify(board));
+  if (previous && previous.ranksKey !== ranksKey) await redis.send("EXPIRE", [previous.ranksKey, "60"]);
   return board;
+};
+
+/**
+ * Builds the board under the build lock, sharing one build between every
+ * caller of this process. Null when another process holds the lock (it is
+ * building the same board).
+ */
+const buildOnce = (
+  em: EntityManager,
+  redis: BoardRedis,
+  now: number,
+  tallies: OutpostTallies,
+  previous: StoredBoard | null,
+): Promise<StoredBoard | null> => {
+  if (building) return building;
+  const token = `${process.pid}:${now}:${Math.random()}`;
+  const run = (async (): Promise<StoredBoard | null> => {
+    if ((await redis.set(BOARD_LOCK_KEY, token, "EX", String(BOARD_LOCK_SECONDS), "NX")) !== "OK") return null;
+    try {
+      return await buildBoard(em, redis, now, tallies, previous);
+    } finally {
+      if ((await redis.get(BOARD_LOCK_KEY)) === token) await redis.del(BOARD_LOCK_KEY);
+    }
+  })();
+  const shared = run.finally(() => {
+    if (building === shared) building = null;
+  });
+  building = shared as Promise<StoredBoard>;
+  return shared;
+};
+
+const readStored = async (redis: BoardRedis): Promise<StoredBoard | null> => {
+  const cached = await redis.get(BOARD_KEY);
+  return cached ? (JSON.parse(cached) as StoredBoard) : null;
+};
+
+/**
+ * The board to answer with. A fresh build (younger than {@link BOARD_TTL}) is
+ * served as it is. An older one is still served at once, while one request
+ * rebuilds it in the background under the build lock; every other request in
+ * the meantime keeps getting the older build, so two rebuilds never run at
+ * once. Only when there is no build at all does a request wait: for its own
+ * build, or for the one another process is making (checking every
+ * {@link BOARD_WAIT_STEP_MS}, for at most {@link BOARD_LOCK_SECONDS}).
+ */
+const currentBoard = async (
+  em: EntityManager,
+  redis: BoardRedis,
+  now: number,
+  tallies: OutpostTallies,
+): Promise<StoredBoard> => {
+  const stored = await readStored(redis);
+  if (stored && now - stored.builtAt < BOARD_TTL) return stored;
+  if (stored) {
+    buildOnce(em, redis, now, tallies, stored).catch((err) =>
+      logger.error(`Empire board rebuild failed: ${err instanceof Error ? err.message : err}`),
+    );
+    return stored;
+  }
+  const deadline = Date.now() + BOARD_LOCK_SECONDS * 1000;
+  for (;;) {
+    const built = await buildOnce(em, redis, now, tallies, null);
+    if (built) return built;
+    const other = await readStored(redis);
+    if (other) return other;
+    if (Date.now() > deadline) throw new Error("The empire board is being built elsewhere; try again shortly");
+    await Bun.sleep(BOARD_WAIT_STEP_MS);
+  }
 };
 
 /**
@@ -197,15 +289,16 @@ const buildBoard = async (em: EntityManager, redis: BoardRedis, now: number): Pr
  * @param redis - Where the board is kept between builds.
  * @param userid - The asking player.
  * @param now - Unix seconds; the clock by default.
+ * @param tallies - Where the outposts' points come from; the stored points by default.
  */
 export const empireBoard = async (
   em: EntityManager,
   redis: BoardRedis,
   userid: number,
   now: number = Math.floor(Date.now() / 1000),
+  tallies: OutpostTallies = outpostTallies,
 ): Promise<BoardAnswer> => {
-  const cached = await redis.get(BOARD_KEY);
-  const board: StoredBoard = cached ? (JSON.parse(cached) as StoredBoard) : await buildBoard(em, redis, now);
+  const board = await currentBoard(em, redis, now, tallies);
 
   const inTop = board.top.find((row) => row.userId === userid);
   let you: BoardRow | null = inTop ?? null;

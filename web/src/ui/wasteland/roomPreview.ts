@@ -88,7 +88,7 @@ export const previewState = (now = Math.floor(Date.now() / 1000), helpedNew = fa
       { username: "FriendTest1", baseid: "307", damage: 34, at: now - 240, seen: !helpedNew },
       { username: "agenttester", baseid: "307", damage: 21, at: now - 900, seen: !helpedNew },
     ],
-    // The player's own helps, thanked once (patch 11.10): on any map, so on this one too.
+    // The player's own helps, thanked once (patch 11.10), on the own map.
     thanks: thanksNew
       ? [
           { username: "FriendTest1", baseid: "308", damage: 34, at: now - 120, seen: false },

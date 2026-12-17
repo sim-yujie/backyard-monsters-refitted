@@ -371,12 +371,12 @@ describe("who helped (patch 11.9, owner 16 Dec 2026)", () => {
     expect(wastelandView({ window: RUN, now: DAY5, chain: DONE, record: MAP, owner: null, friendCalls: [] }).helped).toEqual([]);
   });
 
-  test("the player's own thank-you notes ride on any map while the run is on (patch 11.10)", () => {
+  test("the player's own thank-you notes ride on their own map while the run is on, never a friend's (patch 11.10)", () => {
     const THANKS = [{ username: "uwupeasant", baseid: "304", damage: 27, at: DAY5, seen: false }];
     const thanked = (owner: { userid: number; username: string } | null, window: FrostWindow | null = RUN) =>
       wastelandView({ window, now: DAY5, chain: DONE, record: MAP, owner, friendCalls: [], thanks: THANKS }).thanks;
     expect(thanked(null)).toEqual(THANKS);
-    expect(thanked({ userid: FRIEND, username: "Friend" })).toEqual(THANKS);
+    expect(thanked({ userid: FRIEND, username: "Friend" })).toEqual([]);
     expect(thanked(null, null)).toEqual([]);
     expect(wastelandView({ window: RUN, now: DAY5, chain: DONE, record: MAP, owner: null, friendCalls: [] }).thanks).toEqual([]);
   });

@@ -54,6 +54,7 @@ import { pageSorter } from "./services/watch/noNote.js";
 import { setWatchFeedDeps } from "./services/watch/watchFeed.js";
 import { startWatchState } from "./services/watch/watchState.js";
 import { startAllianceProgress } from "./services/alliance/progressFeed.js";
+import { setQuestFactsReader, sqlQuestFacts } from "./services/quests/facts.js";
 import { startAlertSweep } from "./services/alerts/alertSweep.js";
 import { startTelegramBridge } from "./services/telegramBridge/bridge.js";
 import { loadBridgeSwitch } from "./services/telegramBridge/bridgeSwitch.js";
@@ -271,6 +272,11 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // Alliance weekly goals fed by quest events, and the daily territory tally
   // (`services/alliance/progressFeed.ts`); `ALLIANCE_PROGRESS=off` turns it off.
   if (process.env.ALLIANCE_PROGRESS !== "off") sweeps.push(["alliance progress", startAllianceProgress(postgres.em)]);
+
+  // The daily quests offer only what can be done today: whether a friend can
+  // take a gift and whether a player's yard is in reach are read from the
+  // database before each day's pick and on the free swap (`services/quests/facts.ts`).
+  setQuestFactsReader(sqlQuestFacts);
 
   // Player watch (owner 12 Dec 2026, `services/watch/`): which players are
   // watched and the mouse check's switch, kept in memory and read again when

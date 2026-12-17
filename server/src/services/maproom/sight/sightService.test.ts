@@ -8,6 +8,7 @@ import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { AllianceType } from "../../../enums/Alliance.js";
 import { matchesWhere } from "../../../testing/matchesWhere.js";
 import { memoryRedis } from "../../../testing/memoryRedis.js";
+import { attackerBasesLike } from "../../../testing/attackerBases.js";
 
 /**
  * The Map Room 2 fog of war sight service (issue #329,
@@ -38,12 +39,20 @@ const em = {
   },
   // The fixtures below always attach `save` directly, so there is nothing to load.
   populate: async () => {},
-  execute: async () => allianceRows,
+  // The attackers' bases (`ATTACKER_BASES_SQL`), else `allianceBonusesOfUser`'s query.
+  execute: async (sql: string, params: unknown[] = []) => {
+    if (!sql.includes("FROM bym.world_map_cell")) return allianceRows;
+    executeCalls.push(sql);
+    return attackerBasesLike(tables.get(AttackLogs) ?? [], tables.get(WorldMapCell) ?? [], params);
+  },
 };
+/** The attacker-bases queries run. */
+let executeCalls: string[] = [];
 
 mock.module("../../../server.js", () => ({ postgres: { em }, redis }));
 
 const {
+  ATTACKER_BASES_SQL,
   SIGHT_CACHE_TTL_SECONDS,
   allianceSightGenerationKey,
   getPlayerSight,
@@ -223,6 +232,7 @@ describe("getPlayerSight: attackers", () => {
       { world: OTHER_WORLD, uid: 5, x: 1, y: 1 }, // same attacker, a base on a different world: ignored
     ]);
 
+    executeCalls = [];
     const sight = await getPlayerSight(p);
 
     expect(sight.revealed).toEqual([
@@ -231,6 +241,9 @@ describe("getPlayerSight: attackers", () => {
       { x: 600, y: 600 },
       { x: 601, y: 601 },
     ]);
+    // One query for the attackers and their cells, and no entity read of either table.
+    expect(executeCalls).toEqual([ATTACKER_BASES_SQL]);
+    expect(findCalls.filter(({ entity }) => entity === AttackLogs || entity === WorldMapCell)).toEqual([]);
   });
 
   test("seeing an attacker's base is not being in range of it: no circle is added for one", async () => {

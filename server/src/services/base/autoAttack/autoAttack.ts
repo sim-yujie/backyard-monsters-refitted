@@ -420,6 +420,37 @@ export interface ShownPlan {
 export const planChangedSince = (shown: ShownPlan, stored: StoredPlan, fee: number): boolean =>
   (shown.recordedAt !== undefined && shown.recordedAt !== stored.recordedAt) || (shown.fee !== undefined && shown.fee !== fee);
 
+/**
+ * Where a Repeat attack's time went, for its log line (fix B, 17 Dec 2026):
+ * whole milliseconds per step, each from the end of the one before. Always
+ * on: a clock read per step.
+ *
+ * - `prep`: the lock, the landings of earlier attacks, the camp, the plan,
+ *   the range and the yards (`assess`).
+ * - `gate`: waiting in the battle line (`reserveReplaySlot`).
+ * - `check`: the plan check's battle (`planFlingOnBuilding`).
+ * - `moves`: the agreed moves (`makeRepeatMoves`).
+ * - `start`: the attack load (`baseModeAttack`), the checkpoint and the
+ *   camp as Watch shows it.
+ * - `land`: the landing, its battle included (`landCheckpointedAttack`).
+ * - `total`: from the request's start to the log line.
+ */
+export type RepeatSteps = Record<"prep" | "gate" | "check" | "moves" | "start" | "land" | "total", number>;
+
+const stepClock = () => {
+  const started = performance.now();
+  let last = started;
+  const ms: Partial<RepeatSteps> = {};
+  return {
+    mark: (step: Exclude<keyof RepeatSteps, "total">) => {
+      const at = performance.now();
+      ms[step] = Math.round(at - last);
+      last = at;
+    },
+    done: (): Partial<RepeatSteps> => ({ ...ms, total: Math.round(performance.now() - started) }),
+  };
+};
+
 /** A 32-bit seed for the new battle; a plan's is never reused. */
 const mintSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
 
@@ -430,8 +461,11 @@ const mintSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0] ?? 
  * Smart Repeat attack (owner, 16 Nov 2026): when the yards in range lack
  * monsters the player's other yards hold, the moves are made first, in one
  * transaction, but only when `acceptedMoves` is the key of exactly the moves
- * the server works out now (the prompt the player agreed to). Every check that
- * writes nothing runs before them; should the attack load still refuse after
+ * the server works out now (the prompt the player agreed to). By the time
+ * they are made (after the battle line and the plan check) they are made as
+ * agreed, refused `movesChanged` only if one is no longer possible
+ * (`makeRepeatMoves`, fix B, 17 Dec 2026). Every check that writes nothing
+ * runs before them; should the attack load still refuse after
  * the moves were written, they are put back ({@link undoRepeatMoves}), so a
  * refused attack leaves no move behind.
  *
@@ -457,6 +491,7 @@ export const runAutoAttack = async (
   signal?: AbortSignal,
   shown: ShownPlan = {}
 ): Promise<AutoAttackResult> => {
+  const clock = stepClock();
   const userid = user.userid;
   const locked = await redis.set(autoAttackLockKey(userid), "1", "EX", String(AUTO_ATTACK_LOCK_SECONDS), "NX");
   if (locked !== "OK") throw autoAttackRefusedErr("inFlight");
@@ -501,6 +536,7 @@ export const runAutoAttack = async (
     if (part.noRoom) throw autoAttackRefusedErr("noRoom", { noRoom: part.noRoom, yards: part.yards });
     // Moves the player has not agreed to are never made: the web asks again.
     if (part.movesKey !== null && part.movesKey !== acceptedMoves) throw autoAttackRefusedErr("movesChanged");
+    clock.mark("prep");
 
     // The line for the battle workers (patch 9.1, `replayGate.ts`): a Repeat
     // waits its turn, its place shown on the working bar
@@ -508,6 +544,7 @@ export const runAutoAttack = async (
     // line's limits. Inside, it holds no worker: only its battles do.
     release = await reserveReplaySlot(REPEAT_QUEUE_WAIT_MS, { kind: "repeat", who: userid, ...(signal && { signal }) });
     if (!release) throw autoAttackRefusedErr("busy");
+    clock.mark("gate");
 
     // The plan against the camp's fresh layout (beta 9, `planCheck.ts`): a
     // fling a hand-played attack could not have dropped there is refused
@@ -538,6 +575,7 @@ export const runAutoAttack = async (
       }
       throw err;
     }
+    clock.mark("check");
     if (clash) {
       logger.info("Repeat attack by {username} refused: plan for {wmid}/{level} flings on a building", {
         event: "auto-attack-plan-on-building",
@@ -551,10 +589,10 @@ export const runAutoAttack = async (
       throw autoAttackRefusedErr("planOnBuilding", { fling: { t: clash.t, x: clash.x, y: clash.y } });
     }
 
-    const moved =
-      part.movesKey === null
-        ? []
-        : await makeRepeatMoves(user, planNeeds(stored.plan).monsters, assessed.reaching, part.movesKey, now);
+    // The moves the player agreed to (their key matched above), made as agreed
+    // if each is still possible: only the yards they name are locked and read.
+    const moved = await makeRepeatMoves(user, part.moves, now);
+    clock.mark("moves");
 
     // The fee, burned in the attack load's own commit (`beforeCommit`), on
     // the main save as its catch-up left it: refused there, with nothing of
@@ -651,6 +689,7 @@ export const runAutoAttack = async (
       defenderforces: defenderForces,
     };
 
+    clock.mark("start");
     let landed;
     try {
       landed = await landCheckpointedAttack(save.basesaveid, "auto-attack", { left: false, recordPlan: false, repeat: true });
@@ -670,6 +709,7 @@ export const runAutoAttack = async (
       throw autoAttackRefusedErr("failed");
     }
     const { outcome, damageBefore, damageAfter, credited, overflow, bombs, fought } = landed.landed;
+    clock.mark("land");
 
     await keepReplay(userid, {
       baseid,
@@ -724,6 +764,7 @@ export const runAutoAttack = async (
       flung: outcome.flung,
       bombs,
       ...(moved.length > 0 && { moved }),
+      ms: clock.done(),
     });
 
     return result;

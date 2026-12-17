@@ -64,10 +64,11 @@ export const helpedNoteLines = (state: WastelandState, helps: readonly Wasteland
 
 /**
  * The player's own helps not thanked yet (patch 11.10, owner 16 Dec 2026),
- * newest first: the server sends them on any map while the run is on.
+ * newest first: the server sends them on the player's own map while the run
+ * is on (a friend's map is their called yard alone, patch 11.10).
  */
 export const newThanks = (state: WastelandState): WastelandHelp[] =>
-  state.on && Array.isArray(state.thanks) ? state.thanks.filter((help) => !help.seen) : [];
+  state.on && state.owner === null && Array.isArray(state.thanks) ? state.thanks.filter((help) => !help.seen) : [];
 
 /** The thank-you note's lines: "Your help on uwupeasant's Gate 2 did +34%", then "and N more" past {@link NOTE_LINES}. */
 export const thanksNoteLines = (state: WastelandState, helps: readonly WastelandHelp[], max = NOTE_LINES): string[] =>

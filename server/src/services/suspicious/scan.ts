@@ -1,7 +1,7 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
-import { BOARD_SQL, OUTPOSTS_SQL, rankRows } from "../leaderboard/empireBoard.js";
-import { tallyOutposts } from "../maproom/v2/outpostPoints.js";
+import { BOARD_SQL, rankRows } from "../leaderboard/empireBoard.js";
+import { outpostTallies } from "../maproom/v2/outpostPointsStore.js";
 import type { BotCheckLogRow } from "../user/botCheckLog.js";
 import { checkTimes, failedChecks, scriptFlagBlocks, type ScanCheckTimes, type ScanFailed } from "./checkTimes.js";
 import { turnstileDay, type ScanTurnstile } from "./turnstileDay.js";
@@ -260,7 +260,7 @@ const toPlayDay = (row: PlayDayRow): PlayDay => ({
 export const liveBoard = async (em: EntityManager): Promise<BoardPoint[]> => {
   const conn = em.getConnection();
   const players = await conn.execute<Parameters<typeof rankRows>[0][number][]>(BOARD_SQL);
-  const outposts = tallyOutposts(await conn.execute<Parameters<typeof tallyOutposts>[0][number][]>(OUTPOSTS_SQL));
+  const outposts = await outpostTallies(em);
   return rankRows(players, outposts).map((row) => ({
     userid: row.userId,
     points: row.empirePoints,

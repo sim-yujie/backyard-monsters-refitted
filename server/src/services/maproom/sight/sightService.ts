@@ -5,10 +5,8 @@ export {
   allianceSightLockKey,
   allianceSightOldKey,
 } from "./sightCacheKeys.js";
-import { AttackLogs } from "../../../database/models/attacklogs.model.js";
 import type { Save } from "../../../database/models/save.model.js";
 import { User } from "../../../database/models/user.model.js";
-import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { postgres, redis } from "../../../server.js";
 import { logger } from "../../../utils/logger.js";
 import { flingerLevelsNow } from "../../yard/flingerLevelsNow.js";
@@ -109,6 +107,15 @@ const flingerBaseids = (saves: readonly Pick<Save, "baseid" | "outposts">[]): (s
  * same `defender_userid` as the owner's main yard, so those count too).
  * Never expires and is never pruned by date.
  *
+ * One query, plain rows (17 Dec 2026, database-read audit): each attacker
+ * once (it read every attack-log row as an entity), and only `x, y` of
+ * their cells, never an entity (a big attacker owns 1,000+ cells).
+ */
+export const ATTACKER_BASES_SQL = `
+  SELECT c.x, c.y FROM bym.world_map_cell c
+  WHERE c.world_id = ? AND c.uid IN (SELECT DISTINCT l.attacker_userid FROM bym.attack_logs l WHERE l.defender_userid = ?)`;
+
+/**
  * @param userid - The player being asked about.
  * @param worldid - Their Map Room 2 world.
  */
@@ -116,17 +123,8 @@ const attackerBasesOn = async (
   userid: number,
   worldid: string,
 ): Promise<{ x: number; y: number }[]> => {
-  const logs = await postgres.em.find(AttackLogs, { defender_userid: userid }, { fields: ["attacker_userid"] });
-  const attackerIds = [...new Set(logs.map(({ attacker_userid }) => attacker_userid))];
-  if (!attackerIds.length) return [];
-
-  const bases = await postgres.em.find(
-    WorldMapCell,
-    { world: worldid, uid: { $in: attackerIds } },
-    { fields: ["x", "y"] },
-  );
-
-  return bases.map(({ x, y }) => ({ x, y }));
+  const bases = await postgres.em.execute<{ x: number; y: number }[]>(ATTACKER_BASES_SQL, [worldid, userid]);
+  return bases.map(({ x, y }) => ({ x: Number(x), y: Number(y) }));
 };
 
 /** The fields `loadOwnSight` needs off a main save. */

@@ -2,8 +2,7 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { playerAchievementsAnswer } from "../../controllers/achievements/player.js";
 import { calculateBaseLevel } from "../base/calculateBaseLevel.js";
-import { tallyOutposts } from "../maproom/v2/outpostPoints.js";
-import type { BuildingDataMap } from "../../types/BuildingData.js";
+import { outpostTallyOf } from "../maproom/v2/outpostPointsStore.js";
 import { logger } from "../../utils/logger.js";
 import {
   AUTO_HIDE_REPORTS,
@@ -181,12 +180,8 @@ export const readProfile = async (
     };
   }
 
-  const held = tallyOutposts(
-    await em.execute<{ userid: number; buildingdata: BuildingDataMap | null; mainpointsearned: number | string }[]>(
-      `SELECT userid, buildingdata, mainpointsearned FROM bym.save WHERE userid = ? AND type = 'outpost'`,
-      [userid],
-    ),
-  ).get(Number(row.userid));
+  // Stored per outpost (patch 11.10), so a player with a thousand outposts costs one small sum.
+  const held = await outpostTallyOf(em, Number(row.userid));
 
   const joined = asDate(row.joined);
   return {
