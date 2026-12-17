@@ -90,7 +90,8 @@
 
 :root[data-skin] .building-window .building-panel--hosted,
 .building-window .building-panel--hosted {
-  width: 300px;
+  /* Three cost chips on one line, as the layout pilot's card (desk win-layout1). */
+  width: 356px;
   max-width: 100%;
   margin: 0 auto;
   padding: 0;
@@ -151,7 +152,7 @@
 
 @media (min-width: 620.02px) and (min-height: 500.02px) {
   .building-window[data-tab="upgrade"] {
-    width: 400px;
+    width: 448px;
     --centre-height: max-content;
     /* Tall enough for the whole card, Details included, on a 720px screen:
        it reaches over the dock there, as the Hatch tab does (astra round 1). */

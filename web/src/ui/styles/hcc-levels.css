@@ -802,22 +802,6 @@
   height: 22px;
 }
 
-/* The jump to the Inferno monsters at the end of the grid (13 Dec 2026). */
-.hcc-inferno {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 2px solid color-mix(in srgb, var(--hatch-inferno, #e0683c) 75%, transparent);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--hatch-inferno, #e0683c) 14%, var(--colour-surface-control));
-  color: var(--colour-text);
-  font-family: var(--font-display);
-  font-size: 14px;
-  white-space: nowrap;
-  cursor: pointer;
-}
 .hcc-on .hatch-message {
   margin: 0 0 8px;
 }
@@ -1205,15 +1189,6 @@
     flex: 0 1 232px;
     /* Presets wears its list's picture: it gets the room that leaves. */
     grid-template-columns: auto minmax(0, 1fr);
-  }
-  /* The Inferno jump is its icon alone here (its name stays its label): with
-     the switch, it and the old housing warning the row overran a 390px phone and
-     "Monsters" ran under Presets (astra, 15 Dec 2026). */
-  .hcc-inferno {
-    padding: 0 10px;
-  }
-  .hcc-inferno__word {
-    display: none;
   }
   .hcc-tab {
     padding: 0 6px;

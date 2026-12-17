@@ -41,7 +41,7 @@ describe("building panel rows fit the panel", () => {
   });
 
   it("a Shiny button in a button row wraps its words rather than overflow", () => {
-    const body = rule(sheet, ".building-panel__buttons > .shiny-button");
+    const body = rule(sheet, ".building-panel__buttons .shiny-button");
     expect(declaration(body, "flex-wrap")).toBe("wrap");
     expect(declaration(body, "white-space")).toBe("normal");
     expect(declaration(body, "max-width")).toBe("100%");

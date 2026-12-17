@@ -33,7 +33,7 @@ import {
   type YardActionResult,
   type YardUiBinding,
 } from "@/game/yard/YardStore";
-import { artStateFor, BuildingCondition, type YardBuilding } from "@/game/yard/yardModel";
+import { artStateFor, type YardBuilding } from "@/game/yard/yardModel";
 import { Panel } from "@/ui/Panel";
 import { formatAmount, formatCountdown } from "@/ui/format";
 import { icon } from "@/ui/icons";
@@ -75,6 +75,8 @@ import { buttonUrl } from "@/game/yard/buildButtonArt";
 import { BaiterPanel } from "./BaiterPanel";
 import { withChampionsHealed } from "@/game/yard/championModel";
 import { RepairBlock } from "./RepairBlock";
+import { HealthBar } from "./healthBar";
+import { hideWhy, whyWrap } from "./whyBubble";
 import { ShinyButton } from "./ShinyButton";
 import { describeSeconds } from "./upgradeText";
 import { moveToRandomSpot, type RandomMoveResponse } from "@/api/maproom";
@@ -204,15 +206,10 @@ export class BuildingPanel {
   readonly yard: YardUiBinding | undefined;
 
   private readonly panel: Panel;
-  private readonly kind: HTMLElement;
-  private readonly kindLabel: HTMLElement;
-  private readonly swatch: HTMLElement;
   private readonly info: HTMLDListElement;
   private readonly unlocks: HTMLElement;
   /** The info rows the next level changes, drawn beside Upgrade; none when there is no upgrade to offer. */
   private gains: readonly InfoRow[] = [];
-  /** Whether the info rows carry the health row (the heart), so Details need not. */
-  private infoHasHealth = false;
   private readonly actions: HTMLElement;
   /** The Baiter's practice-attack window while it is open (#126, #308). */
   private baiter: BaiterPanel | null = null;
@@ -230,7 +227,13 @@ export class BuildingPanel {
   private readonly moreMenu: HTMLElement;
   /** A Housing keeps its Details behind the "···" menu. */
   private detailsShown = false;
-  private readonly details: HTMLDetailsElement;
+  /** The card's ONE health block (owner, desk win-layout1): the bar, or the repair plate. */
+  private readonly healthSlot: HTMLElement;
+  /** The card's footer: Details on the left, the small red Recycle on the right. */
+  private readonly cardFoot: HTMLElement;
+  private readonly detailsButton: HTMLButtonElement;
+  private readonly recycleSlot: HTMLElement;
+  private readonly details: HTMLElement;
   private readonly facts: HTMLDListElement;
   private readonly planner: BuildingPanelOptions["planner"];
   private readonly upgradeWalls: BuildingPanelOptions["upgradeWalls"];
@@ -278,13 +281,6 @@ export class BuildingPanel {
       },
     });
     this.element = this.panel.element;
-
-    this.kind = document.createElement("span");
-    this.kind.className = "cell-kind";
-    this.swatch = document.createElement("span");
-    this.swatch.className = "cell-swatch";
-    this.kindLabel = document.createElement("span");
-    this.kind.append(this.swatch, this.kindLabel);
 
     this.info = document.createElement("dl");
     this.info.className = "cell-facts building-panel__info";
@@ -342,24 +338,47 @@ export class BuildingPanel {
     more.append(this.moreButton, this.moreMenu);
     this.footer.append(openMonsters, more);
 
-    this.details = document.createElement("details");
+    this.healthSlot = document.createElement("div");
+    this.healthSlot.className = "building-panel__health";
+    this.healthSlot.hidden = true;
+
+    // Details folds open under the footer; its button sits in the footer.
+    this.details = document.createElement("div");
     this.details.className = "building-panel__details";
-    const summary = document.createElement("summary");
-    summary.className = "building-panel__summary";
-    summary.textContent = "Details";
+    this.details.id = `building-details-${++detailsIds}`;
+    this.details.hidden = true;
     this.facts = document.createElement("dl");
     this.facts.className = "cell-facts";
-    this.details.append(summary, this.facts);
+    this.details.append(this.facts);
 
+    this.cardFoot = document.createElement("div");
+    this.cardFoot.className = "building-foot";
+    this.detailsButton = document.createElement("button");
+    this.detailsButton.type = "button";
+    this.detailsButton.className = "btn building-panel__summary building-foot__details";
+    this.detailsButton.textContent = "Details";
+    this.detailsButton.setAttribute("aria-expanded", "false");
+    this.detailsButton.setAttribute("aria-controls", this.details.id);
+    this.detailsButton.addEventListener("click", () => {
+      this.detailsShown = !this.detailsShown;
+      this.drawDetailsShown();
+      if (this.detailsShown) this.details.scrollIntoView?.({ block: "nearest" });
+    });
+    this.recycleSlot = document.createElement("div");
+    this.recycleSlot.className = "building-foot__recycle";
+    this.cardFoot.append(this.detailsButton, this.recycleSlot);
+
+    // No state pill ("INTACT", owner, desk win-layout1): the health block says it.
     this.panel.setContent(
       this.blurb,
-      this.kind,
+      this.healthSlot,
       this.info,
       this.unlocks,
       this.housingSlot,
       this.actions,
       this.footer,
       this.status,
+      this.cardFoot,
       this.details,
     );
 
@@ -395,6 +414,7 @@ export class BuildingPanel {
       this.closeBaiter();
       this.toggleMore(false);
       this.detailsShown = false;
+      hideWhy();
     }
     this.building = building;
     if (this.isHousing(building)) {
@@ -458,7 +478,6 @@ export class BuildingPanel {
     const building = this.building;
     if (!building) return;
 
-    this.setKind(building);
     this.renderInfo(building);
     this.renderHousing(building);
     this.renderActions(building);
@@ -482,7 +501,7 @@ export class BuildingPanel {
 
   /**
    * The Housing panel's own parts, shown or hidden: the chip, the blurb, what
-   * lives there and the foot. The plain card's kind line,
+   * lives there and the foot. The plain card's health block, footer,
    * numbers and Details step aside for it.
    */
   private renderHousing(building: YardBuilding): void {
@@ -493,13 +512,13 @@ export class BuildingPanel {
     this.blurb.hidden = !on;
     this.housingSlot.hidden = !on;
     this.footer.hidden = !on;
-    this.details.hidden = on && !this.detailsShown;
+    // A Housing has its own foot and menu.
+    this.cardFoot.hidden = on;
     if (on) {
-      this.kind.hidden = true;
+      this.healthSlot.hidden = true;
       this.info.hidden = true;
       this.unlocks.hidden = true;
     } else {
-      this.kind.hidden = false;
       return;
     }
 
@@ -553,7 +572,6 @@ export class BuildingPanel {
       menuItem(this.detailsShown ? "Hide details" : "Show details", () => {
         this.toggleMore(false);
         this.detailsShown = !this.detailsShown;
-        this.details.open = this.detailsShown;
         this.render();
       }),
     );
@@ -600,21 +618,22 @@ export class BuildingPanel {
           this.yard.store.yard.wild === true,
         )
       : { rows: [], list: null, yardList: null };
-    // With an upgrade to offer, what it changes sits beside the Upgrade
-    // button instead (`upgradeGains`); these rows then read as they are now.
+    // With an upgrade to offer, what it changes sits in the upgrade plate
+    // instead (`upgradeGains`), and only there: a fact is never said twice
+    // (owner, desk win-layout1). The health is the health block's.
     this.gains = this.yard && panelModel(building, this.yard.store).upgrade ? rows.filter((row) => row.next) : [];
     const withNext = this.gains.length === 0;
     const healthLabel = buildingHealthLabel(building.type);
-    this.infoHasHealth = rows.some((row) => row.label === healthLabel);
+    const shown = rows.filter((row) => row.label !== healthLabel && !this.gains.includes(row));
     this.info.replaceChildren();
-    for (const row of rows) {
+    for (const row of shown) {
       const term = document.createElement("dt");
       term.append(infoLabel(row.label));
       const definition = document.createElement("dd");
       definition.append(...infoChange(row, withNext));
       this.info.append(term, definition);
     }
-    this.info.hidden = rows.length === 0;
+    this.info.hidden = shown.length === 0;
 
     this.unlocks.replaceChildren();
     this.unlocks.hidden = list === null;
@@ -644,6 +663,9 @@ export class BuildingPanel {
     const used = new Set<string>();
     const blocks: HTMLElement[] = [];
     const yard = this.yard;
+    let health: HTMLElement | null = null;
+    let recycle: HTMLElement | null = null;
+    const housing = this.isHousing(building);
 
     if (yard) {
       const model = panelModel(building, yard.store);
@@ -653,22 +675,21 @@ export class BuildingPanel {
       const wallStep = WALL_TYPES.includes(building.type);
       yard.scene.previewUpgrade?.(building, wallStep ? null : (model.upgrade?.to ?? null));
       const repair = repairOffer(building.id, yard.store.save, yard.store.credits, yard.store.now());
-      if (repair) blocks.push(this.repairBlock(building, repair, used));
+      // Hurt: the repair plate is the health block; whole: the bar alone.
+      health = repair ? this.repairBlock(building, repair, used) : this.healthBlock(building);
       if (model.job) blocks.push(this.jobBlock(building, model.job, used));
       if (model.upgrade) blocks.push(this.upgradeBlock(building, model.upgrade, used, yard.store.resources));
-      if (model.fortify) {
+      // Fully fortified is the bar's "F4" mark (owner pick "bar"): no plate, no
+      // sentence. A rune yard keeps its own words (beta 12).
+      if (model.fortify && (!model.fortify.maxed || this.runes())) {
         blocks.push(
           this.runes()
             ? this.runeBlock(building, model.fortify, used, yard.store.resources)
             : this.fortifyBlock(building, model.fortify, used, yard.store.resources),
         );
       }
-      const housing = this.isHousing(building);
-      // A one-level building (Yard Planner, General Store) has no ladder to
-      // top out; a Housing says "max" in its chip.
-      if (model.maxed && !housing && maxLevel(building.type, yard.store.kind) > 1) {
-        blocks.push(note(`Level ${building.level} is the highest level.`));
-      }
+      // The top level says nothing: the upgrade plate is simply gone (owner,
+      // desk win-layout1: no "Level 3 is the highest level", no badge).
       // An outpost's harvesters bank by themselves: Flash's disabled
       // "Auto-Banking" (`BUILDINGINFO.as:130-131`), said here in words.
       if (yard.store.kind === "outpost" && isHarvester(building.type)) {
@@ -696,10 +717,15 @@ export class BuildingPanel {
       }
       const open = housing ? null : this.openButton(model);
       if (open) blocks.push(open);
-      if (model.recycle && (!housing || this.confirmingRecycle === building.id)) {
-        blocks.push(this.recycleControl(building, model.recycle));
+      if (model.recycle) {
+        // Asked: the question and its two answers, above the footer. A
+        // Housing's Recycle is in its "···" menu; everyone else's is the small
+        // red plate in the footer.
+        if (this.confirmingRecycle === building.id) blocks.push(this.recycleConfirm(building, model.recycle));
+        if (!housing) recycle = this.recycleButton(building, model.recycle);
       }
     } else {
+      // Someone else's yard keeps its numbers to itself (owner report 2026-10-22).
       const open = this.openButton(null);
       if (open) blocks.push(open);
     }
@@ -712,9 +738,37 @@ export class BuildingPanel {
       }
     }
 
+    this.healthSlot.replaceChildren(...(health && !housing ? [health] : []));
+    this.healthSlot.hidden = !health || housing;
+    this.recycleSlot.replaceChildren(...(recycle ? [recycle] : []));
     this.actions.replaceChildren(...blocks);
     this.actions.hidden = blocks.length === 0;
     this.syncPending();
+  }
+
+  /**
+   * A whole building's health: the bar alone, its numbers on it and the "F4"
+   * mark at its end (owner, desk win-layout1: health = ONE bar). Null when
+   * the building's health is not known.
+   */
+  private healthBlock(building: YardBuilding): HTMLElement | null {
+    if (building.maxHp === null) return null;
+    const now = building.hp ?? building.maxHp;
+    const { level, max } = this.fortifyMark(building);
+    const bar = new HealthBar(
+      { now, max: building.maxHp, tone: now < building.maxHp ? "damaged" : "whole" },
+      buildingHealthLabel(building.type),
+      level,
+      max,
+    );
+    return bar.element;
+  }
+
+  /** The bar's "F4": the building's fortification and its ladder's top; 0 on a rune yard and someone else's. */
+  private fortifyMark(building: YardBuilding): { level: number; max: number } {
+    const kind = this.yard?.store.kind;
+    if (!kind || this.runes() || building.fortification <= 0) return { level: 0, max: 0 };
+    return { level: building.fortification, max: fortifyStepsOf(building.type, kind).length };
   }
 
   /** The door a building is: the Map Room's map, the Yard Planner's planner. */
@@ -842,6 +896,9 @@ export class BuildingPanel {
         finish: () => void this.runRepairFinish(building.id),
       },
       used,
+      this.fortifyMark(building).level,
+      this.fortifyMark(building).max,
+      buildingHealthLabel(building.type),
     );
     this.repairView = view;
     return view.element;
@@ -907,14 +964,17 @@ export class BuildingPanel {
     block.append(this.costFactsLine(offer.cost, held, offer.inferno));
     if (this.gains.length > 0) block.append(upgradeGains(this.gains));
 
-    if (offer.gate) {
+    // Damaged: Upgrade and Instant grey out with no line about it; a tap on
+    // either says why (owner, desk win-layout1: damaged=tap). Any other
+    // reason is the card's one short hint, under the cost.
+    if (offer.gate && offer.gate.reason !== "damaged") {
       const line = gateLine(offer.gate, this.yard?.store.kind, offer.inferno);
       line.id = this.gateId(building);
       block.append(line);
     }
 
     const row = document.createElement("div");
-    row.className = "map-row building-panel__buttons";
+    row.className = "map-row building-panel__buttons building-upgrade__buttons";
     const upgrade = actionButton(
       "Upgrade",
       () => this.runOrAskForWorker(offer.gate, () => void this.runUpgrade(building.id)),
@@ -922,14 +982,15 @@ export class BuildingPanel {
     );
     tutTarget(upgrade, TutTarget.UPGRADE);
     upgrade.disabled = offer.gate !== null && offer.gate.reason !== "workers";
-    if (offer.gate) upgrade.setAttribute("aria-describedby", this.gateId(building));
-    row.append(upgrade);
+    if (upgrade.disabled && offer.gate) upgrade.title = gateSentence(offer.gate, this.yard?.store.kind, offer.inferno);
+    if (offer.gate && offer.gate.reason !== "damaged") upgrade.setAttribute("aria-describedby", this.gateId(building));
+    row.append(whyWrap(upgrade, "building-upgrade__main"));
     this.pendingButtons.push({ key: actionKey("upgrade", building.id), button: upgrade });
     const topUp = this.topUpButton(`${building.id}:topup`, offer.gate, used, (price) =>
       void this.runUpgrade(building.id, price),
     );
     if (topUp) {
-      row.append(topUp.element);
+      row.append(whyWrap(topUp.element, "building-upgrade__side"));
       this.pendingButtons.push({ key: actionKey("upgrade", building.id), button: topUp });
     }
 
@@ -943,7 +1004,7 @@ export class BuildingPanel {
       tutTarget(instant.element, TutTarget.INSTANT);
       instant.setPrice(offer.instantPrice);
       instant.setBlocked(offer.instantGate ? gateSentence(offer.instantGate, this.yard?.store.kind) : null);
-      row.append(instant.element);
+      row.append(whyWrap(instant.element, "building-upgrade__side"));
       this.pendingButtons.push({ key: actionKey("instant", building.id), button: instant });
     }
 
@@ -1004,11 +1065,12 @@ export class BuildingPanel {
     );
 
     const gateId = `${this.gateId(building)}-fortify`;
-    if (offer.gate) {
+    const said = offer.gate !== null && offer.gate.reason !== "damaged";
+    if (offer.gate && said) {
       const line = gateLine(offer.gate, this.yard?.store.kind);
       line.id = gateId;
       block.append(line);
-    } else if (!NON_TOWER_FORTIFY_TYPES.has(building.type)) {
+    } else if (!offer.gate && !NON_TOWER_FORTIFY_TYPES.has(building.type)) {
       block.append(gateText("A tower does not fire while its rune is carved."));
     }
 
@@ -1020,14 +1082,15 @@ export class BuildingPanel {
       "btn--primary",
     );
     carve.disabled = offer.gate !== null && offer.gate.reason !== "workers";
-    if (offer.gate) carve.setAttribute("aria-describedby", gateId);
-    row.append(carve);
+    if (carve.disabled && offer.gate) carve.title = gateSentence(offer.gate, this.yard?.store.kind);
+    if (said) carve.setAttribute("aria-describedby", gateId);
+    row.append(whyWrap(carve, "building-upgrade__main"));
     this.pendingButtons.push({ key: FortifyKey.start(building.id), button: carve });
     const topUp = this.topUpButton(`${building.id}:fortify-topup`, offer.gate, used, (price) =>
       void this.runFortify(building.id, price),
     );
     if (topUp) {
-      row.append(topUp.element);
+      row.append(whyWrap(topUp.element, "building-upgrade__side"));
       this.pendingButtons.push({ key: FortifyKey.start(building.id), button: topUp });
     }
     block.append(row);
@@ -1040,7 +1103,7 @@ export class BuildingPanel {
    * `:571-572`), with the step's price and time, the one reason it cannot
    * start, and Flash's warning that a tower does not fire while it fortifies
    * (`msg_inactivefortify`, `BFOUNDATION.as:2207-2210`). Fully fortified
-   * says so (`bdg_fullyfortified`).
+   * has no plate: the health bar's "F4" mark says it (owner pick "bar").
    */
   private fortifyBlock(
     building: YardBuilding,
@@ -1048,8 +1111,6 @@ export class BuildingPanel {
     used: Set<string>,
     resources: Resources,
   ): HTMLElement {
-    if (offer.maxed) return note(`Fully fortified: F${offer.max} of ${offer.max}.`);
-
     const block = document.createElement("section");
     block.className = "building-panel__block building-fortify";
     block.setAttribute("aria-label", `Fortify to F${offer.to}`);
@@ -1069,12 +1130,13 @@ export class BuildingPanel {
     block.append(this.costFactsLine(offer.cost, resources));
 
     const gateId = `${this.gateId(building)}-fortify`;
-    if (offer.gate) {
+    const said = offer.gate !== null && offer.gate.reason !== "damaged";
+    if (offer.gate && said) {
       const line = gateLine(offer.gate, this.yard?.store.kind);
       line.id = gateId;
       block.append(line);
-    } else if (!NON_TOWER_FORTIFY_TYPES.has(building.type)) {
-      block.append(gateText("A tower does not fire while it fortifies."));
+    } else if (!offer.gate && !NON_TOWER_FORTIFY_TYPES.has(building.type)) {
+      block.append(gateText("Stops firing while fortifying."));
     }
 
     const row = document.createElement("div");
@@ -1085,14 +1147,15 @@ export class BuildingPanel {
       "btn--primary",
     );
     fortify.disabled = offer.gate !== null && offer.gate.reason !== "workers";
-    if (offer.gate) fortify.setAttribute("aria-describedby", gateId);
-    row.append(fortify);
+    if (fortify.disabled && offer.gate) fortify.title = gateSentence(offer.gate, this.yard?.store.kind);
+    if (said) fortify.setAttribute("aria-describedby", gateId);
+    row.append(whyWrap(fortify, "building-upgrade__main"));
     this.pendingButtons.push({ key: FortifyKey.start(building.id), button: fortify });
     const topUp = this.topUpButton(`${building.id}:fortify-topup`, offer.gate, used, (price) =>
       void this.runFortify(building.id, price),
     );
     if (topUp) {
-      row.append(topUp.element);
+      row.append(whyWrap(topUp.element, "building-upgrade__side"));
       this.pendingButtons.push({ key: FortifyKey.start(building.id), button: topUp });
     }
     block.append(row);
@@ -1288,32 +1351,38 @@ export class BuildingPanel {
    * what comes back, what the storage cap turns away and, for Housing, which
    * monsters the cull would remove (§5.4). Recycling cannot be undone.
    */
-  private recycleControl(building: YardBuilding, offer: RecycleOffer): HTMLElement {
-    const wrap = document.createElement("div");
-    wrap.className = "building-recycle";
-    const key = recycleKey(building.id);
+  /**
+   * The footer's small red Recycle (owner, desk win-layout1): greyed when it
+   * cannot be used, and a tap on it then says why in a short bubble ("Take
+   * the monsters out of this hatchery first."), never a line on the card.
+   * A tap when it can opens the question above the footer; a second tap
+   * closes it again.
+   */
+  private recycleButton(building: YardBuilding, offer: RecycleOffer): HTMLElement {
     const label = offer.toStorage ? "Put in storage" : "Recycle";
-
-    if (this.confirmingRecycle !== building.id) {
-      const button = actionButton(label, () => {
-        this.confirmingRecycle = building.id;
-        this.render();
-        this.actions.querySelector<HTMLButtonElement>(".building-recycle__confirm")?.focus();
-      });
-      button.classList.add("btn--ghost", "building-recycle__open");
-      wrap.append(button);
-      if (offer.blocked) {
-        button.disabled = true;
-        button.title = offer.blocked.message;
-        // A running job already says so in its own block.
-        if (offer.blocked.reason !== "busy") wrap.append(gateText(offer.blocked.message));
-        return wrap;
-      }
-      this.pendingButtons.push({ key, button });
-      return wrap;
+    const confirming = this.confirmingRecycle === building.id;
+    const button = actionButton(label, () => {
+      this.confirmingRecycle = confirming ? null : building.id;
+      this.render();
+      if (!confirming) this.actions.querySelector<HTMLButtonElement>(".building-recycle__confirm")?.focus();
+    });
+    button.classList.add("btn--ghost", "building-recycle__open");
+    button.setAttribute("aria-expanded", String(confirming));
+    if (offer.blocked) {
+      button.disabled = true;
+      button.title = offer.blocked.message;
+    } else {
+      this.pendingButtons.push({ key: recycleKey(building.id), button });
     }
+    return whyWrap(button, "building-recycle");
+  }
 
-    wrap.classList.add("building-recycle--confirming");
+  /** The question Recycle asks, with what comes back and what is lost, and its two answers. */
+  private recycleConfirm(building: YardBuilding, offer: RecycleOffer): HTMLElement {
+    const wrap = document.createElement("div");
+    wrap.className = "building-panel__block building-recycle building-recycle--confirming";
+    const key = recycleKey(building.id);
+
     wrap.setAttribute("role", "group");
     wrap.setAttribute("aria-label", offer.toStorage ? "Confirm put in storage" : "Confirm recycle");
     const question = document.createElement("p");
@@ -1723,13 +1792,10 @@ export class BuildingPanel {
     }
 
     if (!foreign) {
-      if (!this.runes()) {
-        this.add(
-          "Fortification",
-          building.fortification === 0 ? "None" : `Level ${building.fortification}`,
-          building.fortification > 0 ? "is-info" : undefined,
-        );
-      } else if (fortifyStepsOf(building.type, "inferno").length > 0) {
+      // A fortified building's step is the health bar's "F4" mark, and none
+      // is the Fortify plate's "Fortify to F1": no row here (owner, desk
+      // win-layout1: never say a fact twice).
+      if (this.runes() && fortifyStepsOf(building.type, "inferno").length > 0) {
         // Only the rune buildings carry the row on the Inferno (beta 12).
         const level = building.fortification;
         this.add(
@@ -1743,8 +1809,22 @@ export class BuildingPanel {
     }
     this.addProduction(building, shown.repairing);
     if (dev) this.addArt(building);
-    // Nothing left to tell: no fold. (A Housing hides it too.)
-    if (this.facts.childElementCount === 0) this.details.hidden = true;
+    this.drawDetailsShown();
+  }
+
+  /**
+   * Details' button in the footer and the fold under it: no button with
+   * nothing to tell, the fold open while the player asked for it. A Housing
+   * opens it from its "···" menu instead; its footer is its own.
+   */
+  private drawDetailsShown(): void {
+    const has = this.facts.childElementCount > 0;
+    const shown = has && this.detailsShown;
+    this.detailsButton.hidden = !has;
+    this.detailsButton.setAttribute("aria-expanded", String(shown));
+    this.details.hidden = !shown;
+    const housing = this.building !== null && this.isHousing(this.building);
+    this.cardFoot.hidden = housing || (!has && this.recycleSlot.childElementCount === 0);
   }
 
   /**
@@ -1762,12 +1842,12 @@ export class BuildingPanel {
     const own = this.yard !== undefined;
     const housing = this.isHousing(building);
     const levelInTitle = own && building.level > 0 && !housing;
-    const underConstruction =
-      own && building.level === 0 && !this.kind.hidden && this.kindLabel.textContent === "Under construction";
+    // Its job plate ("Building · 2h 10m") says it is still being built.
+    const underConstruction = own && building.level === 0 && this.jobRefs !== null;
     const actions = !this.actions.hidden;
     return {
       level: levelInTitle || (housing && !this.chip.hidden) || underConstruction,
-      health: this.infoHasHealth && !this.info.hidden,
+      health: !this.healthSlot.hidden,
       countdown: actions && this.jobRefs !== null,
       repairing: actions && this.repairView !== null,
     };
@@ -1861,19 +1941,6 @@ export class BuildingPanel {
     }
   }
 
-  private setKind(building: YardBuilding): void {
-    const [label, colour] =
-      building.condition === BuildingCondition.DESTROYED
-        ? ["Destroyed", "var(--colour-danger, #d46a6a)"]
-        : building.condition === BuildingCondition.DAMAGED
-          ? ["Damaged", "var(--colour-warning, #d4a76a)"]
-          : building.level === 0
-            ? ["Under construction", "var(--colour-accent)"]
-            : ["Intact", "var(--colour-text)"];
-    this.kindLabel.textContent = label;
-    this.swatch.style.background = colour;
-  }
-
   private add(label: string, value: string, className?: string): void {
     const term = document.createElement("dt");
     term.textContent = label;
@@ -1887,6 +1954,9 @@ export class BuildingPanel {
 /* ── Pieces ──────────────────────────────────────────────────────────────── */
 
 const isPlanner = (building: YardBuilding): boolean => building.type === YARD_PLANNER_TYPE;
+
+/** Each card's Details fold gets its own id, for its button's `aria-controls`. */
+let detailsIds = 0;
 
 const speedupSlot = (item: SpeedupItem): "finish" | "minusOne" | "minusTwo" =>
   item === "SP2" ? "minusOne" : item === "SP3" ? "minusTwo" : "finish";

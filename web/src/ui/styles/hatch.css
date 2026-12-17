@@ -2118,40 +2118,14 @@ button.hatch-slot:disabled {
     }
   }
 
-  /* Upright, four cards and a part of the fifth: the row is the tab's width
-     (100cqi) and both edges' padding, the first card starts one padding in.
-     Never under 76 px, the width "Octo-ooze" and "Slimeattikus" need. */
+  /* The monsters in rows that the tab scrolls up and down (owner, desk
+     win-layout1: phone=scroll), not a strip swiped sideways: as many 76 px
+     cards across as fit (four upright on a 390 px phone), never under the
+     width "Octo-ooze" and "Slimeattikus" need. The Inferno heading is a row
+     across, as on a PC. */
   .hatch__grid {
-    --hatch-card-width: clamp(76px, calc((100cqi + var(--hatch-pad) - 4 * 6px) / 4.35), 88px);
-
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: var(--hatch-card-width);
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
     gap: 6px;
-    margin-inline: calc(-1 * var(--hatch-pad));
-    padding: 3px var(--hatch-pad);
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-    scroll-padding-inline: var(--hatch-pad);
-    scroll-snap-type: x proximity;
-    scrollbar-width: none;
-  }
-
-  /* Narrower (a 375 px phone), four would leave no part of a fifth to see:
-     three cards and half the fourth. */
-  @container hatch (width < 336px) {
-    .hatch__grid {
-      --hatch-card-width: calc((100cqi + var(--hatch-pad) - 3 * 6px) / 3.5);
-    }
-  }
-
-  .hatch__grid::-webkit-scrollbar {
-    display: none;
-  }
-
-  .hatch__grid > li {
-    scroll-snap-align: start;
   }
 
   /* A name stays whole: the card gives it its full width, the letters sit a
@@ -2188,6 +2162,18 @@ button.hatch-slot:disabled {
   }
 }
 
+/* An upright phone: the chosen monster is a bar stuck to the sheet's bottom
+   whatever its height (owner, desk win-layout1: "Chosen-monster plate is a
+   bar at the bottom"), the monster rows scrolling up and down above it. The
+   bar is the short phone one (the monster, the steps, Add), so a 664 px
+   screen keeps the queue or two rows of monsters over it. */
+@media (max-width: 620px) {
+  .hatch-info {
+    position: sticky;
+    box-shadow: var(--shadow-float);
+  }
+}
+
 /* A phone on its side (812x375): smaller hatchery tabs, so the box under
    them shows three rows or more. */
 @media (max-height: 500px) {
@@ -2208,11 +2194,6 @@ button.hatch-slot:disabled {
     height: 32px;
   }
 
-  /* The monsters' row (above) has the width for more: eight cards and half
-     the ninth. */
-  .hatch__grid {
-    --hatch-card-width: clamp(76px, calc((100cqi + var(--hatch-pad) - 8 * 6px) / 8.5), 100px);
-  }
 }
 
 /* ── Inferno monsters in the main yard's HCC (13 Dec 2026, astra) ────────
@@ -2223,13 +2204,19 @@ button.hatch-slot:disabled {
   --hatch-inferno: #e0683c;
 }
 
+/* The heading starts the Inferno row and the Inferno monsters follow it on
+   the same row (owner, desk win-layout1: a heading inside the list, never a
+   button that looks like a tab). Two cards wide, so its word fits, and
+   always at the row's start. */
 .hatch__divider {
-  grid-column: 1 / -1;
+  grid-column: 1 / span 2;
+  align-self: center;
+  justify-self: start;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 2px 0;
-  border-top: 2px solid color-mix(in srgb, var(--hatch-inferno) 70%, transparent);
+  padding: 4px 8px;
+  border-bottom: 2px solid color-mix(in srgb, var(--hatch-inferno) 70%, transparent);
   color: var(--colour-text-strong);
   font-family: var(--font-display);
   font-size: var(--text-sm);
@@ -2332,27 +2319,7 @@ button.hatch-slot:disabled {
   height: 17px;
 }
 
-/* A phone's strip (and a phone on its side): the heading is a narrow card. */
 @media (max-width: 620px), (max-height: 500px) {
-  /* The strip flows in columns: the heading takes one slot of it, not a row
-     across (`1 / -1` would put it over the first card). */
-  .hatch__divider {
-    grid-column: auto;
-    flex-direction: column;
-    justify-content: center;
-    width: 40px;
-    min-width: 40px;
-    padding: 4px 0;
-    border-top: 0;
-    border-left: 2px solid color-mix(in srgb, var(--hatch-inferno) 70%, transparent);
-    font-size: var(--text-xs);
-  }
-
-  .hatch__divider-words {
-    writing-mode: vertical-rl;
-    transform: rotate(180deg);
-  }
-
   .hatch-magma {
     padding: 4px 8px;
   }

@@ -304,7 +304,7 @@
    panel's button rows (job, repair, upgrade, fortify) wrap at their spaces,
    the price under the label, rather than run past the panel. A button that
    fits, as every one does on a desktop dock, stays on one line. */
-.building-panel__buttons > .shiny-button {
+.building-panel__buttons .shiny-button {
   flex-wrap: wrap;
   row-gap: 0;
   max-width: 100%;
@@ -393,17 +393,6 @@
   list-style: none;
 }
 
-.building-panel__summary::-webkit-details-marker {
-  display: none;
-}
-
-.building-panel__summary::before {
-  content: "▸ ";
-}
-
-.building-panel__details[open] .building-panel__summary::before {
-  content: "▾ ";
-}
 
 .building-panel__summary:hover,
 .building-panel__summary:focus-visible {
@@ -625,4 +614,249 @@
    time, so the panel and its close button step out of sight until it shuts. */
 .building-panel--under-window {
   visibility: hidden;
+}
+
+/* ── The card's layout (owner, desk win-layout1, 17 Dec 2026: A Stack) ────
+   One column, the same order on every building card and every screen:
+   health block -> upgrade plate -> fortify plate -> footer (Details left,
+   the small red Recycle right). notes/decisions/window-layout.md. */
+
+/* The health block: ONE bar, the numbers on it, the heart on its left end
+   and the "F4" mark at its right end (healthBar.ts). Whole, it stands alone
+   on the card; hurt, it sits in the repair plate (RepairBlock.ts). */
+.building-panel__health {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.building-panel__health[hidden] {
+  display: none;
+}
+
+.building-health {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.building-health__heart {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin-right: -15px;
+  filter: drop-shadow(0 2px 1px rgb(0 0 0 / 65%));
+}
+
+.building-health__bar {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 26px;
+  border: 2px solid #140d07;
+  border-radius: 999px;
+  background: rgb(8 6 4 / 70%);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 14%);
+  overflow: hidden;
+}
+
+.building-health__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(#9cec62, #46b42a 55%, #2b8a1b);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 35%);
+  transition: width var(--motion-normal) var(--easing);
+}
+
+.building-health[data-tone="damaged"] .building-health__fill {
+  background: linear-gradient(#ffb760, #f0691f 55%, #bf410d);
+}
+
+.building-health__words {
+  position: relative;
+  display: block;
+  padding: 0 12px 0 20px;
+  color: #fffaf0;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 22px;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow:
+    0 2px 0 #10220a, 1.5px 0 0 #10220a, -1.5px 0 0 #10220a, 0 -1.5px 0 #10220a,
+    1px 1px 0 #10220a, -1px 1px 0 #10220a, 1px -1px 0 #10220a, -1px -1px 0 #10220a;
+}
+
+.building-health[data-tone="damaged"] .building-health__words {
+  text-shadow:
+    0 2px 0 #3a1204, 1.5px 0 0 #3a1204, -1.5px 0 0 #3a1204, 0 -1.5px 0 #3a1204,
+    1px 1px 0 #3a1204, -1px 1px 0 #3a1204, 1px -1px 0 #3a1204, -1px -1px 0 #3a1204;
+}
+
+.building-health--fortified .building-health__words {
+  padding-right: 40px;
+}
+
+/* The fortification step: a small orange tag at the bar's right end. */
+.building-health__fortify {
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  min-width: 28px;
+  padding: 0 5px;
+  border: 1px solid #4a2606;
+  border-radius: 999px;
+  background: linear-gradient(#ffd36a, #e48c1c);
+  color: #2a1606;
+  font-family: var(--font-display);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  transform: translateY(-50%);
+}
+
+/* Hurt: the plate's state word and its timer on top, the bar, then Repair. */
+.building-repair__state {
+  font-size: var(--text-md, 1rem);
+}
+
+.building-repair[aria-label="Damaged"] .building-repair__state {
+  color: #ff8550;
+}
+
+.building-repair[aria-label="Repairing"] .building-repair__state {
+  color: #8fe46a;
+}
+
+.building-repair__time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--colour-text-strong, #fff);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+}
+
+.building-repair .building-panel__buttons {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.building-repair .building-panel__buttons > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* The upgrade plate's buttons: Upgrade about two thirds, Instant (or Top up)
+   the rest, its price under its word. */
+.building-upgrade__buttons,
+.building-fortify .building-panel__buttons {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.building-upgrade__main {
+  flex: 2 1 0;
+}
+
+.building-upgrade__side {
+  flex: 1 1 0;
+}
+
+.building-upgrade__side .shiny-button {
+  flex-direction: column;
+  gap: 0;
+  padding-inline: var(--space-1);
+  line-height: 1.1;
+}
+
+/* A greyed button's tap falls through to its wrapper, which says why
+   (whyBubble.ts): Chrome sends a disabled button no pointer events. */
+.why-wrap {
+  display: flex;
+  min-width: 0;
+}
+
+.why-wrap > .btn {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.why-wrap > :disabled {
+  pointer-events: none;
+}
+
+/* The footer: Details on the left, the small red Recycle on the right. */
+.building-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--colour-border);
+}
+
+.building-foot[hidden],
+.building-foot > [hidden] {
+  display: none;
+}
+
+.building-foot__recycle {
+  margin-left: auto;
+}
+
+/* The short bubble a tap on a greyed button opens (whyBubble.ts). */
+.why-bubble {
+  position: fixed;
+  z-index: calc(var(--z-system) - 1);
+  max-width: min(240px, calc(100vw - 16px));
+  padding: 6px 12px;
+  border: 2px solid #c88a3c;
+  border-radius: 10px;
+  background: #2b1f15;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 60%);
+  color: #fff8ec;
+  font-family: var(--font-display);
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: center;
+  pointer-events: none;
+  animation: why-in 140ms var(--easing, ease-out);
+}
+
+.why-bubble::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: var(--why-arrow, 50%);
+  border: 8px solid transparent;
+  border-top-color: #c88a3c;
+  transform: translateX(-50%);
+}
+
+.why-bubble--below::after {
+  top: auto;
+  bottom: 100%;
+  border-top-color: transparent;
+  border-bottom-color: #c88a3c;
+}
+
+@keyframes why-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .why-bubble {
+    animation: none;
+  }
 }

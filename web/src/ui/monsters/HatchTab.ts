@@ -671,7 +671,6 @@ export class HatchTab implements MonstersTab {
       sendPreset: (slot) => this.sendPreset(slot),
       redraw: () => this.render(),
       adding: () => this.addingSpace,
-      inferno: () => (this.monsterRows.some((row) => row.magma) ? () => this.showInferno() : null),
     });
     // The main yard's level 3 runs its outposts: the switcher needs to know which have an HCC.
     if (this.outpostRows === null && this.context.binding.store.kind === "main" && (readHatchYard(this.context.binding.store.save, 0).hcc?.level ?? 0) >= 3) {
@@ -1929,13 +1928,6 @@ export class HatchTab implements MonstersTab {
     item.title = "Inferno monsters: hatched with Magma from your Inferno storage, at their Inferno Academy level";
     this.divider = item;
     return item;
-  }
-
-  /** Brings the Inferno monsters into sight (the bench's "Inferno" button). */
-  private showInferno(): void {
-    const divider = this.divider;
-    if (!divider?.isConnected) return;
-    divider.scrollIntoView({ block: "nearest", inline: "start", behavior: "smooth" });
   }
 
   /** A monster's tile, built the first time the grid shows it; `renderGrid` fills in the rest. */

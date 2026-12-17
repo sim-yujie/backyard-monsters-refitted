@@ -72,11 +72,6 @@ export interface HccBenchHost {
   redraw(): void;
   /** The housing the batch chosen on the Hatch tab would take, before Add; 0 with none. */
   adding(): number;
-  /**
-   * With Inferno monsters in the grid (the main yard's HCC, 13 Dec 2026), what
-   * the "Inferno" button does: bring them into sight. Null without any.
-   */
-  inferno?(): (() => void) | null;
 }
 
 /** A preset as the bench edits it: its stacks in order. */
@@ -564,14 +559,9 @@ export class HccBench {
     group.append(tab("monsters", "Monsters"), tab("presets", "Presets", ...scope));
     // While a preset is built, its head takes the switch's place.
     const parts: Node[] = [this.editing === null ? group : this.editHead];
-    // A jump to the Inferno monsters at the end of the grid, which a phone's strip
-    // would otherwise swipe past 18 monsters to reach (astra, 13 Dec 2026).
-    const jump = this.tab === "monsters" && this.editing === null ? (this.host.inferno?.() ?? null) : null;
-    if (jump) {
-      const inferno = btn("hcc-inferno", "Inferno monsters: show them", resourceIcon("r4", { realm: "inferno" }), el("span", "hcc-inferno__word", "Inferno"));
-      inferno.addEventListener("click", jump);
-      parts.push(inferno);
-    }
+    // No jump to the Inferno monsters here: a button beside the switch read
+    // as a third tab (owner, desk win-layout1: no fake tabs). They sit under
+    // their "Inferno" heading row inside the grid, which scrolls to them.
     // What the last Send did, seen from the Monsters tab: said in this row.
     if (this.sent && this.editing === null && this.tab === "monsters" && this.sent.list === this.listOf()) {
       const note = this.said(this.sent.report);

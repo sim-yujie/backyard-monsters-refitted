@@ -21,8 +21,9 @@
  * - inside a `.kit` window, the shared classes that already exist are mapped
  *   onto the same parts below (the building panel's blocks, plain and
  *   switched-off buttons, stepper keys, the status pill, Details, Recycle)
- *   plus the Hatch tab's own pieces. Only the Hatchery's window has `kit`
- *   for now (BuildingWindow.ts); the roll-out adds it to the others.
+ *   plus the Hatch tab's own pieces. The Hatchery's window and every
+ *   building card with no job (a tower, a resource building, the Town
+ *   Hall...) have `kit` (BuildingWindow.ts); the roll-out adds the rest.
  */
 
 :root {
@@ -205,8 +206,7 @@
 
 /* A heading sign: a dark rusty plate with the word painted on. */
 .kit-sign,
-.kit .hatch__divider,
-.kit .hcc-inferno {
+.kit .hatch__divider {
   border: 0 solid transparent;
   border-image: var(--kit-sign) var(--kit-sign-slice) fill / var(--kit-sign-width) stretch;
   background: none;
@@ -216,7 +216,8 @@
 .kit .hatch__divider {
   justify-self: start;
   width: max-content;
-  padding: 5px 18px 4px;
+  max-width: 100%;
+  padding: 6px 14px 5px;
 }
 
 /* The two-way switch: the chosen side a plate of orange tin, the other a
@@ -377,9 +378,34 @@
 }
 
 :root[data-skin] .panel.kit .building-recycle__open {
-  align-self: center;
   width: auto;
-  min-width: 60%;
+  min-width: 112px;
+  min-height: 44px;
+  padding-inline: 18px;
+}
+
+:root[data-skin] .panel.kit .building-recycle__open:disabled {
+  filter: grayscale(0.65) brightness(0.7);
+  opacity: 1;
+}
+
+/* The card's footer: a wooden board under the plates (the rack's wood),
+   Details on its left, the red Recycle on its right. */
+.kit .building-foot {
+  --kit-rack-width: 18px;
+
+  padding: 10px 14px;
+  border: 0 solid transparent;
+  border-image: var(--kit-rack) var(--kit-rack-slice) fill / var(--kit-rack-width) stretch;
+}
+
+/* The health bar's "F4": the small orange tin tag. */
+.kit .building-health__fortify {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 6px stretch;
+  background: none;
+  text-shadow: 0 1px 0 rgb(255 220 160 / 60%);
 }
 
 :root[data-skin] .panel.kit .building-recycle__open:hover:not(:disabled) {
