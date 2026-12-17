@@ -1,9 +1,9 @@
-import { COSTS } from "../../game-data/buildingCosts.js";
 import { footprintOf } from "../../game-data/buildingFootprints.js";
 import { CATAPULT_HIT_RADIUS, CATAPULT_TARGETS, FIGHT_RULES, RESOURCE_BUILDINGS } from "../../game-data/quests.js";
 import { BaseType } from "../../enums/Base.js";
 import { Tribes } from "../../enums/Tribes.js";
 import { TOWN_HALL_TYPE } from "../yardplanner/costs.js";
+import { isDefensive } from "./doable.js";
 import { addQuestEvents, questEvent, type QuestEvents } from "./state.js";
 
 /**
@@ -35,8 +35,7 @@ export const jobQuestEvents = (jobs: readonly QuestJobLike[]): QuestEvents => {
 export const housedQuestEvents = (housed: Readonly<Record<string, number>> | null | undefined): QuestEvents =>
   addQuestEvents(...Object.entries(housed ?? {}).map(([id, count]) => questEvent("hatch", id, Math.floor(Number(count) || 0))));
 
-/** Whether building type `t` is a defensive building (a tower) for the upgrade quest. */
-export const isDefensive = (t: number): boolean => COSTS[t]?.kind === "tower";
+export { isDefensive };
 
 /**
  * An upgrade started (`sign` 1) or cancelled (`sign` -1) on building type `t`:

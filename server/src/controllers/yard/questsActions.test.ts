@@ -5,6 +5,7 @@ import type z from "zod";
 import type { User } from "../../database/models/user.model.js";
 import { DAILY_ALWAYS, LOGIN_CARD_SHINY } from "../../game-data/quests.js";
 import { memoryCoinStore, useCoinStore } from "../../services/events/eventCoins.js";
+import { setQuestFactsReader, type QuestFacts } from "../../services/quests/facts.js";
 import { utcDay, utcWeek } from "../../services/quests/period.js";
 import { claimableCount, emptyQuests, questsJson, readQuests, type QuestEntry, type QuestRecord } from "../../services/quests/state.js";
 import { capOf } from "../../services/yard/credit.js";
@@ -114,6 +115,7 @@ beforeEach(() => {
 
 afterEach(() => {
   setSystemTime();
+  setQuestFactsReader(null);
 });
 
 describe("POST /bm/yard/quests/state", () => {
@@ -265,6 +267,61 @@ describe("POST /bm/yard/quests/swap", () => {
     expect(record().daily!.quests[0]).toMatchObject({ kind: DAILY_ALWAYS });
     expect(record().daily!.quests[0]!.variant).not.toBe(before.variant);
     expect(await call(actions.swap, { slot: 2 })).toMatchObject({ status: 409, body: { reason: "noSwapsLeft" } });
+  });
+});
+
+describe("only quests the player can still do today (owner, quest-feed1, 17 Dec 2026)", () => {
+  /** Stands in for the database facts (`services/quests/facts.ts`), counting the reads. */
+  const factsReader = (facts: QuestFacts) => {
+    const seen = { reads: 0, facts };
+    setQuestFactsReader(async () => {
+      seen.reads++;
+      return seen.facts;
+    });
+    return seen;
+  };
+
+  test("the day's first yard action reads the facts before it picks, once a day", async () => {
+    const seen = factsReader({ hasFriend: true, canGift: true, attackable: false });
+    expect((await call(yardUpgradeAction, { id: 1 })).status).toBe(200);
+    expect(seen.reads).toBe(1);
+    expect(record()).toMatchObject({ hasFriend: true, attackable: false });
+    const kinds = record().daily!.quests.map((one) => one.kind);
+    expect(kinds).not.toContain("attackPlayer");
+    expect(kinds).toHaveLength(5);
+
+    await call(actions.loginClaim);
+    expect(seen.reads).toBe(1);
+
+    // The next day: read again, and a yard now in reach brings the attack quest back.
+    seen.facts = { hasFriend: false, canGift: false, attackable: true };
+    at(MONDAY + DAY);
+    await call(actions.loginClaim);
+    expect(seen.reads).toBe(2);
+    expect(record()).toMatchObject({ hasFriend: false, attackable: true });
+    expect(record().daily!.quests.map((one) => one.kind)).toContain("attackPlayer");
+  });
+
+  test("the swap reads now whether a friend can take a gift and a player's yard is in reach", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const daily = ["destroyTribe", "mushroom", "upgradeDefence", "friendHelp"].map((kind, slot) =>
+      quest({ slot, kind, ...(kind === "destroyTribe" && { variant: "legionnaire" }) })
+    );
+    db.row!.dailyquests = questsJson({
+      ...emptyQuests(),
+      hasFriend: true,
+      daily: { period: utcDay(now), quests: daily, bonus: false, swaps: 0 },
+      weekly: { period: utcWeek(now), quests: [], bonus: false, swaps: 0 },
+    });
+    // Every friend gifted today, nobody in reach: only impossible kinds are left.
+    const seen = factsReader({ hasFriend: true, canGift: false, attackable: false });
+    expect(await call(actions.swap, { slot: 1 })).toMatchObject({ status: 409, body: { reason: "nothingToSwapTo" } });
+    expect(seen.reads).toBe(1);
+
+    seen.facts = { hasFriend: true, canGift: true, attackable: false };
+    const answer = await call(actions.swap, { slot: 1 });
+    expect(answer.status).toBe(200);
+    expect(record().daily!.quests[1]!.kind).toBe("friendGift");
   });
 });
 
