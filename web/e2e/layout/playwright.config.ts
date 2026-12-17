@@ -27,7 +27,8 @@ import { assertSafeSettings, settings } from "./settings";
  *   -- --project webkit, -- --project android-chromium); LAYOUT_SHOTS=all
  *   keeps a picture of every case, LAYOUT_IGNORE_KNOWN=1 also runs the cases
  *   in knownFailures.ts (to see a fix branch cure them), LAYOUT_FPS=0 draws the yard
- *   at the screen's rate (frameCap.ts: 5 frames a second by default). Results: e2e/layout/report/index.html
+ *   at the screen's rate (frameCap.ts: 5 frames a second by default), LAYOUT_ANTIALIAS=1
+ *   keeps its smoothed edges. Results: e2e/layout/report/index.html
  *   (npx playwright show-report e2e/layout/report).
  *
  * CI runs the same command in .github/workflows/ci.yml, split over four

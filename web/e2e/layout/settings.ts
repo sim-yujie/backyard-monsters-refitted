@@ -43,6 +43,8 @@ export const settings = {
   allShots: env("LAYOUT_SHOTS", "") === "all",
   /** How many frames a second the page's yard is drawn (frameCap.ts); 0 leaves it at the screen's rate. */
   fps: Number(env("LAYOUT_FPS", String(DEFAULT_LAYOUT_FPS))),
+  /** Keep the yard's antialiasing (frameCap.ts plainEdges): LAYOUT_ANTIALIAS=1. */
+  antialias: env("LAYOUT_ANTIALIAS", "") === "1",
 } as const;
 
 /** Stops a run that would touch the owner's database or ports. */

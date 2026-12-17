@@ -7,7 +7,7 @@ import {
 } from "@playwright/test";
 import { settings } from "./settings";
 import type { Profile } from "./profiles";
-import { capFrames } from "./frameCap";
+import { capFrames, plainEdges } from "./frameCap";
 import { SMOOTH_GUARD_KEY, YARD_QUIET, quietYard } from "./quietYard";
 
 /**
@@ -90,6 +90,7 @@ export const openGame = async (
   }, JSON.stringify(session));
   await context.addInitScript(quietYard, { keys: YARD_QUIET, smoothKey: SMOOTH_GUARD_KEY });
   await context.addInitScript(capFrames, settings.fps);
+  if (!settings.antialias) await context.addInitScript(plainEdges);
   await damageOwnYard(context);
   const page = await context.newPage();
   await page.goto("/");
