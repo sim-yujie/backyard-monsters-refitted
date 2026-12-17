@@ -96,7 +96,6 @@ export class BigView {
     }
     host.append(root);
     window.addEventListener("keydown", this.onKey, true);
-    requestAnimationFrame(() => root.classList.add("nb-big--in"));
     close.focus({ preventScroll: true });
   }
 

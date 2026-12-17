@@ -33,14 +33,25 @@ import { CHAT_WINDOWS, MAX_TABS, WINDOWS, type WindowCase } from "./windows";
 
 const TOLERANCE = 2;
 
-/** Lets a window finish opening: its finite animations end (glows that loop forever are ignored). */
+/**
+ * Lets a window finish opening: its finite animations end (glows that loop
+ * forever are ignored), its own and those of the boxes around it, as the
+ * Notice Board's fade sits on its wrapper (`.nb` around `.nb__board`): on a
+ * CI runner short of frames that fade was still at the start for all of the
+ * 8 s (run 50032595292, 17 Dec 2026: "the window (.nb__board) is not on the
+ * screen" at 768x1024, then found by its next check).
+ */
 export const animationsDone = async (page: Page, selector: string): Promise<void> => {
   await page
     .evaluate(async (panelSelector) => {
       const panel = [...document.querySelectorAll(`.overlay__layer ${panelSelector}`)].pop();
       if (!panel) return;
-      const running = panel
-        .getAnimations({ subtree: true })
+      const running = document
+        .getAnimations()
+        .filter((animation) => {
+          const target = (animation.effect as KeyframeEffect | null)?.target;
+          return Boolean(target && (target.contains(panel) || panel.contains(target)));
+        })
         .filter((animation) =>
           Number.isFinite(Number(animation.effect?.getComputedTiming().endTime ?? Infinity)),
         );

@@ -85,15 +85,18 @@
   z-index: 4;
   font-family: var(--font-display);
   color: var(--nb-ink);
-  opacity: 0;
-  transition: opacity 160ms ease;
+  /* Fades in by itself: no frame callback, so a page short of frames (a busy
+     yard, the layout check's capped frames) still shows the board at once. */
+  animation: nb-in 160ms ease;
   pointer-events: auto;
 }
 
-.nb--in { opacity: 1; }
+@keyframes nb-in {
+  from { opacity: 0; }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .nb { transition: none; }
+  .nb { animation: none; }
 }
 
 .nb__scrim {

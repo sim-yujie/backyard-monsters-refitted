@@ -120,7 +120,6 @@ export class NoticeBoard {
     this.watcher.observe(options.container, { childList: true });
     this.watcher.observe(board, { childList: true });
     this.watcher.observe(this.track, { childList: true });
-    requestAnimationFrame(() => root.classList.add("nb--in"));
     this.tabButtons.get(this.current)?.focus({ preventScroll: true });
   }
 
