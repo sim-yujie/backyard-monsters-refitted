@@ -9,7 +9,7 @@ import { BaseType } from "../../../enums/Base.js";
 import { MapRoomCell, MapRoomVersion } from "../../../enums/MapRoom.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { randomMoveRefusedErr } from "../../../errors/errors.js";
-import { yardUnderAttack } from "../../../services/base/yardUnderAttack.js";
+import { yardUnderAttack, yardsUnderAttack } from "../../../services/base/yardUnderAttack.js";
 import { isPlayerAttacking } from "../../../services/base/playerAttacking.js";
 import { voidInvitesFrom } from "../../../services/mail/inviteRules.js";
 import { findFreeCell } from "../../../services/maproom/v2/findFreeCell.js";
@@ -91,20 +91,20 @@ export const randomMove: KoaController = async (ctx) => {
         )
       : null;
 
-    // Locked after the main yard's, in the same order as `migrateBase.ts`.
+    // Locked after the main yard's, in the same order as `migrateBase.ts`. Only the columns the
+    // attack check and the delete read, as plain rows: a player can own 1,000 outposts.
     const outposts = await em.find(
       Save,
       { userid: currentUser.userid, type: BaseType.OUTPOST },
-      { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
+      {
+        fields: ["basesaveid", "baseid", "attackid", "attacks"],
+        lockMode: LockMode.PESSIMISTIC_WRITE,
+        disableIdentityMap: true,
+      }
     );
 
-    let outpostUnderAttack = false;
-    for (const outpost of outposts) {
-      if (await yardUnderAttack(outpost)) {
-        outpostUnderAttack = true;
-        break;
-      }
-    }
+    // Their attack sessions in one Redis round trip.
+    const outpostUnderAttack = (await yardsUnderAttack(outposts)).some(Boolean);
 
     const refusal = randomMoveRefusal({
       mapVersion: save.mapversion,
