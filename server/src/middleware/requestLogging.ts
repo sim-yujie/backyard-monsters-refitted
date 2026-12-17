@@ -1,4 +1,4 @@
-import { koaLogger, type KoaLogTapeOptions } from "@logtape/koa";
+import { koaLogger, type KoaContext, type KoaLogTapeOptions } from "@logtape/koa";
 import type { Context, Next } from "koa";
 import { devConfig } from "../config/GameConfig.js";
 import { logger } from "../utils/logger.js";
@@ -24,20 +24,41 @@ export const logMissingAssets = async (ctx: Context, next: Next) => {
 };
 
 
+/**
+ * One request's record: LogTape's "structured-common" properties (method,
+ * url, path, status, responseTime, contentLength, remoteAddr), plus `userid`
+ * when the request was signed in (`verifyUserAuth` sets `ctx.authUser`; the
+ * record is written after the response, so it is set by then).
+ */
+export const requestLogLine = (ctx: KoaContext, responseTime: number): Record<string, unknown> => {
+  const userid = (ctx as unknown as Partial<Pick<Context, "authUser">>).authUser?.userid;
+  return {
+    method: ctx.method,
+    url: ctx.url,
+    path: ctx.path,
+    status: ctx.status,
+    responseTime,
+    contentLength: ctx.response.length,
+    remoteAddr: ctx.ip !== "" ? ctx.ip : undefined,
+    ...(userid !== undefined && { userid }),
+  };
+};
+
 /** Options for the LogTape Koa request logger. */
 const requestLoggingOptions: KoaLogTapeOptions = {
   category: ["bymr", "http"],
   skip: (ctx) => ctx.url.startsWith("/assets") || ctx.path === "/connection",
   context: { include: ["requestId", "remoteAddr", "userAgent"] },
-  format: "structured-common",
+  format: requestLogLine,
 };
 
 /**
  * Structured request logging through LogTape.
  *
- * Writes one record per request once the response is sent, using the
- * "structured-common" format: method, url, path, status, responseTime,
- * contentLength and remoteAddr. It omits referrer (always the SWF's URL) and
+ * Writes one record per request once the response is sent, with the
+ * "structured-common" fields (method, url, path, status, responseTime,
+ * contentLength and remoteAddr) and the signed-in player's `userid`
+ * ({@link requestLogLine}). It omits referrer (always the SWF's URL) and
  * userAgent, which the request context below supplies instead. It logs under
  * ["bymr", "http"]: locally it inherits the application logger's sinks; in
  * production it goes to the JSON log file only, not the console
