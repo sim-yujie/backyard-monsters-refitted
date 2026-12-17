@@ -2,6 +2,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "@playwright/test";
 import { assertSafeSettings, settings } from "./settings";
+import { gpuChromiumArgs, gpuEnv, gpuPossible, type GpuCard } from "../support/gpuLaunch";
 
 /**
  * The layout check (owner, 15 Nov 2026): every window opened in Safari's
@@ -28,7 +29,9 @@ import { assertSafeSettings, settings } from "./settings";
  *   keeps a picture of every case, LAYOUT_IGNORE_KNOWN=1 also runs the cases
  *   in knownFailures.ts (to see a fix branch cure them), LAYOUT_FPS=0 draws the yard
  *   at the screen's rate (frameCap.ts: 5 frames a second by default), LAYOUT_ANTIALIAS=1
- *   keeps its smoothed edges. Results: e2e/layout/report/index.html
+ *   keeps its smoothed edges, LAYOUT_GPU=1 draws on the PC's graphics cards
+ *   (WSL only, see ../support/gpuLaunch.ts; BYMR_GPU=5070 or 3070 picks one,
+ *   else every third worker uses the 3070). Results: e2e/layout/report/index.html
  *   (npx playwright show-report e2e/layout/report).
  *
  * CI runs the same command in .github/workflows/ci.yml, split over four
@@ -43,6 +46,22 @@ const web = resolve(here, "../..");
 const server = resolve(web, "../server");
 const ci = Boolean(process.env["CI"]);
 const home = process.env["HOME"] ?? "";
+
+/**
+ * LAYOUT_GPU=1 on a developer PC (17 Dec 2026): the browsers draw WebGL on a
+ * graphics card through Mesa's d3d12 driver instead of on the processor (no
+ * card on CI, so CI never sets it). The config is read again in each worker,
+ * so each worker picks its own card: workers 0, 1 the 5070 Ti, 2 the 3070,
+ * and so on (the 5070 Ti has twice the memory). BYMR_GPU names one card.
+ */
+const gpuCard = ((): GpuCard | null => {
+  if (ci || process.env["LAYOUT_GPU"] !== "1" || !gpuPossible()) return null;
+  const asked = process.env["BYMR_GPU"];
+  if (asked === "5070" || asked === "3070") return asked;
+  return Number(process.env["TEST_WORKER_INDEX"] ?? 0) % 3 === 2 ? "3070" : "5070";
+})();
+const browserEnv = { ...process.env, PULSE_SERVER: "unix:/nonexistent/no-sound" };
+const gpuBrowserEnv = gpuCard ? { ...browserEnv, ...gpuEnv(gpuCard, browserEnv) } : browserEnv;
 
 export default defineConfig({
   testDir: here,
@@ -80,7 +99,7 @@ export default defineConfig({
     // on CI, and once in more (17 Dec 2026; frameCap.ts eases the drawing).
     actionTimeout: 20_000,
     // No sound from test browsers (owner, 15 Nov 2026): point WebKit at a sound server that does not exist.
-    launchOptions: { env: { ...process.env, PULSE_SERVER: "unix:/nonexistent/no-sound" } },
+    launchOptions: { env: gpuBrowserEnv },
   },
   projects: [
     { name: "webkit", use: { browserName: "webkit" }, testIgnore: /android\.spec\.ts$/ },
@@ -88,7 +107,13 @@ export default defineConfig({
     {
       name: "android-chromium",
       testMatch: /android\.spec\.ts$/,
-      use: { browserName: "chromium", launchOptions: { args: ["--mute-audio"] } },
+      use: {
+        browserName: "chromium",
+        launchOptions: {
+          args: ["--mute-audio", ...(gpuCard ? gpuChromiumArgs(gpuCard) : [])],
+          ...(gpuCard ? { env: gpuBrowserEnv } : {}),
+        },
+      },
     },
   ],
   webServer: [
