@@ -25,7 +25,9 @@ const ago = (days: number) => new Date(NOW - days * DAY);
 const A = 990001;
 const B = 990002;
 const CONFIG: RetentionConfig = {
-  logDays: 30,
+  logDays: 7,
+  warnLogDays: 30,
+  errorLogDays: 90,
   mailDays: 365,
   attackLogDays: 365,
   chatReportDays: 365,
