@@ -20,9 +20,10 @@ import { liquidGlass } from "./liquidGlass";
 /**
  * The painted posters that exist, by name (`public/noticeboard/poster-<name>-modern.webp`, plus
  * `poster-<name>-classic.webp` for those in {@link CLASSIC_POSTERS}).
- * neon painted `frostmaw`; Codex sol painted the rest (prompts and takes in `art-samples/nb-posters2`).
+ * neon painted `frostmaw`; Codex sol painted the rest (prompts and takes in `art-samples/nb-posters2`;
+ * `christmas`, Octo-ooze trimming the tree, in `art-samples/nb-comingup`, owner's pick 17 Dec 2026).
  */
-export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "frostmaw", "krallen", "monster-madness", "rookie", "weekend"]);
+export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "christmas", "frostmaw", "krallen", "monster-madness", "rookie", "weekend"]);
 
 /**
  * The painted posters with a picture of their own for the Classic look. The rest show their Modern
@@ -36,6 +37,7 @@ export const paintedName = (event: Pick<EventView, "id" | "kind">): string | nul
   if (event.kind === "monster-madness") return "monster-madness";
   if (event.kind === "frostmaw") return "frostmaw";
   if (event.kind === "krallen") return "krallen";
+  if (event.kind === "christmas") return "christmas";
   return null;
 };
 

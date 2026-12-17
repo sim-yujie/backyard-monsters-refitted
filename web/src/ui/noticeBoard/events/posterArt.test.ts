@@ -80,12 +80,12 @@ describe("painted posters (16 Dec 2026: the owner's picks, the Modern painting i
   });
 
   it("the Codex posters show their Modern painting in both looks", () => {
-    for (const name of ["krallen", "monster-madness", "weekend", "rookie"]) {
+    for (const name of ["christmas", "krallen", "monster-madness", "weekend", "rookie"]) {
       expect(paintedArt(name, false)).toMatch(new RegExp(`noticeboard/poster-${name}-modern\\.webp$`));
       expect(paintedArt(name, true)).toMatch(new RegExp(`noticeboard/poster-${name}-modern\\.webp$`));
     }
     expect(paintedArt("frostmaw", true)).toMatch(/noticeboard\/poster-frostmaw-classic\.webp$/);
-    expect(paintedArt("christmas", false)).toBeNull();
+    expect(paintedArt("halloween", false)).toBeNull();
     expect(paintedArt(null, true)).toBeNull();
   });
 });
