@@ -1,6 +1,7 @@
 import { incomeProjectionStandIn } from "../../../testing/incomeProjection.js";
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import type { Context } from "koa";
+import { LockMode } from "@mikro-orm/core";
 
 /**
  * `POST /worldmapv2/randommove` (issue #366): the main yard moves to a random
@@ -55,7 +56,10 @@ const table = (entity: { name: string }): Row[] => {
 const em = {
   ...incomeProjectionStandIn(async (entity, where) => table(entity as { name: string }).filter((row) => matches(row, where))),
   findOne: async (entity: { name: string }, where: Row) => table(entity).find((row) => matches(row, where)) ?? null,
-  find: async (entity: { name: string }, where: Row) => table(entity).filter((row) => matches(row, where)),
+  find: async (entity: { name: string }, where: Row, options?: Row) => {
+    if (entity.name === "Save" && options?.lockMode !== undefined) saveFinds.push(options);
+    return table(entity).filter((row) => matches(row, where));
+  },
   nativeDelete: async (entity: { name: string }, where: Row) => {
     const rows = table(entity);
     const doomed = rows.filter((row) => matches(row, where));
@@ -89,6 +93,8 @@ mock.module("../../../server.js", () => ({
 
 /** Each MGET of attack sessions: how many yards it asked about. */
 const sessionReads: number[] = [];
+/** The options of each locking `em.find(Save, ...)`. */
+const saveFinds: Row[] = [];
 mock.module("../../../services/base/attackSessionStore.js", () => ({
   startAttackSession: async () => {},
   readAttackSession: async (basesaveid: number) => {
@@ -289,6 +295,21 @@ describe("randomMove", () => {
     sessions.set(902, THEM);
     expect((await run()).reason).toBe("outpostUnderAttack");
     untouched();
+  });
+
+  test("the outposts are locked as plain rows of the columns it reads, their sessions asked in one MGET", async () => {
+    saveFinds.length = 0;
+    sessionReads.length = 0;
+    expect((await run()).ok).toBe(true);
+    expect(saveFinds).toEqual([
+      {
+        fields: ["basesaveid", "baseid", "attackid", "attacks"],
+        lockMode: LockMode.PESSIMISTIC_WRITE,
+        disableIdentityMap: true,
+      },
+    ]);
+    // Both of the player's outposts in one round trip.
+    expect(sessionReads).toEqual([2]);
   });
 
   test("an attack on someone else's outpost does not stop it", async () => {
