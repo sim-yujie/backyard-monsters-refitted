@@ -184,6 +184,24 @@ describe("BuildingWindow: one window, the job first and Upgrade second", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("wears the painted parts kit only on the Hatchery's window, the test window (owner, 17 Dec 2026)", () => {
+    const hatchery = building(587, MonsterBuilding.HATCHERY, "Hatchery", 3);
+    const locker = building(81, MonsterBuilding.LOCKER, "Monster Locker", 4);
+    const goo = building(12, 3, "Goo Factory", 2);
+    const { window, element } = setup([hatchery, locker, goo]);
+    window.open(hatchery, fakeJob(MonstersTabId.HATCH, "Hatch").definition);
+    expect(element.classList.contains("kit")).toBe(true);
+    // Its Upgrade tab is the same window: still the kit.
+    window.show("upgrade");
+    expect(element.classList.contains("kit")).toBe(true);
+    window.close(true);
+    window.open(locker, fakeJob(MonstersTabId.UNLOCK, "Unlock").definition);
+    expect(element.classList.contains("kit")).toBe(false);
+    window.close(true);
+    window.open(goo, null);
+    expect(element.classList.contains("kit")).toBe(false);
+  });
+
   it("brings the tabs back for a monster building after a plain one, and drops them again", () => {
     const goo = building(12, 3, "Goo Factory", 2);
     const locker = building(81, MonsterBuilding.LOCKER, "Monster Locker", 4);

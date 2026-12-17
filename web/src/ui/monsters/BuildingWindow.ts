@@ -203,6 +203,9 @@ export class BuildingWindow {
     this.plain = job === null;
     this.strip.hidden = this.plain;
     this.element.toggleAttribute("data-plain", this.plain);
+    // The painted parts kit (kit.css, owner 17 Dec 2026): the Hatchery's
+    // window is the test window, so only the Hatch job's window wears it.
+    this.element.classList.toggle("kit", job?.id === MonstersTabId.HATCH);
     if (job) {
       if (this.job?.id !== job.id || wasPlain) this.hideVisible();
       this.job = job;
