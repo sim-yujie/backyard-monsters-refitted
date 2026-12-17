@@ -1,4 +1,11 @@
-import { costOf, fortifyStepsOf, OUTPOST_CORE_TYPE, type CostStep } from "../../../game-data/buildingCosts.js";
+import {
+  costOf,
+  fortifyStepsOf,
+  OUTPOST_CORE_TYPE,
+  OUTPOST_COSTS,
+  OUTPOST_TRAITS,
+  type CostStep,
+} from "../../../game-data/buildingCosts.js";
 import type { BuildingData, BuildingDataMap } from "../../../types/BuildingData.js";
 
 /**
@@ -6,8 +13,14 @@ import type { BuildingData, BuildingDataMap } from "../../../types/BuildingData.
  * race"). The empire board ranks a player by their main yard's empire points
  * plus these points for every outpost they hold when the board is built
  * (`services/leaderboard/empireBoard.ts`), so bigger outposts, and more of
- * them, climb the board. Nothing here is stored: a lost or abandoned outpost
- * stops counting at the next build, and its new owner gains what stands on it.
+ * them, climb the board. A lost or abandoned outpost stops counting at the
+ * next build, and its new owner gains what stands on it.
+ *
+ * Stored (patch 11.10): each outpost row keeps its {@link outpostPoints} in
+ * `save.outpostpoints`, worked out by the `Save` hook whenever its
+ * `buildingdata` is written, so the board, the profile and the daily scan add
+ * up whole numbers in SQL instead of reading every layout
+ * (`outpostPointsStore.ts`). The rules themselves are only here.
  *
  * Not Flash's outpost value (`outpostValue.ts`, which prices a takeover from
  * the one cost step that reached each building's level): these points add
@@ -170,4 +183,60 @@ export const tallyOutposts = (
     byUser.set(userid, tally);
   }
   return byUser;
+};
+
+/**
+ * Bump when the rules above change in a way {@link OUTPOST_POINTS_RULES} would
+ * not see (anything other than the outpost cost and fortify tables): every
+ * stored `save.outpostpoints` is then worked out again at the next read.
+ */
+const RULES_REVISION = 1;
+
+/** 32-bit FNV-1a of `text`, as a signed integer (a Postgres `integer`). */
+const fnv1a = (text: string): number => {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash | 0;
+};
+
+/**
+ * A fingerprint of the rules a stored `save.outpostpoints` was worked out
+ * under: {@link RULES_REVISION}, the divisor, the left-out kinds and types and
+ * every outpost cost and fortify step. Stored beside the points
+ * (`save.outpostpointsrules`); a row whose fingerprint differs from this one,
+ * say after a release changes an outpost cost, counts as not worked out, so
+ * stored points can never lag behind the rules.
+ */
+export const OUTPOST_POINTS_RULES: number = fnv1a(
+  JSON.stringify([
+    RULES_REVISION,
+    OUTPOST_POINTS_DIVISOR,
+    [...NOT_COUNTED].sort(),
+    [...NEVER_LOADED].sort(),
+    LEGACY_STONE_BLOCK,
+    BLOCK,
+    OUTPOST_CORE_TYPE,
+    Object.keys(OUTPOST_COSTS)
+      .map(Number)
+      .sort((a, b) => a - b)
+      .map((type) => [type, OUTPOST_COSTS[type]!.kind, OUTPOST_COSTS[type]!.costs, OUTPOST_TRAITS[type]?.fortify ?? []]),
+  ]),
+);
+
+/**
+ * {@link outpostPoints} of a `buildingdata` as it is stored: an object, or
+ * (on a few old rows) the same object encoded once more as a JSON string,
+ * which {@link tallyOutposts} also reads. What `save.outpostpoints` holds.
+ * A string that is not JSON is 0.
+ */
+export const storedOutpostPoints = (buildingdata: BuildingDataMap | string | null | undefined): number => {
+  if (typeof buildingdata !== "string") return outpostPoints(buildingdata);
+  try {
+    return outpostPoints(JSON.parse(buildingdata) as BuildingDataMap);
+  } catch {
+    return 0;
+  }
 };
