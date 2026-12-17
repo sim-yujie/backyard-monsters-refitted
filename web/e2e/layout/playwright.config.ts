@@ -26,7 +26,8 @@ import { assertSafeSettings, settings } from "./settings";
  *   Narrow it with LAYOUT_PROFILES=ipad-side-bars,phone-side (or one engine:
  *   -- --project webkit, -- --project android-chromium); LAYOUT_SHOTS=all
  *   keeps a picture of every case, LAYOUT_IGNORE_KNOWN=1 also runs the cases
- *   in knownFailures.ts (to see a fix branch cure them). Results: e2e/layout/report/index.html
+ *   in knownFailures.ts (to see a fix branch cure them), LAYOUT_FPS=0 draws the yard
+ *   at the screen's rate (frameCap.ts: 5 frames a second by default). Results: e2e/layout/report/index.html
  *   (npx playwright show-report e2e/layout/report).
  *
  * CI runs the same command in .github/workflows/ci.yml, split over four
@@ -73,7 +74,10 @@ export default defineConfig({
   ],
   use: {
     browserName: "webkit",
-    actionTimeout: 10_000,
+    // As long as a dock press may wait (game.ts BUSY_PAGE_TIMEOUT): a page busy
+    // drawing the yard without a graphics card answered a plain click in 5-10 s
+    // on CI, and once in more (17 Dec 2026; frameCap.ts eases the drawing).
+    actionTimeout: 20_000,
     // No sound from test browsers (owner, 15 Nov 2026): point WebKit at a sound server that does not exist.
     launchOptions: { env: { ...process.env, PULSE_SERVER: "unix:/nonexistent/no-sound" } },
   },

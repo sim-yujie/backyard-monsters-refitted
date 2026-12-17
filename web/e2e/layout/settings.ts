@@ -6,6 +6,8 @@
  * the shared `bym` database: it registers an account and plays in it.
  */
 
+import { DEFAULT_LAYOUT_FPS } from "./frameCap";
+
 const env = (name: string, fallback: string): string => {
   const value = process.env[name];
   return value === undefined || value === "" ? fallback : value;
@@ -39,6 +41,8 @@ export const settings = {
   ignoreKnown: env("LAYOUT_IGNORE_KNOWN", "") === "1",
   /** Save a picture of every case, not only failed ones. */
   allShots: env("LAYOUT_SHOTS", "") === "all",
+  /** How many frames a second the page's yard is drawn (frameCap.ts); 0 leaves it at the screen's rate. */
+  fps: Number(env("LAYOUT_FPS", String(DEFAULT_LAYOUT_FPS))),
 } as const;
 
 /** Stops a run that would touch the owner's database or ports. */
