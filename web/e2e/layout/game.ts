@@ -7,6 +7,7 @@ import {
 } from "@playwright/test";
 import { settings } from "./settings";
 import type { Profile } from "./profiles";
+import { capFrames, plainEdges } from "./frameCap";
 import { SMOOTH_GUARD_KEY, YARD_QUIET, quietYard } from "./quietYard";
 
 /**
@@ -88,6 +89,8 @@ export const openGame = async (
     }
   }, JSON.stringify(session));
   await context.addInitScript(quietYard, { keys: YARD_QUIET, smoothKey: SMOOTH_GUARD_KEY });
+  await context.addInitScript(capFrames, settings.fps);
+  if (!settings.antialias) await context.addInitScript(plainEdges);
   await damageOwnYard(context);
   const page = await context.newPage();
   await page.goto("/");
@@ -172,11 +175,11 @@ export const waitForYard = async (page: Page): Promise<void> => {
  * the page was busy (layout check, 15 Nov). Waits until Build would take a
  * press and the page answers quickly twice in a row.
  */
-const untilResponsive = async (page: Page): Promise<void> => {
+const untilResponsive = async (page: Page, timeout = settings.bootTimeout): Promise<void> => {
   await page
     .locator('.yard-dock__button[data-dock="build"]:not([disabled])')
     .first()
-    .click({ trial: true, timeout: settings.bootTimeout });
+    .click({ trial: true, timeout });
   const end = Date.now() + 15_000;
   let quick = 0;
   while (quick < 2 && Date.now() < end) {
