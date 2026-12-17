@@ -265,11 +265,22 @@ export const openWaveIntro = async (page: Page): Promise<boolean> => {
       /* no storage: no pop-up either */
     }
   });
+  // The own yard's load answer says whether a wave event is on (`wave`, null
+  // with none): with none, no pop-up can come, so the 10 s wait is skipped
+  // (16 Dec 2026: 10 s on every screen of every run). An answer without it
+  // (an older server) leaves the yard to ask, and the wait stays.
+  const loaded = page
+    .waitForResponse((response) => /\/base\/load$/.test(new URL(response.url()).pathname), {
+      timeout: settings.bootTimeout,
+    })
+    .then(async (response) => ((await response.json()) as { wave?: unknown }).wave)
+    .catch(() => undefined);
   await page.reload();
   await page
     .locator('.yard-dock__button[data-dock="build"]:not([disabled])')
     .first()
     .waitFor({ state: "visible", timeout: settings.bootTimeout });
+  if ((await loaded) === null) return false;
   return page
     .locator(".overlay__layer .wave-intro")
     .first()

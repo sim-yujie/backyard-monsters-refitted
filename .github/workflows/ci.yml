@@ -20,12 +20,21 @@ on:
     branches: [revamp, main]
   pull_request:
     branches: [revamp, main]
+  # Every night on revamp (the default branch), with the whole layout check
+  # whatever changed (owner, 17 Dec 2026): the safety net for the pushes
+  # whose layout shards were skipped. 03:23 in Singapore; GitHub may start it
+  # some minutes late.
+  schedule:
+    - cron: "23 19 * * *"
+  # A full run by hand, the layout check included: gh workflow run ci.yml --ref revamp
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# The night's run and a push to revamp do not cancel each other.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -151,9 +160,86 @@ jobs:
   # server (QUIET_LOGIN, DEV_SANDBOX) and a built web page against a database
   # built as the server job builds it; every run uploads the report, with a
   # picture of each broken window. Rules: .claude/skills/layout-rules.
-  layout:
+  #
+  # Split over four runners at once (owner, 17 Dec 2026): on one runner the
+  # 12 screens took 27-40 minutes and ran out of time on a slow one (an AMD
+  # EPYC 7763 is ~1.5x slower than an Intel Xeon 6975P-C). Each shard runs
+  # three screens on two workers, grouped by their minutes on one runner with
+  # two workers (run 49877327178): the longest screen alone on one worker, two
+  # shorter ones after each other on the other, ~8-10 minutes a shard. The
+  # screens are picked with LAYOUT_PROFILES (not Playwright's --shard, which
+  # splits by count and would put the two desktops together). Shard 2 also
+  # runs the Android Chrome yard-card file (seconds). The `layout` job after
+  # them passes only when every shard passed: the one name to rely on.
+  #
+  # The shards run only when the push or pull request changes web/, this
+  # file or the server's packages (the `changes` job; owner, 17 Dec 2026);
+  # the night's run and a run by hand always run them. Not workflow-level
+  # `paths:`: that would leave no `layout` result at all.
+  changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 5
+    outputs:
+      web: ${{ steps.diff.outputs.web }}
+    steps:
+      - name: Does this change touch the game page?
+        id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          web=true
+          if [ "$EVENT" = push ] || [ "$EVENT" = pull_request ]; then
+            # A new branch has no "before": run everything.
+            if [ -n "$BASE" ] && [ "${BASE//0/}" != "" ]; then
+              # Files changed since the merge base. GitHub lists at most 300;
+              # with 300, or when the API fails, run everything.
+              if files=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE...$HEAD" --jq '.files[].filename'); then
+                count=$(printf '%s' "$files" | grep -c . || true)
+                echo "$count files changed since ${BASE:0:9}"
+                if [ "$count" -lt 300 ] && ! printf '%s\n' "$files" | grep -qE '^(web/|\.github/workflows/ci\.yml$|server/package\.json$|server/bun\.lock$)'; then
+                  web=false
+                fi
+              else
+                echo "could not list the changed files: running the layout check"
+              fi
+            fi
+          fi
+          echo "layout check needed: $web ($EVENT)"
+          echo "web=$web" >> "$GITHUB_OUTPUT"
+
+  layout-shard:
+    name: layout shard ${{ matrix.shard }} (${{ matrix.profiles }})
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    # A shard takes 11-18 minutes. The check itself stops at 25 minutes
+    # (LAYOUT_GLOBAL_TIMEOUT_MIN, over twice a fast runner's ~10), so the
+    # report still uploads; the rest covers setup, which once took 13 minutes
+    # (a slow Ubuntu mirror for the browsers' packages, 17 Dec 2026).
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            profiles: desktop-large,odd-980,ipad-side-short
+            projects: --project webkit
+            browsers: webkit
+          - shard: 2
+            profiles: desktop,ipad-split,phone-upright
+            projects: ""
+            browsers: webkit chromium
+          - shard: 3
+            profiles: ipad-upright,ipad-side-bars,phone-upright-bars
+            projects: --project webkit
+            browsers: webkit
+          - shard: 4
+            profiles: ipad-small-upright,ipad-pro-side,phone-side
+            projects: --project webkit
+            browsers: webkit
     services:
       postgres:
         image: postgres:18.1
@@ -187,6 +273,11 @@ jobs:
       LAYOUT_REDIS_URL: redis://localhost:6379/1
       # The game server's log in the job's output, for a sign-in or boot failure.
       LAYOUT_SERVER_LOG: "1"
+      LAYOUT_PROFILES: ${{ matrix.profiles }}
+      # Two workers (and their friend: three sign-ups, inside the server's
+      # three a minute) on the runner's 4 processors; three slowed each screen.
+      LAYOUT_WORKERS: "2"
+      LAYOUT_GLOBAL_TIMEOUT_MIN: "25"
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -208,23 +299,65 @@ jobs:
         run: |
           bun --bun x mikro-orm schema:create -r
           bun --bun x mikro-orm migration:up
-      # Chromium only for android.spec.ts: the yard card's buttons under Android Chrome's taps.
-      - name: Install WebKit and Chromium
+      # Chromium only for android.spec.ts (shard 2): the yard card's buttons under Android Chrome's taps.
+      - name: Install the test browsers (${{ matrix.browsers }})
         working-directory: web
-        run: npx playwright install --with-deps webkit chromium
+        run: npx playwright install --with-deps ${{ matrix.browsers }}
+      # The same check takes 1.5x longer on some runners than on others (16 Dec 2026):
+      # the processor in the log tells a slow runner from a slow change.
+      - name: Runner processor
+        run: |
+          echo "$(nproc) processors, $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
       - name: Layout check (WebKit, and Chromium for the yard card)
         working-directory: web
-        run: npm run test:layout
+        run: npm run test:layout -- ${{ matrix.projects }}
       - name: Upload the layout report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: layout-report
+          name: layout-report-${{ matrix.shard }}
           path: |
             web/e2e/layout/report
             web/e2e/layout/results
           retention-days: 14
           if-no-files-found: ignore
+
+  # The whole layout check passed: every shard above succeeded, or the
+  # change does not touch the game page and they were skipped. Release and
+  # merge checks can keep reading the one job named `layout`.
+  layout:
+    needs: [changes, layout-shard]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github/workflows/ci.yml
+            web/e2e/layout/profiles.ts
+          sparse-checkout-cone-mode: false
+      # A screen added to profiles.ts but to no shard would never be checked.
+      - name: Every screen is in a shard
+        run: |
+          want=$(grep -oP '^\s*profile\("\K[^"]+' web/e2e/layout/profiles.ts | sort)
+          have=$(grep -oP '^\s*profiles: \K\S+' .github/workflows/ci.yml | tr ',' '\n' | sort)
+          echo "screens: $(echo $want)"
+          diff <(echo "$want") <(echo "$have")
+      - name: Every layout shard passed
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          NEEDED: ${{ needs.changes.outputs.web }}
+          SHARDS: ${{ needs.layout-shard.result }}
+        run: |
+          echo "changes job: $CHANGES, layout check needed: $NEEDED, layout shards: $SHARDS"
+          test "$CHANGES" = success
+          if [ "$NEEDED" = true ]; then
+            test "$SHARDS" = success
+          else
+            echo "No change to the game page: the layout check was skipped."
+            test "$SHARDS" = skipped
+          fi
 
   # The tutorial walk (web/e2e/tutorial, owner 14 Dec 2026: the tutorial must
   # work after every patch and release, and cannot be skipped). A brand-new

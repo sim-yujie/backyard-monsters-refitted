@@ -29,7 +29,9 @@ import { assertSafeSettings, settings } from "./settings";
  *   in knownFailures.ts (to see a fix branch cure them). Results: e2e/layout/report/index.html
  *   (npx playwright show-report e2e/layout/report).
  *
- * CI runs the same command in the `layout` job of .github/workflows/ci.yml.
+ * CI runs the same command in .github/workflows/ci.yml, split over four
+ * `layout-shard` jobs at once (LAYOUT_PROFILES picks each one's screens,
+ * LAYOUT_WORKERS=2); the `layout` job passes when all of them did.
  */
 
 assertSafeSettings();
@@ -48,16 +50,22 @@ export default defineConfig({
   // A window test clicks through up to eight tabs, each polled until settled.
   timeout: 150_000,
   expect: { timeout: 10_000 },
-  // Each spec file is one group of screens sharing a signed-in page per
-  // screen; files spread over the workers, one account per worker.
-  fullyParallel: false,
-  workers: Number(process.env["LAYOUT_WORKERS"] ?? (ci ? 2 : 1)),
+  // One test per screen, each booting its own signed-in page; the screens
+  // spread over the workers one by one (not a spec file's group at a time),
+  // one account per worker. CI: three workers on the runner's 4 processors
+  // (16 Dec 2026: with two, the 12 screens' 60+ minutes of work came to
+  // 34-37 minutes on a slow runner and once ran past the 40-minute limit).
+  // Since 17 Dec CI splits the screens over four runners with two workers
+  // each (LAYOUT_WORKERS), as three workers slowed every screen.
+  fullyParallel: true,
+  workers: Number(process.env["LAYOUT_WORKERS"] ?? (ci ? 3 : 1)),
   // No retries: a retry reboots a whole screen (minutes), and a layout fault
   // that only shows sometimes should be seen, not hidden.
   retries: 0,
   // Under the CI job's 60 minutes, so the report is still written and uploaded.
   // (Every step in the new HUD and its own step, beta 12: 50 of the job's 60 minutes.)
-  globalTimeout: 50 * 60_000,
+  // CI's shards set a shorter one under their own job limit (LAYOUT_GLOBAL_TIMEOUT_MIN).
+  globalTimeout: Number(process.env["LAYOUT_GLOBAL_TIMEOUT_MIN"] ?? 50) * 60_000,
   reporter: [
     ["list"],
     ["html", { outputFolder: resolve(here, "report"), open: "never" }],
