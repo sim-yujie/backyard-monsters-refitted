@@ -155,6 +155,8 @@ export class Message {
   @FrontendKey
   allianceinviteid: number | null = null;
 
+  // The privacy retention sweep deletes old mail in created_at order (migration 20270104).
+  @Index()
   @Property({ type: Date, onCreate: () => new Date() })
   createdAt: Opt<Date> = new Date();
 

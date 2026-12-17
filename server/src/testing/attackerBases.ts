@@ -10,3 +10,11 @@ export const attackerBasesLike = (logs: readonly Row[], cells: readonly Row[], [
   const attackers = new Set(logs.filter((log) => log.defender_userid === userid).map((log) => log.attacker_userid));
   return cells.filter((cell) => cell.world === worldid && attackers.has(cell.uid)).map(({ x, y }) => ({ x, y }));
 };
+
+/**
+ * `attackersAmong`'s query (`services/maproom/v2/attackers.ts`) as Postgres
+ * answers it: of the asked players, those who have attacked `userid`, once each.
+ */
+export const attackersAmongLike = (logs: readonly Row[], [userid, ...others]: readonly unknown[]): Row[] => [
+  ...new Set(logs.filter((log) => log.defender_userid === userid && others.includes(log.attacker_userid)).map((log) => log.attacker_userid)),
+].map((attacker_userid) => ({ attacker_userid }));
