@@ -7,6 +7,7 @@ import { Save } from "../../../database/models/save.model.js";
 import { User } from "../../../database/models/user.model.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { matchesWhere } from "../../../testing/matchesWhere.js";
+import { attackerBasesLike } from "../../../testing/attackerBases.js";
 import { memoryRedis } from "../../../testing/memoryRedis.js";
 import { MAP_HEIGHT, MAP_WIDTH, withExtraReach, type HexShape } from "../../../game-rules/maproom/range.js";
 import { isVisible, type RevealedCell, type SightSource } from "../../../game-rules/maproom/sight.js";
@@ -33,7 +34,11 @@ const em = {
   find: async (entity: unknown, where: Row) => (tables.get(entity) ?? []).filter((row) => matchesWhere(row, where)),
   findOne: async (entity: unknown, where: Row) => (tables.get(entity) ?? []).find((row) => matchesWhere(row, where)) ?? null,
   populate: async () => {},
-  execute: async () => bonusRows,
+  // The attackers' bases (`ATTACKER_BASES_SQL`), else the alliance bonuses' query.
+  execute: async (sql: string, params: unknown[] = []) =>
+    sql.includes("FROM bym.world_map_cell")
+      ? attackerBasesLike(tables.get(AttackLogs) ?? [], tables.get(WorldMapCell) ?? [], params)
+      : bonusRows,
 };
 mock.module("../../../server.js", () => ({ postgres: { em }, redis }));
 
