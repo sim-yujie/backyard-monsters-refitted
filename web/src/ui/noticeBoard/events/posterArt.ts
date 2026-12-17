@@ -94,10 +94,8 @@ export const paintedBand = (art: string, className = "nb-ev__banner"): HTMLEleme
   return box;
 };
 
-/** The template band: the event's picture (or the events calendar) between two of the game's monsters. */
-export const templateArt = (event: Pick<EventView, "id" | "kind">, className = "nb-ev__banner"): HTMLElement => {
-  const band = el("div", `${className} nb-ev__band nb-ev__band--template nb-ev__band--${event.kind}`);
-  const [left, right] = KIND_MONSTERS[event.kind] ?? DEFAULT_MONSTERS;
+/** The template's middle: the boss, the event's own picture or the events calendar. */
+const templateMiddle = (event: Pick<EventView, "id" | "kind">): HTMLElement => {
   const middle = el("span", "nb-ev__band-middle");
   const picture = KIND_PICTURES[event.kind];
   if (event.id.startsWith("brukwar-") || event.id.startsWith("carnage-")) middle.append(posterPicture(brukkargPicture(), "nb-ev__band-boss"));
@@ -109,11 +107,32 @@ export const templateArt = (event: Pick<EventView, "id" | "kind">, className = "
     icon.sizes = "72px";
     middle.append(icon);
   }
+  return middle;
+};
+
+/** The template band: the event's picture (or the events calendar) between two of the game's monsters. */
+export const templateArt = (event: Pick<EventView, "id" | "kind">, className = "nb-ev__banner"): HTMLElement => {
+  const band = el("div", `${className} nb-ev__band nb-ev__band--template nb-ev__band--${event.kind}`);
+  const [left, right] = KIND_MONSTERS[event.kind] ?? DEFAULT_MONSTERS;
   band.append(
     posterPicture(monsterPortrait(left, "icon"), "nb-ev__band-monster nb-ev__band-monster--l"),
-    middle,
+    templateMiddle(event),
     posterPicture(monsterPortrait(right, "icon"), "nb-ev__band-monster nb-ev__band-monster--r"),
   );
+  return band;
+};
+
+/**
+ * A small square picture of an event for a list row (Coming up's later
+ * events): the middle of its painted poster, else its template's middle
+ * picture on the event's colours. Never a wide banner squeezed into a square
+ * (owner, 17 Dec 2026).
+ */
+export const eventThumb = (event: Pick<EventView, "id" | "kind">, classic: boolean, className = "nb-soon__art"): HTMLElement => {
+  const painted = paintedPoster(event, classic);
+  if (painted) return paintedBand(painted, `${className} nb-ev__band--thumb`);
+  const band = el("div", `${className} nb-ev__band nb-ev__band--template nb-ev__band--thumb nb-ev__band--${event.kind}`);
+  band.append(templateMiddle(event));
   return band;
 };
 

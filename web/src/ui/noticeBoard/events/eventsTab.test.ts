@@ -287,6 +287,23 @@ describe("the Events tab's posters", () => {
     const body = byId(eventPosters(ctx, sourceOf(view)), "coming-up").build(ctx);
     expect(body.querySelector(".nb-soon__title")?.textContent).toBe("Monster Madness");
     expect(body.querySelector(".nb-soon__name")?.textContent).toBe("Builders' Weekend");
+    // Every row's picture is a square thumb, never the event's wide banner.
+    expect(body.querySelector(".nb-soon__row > .nb-soon__art")?.classList.contains("nb-ev__band--thumb")).toBe(true);
+  });
+
+  it("shows the next weekend's painting on Coming up, the amount on it and SOON in its corner", () => {
+    const next = { ...weekendRun, id: "plunder" as const, title: "Tribe Plunder", key: "2030-01-12", startsAt: NOW + DAY, endsAt: NOW + 3 * DAY };
+    const ctx = ctxOf();
+    const view = listView({ events: [upcoming], weekend: { on: null, next } as never });
+    const body = byId(eventPosters(ctx, sourceOf(view)), "coming-up").build(ctx);
+    expect(body.querySelector(".nb-soon__title")?.textContent).toBe("Tribe Plunder");
+    const art = body.querySelector(".nb-soon__pic > .nb-soon__art");
+    expect(art?.classList.contains("nb-ev__band--painted")).toBe(true);
+    expect(art?.classList.contains("nb-weekend--plunder")).toBe(true);
+    expect(art?.querySelector("img")?.getAttribute("src")).toMatch(/poster-weekend-modern\.webp$/);
+    expect(art?.querySelector(".nb-weekend__pct")?.textContent).toBe("+30%");
+    expect(body.querySelector(".nb-soon__pic > .nb-soon__stamp")?.textContent).toBe("Soon");
+    expect(body.querySelector(".nb-soon__row .nb-soon__name")?.textContent).toBe("Monster Madness");
   });
 
   it("claims the Rookie Pass's speed-up from its poster, first among the passes", () => {

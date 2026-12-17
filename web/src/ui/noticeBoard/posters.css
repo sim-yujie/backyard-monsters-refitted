@@ -289,6 +289,9 @@
 .nb-soon__lead { display: flex; align-items: center; gap: 12px; }
 .nb-soon__pic { position: relative; flex: 1 1 55%; min-width: 0; }
 .nb-soon__pic > .nb-soon__art { height: 110px; margin: 0; filter: saturate(0.6) brightness(0.9); }
+/* A painting shows bright and taller, its face (painted above 40% of its height) in the crop. */
+.nb-soon__pic > .nb-ev__band--painted { height: 150px; filter: none; }
+.nb-soon__pic > .nb-ev__band--painted .nb-ev__band-img { object-position: 50% 36%; }
 
 .nb-soon__art--icon {
   position: relative;
@@ -303,16 +306,17 @@
 
 .nb-soon__stamp {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  padding: 4px 16px;
-  border: 4px solid #2b5fa6;
-  border-radius: 8px;
+  top: 8px;
+  left: 8px;
+  padding: 3px 10px;
+  border: 3px solid #2b5fa6;
+  border-radius: 7px;
   color: #2b5fa6;
-  background: rgb(255 255 255 / 75%);
-  font: 28px/1 var(--font-display);
+  background: rgb(255 250 235 / 92%);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 35%);
+  font: 18px/1 var(--font-display);
   text-transform: uppercase;
-  transform: translate(-50%, -50%) rotate(-8deg);
+  transform: rotate(-8deg);
   pointer-events: none;
 }
 
@@ -321,21 +325,27 @@
 .nb-soon__words .nb-time { align-self: flex-start; }
 .nb-soon__list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 
+/* A row: a square picture, the name over the time beside it (owner, 17 Dec 2026: nothing squashed). */
 .nb-soon__row {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) auto;
+  grid-template-columns: 56px 1fr;
+  grid-template-rows: auto auto;
   align-items: center;
-  gap: 8px;
-  padding: 4px;
+  column-gap: 10px;
+  row-gap: 4px;
+  padding: 5px;
   border-radius: 6px;
   background: rgb(255 255 255 / 40%);
 }
 
-.nb-soon__row > .nb-soon__art { height: 40px; margin: 0; }
-.nb-soon__row .nb-soon__icon { width: 32px; height: 32px; }
+.nb-soon__row > .nb-soon__art { grid-row: 1 / span 2; width: 56px; height: 56px; margin: 0; border-radius: 5px; }
+.nb-soon__row > .nb-soon__name { align-self: end; }
+.nb-soon__row > .nb-time { align-self: start; justify-self: start; }
+.nb-ev__band--thumb.nb-ev__band--template { align-items: center; justify-content: center; }
+.nb-ev__band--thumb .nb-ev__band-img { object-position: 50% 34%; }
+.nb-soon__row .nb-soon__icon { width: 40px; height: 40px; }
 .nb-soon__row .nb-weekend__pct { display: none; }
-.nb-soon__row .nb-ev__band-monster { width: 30px; height: 30px; }
-.nb-soon__row .nb-ev__band-pic, .nb-soon__row .nb-ev__band-boss, .nb-soon__row .nb-ev__band-icon { max-height: 36px; height: 36px; width: auto; }
+.nb-soon__row .nb-ev__band-pic, .nb-soon__row .nb-ev__band-boss, .nb-soon__row .nb-ev__band-icon { width: auto; height: auto; max-width: 46px; max-height: 46px; }
 .nb-soon__name { font: 15px var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ── What's new: a little newspaper ───────────────────────────────────────── */
@@ -671,10 +681,6 @@
 .nb-soon__name, .nb-ladder__label { white-space: normal; overflow: visible; text-overflow: clip; min-width: min-content; }
 .nb-ladder__head { flex-wrap: wrap; row-gap: 2px; }
 .nb-ladder__count { margin-left: auto; }
-.nb-soon__row { display: flex; flex-wrap: wrap; row-gap: 4px; }
-.nb-soon__row > .nb-soon__art { flex: 0 0 72px; }
-.nb-soon__row > .nb-soon__name { flex: 1 1 0; }
-.nb-soon__row > .nb-time { margin-left: auto; }
 
 /* Frostmaw's steps: darker, each named under it. */
 .nb-frost__steps { gap: 4px; }

@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { el } from "@/ui/dom";
-import { CLASSIC_POSTERS, glassArtShape, glassCard, PAINTED_POSTERS, paintedArt, paintedBand, templateArt } from "./posterArt";
+import { CLASSIC_POSTERS, eventThumb, glassArtShape, glassCard, PAINTED_POSTERS, paintedArt, paintedBand, templateArt } from "./posterArt";
 
 /**
  * Event cards on glass (owner, 15 Dec 2026): the picture is the whole card,
@@ -87,5 +87,23 @@ describe("painted posters (16 Dec 2026: the owner's picks, the Modern painting i
     expect(paintedArt("frostmaw", true)).toMatch(/noticeboard\/poster-frostmaw-classic\.webp$/);
     expect(paintedArt("christmas", false)).toBeNull();
     expect(paintedArt(null, true)).toBeNull();
+  });
+});
+
+describe("eventThumb", () => {
+  it("is the middle of the event's painting when it has one", () => {
+    const thumb = eventThumb({ id: "krallen-1", kind: "krallen" }, false);
+    expect(thumb.classList.contains("nb-ev__band--painted")).toBe(true);
+    expect(thumb.classList.contains("nb-ev__band--thumb")).toBe(true);
+    expect(thumb.querySelector("img")?.getAttribute("src")).toMatch(/poster-krallen-modern\.webp$/);
+  });
+
+  it("is the template's middle picture alone, never a wide banner, for an event with no painting", () => {
+    const thumb = eventThumb({ id: "spring-2031", kind: "spring" }, false);
+    expect(thumb.classList.contains("nb-ev__band--template")).toBe(true);
+    expect(thumb.classList.contains("nb-ev__band--thumb")).toBe(true);
+    expect(thumb.querySelectorAll(".nb-ev__band-monster").length).toBe(0);
+    expect(thumb.querySelector(".nb-ev__band-middle")).not.toBeNull();
+    expect(thumb.querySelector(".nb-ev__band-img")).toBeNull();
   });
 });

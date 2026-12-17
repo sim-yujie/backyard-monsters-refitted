@@ -40,7 +40,7 @@ import {
   type EventsBoardRequest,
   type EventsSource,
 } from "./eventsSource";
-import { countdownLine, eventArt, featureBand, glassCard, paintedArt, paintedBand, paintedPoster, posterLettering, utcDay } from "./posterArt";
+import { countdownLine, eventArt, eventThumb, featureBand, glassCard, paintedArt, paintedBand, paintedPoster, posterLettering, utcDay } from "./posterArt";
 import { artUrl } from "@/artUrl";
 
 /**
@@ -650,21 +650,41 @@ const eventPoster = (ctx: BoardContext, source: EventsSource, event: EventView, 
   };
 };
 
-/** One coming event (or weekend) for Coming up. */
+/** One coming event (or weekend) for Coming up: its big picture (when it is next) and its row's square one. */
 interface Coming {
   readonly key: string;
   readonly title: string;
   readonly times: CountdownTimes;
   readonly art: () => HTMLElement;
+  readonly thumb: () => HTMLElement;
 }
 
-/** Coming up: the next event big with its banner and a SOON stamp, the ones after it as rows. */
+/** The coming weekend's picture: its painting (the running weekend's), else its icon on green, with the amount. */
+const comingWeekendArt = (ctx: BoardContext, next: WeekendRun, className: string): HTMLElement => {
+  const painted = paintedArt("weekend", ctx.classic());
+  const box = painted ? paintedBand(painted, className) : el("span", `${className} nb-soon__art--icon`);
+  box.classList.add(`nb-weekend--${next.id}`);
+  if (!painted) {
+    const icon = gameIcon(WEEKEND_ICON[next.id], { size: 32, decorative: true, className: "nb-soon__icon" });
+    icon.sizes = "96px";
+    box.append(icon);
+  }
+  box.append(el("span", "nb-weekend__pct nb-ev__band-stamp", weekendAmount(next)));
+  return box;
+};
+
+/**
+ * Coming up: the next event big with its picture (a painting when it has one)
+ * and a SOON stamp in the corner, the ones after it as rows with a square
+ * picture each (owner, 17 Dec 2026).
+ */
 const comingPoster = (ctx: BoardContext, view: ListView, upcoming: readonly EventView[]): PosterSpec | null => {
   const items: Coming[] = upcoming.map((event) => ({
     key: event.id,
     title: event.title,
     times: eventTimes(event),
     art: () => eventArt(event, ctx.classic(), "nb-soon__art"),
+    thumb: () => eventThumb(event, ctx.classic()),
   }));
   const next = view.weekend?.on ? null : (view.weekend?.next ?? null);
   if (next) {
@@ -672,13 +692,8 @@ const comingPoster = (ctx: BoardContext, view: ListView, upcoming: readonly Even
       key: `weekend-${next.key}`,
       title: next.title,
       times: weekendTimes(next, "upcoming"),
-      art: () => {
-        const box = el("span", "nb-soon__art nb-soon__art--icon");
-        const icon = gameIcon(WEEKEND_ICON[next.id], { size: 32, decorative: true, className: "nb-soon__icon" });
-        icon.sizes = "96px";
-        box.append(icon, el("span", "nb-weekend__pct", weekendAmount(next)));
-        return box;
-      },
+      art: () => comingWeekendArt(ctx, next, "nb-soon__art"),
+      thumb: () => comingWeekendArt(ctx, next, "nb-soon__art nb-ev__band--thumb"),
     });
   }
   if (items.length === 0) return null;
@@ -702,7 +717,7 @@ const comingPoster = (ctx: BoardContext, view: ListView, upcoming: readonly Even
         const list = el("ul", "nb-soon__list");
         for (const item of rest) {
           const row = el("li", "nb-soon__row");
-          row.append(item.art(), el("span", "nb-soon__name", item.title), countdownLine(item.times, view.now));
+          row.append(item.thumb(), el("span", "nb-soon__name", item.title), countdownLine(item.times, view.now));
           list.append(row);
         }
         body.append(list);
