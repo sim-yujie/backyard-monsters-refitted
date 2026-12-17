@@ -160,6 +160,48 @@
   }
 }
 
+/* ── A building with no job: the card alone (owner, 17 Dec 2026) ──────── */
+
+/* Every other building (a Goo Factory, a tower, a wall, the Town Hall, a
+   decoration; any building still on its first build; any building of
+   someone else's yard) opens in the same window as the Upgrade tab, centred
+   and fitted to its card (`data-plain`, BuildingWindow.ts). No tab plates:
+   only the "?" in the title row, at its right end, where the side panel had it. */
+.building-window > .panel__titlebar > .building-window__tabs[hidden] {
+  display: none;
+}
+
+.building-window[data-plain] > .panel__body {
+  flex: 1 1 auto;
+}
+
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .building-window[data-plain] > .panel__titlebar {
+    grid-template-columns: 1fr auto;
+  }
+
+  .building-window[data-plain] > .panel__titlebar > .guide-help {
+    grid-column: 2;
+    justify-self: end;
+  }
+}
+
+/* A phone: a sheet from the bottom as tall as the card (as the side panel's
+   sheet was), not the full-height sheet a job needs, so the yard stays in
+   sight above it. Never over the top bar. */
+@media (max-width: 620px), (max-height: 500px) {
+  .overlay__layer > .building-window.monsters-screen[data-plain] {
+    top: auto;
+    height: auto;
+    max-height: min(82vh, calc(100vh - var(--hud-height) - var(--space-4)));
+    max-height: min(82dvh, calc(100dvh - var(--hud-height) - var(--space-4)));
+  }
+
+  :root[data-skin] .building-window.monsters-screen[data-plain][data-tab] > .panel__titlebar > .guide-help {
+    margin-left: auto;
+  }
+}
+
 /* The building's picture stands small in its square: shown larger on the
    plate, as big to the eye as the Upgrade arrow (astra round 1). */
 .building-window .building-window__tab--job .building-window__tab-pic {

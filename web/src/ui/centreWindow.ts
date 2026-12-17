@@ -35,9 +35,11 @@
  * - **The building panel makes way.** {@link onCentreWindowOpen} tells the
  *   yard, which closes its building panel, as the Build menu always did.
  *
- * Only four things stay at the side on purpose: the building panel (so the
- * building clicked stays in view), the Yard Planner's tools, world chat and
- * the attack screen's tools. None of them uses this.
+ * Only a few things stay at the side on purpose: the Yard Planner's tools,
+ * world chat, the attack screen's tools and a friend's building's help panel.
+ * None of them uses this. Every building's own window is a middle window
+ * (owner, 17 Dec 2026; it was a side panel so the building clicked stayed in
+ * view).
  */
 
 /** The class ui.css centres a window by. */

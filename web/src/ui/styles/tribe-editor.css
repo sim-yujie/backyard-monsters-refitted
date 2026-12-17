@@ -310,7 +310,7 @@
 /* In the Wasteland bar a selected building's level and Delete are the bar's
    own, so the building's window (Upgrade, Recycle), which opened behind the
    bar and peeked out at its right edge, stays shut there (round 2). */
-:root:has(.tribe-edit-bar--wasteland:not([hidden])) .map-dock--right {
+:root:has(.tribe-edit-bar--wasteland:not([hidden])) :is(.map-dock--right, .building-window[data-plain]) {
   display: none;
 }
 
@@ -349,7 +349,7 @@
 /* In the Wasteland bar a selected building's level and Delete are the bar's
    own, so the building's window (Upgrade, Recycle), which opened behind the
    bar and peeked out at its right edge, stays shut there (round 2). */
-:root:has(.tribe-edit-bar--wasteland:not([hidden])) .map-dock--right {
+:root:has(.tribe-edit-bar--wasteland:not([hidden])) :is(.map-dock--right, .building-window[data-plain]) {
   display: none;
 }
 
