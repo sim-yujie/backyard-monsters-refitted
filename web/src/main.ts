@@ -16,6 +16,7 @@ import "@/ui/styles/recycle.css";
 import "@/ui/styles/takeover.css";
 import "@/ui/styles/moveyards.css";
 import "@/ui/styles/skin.css";
+import "@/ui/styles/kit.css";
 
 import { App } from "@/app/App";
 import { preloadGameScenes } from "@/app/gameLoader";
