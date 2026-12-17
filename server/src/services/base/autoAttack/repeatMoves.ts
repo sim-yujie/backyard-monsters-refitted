@@ -13,6 +13,7 @@ import { highestAcademyLevels, housingCapacityNow, housingExpansionActive } from
 import { countsOf } from "../../yard/attackRoster.js";
 import { readAttackSession } from "../attackSessionStore.js";
 import { isAttackActive } from "../isAttackActive.js";
+import { yardsUnderAttack } from "../yardUnderAttack.js";
 import { planMoves, type Counts, type MovePlan, type PlanYard, type YardMove } from "./movePlan.js";
 
 /**
@@ -110,21 +111,34 @@ const PLAN_FIELDS = [
   "attacks",
 ] as const;
 
-/** The columns that say whether a yard can hold a monster at all: its `monsters` blob. */
-const MONSTER_FIELDS = ["basesaveid", "baseid", "saveuserid", "type", "worldid", "monsters"] as const;
-
 /**
- * Whether a yard's stored `monsters` blob names any of `ids` anywhere: housed,
- * hatching, or queued in a hatchery. The army catch-up only ever adds monsters
- * a hatchery there is making or has queued (`production.ts`), each named in
- * the blob by its id or a legacy name, so a yard whose blob names none of
- * them holds none of them now either. Reads the blob as text: a mention
- * anywhere counts, so it never says no to a yard that could hold one.
+ * The outposts among `baseids` whose stored `monsters` blob names any of
+ * `names` anywhere: housed, hatching, or queued in a hatchery. The army
+ * catch-up only ever adds monsters a hatchery there is making or has queued
+ * (`production.ts`), each named in the blob by its id or a legacy name, so a
+ * yard whose blob names none of them holds none of them now either. Reads
+ * the blob as text: a mention anywhere counts, so it never says no to a yard
+ * that could hold one.
+ *
+ * Asked in Postgres (17 Dec 2026, database-read audit): only the matching
+ * rows' ids come back, not every outpost's blob. `names` arrive quoted
+ * (`"C12"`), so `C1` never matches `C12`.
  */
-const mayHold = (monsters: unknown, ids: readonly string[]): boolean => {
-  if (!monsters) return false;
-  const text = JSON.stringify(monsters);
-  return ids.some((id) => storedNamesOf(id).some((name) => text.includes(`"${name}"`)));
+export const HOLDERS_SQL = `
+  SELECT s.baseid, s.type, s.worldid FROM bym.save s
+  WHERE s.baseid IN (SELECT jsonb_array_elements_text(?::jsonb)) AND s.saveuserid = ?
+    AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(?::jsonb) AS n(name) WHERE strpos(s.monsters::text, n.name) > 0)`;
+
+/** The base ids of the player's own outposts among `ids` that may hold any of `lacking` ({@link HOLDERS_SQL}). */
+const holdersOf = async (user: User, ids: readonly string[], lacking: readonly string[]): Promise<string[]> => {
+  if (ids.length === 0 || lacking.length === 0) return [];
+  const names = [...new Set(lacking.flatMap((id) => storedNamesOf(id)))].map((name) => JSON.stringify(name));
+  const rows = await postgres.em.execute<Pick<Save, "baseid" | "type" | "worldid">[]>(HOLDERS_SQL, [
+    JSON.stringify(ids),
+    user.userid,
+    JSON.stringify(names),
+  ]);
+  return rows.filter((row) => isOwnOutpost(row as Save, user.save!)).map((row) => String(row.baseid));
 };
 
 /**
@@ -133,13 +147,13 @@ const mayHold = (monsters: unknown, ids: readonly string[]): boolean => {
  * read, never written, and a later full load of the same row (the attack
  * load, the moves' locks) must not find a part-loaded entity there.
  */
-const planRows = async (user: User, ids: readonly string[], fields: readonly string[] = PLAN_FIELDS): Promise<Save[]> => {
+const planRows = async (user: User, ids: readonly string[]): Promise<Save[]> => {
   if (ids.length === 0) return [];
   const mainSave = user.save!;
   const rows = await postgres.em.find(
     Save,
     { baseid: { $in: [...ids] }, saveuserid: user.userid },
-    { fields: [...fields] as never, disableIdentityMap: true },
+    { fields: [...PLAN_FIELDS] as never, disableIdentityMap: true },
   );
   return (rows as Save[]).filter((row) => isOwnOutpost(row, mainSave));
 };
@@ -160,12 +174,13 @@ export interface RepeatPlan {
  *    whatever the other yards hold or whether any yard is under attack, so
  *    nothing else is read: no other outpost row, no attack session.
  * 2. Only when monsters must move in are the other outposts read: first
- *    their `monsters` blob alone, then in full only those whose blob names
- *    a monster the army lacks ({@link mayHold}). A yard holding none of it
- *    is never picked as a source, so it cannot change the verdict. The
- *    attack sessions read are those of the yards the planner can use: the
- *    yards in range (where monsters go) and the ones out of range holding
- *    something the army lacks (where they come from).
+ *    Postgres names those whose `monsters` blob names a monster the army
+ *    lacks ({@link HOLDERS_SQL}), then only those are read in full. A yard
+ *    holding none of it is never picked as a source, so it cannot change
+ *    the verdict. The attack sessions read (one MGET) are those of the
+ *    yards the planner can use: the yards in range (where monsters go) and
+ *    the ones out of range holding something the army lacks (where they
+ *    come from).
  *
  * The verdict is the one `planMoves` gives over every yard read in full
  * (`repeatMoves.test.ts` holds the two side by side).
@@ -202,22 +217,19 @@ export const repeatPlanFor = async (
   }
   const lacking = Object.keys(needs).filter((id) => (needs[id] ?? 0) > (inRange[id] ?? 0));
 
-  // The other outposts: first only their `monsters` blob, then in full only those that may hold
-  // something lacking. One that cannot is never a source, so it cannot change the verdict.
+  // The other outposts: first which of them may hold something lacking (asked in SQL), then
+  // those in full. One that cannot is never a source, so it cannot change the verdict.
   const others = outposts.filter((baseid) => !inReach.has(baseid));
-  const named = (await planRows(user, others, MONSTER_FIELDS)).filter((row) => mayHold(row.monsters, lacking));
-  const far = await planRows(
-    user,
-    named.map((row) => row.baseid),
-  );
+  const far = await planRows(user, await holdersOf(user, others, lacking));
   const unread = [
     ...nearRows.map((row, index) => ({ row, yard: nearYards[index]! })),
     ...far.map((row) => ({ row, yard: repeatYardOf(row, mainSave, reaching, now, false, false) })),
   ];
   const usable = (yard: RepeatYard) => yard.reaches || lacking.some((id) => (yard.housed[id] ?? 0) > 0);
-  const yards = await Promise.all(
-    unread.map(async ({ row, yard }) => (usable(yard) ? { ...yard, busy: await isBusy(row) } : yard)),
-  );
+  // Their attack sessions in one Redis round trip.
+  const busy = await yardsUnderAttack(unread.filter(({ yard }) => usable(yard)).map(({ row }) => row));
+  let next = 0;
+  const yards = unread.map(({ yard }) => (usable(yard) ? { ...yard, busy: busy[next++]! } : yard));
   const move = planMoves(needs, yards, sizeOf);
   return { move, labels: labelsOf(yards, move) };
 };

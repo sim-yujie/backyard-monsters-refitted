@@ -87,11 +87,20 @@ mock.module("../../../server.js", () => ({
   },
 }));
 
+/** Each MGET of attack sessions: how many yards it asked about. */
+const sessionReads: number[] = [];
 mock.module("../../../services/base/attackSessionStore.js", () => ({
   startAttackSession: async () => {},
   readAttackSession: async (basesaveid: number) => {
     const attackerid = sessions.get(basesaveid);
     return attackerid === undefined ? null : { attackerid, attackid: 1, startedat: Math.floor(Date.now() / 1000) };
+  },
+  readAttackSessions: async (basesaveids: readonly number[]) => {
+    sessionReads.push(basesaveids.length);
+    return basesaveids.map((basesaveid) => {
+      const attackerid = sessions.get(basesaveid);
+      return attackerid === undefined ? null : { attackerid, attackid: 1, startedat: Math.floor(Date.now() / 1000) };
+    });
   },
   endAttackSession: async () => {},
 }));

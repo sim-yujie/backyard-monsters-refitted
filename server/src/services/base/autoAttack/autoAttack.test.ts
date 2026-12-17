@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { RULES_VERSION } from "../../defences/rulesVersion.js";
+import { isHoldersQuery, repeatHoldersLike } from "../../../testing/repeatHolders.js";
 
 /**
  * Auto-attack (issue #221), run for real — the plan, the checks, the
@@ -144,6 +145,8 @@ mock.module("../../../server.js", () => ({
       },
       find: async (_entity: unknown, where: { baseid?: { $in?: string[] } }) =>
         outpostRows.filter((row) => where?.baseid?.$in?.includes(row.baseid)),
+      // Smart Repeat attack's holder query (`HOLDERS_SQL`); no other SQL is asked here.
+      execute: async (sql: string, params: unknown[] = []) => (isHoldersQuery(sql) ? repeatHoldersLike(outpostRows, params) : []),
       populate: async () => {},
       persist: () => {},
       remove: removeRow,
@@ -216,6 +219,10 @@ mock.module("../attackSessionStore.js", () => ({
   },
   readAttackSession: async (basesaveid: number) =>
     parseAttackSession(await (await redisNow()).get(attackSessionKey(basesaveid))),
+  readAttackSessions: async (basesaveids: readonly number[]) => {
+    const redis = await redisNow();
+    return Promise.all(basesaveids.map(async (basesaveid) => parseAttackSession(await redis.get(attackSessionKey(basesaveid)))));
+  },
   endAttackSession: async (basesaveid: number) => {
     await (await redisNow()).del(attackSessionKey(basesaveid));
   },
