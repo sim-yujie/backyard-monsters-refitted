@@ -8,7 +8,7 @@ import {
   YardHccPresetSendSchema,
 } from "../../schemas/YardSchemas.js";
 import { checkRemote, planPresetSave, planPresetSend } from "../../services/yard/hccPresets.js";
-import { hccBuildingIds, planHccOutposts, withHccsCaughtUp } from "../../services/yard/hccOutposts.js";
+import { hccBuildingIds, hccListRows, planHccOutposts, withHccsCaughtUp } from "../../services/yard/hccOutposts.js";
 import { Save } from "../../database/models/save.model.js";
 import { BaseType } from "../../enums/Base.js";
 import {
@@ -108,20 +108,14 @@ export const yardHccPresetSendAction = defineYardAction({
  * now (patch 10.1, `hccOutposts.ts`): its whole row is read again outside
  * the identity map, so the request's flush never sees it, and caught up on a
  * copy. No lock is taken on the outposts and nothing of theirs is written.
+ * The list itself reads only each outpost's HCC entries and queues, as plain
+ * rows (`hccListRows`, 17 Dec 2026).
  */
 export const yardHccOutpostsAction = defineYardAction({
   schema: YardHccOutpostsSchema,
   run: async ({ save, user, em, now }) => {
     const ids = (save.outposts ?? []).map(([, , id]) => String(id));
-    const rows = (
-      ids.length === 0
-        ? []
-        : await em.find(
-            Save,
-            { baseid: { $in: ids }, userid: user.userid, type: BaseType.OUTPOST },
-            { fields: ["baseid", "buildingdata", "buildinghealthdata", "monsters", "type", "worldid"] }
-          )
-    ).filter((row) => row.worldid === save.worldid);
+    const rows = (await hccListRows(em, user.userid, ids)).filter((row) => row.worldid === save.worldid);
     const building = hccBuildingIds(rows);
     const full =
       building.length === 0
