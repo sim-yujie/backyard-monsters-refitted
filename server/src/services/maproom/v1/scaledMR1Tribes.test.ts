@@ -58,6 +58,7 @@ mock.module("../../../server.js", () => ({
   },
   redis: {
     get: async (key: string) => store.get(key) ?? null,
+    mget: async (...keys: string[]) => keys.map((key) => store.get(key) ?? null),
     setex: async (key: string, _ttl: number, value: string) => {
       store.set(key, value);
       return "OK";

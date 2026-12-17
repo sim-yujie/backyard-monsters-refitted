@@ -137,8 +137,11 @@ export const storeRowlessCheckpoint = async (stored: RowlessCheckpoint): Promise
   await redis.sadd(ROWLESS_CHECKPOINT_INDEX, memberOf(stored));
 };
 
-export const readRowlessCheckpoint = async (ref: RowlessRef): Promise<RowlessCheckpoint | null> => {
-  const raw = await redis.get(rowlessCheckpointKey(ref));
+export const readRowlessCheckpoint = async (ref: RowlessRef): Promise<RowlessCheckpoint | null> =>
+  parseRowlessCheckpoint(ref, await redis.get(rowlessCheckpointKey(ref)));
+
+/** A stored rowless checkpoint as {@link readRowlessCheckpoint} reads it: null when absent or unreadable. */
+const parseRowlessCheckpoint = (ref: RowlessRef, raw: string | null | undefined): RowlessCheckpoint | null => {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as { flingerCapacity?: unknown; checkpoint?: unknown };
@@ -159,13 +162,21 @@ export const discardRowlessCheckpoint = async (ref: RowlessRef): Promise<void> =
   await redis.srem(ROWLESS_CHECKPOINT_INDEX, memberOf(ref));
 };
 
-/** Every stored rowless checkpoint; an index entry whose key has gone is dropped on the way. */
+/**
+ * Every stored rowless checkpoint; an index entry whose key has gone is
+ * dropped on the way. Two round trips however many there are: the index, then
+ * every checkpoint in one MGET.
+ */
 export const listRowlessCheckpoints = async (): Promise<RowlessCheckpoint[]> => {
   const members = (await redis.smembers(ROWLESS_CHECKPOINT_INDEX)) ?? [];
+  const refs = members.map(refOf);
+  const readable = refs.filter((ref): ref is RowlessRef => ref !== null);
+  const raws = readable.length === 0 ? [] : await redis.mget(...readable.map(rowlessCheckpointKey));
+  const rawOf = new Map(readable.map((ref, index) => [ref, raws[index]] as const));
   const found: RowlessCheckpoint[] = [];
-  for (const member of members) {
-    const ref = refOf(member);
-    const stored = ref ? await readRowlessCheckpoint(ref) : null;
+  for (const [index, member] of members.entries()) {
+    const ref = refs[index];
+    const stored = ref ? parseRowlessCheckpoint(ref, rawOf.get(ref)) : null;
     if (stored) found.push(stored);
     else await redis.srem(ROWLESS_CHECKPOINT_INDEX, member);
   }
