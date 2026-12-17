@@ -60,7 +60,7 @@ import { HccBench } from "./HccBench";
 import { formatAmount, formatCountdown, formatShortPrice } from "@/ui/format";
 import { holdPress } from "@/ui/holdPress";
 import { QuantityStepper } from "@/ui/QuantityStepper";
-import { gameIcon, iconAmount } from "@/ui/gameIcon";
+import { gameIcon, iconAmount, type GameIconName } from "@/ui/gameIcon";
 import { lockArt } from "@/ui/lockArt";
 import { resourceAmount, resourceIcon } from "@/ui/resourceIcon";
 import { ShinyButton } from "@/ui/yard/ShinyButton";
@@ -671,7 +671,6 @@ export class HatchTab implements MonstersTab {
       sendPreset: (slot) => this.sendPreset(slot),
       redraw: () => this.render(),
       adding: () => this.addingSpace,
-      inferno: () => (this.monsterRows.some((row) => row.magma) ? () => this.showInferno() : null),
     });
     // The main yard's level 3 runs its outposts: the switcher needs to know which have an HCC.
     if (this.outpostRows === null && this.context.binding.store.kind === "main" && (readHatchYard(this.context.binding.store.save, 0).hcc?.level ?? 0) >= 3) {
@@ -1477,7 +1476,8 @@ export class HatchTab implements MonstersTab {
       } else {
         const text = document.createElement("span");
         text.className = "hatch-now__state";
-        stateWords(text, IDLE_TEXT[state] ?? ["Nothing hatching"]);
+        if (compact) stateMark(text, state, IDLE_TEXT[state]);
+        else stateWords(text, IDLE_TEXT[state] ?? ["Nothing hatching"]);
         card.append(" ", text);
       }
       return card;
@@ -1533,7 +1533,11 @@ export class HatchTab implements MonstersTab {
       card.append(bar);
       this.clocks.push({ node: time, endsAt: hatchery.endsAt, fill, total, suffix: compact ? "" : " left" });
     } else {
-      stateWords(time, state === "stalled" && this.realm === "inferno" ? STALLED_INFERNO : BUSY_TEXT[state]);
+      const said = state === "stalled" && this.realm === "inferno" ? STALLED_INFERNO : BUSY_TEXT[state];
+      // The rack's slots say it with a small painted icon, no words (owner,
+      // desk win-layout1: "Housing full" is said once, by the housing bar).
+      if (compact) stateMark(time, state, said);
+      else stateWords(time, said);
     }
     return card;
   }
@@ -1929,13 +1933,6 @@ export class HatchTab implements MonstersTab {
     item.title = "Inferno monsters: hatched with Magma from your Inferno storage, at their Inferno Academy level";
     this.divider = item;
     return item;
-  }
-
-  /** Brings the Inferno monsters into sight (the bench's "Inferno" button). */
-  private showInferno(): void {
-    const divider = this.divider;
-    if (!divider?.isConnected) return;
-    divider.scrollIntoView({ block: "nearest", inline: "start", behavior: "smooth" });
   }
 
   /** A monster's tile, built the first time the grid shows it; `renderGrid` fills in the rest. */
@@ -2496,6 +2493,28 @@ const BUSY_TEXT: Partial<Record<HatcheryView["state"], StateWords>> = {
 const STALLED_INFERNO: StateWords = ["Needs room", "Full"];
 /** An idle hatchery that takes the chosen batch at once (the dashed card). */
 const STARTING_TEXT: StateWords = ["Starts now", "Now"];
+
+/** The small painted icon a rack slot shows for a state, its words on hover and for a screen reader. */
+const STATE_MARK: Partial<Record<HatcheryView["state"], GameIconName>> = {
+  stalled: "housing",
+  damaged: "tools",
+  upgrading: "levelup",
+  building: "tools",
+};
+
+/**
+ * A rack slot's state (the HCC's row, owner, desk win-layout1: no words
+ * under the slots): the state's icon, or its words where it has none.
+ */
+const stateMark = (node: HTMLElement, state: HatcheryView["state"], words: StateWords | undefined): void => {
+  const icon = STATE_MARK[state];
+  if (!icon) {
+    stateWords(node, words);
+    return;
+  }
+  node.classList.add("hatch-now__state--mark");
+  node.replaceChildren(gameIcon(icon, { size: 24, label: words?.[0] ?? state, className: "hatch-now__mark" }));
+};
 
 /** A card's state words: the long ones, and a phone's short ones beside them (hatch.css). */
 const stateWords = (node: HTMLElement, words: StateWords | undefined): void => {

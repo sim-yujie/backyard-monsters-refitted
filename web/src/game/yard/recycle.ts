@@ -185,7 +185,7 @@ export const recycleBlock = (
     }
   }
   if (type === HATCHERY_TYPE && hatcheryBusy(save, id)) {
-    return { reason: "hatcheryBusy", message: "Take the monsters out of this hatchery first." };
+    return { reason: "hatcheryBusy", message: "Take the monsters out first." };
   }
   if (type === HCC_TYPE) {
     const queue = save.monsters?.hcc ?? [];
