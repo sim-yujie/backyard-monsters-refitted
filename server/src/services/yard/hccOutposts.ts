@@ -1,6 +1,9 @@
+import type { EntityManager } from "@mikro-orm/core";
+import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
 import type { JsonObject } from "../../types/JsonObject.js";
 import type { Save } from "../../database/models/save.model.js";
-import { HCC_MAX_LEVEL, hccLevel, hccStillBuilding, numberOf, type HatcherySave } from "./hatchery.js";
+import type { BuildingDataMap } from "../../types/BuildingData.js";
+import { HCC_MAX_LEVEL, HCC_TYPE, hccLevel, hccStillBuilding, numberOf, type HatcherySave } from "./hatchery.js";
 import { caughtUpCopy, plainCopy } from "./hccPeek.js";
 import { yardRefusedErr } from "./yardErrors.js";
 
@@ -73,6 +76,43 @@ export const planHccOutposts = (
   }
   return { yards };
 };
+
+/** An outpost as the list reads it ({@link hccListRows}): its HCC entries and its queues, nothing else. */
+export interface HccListRow {
+  baseid: string;
+  worldid: string | null;
+  buildingdata: BuildingDataMap | null;
+  monsters: JsonObject | null;
+}
+
+/**
+ * The list's read, cut down in Postgres (17 Dec 2026, database-read audit):
+ * of each outpost's `buildingdata` only the HCC entries, of its `monsters`
+ * only `hcc` and `h`, the two things {@link planHccOutposts} and
+ * {@link hccBuildingIds} read. A player with 1,163 outposts read ~8 MB of
+ * whole rows here, inside the yard action's transaction and its flush.
+ *
+ * The SQL test on `t` is loose (any `t` whose text holds "16"); the exact
+ * test stays `hccLevel`'s, in JavaScript. A `buildingdata` that is not an
+ * object comes back whole, as before. Plain rows, never entities: nothing
+ * enters the identity map and the request's flush never diffs them.
+ */
+export const HCC_LIST_SQL = `
+  SELECT s.baseid, s.worldid,
+         CASE WHEN jsonb_typeof(s.buildingdata) = 'object'
+              THEN COALESCE((SELECT jsonb_object_agg(b.key, b.value) FROM jsonb_each(s.buildingdata) AS b
+                             WHERE strpos(b.value ->> 't', ?) > 0), '{}'::jsonb)
+              ELSE s.buildingdata END AS buildingdata,
+         CASE WHEN s.monsters IS NULL THEN NULL
+              ELSE jsonb_build_object('hcc', s.monsters -> 'hcc', 'h', s.monsters -> 'h') END AS monsters
+  FROM bym.save s
+  WHERE s.baseid IN (SELECT jsonb_array_elements_text(?::jsonb)) AND s.userid = ? AND s.type = 'outpost'`;
+
+/** The player's outposts `baseids` names, as the list reads them ({@link HCC_LIST_SQL}). */
+export const hccListRows = (em: EntityManager, userid: number, baseids: readonly string[]): Promise<HccListRow[]> =>
+  baseids.length === 0
+    ? Promise.resolve([])
+    : (em as unknown as SqlEntityManager).execute<HccListRow[]>(HCC_LIST_SQL, [String(HCC_TYPE), JSON.stringify(baseids), userid]);
 
 /** The baseids of the rows whose HCC still had a build countdown when saved: the ones the list catches up. */
 export const hccBuildingIds = (rows: readonly (HatcherySave & { baseid?: string | number | bigint })[]): string[] =>

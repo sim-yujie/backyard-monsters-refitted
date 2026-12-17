@@ -27,6 +27,7 @@ import type { BuildingDataMap } from "../../types/BuildingData.js";
 import { capOf, type CreditSave } from "../yard/credit.js";
 import { STARTER_MONSTER } from "../yard/locker.js";
 import { townHallLevel } from "../yardplanner/costs.js";
+import { doableToday, feedFromOf, upgradableOf, type QuestFactsLike } from "./doable.js";
 import { DAY_SECONDS, utcDay, utcWeek } from "./period.js";
 
 /**
@@ -81,6 +82,11 @@ export interface QuestRecord {
   weekly: QuestSet | null;
   /** Whether the player had a friend to help or gift when last checked (the social quest's choice). */
   hasFriend: boolean;
+  /**
+   * Whether a player's yard was in the player's attack reach when last checked
+   * (`facts.ts`, before each day's pick); absent when never checked.
+   */
+  attackable?: boolean;
   /** The weekly Fighting and Resources quests' pace (owner, 9 Nov, Option A): their need is the base x this. */
   pace: QuestPace;
 }
@@ -94,11 +100,16 @@ export type QuestPace = Record<PacedGroup, number>;
  */
 export type QuestEvents = Record<string, number>;
 
-/** What picking reads about the player. */
-export interface QuestPlayer {
+/**
+ * What picking reads about the player. The {@link QuestFactsLike} fields say
+ * whether a daily kind can still be done today (`doable.ts`); one left out
+ * holds nothing back.
+ */
+export interface QuestPlayer extends QuestFactsLike {
   userid: number;
   townHall: number;
   buildings: ReadonlySet<number>;
+  /** A champion the Feed button can feed: a basic one in a finished cage (not Krallen, not frozen). */
   champion: boolean;
   hasFriend: boolean;
   /** Monsters the player can hatch: Pokey and every Locker unlock. */
@@ -190,6 +201,7 @@ export const readQuests = (raw: unknown): QuestRecord => {
     daily: setOf(one.daily),
     weekly: setOf(one.weekly),
     hasFriend: one.hasFriend === true,
+    ...(typeof one.attackable === "boolean" && { attackable: one.attackable }),
     pace: readPace(one.pace),
   };
 };
@@ -217,16 +229,31 @@ const unlockedMonsters = (lockerdata: JsonObject | null | undefined): string[] =
   return [...ids].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
 };
 
-/** The player as picking reads them, from their main save. */
-export const questPlayerOf = (save: QuestSave, hasFriend: boolean): QuestPlayer => ({
-  userid: save.userid,
-  townHall: Math.max(1, townHallLevel(save.buildingdata)),
-  buildings: buildingTypes(save.buildingdata),
-  champion: Array.isArray(save.champion) ? save.champion.length > 0 : Boolean(save.champion),
-  hasFriend,
-  monsters: unlockedMonsters(save.lockerdata),
-  cap: capOf(save),
-});
+/**
+ * The player as picking reads them, from their main save. `facts` are what
+ * only the database knows (`facts.ts`): whether a friend can take a gift
+ * today, and whether a player's yard is in reach.
+ */
+export const questPlayerOf = (
+  save: QuestSave,
+  hasFriend: boolean,
+  facts: Pick<QuestFactsLike, "canGift" | "attackable"> = {}
+): QuestPlayer => {
+  const feedFrom = feedFromOf(save);
+  return {
+    userid: save.userid,
+    townHall: Math.max(1, townHallLevel(save.buildingdata)),
+    buildings: buildingTypes(save.buildingdata),
+    champion: feedFrom !== null,
+    ...(feedFrom !== null && { feedFrom }),
+    upgradable: upgradableOf(save.buildingdata),
+    ...(facts.canGift !== undefined && { canGift: facts.canGift }),
+    ...(facts.attackable !== undefined && { attackable: facts.attackable }),
+    hasFriend,
+    monsters: unlockedMonsters(save.lockerdata),
+    cap: capOf(save),
+  };
+};
 
 /** Whether `player` has unlocked `kind`. */
 export const isUnlocked = (kind: QuestKind, player: QuestPlayer): boolean => {
@@ -378,9 +405,19 @@ const entry = (
 const canPick = (kind: QuestKind, player: QuestPlayer): boolean =>
   isUnlocked(kind, player) && (!kind.variant || variantChoices(kind, player).length > 0);
 
-/** A day's quests: {@link DAILY_QUEST_COUNT} unlocked kinds, picked at random. */
+/** Unix seconds of 00:00 UTC on `day` (`YYYY-MM-DD`). */
+const dayStart = (day: string): number => Date.parse(`${day}T00:00:00Z`) / 1000;
+
+/** Whether `player` can be given daily `kind` on `day`: unlocked, and still doable before the day ends (`doable.ts`). */
+const canPickDaily = (kind: QuestKind, player: QuestPlayer, day: string): boolean =>
+  canPick(kind, player) && doableToday(kind, player, dayStart(day) + DAY_SECONDS);
+
+/**
+ * A day's quests: {@link DAILY_QUEST_COUNT} unlocked kinds the player can
+ * still do that day, picked at random. Fewer when fewer are open.
+ */
 export const pickDaily = (player: QuestPlayer, day: string): QuestSet => {
-  const open = DAILY_QUESTS.filter((kind) => canPick(kind, player));
+  const open = DAILY_QUESTS.filter((kind) => canPickDaily(kind, player, day));
   const seed = `${player.userid}|d|${day}`;
   // The always-there kind first (owner, decision 11), then the rest at random.
   const always = open.filter((kind) => kind.id === DAILY_ALWAYS);
@@ -410,9 +447,6 @@ export const pickWeekly = (player: QuestPlayer, week: string, pace: QuestPace = 
   });
   return { period: week, quests, bonus: false, swaps: 0 };
 };
-
-/** Unix seconds of 00:00 UTC on `day` (`YYYY-MM-DD`). */
-const dayStart = (day: string): number => Date.parse(`${day}T00:00:00Z`) / 1000;
 
 /** The day of its week (1 = Monday .. 7) a weekly quest was finished on, or null (not finished, or no time kept). */
 export const doneDay = (quest: QuestEntry, week: string): number | null => {
@@ -604,7 +638,7 @@ export const claimBonus = (record: QuestRecord, period: QuestPeriod): QuestResul
 
 /**
  * Swaps one unfinished, unclaimed daily quest for another unlocked kind not
- * shown today (one free swap a day).
+ * shown today that the player can still do today (one free swap a day).
  */
 export const swapDaily = (record: QuestRecord, player: QuestPlayer, slot: number): QuestResult<QuestEntry> => {
   const set = record.daily;
@@ -626,7 +660,7 @@ export const swapDaily = (record: QuestRecord, player: QuestPlayer, slot: number
   } else {
     const shown = new Set(set.quests.map((one) => one.kind));
     const open = DAILY_QUESTS.filter(
-      (kind) => kind.id !== DAILY_ALWAYS && canPick(kind, player) && !shown.has(kind.id)
+      (kind) => kind.id !== DAILY_ALWAYS && canPickDaily(kind, player, set.period) && !shown.has(kind.id)
     );
     const kind = shuffled(open, seed)[0];
     if (!kind) return { ok: false, reason: "nothingToSwapTo" };
@@ -664,7 +698,7 @@ export const updateQuests = (
 ): { record: QuestRecord; changed: boolean } => {
   const before = readQuests(save.dailyquests);
   let record = hasFriend === undefined || hasFriend === before.hasFriend ? before : { ...before, hasFriend };
-  record = rollOver(record, questPlayerOf(save, record.hasFriend), now);
+  record = rollOver(record, questPlayerOf(save, record.hasFriend, { attackable: record.attackable }), now);
   const clean = cleanEvents(events);
   if (clean) record = countQuests(record, clean, now).record;
   const changed = record !== before || save.dailyquests === null || save.dailyquests === undefined;

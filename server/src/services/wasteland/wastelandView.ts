@@ -66,7 +66,8 @@ export interface WastelandView {
   readonly helped: readonly PaidHelp[];
   /**
    * The player's own thank-you notes not shown yet (patch 11.10, owner 16 Dec
-   * 2026), on any map: their helps on friends' yards that added up to
+   * 2026), on their own map only (patch 11.10: a helper is back on their
+   * own map after a help; a friend's map is their called yard alone): their helps on friends' yards that added up to
    * `helperMinDamage` points or more, paid or not, each with the caller's
    * name (`POST /bm/wasteland/thanks/seen`). Absent from older servers.
    */
@@ -91,7 +92,7 @@ export const wastelandView = (args: {
   friendCalls: readonly FriendCall[];
   /** The owner's friends' helps (`wastelandStore.ts` `paidHelps`); ignored on a friend's map. */
   helped?: readonly PaidHelp[];
-  /** The player's own unseen thank-you notes (`wastelandStore.ts` `helperThanks`). */
+  /** The player's own unseen thank-you notes (`wastelandStore.ts` `helperThanks`); ignored on a friend's map. */
   thanks?: readonly PaidHelp[];
 }): WastelandView => {
   const { window, now, record } = args;
@@ -134,7 +135,7 @@ export const wastelandView = (args: {
     owner: args.owner,
     friendCalls: args.friendCalls,
     helped: on && args.owner === null ? (args.helped ?? []) : [],
-    thanks: on ? (args.thanks ?? []) : [],
+    thanks: on && args.owner === null ? (args.thanks ?? []) : [],
     throne: {
       cleared,
       claimed: record.krampusClaimedAt !== null,

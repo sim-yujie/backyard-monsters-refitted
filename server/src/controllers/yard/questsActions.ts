@@ -4,6 +4,7 @@ import z from "zod";
 import type { Save } from "../../database/models/save.model.js";
 import { logger } from "../../utils/logger.js";
 import { planGrant, type GrantedReward } from "../../services/events/grant.js";
+import { readQuestFacts } from "../../services/quests/facts.js";
 import { sqlHasFriend } from "../../services/quests/friends.js";
 import {
   claimBonus,
@@ -37,7 +38,9 @@ import { defineYardAction } from "./yardAction.js";
  * - `quests/claim { period, slot }`: one finished quest. `409 noSuchQuest`,
  *   `409 notDone`, `409 claimed`.
  * - `quests/bonus/claim { period }`: the all-done bonus. `409 bonusNotReady`, `409 bonusClaimed`.
- * - `quests/swap { slot }`: the free daily swap. `409 noSwapsLeft`,
+ * - `quests/swap { slot }`: the free daily swap, to a kind the player can
+ *   still do today: whether a friend can take a gift and a player's yard is
+ *   in reach are read now (`services/quests/facts.ts`). `409 noSwapsLeft`,
  *   `409 cannotSwap`, `409 nothingToSwapTo`.
  *
  * Every report is `{ quests: QuestsView, granted? }`, the view built after
@@ -153,9 +156,14 @@ export const questsActions = (hasFriend: HasFriend = sqlHasFriend) => ({
 
   swap: defineYardAction({
     schema: QuestSwapSchema,
-    run: ({ save, body, now }) => {
+    run: async ({ save, body, now, em }) => {
       const record = current(save, now);
-      const result = swapDaily(record, questPlayerOf(save, record.hasFriend), body.slot);
+      const facts = await readQuestFacts(em, save, now);
+      const player = questPlayerOf(save, record.hasFriend, {
+        canGift: facts?.canGift,
+        attackable: facts?.attackable ?? record.attackable,
+      });
+      const result = swapDaily(record, player, body.slot);
       if (!result.ok) return refuse(result.reason, { slot: body.slot });
       const report: QuestsReport = { quests: questsView(result.record, now) };
       return { report, slices: { dailyquests: questsJson(result.record) } };

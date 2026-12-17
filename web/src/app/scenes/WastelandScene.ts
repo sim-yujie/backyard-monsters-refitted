@@ -517,7 +517,8 @@ export class WastelandScene implements Scene {
 
   /**
    * The helper's thank-you note (patch 11.10, owner 16 Dec 2026): once, on
-   * the player's own map (after helping, the room goes back to it), for their
+   * the player's own map (the only one the room draws; after a help on a
+   * friend's called yard the player is back on it), for their
    * helps on friends' yards that added up to the run's bar, paid or not.
    * Marked seen on the server as it shows, as the "who helped" note.
    */

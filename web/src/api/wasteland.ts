@@ -87,7 +87,7 @@ export interface WastelandState extends ApiEnvelope {
   readonly friendCalls: readonly WastelandFriendCall[];
   /** Who helped on the own map, newest first (patch 11.9); absent from a server before it. */
   readonly helped?: readonly WastelandHelp[];
-  /** The player's own helps on friends' yards not thanked yet, newest first, on any map (patch 11.10); absent from a server before it. */
+  /** The player's own helps on friends' yards not thanked yet, newest first, on the own map (patch 11.10); absent from a server before it. */
   readonly thanks?: readonly WastelandHelp[];
   readonly throne: { readonly cleared: boolean; readonly claimed: boolean; readonly claimable: boolean };
   /** Shiny a friend earns for helping on a called yard: `helperMinDamage` points of damage of their own, or the clear. */

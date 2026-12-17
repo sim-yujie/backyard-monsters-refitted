@@ -50,6 +50,7 @@ import { INFERNO_QUESTS, markDone } from "../../services/goals/goalRules.js";
 import { townHallLevel, type ResourceAmounts } from "../../services/yardplanner/costs.js";
 import { jobQuestEvents } from "../../services/quests/hooks.js";
 import { addQuestEvents, claimableCount, readQuests, recordQuests, type QuestEvents } from "../../services/quests/state.js";
+import { refreshQuestFacts } from "../../services/quests/facts.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
@@ -653,8 +654,12 @@ export const catchUpLockedRow = async (tx: EntityManager, locked: Save, now: num
   if (onMain) await settleFactorSteps(tx, locked, factor as FactorSchedule, now);
   // Hatches that finished while the player was away count for
   // quests, on every path that catches the main row up (a load, a raid, a
-  // friend's help or gift).
-  if (locked.type === BaseType.MAIN) recordQuests(locked, now, jobQuestEvents(completed));
+  // friend's help or gift). The first of a day reads what only the database
+  // knows first, so the day's pick offers only quests doable today (`facts.ts`).
+  if (locked.type === BaseType.MAIN) {
+    await refreshQuestFacts(tx, locked, now);
+    recordQuests(locked, now, jobQuestEvents(completed));
+  }
   return completed;
 };
 
@@ -694,6 +699,7 @@ export const catchUpLockedOutpost = async (
     await autobankYard(tx, yard.main, now, [], yard.outpost);
     const completed = catchUpYard(yard.save, now);
     await recordAchievements(tx, yard.main, now, builtEvents(completed), yard.outpost);
+    await refreshQuestFacts(tx, yard.main, now);
     recordQuests(yard.main, now, jobQuestEvents(completed));
     await tx.flush();
     return { save: yard.outpost, completed };
@@ -800,6 +806,9 @@ export const runYardAction = async <Schema extends z.ZodType, Report>(
       if (onMain) await joinMapRoom2(tx, save, user);
       if (onMain) await autobankYard(tx, yard.main, now, completed);
       if (onMain) await settleFactorSteps(tx, yard.main, schedule as FactorSchedule, now);
+      // Before the action, which may pick the day's quests (`quests/state`),
+      // and before they are counted below (`services/quests/facts.ts`).
+      if (!yard.inferno) await refreshQuestFacts(tx, yard.main, now);
 
       const outcome = await action.run({ save, user, body: parsed.data, now, completed, em: tx, bonuses, main: yard.main });
       applyOutcome(save, user, outcome);

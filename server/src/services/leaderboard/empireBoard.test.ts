@@ -8,7 +8,17 @@ import { STARTER_KITS } from "../../game-data/starterKits.js";
 import type { BuildingDataMap } from "../../types/BuildingData.js";
 import { outpostPoints, tallyOutposts } from "../maproom/v2/outpostPoints.js";
 import { kitBuildings } from "../yard/starterKit.js";
-import { BOARD_KEY, BOARD_SQL, BOARD_TTL, OUTPOSTS_SQL, TOP_SIZE, empireBoard, rankRows } from "./empireBoard.js";
+import {
+  BOARD_KEEP,
+  BOARD_KEY,
+  BOARD_LOCK_KEY,
+  BOARD_SQL,
+  BOARD_TTL,
+  TOP_SIZE,
+  empireBoard,
+  rankRows,
+  type OutpostTallies,
+} from "./empireBoard.js";
 
 /** A whole kit as it lands on an outpost, and its points (`outpostPoints.test.ts`). */
 const kit = (name: string): BuildingDataMap =>
@@ -33,14 +43,15 @@ const bareOutposts = (count: number) =>
   Array.from({ length: count }, (_, i) => Array.from({ length: i % 3 }, () => ({ userid: i + 1, buildingdata: BARE }))).flat();
 
 /**
- * An entity manager whose board query answers `rows` and whose outpost query
- * answers `outposts`, counting the times the board query is asked; the
- * visible-photo lookup answers `photos`.
+ * An entity manager whose board query answers `rows`, counting the times the
+ * board query is asked, and an outpost tally (`outpostPointsStore.ts`'s part)
+ * over `outposts`, counting its calls; the visible-photo lookup answers
+ * `photos`.
  */
 const fakeEm = (
   rows: unknown[],
   photos: { userid: number; photo_version: number }[] = [],
-  outposts: unknown[] = bareOutposts(rows.length),
+  outposts: Parameters<typeof tallyOutposts>[0] = bareOutposts(rows.length),
 ) => {
   const calls = { count: 0, sql: "", outpostAsks: 0, photoSql: "", photoAsks: 0 };
   const em = {
@@ -51,17 +62,17 @@ const fakeEm = (
     },
     getConnection: () => ({
       execute: async (sql: string) => {
-        if (sql === OUTPOSTS_SQL) {
-          calls.outpostAsks++;
-          return outposts;
-        }
         calls.count++;
         calls.sql = sql;
         return rows;
       },
     }),
   } as unknown as EntityManager;
-  return { em, calls };
+  const tallies: OutpostTallies = async () => {
+    calls.outpostAsks++;
+    return tallyOutposts(outposts);
+  };
+  return { em, calls, tallies };
 };
 
 describe("rankRows", () => {
@@ -137,16 +148,6 @@ describe("rankRows", () => {
   });
 });
 
-describe("OUTPOSTS_SQL", () => {
-  test("reads every Map Room 2 outpost, its holder and what it paid main in one query, never an Inferno yard", () => {
-    const sql = OUTPOSTS_SQL.replace(/\s+/g, " ");
-    expect(sql).toContain("SELECT o.userid, o.buildingdata, o.mainpointsearned FROM bym.save o");
-    expect(sql).toContain("o.type = 'outpost'");
-    expect(sql).not.toContain("inferno");
-    expect(sql).not.toContain("?");
-  });
-});
-
 describe("BOARD_SQL", () => {
   test("orders by empire points, then who reached them first, then user id", () => {
     expect(BOARD_SQL.replace(/\s+/g, " ")).toContain(
@@ -174,8 +175,8 @@ describe("empireBoard", () => {
   });
 
   test("sends the top 100 and the asker's own row when they are in it", async () => {
-    const { em } = fakeEm(sqlRows(150));
-    const board = await empireBoard(em, redis, 7, 1_000);
+    const { em, tallies } = fakeEm(sqlRows(150));
+    const board = await empireBoard(em, redis, 7, 1_000, tallies);
     expect(board.top).toHaveLength(TOP_SIZE);
     expect(board.top[0]!.rank).toBe(1);
     expect(board.top.at(-1)!.rank).toBe(100);
@@ -185,8 +186,8 @@ describe("empireBoard", () => {
   });
 
   test("finds the asker's own place below the top 100", async () => {
-    const { em } = fakeEm(sqlRows(150));
-    const board = await empireBoard(em, redis, 142, 1_000);
+    const { em, tallies } = fakeEm(sqlRows(150));
+    const board = await empireBoard(em, redis, 142, 1_000, tallies);
     expect(board.you).toEqual({
       rank: 142,
       userId: 142,
@@ -201,36 +202,36 @@ describe("empireBoard", () => {
   });
 
   test("an asker who is not ranked (a bot, banned, no yard) gets no row", async () => {
-    const { em } = fakeEm(sqlRows(3));
-    const board = await empireBoard(em, redis, 99, 1_000);
+    const { em, tallies } = fakeEm(sqlRows(3));
+    const board = await empireBoard(em, redis, 99, 1_000, tallies);
     expect(board.you).toBeNull();
     expect(board.top).toHaveLength(3);
   });
 
   test("the board is worked out once and served from the store until it expires", async () => {
-    const { em, calls } = fakeEm(sqlRows(150));
-    await empireBoard(em, redis, 1, 1_000);
-    const again = await empireBoard(em, redis, 120, 1_100);
+    const { em, calls, tallies } = fakeEm(sqlRows(150));
+    await empireBoard(em, redis, 1, 1_000, tallies);
+    const again = await empireBoard(em, redis, 120, 1_100, tallies);
     expect(calls.count).toBe(1);
     expect(calls.outpostAsks).toBe(1);
     expect(again.builtAt).toBe(1_000);
     expect(again.you?.rank).toBe(120);
-    expect(await redis.ttl(BOARD_KEY)).toBe(BOARD_TTL);
+    expect(await redis.ttl(BOARD_KEY)).toBe(BOARD_KEEP);
   });
 
   test("a stored row carries no Discord tag", async () => {
-    const { em } = fakeEm(sqlRows(2).map((row) => ({ ...row, discord_tag: "someone#1234" })));
-    const board = await empireBoard(em, redis, 1, 1_000);
+    const { em, tallies } = fakeEm(sqlRows(2).map((row) => ({ ...row, discord_tag: "someone#1234" })));
+    const board = await empireBoard(em, redis, 1, 1_000, tallies);
     expect(JSON.stringify(board)).not.toContain("someone#1234");
     expect(Object.keys(board.top[0]!).sort()).toEqual(["empirePoints", "name", "outpostPoints", "outposts", "photo", "pic", "rank", "userId", "yardPoints"]);
   });
 
   test("each row carries its visible photo, looked up for every answer in one query", async () => {
-    const { em, calls } = fakeEm(sqlRows(150), [
+    const { em, calls, tallies } = fakeEm(sqlRows(150), [
       { userid: 2, photo_version: 4 },
       { userid: 142, photo_version: 1 },
     ]);
-    const board = await empireBoard(em, redis, 142, 1_000);
+    const board = await empireBoard(em, redis, 142, 1_000, tallies);
     expect(board.top[0]!.photo).toBeNull();
     expect(board.top[1]!.photo).toBe(4);
     expect(board.you?.photo).toBe(1);
@@ -244,9 +245,102 @@ describe("empireBoard", () => {
   });
 
   test("an empty board is fine", async () => {
-    const { em } = fakeEm([]);
-    const board = await empireBoard(em, redis, 1, 1_000);
+    const { em, tallies } = fakeEm([]);
+    const board = await empireBoard(em, redis, 1, 1_000, tallies);
     expect(board).toEqual({ top: [], you: null, total: 0, builtAt: 1_000 });
+  });
+});
+
+describe("empireBoard: one build at a time (patch 11.10)", () => {
+  let redis: ReturnType<typeof memoryRedis>;
+  /** Lets a rebuild running behind the answer finish. */
+  const settle = () => Bun.sleep(20);
+
+  beforeEach(() => {
+    redis = memoryRedis();
+  });
+
+  test("a build older than BOARD_TTL is served at once while one rebuild runs behind it", async () => {
+    const { em, calls, tallies } = fakeEm(sqlRows(150));
+    await empireBoard(em, redis, 1, 1_000, tallies);
+    const stale = await empireBoard(em, redis, 1, 1_000 + BOARD_TTL, tallies);
+    expect(stale.builtAt).toBe(1_000);
+    await settle();
+    expect(calls.count).toBe(2);
+    const fresh = await empireBoard(em, redis, 1, 1_000 + BOARD_TTL + 1, tallies);
+    expect(fresh.builtAt).toBe(1_000 + BOARD_TTL);
+    expect(await redis.get(BOARD_LOCK_KEY)).toBeNull();
+  });
+
+  test("many reads of an old build start one rebuild, never one each", async () => {
+    const { em, calls, tallies } = fakeEm(sqlRows(150));
+    await empireBoard(em, redis, 1, 1_000, tallies);
+    const answers = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => empireBoard(em, redis, i + 1, 1_000 + BOARD_TTL + i, tallies)),
+    );
+    expect(answers.every((answer) => answer.builtAt === 1_000)).toBe(true);
+    await settle();
+    expect(calls.count).toBe(2);
+    expect(calls.outpostAsks).toBe(2);
+  });
+
+  test("with no build at all, readers at the same moment share one build", async () => {
+    const { em, calls, tallies } = fakeEm(sqlRows(150));
+    const answers = await Promise.all(Array.from({ length: 10 }, (_, i) => empireBoard(em, redis, i + 1, 1_000, tallies)));
+    expect(calls.count).toBe(1);
+    expect(answers.map((answer) => answer.you?.rank)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+
+  test("while another server holds the build lock, an old build is served and nothing is built", async () => {
+    const { em, calls, tallies } = fakeEm(sqlRows(150));
+    await empireBoard(em, redis, 1, 1_000, tallies);
+    await redis.set(BOARD_LOCK_KEY, "someone-else", "EX", "60", "NX");
+    const answer = await empireBoard(em, redis, 1, 1_000 + BOARD_TTL, tallies);
+    await settle();
+    expect(answer.builtAt).toBe(1_000);
+    expect(calls.count).toBe(1);
+    expect(await redis.get(BOARD_LOCK_KEY)).toBe("someone-else");
+  });
+
+  test("with no build and the lock held elsewhere, a reader waits for that build instead of making its own", async () => {
+    const other = fakeEm(sqlRows(150));
+    const { em, calls, tallies } = fakeEm(sqlRows(3));
+    await redis.set(BOARD_LOCK_KEY, "someone-else", "EX", "60", "NX");
+    // The other server stores its build a moment later.
+    setTimeout(async () => {
+      const scratch = memoryRedis();
+      await empireBoard(other.em, scratch, 1, 900, other.tallies);
+      await redis.setex(BOARD_KEY, BOARD_KEEP, (await scratch.get(BOARD_KEY))!);
+    }, 300);
+    const answer = await empireBoard(em, redis, 1, 1_000, tallies);
+    expect(calls.count).toBe(0);
+    expect(answer.builtAt).toBe(900);
+    expect(answer.total).toBe(150);
+  });
+
+  test("a new build lets the ranks of the one it replaces go a minute later", async () => {
+    const { em, tallies } = fakeEm(sqlRows(150));
+    await empireBoard(em, redis, 1, 1_000, tallies);
+    const firstKey = (JSON.parse((await redis.get(BOARD_KEY))!) as { ranksKey: string }).ranksKey;
+    expect(await redis.ttl(firstKey)).toBe(BOARD_KEEP + 60);
+    await empireBoard(em, redis, 1, 1_000 + BOARD_TTL, tallies);
+    await settle();
+    const secondKey = (JSON.parse((await redis.get(BOARD_KEY))!) as { ranksKey: string }).ranksKey;
+    expect(secondKey).not.toBe(firstKey);
+    expect(await redis.ttl(firstKey)).toBe(60);
+    expect(await redis.ttl(secondKey)).toBe(BOARD_KEEP + 60);
+  });
+
+  test("a failed build lets go of the lock, and the next reader builds", async () => {
+    const { em, calls, tallies } = fakeEm(sqlRows(5));
+    const failing: OutpostTallies = async () => {
+      throw new Error("database away");
+    };
+    await expect(empireBoard(em, redis, 1, 1_000, failing)).rejects.toThrow("database away");
+    expect(await redis.get(BOARD_LOCK_KEY)).toBeNull();
+    const board = await empireBoard(em, redis, 1, 1_001, tallies);
+    expect(board.builtAt).toBe(1_001);
+    expect(calls.count).toBe(2);
   });
 });
 

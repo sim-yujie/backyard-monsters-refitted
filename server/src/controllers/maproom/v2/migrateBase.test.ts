@@ -114,6 +114,8 @@ mock.module("../../../services/base/attackSessionStore.js", () => ({
   startAttackSession: async () => {},
   readAttackSession: async (basesaveid: number) =>
     sessions.has(basesaveid) ? { attackerid: THEM, attackid: 1, startedat: 0 } : null,
+  readAttackSessions: async (basesaveids: readonly number[]) =>
+    basesaveids.map((basesaveid) => (sessions.has(basesaveid) ? { attackerid: THEM, attackid: 1, startedat: 0 } : null)),
   endAttackSession: async () => {},
 }));
 

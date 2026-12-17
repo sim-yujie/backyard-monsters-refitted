@@ -171,8 +171,9 @@ export interface SmartMoved {
  * Every check that writes nothing runs first: the setting, the camp (Map Room
  * 2, the player's world, nobody attacking it, its last attack landed), the
  * plan, the range, and that the moves needed now are exactly `acceptedKey`.
- * The moves are then made in one transaction, under the yards' locks
- * (`makeRepeatMoves`, which checks the key again). Should `start` throw (any
+ * The moves are then made in one transaction, under the locks of the yards
+ * they name (`makeRepeatMoves`, which refuses `movesChanged` if one is no
+ * longer possible). Should `start` throw (any
  * refusal of the attack load), the moves are put back before the error goes
  * on, so a refused attack leaves every yard as it was.
  *
@@ -223,7 +224,7 @@ export const startWithSmartMoves = async <T>(
     const { verdict: range } = await rangeCheckV2(user, { baseid, cell: camp.cell });
     if (!range.ok) throw autoAttackRefusedErr("outOfRange");
 
-    const { move, reaching, yards, keepShields, shielded } = await handMoves(user, camp, stored, now);
+    const { move, yards, keepShields, shielded } = await handMoves(user, camp, stored, now);
     if (move.kind === "short") {
       const missing = move.short.map((item) => ({ kind: "monster" as const, id: item.id, need: item.need, have: item.have }));
       throw autoAttackRefusedErr("missing", { missing });
@@ -233,7 +234,7 @@ export const startWithSmartMoves = async <T>(
     // Moves that need the shielded outposts, which the player has not said yes to.
     if (shielded.length > 0 && !useShields) throw autoAttackRefusedErr("shielded", { shielded });
 
-    const moved = await makeRepeatMoves(user, planNeeds(stored.plan).monsters, reaching, acceptedKey, now);
+    const moved = await makeRepeatMoves(user, move.moves, now);
     let started: T;
     try {
       started = await start(keepShields);

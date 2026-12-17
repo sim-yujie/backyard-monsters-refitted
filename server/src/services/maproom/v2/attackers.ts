@@ -1,5 +1,4 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
-import { AttackLogs } from "../../../database/models/attacklogs.model.js";
 
 /**
  * Which of `ownerIds` have ever attacked `userid` (`bym.attack_logs`,
@@ -7,18 +6,21 @@ import { AttackLogs } from "../../../database/models/attacklogs.model.js";
  * Room 2 map. No time window, the same rule as the fog of war's revealed
  * attackers (`docs/design/fog-of-war.md` §3.4): once an attacker, always one.
  * An outpost attack logs the owner's main yard as defender, so those count.
+ *
+ * Each attacker once, as plain rows (it read one entity per attack), from the
+ * `(defender_userid, attacker_userid)` index alone.
  */
 export const attackersAmong = async (
   em: EntityManager,
   userid: number,
   ownerIds: number[],
 ): Promise<Set<number>> => {
-  const others = ownerIds.filter((id) => id !== userid);
+  const others = [...new Set(ownerIds)].filter((id) => id !== userid);
   if (others.length === 0) return new Set();
-  const logs = await em.find(
-    AttackLogs,
-    { defender_userid: userid, attacker_userid: { $in: others } },
-    { fields: ["attacker_userid"] },
+  const marks = others.map(() => "?").join(", ");
+  const rows = await em.execute<{ attacker_userid: number }[]>(
+    `SELECT DISTINCT attacker_userid FROM bym.attack_logs WHERE defender_userid = ? AND attacker_userid IN (${marks})`,
+    [userid, ...others],
   );
-  return new Set(logs.map(({ attacker_userid }) => attacker_userid));
+  return new Set(rows.map((row) => Number(row.attacker_userid)));
 };

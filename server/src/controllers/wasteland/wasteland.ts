@@ -76,13 +76,13 @@ export const wastelandState: KoaController = async (ctx) => {
     ? await Promise.all([
         owner ? [] : friendCalls(em, user.userid, window.startsAt),
         owner ? [] : paidHelps(em, user.userid, window.startsAt, window.helperMinDamage),
-        // The player's own thank-you notes (patch 11.10): the room shows them over the player's own map.
-        helperThanks(em, user.userid, window.startsAt, window.helperMinDamage),
+        // The player's own thank-you notes (patch 11.10); the room shows them on the player's own map.
+        owner ? [] : helperThanks(em, user.userid, window.startsAt, window.helperMinDamage),
       ])
     : [[], [], []];
   ctx.status = Status.OK;
   const view = wastelandView({ window, now, chain, record, owner, friendCalls: calls, helped, thanks });
-  // A friend's: their called yard alone (owner, 16 Dec 2026); the player's own thank-you notes stay.
+  // A friend's: their called yard alone (owner, 16 Dec 2026).
   ctx.body = { error: 0, ...(owner ? friendCallView(view) : view) };
 };
 

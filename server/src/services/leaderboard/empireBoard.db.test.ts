@@ -7,9 +7,9 @@ import { User } from "../../database/models/user.model.js";
 import { STARTER_KITS } from "../../game-data/starterKits.js";
 import { estimateMainPointsEarned } from "../maproom/v2/outpostEarned.js";
 import { seedMainPointsEarned } from "../maproom/v2/outpostEarnedSeed.js";
-import { tallyOutposts } from "../maproom/v2/outpostPoints.js";
+import { outpostTallies } from "../maproom/v2/outpostPointsStore.js";
 import { kitBuildings } from "../yard/starterKit.js";
-import { BOARD_SQL, OUTPOSTS_SQL, rankRows } from "./empireBoard.js";
+import { BOARD_SQL, rankRows } from "./empireBoard.js";
 
 /**
  * The leaderboard's query against a real Postgres (beta.4): the order, the
@@ -52,7 +52,7 @@ describe.skipIf(!dbName)("the empire leaderboard query (beta.4)", () => {
 
   /** Our test players in board order, as the two queries rank them among everyone. */
   const ours = async () =>
-    rankRows(await sql(BOARD_SQL), tallyOutposts(await sql(OUTPOSTS_SQL)))
+    rankRows(await sql(BOARD_SQL), await outpostTallies(orm.em.fork()))
       .filter((row) => row.name.startsWith(PREFIX))
       .map((row) => ({ name: row.name.slice(PREFIX.length), points: row.empirePoints, outposts: row.outposts }));
 
