@@ -692,13 +692,6 @@ button.nb-quest__front:disabled { cursor: progress; }
   to { box-shadow: 0 0 0 2px #ffd864, 0 0 16px 5px rgb(255 206 70 / 90%); }
 }
 
-.nb--classic .nb-quest--ready .nb-quest__front { box-shadow: 0 0 0 2px #e8a019, 0 0 10px 2px rgb(240 150 20 / 70%); animation-name: nb-quest-glow-classic; }
-
-@keyframes nb-quest-glow-classic {
-  from { box-shadow: 0 0 0 2px #e8a019, 0 0 6px 1px rgb(240 150 20 / 55%); }
-  to { box-shadow: 0 0 0 2px #ffbf3a, 0 0 16px 5px rgb(250 170 30 / 90%); }
-}
-
 .nb-quest__tap { font: 15px/1.1 var(--font-display); color: #2f7d12; text-shadow: 0 1px 0 rgb(255 255 255 / 70%); }
 
 /* The back: "Swap this quest?" and the game's painted Yes / No plates. */
@@ -950,21 +943,6 @@ button.nb-quest__front:disabled { cursor: progress; }
   .nb[data-tab="today"] .nb__slot--claim .nb-poster__body { gap: 5px 10px; }
   .nb[data-tab="today"] .nb__slot .nb-quests { gap: 3px; }
 }
-
-/* ── Classic (the Flash look): dustier, warmer letters ────────────────────── */
-
-.nb--classic { --nb-title: #7a2c06; }
-.nb--classic .nb-poster { filter: saturate(0.85) contrast(0.97); }
-.nb--classic .nb__title-word {
-  color: #ffcc33;
-  -webkit-text-stroke: 1.5px #4a2205;
-  paint-order: stroke fill;
-  text-shadow: 0 3px 0 #4a2205;
-}
-
-.nb--classic .nb-poster__title { color: #7a2c06; text-shadow: 0 2px 0 rgb(255 240 200 / 80%); }
-.nb--classic .nb__tab--on { background: linear-gradient(#ffe066, #f39c12); }
-.nb--classic .nb-day--today { background: linear-gradient(#ffe066, #f39c12); box-shadow: 0 0 0 3px #ffcc33, 0 0 14px 3px rgb(255 160 20 / 70%); }
 
 /* ── Phones: full screen, swipe between the posters ───────────────────────── */
 

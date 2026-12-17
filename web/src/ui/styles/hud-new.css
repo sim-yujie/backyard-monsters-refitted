@@ -769,10 +769,6 @@ html[data-hud="new"]:not(#_) .chat-box__page > .yard-switcher__list {
   text-shadow: none;
 }
 
-html[data-hud="new"][data-skin="flash"]:not(#_) .chat-box__page .yard-switcher__item[aria-current="true"] {
-  color: var(--tk-name);
-}
-
 /* A narrow iPad (upright, Split View): beside the bottom-right cluster the
    open chat would be too narrow, so it opens over the cluster's row, up to
    the column. */

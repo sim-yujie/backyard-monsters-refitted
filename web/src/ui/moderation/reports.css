@@ -29,16 +29,8 @@
   --mod-reports-quote: rgb(0 0 0 / 22%);
 }
 
-:root[data-skin="flash"] .mod-reports-window {
-  --mod-reports-quote: rgb(255 250 235 / 70%);
-}
-
 .popup-backdrop:has(> .mod-reports-window) {
   padding-top: calc(var(--hud-height, 0px) + var(--space-2));
-}
-
-:root[data-skin="flash"] .mod-reports-window .panel__title {
-  padding-top: 3px;
 }
 
 .mod-reports-window > .panel__body {
@@ -307,10 +299,6 @@
 .mod-reports__badge--amber { background: rgb(255 190 60 / 24%); border-color: rgb(255 200 80 / 60%); }
 .mod-reports__badge--red { background: rgb(230 60 50 / 26%); border-color: rgb(255 110 100 / 60%); }
 .mod-reports__badge--green { background: rgb(60 180 80 / 24%); border-color: rgb(100 210 120 / 60%); }
-:root[data-skin="flash"] .mod-reports__badge--blue { background: rgb(42 85 196 / 12%); border-color: rgb(42 85 196 / 40%); color: #1c3d8f; }
-:root[data-skin="flash"] .mod-reports__badge--amber { background: rgb(200 120 10 / 14%); border-color: rgb(160 90 0 / 45%); color: #6e3e00; }
-:root[data-skin="flash"] .mod-reports__badge--red { background: rgb(180 35 35 / 12%); border-color: rgb(180 35 35 / 45%); color: #8f1c1c; }
-:root[data-skin="flash"] .mod-reports__badge--green { background: rgb(31 122 58 / 12%); border-color: rgb(31 122 58 / 45%); color: #165a2a; }
 
 /* Empty and waiting states: "Nothing needs you", "Pick a player". */
 .mod-reports__empty {
@@ -455,19 +443,9 @@
   font-size: var(--text-sm);
 }
 
-:root[data-skin="flash"] .mod-reports__result {
-  background: rgb(31 122 58 / 12%);
-  border-color: rgb(31 122 58 / 45%);
-}
-
 .mod-reports__result--problem {
   border-color: var(--colour-danger);
   background: rgb(230 60 50 / 18%);
-}
-
-:root[data-skin="flash"] .mod-reports__result--problem {
-  border-color: rgb(180 35 35 / 45%);
-  background: rgb(180 35 35 / 10%);
 }
 
 .mod-reports__line {
@@ -558,10 +536,6 @@
 .mod-reports__snap-line.is-reported {
   background: rgb(230 60 50 / 24%);
   box-shadow: inset 3px 0 0 var(--colour-danger);
-}
-
-:root[data-skin="flash"] .mod-reports__snap-line.is-reported {
-  background: rgb(180 35 35 / 12%);
 }
 
 .mod-reports__snap-line.is-reported .mod-reports__snap-text {
@@ -1026,16 +1000,6 @@
   filter: hue-rotate(-24deg) saturate(1.35) brightness(0.95);
 }
 
-:root[data-skin="flash"] .mod-reports-window .btn.mod-reports__danger {
-  /* Classic's pill drawn in crimson: a hue turn of the yellow pill came out pink. */
-  --skin-button-stroke: #5c120c;
-  border: 2px solid #5c120c;
-  border-image: none;
-  border-radius: 999px;
-  background: linear-gradient(#ec5a48, #c0281d 55%, #9e1d14);
-  box-shadow: inset 0 2px 0 rgb(255 255 255 / 35%), inset 0 -2px 0 rgb(0 0 0 / 20%), 0 2px 2px rgb(60 20 0 / 35%);
-}
-
 :root[data-skin] .mod-reports-window .btn.mod-reports__danger:disabled {
   filter: grayscale(0.85) brightness(0.8);
   cursor: not-allowed;
@@ -1082,16 +1046,6 @@
 
   .mod-ban-sheet .mod-reports__actions {
     background: rgb(60 72 86);
-  }
-
-  :root[data-skin="flash"] .mod-reports__detail > .mod-reports__actions {
-    background: rgb(233 211 171);
-    box-shadow: 0 -6px 10px -6px rgb(90 50 10 / 35%);
-  }
-
-  :root[data-skin="flash"] .mod-ban-sheet .mod-reports__actions {
-    background: rgb(240 224 190);
-    box-shadow: 0 -6px 10px -6px rgb(90 50 10 / 35%);
   }
 
   /* Room for the lines: the "Applies to ..." line goes; the plates say enough. */

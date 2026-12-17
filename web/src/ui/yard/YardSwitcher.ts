@@ -13,7 +13,6 @@ import {
   seedOutpostLabels,
   setOutpostLabels,
 } from "@/game/yard/outpostLabels";
-import { classicLook } from "@/game/classicLook";
 import {
   outpostCountText,
   ownYardsOf,
@@ -332,7 +331,7 @@ export class YardSwitcher {
     const countText = outpostCountText(entries.length - 1);
     const main = store.target.kind !== "outpost";
     this.where.replaceChildren(
-      gameIcon(main ? "townhall" : classicLook() ? "outpostclassic" : "outpost", {
+      gameIcon(main ? "townhall" : "outpost", {
         size: 32,
         decorative: true,
         className: "yard-switcher__icon",

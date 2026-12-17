@@ -9,8 +9,8 @@ import { artUrl } from "@/artUrl";
  * The Notice Board's poster (look A, owner pick 14 Dec 2026): a sheet of
  * paper pinned to the cork, slightly tilted, with a red push pin (two on a
  * wide or big poster), a hand-lettered title and a red NEW rosette. The
- * Classic look (Flash) gets dustier paper and warmer letters from the board's
- * `nb--classic` class; nothing here changes per look.
+ * same paper in both looks (owner, 17 Dec 2026: one interface); only a
+ * poster's painted picture follows the Classic/Modern switch.
  *
  * {@link posterCard} is what the board pins; the rest are the small pieces a
  * tab builds its posters from, so every poster speaks the same language:

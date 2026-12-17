@@ -633,17 +633,8 @@ describe("Layout faults (picture tester, 9 Nov)", () => {
     expect(rule(".events-claim__what .events-reward")).toMatch(/flex-direction: row;/);
   });
 
-  it("gives Classic's cream a dark orange for countdowns, not the light one", () => {
+  it("gives countdowns the panel's hot text colour (the Classic cream is gone, owner 17 Dec 2026)", () => {
     expect(rule(".events-card__countdown")).toMatch(/color: var\(--events-hot-text\);/);
-    const classic = /--events-hot-text: #([0-9a-f]{6});/.exec(rule(':root[data-skin="flash"] .events-panel'))?.[1];
-    expect(classic).toBeDefined();
-    // Relative luminance well under the cream's, at least 4.5:1 against #f3e3c3.
-    const lin = (c: number): number => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
-    const lum = (hex: string): number => {
-      const [r, g, b] = [0, 2, 4].map((i) => lin(parseInt(hex.slice(i, i + 2), 16)));
-      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-    };
-    expect((lum("f3e3c3") + 0.05) / (lum(classic!) + 0.05)).toBeGreaterThanOrEqual(4.5);
   });
 });
 
@@ -757,7 +748,7 @@ describe("EventsPanel: the New to Map Room 2 card", () => {
     expect(css).toMatch(/\.events-welcome__help\[hidden\] \{\s*display: none;/);
     const phone = css.slice(css.lastIndexOf("@media (max-width: 620px)"));
     expect(phone).toMatch(/\.events-welcome__days \{\s*grid-row: 2;/);
-    expect(css).toMatch(/:root\[data-skin="flash"\] \.events-card--mr2-welcome \{/);
+    expect(css).not.toMatch(/data-skin="flash"/);
   });
 });
 

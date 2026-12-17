@@ -260,11 +260,6 @@
   }
 }
 
-/* Classic's build-menu pictures are Flash's, on a white square: let the paper show through. */
-:root[data-skin="flash"] .building-window .building-window__tab--job .building-window__tab-pic {
-  mix-blend-mode: multiply;
-}
-
 /* ── Round 1 (astra): targets, scroll cue, the owner's card ─────────────── */
 
 /* The card's buttons and its Details row are 44px to a finger here. */

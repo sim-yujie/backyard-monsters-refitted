@@ -18,8 +18,8 @@ const yard = (extra: Partial<Parameters<typeof outpostBonusModel>[0]> = {}) => (
 });
 
 let shown: OutpostBonus | null = null;
-const mount = (model: OutpostBonusModel, options: ConstructorParameters<typeof OutpostBonus>[1] = {}): OutpostBonus => {
-  shown = new OutpostBonus(model, options);
+const mount = (model: OutpostBonusModel): OutpostBonus => {
+  shown = new OutpostBonus(model);
   document.body.append(shown.element);
   return shown;
 };
@@ -136,9 +136,9 @@ describe("a round flag button, no words (bug #99 round 2, owner 14 Dec 2026)", (
     ).toHaveLength(0);
   });
 
-  it("the Classic look's flag in Classic", () => {
-    const chips = mount(rocks, { classic: true });
-    expect(chips.element.querySelector<HTMLElement>(".outpost-bonus__flag")!.dataset["icon"]).toBe("outpostclassic");
+  it("the Modern flag in both looks (owner, 17 Dec 2026: one interface)", () => {
+    const chips = mount(rocks);
+    expect(chips.element.querySelector<HTMLElement>(".outpost-bonus__flag")!.dataset["icon"]).toBe("outpost");
   });
 
   it("a tap opens the three rows; a second tap shuts them", () => {

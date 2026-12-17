@@ -160,9 +160,8 @@ const button = (className: string, label?: string): HTMLButtonElement => {
 const icon = (name: GameIconName, size: 16 | 24 | 32 = 24, className = ""): HTMLImageElement =>
   gameIcon(name, { size, decorative: true, className });
 
-/** The game's painted outpost icon, the Classic one in Classic. */
-const outpostIcon = (size: 16 | 24 | 32 = 24, className = ""): HTMLImageElement =>
-  icon(classicLook() ? "outpostclassic" : "outpost", size, className);
+/** The game's painted outpost icon. */
+const outpostIcon = (size: 16 | 24 | 32 = 24, className = ""): HTMLImageElement => icon("outpost", size, className);
 
 const portrait = (id: string, className: string): HTMLImageElement => {
   const image = el("img", className);

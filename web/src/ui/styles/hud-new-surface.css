@@ -30,21 +30,6 @@ html[data-hud="new"][data-skin="scrap"]:not(#_) {
   --hs-chip-filter: brightness(0.82);
 }
 
-html[data-hud="new"][data-skin="flash"]:not(#_) {
-  --hs-texture: url("/ui/hud-surface/grain.png");
-  --hs-ink: #1c0902;
-  --hs-light: rgb(255 215 145 / 24%);
-  --hs-stud: radial-gradient(circle at 40% 35%, #fff0b0 0 1px, #e6b35a 1.6px, #5a3006 2.6px, transparent 3.2px);
-  --hs-rail: linear-gradient(180deg, #3a1a07 0%, #240f03 100%);
-  --hs-trim: #c58a3c;
-  --hs-plate: url("/ui/skin/flash/chip.webp") 30 44 fill / 8px 12px stretch;
-  --hs-plate-filter: none;
-  --hs-end: url("/ui/skin/flash/chip.webp") 30 44 fill / 8px 12px stretch;
-  --hs-end-filter: hue-rotate(-8deg) saturate(1.3) brightness(1.15);
-  --hs-chip: url("/ui/skin/flash/chip.webp") 30 44 fill / 14px 22px stretch;
-  --hs-chip-filter: none;
-}
-
 /* The readouts' fill bar: a sunk gauge track, not an underline (its size kept). */
 html[data-hud="new"][data-skin]:not(#_) .hud--corner .hud__cap-bar {
   border-radius: 99px;
@@ -154,22 +139,6 @@ html[data-hud="new"][data-skin]:not(#_) .hud--corner .hud__bar .hud__workers { -
     mix-blend-mode: hard-light;
     opacity: 0.9;
     pointer-events: none;
-  }
-
-  /* Classic: Flash's glossy candy pill in that colour, a cream rim, inked. */
-  html[data-hud="new"][data-skin="flash"]:not(#_) .hud--corner .hud__bar :is(.hud__resource .hud__resource-button, .hud__workers .hud__workers-button)::after {
-    inset: 0 1px;
-    border: 0;
-    border-image: none;
-    border-radius: 999px;
-    background:
-      linear-gradient(180deg, rgb(255 255 255 / 22%) 0%, rgb(255 255 255 / 6%) 34%, transparent 36%),
-      linear-gradient(180deg, color-mix(in srgb, var(--hs-res) 52%, #1a0800) 0%, color-mix(in srgb, var(--hs-res) 26%, #120500) 100%);
-    box-shadow:
-      inset 0 0 0 2px color-mix(in srgb, var(--hs-res) 55%, #fff0c8),
-      inset 0 -3px 0 2px rgb(0 0 0 / 28%),
-      0 0 0 2px var(--hs-ink);
-    filter: drop-shadow(0 3px 2px rgb(0 0 0 / 50%));
   }
 
   /* The box: the profile on the chip plate (Modern: its socket round the critter). */

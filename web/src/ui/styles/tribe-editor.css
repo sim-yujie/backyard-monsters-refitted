@@ -314,25 +314,6 @@
   display: none;
 }
 
-/* The Classic look's parchment panel: the ice blue read pale on it, so the
-   chosen view and level are a deep blue with white words, and the status
-   line is dark enough to read. */
-:root[data-skin="flash"] .tribe-edit-bar.tribe-edit-bar--wasteland :is(.tribe-editor__view, .tribe-editor__level).tribe-editor__mode.tribe-editor__mode--wasteland.is-active[aria-pressed="true"] {
-  border-color: #134a78;
-  background: linear-gradient(#2f86c6, #1d5f96);
-  box-shadow: inset 0 0 0 2px #9fd6ff;
-  color: #fff;
-}
-
-:root[data-skin="flash"] .tribe-edit-bar--wasteland .tribe-editor__message {
-  color: #7a3b00;
-}
-
-:root[data-skin="flash"] .tribe-edit-bar--wasteland .tribe-editor__selection--wasteland {
-  border-color: rgba(47, 134, 198, 0.45);
-  background: rgba(47, 134, 198, 0.08);
-}
-
 /* Codex stand-in (neon quota) round 1: every control at least 44 px tall. */
 .tribe-edit-bar--wasteland :is(.tribe-editor__view, .tribe-editor__level).tribe-editor__mode[aria-pressed] {
   opacity: 1;
@@ -353,31 +334,6 @@
   display: none;
 }
 
-/* The Classic look's parchment panel: the ice blue read pale on it, so the
-   chosen view and level are a deep blue with white words, and the status
-   line is dark enough to read. */
-:root[data-skin="flash"] .tribe-edit-bar.tribe-edit-bar--wasteland :is(.tribe-editor__view, .tribe-editor__level).tribe-editor__mode.tribe-editor__mode--wasteland.is-active[aria-pressed="true"] {
-  border-color: #134a78;
-  background: linear-gradient(#2f86c6, #1d5f96);
-  box-shadow: inset 0 0 0 2px #9fd6ff;
-  color: #fff;
-}
-
-:root[data-skin="flash"] .tribe-edit-bar--wasteland .tribe-editor__mode-chip--wasteland {
-  border-color: #2f86c6;
-  background: rgba(47, 134, 198, 0.14);
-  color: #134a78;
-}
-
-:root[data-skin="flash"] .tribe-edit-bar--wasteland .tribe-editor__message {
-  color: #7a3b00;
-}
-
-:root[data-skin="flash"] .tribe-edit-bar--wasteland .tribe-editor__selection--wasteland {
-  border-color: rgba(47, 134, 198, 0.45);
-  background: rgba(47, 134, 198, 0.08);
-}
-
 /* Codex stand-in (neon quota) round 1: Save and the ways out stay at the
    foot of the scrolling bar, and every control is at least 44 px tall. */
 .tribe-edit-bar--wasteland .tribe-editor__foot {
@@ -390,11 +346,6 @@
   background: inherit;
   background-color: var(--colour-surface, #2b3138);
   box-shadow: 0 -10px 12px -8px rgb(0 0 0 / 45%);
-}
-
-:root[data-skin="flash"] .tribe-edit-bar--wasteland .tribe-editor__foot {
-  background-color: #f3e6c8;
-  box-shadow: 0 -10px 12px -8px rgb(90 60 20 / 30%);
 }
 
 .tribe-edit-bar--wasteland :is(.tribe-editor__view, .tribe-editor__level, .tribe-editor__all, .btn--danger, .tribe-editor__ways .btn) {

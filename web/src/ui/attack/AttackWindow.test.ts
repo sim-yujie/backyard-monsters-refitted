@@ -300,10 +300,6 @@ describe("attack-window.css", () => {
     expect(css).not.toMatch(/@media \(max-height: 480px\) \{\s*\.attack-window__grid \{/);
   });
 
-  it("centres the Classic title on the ribbon's red band, in this window only", () => {
-    expect(css).toMatch(/:root\[data-skin="flash"\] \.attack-window \.panel__title \{[^}]*padding-top: 3px;/);
-  });
-
   it("fades the scrolling edges and keeps a gap under the name line", () => {
     expect(css).toMatch(/\.attack-window__body--more-below \{[^}]*mask-image: linear-gradient\(to bottom/);
     expect(css).toMatch(/\.attack-window__body--more-above \{[^}]*mask-image: linear-gradient\(to bottom/);

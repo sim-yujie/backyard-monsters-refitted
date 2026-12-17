@@ -1523,15 +1523,6 @@
   border-color: var(--colour-warning);
 }
 
-/* Classic's parchment: the amber is too soft beside the brown text; the damage chip's red reads (neon). */
-:root[data-skin="flash"] .attack-end__status-warn {
-  color: var(--colour-danger);
-}
-
-:root[data-skin="flash"] .attack-end__status--saved.attack-end__status--warned {
-  border-color: var(--colour-danger);
-}
-
 .attack-end__status-warn-icon {
   flex: none;
   margin-top: 2px;

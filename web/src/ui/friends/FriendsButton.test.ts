@@ -75,7 +75,7 @@ describe("the button", () => {
     // The painted button (owner, 15 Dec 2026): its name on the picture, the word kept for screen readers.
     const disc = button.querySelector<HTMLElement>(".yard-dock__disc.yard-dock__disc--painted")!;
     expect(disc.style.getPropertyValue("--dock-art-modern")).toContain("/ui/dock/modern/friends.webp");
-    expect(disc.style.getPropertyValue("--dock-art-classic")).toContain("/ui/dock/classic/friends.webp");
+    expect(disc.style.getPropertyValue("--dock-art-classic")).toBe("");
     expect(button.classList.contains("yard-dock__button--painted")).toBe(true);
     expect(button.querySelector(".yard-dock__label")!.textContent).toBe("Friends");
     expect(button.dataset["dock"]).toBe("friends");

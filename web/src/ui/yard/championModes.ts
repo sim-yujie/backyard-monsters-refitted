@@ -4,7 +4,6 @@ import {
   hasHabits,
   type ChampionStance,
 } from "@/game/combat/rules";
-import { classicLook } from "@/game/classicLook";
 import { gameIcon, type GameIconName } from "../gameIcon";
 import {
   STANCE_NAMES,
@@ -111,9 +110,9 @@ export interface ModesBlockOptions {
   readonly forgetting: (stance: ChampionStance) => boolean;
 }
 
-/** A habit's painted badge icon in the look the page is in (Modern, or Classic's softer paint). */
+/** A habit's painted badge icon. */
 const habitIcon = (kind: "active" | "unproven" | "faded"): HTMLImageElement =>
-  gameIcon(`habit${kind}${classicLook() ? "classic" : ""}` as GameIconName, {
+  gameIcon(`habit${kind}` as GameIconName, {
     size: 16,
     decorative: true,
     className: "champion__habit-icon",

@@ -1,6 +1,5 @@
 import type { AllianceResult, MyAlliance } from "@/api/alliance";
 import type { GoalMenuItem, GoalView } from "@/api/allianceProgress";
-import { classicLook } from "@/game/classicLook";
 import { formatAmount, formatCountdown } from "@/ui/format";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { make } from "@/ui/friends/rows";
@@ -57,8 +56,8 @@ export const GOAL_ICONS: Readonly<Record<string, GameIconName>> = {
 
 export const goalIcon = (kind: string): GameIconName => GOAL_ICONS[kind] ?? "alliance";
 
-/** The Goals tab's own icon: the archery target, painted for each look. */
-export const goalsTabIcon = (): GameIconName => (classicLook() ? "goalsclassic" : "goals");
+/** The Goals tab's own icon: the archery target. */
+export const goalsTabIcon = (): GameIconName => "goals";
 
 const TIER_WORDS: Readonly<Record<GoalView["tier"], string>> = { easy: "Easy", medium: "Medium", hard: "Hard" };
 

@@ -36,10 +36,6 @@
   color: var(--colour-warning);
 }
 
-:root[data-skin="flash"] .auto-attack-action--warn {
-  color: var(--colour-danger);
-}
-
 /* The sign hangs beside the words, so a second line starts under the first word (neon). */
 .auto-attack-action__line--warn {
   display: flex;
@@ -771,37 +767,6 @@
 
 .auto-attack-meter--empty {
   --repeat-count: #ff8a8a;
-}
-
-/* Classic: the cream window, an espresso track as the camp's health bar has. */
-:root[data-skin="flash"] .auto-attack-meter {
-  --repeat-count: #2e7d1f;
-
-  border-color: rgb(143 111 71 / 70%);
-  background: rgb(255 248 232 / 45%);
-}
-
-:root[data-skin="flash"] .auto-attack-meter__bar {
-  border: 1.5px solid #8f6f47;
-  background: #3a2616;
-}
-
-/* Classic counts: darker shades of the same three, readable on cream. */
-:root[data-skin="flash"] .auto-attack-meter--mid {
-  --repeat-count: #8a6500;
-}
-
-:root[data-skin="flash"] .auto-attack-meter--low {
-  --repeat-count: #b4520a;
-}
-
-:root[data-skin="flash"] .auto-attack-meter--empty {
-  --repeat-count: #b42318;
-}
-
-:root[data-skin="flash"] .auto-attack-meter--empty .auto-attack-meter__bar {
-  border-color: rgb(224 82 82 / 55%);
-  background: repeating-linear-gradient(135deg, rgb(224 82 82 / 22%) 0 4px, transparent 4px 8px), #3a2616;
 }
 
 /* One line over the plates (a phone on its side, `BaseWindow`): label, bar, count, when the next is back. */

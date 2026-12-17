@@ -1,5 +1,4 @@
 import type { SmartMoveResponse } from "@/api/smartMove";
-import { classicLook } from "@/game/classicLook";
 import { gameIcon } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
 import { scrollHint } from "./AttackWindow";
@@ -169,7 +168,7 @@ export class SmartMoveSheet {
     const words = SMART_MOVE_TEXT.moves(this.offer.moves.length);
     count.title = `${words} first`;
     count.append(
-      gameIcon(classicLook() ? "outpostclassic" : "outpost", { size: 24, decorative: true }),
+      gameIcon("outpost", { size: 24, decorative: true }),
       el("span", "", words),
     );
     // Beside the level and the damage, so it wraps with them on a narrow phone (neon, round 2).
@@ -250,7 +249,7 @@ export const smartMoveNote = (offer: SmartMoveResponse | null): HTMLElement | nu
   note.setAttribute("aria-label", words);
   const heading = el("h3", "smart-move-note__heading");
   heading.append(
-    gameIcon(classicLook() ? "outpostclassic" : "outpost", { size: 24, decorative: true }),
+    gameIcon("outpost", { size: 24, decorative: true }),
     el("span", "smart-move-note__words", words),
   );
   if (short) {

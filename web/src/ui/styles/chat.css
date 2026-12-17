@@ -46,8 +46,7 @@
 
 /* Open on a light panel (the light theme, Classic's parchment) the green and
    blue are dark ones: the badges' words go white. */
-:root[data-theme="light"]:not([data-skin]) .chat-box--open,
-:root[data-skin="flash"] .chat-box--open {
+:root[data-theme="light"]:not([data-skin]) .chat-box--open {
   --chat-gm-ink: #ffffff;
   --chat-mod-ink: #ffffff;
 }
@@ -308,10 +307,6 @@ button.chat-line__name {
 .chat-line__cut {
   color: #f29b9b;
   font-style: italic;
-}
-
-:root[data-skin="flash"] .chat-line__cut {
-  color: #b3261e;
 }
 
 .chat-line__mod {
@@ -716,19 +711,6 @@ button.chat-line__name {
   cursor: default;
 }
 
-/* Classic's buttons do not fade when disabled, so a Sent or Friend picture looked
-   as lit as an active one: dim the picture and drop its colour (the word stays
-   readable, and is still the accessible name). */
-:root[data-skin="flash"] .chat-box__action--icon:disabled .game-icon,
-:root[data-skin="flash"] .chat-box__action--icon:disabled .friend-badge {
-  opacity: 0.4;
-  filter: grayscale(0.85);
-}
-
-:root[data-skin="flash"] .chat-box__action--icon:disabled .chat-box__action-label {
-  opacity: 0.75;
-}
-
 /* Muted: the same picture on a lit button, its word now Unmute. */
 .chat-box__action--on {
   outline: 2px solid var(--colour-accent);
@@ -759,16 +741,6 @@ button.chat-line__name {
 /* The game's plate turned red, as Reports' Ban (reports.css). */
 :root[data-skin="scrap"] .chat-box__player .btn.chat-box__ban {
   filter: hue-rotate(-24deg) saturate(1.35) brightness(0.95);
-}
-
-:root[data-skin="flash"] .chat-box__player .btn.chat-box__ban {
-  /* Classic's pill drawn in crimson: a hue turn of the yellow pill came out pink. */
-  --skin-button-stroke: #5c120c;
-  border: 2px solid #5c120c;
-  border-image: none;
-  border-radius: 999px;
-  background: linear-gradient(#ec5a48, #c0281d 55%, #9e1d14);
-  box-shadow: inset 0 2px 0 rgb(255 255 255 / 35%), inset 0 -2px 0 rgb(0 0 0 / 20%), 0 2px 2px rgb(60 20 0 / 35%);
 }
 
 .chat-box__player-close {

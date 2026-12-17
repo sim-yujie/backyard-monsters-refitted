@@ -22,7 +22,7 @@ const BIG = new Set(["build", "stop", "attack", "collect"]);
 const sideFor = (name: string): number => (BIG.has(name) ? 88 : 72) * 3;
 
 describe("the dock's painted buttons (owner, 15 Dec 2026: names stamped into the rim, no signs)", () => {
-  it("ships every button in both looks, square, at 3x the phone's disc", () => {
+  it("ships every button in the one look, square, at 3x the phone's disc", () => {
     for (const look of DOCK_ART_LOOKS) {
       for (const name of DOCK_ART) {
         const file = `${process.cwd()}/public${dockArtPath(look, name)}`;
@@ -45,7 +45,7 @@ describe("the dock's painted buttons (owner, 15 Dec 2026: names stamped into the
     expect(isDockArt("events")).toBe(false);
   });
 
-  it("puts both looks' pictures on the disc and hides the sign, not the word", () => {
+  it("puts the Modern picture on the disc in both looks and hides the sign, not the word", () => {
     const button = document.createElement("button");
     const disc = document.createElement("span");
     const label = document.createElement("span");
@@ -56,17 +56,18 @@ describe("the dock's painted buttons (owner, 15 Dec 2026: names stamped into the
     expect(button.classList.contains("yard-dock__button--painted")).toBe(true);
     expect(disc.classList.contains("yard-dock__disc--painted")).toBe(true);
     expect(disc.style.getPropertyValue("--dock-art-modern")).toBe('url("/ui/dock/modern/mail.webp")');
-    expect(disc.style.getPropertyValue("--dock-art-classic")).toBe('url("/ui/dock/classic/mail.webp")');
+    // One interface (owner, 17 Dec 2026): no Classic picture.
+    expect(disc.style.getPropertyValue("--dock-art-classic")).toBe("");
     // The word is still the button's text: its accessible name.
     expect(button.textContent).toBe("Mail");
     paintDisc(disc, "stop");
     expect(disc.dataset["art"]).toBe("stop");
-    expect(disc.style.getPropertyValue("--dock-art-classic")).toBe('url("/ui/dock/classic/stop.webp")');
+    expect(disc.style.getPropertyValue("--dock-art-modern")).toBe('url("/ui/dock/modern/stop.webp")');
   });
 
-  it("shows the Classic pictures only under the Classic skin", () => {
+  it("shows the Modern picture under every skin (owner, 17 Dec 2026: one interface)", () => {
     const css = readFileSync(`${process.cwd()}/src/ui/styles/dock-art.css`, "utf8");
-    expect(css).toMatch(/:root\[data-skin="flash"\][^{]*yard-dock__disc--painted[^{]*\{\s*background-image: var\(--dock-art-classic\)/);
+    expect(css).not.toMatch(/data-skin="flash"|--dock-art-classic/);
     expect(css).toMatch(/yard-dock__disc--painted[^{]*\{[^}]*background: var\(--dock-art-modern\)/);
   });
 });

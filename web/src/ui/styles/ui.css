@@ -2254,12 +2254,6 @@ select option {
   display: inline-block;
 }
 
-:root[data-skin="flash"] .maint-banner__stay {
-  border: 1px solid rgb(120 70 10 / 50%);
-  background: rgb(247 201 72 / 55%);
-  color: var(--colour-text-strong);
-}
-
 :root[data-skin="scrap"] .maint-banner--final :is(.maint-banner__clock, .maint-banner__title) {
   color: #ff8a80;
 }
@@ -2382,11 +2376,6 @@ select option {
   line-height: var(--leading-tight);
   text-transform: uppercase;
   color: #7dd3fc;
-}
-
-/* The Classic card is cream: the kicker in a deep ice blue that reads on it. */
-:root[data-skin="flash"] .weather-lock__kicker {
-  color: #155e8c;
 }
 
 .weather-lock__title {
@@ -2568,10 +2557,6 @@ select option {
 .login-stack:has(.maint-card) .login-form__switch-button {
   filter: grayscale(1) brightness(0.85);
   opacity: 0.85;
-}
-
-:root[data-skin="flash"] .login-stack:has(.maint-card) .login-form button[type="submit"] {
-  box-shadow: inset 0 0 0 1px rgb(90 50 10 / 45%);
 }
 
 .maint-card--shake {

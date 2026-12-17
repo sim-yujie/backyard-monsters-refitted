@@ -13,9 +13,9 @@ import "@/ui/styles/dock-art.css";
  *
  * A painted button keeps its word as text, visually hidden, so its name is
  * still what a screen reader says; badges, Collect all's amount and the
- * Notice Board's glow stay real. Which picture shows follows the skin, as the
- * windows' painted frames do: `data-skin="flash"` (Classic) shows the Classic
- * one, any other skin the Modern one (dock-art.css).
+ * Notice Board's glow stay real. The Modern picture in both looks (owner,
+ * 17 Dec 2026, desk win-one-ui1: one interface; the Classic set in
+ * `web/public/ui/dock/classic/` is no longer used).
  */
 
 /** Every painted button, by its `data-dock` name. */
@@ -48,7 +48,7 @@ export const DOCK_ART = [
 ] as const;
 export type DockArtName = (typeof DOCK_ART)[number];
 
-export const DOCK_ART_LOOKS = ["modern", "classic"] as const;
+export const DOCK_ART_LOOKS = ["modern"] as const;
 export type DockArtLook = (typeof DOCK_ART_LOOKS)[number];
 
 export const isDockArt = (name: string): name is DockArtName =>
@@ -62,7 +62,7 @@ export const dockArtUrl = (look: DockArtLook, name: DockArtName): string => artU
 
 /**
  * Puts `name`'s painted picture on a round button's disc: the disc shows the
- * picture for the skin in use and nothing of its own (no rim, no fill). The
+ * picture and nothing of its own (no rim, no fill). The
  * caller leaves the old icon out; a badge in the disc stays on top.
  */
 export const paintDisc = (disc: HTMLElement, name: DockArtName): void => {

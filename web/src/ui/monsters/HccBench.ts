@@ -24,7 +24,6 @@ import { HCC_MAX_STACKS, hccLimits, housedSpace, magmaPaid, pendingSpace, priceO
 import { monsterEntry } from "@/game/monsters/monsterCatalogue";
 import { hccInfernoMonsters } from "@/game/monsters/hccInferno";
 import { formatAmount } from "@/ui/format";
-import { classicLook } from "@/game/classicLook";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { lockArt } from "@/ui/lockArt";
 import { resourceIcon } from "@/ui/resourceIcon";
@@ -123,7 +122,7 @@ const art = (name: GameIconName, size: number, className = ""): HTMLImageElement
   gameIcon(name, { size: size as 16 | 24 | 32, decorative: true, ...(className ? { className } : {}) });
 
 const arrow = (direction: -1 | 1): HTMLImageElement =>
-  art(`friend${direction === 1 ? "next" : "prev"}${classicLook() ? "classic" : ""}` as GameIconName, 32, "hcc-arrow");
+  art(direction === 1 ? "friendnext" : "friendprev", 32, "hcc-arrow");
 
 const short = (value: number): string =>
   value >= 1_000_000 ? `${(value / 1_000_000).toFixed(1)}M` : value >= 1_000 ? `${Math.round(value / 1000)}K` : value.toLocaleString("en-US");

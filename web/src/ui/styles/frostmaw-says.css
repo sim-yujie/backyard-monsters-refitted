@@ -189,11 +189,6 @@
   align-self: center;
 }
 
-[data-skin="flash"] .inferno-popup.inferno-popup--frostmaw {
-  border-color: #2a6e96;
-  box-shadow: 0 0 18px rgb(30 120 180 / 35%);
-}
-
 /* One short plain line under his words: that he is angry, as an angry yard opens (owner, 13 Dec 2026). */
 .inferno-says__note {
   margin: 0;
@@ -229,20 +224,6 @@
   stroke-width: 2.5;
 }
 
-/* ── The Classic (Flash) skin: pale ice ──────────────────────────────── */
-
-[data-skin="flash"] .frostmaw-says {
-  --frostmaw-bubble: linear-gradient(180deg, #f4fbff 0%, #d9eefa 100%);
-  --frostmaw-bubble-line: #2a6e96;
-  --frostmaw-bubble-text: #12324a;
-  --frostmaw-name: #1d6390;
-  --frostmaw-tail-fill: #d9eefa;
-}
-
-[data-skin="flash"] .frostmaw-says__speech::after {
-  border-color: transparent #e3f3fc transparent transparent;
-}
-
 /* ── Phones ───────────────────────────────────────────────────────────── */
 
 @media (max-width: 620px) {
@@ -276,22 +257,6 @@
 
 /* The trash talk: the skin's own main button turned red, as the Waves' Surrender (waves.css); its
    red edge and glow are below. */
-:root[data-skin="flash"] .inferno-popup--frostmaw .btn.frostmaw-answer--trash {
-  /* Flash's own crimson pill: a red gloss with a dark rim. */
-  border: 2px solid #2b0808;
-  border-image: none;
-  border-radius: var(--radius-pill);
-  background:
-    linear-gradient(rgb(255 255 255 / 38%), rgb(255 255 255 / 6%) 48%, transparent 52%),
-    linear-gradient(#e83a2e, #9c1414);
-  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 25%), 0 2px 0 rgb(0 0 0 / 35%);
-}
-
-:root[data-skin="flash"] .inferno-popup--frostmaw .btn.frostmaw-answer--trash:hover:not(:disabled) {
-  background:
-    linear-gradient(rgb(255 255 255 / 42%), rgb(255 255 255 / 8%) 48%, transparent 52%),
-    linear-gradient(#f04a3c, #a81a1a);
-}
 
 /* The trash talk's edge: a red rim and a red glow that breathes (owner, Patch 11.4 review).
    Modern: drop shadows after the red turn, so they stay red and follow the painted plate's shape. */
@@ -309,15 +274,6 @@
   50% {
     filter: var(--frostmaw-trash-turn) drop-shadow(0 0 1px #ff3b2b) drop-shadow(0 0 1px #ff3b2b) drop-shadow(0 0 14px rgb(255 48 32 / 100%));
   }
-}
-
-/* Classic: a red ring round Flash's crimson pill, and the glow. */
-:root[data-skin="flash"] .inferno-popup--frostmaw .btn.frostmaw-answer--trash {
-  box-shadow:
-    inset 0 -2px 0 rgb(0 0 0 / 25%),
-    0 0 0 2px #ff4a36,
-    0 0 8px 2px rgb(255 48 32 / 60%);
-  animation: frostmaw-trash-glow-classic 1.6s ease-in-out infinite;
 }
 
 @keyframes frostmaw-trash-glow-classic {

@@ -84,7 +84,6 @@ import {
   viewMembers,
   type MemberView,
 } from "@/game/alliance/memberActivity";
-import { classicLook } from "@/game/classicLook";
 import { Popup } from "@/ui/Popup";
 import { StarEditor } from "@/ui/alliance/StarEditor";
 import { make } from "@/ui/friends/rows";
@@ -93,8 +92,8 @@ import { countryFlagImage } from "@/ui/countryFlag";
 import { countryName } from "@/game/account/countries";
 import "./alliance.css";
 
-/** The painted outpost flag in the look in use (as the leaderboard's outpost count). */
-const outpostIcon = (): GameIconName => (classicLook() ? "outpostclassic" : "outpost");
+/** The painted outpost flag (as the leaderboard's outpost count). */
+const outpostIcon = (): GameIconName => "outpost";
 
 /**
  * The alliance window (beta 7 phase 1, design v5 §7): a {@link Popup}, so it

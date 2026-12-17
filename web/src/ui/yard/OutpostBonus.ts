@@ -224,11 +224,6 @@ const infoMark = (): SVGSVGElement => {
   return svg;
 };
 
-export interface OutpostBonusOptions {
-  /** The flag on the button: the Classic look's own. */
-  readonly classic?: boolean;
-}
-
 /** What the button says to a screen reader and on hover (no words on the screen). */
 export const OUTPOST_BONUS_TITLE = "Outpost bonus";
 
@@ -284,7 +279,7 @@ export class OutpostBonus {
     this.button.focus();
   };
 
-  constructor(model: OutpostBonusModel, options: OutpostBonusOptions = {}) {
+  constructor(model: OutpostBonusModel) {
     const id = ++nextId;
     const panelId = `outpost-bonus-panel-${id}`;
     const listId = `outpost-bonus-list-${id}`;
@@ -300,7 +295,7 @@ export class OutpostBonus {
     this.button.title = OUTPOST_BONUS_TITLE;
     const dome = make("span", "outpost-bonus__dome");
     dome.append(
-      gameIcon(options.classic ? "outpostclassic" : "outpost", {
+      gameIcon("outpost", {
         size: 32,
         decorative: true,
         className: "outpost-bonus__flag",

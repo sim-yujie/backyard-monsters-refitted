@@ -99,9 +99,6 @@
 }
 
 /* How far right of the middle the "?" stands when it is on the frame (below). */
-:root[data-skin="flash"] .monsters-screen .panel__titlebar > .guide-help {
-  --monsters-help-beside: 127px;
-}
 
 @container monsters-title (max-width: 679.98px) {
   :root[data-skin] .monsters-screen .monsters-tabs {

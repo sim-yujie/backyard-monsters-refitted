@@ -43,34 +43,6 @@
   --xfer-capped: var(--xfer-on);
 }
 
-:root[data-skin="flash"] {
-  --xfer-plate-bg: linear-gradient(180deg, #6a4020 0%, #4a2a12 55%, #3a200e 100%);
-  --xfer-plate-edge: #1d0e04;
-  --xfer-plate-hi: rgb(255 220 160 / 30%);
-  --xfer-recess: rgb(30 14 4 / 82%);
-  --xfer-well: linear-gradient(180deg, #fffaf0 0%, #f0e2c4 100%);
-  --xfer-well-ink: #2c180a;
-  --xfer-ink: #fff8e8;
-  --xfer-on: #ff9e0d;
-  --xfer-on-glow: rgb(255 158 13 / 60%);
-  --xfer-gold: #ffe042;
-  --xfer-gold-bg: linear-gradient(180deg, #8a5a10 0%, #5a3606 100%);
-  --xfer-gold-ink: #fff3c4;
-  --xfer-room-ok: #44ad3a;
-  --xfer-room-low: #e8a317;
-  --xfer-room-full: #d13426;
-  --xfer-in: repeating-linear-gradient(-45deg, #ffa71a 0 3px, #ffd15c 3px 6px);
-  --xfer-attack: repeating-linear-gradient(-45deg, #a31d17 0 6px, #7e1410 6px 12px);
-  --xfer-attack-edge: #ff5247;
-  /* Classic's count field: a parchment well with brown ink. */
-  --xfer-field-bg: linear-gradient(180deg, #fffaf0 0%, #f0e2c4 100%);
-  --xfer-field-ink: #2c180a;
-  --xfer-field-edge: #8a5a2a;
-  /* Darker than Classic's orange: it must read on the cream tray. */
-  --xfer-field-focus: #c85a00;
-  --xfer-capped: #b3261a;
-}
-
 /* ── Move mode on the map: what steps aside ─────────────────────────────── */
 
 /* Find and the map's tools make way for the tray; the zoom buttons stay on a
@@ -425,10 +397,6 @@
   background: #3a434e;
 }
 
-:root[data-skin="flash"] .xfer-plate.is-nohousing {
-  background: #4a3f35;
-}
-
 .xfer-plate.is-nohousing .xfer-plate__top {
   justify-content: center;
   gap: 4px;
@@ -530,16 +498,6 @@
   text-shadow: 0 1px 1px rgb(80 20 0 / 90%);
   pointer-events: none;
   z-index: 2;
-}
-
-:root[data-skin="flash"] .xfer-tag:not(.xfer-tag--inline) {
-  height: 17px;
-  font-size: 11px;
-}
-
-:root[data-skin="flash"] .xfer-tag:not(.xfer-tag--inline) .xfer-tag__pic {
-  width: 13px;
-  height: 13px;
 }
 
 .xfer-tag--sub {
@@ -676,23 +634,6 @@
   font-size: 12px;
   font-weight: 700;
   text-align: right;
-}
-
-/* Classic: a card of the windows' parchment, as the yard card. */
-:root[data-skin="flash"] .xfer-peek {
-  --skin-ink-3: #6e4f30;
-  --xfer-caret-ink: #8a5a2a;
-
-  border: 2px solid #8a5a2a;
-  border-image: none;
-  border-radius: 10px;
-  background: #f8e4c0;
-  color: #3d2410;
-  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 45%));
-}
-
-:root[data-skin="flash"] .xfer-peek :is(.xfer-peek__name, .xfer-peek__free) {
-  text-shadow: none;
 }
 
 .xfer-peek__head {
@@ -1235,15 +1176,6 @@ button.xfer-chip:disabled {
   }
 }
 
-/* Classic: − + Max greyed at the most still read on the cream. */
-:root[data-skin="flash"] .xfer-step:not(.xfer-step--ok) {
-  border-color: #8a5a2a;
-}
-
-:root[data-skin="flash"] .xfer-step:disabled {
-  opacity: 0.65;
-}
-
 .xfer-step__field::selection {
   background: var(--xfer-on);
   color: #fff;
@@ -1367,10 +1299,6 @@ button.xfer-chip:disabled {
 /* The target is full: nothing more fits. */
 .xfer-status__item.is-full b {
   color: #ff9f93;
-}
-
-:root[data-skin="flash"] .xfer-status__item.is-full b {
-  color: #b3261a;
 }
 
 .xfer-status__item .game-icon {

@@ -89,47 +89,6 @@
   --tk-body-weight: 400;
 }
 
-/* Classic: the Flash parchment window; the ticker on Flash's dark brown plate. */
-:root[data-skin="flash"] section.chat-box.chat-box--ticker {
-  --tk-tick-text: #fff6dc;
-  --tk-tick-name: #ffd35a;
-  --tk-tick-own: #a8ef9a;
-  --tk-tick-muted: #e8d3b0;
-
-  --tk-text: #3d2410;
-  --tk-muted: #6e4f30;
-  --tk-helper: #654627;
-  --tk-name: #854008;
-  --tk-own: #176b31;
-  --tk-own-bg: #ece2bd;
-  --tk-own-bar: rgb(23 107 49 / 55%);
-  --tk-well: rgb(255 250 236 / 55%);
-  --tk-well-edge: #d8b98a;
-  --tk-line-rule: rgb(120 80 30 / 13%);
-  --tk-hover: rgb(120 80 30 / 7%);
-  --tk-mention-bg: #f6d989;
-  --tk-mention-bar: #8a5000;
-  --tk-at: #1a5485;
-  --tk-at-me-bg: #f6cf59;
-  --tk-at-me-text: #4d2200;
-  --tk-cut: #b3261e;
-  --tk-alert-bg: #f6d6c8;
-  --tk-alert-bar: #b8331a;
-  --tk-input-bg: #fffaf0;
-  --tk-input-border: #b49464;
-  --tk-input-text: #3d2410;
-  --tk-placeholder: #8a6c4a;
-  --tk-input-focus: #b96d12;
-  --tk-lv-bg: #4b240b;
-  --tk-lv-border: #dfb362;
-  --tk-lv-text: #fff2ce;
-  --tk-pic-ground: #ead6b0;
-  --tk-unread: #b81b1b;
-  --tk-unread-ring: #f0c97a;
-  --tk-grip: rgb(92 52 20 / 60%);
-  --tk-scroll: rgb(120 80 30 / 40%);
-}
-
 /* ── The box ───────────────────────────────────────────────────────── */
 
 :root section.chat-box.chat-box--ticker {
@@ -350,23 +309,11 @@
   padding-bottom: 0;
 }
 
-:root[data-skin="flash"] section.chat-box.chat-box--ticker.chat-box--open {
-  --skin-title-height: 50px;
-  --skin-title-cap: 40px;
-  --skin-title-lift: 40px;
-  --skin-title-pad: 6px;
-}
-
 :root[data-skin] section.chat-box.chat-box--ticker .chat-box__title {
   min-width: 128px;
   margin: 0;
   padding-inline: 18px;
   font-size: 19px;
-}
-
-:root[data-skin="flash"] section.chat-box.chat-box--ticker .chat-box__title {
-  padding-inline: 10px;
-  font-size: 18px;
 }
 
 /* The close disc: the look's painted disc, as on every window (the steel
@@ -899,10 +846,6 @@
   --tk-left-top: calc(var(--tk-capsule-bottom) + var(--dock-disc));
 }
 
-:root[data-skin="flash"] {
-  --tk-sign-room: 26px;
-}
-
 @media (min-width: 620.02px) and (min-height: 780.02px) {
   :root {
     --tk-right-top: calc(var(--dock-edge) + 2 * var(--dock-disc-big) + var(--dock-gap) + var(--dock-collect-ring));
@@ -940,11 +883,6 @@
   :root[data-skin="scrap"] section.chat-box.chat-box--ticker.chat-box--open {
     --skin-frame-width: 50px;
     --skin-edge: 24px;
-  }
-
-  :root[data-skin="flash"] section.chat-box.chat-box--ticker.chat-box--open {
-    --skin-frame-width: 47.5px;
-    --skin-edge: 26px;
   }
 
   :root section.chat-box.chat-box--ticker.chat-box--open {
@@ -1096,11 +1034,6 @@
     transform: none;
   }
 
-  :root[data-skin="flash"] section.chat-box.chat-box--ticker .chat-box__title {
-    padding-inline: 6px;
-    font-size: 15px;
-  }
-
   /* The grip: a pale bar on a dark plate of its own on the frame's top edge,
      clear of the rivets (astra: the bare bar was easy to miss), in a box a
      finger finds (88 x 44). */
@@ -1150,15 +1083,6 @@
   :root section.chat-box.chat-box--ticker.chat-box--open[data-sheet="full"] .chat-box__grip::after {
     margin-top: -3px;
     transform: translateY(-50%) rotate(225deg);
-  }
-
-  :root[data-skin="flash"] section.chat-box.chat-box--ticker .chat-box__grip::before {
-    border-color: rgb(255 236 190 / 40%);
-    background: rgb(74 36 10 / 85%);
-  }
-
-  :root[data-skin="flash"] section.chat-box.chat-box--ticker .chat-box__grip::after {
-    border-color: #fff1d0;
   }
 
   /* A finger's composer: 48 px, words at 16 px (no zoom), Send as tall. */
@@ -1353,22 +1277,12 @@
     --skin-edge: 15px;
   }
 
-  :root[data-skin="flash"] section.chat-box.chat-box--ticker.chat-box--open {
-    --skin-frame-width: 30px;
-    --skin-edge: 16px;
-  }
-
   :root[data-skin] section.chat-box.chat-box--ticker .chat-box__title {
     left: 4px;
     min-width: 96px;
     padding-inline: 12px;
     font-size: 16px;
     transform: none;
-  }
-
-  :root[data-skin="flash"] section.chat-box.chat-box--ticker .chat-box__title {
-    padding-inline: 6px;
-    font-size: 15px;
   }
 
   :root section.chat-box.chat-box--ticker.chat-box--open .chat-box__head {

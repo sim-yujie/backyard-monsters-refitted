@@ -119,13 +119,6 @@
   padding-top: calc(var(--hud-height) + var(--space-2));
 }
 
-/* Classic: "Friends" sat about 3 px above the middle of the red ribbon
-   (tester, 9 Nov), as the attack window's did; this nudges it onto the
-   band's centre. The shared ribbon in skin.css is left alone. */
-:root[data-skin="flash"] .friends-window .panel__title {
-  padding-top: 3px;
-}
-
 .friends-window > .panel__head {
   padding: var(--space-3) var(--space-4) 0;
 }
@@ -228,12 +221,6 @@
   height: 20px;
 }
 
-/* Classic: the head's online dot in the deeper green of the rows' "Online" (neon, 26 Nov). */
-:root[data-skin="flash"] .friends-window__dot {
-  background: #166534;
-  box-shadow: none;
-}
-
 .friends-window__group-count {
   color: var(--colour-text-strong);
   font-variant-numeric: tabular-nums;
@@ -304,12 +291,6 @@
   box-shadow:
     0 0 0 2px #f2c230,
     0 0 6px 1px rgb(242 194 48 / 55%);
-}
-
-:root[data-skin="flash"] .friends-window__item--pinned .friends-window__img {
-  box-shadow:
-    0 0 0 2px #c98a12,
-    0 0 5px 1px rgb(201 138 18 / 50%);
 }
 
 /* The name, and last seen under it (beta 9). */

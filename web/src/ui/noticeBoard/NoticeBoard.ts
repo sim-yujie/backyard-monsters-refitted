@@ -1,4 +1,3 @@
-import { classicLook } from "@/game/classicLook";
 import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
 import { isPhoneLayout } from "@/ui/phoneLayout";
@@ -35,8 +34,6 @@ export interface NoticeBoardOptions {
   readonly onClose?: () => void;
 }
 
-const lookName = (): "classic" | "modern" => (classicLook() ? "classic" : "modern");
-
 export class NoticeBoard {
   readonly element: HTMLElement;
   private readonly ctx: BoardContext;
@@ -62,7 +59,8 @@ export class NoticeBoard {
     this.ctx = options.ctx;
     this.onClose = options.onClose;
     this.previousFocus = document.activeElement;
-    const look = lookName();
+    // One board for everyone (owner, 17 Dec 2026): the Classic switch changes the yard art, not the windows.
+    const look = "modern";
     const root = el("div", `nb nb--a nb--${look}${isPhoneLayout() ? " nb--phone" : ""}`);
     root.style.setProperty("--nb-cork", `url("${boardArt(`cork-${look}.webp`)}")`);
     root.style.setProperty("--nb-frame", `url("${boardArt(`frame-${look}.webp`)}")`);

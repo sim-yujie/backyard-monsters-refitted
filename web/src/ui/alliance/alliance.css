@@ -25,11 +25,6 @@
   padding-top: calc(var(--hud-height, 0px) + var(--space-2));
 }
 
-/* Classic: the title onto the red ribbon's centre, as the Friends window. */
-:root[data-skin="flash"] .alliance-window .panel__title {
-  padding-top: 3px;
-}
-
 .alliance-window > .panel__head {
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4) 0;
@@ -680,34 +675,6 @@
   border-color: var(--colour-accent);
   background: var(--colour-accent-soft);
   box-shadow: 0 0 0 1px var(--colour-accent), 0 0 8px var(--colour-accent-line);
-}
-
-/* Classic: an orange plate with dark writing (owner's choice for Classic). */
-:root[data-skin="flash"] .alliance__chip[aria-pressed="true"],
-:root[data-skin="flash"] .alliance__type-card[aria-checked="true"] {
-  border-color: #9a4a08;
-  background: linear-gradient(#ffc457, #f39a1e 60%, #e07c12);
-  color: #2a1606;
-  text-shadow: 0 1px 0 rgb(255 236 170 / 60%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), 0 1px 3px rgb(90 42 10 / 45%);
-}
-
-:root[data-skin="flash"] .alliance__shield-choice[aria-checked="true"] {
-  border-color: #9a4a08;
-  background: linear-gradient(#ffd27a, #f5a63a);
-}
-
-:root[data-skin="flash"] .alliance__type-card[aria-checked="true"] :is(.alliance__type-name, .alliance__type-size, .alliance__type-officers) {
-  color: #2a1606;
-}
-
-/* On the orange plate: deeper green and red than the parchment's. */
-:root[data-skin="flash"] .alliance__type-card[aria-checked="true"] .alliance__type-good {
-  color: #0d4219;
-}
-
-:root[data-skin="flash"] .alliance__type-card[aria-checked="true"] .alliance__type-bad {
-  color: #6e0c0c;
 }
 
 /* ── My alliance ──────────────────────────────────────────────────────── */
@@ -2682,20 +2649,6 @@
   box-shadow: 0 0 0 1px var(--colour-accent), 0 0 8px var(--colour-accent-line);
 }
 
-/* Classic: the chosen one on the orange plate with dark writing (owner: a different colour). */
-:root[data-skin="flash"] .trade-tile.is-on,
-:root[data-skin="flash"] .trade-amount__quick.is-on {
-  border-color: #9a4a08;
-  background: linear-gradient(#ffc457, #f39a1e 60%, #e07c12);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), 0 1px 3px rgb(90 42 10 / 45%);
-  color: #2a1606;
-}
-
-:root[data-skin="flash"] .trade-tile.is-on .trade-tile__name,
-:root[data-skin="flash"] .trade-tile.is-on .trade-tile__line {
-  color: #2a1606;
-}
-
 /* New request: "You give" and "You get", each a row of tiles. */
 .trade-pick {
   display: flex;
@@ -2967,13 +2920,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(min-content, 1fr) minmax(min-content, 1fr);
   gap: var(--space-2);
-}
-
-:root[data-skin="flash"] .alliance__sets {
-  --alliance-pop-bg: #fff6e4;
-  --alliance-pop-line: #b98a55;
-  --alliance-pop-shadow: 0 8px 18px rgb(90 42 10 / 35%), inset 0 1px 0 #fff;
-  --alliance-arrow: #c8640a;
 }
 
 @media (max-width: 480px) {

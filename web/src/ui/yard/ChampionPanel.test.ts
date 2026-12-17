@@ -368,7 +368,7 @@ describe("ChampionPanel: Modes, instincts and habits (champion modes round 2)", 
     expect(rows(stale.element, "habit")[0]).toEqual(["Guards its monsters", "active"]);
   });
 
-  it("paints each badge in the look the page is in", () => {
+  it("paints each badge the same in both looks (owner, 17 Dec 2026: one interface)", () => {
     const hl = { v: 1, off: { guard: { o: 8, d: 1 }, aerial: { o: 8 } }, r: { m: "off", n: 5, e: { aerial: "faded" } } };
     const icons = (root: HTMLElement) =>
       [...root.querySelectorAll<HTMLImageElement>(".champion__habit-icon")].map((img) => img.dataset["icon"]);
@@ -380,9 +380,9 @@ describe("ChampionPanel: Modes, instincts and habits (champion modes round 2)", 
     setClassicLook(true);
     try {
       expect(icons(setup([gorgo({ s: "offensive", hl, hs: { n: 5 } })]).element)).toEqual([
-        "habitactiveclassic",
-        "habitfadedclassic",
-        "habitunprovenclassic",
+        "habitactive",
+        "habitfaded",
+        "habitunproven",
       ]);
     } finally {
       setClassicLook(false);

@@ -186,12 +186,6 @@
   object-fit: contain;
 }
 
-/* Flash's buttons are on white: on the Classic cream panel, white drops away. */
-:root[data-skin="flash"] .yard-prize__building,
-:root[data-skin="flash"] .yard-prize-popup__art {
-  mix-blend-mode: multiply;
-}
-
 .yard-prize__name {
   font-size: var(--text-sm);
 }
