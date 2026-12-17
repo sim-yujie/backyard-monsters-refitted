@@ -3,8 +3,8 @@ import { MikroORM } from "@mikro-orm/postgresql";
 
 /**
  * "Krampus unlocked" (patch 11.10) against a real Postgres: the migration
- * (run twice), due only while the Throne is cleared and Krampus unclaimed
- * and not shown, marked once.
+ * (run twice); the claim open while the Throne is cleared and Krampus
+ * unclaimed, the pop-up due only until shown, marked once.
  *
  * Opt-in, like `wastelandStore.db.test.ts`: runs only when WASTELAND_TEST_DB
  * names a throwaway database with the `bym` schema and the migrations
@@ -17,7 +17,7 @@ mock.module("../../server.js", () => ({ postgres: {}, redis: {} }));
 
 const { Migration20270103_AddKrampusNotice } = await import("../../database/migrations/20270103_AddKrampusNotice.js");
 const { default: ormConfig } = await import("../../mikro-orm.config.js");
-const { krampusNoticeDue, markKrampusNoticeSeen } = await import("./krampusNotice.js");
+const { krampusClaimState, markKrampusNoticeSeen } = await import("./krampusNotice.js");
 const { lockWasteland, markKrampusClaimed, writeWasteland } = await import("./wastelandStore.js");
 
 const PLAYER = 996_211;
@@ -51,20 +51,21 @@ describe.skipIf(!dbName)("\"Krampus unlocked\" on a real database", () => {
     for (const query of migration.getQueries()) await em().execute(String(query));
   });
 
-  test("due once the Throne falls, shown once, never with the switch off", async () => {
-    expect(await krampusNoticeDue(em(), PLAYER)).toBe(false);
+  test("open once the Throne falls, shown once, never with the switch off", async () => {
+    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: false, notice: false });
     expect(await markKrampusNoticeSeen(em(), PLAYER, NOW)).toBe(false);
     await clearThrone();
-    expect(await krampusNoticeDue(em(), PLAYER)).toBe(true);
-    expect(await krampusNoticeDue(em(), PLAYER, false)).toBe(false);
+    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: true, notice: true });
+    expect(await krampusClaimState(em(), PLAYER, false)).toEqual({ claim: false, notice: false });
     expect(await markKrampusNoticeSeen(em(), PLAYER, NOW + 1)).toBe(true);
     expect(await markKrampusNoticeSeen(em(), PLAYER, NOW + 2)).toBe(false);
-    expect(await krampusNoticeDue(em(), PLAYER)).toBe(false);
+    // Shown, not claimed yet (no room): the claim stays open for the next load.
+    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: true, notice: false });
   });
 
   test("not due once Krampus is claimed (on the Throne card first)", async () => {
     await clearThrone();
     expect(await markKrampusClaimed(em(), PLAYER, RUN, NOW + 1)).toBe(true);
-    expect(await krampusNoticeDue(em(), PLAYER)).toBe(false);
+    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: false, notice: false });
   });
 });
