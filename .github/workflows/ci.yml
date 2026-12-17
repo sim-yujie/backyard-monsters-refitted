@@ -71,8 +71,8 @@ jobs:
   # The server's typecheck, lint and tests (owner, 17 Dec 2026: faster CI).
   # One after another on one runner the tests took 11-14 minutes, so they
   # are split over two runners at once: bun test --shard, balanced by each
-  # file's seconds in server/test-timings.json (from CI run 50060488574; a
-  # file not in it still runs, in one shard or the other). Each shard runs
+  # file's seconds in server/test-timings.json (the median of five CI runs,
+  # 17 Dec 2026; a file not in it still runs, in one shard or the other). Each shard runs
   # its files exactly as before (one at a time, --isolate) against its own
   # Postgres and Redis. Not --parallel on one runner: four files at once
   # slowed each test ~10% and pushed one that takes 3.3-4.6 s alone past
