@@ -14,6 +14,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join, resolve } from "node:path";
 import { chromium, webkit } from "@playwright/test";
 
+/* global document, requestAnimationFrame -- in the test browser's page (tab.evaluate) */
+
 const root = resolve(process.argv[2] ?? "e2e/layout/win-sheet");
 const shotsDir = join(root, "shots");
 const sheetsDir = join(root, "sheets");
@@ -30,14 +32,14 @@ const escape = (text) =>
 
 const lookName = (look) => (look === "classic" ? "Classic" : "Modern");
 
-const pageHtml = ({ manifest, cells, page, pages, width, missing }) => `<!DOCTYPE html>
+const pageHtml = ({ manifest, cells, page, pages, width, cell, missing }) => `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><style>
   * { box-sizing: border-box; }
   body { margin: 0; padding: 16px; background: #1d1f24; color: #eee; font: 15px/1.3 system-ui, sans-serif; width: ${width}px; }
   h1 { margin: 0 0 12px; font-size: 22px; }
   h1 small { font-weight: normal; color: #aab; font-size: 15px; }
-  .grid { display: flex; flex-wrap: wrap; gap: 16px; }
-  .cell { background: #2b2e35; padding: 6px; border-radius: 6px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+  .cell { background: #2b2e35; padding: 6px; border-radius: 6px; width: ${cell}px; overflow-wrap: anywhere; }
   .cell b { display: block; font-size: 15px; margin-bottom: 2px; }
   .cell span { display: block; color: #aab; font-size: 13px; margin-bottom: 6px; }
   .cell img { display: block; outline: 1px solid #444; }
@@ -101,9 +103,13 @@ try {
         })
         .join("");
       await tab.setContent(
-        pageHtml({ manifest, cells, page, pages, width, missing: page === pages ? missingHtml : "" }),
+        pageHtml({ manifest, cells, page, pages, width, cell: w + 12, missing: page === pages ? missingHtml : "" }),
         { waitUntil: "load" },
       );
+      // Every picture decoded and painted before the page is photographed
+      // (WebKit drew some big pages with blank cells, run 50028954640).
+      await tab.evaluate(() => Promise.all([...document.images].map((image) => image.decode().catch(() => undefined))));
+      await tab.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
       const file = join(sheetsDir, `${combo}-p${String(page).padStart(2, "0")}.jpg`);
       await tab.screenshot({ path: file, fullPage: true, type: "jpeg", quality: 85 });
       console.log(file);

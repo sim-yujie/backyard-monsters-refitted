@@ -60,7 +60,35 @@ interface Missing {
 
 /** Lets a window finish opening: animations, its pictures, a list that loads over the network. */
 const steady = async (page: Page, panel: string): Promise<void> => {
+  // Faded in by its holder (the Notice Board's `.nb` gets `nb--in` a frame
+  // after it opens, and frames come 5 a second here): wait until the window
+  // and everything around it is fully drawn.
+  await page
+    .waitForFunction(
+      (selector) => {
+        const found = [...document.querySelectorAll(`.overlay__layer ${selector}`)].pop();
+        for (let element = found ?? null; element; element = element.parentElement) {
+          if (Number(getComputedStyle(element).opacity) < 0.99) return false;
+        }
+        return true;
+      },
+      panel,
+      { timeout: 4000 },
+    )
+    .catch(() => undefined);
   await animationsDone(page, panel);
+  // Fades and slides on the rest of the page (a backdrop, a sheet's holder).
+  await page
+    .evaluate(async () => {
+      const running = document
+        .getAnimations()
+        .filter((animation) => Number.isFinite(Number(animation.effect?.getComputedTiming().endTime ?? Infinity)));
+      await Promise.race([
+        Promise.all(running.map((animation) => animation.finished.catch(() => undefined))),
+        new Promise((done) => setTimeout(done, 2000)),
+      ]);
+    })
+    .catch(() => undefined);
   await page
     .waitForFunction(
       () =>
