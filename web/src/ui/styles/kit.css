@@ -400,6 +400,12 @@
      dark well, and the "#1" tag is smaller. */
   .kit {
     --kit-slot-width: 10px;
+    --kit-rack-width: 20px;
+  }
+
+  /* The rack's rim is thinner too: a short screen keeps its rows of monsters. */
+  .kit .hatch-lines {
+    padding: 4px 6px;
   }
 
   .kit .building-window__owner[data-bw-number]::after {
