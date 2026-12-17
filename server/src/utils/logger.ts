@@ -11,7 +11,7 @@ import {
 import { getPrettyFormatter } from "@logtape/pretty";
 import { Env } from "../enums/Env.js";
 import { retentionConfig } from "../config/RetentionConfig.js";
-import { getDailyRotatingFileSink, pruneLogFiles } from "./logFiles.js";
+import { getDailyRotatingFileSink, levelSink, logFileSets, pruneLogFileSets, scrubbedLine } from "./logFiles.js";
 import { errorCaptureSink } from "./errorCapture.js";
 import { loggerRoutes } from "./loggerRoutes.js";
 
@@ -29,27 +29,48 @@ if (!isLocal) mkdirSync(LOG_DIR, { recursive: true });
 /** The log files' name stem: `logs/bymr-2026-10-10.jsonl`. */
 export const LOG_BASE = "bymr";
 
-/** The most the log files may hold together once old days are pruned. */
-const LOG_MAX_TOTAL_BYTES = 1024 * 1024 * 1024;
-
 /**
- * Deletes log files older than `LOG_RETENTION_DAYS`, then the oldest until the
- * rest fit in {@link LOG_MAX_TOTAL_BYTES} (`utils/logFiles.ts`). What it did is
+ * Deletes each log file set's old files, then its oldest until the rest fit
+ * its size cap (`logFileSets` in `utils/logFiles.ts`: every line 7 days,
+ * warnings 30, errors 90). The limits are read on each run. What it did is
  * logged on the next tick, not from inside the file sink that calls it.
  */
 const pruneOldLogs = () => {
-  const { deleted, failed } = pruneLogFiles(LOG_DIR, {
-    base: LOG_BASE,
-    maxAgeDays: retentionConfig().logDays,
-    maxTotalBytes: LOG_MAX_TOTAL_BYTES,
-    now: Date.now(),
-  });
+  const { deleted, failed } = pruneLogFileSets(LOG_DIR, logFileSets(LOG_BASE, retentionConfig()), Date.now());
   if (!deleted.length && !failed.length) return;
 
   setTimeout(() => {
     if (deleted.length) logger.info("Deleted old log files: {files}", { files: deleted.join(", ") });
     for (const { name, error } of failed) logger.warn("Could not delete old log file {name}: {error}", { name, error });
   }, 0);
+};
+
+/**
+ * The JSON log files (production only), one daily sink per level set
+ * (`logFileSets`). Only the every-line set prunes when its day starts: it
+ * gets a line every few seconds, while a day can pass without a warning.
+ */
+const fileSinks = (): Record<string, Sink> => {
+  const jsonLines = getJsonLinesFormatter({ message: "template" });
+  return Object.fromEntries(
+    logFileSets(LOG_BASE, retentionConfig()).map((set) => [
+      set.id,
+      levelSink(
+        getDailyRotatingFileSink(
+          LOG_DIR,
+          set.base,
+          {
+            formatter: set.scrubbed ? scrubbedLine(jsonLines) : jsonLines,
+            maxSize: 100 * 1024 * 1024,
+            maxFiles: 9,
+            nonBlocking: true,
+          },
+          set.id === "file" ? pruneOldLogs : () => {}
+        ),
+        set.accepts
+      ),
+    ])
+  );
 };
 
 /**
@@ -60,15 +81,16 @@ const pruneOldLogs = () => {
  *   (pm2 is not a terminal), which is what `pm2 logs` shows; request logs
  *   skip it there ({@link loggerRoutes}). It stays blocking
  *   so a record logged just before process.exit() is never lost.
- * - file (production only): every record as JSON Lines, message kept as its
- *   template, for querying with jq. A new file starts every UTC day
- *   (`bymr-2026-10-10.jsonl`) and rotates at 100 MB, keeping 9 rotated copies
- *   (.1 to .9). When a day starts, and on the first line after boot, the file
- *   sink runs {@link pruneOldLogs}:
- *   days older than `LOG_RETENTION_DAYS` go (30 by default, the Privacy
- *   Policy's limit for logs with IP addresses), then the oldest files until
- *   the rest fit in 1 GB. It is non-blocking, so writes are buffered and
- *   flushed off the request path.
+ * - file, fileWarnings, fileErrors (production only): records as JSON Lines,
+ *   message kept as its template, for querying with jq ({@link fileSinks}).
+ *   `file` takes every record (`bymr-2026-10-10.jsonl`), `fileWarnings`
+ *   warnings (`warnings-...`), `fileErrors` errors and fatal errors
+ *   without IP addresses (`errors-...`). A new file starts every UTC day
+ *   and rotates at 100 MB, keeping 9 rotated copies (.1 to .9). When a day
+ *   starts, and on the first line after boot, `file` runs {@link pruneOldLogs}:
+ *   every line is kept 7 days (`LOG_RETENTION_DAYS`), warnings 30, errors 90.
+ *   They are non-blocking, so writes are buffered and flushed off the request
+ *   path.
  */
 const sinks: Record<string, Sink> = isLocal
   ? {
@@ -84,17 +106,7 @@ const sinks: Record<string, Sink> = isLocal
           wordWrap: false,
         }),
       }),
-      file: getDailyRotatingFileSink(
-        LOG_DIR,
-        LOG_BASE,
-        {
-          formatter: getJsonLinesFormatter({ message: "template" }),
-          maxSize: 100 * 1024 * 1024,
-          maxFiles: 9,
-          nonBlocking: true,
-        },
-        pruneOldLogs
-      ),
+      ...fileSinks(),
     };
 
 /**
