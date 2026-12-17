@@ -1,7 +1,6 @@
 import type { WastelandFriendCall, WastelandState, WastelandYard } from "@/api/wasteland";
 import { artUrl } from "@/artUrl";
 import { FROSTMAW_NAMES } from "@/game/combat/rules/frostmaw";
-import type { RoomLook } from "@/game/wasteland/mapRoom";
 import {
   STATUS_WORDS,
   clearedCount,
@@ -158,9 +157,9 @@ export class WastelandRoomHud {
   constructor(
     host: HTMLElement,
     private readonly actions: RoomHudActions,
-    look: RoomLook,
   ) {
-    this.element = el("div", `wasteland wl-room wl-room--${look}`);
+    // One interface for both looks (owner, 17 Dec 2026): the HUD has no look of its own; the map painting does.
+    this.element = el("div", "wasteland wl-room");
     this.tagLayer = el("div", "wl-room__tags");
     this.tagLayer.setAttribute("aria-hidden", "true");
 

@@ -1,7 +1,7 @@
 import type { EventYardLanded, EventYards, EventYardView, YardPrizeView } from "@/api/eventYards";
 import { artUrl } from "@/artUrl";
 import { classicLook } from "@/game/classicLook";
-import { buildPictureUrl, buttonUrl } from "@/game/yard/buildButtonArt";
+import { buildPicture, buttonUrl } from "@/game/yard/buildButtonArt";
 import { BLACK_SPURTZ_TYPE, GOLD_SPURTZ_TYPE, SPURTZ_TYPE } from "@/game/yard/spurtzReward";
 import { formatAmount, formatCountdown } from "@/ui/format";
 import { coinAmount, coinWords } from "@/ui/events/coinUi";
@@ -36,6 +36,19 @@ const SPURTZ_FOLDERS: Readonly<Record<number, string>> = {
  * A Spurtz Cannon's picture, plain, Gold or Black: its build button in the
  * Classic look, the Modern tower otherwise.
  */
+/** True when {@link spurtzPictureOf} is Flash's build button (on white), so the window shows it as a card. */
+export const spurtzPictureIsFlash = (): boolean => classicLook();
+
+/**
+ * Flash's build buttons are painted on white: on the steel windows (both
+ * looks since 17 Dec 2026) they show as a small rounded card (`.flash-card`,
+ * ui.css) rather than a white box. Modern pictures stand on their own.
+ */
+const markFlash = (img: HTMLImageElement, flash: boolean): HTMLImageElement => {
+  img.classList.toggle("flash-card", flash);
+  return img;
+};
+
 export const spurtzPictureOf = (type: number): string =>
   classicLook()
     ? buttonUrl(type)
@@ -58,7 +71,9 @@ export const prizeChips = (prize: YardPrizeView, size: 16 | 24 | 32 = 24): HTMLE
   }
   if (prize.decoration) {
     const img = el("img", "yard-prize__building");
-    img.src = buildPictureUrl(prize.decoration);
+    const picture = buildPicture(prize.decoration);
+    img.src = picture.url;
+    markFlash(img, !picture.modern);
     img.alt = "";
     chips.append(img, el("span", "yard-prize__name", prizeName(prize) ?? ""));
   }
@@ -262,7 +277,9 @@ export const openYardPrizePopup = (container: HTMLElement, landed: EventYardLand
   for (const prize of shown) {
     const item = el("div", "yard-prize-popup__item");
     const img = el("img", "yard-prize-popup__art");
-    img.src = buildPictureUrl(prize.decoration!);
+    const picture = buildPicture(prize.decoration!);
+    img.src = picture.url;
+    markFlash(img, !picture.modern);
     img.alt = "";
     const words = el("p", "yard-prize-popup__words");
     // "Build → Defensive." stays on one line (neon r3).

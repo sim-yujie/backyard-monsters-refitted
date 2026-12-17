@@ -597,8 +597,10 @@ export class TransferMode {
         // building: never on the plates of the row above.
         if (plate.tag) {
           const top = y - 21 * fit;
-          // Just above its own plate, clear of its counts. Classic's rows sit
-          // closer, so there the (slimmer) tag only just meets the plate's edge.
+          // Just above its own plate, clear of its counts. Classic's map rows
+          // sit closer, so there the tag only just meets the plate's edge (the
+          // tag is the same size in both looks since 17 Dec 2026; checked in
+          // game: Modern's lift would put it over the row above's counts).
           const lift = classicLook() ? 4 : -1;
           plate.tag.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(top + lift)}px) translate(-50%, -100%)`;
         }

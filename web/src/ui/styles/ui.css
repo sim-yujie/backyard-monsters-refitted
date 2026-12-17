@@ -3314,3 +3314,13 @@ select option {
   text-align: center;
   color: var(--colour-warning);
 }
+
+/* Flash's build buttons (a building's picture with the Classic look) are
+   painted on white. On the steel windows, the same in both looks since the
+   owner's one-interface decision (17 Dec 2026), they read as a small rounded
+   picture card rather than a white box. */
+img.flash-card {
+  border-radius: 8px;
+  background-color: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 45%), 0 2px 4px rgb(0 0 0 / 40%);
+}
