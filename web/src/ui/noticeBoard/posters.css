@@ -447,14 +447,16 @@
   z-index: 10;
   display: grid;
   place-items: center;
-  opacity: 0;
-  transition: opacity 140ms ease;
+  /* Fades in by itself, as the board does (noticeBoard.css `nb-in`): no frame callback. */
+  animation: nb-big-in 140ms ease;
 }
 
-.nb-big--in { opacity: 1; }
+@keyframes nb-big-in {
+  from { opacity: 0; }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .nb-big { transition: none; }
+  .nb-big { animation: none; }
 }
 
 .nb-big__scrim { position: absolute; inset: 0; background: rgb(10 6 2 / 60%); border-radius: inherit; }
