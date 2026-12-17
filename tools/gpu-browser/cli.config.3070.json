@@ -1,0 +1,21 @@
+{
+  "browser": {
+    "browserName": "chromium",
+    "launchOptions": {
+      "args": ["--mute-audio", "--use-angle=gl", "--ignore-gpu-blocklist", "--enable-gpu", "--bymr-gpu=3070"],
+      "env": {
+        "HOME": "/home/yujiesim",
+        "PATH": "/home/yujiesim/.local/bin:/home/yujiesim/.bun/bin:/home/yujiesim/.nvm/versions/node/v26.13.1/bin:/usr/local/bin:/usr/bin:/bin:/usr/lib/wsl/lib",
+        "LANG": "C.UTF-8",
+        "USER": "yujiesim",
+        "LOGNAME": "yujiesim",
+        "WAYLAND_DISPLAY": "wayland-0",
+        "DISPLAY": ":0",
+        "XDG_RUNTIME_DIR": "/run/user/1000",
+        "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus",
+        "GALLIUM_DRIVER": "d3d12",
+        "MESA_D3D12_DEFAULT_ADAPTER_NAME": "3070"
+      }
+    }
+  }
+}
