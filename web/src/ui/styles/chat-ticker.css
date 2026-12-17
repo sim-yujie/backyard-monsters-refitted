@@ -9,13 +9,14 @@
  *.
  *
  * The look is the game's own (owner, 16 Dec 2026: "Chat look and feel doesn't
- * match the theme at all"): skin.css paints the folded ticker as one of the
- * HUD's plates and the open chat as a window, Modern's riveted steel or
- * Classic's parchment, with its sign and close disc (the window head,
- * `.panel__titlebar`). These rules never set a border or a border image on
- * either, so the paint is always the look's. Only the words' inks are the
- * chat's own, from astra's design round (16 Dec 2026): light words and gold
- * names on steel, dark words and brown names on parchment.
+ * match the theme at all"): skin.css paints the open chat as a window, with
+ * its sign and close disc (the window head, `.panel__titlebar`), and the
+ * section "The painted kit" below dresses it in the Hatchery's scrap kit
+ * (kit.css; owner, 17 Dec 2026: "the background is very dull"): the painted
+ * patchwork inside the rim, the lines on a dark riveted tin plate, the rooms
+ * the kit's two-way switch, the input a tin strip, the folded ticker the same
+ * tin plate. The words' inks are the chat's own, from astra's design round
+ * (16 Dec 2026): light words and gold names on dark metal.
  *
  * Where it sits is at the end of the file: on an iPad or a PC the owner's
  * pick of three directions (16 Dec 2026, "A": the yards capsule at the top
@@ -396,16 +397,19 @@
   font-size: 13px;
 }
 
+/* The rooms are the kit's two-way switch (kit.css `kit-seg`), as the
+   Hatchery's: the room you are in a plate of orange tin, the others weathered
+   boards. Both are as tall as the tab that is up was, so the row keeps its
+   height; the ends keep the tabs' width (the painted ends a little smaller
+   than the Hatchery's, to fit a chat's three rooms). */
 :root[data-skin] section.chat-box.chat-box--ticker .chat-box__room {
+  min-height: 40px;
   border-style: solid;
   border-color: transparent;
   border-width: 0 var(--skin-tab-cap);
-  border-image-source: var(--skin-tab-off);
-  border-image-slice: 0 var(--skin-tab-slice) fill;
-  border-image-width: 0 var(--skin-tab-cap);
-  border-image-repeat: stretch;
-  color: var(--skin-tab-ink-off);
-  text-shadow: none;
+  border-image: var(--kit-seg) var(--kit-seg-slice) fill / 9px var(--skin-tab-cap) stretch;
+  color: var(--kit-ink);
+  text-shadow: 0 1px 0 var(--kit-stroke), 1px 0 0 var(--kit-stroke), -1px 0 0 var(--kit-stroke), 0 -1px 0 var(--kit-stroke), 0 0 3px rgb(0 0 0 / 80%);
 }
 
 :root[data-skin] section.chat-box.chat-box--ticker .chat-box__room:hover {
@@ -415,9 +419,9 @@
 
 :root[data-skin] section.chat-box.chat-box--ticker .chat-box__room--on {
   min-height: 40px;
-  border-image-source: var(--skin-tab-on);
-  color: var(--skin-tab-ink);
-  text-shadow: 0 1px 0 rgb(255 255 255 / 45%);
+  border-image-source: var(--kit-seg-on);
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
 }
 
 :root section.chat-box.chat-box--ticker .chat-box__room:focus-visible {
@@ -764,7 +768,7 @@
     min-height: 44px;
   }
 
-  :root[data-skin] section.chat-box.chat-box--ticker .chat-box__room--on {
+  :root[data-skin] section.chat-box.chat-box--ticker :is(.chat-box__room, .chat-box__room--on) {
     min-height: 46px;
   }
 
@@ -819,6 +823,109 @@
   :root .overlay__layer:has(> .build-menu:not([hidden])) > section.chat-box.chat-box--ticker {
     display: none;
   }
+}
+
+/* ── The painted kit (owner, 17 Dec 2026: "the background is very dull") ── */
+
+/* The open chat wears the Hatchery's kit (kit.css `.panel.kit`): the frame's
+   painted rim with its slate middle cut out, and the scrap patchwork behind
+   everything inside it. Where it sits and how big it is stay as they were. */
+:root[data-skin] section.chat-box.chat-box--ticker.chat-box--open {
+  --skin-frame: var(--kit-frame);
+  --skin-fill: #36424e;
+
+  background: var(--kit-bg) center / cover no-repeat padding-box;
+  box-shadow: inset 0 0 16px 2px rgb(0 0 0 / 55%);
+}
+
+/* The lines lie on a dark riveted tin plate sunk into the patchwork (the
+   Hatchery's panel plate), so the words never sit on its seams and rust.
+   The rim is a transparent border: the lines scroll inside it. */
+:root[data-skin] section.chat-box.chat-box--ticker.chat-box--open > .chat-box__lines {
+  padding: 0;
+  border: 7px solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 13px stretch;
+  background: none;
+  box-shadow: none;
+}
+
+/* My yards (hud-new.css): its list on the same plate. The id-strength
+   `:not(#_)` matches hud-new.css's own rule for the list. */
+html[data-hud="new"][data-skin]:not(#_) section.chat-box.chat-box--ticker.chat-box--open .chat-box__page > .yard-switcher__list {
+  border: 7px solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 13px stretch;
+}
+
+/* Global's manners line and a picked player's strip: the same plate's dark
+   tin, as a strip with round ends and as a small plate. */
+:root[data-skin] section.chat-box.chat-box--ticker .chat-box__rule {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / 6px 10px stretch;
+  background: none;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 80%);
+}
+
+:root[data-skin] section.chat-box.chat-box--ticker .chat-box__player {
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 13px stretch;
+  background: none;
+}
+
+/* The strip's plain buttons (Mute, Visit, Add friend): the kit's bolt-on
+   silver plate, as in the Hatchery. Report and Ban keep their paint. */
+:root[data-skin] section.chat-box.chat-box--ticker .chat-box__player .btn:not(.btn--primary, .btn--outline, .btn--ghost, .btn--danger) {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / 12px stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+  filter: none;
+}
+
+:root[data-skin] section.chat-box.chat-box--ticker .chat-box__player .btn:not(.btn--primary, .btn--outline, .btn--ghost, .btn--danger):hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.08);
+}
+
+/* The input: a long dark tin strip with round ends (kit.css `kit-pill`);
+   in use, an orange glow round it. Send keeps the window's orange plate,
+   the Hatchery's main button too. */
+:root[data-skin] section.chat-box.chat-box--ticker .chat-box__input {
+  border-color: transparent;
+  border-radius: 20px;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / 12px 20px stretch;
+  background: none;
+}
+
+:root[data-skin] section.chat-box.chat-box--ticker .chat-box__input:focus-visible {
+  border-color: transparent;
+  box-shadow: 0 0 0 2px var(--tk-input-focus), 0 0 8px 2px color-mix(in srgb, var(--tk-input-focus) 45%, transparent);
+}
+
+/* A phone's sheet is tall and narrow: the patchwork painted for it (as
+   kit.css does for a phone's windows); on its side, wide again. */
+@media (max-width: 620px), (max-height: 500px) {
+  :root[data-skin] section.chat-box.chat-box--ticker.chat-box--open {
+    background-image: var(--kit-bg-tall);
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  :root[data-skin] section.chat-box.chat-box--ticker.chat-box--open {
+    background-image: var(--kit-bg);
+  }
+}
+
+/* Folded, the ticker is the same dark riveted tin plate. */
+:root[data-skin] section.chat-box.chat-box--ticker .chat-box__tab {
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 13px stretch;
+  border-image-outset: 0;
 }
 
 /* ── Where it sits ─────────────────────────────────────────────────── */
