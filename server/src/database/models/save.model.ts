@@ -14,6 +14,7 @@ import type { BuildingDataMap, BuildingHealthData, FiredTrap, OutpostIncomeData 
 import { MapRoomVersion } from "../../enums/MapRoom.js";
 import { townHallColumnValue } from "../../services/yard/townHallColumn.js";
 import { empirePointsColumnValue } from "../../services/base/calculateEmpirePoints.js";
+import { OUTPOST_POINTS_RULES, storedOutpostPoints } from "../../services/maproom/v2/outpostPoints.js";
 
 const NEXT_USER_BASEID = `SELECT nextval('bym.user_baseid_seq') AS baseid`;
 
@@ -579,6 +580,55 @@ export class Save {
     if (payload && total === this.empirepoints) return;
     this.empirepoints = total;
     this.empirepointsat = Math.floor(Date.now() / 1000);
+  }
+
+  /**
+   * An outpost's leaderboard points, `outpostPoints(buildingdata)`, before the
+   * main points it already paid come off (patch 11.10;
+   * `services/maproom/v2/outpostPoints.ts`). Stored so the empire board, the
+   * profile and the daily scan add whole numbers up in SQL instead of reading
+   * every outpost's layout (`outpostPointsStore.ts`). NULL until worked out,
+   * and on every row that is not an outpost; a NULL row is worked out at the
+   * next read. Kept in step by {@link Save.syncOutpostPoints}. Server-only,
+   * not a `@FrontendKey`.
+   */
+  @Property({ type: new BigIntType("number"), nullable: true })
+  outpostpoints?: number | null;
+
+  /**
+   * The rules fingerprint `outpostpoints` was worked out under
+   * (`OUTPOST_POINTS_RULES`); a row on another fingerprint counts as not
+   * worked out, so stored points follow a change to the outpost cost table.
+   */
+  @Property({ type: "number", nullable: true })
+  outpostpointsrules?: number | null;
+
+  /**
+   * Works {@link Save.outpostpoints} out on every insert, and on every update
+   * that writes `buildingdata` or `type`: every path that changes an
+   * outpost's buildings (builds, upgrades, fortifies, walls, Starter Kits,
+   * catch-ups, battles, takeovers, the client's save) flushes the row through
+   * the ORM, so none of them has to remember it. Both columns are put in the
+   * update's SET even when unchanged, so the points written always belong to
+   * the layout written beside them. A row whose `type` was not loaded is
+   * worked out as an outpost (harmless on any other row: only outpost rows
+   * are summed). An update that writes `type` but not `buildingdata` (a
+   * takeover turning a yard into an outpost) may not have the layout loaded,
+   * so it leaves the points NULL, to be worked out at the next read.
+   */
+  @BeforeCreate()
+  @BeforeUpdate()
+  syncOutpostPoints(args?: { changeSet?: { payload?: Record<string, unknown> } }): void {
+    const payload = args?.changeSet?.payload;
+    if (payload && !("buildingdata" in payload) && !("type" in payload)) return;
+    const outpost = this.type === undefined || this.type === BaseType.OUTPOST;
+    const layoutKnown = !payload || "buildingdata" in payload;
+    this.outpostpoints = outpost && layoutKnown ? storedOutpostPoints(this.buildingdata) : null;
+    this.outpostpointsrules = outpost && layoutKnown ? OUTPOST_POINTS_RULES : null;
+    if (payload) {
+      payload.outpostpoints = this.outpostpoints;
+      payload.outpostpointsrules = this.outpostpointsrules;
+    }
   }
 
   @FrontendKey

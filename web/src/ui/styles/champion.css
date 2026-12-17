@@ -340,6 +340,23 @@
   background: var(--colour-surface-base);
 }
 
+/* A low level zoomed in its box (Krampus at levels 1-2, `cageZoom`): the box keeps the picture's size and frame. */
+.champion__picture--zoom {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+
+.champion__picture--zoom > .champion__picture-art {
+  position: absolute;
+  left: var(--crop-x, 0%);
+  top: var(--crop-y, 0%);
+  width: var(--crop-size, 100%);
+  max-width: none;
+  height: auto;
+  aspect-ratio: 1;
+}
+
 /*
  * The champion itself: Flash's big picture beside its numbers
  * (`CHAMPIONCAGEPOPUP.as:151`), Freeze and Juice stacked beside them and the

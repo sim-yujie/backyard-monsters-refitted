@@ -701,6 +701,25 @@ export const WINDOWS: readonly WindowCase[] = [
     open: (page) => openWastelandRoom(page, "classic", true),
   },
   {
+    // The helper's thank-you note (patch 11.10): the same note, once, over the helper's own map.
+    id: "wasteland-thanks-note",
+    label: "Frozen Wasteland helper thank-you note",
+    panel: ".wl-helped-note--thanks",
+    items: null,
+    tabs: false,
+    inSight: ".wl-helped-note--thanks .panel__title, .wl-helped-note--thanks .wl-helped-note__line, .wl-helped-note--thanks .wl-helped-note__ok",
+    open: (page) => openWastelandRoom(page, "modern", false, true),
+  },
+  {
+    id: "wasteland-thanks-note-classic",
+    label: "Frozen Wasteland helper thank-you note, Classic",
+    panel: ".wl-helped-note--thanks",
+    items: null,
+    tabs: false,
+    inSight: ".wl-helped-note--thanks .panel__title, .wl-helped-note--thanks .wl-helped-note__line, .wl-helped-note--thanks .wl-helped-note__ok",
+    open: (page) => openWastelandRoom(page, "classic", false, true),
+  },
+  {
     // A Frozen Wasteland yard's View bar (owner, 12 Dec 2026) at its longest, over the yard: title, why it waits, Help attack, Back.
     id: "wasteland-view",
     label: "Frozen Wasteland yard View bar",

@@ -3,6 +3,7 @@ import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
 
 import { calculateBaseLevel } from "../base/calculateBaseLevel.js";
 import { FRIEND_GATES } from "../friends/helpConfig.js";
+import { utcDay } from "./period.js";
 
 /**
  * The friend facts the social quests read (owner, 2 Nov 2026):
@@ -41,6 +42,34 @@ export const sqlHasFriend = async (em: EntityManager, userid: number, now: numbe
        JOIN bym.save s ON s.basesaveid = u.save_basesaveid
       WHERE f.userid = ? AND f.created_at <= ?`,
     [userid, since]
+  );
+  return rows.some((row) => levelOf(row) >= FRIEND_GATES.minLevel);
+};
+
+/**
+ * Whether `userid` (level 5+) can still send a gift today (`controllers/friends/gift.ts`):
+ * a friend of level 5+, friends long enough, with a main yard, and not yet
+ * sent one by `userid` this UTC day (the gift's `gift_day`, `helpDayOf`). What the gift costs is not read: the
+ * player's resources come back over the day.
+ */
+export const sqlCanGiftToday = async (em: EntityManager, userid: number, now: number): Promise<boolean> => {
+  const [me] = await sql(em).execute<LevelRow[]>(
+    `SELECT s.points, s.basevalue FROM bym."user" u JOIN bym.save s ON s.basesaveid = u.save_basesaveid WHERE u.userid = ?`,
+    [userid]
+  );
+  if (levelOf(me) < FRIEND_GATES.minLevel) return false;
+  const since = new Date((now - FRIEND_GATES.friendshipAgeHours * 3600) * 1000);
+  const rows = await sql(em).execute<LevelRow[]>(
+    `SELECT s.points, s.basevalue
+       FROM bym.friend f
+       JOIN bym."user" u ON u.userid = f.friend_userid
+       JOIN bym.save s ON s.basesaveid = u.save_basesaveid
+      WHERE f.userid = ? AND f.created_at <= ?
+        AND NOT EXISTS (
+          SELECT 1 FROM bym.friend_gift g
+           WHERE g.from_userid = f.userid AND g.to_userid = f.friend_userid AND g.gift_day = ?::date
+        )`,
+    [userid, since, utcDay(now)]
   );
   return rows.some((row) => levelOf(row) >= FRIEND_GATES.minLevel);
 };

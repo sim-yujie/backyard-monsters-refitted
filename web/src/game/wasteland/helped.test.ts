@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WastelandHelp, WastelandState, WastelandYard } from "@/api/wasteland";
-import { helpedByWords, helpedNoteLines, newestAt, newHelps, yardHelps } from "./helped";
+import { helpedByWords, helpedNoteLines, newestAt, newHelps, newThanks, thanksNoteLines, yardHelps } from "./helped";
 
 /** Who helped (patch 11.9, owner 16 Dec 2026): the card's line and the one-time note's. */
 
@@ -81,5 +81,22 @@ describe("who helped", () => {
       "and 3 more helps",
     ]);
     expect(helpedNoteLines(state(), many.slice(0, 4))).toHaveLength(4);
+  });
+});
+
+describe("the helper's thank-you (patch 11.10)", () => {
+  const OWED = help("uwupeasant", "319", 34, 1_200);
+  const OWED2 = help("Kuro", "303", 27, 1_100);
+
+  it("the player's own helps not thanked yet, on the own map while the run is on", () => {
+    expect(newThanks(state({ thanks: [OWED, OWED2] }))).toEqual([OWED, OWED2]);
+    expect(newThanks(state({ thanks: [OWED], owner: { userid: 7, username: "uwupeasant" } }))).toEqual([]);
+    expect(newThanks(state({ thanks: [OWED], on: false }))).toEqual([]);
+    expect(newThanks(state())).toEqual([]);
+  });
+
+  it("says whose yard and what the help did", () => {
+    expect(thanksNoteLines(state(), [OWED, OWED2])).toEqual(["Your help on uwupeasant's Gate 1 did +34%", "Your help on Kuro's Drift 3 did +27%"]);
+    expect(thanksNoteLines(state(), [help("Ren", "399", 21, 1)])).toEqual(["Your help on Ren's yard did +21%"]);
   });
 });

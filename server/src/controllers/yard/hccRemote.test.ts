@@ -12,6 +12,7 @@ import {
   yardHccPresetSendAction,
 } from "./hatchery.js";
 import { yardStateAction } from "./state.js";
+import { HCC_LIST_SQL } from "../../services/yard/hccOutposts.js";
 import { runYardAction, type YardAction, type YardAnswer } from "./yardAction.js";
 import { memoryWelcomeStore, useWelcomeStore } from "../../services/events/mr2Welcome.js";
 
@@ -56,6 +57,29 @@ const em = {
         }
         return found.map((row) => structuredClone(row));
       },
+      /**
+       * The yard list's cut-down read (`HCC_LIST_SQL`), as Postgres answers it: HCC entries and
+       * queues only. Any other SQL (the alliance lookups) finds nothing: these players are in none.
+       */
+      async execute(sql: string, params: unknown[]) {
+        if (sql !== HCC_LIST_SQL) return [];
+        const [t, json, userid] = params as [string, string, number];
+        const baseids = JSON.parse(json) as string[];
+        listReads.push(...baseids);
+        return [...db.rows.values()]
+          .filter((row) => baseids.includes(String(row.baseid)) && row.userid === userid && row.type === "outpost")
+          .map((row) => {
+            const monsters = row.monsters as Row | null;
+            return {
+              baseid: row.baseid,
+              worldid: row.worldid,
+              buildingdata: Object.fromEntries(
+                Object.entries((row.buildingdata as Row) ?? {}).filter(([, building]) => String((building as Row)?.t).includes(t))
+              ),
+              monsters: monsters === null ? null : { hcc: monsters.hcc ?? null, h: monsters.h ?? null },
+            };
+          });
+      },
       async flush() {},
     };
     const result = await cb(fork);
@@ -66,6 +90,8 @@ const em = {
 
 /** The baseids read outside the identity map, in order. */
 const unmanaged: string[] = [];
+/** The baseids the yard list's cut-down read asked for. */
+const listReads: string[] = [];
 
 const USERID = 2503;
 const MAIN = 7;
@@ -165,6 +191,7 @@ afterAll(() => useWelcomeStore(realWelcome));
 beforeEach(() => {
   setUp(3);
   unmanaged.length = 0;
+  listReads.length = 0;
 });
 
 describe("presets on the main row", () => {
@@ -245,6 +272,9 @@ describe("level 3 runs outposts from home", () => {
         { baseid: BARE_BASEID, hcc: 0, queued: 0 },
       ],
     });
+    // The list reads the outposts once, cut down in SQL (`HCC_LIST_SQL`), and no whole row.
+    expect(listReads.sort()).toEqual([OUTPOST_BASEID, BARE_BASEID].sort());
+    expect(unmanaged).toEqual([]);
     expect(reason(await call(yardHccOutpostsAction, { baseid: OUTPOST_BASEID }))).toBe("notInOutpost");
     setUp(2);
     expect(reason(await call(yardHccOutpostsAction))).toBe("hccLevel");

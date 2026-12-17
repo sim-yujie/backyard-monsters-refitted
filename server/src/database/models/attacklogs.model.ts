@@ -3,6 +3,9 @@ import type { JsonObject } from "../../types/JsonObject.js";
 
 @Index({ properties: ["attacker_userid", "attacktime"] })
 @Index({ properties: ["defender_userid", "attacktime"] })
+@Index({ properties: ["defender_userid", "attacker_userid"] })
+@Index({ properties: ["attacker_userid", "defender_userid"] })
+@Index({ properties: ["attacktime"] })
 @Entity({ tableName: "attack_logs" })
 export class AttackLogs {
   @PrimaryKey({ type: 'number' })

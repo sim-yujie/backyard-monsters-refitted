@@ -400,13 +400,18 @@ export class App {
       const dev = globalThis as Record<string, unknown>;
       // `__wastelandRoomPreview("classic")` opens the Frozen Wasteland's map room at its busiest, a yard's card
       // open, with no server (the layout check); it returns its close, which goes home to the yard. `helpedNew`:
-      // the "who helped" note pops (patch 11.9).
-      dev["__wastelandRoomPreview"] = async (look: "modern" | "classic" = "modern", pick: string | null = "307", helpedNew = false) => {
+      // the "who helped" note pops (patch 11.9); `thanksNew`: the helper's thank-you note (patch 11.10).
+      dev["__wastelandRoomPreview"] = async (
+        look: "modern" | "classic" = "modern",
+        pick: string | null = "307",
+        helpedNew = false,
+        thanksNew = false
+      ) => {
         const { previewState } = await import("@/ui/wasteland/roomPreview");
         const was = classicLook();
         setClassicLook(look === "classic");
         document.documentElement.dataset["skin"] = look === "classic" ? "flash" : "scrap";
-        handToRoom({ save: null, notice: null, owner: null, preview: { state: previewState(undefined, helpedNew), pick } });
+        handToRoom({ save: null, notice: null, owner: null, preview: { state: previewState(undefined, helpedNew, thanksNew), pick } });
         scenes.goTo(SceneName.WASTELAND);
         return () => {
           setClassicLook(was);

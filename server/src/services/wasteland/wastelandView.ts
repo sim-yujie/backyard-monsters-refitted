@@ -57,12 +57,21 @@ export interface WastelandView {
   readonly friendCalls: readonly FriendCall[];
   /**
    * Who helped (patch 11.9, owner 16 Dec 2026), own map only: the friends
-   * paid for helping on the player's yards this run, each with the damage
-   * their attack added, newest first; `seen` false until the "who helped"
+   * whose attacks on one of the player's yards this run added up to
+   * `helperMinDamage` points or more, paid Shiny or not (patch 11.10), each
+   * with the damage their attacks added, newest first; `seen` false until the "who helped"
    * note has shown (`POST /bm/wasteland/helped/seen`). Helps paid before the
    * patch (no damage kept) are left out. Absent from older servers.
    */
   readonly helped: readonly PaidHelp[];
+  /**
+   * The player's own thank-you notes not shown yet (patch 11.10, owner 16 Dec
+   * 2026), on their own map only (patch 11.10: a helper is back on their
+   * own map after a help; a friend's map is their called yard alone): their helps on friends' yards that added up to
+   * `helperMinDamage` points or more, paid or not, each with the caller's
+   * name (`POST /bm/wasteland/thanks/seen`). Absent from older servers.
+   */
+  readonly thanks: readonly PaidHelp[];
   /** The Ice Throne: cleared this run, the Krampus claimed, and whether a claim can be made yet. */
   readonly throne: { readonly cleared: boolean; readonly claimed: boolean; readonly claimable: boolean };
   /** Shiny a friend earns for helping on a called yard: at least `helperMinDamage` points of damage (a helper never clears). */
@@ -81,8 +90,10 @@ export const wastelandView = (args: {
   record: WastelandRecord;
   owner: WastelandView["owner"];
   friendCalls: readonly FriendCall[];
-  /** The owner's paid helps (`wastelandStore.ts` `paidHelps`); ignored on a friend's map. */
+  /** The owner's friends' helps (`wastelandStore.ts` `paidHelps`); ignored on a friend's map. */
   helped?: readonly PaidHelp[];
+  /** The player's own unseen thank-you notes (`wastelandStore.ts` `helperThanks`); ignored on a friend's map. */
+  thanks?: readonly PaidHelp[];
 }): WastelandView => {
   const { window, now, record } = args;
   const on = runOn(window, now);
@@ -124,6 +135,7 @@ export const wastelandView = (args: {
     owner: args.owner,
     friendCalls: args.friendCalls,
     helped: on && args.owner === null ? (args.helped ?? []) : [],
+    thanks: on && args.owner === null ? (args.thanks ?? []) : [],
     throne: {
       cleared,
       claimed: record.krampusClaimedAt !== null,

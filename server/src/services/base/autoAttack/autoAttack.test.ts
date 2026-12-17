@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { RULES_VERSION } from "../../defences/rulesVersion.js";
+import { isHoldersQuery, repeatHoldersLike } from "../../../testing/repeatHolders.js";
 
 /**
  * Auto-attack (issue #221), run for real — the plan, the checks, the
@@ -144,6 +145,8 @@ mock.module("../../../server.js", () => ({
       },
       find: async (_entity: unknown, where: { baseid?: { $in?: string[] } }) =>
         outpostRows.filter((row) => where?.baseid?.$in?.includes(row.baseid)),
+      // Smart Repeat attack's holder query (`HOLDERS_SQL`); no other SQL is asked here.
+      execute: async (sql: string, params: unknown[] = []) => (isHoldersQuery(sql) ? repeatHoldersLike(outpostRows, params) : []),
       populate: async () => {},
       persist: () => {},
       remove: removeRow,
@@ -216,6 +219,10 @@ mock.module("../attackSessionStore.js", () => ({
   },
   readAttackSession: async (basesaveid: number) =>
     parseAttackSession(await (await redisNow()).get(attackSessionKey(basesaveid))),
+  readAttackSessions: async (basesaveids: readonly number[]) => {
+    const redis = await redisNow();
+    return Promise.all(basesaveids.map(async (basesaveid) => parseAttackSession(await redis.get(attackSessionKey(basesaveid)))));
+  },
   endAttackSession: async (basesaveid: number) => {
     await (await redisNow()).del(attackSessionKey(basesaveid));
   },
@@ -861,6 +868,66 @@ describe("Smart Repeat attack: moves into the yards in range", () => {
     expect(result.flung).toEqual({ C1: 150 });
   });
 
+  /**
+   * Every lock and read of an outpost row while `run` runs: each `em.find`
+   * (how many base ids it asked for, under a lock or not, its order) and each
+   * outpost row `em.findOne` hands back.
+   */
+  const watchingReads = async <T,>(run: () => Promise<T>) => {
+    const outpostIds = new Set(outpostRows.map((row) => row.basesaveid));
+    const em = (await import("../../../server.js")).postgres.em as any;
+    const { find, findOne } = em;
+    const rowReads: number[] = [];
+    const finds: { asked: string[]; locked: boolean; rows: number; orderBy?: unknown }[] = [];
+    em.findOne = async (entity: unknown, where: any, options?: any) => {
+      if (outpostIds.has(where?.basesaveid)) rowReads.push(where.basesaveid);
+      return findOne(entity, where, options);
+    };
+    em.find = async (entity: unknown, where: any, options?: any) => {
+      const rows = await find(entity, where, options);
+      finds.push({
+        asked: [...(where?.baseid?.$in ?? [])],
+        locked: options?.lockMode !== undefined,
+        rows: rows.length,
+        ...(options?.orderBy && { orderBy: options.orderBy }),
+      });
+      return rows;
+    };
+    try {
+      return { result: await run(), rowReads, finds, locks: () => finds.filter((one) => one.locked) };
+    } finally {
+      em.find = find;
+      em.findOne = findOne;
+    }
+  };
+
+  test("many outposts: the moves lock and read only the yards they name (fix B, 17 Dec 2026)", async () => {
+    split();
+    // A big empire: 400 more outposts, none in reach; every tenth holds a few Pokey the plan could use.
+    for (let index = 0; index < 400; index++) addOutpost(100 + (index % 40), 150 + Math.floor(index / 40), 1, index % 10 ? {} : { C1: 5 });
+    const watched = await watchingReads(() => runAutoAttack(user() as never, CAMP, `${FAR}>${HOME}:C1=90`));
+    expect(watched.result.moved).toEqual([{ from: FAR, to: HOME, monsters: { C1: 90 } }]);
+    // One locking query, for the one outpost the moves name, in save-id order; the main yard is locked on its own.
+    expect(watched.locks()).toEqual([{ asked: [FAR], locked: true, rows: 1, orderBy: { basesaveid: "asc" } }]);
+    expect(watched.rowReads).toEqual([]);
+    expect(outpostRows[0]!.monsters.housed).toEqual({ C1: 110 });
+  });
+
+  test("many outposts: the undo locks and reads only the yards the moves named", async () => {
+    split();
+    for (let index = 0; index < 400; index++) addOutpost(100 + (index % 40), 150 + Math.floor(index / 40), 1, {});
+    mintRefuses = true;
+    const watched = await watchingReads(() => refusal(runAutoAttack(user() as never, CAMP, `${FAR}>${HOME}:C1=90`)));
+    expect(watched.result.message).toBe("the attack load said no");
+    // The moves, then their undo: each locks the one outpost named.
+    expect(watched.locks()).toEqual([
+      { asked: [FAR], locked: true, rows: 1, orderBy: { basesaveid: "asc" } },
+      { asked: [FAR], locked: true, rows: 1, orderBy: { basesaveid: "asc" } },
+    ]);
+    expect(outpostRows[0]!.monsters.housed).toEqual({ C1: 200 });
+    expect(userSave.monsters.housed).toEqual({ C1: 60 });
+  });
+
   test("never moves without the player's say-so: no key, or another key, is refused and nothing moves", async () => {
     split();
     for (const key of [undefined, `${FAR}>${HOME}:C1=80`, "anything"]) {
@@ -882,6 +949,105 @@ describe("Smart Repeat attack: moves into the yards in range", () => {
     expect(refused.reason).toBe("movesChanged");
     expect(outpostRows[0]!.monsters.housed).toEqual({ C1: 200 });
     expect(mint).not.toHaveBeenCalled();
+  });
+
+  /**
+   * The Repeat passed its checks with the agreed moves; `change` happens while
+   * it waits in the battle line, before the moves are made (fix B, 17 Dec 2026).
+   */
+  const changedInLine = async (change: () => void) => {
+    split();
+    whileWaitingForSlot = change;
+    return refusal(runAutoAttack(user() as never, CAMP, `${FAR}>${HOME}:C1=90`));
+  };
+  const nothingMoved = () => {
+    expect(mint).not.toHaveBeenCalled();
+    expect(userSave.resources.r3).toBe(5_000_000);
+    expect(store.has(autoAttackLockKey(ATTACKER))).toBe(false);
+  };
+
+  describe("an agreed move no longer possible by the time it is made: movesChanged, nothing moves", () => {
+    test("the monsters left the outpost", async () => {
+      const refused = await changedInLine(() => {
+        outpostRows[0]!.monsters.housed = { C1: 50 };
+      });
+      expect(refused).toMatchObject({ reason: "movesChanged", rule: "holdings" });
+      nothingMoved();
+      expect(outpostRows[0]!.monsters.housed).toEqual({ C1: 50 });
+      expect(userSave.monsters.housed).toEqual({ C1: 60 });
+    });
+
+    test("the yard it goes to has no room left", async () => {
+      const refused = await changedInLine(() => {
+        userSave.buildingdata = housing(1);
+      });
+      expect(refused).toMatchObject({ reason: "movesChanged", rule: "capacity" });
+      nothingMoved();
+      expect(outpostRows[0]!.monsters.housed).toEqual({ C1: 200 });
+    });
+
+    test("an attack started on a yard it names", async () => {
+      const refused = await changedInLine(() => {
+        outpostRows[0]!.attackid = 9;
+        outpostRows[0]!.attacks = [{ starttime: now() }];
+      });
+      expect(refused).toMatchObject({ reason: "movesChanged", rule: "underAttack", baseid: FAR });
+      nothingMoved();
+      expect(outpostRows[0]!.monsters.housed).toEqual({ C1: 200 });
+    });
+
+    test("an attack session is open on a yard it names", async () => {
+      const refused = await changedInLine(() => {
+        store.set(attackSessionKey(outpostRows[0]!.basesaveid), JSON.stringify({ attackerid: 7, attackid: 1, startedat: now() }));
+      });
+      expect(refused).toMatchObject({ reason: "movesChanged", rule: "underAttack", baseid: FAR });
+      nothingMoved();
+    });
+
+    test("the outpost is no longer the player's", async () => {
+      const refused = await changedInLine(() => {
+        userSave.outposts = [];
+      });
+      expect(refused).toMatchObject({ reason: "movesChanged", rule: "notYours", baseid: FAR });
+      nothingMoved();
+      expect(outpostRows[0]!.monsters.housed).toEqual({ C1: 200 });
+    });
+
+    test("the outpost's row is no longer an outpost of the player's world", async () => {
+      const refused = await changedInLine(() => {
+        outpostRows[0]!.worldid = "w-2";
+      });
+      expect(refused).toMatchObject({ reason: "movesChanged", rule: "notYours", baseid: FAR });
+      nothingMoved();
+    });
+  });
+
+  test("a better plan appeared since the prompt: the agreed moves are still made (fix B, 17 Dec 2026)", async () => {
+    split();
+    // A Pokey hatched in range while the Repeat waited: the planner would now move 89, the player agreed to 90.
+    whileWaitingForSlot = () => {
+      userSave.monsters.housed = { C1: 61 };
+    };
+    const result = await runAutoAttack(user() as never, CAMP, `${FAR}>${HOME}:C1=90`);
+    expect(result.moved).toEqual([{ from: FAR, to: HOME, monsters: { C1: 90 } }]);
+    expect(outpostRows[0]!.monsters.housed).toEqual({ C1: 110 });
+    // 61 + 90, of which the plan flung 150.
+    expect(userSave.monsters.housed.C1).toBe(1);
+    expect(mint).toHaveBeenCalledTimes(1);
+  });
+
+  test("the Auto-attack log line says where the time went, step by step, in whole milliseconds", async () => {
+    split();
+    const { logger } = await import("../../../utils/logger.js");
+    const info = logger.info as unknown as ReturnType<typeof mock>;
+    info.mockClear();
+    await runAutoAttack(user() as never, CAMP, `${FAR}>${HOME}:C1=90`);
+    const line = info.mock.calls.find((call) => (call[1] as { event?: string })?.event === "auto-attack");
+    const ms = (line![1] as { ms: Record<string, number> }).ms;
+    expect(Object.keys(ms).sort()).toEqual(["check", "gate", "land", "moves", "prep", "start", "total"]);
+    for (const value of Object.values(ms)) expect(Number.isInteger(value) && value >= 0).toBe(true);
+    const steps = ms.prep! + ms.gate! + ms.check! + ms.moves! + ms.start! + ms.land!;
+    expect(ms.total).toBeGreaterThanOrEqual(steps - 6);
   });
 
   test("all or nothing: the attack load refuses after the moves, and they go back", async () => {

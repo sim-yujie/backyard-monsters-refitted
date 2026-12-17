@@ -92,8 +92,9 @@ import { infernoTransferAction } from "./controllers/inferno/transfer.js";
 import { infernoMap } from "./controllers/inferno/infernoMap.js";
 import { infernoNeighbours } from "./controllers/inferno/infernoNeighbours.js";
 import { infernoView } from "./controllers/inferno/infernoView.js";
-import { wastelandDevAttack, wastelandHelp, wastelandHelpedSeen, wastelandState } from "./controllers/wasteland/wasteland.js";
+import { wastelandDevAttack, wastelandHelp, wastelandHelpedSeen, wastelandState, wastelandThanksSeen } from "./controllers/wasteland/wasteland.js";
 import { wastelandAnswer, wastelandAttackStart, wastelandYardView } from "./controllers/wasteland/wastelandAttack.js";
+import { krampusNoticeSeen } from "./controllers/wasteland/krampusNotice.js";
 import { yardRoute } from "./controllers/yard/yardRoute.js";
 import { hccPeek } from "./controllers/yard/hccPeek.js";
 import { getNeighbours } from "./controllers/maproom/getNeighbours.js";
@@ -260,6 +261,8 @@ router.post("/api/:apiVersion/bm/neighbours/get", apiVersion, verifyUserAuth, lo
 // The new Inferno (docs/design/inferno.md §3.2), refused while `infernoConfig.enabled` is off.
 router.get("/api/:apiVersion/bm/inferno/state", apiVersion, verifyUserAuth, verifyAccountStatus, infernoState);
 router.post("/api/:apiVersion/bm/inferno/korath/seen", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, korathSeen);
+// "Krampus unlocked" shown (patch 11.10, the Ice Throne's prize): the main yard's load stops asking for it.
+router.post("/api/:apiVersion/bm/wasteland/krampus/seen", apiVersion, verifyUserAuth, frostSeenLimiter, logRequest, krampusNoticeSeen);
 router.post("/api/:apiVersion/bm/inferno/attack/start", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, infernoAttackStart);
 router.get("/api/:apiVersion/bm/inferno/map", apiVersion, verifyUserAuth, verifyAccountStatus, infernoMap);
 router.get("/api/:apiVersion/bm/inferno/neighbours", apiVersion, verifyUserAuth, verifyAccountStatus, infernoNeighbours);
@@ -309,6 +312,8 @@ router.get("/api/:apiVersion/bm/wasteland/state", apiVersion, verifyUserAuth, ve
 router.post("/api/:apiVersion/bm/wasteland/help", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, wastelandHelp);
 // Who helped (patch 11.9): the caller's note shown, so it does not come back on another device.
 router.post("/api/:apiVersion/bm/wasteland/helped/seen", apiVersion, verifyUserAuth, frostSeenLimiter, logRequest, wastelandHelpedSeen);
+// The helper's thank-you note shown (patch 11.10), likewise.
+router.post("/api/:apiVersion/bm/wasteland/thanks/seen", apiVersion, verifyUserAuth, frostSeenLimiter, logRequest, wastelandThanksSeen);
 // Its attacks: the start (`controllers/wasteland/wastelandAttack.ts`); `/base/save` lands them (`wastelandLanding.ts`).
 router.post("/api/:apiVersion/bm/wasteland/attack/start", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, wastelandAttackStart);
 // The player's answer to Frostmaw after a landed attack (owner, 13 Dec 2026): trash talk makes the next yard angry.

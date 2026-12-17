@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { repeatHoldersLike } from "../../../testing/repeatHolders.js";
 
 /**
  * Repeat attack's plan check reads only what its verdict needs (patch 10.1):
@@ -16,16 +17,26 @@ const now = () => Math.floor(Date.now() / 1000);
 
 const store = new Map<string, string>();
 let redisReads = 0;
+/** Redis round trips: one per GET, one per MGET however many keys it names. */
+let redisTrips = 0;
 const fakeRedis = {
   get: async (key: string) => {
     redisReads += 1;
+    redisTrips += 1;
     return store.get(key) ?? null;
+  },
+  mget: async (...keys: string[]) => {
+    redisReads += keys.length;
+    redisTrips += 1;
+    return keys.map((key) => store.get(key) ?? null);
   },
 };
 
 let outpostRows: Record<string, any>[] = [];
 /** Each `em.find`: how many rows it asked for, with which options. */
 let finds: { asked: number; fields: readonly string[] | undefined; identityMap: boolean }[] = [];
+/** Each holder query (`HOLDERS_SQL`): how many outposts it asked about, and how many it named. */
+let holderAsks: { asked: number; named: number }[] = [];
 
 mock.module("../../../server.js", () => ({
   redis: fakeRedis,
@@ -40,6 +51,12 @@ mock.module("../../../server.js", () => ({
         return outpostRows.filter(
           (row) => where?.baseid?.$in?.includes(row.baseid) && (where.saveuserid === undefined || row.saveuserid === where.saveuserid),
         );
+      },
+      /** `HOLDERS_SQL` as Postgres answers it: a blob whose text holds a quoted name. */
+      execute: async (_sql: string, params: unknown[]) => {
+        const found = repeatHoldersLike(outpostRows, params);
+        holderAsks.push({ asked: (JSON.parse(String(params[0])) as string[]).length, named: found.length });
+        return found;
       },
     },
   },
@@ -103,16 +120,22 @@ const reference = async (needs: Record<string, number>, reaching: readonly strin
 const both = async (needs: Record<string, number>, reaching: readonly string[]) => {
   const at = now();
   finds = [];
+  holderAsks = [];
   redisReads = 0;
+  redisTrips = 0;
   const fast = await repeatPlanFor(user(), needs, reaching, at);
   const whole = finds.filter((find) => find.fields?.includes("buildingdata"));
-  const blobs = finds.filter((find) => !find.fields?.includes("buildingdata"));
   const read = {
     /** Rows read with the planner's columns. */
     rows: whole.reduce((sum, find) => sum + find.asked, 0),
-    /** Rows read for their `monsters` blob alone. */
-    blobs: blobs.reduce((sum, find) => sum + find.asked, 0),
+    /** Outposts asked about in SQL for whether their blob names a lacking monster; no blob comes back. */
+    blobs: holderAsks.reduce((sum, ask) => sum + ask.asked, 0),
+    /** Of those, how many the query named. */
+    named: holderAsks.reduce((sum, ask) => sum + ask.named, 0),
+    /** Every find is a planner-columns read: no blob-only read is left. */
+    otherFinds: finds.length - whole.length,
     redis: redisReads,
+    redisTrips,
     finds: [...finds],
   };
   const full = await reference(needs, reaching, at);
@@ -161,11 +184,15 @@ describe("repeatPlanFor: a big empire, a few yards in range", () => {
     const { fast, full, read } = await both({ C1: 100, C2: 10 }, reaching);
     expect(fast).toEqual(full);
     expect(fast.move.kind).toBe("moves");
-    // The 2 yards in range, then the other 298 for their blob, then the 5 C2 holders (yards 50, 100, ... 250) in full.
+    // The 2 yards in range, then SQL asks about the other 298 and names the 5 C2 holders (yards 50, 100, ... 250),
+    // read in full. No outpost's blob comes back.
     expect(read.blobs).toBe(298);
+    expect(read.named).toBe(5);
+    expect(read.otherFinds).toBe(0);
     expect(read.rows).toBe(2 + 5);
-    // Sessions: the 2 yards in range and the 5 C2 holders; not the main yard, which holds no C2.
+    // Sessions: the 2 yards in range and the 5 C2 holders; not the main yard, which holds no C2. One MGET.
     expect(read.redis).toBe(7);
+    expect(read.redisTrips).toBe(1);
     expect(Object.keys(fast.labels).sort()).toEqual(Object.keys(full.labels).sort());
     expect(ids.length).toBe(300);
   });

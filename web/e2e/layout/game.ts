@@ -7,6 +7,7 @@ import {
 } from "@playwright/test";
 import { settings } from "./settings";
 import type { Profile } from "./profiles";
+import { capFrames, plainEdges } from "./frameCap";
 import { SMOOTH_GUARD_KEY, YARD_QUIET, quietYard } from "./quietYard";
 
 /**
@@ -88,6 +89,8 @@ export const openGame = async (
     }
   }, JSON.stringify(session));
   await context.addInitScript(quietYard, { keys: YARD_QUIET, smoothKey: SMOOTH_GUARD_KEY });
+  await context.addInitScript(capFrames, settings.fps);
+  if (!settings.antialias) await context.addInitScript(plainEdges);
   await damageOwnYard(context);
   const page = await context.newPage();
   await page.goto("/");
@@ -172,11 +175,11 @@ export const waitForYard = async (page: Page): Promise<void> => {
  * the page was busy (layout check, 15 Nov). Waits until Build would take a
  * press and the page answers quickly twice in a row.
  */
-const untilResponsive = async (page: Page): Promise<void> => {
+const untilResponsive = async (page: Page, timeout = settings.bootTimeout): Promise<void> => {
   await page
     .locator('.yard-dock__button[data-dock="build"]:not([disabled])')
     .first()
-    .click({ trial: true, timeout: settings.bootTimeout });
+    .click({ trial: true, timeout });
   const end = Date.now() + 15_000;
   let quick = 0;
   while (quick < 2 && Date.now() < end) {
@@ -1020,21 +1023,26 @@ export const openWastelandViewBar = async (page: Page, look: "modern" | "classic
   return true;
 };
 
-export const openWastelandRoom = async (page: Page, look: "modern" | "classic", helpedNote = false): Promise<boolean> => {
-  const opened = await page.evaluate(async ([which, note]) => {
+export const openWastelandRoom = async (page: Page, look: "modern" | "classic", helpedNote = false, thanksNote = false): Promise<boolean> => {
+  const opened = await page.evaluate(async ([which, note, thanks]) => {
     const open = (globalThis as Record<string, unknown>)["__wastelandRoomPreview"];
     if (typeof open !== "function") return false;
-    const shut = await (open as (look: string, pick: string | null, helpedNew: boolean) => Promise<() => void>)(which, "307", note);
+    const shut = await (open as (look: string, pick: string | null, helpedNew: boolean, thanksNew: boolean) => Promise<() => void>)(
+      which,
+      "307",
+      note,
+      thanks
+    );
     (globalThis as Record<string, unknown>)["__repeatSheetClose"] = () => {
-      document.querySelector(".popup-backdrop:has(> .wl-helped-note)")?.remove();
+      for (const backdrop of document.querySelectorAll(".popup-backdrop:has(> .wl-helped-note)")) backdrop.remove();
       document.querySelector(".wl-room")?.remove();
       shut();
     };
     return typeof shut === "function";
-  }, [look, helpedNote] as const);
+  }, [look, helpedNote, thanksNote] as const);
   if (!opened) return false;
   await page.locator(".overlay__layer .wl-room .wl-room__card .wl-card__go").first().waitFor({ timeout: 20_000 });
-  // The "who helped" note (patch 11.9) pops over the room once its map is read.
-  if (helpedNote) await page.locator(".wl-helped-note .wl-helped-note__ok").first().waitFor({ timeout: 20_000 });
+  // The "who helped" note (patch 11.9) pops over the room once its map is read; the thank-you (11.10) likewise.
+  if (helpedNote || thanksNote) await page.locator(".wl-helped-note .wl-helped-note__ok").first().waitFor({ timeout: 20_000 });
   return true;
 };

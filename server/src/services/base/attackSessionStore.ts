@@ -52,6 +52,17 @@ export const readAttackSession = async (basesaveid: number): Promise<AttackSessi
   parseAttackSession(await redis.get(attackSessionKey(basesaveid)));
 
 /**
+ * The sessions on several defender rows, in one Redis round trip (MGET).
+ *
+ * @param {readonly number[]} basesaveids - The defender rows.
+ * @returns {Promise<(AttackSession | null)[]>} Each row's session or null, in the same order.
+ */
+export const readAttackSessions = async (basesaveids: readonly number[]): Promise<(AttackSession | null)[]> =>
+  basesaveids.length === 0
+    ? []
+    : (await redis.mget(...basesaveids.map(attackSessionKey))).map((raw) => parseAttackSession(raw));
+
+/**
  * Drops the session when the attack is over, so the row is free immediately
  * rather than carrying a key that authorises nothing until it times out.
  *
