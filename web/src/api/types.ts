@@ -1010,6 +1010,12 @@ export interface BaseLoadResponse extends ApiEnvelope {
    */
   infernoacademy?: AcademyData;
   /**
+   * Only on the owner's build-mode load of their own main yard (patch 11.10):
+   * true while "Krampus unlocked" is due (the Ice Throne fell, the claim is
+   * open, not shown yet; `game/yard/plugins/krampus.ts`).
+   */
+  krampusnotice?: boolean;
+  /**
    * Only on the owner's build-mode load of their own main yard, and only while
    * a Frostmaw run is on (owner, 8 Dec 2026): the Christmas chain's step, the
    * storm (and watcher) this load played, and the watcher's footprints

@@ -17,13 +17,16 @@ import {
 import {
   friendCalls,
   lockWasteland,
+  helperThanks,
   markHelpsSeen,
+  markThanksSeen,
   markKrampusClaimed,
   paidHelps,
   readWasteland,
   writeWasteland,
 } from "../../services/wasteland/wastelandStore.js";
 import { wastelandView } from "../../services/wasteland/wastelandView.js";
+import { friendCallView } from "../../services/wasteland/friendCallView.js";
 import { yardRefusedErr } from "../../services/yard/yardErrors.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import type { KoaController } from "../../utils/KoaController.js";
@@ -34,10 +37,12 @@ import { devCheckEnabled } from "../maproom/botCheck.js";
  * The Frozen Wasteland's routes (`services/wasteland/`):
  *
  * - `GET /bm/wasteland/state[?owner=<userid>]`: the map screen's answer, the
- *   player's own map or, with `owner`, a friend's who has called for help.
+ *   player's own map or, with `owner`, a friend's call for help: only the
+ *   called yard, never the friend's whole map (`friendCallView.ts`).
  * - `POST /bm/wasteland/help { baseid }`: Call for help on one open yard of
  *   the player's own map (replaces an earlier call); `{ baseid: null }` ends it.
  * - `POST /bm/wasteland/helped/seen { upTo }`: the "who helped" note shown.
+ * - `POST /bm/wasteland/thanks/seen { upTo }`: the helper's thank-you note shown.
  * - `wasteland/krampus/claim` (a yard action, `/bm/yard/`): the Ice Throne's
  *   owned Krampus.
  * - DEV only: `POST /bm/wasteland/dev/attack { baseid, damage, owner? }`,
@@ -67,11 +72,18 @@ export const wastelandState: KoaController = async (ctx) => {
   const [chain, stored] = await Promise.all([readFrostChain(em, ownerId), readWasteland(em, ownerId)]);
   const record = window ? wastelandInRun(stored, window) : stored;
   if (owner && !record.call) throw wastelandRefusedErr("noCall");
-  const [calls, helped] = window && !owner
-    ? await Promise.all([friendCalls(em, user.userid, window.startsAt), paidHelps(em, user.userid, window.startsAt)])
-    : [[], []];
+  const [calls, helped, thanks] = window
+    ? await Promise.all([
+        owner ? [] : friendCalls(em, user.userid, window.startsAt),
+        owner ? [] : paidHelps(em, user.userid, window.startsAt, window.helperMinDamage),
+        // The player's own thank-you notes (patch 11.10): the room shows them over the player's own map.
+        helperThanks(em, user.userid, window.startsAt, window.helperMinDamage),
+      ])
+    : [[], [], []];
   ctx.status = Status.OK;
-  ctx.body = { error: 0, ...wastelandView({ window, now, chain, record, owner, friendCalls: calls, helped }) };
+  const view = wastelandView({ window, now, chain, record, owner, friendCalls: calls, helped, thanks });
+  // A friend's: their called yard alone (owner, 16 Dec 2026); the player's own thank-you notes stay.
+  ctx.body = { error: 0, ...(owner ? friendCallView(view) : view) };
 };
 
 const SeenSchema = z.object({ upTo: z.number().int().nonnegative() });
@@ -89,7 +101,24 @@ export const wastelandHelpedSeen: KoaController = async (ctx) => {
   if (!parsed.success) throw wastelandRefusedErr("notWasteland");
   const window = frostWindowAt(getCurrentDateTime());
   if (!window) throw wastelandRefusedErr("off");
-  const marked = await markHelpsSeen(postgres.em.fork(), user.userid, window.startsAt, parsed.data.upTo);
+  const marked = await markHelpsSeen(postgres.em.fork(), user.userid, window.startsAt, parsed.data.upTo, window.helperMinDamage);
+  ctx.status = Status.OK;
+  ctx.body = { error: 0, marked };
+};
+
+/**
+ * `POST /bm/wasteland/thanks/seen { upTo }` (patch 11.10, owner 16 Dec 2026):
+ * the helper's thank-you note has shown their helps up to `upTo` (unix
+ * seconds, the newest it showed), so it does not come back on any device.
+ * As `helped/seen`, for the helper's side. Answers `{ error: 0, marked }`.
+ */
+export const wastelandThanksSeen: KoaController = async (ctx) => {
+  const user: User = ctx.authUser;
+  const parsed = SeenSchema.safeParse(ctx.request.body ?? {});
+  if (!parsed.success) throw wastelandRefusedErr("notWasteland");
+  const window = frostWindowAt(getCurrentDateTime());
+  if (!window) throw wastelandRefusedErr("off");
+  const marked = await markThanksSeen(postgres.em.fork(), user.userid, window.startsAt, parsed.data.upTo, window.helperMinDamage);
   ctx.status = Status.OK;
   ctx.body = { error: 0, marked };
 };

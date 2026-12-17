@@ -48,6 +48,7 @@ import {
   lockWasteland,
   readWasteland,
   recordHelp,
+  recordUnpaidHelp,
   writeWasteland,
 } from "./wastelandStore.js";
 
@@ -297,10 +298,15 @@ export const landWastelandYard = async (
     const facts = await helperPaidFacts(em, attackerId, ownerId, runStart, baseid, now, dayOf(frostRunOf(runStart)));
     const attack = { damageBefore, damageAfter: Math.max(0, Math.min(100, args.damage)) };
     const shiny = helperShinyFor(numbers, { isHelp: true, ...attack, ...facts });
-    // The points the helper added are kept with the help: the caller is shown them by the helper's name (patch 11.9).
-    if (shiny > 0 && (await recordHelp(em, attackerId, ownerId, runStart, baseid, shiny, now, helperAddedDamage(attack)))) {
+    // The points the helper added are kept with the help, summed over their attacks on the yard: the caller is
+    // shown them by the helper's name (patch 11.9), paid or not (patch 11.10). A help that paid nothing is kept
+    // as such (`shiny` 0), and the Shiny's counts read paid rows only, so keeping it changes no payment.
+    const added = helperAddedDamage(attack);
+    if (shiny > 0 && (await recordHelp(em, attackerId, ownerId, runStart, baseid, shiny, now, added))) {
       await addShinyToMainYard(em, attackerId, shiny);
       helperShiny = shiny;
+    } else {
+      await recordUnpaidHelp(em, attackerId, ownerId, runStart, baseid, now, added);
     }
   }
   // The owner clearing their own yard: the ring's prize (a clear is written once, under the record's lock).

@@ -6,6 +6,7 @@ import {
   callForHelp,
   claimKrampus,
   markHelpedSeen,
+  markThanksSeen,
   wastelandState,
   type WastelandFriendCall,
   type WastelandState,
@@ -32,11 +33,11 @@ import {
   type RoomLook,
   type RoomPainting,
 } from "@/game/wasteland/mapRoom";
-import { takeRoomEntry } from "@/game/wasteland/roomEntry";
+import { roomOpening, takeRoomEntry } from "@/game/wasteland/roomEntry";
 import { wastelandAttacker } from "@/game/wasteland/wastelandAttack";
 import { calledYard, lookTarget, ownPoolOf } from "@/game/wasteland/wastelandLook";
 import { SNOWFLAKE_LAYOUTS } from "@/game/wasteland/wastelandMap";
-import { helpedNoteLines, newestAt, newHelps } from "@/game/wasteland/helped";
+import { helpedNoteLines, newestAt, newHelps, newThanks, thanksNoteLines } from "@/game/wasteland/helped";
 import { helpedNote } from "@/ui/wasteland/HelpedNote";
 import { WastelandRoomHud } from "@/ui/wasteland/WastelandRoomHud";
 import type { Scene, SceneContext } from "../SceneManager";
@@ -92,6 +93,20 @@ interface Marker {
   readonly height: number;
 }
 
+/** DEV only (the preview, no server): a friend's call's answer made from the preview map, its called yard alone. */
+const previewFriendCall = (state: WastelandState, owner: number): WastelandState | null => {
+  const call = state.friendCalls.find((one) => one.userid === owner);
+  if (!call) return null;
+  return {
+    ...state,
+    owner: { userid: call.userid, username: call.username },
+    call: { baseid: call.baseid, at: call.at },
+    yards: state.yards.filter((yard) => yard.baseid === call.baseid),
+    friendCalls: [],
+    helped: [],
+  };
+};
+
 const reason = (error: unknown): string =>
   error instanceof ApiError ? error.message || "That cannot be done right now." : "Could not reach the server.";
 
@@ -117,8 +132,8 @@ export class WastelandScene implements Scene {
   private readonly markers = new Map<string, Marker>();
   private camera: Camera | null = null;
   private hud: WastelandRoomHud | null = null;
+  /** The player's own map: the room never shows another player's (owner, 16 Dec 2026). */
   private state: WastelandState | null = null;
-  private owner: number | null = null;
   private save: BaseLoadResponse | null = null;
   /** The own pool for a View's top bar: the yard's load's, or what a View handed back. */
   private ownPool: ViewTarget["own"] = undefined;
@@ -127,16 +142,20 @@ export class WastelandScene implements Scene {
   private textures = new Map<string, Texture>();
   /** The newest friend's help the "who helped" note has shown this visit (the server keeps it for every device). */
   private helpedNoted = 0;
+  /** The newest of the player's own helps the thank-you note has shown this visit (patch 11.10). */
+  private thanksNoted = 0;
+  /** A "who helped" or thank-you note is up: the next waits for its OK (one note at a time). */
+  private noteUp = false;
   private clock = 0;
   private press: { x: number; y: number } | null = null;
 
   async enter(context: SceneContext): Promise<void> {
     this.context = context;
+    this.noteUp = false;
     this.look = classicLook() ? "classic" : "modern";
     const entry = takeRoomEntry();
     this.save = entry?.save ?? null;
     this.ownPool = ownPoolOf(this.save) ?? entry?.own;
-    this.owner = entry?.owner ?? null;
     this.preview = import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1" ? (entry?.preview ?? null) : null;
 
     // The world: the land (the sea round the painting, the painting), the camps.
@@ -155,7 +174,7 @@ export class WastelandScene implements Scene {
       {
         back: () => context.goTo(SceneName.YARD),
         attack: (yard, owner) => this.attack(yard, owner),
-        view: (yard) => this.view(yard),
+        view: (yard, state) => this.view(yard, state),
         viewCall: (call) => this.viewCall(call),
         callForHelp: async (baseid) => {
           try {
@@ -164,10 +183,9 @@ export class WastelandScene implements Scene {
           } catch (error) {
             this.hud?.notice(reason(error));
           }
-          return this.load(this.owner);
+          return this.load();
         },
-        openFriend: (call) => this.load(call.userid),
-        openOwn: () => this.load(null),
+        openFriend: (call) => this.friendCall(call.userid),
         claimKrampus: async () => {
           try {
             const response = await claimKrampus();
@@ -215,9 +233,14 @@ export class WastelandScene implements Scene {
     }
 
     await Promise.all([this.paint(), this.refresh()]);
-    // Back from a yard's View: its card again. DEV pictures: the preview's yard.
-    const pick = this.preview?.pick ?? entry?.pick ?? null;
+    // Back from a yard's View: its card again (a friend's called yard's over the own map). DEV pictures: the preview's yard.
+    const opening = roomOpening(entry);
+    const pick = this.preview?.pick ?? opening.pick;
     if (pick && this.context === context) this.pick(pick);
+    if (opening.friend !== null && this.context === context) {
+      const friend = await this.friendCall(opening.friend);
+      if (friend && this.context === context) this.hud?.showFriendCall(friend);
+    }
   }
 
   exit(): void {
@@ -430,10 +453,10 @@ export class WastelandScene implements Scene {
 
   /* ── The map ─────────────────────────────────────────────────────── */
 
-  private async load(owner: number | null): Promise<WastelandState | null> {
+  /** The own map (the only one the room draws). */
+  private async load(): Promise<WastelandState | null> {
     try {
-      const state = this.preview?.state ?? (await wastelandState(owner ?? undefined));
-      this.owner = owner;
+      const state = this.preview?.state ?? (await wastelandState());
       this.state = state;
       this.buildMarkers(state);
       return state;
@@ -443,8 +466,22 @@ export class WastelandScene implements Scene {
     }
   }
 
+  /**
+   * A friend's call (`owner`): their map's answer, which the server trims to the called yard, for its card
+   * over the own map; null, and said, when it cannot be had (no longer a friend, the call ended).
+   */
+  private async friendCall(owner: number): Promise<WastelandState | null> {
+    try {
+      if (this.preview) return previewFriendCall(this.preview.state, owner);
+      return await wastelandState(owner);
+    } catch (error) {
+      this.hud?.notice(reason(error));
+      return null;
+    }
+  }
+
   private async refresh(): Promise<void> {
-    const state = await this.load(this.owner);
+    const state = await this.load();
     if (!state) return;
     const first = !this.hud?.hasState;
     this.hud?.setState(state);
@@ -461,13 +498,39 @@ export class WastelandScene implements Scene {
    */
   private noteHelped(state: WastelandState): void {
     const context = this.context;
-    if (!context || state.owner !== null) return;
-    const fresh = newHelps(state).filter((help) => help.at > this.helpedNoted);
-    if (fresh.length === 0) return;
+    if (!context || this.noteUp) return;
+    const fresh = state.owner === null ? newHelps(state).filter((help) => help.at > this.helpedNoted) : [];
+    if (fresh.length === 0) {
+      this.noteThanks(state);
+      return;
+    }
     const upTo = newestAt(fresh);
     this.helpedNoted = upTo;
-    helpedNote(context.overlay.modal, helpedNoteLines(state, fresh));
+    // The player's own thank-you, if any, after this one: one note at a time.
+    this.noteUp = true;
+    helpedNote(context.overlay.modal, helpedNoteLines(state, fresh), () => {
+      this.noteUp = false;
+      this.noteThanks(state);
+    });
     if (!this.preview) void markHelpedSeen(upTo).catch(() => undefined);
+  }
+
+  /**
+   * The helper's thank-you note (patch 11.10, owner 16 Dec 2026): once, on
+   * the player's own map (after helping, the room goes back to it), for their
+   * helps on friends' yards that added up to the run's bar, paid or not.
+   * Marked seen on the server as it shows, as the "who helped" note.
+   */
+  private noteThanks(state: WastelandState): void {
+    const context = this.context;
+    if (!context || this.noteUp) return;
+    const fresh = newThanks(state).filter((help) => help.at > this.thanksNoted);
+    if (fresh.length === 0) return;
+    const upTo = newestAt(fresh);
+    this.thanksNoted = upTo;
+    this.noteUp = true;
+    helpedNote(context.overlay.modal, thanksNoteLines(state, fresh), () => (this.noteUp = false), "thanks");
+    if (!this.preview) void markThanksSeen(upTo).catch(() => undefined);
   }
 
   private pick(baseid: string | null): void {
@@ -523,7 +586,7 @@ export class WastelandScene implements Scene {
     }
   }
 
-  /** A yard's View on the map shown (`wastelandLook.ts`): the yard scene, as a visit. */
+  /** A yard's View (`wastelandLook.ts`) on `state`, the own map or a friend's call: the yard scene, as a visit. */
   private view(yard: WastelandYard, state: WastelandState | null = this.state): void {
     const context = this.context;
     if (!context || !state) return;

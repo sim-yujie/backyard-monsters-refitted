@@ -95,6 +95,7 @@ import {
   keepDefenceReplayLoad,
 } from "../../../services/defences/defenceReplayLoad.js";
 import { noteLiveSeen } from "../../../services/maproom/live/liveOnline.js";
+import { krampusNoticeDue } from "../../../services/wasteland/krampusNotice.js";
 
 type Stronghold = { level: number; cell?: { x: number; y: number } | null };
 
@@ -669,6 +670,8 @@ export const baseLoad: KoaController = async (ctx) => {
       // Publication metadata is shared; the notice is one indexed lookup for this player.
       announcementMarker: await announcementMarker(postgres.em, new Date(getCurrentDateTime() * 1000)),
       moderationNotice: await pendingNotice(postgres.em, user.userid),
+      // "Krampus unlocked" (patch 11.10): the Ice Throne fell, the claim is open, not shown yet. One row by key.
+      ...((await krampusNoticeDue(postgres.em, user.userid)) && { krampusnotice: true }),
     }),
     // The weekend event on now and the next (`services/events/weekendSchedule.ts`):
     // the web client's banner, Friday pop-up and boosted prices and times.

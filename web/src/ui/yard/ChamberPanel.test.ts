@@ -124,7 +124,7 @@ describe("ChamberPanel: one row, the caged champion first (owner, 30 Nov 2026)",
       expect.arrayContaining(["health", "damage", "speed"]),
     );
     expect(sheet.querySelector(".chamber-card__fed")!.textContent).toContain("5h 0m");
-    expect(sheet.querySelector(".champion-act--thaw .champion-act__short")!.textContent).toBe("Back to the cage");
+    expect(sheet.querySelector(".champion-act--thaw .champion-act__short")!.textContent).toBe("Into the cage");
     act(element, "G2", "thaw").click();
     expect(thaw).toHaveBeenCalledWith(2);
   });
