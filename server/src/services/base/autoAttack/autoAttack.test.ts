@@ -861,6 +861,35 @@ describe("Smart Repeat attack: moves into the yards in range", () => {
     expect(result.flung).toEqual({ C1: 150 });
   });
 
+  test("many outposts: they are locked in one query in save-id order, not one row at a time (diag/repeat-slow)", async () => {
+    split();
+    // A big empire: 40 more outposts, none in reach and none holding anything.
+    for (let index = 0; index < 40; index++) addOutpost(150 + index, 150, 1, {});
+    const outpostIds = new Set(outpostRows.map((row) => row.basesaveid));
+    const em = (await import("../../../server.js")).postgres.em as any;
+    const { find, findOne } = em;
+    const rowLocks: number[] = [];
+    const batchLocks: { asked: number; orderBy: unknown }[] = [];
+    em.findOne = async (entity: unknown, where: any, options?: any) => {
+      if (options?.lockMode !== undefined && outpostIds.has(where?.basesaveid)) rowLocks.push(where.basesaveid);
+      return findOne(entity, where, options);
+    };
+    em.find = async (entity: unknown, where: any, options?: any) => {
+      if (options?.lockMode !== undefined) batchLocks.push({ asked: where?.baseid?.$in?.length ?? 0, orderBy: options.orderBy });
+      return find(entity, where, options);
+    };
+    try {
+      const result = await runAutoAttack(user() as never, CAMP, `${FAR}>${HOME}:C1=90`);
+      expect(result.moved).toEqual([{ from: FAR, to: HOME, monsters: { C1: 90 } }]);
+    } finally {
+      em.find = find;
+      em.findOne = findOne;
+    }
+    expect(rowLocks).toEqual([]);
+    expect(batchLocks).toEqual([{ asked: 41, orderBy: { basesaveid: "asc" } }]);
+    expect(outpostRows[0]!.monsters.housed).toEqual({ C1: 110 });
+  });
+
   test("never moves without the player's say-so: no key, or another key, is refused and nothing moves", async () => {
     split();
     for (const key of [undefined, `${FAR}>${HOME}:C1=80`, "anything"]) {

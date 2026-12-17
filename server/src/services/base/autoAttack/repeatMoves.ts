@@ -80,19 +80,14 @@ const repeatYardOf = (
   };
 };
 
-/** The player's outpost rows on their main yard's world. */
-const outpostRows = async (em: EntityManager, user: User): Promise<Save[]> => {
-  const mainSave = user.save!;
-  const ids = outpostIdsOf(mainSave);
-  if (ids.length === 0) return [];
-  const rows = await em.find(Save, { baseid: { $in: ids }, saveuserid: user.userid });
-  return rows.filter((row) => row.type === BaseType.OUTPOST && (!mainSave.worldid || !row.worldid || row.worldid === mainSave.worldid));
-};
+/** Whether an outpost row is one of the player's, on their main yard's world. */
+const isOwnOutpost = (row: Save, mainSave: Save): boolean =>
+  row.type === BaseType.OUTPOST && (!mainSave.worldid || !row.worldid || row.worldid === mainSave.worldid);
 
 /**
  * The columns the planner reads off an outpost row: what `repeatYardOf`
  * (the army catch-up, the housing, the attack state) and the row checks of
- * `outpostRows` read. The rest of a row (quests, stats, locker, ...) is a
+ * `isOwnOutpost` read. The rest of a row (quests, stats, locker, ...) is a
  * third of its size and never read here.
  */
 const PLAN_FIELDS = [
@@ -146,9 +141,7 @@ const planRows = async (user: User, ids: readonly string[], fields: readonly str
     { baseid: { $in: [...ids] }, saveuserid: user.userid },
     { fields: [...fields] as never, disableIdentityMap: true },
   );
-  return (rows as Save[]).filter(
-    (row) => row.type === BaseType.OUTPOST && (!mainSave.worldid || !row.worldid || row.worldid === mainSave.worldid),
-  );
+  return (rows as Save[]).filter((row) => isOwnOutpost(row, mainSave));
 };
 
 /** The planner's verdict, and where the yards it names sit. */
@@ -255,16 +248,32 @@ export const labelsOf = (yards: readonly RepeatYard[], plan: MovePlan): Record<s
  * Locks the player's yards as every multi-yard route does (main yard first,
  * then by save id) and reads them afresh.
  *
+ * The outposts are locked in one query, in save-id order (Postgres locks a
+ * `FOR UPDATE ... ORDER BY` row as the sort hands it over), not one row at a
+ * time: a player with 1,000 outposts paid 1,000 round trips here, each
+ * behind every other request on the event loop (diag/repeat-slow, 17 Dec 2026).
+ *
  * @returns The locked rows, main yard first.
  */
 const lockedYards = async (em: EntityManager, user: User): Promise<Save[]> => {
-  const mainId = user.save!.basesaveid;
-  const found = await outpostRows(em, user);
-  const ids = [...new Set(found.map((row) => row.basesaveid))].sort((one, other) => one - other);
-  const locked: Save[] = [];
-  for (const basesaveid of [mainId, ...ids.filter((id) => id !== mainId)]) {
-    const row = await em.findOne(Save, { basesaveid }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
-    if (row) locked.push(row);
+  const mainSave = user.save!;
+  const mainId = mainSave.basesaveid;
+  const main = await em.findOne(Save, { basesaveid: mainId }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
+  const ids = outpostIdsOf(mainSave);
+  const outposts =
+    ids.length === 0
+      ? []
+      : await em.find(
+          Save,
+          { baseid: { $in: ids }, saveuserid: user.userid },
+          { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true, orderBy: { basesaveid: "asc" } },
+        );
+  const seen = new Set<number>([mainId]);
+  const locked: Save[] = main ? [main] : [];
+  for (const row of outposts) {
+    if (seen.has(row.basesaveid) || !isOwnOutpost(row, mainSave)) continue;
+    seen.add(row.basesaveid);
+    locked.push(row);
   }
   return locked;
 };
