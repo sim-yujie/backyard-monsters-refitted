@@ -1,6 +1,7 @@
 import { mailboxErr } from "../../errors/errors.js";
 import { Thread } from "../../database/models/thread.model.js";
 import { postgres } from "../../server.js";
+import { nextThreadId } from "./nextThreadId.js";
 
 /**
  * Find an existing thread by ID and user, or create a new one if no valid ID is given.
@@ -23,17 +24,11 @@ export const findOrCreateThread = async (threadId: number, targetId: number, use
     return thread;
   }
 
-  // Otherwise, create a new thread
-  const [lastThread] = await postgres.em.find(
-    Thread,
-    {},
-    { orderBy: { threadid: "DESC" }, limit: 1 }
-  );
-
+  // Otherwise, create a new thread, numbered by its sequence (`nextThreadId.ts`)
   const newThread = new Thread();
   newThread.userid = userId;
   newThread.targetid = targetId;
-  newThread.threadid = lastThread ? lastThread.threadid + 1 : 1;
+  newThread.threadid = await nextThreadId(postgres.em);
   newThread.messagecount = 0;
 
   postgres.em.persist(newThread);

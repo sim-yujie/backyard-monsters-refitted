@@ -7,6 +7,7 @@ import { MapRoomVersion } from "../../../enums/MapRoom.js";
 import { cellCoordsFromBaseId } from "./rangeCheck.js";
 import { SYSTEM_SENDER } from "../../mail/systemSender.js";
 import { nudgeMail } from "../../mail/mailNudge.js";
+import { nextThreadId } from "../../mail/nextThreadId.js";
 
 /**
  * Telling a player when one of their Map Room 2 outposts is attacked or taken
@@ -196,9 +197,8 @@ export const writeOutpostNotice = async (em: EntityManager, input: OutpostNotice
   const { ownerId, byUserId, type, text, stats, cell, baseid, now, replayid } = input;
   if (!ownerId || ownerId === byUserId) return;
 
-  const [last] = await em.find(Thread, {}, { orderBy: { threadid: "DESC" }, limit: 1 });
   const thread = new Thread();
-  thread.threadid = (last?.threadid ?? 0) + 1;
+  thread.threadid = await nextThreadId(em);
   thread.userid = SYSTEM_SENDER;
   thread.targetid = ownerId;
   thread.messagecount = 1;
