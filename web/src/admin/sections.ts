@@ -1,4 +1,4 @@
-import type { AdminHealthReport, Container, DailyStat, Disk, ErrorTotals, LookTotals, StatsOverview, TutorialStuck } from "./api";
+import { bucketCount, type AdminHealthReport, type BucketTotals, type Container, type DailyStat, type Disk, type ErrorTotals, type LookTotals, type StatsOverview, type TutorialStuck } from "./api";
 import { chart, type ChartOptions, type ChartPoint } from "./charts";
 import { h, type Child } from "./dom";
 import {
@@ -154,6 +154,8 @@ const containerWords = (c: Container): { value: string; sub: string } => {
 /** The error list's totals and when they were read (the Recorded errors card). */
 export interface ErrorReading {
   totals: ErrorTotals;
+  /** The three lists' counts (owner, 17 Dec 2026: only Needs action is counted); null from an older server. */
+  buckets: BucketTotals | null;
   at: string;
 }
 
@@ -351,15 +353,25 @@ const errorsCard = (report: AdminHealthReport, errors: ErrorReading | null): HTM
   const { browser, server } = errors.totals;
   const total = browser.occurrences + server.occurrences;
   const flagged = report.problems.some((p) => p.section === "errors");
+  const action = bucketCount(errors.buckets, "all", "action");
+  const watch = bucketCount(errors.buckets, "all", "watch");
+  const noise = bucketCount(errors.buckets, "all", "noise");
+  // Only Needs action is counted (owner, 17 Dec 2026); Watch and Noise are named, not counted.
+  const status = action ? (action.groups === 0 ? "Nothing needs action" : `${count(action.groups)} need action`) : `${count(total)} recorded`;
+  const detail = action
+    ? action.groups === 0
+      ? `No errors in the game's own code. Also kept, not counted: ${plural(watch!.groups, "group")} to watch and ${plural(noise!.groups, "group")} of noise from add-ons. An error stays in the list until 30 days after it last happens.`
+      : `${plural(action.groups, "kind")} of error in the game's own code or on the server, ${plural(action.reports, "time")} in all. Also kept, not counted: ${plural(watch!.groups, "group")} to watch and ${plural(noise!.groups, "group")} of noise from add-ons. An error stays in the list until 30 days after it last happens.`
+    : total === 0
+      ? "No errors in the list. An error stays there until 30 days after it last happens."
+      : `${plural(browser.kinds + server.kinds, "kind")} of error, ${plural(total, "time")} in all: ${count(browser.occurrences)} in players' browsers, ${count(server.occurrences)} on the game server. An error stays in the list until 30 days after it last happens.`;
   return serverCard({
     id: "errors",
     title: "Recorded errors",
-    level: flagged ? "warn" : "ok",
-    status: `${count(total)} recorded`,
-    detail:
-      total === 0
-        ? "No errors in the list. An error stays there until 30 days after it last happens."
-        : `${plural(browser.kinds + server.kinds, "kind")} of error, ${plural(total, "time")} in all: ${count(browser.occurrences)} in players' browsers, ${count(server.occurrences)} on the game server. An error stays in the list until 30 days after it last happens.`,
+    // Amber (needs a look) while anything needs action: green would read as all good (owner, 18 Dec 2026).
+    level: flagged || (action !== null && action.groups > 0) ? "warn" : "ok",
+    status,
+    detail,
     extra: [
       h("p", {}, "Browser and game server errors are recorded. This does not rule out problems nobody's game reported."),
       total

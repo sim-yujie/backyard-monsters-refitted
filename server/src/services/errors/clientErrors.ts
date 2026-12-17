@@ -4,6 +4,7 @@ import type { ClientErrorsBody } from "../../schemas/ClientErrorSchemas.js";
 import type { ErrorReporter } from "../../utils/errorCapture.js";
 import { noteErrors } from "../stats/activity.js";
 import { isBrowserNoise } from "./errorNoise.js";
+import { errorLevelOf } from "./errorSort.js";
 import { cleanMessage, cleanPlace, cleanStack, errorFingerprint } from "./errorText.js";
 import { recordErrors, type ErrorEntry } from "./errorStore.js";
 
@@ -29,7 +30,9 @@ export const acceptClientErrors = async (
     // Browser add-ons and the player's own browser settings, not the game.
     if (isBrowserNoise(message, place, item.stack)) continue;
     const fingerprint = errorFingerprint("browser", message, place);
-    occurrences += item.count;
+    // A graphics fallback the game handled is recorded as info, not counted as an error (owner, 17 Dec 2026).
+    const level = errorLevelOf(item.kind, message);
+    if (level === "error") occurrences += item.count;
     const known = byKind.get(fingerprint);
     byKind.set(
       fingerprint,
@@ -46,11 +49,12 @@ export const acceptClientErrors = async (
             gameVersion: body.gameVersion,
             screen: body.screen,
             userid: sender.userid,
+            level,
             reporters: [reporter],
           }
     );
   }
   if (byKind.size === 0) return 0;
-  noteErrors("browser", occurrences, now.getTime());
+  if (occurrences > 0) noteErrors("browser", occurrences, now.getTime());
   return recordErrors(em, [...byKind.values()]);
 };
