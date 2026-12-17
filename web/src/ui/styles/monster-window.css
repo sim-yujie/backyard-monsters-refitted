@@ -222,6 +222,17 @@
   transform: scale(1.7);
 }
 
+/* Classic's picture is Flash's build button on white (the windows are the
+   steel in both looks, owner 17 Dec 2026): it fills its square, so no
+   scale-up; a small rounded card instead of a white box over the plate. */
+.building-window .building-window__tab--job .building-window__tab-pic.building-window__tab-pic--flash {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 45%), 0 1px 2px rgb(0 0 0 / 40%);
+  transform: none;
+}
+
 /* The "?" stays in the plates' row at every width. monsters.css lifts it onto
    the frame beside the name plate in a narrow window (a 1024px iPad, the Upgrade
    tab, a phone), where the building's long name ("Monster Locker ·

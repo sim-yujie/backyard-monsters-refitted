@@ -3,7 +3,7 @@ import { tutTarget, TutTarget } from "@/game/guide/targets";
 import { YardChangeReason, type YardChange, type YardUiBinding } from "@/game/yard/YardStore";
 import type { YardBuilding } from "@/game/yard/yardModel";
 import { centreWindow, type CentreWindow } from "@/ui/centreWindow";
-import { buildPictureUrl } from "@/game/yard/buildButtonArt";
+import { buildPicture } from "@/game/yard/buildButtonArt";
 import { gameIcon } from "@/ui/gameIcon";
 import { isSpurtzCannonType } from "@/game/yard/spurtzReward";
 import { Panel } from "@/ui/Panel";
@@ -207,7 +207,12 @@ export class BuildingWindow {
       if (this.job?.id !== job.id || wasPlain) this.hideVisible();
       this.job = job;
       this.jobLabel.textContent = job.label;
-      if (this.binding) this.jobPic.src = buildPictureUrl(building.type, this.binding.store.kind);
+      if (this.binding) {
+        // Classic's picture is Flash's button, on white: a small rounded card on the steel tab, not scaled up.
+        const picture = buildPicture(building.type, this.binding.store.kind);
+        this.jobPic.src = picture.url;
+        this.jobPic.classList.toggle("building-window__tab-pic--flash", !picture.modern);
+      }
       tutTarget(this.jobButton, `${TutTarget.MONSTERS_TAB}${job.id}`);
       this.element.dataset["job"] = job.id;
     } else {

@@ -138,7 +138,7 @@ export const SETTINGS_TEXT = {
   lookLabel: "Style",
   lookModern: "Modern",
   lookClassic: "Classic (original Flash)",
-  lookHint: "Classic brings back the original buildings, monsters and effects. Windows stay the same. The game reloads to switch.",
+  lookHint: "Classic: the original buildings, monsters and effects. Windows stay the same. The game reloads to switch.",
   musicLabel: "Music",
   musicStyle: "Same as Style",
   musicNew: "New",
