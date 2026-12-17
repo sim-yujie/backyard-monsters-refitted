@@ -150,8 +150,48 @@ jobs:
       # Bun runs files in the order the disk lists them, which differs between
       # GitHub's Azure and AWS runners; without it the leaks failed CI at
       # random (18 Nov 2026, RECURRING-PROBLEMS.md).
-      - name: Tests
-        run: bun test --isolate
+      #
+      # The suite in two steps (owner, 17 Dec 2026: faster CI). One after
+      # another on one processor it took 11-14 minutes, nearly all of it
+      # battle simulations that touch no database. So the files that use the
+      # test database or Redis (they read a *_TEST_DB or *_TEST_REDIS
+      # variable, ~90 files, under a minute) still run one at a time, as
+      # before, and every other file runs on all the runner's processors at
+      # once: --parallel, which implies --isolate, slowest files first by
+      # test-timings.json (seconds per file from CI run 50060488574; a file
+      # not in it still runs, only later in the queue). The last step fails if
+      # the two together ran fewer files than the server has.
+      - name: Which test files use the database
+        id: dbfiles
+        run: |
+          files=$(grep -rlE '_TEST_(DB|REDIS)\b' src scripts --include='*.test.ts' | sort)
+          echo "$(echo "$files" | wc -l) files use the test database or Redis:"
+          echo "$files"
+          echo "list=$(echo $files)" >> "$GITHUB_OUTPUT"
+      - name: Tests without the database (all processors)
+        shell: bash
+        env:
+          DB_FILES: ${{ steps.dbfiles.outputs.list }}
+        run: |
+          ignore=()
+          for f in $DB_FILES; do ignore+=("--path-ignore-patterns=$f"); done
+          bun test --parallel="$(nproc)" --timings=test-timings.json "${ignore[@]}" 2>&1 | tee "$RUNNER_TEMP/tests-fast.log"
+      - name: Tests on the database (one file at a time)
+        shell: bash
+        env:
+          DB_FILES: ${{ steps.dbfiles.outputs.list }}
+        run: |
+          paths=()
+          for f in $DB_FILES; do paths+=("./$f"); done
+          bun test --isolate "${paths[@]}" 2>&1 | tee "$RUNNER_TEMP/tests-db.log"
+      - name: Every test file ran
+        shell: bash
+        run: |
+          total=$(find . -path ./node_modules -prune -o -type f \( -name '*.test.*' -o -name '*_test.*' -o -name '*.spec.*' -o -name '*_spec.*' \) -print | wc -l)
+          ran() { grep -oE 'Ran [0-9]+ tests? across [0-9]+ files?' "$1" | tail -1 | grep -oE '[0-9]+ files?' | grep -oE '[0-9]+'; }
+          fast=$(ran "$RUNNER_TEMP/tests-fast.log"); db=$(ran "$RUNNER_TEMP/tests-db.log")
+          echo "test files: $total; ran without the database: $fast; on the database: $db"
+          test "$((fast + db))" -eq "$total"
 
   # The layout check (web/e2e/layout, owner 15 Nov 2026): every window opened
   # in Safari's engine (Playwright WebKit) on phone, iPad and desktop sizes,
