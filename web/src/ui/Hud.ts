@@ -1,7 +1,6 @@
 import { HudStatus } from "./yard/HudStatus";
 import type { SettingsPlace } from "@/app/settingsReopen";
 import { OutpostBonus, outpostBonusModel } from "./yard/OutpostBonus";
-import { classicLook } from "@/game/classicLook";
 import { tutTarget, TutTarget } from "@/game/guide/targets";
 import { setAvatar } from "@/api/account";
 import { getSession } from "@/api/auth";
@@ -790,7 +789,7 @@ export class Hud {
         this.element.append(this.status.element);
         const bonus = outpostBonusModel(binding.store.yard);
         if (bonus) {
-          this.outpostBonus = new OutpostBonus(bonus, { classic: classicLook() });
+          this.outpostBonus = new OutpostBonus(bonus);
           this.element.append(this.outpostBonus.element);
         }
       }

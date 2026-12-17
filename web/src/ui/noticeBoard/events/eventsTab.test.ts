@@ -132,7 +132,6 @@ const ctxOf = (): BoardContext & { closed: number; changes: number } => {
     view: null,
     quests: null,
     now: () => NOW,
-    classic: () => false,
     phone: () => false,
     isNew: (key: string | null | undefined) => typeof key === "string",
     markSeen: () => undefined,

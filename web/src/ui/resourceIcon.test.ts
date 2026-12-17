@@ -120,21 +120,21 @@ describe("resource icons", () => {
   });
 });
 
-/** Two painted sets, Modern and Classic, following the Look switch (owner, 16 Dec 2026). */
+/** The Modern painted set in both looks (owner, 17 Dec 2026: one interface; was two sets, 16 Dec). */
 describe("the painted icons in each look", () => {
   const before = classicLook();
   afterEach(() => setClassicLook(before));
 
-  it("draws the Classic set with the Classic look and the Modern set without it", () => {
+  it("draws the Modern set with the Classic look on or off", () => {
     setClassicLook(true);
-    expect(iconStyle("r4").backgroundImage).toBe('url("/ui/resicons/classic/goo.webp")');
-    expect(resourceIcon("r2").style.backgroundImage).toBe('url("/ui/resicons/classic/pebbles.webp")');
+    expect(iconStyle("r4").backgroundImage).toBe('url("/ui/resicons/modern/goo.webp")');
+    expect(resourceIcon("r2").style.backgroundImage).toBe('url("/ui/resicons/modern/pebbles.webp")');
     setClassicLook(false);
     expect(iconStyle("r4").backgroundImage).toBe('url("/ui/resicons/modern/goo.webp")');
   });
 
-  it("names one file per look and resource", () => {
-    expect(paintedIconUrl("r1", false)).toBe("/ui/resicons/modern/twigs.webp");
-    expect(paintedIconUrl("r3", true)).toBe("/ui/resicons/classic/putty.webp");
+  it("names one file per resource", () => {
+    expect(paintedIconUrl("r1")).toBe("/ui/resicons/modern/twigs.webp");
+    expect(paintedIconUrl("r3")).toBe("/ui/resicons/modern/putty.webp");
   });
 });

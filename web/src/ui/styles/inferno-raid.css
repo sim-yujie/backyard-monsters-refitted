@@ -3,8 +3,7 @@
  * `ui/raid/RaidScreens.ts`, `docs/design/wild-raids.md` §13; neon's direction
  * 1, "ember-tinted alert"): the surface raid's alert, top bar, lock and
  * result, with Moloch's portrait, molten amber words, charred wells and a
- * slower crimson-and-magma alarm. The Classic look (`data-skin` "flash")
- * keeps its cream cards, in scorched reds that read on cream.
+ * slower crimson-and-magma alarm.
  */
 
 .raid-alert--inferno,
@@ -16,17 +15,6 @@
   --inferno-well-bottom: #1c0f10;
   --inferno-well-edge: rgb(255 118 56 / 40%);
   --inferno-pill-bg: #281615;
-}
-
-[data-skin="flash"] .raid-alert--inferno,
-[data-skin="flash"] .raid-result--inferno,
-[data-skin="flash"] .raid-frequency--inferno {
-  --inferno-ember-text: #9e1c0e;
-  /* Toasted ochre on cream, not blush (neon r2). */
-  --inferno-well-top: #f5dfc4;
-  --inferno-well-bottom: #e8c6a0;
-  --inferno-well-edge: rgb(184 74 20 / 50%);
-  --inferno-pill-bg: #f1d2ae;
 }
 
 /* ── The alert's glow: crimson and magma, a slower, heavier throb than the siren ── */
@@ -52,16 +40,12 @@
   border-color: rgb(255 126 46);
 }
 
-/* Moloch's name, molten amber (scorched crimson on cream). */
+/* Moloch's name, molten amber. */
 .raid-alert--inferno .raid-alert__tribe {
   color: var(--inferno-ember-text);
   text-shadow:
     0 0 8px rgb(255 88 20 / 50%),
     0 1px 2px rgb(0 0 0 / 70%);
-}
-
-[data-skin="flash"] .raid-alert--inferno .raid-alert__tribe {
-  text-shadow: none;
 }
 
 /* His portrait, uncropped, with a magma rim on steel (never a box). */
@@ -75,13 +59,7 @@
     drop-shadow(0 0 12px rgb(255 72 16 / 45%));
 }
 
-[data-skin="flash"] .raid-alert--inferno .raid-alert__splash,
-[data-skin="flash"] .raid-result--inferno .raid-result__splash,
-[data-skin="flash"] .raid-frequency--inferno .raid-result__splash {
-  filter: drop-shadow(0 2px 0 var(--colour-art-shadow));
-}
-
-/* The cards' wells, charred basalt (toasted ember on Classic's cream). */
+/* The cards' wells, charred basalt. */
 .raid-alert--inferno .raid-alert__monster:not(.raid-alert__champion) {
   border-color: var(--inferno-well-edge);
   background: linear-gradient(180deg, var(--inferno-well-top), var(--inferno-well-bottom));
@@ -94,33 +72,15 @@
   filter: brightness(0.94) contrast(1.04);
 }
 
-[data-skin="flash"] .raid-alert--inferno .raid-alert__monster:not(.raid-alert__champion) .raid-alert__portrait {
-  border: 1px solid rgb(184 74 20 / 35%);
-  box-shadow: none;
-  filter: none;
-}
-
 /* An even two-line break, never "coming!" alone (neon r2). */
 .raid-alert--inferno .raid-alert__lead {
   text-wrap: balance;
-}
-
-[data-skin="flash"] .raid-alert--inferno .raid-alert__monster:not(.raid-alert__champion) .raid-alert__name {
-  color: #4a140c;
-}
-
-[data-skin="flash"] .raid-alert--inferno .raid-alert__monster:not(.raid-alert__champion) .raid-alert__count {
-  color: #6b3120;
 }
 
 /* The pills on the same charred tint. */
 .raid-alert--inferno .raid-alert__pill {
   border-color: var(--inferno-well-edge);
   background: var(--inferno-pill-bg);
-}
-
-[data-skin="flash"] .raid-alert--inferno .raid-alert__eta-time {
-  color: #6b3f00;
 }
 
 /* "+13 more" on one line beside the buttons on a landscape phone. */
@@ -168,7 +128,7 @@
     drop-shadow(0 10px 14px rgb(0 0 0 / 45%));
 }
 
-/* "Moloch took" on the charred well (toasted on cream). */
+/* "Moloch took" on the charred well. */
 .raid-result--inferno .raid-result__stolen {
   border-color: var(--inferno-well-edge);
   background: var(--inferno-pill-bg);
@@ -186,14 +146,6 @@
   border: 1.5px solid var(--inferno-well-edge);
   background: linear-gradient(180deg, var(--inferno-well-top), var(--inferno-well-bottom));
   box-shadow: 0 2px 0 var(--colour-art-shadow);
-}
-
-[data-skin="flash"] .raid-frequency--inferno .raid-frequency__label {
-  color: #4a140c;
-}
-
-[data-skin="flash"] .raid-frequency--inferno .raid-frequency__hint {
-  color: #6b3120;
 }
 
 /* Moloch's pit raid (beta 12): what holding it wins, under the lead. */

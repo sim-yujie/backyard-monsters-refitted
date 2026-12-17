@@ -63,7 +63,8 @@ describe("openLeaderboard", () => {
     const intro = container.querySelector(".leaderboard__intro")!;
     expect(intro.textContent!.replace(/\s+/g, " ")).toBe("Ranked by empire points: your yard plus your outposts.");
     const flag = intro.querySelector("img")!;
-    expect(flag.dataset["icon"]).toBe(classic ? "outpostclassic" : "outpost");
+    // One interface (owner, 17 Dec 2026): the Modern flag in both looks.
+    expect(flag.dataset["icon"]).toBe("outpost");
     expect(flag.width).toBe(16);
     expect(flag.height).toBe(16);
     expect(flag.getAttribute("aria-hidden")).toBe("true");
@@ -129,8 +130,7 @@ describe("openLeaderboard", () => {
     const held = shown[1]!.querySelector(".leaderboard__outposts")!;
     expect(held.textContent).toBe("2");
     expect(held.querySelector("img")!.dataset["icon"]).toBe("outpost");
-    expect(outpostIcon(true)).toBe("outpostclassic");
-    expect(outpostIcon(false)).toBe("outpost");
+    expect(outpostIcon()).toBe("outpost");
     expect(held.querySelector("img")!.getAttribute("aria-label")).toBe("2 outposts");
     expect(shown[0]!.classList.contains("leaderboard__row--medal-1")).toBe(true);
     expect(container.textContent).not.toContain("#1234");

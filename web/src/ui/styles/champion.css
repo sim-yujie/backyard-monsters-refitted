@@ -1210,10 +1210,6 @@
   background: color-mix(in srgb, var(--colour-info) 40%, var(--colour-surface-sunken));
 }
 
-:root[data-skin="flash"] .chamber-card__act:not(.chamber-card__act--locked) {
-  background: color-mix(in srgb, var(--colour-info) 32%, var(--colour-surface-control));
-}
-
 .chamber-card__act:hover:not([aria-disabled="true"], :disabled) {
   border-color: var(--colour-accent);
 }

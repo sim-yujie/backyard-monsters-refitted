@@ -2223,10 +2223,6 @@ button.hatch-slot:disabled {
   --hatch-inferno: #e0683c;
 }
 
-:root[data-skin="flash"] .hatch {
-  --hatch-inferno: #c8693f;
-}
-
 .hatch__divider {
   grid-column: 1 / -1;
   display: flex;

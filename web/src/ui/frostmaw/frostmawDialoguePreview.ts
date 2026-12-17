@@ -21,7 +21,7 @@ export const previewFrostmawDialogue = (
   const was = { classic: classicLook(), skin: root.dataset["skin"] };
   if (look) {
     setClassicLook(look === "classic");
-    root.dataset["skin"] = look === "classic" ? "flash" : "scrap";
+    root.dataset["skin"] = "scrap";
   }
   const popup =
     moment === "wastelandStart" || moment === "angryStart"

@@ -1,7 +1,6 @@
 /* "Last seen" marks on list rows (beta 9, `seenMark.ts`; the owner's pick,
    neon's Direction 1): quiet words for Online / Today / This wk, painted
-   hourglass pills for 1-4w and 1mo+. Colours: Modern on dark steel, Classic
-   (`data-skin="flash"`) on parchment. */
+   hourglass pills for 1-4w and 1mo+. Colours for the dark steel windows. */
 
 .seen {
   /* Both quiet steps at 4.5:1 or better on the friends window's slate (neon, 26 Nov). */
@@ -25,24 +24,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-:root[data-skin="flash"] .seen {
-  --seen-online: #166534;
-  --seen-today: #52402b;
-  --seen-week: #63503a;
-  --seen-weeks: #8a4f00;
-  --seen-month-fill: #a63429;
-  --seen-month-ink: #fff6e5;
-  --seen-weeks-fill: #f5e2b8;
-}
-
 .seen__icon {
   flex: none;
   width: 16px;
   height: 16px;
 }
 
-/* One plain dot on all three lists, in the word's green (Classic: a deeper
-   green that shows on parchment). */
+/* One plain dot on all three lists, in the word's green. */
 .seen__dot {
   width: 8px;
   height: 8px;

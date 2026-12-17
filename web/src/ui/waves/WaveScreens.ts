@@ -307,7 +307,7 @@ export const showWaveResult = async (host: HTMLElement, result: RaidResult, acti
  */
 export const waveIntroPopup = (status: WaveStatus, onStart: () => void, onClose: () => void): Popup => {
   const popup = new Popup({ title: status.title, className: `wave-intro ${SHEET}`, onClose });
-  const band = el("div", "wave-intro__banner");
+  const band = el("div", `wave-intro__banner${classicLook() ? " wave-intro__banner--classic" : ""}`);
   const picture = el("img", "wave-intro__banner-image");
   picture.alt = "";
   // The server names the banner by its path on the page (`/events/...`).

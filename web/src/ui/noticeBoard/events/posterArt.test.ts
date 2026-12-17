@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { el } from "@/ui/dom";
-import { CLASSIC_POSTERS, eventThumb, glassArtShape, glassCard, PAINTED_POSTERS, paintedArt, paintedBand, templateArt } from "./posterArt";
+import { eventThumb, glassArtShape, glassCard, PAINTED_POSTERS, paintedArt, paintedBand, templateArt } from "./posterArt";
 
 /**
  * Event cards on glass (owner, 15 Dec 2026): the picture is the whole card,
@@ -68,38 +68,34 @@ const webpSize = (file: string): [number, number] => {
   return [bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff];
 };
 
-describe("painted posters (16 Dec 2026: the owner's picks, the Modern painting in both looks)", () => {
-  it("every painted poster has a 720x960 picture for each look it has", () => {
+describe("painted posters (owner, desk one-ui2, 17 Dec 2026: the Modern painting for everyone)", () => {
+  it("every painted poster has a 720x960 Modern picture", () => {
     for (const name of PAINTED_POSTERS) {
-      for (const look of CLASSIC_POSTERS.has(name) ? ["modern", "classic"] : ["modern"]) {
-        const file = join(BOARD, `poster-${name}-${look}.webp`);
-        expect(existsSync(file), file).toBe(true);
-        expect(webpSize(file), file).toEqual([720, 960]);
-      }
+      const file = join(BOARD, `poster-${name}-modern.webp`);
+      expect(existsSync(file), file).toBe(true);
+      expect(webpSize(file), file).toEqual([720, 960]);
     }
   });
 
-  it("the Codex posters show their Modern painting in both looks", () => {
-    for (const name of ["christmas", "krallen", "monster-madness", "weekend", "rookie"]) {
-      expect(paintedArt(name, false)).toMatch(new RegExp(`noticeboard/poster-${name}-modern\\.webp$`));
-      expect(paintedArt(name, true)).toMatch(new RegExp(`noticeboard/poster-${name}-modern\\.webp$`));
+  it("shows the Modern painting, Brukkarg and Frostmaw too", () => {
+    for (const name of ["christmas", "krallen", "monster-madness", "weekend", "rookie", "brukkarg", "frostmaw"]) {
+      expect(paintedArt(name)).toMatch(new RegExp(`noticeboard/poster-${name}-modern\\.webp$`));
     }
-    expect(paintedArt("frostmaw", true)).toMatch(/noticeboard\/poster-frostmaw-classic\.webp$/);
-    expect(paintedArt("halloween", false)).toBeNull();
-    expect(paintedArt(null, true)).toBeNull();
+    expect(paintedArt("halloween")).toBeNull();
+    expect(paintedArt(null)).toBeNull();
   });
 });
 
 describe("eventThumb", () => {
   it("is the middle of the event's painting when it has one", () => {
-    const thumb = eventThumb({ id: "krallen-1", kind: "krallen" }, false);
+    const thumb = eventThumb({ id: "krallen-1", kind: "krallen" });
     expect(thumb.classList.contains("nb-ev__band--painted")).toBe(true);
     expect(thumb.classList.contains("nb-ev__band--thumb")).toBe(true);
     expect(thumb.querySelector("img")?.getAttribute("src")).toMatch(/poster-krallen-modern\.webp$/);
   });
 
   it("is the template's middle picture alone, never a wide banner, for an event with no painting", () => {
-    const thumb = eventThumb({ id: "spring-2031", kind: "spring" }, false);
+    const thumb = eventThumb({ id: "spring-2031", kind: "spring" });
     expect(thumb.classList.contains("nb-ev__band--template")).toBe(true);
     expect(thumb.classList.contains("nb-ev__band--thumb")).toBe(true);
     expect(thumb.querySelectorAll(".nb-ev__band-monster").length).toBe(0);

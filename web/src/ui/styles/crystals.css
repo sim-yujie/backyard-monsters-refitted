@@ -215,8 +215,7 @@
 
 /* The one being unlocked, while its pop-up is up: still grey, as before (neon r1), in both
  * looks (Classic's unlocked rule is more specific, hence the doubled class; neon r2). */
-.crystal-slot.crystal-slot--holding,
-:root[data-skin="flash"] .crystal-slot.crystal-slot--holding {
+.crystal-slot.crystal-slot--holding {
   border-color: var(--colour-border);
   background: var(--colour-surface-control);
   box-shadow: none;
@@ -702,12 +701,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-:root[data-skin="flash"] .crystal-slot--unlocked {
-  border-color: rgb(var(--crystal-shade));
-  background: rgb(var(--crystal-shade) / 18%);
-  color: #3a2400;
-}
-
 @media (max-width: 620px) {
   .crystal-abilities__held {
     display: none;
@@ -779,11 +772,6 @@
   color: #fff;
 }
 
-:root[data-skin="flash"] .crystal-dialog__cancel {
-  background: #c8b99b;
-  color: #3a2400;
-}
-
 @media (max-width: 620px) {
   .crystal-abilities__how {
     display: block;
@@ -851,17 +839,6 @@
 .events-crystals__count {
   color: var(--colour-text-strong);
   font-family: var(--font-display);
-}
-
-:root[data-skin="flash"] .crystal-slot[aria-pressed="true"] {
-  outline-color: #5c3317;
-}
-
-/* "Works from Korath level N": Modern's pale amber vanished on Classic's cream (owner, 28 Nov 2026).
-   A burnt orange still reads as a hint, about 5.6:1 on the cream. */
-:root[data-skin="flash"] .crystal-abilities__note,
-:root[data-skin="flash"] .crystal-dialog__note {
-  color: #a34100;
 }
 
 /* A phone on its side: the list keeps every pixel; the description stays one line. */

@@ -24,7 +24,8 @@ const OUT = resolve(process.env["WIN_SHEET_OUT"] || join(here, "win-sheet", "sho
 
 /** The sheet's screens (owner, 17 Dec 2026): a phone upright and a PC; LAYOUT_PROFILES narrows them. */
 const SHEET_PROFILES = ["phone-upright", "desktop"];
-const LOOKS: readonly Look[] = (process.env["WIN_SHEET_LOOKS"] || "modern,classic")
+/** Modern only unless asked: one interface for both looks (owner, 17 Dec 2026), so Classic pages would repeat it. */
+const LOOKS: readonly Look[] = (process.env["WIN_SHEET_LOOKS"] || "modern")
   .split(",")
   .map((look) => look.trim())
   .filter((look): look is Look => look === "modern" || look === "classic");

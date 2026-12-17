@@ -50,18 +50,6 @@
   font-size: 18px;
 }
 
-:root[data-skin="flash"] .takeover-dialog.panel {
-  --skin-title-height: 50px;
-  --skin-title-cap: 40px;
-  --skin-title-lift: 40px;
-  --skin-title-pad: 6px;
-}
-
-:root[data-skin="flash"] .takeover-dialog.panel .panel__title {
-  padding-inline: 8px;
-  font-size: 16px;
-}
-
 .takeover-dialog .panel__body {
   display: grid;
   gap: var(--space-3);
@@ -109,12 +97,6 @@
   background: var(--colour-accent-soft);
   color: var(--colour-accent-text);
   font-weight: 700;
-}
-
-/* Classic's accent words are white (for a solid orange button); on the light
-   tint over cream they all but vanish, so the label takes a dark orange. */
-:root[data-skin="flash"] .takeover-dialog__welcome-tag {
-  color: #8a3a00;
 }
 
 .takeover-dialog__welcome-off {

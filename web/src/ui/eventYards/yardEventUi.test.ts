@@ -120,3 +120,19 @@ describe("the Spurtz build gate (the server's SpurtzConfig numbers)", () => {
     expect(spurtzTypesFor({ spurtzCannonReward: {}, spurtzCannonReward3: {} })).toEqual([]);
   });
 });
+
+describe("Flash pictures on the steel windows (owner, 17 Dec 2026: one interface)", () => {
+  it("shows Classic's build-button picture as a rounded card, and Modern's on its own", async () => {
+    const { setClassicLook } = await import("@/game/classicLook");
+    const { prizeChips } = await import("./yardEventUi");
+    try {
+      setClassicLook(true);
+      expect(prizeChips({ yards: 10, decoration: 240 }).querySelector("img.yard-prize__building")!.classList).toContain("flash-card");
+      setClassicLook(false);
+      const modern = prizeChips({ yards: 10, decoration: 240 }).querySelector("img.yard-prize__building")!;
+      expect(modern.classList).not.toContain("flash-card");
+    } finally {
+      setClassicLook(false);
+    }
+  });
+});

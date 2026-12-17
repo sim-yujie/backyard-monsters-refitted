@@ -19,8 +19,13 @@
  *   as in Modern (`numberColour` in `attack/creepFx.ts`, owner, beta 8).
  * - **Music**: Flash's yard tune rather than the new one (`game/sound/tunes.ts`),
  *   unless the player picks the music on its own ({@link flashMusic}).
- * - **Windows**: every panel dressed as the Flash pop-ups, refreshed (cream
- *   parchment, red ribbon), rather than Modern's riveted steel (`ui/skin.ts`).
+ *
+ * Never the interface (owner, 17 Dec 2026, desk win-one-ui1: "UI wise we
+ * maintain one"): windows, frames, title signs, buttons, tabs, the top bar,
+ * the dock and its icons, pop-ups and sheets look the same in both
+ * (`ui/skin.ts`, always the Modern steel). Game art shown inside a window
+ * (a monster's portrait, a building's picture, a tribe's splash, a poster's
+ * or event's painting, the maps) still follows the switch.
  *
  * New things with no Flash version stay as they are (the new panels, Bob,
  * eggs, announcements, icons), and so do the comfort settings (volume,

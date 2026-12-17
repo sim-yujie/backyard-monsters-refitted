@@ -125,7 +125,7 @@ const leaveBoard = (ctx: BoardContext, then: () => void): void => {
 
 /** An event's whole Events-page card, big, with its painted picture when it has one. */
 const openEventBig = (ctx: BoardContext, source: EventsSource, event: EventView, focus?: string): BigView | null => {
-  const art = paintedPoster(event, ctx.classic());
+  const art = paintedPoster(event);
   const content = (): HTMLElement => {
     const view = source.view();
     const live = view.kind === "list" ? view.events.find((one) => one.id === event.id) : undefined;
@@ -144,7 +144,7 @@ const openEventBig = (ctx: BoardContext, source: EventsSource, event: EventView,
     ctx,
     kind: "event",
     title: event.title,
-    art: art ?? eventArt(event, ctx.classic()),
+    art: art ?? eventArt(event),
     lettering: posterLettering(event.title),
     content,
     onClose: () => {
@@ -223,7 +223,7 @@ const isWaveEvent = (event: EventView): boolean =>
 const wavePoster = (ctx: BoardContext, source: EventsSource, event: EventView, view: ListView): PosterSpec => {
   const feed = feedFor(event);
   const ready = feed !== null && feed.status.next !== null && !feed.busy && !feed.blocked;
-  const painted = paintedPoster(event, ctx.classic()) !== null;
+  const painted = paintedPoster(event) !== null;
   return {
     id: `event-${event.id}`,
     kind: painted ? "wave-painted" : "wave",
@@ -233,13 +233,13 @@ const wavePoster = (ctx: BoardContext, source: EventsSource, event: EventView, v
     newKey: ready ? `wave:${event.id}:${utcDay(view.now)}` : `event:${event.id}`,
     build: () => {
       const body = tickingBody(`nb-ev nb-wave${painted ? " nb-painted" : ""}`);
-      const art = painted ? paintedPoster(event, ctx.classic()) : null;
+      const art = painted ? paintedPoster(event) : null;
       if (art) {
         const picture = posterPicture(art, "nb-painted__img");
         picture.addEventListener("click", () => openEventBig(ctx, source, event));
         body.append(picture, posterLettering(event.title));
       } else {
-        body.append(eventArt(event, ctx.classic(), "nb-ev__banner"), posterHead(event.title));
+        body.append(eventArt(event, "nb-ev__banner"), posterHead(event.title));
       }
       const foot = el("div", painted ? "nb-painted__foot" : "nb-wave__foot");
       if (feed) {
@@ -300,12 +300,12 @@ const weekendPoster = (source: EventsSource, view: ListView): PosterSpec | null 
     kind: "weekend",
     title: run.title,
     newKey: waiting ? `weekend:${run.key}:checkin:${checkin.day}` : `weekend:${run.key}`,
-    build: (ctx) => {
+    build: () => {
       const body = tickingBody(`nb-ev nb-weekend nb-weekend--${run.id}`);
-      const art = paintedArt("weekend", ctx.classic());
+      const art = paintedArt("weekend");
       const icon = gameIcon(WEEKEND_ICON[run.id], { size: 32, decorative: true, className: "nb-ev__band-icon" });
       icon.sizes = "96px";
-      const band = art ? paintedBand(art) : featureBand("weekend", icon, weekendAmount(run), ctx.classic());
+      const band = art ? paintedBand(art) : featureBand("weekend", icon, weekendAmount(run));
       if (art) band.append(el("span", "nb-weekend__pct nb-ev__band-stamp", weekendAmount(run)));
       band.addEventListener("click", () => source.options.onOpenWeekend?.(run));
       const onCheckIn = source.options.onCheckInWeekend;
@@ -398,7 +398,7 @@ const openRookieBig = (ctx: BoardContext, source: EventsSource): void => {
     tickRoot(box);
     return box;
   };
-  const big = openBigView({ ctx, kind: "rookie", title: ROOKIE_TITLE, art: paintedArt("rookie", ctx.classic()), content });
+  const big = openBigView({ ctx, kind: "rookie", title: ROOKIE_TITLE, art: paintedArt("rookie"), content });
   if (big) bigFor = { id: "rookie-pass", refresh: () => big.refresh() };
 };
 
@@ -415,10 +415,10 @@ const rookiePoster = (ctx: BoardContext, source: EventsSource, status: RookiePas
   newKey: status.ready ? `rookie:${status.startsAt}:${utcDay(view.now)}` : `rookie:${status.startsAt}`,
   build: () => {
     const body = tickingBody("nb-ev nb-rookie");
-    const art = paintedArt("rookie", ctx.classic());
+    const art = paintedArt("rookie");
     const icon = gameIcon("speedup", { size: 32, decorative: true, className: "nb-ev__band-icon" });
     icon.sizes = "96px";
-    const stamp = art ? paintedBand(art) : featureBand("rookie", icon, "-1h", ctx.classic());
+    const stamp = art ? paintedBand(art) : featureBand("rookie", icon, "-1h");
     if (art) stamp.append(el("span", "nb-weekend__pct nb-ev__band-stamp", "-1h"));
     stamp.addEventListener("click", () => openRookieBig(ctx, source));
     const left = el("span", "nb-rookie__left");
@@ -525,7 +525,7 @@ const frostmawPoster = (ctx: BoardContext, source: EventsSource, event: EventVie
     newKey: `event:${event.id}:${rift ? "rift" : `step${step}`}`,
     build: () => {
       const body = tickingBody("nb-ev nb-frost");
-      const art = eventArt(event, ctx.classic(), "nb-ev__banner");
+      const art = eventArt(event, "nb-ev__banner");
       art.addEventListener("click", () => openEventBig(ctx, source, event));
       body.append(art, posterHead(event.title), countdownLine(eventTimes(event), view.now));
       const story = frostStory(ctx, view.now);
@@ -623,7 +623,7 @@ const ladderPart = (source: EventsSource, event: EventView, view: ListView): HTM
 const eventPoster = (ctx: BoardContext, source: EventsSource, event: EventView, view: ListView): PosterSpec => {
   const treatReady = event.calendar?.canClaim === true;
   const tiers = payingClaimableTiers(event);
-  const painted = paintedPoster(event, ctx.classic()) !== null;
+  const painted = paintedPoster(event) !== null;
   const parts = [`event:${event.id}`];
   if (treatReady) parts.push(`treat:${event.calendar!.claimed + 1}`);
   if (tiers.length > 0) parts.push(`tier:${tiers.join(".")}`);
@@ -635,7 +635,7 @@ const eventPoster = (ctx: BoardContext, source: EventsSource, event: EventView, 
     newKey: parts.join(":"),
     build: () => {
       const body = tickingBody(`nb-ev nb-event nb-event--${event.kind}`);
-      const art = eventArt(event, ctx.classic(), "nb-ev__banner");
+      const art = eventArt(event, "nb-ev__banner");
       art.addEventListener("click", () => openEventBig(ctx, source, event));
       body.append(art, posterHead(event.title), countdownLine(eventTimes(event), view.now));
       const treat = treatPart(source, event, view);
@@ -660,8 +660,8 @@ interface Coming {
 }
 
 /** The coming weekend's picture: its painting (the running weekend's), else its icon on green, with the amount. */
-const comingWeekendArt = (ctx: BoardContext, next: WeekendRun, className: string): HTMLElement => {
-  const painted = paintedArt("weekend", ctx.classic());
+const comingWeekendArt = (next: WeekendRun, className: string): HTMLElement => {
+  const painted = paintedArt("weekend");
   const box = painted ? paintedBand(painted, className) : el("span", `${className} nb-soon__art--icon`);
   box.classList.add(`nb-weekend--${next.id}`);
   if (!painted) {
@@ -678,13 +678,13 @@ const comingWeekendArt = (ctx: BoardContext, next: WeekendRun, className: string
  * and a SOON stamp in the corner, the ones after it as rows with a square
  * picture each (owner, 17 Dec 2026).
  */
-const comingPoster = (ctx: BoardContext, view: ListView, upcoming: readonly EventView[]): PosterSpec | null => {
+const comingPoster = (view: ListView, upcoming: readonly EventView[]): PosterSpec | null => {
   const items: Coming[] = upcoming.map((event) => ({
     key: event.id,
     title: event.title,
     times: eventTimes(event),
-    art: () => eventArt(event, ctx.classic(), "nb-soon__art"),
-    thumb: () => eventThumb(event, ctx.classic()),
+    art: () => eventArt(event, "nb-soon__art"),
+    thumb: () => eventThumb(event),
   }));
   const next = view.weekend?.on ? null : (view.weekend?.next ?? null);
   if (next) {
@@ -692,8 +692,8 @@ const comingPoster = (ctx: BoardContext, view: ListView, upcoming: readonly Even
       key: `weekend-${next.key}`,
       title: next.title,
       times: weekendTimes(next, "upcoming"),
-      art: () => comingWeekendArt(ctx, next, "nb-soon__art"),
-      thumb: () => comingWeekendArt(ctx, next, "nb-soon__art nb-ev__band--thumb"),
+      art: () => comingWeekendArt(next, "nb-soon__art"),
+      thumb: () => comingWeekendArt(next, "nb-soon__art nb-ev__band--thumb"),
     });
   }
   if (items.length === 0) return null;
@@ -784,7 +784,7 @@ export const eventPosters = (ctx: BoardContext, source: EventsSource): PosterSpe
     if (waves.includes(event)) continue;
     posters.push(event.kind === "frostmaw" ? frostmawPoster(ctx, source, event, view) : eventPoster(ctx, source, event, view));
   }
-  const coming = comingPoster(ctx, view, upcoming);
+  const coming = comingPoster(view, upcoming);
   if (coming) posters.push(coming);
   return posters;
 };

@@ -23,7 +23,6 @@ const ctxOf = (): BoardContext =>
     view: null,
     quests: null,
     now: () => 0,
-    classic: () => false,
     phone: () => false,
     isNew: () => false,
     markSeen: vi.fn(),

@@ -2,16 +2,15 @@
  * Painted windows (owner, 28 Oct 2026; skin.ts sets `data-skin` on <html>):
  * every `.panel` gets a 9-slice painted frame, its title a sign riding on the
  * top edge, its close button a painted disc, and its tabs and buttons the same
- * kit. Two styles, one per Classic/Modern look:
+ * kit. One style for everyone (owner, 17 Dec 2026, desk win-one-ui1: the
+ * Classic/Modern switch changes only the yard art, never the windows):
  *
- * - `scrap` (Modern): blue-grey riveted steel, rusty straps and bones, a
- *   mustard tin title sign, orange plate buttons, brass second choices.
- * - `flash` (Classic): the Flash pop-ups refreshed: cream parchment, bone
- *   corners, a red ribbon title, orange-yellow pills, green second choices.
+ * - `scrap`: blue-grey riveted steel, rusty straps and bones, a mustard tin
+ *   title sign, orange plate buttons, brass second choices.
  *
- * Art: web/public/ui/skin/<style>/ (Codex paintings, made in
+ * Art: web/public/ui/skin/scrap/ (Codex paintings, made in
  * worktrees/ui-skin/mockups; `tools/web_assets.py` writes the .webp files).
- * Each style only sets custom properties (art, slices, inks) and the panel's
+ * The style only sets custom properties (art, slices, inks) and the panel's
  * colour tokens, so what is inside keeps working without its own rules.
  * Never set `position` on `.panel` here: this selector would beat each
  * panel's own (`.build-menu { position: absolute }`).
@@ -87,80 +86,6 @@
 
   text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
   color-scheme: dark;
-}
-
-/* ── Classic: Flash refreshed ───────────────────────────────────────────── */
-
-:root[data-skin="flash"] :is(.panel, .stay-protected, .presence-check, .chat-box--open, .mr1, .maint-banner__card, .weather-lock__card, .maint-card) {
-  --skin-frame: url("/ui/skin/flash/frame.webp");
-  --skin-frame-slice: 95;
-  --skin-frame-width: 47.5px;
-  --skin-edge: 26px;
-  --skin-title: url("/ui/skin/flash/title.webp");
-  --skin-title-slice: 130;
-  --skin-title-cap: 58px;
-  --skin-title-height: 58px;
-  --skin-title-lift: 44px;
-  --skin-title-pad: 7px;
-  --skin-title-ink: #fff6dc;
-  --skin-title-stroke: #6b1010;
-  --skin-close: url("/ui/skin/flash/close.webp");
-  --skin-button: url("/ui/skin/flash/button.webp");
-  --skin-button-pressed: url("/ui/skin/flash/button-pressed.webp");
-  --skin-button-slice: 63;
-  --skin-button-cap: 26px;
-  --skin-button-stroke: #5a2a0a;
-  --skin-button2: url("/ui/skin/flash/button-small.webp");
-  --skin-button2-slice: 50;
-  --skin-button2-cap: 22px;
-  --skin-button2-ink: #ffffff;
-  --skin-button2-stroke: #245a0c;
-  --skin-tab-on: url("/ui/skin/flash/tab-on.webp");
-  --skin-tab-off: url("/ui/skin/flash/tab-off.webp");
-  --skin-tab-slice: 45;
-  --skin-tab-cap: 19px;
-  --skin-tab-ink: #3d2410;
-  --skin-tab-ink-off: #6a4a28;
-  --skin-fill: #f8e4c0;
-
-  /* Warm dark words on cream. */
-  --colour-surface-base: var(--skin-fill);
-  --colour-surface-raised: transparent;
-  --colour-surface-overlay: rgb(120 80 30 / 10%);
-  --colour-surface-sunken: rgb(120 80 30 / 10%);
-  --colour-surface-input: #fffaf0;
-  --colour-surface-control: rgb(120 80 30 / 12%);
-  --colour-surface-control-hover: rgb(120 80 30 / 20%);
-  --colour-surface-selected: rgb(120 80 30 / 18%);
-  --colour-border: rgb(90 55 20 / 25%);
-  --colour-border-subtle: rgb(90 55 20 / 16%);
-  --colour-border-strong: rgb(90 55 20 / 40%);
-  --colour-border-dashed: rgb(90 55 20 / 35%);
-  --colour-tile-glow: rgb(255 255 255 / 45%);
-  --colour-tile-ground: rgb(120 80 30 / 6%);
-  --colour-text: #3d2410;
-  --colour-text-strong: #2a1606;
-  --colour-text-secondary: #5e3d1e;
-  --colour-text-muted: #6e4f30;
-  --colour-text-disabled: #7f6748;
-  --colour-text-inverse: #fff8e8;
-  --colour-accent: #c8640a;
-  --colour-accent-hover: #d8740e;
-  --colour-accent-pressed: #b0560a;
-  --colour-accent-text: #ffffff;
-  --colour-accent-soft: rgb(224 122 18 / 16%);
-  --colour-accent-line: rgb(200 100 10 / 60%);
-  --colour-warning: #8a5000;
-  --colour-warning-soft: rgb(154 91 0 / 10%);
-  --colour-danger: #b42323;
-  --colour-success: #1f7a3a;
-  --colour-info: #2a55c4;
-  --colour-gain: #176b31;
-  --colour-loss: #b42323;
-  --colour-change-halo: rgb(255 255 255 / 70%);
-  --colour-meter: #6a5236;
-
-  color-scheme: light;
 }
 
 /* ── The frame ──────────────────────────────────────────────────────────── */
@@ -270,15 +195,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The ribbon's red band is narrower than the tin: its two lines a touch
-   closer, and its tails no longer than on a phone (40px, as on the map's
-   docks), so the words keep the room the tails took on a computer. */
-:root[data-skin="flash"] .panel__title[data-title-fit="wrap"] {
-  border-width: 0 min(var(--skin-title-cap), 40px);
-  border-image-width: 0 min(var(--skin-title-cap), 40px);
-  line-height: 0.98;
-}
-
 /* The one or two words on the steel sign are dark on mustard: a thin light rim is enough. */
 :root[data-skin="scrap"] .panel__title {
   font-size: 21px;
@@ -293,19 +209,6 @@
   max-width: calc(100% + 2 * var(--skin-edge) + 16px);
   padding-inline: 14px;
   font-size: 16px;
-}
-
-/* The ribbon's tails are long: a little lower and narrower there. */
-:root[data-skin="flash"] .map-panel {
-  --skin-title-height: 50px;
-  --skin-title-cap: 40px;
-  --skin-title-lift: 40px;
-  --skin-title-pad: 6px;
-}
-
-:root[data-skin="flash"] .map-panel .panel__title {
-  padding-inline: 8px;
-  font-size: 15px;
 }
 
 :root[data-skin] .panel__titlebar > .btn[aria-label^="Close"] {
@@ -371,12 +274,6 @@
   color: var(--skin-button2-ink);
   text-shadow:
     0 1px 0 var(--skin-button2-stroke), 1px 0 0 var(--skin-button2-stroke), -1px 0 0 var(--skin-button2-stroke), 0 -1px 0 var(--skin-button2-stroke);
-}
-
-:root[data-skin="flash"] .panel .btn--outline {
-  text-shadow:
-    0 2px 0 var(--skin-button2-stroke), 2px 0 0 var(--skin-button2-stroke), -2px 0 0 var(--skin-button2-stroke), 0 -2px 0 var(--skin-button2-stroke),
-    1.5px 1.5px 0 var(--skin-button2-stroke), -1.5px 1.5px 0 var(--skin-button2-stroke), 1.5px -1.5px 0 var(--skin-button2-stroke), -1.5px -1.5px 0 var(--skin-button2-stroke);
 }
 
 :root[data-skin] .panel .btn--primary:hover:not(:disabled),
@@ -519,10 +416,8 @@
 /* The bars, chips, docks and cards over the game (the HUD, the Yard Planner's
    bars, the maps' tools, world chat) read their colours from :root, not from
    a window, so each style sets them here and the slate glass and its cyan go
-   everywhere at once. Both styles keep these dark with light words, as they
-   sit on the busy yard: steel blue-grey with orange in Modern, Flash's dark
-   brown with orange-yellow in Classic. The painted edge is the bars' rule
-   below. */
+   everywhere at once. Dark with light words, as they sit on the busy yard:
+   steel blue-grey with orange. The painted edge is the bars' rule below. */
 :root[data-skin="scrap"] {
   --skin-bar: url("/ui/skin/scrap/frame.webp");
   --skin-bar-slice: 100;
@@ -583,65 +478,7 @@
   --colour-badge-ground: #1d252d;
 }
 
-:root[data-skin="flash"] {
-  --skin-bar: url("/ui/skin/flash/chip.webp");
-  --skin-bar-slice: 40;
-  --skin-bar-width: 16px;
-  --skin-bar-edge: 5px;
-  /* The chip's clear margin (2 of its 40px slice), at 16px. */
-  --skin-bar-bleed: 0.8px;
-  --skin-label: url("/ui/skin/flash/title.webp");
-  --skin-label-slice: 0 130;
-  --skin-label-ink: #fff6dc;
-  --skin-label-stroke: #6b1010;
-  --skin-button: url("/ui/skin/flash/button.webp");
-  --skin-button-slice: 63;
-  --skin-button-cap: 22px;
-  --skin-button-stroke: #5a2a0a;
-  --skin-button2: url("/ui/skin/flash/button-small.webp");
-  --skin-button2-slice: 50;
-  --skin-button2-ink: #ffffff;
-  --skin-button2-stroke: #245a0c;
-  --skin-close: url("/ui/skin/flash/close.webp");
-  --skin-ink: #fff5e0;
-  --skin-ink-2: #f4e2c2;
-  --skin-ink-3: #e6cfa6;
-  --skin-ground: rgb(60 32 12 / 90%);
-
-  --colour-surface-base: #2b1708;
-  --colour-surface-raised: rgb(78 44 18 / 97%);
-  --colour-surface-overlay: rgb(255 230 180 / 12%);
-  --colour-surface-sunken: rgb(20 8 0 / 30%);
-  --colour-surface-input: rgb(20 8 0 / 50%);
-  --colour-surface-control: rgb(255 230 180 / 13%);
-  --colour-surface-control-hover: rgb(255 230 180 / 22%);
-  --colour-surface-selected: rgb(255 181 42 / 24%);
-  --colour-border: rgb(0 0 0 / 40%);
-  --colour-border-subtle: rgb(0 0 0 / 28%);
-  --colour-border-strong: rgb(255 220 160 / 34%);
-  --colour-text: #fff5e0;
-  --colour-text-secondary: #f4e2c2;
-  --colour-text-muted: #e6cfa6;
-  --colour-text-disabled: #d2b994;
-  --colour-accent: #ffb52a;
-  --colour-accent-hover: #ffc44f;
-  --colour-accent-pressed: #e89a10;
-  --colour-accent-text: #3a1c00;
-  --colour-accent-soft: rgb(255 181 42 / 24%);
-  --colour-accent-line: rgb(255 190 70 / 80%);
-  --colour-dome-top: #a06a32;
-  --colour-dome-bottom: #40220a;
-  --colour-dome-build-top: #c4560e;
-  --colour-dome-build-bottom: #5a1e02;
-  --colour-dome-collect-top: #5c9a26;
-  --colour-dome-collect-bottom: #1e3c08;
-  --colour-dome-rim: #ecc77e;
-  --colour-dome-ring-track: rgb(0 0 0 / 35%);
-  --colour-avatar-ground: #4a2a12;
-  --colour-badge-ground: #2b1708;
-}
-
-/* ── Bars and chips: the window's metal (or Flash's brown) on a thin edge ── */
+/* ── Bars and chips: the window's metal on a thin edge ───────────────────── */
 
 /* Every bar, dock and drop-down over the game that wore the glass: the
    style's painted plate, its edge thin so a 44px bar keeps its room. */
@@ -840,36 +677,6 @@
   background: var(--skin-fill);
 }
 
-/* Classic's NEW on a Town Hall unlock keeps a solid orange under its white
-   word: on the window's cream fill above it was white on cream. The deeper
-   accent (pressed) reads at 5:1, the plain accent only 4:1. */
-:root[data-skin="flash"] .panel .unlock-tile--new .unlock-tile__badge {
-  border-color: var(--colour-border-strong);
-  background: var(--colour-accent-pressed);
-  color: #ffffff;
-}
-
-/* Classic's cream fill under words the glass drew light for dark steel: the
-   champion's "Flies · ranged" line (white) could hardly be read. The
-   secondary dark ink of the other Classic windows, a step above the level
-   line over it and below the name (neon, 24 Nov 2026). */
-:root[data-skin="flash"] .panel .champion__nature {
-  color: var(--colour-text-secondary);
-}
-
-/* Housing's "80 free" when room is tight: the warning's brown fill under
-   the glass's dark words (for its bright yellow); Classic's cream ink. */
-:root[data-skin="flash"] .panel .housing-space__free--tight {
-  color: var(--colour-text-inverse);
-}
-
-/* The Monsters window's bars (housing, a running research or training): the
-   empty track at the fill's 10% was a hairline on the cream cards; a deeper
-   tint shows the bar is there at 0% (neon, 24 Nov 2026). */
-:root[data-skin="flash"] .panel .monsters-bar {
-  background: rgb(90 55 20 / 24%);
-}
-
 /* A frozen champion's badge keeps its ice blue (on the window's fill its
    words were lost in both styles). */
 :root[data-skin] .chamber-card__frame--frozen .chamber-card__where {
@@ -922,14 +729,6 @@
   background: none;
   color: var(--skin-label-ink);
   text-shadow: 0 1px 0 var(--skin-label-stroke);
-}
-
-:root[data-skin="flash"] :is(.yard-dock__label, .yard-collect__label) {
-  border-width: 0 14px;
-  border-image-width: 0 14px;
-  padding-bottom: 3px;
-  text-shadow:
-    0 1px 0 var(--skin-label-stroke), 1px 0 0 var(--skin-label-stroke), -1px 0 0 var(--skin-label-stroke), 0 -1px 0 var(--skin-label-stroke);
 }
 
 /* A chosen toggle on a bar (Select, 3D, the map's Map/Yard and kit filter,
@@ -1011,11 +810,6 @@
   --skin-edge: 15px;
 }
 
-:root[data-skin="flash"] :is(.stay-protected, .presence-check, .chat-box--open, .maint-banner__card, .weather-lock__card, .maint-card) {
-  --skin-frame-width: 30px;
-  --skin-edge: 16px;
-}
-
 /* The quick check scrolls inside itself on a short screen; the frame rule
    would let it run off instead. */
 :root[data-skin] .presence-check {
@@ -1046,10 +840,6 @@
 /* Folded, the lines on the yard: names in the style's light accent. */
 :root[data-skin="scrap"] .chat-box:not(.chat-box--open) {
   --chat-name: #ffb070;
-}
-
-:root[data-skin="flash"] .chat-box:not(.chat-box--open) {
-  --chat-name: #ffd36a;
 }
 
 /* ── Buttons outside the windows ──────────────────────────────────────── */
@@ -1126,10 +916,6 @@
   background: radial-gradient(ellipse at 50% 45%, #46576a, #1d252d 70%);
 }
 
-:root[data-skin="flash"] .scene-centre {
-  background: radial-gradient(ellipse at 50% 45%, #7a4a1e, #2b1708 70%);
-}
-
 :root[data-skin] .login-brand__title {
   text-shadow:
     0 2px 0 #000000, 2px 0 0 #000000, -2px 0 0 #000000, 0 -2px 0 #000000,
@@ -1158,15 +944,6 @@
     --skin-title-cap: 20px;
     --skin-title-height: 38px;
     --skin-title-lift: 28px;
-  }
-
-  :root[data-skin="flash"] .panel {
-    --skin-frame-width: 30px;
-    --skin-edge: 16px;
-    --skin-title-cap: 40px;
-    --skin-title-height: 40px;
-    --skin-title-lift: 30px;
-    --skin-title-pad: 5px;
   }
 
   :root[data-skin] .panel__title,
@@ -1204,27 +981,15 @@
     letter-spacing: -0.02em;
   }
 
-  /* A phone on its side (844 x 390) is short, not narrow: Classic's tabs
-     keep their whole bone-lashed ends there, as at every other size; only
-     a narrow screen pinches them (neon, 23 Nov 2026). Modern keeps the
-     pinch: its 22px ends would not leave the Monsters window's six words
-     room. */
-  @media (min-width: 800px) {
-    :root[data-skin="flash"] .panel :is(.tabs__tab, .test-report__tab) {
-      --skin-tab-cap: inherit;
-    }
-  }
-
   /* In a row that fills its window (ui.css `.tab-row`) the words keep 6px
      off the pinched ends; the Build menu's tabs size themselves. */
   :root[data-skin] .panel .tab-row > :is(.tabs__tab, .test-report__tab) {
     padding-inline: 6px;
   }
 
-  /* Classic's plates have rounder painted ends than Modern's, and Settings'
-     words touched them on a phone (tester, 6 Nov): 10px off the ends, the
-     strip's side margins halved and the words a touch smaller so all three
-     still fit across. */
+  /* Settings' words touched the plates' painted ends on a phone (tester,
+     6 Nov): the strip's side margins halved and the words a touch smaller
+     so they all still fit across. */
   :root[data-skin] .panel .account-settings__tabs {
     margin-inline: var(--space-2);
   }
@@ -1234,16 +999,12 @@
   }
 
   /* Four tabs now (Notifications, 11 Nov), their phone words short (ui.css
-     `.account-settings__tab-short`); under 360px Classic's 10px ends need
-     the words a hair smaller still to fit 320px across. */
+     `.account-settings__tab-short`); under 360px the words go a hair
+     smaller still to fit 320px across. */
   @media (max-width: 359.98px) {
     :root[data-skin] .panel .tab-row > .account-settings__tab {
       font-size: 3.1vw;
     }
-  }
-
-  :root[data-skin="flash"] .panel .tab-row > .account-settings__tab {
-    padding-inline: 10px;
   }
 
   /* The Monsters screen's six tabs (Champion joined them, owner 12 Nov
@@ -1302,26 +1063,11 @@
     --skin-frame-width: 32px;
     --skin-edge: 15px;
   }
-
-  :root[data-skin="flash"] .mr1 {
-    --skin-frame-width: 30px;
-    --skin-edge: 16px;
-  }
 }
 
 /* ── The wall line's bar (walls anchors, owner 8 Nov) ───────────────────── */
 
-/* ✓ Build N is green in both looks: Classic's own green plate (Flash's small
-   button), Modern's orange steel plate turned green. Grey when off. */
-:root[data-skin="flash"] .build-placing .btn.btn--primary.build-placing__line-confirm,
-:root[data-skin="flash"] .planner-bar .btn.btn--primary.planner-bar__line-place {
-  border-image-source: var(--skin-button2);
-  border-image-slice: 0 var(--skin-button2-slice) fill;
-  text-shadow:
-    0 2px 0 var(--skin-button2-stroke), 2px 0 0 var(--skin-button2-stroke), -2px 0 0 var(--skin-button2-stroke), 0 -2px 0 var(--skin-button2-stroke),
-    1.5px 1.5px 0 var(--skin-button2-stroke), -1.5px 1.5px 0 var(--skin-button2-stroke), 1.5px -1.5px 0 var(--skin-button2-stroke), -1.5px -1.5px 0 var(--skin-button2-stroke);
-}
-
+/* ✓ Build N is green: the orange steel plate turned green. Grey when off. */
 :root[data-skin="scrap"] .build-placing .btn.btn--primary.build-placing__line-confirm,
 :root[data-skin="scrap"] .planner-bar .btn.btn--primary.planner-bar__line-place {
   filter: hue-rotate(100deg) saturate(0.9);

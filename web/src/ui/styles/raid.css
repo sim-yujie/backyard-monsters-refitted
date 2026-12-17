@@ -277,14 +277,6 @@ button.raid-alert__threat {
   box-shadow: inset 0 0 0.5rem rgba(255, 224, 130, 0.3);
 }
 
-/* Classic: a warm parchment tile with a gold edge, so it does not melt into
-   the cream card (neon r1). */
-[data-skin="flash"] .raid-alert__art {
-  border-color: rgba(182, 136, 36, 0.55);
-  background: radial-gradient(circle at 50% 50%, #fff5d1 0%, #edd17e 80%, #dcba58 100%);
-  box-shadow: inset 0 0 0.5rem rgba(212, 160, 42, 0.25);
-}
-
 /* Room under the CHAMPION tag on every card of the row, so the tag never
    sits on the champion's tile and the tiles stay level (neon r1). */
 .raid-alert__monsters--champion > .raid-alert__monster {

@@ -1,7 +1,6 @@
 import { getEmpireBoard, type BoardRow, type EmpireBoard } from "@/api/leaderboard";
 import { playerPicture, showPlayerPicture } from "@/game/playerPicture";
 import { formatAmount } from "@/ui/format";
-import { classicLook } from "@/game/classicLook";
 import { gameIcon, iconAmount, type GameIconName } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
 import { scrollFade } from "@/ui/scrollFade";
@@ -25,8 +24,8 @@ export const EMPTY = "Nobody is on the board yet.";
 /** "1 outpost", "3 outposts". */
 export const outpostText = (count: number): string => `${formatAmount(count)} ${count === 1 ? "outpost" : "outposts"}`;
 
-/** The painted outpost flag in the look in use (astra, beta 8): `outpost` Modern, `outpostclassic` Classic. */
-export const outpostIcon = (classic: boolean = classicLook()): GameIconName => (classic ? "outpostclassic" : "outpost");
+/** The painted outpost flag (astra, beta 8), the same in both looks (owner, 17 Dec 2026: one interface). */
+export const outpostIcon = (): GameIconName => "outpost";
 
 /**
  * The outpost flag and how many they hold, as a small badge beside the name

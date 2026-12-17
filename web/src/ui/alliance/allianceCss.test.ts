@@ -161,13 +161,9 @@ describe("alliance.css: trade tiles", () => {
     expect(rulesFor(".trade-tile").join(" ")).toMatch(/font:\s*inherit/);
   });
 
-  it("lights the chosen resource tile in the accent, and Classic's on the orange plate with dark writing", () => {
+  it("lights the chosen resource tile in the accent (one interface, owner 17 Dec 2026: no Classic plate)", () => {
     expect(rulesFor(".trade-tile.is-on").join(" ")).toMatch(/border-color:\s*var\(--colour-accent\)/);
-    const classic = rulesFor(':root[data-skin="flash"] .trade-tile.is-on').join(" ");
-    expect(classic).toMatch(/linear-gradient\(#ffc457/);
-    expect(classic).toMatch(/color:\s*#2a1606/);
-    expect(rulesFor(':root[data-skin="flash"] .trade-tile.is-on .trade-tile__name').join(" ")).toMatch(/color:\s*#2a1606/);
-    expect(rulesFor(':root[data-skin="flash"] .trade-amount__quick.is-on').join(" ")).toMatch(/linear-gradient\(#ffc457/);
+    expect(rulesFor(':root[data-skin="flash"] .trade-tile.is-on')).toEqual([]);
   });
 
   it("shows a swap as what leaves (loss colour) and what comes (gain colour)", () => {
