@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p e2e",
     "test": "vitest run",
     "test:layout": "PULSE_SERVER=unix:/nonexistent/no-sound playwright test -c e2e/layout/playwright.config.ts",
+    "test:win-sheet": "PULSE_SERVER=unix:/nonexistent/no-sound playwright test -c e2e/layout/winSheet.config.ts",
     "test:tutorial": "PULSE_SERVER=unix:/nonexistent/no-sound playwright test -c e2e/tutorial/playwright.config.ts",
     "lint": "eslint .",
     "gen:combat": "bun tools/gen-combat-stats.mjs",
