@@ -32,7 +32,7 @@ networks:
           ip_range: 172.28.0.128/25
           gateway: 172.28.0.1
 
-# What each container prints goes to journald, which keeps it at most 30 days
+# What each container prints goes to journald, which keeps it at most 14 days
 # (deploy/journald-bymr.conf; the lines include players' IP addresses).
 # `deploy/prod.sh logs` still shows it. LOG_DRIVER exists only for testing on
 # a machine without journald (Docker Desktop: LOG_DRIVER=local).
@@ -189,7 +189,9 @@ services:
       retries: 3
 
   # A database backup when it starts, then one a day at BACKUP_HOUR (UTC),
-  # into server/backups/, keeping KEEP_DAYS days (deploy/backup.sh).
+  # into server/backups/. Kept (deploy/backup.sh): every backup for
+  # BACKUP_KEEP_ALL_DAYS days, the last of each day for BACKUP_KEEP_DAILY_DAYS
+  # days, the last of each week for BACKUP_KEEP_WEEKLY_WEEKS weeks.
   backup:
     logging: *logging
     image: postgres:18.1
@@ -199,7 +201,9 @@ services:
       PGDATABASE: ${DB_NAME:-bym}
       PGUSER: ${DB_USER:-bym}
       PGPASSWORD: ${DB_PASSWORD}
-      KEEP_DAYS: ${KEEP_DAYS:-14}
+      KEEP_ALL_DAYS: ${BACKUP_KEEP_ALL_DAYS:-3}
+      KEEP_DAILY_DAYS: ${BACKUP_KEEP_DAILY_DAYS:-7}
+      KEEP_WEEKLY_WEEKS: ${BACKUP_KEEP_WEEKLY_WEEKS:-8}
       BACKUP_HOUR: ${BACKUP_HOUR:-3}
     volumes:
       - ./deploy/backup.sh:/backup.sh:ro
