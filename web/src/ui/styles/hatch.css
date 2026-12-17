@@ -578,6 +578,33 @@ button.hatch-now:disabled {
   line-height: var(--leading-tight);
 }
 
+/* A rack slot's state as a small painted icon in its corner, no words
+   (owner, desk win-layout1: "never repeat a fact"; `stateMark`). A damaged
+   hatchery's slot is tinted red as well. */
+.hatch-now--compact {
+  position: relative;
+}
+
+.hatch-now__state--mark {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  z-index: 1;
+  display: flex;
+  line-height: 0;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 80%));
+}
+
+.hatch-now__mark {
+  width: 22px;
+  height: 22px;
+}
+
+/* Its picture, not the slot (the kit's painted slot covers a shadow). */
+.hatch-now--compact.hatch-now--damaged .hatch-now__picture {
+  filter: sepia(0.7) saturate(3.2) hue-rotate(-28deg) brightness(0.85);
+}
+
 /* A phone's card has room for the short words only (`stateWords`). */
 .hatch-now__words-short {
   display: none;

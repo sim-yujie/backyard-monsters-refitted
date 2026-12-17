@@ -497,6 +497,11 @@ export class HccBench {
     // Only one of the two batch numbers shows at a time (CSS), so one is read.
     if (adding > 0) track.append(batchNumber("track", `+${short(adding)}`));
     box.append(numbers, track);
+    // The card's one hint (owner, desk win-layout1): said here once, not under
+    // each hatchery's slot, while hatched monsters wait for room.
+    if (yard.hatcheries.some((one) => one.state === "stalled")) {
+      box.append(el("span", "hcc-housing__full", "Housing full"));
+    }
     box.addEventListener("click", () => this.root.classList.toggle("hcc-show-housing"));
     return box;
   }
