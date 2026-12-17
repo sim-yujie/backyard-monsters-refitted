@@ -630,7 +630,8 @@
   min-width: 0;
 }
 
-.building-panel__health[hidden] {
+.building-panel__health[hidden],
+.building-panel__info[hidden] {
   display: none;
 }
 
@@ -798,7 +799,6 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  margin-top: var(--space-1);
   padding: var(--space-2) var(--space-3);
   border-top: 1px solid var(--colour-border);
 }

@@ -2204,22 +2204,29 @@ button.hatch-slot:disabled {
   --hatch-inferno: #e0683c;
 }
 
-/* The heading starts the Inferno row and the Inferno monsters follow it on
-   the same row (owner, desk win-layout1: a heading inside the list, never a
-   button that looks like a tab). Two cards wide, so its word fits, and
-   always at the row's start. */
+/* A heading row across the grid, the Inferno monsters under it (owner, desk
+   win-layout1: a heading inside the list, never a button that looks like a
+   tab): the magma icon, the word and a thin ember rule to the row's end,
+   with no plate around it (astra, layout pilot: a plate read as a button). */
 .hatch__divider {
-  grid-column: 1 / span 2;
-  align-self: center;
-  justify-self: start;
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
-  border-bottom: 2px solid color-mix(in srgb, var(--hatch-inferno) 70%, transparent);
+  min-height: 24px;
+  padding: 6px 2px 0;
   color: var(--colour-text-strong);
   font-family: var(--font-display);
   font-size: var(--text-sm);
+}
+
+.hatch__divider::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 2px;
+  margin-left: 4px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--hatch-inferno) 85%, transparent), transparent);
 }
 
 .hatch-monster--inferno {

@@ -120,6 +120,12 @@
   background: none;
 }
 
+/* A building card's plates a little tighter, so a tower's upgrade and
+   fortify plates and its footer fit a 768 px screen (astra, layout pilot). */
+.kit .building-panel__block {
+  gap: 6px;
+}
+
 /* The wooden rack the queue slots sit in. */
 .kit-rack,
 .kit .hatch-lines {
@@ -205,19 +211,17 @@
 }
 
 /* A heading sign: a dark rusty plate with the word painted on. */
-.kit-sign,
-.kit .hatch__divider {
+.kit-sign {
   border: 0 solid transparent;
   border-image: var(--kit-sign) var(--kit-sign-slice) fill / var(--kit-sign-width) stretch;
   background: none;
   color: var(--kit-ink);
 }
 
+/* The Inferno heading row: the word painted straight on the patchwork. */
 .kit .hatch__divider {
-  justify-self: start;
-  width: max-content;
-  max-width: 100%;
-  padding: 6px 14px 5px;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
 }
 
 /* The two-way switch: the chosen side a plate of orange tin, the other a
@@ -379,9 +383,9 @@
 
 :root[data-skin] .panel.kit .building-recycle__open {
   width: auto;
-  min-width: 112px;
+  min-width: 96px;
   min-height: 44px;
-  padding-inline: 18px;
+  padding-inline: 14px;
 }
 
 :root[data-skin] .panel.kit .building-recycle__open:disabled {

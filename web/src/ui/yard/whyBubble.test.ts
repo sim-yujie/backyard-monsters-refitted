@@ -44,7 +44,7 @@ describe("whyWrap: a greyed button says why on a tap (desk win-layout1)", () => 
 
   it("closes on the next press anywhere", () => {
     vi.useFakeTimers();
-    const wrap = whyWrap(button(true, "Take the monsters out of this hatchery first."));
+    const wrap = whyWrap(button(true, "Take the monsters out first."));
     document.body.append(wrap);
     wrap.click();
     vi.advanceTimersByTime(1);

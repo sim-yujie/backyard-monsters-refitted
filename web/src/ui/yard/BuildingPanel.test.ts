@@ -862,7 +862,7 @@ describe("BuildingPanel: recycle", () => {
     expect(element.querySelector(".building-foot .building-panel__gate")).toBeNull();
     expect(element.textContent).not.toContain("Take the monsters out");
     recycle.parentElement!.click();
-    expect(document.querySelector(".why-bubble")?.textContent).toBe("Take the monsters out of this hatchery first.");
+    expect(document.querySelector(".why-bubble")?.textContent).toBe("Take the monsters out first.");
   });
 });
 
