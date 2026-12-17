@@ -82,6 +82,11 @@
   text-align: center;
 }
 
+/* Its one "Nice!" in the middle, as Krampus's (owner, 17 Dec 2026). */
+.inferno-popup--korath .inferno-popup__actions {
+  justify-content: center;
+}
+
 /* ── Moloch's warning: Moloch beside his army, a card per group ─────────── */
 
 .inferno-popup--warning {

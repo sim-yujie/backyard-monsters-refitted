@@ -1,10 +1,8 @@
-import type { EntityManager } from "@mikro-orm/core";
 import z from "zod";
 
 import type { Save } from "../../database/models/save.model.js";
 import { jsonField } from "../../schemas/jsonField.js";
-import { markKorathNoticeSeen } from "../../services/inferno/korath.js";
-import { awayView, unlocksFor, type AwayView, type UnlockView } from "../../services/noticeBoard/away.js";
+import { awayView, type AwayView } from "../../services/noticeBoard/away.js";
 import {
   guideOf,
   KEY_MAX_LENGTH,
@@ -31,15 +29,17 @@ import { defineYardAction } from "./yardAction.js";
  * - `noticeboard/state {}` → `{ board, quests }`: the board's record
  *   (`autoOpen`: open by itself now; `seen`: poster keys seen; `openedAt`),
  *   "while you were away" (attacks since the last visit, with loot and
- *   damage, and finished builds), the unlocks not yet seen (Korath), and
- *   today's quests (the `quests/state` view, the day turned over if it has).
+ *   damage, and finished builds), and today's quests (the `quests/state` view, the day turned over if it has).
  *   It starts a new visit when the last read is over half an hour old.
  * - `noticeboard/opened { auto }` → `{ board }` (the record only): the board
  *   opened; `auto=1` (by itself) writes today's UTC day, so it does not open
  *   by itself again today.
  * - `noticeboard/seen { keys }` → `{ board }`: poster keys seen, a JSON
- *   array of at most 50 strings. `unlock:korath` among them also tells the
- *   Inferno that Korath was shown (as `/bm/inferno/korath/seen` does).
+ *   array of at most 50 strings.
+ *
+ * "Korath unlocked" is not a poster (owner, 17 Dec 2026): it is the yard's
+ * own pop-up after the board closes (web `plugins/korath.ts`), and tells the
+ * Inferno itself (`/bm/inferno/korath/seen`).
  *
  * The claims stay on the quest routes (`quests/login/claim`, `quests/claim`,
  * `quests/bonus/claim`).
@@ -48,7 +48,6 @@ import { defineYardAction } from "./yardAction.js";
 export interface NoticeBoardView extends NoticeBoardMarks {
   now: number;
   away: AwayView;
-  unlocks: UnlockView[];
 }
 
 export interface NoticeBoardReport {
@@ -68,24 +67,17 @@ export const NoticeBoardSeenSchema = z.object({
   ),
 });
 
-/** The key the Korath poster is seen under (web `ui/noticeBoard/todayTab.ts`). */
-export const KORATH_KEY = "unlock:korath";
-
 const savetimeOf = (save: Save): number => Math.floor(Number(save.savetime));
 
 /** The parts that read other tables, so tests can hand in stand-ins. */
 export interface NoticeBoardDeps {
   hasFriend?: HasFriend;
   away?: typeof awayView;
-  unlocks?: (em: EntityManager, userid: number, now: number) => Promise<UnlockView[]>;
-  korathSeen?: (em: EntityManager, userid: number, now: number) => Promise<unknown>;
 }
 
 export const noticeBoardActions = ({
   hasFriend = sqlHasFriend,
   away: readAway = awayView,
-  unlocks: readUnlocks = unlocksFor,
-  korathSeen = markKorathNoticeSeen,
 }: NoticeBoardDeps = {}) => ({
   state: defineYardAction({
     schema: NoticeBoardStateSchema,
@@ -94,8 +86,7 @@ export const noticeBoardActions = ({
       const quests = updateQuests(save, now, null, friend).record;
       const record = visitOf(readNoticeBoard(save.noticeboard), now);
       const away = await readAway(em, user.userid, record.awayFrom, now);
-      const unlocks = await readUnlocks(em, user.userid, now);
-      const board: NoticeBoardView = { ...marksOf(record, guideOf(save.onboarding), now), now, away, unlocks };
+      const board: NoticeBoardView = { ...marksOf(record, guideOf(save.onboarding), now), now, away };
       const report: NoticeBoardReport = { board, quests: questsView(quests, now) };
       return { report, slices: { dailyquests: questsJson(quests), noticeboard: noticeBoardJson(record) } };
     },
@@ -117,10 +108,8 @@ export const noticeBoardActions = ({
 
   seen: defineYardAction({
     schema: NoticeBoardSeenSchema,
-    run: async ({ save, user, body, now, em }) => {
+    run: ({ save, body, now }) => {
       const record = markSeen(readNoticeBoard(save.noticeboard), body.keys, now);
-      // Korath's poster seen: the Inferno stops asking for "Korath unlocked".
-      if (body.keys.includes(KORATH_KEY)) await korathSeen(em, user.userid, now);
       const report: NoticeBoardMarksReport = { board: marksOf(record, guideOf(save.onboarding), now) };
       return { report, slices: { noticeboard: noticeBoardJson(record) } };
     },

@@ -95,11 +95,20 @@ import {
   keepDefenceReplayLoad,
 } from "../../../services/defences/defenceReplayLoad.js";
 import { noteLiveSeen } from "../../../services/maproom/live/liveOnline.js";
-import { krampusNoticeDue } from "../../../services/wasteland/krampusNotice.js";
+import { krampusClaimState } from "../../../services/wasteland/krampusNotice.js";
 
 type Stronghold = { level: number; cell?: { x: number; y: number } | null };
 
 const STRONGHOLD_FIELDS = ["level", "cell.x", "cell.y"] as const;
+
+/** The own main yard's Krampus fields (patch 11.10, `services/wasteland/krampusNotice.ts`); none when nothing is open. */
+const krampusLoadFields = async (userid: number): Promise<{ krampusclaim?: true; krampusnotice?: true }> => {
+  const state = await krampusClaimState(postgres.em, userid);
+  return {
+    ...(state.claim && { krampusclaim: true as const }),
+    ...(state.notice && { krampusnotice: true as const }),
+  };
+};
 
 /**
  * Controller responsible for loading base modes based on the user's request.
@@ -670,8 +679,9 @@ export const baseLoad: KoaController = async (ctx) => {
       // Publication metadata is shared; the notice is one indexed lookup for this player.
       announcementMarker: await announcementMarker(postgres.em, new Date(getCurrentDateTime() * 1000)),
       moderationNotice: await pendingNotice(postgres.em, user.userid),
-      // "Krampus unlocked" (patch 11.10): the Ice Throne fell, the claim is open, not shown yet. One row by key.
-      ...((await krampusNoticeDue(postgres.em, user.userid)) && { krampusnotice: true }),
+      // Krampus (patch 11.10): the Ice Throne fell and he is not claimed yet (the game claims him),
+      // and "Krampus unlocked" not shown yet. One row by key.
+      ...(await krampusLoadFields(user.userid)),
     }),
     // The weekend event on now and the next (`services/events/weekendSchedule.ts`):
     // the web client's banner, Friday pop-up and boosted prices and times.

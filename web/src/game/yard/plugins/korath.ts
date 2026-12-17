@@ -1,12 +1,10 @@
 import { quietLogin } from "@/game/quietLogin";
 import { boardHoldsScreen } from "@/game/noticeBoard/startupGate";
-import { boardTakesOver } from "@/ui/noticeBoard/contract";
 import { markKorathSeen } from "@/api/inferno";
 import { emergencePlaying } from "@/game/inferno/emergenceHold";
 import { korathStep } from "@/game/inferno/korathNotice";
 import { bobOnScreen } from "@/ui/guide/BobBubble";
 import { korathUnlocked } from "@/ui/inferno/KorathUnlocked";
-import { CHAMPION_CAGE_TYPE, CHAMPION_CHAMBER_TYPE } from "../championModel";
 import { YARD_PLUGINS, type YardMounts } from "../yardPlugins";
 import { guideOpen } from "./achievements";
 
@@ -16,8 +14,10 @@ import { guideOpen } from "./achievements";
  * (`infernostate.korathNotice`, sent only with the new Inferno on), it waits
  * for a quiet moment (no popup, no Bob, no guided start, no emergence, nothing
  * in hand) and shows it once, then tells the server (`/bm/inferno/korath/seen`),
- * so the next load does not ask again. Its button goes to the cage, the
- * Chamber or the Build menu (`game/inferno/korathNotice.ts`).
+ * so the next load does not ask again. Like Krampus's (owner, 17 Dec 2026):
+ * the line says what to do next and its one button, "Nice!", closes it. It
+ * is no Notice Board poster any more: it waits while the board holds the
+ * screen and shows after it closes.
  */
 
 /** First look a moment after the yard opens, then every second until quiet. */
@@ -45,8 +45,6 @@ export const korathPlugin = (
   if (store.kind !== "main" || shown || store.save.infernostate?.korathNotice !== true) return;
   // A test server's quiet login: not shown, and the server not told.
   if (quietLogin()) return;
-  // The Notice Board's Today tab has it as an unlock poster (beta 12); the board's `seen` tells the server.
-  if (boardTakesOver("korath")) return;
 
   let alive = true;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -66,25 +64,7 @@ export const korathPlugin = (
       return;
     }
     shown = true;
-    const step = korathStep(store.save);
-    korathUnlocked(overlay.modal, step, () => {
-      switch (step.kind) {
-        case "buildCage":
-          scene.openBuildMenu(CHAMPION_CAGE_TYPE);
-          break;
-        case "buildChamber":
-          scene.openBuildMenu(CHAMPION_CHAMBER_TYPE);
-          break;
-        case "openCage":
-          scene.focusBuilding(step.cage);
-          break;
-        case "openChamber":
-          scene.focusBuilding(step.chamber);
-          break;
-        case "cageBuilding":
-          break;
-      }
-    });
+    korathUnlocked(overlay.modal, korathStep(store.save));
     // Told: a failed call only means the next load asks again.
     void seen().catch(() => {});
   };

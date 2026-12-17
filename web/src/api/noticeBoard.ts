@@ -12,14 +12,15 @@ import type { YardResponse } from "./types";
  * - `noticeboard/state {}` → {@link NoticeBoardReport}: the board's own
  *   record (whether to open by itself now, the keys seen), today's quests
  *   (the same view `quests/state` answers, picked for the day if it turned),
- *   "while you were away" and the unlocks not yet seen.
+ *   and "while you were away".
  * - `noticeboard/opened { auto }`: the board opened; `auto` = by itself, which
  *   writes today's UTC day so it does not open by itself again today.
  * - `noticeboard/seen { keys }`: poster keys the player has now seen (NEW
  *   marks, the button's count and glow).
  *
  * The claims stay on their own routes (`quests/login/claim`, `quests/claim`,
- * `quests/bonus/claim`); Korath's "seen" stays `/bm/inferno/korath/seen`.
+ * `quests/bonus/claim`). "Korath unlocked" is the yard's own pop-up
+ * (`plugins/korath.ts`, owner 17 Dec 2026), not a poster.
  */
 
 const BOARD_PATH = "/api/:apiVersion/bm/yard/noticeboard";
@@ -69,13 +70,6 @@ export interface AwayView {
   readonly builds: readonly AwayBuild[];
 }
 
-/** One unlock the player has not been shown yet. Korath first; more kinds come later. */
-export interface UnlockView {
-  readonly id: "korath";
-  /** Unix seconds it unlocked, when known. */
-  readonly at: number | null;
-}
-
 /** The board's own record, as every board route answers it. */
 export interface NoticeBoardMarks {
   /** Today's UTC day, `YYYY-MM-DD`. */
@@ -92,12 +86,11 @@ export interface NoticeBoardMarks {
   readonly seen: readonly string[];
 }
 
-/** The board's read: its record, "while you were away" and the unlocks. */
+/** The board's read: its record and "while you were away". */
 export interface NoticeBoardView extends NoticeBoardMarks {
   /** The server's clock, unix s. */
   readonly now: number;
   readonly away: AwayView;
-  readonly unlocks: readonly UnlockView[];
 }
 
 export interface NoticeBoardReport {
