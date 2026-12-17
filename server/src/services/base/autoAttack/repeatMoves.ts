@@ -13,7 +13,7 @@ import { highestAcademyLevels, housingCapacityNow, housingExpansionActive } from
 import { countsOf } from "../../yard/attackRoster.js";
 import { readAttackSession } from "../attackSessionStore.js";
 import { isAttackActive } from "../isAttackActive.js";
-import { movesKey, planMoves, type Counts, type MovePlan, type PlanYard, type YardMove } from "./movePlan.js";
+import { planMoves, type Counts, type MovePlan, type PlanYard, type YardMove } from "./movePlan.js";
 
 /**
  * Smart Repeat attack's reads and writes (owner, 16 Nov 2026): the player's
@@ -223,8 +223,9 @@ export const repeatPlanFor = async (
 };
 
 /**
- * Yards as the planner sees them, each with its attack state read: what the
- * moves are made from, under their locks (`makeRepeatMoves`).
+ * Every yard as the planner sees it, each with its attack state read: the
+ * reference {@link repeatPlanFor}'s verdict is held to (`repeatMoves.test.ts`).
+ * Nothing on a Repeat's own path reads every yard.
  *
  * @param rows - The yards, main yard first.
  * @param mainSave - The player's main yard.
@@ -244,22 +245,38 @@ export const labelsOf = (yards: readonly RepeatYard[], plan: MovePlan): Record<s
   return labels;
 };
 
+
+/** The player's main yard and the yards some moves name, locked. */
+interface NamedYards {
+  readonly main: Save;
+  /** Each named yard that is still the player's, by base id: the main yard, and outposts it lists. */
+  readonly byId: ReadonlyMap<string, Save>;
+}
+
 /**
- * Locks the player's yards as every multi-yard route does (main yard first,
- * then by save id) and reads them afresh.
+ * Locks the player's main yard and the yards `baseids` names, as every
+ * multi-yard route does (main yard first, then by save id), and reads them
+ * afresh. No other yard is read or locked, so a Repeat with moves costs the
+ * same however many outposts the player owns (fix B, 17 Dec 2026): a player
+ * with 1,000 outposts paid for catching up, asking Redis about and diffing
+ * every one of them on every Repeat (diag/repeat-slow).
  *
  * The outposts are locked in one query, in save-id order (Postgres locks a
- * `FOR UPDATE ... ORDER BY` row as the sort hands it over), not one row at a
- * time: a player with 1,000 outposts paid 1,000 round trips here, each
- * behind every other request on the event loop (diag/repeat-slow, 17 Dec 2026).
+ * `FOR UPDATE ... ORDER BY` row as the sort hands it over). An outpost the
+ * main yard no longer lists, or that is no longer the player's on its world,
+ * is left out of `byId`.
  *
- * @returns The locked rows, main yard first.
+ * @returns The locked rows, or null when the main yard is gone.
  */
-const lockedYards = async (em: EntityManager, user: User): Promise<Save[]> => {
-  const mainSave = user.save!;
-  const mainId = mainSave.basesaveid;
-  const main = await em.findOne(Save, { basesaveid: mainId }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
-  const ids = outpostIdsOf(mainSave);
+const lockNamedYards = async (em: EntityManager, user: User, baseids: readonly string[]): Promise<NamedYards | null> => {
+  const main = await em.findOne(
+    Save,
+    { basesaveid: user.save!.basesaveid },
+    { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+  );
+  if (!main) return null;
+  const listed = new Set(outpostIdsOf(main));
+  const ids = [...new Set(baseids)].filter((baseid) => baseid !== main.baseid && listed.has(baseid));
   const outposts =
     ids.length === 0
       ? []
@@ -268,96 +285,108 @@ const lockedYards = async (em: EntityManager, user: User): Promise<Save[]> => {
           { baseid: { $in: ids }, saveuserid: user.userid },
           { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true, orderBy: { basesaveid: "asc" } },
         );
-  const seen = new Set<number>([mainId]);
-  const locked: Save[] = main ? [main] : [];
-  for (const row of outposts) {
-    if (seen.has(row.basesaveid) || !isOwnOutpost(row, mainSave)) continue;
-    seen.add(row.basesaveid);
-    locked.push(row);
-  }
-  return locked;
+  const byId = new Map<string, Save>([[main.baseid, main]]);
+  for (const row of outposts) if (!byId.has(row.baseid) && isOwnOutpost(row, main)) byId.set(row.baseid, row);
+  return { main, byId };
 };
 
+/** The base ids a set of moves names, each once, in the order they first appear. */
+const namedIn = (moves: readonly YardMove[]): string[] => [...new Set(moves.flatMap((move) => [move.from, move.to]))];
+
+/** Why an agreed move can no longer be made, as `movesChanged` carries it. */
+const movesChangedErr = (rule: string, baseid?: string) =>
+  autoAttackRefusedErr("movesChanged", { rule, ...(baseid !== undefined && { baseid }) });
+
 /**
- * Makes the moves a Repeat attack needs, all in one transaction, or none.
+ * Makes the moves the player agreed to before a Repeat attack (or a smart
+ * move), all in one transaction, or none.
  *
- * Under the locks the plan is worked out again from the rows as they are now
- * and has to name exactly the moves the player agreed to (`expected`, the
- * {@link movesKey} the prompt showed); anything else (monsters gone, housing
- * changed, a yard under attack) refuses with `movesChanged` and writes
- * nothing. Each move then passes the transfer rules (`planMonsterTransfer`),
- * as a hand-made transfer does.
+ * Only the main yard and the yards the moves name are locked and read
+ * ({@link lockNamedYards}). Each move must still be possible, or the whole
+ * lot is refused with `movesChanged` and nothing is written:
+ * - every yard it names is still the player's (`rule: "notYours"`),
+ * - no attack is running on any of them (`rule: "underAttack"`),
+ * - it passes the transfer rules a hand-made transfer does
+ *   (`planMonsterTransfer`: the monsters are there, the yard has room; `rule`
+ *   is that check's own).
+ *
+ * The moves are made as agreed. Whether the planner would now pick other
+ * moves (a monster hatched in range since, another yard freed room) is not
+ * asked (owner, 17 Dec 2026: fix B): that would read every yard again.
  *
  * @param user - The player, with their main save populated.
- * @param needs - Monsters the plan flings, per id.
- * @param reaching - The yards whose own Flinger reaches the camp.
- * @param expected - The moves' key, as the player agreed to it.
+ * @param moves - The moves the player agreed to: the caller has checked their
+ *   `movesKey` against the one the prompt showed.
  * @param now - Server seconds.
  * @returns The moves made.
  */
-export const makeRepeatMoves = async (
-  user: User,
-  needs: Readonly<Counts>,
-  reaching: readonly string[],
-  expected: string,
-  now: number,
-): Promise<readonly YardMove[]> => {
+export const makeRepeatMoves = async (user: User, moves: readonly YardMove[], now: number): Promise<readonly YardMove[]> => {
+  if (moves.length === 0) return [];
   return postgres.em.transactional(async (em) => {
-    const rows = await lockedYards(em, user);
-    const mainSave = rows[0];
-    if (!mainSave || mainSave.basesaveid !== user.save!.basesaveid) throw autoAttackRefusedErr("movesChanged");
+    const named = namedIn(moves);
+    const locked = await lockNamedYards(em, user, named);
+    if (!locked) throw movesChangedErr("notYours");
+    const { main, byId } = locked;
 
-    const yards = await fullRepeatYards(rows, mainSave, reaching, now);
-    const plan = planMoves(needs, yards, sizeOfFor(mainSave));
-    if (plan.kind !== "moves" || movesKey(plan.moves) !== expected) throw autoAttackRefusedErr("movesChanged");
+    const involved = named.map((baseid) => {
+      const row = byId.get(baseid);
+      if (!row) throw movesChangedErr("notYours", baseid);
+      return row;
+    });
+    for (const row of involved) if (await isBusy(row)) throw movesChangedErr("underAttack", row.baseid);
 
-    const byId = new Map(rows.map((row) => [row.baseid, row]));
-    const involved = [...new Set(plan.moves.flatMap((move) => [move.from, move.to]))].map((baseid) => byId.get(baseid)!);
+    // Housing that finished while the yard was closed counts (patch, 24 Nov 2026).
+    const capacity = new Map(
+      involved.map((row) => {
+        const expansion = housingExpansionActive(row.storedata, now) || housingExpansionActive(main.storedata, now);
+        return [row.baseid, housingCapacityNow(row, expansion, now)] as const;
+      }),
+    );
     // Both ends of every move caught up and written, as a hand-made transfer does.
-    catchUpTransferYards(involved, mainSave, now);
+    catchUpTransferYards(involved, main, now);
 
-    const levels = highestAcademyLevels(rows.map((row) => row.academy));
-    const capacityOf = (row: Save) => yards.find((yard) => yard.baseid === row.baseid)?.capacity ?? 0;
-    for (const move of plan.moves) {
+    const levels = highestAcademyLevels([main.academy, ...involved.map((row) => row.academy)]);
+    for (const move of moves) {
       const from = byId.get(move.from)!;
       const to = byId.get(move.to)!;
       const verdict = planMonsterTransfer({
-        from: { baseid: from.baseid, type: from.type, stored: from.monsters, capacity: capacityOf(from) },
-        to: { baseid: to.baseid, type: to.type, stored: to.monsters, capacity: capacityOf(to) },
+        from: { baseid: from.baseid, type: from.type, stored: from.monsters, capacity: capacity.get(from.baseid) ?? 0 },
+        to: { baseid: to.baseid, type: to.type, stored: to.monsters, capacity: capacity.get(to.baseid) ?? 0 },
         moved: move.monsters,
         monsterLevels: levels,
       });
-      if (!verdict.ok) throw autoAttackRefusedErr("movesChanged", { rule: verdict.rule });
+      if (!verdict.ok) throw movesChangedErr(verdict.rule);
       from.monsters = { ...(from.monsters ?? {}), housed: verdict.fromHoused };
       to.monsters = { ...(to.monsters ?? {}), housed: verdict.toHoused };
     }
     em.persist(involved);
-    return plan.moves;
+    return moves;
   });
 };
 
 /**
  * Puts made moves back, for an attack refused after its moves were written
  * (the attack load said no). Each move runs backwards, taking from where it
- * went no more than is there. Never throws: a failure is logged, and the
- * monsters stay where they were moved to, all still the player's.
+ * went no more than is there. Locks and reads only the main yard and the
+ * yards the moves name, as {@link makeRepeatMoves} does. Never throws: a
+ * failure is logged, and the monsters stay where they were moved to, all
+ * still the player's.
  *
  * @param user - The player, with their main save populated.
  * @param moves - What {@link makeRepeatMoves} made.
  * @param now - Server seconds.
  */
 export const undoRepeatMoves = async (user: User, moves: readonly YardMove[], now: number): Promise<void> => {
+  if (moves.length === 0) return;
   try {
     await postgres.em.transactional(async (em) => {
-      const rows = await lockedYards(em, user);
-      const mainSave = rows[0];
-      if (!mainSave) return;
-      const byId = new Map(rows.map((row) => [row.baseid, row]));
-      const involved = [...new Set(moves.flatMap((move) => [move.from, move.to]))]
-        .map((baseid) => byId.get(baseid))
-        .filter((row): row is Save => row !== undefined);
-      catchUpTransferYards(involved, mainSave, now);
-      for (const move of moves) {
+      const named = namedIn(moves);
+      const locked = await lockNamedYards(em, user, named);
+      if (!locked) return;
+      const { main, byId } = locked;
+      const involved = named.map((baseid) => byId.get(baseid)).filter((row): row is Save => row !== undefined);
+      catchUpTransferYards(involved, main, now);
+      for (const move of [...moves].reverse()) {
         const from = byId.get(move.from);
         const to = byId.get(move.to);
         if (!from || !to) continue;
