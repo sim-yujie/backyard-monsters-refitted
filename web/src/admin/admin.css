@@ -2240,6 +2240,40 @@ tbody th {
   border-radius: var(--radius-sm);
 }
 
+/* "Show all" under the figures, and the tucked-away and retry folds of an opened player. */
+.flagged-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 12px 0;
+}
+
+.flagged-row.is-quiet .row-title {
+  color: var(--ink-2);
+}
+
+.flagged-quiet,
+.flagged-retries {
+  margin-top: 10px;
+}
+
+.flagged-quiet > summary,
+.flagged-retries > summary {
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.flagged-quiet > .flagged-entries,
+.flagged-retries > .flagged-entries {
+  margin-top: 10px;
+}
+
+.flagged-entry.is-quiet {
+  opacity: 0.8;
+}
+
 .flagged-message {
   font-family: var(--mono);
   font-size: 0.75rem;

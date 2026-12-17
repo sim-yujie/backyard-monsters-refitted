@@ -685,6 +685,9 @@ describe("attack loot through the save", () => {
 
     expect(attackerSave.resources).toEqual({ r1: 100, r2: 100, r3: 100, r4: 100 });
     expect(defender.resources.r1).toBe(5000);
+    // And it is an entry on the dashboard's Flagged list (owner, 17 Dec 2026).
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatch(/^ATTACK LOOT CAPPED: base 1234, claimed r1 \d+ of 0.* \(no-log\) \[save 9\]$/);
   });
 });
 

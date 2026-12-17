@@ -231,6 +231,11 @@ class Dashboard {
   /** Players the cheat checks caught (`bym.report`), newest first. */
   private readonly flagged = new FlaggedSection({
     say: (message) => this.say(message),
+    onRecent: (recent) => {
+      this.recentFlagged = recent;
+      this.renderFlaggedState();
+      this.renderHomeNeeds();
+    },
     openPlayer: (userid) => this.openPlayer(userid),
     openAttacks: (userid) => {
       location.hash = viewHash("attacks", { player: userid });
@@ -261,6 +266,8 @@ class Dashboard {
   });
   /** Players in the Moderation list, by list, or null before they are read. */
   private inboxCounts: InboxList["counts"] | null = null;
+  /** Players the cheat checks caught with a real entry this week (`flagged.ts`, `recentFlagged`), or null before read. */
+  private recentFlagged: number | null = null;
   /** Photo reports (beta 7): reported profile photos, a tab of Moderation. */
   private readonly photos = new PhotosView({
     say: (message) => this.say(message),
@@ -802,6 +809,20 @@ class Dashboard {
     );
   }
 
+  /** The players flagged this week (real entries only, each once) on the Flagged tab and heading. */
+  private renderFlaggedState(): void {
+    const recent = this.recentFlagged;
+    const { state } = this.sections.flagged;
+    if (recent) {
+      const text = String(recent);
+      this.setBadge("flagged", () => h("span", { class: "count" }, text, h("span", { class: "sr-only" }, " flagged this week")));
+      replace(state, h("span", { class: "chip chip-info" }, `${plural(recent, "player")} this week`));
+    } else {
+      this.setBadge("flagged", null);
+      replace(state);
+    }
+  }
+
   /** The players with open photo reports on the Photo reports tab and heading. */
   private renderPhotoState(): void {
     const open = this.openPhotos;
@@ -1167,7 +1188,12 @@ class Dashboard {
         "shield",
         total === null ? "Players to review" : total === 0 ? "Nobody to review" : `${plural(total, "player")} to review`,
         counts ? homeSplitWords(counts) : "Not read yet",
-        this.openPhotos ? `Also ${plural(this.openPhotos, "reported profile photo")} in Photo reports` : null,
+        [
+          this.openPhotos ? `Also ${plural(this.openPhotos, "reported profile photo")} in Photo reports.` : null,
+          this.recentFlagged ? `${plural(this.recentFlagged, "player")} flagged by the cheat checks this week.` : null,
+        ]
+          .filter(Boolean)
+          .join(" ") || null,
         "Open Moderation",
       ),
       card(
