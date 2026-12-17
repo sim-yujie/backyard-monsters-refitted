@@ -183,7 +183,7 @@ cp production.env.example production.env
 
 **Keep the logs short** (once). Everything the server prints goes to the
 VPS's own log store. Those lines include players' IP addresses, so the game
-keeps them for at most 30 days and lets them take up to 2 GB in all; older
+keeps them for at most 14 days and lets them take up to 2 GB in all; older
 lines are deleted on their own. This copies that rule into place:
 
 ```
@@ -284,6 +284,12 @@ deploy/prod.sh up -d --build
 The first takes a fresh backup, just in case. The last rebuilds the game
 server and brings the database up to date by itself.
 
+**Clear the build cache** once `deploy/prod.sh ps` shows `web` as `healthy`:
+`deploy/prune-build-cache.sh`. Every rebuild leaves layers behind that Docker
+never deletes (42 GB by December 2026); this keeps only the newest 5 GB, so
+the next build stays quick, and does nothing while any container is not
+healthy. The release script runs it by itself.
+
 What players see during the restart (beta 10): the old server stops taking
 connections and finishes the requests it has (up to 10 s, `stop_grace_period`
 20 s), then the new one starts. Meanwhile Caddy holds each new request and
@@ -313,12 +319,14 @@ repository. To update, from Git Bash on your computer, in the main
 ssh -i ~/.ssh/<your-key> root@<server-ip> 'cd /opt/bymr/server && deploy/prod.sh exec -T backup bash /backup.sh'
 git archive --format=tar release | ssh -i ~/.ssh/<your-key> root@<server-ip> 'tar -x -C /opt/bymr'
 ssh -i ~/.ssh/<your-key> root@<server-ip> 'cd /opt/bymr/server && deploy/prod.sh up -d --build'
+ssh -i ~/.ssh/<your-key> root@<server-ip> 'cd /opt/bymr/server && deploy/prune-build-cache.sh'
 cd web && vercel link --yes --project bymrevamped --scope sim-yujies-projects && vercel deploy --prod --scope sim-yujies-projects
 ```
 
 The first line takes a backup; the second copies the code over the old copy
 (`production.env`, the backups and the logs are not in the code, so they are
-kept); the third restarts the game server; the last rebuilds the game page.
+kept); the third restarts the game server; the fourth clears Docker's build
+cache once the new server is healthy; the last rebuilds the game page.
 A file deleted from the code stays behind on the server; that is harmless.
 
 If you later connect GitHub instead, set the Vercel project's **Root
@@ -356,8 +364,22 @@ passes each one on.
 **What happens by itself:** the backup helper copies the whole database once
 when it starts and then every night at 03:00 UTC (`BACKUP_HOUR` in
 `production.env`). The files go in `/opt/bymr/server/backups/`, named by date
-and time, e.g. `bym-20261010-030000.dump`. Files older than 14 days
-(`KEEP_DAYS`) are deleted.
+and time (UTC), e.g. `bym-20261010-030000.dump`. Each release takes one more
+first (the pre-release backup).
+
+**Which backups are kept** (owner, 17 Dec 2026): every backup for 3 days, the
+last backup of each day for 7 days, and the last backup of each week (Monday
+to Sunday, so normally Sunday's) for the 8 weeks before this one, about 2
+months; the newest backup always stays. That is about 16 files. Ages count
+from the newest backup, so if backups ever stop, nothing more is deleted. The
+numbers are `BACKUP_KEEP_ALL_DAYS`, `BACKUP_KEEP_DAILY_DAYS` and
+`BACKUP_KEEP_WEEKLY_WEEKS` in `production.env`; the Privacy Policy
+(`web/privacy.html`, section 4) says how long backups last, so change both
+together. To see what the rule would delete without deleting anything:
+
+```
+deploy/prod.sh exec -T backup bash /backup.sh --prune-only --dry-run
+```
 
 **See the backups:**
 
@@ -473,6 +495,11 @@ Quality and graphics card. The fields are listed in
 - Console logs: `docker-compose.prod.yml` sends every container's output to
   journald (`LOG_DRIVER`, default `journald`), and
   `server/deploy/journald-bymr.conf` starts a new file each day, deletes files
-  older than 29 days and caps the total at 2 GB. `deploy/prod.sh logs` still
-  works. A setup run with PM2 instead of Docker runs
+  older than 13 days (nothing older than 14 days stays) and caps the total at 2 GB. `deploy/prod.sh logs` still
+  works. The game server's own JSON log files in `/opt/bymr/server/logs/`
+  (`server/src/utils/logFiles.ts`): `bymr-YYYY-MM-DD.jsonl` holds every line
+  for 7 days (up to 6 GB), `warnings-YYYY-MM-DD.jsonl` the warnings for 30
+  days, and `errors-YYYY-MM-DD.jsonl` the errors for 90 days, written without
+  IP addresses or browser details (`LOG_RETENTION_DAYS`,
+  `WARN_LOG_RETENTION_DAYS`, `ERROR_LOG_RETENTION_DAYS`). A setup run with PM2 instead of Docker runs
   `server/deploy/pm2-logrotate.sh` once (nightly rotation, 30 files kept).

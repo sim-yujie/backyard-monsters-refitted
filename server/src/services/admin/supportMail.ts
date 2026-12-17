@@ -3,6 +3,7 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { Message } from "../../database/models/message.model.js";
 import { Thread } from "../../database/models/thread.model.js";
 import { SUPPORT_SENDER } from "../mail/systemSender.js";
+import { nextThreadId } from "../mail/nextThreadId.js";
 import { refreshUnread } from "../maproom/v2/outpostNotices.js";
 import { logger } from "../../utils/logger.js";
 
@@ -98,9 +99,8 @@ export const writeTeamMessage = async (em: EntityManager, input: TeamMessageInpu
   let thread =
     threadid === null ? null : await em.findOne(Thread, { threadid, userid: SUPPORT_SENDER, targetid: userid });
   if (!thread) {
-    const [last] = await em.find(Thread, {}, { orderBy: { threadid: "DESC" }, limit: 1 });
     thread = new Thread();
-    thread.threadid = (last?.threadid ?? 0) + 1;
+    thread.threadid = await nextThreadId(em);
     thread.userid = SUPPORT_SENDER;
     thread.targetid = userid;
     thread.messagecount = 0;

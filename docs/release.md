@@ -24,7 +24,10 @@ A release happens only when the owner says "release". Versions are tagged
    `git push origin main v2.0.0-beta.N`
 6. Go live, all from this `main` checkout at the tag:
    - **Game server**: follow "Updating without GitHub" in `docs/deploy.md`
-     (backup, copy the code with `git archive ... main`, rebuild).
+     (backup, copy the code with `git archive ... main`, rebuild), then,
+     once every container is healthy, clear Docker's build cache down to
+     5 GB (`server/deploy/prune-build-cache.sh`; `release.sh` runs it at the
+     end of its step 7 and only warns if it fails).
    - **Vercel deploys** (game page and info site) run from the
      `worktrees/release-hotfix` worktree (on `release`), because both Vercel
      links live there. Keep that worktree; do not delete it. First

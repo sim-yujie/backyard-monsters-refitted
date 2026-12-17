@@ -14,6 +14,7 @@ import {
   reportCaughtError,
   reportCaughtErrorNow,
   reportCaughtErrorWithDetail,
+  reportCaughtInfo,
 } from "./errorReporter";
 
 /** The game's own error sender, for the owner's dashboard. */
@@ -180,6 +181,23 @@ describe("errors the game caught itself", () => {
         stack: "yard weather: 8.1 fps | gpu A",
         count: 2,
       }),
+    ]);
+  });
+
+  it("sends a graphics fallback as info, not an error, its detail apart (owner, 17 Dec 2026)", async () => {
+    const { sent } = setUp();
+    reportCaughtInfo("Graphics: graphics lowered to keep the game smooth: yard weather", "yard weather: 8.1 fps | gpu A");
+    reportCaughtInfo("Graphics: graphics lowered to keep the game smooth: yard weather", "yard weather: 12.4 fps | gpu B");
+    reportCaughtError(new Error("boom"));
+    await vi.advanceTimersByTimeAsync(FIRST_SEND_DELAY_MS);
+    expect(sent[0]!.batch.errors).toEqual([
+      expect.objectContaining({
+        kind: "info",
+        message: "Graphics: graphics lowered to keep the game smooth: yard weather",
+        stack: "yard weather: 8.1 fps | gpu A",
+        count: 2,
+      }),
+      expect.objectContaining({ kind: "error", message: "Error: boom" }),
     ]);
   });
 

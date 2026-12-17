@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * The page's start (`main.ts`) when the browser has graphics switched off:
- * the plain-HTML message, not a broken screen, and the error still sent once.
+ * the plain-HTML message, not a broken screen, and the error still sent once, as info (owner, 17 Dec 2026).
  */
 
-const { start, reportCaughtError } = vi.hoisted(() => ({
+const { start, reportCaughtInfo } = vi.hoisted(() => ({
   start: vi.fn<() => Promise<void>>(),
-  reportCaughtError: vi.fn(),
+  reportCaughtInfo: vi.fn(),
 }));
 
 vi.mock("@/app/App", () => ({
@@ -19,7 +19,7 @@ vi.mock("@/app/App", () => ({
 }));
 vi.mock("@/game/bugReport/errorReporter", () => ({
   installErrorReporter: vi.fn(),
-  reportCaughtError,
+  reportCaughtInfo,
 }));
 vi.mock("@/game/bugReport/errorLog", () => ({ installErrorLog: vi.fn() }));
 vi.mock("@/app/updateCheck", () => ({
@@ -35,7 +35,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 beforeEach(() => {
   vi.resetModules();
   start.mockReset();
-  reportCaughtError.mockReset();
+  reportCaughtInfo.mockReset();
   document.body.innerHTML = '<div id="game-root"></div>';
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 describe("starting the page", () => {
-  it("shows the graphics-off message and reports the error once when WebGL is off", async () => {
+  it("shows the graphics-off message and reports it once, as info, when WebGL is off", async () => {
     // The same module copy `main.ts` will load (the registry is reset per test).
     const { GraphicsOffError } = await import("@/app/graphicsOff");
     const error = new GraphicsOffError("Graphics off: WebGL is disabled due to your security policy (No available renderer)");
@@ -56,8 +56,8 @@ describe("starting the page", () => {
     expect(notice).not.toBeNull();
     expect(notice!.textContent).toContain("Your browser has graphics turned off");
     expect(notice!.querySelector("button")!.textContent).toBe("Retry");
-    expect(reportCaughtError).toHaveBeenCalledTimes(1);
-    expect(reportCaughtError).toHaveBeenCalledWith(error);
+    expect(reportCaughtInfo).toHaveBeenCalledTimes(1);
+    expect(reportCaughtInfo).toHaveBeenCalledWith(error);
   });
 
   it("keeps the old words for any other failure", async () => {
@@ -68,6 +68,6 @@ describe("starting the page", () => {
     expect(document.querySelector("#game-root")!.textContent).toBe(
       "The game could not start. Check the console for details.",
     );
-    expect(reportCaughtError).not.toHaveBeenCalled();
+    expect(reportCaughtInfo).not.toHaveBeenCalled();
   });
 });

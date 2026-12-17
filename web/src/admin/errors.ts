@@ -1,6 +1,10 @@
 import {
+  bucketCount,
   fetchErrors,
+  type BucketCount,
+  type BucketTotals,
   type DailyStat,
+  type ErrorBucket,
   type ErrorGroup,
   type ErrorReporter,
   type ErrorSource,
@@ -19,7 +23,33 @@ import { chartCard, series, total } from "./sections";
  *
  * The grouped list comes first (owner, 8 Nov 2026: what matters is which
  * error, how often, when last); the daily charts are folded below it.
+ *
+ * Three lists (owner, 17 Dec 2026, desk card server-tidy1): Needs action
+ * first, the only one counted; Watch; and Noise (browser add-ons and apps),
+ * shut until picked. Near-copies of one message are one group with a total;
+ * opened, it lists its versions. The sorting is the server's
+ * (`server/src/services/errors/errorSort.ts`).
  */
+
+const BUCKETS: readonly [ErrorBucket, string][] = [
+  ["action", "Needs action"],
+  ["watch", "Watch"],
+  ["noise", "Noise"],
+];
+
+/** What each list holds, under the buttons. */
+const BUCKET_NOTE: Record<ErrorBucket, string> = {
+  action: "Errors in the game's own code or on the game server. These are the ones to fix, and the only ones counted.",
+  watch:
+    "Not crashes: graphics fallbacks (kept as info, not errors), graphics trouble on some devices, dropped connections and refusals the server meant to give. Worth a look if one keeps growing.",
+  noise: "Browser add-ons and apps that put their own scripts or rules into the game's page. Kept, never counted.",
+};
+
+const EMPTY_WORDS: Record<ErrorBucket, [string, string]> = {
+  action: ["Nothing needs action", "No errors in the game's own code"],
+  watch: ["Nothing to watch", "Nothing of this kind"],
+  noise: ["No noise", "Nothing from add-ons or apps"],
+};
 
 const SOURCES: readonly [ErrorSource | "all", string][] = [
   ["all", "All"],
@@ -44,8 +74,47 @@ const reporterLine = (reporter: ErrorReporter): string =>
     .filter(Boolean)
     .join(" · ");
 
+const SOURCE_PLACE: Record<ErrorSource, string> = { browser: "players' browsers", server: "the game server" };
+
+const listNote = (action: BucketCount | null, watch: BucketCount | null, noise: BucketCount | null): string =>
+  [
+    action
+      ? `Needs action: ${plural(action.groups, "group")} (${plural(action.reports, "time")}). Watch: ${plural(watch!.groups, "group")} (${plural(watch!.reports, "time")}). Noise: ${plural(noise!.groups, "group")} (${plural(noise!.reports, "time")}).`
+      : null,
+    "Only Needs action is counted on the dashboard. Copies of one message that differ only in numbers, ids, addresses or the player's device are one group. Everything is kept until 30 days after it last happens.",
+    "The charts below count every error per day, so their totals are higher.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+/** The messages folded into a group, most frequent first. */
+const versionList = (group: ErrorGroup): HTMLElement | null => {
+  const versions = group.versions ?? [];
+  if (versions.length < 2) return null;
+  const more = (group.versionCount ?? versions.length) - versions.length;
+  return h(
+    "div",
+    { class: "error-versions" },
+    h("strong", {}, `${plural(group.versionCount ?? versions.length, "version")} folded together`),
+    h(
+      "ul",
+      {},
+      ...versions.map((v) =>
+        h(
+          "li",
+          {},
+          h("span", { class: "row-count" }, `${count(v.count)}×`),
+          h("span", { class: "code-ish" }, v.place ? `${v.message} · ${v.place}` : v.message),
+        ),
+      ),
+    ),
+    more > 0 ? h("p", { class: "note" }, `and ${plural(more, "more version")}`) : null,
+  );
+};
+
 export class ErrorsView {
   readonly element = h("div", { class: "errors" });
+  private bucket: ErrorBucket = "action";
   private source: ErrorSource | "all" = "all";
   private sort: "last" | "count" = "last";
   private days: readonly DailyStat[] = [];
@@ -55,7 +124,7 @@ export class ErrorsView {
   constructor(
     private readonly onError: (message: string) => void,
     /** Told the totals each time the list loads (Server health's Recorded errors card). */
-    private readonly onTotals: (totals: ErrorTotals) => void = () => {},
+    private readonly onTotals: (totals: ErrorTotals, buckets: BucketTotals | null) => void = () => {},
   ) {}
 
   /** The daily counts for the charts (from the stats overview). */
@@ -66,9 +135,9 @@ export class ErrorsView {
   async refresh(): Promise<void> {
     this.element.classList.add("is-loading");
     try {
-      const { groups, totals } = await fetchErrors(this.source, this.sort);
-      this.render(groups, totals.browser, totals.server);
-      this.onTotals(totals);
+      const { groups, totals, buckets } = await fetchErrors(this.source, this.sort, this.bucket);
+      this.render(groups, buckets ?? null);
+      this.onTotals(totals, buckets ?? null);
     } catch (err) {
       this.onError(`Errors could not be loaded: ${String(err)}`);
     } finally {
@@ -81,6 +150,7 @@ export class ErrorsView {
     current: T,
     pick: (value: T) => void,
     label: string,
+    counts: Partial<Record<T, number>> = {},
   ) {
     return h(
       "div",
@@ -90,23 +160,21 @@ export class ErrorsView {
           "button",
           {
             class: "seg",
-            attrs: { type: "button", "aria-pressed": String(value === current) },
+            attrs: { type: "button", "aria-pressed": String(value === current), "data-value": value },
             onClick: () => {
               pick(value);
               void this.refresh();
             },
           },
           text,
+          counts[value] === undefined ? null : h("span", { class: "seg-count" }, ` ${count(counts[value]!)}`),
         ),
       ),
     );
   }
 
-  private render(
-    groups: ErrorGroup[],
-    browser: { kinds: number; occurrences: number },
-    server: { kinds: number; occurrences: number },
-  ): void {
+  private render(groups: ErrorGroup[], buckets: BucketTotals | null): void {
+    const inList = (bucket: ErrorBucket): BucketCount | null => bucketCount(buckets, this.source, bucket);
     const inBrowsers = series(this.days, (d) => d.browserErrors);
     const onServer = series(this.days, (d) => d.serverErrors);
     const sum = (points: typeof inBrowsers) => {
@@ -134,6 +202,10 @@ export class ErrorsView {
                     h(
                       "span",
                       { class: "row-title code-ish" },
+                      group.level === "info"
+                        ? h("span", { class: "chip chip-info", attrs: { title: "Recorded as info, not an error" } }, "Info")
+                        : null,
+                      group.level === "info" ? " " : null,
                       group.thirdParty
                         ? h(
                             "span",
@@ -154,6 +226,7 @@ export class ErrorsView {
                         SOURCE_WORD[group.source],
                         `last seen ${ago(group.lastSeen)}`,
                         group.userids.length ? plural(group.userids.length, "player") : null,
+                        (group.versionCount ?? 1) > 1 ? plural(group.versionCount!, "version") : null,
                       ]
                         .filter(Boolean)
                         .join(" · "),
@@ -167,6 +240,8 @@ export class ErrorsView {
                   h(
                     "dl",
                     { class: "facts" },
+                    group.why ? h("dt", {}, "Why here") : null,
+                    group.why ? h("dd", {}, group.why) : null,
                     h("dt", {}, "Where"),
                     h("dd", {}, group.place || "–"),
                     h("dt", {}, "First seen"),
@@ -192,6 +267,7 @@ export class ErrorsView {
                       ? h("dd", {}, group.userids.map((id) => `#${id}`).join(", "))
                       : null,
                   ),
+                  versionList(group),
                   group.stack ? h("pre", { class: "code" }, group.stack) : null,
                 ),
               ),
@@ -201,13 +277,11 @@ export class ErrorsView {
       : h(
           "div",
           { class: "empty" },
-          h("strong", {}, "No errors"),
+          h("strong", {}, EMPTY_WORDS[this.bucket][0]),
           h(
             "p",
             {},
-            this.source === "all"
-              ? "Nothing has gone wrong in the last 30 days."
-              : "None of this kind in the last 30 days.",
+            `${EMPTY_WORDS[this.bucket][1]}${this.source === "all" ? "" : ` from ${SOURCE_PLACE[this.source]}`} in the last 30 days.`,
           ),
         );
 
@@ -241,15 +315,19 @@ export class ErrorsView {
       h(
         "div",
         { class: "toolbar" },
+        this.segmented(
+          BUCKETS,
+          this.bucket,
+          (value) => (this.bucket = value),
+          "Which list",
+          buckets ? Object.fromEntries(BUCKETS.map(([b]) => [b, inList(b)!.groups])) : {},
+        ),
         this.segmented(SOURCES, this.source, (value) => (this.source = value), "Which errors"),
         this.segmented(SORTS, this.sort, (value) => (this.sort = value), "Order"),
       ),
+      h("p", { class: "lede bucket-note" }, BUCKET_NOTE[this.bucket]),
       list,
-      h(
-        "p",
-        { class: "note" },
-        `Distinct error groups in the list above, kept 30 days after last seen: ${plural(browser.kinds, "group")} from browsers and ${plural(server.kinds, "group")} from the server (${plural(browser.occurrences + server.occurrences, "occurrence")} between them). The charts count every occurrence per day, so their totals are higher. A few are normal; a sudden rise is worth a look.`,
-      ),
+      h("p", { class: "note" }, listNote(inList("action"), inList("watch"), inList("noise"))),
       charts,
     );
   }

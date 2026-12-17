@@ -103,12 +103,20 @@ const setup = (
 };
 
 const buttons = (root: HTMLElement): HTMLButtonElement[] => [
-  ...root.querySelectorAll<HTMLButtonElement>(".building-panel__actions button"),
+  ...root.querySelectorAll<HTMLButtonElement>(".building-panel__health button, .building-panel__actions button, .building-foot button"),
 ];
 const buttonNamed = (root: HTMLElement, text: string): HTMLButtonElement | undefined =>
   buttons(root).find((one) => one.textContent?.startsWith(text));
 
 const HALL = building(1, 14, 5);
+
+/** The footer's Recycle (or Put in storage): the small red plate (desk win-layout1). */
+const recycleButton = (root: HTMLElement): HTMLButtonElement | null =>
+  root.querySelector<HTMLButtonElement>(".building-foot .building-recycle__open");
+
+/** The health block's bar: its words and its screen-reader value. */
+const healthBar = (root: HTMLElement): HTMLElement | null =>
+  root.querySelector<HTMLElement>(".building-panel__health .building-health__bar");
 
 /** The info rows as "Label value" lines. */
 const infoLines = (root: HTMLElement): string[] =>
@@ -120,17 +128,29 @@ describe("BuildingPanel: a tower at rest", () => {
   it("titles itself with name and level and shows the tower numbers", () => {
     const { element } = setup([HALL, building(2, 20, 4)], 2);
     expect(element.querySelector(".panel__title")?.textContent).toBe("Cannon Tower · Level 4");
-    // The numbers as they are now; what level 5 changes sits beside Upgrade.
-    expect(infoLines(element)).toEqual(["Health 17,640 / 17,640", "Range 190", "Damage 80/s"]);
-    expect(element.querySelector(".building-panel__info dt img")?.getAttribute("aria-label")).toBe("Health");
+    // Health is ONE bar with its numbers (owner, desk win-layout1); what
+    // level 5 changes sits in the upgrade plate and nowhere else.
+    expect(healthBar(element)?.textContent).toBe("17,640 / 17,640");
+    expect(healthBar(element)?.getAttribute("aria-label")).toBe("Health");
+    expect(infoLines(element)).toEqual([]);
+    expect(element.querySelector<HTMLElement>(".building-panel__info")!.hidden).toBe(true);
+    // No INTACT pill.
+    expect(element.querySelector(".cell-kind")).toBeNull();
+  });
+
+  it("at the top level says nothing about it: the numbers as they are, no upgrade plate", () => {
+    const { element } = setup([building(1, 14, 10), building(2, 20, 10)], 2);
+    expect(element.querySelector(".building-upgrade")).toBeNull();
+    expect(element.textContent).not.toMatch(/highest level/);
+    expect(infoLines(element)[0]).toMatch(/^Range /);
   });
 
   it("a harvester's rate and a silo's room as resource icons and numbers", () => {
     const snapper = setup([HALL, building(2, 1, 1)], 2).element;
-    expect(infoLines(snapper)).toContain("Makes Twigs 720/h");
+    expect(infoLines(snapper)).not.toContain("Makes Twigs 720/h");
     expect(spokenText(snapper.querySelector(".building-upgrade__gains")!)).toContain("Makes Twigs 720/h → 1,440/h");
     const silo = setup([HALL, building(2, 6, 1)], 2).element;
-    expect(infoLines(silo)).toContain("Storage added Twigs Pebbles Putty Goo +7,500");
+    expect(infoLines(silo)).not.toContain("Storage added Twigs Pebbles Putty Goo +7,500");
     expect(spokenText(silo.querySelector(".building-upgrade__gains")!)).toBe(
       "Storage added +7,500 → +15,000",
     );
@@ -228,23 +248,41 @@ describe("BuildingPanel: a tower at rest", () => {
     expect(element.querySelector(".building-panel__gate")?.textContent).toBe("Needs Town Hall 5.");
   });
 
-  it("keeps Details collapsed, with the full field list inside", () => {
+  it("keeps Details folded behind the footer's Details button, with the full field list inside", () => {
     const { element } = setup([HALL, building(2, 20, 4)], 2);
-    const details = element.querySelector("details")!;
-    expect(details.open).toBe(false);
+    const details = element.querySelector<HTMLElement>(".building-panel__details")!;
+    const toggle = element.querySelector<HTMLButtonElement>(".building-foot__details")!;
+    expect(details.hidden).toBe(true);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(details.textContent).toContain("Type id");
     expect(details.textContent).toContain("Footprint");
+    toggle.click();
+    expect(details.hidden).toBe(false);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    toggle.click();
+    expect(details.hidden).toBe(true);
+  });
+
+  it("puts Details on the footer's left and the small red Recycle on its right", () => {
+    const { element } = setup([HALL, building(2, 20, 4)], 2);
+    const foot = element.querySelector<HTMLElement>(".building-foot")!;
+    expect(foot.hidden).toBe(false);
+    expect(foot.firstElementChild?.classList.contains("building-foot__details")).toBe(true);
+    expect(foot.lastElementChild?.querySelector(".building-recycle__open")?.textContent).toBe("Recycle");
+    // It comes after the plates.
+    expect(element.querySelector(".building-panel__actions")!.compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("shows a player's Details without the developer fields (#150)", () => {
     setDevDetails(false);
     try {
       const { element } = setup([HALL, building(2, 20, 4)], 2);
-      const text = element.querySelector("details")!.textContent ?? "";
+      const text = element.querySelector(".building-panel__details")!.textContent ?? "";
       for (const field of ["Type id", "Footprint", "Position", "Building id", "Art", "save omits"]) {
         expect(text).not.toContain(field);
       }
-      expect(text).toContain("FortificationNone");
+      // Fortification is the bar's "F" mark or the Fortify plate, never a row.
+      expect(text).not.toContain("Fortification");
     } finally {
       setDevDetails(null);
     }
@@ -268,21 +306,21 @@ describe("BuildingPanel: Details repeat nothing shown above them", () => {
     }
   };
 
-  it("an upgrading building: no Level, Health or Upgrading row, only Fortification", () => {
+  it("an upgrading building: no Level, Health or Upgrading row, so no Details at all", () => {
     asPlayer(() => {
       const { element } = setup([HALL, building(2, 20, 4, { cU: 5_400 })], 2);
       expect(element.querySelector(".panel__title")?.textContent).toMatch(/Level 4$/);
-      expect(infoLines(element).some((line) => line.startsWith("Health"))).toBe(true);
+      expect(healthBar(element)?.textContent).toBe("17,640 / 17,640");
       expect(element.querySelector(".building-job .building-panel__heading")?.textContent).toMatch(/^Upgrading/);
-      expect(detailTerms(element)).toEqual(["Fortification"]);
-      expect(element.querySelector<HTMLElement>(".building-panel__details")!.hidden).toBe(false);
+      expect(detailTerms(element)).toEqual([]);
+      expect(element.querySelector<HTMLElement>(".building-foot__details")!.hidden).toBe(true);
     });
   });
 
   it("a building under construction: no 'Still being built' or Building row", () => {
     asPlayer(() => {
       const { element } = setup([HALL, building(2, 20, 0, { cB: 20 })], 2);
-      expect(element.textContent).toContain("Under construction");
+      expect(element.querySelector(".building-job .building-panel__heading")?.textContent).toMatch(/^Building/);
       const terms = detailTerms(element);
       expect(terms).not.toContain("Level");
       expect(terms).not.toContain("Building");
@@ -314,7 +352,7 @@ describe("BuildingPanel: an upgrade running", () => {
   it("shows the countdown, the bar and the three speed-ups, and no Upgrade", () => {
     const { element } = upgrading();
     expect(element.querySelector(".building-job__countdown")?.textContent).toBe("1h 30m");
-    expect(element.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("78");
+    expect(element.querySelector('.building-job [role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("78");
     expect(buttonNamed(element, "Finish now")?.disabled).toBe(false);
     expect(buttonNamed(element, "−1 h")?.disabled).toBe(false);
     // Under two hours left: −2 h is refused, with the reason on the button.
@@ -478,12 +516,14 @@ describe("BuildingPanel: buildings without an Upgrade here", () => {
     setDevDetails(false);
     try {
       const { element } = setup([HALL, building(2, 20, 4, { hp: 9000 })], 2, { own: false });
-      expect(buttons(element)).toHaveLength(0);
+      // Only the footer's Details.
+      expect(buttons(element).map((one) => one.textContent)).toEqual(["Details"]);
       expect(element.querySelector(".panel__title")?.textContent).toBe("Cannon Tower");
       expect(infoLines(element)).toEqual([]);
       expect(element.querySelector<HTMLElement>(".building-panel__info")!.hidden).toBe(true);
-      const details = element.querySelector("details")!.textContent ?? "";
+      const details = element.querySelector(".building-panel__details")!.textContent ?? "";
       expect(details).toContain("LevelHidden");
+      expect(element.querySelector(".building-panel__health")!.childElementCount).toBe(0);
       for (const word of ["Health", "Fortification", "9,000", "17,640", "Range", "Damage"]) {
         expect(element.textContent).not.toContain(word);
       }
@@ -676,16 +716,22 @@ describe("BuildingPanel: a damaged building", () => {
     );
     const block = element.querySelector(".building-repair")!;
     expect(block.querySelector(".building-panel__heading")?.textContent).toBe("Damaged");
-    expect(block.querySelector(".building-repair__bar")?.getAttribute("aria-valuetext")).toBe(
+    // The card's one health block: the state, the bar with its numbers, Repair.
+    expect(block.parentElement?.classList.contains("building-panel__health")).toBe(true);
+    expect(block.querySelector(".building-repair__bar [role='progressbar']")?.getAttribute("aria-valuetext")).toBe(
       "8,820 of 17,640 health",
     );
-    expect(block.querySelector<HTMLElement>(".building-repair__health")?.hidden).toBe(true);
+    expect(block.querySelector(".building-health__words")?.textContent).toBe("8,820 / 17,640");
+    expect(element.querySelectorAll(".building-health")).toHaveLength(1);
     expect(buttonNamed(element, "Repair")?.disabled).toBe(false);
     expect(buttonNamed(element, "Repair all 2 now")).toBeDefined();
-    // The upgrade says why it waits.
-    expect(element.querySelector(".building-upgrade .building-panel__gate")?.textContent).toBe(
-      "Repair first.",
-    );
+    // Upgrade is greyed with no line about it; a tap on it says why (desk win-layout1).
+    expect(element.querySelector(".building-upgrade .building-panel__gate")).toBeNull();
+    expect(element.textContent).not.toContain("Repair first");
+    const upgrade = buttonNamed(element, "Upgrade")!;
+    expect(upgrade.disabled).toBe(true);
+    upgrade.parentElement!.click();
+    expect(document.querySelector(".why-bubble")?.textContent).toBe("Repair first.");
   });
 
   it("shows a running repair's countdown and no Repair button", () => {
@@ -693,7 +739,9 @@ describe("BuildingPanel: a damaged building", () => {
     const block = element.querySelector(".building-repair")!;
     expect(block.querySelector(".building-panel__heading")?.textContent).toBe("Repairing");
     expect(block.querySelector(".building-repair__time")?.textContent).not.toBe("");
-    expect(block.querySelector(".building-repair__health")?.textContent).toBe("Healed to 8,820 / 17,640");
+    // Its health once, on the bar: no "Healed to" line.
+    expect(block.querySelector(".building-health__words")?.textContent).toBe("8,820 / 17,640");
+    expect(element.textContent).not.toContain("Healed to");
     expect(buttons(element).some((one) => one.textContent === "Repair")).toBe(false);
   });
 
@@ -808,11 +856,13 @@ describe("BuildingPanel: recycle", () => {
     const { element } = setup([HALL, building(2, 13, 1)], 2, {
       load: { monsters: { h: [["C1", 10, [], 1]], hid: [2], hstage: [1] } } as Partial<BaseLoadResponse>,
     });
-    const recycle = buttonNamed(element, "Recycle")!;
+    const recycle = recycleButton(element)!;
     expect(recycle.disabled).toBe(true);
-    expect(element.querySelector(".building-recycle .building-panel__gate")?.textContent).toBe(
-      "Take the monsters out of this hatchery first.",
-    );
+    // Greyed, with no line on the card: a tap says why in a short bubble (desk win-layout1).
+    expect(element.querySelector(".building-foot .building-panel__gate")).toBeNull();
+    expect(element.textContent).not.toContain("Take the monsters out");
+    recycle.parentElement!.click();
+    expect(document.querySelector(".why-bubble")?.textContent).toBe("Take the monsters out first.");
   });
 });
 
@@ -838,7 +888,8 @@ describe("BuildingPanel: the Housing panel (#170)", () => {
       "Where your monsters live. Your 4 Housings share one space: bigger space, bigger army.",
     );
     expect(element.querySelector<HTMLElement>(".building-panel__info")!.hidden).toBe(true);
-    expect(element.querySelector<HTMLElement>(".cell-kind")!.hidden).toBe(true);
+    expect(element.querySelector(".cell-kind")).toBeNull();
+    expect(element.querySelector<HTMLElement>(".building-foot")!.hidden).toBe(true);
     expect(element.querySelector<HTMLElement>(".building-panel__details")!.hidden).toBe(true);
     // The plain card's Open and Recycle and its "highest level" note are gone.
     expect(buttonNamed(element, "Open")).toBeUndefined();
@@ -862,7 +913,7 @@ describe("BuildingPanel: the Housing panel (#170)", () => {
     expect(element.querySelector(".panel__title")!.textContent).toBe("Housing");
     expect(element.querySelector<HTMLElement>(".building-panel__chip")!.hidden).toBe(true);
     expect(element.querySelector<HTMLElement>(".building-panel__housing")!.hidden).toBe(true);
-    expect(element.querySelector<HTMLElement>(".cell-kind")!.hidden).toBe(false);
+    expect(element.querySelector<HTMLElement>(".building-foot")!.hidden).toBe(false);
     // The construction info: a running "build" job with its Cancel.
     expect(buttonNamed(element, "Cancel build")).toBeDefined();
     expect(buttonNamed(element, "Open")).toBeUndefined();
@@ -965,10 +1016,13 @@ describe("BuildingPanel: fortifying an outpost (#191)", () => {
     vi.unstubAllGlobals();
   });
 
-  it("says so when fully fortified", () => {
+  it("fully fortified: no plate and no sentence, the small F4 at the health bar's end (owner pick 'bar')", () => {
     const { element, panel } = onOutpost([{ ...CORE, fort: 4 }], 1);
     expect(element.querySelector(".building-fortify")).toBeNull();
-    expect(element.textContent).toContain("Fully fortified: F4 of 4.");
+    expect(element.textContent).not.toContain("Fully fortified");
+    const mark = element.querySelector(".building-health__bar .building-health__fortify")!;
+    expect(mark.textContent).toBe("F4");
+    expect(mark.getAttribute("aria-label")).toBe("Fortified F4 of 4");
     panel.close();
     vi.unstubAllGlobals();
   });

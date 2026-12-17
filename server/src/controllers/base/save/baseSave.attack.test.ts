@@ -87,6 +87,8 @@ mock.module("../../../server.js", () => ({
       execute: async (sql: string, params: unknown[]) => {
         // The alliance lookups (`allianceBonuses.ts`): nobody here is in one.
         if (sql.includes("bym.alliance")) return [];
+        // The defence notice's thread number (`nextThreadId.ts`).
+        if (sql.includes("nextval")) return [{ id: "1" }];
         if (!sql.includes("event_progress")) throw new Error("no database");
         counted.push([String(params[1]), Number(params[2])]);
         return [{ counter: params[2] }];
@@ -102,7 +104,7 @@ mock.module("../../../server.js", () => ({
             replays.push(row);
             return replays.length;
           },
-          execute: async () => [],
+          execute: async (sql: string) => (sql.includes("nextval") ? [{ id: "1" }] : []),
         }),
     },
   },

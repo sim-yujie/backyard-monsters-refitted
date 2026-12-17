@@ -314,8 +314,8 @@ class Dashboard {
   private readonly monsters = new MonstersView();
   private readonly errors = new ErrorsView(
     (message) => this.say(message),
-    (totals) => {
-      this.errorReading = { totals, at: new Date().toISOString() };
+    (totals, buckets) => {
+      this.errorReading = { totals, buckets, at: new Date().toISOString() };
       this.renderServer();
     },
   );

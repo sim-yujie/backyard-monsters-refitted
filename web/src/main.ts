@@ -22,7 +22,7 @@ import { App } from "@/app/App";
 import { preloadGameScenes } from "@/app/gameLoader";
 import { installChunkErrorReload } from "@/app/chunkReload";
 import { installErrorLog } from "@/game/bugReport/errorLog";
-import { installErrorReporter, reportCaughtError } from "@/game/bugReport/errorReporter";
+import { installErrorReporter, reportCaughtInfo } from "@/game/bugReport/errorReporter";
 import { GraphicsOffError } from "@/app/graphicsOff";
 import { showGraphicsOffNotice } from "@/ui/GraphicsOffNotice";
 import { UpdateCheck, bundleNameIn, fetchLivePage, runningBundleName } from "@/app/updateCheck";
@@ -76,8 +76,8 @@ void app.start().catch((error: unknown) => {
   console.error("Failed to start:", error);
   if (error instanceof GraphicsOffError) {
     // The browser has graphics switched off: say how to turn them on, in
-    // plain HTML, and still send the error once as the evidence.
-    reportCaughtError(error);
+    // plain HTML, and still send it once as the evidence: as info, not an error (owner, 17 Dec 2026).
+    reportCaughtInfo(error);
     showGraphicsOffNotice(host);
     return;
   }

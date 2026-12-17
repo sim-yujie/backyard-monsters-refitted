@@ -11,7 +11,12 @@ const SIGNED_IN_PATH = "/api/:apiVersion/clienterrors";
 const SIGNED_OUT_PATH = "/api/:apiVersion/clienterrors/guest";
 
 export interface ClientErrorItem {
-  readonly kind: "error" | "rejection";
+  /**
+   * `info`: something the game handled and only records (a graphics fallback: graphics off, the map
+   * on Low or plain tiles, graphics lowered to keep the game smooth). The dashboard keeps it as info,
+   * not an error (owner, 17 Dec 2026).
+   */
+  readonly kind: "error" | "rejection" | "info";
   readonly message: string;
   readonly place: string;
   readonly stack: string;

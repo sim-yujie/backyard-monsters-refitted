@@ -73,6 +73,7 @@ import { reportGraphicsProblem, watchGraphics } from "@/game/graphicsLog";
 import { reportCaughtErrorNow } from "@/game/bugReport/errorReporter";
 import { graphicsStoppedNotice } from "@/ui/GraphicsStoppedNotice";
 import { watchGraphicsStopped } from "./graphicsStopped";
+import { guardUniformSync } from "./uniformSyncGuard";
 import { graphicsStartError } from "./graphicsOff";
 import { classicLook, setClassicLook } from "@/game/classicLook";
 import { handToRoom } from "@/game/wasteland/roomEntry";
@@ -188,6 +189,8 @@ export class App {
     // the yard cuts building strips bigger than it (a black box otherwise) and
     // the monster sheets are fetched in a copy it can hold.
     gpuTextureLimit(this.pixi.renderer);
+    // A context lost again as it came back left Pixi's uniform upload throwing every frame (`uniformSyncGuard.ts`).
+    guardUniformSync(this.pixi.renderer);
     // A lost graphics context goes to the owner's dashboard with the card's
     // name and limit, for old phones that run out of graphics memory.
     this.stopGraphicsWatch = watchGraphics(this.pixi.renderer);

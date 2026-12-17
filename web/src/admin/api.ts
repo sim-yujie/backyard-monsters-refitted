@@ -178,9 +178,36 @@ export interface BugReportDetail extends Omit<BugReportSummary, "preview" | "unr
   awards: ShinyAwardView[];
 }
 
+/**
+ * The Errors list's three lists (owner, 17 Dec 2026): Needs action (errors in the game's own code
+ * or on the server, the only ones counted), Watch (not crashes: graphics fallbacks kept as info,
+ * graphics trouble on some devices, dropped connections), Noise (browser add-ons and apps).
+ */
+export type ErrorBucket = "action" | "watch" | "noise";
+
+/** One message that folded into a group, with its own total. */
+export interface ErrorVersion {
+  message: string;
+  place: string;
+  count: number;
+  lastSeen: string;
+}
+
 export interface ErrorGroup {
   id: number;
   source: ErrorSource;
+  /** Which list it is in; missing from an older server (read as Needs action). */
+  bucket?: ErrorBucket;
+  /** Why it is in that list, in plain words. */
+  why?: string;
+  /** `info` for a graphics fallback the game handled, not an error. */
+  level?: "error" | "info";
+  /** How many stored kinds folded into this group (near-copies of one message). */
+  kinds?: number;
+  /** The different messages folded in, most frequent first (the first 20). */
+  versions?: ErrorVersion[];
+  /** How many different messages folded in, in all. */
+  versionCount?: number;
   message: string;
   place: string;
   stack: string;
@@ -208,6 +235,15 @@ export interface ErrorTotals {
   browser: { kinds: number; occurrences: number };
   server: { kinds: number; occurrences: number };
 }
+
+/** Groups (after folding) and reports in one list. */
+export interface BucketCount {
+  groups: number;
+  reports: number;
+}
+
+/** Each source's three lists, counted. */
+export type BucketTotals = Record<ErrorSource, Record<ErrorBucket, BucketCount>>;
 
 export interface Problem {
   key: string;
@@ -770,11 +806,26 @@ export const giveShiny = (
 ): Promise<Envelope<{ award: ShinyAwardView; already: boolean; report?: BugReportDetail }>> =>
   adminPost(`${ADMIN}/shiny`, award);
 
+/** A list's groups and reports for the source shown (both sources added for "All"), or null from an older server. */
+export const bucketCount = (
+  buckets: BucketTotals | null,
+  source: ErrorSource | "all",
+  bucket: ErrorBucket,
+): BucketCount | null => {
+  if (!buckets) return null;
+  const sources: ErrorSource[] = source === "all" ? ["browser", "server"] : [source];
+  return sources.reduce<BucketCount>(
+    (sum, s) => ({ groups: sum.groups + buckets[s][bucket].groups, reports: sum.reports + buckets[s][bucket].reports }),
+    { groups: 0, reports: 0 },
+  );
+};
+
 export const fetchErrors = (
   source: ErrorSource | "all",
   sort: "last" | "count",
-): Promise<Envelope<{ groups: ErrorGroup[]; totals: ErrorTotals }>> =>
-  adminGet(`${ADMIN}/errors`, { source: source === "all" ? undefined : source, sort, limit: 100 });
+  bucket: ErrorBucket = "action",
+): Promise<Envelope<{ groups: ErrorGroup[]; totals: ErrorTotals; buckets?: BucketTotals }>> =>
+  adminGet(`${ADMIN}/errors`, { source: source === "all" ? undefined : source, sort, bucket, limit: 100 });
 
 /**
  * A bug report's screenshot or added picture, as a blob URL: an `<img src>`

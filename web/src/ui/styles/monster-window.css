@@ -80,7 +80,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--space-3);
+  padding: var(--space-2) var(--space-3);
 }
 
 .building-window__upgrade[hidden],
@@ -90,7 +90,8 @@
 
 :root[data-skin] .building-window .building-panel--hosted,
 .building-window .building-panel--hosted {
-  width: 300px;
+  /* Three cost chips on one line, as the layout pilot's card (desk win-layout1). */
+  width: 356px;
   max-width: 100%;
   margin: 0 auto;
   padding: 0;
@@ -151,7 +152,7 @@
 
 @media (min-width: 620.02px) and (min-height: 500.02px) {
   .building-window[data-tab="upgrade"] {
-    width: 400px;
+    width: 448px;
     --centre-height: max-content;
     /* Tall enough for the whole card, Details included, on a 720px screen:
        it reaches over the dock there, as the Hatch tab does (astra round 1). */
@@ -188,9 +189,11 @@
 
 /* A phone: a sheet from the bottom as tall as the card (as the side panel's
    sheet was), not the full-height sheet a job needs, so the yard stays in
-   sight above it. Never over the top bar. */
+   sight above it. Never over the top bar. A monster building's Upgrade tab
+   is the same card, so it fits too (owner, desk centre-cards1: phone=fit);
+   its job tab stays the full sheet, so the height changes with the tab. */
 @media (max-width: 620px), (max-height: 500px) {
-  .overlay__layer > .building-window.monsters-screen[data-plain] {
+  .overlay__layer > .building-window.monsters-screen:is([data-plain], [data-tab="upgrade"]) {
     top: auto;
     height: auto;
     max-height: min(82vh, calc(100vh - var(--hud-height) - var(--space-4)));
@@ -206,7 +209,7 @@
    across its whole width, so the yard stays in sight on both sides (astra
    round 1: the full-width sheet hid the whole yard for a wall's few lines). */
 @media (min-width: 620.02px) and (max-height: 500px) {
-  .overlay__layer > .building-window.monsters-screen[data-plain] {
+  .overlay__layer > .building-window.monsters-screen:is([data-plain], [data-tab="upgrade"]) {
     left: 0;
     right: 0;
     width: min(560px, calc(100vw - 2 * var(--space-4)));

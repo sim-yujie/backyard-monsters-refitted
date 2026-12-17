@@ -204,8 +204,10 @@ export class BuildingWindow {
     this.strip.hidden = this.plain;
     this.element.toggleAttribute("data-plain", this.plain);
     // The painted parts kit (kit.css, owner 17 Dec 2026): the Hatchery's
-    // window is the test window, so only the Hatch job's window wears it.
-    this.element.classList.toggle("kit", job?.id === MonstersTabId.HATCH);
+    // window, and every building card with no job, which shares the
+    // Hatchery's Upgrade card (the layout pilot, desk win-layout1). Other
+    // monster buildings' windows wait for their turn in the roll-out.
+    this.element.classList.toggle("kit", job?.id === MonstersTabId.HATCH || job === null);
     if (job) {
       if (this.job?.id !== job.id || wasPlain) this.hideVisible();
       this.job = job;

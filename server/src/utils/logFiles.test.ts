@@ -2,9 +2,19 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { LogRecord } from "@logtape/logtape";
+import { getJsonLinesFormatter, type LogLevel, type LogRecord } from "@logtape/logtape";
 
-import { dayFileName, getDailyRotatingFileSink, pruneLogFiles, utcDay } from "./logFiles.js";
+import { retentionConfig } from "../config/RetentionConfig.js";
+import {
+  dayFileName,
+  getDailyRotatingFileSink,
+  levelSink,
+  logFileSets,
+  pruneLogFiles,
+  pruneLogFileSets,
+  scrubbedLine,
+  utcDay,
+} from "./logFiles.js";
 
 /**
  * The server's log files keep no line older than the retention limit (the
@@ -125,5 +135,132 @@ describe("getDailyRotatingFileSink", () => {
   test("names", () => {
     expect(utcDay(NOW)).toBe("2026-10-10");
     expect(dayFileName("bymr", "2026-10-10")).toBe("bymr-2026-10-10.jsonl");
+  });
+});
+
+/**
+ * The log files by level (owner, 17 Dec 2026, desk card server-tidy1): every
+ * line 7 days, warnings 30 days, errors 90 days. Errors outlive the Privacy
+ * Policy's 30 days for IP addresses, so their lines carry none.
+ */
+describe("log files by level", () => {
+  const SETS = logFileSets("bymr", retentionConfig({}));
+  const set = (id: string) => SETS.find((s) => s.id === id)!;
+
+  const LEVELS: LogLevel[] = ["trace", "debug", "info", "warning", "error", "fatal"];
+  const levelsIn = (id: string) => LEVELS.filter((level) => set(id).accepts(level));
+
+  const record = (level: LogLevel, properties: Record<string, unknown> = {}, timestamp = NOW): LogRecord => ({
+    category: ["bymr", "http"],
+    level,
+    message: [`a ${level}`],
+    rawMessage: `a ${level}`,
+    properties,
+    timestamp,
+  });
+
+  test("every line 7 days, warnings 30 days, errors and fatal errors 90 days", () => {
+    expect(SETS.map(({ id, base, keepDays }) => ({ id, base, keepDays }))).toEqual([
+      { id: "file", base: "bymr", keepDays: 7 },
+      { id: "fileWarnings", base: "warnings", keepDays: 30 },
+      { id: "fileErrors", base: "errors", keepDays: 90 },
+    ]);
+    expect(levelsIn("file")).toEqual(LEVELS);
+    expect(levelsIn("fileWarnings")).toEqual(["warning"]);
+    expect(levelsIn("fileErrors")).toEqual(["error", "fatal"]);
+    // Only the 90-day errors are scrubbed; the 30-day files may keep IP addresses.
+    expect(SETS.filter((s) => s.scrubbed).map((s) => s.id)).toEqual(["fileErrors"]);
+    expect(SETS.every((s) => s.scrubbed || s.keepDays <= 30)).toBe(true);
+  });
+
+  test("each set is pruned with its own age limit, and never touches another set's files", () => {
+    for (const base of ["bymr", "warnings", "errors"]) {
+      for (const daysAgo of [0, 6, 8, 29, 31, 89, 91]) {
+        file(dayFileName(base, utcDay(NOW - daysAgo * DAY)));
+      }
+    }
+    const { deleted, failed } = pruneLogFileSets(dir, SETS, NOW);
+    expect(failed).toEqual([]);
+    expect(names()).toEqual(
+      [
+        "bymr-2026-10-10.jsonl",
+        "bymr-2026-10-04.jsonl",
+        "warnings-2026-10-10.jsonl",
+        "warnings-2026-10-04.jsonl",
+        "warnings-2026-10-02.jsonl",
+        "warnings-2026-09-11.jsonl",
+        "errors-2026-10-10.jsonl",
+        "errors-2026-10-04.jsonl",
+        "errors-2026-10-02.jsonl",
+        "errors-2026-09-11.jsonl",
+        "errors-2026-09-09.jsonl",
+        "errors-2026-07-13.jsonl",
+      ].sort()
+    );
+    expect(deleted).toHaveLength(21 - 12);
+  });
+
+  test("the every-line set's size cap does not count the other sets' files", () => {
+    file(dayFileName("errors", "2026-10-09"), 5000);
+    file(dayFileName("bymr", "2026-10-09"), 10);
+    const sets = SETS.map((s) => ({ ...s, maxTotalBytes: 100 }));
+    expect(pruneLogFileSets(dir, sets, NOW).deleted).toEqual(["errors-2026-10-09.jsonl"]);
+    expect(names()).toEqual(["bymr-2026-10-09.jsonl"]);
+  });
+
+  test("error lines keep the error but no IP address, browser details or email address", () => {
+    const line = scrubbedLine(getJsonLinesFormatter({ message: "template" }))(
+      record("error", {
+        requestId: "473c3bdc-353d-49f8-91d1-d710f21838c8",
+        remoteAddr: "110.93.91.104",
+        userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        userid: 522,
+        error: "connect ECONNREFUSED 10.0.0.7:5432 for someone@example.com from 2001:db8:0:0:0:0:0:1",
+      })
+    );
+    expect(line.endsWith("\n")).toBe(true);
+    const parsed = JSON.parse(line);
+    expect(parsed.level).toBe("ERROR");
+    expect(parsed.properties).toEqual({
+      requestId: "473c3bdc-353d-49f8-91d1-d710f21838c8",
+      userid: 522,
+      error: "connect ECONNREFUSED [ip]:5432 for [email] from [ip]",
+    });
+    expect(line).not.toContain("110.93.91.104");
+    expect(line).not.toContain("Mozilla");
+  });
+
+  test("the level sinks write each level to its own day file", async () => {
+    const jsonLines = getJsonLinesFormatter({ message: "template" });
+    const sinks = SETS.map((s) =>
+      levelSink(
+        getDailyRotatingFileSink(
+          dir,
+          s.base,
+          { formatter: s.scrubbed ? scrubbedLine(jsonLines) : jsonLines, maxSize: 1024 * 1024, maxFiles: 2, nonBlocking: true },
+          () => {}
+        ),
+        s.accepts
+      )
+    );
+    for (const level of ["info", "warning", "error", "fatal"] as const) {
+      for (const sink of sinks) sink(record(level, { remoteAddr: "110.93.91.104" }));
+    }
+    await Promise.all(sinks.map((sink) => sink[Symbol.asyncDispose]()));
+
+    const lines = (name: string) =>
+      readFileSync(join(dir, name), "utf8")
+        .trim()
+        .split("\n")
+        .map((l) => JSON.parse(l) as { level: string; properties: Record<string, unknown> });
+    expect(names()).toEqual(["bymr-2026-10-10.jsonl", "errors-2026-10-10.jsonl", "warnings-2026-10-10.jsonl"]);
+    expect(lines("bymr-2026-10-10.jsonl").map((l) => l.level)).toEqual(["INFO", "WARN", "ERROR", "FATAL"]);
+    expect(lines("warnings-2026-10-10.jsonl").map((l) => [l.level, l.properties.remoteAddr])).toEqual([
+      ["WARN", "110.93.91.104"],
+    ]);
+    expect(lines("errors-2026-10-10.jsonl").map((l) => [l.level, l.properties.remoteAddr])).toEqual([
+      ["ERROR", undefined],
+      ["FATAL", undefined],
+    ]);
   });
 });

@@ -38,7 +38,8 @@ const listOf = (value: unknown): unknown[] => {
 };
 
 export interface ClientErrorItem {
-  readonly kind: "error" | "rejection";
+  /** `info`: something the game handled and only records (a graphics fallback, `web/src/game/graphicsLog.ts`). */
+  readonly kind: "error" | "rejection" | "info";
   readonly message: string;
   readonly place: string;
   readonly stack: string;
@@ -52,7 +53,7 @@ const itemOf = (raw: unknown): ClientErrorItem | null => {
   if (!message) return null;
   const count = Math.floor(Number(item.count));
   return {
-    kind: item.kind === "rejection" ? "rejection" : "error",
+    kind: item.kind === "rejection" || item.kind === "info" ? item.kind : "error",
     message,
     place: text(CLIENT_ERROR_LIMITS.placeMax)(item.place),
     stack: text(CLIENT_ERROR_LIMITS.stackMax)(item.stack),

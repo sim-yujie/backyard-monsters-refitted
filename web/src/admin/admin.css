@@ -1697,6 +1697,37 @@ tbody th {
   }
 }
 
+/* A folded error group's versions: each near-copy and how often (owner, 17 Dec 2026). */
+.error-versions {
+  display: grid;
+  gap: 6px;
+}
+
+.error-versions ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.error-versions li {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  gap: 10px;
+  font-size: 0.8125rem;
+}
+
+.error-versions .code-ish {
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+}
+
+.bucket-note {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
 .empty {
   display: grid;
   gap: 4px;

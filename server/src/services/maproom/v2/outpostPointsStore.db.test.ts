@@ -217,4 +217,58 @@ describe.skipIf(!dbName)("stored outpost points (patch 11.10)", () => {
     expect(ours.some((row) => row.outposts > 0 && row.outpostPoints > 0)).toBe(true);
     expect(ours.some((row) => row.outposts > 0 && row.outpostPoints === 0)).toBe(true);
   });
+
+  test("the board stays the same, old way and new, after takeovers, lost outposts, an emptied one and a deleted yard", async () => {
+    const layouts = Object.values(OUTPOST_LAYOUTS);
+    const ids: number[] = [];
+    const outposts: number[][] = [];
+    for (let p = 0; p < 6; p++) {
+      const id = await player(`moves${p}`, String(2_000 * (p + 1)));
+      ids.push(id);
+      const held: number[] = [];
+      for (let o = 0; o < 3; o++) {
+        const basesaveid = await rawOutpost(id, {}, [0, 1_000, 13_000_000][o]!);
+        await writeLayout(basesaveid, layouts[(p + o) % layouts.length]);
+        held.push(basesaveid);
+      }
+      outposts.push(held);
+    }
+    const board = async () => {
+      const players = await sql<Parameters<typeof rankRows>[0][number]>(BOARD_SQL);
+      const oldBoard = rankRows(players, tallyOutposts(await sql(OLD_OUTPOSTS_SQL)));
+      expect(rankRows(players, await outpostTallies(orm.em.fork()))).toEqual(oldBoard);
+      return oldBoard.filter((row) => row.name.startsWith(PREFIX));
+    };
+    const before = await board();
+
+    // Taken over, as takeoverCell.ts does it: the row changes owner, its
+    // layout stays, the main points it paid stay with the old owner.
+    const takeOver = async (basesaveid: number, taker: number) => {
+      const em = orm.em.fork();
+      const save = await em.findOneOrFail(Save, { basesaveid });
+      save.userid = taker;
+      save.saveuserid = taker;
+      save.mainpointsearned = 0;
+      await em.flush();
+    };
+    await takeOver(outposts[0]![0]!, ids[1]!);
+    await takeOver(outposts[0]![1]!, ids[2]!);
+    await takeOver(outposts[3]![2]!, ids[1]!);
+    // Lost outright: the row is gone (released, left the world, a random move).
+    await sql(`DELETE FROM bym.save WHERE basesaveid IN (?, ?)`, [outposts[2]![0], outposts[4]![1]]);
+    // Emptied: the layout written as nothing, through the ORM like every game path.
+    await writeLayout(outposts[5]![0]!, {});
+    // A player whose yard is deleted leaves the board; the outposts they still hold count for nobody.
+    await sql(`UPDATE bym."user" SET save_basesaveid = NULL WHERE userid = ?`, [ids[4]]);
+    await sql(`DELETE FROM bym.save WHERE userid = ? AND type = 'main'`, [ids[4]]);
+
+    const after = await board();
+    const row = (rows: typeof after, id: number) => rows.find((r) => r.userId === id);
+    expect(row(after, ids[0]!)!.outposts).toBe(1);
+    expect(row(after, ids[1]!)!.outposts).toBe(5);
+    expect(row(after, ids[1]!)!.outpostPoints).toBeGreaterThan(row(before, ids[1]!)!.outpostPoints);
+    expect(row(after, ids[2]!)!.outposts).toBe(3);
+    expect(row(after, ids[4]!)).toBeUndefined();
+    expect(row(after, ids[5]!)!.outpostPoints).toBeLessThan(row(before, ids[5]!)!.outpostPoints);
+  });
 });

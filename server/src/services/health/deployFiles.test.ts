@@ -45,6 +45,13 @@ describe("health check deploy files", () => {
     expect(read("../../../../.github/scripts/uptime-check.sh")).not.toContain("\r");
   });
 
+  test("journald keeps the console logs 14 days at most (owner, 17 Dec 2026)", () => {
+    const conf = read("../../../deploy/journald-bymr.conf");
+    expect(conf).toMatch(/^MaxFileSec=1day$/m);
+    expect(conf).toMatch(/^MaxRetentionSec=13day$/m);
+    expect(conf).toMatch(/^SystemMaxUse=2G$/m);
+  });
+
   test("production.env.example leaves alerts off", () => {
     const example = read("../../../production.env.example");
     expect(example).toMatch(/^TELEGRAM_BOT_TOKEN=$/m);
