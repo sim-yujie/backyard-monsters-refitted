@@ -11,25 +11,21 @@ import { liquidGlass } from "./liquidGlass";
 
 /**
  * The pictures on the Events tab's posters (beta 12), so every event looks
- * right with no new art: a painted poster when one exists (Codex, in both
- * looks), else the event's own banner (its Classic one in the Classic look),
- * else a template made of the game's own art: the event's picture or the
+ * right with no new art: a painted poster when one exists (Codex), else the
+ * event's own banner, else
+ * a template made of the game's own art: the event's picture or the
  * events calendar, between two monsters, on a band in the event's colours.
  */
 
 /**
- * The painted posters that exist, by name (`public/noticeboard/poster-<name>-modern.webp`, plus
- * `poster-<name>-classic.webp` for those in {@link CLASSIC_POSTERS}).
+ * The painted posters that exist, by name (`public/noticeboard/poster-<name>-modern.webp`). The
+ * board shows the Modern painting and the Modern banners in both looks (owner, desk one-ui2,
+ * 17 Dec 2026: posters = Modern; `poster-brukkarg-classic.webp`, `poster-frostmaw-classic.webp`
+ * are no longer used).
  * neon painted `frostmaw`; Codex sol painted the rest (prompts and takes in `art-samples/nb-posters2`;
  * `christmas`, Octo-ooze trimming the tree, in `art-samples/nb-comingup`, owner's pick 17 Dec 2026).
  */
 export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "christmas", "frostmaw", "krallen", "monster-madness", "rookie", "weekend"]);
-
-/**
- * The painted posters with a picture of their own for the Classic look. The rest show their Modern
- * painting in both looks (owner, 16 Dec 2026: "just use modern version. Its just a poster.").
- */
-export const CLASSIC_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "frostmaw"]);
 
 /** Which painted poster an event would wear, painted yet or not. */
 export const paintedName = (event: Pick<EventView, "id" | "kind">): string | null => {
@@ -41,15 +37,12 @@ export const paintedName = (event: Pick<EventView, "id" | "kind">): string | nul
   return null;
 };
 
-/** A painted poster by name for the look (`weekend`, `rookie`, ...), or null while it is not painted yet. */
-export const paintedArt = (name: string | null, classic: boolean): string | null =>
-  name && PAINTED_POSTERS.has(name)
-    ? boardArt(`poster-${name}-${classic && CLASSIC_POSTERS.has(name) ? "classic" : "modern"}.webp`)
-    : null;
+/** A painted poster by name (`weekend`, `rookie`, ...), or null while it is not painted yet. */
+export const paintedArt = (name: string | null): string | null =>
+  name && PAINTED_POSTERS.has(name) ? boardArt(`poster-${name}-modern.webp`) : null;
 
-/** The event's painted poster for the look, or null while it has none. */
-export const paintedPoster = (event: Pick<EventView, "id" | "kind">, classic: boolean): string | null =>
-  paintedArt(paintedName(event), classic);
+/** The event's painted poster, or null while it has none. */
+export const paintedPoster = (event: Pick<EventView, "id" | "kind">): string | null => paintedArt(paintedName(event));
 
 /** The event's own picture for a template, by kind (files under `public/events/`). */
 const KIND_PICTURES: Readonly<Record<string, string>> = {
@@ -71,12 +64,12 @@ const KIND_MONSTERS: Readonly<Record<string, readonly [string, string]>> = {
 const DEFAULT_MONSTERS: readonly [string, string] = ["C1", "C2"];
 
 /** A poster's picture of the event: its banner, else a template band. */
-export const eventArt = (event: EventView, classic: boolean, className = "nb-ev__banner"): HTMLElement => {
-  const painted = paintedPoster(event, classic);
+export const eventArt = (event: EventView, className = "nb-ev__banner"): HTMLElement => {
+  const painted = paintedPoster(event);
   if (painted) return paintedBand(painted, className);
   const feed = waveFeed().status;
-  const waveBanner = feed && feed.run === event.id ? (classic ? feed.banner.classic : feed.banner.modern) : "";
-  const banner = classic && event.bannerClassic ? event.bannerClassic : event.banner || waveBanner || null;
+  const waveBanner = feed && feed.run === event.id ? feed.banner.modern : "";
+  const banner = event.banner || waveBanner || null;
   if (banner) {
     const box = el("div", `${className} nb-ev__band`);
     // The server names the banner by its path on the page (`/events/...`).
@@ -130,8 +123,8 @@ export const templateArt = (event: Pick<EventView, "id" | "kind">, className = "
  * picture on the event's colours. Never a wide banner squeezed into a square
  * (owner, 17 Dec 2026).
  */
-export const eventThumb = (event: Pick<EventView, "id" | "kind">, classic: boolean, className = "nb-soon__art"): HTMLElement => {
-  const painted = paintedPoster(event, classic);
+export const eventThumb = (event: Pick<EventView, "id" | "kind">, className = "nb-soon__art"): HTMLElement => {
+  const painted = paintedPoster(event);
   if (painted) return paintedBand(painted, `${className} nb-ev__band--thumb`);
   const band = el("div", `${className} nb-ev__band nb-ev__band--template nb-ev__band--thumb nb-ev__band--${event.kind}`);
   band.append(templateMiddle(event));
@@ -177,12 +170,11 @@ export const featureBand = (
   kind: "weekend" | "rookie",
   middle: HTMLElement,
   stamp: string,
-  classic: boolean,
 ): HTMLElement => {
   const band = el("div", `nb-ev__banner nb-ev__band nb-ev__band--template nb-ev__band--${kind}`);
   const left =
     kind === "weekend"
-      ? posterPicture(classic ? artUrl("/assets/popups/build.png") : artUrl("/assets/popups/build.v2.png"), "nb-ev__band-monster nb-ev__band-worker")
+      ? posterPicture(artUrl("/assets/popups/build.v2.png"), "nb-ev__band-monster nb-ev__band-worker")
       : posterPicture(monsterPortrait("C1", "icon"), "nb-ev__band-monster nb-ev__band-monster--l");
   const right = kind === "rookie" ? [posterPicture(monsterPortrait("C2", "icon"), "nb-ev__band-monster nb-ev__band-monster--r")] : [];
   const box = el("span", "nb-ev__band-middle");
