@@ -14,7 +14,7 @@ name: Window sheet
 
 on:
   push:
-    branches: [revamp, ci/win-sheet]
+    branches: [revamp]
   workflow_dispatch:
 
 permissions:
