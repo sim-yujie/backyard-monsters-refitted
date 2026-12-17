@@ -290,8 +290,9 @@
 .nb-soon__pic { position: relative; flex: 1 1 55%; min-width: 0; }
 .nb-soon__pic > .nb-soon__art { height: 110px; margin: 0; filter: saturate(0.6) brightness(0.9); }
 /* A painting shows bright and taller, its face (painted above 40% of its height) in the crop. */
-.nb-soon__pic > .nb-ev__band--painted { height: 150px; filter: none; }
-.nb-soon__pic > .nb-ev__band--painted .nb-ev__band-img { object-position: 50% 36%; }
+.nb-soon__pic > .nb-ev__band--painted { height: 156px; filter: none; }
+.nb-soon__pic > .nb-ev__band--painted .nb-ev__band-img { object-position: 50% 34%; }
+.nb-soon__pic .nb-ev__band-stamp { right: 10px; bottom: 10px; font-size: 21px; }
 
 .nb-soon__art--icon {
   position: relative;
@@ -306,15 +307,15 @@
 
 .nb-soon__stamp {
   position: absolute;
-  top: 8px;
-  left: 8px;
-  padding: 3px 10px;
+  top: 10px;
+  left: 10px;
+  padding: 3px 9px;
   border: 3px solid #2b5fa6;
   border-radius: 7px;
   color: #2b5fa6;
   background: rgb(255 250 235 / 92%);
   box-shadow: 0 2px 4px rgb(0 0 0 / 35%);
-  font: 18px/1 var(--font-display);
+  font: 16px/1 var(--font-display);
   text-transform: uppercase;
   transform: rotate(-8deg);
   pointer-events: none;
@@ -331,16 +332,24 @@
   grid-template-columns: 56px 1fr;
   grid-template-rows: auto auto;
   align-items: center;
-  column-gap: 10px;
+  column-gap: 12px;
   row-gap: 4px;
   padding: 5px;
   border-radius: 6px;
   background: rgb(255 255 255 / 40%);
 }
 
-.nb-soon__row > .nb-soon__art { grid-row: 1 / span 2; width: 56px; height: 56px; margin: 0; border-radius: 5px; }
+.nb-soon__row > .nb-soon__art {
+  grid-row: 1 / span 2;
+  width: 56px;
+  height: 56px;
+  margin: 0;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 22%), 0 1px 3px rgb(0 0 0 / 25%);
+}
+
 .nb-soon__row > .nb-soon__name { align-self: end; }
-.nb-soon__row > .nb-time { align-self: start; justify-self: start; }
+.nb-soon__row > .nb-time { align-self: start; justify-self: start; padding: 2px 9px; font-size: 13px; }
 .nb-ev__band--thumb.nb-ev__band--template { align-items: center; justify-content: center; }
 .nb-ev__band--thumb .nb-ev__band-img { object-position: 50% 34%; }
 .nb-soon__row .nb-soon__icon { width: 40px; height: 40px; }
