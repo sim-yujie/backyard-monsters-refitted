@@ -92,3 +92,28 @@ describe("graphics entries in the browser error rows", () => {
     expect(new Set(inserts.map((params) => params[1])).size).toBe(2);
   });
 });
+
+/** Graphics fallbacks are recorded as info, not errors (owner, 17 Dec 2026): from later clients by kind, from older ones by their words. */
+describe("graphics fallbacks arrive as info", () => {
+  // [..., game_version, screen, userids, level, fingerprint, max]
+  const LEVEL = 11;
+  const SMOOTH = "Graphics: graphics lowered to keep the game smooth: yard weather";
+  const OFF = "GraphicsOffError: Graphics off: no WebGL context (No available renderer for the current environment)";
+
+  test("a later client's info and an older client's fallback are both kept as info; a real fault as an error", async () => {
+    const { em, inserts } = rows();
+    const body = ClientErrorsSchema.parse({
+      errors: [{ ...entry(SMOOTH), kind: "info" }, entry(OFF), entry(OLD_PHONE)],
+      gameVersion: "2.0.0-beta.11.10",
+    });
+    expect(body.errors[0]?.kind).toBe("info");
+    expect(await acceptClientErrors(em, body, { userid: 2503, username: "yardtester", ip: "203.0.113.7" })).toBe(3);
+    expect(inserts.map((params) => params[LEVEL])).toEqual(["info", "info", "error"]);
+    // Info keeps its words as sent: no "Unhandled rejection: " in front, as a rejection gets.
+    expect(inserts[0]?.[2]).toBe(SMOOTH);
+  });
+
+  test("an unknown kind is read as an error", () => {
+    expect(ClientErrorsSchema.parse({ errors: [{ ...entry("boom"), kind: "warning" }] }).errors[0]?.kind).toBe("error");
+  });
+});
