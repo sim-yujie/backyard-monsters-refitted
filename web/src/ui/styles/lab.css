@@ -48,3 +48,10 @@
     min-height: 100%;
   }
 }
+
+/* The Lab's next rank effect in the kit (batch 7): the green of a gain. */
+.win-lab .lab-row__effect,
+.win-lab .locker-detail__stats {
+  color: #b8f08a;
+  text-shadow: 0 1px 0 #000;
+}

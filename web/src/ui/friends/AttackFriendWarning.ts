@@ -23,7 +23,7 @@ export const confirmAttackOnFriend = (container: HTMLElement, name: string): Pro
     };
     const popup = new Popup({
       title: ATTACK_FRIEND_TEXT.title,
-      className: "takeover-dialog attack-friend-dialog",
+      className: "takeover-dialog attack-friend-dialog kit win-popup",
       onClose: () => answer(false),
     });
 

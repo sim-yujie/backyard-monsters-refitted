@@ -1849,3 +1849,418 @@
   border: 0;
   background: transparent;
 }
+
+/* ── The junkyard kit (window roll-out batch 7, owner 18 Dec 2026) ─────────
+ * The Champion Cage's window (`win-champion`: Cage, Abilities, the Stats |
+ * Story switch) and the Champion Chamber's (`win-chamber`, Freeze) wear the
+ * kit (kit.css): the patchwork, each part on a riveted tin plate, the
+ * switches the two-way tin switch, the champion's health the building
+ * cards' bar with its numbers on it, pictures in steel-rimmed slots, the
+ * day's food in a slot, Freeze / Thaw silver second buttons. The story's
+ * words are approved content: only their look changes, to a cream page. */
+
+/* The window's title already names the building: its heading inside goes
+   (still read by a screen reader). */
+:is(.win-champion, .win-chamber) .champion-tab__section > .housing-section__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Cage | Abilities (and Chamber's own): the kit's two-way tin switch. */
+:root[data-skin] :is(.win-champion, .win-chamber) .champion-tab__views {
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+:root[data-skin] :is(.win-champion, .win-chamber) .champion-tab__view {
+  min-height: 40px;
+  padding: 2px 18px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-seg) var(--kit-seg-slice) fill / var(--kit-seg-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] :is(.win-champion, .win-chamber) .champion-tab__view[aria-pressed="true"] {
+  border-image-source: var(--kit-seg-on);
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+/* The crystals held on the switch: the orange tin tag. */
+:is(.win-champion, .win-chamber) .champion-tab__view-count {
+  min-width: 22px;
+  padding: 0 6px;
+  border: 0 solid transparent;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 5px stretch;
+  color: var(--kit-ink-dark);
+  text-align: center;
+  text-shadow: none;
+}
+
+/* Every part of the cage on its own tin plate: the champion, its evolution,
+   the day's food, how it fights. */
+:root[data-skin] .win-champion .champion__header--hero,
+:root[data-skin] .win-champion .champion__part,
+:root[data-skin] .win-champion .champion-card,
+:root[data-skin] .win-champion .champion__thaw-instead,
+:root[data-skin] .win-champion .champion__part--special {
+  padding: 14px 16px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+}
+
+.win-champion .champion__body {
+  gap: var(--space-3);
+}
+
+/* The champion's name painted on; its level and nature plain under it. */
+.win-champion :is(.champion__name, .champion-card__name) {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+  letter-spacing: 0.02em;
+}
+
+.win-champion :is(.champion__level, .champion__nature, .champion__line, .champion__note, .champion-card__role, .champion-card__blurb) {
+  color: #e8dcc6;
+}
+
+.win-champion .champion__line strong {
+  color: var(--kit-ink);
+}
+
+/* Rename: the small riveted tag, as Details. */
+:root[data-skin] .panel.win-champion .champion__rename {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-tag) var(--kit-tag-slice) fill / var(--kit-tag-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+@media (pointer: coarse) {
+  :root[data-skin] .panel.win-champion .champion__rename {
+    min-height: 44px;
+  }
+}
+
+/* The champion's health: the building cards' bar (healthBar.ts), as wide as the words. */
+.win-champion .champion__health-bar {
+  max-width: 340px;
+}
+
+.win-champion .champion__line--health[hidden] {
+  display: none;
+}
+
+/* The big picture and the evolution's two in steel-rimmed slots. */
+:root[data-skin] .win-champion :is(.champion__header--hero > .champion__picture, .champion__stage) {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 10px stretch;
+  background: none;
+}
+
+:root[data-skin] .win-champion .champion__header--hero > .champion__picture {
+  padding: 6px;
+}
+
+/* An L6 on a picture: the orange tin tag. */
+:root[data-skin] :is(.win-champion, .win-chamber) .champion__stage-level {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 5px stretch;
+  background: none;
+  color: var(--kit-ink-dark);
+  text-shadow: none;
+}
+
+/* Stats | Story and Offensive | Defensive | Hybrid: the two-way tin switch. */
+:root[data-skin] .win-champion .champion__about-tabs {
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+:root[data-skin] .win-champion :is(.champion__about-tab, .champion__mode-tab) {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-seg) var(--kit-seg-slice) fill / var(--kit-seg-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .win-champion :is(.champion__about-tab, .champion__mode-tab)[aria-selected="true"] {
+  border-image-source: var(--kit-seg-on);
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+:root[data-skin] .win-champion .champion__about-tab {
+  min-height: 34px;
+  min-width: 76px;
+}
+
+/* The numbers: a dark tin strip each. */
+:root[data-skin] .win-champion .champion__header--hero .champion__stat {
+  padding: 2px 10px;
+  border: 0 solid transparent;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+}
+
+/* The story (approved words, restyle only): a cream page pinned on the plate. */
+:root[data-skin] .win-champion .champion__story {
+  max-width: 72ch;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 3px;
+  background: linear-gradient(#f4ead6, #e6d7b8);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 35%), inset 0 0 18px rgb(120 80 30 / 25%);
+  color: #2a1606;
+  font-size: var(--text-sm);
+  text-shadow: none;
+}
+
+/* Freeze / Thaw (and Juice): the silver second button with its picture. */
+:root[data-skin] :is(.win-champion, .win-chamber) .champion-act {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / 12px stretch;
+  background: none;
+  color: var(--kit-ink);
+}
+
+:root[data-skin] :is(.win-champion, .win-chamber) .champion-act:hover:not([aria-disabled="true"], :disabled) {
+  background: none;
+  filter: brightness(1.08);
+}
+
+:is(.win-champion, .win-chamber) .champion-act__word {
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:is(.win-champion, .win-chamber) .champion-act__short {
+  color: var(--kit-ink);
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 80%);
+}
+
+:root[data-skin] :is(.win-champion, .win-chamber) .champion-act--locked {
+  border-image-source: var(--kit-key);
+  filter: grayscale(1) brightness(0.85);
+}
+
+/* The evolution and hunger: the kit's bar well, the hunger clock a dark strip. */
+:root[data-skin] .win-champion .champion__bar {
+  height: 14px;
+  border: 2px solid #140d07;
+  border-radius: 999px;
+  background: rgb(8 6 4 / 70%);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 14%);
+}
+
+:root[data-skin] .win-champion .champion__bar .monsters-bar__fill {
+  border-radius: inherit;
+  background: linear-gradient(#ffd36a, #f0a020 55%, #b86a0c);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 35%);
+}
+
+:root[data-skin] .win-champion .champion__hunger {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  padding: 4px 14px;
+  background: none;
+  color: var(--kit-ink);
+}
+
+:root[data-skin] .win-champion :is(.champion__hunger--hungry, .champion__hunger--starving),
+:root[data-skin] .win-champion :is(.champion__hunger--hungry, .champion__hunger--starving) strong {
+  color: #ff9a7a;
+}
+
+/* The day's food: a monster's picture in a slot, short in red. */
+:root[data-skin] .win-champion .champion__recipe-row {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 10px stretch;
+  background: none;
+  color: var(--kit-ink);
+}
+
+/* How it fights: the instincts and habits each on a dark tin strip. */
+:root[data-skin] .win-champion .champion__mode {
+  margin-top: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+:root[data-skin] .win-champion .champion__trait {
+  padding: 4px 12px 4px 8px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  color: var(--kit-ink);
+}
+
+:root[data-skin] .win-champion .champion__trait--unproven {
+  opacity: 0.8;
+}
+
+:root[data-skin] .win-champion .champion__trait-icon {
+  border: 0;
+  background: none;
+}
+
+.win-champion .champion__trait-tag {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+  letter-spacing: 0.04em;
+}
+
+:root[data-skin] .win-champion .champion__trait-always {
+  border: 0 solid transparent;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 5px stretch;
+  color: var(--kit-ink-dark);
+}
+
+/* Forget: the small red plate, as Recycle. */
+:root[data-skin] .panel.win-champion .champion__forget {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-red) var(--kit-red-slice) fill / 10px stretch;
+  background: none;
+  color: #fff4dc;
+  font-family: var(--font-display);
+  text-shadow: 0 2px 0 #4a0800, 1.5px 0 0 #4a0800, -1.5px 0 0 #4a0800, 0 -1.5px 0 #4a0800;
+}
+
+@media (pointer: coarse) {
+  :root[data-skin] .panel.win-champion .champion__forget {
+    min-height: 44px;
+  }
+}
+
+/* ── The Chamber: each champion a card in a steel-rimmed slot ─────────── */
+
+.win-chamber .chamber__head {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .win-chamber .chamber-card {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+  background: none;
+  box-shadow: none;
+}
+
+:root[data-skin] .win-chamber .chamber-card__frame {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 9px stretch;
+  background-color: transparent;
+}
+
+:root[data-skin] .win-chamber .chamber-card--caged .chamber-card__frame {
+  border-image-source: var(--kit-slot-on);
+}
+
+.win-chamber .chamber-card__name {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-chamber .chamber-card .champion__stat {
+  color: var(--kit-ink);
+}
+
+/* Freeze / Thaw: the silver second button; a Thaw that must wait, greyed. */
+:root[data-skin] .win-chamber .chamber-card__act {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / 12px stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .win-chamber .chamber-card__act--locked {
+  border-image-source: var(--kit-key);
+  color: #a39b90;
+  filter: grayscale(1) brightness(0.8);
+}
+
+:root[data-skin] .win-chamber .chamber__arrow {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+}
+
+/* The evolution: its words ON its bar ("Feeds 1 / 3 to level 2", "Fully
+   evolved · food bonus 0 / 3"; window layout: a bar with its numbers on it),
+   the hunger clock under it. */
+.win-champion .champion__track-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+
+.win-champion .champion__track-bar > :is(.champion__line, .champion__bar--growth) {
+  grid-area: 1 / 1;
+}
+
+:root[data-skin] .win-champion .champion__bar--growth {
+  height: 26px;
+}
+
+.win-champion .champion__track-bar > .champion__line {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  padding: 0 12px;
+  color: #fffaf0;
+  font-family: var(--font-display);
+  font-size: 13px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow:
+    0 2px 0 #2a1606, 1.5px 0 0 #2a1606, -1.5px 0 0 #2a1606, 0 -1.5px 0 #2a1606,
+    1px 1px 0 #2a1606, -1px 1px 0 #2a1606, 1px -1px 0 #2a1606, -1px -1px 0 #2a1606;
+}
+
+.win-champion .champion__track-bar > .champion__line strong {
+  color: inherit;
+}
