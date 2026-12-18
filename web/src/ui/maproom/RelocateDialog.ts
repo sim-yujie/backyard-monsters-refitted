@@ -60,7 +60,7 @@ export class RelocateDialog {
 
   constructor(options: RelocateDialogOptions) {
     this.options = options;
-    this.popup = new Popup({ title: RELOCATE_TEXT.title, className: "takeover-dialog relocate-dialog" });
+    this.popup = new Popup({ title: RELOCATE_TEXT.title, className: "takeover-dialog relocate-dialog kit win-maproom" });
 
     const lead = text("p", "takeover-dialog__lead", RELOCATE_TEXT.lead);
     const warning = text("p", "relocate-dialog__warning", RELOCATE_TEXT.warning);

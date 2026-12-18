@@ -99,7 +99,7 @@ export class TakeoverDialog {
 
     this.popup = new Popup({
       title: kind === "camp" ? TAKEOVER_TEXT.campTitle : outpostTitle(name),
-      className: "takeover-dialog",
+      className: "takeover-dialog kit win-maproom",
       onClose: () => this.stopClock(),
     });
 

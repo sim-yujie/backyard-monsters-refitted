@@ -229,7 +229,9 @@ export class YardCard {
 
     this.popup = new Popup({
       title: YARD_CARD_TEXT.titleOutpost,
-      className: "yard-card",
+      // `kit win-maproom`: the junkyard kit (kit.css, yard-card.css; owner
+      // 18 Dec 2026), and the map's root class for a background variant.
+      className: "yard-card kit win-maproom",
       onClose: () => {
         this.unsubscribe();
         this.stopScrollHint();

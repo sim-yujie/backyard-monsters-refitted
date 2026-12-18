@@ -57,11 +57,12 @@ describe("RequestsTab", () => {
     expect(store.snapshot.requestsIn).toBe(2);
   });
 
-  it("says so when nothing waits either way", async () => {
+  it("says so when nothing waits for an answer, and has no Sent heading with nothing sent", async () => {
     const { tab } = setup({ requests: { incoming: [], outgoing: [] } });
     await tab.show();
     expect(tab.element.textContent).toContain(REQUESTS_TEXT.noIncoming);
-    expect(tab.element.textContent).toContain(REQUESTS_TEXT.noOutgoing);
+    expect(tab.element.textContent).not.toContain(REQUESTS_TEXT.outgoing);
+    expect(tab.element.textContent).not.toContain(REQUESTS_TEXT.noOutgoing);
   });
 
   it("accepts: the row goes, the friend joins the list, the count drops", async () => {

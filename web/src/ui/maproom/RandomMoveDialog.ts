@@ -47,7 +47,7 @@ export class RandomMoveDialog {
 
   constructor(options: RandomMoveDialogOptions) {
     this.options = options;
-    this.popup = new Popup({ title: RANDOM_MOVE_TEXT.title, className: "takeover-dialog random-move-dialog" });
+    this.popup = new Popup({ title: RANDOM_MOVE_TEXT.title, className: "takeover-dialog random-move-dialog kit win-maproom" });
 
     const lead = text("p", "takeover-dialog__lead", RANDOM_MOVE_TEXT.lead);
 
