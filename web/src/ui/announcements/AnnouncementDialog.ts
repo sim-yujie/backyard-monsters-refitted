@@ -72,7 +72,8 @@ export const openAnnouncement = (options: AnnouncementDialogOptions): Popup => {
   const imageUrl = options.imageUrl ?? announcementImageUrl;
   const popup = new Popup({
     title: announcement.title,
-    className: POPUP_CLASS,
+    // `kit win-announce`: the junkyard kit (kit.css, kit-popups.css; window roll-out batch 8).
+    className: `${POPUP_CLASS} kit win-announce`,
     closeOnBackdrop: false,
     ...(options.onClose && { onClose: options.onClose }),
   });
@@ -128,7 +129,7 @@ export interface NewsOptions {
   readonly onSeen?: (ids: number[]) => void;
 }
 
-const NEWS_CLASS = "announcement-popup announcement-news";
+const NEWS_CLASS = "announcement-popup announcement-news kit win-announce";
 
 /** The Account menu's "News": every current announcement, newest first. */
 export const openNews = (options: NewsOptions): Popup => {
