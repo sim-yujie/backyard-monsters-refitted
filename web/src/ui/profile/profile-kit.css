@@ -101,3 +101,13 @@
 .own-profile-crop.kit {
   color: var(--kit-ink);
 }
+
+/* The cropper's frame: a dark steel rim like the portrait's slot. */
+.win-profile .photo-crop__frame {
+  border: 0;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 3px #0d0a07,
+    0 0 0 6px #6f7b86,
+    0 0 0 8px #0d0a07;
+}
