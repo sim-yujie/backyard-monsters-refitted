@@ -293,6 +293,20 @@
   min-width: 44px;
   min-height: 44px;
   flex-shrink: 0;
+  /* Alone in the foot once its line went behind the Habits "?": keep it right. */
+  margin-inline-start: auto;
+}
+
+/* "HABITS ?": the tag with its small-print key beside it. */
+.champion__trait-tag--key {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.champion__trait-tag--key .info-key {
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .champion__forget--armed {

@@ -94,14 +94,28 @@ describe("the pictures", () => {
     }
   });
 
-  it("Classic draws Flash's build buttons, uncropped", () => {
-    setClassicLook(true);
+  it("Classic draws the same pictures as Modern: no Classic variant (owner, 18 Dec 2026)", () => {
+    const tileIn = (classic: boolean): HTMLElement => {
+      setClassicLook(classic);
+      const line = digestLine(
+        jobsAlert(1, NOW, [repair(1, 15), { kind: "hatch", id: "C12", t: null, at: NOW, detail: { count: 5 } }]),
+        "main",
+        () => undefined,
+        () => undefined,
+      )!;
+      return line;
+    };
     try {
-      const line = digestLine(jobsAlert(1, NOW, [repair(1, 15)]), "main", () => undefined, () => undefined)!;
-      const tile = line.querySelector<HTMLElement>(".nb-pic")!;
-      expect(tile.tagName).toBe("BUTTON");
-      expect(tile.classList.contains("nb-pic--flash")).toBe(true);
-      expect(tile.classList.contains("nb-pic--crop")).toBe(false);
+      const modern = tileIn(false);
+      const classic = tileIn(true);
+      const building = classic.querySelector<HTMLElement>(".nb-pic")!;
+      expect(building.tagName).toBe("BUTTON");
+      expect(building.classList.contains("nb-pic--flash")).toBe(false);
+      expect(building.classList.contains("nb-pic--crop")).toBe(true);
+      const sources = (line: HTMLElement): string[] => [...line.querySelectorAll("img")].map((img) => img.getAttribute("src") ?? "");
+      expect(sources(classic)).toHaveLength(2);
+      expect(sources(classic)).toEqual(sources(modern));
+      expect(classic.innerHTML).toBe(modern.innerHTML);
     } finally {
       setClassicLook(false);
     }
