@@ -3,9 +3,9 @@ import { maintenanceRefusal } from "@/api/maintenance";
 import { banRefusal } from "@/api/moderation";
 import { setSignInNotice } from "@/app/signInNotice";
 import { setMaintenanceBlock } from "../maintenanceBlock";
-import { Panel } from "@/ui/Panel";
 import type { Scene, SceneContext } from "../SceneManager";
 import { SceneName } from "../sceneName";
+import { bootWindow, type BootWindow } from "./bootWindow";
 import { resetTokenFromLocation } from "./passwordReset";
 import { openWatchYard, takeWatchYardParam } from "@/game/watchYard";
 
@@ -21,20 +21,12 @@ import { openWatchYard, takeWatchYardParam } from "@/game/watchYard";
  * parses may already have been superseded.
  */
 export class BootScene implements Scene {
-  private panel: Panel | null = null;
+  private window: BootWindow | null = null;
 
   async enter(context: SceneContext): Promise<void> {
-    const status = document.createElement("div");
-    status.className = "boot-status";
-    status.textContent = "Starting…";
-
-    const wrapper = document.createElement("div");
-    wrapper.className = "scene-centre";
-
-    this.panel = new Panel({ title: "Backyard Monsters", closable: false, className: "boot-panel" });
-    this.panel.setContent(status);
-    wrapper.append(this.panel.element);
-    context.overlay.content.append(wrapper);
+    const window_ = bootWindow({ title: "Backyard Monsters", words: "Starting…", family: "win-boot" });
+    this.window = window_;
+    context.overlay.content.append(window_.wrapper);
 
     // The dashboard's Live yard (`/?watchYard=<id>`, owner only), taken off
     // the address at once so it opens only this once: a reload or a restored
@@ -53,7 +45,7 @@ export class BootScene implements Scene {
       return;
     }
 
-    status.textContent = "Resuming your session…";
+    window_.working("Welcome back…");
 
     try {
       await loginWithToken(stored.token, stored.sessionType);
@@ -81,7 +73,7 @@ export class BootScene implements Scene {
   }
 
   exit(): void {
-    this.panel?.close();
-    this.panel = null;
+    this.window?.panel.close();
+    this.window = null;
   }
 }
