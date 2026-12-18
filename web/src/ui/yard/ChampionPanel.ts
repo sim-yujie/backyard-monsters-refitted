@@ -269,7 +269,7 @@ export class ChampionPanel {
   private raiseCards(choices: readonly RaiseChoice[], frozen: readonly ChampionEntry[]): HTMLElement[] {
     if (choices.length === 0 && frozen.length > 0) return [this.thawInstead(frozen)];
     const intro = note(
-      "Raise a champion to guard your yard and join your attacks. Raising is free. One champion lives in the cage at a time.",
+      "Guards your yard and joins your attacks. Free to raise. One in the cage at a time.",
     );
     intro.classList.add("champion__note--raise-intro");
     const list = document.createElement("ul");
@@ -500,7 +500,8 @@ export class ChampionPanel {
     words.append(health);
 
     // The next level's picture on the feeds bar says what the arrows mean: the words for screen readers only.
-    const about = this.about(view, true);
+    // At the top level there is no next picture, so "Arrows show food bonus N / 3" stays in sight.
+    const about = this.about(view, !view.top);
     header.append(cagePicture(view.entry, view.level), words, about, ...this.acts(view));
     return header;
   }
@@ -709,7 +710,7 @@ export class ChampionPanel {
       this.evolve.setPrice(view.evolveShiny);
       this.evolve.setBlocked(this.store.credits < view.evolveShiny ? "Not enough Shiny." : null);
       if (view.hunger === "fed") {
-        this.evolve.element.title = "Evolve now buys every feed left at this level at double the Shiny price.";
+        this.evolve.element.title = "Buys every feed left at this level, at double the Shiny price.";
       } else {
         this.evolve.element.removeAttribute("title");
       }
@@ -720,7 +721,7 @@ export class ChampionPanel {
     // What is short is the recipe's amber "you have" already; the sentence is the Feed button's hover.
     if (gate && view.hunger !== "fed") parts.push(unseen(gateLine(gate)));
     if (view.top && view.feedShiny !== null && view.hunger === "fed") {
-      parts.push(note("Not hungry yet: a food bonus bought now costs double."));
+      parts.push(note("Not hungry yet: Shiny feed costs x2."));
     }
     block.append(...parts);
     return block;
@@ -850,7 +851,7 @@ export class ChampionPanel {
       short: problem ? FREEZE_SHORT[problem] : "Keeps its level",
       sentence:
         freezeGate(this.store.save, view) ??
-        "Freeze in the Chamber: frozen champions keep their level and do not get hungry. Thaw it from the Champion Chamber.",
+        "Frozen champions keep their level and do not get hungry. Thaw from the Champion Chamber.",
       locked: problem !== null,
       missing: problem === "noChamber",
       hint,
@@ -981,17 +982,33 @@ export const statsBlock = (view: ChampionView): HTMLElement => {
       ? ["Storage", "buff", (value) => `+${value}%`, null, " in attacks"]
       : ["Buff", "buff", (value) => `${value}%`, null],
   ];
+  // At the top level the arrows show the next food-bonus rank instead of the
+  // next level (window roll-out trim, 18 Dec 2026: no long sentence under the chips).
+  const gain = view.nextBonus;
+  const target: ChampionStats | null =
+    view.nextStats ??
+    (gain
+      ? {
+          damage: view.stats.damage + gain.damage,
+          health: view.stats.health + gain.health,
+          speed: Math.round((view.stats.speed + gain.speed) * 10) / 10,
+          range: view.stats.range + gain.range,
+          buff: view.stats.buff + gain.buff,
+        }
+      : null);
+  let arrows = 0;
   for (const [label, key, spell, icon, suffix = ""] of rows) {
     const now = view.stats[key];
     if (key === "buff" && now <= 0) continue;
     const item = document.createElement("li");
     item.className = "champion__stat";
     item.dataset["stat"] = key;
-    const next = view.nextStats?.[key];
+    const next = target?.[key];
     const grows = next !== undefined && next !== now;
     item.title = `${label} ${spell(now)}${grows ? ` → ${spell(next)}` : ""}${suffix}`;
     item.append(icon ? gameIcon(icon, { size: 16, label, tooltip: false }) : `${label} `, strong(spell(now)));
     if (grows) {
+      arrows++;
       const after = document.createElement("span");
       after.className = "champion__stat-next";
       after.textContent = ` → ${spell(next)}`;
@@ -1001,23 +1018,11 @@ export const statsBlock = (view: ChampionView): HTMLElement => {
     list.append(item);
   }
   wrap.append(list);
-  if (view.nextBonus) {
-    const gain = view.nextBonus;
-    const parts = [
-      gain.damage > 0 ? `+${formatAmount(gain.damage)} damage` : "",
-      gain.health > 0 ? `+${formatAmount(gain.health)} health` : "",
-      gain.speed > 0 ? `+${gain.speed} speed` : "",
-      gain.range > 0 ? `+${formatAmount(gain.range)} range` : "",
-      gain.buff > 0 ? `+${gain.buff}% buff` : "",
-    ].filter(Boolean);
-    if (parts.length > 0) {
-      wrap.append(note(`Next food-bonus rank (${view.foodBonus + 1} of 3): ${parts.join(", ")}.`));
-    }
-  }
-  if (view.nextStats) {
-    const arrows = note(`Arrows show level ${view.level + 1}.`);
-    arrows.classList.add("champion__note--arrows");
-    wrap.append(arrows);
+  if (arrows > 0) {
+    const what = view.nextStats ? `level ${view.level + 1}` : `food bonus ${view.foodBonus + 1} / 3`;
+    const line = note(`Arrows show ${what}.`);
+    line.classList.add("champion__note--arrows");
+    wrap.append(line);
   }
   return wrap;
 };
@@ -1112,13 +1117,13 @@ export const hungerText = (view: ChampionView, now: number): { title: string; de
       return {
         title: "Hungry!",
         detail: loses
-          ? `Feed it within ${formatCountdown(view.starvesAt - now)} ${loses}.`
-          : `Feed it to keep it growing (${formatCountdown(view.starvesAt - now)} before it starves).`,
+          ? `Feed within ${formatCountdown(view.starvesAt - now)} ${loses}.`
+          : `Starves in ${formatCountdown(view.starvesAt - now)}.`,
       };
     case "starving":
       return {
         title: "Starving!",
-        detail: loses ? `It went too long without food and ${loses.replace("or it ", "")}.` : "Feed it soon.",
+        detail: loses ? `It ${loses.replace("or it ", "")}.` : "Feed it soon.",
       };
   }
 };
@@ -1128,7 +1133,7 @@ export const feedGate = (view: ChampionView): string | null => {
   if (view.hunger === "fed") return "Not hungry yet. Champions eat once a day.";
   const short = view.recipe.find((row) => row.have < row.need);
   if (short) {
-    return `Not enough ${short.name}: you have ${formatAmount(short.have)} of ${formatAmount(short.need)}. Hatch more, or feed with Shiny.`;
+    return `Not enough ${short.name} (${formatAmount(short.have)} of ${formatAmount(short.need)}). Hatch more or use Shiny.`;
   }
   return null;
 };

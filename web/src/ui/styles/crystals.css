@@ -1025,3 +1025,8 @@
 :root[data-skin] .win-popup.crystal-dialog .crystal-dialog__actions .btn {
   min-height: 44px;
 }
+
+/* The how-to line's "?" (window trim, 18 Dec 2026): beside the count, the total pushed right. */
+.crystal-abilities__key {
+  margin-inline-end: auto;
+}

@@ -244,8 +244,8 @@ export class BunkerPanel {
     }
     this.fillNote.textContent =
       this.source === "housing"
-        ? "Moving a monster costs half its hatch cost in putty. Monsters in a bunker never go back to housing."
-        : "Bought monsters go straight into the bunker. Only monsters you have unlocked can be bought.";
+        ? "Costs half the hatch cost in putty. No way back to housing."
+        : "Straight into the bunker. Unlocked monsters only.";
 
     this.rows = fillRows(save, this.source);
     const free = state.capacity - state.used;
