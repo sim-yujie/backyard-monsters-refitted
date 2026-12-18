@@ -8,11 +8,13 @@ import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
 import { MAX_CHECKPOINT_TICK } from "../base/attackCheckpoint.js";
 import { sessionWindowSeconds } from "../base/attackSession.js";
-import { isReplayWorkerLoadError, replayAbandonedInWorker } from "../base/combat/replayRunner.js";
+import { isReplayDeferred, isReplayWorkerLoadError, replayAbandonedInWorker } from "../base/combat/replayRunner.js";
+import { noteReplayTimeout, replayBackedOff } from "../base/replayTimeoutMark.js";
 import {
   acquireInfernoPlayerFinalLock,
   countInfernoPlayerCloseFailure,
   endInfernoPlayerSession,
+  infernoPlayerRetryKey,
   listInfernoPlayerAttacks,
   readInfernoPlayerCheckpoint,
   readInfernoPlayerCloseFailures,
@@ -64,6 +66,11 @@ import { NO_LOOT, playerLoot, playerReplayInput, spendsWholeArmy, writePlayerLan
  * {@link INFERNO_CLOSE_ATTEMPTS} times is given up (the attack lands with no
  * battle, its army spent), and an attack that cannot land even so is released
  * after as many more: never retried for the session's 7 days.
+ * A replay worker that failed to load is not counted. Nor, for its first
+ * hour, is a replay that ran past its deadline (a replay pile-up, 17 Dec
+ * 2026): yard loads and the sweep leave the attack for 2, 4, 8, 16 minutes,
+ * then every 30, while attack starts and a late save still try at once
+ * (`replayTimeoutMark.ts`, as the rowless finaliser does).
  */
 
 export type InfernoCloseOutcome = "landed" | "released" | "none" | "busy" | "stale";
@@ -82,6 +89,31 @@ const release = async (basesaveid: number, attack: InfernoPlayerSession, trigger
   const facts = { event, basesaveid, attackerid: attack.session.attackerid, trigger };
   if (event === "inferno-attack-released") logger.info("Released an Inferno player attack left with nothing fought", facts);
   else logger.error("Gave up closing an Inferno player attack; released it", facts);
+};
+
+/**
+ * Notes a close whose replay ran past its deadline: loads and the sweep wait
+ * (`replayTimeoutMark.ts`). Returns whether the miss counts as a failed close
+ * (the grace is over). A mark that cannot be written counts nothing.
+ */
+const noteTimeout = async (basesaveid: number, attack: InfernoPlayerSession, trigger: string): Promise<boolean> => {
+  try {
+    const { mark, delay, counted } = await noteReplayTimeout(infernoPlayerRetryKey(basesaveid), attack.session.attackid);
+    logger.warn("An Inferno player attack's replay ran past its deadline; loads leave it for {delay} s", {
+      event: "attack-landing-backoff",
+      kind: "inferno-player",
+      basesaveid,
+      attackerid: attack.session.attackerid,
+      trigger,
+      timeouts: mark.timeouts,
+      delay,
+      counted,
+    });
+    return counted;
+  } catch (markErr) {
+    logger.warn(`The retry mark of the Inferno player attack on ${basesaveid} was not written: ${markErr}`);
+    return false;
+  }
 };
 
 const closeLocked = async (basesaveid: number, trigger: string): Promise<InfernoCloseOutcome> => {
@@ -150,7 +182,13 @@ const closeLocked = async (basesaveid: number, trigger: string): Promise<Inferno
   } catch (err) {
     // A replay worker that never loaded fought no battle: not counted, the
     // attack waits for the next pass (`ReplayWorkerLoadError`, 22 Nov 2026).
-    if (!isReplayWorkerLoadError(err)) await countInfernoPlayerCloseFailure(basesaveid);
+    // A replay past its deadline waits too, for its first hour (see above).
+    const counted = isReplayWorkerLoadError(err)
+      ? false
+      : isReplayDeferred(err)
+        ? await noteTimeout(basesaveid, attack, trigger)
+        : true;
+    if (counted) await countInfernoPlayerCloseFailure(basesaveid);
     throw err;
   }
 
@@ -178,14 +216,24 @@ export const closeInfernoPlayerAttack = (basesaveid: number, trigger: string): P
     }
   });
 
-/** Closes every open attack `choose` picks, carrying on past a failure. */
+/**
+ * Closes every open attack `choose` picks, carrying on past a failure.
+ *
+ * @param mayWait - Whether an attack whose replay just ran past its deadline
+ *   may be left for later (`replayTimeoutMark.ts`): true for a yard load and
+ *   the sweep; false before an attack starts, which must spend the last
+ *   attack's army before the new one counts it.
+ */
 const closeWhere = async (
   choose: (basesaveid: number, attack: InfernoPlayerSession) => boolean,
-  trigger: string
+  trigger: string,
+  mayWait: boolean
 ): Promise<number> => {
   let closed = 0;
+  const now = getCurrentDateTime();
   for (const { basesaveid, attack } of await listInfernoPlayerAttacks()) {
     if (!choose(basesaveid, attack)) continue;
+    if (mayWait && (await replayBackedOff(infernoPlayerRetryKey(basesaveid), attack.session.attackid, now))) continue;
     try {
       const outcome = await closeInfernoPlayerAttack(basesaveid, trigger);
       if (outcome === "landed" || outcome === "released") closed++;
@@ -202,10 +250,13 @@ const closeWhere = async (
  *
  * @param userid - The player.
  * @param trigger - What asked, for the log line.
+ * @param startingAttack - An attack is about to start: an attack whose
+ *   replay just ran past its deadline is tried again now rather than left to
+ *   wait. False for a yard load.
  */
-export const closeInfernoPlayerAttacksOf = async (userid: number, trigger: string): Promise<number> => {
+export const closeInfernoPlayerAttacksOf = async (userid: number, trigger: string, startingAttack = true): Promise<number> => {
   try {
-    return await closeWhere((_, attack) => attack.session.attackerid === userid, trigger);
+    return await closeWhere((_, attack) => attack.session.attackerid === userid, trigger, !startingAttack);
   } catch (err) {
     logger.error(`Closing the Inferno player attacks of ${userid} failed: ${err}`);
     return 0;
@@ -231,7 +282,8 @@ export const closeBeforeInfernoLoad = async (userid: number): Promise<void> => {
     await closeWhere(
       (_, attack) =>
         attack.session.attackerid === userid || (ownYard !== null && attack.baseid === ownYard && expired(attack, now)),
-      "inferno-load"
+      "inferno-load",
+      true
     );
   } catch (err) {
     logger.error(`Closing Inferno player attacks before ${userid}'s Inferno load failed: ${err}`);
@@ -265,7 +317,7 @@ export const closeExpiredInfernoPlayerAttackOn = async (
 /** Every Inferno player attack whose window has closed without a save. */
 export const closeExpiredInfernoPlayerAttacks = (): Promise<number> => {
   const now = getCurrentDateTime();
-  return closeWhere((_, attack) => expired(attack, now), "expired");
+  return closeWhere((_, attack) => expired(attack, now), "expired", true);
 };
 
 /** How often the sweep looks for expired attacks: the surface finaliser's minute. */
