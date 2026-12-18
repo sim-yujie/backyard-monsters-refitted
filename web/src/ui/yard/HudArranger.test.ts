@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TUT_FOLD_ATTRIBUTE } from "@/game/guide/targets";
 import { BUBBLE_ITEMS } from "./BubbleMenu";
-import { HUD_NEW_BUBBLES, HUD_SLOTS, HudArranger, PHONE_SIDE } from "./HudArranger";
+import { CHIP_MEASURING_CLASS, HUD_NEW_BUBBLES, HUD_SLOTS, HudArranger, PHONE_SIDE } from "./HudArranger";
 import { YardDock } from "./YardDock";
 
 /**
@@ -166,6 +166,32 @@ describe("HudArranger", () => {
     expect(root.getPropertyValue("--hn-purse-right")).toBe("");
     expect(root.getPropertyValue("--hn-chip-width")).toBe("68px");
     document.documentElement.style.removeProperty("--hn-box-pad");
+  });
+
+  it("measures the chip at its own width, not stretched to a narrower row (the Inferno, 18 Dec 2026)", () => {
+    vi.stubGlobal("matchMedia", () => media(false).list);
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+    );
+    const { layer, hud, dock } = scene();
+    const chip = el("button", "account-menu__button");
+    hud.append(chip, el("div", "hud__bar"));
+    // Stretched to the row (hud-new.css) the chip reads 88 px; on its own, 210.
+    chip.getBoundingClientRect = () => new DOMRect(0, 0, hud.classList.contains(CHIP_MEASURING_CLASS) ? 210 : 88, 70);
+    arranger = new HudArranger({ layer, hud, dock: dock.element });
+    expect(document.documentElement.style.getPropertyValue("--hn-chip-width")).toBe("210px");
+    expect(hud.classList.contains(CHIP_MEASURING_CLASS)).toBe(false);
+  });
+
+  it("never stretches the chip narrower than its own width", () => {
+    const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../styles/hud-new.css"), "utf8");
+    expect(css).toContain("width: max(calc(var(--hn-row-width) + var(--hn-box-pad)), var(--hn-chip-width));");
+    expect(css).toMatch(/:not\(\.hud--nameless, \.hud-new--measuring\) \.account-menu__button--pill \{/);
   });
 
   it("takes its boxes away again", () => {
