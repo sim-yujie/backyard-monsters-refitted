@@ -13,6 +13,7 @@ import { shortAmount } from "@/game/events/eventsModel";
 import { isMonsterMadness, takeoverScores, takeoverScoreText, type TakeoverScore } from "@/game/events/takeoverScores";
 import { formatAmount } from "@/ui/format";
 import { Popup } from "@/ui/Popup";
+import "@/ui/styles/kit-notices.css";
 import { RESOURCE_KEYS, resourceAmount, resourceIcon, type ResourceKey } from "@/ui/resourceIcon";
 import { GROUND_BONUS_TITLE, groundBonusIcons } from "./groundBonus";
 import { artUrl } from "@/artUrl";
@@ -324,7 +325,8 @@ export const showTakenOver = (
   name: string,
   scores: readonly TakeoverScore[] = takeoverScores.take(),
 ): Popup => {
-  const popup = new Popup({ title: TAKEOVER_TEXT.firstOpenTitle, className: "takeover-first-open" });
+  // `kit win-popup`: the junkyard kit (kit.css, kit-notices.css; window roll-out batch 10).
+  const popup = new Popup({ title: TAKEOVER_TEXT.firstOpenTitle, className: "takeover-first-open kit win-popup" });
 
   const art = document.createElement("img");
   art.className = "takeover-first-open__art";
@@ -335,10 +337,14 @@ export const showTakenOver = (
   line.className = "takeover-first-open__text";
   line.textContent = firstOpenText(kind, name);
 
-  const ok = button("OK", "btn btn--primary");
+  const ok = button("OK", "btn btn--primary takeover-first-open__ok");
   ok.addEventListener("click", () => popup.close());
+  // OK on the wooden board at the foot, as the other kit pop-ups.
+  const foot = document.createElement("div");
+  foot.className = "takeover-first-open__foot";
+  foot.append(ok);
 
-  popup.setContent(art, line, ...scores.map(scoreRow), ok);
+  popup.setContent(art, line, ...scores.map(scoreRow), foot);
   return popup.mount(container);
 };
 

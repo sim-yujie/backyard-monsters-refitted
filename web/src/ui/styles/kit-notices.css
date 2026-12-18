@@ -1,0 +1,372 @@
+/*
+ * The junkyard kit (kit.css) on the pop-ups and cards that were still in the
+ * old look: "Veni, Vidi, Vici!" after a takeover, Moloch's Pit (the map and
+ * the sealed pit's note), a warning or chat pause from the game team, the
+ * maintenance countdown under the resource bar (card and pill), Frostmaw's
+ * "Stay indoors!" and the own yard's under-attack lock. Window roll-out
+ * batch 10 (owner, 18 Dec 2026: every window in beta 12; notes/decisions/
+ * window-layout.md).
+ *
+ * Added only: no rule of kit.css, skin.css, kit-dialogs.css or kit-modes.css
+ * is changed. Every rule is scoped to an element that carries `kit` and its
+ * own root class, so nothing else moves. The pop-ups are `win-popup`
+ * (background a, the small pop-ups) or `win-inferno` (kit-modes.css); the
+ * three cards that are not Panels paint the patchwork themselves, as
+ * kit-dialogs.css does for the full Maintenance card.
+ */
+
+/* ── Shared: OK alone on the wooden board at a pop-up's foot ───────────── */
+
+:root[data-skin] :is(.takeover-first-open.kit .takeover-first-open__foot, .team-notice-popup.kit .team-notice__foot) {
+  --kit-rack-width: 18px;
+
+  display: flex;
+  justify-content: flex-end;
+  align-self: stretch;
+  padding: 10px 14px;
+  border: 0 solid transparent;
+  border-image: var(--kit-rack) var(--kit-rack-slice) fill / var(--kit-rack-width) stretch;
+}
+
+:root[data-skin] .panel.kit:is(.takeover-first-open, .team-notice-popup, .pit-note) :is(.takeover-first-open__ok, .team-notice__done, .inferno-popup__actions .btn) {
+  min-width: 120px;
+  min-height: 44px;
+  justify-content: center;
+}
+
+/* ── "Veni, Vidi, Vici!" ─────────────────────────────────────────────────── */
+
+.takeover-first-open.kit .panel__body {
+  justify-items: stretch;
+  width: min(360px, 84vw);
+}
+
+/* The outpost on a tin plate, the words under it on the patchwork. */
+:root[data-skin] .takeover-first-open.kit .takeover-first-open__art {
+  justify-self: center;
+  width: 132px;
+  padding: 14px 22px;
+  border-style: solid;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  box-sizing: content-box;
+}
+
+.takeover-first-open.kit .takeover-first-open__text {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  line-height: 1.3;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* Monster Madness's points on a plate of their own. */
+:root[data-skin] .takeover-first-open.kit .takeover-first-open__score {
+  padding: 8px 14px;
+  border-style: solid;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+}
+
+.takeover-first-open.kit .takeover-first-open__score-points {
+  font-family: var(--font-display);
+  color: #9cf06a;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* ── A warning or chat pause from the game team ─────────────────────────── */
+
+/* GM on the kit's orange badge. */
+:root[data-skin] .team-notice-popup.kit .team-notice__badge {
+  padding: 4px 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 10px stretch;
+  background: none;
+  color: var(--kit-ink-dark);
+  font-family: var(--font-display);
+  text-shadow: none;
+}
+
+.team-notice-popup.kit .team-notice__text {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* Until when: the clock and the time on a dark plate. */
+:root[data-skin] .team-notice-popup.kit .team-notice__until {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-style: solid;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+  color: #ffd27a;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.team-notice-popup.kit .team-notice__until-icon {
+  flex: none;
+}
+
+/* ── Moloch's Pit: the map and the sealed pit's note ─────────────────────── */
+
+/* The progress line and Gobbard's cue lie on the patchwork. */
+.pit-window.kit .pit-window__count {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* Floor 10's prize, a tap away: the kit's dark rounded pill. */
+:root[data-skin] .pit-window.kit .pit-window__cue {
+  min-height: 2.25rem;
+  padding: 0.15rem 16px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / 10px 18px stretch;
+  background: none;
+  color: #ffd27a;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* A floor's card over the map's foot: a tin plate, not a brown slab. */
+:root[data-skin] .pit-window.kit .pit-card {
+  margin: 0 6px 6px;
+  padding: 14px 18px;
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 -4px 10px rgb(0 0 0 / 60%));
+}
+
+.pit-window.kit .pit-card :is(.pit-card__name, .pit-card__line, .pit-card__label, .pit-card__amount) {
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The state word on the kit's badge (orange: next) or tag (silver). */
+:root[data-skin] .pit-window.kit .pit-card__state {
+  padding: 3px 10px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-tag) var(--kit-tag-slice) fill / 8px stretch;
+  background: none;
+  color: var(--kit-ink-dark);
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+
+:root[data-skin] .pit-window.kit .pit-card__state--next {
+  border-image-source: var(--kit-badge);
+  border-image-slice: var(--kit-badge-slice) fill;
+}
+
+/* Put away: the kit's dark key. */
+:root[data-skin] .pit-window.kit .pit-card__close {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.pit-note.kit .pit-note__line {
+  margin: 0;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  line-height: 1.35;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* ── The cards that are not Panels: patchwork inside the card's frame ───── */
+
+/* As the full Maintenance card (kit-dialogs.css): the frame keeps its rim,
+   its slate middle is the patchwork. */
+:root[data-skin] :is(.maint-banner__card, .weather-lock__card, .yard-attack-lock__banner).kit {
+  --skin-frame: var(--kit-frame);
+
+  background: #333e4a var(--kit-bg) 30% 78% / 135% auto no-repeat padding-box;
+  box-shadow: inset 0 0 16px 2px rgb(0 0 0 / 55%);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 85%), 0 0 4px rgb(0 0 0 / 45%);
+}
+
+/* ── The maintenance countdown under the resource bar ───────────────────── */
+
+:root[data-skin] .maint-banner__card.kit {
+  padding: 10px 10px 10px 16px;
+}
+
+.maint-banner__card.kit :is(.maint-banner__clock, .maint-banner__title, .maint-banner__message, .maint-banner__back) {
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.maint-banner__card.kit :is(.maint-banner__message, .maint-banner__title) {
+  color: var(--kit-ink);
+}
+
+.maint-banner__card.kit .maint-banner__back {
+  color: #e6d6bd;
+}
+
+/* Fold: the kit's dark key, its arrow in the kit's ink. */
+:root[data-skin] .maint-banner__card.kit .maint-banner__fold {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The last minute: red words; the card's pulse stays (ui.css). */
+.maint-banner--final .maint-banner__card.kit :is(.maint-banner__clock, .maint-banner__title) {
+  color: #ff6f5e;
+}
+
+/* Folded: the kit's dark rounded pill. */
+:root[data-skin] .maint-banner__pill.kit {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / 14px 24px stretch;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 45%));
+  padding: 0 14px 0 10px;
+}
+
+.maint-banner__pill.kit :is(.maint-banner__clock, .maint-banner__chevron) {
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.maint-banner__pill.kit .maint-banner__chevron {
+  color: var(--kit-ink);
+}
+
+/* ── Frostmaw's "Stay indoors!" ──────────────────────────────────────────── */
+
+:root[data-skin] .weather-lock__card.kit {
+  padding: 12px 28px 14px;
+}
+
+.weather-lock__card.kit .weather-lock__kicker {
+  color: #9be3ff;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.weather-lock__card.kit .weather-lock__title {
+  color: var(--kit-ink);
+  font-size: var(--text-2xl, 2rem);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* ── The own yard while it is attacked ───────────────────────────────────── */
+
+/* The window's frame (a card, not a bar), wide enough for its words. */
+:root[data-skin] .yard-attack-lock .yard-attack-lock__banner.kit {
+  --skin-frame-width: 32px;
+  --skin-edge: 15px;
+
+  display: grid;
+  gap: 10px;
+  width: min(92vw, 26rem);
+  padding: 14px 18px 16px;
+  border-style: solid;
+  border-width: var(--skin-edge);
+  border-image-source: var(--kit-frame);
+  border-image-slice: 100 fill;
+  border-image-width: var(--skin-frame-width);
+  border-image-repeat: round;
+  filter: drop-shadow(0 10px 14px rgb(0 0 0 / 45%));
+  color: var(--kit-ink);
+}
+
+.yard-attack-lock__banner.kit p {
+  margin: 0;
+}
+
+.yard-attack-lock__banner.kit .yard-attack-lock__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.yard-attack-lock__banner.kit .yard-attack-lock__icon {
+  flex: none;
+}
+
+.yard-attack-lock__banner.kit .yard-attack-lock__title {
+  color: #ff7a5c;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The clock on a dark plate: the number first. */
+:root[data-skin] .yard-attack-lock__banner.kit .yard-attack-lock__clock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-style: solid;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+}
+
+.yard-attack-lock__banner.kit .yard-attack-lock__countdown {
+  color: #ffd27a;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.yard-attack-lock__banner.kit .yard-attack-lock__hint {
+  color: #e6d6bd;
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* Open the map: the silver second button on the wooden board. */
+:root[data-skin] .yard-attack-lock__banner.kit .yard-attack-lock__actions {
+  --kit-rack-width: 18px;
+
+  margin: 0;
+  padding: 10px 14px;
+  border: 0 solid transparent;
+  border-image: var(--kit-rack) var(--kit-rack-slice) fill / var(--kit-rack-width) stretch;
+}
+
+:root[data-skin] .yard-attack-lock__banner.kit .yard-attack-lock__map {
+  --btn-ascent: var(--font-display-ascent);
+  --btn-descent: var(--font-display-descent);
+
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / var(--kit-btn2-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .yard-attack-lock__banner.kit .yard-attack-lock__map:hover:not(:disabled) {
+  background: none;
+  color: var(--kit-ink);
+  filter: brightness(1.08);
+}
+
+/* Phones: the tall patchwork on the taller cards. */
+@media (max-width: 620px) {
+  :root[data-skin] .yard-attack-lock__banner.kit {
+    background-image: var(--kit-bg-tall);
+    background-position: center;
+    background-size: cover;
+  }
+}

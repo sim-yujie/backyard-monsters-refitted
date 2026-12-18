@@ -1,4 +1,6 @@
+import { gameIcon } from "../gameIcon";
 import { countdownText } from "../IdleWarning";
+import "@/ui/styles/kit-notices.css";
 
 /** The banner's headline: the attacker by name when the server has said who. */
 export const underAttackTitle = (by: string | null): string =>
@@ -39,24 +41,33 @@ export class UnderAttackLock {
     this.element = document.createElement("div");
     this.element.className = "yard-attack-lock";
 
+    // `kit`: the junkyard kit's patchwork in the window's frame (kit-notices.css;
+    // window roll-out batch 10). One column: crossed swords and the attacker,
+    // the clock on a plate, one short hint, the map on the wooden board.
     const banner = document.createElement("section");
-    banner.className = "yard-attack-lock__banner";
+    banner.className = "yard-attack-lock__banner kit";
     banner.setAttribute("role", "alert");
 
+    const head = document.createElement("div");
+    head.className = "yard-attack-lock__head";
     this.title = document.createElement("h2");
     this.title.className = "yard-attack-lock__title";
-    const text = document.createElement("p");
-    text.textContent =
-      "Building, collecting and the other yard actions are paused until the attack ends. " +
-      "Your yard will then reload to show what happened, and the report will be in your Mail.";
-    this.countdown = document.createElement("p");
+    head.append(gameIcon("swords", { size: 32, decorative: true, className: "yard-attack-lock__icon" }), this.title);
+    const clock = document.createElement("p");
+    clock.className = "yard-attack-lock__clock";
+    this.countdown = document.createElement("span");
     this.countdown.className = "yard-attack-lock__countdown";
-    banner.append(this.title, text, this.countdown);
+    clock.append(gameIcon("time", { size: 24, decorative: true }), this.countdown);
+    // One short hint (layout rules): the reload and the Mail report need no words.
+    const text = document.createElement("p");
+    text.className = "yard-attack-lock__hint";
+    text.textContent = "Yard actions are paused until the attack ends.";
+    banner.append(head, clock, text);
 
     if (options.onMap) {
       const map = document.createElement("button");
       map.type = "button";
-      map.className = "btn btn--ghost";
+      map.className = "btn btn--ghost yard-attack-lock__map";
       map.textContent = "Open the map";
       map.addEventListener("click", () => options.onMap?.());
       const actions = document.createElement("div");
