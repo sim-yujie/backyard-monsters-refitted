@@ -834,3 +834,31 @@
 .kit.wave-sheet .wave-result__lead {
   text-align: center;
 }
+
+.kit.wave-sheet .wave-result__fact {
+  justify-self: center;
+  align-self: center;
+}
+
+/* A phone: the answers share the board's one row, never a second row of buttons. */
+@media (max-width: 620px) {
+  .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-foot:not(:has(> :nth-child(3))) {
+    flex-wrap: nowrap;
+  }
+
+  .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-foot {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-foot > .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 10px;
+  }
+
+  .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-foot:has(> :only-child) > .btn {
+    flex: 0 1 auto;
+    min-width: 8rem;
+  }
+}
