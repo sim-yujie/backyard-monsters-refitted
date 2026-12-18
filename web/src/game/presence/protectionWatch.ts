@@ -104,7 +104,7 @@ export interface ProtectionWatchOptions {
    * it (false). The owner's rule (30 Oct): a player whose protection has run
    * out is disconnected, as the idle disconnect does (`IdleWatch.lapse`); on
    * the own yard that opens Daydream instead of the Away screen (owner,
-   * 18 Dec 2026, `game/yard/ambient/yardView.ts` `dreamOnLapse`).
+   * 18 Dec 2026, `game/yard/ambient/yardView.ts` `dreamOnDisconnect`).
    */
   readonly onLapse?: (lapsed: boolean) => void;
   /** Who is signed in; a new account starts the clock again. */
