@@ -2,6 +2,7 @@ import type { WastelandLookTarget } from "@/game/attack/attackTarget";
 import { lookMode } from "@/game/wasteland/wastelandLook";
 import { Panel } from "@/ui/Panel";
 import "@/ui/styles/wasteland-room.css";
+import "@/ui/styles/kit-modes.css";
 
 /**
  * A Frozen Wasteland yard's View bar (owner, 12 Dec 2026; `wastelandLook.ts`):
@@ -27,7 +28,7 @@ export class WastelandViewBar {
     const { look } = options;
     this.panel = new Panel({
       title: look.title,
-      className: "wl-view",
+      className: "wl-view kit win-wasteland",
       // The window's close is the way back, as Back to map is.
       onClose: () => options.onBack(),
     });
@@ -48,7 +49,7 @@ export class WastelandViewBar {
       body.append(line);
     }
     const actions = document.createElement("div");
-    actions.className = "wl-view__actions";
+    actions.className = "wl-view__actions kit-foot";
     this.go = look.go ? this.button(look.go, "btn btn--primary wl-view__go", () => void this.attack()) : null;
     if (this.go) {
       this.go.dataset["attack"] = "";

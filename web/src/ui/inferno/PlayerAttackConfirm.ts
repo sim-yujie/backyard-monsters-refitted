@@ -1,6 +1,7 @@
 import { PLAYER_ATTACK_COUNTS } from "@/game/inferno/playerMap";
 import { Popup } from "@/ui/Popup";
 import "@/ui/styles/inferno.css";
+import "@/ui/styles/kit-modes.css";
 
 /**
  * The question before an attack on another player's Inferno yard (WP 3.5):
@@ -27,7 +28,7 @@ export const confirmPlayerAttack = (container: HTMLElement, name: string, text: 
     };
     const popup = new Popup({
       title: PLAYER_ATTACK_CONFIRM.title(name),
-      className: "takeover-dialog inferno-attack-confirm",
+      className: "takeover-dialog inferno-attack-confirm kit win-inferno",
       onClose: () => answer(false),
     });
 

@@ -135,7 +135,9 @@ describe("RaidYardUi", () => {
     expect(t.modal.querySelector(".alarm-pulse")).toBeNull();
     const bar = t.content.querySelector(".raid-bar")!;
     expect(bar.textContent).toContain("WILD MONSTERS SPOTTED!");
-    expect(bar.textContent).toContain("They attack in 2:05");
+    // The hourglass and the time (batch 5); the sentence on hover and as the icon's label.
+    expect(bar.textContent).toContain("2:05");
+    expect(bar.querySelector<HTMLElement>(".raid-bar__line")!.title).toBe("They attack in 2:05");
     buttonNamed(bar, "I'm Ready Now").click();
     expect(t.actions.onEngage).toHaveBeenCalledTimes(1);
 
@@ -196,8 +198,10 @@ describe("raid result popup", () => {
     expect(spokenText(popup.querySelector(".raid-result__stolen .res-list")!)).toContain("Twigs 1,200 lost");
     // The repair price is a price, not a change: plain.
     expect(popup.querySelector(".raid-result__repair .res-amount")!.hasAttribute("data-change")).toBe(false);
-    expect(popup.textContent).toContain("2 damaged buildings are repairing now.");
-    expect(popup.textContent).toContain("1 housed monster was lost");
+    // Icons and numbers (batch 5): "[wrench] 2 repairing", "[lost] −1"; the sentences on hover and for a screen reader.
+    expect(popup.querySelector<HTMLElement>(".raid-result__fact")!.title).toBe("2 damaged buildings are repairing now.");
+    expect(popup.textContent).toContain("2 repairing");
+    expect(popup.querySelector(".raid-result__fact--lost")!.getAttribute("aria-label")).toContain("1 housed monster was lost");
 
     buttonNamed(popup, "Repair now").click();
     await Promise.resolve();

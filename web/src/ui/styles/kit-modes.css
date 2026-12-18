@@ -1,0 +1,1044 @@
+/*
+ * The junkyard kit (kit.css) on the event and mode windows, window roll-out
+ * batch 5 (owner, 18 Dec 2026: every remaining window in beta 12): wild
+ * raids, waves, the Frozen Wasteland, Brukkarg War and the event yards, the
+ * Inferno, the Chaos Weapons, Repeat attack and the Trojan letter.
+ *
+ * Each of these windows has `kit` (the patchwork inside the painted frame)
+ * and one family class (`win-raid`, `win-waves`, `win-wasteland`,
+ * `win-event`, `win-inferno`, `win-siege`, `win-auto`, `win-trojan`), so a
+ * background variant can be given to a family later (kit-bgs). Nothing here
+ * changes a kit rule: every rule is scoped to these families, and only adds
+ * the parts a popup needs that a building card did not:
+ * - `kit-foot`: the wooden board the answer buttons stand on (the building
+ *   card's footer, `.building-foot`);
+ * - a second answer (`btn--ghost`, `btn--outline`) on the worn silver plate,
+ *   a "give up" answer (`btn--danger`) on the red plate;
+ * - a greyed answer on the dark key plate, drained of colour (as batch 1's
+ *   greyed main button), so it reads as off at a glance;
+ * - the kit's parts as classes (`kit-plate`, `kit-pill`, `kit-slot`,
+ *   `kit-mcard`, `kit-sign`, `kit-badge`) strong enough to beat each
+ *   window's own slate fills and rims, so the TS can simply tag an element
+ *   (`kit-mcard` is a monster card: `kit-card` is the starter kits' own);
+ * - `kit-bar`: a bar with its number on it; `kit-figure`: an icon and a
+ *   short figure ("[wrench] 5 repairing").
+ * Words that lie straight on the patchwork wear the kit's black stroke.
+ */
+
+:root[data-skin] .panel.kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) {
+  /* What is not a painted part yet sits on the patchwork as a smoky well,
+     never as a slate card from the old look: the windows' own fills and rims
+     are drawn from these tokens. */
+  --colour-surface-raised: rgb(18 12 6 / 58%);
+  --colour-surface-sunken: rgb(0 0 0 / 42%);
+  --colour-surface-control: rgb(0 0 0 / 35%);
+  --colour-border: rgb(0 0 0 / 55%);
+  --colour-text-secondary: #e6d6bd;
+
+  border-color: transparent;
+}
+
+/* ── The wooden board under the answers ── */
+
+.kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-foot {
+  --kit-rack-width: 18px;
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 0 solid transparent;
+  border-image: var(--kit-rack) var(--kit-rack-slice) fill / var(--kit-rack-width) stretch;
+  background: none;
+}
+
+/* ── The parts as classes, stronger than a window's own fills ── */
+
+:root[data-skin] .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-plate {
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+  box-shadow: none;
+}
+
+:root[data-skin] .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-pill {
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-slot {
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / var(--kit-slot-width) stretch;
+  background: none;
+  box-shadow: none;
+}
+
+:root[data-skin] .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-slot--on {
+  border-image-source: var(--kit-slot-on);
+}
+
+:root[data-skin] .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-mcard {
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-card) var(--kit-card-slice) fill / var(--kit-card-width) stretch;
+  background: none;
+  box-shadow: none;
+}
+
+:root[data-skin] .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-mcard--on {
+  border-image-source: var(--kit-card-on);
+}
+
+/* The names on a card's wooden board. */
+.kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-mcard :is(.kit-mcard__name, .kit-mcard__count) {
+  color: var(--kit-ink);
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+:root[data-skin] .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-sign {
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-sign) var(--kit-sign-slice) fill / var(--kit-sign-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* A small orange tin tag ("Lv 4", "Champion"): dark words on the tin. */
+:root[data-skin] .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-badge {
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 7px stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 220 160 / 60%);
+}
+
+/* A heading or a figure painted straight on the patchwork. */
+.kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-ink {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* ── Answers: second choice silver, give-up red, off greyed ── */
+
+:root[data-skin] .panel.kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) :is(.btn--ghost, .btn--outline):not(.btn--icon, .tabs__tab, .qty-stepper__step, [aria-label^="Close"]) {
+  --btn-ascent: var(--font-display-ascent);
+  --btn-descent: var(--font-display-descent);
+
+  min-height: 44px;
+  padding: 0 14px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / var(--kit-btn2-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  text-shadow: var(--kit-stroke-text);
+  filter: none;
+}
+
+:root[data-skin] .panel.kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) :is(.btn--ghost, .btn--outline):not(.btn--icon, .tabs__tab, .qty-stepper__step, [aria-label^="Close"]):hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.1);
+}
+
+:root[data-skin] .panel.kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .btn--danger:not(.btn--icon) {
+  --btn-ascent: var(--font-display-ascent);
+  --btn-descent: var(--font-display-descent);
+
+  min-height: 44px;
+  padding: 0 16px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-radius: 0;
+  border-image: var(--kit-red) var(--kit-red-slice) fill / var(--kit-red-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: #fff4dc;
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  text-shadow:
+    0 2px 0 #4a0800, 2px 0 0 #4a0800, -2px 0 0 #4a0800, 0 -2px 0 #4a0800,
+    1.5px 1.5px 0 #4a0800, -1.5px 1.5px 0 #4a0800, 1.5px -1.5px 0 #4a0800, -1.5px -1.5px 0 #4a0800;
+}
+
+:root[data-skin] .panel.kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .btn--danger:not(.btn--icon):hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.1);
+}
+
+/* Off: the dark key plate with no shine, drained of colour, the words dimmed
+   (batch 1's greyed look); a tap says why where the window has a reason. */
+:root[data-skin] .panel.kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .btn:is(.btn--primary, .btn--ghost, .btn--outline, .btn--danger):not(.btn--icon, .tabs__tab):disabled {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: #a39b90;
+  text-shadow: 0 1px 0 #000, 0 0 2px rgb(0 0 0 / 80%);
+  filter: grayscale(1) brightness(0.8);
+  opacity: 1;
+}
+
+/* A plain line straight on the patchwork: cream, with the kit's shadow. */
+.kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-line {
+  margin: 0;
+  color: #f3e6cf;
+  font-weight: 700;
+  text-shadow: 0 1px 0 #000, 0 0 4px rgb(0 0 0 / 90%);
+}
+
+/* A count with its painted icon, as a figure: "[wrench] 3". */
+.kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-figure {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-md, 1.05rem);
+  text-shadow: var(--kit-stroke-text);
+  white-space: nowrap;
+}
+
+/* A bar with its number on it (the health block's bar): a dark well, a
+   coloured fill, the figure centred in the kit's stroke. */
+.kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-bar {
+  --kit-slot-width: 9px;
+
+  position: relative;
+  display: block;
+  min-height: 30px;
+  border: 0 solid transparent;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / var(--kit-slot-width) stretch;
+  overflow: hidden;
+}
+
+.kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-bar__fill {
+  position: absolute;
+  inset: 6px auto 6px 6px;
+  max-width: calc(100% - 12px);
+  border-radius: 3px;
+  background: linear-gradient(#9be05a, #4f9a22);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%);
+}
+
+.kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-bar--warn .kit-bar__fill {
+  background: linear-gradient(#ffcf5a, #c88412);
+}
+
+.kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-bar--bad .kit-bar__fill {
+  background: linear-gradient(#ff7a5a, #b8301a);
+}
+
+.kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-bar__text {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  color: #fff;
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--kit-stroke-text);
+  white-space: nowrap;
+}
+
+/* A two-way switch inside these windows (Map | List, Tribes | Players): the
+   kit's switch, the chosen side orange tin, the other a weathered board. */
+:root[data-skin] .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-switch {
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+:root[data-skin] .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-switch > button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-seg) var(--kit-seg-slice) fill / var(--kit-seg-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-switch > button:is([aria-pressed="true"], [aria-selected="true"]) {
+  border-image-source: var(--kit-seg-on);
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+/* ── Wild raids (RaidScreens.ts) ── */
+
+/* The alarm's red rim goes: the painted frame and the pulsing glow say it. */
+.kit.raid-alert:not(.raid-alert--frost, .raid-alert--inferno) .raid-alert__tribe {
+  color: #ffb08a;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.raid-alert .raid-alert__lead {
+  color: var(--kit-ink);
+}
+
+.kit.raid-alert .raid-alert__pill {
+  min-height: 44px;
+  padding: 0 16px;
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+
+.kit.raid-alert .raid-alert__eta {
+  color: #ffd98a;
+}
+
+.kit.raid-alert .raid-alert__threat--warn {
+  color: #ffd98a;
+}
+
+.kit.raid-alert :is(.raid-alert__threat--danger, .raid-alert__threat--extreme) {
+  color: #ff9a80;
+}
+
+/* The monster cards: the cream picture window over the wooden name board. */
+.kit.raid-alert .raid-alert__monster {
+  --kit-card-width: 11px 10px 44px 10px;
+
+  gap: 2px;
+  padding: 10px 8px 6px;
+}
+
+.kit.raid-alert .raid-alert__monsters--champion > .raid-alert__monster {
+  padding-top: 16px;
+}
+
+.kit.raid-alert .raid-alert__portrait {
+  margin-bottom: 4px;
+}
+
+.kit.raid-alert .raid-alert__name {
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+
+.kit.raid-alert .raid-alert__count {
+  color: #ffd98a;
+  font-family: var(--font-display);
+}
+
+.kit.raid-alert .raid-alert__monster .raid-alert__level {
+  padding: 0;
+  background: none;
+  color: #ffd98a;
+}
+
+.kit.raid-alert .raid-alert__tag {
+  padding: 1px 10px 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+.kit.raid-alert .raid-alert__more {
+  color: #ffd98a;
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+
+.kit.raid-alert .raid-alert__hint {
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+  background: none;
+  color: var(--kit-ink);
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+.kit .raid-alert__actions .btn,
+.kit .raid-result__actions .btn {
+  min-width: 8rem;
+}
+
+/* The result: lead, then the health bar under it; gains and losses on one plate. */
+.kit.raid-result .raid-result__lead,
+.kit.raid-frequency .raid-frequency__taunt {
+  color: var(--kit-ink);
+}
+
+.kit.raid-result .raid-result__health {
+  margin-top: 6px;
+}
+
+.kit.raid-result .raid-result__purse {
+  display: grid;
+  gap: 6px;
+  padding: 12px 16px;
+}
+
+.kit.raid-result :is(.raid-result__reward, .raid-result__stolen) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.kit.raid-result :is(.raid-result__reward, .raid-result__purse .res-list) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-family: var(--font-display);
+  font-size: var(--text-md, 1.05rem);
+}
+
+
+.kit.raid-result .raid-result__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 0;
+}
+
+.kit.raid-result .raid-result__fact--lost {
+  color: #ffb4a0;
+}
+
+.kit.raid-result .raid-result__prize {
+  padding: 10px 14px;
+}
+
+.kit.raid-result .raid-result__prize-name {
+  color: #cdeeff;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+.kit.raid-result .raid-result__prize-where {
+  color: #f3e6cf;
+}
+
+.kit.raid-result .raid-result__status {
+  color: #ffb4a0;
+  font-weight: 700;
+}
+
+/* The frequency choices: three silver plates, the label painted, the hint under it. */
+.kit.raid-frequency .raid-frequency__choice {
+  min-height: 64px;
+  padding: 8px 14px;
+}
+
+.kit.raid-frequency .raid-frequency__hint {
+  color: #f3e6cf;
+  font-family: var(--font-body, inherit);
+  text-shadow: 0 1px 0 #000;
+}
+
+.kit.frostmaw-reveal .frostmaw-reveal__champion {
+  padding: 8px 14px;
+}
+
+.kit.frostmaw-reveal .frostmaw-reveal__level {
+  color: #ffd98a;
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* ── Waves (WaveScreens.ts) and Brukkarg War ── */
+
+.kit.wave-sheet :is(.wave-result__gate, .wave-result__repair, .wave-intro__fact, .wave-totem__where) {
+  min-height: 40px;
+  padding-inline: 16px;
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+
+.kit.wave-sheet .wave-intro__fact {
+  min-height: 34px;
+  padding-inline: 12px;
+}
+
+.kit.wave-sheet .wave-intro__text,
+.kit.wave-sheet .wave-result__lead {
+  color: var(--kit-ink);
+}
+
+.kit.wave-sheet .wave-result__fact {
+  justify-content: center;
+  margin: 0;
+}
+
+.kit.wave-sheet .wave-result__left {
+  margin-inline: auto;
+  width: min(100%, 20rem);
+}
+
+/* The 10% a wave needs: a bright notch on the bar, as the attack bar's win mark. */
+.kit.wave-sheet .wave-result__notch {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 3px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: #fff4d0;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 70%), 0 0 6px rgb(255 230 150 / 80%);
+}
+
+.kit.wave-sheet .wave-result__tip {
+  padding: 12px 16px;
+  border-radius: 0;
+}
+
+.kit.wave-sheet .wave-result__actions.kit-foot {
+  justify-content: center;
+}
+
+/* The track's numbers and "10/25 won" straight on the patchwork. */
+.kit.wave-sheet :is(.wave-track__wave, .wave-track__count, .wave-track__won) {
+  color: var(--kit-ink);
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+.kit.bruk-intro .bruk-intro__line {
+  color: var(--kit-ink);
+}
+
+.kit.yard-prize-popup .yard-prize-popup__item {
+  min-width: min(78vw, 19rem);
+  padding: 12px 16px;
+}
+
+.kit.yard-prize-popup .yard-prize-popup__count {
+  width: min(100%, 18rem);
+  margin-inline: auto;
+}
+
+/* ── The Frozen Wasteland (WastelandRoomHud.ts, its View bar and notes) ── */
+
+.kit.wl-room__card .wl-card {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.kit.wl-room__card .wl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 14px;
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+
+.kit.wl-room__card .wl-chip--open {
+  color: #ffd98a;
+}
+
+.kit.wl-room__card .wl-chip--cleared {
+  color: #a8f0c8;
+}
+
+.kit.wl-room__card .wl-facts {
+  padding: 10px 14px;
+  border-radius: 0;
+}
+
+.kit.wl-room__card .wl-facts dt {
+  color: #e6d6bd;
+}
+
+/* The skulls and the loot piles say what they are: their words only for a screen reader. */
+.kit.wl-room__card .wl-facts__quiet {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.kit.wl-room__card .wl-facts__quiet + dd {
+  grid-column: 1 / -1;
+}
+
+.kit.wl-room__card .wl-meter.kit-bar {
+  height: auto;
+  border-radius: 0;
+  background: none;
+}
+
+.kit.wl-room__card .wl-meter.kit-bar .wl-meter__mark {
+  top: 4px;
+  bottom: 4px;
+  z-index: 1;
+  width: 3px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: #fff4d0;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 70%), 0 0 6px rgb(255 230 150 / 80%);
+}
+
+.kit.wl-room__card .wl-meter__goal {
+  color: #e6d6bd;
+  font-size: 0.85em;
+}
+
+.kit.wl-room__card .wl-card__deal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.wl-room__card .wl-card__deal-horn {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.kit.wl-room__card .wl-card__actions.kit-foot {
+  justify-content: stretch;
+}
+
+.kit.wl-room__card .wl-card__actions.kit-foot > .btn {
+  flex: 1 1 auto;
+}
+
+.kit.wl-room__calls .wl-call {
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 0;
+}
+
+.kit.wl-view .wl-view__mode {
+  color: #cdeeff;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.wl-view .wl-view__line {
+  color: var(--kit-ink);
+}
+
+.kit.wl-helped-note .wl-helped-note__line {
+  padding: 8px 14px;
+  border-radius: 0;
+}
+
+.kit.krampus-popup :is(.krampus-popup__lead, .krampus-popup__line) {
+  color: var(--kit-ink);
+}
+
+/* ── The Inferno (inferno.css windows) ── */
+
+.kit.inferno-popup .inferno-says__line,
+.kit.inferno-popup :is(.inferno-complete__line, .inferno-korath__lead, .inferno-army__about) {
+  color: var(--kit-ink);
+}
+
+.kit.inferno-popup .inferno-army__card {
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-card) var(--kit-card-slice) fill / 11px 10px 44px 10px stretch;
+  background: none;
+}
+
+.kit.inferno-popup :is(.inferno-army__name, .inferno-army__count) {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+.kit.inferno-popup .inferno-army__count {
+  color: #ffd98a;
+}
+
+/* Transfer: the housing bar with its figure on it. */
+.kit.ascend-dialog .ascend-bar.kit-bar {
+  height: auto;
+  min-height: 34px;
+  border-radius: 0;
+  background: none;
+}
+
+.kit.ascend-dialog .ascend-bar.kit-bar > :is(.ascend-bar__stored, .ascend-bar__queued) {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  border-radius: 3px;
+}
+
+.kit.ascend-dialog .ascend-bar.kit-bar > .ascend-bar__stored {
+  left: 6px;
+  background: linear-gradient(#9be05a, #4f9a22);
+}
+
+.kit.ascend-dialog .ascend-dialog__capacity-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  color: #fff;
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.ascend-dialog .ascend-dialog__figure {
+  color: #fff;
+}
+
+.kit.ascend-dialog .ascend-row {
+  padding: 8px 12px;
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+  background: none;
+}
+
+/* The Inferno map's Map | List and Tribes | Players: the kit's switch. */
+:root[data-skin] .kit.inferno-map .inferno-map__toggle {
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+:root[data-skin] .kit.inferno-map .inferno-map__toggle-button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-seg) var(--kit-seg-slice) fill / var(--kit-seg-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .kit.inferno-map .inferno-map__toggle-button[aria-pressed="true"] {
+  border-image-source: var(--kit-seg-on);
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+.kit.inferno-map .inferno-map__heading {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.inferno-map .inferno-row {
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+  background: none;
+}
+
+/* ── Chaos Weapons (SiegeScreen.ts) ── */
+
+.kit.siege-screen .siege-row {
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+  background: none;
+}
+
+.kit.siege-screen .siege__list {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 6px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.kit.siege-screen .siege-row:hover {
+  background: none;
+  filter: brightness(1.1);
+}
+
+/* The chosen weapon: its plate ringed in the kit's orange. */
+.kit.siege-screen .siege-row[aria-pressed="true"] {
+  background: none;
+  box-shadow: none;
+  outline: 3px solid rgb(255 168 60 / 95%);
+  outline-offset: -1px;
+  filter: drop-shadow(0 0 6px rgb(255 168 60 / 50%));
+}
+
+.kit.siege-screen .siege__detail {
+  padding: 14px 16px;
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+}
+
+.kit.siege-screen :is(.siege-detail__title, .siege-row__name) {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* ── Repeat attack, the Trojan letter ── */
+
+.kit.trojan-letter .trojan-letter__body {
+  padding: 14px 18px;
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  color: var(--kit-ink);
+}
+
+/* One answer alone stands in the middle of its board. */
+.kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-foot:has(> :only-child) {
+  justify-content: center;
+}
+
+.kit.wave-sheet .wave-result__fact,
+.kit.wave-sheet .wave-result__lead {
+  text-align: center;
+}
+
+.kit.wave-sheet .wave-result__fact {
+  display: flex;
+  width: fit-content;
+  margin-inline: auto;
+}
+
+/* A phone: the answers share the board's row while they fit, each as wide as
+   its words; a pair too long for one row (Frostmaw's two answers) stacks. */
+@media (max-width: 620px) {
+  .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-foot {
+    --kit-rack-width: 12px;
+
+    gap: 8px;
+    padding: 4px 8px;
+  }
+
+  /* The alert's two answers always share the row (a short phone keeps them in sight), their words wrap. */
+  .kit.raid-alert .raid-alert__actions.kit-foot {
+    flex-wrap: nowrap;
+  }
+
+  .kit.raid-alert .raid-alert__actions.kit-foot > .btn {
+    flex: 1 1 0;
+    white-space: normal;
+  }
+
+  /* Smaller monster cards: a thinner name board. */
+  .kit.raid-alert .raid-alert__monster {
+    --kit-card-width: 8px 8px 36px 8px;
+
+    padding: 6px 4px 4px;
+  }
+
+  .kit.frostmaw-reveal .frostmaw-reveal__champion {
+    padding: 4px 10px;
+  }
+
+  .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-foot > :is(.btn, .why-wrap) {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    padding-inline: 10px;
+  }
+
+  .kit.raid-result .raid-result__actions .btn {
+    min-width: 0;
+  }
+
+  /* Repeat attack's answers keep inside the board (attack.css sizes them for the attack screen). */
+  :root[data-skin] .panel.kit.auto-attack .attack-end__actions.kit-foot > .btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
+  }
+
+  .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-foot:has(> :only-child) > .btn {
+    flex: 0 1 auto;
+    min-width: 8rem;
+  }
+}
+
+/* The Inferno purse over the weapons: the pile says which resource, so its
+   name only for a screen reader (and on hover: the node's title). */
+.kit.siege-screen .siege-purse .inferno-amount__name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.kit.siege-screen .siege-purse {
+  gap: 4px 18px;
+  font-family: var(--font-display);
+}
+
+/* The Descent's yard card: a tin plate pinned on the map. */
+:root[data-skin] .kit.descent-map .descent-card {
+  padding: 14px 16px;
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+}
+
+.kit.descent-map .descent-card__label {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.inferno-map .inferno-row__level {
+  display: inline-block;
+  padding: 1px 8px 0;
+  font-family: var(--font-display);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
+/* A short screen (a phone on its side): a thinner board, so the list above it keeps its rows. */
+@media (max-height: 500px) {
+  .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-foot {
+    --kit-rack-width: 12px;
+
+    padding: 4px 10px;
+  }
+}
+
+/* "WILD MONSTERS SPOTTED!": the countdown as the alert's hourglass and time. */
+.raid-bar .raid-bar__line:has(.raid-bar__time) {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: #ffd98a;
+  font-family: var(--font-display);
+  font-size: var(--text-md, 1.05rem);
+}
+
+/* A phone on its side: the Wasteland card keeps View and Attack in sight as it opens. */
+@media (max-height: 500px) {
+  .kit.wl-room__card .wl-card {
+    gap: 4px;
+  }
+
+  .kit.wl-room__card .wl-chip {
+    min-height: 26px;
+  }
+
+  .kit.wl-room__card .wl-facts {
+    --kit-plate-width: 10px;
+
+    padding: 5px 10px;
+    line-height: 1.2;
+  }
+
+  .kit.wl-room__card .wl-meter.kit-bar,
+  .kit.wl-room__card .wl-meter.kit-bar .kit-bar__text {
+    min-height: 24px;
+  }
+
+  .kit.wl-room__card .wl-meter.kit-bar .kit-bar__fill {
+    inset: 4px auto 4px 4px;
+  }
+}
+
+/* Repeat attack: a thin board under its answers, so its army and moves keep their room. */
+.kit.auto-attack .attack-end__actions.kit-foot {
+  --kit-rack-width: 12px;
+
+  padding: 4px 10px;
+}
+
+/* A phone: the champion's card is a wide row (raid.css), so it wears the tin
+   plate ringed in orange, not a card with a name board along its foot; the
+   stat pills keep to one row. */
+@media (max-width: 620px) {
+  :root[data-skin] .kit.raid-alert.win-raid .raid-alert__champion.kit-mcard {
+    border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+    padding: 8px 12px;
+    box-shadow: 0 0 0 2px rgb(255 168 60 / 90%), 0 0 10px rgb(255 168 60 / 40%);
+  }
+
+  .kit.raid-alert .raid-alert__stats {
+    gap: 4px;
+  }
+
+  .kit.raid-alert .raid-alert__pill {
+    padding: 0 9px;
+    gap: 3px;
+    font-size: var(--text-sm);
+  }
+
+  .kit.raid-alert .raid-alert__portrait {
+    margin-bottom: 0;
+  }
+}
+
+/* A short phone (Safari's bars): the reveal's painting a little smaller, so its one answer stays in sight. */
+@media (max-width: 620px) and (max-height: 700px) {
+  .kit.frostmaw-reveal .frostmaw-reveal__picture {
+    max-height: 9.5rem;
+  }
+}
+
+/* A phone: the board with the answers stays at the foot of the window while
+   what is above it scrolls under it (layout rules: the way out always in sight). */
+@media (max-width: 620px), (max-height: 500px) {
+  .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .panel__body > .kit-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+  }
+}
+
+.kit.ascend-dialog .ascend-dialog__action {
+  margin: 0;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}

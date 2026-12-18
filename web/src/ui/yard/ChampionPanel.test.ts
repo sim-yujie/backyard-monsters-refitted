@@ -171,11 +171,10 @@ describe("ChampionPanel: whose health each number is", () => {
   it("names the champion's live health and calls the card's figure its max health", () => {
     // Level 1 Gorgo, hurt: the live line is its own, the card's 40,000 → 80,000 its full health now and at level 2.
     const { element } = setup([gorgo({ hp: 1_200, nm: "Gorgy" })]);
-    // The heart says whose health it is, for hover and screen readers; the line shows the numbers.
-    const line = element.querySelector(".champion__line--health")!;
-    expect(line.querySelector(".game-icon--health")!.getAttribute("aria-label")).toBe("Gorgy's health");
-    expect(textOf(element, ".champion__line--health strong")).toBe("1,200 / 40,000");
-    expect(element.querySelector(".champion__bar--health")!.getAttribute("aria-label")).toBe("Gorgy's health");
+    // The bar says whose health it is, for screen readers, with the numbers on it (window layout rule 3).
+    const bar = element.querySelector(".champion__health-bar .building-health__bar")!;
+    expect(bar.getAttribute("aria-label")).toBe("Gorgy's health");
+    expect(textOf(element, ".champion__health-bar .building-health__words")).toBe("1,200 / 40,000");
     const stats = [...element.querySelectorAll<HTMLElement>(".champion__stat")].map((item) => item.title);
     expect(stats).toContain("Max health 40,000 → 80,000");
     expect(stats.some((line) => line.startsWith("Health"))).toBe(false);
@@ -196,7 +195,7 @@ describe("ChampionPanel: a fed champion", () => {
     expect(textOf(element, ".champion__name")).toBe("Gorgo");
     expect(textOf(element, ".champion__level")).toBe("Level 1 of 6 · High Defense");
     expect(element.querySelector(".champion__picture")!.getAttribute("src")).toBe("/portraits/G1-L1.webp");
-    expect(textOf(element, ".champion__line--health")).toContain("20,000 / 40,000");
+    expect(textOf(element, ".champion__health-bar .building-health__words")).toBe("20,000 / 40,000");
     expect(element.textContent).toContain("Feeds 1 / 3 to level 2");
     expect(textOf(element, ".champion__hunger").trim()).toBe("Fed. Hungry in 14h 0m.");
   });

@@ -63,7 +63,7 @@ export const confirmUseShieldedOutposts = (
     };
     const popup = new Popup({
       title: SHIELDED_OUTPOSTS_TEXT.title,
-      className: "takeover-dialog shielded-outposts-dialog",
+      className: "takeover-dialog shielded-outposts-dialog kit win-popup",
       onClose: () => answer(false),
     });
 
