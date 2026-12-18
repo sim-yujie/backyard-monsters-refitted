@@ -3,7 +3,7 @@ import type { EntityManager } from "@mikro-orm/core";
 import type { User } from "../../database/models/user.model.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { postgres } from "../../server.js";
-import { requireInfernoEnabled } from "../../services/inferno/infernoGate.js";
+import { requireInfernoEnabled, requireInfernoNext } from "../../services/inferno/infernoGate.js";
 import { readInfernoProgress } from "../../services/inferno/infernoProgress.js";
 import { findInfernoYard } from "../../services/inferno/infernoTribeMap.js";
 import { pitViewOf, underHallLevelOf, type PitView } from "../../services/inferno/pit.js";
@@ -25,6 +25,8 @@ export const readPit = async (em: EntityManager, user: User): Promise<{ error: 0
 
 export const infernoPit: KoaController = async (ctx) => {
   requireInfernoEnabled();
+  // The pit is the Inferno's next part (beta 12): closed while `INFERNO_NEXT` is off.
+  requireInfernoNext();
   ctx.status = Status.OK;
   ctx.body = await readPit(postgres.em, ctx.authUser);
 };

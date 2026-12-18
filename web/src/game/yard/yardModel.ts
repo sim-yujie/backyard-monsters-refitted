@@ -397,7 +397,8 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
     // The Frostmaw portal stands far out north of the plot (`game/wasteland/FrozenRift.ts`).
     kind === "main" && frostChainOf(response)?.rift === true ? riftYardMargin(expansionLevel) : 0,
     // Moloch's Pit stands north of the Inferno yard's plot (beta 12, `game/inferno/pitText.ts`).
-    inferno && !foreign ? pitYardMargin(expansionLevel) : 0,
+    // Only when the load carries the pit: the Inferno load leaves it out while the server's `INFERNO_NEXT` is off.
+    inferno && !foreign && (response as { pit?: unknown }).pit != null ? pitYardMargin(expansionLevel) : 0,
   );
   const bounds = yardBounds(expansionLevel, {
     wild,
