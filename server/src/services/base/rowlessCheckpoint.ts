@@ -114,6 +114,41 @@ export const rowlessCheckpointKey = ({ kind, userid, baseid }: RowlessRef) =>
 export const rowlessCloseFailuresKey = ({ kind, userid, baseid }: RowlessRef) =>
   `attack-close-failures:${kind}:${userid}:${baseid}`;
 
+/**
+ * When the rowless finaliser may try that attack again after its replay ran
+ * past its deadline (`finaliseRowlessAttack.ts`, as `landingRetryKey` does
+ * for Map Room 2). The Map Room 2 key ends in a number, this one in the kind,
+ * so the two never meet. Holds a {@link RowlessRetryMark}; dropped with the
+ * checkpoint.
+ */
+export const rowlessLandingRetryKey = ({ kind, userid, baseid }: RowlessRef) =>
+  `attack-landing-retry:${kind}:${userid}:${baseid}`;
+
+/** The timed-out replays of one attack: how many, when the next try may run, and when the first one ran out (unix seconds). */
+export interface RowlessRetryMark {
+  readonly attackid: number;
+  readonly timeouts: number;
+  readonly notBefore: number;
+  readonly since: number;
+}
+
+export const readRowlessRetryMark = async (ref: RowlessRef): Promise<RowlessRetryMark | null> => {
+  const raw = await redis.get(rowlessLandingRetryKey(ref));
+  if (!raw) return null;
+  const [attackid, timeouts, notBefore, since] = raw.split(":").map(Number);
+  return [attackid, timeouts, notBefore, since].every((n) => Number.isSafeInteger(n))
+    ? { attackid: attackid!, timeouts: timeouts!, notBefore: notBefore!, since: since! }
+    : null;
+};
+
+export const writeRowlessRetryMark = async (ref: RowlessRef, mark: RowlessRetryMark): Promise<void> => {
+  await redis.setex(
+    rowlessLandingRetryKey(ref),
+    ATTACK_CHECKPOINT_TTL,
+    `${mark.attackid}:${mark.timeouts}:${mark.notBefore}:${mark.since}`
+  );
+};
+
 /** Every rowless attack holding a checkpoint, as `kind:userid:baseid`, for the sweep and the loads. */
 export const ROWLESS_CHECKPOINT_INDEX = "attack-checkpoints:rowless";
 
@@ -159,6 +194,7 @@ const parseRowlessCheckpoint = (ref: RowlessRef, raw: string | null | undefined)
 export const discardRowlessCheckpoint = async (ref: RowlessRef): Promise<void> => {
   await redis.del(rowlessCheckpointKey(ref));
   await redis.del(rowlessCloseFailuresKey(ref));
+  await redis.del(rowlessLandingRetryKey(ref));
   await redis.srem(ROWLESS_CHECKPOINT_INDEX, memberOf(ref));
 };
 
