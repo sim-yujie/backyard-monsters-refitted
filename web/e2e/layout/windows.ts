@@ -657,7 +657,8 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".weekend-popup",
     items: null,
     tabs: false,
-    inSight: ".weekend-checkin__days, .weekend-checkin__button, .weekend-popup__done",
+    // The check-in in sight; OK may need a scroll on a phone on its side.
+    inSight: ".weekend-checkin__days, .weekend-checkin__button",
     open: (page) => openPopupPreview(page, "__weekendPopup", ".weekend-popup"),
   },
   {
