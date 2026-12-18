@@ -34,7 +34,7 @@ import { gpuChromiumArgs, gpuEnv, gpuPossible, type GpuCard } from "../support/g
  *   else every third worker uses the 3070). Results: e2e/layout/report/index.html
  *   (npx playwright show-report e2e/layout/report).
  *
- * CI runs the same command in .github/workflows/ci.yml, split over four
+ * CI runs the same command in .github/workflows/ci.yml, split over five
  * `layout-shard` jobs at once (LAYOUT_PROFILES picks each one's screens,
  * LAYOUT_WORKERS=2); the `layout` job passes when all of them did.
  */
@@ -76,7 +76,7 @@ export default defineConfig({
   // one account per worker. CI: three workers on the runner's 4 processors
   // (16 Dec 2026: with two, the 12 screens' 60+ minutes of work came to
   // 34-37 minutes on a slow runner and once ran past the 40-minute limit).
-  // Since 17 Dec CI splits the screens over four runners with two workers
+  // Since 17 Dec CI splits the screens over runners (five since 18 Dec) with two workers
   // each (LAYOUT_WORKERS), as three workers slowed every screen.
   fullyParallel: true,
   workers: Number(process.env["LAYOUT_WORKERS"] ?? (ci ? 3 : 1)),
