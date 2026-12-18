@@ -103,7 +103,8 @@ const picOf = (job: CompletedJob, yard: YardKind): OnePic | null => {
     return {
       key: `m:${id}`,
       name: monsterEntry(id)?.name ?? id,
-      picture: monsterPortrait(id, "icon"),
+      // The painting in both looks: the alerts have no Classic variant (owner, 18 Dec 2026).
+      picture: monsterPortrait(id, "icon", undefined, false),
       flash: false,
       crop: null,
       count: job.kind === "hatch" || job.kind === "cull" ? countOf(job) : 1,
@@ -111,7 +112,10 @@ const picOf = (job: CompletedJob, yard: YardKind): OnePic | null => {
     };
   }
   if (typeof job.t !== "number") return null;
-  const art = buildPicture(job.t, yard);
+  // The Modern picture in both looks: the alerts have no Classic variant
+  // (owner, desk alerts-classic1, 18 Dec 2026). A Flash button only where a
+  // type has no Modern picture, the same in either look.
+  const art = buildPicture(job.t, yard, false);
   return {
     key: `b:${job.t}`,
     name: typeName(job.t, yard),
