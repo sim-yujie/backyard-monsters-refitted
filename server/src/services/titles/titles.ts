@@ -4,6 +4,7 @@ import { playerAchievementsAnswer } from "../../controllers/achievements/player.
 import { EVENTS, type EventDefinition } from "../../game-data/events/events.js";
 import { TITLES, titleById, type TitleDef, type TitleGroup, type TitleRule } from "../../game-data/titles.js";
 import { logger } from "../../utils/logger.js";
+import { titleRarity, type TitleRarity } from "./rarity.js";
 
 /**
  * Player titles (beta 12, `game-data/titles.ts`): which a player has earned,
@@ -36,6 +37,8 @@ export interface TitleView {
   name: string;
   how: string;
   group: TitleGroup;
+  /** How many players hold it, as a colour (`rarity.ts`). */
+  rarity: TitleRarity;
   earned: boolean;
   /** Unix seconds it was first seen earned; earned only. */
   earnedAt?: number;
@@ -45,6 +48,8 @@ export interface TitleView {
 export interface ShownTitle {
   id: string;
   name: string;
+  /** How many players hold it, as a colour (`rarity.ts`): the client only colours. */
+  rarity: TitleRarity;
 }
 
 export interface TitleList {
@@ -62,49 +67,65 @@ export const ladderTops = (prefix: string, events: readonly EventDefinition[] = 
 /** `LIKE` patterns for wave event runs (`wmi1-<start>`). */
 const runPatterns = (events: readonly string[]): string[] => events.map((event) => `${event.replace(/[%_\\]/g, "")}-%`);
 
-/** One SQL test for a rule, its parameters after the player's id; null for rules worked out elsewhere. */
-export const ruleSql = (rule: TitleRule, events: readonly EventDefinition[] = EVENTS): { sql: string; params: unknown[] } | null => {
+/**
+ * Where a rule's proof lives: one table and the test on its rows, the
+ * player's id left out. {@link ruleSql} asks it of one player; the rarity
+ * count (`rarity.ts`) asks it of everyone.
+ */
+export const ruleSource = (
+  rule: TitleRule,
+  events: readonly EventDefinition[] = EVENTS,
+): { table: string; where: string; params: unknown[] } => {
   switch (rule.kind) {
     case "eventClear":
-      return {
-        sql: `EXISTS (SELECT 1 FROM bym.event_clear WHERE userid = ? AND event_key = ANY(?::text[]))`,
-        params: [`{${rule.events.join(",")}}`],
-      };
+      return { table: "bym.event_clear", where: `event_key = ANY(?::text[])`, params: [`{${rule.events.join(",")}}`] };
     case "waveBeaten": {
       const patterns = runPatterns(rule.events);
       return {
-        sql: `EXISTS (SELECT 1 FROM bym.event_progress WHERE userid = ? AND event_id LIKE ANY(?::text[]) AND counter >= ?)`,
+        table: "bym.event_progress",
+        where: `event_id LIKE ANY(?::text[]) AND counter >= ?`,
         params: [`{${patterns.join(",")}}`, rule.wave],
       };
     }
     case "ladderTop": {
       const tops = ladderTops(rule.prefix, events);
-      // No such event in the config: never earned (the player's id still fills its one placeholder).
-      if (tops.length === 0) return { sql: `(?::int IS NULL)`, params: [] };
+      // No such event in the config: never earned.
+      if (tops.length === 0) return { table: "bym.event_progress", where: `false`, params: [] };
       const clauses = tops.map(() => `(event_id = ? AND counter >= ?)`).join(" OR ");
-      return {
-        sql: `EXISTS (SELECT 1 FROM bym.event_progress WHERE userid = ? AND (${clauses}))`,
-        params: tops.flatMap((top) => [top.id, top.need]),
-      };
+      return { table: "bym.event_progress", where: `(${clauses})`, params: tops.flatMap((top) => [top.id, top.need]) };
     }
     case "ladderClaimed":
       return {
-        sql: `EXISTS (SELECT 1 FROM bym.event_progress WHERE userid = ? AND event_id LIKE ? AND claimed_tiers @> ?::jsonb)`,
+        table: "bym.event_progress",
+        where: `event_id LIKE ? AND claimed_tiers @> ?::jsonb`,
         params: [`${rule.prefix.replace(/[%_\\]/g, "")}%`, JSON.stringify([rule.tier])],
       };
     case "descentPassed":
-      return { sql: `EXISTS (SELECT 1 FROM bym.inferno_progress WHERE userid = ? AND descent_passed_at IS NOT NULL)`, params: [] };
+      return { table: "bym.inferno_progress", where: `descent_passed_at IS NOT NULL`, params: [] };
     case "pitFloor":
       return {
-        sql: `EXISTS (SELECT 1 FROM bym.inferno_progress WHERE userid = ?
-                 AND jsonb_typeof(pit_destroyed) = 'array' AND COALESCE((pit_destroyed->>(?::int))::numeric, 0) >= 1)`,
+        table: "bym.inferno_progress",
+        where: `jsonb_typeof(pit_destroyed) = 'array' AND COALESCE((pit_destroyed->>(?::int))::numeric, 0) >= 1`,
         params: [rule.floor - 1],
       };
     case "frostmawThrone":
-      return { sql: `EXISTS (SELECT 1 FROM bym.frostmaw_wasteland WHERE userid = ? AND throne_cleared_at IS NOT NULL)`, params: [] };
+      return { table: "bym.frostmaw_wasteland", where: `throne_cleared_at IS NOT NULL`, params: [] };
     case "achievement":
-      return null;
+      // The main yard's achievements record (`save.achievements.c`, keyed by Flash's number).
+      return {
+        table: `(SELECT u.userid, s.achievements FROM bym."user" u JOIN bym.save s ON s.basesaveid = u.save_basesaveid) AS main`,
+        where: `(main.achievements->'c'->(?::text)) IS NOT NULL`,
+        params: [String(rule.id)],
+      };
   }
+};
+
+/** One SQL test for a rule, its parameters after the player's id; null for rules worked out elsewhere. */
+export const ruleSql = (rule: TitleRule, events: readonly EventDefinition[] = EVENTS): { sql: string; params: unknown[] } | null => {
+  // Achievements go through the Achievements window's own count (a record never worked out is backfilled on the fly).
+  if (rule.kind === "achievement") return null;
+  const source = ruleSource(rule, events);
+  return { sql: `EXISTS (SELECT 1 FROM ${source.table} WHERE userid = ? AND ${source.where})`, params: source.params };
 };
 
 /** Title ids whose achievement the player has earned, as the Achievements window counts them. */
@@ -197,6 +218,7 @@ export const readTitleList = async (em: EntityManager, userid: number, now: Date
         name: title.name,
         how: title.how,
         group: title.group,
+        rarity: titleRarity(title.id),
         earned: at !== undefined,
         ...(at !== undefined && { earnedAt: at }),
       };
@@ -231,7 +253,7 @@ export const showTitle = async (
 /** A stored shown title as a profile carries it; null for none or one no longer in the catalogue. */
 export const shownTitleOf = (stored: string | null | undefined): ShownTitle | null => {
   const title = stored ? titleById(stored) : undefined;
-  return title ? { id: title.id, name: title.name } : null;
+  return title ? { id: title.id, name: title.name, rarity: titleRarity(title.id) } : null;
 };
 
 /**

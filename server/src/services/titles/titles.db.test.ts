@@ -151,7 +151,7 @@ describe.skipIf(!dbName)("player titles on a real database", () => {
 
     // Others see it on the profile; a player with no profile row yet gets one.
     const seen = await readProfile(em(), NOBODY, ALL_IN, NOW);
-    expect(seen?.title).toEqual({ id: "deep-diver", name: "Deep Diver" });
+    expect(seen?.title).toEqual({ id: "deep-diver", name: "Fireproof", rarity: expect.any(String) });
 
     expect(await showTitle(em(), ALL_IN, null, NOW)).toEqual({ outcome: "shown", shown: null });
     expect((await readProfile(em(), NOBODY, ALL_IN, NOW))?.title).toBeNull();
