@@ -436,3 +436,44 @@
 .shop-card__blurb[hidden] {
   display: none;
 }
+
+/* A wall upgrade (owner, desk 18 Dec 2026: "too wordy, just disable"): the
+   Block in its material beside the name and "3 Blocks", Buy under them. A
+   tier already reached keeps its Buy, greyed and with no price; a tap says
+   why. The sentence is for a screen reader only. */
+.shop-card--wall {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr auto;
+  column-gap: var(--space-3);
+  align-items: start;
+}
+
+.shop-card__wall {
+  grid-row: 1 / span 3;
+  grid-column: 1;
+  width: 60px;
+  height: 80px;
+  object-fit: cover;
+  border: 2px solid #140d07;
+  border-radius: 6px;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 60%);
+}
+
+.shop-card--wall .shop-card__name,
+.shop-card--wall .shop-card__meta {
+  grid-column: 2;
+}
+
+.shop-card--wall .shop-card__blurb {
+  display: contents;
+}
+
+.shop-card--wall .shop-card__buy-wrap,
+.shop-card--wall .shop-card__gate {
+  grid-column: 1 / -1;
+}
+
+.shop-card__buy--done .shiny-button__price {
+  display: none;
+}

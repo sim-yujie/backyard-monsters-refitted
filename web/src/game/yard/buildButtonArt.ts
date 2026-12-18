@@ -170,3 +170,20 @@ const frostmawPicture = (type: number): BuildPicture | null => {
 /** The URL of {@link buildPicture}. */
 export const buildPictureUrl = (type: number, kind: YardKind = "main"): string => buildPicture(type, kind).url;
 
+
+/**
+ * Flash's button for each Block level (`YARD_PROPS.as` `buildingbuttons` for
+ * type 17: `17.1` wood to `17.5` black diamond; the Inferno's Brimstone,
+ * Granite and Forged Steel are `coal_wall`, `iron_wall` and `steel_wall`),
+ * for the Shop's wall upgrades: the material in place of a sentence.
+ */
+const WALL_TIER_FILE: Readonly<Record<"main" | "inferno", readonly string[]>> = {
+  main: ["17.1.jpg", "17.2.v2.jpg", "17.3.v2.jpg", "17.4.jpg", "17.5.jpg"],
+  inferno: ["coal_wall.v3.jpg", "iron_wall.v3.jpg", "steel_wall.v3.jpg"],
+};
+
+/** The picture of a Block at level `tier` (1 = wood), on the Inferno's ladder when `inferno`. */
+export const wallTierPictureUrl = (tier: number, inferno = false): string => {
+  const files = WALL_TIER_FILE[inferno ? "inferno" : "main"];
+  return ROOT + (files[Math.min(files.length, Math.max(1, tier)) - 1] ?? files[0]);
+};

@@ -140,7 +140,7 @@ const offerHall = (offer: Pick<BuildOffer, "inferno">, kind: YardKind): string =
 const offerRealm = (offer: Pick<BuildOffer, "inferno">): ResourceRealm | undefined =>
   offer.inferno ? "inferno" : undefined;
 
-/** "2 of 3 built" and the like: what a tile says under its name. */
+/** "2 / 3" and the like: what a tile says under its name. */
 export const tileLine = (offer: BuildOffer, kind: YardKind = "main"): string => {
   if (offer.price !== undefined) return coinWords(offer.price);
   if (offer.stored !== null) return `${offer.stored} in storage`;
@@ -156,14 +156,22 @@ export const tileLine = (offer: BuildOffer, kind: YardKind = "main"): string => 
       return need ? `Needs ${needText(need, kind, hall)}` : "Not yet";
     }
     case "maxed":
-      return `${offer.owned} of ${offer.most} · all built`;
+      return `${offer.owned} / ${offer.most}`;
     default:
       return builtLine(offer);
   }
 };
 
-/** "2 of 3 built"; just "2 built" where nothing caps the count (the tribe yard editor). */
+/**
+ * "2 / 3": built of allowed, the number only (owner, desk 18 Dec 2026: "Just
+ * tell me how 1 / 6"); just "2 built" where nothing caps the count (the tribe
+ * yard editor).
+ */
 const builtLine = (offer: Pick<BuildOffer, "owned" | "allowed">): string =>
+  Number.isFinite(offer.allowed) ? `${offer.owned} / ${offer.allowed}` : `${offer.owned} built`;
+
+/** {@link builtLine} in words, for a screen reader and the hover: "2 of 3 built". */
+const builtWords = (offer: Pick<BuildOffer, "owned" | "allowed">): string =>
   Number.isFinite(offer.allowed) ? `${offer.owned} of ${offer.allowed} built` : `${offer.owned} built`;
 
 /** "a Housing", "3 Hatcheries at level 2". */
@@ -563,11 +571,15 @@ export class BuildMenu {
       // (tester, 8 Nov: under the tiles it was cut off at 1280x800).
       const purse = coinAmount(store.eventCoins, { className: "build-menu__coins", size: 24 });
       purse.setAttribute("aria-label", coinWords(store.eventCoins));
+      this.meta.title = "";
       this.meta.replaceChildren("You have ", purse);
     } else {
+      // The worker icon and "4 / 5 free", the number in place of a sentence
+      // (owner, desk 18 Dec 2026: "1 / 6", graphic over text); in words on hover.
+      this.meta.title = `${free} of ${workers.total} ${workers.total === 1 ? "worker" : "workers"} free`;
       this.meta.replaceChildren(
         glyph(WORKER, "build-menu__meta-icon"),
-        `${free} of ${workers.total} ${workers.total === 1 ? "worker" : "workers"} free`,
+        `${free} / ${workers.total} free`,
         outpost ? " · Outpost limits" : hall > 0 ? ` · ${hallName} level ${hall}` : ` · No ${hallName}`,
       );
     }
@@ -686,7 +698,11 @@ export class BuildMenu {
       const spoken = document.createElement("span");
       spoken.className = "u-visually-hidden";
       spoken.textContent = " · all built";
-      count.replaceChildren(`${offer.owned} of ${offer.most}`, spoken);
+      count.replaceChildren(`${offer.owned} / ${offer.most}`, spoken);
+    }
+    // "2 / 3" read out as "2 of 3 built".
+    if (offer.status !== "locked" && offer.price === undefined && offer.stored === null) {
+      count.title = offer.status === "maxed" ? `${offer.owned} of ${offer.most}, all built` : builtWords(offer);
     }
 
     button.append(picture(offer, "build-tile__picture", kind), title, count);
@@ -731,6 +747,7 @@ export class BuildMenu {
       offer.stored !== null || (offer.status === "locked" && !needsSayIt)
         ? tileLine(offer, kind)
         : builtLine(offer);
+    if (count.textContent === builtLine(offer)) count.title = builtWords(offer);
     head.append(title, count);
 
     const blurb = document.createElement("p");

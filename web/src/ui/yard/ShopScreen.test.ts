@@ -359,10 +359,10 @@ describe("ShopScreen", () => {
       "3 Shiny to reach stone",
     );
     // Stone: only the level-1 Block, 3 Shiny.
-    expect(card("BLK2")!.querySelector(".shop-card__meta")!.textContent).toBe("1 Block to raise");
+    expect(card("BLK2")!.querySelector(".shop-card__meta")!.textContent).toBe("1 Block");
     expect(button("BLK2").getAttribute("aria-label")).toBe("Buy Stone Blocks, 3 Shiny");
     // Metal: 3 + 6 for the first, 6 for the second; on sale at Town Hall 2 (beta 8).
-    expect(card("BLK3")!.querySelector(".shop-card__meta")!.textContent).toBe("2 Blocks to raise");
+    expect(card("BLK3")!.querySelector(".shop-card__meta")!.textContent).toBe("2 Blocks");
     expect(button("BLK3").disabled).toBe(false);
     expect(button("BLK3").getAttribute("aria-label")).toBe("Buy Metal Blocks, 15 Shiny");
 
@@ -381,18 +381,26 @@ describe("ShopScreen", () => {
     expect(spokenText(element.querySelector(".shop-status")!)).toBe("Stone Blocks: 1 Block raised, Shiny 3 spent.");
   });
 
-  it("hides a wall upgrade's button once every Block has reached it", () => {
+  it("greys a wall upgrade once every Block has reached it, and says why on a tap", () => {
     const { card, button } = setup({
       buildingdata: { "0": { id: 0, t: 14, X: 0, Y: 0, l: 3 }, "1": { id: 1, t: 17, X: 100, Y: 100, l: 3 } },
     });
 
     expect(card("BLK2")!.dataset["state"]).toBe("reached");
-    expect(card("BLK2")!.querySelector(".shop-card__meta")!.textContent).toBe(
-      "All stone or better",
+    // No line: the greyed Buy says it (owner, desk 18 Dec 2026).
+    expect(card("BLK2")!.querySelector<HTMLElement>(".shop-card__meta")!.hidden).toBe(true);
+    expect(button("BLK2").hidden).toBe(false);
+    expect(button("BLK2").disabled).toBe(true);
+    expect(button("BLK2").title).toBe("All stone or better.");
+    expect(button("BLK2").classList.contains("shop-card__buy--done")).toBe(true);
+    expect(button("BLK3").disabled).toBe(true);
+    expect(button("BLK4").disabled).toBe(false);
+    expect(button("BLK4").classList.contains("shop-card__buy--done")).toBe(false);
+    // The Block's picture in place of the sentence, which a screen reader still hears.
+    expect(card("BLK4")!.querySelector<HTMLImageElement>(".shop-card__wall")!.src).toContain("17.4.jpg");
+    expect(card("BLK4")!.querySelector(".shop-card__blurb .u-visually-hidden")!.textContent).toBe(
+      "Every lower Block becomes gold, healed to full.",
     );
-    expect(button("BLK2").hidden).toBe(true);
-    expect(button("BLK3").hidden).toBe(true);
-    expect(button("BLK4").hidden).toBe(false);
   });
 
   it("offers Repair everything now while something is damaged, through repair/instant", async () => {

@@ -48,7 +48,9 @@ describe("CatapultPanel", () => {
     // The putty row tells the truth about what putty does: speed, armour, time.
     expect(panel.element.querySelectorAll(".attack-picker__badge")).toHaveLength(0);
     panel.update(view({ creepsAlive: 3 }));
-    expect(row(panel, 3).querySelector(".attack-catapult__detail")!.textContent).toBe(
+    // The effect as icons and numbers; the words on hover (owner, desk 18 Dec 2026).
+    expect(row(panel, 3).querySelector(".attack-catapult__detail")!.textContent).toBe("x1.440%15s");
+    expect(row(panel, 3).querySelector<HTMLElement>(".attack-catapult__detail")!.title).toBe(
       "Enrages your monsters: speed x1.4, armour 40%, 15 s",
     );
     expect(row(panel, 3).textContent).not.toContain("no effect");
@@ -56,7 +58,7 @@ describe("CatapultPanel", () => {
       "Enrages your monsters: speed x2, armour 90%, 40 s",
     );
     expect(tier(panel, "pu1").title).toContain("Enrages your monsters");
-    expect(row(panel, 2).querySelector(".attack-catapult__detail")!.textContent).toMatch(/damage per building/);
+    expect(row(panel, 2).querySelector<HTMLElement>(".attack-catapult__detail")!.title).toMatch(/damage per building/);
     panel.destroy();
   });
 
@@ -132,7 +134,7 @@ describe("CatapultPanel", () => {
     // The greyed Arm says it in a bubble on a tap; the effect line stays (window layout, rule 7).
     expect(arm(panel, 2).dataset["why"]).toBe("Already fired this attack.");
     expect(arm(panel, 2).parentElement!.classList.contains("why-wrap")).toBe(true);
-    expect(row(panel, 2).querySelector(".attack-catapult__detail")!.textContent).toMatch(/damage per building/);
+    expect(row(panel, 2).querySelector<HTMLElement>(".attack-catapult__detail")!.title).toMatch(/damage per building/);
     panel.update(view({ pool: { r1: 5_000, r2: 0, r3: 0 } }));
     expect(arm(panel, 1).disabled).toBe(true);
     expect(row(panel, 1).textContent).toContain("Not enough");

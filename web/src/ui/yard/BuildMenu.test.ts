@@ -105,7 +105,7 @@ describe("BuildMenu", () => {
     expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
     expect(tileTypes(menu)).toEqual(["1", "2", "3", "4", "6"]);
     expect(menu.element.querySelector(".build-menu__meta")?.textContent).toBe(
-      "1 of 1 worker free · Town Hall level 3",
+      "1 / 1 free · Town Hall level 3",
     );
   });
 
@@ -117,7 +117,7 @@ describe("BuildMenu", () => {
     expect(cannon.tagName).toBe("BUTTON");
     expect(cannon.querySelector("img")?.getAttribute("src")).toBe("/assets/buildingbuttons/20.jpg");
     expect(cannon.querySelector(".build-tile__name")?.textContent).toBe("Cannon Tower");
-    expect(cannon.querySelector(".build-tile__count")?.textContent).toBe("1 of 4 built");
+    expect(cannon.querySelector(".build-tile__count")?.textContent).toBe("1 / 4");
   });
 
   it("a tile's name carries its widest word's width, so the CSS shrinks it rather than breaking it", () => {
@@ -185,7 +185,7 @@ describe("BuildMenu", () => {
     menu.turn(1);
     const locker = tile(menu, 8);
     expect(locker.querySelector(".build-badge--maxed")).not.toBeNull();
-    expect(locker.querySelector(".build-tile__count")?.textContent).toBe("1 of 1 · all built");
+    expect(locker.querySelector(".build-tile__count")?.textContent).toBe("1 / 1 · all built");
   });
 
   it("sorts ready, then locked, then all built, ten to a page", () => {
@@ -219,7 +219,7 @@ describe("BuildMenu", () => {
     expect(tile(menu, 13).getAttribute("aria-pressed")).toBe("true");
     const panel = info(menu);
     expect(panel.querySelector(".build-info__name")?.textContent).toBe("Hatchery");
-    expect(panel.querySelector(".build-info__count")?.textContent).toBe("0 of 3 built");
+    expect(panel.querySelector(".build-info__count")?.textContent).toBe("0 / 3");
     expect(panel.querySelector(".build-info__blurb")?.textContent).toMatch(/Goo into the monsters/);
     expect([...panel.querySelectorAll(".build-need")].map((line) => spokenText(line))).toEqual([
       "Done: Town Hall level 1",

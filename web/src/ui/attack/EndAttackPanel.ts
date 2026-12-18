@@ -3,6 +3,7 @@ import type { AttackSummary, OutcomeTone } from "@/game/attack/attackSave";
 import type { ResourceAmounts } from "@/game/combat/rules";
 import { championName } from "@/ui/attack/ArmyPanel";
 import { RESOURCE_KEYS, resourceAmount, resourceName, type ResourceRealm } from "@/ui/resourceIcon";
+import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { Panel } from "@/ui/Panel";
 import { weekendChip } from "@/ui/events/weekendUi";
 import { icon } from "@/ui/maproom1/icons";
@@ -66,7 +67,15 @@ export interface SavedInfo {
    * Under Hall, WP 2.10; a Descent fight the server's battle overruled). With
    * no title the panel keeps its own.
    */
-  readonly result?: { readonly title?: string; readonly outcome: string; readonly tone: OutcomeTone } | null;
+  readonly result?: {
+    readonly title?: string;
+    readonly outcome: string;
+    readonly tone: OutcomeTone;
+    /** The server's damage, when it landed its own: the bar follows it. */
+    readonly damage?: number;
+    /** The damage that wins, the mark on the bar ({@link AttackSummary.winAt}). */
+    readonly winAt?: number;
+  } | null;
   /** The saved line's words, when not just "Result saved." */
   readonly note?: string;
   /** A warning line under it, with the warning sign and tint: why no Repeat plan was saved (patch 8.3). */
@@ -145,6 +154,7 @@ export class EndAttackPanel {
   readonly panel: Panel;
 
   private readonly outcome: HTMLElement;
+  private readonly damage: HTMLElement;
   private readonly loot: HTMLElement;
   private readonly storageNote: HTMLElement;
   private readonly status: HTMLElement;
@@ -188,20 +198,42 @@ export class EndAttackPanel {
     reason.textContent = endReasonText(summary);
     reason.hidden = reason.textContent === "";
 
+    // The damage as a bar with the win mark on it, not a sentence (owner,
+    // desk 18 Dec 2026: "Change to progress bar ... Replace text with graphic").
+    this.damage = document.createElement("div");
+    this.damage.className = "attack-end__damage";
+    this.drawDamage(summary.damagePercent, summary.winAt ?? null);
+
+    // The counts as icons and numbers ("[house] 0 / 99"), the words on hover
+    // and for a screen reader; a champion's line stays words.
     const stats = document.createElement("dl");
     stats.className = "attack-end__stats";
-    const stat = (label: string, value: string): void => {
+    const stat = (label: string, value: string, iconName: GameIconName | null, words = value): void => {
+      const group = document.createElement("div");
+      group.className = `attack-end__stat${iconName ? "" : " attack-end__stat--words"}`;
       const dt = document.createElement("dt");
-      dt.textContent = label;
+      const term = document.createElement("span");
+      term.textContent = label;
+      if (iconName) {
+        term.className = "u-visually-hidden";
+        dt.append(gameIcon(iconName, { size: 24, decorative: true }), term);
+      } else dt.append(term);
       const dd = document.createElement("dd");
       dd.textContent = value;
-      stats.append(dt, dd);
+      group.title = `${label}: ${words}`;
+      group.append(dt, dd);
+      stats.append(group);
     };
-    stat("Damage", `${Math.floor(summary.damagePercent)}%`);
-    stat("Buildings destroyed", `${summary.buildingsDestroyed} of ${summary.buildingsTotal}`);
-    stat("Monsters lost", monstersLostText(summary));
+    const total = summary.monstersSent + summary.monstersBorn;
+    stat(
+      "Buildings destroyed",
+      `${summary.buildingsDestroyed} / ${summary.buildingsTotal}`,
+      "townhall",
+      `${summary.buildingsDestroyed} of ${summary.buildingsTotal}`,
+    );
+    stat("Monsters lost", total === 0 ? "None sent" : `${summary.monstersLost} / ${total}`, "lost", monstersLostText(summary));
     if (summary.champions.length > 0) {
-      stat(summary.champions.length === 1 ? "Champion" : "Champions", championsText(summary));
+      stat(summary.champions.length === 1 ? "Champion" : "Champions", championsText(summary), null);
     }
 
     this.loot = document.createElement("ul");
@@ -289,6 +321,7 @@ export class EndAttackPanel {
 
     this.panel.setContent(
       outcome,
+      this.damage,
       reason,
       stats,
       this.loot,
@@ -343,6 +376,46 @@ export class EndAttackPanel {
     if (node) this.actions.prepend(node);
   }
 
+  /**
+   * The damage bar: filled to the damage, the number on it, and where a
+   * damage wins (a camp's 90%) a notch with the mark over it; green once won.
+   */
+  private drawDamage(damagePercent: number, winAt: number | null): void {
+    const damage = Math.max(0, Math.min(100, Math.floor(damagePercent)));
+    const won = winAt !== null && damagePercent >= winAt;
+    const bar = this.damage;
+    bar.className = `attack-end__damage${winAt === null ? "" : " attack-end__damage--goal"}${won ? " attack-end__damage--won" : ""}`;
+    bar.setAttribute("role", "meter");
+    bar.setAttribute("aria-label", "Damage");
+    bar.setAttribute("aria-valuemin", "0");
+    bar.setAttribute("aria-valuemax", "100");
+    bar.setAttribute("aria-valuenow", String(damage));
+    bar.setAttribute("aria-valuetext", winAt === null ? `${damage}% damage` : `${damage}% damage, ${winAt}% wins`);
+    bar.title = winAt === null ? `${damage}% damage` : `${damage}% damage; ${winAt}% wins`;
+    const track = document.createElement("span");
+    track.className = "attack-end__damage-track";
+    const fill = document.createElement("span");
+    fill.className = "attack-end__damage-fill";
+    fill.style.width = `${damage}%`;
+    const text = document.createElement("span");
+    text.className = "attack-end__damage-text";
+    text.append(gameIcon("yarddamage", { size: 24, decorative: true }), `${damage}%`);
+    track.append(fill);
+    if (winAt !== null) {
+      const mark = document.createElement("span");
+      mark.className = "attack-end__damage-mark";
+      mark.style.left = `${winAt}%`;
+      mark.setAttribute("aria-hidden", "true");
+      const goal = document.createElement("span");
+      goal.className = "attack-end__damage-goal";
+      goal.textContent = `${winAt}%`;
+      mark.append(goal);
+      track.append(mark);
+    }
+    track.append(text);
+    bar.replaceChildren(track);
+  }
+
   /** Back to "Saving…", for a retry. */
   setSaving(): void {
     this.status_ = "saving";
@@ -359,6 +432,9 @@ export class EndAttackPanel {
     if (info.result) {
       if (info.result.title) this.panel.setTitle(info.result.title);
       this.outcome.textContent = info.result.outcome;
+      if (info.result.damage !== undefined) {
+        this.drawDamage(info.result.damage, info.result.winAt ?? this.options.summary.winAt ?? null);
+      }
       this.panel.element.classList.remove("attack-end--win", "attack-end--lose", "attack-end--neutral");
       this.panel.element.classList.add(`attack-end--${info.result.tone}`);
     }

@@ -1931,6 +1931,3 @@
   filter: brightness(1.08);
 }
 
-:root[data-skin] .panel.kit .build-info__instant:disabled {
-  filter: saturate(0.6) brightness(0.8);
-}

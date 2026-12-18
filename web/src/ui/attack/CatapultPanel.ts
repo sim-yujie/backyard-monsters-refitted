@@ -1,5 +1,6 @@
 import { BOMBS, type BombStats } from "@/game/combat/rules";
 import { formatAmount } from "@/ui/format";
+import { iconAmount } from "@/ui/gameIcon";
 import { Panel } from "@/ui/Panel";
 import { resourceIcon, resourceKeyOf } from "@/ui/resourceIcon";
 import { whyWrap } from "@/ui/yard/whyBubble";
@@ -77,6 +78,25 @@ const shortCost = (value: number): string => {
   if (value >= 1_000_000) return `${+(value / 1_000_000).toFixed(1)}M`;
   if (value >= 1_000) return `${+(value / 1_000).toFixed(1)}K`;
   return String(value);
+};
+
+/**
+ * A bomb's effect as painted icons and numbers (owner, desk 18 Dec 2026:
+ * "Replace text with graphic where possible"): "[fist] 7K" for a damage
+ * bomb, "[speed] x1.4 [shield] 40% [clock] 15s" for putty; the words on
+ * hover and for a screen reader.
+ */
+export const bombEffect = (bomb: BombStats): HTMLElement[] => {
+  if (bomb.damage > 0) {
+    const words = `${shortCost(bomb.damage)} damage per building`;
+    return [iconAmount("damage", shortCost(bomb.damage), { label: words, size: 24 })];
+  }
+  const armour = Math.round((bomb.damageMult ?? 0) * 100);
+  return [
+    iconAmount("speed", `x${bomb.speed ?? 1}`, { label: `Speed x${bomb.speed ?? 1}`, size: 24 }),
+    iconAmount("shield", `${armour}%`, { label: `Armour ${armour}%`, size: 24 }),
+    iconAmount("time", `${bomb.speedlength ?? 0}s`, { label: `For ${bomb.speedlength ?? 0} seconds`, size: 24 }),
+  ];
 };
 
 /** A putty bomb's effect as Flash words it: `bomb_pu_description` with its three figures. */
@@ -168,16 +188,16 @@ export class CatapultPanel {
       return;
     }
 
-    const lead = document.createElement("p");
-    lead.className = "attack-picker__lead";
-    lead.textContent = "Pick a size, arm it, then tap the yard.";
-    body.append(lead);
-
     for (const resource of [1, 2, 3]) {
       const tiers = BOMBS.filter((bomb) => bomb.resource === resource);
       if (tiers.length > 0) body.append(this.buildRow(resource, tiers));
     }
-    body.append(this.note);
+    // The one hint, at the foot as the Army tab's "Pick monsters, then tap
+    // ground", so the rows start where the Army tab's do.
+    const lead = document.createElement("p");
+    lead.className = "attack-picker__lead";
+    lead.textContent = "Pick a size, arm it, then tap the yard.";
+    body.append(this.note, lead);
   }
 
   get element(): HTMLElement {
@@ -341,7 +361,11 @@ export class CatapultPanel {
       // no taller than an open one.
       const block =
         why !== "" ? why : payable ? "" : `Not enough: you have ${formatAmount(have ?? 0)}.`;
-      row.detail.textContent = bomb.damage > 0 ? `${shortCost(bomb.damage)} damage per building` : puttyText(bomb);
+      if (row.detail.dataset["bomb"] !== bomb.id) {
+        row.detail.dataset["bomb"] = bomb.id;
+        row.detail.replaceChildren(...bombEffect(bomb));
+        row.detail.title = bomb.damage > 0 ? `${shortCost(bomb.damage)} damage per building` : puttyText(bomb);
+      }
       row.why.textContent = block;
       if (block !== "") row.arm.dataset["why"] = block;
       else delete row.arm.dataset["why"];

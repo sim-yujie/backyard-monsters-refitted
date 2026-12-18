@@ -20,6 +20,7 @@ import { iconAmount } from "@/ui/gameIcon";
 import { centreWindow, type CentreWindow } from "@/ui/centreWindow";
 import { Panel } from "@/ui/Panel";
 import { resourceAmount, resourceIcon, resourceName, type ResourceRealm } from "@/ui/resourceIcon";
+import { wallTierPictureUrl } from "@/game/yard/buildButtonArt";
 import { ShinyButton } from "./ShinyButton";
 import { whyWrap } from "./whyBubble";
 import "@/ui/styles/shop.css";
@@ -168,13 +169,24 @@ export const WALLS_NOTE =
 export const INFERNO_WALLS_NOTE =
   "Each Block costs 3 Shiny to reach granite, then 6 more for forged steel. Blocks still being built or upgraded are finished.";
 
-/** The line under a wall upgrade's blurb. */
+/**
+ * The number under a wall upgrade's picture, "3 Blocks"; nothing once it is
+ * done (owner, desk 18 Dec 2026: "Shop wall options too wordy. Just disable
+ * if no longer valid."): the greyed Buy says why on a tap ({@link wallWhy}).
+ */
 export const wallMeta = (offer: WallOffer): string => {
-  const { tier, blocks, state } = offer;
-  if (state.kind === "none") return "No Blocks in this yard yet.";
-  if (state.kind === "reached") return `All ${tier.material} or better`;
-  return `${formatAmount(blocks)} ${blocks === 1 ? "Block" : "Blocks"} to raise`;
+  const { blocks, state } = offer;
+  if (state.kind !== "buy") return "";
+  return `${formatAmount(blocks)} ${blocks === 1 ? "Block" : "Blocks"}`;
 };
+
+/** Why a wall upgrade's Buy is greyed once there is nothing left to raise. */
+export const wallWhy = (offer: WallOffer): string | null =>
+  offer.state.kind === "none"
+    ? "No Blocks yet."
+    : offer.state.kind === "reached"
+      ? `All ${offer.tier.material} or better.`
+      : null;
 
 /** The line under the Protection heading: how long the yard (the Inferno's, on `kind` "inferno") is still protected. */
 export const protectionText = (
@@ -506,29 +518,51 @@ export class ShopScreen {
 
   private wallCard(offer: WallOffer): HTMLElement {
     const { tier, state } = offer;
-    const card = this.card(
-      tier.item,
-      tier.name,
-      `Every lower Block becomes ${tier.material}, healed to full.`,
-      "Buy",
-      () => void this.buy(tier.item, tier.name),
-      true,
-    );
+    const blurb = `Every lower Block becomes ${tier.material}, healed to full.`;
+    const card = this.card(tier.item, tier.name, blurb, "Buy", () => void this.buy(tier.item, tier.name), true);
+    // Once: the Block's own picture in place of the sentence, which stays
+    // for a screen reader and on hover (owner, desk 18 Dec 2026: too wordy).
+    if (card.element.dataset["wall"] === undefined) this.drawWall(card, blurb, offer);
     setText(card.meta, wallMeta(offer));
+    card.meta.hidden = card.meta.textContent === "";
     card.element.dataset["state"] = state.kind;
+    // Never hidden: a tier there is nothing left to raise to is simply
+    // greyed, and a tap on it says why ("All stone or better.").
+    card.button.element.hidden = false;
+    card.wrap.hidden = false;
+    card.button.element.classList.toggle("shop-card__buy--done", state.kind !== "buy");
     if (state.kind === "buy") {
-      card.button.element.hidden = false;
       card.button.setPrice(state.price);
       card.button.setBlocked(state.blocked);
       setText(card.gate, state.blocked ?? "");
       card.gate.hidden = state.blocked === null;
     } else {
-      card.button.element.hidden = true;
-      card.button.setBlocked(state.kind === "reached" ? "Already reached." : "No Blocks yet.");
-      card.gate.hidden = true;
+      const why = wallWhy(offer);
+      card.button.setBlocked(why);
+      setText(card.gate, why ?? "");
+      card.gate.hidden = why === null;
     }
-    card.wrap.hidden = card.button.element.hidden;
     return card.element;
+  }
+
+  /** A wall card's picture: the Block in the tier's material, beside the name. */
+  private drawWall(card: Card, blurb: string, offer: WallOffer): void {
+    const text = card.element.querySelector<HTMLElement>(".shop-card__blurb");
+    if (!text) return;
+    card.element.dataset["wall"] = String(offer.tier.tier);
+    card.element.classList.add("shop-card--wall");
+    const picture = document.createElement("img");
+    picture.className = "shop-card__wall";
+    picture.src = wallTierPictureUrl(offer.tier.tier, offer.tier.item.endsWith("I"));
+    picture.alt = "";
+    picture.decoding = "async";
+    picture.title = blurb;
+    const spoken = document.createElement("span");
+    spoken.className = "u-visually-hidden";
+    spoken.textContent = blurb;
+    text.replaceChildren(spoken);
+    // The picture leads the card, the name and the count beside it.
+    card.element.prepend(picture);
   }
 
   /**
