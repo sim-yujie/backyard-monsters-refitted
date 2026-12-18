@@ -912,3 +912,116 @@
 .crystal-slot--unowned .crystal-slot__gate {
   display: none;
 }
+
+/* ── The junkyard kit (window roll-out batch 7, owner 18 Dec 2026) ─────────
+ * The Champion Cage's Abilities view (`win-champion`) and the crystal
+ * pop-ups (`win-popup`): each champion's row a tin plate, his three gems in
+ * steel-rimmed slots (an unlocked one keeps his crystal's colour as a glow
+ * in the well; ready to unlock, the orange rim), the crystals held and the
+ * Next mark on the orange tin tag. */
+
+:root[data-skin] .win-champion .crystal-row {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+  background: none;
+  padding: 10px 14px;
+}
+
+.win-champion .crystal-row__name {
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .win-champion .crystal-row__portrait {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 7px stretch;
+  padding: 4px;
+  background: none;
+}
+
+:root[data-skin] .win-champion .crystal-pill {
+  padding: 1px 10px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / 5px 10px stretch;
+  background: none;
+  color: var(--kit-ink);
+  text-shadow: 0 1px 0 #000;
+}
+
+:root[data-skin] .win-champion .crystal-slot {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 10px stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 85%);
+}
+
+:root[data-skin] .win-champion .crystal-slot--ready {
+  border-image-source: var(--kit-slot-on);
+}
+
+/* Unlocked: his crystal's colour glowing in the well. */
+:root[data-skin] .win-champion .crystal-slot--unlocked {
+  background: radial-gradient(ellipse at 50% 45%, rgb(var(--crystal-shade) / 45%), transparent 70%);
+  background-clip: padding-box;
+}
+
+:root[data-skin] .win-champion .crystal-slot.crystal-slot--holding {
+  background: none;
+}
+
+:root[data-skin] .win-champion .crystal-slot__next {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 5px stretch;
+  background: none;
+  color: var(--kit-ink-dark);
+  text-shadow: none;
+}
+
+/* The crystals held, how many are unlocked, the line about the last one touched. */
+.win-champion :is(.crystal-abilities__count, .crystal-abilities__total) {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-champion :is(.crystal-abilities__how, .crystal-abilities__note) {
+  color: #e8dcc6;
+}
+
+:root[data-skin] .win-champion .crystal-abilities__inspector {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+  background: none;
+  color: var(--kit-ink);
+}
+
+/* The pop-ups: the name painted on, the champion in a slot. */
+.win-popup.crystal-dialog .crystal-dialog__name {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-popup.crystal-dialog :is(.crystal-dialog__sub, .crystal-dialog__line) {
+  color: #e8dcc6;
+}
+
+:root[data-skin] .win-popup.crystal-dialog .crystal-hero__portrait {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 10px stretch;
+  padding: 6px;
+  background: none;
+}
+
+:root[data-skin] .win-popup.crystal-dialog .crystal-dialog__actions .btn {
+  min-height: 44px;
+}

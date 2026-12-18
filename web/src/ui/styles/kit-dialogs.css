@@ -783,10 +783,11 @@
 
 /* The shield left: the dark tin strip with the shield on its end. */
 :root[data-skin] .win-popup .attack-shield-dialog__left {
-  display: inline-flex;
+  display: flex;
   align-self: flex-start;
   align-items: center;
   gap: 6px;
+  width: fit-content;
   min-height: 36px;
   padding: 2px 16px 2px 10px;
   border: 0 solid transparent;
@@ -816,7 +817,18 @@
 :root[data-skin] .win-popup.attack-friend-dialog .takeover-dialog__actions {
   --kit-rack-width: 18px;
 
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
   padding: 10px 14px;
   border: 0 solid transparent;
   border-image: var(--kit-rack) var(--kit-rack-slice) fill / var(--kit-rack-width) stretch;
+}
+
+/* The two buttons share the board, as the Attack window's Cancel and Attack. */
+:root[data-skin] .win-popup:is(.shielded-outposts-dialog, .attack-shield-dialog, .attack-friend-dialog) .takeover-dialog__actions > .btn {
+  min-width: 0;
+  min-height: 44px;
+  justify-content: center;
+  white-space: nowrap;
 }
