@@ -87,8 +87,8 @@
 .housing-space__block {
   position: relative;
   flex: 1 1 0;
-  min-width: 28px;
-  height: 22px;
+  min-width: 44px;
+  height: 30px;
   padding: 0;
   overflow: hidden;
   border: 1px solid rgb(255 255 255 / 18%);
@@ -120,8 +120,8 @@
   position: relative;
   display: block;
   font-family: var(--font-display);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: 15px;
+  line-height: 28px;
   color: #fff8ec;
   text-shadow: 0 1px 0 #1a1008, 1px 0 0 #1a1008, -1px 0 0 #1a1008, 0 -1px 0 #1a1008;
 }
@@ -131,7 +131,22 @@
 }
 
 .housing-space__block--this .housing-space__number {
-  line-height: 18px;
+  line-height: 26px;
+}
+
+/* A thumb's target on a touch screen. */
+@media (pointer: coarse) {
+  .housing-space__block {
+    height: 44px;
+  }
+
+  .housing-space__number {
+    line-height: 42px;
+  }
+
+  .housing-space__block--this .housing-space__number {
+    line-height: 40px;
+  }
 }
 
 /* A Housing that houses nothing (being built, too damaged): dim, the tools mark. */

@@ -91,7 +91,7 @@ export class HousingView {
     this.space.className = "housing-space";
     this.living = document.createElement("section");
     this.living.className = "housing-living";
-    this.living.setAttribute("aria-label", "Living here");
+    this.living.setAttribute("aria-label", "Your army");
     this.element.append(this.space, this.living);
   }
 
@@ -197,11 +197,21 @@ export class HousingView {
     });
 
     const parts: HTMLElement[] = [numbers, bar];
-    // The tab's one hint: only when the player must act (rule 9).
-    if (buildings.length === 0 || full) {
+    // The tab's one hint, only when the player must act (rule 9): none built;
+    // this Housing too damaged to house anything (what to do about it); else full.
+    const mine = buildings.findIndex((row) => row.id === this.focus);
+    const words =
+      buildings.length === 0
+        ? `Build a ${name} to house monsters`
+        : mine >= 0 && buildings[mine]!.zero === "damaged"
+          ? `Repair ${name} ${mine + 1} to use its space`
+          : full
+            ? `${name} full`
+            : null;
+    if (words) {
       const hint = document.createElement("p");
       hint.className = "housing-space__hint";
-      hint.textContent = buildings.length === 0 ? `Build a ${name} to house monsters` : `${name} full`;
+      hint.textContent = words;
       parts.push(hint);
     }
     this.expansionClock = null;
@@ -225,7 +235,8 @@ export class HousingView {
     const head = document.createElement("h3");
     head.className = "housing-living__title";
     const words = document.createElement("span");
-    words.textContent = "Living here";
+    // One army for every Housing: not "Living here", which read as this building's (astra).
+    words.textContent = "Your army";
     head.append(words);
     head.title = rows.length > 0 ? armyCount(rows) : "No monsters yet";
 

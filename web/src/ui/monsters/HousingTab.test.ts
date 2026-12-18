@@ -175,6 +175,15 @@ describe("HousingTab: the buildings", () => {
     expect(element.querySelector(".housing-space__legend")).toBeNull();
   });
 
+  it("opened on a Housing too damaged to house anything, its one hint says to repair it", () => {
+    const { element } = setup(
+      { buildingdata: { "1": housing(1, 6), "2": housing(2, 6), "3": housing(3, 6) }, buildinghealthdata: { "3": 8 } },
+      { buildingId: 3 },
+    );
+    expect(hint(element)).toBe("Repair Housing 3 to use its space");
+    expect(element.querySelectorAll(".housing-space__hint")).toHaveLength(1);
+  });
+
   it("rings the building the tab was opened from, and a block pans to its Housing", () => {
     const { element, selectBuilding } = setup({}, { buildingId: 3 });
     const marked = element.querySelectorAll(".housing-space__block--this");

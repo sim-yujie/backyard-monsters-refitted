@@ -88,9 +88,9 @@ describe("LockerTab: the list", () => {
     expect(ids).not.toContain("C18");
     // The Hatch tab's cards: the price short, the locker level waited for, nothing more once unlocked.
     expect(spokenText(row(element, "C16"))).toBe("Vorg Putty 384K");
-    expect(spokenText(row(element, "C17"))).toMatch(/^Slimeattikus Lv 3$/);
+    expect(spokenText(row(element, "C17"))).toMatch(/^Slimeattikus Locker 3$/);
     expect(row(element, "C17").title).toBe("Slimeattikus: needs Locker 3");
-    expect(spokenText(row(element, "C19"))).toMatch(/^Rezghul Lv 3$/);
+    expect(spokenText(row(element, "C19"))).toMatch(/^Rezghul Locker 3$/);
     expect(spokenText(row(element, "C1"))).toBe("Pokey Unlocked");
     expect(row(element, "C1").textContent).toBe("Pokey Unlocked");
     expect(row(element, "C16").querySelector("img")!.getAttribute("src")).toBe(
@@ -200,7 +200,9 @@ describe("LockerTab: the running unlock", () => {
     expect(overdrive!.disabled).toBe(false);
     // The running one is selected; the others cannot start.
     expect(row(element, "C4").getAttribute("aria-pressed")).toBe("true");
-    expect(spokenText(row(element, "C4"))).toBe("Fink Unlocking 2h 0m");
+    // Its card wears the hourglass; the time is the rack's alone.
+    expect(spokenText(row(element, "C4"))).toBe("Fink Unlocking");
+    expect(row(element, "C4").title).toBe("Fink: unlocking, 2h 0m left");
     // Its plate has nothing to add: the rack shows it.
     expect(element.querySelector<HTMLElement>(".locker-detail__action")!.hidden).toBe(true);
     row(element, "C2").click();

@@ -184,10 +184,6 @@
   filter: grayscale(0.6) brightness(0.8);
 }
 
-.locker .locker-card--unlocking .locker-card__state {
-  color: #9fd8ff;
-}
-
 /* ── The chosen monster's plate ─────────────────────────────────────────── */
 
 .locker .locker__detail {

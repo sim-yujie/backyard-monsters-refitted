@@ -1900,14 +1900,15 @@
 .hatch-info__level--inferno .hatch-info__academy {
   color: var(--colour-text-strong);
 }
+/* "Inferno Lv 2" on every screen (window layout batch 1, astra: the whole
+   "Level 2 · Infernal Academy" ran under the plate's Details on a computer);
+   the building's whole name stays on hover. */
 .hatch-info__level-short {
-  display: none;
+  display: inline;
+  white-space: nowrap;
 }
-@media (max-width: 620px), (max-height: 500px) {
-  .hatch-info__level-short {
-    display: inline;
-    white-space: nowrap;
-  }
+.hatch-info__level-full {
+  display: none;
 }
 .hatch-info__level--inferno::before {
   content: "";

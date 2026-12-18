@@ -87,8 +87,6 @@ export class LockerTab implements MonstersTab {
   /** The plate's Details: the monster's blurb shown. */
   private detailsOpen = false;
   private runningRefs: RunningRefs | null = null;
-  /** Row countdowns, refreshed once a second. */
-  private rowClocks: { node: HTMLElement; endsAt: number }[] = [];
   /** Long-lived Shiny buttons, so an armed one survives the redraws. */
   private readonly shiny = new Map<string, ShinyButton>();
   /** Plain buttons disabled while any locker request runs. */
@@ -155,7 +153,6 @@ export class LockerTab implements MonstersTab {
 
   tick(): void {
     const now = this.store.now();
-    for (const clock of this.rowClocks) clock.node.textContent = duration(clock.endsAt - now);
     const running = runningUnlock(this.store);
     if (running && this.runningRefs) this.drawRunningClock(running, this.runningRefs);
     const finish = this.shiny.get("finish");
@@ -358,7 +355,6 @@ export class LockerTab implements MonstersTab {
    * wears the padlock on its grey picture, as in the Hatch tab.
    */
   private renderList(rows: readonly LockerRow[]): void {
-    this.rowClocks = [];
     const items = rows.map((row) => {
       const item = document.createElement("li");
       const button = document.createElement("button");
@@ -372,7 +368,9 @@ export class LockerTab implements MonstersTab {
       button.addEventListener("click", () => this.select(row.monster.id));
 
       const name = document.createElement("span");
-      name.className = `hatch-monster__name${row.monster.name.length > 9 ? " hatch-monster__name--mid" : ""}`;
+      // As the Hatch tab's cards: a long name a little smaller, so it is never cut with "…".
+      const letters = row.monster.name.length;
+      name.className = `hatch-monster__name${letters > 10 ? " hatch-monster__name--long" : ""}${letters > 8 ? " hatch-monster__name--mid" : ""}`;
       name.textContent = row.monster.name;
       const state = document.createElement("span");
       state.className = "hatch-monster__note locker-card__state";
@@ -387,11 +385,12 @@ export class LockerTab implements MonstersTab {
           break;
         }
         case "unlocking": {
-          const clock = document.createElement("span");
-          clock.className = "locker-card__clock";
-          clock.textContent = duration(row.state.endsAt - this.store.now());
-          this.rowClocks.push({ node: clock, endsAt: row.state.endsAt });
-          state.append(gameIcon("time", { size: 16, label: "Unlocking" }), clock);
+          // The rack above has its time: the card wears only the hourglass (no repeated countdown).
+          const word = document.createElement("span");
+          word.className = "u-visually-hidden";
+          word.textContent = "Unlocking";
+          state.append(word);
+          button.title = `${row.monster.name}: unlocking, ${duration(row.state.endsAt - this.store.now())} left`;
           marks.push(gameIcon("time", { decorative: true, className: "hatch-monster__lock" }));
           break;
         }
@@ -401,7 +400,8 @@ export class LockerTab implements MonstersTab {
           break;
         case "locked": {
           const where = this.realm === "inferno" ? this.words.locker : "Locker";
-          state.textContent = `Lv ${row.state.need}`;
+          // "Locker 4", not "Lv 4": the level is the Locker's, not the monster's (astra).
+          state.textContent = `${where} ${row.state.need}`;
           button.title = `${row.monster.name}: needs ${where} ${row.state.need}`;
           marks.push(lockArt(26, "hatch-monster__lock"));
           break;
