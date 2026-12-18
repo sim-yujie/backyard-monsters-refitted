@@ -4,6 +4,8 @@ import { DEFENCE_REFUSAL_TEXT, defenceRefusal, lootTakenOf } from "@/game/defenc
 import { pictureFor, playerPicture, showPlayerPicture } from "@/game/playerPicture";
 import { agoText } from "@/ui/attack/autoAttackText";
 import { centreWindow, type CentreWindow } from "@/ui/centreWindow";
+import { gameIcon } from "@/ui/gameIcon";
+import { whyWrap } from "@/ui/yard/whyBubble";
 import { Panel } from "@/ui/Panel";
 import { RESOURCE_KEYS, resourceAmount } from "@/ui/resourceIcon";
 import "@/ui/styles/defences.css";
@@ -19,6 +21,13 @@ import { el } from "@/ui/dom";
  *
  * It docks where the mailbox does. The screen only shows and reports;
  * `DefencesDoor` fetches the list and opens a replay.
+ *
+ * Window roll-out batch 3 (owner, 18 Dec 2026): the junkyard kit, pictures
+ * for words. Each attack a riveted plate: the attacker's picture in the
+ * kit's slot, name and time, then icons and numbers: the damage done, the
+ * loot lost in red with "−" (owner, 28 Oct), the housed monsters lost and a
+ * white flag when they left. A replay that cannot be watched keeps a greyed
+ * Watch that says why on a tap; the intro line went.
  */
 
 export interface DefencesScreenOptions {
@@ -77,7 +86,8 @@ export class DefencesScreen {
 
     // Not Panel's own close, which removes the element for good: the screen
     // opens and closes many times over one scene.
-    const panel = new Panel({ title: "Defences", className: "defences-screen", closable: false });
+    // `kit`: the junkyard kit (kit.css); `win-defences`: this window's own name (a background of its own later).
+    const panel = new Panel({ title: "Defences", className: "defences-screen kit win-defences", closable: false });
     this.element = panel.element;
     this.centre = centreWindow(this.element, () => this.close());
     this.element.hidden = true;
@@ -95,13 +105,12 @@ export class DefencesScreen {
     close.addEventListener("click", () => this.close());
     panel.titlebar.append(close);
 
-    const intro = el("p", "defences-intro", "The last 20 attacks on your yard.");
     this.status = el("p", "defences-status");
     this.status.setAttribute("role", "status");
     this.status.hidden = true;
     this.rows = el("ul", "defences-list");
     this.rows.setAttribute("aria-label", "Attacks on your yard");
-    panel.setContent(intro, this.status, this.rows);
+    panel.setContent(this.status, this.rows);
     this.render();
   }
 
@@ -211,22 +220,44 @@ export class DefencesScreen {
     when.title = new Date(defence.landedAt * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
     head.append(when);
 
+    // Icons and numbers, the words for a screen reader and a hover.
     const facts = el("div", "defences-row__facts");
-    facts.append(el("span", "defences-row__damage", damageText(defence)));
+    const damage = el("span", "defences-row__damage");
+    const damageWords = damageText(defence);
+    damage.title = damageWords;
+    damage.setAttribute("aria-label", damageWords);
+    damage.append(
+      gameIcon("yarddamage2", { size: 24, decorative: true }),
+      el("span", "defences-row__figure", `${Math.max(0, Math.round(defence.damageDone))}%`),
+    );
+    facts.append(damage);
     const lost = lootTakenOf(defence.loot);
     const loot = RESOURCE_KEYS.filter((key) => lost[key] > 0);
     if (loot.length > 0) {
       const taken = el("span", "defences-row__loot");
       taken.setAttribute("aria-label", "Loot lost");
       taken.title = "Loot lost";
-      for (const key of loot) taken.append(resourceAmount(key, lost[key]));
+      for (const key of loot) taken.append(resourceAmount(key, lost[key], { change: "loss", compact: true }));
       facts.append(taken);
-    } else {
-      facts.append(el("span", "defences-row__loot defences-row__loot--none", "nothing looted"));
     }
     const housed = housedText(defence.housedLost);
-    if (housed) facts.append(el("span", "defences-row__housed", housed));
-    if (defence.left) facts.append(el("span", "defences-row__left", "they left the attack"));
+    if (housed) {
+      const gone = el("span", "defences-row__housed");
+      gone.title = housed;
+      gone.setAttribute("aria-label", housed);
+      gone.append(
+        gameIcon("lost", { size: 24, decorative: true }),
+        el("span", "defences-row__figure", String(Math.floor(defence.housedLost))),
+      );
+      facts.append(gone);
+    }
+    if (defence.left) {
+      const left = el("span", "defences-row__left");
+      left.title = "They left the attack";
+      left.setAttribute("aria-label", "They left the attack");
+      left.append(gameIcon("retreat", { size: 24, decorative: true }));
+      facts.append(left);
+    }
     main.append(head, facts);
 
     row.append(picture, main, this.action(defence));
@@ -235,13 +266,21 @@ export class DefencesScreen {
 
   private action(defence: Defence): HTMLElement {
     const refusal = this.refused.get(defence.id) ?? refusalText(defence);
-    if (refusal) return el("span", "defences-row__unavailable", refusal);
+    if (refusal) {
+      // Greyed, and a tap says why (owner, 18 Dec 2026: "Just disable if no longer valid").
+      const greyed = el("button", "btn btn--primary defences-row__unavailable", "Watch");
+      greyed.type = "button";
+      greyed.disabled = true;
+      greyed.dataset["why"] = refusal;
+      greyed.setAttribute("aria-label", `Watch ${defence.attacker.name}'s attack: ${refusal}`);
+      return whyWrap(greyed, "defences-row__action");
+    }
     const watch = el("button", "btn btn--primary defences-row__watch", this.busy === defence.id ? "Loading…" : "Watch");
     watch.type = "button";
     watch.disabled = this.busy !== null;
     watch.setAttribute("aria-label", `Watch ${defence.attacker.name}'s attack`);
     watch.addEventListener("click", () => this.options.onWatch(defence));
-    return watch;
+    return whyWrap(watch, "defences-row__action");
   }
 }
 

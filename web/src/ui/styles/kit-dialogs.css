@@ -1,0 +1,766 @@
+/*
+ * The junkyard kit (kit.css) on the game's dialogs: Settings, the Account
+ * menu, Support the game, Report a bug, the Alliance's confirms and the small
+ * pop-ups ("Still there?", "Stay protected?", "New version", Maintenance,
+ * Quality changed, Slow internet, Graphics, the quick check). Window roll-out
+ * batch 6 (owner, 18 Dec 2026: every window in beta 12; notes/decisions/
+ * window-layout.md, notes/active/window-style.md).
+ *
+ * Added only: no rule of kit.css or skin.css is changed here. Every window's
+ * panel has one root class (`win-settings`, `win-menu`, `win-support`,
+ * `win-bugreport`, `win-popup`, `win-alliance`), so a background variant can
+ * be given to a family later (--kit-bg, never the picture itself), and every
+ * rule below is scoped to those classes: other kit windows are not touched.
+ */
+
+/* ── The kit's background on the cards that are not Panels ─────────────── */
+
+/* "Stay protected?", the quick check and Maintenance already wear the skin's
+   frame (skin.css); the kit swaps its slate middle for the patchwork, as
+   `.panel.kit` does. */
+:root[data-skin] :is(.stay-protected, .presence-check, .maint-card).kit {
+  --skin-frame: var(--kit-frame);
+
+  background: var(--kit-bg) center / cover no-repeat padding-box;
+  box-shadow: inset 0 0 16px 2px rgb(0 0 0 / 55%);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 85%), 0 0 4px rgb(0 0 0 / 45%);
+}
+
+/* "New version": a glass pill before; now a small framed plate of the same
+   patchwork, its Reload the painted main button. */
+:root[data-skin] .update-prompt.kit {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 12px;
+  border-radius: 0;
+  border-image: var(--kit-frame) 100 fill / 26px round;
+  background: var(--kit-bg) center / cover no-repeat padding-box;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: inset 0 0 12px 2px rgb(0 0 0 / 55%);
+  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 45%));
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .update-prompt.kit .update-prompt__note {
+  color: #ffd27a;
+}
+
+:root[data-skin] .update-prompt.kit .update-prompt__reload {
+  --btn-ascent: var(--font-display-ascent);
+  --btn-descent: var(--font-display-descent);
+
+  min-height: 44px;
+  padding: 0 2px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0 var(--skin-button-cap);
+  border-radius: 0;
+  border-image-source: var(--skin-button);
+  border-image-slice: 0 var(--skin-button-slice) fill;
+  border-image-width: 0 var(--skin-button-cap);
+  border-image-repeat: stretch;
+  background: none;
+  color: #fff;
+  font-family: var(--font-display);
+  text-shadow:
+    0 2px 0 var(--skin-button-stroke), 2px 0 0 var(--skin-button-stroke), -2px 0 0 var(--skin-button-stroke), 0 -2px 0 var(--skin-button-stroke);
+}
+
+:root[data-skin] .update-prompt.kit .update-prompt__close {
+  min-width: 44px;
+  min-height: 44px;
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+}
+
+/* The Account menu's drop-down: the patchwork inside its thin frame. */
+:root[data-skin] .account-menu__list.win-menu {
+  --skin-bar: var(--kit-frame);
+
+  background: var(--kit-bg-tall) center / cover no-repeat padding-box;
+  box-shadow: inset 0 0 14px 2px rgb(0 0 0 / 55%);
+}
+
+/* Its groups sit on tin plates; the who-am-I line on top stays bare. */
+:root[data-skin] .account-menu__list.win-menu .account-menu__items {
+  padding: 8px 10px;
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+}
+
+/* An item's small painted icon, left of its word (text -> graphic). */
+.account-menu__list.win-menu .account-menu__icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-inline-end: 5px;
+}
+
+/* Icon and word on one line; a long word wraps beside its icon. */
+.account-menu__list.win-menu .account-menu__help:has(> .account-menu__icon) {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Log out: the red plate, apart from the rest. */
+:root[data-skin] .account-menu__list.win-menu .account-menu__item {
+  min-height: 44px;
+  border-width: 0;
+  border-image: var(--kit-red) var(--kit-red-slice) fill / var(--kit-red-width) stretch;
+  color: #fff4dc;
+  text-shadow:
+    0 2px 0 #4a0800, 2px 0 0 #4a0800, -2px 0 0 #4a0800, 0 -2px 0 #4a0800,
+    1.5px 1.5px 0 #4a0800, -1.5px 1.5px 0 #4a0800, 1.5px -1.5px 0 #4a0800, -1.5px -1.5px 0 #4a0800;
+}
+
+:root[data-skin] .account-menu__list.win-menu .account-menu__item:hover:not(:disabled) {
+  color: #fff4dc;
+}
+
+/* The two sound sliders: a dark well and a riveted key for the thumb. */
+.win-menu .sound-slider__range,
+.win-settings .sound-slider__range {
+  accent-color: #e07a1c;
+}
+
+/* ── Words and buttons on the patchwork, in every batch-6 window ───────── */
+
+:root[data-skin] :is(.win-settings, .win-support, .win-bugreport, .win-popup, .win-alliance).panel.kit {
+  color: var(--kit-ink);
+}
+
+/* A section's or a form's heading: the word painted on, with the stroke the
+   Inferno heading row has (kit.css `.hatch__divider`). */
+:is(.win-settings, .win-bugreport, .win-support, .win-popup) :is(.account-settings__heading, .avatar-picker__head .account-settings__heading, .ground-picker__label, .field__label, .bug-report__attachment-title) {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+  letter-spacing: 0.02em;
+}
+
+/* A text box or a list box: a dark well in a steel rim (the slot). */
+:root[data-skin] :is(.win-settings, .win-bugreport, .win-alliance) :is(.field__input, textarea.field__input) {
+  --kit-slot-width: 12px;
+
+  border-style: solid;
+  border-color: transparent;
+  border-width: 4px;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / var(--kit-slot-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+}
+
+:root[data-skin] :is(.win-settings, .win-bugreport, .win-alliance) .field__input:focus-visible {
+  border-image-source: var(--kit-slot-on);
+  box-shadow: none;
+}
+
+:root[data-skin] :is(.win-settings, .win-bugreport, .win-alliance) .field__input::placeholder {
+  color: rgb(255 248 236 / 45%);
+}
+
+/* A drop-down: the same well, its arrow painted in the window's orange. */
+:root[data-skin] .win-settings select.account-settings__select {
+  min-height: 44px;
+  padding: 4px 34px 4px 14px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 6px;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) / 12px stretch;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10' viewBox='0 0 14 10'%3E%3Cpath d='M1 1l6 7 6-7' fill='none' stroke='%23ffb347' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      right 10px center / 14px 10px no-repeat,
+    #1b1815;
+  background-clip: padding-box;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: 0 1px 0 #000;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+:root[data-skin] .win-settings select.account-settings__select:focus-visible {
+  border-image-source: var(--kit-slot-on);
+  outline: none;
+}
+
+:root[data-skin] .win-settings select.account-settings__select option {
+  background: #1b1815;
+  color: var(--kit-ink);
+}
+
+/* A plain or quiet button (Cancel, Keep High, Remove, Maybe later): the
+   second button, a bolt-on plate of worn silver steel. Not the window's
+   close disc. */
+:root[data-skin] :is(.win-settings, .win-support, .win-bugreport, .win-popup, .win-alliance).panel.kit .btn--ghost:not(.btn--icon, .tabs__tab, .info-key),
+:root[data-skin] :is(.win-settings, .win-support, .win-bugreport, .win-popup, .win-alliance).panel.kit .btn--outline:not(.tabs__tab),
+:root[data-skin] .presence-check.kit .btn:not(.btn--primary) {
+  --btn-ascent: var(--font-display-ascent);
+  --btn-descent: var(--font-display-descent);
+
+  min-height: 44px;
+  padding: 0 14px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / var(--kit-btn2-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+  filter: none;
+}
+
+:root[data-skin] :is(.win-settings, .win-support, .win-bugreport, .win-popup, .win-alliance).panel.kit .btn--ghost:not(.btn--icon, .tabs__tab, .info-key):hover:not(:disabled),
+:root[data-skin] :is(.win-settings, .win-support, .win-bugreport, .win-popup, .win-alliance).panel.kit .btn--outline:not(.tabs__tab):hover:not(:disabled),
+:root[data-skin] .presence-check.kit .btn:not(.btn--primary):hover:not(:disabled) {
+  background: none;
+  color: var(--kit-ink);
+  filter: brightness(1.08);
+}
+
+/* Greyed: the dark key plate, drained of colour (the kit's greyed look, batch
+   1B); a tap says why where the window gives a reason (whyBubble.ts). */
+:root[data-skin] :is(.win-settings, .win-support, .win-bugreport, .win-popup, .win-alliance).panel.kit .btn:is(.btn--ghost, .btn--outline, .btn--primary):not(.btn--icon, .tabs__tab, .info-key):disabled,
+:root[data-skin] .presence-check.kit .btn:disabled {
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+  background: none;
+  color: #a39b90;
+  text-shadow: 0 1px 0 #000, 0 0 2px rgb(0 0 0 / 80%);
+  filter: grayscale(1) brightness(0.8);
+  opacity: 1;
+}
+
+/* A step that cannot be undone (Attack anyway, Leave, Remove, Log out,
+   Leave alliance): the red plate. */
+:root[data-skin] :is(.win-settings, .win-popup, .win-alliance).panel.kit .btn.btn--danger:not(.tabs__tab),
+:root[data-skin] .win-alliance.panel.kit .btn.alliance__leave:not(.tabs__tab) {
+  --btn-ascent: var(--font-display-ascent);
+  --btn-descent: var(--font-display-descent);
+
+  min-height: 44px;
+  padding: 0 16px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-radius: 0;
+  border-image: var(--kit-red) var(--kit-red-slice) fill / var(--kit-red-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: #fff4dc;
+  font-family: var(--font-display);
+  text-shadow:
+    0 2px 0 #4a0800, 2px 0 0 #4a0800, -2px 0 0 #4a0800, 0 -2px 0 #4a0800,
+    1.5px 1.5px 0 #4a0800, -1.5px 1.5px 0 #4a0800, 1.5px -1.5px 0 #4a0800, -1.5px -1.5px 0 #4a0800;
+  filter: none;
+}
+
+:root[data-skin] :is(.win-settings, .win-popup, .win-alliance).panel.kit .btn.btn--danger:not(.tabs__tab):hover:not(:disabled),
+:root[data-skin] .win-alliance.panel.kit .btn.alliance__leave:not(.tabs__tab):hover:not(:disabled) {
+  background: none;
+  color: #fff4dc;
+  filter: brightness(1.1);
+}
+
+/* ── The "?" key: small print on a tap (infoKey.ts) ─────────────────────── */
+
+.info-key {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / 9px stretch;
+  background: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: 16px;
+  line-height: 1;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+  cursor: pointer;
+  /* A 44 px finger target around the 30 px key. */
+  position: relative;
+}
+
+.info-key::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+}
+
+.info-key:hover {
+  filter: brightness(1.15);
+}
+
+.info-key:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 4px var(--colour-accent));
+}
+
+/* ── The painted switch: a wooden board when off, orange tin when on, a
+   silver knob that slides (the kit's two-way switch, made small) ──────── */
+
+:root[data-skin] .win-settings .account-settings__toggle input[type="checkbox"],
+.win-settings .notif-switch__track {
+  position: relative;
+  flex: none;
+  width: 66px;
+  height: 34px;
+  margin: 0;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-seg) var(--kit-seg-slice) fill / 11px 16px stretch;
+  background: none;
+  box-shadow: none;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  transition: none;
+}
+
+/* At the right end of its row (the row's own rule gives it no margin). */
+:root[data-skin] .win-settings .account-settings__toggle input[type="checkbox"] {
+  margin-left: auto;
+}
+
+:root[data-skin] .win-settings .account-settings__toggle input[type="checkbox"]::before,
+.win-settings .notif-switch__track::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 5px;
+  width: 26px;
+  height: 26px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-tag) var(--kit-tag-slice) fill / 8px stretch;
+  background: none;
+  box-shadow: 0 2px 3px rgb(0 0 0 / 55%);
+  transform: none;
+  transition: left var(--motion-fast) var(--easing);
+}
+
+:root[data-skin] .win-settings .account-settings__toggle input[type="checkbox"]:checked,
+.win-settings .notif-switch[aria-checked="true"] .notif-switch__track {
+  border-image-source: var(--kit-seg-on);
+  background: none;
+}
+
+:root[data-skin] .win-settings .account-settings__toggle input[type="checkbox"]:checked::before,
+.win-settings .notif-switch[aria-checked="true"] .notif-switch__track::after {
+  left: calc(100% - 31px);
+  transform: none;
+  background: none;
+}
+
+:root[data-skin] .win-settings .account-settings__toggle input[type="checkbox"]:disabled {
+  filter: grayscale(1) brightness(0.75);
+  cursor: default;
+}
+
+:root[data-skin] .win-settings .account-settings__toggle input[type="checkbox"]:focus-visible,
+.win-settings .notif-switch:focus-visible .notif-switch__track {
+  outline: none;
+  box-shadow: none;
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 4px var(--colour-accent));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin] .win-settings .account-settings__toggle input[type="checkbox"]::before,
+  .win-settings .notif-switch__track::after {
+    transition: none;
+  }
+}
+
+/* ── Settings ───────────────────────────────────────────────────────────── */
+
+/* Each group of settings on its own tin plate. */
+:root[data-skin] .win-settings .account-settings__section:not(.account-settings__section .account-settings__section) {
+  gap: 4px;
+  padding: 12px 16px;
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+}
+
+/* A switch row: the words, their "?", then the switch at the right end; a
+   drop-down row the same, the list box at the right end. */
+.win-settings .account-settings__toggle {
+  min-height: 44px;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-settings .account-settings__toggle > span:not(.info-key) {
+  order: 1;
+  min-width: 0;
+}
+
+.win-settings .account-settings__toggle > .info-key {
+  order: 2;
+}
+
+.win-settings .account-settings__toggle > :is(input[type="checkbox"], select) {
+  order: 3;
+  margin-left: auto;
+}
+
+/* The words under a setting say what it does: they wait behind its "?"
+   (`tuckHints` in AccountSettings.ts) and still describe the control to a
+   screen reader. A line that changes after the window opened (Applying…, a
+   failed save, a new name) is news, and shows. */
+.win-settings .account-settings__hint--tucked:not(.field__hint--error, .field__hint--ok, .account-settings__hint--news) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.win-settings .field__hint {
+  color: #ffe2b0;
+  text-shadow: 0 1px 2px #000;
+}
+
+.win-settings .field__hint--error {
+  color: #ff9a8a;
+}
+
+/* A heading with its "?" beside it (the Yard ground row). */
+.win-settings .account-settings__heading-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Notifications: the icon and the name say it; what each covers waits
+   behind the row's "?" (owner, 18 Dec 2026: "too wordy"). The On / Off word
+   is the switch itself now. */
+:root[data-skin] .win-settings .notif-settings__row {
+  min-height: 56px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+  background: none;
+}
+
+:root[data-skin] .win-settings .notif-settings__row--off {
+  filter: brightness(0.85);
+}
+
+:root[data-skin] .win-settings .notif-settings__row--locked {
+  border-image-source: var(--kit-plate);
+}
+
+.win-settings .notif-settings__label {
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-settings .notif-settings__hint:not(.notif-settings__hint--error),
+.win-settings .notif-switch__state,
+.win-settings .notif-settings__intro {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.win-settings .notif-settings__always {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 7px stretch;
+  background: none;
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 220 160 / 60%);
+}
+
+/* The yard ground swatches and the no-photo faces: slots, the chosen one lit. */
+:root[data-skin] .win-settings :is(.ground-picker__swatch, .avatar-picker__tile) {
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 10px stretch;
+  background: none;
+  box-shadow: none;
+  outline: 0;
+}
+
+:root[data-skin] .win-settings :is(.ground-picker__swatch[aria-checked="true"], .avatar-picker__tile[aria-pressed="true"], .avatar-picker__tile[aria-checked="true"]) {
+  border-image-source: var(--kit-slot-on);
+}
+
+/* The blocked and muted lists and the country list: a well. */
+:root[data-skin] .win-settings .country-picker__list {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 12px stretch;
+  background: none;
+}
+
+/* ── Support the game ───────────────────────────────────────────────────── */
+
+.win-support .support__why {
+  color: var(--kit-ink);
+}
+
+/* Ko-fi, the second way, on the silver plate beside Patreon's orange one. */
+:root[data-skin] .win-support.panel.kit .support__link--kofi .support__link-note {
+  color: var(--kit-ink);
+}
+
+/* ── Report a bug ───────────────────────────────────────────────────────── */
+
+/* The screenshot and the picture: each on a tin plate. */
+:root[data-skin] .win-bugreport .bug-report__attachment {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+}
+
+.win-bugreport .bug-report__counter {
+  color: rgb(255 248 236 / 70%);
+}
+
+/* ── The small pop-ups ──────────────────────────────────────────────────── */
+
+/* "Still there?" and "Stay protected?": the hourglass and the time left, big;
+   the sentence stays for a screen reader. */
+.idle-warning__clock,
+.stay-protected__clock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: 34px;
+  line-height: 1;
+  text-shadow: var(--kit-stroke-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.stay-protected__clock {
+  justify-content: flex-start;
+  font-size: 24px;
+}
+
+.stay-protected--over .stay-protected__clock {
+  color: #ffb4a0;
+}
+
+.idle-warning__words,
+.stay-protected__words {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The pop-ups' one line, a little larger on the patchwork. */
+.win-popup :is(.slow-internet, .graphics-off__text, .graphics-stopped__text, .alliance-confirm__text) {
+  color: var(--kit-ink);
+}
+
+/* "Quality changed" and "Slow internet?": the level as a tag. */
+.quality-tag {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  min-height: 34px;
+  padding: 2px 14px;
+  border: 0 solid transparent;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 7px stretch;
+  color: var(--kit-ink-dark);
+  font-family: var(--font-display);
+  text-shadow: 0 1px 0 rgb(255 220 160 / 60%);
+}
+
+/* "Graphics are off": the three steps on a tin plate. */
+:root[data-skin] .win-popup .graphics-off__steps {
+  margin: 0;
+  padding: 12px 16px 12px 34px;
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+}
+
+/* The quick check: the picture to tap in a steel rim, the monster to find in
+   a lit slot. Its words stay as they are (restyle only). */
+:root[data-skin] .presence-check.kit .presence-check__stage {
+  border: 6px solid transparent;
+  border-image: var(--kit-slot) var(--kit-slot-slice) / 12px stretch;
+}
+
+:root[data-skin] .presence-check.kit .presence-check__target {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot-on) var(--kit-slot-slice) fill / 10px stretch;
+  background: none;
+}
+
+.presence-check.kit .presence-check__title {
+  color: #ffd27a;
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* Phones: the tall patchwork, as kit.css does for a `.panel.kit`. */
+@media (max-width: 620px), (max-height: 500px) {
+  :root[data-skin] :is(.stay-protected, .presence-check, .maint-card).kit {
+    background-image: var(--kit-bg-tall);
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  :root[data-skin] :is(.stay-protected, .presence-check, .maint-card).kit {
+    background-image: var(--kit-bg);
+  }
+}
+
+.stay-protected__clock[hidden] {
+  display: none;
+}
+
+/* Settings: the username's Change button keeps its own width in the why-wrap. */
+.win-settings .why-wrap.account-settings__change {
+  align-self: flex-start;
+}
+
+/* The key inside a switch's label: its "?" drawn here, so the words of the
+   label (the switch's name) stay only the setting's own (infoKey.ts). */
+.info-key--glyph::after {
+  content: "?";
+}
+
+/* A phone's Notifications row: a smaller icon, switch and gaps, so a long
+   name ("Achievements") keeps its whole word beside the "?" and the switch. */
+@media (max-width: 620px) {
+  :root[data-skin] .win-settings .notif-settings__row {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+
+  .win-settings .notif-settings__icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .win-settings .notif-settings__label {
+    font-size: var(--text-sm);
+  }
+
+  :root[data-skin] .win-settings .account-settings__toggle input[type="checkbox"],
+  .win-settings .notif-switch__track {
+    width: 56px;
+    height: 30px;
+  }
+
+  :root[data-skin] .win-settings .account-settings__toggle input[type="checkbox"]::before,
+  .win-settings .notif-switch__track::after {
+    top: 4px;
+    left: 4px;
+    width: 22px;
+    height: 22px;
+  }
+
+  :root[data-skin] .win-settings .account-settings__toggle input[type="checkbox"]:checked::before,
+  .win-settings .notif-switch[aria-checked="true"] .notif-switch__track::after {
+    left: calc(100% - 26px);
+  }
+}
+
+/* ── Fixes after the first critique (round 1) ───────────────────────────── */
+
+/* "Quality: Medium" is a fact, not a button: the wrench and plain words. */
+.win-popup .quality-tag {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-image: none;
+  color: #ffd27a;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The quick check's title in the windows' yellow, not an error red. */
+:root[data-skin] .presence-check.kit .presence-check__title {
+  color: #ffd27a;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* Report a bug: Send stays in sight on a wooden board at the window's foot
+   while the form above it scrolls. */
+:root[data-skin] .win-bugreport .bug-report__actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 10px 14px;
+  border: 0 solid transparent;
+  border-image: var(--kit-rack) var(--kit-rack-slice) fill / 18px stretch;
+}
+
+/* Settings: the drop-downs one width, their right edges in line. */
+@media (min-width: 621px) {
+  :root[data-skin] .win-settings select.account-settings__select {
+    width: 230px;
+  }
+}
+
+/* The empty blocked / muted lines are plain facts: quiet grey, not yellow. */
+.win-settings .account-settings__players + .field__hint,
+.win-settings .account-settings__section > .field__hint:not(.field__hint--error, .account-settings__hint--tucked) {
+  color: rgb(255 248 236 / 65%);
+}
+
+/* "Look and sound" over the first plate repeats the tab's own name. */
+.win-settings #account-settings-pane-look > .account-settings__section:first-child > .account-settings__heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* "New version": its dismiss is the windows' painted close disc. */
+:root[data-skin] .update-prompt.kit .update-prompt__close {
+  border-image: none;
+  background: var(--skin-close, url("/ui/skin/scrap/close.webp")) center / contain no-repeat;
+  color: transparent;
+  text-shadow: none;
+}

@@ -61,6 +61,20 @@ describe("BoardAlerts", () => {
     alerts.destroy();
   });
 
+  it("marks a merged row's alerts read together, one after the other, then takes the last count", async () => {
+    const { alerts, api } = make([row(4), row(3), row(2), row(1)]);
+    await alerts.load();
+    let pending = 3;
+    api.read.mockImplementation(async () => --pending);
+    const marking = alerts.markRead([4, 3, 2]);
+    expect(alerts.list?.map((one) => one.read)).toEqual([true, true, true, false]);
+    expect(alerts.unread).toBe(1);
+    await marking;
+    expect(api.read.mock.calls).toEqual([[4], [3], [2]]);
+    expect(alerts.unread).toBe(0);
+    alerts.destroy();
+  });
+
   it("Mark all read clears every dot and the count", async () => {
     const { alerts, api } = make([row(3), row(2)]);
     await alerts.load();

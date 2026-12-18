@@ -1,13 +1,17 @@
 import type { AttackSessionState } from "@/game/attack/AttackSession";
 import type { AttackSummary } from "@/game/attack/attackSave";
 import { championsText, monstersLostText } from "@/ui/attack/EndAttackPanel";
-import { formatAmount } from "@/ui/format";
 import { Panel } from "@/ui/Panel";
+import { battleStats } from "./replayBits";
 
 /**
  * Watch's two pieces of UI (issue #221): the dock panel while an
  * auto-attack's battle plays back, and the panel when it is over. Nothing on
  * the screen is saved: the result already landed when the attack ran.
+ *
+ * Window roll-out batch 3 (owner, 18 Dec 2026): the junkyard kit; the dock's
+ * figures are icons and numbers, and the "only a replay" lines went (the
+ * titles say replay).
  */
 
 /** The docked panel: what is playing, and that it is only a replay. */
@@ -17,22 +21,19 @@ export class WatchDock {
   private readonly progress: HTMLElement;
 
   constructor(name: string) {
-    this.panel = new Panel({ title: "Replay", closable: false, className: "map-panel watch-dock" });
+    this.panel = new Panel({ title: "Replay", closable: false, className: "map-panel watch-dock kit win-replay" });
     this.element = this.panel.element;
 
     const what = document.createElement("p");
-    what.className = "watch__note";
-    what.textContent = `Your auto-attack on the ${name} camp, as the server fought it.`;
+    what.className = "watch__when";
+    what.textContent = `Auto-attack: ${name}`;
+    what.title = `Your auto-attack on the ${name} camp, as the server fought it`;
 
     this.progress = document.createElement("p");
     this.progress.className = "watch__figures";
     this.progress.setAttribute("aria-live", "polite");
 
-    const note = document.createElement("p");
-    note.className = "u-muted watch__note";
-    note.textContent = "Only a replay: the result was saved when the attack ran.";
-
-    this.panel.setContent(what, this.progress, note);
+    this.panel.setContent(what, this.progress);
   }
 
   mount(container: HTMLElement): this {
@@ -41,9 +42,7 @@ export class WatchDock {
   }
 
   update(state: AttackSessionState): void {
-    this.progress.textContent =
-      `${formatAmount(state.creepsAlive)} attacking · ${formatAmount(state.creepsKilled)} lost · ` +
-      `${Math.floor(state.damagePercent)}% damage`;
+    this.progress.replaceChildren(...battleStats(state.creepsAlive, state.creepsKilled));
   }
 
   destroy(): void {
@@ -66,7 +65,11 @@ export class WatchSummaryPanel {
     const { summary } = options;
     this.element = document.createElement("div");
     this.element.className = "popup-backdrop attack-end__backdrop";
-    this.panel = new Panel({ title: "Replay over", closable: false, className: "map-panel attack-end watch-summary" });
+    this.panel = new Panel({
+      title: "Replay over",
+      closable: false,
+      className: "map-panel attack-end watch-summary kit win-replay",
+    });
     this.panel.element.setAttribute("role", "dialog");
     this.panel.element.setAttribute("aria-modal", "true");
 
@@ -90,13 +93,9 @@ export class WatchSummaryPanel {
       stat(summary.champions.length === 1 ? "Champion" : "Champions", championsText(summary));
     }
 
-    const note = document.createElement("p");
-    note.className = "u-muted";
-    note.textContent = "This was a replay. The result was saved when the attack ran.";
-
     const again = document.createElement("button");
     again.type = "button";
-    again.className = "btn btn--ghost watch-summary__again";
+    again.className = "btn watch-summary__again";
     again.textContent = "Watch again";
     again.addEventListener("click", options.onAgain);
 
@@ -110,7 +109,7 @@ export class WatchSummaryPanel {
     actions.className = "attack-end__actions";
     actions.append(again, back);
 
-    this.panel.setContent(outcome, stats, note, actions);
+    this.panel.setContent(outcome, stats, actions);
     this.element.append(this.panel.element);
   }
 

@@ -571,7 +571,8 @@ describe("AllianceWindow: my alliance", () => {
   it("opens on Overview with the tiles and the Leader's buttons", async () => {
     const view = await open(fakeApi({ mine: vi.fn(() => ok({ alliance: mine(), rejoinAt: null })) }));
     expect(view.kind).toBe("mine");
-    expect(document.querySelectorAll(".alliance__tile")).toHaveLength(3);
+    // Online and points; the member count is the head's (never said twice).
+    expect(document.querySelectorAll(".alliance__tile")).toHaveLength(2);
     expect(document.querySelector(".alliance__description")!.textContent).toBe("We farm goo.");
     expect(buttonNamed(ALLIANCE_TEXT.rename)).toBeDefined();
     expect(buttonNamed(ALLIANCE_TEXT.changeType)).toBeDefined();

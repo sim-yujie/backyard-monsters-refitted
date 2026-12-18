@@ -57,9 +57,9 @@ describe("a Baiter test's report panel", () => {
     const summary = visibleView();
     expect(summary.querySelector(".test-report__result")!.textContent).toBe("Your yard held");
     expect(summary.textContent).toContain("23%");
-    expect(summary.textContent).toContain("2 of 14");
+    expect(summary.textContent).toContain("2 / 14");
     expect(summary.textContent).toContain("1:42");
-    expect(summary.textContent).toContain("21 of 21");
+    expect(summary.textContent).toContain("21 / 21");
     expect(summary.textContent).toContain("Fell at 1:30");
     expect(summary.querySelector(".test-report__hint")!.textContent).toBe("1 tower never fired.");
     expect(document.activeElement).toBe(document.querySelector(".test-report__back"));
@@ -252,7 +252,7 @@ describe("a Baiter test's report panel", () => {
     expect(document.querySelector(".test-report__change")).toBeNull();
     expect(document.querySelector(".test-report__replay")!.textContent).toBe("Watch again");
     expect(document.querySelectorAll(".test-report__show")).toHaveLength(0);
-    expect(document.querySelector("#test-report-towers caption")!.textContent).not.toContain("Tap one");
+    expect(document.querySelector("#test-report-towers caption")!.textContent).not.toContain("tap one");
     const back = document.querySelector<HTMLButtonElement>(".test-report__back")!;
     expect(back.textContent).toBe("Close");
     back.click();

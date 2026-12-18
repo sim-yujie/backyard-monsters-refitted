@@ -852,9 +852,8 @@ button.nb-quest__front:disabled { cursor: progress; }
 .nb-alerts__quiet { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: auto 0; font: 16px var(--font-display); color: var(--nb-ink-soft); }
 .nb-alerts__quiet .nb-icon { width: 48px; height: 48px; }
 
-/* An alert's own words and numbers (ui/yard/JobNotices, ui/attackNotice): on paper, dark ink */
+/* An attack alert's numbers (ui/attackNotice): on paper, dark ink */
 .nb-alert .attack-notice { display: flex; flex-direction: column; gap: 2px; }
-.nb-alert .job-notice button { color: #1d5fae; }
 
 /* The Daily Shiny beside the quests (one column on the desktop board): the seven days in one tighter row */
 @media (min-width: 621px) and (min-height: 501px) {

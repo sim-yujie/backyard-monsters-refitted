@@ -1,3 +1,4 @@
+import { gameIcon } from "./gameIcon";
 import { countdownText } from "./IdleWarning";
 
 /**
@@ -23,6 +24,8 @@ export const stayProtectedText = (msLeft: number): { readonly line: string; read
 export class StayProtectedPrompt {
   private readonly element: HTMLElement;
   private readonly line: HTMLElement;
+  /** The time left, big, beside the hourglass. */
+  private readonly clock: HTMLElement;
   private readonly button: HTMLButtonElement;
   private timer: ReturnType<typeof setInterval> | null = null;
   private endsAt = 0;
@@ -35,18 +38,27 @@ export class StayProtectedPrompt {
     private readonly now: () => number = Date.now,
   ) {
     this.element = document.createElement("section");
-    this.element.className = "stay-protected";
+    this.element.className = "stay-protected kit";
     this.element.setAttribute("role", "status");
     this.element.setAttribute("aria-label", "Stay protected?");
 
     const title = document.createElement("strong");
     title.className = "stay-protected__title";
     title.textContent = "Stay protected?";
+    // The sentence ("Tap within 2:29 to stay connected.") for a screen
+    // reader; the eye gets the hourglass and the time (owner, 18 Dec 2026:
+    // "replace text with graphic where possible").
     this.line = document.createElement("p");
-    this.line.className = "stay-protected__line";
+    this.line.className = "stay-protected__line stay-protected__words";
+    this.clock = document.createElement("span");
+    this.clock.setAttribute("aria-hidden", "true");
+    const clock = document.createElement("p");
+    clock.className = "stay-protected__clock";
+    clock.setAttribute("aria-hidden", "true");
+    clock.append(gameIcon("time", { size: 24, decorative: true }), this.clock);
     const text = document.createElement("div");
     text.className = "stay-protected__text";
-    text.append(title, this.line);
+    text.append(title, clock, this.line);
 
     this.button = document.createElement("button");
     this.button.type = "button";
@@ -87,14 +99,21 @@ export class StayProtectedPrompt {
     } catch {
       this.failed = true;
       this.line.textContent = "Could not reach the server. Try again.";
+      // A failed tap is news: its line shows, not only the time.
+      this.line.classList.remove("stay-protected__words");
       this.button.disabled = false;
     }
   }
 
   private render(): void {
     if (this.button.disabled || this.failed) return;
-    const { line, over } = stayProtectedText(this.endsAt - this.now());
+    const left = this.endsAt - this.now();
+    const { line, over } = stayProtectedText(left);
     this.line.textContent = line;
+    this.clock.textContent = countdownText(left);
+    // Past the end, "Tap now" is the news: the line shows in place of the clock.
+    this.line.classList.toggle("stay-protected__words", !over);
+    this.clock.parentElement?.toggleAttribute("hidden", over);
     this.element.classList.toggle("stay-protected--over", over);
   }
 }
