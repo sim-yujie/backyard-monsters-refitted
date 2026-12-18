@@ -219,7 +219,11 @@ jobs:
   # ipad-pro-side 5.6, ipad-small-upright and odd-980 5.4, ipad-split 5.1,
   # ipad-side-short 3.9, the three phones 3.0-3.1): two middling screens side
   # by side, or a long screen on one worker and two short ones after each
-  # other on the other, ~6-8 minutes of checks a shard. The long screen must
+  # other on the other, ~6-8 minutes of checks a shard. Two short screens
+  # after each other take longer than their sum says (a second game boot,
+  # and slower beside desktop-large: ipad-side-short + phone-side outran
+  # desktop-large in runs 50186564037 and 50186568082), so desktop-large
+  # gets the two shortest phones and desktop the longer pair. The long screen must
   # be the first in Playwright's order (desktops, ipads-other, ipads-side,
   # phones spec files) so it starts at once. The screens are picked with
   # LAYOUT_PROFILES (not Playwright's --shard, which splits by count and
@@ -280,11 +284,11 @@ jobs:
       matrix:
         include:
           - shard: 1
-            profiles: desktop-large,ipad-side-short,phone-side
+            profiles: desktop-large,phone-upright,phone-upright-bars
             projects: --project webkit
             browsers: webkit
           - shard: 2
-            profiles: desktop,phone-upright,phone-upright-bars
+            profiles: desktop,ipad-side-short,phone-side
             projects: --project webkit
             browsers: webkit
           - shard: 3
