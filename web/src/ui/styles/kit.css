@@ -451,3 +451,91 @@
     background-image: var(--kit-bg);
   }
 }
+
+/* ── More than one background (owner, 18 Dec 2026: "use more than 1 sheet for
+   the background as it might feel a bit repetitive") ──
+
+   Five painted patchworks of the same junkyard set, each a wide sheet (PC,
+   a phone on its side) and a tall one (a phone's sheet). A window wears one
+   through `--kit-bg` / `--kit-bg-tall`, which `.panel.kit` above paints;
+   these rules only change the two variables, so every window keeps its own
+   rules. `a` is the first one (the Hatchery's), and every window not in the
+   table below wears it. */
+:root {
+  --kit-bg-a: url("/ui/kit/scrap/window-bg.webp");
+  --kit-bg-a-tall: url("/ui/kit/scrap/window-bg-tall.webp");
+  --kit-bg-b: url("/ui/kit/scrap/window-bg.webp"); /* PLACEHOLDER until painted: window-bg-b.webp */
+  --kit-bg-b-tall: url("/ui/kit/scrap/window-bg-tall.webp");
+  --kit-bg-c: url("/ui/kit/scrap/window-bg.webp"); /* PLACEHOLDER until painted: window-bg-c.webp */
+  --kit-bg-c-tall: url("/ui/kit/scrap/window-bg-tall.webp");
+  --kit-bg-d: url("/ui/kit/scrap/window-bg.webp"); /* PLACEHOLDER until painted: window-bg-d.webp */
+  --kit-bg-d-tall: url("/ui/kit/scrap/window-bg-tall.webp");
+  --kit-bg-e: url("/ui/kit/scrap/window-bg.webp"); /* PLACEHOLDER until painted: window-bg-e.webp */
+  --kit-bg-e-tall: url("/ui/kit/scrap/window-bg-tall.webp");
+}
+
+/* Which window wears which background: THE one table. A window is named by
+   its root class (the Panel's `className`, or the `win-<name>` class the
+   roll-out gives it); to move a window, move its class to another line.
+   Later lines win when a window has classes on two lines (an attack's panels
+   also carry `map-panel`). */
+.panel:is(.building-window, .monsters-screen, .building-panel) {
+  /* a: building cards and the monster buildings (Hatchery, Housing, Locker...) */
+  --kit-bg: var(--kit-bg-a);
+  --kit-bg-tall: var(--kit-bg-a-tall);
+}
+
+.panel:is(.shop-screen, .build-menu, .win-shop, .win-build) {
+  /* b: Shop and the Build menu */
+  --kit-bg: var(--kit-bg-b);
+  --kit-bg-tall: var(--kit-bg-b-tall);
+}
+
+.panel:is(.map-panel, .xfer-tray, .takeover-dialog, .takeover-first-open, .friends-screen, .help-panel, .mail-screen, .alliance-window, .win-maproom, .win-friends, .win-mail, .win-alliance) {
+  /* c: social: Map Room, Friends, Mail, Alliance */
+  --kit-bg: var(--kit-bg-c);
+  --kit-bg-tall: var(--kit-bg-c-tall);
+}
+
+.panel:is(.goals-panel, .ach-screen, .leaderboard-popup, .defences-screen, .win-goals, .win-achievements, .win-leaderboard, .win-reports, .win-defences) {
+  /* d: progress: Goals, Achievements, Leaderboard, Reports, Defences */
+  --kit-bg: var(--kit-bg-d);
+  --kit-bg-tall: var(--kit-bg-d-tall);
+}
+
+.panel:is(.attack-army, .attack-picker, .attack-end, .watch-dock, .win-attack) {
+  /* e: the attack screen (army, Catapult, Siege, the end of an attack, replays) */
+  --kit-bg: var(--kit-bg-e);
+  --kit-bg-tall: var(--kit-bg-e-tall);
+}
+
+/* A window can also name its background itself (wins over the table). */
+.panel.kit-bg--a,
+.kit-bg--a {
+  --kit-bg: var(--kit-bg-a);
+  --kit-bg-tall: var(--kit-bg-a-tall);
+}
+
+.panel.kit-bg--b,
+.kit-bg--b {
+  --kit-bg: var(--kit-bg-b);
+  --kit-bg-tall: var(--kit-bg-b-tall);
+}
+
+.panel.kit-bg--c,
+.kit-bg--c {
+  --kit-bg: var(--kit-bg-c);
+  --kit-bg-tall: var(--kit-bg-c-tall);
+}
+
+.panel.kit-bg--d,
+.kit-bg--d {
+  --kit-bg: var(--kit-bg-d);
+  --kit-bg-tall: var(--kit-bg-d-tall);
+}
+
+.panel.kit-bg--e,
+.kit-bg--e {
+  --kit-bg: var(--kit-bg-e);
+  --kit-bg-tall: var(--kit-bg-e-tall);
+}
