@@ -842,12 +842,9 @@
   margin-inline: auto;
 }
 
-/* A phone: the answers share the board's one row, never a second row of buttons. */
+/* A phone: the answers share the board's row while they fit, each as wide as
+   its words; a pair too long for one row (Frostmaw's two answers) stacks. */
 @media (max-width: 620px) {
-  .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-foot:not(:has(> :nth-child(3))) {
-    flex-wrap: nowrap;
-  }
-
   .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-foot {
     gap: 8px;
     padding: 8px 10px;
@@ -856,7 +853,12 @@
   .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-foot > :is(.btn, .why-wrap) {
     flex: 1 1 auto;
     min-width: 0;
+    max-width: 100%;
     padding-inline: 10px;
+  }
+
+  .kit.raid-result .raid-result__actions .btn {
+    min-width: 0;
   }
 
   /* Repeat attack's answers keep inside the board (attack.css sizes them for the attack screen). */
@@ -929,4 +931,31 @@
   color: #ffd98a;
   font-family: var(--font-display);
   font-size: var(--text-md, 1.05rem);
+}
+
+/* A phone on its side: the Wasteland card keeps View and Attack in sight as it opens. */
+@media (max-height: 500px) {
+  .kit.wl-room__card .wl-card {
+    gap: 4px;
+  }
+
+  .kit.wl-room__card .wl-chip {
+    min-height: 26px;
+  }
+
+  .kit.wl-room__card .wl-facts {
+    --kit-plate-width: 10px;
+
+    padding: 5px 10px;
+    line-height: 1.2;
+  }
+
+  .kit.wl-room__card .wl-meter.kit-bar,
+  .kit.wl-room__card .wl-meter.kit-bar .kit-bar__text {
+    min-height: 24px;
+  }
+
+  .kit.wl-room__card .wl-meter.kit-bar .kit-bar__fill {
+    inset: 4px auto 4px 4px;
+  }
 }
