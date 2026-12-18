@@ -11,12 +11,14 @@ import type { ChangelogRelease } from "./types";
  * shared blueprint. The bigger Inferno yard, Brimstone runes and Moloch's
  * Pit ship hidden (INFERNO_NEXT off): no card names them.
  *
- * moreUrl: TODO (owner) the beta 12 Patreon post, once it is published; the
- * same link goes in docs/releases/v2.0.0-beta.12.md. Until then no button.
+ * moreUrl: the beta 12 Patreon post (draft 178645273, published by the owner
+ * at release); the same link is in docs/releases/v2.0.0-beta.12.md.
  */
 export const BETA_12: ChangelogRelease = {
   version: "2.0.0-beta.12",
   title: "Beta 12",
+  moreUrl: "https://www.patreon.com/posts/178645273",
+  moreLabel: "Full details on Patreon",
   cards: [
     {
       image: artUrl("/whats-new/beta12-board.webp"),
