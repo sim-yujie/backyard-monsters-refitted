@@ -132,13 +132,14 @@
   font-family: var(--font-display);
 }
 
+/* The key to the view: a little shaded patch in the bigger plot's dashed edge. */
 .planner-bp__note--bigger::before {
   content: "";
   flex: 0 0 auto;
-  width: 18px;
-  height: 12px;
+  width: 22px;
+  height: 14px;
   border: 2px dashed #ffd27a;
-  border-radius: 2px;
+  background: rgb(16 20 26 / 55%);
 }
 
 .planner-bp__empty {

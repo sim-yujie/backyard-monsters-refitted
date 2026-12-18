@@ -66,6 +66,8 @@ const GRASS = 0x669633;
 /** The shade over a bigger blueprint's part past the player's plot. */
 const BEYOND_SHADE = 0x10141a;
 const BEYOND_ALPHA = 0.45;
+/** A ghost tile's edge: white, as a drawing, where the player's own tiles have a dark edge. */
+const GHOST_EDGE = 0xf4fbff;
 const SNOW = 0x9fb6c9;
 const PLOT_EDGE = 0xffffff;
 const GRID_LINE = 0xffffff;
@@ -490,7 +492,7 @@ export class BlueprintLayer {
     for (const tile of tiles) {
       g.rect(tile.rect.x + 1, tile.rect.y + 1, tile.rect.width - 2, tile.rect.height - 2)
         .fill({ color: tile.fill })
-        .stroke({ width: 2, color: tile.edge, alignment: 1 });
+        .stroke({ width: 2, color: GHOST_EDGE, alignment: 1 });
     }
     for (const tile of tiles) this.addGhostLabel(tile);
     this.ghostLabels.visible = this.labelsVisible;

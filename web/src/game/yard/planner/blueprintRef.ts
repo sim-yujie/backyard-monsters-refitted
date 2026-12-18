@@ -32,11 +32,10 @@ export const shareNodes = (
   traps: boolean,
 ): BlueprintNode[] => nodes.filter((node) => traps || !isTrapType(node.t)).map(({ t, x, y }) => ({ t, x, y }));
 
-/** One ghost tile: where it is in blueprint world pixels, its colours and its short name. */
+/** One ghost tile: where it is in blueprint world pixels, its colour and its short name. */
 export interface RefTile {
   readonly rect: Rect;
   readonly fill: number;
-  readonly edge: number;
   /** The shortened name, "" on a tile too narrow for one. */
   readonly label: string;
 }
@@ -47,7 +46,7 @@ export const refTiles = (blueprint: Pick<Blueprint, "nodes">, kind: YardKind): R
     const rect = tileRect(node.t, node.x, node.y, kind);
     const colours = tileColours(node.t, isDecoration(node.t));
     const name = buildingName(node.t, kind) ?? "";
-    return { rect, fill: colours.fill, edge: colours.edge, label: name ? tileLabel(name, 0, rect.width).name : "" };
+    return { rect, fill: colours.fill, label: name ? tileLabel(name, 0, rect.width).name : "" };
   });
 
 /** Whether the blueprint was made on a bigger plot than the player's. */
