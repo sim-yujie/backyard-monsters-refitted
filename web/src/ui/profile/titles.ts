@@ -45,8 +45,6 @@ type TitleArt = { readonly icon: GameIconName } | { readonly src: string };
 const achievement = (id: number): TitleArt => ({ src: badgeArtUrl(id) });
 /** Art the page itself ships (`web/public/<path>`). */
 const picture = (path: string): TitleArt => ({ src: artUrl(`${import.meta.env.BASE_URL}${path}`) });
-/** Art the game server ships (`/assets/...`). */
-const asset = (path: string): TitleArt => ({ src: artUrl(path) });
 
 /** Each title's painted art, by id; a title missing here wears the Events icon. */
 export const TITLE_ART: Readonly<Record<string, TitleArt>> = {
@@ -56,8 +54,8 @@ export const TITLE_ART: Readonly<Record<string, TitleArt>> = {
   "brukkarg-breaker": { icon: "fist" },
   "madness-master": { icon: "event" },
   "frostmaw-slayer": picture("portraits/frost/C1-icon.webp"),
-  "pumpkin-king": asset("/assets/buildings/decorations/pumpkins/mini-pumpkin.modern@2x.webp"),
-  "turkey-wrangler": asset("/assets/specialevent/thanksgiving/golden-turkey.png"),
+  "pumpkin-king": { src: artUrl("/assets/buildings/decorations/pumpkins/mini-pumpkin.modern@2x.webp") },
+  "turkey-wrangler": { src: artUrl("/assets/specialevent/thanksgiving/golden-turkey.png") },
   "present-hoarder": picture("events/christmas-2026-present.png"),
   "krallen-keeper": picture("portraits/G5-icon.webp"),
   "deep-diver": picture("portraits/IC1-icon.webp"),

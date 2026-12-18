@@ -157,7 +157,7 @@ describe("the picker", () => {
 
   it("a refusal stays open with the server's words", async () => {
     const api = titlesApi(LIST, {
-      showTitle: vi.fn(() => Promise.reject(new ApiError("You have not earned that title yet.", 400))),
+      showTitle: vi.fn(() => Promise.reject(new ApiError("You have not earned that title yet.", { status: 400 }))),
     });
     openTitlePicker({ container, api });
     await flush();
