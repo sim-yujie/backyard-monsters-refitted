@@ -48,7 +48,7 @@ button.nb-pic:focus-visible { outline: 3px solid #e2381f; outline-offset: 1px; }
 /* A Flash build button is a square picture on its own ground: it fills the tile */
 .nb-pic--flash .nb-pic__clip { padding: 0; }
 .nb-pic--flash .nb-pic__img { width: 100%; height: 100%; object-fit: cover; }
-/* A building picture, Modern or a Classic Flash button: the square round the building (alertDigest.ts modernCrop, flashCrop) */
+/* A Modern building picture: the square round the building (alertDigest.ts modernCrop) */
 .nb-pic--crop .nb-pic__img {
   position: absolute;
   left: var(--crop-x);
