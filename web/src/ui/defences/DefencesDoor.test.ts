@@ -104,35 +104,38 @@ describe("the Defences screen", () => {
     expect(first?.querySelector(".defences-row__time")?.textContent).toBe("3 h ago");
     expect(first?.querySelector(".defences-row__time")?.getAttribute("title")).toBeTruthy();
     // The damage this attack did (after - before), never what the yard was left at.
-    expect(first?.querySelector(".defences-row__damage")?.textContent).toBe("did 35% damage");
+    expect(first?.querySelector(".defences-row__damage")?.textContent).toBe("35%");
+    expect(first?.querySelector(".defences-row__damage")?.getAttribute("aria-label")).toBe("did 35% damage");
     expect(first?.textContent).not.toContain("63%");
     const loot = [...(first?.querySelectorAll<HTMLElement>(".defences-row__loot .res-amount") ?? [])];
-    expect(loot.map((one) => [one.dataset["resource"], one.textContent])).toEqual([
-      ["r1", "1,234"],
-      ["r4", "50"],
+    // Lost: red with a minus (owner, 28 Oct 2026).
+    expect(loot.map((one) => [one.dataset["resource"], one.querySelector(".res-amount__value")?.textContent])).toEqual([
+      ["r1", "−1.2K"],
+      ["r4", "−50"],
     ]);
     expect(first?.querySelector(".defences-row__watch")?.textContent).toBe("Watch");
 
     expect(second?.querySelector(".defences-row__name")?.textContent).toBe("Acorn");
     expect(second?.querySelector(".defences-row__time")?.textContent).toBe("2 days ago");
     expect(second?.querySelector("img")?.getAttribute("src")).toContain("owl-64.webp");
-    expect(second?.querySelector(".defences-row__loot")?.textContent).toBe("nothing looted");
-    expect(second?.querySelector(".defences-row__housed")?.textContent).toBe("3 housed monsters lost");
-    expect(second?.querySelector(".defences-row__left")?.textContent).toBe("they left the attack");
+    expect(second?.querySelector(".defences-row__loot")).toBeNull();
+    expect(second?.querySelector(".defences-row__housed")?.textContent).toBe("3");
+    expect(second?.querySelector(".defences-row__housed")?.getAttribute("aria-label")).toBe("3 housed monsters lost");
+    expect(second?.querySelector(".defences-row__left")?.getAttribute("aria-label")).toBe("They left the attack");
   });
 
   it("shows the loot as the defender's pool lost it: no more than 10,000,000 of a resource", async () => {
     const api = fakeApi([defence({ id: 3, loot: { r1: 34_699_101, r2: 9_999_999, r4: 17_677_619 } })]);
     const { host } = await openDoor(api);
     const loot = [...(rows(host)[0]?.querySelectorAll<HTMLElement>(".defences-row__loot .res-amount") ?? [])];
-    expect(loot.map((one) => [one.dataset["resource"], one.textContent])).toEqual([
-      ["r1", "10,000,000"],
-      ["r2", "9,999,999"],
-      ["r4", "10,000,000"],
+    expect(loot.map((one) => [one.dataset["resource"], one.querySelector(".res-amount__value")?.textContent])).toEqual([
+      ["r1", "−10.0M"],
+      ["r2", "−10.0M"],
+      ["r4", "−10.0M"],
     ]);
   });
 
-  it("hides Watch, with the owner's words, for an old rules version or a replay not kept", async () => {
+  it("greys Watch, the owner's words in its tap bubble, for an old rules version or a replay not kept", async () => {
     const api = fakeApi([
       defence({ id: 3, rulesVersion: "0000000000000000" }),
       defence({ id: 2, playable: false }),
@@ -141,7 +144,7 @@ describe("the Defences screen", () => {
     const { host } = await openDoor(api);
     const words = rows(host).map((row) => [
       row.querySelector(".defences-row__watch") === null,
-      row.querySelector(".defences-row__unavailable")?.textContent,
+      row.querySelector<HTMLElement>(".defences-row__unavailable")?.dataset["why"],
     ]);
     expect(words).toEqual([
       [true, "Recorded before beta 10"],
@@ -214,7 +217,7 @@ describe("Watch", () => {
       await settle();
       expect(onWatch).not.toHaveBeenCalled();
       expect(rows(host)[0]?.querySelector(".defences-row__watch")).toBeNull();
-      expect(rows(host)[0]?.querySelector(".defences-row__unavailable")?.textContent).toBe(words);
+      expect(rows(host)[0]?.querySelector<HTMLElement>(".defences-row__unavailable")?.dataset["why"]).toBe(words);
     }
   });
 

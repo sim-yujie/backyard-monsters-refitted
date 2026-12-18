@@ -264,7 +264,7 @@ describe("Claim", () => {
     await settle();
 
     const button = document.querySelector<HTMLButtonElement>(".goals-claim")!;
-    expect(button.textContent).toContain("(storage full)");
+    expect(document.querySelector(".goals-row__hint")?.textContent).toBe("Storage full");
     button.click();
     // 9,000 of 10,000 held: only 1,000 twigs fly.
     expect(renderer.throwGrant).toHaveBeenCalledWith({ r1: 1000, r2: 2000 }, expect.anything(), expect.any(Function));

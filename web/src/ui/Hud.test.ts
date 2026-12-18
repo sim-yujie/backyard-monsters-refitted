@@ -343,7 +343,7 @@ describe("the HUD's Account control (#173)", () => {
     expect(hud.achievements?.isOpen).toBe(false);
     hud.element.querySelector<HTMLButtonElement>(".account-menu__button")!.click();
     hud.element.querySelector<HTMLButtonElement>(".account-menu__achievements")!.click();
-    await vi.waitFor(() => expect(layer.querySelector(".ach-summary")?.textContent).toBe("0 of 16 earned · 0 Shiny earned"));
+    await vi.waitFor(() => expect(layer.querySelector(".ach-summary")?.getAttribute("aria-label")).toBe("0 of 16 earned · 0 Shiny earned"));
     expect(onAchievementsOpen).toHaveBeenCalledOnce();
     expect(hud.achievements?.isOpen).toBe(true);
     hud.destroy();
