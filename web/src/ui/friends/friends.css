@@ -1273,3 +1273,185 @@
     min-height: 60px;
   }
 }
+
+/* ── The junkyard kit (owner, 18 Dec 2026: every window in beta 12) ──
+   The Friends screen wears the Hatchery's kit (kit.css): the scrap
+   patchwork, each player a dark well in a steel rim, section names painted
+   on the patchwork with the ember rule (never a plate that looks like a
+   button), the filters the kit's two-way switch plates, Decline / Cancel /
+   Block quiet steel plates, Delete all the small red plate. A greyed
+   Collect says why on a tap (whyBubble.ts). */
+
+.kit.friends-screen .friends-section__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.friends-screen .friends-section__title::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgb(255 170 70 / 75%), rgb(255 170 70 / 0%));
+  box-shadow: 0 1px 0 rgb(0 0 0 / 60%);
+}
+
+.kit.friends-screen .friends-section + .friends-section {
+  margin-top: var(--space-3);
+}
+
+.kit.friends-screen :is(.friends-section__empty, .friends-empty__text) {
+  color: #f3e6cf;
+}
+
+.kit.friends-screen .friends-list {
+  gap: 6px;
+}
+
+.kit.friends-screen .friends-row {
+  min-height: 56px;
+  padding: 6px 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 12px stretch;
+  background: none;
+  color: var(--kit-ink);
+}
+
+.kit.friends-screen .friends-row--confirm {
+  border-image-source: var(--kit-slot-on);
+}
+
+.kit.friends-screen .friends-row__name {
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.friends-screen .friends-row__meta {
+  color: #d9c9ad;
+}
+
+.kit.friends-screen .friends-row__action {
+  min-height: 44px;
+}
+
+/* Decline, Cancel, Block, More: quiet steel plates, not loose words. */
+.kit.friends-screen .friends-row__action.btn--ghost:not(.gift-delete),
+.kit.friends-screen .friends-row__more {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / var(--kit-btn2-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.friends-screen .friends-row__more {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Delete and Delete all: the small red plate. */
+.kit.friends-screen .btn--danger {
+  min-height: 44px;
+  padding-inline: 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-red) var(--kit-red-slice) fill / var(--kit-red-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: #fff4dc;
+  font-family: var(--font-display);
+  text-shadow: 0 2px 0 #4a0800, 2px 0 0 #4a0800, -2px 0 0 #4a0800, 0 -2px 0 #4a0800;
+}
+
+.kit.friends-screen .btn--danger:hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.1);
+}
+
+/* The filters: the kit's switch plates, the chosen one orange tin. */
+.kit.friends-screen .friends-filter {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-seg) var(--kit-seg-slice) fill / var(--kit-seg-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.friends-screen .friends-filter[aria-pressed="true"] {
+  border-image-source: var(--kit-seg-on);
+  background: none;
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+/* The search boxes: a well sunk in the patchwork. */
+.kit.friends-screen :is(.friends-tools__input, .friends-find__input) {
+  min-height: 48px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 12px stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+}
+
+.kit.friends-screen :is(.friends-summary, .gifts-summary__left) {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* My wishes: a tin plate above the gifts. */
+.kit.friends-screen .gift-wishes {
+  padding: 10px 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+}
+
+.kit.friends-screen .gift-wishes__title {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.friends-screen .gift-wishes__hint {
+  color: #d9c9ad;
+}
+
+.kit.friends-screen .friends-status {
+  color: #f3e6cf;
+}
+
+/* A phone on its side: the search keeps room for a name; the filters beside
+   it scroll sideways instead (it was squeezed to "Searc"). */
+@media (max-height: 500px) and (min-width: 620.02px) {
+  .kit.friends-screen .friends-tools__search {
+    min-width: 140px;
+  }
+}
+
+/* The gift picker: "To Bob" over the gift's size, both centred over the four plates. */
+.kit.gift-picker .takeover-dialog__lead {
+  font-family: var(--font-display);
+  text-align: center;
+  text-shadow: var(--kit-stroke-text);
+}

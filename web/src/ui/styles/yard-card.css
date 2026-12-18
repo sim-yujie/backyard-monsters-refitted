@@ -365,9 +365,20 @@
     grid-column: auto;
   }
 
+  /* Two piles a line at a slightly smaller size, so "100%" stays inside the
+     well's rim (owner, 18 Dec 2026: the 100% ran over the border). Should a
+     well ever be too narrow for two, a pile drops to its own line rather
+     than running out of the well. */
   .yard-card__stats:not(:has(.yard-card__stat--worker)) .yard-card__stores {
-    grid-template-columns: repeat(2, max-content);
-    gap: var(--space-1) var(--space-3);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) 6px;
+    font-size: var(--text-sm);
+  }
+
+  .yard-card__stats:not(:has(.yard-card__stat--worker)) .yard-card__store {
+    flex: 1 0 calc(50% - 3px);
+    min-width: max-content;
   }
 }
 
@@ -759,4 +770,136 @@
   .yard-card__grid {
     flex: 1 1 auto;
   }
+}
+
+/* ── The junkyard kit (owner, 18 Dec 2026: every window in beta 12) ──
+   The map's yard card and base window wear the Hatchery's kit (kit.css):
+   the scrap patchwork, the details and the monsters each on a tin plate,
+   the Starter Kit and the Flinger / worker / storage in dark wells, the
+   bonus chips on tin pills, the plates on a wooden board at the foot
+   (a building card's footer). Taps on the small plates are 44 px. */
+
+.kit.yard-card .yard-card__about {
+  border-right: 0;
+}
+
+.kit.yard-card :is(.yard-card__about, .yard-card__housed) {
+  padding: 10px 12px;
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+}
+
+.kit.yard-card :is(.yard-card__name, .yard-card__housed-title, .yard-card__kit-name, .yard-card__stat-value) {
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.yard-card :is(.yard-card__where, .yard-card__kit-label, .yard-card__stat-label, .yard-card__stat-detail, .yard-card__chip-label) {
+  color: #e3d4b8;
+}
+
+.kit.yard-card .yard-card__stat--idle .yard-card__stat-value {
+  color: #ffd36a;
+}
+
+.kit.yard-card :is(.yard-card__kit, .yard-card__stat) {
+  padding: 6px 10px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 12px stretch;
+  background: none;
+}
+
+.kit.yard-card .yard-card__kit--none {
+  border-image-source: var(--kit-slot);
+  opacity: 0.8;
+}
+
+/* A Mega or Ultra kit: the well's rim tinted as the map tints its towers. */
+.kit.yard-card .yard-card__kit[data-kit="3"] {
+  box-shadow: inset 0 0 0 2px rgb(214 170 40 / 55%);
+}
+
+.kit.yard-card .yard-card__kit[data-kit="2"] {
+  box-shadow: inset 0 0 0 2px rgb(170 180 196 / 55%);
+}
+
+.kit.yard-card .yard-card__chips > .mr2-chip {
+  min-height: 30px;
+  padding: 2px 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+}
+
+/* Rename and pin: the kit's small riveted keys. */
+.kit.yard-card .yard-card__tool {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+  background: none;
+  box-shadow: none;
+}
+
+/* Monsters housed: numbers on the bar, as the health bar. */
+.kit.yard-card .yard-card__bar {
+  height: 14px;
+  border: 2px solid #140d07;
+  background: rgb(8 6 4 / 70%);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 14%);
+}
+
+.kit.yard-card .yard-card__bar-fill {
+  background: linear-gradient(#b8f07a, #62b52a 55%, #3d7c14);
+}
+
+.kit.yard-card .yard-card__bar--full .yard-card__bar-fill {
+  background: linear-gradient(#ffd977, #e7a321 55%, #b5730c);
+}
+
+.kit.yard-card .yard-card__monster:not(.yard-card__monster--painted) {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 10px stretch;
+  background: none;
+}
+
+.kit.yard-card :is(.yard-card__empty, .yard-card__error) {
+  color: #f3e6cf;
+}
+
+/* The foot: the wooden board, the plates on it. */
+.kit.yard-card > .yard-card__foot {
+  margin: 0 var(--space-2) var(--space-2);
+  padding: 8px 12px;
+  border: 0 solid transparent;
+  border-image: var(--kit-rack) var(--kit-rack-slice) fill / 18px stretch;
+}
+
+:root[data-skin] .panel.kit.yard-card .yard-card__row--second > .btn {
+  min-height: 44px;
+}
+
+/* Open ground has no bonus: no chip saying so (rule 9, window-layout.md). */
+.kit.yard-card .mr2-chip--open {
+  display: none;
+}
+
+/* A phone: the storage's four piles as two lines of two inside the well,
+   so no number runs into the next pile. */
+@media (max-width: 620px) {
+  .kit.yard-card .yard-card__stores {
+    grid-template-columns: repeat(2, max-content);
+    gap: 2px var(--space-5);
+  }
+}
+
+/* The main yard: the title already says "Your main yard", so no second
+   "Main yard" under it (rule 9: never repeat a fact). Its cell stays. */
+.kit.yard-card.yard-card--main .yard-card__name-row {
+  display: none;
 }

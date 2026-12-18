@@ -100,3 +100,25 @@ export const whyWrap = (button: HTMLElement, className?: string): HTMLElement =>
   });
   return wrap;
 };
+
+/**
+ * Like {@link whyWrap}, for a row of buttons that other code moves in and
+ * out (the map's base window): a tap on a greyed button in `area` shows its
+ * reason. CSS lets the tap fall through a disabled button to the row
+ * (`.why-area > :disabled`); the row finds the button under the tap.
+ */
+export const whyArea = (area: HTMLElement): HTMLElement => {
+  area.classList.add("why-area");
+  area.addEventListener("click", (event) => {
+    if (!(event.target instanceof HTMLElement)) return;
+    const hit = [...area.querySelectorAll<HTMLButtonElement>("button:disabled")].find((button) => {
+      if (button.hidden || button.getAttribute("aria-busy") === "true") return false;
+      const rect = button.getBoundingClientRect();
+      return event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom;
+    });
+    if (!hit) return;
+    const reason = reasonOf(hit);
+    if (reason) showWhy(hit, reason);
+  });
+  return area;
+};

@@ -194,7 +194,7 @@ describe("FriendsTab", () => {
     await tab.show();
     const search = tab.element.querySelector<HTMLInputElement>(".friends-tools__input")!;
     const chip = (id: string) => tab.element.querySelector<HTMLButtonElement>(`[data-filter="${id}"]`)!;
-    expect(chip("help").textContent).toBe("Can help (1)");
+    expect(chip("help").textContent).toBe("Can use help (1)");
     expect(chip("online").textContent).toBe("Online (2)");
     expect(chip("gift").textContent).toBe("Gift not sent (2)");
 

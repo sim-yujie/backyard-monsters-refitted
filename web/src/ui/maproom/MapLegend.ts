@@ -245,7 +245,7 @@ export class MapLegend {
   }
 
   constructor(options: { alliances?: boolean } = {}) {
-    this.element = el("section", "mr2-float mr2-key");
+    this.element = el("section", "mr2-float mr2-key kit win-maproom");
     this.element.id = "mr2-key";
     this.element.hidden = true;
     this.element.setAttribute("aria-label", MAP_LEGEND_TEXT.title);

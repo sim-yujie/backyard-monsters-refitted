@@ -459,8 +459,8 @@ describe("the mailbox screen", () => {
     expect(titles?.querySelector(".mail-pane__name")?.textContent).toBe("Bramblefoot");
     expect(titles?.querySelector<HTMLElement>(".mail-pane__name")?.title).toBe("Bramblefoot");
     expect(titles?.querySelector(".btn")).toBeNull();
-    expect(actions?.querySelector(":scope > .mail-pane__truce")?.textContent).toBe("Propose truce");
-    expect(actions?.querySelector(":scope > .mail-block .mail-block__ask")?.textContent).toBe("Block player");
+    expect(actions?.querySelector(":scope > .mail-pane__truce")?.getAttribute("aria-label")).toBe("Propose truce");
+    expect(actions?.querySelector(":scope > .mail-block .mail-block__ask")?.getAttribute("aria-label")).toBe("Block player");
 
     // A notice has neither button, and so no row for them.
     click(rows(host)[0]);
@@ -547,8 +547,8 @@ describe("truces in the mailbox (#203)", () => {
     expect(rows(host)[0]?.querySelector(".mail-row__truce")?.textContent).toBe("Truce requested");
     await openFirst(host);
     expect(stateOf(host)).toBe("Waiting");
-    expect(card(host)?.textContent).toContain("Answer by");
-    expect(card(host)?.textContent).toContain("(6 days left)");
+    expect(card(host)?.textContent).toContain("7 days of peace.");
+    expect(card(host)?.textContent).toMatch(/Answer by \d+ \w+\./);
     expect(actions(host).map((one) => one.textContent)).toEqual(["Accept", "Reject"]);
     expect(host.querySelector(".mail-message__label")).toBeNull();
     expect(host.querySelector(".mail-pane__truce")).toBeNull();
@@ -1128,7 +1128,7 @@ describe("alliance invites in the mailbox (beta 7)", () => {
     expect(host.querySelector(".mail-pane__truce")).toBeNull();
     expect(host.querySelector(".mail-block__ask")).not.toBeNull();
     await open(2);
-    expect(host.querySelector(".mail-pane__truce")?.textContent).toBe("Propose truce");
+    expect(host.querySelector(".mail-pane__truce")?.getAttribute("aria-label")).toBe("Propose truce");
   });
 
   it("brings Accept / Decline into sight when the thread opens, even under later replies", async () => {

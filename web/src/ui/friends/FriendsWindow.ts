@@ -13,6 +13,7 @@ import { seenDims, seenMark } from "@/ui/seenMark";
 import { giftAllButton, openGiftAll, setGiftAllDone } from "./GiftAll";
 import { openGiftPicker } from "./GiftPicker";
 import { make } from "./rows";
+import { whyWrap } from "@/ui/yard/whyBubble";
 import "./friends-button.css";
 
 /**
@@ -155,7 +156,9 @@ export class FriendsWindow {
     this.store = options.store ?? sharedStore;
     this.popup = new Popup({
       title: FRIENDS_WINDOW_TEXT.title,
-      className: "friends-window",
+      // `kit win-friends`: the junkyard kit (kit.css, friends-button.css;
+      // owner 18 Dec 2026), and the window's own root class for a background variant.
+      className: "friends-window kit win-friends",
       onClose: () => {
         this.unsubscribe();
         this.stopFade();
@@ -396,6 +399,8 @@ export class FriendsWindow {
       }
     }, sent ? FRIENDS_WINDOW_TEXT.giftSentTitle : FRIENDS_WINDOW_TEXT.gift);
     gift.disabled = sent;
+    // A greyed "Sent" says why on a tap (whyBubble.ts; rule 7, window-layout.md).
+    if (sent) actions.append(whyWrap(gift, "friends-window__action-wrap"));
     actions.dataset["count"] = String(actions.childElementCount);
     return actions;
   }

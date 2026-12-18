@@ -96,7 +96,7 @@ export class GiftAll {
     });
     this.popup = new Popup({
       title: GIFT_ALL_TEXT.title,
-      className: "takeover-dialog gift-all",
+      className: "takeover-dialog gift-all kit win-friends",
       onClose: () => settle(this.sent),
     });
 

@@ -1447,3 +1447,170 @@
 .mr1-card__friend {
   margin-right: var(--space-1);
 }
+
+/* ── The junkyard kit (owner, 18 Dec 2026: every window in beta 12) ──
+   Map Room 1 wears the Hatchery's kit (kit.css): the scrap patchwork inside
+   the painted rim (the background from --kit-bg), Map | List the kit's
+   two-way plates, each tribe and neighbour a dark well (the chosen one the
+   orange rim), the chosen target a tin plate, "Ready to send" on the
+   wooden board at the foot, headings painted on with the ember rule. */
+
+:root[data-skin] .mr1.kit.win-maproom {
+  --skin-frame: var(--kit-frame);
+
+  background: var(--kit-bg) center / cover no-repeat padding-box;
+  box-shadow: inset 0 0 16px 2px rgb(0 0 0 / 55%);
+}
+
+.mr1.kit .mr1__title {
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.mr1.kit .mr1__toggle {
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.mr1.kit .mr1__toggle-button {
+  min-height: 44px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-seg) var(--kit-seg-slice) fill / var(--kit-seg-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.mr1.kit .mr1__toggle-button[aria-pressed="true"] {
+  border-image-source: var(--kit-seg-on);
+  background: none;
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+.mr1.kit .mr1-list__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.mr1.kit .mr1-list__section > .mr1-list__heading::after,
+.mr1.kit .mr1-list__head > .mr1-list__heading::after {
+  content: "";
+  flex: 1 1 auto;
+  min-width: 24px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgb(255 170 70 / 75%), rgb(255 170 70 / 0%));
+  box-shadow: 0 1px 0 rgb(0 0 0 / 60%);
+}
+
+.mr1.kit :is(.mr1-tile, .mr1-row) {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 12px stretch;
+  background: none;
+  color: var(--kit-ink);
+}
+
+.mr1.kit :is(.mr1-tile, .mr1-row)[aria-pressed="true"] {
+  border-image-source: var(--kit-slot-on);
+  background: none;
+}
+
+@media (hover: hover) {
+  .mr1.kit :is(.mr1-tile, .mr1-row):hover {
+    background: none;
+    filter: brightness(1.12);
+  }
+}
+
+.mr1.kit .mr1-tile--wrecked {
+  opacity: 0.7;
+}
+
+.mr1.kit .mr1-tile__name {
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The chosen target: a tin plate. */
+.mr1.kit .mr1-card:not(.mr1-card--float) {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+}
+
+.mr1.kit :is(.mr1-side__empty, .mr1-list__empty) {
+  border-color: rgb(255 240 220 / 25%);
+  color: #f3e6cf;
+}
+
+/* Ready to send: the wooden board at the foot. */
+.mr1.kit .mr1__footer {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-rack) var(--kit-rack-slice) fill / 18px stretch;
+  background: none;
+  color: var(--kit-ink);
+}
+
+.mr1.kit :is(.mr1__footer-label, .mr1__footer-note) {
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.mr1.kit .mr1-list__sort-select {
+  min-height: 44px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 10px stretch;
+  background-color: transparent;
+  color: var(--kit-ink);
+}
+
+/* "Ready to send" in the footer already says what the card's "You can send"
+   says: where the footer shows, the card does not repeat it (rule 9). */
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .mr1.kit .mr1-card .mr1-send {
+    display: none;
+  }
+}
+
+/* Four tribes in a row only where each keeps its name whole (iPad: two by two). */
+.mr1.kit .mr1-list__tribes {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+/* A phone's bottom sheet with the chosen target (outside the .mr1 window):
+   the same patchwork, with a rusty rim and a shadow over the list. */
+.mr1-sheet .mr1-card--sheet {
+  border: 3px solid #4a2e18;
+  border-bottom: 0;
+  background: var(--kit-bg) center / cover no-repeat;
+  box-shadow: inset 0 0 16px 2px rgb(0 0 0 / 55%), 0 -6px 18px rgb(0 0 0 / 50%);
+  color: var(--kit-ink);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 85%);
+}
+
+@media (max-width: 620px) {
+  .mr1.kit .mr1-list__head > .mr1-list__heading::after {
+    display: none;
+  }
+}
