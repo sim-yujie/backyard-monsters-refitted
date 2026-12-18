@@ -626,7 +626,7 @@ export class EventsPanel {
     this.cards = new EventCards(options);
     this.panel = new Panel({
       title: "Events",
-      className: "events-panel",
+      className: "events-panel kit win-events",
       closeOnEscape: true,
       onClose: () => {
         this.centre.closed();

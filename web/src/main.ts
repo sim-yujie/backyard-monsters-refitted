@@ -26,6 +26,7 @@ import { installErrorLog } from "@/game/bugReport/errorLog";
 import { installErrorReporter, reportCaughtInfo } from "@/game/bugReport/errorReporter";
 import { GraphicsOffError } from "@/app/graphicsOff";
 import { showGraphicsOffNotice } from "@/ui/GraphicsOffNotice";
+import { showStartFailedNotice } from "@/ui/StartFailedNotice";
 import { UpdateCheck, bundleNameIn, fetchLivePage, runningBundleName } from "@/app/updateCheck";
 import { UpdatePrompt } from "@/ui/UpdatePrompt";
 import { setReloadHost } from "@/app/settingsReload";
@@ -82,7 +83,9 @@ void app.start().catch((error: unknown) => {
     showGraphicsOffNotice(host);
     return;
   }
-  host.textContent = "The game could not start. Check the console for details.";
+  // Whatever was half drawn goes; the game's window says so, with a Reload (batch 9).
+  host.textContent = "";
+  showStartFailedNotice(host);
 });
 
 // "New version": a tab left open across a release learns the live page now

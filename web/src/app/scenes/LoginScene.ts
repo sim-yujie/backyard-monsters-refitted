@@ -22,7 +22,9 @@ import { CREDITS_URL, DISCORD_URL, PATREON_URL, PRIVACY_URL, TERMS_URL, TURNSTIL
 import { openBugReport } from "@/ui/bugReport/BugReportDialog";
 import { modalLayer } from "@/ui/events/WhatsNewDialog";
 import { formatAmount } from "@/ui/format";
+import { gameIcon } from "@/ui/gameIcon";
 import { icon } from "@/ui/icons";
+import { infoKey } from "@/ui/infoKey";
 import { Panel } from "@/ui/Panel";
 import type { Scene, SceneContext } from "../SceneManager";
 import { SceneName } from "../sceneName";
@@ -32,6 +34,7 @@ import {
   SANDBOX_START_TITLE,
   SIGN_UP_FIELDS,
   SIGN_UP_HINTS,
+  SIGN_UP_PLACEHOLDERS,
   describeSignUpFailure,
   isDefiniteProblem,
   signUpProblems,
@@ -59,6 +62,16 @@ interface FieldOptions {
   name?: string;
   /** A line under the input, tied to it with aria-describedby. */
   hint?: string;
+  /**
+   * The rule in a few words inside the empty box (batch 9: the full rule
+   * waits behind the label's "?" key, the line under the box shows only a
+   * problem).
+   */
+  placeholder?: string;
+  /** The label's "?" key shows the hint on a tap (`infoKey.ts`); the line under the box then shows only a problem. */
+  hintKey?: boolean;
+  /** The line under the box shows only a problem, with no key (its rule is the label's own words). */
+  tucked?: boolean;
 }
 
 interface Field {
@@ -85,12 +98,25 @@ const field = (options: FieldOptions): Field => {
   input.setAttribute("autocomplete", options.autocomplete);
   input.required = true;
 
-  wrapper.append(labelElement, input);
+  if (options.placeholder) input.placeholder = options.placeholder;
+
+  if (options.hintKey && options.hint !== undefined) {
+    // The label and its "?" on one row; the key reads the rule, not the line
+    // under the box (which turns into a problem as the player types).
+    const rule = options.hint;
+    const row = document.createElement("div");
+    row.className = "field__label-row";
+    row.append(labelElement, infoKey(() => rule, options.label));
+    wrapper.append(row, input);
+  } else wrapper.append(labelElement, input);
 
   let hint: HTMLElement | null = null;
   if (options.hint !== undefined) {
     hint = document.createElement("p");
-    hint.className = "field__hint";
+    // With a "?" key the rule is not repeated under the box: the line shows
+    // only a problem (kit-doors.css), and still describes the box to a
+    // screen reader.
+    hint.className = options.hintKey || options.tucked ? "field__hint field__hint--tucked" : "field__hint";
     hint.id = `${options.id}-hint`;
     hint.setAttribute("aria-live", "polite");
     hint.textContent = options.hint;
@@ -309,7 +335,7 @@ export class LoginScene implements Scene {
     this.wrapper = document.createElement("div");
     this.wrapper.className = "scene-centre scene-centre--login";
 
-    this.panel = new Panel({ title: "Sign in", closable: false, className: "panel--login" });
+    this.panel = new Panel({ title: "Sign in", closable: false, className: "panel--login kit win-login" });
 
     const stack = document.createElement("div");
     stack.className = "login-stack";
@@ -484,11 +510,20 @@ export class LoginScene implements Scene {
 
     void get("/public/player-count", {}, { token: null }).then(({ active24h }) => {
       if (!form.isConnected || typeof active24h !== "number" || !Number.isSafeInteger(active24h) || active24h < 0) return;
+      // A lit lamp and the number, on a tin strip (batch 9): the yard is alive.
       const activity = document.createElement("p");
       activity.className = "login-form__activity";
       const count = document.createElement("strong");
       count.textContent = formatAmount(active24h);
-      activity.append(count, ` ${active24h === 1 ? "player" : "players"} in the last 24 hours`);
+      const lamp = document.createElement("span");
+      lamp.className = "login-form__lamp";
+      lamp.setAttribute("aria-hidden", "true");
+      activity.append(
+        lamp,
+        gameIcon("friends", { size: 24, decorative: true, className: "login-form__activity-icon" }),
+        count,
+        ` ${active24h === 1 ? "player" : "players"} in the last 24 hours`,
+      );
       form.append(activity);
     }).catch(() => {
       // The count is optional and the form is already ready to use.
@@ -502,11 +537,15 @@ export class LoginScene implements Scene {
     form.className = "login-form";
     form.noValidate = true;
 
-    const intro = document.createElement("p");
-    intro.className = "login-form__terms";
-    intro.textContent = FORGOT_INTRO;
-
-    const email = field({ id: "forgot-email", label: "Email", type: "email", autocomplete: "username" });
+    // What the button does is in its words; how the link comes waits behind the "?" (batch 9).
+    const email = field({
+      id: "forgot-email",
+      label: "Email",
+      type: "email",
+      autocomplete: "username",
+      hint: FORGOT_INTRO,
+      hintKey: true,
+    });
     plainText(email.input);
     email.input.value = carried.email ?? "";
 
@@ -523,7 +562,7 @@ export class LoginScene implements Scene {
       this.showSignIn(context, { email: email.input.value.trim() }),
     );
 
-    form.append(intro, email.wrapper, error, done, submit, back);
+    form.append(email.wrapper, error, done, submit, back);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       error.textContent = "";
@@ -564,6 +603,8 @@ export class LoginScene implements Scene {
       type: "password",
       autocomplete: "new-password",
       hint: SIGN_UP_HINTS.password,
+      placeholder: SIGN_UP_PLACEHOLDERS.password,
+      hintKey: true,
     });
     const confirm = field({
       id: "reset-confirm",
@@ -620,6 +661,8 @@ export class LoginScene implements Scene {
         type: "text",
         autocomplete: "nickname",
         hint: SIGN_UP_HINTS.username,
+        placeholder: SIGN_UP_PLACEHOLDERS.username,
+        hintKey: true,
       }),
       // The email is what signs in, so password managers file it as the username.
       email: field({
@@ -629,6 +672,7 @@ export class LoginScene implements Scene {
         type: "email",
         autocomplete: "username",
         hint: SIGN_UP_HINTS.email,
+        hintKey: true,
       }),
       password: field({
         id: "signup-password",
@@ -637,6 +681,8 @@ export class LoginScene implements Scene {
         type: "password",
         autocomplete: "new-password",
         hint: SIGN_UP_HINTS.password,
+        placeholder: SIGN_UP_PLACEHOLDERS.password,
+        hintKey: true,
       }),
       confirm: field({
         id: "signup-confirm",
@@ -645,6 +691,7 @@ export class LoginScene implements Scene {
         type: "password",
         autocomplete: "new-password",
         hint: SIGN_UP_HINTS.confirm,
+        tucked: true,
       }),
     };
     plainText(fields.username.input);
@@ -660,8 +707,9 @@ export class LoginScene implements Scene {
 
     const backToSignIn = (): void =>
       this.showSignIn(context, { email: fields.email.input.value.trim() });
+    // One way back, at the top where a player who pressed Create account by
+    // mistake sees it at once (batch 9: the second at the foot repeated it).
     const haveAccount = backToSignInLine(backToSignIn);
-    const toSignIn = switchRow("", "I already have an account", backToSignIn);
 
     this.dropBotCheck();
     const botCheck = this.turnstileSiteKey ? new BotCheck(this.turnstileSiteKey) : null;
@@ -675,7 +723,6 @@ export class LoginScene implements Scene {
       error,
       submit,
       termsLine(),
-      toSignIn,
     );
 
     // A field shows its problem once the player has left it or tried to submit;

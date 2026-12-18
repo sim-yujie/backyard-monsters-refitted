@@ -35,6 +35,16 @@ export const SIGN_UP_HINTS: Record<SignUpField, string> = {
   confirm: "Type the password again.",
 };
 
+/**
+ * The rule in a few words inside the empty box (window roll-out batch 9): the
+ * whole line waits behind the label's "?" key, and the line under the box
+ * shows only a problem.
+ */
+export const SIGN_UP_PLACEHOLDERS = {
+  username: "2-12 letters, numbers or _",
+  password: "8+ characters and a symbol",
+} as const;
+
 export const PASSWORDS_DIFFER = "The two passwords are not the same.";
 
 /** Each field's problem, or null where it is fine. */
