@@ -397,3 +397,14 @@
 .own-profile__bio[hidden] {
   display: none;
 }
+
+/* "Title" and the shown title's row (beta 12, `titles.ts`), under the photo. */
+.own-profile__title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.own-profile__title[hidden] {
+  display: none;
+}

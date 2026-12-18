@@ -15,6 +15,8 @@ import {
 } from "./OwnProfileControls";
 import { friendMarkOf } from "@/game/friends/friendMarks";
 import { friendBadge } from "@/ui/friends/friendBadge";
+import type { ShownTitle } from "@/api/titles";
+import { ownTitleRow, titlePlate, type TitlesApi } from "./titles";
 import "./profile.css";
 
 /**
@@ -49,6 +51,8 @@ export interface ProfileOptions {
   readonly onClose?: () => void;
   /** The player's own profile drawn as other players see it: no editor (Settings' "Preview"). */
   readonly asOthers?: boolean;
+  /** The title picker's server calls; the real ones by default. */
+  readonly titlesApi?: TitlesApi;
 }
 
 /** "Mar 2026". */
@@ -126,6 +130,10 @@ export class ProfileDialog {
   private readonly api: ProfileApi;
   private readonly userid: number;
   private readonly asOthers: boolean;
+  private readonly container: HTMLElement;
+  private readonly titlesApi: TitlesApi | undefined;
+  /** The title the player picked in this window, over the one `show` is given (a bio save redraws). */
+  private picked: { title: ShownTitle | null } | null = null;
   /** The photo buttons and bio box on the player's own profile. */
   private readonly own: OwnProfileControls;
   /** A report on its way: one at a time. */
@@ -135,6 +143,8 @@ export class ProfileDialog {
     this.api = options.api ?? profileApi;
     this.userid = options.userid;
     this.asOthers = options.asOthers ?? false;
+    this.container = options.container;
+    this.titlesApi = options.titlesApi;
     this.own = new OwnProfileControls({
       api: this.api,
       host: { show: (profile) => this.show(profile), showCrop: (step) => this.popup.setContent(step) },
@@ -171,11 +181,25 @@ export class ProfileDialog {
     const badge = profile.own ? null : friendBadge(friendMarkOf(profile.userid), 24, "profile__friend");
     if (badge) name.prepend(badge, " ");
     who.append(name);
+    // The title they picked, under the name (beta 12). Their own editor lets them change it.
+    const editing = profile.own && !this.asOthers;
+    if (editing) {
+      who.append(
+        ownTitleRow({
+          title: this.picked ? this.picked.title : (profile.title ?? null),
+          container: this.container,
+          onChanged: (title) => {
+            this.picked = { title };
+          },
+          ...(this.titlesApi && { api: this.titlesApi }),
+        }),
+      );
+    } else if (profile.title) who.append(titlePlate(profile.title));
     who.append(statsList(profile));
     top.append(frame, who);
     body.append(top);
 
-    if (profile.own && !this.asOthers) {
+    if (editing) {
       const { photo, bio } = this.own.parts(profile);
       body.append(photo, bio);
     } else {
