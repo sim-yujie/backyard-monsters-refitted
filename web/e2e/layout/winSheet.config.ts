@@ -27,6 +27,8 @@ const ci = Boolean(process.env["CI"]);
 export default defineConfig({
   ...layout,
   testMatch: /winSheet\.shots\.ts$/,
+  // Pictures, not checks: no retry (the layout check's crash retry is in its spec files).
+  retries: 0,
   outputDir: resolve(here, "win-sheet/results"),
   // One screen in one look per test; CI runs each pair on its own runner.
   workers: Number(process.env["LAYOUT_WORKERS"] ?? 1),

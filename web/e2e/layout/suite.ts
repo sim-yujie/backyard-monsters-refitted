@@ -20,6 +20,7 @@ import { checkTopBar } from "./topBar";
 import { checkWeatherLock } from "./weatherLock";
 import { checkFriendMenu, leaveFriendYard, openFriendYard } from "./friendYard";
 import { knownFailure } from "./knownFailures";
+import { retryOnlyBrowserCrashes } from "./crashRetry";
 import { checkWindow, pageFacts, type CheckArgs, type CheckReport } from "./measure";
 import { selectedProfiles, type Profile } from "./profiles";
 import { settings } from "./settings";
@@ -221,6 +222,7 @@ const CHAT_MIN_LINES = 3;
  * known failure (knownFailures.ts) skips its step and is listed as "fixme".
  */
 export const defineLayoutSuite = (profileIds: readonly string[]): void => {
+  retryOnlyBrowserCrashes();
   for (const profile of selectedProfiles().filter((item) => profileIds.includes(item.id))) {
     test(`${profile.id} ${profile.width}x${profile.height}: every window`, async ({
       browser,
