@@ -20,6 +20,7 @@ import {
 import { currentAllianceBonuses } from "@/game/alliance/allianceBonuses";
 import { showKitPicture } from "@/game/yard/kitPictures";
 import { gameIcon } from "@/ui/gameIcon";
+import { infoKey } from "@/ui/infoKey";
 import { formatAmount, formatCompact } from "@/ui/format";
 import { Popup } from "@/ui/Popup";
 import { PHONE_KITS_QUERY } from "@/ui/yard/kitRail";
@@ -30,7 +31,7 @@ import "@/ui/styles/starter-kits.css";
 const allianceKitTag = (percent: number): HTMLElement => {
   const tag = document.createElement("span");
   const cheaper = percent < 0;
-  tag.className = `kit-card__alliance-tag kit-card__alliance-tag--${cheaper ? "cheaper" : "dearer"}`;
+  tag.className = `starter-card__alliance-tag starter-card__alliance-tag--${cheaper ? "cheaper" : "dearer"}`;
   const amount = Number(Math.abs(percent).toFixed(1));
   const text = `${cheaper ? "\u2212" : "+"}${amount}%`;
   tag.title = `Your alliance: Starter Kits cost ${amount}% ${cheaper ? "less" : "more"} in resources.`;
@@ -102,6 +103,9 @@ const freeKitFromEvents = (): Promise<boolean> =>
 /** Flash's help line for the kits (`newmap_sk_hlp`). */
 export const KITS_HELP =
   "Don't wait to level up: get a jump on the competition with an Outpost Starter Kit! Starter Kits still take time to build, but they don't need a worker.";
+
+/** The one line shown for {@link KITS_HELP}; the whole help waits behind its "?" (window roll-out batch 8). */
+export const KITS_HINT = "No worker needed";
 
 /** `kit_warning`, in the revamp's words. */
 export const KIT_WARNING =
@@ -187,13 +191,23 @@ export class StarterKitPicker {
 
     this.popup = new Popup({
       title: "Outpost Starter Kits",
-      className: "kit-picker",
+      // `kit win-starter`: the junkyard kit (kit.css, kit-popups.css; window
+      // roll-out batch 8). The cards are `starter-card`, not `kit-card`: that
+      // is the kit's own monster card (kit.css), whose painted picture used
+      // to cover these cards.
+      className: "kit-picker kit win-starter",
       onClose: () => this.onClosed(),
     });
 
     const help = document.createElement("p");
     help.className = "kit-picker__help";
-    help.textContent = KITS_HELP;
+    // One short line, Flash's help on a tap (owner, 18 Dec 2026: "too wordy").
+    const helpWords = document.createElement("span");
+    helpWords.textContent = KITS_HINT;
+    const helpFull = document.createElement("span");
+    helpFull.className = "u-visually-hidden";
+    helpFull.textContent = KITS_HELP;
+    help.append(gameIcon("time", { size: 16, decorative: true }), helpWords, infoKey(() => KITS_HELP, "Starter Kits"), helpFull);
 
     this.cards = document.createElement("div");
     this.cards.className = "kit-picker__cards";
@@ -408,15 +422,15 @@ export class StarterKitPicker {
     const offer = this.offer(kit);
     const busy = this.sending || this.binding.store.isRunning(STARTER_KIT_KEY);
     const card = document.createElement("article");
-    card.className = "kit-card";
+    card.className = "starter-card";
     card.setAttribute("role", "listitem");
     card.dataset["kit"] = String(kit.id);
-    if (this.pending?.kit.id === kit.id) card.classList.add("kit-card--chosen");
+    if (this.pending?.kit.id === kit.id) card.classList.add("starter-card--chosen");
 
     let picture = this.pictures.get(kit.id);
     if (!picture) {
       picture = document.createElement("img");
-      picture.className = "kit-card__picture";
+      picture.className = "starter-card__picture";
       showKitPicture(picture, kit);
       picture.alt = `${kit.name}: the outpost it builds`;
       picture.decoding = "async";
@@ -424,15 +438,15 @@ export class StarterKitPicker {
     }
 
     const name = document.createElement("h3");
-    name.className = "kit-card__name";
+    name.className = "starter-card__name";
     name.textContent = kit.name;
 
     const count = document.createElement("p");
-    count.className = "kit-card__count";
+    count.className = "starter-card__count";
     count.textContent = `${kit.buildingCount} buildings`;
 
     const list = document.createElement("ul");
-    list.className = "kit-card__contents";
+    list.className = "starter-card__contents";
     for (const line of contentLines(kit)) {
       const item = document.createElement("li");
       item.textContent = line;
@@ -440,19 +454,19 @@ export class StarterKitPicker {
     }
 
     const price = document.createElement("div");
-    price.className = "kit-card__price";
+    price.className = "starter-card__price";
     const amounts = costAmounts(kit.resources, formatCompact);
     const free = this.isFree(kit);
     if (free) {
-      card.classList.add("kit-card--free");
+      card.classList.add("starter-card--free");
       const tag = document.createElement("span");
-      tag.className = "kit-card__free-tag";
+      tag.className = "starter-card__free-tag";
       tag.textContent = "Free";
       const label = document.createElement("span");
-      label.className = "kit-card__free-label";
+      label.className = "starter-card__free-label";
       label.textContent = FREE_KIT_LABEL;
       const usual = document.createElement("s");
-      usual.className = "kit-card__usual";
+      usual.className = "starter-card__usual";
       if (amounts) usual.append(amounts);
       price.append(tag, label, usual);
     } else if (amounts) {
@@ -462,10 +476,10 @@ export class StarterKitPicker {
       const usualKit = kitSummary(kit.id);
       const usualAmounts = percent && usualKit ? costAmounts(usualKit.resources, formatCompact) : null;
       if (percent && usualAmounts) {
-        card.classList.add("kit-card--alliance");
+        card.classList.add("starter-card--alliance");
         price.prepend(allianceKitTag(percent));
         const usual = document.createElement("s");
-        usual.className = "kit-card__usual";
+        usual.className = "starter-card__usual";
         usual.append(usualAmounts);
         price.append(usual);
       }
@@ -473,7 +487,7 @@ export class StarterKitPicker {
 
     const useResources = document.createElement("button");
     useResources.type = "button";
-    useResources.className = "btn kit-card__resources";
+    useResources.className = "btn starter-card__resources";
     useResources.textContent = "Use Resources";
     useResources.title =
       offer.short > 0
@@ -484,11 +498,11 @@ export class StarterKitPicker {
 
     const useShiny = document.createElement("button");
     useShiny.type = "button";
-    useShiny.className = "btn btn--primary kit-card__shiny";
+    useShiny.className = "btn btn--primary starter-card__shiny";
     // The words in their own spans: a phone on its side keeps the coin and the number only (css).
     const word = (text: string): HTMLElement => {
       const span = document.createElement("span");
-      span.className = "kit-card__shiny-word";
+      span.className = "starter-card__shiny-word";
       span.textContent = text;
       return span;
     };
@@ -501,11 +515,11 @@ export class StarterKitPicker {
     useShiny.addEventListener("click", () => this.choose(kit.id, "shiny"));
 
     const buttons = document.createElement("div");
-    buttons.className = "kit-card__buttons";
+    buttons.className = "starter-card__buttons";
     if (free) {
       const take = document.createElement("button");
       take.type = "button";
-      take.className = "btn btn--primary kit-card__free";
+      take.className = "btn btn--primary starter-card__free";
       take.textContent = "Free";
       take.title = "Free with the Frontier Pass. The buildings build up over time without your worker.";
       take.disabled = busy;
@@ -571,10 +585,14 @@ export class StarterKitPicker {
         blocked = `You need ${formatAmount(kit.shiny - this.binding.store.credits)} more Shiny.`;
       }
     } else if (offer.short > 0) {
-      line(
-        `You need an extra ${shortfallText(offer.shortfall)} to build this kit. You can bank resources in your main yard, or use ${formatAmount(offer.topUp)} Shiny to make up the difference.`,
-      );
-      line(`Your storage pays what it holds; the ${kit.buildingCount} buildings build up over time without your worker.`);
+      // What is missing, as resource chips (the sentence for a screen reader); the button says the Shiny.
+      const short = document.createElement("span");
+      short.className = "kit-picker__short";
+      short.setAttribute("aria-label", `You need an extra ${shortfallText(offer.shortfall)}.`);
+      const missing = costAmounts(offer.shortfall, formatCompact);
+      short.append(document.createTextNode("Short "), missing ?? "");
+      line(short);
+      line("Your storage pays what it holds; Shiny the rest.");
       label = `Use ${formatAmount(offer.topUp)} Shiny`;
       topUp = offer.topUp;
       if (!offer.topUpAffordable) {

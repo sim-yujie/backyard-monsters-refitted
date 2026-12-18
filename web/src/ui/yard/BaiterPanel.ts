@@ -195,7 +195,9 @@ export class BaiterPanel {
 
     this.popup = new Popup({
       title: options.host ? `Test ${options.host.name}'s yard` : "Baiter: test attack",
-      className: "baiter-window",
+      // `kit win-baiter`: the junkyard kit (kit.css, kit-popups.css; window
+      // roll-out batch 8); the test report (TestReport.ts) is `win-test-report`.
+      className: "baiter-window kit win-baiter",
       // A stray tap beside the window must not close it.
       closeOnBackdrop: false,
       onClose: () => this.closed(),
@@ -212,7 +214,7 @@ export class BaiterPanel {
       : text(
           "p",
           "baiter__note",
-          "Make up any army and test it against your yard as it stands. Tests are free, and nothing is saved.",
+          "Test any army on your yard: free, nothing is saved.",
         );
 
     // Shortcuts.
@@ -248,10 +250,11 @@ export class BaiterPanel {
     this.bar.setAttribute("aria-valuemax", String(this.cap));
     this.fill = document.createElement("span");
     this.fill.className = "monsters-bar__fill";
-    this.bar.append(this.fill);
+    // The numbers ON the bar (owner, 17-18 Dec 2026: bars with their numbers, as `kitMeter`).
+    this.bar.append(this.fill, this.figures);
     const size = document.createElement("div");
     size.className = "baiter__size";
-    size.append(this.figures, this.bar);
+    size.append(gameIcon("housing", { size: 24, decorative: true, className: "baiter__size-icon" }), this.bar);
     const top = document.createElement("div");
     top.className = "baiter__top";
     top.append(size, shortcuts);
@@ -678,7 +681,8 @@ export class BaiterPanel {
     remembered = this.testArmy;
 
     const used = armySize(this.testArmy);
-    this.figures.replaceChildren("Army size ", strong(formatAmount(used)), ` / ${formatAmount(this.cap)}`);
+    // "Army size" for a screen reader; the housing icon beside the bar says it on screen.
+    this.figures.replaceChildren(hidden("Army size "), strong(formatAmount(used)), ` / ${formatAmount(this.cap)}`);
     this.bar.setAttribute("aria-valuenow", String(Math.min(used, this.cap)));
     this.fill.style.width = `${+((Math.min(used, this.cap) / this.cap) * 100).toFixed(2)}%`;
 
@@ -686,7 +690,14 @@ export class BaiterPanel {
       const row = this.testArmy.monsters[id];
       const level = row?.level ?? 1;
       const each = this.eachLabels.get(id);
-      if (each) each.textContent = `${formatAmount(spaceOf(id, level))} space each`;
+      // "[housing] 20": the space one takes, its words for a screen reader.
+      if (each) {
+        each.replaceChildren(
+          gameIcon("housing", { size: 16, decorative: true }),
+          formatAmount(spaceOf(id, level)),
+          hidden(" space each"),
+        );
+      }
       const picker = this.levelPickers.get(id);
       if (picker) picker.value = String(level);
       this.steppers.get(id)?.sync({
@@ -765,9 +776,18 @@ const hostLead = (host: BaiterHost): HTMLElement => {
   const left = document.createElement("span");
   left.className = "baiter__host-left";
   left.append(gameIcon("time", { size: 16, decorative: true }), ` ${leftText(host.expiresAt - now)} left`);
+  // Icons and numbers (window roll-out batch 8): whose yard, the army's cap,
+  // the time left; the sentence stays for a screen reader.
+  const cap = document.createElement("span");
+  cap.className = "baiter__host-cap";
+  cap.append(gameIcon("housing", { size: 16, decorative: true }), ` ${formatAmount(host.cap)} max`);
   lead.append(
     gameIcon("friends", { size: 24, decorative: true }),
-    ` ${host.name} invited you to test their main yard. A free made-up army, up to their Baiter's ${formatAmount(host.cap)}. Nothing is lost or won. `,
+    text("span", "baiter__host-name", host.name),
+    hidden(
+      ` invited you to test their main yard. A free made-up army, up to their Baiter's ${formatAmount(host.cap)}. Nothing is lost or won. `,
+    ),
+    cap,
     left,
   );
   return lead;
@@ -780,6 +800,9 @@ const fillNumbers = (picker: HTMLSelectElement, from: number, to: number): void 
   picker.replaceChildren();
   for (let value = from; value <= to; value += 1) picker.append(option(String(value), String(value)));
 };
+
+/** Words for a screen reader only. */
+const hidden = (words: string): HTMLElement => text("span", "u-visually-hidden", words);
 
 const text = (tag: "p" | "span" | "h3", className: string, content: string): HTMLElement => {
   const element = document.createElement(tag);

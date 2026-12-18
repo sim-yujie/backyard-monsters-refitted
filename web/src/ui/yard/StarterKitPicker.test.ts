@@ -89,8 +89,8 @@ describe("StarterKitPicker", () => {
     picker = new StarterKitPicker({ binding, actions, onBought, freeKit }).mount(document.body);
     return onBought;
   };
-  const cards = () => [...document.querySelectorAll<HTMLElement>(".kit-card")];
-  const card = (id: number) => document.querySelector<HTMLElement>(`.kit-card[data-kit="${id}"]`)!;
+  const cards = () => [...document.querySelectorAll<HTMLElement>(".starter-card")];
+  const card = (id: number) => document.querySelector<HTMLElement>(`.starter-card[data-kit="${id}"]`)!;
   const confirm = () => document.querySelector<HTMLElement>(".kit-picker__confirm")!;
   const go = () => document.querySelector<HTMLButtonElement>(".kit-picker__go")!;
 
@@ -107,7 +107,7 @@ describe("StarterKitPicker", () => {
       "/assets/ui/kits/kit-ultra-modern.webp?v=1",
     ]);
     expect(card(1).textContent).toContain("3× Sniper Tower L5");
-    expect(card(1).querySelector(".kit-card__shiny")!.getAttribute("aria-label")).toBe("Use 420 Shiny");
+    expect(card(1).querySelector(".starter-card__shiny")!.getAttribute("aria-label")).toBe("Use 420 Shiny");
     expect(confirm().hidden).toBe(true);
   });
 
@@ -134,38 +134,38 @@ describe("StarterKitPicker", () => {
 
     it("no alliance, or 0%: no tag and no struck-through price", () => {
       open(bindingWith(RICH, 5_000));
-      expect(document.querySelector(".kit-card__alliance-tag")).toBeNull();
-      expect(document.querySelector(".kit-card__usual")).toBeNull();
+      expect(document.querySelector(".starter-card__alliance-tag")).toBeNull();
+      expect(document.querySelector(".starter-card__usual")).toBeNull();
     });
 
     it("a discount: the shield and -10% on every card, the usual price struck through", () => {
       setCurrentAllianceBonuses({ bonuses: { kitCost: -10 } });
       open(bindingWith(RICH, 5_000));
-      const tags = cards().map((one) => one.querySelector(".kit-card__alliance-tag"));
+      const tags = cards().map((one) => one.querySelector(".starter-card__alliance-tag"));
       expect(tags.every((tag) => tag?.textContent === "−10%")).toBe(true);
-      expect(tags[0]!.classList.contains("kit-card__alliance-tag--cheaper")).toBe(true);
+      expect(tags[0]!.classList.contains("starter-card__alliance-tag--cheaper")).toBe(true);
       expect(tags[0]!.querySelector("img.game-icon--alliance")).not.toBeNull();
-      const usual = card(1).querySelector(".kit-card__usual")!;
+      const usual = card(1).querySelector(".starter-card__usual")!;
       expect(usual.textContent).not.toBe("");
       // The card's own price is the alliance's, below the usual one.
       const regular = kitSummary(1)!;
-      expect(card(1).querySelector(".kit-card__price")!.textContent).not.toBe(usual.textContent);
+      expect(card(1).querySelector(".starter-card__price")!.textContent).not.toBe(usual.textContent);
       expect(regular.resources.r1).toBeGreaterThan(0);
     });
 
     it("a dearer kit says so: +5%", () => {
       setCurrentAllianceBonuses({ bonuses: { kitCost: 5 } });
       open(bindingWith(RICH, 5_000));
-      const tag = card(2).querySelector(".kit-card__alliance-tag")!;
+      const tag = card(2).querySelector(".starter-card__alliance-tag")!;
       expect(tag.textContent).toBe("+5%");
-      expect(tag.classList.contains("kit-card__alliance-tag--dearer")).toBe(true);
+      expect(tag.classList.contains("starter-card__alliance-tag--dearer")).toBe(true);
       expect(tag.getAttribute("title")).toBe("Your alliance: Starter Kits cost 5% more in resources.");
     });
   });
 
   it("spends nothing on a card's press: a confirmation says what happens first", async () => {
     const onBought = open(bindingWith(RICH, 5_000));
-    card(1).querySelector<HTMLButtonElement>(".kit-card__resources")!.click();
+    card(1).querySelector<HTMLButtonElement>(".starter-card__resources")!.click();
     expect(buy).not.toHaveBeenCalled();
     expect(confirm().hidden).toBe(false);
     expect(confirm().textContent).toContain("build up over time, without your worker");
@@ -196,12 +196,14 @@ describe("StarterKitPicker", () => {
     expect(confirm().textContent).toContain(KIT_WARNING);
   });
 
-  it("offers the Shiny top-up for a short pool, in Flash's words", async () => {
+  it("offers the Shiny top-up for a short pool: what is missing as resource chips", async () => {
     const short = { r1: 11_000_000, r2: 12_000_000, r3: 5_500_000, r4: 0 };
     open(bindingWith(short, 5_000));
     picker!.choose(1, "resources");
     const topUp = kitTopUpShiny(1_500_000);
-    expect(confirm().textContent).toContain(`You need an extra ${shortfallText({ r1: 1_000_000, r2: 0, r3: 500_000 })}`);
+    const missing = confirm().querySelector(".kit-picker__short")!;
+    expect(missing.getAttribute("aria-label")).toBe(`You need an extra ${shortfallText({ r1: 1_000_000, r2: 0, r3: 500_000 })}.`);
+    expect(missing.querySelectorAll(".res-amount")).toHaveLength(2);
     expect(go().textContent).toBe(`Use ${topUp} Shiny`);
 
     go().click();
@@ -224,18 +226,18 @@ describe("StarterKitPicker", () => {
 
     it("the Regular card says Free with the small label and one Free button; the others are priced", async () => {
       await openFree();
-      expect(card(1).classList.contains("kit-card--free")).toBe(true);
-      expect(card(1).querySelector(".kit-card__free-tag")!.textContent).toBe("Free");
-      expect(card(1).querySelector(".kit-card__free-label")!.textContent).toBe("Frontier Pass");
-      expect(card(1).querySelector(".kit-card__free")!.textContent).toBe("Free");
-      expect(card(1).querySelector(".kit-card__shiny")).toBeNull();
-      expect(card(2).querySelector(".kit-card__free")).toBeNull();
-      expect(card(2).querySelector(".kit-card__shiny")).not.toBeNull();
+      expect(card(1).classList.contains("starter-card--free")).toBe(true);
+      expect(card(1).querySelector(".starter-card__free-tag")!.textContent).toBe("Free");
+      expect(card(1).querySelector(".starter-card__free-label")!.textContent).toBe("Frontier Pass");
+      expect(card(1).querySelector(".starter-card__free")!.textContent).toBe("Free");
+      expect(card(1).querySelector(".starter-card__shiny")).toBeNull();
+      expect(card(2).querySelector(".starter-card__free")).toBeNull();
+      expect(card(2).querySelector(".starter-card__shiny")).not.toBeNull();
     });
 
     it("free even with an empty pool and no Shiny: the confirmation builds it free", async () => {
       const onBought = await openFree({ r1: 0, r2: 0, r3: 0, r4: 0 });
-      card(1).querySelector<HTMLButtonElement>(".kit-card__free")!.click();
+      card(1).querySelector<HTMLButtonElement>(".starter-card__free")!.click();
       expect(confirm().textContent).toContain("Free: Frontier Pass.");
       expect(confirm().textContent).toContain("without your worker");
       expect(go().textContent).toBe("Build it free");
@@ -254,13 +256,13 @@ describe("StarterKitPicker", () => {
       picker!.choose(1, "resources");
       go().click();
       await vi.waitFor(() => expect(picker!.showsFreeKit).toBe(false));
-      expect(card(1).querySelector(".kit-card__free")).toBeNull();
-      expect(card(1).querySelector(".kit-card__shiny")).not.toBeNull();
+      expect(card(1).querySelector(".starter-card__free")).toBeNull();
+      expect(card(1).querySelector(".starter-card__shiny")).not.toBeNull();
     });
 
     it("not shown when the free kit is not ready", () => {
       open(bindingWith(RICH, 5_000));
-      expect(document.querySelector(".kit-card--free")).toBeNull();
+      expect(document.querySelector(".starter-card--free")).toBeNull();
     });
   });
 
@@ -322,7 +324,7 @@ describe("the phone's row of kits (owner, 4 Dec 2026)", () => {
   };
   const switches = () => [...document.querySelectorAll<HTMLButtonElement>(".kit-picker__switch")];
   const lit = () => switches().find((one) => one.getAttribute("aria-current") === "true")?.textContent;
-  const card = (id: number) => document.querySelector<HTMLElement>(`.kit-card[data-kit="${id}"]`)!;
+  const card = (id: number) => document.querySelector<HTMLElement>(`.starter-card[data-kit="${id}"]`)!;
   const windowElement = () => document.querySelector<HTMLElement>(".kit-picker")!;
 
   it("names the kits in one word each", () => {
@@ -354,22 +356,22 @@ describe("the phone's row of kits (owner, 4 Dec 2026)", () => {
     expect(windowElement().classList.contains("kit-picker--confirming")).toBe(true);
     expect(lit()).toBe("Ultra");
     const thumb = document.querySelector<HTMLImageElement>(".kit-picker__confirm-picture")!;
-    expect(thumb.getAttribute("src")).toBe(card(3).querySelector(".kit-card__picture")!.getAttribute("src"));
+    expect(thumb.getAttribute("src")).toBe(card(3).querySelector(".starter-card__picture")!.getAttribute("src"));
     expect(document.querySelector(".kit-picker__confirm-title")!.textContent).toBe("Ultra Kit, paid with Shiny");
   });
 
   it("Back goes back to the same card, which keeps its element and picture across redraws", () => {
     open();
     const before = card(2);
-    const picture = before.querySelector(".kit-card__picture");
+    const picture = before.querySelector(".starter-card__picture");
     picker!.choose(2, "resources");
     document.querySelector<HTMLButtonElement>(".kit-picker__back")!.click();
     expect(windowElement().classList.contains("kit-picker--confirming")).toBe(false);
     expect(picker!.kitInView).toBe(2);
     expect(lit()).toBe("Mega");
     expect(card(2)).toBe(before);
-    expect(card(2).querySelector(".kit-card__picture")).toBe(picture);
-    expect(document.activeElement).toBe(card(2).querySelector(".kit-card__resources"));
+    expect(card(2).querySelector(".starter-card__picture")).toBe(picture);
+    expect(document.activeElement).toBe(card(2).querySelector(".starter-card__resources"));
   });
 
   it("the switcher closes an open confirmation and shows the kit asked for", () => {

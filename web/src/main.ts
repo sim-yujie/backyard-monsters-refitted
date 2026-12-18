@@ -18,6 +18,7 @@ import "@/ui/styles/moveyards.css";
 import "@/ui/styles/skin.css";
 import "@/ui/styles/kit.css";
 import "@/ui/styles/kit-dialogs.css";
+import "@/ui/styles/kit-popups.css";
 
 import { App } from "@/app/App";
 import { preloadGameScenes } from "@/app/gameLoader";
@@ -221,6 +222,25 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       const popup = showGoldenMushroom(modal, 25, season);
       return () => popup.close();
     };
+  });
+  // The pop-ups that open on their own, at their busiest (window roll-out
+  // batch 8): `__levelUp()`, `__whatsNew()`, `__announcement()`,
+  // `__weekendPopup()`, `__workersBusy()`, `__starterKits()`.
+  void import("@/ui/popupPreviews").then((previews) => {
+    const hooks: Record<string, (modal: HTMLElement) => (() => void) | null> = {
+      __levelUp: (modal) => previews.previewLevelUp(modal),
+      __whatsNew: (modal) => previews.previewWhatsNew(modal),
+      __announcement: (modal) => previews.previewAnnouncement(modal),
+      __weekendPopup: (modal) => previews.previewWeekend(modal),
+      __workersBusy: (modal) => previews.previewWorkersBusy(modal),
+      __starterKits: (modal) => previews.previewStarterKits(modal),
+    };
+    for (const [name, open] of Object.entries(hooks)) {
+      (globalThis as Record<string, unknown>)[name] = () => {
+        const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+        return modal ? open(modal) : null;
+      };
+    }
   });
   // A battle event clear's pick pop-up at its busiest (beta 10): `__clearPick("pick" | "crystal")`.
   void import("@/ui/events/clearPrizePreview").then(({ previewClearPick }) => {
