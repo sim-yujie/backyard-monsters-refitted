@@ -1,4 +1,5 @@
 import { devConfig } from "../config/GameConfig.js";
+import { infernoConfig } from "../config/InfernoConfig.js";
 
 /**
  * Configuration flags for game settings.
@@ -17,6 +18,12 @@ export const getFlags = () => ({
   /** Map Room 2's painted look for this account (MR2_PAINTED_MAP, `baseLoad.ts`). */
   mr2painted: 0,
   inferno: devConfig.inferno ? 1 : 0,
+  /**
+   * The Inferno's next part (`INFERNO_NEXT`, `infernoConfig.next`; beta 12's
+   * bigger yard, Brimstone runes, Moloch's Pit and Gobbard): 1 on, 0 off. The
+   * page hides them while it is 0 (`web/src/game/inferno/infernoNext.ts`).
+   */
+  infernoNext: infernoConfig.next ? 1 : 0,
   infernoMapBlocked: devConfig.infernoMaproom ? 1 : 0,
   showProgressBar: 0,
   gamestats: 0,

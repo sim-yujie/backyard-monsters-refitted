@@ -21,6 +21,16 @@ process.env.ACHIEVEMENT_REWARDS = "off";
 process.env.INFERNO_ENABLED = "off";
 
 /*
+ * The Inferno's next part (`INFERNO_NEXT`: beta 12's bigger yard, Brimstone
+ * runes, the 1,500 Compound and its grant, Moloch's Pit and Gobbard) is ON
+ * for every test, so the beta 12 tests keep testing it whatever server/.env
+ * says; production ships it off (owner, 18 Dec 2026, desk inferno-hide1).
+ * The switch's own tests turn it off themselves and put it back
+ * (`services/inferno/infernoNext.test.ts`).
+ */
+process.env.INFERNO_NEXT = "on";
+
+/*
  * The server's drop check (patch 11.4, `config/CombatConfig.ts`
  * `dropCheckConfig`) is off unless a test turns it on. The suite's attack
  * logs drop where the golden fixtures put them, straight into

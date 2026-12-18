@@ -1,4 +1,5 @@
 import { runeAuraRadius, runeHealthPercent, runeSlowPercent } from "@/game/combat/rules";
+import { infernoNextOn } from "@/game/inferno/infernoNext";
 import type { YardKind } from "./buildingCosts";
 
 /**
@@ -13,8 +14,11 @@ import type { YardKind } from "./buildingCosts";
 /** What runes are called, in the panel and the job bars. */
 export const RUNE_NAME = "Brimstone rune";
 
-/** Whether `fort` means a Brimstone rune in a yard of `kind`: the Inferno yard's. */
-export const runesIn = (kind: YardKind | undefined): boolean => kind === "inferno";
+/**
+ * Whether `fort` means a Brimstone rune in a yard of `kind`: the Inferno
+ * yard's, while the server's `INFERNO_NEXT` is on (`game/inferno/infernoNext.ts`).
+ */
+export const runesIn = (kind: YardKind | undefined): boolean => kind === "inferno" && infernoNextOn();
 
 /** A running rune countdown, as the job bar and the panel's heading name it. */
 export const RUNE_JOB = "Carving rune";

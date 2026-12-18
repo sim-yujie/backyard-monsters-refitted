@@ -142,6 +142,8 @@ export default defineConfig({
         QUIET_LOGIN: "1",
         DEV_SANDBOX: "true",
         INFERNO_ENABLED: process.env["INFERNO_ENABLED"] ?? "on",
+        // Beta 12's Inferno part (`INFERNO_NEXT`, off on live until opened): on, so its windows are checked too.
+        INFERNO_NEXT: process.env["INFERNO_NEXT"] ?? "on",
         USE_VERSION_MANAGEMENT: "disabled",
         // Background sweeps a short test run does not need.
         ATTACK_FINALISER_SWEEP: "off",

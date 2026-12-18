@@ -176,6 +176,8 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: "node",
       include: ["src/**/*.test.ts"],
+      // The Inferno's next part (`INFERNO_NEXT`) is open for every test (`src/testing/infernoNextOn.ts`).
+      setupFiles: ["src/testing/infernoNextOn.ts"],
       // Worker threads, not the default child processes (#192). The forks
       // pool hands each worker its transformed modules as files in a temp
       // directory, one file per module, rewritten by every worker that asks

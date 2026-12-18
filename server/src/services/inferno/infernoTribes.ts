@@ -1,3 +1,4 @@
+import { infernoConfig } from "../../config/InfernoConfig.js";
 import { UNDER_HALL_TYPE } from "../../game-data/buildingCosts.js";
 import { molochTribes } from "../../game-data/tribes/inferno/molochTribes.js";
 import { INFERNO_TRIBES } from "../../enums/Tribes.js";
@@ -6,7 +7,7 @@ import { calculateBaseLevel } from "../base/calculateBaseLevel.js";
 import { baseValueOf } from "../base/economy/resourceBudget.js";
 import {
   HOUSING_BUNKER_BUILDING_TYPE,
-  HOUSING_BUNKER_CAPACITY,
+  housingBunkerCapacity,
   HOUSING_EXPANSION_MULTIPLIER,
 } from "../monsters/transferRules.js";
 import { levelOf } from "../yardplanner/costs.js";
@@ -154,13 +155,16 @@ export const infernoTribeFlingCapacity = (
   storedata?: JsonObject | null,
   now = 0
 ): number => {
-  const expansion = Number(storedata?.[INFERNO_HOUSING_EXPANSION]?.e ?? 0) > now && now > 0;
+  // Housing Expansion raises the fling only with `INFERNO_NEXT` on (beta 12); off, as in beta 11, it does not.
+  const expansion = infernoConfig.next && Number(storedata?.[INFERNO_HOUSING_EXPANSION]?.e ?? 0) > now && now > 0;
+  // 1,500 at level 6 with `INFERNO_NEXT` on, else 1,820 (`housingBunkerCapacity`).
+  const ladder = housingBunkerCapacity();
   let total = 0;
   for (const building of Object.values(buildingdata ?? {})) {
     if (Number(building?.t) !== HOUSING_BUNKER_BUILDING_TYPE) continue;
     const level = levelOf(building);
     if (level < 1) continue;
-    const room = HOUSING_BUNKER_CAPACITY[Math.min(level, HOUSING_BUNKER_CAPACITY.length) - 1] ?? 0;
+    const room = ladder[Math.min(level, ladder.length) - 1] ?? 0;
     total += expansion ? Math.trunc(room * HOUSING_EXPANSION_MULTIPLIER) : room;
   }
   return total;

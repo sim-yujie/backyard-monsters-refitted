@@ -508,9 +508,9 @@ const infernoRaidOnPing = async (
   ]);
   if (!scheduled || scheduled.userid !== user.userid) return undefined;
   // Moloch's pit raid (beta 12) comes before his other raids, which wait
-  // until the pit is open.
-  const progress = await readInfernoProgress(em, user.userid);
-  if (progress.pitOpenedAt === null) {
+  // until the pit is open. Only with `INFERNO_NEXT` on: off, there is no pit
+  // and his Inferno raids come as in beta 11.
+  if (infernoConfig.next && (await readInfernoProgress(em, user.userid)).pitOpenedAt === null) {
     const pit = await pitRaidOnPing(em, user, main, scheduled, marks, screen, now);
     if (pit !== "notWaiting") return pit;
   }

@@ -986,6 +986,19 @@ export const infernoOffErr = () =>
   });
 
 /**
+ * A route of the Inferno's next part (Moloch's Pit, beta 12) while the
+ * server's `INFERNO_NEXT` switch is off (`infernoConfig.next`). The client
+ * shows no pit then, so only a hand-made request meets it.
+ */
+export const infernoNextOffErr = () =>
+  new ClientSafeError({
+    message: "Moloch's Pit is not open yet.",
+    status: Status.FORBIDDEN,
+    data: { reason: "infernoNextOff" },
+    isClientFriendly: true,
+  });
+
+/**
  * `POST /bm/inferno/load` from a player with no Inferno yard: the server makes
  * it when the 13th Descent yard falls (`services/inferno/infernoYard.ts`).
  */

@@ -16,6 +16,7 @@ const summary = (over: Partial<AttackSummary> = {}): AttackSummary => ({
   endReason: "exhausted",
   outcome: "Victory! Kozu's camp is defeated.",
   tone: "win",
+  winAt: 90,
   damagePercent: 93.4,
   buildingsDestroyed: 12,
   buildingsTotal: 14,
@@ -63,9 +64,15 @@ describe("EndAttackPanel", () => {
     const text = panel.element.textContent ?? "";
     expect(query(".attack-end__outcome").textContent).toBe("Victory! Kozu's camp is defeated.");
     expect(query(".attack-end__reason").textContent).toBe("Nothing was left to send.");
-    expect(text).toContain("93%");
-    expect(text).toContain("12 of 14");
-    expect(text).toContain("9 of 45 sent");
+    // The damage is a bar with the 90% win mark (owner, desk 18 Dec 2026), the counts icons and numbers.
+    const bar = query(".attack-end__damage");
+    expect(bar.getAttribute("aria-valuenow")).toBe("93");
+    expect(bar.getAttribute("aria-valuetext")).toBe("93% damage, 90% wins");
+    expect(bar.classList.contains("attack-end__damage--won")).toBe(true);
+    expect(query(".attack-end__damage-goal").textContent).toBe("90%");
+    expect(text).toContain("12 / 14");
+    expect(text).toContain("9 / 45");
+    expect(query(".attack-end__stat").title).toBe("Buildings destroyed: 12 of 14");
     // Each amount is drawn with its resource's icon, which still says the name (#93).
     const items = [...panel.element.querySelectorAll<HTMLElement>(".attack-end__loot-item")];
     expect(items.map(spokenText)).toEqual(["Twigs 12,500 gained", "Pebbles 0", "Putty 800 gained", "Goo 0"]);
@@ -157,7 +164,7 @@ describe("EndAttackPanel", () => {
     expect(statsOf(one.panel)["Champion"]).toBe("Level 1 Krallen, 41,000 health left");
     one.panel.close();
     const none = mountPanel({ champions: [] });
-    expect(Object.keys(statsOf(none.panel))).toEqual(["Damage", "Buildings destroyed", "Monsters lost"]);
+    expect(Object.keys(statsOf(none.panel))).toEqual(["Buildings destroyed", "Monsters lost"]);
   });
 
   it("never counts more monsters lost than went out: a champion is not one, and the born are said", () => {
@@ -166,7 +173,10 @@ describe("EndAttackPanel", () => {
     expect(statsOf(alone.panel)).toMatchObject({ "Monsters lost": "None sent", Champion: "Level 3 Gorgo was critically injured" });
     alone.panel.close();
     const split = mountPanel({ monstersSent: 4, monstersBorn: 6, monstersLost: 9 });
-    expect(statsOf(split.panel)["Monsters lost"]).toBe("9 of 10 (4 sent, 6 born in the fight)");
+    expect(statsOf(split.panel)["Monsters lost"]).toBe("9 / 10");
+    expect(split.panel.element.querySelectorAll<HTMLElement>(".attack-end__stat")[1]!.title).toBe(
+      "Monsters lost: 9 of 10 (4 sent, 6 born in the fight)",
+    );
   });
 
   it("draws an Inferno fight's loot as Bone, Coal, Sulfur and Magma, in full, then as the landing credited it", () => {

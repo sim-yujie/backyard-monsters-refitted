@@ -2745,6 +2745,20 @@ export const INFERNO_TRAIT_ROWS: readonly OutpostTraitRow[] = [
 ];
 
 /**
+ * The highest level each capped type reaches while the server's
+ * `INFERNO_NEXT` switch is off (owner, 18 Dec 2026, desk inferno-hide1:
+ * beta 12 ships the bigger yard hidden): the Under Hall at 6 and the Block at
+ * 3, as in beta 11 (`tools/lib/infernoYard.mjs`).
+ */
+export const INFERNO_TOPS_BEFORE_NEXT: Readonly<Record<number, number>> = { 14: 6, 17: 3 };
+
+/**
+ * The Compound's room by level while `INFERNO_NEXT` is off: Flash's, level 6
+ * at 1,820 (owner, 18 Dec 2026: kept until the bigger yard opens).
+ */
+export const COMPOUND_CAPACITY_BEFORE_NEXT: readonly number[] = [200, 300, 520, 780, 1140, 1820];
+
+/**
  * The types the Inferno build menu may offer: filed under one of the four menu
  * tabs (`client/scripts/BUILDINGSPOPUP.as:28-35`), not `block`ed (`:132`), and
  * allowed at least one at some Under Hall level. Everything else in
