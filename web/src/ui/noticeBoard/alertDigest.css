@@ -12,16 +12,19 @@
 .nb-alert--unread .nb-digest .nb-strip,
 .nb-alert--unread .nb-digest .nb-digest__words { font-weight: 400; }
 
-/* The pictures, 44 px (a tap target on a touch screen), wrapping on a narrow card */
-.nb-strip { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; padding-bottom: 3px; }
+/* The pictures: 40 px, six in one row on the desktop board; 44 px taps on a touch screen, wrapping on a narrow card */
+.nb-strip { --nb-pic: 40px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding-bottom: 3px; }
+@media (pointer: coarse) {
+  .nb-strip { --nb-pic: 44px; gap: 5px; }
+}
 
 .nb-pic {
   position: relative;
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  width: 44px;
-  height: 44px;
+  width: var(--nb-pic);
+  height: var(--nb-pic);
   padding: 0;
   border: 1px solid rgb(90 60 30 / 25%);
   border-radius: 8px;
@@ -75,8 +78,8 @@ button.nb-pic:focus-visible { outline: 3px solid #e2381f; outline-offset: 1px; }
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  min-width: 44px;
-  height: 44px;
+  min-width: var(--nb-pic);
+  height: var(--nb-pic);
   padding: 0 6px;
   border: 1.5px dashed rgb(90 60 30 / 45%);
   border-radius: 8px;
