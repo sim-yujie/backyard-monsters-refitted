@@ -81,9 +81,10 @@ export default defineConfig({
   // each (LAYOUT_WORKERS), as three workers slowed every screen.
   fullyParallel: true,
   workers: Number(process.env["LAYOUT_WORKERS"] ?? (ci ? 3 : 1)),
-  // No retries: a retry reboots a whole screen (minutes), and a layout fault
-  // that only shows sometimes should be seen, not hidden.
-  retries: 0,
+  // One retry, for a browser crash only (crashRetry.ts, 18 Dec 2026): a
+  // first try that failed on the layout fails its retry at once, as a layout
+  // fault that only shows sometimes should be seen, not hidden. LAYOUT_RETRIES=0 turns it off.
+  retries: Number(process.env["LAYOUT_RETRIES"] ?? 1),
   // Under the CI job's 60 minutes, so the report is still written and uploaded.
   // (Every step in the new HUD and its own step, beta 12: 50 of the job's 60 minutes.)
   // CI's shards set a shorter one under their own job limit (LAYOUT_GLOBAL_TIMEOUT_MIN).

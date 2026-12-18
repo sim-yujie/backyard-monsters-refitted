@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The window sheet's newest pictures (.github/workflows/win-sheet.yml), for
-# the lead to look through after a merge into revamp.
+# the lead to look through (it runs on demand since 18 Dec 2026, e.g. in
+# release prep: gh workflow run win-sheet.yml --ref revamp).
 #
 #   tools/win-sheet-fetch.sh                 newest finished run on revamp
 #   tools/win-sheet-fetch.sh --branch NAME   newest finished run on another branch

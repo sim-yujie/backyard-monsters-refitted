@@ -4,6 +4,11 @@ import { loadEnv, type Plugin, type ProxyOptions } from "vite";
 import { defineConfig } from "vitest/config";
 import { artBase, pageArtBuiltUrl } from "./src/artFolders";
 
+/** Test workers' Node flags: web storage off where Node has it (see `test.poolOptions`). */
+const TEST_WORKER_ARGV = process.allowedNodeEnvironmentFlags.has("--webstorage")
+  ? ["--no-webstorage"]
+  : [];
+
 /**
  * Every top-level path the game server owns.
  *
@@ -187,6 +192,16 @@ export default defineConfig(({ mode }) => {
       // often when two suites run at once). Threads get the code over their
       // message port and never touch the file.
       pool: "threads",
+      // Node 25+ has its own `localStorage` global (web storage, on by
+      // default), which hides jsdom's: `window.localStorage` is then
+      // undefined and the jsdom tests that use it fail (WorldChatBox,
+      // groundChoice, frostChain on the PC's Node 26). Each test worker starts
+      // with web storage off, so a local run matches CI's Node 24 without
+      // NODE_OPTIONS=--no-webstorage. Node 24 has no such flag and gets none.
+      poolOptions: {
+        threads: { execArgv: TEST_WORKER_ARGV },
+        forks: { execArgv: TEST_WORKER_ARGV },
+      },
     },
   };
 });
