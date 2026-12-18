@@ -95,11 +95,16 @@ afterEach(() => {
 });
 
 describe("OwnProfileSection", () => {
-  it("shows Photo and Preview, the picture beside New photo, the picker, then the bio", async () => {
+  it("shows Photo and Preview, the picture beside New photo, the title, the picker, then the bio", async () => {
     const picker = new AvatarPicker({ current: "owl", picked: true, onPick: () => Promise.resolve() });
     const section = await build(apiWith(profileOf()), { picker });
     const parts = [...section.element.children].map((child) => child.className);
-    expect(parts).toEqual(["own-profile__head", "own-profile__photo", "avatar-picker", "own-profile__bio"]);
+    expect(parts).toEqual(["own-profile__head", "own-profile__photo", "own-profile__title", "avatar-picker", "own-profile__bio"]);
+    // The title row (beta 12): "Title", then No title and Change.
+    const title = q(".own-profile__title", section.element)!;
+    expect(title.querySelector("h3")?.textContent).toBe(OWN_PROFILE_TEXT.title);
+    expect(title.querySelector(".title-row__none")).not.toBeNull();
+    expect(title.querySelector(".title-row__change")).not.toBeNull();
     const head = q(".own-profile__head", section.element)!;
     expect(head.querySelector("h3")?.textContent).toBe(OWN_PROFILE_TEXT.photo);
     const preview = head.querySelector<HTMLButtonElement>(".own-profile__preview")!;
