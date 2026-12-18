@@ -86,29 +86,29 @@ export const titleArt = (id: string, size: 24 | 32): HTMLElement => {
   return box;
 };
 
-const shownTitles = new Map<number, Promise<Profile | null>>();
+const cardProfiles = new Map<number, Promise<Profile | null>>();
 
 /**
  * A player's profile for their card in the chat strip, fetched once a page
  * (a profile already carries the title, its rarity and the banner).
  */
 export const cardProfileOf = (userid: number): Promise<Profile | null> => {
-  let known = shownTitles.get(userid);
+  let known = cardProfiles.get(userid);
   if (!known) {
     known = fetchProfile(userid).catch(() => {
       // A failed read is tried again next time.
-      shownTitles.delete(userid);
+      cardProfiles.delete(userid);
       return null;
     });
-    shownTitles.set(userid, known);
+    cardProfiles.set(userid, known);
   }
   return known;
 };
 
 /** Forgets a player's fetched card (their own after a change), or every one. */
 export const forgetCardProfile = (userid?: number): void => {
-  if (userid === undefined) shownTitles.clear();
-  else shownTitles.delete(userid);
+  if (userid === undefined) cardProfiles.clear();
+  else cardProfiles.delete(userid);
 };
 
 export type TitlesApi = Pick<typeof titlesApi, "fetchTitles" | "showTitle">;
