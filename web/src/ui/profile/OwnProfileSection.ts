@@ -166,7 +166,7 @@ export class OwnProfileSection {
     if (!this.crop) {
       const popup = new Popup({
         title: NEW_PHOTO,
-        className: "profile-popup own-profile-crop",
+        className: "profile-popup kit win-profile own-profile-crop",
         onClose: () => {
           if (this.crop === popup) this.crop = null;
         },

@@ -285,4 +285,22 @@ describe("cropSquare", () => {
     expect(cropSquare(300, 300, 99, 150, 150).side).toBe(300 / MAX_ZOOM);
     expect(cropSquare(300, 300, Number.NaN, Number.NaN, 0)).toEqual({ x: 0, y: 0, side: 300 });
   });
+
+describe("greyed buttons say why on a tap", () => {
+  it("an unchanged bio's Save and a refused New photo carry their reason", async () => {
+    await open(apiWith(profileOf({ own: true, bio: "", photoState: { ...ownState, canUpload: false, reason: "lowLevel" } })));
+    const save = q<HTMLButtonElement>(".profile__save")!;
+    expect(save.disabled).toBe(true);
+    expect(save.dataset["why"]).toBe("Write something new first");
+    expect(save.parentElement?.classList.contains("why-wrap")).toBe(true);
+    const pick = q<HTMLButtonElement>(".profile__new-photo")!;
+    expect(pick.disabled).toBe(true);
+    expect(pick.dataset["why"]).toBe("Photos unlock at level 10.");
+    const area = q<HTMLTextAreaElement>(".profile__bio-input")!;
+    area.value = "hi";
+    area.dispatchEvent(new Event("input"));
+    expect(save.disabled).toBe(false);
+    expect(save.dataset["why"]).toBeUndefined();
+  });
+});
 });

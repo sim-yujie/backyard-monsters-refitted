@@ -85,3 +85,19 @@
   background: none;
   filter: brightness(1.1);
 }
+
+/* A greyed New photo or Save says why on a tap (whyBubble.ts): the tap falls
+   through the disabled button to its wrapper. */
+.profile__why {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.profile__why > :disabled {
+  pointer-events: none;
+}
+
+/* The photo cropper over Settings wears the same kit as the Profile window. */
+.own-profile-crop.kit {
+  color: var(--kit-ink);
+}
