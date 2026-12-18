@@ -98,7 +98,17 @@
 /* An item's small painted icon, left of its word (text -> graphic). */
 .account-menu__list.win-menu .account-menu__icon {
   flex: none;
-  margin-inline-end: 6px;
+  width: 20px;
+  height: 20px;
+  margin-inline-end: 5px;
+}
+
+/* Icon and word on one line; a long word wraps beside its icon. */
+.account-menu__list.win-menu .account-menu__help:has(> .account-menu__icon) {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
 }
 
 /* Log out: the red plate, apart from the rest. */
@@ -238,8 +248,8 @@
 
 /* A step that cannot be undone (Attack anyway, Leave, Remove, Log out,
    Leave alliance): the red plate. */
-:root[data-skin] :is(.win-settings, .win-popup, .win-alliance).panel.kit .btn--danger,
-:root[data-skin] .win-alliance.panel.kit .alliance__leave {
+:root[data-skin] :is(.win-settings, .win-popup, .win-alliance).panel.kit .btn.btn--danger:not(.tabs__tab),
+:root[data-skin] .win-alliance.panel.kit .btn.alliance__leave:not(.tabs__tab) {
   --btn-ascent: var(--font-display-ascent);
   --btn-descent: var(--font-display-descent);
 
@@ -260,8 +270,8 @@
   filter: none;
 }
 
-:root[data-skin] :is(.win-settings, .win-popup, .win-alliance).panel.kit .btn--danger:hover:not(:disabled),
-:root[data-skin] .win-alliance.panel.kit .alliance__leave:hover:not(:disabled) {
+:root[data-skin] :is(.win-settings, .win-popup, .win-alliance).panel.kit .btn.btn--danger:not(.tabs__tab):hover:not(:disabled),
+:root[data-skin] .win-alliance.panel.kit .btn.alliance__leave:not(.tabs__tab):hover:not(:disabled) {
   background: none;
   color: #fff4dc;
   filter: brightness(1.1);
@@ -325,6 +335,11 @@
   -webkit-appearance: none;
   cursor: pointer;
   transition: none;
+}
+
+/* At the right end of its row (the row's own rule gives it no margin). */
+:root[data-skin] .win-settings .account-settings__toggle input[type="checkbox"] {
+  margin-left: auto;
 }
 
 :root[data-skin] .win-settings .account-settings__toggle input[type="checkbox"]::before,
@@ -650,4 +665,41 @@
    label (the switch's name) stay only the setting's own (infoKey.ts). */
 .info-key--glyph::after {
   content: "?";
+}
+
+/* A phone's Notifications row: a smaller icon, switch and gaps, so a long
+   name ("Achievements") keeps its whole word beside the "?" and the switch. */
+@media (max-width: 620px) {
+  :root[data-skin] .win-settings .notif-settings__row {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+
+  .win-settings .notif-settings__icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .win-settings .notif-settings__label {
+    font-size: var(--text-sm);
+  }
+
+  :root[data-skin] .win-settings .account-settings__toggle input[type="checkbox"],
+  .win-settings .notif-switch__track {
+    width: 56px;
+    height: 30px;
+  }
+
+  :root[data-skin] .win-settings .account-settings__toggle input[type="checkbox"]::before,
+  .win-settings .notif-switch__track::after {
+    top: 4px;
+    left: 4px;
+    width: 22px;
+    height: 22px;
+  }
+
+  :root[data-skin] .win-settings .account-settings__toggle input[type="checkbox"]:checked::before,
+  .win-settings .notif-switch[aria-checked="true"] .notif-switch__track::after {
+    left: calc(100% - 26px);
+  }
 }

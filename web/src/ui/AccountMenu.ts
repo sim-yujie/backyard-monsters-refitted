@@ -143,7 +143,6 @@ const MENU_ICONS: readonly (readonly [string, GameIconName])[] = [
   ["account-menu__discord", "chat"],
   ["account-menu__report-bug", "report"],
   ["account-menu__settings", "tools"],
-  ["account-menu__fullscreen", "find"],
   ["account-menu__replay", "event"],
 ];
 

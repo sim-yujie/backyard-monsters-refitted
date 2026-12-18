@@ -106,8 +106,15 @@ export const todayCard = (alliance: MyAlliance): HTMLElement | null => {
     dots.append(make("span", `alliance-today__dot${i < today.contributed ? " alliance-today__dot--on" : ""}`));
   }
   const numbers = make("div", "alliance-today__numbers");
+  // "[mates] 9 / 12" beside the dots: the count as a number, the sentence for a
+  // screen reader (owner, 18 Dec 2026: "replace text with graphic where possible").
+  const line = make("span", "alliance-today__line");
+  line.append(gameIcon("friends", { size: 24, decorative: true }), make("span", "u-visually-hidden", `${today.contributed} of ${today.members} members helped today`));
+  const count = make("strong", "alliance-today__count", `${today.contributed} / ${today.members}`);
+  count.setAttribute("aria-hidden", "true");
+  line.append(count);
   numbers.append(
-    make("span", "alliance-today__line", `${today.contributed} of ${today.members} members helped today`),
+    line,
     make("span", "alliance-today__chip", `+${formatAmount(today.points_today)} today`),
     make("span", "alliance-today__chip alliance-today__chip--spend", `★ ${formatAmount(pointsToSpend(alliance))} to spend`),
   );
