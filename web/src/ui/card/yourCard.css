@@ -11,6 +11,19 @@
   max-height: calc(100dvh - 2 * var(--space-4));
 }
 
+/* Off a phone it opens under the top bar and never grows past the screen
+   below it (layout rules), like Settings it usually opens over. */
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .popup-backdrop:has(> .ycard-popup) {
+    padding-top: calc(var(--hud-height) + var(--space-4));
+  }
+
+  .ycard-popup {
+    max-height: calc(100vh - var(--hud-height) - 3 * var(--space-4));
+    max-height: calc(100dvh - var(--hud-height) - 3 * var(--space-4));
+  }
+}
+
 .ycard-popup .panel__head {
   display: flex;
   flex-direction: column;
