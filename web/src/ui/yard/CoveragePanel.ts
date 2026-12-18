@@ -34,7 +34,7 @@ export class CoveragePanel {
     this.options = options;
     this.panel = new Panel({
       title: "Coverage",
-      className: "map-panel planner-inspector planner-coverage",
+      className: "map-panel kit win-planner planner-inspector planner-coverage",
       onClose: options.onClose,
     });
     this.element = this.panel.element;
@@ -58,13 +58,19 @@ export class CoveragePanel {
   showCoverage(coverage: Coverage, layers: { readonly land: boolean; readonly air: boolean }): void {
     this.panel.setTitle("Coverage");
     if (coverage.towers === 0) {
-      this.panel.setContent(note("No towers placed, so there is nothing to cover."));
+      this.panel.setContent(note("No towers placed yet."));
       return;
     }
 
-    const lead = document.createElement("p");
-    lead.className = "planner-inspector__heading";
-    lead.textContent = `Land ${percentText(coverage.land.share)} · Air ${percentText(coverage.air.share)} of the yard is within reach of a tower.`;
+    // Two bars, not a sentence (owner, 18 Dec 2026): how much of the yard a
+    // tower reaches, on land and in the air.
+    const lead = document.createElement("div");
+    lead.className = "planner-inspector__heading planner-coverage__bars";
+    lead.setAttribute(
+      "aria-label",
+      `Land ${percentText(coverage.land.share)} · Air ${percentText(coverage.air.share)} of the yard is within reach of a tower.`,
+    );
+    lead.append(shareBar("Land", coverage.land.share, "land"), shareBar("Air", coverage.air.share, "air"));
 
     const sections: HTMLElement[] = [];
     for (const [key, name, layer] of [
@@ -86,7 +92,7 @@ export class CoveragePanel {
     section.append(heading);
 
     if (zones.length === 0) {
-      section.append(note("None: every part of the yard is in reach."));
+      section.append(note("None: all in reach"));
       return section;
     }
 
@@ -97,7 +103,9 @@ export class CoveragePanel {
       item.className = "planner-inspector__dead-zone";
       const size = document.createElement("span");
       // A sliver rounds down to 0%, which would read as nothing at all.
-      size.textContent = zone.share < 0.01 ? "Under 1% of the yard" : `${percentText(zone.share)} of the yard`;
+      size.className = "planner-inspector__dead-size";
+      size.title = "Of the yard";
+      size.textContent = zone.share < 0.01 ? "Under 1%" : percentText(zone.share);
       const show = document.createElement("button");
       show.type = "button";
       show.className = "btn btn--ghost planner-inspector__show";
@@ -109,11 +117,32 @@ export class CoveragePanel {
     }
     section.append(list);
     if (zones.length > DEAD_ZONES_LISTED) {
-      section.append(note(`${zones.length - DEAD_ZONES_LISTED} smaller ones are hatched on the yard.`));
+      section.append(note(`+${zones.length - DEAD_ZONES_LISTED} smaller, hatched on the yard`));
     }
     return section;
   }
 }
+
+/** One layer's reach as a bar with its share on it. */
+const shareBar = (name: string, share: number, key: string): HTMLElement => {
+  const row = document.createElement("div");
+  row.className = `planner-coverage__row planner-coverage__row--${key}`;
+  row.setAttribute("aria-hidden", "true");
+  const label = document.createElement("span");
+  label.className = "planner-coverage__label";
+  label.textContent = name;
+  const bar = document.createElement("span");
+  bar.className = "planner-coverage__bar";
+  const fill = document.createElement("span");
+  fill.className = "planner-coverage__fill";
+  fill.style.width = `${Math.round(Math.max(0, Math.min(1, share)) * 100)}%`;
+  const words = document.createElement("span");
+  words.className = "planner-coverage__words";
+  words.textContent = percentText(share);
+  bar.append(fill, words);
+  row.append(label, bar);
+  return row;
+};
 
 const note = (text: string): HTMLElement => {
   const element = document.createElement("p");

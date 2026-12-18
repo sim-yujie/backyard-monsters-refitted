@@ -1,6 +1,6 @@
 import type { Layout } from "@/api/types";
 import { MAX_LAYOUT_NAME_LENGTH } from "@/api/yardplanner";
-import { layoutMeta } from "@/game/yard/planner/layout";
+import { layoutDate } from "@/game/yard/planner/layout";
 import { TOOL_NEEDS_PLANNER } from "@/game/yard/planner/access";
 import { lockArt } from "@/ui/lockArt";
 import { Panel } from "@/ui/Panel";
@@ -10,8 +10,8 @@ import { setControlLocked } from "./plannerLock";
  * The ten saved-layout slots (design §3, F18 and §8, Q2 and Q6).
  *
  * A row list, not a card grid, and no thumbnails: Q6 settled that. Each slot
- * shows what it is worth showing — name, building count, the expansion level it
- * was designed for and when it was last saved — plus Load, Preview, Save and
+ * shows what it is worth showing — its name and when it was last saved (no
+ * building count or expansion level, owner 18 Dec 2026) — plus Load, Preview, Save and
  * Delete. Preview is the read-only one; it opens the layout on the canvas
  * without marking the plan dirty, which is what replaces the thumbnail.
  *
@@ -66,7 +66,9 @@ export class LayoutsPanel {
     this.actions = actions;
     this.panel = new Panel({
       title: "Layouts",
-      className: "map-panel planner-layouts",
+      // The junkyard kit (kit.css) and the window's own root class, so a
+      // background variant can be given to it later (owner, 18 Dec 2026).
+      className: "map-panel kit win-layouts planner-layouts",
       onClose: actions.onClose,
     });
     this.element = this.panel.element;
@@ -148,15 +150,9 @@ export class LayoutsPanel {
     const words = document.createElement("span");
     words.textContent = `${reason} for ${this.slots} slots`;
     line.append(lockArt(24, "planner-lock__art"), words);
-    const kept = [...this.layouts.keys()].some((slot) => slot >= this.usable);
-    const parts: HTMLElement[] = [line];
-    if (kept) {
-      const keep = document.createElement("p");
-      keep.className = "planner-layouts__gate-kept u-muted";
-      keep.textContent = "Existing saves are kept";
-      parts.push(keep);
-    }
-    this.gateNote.replaceChildren(...parts);
+    // One line only (owner, 18 Dec 2026: at most one hint): a save kept in a
+    // locked slot says "Saved" on its own row.
+    this.gateNote.replaceChildren(line);
   }
 
   /**
@@ -183,7 +179,8 @@ export class LayoutsPanel {
     name.textContent = layout?.name || `Slot ${slot + 1}`;
     const meta = document.createElement("span");
     meta.className = "planner-layouts__meta u-muted";
-    meta.textContent = layout ? "Saved · Locked" : "Empty";
+    meta.textContent = layout ? "Saved" : "";
+    meta.hidden = !layout;
     text.append(name, meta);
     press.append(text, lockArt(24, "planner-lock__art"));
     press.addEventListener("click", () => this.actions.onLocked?.());
@@ -191,9 +188,17 @@ export class LayoutsPanel {
     return row;
   }
 
+  /**
+   * A usable slot. An empty one is one line: its name well and Save (nothing
+   * else can work on it, so nothing else is drawn). A saved one: the name
+   * well and a small red Delete, its figures, then Save, Load, Preview and
+   * Compare as four plates (owner, 18 Dec 2026: icons and numbers, no
+   * buttons that can never work).
+   */
   private renderRow(slot: number, layout: Layout | undefined): HTMLElement {
     const row = document.createElement("li");
     row.className = "planner-layouts__row";
+    row.classList.toggle("planner-layouts__row--empty", !layout);
     if (slot === this.currentSlot) row.classList.add("planner-layouts__row--current");
 
     const name = document.createElement("input");
@@ -204,44 +209,49 @@ export class LayoutsPanel {
     name.placeholder = `Slot ${slot + 1}`;
     name.setAttribute("aria-label", `Name for slot ${slot + 1}`);
 
-    const meta = document.createElement("span");
-    meta.className = "planner-layouts__meta u-muted";
-    meta.textContent = layout ? layoutMeta(layout) : "Empty";
-
     const save = action("Save", () => {
       const typed = name.value.trim() || `Slot ${slot + 1}`;
       this.actions.onSave(slot, typed);
     });
     save.classList.add("planner-layouts__save");
-
-    const load = action("Load", () => layout && this.actions.onLoad(layout));
-    const preview = action("Preview", () => layout && this.actions.onPreview(layout));
-    load.disabled = !layout || this.busy;
-    preview.disabled = !layout || this.busy;
     save.disabled = this.busy;
+    save.title = layout ? "Save the plan over this layout" : "Save the plan in this slot";
+
+    const head = document.createElement("div");
+    head.className = "planner-layouts__head";
+
+    if (!layout) {
+      head.append(name, save);
+      row.append(head);
+      return row;
+    }
+
+    const load = action("Load", () => this.actions.onLoad(layout));
+    const preview = action("Preview", () => this.actions.onPreview(layout));
+    load.disabled = this.busy;
+    preview.disabled = this.busy;
+    load.title = "Put your yard in this layout (nothing changes until Apply)";
+    preview.title = "Look at this layout without changing your plan";
     const onCompare = this.actions.onCompare;
     const compare = onCompare
       ? action("Compare", () => {
           if (this.locked !== null) this.actions.onLocked?.();
-          else if (layout) onCompare(layout);
+          else onCompare(layout);
         })
       : null;
     if (compare) {
       compare.title = "See this layout beside your plan, with the two compared";
       // Locked, it stays pressable and says why (owner, beta 8).
-      compare.disabled = this.locked === null && (!layout || this.busy);
+      compare.disabled = this.locked === null && this.busy;
       setControlLocked(compare, this.locked, "lead", 18);
     }
 
     const controls = document.createElement("div");
     controls.className = "planner-layouts__controls";
-    controls.append(save, load, preview, ...(compare ? [compare] : []), this.deleteControl(slot, layout));
+    controls.append(save, load, preview, ...(compare ? [compare] : []));
 
-    const head = document.createElement("div");
-    head.className = "planner-layouts__head";
-    head.append(name, meta);
-
-    row.append(head, controls);
+    head.append(name, this.deleteControl(slot, layout));
+    row.append(head, layoutFigures(layout), controls);
     return row;
   }
 
@@ -264,15 +274,34 @@ export class LayoutsPanel {
       }
     });
     remove.disabled = !layout || this.busy;
+    remove.className = "btn btn--ghost planner-layouts__delete";
+    remove.title = confirming ? "Press again to delete this layout" : "Delete this layout";
     if (confirming) remove.classList.add("planner-layouts__confirm");
     return remove;
   }
 }
 
+/**
+ * A saved layout's line: only the day it was saved. No building count and no
+ * expansion level (owner, 18 Dec 2026: "No need to mention expansion level or
+ * number of buildings").
+ */
+const layoutFigures = (layout: Layout): HTMLElement => {
+  const line = document.createElement("p");
+  line.className = "planner-layouts__meta";
+  const date = document.createElement("span");
+  date.className = "planner-layouts__figure planner-layouts__figure--date";
+  date.title = "Saved";
+  date.textContent = layoutDate(layout.updatedAt);
+  line.append(date);
+  return line;
+};
+
 const action = (label: string, onClick: () => void): HTMLButtonElement => {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "btn btn--ghost";
+  // A plain button: inside the kit it is the silver second-button plate.
+  button.className = "btn planner-layouts__btn";
   button.textContent = label;
   button.addEventListener("click", onClick);
   return button;
