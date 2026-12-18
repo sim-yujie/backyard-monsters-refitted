@@ -16,7 +16,8 @@ import {
 import { friendMarkOf } from "@/game/friends/friendMarks";
 import { friendBadge } from "@/ui/friends/friendBadge";
 import type { ShownTitle } from "@/api/titles";
-import { ownTitleRow, titlePlate, type TitlesApi } from "./titles";
+import { ownTitleRow, titleMedal, titlePlate, type TitlesApi } from "./titles";
+import { titleLook, type TitleLook } from "./titleLook";
 import "./profile.css";
 
 /**
@@ -108,10 +109,11 @@ const stat = (name: string, art: Element, value: string): HTMLElement => {
 /** A stat's painted icon (`gameIcon`), at the 24 px the stat row is laid out for. */
 const statIcon = (name: GameIconName): HTMLImageElement => gameIcon(name, { size: 24, decorative: true });
 
-export const statsList = (profile: Profile): HTMLElement => {
+/** `inHead`: the round-2 looks show the level and alliance in the head, so the row leaves them out. */
+export const statsList = (profile: Profile, inHead = false): HTMLElement => {
   const { stats } = profile;
   const list = el("ul", "profile__stats");
-  list.append(stat("Level", statIcon("levelup"), String(stats.level)));
+  if (!inHead) list.append(stat("Level", statIcon("levelup"), String(stats.level)));
   if (stats.townHall > 0) list.append(stat("Town Hall", statIcon("townhall"), String(stats.townHall)));
   // The leaderboard's score (beta 8): the main yard's points plus the outposts'.
   const empirePoints = stats.empirePoints + (stats.outpostPoints ?? 0);
@@ -120,8 +122,28 @@ export const statsList = (profile: Profile): HTMLElement => {
   list.append(stat("Friends", statIcon("friends"), formatAmount(stats.friends)));
   const joined = joinedText(stats.joined);
   if (joined) list.append(stat("Joined", statIcon("time"), joined));
-  if (stats.alliance) list.append(stat("Alliance", statIcon("alliance"), stats.alliance));
+  if (stats.alliance && !inHead) list.append(stat("Alliance", statIcon("alliance"), stats.alliance));
   return list;
+};
+
+/** The level as a small orange tin plate, "LV 37" (round-2 looks). */
+const levelPlate = (profile: Profile): HTMLElement => {
+  const plate = el("span", "profile__lv kit-badge");
+  plate.title = "Level";
+  plate.setAttribute("aria-label", `Level ${profile.stats.level}`);
+  plate.append(el("span", "profile__lv-word", "LV"), el("span", "profile__lv-value", String(profile.stats.level)));
+  return plate;
+};
+
+/** The alliance's name on a small steel tag (round-2 looks). */
+const allianceTag = (profile: Profile): HTMLElement | null => {
+  const alliance = profile.stats.alliance;
+  if (!alliance) return null;
+  const tag = el("span", "profile__ally");
+  tag.title = "Alliance";
+  tag.setAttribute("aria-label", `Alliance: ${alliance}`);
+  tag.append(gameIcon("alliance", { size: 16, decorative: true }), el("span", "profile__ally-name", alliance));
+  return tag;
 };
 
 /** The profile window. */
@@ -151,7 +173,7 @@ export class ProfileDialog {
     });
     this.popup = new Popup({
       title: "Profile",
-      className: "profile-popup",
+      className: titleLook() === "today" ? "profile-popup" : `profile-popup kit win-profile profile-popup--${titleLook()}`,
       ...(options.onClose && { onClose: options.onClose }),
     });
     this.popup.setContent(el("p", "profile__status", "Loading…")).mount(options.container);
@@ -171,6 +193,13 @@ export class ProfileDialog {
     if (profile.own) recordOwnProfile(profile);
     const body = el("div", "profile");
     body.dataset["userid"] = String(profile.userid);
+    const look = titleLook();
+    if (look !== "today") {
+      body.classList.add(`profile--${look}`);
+      body.append(this.lookHead(profile, look), statsList(profile, true));
+      this.finish(body, profile);
+      return;
+    }
 
     const top = el("div", "profile__top");
     const frame = pictureFrame(profile);
@@ -198,7 +227,12 @@ export class ProfileDialog {
     who.append(statsList(profile));
     top.append(frame, who);
     body.append(top);
+    this.finish(body, profile);
+  }
 
+  /** The bio (or its editor), the photo buttons and Report, then the body goes in. */
+  private finish(body: HTMLElement, profile: Profile): void {
+    const editing = profile.own && !this.asOthers;
     if (editing) {
       const { photo, bio } = this.own.parts(profile);
       body.append(photo, bio);
@@ -209,6 +243,70 @@ export class ProfileDialog {
       if (!profile.own && profile.photoVersion !== null) body.append(this.reportRow(profile));
     }
     this.popup.setContent(body);
+  }
+
+  /** The title as this window shows it: on the own editor a button that opens the picker. */
+  private titleNode(profile: Profile): HTMLElement | null {
+    const editing = profile.own && !this.asOthers;
+    const shown = this.picked ? this.picked.title : (profile.title ?? null);
+    if (editing) {
+      return ownTitleRow({
+        title: shown,
+        container: this.container,
+        onChanged: (title) => {
+          this.picked = { title };
+          // Look c also pins the medal on the portrait: draw the head again.
+          if (titleLook() === "c") this.show({ ...profile, title });
+        },
+        ...(this.titlesApi && { api: this.titlesApi }),
+      });
+    }
+    return shown ? titlePlate(shown) : null;
+  }
+
+  /** The head of a round-2 look (titleLook.ts): portrait, big name, the title, level and alliance. */
+  private lookHead(profile: Profile, look: Exclude<TitleLook, "today">): HTMLElement {
+    const frame = pictureFrame(profile);
+    const name = el("h3", "profile__name profile__name--big", profile.username);
+    const badge = profile.own ? null : friendBadge(friendMarkOf(profile.userid), 24, "profile__friend");
+    if (badge) name.prepend(badge, " ");
+    const title = this.titleNode(profile);
+    const shown = this.picked ? this.picked.title : (profile.title ?? null);
+    const tags = el("div", "profile__tags");
+    tags.append(levelPlate(profile));
+    const ally = allianceTag(profile);
+    if (ally) tags.append(ally);
+
+    if (look === "a") {
+      // A wide riveted banner: the portrait, the big name, the title's caps line under it.
+      // One grid: on a phone the title takes the card's whole width under the portrait.
+      const card = el("div", "tcard");
+      card.append(frame, name);
+      if (title) card.append(title);
+      card.append(tags);
+      return card;
+    }
+    if (look === "b") {
+      // The portrait and name on a plate, the title's ribbon across its foot.
+      const block = el("div", `tblock${title ? "" : " tblock--bare"}`);
+      const top = el("div", "tblock__top");
+      const words = el("div", "tblock__words");
+      words.append(name, tags);
+      top.append(frame, words);
+      block.append(top);
+      if (title) block.append(title);
+      return block;
+    }
+    // c: the title billed over the name; its medal pinned on the portrait.
+    // One grid: on a phone the billing runs across the top, over portrait and name.
+    const bill = el("div", "tbill");
+    const pic = el("div", "tbill__pic");
+    pic.append(frame);
+    if (shown) pic.append(titleMedal(shown));
+    bill.append(pic);
+    if (title) bill.append(title);
+    bill.append(name, tags);
+    return bill;
   }
 
   private reportRow(profile: Profile): HTMLElement {
