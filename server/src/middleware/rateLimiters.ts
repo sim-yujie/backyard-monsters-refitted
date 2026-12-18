@@ -664,6 +664,39 @@ export const outpostLabelLimiter = RateLimit.middleware({
   },
 });
 
+/** A player's answer when a blueprint limiter is full (`controllers/yardplanner/blueprintRoutes.ts`). */
+const blueprintRefusal = (error: string) => async (ctx: Context) => {
+  ctx.status = Status.TOO_MANY_REQUESTS;
+  ctx.body = { error, reason: "rateLimited" };
+};
+
+/** Blueprint codes made: 5 a minute per user, so nobody fills the table (owner, 18 Dec 2026). */
+export const blueprintCreateLimiter = RateLimit.middleware({
+  interval: { min: 1 },
+  max: 5,
+  prefixKey: "blueprint-create",
+  keyGenerator: byUser("blueprint-create"),
+  handler: blueprintRefusal("You made a lot of codes. Please wait a minute."),
+});
+
+/** Blueprint codes pasted or taken off the list: 30 a minute per user (also stops guessing codes). */
+export const blueprintWriteLimiter = RateLimit.middleware({
+  interval: { min: 1 },
+  max: 30,
+  prefixKey: "blueprint-write",
+  keyGenerator: byUser("blueprint-write"),
+  handler: blueprintRefusal("Too many codes. Please wait a minute."),
+});
+
+/** Blueprint lists and codes read: 60 a minute per user. */
+export const blueprintReadLimiter = RateLimit.middleware({
+  interval: { min: 1 },
+  max: 60,
+  prefixKey: "blueprint-read",
+  keyGenerator: byUser("blueprint-read"),
+  handler: blueprintRefusal("Too many requests. Please slow down."),
+});
+
 /** A player's answer when a profile limiter is full (`controllers/profile/routes.ts`). */
 const profileRefusal = (error: string) => async (ctx: Context) => {
   ctx.status = Status.TOO_MANY_REQUESTS;

@@ -3,7 +3,6 @@ import {
   badgeTier,
   earnedGroup,
   earnedText,
-  FOOTER_TEXT,
   isSecret,
   progressRatio,
   progressText,
@@ -13,6 +12,9 @@ import {
 } from "@/game/achievements/achievements";
 import { centreWindow, type CentreWindow } from "@/ui/centreWindow";
 import { Panel } from "@/ui/Panel";
+import { formatAmount } from "@/ui/format";
+import { gameIcon } from "@/ui/gameIcon";
+import { kitMeter } from "@/ui/kitMeter";
 import { resourceAmount } from "@/ui/resourceIcon";
 import { achievementBadge, secretBadge } from "./badge";
 import "./achievements.css";
@@ -24,9 +26,14 @@ import "./achievements.css";
  * The player's own list only (another player's read-only view was removed,
  * owner 19 Nov 2026): "7 of 16 earned · 85 Shiny earned", then **To do**,
  * closest to done first, each with a bar, "Town Hall 4 / 5" and "+10 Shiny";
- * then **Earned**, newest first, each with its date. It ends in the §5.3 line
- * about the six left out. Every open fetches fresh; an answer that lands
- * after the screen closed is dropped.
+ * then **Earned**, newest first, each with its date. Every open fetches
+ * fresh; an answer that lands after the screen closed is dropped.
+ *
+ * Window roll-out batch 3 (owner, 18 Dec 2026): the junkyard kit, and bars
+ * and icons for words. The head is a bar "7 / 16" and the Shiny earned; a
+ * row's progress is a bar with its words on it; the reward the Shiny icon
+ * and "+10"; an Earned row only its date (its group says earned). The
+ * footer about hidden entries went: their "???" rows say it.
  */
 
 export interface AchievementsScreenOptions {
@@ -74,7 +81,8 @@ export class AchievementsScreen {
 
     // Not Panel's own close, which removes the element for good: the screen
     // opens and closes many times over one scene.
-    this.panel = new Panel({ title: "Achievements", className: "ach-screen", closable: false });
+    // `kit`: the junkyard kit (kit.css); `win-achievements`: this window's own name (a background of its own later).
+    this.panel = new Panel({ title: "Achievements", className: "ach-screen kit win-achievements", closable: false });
     this.element = this.panel.element;
     this.centre = centreWindow(this.element, () => this.close());
     this.element.hidden = true;
@@ -95,7 +103,7 @@ export class AchievementsScreen {
     this.status = make("div", "ach-status");
     this.status.setAttribute("role", "status");
     this.groups = make("div", "ach-groups");
-    this.panel.setContent(this.summary, this.status, this.groups, make("p", "ach-footer", FOOTER_TEXT));
+    this.panel.setContent(this.summary, this.status, this.groups);
   }
 
   get isOpen(): boolean {
@@ -137,14 +145,15 @@ export class AchievementsScreen {
 
   private async refresh(): Promise<void> {
     const generation = ++this.generation;
-    this.summary.textContent = "";
+    this.summary.replaceChildren();
+    this.summary.removeAttribute("aria-label");
     this.groups.replaceChildren();
     this.setStatus("Loading…");
     try {
       const state = await this.api.state();
       if (this.destroyed || generation !== this.generation) return;
       this.setStatus(null);
-      this.summary.textContent = summaryText(state.earned, state.total, state.shinyEarned);
+      this.showSummary(state.earned, state.total, state.shinyEarned);
       this.groups.append(
         this.group("To do", toDoGroup(state.achievements).map((entry) => this.toDoRow(entry)), ALL_DONE),
         this.group("Earned", earnedGroup(state.achievements).map((entry) => this.earnedRow(entry)), NONE_YET),
@@ -152,6 +161,22 @@ export class AchievementsScreen {
     } catch {
       if (this.destroyed || generation !== this.generation) return;
       this.setStatus(LOAD_FAILED, () => void this.refresh());
+    }
+  }
+
+  /** The head: a bar "7 / 16" with the medal, and the Shiny earned; the words for a screen reader. */
+  private showSummary(earned: number, total: number, shiny: number | undefined): void {
+    const words = summaryText(earned, total, shiny);
+    this.summary.setAttribute("aria-label", words);
+    this.summary.title = words;
+    const count = make("span", "ach-summary__count");
+    count.append(
+      gameIcon("goals", { size: 32, decorative: true, className: "ach-summary__icon" }),
+      kitMeter(earned, total, { label: "Achievements earned", className: "ach-summary__bar" }),
+    );
+    this.summary.append(count);
+    if (shiny !== undefined) {
+      this.summary.append(resourceAmount("shiny", shiny, { className: "ach-summary__shiny", decorative: true }));
     }
   }
 
@@ -171,7 +196,7 @@ export class AchievementsScreen {
 
   private group(title: string, rows: HTMLElement[], empty: string): HTMLElement {
     const section = make("section", "ach-group");
-    const heading = make("h3", "ach-group__title", title);
+    const heading = make("h3", "ach-group__title kit-sign", title);
     heading.id = `ach-group-${Math.random().toString(36).slice(2, 9)}`;
     section.setAttribute("aria-labelledby", heading.id);
     const list = make("ul", "ach-group__rows");
@@ -206,19 +231,20 @@ export class AchievementsScreen {
   private toDoRow(entry: AchievementView): HTMLElement {
     const { row, text } = this.row(entry, entry.shiny);
     if (isSecret(entry)) return row;
-    const line = make("div", "ach-row__progress");
-    const words = progressText(entry);
-    const bar = make("span", "ach-bar");
-    bar.setAttribute("role", "progressbar");
-    bar.setAttribute("aria-valuemin", "0");
-    bar.setAttribute("aria-valuemax", String(entry.progress.target));
-    bar.setAttribute("aria-valuenow", String(entry.progress.value));
-    bar.setAttribute("aria-valuetext", words);
-    const fill = make("span", "ach-bar__fill");
-    fill.style.width = `${Math.round(progressRatio(entry.progress) * 100)}%`;
-    bar.append(fill);
-    line.append(bar, make("span", "ach-row__figures", words));
-    text.append(line);
+    // One step and no parts: no bar (a To do row is not done yet anyway).
+    if (entry.progress.target > 1) {
+      const line = make("div", "ach-row__progress");
+      const words = progressText(entry);
+      const bar = kitMeter(entry.progress.value, entry.progress.target, {
+        label: entry.name,
+        words,
+        className: "ach-bar",
+      });
+      // The fill as the old bar drew it: the ratio, rounded.
+      bar.querySelector<HTMLElement>(".kit-meter__fill")!.style.width = `${Math.round(progressRatio(entry.progress) * 100)}%`;
+      line.append(bar);
+      text.append(line);
+    }
     if (entry.progress.parts?.length) {
       const parts = make("ul", "ach-parts");
       for (const part of entry.progress.parts) {
@@ -229,13 +255,21 @@ export class AchievementsScreen {
       }
       text.append(parts);
     }
-    row.append(resourceAmount("shiny", rewardText(entry.shiny), { className: "ach-row__reward", decorative: true }));
+    const reward = resourceAmount("shiny", `+${formatAmount(entry.shiny)}`, { className: "ach-row__reward", decorative: true });
+    reward.title = rewardText(entry.shiny);
+    reward.setAttribute("aria-label", rewardText(entry.shiny));
+    row.append(reward);
     return row;
   }
 
   private earnedRow(entry: AchievementView): HTMLElement {
     const { row } = this.row(entry, entry.shiny);
-    row.append(make("span", "ach-row__date", earnedText(entry.at)));
+    // "3 Oct 2026": the group already says earned; the full words stay for a screen reader.
+    const words = earnedText(entry.at);
+    const date = make("span", "ach-row__date", words.replace(/^Earned ?/, "") || words);
+    date.setAttribute("aria-label", words);
+    date.title = words;
+    row.append(date);
     return row;
   }
 }

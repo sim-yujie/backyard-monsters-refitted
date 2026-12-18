@@ -142,21 +142,6 @@
   overflow: hidden;
 }
 
-.ach-bar__fill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--colour-meter);
-}
-
-.ach-row__figures {
-  flex: none;
-  font-size: var(--text-xs);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--colour-text-muted);
-}
-
 .ach-row__reward,
 .ach-row__date {
   flex: none;
@@ -194,14 +179,6 @@
 .ach-part--done {
   border-color: var(--colour-success);
   color: var(--colour-success);
-}
-
-.ach-footer {
-  margin: auto 0 0;
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--colour-border-subtle);
-  font-size: var(--text-sm);
-  color: var(--colour-text-muted);
 }
 
 /* ── The placeholder badge (§10.4) ────────────────────────────────────── */
@@ -382,4 +359,123 @@
   .ach-row .ach-badge {
     zoom: 0.8667;
   }
+}
+
+/* ── The junkyard kit (window roll-out batch 3, owner 18 Dec 2026) ─────────
+   kit.css paints the window; here each entry is a riveted tin plate, the
+   group headings painted signs, the head a bar "7 / 16" beside the medal
+   and the Shiny earned, and a row's progress the kit's bar with its words
+   on it (kitMeter.ts). */
+
+.kit .ach-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 8px 14px;
+  border: 0 solid transparent;
+  border-image: var(--kit-rack) var(--kit-rack-slice) fill / 18px stretch;
+  color: var(--kit-ink);
+}
+
+.ach-summary__count {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.ach-summary__icon {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin-right: -12px;
+  filter: drop-shadow(0 2px 1px rgb(0 0 0 / 65%));
+}
+
+.ach-summary__bar {
+  flex: 1 1 auto;
+  height: 26px;
+}
+
+.ach-summary__bar .kit-meter__words {
+  padding-left: 18px;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.kit .ach-summary__shiny {
+  flex: none;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit .ach-group__title {
+  display: inline-block;
+  padding: 4px 14px 3px;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit .ach-row {
+  align-items: center;
+  padding: 10px 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+}
+
+.kit .ach-row__name {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit .ach-row__description {
+  color: #e9dcc6;
+}
+
+.kit .ach-bar {
+  flex: 1 1 auto;
+  max-width: 240px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgb(8 6 4 / 70%);
+}
+
+.kit .ach-row__reward {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit .ach-row__date {
+  color: #e9dcc6;
+}
+
+/* A champion's part: the kit's dark pill; done, its words green. */
+.kit .ach-part {
+  padding: 1px 10px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  color: #e9dcc6;
+}
+
+.kit .ach-part--done {
+  color: #9cec62;
+}
+
+.kit .ach-group__empty,
+.kit .ach-status {
+  color: var(--kit-ink);
 }

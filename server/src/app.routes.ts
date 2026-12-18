@@ -48,6 +48,9 @@ import {
   photoReportLimiter,
   profilePhotoLimiter,
   outpostLabelLimiter,
+  blueprintCreateLimiter,
+  blueprintWriteLimiter,
+  blueprintReadLimiter,
   mailStatusLimiter,
   modReportsLimiter,
   mailFindPlayerLimiter,
@@ -162,6 +165,8 @@ import { mountAnnouncementRoutes } from "./controllers/announcements/routes.js";
 import { mountServerFundRoutes } from "./controllers/serverFund/routes.js";
 import { mountProfileRoutes } from "./controllers/profile/routes.js";
 import { mountOutpostLabelRoutes } from "./controllers/outposts/labelRoutes.js";
+import { mountBlueprintRoutes } from "./controllers/yardplanner/blueprintRoutes.js";
+import { infernoConfig } from "./config/InfernoConfig.js";
 import { sharedWordFilter } from "./services/chat/badWords.js";
 import { postgres, redis } from "./server.js";
 import { clientErrors, guestClientErrors } from "./controllers/errors/clientErrors.js";
@@ -592,6 +597,16 @@ mountOutpostLabelRoutes(router, {
   signedIn: [verifyUserAuth, verifyAccountStatus],
   limiter: outpostLabelLimiter,
   filter: sharedWordFilter,
+});
+
+// Shared Yard Planner blueprints (beta 12, owner 18 Dec 2026): codes made,
+// read, pasted into the player's list of the last 5, and taken off it.
+mountBlueprintRoutes(router, {
+  em: () => postgres.em.fork(),
+  signedIn: [verifyUserAuth, verifyAccountStatus],
+  limiters: { create: blueprintCreateLimiter, write: blueprintWriteLimiter, read: blueprintReadLimiter },
+  filter: sharedWordFilter,
+  infernoOn: () => infernoConfig.enabled,
 });
 
 export default router;

@@ -147,7 +147,8 @@ describe("ChatBox", () => {
     box.setOpen(true);
     box.element.querySelector<HTMLElement>(".chat-line__pic")!.click();
     expect(strip().hidden).toBe(false);
-    expect(strip().textContent).toContain("[12] p77");
+    // The strip leads with the speaker's card (beta 12): their name on their banner.
+    expect(strip().querySelector(".chat-box__player-card .pcard__name")?.textContent).toBe("p77");
   });
 
   it("marks the game team's lines with GM and a moderator's with Mod, GM winning", () => {
@@ -266,7 +267,7 @@ describe("ChatBox", () => {
     box.setOpen(true);
     nameButton("[12] p77").click();
     expect(strip().hidden).toBe(false);
-    expect(strip().textContent).toContain("[12] p77");
+    expect(strip().querySelector(".chat-box__player-card .pcard__name")?.textContent).toBe("p77");
 
     stripButton("Mute").click();
     expect(socket.sent.at(-1)).toEqual({ type: "ignore", targetId: "77" });

@@ -96,6 +96,7 @@ describe.skipIf(!dbName)("the profile routes on a real database", () => {
     await sql(`DELETE FROM bym.photo_report WHERE reported_id IN (${LIST}) OR reporter_id IN (${LIST})`);
     await sql(`DELETE FROM bym.player_profile WHERE userid IN (${LIST})`);
     await sql(`DELETE FROM bym.player_title WHERE userid IN (${LIST})`);
+    await sql(`DELETE FROM bym.player_banner WHERE userid IN (${LIST})`);
     await sql(`DELETE FROM bym.inferno_progress WHERE userid IN (${LIST})`);
   };
 
@@ -375,11 +376,29 @@ describe.skipIf(!dbName)("the profile routes on a real database", () => {
     const shown = await call("POST", "/api/v/bm/titles/show", PLAYER, { title: "deep-diver" });
     expect(shown.status).toBe(200);
     expect(shown.body.shown).toBe("deep-diver");
-    expect((await profileOf(PLAYER, R1)).title).toEqual({ id: "deep-diver", name: "Deep Diver" });
-    expect((await profileOf(PLAYER, PLAYER)).title).toEqual({ id: "deep-diver", name: "Deep Diver" });
+    expect((await profileOf(PLAYER, R1)).title).toEqual({ id: "deep-diver", name: "Fireproof", rarity: expect.any(String) });
+    expect((await profileOf(PLAYER, PLAYER)).title).toEqual({ id: "deep-diver", name: "Fireproof", rarity: expect.any(String) });
 
     expect((await call("POST", "/api/v/bm/titles/show", PLAYER, { title: null })).body.shown).toBeNull();
     expect((await profileOf(PLAYER, R1)).title).toBeNull();
     expect((await call("GET", "/api/v/bm/titles", null)).status).toBe(401);
+  });
+
+  test("banners: the own list, equipping an owned one, refusing others, and the profile carrying it", async () => {
+    const list = await call("GET", "/api/v/bm/banners", PLAYER);
+    expect(list.status).toBe(200);
+    expect(list.body.equipped).toBe("backyard");
+    expect(list.body.banners).toEqual([{ id: "backyard", name: "The Backyard", how: "Every player's first banner", owned: true }]);
+    expect((await profileOf(PLAYER, R1)).banner).toBe("backyard");
+
+    for (const banner of [7, "", null, "gm", "x".repeat(40)]) {
+      const refused = await call("POST", "/api/v/bm/banners/equip", PLAYER, { banner });
+      expect(refused.status).toBe(400);
+      expect(refused.body.reason).toBe("unknown");
+    }
+    const equipped = await call("POST", "/api/v/bm/banners/equip", PLAYER, { banner: "backyard" });
+    expect(equipped.status).toBe(200);
+    expect(equipped.body.equipped).toBe("backyard");
+    expect((await call("GET", "/api/v/bm/banners", null)).status).toBe(401);
   });
 });

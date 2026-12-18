@@ -183,7 +183,8 @@ export const openClearPick = (options: ClearPickOptions): Popup => {
   const cards = prizeCards(offer, options.crystals);
   const popup = new Popup({
     title: "Choose your prize",
-    className: "clear-pick",
+    // `kit win-prize`: the junkyard kit (kit.css, kit-popups.css; window roll-out batch 8).
+    className: "clear-pick kit win-prize",
     ...(options.onClose ? { onClose: options.onClose } : {}),
   });
   const note = el("p", "clear-pick__refusal");

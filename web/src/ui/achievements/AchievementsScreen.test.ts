@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AchievementsApi, AchievementsStateReport } from "@/api/achievements";
-import { FOOTER_TEXT } from "@/game/achievements/achievements";
 import { achievementsOpener, setAchievementsOpener } from "@/game/achievements/achievementsView";
 import { AchievementsDoor } from "./AchievementsDoor";
 import { ALL_DONE, AchievementsScreen, LOAD_FAILED, NONE_YET } from "./AchievementsScreen";
@@ -76,18 +75,21 @@ const text = (root: ParentNode, selector: string): string => root.querySelector(
 describe("AchievementsScreen: the player's own", () => {
   afterEach(() => document.body.replaceChildren());
 
-  it("heads with the counts, lists To do closest first and Earned newest first, and ends in the footer", async () => {
+  it("heads with the counts as a bar and the Shiny, lists To do closest first and Earned newest first", async () => {
     const screen = new AchievementsScreen({ api: api() }).mount(document.body);
     expect(screen.element.hidden).toBe(true);
     await screen.open();
 
     expect(screen.isOpen).toBe(true);
     expect(text(screen.element, ".panel__title")).toBe("Achievements");
-    expect(text(screen.element, ".ach-summary")).toBe("2 of 4 earned · 15 Shiny earned");
+    const summary = screen.element.querySelector(".ach-summary")!;
+    expect(summary.getAttribute("aria-label")).toBe("2 of 4 earned · 15 Shiny earned");
+    expect(text(summary, ".kit-meter__words")).toBe("2 / 4");
+    expect(text(summary, ".ach-summary__shiny")).toContain("15");
     expect(groupTitles(screen)).toEqual(["To do", "Earned"]);
     expect(rows(screen, 1).map((row) => row.dataset["achievement"])).toEqual(["2", "5"]);
     expect(rows(screen, 2).map((row) => row.dataset["achievement"])).toEqual(["6", "1"]);
-    expect(text(screen.element, ".ach-footer")).toBe(FOOTER_TEXT);
+    expect(screen.element.querySelector(".ach-footer")).toBeNull();
   });
 
   it("gives a To do row a bar, its progress words and its reward; an Earned row its date", async () => {
@@ -95,12 +97,13 @@ describe("AchievementsScreen: the player's own", () => {
     await screen.open();
     const [planner, champions] = rows(screen, 1);
     expect(text(planner!, ".ach-row__name")).toBe("Town Planner");
-    expect(text(planner!, ".ach-row__figures")).toBe("Town Hall 4 / 5");
-    expect(text(planner!, ".ach-row__reward")).toBe("+10 Shiny");
+    expect(text(planner!, ".ach-bar .kit-meter__words")).toBe("Town Hall 4 / 5");
+    expect(text(planner!, ".ach-row__reward")).toContain("+10");
+    expect(planner!.querySelector(".ach-row__reward")!.getAttribute("aria-label")).toBe("+10 Shiny");
     const bar = planner!.querySelector<HTMLElement>(".ach-bar")!;
     expect(bar.getAttribute("role")).toBe("progressbar");
     expect(bar.getAttribute("aria-valuetext")).toBe("Town Hall 4 / 5");
-    expect(planner!.querySelector<HTMLElement>(".ach-bar__fill")!.style.width).toBe("80%");
+    expect(planner!.querySelector<HTMLElement>(".ach-bar .kit-meter__fill")!.style.width).toBe("80%");
     expect(planner!.querySelector(".ach-badge--silver.ach-badge--locked")).not.toBeNull();
 
     // The champions' entry lists each champion, the one done marked.
@@ -113,7 +116,8 @@ describe("AchievementsScreen: the player's own", () => {
     expect(champions!.querySelector(".ach-badge--gold")).not.toBeNull();
 
     const [mapRoom] = rows(screen, 2);
-    expect(text(mapRoom!, ".ach-row__date")).toBe("Earned 3 Oct 2026");
+    expect(text(mapRoom!, ".ach-row__date")).toBe("3 Oct 2026");
+    expect(mapRoom!.querySelector(".ach-row__date")!.getAttribute("aria-label")).toBe("Earned 3 Oct 2026");
     expect(mapRoom!.querySelector(".ach-row__reward")).toBeNull();
     expect(mapRoom!.querySelector(".ach-bar")).toBeNull();
     expect(mapRoom!.querySelector(".ach-badge--locked")).toBeNull();
@@ -160,7 +164,7 @@ describe("AchievementsScreen: the player's own", () => {
     expect(hunter!.classList.contains("ach-row--hidden")).toBe(false);
     expect(text(hunter!, ".ach-row__name")).toBe("Kozu Hunter");
     expect(text(hunter!, ".ach-row__description")).toBe("Attack Kozu camps 100 times");
-    expect(text(hunter!, ".ach-row__date")).toBe("Earned 5 Oct 2026");
+    expect(text(hunter!, ".ach-row__date")).toBe("5 Oct 2026");
     expect(hunter!.querySelector(".ach-badge--gold")).not.toBeNull();
   });
 

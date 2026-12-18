@@ -9,7 +9,9 @@
  *
  * - 10 minutes with no input (pointer move, click or tap, wheel, key, touch)
  *   disconnects: the game stops behind a "You were away too long" screen with
- *   a Reconnect button, and no presence goes while it is up.
+ *   a Reconnect button, and no presence goes while it is up. On the own
+ *   Modern main yard Daydream opens instead, as offline, and a tap wakes the
+ *   player (owner, 18 Dec 2026, `game/yard/ambient/yardView.ts`).
  * - At 9 minutes a 1-minute "Still there?" countdown shows; any input cancels
  *   it.
  * - Never during an attack or a replay: a screen can defer the disconnect,

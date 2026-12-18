@@ -78,6 +78,21 @@ describe("EventsPanel", () => {
     panel.close();
   });
 
+  it("wears the junkyard kit and folds an event's words to a tap (batch 9)", () => {
+    const { panel } = mounted();
+    panel.render(list([event()]));
+    const root = panel.element;
+    expect(root.classList.contains("kit")).toBe(true);
+    expect(root.classList.contains("win-events")).toBe(true);
+    const text = root.querySelector<HTMLElement>(".events-card__text")!;
+    expect(text.getAttribute("aria-expanded")).toBe("false");
+    text.click();
+    expect(text.getAttribute("aria-expanded")).toBe("true");
+    text.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    expect(text.getAttribute("aria-expanded")).toBe("false");
+    panel.close();
+  });
+
   it("draws the banner picture only when there is one, and drops it if the file fails", () => {
     const { panel } = mounted();
     panel.render(list([event(), event({ id: "with-picture", banner: "/events/halloween-2026-banner.png" })]));

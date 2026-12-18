@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import {
   openAchievements,
   openSettings,
-  openTitlePicker,
+  openYourCard,
   openBaiterPreview,
   openBrukwarBoard,
   openBrukwarIntro,
@@ -19,6 +19,7 @@ import {
   openInfernoAlert,
   openPitAlert,
   openPitWindow,
+  openPopupPreview,
   openFrostReveal,
   openFrostmawDialogue,
   openGraphicsStopped,
@@ -335,14 +336,15 @@ export const WINDOWS: readonly WindowCase[] = [
     open: openSettings,
   },
   {
-    // Player titles (beta 12): the picker over Settings, as wide as it. A new
-    // account shows No title (always there), a few locked titles and More.
-    id: "title-picker",
-    label: "Titles",
-    panel: ".title-picker-popup",
+    // Player cards (beta 12): "Your card" over Settings, the card and the
+    // Titles | Banners tabs on top, only the list scrolls. A new account shows
+    // No title (always there), a few locked titles and More; Banners the backyard.
+    id: "your-card",
+    label: "Your card",
+    panel: ".ycard-popup",
     items: ".title-picker__pick",
-    tabs: false,
-    open: openTitlePicker,
+    tabs: true,
+    open: openYourCard,
   },
   {
     id: "alliance",
@@ -621,6 +623,61 @@ export const WINDOWS: readonly WindowCase[] = [
     closeButton: ".damage-window__start",
     inSight: ".damage-window__picture, .damage-window__words, .damage-window__actions > .btn",
     open: openDamageWindow,
+  },
+  // The pop-ups that open on their own (window roll-out batch 8, owner 18 Dec
+  // 2026: every window in beta 12; the window sheet never had them), each at
+  // its busiest from the build's preview (web/src/ui/popupPreviews.ts).
+  {
+    id: "level-up",
+    label: "Level up!",
+    panel: ".level-up",
+    items: null,
+    tabs: false,
+    inSight: ".level-up__badge, .level-up .btn--primary",
+    open: (page) => openPopupPreview(page, "__levelUp", ".level-up"),
+  },
+  {
+    id: "whats-new",
+    label: "What's new (the shipped release)",
+    panel: ".whats-new-popup",
+    items: ".whats-new__card",
+    tabs: false,
+    open: (page) => openPopupPreview(page, "__whatsNew", ".whats-new-popup"),
+  },
+  {
+    id: "announcement",
+    label: "Announcement with a picture and a gift, 1 of 2",
+    panel: ".announcement-popup",
+    items: null,
+    tabs: false,
+    open: (page) => openPopupPreview(page, "__announcement", ".announcement-popup"),
+  },
+  {
+    id: "weekend-popup",
+    label: "Weekend event, day 2 of 3 to check in",
+    panel: ".weekend-popup",
+    items: null,
+    tabs: false,
+    // The check-in in sight; OK may need a scroll on a phone on its side.
+    inSight: ".weekend-checkin__days, .weekend-checkin__button",
+    open: (page) => openPopupPreview(page, "__weekendPopup", ".weekend-popup"),
+  },
+  {
+    id: "workers-busy",
+    label: "All workers busy, both answers",
+    panel: ".workers-busy",
+    items: null,
+    tabs: false,
+    inSight: ".workers-busy__crew, .workers-busy__buttons > .btn",
+    open: (page) => openPopupPreview(page, "__workersBusy", ".workers-busy"),
+  },
+  {
+    id: "starter-kits",
+    label: "Outpost Starter Kits, three kits",
+    panel: ".kit-picker",
+    items: ".starter-card",
+    tabs: false,
+    open: (page) => openPopupPreview(page, "__starterKits", ".kit-picker"),
   },
   {
     // The longest title on the narrowest pop-up (owner, 10 Dec 2026: "Why do

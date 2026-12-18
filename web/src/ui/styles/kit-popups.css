@@ -1,0 +1,1170 @@
+/*
+ * The junkyard kit (kit.css) on the pop-ups that open on their own and on the
+ * Baiter and Starter Kit windows: Call the repairman!, All workers busy,
+ * Level up, What's new, an announcement (and News), the weekend event,
+ * Choose your prize, the golden mushroom, the Baiter (Army, Invite, Invited
+ * me, Results, a friend's test, Test a friend's yard) and the Outpost Starter
+ * Kits. Window roll-out batch 8 (owner, 18 Dec 2026: every window in beta 12;
+ * notes/decisions/window-layout.md), in the style of batch 6's pop-ups
+ * (kit-dialogs.css).
+ *
+ * Added only: no rule of kit.css, skin.css or kit-dialogs.css is changed.
+ * Each window has one root class (`win-repair`, `win-workers`, `win-levelup`,
+ * `win-whatsnew`, `win-announce`, `win-weekend`, `win-prize`, `win-mushroom`,
+ * `win-baiter`, `win-starter`) beside `kit`, so a background variant can be
+ * given to a family later (--kit-bg, never the picture itself), and every
+ * rule below is scoped to those classes.
+ */
+
+/* ── Words and buttons on the patchwork, in every batch-8 window ───────── */
+
+:root[data-skin] :is(.win-repair, .win-workers, .win-levelup, .win-whatsnew, .win-announce, .win-weekend, .win-prize, .win-mushroom, .win-baiter, .win-starter).panel.kit {
+  color: var(--kit-ink);
+}
+
+/* A quiet button (Start the repairs, Later, Back, Shop, Use Resources...):
+   the second button, a bolt-on plate of worn silver steel, as batch 6. */
+:root[data-skin] :is(.win-repair, .win-workers, .win-levelup, .win-whatsnew, .win-announce, .win-weekend, .win-prize, .win-mushroom, .win-baiter, .win-starter).panel.kit .btn:is(.btn--ghost, .btn--outline):not(.btn--icon, .tabs__tab, .baiter__tab, .info-key) {
+  --btn-ascent: var(--font-display-ascent);
+  --btn-descent: var(--font-display-descent);
+
+  min-height: 44px;
+  padding: 0 14px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / var(--kit-btn2-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+  filter: none;
+}
+
+:root[data-skin] :is(.win-repair, .win-workers, .win-levelup, .win-whatsnew, .win-announce, .win-weekend, .win-prize, .win-mushroom, .win-baiter, .win-starter).panel.kit .btn:is(.btn--ghost, .btn--outline):not(.btn--icon, .tabs__tab, .baiter__tab, .info-key):hover:not(:disabled) {
+  background: none;
+  color: var(--kit-ink);
+  filter: brightness(1.08);
+}
+
+/* Greyed: the dark key plate, drained of colour (the kit's greyed look). */
+:root[data-skin] :is(.win-repair, .win-workers, .win-levelup, .win-whatsnew, .win-announce, .win-weekend, .win-prize, .win-mushroom, .win-baiter, .win-starter).panel.kit .btn:is(.btn--ghost, .btn--outline, .btn--primary):not(.btn--icon, .tabs__tab, .baiter__tab, .info-key):disabled {
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+  background: none;
+  color: #a39b90;
+  text-shadow: 0 1px 0 #000, 0 0 2px rgb(0 0 0 / 80%);
+  filter: grayscale(1) brightness(0.8);
+  opacity: 1;
+}
+
+/* A heading painted on: the stroke of the Inferno heading row (kit.css `.hatch__divider`). */
+.kit-popup-heading,
+:is(.win-whatsnew, .win-announce, .win-weekend, .win-prize, .win-starter) :is(.whats-new__title, .announcement-news__title, .weekend-popup__title, .clear-pick__name, .starter-card__name, .kit-picker__confirm-title) {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+  letter-spacing: 0.02em;
+}
+
+/* A big painted number (the damage count, the new level, the mushroom's Shiny). */
+.kit-popup-number {
+  color: #ffd25a;
+  font-family: var(--font-display);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--kit-stroke-text), 0 4px 6px rgb(0 0 0 / 55%);
+}
+
+/* ── Call the repairman! ────────────────────────────────────────────────── */
+
+/* The count: the damage icon, the big number, its two words; the "?" beside. */
+.win-repair .damage-window__words {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.win-repair .damage-window__count {
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 8px;
+  margin: 0;
+  padding: 8px 14px 10px 10px;
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+}
+
+.win-repair .damage-window__icon {
+  grid-row: 1 / 3;
+  width: 40px;
+  height: 40px;
+}
+
+.win-repair .damage-window__number {
+  color: #ffb347;
+  font-family: var(--font-display);
+  font-size: 44px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--kit-stroke-text), 0 4px 6px rgb(0 0 0 / 55%);
+}
+
+.win-repair .damage-window__what {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  line-height: 1.1;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The answers' hints: an icon and a word or two, on one line. */
+.win-repair .damage-window__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.win-repair .damage-window__hint-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+/* Start the repairs: the silver second plate, not the old sunken box (damageWindow.css). */
+:root[data-skin] .win-repair.panel.kit .damage-window__start {
+  border-width: 0;
+}
+
+:root[data-skin] .win-repair.panel.kit .damage-window__start .damage-window__hint {
+  color: #d8f5c0;
+}
+
+/* ── All workers busy ───────────────────────────────────────────────────── */
+
+.win-workers {
+  width: min(calc(100vw - 24px), 34rem);
+}
+
+/* The crew on a tin plate: a worker for each the player has, a clock on each. */
+.win-workers .workers-busy__crew {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 0 0 var(--space-3);
+  padding: 10px 14px;
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+}
+
+.win-workers .workers-busy__worker {
+  position: relative;
+  display: block;
+  width: 56px;
+  height: 56px;
+}
+
+.win-workers .workers-busy__art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 0 rgb(0 0 0 / 60%));
+}
+
+.win-workers .workers-busy__clock {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  width: 26px;
+  height: 26px;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 80%));
+}
+
+/* The two answers side by side, each half the row; one under the other on a phone. */
+.win-workers .workers-busy__buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-2);
+}
+
+.win-workers .workers-busy__buttons > .btn {
+  min-height: 48px;
+}
+
+.win-workers .workers-busy__status {
+  margin: var(--space-2) 0 0;
+  text-align: center;
+}
+
+.win-workers .workers-busy__status:empty {
+  display: none;
+}
+
+/* ── Level up ───────────────────────────────────────────────────────────── */
+
+/* The arrow over a riveted badge with the new level on it, then OK. */
+.win-levelup .level-up__text {
+  display: grid;
+  justify-items: center;
+  margin: 0 0 var(--space-3);
+}
+
+.win-levelup .level-up__arrow {
+  position: relative;
+  z-index: 1;
+  width: 64px;
+  height: 64px;
+  margin-bottom: -18px;
+  filter: drop-shadow(0 3px 2px rgb(0 0 0 / 60%));
+}
+
+.win-levelup .level-up__badge {
+  display: grid;
+  place-items: center;
+  min-width: 120px;
+  min-height: 88px;
+  padding: 14px 22px 10px;
+  border: 0 solid transparent;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 18px stretch;
+}
+
+/* White on the orange tin, with the kit's dark stroke. */
+.win-levelup .level-up__level {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: 56px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--kit-stroke-text), 0 4px 6px rgb(0 0 0 / 55%);
+}
+
+.win-levelup .level-up__text + .btn {
+  min-width: 8rem;
+  min-height: 48px;
+}
+
+/* ── Golden mushroom (and its season's dress) ───────────────────────────── */
+
+/* "+25" and the Shiny coin, big, on a dark riveted plate under the find. */
+.win-mushroom .mushroom-reward__prize {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 22px 10px;
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  color: #ffd25a;
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 1;
+  text-shadow: var(--kit-stroke-text), 0 4px 6px rgb(0 0 0 / 55%);
+}
+
+.win-mushroom .mushroom-reward__prize .res-amount {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+}
+
+/* Its height only: the coin's own shape gives the width (the picture's aspect ratio). */
+.win-mushroom .mushroom-reward__prize .res-icon {
+  width: auto;
+  height: 40px;
+  margin-right: 6px;
+}
+
+.win-mushroom .mushroom-reward__art {
+  filter: drop-shadow(0 4px 4px rgb(0 0 0 / 50%));
+}
+
+.win-mushroom .mushroom-reward__prize + .btn {
+  min-width: 8rem;
+  min-height: 48px;
+}
+
+/* ── What's new ─────────────────────────────────────────────────────────── */
+/* The words are the release's own (content): only the look changes. The
+   Notice Board's big What's new keeps its newspaper (posters.css). */
+
+/* The release's name on a dark heading sign. */
+.win-whatsnew .whats-new__release {
+  align-self: flex-start;
+  padding: 4px 14px 3px;
+  border: 0 solid transparent;
+  border-image: var(--kit-sign) var(--kit-sign-slice) fill / var(--kit-sign-width) stretch;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  letter-spacing: 0.04em;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* Each change on a tin plate; its picture in a dark slot's steel rim. */
+:root[data-skin] .win-whatsnew .whats-new__card {
+  padding: 12px 12px 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+}
+
+.win-whatsnew .whats-new__picture {
+  padding: 5px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 10px stretch;
+  background: none;
+}
+
+.win-whatsnew .whats-new__image {
+  border-radius: 2px;
+}
+
+.win-whatsnew .whats-new__title {
+  font-size: var(--text-md);
+  font-weight: 400;
+}
+
+.win-whatsnew .whats-new__text {
+  color: #e9dfcf;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 85%);
+}
+
+/* An older release: a silver plate to open, a sign when it is open. */
+.win-whatsnew .whats-new__older-summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0 solid transparent;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / var(--kit-btn2-width) stretch;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-whatsnew .whats-new__older-summary:hover {
+  filter: brightness(1.08);
+}
+
+.win-whatsnew .whats-new__older[open] > .whats-new__older-summary {
+  border-image-source: var(--kit-sign);
+  border-image-slice: var(--kit-sign-slice) fill;
+  border-image-width: var(--kit-sign-width);
+}
+
+/* The support line at the foot: small print on the patchwork. */
+.win-whatsnew .support-line {
+  color: #e9dfcf;
+}
+
+.win-whatsnew .whats-new__done {
+  min-height: 48px;
+}
+
+/* ── An announcement, and News ──────────────────────────────────────────── */
+/* The words are the owner's (content): only the look changes. */
+
+.win-announce .announcement__picture {
+  padding: 5px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 10px stretch;
+  background: none;
+}
+
+.win-announce .announcement__paragraph {
+  color: var(--kit-ink);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 85%);
+}
+
+.win-announce .announcement__link {
+  color: #ffc46b;
+}
+
+/* The gift: its amounts big on a tin plate, Claim at the right. */
+:root[data-skin] .win-announce .announcement-gift {
+  padding: 12px 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+}
+
+.win-announce .announcement-gift__amount {
+  color: #ffd25a;
+  font-family: var(--font-display);
+  font-size: 26px;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-announce .announcement-gift__claimed {
+  color: #bfe7a8;
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* "1 / 2": a small tag. */
+.win-announce .announcement-dialog__step {
+  padding: 5px 14px 4px;
+  border: 0 solid transparent;
+  border-image: var(--kit-tag) var(--kit-tag-slice) fill / var(--kit-tag-width) stretch;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-announce .announcement-dialog__done,
+.win-announce .announcement-gift__claim {
+  min-height: 48px;
+}
+
+/* News: one announcement after another, each on its own plate. */
+:root[data-skin] .win-announce .announcement-news__item {
+  padding: 14px;
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+}
+
+.win-announce .announcement-news__item + .announcement-news__item {
+  padding-top: 14px;
+  border-top: 0 solid transparent;
+}
+
+.win-announce .announcement-news__note {
+  color: #e9dfcf;
+}
+
+/* ── The weekend event ──────────────────────────────────────────────────── */
+
+/* The event's icon in a dark riveted slot, its amount on the orange tin. */
+.win-weekend .weekend-popup__hero {
+  width: 104px;
+  height: 104px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / var(--kit-slot-width) stretch;
+  background: none;
+}
+
+.win-weekend .weekend-popup__icon {
+  filter: drop-shadow(0 3px 2px rgb(0 0 0 / 60%));
+}
+
+:root[data-skin] .win-weekend .weekend-popup__amount {
+  right: -18px;
+  bottom: -6px;
+  padding: 4px 12px 3px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 10px stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-weekend .weekend-popup__title {
+  margin-top: var(--space-2);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-weekend .weekend-popup__line {
+  color: #ffd25a;
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The check-in days: dark slots; today's has the orange rim, a day done its tick. */
+:root[data-skin] .win-weekend .weekend-checkin__day {
+  width: 40px;
+  height: 40px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 10px stretch;
+  background: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .win-weekend .weekend-checkin__day--today {
+  border-image-source: var(--kit-slot-on);
+}
+
+:root[data-skin] .win-weekend .weekend-checkin__day--claimed .weekend-checkin__tick {
+  width: 22px;
+  height: 22px;
+}
+
+.win-weekend .weekend-checkin__days {
+  gap: var(--space-2);
+}
+
+/* "Ends in 1d 17h": a small tag. */
+.win-weekend .weekend-popup__when {
+  padding: 4px 12px 3px;
+  border: 0 solid transparent;
+  border-image: var(--kit-tag) var(--kit-tag-slice) fill / var(--kit-tag-width) stretch;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-weekend :is(.weekend-checkin__done, .weekend-checkin__info) {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-weekend .weekend-checkin__button,
+.win-weekend .weekend-popup__done {
+  min-height: 48px;
+}
+
+/* ── Choose your prize (a battle event cleared) ─────────────────────────── */
+
+.win-prize .clear-pick__event {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* "Prize 1 of 2" on the orange tin. */
+:root[data-skin] .win-prize .clear-pick__count {
+  padding: 4px 12px 3px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 10px stretch;
+  background: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* A prize: a dark riveted slot, the chosen one with the orange rim (as a
+   monster slot in the Hatchery); one that cannot be taken greyed. */
+:root[data-skin] .win-prize .clear-pick__tile {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / var(--kit-slot-width) stretch;
+  background: none;
+  box-shadow: none;
+}
+
+:root[data-skin] .win-prize .clear-pick__tile[aria-pressed="true"] {
+  border-width: 0;
+  border-image-source: var(--kit-slot-on);
+  box-shadow: none;
+  filter: drop-shadow(0 0 10px rgb(255 150 40 / 45%));
+}
+
+@media (hover: hover) {
+  :root[data-skin] .win-prize .clear-pick__tile:hover:not(:disabled, [aria-pressed="true"]) {
+    filter: brightness(1.12);
+  }
+}
+
+:root[data-skin] .win-prize .clear-pick__tile--off {
+  border-style: solid;
+  background: none;
+  filter: grayscale(1) brightness(0.8);
+}
+
+.win-prize .clear-pick__label {
+  color: #d9cfbf;
+  font-family: var(--font-display);
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+.win-prize .clear-pick__name {
+  font-weight: 400;
+}
+
+.win-prize .clear-pick__tag {
+  color: #ffd25a;
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-prize .clear-pick__tile--off :is(.clear-pick__name, .clear-pick__tag) {
+  color: #c8c0b4;
+}
+
+/* "MAX" on the orange tin. */
+:root[data-skin] .win-prize .clear-pick__badge {
+  padding: 2px 8px 1px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 8px stretch;
+  background: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* What the chosen prize does: one line on a tin plate. */
+:root[data-skin] .win-prize .clear-pick__readout {
+  padding: 10px 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+  text-align: center;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 85%);
+}
+
+.win-prize .clear-pick__actions .btn {
+  min-height: 48px;
+}
+
+/* ── Outpost Starter Kits ───────────────────────────────────────────────── */
+
+/* The one hint: a clock, "No worker needed", the "?" with Flash's help. */
+.win-starter .kit-picker__help {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* A kit: its own card on a dark tin plate (`starter-card`, never the kit's
+   monster card); the one being confirmed wears the orange rim of the slot. */
+:root[data-skin] .win-starter .starter-card {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+  box-shadow: none;
+}
+
+:root[data-skin] .win-starter .starter-card--chosen {
+  border-image: var(--kit-slot-on) var(--kit-slot-slice) fill / var(--kit-slot-width) stretch;
+}
+
+/* Its picture in a dark slot's steel rim. */
+:root[data-skin] .win-starter .starter-card__picture {
+  padding: 4px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 10px stretch;
+  background-clip: content-box;
+}
+
+.win-starter .starter-card__name {
+  font-weight: 400;
+}
+
+/* "112 buildings": a small tag. */
+.win-starter .starter-card__count {
+  padding: 3px 10px 2px;
+  border: 0 solid transparent;
+  border-image: var(--kit-tag) var(--kit-tag-slice) fill / var(--kit-tag-width) stretch;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-starter .starter-card__contents {
+  color: #e9dfcf;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 85%);
+}
+
+.win-starter .starter-card__price {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-starter .starter-card__usual {
+  color: #b9b0a3;
+}
+
+/* The alliance's −10% / +5% and Free: the orange tin, words in white. */
+:root[data-skin] .win-starter :is(.starter-card__alliance-tag, .starter-card__free-tag) {
+  padding: 3px 10px 2px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 8px stretch;
+  background: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-starter .starter-card__buttons .btn {
+  min-height: 44px;
+}
+
+/* The confirmation on a tin plate; the warning on the red plate. */
+:root[data-skin] .win-starter .kit-picker__confirm {
+  padding: 16px 18px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+}
+
+.win-starter .kit-picker__confirm-title {
+  font-size: var(--text-lg);
+  font-weight: 400;
+}
+
+.win-starter .kit-picker__line {
+  color: var(--kit-ink);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 85%);
+}
+
+:root[data-skin] .win-starter .kit-picker__warning {
+  padding: 10px 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-red) var(--kit-red-slice) fill / var(--kit-red-width) stretch;
+  background: none;
+  color: #fff4dc;
+  text-shadow: 0 1px 0 #4a0800, 0 0 3px #4a0800;
+}
+
+/* "Short" and the missing resources, in red figures. */
+.win-starter .kit-picker__short {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-starter .kit-picker__short .res-amount {
+  color: #ff8a70;
+}
+
+.win-starter .kit-picker__blocked {
+  color: #ff9a80;
+}
+
+.win-starter .kit-picker__actions .btn {
+  min-height: 44px;
+}
+
+/* ── The Baiter: Army, Invite, Invited me, Results, a friend's test, and
+   Test a friend's yard (BaiterInvitesWindow.ts). Its test report keeps its
+   own rules (replay.css, `win-test-report`); these match them. ─────────── */
+
+.win-baiter :is(.baiter__note, .baiter-friends__lead, .baiter-friends__keep, .baiter-friends__empty, .baiter-friends__foot-note) {
+  color: #e9dfcf;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 85%);
+}
+
+/* The army's size: the housing icon, then a bar with its numbers on it (as `kitMeter`). */
+.win-baiter .baiter__size {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.win-baiter .baiter__size-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
+:root[data-skin] .win-baiter .baiter__bar {
+  position: relative;
+  flex: 1 1 auto;
+  height: 24px;
+  border: 2px solid #140d07;
+  border-radius: 999px;
+  background: rgb(8 6 4 / 70%);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 14%);
+  overflow: hidden;
+}
+
+:root[data-skin] .win-baiter .baiter__bar .monsters-bar__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(#ffd36a, #f0a020 55%, #b86a0c);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 35%);
+}
+
+.win-baiter .baiter__bar .baiter__figures {
+  position: relative;
+  margin: 0;
+  color: #fffaf0;
+  font-family: var(--font-display);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-baiter .baiter__bar .baiter__figures strong {
+  color: inherit;
+  font-weight: 400;
+}
+
+/* A monster: a tin plate; one not unlocked darker, its tag a small dark tag. */
+:root[data-skin] .win-baiter .baiter__row {
+  padding: 10px 10px 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+  background: none;
+}
+
+:root[data-skin] .win-baiter .baiter__row--locked {
+  filter: brightness(0.82);
+}
+
+.win-baiter .baiter__picture {
+  width: 40px;
+  height: 40px;
+  filter: drop-shadow(0 2px 1px rgb(0 0 0 / 60%));
+}
+
+.win-baiter .baiter__monster {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .win-baiter .baiter__tag {
+  padding: 2px 8px 1px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-tag) var(--kit-tag-slice) fill / 8px stretch;
+  color: #d9cfbf;
+  font-family: var(--font-display);
+  text-shadow: 0 1px 0 #000;
+}
+
+/* "[housing] 20": the space one takes. */
+.win-baiter .baiter__each {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* A list box (a monster's level, the champion): a dark well in a steel rim
+   with an orange arrow, as batch 6's (kit-dialogs.css); the name search the same well. */
+:root[data-skin] .win-baiter select.baiter__select {
+  min-height: 40px;
+  padding: 2px 30px 2px 10px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 5px;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) / 10px stretch;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10' viewBox='0 0 14 10'%3E%3Cpath d='M1 1l6 7 6-7' fill='none' stroke='%23ffb347' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      right 8px center / 12px 9px no-repeat,
+    #1b1815;
+  background-clip: padding-box;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: 0 1px 0 #000;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+:root[data-skin] .win-baiter select.baiter__select:disabled {
+  background-image: none;
+  padding-right: 10px;
+}
+
+:root[data-skin] .win-baiter select.baiter__select:focus-visible {
+  border-image-source: var(--kit-slot-on);
+  box-shadow: none;
+}
+
+:root[data-skin] .win-baiter .baiter__select option {
+  background: #1b1815;
+  color: var(--kit-ink);
+}
+
+:root[data-skin] .win-baiter .baiter-friends__search {
+  min-height: 40px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 10px stretch;
+  background: none;
+  color: var(--kit-ink);
+}
+
+:root[data-skin] .win-baiter .baiter-friends__search-input {
+  background: transparent;
+  color: var(--kit-ink);
+}
+
+/* The foot: the champion's box on a plate; Clear and Start test at the right. */
+:root[data-skin] .win-baiter .baiter__foot {
+  border-top: 0;
+}
+
+:root[data-skin] .win-baiter .baiter-champion {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+  background: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-baiter .baiter__actions .btn {
+  min-height: 44px;
+}
+
+/* A friend's test: whose yard, the cap and the time left, as icons and numbers on a plate. */
+:root[data-skin] .win-baiter .baiter__host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 10px 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+  background: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-baiter :is(.baiter__host-cap, .baiter__host-left) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.win-baiter .baiter__host-name {
+  margin-inline-start: -6px;
+  font-size: var(--text-lg);
+}
+
+/* Friends' rows (the Friends window's `.friends-row`) on tin plates. */
+:root[data-skin] .win-baiter .friends-row {
+  padding: 8px 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+  background: none;
+}
+
+:root[data-skin] .win-baiter .friends-row.baiter-friends__row--on {
+  border-image-source: var(--kit-slot-on);
+  border-image-slice: var(--kit-slot-slice) fill;
+}
+
+.win-baiter .friends-row__name {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-baiter :is(.friends-row__meta, .friends-row__note) {
+  color: #e9dfcf;
+}
+
+/* The pick box: a dark key; ticked, the orange rim. */
+:root[data-skin] .win-baiter .baiter-friends__tick {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 8px stretch;
+  background: none;
+}
+
+:root[data-skin] .win-baiter .baiter-friends__tick--on {
+  border-image-source: var(--kit-slot-on);
+}
+
+/* "New": the orange tin. */
+:root[data-skin] .win-baiter .baiter-friends__new {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 6px stretch;
+  background: none;
+  color: var(--kit-ink);
+  text-shadow: 0 1px 0 #4a2400;
+}
+
+/* Send and Test a friend's yard: the window's root class (BaiterInvitesWindow.ts). */
+:root[data-skin] .win-baiter .baiter-friends__foot {
+  border-top: 0;
+}
+
+/* The sentence gone, the pop-ups keep their width: the title's sign stays on
+   one line ("Your worker struck gold!"), as before. */
+:root[data-skin] .popup-backdrop > .panel.win-mushroom {
+  width: min(380px, calc(100vw - 32px));
+}
+
+:root[data-skin] .popup-backdrop > .panel.win-levelup:not(.level-up--inferno) {
+  min-width: min(340px, calc(100vw - 32px));
+}
+
+/* ── Short screens: never taller than the screen below the top bar ─────── */
+/* (layout rules; the layout check's new cases for these pop-ups, batch 8).
+   The window stops there and its body scrolls; the title and close stay. */
+:root[data-skin] .popup-backdrop > .panel:is(.win-whatsnew, .win-announce, .win-weekend, .win-starter) {
+  max-height: calc(100vh - var(--hud-height) - var(--space-4));
+  max-height: calc(100dvh - var(--hud-height) - var(--space-4));
+}
+
+:root[data-skin] .popup-backdrop > .panel:is(.win-weekend, .win-starter) > .panel__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+}
+
+/* The weekend pop-up on a short screen (a tablet on its side, a zoomed page):
+   a smaller hero and tighter gaps, so OK stays in sight. */
+@media (max-height: 620px) {
+  .win-weekend .weekend-popup__hero {
+    width: 80px;
+    height: 80px;
+  }
+
+  .win-weekend .weekend-popup__icon {
+    width: 52px;
+    height: 52px;
+  }
+
+  .win-weekend .weekend-popup__body {
+    gap: 4px;
+  }
+
+  .win-weekend .weekend-popup__title {
+    margin-top: 2px;
+    font-size: var(--text-lg);
+  }
+
+  .win-weekend .weekend-popup__done {
+    margin-top: 2px;
+  }
+}
+
+/* ── Desk win-b8-1 (owner, 18 Dec 2026) ────────────────────────────────── */
+
+/* "Why is shop in a visible shaded pill": Repair Now's hint is plain words
+   like "Free · 1 hr", no dark pill (damageWindow.css gave it one). */
+:root[data-skin] .win-repair .damage-window__now .damage-window__hint {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+/* "Plain to gold": both cannons inside the slot's rim. The tile keeps clear
+   of the 16 px rim, and the two pictures shrink to share its width. */
+:root[data-skin] .win-prize .clear-pick__tile {
+  padding-inline: 14px;
+}
+
+.win-prize .clear-pick__tile .clear-pick__jump {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.win-prize .clear-pick__tile .clear-pick__jump > img {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.win-prize .clear-pick__tile .clear-pick__jump > .clear-pick__art--from {
+  max-width: 34%;
+}
+
+.win-prize .clear-pick__tile .clear-pick__arrow {
+  flex: none;
+}
+
+/* What is in a kit: the buildings' pictures in one dark well, how many on
+   each picture's corner, the level under it (no words, no building count). */
+.win-starter .starter-card__contents {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  align-content: start;
+  gap: 1px 2px;
+  padding: 6px;
+  border: 0 solid transparent;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 10px stretch;
+  columns: auto;
+}
+
+.win-starter .starter-card__contents > li.starter-card__item {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  padding: 0;
+  break-inside: auto;
+}
+
+/* The build pictures have room round the building: drawn a size up, clipped to their cell. */
+.win-starter .starter-card__item-art {
+  display: block;
+  width: 40px;
+  height: 34px;
+  object-fit: cover;
+  object-position: center 60%;
+  filter: drop-shadow(0 2px 1px rgb(0 0 0 / 60%));
+}
+
+.win-starter .starter-card__item-count {
+  position: absolute;
+  top: 0;
+  right: 1px;
+  color: #ffd25a;
+  font-family: var(--font-display);
+  font-size: 13px;
+  line-height: 1;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-starter .starter-card__item-level {
+  margin-top: -2px;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: 11px;
+  line-height: 1.1;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+  white-space: nowrap;
+}
+
+/* A phone: a little less side room, so "Cannon 1" keeps one line. */
+@media (max-width: 620px) {
+  :root[data-skin] .win-prize .clear-pick__tile {
+    padding-inline: 9px;
+  }
+
+  .win-prize .clear-pick__label {
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+}

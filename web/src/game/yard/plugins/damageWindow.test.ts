@@ -125,7 +125,7 @@ describe("damageWindowPlugin", () => {
     await vi.advanceTimersByTimeAsync(FIRST_LOOK_MS);
     expect(window_()).not.toBeNull();
     expect(document.querySelector(".panel__title")?.textContent).toBe("Call the repairman!");
-    expect(document.querySelector(".damage-window__count")?.textContent).toBe(
+    expect(document.querySelector(".damage-window__count")?.getAttribute("aria-label")).toBe(
       "Your base has 2 damaged buildings.",
     );
   });
