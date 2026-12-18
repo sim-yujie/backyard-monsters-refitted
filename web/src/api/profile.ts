@@ -66,6 +66,8 @@ export interface Profile {
   readonly photoState: OwnPhotoState | null;
   /** The title they show under their name (beta 12); null or absent for none. */
   readonly title?: ShownTitle | null;
+  /** The banner behind their player card (beta 12, `api/banners.ts`); absent from an older server: the default. */
+  readonly banner?: string;
 }
 
 /** Bio limits, the server's (`services/profile/profileRules.ts`). */

@@ -70,7 +70,8 @@ export interface InvitesWindowOptions extends FriendTestWindowOptions {
 export const openInvitesWindow = (options: InvitesWindowOptions): Popup => {
   const popup = new Popup({
     title: "Test a friend's yard",
-    className: "baiter-invites",
+    // `kit win-baiter`: the Baiter's junkyard kit (kit-popups.css; window roll-out batch 8).
+    className: "baiter-invites kit win-baiter",
     ...(options.onClose ? { onClose: options.onClose } : {}),
   });
   const friends = new BaiterFriends({

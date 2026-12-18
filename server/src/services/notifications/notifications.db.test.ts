@@ -3,6 +3,7 @@ import { MikroORM } from "@mikro-orm/postgresql";
 
 import ormConfig from "../../mikro-orm.config.js";
 import {
+  JOIN_WINDOW_MS,
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
@@ -26,6 +27,8 @@ const dbName = process.env.NOTIF_TEST_DB;
 const PLAYER = 992_001;
 const OTHER = 992_002;
 const DAY = 24 * 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
 const job = (kind: string, id: number) => ({ kind, id, t: 20, at: 100, detail: { level: 2 } });
 
 describe.skipIf(!dbName)("the notification list on a real database (issue #257)", () => {
@@ -76,8 +79,9 @@ describe.skipIf(!dbName)("the notification list on a real database (issue #257)"
   test("keeps the newest 20 and nothing older than 7 days", async () => {
     const now = new Date();
     await recordNotifications(em(), PLAYER, null, "away", [[job("upgrade", 99)]], new Date(now.getTime() - 8 * DAY));
+    // Two hours apart, so none joins the one before (a row of the last hour would).
     for (let index = 0; index < 25; index++) {
-      await recordNotifications(em(), PLAYER, "3511", "jobs", [[job("upgrade", index)]], new Date(now.getTime() - (25 - index) * 1000));
+      await recordNotifications(em(), PLAYER, "3511", "jobs", [[job("upgrade", index)]], new Date(now.getTime() - (25 - index) * 2 * HOUR));
     }
     const list = await listNotifications(em(), PLAYER);
     expect(list).toHaveLength(NOTIFICATION_LIMIT);
@@ -139,7 +143,7 @@ describe.skipIf(!dbName)("the notification list on a real database (issue #257)"
     await mute(PLAYER, ["buildings"]);
     const now = new Date();
     for (let index = 0; index < 5; index++) {
-      await recordNotifications(em(), PLAYER, null, "jobs", [[job("train", index)]], new Date(now.getTime() - (60 - index) * 1000));
+      await recordNotifications(em(), PLAYER, null, "jobs", [[job("train", index)]], new Date(now.getTime() - (6 - index) * 2 * HOUR));
     }
     for (let index = 0; index < 30; index++) {
       await recordNotifications(em(), PLAYER, null, "jobs", [[job("upgrade", index)]], new Date(now.getTime() - (30 - index) * 1000));
@@ -148,5 +152,81 @@ describe.skipIf(!dbName)("the notification list on a real database (issue #257)"
     expect(list.map((one) => (one.jobs[0] as { id: number }).id)).toEqual([4, 3, 2, 1, 0]);
     const [{ count }] = await em().getConnection().execute(`SELECT count(*)::int AS count FROM bym.notification WHERE userid = ?`, [PLAYER]);
     expect(count).toBe(5 + NOTIFICATION_LIMIT);
+  });
+
+  describe("joined rows (owner, desk 18 Dec 2026: Alerts C Digest)", () => {
+    const at = (ago: number): Date => new Date(Date.now() - ago);
+    const rows = async (userid = PLAYER) =>
+      (await em().getConnection().execute(
+        `SELECT id, baseid, jobs, read_at, created_at FROM bym.notification WHERE userid = ? ORDER BY created_at DESC, id DESC`,
+        [userid],
+      )) as { id: string; baseid: string | null; jobs: { kind: string; id: number }[]; read_at: Date | null; created_at: Date }[];
+
+    test("a live batch joins the newest unread row of its kind on its yard from the last hour, which moves to now", async () => {
+      await recordNotifications(em(), PLAYER, null, "jobs", [[job("repair", 1)]], at(50 * MINUTE));
+      // Read, so the next repairs start a row of their own.
+      const [first] = await rows();
+      await markNotificationRead(em(), PLAYER, Number(first!.id));
+      await recordNotifications(em(), PLAYER, null, "jobs", [[job("repair", 2), job("repair", 3)]], at(20 * MINUTE));
+      await recordNotifications(em(), PLAYER, null, "jobs", [[job("build", 9)]], at(10 * MINUTE));
+      const now = new Date();
+      expect(await notifyAndCount(em(), PLAYER, null, "jobs", [job("repair", 4), job("build", 10)])).toBe(2);
+      const after = await rows();
+      // The newest repair row (20 min ago) took the repair and the build row the build, both moved to now
+      // (the build row, written later, first); the read repair row of 50 min ago is left as it was.
+      expect(after.map((one) => one.jobs.map((entry) => entry.id))).toEqual([[9, 10], [2, 3, 4], [1]]);
+      for (const one of after.slice(0, 2)) expect(Math.abs(new Date(one.created_at).getTime() - now.getTime())).toBeLessThan(5_000);
+      expect(Math.abs(new Date(after[2]!.created_at).getTime() - at(50 * MINUTE).getTime())).toBeLessThan(5_000);
+    });
+
+    test("a read row, another yard, another kind of job, or a row over an hour old gets a new row", async () => {
+      await recordNotifications(em(), PLAYER, null, "jobs", [[job("upgrade", 1)]], at(10 * MINUTE));
+      await markAllNotificationsRead(em(), PLAYER);
+      await notifyAndCount(em(), PLAYER, null, "jobs", [job("upgrade", 2)]);
+      expect(await rows()).toHaveLength(2);
+
+      await notifyAndCount(em(), PLAYER, "3511", "jobs", [job("upgrade", 3)]);
+      await notifyAndCount(em(), PLAYER, null, "jobs", [job("fortify", 4)]);
+      expect((await rows()).map((one) => [one.baseid, one.jobs.map((entry) => entry.id)])).toEqual([
+        [null, [4]],
+        ["3511", [3]],
+        [null, [2]],
+        [null, [1]],
+      ]);
+
+      await recordNotifications(em(), OTHER, null, "jobs", [[job("repair", 5)]], at(JOIN_WINDOW_MS + MINUTE));
+      await notifyAndCount(em(), OTHER, null, "jobs", [job("repair", 6)]);
+      expect((await rows(OTHER)).map((one) => one.jobs.map((entry) => entry.id))).toEqual([[6], [5]]);
+    });
+
+    test("an attack, an away row and a muted batch never join", async () => {
+      await notifyAndCount(em(), PLAYER, null, "jobs", [job("yardAttacked", 1)]);
+      await notifyAndCount(em(), PLAYER, null, "jobs", [job("yardAttacked", 2)]);
+      await notifyAndCount(em(), PLAYER, null, "away", [job("repair", 3)]);
+      await notifyAndCount(em(), PLAYER, null, "away", [job("repair", 4)]);
+      expect(await rows()).toHaveLength(4);
+
+      await clear();
+      await notifyAndCount(em(), PLAYER, null, "jobs", [job("repair", 5)]);
+      await mute(PLAYER, ["buildings"]);
+      await notifyAndCount(em(), PLAYER, null, "jobs", [job("repair", 6)]);
+      const after = await rows();
+      expect(after.map((one) => [one.jobs.map((entry) => entry.id), one.read_at === null])).toEqual([
+        // Written already read (nothing it says is wanted), apart from the unread one.
+        [[6], false],
+        [[5], true],
+      ]);
+    });
+
+    test("the 20-row limit no longer fills with near-identical rows", async () => {
+      await recordNotifications(em(), PLAYER, null, "achievement", [[job("achievement", 1)]], at(2 * HOUR));
+      for (let index = 0; index < 30; index++) {
+        await recordNotifications(em(), PLAYER, null, "jobs", [[job("repair", 100 + index)]], at((30 - index) * MINUTE));
+      }
+      const list = await listNotifications(em(), PLAYER);
+      expect(list.map((one) => one.kind)).toEqual(["jobs", "achievement"]);
+      expect(list[0]!.jobs).toHaveLength(30);
+      expect(await unreadNotificationCount(em(), PLAYER)).toBe(2);
+    });
   });
 });

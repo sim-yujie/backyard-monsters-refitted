@@ -1,0 +1,136 @@
+import type { StarterKitActions } from "@/api/yardStarterKit";
+import { artUrl } from "@/artUrl";
+import { currentWeekend, setWeekendCheckin, weekendCheckin, weekendNow, type WeekendRun } from "@/game/weekend";
+import type { YardUiBinding } from "@/game/yard/YardStore";
+import { openAnnouncement } from "@/ui/announcements/AnnouncementDialog";
+import { openWhatsNew } from "@/ui/events/WhatsNewDialog";
+import { openWeekendPopup } from "@/ui/events/weekendUi";
+import { openLevelUp } from "@/ui/yard/HudStatus";
+import { StarterKitPicker } from "@/ui/yard/StarterKitPicker";
+import { openWorkersBusyBox, type WorkersBusyModel } from "@/ui/yard/WorkersBusyBox";
+
+/**
+ * The pop-ups that open on their own, each at its busiest, for the window
+ * sheet and the layout check (web/e2e/layout/windows.ts; window roll-out
+ * batch 8, owner 18 Dec 2026: every window in beta 12, and the sheet never
+ * photographed these): Level up, What's new, an announcement with a gift,
+ * the weekend event with its check-in days, All workers busy with both
+ * answers, and the Starter Kit picker. Each returns its close. A dev build or
+ * the check's own build only (main.ts); nothing here reaches the server.
+ */
+
+type Close = () => void;
+
+/** "Level up!" (or the Inferno's) at a two-figure level: `__levelUp(level?, inferno?)`. */
+export const previewLevelUp = (modal: HTMLElement, level = 24, inferno = false): Close => {
+  const popup = openLevelUp(modal, level, inferno);
+  return () => popup.close();
+};
+
+/** The real What's new cards (the shipped changelog): `__whatsNew()`. */
+export const previewWhatsNew = (modal: HTMLElement): Close | null => {
+  const popup = openWhatsNew({ container: modal });
+  return popup ? () => popup.close() : null;
+};
+
+/** An announcement with a picture and an unclaimed gift, the first of two: `__announcement()`. */
+export const previewAnnouncement = (modal: HTMLElement): Close => {
+  const popup = openAnnouncement({
+    container: modal,
+    announcement: {
+      id: 990_001,
+      title: "Happy holidays, monster keepers!",
+      body:
+        "Thank you for playing through beta 11. Here is a little gift for the holidays: spend it on a speed-up or a new decoration.\n\nThe next update lands this weekend. See you in the yard!",
+      imageIds: [1],
+      shiny: 150,
+      glimmers: 300,
+      claimed: false,
+    },
+    imageUrl: () => artUrl("/whats-new/beta11-yard.webp"),
+    step: { index: 0, total: 2 },
+    claim: () => new Promise(() => undefined),
+    openShop: () => undefined,
+  });
+  return () => popup.close();
+};
+
+/** The weekend clock counts in seconds (`weekendNow`). */
+const HOUR = 3_600;
+
+/** The weekend event on its second day, day 1 checked in and today waiting: `__weekendPopup()`. */
+export const previewWeekend = (modal: HTMLElement): Close => {
+  const now = weekendNow();
+  const run: WeekendRun = {
+    id: "builders",
+    title: "Builders' Weekend",
+    line: "Upgrades cost 30% less",
+    percent: 30,
+    key: "preview-weekend",
+    startsAt: now - 30 * HOUR,
+    endsAt: now + 41 * HOUR,
+    announceAt: now - 60 * HOUR,
+    forced: false,
+    checkinCoins: 50,
+  };
+  const active = currentWeekend().active;
+  const kept = active ? weekendCheckin(active) : null;
+  setWeekendCheckin({
+    key: run.key,
+    amount: 50,
+    day: 2,
+    days: 3,
+    claimedToday: false,
+    marks: [
+      { day: 1, claimed: true },
+      { day: 2, claimed: false },
+      { day: 3, claimed: false },
+    ],
+    nextAt: now + 17 * HOUR,
+  });
+  const popup = openWeekendPopup({ container: modal, run, now, onCheckIn: () => new Promise(() => undefined) });
+  return () => {
+    popup.close();
+    setWeekendCheckin(kept);
+  };
+};
+
+const refused = async () => ({ ok: false as const, refusal: { message: "Preview" } });
+
+/** A stand-in yard with every worker busy: what the two boxes read. */
+const previewBinding = (modal: HTMLElement, busy = 3): YardUiBinding =>
+  ({
+    modal,
+    store: {
+      kind: "outpost",
+      workers: { total: busy, busy },
+      resources: { r1: 1_250_000, r2: 980_000, r3: 410_000, r4: 120_000 },
+      credits: 1_840,
+      yard: { buildings: [{ type: 112 }, { type: 1 }] },
+      isRunning: () => false,
+      subscribe: () => () => undefined,
+      buy: refused,
+      speedUp: refused,
+    },
+  }) as unknown as YardUiBinding;
+
+/** "All workers busy" with both answers, three workers: `__workersBusy()`. */
+export const previewWorkersBusy = (modal: HTMLElement): Close => {
+  const model: WorkersBusyModel = {
+    buyWorker: { price: 1_250, blocked: null },
+    finish: { buildingId: 1, item: "SP4", price: 38, blocked: null },
+  };
+  const popup = openWorkersBusyBox(previewBinding(modal), undefined, undefined, model);
+  return () => popup.close();
+};
+
+/** The Starter Kit picker on an outpost with buildings on it: `__starterKits()`. */
+export const previewStarterKits = (modal: HTMLElement): Close => {
+  const actions: StarterKitActions = { buy: refused } as unknown as StarterKitActions;
+  const picker = new StarterKitPicker({
+    binding: previewBinding(modal),
+    actions,
+    freeKit: async () => false,
+  }).mount(modal);
+  return () => picker.close();
+};

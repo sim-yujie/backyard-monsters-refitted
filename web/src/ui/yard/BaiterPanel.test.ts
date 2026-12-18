@@ -426,6 +426,7 @@ describe("BaiterPanel", () => {
       });
       expect(host.querySelector(".panel__title")!.textContent).toBe("Test VorgLord's yard");
       expect(host.querySelector(".baiter__host")!.textContent).toContain("VorgLord invited you to test their main yard.");
+      expect(host.querySelector(".baiter__host-cap")!.textContent).toContain("max");
       expect(host.querySelector(".baiter__host")!.textContent).toContain("2h left");
       expect(host.querySelector(".baiter__tabs")).toBeNull();
       shortcut("All level 1");

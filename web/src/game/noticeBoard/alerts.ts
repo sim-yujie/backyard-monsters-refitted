@@ -101,17 +101,25 @@ export class BoardAlerts {
     this.options.changed();
   }
 
-  /** Marks one alert read, or all of them, at once on the poster and then on the server. */
-  async markRead(id: number | "all"): Promise<void> {
+  /**
+   * Marks one alert read, several (a merged row stands for them), or all of
+   * them, at once on the poster and then on the server.
+   */
+  async markRead(id: number | readonly number[] | "all"): Promise<void> {
     if (this.destroyed || this.shown === null) return;
+    const ids: ReadonlySet<number> | "all" = id === "all" ? "all" : new Set(typeof id === "number" ? [id] : id);
+    const marks = (one: GameNotification): boolean => ids === "all" || ids.has(one.id);
     const before = this.shown;
-    this.shown = before.map((one) => (id === "all" || one.id === id ? { ...one, read: true } : one));
-    const dropped = before.filter((one) => !one.read && (id === "all" || one.id === id)).length;
-    this.setCount(id === "all" ? 0 : Math.max(0, this.count - dropped));
+    this.shown = before.map((one) => (marks(one) ? { ...one, read: true } : one));
+    const dropped = before.filter((one) => !one.read && marks(one)).length;
+    this.setCount(ids === "all" ? 0 : Math.max(0, this.count - dropped));
     // A fetch already on its way would show the row unread again.
     const generation = ++this.generation;
     try {
-      const unread = id === "all" ? await this.api.readAll() : await this.api.read(id);
+      let unread = this.count;
+      if (ids === "all") unread = await this.api.readAll();
+      // One after the other, so the last answer's count has them all read.
+      else for (const one of ids) unread = await this.api.read(one);
       if (!this.destroyed && generation === this.generation) this.setCount(unread);
     } catch {
       // The dot stays off; the next read brings the server's own state.

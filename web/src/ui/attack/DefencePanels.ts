@@ -2,9 +2,10 @@ import type { Defence, DefenceLoot } from "@/api/defences";
 import type { AttackSessionState } from "@/game/attack/AttackSession";
 import { lootTakenOf } from "@/game/defences/defenceWatch";
 import { agoText } from "@/ui/attack/autoAttackText";
-import { formatAmount } from "@/ui/format";
 import { Panel } from "@/ui/Panel";
-import { RESOURCE_KEYS, RESOURCE_NAMES } from "@/ui/resourceIcon";
+import { gameIcon } from "@/ui/gameIcon";
+import { RESOURCE_KEYS, RESOURCE_NAMES, resourceAmount } from "@/ui/resourceIcon";
+import { battleStats, iconStat } from "./replayBits";
 
 /**
  * A defence replay's two pieces of UI (issue #362,
@@ -13,6 +14,13 @@ import { RESOURCE_KEYS, RESOURCE_NAMES } from "@/ui/resourceIcon";
  * The controls are the owner's (decision 3): 1x / 2x / 4x, on the strip, and
  * Skip to end, here. No pause, no Retreat, no revenge. The result is the one
  * stored when the attack landed, never the engine's own figure.
+ *
+ * Window roll-out batch 3 (owner, 18 Dec 2026): the junkyard kit, icons and
+ * numbers for the sentences. The dock says when and shows the monsters
+ * attacking and lost (the top strip already has the damage); the result the
+ * attacker, then the damage, the loot lost in red, the housed monsters lost
+ * and a white flag when they left, the full sentence for a screen reader.
+ * The "only a replay" lines went: the titles say replay.
  */
 
 /** "1,234 Twigs and 500 Goo", or "" when nothing was taken, as the attack notice says it (held to the cap). */
@@ -71,15 +79,16 @@ export class DefenceDock {
     this.panel = new Panel({
       title: `Defence replay: ${defence.attacker.name}`,
       closable: false,
-      className: "map-panel watch-dock defence-dock",
+      className: "map-panel watch-dock defence-dock kit win-replay",
     });
     this.element = this.panel.element;
 
     const what = document.createElement("p");
-    what.className = "watch__note defence-dock__when";
+    what.className = "watch__when defence-dock__when";
     const when = whenOf(defence.landedAt, options.nowSeconds ?? Math.floor(Date.now() / 1000));
-    what.textContent = `${defence.attacker.name} attacked your yard ${when.text}.`;
+    what.append(gameIcon("time", { size: 24, decorative: true }), when.text);
     what.title = when.title;
+    what.setAttribute("aria-label", `${defence.attacker.name} attacked your yard ${when.text}`);
 
     this.progress = document.createElement("p");
     this.progress.className = "watch__figures";
@@ -87,16 +96,12 @@ export class DefenceDock {
 
     this.skip = document.createElement("button");
     this.skip.type = "button";
-    this.skip.className = "btn btn--ghost defence-dock__skip";
+    this.skip.className = "btn defence-dock__skip";
     this.skip.textContent = "Skip to end";
     this.skip.title = "Show how the attack ended";
     this.skip.addEventListener("click", () => options.onSkip());
 
-    const note = document.createElement("p");
-    note.className = "u-muted watch__note";
-    note.textContent = "Only a replay: the result was saved when the attack landed.";
-
-    this.panel.setContent(what, this.progress, this.skip, note);
+    this.panel.setContent(what, this.progress, this.skip);
   }
 
   mount(container: HTMLElement): this {
@@ -105,10 +110,8 @@ export class DefenceDock {
   }
 
   update(state: AttackSessionState, skipping: boolean): void {
-    this.progress.textContent = skipping
-      ? "Skipping to the end…"
-      : `${formatAmount(state.creepsAlive)} attacking · ${formatAmount(state.creepsKilled)} lost · ` +
-        `${Math.floor(state.damagePercent)}% damage`;
+    if (skipping) this.progress.textContent = "Skipping to the end…";
+    else this.progress.replaceChildren(...battleStats(state.creepsAlive, state.creepsKilled));
     this.skip.disabled = skipping || state.phase === "ended";
   }
 
@@ -135,22 +138,39 @@ export class DefenceResultPanel {
     this.panel = new Panel({
       title: "Defence replay over",
       closable: false,
-      className: "map-panel attack-end watch-summary defence-result",
+      className: "map-panel attack-end watch-summary defence-result kit win-replay",
     });
     this.panel.element.setAttribute("role", "dialog");
     this.panel.element.setAttribute("aria-modal", "true");
 
-    const outcome = document.createElement("p");
-    outcome.className = "attack-end__outcome defence-result__text";
-    outcome.textContent = defenceResultText(defence);
+    const who = document.createElement("p");
+    who.className = "defence-result__who";
+    who.textContent = defence.attacker.name;
 
-    const note = document.createElement("p");
-    note.className = "u-muted";
-    note.textContent = "This was a replay. The result was saved when the attack landed.";
+    // The stored result: icons and numbers; the sentence for a screen reader.
+    const outcome = document.createElement("div");
+    outcome.className = "defence-result__text";
+    outcome.setAttribute("role", "group");
+    outcome.setAttribute("aria-label", defenceResultText(defence));
+    const damage = Math.max(0, Math.round(defence.damageDone));
+    outcome.append(iconStat("yarddamage2", `${damage}%`, `${damage}% damage`, "defence-result__damage"));
+    const taken = lootTakenOf(defence.loot);
+    const lostKeys = RESOURCE_KEYS.filter((key) => Number.isFinite(taken[key]) && taken[key] > 0);
+    if (lostKeys.length > 0) {
+      const loot = document.createElement("span");
+      loot.className = "defence-result__loot";
+      for (const key of lostKeys) loot.append(resourceAmount(key, taken[key], { change: "loss", compact: true }));
+      outcome.append(loot);
+    }
+    const housed = Math.max(0, Math.floor(defence.housedLost));
+    if (housed > 0) {
+      outcome.append(iconStat("lost", housed, `${housed} housed ${housed === 1 ? "monster" : "monsters"} lost`, "defence-result__housed"));
+    }
+    if (defence.left) outcome.append(iconStat("retreat", "", "They left the attack", "defence-result__left"));
 
     const again = document.createElement("button");
     again.type = "button";
-    again.className = "btn btn--ghost watch-summary__again";
+    again.className = "btn watch-summary__again";
     again.textContent = "Watch again";
     again.addEventListener("click", options.onAgain);
 
@@ -164,7 +184,7 @@ export class DefenceResultPanel {
     actions.className = "attack-end__actions";
     actions.append(again, back);
 
-    this.panel.setContent(outcome, note, actions);
+    this.panel.setContent(who, outcome, actions);
     this.element.append(this.panel.element);
   }
 

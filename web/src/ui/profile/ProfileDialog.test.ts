@@ -85,12 +85,14 @@ afterEach(() => {
 describe("profile window", () => {
   it("shows the critter, name, bio and stats of another player", async () => {
     await open(apiWith(profileOf()));
-    expect(q(".profile__name")?.textContent).toBe("yardtester");
-    expect(q<HTMLImageElement>(".profile__image")?.src).toContain("/avatars/");
+    // The head is their player card (beta 12): name, then level on the card, not in the stats.
+    expect(q(".pcard__name-text")?.textContent).toBe("yardtester");
+    expect(q<HTMLImageElement>(".pcard__portrait .profile__image")?.src).toContain("/avatars/");
     expect(q(".profile__picture--photo")).toBeNull();
     expect(q(".profile__bio")?.textContent).toBe("Hello there");
     const stats = [...container.querySelectorAll(".profile__stat")].map((item) => item.getAttribute("aria-label"));
-    expect(stats).toContain("Level: 34");
+    expect(stats).not.toContain("Level: 34");
+    expect(q(".pcard__lv")?.getAttribute("aria-label")).toBe("Level 34");
     expect(stats).toContain("Town Hall: 8");
     expect(stats).toContain("Friends: 3");
     // No achievements count, though the answer carries one (owner, 19 Nov).
@@ -99,7 +101,7 @@ describe("profile window", () => {
     expect(q(".profile__stats .ach-badge")).toBeNull();
     // Every stat is a painted icon, never a line icon (owner, 7 Nov).
     const icons = [...container.querySelectorAll<HTMLImageElement>(".profile__stat-icon .game-icon")];
-    expect(icons.map((icon) => icon.dataset["icon"])).toEqual(["levelup", "townhall", "empire", "friends", "time"]);
+    expect(icons.map((icon) => icon.dataset["icon"])).toEqual(["townhall", "empire", "friends", "time"]);
     expect(q(".profile__stat-icon svg")).toBeNull();
     // No photo, so nothing to report; no editor on someone else's profile.
     expect(q(".profile__report")).toBeNull();
@@ -283,4 +285,22 @@ describe("cropSquare", () => {
     expect(cropSquare(300, 300, 99, 150, 150).side).toBe(300 / MAX_ZOOM);
     expect(cropSquare(300, 300, Number.NaN, Number.NaN, 0)).toEqual({ x: 0, y: 0, side: 300 });
   });
+
+describe("greyed buttons say why on a tap", () => {
+  it("an unchanged bio's Save and a refused New photo carry their reason", async () => {
+    await open(apiWith(profileOf({ own: true, bio: "", photoState: { ...ownState, canUpload: false, reason: "lowLevel" } })));
+    const save = q<HTMLButtonElement>(".profile__save")!;
+    expect(save.disabled).toBe(true);
+    expect(save.dataset["why"]).toBe("Write something new first");
+    expect(save.parentElement?.classList.contains("why-wrap")).toBe(true);
+    const pick = q<HTMLButtonElement>(".profile__new-photo")!;
+    expect(pick.disabled).toBe(true);
+    expect(pick.dataset["why"]).toBe("Photos unlock at level 10.");
+    const area = q<HTMLTextAreaElement>(".profile__bio-input")!;
+    area.value = "hi";
+    area.dispatchEvent(new Event("input"));
+    expect(save.disabled).toBe(false);
+    expect(save.dataset["why"]).toBeUndefined();
+  });
+});
 });

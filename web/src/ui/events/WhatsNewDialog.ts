@@ -76,7 +76,8 @@ export const openWhatsNew = (options: WhatsNewOptions): Popup | null => {
   if (!latest) return null;
   const popup = new Popup({
     title: "What's new",
-    className: POPUP_CLASS,
+    // `kit win-whatsnew`: the junkyard kit (kit.css, kit-popups.css; window roll-out batch 8).
+    className: `${POPUP_CLASS} kit win-whatsnew`,
     ...(options.onClose && { onClose: options.onClose }),
   });
   const body = el("div", "whats-new");

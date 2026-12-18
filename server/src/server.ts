@@ -1,3 +1,4 @@
+import { startTitleRarity } from "./services/titles/rarity.js";
 import { startScheduleRefresh } from "./services/events/eventSchedule/scheduleCache.js";
 import { freezeIfDue, syncCatalogue } from "./services/events/eventSchedule/scheduleSave.js";
 import { startMaintenanceRefresh } from "./services/admin/maintenance.js";
@@ -278,6 +279,10 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // Alliance weekly goals fed by quest events, and the daily territory tally
   // (`services/alliance/progressFeed.ts`); `ALLIANCE_PROGRESS=off` turns it off.
   if (process.env.ALLIANCE_PROGRESS !== "off") sweeps.push(["alliance progress", startAllianceProgress(postgres.em)]);
+
+  // Title rarity for the player cards (beta 12, `services/titles/rarity.ts`):
+  // every title's holders counted at start and once a day, kept in memory.
+  sweeps.push(["title rarity", startTitleRarity(() => postgres.em.fork())]);
 
   // The daily quests offer only what can be done today: whether a friend can
   // take a gift and whether a player's yard is in reach are read from the

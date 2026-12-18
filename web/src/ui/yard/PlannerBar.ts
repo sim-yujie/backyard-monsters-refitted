@@ -90,6 +90,12 @@ export interface PlannerBarActions {
   onRedo: () => void;
   onFind: () => void;
   onLayouts: () => void;
+  /**
+   * Opens the Blueprints window (beta 12: share a code, paste one). The
+   * button is mounted only when this is given, the session can edit and the
+   * yard has layout slots (not an outpost).
+   */
+  onBlueprints?: () => void;
   onChecklist: () => void;
   onUpgradeWalls: () => void;
   onRearmTraps: () => void;
@@ -515,6 +521,8 @@ export class PlannerBar {
   private readonly box: HTMLButtonElement;
   private readonly find: HTMLButtonElement;
   private readonly layoutsButton: HTMLButtonElement;
+  /** Blueprints (beta 12), or null where there are none: read-only, an outpost. */
+  private readonly blueprintsButton: HTMLButtonElement | null;
   private readonly help: HTMLButtonElement;
   /** The yard picture's button, or null where there is none (read-only, or no handler). */
   private readonly snapshot: HTMLButtonElement | null;
@@ -798,6 +806,16 @@ export class PlannerBar {
     layouts.hidden = !hasLayouts;
     layouts.disabled = !hasLayouts;
 
+    const onBlueprints = actions.onBlueprints;
+    if (onBlueprints && hasLayouts && !this.readOnly) {
+      const blueprints = button("Blueprints", "Share this layout as a code, or paste a code to see one");
+      blueprints.classList.add("planner-bar__blueprints");
+      blueprints.addEventListener("click", () => onBlueprints());
+      this.blueprintsButton = blueprints;
+    } else {
+      this.blueprintsButton = null;
+    }
+
     this.checklist = button("Checklist", "What is blocking Apply");
     this.checklist.addEventListener("click", actions.onChecklist);
 
@@ -852,7 +870,14 @@ export class PlannerBar {
       // view (#151).
       const actionRow = document.createElement("div");
       actionRow.className = "planner-bar__actions";
-      actionRow.append(this.upgradeWalls, this.rearm, this.checklist, layouts, this.apply);
+      actionRow.append(
+        this.upgradeWalls,
+        this.rearm,
+        this.checklist,
+        layouts,
+        ...(this.blueprintsButton ? [this.blueprintsButton] : []),
+        this.apply,
+      );
       this.actionRow = actionRow;
       this.actionBar.append(this.storeChip, this.putBack, this.line, spacer(), actionRow);
     }
@@ -867,7 +892,7 @@ export class PlannerBar {
       actions.onView(this.view === YardView.ISO ? YardView.BLUEPRINT : YardView.ISO),
     );
 
-    this.moreButton = button("⋯", "More: Find, Checklist, Layouts, Re-arm traps, the View switches and Help");
+    this.moreButton = button("⋯", "More: Find, Checklist, Layouts, Blueprints, Re-arm traps, the View switches and Help");
     this.moreButton.setAttribute("aria-label", "More");
     this.moreButton.classList.add("planner-bar__more");
     this.moreButton.setAttribute("aria-haspopup", "true");
@@ -1053,8 +1078,8 @@ export class PlannerBar {
     this.places.move(this.viewMenu.element, this.moreView);
     this.viewMenu.setInline(true);
     this.places.move(this.find, this.morePlan);
-    for (const control of [this.checklist, this.layoutsButton, this.rearm]) {
-      this.places.move(control, this.morePlan);
+    for (const control of [this.checklist, this.layoutsButton, this.blueprintsButton, this.rearm]) {
+      if (control) this.places.move(control, this.morePlan);
     }
     this.places.move(this.yardMenu.element, this.morePlan);
     this.yardMenu.setInline(!this.readOnly);
@@ -1123,6 +1148,8 @@ export class PlannerBar {
     this.toolsLock = reason;
     setControlLocked(this.find, reason, "corner", 22);
     if (this.snapshot) setControlLocked(this.snapshot, reason, "corner", 22);
+    // Sharing and pasting blueprints need a Yard Planner too (owner, 18 Dec 2026).
+    if (this.blueprintsButton) setControlLocked(this.blueprintsButton, reason, "lead", 18);
     if (!this.readOnly) {
       if (reason !== null) this.upgradeWalls.disabled = false;
       setControlLocked(this.upgradeWalls, reason, "corner", 22);

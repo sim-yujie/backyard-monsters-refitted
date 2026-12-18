@@ -16,6 +16,11 @@ import { el } from "@/ui/dom";
  * below the top 100 gets a "You: #N" line under it. Opened from the Account
  * menu's "Leaderboard" item. The server keeps each board a few minutes
  * (`server/src/services/leaderboard/empireBoard.ts`).
+ *
+ * Window roll-out batch 3 (owner, 18 Dec 2026): the junkyard kit, pictures
+ * for words. Each row a riveted plate (the player's own the orange-rimmed
+ * one), the rank on a small dark key, the points with the empire crown for
+ * "pts", and one short key line over the list: crown = yard + flag outposts.
  */
 
 export const LOAD_FAILED = "Could not load the leaderboard. Try again in a moment.";
@@ -63,9 +68,11 @@ const row = (item: BoardRow, mine: boolean): HTMLLIElement => {
   if (held) words.append(held);
 
   const points = el("span", "leaderboard__points");
-  points.append(el("span", "leaderboard__points-value", formatAmount(item.empirePoints)), el("span", "leaderboard__points-unit", "pts"));
-  const split = splitText(item);
-  if (split) points.title = split;
+  points.append(
+    el("span", "leaderboard__points-value", formatAmount(item.empirePoints)),
+    gameIcon("empire", { size: 24, label: "empire points", tooltip: false, className: "leaderboard__points-unit" }),
+  );
+  points.title = splitText(item) ?? `${formatAmount(item.empirePoints)} empire points`;
 
   line.append(el("span", "leaderboard__rank", `#${item.rank}`), face, words, points);
   return line;
@@ -74,9 +81,16 @@ const row = (item: BoardRow, mine: boolean): HTMLLIElement => {
 /** The board's body: the list, and the "You" line when the player is below it. */
 export const boardContent = (board: EmpireBoard, userId: number | null): HTMLElement => {
   const body = el("div", "leaderboard");
-  // beta 8 (astra round 1): tie the painted flag to its meaning.
-  const intro = el("p", "leaderboard__intro", "Ranked by empire points: your yard plus your ");
-  intro.append(gameIcon(outpostIcon(), { size: 16, decorative: true }), " outposts.");
+  // beta 8 (astra round 1): tie the painted flag to its meaning; batch 3: the
+  // crown that stands for "points" in every row, too, in as few words.
+  const intro = el("p", "leaderboard__intro");
+  intro.append(
+    gameIcon("empire", { size: 24, decorative: true }),
+    " = your yard + ",
+    gameIcon(outpostIcon(), { size: 24, decorative: true }),
+    " outposts",
+  );
+  intro.setAttribute("aria-label", "Empire points: your yard plus your outposts");
   body.append(intro);
   if (board.top.length === 0) {
     body.append(el("p", "leaderboard__empty", EMPTY));
@@ -90,7 +104,7 @@ export const boardContent = (board: EmpireBoard, userId: number | null): HTMLEle
   const inTop = mineRank !== null && board.top.some((item) => item.rank === mineRank);
   if (board.you && !inTop) {
     const you = el("div", "leaderboard__you");
-    you.append(el("span", "leaderboard__you-label", `You: #${formatAmount(board.you.rank)}`));
+    you.append(el("span", "leaderboard__you-label kit-sign", `You: #${formatAmount(board.you.rank)}`));
     const own = el("ol", "leaderboard__list leaderboard__list--you");
     own.append(row(board.you, true));
     you.append(own);
@@ -115,7 +129,8 @@ export const openLeaderboard = (options: LeaderboardOptions): Popup => {
   let closed = false;
   const popup = new Popup({
     title: "Leaderboard",
-    className: "leaderboard-popup",
+    // `kit`: the junkyard kit (kit.css); `win-leaderboard`: this window's own name (a background of its own later).
+    className: "leaderboard-popup kit win-leaderboard",
     onClose: () => {
       closed = true;
       stopFade?.();

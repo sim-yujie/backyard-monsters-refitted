@@ -209,7 +209,8 @@ export const openWeekendPopup = (options: WeekendPopupOptions): Popup => {
   let stopPopup = (): void => {};
   const popup = new Popup({
     title: running ? "Weekend event" : "This weekend",
-    className: WEEKEND_POPUP_CLASS,
+    // `kit win-weekend`: the junkyard kit (kit.css, kit-popups.css; window roll-out batch 8).
+    className: `${WEEKEND_POPUP_CLASS} kit win-weekend`,
     onClose: () => {
       stopPopup();
       options.onClose?.();

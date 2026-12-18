@@ -192,7 +192,8 @@ const SERVER_NOTICES: Readonly<Record<string, string>> = {
   infernoAttacked: "Your Inferno yard was attacked",
 };
 
-const isServerNotice = (job: CompletedJob): boolean => Object.hasOwn(SERVER_NOTICES, job.kind);
+/** Whether a job is a server-written notice (an attack on a yard or an outpost), told as its own sentence. */
+export const isServerNotice = (job: CompletedJob): boolean => Object.hasOwn(SERVER_NOTICES, job.kind);
 
 /** A server-written notice as its own sentence, with no buttons. */
 const serverNoticeGroup = (job: CompletedJob): JobNoticeGroup => {

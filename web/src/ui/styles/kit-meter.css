@@ -1,0 +1,46 @@
+/*
+ * The kit's progress bar (`web/src/ui/kitMeter.ts`): a dark well with a
+ * gold fill and the numbers stroked across it, like a building card's health
+ * bar (building-panel.css `.building-health__bar`). Green once full.
+ */
+
+.kit-meter {
+  position: relative;
+  min-width: 0;
+  height: 22px;
+  border: 2px solid #140d07;
+  border-radius: 999px;
+  background: rgb(8 6 4 / 70%);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 14%);
+  overflow: hidden;
+}
+
+.kit-meter__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(#ffd36a, #f0a020 55%, #b86a0c);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 35%);
+}
+
+.kit-meter--full .kit-meter__fill {
+  background: linear-gradient(#9cec62, #46b42a 55%, #2b8a1b);
+}
+
+.kit-meter__words {
+  position: relative;
+  display: block;
+  padding: 0 10px;
+  overflow: hidden;
+  color: #fffaf0;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow:
+    0 2px 0 #2a1606, 1.5px 0 0 #2a1606, -1.5px 0 0 #2a1606, 0 -1.5px 0 #2a1606,
+    1px 1px 0 #2a1606, -1px 1px 0 #2a1606, 1px -1px 0 #2a1606, -1px -1px 0 #2a1606;
+}

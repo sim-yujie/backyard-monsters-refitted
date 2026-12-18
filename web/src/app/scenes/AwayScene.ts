@@ -1,12 +1,18 @@
 import { worldChat } from "@/game/chat/chatSession";
 import type { DisconnectReason } from "@/game/presence/idleWatch";
+import { gameIcon } from "@/ui/gameIcon";
 import { Panel } from "@/ui/Panel";
 import type { Scene, SceneContext } from "../SceneManager";
 
 /** The screen's title and line. */
 export interface AwayText {
   readonly title: string;
+  /** The whole sentence, for a screen reader. */
   readonly line: string;
+  /** The time, shown big beside the hourglass ("10 minutes"). */
+  readonly after: string;
+  /** The few words under it: what the time was without. */
+  readonly without: string;
 }
 
 /**
@@ -19,10 +25,14 @@ export const awayText = (reason: DisconnectReason, after: string): AwayText =>
     ? {
         title: "Protection ended",
         line: `Your protection ended after ${after} without a game action. Reconnect to load your yard again.`,
+        after,
+        without: "with no game action",
       }
     : {
         title: "You were away too long",
         line: `You were disconnected after ${after} without any input. Reconnect to load your yard again.`,
+        after,
+        without: "with no input",
       };
 
 /**
@@ -51,8 +61,26 @@ export class AwayScene implements Scene {
   enter(context: SceneContext): void {
     // Offline means out of world chat too (#282); the reload starts it again.
     worldChat.stop();
+    // The hourglass and the time, big; the sentence stays for a screen
+    // reader (window roll-out batch 9: the button says the rest).
     const text = document.createElement("p");
+    text.className = "away-screen__line";
     text.textContent = this.text.line;
+    const clock = document.createElement("div");
+    clock.className = "away-screen__clock";
+    clock.setAttribute("aria-hidden", "true");
+    const hourglass = gameIcon("time", { size: 32, decorative: true, className: "away-screen__icon" });
+    hourglass.sizes = "64px";
+    const time = document.createElement("strong");
+    time.className = "away-screen__time";
+    time.textContent = this.text.after;
+    const without = document.createElement("span");
+    without.className = "away-screen__without";
+    without.textContent = this.text.without;
+    const words = document.createElement("div");
+    words.className = "away-screen__words";
+    words.append(time, without);
+    clock.append(hourglass, words);
 
     const reconnect = document.createElement("button");
     reconnect.type = "button";
@@ -69,9 +97,9 @@ export class AwayScene implements Scene {
     this.panel = new Panel({
       title: this.text.title,
       closable: false,
-      className: "away-screen",
+      className: "away-screen kit win-away",
     });
-    this.panel.setContent(text, actions);
+    this.panel.setContent(clock, text, actions);
     const wrapper = document.createElement("div");
     wrapper.className = "scene-centre";
     wrapper.append(this.panel.element);

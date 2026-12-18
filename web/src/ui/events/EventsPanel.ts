@@ -626,7 +626,7 @@ export class EventsPanel {
     this.cards = new EventCards(options);
     this.panel = new Panel({
       title: "Events",
-      className: "events-panel",
+      className: "events-panel kit win-events",
       closeOnEscape: true,
       onClose: () => {
         this.centre.closed();
@@ -780,12 +780,37 @@ export class EventsPanel {
       // The side column only beside events that are on.
       if (main.childElementCount > 0) page.classList.add("events-page--side");
     }
+    // This page's long event words fold to three lines (the Notice Board's big view keeps them whole).
+    for (const text of page.querySelectorAll<HTMLElement>(".events-card__text")) foldText(text);
     // Keep the scroll where it was: a claim re-renders the whole page.
     const scroll = this.panel.body.scrollTop;
     this.panel.setContent(page);
     this.panel.body.scrollTop = scroll;
   }
 }
+
+/**
+ * An event's words, three lines at most in the Events page (window roll-out
+ * batch 9, kit-doors.css: the banner, countdown and bars say most of it);
+ * a tap or Enter opens the rest and closes it again. The Notice Board's big
+ * view (no `.win-events`) shows them whole, as before.
+ */
+const foldText = (text: HTMLElement): void => {
+  text.classList.add("events-card__text--fold");
+  text.tabIndex = 0;
+  text.setAttribute("role", "button");
+  text.setAttribute("aria-expanded", "false");
+  const toggle = (): void => {
+    const open = text.getAttribute("aria-expanded") !== "true";
+    text.setAttribute("aria-expanded", String(open));
+  };
+  text.addEventListener("click", toggle);
+  text.addEventListener("keydown", (event: KeyboardEvent) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    toggle();
+  });
+};
 
 /**
  * The cards of the Events page, one event at a time: its banner, countdown,

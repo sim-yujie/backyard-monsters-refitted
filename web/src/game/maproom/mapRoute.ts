@@ -72,7 +72,7 @@ export const mapRoomOf = (save: BaseLoadResponse): MapRoomChoice =>
 
 /** What the Map button says when there is no Map Room yet. */
 export const NO_MAP_ROOM_TEXT =
-  "Build a Map Room to see your neighbours and the wild monster tribes.";
+  "See your neighbours and the wild monster tribes.";
 
 /* ── The deciding load, handed on ──────────────────────────────────────── */
 

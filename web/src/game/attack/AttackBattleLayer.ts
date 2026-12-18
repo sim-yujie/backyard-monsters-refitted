@@ -49,6 +49,7 @@ import { damageStep } from "@/game/yard/YardBuildings";
 import { depthKey, type Point } from "@/game/yard/YardGrid";
 import type { Yard, YardBuilding } from "@/game/yard/yardModel";
 import { combatKind, type AttackSession } from "./AttackSession";
+import { departuresOf, type AttackerDeath, type AttackerDepartures } from "./attackerDepartures";
 import { loadSheet, raidSheetQueue, SheetDropped, type SheetLoader, type SheetQueue } from "./sheetQueue";
 import {
   AttackSounds,
@@ -1656,7 +1657,7 @@ export class AttackBattleLayer {
         this.onEvent(event);
       }
       this.lastEventTick = tick;
-      this.settleGone(seen, tick);
+      this.settleGone(seen, tick, departuresOf(battle));
 
       this.towerFx.update(tick, (id) => this.views.get(id)?.snapshot ?? undefined, live);
       // On the shown clock: a killing shot that ended the attack still lands (the battle's clock stops).
@@ -2303,9 +2304,11 @@ export class AttackBattleLayer {
    * The views of creeps the engine no longer has: kept standing where they
    * were last seen while a bullet is still on its way to them (#77). An
    * attacker that left alive (nothing left to attack, or its champion
-   * called back) walks off; the rest are let go.
+   * called back) walks off; the rest are let go. One that died between two
+   * frames, its death gone from the events, is told apart by the battle's
+   * kept departures (bug #110, `attackerDepartures.ts`).
    */
-  private settleGone(seen: ReadonlySet<number>, tick: number): void {
+  private settleGone(seen: ReadonlySet<number>, tick: number, departures: AttackerDepartures | null): void {
     if (seen.size === this.views.size) return;
     for (const [id, view] of this.views) {
       if (seen.has(id)) continue;
@@ -2316,6 +2319,14 @@ export class AttackBattleLayer {
       this.views.delete(id);
       const creep = view.snapshot;
       if (creep && !creep.friendly && creep.hp > 0 && !this.died.has(id)) {
+        // Bug #110: one that died while no frame was drawn (its death already
+        // out of the events' memory) is shown dying, not walked off.
+        const death = departures?.deathOf(id);
+        if (death) {
+          this.showUnseenDeath(death, tick);
+          this.letGo(view, tick);
+          continue;
+        }
         this.startWalkOff(view, creep, this.shownTick(tick));
         continue;
       }
@@ -4020,6 +4031,16 @@ export class AttackBattleLayer {
     const at = groundWorld(event.ix, event.iy, this.origin);
     this.spawnSplat(event.tick, at, event.champion ? 22 : 12);
     this.sounds.onDeath(event);
+  }
+
+  /**
+   * A death no frame drew (bug #110): the battle ran past the events' memory
+   * between two frames. Its splat and cry where it fell, as a death read on
+   * time, on this frame's clock so the splat is not half faded already.
+   */
+  private showUnseenDeath(death: AttackerDeath, tick: number): void {
+    this.spawnSplat(tick, groundWorld(death.ix, death.iy, this.origin), death.champion ? 22 : 12);
+    this.sounds.onDeath(death);
   }
 
   /**
