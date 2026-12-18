@@ -41,8 +41,31 @@ import { jobFor } from "./tabs";
  * and every building of someone else's yard (no binding).
  */
 
-/** The job tabs dressed in the painted kit so far (kit.css): the roll-out adds the rest. */
-const KIT_JOBS: ReadonlySet<MonstersTabId> = new Set([MonstersTabId.HATCH, MonstersTabId.HOUSING, MonstersTabId.UNLOCK]);
+/** The job tabs dressed in the painted kit (kit.css): batch 1, then the rest in batch 7 (owner, 18 Dec 2026). */
+const KIT_JOBS: ReadonlySet<MonstersTabId> = new Set([
+  MonstersTabId.HATCH,
+  MonstersTabId.HOUSING,
+  MonstersTabId.UNLOCK,
+  MonstersTabId.CHAMPION,
+  MonstersTabId.FREEZE,
+  MonstersTabId.TRAIN,
+  MonstersTabId.LAB,
+  MonstersTabId.JUICE,
+  MonstersTabId.BUNKER,
+]);
+
+/**
+ * Each batch-7 window's own root class (one per window, so a background
+ * variant can be given to it later through --kit-bg; notes/active/window-style.md).
+ */
+const WIN_CLASS: Readonly<Partial<Record<MonstersTabId, string>>> = {
+  [MonstersTabId.CHAMPION]: "win-champion",
+  [MonstersTabId.FREEZE]: "win-chamber",
+  [MonstersTabId.TRAIN]: "win-academy",
+  [MonstersTabId.LAB]: "win-lab",
+  [MonstersTabId.JUICE]: "win-juicer",
+  [MonstersTabId.BUNKER]: "win-bunker",
+};
 
 /** Buildings named with their number when the yard has more than one ("Hatchery 2", "Housing 3"). */
 const NUMBERED: ReadonlySet<number> = new Set([MonsterBuilding.HATCHERY, MonsterBuilding.HOUSING, MonsterBuilding.HOUSING_BUNKER]);
@@ -213,8 +236,9 @@ export class BuildingWindow {
     // window, and every building card with no job, which shares the
     // Hatchery's Upgrade card (the layout pilot, desk win-layout1); then, in
     // the roll-out's first batch (desk hatch-layout1), the Housing's and the
-    // Locker's. Other monster buildings' windows wait for their turn.
+    // Locker's; batch 7 the rest (Cage, Chamber, Academy, Lab, Juicer, Bunker).
     this.element.classList.toggle("kit", job === null || KIT_JOBS.has(job.id));
+    for (const [id, name] of Object.entries(WIN_CLASS)) this.element.classList.toggle(name, job?.id === id);
     if (job) {
       if (this.job?.id !== job.id || wasPlain) this.hideVisible();
       this.job = job;

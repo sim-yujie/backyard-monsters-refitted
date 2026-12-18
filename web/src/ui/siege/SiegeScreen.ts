@@ -27,10 +27,22 @@ import { progressFraction } from "@/game/yard/jobs";
 import { YardChangeReason, type YardActionResult, type YardChange, type YardUiBinding } from "@/game/yard/YardStore";
 import { formatAmount, formatCountdown } from "@/ui/format";
 import { centreWindow, type CentreWindow } from "@/ui/centreWindow";
+import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { Panel } from "@/ui/Panel";
-import { resourceAmount } from "@/ui/resourceIcon";
+import { resourceAmount, resourceIcon, type ResourceKey } from "@/ui/resourceIcon";
 import "@/ui/styles/monsters.css";
 import "@/ui/styles/siege.css";
+import "@/ui/styles/kit-modes.css";
+
+/** A stat's painted icon, by the word Flash gave it. */
+const statIcon = (label: string): GameIconName => {
+  const word = label.toLowerCase();
+  if (word.includes("range")) return "range";
+  if (word.includes("damage")) return "damage";
+  if (word.includes("loot")) return "production";
+  if (word.includes("health") || word.includes("durab")) return "health";
+  return "time";
+};
 import { ShinyButton } from "@/ui/yard/ShinyButton";
 import { INFERNO_RESOURCE_NAMES, infernoAmount } from "./infernoResources";
 import { refusalText } from "@/ui/dom";
@@ -125,7 +137,7 @@ export class SiegeScreen {
     const store = options.binding.store;
     this.actions = options.actions ?? { lab: siegeActions(store, "lab"), factory: siegeActions(store, "factory") };
 
-    this.panel = new Panel({ title: "Chaos Weapons", className: "monsters-screen siege-screen", closable: false });
+    this.panel = new Panel({ title: "Chaos Weapons", className: "monsters-screen siege-screen kit win-siege", closable: false });
     this.element = this.panel.element;
     this.centre = centreWindow(this.element, () => this.close());
     this.element.hidden = true;
@@ -426,9 +438,15 @@ export class SiegeScreen {
     const stats = document.createElement("dl");
     stats.className = "siege-stats";
     for (const stat of statLines(weapon, level, site)) {
+      // Each stat as its painted icon (owner, 18 Dec 2026: "Replace text with graphic where possible"),
+      // the word on hover and for a screen reader.
       const label = document.createElement("dt");
       label.className = "siege-stats__label";
-      label.textContent = stat.label;
+      label.title = stat.label.replace(/:$/, "");
+      const word = document.createElement("span");
+      word.className = "u-visually-hidden";
+      word.textContent = stat.label;
+      label.append(gameIcon(statIcon(stat.label), { size: 24, decorative: true }), word);
       const value = document.createElement("dd");
       value.className = "siege-stats__value";
       const bar = document.createElement("span");
@@ -830,9 +848,17 @@ const stars = (level: number): HTMLElement => {
 
 /** One line of the cost box: the name and the figure, red when the purse is short of it. */
 const costLine = (name: string, figure: string, short: boolean, key: string): HTMLElement[] => {
+  // The pile (or the clock) says what it is; the word only for a screen reader and on hover (owner, 18 Dec 2026).
   const term = document.createElement("dt");
   term.className = "siege-costs__name";
-  term.textContent = name;
+  term.title = name;
+  const word = document.createElement("span");
+  word.className = "u-visually-hidden";
+  word.textContent = name;
+  term.append(
+    key === "time" ? gameIcon("time", { size: 24, decorative: true }) : resourceIcon(key as ResourceKey, { decorative: true, realm: "inferno" }),
+    word,
+  );
   const value = document.createElement("dd");
   value.className = short ? "siege-costs__value siege-costs__value--short" : "siege-costs__value";
   value.dataset["resource"] = key;

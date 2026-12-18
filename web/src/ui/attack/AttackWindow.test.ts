@@ -334,7 +334,11 @@ describe("attack-window.css", () => {
     expect(css).toMatch(/\.attack-window \{[^}]*max-height: calc\(100dvh - var\(--hud-height\)/);
   });
 
-  it("sets no frame, title or button art of its own: the skin draws those", () => {
-    expect(css).not.toMatch(/border-image|--skin-(frame|button|title)\s*:/);
+  it("sets no frame, title or button art of its own: the skin draws those, the kit its parts (batch 7)", () => {
+    expect(css).not.toMatch(/--skin-(frame|button|title)\s*:/);
+    // Every painted part inside is the junkyard kit's (kit.css), never a picture of its own.
+    const images = css.match(/border-image(-source)?\s*:[^;]+;/g) ?? [];
+    expect(images.length).toBeGreaterThan(0);
+    for (const image of images) expect(image).toMatch(/var\(--kit-[a-z0-9-]+\)/);
   });
 });

@@ -31,7 +31,7 @@ export const confirmAttackEndsShield = (container: HTMLElement, secondsLeft: num
     };
     const popup = new Popup({
       title: ATTACK_SHIELD_TEXT.title,
-      className: "takeover-dialog attack-shield-dialog",
+      className: "takeover-dialog attack-shield-dialog kit win-popup",
       onClose: () => answer(false),
     });
 

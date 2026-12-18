@@ -2,6 +2,7 @@ import { KORATH_NICE, KORATH_UNLOCKED_LINE, KORATH_UNLOCKED_TITLE, korathStepLin
 import { championPortrait, showPortrait } from "@/game/portraits";
 import { Popup } from "@/ui/Popup";
 import "@/ui/styles/inferno.css";
+import "@/ui/styles/kit-modes.css";
 
 /** Korath's last evolution, whose painting the popup shows. */
 const KORATH_TOP_LEVEL = 6;
@@ -16,7 +17,7 @@ const KORATH_TOP_LEVEL = 6;
  * lava rock), so the player sees what he grows into.
  */
 export const korathUnlocked = (host: HTMLElement, step: KorathStep, onClose: () => void = () => {}): Popup => {
-  const popup = new Popup({ title: KORATH_UNLOCKED_TITLE, className: "inferno-popup inferno-popup--korath", onClose });
+  const popup = new Popup({ title: KORATH_UNLOCKED_TITLE, className: "inferno-popup kit win-inferno inferno-popup--korath", onClose });
   const art = document.createElement("img");
   art.className = "inferno-korath__art";
   art.alt = "Korath";
@@ -31,7 +32,7 @@ export const korathUnlocked = (host: HTMLElement, step: KorathStep, onClose: () 
   line.textContent = korathStepLine(step);
 
   const actions = document.createElement("div");
-  actions.className = "inferno-popup__actions";
+  actions.className = "inferno-popup__actions kit-foot";
   const nice = document.createElement("button");
   nice.type = "button";
   nice.className = "btn btn--primary";

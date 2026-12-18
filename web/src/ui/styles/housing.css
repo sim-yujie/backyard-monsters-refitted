@@ -458,3 +458,49 @@
     font-size: var(--text-sm);
   }
 }
+
+/* ── The Monster Juicer's window in the junkyard kit (batch 7, owner 18 Dec 2026) ──
+ * `win-juicer`: the list on a tin plate, each monster a dark well with the
+ * kit's stepper (kit.css); All the silver second button. The title names the
+ * building, so the heading inside goes (a screen reader still hears it). */
+
+.win-juicer .housing-juicer > .housing-section__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.win-juicer .housing-juice__note {
+  color: #e8dcc6;
+}
+
+:root[data-skin] .win-juicer .housing-juice__list {
+  padding: 10px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+}
+
+:root[data-skin] .win-juicer .housing-juice__row {
+  --kit-slot-width: 10px;
+
+  padding: 6px 10px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / var(--kit-slot-width) stretch;
+  background: none;
+}
+
+.win-juicer .housing-juice__words strong {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-juicer .housing-juice__have {
+  color: #e8dcc6;
+}

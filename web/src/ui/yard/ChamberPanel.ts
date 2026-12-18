@@ -350,7 +350,7 @@ export class ChamberPanel {
     this.detail?.popup.close();
     const popup = new Popup({
       title: "Champion",
-      className: "chamber-detail",
+      className: "chamber-detail kit win-chamber",
       onClose: () => {
         if (this.detail?.popup === popup) {
           this.detail = null;
