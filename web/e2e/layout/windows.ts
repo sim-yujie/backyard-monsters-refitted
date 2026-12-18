@@ -19,6 +19,7 @@ import {
   openInfernoAlert,
   openPitAlert,
   openPitWindow,
+  openPopupPreview,
   openFrostReveal,
   openFrostmawDialogue,
   openGraphicsStopped,
@@ -621,6 +622,60 @@ export const WINDOWS: readonly WindowCase[] = [
     closeButton: ".damage-window__start",
     inSight: ".damage-window__picture, .damage-window__words, .damage-window__actions > .btn",
     open: openDamageWindow,
+  },
+  // The pop-ups that open on their own (window roll-out batch 8, owner 18 Dec
+  // 2026: every window in beta 12; the window sheet never had them), each at
+  // its busiest from the build's preview (web/src/ui/popupPreviews.ts).
+  {
+    id: "level-up",
+    label: "Level up!",
+    panel: ".level-up",
+    items: null,
+    tabs: false,
+    inSight: ".level-up__badge, .level-up .btn--primary",
+    open: (page) => openPopupPreview(page, "__levelUp", ".level-up"),
+  },
+  {
+    id: "whats-new",
+    label: "What's new (the shipped release)",
+    panel: ".whats-new-popup",
+    items: ".whats-new__card",
+    tabs: false,
+    open: (page) => openPopupPreview(page, "__whatsNew", ".whats-new-popup"),
+  },
+  {
+    id: "announcement",
+    label: "Announcement with a picture and a gift, 1 of 2",
+    panel: ".announcement-popup",
+    items: null,
+    tabs: false,
+    open: (page) => openPopupPreview(page, "__announcement", ".announcement-popup"),
+  },
+  {
+    id: "weekend-popup",
+    label: "Weekend event, day 2 of 3 to check in",
+    panel: ".weekend-popup",
+    items: null,
+    tabs: false,
+    inSight: ".weekend-checkin__days, .weekend-checkin__button, .weekend-popup__done",
+    open: (page) => openPopupPreview(page, "__weekendPopup", ".weekend-popup"),
+  },
+  {
+    id: "workers-busy",
+    label: "All workers busy, both answers",
+    panel: ".workers-busy",
+    items: null,
+    tabs: false,
+    inSight: ".workers-busy__crew, .workers-busy__buttons > .btn",
+    open: (page) => openPopupPreview(page, "__workersBusy", ".workers-busy"),
+  },
+  {
+    id: "starter-kits",
+    label: "Outpost Starter Kits, three kits",
+    panel: ".kit-picker",
+    items: ".starter-card",
+    tabs: false,
+    open: (page) => openPopupPreview(page, "__starterKits", ".kit-picker"),
   },
   {
     // The longest title on the narrowest pop-up (owner, 10 Dec 2026: "Why do

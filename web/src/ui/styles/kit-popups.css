@@ -274,9 +274,11 @@
   font: inherit;
 }
 
+/* Its height only: the coin's own shape gives the width (the picture's aspect ratio). */
 .win-mushroom .mushroom-reward__prize .res-icon {
-  width: 40px;
+  width: auto;
   height: 40px;
+  margin-right: 6px;
 }
 
 .win-mushroom .mushroom-reward__art {

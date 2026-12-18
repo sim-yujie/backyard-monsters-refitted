@@ -801,6 +801,32 @@ export const openLongTitle = async (page: Page): Promise<boolean> => {
 };
 
 /**
+ * A pop-up that opens on its own (window roll-out batch 8: Level up, What's
+ * new, an announcement, the weekend event, All workers busy, the Starter
+ * Kits), at its busiest, from the build's preview (`web/src/ui/popupPreviews.ts`,
+ * hooks in main.ts). Closed by `closeAll` the way it opened.
+ */
+export const openPopupPreview = async (page: Page, hook: string, panel: string): Promise<boolean> => {
+  const opened = await page.evaluate((name) => {
+    const open = (globalThis as Record<string, unknown>)[name];
+    if (typeof open !== "function") return false;
+    const shut = (open as () => unknown)();
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  }, hook);
+  if (!opened) return false;
+  await page.locator(`.overlay__layer ${panel}`).first().waitFor({ timeout: 10_000 });
+  await page
+    .waitForFunction(
+      (selector) => [...document.querySelectorAll(`.overlay__layer ${selector} img`)].every((image) => (image as HTMLImageElement).complete),
+      panel,
+      { timeout: 10_000 },
+    )
+    .catch(() => undefined);
+  return true;
+};
+
+/**
  * Frostmaw's frost raid alert (beta 10) as a mystery at its busiest, from the
  * build's preview (`__raidAlert(0, 0, "mystery")`): Threat 14, 4 sides,
  * Krampus's card and three monster cards as silhouettes, "+??? more". Closed
