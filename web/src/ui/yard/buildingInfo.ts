@@ -3,7 +3,6 @@ import {
   aerialSalvo,
   BOMBS,
   buildingClass,
-  capacity,
   TESLA_TYPE,
   TOWER_STATS,
   towerRange,
@@ -12,6 +11,7 @@ import {
   type CombatTargetKind,
   type TowerLevelStats,
 } from "@/game/combat/rules";
+import { capacityNow } from "@/game/inferno/compoundRoom";
 import { outpostRange } from "@/game/maproom/rules/range";
 import { allowedAt, buildableTypesFor } from "@/game/yard/buildCatalogue";
 import { isSurfaceInferno, SURFACE_INFERNO_TYPES } from "@/game/yard/surfaceInferno";
@@ -262,8 +262,9 @@ const towerRows = (
 const capacityRow = (building: YardBuilding, label: string, kind: YardKind): InfoRow | null => {
   const level = shownLevel(building);
   const nextLevel = nextLevelOf(building, kind);
-  const now = capacity(building.type, level, kind);
-  const next = nextLevel !== null ? capacity(building.type, nextLevel, kind) : 0;
+  // The Compound's room as the server's `INFERNO_NEXT` has it (`capacityNow`).
+  const now = capacityNow(building.type, level, kind);
+  const next = nextLevel !== null ? capacityNow(building.type, nextLevel, kind) : 0;
   if (!(now > 0)) return null;
   return row(
     label,

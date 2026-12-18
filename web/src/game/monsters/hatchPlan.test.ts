@@ -422,9 +422,8 @@ describe("Fill", () => {
       saveOf({ monsters: monsters({ housed: { C1: 108 } }) }, [building(10, 13, 3)]),
       T0,
     );
-    expect(housingWarning(full, "C1", 1)).toBe(
-      "Housing full: they wait for room",
-    );
+    // Full: the housing bar says "Housing full"; no second line under Add.
+    expect(housingWarning(full, "C1", 1)).toBeNull();
     // patch 7.6.1 (astra): both amounts use commas, including the waiting remainder.
     expect(housingWarning({ ...yard, capacity: 30_000 }, "C1", 5_000)).toBe(
       "2,900 fit in housing; 2,100 wait for room",

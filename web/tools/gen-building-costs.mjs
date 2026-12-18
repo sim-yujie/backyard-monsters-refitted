@@ -1081,6 +1081,22 @@ ${traitRows(infernos)}
 ];
 
 /**
+ * The highest level each capped type reaches while the server's
+ * \`INFERNO_NEXT\` switch is off (owner, 18 Dec 2026, desk inferno-hide1:
+ * beta 12 ships the bigger yard hidden): the Under Hall at 6 and the Block at
+ * 3, as in beta 11 (\`tools/lib/infernoYard.mjs\`).
+ */
+export const INFERNO_TOPS_BEFORE_NEXT: Readonly<Record<number, number>> = { ${Object.entries(INFERNO_YARD.TOPS_BEFORE_NEXT)
+  .map(([type, top]) => `${type}: ${top}`)
+  .join(", ")} };
+
+/**
+ * The Compound's room by level while \`INFERNO_NEXT\` is off: Flash's, level 6
+ * at 1,820 (owner, 18 Dec 2026: kept until the bigger yard opens).
+ */
+export const COMPOUND_CAPACITY_BEFORE_NEXT: readonly number[] = [${INFERNO_YARD.COMPOUND_FLASH_CAPACITY.join(", ")}];
+
+/**
  * The types the Inferno build menu may offer: filed under one of the four menu
  * tabs (\`client/scripts/BUILDINGSPOPUP.as:28-35\`), not \`block\`ed (\`:132\`), and
  * allowed at least one at some Under Hall level. Everything else in
@@ -1254,12 +1270,33 @@ export const INFERNO_TRAITS: Record<number, OutpostTraits> = Object.fromEntries(
 );
 
 /**
+ * {@link INFERNO_COSTS} cut at {@link INFERNO_TOPS_BEFORE_NEXT}: the Inferno's
+ * table while the server's \`INFERNO_NEXT\` switch is off (beta 12 ships the
+ * bigger yard hidden, owner 18 Dec 2026). No Under Hall 7 and no Block 4, so
+ * every path that prices a step (upgrade, Shiny, walls, planner, catch-up)
+ * refuses them.
+ */
+export const INFERNO_COSTS_BEFORE_NEXT: Record<number, BuildingCost> = Object.fromEntries(
+  Object.entries(INFERNO_COSTS).map(([type, row]) => {
+    const top = INFERNO_TOPS_BEFORE_NEXT[Number(type)];
+    return [type, top === undefined ? row : { ...row, costs: row.costs.slice(0, top) }];
+  })
+);
+
+/**
  * The cost table a yard of \`kind\` builds from: the main yard's, the outpost's or
  * the Inferno's, each of which replaces the main one wholesale
- * (\`client/scripts/GLOBAL.as:716-723\`).
+ * (\`client/scripts/GLOBAL.as:716-723\`). The Inferno's is cut while
+ * \`INFERNO_NEXT\` is off ({@link INFERNO_COSTS_BEFORE_NEXT}).
  */
 export const propsFor = (kind: YardKind): Record<number, BuildingCost> =>
-  kind === "outpost" ? OUTPOST_COSTS : kind === "inferno" ? INFERNO_COSTS : COSTS;
+  kind === "outpost"
+    ? OUTPOST_COSTS
+    : kind === "inferno"
+      ? infernoConfig.next
+        ? INFERNO_COSTS
+        : INFERNO_COSTS_BEFORE_NEXT
+      : COSTS;
 
 /** The costs for a building type, or undefined for a type this table has no row for. */
 export const costOf = (type: number, kind: YardKind = "main"): BuildingCost | undefined =>
@@ -1313,7 +1350,10 @@ export const fortifyStepsOf = (type: number, kind: YardKind): readonly CostStep[
   kind === "outpost"
     ? (OUTPOST_TRAITS[type]?.fortify ?? [])
     : kind === "inferno"
-      ? (INFERNO_TRAITS[type]?.fortify ?? [])
+      ? // Brimstone runes (beta 12) only while \`INFERNO_NEXT\` is on.
+        infernoConfig.next
+        ? (INFERNO_TRAITS[type]?.fortify ?? [])
+        : []
       : (MAIN_FORTIFY_ROWS.find(([one]) => one === type)?.[1] ?? []);
 
 /**
@@ -1339,7 +1379,9 @@ export const TRAP_TYPES: readonly number[] = [24, 117];
 const body = `${header}${rows}\n];\n${OUTPOST_SECTION}${INFERNO_SECTION}`;
 
 writeFileSync(WEB_OUT, body, "utf8");
-writeFileSync(SERVER_OUT, `${body}${SERVER_FOOTER}`, "utf8");
+// The server's lookups read the Inferno switch (\`INFERNO_NEXT\`); the client's read \`flags.infernoNext\`.
+const SERVER_IMPORTS = `import { infernoConfig } from "../config/InfernoConfig.js";\n\n`;
+writeFileSync(SERVER_OUT, `${SERVER_IMPORTS}${body}${SERVER_FOOTER}`, "utf8");
 
 const steps = entries.reduce((total, one) => total + one.steps.length, 0);
 const statted = entries.filter((one) => one.stats).map((one) => one.id);
