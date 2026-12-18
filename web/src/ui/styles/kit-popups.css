@@ -1067,3 +1067,104 @@
     margin-top: 2px;
   }
 }
+
+/* ── Desk win-b8-1 (owner, 18 Dec 2026) ────────────────────────────────── */
+
+/* "Why is shop in a visible shaded pill": Repair Now's hint is plain words
+   like "Free · 1 hr", no dark pill (damageWindow.css gave it one). */
+:root[data-skin] .win-repair .damage-window__now .damage-window__hint {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+/* "Plain to gold": both cannons inside the slot's rim. The tile keeps clear
+   of the 16 px rim, and the two pictures shrink to share its width. */
+:root[data-skin] .win-prize .clear-pick__tile {
+  padding-inline: 14px;
+}
+
+.win-prize .clear-pick__tile .clear-pick__jump {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.win-prize .clear-pick__tile .clear-pick__jump > img {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.win-prize .clear-pick__tile .clear-pick__jump > .clear-pick__art--from {
+  max-width: 34%;
+}
+
+.win-prize .clear-pick__tile .clear-pick__arrow {
+  flex: none;
+}
+
+/* What is in a kit: the buildings' pictures in one dark well, how many on
+   each picture's corner, the level under it (no words, no building count). */
+.win-starter .starter-card__contents {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  align-content: start;
+  gap: 1px 2px;
+  padding: 6px;
+  border: 0 solid transparent;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 10px stretch;
+  columns: auto;
+}
+
+.win-starter .starter-card__contents > li.starter-card__item {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  padding: 0;
+  break-inside: auto;
+}
+
+/* The build pictures have room round the building: drawn a size up, clipped to their cell. */
+.win-starter .starter-card__item-art {
+  display: block;
+  width: 40px;
+  height: 34px;
+  object-fit: cover;
+  object-position: center 60%;
+  filter: drop-shadow(0 2px 1px rgb(0 0 0 / 60%));
+}
+
+.win-starter .starter-card__item-count {
+  position: absolute;
+  top: 0;
+  right: 1px;
+  color: #ffd25a;
+  font-family: var(--font-display);
+  font-size: 13px;
+  line-height: 1;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-starter .starter-card__item-level {
+  margin-top: -2px;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: 11px;
+  line-height: 1.1;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+  white-space: nowrap;
+}
+
+/* A phone: a little less side room, so "Cannon 1" keeps one line. */
+@media (max-width: 620px) {
+  :root[data-skin] .win-prize .clear-pick__tile {
+    padding-inline: 9px;
+  }
+
+  .win-prize .clear-pick__label {
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+}

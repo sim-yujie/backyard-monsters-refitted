@@ -19,6 +19,7 @@ import {
 } from "@/game/yard/starterKits";
 import { currentAllianceBonuses } from "@/game/alliance/allianceBonuses";
 import { showKitPicture } from "@/game/yard/kitPictures";
+import { buildPicture } from "@/game/yard/buildButtonArt";
 import { gameIcon } from "@/ui/gameIcon";
 import { infoKey } from "@/ui/infoKey";
 import { formatAmount, formatCompact } from "@/ui/format";
@@ -128,7 +129,16 @@ export const kitBoughtText = (
     ? null
     : `${kit.name} placed: ${report.placed} buildings are building up, without your worker.`;
 
-export const contentLines = (kit: Pick<StarterKitSummary, "contents">): string[] => {
+/** One kind of building in a kit: its type, how many, the level ("L5", "L2-3"), and the line in words. */
+export interface KitContentItem {
+  readonly type: number;
+  readonly count: number;
+  readonly level: string;
+  /** "3× Sniper Tower L5". */
+  readonly line: string;
+}
+
+export const contentItems = (kit: Pick<StarterKitSummary, "contents">): KitContentItem[] => {
   const byType = new Map<number, { count: number; levels: number[] }>();
   for (const [type, level, count] of kit.contents) {
     const entry = byType.get(type) ?? { count: 0, levels: [] };
@@ -140,9 +150,11 @@ export const contentLines = (kit: Pick<StarterKitSummary, "contents">): string[]
     const low = Math.min(...levels);
     const high = Math.max(...levels);
     const level = low === high ? `L${low}` : `L${low}-${high}`;
-    return `${count}× ${typeName(type)} ${level}`;
+    return { type, count, level, line: `${count}× ${typeName(type)} ${level}` };
   });
 };
+
+export const contentLines = (kit: Pick<StarterKitSummary, "contents">): string[] => contentItems(kit).map((item) => item.line);
 
 /** "1,000,000 Twigs and 500,000 Putty": what a short pool misses, in words. */
 export const shortfallText = (shortfall: KitOffer["shortfall"]): string => {
@@ -441,15 +453,33 @@ export class StarterKitPicker {
     name.className = "starter-card__name";
     name.textContent = kit.name;
 
-    const count = document.createElement("p");
-    count.className = "starter-card__count";
-    count.textContent = `${kit.buildingCount} buildings`;
-
+    // What is in the kit as pictures (owner, desk win-b8-1, 18 Dec 2026:
+    // "too wordy ... replaced with icons? Players also dont care about
+    // building count, only whats in it"): each building's picture with how
+    // many and the level; its line in words for a hover and a screen reader.
     const list = document.createElement("ul");
     list.className = "starter-card__contents";
-    for (const line of contentLines(kit)) {
+    list.setAttribute("aria-label", `In the ${kit.name}`);
+    for (const content of contentItems(kit)) {
       const item = document.createElement("li");
-      item.textContent = line;
+      item.className = "starter-card__item";
+      item.title = content.line;
+      item.setAttribute("aria-label", content.line);
+      const art = document.createElement("img");
+      art.className = "starter-card__item-art";
+      art.src = buildPicture(content.type, "outpost").url;
+      art.alt = "";
+      art.decoding = "async";
+      art.loading = "lazy";
+      const many = document.createElement("span");
+      many.className = "starter-card__item-count";
+      many.setAttribute("aria-hidden", "true");
+      many.textContent = `×${formatAmount(content.count)}`;
+      const level = document.createElement("span");
+      level.className = "starter-card__item-level";
+      level.setAttribute("aria-hidden", "true");
+      level.textContent = content.level;
+      item.append(art, many, level);
       list.append(item);
     }
 
@@ -529,7 +559,7 @@ export class StarterKitPicker {
       buttons.append(useResources, useShiny);
     }
 
-    card.append(picture, name, count, list, price, buttons);
+    card.append(picture, name, list, price, buttons);
     return card;
   }
 
@@ -576,10 +606,10 @@ export class StarterKitPicker {
     let topUp: number | undefined;
     if (free) {
       line(`Free: ${FREE_KIT_LABEL}.`, "kit-picker__free");
-      line(`The ${kit.buildingCount} buildings build up over time, without your worker.`);
+      line("The buildings build up over time, without your worker.");
       label = "Build it free";
     } else if (pay === "shiny") {
-      line(`${formatAmount(kit.shiny)} Shiny. All ${kit.buildingCount} buildings are finished at once.`);
+      line(`${formatAmount(kit.shiny)} Shiny. Every building is finished at once.`);
       label = `Use ${formatAmount(kit.shiny)} Shiny`;
       if (!offer.shinyAffordable) {
         blocked = `You need ${formatAmount(kit.shiny - this.binding.store.credits)} more Shiny.`;
@@ -607,7 +637,7 @@ export class StarterKitPicker {
       amounts?.lastElementChild?.append(".");
       cost.append("Costs ", amounts ?? "");
       line(cost);
-      line(`The ${kit.buildingCount} buildings build up over time, without your worker.`);
+      line("The buildings build up over time, without your worker.");
       label = "Build the kit";
     }
     if (blocked) line(blocked, "kit-picker__blocked");

@@ -106,7 +106,11 @@ describe("StarterKitPicker", () => {
       "/assets/ui/kits/kit-mega-modern.webp?v=1",
       "/assets/ui/kits/kit-ultra-modern.webp?v=1",
     ]);
-    expect(card(1).textContent).toContain("3× Sniper Tower L5");
+    // What is in it as pictures with counts, no building count; each says its line.
+    const items = [...card(1).querySelectorAll<HTMLElement>(".starter-card__item")];
+    expect(items.map((one) => one.getAttribute("aria-label"))).toContain("3× Sniper Tower L5");
+    expect(items[0]!.querySelector(".starter-card__item-count")!.textContent).toMatch(/^×\d+$/);
+    expect(card(1).querySelector(".starter-card__count")).toBeNull();
     expect(card(1).querySelector(".starter-card__shiny")!.getAttribute("aria-label")).toBe("Use 420 Shiny");
     expect(confirm().hidden).toBe(true);
   });
