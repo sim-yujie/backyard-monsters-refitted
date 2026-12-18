@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { infernoConfig } from "../../config/InfernoConfig.js";
 import { BaseType } from "../../enums/Base.js";
 import { getFlags } from "../../game-data/flags.js";
-import { fortifyStepsOf, INFERNO_COSTS, maxLevel, propsFor } from "../../game-data/buildingCosts.js";
+import {
+  fortifyStepsOf,
+  INFERNO_COSTS,
+  maxLevel,
+  propsFor,
+} from "../../game-data/buildingCosts.js";
 import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import type { BuildingDataMap } from "../../types/BuildingData.js";
 import { deriveHousingCapacity } from "../monsters/transferRules.js";
@@ -29,7 +34,12 @@ const BLOCK = 17;
 const COMPOUND = 128;
 const SHARPSHOOTER = 21;
 
-const RICH = { r1: 100_000_000, r2: 100_000_000, r3: 100_000_000, r4: 100_000_000 };
+const RICH = {
+  r1: 100_000_000,
+  r2: 100_000_000,
+  r3: 100_000_000,
+  r4: 100_000_000,
+};
 
 let before: string | undefined;
 beforeEach(() => {
@@ -41,10 +51,16 @@ afterEach(() => {
 });
 
 /** An Inferno yard with its Under Hall at `hall`, `extra` buildings beside it. */
-const inferno = (hall: number, extra: BuildingDataMap = {}): UpgradeActionSave & FortifySave =>
+const inferno = (
+  hall: number,
+  extra: BuildingDataMap = {},
+): UpgradeActionSave & FortifySave =>
   ({
     type: BaseType.INFERNO,
-    buildingdata: { "1": { id: 1, t: HALL, X: -65, Y: -65, l: hall } as never, ...extra },
+    buildingdata: {
+      "1": { id: 1, t: HALL, X: -65, Y: -65, l: hall } as never,
+      ...extra,
+    },
     buildinghealthdata: {},
     resources: { ...RICH },
     storedata: {},
@@ -92,10 +108,25 @@ describe("the switch", () => {
 
   test("a pit floor's attack is refused before anything is read", async () => {
     let read = false;
-    const em = new Proxy({}, { get: () => (read = true) && (() => Promise.resolve()) });
-    const caught = await startPitAttack(em as never, {} as never, "401", NOW).catch((err: unknown) => err);
+    const em = new Proxy(
+      {},
+      {
+        get: () => {
+          read = true;
+          return () => Promise.resolve();
+        },
+      },
+    );
+    const caught = await startPitAttack(
+      em as never,
+      {} as never,
+      "401",
+      NOW,
+    ).catch((err: unknown) => err);
     expect(caught).toBeInstanceOf(ClientSafeError);
-    expect(((caught as ClientSafeError).data as Record<string, unknown>).reason).toBe("infernoNextOff");
+    expect(
+      ((caught as ClientSafeError).data as Record<string, unknown>).reason,
+    ).toBe("infernoNextOff");
     expect(read).toBe(false);
   });
 });
@@ -104,9 +135,13 @@ describe("off: the yard stops at Under Hall 6 and Block 3", () => {
   test("the Inferno table tops out at Under Hall 6 and Block 3; on, at 10 and 5", () => {
     expect(maxLevel(HALL, "inferno")).toBe(6);
     expect(maxLevel(BLOCK, "inferno")).toBe(3);
-    expect(propsFor("inferno")[HALL]?.costs).toEqual(INFERNO_COSTS[HALL]!.costs.slice(0, 6));
+    expect(propsFor("inferno")[HALL]?.costs).toEqual(
+      INFERNO_COSTS[HALL]!.costs.slice(0, 6),
+    );
     // Nothing else is cut, and the surface keeps its own.
-    expect(maxLevel(COMPOUND, "inferno")).toBe(INFERNO_COSTS[COMPOUND]!.costs.length);
+    expect(maxLevel(COMPOUND, "inferno")).toBe(
+      INFERNO_COSTS[COMPOUND]!.costs.length,
+    );
     expect(maxLevel(HALL, "main")).toBe(10);
     process.env.INFERNO_NEXT = "on";
     expect(maxLevel(HALL, "inferno")).toBe(10);
@@ -114,30 +149,47 @@ describe("off: the yard stops at Under Hall 6 and Block 3", () => {
   });
 
   test("an Under Hall 6 upgrade to 7 is refused at its highest level; on, it starts", () => {
-    expect(refusedWith(() => planUpgradeAction(inferno(6), 1, NOW))).toBe("maxLevel");
+    expect(refusedWith(() => planUpgradeAction(inferno(6), 1, NOW))).toBe(
+      "maxLevel",
+    );
     process.env.INFERNO_NEXT = "on";
     expect(planUpgradeAction(inferno(6), 1, NOW).report.to).toBe(7);
   });
 
   test("Shiny cannot buy Under Hall 7 either", () => {
-    expect(refusedWith(() => planInstantUpgrade(inferno(6) as never, 1, NOW))).toBe("maxLevel");
+    expect(
+      refusedWith(() => planInstantUpgrade(inferno(6) as never, 1, NOW)),
+    ).toBe("maxLevel");
   });
 
   test("an Under Hall 7 yard (the switch turned off later) still cannot climb", () => {
-    expect(refusedWith(() => planUpgradeAction(inferno(7), 1, NOW))).toBe("maxLevel");
+    expect(refusedWith(() => planUpgradeAction(inferno(7), 1, NOW))).toBe(
+      "maxLevel",
+    );
   });
 
   test("a level 3 Block goes no further, alone or in the planner's batch, at any Under Hall", () => {
-    expect(refusedWith(() => planUpgradeAction(inferno(10, one(BLOCK, 3)), 100, NOW))).toBe("maxLevel");
-    expect(refusedWith(() => planWallUpgrade(inferno(10, one(BLOCK, 3)) as never, [100], 4))).not.toBeNull();
+    expect(
+      refusedWith(() =>
+        planUpgradeAction(inferno(10, one(BLOCK, 3)), 100, NOW),
+      ),
+    ).toBe("maxLevel");
+    expect(
+      refusedWith(() =>
+        planWallUpgrade(inferno(10, one(BLOCK, 3)) as never, [100], 4),
+      ),
+    ).not.toBeNull();
     // Levels 1-3 still climb.
-    expect(planUpgradeAction(inferno(2, one(BLOCK, 2)), 100, NOW).report.to).toBe(3);
+    expect(
+      planUpgradeAction(inferno(2, one(BLOCK, 2)), 100, NOW).report.to,
+    ).toBe(3);
   });
 });
 
 describe("off: no Brimstone runes", () => {
   test("the Inferno has no fortify ladder; the surface keeps Fortify", () => {
-    for (const type of [HALL, 6, SHARPSHOOTER, 129, 130, 132]) expect(fortifyStepsOf(type, "inferno")).toEqual([]);
+    for (const type of [HALL, 6, SHARPSHOOTER, 129, 130, 132])
+      expect(fortifyStepsOf(type, "inferno")).toEqual([]);
     expect(fortifyStepsOf(HALL, "main").length).toBeGreaterThan(0);
     process.env.INFERNO_NEXT = "on";
     expect(fortifyStepsOf(SHARPSHOOTER, "inferno").length).toBe(4);
@@ -145,9 +197,13 @@ describe("off: no Brimstone runes", () => {
 
   test("a rune on a Sharpshooter is refused, even at Under Hall 10", () => {
     const yard = inferno(10, one(SHARPSHOOTER, 7));
-    expect(refusedWith(() => planFortify(yard, 100, NOW))).toBe("notFortifiable");
+    expect(refusedWith(() => planFortify(yard, 100, NOW))).toBe(
+      "notFortifiable",
+    );
     process.env.INFERNO_NEXT = "on";
-    expect(planFortify(inferno(10, one(SHARPSHOOTER, 7)), 100, NOW).report.to).toBe(1);
+    expect(
+      planFortify(inferno(10, one(SHARPSHOOTER, 7)), 100, NOW).report.to,
+    ).toBe(1);
   });
 });
 
@@ -155,8 +211,16 @@ describe("off: the Compound keeps 1,820 at level 6 (owner: compound=keep)", () =
   test("a level 6 Compound houses 1,820, and 2,275 with Housing Expansion; on, 1,500", () => {
     const buildingData = one(COMPOUND, 6);
     expect(deriveHousingCapacity({ buildingData, inferno: true })).toBe(1820);
-    expect(deriveHousingCapacity({ buildingData, inferno: true, housingExpansionActive: true })).toBe(2275);
-    expect(deriveHousingCapacity({ buildingData: one(COMPOUND, 5), inferno: true })).toBe(1140);
+    expect(
+      deriveHousingCapacity({
+        buildingData,
+        inferno: true,
+        housingExpansionActive: true,
+      }),
+    ).toBe(2275);
+    expect(
+      deriveHousingCapacity({ buildingData: one(COMPOUND, 5), inferno: true }),
+    ).toBe(1140);
     process.env.INFERNO_NEXT = "on";
     expect(deriveHousingCapacity({ buildingData, inferno: true })).toBe(1500);
   });
@@ -171,7 +235,10 @@ describe("off: the Compound keeps 1,820 at level 6 (owner: compound=keep)", () =
     const save = {
       type: BaseType.INFERNO,
       savetime: NOW - 3600,
-      buildingdata: { "1": { id: 1, t: HALL, X: -65, Y: -65, l: 6 }, ...one(COMPOUND, 6) },
+      buildingdata: {
+        "1": { id: 1, t: HALL, X: -65, Y: -65, l: 6 },
+        ...one(COMPOUND, 6),
+      },
       buildinghealthdata: {},
       storedata: {} as Record<string, unknown>,
       monsters: { saved: NOW - 3600, housed: { IC1: 120 } },
