@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import {
   openAchievements,
   openSettings,
+  openTitlePicker,
   openBaiterPreview,
   openBrukwarBoard,
   openBrukwarIntro,
@@ -332,6 +333,16 @@ export const WINDOWS: readonly WindowCase[] = [
     tabs: true,
     list: ".account-settings__scroll",
     open: openSettings,
+  },
+  {
+    // Player titles (beta 12): the picker over Settings, as wide as it. A new
+    // account shows No title (always there), a few locked titles and More.
+    id: "title-picker",
+    label: "Titles",
+    panel: ".title-picker-popup",
+    items: ".title-picker__pick",
+    tabs: false,
+    open: openTitlePicker,
   },
   {
     id: "alliance",

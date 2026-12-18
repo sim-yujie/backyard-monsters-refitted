@@ -7,6 +7,8 @@ import { gameIcon } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
 import { btn, el, messageOf, NEW_PHOTO, OwnProfileControls, type ProfileApi } from "./OwnProfileControls";
 import { LOAD_FAILED, openProfile, pictureFrame } from "./ProfileDialog";
+import type { ShownTitle } from "@/api/titles";
+import { ownTitleRow, type TitlesApi } from "./titles";
 import "./profile.css";
 
 /**
@@ -27,6 +29,7 @@ import "./profile.css";
 
 export const OWN_PROFILE_TEXT = {
   photo: "Photo",
+  title: "Title",
   bio: "Bio",
   preview: "Preview",
   previewTitle: "See your profile as other players see it",
@@ -42,6 +45,8 @@ export interface OwnProfileSectionOptions {
   readonly api?: ProfileApi;
   /** Opens the preview; by default the profile window, `asOthers`. */
   readonly onPreview?: () => void;
+  /** The title picker's server calls; the real ones by default. */
+  readonly titlesApi?: TitlesApi;
 }
 
 export class OwnProfileSection {
@@ -53,6 +58,10 @@ export class OwnProfileSection {
   /** Where the photo and its buttons go, and the bio box. */
   private readonly photo: HTMLElement;
   private readonly bio: HTMLElement;
+  /** "Title" and the shown title's row (beta 12). */
+  private readonly title: HTMLElement;
+  /** The title picked here, over the profile's (a photo change redraws). */
+  private picked: { title: ShownTitle | null } | null = null;
   private profile: Profile | null = null;
   /** The crop step's window while it is open. */
   private crop: Popup | null = null;
@@ -80,7 +89,9 @@ export class OwnProfileSection {
     this.photo.append(el("p", "profile__status", "Loading…"));
     this.bio = el("div", "own-profile__bio");
     this.bio.hidden = true;
-    this.element.append(head, this.photo);
+    this.title = el("div", "own-profile__title");
+    this.title.hidden = true;
+    this.element.append(head, this.photo, this.title);
     const picker = options.avatarPicker;
     if (picker) this.element.append(picker.element);
     this.element.append(this.bio);
@@ -115,6 +126,18 @@ export class OwnProfileSection {
     }
     this.bio.replaceChildren(label, bio);
     this.bio.hidden = false;
+    this.title.replaceChildren(
+      el("h3", "account-settings__heading", OWN_PROFILE_TEXT.title),
+      ownTitleRow({
+        title: this.picked ? this.picked.title : (profile.title ?? null),
+        container: this.options.container,
+        ...(this.options.titlesApi && { api: this.options.titlesApi }),
+        onChanged: (title) => {
+          this.picked = { title };
+        },
+      }),
+    );
+    this.title.hidden = false;
   }
 
   /** Lets go of the picker, for a Settings window closing. */
