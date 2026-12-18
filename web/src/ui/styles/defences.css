@@ -310,8 +310,13 @@
   text-shadow: var(--kit-stroke-text);
 }
 
+/* The loot's chips flow in the same row as the damage (each chip says "lost" to a screen reader). */
 .kit .defences-row__loot {
-  gap: 2px var(--space-3);
+  display: contents;
+  font-weight: 700;
+}
+
+.kit .defences-row__loot > .res-amount {
   font-weight: 700;
 }
 
