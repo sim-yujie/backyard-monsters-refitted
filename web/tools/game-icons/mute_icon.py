@@ -1,7 +1,7 @@
 """Make the chat strip's Mute icon from the painted chat bubble (owner, 18 Dec 2026).
 
 usage: python -I mute_icon.py [variant] [out folder]
-  variant: slash (default; the built one), ring, badge
+  variant: ring (default; the built one, the owner's pick), slash, badge
   out folder: default web/public/ui/icons; writes mute-<side>.webp
 
 The blue Protection shield stood in for Mute until now; the owner: "That icon
@@ -10,9 +10,9 @@ painted by Codex 16 Dec 2026; its large cut is chat-large.png beside this
 script) with a red sign over it in the same hand: a thick very dark outline,
 a glossy highlight from the upper left, a deeper red to the lower right.
 
-- slash: one fat red bar across the bubble, corner to corner (built: it reads
-  as "no chat" at 16 px, and the bubble stays whole enough to know).
-- ring: a red "no" ring and bar over the whole bubble (hides most of it).
+- ring: a red "no" ring and bar over the whole bubble (built: the owner's
+  pick of the three, desk mute-confirm-2, 18 Dec 2026).
+- slash: one fat red bar across the bubble, corner to corner.
 - badge: the bubble a touch smaller, up-left, and a red disc with a white
   cross on its lower-right corner, as addfriend wears its green plus.
 """
@@ -24,7 +24,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 ICONS = ROOT / "web" / "public" / "ui" / "icons"
-VARIANT = sys.argv[1] if len(sys.argv) > 1 else "slash"
+VARIANT = sys.argv[1] if len(sys.argv) > 1 else "ring"
 OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else ICONS
 SIDES = [16, 24, 32, 48, 64]
 S = 512  # working size
