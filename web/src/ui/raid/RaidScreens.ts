@@ -356,13 +356,13 @@ export class RaidAlert {
     if (raid.champion) {
       list.classList.add("raid-alert__monsters--champion");
       const { t, l } = raid.champion;
-      const item = element("li", "raid-alert__monster kit-card kit-card--on raid-alert__champion");
+      const item = element("li", "raid-alert__monster kit-mcard kit-mcard--on raid-alert__champion");
       item.append(
         element("span", "raid-alert__tag kit-badge", "Champion"),
         mystery ? silhouette(championSilhouetteArt(t, l), "raid-alert__portrait raid-alert__art") : championArt(t, l),
-        element("span", "raid-alert__name kit-card__name", mystery ? MYSTERY : championName(t)),
+        element("span", "raid-alert__name kit-mcard__name", mystery ? MYSTERY : championName(t)),
         // The level shows even in the mystery (owner, 30 Nov 2026): only who it is stays hidden.
-        element("span", "raid-alert__count kit-card__count raid-alert__level", `Lv ${l}`),
+        element("span", "raid-alert__count kit-mcard__count raid-alert__level", `Lv ${l}`),
       );
       item.title = mystery
         ? `A level ${l} champion leads the raid.`
@@ -371,12 +371,12 @@ export class RaidAlert {
     }
     const shown = alertMonsters(raid.monsters);
     for (const monster of shown) {
-      const item = element("li", "raid-alert__monster kit-card");
+      const item = element("li", "raid-alert__monster kit-mcard");
       if (mystery) {
         item.append(
           silhouette(silhouetteArt(monster.id), "raid-alert__portrait"),
-          element("span", "raid-alert__name kit-card__name", MYSTERY),
-          element("span", "raid-alert__count kit-card__count", `×${MYSTERY}`),
+          element("span", "raid-alert__name kit-mcard__name", MYSTERY),
+          element("span", "raid-alert__count kit-mcard__count", `×${MYSTERY}`),
         );
         list.append(item);
         continue;
@@ -395,8 +395,8 @@ export class RaidAlert {
       }
       item.append(
         picture,
-        element("span", "raid-alert__name kit-card__name", monster.name),
-        element("span", "raid-alert__count kit-card__count", `×${monster.count}`),
+        element("span", "raid-alert__name kit-mcard__name", monster.name),
+        element("span", "raid-alert__count kit-mcard__count", `×${monster.count}`),
       );
       list.append(item);
     }

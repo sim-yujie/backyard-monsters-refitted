@@ -17,7 +17,7 @@
  * - a greyed answer on the dark key plate, drained of colour (as batch 1's
  *   greyed main button), so it reads as off at a glance;
  * - the kit's parts as classes (`kit-plate`, `kit-pill`, `kit-slot`,
- *   `kit-card`, `kit-sign`) strong enough to beat each window's own
+ *   `kit-mcard` (a monster card; `kit-card` is the starter kits' own), `kit-sign`) strong enough to beat each window's own
  *   slate fills and rims, so the TS can simply tag an element.
  * Words that lie straight on the patchwork wear the kit's black stroke.
  */
@@ -87,7 +87,7 @@
   border-image-source: var(--kit-slot-on);
 }
 
-:root[data-skin] .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-card {
+:root[data-skin] .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-mcard {
   border-style: solid;
   border-color: transparent;
   border-radius: 0;
@@ -96,12 +96,12 @@
   box-shadow: none;
 }
 
-:root[data-skin] .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-card--on {
+:root[data-skin] .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-mcard--on {
   border-image-source: var(--kit-card-on);
 }
 
 /* The names on a card's wooden board. */
-.kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-card :is(.kit-card__name, .kit-card__count) {
+.kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-mcard :is(.kit-mcard__name, .kit-mcard__count) {
   color: var(--kit-ink);
   text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
 }
@@ -779,7 +779,12 @@
 
 .kit.siege-screen .siege__list {
   display: grid;
+  align-content: start;
   gap: 6px;
+  padding: 6px;
+  border: 0;
+  border-radius: 0;
+  background: none;
 }
 
 .kit.siege-screen .siege-row:hover {
@@ -790,10 +795,14 @@
 /* The chosen weapon: its plate ringed in the kit's orange. */
 .kit.siege-screen .siege-row[aria-pressed="true"] {
   background: none;
-  box-shadow: 0 0 0 3px rgb(255 168 60 / 90%), 0 0 12px rgb(255 168 60 / 45%);
+  box-shadow: none;
+  outline: 3px solid rgb(255 168 60 / 95%);
+  outline-offset: -1px;
+  filter: drop-shadow(0 0 6px rgb(255 168 60 / 50%));
 }
 
 .kit.siege-screen .siege__detail {
+  padding: 14px 16px;
   border-style: solid;
   border-color: transparent;
   border-radius: 0;
@@ -814,4 +823,14 @@
   border: 0 solid transparent;
   border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
   color: var(--kit-ink);
+}
+
+/* One answer alone stands in the middle of its board. */
+.kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-foot:has(> :only-child) {
+  justify-content: center;
+}
+
+.kit.wave-sheet .wave-result__fact,
+.kit.wave-sheet .wave-result__lead {
+  text-align: center;
 }
