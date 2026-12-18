@@ -464,14 +464,14 @@
 :root {
   --kit-bg-a: url("/ui/kit/scrap/window-bg.webp");
   --kit-bg-a-tall: url("/ui/kit/scrap/window-bg-tall.webp");
-  --kit-bg-b: url("/ui/kit/scrap/window-bg.webp"); /* PLACEHOLDER until painted: window-bg-b.webp */
-  --kit-bg-b-tall: url("/ui/kit/scrap/window-bg-tall.webp");
-  --kit-bg-c: url("/ui/kit/scrap/window-bg.webp"); /* PLACEHOLDER until painted: window-bg-c.webp */
-  --kit-bg-c-tall: url("/ui/kit/scrap/window-bg-tall.webp");
-  --kit-bg-d: url("/ui/kit/scrap/window-bg.webp"); /* PLACEHOLDER until painted: window-bg-d.webp */
-  --kit-bg-d-tall: url("/ui/kit/scrap/window-bg-tall.webp");
-  --kit-bg-e: url("/ui/kit/scrap/window-bg.webp"); /* PLACEHOLDER until painted: window-bg-e.webp */
-  --kit-bg-e-tall: url("/ui/kit/scrap/window-bg-tall.webp");
+  --kit-bg-b: url("/ui/kit/scrap/window-bg-b.webp");
+  --kit-bg-b-tall: url("/ui/kit/scrap/window-bg-b-tall.webp");
+  --kit-bg-c: url("/ui/kit/scrap/window-bg-c.webp");
+  --kit-bg-c-tall: url("/ui/kit/scrap/window-bg-c-tall.webp");
+  --kit-bg-d: url("/ui/kit/scrap/window-bg-d.webp");
+  --kit-bg-d-tall: url("/ui/kit/scrap/window-bg-d-tall.webp");
+  --kit-bg-e: url("/ui/kit/scrap/window-bg-e.webp");
+  --kit-bg-e-tall: url("/ui/kit/scrap/window-bg-e-tall.webp");
 }
 
 /* Which window wears which background: THE one table. A window is named by
