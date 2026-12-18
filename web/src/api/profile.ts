@@ -1,4 +1,5 @@
 import { apiUrl, get, post, postJson } from "./http";
+import type { ShownTitle } from "./titles";
 import type { ApiEnvelope } from "./types";
 
 /**
@@ -63,6 +64,8 @@ export interface Profile {
   readonly reported: boolean;
   /** Only on the player's own profile. */
   readonly photoState: OwnPhotoState | null;
+  /** The title they show under their name (beta 12); null or absent for none. */
+  readonly title?: ShownTitle | null;
 }
 
 /** Bio limits, the server's (`services/profile/profileRules.ts`). */

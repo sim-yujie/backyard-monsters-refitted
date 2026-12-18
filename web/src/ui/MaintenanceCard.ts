@@ -40,7 +40,7 @@ export class MaintenanceCard {
     private readonly options: MaintenanceCardOptions,
   ) {
     this.element = document.createElement("section");
-    this.element.className = "maint-card";
+    this.element.className = "maint-card kit";
     this.element.setAttribute("aria-labelledby", "maint-card-title");
 
     const head = document.createElement("div");

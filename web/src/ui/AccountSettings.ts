@@ -50,6 +50,8 @@ import { setCountry, type CountrySettings } from "@/api/country";
 import { countryLabelNodes } from "@/ui/countryFlag";
 import { worldChat } from "@/game/chat/chatSession";
 import { CountryPicker } from "@/ui/CountryPicker";
+import { infoKey } from "@/ui/infoKey";
+import { whyWrap } from "@/ui/yard/whyBubble";
 import "@/ui/styles/country.css";
 import { ApiError, NetworkError } from "@/api/http";
 import { usernameProblem } from "@/game/account/rules/accountRules";
@@ -365,13 +367,70 @@ const restorePlace = (popup: Popup, tabs: SettingsTabs, place: SettingsPlace): v
   });
 };
 
+/**
+ * `element` with a "?" key beside it, in one row; once only.
+ */
+const keyBeside = (element: HTMLElement, hint: HTMLElement, label: string): void => {
+  if (element.parentElement?.classList.contains("account-settings__heading-row")) return;
+  const row = document.createElement("div");
+  row.className = "account-settings__heading-row";
+  element.replaceWith(row);
+  row.append(element, infoKey(() => hint.textContent ?? "", label));
+};
+
+/**
+ * Each setting's line of small print goes behind a "?" key on its row (owner,
+ * 18 Dec 2026: "too wordy", "replace text with graphic where possible"): the
+ * window shows the switches and lists, a tap on "?" says what one does. The
+ * line stays in the page as the control's description for a screen reader
+ * (kit-dialogs.css hides it from sight), and shows again whenever it changes
+ * after the window opened: "Applying…", a failed save, a new name, which the
+ * player must see. A line with no row of its own (the Loading line, an empty
+ * list) stays as it is.
+ */
+export const tuckHints = (root: HTMLElement): void => {
+  for (const hint of root.querySelectorAll<HTMLElement>(".field__hint")) {
+    if (hint.classList.contains("account-settings__hint--tucked") || hint.closest(".notif-settings")) continue;
+    const before = hint.previousElementSibling;
+    const section = hint.closest(".account-settings__section");
+    const field = hint.parentElement?.classList.contains("field") ? hint.parentElement : null;
+    if (before instanceof HTMLElement && before.classList.contains("account-settings__toggle")) {
+      const words = before.querySelector(":scope > span")?.textContent ?? "this setting";
+      before.append(infoKey(() => hint.textContent ?? "", words, before.tagName === "LABEL"));
+    } else if (before instanceof HTMLElement && before.classList.contains("ground-picker__row")) {
+      const label = hint.parentElement?.querySelector<HTMLElement>(".ground-picker__label");
+      if (!label) continue;
+      keyBeside(label, hint, label.textContent ?? "");
+    } else if (field) {
+      const label = field.querySelector<HTMLElement>(".field__label");
+      if (!label) continue;
+      keyBeside(label, hint, label.textContent ?? "");
+    } else {
+      const heading = section?.querySelector<HTMLElement>(":scope > .account-settings__heading, :scope > .account-settings__heading-row > .account-settings__heading");
+      if (!heading || !(before instanceof HTMLElement) || before.classList.contains("country-picker")) continue;
+      keyBeside(heading, hint, heading.textContent ?? "");
+    }
+    hint.classList.add("account-settings__hint--tucked");
+    const first = hint.textContent;
+    if (typeof MutationObserver === "function") {
+      new MutationObserver(() => hint.classList.toggle("account-settings__hint--news", hint.textContent !== first)).observe(hint, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    }
+  }
+};
+
 /** Opens the dialog; returns it so a caller can close it. */
 export const openAccountSettings = (options: AccountSettingsOptions): Popup => {
   let ownProfile: OwnProfileSection | null = null;
   let closed = (): void => undefined;
   const popup = new Popup({
     title: SETTINGS_TEXT.title,
-    className: "account-settings-popup",
+    // `kit win-settings`: the junkyard kit (kit.css, kit-dialogs.css; window
+    // roll-out batch 6, owner 18 Dec 2026), its root class for a background variant.
+    className: "account-settings-popup kit win-settings",
     onClose: () => {
       closed();
       ownProfile?.destroy();
@@ -398,6 +457,7 @@ export const openAccountSettings = (options: AccountSettingsOptions): Popup => {
   } else if (options.avatarPicker) panes.account.append(options.avatarPicker.element);
   panes.account.append(status);
   panes.look.append(lookSection(), ...(livingYardOn() && !classicLook() ? [yardSection()] : []), effectsSection());
+  tuckHints(panes.look);
   popup.setContent(body).mount(options.container);
   // A Style, Music or Monster detail reload while this is open brings it back here (owner, 11 Dec 2026).
   closed = settingsOpenAt(() => placeOf(popup, tabs));
@@ -412,6 +472,8 @@ export const openAccountSettings = (options: AccountSettingsOptions): Popup => {
       // Country last: its long list would push the switches out of sight.
       panes.social.append(chatSection(), privacySection(account.privacy), countrySection(account.country));
       panes.notifications.append(notificationSettingsSection(account.notificationsOff));
+      tuckHints(panes.account);
+      tuckHints(panes.social);
     },
     () => {
       status.textContent = SETTINGS_TEXT.loadFailed;
@@ -466,13 +528,15 @@ const usernameSection = (account: AccountInfo, options: AccountSettingsOptions):
   const lock = (until: string, prefix = ""): void => {
     input.disabled = true;
     button.disabled = true;
+    // Greyed, and a tap says until when (whyBubble.ts; rule 7, window-layout.md).
+    button.title = cooldownText(until);
     setHint(`${prefix}${cooldownText(until)}`, prefix ? "ok" : null);
   };
 
   if (!account.canChangeUsername && account.nextChangeAt) lock(account.nextChangeAt);
   else setHint(SETTINGS_TEXT.usernameHint, null);
 
-  section.append(wrapper, button);
+  section.append(wrapper, whyWrap(button, "account-settings__change"));
   section.addEventListener("submit", (event) => {
     event.preventDefault();
     const name = input.value.trim();
@@ -1009,6 +1073,7 @@ const lookSection = (): HTMLElement => {
     hint.textContent = saved ? reloadWords(look.id) : SETTINGS_TEXT.lookFailed;
     hint.classList.toggle("field__hint--error", !saved);
     const next = groundPicker(look.value === "classic");
+    tuckHints(next);
     ground.replaceWith(next);
     ground = next;
   });

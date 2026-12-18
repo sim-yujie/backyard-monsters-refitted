@@ -117,7 +117,7 @@ export class StarEditor {
     this.api = options.api ?? starFiguresApi;
     this.popup = new Popup({
       title: "Star editor",
-      className: "star-editor",
+      className: "star-editor kit win-alliance",
       onClose: () => options.onClose?.(this.savedAny),
     });
     this.status.setAttribute("role", "status");
