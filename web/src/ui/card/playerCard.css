@@ -28,7 +28,7 @@
   min-width: 0;
   height: 156px;
   margin: 0;
-  padding: 0 40px 0 14px;
+  padding: 0 14px;
   overflow: hidden;
   border: 0;
   border-radius: 12px;
@@ -239,6 +239,11 @@
   cursor: pointer;
 }
 
+/* Room for the own card's key (top right) or the arrow. */
+.pcard--button {
+  padding-right: 44px;
+}
+
 .pcard--button:focus-visible {
   outline: 3px solid #ffd36b;
   outline-offset: 2px;
@@ -355,8 +360,10 @@
 
   .pcard .pcard__name,
   .pcard--large .pcard__name {
+    gap: 6px;
     font-size: 22px;
   }
+
 
   .pcard .pcard-title,
   .pcard--large .pcard-title {
