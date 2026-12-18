@@ -3541,3 +3541,21 @@
 .kit .planner-inventory__summary {
   gap: 4px 14px;
 }
+
+/* Greyed the kit's way (kit.css, batch 1B "grey=yes"): a level or tool the
+   wall window cannot use, and a greyed Delete or second button, are the
+   dark key plate drained of colour, never a near twin of a lit one. A tap
+   on the wrapper still says why (whyBubble.ts). */
+:root[data-skin] .panel.kit.planner-walls :is(.planner-walls__level, .planner-walls__tool):disabled,
+:root[data-skin] .panel.kit :is(.planner-layouts__delete, .planner-misfits__show, .planner-rearm__show, .planner-inspector__show):disabled,
+:root[data-skin] .panel.kit :is(.planner-apply__actions, .planner-walls__actions, .planner-rearm__actions, .planner-compare__actions, .planner-snapshot__actions) > .btn--ghost:disabled {
+  border-width: 0;
+  border-color: transparent;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: #a39b90;
+  text-shadow: 0 1px 0 #000, 0 0 2px rgb(0 0 0 / 80%);
+  filter: grayscale(1) brightness(0.8);
+  opacity: 1;
+}
