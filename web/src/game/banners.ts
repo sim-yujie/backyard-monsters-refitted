@@ -25,7 +25,7 @@ export interface BannerArt {
 export const DEFAULT_BANNER = "backyard";
 
 export const BANNER_ART: readonly BannerArt[] = [
-  { id: "backyard", name: "The Backyard", how: "Every player's first banner", focus: "70% 45%" },
+  { id: "backyard", name: "The Backyard", how: "Every player's first banner", focus: "75% 60%" },
 ];
 
 /** A banner's art; an unknown id (a newer server's) wears the default's. */
