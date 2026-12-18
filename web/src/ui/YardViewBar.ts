@@ -12,8 +12,8 @@ import { artUrl } from "@/artUrl";
  * HUD is hidden with, and lets every pointer through except on itself, so
  * the player can still pan and zoom the yard.
  *
- * Opened for the player when their "Stay protected?" minute ran out
- * (`wakeOnTap`, owner, 18 Dec 2026), any tap, click or key wakes them at
+ * Opened for the player when their "Stay protected?" minute or the idle
+ * "Still there?" countdown ran out (`wakeOnTap`, owner, 18 Dec 2026), any tap, click or key wakes them at
  * once: the bar shows "Waking up…" while the game reloads.
  */
 
@@ -26,7 +26,7 @@ export const YARD_VIEW_TEXT = {
 } as const;
 
 export interface YardViewBarOptions {
-  /** Any tap, click or key reloads at once (Daydream opened for the player, `yardView.ts` `dreamOnLapse`). */
+  /** Any tap, click or key reloads at once (Daydream opened for the player, `yardView.ts` `dreamOnDisconnect`). */
   readonly wakeOnTap?: boolean;
 }
 

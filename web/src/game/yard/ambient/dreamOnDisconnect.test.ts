@@ -6,7 +6,7 @@ import { YardAttackWatch } from "@/game/presence/yardAttack";
 import { YardAttackGuard } from "@/game/yard/yardAttackGuard";
 import { YardViewBar, YARD_VIEW_TEXT } from "@/ui/YardViewBar";
 import {
-  dreamOnLapse,
+  dreamOnDisconnect,
   enterYardView,
   offerYardView,
   resetYardViewForTests,
@@ -16,10 +16,11 @@ import {
 } from "./yardView";
 
 /**
- * Owner, 18 Dec 2026: when the "Stay protected?" minute runs out with no tap
- * and the player is on their own yard, Daydream opens for them instead of
- * the Away screen; any tap wakes them; an attack while they dream does not
- * wake them, and the wake shows it. Wired as `App.ts` wires the real watches.
+ * Owner, 18 Dec 2026: when the "Stay protected?" minute runs out with no tap,
+ * or the idle "Still there?" countdown runs out (the same rules), and the
+ * player is on their own yard, Daydream opens for them instead of the Away
+ * screen; any tap wakes them; an attack while they dream does not wake them,
+ * and the wake shows it. Wired as `App.ts` wires the real watches.
  */
 
 const T0_MS = 1_900_000_000_000;
@@ -30,6 +31,7 @@ let away: DisconnectReason[];
 let entries: YardViewEntry[];
 let offline: number;
 let promptUp: boolean;
+let warnUp: boolean;
 let reloads: number;
 let bar: YardViewBar | null;
 let idle: IdleWatch;
@@ -39,10 +41,17 @@ let host: HTMLElement;
 /** The app's half, as `App.ts`: the idle watch, the protection watch, and Daydream's offline switch. */
 const startApp = (): void => {
   idle = new IdleWatch({
-    onWarn: () => {},
-    onCancelWarn: () => {},
+    // "Stay protected?" waits while "Still there?" is up (`App.ts` holdBack).
+    onWarn: () => {
+      warnUp = true;
+      protection.suppress(true);
+    },
+    onCancelWarn: () => {
+      warnUp = false;
+      protection.suppress(false);
+    },
     onDisconnect: (reason) => {
-      if (dreamOnLapse(reason)) return;
+      if (dreamOnDisconnect()) return;
       away.push(reason);
     },
     now: () => Date.now(),
@@ -60,6 +69,7 @@ const startApp = (): void => {
   });
   setYardViewDisconnect(() => {
     offline += 1;
+    warnUp = false;
     idle.defer();
     protection.stop();
     promptUp = false;
@@ -96,6 +106,7 @@ beforeEach(() => {
   entries = [];
   offline = 0;
   promptUp = false;
+  warnUp = false;
   reloads = 0;
   bar = null;
   host = document.createElement("div");
@@ -148,14 +159,6 @@ describe("Stay protected? ran out: Daydream on the own yard", () => {
     expect(entries).toEqual([]);
   });
 
-  it("leaves the idle disconnect (ten minutes with no input) to the Away screen", () => {
-    startApp();
-    openOwnYard();
-    // No input at all: the "Still there?" countdown comes first and disconnects.
-    vi.advanceTimersByTime(minutes(10) + 1_000);
-    expect(away).toEqual(["idle"]);
-    expect(yardViewActive()).toBe(false);
-  });
 
   it("does not fight the idle watch once Daydream is open: no idle disconnect, no second entry", () => {
     startApp();
@@ -165,7 +168,83 @@ describe("Stay protected? ran out: Daydream on the own yard", () => {
     vi.advanceTimersByTime(minutes(60));
     expect(away).toEqual([]);
     expect(entries).toEqual([{}]);
-    expect(dreamOnLapse("protection")).toBe(false);
+    expect(dreamOnDisconnect()).toBe(false);
+  });
+});
+
+describe("Still there? ran out (ten minutes with no input): Daydream on the own yard, the same rules", () => {
+  it("opens Daydream (offline, wake on tap) instead of the Away screen on the own yard", () => {
+    startApp();
+    openOwnYard();
+    // No input at all: the "Still there?" countdown comes first.
+    vi.advanceTimersByTime(minutes(9) + 1_000);
+    expect(warnUp).toBe(true);
+    expect(yardViewActive()).toBe(false);
+    vi.advanceTimersByTime(minutes(1));
+    expect(yardViewActive()).toBe(true);
+    expect(entries).toEqual([{ wakeOnTap: true }]);
+    expect(offline).toBe(1);
+    expect(warnUp).toBe(false);
+    expect(promptUp).toBe(false);
+    expect(away).toEqual([]);
+    expect(bar!.shown).toBe(false);
+    // Left dreaming for an hour: nothing else happens.
+    vi.advanceTimersByTime(minutes(60));
+    expect(away).toEqual([]);
+    expect(entries).toHaveLength(1);
+    // A tap wakes them.
+    window.dispatchEvent(new Event("pointerdown"));
+    expect(reloads).toBe(1);
+  });
+
+  it("changes nothing off the own yard: the Away screen, as today", () => {
+    startApp();
+    openOwnYard()();
+    vi.advanceTimersByTime(minutes(10) + 1_000);
+    expect(away).toEqual(["idle"]);
+    expect(yardViewActive()).toBe(false);
+  });
+
+  it("changes nothing when the yard is not ready: the Away screen", () => {
+    startApp();
+    offerYardView({ enter: () => entries.push({}), ready: () => false });
+    vi.advanceTimersByTime(minutes(10) + 1_000);
+    expect(away).toEqual(["idle"]);
+    expect(entries).toEqual([]);
+  });
+
+  it("input during the countdown cancels it, as before: no Daydream", () => {
+    startApp();
+    openOwnYard();
+    vi.advanceTimersByTime(minutes(9) + 30_000);
+    expect(warnUp).toBe(true);
+    window.dispatchEvent(new Event("pointermove"));
+    expect(warnUp).toBe(false);
+    vi.advanceTimersByTime(40_000);
+    expect(yardViewActive()).toBe(false);
+    expect(away).toEqual([]);
+  });
+
+  it("an attack while dreaming does not wake them", () => {
+    startApp();
+    openOwnYard();
+    const watch = new YardAttackWatch({ check: () => {} });
+    const yardReloads = vi.fn();
+    const guard = new YardAttackGuard({
+      watch,
+      view: { show: () => {}, hide: () => {} },
+      reload: yardReloads,
+      asleep: yardViewActive,
+    });
+    vi.advanceTimersByTime(minutes(10) + 1_000);
+    expect(yardViewActive()).toBe(true);
+    watch.hear({ now: serverNow(), attack: { by: "Bramble", ends: serverNow() + 300 } });
+    vi.advanceTimersByTime(minutes(2));
+    watch.hear({ now: serverNow(), attack: null });
+    expect(yardReloads).not.toHaveBeenCalled();
+    expect(reloads).toBe(0);
+    expect(yardViewActive()).toBe(true);
+    guard.destroy();
   });
 });
 
