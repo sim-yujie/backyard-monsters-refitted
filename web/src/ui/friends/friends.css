@@ -1440,3 +1440,11 @@
 .kit.friends-screen .friends-status {
   color: #f3e6cf;
 }
+
+/* A phone on its side: the search keeps room for a name; the filters beside
+   it scroll sideways instead (it was squeezed to "Searc"). */
+@media (max-height: 500px) and (min-width: 620.02px) {
+  .kit.friends-screen .friends-tools__search {
+    min-width: 140px;
+  }
+}

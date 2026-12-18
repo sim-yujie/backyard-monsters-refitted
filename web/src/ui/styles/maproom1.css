@@ -1592,3 +1592,8 @@
     display: none;
   }
 }
+
+/* Four tribes in a row only where each keeps its name whole (iPad: two by two). */
+.mr1.kit .mr1-list__tribes {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}

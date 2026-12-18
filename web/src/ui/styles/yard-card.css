@@ -886,3 +886,9 @@
     gap: 2px var(--space-5);
   }
 }
+
+/* The main yard: the title already says "Your main yard", so no second
+   "Main yard" under it (rule 9: never repeat a fact). Its cell stays. */
+.kit.yard-card.yard-card--main .yard-card__name-row {
+  display: none;
+}
