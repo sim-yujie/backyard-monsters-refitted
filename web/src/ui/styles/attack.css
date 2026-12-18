@@ -2470,3 +2470,23 @@
   border-radius: inherit;
   background: linear-gradient(#ffb760, #f0691f 55%, #bf410d);
 }
+
+/* A phone upright: the sizes and Arm share one narrow row, so the plates'
+   ends and Arm are slimmer and the size words a little smaller, and
+   "Huge" and "Massive" stay apart (astra, round 2). */
+@media (max-width: 620px) {
+  :root[data-skin] .panel.kit .attack-catapult__tier {
+    --kit-seg-width: 6px 7px;
+
+    padding-inline: 0;
+  }
+
+  .kit .attack-catapult__tier-name {
+    font-size: 12px;
+    letter-spacing: -0.01em;
+  }
+
+  .attack-catapult__arm-wrap > .attack-catapult__arm {
+    min-width: 60px;
+  }
+}
