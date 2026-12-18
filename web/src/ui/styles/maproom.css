@@ -2607,7 +2607,7 @@
    tin), the idle switch and the jumps dark wells, headings painted on the
    patchwork with the ember rule, Clear all a quiet steel plate. */
 
-:root[data-skin] .mr2-float.kit {
+:root[data-skin] .mr2-float.kit.win-maproom {
   --skin-bar: var(--kit-frame);
 
   background: var(--kit-bg) center / cover no-repeat padding-box;
