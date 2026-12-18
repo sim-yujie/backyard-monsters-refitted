@@ -37,17 +37,21 @@ describe("openDamageWindow", () => {
   it("has Flash's title, words and two answers", () => {
     open(48);
     expect(document.querySelector(".panel__title")?.textContent).toBe("Call the repairman!");
-    expect(document.querySelector(".damage-window__count")?.textContent).toBe(
-      "Your base has 48 damaged buildings.",
-    );
+    // The count as a big number and two words; the sentence is its words for a screen reader.
+    const count = document.querySelector(".damage-window__count")!;
+    expect(count.getAttribute("aria-label")).toBe("Your base has 48 damaged buildings.");
+    expect(document.querySelector(".damage-window__number")?.textContent).toBe("48");
+    expect(document.querySelector(".damage-window__what")?.textContent).toBe("damaged buildings");
     expect(document.querySelector(".damage-window__reason")?.textContent).toBe(
       "Damaged buildings have reduced productivity or just don't work.",
     );
     const labels = [...document.querySelectorAll(".damage-window__label")].map((one) => one.textContent);
     expect(labels).toEqual(["Start the repairs", "Repair Now"]);
-    // The hints say the free one is free and that Repair Now goes to the Shop for Shiny.
-    const hints = [...document.querySelectorAll(".damage-window__hint")].map((one) => one.textContent);
-    expect(hints).toEqual(["Free · up to 1 hr", "Shop · uses Shiny"]);
+    // The hints say the free one is free and that Repair Now goes to the Shop for Shiny: a clock and the coin for words.
+    const hints = [...document.querySelectorAll<HTMLElement>(".damage-window__hint")];
+    expect(hints.map((one) => one.textContent)).toEqual(["Free · 1 hr", "Shop"]);
+    expect(hints.map((one) => one.title)).toEqual(["Free · up to 1 hr", "Shop · uses Shiny"]);
+    expect(hints[1]!.querySelector(".res-icon--shiny")).not.toBeNull();
     expect(document.querySelector(".damage-window__now")?.classList.contains("btn--primary")).toBe(true);
   });
 
@@ -89,7 +93,8 @@ describe("openDamageWindow", () => {
 
   it("shows a new count while open", () => {
     open(48).setCount(3);
-    expect(document.querySelector(".damage-window__count")?.textContent).toBe("Your base has 3 damaged buildings.");
+    expect(document.querySelector(".damage-window__count")?.getAttribute("aria-label")).toBe("Your base has 3 damaged buildings.");
+    expect(document.querySelector(".damage-window__number")?.textContent).toBe("3");
   });
 
   it("shows Flash's duct-tape monster in both looks", () => {

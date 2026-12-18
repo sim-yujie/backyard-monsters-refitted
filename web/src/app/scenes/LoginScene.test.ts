@@ -126,6 +126,23 @@ describe("LoginScene sign-in", () => {
   });
 });
 
+describe("LoginScene wrong password", () => {
+  it("says the server's three-sentence refusal in four words (batch 9)", async () => {
+    auth.login.mockRejectedValue(
+      new ApiError(
+        "Your login credentials are incorrect. Please check and try again. If you forgot your password, you can reset it by clicking on forgot password.",
+        { status: 409 },
+      ),
+    );
+    open();
+    type("#email", "zz@example.com");
+    type("#password", "Wrong123!");
+    $<HTMLFormElement>(".login-form").requestSubmit();
+    await settle();
+    expect($(".form-error").textContent).toBe("Wrong email or password.");
+  });
+});
+
 describe("LoginScene sign-up", () => {
   it("opens on sign-in, offers Create account, and carries the email across", () => {
     open();
@@ -147,20 +164,23 @@ describe("LoginScene sign-up", () => {
     expect($<HTMLInputElement>("#signup-confirm").autocomplete).toBe("new-password");
   });
 
-  it("keeps the short way back, the fields, the submit button, then the way back, in tab order", () => {
+  it("keeps the way back, each field after its rule's \"?\" key, then the submit button, in tab order", () => {
     open();
     button("Create account").click();
     const order = [...root.querySelectorAll("input, button")]
       .filter((element) => !element.closest(".panel__titlebar, .login-footer, [hidden]"))
       .map((element) => element.id || element.textContent);
+    // Batch 9: one way back (at the top); each rule waits behind its label's "?".
     expect(order).toEqual([
       "Sign in",
+      "?",
       "signup-username",
+      "?",
       "signup-email",
+      "?",
       "signup-password",
       "signup-confirm",
       "Create account",
-      "I already have an account",
     ]);
   });
 
@@ -271,11 +291,22 @@ describe("LoginScene sign-up", () => {
     expect(goTo).not.toHaveBeenCalled();
   });
 
-  it("goes back to sign-in from I already have an account", () => {
+  it("puts each rule in its empty box and behind its \"?\", the line under the box only for a problem", () => {
+    open();
+    button("Create account").click();
+    expect($<HTMLInputElement>("#signup-username").placeholder).toBe("2-12 letters, numbers or _");
+    expect($<HTMLInputElement>("#signup-password").placeholder).toBe("8+ characters and a symbol");
+    const hint = $("#signup-username-hint");
+    expect(hint.classList.contains("field__hint--tucked")).toBe(true);
+    expect($<HTMLInputElement>("#signup-username").getAttribute("aria-describedby")).toBe("signup-username-hint");
+    expect(root.querySelectorAll(".field__label-row .info-key")).toHaveLength(3);
+  });
+
+  it("goes back to sign-in from Have an account? Sign in", () => {
     open();
     button("Create account").click();
     type("#signup-email", "zz@example.com");
-    button("I already have an account").click();
+    button("Sign in").click();
     expect($("h2").textContent).toBe("Sign in");
     expect($<HTMLInputElement>("#email").value).toBe("zz@example.com");
     expect(document.activeElement).toBe($("#password"));
@@ -374,7 +405,7 @@ describe("LoginScene sign-up launch extras", () => {
       action: "signup",
     });
 
-    button("I already have an account").click();
+    button("Sign in").click();
     expect(turnstile.remove).toHaveBeenCalledWith("widget-1");
   });
 
@@ -451,7 +482,7 @@ describe("LoginScene sign-up — the dev-only test yard box (#217)", () => {
     const order = [...root.querySelectorAll("input, button")]
       .filter((element) => !element.closest(".panel__titlebar, [hidden]"))
       .map((element) => element.id || element.textContent);
-    expect(order.slice(4, 6)).toEqual(["signup-confirm", "signup-sandbox-start"]);
+    expect(order.slice(7, 9)).toEqual(["signup-confirm", "signup-sandbox-start"]);
   });
 
   it("left unticked, the sign-up does not ask for the test yard", async () => {

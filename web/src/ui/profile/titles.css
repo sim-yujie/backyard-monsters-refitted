@@ -1,9 +1,10 @@
 /*
- * Player titles (beta 12, `ui/profile/titles.ts`): the shown title's orange
- * tin plate under a name in the profile, the own profile's "Change" row, and
- * the picker window, which wears the painted kit (`styles/kit.css`): earned
- * titles in steel-rimmed slots, the shown one on the orange rim, the locked
- * ones dimmed with how to earn them.
+ * Player titles (beta 12, `ui/profile/titles.ts`): the title list in "Your
+ * card" > Titles, in the painted kit (`styles/kit.css`): earned titles in
+ * steel-rimmed slots, their names in caps in their rarity's colour
+ * (`ui/card/playerCard.css`) with the rarity's word under them, the worn one
+ * on the orange rim saying "Equipped", the locked ones dimmed with how to
+ * earn them.
  */
 
 /* ── Art: a square, the picture contained (portraits and medals alike) ── */
@@ -20,88 +21,11 @@
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / 60%));
 }
 
-/* ── The plate under the name: orange tin, dark painted words ── */
-.title-plate {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  min-height: 32px;
-  padding: 2px 12px 2px 6px;
-  border: 0 solid transparent;
-  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 8px stretch;
-  color: var(--kit-ink-dark);
-  text-shadow: 0 1px 0 rgb(255 220 160 / 60%);
-  font-weight: 800;
-  font-size: var(--text-sm);
-  letter-spacing: 0.02em;
-  align-self: flex-start;
-}
-
-.title-plate__name {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* ── The own profile's row: plate (or "No title") and Change ── */
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  flex-wrap: wrap;
-}
-
-.title-row__none {
-  font-size: var(--text-sm);
-  color: var(--colour-text-muted);
-}
-
-.title-row__change {
-  flex: none;
-  min-height: 44px;
-  padding-inline: var(--space-3);
-}
-
-/* Change is a second button (the kit's worn silver plate), so the orange
-   title plate beside it never reads as a button. */
-:root[data-skin] .panel .btn.title-row__change {
-  border-width: 0;
-  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / var(--kit-btn2-width) stretch;
-  background: none;
-  box-shadow: none;
-  color: var(--kit-ink);
-  text-shadow: var(--kit-stroke-text);
-}
-
-:root[data-skin] .panel .btn.title-row__change:hover:not(:disabled) {
-  background: none;
-  filter: brightness(1.1);
-}
-
-/* ── The picker window ── */
-/* As wide as Settings (ui.css .account-settings-popup), which it usually
-   opens over: its frame and close button sit right over Settings' own. */
-.title-picker-popup {
-  width: min(600px, calc(100vw - 16px));
-  max-width: min(92vw, 600px);
-  max-height: calc(100vh - 2 * var(--space-4));
-  max-height: calc(100dvh - 2 * var(--space-4));
-}
-
-.title-picker-popup .panel__body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-}
-
 .title-picker {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  /* Room for the "Showing" tag on a first-row slot's rim. */
+  /* Room for the "Equipped" tag on a first-row slot's rim. */
   padding-top: 6px;
   color: var(--kit-ink);
 }
@@ -176,8 +100,12 @@
 }
 
 .title-picker__pick--none .title-picker__name {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   color: #d9cfc2;
-  font-weight: 600;
 }
 
 .title-picker__name {
@@ -187,7 +115,41 @@
   line-height: 1.2;
 }
 
-/* "Showing": a small orange tin tag riveted on the slot's top rim, so the
+/* An earned title's name: the card's caps line, smaller, no rule under it. */
+.title-picker__name.pcard-title {
+  flex: none;
+  font-size: 15px;
+  letter-spacing: 0.1em;
+}
+
+
+.title-picker__namebox {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+/* The rarity's word under the name, so the colour is explained. */
+.title-picker__rarity {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--rar-common-deep);
+}
+
+.title-picker__rarity--rare {
+  color: var(--rar-rare);
+}
+
+.title-picker__rarity--legendary {
+  color: var(--rar-legend-deep);
+}
+
+/* "Equipped": a small orange tin tag riveted on the slot's top rim, so the
    name keeps the row's whole width. */
 .title-picker__on {
   position: absolute;
@@ -240,7 +202,11 @@
 }
 
 .title-picker__item--locked .title-picker__name {
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   color: #cfc6ba;
 }
 

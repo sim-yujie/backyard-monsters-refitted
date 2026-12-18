@@ -77,7 +77,7 @@ import { reduceEffects } from "@/game/attack/juice";
 import { currentGround } from "./groundChoice";
 import { UpgradePreview } from "./UpgradePreview";
 import { upgradeLook } from "./upgradeLook";
-import { BlueprintLayer } from "./planner/BlueprintLayer";
+import { BlueprintLayer, type ReferenceBlueprint } from "./planner/BlueprintLayer";
 import { blueprintToYard, blueprintToWorld, rectCorners, tileRect } from "./planner/blueprint";
 import { PlannerOverlay, type PlannerVisuals } from "./planner/PlannerOverlay";
 import { diamondCorners, type Corners, type Diamond } from "./planner/marquee";
@@ -1540,6 +1540,19 @@ export class YardRenderer {
     this.buildings.setHidden(id, hidden);
     this.blueprint.setHidden(id, hidden);
     this.jobBars.reposition();
+  }
+
+  /**
+   * A shared blueprint as the Blueprint view's see-through reference layer
+   * (beta 12), or null to take it away (`planner/blueprintRef.ts`).
+   */
+  setBlueprintReference(blueprint: ReferenceBlueprint | null): void {
+    this.blueprint.setReference(blueprint);
+  }
+
+  /** The reference layer's switch and fade (`alpha` 0 to 1). */
+  setBlueprintReferenceLook(look: { readonly visible: boolean; readonly alpha: number }): void {
+    this.blueprint.setReferenceLook(look);
   }
 
   /** Re-stacks the isometric draw list after a planner move is committed. */

@@ -90,7 +90,13 @@ import { paintedMapOn } from "@/game/maproom/painted/paintedSwitch";
 import { classicLook } from "@/game/classicLook";
 import { ambientAllowed } from "@/game/yard/ambient/ambientRules";
 import { livingYardOn } from "@/game/yard/ambient/ship";
-import { leaveYardView, offerYardView, yardViewChanged } from "@/game/yard/ambient/yardView";
+import {
+  leaveYardView,
+  offerYardView,
+  yardViewActive,
+  yardViewChanged,
+  type YardViewEntry,
+} from "@/game/yard/ambient/yardView";
 import { keepScreenAwake } from "@/game/yard/ambient/wakeLock";
 import { DRIFT_RESUME_SECONDS, driftArea, driftStep } from "@/game/yard/ambient/cameraDrift";
 import { YardViewBar } from "@/ui/YardViewBar";
@@ -1001,7 +1007,7 @@ export class YardScene implements Scene {
     // a bubble in the More fan and the idle warning's offer (`App.ts`).
     if (this.ownMainYard()) {
       this.withdrawYardView = offerYardView({
-        enter: () => this.enterYardView(),
+        enter: (how) => this.enterYardView(how),
         // Never over unsaved planner work, a compare, or a yard being attacked.
         ready: () => this.yard !== null && !this.planner && !this.compare && !this.attackGuard?.locked && !sceneLocked(),
       });
@@ -1029,9 +1035,10 @@ export class YardScene implements Scene {
   /**
    * Opens Daydream (the app has already gone offline, `App.ts`): the HUD
    * and every window hidden, building picks off, the Back bar ready on a
-   * tap, the screen kept awake, and the camera drifting.
+   * tap, the screen kept awake, and the camera drifting. Opened for the
+   * player when their protection ran out (`wakeOnTap`), a tap wakes them.
    */
-  private enterYardView(): void {
+  private enterYardView(how: YardViewEntry = {}): void {
     const context = this.context;
     if (!context || this.yardView) return;
     if (this.planner) this.closePlanner();
@@ -1042,7 +1049,7 @@ export class YardScene implements Scene {
     this.input = null;
     const host = context.overlay.root.parentElement ?? document.body;
     host.classList.add("is-yard-view");
-    const bar = new YardViewBar(host);
+    const bar = new YardViewBar(host, undefined, { wakeOnTap: how.wakeOnTap ?? false });
     bar.mount();
     const touched = (): void => {
       if (this.yardView) this.yardView.lastTouch = performance.now() / 1000;
@@ -4051,6 +4058,8 @@ export class YardScene implements Scene {
         },
       },
       reload: () => this.reloadOwnYard(),
+      // Daydream is offline and its wake reloads the page, which shows the attack (owner, 18 Dec 2026).
+      asleep: yardViewActive,
     });
   }
 

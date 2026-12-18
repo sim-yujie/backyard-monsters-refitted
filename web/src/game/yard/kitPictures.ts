@@ -7,7 +7,7 @@ import { artUrl } from "../../artUrl";
  * were "so pixelated and low resolution"): each kit's real layout shot in our
  * game, once in each look, so Modern shows the 3D art and Classic Flash's.
  *
- * The picker draws them about 350 × 220 (`.kit-card__picture`, 3 cards in the
+ * The picker draws them about 350 × 220 (`.starter-card__picture`, 3 cards in the
  * 1180 px window, `object-fit: cover`), so each file is twice that,
  * {@link KIT_PICTURE_WIDTH} × {@link KIT_PICTURE_HEIGHT}, sharp on a 2x screen.
  * A file that fails to load falls back to Flash's thumbnail

@@ -45,7 +45,8 @@ export class PreparingMap {
       });
     }
 
-    const card = el("div", "panel mr2-prepare__card");
+    // The junkyard kit (window roll-out batch 9): the patchwork, the bar a dark well with a gold fill.
+    const card = el("div", "panel mr2-prepare__card kit win-mapgate");
     const art = el("img", "mr2-prepare__art");
     art.src = LOADING_ART_URL;
     art.alt = "";

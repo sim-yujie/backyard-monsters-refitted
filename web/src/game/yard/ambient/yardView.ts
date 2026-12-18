@@ -22,15 +22,31 @@
  * left the account menu) and the idle warning's offer ask
  * {@link yardViewAvailable} and call {@link enterYardView}.
  *
+ * Either disconnect on the own yard opens it too ({@link dreamOnDisconnect}),
+ * instead of the Away screen: the "Stay protected?" minute running out with
+ * no tap (owner, 18 Dec 2026) and the idle "Still there?" countdown running
+ * out (owner, 18 Dec 2026, the same rules); then any tap or key wakes the
+ * player straight back to the game.
+ *
  * (The code keeps its first name, Yard view, in `yardView*`; players read
  * "Daydream".)
  */
 
 import { livingYardOn } from "./ship";
 
+/** How Daydream opens. */
+export interface YardViewEntry {
+  /**
+   * Any tap, click or key wakes the player at once (reloads the game), with
+   * no Back to game press: Daydream opened for them when their protection
+   * ran out or they went idle ({@link dreamOnDisconnect}). Without it a tap shows the Back bar.
+   */
+  readonly wakeOnTap?: boolean;
+}
+
 export interface YardViewHost {
   /** Hides the HUD, starts the drift, wake lock and Back bar. */
-  enter(): void;
+  enter(how?: YardViewEntry): void;
   /** Whether it can open right now (not while the planner or a compare is open); always, without. */
   ready?(): boolean;
 }
@@ -86,15 +102,31 @@ export const onYardViewAvailable = (listener: (available: boolean) => void): (()
 };
 
 /** Opens Daydream. False (and nothing done) when it is not available. */
-export const enterYardView = (): boolean => {
+export const enterYardView = (how: YardViewEntry = {}): boolean => {
   if (!yardViewAvailable()) return false;
   const yard = host!;
   active = true;
   disconnect!();
-  yard.enter();
+  yard.enter(how);
   tell();
   return true;
 };
+
+/**
+ * The idle watch disconnects (`App.ts`), for either reason: the "Stay
+ * protected?" minute ran out with no tap (owner, 18 Dec 2026), or the "Still
+ * there?" countdown ran out after ten minutes with no input (owner, 18 Dec
+ * 2026: the same rules). When the own Modern main yard is up and ready,
+ * Daydream opens for the player instead of the Away screen, and any tap
+ * wakes them. True when it did; the caller shows the Away screen otherwise:
+ * the map or any other screen, the Classic look, the Inferno yard, or a yard
+ * that is not ready (the planner or a compare open, an attack's lock up).
+ *
+ * The server sees the same as on the Away screen: nothing at all, as every
+ * request is held, so the player reads as offline and can be attacked
+ * exactly as before; an attack never wakes them (`YardAttackGuard` sleeps).
+ */
+export const dreamOnDisconnect = (): boolean => enterYardView({ wakeOnTap: true });
 
 /**
  * Daydream closed without the reload (the yard screen went away under it):

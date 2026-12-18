@@ -510,13 +510,14 @@ export const openShop = async (page: Page): Promise<boolean> => {
  * row. A new account has earned nothing, so it shows No title, a few locked
  * titles and More.
  */
-export const openTitlePicker = async (page: Page): Promise<boolean> => {
+/** "Your card" (beta 12 player cards), from Settings > Account's own card strip. */
+export const openYourCard = async (page: Page): Promise<boolean> => {
   if (!(await openSettings(page))) return false;
   await page.locator("#account-settings-tab-account").click();
-  const change = page.locator(".own-profile__title .title-row__change");
-  await change.waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT });
-  await change.click();
-  await page.locator(".title-picker__pick").first().waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT });
+  const card = page.locator(".own-profile__title button.pcard");
+  await card.waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT });
+  await card.click();
+  await page.locator(".ycard-popup .title-picker__pick").first().waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT });
   return true;
 };
 
@@ -797,6 +798,32 @@ export const openLongTitle = async (page: Page): Promise<boolean> => {
   });
   if (!opened) return false;
   await page.locator(".overlay__layer .mushroom-reward").first().waitFor({ timeout: 10_000 });
+  return true;
+};
+
+/**
+ * A pop-up that opens on its own (window roll-out batch 8: Level up, What's
+ * new, an announcement, the weekend event, All workers busy, the Starter
+ * Kits), at its busiest, from the build's preview (`web/src/ui/popupPreviews.ts`,
+ * hooks in main.ts). Closed by `closeAll` the way it opened.
+ */
+export const openPopupPreview = async (page: Page, hook: string, panel: string): Promise<boolean> => {
+  const opened = await page.evaluate((name) => {
+    const open = (globalThis as Record<string, unknown>)[name];
+    if (typeof open !== "function") return false;
+    const shut = (open as () => unknown)();
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  }, hook);
+  if (!opened) return false;
+  await page.locator(`.overlay__layer ${panel}`).first().waitFor({ timeout: 10_000 });
+  await page
+    .waitForFunction(
+      (selector) => [...document.querySelectorAll(`.overlay__layer ${selector} img`)].every((image) => (image as HTMLImageElement).complete),
+      panel,
+      { timeout: 10_000 },
+    )
+    .catch(() => undefined);
   return true;
 };
 
