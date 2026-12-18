@@ -1608,3 +1608,9 @@
   color: var(--kit-ink);
   text-shadow: 0 1px 2px rgb(0 0 0 / 85%);
 }
+
+@media (max-width: 620px) {
+  .mr1.kit .mr1-list__head > .mr1-list__heading::after {
+    display: none;
+  }
+}
