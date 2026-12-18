@@ -8,7 +8,7 @@ import { Popup } from "@/ui/Popup";
 
 export const SLOW_TEXT = {
   title: "Slow internet?",
-  body: "Low quality loads the game faster: lighter monsters, music off. You can change it in Settings.",
+  body: "Low loads faster: lighter monsters, music off.",
   useLow: "Use Low",
   keep: "Keep High",
 } as const;
@@ -21,7 +21,7 @@ export interface SlowInternetDialogOptions {
 }
 
 export const openSlowInternet = (options: SlowInternetDialogOptions): Popup => {
-  const popup = new Popup({ title: SLOW_TEXT.title, className: "slow-internet-popup", closeOnBackdrop: false });
+  const popup = new Popup({ title: SLOW_TEXT.title, className: "slow-internet-popup kit win-popup", closeOnBackdrop: false });
   const body = document.createElement("div");
   body.className = "slow-internet";
   const words = document.createElement("p");

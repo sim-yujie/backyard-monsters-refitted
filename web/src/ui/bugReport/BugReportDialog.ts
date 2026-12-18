@@ -59,7 +59,7 @@ export const openBugReport = (options: BugReportOptions): Popup => {
   let botCheck: BotCheck | null = null;
   const popup = new Popup({
     title: "Report a bug",
-    className: "bug-report-popup",
+    className: "bug-report-popup kit win-bugreport",
     // A stray tap on the scrim must not throw away what was typed.
     closeOnBackdrop: false,
     onClose: () => {
@@ -72,7 +72,8 @@ export const openBugReport = (options: BugReportOptions): Popup => {
   const form = el("form", "bug-report");
   form.noValidate = true;
 
-  form.append(el("p", "bug-report__intro", "Tell us what went wrong and we'll look into it."));
+  // No intro line: "What happened?" over the box already asks it (owner,
+  // 18 Dec 2026: "too wordy"; window roll-out batch 6).
 
   // Signed out: an email for the reply.
   let email: HTMLInputElement | null = null;

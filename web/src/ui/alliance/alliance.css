@@ -3624,3 +3624,212 @@
     display: inline;
   }
 }
+
+/* ── The junkyard kit (window roll-out batch 6, owner 18 Dec 2026) ───────
+   `.win-alliance.kit`: the patchwork behind the window (kit.css); its cards
+   on tin plates, its counts in dark wells, the sort chips and the territory
+   types on the kit's two-way switch, its words painted on. The constellation
+   keeps its night sky. Buttons: kit-dialogs.css (second = silver, Leave and
+   other undoable steps = red). */
+
+/* The name is the window's title sign already: the head keeps the shield,
+   the type and the member count (never repeat a fact, rule 9). */
+.win-alliance .alliance__head--mine .alliance__head-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:root[data-skin] .win-alliance :is(
+  .alliance__item,
+  .alliance__invite-box,
+  .alliance__form--inline,
+  .alliance-card,
+  .alliance-goal,
+  .goal-pick,
+  .alliance-detail,
+  .trade-request,
+  .trade-post-sum,
+  .alliance__switch-row,
+  .alliance__callout,
+  .alliance__you
+) {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 13px stretch;
+  background: none;
+  box-shadow: none;
+}
+
+/* The numbers: a dark well each (the slot), the word under the number. */
+:root[data-skin] .win-alliance :is(.alliance__tile, .alliance-stat, .trade-today__stat, .trade-tile, .alliance__count) {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 12px stretch;
+  background: none;
+  box-shadow: none;
+}
+
+/* The stat tiles' coloured top edge stays as the good / bad mark. */
+:root[data-skin] .win-alliance .alliance-stat {
+  border-top-width: 0;
+}
+
+.win-alliance :is(.alliance__tile-value, .alliance-card__title, .alliance-goal__name, .trade-card__title, .alliance__item .alliance__name) {
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* A card's heading: the word painted on, as the Inferno heading row. */
+.win-alliance :is(.alliance-card > h3, .alliance-card__title, .alliance__invite-box > h3, .trade-card > h3) {
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The type badge under the shield: the small orange tin tag. */
+:root[data-skin] .win-alliance .alliance__head .alliance__type {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 7px stretch;
+  background: none;
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 220 160 / 60%);
+}
+
+/* Sort by, and the territory's three types: the two-way switch, the chosen
+   side orange tin, the rest weathered boards. */
+:root[data-skin] .win-alliance.panel.kit :is(.alliance__chip, .alliance-board__type.btn) {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-seg) var(--kit-seg-slice) fill / var(--kit-seg-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+  filter: none;
+}
+
+:root[data-skin] .win-alliance.panel.kit :is(.alliance__chip[aria-pressed="true"], .alliance-board__type.btn[aria-pressed="true"]) {
+  border-image-source: var(--kit-seg-on);
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+:root[data-skin] .win-alliance.panel.kit :is(.alliance__chip, .alliance-board__type.btn):hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.1);
+}
+
+/* "Sort by": the chips say it; the word is for a screen reader. */
+.win-alliance .alliance__views-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Helped today: a bar, the count and the time to the reset, then "?". */
+.alliance__helped-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin-bottom: var(--space-2);
+}
+
+.alliance__helped-meter {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+  color: var(--kit-ink);
+  white-space: nowrap;
+}
+
+.alliance__helped-bar {
+  position: relative;
+  flex: 1 1 120px;
+  max-width: 260px;
+  height: 16px;
+  border: 0 solid transparent;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 6px stretch;
+  overflow: hidden;
+}
+
+.alliance__helped-fill {
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  max-width: calc(100% - 6px);
+  border-radius: 3px;
+  background: linear-gradient(#8ee06a, #3f9f2a);
+}
+
+.alliance__helped-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffd27a;
+}
+
+@media (max-width: 620px) {
+  .alliance__helped-word {
+    display: none;
+  }
+}
+
+/* The territory line: your rank, then the board's "?". */
+.alliance-board__line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.alliance-board__line .alliance-board__mine {
+  margin: 0;
+}
+
+:root[data-skin] .win-alliance .alliance-board__row--mine {
+  background: rgb(255 170 60 / 22%);
+}
+
+/* The Trade card's "?" sits right after New request. */
+.win-alliance .trade-card .info-key,
+.win-alliance .alliance-card .info-key {
+  align-self: center;
+}
+
+/* Two tiles now (online, points): the member count is the head's. */
+.win-alliance .alliance__tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.alliance__helped-bar {
+  min-width: 80px;
+  width: 220px;
+}
+
+.win-alliance .alliance-today__line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.win-alliance .alliance-today__count {
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}

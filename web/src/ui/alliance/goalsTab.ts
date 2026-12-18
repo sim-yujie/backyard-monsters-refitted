@@ -321,7 +321,7 @@ export const confirmRemoveGoal = (container: HTMLElement, goal: GoalView): Promi
     };
     const popup = new Popup({
       title: GOALS_TEXT.removeTitle,
-      className: "takeover-dialog goal-remove-dialog",
+      className: "takeover-dialog goal-remove-dialog kit win-popup",
       onClose: () => answer(false),
     });
     const what = make("p", "goal-remove-dialog__goal");

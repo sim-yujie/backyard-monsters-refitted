@@ -1,3 +1,4 @@
+import { gameIcon } from "./gameIcon";
 import { Panel } from "./Panel";
 
 /** "1:05", "0:09": the countdown's time left, rounded up to the second. */
@@ -42,16 +43,21 @@ export class IdleWarning {
     const panel = new Panel({
       title: "Still there?",
       closable: false,
-      className: "idle-warning__panel",
+      className: "idle-warning__panel kit win-popup",
     });
     this.time = document.createElement("strong");
     this.time.className = "idle-warning__time";
+    // The hourglass and the time left, big (owner, 18 Dec 2026: "replace text
+    // with graphic where possible"); the sentence stays for a screen reader.
+    const words = document.createElement("span");
+    words.className = "idle-warning__words";
+    words.append("You will be disconnected in ");
+    const after = document.createElement("span");
+    after.className = "idle-warning__words";
+    after.textContent = " unless you move the mouse, tap or press a key.";
     const text = document.createElement("p");
-    text.append(
-      "You will be disconnected in ",
-      this.time,
-      " unless you move the mouse, tap or press a key.",
-    );
+    text.className = "idle-warning__clock";
+    text.append(gameIcon("time", { size: 32, decorative: true }), words, this.time, after);
     const button = document.createElement("button");
     button.type = "button";
     button.className = "btn btn--primary";

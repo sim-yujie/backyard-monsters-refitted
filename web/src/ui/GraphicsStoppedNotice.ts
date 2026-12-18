@@ -20,7 +20,7 @@ const build = (onReload: () => void): HTMLElement => {
   backdrop.className = "popup-backdrop graphics-stopped";
 
   const panel = document.createElement("section");
-  panel.className = "panel graphics-stopped__panel";
+  panel.className = "panel graphics-stopped__panel kit win-popup";
   panel.setAttribute("role", "alertdialog");
   panel.setAttribute("aria-labelledby", "graphics-stopped-title");
   panel.setAttribute("aria-describedby", "graphics-stopped-text");
