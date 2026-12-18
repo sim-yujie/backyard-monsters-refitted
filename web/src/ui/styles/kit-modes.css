@@ -529,6 +529,7 @@
 }
 
 .kit.yard-prize-popup .yard-prize-popup__item {
+  min-width: min(78vw, 19rem);
   padding: 12px 16px;
 }
 
