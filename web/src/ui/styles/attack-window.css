@@ -689,7 +689,22 @@
   }
 
   .win-attack .attack-window__section {
-    padding: 6px 8px 8px;
+    padding: 4px 8px 6px;
+  }
+
+  /* The tiles as tight as the plain ones here, so a whole row and its words show. */
+  .win-attack .attack-window__tile {
+    --kit-slot-width: 7px;
+
+    padding: 3px 3px 2px;
+  }
+
+  .win-attack .attack-window__tile--painted {
+    padding: 3px 3px 0;
+  }
+
+  .win-attack .attack-window__tile--painted .attack-window__art {
+    inset: 4px;
   }
 
   .win-attack .attack-window__actions {

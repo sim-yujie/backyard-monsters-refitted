@@ -2227,3 +2227,40 @@
   background: none;
   color: var(--kit-ink);
 }
+
+/* The evolution: its words ON its bar ("Feeds 1 / 3 to level 2", "Fully
+   evolved · food bonus 0 / 3"; window layout: a bar with its numbers on it),
+   the hunger clock under it. */
+.win-champion .champion__track-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+
+.win-champion .champion__track-bar > :is(.champion__line, .champion__bar--growth) {
+  grid-area: 1 / 1;
+}
+
+:root[data-skin] .win-champion .champion__bar--growth {
+  height: 26px;
+}
+
+.win-champion .champion__track-bar > .champion__line {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  padding: 0 12px;
+  color: #fffaf0;
+  font-family: var(--font-display);
+  font-size: 13px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow:
+    0 2px 0 #2a1606, 1.5px 0 0 #2a1606, -1.5px 0 0 #2a1606, 0 -1.5px 0 #2a1606,
+    1px 1px 0 #2a1606, -1px 1px 0 #2a1606, 1px -1px 0 #2a1606, -1px -1px 0 #2a1606;
+}
+
+.win-champion .champion__track-bar > .champion__line strong {
+  color: inherit;
+}
