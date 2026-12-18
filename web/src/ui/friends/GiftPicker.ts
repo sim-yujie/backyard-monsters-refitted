@@ -34,7 +34,8 @@ import "./friends.css";
 
 export const GIFT_TEXT = {
   title: "Send a gift",
-  lead: (name: string): string => `Pick what to send ${name}. It comes out of your storage: one gift a day for each friend.`,
+  // Short (owner, 18 Dec 2026: "too wordy"): who it goes to; the size line and the four plates say the rest.
+  lead: (name: string): string => `To ${name}`,
   sending: "Sending…",
   /**
    * "Sent to Bob · [putty] −300": the name in words, the gift as its icon and
