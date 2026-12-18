@@ -16,6 +16,9 @@ describe("AwayScene", () => {
     expect(halt).toHaveBeenCalledTimes(1);
     expect(overlay.content.textContent).toContain("You were away too long");
     expect(overlay.content.textContent).toContain("after 10 minutes without any input");
+    // The time big beside the hourglass, and what it was without (batch 9).
+    expect(overlay.content.querySelector(".away-screen__time")?.textContent).toBe("10 minutes");
+    expect(overlay.content.querySelector(".away-screen__without")?.textContent).toBe("with no input");
     const button = [...overlay.content.querySelectorAll("button")].find(
       (b) => b.textContent === "Reconnect",
     );

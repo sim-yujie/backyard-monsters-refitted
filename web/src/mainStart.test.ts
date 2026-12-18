@@ -60,14 +60,15 @@ describe("starting the page", () => {
     expect(reportCaughtInfo).toHaveBeenCalledWith(error);
   });
 
-  it("keeps the old words for any other failure", async () => {
+  it("shows the game window with Reload for any other failure", async () => {
     start.mockRejectedValue(new TypeError("x is undefined"));
     await import("./main");
     await settle();
     expect(document.querySelector(".graphics-off")).toBeNull();
-    expect(document.querySelector("#game-root")!.textContent).toBe(
-      "The game could not start. Check the console for details.",
-    );
+    const notice = document.querySelector("#game-root .start-failed");
+    expect(notice).not.toBeNull();
+    expect(notice!.textContent).toContain("The game could not start.");
+    expect(notice!.querySelector("button")!.textContent).toBe("Reload");
     expect(reportCaughtInfo).not.toHaveBeenCalled();
   });
 });
