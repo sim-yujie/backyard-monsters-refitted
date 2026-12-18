@@ -321,8 +321,12 @@ export const wallUpgradePanel = (options: WallUpgradePanelOptions): WallUpgradeP
     confirmLabel.textContent = result.eligible.length > 0 ? `Upgrade ${result.eligible.length}` : "Upgrade";
     confirm.title = result.gate
       ? `Needs ${hallWord} ${result.gate.need}.`
-      : result.eligible.length === 0
-        ? `Nothing ${picked} would change.`
+      : walls.length === 0
+        ? pick
+          ? "Pick walls first."
+          : "Select walls first."
+        : result.eligible.length === 0
+          ? `Nothing ${picked} would change.`
         : short
           ? pick
             ? "You cannot afford this yet. Pick fewer, or press Affordable."
