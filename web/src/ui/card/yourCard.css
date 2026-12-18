@@ -168,8 +168,9 @@
   }
 }
 
-/* A short screen (a phone on its side): a thinner card, so the list keeps its rows. */
-@media (max-height: 500px) {
+/* A short screen (a phone on its side, a small tablet or zoomed page at
+   980x551): a thinner card, so the list under it keeps its rows. */
+@media (max-height: 640px) {
   .ycard-popup .pcard--large {
     height: 104px;
   }
