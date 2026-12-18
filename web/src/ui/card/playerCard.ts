@@ -152,7 +152,13 @@ export const playerCard = (player: CardPlayer, options: CardOptions): HTMLElemen
 
   const words = el("span", "pcard__words");
   const name = el("span", "pcard__name");
-  if (options.badge) name.append(options.badge);
+  // A friend's marker rides the portrait's corner (the name keeps its room); with no portrait it leads the name.
+  if (options.badge) {
+    if (holder) {
+      options.badge.classList.add("pcard__badge");
+      holder.append(options.badge);
+    } else name.append(options.badge);
+  }
   name.append(el("span", "pcard__name-text", player.name));
   words.append(name);
   if (player.title) words.append(cardTitleLine(player.title));

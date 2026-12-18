@@ -282,6 +282,15 @@
   border-image: var(--kit-key) var(--kit-key-slice) fill / 10px stretch;
 }
 
+/* A friend's marker on the portrait's lower right corner. */
+.pcard__badge {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  z-index: 3;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 70%));
+}
+
 /* On the portrait's lower right corner, an edit badge. */
 .pcard__key--portrait {
   top: auto;
