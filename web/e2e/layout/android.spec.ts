@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { retryOnlyBrowserCrashes } from "./crashRetry";
 import { settings } from "./settings";
 
 /**
@@ -22,6 +23,9 @@ import { settings } from "./settings";
  * Every foot button must be the top element at its centre, and a real tap
  * there must reach it.
  */
+
+// A retry only after a browser crash (crashRetry.ts).
+retryOnlyBrowserCrashes();
 
 /** Android Chrome screens (CSS px) where a tile sat under the buttons. */
 const SCREENS: readonly (readonly [number, number])[] = [

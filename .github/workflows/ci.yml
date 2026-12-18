@@ -6,6 +6,10 @@
 # sizes (the `layout` job), and the tutorial walk: a new player plays Bob's
 # whole guided start on phones and a desktop (the `tutorial` job at the end).
 #
+# Which of them a run needs is decided by the `changes` job from the files it
+# changed (owner, 18 Dec 2026: fewer jobs queueing): see the note above it.
+# The night's run and the full check by hand run every job.
+#
 # Every step is a command that runs the same way on a developer's machine.
 #
 # Server: the `*.db.test.ts` suites skip themselves unless their *_TEST_DB
@@ -26,19 +30,40 @@ on:
   # some minutes late.
   schedule:
     - cron: "23 19 * * *"
-  # A full run by hand, the layout check included: gh workflow run ci.yml --ref revamp
+  # The full check by hand, every job and every layout shard whatever
+  # changed (release prep runs it on the commit to release and waits for
+  # green; scripts/release.sh wants a run with every layout shard):
+  #   gh workflow run ci.yml --ref revamp
+  # Without the layout shards: gh workflow run ci.yml --ref revamp -f full=false
   workflow_dispatch:
+    inputs:
+      full:
+        description: "Full check: every job, all layout shards (false: web, server and tutorial only)"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
-# The night's run and a push to revamp do not cancel each other.
+# A new push to a pull request's branch cancels that pull request's older run
+# (its result no longer matters). A push to revamp or main is never cancelled
+# and never waits on another: each one gets its own group (its commit), as the
+# `changes` job below only looks at what that push added; cancelling it would
+# leave its merge unchecked, and merge-approved.sh hands out its run id to
+# wait on. The night's run and runs by hand wait for an older one on the same
+# branch instead of cancelling it.
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The web client's checks: when web/ or server/ changed (web tests import
+  # server code). After a change to web/ alone, the server shards are skipped
+  # and this job runs the server tests that read web files instead (catalogue
+  # and fixture copies, ~1-2 minutes) so a web change cannot break them unseen.
   web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -67,6 +92,17 @@ jobs:
         run: npx vitest run
       - name: Combat-rules copies in the server match the web originals
         run: node tools/sync-combat-rules.mjs --check
+      # Only when the server shards are skipped (web/ changed, server/ did
+      # not). Every server test file that names web/ (no database ones).
+      - name: Server tests that read web files
+        if: needs.changes.outputs.server-from-web == 'true'
+        working-directory: server
+        env:
+          SECRET_KEY: ci-only-test-key
+        run: |
+          mapfile -t files < <(git grep -lE "\.\./web/|['\"]web['\"]|web/" -- '*.test.ts' ':!*.db.test.ts' | sed 's#^#./#')
+          echo "${#files[@]} server test files read web files"
+          bun test --isolate "${files[@]}"
 
   # The server's typecheck, lint and tests (owner, 17 Dec 2026: faster CI).
   # One after another on one runner the tests took 11-14 minutes, so they
@@ -78,8 +114,12 @@ jobs:
   # slowed each test ~10% and pushed one that takes 3.3-4.6 s alone past
   # bun's 5 s limit (run 50072220673). The `server` job after the shards
   # passes only when both passed and together ran every server test file.
+  #
+  # The shards run only when server/ (or ci.yml) changed (the `changes` job).
   server-shard:
     name: server shard ${{ matrix.shard }}
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -180,23 +220,33 @@ jobs:
 
   # The server check passed: both shards above passed, and between them they
   # ran every test file under server/ (a file left out by the split would
-  # otherwise never run). The one name for merge and release checks to read.
+  # otherwise never run), or server/ did not change and they were skipped.
+  # The one name for merge and release checks to read.
   server:
-    needs: server-shard
+    needs: [changes, server-shard]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       # Only the file list is needed: no file contents (blob:none).
       - uses: actions/checkout@v4
+        if: needs.changes.outputs.server == 'true'
         with:
           sparse-checkout: .github
       - name: Both shards passed and ran every test file
         env:
+          CHANGES: ${{ needs.changes.result }}
+          NEEDED: ${{ needs.changes.outputs.server }}
           SHARDS: ${{ needs.server-shard.result }}
           FILES_1: ${{ needs.server-shard.outputs.files-1 }}
           FILES_2: ${{ needs.server-shard.outputs.files-2 }}
         run: |
+          test "$CHANGES" = success
+          if [ "$NEEDED" != true ]; then
+            echo "No change to server/: the server shards were skipped ($SHARDS)."
+            test "$SHARDS" = skipped
+            exit 0
+          fi
           total=$(git ls-tree -r --name-only HEAD -- server | grep -cE '/[^/]*[._](test|spec)\.[^/]*$')
           echo "server shards: $SHARDS; test files: $total; shard 1 ran $FILES_1, shard 2 ran $FILES_2"
           test "$SHARDS" = success
@@ -231,48 +281,123 @@ jobs:
   # Chrome yard-card file (seconds). The `layout` job after them passes only
   # when every shard passed: the one name to rely on.
   #
-  # The shards run only when the push or pull request changes web/, this
-  # file or the server's packages (the `changes` job; owner, 17 Dec 2026);
-  # the night's run and a run by hand always run them. Not workflow-level
-  # `paths:`: that would leave no `layout` result at all.
+  # The layout shards run only when the change touches the game page (the
+  # `changes` job below), and a push to revamp that only merges branches whose
+  # own CI passed skips them (owner, 18 Dec 2026); the night's run and the full
+  # check by hand always run them. Not workflow-level `paths:`: that would
+  # leave no `layout` result at all.
+  #
+  # The `changes` job (owner, 17-18 Dec 2026: fewer jobs in GitHub's queue)
+  # decides which parts run, from the files the push or pull request changed
+  # (since the merge base; *.md files never count):
+  #   ci.yml, or the files unknown (300+, a new branch, the API failing): everything
+  #   web/:    web, layout, tutorial (and the server tests that read web files)
+  #   server/: web, server shards; on a push to revamp/main also the tutorial
+  #   server/package.json or bun.lock: also layout and tutorial (they install them)
+  #   anything else (docs, site, tools, notes, art, other workflows): nothing
+  #     but this job and the summary jobs (seconds each)
+  # A push to revamp whose commits are all merges (`Merge <branch>`, as
+  # merge-approved.sh makes them) of branch tips that already have a green CI
+  # run skips the layout shards: their pull request ran them. The night's run
+  # (all of them) and release.sh's demand for a run with every layout shard on
+  # the commit to release (release prep: the full check by hand) catch what
+  # two merged branches break together.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
-      web: ${{ steps.diff.outputs.web }}
+      web: ${{ steps.plan.outputs.web }}
+      server: ${{ steps.plan.outputs.server }}
+      server-from-web: ${{ steps.plan.outputs.server-from-web }}
+      layout: ${{ steps.plan.outputs.layout }}
+      tutorial: ${{ steps.plan.outputs.tutorial }}
     steps:
-      - name: Does this change touch the game page?
-        id: diff
+      - name: What does this change touch?
+        id: plan
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          FULL: ${{ inputs.full }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          web=true
-          if [ "$EVENT" = push ] || [ "$EVENT" = pull_request ]; then
-            # A new branch has no "before": run everything.
-            if [ -n "$BASE" ] && [ "${BASE//0/}" != "" ]; then
-              # Files changed since the merge base. GitHub lists at most 300;
-              # with 300, or when the API fails, run everything.
-              if files=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE...$HEAD" --jq '.files[].filename'); then
-                count=$(printf '%s' "$files" | grep -c . || true)
-                echo "$count files changed since ${BASE:0:9}"
-                if [ "$count" -lt 300 ] && ! printf '%s\n' "$files" | grep -qE '^(web/|\.github/workflows/ci\.yml$|server/package\.json$|server/bun\.lock$)'; then
-                  web=false
+          web=false; server=false; layout=false; tutorial=false
+          everything() { web=true; server=true; layout=true; tutorial=true; }
+          api() { gh api "repos/$GITHUB_REPOSITORY/$1" --jq "$2"; }
+          if [ "$EVENT" = schedule ]; then
+            everything; why="the night's full check"
+          elif [ "$EVENT" = workflow_dispatch ]; then
+            everything; why="the full check by hand"
+            if [ "$FULL" = false ]; then layout=false; why="a check by hand without the layout shards"; fi
+          else
+            listed=false
+            # A new branch has no "before": run everything. GitHub lists at
+            # most 300 files; with 300, or when the API fails, run everything.
+            if [ -n "$BASE" ] && [ "${BASE//0/}" != "" ] && files=$(api "compare/$BASE...$HEAD" '.files[].filename'); then
+              count=$(printf '%s' "$files" | grep -c . || true)
+              echo "$count files changed since ${BASE:0:9}"
+              [ "$count" -lt 300 ] && listed=true
+            fi
+            code=$(printf '%s\n' "${files:-}" | grep -vE '\.md$' || true)
+            has() { printf '%s\n' "$code" | grep -qE "$1"; }
+            if [ $listed = false ]; then
+              everything; why="the changed files are unknown"
+            elif has '^\.github/workflows/ci\.yml$'; then
+              everything; why="ci.yml changed"
+            else
+              why="changed:"
+              if has '^web/'; then web=true; layout=true; tutorial=true; why="$why web/"; fi
+              if has '^server/'; then
+                web=true; server=true; why="$why server/"
+                [ "$EVENT" = push ] && tutorial=true
+              fi
+              if has '^server/(package\.json|bun\.lock)$'; then layout=true; tutorial=true; why="$why server packages"; fi
+              [ "$why" = "changed:" ] && why="no web/ or server/ change"
+            fi
+            # A push to revamp that only merges branches with a green CI run
+            # of their own (owner, 18 Dec 2026): no layout shards. Walks the
+            # first parents from the new head back to the old one; every one
+            # must be a merge whose second parent (the branch tip) has a
+            # successful ci.yml run.
+            if [ $listed = true ] && [ $layout = true ] && [ "$EVENT" = push ] && [ "$REF" = refs/heads/revamp ]; then
+              commits=$(api "compare/$BASE...$HEAD" '.commits[] | ([.sha] + [.parents[].sha]) | join(" ")' || true)
+              cur=$HEAD; merged=""; light=true; steps=0
+              while [ "$cur" != "$BASE" ]; do
+                steps=$((steps + 1))
+                line=$(printf '%s\n' "$commits" | grep "^$cur " || true)
+                read -r _ p1 p2 extra <<< "$line"
+                if [ -z "$line" ] || [ -z "${p2:-}" ] || [ -n "${extra:-}" ] || [ $steps -gt 40 ]; then
+                  echo "${cur:0:9} is not a merge of one branch: full layout check"; light=false; break
                 fi
-              else
-                echo "could not list the changed files: running the layout check"
+                green=$(api "actions/workflows/ci.yml/runs?head_sha=$p2&status=success&per_page=1" '.total_count' || echo 0)
+                if [ "${green:-0}" -lt 1 ]; then
+                  echo "${cur:0:9} merges ${p2:0:9}, which has no green CI run: full layout check"; light=false; break
+                fi
+                merged="$merged ${p2:0:9}"; cur=$p1
+              done
+              if [ $light = true ]; then
+                layout=false; why="$why; merges of branches whose CI passed ($merged ): layout shards skipped"
               fi
             fi
           fi
-          echo "layout check needed: $web ($EVENT)"
-          echo "web=$web" >> "$GITHUB_OUTPUT"
+          from_web=false
+          [ $web = true ] && [ $server = false ] && from_web=true
+          echo "$EVENT: $why"
+          echo "web=$web server=$server (server tests from web: $from_web) layout=$layout tutorial=$tutorial"
+          {
+            echo "web=$web"; echo "server=$server"; echo "server-from-web=$from_web"
+            echo "layout=$layout"; echo "tutorial=$tutorial"
+          } >> "$GITHUB_OUTPUT"
+          echo "**Jobs:** web $web, server shards $server, layout shards $layout, tutorial $tutorial ($EVENT: $why)" >> "$GITHUB_STEP_SUMMARY"
 
   layout-shard:
     name: layout shard ${{ matrix.shard }} (${{ matrix.profiles }})
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: needs.changes.outputs.layout == 'true'
     runs-on: ubuntu-latest
     # A shard took 11-18 minutes when there were four. The check itself stops at 25 minutes
     # (LAYOUT_GLOBAL_TIMEOUT_MIN, over twice a fast runner's ~10), so the
@@ -386,7 +511,8 @@ jobs:
           if-no-files-found: ignore
 
   # The whole layout check passed: every shard above succeeded, or the
-  # change does not touch the game page and they were skipped. Release and
+  # `changes` job skipped them (no change to the game page, or a revamp merge
+  # of branches whose CI passed). Release and
   # merge checks can keep reading the one job named `layout`.
   layout:
     needs: [changes, layout-shard]
@@ -413,7 +539,7 @@ jobs:
       - name: Every layout shard passed
         env:
           CHANGES: ${{ needs.changes.result }}
-          NEEDED: ${{ needs.changes.outputs.web }}
+          NEEDED: ${{ needs.changes.outputs.layout }}
           SHARDS: ${{ needs.layout-shard.result }}
         run: |
           echo "changes job: $CHANGES, layout check needed: $NEEDED, layout shards: $SHARDS"
@@ -421,7 +547,7 @@ jobs:
           if [ "$NEEDED" = true ]; then
             test "$SHARDS" = success
           else
-            echo "No change to the game page: the layout check was skipped."
+            echo "Skipped by the changes job (see its summary): the layout check did not run."
             test "$SHARDS" = skipped
           fi
 
@@ -442,8 +568,14 @@ jobs:
   # Classic phone. The `tutorial` job after them passes only when both parts
   # passed and every screen of e2e/tutorial/playwright.config.ts is in one
   # part; scripts/release.sh reads that one name.
+  #
+  # The parts run when web/ changed (on a push to revamp or main also server/),
+  # see the `changes` job. When they are skipped, the `tutorial` job is skipped
+  # too (not green): release.sh then refuses that run, and wants the full check.
   tutorial-part:
     name: tutorial ${{ matrix.part }} (${{ matrix.screens }})
+    needs: changes
+    if: needs.changes.outputs.tutorial == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -536,8 +668,9 @@ jobs:
   # they walked every screen. Release checks (scripts/release.sh) read the
   # one job named `tutorial`.
   tutorial:
-    needs: tutorial-part
-    if: always()
+    needs: [changes, tutorial-part]
+    # Skipped with the parts (see above); runs, and fails, when `changes` failed.
+    if: always() && (needs.changes.outputs.tutorial == 'true' || needs.changes.result != 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
