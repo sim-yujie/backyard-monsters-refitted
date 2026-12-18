@@ -3517,3 +3517,27 @@
   background: none;
   filter: brightness(1.1);
 }
+
+/* Figures, the drawer's counts and "Traps hidden" are words, not pills: a
+   pill on these plates reads as a button (astra, batch 1a; rule 9). The
+   figures sit apart with a dot between them. */
+.kit :is(.planner-layouts__figure, .planner-inventory__tag, .planner-snapshot__note) {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-image: none;
+}
+
+.kit .planner-layouts__meta {
+  gap: 0;
+}
+
+.kit .planner-layouts__figure + .planner-layouts__figure::before {
+  content: "·";
+  margin-inline: 8px;
+  color: rgb(243 230 207 / 60%);
+}
+
+.kit .planner-inventory__summary {
+  gap: 4px 14px;
+}
