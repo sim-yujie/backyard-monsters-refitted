@@ -2698,10 +2698,6 @@
   border-image-source: var(--kit-slot-on);
 }
 
-.kit.mr2-filter .mr2-filter__jump {
-  box-shadow: inset 0 0 0 2px rgb(95 184 255 / 45%);
-}
-
 .kit.mr2-filter .mr2-filter__foot {
   border-top: 0;
   background: linear-gradient(rgb(0 0 0 / 0%), rgb(0 0 0 / 30%));

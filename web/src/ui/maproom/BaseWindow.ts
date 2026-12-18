@@ -560,9 +560,9 @@ export class BaseWindow {
     }
     const plan = answer.plan;
     if (!plan) {
-      const hint = this.repeat?.detail.querySelector(".auto-attack-action__line")?.textContent ?? "";
+      // One short hint (rule 9; UX review, batch 2): how a plan is made, in six words.
       const box = make("div", "yard-card__empty base-window__empty");
-      box.append(make("strong", "base-window__empty-title", "No Repeat plan yet"), make("span", "", hint));
+      box.append(make("strong", "base-window__empty-title", "No Repeat plan yet"), make("span", "", "Win at full health to save one."));
       this.sideBody.append(box);
       return;
     }

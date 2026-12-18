@@ -93,7 +93,8 @@ export type FriendFilter = "help" | "online" | "gift";
 
 /** The filter buttons, in order. */
 export const FRIEND_FILTERS: readonly { readonly id: FriendFilter; readonly label: string }[] = [
-  { id: "help", label: "Can help" },
+  // The Friends window's own words for the group (UX review, batch 2): they can use your help.
+  { id: "help", label: "Can use help" },
   { id: "online", label: "Online" },
   { id: "gift", label: "Gift not sent" },
 ];

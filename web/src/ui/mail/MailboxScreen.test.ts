@@ -548,7 +548,7 @@ describe("truces in the mailbox (#203)", () => {
     await openFirst(host);
     expect(stateOf(host)).toBe("Waiting");
     expect(card(host)?.textContent).toContain("7 days of peace.");
-    expect(card(host)?.textContent).toContain("Answer in 6 days.");
+    expect(card(host)?.textContent).toMatch(/Answer by \d+ \w+\./);
     expect(actions(host).map((one) => one.textContent)).toEqual(["Accept", "Reject"]);
     expect(host.querySelector(".mail-message__label")).toBeNull();
     expect(host.querySelector(".mail-pane__truce")).toBeNull();
