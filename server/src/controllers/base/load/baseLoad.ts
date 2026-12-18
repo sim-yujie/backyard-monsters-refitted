@@ -168,7 +168,7 @@ export const baseLoad: KoaController = async (ctx) => {
   if (type === BaseMode.BUILD || ATTACK_MODES.has(type)) {
     await finaliseBeforeLoad(user.userid, type, baseid, attacking);
     // So is an Inferno player attack they left (`infernoPlayerFinalise.ts`).
-    if (infernoConfig.enabled) await closeInfernoPlayerAttacksOf(user.userid, type);
+    if (infernoConfig.enabled) await closeInfernoPlayerAttacksOf(user.userid, type, attacking);
   }
 
   await postgres.em.populate(user, ["save"]);
