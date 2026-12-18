@@ -13,7 +13,8 @@ ROWS = [
     ("own", "yardtester: own profile"),
     ("picker", "yardtester: title picker"),
     ("settings", "yardtester: Settings > Account"),
-    ("other", "agenttester views yardtester"),
+    ("other", "agenttester views yardtester: common title"),
+    ("rare:other", "agenttester views yardtester: rare title"),
     ("chat", "agenttester: chat strip (tap name)"),
 ]
 
@@ -26,13 +27,15 @@ def font(size):
 
 
 def build(size, col_w):
-    gap, label_w, head_h = 24, 260, 90
+    gap, label_w, head_h = 24, 440, 90
     cells = {}
     row_h = {}
     for key, _ in ROWS:
         h = 0
         for look, _ in LOOKS:
-            im = Image.open(RAW / f"{size}-{look}-{key}-crop.png").convert("RGB")
+            prefix, _, view = key.rpartition(":")
+            path = RAW / f"{size}{'-' + prefix if prefix else ''}-{look}-{view}-crop.png"
+            im = Image.open(path).convert("RGB") if path.exists() else Image.new("RGB", (40, 40), (26, 28, 32))
             if im.width > col_w:
                 im = im.resize((col_w, round(im.height * col_w / im.width)), Image.LANCZOS)
             cells[(key, look)] = im

@@ -287,15 +287,18 @@ export class ProfileDialog {
       return card;
     }
     if (look === "b") {
-      // The portrait and name on a plate, the title's ribbon across its foot.
+      // The portrait and name on a plate, the title's ribbon across its foot,
+      // then level and alliance under it: name -> title -> the rest (astra r1).
+      const head = el("div", "tblock-head");
       const block = el("div", `tblock${title ? "" : " tblock--bare"}`);
       const top = el("div", "tblock__top");
       const words = el("div", "tblock__words");
-      words.append(name, tags);
+      words.append(name);
       top.append(frame, words);
       block.append(top);
       if (title) block.append(title);
-      return block;
+      head.append(block, tags);
+      return head;
     }
     // c: the title billed over the name; its medal pinned on the portrait.
     // One grid: on a phone the billing runs across the top, over portrait and name.

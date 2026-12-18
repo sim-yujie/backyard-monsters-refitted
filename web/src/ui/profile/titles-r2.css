@@ -227,10 +227,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 36px;
+  height: 36px;
   border: 0 solid transparent;
-  border-image: var(--kit-key) var(--kit-key-slice) fill / 9px stretch;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / 10px stretch;
 }
 
 @media (hover: hover) {
@@ -367,6 +367,12 @@
 }
 
 /* ══ Look b: the title ribbon ═══════════════════════════════════════════ */
+.tblock-head {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .tblock {
   display: flex;
   flex-direction: column;
@@ -446,23 +452,35 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  width: calc(100% - 36px);
-  min-height: 48px;
-  padding: 4px 18px;
+  width: calc(100% - 28px);
+  min-height: 54px;
+  padding: 5px 16px 4px;
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: 22px;
   line-height: 1.05;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--kit-ink-dark);
   text-shadow: 0 1px 0 rgb(255 255 255 / 55%);
   overflow: hidden;
 }
 
-.title-ribbon__name {
+/* The name, the rarity studs centred under it. */
+.title-ribbon__words {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
   min-width: 0;
+}
+
+.title-ribbon__name {
   white-space: nowrap;
   text-align: center;
+}
+
+.title-ribbon__words > .title-tier {
+  margin: 0;
 }
 
 /* The face's metal, under the words. */
@@ -476,11 +494,16 @@
   filter: drop-shadow(0 3px 2px rgb(0 0 0 / 60%));
 }
 
+/* Rare: muted brass. Legendary: warm bright gold (and the glint below). */
 .title-ribbon--rare .title-ribbon__face::before,
 .title-ribbon--legendary .title-ribbon__face::before {
   border-image-source: var(--kit-badge);
   border-image-slice: var(--kit-badge-slice) fill;
-  filter: hue-rotate(14deg) saturate(1.05) brightness(1.18) drop-shadow(0 3px 2px rgb(0 0 0 / 60%));
+  filter: hue-rotate(22deg) saturate(0.5) brightness(0.92) drop-shadow(0 3px 2px rgb(0 0 0 / 60%));
+}
+
+.title-ribbon--legendary .title-ribbon__face::before {
+  filter: hue-rotate(16deg) saturate(1.2) brightness(1.25) drop-shadow(0 0 6px rgb(255 200 80 / 55%)) drop-shadow(0 3px 2px rgb(0 0 0 / 60%));
 }
 
 .title-ribbon--rare .title-ribbon__face,
@@ -539,7 +562,11 @@
 .title-ribbon--rare .title-ribbon__tail,
 .title-ribbon--legendary .title-ribbon__tail {
   background-image: var(--kit-badge);
-  filter: hue-rotate(14deg) brightness(0.62);
+  filter: hue-rotate(22deg) saturate(0.5) brightness(0.55);
+}
+
+.title-ribbon--legendary .title-ribbon__tail {
+  filter: hue-rotate(16deg) brightness(0.68);
 }
 
 .title-ribbon .title-tier__stud {
@@ -662,12 +689,6 @@
   gap: 1px;
 }
 
-.chat-box__player-name--titled.chat-box__player-name--b {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-}
-
 .chat-box__player-words {
   min-width: 0;
   max-width: 100%;
@@ -683,9 +704,9 @@
   max-width: 100%;
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.15;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   white-space: nowrap;
   color: var(--tier-common);
@@ -708,34 +729,10 @@
   text-overflow: ellipsis;
 }
 
-/* b: a tiny metal ribbon chip after the name. */
-.chat-title--b {
-  flex: none;
-  padding: 2px 9px 1px;
-  border: 0 solid transparent;
-  border-image: var(--kit-tag) var(--kit-tag-slice) fill / 6px stretch;
-  color: var(--kit-ink-dark);
-  text-shadow: 0 1px 0 rgb(255 255 255 / 50%);
-}
-
-.chat-title--b.chat-title--rare,
-.chat-title--b.chat-title--legendary {
-  border-image-source: var(--kit-badge);
-  border-image-slice: var(--kit-badge-slice) fill;
-  color: var(--kit-ink-dark);
-}
-
-.chat-title--b.chat-title--legendary .chat-title__name {
-  background: none;
-  color: var(--kit-ink-dark);
-  -webkit-text-stroke: 0;
-  filter: none;
-  animation: none;
-}
-
 /* c: the billing over the name, smaller. */
 .chat-title--c {
-  letter-spacing: 0.2em;
+  font-size: 12px;
+  letter-spacing: 0.16em;
 }
 
 /* ── The picker in a round-2 look: caps names in their rarity colour ── */
@@ -781,11 +778,12 @@
     height: 76px;
   }
 
+  /* Name, then the title, then level and alliance (astra r1: the title is the subtitle). */
   .tcard {
     grid-template-areas:
       "pic name"
-      "pic tags"
-      "title title";
+      "title title"
+      "tags tags";
     column-gap: 14px;
     row-gap: 8px;
     padding: 12px 14px 10px;
@@ -815,8 +813,9 @@
   }
 
   .title-ribbon__face {
-    font-size: 17px;
-    letter-spacing: 0.12em;
+    font-size: 19px;
+    letter-spacing: 0.05em;
+    padding-inline: 12px;
   }
 
   .title-medal {
@@ -849,4 +848,35 @@
 :root section.chat-box.chat-box--ticker .chat-box__player-name--titled .chat-box__player-words::after {
   content: " \203A";
   color: var(--tk-muted);
+}
+
+/* The picker's rarity word under an earned title's name. */
+.title-picker__namebox {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.title-picker__rarity {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--tier-common-deep);
+}
+
+.title-picker__rarity--rare {
+  color: var(--tier-rare-deep);
+}
+
+.title-picker__rarity--legendary {
+  color: var(--tier-legend-deep);
+}
+
+@media (max-width: 620px) {
+  .tcard > .profile__name {
+    align-self: center;
+  }
 }

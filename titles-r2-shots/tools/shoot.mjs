@@ -11,7 +11,7 @@ const { launchOnGpu } = await import("/home/yujiesim/Coding/backyard-monsters-re
 const [user, w, h, lookArg] = process.argv.slice(2);
 const looks = (lookArg ?? "today,a,b,c").split(",");
 const W = Number(w), H = Number(h);
-const size = W < 900 ? "phone" : "pc";
+const size = (W < 900 ? "phone" : "pc") + (process.env.SUFFIX ?? "");
 const dir = "/home/yujiesim/Coding/backyard-monsters-refitted/worktrees/titles-r2/titles-r2-shots/raw";
 mkdirSync(dir, { recursive: true });
 const { browser, card } = await launchOnGpu(chromium, { args: ["--mute-audio"] });

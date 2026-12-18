@@ -139,8 +139,10 @@ export const titleRibbon = (title: ShownTitle): HTMLElement => {
   const name = lookName(title.id, title.name);
   ribbon.title = `${name} (${TIER_WORD[tier]})`;
   const face = el("span", "title-ribbon__face");
-  // The ribbon's metal says the rarity (steel, gold, gold with a glint): no studs.
-  face.append(titleArt(title.id, 32), el("span", "title-ribbon__name", name));
+  // The metal says the rarity (steel, brass, gold with a glint) and the studs under the name say it again.
+  const words = el("span", "title-ribbon__words");
+  words.append(el("span", "title-ribbon__name", name), tierMark(title.id));
+  face.append(titleArt(title.id, 32), words);
   ribbon.append(el("span", "title-ribbon__tail title-ribbon__tail--left"), el("span", "title-ribbon__tail title-ribbon__tail--right"), face);
   return ribbon;
 };
@@ -187,7 +189,6 @@ export const chatStripTitle = (title: ShownTitle, look: TitleLook = titleLook())
   const tier = titleTier(title.id);
   const tag = el("span", `chat-title chat-title--${look} chat-title--${tier}`);
   tag.append(el("span", "chat-title__name", lookName(title.id, title.name)));
-  if (look === "a") tag.append(tierMark(title.id));
   return tag;
 };
 
@@ -349,14 +350,19 @@ export class TitlePicker {
       const look = titleLook();
       pick.append(titleArt(title.id, 32), el("span", "title-picker__name", lookName(title.id, title.name, look)));
       if (look !== "today") {
-        pick.classList.add(`title-picker__pick--${titleTier(title.id)}`);
-        pick.append(tierMark(title.id));
+        const tier = titleTier(title.id);
+        pick.classList.add(`title-picker__pick--${tier}`);
+        // The rarity in words under the name, so the studs are explained (astra r1).
+        const words = el("span", "title-picker__namebox");
+        words.append(pick.querySelector(".title-picker__name") as HTMLElement, el("span", `title-picker__rarity title-picker__rarity--${tier}`, TIER_WORD[tier]));
+        pick.append(words, tierMark(title.id));
       }
     } else {
       pick.classList.add("title-picker__pick--none");
       pick.append(el("span", "title-picker__name", TITLE_TEXT.none));
     }
-    if (on) pick.append(el("span", "title-picker__on kit-badge", TITLE_TEXT.showing));
+    // Round-2 looks say "Equipped", the word games use for a worn title (astra r1).
+    if (on) pick.append(el("span", "title-picker__on kit-badge", titleLook() === "today" ? TITLE_TEXT.showing : "Equipped"));
     pick.addEventListener("click", () => void this.pick(title));
     item.append(pick);
     return item;
