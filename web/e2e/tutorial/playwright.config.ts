@@ -131,6 +131,8 @@ export default defineConfig({
         QUIET_LOGIN: "0",
         DEV_SANDBOX: "false",
         INFERNO_ENABLED: process.env["INFERNO_ENABLED"] ?? "on",
+        // Beta 12's Inferno part (`INFERNO_NEXT`) as live ships it: off.
+        INFERNO_NEXT: process.env["INFERNO_NEXT"] ?? "off",
         USE_VERSION_MANAGEMENT: "disabled",
         ATTACK_FINALISER_SWEEP: "off",
         RETENTION_SWEEP: "off",
