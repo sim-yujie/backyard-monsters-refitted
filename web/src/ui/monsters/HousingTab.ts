@@ -2,6 +2,7 @@ import { expansionEndsAt, housingExpansionOf } from "@/game/monsters/housing";
 import { monsterRealmOf, monsterWords } from "@/game/monsters/realm";
 import { actionKey, YardChangeReason, type YardChange } from "@/game/yard/YardStore";
 import { formatAmount, formatCountdown } from "@/ui/format";
+import { iconAmount } from "@/ui/gameIcon";
 import { resourceAmount } from "@/ui/resourceIcon";
 import "@/ui/styles/housing.css";
 import { ShinyButton } from "@/ui/yard/ShinyButton";
@@ -56,6 +57,7 @@ export class HousingTab implements MonstersTab {
     });
     const words = monsterWords(monsterRealmOf(context.binding.store.kind));
     this.expansion = housingSection("housing-expansion", words.expansion);
+    this.expansion.classList.add("kit-plate");
     scroll.append(this.view.element, this.expansion);
 
     this.element.append(this.status.element, scroll);
@@ -113,29 +115,33 @@ export class HousingTab implements MonstersTab {
     this.syncPending();
   }
 
+  /**
+   * The expansion as a plate (window layout, rule 9: icons and numbers): its
+   * name, "+25%" and "24h", and Expand with its Shiny price; while one runs,
+   * "+25%" and the time left, no button.
+   */
   private renderExpansion(ends: number | null, now: number): void {
     this.drawnExpansion = ends;
     this.expansionClock = null;
-    const text = document.createElement("p");
-    text.className = "housing-expansion__text";
+    const row = document.createElement("div");
+    row.className = "housing-expansion__row";
+    const more = iconAmount("housing", "+25%", { size: 24, label: "Every building houses 25% more", className: "housing-expansion__chip" });
+    this.expansion.classList.toggle("housing-expansion--on", ends !== null);
 
     if (ends !== null) {
       this.buyButton?.destroy();
       this.buyButton = null;
-      const clock = document.createElement("strong");
-      clock.className = "housing-expansion__clock";
-      clock.textContent = formatCountdown(ends - now);
-      this.expansionClock = clock;
-      text.classList.add("housing-expansion__text--on");
-      text.append("On: every building houses 25% more for ", clock, ".");
-      fillSection(this.expansion, [text]);
+      const clock = iconAmount("time", formatCountdown(ends - now), { size: 24, label: "Time left", className: "housing-expansion__chip housing-expansion__clock" });
+      this.expansionClock = clock.querySelector<HTMLElement>(".icon-amount__value") ?? clock;
+      row.append(more, clock);
+      fillSection(this.expansion, [row]);
       return;
     }
 
-    text.textContent = "Every building houses 25% more for 24 hours.";
+    const time = iconAmount("time", "24h", { size: 24, label: "For 24 hours", className: "housing-expansion__chip" });
     if (!this.buyButton) {
       this.buyButton = new ShinyButton({
-        label: monsterRealmOf(this.store.kind) === "inferno" ? "Expand Compound" : "Expand housing",
+        label: "Expand",
         spell: formatAmount,
         onSpend: () => void this.runBuy(),
         className: "housing-expansion__buy",
@@ -143,7 +149,8 @@ export class HousingTab implements MonstersTab {
     }
     this.buyButton.setPrice(this.offer.price);
     this.buyButton.setBlocked(this.store.credits < this.offer.price ? "Not enough Shiny." : null);
-    fillSection(this.expansion, [text, this.buyButton.element]);
+    row.append(more, time, this.buyButton.element);
+    fillSection(this.expansion, [row]);
   }
 
   private syncPending(): void {

@@ -356,7 +356,9 @@ describe("the Weekly poster", () => {
     expect(body.querySelector(".nb-poster__title")?.textContent).toBe("Weekly quests");
     expect(body.querySelectorAll(".nb-quest")).toHaveLength(3);
     expect(body.querySelector(".nb-quest__back")).toBeNull();
-    expect(body.querySelector('.nb-quests__bonus[data-bonus="weekly"] .nb-quests__bonus-words')?.textContent).toBe("All 3");
+    expect(body.querySelector('.nb-quests__bonus[data-bonus="weekly"] .nb-quests__bonus-words')?.textContent).toBe("1/3");
+    // Done is counted once, at the chest: no "1 of 3 done" under the title (window layout rule 9).
+    expect(body.querySelector(".nb-poster__sub")).toBeNull();
     expect(body.querySelector(".nb-quests__bonus")?.textContent).toContain("+10");
     // Wednesday 10:00 to Monday 00:00.
     expect(body.querySelector(".nb-quests__reset")?.textContent).toBe("4d 14h");
@@ -403,10 +405,10 @@ describe("the Weekly poster", () => {
 });
 
 describe("the Alerts poster", () => {
-  it("lists the alerts newest first, a dot on each unread one, and says how many are new", () => {
+  it("lists the alerts newest first, a dot on each unread one, and no '1 new' line (the dots and the sign say it)", () => {
     const body = build(contextOf(), "alerts");
     expect(body.querySelector(".nb-poster__title")?.textContent).toBe("Alerts");
-    expect(body.querySelector(".nb-poster__sub")?.textContent).toBe("1 new");
+    expect(body.querySelector(".nb-poster__sub")).toBeNull();
     const rows = [...body.querySelectorAll<HTMLElement>(".nb-alert")];
     expect(rows.map((row) => row.dataset["id"])).toEqual(["3", "2", "1"]);
     expect(rows.map((row) => row.querySelector(".nb-alert__dot") !== null)).toEqual([true, false, false]);
@@ -447,6 +449,18 @@ describe("the Alerts poster", () => {
     const body = build(contextOf(questsView(), failed), "alerts");
     [...body.querySelectorAll<HTMLButtonElement>("button")].find((one) => one.textContent?.trim() === "Try again")!.click();
     expect(failed.load).toHaveBeenCalled();
+  });
+
+  it("says what finished with no 'While you were away:' before it (window layout rule 9)", () => {
+    const away = alert(4, {
+      kind: "away",
+      jobs: [{ kind: "unlock", id: "C17", t: null, at: NOW - 600, detail: {} }] as never,
+    });
+    const body = build(contextOf(questsView(), feed({ list: [away], unread: 1 })), "alerts");
+    const row = body.querySelector<HTMLElement>('.nb-alert[data-id="4"]')!;
+    expect(row.querySelector(".nb-alert__text")?.textContent).toMatch(/^Unlock finished: Slimeattikus/);
+    expect(row.textContent).not.toContain("While you were away");
+    expect(row.title).toMatch(/^Unlock finished: Slimeattikus/);
   });
 
   it("a building in an alert about the yard on screen is a button; one about another yard says which yard", () => {

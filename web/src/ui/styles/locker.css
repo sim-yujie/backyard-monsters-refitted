@@ -1,0 +1,391 @@
+/*
+ * The Monster Locker's Unlock tab (`LockerTab.ts`) in the window layout
+ * (owner, desk win-layout1 and hatch-layout1, 17-18 Dec 2026;
+ * notes/decisions/window-layout.md): the Hatch tab's order and parts. The
+ * unlock running now in the queue's wooden rack, the monsters as the Hatch
+ * tab's cards (hatch.css `.hatch-monster`, the kit's card), the chosen
+ * monster on a plate beside them (a bar under them on a phone).
+ *
+ * The old list-and-card rules in monsters.css stay for the Train and Lab
+ * tabs, which still share their classes; everything here is under `.locker`
+ * so it wins over them without touching those tabs.
+ */
+
+/* ── The frame: as wide as the Hatch tab's, so the cards sit nine across ── */
+
+@media (min-width: 620.02px) {
+  .monsters-screen[data-tab="unlock"] {
+    width: min(1160px, calc(100vw - 2 * var(--space-4)));
+    --centre-min-width: 1212px;
+  }
+
+  :root[data-skin] .monsters-screen[data-tab="unlock"] {
+    width: min(1160px + 2 * var(--skin-edge), calc(100vw - 2 * var(--space-4)));
+  }
+}
+
+/* ── The unlock running: the rack, its slot, the bar with the time on it ── */
+
+.locker .locker__running-slot {
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.locker .locker-running {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: 10px 14px;
+  border-radius: 0;
+  background: none;
+}
+
+.locker .locker-running__slot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+}
+
+.locker .locker-running__picture {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+
+.locker .locker-running__main {
+  flex: 1 1 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.locker .locker-running__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.locker .locker-running__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 400;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* "×5 · 3h 59m" while the Overdrive runs. */
+.locker .locker-running__overdrive {
+  margin: 0;
+  color: #9dff7a;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 85%);
+}
+
+.locker .locker-running__overdrive:empty {
+  display: none;
+}
+
+/* The bar with its time left on it, as the health bar has its numbers. */
+.locker .locker-running__bar {
+  position: relative;
+  height: 22px;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 6px;
+  background: rgb(0 0 0 / 50%);
+}
+
+.locker .locker-running__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(#7fd0ff, #2f8fd6);
+}
+
+.locker .locker-running__countdown {
+  position: relative;
+  display: block;
+  font-family: var(--font-display);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
+  color: #fff8ec;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 0 #1a1008, 1px 0 0 #1a1008, -1px 0 0 #1a1008, 0 -1px 0 #1a1008;
+}
+
+.locker .locker-running__buttons {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.locker .locker-running__buttons .shiny-button {
+  min-height: 44px;
+}
+
+.locker .locker-cancel {
+  display: flex;
+}
+
+.locker .locker-cancel__open {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  color: #ff8a70;
+  font-family: var(--font-display);
+  text-shadow: 0 1px 1px rgb(0 0 0 / 85%);
+}
+
+.locker .locker-cancel--confirming {
+  flex: 1 1 100%;
+  border-color: #ff8a70;
+  background: rgb(0 0 0 / 35%);
+}
+
+/* ── The cards beside the plate ─────────────────────────────────────────── */
+
+.locker .locker__body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.locker .locker__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+  align-content: start;
+  gap: var(--space-2);
+  min-height: 0;
+  margin: 0;
+  padding: 2px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.locker .locker__grid > li {
+  display: flex;
+  min-width: 0;
+}
+
+/* An unlocked card has nothing under its name: the row keeps its height. */
+.locker .locker-card__state {
+  min-height: 18px;
+}
+
+.locker .locker-card--unlocking .hatch-monster__picture {
+  filter: grayscale(0.6) brightness(0.8);
+}
+
+.locker .locker-card--unlocking .locker-card__state {
+  color: #9fd8ff;
+}
+
+/* ── The chosen monster's plate ─────────────────────────────────────────── */
+
+.locker .locker__detail {
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 100%;
+  min-height: 0;
+  padding: 14px 16px 16px;
+  overflow-y: auto;
+}
+
+.locker .locker-detail__head {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.locker .locker-detail__portrait {
+  width: 84px;
+  height: 84px;
+  border: 0;
+  background: none;
+}
+
+.locker .locker-detail__heading {
+  flex: 1 1 auto;
+  gap: 6px;
+}
+
+.locker .locker-detail__name {
+  font-size: 24px;
+  font-weight: 400;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.locker .locker-detail__heading {
+  align-self: center;
+  min-width: 0;
+}
+
+.locker .locker-detail__name {
+  overflow-wrap: anywhere;
+}
+
+/* The four numbers, Details at the row's end. */
+.locker .locker-detail__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.locker .locker-detail__stats {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  gap: 4px 12px;
+}
+
+.locker .locker-detail__more {
+  flex: none;
+  min-height: 40px;
+}
+
+.locker .locker-detail__blurb[hidden] {
+  display: none;
+}
+
+/* What unlocking costs and takes, then Unlock and Instant: no box of its own,
+   the plate is the box. */
+.locker .locker-detail__action {
+  position: static;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.locker .locker-detail__action[hidden] {
+  display: none;
+}
+
+.locker .locker-detail__cost {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.locker .locker-detail__buttons {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.locker .locker-detail__buttons .btn {
+  min-height: 48px;
+}
+
+.locker .locker-detail__hatch {
+  align-self: stretch;
+  min-height: 48px;
+}
+
+/* ── A phone: the cards scroll; the plate is a bar under them ───────────── */
+
+@media (max-width: 620px) {
+  .locker .locker__running-slot {
+    padding: var(--space-2) var(--space-3) 0;
+  }
+
+  .locker .locker-running {
+    padding: 8px 10px;
+  }
+
+  .locker .locker-running__slot {
+    width: 52px;
+    height: 52px;
+  }
+
+  .locker .locker-running__picture {
+    width: 40px;
+    height: 40px;
+  }
+
+  .locker .locker-running__main {
+    flex-basis: 160px;
+  }
+
+  /* Finish now, the Overdrive and Cancel share one row: each price under its word. */
+  .locker .locker-running__buttons {
+    flex: 1 1 auto;
+    min-width: 220px;
+  }
+
+  .locker .locker-running__buttons > * {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .locker .locker-running__buttons .shiny-button {
+    flex-direction: column;
+    gap: 0;
+    width: 100%;
+    padding-inline: var(--space-1);
+    line-height: 1.1;
+  }
+
+  .locker .locker-cancel {
+    flex: none;
+  }
+
+  .locker .locker__body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(120px, 1fr) auto;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3) var(--space-3);
+  }
+
+  .locker .locker__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .locker .locker__detail {
+    align-self: stretch;
+    gap: 6px;
+    padding: 10px 12px 12px;
+    overflow: visible;
+  }
+
+  .locker .locker-detail__portrait {
+    width: 52px;
+    height: 52px;
+  }
+
+  .locker .locker-detail__name {
+    font-size: var(--text-lg);
+  }
+}
+
+/* A phone on its side: the plate beside the cards again, narrower. */
+@media (min-width: 620.02px) and (max-height: 500px) {
+  .locker .locker__body {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    overflow: hidden;
+  }
+
+  .locker .locker-detail__portrait {
+    width: 52px;
+    height: 52px;
+  }
+}

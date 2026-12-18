@@ -15,7 +15,7 @@ import { el } from "@/ui/dom";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { formatCountdown } from "@/ui/format";
 import { resourceIcon } from "@/ui/resourceIcon";
-import { jobLine, jobLineText } from "@/ui/yard/JobNotices";
+import { AWAY_PREFIX, jobLine, jobLineText } from "@/ui/yard/JobNotices";
 import { artUrl } from "../../artUrl";
 import { registerBoardTab, type BoardContext, type BoardTab, type PosterSpec } from "./contract";
 import {
@@ -87,8 +87,8 @@ const claimPoster = (quests: QuestsView, day: string): PosterSpec => ({
       coin.setAttribute("aria-label", `Day ${one.day}: ${one.shiny} Shiny${one.state === "claimed" ? ", claimed" : ""}`);
       days.append(coin);
     }
-    const sub = login.claimedToday ? `Day ${login.onCard} of 7` : `Day ${login.day} of 7`;
-    body.append(posterHead("Daily Shiny", sub), days);
+    // Today's day is the lit coin: no "Day 1 of 7" over it (window layout, rule 9).
+    body.append(posterHead("Daily Shiny"), days);
     if (login.claimedToday) {
       const done = el("p", "nb-claim__done");
       done.append(tick(), el("span", "", "Come back tomorrow"));
@@ -396,8 +396,9 @@ const questSetBody = (
   bonus.dataset["bonus"] = period;
   bonus.append(
     posterPicture(artUrl("/assets/popups/loot.png"), "nb-quests__chest"),
-    el("span", "nb-quests__bonus-words", `All ${set.quests.length}`),
+    el("span", "nb-quests__bonus-words", `${done}/${set.quests.length}`),
   );
+  bonus.title = `Finish all ${set.quests.length}: ${done} done`;
   if (set.bonus.claimed) {
     bonus.append(tick());
   } else if (set.bonus.ready) {
@@ -413,7 +414,8 @@ const questSetBody = (
   } else {
     bonus.append(resourceChip("shiny", `+${set.bonus.shiny}`));
   }
-  body.append(posterHead(title, `${done} of ${set.quests.length} done`), list);
+  // How many are done is said once, at the chest, as each row says its own "0/3" (rule 9).
+  body.append(posterHead(title), list);
   const mine = (key: string): boolean =>
     key === bonusKey || key.startsWith(`${period}:`) || (period === "daily" && key.startsWith("swap:"));
   for (const key of [...refusals.keys()].filter(mine)) body.append(refusalLine(refusals.get(key) ?? ""));
@@ -528,12 +530,34 @@ export const alertYard = (alert: GameNotification, here: string | null): string[
     ? []
     : [alert.baseid === null ? "Main yard" : alert.inferno === true ? "Inferno" : "Outpost"];
 
+/** "While you were away: unlock finished: X" -> "Unlock finished: X". */
+export const dropAway = (text: string): string =>
+  text.startsWith(AWAY_PREFIX) ? capitalise(text.slice(AWAY_PREFIX.length)) : text;
+
+const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** {@link dropAway} on a drawn line: its leading prefix out, the first word after it capitalised. */
+const dropAwayNode = (line: HTMLElement): void => {
+  const first = line.firstChild;
+  if (!(first instanceof Text) || !first.data.startsWith(AWAY_PREFIX)) return;
+  first.data = first.data.slice(AWAY_PREFIX.length);
+  const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node as Text;
+    if (text.data.trim() === "") continue;
+    text.data = capitalise(text.data);
+    break;
+  }
+  if (first.data === "") first.remove();
+};
+
 const alertRow = (ctx: BoardContext, alert: GameNotification): HTMLElement => {
   const row = el("li", `nb-alert${alert.read ? "" : " nb-alert--unread"}`);
   row.dataset["id"] = String(alert.id);
   row.tabIndex = 0;
   const yard = alertYardKind(alert, ctx.mounts.store);
-  const words = alertText(alert, yard);
+  // Every alert happened while the player was away and says when: no "While you were away:" before it (rule 9).
+  const words = dropAway(alertText(alert, yard));
   // A building named in an alert about the yard on screen (the main yard, this outpost or the Inferno) is a
   // button that shows it, as the bell's list did.
   const here = ctx.mounts.store.baseid ?? null;
@@ -546,6 +570,7 @@ const alertRow = (ctx: BoardContext, alert: GameNotification): HTMLElement => {
       : null;
   const line =
     alert.kind === "achievement" || alert.kind === "friend" ? el("span", "", words) : jobLine(alert.kind, alert.jobs, select, yard);
+  if (alert.kind === "away") dropAwayNode(line);
   line.classList.add("nb-alert__text");
   const badge = el("span", "nb-alert__icon");
   badge.append(posterIcon(alertIcon(alert, line), 24));
@@ -596,8 +621,9 @@ const alertsPoster = (): PosterSpec => ({
   newKey: null,
   build: (ctx) => {
     const body = posterBody("nb-alerts__body");
-    const { list, failed, unread } = ctx.alerts;
-    body.append(posterHead("Alerts", unread > 0 ? `${unread} new` : undefined));
+    const { list, failed } = ctx.alerts;
+    // The new ones are the rows with a dot, and their count is on the Today sign: no "11 new" line.
+    body.append(posterHead("Alerts"));
     if (list === null) {
       if (failed) {
         body.append(el("p", "nb-poster__line", "Your alerts could not load."));
