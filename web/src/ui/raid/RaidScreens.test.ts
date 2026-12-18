@@ -135,7 +135,9 @@ describe("RaidYardUi", () => {
     expect(t.modal.querySelector(".alarm-pulse")).toBeNull();
     const bar = t.content.querySelector(".raid-bar")!;
     expect(bar.textContent).toContain("WILD MONSTERS SPOTTED!");
-    expect(bar.textContent).toContain("They attack in 2:05");
+    // The hourglass and the time (batch 5); the sentence on hover and as the icon's label.
+    expect(bar.textContent).toContain("2:05");
+    expect(bar.querySelector<HTMLElement>(".raid-bar__line")!.title).toBe("They attack in 2:05");
     buttonNamed(bar, "I'm Ready Now").click();
     expect(t.actions.onEngage).toHaveBeenCalledTimes(1);
 

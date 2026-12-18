@@ -919,3 +919,13 @@
     padding: 4px 10px;
   }
 }
+
+/* "WILD MONSTERS SPOTTED!": the countdown as the alert's hourglass and time. */
+.raid-bar .raid-bar__line:has(.raid-bar__time) {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: #ffd98a;
+  font-family: var(--font-display);
+  font-size: var(--text-md, 1.05rem);
+}

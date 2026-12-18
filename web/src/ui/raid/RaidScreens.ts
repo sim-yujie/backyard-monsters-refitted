@@ -463,7 +463,17 @@ export class RaidBar {
   }
 
   update(stage: RaidStage, busy: RaidBusy): void {
-    this.line.textContent = spottedLine(stage);
+    // The countdown as the alert's hourglass and time (owner, 18 Dec 2026: graphics over text); the words on hover.
+    const words = spottedLine(stage);
+    if (stage.kind === "spotted") {
+      const time = element("span", "raid-bar__time", raidCountdownText(stage.secondsLeft));
+      time.setAttribute("role", "timer");
+      this.line.replaceChildren(gameIcon("time", { size: 24, label: "They attack in" }), " ", time);
+      this.line.title = words;
+    } else {
+      this.line.textContent = words;
+      this.line.removeAttribute("title");
+    }
     this.ready.hidden = stage.kind !== "spotted";
     this.ready.disabled = busy !== null;
   }
