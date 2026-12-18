@@ -210,7 +210,12 @@
   padding: 2px 9px 1px;
   border: 0 solid transparent;
   border-image: var(--kit-badge) var(--kit-badge-slice) fill / 9px stretch;
-  color: var(--kit-ink-dark);
+  /* Light ink with the kit's dark outline, as on the orange main buttons:
+     dark ink on the orange plate did not read at card sizes. */
+  color: #fff8ec;
+  text-shadow:
+    0 1px 0 #2a1606, 1px 0 0 #2a1606, -1px 0 0 #2a1606, 0 -1px 0 #2a1606,
+    1px 1px 0 #2a1606, -1px 1px 0 #2a1606, 0 2px 1px rgb(0 0 0 / 60%);
   font-family: var(--font-display);
   font-size: 14px;
   line-height: 1.2;

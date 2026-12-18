@@ -189,4 +189,23 @@
   .ycard-popup .panel__head {
     gap: 6px;
   }
+
+  /* A banner tile short enough to show whole, name and Equipped included, under the head. */
+  .ycard-banners__grid {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 240px));
+  }
+
+  .ycard-banner {
+    padding: 6px 6px 7px;
+    gap: 4px;
+  }
+
+  .ycard-banner__picture {
+    aspect-ratio: auto;
+    height: 48px;
+  }
+
+  .ycard-banners {
+    padding-top: 4px;
+  }
 }
