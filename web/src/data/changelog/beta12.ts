@@ -36,7 +36,7 @@ export const BETA_12: ChangelogRelease = {
     {
       image: artUrl("/whats-new/beta12-windows.webp"),
       title: "Windows in the junkyard look",
-      text: "The Hatchery's painted look is now on nearly every window: Shop, Build, the Map Room, Champion Cage, Settings and more. Tap a greyed button to see why.",
+      text: "The Hatchery's painted look is now on nearly every window: Shop, Build, the Map Room, Champion Cage, Settings and more. Short lines, with the how-to behind the ? keys.",
     },
     {
       image: artUrl("/whats-new/beta12-chat.webp"),
