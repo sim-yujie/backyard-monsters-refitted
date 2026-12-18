@@ -17,8 +17,11 @@
  * - a greyed answer on the dark key plate, drained of colour (as batch 1's
  *   greyed main button), so it reads as off at a glance;
  * - the kit's parts as classes (`kit-plate`, `kit-pill`, `kit-slot`,
- *   `kit-mcard` (a monster card; `kit-card` is the starter kits' own), `kit-sign`) strong enough to beat each window's own
- *   slate fills and rims, so the TS can simply tag an element.
+ *   `kit-mcard`, `kit-sign`, `kit-badge`) strong enough to beat each
+ *   window's own slate fills and rims, so the TS can simply tag an element
+ *   (`kit-mcard` is a monster card: `kit-card` is the starter kits' own);
+ * - `kit-bar`: a bar with its number on it; `kit-figure`: an icon and a
+ *   short figure ("[wrench] 5 repairing").
  * Words that lie straight on the patchwork wear the kit's black stroke.
  */
 
