@@ -47,7 +47,7 @@ describe("crystal counts", () => {
 
   it("says when an ability waits for its champion or his level", () => {
     const fire = { id: "breathOfFire", name: "Breath of Fire", line: "", fromLevel: 4 } as const;
-    expect(unlockNote(4, fire, null)).toBe("Get Korath to unlock it.");
+    expect(unlockNote(4, fire, null)).toBe("Needs Korath.");
     expect(unlockNote(4, fire, { level: 2 })).toBe("Needs Korath at level 4.");
     // Unlocked already, his Breath of Fire still waits for level 4 in a fight (Flash's gate).
     expect(unlockNote(4, fire, { level: 2 }, true)).toBe("Works from Korath level 4.");

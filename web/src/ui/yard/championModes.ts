@@ -5,6 +5,7 @@ import {
   type ChampionStance,
 } from "@/game/combat/rules";
 import { gameIcon, type GameIconName } from "../gameIcon";
+import { infoKey } from "../infoKey";
 import {
   STANCE_NAMES,
   modeView,
@@ -180,6 +181,9 @@ const traitList = (rows: readonly TraitRow[], kind: "instinct" | "habit", label:
   return list;
 };
 
+/** The Habits "?" key's line. */
+export const HABITS_FADE = "Habits can be learned or lost.";
+
 const tag = (text: string): HTMLElement => {
   const element = document.createElement("p");
   element.className = "champion__trait-tag";
@@ -236,17 +240,21 @@ export const modesBlock = (options: ModesBlockOptions): HTMLElement => {
   panel.dataset["stance"] = stance;
   panel.setAttribute("role", "tabpanel");
   const instincts = mode.instincts.length > 0 ? mode.instincts : [naturalRow(id)];
+  // "Habits can be learned or lost" waits behind the Habits "?" (window trim, 18 Dec 2026).
+  const habitsTag = tag("Habits");
+  habitsTag.classList.add("champion__trait-tag--key");
+  habitsTag.append(infoKey(() => HABITS_FADE, "habits"));
   panel.append(
     group(tag("Instincts"), traitList(instincts, "instinct", "Instincts")),
-    group(tag("Habits"), traitList(mode.habits, "habit", "Habits it learned")),
+    group(habitsTag, traitList(mode.habits, "habit", "Habits it learned")),
   );
 
   const foot = document.createElement("div");
   foot.className = "champion__mode-foot";
   const fade = document.createElement("p");
-  fade.className = "champion__note";
-  // Attack counts are on the Mode tabs alone (astra round 2).
-  fade.textContent = "Habits can be learned or lost.";
+  fade.className = "champion__note u-visually-hidden";
+  // Attack counts are on the Mode tabs alone (astra round 2); the line is the Habits "?" key's, kept for a screen reader.
+  fade.textContent = HABITS_FADE;
   const forget = document.createElement("button");
   forget.type = "button";
   forget.className = "btn btn--ghost champion__forget";

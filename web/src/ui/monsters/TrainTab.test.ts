@@ -131,10 +131,10 @@ describe("TrainTab: slots and list", () => {
     const notes = () => [...card.querySelectorAll(".locker-detail__note")].map((one) => spokenText(one));
     // Octo-ooze at level 3 needs Academy 1 (level 3); Zafreeti at level 1 fits
     // both, and Academy 2 (level 1) is the lower.
-    expect(notes()[1]).toBe("Training upgrades every Octo-ooze, now and in future.");
+    expect(notes()[1]).toBe("Every Octo-ooze, now and later.");
     row(element, "C15").click();
     expect(notes()[0]).toMatch(/ · at Academy 2$/);
-    expect(notes()[1]).toBe("Training upgrades every Zafreeti, now and in future.");
+    expect(notes()[1]).toBe("Every Zafreeti, now and later.");
   });
 
   it("says what to do when nothing is unlocked", () => {

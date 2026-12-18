@@ -98,7 +98,7 @@ export class HousingJuice {
     const realm = monsterRealmOf(this.store.kind);
     const magmaToo = realm !== "inferno" && this.rows.some((row) => isInfernoMonster(row.monster.id));
     const paid = `${monsterWords(realm).goo}${magmaToo ? ` (Inferno monsters: ${monsterWords("inferno").goo})` : ""}`;
-    intro.textContent = `Level ${status.level} Juicer: each monster gives back ${Math.round(status.rate * 100)}% of its hatch cost in ${paid}. Juiced monsters are gone for good.`;
+    intro.textContent = `Returns ${Math.round(status.rate * 100)}% of hatch cost in ${paid}. No undo.`;
 
     if (this.rows.length === 0) {
       this.selection.clear();

@@ -457,7 +457,7 @@ export class TrainTab implements MonstersTab {
       // Training is a player-wide level, not one monster's (issue #180).
       const scope = document.createElement("p");
       scope.className = "locker-detail__note";
-      scope.textContent = `Training upgrades every ${monster.name}, now and in future.`;
+      scope.textContent = `Every ${monster.name}, now and later.`;
       action.append(scope);
       if (gate) action.append(gateLine(gate, this.realm));
       const buttons = document.createElement("div");

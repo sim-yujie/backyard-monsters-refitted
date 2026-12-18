@@ -108,7 +108,7 @@ describe("ChampionPanel: no champion", () => {
 
   it("says nothing about eggs or hatching: raising is instant (owner, 2026-10-28)", () => {
     const { element } = setup([]);
-    expect(element.textContent).toContain("Raising is free.");
+    expect(element.textContent).toContain("Free to raise.");
     expect(element.textContent).not.toMatch(/egg|hatch/i);
     expect(element.querySelector(".champion-card__hatch")).toBeNull();
   });
@@ -423,7 +423,7 @@ describe("ChampionPanel: Modes, instincts and habits (champion modes round 2)", 
 describe("ChampionPanel: a hungry champion", () => {
   it("says it is hungry and when it starves, and feeds from housing", () => {
     const { element, spies } = setup([gorgo({ ft: T0 - HOUR })]);
-    expect(textOf(element, ".champion__hunger").trim()).toBe("Hungry! Feed it within 23h 0m or it loses a feed.");
+    expect(textOf(element, ".champion__hunger").trim()).toBe("Hungry! Feed within 23h 0m or it loses a feed.");
     expect(element.querySelector(".champion__hunger--hungry")).not.toBeNull();
     expect(textOf(element, ".champion__recipe")).toBe("15 Octo-oozeyou have 40");
     const feed = buttonNamed(element, "Feed now")!;
@@ -437,7 +437,7 @@ describe("ChampionPanel: a hungry champion", () => {
     const { element } = setup([gorgo({ ft: T0 - HOUR, l: 2 })]);
     // Level 2 Gorgo eats 10 Octo-ooze and 5 Wormzer; housing has no Wormzer.
     expect(buttonNamed(element, "Feed now")!.disabled).toBe(true);
-    expect(element.textContent).toMatch(/Not enough \w+: you have 0 of 5/);
+    expect(element.textContent).toMatch(/Not enough \w+ \(0 of 5\)/);
   });
 });
 
@@ -549,7 +549,7 @@ describe("hunger words", () => {
 
   it("at the top level talks about the food bonus", () => {
     const top = view(gorgo({ l: 6, fb: 2, hp: 227_500, ft: T0 - HOUR }));
-    expect(hungerText(top, T0).detail).toBe("Feed it within 23h 0m or it loses a food bonus.");
+    expect(hungerText(top, T0).detail).toBe("Feed within 23h 0m or it loses a food bonus.");
   });
 
   it("with nothing to lose it just asks for food", () => {
@@ -561,7 +561,7 @@ describe("hunger words", () => {
     const starving = view(gorgo({ fd: 2, ft: T0 - 25 * HOUR }));
     expect(hungerText(starving, T0)).toEqual({
       title: "Starving!",
-      detail: "It went too long without food and loses a feed.",
+      detail: "It loses a feed.",
     });
   });
 });
@@ -581,9 +581,18 @@ describe("ChampionPanel: stats and Krallen", () => {
     expect(element.textContent).toMatch(/Arrows show level 2/);
   });
 
-  it("at the top level names what the next food-bonus rank adds", () => {
+  it("at the top level shows what the next food-bonus rank adds as arrows on the chips", () => {
     const { element } = setup([gorgo({ l: 6, fb: 1, hp: 227_500 })]);
-    expect(element.textContent).toMatch(/Next food-bonus rank \(2 of 3\): \+/);
+    const stats = element.querySelector(".champion__stats")!;
+    expect(stats.querySelectorAll(".champion__stat-next").length).toBeGreaterThan(0);
+    expect(element.textContent).toMatch(/Arrows show food bonus 2 \/ 3\./);
+    expect(element.textContent).not.toMatch(/Next food-bonus rank/);
+  });
+
+  it("at the top level with every food bonus shows no arrows", () => {
+    const { element } = setup([gorgo({ l: 6, fb: 3, hp: 227_500 })]);
+    expect(element.querySelectorAll(".champion__stat-next").length).toBe(0);
+    expect(element.textContent).not.toMatch(/Arrows show/);
   });
 
   it("shows Krallen under the cage and heals him with the special action", () => {
