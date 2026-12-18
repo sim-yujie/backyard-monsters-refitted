@@ -355,13 +355,11 @@
   color: #f3e6cf;
 }
 
-/* Steps bought, time left: a small dark tin strip, numbers first. */
+/* Steps bought, time left: plain words on the plate, never a strip that
+   could read as a button (astra, batch 1a). */
 .kit .shop-card__meta {
   align-self: flex-start;
-  padding: 3px 12px;
-  border: 0 solid transparent;
-  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
-  color: var(--kit-ink);
+  color: #ffd98a;
   font-family: var(--font-display);
   font-size: var(--text-sm);
   text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
@@ -433,4 +431,8 @@
 .shop-card__pack-wrap {
   flex: 1 1 0;
   min-width: 72px;
+}
+
+.shop-card__blurb[hidden] {
+  display: none;
 }

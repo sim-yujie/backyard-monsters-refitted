@@ -1909,3 +1909,28 @@
     border-image: var(--kit-slot) var(--kit-slot-slice) fill / 8px stretch;
   }
 }
+
+/* Build instantly: the kit's steel plate, as the Hatchery's Instant, a full
+   44 px button rather than a line of words under Build (astra, batch 1a). */
+:root[data-skin] .panel.kit .build-info__instant {
+  align-self: stretch;
+  min-height: 44px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / var(--kit-btn2-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .panel.kit .build-info__instant:hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.08);
+}
+
+:root[data-skin] .panel.kit .build-info__instant:disabled {
+  filter: saturate(0.6) brightness(0.8);
+}

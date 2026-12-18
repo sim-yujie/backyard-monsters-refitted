@@ -759,7 +759,10 @@ export class BuildMenu {
     needsTitle.textContent = "Needs";
     const list = document.createElement("ul");
     list.className = "build-info__need-list";
+    const anyUnmet = offer.needs.some((need) => !need.met);
     for (const need of offer.needs) {
+      // Only what is still missing (rule 9, window-layout.md).
+      if (anyUnmet && need.met) continue;
       const line = document.createElement("li");
       line.className = `build-need build-need--${need.met ? "met" : "unmet"}`;
       const mark = glyph(need.met ? TICK : CROSS, "build-need__mark", 14);

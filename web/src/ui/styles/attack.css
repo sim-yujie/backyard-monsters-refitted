@@ -2245,3 +2245,228 @@
   background: none;
   color: #f3e6cf;
 }
+
+/* The sizes' plates a little slimmer at the ends, so "Huge" and "Massive"
+   keep apart in a phone's narrow row (astra, batch 1a). */
+:root[data-skin] .panel.kit .attack-catapult__tier {
+  --kit-seg-width: 9px 11px;
+
+  padding-inline: 2px;
+}
+
+/* A phone on its side: the Army sheet is short, so Fill all, Clear and
+   Auto-load share one row and the rows are a little tighter, and the first
+   monster's controls are in sight (astra, batch 1a). Nothing grows. */
+@media (min-width: 620.02px) and (max-height: 500px) {
+  .kit .attack-army__actions {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .kit :is(.attack-army__fill-all, .attack-army__clear) {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .kit .attack-army__auto-load {
+    flex: 0 1 auto;
+    min-width: 0;
+    font-size: var(--text-xs);
+    line-height: 1.1;
+  }
+
+  .kit .attack-army__meter {
+    height: 20px;
+  }
+
+  .kit .attack-army__meter-text {
+    line-height: 16px;
+  }
+
+  .kit .attack-army__row {
+    padding: 6px 10px;
+  }
+}
+
+/* ── The rest of the attack's parts (owner, 18 Dec 2026: "a lot of
+   components not stylized yet") ── every part from the kit; sizes kept. */
+
+/* The dock's tabs (Army, Catapult, Decoy): the painted tab plates every
+   window's tabs wear (skin.css), the one that is up the bright plate, so no
+   bar under the words. The skin's tab plates are named here: their
+   variables live on a window (.panel), and the dock's row is outside one. */
+/* `.btn`: as strong as the skin's bar rule, whose :is() list is long. */
+:root[data-skin] .attack-dock__tabs .btn.attack-dock__tab {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0 22px;
+  border-radius: 0;
+  border-image-source: url("/ui/skin/scrap/tab-off.webp");
+  border-image-slice: 0 52 fill;
+  border-image-width: 0 22px;
+  border-image-repeat: stretch;
+  background: none;
+  color: #f1e2cc;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 80%);
+}
+
+:root[data-skin] .attack-dock__tabs .attack-dock__tab:hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.1);
+}
+
+:root[data-skin] .attack-dock__tabs .attack-dock__tab[aria-selected="true"] {
+  border-image-source: url("/ui/skin/scrap/tab-on.webp");
+  background: none;
+  color: #1e252c;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 45%);
+}
+
+:root[data-skin] .attack-dock__tabs .attack-dock__tab[aria-selected="true"]::after {
+  content: none;
+}
+
+/* A tool waiting for its tap (a bomb armed): the words orange on either plate. */
+:root[data-skin] .attack-dock__tabs .attack-dock__tab.attack-tools__button--armed {
+  color: #ff8a1e;
+}
+
+/* The speed switch: a dark tin strip; the chosen speed keeps its gold plate. */
+:root[data-skin] .attack-strip__speed {
+  padding: 3px 6px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  background: none;
+}
+
+:root[data-skin] .attack-strip__speed-button:not([aria-pressed="true"]) {
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The strip's "?" and menu: small dark riveted keys. */
+:root[data-skin] .attack-strip :is(.guide-help, .attack-menu__button) {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* Clear: the kit's second button, not bare words. */
+:root[data-skin] .panel.kit .attack-army__clear {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / 12px stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .panel.kit .attack-army__clear:disabled {
+  filter: saturate(0.6) brightness(0.75);
+}
+
+/* Tick boxes (Auto-load, a champion's pick): a dark well; ticked, the
+   orange rim and a cream tick. */
+.kit :is(.attack-army__auto-load input, .attack-army__champion-pick) {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  border: 0 solid transparent;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 7px stretch;
+  background: none;
+  cursor: pointer;
+}
+
+.kit :is(.attack-army__auto-load input, .attack-army__champion-pick):checked {
+  border-image-source: var(--kit-slot-on);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%231a1008' stroke-width='5.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23fff8ec' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 18px no-repeat;
+}
+
+.kit :is(.attack-army__auto-load input, .attack-army__champion-pick):focus-visible {
+  outline: 3px solid #ffd27a;
+  outline-offset: 1px;
+}
+
+.kit .attack-army__auto-load {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The champion's Mode: a steel plate with a painted arrow, not a plain box. */
+.kit .attack-army__mode-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 0 30px 0 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / 12px stretch;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%231a1008' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23fff8ec' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 9px center / 16px no-repeat;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit .attack-army__mode-select option {
+  background: #2b1f15;
+  color: #fff8ec;
+  text-shadow: none;
+}
+
+.kit .attack-army__mode-label {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* A champion's aura ("up to x1.7"): the dark tin strip, its number green. */
+.kit .attack-army__aura {
+  padding: 1px 10px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / 6px 10px stretch;
+  color: #b9f58c;
+  text-shadow: 0 1px 0 #000;
+}
+
+/* The housing level tag beside a monster's name ("L6"): the small tin badge. */
+.kit .attack-army__level {
+  padding: 0 6px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 5px stretch;
+  background: none;
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 220 160 / 60%);
+}
+
+/* The one hint at the foot: plain words on the patchwork. */
+.kit .attack-army__hint {
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The siege weapon's (Decoy's) charge bar: the army bar's look. */
+.kit .attack-siege__bar {
+  border: 2px solid #140d07;
+  border-radius: 999px;
+  background: rgb(8 6 4 / 70%);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%);
+}
+
+.kit .attack-siege__bar-fill {
+  border-radius: inherit;
+  background: linear-gradient(#ffb760, #f0691f 55%, #bf410d);
+}

@@ -481,7 +481,9 @@ export class ShopScreen {
       this.drawEffects(card, item.blurb, item.effects, item.seconds);
     }
     setText(card.meta, offerMeta(offer, now));
-    card.meta.hidden = card.meta.textContent === "";
+    // "Lasts 7 days" under a blurb that already says "the next 7 days": said once.
+    const repeats = card.meta.textContent === `Lasts ${durationText(item.seconds)}` && item.blurb.includes(durationText(item.seconds));
+    card.meta.hidden = card.meta.textContent === "" || repeats;
     card.element.dataset["state"] = state.kind;
     // A running battle boost glows (`shop-card--boosted`) while it stays on sale.
     card.element.classList.toggle("shop-card--boosted", state.kind === "buy" && state.endsAt !== undefined);
@@ -652,6 +654,8 @@ export class ShopScreen {
       () => void this.repairNow(),
     );
     setText(card.meta, count);
+    // The title and the button already say what it does (never repeat a fact).
+    card.element.querySelector<HTMLElement>(".shop-card__blurb")!.hidden = true;
     card.element.dataset["state"] = "buy";
     card.button.element.hidden = false;
     card.button.setPrice(offer.price);
