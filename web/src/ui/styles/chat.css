@@ -750,6 +750,27 @@ button.chat-line__name {
   display: inline-flex;
 }
 
+/* Mute's ask (owner, 18 Dec 2026): "Mute <name>?" on the strip, then a real
+   Mute button (the strip's picture and word on the main plate) and Cancel,
+   each a finger's size. */
+.chat-box__action.chat-box__confirm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 96px;
+  min-height: 44px;
+}
+
+.chat-box__action.chat-box__confirm--mute {
+  min-width: 116px;
+  padding-inline: var(--space-4);
+}
+
+.chat-box__confirm .game-icon {
+  flex: none;
+}
+
 /* A moderator's Ban (24 Nov 2026): a small crimson plate on the name's row, left of the close. */
 .chat-box__player--ban .chat-box__player-name {
   padding-right: 96px;

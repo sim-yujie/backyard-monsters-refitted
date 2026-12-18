@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatApi, ChatLineWire } from "@/api/chat";
 import { ApiError } from "@/api/http";
 import {
@@ -8,7 +8,7 @@ import {
   RATE_LIMITED_TEXT,
   type ChatSocket,
 } from "@/game/chat/chatSession";
-import { ChatBox } from "./ChatBox";
+import { ChatBox, MUTE_ASK_ARM_MS } from "./ChatBox";
 import { FriendRelations } from "@/game/friends/friendRelations";
 import { FriendsStore } from "@/game/friends/friendsStore";
 import { fixtureApi, fixtureFriend, fixtureList, fixtureRequest } from "@/game/friends/friendsFixture";
@@ -93,6 +93,15 @@ const stripButton = (label: string) =>
     (button) => (button.getAttribute("aria-label") ?? button.textContent) === label,
   )!;
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** The Mute ask's own Mute counts only after a moment (a double tap's second tap does not). */
+const passMuteArm = () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(Date.now() + MUTE_ASK_ARM_MS);
+};
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 beforeEach(() => {
   document.body.replaceChildren();
@@ -214,6 +223,8 @@ describe("ChatBox", () => {
     box.setOpen(true);
     nameButton("[12] p77").click();
     stripButton("Mute").click();
+    passMuteArm();
+    stripButton("Mute").click(); // the ask's own Mute (18 Dec 2026)
     socket.hear({ type: "message", channel: CHANNEL, ...wire(77, "more noise", 2) });
     socket.hear({ type: "message", channel: CHANNEL, ...wire(78, "fine", 3) });
     expect(lineTexts()).toEqual(["[12] p78fine"]);
@@ -270,11 +281,119 @@ describe("ChatBox", () => {
     expect(strip().querySelector(".chat-box__player-card .pcard__name")?.textContent).toBe("p77");
 
     stripButton("Mute").click();
+    passMuteArm();
+    strip().querySelector<HTMLButtonElement>('[data-action="mute-confirm"]')!.click();
     expect(socket.sent.at(-1)).toEqual({ type: "ignore", targetId: "77" });
     expect(lineTexts()).toEqual(["[12] p78fine"]);
 
     session.unmute(77);
     expect(lineTexts()).toHaveLength(2);
+  });
+
+  describe("Mute asks once more first (owner, 18 Dec 2026)", () => {
+    const ignores = () => socket.sent.filter((message) => message["type"] === "ignore");
+    const confirmButton = () => strip().querySelector<HTMLButtonElement>('[data-action="mute-confirm"]');
+    const cancelButton = () => strip().querySelector<HTMLButtonElement>('[data-action="mute-cancel"]');
+
+    it("tapping Mute only asks; the ask's own Mute button (picture and word) mutes", () => {
+      mount([wire(77, "noise", 1), wire(78, "fine", 2)]);
+      box.setOpen(true);
+      nameButton("[12] p77").click();
+      stripButton("Mute").click();
+
+      expect(ignores()).toEqual([]);
+      expect(lineTexts()).toHaveLength(2);
+      expect(strip().textContent).toContain("Mute p77? You won't see their messages.");
+      const yes = confirmButton()!;
+      expect(yes.textContent).toBe("Mute");
+      expect(yes.getAttribute("aria-label")).toBe("Mute");
+      expect(yes.querySelector<HTMLImageElement>("img.game-icon")!.dataset["icon"]).toBe("mute");
+      expect(yes.classList.contains("btn--primary")).toBe(true);
+      expect(cancelButton()!.textContent).toBe("Cancel");
+      // The strip's other buttons step aside while it asks.
+      expect(strip().querySelector(".chat-box__action--icon")).toBeNull();
+      // Keyboard: the ask starts on Cancel, so a second Enter does not mute.
+      expect(document.activeElement).toBe(cancelButton());
+
+      // A double tap's second tap, at once on the ask's Mute, does not count.
+      yes.click();
+      expect(ignores()).toEqual([]);
+      expect(confirmButton()).not.toBeNull();
+
+      passMuteArm();
+      confirmButton()!.click();
+      expect(ignores()).toEqual([{ type: "ignore", targetId: "77" }]);
+      expect(lineTexts()).toEqual(["[12] p78fine"]);
+      expect(strip().hidden).toBe(true);
+    });
+
+    it("Cancel sends nothing and brings the strip back, focus on its Mute", () => {
+      mount([wire(77, "noise", 1)]);
+      box.setOpen(true);
+      nameButton("[12] p77").click();
+      stripButton("Mute").click();
+      cancelButton()!.click();
+
+      expect(ignores()).toEqual([]);
+      expect(lineTexts()).toHaveLength(1);
+      expect(strip().hidden).toBe(false);
+      expect(confirmButton()).toBeNull();
+      expect(document.activeElement).toBe(stripButton("Mute"));
+    });
+
+    it("Escape, the close button, another name or closing the chat back out without muting", () => {
+      mount([wire(77, "noise", 1), wire(78, "fine", 2)]);
+      box.setOpen(true);
+      const ask = () => {
+        // A second tap on the picked name folds its strip away; only tap it while the strip is shut.
+        if (strip().hidden) nameButton("[12] p77").click();
+        stripButton("Mute").click();
+        expect(confirmButton()).not.toBeNull();
+      };
+
+      ask();
+      cancelButton()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      expect(confirmButton()).toBeNull();
+      expect(strip().hidden).toBe(false);
+
+      ask();
+      stripButton("Close").click();
+      expect(strip().hidden).toBe(true);
+
+      ask();
+      nameButton("[12] p78").click();
+      expect(confirmButton()).toBeNull();
+
+      ask();
+      box.setOpen(false);
+      box.setOpen(true);
+      expect(confirmButton()).toBeNull();
+
+      expect(ignores()).toEqual([]);
+      expect(lineTexts()).toHaveLength(2);
+    });
+
+    it("Unmute stays one tap from the lit button", () => {
+      mount([wire(77, "noise", 1)]);
+      box.setOpen(true);
+      nameButton("[12] p77").click();
+      session.mute(77);
+      expect(stripButton("Unmute").classList.contains("chat-box__action--on")).toBe(true);
+      stripButton("Unmute").click();
+      expect(socket.sent.at(-1)).toEqual({ type: "unignore", targetId: "77" });
+      expect(confirmButton()).toBeNull();
+    });
+
+    it("the ask and its focus outlast a new line arriving", () => {
+      mount([wire(77, "noise", 1)]);
+      box.setOpen(true);
+      nameButton("[12] p77").click();
+      stripButton("Mute").click();
+      socket.hear({ type: "message", channel: CHANNEL, ...wire(78, "hi", 2) });
+      expect(confirmButton()).not.toBeNull();
+      expect(document.activeElement).toBe(cancelButton());
+      expect(ignores()).toEqual([]);
+    });
   });
 
   it("Report asks first, then sends who said the line, where and when", async () => {
