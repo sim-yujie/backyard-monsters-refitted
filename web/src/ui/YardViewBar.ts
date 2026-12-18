@@ -1,3 +1,5 @@
+import { artUrl } from "@/artUrl";
+
 /**
  * Daydream's "Back to game" bar (owner, 5 Dec 2026; `game/yard/ambient/yardView.ts`).
  *
@@ -13,9 +15,13 @@
 
 export const YARD_VIEW_TEXT = {
   title: "Daydream",
-  line: "You are offline. Tap to bring this back.",
+  // A grey lamp and one word (window roll-out batch 9): the tap that shows the bar needs no telling.
+  line: "Offline",
   back: "Back to game",
 } as const;
+
+/** The dreaming monster on the bar's left end (Daydream's own art, `public/ui/daydream/`). */
+const DREAMER_URL = artUrl(`${import.meta.env.BASE_URL}ui/daydream/daydream-dreamer-96.webp`);
 
 /** How long the bar stays after the last tap, in milliseconds. */
 export const BAR_SHOW_MS = 5_000;
@@ -31,7 +37,8 @@ export class YardViewBar {
     private readonly reload: () => void = () => window.location.reload(),
   ) {
     this.element = document.createElement("div");
-    this.element.className = "yard-view-bar";
+    // A small plate of the junkyard kit (kit-doors.css), not a window.
+    this.element.className = "yard-view-bar win-daydream";
     this.element.setAttribute("role", "region");
     this.element.setAttribute("aria-label", YARD_VIEW_TEXT.title);
     const words = document.createElement("div");
@@ -43,6 +50,13 @@ export class YardViewBar {
     line.className = "yard-view-bar__line";
     line.textContent = YARD_VIEW_TEXT.line;
     words.append(title, line);
+    const dreamer = document.createElement("img");
+    dreamer.className = "yard-view-bar__dreamer";
+    dreamer.src = DREAMER_URL;
+    dreamer.alt = "";
+    dreamer.decoding = "async";
+    dreamer.draggable = false;
+    dreamer.addEventListener("error", () => dreamer.remove(), { once: true });
     this.button = document.createElement("button");
     this.button.type = "button";
     this.button.className = "btn btn--primary yard-view-bar__back";
@@ -51,7 +65,7 @@ export class YardViewBar {
       this.button.disabled = true;
       this.reload();
     });
-    this.element.append(words, this.button);
+    this.element.append(dreamer, words, this.button);
   }
 
   get shown(): boolean {
