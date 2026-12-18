@@ -1,7 +1,7 @@
 import type { CompletedJob } from "@/api/types";
 import type { GameNotification } from "@/api/notifications";
 import { monsterEntry } from "@/game/monsters/monsterCatalogue";
-import { buildPicture, modernButtonFile } from "@/game/yard/buildButtonArt";
+import { buildPicture, buttonFile, modernButtonFile } from "@/game/yard/buildButtonArt";
 import type { YardKind } from "@/game/yard/buildingCostData";
 import { typeName } from "@/game/yard/planner/summary";
 import { monsterPortrait, type Portrait } from "@/game/portraits";
@@ -38,23 +38,46 @@ export const isAttackAlert = (alert: GameNotification): boolean =>
 /* ── Grouping: one picture per building type or monster ─────────────────── */
 
 /**
- * The square of a Modern building picture (240 × 300, the building in the
- * middle on a transparent ground) a 44 px tile shows, in the picture's pixels:
- * without it the building is a third of the tile. Monster Housing's picture
- * has its long fence out to the edges, so its square is round the house only.
+ * The square of a building picture a 44 px tile shows, in the picture's
+ * pixels, with the picture's `width`: without it the building is a third of
+ * the tile.
+ *
+ * - A Modern picture is 240 × 300, the building in the middle on a
+ *   transparent ground. Monster Housing's has its long fence out to the
+ *   edges, so its square is round the house only.
+ * - Classic draws Flash's build button, a 120 × 160 JPEG with the building in
+ *   its lower middle on a light grey studio ground (the Build menu shows it
+ *   whole, at 4:5). A plain square crop of it left the building small and low
+ *   under the "×4" badge, the tile mostly grey: the Classic row looked pale
+ *   (owner, desk alerts-digest1 "classic=fix", 18 Dec 2026). Its square is
+ *   round the building too; Monster Housing's round the house, the Block's
+ *   round the middle crate, a trap's round the trap.
  */
 export interface PicCrop {
   readonly x: number;
   readonly y: number;
   readonly size: number;
+  readonly width: number;
 }
 
-const MODERN_WIDTH = 240;
-const MODERN_CROP: PicCrop = { x: 22, y: 48, size: 200 };
-const MODERN_CROPS: Readonly<Record<number, PicCrop>> = { 15: { x: 58, y: 38, size: 180 } };
+const MODERN_CROP: PicCrop = { x: 22, y: 48, size: 200, width: 240 };
+const MODERN_CROPS: Readonly<Record<number, PicCrop>> = { 15: { x: 58, y: 38, size: 180, width: 240 } };
 
 /** The crop of a type's Modern picture. */
 export const modernCrop = (type: number): PicCrop => MODERN_CROPS[type] ?? MODERN_CROP;
+
+const FLASH_CROP: PicCrop = { x: 12, y: 40, size: 96, width: 120 };
+/** By button file, as the main yard and the Inferno draw different buttons for a type. */
+const FLASH_CROPS: Readonly<Record<string, PicCrop>> = {
+  "15.jpg": { x: 36, y: 36, size: 84, width: 120 },
+  "17.1.jpg": { x: 26, y: 52, size: 70, width: 120 },
+  // The traps are a small thing in the middle of the button.
+  "24.jpg": { x: 34, y: 72, size: 52, width: 120 },
+  "117.jpg": { x: 38, y: 56, size: 52, width: 120 },
+};
+
+/** The crop of a type's Flash build button on a yard of `kind` ({@link buttonFile}). */
+export const flashCrop = (type: number, kind: YardKind = "main"): PicCrop => FLASH_CROPS[buttonFile(type, kind)] ?? FLASH_CROP;
 
 /** One picture in a row: every job of one building type (or one monster) in a group. */
 export interface AlertPic {
@@ -67,7 +90,7 @@ export interface AlertPic {
   readonly buildingIds: readonly number[];
   /** A Flash build button (a square picture on its own ground), which fills its tile. */
   readonly flash: boolean;
-  /** A Modern building picture's square ({@link modernCrop}); null for a monster or a Flash button. */
+  /** A building picture's square ({@link modernCrop}, {@link flashCrop}); null for a monster or a Frostmaw still. */
   readonly crop: PicCrop | null;
 }
 
@@ -117,7 +140,7 @@ const picOf = (job: CompletedJob, yard: YardKind): OnePic | null => {
     name: typeName(job.t, yard),
     picture: art.url,
     flash: !art.modern,
-    crop: art.modern && modernButtonFile(job.t, yard) !== null ? modernCrop(job.t) : null,
+    crop: !art.modern ? flashCrop(job.t, yard) : modernButtonFile(job.t, yard) !== null ? modernCrop(job.t) : null,
     count: 1,
     buildingId: job.kind === "siege" ? numberOr(detail["building"]) : typeof job.id === "number" ? job.id : null,
   };
@@ -191,9 +214,9 @@ const picTile = (pic: AlertPic, select: Select): HTMLElement => {
   if (pic.flash) tile.classList.add("nb-pic--flash");
   if (pic.crop) {
     // The image's width and offsets in % of the square tile (as the champion crops, `portraits.ts`).
-    const { x, y, size } = pic.crop;
+    const { x, y, size, width } = pic.crop;
     tile.classList.add("nb-pic--crop");
-    tile.style.setProperty("--crop-size", `${((MODERN_WIDTH / size) * 100).toFixed(1)}%`);
+    tile.style.setProperty("--crop-size", `${((width / size) * 100).toFixed(1)}%`);
     tile.style.setProperty("--crop-x", `${((-x / size) * 100).toFixed(1)}%`);
     tile.style.setProperty("--crop-y", `${((-y / size) * 100).toFixed(1)}%`);
   }

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameNotification } from "@/api/notifications";
 import { setClassicLook } from "@/game/classicLook";
-import { alertIds, alertParts, DIGEST_WINDOW_S, digestAlerts, digestLine, groupPics, modernCrop } from "./alertDigest";
+import { alertIds, alertParts, DIGEST_WINDOW_S, digestAlerts, digestLine, flashCrop, groupPics, modernCrop } from "./alertDigest";
 
 /** The Alerts card's digest (owner, desk 18 Dec 2026: pick C). */
 
@@ -94,14 +94,30 @@ describe("the pictures", () => {
     }
   });
 
-  it("Classic draws Flash's build buttons, uncropped", () => {
+  it("Classic draws Flash's build buttons, cropped to the building (not a pale grey square)", () => {
     setClassicLook(true);
     try {
-      const line = digestLine(jobsAlert(1, NOW, [repair(1, 15)]), "main", () => undefined, () => undefined)!;
-      const tile = line.querySelector<HTMLElement>(".nb-pic")!;
-      expect(tile.tagName).toBe("BUTTON");
-      expect(tile.classList.contains("nb-pic--flash")).toBe(true);
-      expect(tile.classList.contains("nb-pic--crop")).toBe(false);
+      const line = digestLine(jobsAlert(1, NOW, [repair(1, 20), repair(2, 15)]), "main", () => undefined, () => undefined)!;
+      const [cannon, housing] = [...line.querySelectorAll<HTMLElement>(".nb-pic")];
+      expect(cannon!.tagName).toBe("BUTTON");
+      expect(cannon!.querySelector("img")!.getAttribute("src")).toMatch(/buildingbuttons\/20\.jpg$/);
+      for (const [tile, type] of [[cannon!, 20], [housing!, 15]] as const) {
+        expect(tile.classList.contains("nb-pic--flash")).toBe(true);
+        expect(tile.classList.contains("nb-pic--crop")).toBe(true);
+        const { x, y, size, width } = flashCrop(type, "main");
+        expect(width).toBe(120);
+        // The square lies inside the 120 × 160 button, so its grey ground never shows a gap.
+        expect(x + size).toBeLessThanOrEqual(120);
+        expect(y + size).toBeLessThanOrEqual(160);
+        // Tighter than the old cover crop (the whole 120 px width), so the building fills the tile.
+        expect(size).toBeLessThan(120);
+        expect(tile.style.getPropertyValue("--crop-size")).toBe(`${((120 / size) * 100).toFixed(1)}%`);
+        expect(tile.style.getPropertyValue("--crop-y")).toBe(`${((-y / size) * 100).toFixed(1)}%`);
+      }
+      // Monster Housing's square is round the house, not its fence; the Inferno's Block (Brimstone) takes the plain square.
+      expect(flashCrop(15, "main")).not.toEqual(flashCrop(20, "main"));
+      expect(flashCrop(17, "inferno")).toEqual(flashCrop(20, "main"));
+      expect(flashCrop(17, "main")).not.toEqual(flashCrop(20, "main"));
     } finally {
       setClassicLook(false);
     }
