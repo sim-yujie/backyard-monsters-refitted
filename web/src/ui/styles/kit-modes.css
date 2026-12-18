@@ -1034,3 +1034,11 @@
     z-index: 2;
   }
 }
+
+.kit.ascend-dialog .ascend-dialog__action {
+  margin: 0;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}

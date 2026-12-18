@@ -715,7 +715,7 @@ export const raidResultPopup = (result: RaidResult, repair: RaidRepairOffer | nu
   }
   if (result.housedLost > 0) {
     const fact = element("span", "raid-result__fact kit-figure raid-result__fact--lost");
-    fact.append(gameIcon("lost", { size: 24, decorative: true }), `−${result.housedLost}`);
+    fact.append(gameIcon("lost", { size: 24, decorative: true }), `−${result.housedLost} housed`);
     fact.title = `${result.housedLost} housed ${result.housedLost === 1 ? "monster was" : "monsters were"} lost with a fallen Housing.`;
     fact.setAttribute("aria-label", fact.title);
     facts.push(fact);

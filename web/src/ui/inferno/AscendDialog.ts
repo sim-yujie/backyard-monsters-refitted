@@ -73,9 +73,9 @@ export class AscendDialog {
       },
     });
 
-    // The title says what this is; Flash's two sentences only for a screen reader and on hover
-    // (owner, 18 Dec 2026: "too wordy"; window layout rule 9).
-    const heading = text("h3", "ascend-dialog__action u-visually-hidden", ASCEND_TEXT.action);
+    // Where they go, in Flash's one short line; its two long sentences only for a screen reader
+    // (owner, 18 Dec 2026: "too wordy"; window layout rule 9; astra r1: say which yard receives them).
+    const heading = text("h3", "ascend-dialog__action", ASCEND_TEXT.action);
     const lead = text("p", "ascend-dialog__lead u-visually-hidden", `${ASCEND_TEXT.lead} ${ASCEND_TEXT.free}`);
 
     const capacity = document.createElement("div");

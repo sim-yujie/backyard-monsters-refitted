@@ -202,7 +202,7 @@ export const waveResultPopup = (result: RaidResult, actions: WaveResultActions, 
     parts.push(
       factLine(
         "lost",
-        `−${result.housedLost}`,
+        `−${result.housedLost} housed`,
         `${result.housedLost} housed ${result.housedLost === 1 ? "monster was" : "monsters were"} lost with a fallen Housing.`,
       ),
     );
