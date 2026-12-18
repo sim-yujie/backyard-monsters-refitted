@@ -95,7 +95,7 @@ export class BotCheckCard {
     private readonly now: () => number = Date.now,
   ) {
     this.element = document.createElement("section");
-    this.element.className = "presence-check";
+    this.element.className = "presence-check kit";
     this.element.setAttribute("role", "alertdialog");
     this.element.setAttribute("aria-label", BOT_CHECK_TEXT.title);
 

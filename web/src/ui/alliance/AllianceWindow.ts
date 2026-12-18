@@ -85,6 +85,7 @@ import {
   type MemberView,
 } from "@/game/alliance/memberActivity";
 import { Popup } from "@/ui/Popup";
+import { infoKey } from "@/ui/infoKey";
 import { StarEditor } from "@/ui/alliance/StarEditor";
 import { make } from "@/ui/friends/rows";
 import { CountryPicker } from "@/ui/CountryPicker";
@@ -530,7 +531,9 @@ export class AllianceWindow {
     this.tab = options.tab ?? "overview";
     this.popup = new Popup({
       title: ALLIANCE_TEXT.title,
-      className: "alliance-window",
+      // `kit win-alliance`: the junkyard kit (kit.css, kit-dialogs.css; window
+      // roll-out batch 6, owner 18 Dec 2026), its root class for a background variant.
+      className: "alliance-window kit win-alliance",
       onClose: () => {
         this.destroyed = true;
         options.onClose?.();
@@ -1645,8 +1648,9 @@ export class AllianceWindow {
     if (alliance.must_rename && alliance.role === "leader") nodes.push(make("p", "alliance__callout", ALLIANCE_TEXT.mustRename));
 
     const tiles = make("div", "alliance__tiles");
+    // No members tile: the head's "1/15" over every tab already says it (never
+    // repeat a fact; rule 9, notes/decisions/window-layout.md).
     tiles.append(
-      this.tile(gameIcon("friends", { size: 24, decorative: true }), `${formatAmount(alliance.number_of_members ?? 0)}/${formatAmount(alliance.member_limit)}`, ALLIANCE_TEXT.membersCount(alliance.number_of_members ?? 0, alliance.member_limit), ALLIANCE_TEXT.tileCaption.members),
       this.tile(onlineDot("alliance__tile-dot", true), formatAmount(alliance.online_members ?? 0), ALLIANCE_TEXT.online(alliance.online_members ?? 0), ALLIANCE_TEXT.tileCaption.online),
       this.tile(gameIcon("empire", { size: 24, decorative: true }), formatAmount(alliance.points), ALLIANCE_TEXT.points, ALLIANCE_TEXT.tileCaption.points),
     );
@@ -1845,12 +1849,13 @@ export class AllianceWindow {
     const officers = officerCount(this.members);
     const me = this.myId() ?? -1;
     const activity = hasActivity(this.members);
-    if (activity) nodes.push(this.activityBar(), this.columnHeads());
+    // The Helped meter on its own row under the chips, at every size.
+    if (activity) nodes.push(this.activityBar(), this.helpedMeter(), this.columnHeads());
     const shown = activity ? viewMembers(this.members, this.memberView) : this.members;
     list.append(...shown.map((member) => this.memberRow(alliance, member, memberActions(alliance, member, me, officers))));
     nodes.push(list);
     // A short screen (a phone on its side): the note goes under the list, so the rows start higher.
-    if (activity) nodes.push(make("p", "alliance__activity-note alliance__activity-note--foot", this.resetsNote()));
+    // (The note under the list on a short screen is the meter's "?" now.)
     if (canInvite(alliance)) nodes.push(this.inviteBox());
     return nodes;
   }
@@ -1882,13 +1887,38 @@ export class AllianceWindow {
       });
       chips.append(chip);
     }
-    const resets = make("p", "alliance__activity-note alliance__activity-note--head", this.resetsNote());
-    resets.title = ACTIVITY_TEXT.onlyYouSee;
-    const members = this.members.length;
-    const short = make("p", "alliance__activity-note alliance__activity-note--short", ACTIVITY_TEXT.explainShort(members - notHelpedCount(this.members), members));
-    short.title = this.resetsNote();
-    bar.append(chips, resets, short);
+    // Who helped today as a bar, "0 / 1", and the time to the reset; what
+    // counts waits behind the "?" (owner, 18 Dec 2026: "too wordy"; progress
+    // bars instead of sentences with numbers). The sentence stays for a
+    // screen reader.
+    const resets = make("p", "alliance__activity-note alliance__activity-note--head u-visually-hidden", this.resetsNote());
+    bar.append(chips, resets);
     return bar;
+  }
+
+  /** "[mates] Helped [bar] 0 / 1 [hourglass] 21h 22m [?]", for the Leader and Officers. */
+  private helpedMeter(): HTMLElement {
+    const members = this.members.length;
+    const helped = members - notHelpedCount(this.members);
+    const meter = make("div", "alliance__helped-meter");
+    meter.setAttribute("aria-hidden", "true");
+    meter.title = ACTIVITY_TEXT.onlyYouSee;
+    const bar = make("span", "alliance__helped-bar");
+    const fill = make("span", "alliance__helped-fill");
+    fill.style.width = `${members > 0 ? Math.round((helped / members) * 100) : 0}%`;
+    bar.append(fill);
+    const left = make("span", "alliance__helped-left");
+    left.append(gameIcon("time", { size: 16, decorative: true }), formatCountdown(secondsToUtcMidnight(this.now())));
+    meter.append(
+      gameIcon("friends", { size: 24, decorative: true }),
+      make("span", "alliance__helped-word", ACTIVITY_TEXT.helped),
+      bar,
+      make("strong", "alliance__helped-count", `${formatAmount(helped)} / ${formatAmount(members)}`),
+      left,
+    );
+    const row = make("div", "alliance__helped-row");
+    row.append(meter, infoKey(() => this.resetsNote(), ACTIVITY_TEXT.columns.today));
+    return row;
   }
 
   private resetsNote(): string {

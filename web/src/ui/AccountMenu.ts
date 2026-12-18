@@ -59,7 +59,7 @@ import { AvatarPicker, type AccountAvatar } from "@/ui/AvatarPicker";
 import { formatAmount, formatCompact } from "@/ui/format";
 import { SoundSliders } from "@/ui/SoundSliders";
 import { fullscreenAvailable, isFullscreen, toggleFullscreen } from "@/ui/fullscreen";
-import { gameIcon } from "@/ui/gameIcon";
+import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { openSupportPanel, SUPPORT_TEXT } from "@/ui/support/SupportPanel";
 import "@/ui/friends/friends.css";
 import "@/ui/styles/guide-start.css";
@@ -132,6 +132,19 @@ const levelBar = (): { track: HTMLElement; fill: HTMLElement } => {
   track.append(fill);
   return { track, fill };
 };
+
+/** The menu items' icons, by the item's class (Support has its own heart). */
+const MENU_ICONS: readonly (readonly [string, GameIconName])[] = [
+  ["account-menu__friends", "friends"],
+  ["account-menu__achievements", "goals"],
+  ["account-menu__leaderboard", "empire"],
+  ["account-menu__whats-new", "levelup"],
+  ["account-menu__news", "mail"],
+  ["account-menu__discord", "chat"],
+  ["account-menu__report-bug", "report"],
+  ["account-menu__settings", "tools"],
+  ["account-menu__replay", "event"],
+];
 
 /** A sound row's tooltip after its save failed; the row is already back. */
 export { SOUND_SAVE_FAILED } from "@/ui/SoundSliders";
@@ -229,7 +242,8 @@ export class AccountMenu {
     this.button.addEventListener("click", () => this.toggle(this.list.hidden));
 
     this.list = document.createElement("div");
-    this.list.className = "account-menu__list";
+    // `kit win-menu`: the junkyard kit's patchwork (kit-dialogs.css; window roll-out batch 6, owner 18 Dec 2026).
+    this.list.className = "account-menu__list kit win-menu";
     this.list.setAttribute("role", "menu");
     this.list.setAttribute("aria-label", "Account");
     this.list.hidden = true;
@@ -447,6 +461,15 @@ export class AccountMenu {
     tools.prepend(settings, this.fullscreen);
     tools.append(this.replay);
     this.list.append(sound.element, signOut);
+    // Each item's small painted icon before its word (owner, 18 Dec 2026:
+    // "replace text with graphic where possible"); the words stay, so the
+    // menu still reads at a glance and to a screen reader.
+    for (const [item, icon] of MENU_ICONS) {
+      const node = this.list.querySelector<HTMLElement>(`.${item}`);
+      if (node && !node.querySelector(".account-menu__icon")) {
+        node.prepend(gameIcon(icon, { size: 24, decorative: true, className: "account-menu__icon" }));
+      }
+    }
     this.element.append(this.button, this.list);
     document.addEventListener("pointerdown", this.dismiss, true);
     document.addEventListener("keydown", this.dismiss, true);

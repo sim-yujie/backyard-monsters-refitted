@@ -1,3 +1,4 @@
+import { infoKey } from "@/ui/infoKey";
 import type { AllianceResult } from "@/api/alliance";
 import {
   TRADE_KEYS,
@@ -384,7 +385,12 @@ export class TradeTab {
           open.disabled = this.busy;
           box.append(open);
         }
-        box.append(make("p", "trade-note", TRADE_TEXT.postLine));
+        // The rules wait behind a "?" (owner, 18 Dec 2026: "too wordy"; the
+        // tiles above already show the swap left and the 10% on the way).
+        box.append(
+          infoKey(() => `${TRADE_TEXT.postLine} ${TRADE_TEXT.hint}`, TRADE_TEXT.yourRequest),
+          make("p", "trade-note u-visually-hidden", TRADE_TEXT.postLine),
+        );
       }
       nodes.push(card(TRADE_TEXT.yourRequest, box));
     }
@@ -398,7 +404,7 @@ export class TradeTab {
     if (open.length === 0) list.append(make("p", "trade-note", TRADE_TEXT.noRequests));
     nodes.push(card(TRADE_TEXT.requests, list));
 
-    nodes.push(make("p", "trade-note trade-hint", TRADE_TEXT.hint));
+    nodes.push(make("p", "trade-note trade-hint u-visually-hidden", TRADE_TEXT.hint));
     return nodes;
   }
 
