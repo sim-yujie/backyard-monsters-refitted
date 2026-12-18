@@ -836,8 +836,9 @@
 }
 
 .kit.wave-sheet .wave-result__fact {
-  justify-self: center;
-  align-self: center;
+  display: flex;
+  width: fit-content;
+  margin-inline: auto;
 }
 
 /* A phone: the answers share the board's one row, never a second row of buttons. */
@@ -851,14 +852,70 @@
     padding: 8px 10px;
   }
 
-  .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-foot > .btn {
-    flex: 1 1 0;
+  .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-foot > :is(.btn, .why-wrap) {
+    flex: 1 1 auto;
     min-width: 0;
     padding-inline: 10px;
+  }
+
+  /* Repeat attack's answers keep inside the board (attack.css sizes them for the attack screen). */
+  :root[data-skin] .panel.kit.auto-attack .attack-end__actions.kit-foot > .btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
   }
 
   .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-foot:has(> :only-child) > .btn {
     flex: 0 1 auto;
     min-width: 8rem;
+  }
+}
+
+/* The Inferno purse over the weapons: the pile says which resource, so its
+   name only for a screen reader (and on hover: the node's title). */
+.kit.siege-screen .siege-purse .inferno-amount__name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.kit.siege-screen .siege-purse {
+  gap: 4px 18px;
+  font-family: var(--font-display);
+}
+
+/* The Descent's yard card: a tin plate pinned on the map. */
+:root[data-skin] .kit.descent-map .descent-card {
+  padding: 14px 16px;
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+}
+
+.kit.descent-map .descent-card__label {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.inferno-map .inferno-row__level {
+  display: inline-block;
+  padding: 1px 8px 0;
+  font-family: var(--font-display);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
+/* A short screen (a phone on its side): a thinner board, so the list above it keeps its rows. */
+@media (max-height: 500px) {
+  .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-foot {
+    --kit-rack-width: 12px;
+
+    padding: 4px 10px;
   }
 }

@@ -92,8 +92,10 @@ const laterButton = (words: string, className: string): HTMLButtonElement => {
   return button;
 };
 
-/** The phone's pop-ups sit low, as sheets in thumb reach (`waves.css`). */
-/** Every wave popup's sheet, in the junkyard kit (window roll-out batch 5): the waves family. */
+/**
+ * The phone's pop-ups sit low, as sheets in thumb reach (`waves.css`), in the
+ * junkyard kit (window roll-out batch 5): the waves family.
+ */
 const SHEET = "wave-sheet kit win-waves";
 
 /**

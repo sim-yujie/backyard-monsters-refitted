@@ -12,6 +12,7 @@ import { monsterPortrait, showPortrait } from "@/game/portraits";
 import { monsterName } from "@/game/combat/rules/report";
 import { formatAmount } from "@/ui/format";
 import { gameIcon } from "@/ui/gameIcon";
+import { whyWrap } from "@/ui/yard/whyBubble";
 import { Popup } from "@/ui/Popup";
 import { QuantityStepper } from "@/ui/QuantityStepper";
 import "@/ui/styles/inferno.css";
@@ -76,7 +77,6 @@ export class AscendDialog {
     // (owner, 18 Dec 2026: "too wordy"; window layout rule 9).
     const heading = text("h3", "ascend-dialog__action u-visually-hidden", ASCEND_TEXT.action);
     const lead = text("p", "ascend-dialog__lead u-visually-hidden", `${ASCEND_TEXT.lead} ${ASCEND_TEXT.free}`);
-    this.popup.element.title = ASCEND_TEXT.free;
 
     const capacity = document.createElement("div");
     capacity.className = "ascend-dialog__capacity";
@@ -110,7 +110,8 @@ export class AscendDialog {
     this.goButton.addEventListener("click", () => void this.go());
     const actions = document.createElement("div");
     actions.className = "inferno-popup__actions kit-foot";
-    actions.append(this.goButton);
+    // Greyed until monsters are picked; a tap says why (window layout rule 7).
+    actions.append(whyWrap(this.goButton));
 
     this.popup.setContent(heading, lead, capacity, this.note, this.list, this.status, actions);
     this.render();
@@ -200,6 +201,7 @@ export class AscendDialog {
     const compound = this.compound;
     const total = Object.values(this.picked).reduce((sum, count) => sum + count, 0);
     this.goButton.disabled = this.busy || !compound || total === 0;
+    this.goButton.dataset["why"] = !this.busy && compound && compound.length > 0 && total === 0 ? "Pick monsters to send up first." : "";
 
     this.note.hidden = compound !== null && compound.length > 0;
     this.note.textContent = compound === null ? ASCEND_TEXT.loading : ASCEND_TEXT.none;

@@ -29,7 +29,7 @@ import { formatAmount, formatCountdown } from "@/ui/format";
 import { centreWindow, type CentreWindow } from "@/ui/centreWindow";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { Panel } from "@/ui/Panel";
-import { resourceAmount } from "@/ui/resourceIcon";
+import { resourceAmount, resourceIcon, type ResourceKey } from "@/ui/resourceIcon";
 import "@/ui/styles/monsters.css";
 import "@/ui/styles/siege.css";
 import "@/ui/styles/kit-modes.css";
@@ -848,9 +848,17 @@ const stars = (level: number): HTMLElement => {
 
 /** One line of the cost box: the name and the figure, red when the purse is short of it. */
 const costLine = (name: string, figure: string, short: boolean, key: string): HTMLElement[] => {
+  // The pile (or the clock) says what it is; the word only for a screen reader and on hover (owner, 18 Dec 2026).
   const term = document.createElement("dt");
   term.className = "siege-costs__name";
-  term.textContent = name;
+  term.title = name;
+  const word = document.createElement("span");
+  word.className = "u-visually-hidden";
+  word.textContent = name;
+  term.append(
+    key === "time" ? gameIcon("time", { size: 24, decorative: true }) : resourceIcon(key as ResourceKey, { decorative: true, realm: "inferno" }),
+    word,
+  );
   const value = document.createElement("dd");
   value.className = short ? "siege-costs__value siege-costs__value--short" : "siege-costs__value";
   value.dataset["resource"] = key;

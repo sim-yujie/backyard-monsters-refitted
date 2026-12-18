@@ -445,7 +445,12 @@ export class InfernoMapScreen {
         const item = element("div", `inferno-row${wrecked ? " inferno-row--wrecked" : ""}`);
         item.dataset["baseid"] = row.baseid;
         const words = element("div", "inferno-row__words");
-        words.append(element("span", "inferno-row__name", row.listName));
+        // The tribe's name, its level an orange tin tag (owner, 18 Dec 2026: numbers over words); Flash's line on hover.
+        const name = element("span", "inferno-row__name", row.name);
+        name.append(" ", element("span", "inferno-row__level kit-badge", `Lv ${row.level}`));
+        name.title = row.listName;
+        name.setAttribute("aria-label", row.listName);
+        words.append(name);
         if (wrecked) {
           const back = element("span", "inferno-row__back", respawnText(row, now));
           back.dataset["respawn"] = row.baseid;
