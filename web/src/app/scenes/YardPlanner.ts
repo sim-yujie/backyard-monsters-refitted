@@ -78,6 +78,7 @@ import {
 import { SearchPanel } from "@/ui/yard/SearchPanel";
 import { wallUpgradePanel, type WallUpgradePanel } from "@/ui/yard/WallUpgradePanel";
 import { YardPlannerLayouts } from "./YardPlannerLayouts";
+import { YardPlannerBlueprints } from "./YardPlannerBlueprints";
 
 /**
  * Planner mode, from the scene's side.
@@ -261,6 +262,8 @@ export class YardPlanner {
   private readonly options: YardPlannerOptions;
   private readonly session: PlannerSession;
   private readonly layouts: YardPlannerLayouts;
+  /** Shared blueprints (beta 12): the main yard's and the Inferno's own planner only. */
+  private readonly blueprints: YardPlannerBlueprints | null;
   private readonly bar: PlannerBar;
   /** Re-measures the bars when they change height (#192). */
   private barObserver: ResizeObserver | null = null;
@@ -446,6 +449,29 @@ export class YardPlanner {
         }),
     });
 
+    // Shared blueprints (owner, 18 Dec 2026): in the main yard and the
+    // Inferno, never an outpost or a read-only planner. The layer the last
+    // visit showed comes back when the yard may use them.
+    const yardKind = options.yard.kind;
+    this.blueprints =
+      !this.readOnly && (yardKind === "main" || yardKind === "inferno")
+        ? new YardPlannerBlueprints({
+            session: this.session,
+            dock: this.dock,
+            renderer: options.renderer,
+            kind: yardKind,
+            expansion: options.yard.expansionLevel,
+            ...(yardKind === "inferno" && options.baseid !== undefined ? { baseid: options.baseid } : {}),
+            showBlueprintView: () => this.setView(YardView.BLUEPRINT),
+            notify: (message, level) =>
+              options.notices.show(NOTICE, message, {
+                level,
+                ...(level === "info" ? { timeoutMs: 4000 } : {}),
+              }),
+          })
+        : null;
+    if (this.blueprints && !(options.toolsBlocked ?? null)) void this.blueprints.restore();
+
     this.bar = new PlannerBar({
       onTool: (tool) => this.session.setTool(tool),
       onView: (view) => this.setView(view),
@@ -461,6 +487,20 @@ export class YardPlanner {
         }
         void this.layouts.toggle();
       },
+      ...(this.blueprints
+        ? {
+            onBlueprints: () => {
+              // Sharing and pasting need a Yard Planner, as Blueprint view does.
+              if (this.toolLocked()) return;
+              const panel = this.blueprints?.panelElement;
+              if (panel && this.hiddenOnPhone(panel)) {
+                this.reveal(panel);
+                return;
+              }
+              void this.blueprints?.toggle();
+            },
+          }
+        : {}),
       onChecklist: () => this.showChecklist(),
       onUpgradeWalls: () => this.toggleWallPick(),
       onRearmTraps: () => this.showRearm(),
@@ -864,6 +904,7 @@ export class YardPlanner {
     this.inventory?.close();
     this.inventory = null;
     this.layouts.destroy();
+    this.blueprints?.destroy();
     this.options.canvas.removeEventListener("pointermove", this.onHoverMove);
     this.setHint(null);
     this.options.renderer.watchZoom(null);
