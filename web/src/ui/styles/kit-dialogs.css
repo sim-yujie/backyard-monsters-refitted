@@ -21,9 +21,26 @@
 :root[data-skin] :is(.stay-protected, .presence-check, .maint-card).kit {
   --skin-frame: var(--kit-frame);
 
-  background: var(--kit-bg) center / cover no-repeat padding-box;
+  background: #333e4a var(--kit-bg) center / cover no-repeat padding-box;
   box-shadow: inset 0 0 16px 2px rgb(0 0 0 / 55%);
   text-shadow: 0 1px 2px rgb(0 0 0 / 85%), 0 0 4px rgb(0 0 0 / 45%);
+}
+
+/* The kit's frame paints its rim about 15 px in and its corner straps and
+   bones about 29 px: the cards' own padding (skin.css, 4 px 8 px) put the
+   title on the rim and the hourglass against the strap (owner, 18 Dec 2026:
+   "stay protected is broken"). Clear of both. Maintenance pads itself. */
+:root[data-skin] :is(.stay-protected, .presence-check).kit {
+  padding: 12px 16px 14px;
+}
+
+/* The two short, wide cards: `cover` zoomed into the painting's middle band,
+   where one big rusty corrugated sheet sits, and on a phone the tall painting
+   (made for tall windows) filled a strip with wood and tin. The wide painting
+   everywhere, a little larger, slid onto the calm slate under the seams. */
+:root[data-skin] :is(.stay-protected, .maint-card).kit {
+  background-position: 30% 78%;
+  background-size: 135% auto;
 }
 
 /* "New version": a glass pill before; now a small framed plate of the same
@@ -579,6 +596,58 @@
   color: #ffb4a0;
 }
 
+/* "Stay protected?": the title on its own row, the time and the button side
+   by side under it (the button had wrapped under a half-empty row: the card
+   is only as wide as its words). Past the end, "Tap now" takes the time's
+   place. The sentence for a screen reader is out of the flow and takes no
+   cell. */
+.stay-protected.kit {
+  display: grid;
+  grid-template-areas:
+    "title title"
+    "info act";
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 20px;
+  /* Room for "Tap now to stay connected." beside the button on one line. */
+  max-width: 32rem;
+}
+
+.stay-protected.kit .stay-protected__text {
+  display: contents;
+}
+
+.stay-protected.kit .stay-protected__title {
+  grid-area: title;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  line-height: 1.1;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.stay-protected.kit :is(.stay-protected__clock, .stay-protected__line) {
+  grid-area: info;
+}
+
+.stay-protected.kit .stay-protected__line {
+  color: var(--kit-ink);
+}
+
+.stay-protected.kit .stay-protected__button {
+  grid-area: act;
+}
+
+/* A narrow phone: the button under the time, the full width, as before. */
+@media (max-width: 480px) {
+  .stay-protected.kit {
+    grid-template-areas:
+      "title"
+      "info"
+      "act";
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .idle-warning__words,
 .stay-protected__words {
   position: absolute;
@@ -639,15 +708,16 @@
   text-shadow: var(--kit-stroke-text);
 }
 
-/* Phones: the tall patchwork, as kit.css does for a `.panel.kit`. */
+/* Phones: the tall patchwork, as kit.css does for a `.panel.kit`; only the
+   quick check is a tall card (the two wide ones keep the wide painting). */
 @media (max-width: 620px), (max-height: 500px) {
-  :root[data-skin] :is(.stay-protected, .presence-check, .maint-card).kit {
+  :root[data-skin] .presence-check.kit {
     background-image: var(--kit-bg-tall);
   }
 }
 
 @media (max-height: 500px) and (orientation: landscape) {
-  :root[data-skin] :is(.stay-protected, .presence-check, .maint-card).kit {
+  :root[data-skin] .presence-check.kit {
     background-image: var(--kit-bg);
   }
 }

@@ -11,6 +11,10 @@ import { artUrl } from "@/artUrl";
  * view went offline. It lives on the game's host, outside the overlay the
  * HUD is hidden with, and lets every pointer through except on itself, so
  * the player can still pan and zoom the yard.
+ *
+ * Opened for the player when their "Stay protected?" minute ran out
+ * (`wakeOnTap`, owner, 18 Dec 2026), any tap, click or key wakes them at
+ * once: the bar shows "Waking up…" while the game reloads.
  */
 
 export const YARD_VIEW_TEXT = {
@@ -18,7 +22,13 @@ export const YARD_VIEW_TEXT = {
   // A grey lamp and one word (window roll-out batch 9): the tap that shows the bar needs no telling.
   line: "Offline",
   back: "Back to game",
+  waking: "Waking up…",
 } as const;
+
+export interface YardViewBarOptions {
+  /** Any tap, click or key reloads at once (Daydream opened for the player, `yardView.ts` `dreamOnLapse`). */
+  readonly wakeOnTap?: boolean;
+}
 
 /** The dreaming monster on the bar's left end (Daydream's own art, `public/ui/daydream/`). */
 const DREAMER_URL = artUrl(`${import.meta.env.BASE_URL}ui/daydream/daydream-dreamer-96.webp`);
@@ -31,11 +41,15 @@ export class YardViewBar {
   private readonly button: HTMLButtonElement;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly stops: (() => void)[] = [];
+  private readonly wakeOnTap: boolean;
+  private woken = false;
 
   constructor(
     private readonly host: HTMLElement,
     private readonly reload: () => void = () => window.location.reload(),
+    options: YardViewBarOptions = {},
   ) {
+    this.wakeOnTap = options.wakeOnTap ?? false;
     this.element = document.createElement("div");
     // A small plate of the junkyard kit (kit-doors.css), not a window.
     this.element.className = "yard-view-bar win-daydream";
@@ -61,10 +75,7 @@ export class YardViewBar {
     this.button.type = "button";
     this.button.className = "btn btn--primary yard-view-bar__back";
     this.button.textContent = YARD_VIEW_TEXT.back;
-    this.button.addEventListener("click", () => {
-      this.button.disabled = true;
-      this.reload();
-    });
+    this.button.addEventListener("click", () => this.wake());
     this.element.append(dreamer, words, this.button);
   }
 
@@ -76,12 +87,24 @@ export class YardViewBar {
   mount(): void {
     this.element.classList.add("is-hidden");
     if (!this.element.isConnected) this.host.append(this.element);
-    const poke = (): void => this.show();
+    const poke = (): void => (this.wakeOnTap ? this.wake() : this.show());
     // On the window, capture: a tap on the canvas starts a pan there too.
     for (const type of ["pointerdown", "keydown"] as const) {
       window.addEventListener(type, poke, { capture: true, passive: true });
       this.stops.push(() => window.removeEventListener(type, poke, { capture: true }));
     }
+  }
+
+  /** Back to the game: reloads, once. */
+  wake(): void {
+    if (this.woken) return;
+    this.woken = true;
+    this.button.disabled = true;
+    if (this.wakeOnTap) {
+      this.button.textContent = YARD_VIEW_TEXT.waking;
+      this.element.classList.remove("is-hidden");
+    }
+    this.reload();
   }
 
   show(): void {

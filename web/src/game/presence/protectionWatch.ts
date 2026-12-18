@@ -102,7 +102,9 @@ export interface ProtectionWatchOptions {
   /**
    * The protection ran out (true) on a held screen, or a real action renewed
    * it (false). The owner's rule (30 Oct): a player whose protection has run
-   * out is disconnected, as the idle disconnect does (`IdleWatch.lapse`).
+   * out is disconnected, as the idle disconnect does (`IdleWatch.lapse`); on
+   * the own yard that opens Daydream instead of the Away screen (owner,
+   * 18 Dec 2026, `game/yard/ambient/yardView.ts` `dreamOnLapse`).
    */
   readonly onLapse?: (lapsed: boolean) => void;
   /** Who is signed in; a new account starts the clock again. */
@@ -310,6 +312,9 @@ export class ProtectionWatch {
       this.deadline = Math.max(endAt, now + this.timings.warningMs);
     }
     this.setLapsed(this.deadline !== null && now >= this.deadline);
+    // The lapse disconnected (the Away screen, or Daydream on the own yard),
+    // which stopped the watch and took the prompt down: it stays down.
+    if (this.stopped) return;
     this.setShown(show);
     if (now < showAt) this.timer = setTimeout(this.schedule, showAt - now);
     else if (this.deadline !== null && now < this.deadline) this.timer = setTimeout(this.schedule, this.deadline - now);
