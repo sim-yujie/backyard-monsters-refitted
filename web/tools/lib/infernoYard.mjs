@@ -76,6 +76,14 @@ export const BLOCK_4_5 = [
   { level: 5, cost: 400_000, time: 5, hall: 10 },
 ];
 
+/**
+ * Where the Inferno stops while the server's `INFERNO_NEXT` switch is off:
+ * beta 12 ships the bigger yard hidden (owner, 18 Dec 2026, desk
+ * inferno-hide1), so the Under Hall tops out at 6 and the Block at 3, as in
+ * beta 11. Written into the cost data as `INFERNO_TOPS_BEFORE_NEXT`.
+ */
+export const TOPS_BEFORE_NEXT = { [UNDER_HALL]: 6, [BLOCK]: 3 };
+
 /** Whether two integer lists are the same. */
 const same = (a, b) => a.length === b.length && a.every((one, i) => one === b[i]);
 

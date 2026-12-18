@@ -30,7 +30,7 @@ import { centreWindow, type CentreWindow } from "@/ui/centreWindow";
 import { Panel } from "@/ui/Panel";
 import { costAmounts, resourceAmount, type ResourceRealm } from "@/ui/resourceIcon";
 import { INFERNO_LOCKED_MESSAGE, purseFunds } from "@/game/yard/surfaceInferno";
-import { BUILD_BLURBS, INFERNO_BUILD_BLURBS } from "./buildBlurbs";
+import { BUILD_BLURBS, infernoBuildBlurbs } from "./buildBlurbs";
 import { costFactChips } from "./costFactChips";
 import { ShinyButton } from "./ShinyButton";
 import { onCoinBalance } from "@/game/eventCoins";
@@ -731,7 +731,7 @@ export class BuildMenu {
     const blurb = document.createElement("p");
     blurb.className = "build-info__blurb";
     blurb.textContent =
-      (kind === "inferno" ? INFERNO_BUILD_BLURBS : BUILD_BLURBS)[offer.type] ??
+      (kind === "inferno" ? infernoBuildBlurbs() : BUILD_BLURBS)[offer.type] ??
       (offer.price !== undefined
         ? "A decoration. It goes anywhere inside your yard."
         : offer.stored !== null

@@ -725,6 +725,28 @@ describe("Moloch's pit raid (beta 12, pitRaid.ts)", () => {
     expect(view.inferno).toBe(true);
   });
 
+  test("with INFERNO_NEXT off (beta 12 ships the pit hidden): no pit raid at Under Hall 3, Moloch's own raid comes", async () => {
+    const before = process.env.INFERNO_NEXT;
+    process.env.INFERNO_NEXT = "off";
+    try {
+      // Not due: nothing, where the pit raid would have come whatever the clock.
+      hall3();
+      await present(NOW);
+      expect(await raidOnPing(em, user, INFERNO, NOW)).toBeUndefined();
+      // Due: Moloch's Inferno raid, with the pit still sealed.
+      redis.clear();
+      hall3({ aiattacks: structuredClone(DUE) });
+      await present(NOW);
+      const view = (await raidOnPing(em, user, INFERNO, NOW))!;
+      expect(view.pit).toBeUndefined();
+      expect(view.inferno).toBe(true);
+      expect(view.monsters).not.toEqual(pitRaidArmy());
+      expect(db.progress?.pit_opened_at ?? null).toBeNull();
+    } finally {
+      process.env.INFERNO_NEXT = before;
+    }
+  });
+
   test("not on a damaged yard, nor off the Inferno yard or with the Planner open", async () => {
     hall3({ buildinghealthdata: { "2": 10 } });
     await present(NOW);
