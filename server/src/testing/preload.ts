@@ -1,4 +1,4 @@
-import { mock } from "bun:test";
+import { beforeEach, mock } from "bun:test";
 
 /**
  * Runs before every `bun test` file (`bunfig.toml`).
@@ -116,3 +116,12 @@ mock.module("../server.js", () => ({
 const { DEFAULT_WEEKEND_SETTINGS } = await import("../game-data/events/weekendEvents.js");
 const { setWeekendSettings } = await import("../services/events/weekendSettings.js");
 setWeekendSettings({ ...DEFAULT_WEEKEND_SETTINGS, enabled: false });
+
+/**
+ * An attack save's battle is kept a minute for a resend of the same save
+ * (`services/base/combat/sharedReplay.ts`). A test's stand-in replay answers
+ * the same input differently from one test to the next, so each test starts
+ * with none kept.
+ */
+const { saveReplays } = await import("../services/base/combat/sharedReplay.js");
+beforeEach(() => saveReplays.clear());
