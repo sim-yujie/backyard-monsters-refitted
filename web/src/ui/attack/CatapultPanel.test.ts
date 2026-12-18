@@ -129,6 +129,10 @@ describe("CatapultPanel", () => {
     );
     expect(arm(panel, 2).disabled).toBe(true);
     expect(row(panel, 2).textContent).toContain("Already fired");
+    // The greyed Arm says it in a bubble on a tap; the effect line stays (window layout, rule 7).
+    expect(arm(panel, 2).dataset["why"]).toBe("Already fired this attack.");
+    expect(arm(panel, 2).parentElement!.classList.contains("why-wrap")).toBe(true);
+    expect(row(panel, 2).querySelector(".attack-catapult__detail")!.textContent).toMatch(/damage per building/);
     panel.update(view({ pool: { r1: 5_000, r2: 0, r3: 0 } }));
     expect(arm(panel, 1).disabled).toBe(true);
     expect(row(panel, 1).textContent).toContain("Not enough");

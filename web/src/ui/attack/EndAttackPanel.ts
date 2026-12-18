@@ -173,7 +173,7 @@ export class EndAttackPanel {
     this.panel = new Panel({
       title: summary.title ?? "Attack over",
       closable: false,
-      className: `map-panel attack-end attack-end--${summary.tone}`,
+      className: `map-panel attack-end attack-end--${summary.tone} kit`,
     });
     this.panel.element.setAttribute("role", "dialog");
     this.panel.element.setAttribute("aria-modal", "true");

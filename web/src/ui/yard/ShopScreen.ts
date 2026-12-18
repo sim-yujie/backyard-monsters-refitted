@@ -21,6 +21,7 @@ import { centreWindow, type CentreWindow } from "@/ui/centreWindow";
 import { Panel } from "@/ui/Panel";
 import { resourceAmount, resourceIcon, resourceName, type ResourceRealm } from "@/ui/resourceIcon";
 import { ShinyButton } from "./ShinyButton";
+import { whyWrap } from "./whyBubble";
 import "@/ui/styles/shop.css";
 
 /**
@@ -58,8 +59,11 @@ type Tone = "good" | "bad";
 interface Card {
   readonly element: HTMLElement;
   readonly meta: HTMLElement;
+  /** Why the button is greyed, for a screen reader; a tap on the button shows it (`whyWrap`). */
   readonly gate: HTMLElement;
   readonly button: ShinyButton;
+  /** The button's wrapper, hidden with it. */
+  readonly wrap: HTMLElement;
 }
 
 /** One resource's card under Resources; its offers' buttons live in `packButtons`. */
@@ -106,6 +110,9 @@ const realmOf = (group: PackGroup): ResourceRealm => (group.inferno ? "inferno" 
 
 /** What a pack card says under its heading: held / storage. */
 export const packMeta = (group: PackGroup): string => `${formatAmount(group.held)} / ${formatAmount(group.cap)}`;
+
+/** {@link packMeta} short, for the storage bar: "552K / 60.4M". */
+export const packMetaShort = (group: PackGroup): string => `${formatCompact(group.held)} / ${formatCompact(group.cap)}`;
 
 /** The one line under a pack card when none of its offers can be bought, else null. */
 export const packGate = (group: PackGroup): string | null => {
@@ -165,7 +172,7 @@ export const INFERNO_WALLS_NOTE =
 export const wallMeta = (offer: WallOffer): string => {
   const { tier, blocks, state } = offer;
   if (state.kind === "none") return "No Blocks in this yard yet.";
-  if (state.kind === "reached") return `Already reached: every Block is ${tier.material} or better.`;
+  if (state.kind === "reached") return `All ${tier.material} or better`;
   return `${formatAmount(blocks)} ${blocks === 1 ? "Block" : "Blocks"} to raise`;
 };
 
@@ -224,7 +231,9 @@ export class ShopScreen {
 
     // Not Panel's own close, which removes the element for good: the screen
     // opens and closes many times over one yard.
-    this.panel = new Panel({ title: "Shop", className: "shop-screen", closable: false });
+    // `kit`: the junkyard kit's patchwork and plates (kit.css; owner, desk
+    // hatch-layout1, 18 Dec 2026: the Hatchery's layout rolled out).
+    this.panel = new Panel({ title: "Shop", className: "shop-screen kit", closable: false });
     this.element = this.panel.element;
     this.centre = centreWindow(this.element, () => this.close());
     this.element.hidden = true;
@@ -424,6 +433,10 @@ export class ShopScreen {
     }
     setText(section.heading, title);
     if (note) setText(section.note, note);
+    // One line per window at most, and only one the player acts on (rule 9,
+    // notes/decisions/window-layout.md): how long the yard is protected. The
+    // walls' pricing and the boosts' small print stay for a screen reader.
+    section.note.classList.toggle("u-visually-hidden", id !== "protection");
     const { heading, grid } = section;
     syncChildren(section.element, note ? [heading, section.note, grid] : [heading, grid]);
     syncChildren(grid, cards.map((card) => this.item(card)));
@@ -455,8 +468,8 @@ export class ShopScreen {
     text.textContent = blurb;
     const meta = document.createElement("p");
     meta.className = "shop-card__meta";
-    meta.textContent = "Coming later";
-    element.append(title, text, meta);
+    // The section's heading already says "Coming later" (never repeat a fact).
+    element.append(title, text);
     return element;
   }
 
@@ -485,6 +498,7 @@ export class ShopScreen {
       card.button.setBlocked(state.kind === "running" ? "Already running." : "Sold out.");
       card.gate.hidden = true;
     }
+    card.wrap.hidden = card.button.element.hidden;
     return card.element;
   }
 
@@ -511,6 +525,7 @@ export class ShopScreen {
       card.button.setBlocked(state.kind === "reached" ? "Already reached." : "No Blocks yet.");
       card.gate.hidden = true;
     }
+    card.wrap.hidden = card.button.element.hidden;
     return card.element;
   }
 
@@ -578,15 +593,21 @@ export class ShopScreen {
       meta.className = "shop-card__meta";
       const packs = document.createElement("div");
       packs.className = "shop-card__packs";
-      for (const offer of group.offers) packs.append(this.packButton(group, offer).element);
+      for (const offer of group.offers) packs.append(whyWrap(this.packButton(group, offer).element, "shop-card__pack-wrap"));
+      // Why every offer is greyed ("No room."), for a screen reader: a tap on
+      // a greyed offer says it in a bubble (rule 7, window-layout.md).
       const gate = document.createElement("p");
-      gate.className = "shop-card__gate";
+      gate.className = "shop-card__gate u-visually-hidden";
       gate.hidden = true;
       element.append(title, meta, packs, gate);
       card = { element, meta, gate };
       this.packCards.set(key, card);
     }
-    setText(card.meta, packMeta(group));
+    // Short numbers on the bar, so a phone's card fits them; the hover says them in full.
+    setText(card.meta, packMetaShort(group));
+    // Held / storage as numbers on a bar (shop.css), as the health bar.
+    const full = group.cap > 0 ? Math.min(100, Math.max(0, (group.held / group.cap) * 100)) : 0;
+    card.meta.style.setProperty("--fill", `${full.toFixed(1)}%`);
     card.meta.title = `${resourceName(group.resource, realm)}: ${formatAmount(group.held)} of ${formatAmount(group.cap)}`;
     for (const offer of group.offers) {
       const button = this.packButton(group, offer);
@@ -667,8 +688,10 @@ export class ShopScreen {
     text.textContent = blurb;
     const meta = document.createElement("p");
     meta.className = "shop-card__meta";
+    // Why the button is greyed, for a screen reader; a tap on the greyed
+    // button says it in a bubble, so no line under it (rule 7, window-layout.md).
     const gate = document.createElement("p");
-    gate.className = "shop-card__gate";
+    gate.className = "shop-card__gate u-visually-hidden";
     gate.hidden = true;
     const button = new ShinyButton({
       label,
@@ -677,9 +700,10 @@ export class ShopScreen {
       onSpend,
       className: "shop-card__buy",
     });
-    element.append(title, text, meta, button.element, gate);
+    const wrap = whyWrap(button.element, "shop-card__buy-wrap");
+    element.append(title, text, meta, wrap, gate);
 
-    const card: Card = { element, meta, gate, button };
+    const card: Card = { element, meta, gate, button, wrap };
     this.cards.set(key, card);
     return card;
   }

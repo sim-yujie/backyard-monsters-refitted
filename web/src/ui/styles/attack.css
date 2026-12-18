@@ -1894,10 +1894,6 @@
   color: var(--colour-accent);
 }
 
-.attack-catapult__detail--blocked {
-  color: var(--colour-warning);
-}
-
 @media (max-width: 620px) {
   .attack-catapult__tier,
   .attack-catapult__arm {
@@ -2040,3 +2036,212 @@
 }
 
 /* end WP4 drop, catapult, siege */
+
+/* ── The junkyard kit (owner, desk hatch-layout1, 18 Dec 2026: batch 1) ──
+   The attack's windows (Army, Catapult, the siege weapon, the end of the
+   attack) wear the Hatchery's kit (kit.css): the scrap patchwork, each
+   monster and each bomb a tin plate, the counts in dark wells, the army's
+   space a bar with the numbers on it. The top strip keeps its frame; its
+   clock sits in a well, its readouts on a dark tin strip and Retreat is the
+   kit's small red plate. A greyed Arm says why on a tap (whyBubble.ts).
+   Nothing moves or grows: the battlefield is covered no more than before. */
+
+/* The army's space: the health bar's look (building-panel.css), orange fill. */
+.kit .attack-army__meter {
+  height: 24px;
+  border: 2px solid #140d07;
+  background: rgb(8 6 4 / 70%);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 14%);
+}
+
+.kit .attack-army__meter-fill {
+  border-radius: inherit;
+  background: linear-gradient(#ffb760, #f0691f 55%, #bf410d);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 35%);
+}
+
+.kit .attack-army__meter--full .attack-army__meter-fill {
+  background: linear-gradient(#9cec62, #46b42a 55%, #2b8a1b);
+}
+
+.kit .attack-army__meter-text {
+  color: #fffaf0;
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* Each monster, each champion and each bomb: a tin plate. */
+.kit :is(.attack-army__row, .attack-army__champions, .attack-catapult__row) {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+}
+
+.kit .attack-army__row {
+  padding: 10px 12px;
+}
+
+.kit .attack-catapult__row {
+  padding: 10px 12px;
+}
+
+.kit .attack-army__champions {
+  padding: 10px 12px;
+}
+
+.kit :is(.attack-army__name, .attack-catapult__resource, .attack-army__legend) {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit :is(.attack-army__housed, .attack-catapult__have, .attack-catapult__detail, .attack-picker__lead, .attack-army__hint) {
+  color: #f3e6cf;
+}
+
+/* The chosen bomb: the plate's orange rim, as a chosen Hatch slot. */
+.kit .attack-catapult__row--armed {
+  border-image-source: var(--kit-plate);
+  box-shadow: 0 0 0 2px #ff9a2e, 0 0 12px rgb(255 140 40 / 45%);
+}
+
+/* A row's Fill: the kit's second button. */
+:root[data-skin] .panel.kit .attack-army__fill {
+  --kit-btn2-width: 10px;
+
+  min-width: 52px;
+  padding-inline: 10px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / var(--kit-btn2-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .panel.kit .attack-army__fill:disabled {
+  filter: saturate(0.6) brightness(0.8);
+}
+
+/* The sizes: the kit's switch, the chosen one a plate of orange tin. */
+.kit .attack-catapult__tiers {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+:root[data-skin] .panel.kit .attack-catapult__tier {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-seg) var(--kit-seg-slice) fill / var(--kit-seg-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .panel.kit .attack-catapult__tier[aria-pressed="true"] {
+  border-image-source: var(--kit-seg-on);
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+:root[data-skin] .panel.kit .attack-catapult__tier:disabled {
+  filter: saturate(0.5) brightness(0.75);
+  opacity: 1;
+}
+
+/* Arm keeps its place: the wrapper that says why it is greyed. */
+.attack-catapult__arm-wrap {
+  flex: none;
+}
+
+.attack-catapult__arm-wrap > .attack-catapult__arm {
+  min-width: 76px;
+}
+
+/* ── The top strip: frame kept, parts from the kit ── */
+
+:root[data-skin] .attack-strip__clock {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 9px stretch;
+  padding: 1px 10px;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .attack-strip__clock--warning {
+  color: #ffc45c;
+}
+
+:root[data-skin] .attack-strip__readout {
+  padding: 2px 12px;
+  border: 0 solid transparent;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+:root[data-skin] .attack-strip__retreat {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-red) var(--kit-red-slice) fill / var(--kit-red-width) stretch;
+  background: none;
+  color: #fff4dc;
+  font-family: var(--font-display);
+  text-shadow:
+    0 2px 0 #4a0800, 2px 0 0 #4a0800, -2px 0 0 #4a0800, 0 -2px 0 #4a0800,
+    1.5px 1.5px 0 #4a0800, -1.5px 1.5px 0 #4a0800, 1.5px -1.5px 0 #4a0800, -1.5px -1.5px 0 #4a0800;
+}
+
+:root[data-skin] .attack-strip__retreat:not(:disabled):hover {
+  background: none;
+  filter: brightness(1.1);
+}
+
+:root[data-skin] .attack-strip__retreat:disabled {
+  filter: grayscale(0.65) brightness(0.7);
+}
+
+/* ── The end of the attack ── */
+
+.kit .attack-end__outcome {
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit .attack-end__stats {
+  padding: 12px 16px;
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+}
+
+.kit :is(.attack-end__reason, .attack-end__storage, .attack-end__protection, .attack-end__stats) {
+  color: #f3e6cf;
+}
+
+.kit .attack-end__loot-item {
+  padding: 3px 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+/* The save line: plain words on the patchwork, not a box that looks pressable. */
+.kit .attack-end__status {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #f3e6cf;
+}

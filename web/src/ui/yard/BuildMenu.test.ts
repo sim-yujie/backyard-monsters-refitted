@@ -250,6 +250,11 @@ describe("BuildMenu", () => {
     tile(menu, 20).click();
     const panel = info(menu);
     expect(spokenText(panel.querySelector(".build-info__gate")!)).toBe("Need Twigs 1,500 more.");
+    // Said in a bubble on a tap on the greyed Build, not in a line (window layout, rule 7).
+    expect(panel.querySelector(".build-info__gate")!.classList.contains("u-visually-hidden")).toBe(true);
+    const build = panel.querySelector<HTMLButtonElement>(".build-info__build")!;
+    expect(build.parentElement!.classList.contains("why-wrap")).toBe(true);
+    expect(build.dataset["why"]).toBeTruthy();
     expect(spokenText(panel.querySelector(".build-info__fact--short")!)).toBe("Twigs 2,000");
     // Pebbles and Putty are held in full, so they read green while Twigs reads red.
     expect([...panel.querySelectorAll(".build-info__fact--ok")].map((one) => spokenText(one))).toEqual([

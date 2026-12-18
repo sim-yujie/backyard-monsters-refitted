@@ -124,6 +124,18 @@ describe("ShopScreen", () => {
     expect(card("HOD")!.querySelector<HTMLElement>(".shop-card__gate")!.hidden).toBe(true);
   });
 
+  it("says it on a tap on the greyed button, not in a line under it (window layout, rule 7)", () => {
+    const { card, button } = setup({ credits: 40 });
+    const gate = card("BST")!.querySelector<HTMLElement>(".shop-card__gate")!;
+    // The line is for a screen reader only; the button's wrapper shows the bubble.
+    expect(gate.classList.contains("u-visually-hidden")).toBe(true);
+    expect(button("BST").parentElement!.classList.contains("why-wrap")).toBe(true);
+    expect(button("BST").title).toBe("Not enough Shiny.");
+    button("BST").parentElement!.click();
+    expect(document.querySelector(".why-bubble")?.textContent).toBe("Not enough Shiny.");
+    document.querySelector(".why-bubble")?.remove();
+  });
+
   it("buys on the second tap only and says what it cost", async () => {
     const { store, element, button } = setup();
     const buy = vi.spyOn(store, "buy").mockImplementation(
@@ -376,7 +388,7 @@ describe("ShopScreen", () => {
 
     expect(card("BLK2")!.dataset["state"]).toBe("reached");
     expect(card("BLK2")!.querySelector(".shop-card__meta")!.textContent).toBe(
-      "Already reached: every Block is stone or better.",
+      "All stone or better",
     );
     expect(button("BLK2").hidden).toBe(true);
     expect(button("BLK3").hidden).toBe(true);
@@ -554,7 +566,9 @@ describe("ShopScreen: Resources (Flash's Resources tab, issue #393)", () => {
     ]);
     const twigs = section.querySelector<HTMLElement>('[data-pack="r1"]')!;
     expect(twigs.querySelector(".shop-card__name")!.textContent).toBe("Twigs");
-    expect(twigs.querySelector(".shop-card__meta")!.textContent).toBe("0 / 1,000,000");
+    // Short numbers on the storage bar; the hover has them in full.
+    expect(twigs.querySelector(".shop-card__meta")!.textContent).toBe("0 / 1.0M");
+    expect(twigs.querySelector<HTMLElement>(".shop-card__meta")!.title).toBe("Twigs: 0 of 1,000,000");
     const buttons = packs(element, "r1");
     expect(buttons.map((one) => one.querySelector(".shiny-button__label")!.textContent)).toEqual(["+10%", "+50%", "Fill"]);
     expect(buttons.map((one) => one.querySelector(".shiny-button__note")!.textContent)).toEqual(["+100.0K", "+500.0K", "+1.0M"]);
