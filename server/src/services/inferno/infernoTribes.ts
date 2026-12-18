@@ -1,3 +1,4 @@
+import { infernoConfig } from "../../config/InfernoConfig.js";
 import { UNDER_HALL_TYPE } from "../../game-data/buildingCosts.js";
 import { molochTribes } from "../../game-data/tribes/inferno/molochTribes.js";
 import { INFERNO_TRIBES } from "../../enums/Tribes.js";
@@ -154,7 +155,8 @@ export const infernoTribeFlingCapacity = (
   storedata?: JsonObject | null,
   now = 0
 ): number => {
-  const expansion = Number(storedata?.[INFERNO_HOUSING_EXPANSION]?.e ?? 0) > now && now > 0;
+  // Housing Expansion raises the fling only with `INFERNO_NEXT` on (beta 12); off, as in beta 11, it does not.
+  const expansion = infernoConfig.next && Number(storedata?.[INFERNO_HOUSING_EXPANSION]?.e ?? 0) > now && now > 0;
   // 1,500 at level 6 with `INFERNO_NEXT` on, else 1,820 (`housingBunkerCapacity`).
   const ladder = housingBunkerCapacity();
   let total = 0;

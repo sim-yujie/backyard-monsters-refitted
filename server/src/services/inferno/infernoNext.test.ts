@@ -225,8 +225,10 @@ describe("off: the Compound keeps 1,820 at level 6 (owner: compound=keep)", () =
     expect(deriveHousingCapacity({ buildingData, inferno: true })).toBe(1500);
   });
 
-  test("one fling carries a level 6 Compound's 1,820", () => {
+  test("one fling carries a level 6 Compound's 1,820, Housing Expansion or not (as in beta 11)", () => {
     expect(infernoTribeFlingCapacity(one(COMPOUND, 6))).toBe(1820);
+    const storedata = { EXHI: { q: 1, s: NOW - 60, e: NOW + 60 } };
+    expect(infernoTribeFlingCapacity(one(COMPOUND, 6), storedata, NOW)).toBe(1820);
     process.env.INFERNO_NEXT = "on";
     expect(infernoTribeFlingCapacity(one(COMPOUND, 6))).toBe(1500);
   });
