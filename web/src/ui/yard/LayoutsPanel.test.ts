@@ -29,12 +29,13 @@ afterEach(() => {
 });
 
 describe("LayoutsPanel: Compare", () => {
-  it("is on every row, and only a saved slot's can be pressed", () => {
+  it("is on a saved slot only: an empty slot is its name and Save (owner, 18 Dec 2026)", () => {
     const onCompare = vi.fn();
     const { compares } = mount({ onCompare });
-    expect(compares).toHaveLength(3);
-    expect(compares.map((button) => button.disabled)).toEqual([true, false, true]);
-    compares[1]!.click();
+    expect(compares).toHaveLength(1);
+    expect(compares[0]!.disabled).toBe(false);
+    expect(document.querySelectorAll(".planner-layouts__row--empty")).toHaveLength(2);
+    compares[0]!.click();
     expect(onCompare).toHaveBeenCalledWith(layout);
   });
 
@@ -79,7 +80,10 @@ describe("LayoutsPanel: locked without a Yard Planner (beta 8)", () => {
     const locked = [...element.querySelectorAll(".planner-layouts__locked-name")].map((one) => one.textContent);
     expect(locked).toEqual(["Slot 2", "Slot 3", "War base", "Slot 5", "Slot 6", "Slot 7", "Slot 8", "Slot 9", "Slot 10"]);
     expect(element.querySelector(".planner-layouts__gate")?.textContent).toContain("Build a Yard Planner for 10 slots");
-    expect(element.querySelector(".planner-layouts__gate")?.textContent).toContain("Existing saves are kept");
+    // One line only: the kept save says "Saved" on its own locked row.
+    expect(element.querySelector(".planner-layouts__gate")?.textContent).not.toContain("kept");
+    const kept = element.querySelectorAll<HTMLElement>(".planner-layouts__row--locked .planner-layouts__meta")[2];
+    expect(kept?.textContent).toBe("Saved");
   });
 
   it("a press on a locked slot or on Compare only says why", () => {
@@ -99,7 +103,7 @@ describe("LayoutsPanel: locked without a Yard Planner (beta 8)", () => {
     const { actions, element, named } = lockedPanel([saved(2, "Farm")]);
     named("Save")[0]!.click();
     expect(actions.onSave).toHaveBeenCalledWith(0, "Slot 1");
-    expect(element.querySelector(".planner-layouts__gate")?.textContent).toContain("Existing saves are kept");
+    expect(element.querySelector(".planner-layouts__gate")?.textContent).toContain("Build a Yard Planner");
   });
 
   it("with no save above slot 1, says nothing about kept saves; unlocked, shows no gate at all", () => {

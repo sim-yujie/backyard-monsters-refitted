@@ -21,6 +21,7 @@ import { formatAmount, formatShort } from "@/ui/format";
 import { gameIcon } from "@/ui/gameIcon";
 import { Panel } from "@/ui/Panel";
 import { RESOURCE_KEYS, resourceIcon, resourceName } from "@/ui/resourceIcon";
+import { whyWrap } from "./whyBubble";
 
 /**
  * Batch wall upgrade: choose the level, pick the walls, read the cost, upgrade
@@ -114,7 +115,8 @@ export const wallUpgradePanel = (options: WallUpgradePanelOptions): WallUpgradeP
 
   const panel = new Panel({
     title: "Upgrade walls",
-    className: pick ? "map-panel planner-walls planner-walls--pick" : "map-panel planner-walls",
+    // The junkyard kit (kit.css) and the window's own root class (owner, 18 Dec 2026).
+    className: pick ? "map-panel kit win-walls planner-walls planner-walls--pick" : "map-panel kit win-walls planner-walls",
     onClose: options.onClose,
   });
 
@@ -140,7 +142,9 @@ export const wallUpgradePanel = (options: WallUpgradePanelOptions): WallUpgradeP
   /* ── 1. Raise to: the level first ───────────────────────────────────── */
 
   const levelHeading = document.createElement("h3");
-  levelHeading.className = "planner-walls__heading";
+  // Spoken only: the chosen level's orange plate already shows it (owner,
+  // 18 Dec 2026: never repeat a fact).
+  levelHeading.className = "planner-walls__heading planner-walls__sr";
   levelHeading.id = `planner-walls-levels-${Math.random().toString(36).slice(2, 8)}`;
   levelHeading.textContent = "Raise to";
 
@@ -162,7 +166,8 @@ export const wallUpgradePanel = (options: WallUpgradePanelOptions): WallUpgradeP
       render();
     });
     buttons.set(entry.level, element);
-    levelRow.append(element);
+    // A greyed level says why on a tap (whyBubble.ts).
+    levelRow.append(whyWrap(element, "planner-walls__wrap"));
   }
   content.push(levelHeading, levelRow);
 
@@ -191,32 +196,48 @@ export const wallUpgradePanel = (options: WallUpgradePanelOptions): WallUpgradeP
       if (afford.getAttribute("aria-pressed") !== "true") pick.onPick(affordIds);
     });
     clear.addEventListener("click", () => pick.onPick([]));
-    tools.append(all, afford, clear);
+    tools.append(...[all, afford, clear].map((one) => whyWrap(one, "planner-walls__wrap")));
     content.push(tools);
   }
 
   /* ── 3. The pick and its cost ───────────────────────────────────────── */
 
-  const held = document.createElement("p");
-  held.className = "planner-walls__held";
+  // The pick as a count and a bar, "34 / 40" (walls that go up / walls
+  // picked), not sentences (owner, 18 Dec 2026). The sentences stay for a
+  // screen reader.
+  const meter = document.createElement("div");
+  meter.className = "planner-walls__meter";
+  const meterIcon = gameIcon("wallupgrade", { size: 32, decorative: true });
+  const meterBar = document.createElement("span");
+  meterBar.className = "planner-walls__bar";
+  const meterFill = document.createElement("span");
+  meterFill.className = "planner-walls__bar-fill";
+  const meterWords = document.createElement("span");
+  meterWords.className = "planner-walls__bar-words";
+  meterWords.setAttribute("aria-hidden", "true");
+  meterBar.append(meterFill, meterWords);
+  meter.append(meterIcon, meterBar);
 
+  const held = document.createElement("p");
+  held.className = "planner-walls__held planner-walls__sr";
+
+  // The one hint, only while nothing is picked: what to do.
   const hint = document.createElement("p");
-  hint.className = "planner-walls__hint u-muted";
-  hint.textContent = pick?.touch ? "Drag a box over walls, or tap one." : "Drag a box over walls, or click one.";
+  hint.className = "planner-walls__hint";
+  hint.textContent = pick
+    ? pick.touch
+      ? "Drag a box over walls, or tap one."
+      : "Drag a box over walls, or click one."
+    : "Select some walls first.";
 
   const preview = document.createElement("p");
-  preview.className = "planner-walls__preview u-muted";
+  preview.className = "planner-walls__preview planner-walls__sr";
 
   const costs = document.createElement("ul");
   costs.className = "planner-walls__costs";
   costs.setAttribute("aria-label", "Cost");
 
-  const note = document.createElement("p");
-  note.className = "planner-walls__note u-muted";
-
-  content.push(held);
-  if (pick) content.push(hint);
-  content.push(preview, costs, note);
+  content.push(hint, meter, held, preview, costs);
 
   /* ── 4. Upgrade ─────────────────────────────────────────────────────── */
 
@@ -235,7 +256,7 @@ export const wallUpgradePanel = (options: WallUpgradePanelOptions): WallUpgradeP
 
   const footer = document.createElement("div");
   footer.className = "planner-walls__actions";
-  footer.append(confirm, cancel);
+  footer.append(whyWrap(confirm, "planner-walls__go-wrap"), cancel);
   content.push(footer);
 
   const render = (): void => {
@@ -283,21 +304,16 @@ export const wallUpgradePanel = (options: WallUpgradePanelOptions): WallUpgradeP
     held.textContent = describeHoldings(walls, picked);
     hint.hidden = walls.length > 0;
     preview.textContent = describePreview(result, target, top, picked);
+    const total = result.eligible.length + result.skipped.length;
+    meter.hidden = total === 0;
+    meterFill.style.width = `${total === 0 ? 0 : Math.round((result.eligible.length / total) * 100)}%`;
+    meterWords.textContent = `${result.eligible.length} / ${total}`;
+    meter.title = `${result.eligible.length} of ${total} ${total === 1 ? "wall goes" : "walls go"} to level ${target}`;
     costs.replaceChildren(
       ...costChips(result.cost, heldResources(yard.resources), result.shortfall, realm),
       ...(result.eligible.length > 0 ? [timeChip(result.steps)] : []),
     );
     costs.hidden = result.eligible.length === 0;
-
-    // The line a new player most needs: whether this pick can be paid for.
-    note.textContent =
-      result.eligible.length > 0 && short && result.gate === null
-        ? pick
-          ? "Not enough to upgrade all of these. Pick fewer, or press Affordable."
-          : "Not enough to upgrade all of these."
-        : "";
-    note.classList.toggle("planner-walls__note--short", note.textContent !== "");
-    note.hidden = note.textContent === "";
 
     const blocked = result.eligible.length === 0 || short || result.gate !== null;
     confirm.disabled = blocked;
@@ -308,7 +324,9 @@ export const wallUpgradePanel = (options: WallUpgradePanelOptions): WallUpgradeP
       : result.eligible.length === 0
         ? `Nothing ${picked} would change.`
         : short
-          ? "You cannot afford this yet."
+          ? pick
+            ? "You cannot afford this yet. Pick fewer, or press Affordable."
+            : "You cannot afford this yet."
           : `Raise ${result.eligible.length} ${result.eligible.length === 1 ? "wall" : "walls"} to level ${target}.`;
 
     confirm.onclick = blocked ? null : () => options.onConfirm([...result.eligible], target);

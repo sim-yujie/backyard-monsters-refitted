@@ -311,8 +311,10 @@ describe("the inventory drawer", () => {
     panel.setNodes([node({ id: 1 }), node({ id: 2 })]);
 
     const summary = panel.element.querySelector(".planner-inventory__summary");
-    expect(summary?.textContent).toContain("2 buildings waiting");
-    expect(summary?.textContent).toContain("Apply is blocked");
+    expect(summary?.textContent).toContain("Place 2 before Apply");
+    expect(summary?.querySelector(".planner-inventory__tag--blocked")?.getAttribute("title")).toContain(
+      "Apply is blocked",
+    );
   });
 
   it("says what Apply does with decorations: lifted ones go into storage, stored ones are free (#128)", () => {
@@ -324,18 +326,19 @@ describe("the inventory drawer", () => {
       node({ id: 1_528_001, type: 28, decoration: true, fromStorage: true }),
     ]);
 
-    expect(panel.element.querySelector(".planner-inventory__summary")?.textContent).toBe(
-      "1 building waiting. Apply is blocked until it is placed. " +
-        "1 decoration goes into storage when you Apply. 2 decorations from storage, free to place.",
-    );
+    const tags = [...panel.element.querySelectorAll(".planner-inventory__summary .planner-inventory__tag")];
+    expect(tags.map((tag) => tag.textContent)).toEqual([
+      "Place 1 before Apply",
+      "1 to storage",
+      "2 free to place",
+    ]);
+    expect(tags[1]?.getAttribute("title")).toContain("go into storage when you Apply");
   });
 
   it("with only decorations, nothing says Apply is blocked", () => {
     const panel = mount();
     panel.setNodes([node({ id: 2, type: 28, decoration: true })]);
-    expect(panel.element.querySelector(".planner-inventory__summary")?.textContent).toBe(
-      "1 decoration goes into storage when you Apply.",
-    );
+    expect(panel.element.querySelector(".planner-inventory__summary")?.textContent).toBe("1 to storage");
   });
 
   it("keeps the blocked count honest while the box is filtering", () => {
@@ -347,7 +350,7 @@ describe("the inventory drawer", () => {
     // One row on screen, two buildings still stopping Apply.
     expect(rows(panel)).toHaveLength(1);
     expect(panel.element.querySelector(".planner-inventory__summary")?.textContent).toContain(
-      "2 buildings waiting",
+      "Place 2 before Apply",
     );
   });
 

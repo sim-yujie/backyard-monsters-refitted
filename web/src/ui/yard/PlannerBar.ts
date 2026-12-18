@@ -875,7 +875,7 @@ export class PlannerBar {
     this.moreButton.addEventListener("click", () => this.setMoreOpen(!this.moreOpen));
 
     this.moreSheet = document.createElement("section");
-    this.moreSheet.className = "panel map-panel planner-more";
+    this.moreSheet.className = "panel map-panel kit win-planner planner-more";
     this.moreSheet.setAttribute("aria-label", "More planner tools");
     this.moreSheet.hidden = true;
     const moreTitlebar = document.createElement("header");
