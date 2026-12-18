@@ -1,7 +1,6 @@
 import * as profileApi from "@/api/profile";
 import type { Profile } from "@/api/profile";
 import { recordOwnProfile } from "@/api/ownPhoto";
-import { playerPicture, type PlayerPicture } from "@/game/playerPicture";
 import { formatAmount } from "@/ui/format";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
@@ -16,8 +15,12 @@ import {
 import { friendMarkOf } from "@/game/friends/friendMarks";
 import { friendBadge } from "@/ui/friends/friendBadge";
 import type { ShownTitle } from "@/api/titles";
-import { ownTitleRow, titlePlate, type TitlesApi } from "./titles";
+import { cardPlayerOf, playerCard } from "@/ui/card/playerCard";
+import { openYourCard, type BannersApi } from "@/ui/card/YourCardWindow";
+import { pictureFrame } from "./pictureFrame";
+import type { TitlesApi } from "./titles";
 import "./profile.css";
+import "./profile-kit.css";
 
 /**
  * A player's profile (owner, beta 7): their photo (or their critter when
@@ -36,6 +39,12 @@ import "./profile.css";
  * player edits their own in Settings > Account (`OwnProfileSection.ts`), whose
  * "Preview" opens this window `asOthers`, showing their profile the way other
  * players see it. Their own name tapped elsewhere still opens the editor here.
+ *
+ * Beta 12 (owner 18 Dec 2026): the head is the player's CARD (`ui/card/`):
+ * banner, portrait, big name, title in its rarity's colour, level and
+ * alliance. On the player's own profile the card is a button that opens
+ * "Your card" (title and banner). The window wears the junkyard kit
+ * (`win-profile`, profile-kit.css).
  */
 
 export const LOAD_FAILED = "Could not load this profile. Try again in a moment.";
@@ -51,8 +60,9 @@ export interface ProfileOptions {
   readonly onClose?: () => void;
   /** The player's own profile drawn as other players see it: no editor (Settings' "Preview"). */
   readonly asOthers?: boolean;
-  /** The title picker's server calls; the real ones by default. */
+  /** "Your card"'s server calls; the real ones by default. */
   readonly titlesApi?: TitlesApi;
+  readonly bannersApi?: BannersApi;
 }
 
 /** "Mar 2026". */
@@ -62,36 +72,7 @@ export const joinedText = (iso: string | null): string | null => {
   return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString(undefined, { month: "short", year: "numeric" });
 };
 
-/** The big picture: the photo when there is one to show, else the critter. */
-export const pictureOf = (profile: Profile): PlayerPicture =>
-  playerPicture(profile.userid, profile.pic, profile.photoVersion);
-
-/**
- * The photo (or critter) in its frame, 112 px; CSS may draw it smaller. A
- * photo that will not load shows the critter instead.
- */
-export const pictureFrame = (profile: Profile): HTMLElement => {
-  const picture = pictureOf(profile);
-  const frame = el("div", `profile__picture${picture.photo ? " profile__picture--photo" : ""}`);
-  const image = el("img", "profile__image");
-  image.src = picture.src;
-  image.alt = picture.photo ? `${profile.username}'s photo` : "";
-  image.decoding = "async";
-  image.width = 112;
-  image.height = 112;
-  if (picture.photo) {
-    image.addEventListener(
-      "error",
-      () => {
-        image.src = picture.critter;
-        frame.classList.remove("profile__picture--photo");
-      },
-      { once: true },
-    );
-  }
-  frame.append(image);
-  return frame;
-};
+export { pictureFrame, pictureOf } from "./pictureFrame";
 
 /** One stat: an icon and a short value, the word in its tooltip. */
 const stat = (name: string, art: Element, value: string): HTMLElement => {
@@ -108,10 +89,11 @@ const stat = (name: string, art: Element, value: string): HTMLElement => {
 /** A stat's painted icon (`gameIcon`), at the 24 px the stat row is laid out for. */
 const statIcon = (name: GameIconName): HTMLImageElement => gameIcon(name, { size: 24, decorative: true });
 
-export const statsList = (profile: Profile): HTMLElement => {
+/** `inHead`: the card shows the level and alliance, so the row leaves them out. */
+export const statsList = (profile: Profile, inHead = false): HTMLElement => {
   const { stats } = profile;
   const list = el("ul", "profile__stats");
-  list.append(stat("Level", statIcon("levelup"), String(stats.level)));
+  if (!inHead) list.append(stat("Level", statIcon("levelup"), String(stats.level)));
   if (stats.townHall > 0) list.append(stat("Town Hall", statIcon("townhall"), String(stats.townHall)));
   // The leaderboard's score (beta 8): the main yard's points plus the outposts'.
   const empirePoints = stats.empirePoints + (stats.outpostPoints ?? 0);
@@ -120,7 +102,7 @@ export const statsList = (profile: Profile): HTMLElement => {
   list.append(stat("Friends", statIcon("friends"), formatAmount(stats.friends)));
   const joined = joinedText(stats.joined);
   if (joined) list.append(stat("Joined", statIcon("time"), joined));
-  if (stats.alliance) list.append(stat("Alliance", statIcon("alliance"), stats.alliance));
+  if (stats.alliance && !inHead) list.append(stat("Alliance", statIcon("alliance"), stats.alliance));
   return list;
 };
 
@@ -132,8 +114,9 @@ export class ProfileDialog {
   private readonly asOthers: boolean;
   private readonly container: HTMLElement;
   private readonly titlesApi: TitlesApi | undefined;
-  /** The title the player picked in this window, over the one `show` is given (a bio save redraws). */
-  private picked: { title: ShownTitle | null } | null = null;
+  private readonly bannersApi: BannersApi | undefined;
+  /** The title and banner picked in "Your card" from this window, over the profile's (a bio save redraws). */
+  private picked: { title: ShownTitle | null; banner: string } | null = null;
   /** The photo buttons and bio box on the player's own profile. */
   private readonly own: OwnProfileControls;
   /** A report on its way: one at a time. */
@@ -145,13 +128,14 @@ export class ProfileDialog {
     this.asOthers = options.asOthers ?? false;
     this.container = options.container;
     this.titlesApi = options.titlesApi;
+    this.bannersApi = options.bannersApi;
     this.own = new OwnProfileControls({
       api: this.api,
       host: { show: (profile) => this.show(profile), showCrop: (step) => this.popup.setContent(step) },
     });
     this.popup = new Popup({
       title: "Profile",
-      className: "profile-popup",
+      className: "profile-popup kit win-profile",
       ...(options.onClose && { onClose: options.onClose }),
     });
     this.popup.setContent(el("p", "profile__status", "Loading…")).mount(options.container);
@@ -171,34 +155,39 @@ export class ProfileDialog {
     if (profile.own) recordOwnProfile(profile);
     const body = el("div", "profile");
     body.dataset["userid"] = String(profile.userid);
-
-    const top = el("div", "profile__top");
-    const frame = pictureFrame(profile);
-
-    const who = el("div", "profile__who");
-    const name = el("h3", "profile__name", profile.username);
+    const editing = profile.own && !this.asOthers;
+    const shown = this.picked ? { ...profile, title: this.picked.title, banner: this.picked.banner } : profile;
     // A friend's profile wears the friend marker before the name (beta 7).
     const badge = profile.own ? null : friendBadge(friendMarkOf(profile.userid), 24, "profile__friend");
-    if (badge) name.prepend(badge, " ");
-    who.append(name);
-    // The title they picked, under the name (beta 12). Their own editor lets them change it.
-    const editing = profile.own && !this.asOthers;
-    if (editing) {
-      who.append(
-        ownTitleRow({
-          title: this.picked ? this.picked.title : (profile.title ?? null),
-          container: this.container,
-          onChanged: (title) => {
-            this.picked = { title };
-          },
-          ...(this.titlesApi && { api: this.titlesApi }),
-        }),
-      );
-    } else if (profile.title) who.append(titlePlate(profile.title));
-    who.append(statsList(profile));
-    top.append(frame, who);
-    body.append(top);
+    const card = playerCard(cardPlayerOf(shown), {
+      size: "full",
+      portrait: pictureFrame(profile),
+      badge,
+      own: editing,
+      ...(editing && { onOpen: () => this.openCard(shown) }),
+    });
+    body.append(card, statsList(profile, true));
+    this.finish(body, profile);
+  }
 
+  /** "Your card", from the player's own card; a change redraws this window's card. */
+  private openCard(profile: Profile): void {
+    openYourCard({
+      container: this.container,
+      userid: profile.userid,
+      profile,
+      ...(this.titlesApi && { titlesApi: this.titlesApi }),
+      ...(this.bannersApi && { bannersApi: this.bannersApi }),
+      onChanged: (change) => {
+        this.picked = change;
+        this.show(profile);
+      },
+    });
+  }
+
+  /** The bio (or its editor), the photo buttons and Report, then the body goes in. */
+  private finish(body: HTMLElement, profile: Profile): void {
+    const editing = profile.own && !this.asOthers;
     if (editing) {
       const { photo, bio } = this.own.parts(profile);
       body.append(photo, bio);

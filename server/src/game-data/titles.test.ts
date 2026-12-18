@@ -14,7 +14,7 @@ describe("titles", () => {
       expect(id.length).toBeLessThanOrEqual(TITLE_ID_MAX);
       expect(id).toMatch(/^[a-z0-9-]+$/);
     }
-    expect(titleById("deep-diver")?.name).toBe("Deep Diver");
+    expect(titleById("deep-diver")?.name).toBe("Fireproof");
     expect(titleById("gm")).toBeUndefined();
   });
 
@@ -63,6 +63,7 @@ describe("titles", () => {
 
   test("a ladder with no event in the config is never earned", () => {
     const test = ruleSql({ kind: "ladderTop", prefix: "easter-" })!;
-    expect(test.sql).toBe("(?::int IS NULL)");
+    expect(test.sql).toBe("EXISTS (SELECT 1 FROM bym.event_progress WHERE userid = ? AND false)");
+    expect(test.params).toEqual([]);
   });
 });

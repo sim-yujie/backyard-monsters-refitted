@@ -100,11 +100,12 @@ describe("OwnProfileSection", () => {
     const section = await build(apiWith(profileOf()), { picker });
     const parts = [...section.element.children].map((child) => child.className);
     expect(parts).toEqual(["own-profile__head", "own-profile__photo", "own-profile__title", "avatar-picker", "own-profile__bio"]);
-    // The title row (beta 12): "Title", then No title and Change.
+    // "Your card" (beta 12): the own card as a strip, a button into Your card.
     const title = q(".own-profile__title", section.element)!;
     expect(title.querySelector("h3")?.textContent).toBe(OWN_PROFILE_TEXT.title);
-    expect(title.querySelector(".title-row__none")).not.toBeNull();
-    expect(title.querySelector(".title-row__change")).not.toBeNull();
+    const card = title.querySelector<HTMLButtonElement>("button.pcard--strip.pcard--own")!;
+    expect(card).not.toBeNull();
+    expect(card.querySelector(".pcard__title--none")).not.toBeNull();
     const head = q(".own-profile__head", section.element)!;
     expect(head.querySelector("h3")?.textContent).toBe(OWN_PROFILE_TEXT.photo);
     const preview = head.querySelector<HTMLButtonElement>(".own-profile__preview")!;

@@ -43,11 +43,19 @@
  * (`ui/support/SupportPanel.ts`), and "Join the Discord" opens the community
  * invite in a new tab.
  *
+ * Player cards (beta 12, owner 18 Dec 2026): `setCard` puts the player's
+ * banner behind the pill and the menu's top row, and their title (in its
+ * rarity's colour) under the name; with a title the pill's "Level N" line
+ * gives way to it and the level rides the critter. With `onCard` the top
+ * row is the way into "Your card".
+ *
  * Under the items sit the sound rows, Music and Sound effects, each a mute and
  * a volume slider (`ui/SoundSliders.ts`), saved with the player's yard
  * (`game/sound/soundSwitches.ts`).
  */
 
+import type { OwnCard } from "@/api/ownPhoto";
+import { cardBanner, cardTitleLine } from "@/ui/card/playerCard";
 import { DISCORD_URL } from "@/config";
 import { avatarUrl, type AvatarId } from "@/game/avatars";
 import { waitingText } from "@/game/friends/friendText";
@@ -62,6 +70,7 @@ import { fullscreenAvailable, isFullscreen, toggleFullscreen } from "@/ui/fullsc
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { openSupportPanel, SUPPORT_TEXT } from "@/ui/support/SupportPanel";
 import "@/ui/friends/friends.css";
+import "@/ui/card/hudChip.css";
 import "@/ui/styles/guide-start.css";
 
 export type { AccountAvatar } from "@/ui/AvatarPicker";
@@ -91,6 +100,11 @@ export interface AccountMenuOptions {
   readonly onNews?: () => void;
   /** The "Report a bug" item's action; without it there is no such item. */
   readonly onReportBug?: () => void;
+  /**
+   * Opens "Your card" (beta 12 player cards): the menu's top row, the
+   * player's own card, becomes a button. Without it the row is plain.
+   */
+  readonly onCard?: () => void;
 }
 
 /** What the menu's heading says: the name, or a plain stand-in without one. */
@@ -164,6 +178,10 @@ export class AccountMenu {
   private readonly ringLevel: HTMLElement | null = null;
   /** The menu heading's points left to the next level. */
   private readonly whoNext: HTMLElement;
+  /** The menu's top row (the own card) and the pill's title line; see {@link setCard}. */
+  private readonly who: HTMLElement;
+  private readonly whoTitle: HTMLElement;
+  private readonly pillTitle: HTMLElement | null = null;
   /** Help's replay of the guided start; shown only while one is on offer. */
   private readonly replay: HTMLButtonElement;
   /** Enters or leaves fullscreen; hidden where the browser has none. */
@@ -215,7 +233,10 @@ export class AccountMenu {
       this.level.className = "account-menu__pill-level";
       this.level.hidden = true;
       this.levelBar = levelBar();
-      name.append(nameLine, this.level, this.levelBar.track);
+      this.pillTitle = document.createElement("span");
+      this.pillTitle.className = "account-menu__pill-title";
+      this.pillTitle.hidden = true;
+      name.append(nameLine, this.pillTitle, this.level, this.levelBar.track);
       const ring = document.createElement("span");
       ring.className = "account-menu__ring";
       if (options.avatar) ring.append(this.face("account-menu__ring-face", "full"));
@@ -248,8 +269,26 @@ export class AccountMenu {
     this.list.setAttribute("aria-label", "Account");
     this.list.hidden = true;
 
-    const who = document.createElement("div");
+    const onCard = options.onCard;
+    const who = document.createElement(onCard ? "button" : "div");
     who.className = "account-menu__who";
+    this.who = who;
+    if (who instanceof HTMLButtonElement && onCard) {
+      who.type = "button";
+      who.classList.add("account-menu__who--card");
+      who.setAttribute("role", "menuitem");
+      who.setAttribute("aria-label", "Your card: change your title and banner");
+      who.title = "Your card: change your title and banner";
+      who.addEventListener("click", () => {
+        this.toggle(false);
+        onCard();
+      });
+      const key = document.createElement("span");
+      key.className = "account-menu__who-key";
+      key.setAttribute("aria-hidden", "true");
+      key.append(gameIcon("tools", { size: 16, decorative: true }));
+      who.append(key);
+    }
     const whoText = document.createElement("div");
     whoText.className = "account-menu__who-text";
     const name = document.createElement("span");
@@ -258,7 +297,10 @@ export class AccountMenu {
     this.whoNext = document.createElement("span");
     this.whoNext.className = "account-menu__who-next";
     this.whoNext.hidden = true;
-    whoText.append(name, this.whoNext);
+    this.whoTitle = document.createElement("span");
+    this.whoTitle.className = "account-menu__who-title";
+    this.whoTitle.hidden = true;
+    whoText.append(name, this.whoTitle, this.whoNext);
     who.append(whoText);
     if (options.avatar) {
       who.classList.add("account-menu__who--avatar");
@@ -513,6 +555,31 @@ export class AccountMenu {
     );
     const title = xp ? xpTitle(xp) : "Your account";
     this.button.title = inferno && xp ? `${INFERNO_LEVEL_NOTE} ${title}` : title;
+  }
+
+  /**
+   * The player's own card: its banner behind the pill and the menu's top
+   * row, its title under the name. Null (not read yet) shows neither.
+   */
+  setCard(card: OwnCard | null): void {
+    for (const holder of [this.button, this.who]) {
+      holder.querySelector(":scope > .account-menu__banner")?.remove();
+      if (!card) continue;
+      // The painting and a shade over its left, so the name stays easy to read.
+      const banner = document.createElement("span");
+      banner.className = "account-menu__banner";
+      banner.setAttribute("aria-hidden", "true");
+      banner.append(cardBanner(card.banner, "account-menu__banner-image"));
+      holder.prepend(banner);
+    }
+    this.element.classList.toggle("account-menu--carded", card !== null);
+    const title = card?.title ?? null;
+    this.element.classList.toggle("account-menu--titled", title !== null);
+    for (const line of [this.pillTitle, this.whoTitle]) {
+      if (!line) continue;
+      line.replaceChildren(...(title ? [cardTitleLine(title, "account-menu__title")] : []));
+      line.hidden = title === null;
+    }
   }
 
   /** The requests and gifts waiting, on the Friends item and the button; none shows at 0. */

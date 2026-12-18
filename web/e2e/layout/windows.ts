@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import {
   openAchievements,
   openSettings,
-  openTitlePicker,
+  openYourCard,
   openBaiterPreview,
   openBrukwarBoard,
   openBrukwarIntro,
@@ -336,14 +336,15 @@ export const WINDOWS: readonly WindowCase[] = [
     open: openSettings,
   },
   {
-    // Player titles (beta 12): the picker over Settings, as wide as it. A new
-    // account shows No title (always there), a few locked titles and More.
-    id: "title-picker",
-    label: "Titles",
-    panel: ".title-picker-popup",
+    // Player cards (beta 12): "Your card" over Settings, the card and the
+    // Titles | Banners tabs on top, only the list scrolls. A new account shows
+    // No title (always there), a few locked titles and More; Banners the backyard.
+    id: "your-card",
+    label: "Your card",
+    panel: ".ycard-popup",
     items: ".title-picker__pick",
-    tabs: false,
-    open: openTitlePicker,
+    tabs: true,
+    open: openYourCard,
   },
   {
     id: "alliance",

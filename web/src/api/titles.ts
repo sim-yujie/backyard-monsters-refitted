@@ -14,12 +14,21 @@ import type { ApiEnvelope } from "./types";
 
 export type TitleGroup = "event" | "season" | "inferno" | "feat";
 
+/**
+ * How many players hold a title, as the server counts it once a day
+ * (server `services/titles/rarity.ts`): 100+ common (steel), 10-99 rare
+ * (brass), under 10 legendary (gold with a shine). The page only colours.
+ */
+export type TitleRarity = "common" | "rare" | "legendary";
+
 export interface TitleEntry {
   readonly id: string;
   readonly name: string;
   /** How it is earned, a few words. */
   readonly how: string;
   readonly group: TitleGroup;
+  /** Absent from an older server: drawn as common. */
+  readonly rarity?: TitleRarity;
   readonly earned: boolean;
   /** Unix seconds it was first seen earned. */
   readonly earnedAt?: number;
@@ -35,6 +44,8 @@ export interface TitleList {
 export interface ShownTitle {
   readonly id: string;
   readonly name: string;
+  /** Absent from an older server: drawn as common. */
+  readonly rarity?: TitleRarity;
 }
 
 interface ListAnswer extends ApiEnvelope {

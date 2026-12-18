@@ -1,0 +1,143 @@
+/*
+ * The HUD's own card chip (beta 12 player cards, AccountMenu.setCard): the
+ * Account pill top left wears the player's banner, and their title in its
+ * rarity's colour under the name; with a title the "Level N" line gives way
+ * and the level rides the critter. The Account menu's top row is the same
+ * card, and with `onCard` a button into "Your card".
+ */
+
+.account-menu--carded .account-menu__button--pill,
+.account-menu--carded .account-menu__who {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.account-menu__banner {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.account-menu__banner-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.account-menu__banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(8 9 11 / 80%) 0%, rgb(8 9 11 / 62%) 55%, rgb(8 9 11 / 25%) 100%);
+}
+
+/* The pill on the banner: a little room round the critter and the words. */
+.account-menu--carded .account-menu__button--pill {
+  border-radius: 12px;
+  padding: 4px 12px 4px 4px;
+  box-shadow:
+    0 0 0 2px #0d0a07,
+    0 2px 0 2px rgb(0 0 0 / 45%);
+}
+
+.account-menu--carded .account-menu__pill-name {
+  color: #fff;
+  text-shadow: var(--kit-stroke-text, 0 1px 2px #000);
+}
+
+.account-menu__pill-title[hidden],
+.account-menu__who-title[hidden] {
+  display: none;
+}
+
+.account-menu__title.pcard-title {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+}
+
+
+/* A title takes the level line's place; the level rides the critter. */
+.account-menu--titled .account-menu__pill-level {
+  display: none;
+}
+
+.account-menu--titled .account-menu__ring-level:not([hidden]) {
+  display: block;
+}
+
+/* On the carded pill the level rides the critter's foot, inside the card (which clips). */
+.account-menu--carded .account-menu__button--pill .account-menu__ring-level {
+  left: 26px;
+  bottom: 1px;
+}
+
+.account-menu--carded .account-menu__pill-level {
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+
+/* The menu's top row: the own card, a button into "Your card". */
+.account-menu__who--card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-2) 44px var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: 10px;
+  background: #15191d;
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.account-menu__who--card .account-menu__name {
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 18px;
+  text-shadow: var(--kit-stroke-text, 0 1px 2px #000);
+}
+
+.account-menu__who--card .account-menu__who-next {
+  color: #e8e0d4;
+  text-shadow: 0 1px 2px #000;
+}
+
+.account-menu__who--card .account-menu__title.pcard-title {
+  font-size: 13px;
+}
+
+.account-menu__who--card:focus-visible {
+  outline: 3px solid #ffd36b;
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .account-menu__who--card:hover {
+    filter: brightness(1.08);
+  }
+}
+
+.account-menu__who-key {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  transform: translateY(-50%);
+  border: 0 solid transparent;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / 10px stretch;
+}

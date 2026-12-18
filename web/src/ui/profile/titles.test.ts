@@ -4,20 +4,21 @@ import type { Profile } from "@/api/profile";
 import type { TitleEntry, TitleList } from "@/api/titles";
 import { ApiError } from "@/api/http";
 import { openProfile, type ProfileApi } from "./ProfileDialog";
-import { LOCKED_SHOWN, TITLE_ART, TITLE_TEXT, openTitlePicker, ownTitleRow, titlePlate, type TitlesApi } from "./titles";
+import { LOCKED_SHOWN, TITLE_ART, TITLE_TEXT, TitleChooser, type TitlesApi } from "./titles";
 
 /**
- * Player titles in the profile (beta 12): the plate under the name in every
- * profile, the own profile's Change row, and the picker (earned titles to
- * pick, the shown one marked "Showing", No title, a few locked ones with how
- * to earn them and More for the rest).
+ * Player titles (beta 12): the title on every player card (caps, its
+ * rarity's colour), the own card that opens "Your card", and the title list
+ * there (earned titles to pick, the worn one marked "Equipped", No title, a
+ * few locked ones with how to earn them and More for the rest).
  */
 
-const entry = (id: string, name: string, earned: boolean): TitleEntry => ({
+const entry = (id: string, name: string, earned: boolean, rarity: TitleEntry["rarity"] = "common"): TitleEntry => ({
   id,
   name,
   how: `How to earn ${name}`,
   group: "event",
+  rarity,
   earned,
   ...(earned && { earnedAt: 1 }),
 });
@@ -25,14 +26,14 @@ const entry = (id: string, name: string, earned: boolean): TitleEntry => ({
 const LIST: TitleList = {
   shown: "deep-diver",
   titles: [
-    entry("wave-breaker", "Wave Breaker", true),
-    entry("overtimer", "Overtimer", false),
+    entry("wave-breaker", "Wave Breaker", true, "rare"),
+    entry("overtimer", "Overtime", false, "legendary"),
     entry("last-one-standing", "Last One Standing", false),
     entry("brukkarg-breaker", "Brukkarg Breaker", false),
     entry("madness-master", "Madness Master", false),
     entry("frostmaw-slayer", "Frostmaw Slayer", false),
     entry("pumpkin-king", "Pumpkin King", false),
-    entry("deep-diver", "Deep Diver", true),
+    entry("deep-diver", "Fireproof", true),
   ],
 };
 
@@ -56,14 +57,7 @@ afterEach(() => {
   container.remove();
 });
 
-describe("the title plate", () => {
-  it("shows the art and the name", () => {
-    const plate = titlePlate({ id: "deep-diver", name: "Deep Diver" });
-    expect(plate.querySelector(".title-plate__name")?.textContent).toBe("Deep Diver");
-    expect(plate.querySelector(".title-art img")).not.toBeNull();
-    expect(plate.dataset["title"]).toBe("deep-diver");
-  });
-
+describe("title art", () => {
   it("every title in the catalogue has art", () => {
     for (const id of [
       "wave-breaker",
@@ -92,29 +86,45 @@ describe("the title plate", () => {
   });
 });
 
-describe("the picker", () => {
-  it("lists earned titles to pick, the shown one marked, No title, and a few locked ones", async () => {
-    openTitlePicker({ container, api: titlesApi() });
-    await flush();
+/** Opens the chooser in the container, loaded. */
+const openChooser = async (api: TitlesApi, onChanged?: (title: unknown) => void): Promise<TitleChooser> => {
+  const chooser = new TitleChooser({ api, ...(onChanged && { onChanged }) });
+  container.append(chooser.element);
+  await chooser.load();
+  return chooser;
+};
+
+describe("the title list (Your card > Titles)", () => {
+  it("lists earned titles to pick, the worn one Equipped, No title, and a few locked ones", async () => {
+    await openChooser(titlesApi());
     const picks = all(".title-picker__pick");
     expect(picks.map((pick) => pick.querySelector(".title-picker__name")?.textContent)).toEqual([
       "Wave Breaker",
-      "Deep Diver",
+      "Fireproof",
       TITLE_TEXT.none,
     ]);
     const on = q(".title-picker__pick--on");
     expect(on?.dataset["title"]).toBe("deep-diver");
     expect(on?.getAttribute("aria-pressed")).toBe("true");
-    expect(on?.textContent).toContain(TITLE_TEXT.showing);
+    expect(on?.textContent).toContain(TITLE_TEXT.equipped);
     expect(all(".title-picker__item--locked")).toHaveLength(LOCKED_SHOWN);
-    expect(q(".title-picker__how")?.textContent).toBe("How to earn Overtimer");
+    expect(q(".title-picker__how")?.textContent).toBe("How to earn Overtime");
     // Locked titles are not buttons.
     expect(q(".title-picker__item--locked button")).toBeNull();
   });
 
+  it("each earned title wears its rarity's colour and word", async () => {
+    await openChooser(titlesApi());
+    const rare = q('.title-picker__pick[data-title="wave-breaker"]')!;
+    expect(rare.querySelector(".title-picker__name")?.classList.contains("pcard-title--rare")).toBe(true);
+    expect(rare.querySelector(".title-picker__rarity")?.textContent).toBe("Rare");
+    const common = q('.title-picker__pick[data-title="deep-diver"]')!;
+    expect(common.querySelector(".title-picker__name")?.classList.contains("pcard-title--common")).toBe(true);
+    expect(common.querySelector(".title-picker__rarity")?.textContent).toBe("Common");
+  });
+
   it("More shows the rest of the locked titles", async () => {
-    openTitlePicker({ container, api: titlesApi() });
-    await flush();
+    await openChooser(titlesApi());
     const more = q<HTMLButtonElement>(".title-picker__more")!;
     expect(more.textContent).toBe(TITLE_TEXT.more(2));
     more.click();
@@ -122,74 +132,53 @@ describe("the picker", () => {
     expect(q(".title-picker__more")).toBeNull();
   });
 
-  it("picking a title shows it, tells the profile and closes", async () => {
+  it("picking a title wears it at once and tells the card, rarity and all", async () => {
     const api = titlesApi();
     const changed = vi.fn();
-    openTitlePicker({ container, api, onChanged: changed });
-    await flush();
+    await openChooser(api, changed);
     q<HTMLButtonElement>('.title-picker__pick[data-title="wave-breaker"]')!.click();
     await flush();
     expect(api.showTitle).toHaveBeenCalledWith("wave-breaker");
-    expect(changed).toHaveBeenCalledWith({ id: "wave-breaker", name: "Wave Breaker" });
-    expect(q(".title-picker-popup")).toBeNull();
+    expect(changed).toHaveBeenCalledWith({ id: "wave-breaker", name: "Wave Breaker", rarity: "rare" });
+    expect(q(".title-picker__pick--on")?.dataset["title"]).toBe("wave-breaker");
   });
 
   it("No title clears it", async () => {
     const api = titlesApi();
     const changed = vi.fn();
-    openTitlePicker({ container, api, onChanged: changed });
-    await flush();
+    await openChooser(api, changed);
     q<HTMLButtonElement>(".title-picker__pick--none")!.click();
     await flush();
     expect(api.showTitle).toHaveBeenCalledWith(null);
     expect(changed).toHaveBeenCalledWith(null);
+    expect(q(".title-picker__pick--on")?.classList.contains("title-picker__pick--none")).toBe(true);
   });
 
-  it("the shown one again just closes, without a call", async () => {
+  it("the worn one again does nothing", async () => {
     const api = titlesApi();
-    openTitlePicker({ container, api });
-    await flush();
+    await openChooser(api);
     q<HTMLButtonElement>(".title-picker__pick--on")!.click();
     await flush();
     expect(api.showTitle).not.toHaveBeenCalled();
-    expect(q(".title-picker-popup")).toBeNull();
   });
 
-  it("a refusal stays open with the server's words", async () => {
+  it("a refusal says the server's words and keeps the old title", async () => {
     const api = titlesApi(LIST, {
       showTitle: vi.fn(() => Promise.reject(new ApiError("You have not earned that title yet.", { status: 400 }))),
     });
-    openTitlePicker({ container, api });
-    await flush();
+    await openChooser(api);
     q<HTMLButtonElement>('.title-picker__pick[data-title="wave-breaker"]')!.click();
     await flush();
     const note = q(".title-picker__note")!;
     expect(note.hidden).toBe(false);
     expect(note.textContent).toBe("You have not earned that title yet.");
-    expect(q(".title-picker-popup")).not.toBeNull();
+    expect(q(".title-picker__pick--on")?.dataset["title"]).toBe("deep-diver");
   });
 
   it("a list that will not load says so", async () => {
     const api = titlesApi(LIST, { fetchTitles: vi.fn(() => Promise.reject(new Error("Could not reach the server"))) });
-    openTitlePicker({ container, api });
-    await flush();
+    await openChooser(api);
     expect(q(".title-picker__status--error")?.textContent).toBe(TITLE_TEXT.loadFailed);
-  });
-});
-
-describe("the own title row", () => {
-  it("shows No title, then the picked title after Change", async () => {
-    const api = titlesApi({ ...LIST, shown: null });
-    const changed = vi.fn();
-    container.append(ownTitleRow({ title: null, container, api, onChanged: changed }));
-    expect(q(".title-row__none")?.textContent).toBe(TITLE_TEXT.none);
-    q<HTMLButtonElement>(".title-row__change")!.click();
-    await flush();
-    q<HTMLButtonElement>('.title-picker__pick[data-title="deep-diver"]')!.click();
-    await flush();
-    expect(q(".title-row .title-plate__name")?.textContent).toBe("Deep Diver");
-    expect(q(".title-row__none")).toBeNull();
-    expect(changed).toHaveBeenCalledWith({ id: "deep-diver", name: "Deep Diver" });
   });
 });
 
@@ -222,33 +211,42 @@ describe("titles in the profile window", () => {
     reportPhoto: vi.fn(() => Promise.resolve(false)),
   });
 
-  it("another player's title sits under their name; no Change", async () => {
-    openProfile({ container, userid: 2503, api: profileApi(profileOf({ title: { id: "deep-diver", name: "Deep Diver" } })) });
+  it("another player's card: their name, the title under it in its rarity's colour; not a button", async () => {
+    openProfile({
+      container,
+      userid: 2503,
+      api: profileApi(profileOf({ title: { id: "deep-diver", name: "Fireproof", rarity: "legendary" }, banner: "backyard" })),
+    });
     await flush();
-    const who = q(".profile__who")!;
-    expect(who.children[0]?.classList.contains("profile__name")).toBe(true);
-    expect(who.children[1]?.classList.contains("title-plate")).toBe(true);
-    expect(q(".title-plate__name")?.textContent).toBe("Deep Diver");
-    expect(q(".title-row__change")).toBeNull();
+    const card = q(".profile .pcard")!;
+    expect(card.tagName).toBe("DIV");
+    expect(card.querySelector(".pcard__name-text")?.textContent).toBe("yardtester");
+    const title = card.querySelector(".pcard-title")!;
+    expect(title.textContent).toBe("Fireproof");
+    expect(title.classList.contains("pcard-title--legendary")).toBe(true);
+    expect(card.querySelector<HTMLImageElement>(".pcard__banner")?.dataset["banner"]).toBe("backyard");
+    expect(card.querySelector(".pcard__key")).toBeNull();
   });
 
   it("no title: nothing under the name", async () => {
     openProfile({ container, userid: 2503, api: profileApi(profileOf({ title: null })) });
     await flush();
-    expect(q(".title-plate")).toBeNull();
-    expect(q(".title-row")).toBeNull();
+    expect(q(".pcard-title")).toBeNull();
+    expect(q(".pcard__title--none")).toBeNull();
   });
 
-  it("the own profile's editor has the Change row; the preview shows only the plate", async () => {
-    const own = profileOf({ own: true, title: { id: "deep-diver", name: "Deep Diver" } });
+  it("the own card is a button into Your card; the preview is a plain card", async () => {
+    const own = profileOf({ own: true, title: null });
     openProfile({ container, userid: 2503, api: profileApi(own), titlesApi: titlesApi() });
     await flush();
-    expect(q(".title-row .title-plate__name")?.textContent).toBe("Deep Diver");
-    expect(q(".title-row__change")).not.toBeNull();
+    const card = q<HTMLButtonElement>(".profile button.pcard--own")!;
+    expect(card).not.toBeNull();
+    expect(card.querySelector(".pcard__title--none")?.textContent).toBe("Pick a title");
+    expect(card.querySelector(".pcard__key")).not.toBeNull();
     container.replaceChildren();
     openProfile({ container, userid: 2503, api: profileApi(own), asOthers: true });
     await flush();
-    expect(q(".title-row")).toBeNull();
-    expect(q(".title-plate__name")?.textContent).toBe("Deep Diver");
+    expect(q("button.pcard")).toBeNull();
+    expect(q(".pcard__title--none")).toBeNull();
   });
 });
