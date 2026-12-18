@@ -32,7 +32,7 @@ import { withMusic } from "./musicScene";
 import { withWatchYardLeave } from "@/game/watchYard";
 import { type DisconnectReason, IdleWatch, idleDurationText, idleTimingsFor } from "@/game/presence/idleWatch";
 import { IdleWarning } from "@/ui/IdleWarning";
-import { enterYardView, setYardViewDisconnect, yardViewAvailable } from "@/game/yard/ambient/yardView";
+import { dreamOnLapse, enterYardView, setYardViewDisconnect, yardViewAvailable } from "@/game/yard/ambient/yardView";
 import { livingYardOn } from "@/game/yard/ambient/ship";
 import { setScreenTune } from "@/game/sound/sound";
 import { authGeneration, getAuthToken, holdRequests, onAnswer, onRefusal, signedOutToken } from "@/api/http";
@@ -341,6 +341,10 @@ export class App {
         holdBack();
       },
       onDisconnect: (reason) => {
+        // The "Stay protected?" minute ran out with no tap on the own yard:
+        // Daydream opens for the player instead of the away screen (owner,
+        // 18 Dec 2026). It goes offline just as this does (below), and a tap wakes them.
+        if (dreamOnLapse(reason)) return;
         awayReason = reason;
         protection.stop();
         botCheck.stop();

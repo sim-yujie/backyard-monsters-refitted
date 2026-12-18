@@ -188,6 +188,37 @@ describe("ProtectionWatch: the protection running out", () => {
     lapsing.stop();
   });
 
+  // 18 Dec 2026: the lapse disconnects, which stops the watch from inside
+  // its own lapse; the prompt used to come straight back up after (over the
+  // Away screen, and over Daydream, which leaves the prompt's host on show).
+  it("keeps the prompt down when the lapse stops the watch", () => {
+    let up = false;
+    let lapsing: ProtectionWatch | null = null;
+    lapsing = new ProtectionWatch({
+      onShow: () => {
+        up = true;
+      },
+      onHide: () => {
+        up = false;
+      },
+      onLapse: (lapsed) => {
+        if (lapsed) lapsing?.stop();
+      },
+      stay: (plan) => stayAnswer(plan),
+      account: () => account,
+      now: () => Date.now(),
+    });
+    lapsing.hold();
+    lapsing.hear({ now: serverNow(), lastAction: serverNow() });
+    vi.advanceTimersByTime(minutes(9));
+    expect(up).toBe(true);
+    vi.advanceTimersByTime(minutes(1));
+    expect(up).toBe(false);
+    expect(lapsing.showing).toBe(false);
+    vi.advanceTimersByTime(minutes(5));
+    expect(up).toBe(false);
+  });
+
   // 3 Nov: a player who reloaded, or came back to the tab, near the end of
   // the ten minutes was disconnected at once, before the prompt could be
   // seen, let alone tapped.

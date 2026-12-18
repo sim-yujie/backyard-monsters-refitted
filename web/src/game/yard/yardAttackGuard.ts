@@ -15,6 +15,11 @@ import type { YardAttack, YardAttackWatch } from "@/game/presence/yardAttack";
  *
  * When the answer says the attack is over the yard reloads, which shows the
  * damage the attack's save wrote; the report reaches Mail on its own.
+ *
+ * Never while the player is in Daydream ({@link YardAttackGuardOptions.asleep};
+ * owner, 18 Dec 2026): an attack does not wake them. Daydream holds every
+ * request, so no answer should reach the guard there anyway; one already on
+ * its way is let be, and the wake (a page reload) shows the attack.
  */
 
 /** How long a yard locked by a refusal alone waits before it tries loading again. */
@@ -36,6 +41,8 @@ export interface YardAttackGuardOptions {
   readonly view: AttackLockView;
   /** Opens the yard afresh: the attack is over, or a locked yard tries again. */
   readonly reload: () => void;
+  /** Daydream is open: no reload, which would wake the player. */
+  readonly asleep?: () => boolean;
   readonly retryMs?: number;
 }
 
@@ -43,6 +50,7 @@ export class YardAttackGuard {
   private readonly watch: YardAttackGuardOptions["watch"];
   private readonly view: AttackLockView;
   private readonly reload: () => void;
+  private readonly asleep: () => boolean;
   private readonly retryMs: number;
   private readonly unsubscribe: () => void;
   private lockedNow = false;
@@ -53,6 +61,7 @@ export class YardAttackGuard {
     this.watch = options.watch;
     this.view = options.view;
     this.reload = options.reload;
+    this.asleep = options.asleep ?? (() => false);
     this.retryMs = options.retryMs ?? RETRY_RELOAD_MS;
     this.unsubscribe = this.watch.subscribe(this.onChange);
     const attack = this.watch.current;
@@ -100,7 +109,7 @@ export class YardAttackGuard {
     this.lockedNow = false;
     this.stopRetry();
     this.view.hide();
-    this.reload();
+    if (!this.asleep()) this.reload();
   }
 
   private stopRetry(): void {
