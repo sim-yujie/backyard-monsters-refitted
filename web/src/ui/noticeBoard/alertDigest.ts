@@ -1,55 +1,62 @@
 import type { CompletedJob } from "@/api/types";
 import type { GameNotification } from "@/api/notifications";
 import { monsterEntry } from "@/game/monsters/monsterCatalogue";
-import { buildPicture } from "@/game/yard/buildButtonArt";
+import { buildPicture, modernButtonFile } from "@/game/yard/buildButtonArt";
 import type { YardKind } from "@/game/yard/buildingCostData";
 import { typeName } from "@/game/yard/planner/summary";
 import { monsterPortrait, type Portrait } from "@/game/portraits";
 import { el } from "@/ui/dom";
 import { formatAmount } from "@/ui/format";
-import { groupCompletedJobs, jobLine, noticeText, type JobNoticeGroup } from "@/ui/yard/JobNotices";
+import { groupCompletedJobs, isServerNotice, jobLine, noticeText, type JobNoticeGroup } from "@/ui/yard/JobNotices";
 import { posterPicture } from "./poster";
-import "./alertsTidy.css";
+import "./alertDigest.css";
 
 /**
- * PROTOTYPE (proto/alerts-tidy, owner 18 Dec 2026: "My notification in notice
- * board is cluttered"). Three tidier looks for the Today tab's Alerts card,
- * switched with the dev flag `?alerts=a|b|c` (no flag: today's look):
+ * The Alerts card's rows as a digest (owner, desk 18 Dec 2026: pick C, "My
+ * notification in notice board is cluttered"):
  *
- * - **a** Picture strip: one short headline per alert, then a row of building
- *   or monster pictures, the same ones grouped with a "×4" badge, at most six
- *   and a "+N" chip that opens the rest. A picture still shows its building.
- * - **b** Collapsed: one line per alert (headline + time); a chevron opens the
- *   grouped list in place as compact chips ("Housing ×4"), still tappable.
- * - **c** Digest: alerts of the same kind on the same yard within an hour are
- *   one row ("22 repairs finished" for 7 + 2 + 8 + 5), drawn as a.
+ * - each kind of job in an alert is a short headline ("26 repairs finished",
+ *   "5 D.A.V.E. hatched") over a row of building or monster pictures, the same
+ *   ones once with a "×4" badge, at most six and then a "+N" chip that opens
+ *   the rest; a picture shows its building, as the old words' links did;
+ * - an attack keeps its own line (who attacked, then damage and loot as icons);
+ * - alerts of the same kind on the same yard within an hour are one row
+ *   ({@link digestAlerts}). The server joins new ones already
+ *   (`server/src/services/notifications/notifications.ts`); this keeps the
+ *   older rows, written apart, together too.
  *
- * All display-only: the server writes and keeps the alerts as before.
+ * An achievement or a friend's row keeps its one line of words.
  */
-export type AlertsLook = "today" | "a" | "b" | "c";
 
-export const alertsLook = (): AlertsLook => {
-  try {
-    const flag = new URLSearchParams(window.location.search).get("alerts");
-    return flag === "a" || flag === "b" || flag === "c" ? flag : "today";
-  } catch {
-    return "today";
-  }
-};
-
-/** At most this many pictures in a strip before the "+N" chip. */
+/** At most this many pictures in a row before the "+N" chip. */
 export const STRIP_MAX = 6;
-
-/** The server-written notices with their own sentence (`JobNotices.ts` SERVER_NOTICES). */
-const NOTICE_KINDS: ReadonlySet<string> = new Set(["outpostAttacked", "outpostTaken", "yardAttacked", "infernoAttacked"]);
 
 /** Whether an alert tells of an attack (its row leads with the swords). */
 export const isAttackAlert = (alert: GameNotification): boolean =>
-  (alert.kind === "jobs" || alert.kind === "away") && alert.jobs.some((job) => NOTICE_KINDS.has(job.kind));
+  (alert.kind === "jobs" || alert.kind === "away") && alert.jobs.some(isServerNotice);
 
 /* ── Grouping: one picture per building type or monster ─────────────────── */
 
-/** One picture in a strip: every job of one building type (or one monster) in a group. */
+/**
+ * The square of a Modern building picture (240 × 300, the building in the
+ * middle on a transparent ground) a 44 px tile shows, in the picture's pixels:
+ * without it the building is a third of the tile. Monster Housing's picture
+ * has its long fence out to the edges, so its square is round the house only.
+ */
+export interface PicCrop {
+  readonly x: number;
+  readonly y: number;
+  readonly size: number;
+}
+
+const MODERN_WIDTH = 240;
+const MODERN_CROP: PicCrop = { x: 22, y: 48, size: 200 };
+const MODERN_CROPS: Readonly<Record<number, PicCrop>> = { 15: { x: 58, y: 38, size: 180 } };
+
+/** The crop of a type's Modern picture. */
+export const modernCrop = (type: number): PicCrop => MODERN_CROPS[type] ?? MODERN_CROP;
+
+/** One picture in a row: every job of one building type (or one monster) in a group. */
 export interface AlertPic {
   readonly key: string;
   readonly name: string;
@@ -58,8 +65,10 @@ export interface AlertPic {
   readonly count: number;
   /** The buildings it stands for, the first shown on a tap. */
   readonly buildingIds: readonly number[];
-  /** The building's Modern picture (a transparent ground) rather than a Flash button. */
-  readonly modern: boolean;
+  /** A Flash build button (a square picture on its own ground), which fills its tile. */
+  readonly flash: boolean;
+  /** A Modern building picture's square ({@link modernCrop}); null for a monster or a Flash button. */
+  readonly crop: PicCrop | null;
 }
 
 /** One kind of job in an alert: its short headline and its pictures. */
@@ -84,8 +93,10 @@ const groupKindOf = (job: CompletedJob): string =>
 
 const numberOr = (value: unknown): number | null => (typeof value === "number" ? value : null);
 
+type OnePic = Omit<AlertPic, "count" | "buildingIds"> & { buildingId: number | null; count: number };
+
 /** A job's picture, or null for one with none (a store boost, a refund). */
-const picOf = (job: CompletedJob, yard: YardKind): Omit<AlertPic, "count" | "buildingIds"> & { buildingId: number | null; count: number } | null => {
+const picOf = (job: CompletedJob, yard: YardKind): OnePic | null => {
   const detail = (job.detail ?? {}) as Record<string, unknown>;
   if (MONSTER_KINDS.has(job.kind)) {
     const id = String(job.id);
@@ -93,7 +104,8 @@ const picOf = (job: CompletedJob, yard: YardKind): Omit<AlertPic, "count" | "bui
       key: `m:${id}`,
       name: monsterEntry(id)?.name ?? id,
       picture: monsterPortrait(id, "icon"),
-      modern: true,
+      flash: false,
+      crop: null,
       count: job.kind === "hatch" || job.kind === "cull" ? countOf(job) : 1,
       buildingId: job.kind === "train" ? numberOr(detail["academy"]) : job.kind === "research" ? numberOr(detail["lab"]) : null,
     };
@@ -104,7 +116,8 @@ const picOf = (job: CompletedJob, yard: YardKind): Omit<AlertPic, "count" | "bui
     key: `b:${job.t}`,
     name: typeName(job.t, yard),
     picture: art.url,
-    modern: art.modern,
+    flash: !art.modern,
+    crop: art.modern && modernButtonFile(job.t, yard) !== null ? modernCrop(job.t) : null,
     count: 1,
     buildingId: job.kind === "siege" ? numberOr(detail["building"]) : typeof job.id === "number" ? job.id : null,
   };
@@ -127,20 +140,24 @@ export const groupPics = (jobs: readonly CompletedJob[], yard: YardKind): AlertP
 
 const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** "5 D.A.V.E. hatched" for one kind of monster; the group's own heading otherwise ("26 repairs finished"). */
+/**
+ * A part's headline: "5 D.A.V.E. hatched" for one kind of monster; one job
+ * says what it was ("Upgrade finished: Town Hall 4"); several, the group's
+ * heading ("26 repairs finished").
+ */
 const headlineOf = (group: JobNoticeGroup, pics: readonly AlertPic[]): string => {
   if (group.kind === "hatch" && pics.length === 1 && pics[0]) {
     const { count, name } = pics[0];
     return count === 1 ? `${name} hatched` : `${formatAmount(count)} ${name} hatched`;
   }
   if (group.kind === "cull") return capitalise(group.heading.replace(/^Not enough housing: /, "").replace(/ \($/, "")) + " (no housing)";
-  return group.tail === undefined ? group.heading : noticeText(group);
+  return group.tail === undefined && group.items.length > 1 ? group.heading : noticeText(group);
 };
 
-/** An alert's kinds of job as parts (attack notices left out: their own block draws them). */
+/** An alert's kinds of job as parts (attack notices left out: their own line draws them). */
 export const alertParts = (alert: GameNotification, yard: YardKind): AlertPart[] =>
   groupCompletedJobs(alert.jobs, yard)
-    .filter((group) => group.attack === undefined && !NOTICE_KINDS.has(group.kind))
+    .filter((group) => !alert.jobs.some((job) => job.kind === group.kind && isServerNotice(job)))
     .map((group) => {
       const jobs = alert.jobs.filter((job) => groupKindOf(job) === group.kind);
       const pics = groupPics(jobs, yard);
@@ -153,33 +170,48 @@ export const alertParts = (alert: GameNotification, yard: YardKind): AlertPart[]
       };
     });
 
-/* ── Look a: the picture strip ───────────────────────────────────────── */
+/* ── Drawing ─────────────────────────────────────────────────────────── */
 
-/** Strips the player opened past six ("+N"), by alert id, so a redraw keeps them open. */
+/** Rows the player opened past six ("+N"), by alert id, so a redraw keeps them open. */
 const openStrips = new Set<number>();
-/** Rows opened in look b, by alert id. */
-const openRows = new Set<number>();
+
+/** Forgets the rows opened past six (tests). */
+export const resetOpenStrips = (): void => openStrips.clear();
 
 type Select = ((buildingId: number) => void) | null;
 
+const picLabel = (pic: AlertPic): string => (pic.count > 1 ? `${pic.name} ×${formatAmount(pic.count)}` : pic.name);
+
 /** One picture: a button that shows its building when it has one in the yard on screen. */
-const picTile = (pic: AlertPic, select: Select, small = false): HTMLElement => {
+const picTile = (pic: AlertPic, select: Select): HTMLElement => {
   const id = pic.buildingIds[0];
   const tappable = select !== null && id !== undefined;
   const tile = tappable ? el("button", "nb-pic") : el("span", "nb-pic");
   if (tile instanceof HTMLButtonElement) tile.type = "button";
-  if (small) tile.classList.add("nb-pic--small");
-  if (!pic.modern) tile.classList.add("nb-pic--flash");
-  if (pic.picture !== null) tile.append(posterPicture(pic.picture, "nb-pic__img"));
+  if (pic.flash) tile.classList.add("nb-pic--flash");
+  if (pic.crop) {
+    // The image's width and offsets in % of the square tile (as the champion crops, `portraits.ts`).
+    const { x, y, size } = pic.crop;
+    tile.classList.add("nb-pic--crop");
+    tile.style.setProperty("--crop-size", `${((MODERN_WIDTH / size) * 100).toFixed(1)}%`);
+    tile.style.setProperty("--crop-x", `${((-x / size) * 100).toFixed(1)}%`);
+    tile.style.setProperty("--crop-y", `${((-y / size) * 100).toFixed(1)}%`);
+  }
+  if (pic.picture !== null) {
+    const image = posterPicture(pic.picture, "nb-pic__img");
+    const clip = el("span", "nb-pic__clip");
+    clip.append(image);
+    tile.append(clip);
+  }
   if (pic.count > 1) tile.append(el("span", "nb-pic__n", `×${formatAmount(pic.count)}`));
-  const label = pic.count > 1 ? `${pic.name} ×${formatAmount(pic.count)}` : pic.name;
+  const label = picLabel(pic);
   tile.title = tappable ? `Show ${pic.name}` : label;
   tile.setAttribute("aria-label", tappable ? `Show ${label}` : label);
   if (tappable) tile.addEventListener("click", () => select(id));
   return tile;
 };
 
-/** A part's pictures, at most six then "+N" (the number of buildings or monsters left), which opens the rest. */
+/** A part's pictures, at most six, else five and "+N" (the buildings or monsters left), which opens the rest. */
 const strip = (alertId: number, pics: readonly AlertPic[], select: Select, redraw: () => void): HTMLElement => {
   const row = el("span", "nb-strip");
   const open = openStrips.has(alertId);
@@ -189,9 +221,10 @@ const strip = (alertId: number, pics: readonly AlertPic[], select: Select, redra
     const rest = pics.slice(shown.length);
     const more = el("button", "nb-strip__more", `+${formatAmount(rest.reduce((sum, pic) => sum + pic.count, 0))}`);
     more.type = "button";
-    more.title = rest.map((pic) => (pic.count > 1 ? `${pic.name} ×${pic.count}` : pic.name)).join(", ");
+    more.title = rest.map(picLabel).join(", ");
     more.setAttribute("aria-label", `Show all: ${more.title}`);
     more.addEventListener("click", (event) => {
+      // Opening the rest is not reading the alert.
       event.stopPropagation();
       openStrips.add(alertId);
       redraw();
@@ -201,106 +234,38 @@ const strip = (alertId: number, pics: readonly AlertPic[], select: Select, redra
   return row;
 };
 
-/** The attack notices of an alert, as today's look draws them (the attacker, then damage and loot as icons). */
+/** The attack notices of an alert as the old line drew them (the attacker, then damage and loot as icons). */
 const attackLine = (alert: GameNotification, yard: YardKind): HTMLElement | null => {
-  const attacks = alert.jobs.filter((job) => NOTICE_KINDS.has(job.kind));
+  const attacks = alert.jobs.filter(isServerNotice);
   return attacks.length === 0 ? null : jobLine("jobs", attacks, null, yard);
 };
 
 /**
- * Look a's words for an alert: per kind of job a headline, under it the
- * pictures. Returns null for an alert it does not draw (an achievement, a
- * friend), which keeps today's line.
+ * An alert's line: its attack, then per kind of job a headline with its
+ * pictures under it. Null for an achievement or a friend, which keep their
+ * words.
  */
-export const pictureLine = (alert: GameNotification, yard: YardKind, select: Select, redraw: () => void): HTMLElement | null => {
+export const digestLine = (alert: GameNotification, yard: YardKind, select: Select, redraw: () => void): HTMLElement | null => {
   if (alert.kind === "achievement" || alert.kind === "friend") return null;
-  const line = el("span", "nb-tidy nb-tidy--a");
+  const line = el("span", "nb-digest");
   const attack = attackLine(alert, yard);
   if (attack) line.append(attack);
   for (const part of alertParts(alert, yard)) {
-    const block = el("span", "nb-tidy__part");
-    block.append(el("span", "nb-tidy__head", part.headline));
+    const block = el("span", "nb-digest__part");
+    block.append(el("span", "nb-digest__head", part.headline));
     if (part.pics.length > 0) block.append(strip(alert.id, part.pics, select, redraw));
-    else if (part.words) block.append(el("span", "nb-tidy__words", part.words));
+    else if (part.words) block.append(el("span", "nb-digest__words", part.words));
     line.append(block);
   }
   return line;
 };
 
-/* ── Look b: collapsed rows ──────────────────────────────────────────── */
-
-/** "Housing ×4" with a small picture, a button that shows the building. */
-const chip = (pic: AlertPic, select: Select): HTMLElement => {
-  const tile = picTile(pic, select, true);
-  tile.classList.add("nb-chip");
-  tile.querySelector(".nb-pic__n")?.remove();
-  tile.append(el("span", "nb-chip__name", pic.name));
-  if (pic.count > 1) tile.append(el("span", "nb-chip__n", `×${formatAmount(pic.count)}`));
-  return tile;
-};
-
-/** Look b's headline: the attacker, or every part's headline in one line. */
-const collapsedHeadline = (alert: GameNotification, parts: readonly AlertPart[]): string => {
-  const subjects = alert.jobs
-    .filter((job) => NOTICE_KINDS.has(job.kind))
-    .map((job) => {
-      const { subject, text } = (job.detail ?? {}) as { subject?: unknown; text?: unknown };
-      return typeof subject === "string" && subject !== "" ? subject : typeof text === "string" ? text.split(". ")[0] ?? "" : "";
-    });
-  return [...subjects, ...parts.map((part) => part.headline)].filter((one) => one !== "").join(" · ");
-};
-
-/**
- * Look b's words for an alert: one headline line and a chevron; opened, the
- * grouped list as chips (and an attack's numbers). Null for an achievement or
- * a friend, which keep today's line (one short line already).
- */
-export const collapsedLine = (alert: GameNotification, yard: YardKind, select: Select, redraw: () => void): HTMLElement | null => {
-  if (alert.kind === "achievement" || alert.kind === "friend") return null;
-  const parts = alertParts(alert, yard);
-  const line = el("span", "nb-tidy nb-tidy--b");
-  const top = el("span", "nb-tidy__top");
-  top.append(el("span", "nb-tidy__head", collapsedHeadline(alert, parts)));
-  const attack = attackLine(alert, yard);
-  const hasMore = attack !== null || parts.some((part) => part.pics.length > 0 || part.words);
-  const open = hasMore && openRows.has(alert.id);
-  if (hasMore) {
-    const chevron = el("button", `nb-tidy__chevron${open ? " nb-tidy__chevron--open" : ""}`);
-    chevron.type = "button";
-    chevron.setAttribute("aria-expanded", String(open));
-    chevron.setAttribute("aria-label", open ? "Hide the list" : "Show the list");
-    chevron.addEventListener("click", (event) => {
-      event.stopPropagation();
-      if (openRows.has(alert.id)) openRows.delete(alert.id);
-      else openRows.add(alert.id);
-      redraw();
-    });
-    top.append(chevron);
-  }
-  line.append(top);
-  if (open) {
-    const panel = el("span", "nb-tidy__panel");
-    if (attack) {
-      attack.querySelector(".attack-notice__subject")?.remove();
-      panel.append(attack);
-    }
-    for (const part of parts) {
-      const chips = el("span", "nb-chips");
-      if (part.pics.length > 0) chips.append(...part.pics.map((pic) => chip(pic, select)));
-      else if (part.words) chips.append(el("span", "nb-tidy__words", part.words));
-      if (chips.childElementCount > 0) panel.append(chips);
-    }
-    line.append(panel);
-  }
-  return line;
-};
-
-/* ── Look c: the digest ──────────────────────────────────────────────── */
+/* ── Merging rows ────────────────────────────────────────────────────── */
 
 /** An alert that may stand for several the server wrote: `ids` are all of them, newest first. */
 export type DigestAlert = GameNotification & { readonly ids: readonly number[] };
 
-/** Alerts this close to the newest of a run merge (an hour). */
+/** Alerts this close to the newest of a run merge: an hour (as the server's join). */
 export const DIGEST_WINDOW_S = 60 * 60;
 
 /** What makes two alerts "the same kind": the yard, and the kinds of job in them. Null: never merged. */
@@ -312,9 +277,9 @@ const digestKey = (alert: GameNotification): string | null => {
 
 /**
  * The list with each run of the same kind of alert on the same yard, the
- * newest of it at most an hour after the oldest, merged into one: its jobs
- * together, read only if all are, timed by the newest. The list is newest
- * first, and so is the result.
+ * oldest at most an hour before the newest, merged into one: its jobs
+ * together, unread if any is, timed by the newest. The list is newest first,
+ * and so is the result.
  */
 export const digestAlerts = (list: readonly GameNotification[]): DigestAlert[] => {
   const out: DigestAlert[] = [];
@@ -337,6 +302,5 @@ export const digestAlerts = (list: readonly GameNotification[]): DigestAlert[] =
   return out;
 };
 
-/** The ids an alert row stands for (several in look c). */
-export const alertIds = (alert: GameNotification): readonly number[] =>
-  (alert as Partial<DigestAlert>).ids ?? [alert.id];
+/** The ids a row stands for (several for a merged one). */
+export const alertIds = (alert: GameNotification): readonly number[] => (alert as Partial<DigestAlert>).ids ?? [alert.id];

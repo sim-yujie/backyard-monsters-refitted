@@ -15,10 +15,10 @@ import { el } from "@/ui/dom";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { formatCountdown } from "@/ui/format";
 import { resourceIcon } from "@/ui/resourceIcon";
-import { AWAY_PREFIX, jobLine, jobLineText } from "@/ui/yard/JobNotices";
+import { AWAY_PREFIX, jobLineText } from "@/ui/yard/JobNotices";
 import { artUrl } from "../../artUrl";
 import { registerBoardTab, type BoardContext, type BoardTab, type PosterSpec } from "./contract";
-import { alertIds, alertsLook, collapsedLine, digestAlerts, isAttackAlert, pictureLine } from "./alertsTidy";
+import { alertIds, digestAlerts, digestLine, isAttackAlert } from "./alertDigest";
 import {
   posterBody,
   posterButton,
@@ -509,8 +509,8 @@ export const alertText = (alert: GameNotification, yard: YardKind = alert.infern
       : jobLineText(alert.kind, alert.jobs, yard);
 
 /** The painted icon an alert's row leads with: an attack, a finished job, an achievement, a friend, a catch-up. */
-const alertIcon = (alert: GameNotification, line: HTMLElement): GameIconName => {
-  if (line.querySelector(".attack-notice")) return "swords";
+const alertIcon = (alert: GameNotification): GameIconName => {
+  if (isAttackAlert(alert)) return "swords";
   if (alert.kind === "achievement") return "goals";
   if (alert.kind === "friend") return "friends";
   if (alert.kind === "away") return "time";
@@ -537,21 +537,6 @@ export const dropAway = (text: string): string =>
 
 const capitalise = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** {@link dropAway} on a drawn line: its leading prefix out, the first word after it capitalised. */
-const dropAwayNode = (line: HTMLElement): void => {
-  const first = line.firstChild;
-  if (!(first instanceof Text) || !first.data.startsWith(AWAY_PREFIX)) return;
-  first.data = first.data.slice(AWAY_PREFIX.length);
-  const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const text = node as Text;
-    if (text.data.trim() === "") continue;
-    text.data = capitalise(text.data);
-    break;
-  }
-  if (first.data === "") first.remove();
-};
-
 const alertRow = (ctx: BoardContext, alert: GameNotification): HTMLElement => {
   const row = el("li", `nb-alert${alert.read ? "" : " nb-alert--unread"}`);
   row.dataset["id"] = String(alert.id);
@@ -569,22 +554,13 @@ const alertRow = (ctx: BoardContext, alert: GameNotification): HTMLElement => {
           ctx.mounts.scene.focusBuilding(buildingId);
         }
       : null;
-  // PROTOTYPE (proto/alerts-tidy): ?alerts=a|b|c draws the row's words as pictures or one collapsed line.
-  const look = alertsLook();
+  // A redraw keeps the row's place (the "+N" chip opens the rest of its pictures).
   const redraw = (): void => row.replaceWith(alertRow(ctx, alert));
-  const tidy =
-    look === "a" || look === "c"
-      ? pictureLine(alert, yard, select, redraw)
-      : look === "b"
-        ? collapsedLine(alert, yard, select, redraw)
-        : null;
-  const line =
-    tidy ??
-    (alert.kind === "achievement" || alert.kind === "friend" ? el("span", "", words) : jobLine(alert.kind, alert.jobs, select, yard));
-  if (!tidy && alert.kind === "away") dropAwayNode(line);
+  // An achievement or a friend's row is its words; any other a digest of headlines and pictures.
+  const line = digestLine(alert, yard, select, redraw) ?? el("span", "", words);
   line.classList.add("nb-alert__text");
   const badge = el("span", "nb-alert__icon");
-  badge.append(posterIcon(tidy && isAttackAlert(alert) ? "swords" : alertIcon(alert, line), 24));
+  badge.append(posterIcon(alertIcon(alert), 24));
   if (!alert.read) badge.append(el("span", "nb-alert__dot"));
   const what = el("span", "nb-alert__what");
   const meta = el("span", "nb-alert__meta", [sentText(alert.at, ctx.now()), ...alertYard(alert, here)].join(" · "));
@@ -595,8 +571,11 @@ const alertRow = (ctx: BoardContext, alert: GameNotification): HTMLElement => {
   const tab = alert.kind === "friend" ? friendLineTab(alert.jobs) : null;
   const baiter = alert.kind === "friend" ? friendLineBaiter(alert.jobs) : null;
   const read = (): void => {
-    // A digest row (look c) stands for several alerts: all of them are read.
-    if (!alert.read) for (const id of alertIds(alert)) void ctx.alerts.markRead(id);
+    // A merged row stands for several alerts: all of them are read.
+    if (!alert.read) {
+      const ids = alertIds(alert);
+      void ctx.alerts.markRead(ids.length === 1 && ids[0] !== undefined ? ids[0] : ids);
+    }
     const openBaiter = baiter ? baiterOpener() : null;
     const openFriends = tab ? friendsOpener() : null;
     if (baiter && openBaiter) {
@@ -651,11 +630,10 @@ const alertsPoster = (): PosterSpec => ({
       body.append(quiet);
       return body;
     }
-    const look = alertsLook();
-    const rows = el("ul", `nb-alerts${look === "today" ? "" : ` nb-alerts--${look}`}`);
+    const rows = el("ul", "nb-alerts");
     rows.setAttribute("aria-label", "Your alerts");
-    // Look c merges the same kind of alert on the same yard within an hour (display only).
-    const shown = look === "c" ? digestAlerts(list.slice(0, ALERT_ROWS)) : list.slice(0, ALERT_ROWS);
+    // The same kind of alert on the same yard within an hour is one row (the server joins new ones already).
+    const shown = digestAlerts(list.slice(0, ALERT_ROWS));
     rows.append(...shown.map((alert) => alertRow(ctx, alert)));
     // Over the list, so it is in sight however long the list is.
     const all = posterButton("Mark all read", () => void ctx.alerts.markRead("all"), "ghost");
