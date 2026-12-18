@@ -1015,3 +1015,13 @@
 :root[data-skin] .win-baiter .baiter-friends__foot {
   border-top: 0;
 }
+
+/* The sentence gone, the pop-ups keep their width: the title's sign stays on
+   one line ("Your worker struck gold!"), as before. */
+:root[data-skin] .popup-backdrop > .panel.win-mushroom {
+  width: min(380px, calc(100vw - 32px));
+}
+
+:root[data-skin] .popup-backdrop > .panel.win-levelup:not(.level-up--inferno) {
+  min-width: min(340px, calc(100vw - 32px));
+}
