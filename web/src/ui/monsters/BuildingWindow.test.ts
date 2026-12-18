@@ -142,6 +142,16 @@ describe("BuildingWindow: one window, the job first and Upgrade second", () => {
     expect(window.buildingId).toBe(591);
   });
 
+  it("numbers a Housing too, as its block in the Housing tab's bar (window layout rule 2)", () => {
+    const one = building(82, MonsterBuilding.HOUSING, "Housing", 6);
+    const two = building(584, MonsterBuilding.HOUSING, "Housing", 5);
+    const { window, element } = setup([two, one]);
+    window.open(two, fakeJob(MonstersTabId.HOUSING, "Housing").definition);
+    expect(title(element)).toBe("Housing 2 · Level 5");
+    window.show("upgrade");
+    expect(title(element)).toBe("Housing 2 · Level 5");
+  });
+
   it("sends a tab's link to another job to the scene, and closes on the X or Escape", () => {
     const juicer = building(596, MonsterBuilding.JUICER, "Monster Juicer", 1);
     const { window, element, openJob, onClose } = setup([juicer]);
@@ -184,11 +194,12 @@ describe("BuildingWindow: one window, the job first and Upgrade second", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("wears the painted parts kit on the Hatchery's window and every building card with no job (layout pilot, desk win-layout1)", () => {
+  it("wears the painted parts kit on the Hatchery's, Housing's and Locker's windows and every building card with no job (desk win-layout1, batch 1)", () => {
     const hatchery = building(587, MonsterBuilding.HATCHERY, "Hatchery", 3);
     const locker = building(81, MonsterBuilding.LOCKER, "Monster Locker", 4);
     const goo = building(12, 3, "Goo Factory", 2);
-    const { window, element } = setup([hatchery, locker, goo]);
+    const academy = building(40, 26, "Monster Academy", 2);
+    const { window, element } = setup([hatchery, locker, goo, academy]);
     window.open(hatchery, fakeJob(MonstersTabId.HATCH, "Hatch").definition);
     expect(element.classList.contains("kit")).toBe(true);
     // Its Upgrade tab is the same window: still the kit.
@@ -196,6 +207,10 @@ describe("BuildingWindow: one window, the job first and Upgrade second", () => {
     expect(element.classList.contains("kit")).toBe(true);
     window.close(true);
     window.open(locker, fakeJob(MonstersTabId.UNLOCK, "Unlock").definition);
+    expect(element.classList.contains("kit")).toBe(true);
+    window.close(true);
+    // A job not rolled out yet keeps the old inside.
+    window.open(academy, fakeJob(MonstersTabId.TRAIN, "Train").definition);
     expect(element.classList.contains("kit")).toBe(false);
     window.close(true);
     window.open(goo, null);

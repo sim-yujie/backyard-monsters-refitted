@@ -1047,33 +1047,25 @@ export class HatchTab implements MonstersTab {
   }
 
   /**
-   * The Magma block (astra's design, 13 Dec 2026): "Magma" and the purse's
-   * held / cap, a meter of what it holds with this add's spend marked inside
-   * the fill, and "This add" with what Add would take (0 for a goo monster).
-   * Shown whenever the grid offers Inferno monsters, so the purse the top bar
-   * does not show is in sight before one is chosen.
+   * The Magma line (window layout, batch 1: the leftover of the Hatchery
+   * pilot): only while an Inferno monster is chosen, inside its plate over
+   * the steps. The Inferno purse's meter with its numbers on it, as the
+   * health bar has them ("30,000 / 100,000", the magma pile before it), this
+   * add's spend marked striped inside the fill and said at the end
+   * ("Spend 4,000") once there is a count. A goo monster has no Magma line:
+   * its price is goo, the line would only say what it does not use (rule 9).
    */
   private drawMagma(yard: HatchYard | null, row: HatchMonster | null, preview: AddPreview | null): void {
-    const offered = yard !== null && yard.magma !== null && this.monsterRows.some((one) => one.magma);
+    const offered = yard !== null && yard.magma !== null && row !== null && row.magma;
     this.magmaBlock.hidden = !offered;
     this.element.classList.toggle("hatch--magma", offered);
-    if (!offered || !yard) {
+    if (!offered) {
       this.magmaBlock.replaceChildren();
       return;
     }
     const { held, cap } = magmaPurse(this.store.save);
-    const spend = row?.magma && preview ? preview.cost : 0;
+    const spend = preview ? preview.cost : 0;
     const scale = Math.max(cap, held, 1);
-
-    const head = document.createElement("span");
-    head.className = "hatch-magma__head";
-    const label = document.createElement("span");
-    label.className = "hatch-magma__label";
-    label.textContent = "Magma";
-    const purse = document.createElement("span");
-    purse.className = "hatch-magma__purse";
-    purse.append(resourceIcon("r4", { realm: "inferno" }), `${formatAmount(held)} / ${formatAmount(cap)}`);
-    head.append(label, purse);
 
     const bar = document.createElement("span");
     bar.className = "hatch-magma__bar";
@@ -1096,24 +1088,24 @@ export class HatchTab implements MonstersTab {
       spent.style.width = `${+((Math.min(spend, held) / scale) * 100).toFixed(2)}%`;
       bar.append(spent);
     }
+    const purse = document.createElement("span");
+    purse.className = "hatch-magma__purse";
+    purse.textContent = `${formatAmount(held)} / ${formatAmount(cap)}`;
+    bar.append(purse);
 
-    // What Add takes from it, beside the purse: "Spend 35,000" (the striped part
-    // of the meter); "Uses goo" for a goo monster, never a bare 0 (astra, round 2).
-    const add = document.createElement("span");
-    add.className = `hatch-magma__add${spend > 0 ? " hatch-magma__add--on" : ""}`;
-    const words = document.createElement("span");
-    words.className = "hatch-magma__add-words";
-    this.magmaBlock.classList.toggle("hatch-magma--goo", row !== null && !row.magma);
-    if (row && !row.magma) {
-      words.textContent = `Uses ${this.words.goo}`;
-      add.append(words);
-    } else {
+    const parts: Node[] = [resourceIcon("r4", { realm: "inferno" }), bar];
+    if (spend > 0) {
+      const add = document.createElement("span");
+      add.className = "hatch-magma__add";
+      const words = document.createElement("span");
+      words.className = "u-visually-hidden";
       words.textContent = "Spend";
-      add.append(words, resourceAmount("r4", spend, { realm: "inferno" }));
+      add.append(words, `−${formatAmount(spend)}`);
+      add.title = `This add spends ${formatAmount(spend)} Magma`;
+      parts.push(add);
     }
-
     this.magmaBlock.title = `Magma comes from your Inferno storage: ${formatAmount(held)} of ${formatAmount(cap)}.`;
-    this.magmaBlock.replaceChildren(head, bar, add);
+    this.magmaBlock.replaceChildren(...parts);
   }
 
   /** The button says just "Add" (owner, 15 Nov): the line above it says where they go. */

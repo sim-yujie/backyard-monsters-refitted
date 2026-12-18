@@ -936,15 +936,14 @@ describe("BuildingPanel: the Housing panel (#170)", () => {
     expect(buttonNamed(element, "Recycle")).toBeUndefined();
     expect(element.querySelector(".building-panel__actions .building-panel__note")).toBeNull();
 
-    expect(element.querySelector(".housing-space__figures")!.textContent).toBe("2,150/ 2,160 spaces");
-    expect(element.querySelector(".housing-space__free")!.textContent).toBe("10 free");
+    expect(element.querySelector(".housing-space__figures")!.textContent).toBe("2,150/2,160");
     expect(element.querySelector<HTMLElement>(".housing-space__block--this")!.dataset["building"]).toBe("3");
     // No card for the hatched monsters waiting for room (owner, 16 Dec 2026).
     expect(element.querySelector(".housing-waiting")).toBeNull();
     expect(
       [...element.querySelectorAll(".housing-living__name")].map((name) => name.textContent),
     ).toEqual(["Teratorn", "Zafreeti", "D.A.V.E.", "Fang", "Eye-ra", "Pokey", "Bolt"]);
-    expect(element.querySelector(".housing-living__count")!.textContent).toBe("51 monsters · 7 kinds");
+    expect(element.querySelector(".housing-living__title")!.getAttribute("title")).toBe("51 monsters · 7 kinds");
   });
 
   it("a Housing still on its first build shows the plain construction card, not the Housing panel (#281)", () => {

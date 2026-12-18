@@ -41,6 +41,12 @@ import { jobFor } from "./tabs";
  * and every building of someone else's yard (no binding).
  */
 
+/** The job tabs dressed in the painted kit so far (kit.css): the roll-out adds the rest. */
+const KIT_JOBS: ReadonlySet<MonstersTabId> = new Set([MonstersTabId.HATCH, MonstersTabId.HOUSING, MonstersTabId.UNLOCK]);
+
+/** Buildings named with their number when the yard has more than one ("Hatchery 2", "Housing 3"). */
+const NUMBERED: ReadonlySet<number> = new Set([MonsterBuilding.HATCHERY, MonsterBuilding.HOUSING, MonsterBuilding.HOUSING_BUNKER]);
+
 /** Which of the two tabs is showing. */
 export type BuildingWindowTab = "job" | "upgrade";
 
@@ -205,9 +211,10 @@ export class BuildingWindow {
     this.element.toggleAttribute("data-plain", this.plain);
     // The painted parts kit (kit.css, owner 17 Dec 2026): the Hatchery's
     // window, and every building card with no job, which shares the
-    // Hatchery's Upgrade card (the layout pilot, desk win-layout1). Other
-    // monster buildings' windows wait for their turn in the roll-out.
-    this.element.classList.toggle("kit", job?.id === MonstersTabId.HATCH || job === null);
+    // Hatchery's Upgrade card (the layout pilot, desk win-layout1); then, in
+    // the roll-out's first batch (desk hatch-layout1), the Housing's and the
+    // Locker's. Other monster buildings' windows wait for their turn.
+    this.element.classList.toggle("kit", job === null || KIT_JOBS.has(job.id));
     if (job) {
       if (this.job?.id !== job.id || wasPlain) this.hideVisible();
       this.job = job;
@@ -324,12 +331,14 @@ export class BuildingWindow {
   /**
    * "Hatchery 2" when the yard has more than one: the number the Hatch tab
    * and the yard show (#268, oldest is 1), so the player knows which one
-   * Upgrade spends on (astra round 1).
+   * Upgrade spends on (astra round 1). A Housing (a Compound in the Inferno)
+   * too: "Housing 2", the number on its block in the Housing tab's bar
+   * (window layout rule 2, roll-out batch 1).
    */
   private nameOf(building: YardBuilding): string {
-    if (building.type !== MonsterBuilding.HATCHERY || !this.binding) return building.name;
+    if (!NUMBERED.has(building.type) || !this.binding) return building.name;
     const ids = this.binding.store.yard.buildings
-      .filter((one) => one.type === MonsterBuilding.HATCHERY)
+      .filter((one) => one.type === building.type)
       .map((one) => one.id)
       .sort((a, b) => a - b);
     return ids.length > 1 ? `${building.name} ${ids.indexOf(building.id) + 1}` : building.name;

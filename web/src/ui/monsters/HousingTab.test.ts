@@ -97,8 +97,8 @@ const tiles = (root: HTMLElement) =>
     tile.querySelector(".housing-living__space")!.textContent,
   ]);
 const blocks = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>(".housing-space__block")];
-const figures = (root: HTMLElement) =>
-  `${root.querySelector(".housing-space__figures")!.textContent} · ${root.querySelector(".housing-space__free")!.textContent}`;
+const figures = (root: HTMLElement) => root.querySelector(".housing-space__figures")!.textContent;
+const hint = (root: HTMLElement) => root.querySelector(".housing-space__hint")?.textContent ?? null;
 const buttonNamed = (root: HTMLElement, text: string) =>
   [...root.querySelectorAll<HTMLButtonElement>("button")].find((one) => one.textContent?.startsWith(text));
 
@@ -106,36 +106,39 @@ describe("HousingTab: the army", () => {
   it("shows each type as a picture with its count and space, biggest space first", () => {
     const { element } = setup();
     expect(tiles(element)).toEqual([
-      ["Teratorn", "×25", "1,750 space"],
-      ["Zafreeti", "×2", "400 space"],
+      ["Teratorn", "×25", "1,750"],
+      ["Zafreeti", "×2", "400"],
     ]);
-    expect(element.querySelector(".housing-living__count")!.textContent).toBe("27 monsters · 2 kinds");
+    // The cards say it: no "27 monsters · 2 kinds" line, only on hover (window layout rule 9).
+    expect(element.querySelector(".housing-living__title")!.getAttribute("title")).toBe("27 monsters · 2 kinds");
     const first = element.querySelector<HTMLButtonElement>(".housing-living__tile")!;
     expect(first.getAttribute("aria-label")).toBe("Teratorn: 25 housed, 70 spaces each, 1,750 in total");
     expect(first.querySelector("img")!.getAttribute("src")).toBe("/portraits/C14-icon.webp");
-    expect(figures(element)).toBe("2,150/ 2,160 spaces · 10 free");
+    expect(figures(element)).toBe("2,150/2,160");
+    expect(hint(element)).toBeNull();
   });
 
   it("opens a monster's card from its picture, and the Hatch tab from Hatch more", () => {
     const { element, openMonsters, showTab } = setup();
     element.querySelector<HTMLButtonElement>(".housing-living__tile")!.click();
     expect(openMonsters).toHaveBeenCalledWith("unlock", { monster: "C14" });
-    buttonNamed(element, "Hatch more")!.click();
+    element.querySelector<HTMLButtonElement>(".housing-living__hatch")!.click();
     expect(showTab).toHaveBeenCalledWith("hatch");
   });
 
   it("says when there is no army and still offers Hatch more", () => {
     const { element, showTab } = setup({ monsters: { housed: {} } });
     expect(tiles(element)).toEqual([]);
-    expect(element.querySelector(".housing-living__count")!.textContent).toBe("No monsters yet");
-    buttonNamed(element, "Hatch more")!.click();
+    expect(element.querySelector(".housing-living__title")!.getAttribute("title")).toBe("No monsters yet");
+    element.querySelector<HTMLButtonElement>(".housing-living__hatch")!.click();
     expect(showTab).toHaveBeenCalledWith("hatch");
   });
 
-  it("names an army over capacity as over", () => {
+  it("says an army over capacity once, as the card's one hint", () => {
     const { element } = setup({ buildingdata: { "1": housing(1, 1) } });
-    expect(figures(element)).toBe("2,150/ 200 spaces · 1,950 over");
-    expect(element.querySelector(".housing-space--tight")).not.toBeNull();
+    expect(figures(element)).toBe("2,150/200");
+    expect(element.querySelector(".housing-space--over")).not.toBeNull();
+    expect(hint(element)).toBe("Housing full");
   });
 });
 
@@ -166,7 +169,19 @@ describe("HousingTab: the buildings", () => {
       "Housing 3 of 4: 0 of 0 spaces used. Too damaged to house monsters: repair it.",
     );
     expect(drawn[3]!.classList.contains("housing-space__block--zero")).toBe(true);
-    expect(element.querySelector(".housing-space__legend")!.textContent).toBe("Each block is one Housing");
+    // Each block carries its number; one that houses nothing wears the tools mark, no legend under the bar.
+    expect(drawn.map((block) => block.querySelector(".housing-space__number")!.textContent)).toEqual(["1", "2", "3", "4"]);
+    expect(drawn.map((block) => block.querySelector(".housing-space__mark") !== null)).toEqual([false, false, true, true]);
+    expect(element.querySelector(".housing-space__legend")).toBeNull();
+  });
+
+  it("opened on a Housing too damaged to house anything, its one hint says to repair it", () => {
+    const { element } = setup(
+      { buildingdata: { "1": housing(1, 6), "2": housing(2, 6), "3": housing(3, 6) }, buildinghealthdata: { "3": 8 } },
+      { buildingId: 3 },
+    );
+    expect(hint(element)).toBe("Repair Housing 3 to use its space");
+    expect(element.querySelectorAll(".housing-space__hint")).toHaveLength(1);
   });
 
   it("rings the building the tab was opened from, and a block pans to its Housing", () => {
@@ -174,9 +189,7 @@ describe("HousingTab: the buildings", () => {
     const marked = element.querySelectorAll(".housing-space__block--this");
     expect(marked).toHaveLength(1);
     expect((marked[0] as HTMLElement).dataset["building"]).toBe("3");
-    expect(element.querySelector(".housing-space__legend")!.textContent).toBe(
-      "Each block is one Housing, 540 spacesThis one",
-    );
+    expect((marked[0] as HTMLElement).getAttribute("aria-label")).toBe("Housing 3 of 4, this one: 540 of 540 spaces used");
     blocks(element)[1]!.click();
     expect(selectBuilding).toHaveBeenCalledWith(2);
   });
@@ -194,7 +207,7 @@ describe("HousingTab: no waiting-for-room card (owner, 16 Dec 2026)", () => {
     } as Partial<BaseLoadResponse>);
     expect(element.querySelector(".housing-waiting")).toBeNull();
     expect(element.textContent).not.toContain("waiting for room");
-    expect(element.querySelector(".housing-space__used")!.textContent).toBe("2,150");
+    expect(figures(element)).toBe("2,150/2,160");
   });
 });
 
@@ -231,17 +244,16 @@ describe("HousingTab: Housing Expansion", () => {
   it("shows the time left while one runs, the 1.25x room, and goes back to the button when it ends", () => {
     const { element, tab, setNow } = setup({ storedata: { EXH: { q: 1, s: T0 - 60, e: T0 + 3_600 } } });
     expect(element.querySelector(".housing-expansion__buy")).toBeNull();
-    expect(element.querySelector(".housing-expansion__text")!.textContent).toBe(
-      "On: every building houses 25% more for 1h 0m.",
-    );
-    expect(figures(element)).toBe("2,150/ 2,700 spaces · 550 free");
+    expect(element.querySelector(".housing-expansion--on")).not.toBeNull();
+    expect(element.querySelector(".housing-expansion__row")!.textContent).toBe("+25%1h 0m");
+    expect(figures(element)).toBe("2,150/2,700");
     setNow(T0 + 1_800);
     tab.tick();
     expect(element.querySelector(".housing-expansion__clock")!.textContent).toBe("30m 0s");
     setNow(T0 + 3_600);
     tab.tick();
     expect(element.querySelector(".housing-expansion__buy")).not.toBeNull();
-    expect(figures(element)).toBe("2,150/ 2,160 spaces · 10 free");
+    expect(figures(element)).toBe("2,150/2,160");
   });
 
   it("reports a refusal on the status line", async () => {

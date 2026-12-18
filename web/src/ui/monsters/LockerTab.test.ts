@@ -72,9 +72,9 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-const rows = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>(".locker-row")];
+const rows = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>(".locker-card")];
 const row = (root: HTMLElement, id: string) =>
-  root.querySelector<HTMLButtonElement>(`.locker-row[data-monster="${id}"]`)!;
+  root.querySelector<HTMLButtonElement>(`.locker-card[data-monster="${id}"]`)!;
 const buttonNamed = (root: HTMLElement, text: string) =>
   [...root.querySelectorAll<HTMLButtonElement>("button")].find((one) =>
     one.textContent?.startsWith(text),
@@ -86,10 +86,13 @@ describe("LockerTab: the list", () => {
     const ids = rows(element).map((one) => one.dataset["monster"]);
     expect(ids).toHaveLength(18);
     expect(ids).not.toContain("C18");
-    expect(spokenText(row(element, "C16"))).toBe("Vorg Putty 384,000 · 1d 12h");
-    expect(spokenText(row(element, "C17"))).toMatch(/^Slimeattikus Needs Locker 3$/);
-    expect(spokenText(row(element, "C19"))).toMatch(/^Rezghul Needs Locker 3$/);
+    // The Hatch tab's cards: the price short, the locker level waited for, nothing more once unlocked.
+    expect(spokenText(row(element, "C16"))).toBe("Vorg Putty 384K");
+    expect(spokenText(row(element, "C17"))).toMatch(/^Slimeattikus Locker 3$/);
+    expect(row(element, "C17").title).toBe("Slimeattikus: needs Locker 3");
+    expect(spokenText(row(element, "C19"))).toMatch(/^Rezghul Locker 3$/);
     expect(spokenText(row(element, "C1"))).toBe("Pokey Unlocked");
+    expect(row(element, "C1").textContent).toBe("Pokey Unlocked");
     expect(row(element, "C16").querySelector("img")!.getAttribute("src")).toBe(
       "/portraits/C16-icon.webp",
     );
@@ -103,17 +106,21 @@ describe("LockerTab: the list", () => {
     const card = element.querySelector<HTMLElement>(".locker__detail")!;
     expect(card.querySelector(".locker-detail__name")!.textContent).toBe("Vorg");
     expect(card.querySelector("img")!.getAttribute("src")).toBe("/portraits/C16.webp");
-    expect(spokenText(card.querySelector(".locker-detail__facts")!)).toBe(
-      "Locker Lv 2 · Putty 384,000 · Unlock time 1d 12h",
-    );
-    // Vorg's damage is negative: it heals.
+    // What unlocking it costs and takes; the locker level it met is not said again.
+    expect(spokenText(card.querySelector(".locker-detail__cost")!)).toBe("Putty 384,000 Unlock time 1d 12h");
+    expect(card.querySelector(".locker-detail__facts")).toBeNull();
+    // Vorg's damage is negative: it heals. Its hatch cost and time are the Hatch tab's.
     expect(spokenText(card.querySelector(".locker-detail__stats")!)).toMatch(
-      /^Health 750 Heals \+60 Speed [\d.]+ Housing space 60 Goo [\d,]+ Hatch time .+$/,
+      /^Health 750 Heals \+60 Speed [\d.]+ Housing space 60$/,
     );
     row(element, "C3").click();
     expect(spokenText(card.querySelector(".locker-detail__stats")!)).toMatch(
-      /^Health [\d,]+ Damage [\d,]+ Speed [\d.]+ Housing space 15 Goo [\d,]+ Hatch time .+$/,
+      /^Health [\d,]+ Damage [\d,]+ Speed [\d.]+ Housing space 15$/,
     );
+    // The blurb waits behind Details, as on the Hatch tab's plate.
+    expect(card.querySelector<HTMLElement>(".locker-detail__blurb")!.hidden).toBe(true);
+    buttonNamed(element, "Details")!.click();
+    expect(element.querySelector<HTMLElement>(".locker-detail__blurb")!.hidden).toBe(false);
     // Painted icons, no stat words on screen: only numbers are text.
     expect(card.querySelector(".locker-detail__stats")!.textContent).not.toMatch(/[A-Za-z]{3}/);
   });
@@ -123,7 +130,7 @@ describe("LockerTab: Start and Instant", () => {
   it("starts the selected monster", () => {
     const { element, actions } = setup();
     row(element, "C3").click();
-    buttonNamed(element, "Start unlocking")!.click();
+    buttonNamed(element, "Unlock")!.click();
     expect(actions.start).toHaveBeenCalledWith("C3");
   });
 
@@ -133,7 +140,7 @@ describe("LockerTab: Start and Instant", () => {
       "2": building(2, 8, 3),
     } });
     row(element, "C9").click();
-    expect(buttonNamed(element, "Start unlocking")!.disabled).toBe(true);
+    expect(buttonNamed(element, "Unlock")!.disabled).toBe(true);
     expect(spokenText(element.querySelector(".monsters-gate")!)).toBe("Need Putty 124,000 more");
 
     row(element, "C12").click();
@@ -151,7 +158,7 @@ describe("LockerTab: Start and Instant", () => {
     expect(element.querySelector(".monsters-gate")!.textContent).toBe(
       "The Monster Locker is being upgraded",
     );
-    const start = buttonNamed(element, "Start unlocking")!;
+    const start = buttonNamed(element, "Unlock")!;
     expect(start.disabled).toBe(true);
     start.click();
     expect(actions.start).not.toHaveBeenCalled();
@@ -171,7 +178,7 @@ describe("LockerTab: Start and Instant", () => {
   it("an unlocked monster's card offers the Hatch tab instead", () => {
     const { element, showTab } = setup();
     row(element, "C1").click();
-    expect(buttonNamed(element, "Start unlocking")).toBeUndefined();
+    expect(buttonNamed(element, "Unlock")).toBeUndefined();
     buttonNamed(element, "Hatch")!.click();
     expect(showTab).toHaveBeenCalledWith("hatch", { monster: "C1" });
   });
@@ -183,18 +190,27 @@ describe("LockerTab: the running unlock", () => {
   it("shows the countdown, Finish now at its price, the Overdrive, and every Start says why not", () => {
     const { element } = setup(running);
     const block = element.querySelector<HTMLElement>(".locker-running")!;
-    expect(block.querySelector(".locker-running__title")!.textContent).toBe("Unlocking Fink");
+    expect(block.querySelector(".locker-running__title")!.textContent).toBe("Fink");
+    expect(block.getAttribute("aria-label")).toBe("Unlocking Fink");
     expect(block.querySelector(".locker-running__countdown")!.textContent).toBe("2h 0m");
     const [finish, overdrive] = [...block.querySelectorAll<HTMLButtonElement>(".shiny-button")];
     expect(spokenText(finish!)).toMatch(/^Finish now Shiny? ?40$|^Finish now ?40$/);
     expect(finish!.disabled).toBe(false);
-    expect(overdrive!.textContent).toMatch(/^Overdrive 4 h/);
+    expect(overdrive!.textContent).toMatch(/^Overdrive 4h/);
     expect(overdrive!.disabled).toBe(false);
     // The running one is selected; the others cannot start.
     expect(row(element, "C4").getAttribute("aria-pressed")).toBe("true");
-    expect(spokenText(row(element, "C4"))).toBe("Fink Unlocking · 2h 0m");
+    // Its card wears the hourglass; the time is the rack's alone.
+    expect(spokenText(row(element, "C4"))).toBe("Fink Unlocking");
+    expect(row(element, "C4").title).toBe("Fink: unlocking, 2h 0m left");
+    // Its plate has nothing to add: the rack shows it.
+    expect(element.querySelector<HTMLElement>(".locker-detail__action")!.hidden).toBe(true);
     row(element, "C2").click();
-    expect(element.querySelector(".monsters-gate")!.textContent).toBe("Another unlock is running");
+    // The rack says it: no line, the greyed Unlock tells why on a tap.
+    expect(element.querySelector(".monsters-gate")).toBeNull();
+    const start = buttonNamed(element, "Unlock")!;
+    expect(start.disabled).toBe(true);
+    expect(start.title).toBe("Another unlock is running.");
   });
 
   it("Finish now and the Overdrive each need a second tap", () => {
@@ -212,8 +228,9 @@ describe("LockerTab: the running unlock", () => {
 
   it("an active Overdrive says so and cannot be bought again", () => {
     const { element } = setup({ ...running, storedata: { CLOD: { e: T0 + 3_600 } } });
-    expect(element.querySelector(".locker-running__overdrive")!.textContent).toBe(
-      "Overdrive: five times as fast for 1h 0m.",
+    expect(element.querySelector(".locker-running__overdrive")!.textContent).toBe("×5 · 1h 0m");
+    expect(element.querySelector<HTMLElement>(".locker-running__overdrive")!.title).toBe(
+      "Overdrive: five times as fast for 1h 0m",
     );
     const overdrive = element.querySelectorAll<HTMLButtonElement>(".locker-running .shiny-button")[1]!;
     expect(overdrive.disabled).toBe(true);
@@ -221,14 +238,14 @@ describe("LockerTab: the running unlock", () => {
 
   it("confirms Cancel with the refund before cancelling", () => {
     const { element, actions } = setup(running);
-    buttonNamed(element, "Cancel unlock")!.click();
+    buttonNamed(element, "Cancel")!.click();
     expect(actions.cancel).not.toHaveBeenCalled();
     expect(spokenText(element.querySelector(".locker-cancel__question")!)).toBe(
       "Cancel and get back Putty 32,000? Progress is lost.",
     );
     buttonNamed(element, "Keep unlocking")!.click();
     expect(element.querySelector(".locker-cancel__question")).toBeNull();
-    buttonNamed(element, "Cancel unlock")!.click();
+    buttonNamed(element, "Cancel")!.click();
     buttonNamed(element, "Yes, cancel")!.click();
     expect(actions.cancel).toHaveBeenCalledTimes(1);
   });
@@ -247,7 +264,7 @@ describe("LockerTab: after an action", () => {
   it("reports the outcome and stays put", async () => {
     const { element } = setup();
     row(element, "C3").click();
-    buttonNamed(element, "Start unlocking")!.click();
+    buttonNamed(element, "Unlock")!.click();
     await Promise.resolve();
     await Promise.resolve();
     const status = element.querySelector<HTMLElement>(".monsters-status")!;
