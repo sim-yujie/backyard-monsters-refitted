@@ -364,7 +364,7 @@ const INFERNO_TYPE = "inferno";
  * and the six-level towers' own ladders. A type it has no ladder for reads the
  * main one ({@link maxHealth}).
  */
-const maxHealthOn = (kind: YardKind, type: number, level: number): number | null => {
+export const maxHealthOn = (kind: YardKind, type: number, level: number): number | null => {
   const ladder = kind === "outpost" ? outpostTraitsOf(type)?.[2] : undefined;
   if (!ladder || ladder.length === 0) return maxHealth(type, level, kind);
   return ladder[Math.min(Math.max(level - 1, 0), ladder.length - 1)] ?? null;

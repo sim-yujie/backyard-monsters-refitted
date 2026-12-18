@@ -10,10 +10,12 @@ import { battleMismatches, mismatchFigures, type ClientBattle } from "./battle.j
 import { stampForLog } from "./rulesStamp.js";
 import {
   FINALISE_REPLAY_DEADLINE_MS,
+  REPLAY_HARD_LIMIT_MS,
   ReplayTimeoutError,
   SAVE_REPLAY_DEADLINE_MS,
   isReplayWorkerLoadError,
   replayAbandonedInWorker,
+  replayForSave,
 } from "./replayRunner.js";
 
 /**
@@ -62,6 +64,10 @@ export const saveReplayDeadline = (input: Pick<AbandonedInput, "left">): number 
  * checkpoint the finaliser lands the attack from it (`finaliseAttack.ts`),
  * and where there is none (a Map Room 1 tribe) only a resent save can.
  *
+ * The battle itself fights on past the save's deadline (desk card
+ * replay-pileup1, `replayForSave`): a resent copy of the same save joins it,
+ * or takes its answer if it has ended, instead of fighting it again.
+ *
  * @param handOff - What happens to the attack now, for the log line.
  * @throws {ClientSafeError} `attackResultPendingErr` when the replay timed out,
  *   or its worker failed to load.
@@ -74,7 +80,20 @@ export const replayBattleForSave = async (
   handOff: string
 ): Promise<AbandonedOutcome> => {
   try {
-    return await replayAbandonedInWorker(input, saveReplayDeadline(input));
+    const { outcome, claim } = await replayForSave(input, saveReplayDeadline(input), (deadlineMs) =>
+      replayAbandonedInWorker(input, deadlineMs)
+    );
+    if (claim !== "fresh")
+      logger.info(`Attack replay for {username} on base {baseid} ${claim === "joined" ? "joined" : "reused"}: a resent save`, {
+        event: "attack-replay-shared",
+        claim,
+        userid: user.userid,
+        username: user.username,
+        baseid: base.baseid,
+        basesaveid: base.basesaveid,
+        rowless: base.rowless,
+      });
+    return outcome;
   } catch (err) {
     // A worker that never loaded fought no battle either (22 Nov 2026): the
     // save is left as a timed-out one is, for the finaliser to land.
@@ -98,6 +117,8 @@ export const replayBattleForSave = async (
       baseid: base.baseid,
       basesaveid: base.basesaveid,
       deadlineMs: err.deadlineMs,
+      // Past the save's own wait the battle fights on for a resend; past the hard limit it was stopped.
+      stopped: err.deadlineMs >= REPLAY_HARD_LIMIT_MS,
       ip: ctx.ip,
     });
     throw attackResultPendingErr();
@@ -157,8 +178,15 @@ export const recordBattleMismatches = async (
     refuse = true,
     oldPage = false,
     pageRules,
+    onFlagged,
   }: {
     readonly refuse?: boolean;
+    /**
+     * Told when this save got its Flagged entry (the `Report` row), so the
+     * caller writes no second entry for the same save (`baseSave.ts`, loot
+     * claimed over the limit: owner's count once, 17 Dec 2026).
+     */
+    readonly onFlagged?: () => void;
     /** The attack was started on a page with older battle rules (`startedOnOldPage`). */
     readonly oldPage?: boolean;
     /** The stamp the save itself carried, for the log line only. */
@@ -216,6 +244,7 @@ export const recordBattleMismatches = async (
       `Attack save on base ${base.baseid} ${rejected ? "rejected" : "flagged"} (${mode}): ` +
         `disagrees with the replay on ${fields.join(", ")}${yardTag(base)}`
     );
+    onFlagged?.();
   } catch (err) {
     logger.error("Could not write the attack replay report row for userid {userid}: {error}", {
       userid: user.userid,

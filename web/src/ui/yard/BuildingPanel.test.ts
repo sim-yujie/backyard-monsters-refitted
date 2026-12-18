@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BaseLoadResponse, BuildingData, YardResponse } from "@/api/types";
 import type { YardApi } from "@/api/yard";
-import { setDevDetails } from "@/app/devDetails";
+import { DEV_DETAILS_KEY, setDevDetails } from "@/app/devDetails";
 import { YardStore, type YardUiBinding } from "@/game/yard/YardStore";
 import { resetWeekend, setWeekend, type WeekendRun } from "@/game/weekend";
 import { topUpPrice } from "@/game/yard/resourcePacks";
@@ -145,6 +145,20 @@ describe("BuildingPanel: a tower at rest", () => {
     expect(infoLines(element)[0]).toMatch(/^Range /);
   });
 
+  it("the health gain is the maximum's, even on a damaged building, and never an info row", () => {
+    const { element } = setup([HALL, building(2, 20, 4, { hp: 5_000 })], 2);
+    expect(spokenText(element.querySelector('.building-upgrade__gain[data-row="Health"]')!)).toBe(
+      "Health 17,640 → 26,460",
+    );
+    expect(infoLines(element).some((line) => line.startsWith("Health"))).toBe(false);
+  });
+
+  it("no health gain, and no Health row, at the top level", () => {
+    const { element } = setup([building(1, 14, 10), building(2, 20, 10)], 2);
+    expect(element.querySelector('.building-upgrade__gain[data-row="Health"]')).toBeNull();
+    expect(infoLines(element).some((line) => line.startsWith("Health"))).toBe(false);
+  });
+
   it("a harvester's rate and a silo's room as resource icons and numbers", () => {
     const snapper = setup([HALL, building(2, 1, 1)], 2).element;
     expect(infoLines(snapper)).not.toContain("Makes Twigs 720/h");
@@ -152,7 +166,7 @@ describe("BuildingPanel: a tower at rest", () => {
     const silo = setup([HALL, building(2, 6, 1)], 2).element;
     expect(infoLines(silo)).not.toContain("Storage added Twigs Pebbles Putty Goo +7,500");
     expect(spokenText(silo.querySelector(".building-upgrade__gains")!)).toBe(
-      "Storage added +7,500 → +15,000",
+      "Storage added +7,500 → +15,000 Health 750 → 1,400",
     );
   });
 
@@ -163,9 +177,15 @@ describe("BuildingPanel: a tower at rest", () => {
     expect(block.querySelector(".building-panel__heading")?.textContent).toBe("Lv 4 → 5");
     expect(words).toContain("Upgrade time · 1 worker 6h 45m");
     // The gains, beside the button: icon or word, "now → next".
-    expect(spokenText(block.querySelector(".building-upgrade__gains")!)).toBe("Range 190 → 200 Damage 80/s → 100/s");
+    // The maximum health's gain comes last, with the heart (owner, 18 Dec).
+    expect(spokenText(block.querySelector(".building-upgrade__gains")!)).toBe(
+      "Range 190 → 200 Damage 80/s → 100/s Health 17,640 → 26,460",
+    );
     expect(block.querySelector('.building-upgrade__gain[data-row="Damage"] img')?.getAttribute("aria-label")).toBe(
       "Damage",
+    );
+    expect(block.querySelector('.building-upgrade__gain[data-row="Health"] img')?.getAttribute("aria-label")).toBe(
+      "Health",
     );
     expect(words).toContain("Twigs");
     expect(words).toContain("Pebbles");
@@ -249,18 +269,38 @@ describe("BuildingPanel: a tower at rest", () => {
   });
 
   it("keeps Details folded behind the footer's Details button, with the full field list inside", () => {
-    const { element } = setup([HALL, building(2, 20, 4)], 2);
-    const details = element.querySelector<HTMLElement>(".building-panel__details")!;
-    const toggle = element.querySelector<HTMLButtonElement>(".building-foot__details")!;
-    expect(details.hidden).toBe(true);
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(details.textContent).toContain("Type id");
-    expect(details.textContent).toContain("Footprint");
-    toggle.click();
-    expect(details.hidden).toBe(false);
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    toggle.click();
-    expect(details.hidden).toBe(true);
+    setDevDetails(true);
+    try {
+      const { element } = setup([HALL, building(2, 20, 4)], 2);
+      const details = element.querySelector<HTMLElement>(".building-panel__details")!;
+      const toggle = element.querySelector<HTMLButtonElement>(".building-foot__details")!;
+      expect(details.hidden).toBe(true);
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(details.textContent).toContain("Type id");
+      expect(details.textContent).toContain("Footprint");
+      toggle.click();
+      expect(details.hidden).toBe(false);
+      expect(toggle.getAttribute("aria-expanded")).toBe("true");
+      toggle.click();
+      expect(details.hidden).toBe(true);
+    } finally {
+      setDevDetails(null);
+    }
+  });
+
+  it("hides the developer rows by default, the dev server included, and shows them once bymr.devDetails is set (owner, 18 Dec)", () => {
+    const devRows = ["Type id", "Footprint", "Position", "Building id", "Art"];
+    const detailsText = (): string =>
+      setup([HALL, building(2, 20, 4)], 2).element.querySelector(".building-panel__details")!.textContent ?? "";
+    try {
+      const plain = detailsText();
+      for (const row of devRows) expect(plain).not.toContain(row);
+      localStorage.setItem(DEV_DETAILS_KEY, "1");
+      const opted = detailsText();
+      for (const row of devRows) expect(opted).toContain(row);
+    } finally {
+      localStorage.removeItem(DEV_DETAILS_KEY);
+    }
   });
 
   it("puts Details on the footer's left and the small red Recycle on its right", () => {
@@ -896,15 +936,14 @@ describe("BuildingPanel: the Housing panel (#170)", () => {
     expect(buttonNamed(element, "Recycle")).toBeUndefined();
     expect(element.querySelector(".building-panel__actions .building-panel__note")).toBeNull();
 
-    expect(element.querySelector(".housing-space__figures")!.textContent).toBe("2,150/ 2,160 spaces");
-    expect(element.querySelector(".housing-space__free")!.textContent).toBe("10 free");
+    expect(element.querySelector(".housing-space__figures")!.textContent).toBe("2,150/2,160");
     expect(element.querySelector<HTMLElement>(".housing-space__block--this")!.dataset["building"]).toBe("3");
     // No card for the hatched monsters waiting for room (owner, 16 Dec 2026).
     expect(element.querySelector(".housing-waiting")).toBeNull();
     expect(
       [...element.querySelectorAll(".housing-living__name")].map((name) => name.textContent),
     ).toEqual(["Teratorn", "Zafreeti", "D.A.V.E.", "Fang", "Eye-ra", "Pokey", "Bolt"]);
-    expect(element.querySelector(".housing-living__count")!.textContent).toBe("51 monsters · 7 kinds");
+    expect(element.querySelector(".housing-living__title")!.getAttribute("title")).toBe("51 monsters · 7 kinds");
   });
 
   it("a Housing still on its first build shows the plain construction card, not the Housing panel (#281)", () => {

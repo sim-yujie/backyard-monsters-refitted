@@ -111,7 +111,7 @@ export const TIPS: Readonly<Partial<Record<GuideScreen, readonly Tip[]>>> = {
   [GuideScreen.MONSTERS_UNLOCK]: [
     {
       text: "Unlock new kinds of monster here. It takes {putty} and time, one at a time.",
-      target: [{ selector: ".locker-row--available" }, { selector: ".locker__list" }],
+      target: [{ selector: ".locker-card--available" }, { selector: ".locker__grid" }],
     },
   ],
   [GuideScreen.MONSTERS_HATCH]: [

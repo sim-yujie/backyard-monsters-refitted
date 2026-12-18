@@ -1,22 +1,47 @@
 /**
  * Whether the screens show developer details (#150): a building's type id,
- * footprint, position and art file in its Details, a cell's alliance id.
- * Players see names and the facts they decide with; the details are for
- * whoever is building the client, so they show in a dev build
- * (`import.meta.env.DEV`, `npm run dev`) and never in a production one. The
- * frame-time readout a player can still open to report lag is the separate
- * PerfOverlay (backtick or F8, `ui/PerfOverlay.ts`).
+ * footprint, position, building id and art file in its Details, a cell's
+ * alliance id. Players see names and the facts they decide with; the details
+ * are for whoever is building the client.
+ *
+ * Owner, 18 Dec, on a Sniper Tower's Details ("Type id 21 / Footprint 70 x 70
+ * yard units / … / Art buildings/snipertower/body.t3@2x.webp"): "Please dont
+ * show these details to users." The owner plays and runs try-outs on the dev
+ * server, so a dev build alone no longer turns them on: they are opt-in in
+ * every build, through `bymr.devDetails` (`DEV_DETAILS_KEY`). The frame-time
+ * readout a player can still open to report lag is the separate PerfOverlay
+ * (backtick or F8, `ui/PerfOverlay.ts`).
  *
  * The status lines' counts and frame times are a separate, opt-in switch
  * (`devStats`): the owner plays on the dev server, and they cluttered the
  * yard (beta 6).
  */
 
+/**
+ * Where a developer opts in to the developer details (`devDetails`):
+ * `localStorage.setItem("bymr.devDetails", "1")` in the browser console, then
+ * reload. Removing it turns them off again.
+ */
+export const DEV_DETAILS_KEY = "bymr.devDetails";
+
 let forced: boolean | null = null;
 
-export const devDetails = (): boolean => forced ?? import.meta.env.DEV;
+const storedDetails = (): boolean => {
+  try {
+    return globalThis.localStorage?.getItem(DEV_DETAILS_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
 
-/** For tests: shows the details, or hides them, whatever the build; null goes back to the build's. */
+/**
+ * Whether Details show the developer rows. Off by default in every build, the
+ * dev server included (owner, 18 Dec); on only once the `bymr.devDetails`
+ * switch is set to "1" (or a test forces it).
+ */
+export const devDetails = (): boolean => forced ?? storedDetails();
+
+/** For tests: shows the details, or hides them, whatever the switch says; null goes back to the switch. */
 export const setDevDetails = (on: boolean | null): void => {
   forced = on;
 };

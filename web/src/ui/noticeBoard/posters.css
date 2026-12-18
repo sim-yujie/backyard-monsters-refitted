@@ -298,22 +298,6 @@
 .nb-soon__art--icon .nb-weekend__pct { font-size: 18px; right: 4px; bottom: 2px; }
 .nb-soon__icon { width: 72px; height: 72px; }
 
-.nb-soon__stamp {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  padding: 3px 9px;
-  border: 3px solid #2b5fa6;
-  border-radius: 7px;
-  color: #2b5fa6;
-  background: rgb(255 250 235 / 92%);
-  box-shadow: 0 2px 4px rgb(0 0 0 / 35%);
-  font: 16px/1 var(--font-display);
-  text-transform: uppercase;
-  transform: rotate(-8deg);
-  pointer-events: none;
-}
-
 .nb-soon__words { flex: 1 1 45%; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
 .nb-soon__title { margin: 0; font: 20px/1.1 var(--font-display); color: var(--nb-title); }
 .nb-soon__words .nb-time { align-self: flex-start; }

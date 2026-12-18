@@ -50,6 +50,12 @@ const PURSE = ".hud__workers, .hud__resource--shiny, .hud__resource--coins";
 /** The sizes {@link HudArranger} measures for the top-left box, set on the page's root. */
 const BOX_SIZES = ["--hn-chip-width", "--hn-row-width", "--hn-bar-bottom", "--hn-purse-right"] as const;
 
+/**
+ * Set on the HUD for the moment {@link HudArranger} measures the chip: the
+ * chip at its own width, not stretched to the row's (hud-new.css).
+ */
+export const CHIP_MEASURING_CLASS = "hud-new--measuring";
+
 export const HUD_SLOTS: readonly Slot[] = [
   {
     name: "row",
@@ -216,13 +222,19 @@ export class HudArranger {
    * chip (`--hn-chip-width`), and the top bar keeps clear of the frame
    * (`--hn-row-width`), and the right-hand column under the readouts
    * (`--hn-bar-bottom`). Where the name shows, the chip is stretched to the
-   * row's width (hud-new.css); the row's least width is then the chip's less
-   * two paddings, narrower than the row, so it settles at once: no loop.
+   * row's width, never narrower than its own (hud-new.css). The chip is
+   * measured at its own width, unstretched: measured stretched, a row
+   * narrower than the chip (the Inferno's, with no yard switcher) took the
+   * chip down 12 px a round until the name and the bar were gone and
+   * "Level N" stood off the plate (owner, 18 Dec 2026).
    */
   private measureBox(): void {
     if (!this.sizes) return;
     const style = document.documentElement.style;
+    const hud = this.options.hud;
+    hud.classList.add(CHIP_MEASURING_CLASS);
     let chip = this.chip?.getBoundingClientRect().width ?? 0;
+    hud.classList.remove(CHIP_MEASURING_CLASS);
     // On a phone on its side the three stand beside the critter: the frame goes round them too.
     if (this.side?.matches === true) {
       const left = this.options.hud.getBoundingClientRect().left;

@@ -708,7 +708,8 @@ const comingPoster = (view: ListView, upcoming: readonly EventView[]): PosterSpe
       const body = tickingBody("nb-ev nb-soon");
       const lead = el("div", "nb-soon__lead");
       const art = el("div", "nb-soon__pic");
-      art.append(first.art(), el("span", "nb-soon__stamp", "Soon"));
+      // "Starts in 1d 0h" says it: no SOON stamp over the picture (rule 9).
+      art.append(first.art());
       const words = el("div", "nb-soon__words");
       words.append(el("h4", "nb-soon__title", first.title), countdownLine(first.times, view.now));
       lead.append(art, words);

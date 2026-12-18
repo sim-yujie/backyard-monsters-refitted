@@ -34,7 +34,8 @@ import { assertSafeSettings, settings } from "./settings";
  *   One screen only: npm run test:tutorial -- --project phone-upright.
  *   TUTORIAL_REUSE=1 uses a server and page already running on the ports.
  *
- * CI runs the same command in the `tutorial` job of .github/workflows/ci.yml,
+ * CI runs the same command in the two `tutorial-part` jobs of .github/workflows/ci.yml
+ * (two screens each, picked with --project; the `tutorial` job checks both),
  * and the release checklist (.claude/skills/release-prep) needs it green.
  */
 

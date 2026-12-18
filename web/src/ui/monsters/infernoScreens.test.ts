@@ -201,19 +201,19 @@ describe("Inferno monster screens: Unlock", () => {
 
   it("lists IC1-IC9 by the Strongbox (Gobbard as the pit's) and sells no Locker Overdrive", () => {
     const { element } = setup();
-    const ids = [...element.querySelectorAll<HTMLElement>(".locker-row")].map(
+    const ids = [...element.querySelectorAll<HTMLElement>(".locker-card")].map(
       (one) => one.dataset["monster"],
     );
     expect([...ids].sort()).toEqual(["IC1", "IC2", "IC3", "IC4", "IC5", "IC6", "IC7", "IC8", "IC9"]);
-    expect(element.textContent).toContain("Strongbox Lv");
-    expect(element.textContent).not.toContain("Overdrive 4 h");
+    expect([...element.querySelectorAll<HTMLElement>(".locker-card")].some((one) => one.title.includes("needs Strongbox"))).toBe(true);
+    expect(element.textContent).not.toContain("Overdrive 4h");
     // Gobbard's row says where he comes from; his card sells nothing.
-    const gobbard = element.querySelector<HTMLElement>('.locker-row[data-monster="IC9"]')!;
-    expect(gobbard.classList.contains("locker-row--pit")).toBe(true);
-    expect(gobbard.textContent).toContain("Pit floor 10");
+    const gobbard = element.querySelector<HTMLElement>('.locker-card[data-monster="IC9"]')!;
+    expect(gobbard.classList.contains("locker-card--pit")).toBe(true);
+    expect(gobbard.textContent).toContain("Pit 10");
     gobbard.click();
-    expect(element.textContent).toContain("Clear floor 10 of Moloch's Pit to unlock Gobbard.");
-    expect([...element.querySelectorAll("button")].some((one) => one.textContent === "Start unlocking")).toBe(false);
+    expect(element.querySelector(".monsters-gate")!.textContent).toBe("Moloch's Pit floor 10 reward");
+    expect([...element.querySelectorAll("button")].some((one) => one.textContent === "Unlock")).toBe(false);
   });
 });
 

@@ -210,16 +210,26 @@ jobs:
   # built as the server job builds it; every run uploads the report, with a
   # picture of each broken window. Rules: .claude/skills/layout-rules.
   #
-  # Split over four runners at once (owner, 17 Dec 2026): on one runner the
-  # 12 screens took 27-40 minutes and ran out of time on a slow one (an AMD
-  # EPYC 7763 is ~1.5x slower than an Intel Xeon 6975P-C). Each shard runs
-  # three screens on two workers, grouped by their minutes on one runner with
-  # two workers (run 49877327178): the longest screen alone on one worker, two
-  # shorter ones after each other on the other, ~8-10 minutes a shard. The
-  # screens are picked with LAYOUT_PROFILES (not Playwright's --shard, which
-  # splits by count and would put the two desktops together). Shard 2 also
-  # runs the Android Chrome yard-card file (seconds). The `layout` job after
-  # them passes only when every shard passed: the one name to rely on.
+  # Split over five runners at once (owner, 17 Dec 2026: four, then five on
+  # 18 Dec): on one runner the 12 screens took 27-40 minutes and ran out of
+  # time on a slow one (an AMD EPYC 7763 is ~1.5x slower than an Intel Xeon
+  # 6975P-C). Each shard runs on two workers, its screens grouped by their
+  # mean minutes with two workers a runner (21 shard runs, 16-17 Dec;
+  # desktop-large 8.3, ipad-side-bars and ipad-upright 6.7, desktop 6.3,
+  # ipad-pro-side 5.6, ipad-small-upright and odd-980 5.4, ipad-split 5.1,
+  # ipad-side-short 3.9, the three phones 3.0-3.1): two middling screens side
+  # by side, or a long screen on one worker and two short ones after each
+  # other on the other, ~6-8 minutes of checks a shard. Two short screens
+  # after each other take longer than their sum says (a second game boot,
+  # and slower beside desktop-large: ipad-side-short + phone-side outran
+  # desktop-large in runs 50186564037 and 50186568082), so desktop-large
+  # gets the two shortest phones and desktop the longer pair. The long screen must
+  # be the first in Playwright's order (desktops, ipads-other, ipads-side,
+  # phones spec files) so it starts at once. The screens are picked with
+  # LAYOUT_PROFILES (not Playwright's --shard, which splits by count and
+  # would put the two desktops together). Shard 5 also runs the Android
+  # Chrome yard-card file (seconds). The `layout` job after them passes only
+  # when every shard passed: the one name to rely on.
   #
   # The shards run only when the push or pull request changes web/, this
   # file or the server's packages (the `changes` job; owner, 17 Dec 2026);
@@ -264,7 +274,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
-    # A shard takes 11-18 minutes. The check itself stops at 25 minutes
+    # A shard took 11-18 minutes when there were four. The check itself stops at 25 minutes
     # (LAYOUT_GLOBAL_TIMEOUT_MIN, over twice a fast runner's ~10), so the
     # report still uploads; the rest covers setup, which once took 13 minutes
     # (a slow Ubuntu mirror for the browsers' packages, 17 Dec 2026).
@@ -274,21 +284,25 @@ jobs:
       matrix:
         include:
           - shard: 1
-            profiles: desktop-large,odd-980,ipad-side-short
+            profiles: desktop-large,phone-upright,phone-upright-bars
             projects: --project webkit
             browsers: webkit
           - shard: 2
-            profiles: desktop,ipad-split,phone-upright
-            projects: ""
-            browsers: webkit chromium
+            profiles: desktop,ipad-side-short,phone-side
+            projects: --project webkit
+            browsers: webkit
           - shard: 3
-            profiles: ipad-upright,ipad-side-bars,phone-upright-bars
+            profiles: ipad-upright,ipad-side-bars
             projects: --project webkit
             browsers: webkit
           - shard: 4
-            profiles: ipad-small-upright,ipad-pro-side,phone-side
+            profiles: ipad-small-upright,ipad-pro-side
             projects: --project webkit
             browsers: webkit
+          - shard: 5
+            profiles: ipad-split,odd-980
+            projects: ""
+            browsers: webkit chromium
     services:
       postgres:
         image: postgres:18.1
@@ -348,7 +362,7 @@ jobs:
         run: |
           bun --bun x mikro-orm schema:create -r
           bun --bun x mikro-orm migration:up
-      # Chromium only for android.spec.ts (shard 2): the yard card's buttons under Android Chrome's taps.
+      # Chromium only for android.spec.ts (shard 5): the yard card's buttons under Android Chrome's taps.
       - name: Install the test browsers (${{ matrix.browsers }})
         working-directory: web
         run: npx playwright install --with-deps ${{ matrix.browsers }}
@@ -386,13 +400,16 @@ jobs:
             .github/workflows/ci.yml
             web/e2e/layout/profiles.ts
           sparse-checkout-cone-mode: false
-      # A screen added to profiles.ts but to no shard would never be checked.
-      - name: Every screen is in a shard
+      # A screen added to profiles.ts but to no shard would never be checked;
+      # one in two shards would be checked twice.
+      - name: Every screen is in exactly one shard
         run: |
           want=$(grep -oP '^\s*profile\("\K[^"]+' web/e2e/layout/profiles.ts | sort)
           have=$(grep -oP '^\s*profiles: \K\S+' .github/workflows/ci.yml | tr ',' '\n' | sort)
           echo "screens: $(echo $want)"
           diff <(echo "$want") <(echo "$have")
+          # android.spec.ts (the Android Chrome yard card) runs in the one shard with every project.
+          test "$(grep -cP '^\s*projects: ""$' .github/workflows/ci.yml)" = 1
       - name: Every layout shard passed
         env:
           CHANGES: ${{ needs.changes.result }}
@@ -417,9 +434,28 @@ jobs:
   # in time, with a picture. The game server runs with the guided start on
   # and no quiet login, as a new player meets it. Every run uploads the
   # report and a picture of every step.
-  tutorial:
+  #
+  # Split over two runners at once (owner, 18 Dec 2026): on one runner the
+  # four screens on two workers took ~8 minutes of walking (each screen
+  # 3.2-3.7 minutes, run 50177725276). Each part walks two screens side by
+  # side: the two modern phones (WebKit only), and the desktop with the
+  # Classic phone. The `tutorial` job after them passes only when both parts
+  # passed and every screen of e2e/tutorial/playwright.config.ts is in one
+  # part; scripts/release.sh reads that one name.
+  tutorial-part:
+    name: tutorial ${{ matrix.part }} (${{ matrix.screens }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: 1
+            screens: phone-upright,phone-side
+            browsers: webkit
+          - part: 2
+            screens: desktop,phone-upright-classic
+            browsers: webkit chromium
     services:
       postgres:
         image: postgres:18.1
@@ -472,20 +508,55 @@ jobs:
         run: |
           bun --bun x mikro-orm schema:create -r
           bun --bun x mikro-orm migration:up
-      - name: Install WebKit and Chromium
+      - name: Install the test browsers (${{ matrix.browsers }})
         working-directory: web
-        run: npx playwright install --with-deps webkit chromium
-      - name: Tutorial walk (phone upright, phone on its side, desktop, Classic)
+        run: npx playwright install --with-deps ${{ matrix.browsers }}
+      - name: Tutorial walk (${{ matrix.screens }})
         working-directory: web
-        run: npm run test:tutorial
+        env:
+          SCREENS: ${{ matrix.screens }}
+        run: |
+          args=()
+          IFS=, read -ra screens <<< "$SCREENS"
+          for screen in "${screens[@]}"; do args+=(--project "$screen"); done
+          npm run test:tutorial -- "${args[@]}"
       - name: Upload the tutorial report and pictures
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: tutorial-walk
+          name: tutorial-walk-${{ matrix.part }}
           path: |
             web/e2e/tutorial/report
             web/e2e/tutorial/results
             web/e2e/tutorial/shots
           retention-days: 14
           if-no-files-found: ignore
+
+  # The whole tutorial walk passed: both parts above passed, and between them
+  # they walked every screen. Release checks (scripts/release.sh) read the
+  # one job named `tutorial`.
+  tutorial:
+    needs: tutorial-part
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .github/workflows/ci.yml
+            web/e2e/tutorial/playwright.config.ts
+          sparse-checkout-cone-mode: false
+      # A screen added to the walk's projects but to no part would never be walked.
+      - name: Every tutorial screen is in exactly one part
+        run: |
+          want=$(grep -oP '^\s*(\{ )?name: "\K[a-z0-9-]+(?=")' web/e2e/tutorial/playwright.config.ts | sort)
+          have=$(grep -oP '^\s*screens: \K\S+' .github/workflows/ci.yml | tr ',' '\n' | sort)
+          echo "screens: $(echo $want)"
+          diff <(echo "$want") <(echo "$have")
+      - name: Both parts passed
+        env:
+          PARTS: ${{ needs.tutorial-part.result }}
+        run: |
+          echo "tutorial parts: $PARTS"
+          test "$PARTS" = success

@@ -21,8 +21,12 @@ import { monsterEntry, type MonsterEntry } from "@/game/monsters/monsterCatalogu
 import { monsterRealmOf, monsterWords, type MonsterRealm, type MonsterWords } from "@/game/monsters/realm";
 import { progressFraction } from "@/game/yard/jobs";
 import { YardChangeReason, type YardActionResult, type YardChange } from "@/game/yard/YardStore";
-import { formatAmount, formatCountdown } from "@/ui/format";
-import { iconAmount } from "@/ui/gameIcon";
+import { formatAmount, formatCountdown, formatShortPrice } from "@/ui/format";
+import { gameIcon, iconAmount } from "@/ui/gameIcon";
+import { lockArt } from "@/ui/lockArt";
+import "@/ui/styles/hatch.css";
+import "@/ui/styles/locker.css";
+import { whyWrap } from "@/ui/yard/whyBubble";
 import { resourceAmount } from "@/ui/resourceIcon";
 import { ShinyButton } from "@/ui/yard/ShinyButton";
 import { monsterStats, statGrid } from "./monsterNumbers";
@@ -32,12 +36,15 @@ import { refusalText } from "@/ui/dom";
 /**
  * The Unlock tab: the Monster Locker (`docs/design/yard-buildings.md` §4.3).
  *
- * Top to bottom: the unlock running now, if any, with its countdown, Finish
- * now, the Locker Overdrive and Cancel; then one scrolling list of every
- * obtainable monster in list order — no four-per-page paging — each row saying
- * where it stands (unlocked, unlocking with its countdown, its price and time,
- * or the locker level it waits for); beside it (under it on a phone) the
- * selected monster's card with Start unlocking and Instant.
+ * In the window layout (owner, desks win-layout1 and hatch-layout1, 17-18 Dec
+ * 2026; notes/decisions/window-layout.md), the Hatch tab's order and parts:
+ * the unlock running now in the queue's rack (its slot, its bar with the time
+ * left on it, Finish now, the Locker Overdrive, a small Cancel); then every
+ * obtainable monster as the Hatch tab's cards, each saying only what is left
+ * (its price short, its time left, the locker level it waits for, a padlock);
+ * beside them (under them on a phone) the chosen monster's plate: name,
+ * Details (the blurb), its numbers, what unlocking costs and takes, Unlock
+ * and Instant. A greyed button says why on a tap (`whyBubble`).
  *
  * What is offered, why a button is disabled and every price come from
  * `game/monsters/lockerModel.ts`; the requests go through the store's queue
@@ -77,9 +84,9 @@ export class LockerTab implements MonstersTab {
   /** The monster whose card is shown. */
   private selected: string | null = null;
   private confirmingCancel = false;
+  /** The plate's Details: the monster's blurb shown. */
+  private detailsOpen = false;
   private runningRefs: RunningRefs | null = null;
-  /** Row countdowns, refreshed once a second. */
-  private rowClocks: { node: HTMLElement; endsAt: number }[] = [];
   /** Long-lived Shiny buttons, so an armed one survives the redraws. */
   private readonly shiny = new Map<string, ShinyButton>();
   /** Plain buttons disabled while any locker request runs. */
@@ -95,13 +102,16 @@ export class LockerTab implements MonstersTab {
     this.running = document.createElement("div");
     this.running.className = "locker__running-slot";
 
+    // The Hatch tab's order (window layout rule 12): what runs on top, then
+    // the monster cards, then the chosen monster's plate (beside the grid on
+    // a wide screen, a bar at the bottom on a phone).
     const split = document.createElement("div");
-    split.className = "locker__split";
+    split.className = "locker__body";
     this.list = document.createElement("ul");
-    this.list.className = "locker__list";
+    this.list.className = "locker__grid";
     this.list.setAttribute("aria-label", "Monsters");
     this.detail = document.createElement("section");
-    this.detail.className = "locker__detail";
+    this.detail.className = "locker__detail kit-plate";
     this.detail.setAttribute("aria-live", "polite");
     split.append(this.list, this.detail);
 
@@ -143,7 +153,6 @@ export class LockerTab implements MonstersTab {
 
   tick(): void {
     const now = this.store.now();
-    for (const clock of this.rowClocks) clock.node.textContent = duration(clock.endsAt - now);
     const running = runningUnlock(this.store);
     if (running && this.runningRefs) this.drawRunningClock(running, this.runningRefs);
     const finish = this.shiny.get("finish");
@@ -186,6 +195,11 @@ export class LockerTab implements MonstersTab {
     if (focusKey) this.element.querySelector<HTMLElement>(`[data-focus-key="${focusKey}"]`)?.focus({ preventScroll: true });
   }
 
+  /**
+   * The unlock running now, as the Hatch tab's queue rack: the monster in its
+   * slot, its bar with the time left on it, Finish now and the Overdrive, and
+   * a small Cancel.
+   */
   private renderRunning(running: RunningUnlock | null, used: Set<string>): void {
     this.runningRefs = null;
     if (!running) {
@@ -195,57 +209,63 @@ export class LockerTab implements MonstersTab {
     }
     this.running.hidden = false;
     const block = document.createElement("section");
-    block.className = "locker-running";
+    block.className = "locker-running kit-rack";
     block.setAttribute("aria-label", `Unlocking ${running.monster.name}`);
 
-    const head = document.createElement("div");
-    head.className = "locker-running__head";
-    head.append(monsterPicture(running.monster, "small", "locker-running__picture"));
+    const slot = document.createElement("span");
+    slot.className = "locker-running__slot kit-slot kit-slot--on";
+    slot.append(monsterPicture(running.monster, "small", "locker-running__picture"));
+
+    const main = document.createElement("div");
+    main.className = "locker-running__main";
     const title = document.createElement("h3");
     title.className = "locker-running__title";
-    title.textContent = `Unlocking ${running.monster.name}`;
-    const countdown = document.createElement("span");
-    countdown.className = "locker-running__countdown";
-    head.append(title, countdown);
+    title.textContent = running.monster.name;
+    title.title = `Unlocking ${running.monster.name}`;
+    const overdrive = document.createElement("span");
+    overdrive.className = "locker-running__overdrive";
+    const head = document.createElement("div");
+    head.className = "locker-running__head";
+    head.append(title, overdrive);
 
     const bar = document.createElement("div");
-    bar.className = "monsters-bar";
+    bar.className = "locker-running__bar";
     bar.setAttribute("role", "progressbar");
     bar.setAttribute("aria-label", "Unlock progress");
     bar.setAttribute("aria-valuemin", "0");
     bar.setAttribute("aria-valuemax", "100");
-    const fill = document.createElement("div");
-    fill.className = "monsters-bar__fill";
-    bar.append(fill);
-
-    const overdrive = document.createElement("p");
-    overdrive.className = "locker-running__overdrive";
+    const fill = document.createElement("span");
+    fill.className = "locker-running__fill";
+    const countdown = document.createElement("span");
+    countdown.className = "locker-running__countdown";
+    bar.append(fill, countdown);
+    main.append(head, bar);
 
     const refs: RunningRefs = { countdown, fill, bar, overdrive };
     this.runningRefs = refs;
     this.drawRunningClock(running, refs);
 
     const row = document.createElement("div");
-    row.className = "map-row map-row--wrap locker-running__buttons";
+    row.className = "locker-running__buttons";
     const now = this.store.now();
     const price = finishPrice(running, now);
     used.add("finish");
     const finish = this.shinyButton("finish", "Finish now", () => void this.runFinish());
     finish.setPrice(price);
     finish.setBlocked(this.store.credits < price ? "Not enough Shiny." : null);
-    row.append(finish.element);
+    row.append(whyWrap(finish.element));
 
     // The Inferno shop sells no Locker Overdrive (`INFERNO_SHOP_ITEMS`).
     if (this.realm !== "inferno") {
       used.add("overdrive");
-      const boost = this.shinyButton("overdrive", "Overdrive 4 h", () => void this.runOverdrive());
+      const boost = this.shinyButton("overdrive", "Overdrive 4h", () => void this.runOverdrive());
       boost.element.title = "Unlocks five times as fast for four hours.";
       boost.setPrice(LOCKER_OVERDRIVE.price);
       boost.setBlocked(overdriveBlocked(this.store));
-      row.append(boost.element);
+      row.append(whyWrap(boost.element));
     }
 
-    block.append(head, bar, overdrive, row, this.cancelControl(running));
+    block.append(slot, main, row, this.cancelControl(running));
     this.running.replaceChildren(block);
   }
 
@@ -264,20 +284,22 @@ export class LockerTab implements MonstersTab {
     refs.bar.setAttribute("aria-valuetext", `${percent}%, ${duration(remaining)} left`);
     const boosted = overdriveEndsAt(this.store);
     refs.overdrive.hidden = boosted === null;
-    refs.overdrive.textContent =
-      boosted === null ? "" : `Overdrive: five times as fast for ${duration(boosted - now)}.`;
+    // While the Overdrive runs: "×5" and its time left, beside the name.
+    refs.overdrive.textContent = boosted === null ? "" : `×5 · ${duration(boosted - now)}`;
+    refs.overdrive.title = boosted === null ? "" : `Overdrive: five times as fast for ${duration(boosted - now)}`;
   }
 
   private cancelControl(running: RunningUnlock): HTMLElement {
     const wrap = document.createElement("div");
     wrap.className = "locker-cancel";
     if (!this.confirmingCancel) {
-      const button = plainButton("Cancel unlock", () => {
+      const button = plainButton("Cancel", () => {
         this.confirmingCancel = true;
         this.render();
         this.element.querySelector<HTMLButtonElement>(".locker-cancel__confirm")?.focus();
       });
       button.classList.add("btn--ghost", "locker-cancel__open");
+      button.title = "Cancel the unlock";
       button.dataset["focusKey"] = "cancel";
       this.plainButtons.push(button);
       wrap.append(button);
@@ -325,13 +347,20 @@ export class LockerTab implements MonstersTab {
     return wrap;
   }
 
+  /**
+   * Every monster as the Hatch tab's cards (hatch.css `.hatch-monster`, the
+   * kit's card): its picture and name, and under them only what is left to
+   * do: the price short ("1M"), the time left while it unlocks, the locker
+   * level it waits for. An unlocked monster says nothing more; a locked one
+   * wears the padlock on its grey picture, as in the Hatch tab.
+   */
   private renderList(rows: readonly LockerRow[]): void {
-    this.rowClocks = [];
     const items = rows.map((row) => {
       const item = document.createElement("li");
       const button = document.createElement("button");
       button.type = "button";
-      button.className = `locker-row locker-row--${row.state.kind}`;
+      const grey = row.state.kind === "locked" || row.state.kind === "pit";
+      button.className = `hatch-monster locker-card locker-card--${row.state.kind}${grey ? " hatch-monster--locked" : ""}`;
       button.dataset["monster"] = row.monster.id;
       button.dataset["focusKey"] = `row-${row.monster.id}`;
       const selected = row.monster.id === this.selected;
@@ -339,43 +368,66 @@ export class LockerTab implements MonstersTab {
       button.addEventListener("click", () => this.select(row.monster.id));
 
       const name = document.createElement("span");
-      name.className = "locker-row__name";
+      // As the Hatch tab's cards: a long name a little smaller, so it is never cut with "…".
+      const letters = row.monster.name.length;
+      name.className = `hatch-monster__name${letters > 10 ? " hatch-monster__name--long" : ""}${letters > 8 ? " hatch-monster__name--mid" : ""}`;
       name.textContent = row.monster.name;
       const state = document.createElement("span");
-      state.className = "locker-row__state";
+      state.className = "hatch-monster__note locker-card__state";
+      const marks: Node[] = [];
       switch (row.state.kind) {
-        case "unlocked":
-          state.textContent = "Unlocked";
+        case "unlocked": {
+          const word = document.createElement("span");
+          word.className = "u-visually-hidden";
+          word.textContent = "Unlocked";
+          state.append(word);
+          button.title = `${row.monster.name}: unlocked`;
           break;
+        }
         case "unlocking": {
-          const clock = document.createElement("span");
-          clock.className = "locker-row__clock";
-          clock.textContent = duration(row.state.endsAt - this.store.now());
-          this.rowClocks.push({ node: clock, endsAt: row.state.endsAt });
-          state.append("Unlocking · ", clock);
+          // The rack above has its time: the card wears only the hourglass (no repeated countdown).
+          const word = document.createElement("span");
+          word.className = "u-visually-hidden";
+          word.textContent = "Unlocking";
+          state.append(word);
+          button.title = `${row.monster.name}: unlocking, ${duration(row.state.endsAt - this.store.now())} left`;
+          marks.push(gameIcon("time", { decorative: true, className: "hatch-monster__lock" }));
           break;
         }
         case "available":
-          state.append(
-            resourceAmount("r3", row.monster.resource),
-            ` · ${duration(row.monster.time)}`,
-          );
+          state.append(resourceAmount("r3", formatShortPrice(row.monster.resource)));
+          button.title = `${row.monster.name}: ${formatAmount(row.monster.resource)} · ${duration(row.monster.time)}`;
           break;
-        case "locked":
-          state.textContent = `Needs ${this.realm === "inferno" ? this.words.locker : "Locker"} ${row.state.need}`;
+        case "locked": {
+          const where = this.realm === "inferno" ? this.words.locker : "Locker";
+          // "Locker 4", not "Lv 4": the level is the Locker's, not the monster's (astra).
+          state.textContent = `${where} ${row.state.need}`;
+          button.title = `${row.monster.name}: needs ${where} ${row.state.need}`;
+          marks.push(lockArt(26, "hatch-monster__lock"));
           break;
+        }
         case "pit":
-          state.textContent = `Pit floor ${row.state.floor}`;
+          state.textContent = `Pit ${row.state.floor}`;
+          button.title = `${row.monster.name}: Moloch's Pit floor ${row.state.floor} reward`;
+          marks.push(lockArt(26, "hatch-monster__lock"));
           break;
       }
-      // The space keeps name and state two words for a screen reader; the grid ignores it.
-      button.append(monsterPicture(row.monster, "small", "locker-row__picture"), name, " ", state);
+      // The space keeps name and state two words for a screen reader.
+      button.append(monsterPicture(row.monster, "small", "hatch-monster__picture"), ...marks, name, " ", state);
       item.append(button);
       return item;
     });
     this.list.replaceChildren(...items);
   }
 
+  /**
+   * The chosen monster's plate, as the Hatch tab's: picture, name and
+   * Details (the blurb), its four numbers; then what unlocking it costs and
+   * takes, Unlock (about two thirds) and Instant. A greyed button says why on
+   * a tap (whyBubble); the plate's one hint is the reason only when the
+   * player can do something about it here (a locker level, putty), never
+   * "another unlock is running", which the rack above already shows.
+   */
   private renderDetail(row: LockerRow | null, used: Set<string>): void {
     if (!row) {
       this.detail.replaceChildren();
@@ -393,60 +445,65 @@ export class LockerTab implements MonstersTab {
     const name = document.createElement("h3");
     name.className = "locker-detail__name";
     name.textContent = monster.name;
-    const facts = document.createElement("p");
-    facts.className = "locker-detail__facts";
-    if (monster.pitFloor !== undefined) {
-      // Gobbard (beta 12): Moloch's Pit's reward, never sold here.
-      facts.append(`Moloch's Pit floor ${monster.pitFloor} reward`);
-    } else {
-      facts.append(
-        `${this.realm === "inferno" ? this.words.locker : "Locker"} Lv ${monster.level} · `,
-        resourceAmount("r3", monster.resource),
-        " · ",
-        iconAmount("time", duration(monster.time), { label: "Unlock time" }),
-      );
-    }
-    const stats = statGrid(monsterStats(monster.id, level), this.realm);
+    // The hatch cost and time are the Hatch tab's: here only what the monster is.
+    const stats = statGrid(
+      monsterStats(monster.id, level).filter((stat) => stat.label !== "Hatch cost" && stat.label !== "Hatch time"),
+      this.realm,
+    );
     stats.classList.add("locker-detail__stats");
-    heading.append(name, facts, stats);
+    heading.append(name);
+    const details = document.createElement("button");
+    details.type = "button";
+    details.className = "btn btn--ghost hatch-info__details locker-detail__more";
+    details.textContent = "Details";
+    details.setAttribute("aria-expanded", String(this.detailsOpen));
+    details.addEventListener("click", () => {
+      this.detailsOpen = !this.detailsOpen;
+      this.render();
+    });
     head.append(heading);
+    // The numbers, then Details at the row's end: the name keeps the head's width.
+    const facts = document.createElement("div");
+    facts.className = "locker-detail__row";
 
     const blurb = document.createElement("p");
     blurb.className = "locker-detail__blurb";
+    blurb.hidden = !this.detailsOpen;
     blurb.append(...describe(monster.description));
 
     const action = document.createElement("div");
     action.className = "locker-detail__action";
 
     if (state.kind === "unlocked") {
-      const note = document.createElement("p");
-      note.className = "locker-detail__note";
-      // Flash's Inferno line: "Unlocked. Produce in your Incubator." (`inf_mon_infounlocked`).
-      note.textContent =
-        this.realm === "inferno"
-          ? `${monster.name} is unlocked. Produce in your ${this.words.hatchery}.`
-          : `${monster.name} is unlocked.`;
-      const hatch = plainButton("Hatch", () =>
-        this.context.showTab(MonstersTabId.HATCH, { monster: monster.id }),
-      );
-      action.append(note, hatch);
+      // Unlocked: the card says so (no padlock, no price); the plate only takes you to hatch it.
+      const hatch = plainButton(`Hatch`, () => this.context.showTab(MonstersTabId.HATCH, { monster: monster.id }));
+      hatch.classList.add("locker-detail__hatch");
+      hatch.title =
+        this.realm === "inferno" ? `Produce ${monster.name} in your ${this.words.hatchery}` : `Hatch ${monster.name}`;
+      action.append(hatch);
     } else if (state.kind === "unlocking") {
-      const note = document.createElement("p");
-      note.className = "locker-detail__note";
-      note.textContent = `Unlocking now: ready in ${duration(state.endsAt - store.now())}.`;
-      action.append(note);
+      // The rack above has its time, bar and buttons.
+      action.hidden = true;
     } else if (state.kind === "pit") {
       const note = document.createElement("p");
-      note.className = "locker-detail__note";
-      note.textContent = `Clear floor ${state.floor} of Moloch's Pit to unlock ${monster.name}. It is not sold in the ${this.words.locker}.`;
+      note.className = "monsters-gate";
+      note.textContent = `Moloch's Pit floor ${state.floor} reward`;
+      note.title = `Clear floor ${state.floor} of Moloch's Pit to unlock ${monster.name}. It is not sold in the ${this.words.locker}.`;
       action.append(note);
     } else {
       const gate = startGate(monster, store);
       const lockedInstant = instantGate(monster, store);
-      if (gate) action.append(gateLine(gate, this.realm));
+      const cost = document.createElement("p");
+      cost.className = "locker-detail__cost";
+      cost.append(
+        resourceAmount("r3", monster.resource),
+        iconAmount("time", duration(monster.time), { size: 24, label: "Unlock time" }),
+      );
+      action.append(cost);
+      if (gate && gate.reason !== "unlockRunning") action.append(gateLine(gate, this.realm));
       const row = document.createElement("div");
-      row.className = "map-row map-row--wrap locker-detail__buttons";
-      const start = plainButton("Start unlocking", () => void this.runStart(monster.id), "btn--primary");
+      row.className = "map-row locker-detail__buttons";
+      const start = plainButton("Unlock", () => void this.runStart(monster.id), "btn--primary");
       start.dataset["focusKey"] = "start";
       start.disabled = gate !== null;
       if (gate) start.title = `${gateText(gate, this.realm)}.`;
@@ -455,11 +512,12 @@ export class LockerTab implements MonstersTab {
       const instant = this.shinyButton("instant", "Instant", () => void this.runInstant(monster.id));
       instant.setPrice(instantPrice(monster));
       instant.setBlocked(lockedInstant ? `${gateText(lockedInstant, this.realm)}.` : null);
-      row.append(start, instant.element);
+      row.append(whyWrap(start, "building-upgrade__main"), whyWrap(instant.element, "building-upgrade__side"));
       action.append(row);
     }
 
-    this.detail.replaceChildren(head, action, blurb);
+    facts.append(stats, details);
+    this.detail.replaceChildren(head, facts, blurb, action);
   }
 
   private select(id: string, redraw = true): void {

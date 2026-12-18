@@ -290,7 +290,7 @@ describe("the Events tab's posters", () => {
     expect(body.querySelector(".nb-soon__row > .nb-soon__art")?.classList.contains("nb-ev__band--thumb")).toBe(true);
   });
 
-  it("shows the next weekend's painting on Coming up, the amount on it and SOON in its corner", () => {
+  it("shows the next weekend's painting on Coming up, the amount on it, no SOON stamp", () => {
     const next = { ...weekendRun, id: "plunder" as const, title: "Tribe Plunder", key: "2030-01-12", startsAt: NOW + DAY, endsAt: NOW + 3 * DAY };
     const ctx = ctxOf();
     const view = listView({ events: [upcoming], weekend: { on: null, next } as never });
@@ -301,7 +301,8 @@ describe("the Events tab's posters", () => {
     expect(art?.classList.contains("nb-weekend--plunder")).toBe(true);
     expect(art?.querySelector("img")?.getAttribute("src")).toMatch(/poster-weekend-modern\.webp$/);
     expect(art?.querySelector(".nb-weekend__pct")?.textContent).toBe("+30%");
-    expect(body.querySelector(".nb-soon__pic > .nb-soon__stamp")?.textContent).toBe("Soon");
+    // "Starts in" says it: no SOON stamp (window layout rule 9).
+    expect(body.querySelector(".nb-soon__stamp")).toBeNull();
     expect(body.querySelector(".nb-soon__row .nb-soon__name")?.textContent).toBe("Monster Madness");
   });
 

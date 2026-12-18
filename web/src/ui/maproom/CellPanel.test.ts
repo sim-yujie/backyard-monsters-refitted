@@ -160,15 +160,20 @@ describe("another player's yard", () => {
   });
 
   it("shows no empire value on another player's main yard; only the dev-only alliance id behind More (owner, 19 Nov)", () => {
-    const { host } = open(player({ aid: 12 }));
-    const more = host.querySelector<HTMLDetailsElement>(".mr2-cell__more")!;
-    expect(more.hidden).toBe(false);
-    expect(more.open).toBe(false);
-    expect([...more.querySelectorAll("dt")].map((node) => node.textContent)).toEqual(["Alliance"]);
-    expect(host.textContent).not.toContain("Empire value");
-    expect(host.textContent).not.toContain("123,456");
-    expect(host.textContent).not.toContain("user 77");
-    expect(host.textContent).not.toContain("/avatars/");
+    setDevDetails(true);
+    try {
+      const { host } = open(player({ aid: 12 }));
+      const more = host.querySelector<HTMLDetailsElement>(".mr2-cell__more")!;
+      expect(more.hidden).toBe(false);
+      expect(more.open).toBe(false);
+      expect([...more.querySelectorAll("dt")].map((node) => node.textContent)).toEqual(["Alliance"]);
+      expect(host.textContent).not.toContain("Empire value");
+      expect(host.textContent).not.toContain("123,456");
+      expect(host.textContent).not.toContain("user 77");
+      expect(host.textContent).not.toContain("/avatars/");
+    } finally {
+      setDevDetails(null);
+    }
   });
 
   it("drops More about this yard on another player's main yard, which has nothing left in it (#150, owner 19 Nov)", () => {

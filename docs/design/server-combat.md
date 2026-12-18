@@ -628,6 +628,13 @@ lock that already makes them single-flight per base; a save whose replay times o
 the sandbox yard held the event loop for ~780 ms inline and for at most ~3 ms in a worker; a
 worker round trip costs ~40 ms on a trivial battle.
 
+**Since desk card replay-pileup1 (17 Dec 2026):** a save stops *waiting* at its 5 s, but its battle
+is not stopped: it fights on to a 20 s hard limit (`REPLAY_HARD_LIMIT_MS`, the finaliser's
+deadline), and only past that is its worker replaced. A resend of the same save, whose replay
+input hashes the same (`sharedReplay.ts`, `replayKeyOf`), joins the battle still fighting or takes
+its answer, kept 60 s, instead of fighting it again; the replay is a pure function of its input,
+so a kept answer is the one a new battle would give.
+
 Where it runs: **in a Bun `Worker` started by the save request, awaited with a deadline of 5 s**,
 single-flight per `basesaveid` (a Redis `SET NX` on `attack-replay:<basesaveid>`, released on
 completion). A Koa request that blocked the event loop for seconds would stall every other player,

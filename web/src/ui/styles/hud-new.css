@@ -226,18 +226,20 @@ html[data-hud="new"]:not(#_) .hud-new__row .yard-switcher__flash {
    phone on its side (Workers, Shiny and the Glimmers stand there, below)
    and where Hud.fit drops the name, the critter stands alone. */
 @media (min-width: 1120px) {
-  html[data-hud="new"]:not(#_) .hud--corner:not(.hud--nameless) .account-menu__button--pill {
-    /* No fallback: until HudArranger has measured the row, the chip keeps its own width. */
-    width: calc(var(--hn-row-width) + var(--hn-box-pad));
+  html[data-hud="new"]:not(#_) .hud--corner:not(.hud--nameless, .hud-new--measuring) .account-menu__button--pill {
+    /* No fallback: until HudArranger has measured the row, the chip keeps its own width.
+       Never under its own (--hn-chip-width, measured unstretched): a row narrower than the
+       chip (the Inferno's, no yard switcher) left no room for the name and bar (18 Dec 2026). */
+    width: max(calc(var(--hn-row-width) + var(--hn-box-pad)), var(--hn-chip-width));
   }
 
-  html[data-hud="new"]:not(#_) .hud--corner:not(.hud--nameless) .account-menu__pill-text {
+  html[data-hud="new"]:not(#_) .hud--corner:not(.hud--nameless, .hud-new--measuring) .account-menu__pill-text {
     flex: 1 1 auto;
     align-items: stretch;
     text-align: start;
   }
 
-  html[data-hud="new"]:not(#_) .hud--corner:not(.hud--nameless) .account-menu__pill-name {
+  html[data-hud="new"]:not(#_) .hud--corner:not(.hud--nameless, .hud-new--measuring) .account-menu__pill-name {
     max-width: none;
   }
 }
