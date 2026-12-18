@@ -9,6 +9,9 @@ import { REWARD_KEYS, type ClaimFigure } from "./claimFigure";
 import "./goals.css";
 import { artUrl } from "../../artUrl";
 import { el } from "@/ui/dom";
+import { gameIcon } from "@/ui/gameIcon";
+import { kitMeter } from "@/ui/kitMeter";
+import { whyWrap } from "@/ui/yard/whyBubble";
 
 /**
  * The Goals panel (`docs/design/tutorial.md` §6.3, issue #227): what is
@@ -98,10 +101,18 @@ export const monstersText = (count: number, name: string): string =>
 /** A siege weapon reward as Flash's reward popup listed it: "1 Marilyn Monstroe" (`QUESTS.as:1846-1847`). */
 export const siegeText = (count: number, name: string): string => `${formatAmount(count)} ${name}`;
 
-/** Flash's words when the Chaos Factory cannot take a goal's weapon (`msg_quest_noroomsiegeweapon`). */
-export const SIEGE_ROOM_NOTE =
-  "You cannot collect this reward now. You may need to build a Chaos Factory first. " +
-  "Otherwise, your Chaos Factory is building a Chaos Weapon, or currently has one stored.";
+/**
+ * Why a Chaos weapon reward cannot be claimed, in the greyed Claim's tap
+ * bubble (window roll-out batch 3, owner 18 Dec 2026: "too wordy. Just
+ * disable"; Flash's `msg_quest_noroomsiegeweapon` said it in two sentences).
+ */
+export const SIEGE_ROOM_NOTE = "No room: build a Chaos Factory, or use its weapon first";
+
+/** Why a monster reward cannot be claimed, in the greyed Claim's tap bubble: "No room in Housing". */
+export const housingRoomNote = (housing: string): string => `No room in ${housing}`;
+
+/** The one hint under a Claim the storage cap cuts: the player can spend first. */
+export const STORAGE_FULL_HINT = "Storage full";
 
 /** The monster reward: its small portrait and "10 Octo-oozes". */
 const monsterChip = (goal: GoalView): HTMLElement | null => {
@@ -182,7 +193,6 @@ export const claimButton = (goal: GoalView, figure: ClaimFigure | undefined): HT
     amounts.append(el("span", "goals-claim__amount", `+${siegeText(goal.siege.count, goal.siege.name)}`));
   }
   if (amounts.childElementCount > 0) button.append(amounts);
-  if (figure?.capped) button.append(el("span", "goals-claim__full", " (storage full)"));
   return button;
 };
 
@@ -201,7 +211,9 @@ export class GoalsPanel {
     this.words = options.words ?? GOAL_WORDS;
     this.panel = new Panel({
       title: this.words.title,
-      className: "goals-panel",
+      // `kit`: the junkyard kit (kit.css); `win-goals`: this window's own
+      // name, for a background of its own later (owner, 18 Dec 2026).
+      className: "goals-panel kit win-goals",
       closeOnEscape: true,
       onClose: () => {
         this.centre.closed();
@@ -267,34 +279,38 @@ export class GoalsPanel {
     const section = el("section", "goals-section");
     const list = el("ul", "goals-list");
     list.append(...rows);
-    section.append(el("h3", "goals-section__title", title), list);
+    section.append(el("h3", "goals-section__title kit-sign", title), list);
     return section;
   }
 
   private head(goal: GoalView, row: HTMLElement): void {
-    row.append(el("h4", "goals-row__name", goal.name), el("p", "goals-row__description", goal.description));
+    row.append(el("h4", "goals-row__name", goal.name));
+    if (goal.description && goal.description !== goal.name) {
+      row.append(el("p", "goals-row__description", goal.description));
+    }
   }
 
   private readyRow(goal: GoalView, view: Extract<GoalsPanelView, { kind: "list" }>): HTMLElement {
     const row = el("li", "goals-row goals-row--ready");
     row.dataset["goal"] = goal.id;
     this.head(goal, row);
-    const button = claimButton(goal, view.figures.get(goal.id));
+    const figure = view.figures.get(goal.id);
+    const button = claimButton(goal, figure);
     const noRoom = (goal.monsters !== undefined || goal.siege !== undefined) && goal.room === false;
     button.disabled = view.claiming !== null || noRoom;
-    if (view.claiming === goal.id) button.classList.add("goals-claim--busy");
+    if (view.claiming === goal.id) {
+      button.classList.add("goals-claim--busy");
+      button.setAttribute("aria-busy", "true");
+    }
+    // No room: the Claim is greyed, and a tap on it says why (whyBubble.ts).
+    if (noRoom && goal.monsters) button.dataset["why"] = housingRoomNote(this.words.housing);
+    else if (noRoom && goal.siege) button.dataset["why"] = SIEGE_ROOM_NOTE;
     button.addEventListener("click", () => this.options.onClaim(goal, button));
-    row.append(button);
-    if (noRoom && goal.monsters) {
-      row.append(
-        el(
-          "p",
-          "goals-row__note",
-          `Make room in ${this.words.housing} for ${monstersText(goal.monsters.count, goal.monsters.name)}`,
-        ),
-      );
-    } else if (noRoom && goal.siege) {
-      row.append(el("p", "goals-row__note", SIEGE_ROOM_NOTE));
+    row.append(whyWrap(button, "goals-claim__wrap"));
+    if (figure?.capped && !noRoom) {
+      const hint = el("p", "goals-row__hint");
+      hint.append(gameIcon("storagefull", { size: 24, decorative: true, className: "goals-row__hint-icon" }), STORAGE_FULL_HINT);
+      row.append(hint);
     }
     if (view.refusal?.id === goal.id) {
       const note = el("p", "goals-row__note goals-row__note--refused", view.refusal.message);
@@ -308,21 +324,23 @@ export class GoalsPanel {
     const row = el("li", "goals-row");
     row.dataset["goal"] = goal.id;
     this.head(goal, row);
+    // Progress is a bar with its numbers on it, the reward beside it (owner,
+    // 18 Dec 2026: "progress bars instead of sentences with numbers").
     const foot = el("div", "goals-row__foot");
-    foot.append(rewardRow(goal));
     if (goal.progress) {
       const { have, need } = goal.progress;
-      foot.append(el("span", "goals-row__progress", `${formatAmount(Math.min(have, need))} / ${formatAmount(need)}`));
+      foot.append(kitMeter(have, need, { label: `${goal.name} progress`, className: "goals-row__progress" }));
     }
+    foot.append(rewardRow(goal));
     row.append(foot);
     return row;
   }
 
   private claimedList(claimed: readonly GoalView[]): HTMLElement {
-    const details = el("details", "goals-claimed");
+    const details = el("details", "goals-claimed kit-plate");
     details.open = this.claimedOpen;
     details.addEventListener("toggle", () => (this.claimedOpen = details.open));
-    details.append(el("summary", "goals-claimed__summary", `Claimed (${claimed.length})`));
+    details.append(el("summary", "goals-claimed__summary", `Claimed ${formatAmount(claimed.length)}`));
     const list = el("ul", "goals-claimed__list");
     for (const goal of claimed) {
       const item = el("li", "goals-claimed__item", goal.name);

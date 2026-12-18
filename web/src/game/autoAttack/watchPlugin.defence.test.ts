@@ -76,7 +76,7 @@ describe("the watch scene on a defence replay", { timeout: BATTLE_TIMEOUT_MS }, 
   };
 
   const skipButton = (): HTMLButtonElement => dock.querySelector<HTMLButtonElement>(".defence-dock__skip")!;
-  const resultText = (): string | null => modal.querySelector(".defence-result__text")?.textContent ?? null;
+  const resultText = (): string | null => modal.querySelector(".defence-result__text")?.getAttribute("aria-label") ?? null;
 
   it("docks the attacker's name and Skip to end, and no other control", () => {
     const run = runOf();
