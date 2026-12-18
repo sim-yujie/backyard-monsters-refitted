@@ -1,3 +1,5 @@
+import { infernoNextOn } from "@/game/inferno/infernoNext";
+
 /**
  * One or two plain sentences on what each building in the build menu is for,
  * shown in its info panel (#157). Shortened from the original's
@@ -85,3 +87,17 @@ export const INFERNO_BUILD_BLURBS: Readonly<Record<number, string>> = {
   130: "Short-range tower with exploding shells that do splash damage.",
   132: "Fires bursts of molten rock that do massive damage.",
 };
+
+/**
+ * The Block's and the Compound's words from before beta 12, shown while the
+ * server's `INFERNO_NEXT` is off: no Block 4 or 5, one Compound (owner, 18 Dec
+ * 2026, desk inferno-hide1).
+ */
+const INFERNO_BLURBS_BEFORE_NEXT: Readonly<Record<number, string>> = {
+  17: "A simple block for walls that protect buildings and lead attackers into traps or closer to towers. Upgrades from Brimstone to Granite to Forged Steel.",
+  128: "Provides your monsters with a place to heal and hang out in between battles.",
+};
+
+/** The Inferno build menu's words as the server's `INFERNO_NEXT` has them. */
+export const infernoBuildBlurbs = (): Readonly<Record<number, string>> =>
+  infernoNextOn() ? INFERNO_BUILD_BLURBS : { ...INFERNO_BUILD_BLURBS, ...INFERNO_BLURBS_BEFORE_NEXT };

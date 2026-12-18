@@ -266,18 +266,32 @@
   filter: none;
 }
 
-:root[data-skin] .panel.kit .btn--primary:disabled {
-  filter: saturate(0.6) brightness(0.92);
-}
 
 :root[data-skin] .panel.kit .btn:not(.btn--primary, .btn--outline, .btn--ghost, .btn--danger, .tabs__tab, .qty-stepper__step):hover:not(:disabled) {
   background: none;
   filter: brightness(1.08);
 }
 
+/* Greyed (owner, desk 18 Dec 2026, batch 1B "grey=yes"): a main button that
+   cannot be pressed (Unlock, Add, Upgrade, Build, Buy, Arm...) and a greyed
+   second button are clearly dull, never a near twin of the lit silver one:
+   the dark key plate with no shine, drained of colour, the words dimmed. A
+   tap still shows why (whyBubble.ts). The selectors outweigh each window's
+   own button rules (attack.css, build-menu.css...), so every kit window
+   greys the same way. */
+:root[data-skin] .panel.kit .btn.btn--primary:disabled,
+:root[data-skin] .panel.kit .btn.build-info__build:disabled,
 :root[data-skin] .panel.kit .btn:not(.btn--primary, .btn--outline, .btn--ghost, .btn--danger, .tabs__tab, .qty-stepper__step):disabled {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
   background: none;
-  filter: saturate(0.6) brightness(0.8);
+  box-shadow: none;
+  color: #a39b90;
+  text-shadow: 0 1px 0 #000, 0 0 2px rgb(0 0 0 / 80%);
+  filter: grayscale(1) brightness(0.8);
+  opacity: 1;
 }
 
 /* A key: a small dark riveted plate. The stepper's keys and count, the "?",

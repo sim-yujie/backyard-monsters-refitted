@@ -505,6 +505,21 @@ export const openShop = async (page: Page): Promise<boolean> => {
  * Opens Settings from the account menu on its Look and sound tab, where the
  * living yard's Weather rows are (5 Dec 2026).
  */
+/**
+ * The title picker (beta 12): Settings > Account, then Change on the Title
+ * row. A new account has earned nothing, so it shows No title, a few locked
+ * titles and More.
+ */
+export const openTitlePicker = async (page: Page): Promise<boolean> => {
+  if (!(await openSettings(page))) return false;
+  await page.locator("#account-settings-tab-account").click();
+  const change = page.locator(".own-profile__title .title-row__change");
+  await change.waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT });
+  await change.click();
+  await page.locator(".title-picker__pick").first().waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT });
+  return true;
+};
+
 export const openSettings = async (page: Page): Promise<boolean> => {
   // The new HUD (the default since 16 Dec 2026) has Settings in its right-hand column, not the account menu.
   const button = page.locator('.hud-new__column .yard-dock__button[data-dock="settings"]').first();

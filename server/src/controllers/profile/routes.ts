@@ -11,6 +11,7 @@ import type { NewPhotoAlert } from "../../services/alerts/moderationAlerts.js";
 import { processPhoto } from "../../services/profile/photo.js";
 import { checkBio, PROFILE_REFUSAL_WORDS, type ProfileRefusal } from "../../services/profile/profileRules.js";
 import { readPhoto, readProfile, removeOwnPhoto, reportPhoto, saveBio, savePhoto } from "../../services/profile/profiles.js";
+import { readTitleList, showTitle } from "../../services/titles/titles.js";
 import { logger } from "../../utils/logger.js";
 
 /**
@@ -24,6 +25,8 @@ import { logger } from "../../utils/logger.js";
  *   POST /api/:apiVersion/bm/profile/photo/remove    takes the own photo down
  *   POST /api/:apiVersion/bm/profile/:userid/report  "Report inappropriate image"
  *   GET  /api/:apiVersion/profile/photos/:userid     the photo (an `<img>` sends no sign-in); `?v=` is the upload number
+ *   GET  /api/:apiVersion/bm/titles                  the player's own titles, earned or not, and the shown one (beta 12)
+ *   POST /api/:apiVersion/bm/titles/show             { title }: an earned title's id to show, or null for none
  *
  * The dashboard's, behind the owner-only check like every `/admin` route:
  *
@@ -63,6 +66,18 @@ const refuse = (ctx: Context, status: number, reason: ProfileRefusal, extra: Rec
   ctx.status = status;
   ctx.set("Cache-Control", "no-store");
   ctx.body = { error: PROFILE_REFUSAL_WORDS[reason], reason, ...extra };
+};
+
+/** A title the player cannot show: 400 (never 403, which the game reads as signed out). */
+export const TITLE_REFUSAL_WORDS = {
+  unknown: "That title does not exist.",
+  notEarned: "You have not earned that title yet.",
+} as const;
+
+const refuseTitle = (ctx: Context, reason: keyof typeof TITLE_REFUSAL_WORDS): void => {
+  ctx.status = Status.BAD_REQUEST;
+  ctx.set("Cache-Control", "no-store");
+  ctx.body = { error: TITLE_REFUSAL_WORDS[reason], reason };
 };
 
 /** The user id in the path, or null after answering 404. */
@@ -148,6 +163,23 @@ export const mountProfileRoutes = (router: Router, deps: ProfileRouteDeps): void
     ctx.set("X-Content-Type-Options", "nosniff");
     ctx.set("Content-Security-Policy", "default-src 'none'");
     ctx.body = photo;
+  });
+
+  // Player titles (beta 12, `services/titles/titles.ts`): reading the list
+  // works the player's titles out and stores new ones (the backfill).
+  router.get(`${api}/bm/titles`, apiVersion, ...deps.signedIn, limiters.read, async (ctx) => {
+    ok(ctx, { ...(await readTitleList(deps.em(), ctx.authUser.userid, now())) });
+  });
+
+  router.post(`${api}/bm/titles/show`, apiVersion, ...deps.signedIn, limiters.write, async (ctx) => {
+    const raw = (ctx.request.body as { title?: unknown } | undefined)?.title;
+    if (raw !== null && raw !== undefined && raw !== "" && typeof raw !== "string") {
+      return refuseTitle(ctx, "unknown");
+    }
+    const wanted = typeof raw === "string" && raw !== "" ? raw : null;
+    const done = await showTitle(deps.em(), ctx.authUser.userid, wanted, now());
+    if (done.outcome !== "shown") return refuseTitle(ctx, done.outcome);
+    ok(ctx, { shown: done.shown });
   });
 
   const admin = `${api}/admin`;

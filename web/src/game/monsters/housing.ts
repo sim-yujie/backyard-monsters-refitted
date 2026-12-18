@@ -1,5 +1,5 @@
 import type { AcademyData, BaseLoadResponse } from "@/api/types";
-import { capacity } from "@/game/combat/rules";
+import { capacityNow } from "@/game/inferno/compoundRoom";
 import { compareListOrder, housingSpace, monsterEntry, type MonsterEntry } from "./monsterCatalogue";
 import { surfaceAcademy } from "./infernoOnSurface";
 
@@ -124,7 +124,8 @@ export const housingBuildings = (save: BaseLoadResponse, now: number): HousingBu
         : health !== undefined && Number(health) <= HOUSING_MIN_HEALTH
           ? "damaged"
           : null;
-    const room = capacity(type, level, kind);
+    // The Compound's room as the server's `INFERNO_NEXT` has it (1,820 or 1,500 at level 6).
+    const room = capacityNow(type, level, kind);
     rows.push({
       id,
       level,
