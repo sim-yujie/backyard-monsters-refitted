@@ -3,7 +3,7 @@ title: Hatchery Control Centre levels 2 and 3
 description: A longer queue, presets you send with one tap, and at level 3, your outposts' hatcheries run from home.
 order: 9
 icon: /images/guides/hcc-card.webp
-updated: 2026-11-27
+updated: 2026-12-19
 ---
 
 The **Hatchery Control Centre** (HCC) runs all your Hatcheries from one queue. It now goes up to **level 3**.
@@ -26,7 +26,7 @@ Tap your HCC on the yard, then **Upgrade**. The cost is the same amount of Twigs
 
 ## 2. Save a preset
 
-1. Tap **Monsters**, then the **Hatch** tab, then **Presets**.
+1. Tap your HCC (or any Hatchery) on the yard. Its **Hatch** tab opens first: tap **Presets**.
 2. Tap **+** on an empty slot.
 3. Add monsters in the order you want them hatched. Tap **Done**.
 4. Next time, tap **Send**. The preset goes to the end of the queue, as far as room and Goo allow.
@@ -41,6 +41,18 @@ With your main yard's HCC at level 3, the Hatch tab can run your outposts' hatch
 2. Add monsters or **Send** a preset, as on your main yard.
 
 ![Running the outpost North Gate from home: its own queue, and a preset just sent](/images/guides/hcc-remote.webp)
+
+## 4. Hatch Inferno monsters on your main yard
+
+Once you have beaten the **Descent**, the Hatch tab on your main yard lists the Inferno monsters you have unlocked in the Inferno, under **Inferno**, after the others.
+
+- They hatch at your **Inferno Academy** level.
+- They cost **Magma**, taken from your Inferno. The bar on the monster's plate shows your Magma.
+- **Cancel** or **Clear** gives the Magma back.
+- Presets can hold them.
+- On your main yard and outposts they defend at their Inferno Academy level, keep their Infernal Lab ranks, and the Monster Juicer pays Magma for them.
+
+![The Hatch tab on a main yard: Spurtz and Zagnoid under Inferno, Spurtz picked, 500 Magma each](/images/guides/hcc-inferno.webp)
 
 ## Good to know
 

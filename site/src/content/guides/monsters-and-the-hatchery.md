@@ -3,12 +3,16 @@ title: Monsters and the Hatchery
 description: How to unlock, hatch, house and train the monsters in your army.
 order: 3
 icon: /images/monsters/C1.webp
-updated: 2026-12-04
+updated: 2026-12-19
 ---
 
 ## Your first monster: the Pokey
 
 Every yard starts with the **Pokey** unlocked. Pokeys are slow and small, but what they lack in strength they make up for in numbers. Bob gives you 15 of them during the guided start.
+
+## Every monster building has its own window
+
+Tap a monster building on your yard. Its window opens on the building's job, with **Upgrade** as the second tab, as in the original game: the Locker opens on **Unlock**, a Hatchery on **Hatch**, the Housing on **Housing**, the Juicer on **Juice**, the Academy on **Train**, the Lab on **Lab** and the Champion Cage on **Champion**.
 
 ## Unlock new monsters in the Monster Locker
 
@@ -23,15 +27,15 @@ A **Hatchery** turns goo into monsters.
 - More Hatcheries let you hatch more at once.
 - A **Hatchery Control Centre** runs them all from one queue: see [Hatchery Control Centre levels 2 and 3](/guides/hatchery-control-centre/).
 
-![The Hatch screen: five Hatcheries busy with Banditos, and painted portraits of every monster to pick from](/images/shots/hatchery.webp)
+![The Hatchery window: five Hatcheries busy with D.A.V.E.s, the queue in the wooden rack, and every monster to pick from](/images/shots/hatchery.webp)
 
 ## Give them somewhere to live
 
 Hatched monsters move into **Monster Housing**. When your Housing is full, hatching waits until there is room, so build and upgrade Housing as your army grows.
 
-![The Housing tab: how much room is left, who lives in your pens, and the Monster Juicer](/images/shots/pens.webp)
+![The Housing window: one bar for all your Housing, numbered 1 to 4, and your army as cards](/images/shots/pens.webp)
 
-Need space? The **Monster Juicer** turns monsters you no longer want back into goo.
+Need space? The **Monster Juicer** turns monsters you no longer want back into goo. Tap the Juicer itself to open it.
 
 ## Make them stronger
 
@@ -43,6 +47,10 @@ Need space? The **Monster Juicer** turns monsters you no longer want back into g
 Build a **Champion Cage** to raise a champion: one big, powerful monster that fights alongside your army. It is ready at once. Feed your champion every day to keep it growing.
 
 When it attacks, you choose what it goes for: see [Champion Modes](/guides/champion-modes/).
+
+In the Champion Cage, switch **Stats** to **Story** to read your champion's story.
+
+![The Champion Cage with Story picked: Fomor's story](/images/guides/champion-story.webp)
 
 Gorgo, Drull, Fomor and Korath each learn **3 abilities**, unlocked with champion crystals from events: see [Champion abilities and crystals](/guides/champion-abilities/).
 

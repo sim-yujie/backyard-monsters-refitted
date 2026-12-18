@@ -3,7 +3,7 @@ title: The Infernal Lab
 description: Research one ability for each Inferno monster, paid in Sulfur.
 order: 11
 icon: /images/guides/lab-card.webp
-updated: 2026-11-27
+updated: 2026-12-19
 ---
 
 The **Infernal Lab** is the Inferno's Monster Lab. It researches **one ability for each of the 8 Inferno monsters**.
@@ -22,7 +22,7 @@ Build it in the **Inferno** from **Under Hall 5**, one per Inferno.
 
 ## 2. Research an ability
 
-1. Tap **Monsters**, then the **Lab** tab.
+1. Tap the **Infernal Lab** in your Inferno yard. Its **Lab** tab opens first.
 2. Pick a monster. The right side shows what the next rank does.
 3. Tap **Research rank 1**. It is paid in **Sulfur**.
 
