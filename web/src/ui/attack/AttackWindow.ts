@@ -292,7 +292,8 @@ export const openAttackWindow = (
     };
     const popup = new Popup({
       title: ATTACK_WINDOW_TEXT.title,
-      className: "attack-window",
+      // `kit win-attack`: the junkyard kit (kit.css; window roll-out batch 7, owner 18 Dec 2026).
+      className: "attack-window kit win-attack",
       onClose: () => {
         stopScrollHint();
         answer("cancel");

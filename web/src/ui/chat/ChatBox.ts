@@ -1,5 +1,8 @@
 import { modalLayer } from "@/ui/events/WhatsNewDialog";
 import { openProfile } from "@/ui/profile/ProfileDialog";
+import { cardProfileOf } from "@/ui/profile/titles";
+import { playerCard } from "@/ui/card/playerCard";
+import type { ShownTitle } from "@/api/titles";
 import { ApiError } from "@/api/http";
 import type { ChatApi } from "@/api/chat";
 import {
@@ -131,10 +134,19 @@ export const sheetAfterDrag = (from: ChatSheet, pulled: number): ChatSheet | nul
   return next === "fold" ? null : next;
 };
 
+/**
+ * How long the Mute ask's own Mute button waits before it counts (ms): the
+ * second tap of a double tap on the strip's Mute can land on it.
+ */
+export const MUTE_ASK_ARM_MS = 400;
+
 /** The strip's words: each button's tooltip and screen-reader name, and its tiny label. */
 export const CHAT_STRIP_TEXT = {
   profile: (name: string): string => `${name}'s profile`,
   mute: "Mute",
+  /** Mute asks once more first, for a slipped finger (owner, 18 Dec 2026); Unmute does not. */
+  muteAsk: (name: string): string => `Mute ${name}? You won't see their messages.`,
+  cancel: "Cancel",
   unmute: "Unmute",
   viewYard: "View yard",
   report: "Report",
@@ -309,7 +321,9 @@ export class ChatBox {
   /** The line whose speaker's strip is showing; null when none is. */
   private picked: ChatLine | null = null;
   /** The strip's question or answer, when it shows one instead of the actions. */
-  private pickedNote: { text: string; confirmReport?: boolean } | null = null;
+  private pickedNote: { text: string; confirmReport?: boolean; confirmMute?: boolean } | null = null;
+  /** When the Mute ask went up (Date.now), for {@link MUTE_ASK_ARM_MS}. */
+  private muteAskedAt = 0;
   /** What the lines were last drawn from; null before the first draw. */
   private drawn: {
     readonly entries: readonly ChatEntry[];
@@ -438,6 +452,12 @@ export class ChatBox {
     this.player = document.createElement("div");
     this.player.className = "chat-box__player";
     this.player.hidden = true;
+    // Escape backs out of the strip's Mute ask, muting no one.
+    this.player.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !this.pickedNote?.confirmMute || !this.picked) return;
+      event.stopPropagation();
+      this.cancelMute(this.picked);
+    });
 
     this.form = document.createElement("form");
     this.form.className = "chat-box__form";
@@ -998,6 +1018,15 @@ export class ChatBox {
   }
 
   private renderPlayer(): void {
+    // Each chat update redraws the strip; a focused button (the Mute ask's
+    // Cancel, say) gets the focus back on its new self.
+    const active = document.activeElement;
+    const focused = active instanceof HTMLElement && this.player.contains(active) ? active.dataset["action"] : undefined;
+    this.drawPlayer();
+    if (focused) this.player.querySelector<HTMLElement>(`[data-action="${focused}"]`)?.focus();
+  }
+
+  private drawPlayer(): void {
     const line = this.picked;
     this.player.hidden = !line || !this.open;
     this.form.hidden = !this.player.hidden;
@@ -1021,6 +1050,24 @@ export class ChatBox {
     name.title = CHAT_STRIP_TEXT.profile(line.name);
     name.setAttribute("aria-label", CHAT_STRIP_TEXT.profile(line.name));
     name.addEventListener("click", () => void openProfile({ container: modalLayer(), userid: line.userId }));
+    // Player cards (beta 12): the speaker's card (banner, name, title) in the
+    // strip, a tap opening their profile. Chat lines themselves stay plain.
+    const open = (): void => void openProfile({ container: modalLayer(), userid: line.userId });
+    const cardOf = (title: ShownTitle | null, banner: string | null): HTMLElement => {
+      const card = playerCard(
+        { userid: line.userId, name: nameOnly(line.name), title, banner },
+        { size: "strip", onOpen: open, openLabel: CHAT_STRIP_TEXT.profile(line.name) },
+      );
+      card.classList.add("chat-box__player-name", "chat-box__player-card");
+      return card;
+    };
+    let head = cardOf(null, null);
+    void cardProfileOf(line.userId).then((profile) => {
+      if (!profile || this.picked?.id !== line.id || !head.isConnected) return;
+      const full = cardOf(profile.title ?? null, profile.banner ?? null);
+      head.replaceWith(full);
+      head = full;
+    });
 
     const actions = document.createElement("div");
     actions.className = "chat-box__actions";
@@ -1035,6 +1082,20 @@ export class ChatBox {
           this.button("Report", () => void this.report(line), "btn--danger"),
           this.button("Cancel", () => this.pick(line)),
         );
+      } else if (note.confirmMute) {
+        // The ask's yes is a real Mute button, the strip's picture and word on the
+        // kit's main plate (owner, 18 Dec 2026), with Cancel beside it.
+        const yes = this.button("", () => this.mute(line), "btn--primary chat-box__confirm chat-box__confirm--mute");
+        yes.dataset["action"] = "mute-confirm";
+        yes.setAttribute("aria-label", CHAT_STRIP_TEXT.mute);
+        const word = document.createElement("span");
+        word.textContent = CHAT_STRIP_TEXT.mute;
+        yes.append(gameIcon("mute", { size: 24, decorative: true }), word);
+        const no = this.button(CHAT_STRIP_TEXT.cancel, () => this.cancelMute(line), "chat-box__confirm");
+        no.dataset["action"] = "mute-cancel";
+        text.id = `chat-mute-ask-${line.id}`;
+        yes.setAttribute("aria-describedby", text.id);
+        actions.append(yes, no);
       } else {
         actions.append(this.button("OK", () => this.pick(null)));
       }
@@ -1055,7 +1116,9 @@ export class ChatBox {
         ...this.options.friends,
       });
       friend.classList.add("chat-box__friend");
-      const mute = this.iconButton(muted ? CHAT_STRIP_TEXT.unmute : CHAT_STRIP_TEXT.mute, "mute", () => this.toggleMute(line));
+      const mute = this.iconButton(muted ? CHAT_STRIP_TEXT.unmute : CHAT_STRIP_TEXT.mute, "mute", () =>
+        muted ? this.unmute(line) : this.askMute(line),
+      );
       // Muted, the same picture sits on a lit button and the word turns to Unmute.
       mute.classList.toggle("chat-box__action--on", muted);
       actions.append(friend, mute, this.iconButton(CHAT_STRIP_TEXT.viewYard, "townhall", () => void this.viewYard(line)));
@@ -1081,22 +1144,22 @@ export class ChatBox {
     close.append(icon("close", 14));
     close.addEventListener("click", () => this.pick(null));
 
-    // A moderator bans from a name too (owner, 24 Nov 2026): a red plate on the name's row, apart
-    // from the player's own four pictures; never on the game team or another moderator.
+    // A moderator bans from a name too (owner, 24 Nov 2026): a red plate at the end of the
+    // strip's row, after Report (18 Dec 2026: on the name's row it covered Add friend and
+    // pushed the pictures into a column); never on the game team or another moderator.
     const canBan = !note && this.state.channel !== ALLIANCE_ROOM && isModerator() && !line.gm && !line.mod;
-    this.player.classList.toggle("chat-box__player--ban", canBan);
     if (canBan) {
       const ban = document.createElement("button");
       ban.type = "button";
-      ban.className = "btn btn--primary chat-box__ban";
+      ban.className = "btn btn--primary chat-box__action chat-box__ban";
+      ban.dataset["action"] = "ban";
       ban.textContent = CHAT_STRIP_TEXT.ban;
       ban.title = `Ban ${line.name} (moderators)`;
       ban.setAttribute("aria-label", CHAT_STRIP_TEXT.ban);
       ban.addEventListener("click", () => this.openBan(line));
-      this.player.replaceChildren(name, ban, actions, close);
-    } else {
-      this.player.replaceChildren(name, actions, close);
+      actions.append(ban);
     }
+    this.player.replaceChildren(head, actions, close);
   }
 
   private button(label: string, onClick: () => void, variant?: string): HTMLButtonElement {
@@ -1136,9 +1199,30 @@ export class ChatBox {
     }).mount(modalLayer());
   }
 
-  private toggleMute(line: ChatLine): void {
-    if (this.state.muted.has(line.userId)) this.options.session.unmute(line.userId);
-    else this.options.session.mute(line.userId);
+  /** Mute asks first in the strip ("Mute <name>?"); only its Mute button mutes. */
+  private askMute(line: ChatLine): void {
+    this.pickedNote = { text: CHAT_STRIP_TEXT.muteAsk(nameOnly(line.name)), confirmMute: true };
+    this.muteAskedAt = Date.now();
+    this.renderPlayer();
+    // Keyboard: the ask takes the focus on Cancel, so a second Enter does not mute.
+    this.player.querySelector<HTMLButtonElement>('[data-action="mute-cancel"]')?.focus();
+  }
+
+  /** Cancel (or Escape): the strip again, its Mute picture holding the focus. */
+  private cancelMute(line: ChatLine): void {
+    this.pick(line);
+    this.player.querySelector<HTMLButtonElement>('[data-action="mute"]')?.focus();
+  }
+
+  private mute(line: ChatLine): void {
+    // A double tap on Mute lands its second tap on the ask: too soon to count.
+    if (Date.now() - this.muteAskedAt < MUTE_ASK_ARM_MS) return;
+    this.options.session.mute(line.userId);
+    this.pick(null);
+  }
+
+  private unmute(line: ChatLine): void {
+    this.options.session.unmute(line.userId);
     this.pick(null);
   }
 

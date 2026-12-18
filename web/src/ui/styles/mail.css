@@ -908,3 +908,271 @@
     top: calc(var(--hud-height) + var(--space-2));
   }
 }
+
+/* ── The junkyard kit (owner, 18 Dec 2026: every window in beta 12) ──
+   The mailbox wears the Hatchery's kit (kit.css): the scrap patchwork behind
+   both panes, each thread a dark well in a steel rim (the open one the
+   orange rim), each message a tin plate (yours the orange tin), the reply
+   box a well with Reply beside it. Block is the small red plate (rare,
+   destructive: rule 8 of notes/decisions/window-layout.md); a greyed Reply
+   says why on a tap (whyBubble.ts). */
+
+.kit.mail-screen .mail-list {
+  border-right: 3px solid rgb(0 0 0 / 35%);
+  box-shadow: 1px 0 0 rgb(255 255 255 / 8%);
+}
+
+.kit.mail-screen :is(.mail-list__head, .mail-pane__head) {
+  border-bottom: 0;
+}
+
+.kit.mail-screen .mail-list__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px var(--space-3) var(--space-3);
+}
+
+.kit.mail-screen .mail-row {
+  min-height: 44px;
+  padding: 10px 14px 10px 26px;
+  border: 0 solid transparent;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 12px stretch;
+  color: var(--kit-ink);
+}
+
+.kit.mail-screen .mail-row[aria-current="true"] {
+  border-image-source: var(--kit-slot-on);
+  background: none;
+}
+
+@media (hover: hover) {
+  .kit.mail-screen .mail-row:hover {
+    background: none;
+    filter: brightness(1.15);
+  }
+}
+
+/* Unread: a lit orange lamp left of the name. */
+.kit.mail-screen .mail-row--unread::before {
+  left: 11px;
+  top: 16px;
+  width: 9px;
+  height: 9px;
+  background: radial-gradient(circle at 35% 35%, #ffe1a0, #ff8a1c 60%, #a34500);
+  box-shadow: 0 0 6px rgb(255 150 40 / 80%);
+}
+
+.kit.mail-screen .mail-row__name {
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.mail-screen .mail-row--notice .mail-row__name {
+  color: #9fd4ff;
+}
+
+.kit.mail-screen .mail-row__time {
+  color: #d9c9ad;
+}
+
+.kit.mail-screen .mail-row__preview {
+  color: #d9c9ad;
+}
+
+/* The thread's name, painted on the patchwork as the Hatch tab's headings. */
+.kit.mail-screen .mail-pane__name {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.mail-screen .mail-pane__subject {
+  color: #f3e6cf;
+}
+
+/* Name and subject beside Propose truce and Block when they fit. */
+.kit.mail-screen .mail-pane__main > .mail-pane__titles {
+  flex: 1 1 8rem;
+}
+
+.kit.mail-screen .mail-block__ask,
+.kit.mail-screen .mail-block__confirm .btn--ghost {
+  min-height: 44px;
+  padding-inline: 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-red) var(--kit-red-slice) fill / var(--kit-red-width) stretch;
+  background: none;
+  color: #fff4dc;
+  font-family: var(--font-display);
+  text-shadow: 0 2px 0 #4a0800, 2px 0 0 #4a0800, -2px 0 0 #4a0800, 0 -2px 0 #4a0800;
+}
+
+.kit.mail-screen .mail-block__question {
+  color: var(--kit-ink);
+}
+
+/* The messages: tin plates; the player's own the orange tin, dark words. */
+.kit.mail-screen .mail-messages {
+  padding: var(--space-2) var(--space-4) var(--space-3);
+}
+
+.kit.mail-screen .mail-message {
+  padding: 12px 16px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+  background: none;
+  color: var(--kit-ink);
+}
+
+.kit.mail-screen .mail-message--mine {
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 10px stretch;
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 220 160 / 60%);
+}
+
+.kit.mail-screen .mail-message--mine .mail-message__time {
+  color: #4a2a0a;
+}
+
+.kit.mail-screen .mail-message--notice {
+  border-image-source: var(--kit-plate);
+}
+
+.kit.mail-screen .mail-message__time {
+  color: #d9c9ad;
+}
+
+/* A truce or move request inside a plate: a dark well with its lamp edge. */
+.kit.mail-screen .mail-request {
+  border-width: 0 0 0 4px;
+  border-style: solid;
+  border-color: var(--request-tone);
+  border-radius: 4px;
+  background: rgb(10 8 6 / 55%);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 60%);
+}
+
+.kit.mail-screen .mail-request__title {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The list's truce and move tags: a small tin pill. */
+.kit.mail-screen .mail-row__truce {
+  padding: 1px 10px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  background: none;
+}
+
+/* The reply: a well to type in, Reply beside it, the count only near the end. */
+.kit.mail-screen .mail-writer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-2) var(--space-3);
+  border-top: 0;
+}
+
+.kit.mail-screen .mail-writer > .mail-writer__refusal {
+  grid-column: 1 / -1;
+}
+
+.kit.mail-screen .mail-writer > .mail-writer__text {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+.kit.mail-screen .mail-writer__foot {
+  grid-row: 1;
+  grid-column: 2;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.kit.mail-screen .mail-compose .mail-writer {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.kit.mail-screen .mail-compose .mail-writer__foot {
+  grid-row: auto;
+  grid-column: 1;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.kit.mail-screen .mail-writer__send {
+  min-width: 104px;
+  min-height: 48px;
+}
+
+.mail-writer__counter--quiet {
+  visibility: hidden;
+}
+
+.kit.mail-screen .mail-writer__foot > .mail-writer__counter--quiet {
+  display: none;
+}
+
+.kit.mail-screen .mail-compose .mail-writer__foot > .mail-writer__counter--quiet {
+  display: inline;
+}
+
+.kit.mail-screen :is(.mail-writer__text, .mail-compose__to, .mail-compose__subject, .mail-invite__outpost, .mail-invite__payment) {
+  min-height: 48px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 12px stretch;
+  background: none;
+  color: var(--kit-ink);
+}
+
+.kit.mail-screen .mail-writer__text {
+  min-height: 56px;
+  padding: 10px 14px;
+}
+
+.kit.mail-screen .mail-compose__caption,
+.kit.mail-screen .mail-compose__fixed {
+  color: #f3e6cf;
+  font-family: var(--font-display);
+}
+
+/* Nothing open: the envelope and two words. */
+.kit.mail-screen .mail-pane__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  color: #f3e6cf;
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.mail-screen .mail-pane__empty > img,
+.kit.mail-screen .mail-pane__empty > .game-icon {
+  opacity: 0.85;
+}
+
+.kit.mail-screen .mail-list__empty {
+  color: #f3e6cf;
+}
+
+.kit.mail-screen .mail-pane__back {
+  min-height: 44px;
+}
+
+.kit.mail-screen .mail-pane__empty-icon {
+  width: 64px;
+  height: 64px;
+}

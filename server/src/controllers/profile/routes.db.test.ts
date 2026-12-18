@@ -95,6 +95,9 @@ describe.skipIf(!dbName)("the profile routes on a real database", () => {
   const reset = async () => {
     await sql(`DELETE FROM bym.photo_report WHERE reported_id IN (${LIST}) OR reporter_id IN (${LIST})`);
     await sql(`DELETE FROM bym.player_profile WHERE userid IN (${LIST})`);
+    await sql(`DELETE FROM bym.player_title WHERE userid IN (${LIST})`);
+    await sql(`DELETE FROM bym.player_banner WHERE userid IN (${LIST})`);
+    await sql(`DELETE FROM bym.inferno_progress WHERE userid IN (${LIST})`);
   };
 
   beforeAll(async () => {
@@ -350,5 +353,52 @@ describe.skipIf(!dbName)("the profile routes on a real database", () => {
     expect(row!.outcome).toBe("replaced");
     // A report of the new photo is a new report.
     expect((await call("POST", `/api/v/bm/profile/${PLAYER}/report`, R1, {})).body.already).toBe(false);
+  });
+  test("titles: the own list, showing an earned one, refusing others, and the profile carrying it", async () => {
+    const empty = await call("GET", "/api/v/bm/titles", PLAYER);
+    expect(empty.status).toBe(200);
+    expect(empty.cache).toBe("no-store");
+    expect(empty.body.titles).toHaveLength(20);
+    expect(empty.body.titles.every((title: { earned: boolean }) => !title.earned)).toBe(true);
+    expect(empty.body.shown).toBeNull();
+
+    const refused = await call("POST", "/api/v/bm/titles/show", PLAYER, { title: "deep-diver" });
+    expect(refused.status).toBe(400);
+    expect(refused.body.reason).toBe("notEarned");
+    expect((await call("POST", "/api/v/bm/titles/show", PLAYER, { title: 7 })).body.reason).toBe("unknown");
+    expect((await call("POST", "/api/v/bm/titles/show", PLAYER, { title: "gm" })).body.reason).toBe("unknown");
+
+    // Earned before titles existed: the list works it out (the backfill).
+    await sql(`INSERT INTO bym.inferno_progress (userid, descent_passed_at) VALUES (?, now())`, [PLAYER]);
+    const list = await call("GET", "/api/v/bm/titles", PLAYER);
+    expect(list.body.titles.find((title: { id: string }) => title.id === "deep-diver").earned).toBe(true);
+
+    const shown = await call("POST", "/api/v/bm/titles/show", PLAYER, { title: "deep-diver" });
+    expect(shown.status).toBe(200);
+    expect(shown.body.shown).toBe("deep-diver");
+    expect((await profileOf(PLAYER, R1)).title).toEqual({ id: "deep-diver", name: "Fireproof", rarity: expect.any(String) });
+    expect((await profileOf(PLAYER, PLAYER)).title).toEqual({ id: "deep-diver", name: "Fireproof", rarity: expect.any(String) });
+
+    expect((await call("POST", "/api/v/bm/titles/show", PLAYER, { title: null })).body.shown).toBeNull();
+    expect((await profileOf(PLAYER, R1)).title).toBeNull();
+    expect((await call("GET", "/api/v/bm/titles", null)).status).toBe(401);
+  });
+
+  test("banners: the own list, equipping an owned one, refusing others, and the profile carrying it", async () => {
+    const list = await call("GET", "/api/v/bm/banners", PLAYER);
+    expect(list.status).toBe(200);
+    expect(list.body.equipped).toBe("backyard");
+    expect(list.body.banners).toEqual([{ id: "backyard", name: "The Backyard", how: "Every player's first banner", owned: true }]);
+    expect((await profileOf(PLAYER, R1)).banner).toBe("backyard");
+
+    for (const banner of [7, "", null, "gm", "x".repeat(40)]) {
+      const refused = await call("POST", "/api/v/bm/banners/equip", PLAYER, { banner });
+      expect(refused.status).toBe(400);
+      expect(refused.body.reason).toBe("unknown");
+    }
+    const equipped = await call("POST", "/api/v/bm/banners/equip", PLAYER, { banner: "backyard" });
+    expect(equipped.status).toBe(200);
+    expect(equipped.body.equipped).toBe("backyard");
+    expect((await call("GET", "/api/v/bm/banners", null)).status).toBe(401);
   });
 });

@@ -2598,3 +2598,175 @@
     white-space: nowrap;
   }
 }
+
+/* ── The junkyard kit (owner, 18 Dec 2026: every window in beta 12) ──
+   The map's own windows wear the Hatchery's kit (kit.css): Find a place,
+   the filter and the key get the scrap patchwork inside the painted rim
+   (the background from --kit-bg, so a variant can be given per window);
+   switches and choices are the kit's two-way plates (the chosen one orange
+   tin), the idle switch and the jumps dark wells, headings painted on the
+   patchwork with the ember rule, Clear all a quiet steel plate. */
+
+:root[data-skin] .mr2-float.kit.win-maproom {
+  --skin-bar: var(--kit-frame);
+
+  background: var(--kit-bg) center / cover no-repeat padding-box;
+  box-shadow: inset 0 0 16px 2px rgb(0 0 0 / 55%);
+  color: var(--kit-ink);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 85%), 0 0 4px rgb(0 0 0 / 45%);
+}
+
+.kit :is(.mr2-filter__title, .mr2-key__title) {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* Section names on the patchwork with the ember rule after the word. */
+.kit.mr2-filter .mr2-filter__subtitle,
+.kit.mr2-key .mr2-key__subtitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.mr2-filter .mr2-filter__subtitle::after,
+.kit.mr2-key .mr2-key__subtitle::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgb(255 170 70 / 75%), rgb(255 170 70 / 0%));
+  box-shadow: 0 1px 0 rgb(0 0 0 / 60%);
+}
+
+.kit.mr2-filter .mr2-filter__group + .mr2-filter__group {
+  border-top: 0;
+}
+
+.kit.mr2-filter :is(.mr2-filter__label, .mr2-filter__note) {
+  color: #e3d4b8;
+}
+
+/* The choices: the kit's two-way plates. */
+.kit.mr2-filter .mr2-filter__chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-seg) var(--kit-seg-slice) fill / var(--kit-seg-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.mr2-filter .mr2-filter__chip[aria-pressed="true"] {
+  border-image-source: var(--kit-seg-on);
+  background: none;
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+.kit.mr2-filter .mr2-filter__chip.mr2-filter__tribe {
+  padding-left: 8px;
+}
+
+/* The idle switch, Next idle and the jumps: dark wells, the jumps' rim the idle helper's blue. */
+.kit.mr2-filter :is(.mr2-filter__switch, .mr2-filter__next, .mr2-filter__jump) {
+  min-height: 44px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 12px stretch;
+  background: none;
+  color: var(--kit-ink);
+}
+
+.kit.mr2-filter .mr2-filter__idle {
+  --jump-height: 44px;
+}
+
+.kit.mr2-filter :is(.mr2-filter__switch[aria-pressed="true"], .mr2-filter__next) {
+  border-image-source: var(--kit-slot-on);
+}
+
+.kit.mr2-filter .mr2-filter__foot {
+  border-top: 0;
+  background: linear-gradient(rgb(0 0 0 / 0%), rgb(0 0 0 / 30%));
+}
+
+.kit.mr2-filter .mr2-filter__clear {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / var(--kit-btn2-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.mr2-filter .mr2-filter__clear:disabled {
+  filter: saturate(0.5) brightness(0.7);
+  opacity: 1;
+}
+
+.kit.mr2-filter .mr2-filter__close {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+}
+
+.kit.mr2-key :is(.mr2-key__label, .mr2-key__token-label) {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.mr2-key .mr2-key__hint {
+  color: #e3d4b8;
+}
+
+/* Find a place: its outposts, Home and Refresh are the kit's steel plates
+   (kit.css maps a .kit window's plain buttons); the minimap a dark well. */
+.kit.map-panel .panel__title {
+  color: var(--kit-ink);
+}
+
+.kit.map-panel :is(.map-bookmarks__empty, .map-status, p) {
+  color: #f3e6cf;
+}
+
+/* Greyed brass and plain buttons in batch 2's windows (Mail, Friends, the
+   help panel, the map's windows, Map Room 1) look as kit.css greys a main
+   button (owner, desk 18 Dec 2026, "grey=yes"): the dark key plate, no
+   shine, drained of colour, the words dimmed. A tap still says why. */
+:root[data-skin] .panel.kit:is(.win-mail, .win-friends, .win-help, .win-maproom) .btn.btn--outline:disabled,
+:root[data-skin] :is(.mr1, .mr2-float).kit.win-maproom .btn:is(.btn--primary, .btn--outline):disabled,
+:root[data-skin] :is(.mr1, .mr2-float).kit.win-maproom .btn:not(.btn--primary, .btn--outline, .btn--ghost, .btn--danger, .btn--icon):disabled {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: #a39b90;
+  text-shadow: 0 1px 0 #000, 0 0 2px rgb(0 0 0 / 80%);
+  filter: grayscale(1) brightness(0.8);
+  opacity: 1;
+}
+
+/* Clear all's wrapper (whyBubble.ts) keeps the button's own size in the
+   filter's foot: it never shrinks under the count beside it. */
+.mr2-filter__clear-wrap {
+  flex: none;
+}

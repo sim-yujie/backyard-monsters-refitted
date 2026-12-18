@@ -2,7 +2,7 @@ import type { Context } from "koa";
 import type { User } from "../../database/models/user.model.js";
 import { infernoConfig } from "../../config/InfernoConfig.js";
 import { BaseMode, BaseType } from "../../enums/Base.js";
-import { infernoClosedErr, infernoOffErr } from "../../errors/errors.js";
+import { infernoClosedErr, infernoNextOffErr, infernoOffErr } from "../../errors/errors.js";
 import { logger } from "../../utils/logger.js";
 
 /** Every load mode of the Flash Inferno family (`enums/Base.ts`). */
@@ -52,4 +52,13 @@ export const refuseOldInferno = (ctx: Context, user: User, what: string): never 
  */
 export const requireInfernoEnabled = (enabled: boolean = infernoConfig.enabled): void => {
   if (!enabled) throw infernoOffErr();
+};
+
+/**
+ * Refuses a route of the Inferno's next part (Moloch's Pit, beta 12) while
+ * `INFERNO_NEXT` is off: `403 infernoNextOff` (owner, 18 Dec 2026, desk
+ * inferno-hide1).
+ */
+export const requireInfernoNext = (on: boolean = infernoConfig.next): void => {
+  if (!on) throw infernoNextOffErr();
 };

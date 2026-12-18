@@ -860,3 +860,9 @@
     animation: none;
   }
 }
+
+/* A row that says why its greyed buttons are greyed (whyBubble.ts whyArea). */
+.why-area > :disabled,
+.why-area > * > :disabled {
+  pointer-events: none;
+}

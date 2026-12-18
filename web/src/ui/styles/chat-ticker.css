@@ -1381,16 +1381,6 @@ html[data-hud="new"][data-skin]:not(#_) section.chat-box.chat-box--ticker.chat-b
     top: 50%;
     transform: translateY(-50%);
   }
-
-  :root section.chat-box.chat-box--ticker.chat-box--open .chat-box__player.chat-box__player--ban {
-    padding-right: 116px;
-  }
-
-  :root[data-skin] section.chat-box.chat-box--ticker .chat-box__player .btn.chat-box__ban {
-    top: 50%;
-    right: 46px;
-    transform: translateY(-50%);
-  }
 }
 
 /* A short screen (a laptop at 125%, an iPad on its side with Safari's bars,
@@ -1489,6 +1479,11 @@ html[data-hud="new"][data-skin]:not(#_) section.chat-box.chat-box--ticker.chat-b
 @media (max-width: 620px) {
   :root section.chat-box.chat-box--ticker .chat-box__actions > .btn {
     flex: 1 1 0;
+  }
+
+  /* A moderator's Ban, after Report, keeps its own small size. */
+  :root section.chat-box.chat-box--ticker .chat-box__actions > .btn.chat-box__ban {
+    flex: none;
   }
 
   :root section.chat-box.chat-box--ticker .chat-box__shield {

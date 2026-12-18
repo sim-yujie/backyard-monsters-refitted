@@ -4,6 +4,7 @@ import { modalLayer } from "@/ui/events/WhatsNewDialog";
 import { onlineDot } from "@/ui/onlineDot";
 import { openProfile } from "@/ui/profile/ProfileDialog";
 import { spokenText } from "@/ui/resourceIcon";
+import { whyArea } from "@/ui/yard/whyBubble";
 
 /**
  * The pieces every Friends tab builds its rows from (issue #370): a row
@@ -108,7 +109,8 @@ export const playerRow = (
   if (options.note) meta.append(make("span", `friends-row__note ${options.noteClass ?? ""}`.trim(), options.note));
   if (meta.childElementCount > 0) words.append(meta);
 
-  const actions = make("div", "friends-row__actions");
+  // A greyed button (a gift sent today, Accept while busy...) says why on a tap (whyBubble.ts).
+  const actions = whyArea(make("div", "friends-row__actions"));
   actions.append(...(options.actions ?? []));
   row.append(faceBox, words, actions);
   return row;

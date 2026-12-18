@@ -66,7 +66,9 @@ export class FriendsScreen {
 
     // Not Panel's own close, which removes the element for good: the screen
     // opens and closes many times over one scene.
-    const panel = new Panel({ title: "Friends", className: "friends-screen", closable: false });
+    // `kit win-friends`: the junkyard kit (kit.css, friends.css; owner 18 Dec
+    // 2026), and the window's own root class for a background variant.
+    const panel = new Panel({ title: "Friends", className: "friends-screen kit win-friends", closable: false });
     this.element = panel.element;
     this.centre = centreWindow(this.element, () => this.close());
     this.element.hidden = true;

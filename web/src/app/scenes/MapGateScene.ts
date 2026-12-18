@@ -1,9 +1,10 @@
 import { loadOwnYard } from "@/api/base";
 import { ApiError, NetworkError } from "@/api/http";
 import { MapRoomChoice, mapRoomOf, primeOwnYard } from "@/game/maproom/mapRoute";
-import { Panel } from "@/ui/Panel";
 import type { Scene, SceneContext } from "../SceneManager";
 import { SceneName } from "../sceneName";
+import { bootButton, bootWindow, type BootWindow } from "./bootWindow";
+import { dockArtUrl } from "@/ui/yard/dockArt";
 
 /**
  * The door to "the map" when nothing on screen knows yet which one that is
@@ -18,6 +19,8 @@ import { SceneName } from "../sceneName";
  * dead end for a player with no home cell in it.
  */
 
+const OPENING_MAP = "Opening the map…";
+
 /** The scene each map choice opens. */
 export const sceneForMap = (choice: MapRoomChoice): string =>
   choice === MapRoomChoice.MAP_ROOM_2
@@ -27,31 +30,27 @@ export const sceneForMap = (choice: MapRoomChoice): string =>
       : SceneName.YARD;
 
 export class MapGateScene implements Scene {
-  private panel: Panel | null = null;
+  private window: BootWindow | null = null;
   private context: SceneContext | null = null;
 
   async enter(context: SceneContext): Promise<void> {
     this.context = context;
-    const wrapper = document.createElement("div");
-    wrapper.className = "scene-centre";
-    const status = document.createElement("div");
-    status.className = "boot-status";
-    status.textContent = "Opening the map…";
-    this.panel = new Panel({ title: "Backyard Monsters", closable: false });
-    this.panel.setContent(status);
-    wrapper.append(this.panel.element);
-    context.overlay.content.append(wrapper);
+    // The map's door (batch 9): the painted map over a running bar.
+    this.window = bootWindow({ title: "Map", words: OPENING_MAP, family: "win-mapgate",
+      picture: dockArtUrl("modern", "map"),
+    });
+    context.overlay.content.append(this.window.wrapper);
 
-    await this.open(status);
+    await this.open(this.window);
   }
 
   exit(): void {
-    this.panel?.close();
-    this.panel = null;
+    this.window?.panel.close();
+    this.window = null;
     this.context = null;
   }
 
-  private async open(status: HTMLElement): Promise<void> {
+  private async open(window: BootWindow): Promise<void> {
     const context = this.context;
     if (!context) return;
     try {
@@ -65,28 +64,14 @@ export class MapGateScene implements Scene {
         context.goTo(SceneName.LOGIN);
         return;
       }
-      status.replaceChildren(
-        caught instanceof NetworkError
-          ? "Could not reach the server to open the map."
-          : "Could not load your yard to open the map.",
+      window.failed(
+        caught instanceof NetworkError ? "Could not reach the server." : "Could not load your yard.",
+        bootButton("Try again", () => {
+          window.working(OPENING_MAP);
+          void this.open(window);
+        }),
+        bootButton("Go to your yard", () => context.goTo(SceneName.YARD), false),
       );
-      const retry = document.createElement("button");
-      retry.type = "button";
-      retry.className = "btn btn--primary";
-      retry.textContent = "Try again";
-      retry.addEventListener("click", () => {
-        status.textContent = "Opening the map…";
-        void this.open(status);
-      });
-      const yard = document.createElement("button");
-      yard.type = "button";
-      yard.className = "btn";
-      yard.textContent = "Go to your yard";
-      yard.addEventListener("click", () => context.goTo(SceneName.YARD));
-      const row = document.createElement("div");
-      row.className = "map-gate__actions";
-      row.append(retry, yard);
-      status.append(row);
     }
   }
 }

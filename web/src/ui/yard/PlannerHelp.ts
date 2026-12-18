@@ -260,7 +260,7 @@ export interface PlannerHelpOptions {
 export const plannerHelpPanel = (options: PlannerHelpOptions): Panel => {
   const panel = new Panel({
     title: "Using the layout planner",
-    className: "map-panel planner-help",
+    className: "map-panel kit win-planner planner-help",
     onClose: options.onClose,
   });
 

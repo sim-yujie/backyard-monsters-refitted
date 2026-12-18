@@ -13,6 +13,7 @@ import { playerPicture, showPlayerPicture } from "@/game/playerPicture";
 import { playerStatus, type PlayerRow } from "@/game/inferno/playerMap";
 import { Popup } from "@/ui/Popup";
 import "@/ui/styles/inferno.css";
+import "@/ui/styles/kit-modes.css";
 
 /**
  * The Inferno map (WP 2.9, `docs/design/inferno.md` §2.7, §3.2): what the Map
@@ -155,7 +156,7 @@ export class InfernoMapScreen {
     this.tab = actions.players ? lastTab : "tribes";
     this.popup = new Popup({
       title: INFERNO_MAP_TITLE,
-      className: "inferno-popup inferno-map",
+      className: "inferno-popup kit win-inferno inferno-map",
       onClose: () => {
         clearInterval(this.timer);
         actions.onClose?.();
@@ -222,7 +223,7 @@ export class InfernoMapScreen {
     const body = element("div", "inferno-map__body");
     body.append(this.mapPane, this.listPane, this.status, this.playersPane);
 
-    const footer = element("div", "inferno-popup__actions");
+    const footer = element("div", "inferno-popup__actions kit-foot");
     footer.append(button(RETURN_HOME, "btn", () => this.popup.close()));
     this.popup.setContent(bar, body, footer);
     this.popup.mount(host);
@@ -444,7 +445,12 @@ export class InfernoMapScreen {
         const item = element("div", `inferno-row${wrecked ? " inferno-row--wrecked" : ""}`);
         item.dataset["baseid"] = row.baseid;
         const words = element("div", "inferno-row__words");
-        words.append(element("span", "inferno-row__name", row.listName));
+        // The tribe's name, its level an orange tin tag (owner, 18 Dec 2026: numbers over words); Flash's line on hover.
+        const name = element("span", "inferno-row__name", row.name);
+        name.append(" ", element("span", "inferno-row__level kit-badge", `Lv ${row.level}`));
+        name.title = row.listName;
+        name.setAttribute("aria-label", row.listName);
+        words.append(name);
         if (wrecked) {
           const back = element("span", "inferno-row__back", respawnText(row, now));
           back.dataset["respawn"] = row.baseid;

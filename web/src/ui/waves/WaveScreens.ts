@@ -5,12 +5,13 @@ import { requestWaveCard } from "@/game/waves/waveFeed";
 import { classicLook } from "@/game/classicLook";
 import { monsterMovement } from "@/game/combat/rules";
 import { isFlyingMovement } from "@/game/combat/rules/targeting";
-import { startWaveWords, totemName, WAVE_LOST_CHIP, WAVE_LOST_LINE, WAVE_SURRENDERED_LINE, waveArmy, waveTip } from "@/game/waves/waveText";
+import { startWaveWords, totemName, WAVE_LOST_CHIP, WAVE_SURRENDERED_LINE, waveArmy, waveTip } from "@/game/waves/waveText";
 import { coinAmount, coinWords } from "@/ui/events/coinUi";
 import { el } from "@/ui/dom";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
 import "@/ui/styles/waves.css";
+import "@/ui/styles/kit-modes.css";
 import { totemImage } from "./waveArt";
 import { artUrl } from "@/artUrl";
 
@@ -91,8 +92,11 @@ const laterButton = (words: string, className: string): HTMLButtonElement => {
   return button;
 };
 
-/** The phone's pop-ups sit low, as sheets in thumb reach (`waves.css`). */
-const SHEET = "wave-sheet";
+/**
+ * The phone's pop-ups sit low, as sheets in thumb reach (`waves.css`), in the
+ * junkyard kit (window roll-out batch 5): the waves family.
+ */
+const SHEET = "wave-sheet kit win-waves";
 
 /**
  * The yard a won wave just opened (Brukkarg War: every 5th wave), or null.
@@ -106,6 +110,41 @@ export const openedYard = (wave: Pick<WaveResult, "event" | "wave" | "beaten">):
 };
 
 export const YARD_OPEN_BUTTON = "View yards";
+
+/** A fact as its painted icon and a short figure ("[wrench] 3 repairing"), the sentence on hover and for a screen reader. */
+const factLine = (icon: GameIconName, figure: string, sentence: string): HTMLElement => {
+  const line = el("p", "wave-result__fact kit-figure");
+  line.append(gameIcon(icon, { size: 24, decorative: true }), el("span", "", figure));
+  line.title = sentence;
+  line.setAttribute("aria-label", sentence);
+  return line;
+};
+
+/** What a wave needs left standing: more than this share of the yard. */
+const WAVE_HOLD = 0.1;
+
+/**
+ * The yard left after a lost wave: the kit's bar, "[heart] 6%" on it, red,
+ * with a notch at the 10% a wave needs (as the attack's damage bar marks its
+ * win), so no "(need more than 10%)" sentence.
+ */
+const yardLeftBar = (health: number): HTMLElement => {
+  const value = Math.max(0, Math.min(1, health));
+  const percent = Math.round(value * 100);
+  const bar = el("div", `wave-result__left kit-bar${value > WAVE_HOLD ? " kit-bar--warn" : " kit-bar--bad"}`);
+  const sentence = `Yard left: ${percent}% (need more than ${WAVE_HOLD * 100}%)`;
+  bar.setAttribute("role", "img");
+  bar.setAttribute("aria-label", sentence);
+  bar.title = sentence;
+  const fill = el("span", "kit-bar__fill");
+  fill.style.width = `${percent}%`;
+  const notch = el("span", "wave-result__notch");
+  notch.style.left = `${WAVE_HOLD * 100}%`;
+  const text = el("span", "kit-bar__text");
+  text.append(gameIcon("health", { size: 24, decorative: true }), `${percent}%`);
+  bar.append(fill, notch, text);
+  return bar;
+};
 
 /** The wave's own result (`RaidResult.wave`); `onClose` runs whichever way it is closed. */
 export const waveResultPopup = (result: RaidResult, actions: WaveResultActions, onClose: () => void): Popup => {
@@ -121,7 +160,7 @@ export const waveResultPopup = (result: RaidResult, actions: WaveResultActions, 
   });
   const parts: HTMLElement[] = [];
   if (yard !== null) {
-    const gate = el("p", "wave-result__gate");
+    const gate = el("p", "wave-result__gate kit-pill");
     gate.append(gameIcon("townhall", { size: 32, decorative: true, className: "wave-result__gate-icon" }), el("span", "wave-result__gate-words", `${name} beaten`));
     if (wave.glimmers > 0) {
       const coins = coinAmount(wave.glimmers, { change: "gain", size: 24 });
@@ -140,24 +179,20 @@ export const waveResultPopup = (result: RaidResult, actions: WaveResultActions, 
       parts.push(reward);
     }
     parts.push(waveTrack(wave.next === null ? wave.waves : wave.next - 1, wave.waves, wave.totemType ?? wave.totem?.type ?? null, wave.firstBonusWave, wave.event));
-    if (result.damaged.length > 0) parts.push(el("p", "wave-result__note", "Damaged buildings are repairing."));
+    if (result.damaged.length > 0) parts.push(factLine("tools", `${result.damaged.length} repairing`, "Damaged buildings are repairing."));
   } else {
     // The wrench and what is true now: repairs started, nothing taken.
-    const chip = el("p", "wave-result__repair");
+    const chip = el("p", "wave-result__repair kit-pill");
     chip.append(gameIcon("tools", { size: 32, decorative: true, className: "wave-result__repair-icon" }), el("span", "", WAVE_LOST_CHIP));
     parts.push(chip);
-    parts.push(el("p", "wave-result__note", wave.surrendered ? WAVE_SURRENDERED_LINE : WAVE_LOST_LINE));
+    // The title says lost; only a surrender is news (owner, 18 Dec 2026: "too wordy").
+    if (wave.surrendered) parts.push(el("p", "wave-result__note kit-line", WAVE_SURRENDERED_LINE));
     if (!wave.surrendered) {
-      const left = el("p", "wave-result__stat");
-      left.append(
-        gameIcon("health", { size: 24, decorative: true, className: "wave-result__stat-icon" }),
-        el("span", "", `Yard left: ${Math.round(result.health * 100)}%`),
-        el("span", "wave-result__stat-need", "(need more than 10%)"),
-      );
-      parts.push(left);
+      // The yard left as the kit's bar with its number on it, the 10% a wave needs as a notch.
+      parts.push(yardLeftBar(result.health));
       const tip = waveTip(waveArmy(wave.run, wave.wave), (monster) => isFlyingMovement(monsterMovement(monster)));
       if (tip) {
-        const tipLine = el("p", "wave-result__tip");
+        const tipLine = el("p", "wave-result__tip kit-plate");
         tipLine.append(el("span", "wave-result__tip-sign", "Tip"), el("span", "", tip));
         parts.push(tipLine);
       }
@@ -165,10 +200,14 @@ export const waveResultPopup = (result: RaidResult, actions: WaveResultActions, 
   }
   if (result.housedLost > 0) {
     parts.push(
-      el("p", "wave-result__note", `${result.housedLost} housed ${result.housedLost === 1 ? "monster was" : "monsters were"} lost with a fallen Housing.`),
+      factLine(
+        "lost",
+        `−${result.housedLost} housed`,
+        `${result.housedLost} housed ${result.housedLost === 1 ? "monster was" : "monsters were"} lost with a fallen Housing.`,
+      ),
     );
   }
-  const actionsRow = el("div", "wave-result__actions");
+  const actionsRow = el("div", "wave-result__actions kit-foot");
   const later = laterButton("Later", "wave-result__later");
   later.addEventListener("click", () => popup.close());
   actionsRow.append(later);
@@ -210,12 +249,12 @@ export const totemPopup = (
   const popup = new Popup({ title: totem.level === 1 ? "Totem won!" : "Totem upgraded!", className: `wave-totem ${SHEET}`, onClose });
   const stage = el("div", "wave-totem__stage");
   stage.append(totemImage(totem.type, totem.level, "wave-totem__art"));
-  const where = el("p", "wave-totem__where");
+  const where = el("p", "wave-totem__where kit-pill");
   where.append(
     gameIcon(totem.placed ? "townhall" : "gift", { size: 24, decorative: true, className: "wave-totem__where-icon" }),
     el("span", "", totem.placed ? "Upgraded on your yard" : "In storage"),
   );
-  const row = el("div", "wave-result__actions");
+  const row = el("div", "wave-result__actions kit-foot");
   if (!totem.placed && onPlace) {
     const later = laterButton("Later", "wave-totem__later");
     later.addEventListener("click", () => popup.close());
@@ -263,9 +302,9 @@ export const confirmSurrender = (host: HTMLElement, wave: string): Promise<boole
       resolve(true);
       popup.close();
     });
-    const row = el("div", "wave-result__actions");
+    const row = el("div", "wave-result__actions kit-foot");
     row.append(keep, give);
-    popup.setContent(el("p", "wave-result__lead", `${wave} counts as lost. Damage so far stays; repairs start.`), row);
+    popup.setContent(el("p", "wave-result__lead kit-line", `${wave} counts as lost. Damage so far stays; repairs start.`), row);
     popup.mount(host);
   });
 
@@ -326,13 +365,13 @@ export const waveIntroPopup = (status: WaveStatus, onStart: () => void, onClose:
     ...(bonus > 0 ? [["gift", `${bonus} bonus wave${bonus > 1 ? "s" : ""}`] as const] : []),
   ];
   for (const [icon, words] of FACTS) {
-    const fact = el("li", "wave-intro__fact");
+    const fact = el("li", "wave-intro__fact kit-pill");
     fact.append(gameIcon(icon, { size: 16, decorative: true, className: "wave-intro__fact-icon" }), el("span", "", words));
     facts.append(fact);
   }
   parts.push(facts);
   if (status.totemType !== null) parts.push(waveTrack(status.beaten, status.waves, status.totemType, status.firstBonusWave));
-  const row = el("div", "wave-result__actions");
+  const row = el("div", "wave-result__actions kit-foot");
   const later = laterButton("Later", "wave-result__later");
   later.addEventListener("click", () => popup.close());
   row.append(later);

@@ -1,4 +1,5 @@
 import type { PlanShortfall, PlanSummary } from "@/api/autoAttack";
+import { whyArea } from "@/ui/yard/whyBubble";
 import { CellType, isFogCell, isPlayerCell, isWaterCell, type MapCell, type TakeoverQuoteResponse } from "@/api/types";
 import { BOMBS, championByType, monsterName } from "@/game/combat/rules";
 import type { OffsetCell } from "@/game/HexGrid";
@@ -189,7 +190,9 @@ export class BaseWindow {
 
     this.popup = new Popup({
       title: "Tribe camp",
-      className: "yard-card base-window",
+      // `kit win-maproom`: the junkyard kit (kit.css, yard-card.css; owner
+      // 18 Dec 2026), and the map's root class for a background variant.
+      className: "yard-card base-window kit win-maproom",
       onClose: () => {
         this.sideways?.removeEventListener("change", this.onSidewaysChange);
         this.observer?.disconnect();
@@ -246,9 +249,9 @@ export class BaseWindow {
     this.mainRow = make("div", "yard-card__row yard-card__row--main base-window__row");
     this.secondRow = make("div", "yard-card__row yard-card__row--second base-window__row");
     const foot = make("footer", "yard-card__foot base-window__foot");
-    this.footNote = make("p", "base-window__foot-note");
+    this.footNote = make("p", "base-window__foot-note u-visually-hidden");
     this.footNote.setAttribute("role", "status");
-    foot.append(this.mainRow, this.secondRow);
+    foot.append(whyArea(this.mainRow), this.secondRow);
     // A phone on its side: Repeats left and the reasons share one line over the plates.
     this.noteRow = make("div", "base-window__note-row");
     this.popup.element.append(this.footNote, this.noteRow, foot);
@@ -557,9 +560,9 @@ export class BaseWindow {
     }
     const plan = answer.plan;
     if (!plan) {
-      const hint = this.repeat?.detail.querySelector(".auto-attack-action__line")?.textContent ?? "";
+      // One short hint (rule 9; UX review, batch 2): how a plan is made, in six words.
       const box = make("div", "yard-card__empty base-window__empty");
-      box.append(make("strong", "base-window__empty-title", "No Repeat plan yet"), make("span", "", hint));
+      box.append(make("strong", "base-window__empty-title", "No Repeat plan yet"), make("span", "", "Win at full health to save one."));
       this.sideBody.append(box);
       return;
     }
@@ -739,10 +742,17 @@ export class BaseWindow {
    * columns it scrolled out of sight on a phone on its side, and Attack's at
    * 100% sat far from its plate). One reason alone; several by plate.
    */
-  private arrangeFootNote(plates: readonly (readonly [string, string | null])[]): void {
+  private arrangeFootNote(plates: readonly (readonly [string, string | null, HTMLElement | null])[]): void {
     const reasons: [string, string][] = [];
-    for (const [name, reason] of plates) {
+    for (const [name, reason, button] of plates) {
       const why = (reason ?? "").trim();
+      // The greyed plate says it on a tap (whyBubble.ts whyArea; rule 7,
+      // notes/decisions/window-layout.md); the note over the plates is for a
+      // screen reader only.
+      if (button) {
+        if (why) button.dataset["why"] = why;
+        else delete button.dataset["why"];
+      }
       if (why && !reasons.some(([, said]) => said === why)) reasons.push([name, why]);
     }
     this.footNote.replaceChildren(
@@ -821,9 +831,9 @@ export class BaseWindow {
     // A player's shield or truce is already said in the status column, big: Attack's reason is not repeated.
     const statusSaid = kind === "player" && this.statusChips.some((chip) => !chip.hidden && !chip.classList.contains("takeover-action__chip"));
     this.arrangeFootNote([
-      ["Take over", this.takeoverReason()],
-      ["Attack", statusSaid ? null : this.attackReason()],
-      ["Repeat attack", repeat && !repeat.hidden && repeat.disabled && this.repeat?.view.status === "answered" && !this.capSaidOverPlates() ? repeat.title : null],
+      ["Take over", this.takeoverReason(), takeover],
+      ["Attack", statusSaid ? null : this.attackReason(), parts.attackButton],
+      ["Repeat attack", repeat && !repeat.hidden && repeat.disabled && this.repeat?.view.status === "answered" && !this.capSaidOverPlates() ? repeat.title : null, repeat],
     ]);
 
     if (kind === "player") {

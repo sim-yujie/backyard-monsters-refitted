@@ -44,6 +44,7 @@ import { monsterPicture } from "@/ui/monsters/LockerTab";
 import { resourceAmount } from "@/ui/resourceIcon";
 import "@/ui/styles/champion.css";
 import { modesBlock, modesShape, savedStance, showsModes } from "./championModes";
+import { HealthBar } from "./healthBar";
 import { ShinyButton } from "./ShinyButton";
 import { refusalText } from "@/ui/dom";
 
@@ -91,9 +92,10 @@ export interface ChampionPanelOptions {
 
 /** The nodes {@link ChampionPanel.tick} rewrites in place. */
 interface LiveRefs {
+  /** "Healing · full in 3h" over the bar while it heals; hidden when whole. */
   readonly health: HTMLElement;
-  readonly healthFill: HTMLElement;
-  readonly healthBar: HTMLElement;
+  /** ONE bar with the numbers on it (window layout rule 3, as a building card's). */
+  readonly healthBar: HealthBar;
   readonly hunger: HTMLElement;
 }
 
@@ -406,18 +408,13 @@ export class ChampionPanel {
     const now = this.store.now();
     const health = document.createElement("p");
     health.className = "champion__line champion__line--health";
-    const healthBar = document.createElement("div");
-    healthBar.className = "monsters-bar champion__bar champion__bar--health";
-    healthBar.setAttribute("role", "meter");
-    healthBar.setAttribute("aria-label", healthLabel(view));
-    healthBar.setAttribute("aria-valuemin", "0");
-    const healthFill = document.createElement("div");
-    healthFill.className = "monsters-bar__fill";
-    healthBar.append(healthFill);
+    // The building cards' health bar (window roll-out batch 7, owner 18 Dec 2026): the numbers on it.
+    const healthBar = new HealthBar({ now: view.health, max: view.maxHealth, tone: "whole" }, healthLabel(view));
+    healthBar.element.classList.add("champion__health-bar");
     const hunger = document.createElement("p");
     hunger.className = "champion__hunger";
     hunger.setAttribute("aria-live", "polite");
-    this.live = { health, healthFill, healthBar, hunger };
+    this.live = { health, healthBar, hunger };
     this.drawHealth(view, now);
     this.drawHunger(view, now);
     const fights = this.fightsBlock(view);
@@ -498,7 +495,7 @@ export class ChampionPanel {
     const live = this.live;
     const health = document.createElement("div");
     health.className = "champion__health";
-    if (live) health.append(live.health, live.healthBar);
+    if (live) health.append(live.health, live.healthBar.element);
     health.append(this.heal.element);
     words.append(health);
 
@@ -584,24 +581,13 @@ export class ChampionPanel {
     const live = this.live;
     if (!live) return;
     const full = view.health >= view.maxHealth;
+    // Whole: the bar alone. Healing: the state word and the time above it (window layout rule 3).
+    const healing = !full && view.fullAt !== null;
+    live.health.hidden = !healing;
     live.health.replaceChildren(
-      gameIcon("health", { size: 16, label: healthLabel(view) }),
-      " ",
-      strong(`${formatAmount(Math.floor(view.health))} / ${formatAmount(view.maxHealth)}`),
-      full
-        ? " · full"
-        : view.fullAt !== null
-          ? ` · full in ${formatCountdown(view.fullAt - now)}`
-          : "",
+      ...(healing ? [strong("Healing"), ` · full in ${formatCountdown((view.fullAt ?? now) - now)}`] : []),
     );
-    const fraction = view.maxHealth > 0 ? Math.min(1, view.health / view.maxHealth) : 0;
-    live.healthFill.style.width = `${+(fraction * 100).toFixed(2)}%`;
-    live.healthBar.setAttribute("aria-valuemax", String(view.maxHealth));
-    live.healthBar.setAttribute("aria-valuenow", String(Math.floor(view.health)));
-    live.healthBar.setAttribute(
-      "aria-valuetext",
-      `${formatAmount(Math.floor(view.health))} of ${formatAmount(view.maxHealth)}`,
-    );
+    live.healthBar.update({ now: Math.floor(view.health), max: view.maxHealth, tone: full ? "whole" : healing ? "repairing" : "damaged" });
     this.heal.element.hidden = full;
     this.heal.setPrice(view.healShiny);
     this.heal.setBlocked(full ? "Already at full health." : this.store.credits < view.healShiny ? "Not enough Shiny." : null);

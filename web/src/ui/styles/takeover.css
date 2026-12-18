@@ -410,3 +410,18 @@
     min-height: 38px;
   }
 }
+
+/* ── The junkyard kit (owner, 18 Dec 2026: every window in beta 12) ──
+   The map's take-over / move dialogs and the gift pop-ups wear the kit
+   (kit.css): their Cancel is a quiet steel plate, not loose words. */
+:root[data-skin] .panel.kit.takeover-dialog .btn--ghost:not(.btn--icon) {
+  min-height: 44px;
+  padding-inline: 16px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / var(--kit-btn2-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}

@@ -57,7 +57,8 @@ describe("safe mode's notice on the yard", () => {
     const shown = popup();
     expect(shown).not.toBeNull();
     const words = shown!.querySelector("p")!.textContent!;
-    expect(words).toBe("Loading failed twice. Quality is now Medium. You can change it in Settings.");
+    expect(words).toBe("Loading failed twice.");
+    expect(shown!.querySelector(".quality-tag")?.textContent).toBe("Quality: Medium");
     expect(words.split(/\s+/).length).toBeLessThanOrEqual(15);
     expect(document.body.textContent).toContain(SAFE_MODE_TEXT.title);
     const buttons = [...shown!.querySelectorAll("button")];
@@ -84,7 +85,7 @@ describe("safe mode's notice on the yard", () => {
     expect(bootSafeMode()).toBe("low");
     safeModePlugin(mountsOf());
     vi.advanceTimersByTime(SAFE_NOTICE_FIRST_MS);
-    expect(popup()!.querySelector("p")!.textContent).toContain("Quality is now Low.");
+    expect(popup()!.querySelector(".quality-tag")!.textContent).toBe("Quality: Low");
   });
 
   it("waits while something else has the screen, and stops looking when the yard closes", () => {

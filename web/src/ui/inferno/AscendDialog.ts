@@ -11,9 +11,12 @@ import {
 import { monsterPortrait, showPortrait } from "@/game/portraits";
 import { monsterName } from "@/game/combat/rules/report";
 import { formatAmount } from "@/ui/format";
+import { gameIcon } from "@/ui/gameIcon";
+import { whyWrap } from "@/ui/yard/whyBubble";
 import { Popup } from "@/ui/Popup";
 import { QuantityStepper } from "@/ui/QuantityStepper";
 import "@/ui/styles/inferno.css";
+import "@/ui/styles/kit-modes.css";
 
 /**
  * "Transfer Monsters" from the cave on the main yard (WP 2.6,
@@ -64,20 +67,22 @@ export class AscendDialog {
     this.options = options;
     this.popup = new Popup({
       title: ASCEND_TEXT.title,
-      className: "inferno-popup ascend-dialog",
+      className: "inferno-popup kit win-inferno ascend-dialog",
       onClose: () => {
         for (const row of this.rows) row.stepper.destroy();
       },
     });
 
+    // Where they go, in Flash's one short line; its two long sentences only for a screen reader
+    // (owner, 18 Dec 2026: "too wordy"; window layout rule 9; astra r1: say which yard receives them).
     const heading = text("h3", "ascend-dialog__action", ASCEND_TEXT.action);
-    const lead = text("p", "ascend-dialog__lead", ASCEND_TEXT.lead);
-    const free = text("p", "ascend-dialog__free", ASCEND_TEXT.free);
+    const lead = text("p", "ascend-dialog__lead u-visually-hidden", `${ASCEND_TEXT.lead} ${ASCEND_TEXT.free}`);
 
     const capacity = document.createElement("div");
     capacity.className = "ascend-dialog__capacity";
+    // Housing as the kit's bar with its figure on it: "[housing] 2,080 / 2,160 (96%)".
     const bar = document.createElement("div");
-    bar.className = "ascend-bar";
+    bar.className = "ascend-bar kit-bar";
     this.fill = text("span", "ascend-bar__stored", "");
     this.fillQueued = text("span", "ascend-bar__queued", "");
     bar.append(this.fill, this.fillQueued);
@@ -85,8 +90,9 @@ export class AscendDialog {
     this.label.setAttribute("aria-live", "polite");
     const head = document.createElement("div");
     head.className = "ascend-dialog__capacity-head";
-    head.append(text("span", "ascend-dialog__capacity-name", ASCEND_TEXT.capacity), this.label);
-    capacity.append(head, bar);
+    head.append(gameIcon("housing", { size: 24, decorative: true }), text("span", "ascend-dialog__capacity-name u-visually-hidden", ASCEND_TEXT.capacity), this.label);
+    bar.append(head);
+    capacity.append(bar);
 
     this.list = document.createElement("ul");
     this.list.className = "ascend-dialog__list";
@@ -103,10 +109,11 @@ export class AscendDialog {
     this.goButton.textContent = ASCEND_TEXT.go;
     this.goButton.addEventListener("click", () => void this.go());
     const actions = document.createElement("div");
-    actions.className = "inferno-popup__actions";
-    actions.append(this.goButton);
+    actions.className = "inferno-popup__actions kit-foot";
+    // Greyed until monsters are picked; a tap says why (window layout rule 7).
+    actions.append(whyWrap(this.goButton));
 
-    this.popup.setContent(heading, lead, free, capacity, this.note, this.list, this.status, actions);
+    this.popup.setContent(heading, lead, capacity, this.note, this.list, this.status, actions);
     this.render();
     void this.reload();
   }
@@ -194,6 +201,7 @@ export class AscendDialog {
     const compound = this.compound;
     const total = Object.values(this.picked).reduce((sum, count) => sum + count, 0);
     this.goButton.disabled = this.busy || !compound || total === 0;
+    this.goButton.dataset["why"] = !this.busy && compound && compound.length > 0 && total === 0 ? "Pick monsters to send up first." : "";
 
     this.note.hidden = compound !== null && compound.length > 0;
     this.note.textContent = compound === null ? ASCEND_TEXT.loading : ASCEND_TEXT.none;

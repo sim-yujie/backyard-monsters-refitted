@@ -83,10 +83,11 @@ import { artUrl } from "@/artUrl";
  * World chat's player strip (`ui/chat/ChatBox.ts`, owner 8 Nov: icons rather than
  * words): `addfriend` is the two monster heads (`friends`) with a green plus disc on
  * their corner (9 Nov, `tools/game-icons/friends_icons.py`, so Add no longer looks
- * like the friend count). `mute` and `report` are STAND-INS until they are painted:
- * `mute` the blue Protection shield (wants a speaker with a cross) and `report` the
- * white flag of Retreat (wants a red warning flag). Replace their `*.webp` files to
- * change them.
+ * like the friend count). `mute` is the painted chat bubble (`chat`) under a red
+ * "no" ring and bar (owner 18 Dec 2026: the blue Protection shield that stood in was
+ * "a no go"; the ring was their pick of three), made by `tools/game-icons/mute_icon.py`. `report` is still a STAND-IN
+ * until it is painted: the white flag of Retreat (wants a red warning flag).
+ * Replace its `*.webp` files to change it.
  *
  * Event coins (beta 7, `game/eventCoins.ts`, `art-samples/event-coin`,
  * repainted by Codex 8 Nov to look nothing like Shiny's gold coins): the

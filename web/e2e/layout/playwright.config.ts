@@ -31,7 +31,7 @@ import { gpuChromiumArgs, gpuEnv, gpuPossible, type GpuCard } from "../support/g
  *   at the screen's rate (frameCap.ts: 5 frames a second by default), LAYOUT_ANTIALIAS=1
  *   keeps its smoothed edges, LAYOUT_GPU=1 draws on the PC's graphics cards
  *   (WSL only, see ../support/gpuLaunch.ts; BYMR_GPU=5070 or 3070 picks one,
- *   else every third worker uses the 3070). Results: e2e/layout/report/index.html
+ *   else every fifth worker uses the 5070 Ti, the rest the 3070). Results: e2e/layout/report/index.html
  *   (npx playwright show-report e2e/layout/report).
  *
  * CI runs the same command in .github/workflows/ci.yml, split over five
@@ -51,14 +51,15 @@ const home = process.env["HOME"] ?? "";
  * LAYOUT_GPU=1 on a developer PC (17 Dec 2026): the browsers draw WebGL on a
  * graphics card through Mesa's d3d12 driver instead of on the processor (no
  * card on CI, so CI never sets it). The config is read again in each worker,
- * so each worker picks its own card: workers 0, 1 the 5070 Ti, 2 the 3070,
- * and so on (the 5070 Ti has twice the memory). BYMR_GPU names one card.
+ * so each worker picks its own card: workers 0 to 3 the 3070, 4 the 5070 Ti,
+ * and so on (owner, 18 Dec: the 3070 first, the monitors are on the 5070 Ti;
+ * the same four-to-one share as ../support/gpuLaunch.ts). BYMR_GPU names one card.
  */
 const gpuCard = ((): GpuCard | null => {
   if (ci || process.env["LAYOUT_GPU"] !== "1" || !gpuPossible()) return null;
   const asked = process.env["BYMR_GPU"];
   if (asked === "5070" || asked === "3070") return asked;
-  return Number(process.env["TEST_WORKER_INDEX"] ?? 0) % 3 === 2 ? "3070" : "5070";
+  return Number(process.env["TEST_WORKER_INDEX"] ?? 0) % 5 === 4 ? "5070" : "3070";
 })();
 const browserEnv = { ...process.env, PULSE_SERVER: "unix:/nonexistent/no-sound" };
 const gpuBrowserEnv = gpuCard ? { ...browserEnv, ...gpuEnv(gpuCard, browserEnv) } : browserEnv;
@@ -142,6 +143,8 @@ export default defineConfig({
         QUIET_LOGIN: "1",
         DEV_SANDBOX: "true",
         INFERNO_ENABLED: process.env["INFERNO_ENABLED"] ?? "on",
+        // Beta 12's Inferno part (`INFERNO_NEXT`, off on live until opened): on, so its windows are checked too.
+        INFERNO_NEXT: process.env["INFERNO_NEXT"] ?? "on",
         USE_VERSION_MANAGEMENT: "disabled",
         // Background sweeps a short test run does not need.
         ATTACK_FINALISER_SWEEP: "off",

@@ -1,5 +1,7 @@
 import { putOffCountryPrompt, setCountry, type CountrySettings } from "@/api/country";
 import { CountryPicker } from "@/ui/CountryPicker";
+import { gameIcon } from "@/ui/gameIcon";
+import { infoKey } from "@/ui/infoKey";
 import { Popup } from "@/ui/Popup";
 import "@/ui/styles/country.css";
 
@@ -16,7 +18,9 @@ import "@/ui/styles/country.css";
 export const PROMPT_TEXT = {
   // Short, so it fits the popup's title plate (the longer question was cut off).
   title: "Your country",
-  line: "\u{1F4AC} Where do you play from? Every country has its own chat room. You can change this any time in Settings.",
+  // The chat bubble is painted beside it; the rest waits behind the "?" (batch 9).
+  line: "Where do you play from?",
+  more: "Every country has its own chat room. You can change this any time in Settings.",
   notNow: "Not now",
   failed: "Could not save that. Try again.",
 } as const;
@@ -52,7 +56,7 @@ export const openCountryPrompt = (options: CountryPromptOptions): Popup | null =
   let picked = false;
   const popup = new Popup({
     title: PROMPT_TEXT.title,
-    className: "country-prompt-popup",
+    className: "country-prompt-popup kit win-country",
     closeOnBackdrop: true,
     onClose: () => {
       // Closed without a pick: put off for good. A failed save is let go; the
@@ -67,6 +71,13 @@ export const openCountryPrompt = (options: CountryPromptOptions): Popup | null =
   line.className = "country-prompt__line field__hint";
   line.setAttribute("aria-live", "polite");
   line.textContent = PROMPT_TEXT.line;
+  const head = document.createElement("div");
+  head.className = "country-prompt__head";
+  head.append(
+    gameIcon("chat", { size: 32, decorative: true, className: "country-prompt__icon" }),
+    line,
+    infoKey(() => PROMPT_TEXT.more, "country chat rooms"),
+  );
 
   const picker = new CountryPicker({
     selected: null,
@@ -99,7 +110,7 @@ export const openCountryPrompt = (options: CountryPromptOptions): Popup | null =
   notNow.addEventListener("click", () => popup.close());
   actions.append(notNow);
 
-  body.append(line, picker.element, actions);
+  body.append(head, picker.element, actions);
   popup.setContent(body).mount(options.container);
   return popup;
 };

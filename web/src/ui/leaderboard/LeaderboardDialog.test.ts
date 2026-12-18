@@ -61,14 +61,14 @@ describe("openLeaderboard", () => {
     setClassicLook(classic);
     await open(boardOf(1, null));
     const intro = container.querySelector(".leaderboard__intro")!;
-    expect(intro.textContent!.replace(/\s+/g, " ")).toBe("Ranked by empire points: your yard plus your outposts.");
-    const flag = intro.querySelector("img")!;
+    expect(intro.textContent!.replace(/\s+/g, " ")).toBe(" = your yard + outposts");
+    expect(intro.getAttribute("aria-label")).toBe("Empire points: your yard plus your outposts");
+    const [crown, flag] = [...intro.querySelectorAll("img")];
+    expect(crown!.dataset["icon"]).toBe("empire");
     // One interface (owner, 17 Dec 2026): the Modern flag in both looks.
-    expect(flag.dataset["icon"]).toBe("outpost");
-    expect(flag.width).toBe(16);
-    expect(flag.height).toBe(16);
-    expect(flag.getAttribute("aria-hidden")).toBe("true");
-    expect(flag.nextSibling!.textContent).toBe(" outposts.");
+    expect(flag!.dataset["icon"]).toBe("outpost");
+    expect(flag!.getAttribute("aria-hidden")).toBe("true");
+    expect(flag!.nextSibling!.textContent).toBe(" outposts");
   });
 
   it("fades overflowing edges after showing the own row, and stops on close", async () => {
@@ -153,7 +153,7 @@ describe("openLeaderboard", () => {
     const [first, second] = rows();
     expect(first!.querySelector(".leaderboard__points-value")!.textContent).toBe("492,672,756");
     expect(first!.querySelector<HTMLElement>(".leaderboard__points")!.title).toBe("Main yard 479,849,665 + outposts 12,823,091");
-    expect(second!.querySelector<HTMLElement>(".leaderboard__points")!.title).toBe("");
+    expect(second!.querySelector<HTMLElement>(".leaderboard__points")!.title).toMatch(/ empire points$/);
   });
 
   it("shows each player's face, their pick or their default", async () => {

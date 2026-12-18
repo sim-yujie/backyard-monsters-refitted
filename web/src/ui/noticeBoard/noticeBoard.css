@@ -747,7 +747,10 @@ button.nb-quest__front:disabled { cursor: progress; }
   text-shadow: 0 1px 0 var(--skin-button2-stroke), 1px 0 0 var(--skin-button2-stroke), -1px 0 0 var(--skin-button2-stroke), 0 -1px 0 var(--skin-button2-stroke);
 }
 
-:root[data-skin] .nb-quest__answer .btn:hover:not(:disabled) { background: none; filter: brightness(1.08); }
+/* Hovered: the same plate, a little brighter. `.nb` outranks the paper posters' ghost hover
+   (posters.css: title ink on a white wash), which would otherwise paint No red on white. */
+:root[data-skin] .nb .nb-quest__answer .btn:hover:not(:disabled) { background: none; filter: brightness(1.08); }
+:root[data-skin] .nb .nb-quest__answer .btn--ghost:hover:not(:disabled) { color: var(--skin-button2-ink); }
 :root[data-skin] .nb-quest__answer .btn:disabled { background: none; filter: grayscale(1) brightness(0.85); }
 
 @media (prefers-reduced-motion: reduce) {
@@ -852,9 +855,8 @@ button.nb-quest__front:disabled { cursor: progress; }
 .nb-alerts__quiet { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: auto 0; font: 16px var(--font-display); color: var(--nb-ink-soft); }
 .nb-alerts__quiet .nb-icon { width: 48px; height: 48px; }
 
-/* An alert's own words and numbers (ui/yard/JobNotices, ui/attackNotice): on paper, dark ink */
+/* An attack alert's numbers (ui/attackNotice): on paper, dark ink */
 .nb-alert .attack-notice { display: flex; flex-direction: column; gap: 2px; }
-.nb-alert .job-notice button { color: #1d5fae; }
 
 /* The Daily Shiny beside the quests (one column on the desktop board): the seven days in one tighter row */
 @media (min-width: 621px) and (min-height: 501px) {

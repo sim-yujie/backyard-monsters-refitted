@@ -664,6 +664,30 @@ button.chat-line__name {
   text-decoration: underline;
 }
 
+/* Player cards (beta 12): the name is the speaker's card, a thin banner
+   strip with their title, a tap opening their profile; it keeps clear of
+   the close (and Ban). Strong selectors: the Ticker Dock's name rules
+   (chat-ticker.css) must not reach the card. */
+:root section.chat-box .chat-box__player .chat-box__player-name.chat-box__player-card {
+  flex: 1 1 calc(100% - 44px);
+  max-width: calc(100% - 44px);
+  height: 56px;
+  min-height: 0;
+  padding: 0 30px 0 12px;
+  color: #fff;
+  font-family: inherit;
+  font-weight: 400;
+  text-decoration: none;
+  white-space: normal;
+  overflow: hidden;
+  overflow-wrap: normal;
+}
+
+:root section.chat-box .chat-box__player .chat-box__player-name.chat-box__player-card::after {
+  content: "";
+  color: inherit;
+}
+
 .chat-box__actions {
   display: flex;
   flex-wrap: wrap;
@@ -721,21 +745,44 @@ button.chat-line__name {
   display: inline-flex;
 }
 
-/* A moderator's Ban (24 Nov 2026): a small crimson plate on the name's row, left of the close. */
-.chat-box__player--ban .chat-box__player-name {
-  padding-right: 96px;
+/* Mute's ask (owner, 18 Dec 2026): "Mute <name>?" on the strip, then a real
+   Mute button (the strip's picture and word on the main plate) and Cancel,
+   each a finger's size. */
+.chat-box__action.chat-box__confirm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 96px;
+  min-height: 44px;
 }
 
+.chat-box__action.chat-box__confirm--mute {
+  min-width: 116px;
+  padding-inline: var(--space-4);
+}
+
+.chat-box__confirm .game-icon {
+  flex: none;
+}
+
+/* A moderator's Ban (24 Nov 2026): a crimson plate at the end of the strip's
+   row, after Report, as tall as the pictures beside it (18 Dec 2026: on the
+   name's row it covered Add friend and squeezed the pictures into a column). */
 :root[data-skin] .chat-box__player .btn.chat-box__ban {
-  position: absolute;
-  top: 2px;
-  right: 40px;
-  min-height: 32px;
-  min-width: 60px;
-  padding: 0 4px;
+  align-self: stretch;
+  min-width: 56px;
+  min-height: 40px;
+  padding: 0 8px;
   font-size: var(--text-xs);
   --skin-button-cap: 14px;
   --skin-button2-cap: 12px;
+}
+
+@media (pointer: coarse) {
+  :root[data-skin] .chat-box__player .btn.chat-box__ban {
+    min-height: 44px;
+  }
 }
 
 /* The game's plate turned red, as Reports' Ban (reports.css). */
@@ -941,28 +988,3 @@ button.chat-line__name {
   }
 }
 
-.chat-box__player--ban .chat-box__player-name {
-  min-height: 34px;
-}
-
-/* The close sits level with Ban. */
-.chat-box__player--ban .chat-box__player-close {
-  top: 7px;
-}
-
-@media (pointer: coarse) {
-  .chat-box__player--ban .chat-box__player-name {
-    min-height: 44px;
-  }
-
-  .chat-box__player--ban .chat-box__player-close {
-    top: calc(var(--space-2) + 10px);
-  }
-
-  :root[data-skin] .chat-box__player .btn.chat-box__ban {
-    top: var(--space-2);
-    right: 52px;
-    min-height: 44px;
-    min-width: 68px;
-  }
-}

@@ -1,5 +1,6 @@
 import type { Season } from "@/game/season";
 import { Popup } from "@/ui/Popup";
+import { formatAmount } from "@/ui/format";
 import { resourceAmount } from "@/ui/resourceIcon";
 import { artUrl } from "../../artUrl";
 import { GOLDEN_PRESENT_ART } from "@/game/yard/presentArt";
@@ -73,7 +74,8 @@ const DRESS: Readonly<Record<Season, { art: string; title: string; before: strin
  */
 export const showGoldenMushroom = (container: HTMLElement, shiny: number, season: Season = "normal"): Popup => {
   const dress = DRESS[season];
-  const popup = new Popup({ title: dress.title, className: "mushroom-reward" });
+  // `kit win-mushroom`: the junkyard kit (kit.css, kit-popups.css; window roll-out batch 8).
+  const popup = new Popup({ title: dress.title, className: "mushroom-reward kit win-mushroom" });
 
   const art = document.createElement("img");
   art.className = "mushroom-reward__art";
@@ -81,8 +83,16 @@ export const showGoldenMushroom = (container: HTMLElement, shiny: number, season
   art.alt = "";
 
   const line = document.createElement("p");
-  line.className = "mushroom-reward__text";
+  line.className = "mushroom-reward__text u-visually-hidden";
   line.append(dress.before, resourceAmount("shiny", shiny), dress.after);
+
+  // What it was worth, as a picture (owner, 18 Dec 2026: "replace text with
+  // graphic where possible"): "+25" and the Shiny coin on a riveted plate;
+  // the season's sentence above stays for a screen reader.
+  const prize = document.createElement("p");
+  prize.className = "mushroom-reward__prize";
+  prize.setAttribute("aria-hidden", "true");
+  prize.append(resourceAmount("shiny", `+${formatAmount(shiny)}`));
 
   const ok = document.createElement("button");
   ok.type = "button";
@@ -90,6 +100,6 @@ export const showGoldenMushroom = (container: HTMLElement, shiny: number, season
   ok.textContent = "OK";
   ok.addEventListener("click", () => popup.close());
 
-  popup.setContent(art, line, ok);
+  popup.setContent(art, line, prize, ok);
   return popup.mount(container);
 };

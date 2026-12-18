@@ -7,6 +7,7 @@ import { heldResources, isShort, shortfallOf, typeName } from "@/game/yard/plann
 import type { Yard } from "@/game/yard/yardModel";
 import { Panel } from "@/ui/Panel";
 import { costRows } from "./costRows";
+import { whyWrap } from "./whyBubble";
 
 /**
  * The planner's small overlays: the pre-Apply checklist, the Apply dialog, the
@@ -50,7 +51,7 @@ export interface ChecklistPanelOptions {
 export const checklistPanel = (options: ChecklistPanelOptions): Panel => {
   const panel = new Panel({
     title: "Before applying",
-    className: "map-panel planner-checklist",
+    className: "map-panel kit win-planner planner-checklist",
     onClose: options.onClose,
   });
 
@@ -77,20 +78,25 @@ export const checklistPanel = (options: ChecklistPanelOptions): Panel => {
     if (row.items.length > 0) {
       const faults = document.createElement("ul");
       faults.className = "planner-checklist__faults";
-      for (const fault of row.items) {
-        const entry = document.createElement("li");
-        if (stored) {
+      // A stored building cannot be shown, so the same ones are one line with
+      // a count, "Block × 12", not twelve lines (owner, 18 Dec 2026).
+      if (stored) {
+        for (const [label, count] of storedCounts(row.items)) {
+          const entry = document.createElement("li");
           entry.className = "planner-checklist__fault";
-          entry.textContent = fault.label;
-        } else {
-          const link = document.createElement("button");
-          link.type = "button";
-          link.className = "btn btn--ghost planner-checklist__show";
-          link.textContent = fault.label;
-          link.title = "Select this building";
-          link.addEventListener("click", () => options.onShow(fault.id));
-          entry.append(link);
+          entry.textContent = count > 1 ? `${label} × ${count}` : label;
+          faults.append(entry);
         }
+      }
+      for (const fault of stored ? [] : row.items) {
+        const entry = document.createElement("li");
+        const link = document.createElement("button");
+        link.type = "button";
+        link.className = "btn btn--ghost planner-checklist__show";
+        link.textContent = fault.label;
+        link.title = "Select this building";
+        link.addEventListener("click", () => options.onShow(fault.id));
+        entry.append(link);
         faults.append(entry);
       }
       item.append(faults);
@@ -99,7 +105,7 @@ export const checklistPanel = (options: ChecklistPanelOptions): Panel => {
     if (stored && !row.ok && options.onOpenInventory) {
       const open = document.createElement("button");
       open.type = "button";
-      open.className = "btn btn--ghost planner-checklist__show";
+      open.className = "btn btn--ghost planner-checklist__show planner-checklist__show--drawer";
       open.textContent = "Open the drawer";
       open.title = "Show what is stored, so it can be put back";
       open.addEventListener("click", options.onOpenInventory);
@@ -109,17 +115,25 @@ export const checklistPanel = (options: ChecklistPanelOptions): Panel => {
     list.append(item);
   }
 
-  const warnings = options.checklist.rows.filter((row) => row.warning && !row.ok).length;
+  // The marks say it all; one hint only when the player must act (owner,
+  // 18 Dec 2026).
   const verdict = document.createElement("p");
-  verdict.className = "u-muted";
-  verdict.textContent = !options.checklist.ok
-    ? "Apply is blocked until the crossed rows are fixed."
-    : warnings > 0
-      ? `Nothing is blocking Apply. ${warnings} ${warnings === 1 ? "warning" : "warnings"}: Apply will still run.`
-      : "Nothing is blocking Apply.";
+  verdict.className = "planner-checklist__verdict";
+  verdict.textContent = options.checklist.ok ? "" : "Fix the ✕ rows to Apply.";
+  verdict.hidden = options.checklist.ok;
 
   panel.setContent(list, verdict);
   return panel;
+};
+
+/** The stored row's buildings by name, in first-seen order, with how many. */
+const storedCounts = (items: readonly { readonly label: string }[]): Map<string, number> => {
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    const name = item.label.replace(/ (is in the drawer|is removed)$/, "");
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return counts;
 };
 
 /* ── Confirming something big ─────────────────────────────────────────── */
@@ -154,7 +168,7 @@ export interface ConfirmPanelOptions {
 export const confirmPanel = (options: ConfirmPanelOptions): Panel => {
   const panel = new Panel({
     title: options.title,
-    className: "map-panel planner-confirm",
+    className: "map-panel kit win-planner planner-confirm",
     onClose: options.onClose,
   });
 
@@ -219,7 +233,7 @@ export interface ApplyPanelOptions {
 export const applyPanel = (options: ApplyPanelOptions): Panel => {
   const panel = new Panel({
     title: "Apply this plan",
-    className: "map-panel planner-apply",
+    className: "map-panel kit win-planner planner-apply",
     onClose: options.onClose,
   });
 
@@ -373,7 +387,7 @@ export interface DidNotFitPanelOptions {
 export const didNotFitPanel = (options: DidNotFitPanelOptions): Panel => {
   const panel = new Panel({
     title: "Did not fit",
-    className: "map-panel planner-misfits",
+    className: "map-panel kit win-planner planner-misfits",
     onClose: options.onClose,
   });
 
@@ -409,11 +423,11 @@ export const didNotFitPanel = (options: DidNotFitPanelOptions): Panel => {
     list.append(item);
   }
 
+  // One hint, only when there is something to do before Apply.
   const note = document.createElement("p");
-  note.className = "u-muted";
-  note.textContent = options.misses.some((miss) => miss.stored)
-    ? "Place the ones in Stored before Apply. The rest stayed where they stood."
-    : "They stayed where they stood. Move them yourself if you want.";
+  note.className = "planner-misfits__note";
+  note.textContent = options.misses.some((miss) => miss.stored) ? "Place the ones in Stored before Apply." : "";
+  note.hidden = note.textContent === "";
 
   panel.setContent(heading, list, note);
   return panel;
@@ -449,7 +463,7 @@ export interface RearmPanelOptions {
 export const rearmPanel = (options: RearmPanelOptions): Panel => {
   const panel = new Panel({
     title: "Re-arm traps",
-    className: "map-panel planner-rearm",
+    className: "map-panel kit win-planner planner-rearm",
     onClose: options.onClose,
   });
 
@@ -472,21 +486,18 @@ export const rearmPanel = (options: RearmPanelOptions): Panel => {
   heading.textContent =
     options.traps.length === 0
       ? "No fired traps are waiting."
-      : `${options.traps.length} fired ${options.traps.length === 1 ? "trap" : "traps"} to put back: ${[
-          ...counts.entries(),
-        ]
+      : [...counts.entries()]
           .sort((a, b) => a[0] - b[0])
-          .map(([type, count]) => `${count} × ${typeName(type, options.yard.kind)}`)
-          .join(", ")}.`;
+          .map(([type, count]) => `${typeName(type, options.yard.kind)} × ${count}`)
+          .join(", ");
 
   const costList = document.createElement("dl");
   costList.className = "cell-facts planner-rearm__costs";
   costList.replaceChildren(...costRows(cost, held, shortfall));
 
-  const note = document.createElement("p");
-  note.className = "u-muted";
-  note.textContent =
-    "Each one is built fresh at its old spot, with a new id and the full build cost. The five-second countdown finishes on the spot.";
+  // The cost is on the plate; the why is the heading's tooltip, not a
+  // paragraph (owner, 18 Dec 2026: too wordy).
+  heading.title = "Each one is built fresh at its old spot, at the full build cost.";
 
   const problems = document.createElement("ul");
   problems.className = "planner-rearm__blocked";
@@ -537,9 +548,10 @@ export const rearmPanel = (options: RearmPanelOptions): Panel => {
 
   const actions = document.createElement("div");
   actions.className = "planner-rearm__actions";
-  actions.append(confirm, cancel);
+  // A greyed Confirm says why on a tap (whyBubble.ts).
+  actions.append(whyWrap(confirm), cancel);
 
-  panel.setContent(heading, costList, note, problems, actions);
+  panel.setContent(heading, costList, problems, actions);
   return panel;
 };
 

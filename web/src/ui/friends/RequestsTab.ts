@@ -102,9 +102,11 @@ export class RequestsTab implements FriendsTabView {
       cancel.disabled = this.busy.has(request.id);
       return playerRow(request, { ...note(request), actions: [cancel] });
     });
+    // No requests sent: no Sent heading over an empty line (rule 9,
+    // notes/decisions/window-layout.md); the Find tab is one tab away.
     this.body.replaceChildren(
       section(REQUESTS_TEXT.incoming, incoming, REQUESTS_TEXT.noIncoming),
-      section(REQUESTS_TEXT.outgoing, outgoing, REQUESTS_TEXT.noOutgoing),
+      ...(outgoing.length > 0 ? [section(REQUESTS_TEXT.outgoing, outgoing, REQUESTS_TEXT.noOutgoing)] : []),
     );
   }
 

@@ -124,6 +124,18 @@ describe("ShopScreen", () => {
     expect(card("HOD")!.querySelector<HTMLElement>(".shop-card__gate")!.hidden).toBe(true);
   });
 
+  it("says it on a tap on the greyed button, not in a line under it (window layout, rule 7)", () => {
+    const { card, button } = setup({ credits: 40 });
+    const gate = card("BST")!.querySelector<HTMLElement>(".shop-card__gate")!;
+    // The line is for a screen reader only; the button's wrapper shows the bubble.
+    expect(gate.classList.contains("u-visually-hidden")).toBe(true);
+    expect(button("BST").parentElement!.classList.contains("why-wrap")).toBe(true);
+    expect(button("BST").title).toBe("Not enough Shiny.");
+    button("BST").parentElement!.click();
+    expect(document.querySelector(".why-bubble")?.textContent).toBe("Not enough Shiny.");
+    document.querySelector(".why-bubble")?.remove();
+  });
+
   it("buys on the second tap only and says what it cost", async () => {
     const { store, element, button } = setup();
     const buy = vi.spyOn(store, "buy").mockImplementation(
@@ -347,10 +359,10 @@ describe("ShopScreen", () => {
       "3 Shiny to reach stone",
     );
     // Stone: only the level-1 Block, 3 Shiny.
-    expect(card("BLK2")!.querySelector(".shop-card__meta")!.textContent).toBe("1 Block to raise");
+    expect(card("BLK2")!.querySelector(".shop-card__meta")!.textContent).toBe("1 Block");
     expect(button("BLK2").getAttribute("aria-label")).toBe("Buy Stone Blocks, 3 Shiny");
     // Metal: 3 + 6 for the first, 6 for the second; on sale at Town Hall 2 (beta 8).
-    expect(card("BLK3")!.querySelector(".shop-card__meta")!.textContent).toBe("2 Blocks to raise");
+    expect(card("BLK3")!.querySelector(".shop-card__meta")!.textContent).toBe("2 Blocks");
     expect(button("BLK3").disabled).toBe(false);
     expect(button("BLK3").getAttribute("aria-label")).toBe("Buy Metal Blocks, 15 Shiny");
 
@@ -369,18 +381,26 @@ describe("ShopScreen", () => {
     expect(spokenText(element.querySelector(".shop-status")!)).toBe("Stone Blocks: 1 Block raised, Shiny 3 spent.");
   });
 
-  it("hides a wall upgrade's button once every Block has reached it", () => {
+  it("greys a wall upgrade once every Block has reached it, and says why on a tap", () => {
     const { card, button } = setup({
       buildingdata: { "0": { id: 0, t: 14, X: 0, Y: 0, l: 3 }, "1": { id: 1, t: 17, X: 100, Y: 100, l: 3 } },
     });
 
     expect(card("BLK2")!.dataset["state"]).toBe("reached");
-    expect(card("BLK2")!.querySelector(".shop-card__meta")!.textContent).toBe(
-      "Already reached: every Block is stone or better.",
+    // No line: the greyed Buy says it (owner, desk 18 Dec 2026).
+    expect(card("BLK2")!.querySelector<HTMLElement>(".shop-card__meta")!.hidden).toBe(true);
+    expect(button("BLK2").hidden).toBe(false);
+    expect(button("BLK2").disabled).toBe(true);
+    expect(button("BLK2").title).toBe("All stone or better.");
+    expect(button("BLK2").classList.contains("shop-card__buy--done")).toBe(true);
+    expect(button("BLK3").disabled).toBe(true);
+    expect(button("BLK4").disabled).toBe(false);
+    expect(button("BLK4").classList.contains("shop-card__buy--done")).toBe(false);
+    // The Block's picture in place of the sentence, which a screen reader still hears.
+    expect(card("BLK4")!.querySelector<HTMLImageElement>(".shop-card__wall")!.src).toContain("17.4.jpg");
+    expect(card("BLK4")!.querySelector(".shop-card__blurb .u-visually-hidden")!.textContent).toBe(
+      "Every lower Block becomes gold, healed to full.",
     );
-    expect(button("BLK2").hidden).toBe(true);
-    expect(button("BLK3").hidden).toBe(true);
-    expect(button("BLK4").hidden).toBe(false);
   });
 
   it("offers Repair everything now while something is damaged, through repair/instant", async () => {
@@ -554,7 +574,9 @@ describe("ShopScreen: Resources (Flash's Resources tab, issue #393)", () => {
     ]);
     const twigs = section.querySelector<HTMLElement>('[data-pack="r1"]')!;
     expect(twigs.querySelector(".shop-card__name")!.textContent).toBe("Twigs");
-    expect(twigs.querySelector(".shop-card__meta")!.textContent).toBe("0 / 1,000,000");
+    // Short numbers on the storage bar; the hover has them in full.
+    expect(twigs.querySelector(".shop-card__meta")!.textContent).toBe("0 / 1.0M");
+    expect(twigs.querySelector<HTMLElement>(".shop-card__meta")!.title).toBe("Twigs: 0 of 1,000,000");
     const buttons = packs(element, "r1");
     expect(buttons.map((one) => one.querySelector(".shiny-button__label")!.textContent)).toEqual(["+10%", "+50%", "Fill"]);
     expect(buttons.map((one) => one.querySelector(".shiny-button__note")!.textContent)).toEqual(["+100.0K", "+500.0K", "+1.0M"]);

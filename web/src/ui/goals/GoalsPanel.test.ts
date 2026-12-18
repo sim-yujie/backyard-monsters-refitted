@@ -74,13 +74,14 @@ describe("GoalsPanel on the Inferno yard (Flash's Quests window)", () => {
     panel.close();
   });
 
-  it("a monster quest with no room says to make room in your Compound", () => {
+  it("a monster quest with no room greys Claim, and a tap says there is no room in your Compound", () => {
     const { panel } = mounted(true);
     const monsters = { id: "IC2", name: "Zagnoid", count: 10 };
     panel.render(listView([goal("IUC2", "ready", { monsters, room: false })]));
-    expect(panel.element.querySelector(".goals-row__note")!.textContent).toBe(
-      "Make room in your Compound for 10 Zagnoids",
-    );
+    const button = panel.element.querySelector<HTMLButtonElement>(".goals-claim")!;
+    expect(button.disabled).toBe(true);
+    expect(button.dataset["why"]).toBe("No room in your Compound");
+    expect(panel.element.querySelector(".goals-row__note")).toBeNull();
     panel.close();
   });
 });
@@ -97,15 +98,16 @@ describe("GoalsPanel", () => {
     expect(panel.element.querySelectorAll(".goals-row:not(.goals-row--ready)")).toHaveLength(NEXT_COUNT);
     const claimed = panel.element.querySelector<HTMLDetailsElement>(".goals-claimed")!;
     expect(claimed.open).toBe(false);
-    expect(claimed.querySelector("summary")!.textContent).toBe("Claimed (1)");
+    expect(claimed.querySelector("summary")!.textContent).toBe("Claimed 1");
     panel.close();
   });
 
-  it("the Claim button says what will arrive, and (storage full) when the cap cuts it (Q2)", () => {
+  it("the Claim button says what will arrive, and one 'Storage full' hint when the cap cuts it (Q2)", () => {
     const { panel, options } = mounted();
     panel.render(listView([goal("T1", "ready")], { r1: 9000, r2: 0 }));
     const button = panel.element.querySelector<HTMLButtonElement>(".goals-claim")!;
-    expect(spokenText(button)).toBe("Claim Twigs 1,000 gained Pebbles 2,000 gained (storage full)");
+    expect(spokenText(button)).toBe("Claim Twigs 1,000 gained Pebbles 2,000 gained");
+    expect(panel.element.querySelector(".goals-row__hint")!.textContent).toBe("Storage full");
     // A gain: green "+1,000" (owner, 28 Oct), the capped one keeping its own title.
     const values = [...button.querySelectorAll(".goals-claim__amount.res-amount--gain > .res-amount__value")];
     expect(values.map((value) => value.textContent)).toEqual(["+1,000", "+2,000"]);
@@ -128,9 +130,10 @@ describe("GoalsPanel", () => {
     const button = panel.element.querySelector<HTMLButtonElement>(".goals-claim")!;
     expect(button.disabled).toBe(true);
     expect(button.textContent).toContain("+10 Octo-oozes");
-    expect(panel.element.querySelector(".goals-row__note")!.textContent).toBe(
-      "Make room in Housing for 10 Octo-oozes",
-    );
+    // Greyed, no line under it: a tap on it says why (owner, 18 Dec 2026).
+    expect(button.dataset["why"]).toBe("No room in Housing");
+    expect(button.parentElement!.classList.contains("why-wrap")).toBe(true);
+    expect(panel.element.querySelector(".goals-row__note")).toBeNull();
     panel.close();
   });
 
@@ -148,9 +151,9 @@ describe("GoalsPanel", () => {
     const [blocked, free] = [...panel.element.querySelectorAll<HTMLButtonElement>(".goals-claim")];
     expect(blocked!.disabled).toBe(true);
     expect(blocked!.textContent).toContain("+1 Marilyn Monstroe");
-    expect(panel.element.querySelector('[data-goal="SW4"] .goals-row__note')!.textContent).toBe(SIEGE_ROOM_NOTE);
+    expect(blocked!.dataset["why"]).toBe(SIEGE_ROOM_NOTE);
     expect(free!.disabled).toBe(false);
-    expect(panel.element.querySelector('[data-goal="SW5"] .goals-row__note')).toBeNull();
+    expect(free!.dataset["why"]).toBeUndefined();
     const chip = panel.element.querySelector('[data-goal="SW6"] .goals-siege')!;
     expect(chip.textContent).toBe("1 Candy Jars");
     expect(chip.querySelector("img")!.getAttribute("src")).toBe("/assets/siegebuttons/jars.png");
@@ -166,7 +169,9 @@ describe("GoalsPanel", () => {
         refusal: { id: "T1", message: "That goal is not finished yet." },
       }),
     );
-    expect(panel.element.querySelector(".goals-row__progress")!.textContent).toBe("3 / 5");
+    const progress = panel.element.querySelector(".goals-row__progress")!;
+    expect(progress.textContent).toBe("3 / 5");
+    expect(progress.getAttribute("role")).toBe("progressbar");
     expect(panel.element.querySelector<HTMLButtonElement>(".goals-claim")!.disabled).toBe(true);
     expect(panel.element.querySelector("[role=alert]")!.textContent).toBe("That goal is not finished yet.");
 

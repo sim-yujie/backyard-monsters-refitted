@@ -184,6 +184,54 @@ describe("AccountMenu", () => {
     });
   });
 
+  describe("the player's card on the pill and the menu's top row (beta 12)", () => {
+    const carded = (onCard?: () => void) => {
+      menu = new AccountMenu({ name: "yardtester", onSignOut: () => {}, variant: "pill", ...(onCard && { onCard }) });
+      document.body.append(menu.element);
+      return menu;
+    };
+
+    it("shows no banner or title until the card is known", () => {
+      const built = carded();
+      expect(built.element.querySelector(".account-menu__banner")).toBeNull();
+      expect(built.element.querySelector<HTMLElement>(".account-menu__pill-title")!.hidden).toBe(true);
+      expect(built.element.classList.contains("account-menu--carded")).toBe(false);
+    });
+
+    it("wears the banner behind the pill and the top row, the title under the name in its rarity", () => {
+      const built = carded();
+      built.setCard({ title: { id: "overtimer", name: "Overtime", rarity: "legendary" }, banner: "backyard" });
+      expect(built.element.classList.contains("account-menu--carded")).toBe(true);
+      expect(built.element.classList.contains("account-menu--titled")).toBe(true);
+      expect(built.element.querySelectorAll(".account-menu__banner")).toHaveLength(2);
+      const title = built.element.querySelector(".account-menu__pill-title .pcard-title")!;
+      expect(title.textContent).toBe("Overtime");
+      expect(title.classList.contains("pcard-title--legendary")).toBe(true);
+      expect(built.element.querySelector(".account-menu__who-title .pcard-title")?.textContent).toBe("Overtime");
+      // A change replaces, never stacks.
+      built.setCard({ title: null, banner: "backyard" });
+      expect(built.element.querySelectorAll(".account-menu__banner")).toHaveLength(2);
+      expect(built.element.classList.contains("account-menu--titled")).toBe(false);
+      expect(built.element.querySelector<HTMLElement>(".account-menu__pill-title")!.hidden).toBe(true);
+    });
+
+    it("with onCard the top row is a menu item into Your card, closing the menu", () => {
+      const onCard = vi.fn();
+      const built = carded(onCard);
+      const who = built.element.querySelector<HTMLButtonElement>("button.account-menu__who--card")!;
+      expect(who.getAttribute("role")).toBe("menuitem");
+      built.element.querySelector<HTMLButtonElement>(".account-menu__button--pill")!.click();
+      expect(built.open).toBe(true);
+      who.click();
+      expect(onCard).toHaveBeenCalledOnce();
+      expect(built.open).toBe(false);
+    });
+
+    it("without onCard the top row stays plain", () => {
+      expect(carded().element.querySelector("button.account-menu__who")).toBeNull();
+    });
+  });
+
   describe("the pill's level (#192)", () => {
     const pill = () => {
       menu = new AccountMenu({ name: "agenttester", onSignOut: () => {}, variant: "pill" });

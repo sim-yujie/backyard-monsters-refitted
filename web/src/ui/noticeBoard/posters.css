@@ -971,3 +971,84 @@
 .nb-big__art--template > .nb-ev__band:not(.nb-ev__band--template) { background: none; box-shadow: none; }
 .nb-big__art:not(.nb-big__art--template) > .nb-painted__title { position: relative; z-index: 2; }
 .nb-big__art--template > .nb-painted__title { z-index: 2; }
+
+/* ── The big poster and the Bugle in the board's painted look (window
+ * roll-out batch 7, owner 18 Dec 2026) ─────────────────────────────────────
+ * `win-bigposter`: the flat dark slate pane is gone. The big view is the
+ * poster itself taken off the cork: the board's painted wood round it, the
+ * story on the poster's own paper (its sheet colour, the paper grain) in
+ * the board's dark ink, a pin at its top. The Events page's card and the
+ * pop-ups' pieces drawn for the dark window read their colours from the
+ * game's tokens, so the paper gives them ink-on-paper tokens. */
+
+.win-bigposter .nb-big__frame {
+  border: 10px solid transparent;
+  border-radius: 8px;
+  background: var(--nb-frame) 0 0 / 256px border-box, #7a4520;
+  box-shadow:
+    inset 0 2px 0 rgb(255 220 170 / 35%),
+    inset 0 -3px 0 rgb(0 0 0 / 40%),
+    0 12px 30px rgb(0 0 0 / 60%);
+}
+
+.win-bigposter .nb-big__sheet {
+  --colour-text: #3b2414;
+  --colour-text-strong: #2a1606;
+  --colour-text-secondary: #5a3a20;
+  --colour-text-muted: #6c4a2c;
+  --colour-text-disabled: #8c7454;
+  --colour-surface-base: rgb(255 250 235 / 55%);
+  --colour-surface-sunken: rgb(120 80 30 / 12%);
+  --colour-surface-raised: rgb(255 250 235 / 70%);
+  --colour-surface-overlay: rgb(120 80 30 / 16%);
+  --colour-surface-control: rgb(120 80 30 / 14%);
+  --colour-surface-control-hover: rgb(120 80 30 / 22%);
+  --colour-border: rgb(90 58 32 / 35%);
+  --colour-border-subtle: rgb(90 58 32 / 22%);
+  --colour-border-strong: rgb(90 58 32 / 55%);
+  --colour-accent-text: #a8460c;
+  --colour-warning: #a8460c;
+  --colour-success: #2f7a1c;
+  --colour-gain: #2f7a1c;
+
+  position: relative;
+  background: var(--nb-paper) center / 380px, var(--nb-sheet, #f4e7c8);
+  background-blend-mode: multiply;
+  box-shadow: inset 0 0 26px rgb(120 80 30 / 30%);
+  color: var(--nb-ink);
+  text-shadow: none;
+}
+
+/* The poster's own sheet colour, as on the cork (posters.css `--nb-sheet`). */
+.win-bigposter.nb-big--event,
+.win-bigposter.nb-big--events { --nb-sheet: #f8ecd0; }
+.win-bigposter.nb-big--wave { --nb-sheet: #f1dcc0; }
+.win-bigposter.nb-big--weekend { --nb-sheet: #dff1c4; }
+.win-bigposter.nb-big--whatsnew { --nb-sheet: #f7f0de; }
+.win-bigposter.nb-big--notice { --nb-sheet: #f3ead8; }
+.win-bigposter.nb-big--frostmaw { --nb-sheet: #dcebf5; }
+
+/* Its heading in the board's lettering. */
+.win-bigposter :is(.nb-big__title, .events-card__title, .whats-new__release) {
+  color: var(--nb-title);
+  text-shadow: 0 1px 0 rgb(255 255 255 / 55%);
+}
+
+.win-bigposter :is(.events-card__text, .whats-new p, .announcement-dialog p) {
+  color: var(--nb-ink);
+}
+
+/* An older release folded away: a paper tab. */
+.win-bigposter .whats-new__older-summary {
+  color: var(--nb-title);
+}
+
+/* Frostmaw's steps sit on the paper in his ice blue, a shade deeper. */
+.win-bigposter .nb-frost--big {
+  background: rgb(60 120 180 / 14%);
+  box-shadow: inset 0 0 0 1px rgb(60 120 180 / 30%);
+}
+
+.win-bigposter .nb-frost--big :is(.nb-frost__step-name, .nb-frost__step--done .nb-frost__step-name) {
+  color: #1f4f80;
+}

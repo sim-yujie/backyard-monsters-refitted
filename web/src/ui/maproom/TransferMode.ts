@@ -875,7 +875,7 @@ export class TransferMode {
     const name = this.options.nameOf(anchor);
     this.tray = new Panel({
       title: state.mode === "out" ? MOVE_TEXT.titleOut(name) : MOVE_TEXT.titleIn(name),
-      className: "xfer-tray",
+      className: "xfer-tray kit win-maproom",
       closeOnEscape: true,
       onClose: () => {
         if (this.tray) {

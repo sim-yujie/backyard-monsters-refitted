@@ -1486,3 +1486,18 @@ button.xfer-chip:disabled {
     transition: none;
   }
 }
+
+/* ── The junkyard kit (owner, 18 Dec 2026: every window in beta 12) ──
+   The move tray wears the Hatchery's kit (kit.css): each kind a dark well in
+   a steel rim, a picked kind the orange rim (the queue slots' look). */
+.kit.xfer-tray .xfer-chip {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 10px stretch;
+  background: none;
+}
+
+.kit.xfer-tray .xfer-chip.is-on {
+  border-image-source: var(--kit-slot-on);
+  box-shadow: none;
+}

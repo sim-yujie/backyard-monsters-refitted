@@ -2908,3 +2908,650 @@
 .planner-layouts__gate-line .planner-lock__art {
   flex: none;
 }
+
+/* ── The junkyard kit (owner, 18 Dec 2026: window roll-out batch 4) ──────
+   Every planner window wears the Hatchery's kit (kit.css): the scrap
+   patchwork behind it, rows on tin plates, lists in a dark well, filters on
+   the two-way switch's boards, numbers on tin pills, bars instead of
+   sentences with numbers, greyed buttons that say why on a tap
+   (whyBubble.ts). Each window has its own root class (win-layouts,
+   win-planner, win-inventory, win-search, win-walls, win-snapshot) so a
+   background variant can be given to it later; the background itself is
+   always --kit-bg / --kit-bg-tall (kit.css). Rules: notes/decisions/
+   window-layout.md. Only additions here; kit.css is untouched. */
+
+/* Words on the patchwork: the light kit ink with the kit's shadow. */
+.kit.map-panel .u-muted,
+.kit :is(.planner-layouts__gate-line, .planner-walls__hint, .planner-checklist__verdict, .planner-misfits__note) {
+  color: #f3e6cf;
+}
+
+/* A text box is a well sunk into the plate (the queue slot's picture). */
+:root[data-skin] .kit :is(.planner-search__input, .planner-layouts__name) {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 12px stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: 0 1px 0 #000;
+}
+
+:root[data-skin] .kit :is(.planner-search__input, .planner-layouts__name):focus-visible {
+  outline: 2px solid rgb(255 170 70 / 85%);
+  outline-offset: 1px;
+}
+
+:root[data-skin] .kit :is(.planner-search__input, .planner-layouts__name)::placeholder {
+  color: rgb(243 230 207 / 55%);
+}
+
+/* A second button: the silver bolt-on plate (kit.css's .kit-btn2) for the
+   plain-word buttons of these windows. */
+:root[data-skin] .kit :is(
+  .planner-apply__actions,
+  .planner-walls__actions,
+  .planner-rearm__actions,
+  .planner-compare__actions,
+  .planner-snapshot__actions,
+  .planner-inventory__strip
+) > .btn--ghost,
+:root[data-skin] .kit :is(.planner-misfits__show, .planner-rearm__show, .planner-inspector__show, .planner-search__clear, .planner-checklist__show--drawer) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / var(--kit-btn2-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .kit :is(
+  .planner-apply__actions,
+  .planner-walls__actions,
+  .planner-rearm__actions,
+  .planner-compare__actions,
+  .planner-snapshot__actions,
+  .planner-inventory__strip
+) > .btn--ghost:hover:not(:disabled),
+:root[data-skin] .kit :is(.planner-misfits__show, .planner-rearm__show, .planner-inspector__show, .planner-search__clear):hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.1);
+}
+
+/* A greyed button stays pressable to its wrapper, which says why. */
+.kit .why-wrap {
+  display: inline-flex;
+}
+
+/* A number on a small dark tin pill. */
+.kit :is(.planner-layouts__figure, .planner-inventory__tag, .planner-snapshot__note) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 12px;
+  border: 0 solid transparent;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+  white-space: nowrap;
+}
+
+/* A bar with its number on it: the wall pick, the yard's reach. */
+.kit :is(.planner-walls__bar, .planner-coverage__bar) {
+  position: relative;
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  border: 0 solid transparent;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+}
+
+.kit :is(.planner-walls__bar-fill, .planner-coverage__fill) {
+  position: absolute;
+  inset: 5px auto 5px 6px;
+  max-width: calc(100% - 12px);
+  border-radius: 9px;
+  background: linear-gradient(180deg, #ffc24a, #e8741c);
+  box-shadow: inset 0 1px 0 rgb(255 240 200 / 60%), inset 0 -2px 0 rgb(120 40 0 / 45%);
+}
+
+.kit :is(.planner-walls__bar-words, .planner-coverage__words) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* A heading painted straight on the patchwork with an ember rule after it,
+   as the Hatch tab's Inferno row (never a plate that looks like a button). */
+.kit :is(.planner-inspector__dead-title, .planner-more__heading) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit :is(.planner-inspector__dead-title, .planner-more__heading)::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgb(255 170 70 / 75%), rgb(255 170 70 / 0%));
+  box-shadow: 0 1px 0 rgb(0 0 0 / 60%);
+}
+
+/* ── Layouts (win-layouts) ── */
+
+.kit .planner-layouts__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* A slot: a tin plate. */
+.kit .planner-layouts__row,
+.kit .planner-layouts__row + .planner-layouts__row {
+  gap: 8px;
+  padding: 14px 16px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+}
+
+/* An empty slot is one line, its well and Save. */
+.kit .planner-layouts__row--empty,
+.kit .planner-layouts__row + .planner-layouts__row--empty {
+  padding: 10px 14px;
+}
+
+/* The slot the plan came from: the plate glows orange round its rim. */
+.kit .planner-layouts__row--current {
+  background: none;
+  box-shadow: 0 0 0 2px rgb(255 160 60 / 80%), 0 0 12px rgb(255 140 40 / 45%);
+}
+
+.kit .planner-layouts__head {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.kit .planner-layouts__head .planner-layouts__name {
+  flex: 1 1 auto;
+}
+
+.kit .planner-layouts__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+}
+
+/* Save, Load, Preview, Compare: four equal plates in one row. */
+.kit .planner-layouts__controls {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+:root[data-skin] .panel.kit .planner-layouts__controls > .btn,
+:root[data-skin] .panel.kit .planner-layouts__head > .planner-layouts__save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+:root[data-skin] .panel.kit .planner-layouts__head > .planner-layouts__save {
+  flex: 0 0 auto;
+  min-width: 92px;
+  padding: 0 14px;
+}
+
+/* Delete: the small red plate (Recycle's), never one of the four. */
+:root[data-skin] .panel.kit .planner-layouts__delete {
+  flex: 0 0 auto;
+  min-width: 84px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-red) var(--kit-red-slice) fill / var(--kit-red-width) stretch;
+  background: none;
+  color: #fff4dc;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  text-shadow:
+    0 2px 0 #4a0800, 2px 0 0 #4a0800, -2px 0 0 #4a0800, 0 -2px 0 #4a0800,
+    1.5px 1.5px 0 #4a0800, -1.5px 1.5px 0 #4a0800, 1.5px -1.5px 0 #4a0800, -1.5px -1.5px 0 #4a0800;
+}
+
+:root[data-skin] .panel.kit .planner-layouts__delete:hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.1);
+}
+
+:root[data-skin] .panel.kit .planner-layouts__delete.planner-layouts__confirm {
+  border-color: transparent;
+  box-shadow: 0 0 0 2px rgb(255 120 80 / 85%), 0 0 10px rgb(255 80 40 / 55%);
+}
+
+.kit .planner-layouts__gate-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* A locked slot: the same plate, dimmed, its name and the padlock. */
+:root[data-skin] .panel.kit .planner-layouts__locked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+  filter: saturate(0.5) brightness(0.8);
+}
+
+.kit .planner-layouts__row--locked,
+.kit .planner-layouts__row + .planner-layouts__row--locked {
+  padding: 0;
+  border-image: none;
+}
+
+.kit .planner-layouts__locked-text {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-display);
+}
+
+/* ── Upgrade walls (win-walls) ── */
+
+/* A wrapped level or tool button fills its grid cell. */
+.kit .planner-walls__wrap {
+  display: grid;
+  min-width: 0;
+}
+
+.kit .planner-walls__go-wrap {
+  display: flex;
+  flex: 1 1 auto;
+}
+
+.kit .planner-walls__go-wrap > .planner-walls__go {
+  flex: 1 1 auto;
+}
+
+.kit .planner-walls__hint {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-display);
+  text-align: center;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit .planner-walls__meter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.kit .planner-walls__meter[hidden] {
+  display: none;
+}
+
+.kit .planner-walls__meter .game-icon {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+}
+
+/* The cost chips: the dark tin pill. */
+.kit .planner-walls__cost {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  background: none;
+  padding-inline: 8px 12px;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+.kit .planner-walls__cost--short {
+  color: #ff9a80;
+}
+
+/* ── Stored buildings (win-inventory) and Find (win-search) ── */
+
+/* Kind filters: the two-way switch's boards; pressed = the orange tin. */
+:root[data-skin] .panel.kit .planner-search__chip {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-seg) var(--kit-seg-slice) fill / var(--kit-seg-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .panel.kit .planner-search__chip[aria-pressed="true"] {
+  border-image-source: var(--kit-seg-on);
+  background: none;
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+.kit .planner-search__chip .planner-search__count {
+  color: #ffd98a;
+}
+
+.kit .planner-search__chip[aria-pressed="true"] .planner-search__count {
+  color: var(--kit-ink-dark);
+}
+
+/* The list sits in a dark well, one row a line. */
+.kit .planner-search__rows {
+  padding: 8px 10px;
+  border: 0 solid transparent;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 14px stretch;
+}
+
+.kit .planner-search__row + .planner-search__row {
+  border-top: 1px solid rgb(0 0 0 / 50%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%);
+}
+
+:root[data-skin] .panel.kit .planner-search__pick {
+  align-items: center;
+  min-height: 44px;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+.kit .planner-search__pick .planner-search__name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.kit .planner-search__pick .planner-search__count {
+  color: #ffd98a;
+  font-size: var(--text-sm);
+}
+
+/* Find's rows carry the building's picture, as the drawer's do. */
+.kit .planner-search:not(.planner-inventory) .planner-search__pick .planner-inventory__icon {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+/* The drawer's kind headers: words painted on the well. */
+:root[data-skin] .panel.kit .planner-inventory__header {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit .planner-inventory__summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 var(--space-2);
+}
+
+.kit .planner-inventory__summary[hidden] {
+  display: none;
+}
+
+/* The one tag that asks the player to act. */
+.kit .planner-inventory__tag--blocked {
+  color: #ffc49a;
+}
+
+/* Placing from a stack: a wooden board with the name and Done. */
+.kit .planner-inventory__strip {
+  padding: 8px 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-rack) var(--kit-rack-slice) fill / 18px stretch;
+  background: none;
+}
+
+/* ── Yard picture (win-snapshot) ── */
+
+.kit .planner-snapshot__frame {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 14px stretch;
+  background: none;
+  padding: 8px;
+}
+
+.kit .planner-snapshot__note {
+  margin-top: var(--space-2);
+}
+
+/* ── The planner's own dialogs, Help, Compare, Coverage, More (win-planner) ── */
+
+.kit .planner-coverage__bars {
+  display: grid;
+  gap: 8px;
+  margin-bottom: var(--space-2);
+}
+
+.kit .planner-coverage__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.kit .planner-coverage__label {
+  flex: 0 0 44px;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit .planner-coverage__row--air .planner-coverage__fill {
+  background: linear-gradient(180deg, #8fdcff, #2f8fd0);
+}
+
+.kit .planner-inspector__dead-list {
+  padding-left: var(--space-4);
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+}
+
+.kit .planner-inspector__dead-zone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* Checklist rows: tin plates, the mark coloured as before. */
+.kit .planner-checklist__rows {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.kit .planner-checklist__row,
+.kit .planner-checklist__row + .planner-checklist__row {
+  margin: 0;
+  padding: 10px 14px;
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+}
+
+.kit .planner-checklist__heading {
+  font-family: var(--font-display);
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+.kit .planner-checklist__row--ok .planner-checklist__heading {
+  color: #b9f58c;
+}
+
+.kit .planner-checklist__row--bad .planner-checklist__heading {
+  color: #ffb4a0;
+}
+
+.kit .planner-checklist__row--warn .planner-checklist__heading {
+  color: #ffd98a;
+}
+
+.kit .planner-checklist__show {
+  color: var(--kit-ink);
+}
+
+.kit :is(.planner-checklist__verdict, .planner-misfits__note) {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit :is(.planner-checklist__verdict, .planner-misfits__note)[hidden] {
+  display: none;
+}
+
+/* Compare's figures, the misfits and the re-arm problems on a plate. */
+.kit :is(.planner-compare__figures, .planner-misfits__rows, .planner-rearm__blocked:not([hidden])) {
+  padding: 10px 14px;
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+}
+
+/* Help's picture rows: each on a plate. */
+.kit.planner-help :is(.planner-help__row, .planner-help__item) {
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+}
+
+/* The drawer's sticky kind header and Help's sticky footer keep a cover
+   under them, the well's dark and a shadow, not the old slate. */
+:root[data-skin] .panel.kit .planner-inventory__header {
+  background: rgb(24 20 16 / 94%);
+}
+
+.kit .planner-help__footer {
+  background: linear-gradient(180deg, rgb(0 0 0 / 0%), rgb(0 0 0 / 55%) 40%);
+}
+
+/* "Traps hidden": a small tag, not a strip across the window. */
+.kit .planner-snapshot__note {
+  align-self: flex-start;
+  width: fit-content;
+}
+
+/* More's tiles (phones): the silver second-button plate; a switch that is on
+   wears the orange tin, as the two-way switch's chosen side. */
+:root[data-skin] .panel.kit.planner-more :is(.planner-more__list .btn, .planner-inspector__tools .btn) {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / 12px stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .panel.kit.planner-more .planner-more__list .btn.planner-menu__item--on {
+  border-image-source: var(--kit-seg-on);
+  border-image-slice: var(--kit-seg-slice) fill;
+  border-image-width: var(--kit-seg-width);
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+:root[data-skin] .panel.kit.planner-more .planner-more__list .btn:hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.1);
+}
+
+/* Figures, the drawer's counts and "Traps hidden" are words, not pills: a
+   pill on these plates reads as a button (astra, batch 1a; rule 9). The
+   figures sit apart with a dot between them. */
+.kit :is(.planner-layouts__figure, .planner-inventory__tag, .planner-snapshot__note) {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-image: none;
+}
+
+.kit .planner-layouts__meta {
+  gap: 0;
+}
+
+.kit .planner-layouts__figure + .planner-layouts__figure::before {
+  content: "·";
+  margin-inline: 8px;
+  color: rgb(243 230 207 / 60%);
+}
+
+.kit .planner-inventory__summary {
+  gap: 4px 14px;
+}
+
+/* Greyed the kit's way (kit.css, batch 1B "grey=yes"): a level or tool the
+   wall window cannot use, and a greyed Delete or second button, are the
+   dark key plate drained of colour, never a near twin of a lit one. A tap
+   on the wrapper still says why (whyBubble.ts). */
+:root[data-skin] .panel.kit.planner-walls :is(.planner-walls__level, .planner-walls__tool):disabled,
+:root[data-skin] .panel.kit :is(.planner-layouts__delete, .planner-misfits__show, .planner-rearm__show, .planner-inspector__show):disabled,
+:root[data-skin] .panel.kit :is(.planner-apply__actions, .planner-walls__actions, .planner-rearm__actions, .planner-compare__actions, .planner-snapshot__actions) > .btn--ghost:disabled {
+  border-width: 0;
+  border-color: transparent;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: #a39b90;
+  text-shadow: 0 1px 0 #000, 0 0 2px rgb(0 0 0 / 80%);
+  filter: grayscale(1) brightness(0.8);
+  opacity: 1;
+}

@@ -56,7 +56,7 @@ export class ComparePanel {
   constructor(options: ComparePanelOptions) {
     this.panel = new Panel({
       title: `Compare with ${options.slotName}`,
-      className: "map-panel planner-compare",
+      className: "map-panel kit win-planner planner-compare",
       onClose: options.onClose,
     });
     this.element = this.panel.element;

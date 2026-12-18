@@ -31,7 +31,7 @@ export const confirmAttackOnMate = (container: HTMLElement, name: string, allian
     };
     const popup = new Popup({
       title: ATTACK_MATE_TEXT.title,
-      className: "takeover-dialog attack-friend-dialog attack-mate-dialog",
+      className: "takeover-dialog attack-friend-dialog attack-mate-dialog kit win-popup",
       onClose: () => answer(false),
     });
 

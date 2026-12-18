@@ -8,6 +8,7 @@ import { noInfernoYardErr } from "../../errors/errors.js";
 import { postgres } from "../../server.js";
 import { isAttackActive } from "../../services/base/isAttackActive.js";
 import { requireInfernoEnabled } from "../../services/inferno/infernoGate.js";
+import { infernoConfig } from "../../config/InfernoConfig.js";
 import { closeBeforeInfernoLoad } from "../../services/inferno/infernoPlayerFinalise.js";
 import {
   infernoPurse,
@@ -125,8 +126,13 @@ export const loadInfernoYard = async (
     infernolevel: infernoYardLevel(yard),
     infernopoints: infernoYardPoints(yard),
     lastraid: readSchedule(yard.aiattacks).lastRaidId ?? "",
-    // Moloch's Pit (beta 12): sealed or open, and its floors.
-    pit: pitViewOf(await readInfernoProgress(em, user.userid), underHallLevelOf(yard.buildingdata)),
+    // The Inferno's next part (`INFERNO_NEXT`), for the page as the main load sends it.
+    flags: { infernoNext: infernoConfig.next ? 1 : 0 },
+    // Moloch's Pit (beta 12): sealed or open, and its floors; left out while
+    // `INFERNO_NEXT` is off, so the page draws no pit.
+    ...(infernoConfig.next
+      ? { pit: pitViewOf(await readInfernoProgress(em, user.userid), underHallLevelOf(yard.buildingdata)) }
+      : {}),
   };
 };
 

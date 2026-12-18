@@ -53,6 +53,8 @@ import { Panel } from "@/ui/Panel";
 import { attackStatsRow, attackStatsText } from "@/ui/attackNotice";
 import { requestCard, type RequestAction } from "./RequestCard";
 import { gmBadge, modBadge } from "./MailToast";
+import { gameIcon } from "@/ui/gameIcon";
+import { whyWrap } from "@/ui/yard/whyBubble";
 import "@/ui/styles/mail.css";
 
 /**
@@ -260,7 +262,10 @@ export class MailboxScreen {
 
     // Not Panel's own close, which removes the element for good: the screen
     // opens and closes many times over one scene.
-    const panel = new Panel({ title: "Mail", className: "mail-screen", closable: false });
+    // `kit win-mail`: the junkyard kit's patchwork, plates and wells
+    // (kit.css, mail.css; owner 18 Dec 2026: every window in beta 12), and
+    // the window's own root class, so a background variant can be given to it.
+    const panel = new Panel({ title: "Mail", className: "mail-screen kit win-mail", closable: false });
     this.element = panel.element;
     this.centre = centreWindow(this.element, () => this.close());
     this.element.hidden = true;
@@ -559,7 +564,13 @@ export class MailboxScreen {
     }
     if (this.view.kind === "none") {
       this.panes.classList.remove("mail-panes--open");
-      this.pane.replaceChildren(make("p", "mail-pane__empty", "Pick a thread to read it."));
+      // The envelope says what the pane is for; two words, not a sentence.
+      const empty = make("p", "mail-pane__empty");
+      empty.append(
+        gameIcon("mail", { size: 32, decorative: true, className: "mail-pane__empty-icon" }),
+        make("span", "mail-pane__empty-word", "Pick a thread"),
+      );
+      this.pane.replaceChildren(empty);
     }
   }
 
@@ -601,11 +612,15 @@ export class MailboxScreen {
     if (!thread.notice && !thread.team) {
       const actions = make("div", "mail-pane__actions");
       if (!allianceInviteThread && canPropose(state, until, items[request]?.mine ?? false, now)) {
-        actions.append(
-          buttonOf("btn btn--outline mail-pane__truce", "Propose truce", () =>
-            this.showTruceForm({ userid: thread.otherId, name: thread.otherName }, thread),
-          ),
+        // One short word beside the name (the window is short on a 720 px
+        // screen and the thread needs the room); the whole words are its name.
+        const truce = buttonOf("btn btn--outline mail-pane__truce", "Truce", () =>
+          this.showTruceForm({ userid: thread.otherId, name: thread.otherName }, thread),
         );
+        truce.setAttribute("aria-label", "Propose truce");
+        truce.title = "Propose truce";
+        truce.prepend(gameIcon("shield", { size: 24, decorative: true }));
+        actions.append(truce);
       }
       actions.append(this.blockControl(thread));
       main.append(actions);
@@ -632,8 +647,7 @@ export class MailboxScreen {
       if (index === request && state !== null) {
         const card = truceCard(state, until, item.mine, thread.otherName, now);
         bubble.classList.add("mail-message--request");
-        bubble.append(
-          requestCard({
+        const truceNode = requestCard({
             title: "Truce request",
             state: card.label,
             tone: card.tone,
@@ -644,8 +658,10 @@ export class MailboxScreen {
                 { label: "Reject", style: "outline", run: () => this.answerTruce(thread, false) },
               ],
             }),
-          }),
-        );
+          });
+        bubble.append(truceNode);
+        // Accept and Reject in sight on opening, as an alliance invite's are.
+        if (card.canAnswer) answerable.push(truceNode);
       }
       const invite = index === invitation ? this.inviteCardFor(thread, item, now) : null;
       if (invite) {
@@ -680,10 +696,12 @@ export class MailboxScreen {
     });
 
     this.pane.replaceChildren(head, messages);
+    // No reply box says it cannot be answered: the line stays for a screen
+    // reader only (rule 9, notes/decisions/window-layout.md).
     if (thread.notice) {
-      this.pane.append(make("p", "mail-pane__note", "A notice from the game. It cannot be answered."));
+      this.pane.append(make("p", "mail-pane__note u-visually-hidden", "A notice from the game. It cannot be answered."));
     } else if (thread.team && !teamAnswerable(items)) {
-      this.pane.append(make("p", "mail-pane__note", "A message from the game team. It cannot be answered."));
+      this.pane.append(make("p", "mail-pane__note u-visually-hidden", "A message from the game team. It cannot be answered."));
     } else {
       this.pane.append(
         this.writer({
@@ -717,11 +735,13 @@ export class MailboxScreen {
   /** Block player: one press asks, the second blocks. */
   private blockControl(thread: MailThread): HTMLElement {
     const control = make("div", "mail-block");
-    const ask = buttonOf("btn btn--ghost mail-block__ask", "Block player", () => {
+    const ask = buttonOf("btn btn--ghost mail-block__ask", "Block", () => {
       ask.hidden = true;
       confirm.hidden = false;
       yes.focus();
     });
+    ask.setAttribute("aria-label", "Block player");
+    ask.title = "Block player";
     const confirm = make("div", "mail-block__confirm");
     confirm.hidden = true;
     confirm.append(make("span", "mail-block__question", `Block ${thread.otherName}? Their threads go, and they cannot write to you.`));
@@ -1345,7 +1365,7 @@ export class MailboxScreen {
     const box = make("div", "mail-writer");
     const text = make("textarea", "mail-writer__text");
     text.maxLength = MESSAGE_LIMIT;
-    text.rows = 3;
+    text.rows = 2;
     text.setAttribute("aria-label", options.label === "Reply" ? "Your reply" : "Your message");
     const counter = make("span", "mail-writer__counter", counterText(""));
     const refusal = make("p", "mail-writer__refusal");
@@ -1353,9 +1373,13 @@ export class MailboxScreen {
     refusal.hidden = true;
     const send = buttonOf("btn btn--primary mail-writer__send", options.label, () => void submit());
     send.disabled = true;
+    // Greyed until there is something to send; a tap says so (whyBubble.ts).
+    send.dataset["why"] = "Write something first";
 
     const sync = (): void => {
       counter.textContent = counterText(text.value);
+      // The count only matters near the end: hidden under the last fifth.
+      counter.classList.toggle("mail-writer__counter--quiet", text.value.length < MESSAGE_LIMIT * 0.8);
       send.disabled = sendable(text.value) === null;
     };
     text.addEventListener("input", sync);
@@ -1381,7 +1405,7 @@ export class MailboxScreen {
     };
 
     const foot = make("div", "mail-writer__foot");
-    foot.append(counter, send);
+    foot.append(counter, whyWrap(send, "mail-writer__send-wrap"));
     box.append(text, refusal, foot);
     return box;
   }

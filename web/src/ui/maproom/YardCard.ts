@@ -17,6 +17,7 @@ import type { OwnFlinger, OwnMoves } from "./CellPanel";
 import { landFeatureChip } from "./landFeatureRow";
 import { addNeighbourBonusChip } from "./neighbourBonusChip";
 import { showKitPicture } from "@/game/yard/kitPictures";
+import { whyArea } from "@/ui/yard/whyBubble";
 import "@/ui/styles/yard-card.css";
 
 /**
@@ -229,7 +230,9 @@ export class YardCard {
 
     this.popup = new Popup({
       title: YARD_CARD_TEXT.titleOutpost,
-      className: "yard-card",
+      // `kit win-maproom`: the junkyard kit (kit.css, yard-card.css; owner
+      // 18 Dec 2026), and the map's root class for a background variant.
+      className: "yard-card kit win-maproom",
       onClose: () => {
         this.unsubscribe();
         this.stopScrollHint();
@@ -295,7 +298,8 @@ export class YardCard {
     this.secondRow = make("div", "yard-card__row yard-card__row--second");
     this.secondRow.append(this.relocateButton, this.inviteButton, this.bookmarkButton);
     const foot = make("footer", "yard-card__foot");
-    foot.append(firstRow, this.secondRow);
+    // A greyed plate (Move out with no monsters...) says why on a tap (whyBubble.ts; rule 7).
+    foot.append(whyArea(firstRow), whyArea(this.secondRow));
 
     this.popup.setContent(columns, this.error);
     this.popup.element.append(foot);

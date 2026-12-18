@@ -144,7 +144,8 @@ describe("openInfernoMap", () => {
     expect(markers).toHaveLength(7);
     expect(markers[0]!.textContent).toContain("Moloch's Minions");
     const rows = [...modal.querySelectorAll<HTMLElement>(".inferno-row")];
-    expect(rows.map((row) => row.querySelector(".inferno-row__name")!.textContent)).toEqual([
+    // The level is an orange tag beside the name (batch 5); Flash's line is the name's label.
+    expect(rows.map((row) => row.querySelector(".inferno-row__name")!.getAttribute("aria-label"))).toEqual([
       "Moloch's Minions, Level 3",
       "Moloch's Minions, Level 4",
       "Moloch's Minions, Level 5",

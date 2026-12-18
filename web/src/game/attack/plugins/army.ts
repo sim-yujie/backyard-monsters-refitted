@@ -65,8 +65,13 @@ export const createArmyPlugin =
     // The dock's first tab, named as the panel is; the tab is its title (owner, 18 Nov 2026).
     mounts.dockTabs.claim("army", panel.element);
     const tab = mounts.dockTabs.add("army", { label: title, title: "Your army: pick who goes in the flinger" });
-    panel.setChampionsOnField(session.state().championsOnField);
-    const unsubscribe = session.subscribe((state) => panel.setChampionsOnField(state.championsOnField));
+    const follow = (state: { championsOnField: readonly number[]; championsHp: Readonly<Record<number, number>> }) => {
+      panel.setChampionsOnField(state.championsOnField);
+      // The champion's health as it fights (bug #110), not as it came.
+      panel.setChampionsHealth(state.championsHp);
+    };
+    follow(session.state());
+    const unsubscribe = session.subscribe(follow);
     return () => {
       unsubscribe();
       tab.remove();

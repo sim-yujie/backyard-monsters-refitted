@@ -7,6 +7,7 @@ import {
   type GiftResource,
   type ResourceAmounts,
 } from "@/api/friends";
+import { whyWrap } from "@/ui/yard/whyBubble";
 import type { FriendsStore } from "@/game/friends/friendsStore";
 import { playerPool, type PlayerPool } from "@/game/friends/friendsView";
 import { formatAmount } from "@/ui/format";
@@ -103,6 +104,8 @@ export const GIFTS_TEXT = {
   sentBack: "Gift sent today",
   /** The daily counter: short, the number first (owner: numbers over words). */
   left: (count: number): string => (count > 0 ? `${count} left today` : "None left today. The rest wait."),
+  /** A greyed Collect's tap bubble. */
+  noneLeft: "None left today",
   delete: "Delete",
   /** The painted disc's name, for a screen reader and a mouse hover. */
   deleteTitle: "Delete gift",
@@ -231,9 +234,11 @@ export class GiftsTab implements FriendsTabView {
       collect.disabled = this.busy || this.collectsLeft === 0;
       const back = button(gift.canSendBack ? GIFTS_TEXT.sendBack : GIFTS_TEXT.sentBack, () => this.sendBack(gift));
       back.disabled = this.busy || !gift.canSendBack;
+      // A greyed Collect says why on a tap (whyBubble.ts; rule 7, window-layout.md).
+      if (this.collectsLeft === 0) collect.dataset["why"] = GIFTS_TEXT.noneLeft;
       const row = playerRow(gift, {
         ...(gift.expiresAt !== null && { note: lapseText(gift.expiresAt, now) }),
-        actions: [collect, back, this.deleteButton(gift)],
+        actions: [whyWrap(collect, "friends-row__why"), back, this.deleteButton(gift)],
       });
       row.dataset["giftid"] = String(gift.id);
       row.querySelector(".friends-row__text")?.append(resourceAmount(gift.resource, gift.amount, { change: "gain", className: "gift-amount", realm: "surface" }));

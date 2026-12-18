@@ -400,7 +400,7 @@ export const confirmUnlock = (
       answered = true;
       resolve(value);
     };
-    const popup = new Popup({ title: "Unlock ability?", className: "crystal-dialog", onClose: () => answer(false) });
+    const popup = new Popup({ title: "Unlock ability?", className: "crystal-dialog kit win-popup", onClose: () => answer(false) });
     const note = unlockNote(t, ability, owned);
     const index = (CHAMPION_ABILITIES[t] ?? []).indexOf(ability);
     popup.setContent(
@@ -438,7 +438,7 @@ export const showAbilityUnlocked = (
   if (!ability) return null;
   const popup = new Popup({
     title: "Ability unlocked",
-    className: "crystal-dialog crystal-dialog--unlocked",
+    className: "crystal-dialog crystal-dialog--unlocked kit win-popup",
     ...(onClose ? { onClose } : {}),
   });
   const note = unlockNote(t, ability, owned, true);
@@ -467,7 +467,7 @@ export const showCrystalEarned = (
   count = 1,
   canSpend = true,
 ): Popup => {
-  const popup = new Popup({ title: "Crystal earned", className: "crystal-dialog crystal-dialog--earned" });
+  const popup = new Popup({ title: "Crystal earned", className: "crystal-dialog crystal-dialog--earned kit win-popup" });
   const big = el("div", "crystal-dialog__earned");
   big.append(crystalArt("crystal-dialog__earned-icon"), el("strong", "", count === 1 ? "+1 Crystal" : `+${count} Crystals`));
   popup.setContent(

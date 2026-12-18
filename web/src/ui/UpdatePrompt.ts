@@ -22,7 +22,7 @@ export class UpdatePrompt {
     reload: () => void = () => window.location.reload(),
   ) {
     this.element = document.createElement("section");
-    this.element.className = "update-prompt";
+    this.element.className = "update-prompt kit";
     this.element.setAttribute("role", "status");
     this.element.setAttribute("aria-label", "A new version of the game is ready");
 

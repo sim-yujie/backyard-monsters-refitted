@@ -1,0 +1,230 @@
+/*
+ * Player titles (beta 12, `ui/profile/titles.ts`): the title list in "Your
+ * card" > Titles, in the painted kit (`styles/kit.css`): earned titles in
+ * steel-rimmed slots, their names in caps in their rarity's colour
+ * (`ui/card/playerCard.css`) with the rarity's word under them, the worn one
+ * on the orange rim saying "Equipped", the locked ones dimmed with how to
+ * earn them.
+ */
+
+/* ── Art: a square, the picture contained (portraits and medals alike) ── */
+.title-art {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.title-art > img {
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 60%));
+}
+
+.title-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  /* Room for the "Equipped" tag on a first-row slot's rim. */
+  padding-top: 6px;
+  color: var(--kit-ink);
+}
+
+.title-picker__status {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--kit-ink);
+}
+
+.title-picker__status--error,
+.title-picker__note {
+  color: #ffb4a8;
+}
+
+.title-picker__note {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.title-picker__note[hidden] {
+  display: none;
+}
+
+.title-picker__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px 8px;
+}
+
+.title-picker__item {
+  min-width: 0;
+}
+
+/* An earned title: a slot as wide as its cell, at least 52 px tall. */
+.title-picker__pick {
+  position: relative;
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-width: 0;
+  border-style: solid;
+  border-color: transparent;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 12px stretch;
+  background: none;
+  color: var(--kit-ink);
+  text-align: left;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.title-picker__pick.kit-slot--on {
+  border-image-source: var(--kit-slot-on);
+}
+
+@media (hover: hover) {
+  .title-picker__pick:hover {
+    filter: brightness(1.15);
+  }
+}
+
+.title-picker__pick:focus-visible {
+  outline: 2px solid var(--colour-accent);
+  outline-offset: 2px;
+}
+
+.title-picker__pick--none .title-picker__name {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #d9cfc2;
+}
+
+.title-picker__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+
+/* An earned title's name: the card's caps line, smaller, no rule under it. */
+.title-picker__name.pcard-title {
+  flex: none;
+  font-size: 15px;
+  letter-spacing: 0.1em;
+}
+
+
+.title-picker__namebox {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+/* The rarity's word under the name, so the colour is explained. */
+.title-picker__rarity {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--rar-common-deep);
+}
+
+.title-picker__rarity--rare {
+  color: var(--rar-rare);
+}
+
+.title-picker__rarity--legendary {
+  color: var(--rar-legend-deep);
+}
+
+/* "Equipped": a small orange tin tag riveted on the slot's top rim, so the
+   name keeps the row's whole width. */
+.title-picker__on {
+  position: absolute;
+  top: -8px;
+  right: 10px;
+  padding: 1px 7px 0;
+  line-height: 1.3;
+  font-size: 11px;
+  border: 0 solid transparent;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 6px stretch;
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 220 160 / 60%);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+.title-picker__head {
+  margin: var(--space-2) 0 0;
+  align-self: flex-start;
+  padding: 4px 14px;
+  font-size: var(--text-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* A locked title: the art in grey, the name and how to earn it, dimmed. */
+.title-picker__item--locked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 4px 10px;
+  border: 0 solid transparent;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / 7px 12px stretch;
+}
+
+.title-picker__item--locked .title-art {
+  filter: grayscale(1) brightness(0.7);
+  opacity: 0.8;
+}
+
+.title-picker__words {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  opacity: 0.85;
+}
+
+.title-picker__item--locked .title-picker__name {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #cfc6ba;
+}
+
+.title-picker__how {
+  font-size: var(--text-xs, 12px);
+  color: #bdb3a6;
+  line-height: 1.25;
+}
+
+.title-picker__more {
+  align-self: center;
+  min-height: 44px;
+  padding-inline: var(--space-4);
+}
+
+/* A phone: one title a row. */
+@media (max-width: 620px) {
+  .title-picker__list {
+    grid-template-columns: 1fr;
+  }
+}
