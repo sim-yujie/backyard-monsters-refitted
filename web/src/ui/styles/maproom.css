@@ -2749,3 +2749,22 @@
 .kit.map-panel :is(.map-bookmarks__empty, .map-status, p) {
   color: #f3e6cf;
 }
+
+/* Greyed brass and plain buttons in batch 2's windows (Mail, Friends, the
+   help panel, the map's windows, Map Room 1) look as kit.css greys a main
+   button (owner, desk 18 Dec 2026, "grey=yes"): the dark key plate, no
+   shine, drained of colour, the words dimmed. A tap still says why. */
+:root[data-skin] .panel.kit:is(.win-mail, .win-friends, .win-help, .win-maproom) .btn.btn--outline:disabled,
+:root[data-skin] :is(.mr1, .mr2-float).kit.win-maproom .btn:is(.btn--primary, .btn--outline):disabled,
+:root[data-skin] :is(.mr1, .mr2-float).kit.win-maproom .btn:not(.btn--primary, .btn--outline, .btn--ghost, .btn--danger, .btn--icon):disabled {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: #a39b90;
+  text-shadow: 0 1px 0 #000, 0 0 2px rgb(0 0 0 / 80%);
+  filter: grayscale(1) brightness(0.8);
+  opacity: 1;
+}
