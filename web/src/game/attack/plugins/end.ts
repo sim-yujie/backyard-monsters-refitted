@@ -612,7 +612,7 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
         noteWastelandLanded(landed);
         playWasteland(landed);
         // A helper's attack held at 89% (owner, 13 Dec 2026): the server's word on what the yard keeps.
-        if (landed?.capped) held = { title: HELD_TITLE, outcome: heldWords(landed.damage, target.wasteland?.ownerName), tone: "neutral" };
+        if (landed?.capped) held = { title: HELD_TITLE, outcome: heldWords(landed.damage, target.wasteland?.ownerName), tone: "neutral", damage: landed.damage };
       }
       const takeover = takeoverChanceOf(target, response, payload);
       const landing = infernoTribe ? tribeLandingOf(response) : null;
@@ -635,10 +635,12 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
           ? {
               inferno: {
                 // A pit floor (beta 12): cleared at 90%, with its milestone; never back.
-                result:
-                  target.pitFloor !== undefined
+                result: {
+                  ...(target.pitFloor !== undefined
                     ? pitOutcome(target.pitFloor, landing.damage, pitLandingOf(response))
-                    : tribeOutcome(landing.won),
+                    : tribeOutcome(landing.won)),
+                  damage: landing.damage,
+                },
                 taken: amountsOf(landing.loot) ?? none,
                 backAt: landing.respawnat > 0 ? landing.respawnat : null,
                 purse: amountsOf(landing.total) ?? none,
@@ -647,13 +649,15 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
           : {}),
         // A camp attack that did not become the Repeat attack plan (patch 8.2, 8.3).
         ...(missed ? { warn: missed } : {}),
-        ...(yardLanded ? { result: eventYardOutcome(target.name, yardLanded.won, yardLanded.damage) } : {}),
+        ...(yardLanded
+          ? { result: { ...eventYardOutcome(target.name, yardLanded.won, yardLanded.damage), damage: yardLanded.damage } }
+          : {}),
         ...(held ? { result: held } : {}),
         // A Descent fight the server's battle overruled: its outcome, not the screen's.
         ...(overruled
           ? {
               note: SERVER_RESULT_USED,
-              result: describeOutcome(target.kind, target.name, overruled.damage),
+              result: { ...describeOutcome(target.kind, target.name, overruled.damage), damage: overruled.damage },
             }
           : {}),
         // The server's damage has the last word (Flash ended a player attack with no popup).
@@ -663,6 +667,7 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
                 result: {
                   title: PLAYER_RESULT_TITLE,
                   ...describeOutcome("main", target.name, player.damage, false, true),
+                  damage: player.damage,
                 },
                 taken: playerTaken(amountsOf(player.loot) ?? none, session.state().loot),
                 backAt: null,

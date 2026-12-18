@@ -18,8 +18,26 @@ export const infernoConfig = {
   get enabled(): boolean {
     return infernoEnabled();
   },
+  /**
+   * True turns on the Inferno's next part (`INFERNO_NEXT`); off by default.
+   * Beta 12 ships with it off (owner, 18 Dec 2026, desk inferno-hide1): the
+   * bigger yard (Under Hall 7-10, more Compounds, Pods and Blocks), Brimstone
+   * runes, the Compound's 1,500 room and its one-time Housing Expansion
+   * grant, Moloch's pit raid, the pit and its floors, and Gobbard. Off, the
+   * Inferno plays as beta 11 left it (Under Hall 6 at the top, Blocks at 3,
+   * no runes, a level 6 Compound holds 1,820, no pit). Read on each use, so
+   * a server turns it on with a restart and tests can flip it. Sent to the
+   * page as `flags.infernoNext`.
+   */
+  get next(): boolean {
+    return infernoNextEnabled();
+  },
 };
 
 /** Whether the new Inferno is on: `INFERNO_ENABLED` is `on` or `true`. */
 export const infernoEnabled = (env: Record<string, string | undefined> = process.env): boolean =>
   isSwitchOn(env.INFERNO_ENABLED);
+
+/** Whether the Inferno's next part is on: `INFERNO_NEXT` is `on` or `true`. */
+export const infernoNextEnabled = (env: Record<string, string | undefined> = process.env): boolean =>
+  isSwitchOn(env.INFERNO_NEXT);

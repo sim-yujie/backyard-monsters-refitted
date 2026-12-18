@@ -201,9 +201,9 @@ describe("a Descent attack's end", () => {
   it("an overruled loss shows the server's damage, whatever the screen fought", async () => {
     const lost = { ...landing(false), descent: { ...landing(false).descent, damage: 61, overruled: true } };
     await run(targetOf(3), lost);
-    expect(modal.querySelector(".attack-end__outcome")!.textContent).toBe(
-      "Moloch's camp still stands at 61% damage (90% wins).",
-    );
+    expect(modal.querySelector(".attack-end__outcome")!.textContent).toBe("Moloch's camp still stands.");
+    // The bar follows the server's damage, its win mark at 90%.
+    expect(modal.querySelector(".attack-end__damage")!.getAttribute("aria-valuetext")).toBe("61% damage, 90% wins");
     expect(modal.textContent).toContain(DESCENT_GLOATS[2]!.moloch);
   });
 

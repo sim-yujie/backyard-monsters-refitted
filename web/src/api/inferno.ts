@@ -2,6 +2,7 @@ import { ApiError, get, post } from "./http";
 import { RULES_STAMP, startStamped } from "./rulesStamp";
 import type { RaidView } from "./raid";
 import type { ApiEnvelope, BaseLoadResponse } from "./types";
+import { setInfernoNextFrom } from "@/game/inferno/infernoNext";
 
 /**
  * The new Inferno (beta.5, `docs/design/inferno.md` §3.2): how far the player
@@ -88,8 +89,12 @@ export const markKorathSeen = (): Promise<ApiEnvelope> => post<ApiEnvelope>("/ap
  * purse with its cap. `409 noInfernoYard` before the Descent is won, and
  * `403 infernoOff` while the server's switch is off.
  */
-export const loadInfernoYard = (): Promise<BaseLoadResponse> =>
-  post<BaseLoadResponse>("/api/:apiVersion/bm/inferno/load");
+export const loadInfernoYard = async (): Promise<BaseLoadResponse> => {
+  const response = await post<BaseLoadResponse>("/api/:apiVersion/bm/inferno/load");
+  // The Inferno's next part (beta 12, `INFERNO_NEXT`): the load carries the server's switch.
+  setInfernoNextFrom(response);
+  return response;
+};
 
 /**
  * Whether a refusal says there is no Inferno yard to open: `409 noInfernoYard`

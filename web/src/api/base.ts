@@ -2,6 +2,7 @@ import { shieldsField } from "@/game/attack/shieldedSources";
 import { post, send, type FormBody, type RequestOptions } from "./http";
 import { getSession } from "./auth";
 import { seasonFor, setSeason } from "@/game/season";
+import { setInfernoNextFrom } from "@/game/inferno/infernoNext";
 import { readCheckin, readWeekendState, setWeekend, setWeekendCheckin } from "@/game/weekend";
 import {
   BaseMode,
@@ -33,6 +34,8 @@ const LOAD_PATH = "/base/load";
 const loadBase = async (body: BaseLoadRequest): Promise<BaseLoadResponse> => {
   const response = await post<BaseLoadResponse>(LOAD_PATH, { ...body });
   setSeason(seasonFor(response.activeevents ?? []));
+  // The Inferno's next part (beta 12, `INFERNO_NEXT`): every load carries the server's switch.
+  setInfernoNextFrom(response);
   // A foreign load (an attack, a visit) answers the same weekend: the server's, not the yard's.
   if (response.weekend !== undefined) setWeekend(readWeekendState(response.weekend), response.currenttime);
   // The owner's main-yard load: the weekend's daily check-in, while one runs.

@@ -12,6 +12,7 @@ import { servedDescentYard } from "../../services/inferno/descent.js";
 import { readInfernoProgress } from "../../services/inferno/infernoProgress.js";
 import { infernoTribeFlingCapacity, infernoYardLevel } from "../../services/inferno/infernoTribes.js";
 import { startInfernoTribeSession } from "../../services/inferno/infernoTribeSession.js";
+import { requireInfernoNext } from "../../services/inferno/infernoGate.js";
 import { nextPitFloor, pitBaseidOf, pitFloorOf, pitFloorYardOf, pitRefusal } from "../../services/inferno/pit.js";
 import { countsOf, type Counts } from "../../services/yard/attackRoster.js";
 import { caughtUpInfernoYard } from "./tribeAttack.js";
@@ -60,6 +61,8 @@ export const startPitAttack = async (
   baseid: string,
   now: number
 ): Promise<PitAttackStart> => {
+  // The pit is the Inferno's next part (beta 12): closed while `INFERNO_NEXT` is off.
+  requireInfernoNext();
   await em.populate(user, ["save"]);
   const main = user.save!;
   if (!(Number(main.baseid_inferno) > 0)) throw noInfernoYardErr();
