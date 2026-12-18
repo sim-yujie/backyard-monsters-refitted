@@ -1,4 +1,3 @@
-import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { Panel } from "@/ui/Panel";
 
 /**
@@ -16,8 +15,8 @@ export interface BootWindowOptions {
   readonly title: string;
   readonly words: string;
   readonly family: string;
-  /** A painted icon over the bar (the map for the map's door). */
-  readonly icon?: GameIconName;
+  /** A painted picture over the bar (the dock's Map disc for the map's door). */
+  readonly picture?: string;
 }
 
 export interface BootWindow {
@@ -37,7 +36,16 @@ export const bootWindow = (options: BootWindowOptions): BootWindow => {
   const art = document.createElement("div");
   art.className = "boot-window__art";
   art.setAttribute("aria-hidden", "true");
-  if (options.icon) art.append(gameIcon(options.icon, { size: 32, decorative: true, className: "boot-window__icon" }));
+  if (options.picture) {
+    const picture = document.createElement("img");
+    picture.className = "boot-window__icon";
+    picture.src = options.picture;
+    picture.alt = "";
+    picture.decoding = "async";
+    picture.draggable = false;
+    picture.addEventListener("error", () => (art.hidden = true), { once: true });
+    art.append(picture);
+  }
 
   // A bar that runs while the game works: no number, since none is known.
   const bar = document.createElement("div");
@@ -57,7 +65,7 @@ export const bootWindow = (options: BootWindowOptions): BootWindow => {
   const body = document.createElement("div");
   body.className = "boot-window";
   body.append(art, bar, status, actions);
-  if (!options.icon) art.hidden = true;
+  if (!options.picture) art.hidden = true;
 
   const wrapper = document.createElement("div");
   wrapper.className = "scene-centre";

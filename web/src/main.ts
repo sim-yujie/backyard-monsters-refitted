@@ -18,6 +18,7 @@ import "@/ui/styles/moveyards.css";
 import "@/ui/styles/skin.css";
 import "@/ui/styles/kit.css";
 import "@/ui/styles/kit-dialogs.css";
+import "@/ui/styles/kit-doors.css";
 
 import { App } from "@/app/App";
 import { preloadGameScenes } from "@/app/gameLoader";

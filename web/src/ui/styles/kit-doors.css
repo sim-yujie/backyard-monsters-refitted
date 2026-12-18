@@ -1,0 +1,669 @@
+/*
+ * The junkyard kit (kit.css) on the doors into the game: sign in, sign up and
+ * the password forms, the loading window and its failures, "You were away too
+ * long", the map's door and "Preparing map", "No map yet", the country
+ * question, the Events page and Daydream's bar. Window roll-out batch 9
+ * (owner, 18 Dec 2026: every window in beta 12; notes/decisions/
+ * window-layout.md, notes/active/window-style.md).
+ *
+ * Added only: no rule of kit.css, kit-dialogs.css or skin.css is changed
+ * here. Every window has one family class (`win-login`, `win-boot`,
+ * `win-away`, `win-mapgate`, `win-nomap`, `win-country`, `win-events`,
+ * `win-daydream`), so a background variant can be given to a family later,
+ * and every rule below is scoped to those classes.
+ */
+
+/* ── Words on the patchwork ─────────────────────────────────────────────── */
+
+:root[data-skin] :is(.win-login, .win-boot, .win-away, .win-mapgate, .win-nomap, .win-country, .win-events).panel.kit {
+  color: var(--kit-ink);
+}
+
+/* A field's name: the word painted on, with the windows' stroke. */
+:is(.win-login, .win-country) .field__label {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+  letter-spacing: 0.02em;
+}
+
+/* A text box: a dark well in a steel rim (the slot), as in Settings. */
+:root[data-skin] :is(.win-login, .win-country) .field__input {
+  --kit-slot-width: 12px;
+
+  min-height: 46px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 4px;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / var(--kit-slot-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  text-shadow: 0 1px 0 #000;
+}
+
+:root[data-skin] :is(.win-login, .win-country) .field__input:focus-visible {
+  border-image-source: var(--kit-slot-on);
+  box-shadow: none;
+  outline: none;
+}
+
+/* A box with a problem: the rim stays steel, a red glow inside says so. */
+:root[data-skin] .win-login .field__input[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 2px rgb(255 96 72 / 85%);
+}
+
+:root[data-skin] :is(.win-login, .win-country) .field__input::placeholder {
+  color: rgb(255 248 236 / 45%);
+  text-shadow: none;
+}
+
+/* ── Sign in, sign up, the password forms ───────────────────────────────── */
+
+/* The game's name over the window: its BETA a small orange tin tag. */
+:root[data-skin] .login-brand__tag {
+  padding: 2px 7px 1px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 7px stretch;
+  background: none;
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 220 160 / 60%);
+}
+
+/* The form a little roomier on the patchwork. */
+.win-login .login-form {
+  gap: 14px;
+}
+
+/* A field's name and its "?" key on one row. */
+.win-login .field__label-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A smaller key beside a field's name (the "?" of infoKey.ts). */
+.win-login .field__label-row .info-key {
+  width: 26px;
+  height: 26px;
+  font-size: 14px;
+}
+
+/* The rule waits behind the "?" and in the empty box: the line under the box
+   shows only a problem; it still describes the box to a screen reader. */
+.win-login .field__hint--tucked:not(.field__hint--error) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* A field that is fine: a green tick after its name instead of the line. */
+.win-login .field:has(.field__hint--tucked.field__hint--ok) .field__label::after {
+  content: "\2713" / "";
+  margin-inline-start: 6px;
+  color: #7dea5a;
+}
+
+/* A problem, under its box or under the form: bright on a dark strip, never
+   red on the rust. */
+.win-login :is(.field__hint--error, .form-error:not(:empty)) {
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: rgb(20 8 4 / 78%);
+  box-shadow: inset 0 0 0 1px rgb(255 110 80 / 55%);
+  color: #ffb29c;
+  font-size: var(--text-sm);
+  text-shadow: 0 1px 0 #000;
+}
+
+.win-login .form-error a {
+  color: #ffd27a;
+}
+
+/* "Your password is changed" and the reset link's "sent": green on the same strip. */
+.win-login .login-form > .field__hint--ok,
+.win-login .form-error--ok {
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: rgb(4 20 6 / 72%);
+  color: #a9f58a;
+  text-shadow: 0 1px 0 #000;
+}
+
+/* Create account (and Back to sign in): the silver second button. */
+:root[data-skin] .panel.kit.win-login .btn.login-form__switch-button {
+  min-height: 44px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / var(--kit-btn2-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .panel.kit.win-login .btn.login-form__switch-button:hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.08);
+}
+
+/* "New here?", "Have an account?": the words painted on; the line between
+   the form and the way out a dark seam. */
+.win-login :is(.login-form__switch, .login-form__have-account) {
+  border-color: rgb(0 0 0 / 55%);
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* Forgot password?, Sign in: quiet words in the windows' yellow, not a button. */
+:root[data-skin] .panel.kit.win-login :is(.login-form__forgot, .login-form__have-account-button) {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #ffd27a;
+  text-shadow: var(--kit-stroke-text);
+  filter: none;
+}
+
+:root[data-skin] .panel.kit.win-login :is(.login-form__forgot, .login-form__have-account-button):hover:not(:disabled) {
+  background: none;
+  color: #ffe6a8;
+}
+
+/* The eye in the password box. */
+:root[data-skin] .panel.kit.win-login .login-password__toggle {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  filter: none;
+}
+
+/* Players lately: a lit lamp, the monsters and the number on a tin strip. */
+.win-login .login-form__activity {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  padding: 4px 14px;
+  border: 0 solid transparent;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  color: var(--kit-ink);
+  font-size: var(--text-sm);
+  text-shadow: 0 1px 0 #000;
+}
+
+.win-login .login-form__activity strong {
+  color: #ffd27a;
+  font-family: var(--font-display);
+}
+
+.win-login .login-form__activity-icon {
+  flex: none;
+}
+
+.login-form__lamp {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #d8ffb8, #52d12c 55%, #24770f);
+  box-shadow: 0 0 6px 1px rgb(110 230 70 / 70%);
+}
+
+/* The Terms line under Create account, and the dev box: the words painted on. */
+.win-login :is(.login-form__terms, .login-form__dev-option) {
+  color: #e6dccb;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 80%);
+}
+
+.win-login .login-form__terms a {
+  color: #ffd27a;
+}
+
+/* The footer's links under the window: the windows' yellow, on the dark ground. */
+:root[data-skin] .scene-centre--login .login-footer :is(a, .login-footer__report) {
+  color: #ffc15a;
+}
+
+/* ── The loading window, the map's door, "The game could not start" ─────── */
+
+.boot-window {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-width: min(260px, 100%);
+  text-align: center;
+}
+
+.boot-window__art[hidden],
+.boot-window__actions[hidden] {
+  display: none;
+}
+
+/* The painted picture over the bar, big (the map for the map's door). */
+.boot-window__icon {
+  display: block;
+  width: 64px;
+  height: 64px;
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 60%));
+}
+
+/* The bar that runs while the game works: the kit's dark well with a gold
+   strip sliding through it (kit-meter.css's look). */
+.boot-window__bar {
+  position: relative;
+  width: min(220px, 100%);
+  height: 16px;
+  overflow: hidden;
+  border: 2px solid #140d07;
+  border-radius: 999px;
+  background: rgb(8 6 4 / 70%);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 14%);
+}
+
+.boot-window__bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  border-radius: inherit;
+  background: linear-gradient(#ffd36a, #f0a020 55%, #b86a0c);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 35%);
+  animation: boot-window-run 1.4s ease-in-out infinite;
+}
+
+@keyframes boot-window-run {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-window__bar > span {
+    width: 100%;
+    opacity: 0.55;
+    animation: none;
+  }
+}
+
+/* The words under the bar: painted on. */
+.win-boot .boot-status,
+.win-mapgate .boot-status {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* Failed: no bar, the words in the windows' warning yellow, the buttons under them. */
+.boot-window--failed .boot-window__bar {
+  display: none;
+}
+
+.boot-window--failed .boot-status {
+  color: #ffd27a;
+}
+
+.boot-window__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.boot-window__actions > .btn {
+  flex: 1 1 140px;
+  min-height: 44px;
+}
+
+/* "The game could not start" (StartFailedNotice.ts): centred on the dark page. */
+.start-failed {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+
+.start-failed__panel {
+  width: min(340px, 100%);
+}
+
+/* ── "You were away too long" / "Protection ended" ─────────────────────── */
+
+.away-screen.win-away {
+  width: min(360px, calc(100vw - 2 * var(--space-4)));
+}
+
+/* The hourglass and the time, big; what it was without under the time. */
+.away-screen__clock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+}
+
+.away-screen__icon {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 60%));
+}
+
+.away-screen__words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.away-screen__time {
+  color: #ffd27a;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.1;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.away-screen__without {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The sentence is for a screen reader: the clock says it. */
+.away-screen__line {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Reconnect: the one orange button, across the window. */
+.win-away .away-screen__actions {
+  justify-content: stretch;
+}
+
+.win-away .away-screen__actions > .btn {
+  flex: 1 1 auto;
+  min-height: 48px;
+}
+
+/* ── "Preparing map" (Map Room 2) ─────────────────────────────────────── */
+
+/* Its frame is the windows' (skin.css `.panel`); the patchwork inside, as `.panel.kit`. */
+:root[data-skin] .mr2-prepare__card.kit {
+  --skin-frame: var(--kit-frame);
+
+  background: var(--kit-bg) center / cover no-repeat padding-box;
+  box-shadow: inset 0 0 16px 2px rgb(0 0 0 / 55%);
+}
+
+.mr2-prepare__card.win-mapgate .mr2-prepare__title {
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The bar: the kit's dark well and gold fill (kit-meter.css). */
+.mr2-prepare__card.win-mapgate .mr2-prepare__track {
+  border: 2px solid #140d07;
+  border-radius: 999px;
+  background: rgb(8 6 4 / 70%);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 14%);
+}
+
+.mr2-prepare__card.win-mapgate .mr2-prepare__fill {
+  border-radius: inherit;
+  background: linear-gradient(#ffd36a, #f0a020 55%, #b86a0c);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 35%);
+}
+
+.mr2-prepare__card.win-mapgate .mr2-prepare__number {
+  color: #ffd27a;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* ── "No map yet" ──────────────────────────────────────────────────────── */
+
+/* The Map Room on a tin plate beside the line. */
+.win-nomap .map-prompt__offer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.map-prompt__picture {
+  flex: none;
+  width: 112px;
+  height: 112px;
+  padding: 4px;
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  object-fit: contain;
+}
+
+.win-nomap .map-prompt__text {
+  margin: 0;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-nomap .map-prompt__actions > .btn {
+  min-height: 44px;
+}
+
+/* ── "Your country" ────────────────────────────────────────────────────── */
+
+/* The chat bubble, the question and its "?" on one row. */
+.country-prompt__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.country-prompt__icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 60%));
+}
+
+.win-country .country-prompt__line {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-country .country-prompt__line.field__hint--error {
+  color: #ffb29c;
+}
+
+/* The list: a dark well, as in Settings. */
+:root[data-skin] .win-country .country-picker__list {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 12px stretch;
+  background: none;
+}
+
+/* ── Daydream's bar ───────────────────────────────────────────────────── */
+
+/* A small framed plate of the patchwork (as "New version"), the dreaming
+   monster on its left end, Back to game the orange main button. */
+:root[data-skin] .yard-view-bar.win-daydream {
+  padding: 6px 8px 6px 6px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 12px;
+  border-radius: 0;
+  border-image: var(--kit-frame) 100 fill / 26px round;
+  background: var(--kit-bg) center / cover no-repeat padding-box;
+  box-shadow: inset 0 0 12px 2px rgb(0 0 0 / 55%);
+  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 45%));
+  color: var(--kit-ink);
+}
+
+.yard-view-bar__dreamer {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 60%));
+}
+
+.win-daydream .yard-view-bar__title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* "Offline": a grey lamp and the word. */
+.win-daydream .yard-view-bar__line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #d9d1c4;
+  text-shadow: 0 1px 0 #000;
+}
+
+.win-daydream .yard-view-bar__line::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #c9c9c9, #7d7d7d 60%, #3c3c3c);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 60%);
+}
+
+/* Back to game: the windows' painted orange button (as "New version"'s Reload). */
+:root[data-skin] .yard-view-bar.win-daydream .yard-view-bar__back {
+  --btn-ascent: var(--font-display-ascent);
+  --btn-descent: var(--font-display-descent);
+
+  min-height: 44px;
+  padding: 0 2px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0 var(--skin-button-cap);
+  border-radius: 0;
+  border-image-source: var(--skin-button);
+  border-image-slice: 0 var(--skin-button-slice) fill;
+  border-image-width: 0 var(--skin-button-cap);
+  border-image-repeat: stretch;
+  background: none;
+  color: #fff;
+  font-family: var(--font-display);
+  text-shadow:
+    0 2px 0 var(--skin-button-stroke), 2px 0 0 var(--skin-button-stroke), -2px 0 0 var(--skin-button-stroke), 0 -2px 0 var(--skin-button-stroke);
+}
+
+/* ── The Events page ──────────────────────────────────────────────────── */
+
+/* An event that is on, and each one coming up: a tin plate on the patchwork. */
+:root[data-skin] .win-events :is(.events-card, .events-upcoming__item) {
+  padding: 12px 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+}
+
+/* Names painted on, with the windows' stroke. */
+.win-events :is(.events-card__title, .events-upcoming__title, .events-section__title) {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* "Coming up" and the calendar's heading: a sign word, not small grey capitals. */
+.win-events .events-section__title {
+  font-size: var(--text-md);
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+.win-events :is(.events-card__text, .events-upcoming__text, .events-calendar__count) {
+  color: #e6dccb;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 80%);
+}
+
+/* A coming event's words: two lines at most; its name and countdown say the rest. */
+.win-events .events-upcoming__text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.win-events :is(.events-card__countdown, .events-countdown) {
+  color: #ffd27a;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* A day of the calendar: a dark well in a steel rim; today the orange rim. */
+:root[data-skin] .win-events .events-day {
+  --kit-slot-width: 10px;
+
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / var(--kit-slot-width) stretch;
+  background: none;
+  box-shadow: none;
+}
+
+:root[data-skin] .win-events .events-day--today {
+  border-image-source: var(--kit-slot-on);
+  background: none;
+  box-shadow: none;
+}
+
+.win-events .events-day__label {
+  color: var(--kit-ink);
+  text-shadow: 0 1px 0 #000;
+}
+
+.win-events .events-day--today .events-day__label {
+  color: #ffd27a;
+}
+
+/* Loading, the error and "No event is on": words painted on. */
+.win-events .events-status {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}

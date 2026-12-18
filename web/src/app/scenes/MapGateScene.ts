@@ -4,6 +4,7 @@ import { MapRoomChoice, mapRoomOf, primeOwnYard } from "@/game/maproom/mapRoute"
 import type { Scene, SceneContext } from "../SceneManager";
 import { SceneName } from "../sceneName";
 import { bootButton, bootWindow, type BootWindow } from "./bootWindow";
+import { dockArtUrl } from "@/ui/yard/dockArt";
 
 /**
  * The door to "the map" when nothing on screen knows yet which one that is
@@ -35,7 +36,9 @@ export class MapGateScene implements Scene {
   async enter(context: SceneContext): Promise<void> {
     this.context = context;
     // The map's door (batch 9): the painted map over a running bar.
-    this.window = bootWindow({ title: "Map", words: OPENING_MAP, family: "win-mapgate", icon: "map" });
+    this.window = bootWindow({ title: "Map", words: OPENING_MAP, family: "win-mapgate",
+      picture: dockArtUrl("modern", "map"),
+    });
     context.overlay.content.append(this.window.wrapper);
 
     await this.open(this.window);
