@@ -927,7 +927,7 @@ describe("HatchTab: the info panel and the batch add", () => {
     expect(text(element, ".monsters-status")).toBe("Added 60 of 61 Pokeys — out of goo: Goo 15,000 spent.");
   });
 
-  it("fills the queue even when housing is full, and says the monsters will wait (#169)", () => {
+  it("fills the queue even when housing is full, said once by the housing bar (#169)", () => {
     const full = twoHatcheries({
       monsters: { saved: T0, housed: { C1: 108 }, hid: [10, 11], h: [["", 0, []], ["", 0, []]], hstage: [0, 0] },
     });
@@ -936,13 +936,10 @@ describe("HatchTab: the info panel and the batch add", () => {
     maxButton(element).click();
     expect(box(element).value).toBe("81");
     expect(addButton(element).disabled).toBe(false);
-    expect(text(element, ".hatch-add__warning")).toBe(
-      "Housing full: they wait for room",
-    );
+    // Said once, by the housing bar above: no line under Add (owner, desk 18 Dec 2026).
+    expect(element.querySelector<HTMLElement>(".hatch-add__warning")!.hidden).toBe(true);
     type(box(element), "4");
-    expect(text(element, ".hatch-add__warning")).toBe(
-      "Housing full: they wait for room",
-    );
+    expect(element.querySelector<HTMLElement>(".hatch-add__warning")!.hidden).toBe(true);
     expect(addButton(element).disabled).toBe(false);
   });
 

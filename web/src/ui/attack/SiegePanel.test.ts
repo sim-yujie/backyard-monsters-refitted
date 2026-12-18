@@ -23,10 +23,17 @@ describe("SiegePanel", () => {
       document.body,
     );
     const text = panel.element.textContent ?? "";
-    expect(text).toContain("Marilyn Monstroe");
-    expect(text).toContain("Level 2");
-    expect(text).toContain("Drop Marilyn Monstroe near enemy bunkers");
-    expect([...panel.element.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
+    expect(panel.element.querySelector(".attack-siege__name")!.textContent).toBe("Marilyn Monstroe");
+    // One plate as an Army row: the level tag, the stats as icons and numbers (owner, desk 18 Dec 2026).
+    expect(panel.element.querySelector<HTMLElement>(".attack-siege__level")!.textContent).toBe("L2");
+    expect(panel.element.querySelector<HTMLElement>(".attack-siege__level")!.title).toBe("Level 2");
+    expect(text).toContain("Drop her near enemy bunkers to lure out defenders.");
+    expect(panel.element.querySelector<HTMLElement>(".attack-siege__lead")!.title).toContain(
+      "Drop Marilyn Monstroe near enemy bunkers",
+    );
+    const stats = [...panel.element.querySelectorAll<HTMLElement>(".attack-siege__stat")];
+    expect(stats.map((item) => item.textContent)).toEqual(["1,500", "270", "11s"]);
+    expect(stats.map((item) => item.title)).toEqual([
       "Damage: Does up to 1500 damage when she explodes",
       "Attraction Range: Attracts all defending monsters within a range of 270",
       "Countdown: Marilyn Monstroe blows up after 11 seconds",

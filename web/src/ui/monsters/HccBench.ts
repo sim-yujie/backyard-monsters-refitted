@@ -498,8 +498,10 @@ export class HccBench {
     if (adding > 0) track.append(batchNumber("track", `+${short(adding)}`));
     box.append(numbers, track);
     // The card's one hint (owner, desk win-layout1): said here once, not under
-    // each hatchery's slot, while hatched monsters wait for room.
-    if (yard.hatcheries.some((one) => one.state === "stalled")) {
+    // each hatchery's slot, while hatched monsters wait for room, or while
+    // the housing and its queue fill every space, where Add says nothing more
+    // (owner, desk 18 Dec 2026: "Housing full" not said twice).
+    if (yard.hatcheries.some((one) => one.state === "stalled") || housed + coming >= room) {
       box.append(el("span", "hcc-housing__full", "Housing full"));
     }
     box.addEventListener("click", () => this.root.classList.toggle("hcc-show-housing"));
