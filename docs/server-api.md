@@ -839,6 +839,17 @@ env `INFERNO_ENABLED`, off unless `on`/`true`): switched off, each answers `403`
 `services/inferno/infernoGate.ts`) before anything is read. The player's progress is the
 server-only table `inferno_progress` (see §3).
 
+**The Inferno's next part** (beta 12, owner 18 Dec 2026, desk inferno-hide1) has a switch of its
+own, `infernoConfig.next` (env `INFERNO_NEXT`, off unless `on`/`true`), sent to the page as
+`flags.infernoNext` (1/0) on every `/base/load` and on `POST /bm/inferno/load`. Off (the default,
+as beta 12 ships): the Inferno table stops at Under Hall 6 and Block 3 (`propsFor("inferno")` is
+`INFERNO_COSTS_BEFORE_NEXT`, so every upgrade, Shiny, wall, planner and catch-up path refuses Under
+Hall 7 and Block 4), the Inferno has no fortify ladder (no Brimstone runes), a level 6 Compound
+holds 1,820 (`housingBunkerCapacity()`) and the one-time CPD6 Housing Expansion is not granted,
+the Inferno load sends no `pit`, Moloch's pit raid is never offered (his Inferno raids come at
+Under Hall 3+ as before), and `GET /bm/inferno/pit` and a `kind: "pit"` attack start answer `403`
+`reason: "infernoNextOff"` (`requireInfernoNext`). On: all of beta 12's Inferno.
+
 | Method | Path | Middleware | Request fields | Response (`ctx.body`) | Description |
 |---|---|---|---|---|---|
 | GET | `/api/:apiVersion/bm/inferno/state` | apiVersion, verifyUserAuth, verifyAccountStatus | none | `{ error: 0, now, cave: { shown, level, maxLevel: 5 }, emergence: { lastAt, nextAt, done }, descent: { level, destroyed: 0\|1[13], passed }, hasYard, korathUnlocked, korathNotice, underHall }` (unix seconds; `nextAt` 0 = any time, null once all five raids are done) | How far the player is on the way into the Inferno (`controllers/inferno/infernoState.ts`). `cave.shown`: Town Hall 5 or a cave already above level 0, once the tutorial is over (Flash: stage above 200). `descent.level` is Flash's counter, 1 + yards beaten, 14 once passed. `korathUnlocked` (WP 5.1, owner I10): the player owns an Inferno yard, so the Champion Cage raises Korath. `korathNotice`: Korath unlocked and the player not yet told (`POST /bm/inferno/korath/seen` clears it). `underHall` (WP 6.1): the Under Hall level of the player's Inferno yard as last saved, 0 before the Descent is passed (not read then) or with no Inferno yard; the main yard's build menu counts its Inferno buildings by it (see "Inferno buildings in the main yard" under "Yard actions"). Read-only. |

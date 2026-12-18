@@ -1,7 +1,9 @@
 import { BOMBS, type BombStats } from "@/game/combat/rules";
 import { formatAmount } from "@/ui/format";
+import { iconAmount } from "@/ui/gameIcon";
 import { Panel } from "@/ui/Panel";
 import { resourceIcon, resourceKeyOf } from "@/ui/resourceIcon";
+import { whyWrap } from "@/ui/yard/whyBubble";
 
 /**
  * The Catapult: resource bombs (`docs/design/attack-flow.md` §F4, §4.4;
@@ -78,6 +80,25 @@ const shortCost = (value: number): string => {
   return String(value);
 };
 
+/**
+ * A bomb's effect as painted icons and numbers (owner, desk 18 Dec 2026:
+ * "Replace text with graphic where possible"): "[fist] 7K" for a damage
+ * bomb, "[speed] x1.4 [shield] 40% [clock] 15s" for putty; the words on
+ * hover and for a screen reader.
+ */
+export const bombEffect = (bomb: BombStats): HTMLElement[] => {
+  if (bomb.damage > 0) {
+    const words = `${shortCost(bomb.damage)} damage per building`;
+    return [iconAmount("damage", shortCost(bomb.damage), { label: words, size: 24 })];
+  }
+  const armour = Math.round((bomb.damageMult ?? 0) * 100);
+  return [
+    iconAmount("speed", `x${bomb.speed ?? 1}`, { label: `Speed x${bomb.speed ?? 1}`, size: 24 }),
+    iconAmount("shield", `${armour}%`, { label: `Armour ${armour}%`, size: 24 }),
+    iconAmount("time", `${bomb.speedlength ?? 0}s`, { label: `For ${bomb.speedlength ?? 0} seconds`, size: 24 }),
+  ];
+};
+
 /** A putty bomb's effect as Flash words it: `bomb_pu_description` with its three figures. */
 export const puttyText = (bomb: BombStats): string =>
   `Enrages your monsters: speed x${bomb.speed ?? 1}, armour ${Math.round(
@@ -127,6 +148,8 @@ interface Row {
   readonly segments: readonly Segment[];
   readonly arm: HTMLButtonElement;
   readonly detail: HTMLElement;
+  /** Why the row cannot fire, for a screen reader (the greyed Arm's bubble shows it). */
+  readonly why: HTMLElement;
   /** The tier the player chose, or null for the default. */
   chosen: string | null;
 }
@@ -148,7 +171,7 @@ export class CatapultPanel {
     this.options = options;
     this.panel = new Panel({
       title: "Catapult",
-      className: "attack-catapult attack-picker",
+      className: "attack-catapult attack-picker kit",
       // In the attack dock the tab row is its title and way back (owner, 18 Nov 2026): no ✕.
       closable: options.onClose !== undefined,
       ...(options.onClose ? { onClose: options.onClose } : {}),
@@ -165,16 +188,16 @@ export class CatapultPanel {
       return;
     }
 
-    const lead = document.createElement("p");
-    lead.className = "attack-picker__lead";
-    lead.textContent = "Pick a size, arm it, then tap the yard.";
-    body.append(lead);
-
     for (const resource of [1, 2, 3]) {
       const tiers = BOMBS.filter((bomb) => bomb.resource === resource);
       if (tiers.length > 0) body.append(this.buildRow(resource, tiers));
     }
-    body.append(this.note);
+    // The one hint, at the foot as the Army tab's "Pick monsters, then tap
+    // ground", so the rows start where the Army tab's do.
+    const lead = document.createElement("p");
+    lead.className = "attack-picker__lead";
+    lead.textContent = "Pick a size, arm it, then tap the yard.";
+    body.append(this.note, lead);
   }
 
   get element(): HTMLElement {
@@ -252,10 +275,15 @@ export class CatapultPanel {
     arm.dataset["arm"] = String(resource);
     arm.setAttribute("aria-pressed", "false");
     arm.addEventListener("click", () => this.toggleArm(row));
-    foot.append(detail, arm);
+    // Why the row cannot fire: for a screen reader here, and in a bubble on a
+    // tap on the greyed Arm (whyWrap), so the effect line stays put (rule 7,
+    // notes/decisions/window-layout.md).
+    const why = document.createElement("span");
+    why.className = "attack-catapult__why u-visually-hidden";
+    foot.append(detail, whyWrap(arm, "attack-catapult__arm-wrap"), why);
 
     element.append(head, group, foot);
-    const row: Row = { resource, tiers, element, have, segments, arm, detail, chosen: null };
+    const row: Row = { resource, tiers, element, have, segments, arm, detail, why, chosen: null };
     this.rows.push(row);
     return element;
   }
@@ -333,13 +361,14 @@ export class CatapultPanel {
       // no taller than an open one.
       const block =
         why !== "" ? why : payable ? "" : `Not enough: you have ${formatAmount(have ?? 0)}.`;
-      row.detail.textContent =
-        block !== ""
-          ? block
-          : bomb.damage > 0
-            ? `${shortCost(bomb.damage)} damage per building`
-            : puttyText(bomb);
-      row.detail.classList.toggle("attack-catapult__detail--blocked", block !== "");
+      if (row.detail.dataset["bomb"] !== bomb.id) {
+        row.detail.dataset["bomb"] = bomb.id;
+        row.detail.replaceChildren(...bombEffect(bomb));
+        row.detail.title = bomb.damage > 0 ? `${shortCost(bomb.damage)} damage per building` : puttyText(bomb);
+      }
+      row.why.textContent = block;
+      if (block !== "") row.arm.dataset["why"] = block;
+      else delete row.arm.dataset["why"];
 
       const isArmed = armed === bomb.id;
       const usable = why === "" && payable;

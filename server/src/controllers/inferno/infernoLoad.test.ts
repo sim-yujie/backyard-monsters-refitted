@@ -216,6 +216,24 @@ describe("loading the Inferno yard", () => {
     expect(body.credits).toBe(40);
   });
 
+  test("with INFERNO_NEXT off: no pit, and flags.infernoNext 0; on: the pit and flags.infernoNext 1", async () => {
+    const before = process.env.INFERNO_NEXT;
+    try {
+      process.env.INFERNO_NEXT = "off";
+      const off = await loadInfernoYard(em as never, user(), NOW);
+      expect("pit" in off).toBe(false);
+      expect(off.flags).toEqual({ infernoNext: 0 });
+      // The progress row is not even read.
+      expect(calls).not.toContain(`findOne {"userid":7}`);
+      process.env.INFERNO_NEXT = "on";
+      const on = await loadInfernoYard(em as never, user(), NOW);
+      expect(on.pit).toBeDefined();
+      expect(on.flags).toEqual({ infernoNext: 1 });
+    } finally {
+      process.env.INFERNO_NEXT = before;
+    }
+  });
+
   test("answers the account's free speed-ups from the main save, the yard's own store kept (owner, 9 Dec 2026)", async () => {
     mainRow.storedata = { BEW: { q: 4 }, FREESP2: { q: 2 }, FREESP3: { q: 1 } };
     yardRow = freshYard({ storedata: { BEW: { q: 2 } } });

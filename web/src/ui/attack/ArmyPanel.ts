@@ -198,7 +198,7 @@ export class ArmyPanel {
     panels.set(bucket, this);
     this.onRetreatChampion = options.onRetreatChampion ?? null;
     this.onStanceChange = options.onStanceChange ?? null;
-    this.panel = new Panel({ title: options.title ?? "Army", closable: false, className: "map-panel attack-army" });
+    this.panel = new Panel({ title: options.title ?? "Army", closable: false, className: "map-panel attack-army kit" });
     this.element = this.panel.element;
 
     // The capacity bar: bucket cost against the flinger's payload.

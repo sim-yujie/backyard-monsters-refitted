@@ -648,12 +648,13 @@ export const fillLimits = (yard: HatchYard, target: HatchTarget, monster: string
 
 /**
  * The line under the box when the count is more than housing takes, or null:
- * patch 7.6.1 (astra): short enough for the kept line under Add.
+ * patch 7.6.1 (astra): short enough for the kept line under Add. None when
+ * nothing fits at all: the housing bar above already says "Housing full", so
+ * it is not said twice (owner, desk 18 Dec 2026, batch 1B "twice").
  */
 export const housingWarning = (yard: HatchYard, monster: string, count: number): string | null => {
   const fits = housingFits(yard, monster);
-  if (count <= fits) return null;
-  if (fits === 0) return "Housing full: they wait for room";
+  if (count <= fits || fits === 0) return null;
   return `${fits.toLocaleString("en-US")} fit in housing; ${(count - fits).toLocaleString("en-US")} wait for room`;
 };
 

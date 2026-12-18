@@ -30,9 +30,10 @@ import { centreWindow, type CentreWindow } from "@/ui/centreWindow";
 import { Panel } from "@/ui/Panel";
 import { costAmounts, resourceAmount, type ResourceRealm } from "@/ui/resourceIcon";
 import { INFERNO_LOCKED_MESSAGE, purseFunds } from "@/game/yard/surfaceInferno";
-import { BUILD_BLURBS, INFERNO_BUILD_BLURBS } from "./buildBlurbs";
+import { BUILD_BLURBS, infernoBuildBlurbs } from "./buildBlurbs";
 import { costFactChips } from "./costFactChips";
 import { ShinyButton } from "./ShinyButton";
+import { whyWrap } from "./whyBubble";
 import { onCoinBalance } from "@/game/eventCoins";
 import { coinAmount, coinWords } from "@/ui/events/coinUi";
 import "@/ui/styles/build-menu.css";
@@ -139,7 +140,7 @@ const offerHall = (offer: Pick<BuildOffer, "inferno">, kind: YardKind): string =
 const offerRealm = (offer: Pick<BuildOffer, "inferno">): ResourceRealm | undefined =>
   offer.inferno ? "inferno" : undefined;
 
-/** "2 of 3 built" and the like: what a tile says under its name. */
+/** "2 / 3" and the like: what a tile says under its name. */
 export const tileLine = (offer: BuildOffer, kind: YardKind = "main"): string => {
   if (offer.price !== undefined) return coinWords(offer.price);
   if (offer.stored !== null) return `${offer.stored} in storage`;
@@ -155,14 +156,22 @@ export const tileLine = (offer: BuildOffer, kind: YardKind = "main"): string => 
       return need ? `Needs ${needText(need, kind, hall)}` : "Not yet";
     }
     case "maxed":
-      return `${offer.owned} of ${offer.most} · all built`;
+      return `${offer.owned} / ${offer.most}`;
     default:
       return builtLine(offer);
   }
 };
 
-/** "2 of 3 built"; just "2 built" where nothing caps the count (the tribe yard editor). */
+/**
+ * "2 / 3": built of allowed, the number only (owner, desk 18 Dec 2026: "Just
+ * tell me how 1 / 6"); just "2 built" where nothing caps the count (the tribe
+ * yard editor).
+ */
 const builtLine = (offer: Pick<BuildOffer, "owned" | "allowed">): string =>
+  Number.isFinite(offer.allowed) ? `${offer.owned} / ${offer.allowed}` : `${offer.owned} built`;
+
+/** {@link builtLine} in words, for a screen reader and the hover: "2 of 3 built". */
+const builtWords = (offer: Pick<BuildOffer, "owned" | "allowed">): string =>
   Number.isFinite(offer.allowed) ? `${offer.owned} of ${offer.allowed} built` : `${offer.owned} built`;
 
 /** "a Housing", "3 Hatcheries at level 2". */
@@ -229,7 +238,9 @@ export class BuildMenu {
     this.onTownHall = options.onTownHall;
     this.onClose = options.onClose;
 
-    const panel = new Panel({ title: "Build", className: "build-menu", closable: false });
+    // `kit`: the junkyard kit's patchwork, cards and plates (kit.css; owner,
+    // desk hatch-layout1, 18 Dec 2026: the Hatchery's layout rolled out).
+    const panel = new Panel({ title: "Build", className: "build-menu kit", closable: false });
     this.element = panel.element;
     this.centre = centreWindow(this.element, () => this.close());
     this.element.hidden = true;
@@ -560,11 +571,15 @@ export class BuildMenu {
       // (tester, 8 Nov: under the tiles it was cut off at 1280x800).
       const purse = coinAmount(store.eventCoins, { className: "build-menu__coins", size: 24 });
       purse.setAttribute("aria-label", coinWords(store.eventCoins));
+      this.meta.title = "";
       this.meta.replaceChildren("You have ", purse);
     } else {
+      // The worker icon and "4 / 5 free", the number in place of a sentence
+      // (owner, desk 18 Dec 2026: "1 / 6", graphic over text); in words on hover.
+      this.meta.title = `${free} of ${workers.total} ${workers.total === 1 ? "worker" : "workers"} free`;
       this.meta.replaceChildren(
         glyph(WORKER, "build-menu__meta-icon"),
-        `${free} of ${workers.total} ${workers.total === 1 ? "worker" : "workers"} free`,
+        `${free} / ${workers.total} free`,
         outpost ? " · Outpost limits" : hall > 0 ? ` · ${hallName} level ${hall}` : ` · No ${hallName}`,
       );
     }
@@ -618,13 +633,6 @@ export class BuildMenu {
   }
 
   private drawLegend(hall: number, storage: boolean): void {
-    const key = (paths: readonly string[] | null, text: string): HTMLElement => {
-      const item = document.createElement("span");
-      item.className = "build-menu__key";
-      if (paths) item.append(glyph(paths, "build-menu__key-icon", 12));
-      item.append(text);
-      return item;
-    };
     // Decorations come from storage or for event coins: nothing is locked and
     // nothing runs out, so the build keys would only mislead.
     if (storage) {
@@ -636,11 +644,9 @@ export class BuildMenu {
       this.legend.replaceChildren(note);
       return;
     }
-    const parts: HTMLElement[] = [
-      key(null, "Ready to build come first."),
-      key(LOCK, "Dark shape: not yet"),
-      key(TICK, "Tick: you have them all"),
-    ];
+    // No key of sentences under the tiles: the lock and the tick on a card
+    // say it, and ready ones come first (rule 9, window-layout.md).
+    const parts: HTMLElement[] = [];
     if (this.onTownHall && hall > 0) {
       const upgrade = document.createElement("button");
       upgrade.type = "button";
@@ -686,6 +692,18 @@ export class BuildMenu {
     if (offer.status === "locked" && offer.gate?.reason === "requirements") {
       count.classList.add("build-tile__count--needs");
     }
+    // All built: the tick on the picture says it, so the board shows only
+    // the count; a screen reader still hears "all built" (rule 9, window-layout.md).
+    if (offer.status === "maxed" && offer.price === undefined && offer.stored === null) {
+      const spoken = document.createElement("span");
+      spoken.className = "u-visually-hidden";
+      spoken.textContent = " · all built";
+      count.replaceChildren(`${offer.owned} / ${offer.most}`, spoken);
+    }
+    // "2 / 3" read out as "2 of 3 built".
+    if (offer.status !== "locked" && offer.price === undefined && offer.stored === null) {
+      count.title = offer.status === "maxed" ? `${offer.owned} of ${offer.most}, all built` : builtWords(offer);
+    }
 
     button.append(picture(offer, "build-tile__picture", kind), title, count);
     item.append(button);
@@ -722,16 +740,20 @@ export class BuildMenu {
     title.textContent = name;
     const count = document.createElement("span");
     count.className = "build-info__count";
+    // A locked building's Needs list below says what it waits for: the head
+    // gives the count, not the same need again (rule 9, window-layout.md).
+    const needsSayIt = offer.needs.some((need) => !need.met);
     count.textContent =
-      offer.stored !== null || offer.status === "locked"
+      offer.stored !== null || (offer.status === "locked" && !needsSayIt)
         ? tileLine(offer, kind)
         : builtLine(offer);
+    if (count.textContent === builtLine(offer)) count.title = builtWords(offer);
     head.append(title, count);
 
     const blurb = document.createElement("p");
     blurb.className = "build-info__blurb";
     blurb.textContent =
-      (kind === "inferno" ? INFERNO_BUILD_BLURBS : BUILD_BLURBS)[offer.type] ??
+      (kind === "inferno" ? infernoBuildBlurbs() : BUILD_BLURBS)[offer.type] ??
       (offer.price !== undefined
         ? "A decoration. It goes anywhere inside your yard."
         : offer.stored !== null
@@ -754,7 +776,10 @@ export class BuildMenu {
     needsTitle.textContent = "Needs";
     const list = document.createElement("ul");
     list.className = "build-info__need-list";
+    const anyUnmet = offer.needs.some((need) => !need.met);
     for (const need of offer.needs) {
+      // Only what is still missing (rule 9, window-layout.md).
+      if (anyUnmet && need.met) continue;
       const line = document.createElement("li");
       line.className = `build-need build-need--${need.met ? "met" : "unmet"}`;
       const mark = glyph(need.met ? TICK : CROSS, "build-need__mark", 14);
@@ -766,6 +791,8 @@ export class BuildMenu {
       list.append(line);
     }
     needs.append(needsTitle, list);
+    // Needs all met say nothing the player acts on (rule 9, window-layout.md).
+    needs.hidden = offer.needs.every((need) => need.met);
 
     const facts = document.createElement("ul");
     facts.className = "build-info__facts";
@@ -795,8 +822,11 @@ export class BuildMenu {
     const reasonId = `build-gate-${offer.type}`;
     const saysWhy = gate !== null && gate.reason !== "townHall" && gate.reason !== "requirements";
     if (gate && saysWhy) {
+      // For a screen reader: a tap on the greyed Build says it in a bubble
+      // (whyWrap), so no line over it (rule 7, window-layout.md).
       const reason = gateLine(gate, kind, offer.inferno);
       reason.id = reasonId;
+      reason.classList.add("u-visually-hidden");
       actions.append(reason);
     }
 
@@ -813,7 +843,8 @@ export class BuildMenu {
     // Every worker busy still picks the building up: the "all workers busy"
     // box comes once a spot is chosen, and the build goes on there (#345).
     build.addEventListener("click", () => this.onPick(offer.type, false));
-    actions.append(build);
+    if (gate) build.dataset["why"] = gateSentence(gate, kind, offer.inferno);
+    actions.append(whyWrap(build, "build-info__build-wrap"));
 
     // Short of resources that fit in storage: buy what is missing and build
     // (Flash's top-up, issue #393). Tap, then tap again, then pick a spot.

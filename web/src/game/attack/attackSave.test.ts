@@ -418,23 +418,28 @@ describe("the pieces", () => {
 
   it("calls a camp won at the takeover threshold and a main yard by its damage", () => {
     // Won with buildings still standing: defeated, not destroyed (#152).
-    expect(describeOutcome("wild", "Kozu", 90)).toEqual({ outcome: "Victory! Kozu's camp is defeated.", tone: "win" });
+    expect(describeOutcome("wild", "Kozu", 90)).toEqual({ outcome: "Victory! Kozu's camp is defeated.", tone: "win", winAt: 90 });
     expect(describeOutcome("outpost", "Ann", 99.9).outcome).toBe("Victory! Ann's outpost is defeated.");
-    expect(describeOutcome("wild", "Kozu", 100)).toEqual({ outcome: "Victory! Kozu's camp is destroyed.", tone: "win" });
+    expect(describeOutcome("wild", "Kozu", 100)).toEqual({ outcome: "Victory! Kozu's camp is destroyed.", tone: "win", winAt: 90 });
     expect(describeOutcome("outpost", "Ann", 89.9).tone).toBe("lose");
-    expect(describeOutcome("outpost", "Ann", 89.9).outcome).toMatch(/still stands at 89% damage/);
+    // The damage and the 90% mark are the end window's bar (owner, desk 18 Dec 2026), not words.
+    expect(describeOutcome("outpost", "Ann", 89.9)).toEqual({ outcome: "Ann's outpost still stands.", tone: "lose", winAt: 90 });
     expect(describeOutcome("main", "Bob", 50).tone).toBe("win");
-    expect(describeOutcome("main", "Bob", 12.5)).toEqual({ outcome: "12% damage dealt to Bob's yard.", tone: "neutral" });
+    expect(describeOutcome("main", "Bob", 12.5)).toEqual({ outcome: "Damage dealt to Bob's yard.", tone: "neutral" });
+    // "Wild monsters' camp", never "Wild monsters's" (owner, desk 18 Dec 2026).
+    expect(describeOutcome("wild", "Wild monsters", 1).outcome).toBe("Wild monsters' camp still stands.");
   });
 
   it("names the guided start's practice camp as itself, not \"Practice camp's camp\" (#227)", () => {
     expect(describeOutcome("wild", "Practice camp", 100, true)).toEqual({
       outcome: "Victory! The practice camp is destroyed.",
       tone: "win",
+      winAt: 90,
     });
     expect(describeOutcome("wild", "Practice camp", 40, true)).toEqual({
-      outcome: "The practice camp still stands at 40% damage (90% wins).",
+      outcome: "The practice camp still stands.",
       tone: "lose",
+      winAt: 90,
     });
     // Every other wild camp keeps its wording.
     expect(describeOutcome("wild", "Legionnaire Tribe", 100).outcome).toBe("Victory! Legionnaire Tribe's camp is destroyed.");
@@ -576,7 +581,7 @@ describe("a Brukkarg event yard's outcome line (beta 12)", () => {
     expect(eventYardOutcome("Brukkarg", true, 31)).toEqual({ outcome: "Victory! Brukkarg's Town Hall is down.", tone: "win" });
     const standing = eventYardOutcome("Brukkarg", false, 95.6);
     expect(standing.tone).toBe("lose");
-    expect(standing.outcome).toBe("Brukkarg's Town Hall still stands (95% damage). Bring it down to win.");
+    expect(standing.outcome).toBe("Brukkarg's Town Hall still stands. Bring it down to win.");
     expect(standing.outcome).not.toContain("90%");
   });
 });

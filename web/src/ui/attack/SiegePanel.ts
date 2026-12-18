@@ -2,6 +2,8 @@ import type { SiegeStock } from "@/game/attack/AttackInput";
 import type { SiegeSnapshot } from "@/game/combat/rules/engine";
 import { siegeData, siegeValue, type SiegeId, type SiegeStat } from "@/game/combat/rules/siege";
 import { TICKS_PER_SECOND } from "@/game/combat/rules/stats";
+import { formatAmount } from "@/ui/format";
+import { iconAmount, type GameIconName } from "@/ui/gameIcon";
 import { Panel } from "@/ui/Panel";
 import { artUrl } from "../../artUrl";
 
@@ -44,6 +46,11 @@ const TEXT = {
   } satisfies Record<SiegeId, string>,
 } as const;
 
+/** The hint under the plate, cut where Flash's tooltip is long (owner, desk 18 Dec 2026: fewer words); Flash's on hover. */
+const SHORT_TIP: Partial<Record<SiegeId, string>> = {
+  decoy: "Drop her near enemy bunkers to lure out defenders.",
+};
+
 /** `label_<id>_stat<n>` and `<id>_stat<n>`, by the figure each line reads. */
 const STAT_TEXT: Record<SiegeId, Partial<Record<SiegeStat, { label: string; text: (value: number) => string }>>> = {
   decoy: {
@@ -60,6 +67,19 @@ const STAT_TEXT: Record<SiegeId, Partial<Record<SiegeStat, { label: string; text
     range: { label: "Range:", text: (v) => `Jars drop on all defensive towers within a range of ${v}` },
     durability: { label: "Durability:", text: (v) => `Can withstand ${v} damage` },
   },
+};
+
+/**
+ * Each stat as a painted icon and its number (owner, desk 18 Dec 2026:
+ * "Replace text with graphic where possible"), the Flash sentence on hover
+ * and for a screen reader.
+ */
+const STAT_ICON: Record<SiegeStat, { icon: GameIconName; amount: (value: number) => string }> = {
+  damage: { icon: "damage", amount: (v) => formatAmount(v) },
+  range: { icon: "range", amount: (v) => formatAmount(v) },
+  duration: { icon: "time", amount: (v) => `${v}s` },
+  lootBonus: { icon: "production", amount: (v) => `${formatAmount(v)}/s` },
+  durability: { icon: "health", amount: (v) => formatAmount(v) },
 };
 
 /** Where the popup is: Flash's `_state` 0, 1 and 2. */
@@ -139,7 +159,7 @@ export class SiegePanel {
     const data = siegeData(weapon.id);
     this.panel = new Panel({
       title: data?.name ?? weapon.id,
-      className: "attack-siege attack-picker",
+      className: "attack-siege attack-picker kit",
       // In the attack dock the tab row is its title and way back (owner, 18 Nov 2026): no ✕.
       closable: options.onClose !== undefined,
       ...(options.onClose ? { onClose: options.onClose } : {}),
@@ -147,21 +167,46 @@ export class SiegePanel {
     this.panel.element.dataset["hotkey"] = "S";
     this.panel.element.dataset["weapon"] = weapon.id;
 
+    // One plate, as an Army row (owner, desk 18 Dec 2026: "Catapult and
+    // decoy misaligned"): the weapon's picture, its name and level tag, its
+    // stats as icons and numbers, Fire at the end.
     const head = document.createElement("div");
     head.className = "attack-siege__head";
     const image = document.createElement("img");
     image.className = "attack-siege__image";
     image.src = artUrl(`/assets/siegebuttons/${weapon.id}.png`);
     image.alt = "";
-    const level = document.createElement("p");
+    const label = document.createElement("span");
+    label.className = "attack-siege__label";
+    const name = document.createElement("span");
+    name.className = "attack-siege__name";
+    name.textContent = data?.name ?? weapon.id;
+    const level = document.createElement("span");
     level.className = "attack-siege__level";
-    level.textContent = TEXT.level(weapon.level);
+    level.textContent = `L${weapon.level}`;
+    level.title = TEXT.level(weapon.level);
+    label.append(name, level);
+
+    const stats = document.createElement("span");
+    stats.className = "attack-siege__stats";
+    for (const stat of data?.stats ?? []) {
+      const words = STAT_TEXT[weapon.id][stat];
+      const value = data ? siegeValue(data[stat], weapon.level) : null;
+      if (!words || value === null) continue;
+      const sentence = `${words.label} ${words.text(value)}`;
+      const chip = iconAmount(STAT_ICON[stat].icon, STAT_ICON[stat].amount(value), { label: sentence, size: 24 });
+      chip.classList.add("attack-siege__stat");
+      chip.dataset["stat"] = stat;
+      chip.title = sentence;
+      stats.append(chip);
+    }
+
     this.fire = document.createElement("button");
     this.fire.type = "button";
     this.fire.className = "btn btn--primary attack-siege__fire";
     this.fire.dataset["fire"] = weapon.id;
     this.fire.addEventListener("click", () => this.options.onFire());
-    head.append(image, level, this.fire);
+    head.append(image, label, stats, this.fire);
 
     this.hint = document.createElement("p");
     this.hint.className = "attack-siege__hint";
@@ -182,26 +227,16 @@ export class SiegePanel {
     this.bar.append(this.barFill);
     this.status.append(this.time, this.bar);
 
+    // The one hint, at the foot as the Army tab's "Pick monsters, then tap ground".
     const tooltip = document.createElement("p");
-    tooltip.className = "attack-picker__lead";
-    tooltip.textContent = TEXT.tooltip[weapon.id];
-    const stats = document.createElement("ul");
-    stats.className = "attack-siege__stats";
-    for (const stat of data?.stats ?? []) {
-      const words = STAT_TEXT[weapon.id][stat];
-      const value = data ? siegeValue(data[stat], weapon.level) : null;
-      if (!words || value === null) continue;
-      const item = document.createElement("li");
-      const label = document.createElement("strong");
-      label.textContent = `${words.label} `;
-      item.append(label, words.text(value));
-      stats.append(item);
-    }
+    tooltip.className = "attack-picker__lead attack-siege__lead";
+    tooltip.textContent = SHORT_TIP[weapon.id] ?? TEXT.tooltip[weapon.id];
+    tooltip.title = TEXT.tooltip[weapon.id];
 
     this.note = document.createElement("p");
     this.note.className = "attack-picker__note";
 
-    this.panel.body.append(head, this.hint, this.status, tooltip, stats, this.note);
+    this.panel.body.append(head, this.status, this.hint, this.note, tooltip);
   }
 
   get element(): HTMLElement {
