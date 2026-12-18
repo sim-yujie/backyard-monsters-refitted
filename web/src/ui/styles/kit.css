@@ -493,8 +493,9 @@
    roll-out gives it); to move a window, move its class to another line.
    Later lines win when a window has classes on two lines (an attack's panels
    also carry `map-panel`). */
-.panel:is(.building-window, .monsters-screen, .building-panel) {
-  /* a: building cards and the monster buildings (Hatchery, Housing, Locker...) */
+.panel:is(.building-window, .monsters-screen, .building-panel, .win-popup) {
+  /* a: building cards, the monster buildings (Hatchery, Housing, Locker...) and
+     the small pop-ups (warnings, questions) */
   --kit-bg: var(--kit-bg-a);
   --kit-bg-tall: var(--kit-bg-a-tall);
 }
@@ -505,14 +506,15 @@
   --kit-bg-tall: var(--kit-bg-b-tall);
 }
 
-.panel:is(.map-panel, .xfer-tray, .takeover-dialog, .takeover-first-open, .friends-screen, .help-panel, .mail-screen, .alliance-window, .win-maproom, .win-friends, .win-mail, .win-alliance) {
+.panel:is(.map-panel, .xfer-tray, .friends-screen, .help-panel, .mail-screen, .alliance-window, .star-editor, .win-maproom, .win-friends, .win-mail, .win-alliance) {
   /* c: social: Map Room, Friends, Mail, Alliance */
   --kit-bg: var(--kit-bg-c);
   --kit-bg-tall: var(--kit-bg-c-tall);
 }
 
-.panel:is(.goals-panel, .ach-screen, .leaderboard-popup, .defences-screen, .win-goals, .win-achievements, .win-leaderboard, .win-reports, .win-defences) {
-  /* d: progress: Goals, Achievements, Leaderboard, Reports, Defences */
+.panel:is(.goals-panel, .ach-screen, .leaderboard-popup, .defences-screen, .win-goals, .win-achievements, .win-leaderboard, .win-reports, .win-defences, .win-settings, .win-support, .win-bugreport) {
+  /* d: progress (Goals, Achievements, Leaderboard, Reports, Defences) and the
+     forms (Settings, Support, bug report): rows on a tidy grid */
   --kit-bg: var(--kit-bg-d);
   --kit-bg-tall: var(--kit-bg-d-tall);
 }

@@ -58,5 +58,8 @@ describe("kit backgrounds", () => {
     expect(family(".ach-screen")).toBe("d");
     expect(family(".attack-army")).toBe("e");
     expect(family(".attack-end")).toBe("e");
+    expect(family(".win-alliance")).toBe("c");
+    expect(family(".win-settings")).toBe("d");
+    expect(family(".win-popup")).toBe("a");
   });
 });
