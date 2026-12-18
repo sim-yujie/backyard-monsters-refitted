@@ -145,6 +145,20 @@ describe("BuildingPanel: a tower at rest", () => {
     expect(infoLines(element)[0]).toMatch(/^Range /);
   });
 
+  it("the health gain is the maximum's, even on a damaged building, and never an info row", () => {
+    const { element } = setup([HALL, building(2, 20, 4, { hp: 5_000 })], 2);
+    expect(spokenText(element.querySelector('.building-upgrade__gain[data-row="Health"]')!)).toBe(
+      "Health 17,640 → 26,460",
+    );
+    expect(infoLines(element).some((line) => line.startsWith("Health"))).toBe(false);
+  });
+
+  it("no health gain, and no Health row, at the top level", () => {
+    const { element } = setup([building(1, 14, 10), building(2, 20, 10)], 2);
+    expect(element.querySelector('.building-upgrade__gain[data-row="Health"]')).toBeNull();
+    expect(infoLines(element).some((line) => line.startsWith("Health"))).toBe(false);
+  });
+
   it("a harvester's rate and a silo's room as resource icons and numbers", () => {
     const snapper = setup([HALL, building(2, 1, 1)], 2).element;
     expect(infoLines(snapper)).not.toContain("Makes Twigs 720/h");
@@ -152,7 +166,7 @@ describe("BuildingPanel: a tower at rest", () => {
     const silo = setup([HALL, building(2, 6, 1)], 2).element;
     expect(infoLines(silo)).not.toContain("Storage added Twigs Pebbles Putty Goo +7,500");
     expect(spokenText(silo.querySelector(".building-upgrade__gains")!)).toBe(
-      "Storage added +7,500 → +15,000",
+      "Storage added +7,500 → +15,000 Health 750 → 1,400",
     );
   });
 
@@ -163,9 +177,15 @@ describe("BuildingPanel: a tower at rest", () => {
     expect(block.querySelector(".building-panel__heading")?.textContent).toBe("Lv 4 → 5");
     expect(words).toContain("Upgrade time · 1 worker 6h 45m");
     // The gains, beside the button: icon or word, "now → next".
-    expect(spokenText(block.querySelector(".building-upgrade__gains")!)).toBe("Range 190 → 200 Damage 80/s → 100/s");
+    // The maximum health's gain comes last, with the heart (owner, 18 Dec).
+    expect(spokenText(block.querySelector(".building-upgrade__gains")!)).toBe(
+      "Range 190 → 200 Damage 80/s → 100/s Health 17,640 → 26,460",
+    );
     expect(block.querySelector('.building-upgrade__gain[data-row="Damage"] img')?.getAttribute("aria-label")).toBe(
       "Damage",
+    );
+    expect(block.querySelector('.building-upgrade__gain[data-row="Health"] img')?.getAttribute("aria-label")).toBe(
+      "Health",
     );
     expect(words).toContain("Twigs");
     expect(words).toContain("Pebbles");

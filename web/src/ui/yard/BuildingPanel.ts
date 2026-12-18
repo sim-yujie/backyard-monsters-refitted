@@ -620,10 +620,16 @@ export class BuildingPanel {
       : { rows: [], list: null, yardList: null };
     // With an upgrade to offer, what it changes sits in the upgrade plate
     // instead (`upgradeGains`), and only there: a fact is never said twice
-    // (owner, desk win-layout1). The health is the health block's.
-    this.gains = this.yard && panelModel(building, this.yard.store).upgrade ? rows.filter((row) => row.next) : [];
-    const withNext = this.gains.length === 0;
+    // (owner, desk win-layout1). The health is the health block's; only its
+    // maximum's gain joins the plate, after the building's own stats
+    // ("… · [heart] 64,000 → 80,000", owner, 18 Dec).
     const healthLabel = buildingHealthLabel(building.type);
+    const changed = rows.filter((row) => row.next);
+    this.gains =
+      this.yard && panelModel(building, this.yard.store).upgrade
+        ? [...changed.filter((row) => row.label !== healthLabel), ...changed.filter((row) => row.label === healthLabel)]
+        : [];
+    const withNext = this.gains.length === 0;
     const shown = rows.filter((row) => row.label !== healthLabel && !this.gains.includes(row));
     this.info.replaceChildren();
     for (const row of shown) {

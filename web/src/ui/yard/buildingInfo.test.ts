@@ -163,7 +163,40 @@ describe("towers", () => {
   });
 
   it("the Champion Cage's own health says it is the cage's, not its champion's", () => {
-    expect(rowsOf({ t: 114, l: 1 })[0]).toMatchObject({ label: "Cage health", now: { text: "10,000 / 10,000" } });
+    expect(rowsOf({ t: 114, l: 1 })[0]).toMatchObject({ label: "Cage health", now: { text: "10,000" } });
+  });
+});
+
+/**
+ * The health row carries the maximum health now and at the next level, for the
+ * upgrade plate's "[heart] 17,640 → 26,460" (owner, 18 Dec); the current
+ * health is the health block's alone. Cannon and Sniper Towers share the
+ * ladder 6,000 / 9,000 / 12,600 / 17,640 / 26,460 … 98,200; a Twig Snapper's
+ * runs 500 / 950 / 1,800 … 165,000; type 16 stays at 64,000 from 1 to 2.
+ */
+describe("maximum health now and next", () => {
+  it("a tower's health gains from the HP ladder", () => {
+    expect(row({ t: 21, l: 4 }, "Health")).toEqual({
+      label: "Health",
+      now: { text: "17,640" },
+      next: { text: "26,460" },
+    });
+  });
+
+  it("a resource building's health gains too", () => {
+    expect(row({ t: 1, l: 2 }, "Health")).toEqual({ label: "Health", now: { text: "950" }, next: { text: "1,800" } });
+  });
+
+  it("is the maximum, never the damaged health now", () => {
+    expect(row({ t: 21, l: 4, hp: 5_000 }, "Health")?.now).toEqual({ text: "17,640" });
+  });
+
+  it("has no next value at the top level", () => {
+    expect(row({ t: 21, l: 10 }, "Health")).toEqual({ label: "Health", now: { text: "98,200" } });
+  });
+
+  it("has no next value when the next level keeps the same health", () => {
+    expect(row({ t: 16, l: 1 }, "Health")?.next).toBeUndefined();
   });
 });
 
@@ -364,7 +397,12 @@ describe("on an outpost (#191)", () => {
   });
 
   it("reads the core's 200,000 health from the outpost table", () => {
-    expect(label(onOutpost({ t: 112, l: 1 }), "Health")?.now).toEqual({ text: "200,000 / 200,000" });
+    expect(label(onOutpost({ t: 112, l: 1 }), "Health")?.now).toEqual({ text: "200,000" });
+  });
+
+  it("an outpost tower's health gains on the outpost's own ladder, and stops at its cap", () => {
+    expect(label(onOutpost({ t: 23, l: 5 }), "Health")).toMatchObject({ now: { text: "34,400" }, next: { text: "60,200" } });
+    expect(label(onOutpost({ t: 23, l: 6 }), "Health")?.next).toBeUndefined();
   });
 
   it("gives an outpost Flinger one cell a level", () => {
