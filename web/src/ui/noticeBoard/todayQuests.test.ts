@@ -551,6 +551,97 @@ describe("the Alerts poster", () => {
     }
   });
 
+  describe("as a digest (owner, desk 18 Dec 2026: pick C)", () => {
+    const repair = (id: number, t: number) => ({ kind: "repair", id, t, at: NOW - 600, detail: { max: 10_000, from: 1_200 } });
+    const repairs = (id: number, at: number, jobs: ReturnType<typeof repair>[], over: Partial<GameNotification> = {}): GameNotification =>
+      alert(id, { kind: "jobs", at, jobs: jobs as never, ...over });
+
+    it("one headline per kind, the same building once with its count, at most six pictures then '+N'", () => {
+      // Nine kinds of building, 13 repairs: five pictures, then "+N" for the other four kinds' buildings.
+      const types = [15, 15, 20, 20, 20, 21, 22, 23, 25, 13, 13, 117, 118];
+      const list = [repairs(5, NOW - 600, types.map((t, i) => repair(100 + i, t)))];
+      const alerts = feed({ list, unread: 1 });
+      const body = build(contextOf(questsView(), alerts), "alerts");
+      const row = body.querySelector<HTMLElement>('.nb-alert[data-id="5"]')!;
+      expect(row.querySelector(".nb-digest__head")?.textContent).toBe("13 repairs finished");
+      const pics = [...row.querySelectorAll<HTMLElement>(".nb-pic")];
+      expect(pics).toHaveLength(5);
+      expect(pics.map((pic) => pic.querySelector(".nb-pic__n")?.textContent ?? "")).toEqual(["×2", "×3", "", "", ""]);
+      const more = row.querySelector<HTMLButtonElement>(".nb-strip__more")!;
+      // The rest: 25, 13 ×2, 117 and 118, five buildings.
+      expect(more.textContent).toBe("+5");
+      more.click();
+      // Opening the rest is not reading it.
+      expect(alerts.markRead).not.toHaveBeenCalled();
+      const opened = body.querySelector<HTMLElement>('.nb-alert[data-id="5"]')!;
+      expect(opened.querySelectorAll(".nb-pic")).toHaveLength(9);
+      expect(opened.querySelector(".nb-strip__more")).toBeNull();
+    });
+
+    it("a picture shows its building (the first of its kind) and reads the row", () => {
+      const list = [repairs(5, NOW - 600, [repair(41, 20), repair(42, 20)])];
+      const alerts = feed({ list, unread: 1 });
+      const ctx = contextOf(questsView(), alerts);
+      const body = build(ctx, "alerts");
+      const pic = body.querySelector<HTMLButtonElement>('.nb-alert[data-id="5"] button.nb-pic')!;
+      expect(pic.getAttribute("aria-label")).toBe(`Show ${typeName(20)} ×2`);
+      pic.click();
+      expect(ctx.mounts.scene.focusBuilding).toHaveBeenCalledWith(41);
+      expect(ctx.close).toHaveBeenCalled();
+      expect(alerts.markRead).toHaveBeenCalledWith(5);
+    });
+
+    it("70 Blocks are one picture ×70", () => {
+      const list = [repairs(5, NOW - 600, Array.from({ length: 70 }, (_, i) => repair(500 + i, 17)))];
+      const body = build(contextOf(questsView(), feed({ list, unread: 1 })), "alerts");
+      const pics = body.querySelectorAll(".nb-pic");
+      expect(pics).toHaveLength(1);
+      expect(pics[0]?.querySelector(".nb-pic__n")?.textContent).toBe("×70");
+      expect(body.querySelector(".nb-digest__head")?.textContent).toBe("70 repairs finished");
+    });
+
+    it("the same kind on the same yard within an hour is one row; a tap reads every alert in it", () => {
+      const list = [
+        repairs(9, NOW - 600, [repair(1, 20)]),
+        repairs(8, NOW - 1_800, [repair(2, 21), repair(3, 21)], { read: true }),
+        repairs(7, NOW - 3_000, [repair(4, 22)]),
+        // Over an hour before the newest: a row of its own.
+        repairs(6, NOW - 600 - 3_700, [repair(5, 22)]),
+      ];
+      const alerts = feed({ list, unread: 3 });
+      const body = build(contextOf(questsView(), alerts), "alerts");
+      const rows = [...body.querySelectorAll<HTMLElement>(".nb-alert")];
+      expect(rows.map((row) => row.dataset["id"])).toEqual(["9", "6"]);
+      expect(rows[0]?.querySelector(".nb-digest__head")?.textContent).toBe("4 repairs finished");
+      expect(rows[0]?.querySelector(".nb-alert__meta")?.textContent).toBe("10 min ago");
+      expect(rows[0]?.querySelector(".nb-alert__dot")).not.toBeNull();
+      rows[0]!.click();
+      expect(alerts.markRead).toHaveBeenCalledWith([9, 8, 7]);
+    });
+
+    it("an attack keeps its own line and swords; an outpost's row names its yard on the meta line", () => {
+      const attack = alert(4, {
+        kind: "away",
+        jobs: [
+          {
+            kind: "yardAttacked",
+            id: "4999",
+            t: null,
+            at: NOW - 600,
+            detail: { text: "turnip952 attacked your yard.", subject: "turnip952 attacked your yard", stats: { damage: 34, loot: { r1: 12_330 } } },
+          },
+        ] as never,
+      });
+      const outpost = repairs(3, NOW - 900, [repair(1, 20)], { baseid: OUTPOST });
+      const body = build(contextOf(questsView(), feed({ list: [attack, outpost], unread: 2 })), "alerts");
+      const row = body.querySelector<HTMLElement>('.nb-alert[data-id="4"]')!;
+      expect(row.textContent).toContain("turnip952 attacked your yard");
+      expect(row.querySelector(".nb-alert__icon img")?.getAttribute("src") ?? "").toContain("swords");
+      expect(body.querySelector('.nb-alert[data-id="3"] .nb-alert__meta')?.textContent).toBe("15 min ago · Outpost");
+      expect(body.querySelector('.nb-alert[data-id="3"] button.nb-pic')).toBeNull();
+    });
+  });
+
   it("is never NEW itself: its unread count goes on the Today sign (and so the button)", () => {
     const ctx = contextOf(questsView(), feed({ unread: 4 }));
     expect(byId(ctx, "alerts").newKey).toBeNull();

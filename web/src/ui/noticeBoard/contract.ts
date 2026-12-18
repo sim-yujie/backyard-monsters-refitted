@@ -114,8 +114,8 @@ export interface AlertsFeed {
   readonly unread: number;
   /** Reads the list again. */
   load(): Promise<void>;
-  /** Marks one read, or all of them. */
-  markRead(id: number | "all"): Promise<void>;
+  /** Marks one read, several (a merged row), or all of them. */
+  markRead(id: number | readonly number[] | "all"): Promise<void>;
 }
 
 /** The result of a claim made from a poster: null when it worked, else the refusal's words. */
