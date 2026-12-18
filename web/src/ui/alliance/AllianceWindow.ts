@@ -1849,7 +1849,8 @@ export class AllianceWindow {
     const officers = officerCount(this.members);
     const me = this.myId() ?? -1;
     const activity = hasActivity(this.members);
-    if (activity) nodes.push(this.activityBar(), this.columnHeads());
+    // The Helped meter on its own row under the chips, at every size.
+    if (activity) nodes.push(this.activityBar(), this.helpedMeter(), this.columnHeads());
     const shown = activity ? viewMembers(this.members, this.memberView) : this.members;
     list.append(...shown.map((member) => this.memberRow(alliance, member, memberActions(alliance, member, me, officers))));
     nodes.push(list);
@@ -1891,7 +1892,7 @@ export class AllianceWindow {
     // bars instead of sentences with numbers). The sentence stays for a
     // screen reader.
     const resets = make("p", "alliance__activity-note alliance__activity-note--head u-visually-hidden", this.resetsNote());
-    bar.append(chips, this.helpedMeter(), resets);
+    bar.append(chips, resets);
     return bar;
   }
 

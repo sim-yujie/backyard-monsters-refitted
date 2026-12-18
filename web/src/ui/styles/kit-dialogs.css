@@ -703,3 +703,64 @@
     left: calc(100% - 26px);
   }
 }
+
+/* ── Fixes after the first critique (round 1) ───────────────────────────── */
+
+/* "Quality: Medium" is a fact, not a button: the wrench and plain words. */
+.win-popup .quality-tag {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-image: none;
+  color: #ffd27a;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The quick check's title in the windows' yellow, not an error red. */
+:root[data-skin] .presence-check.kit .presence-check__title {
+  color: #ffd27a;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* Report a bug: Send stays in sight on a wooden board at the window's foot
+   while the form above it scrolls. */
+:root[data-skin] .win-bugreport .bug-report__actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 10px 14px;
+  border: 0 solid transparent;
+  border-image: var(--kit-rack) var(--kit-rack-slice) fill / 18px stretch;
+}
+
+/* Settings: the drop-downs one width, their right edges in line. */
+@media (min-width: 621px) {
+  :root[data-skin] .win-settings select.account-settings__select {
+    width: 230px;
+  }
+}
+
+/* The empty blocked / muted lines are plain facts: quiet grey, not yellow. */
+.win-settings .account-settings__players + .field__hint,
+.win-settings .account-settings__section > .field__hint:not(.field__hint--error, .account-settings__hint--tucked) {
+  color: rgb(255 248 236 / 65%);
+}
+
+/* "Look and sound" over the first plate repeats the tab's own name. */
+.win-settings #account-settings-pane-look > .account-settings__section:first-child > .account-settings__heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* "New version": its dismiss is the windows' painted close disc. */
+:root[data-skin] .update-prompt.kit .update-prompt__close {
+  border-image: none;
+  background: var(--skin-close, url("/ui/skin/scrap/close.webp")) center / contain no-repeat;
+  color: transparent;
+  text-shadow: none;
+}
