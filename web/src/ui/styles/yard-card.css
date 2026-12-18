@@ -877,3 +877,12 @@
 .kit.yard-card .mr2-chip--open {
   display: none;
 }
+
+/* A phone: the storage's four piles as two lines of two inside the well,
+   so no number runs into the next pile. */
+@media (max-width: 620px) {
+  .kit.yard-card .yard-card__stores {
+    grid-template-columns: repeat(2, max-content);
+    gap: 2px var(--space-5);
+  }
+}

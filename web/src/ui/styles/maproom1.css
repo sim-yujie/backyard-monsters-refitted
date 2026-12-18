@@ -1584,3 +1584,11 @@
   background-color: transparent;
   color: var(--kit-ink);
 }
+
+/* "Ready to send" in the footer already says what the card's "You can send"
+   says: where the footer shows, the card does not repeat it (rule 9). */
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .mr1.kit .mr1-card .mr1-send {
+    display: none;
+  }
+}
