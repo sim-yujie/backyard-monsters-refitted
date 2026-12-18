@@ -18,6 +18,7 @@ import { resourceIcon } from "@/ui/resourceIcon";
 import { AWAY_PREFIX, jobLine, jobLineText } from "@/ui/yard/JobNotices";
 import { artUrl } from "../../artUrl";
 import { registerBoardTab, type BoardContext, type BoardTab, type PosterSpec } from "./contract";
+import { alertIds, alertsLook, collapsedLine, digestAlerts, isAttackAlert, pictureLine } from "./alertsTidy";
 import {
   posterBody,
   posterButton,
@@ -568,12 +569,22 @@ const alertRow = (ctx: BoardContext, alert: GameNotification): HTMLElement => {
           ctx.mounts.scene.focusBuilding(buildingId);
         }
       : null;
+  // PROTOTYPE (proto/alerts-tidy): ?alerts=a|b|c draws the row's words as pictures or one collapsed line.
+  const look = alertsLook();
+  const redraw = (): void => row.replaceWith(alertRow(ctx, alert));
+  const tidy =
+    look === "a" || look === "c"
+      ? pictureLine(alert, yard, select, redraw)
+      : look === "b"
+        ? collapsedLine(alert, yard, select, redraw)
+        : null;
   const line =
-    alert.kind === "achievement" || alert.kind === "friend" ? el("span", "", words) : jobLine(alert.kind, alert.jobs, select, yard);
-  if (alert.kind === "away") dropAwayNode(line);
+    tidy ??
+    (alert.kind === "achievement" || alert.kind === "friend" ? el("span", "", words) : jobLine(alert.kind, alert.jobs, select, yard));
+  if (!tidy && alert.kind === "away") dropAwayNode(line);
   line.classList.add("nb-alert__text");
   const badge = el("span", "nb-alert__icon");
-  badge.append(posterIcon(alertIcon(alert, line), 24));
+  badge.append(posterIcon(tidy && isAttackAlert(alert) ? "swords" : alertIcon(alert, line), 24));
   if (!alert.read) badge.append(el("span", "nb-alert__dot"));
   const what = el("span", "nb-alert__what");
   const meta = el("span", "nb-alert__meta", [sentText(alert.at, ctx.now()), ...alertYard(alert, here)].join(" · "));
@@ -584,7 +595,8 @@ const alertRow = (ctx: BoardContext, alert: GameNotification): HTMLElement => {
   const tab = alert.kind === "friend" ? friendLineTab(alert.jobs) : null;
   const baiter = alert.kind === "friend" ? friendLineBaiter(alert.jobs) : null;
   const read = (): void => {
-    if (!alert.read) void ctx.alerts.markRead(alert.id);
+    // A digest row (look c) stands for several alerts: all of them are read.
+    if (!alert.read) for (const id of alertIds(alert)) void ctx.alerts.markRead(id);
     const openBaiter = baiter ? baiterOpener() : null;
     const openFriends = tab ? friendsOpener() : null;
     if (baiter && openBaiter) {
@@ -639,9 +651,12 @@ const alertsPoster = (): PosterSpec => ({
       body.append(quiet);
       return body;
     }
-    const rows = el("ul", "nb-alerts");
+    const look = alertsLook();
+    const rows = el("ul", `nb-alerts${look === "today" ? "" : ` nb-alerts--${look}`}`);
     rows.setAttribute("aria-label", "Your alerts");
-    rows.append(...list.slice(0, ALERT_ROWS).map((alert) => alertRow(ctx, alert)));
+    // Look c merges the same kind of alert on the same yard within an hour (display only).
+    const shown = look === "c" ? digestAlerts(list.slice(0, ALERT_ROWS)) : list.slice(0, ALERT_ROWS);
+    rows.append(...shown.map((alert) => alertRow(ctx, alert)));
     // Over the list, so it is in sight however long the list is.
     const all = posterButton("Mark all read", () => void ctx.alerts.markRead("all"), "ghost");
     all.classList.add("nb-alerts__all");
