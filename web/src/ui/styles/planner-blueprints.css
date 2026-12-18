@@ -74,8 +74,8 @@
 }
 
 :root[data-skin] .kit .planner-bp__input:focus-visible {
-  outline: 2px solid rgb(255 170 70 / 85%);
-  outline-offset: 1px;
+  border-image-source: var(--kit-slot-on);
+  outline: none;
 }
 
 :root[data-skin] .kit .planner-bp__input::placeholder {
@@ -108,6 +108,41 @@
   margin: 0;
   accent-color: #e8741c;
   cursor: pointer;
+}
+
+/* In the kit the tick box is a dark well in a steel rim (the slot); ticked,
+   the rim turns orange and a painted-looking tick sits in it. */
+:root[data-skin] .kit .planner-bp__traps {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 12px stretch;
+  background: none;
+}
+
+:root[data-skin] .kit .planner-bp__traps:checked {
+  border-image-source: var(--kit-slot-on);
+}
+
+:root[data-skin] .kit .planner-bp__traps:checked::after {
+  content: "";
+  width: 9px;
+  height: 17px;
+  border: solid #ffd27a;
+  border-width: 0 4px 4px 0;
+  transform: translateY(-2px) rotate(45deg);
+  filter: drop-shadow(0 1px 0 #1a1008) drop-shadow(1px 0 0 #1a1008);
+}
+
+:root[data-skin] .kit .planner-bp__traps:focus-visible {
+  outline: 2px solid rgb(255 170 70 / 85%);
+  outline-offset: 1px;
 }
 
 /* One plain short line: a refusal, or the bigger-yard note. Never a plate. */
@@ -185,10 +220,14 @@
   background: none;
 }
 
-/* The one shown: the plate glows orange round its rim, and says "Shown". */
-.planner-bp__row--on,
+/* The one shown: the orange-painted rim (the kit's lit slot). */
+.planner-bp__row--on {
+  box-shadow: 0 0 0 2px rgb(255 160 60 / 85%);
+}
+
 .kit .planner-bp__row--on {
-  box-shadow: 0 0 0 2px rgb(255 160 60 / 85%), 0 0 12px rgb(255 140 40 / 45%);
+  border-image: var(--kit-slot-on) var(--kit-slot-slice) fill / 14px stretch;
+  box-shadow: none;
 }
 
 .planner-bp__pick {
@@ -237,20 +276,9 @@
   white-space: nowrap;
 }
 
-/* "Shown" on an orange tin tag. */
-.planner-bp__shown {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  min-height: 26px;
-  padding: 0 12px;
-  border: 0 solid transparent;
-  border-image: var(--kit-seg-on) var(--kit-seg-slice) fill / 8px 12px stretch;
-  color: var(--kit-ink-dark, #2a1606);
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
-}
+/* "Shown" is words for a screen reader only (u-visually-hidden): on screen the
+   orange rim says it, and a tag on the plate read as a button (owner: no
+   pills; layout rule 9). */
 
 /* Remove: a small red plate (rare, so small), a full finger's tap. */
 .planner-bp__remove.btn {

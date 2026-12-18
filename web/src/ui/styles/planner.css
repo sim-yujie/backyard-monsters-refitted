@@ -2941,8 +2941,8 @@
 }
 
 :root[data-skin] .kit :is(.planner-search__input, .planner-layouts__name):focus-visible {
-  outline: 2px solid rgb(255 170 70 / 85%);
-  outline-offset: 1px;
+  border-image-source: var(--kit-slot-on);
+  outline: none;
 }
 
 :root[data-skin] .kit :is(.planner-search__input, .planner-layouts__name)::placeholder {
@@ -3089,10 +3089,13 @@
   padding: 10px 14px;
 }
 
-/* The slot the plan came from: the plate glows orange round its rim. */
-.kit .planner-layouts__row--current {
+/* The slot the plan came from: the orange-painted rim (the kit's lit slot),
+   not a drawn glow round the plate (planner batch, 19 Dec 2026). */
+.kit .planner-layouts__row--current,
+.kit .planner-layouts__row + .planner-layouts__row--current {
+  border-image: var(--kit-slot-on) var(--kit-slot-slice) fill / 14px stretch;
   background: none;
-  box-shadow: 0 0 0 2px rgb(255 160 60 / 80%), 0 0 12px rgb(255 140 40 / 45%);
+  box-shadow: none;
 }
 
 .kit .planner-layouts__head {
