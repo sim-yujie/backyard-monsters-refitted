@@ -5,6 +5,7 @@ import type { OwnerSaveMode } from "../../config/OwnerSaveConfig.js";
 import { BaseType } from "../../enums/Base.js";
 import { ownerSaveRetiredErr } from "../../errors/errors.js";
 import { logger } from "../../utils/logger.js";
+import { reportFlag, yardSaveMessage } from "./flagReports.js";
 
 /**
  * The retired owner save (issue #101, `docs/design/yard-buildings.md` T1).
@@ -40,16 +41,18 @@ export const isRetiredOwnerSave = (
 /**
  * Refuses a retired owner save before anything is read or written, and logs
  * it: an owner save of a main yard or an outpost now comes from a hand-made
- * request or a stale client, and either is worth seeing.
+ * request or a stale client, and either is worth seeing. It is also an entry
+ * on the dashboard's Flagged list (owner, 17 Dec 2026, `flagReports.ts`), so
+ * a try shows there and not only in the server log.
  *
  * @throws {ClientSafeError} `409` with `reason: "ownerSaveRetired"` when {@link isRetiredOwnerSave}.
  */
-export const requireOwnerSaveAllowed = (
+export const requireOwnerSaveAllowed = async (
   ctx: Context,
   user: User,
   save: Save,
   mode: OwnerSaveMode
-): void => {
+): Promise<void> => {
   if (!isRetiredOwnerSave(save, user.userid, mode)) return;
 
   logger.warn("Owner save refused for {username} (userid {userid}) on {type} base {baseid}", {
@@ -62,6 +65,7 @@ export const requireOwnerSaveAllowed = (
     path: ctx.path,
     ip: ctx.ip,
   });
+  await reportFlag(user, yardSaveMessage(save.type, save.baseid, save.basesaveid));
 
   throw ownerSaveRetiredErr();
 };

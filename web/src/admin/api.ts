@@ -577,8 +577,27 @@ export const fetchAttackLog = (userid: number, query: AttackLogQuery): Promise<E
 
 // ---- Flagged players (server: services/admin/flaggedPlayers.ts) ----
 
-/** fight: the attack save disagreed with the server's replay; economy: a yard save broke a rule; attack: a tampered attack load. */
-export type CheatKind = "fight" | "economy" | "attack" | "other";
+/**
+ * fight: the attack save disagreed with the server's replay; economy: a yard
+ * save broke a rule; attack: a tampered attack load; yardSave: a hand-made
+ * yard save, refused; loot: an attack save claimed more loot than allowed.
+ */
+export type CheatKind = "fight" | "economy" | "attack" | "yardSave" | "loot" | "other";
+/**
+ * Why an entry is tucked away: only the siege differs, a known game bug since
+ * fixed caused it, or it came within 3 h after an update.
+ */
+export type CheatQuiet = "siege" | "bug" | "update";
+/** A known game bug, since fixed, that made the checks flag honest players (server `knownFlagBugs.ts`). */
+export interface CheatBug {
+  id: string;
+  /** "Descent loot": shown as "Known bug: Descent loot, fixed in 9". */
+  label: string;
+  /** The release that fixed it ("11.9"). */
+  fixedIn: string;
+  /** What went wrong, one sentence. */
+  why: string;
+}
 /** refused: the server did not take the save; flagged: taken and only recorded. */
 export type CheatOutcome = "refused" | "flagged";
 
@@ -587,7 +606,7 @@ export type CheatOutcome = "refused" | "flagged";
  * Descent yard, a Moloch tribe, a Map Room 1 tribe), or "unknown" for an old
  * fight entry that did not say.
  */
-export type CheatYardKind = "yard" | "descent" | "inferno-tribe" | "mr1-tribe" | "unknown";
+export type CheatYardKind = "yard" | "descent" | "inferno-tribe" | "mr1-tribe" | "event-yard" | "wasteland" | "unknown";
 
 export interface CheatYard {
   /** Tells yards apart: "save:1200", "descent:201", "base:201"... */
@@ -609,6 +628,24 @@ export interface CheatEntry {
   baseid: string | null;
   message: string;
   yard: CheatYard | null;
+  /** Came within 3 h after the server started (an update or restart). */
+  afterUpdate: boolean;
+  /** The known bug, since fixed, that caused it; null for none. */
+  bug: CheatBug | null;
+  /** Why this entry alone is tucked away; null for a real one. */
+  quiet: CheatQuiet | null;
+  /** Its try, newest 0: entries with the same number are one try (retries folded in). */
+  try: number;
+}
+
+/** Counts per check: fight and economy split by outcome. */
+export interface CheatCounts {
+  fight: Record<CheatOutcome, number>;
+  economy: Record<CheatOutcome, number>;
+  attack: number;
+  yardSave: number;
+  loot: number;
+  other: number;
 }
 
 export interface CheatPlayer {
@@ -618,18 +655,30 @@ export interface CheatPlayer {
   gone: boolean;
   violations: number;
   attackViolations: number;
-  counts: {
-    fight: Record<CheatOutcome, number>;
-    economy: Record<CheatOutcome, number>;
-    attack: number;
-    other: number;
-  };
+  /** Every entry, as stored. */
+  counts: CheatCounts;
   fields: { name: string; count: number }[];
   yards: (CheatYard & { count: number })[];
   first: string | null;
   last: string | null;
   entries: number;
   banReason: { message: string; time: string | null } | null;
+  /** The entries tidied (owner, 17 Dec 2026): real tries, tucked-away tries, retries folded. */
+  tidy: {
+    /** Real tries, a retry minutes apart counted once. */
+    real: number;
+    realCounts: CheatCounts;
+    realFields: { name: string; count: number }[];
+    lastReal: string | null;
+    /** Tries tucked away for coming within 3 h after an update. */
+    afterUpdate: number;
+    /** Tries tucked away for differing only on the siege. */
+    siegeOnly: number;
+    /** Tries tucked away as a known bug's (since fixed), by bug; only bugs with a try. */
+    knownBugs: (CheatBug & { count: number })[];
+    /** Entries folded into another as retries. */
+    folded: number;
+  };
 }
 
 export const fetchCheatPlayers = (): Promise<Envelope<{ players: CheatPlayer[] }>> => adminGet(`${ADMIN}/flagged`);

@@ -157,8 +157,15 @@ export const recordBattleMismatches = async (
     refuse = true,
     oldPage = false,
     pageRules,
+    onFlagged,
   }: {
     readonly refuse?: boolean;
+    /**
+     * Told when this save got its Flagged entry (the `Report` row), so the
+     * caller writes no second entry for the same save (`baseSave.ts`, loot
+     * claimed over the limit: owner's count once, 17 Dec 2026).
+     */
+    readonly onFlagged?: () => void;
     /** The attack was started on a page with older battle rules (`startedOnOldPage`). */
     readonly oldPage?: boolean;
     /** The stamp the save itself carried, for the log line only. */
@@ -216,6 +223,7 @@ export const recordBattleMismatches = async (
       `Attack save on base ${base.baseid} ${rejected ? "rejected" : "flagged"} (${mode}): ` +
         `disagrees with the replay on ${fields.join(", ")}${yardTag(base)}`
     );
+    onFlagged?.();
   } catch (err) {
     logger.error("Could not write the attack replay report row for userid {userid}: {error}", {
       userid: user.userid,

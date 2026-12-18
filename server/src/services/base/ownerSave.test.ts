@@ -15,6 +15,10 @@ mock.module("../../utils/logger.js", () => ({
   logger: { warn, error: mock(() => {}), info: mock(() => {}), debug: mock(() => {}) },
 }));
 
+/** The Flagged entries written (`flagReports.ts`), in place of the database. */
+const logReport = mock(async (_user: unknown, _message: string) => {});
+mock.module("./reportManager.js", () => ({ logReport }));
+
 const { isRetiredOwnerSave, requireOwnerSaveAllowed } = await import("./ownerSave.js");
 const { parseOwnerSaveMode, isOwnerSaveMode } = await import("../../config/OwnerSaveConfig.js");
 const { ClientSafeError } = await import("../../middleware/clientSafeError.js");
@@ -30,17 +34,20 @@ const userOf = (userid: number) => ({ userid, username: `u${userid}` }) as unkno
 const rowOf = (type: string, attackid = 0) =>
   ({ saveuserid: OWNER, type, attackid, baseid: "1234", basesaveid: 9 }) as unknown as Save;
 
-/** Runs the call and hands back whatever it threw, or null. */
-const thrownBy = (run: () => unknown): unknown => {
+/** Runs the call and hands back whatever it threw (or rejected with), or null. */
+const thrownBy = async (run: () => unknown): Promise<unknown> => {
   try {
-    run();
+    await run();
     return null;
   } catch (caught) {
     return caught;
   }
 };
 
-beforeEach(() => warn.mockClear());
+beforeEach(() => {
+  warn.mockClear();
+  logReport.mockClear();
+});
 
 describe("OWNER_SAVE_MODE", () => {
   test("refuse and allow are the modes; anything else means refuse", () => {
@@ -84,8 +91,8 @@ describe("isRetiredOwnerSave", () => {
 });
 
 describe("requireOwnerSaveAllowed", () => {
-  test("refuse: an owner main-yard save throws 409 ownerSaveRetired and is logged", () => {
-    const caught = thrownBy(() =>
+  test("refuse: an owner main-yard save throws 409 ownerSaveRetired and is logged", async () => {
+    const caught = await thrownBy(() =>
       requireOwnerSaveAllowed(ctx, userOf(OWNER), rowOf(BaseType.MAIN), "refuse")
     );
 
@@ -98,36 +105,51 @@ describe("requireOwnerSaveAllowed", () => {
 
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0][1]).toMatchObject({ event: "owner-save-refused", userid: OWNER });
+    // And a Flagged entry on the dashboard (owner, 17 Dec 2026).
+    expect(logReport).toHaveBeenCalledTimes(1);
+    expect(logReport.mock.calls[0][1]).toBe("YARD SAVE REFUSED: a hand-made save of main base 1234 [save 9]");
   });
 
-  test("allow: the same save goes through silently", () => {
+  test("refuse: a database problem writing the Flagged entry still refuses the save", async () => {
+    logReport.mockImplementationOnce(async () => {
+      throw new Error("database down");
+    });
+    const caught = await thrownBy(() =>
+      requireOwnerSaveAllowed(ctx, userOf(OWNER), rowOf(BaseType.MAIN), "refuse")
+    );
+    expect((caught as InstanceType<typeof ClientSafeError>).data).toEqual({ reason: "ownerSaveRetired" });
+  });
+
+  test("allow: the same save goes through silently", async () => {
     expect(
-      thrownBy(() => requireOwnerSaveAllowed(ctx, userOf(OWNER), rowOf(BaseType.MAIN), "allow"))
+      await thrownBy(() => requireOwnerSaveAllowed(ctx, userOf(OWNER), rowOf(BaseType.MAIN), "allow"))
     ).toBeNull();
     expect(warn).not.toHaveBeenCalled();
+    expect(logReport).not.toHaveBeenCalled();
   });
 
-  test("refuse: an attack save goes through silently", () => {
+  test("refuse: an attack save goes through silently", async () => {
     expect(
-      thrownBy(() =>
+      await thrownBy(() =>
         requireOwnerSaveAllowed(ctx, userOf(ATTACKER), rowOf(BaseType.MAIN, 4242), "refuse")
       )
     ).toBeNull();
     expect(
-      thrownBy(() =>
+      await thrownBy(() =>
         requireOwnerSaveAllowed(ctx, userOf(ATTACKER), rowOf(BaseType.OUTPOST, 4242), "refuse")
       )
     ).toBeNull();
     expect(warn).not.toHaveBeenCalled();
   });
 
-  test("refuse: an outpost owner save throws 409 ownerSaveRetired and is logged with its type", () => {
-    const caught = thrownBy(() =>
+  test("refuse: an outpost owner save throws 409 ownerSaveRetired and is logged with its type", async () => {
+    const caught = await thrownBy(() =>
       requireOwnerSaveAllowed(ctx, userOf(OWNER), rowOf(BaseType.OUTPOST), "refuse")
     );
 
     expect(caught).toBeInstanceOf(ClientSafeError);
     expect((caught as InstanceType<typeof ClientSafeError>).data).toEqual({ reason: "ownerSaveRetired" });
     expect(warn.mock.calls[0][1]).toMatchObject({ event: "owner-save-refused", type: BaseType.OUTPOST });
+    expect(logReport.mock.calls[0][1]).toBe("YARD SAVE REFUSED: a hand-made save of outpost base 1234 [save 9]");
   });
 });

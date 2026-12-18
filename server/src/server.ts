@@ -5,6 +5,7 @@ import { startBotCheckSwitchRefresh } from "./services/user/botCheckSettings.js"
 import { getCurrentDateTime } from "./utils/getCurrentDateTime.js";
 import { ensureWelcomeLaunch } from "./services/events/mr2Welcome.js";
 import { ensureRookieLaunch } from "./services/events/rookiePass.js";
+import { recordServerStart } from "./services/admin/serverStarts.js";
 import Koa, { type Next } from "koa";
 import ormConfig from "./mikro-orm.config.js";
 import router from "./app.routes.js";
@@ -210,6 +211,11 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // the first start of a server with this feature (`services/events/mr2Welcome.ts`).
   void ensureWelcomeLaunch(postgres.em.fork(), getCurrentDateTime());
   void ensureRookieLaunch(postgres.em.fork(), getCurrentDateTime());
+
+  // This start, for the Flagged list: entries in the 3 hours after a start
+  // (a release or any restart) come from pages opened before it and are
+  // marked "after an update" (`services/admin/serverStarts.ts`).
+  void recordServerStart(postgres.em.fork());
 
   // Battle replay workers that keep failing to load (Bun 1.4.2's transpiler,
   // 22 Nov 2026) alert the owner and restart the server
