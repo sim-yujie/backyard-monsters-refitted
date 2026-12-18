@@ -1448,3 +1448,10 @@
     min-width: 140px;
   }
 }
+
+/* The gift picker: "To Bob" over the gift's size, both centred over the four plates. */
+.kit.gift-picker .takeover-dialog__lead {
+  font-family: var(--font-display);
+  text-align: center;
+  text-shadow: var(--kit-stroke-text);
+}
