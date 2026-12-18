@@ -6,9 +6,10 @@ import type { ChangelogRelease } from "./types";
  * 16:9), all real in-game shots of the account yardtester in the Modern look,
  * taken for these cards in a test copy of the database (list and setup:
  * archive/patreon-beta12/shots.md). In that copy only: yardtester was given
- * Glimmers to place four landmarks, a wild raid was put off, and yardtester
- * wrote the one chat line. The bigger Inferno yard, Brimstone runes and
- * Moloch's Pit ship hidden (INFERNO_NEXT off): no card names them.
+ * Glimmers to place four landmarks, yardtester and the test account
+ * agenttester wrote the chat lines, and agenttester pasted yardtester's
+ * shared blueprint. The bigger Inferno yard, Brimstone runes and Moloch's
+ * Pit ship hidden (INFERNO_NEXT off): no card names them.
  *
  * moreUrl: TODO (owner) the beta 12 Patreon post, once it is published; the
  * same link goes in docs/releases/v2.0.0-beta.12.md. Until then no button.
@@ -23,19 +24,34 @@ export const BETA_12: ChangelogRelease = {
       text: "The BOARD button holds your daily Shiny, quests, alerts, events and news. It opens once a day. Tap a quest to swap it, tap a finished one to claim.",
     },
     {
+      image: artUrl("/whats-new/beta12-cards.webp"),
+      title: "Player cards",
+      text: "Your card: a painted banner with your name, level, alliance and a title you earned. Tap your picture, then your card, to pick a title. Gold titles are the rarest.",
+    },
+    {
       image: artUrl("/whats-new/beta12-hud.webp"),
       title: "A new main screen",
-      text: "Your profile top left, Board, Settings, Mail, Shop and Layout on the right, painted buttons at the bottom right, and new resource pictures.",
+      text: "Your card top left, Board, Settings, Mail, Shop and Layout on the right, painted buttons at the bottom right, and new resource pictures.",
+    },
+    {
+      image: artUrl("/whats-new/beta12-windows.webp"),
+      title: "Windows in the junkyard look",
+      text: "The Hatchery's painted look is now on nearly every window: Shop, Build, the Map Room, Champion Cage, Settings and more. Tap a greyed button to see why.",
     },
     {
       image: artUrl("/whats-new/beta12-chat.webp"),
       title: "Chat",
-      text: "The chat sits at the bottom left and opens upwards, with a My yards tab for your yards list.",
+      text: "The chat sits at the bottom left and opens upwards, with a My yards tab for your yards list. Tap a name to see that player's card.",
     },
     {
       image: artUrl("/whats-new/beta12-monsters.webp"),
       title: "Monster buildings",
       text: "The Monsters button is gone. Tap a monster building: its job opens first, Upgrade second, as in Flash. The Hatchery has a new painted look.",
+    },
+    {
+      image: artUrl("/whats-new/beta12-blueprints.webp"),
+      title: "Share a layout",
+      text: "In the Yard Planner, Blueprints turns your layout into a code. Paste a friend's code to see their layout over your yard in Blueprint view.",
     },
     {
       image: artUrl("/whats-new/beta12-inferno.webp"),

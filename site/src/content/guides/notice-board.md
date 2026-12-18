@@ -22,7 +22,7 @@ Tap **BOARD**, the top button on the right of the screen.
 - **Daily Shiny:** a 7-day track. Tap **Claim** once a day.
 - **Daily quests:** tap a quest to swap it for another. You get one free swap a day. A finished quest glows: tap it to claim its reward. Finish them all for the bonus.
 - **Weekly quests:** 3 a week, with a chest for all 3. They reset on Monday at 00:00 UTC; daily quests at 00:00 UTC each day.
-- **Alerts:** your last 20 alerts (attacks on your yards, finished builds, unlocks, hatches, training and research). Tap one to go to it. **Mark all read** clears the dots.
+- **Alerts:** your last 20 alerts (attacks on your yards, finished builds, unlocks, hatches, training and research). Each is a short headline with small pictures of the buildings or monsters and a count (x3); tap a picture to open that building. Alerts of the same kind on one yard within an hour join into one. **Mark all read** clears the dots.
 
 ## Events
 

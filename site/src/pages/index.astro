@@ -96,7 +96,7 @@ const whatsNew = [
   },
 ];
 
-// "New in beta 12": the three features with their own guide or guide
+// "New in beta 12": the six features with their own guide or guide
 // section. Pictures are real in-game screenshots (yardtester), the same crops
 // as the guide cards in public/images/guides/ (720 x 360). A card without
 // `img` shows text only.
@@ -107,6 +107,20 @@ const beta12: { title: string; text: string; img?: string; alt: string; guide: s
     img: "/images/guides/noticeboard-card.webp",
     alt: "The Notice Board's Today tab: the Daily Shiny, five daily quests and three weekly quests",
     guide: "/guides/notice-board/",
+  },
+  {
+    title: "Player cards",
+    text: "A painted banner with your name, level, alliance and a title you earned. Pick your title in Your card.",
+    img: "/images/guides/cards-card.webp",
+    alt: "A player card: the raccoon picture, the name yardtester, the title KABOOM, level 38 and the alliance, on the backyard banner",
+    guide: "/guides/player-cards/",
+  },
+  {
+    title: "Share a layout",
+    text: "The Yard Planner turns your layout into a code. Paste a friend's code to see their layout over your yard.",
+    img: "/images/guides/blueprints-card.webp",
+    alt: "Blueprint view with a friend's layout as a see-through layer, and the Blueprints window",
+    guide: "/guides/share-a-layout/",
   },
   {
     title: "Monster buildings, as in Flash",
@@ -122,11 +136,19 @@ const beta12: { title: string; text: string; img?: string; alt: string; guide: s
     alt: "The Hatch tab on a main yard: Spurtz and Zagnoid under Inferno, paid in Magma",
     guide: "/guides/hatchery-control-centre/#4-hatch-inferno-monsters-on-your-main-yard",
   },
+  {
+    title: "Daydream by itself",
+    text: "Sit still on your main yard and the game drifts into Daydream instead of the away screen. Any tap brings you back.",
+    img: "/images/guides/daydream-card.webp",
+    alt: "Daydream: the main yard on screen with no buttons",
+    guide: "/guides/living-yard-and-daydream/#daydream",
+  },
 ];
 
 const beta12More = [
-  "A new main screen: your profile top left, painted buttons, new resource pictures.",
-  "The chat opens upwards from the bottom left, with a My yards tab.",
+  "A new main screen: your card top left, painted buttons, new resource pictures.",
+  "Nearly every window has the Hatchery's painted junkyard look, in Modern and Classic.",
+  "The chat opens upwards from the bottom left, with a My yards tab. Mute asks once more.",
   "8 Glimmer landmarks, from Stonehenge to the Colosseum.",
   "Champion stories in the Champion Cage.",
   "Repeat attack: up to 100 in any 24 hours. Attacks warn before they end your shield.",
@@ -344,7 +366,7 @@ const motes = Array.from({ length: 18 }, (_, i) => ({
       <div class="section__head reveal">
         <span class="eyebrow">Beta 12 update</span>
         <h2 id="update-title">New in beta 12</h2>
-        <p>A Notice Board for your quests, alerts and events, a new main screen, and monster buildings that open their own windows.</p>
+        <p>A Notice Board for your quests, alerts and events, player cards, layout sharing, a new main screen and a new look for nearly every window.</p>
       </div>
       <div class="update__grid">
         {
