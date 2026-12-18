@@ -61,7 +61,7 @@ export const confirmLeaveWorld = (container: HTMLElement, alliance: LeavingAllia
     };
     const popup = new Popup({
       title: LEAVE_WORLD_TEXT.title,
-      className: "takeover-dialog leave-world-dialog",
+      className: "takeover-dialog leave-world-dialog kit win-popup",
       onClose: () => answer(false),
     });
     const lead = document.createElement("p");
@@ -88,7 +88,7 @@ export const showHandOverFirst = (container: HTMLElement, alliance: LeavingAllia
   new Promise((resolve) => {
     const popup = new Popup({
       title: LEAVE_WORLD_TEXT.handOverTitle,
-      className: "takeover-dialog leave-world-dialog",
+      className: "takeover-dialog leave-world-dialog kit win-popup",
       onClose: () => resolve(),
     });
     const lead = document.createElement("p");

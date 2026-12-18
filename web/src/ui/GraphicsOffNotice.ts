@@ -22,7 +22,7 @@ export const showGraphicsOffNotice = (
   backdrop.className = "popup-backdrop graphics-off";
 
   const panel = document.createElement("section");
-  panel.className = "panel graphics-off__panel";
+  panel.className = "panel graphics-off__panel kit win-popup";
   panel.setAttribute("role", "alertdialog");
   panel.setAttribute("aria-labelledby", "graphics-off-title");
   panel.setAttribute("aria-describedby", "graphics-off-text");

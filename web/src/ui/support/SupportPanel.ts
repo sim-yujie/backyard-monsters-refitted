@@ -102,7 +102,8 @@ export const openSupportPanel = (options: SupportPanelOptions): Popup => {
   let answered = false;
   const popup = new Popup({
     title: SUPPORT_TEXT.title,
-    className: reminder ? `${SUPPORT_POPUP_CLASS} support-popup--reminder` : SUPPORT_POPUP_CLASS,
+    // `kit win-support`: the junkyard kit (kit-dialogs.css; window roll-out batch 6).
+    className: `${SUPPORT_POPUP_CLASS} kit win-support${reminder ? " support-popup--reminder" : ""}`,
     onClose: () => {
       // Closed any other way than "Don't show again": that is "Maybe later".
       if (reminder && !answered) {

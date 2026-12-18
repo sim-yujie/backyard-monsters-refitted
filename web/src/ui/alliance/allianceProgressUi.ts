@@ -1,3 +1,4 @@
+import { infoKey } from "@/ui/infoKey";
 import type { AllianceResult, AllianceType, MyAlliance } from "@/api/alliance";
 import type { ConstellationView, NewsLine, TerritoryRow } from "@/api/allianceProgress";
 import { monsterPortrait, showPortrait } from "@/game/portraits";
@@ -426,10 +427,15 @@ export const territoryTab = (
   }
   const nodes: HTMLElement[] = [switcher];
   const mine = alliance.territory;
+  // How the board counts waits behind a "?" (owner, 18 Dec 2026: "too
+  // wordy"); the line stays for a screen reader.
+  const rule = "1 point per outpost held by a member, each day.";
+  const line = make("div", "alliance-board__line");
   if (mine && shown === alliance.type) {
-    nodes.push(make("p", "alliance-board__mine", `Your rank: #${mine.rank} of ${mine.of} · ${formatAmount(mine.month)} outpost-days this month`));
+    line.append(make("p", "alliance-board__mine", `Your rank: #${mine.rank} of ${mine.of} · ${formatAmount(mine.month)} outpost-days this month`));
   }
-  nodes.push(make("p", "alliance-board__rule", "1 point per outpost held by a member, each day."));
+  line.append(infoKey(() => rule, "Territory"), make("p", "alliance-board__rule u-visually-hidden", rule));
+  nodes.push(line);
   const table = make("table", "alliance-board");
   const head = make("tr", "alliance-board__head");
   for (const words of ["#", "Alliance", "Month", "All time"]) head.append(make("th", "", words));

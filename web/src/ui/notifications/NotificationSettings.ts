@@ -1,3 +1,4 @@
+import { infoKey } from "@/ui/infoKey";
 import {
   NOTIFICATION_CATEGORY_IDS,
   setNotificationCategory,
@@ -76,7 +77,9 @@ const categoryRow = (text: CategoryText, id: string): { row: HTMLElement; hint: 
   hint.setAttribute("aria-live", "polite");
   hint.textContent = text.hint;
   words.append(label, hint);
-  row.append(icon, words);
+  // What the category covers waits behind its "?" in the kit's Settings
+  // (kit-dialogs.css hides the line from sight; owner, 18 Dec 2026: "too wordy").
+  row.append(icon, words, infoKey(() => hint.textContent ?? "", text.label));
   return { row, hint };
 };
 
