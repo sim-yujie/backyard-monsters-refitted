@@ -1,6 +1,7 @@
 import { Popup } from "@/ui/Popup";
 import { badgeUrl } from "./WastelandRoomHud";
 import "@/ui/styles/wasteland-room.css";
+import "@/ui/styles/kit-modes.css";
 
 /** The note's words: the caller's "who helped", or the helper's thank-you (patch 11.10). */
 const WORDS = {
@@ -24,7 +25,7 @@ export const helpedNote = (
   kind: HelpedNoteKind = "helped"
 ): Popup => {
   const words = WORDS[kind];
-  const popup = new Popup({ title: words.title, className: `wl-helped-note wl-helped-note--${kind}`, onClose });
+  const popup = new Popup({ title: words.title, className: `wl-helped-note kit win-wasteland wl-helped-note--${kind}`, onClose });
   const head = document.createElement("div");
   head.className = "wl-helped-note__head";
   const horn = document.createElement("img");
@@ -41,13 +42,13 @@ export const helpedNote = (
   list.className = "wl-helped-note__list";
   for (const line of lines) {
     const item = document.createElement("li");
-    item.className = "wl-helped-note__line";
+    item.className = "wl-helped-note__line kit-plate";
     item.textContent = line;
     list.append(item);
   }
 
   const actions = document.createElement("div");
-  actions.className = "wl-helped-note__actions";
+  actions.className = "wl-helped-note__actions kit-foot";
   const ok = document.createElement("button");
   ok.type = "button";
   ok.className = "btn btn--primary wl-helped-note__ok";

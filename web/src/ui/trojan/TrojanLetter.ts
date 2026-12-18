@@ -1,6 +1,7 @@
 import { ACCEPT_TRUCE, SEND_BACK, TROJAN_HEADLINE, TROJAN_TITLE, trojanLetterText } from "@/game/trojan/trojanText";
 import { Popup } from "@/ui/Popup";
 import "./trojanLetter.css";
+import "@/ui/styles/kit-modes.css";
 
 /**
  * The Trojan Horse's letter popup (issue #327 WP4, `docs/design/trojan-horse.md`
@@ -35,7 +36,7 @@ export class TrojanLetter {
   private readonly acceptTruce: HTMLButtonElement;
 
   constructor(playerName: string, actions: TrojanLetterActions) {
-    this.popup = new Popup({ title: TROJAN_TITLE, className: "trojan-letter", dismissable: false });
+    this.popup = new Popup({ title: TROJAN_TITLE, className: "trojan-letter kit win-trojan", dismissable: false });
 
     const headline = element("p", "trojan-letter__headline", TROJAN_HEADLINE);
     const letter = element("p", "trojan-letter__body", trojanLetterText(playerName || "Monster Tamer"));
@@ -54,7 +55,7 @@ export class TrojanLetter {
     this.sendBack = button(SEND_BACK, "btn btn--ghost trojan-letter__send-back");
     this.acceptTruce = button(ACCEPT_TRUCE, "btn btn--primary trojan-letter__accept-truce");
 
-    const actionsRow = element("div", "trojan-letter__actions");
+    const actionsRow = element("div", "trojan-letter__actions kit-foot");
     actionsRow.append(this.sendBack, this.acceptTruce);
 
     this.popup.setContent(headline, letter, actionsRow);

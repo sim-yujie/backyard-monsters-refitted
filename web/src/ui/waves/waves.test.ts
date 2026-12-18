@@ -111,7 +111,8 @@ describe("the result pop-up", () => {
     rememberWaveArmy("wmi1-1", 7, [{ monster: "C3", count: 50 }]);
     waveResultPopup(result({ beaten: false, next: 7, glimmers: 0 }), { onNext: vi.fn() }, vi.fn()).mount(document.body);
     expect(document.body.textContent).toContain("Wave 7 lost");
-    expect(document.body.textContent).toContain("more than 10%");
+    // The yard left is the kit's bar with a notch at 10% (batch 5); the words ride on its label.
+    expect(document.body.querySelector(".wave-result__left")?.getAttribute("aria-label")).toContain("more than 10%");
     expect(document.body.textContent).toContain("Repairs started");
     expect(document.body.querySelector(".wave-result__tip")?.textContent).toContain("big swarm");
     expect(document.body.querySelector(".wave-result__next")?.textContent).toContain("Retry");
