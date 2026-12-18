@@ -849,8 +849,31 @@
    its words; a pair too long for one row (Frostmaw's two answers) stacks. */
 @media (max-width: 620px) {
   .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-foot {
+    --kit-rack-width: 12px;
+
     gap: 8px;
-    padding: 8px 10px;
+    padding: 4px 8px;
+  }
+
+  /* The alert's two answers always share the row (a short phone keeps them in sight), their words wrap. */
+  .kit.raid-alert .raid-alert__actions.kit-foot {
+    flex-wrap: nowrap;
+  }
+
+  .kit.raid-alert .raid-alert__actions.kit-foot > .btn {
+    flex: 1 1 0;
+    white-space: normal;
+  }
+
+  /* Smaller monster cards: a thinner name board. */
+  .kit.raid-alert .raid-alert__monster {
+    --kit-card-width: 8px 8px 36px 8px;
+
+    padding: 6px 4px 4px;
+  }
+
+  .kit.frostmaw-reveal .frostmaw-reveal__champion {
+    padding: 4px 10px;
   }
 
   .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .kit-foot > :is(.btn, .why-wrap) {
@@ -960,5 +983,54 @@
 
   .kit.wl-room__card .wl-meter.kit-bar .kit-bar__fill {
     inset: 4px auto 4px 4px;
+  }
+}
+
+/* Repeat attack: a thin board under its answers, so its army and moves keep their room. */
+.kit.auto-attack .attack-end__actions.kit-foot {
+  --kit-rack-width: 12px;
+
+  padding: 4px 10px;
+}
+
+/* A phone: the champion's card is a wide row (raid.css), so it wears the tin
+   plate ringed in orange, not a card with a name board along its foot; the
+   stat pills keep to one row. */
+@media (max-width: 620px) {
+  :root[data-skin] .kit.raid-alert.win-raid .raid-alert__champion.kit-mcard {
+    border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+    padding: 8px 12px;
+    box-shadow: 0 0 0 2px rgb(255 168 60 / 90%), 0 0 10px rgb(255 168 60 / 40%);
+  }
+
+  .kit.raid-alert .raid-alert__stats {
+    gap: 4px;
+  }
+
+  .kit.raid-alert .raid-alert__pill {
+    padding: 0 9px;
+    gap: 3px;
+    font-size: var(--text-sm);
+  }
+
+  .kit.raid-alert .raid-alert__portrait {
+    margin-bottom: 0;
+  }
+}
+
+/* A short phone (Safari's bars): the reveal's painting a little smaller, so its one answer stays in sight. */
+@media (max-width: 620px) and (max-height: 700px) {
+  .kit.frostmaw-reveal .frostmaw-reveal__picture {
+    max-height: 9.5rem;
+  }
+}
+
+/* A phone: the board with the answers stays at the foot of the window while
+   what is above it scrolls under it (layout rules: the way out always in sight). */
+@media (max-width: 620px), (max-height: 500px) {
+  .kit:is(.win-raid, .win-waves, .win-wasteland, .win-event, .win-inferno, .win-siege, .win-auto, .win-trojan) .panel__body > .kit-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
   }
 }
