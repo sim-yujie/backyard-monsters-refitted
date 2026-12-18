@@ -165,7 +165,12 @@ export const checkWindow = (args: CheckArgs): CheckReport => {
       (box.left + box.right) / 2,
       (box.top + box.bottom) / 2,
     );
-    return hit && owner.contains(hit) ? true : hit;
+    if (!hit) return hit;
+    if (owner.contains(hit)) return true;
+    // A greyed button lets its tap fall through to the row or wrapper that
+    // says why (ui/yard/whyBubble.ts whyWrap / whyArea): that is its own tap.
+    if (owner.matches(":disabled") && hit.matches(".why-wrap, .why-area") && hit.contains(owner)) return true;
+    return hit;
   };
 
   const panels = [...document.querySelectorAll(`.overlay__layer ${args.panelSelector}`)].filter(
