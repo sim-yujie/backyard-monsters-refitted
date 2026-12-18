@@ -688,11 +688,6 @@ button.chat-line__name {
   color: inherit;
 }
 
-:root section.chat-box .chat-box__player.chat-box__player--ban .chat-box__player-name.chat-box__player-card {
-  flex-basis: calc(100% - 112px);
-  max-width: calc(100% - 112px);
-}
-
 .chat-box__actions {
   display: flex;
   flex-wrap: wrap;
@@ -771,21 +766,23 @@ button.chat-line__name {
   flex: none;
 }
 
-/* A moderator's Ban (24 Nov 2026): a small crimson plate on the name's row, left of the close. */
-.chat-box__player--ban .chat-box__player-name {
-  padding-right: 96px;
-}
-
+/* A moderator's Ban (24 Nov 2026): a crimson plate at the end of the strip's
+   row, after Report, as tall as the pictures beside it (18 Dec 2026: on the
+   name's row it covered Add friend and squeezed the pictures into a column). */
 :root[data-skin] .chat-box__player .btn.chat-box__ban {
-  position: absolute;
-  top: 2px;
-  right: 40px;
-  min-height: 32px;
-  min-width: 60px;
-  padding: 0 4px;
+  align-self: stretch;
+  min-width: 56px;
+  min-height: 40px;
+  padding: 0 8px;
   font-size: var(--text-xs);
   --skin-button-cap: 14px;
   --skin-button2-cap: 12px;
+}
+
+@media (pointer: coarse) {
+  :root[data-skin] .chat-box__player .btn.chat-box__ban {
+    min-height: 44px;
+  }
 }
 
 /* The game's plate turned red, as Reports' Ban (reports.css). */
@@ -991,28 +988,3 @@ button.chat-line__name {
   }
 }
 
-.chat-box__player--ban .chat-box__player-name {
-  min-height: 34px;
-}
-
-/* The close sits level with Ban. */
-.chat-box__player--ban .chat-box__player-close {
-  top: 7px;
-}
-
-@media (pointer: coarse) {
-  .chat-box__player--ban .chat-box__player-name {
-    min-height: 44px;
-  }
-
-  .chat-box__player--ban .chat-box__player-close {
-    top: calc(var(--space-2) + 10px);
-  }
-
-  :root[data-skin] .chat-box__player .btn.chat-box__ban {
-    top: var(--space-2);
-    right: 52px;
-    min-height: 44px;
-    min-width: 68px;
-  }
-}

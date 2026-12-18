@@ -1144,22 +1144,22 @@ export class ChatBox {
     close.append(icon("close", 14));
     close.addEventListener("click", () => this.pick(null));
 
-    // A moderator bans from a name too (owner, 24 Nov 2026): a red plate on the name's row, apart
-    // from the player's own four pictures; never on the game team or another moderator.
+    // A moderator bans from a name too (owner, 24 Nov 2026): a red plate at the end of the
+    // strip's row, after Report (18 Dec 2026: on the name's row it covered Add friend and
+    // pushed the pictures into a column); never on the game team or another moderator.
     const canBan = !note && this.state.channel !== ALLIANCE_ROOM && isModerator() && !line.gm && !line.mod;
-    this.player.classList.toggle("chat-box__player--ban", canBan);
     if (canBan) {
       const ban = document.createElement("button");
       ban.type = "button";
-      ban.className = "btn btn--primary chat-box__ban";
+      ban.className = "btn btn--primary chat-box__action chat-box__ban";
+      ban.dataset["action"] = "ban";
       ban.textContent = CHAT_STRIP_TEXT.ban;
       ban.title = `Ban ${line.name} (moderators)`;
       ban.setAttribute("aria-label", CHAT_STRIP_TEXT.ban);
       ban.addEventListener("click", () => this.openBan(line));
-      this.player.replaceChildren(head, ban, actions, close);
-    } else {
-      this.player.replaceChildren(head, actions, close);
+      actions.append(ban);
     }
+    this.player.replaceChildren(head, actions, close);
   }
 
   private button(label: string, onClick: () => void, variant?: string): HTMLButtonElement {

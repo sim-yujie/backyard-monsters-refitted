@@ -588,6 +588,9 @@ describe("ChatBox: the chat filter and moderators (24 Nov 2026)", () => {
     nameButton("[12] p77").click();
     nameButton("[12] p77").click();
     expect(stripButton("Ban")).toBeDefined();
+    // Ban ends the strip's one row of buttons, after Report (18 Dec 2026: on the name's row it covered Add friend).
+    const row = [...strip().querySelectorAll<HTMLButtonElement>(".chat-box__actions button")];
+    expect(row.slice(-4).map((button) => button.getAttribute("aria-label"))).toEqual(["Mute", "View yard", "Report", "Ban"]);
     stripButton("Ban").click();
     expect(document.querySelector(".mod-ban-sheet")).not.toBeNull();
     expect([...document.querySelectorAll(".mod-ban-sheet .mod-reports__lengths button")].map((b) => b.textContent)).toEqual(["1 day", "3 days", "7 days"]);
