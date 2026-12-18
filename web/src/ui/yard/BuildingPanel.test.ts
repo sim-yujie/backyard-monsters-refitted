@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BaseLoadResponse, BuildingData, YardResponse } from "@/api/types";
 import type { YardApi } from "@/api/yard";
-import { setDevDetails } from "@/app/devDetails";
+import { DEV_DETAILS_KEY, setDevDetails } from "@/app/devDetails";
 import { YardStore, type YardUiBinding } from "@/game/yard/YardStore";
 import { resetWeekend, setWeekend, type WeekendRun } from "@/game/weekend";
 import { topUpPrice } from "@/game/yard/resourcePacks";
@@ -249,18 +249,38 @@ describe("BuildingPanel: a tower at rest", () => {
   });
 
   it("keeps Details folded behind the footer's Details button, with the full field list inside", () => {
-    const { element } = setup([HALL, building(2, 20, 4)], 2);
-    const details = element.querySelector<HTMLElement>(".building-panel__details")!;
-    const toggle = element.querySelector<HTMLButtonElement>(".building-foot__details")!;
-    expect(details.hidden).toBe(true);
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(details.textContent).toContain("Type id");
-    expect(details.textContent).toContain("Footprint");
-    toggle.click();
-    expect(details.hidden).toBe(false);
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    toggle.click();
-    expect(details.hidden).toBe(true);
+    setDevDetails(true);
+    try {
+      const { element } = setup([HALL, building(2, 20, 4)], 2);
+      const details = element.querySelector<HTMLElement>(".building-panel__details")!;
+      const toggle = element.querySelector<HTMLButtonElement>(".building-foot__details")!;
+      expect(details.hidden).toBe(true);
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(details.textContent).toContain("Type id");
+      expect(details.textContent).toContain("Footprint");
+      toggle.click();
+      expect(details.hidden).toBe(false);
+      expect(toggle.getAttribute("aria-expanded")).toBe("true");
+      toggle.click();
+      expect(details.hidden).toBe(true);
+    } finally {
+      setDevDetails(null);
+    }
+  });
+
+  it("hides the developer rows by default, the dev server included, and shows them once bymr.devDetails is set (owner, 18 Dec)", () => {
+    const devRows = ["Type id", "Footprint", "Position", "Building id", "Art"];
+    const detailsText = (): string =>
+      setup([HALL, building(2, 20, 4)], 2).element.querySelector(".building-panel__details")!.textContent ?? "";
+    try {
+      const plain = detailsText();
+      for (const row of devRows) expect(plain).not.toContain(row);
+      localStorage.setItem(DEV_DETAILS_KEY, "1");
+      const opted = detailsText();
+      for (const row of devRows) expect(opted).toContain(row);
+    } finally {
+      localStorage.removeItem(DEV_DETAILS_KEY);
+    }
   });
 
   it("puts Details on the footer's left and the small red Recycle on its right", () => {
