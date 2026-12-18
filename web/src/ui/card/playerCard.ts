@@ -143,8 +143,9 @@ export const playerCard = (player: CardPlayer, options: CardOptions): HTMLElemen
   card.dataset["userid"] = String(player.userid);
   card.append(cardBanner(player.banner), el("span", "pcard__shade"));
 
+  let holder: HTMLElement | null = null;
   if (options.size !== "strip" && options.portrait) {
-    const holder = el("span", "pcard__portrait");
+    holder = el("span", "pcard__portrait");
     holder.append(options.portrait);
     card.append(holder);
   }
@@ -169,7 +170,11 @@ export const playerCard = (player: CardPlayer, options: CardOptions): HTMLElemen
     const key = el("span", "pcard__key");
     key.setAttribute("aria-hidden", "true");
     key.append(gameIcon("tools", { size: 16, decorative: true }));
-    card.append(key);
+    // On the portrait's corner (an edit badge), so the banner's right side stays clear.
+    if (holder) {
+      key.classList.add("pcard__key--portrait");
+      holder.append(key);
+    } else card.append(key);
   } else if (options.onOpen) {
     // Someone else's card that opens more (the chat strip's: their profile).
     const more = el("span", "pcard__more", "›");

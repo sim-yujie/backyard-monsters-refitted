@@ -172,6 +172,8 @@
    980x551): a thinner card, so the list under it keeps its rows. */
 @media (max-height: 640px) {
   .ycard-popup .pcard--large {
+    --pcard-lead: 98px;
+
     height: 104px;
   }
 

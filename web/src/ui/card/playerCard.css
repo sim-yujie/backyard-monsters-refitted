@@ -18,6 +18,13 @@
 
 /* ── The card ── */
 .pcard {
+  /* The words keep to the banner's left side (the banner spec: name, title and
+     tags end by about three quarters of the card, the painting's subject shows right of
+     them). --pcard-lead is the room before the words: padding, portrait, gap. */
+  --pcard-lead: 116px;
+  --pcard-words-end: 76cqw;
+
+  container-type: inline-size;
   position: relative;
   isolation: isolate;
   display: grid;
@@ -78,8 +85,8 @@
 .pcard__portrait {
   position: relative;
   display: block;
-  width: 96px;
-  height: 96px;
+  width: 88px;
+  height: 88px;
 }
 
 .pcard__portrait > .profile__picture {
@@ -96,8 +103,9 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
+  max-width: calc(var(--pcard-words-end) - var(--pcard-lead));
 }
 
 .pcard__name {
@@ -107,7 +115,7 @@
   max-width: 100%;
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: 28px;
+  font-size: 25px;
   line-height: 1.05;
   color: #fff;
   text-shadow: var(--kit-stroke-text);
@@ -131,9 +139,9 @@
   max-width: 100%;
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: 17px;
+  font-size: 16px;
   line-height: 1.1;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   white-space: nowrap;
   overflow: hidden;
@@ -185,11 +193,12 @@
 }
 
 /* Level and alliance. */
+/* Level over alliance, each as wide as its words: compact on the left. */
 .pcard__tags {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
   max-width: 100%;
   margin-top: 2px;
 }
@@ -198,12 +207,12 @@
   display: inline-flex;
   align-items: baseline;
   gap: 4px;
-  padding: 3px 10px 2px;
+  padding: 2px 9px 1px;
   border: 0 solid transparent;
   border-image: var(--kit-badge) var(--kit-badge-slice) fill / 9px stretch;
   color: var(--kit-ink-dark);
   font-family: var(--font-display);
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.2;
 }
 
@@ -218,13 +227,13 @@
   gap: 5px;
   min-width: 0;
   max-width: 100%;
-  padding: 3px 10px;
+  padding: 2px 9px;
   border: 0 solid transparent;
   border-image: var(--kit-tag) var(--kit-tag-slice) fill / 8px stretch;
   color: var(--kit-ink-dark);
   text-shadow: 0 1px 0 rgb(255 255 255 / 45%);
   font-weight: 800;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .pcard__ally-name {
@@ -239,8 +248,8 @@
   cursor: pointer;
 }
 
-/* Room for the own card's key (top right) or the arrow. */
-.pcard--button {
+/* Room for the arrow (someone else's card) or a strip's key on the right. */
+.pcard--button:is(.pcard--strip, :not(.pcard--own)) {
   padding-right: 44px;
 }
 
@@ -273,6 +282,15 @@
   border-image: var(--kit-key) var(--kit-key-slice) fill / 10px stretch;
 }
 
+/* On the portrait's lower right corner, an edit badge. */
+.pcard__key--portrait {
+  top: auto;
+  right: -8px;
+  bottom: -8px;
+  width: 28px;
+  height: 28px;
+}
+
 .pcard__more {
   position: absolute;
   top: 50%;
@@ -288,26 +306,30 @@
 
 /* ── Sizes ── */
 .pcard--large {
+  --pcard-lead: 138px;
+
   height: 176px;
   padding-left: 18px;
   column-gap: 16px;
 }
 
 .pcard--large .pcard__portrait {
-  width: 112px;
-  height: 112px;
+  width: 104px;
+  height: 104px;
 }
 
 .pcard--large .pcard__name {
-  font-size: 32px;
+  font-size: 30px;
 }
 
 .pcard--large .pcard-title {
-  font-size: 19px;
+  font-size: 18px;
 }
 
 /* One row: name, the title under it; no portrait, no tags. */
 .pcard--strip {
+  --pcard-lead: 12px;
+
   grid-template-columns: minmax(0, 1fr);
   height: 56px;
   padding: 0 34px 0 12px;
@@ -343,36 +365,40 @@
   transform: translateY(-50%);
 }
 
-/* Phones (the game's phone layout, `ui/phoneLayout.ts`): a shorter card, a smaller portrait. */
+/* Phones (the game's phone layout, `ui/phoneLayout.ts`): a shorter card, a
+   smaller portrait and words, so name, title and tags still end by about
+   three quarters of the card. */
 @media (max-width: 620px), (max-height: 500px) {
-  .pcard,
-  .pcard--large {
+  .pcard:not(.pcard--strip) {
+    --pcard-lead: 82px;
+    --pcard-words-end: 80cqw;
+
     height: 140px;
-    padding-left: 12px;
-    column-gap: 12px;
+    padding-left: 10px;
+    column-gap: 8px;
   }
 
-  .pcard .pcard__portrait,
-  .pcard--large .pcard__portrait {
-    width: 76px;
-    height: 76px;
+  .pcard .pcard__portrait {
+    width: 64px;
+    height: 64px;
   }
 
-  .pcard .pcard__name,
-  .pcard--large .pcard__name {
+  .pcard .pcard__name {
     gap: 6px;
-    font-size: 22px;
+    font-size: 21px;
   }
 
-
-  .pcard .pcard-title,
-  .pcard--large .pcard-title {
-    font-size: 15px;
-    letter-spacing: 0.12em;
+  .pcard .pcard-title {
+    font-size: 13.5px;
+    letter-spacing: 0.1em;
   }
 
-  .pcard--strip {
-    height: 56px;
+  .pcard .pcard__lv {
+    font-size: 13px;
+  }
+
+  .pcard .pcard__ally {
+    font-size: 12px;
   }
 
   .pcard--strip .pcard__name {
