@@ -2764,3 +2764,9 @@
   filter: grayscale(1) brightness(0.8);
   opacity: 1;
 }
+
+/* Clear all's wrapper (whyBubble.ts) keeps the button's own size in the
+   filter's foot: it never shrinks under the count beside it. */
+.mr2-filter__clear-wrap {
+  flex: none;
+}
