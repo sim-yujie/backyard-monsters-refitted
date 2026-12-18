@@ -102,7 +102,7 @@ export class SmartMoveSheet {
     this.done = new Promise((resolve) => (this.resolve = resolve));
     this.popup = new HeldPopup({
       title: SMART_MOVE_TEXT.title,
-      className: "attack-window smart-move",
+      className: "attack-window smart-move kit win-attack",
       onClose: () => {
         for (const stop of this.stops) stop();
         this.stops = [];

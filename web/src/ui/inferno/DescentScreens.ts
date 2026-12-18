@@ -17,6 +17,7 @@ import {
 import { icon, type IconName } from "@/ui/icons";
 import { Popup } from "@/ui/Popup";
 import "@/ui/styles/inferno.css";
+import "@/ui/styles/kit-modes.css";
 
 /**
  * The screens of Moloch's Descent (WP 1.13, `docs/design/inferno.md` §2.4 and
@@ -55,7 +56,7 @@ const picture = (src: string, className: string, alt: string): HTMLImageElement 
 };
 
 const actions = (...buttons: HTMLButtonElement[]): HTMLElement => {
-  const row = element("div", "inferno-popup__actions");
+  const row = element("div", "inferno-popup__actions kit-foot");
   row.append(...buttons);
   return row;
 };
@@ -96,7 +97,7 @@ export interface SpeakerLine {
  * after-battle popup has two answers (owner, 13 Dec 2026): each closes it.
  */
 export const speakerDialogue = (host: HTMLElement, line: SpeakerLine, onClose: () => void = () => {}): Popup => {
-  const popup = new Popup({ title: line.name, className: `inferno-popup ${line.className}`, onClose });
+  const popup = new Popup({ title: line.name, className: `inferno-popup kit win-inferno ${line.className}`, onClose });
   const head = element("div", "inferno-says");
   const words = element("p", "inferno-says__line inferno-says__line--descent");
   line.words.forEach((one, index) => {
@@ -147,7 +148,7 @@ export const descentDialogue = (
 export const descentCapture = (host: HTMLElement, startBuilding: () => void): Popup => {
   const popup = new Popup({
     title: CAPTURE_TITLE,
-    className: "inferno-popup descent-capture",
+    className: "inferno-popup kit win-inferno descent-capture",
     closable: false,
     dismissable: false,
   });
@@ -202,7 +203,7 @@ const percentOf = (value: number, of: number): string => `${+((value / of) * 100
 export const descentMap = (host: HTMLElement, state: DescentMapState, actions_: DescentMapActions): Popup => {
   const popup = new Popup({
     title: DESCENT_TITLE,
-    className: "inferno-popup descent-map",
+    className: "inferno-popup kit win-inferno descent-map",
     ...(actions_.onClose ? { onClose: actions_.onClose } : {}),
   });
   const next = nextDescentYard(state);

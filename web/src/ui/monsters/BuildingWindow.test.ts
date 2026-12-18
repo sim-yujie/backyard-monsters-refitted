@@ -194,7 +194,7 @@ describe("BuildingWindow: one window, the job first and Upgrade second", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("wears the painted parts kit on the Hatchery's, Housing's and Locker's windows and every building card with no job (desk win-layout1, batch 1)", () => {
+  it("wears the painted parts kit on every monster building's window and every building card with no job (desk win-layout1, batches 1 and 7)", () => {
     const hatchery = building(587, MonsterBuilding.HATCHERY, "Hatchery", 3);
     const locker = building(81, MonsterBuilding.LOCKER, "Monster Locker", 4);
     const goo = building(12, 3, "Goo Factory", 2);
@@ -209,12 +209,15 @@ describe("BuildingWindow: one window, the job first and Upgrade second", () => {
     window.open(locker, fakeJob(MonstersTabId.UNLOCK, "Unlock").definition);
     expect(element.classList.contains("kit")).toBe(true);
     window.close(true);
-    // A job not rolled out yet keeps the old inside.
+    // Batch 7: the Academy too, with its own root class (for a background of its own).
     window.open(academy, fakeJob(MonstersTabId.TRAIN, "Train").definition);
-    expect(element.classList.contains("kit")).toBe(false);
+    expect(element.classList.contains("kit")).toBe(true);
+    expect(element.classList.contains("win-academy")).toBe(true);
     window.close(true);
     window.open(goo, null);
     expect(element.classList.contains("kit")).toBe(true);
+    // The Academy's own class goes with its job.
+    expect(element.classList.contains("win-academy")).toBe(false);
   });
 
   it("brings the tabs back for a monster building after a plain one, and drops them again", () => {

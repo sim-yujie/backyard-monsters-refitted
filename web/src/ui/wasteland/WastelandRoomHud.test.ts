@@ -204,7 +204,9 @@ describe("the map room's HTML", () => {
     hud.select("304");
     const card = document.querySelector(".wl-room__card")!;
     expect(card.textContent).toContain("Drift 4");
-    expect(card.textContent).toContain("42% destroyed (saved)");
+    // The damage is the kit's bar with its number on it; the sentence rides on its label (batch 5).
+    expect(card.querySelector(".wl-meter")!.getAttribute("aria-label")).toContain("42% destroyed (saved)");
+    expect(card.querySelector(".wl-meter")!.textContent).toContain("42%");
     const go = card.querySelector<HTMLButtonElement>("[data-attack='304']")!;
     expect(go.disabled).toBe(false);
     go.click();
@@ -237,10 +239,10 @@ describe("the map room's HTML", () => {
     const hud = new WastelandRoomHud(host(), actions());
     hud.setState({ ...busy(), call: { baseid: "305", at: NOW } });
     hud.select("305");
-    expect(document.querySelector(".wl-card__note")!.textContent).toBe(
+    expect(document.querySelector(".wl-card__note")!.getAttribute("aria-label")).toBe(
       "Called: a friend who deals 20% damage earns 5 Shiny. Only you can clear it.",
     );
-    expect(document.querySelector(".wl-card__line--damage")!.textContent).toContain("Clears at 90%");
+    expect(document.querySelector(".wl-meter")!.getAttribute("aria-label")).toContain("Clears at 90%");
     hud.destroy();
   });
 
@@ -255,7 +257,7 @@ describe("the map room's HTML", () => {
     hud.select("305");
     expect(document.querySelector(".wl-card__helped")!.textContent).toBe("Helped by Shiro (+34%) and Kuro (+21%)");
     // The note about what a helper earns stays.
-    expect(document.querySelector(".wl-card__note")!.textContent).toContain("Only you can clear it.");
+    expect(document.querySelector(".wl-card__note")!.getAttribute("aria-label")).toContain("Only you can clear it.");
     hud.select("304");
     expect(document.querySelector(".wl-card__helped")).toBeNull();
     // A friend's call, and a server before the patch: no names.
@@ -271,11 +273,11 @@ describe("the map room's HTML", () => {
     const hud = new WastelandRoomHud(host(), actions());
     hud.setState(busy());
     hud.showFriendCall(friendCall());
-    expect(document.querySelector(".wl-card__note")!.textContent).toBe("Weaken it: pal lands the final blow. Deal 20% for 5 Shiny.");
-    expect(document.querySelector(".wl-card__line--damage")!.textContent).toContain("Helpers stop at 89%");
+    expect(document.querySelector(".wl-card__note")!.getAttribute("aria-label")).toBe("Weaken it: pal lands the final blow. Deal 20% for 5 Shiny.");
+    expect(document.querySelector(".wl-meter")!.getAttribute("aria-label")).toContain("Helpers stop at 89%");
     // A tap on the own map: the own yard's card, the own words.
     hud.select("304");
-    expect(document.querySelector(".wl-card__line--damage")!.textContent).toContain("Clears at 90%");
+    expect(document.querySelector(".wl-meter")!.getAttribute("aria-label")).toContain("Clears at 90%");
     hud.destroy();
   });
 
@@ -372,7 +374,7 @@ describe("the map room's HTML", () => {
     const [view, help] = [...row.querySelectorAll<HTMLButtonElement>("button")];
     expect([view!.textContent, help!.textContent]).toEqual(["View", "Help"]);
     expect(view!.getAttribute("aria-label")).toBe("View FriendTest1's called yard");
-    expect(row.querySelector(".wl-call__line")!.textContent).toBe("Weaken their yard · +5 Shiny");
+    expect(row.querySelector<HTMLElement>(".wl-call__line")!.title).toBe("Weaken their yard · +5 Shiny");
     view!.click();
     expect(run.viewCall).toHaveBeenCalledWith(call);
     hud.destroy();

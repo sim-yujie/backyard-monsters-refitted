@@ -59,7 +59,8 @@ export class BigView {
   constructor(host: HTMLElement, options: BigViewOptions) {
     this.options = options;
     this.opener = document.activeElement;
-    const root = el("div", `nb-big nb-big--${options.kind}${options.art ? " nb-big--art" : ""}`);
+    // `win-bigposter`: its own root class (window roll-out batch 7, owner 18 Dec 2026; posters.css).
+    const root = el("div", `nb-big win-bigposter nb-big--${options.kind}${options.art ? " nb-big--art" : ""}`);
     root.setAttribute("role", "dialog");
     root.setAttribute("aria-label", options.title);
     root.dataset["big"] = options.kind;
