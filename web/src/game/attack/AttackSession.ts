@@ -1,5 +1,6 @@
 import { sessionEnd } from "../combat/rules/sessionEnd.js";
 import type { BattleSkins } from "./monsterSkins";
+import { keepDepartures } from "./attackerDepartures";
 import type { BaseLoadResponse } from "@/api/types";
 import {
   ATTACK_COUNTDOWN_SECONDS,
@@ -653,12 +654,12 @@ export class AttackSession {
     // player's defence, the tick its last wave lands (the Trojan Horse's,
     // `trojanFight.ts`), and nothing of an attacker's.
     if (this.raid) {
-      this.battle_ = createBattle(yard, {
+      this.battle_ = keepDepartures(createBattle(yard, {
         seed: this.seed,
         ...defence,
         raid: true,
         ...(this.raidSpawnsUntil > 0 ? { raidSpawnsUntil: this.raidSpawnsUntil } : {}),
-      });
+      }));
       this.phase = "loaded";
       this.notify();
       return;
@@ -667,7 +668,8 @@ export class AttackSession {
     // server's replay reads the same save (Inferno WP 6.8). None against an
     // Inferno yard, the Descent's included (`UI_TOP.as:289`).
     const siege = kind === "inferno" ? {} : siegeLevelsOf(this.target.roster.siege);
-    this.battle_ = createBattle(yard, {
+    // Each attacker's departure kept for the drawing (bug #110, `attackerDepartures.ts`).
+    this.battle_ = keepDepartures(createBattle(yard, {
       seed: this.seed,
       levels: this.levels_,
       ...(Object.keys(this.ranks_).length > 0 ? { ranks: this.ranks_ } : {}),
@@ -686,7 +688,7 @@ export class AttackSession {
       ...(this.devFrostmaw ? { defenderChampions: this.devFrostmaw.throne ? [devThroneKrampus()] : [] } : {}),
       // A Frostmaw yard's bunker monsters are frost (the server's defence says so; a dev practice copies it).
       ...(this.devFrostmaw ? { frostBunkers: true } : {}),
-    });
+    }));
     this.phase = "loaded";
     this.notify();
   }

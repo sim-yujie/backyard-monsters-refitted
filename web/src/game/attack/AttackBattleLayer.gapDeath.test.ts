@@ -74,7 +74,10 @@ const blankSheet = (url: string): Promise<Texture> => {
   return Promise.resolve(new Texture({ source: new TextureSource({ width: sheet.width, height: sheet.height }) }));
 };
 
-const setUp = () => {
+/** Where the Fomor lands: by default among the towers, where it dies. */
+const AMONG_TOWERS = { x: -260, y: -260 };
+
+const setUp = (championAt: { x: number; y: number } = AMONG_TOWERS) => {
   const session = new AttackSession({ target, seed: 1 });
   session.load(yardOf(FORT));
   session.setSpeed(2);
@@ -98,7 +101,7 @@ const setUp = () => {
     now: () => clock.ms,
   });
   session.appendFling({ x: 700, y: 700, monsters: { C1: 3 } });
-  session.appendFling({ x: -260, y: -260, monsters: {}, champion: { t: 3, l: 1 } });
+  session.appendFling({ ...championAt, monsters: {}, champion: { t: 3, l: 1 } });
   return { session, layer, clock };
 };
 
@@ -152,6 +155,33 @@ describe("bug #110: a champion that dies between two drawn frames", () => {
     expect(session.battle()!.state().championsHp["G3"]).toBe(0);
     // The engine says it died; the screen must not fly it off as a retreat.
     expect(layer.walkingOffCount).toBe(0);
+    layer.destroy();
+  });
+
+  it("splats it where it fell, as a death read on time", () => {
+    const dies = deathTick();
+    const { session, layer, clock } = setUp();
+    while (session.battle()!.tick < dies - 40) frame(session, layer, clock, 1);
+    const splats = layer.splatCount;
+    frame(session, layer, clock, 40 + VISUAL_MEMORY_TICKS + 40);
+    expect(fomorOf(session)).toBeUndefined();
+    expect(layer.splatCount).toBe(splats + 1);
+    expect(layer.walkingOffCount).toBe(0);
+    layer.destroy();
+  });
+
+  it("still walks off one called back alive during the gap", () => {
+    // Out by the far Town Hall, out of the towers' reach: nothing hurts it.
+    const { session, layer, clock } = setUp({ x: 700, y: 640 });
+    for (let step = 0; step < 40; step += 1) frame(session, layer, clock, 1);
+    expect(fomorOf(session)).toBeDefined();
+    expect(session.retreatChampion(3)).toBe(true);
+    const splats = layer.splatCount;
+    frame(session, layer, clock, VISUAL_MEMORY_TICKS * 3);
+    expect(fomorOf(session)).toBeUndefined();
+    expect(session.battle()!.state().championsHp["G3"]).toBeGreaterThan(0);
+    expect(layer.walkingOffCount).toBe(1);
+    expect(layer.splatCount).toBe(splats);
     layer.destroy();
   });
 });
