@@ -1,6 +1,6 @@
 import type { Layout } from "@/api/types";
 import { MAX_LAYOUT_NAME_LENGTH } from "@/api/yardplanner";
-import { layoutDate, layoutMeta } from "@/game/yard/planner/layout";
+import { layoutDate } from "@/game/yard/planner/layout";
 import { TOOL_NEEDS_PLANNER } from "@/game/yard/planner/access";
 import { lockArt } from "@/ui/lockArt";
 import { Panel } from "@/ui/Panel";
@@ -10,8 +10,8 @@ import { setControlLocked } from "./plannerLock";
  * The ten saved-layout slots (design §3, F18 and §8, Q2 and Q6).
  *
  * A row list, not a card grid, and no thumbnails: Q6 settled that. Each slot
- * shows what it is worth showing — name, building count, the expansion level it
- * was designed for and when it was last saved — plus Load, Preview, Save and
+ * shows what it is worth showing — its name and when it was last saved (no
+ * building count or expansion level, owner 18 Dec 2026) — plus Load, Preview, Save and
  * Delete. Preview is the read-only one; it opens the layout on the canvas
  * without marking the plan dirty, which is what replaces the thumbnail.
  *
@@ -282,29 +282,18 @@ export class LayoutsPanel {
 }
 
 /**
- * A saved layout's figures as numbers, not a sentence: buildings, what is in
- * storage, the expansion it was made for and the day it was saved. The
- * words are in each figure's tooltip and spoken.
+ * A saved layout's line: only the day it was saved. No building count and no
+ * expansion level (owner, 18 Dec 2026: "No need to mention expansion level or
+ * number of buildings").
  */
 const layoutFigures = (layout: Layout): HTMLElement => {
   const line = document.createElement("p");
   line.className = "planner-layouts__meta";
-  line.setAttribute("aria-label", layoutMeta(layout));
-  const figure = (text: string, title: string, className: string): HTMLElement => {
-    const chip = document.createElement("span");
-    chip.className = `planner-layouts__figure ${className}`;
-    chip.title = title;
-    chip.setAttribute("aria-hidden", "true");
-    chip.textContent = text;
-    return chip;
-  };
-  const stored = layout.stored?.length ?? 0;
-  line.append(figure(String(layout.nodes.length), "Buildings", "planner-layouts__figure--count"));
-  if (stored > 0) line.append(figure(`+${stored}`, "In storage", "planner-layouts__figure--stored"));
-  line.append(
-    figure(`Exp ${layout.expansion}`, "Made for this expansion", "planner-layouts__figure--exp"),
-    figure(layoutDate(layout.updatedAt), "Saved", "planner-layouts__figure--date"),
-  );
+  const date = document.createElement("span");
+  date.className = "planner-layouts__figure planner-layouts__figure--date";
+  date.title = "Saved";
+  date.textContent = layoutDate(layout.updatedAt);
+  line.append(date);
   return line;
 };
 

@@ -47,7 +47,8 @@ import { whyWrap } from "./whyBubble";
  *    already is the affordable one, Affordable shows pressed, in the chosen
  *    level's look (owner, 2026-11-19); the other two are one-shot.
  * 3. The pick, and what it costs: resource icons and short figures (red when
- *    short; the whole figure in the tooltip), and the time.
+ *    short; the whole figure in the tooltip). No time: a wall batch is always
+ *    instant (owner, 18 Dec 2026).
  * 4. Upgrade N, greyed when it cannot be sent, and Cancel.
  *
  * ## Picking
@@ -94,9 +95,6 @@ export type WallUpgradePanel = Panel & {
 
 /** Wall type 17's ladder tops out here; the targets run from 2 to this. */
 const WALL_LADDER_TYPE = 17;
-
-/** Each batch step takes this long, so every wall finishes as soon as it is paid for. */
-const STEP_SECONDS = 5;
 
 const isWall = (node: PlanNode): boolean => !node.fixed && WALL_TYPES.includes(node.type);
 
@@ -310,8 +308,8 @@ export const wallUpgradePanel = (options: WallUpgradePanelOptions): WallUpgradeP
     meterWords.textContent = `${result.eligible.length} / ${total}`;
     meter.title = `${result.eligible.length} of ${total} ${total === 1 ? "wall goes" : "walls go"} to level ${target}`;
     costs.replaceChildren(
+      // No time chip: a wall batch always finishes on payment (owner, 18 Dec).
       ...costChips(result.cost, heldResources(yard.resources), result.shortfall, realm),
-      ...(result.eligible.length > 0 ? [timeChip(result.steps)] : []),
     );
     costs.hidden = result.eligible.length === 0;
 
@@ -413,20 +411,6 @@ const costChips = (
     chip.append(resourceIcon(key, { decorative: true, tooltip: false, realm }), figure, spoken(words));
     return chip;
   });
-
-/** The time chip: batch steps are short enough that the walls finish on payment. */
-const timeChip = (steps: number): HTMLElement => {
-  const chip = document.createElement("li");
-  chip.className = "planner-walls__cost planner-walls__cost--time";
-  const words = `${steps} ${steps === 1 ? "step" : "steps"} of ${STEP_SECONDS} seconds each: the walls finish as soon as you pay.`;
-  chip.title = words;
-  const figure = document.createElement("span");
-  figure.className = "planner-walls__cost-value";
-  figure.textContent = "Instant";
-  figure.setAttribute("aria-hidden", "true");
-  chip.append(gameIcon("time", { size: 24, decorative: true }), figure, spoken(words));
-  return chip;
-};
 
 /** "40 walls selected: 34 at level 1, 6 at level 5." */
 const describeHoldings = (walls: readonly PlanNode[], picked: string): string => {

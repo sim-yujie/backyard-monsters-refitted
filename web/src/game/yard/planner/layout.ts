@@ -242,20 +242,6 @@ export const planLoad = (plan: Plan, layout: Layout): LoadResult => {
 };
 
 /**
- * A slot's line in the layouts list: how many buildings it places, how many it
- * keeps in the drawer when there are any, the plot it was drawn for and when.
- */
-export const layoutMeta = (layout: Layout): string => {
-  const stored = layout.stored?.length ?? 0;
-  return [
-    `${layout.nodes.length} buildings`,
-    ...(stored > 0 ? [`${stored} in storage`] : []),
-    `expansion ${layout.expansion}`,
-    layoutDate(layout.updatedAt),
-  ].join(" · ");
-};
-
-/**
  * A layout's `updatedAt` as a short local date.
  *
  * The field is typed as a number or a string because the server has not settled

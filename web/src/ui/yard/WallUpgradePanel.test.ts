@@ -412,6 +412,7 @@ describe("wallUpgradePanel picking", () => {
     expect(chip.classList.contains("planner-walls__cost--short")).toBe(true);
     expect(chip.title).toContain("30,000");
     expect(chip.title).toContain("5,000 short");
-    expect(harness.container.querySelector(".planner-walls__cost--time")).not.toBeNull();
+    // No "Instant" time chip: a wall batch always finishes on payment (owner, 18 Dec).
+    expect(harness.container.querySelector(".planner-walls__cost--time")).toBeNull();
   });
 });

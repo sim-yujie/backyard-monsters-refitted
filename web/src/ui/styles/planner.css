@@ -3111,10 +3111,6 @@
   margin: 0;
 }
 
-.kit .planner-layouts__figure--count {
-  color: #ffd98a;
-}
-
 /* Save, Load, Preview, Compare: four equal plates in one row. */
 .kit .planner-layouts__controls {
   display: grid;
