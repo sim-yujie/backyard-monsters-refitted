@@ -365,9 +365,20 @@
     grid-column: auto;
   }
 
+  /* Two piles a line at a slightly smaller size, so "100%" stays inside the
+     well's rim (owner, 18 Dec 2026: the 100% ran over the border). Should a
+     well ever be too narrow for two, a pile drops to its own line rather
+     than running out of the well. */
   .yard-card__stats:not(:has(.yard-card__stat--worker)) .yard-card__stores {
-    grid-template-columns: repeat(2, max-content);
-    gap: var(--space-1) var(--space-3);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) 6px;
+    font-size: var(--text-sm);
+  }
+
+  .yard-card__stats:not(:has(.yard-card__stat--worker)) .yard-card__store {
+    flex: 1 0 calc(50% - 3px);
+    min-width: max-content;
   }
 }
 
