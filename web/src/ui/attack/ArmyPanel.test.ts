@@ -459,6 +459,25 @@ describe("ArmyPanel champion", () => {
     expect(retreat?.hidden).toBe(true);
   });
 
+  it("shows a flung champion's health as it fights, not as it came (bug #110)", () => {
+    const session = sessionWith(sandboxRoster());
+    const bucket = new Bucket(session, { storage: null, playerKey: "test" });
+    const panel = new ArmyPanel(bucket).mount(document.body);
+    panels.push(panel);
+    const came = bucket.champions().find((champion) => champion.t === 3)!.hp;
+    const other = panel.healthTextFor(5);
+    expect(panel.healthTextFor(3)).toBe(`${came.toLocaleString("en-US")} hp`);
+    panel.setChampionsHealth({ 3: 1234 });
+    expect(panel.healthTextFor(3)).toBe("1,234 hp");
+    // A champion not flung keeps the health it came with.
+    expect(panel.healthTextFor(5)).toBe(other);
+    // A sliver left is not shown as none; a death is.
+    panel.setChampionsHealth({ 3: 0.4 });
+    expect(panel.healthTextFor(3)).toBe("1 hp");
+    panel.setChampionsHealth({ 3: 0 });
+    expect(panel.healthTextFor(3)).toBe("0 hp");
+  });
+
   it("takes Retreat away once the attack is over, with the champion still out (#308)", () => {
     const session = sessionWith(sandboxRoster());
     const bucket = new Bucket(session, { storage: null, playerKey: "test" });
