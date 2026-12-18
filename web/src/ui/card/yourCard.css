@@ -1,0 +1,176 @@
+/*
+ * "Your card" (YourCardWindow.ts; beta 12, owner 18 Dec 2026): the card large
+ * on top and the Titles | Banners tabs stay put (the window's head); only the
+ * list under them scrolls (layout-rules). Junkyard kit, root `win-yourcard`.
+ */
+
+.ycard-popup {
+  width: min(600px, calc(100vw - 16px));
+  max-width: min(92vw, 600px);
+  max-height: calc(100vh - 2 * var(--space-4));
+  max-height: calc(100dvh - 2 * var(--space-4));
+}
+
+.ycard-popup .panel__head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 4px;
+}
+
+.ycard-popup .panel__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ycard__card {
+  display: flex;
+  justify-content: center;
+}
+
+.ycard__card > .pcard {
+  max-width: 560px;
+}
+
+.ycard__tabs {
+  align-self: stretch;
+}
+
+.ycard__scroll > [hidden] {
+  display: none;
+}
+
+/* ── Banners: one tile per owned banner, the painting and its name ── */
+.ycard-banners {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: 8px;
+  color: var(--kit-ink);
+}
+
+.ycard-banners__grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px 10px;
+}
+
+.ycard-banners__item {
+  min-width: 0;
+}
+
+.ycard-banner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 8px 10px;
+  border-width: 0;
+  border-style: solid;
+  border-color: transparent;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 12px stretch;
+  background: none;
+  color: var(--kit-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ycard-banner.kit-slot--on {
+  border-image-source: var(--kit-slot-on);
+}
+
+.ycard-banner:focus-visible {
+  outline: 2px solid var(--colour-accent);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .ycard-banner:hover {
+    filter: brightness(1.1);
+  }
+}
+
+.ycard-banner__picture {
+  position: relative;
+  display: block;
+  aspect-ratio: 3 / 1;
+  overflow: hidden;
+  border-radius: 7px;
+  box-shadow: 0 0 0 2px #0d0a07;
+}
+
+.ycard-banner__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ycard-banner__words {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding-inline: 2px;
+}
+
+.ycard-banner__name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font-display);
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  color: #fff;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.ycard-banner__on {
+  flex: none;
+  padding: 1px 8px 0;
+  line-height: 1.4;
+  font-size: 11px;
+  border: 0 solid transparent;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 6px stretch;
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 220 160 / 60%);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Phones: one banner a row. */
+@media (max-width: 620px) {
+  .ycard-banners__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* A short screen (a phone on its side): a thinner card, so the list keeps its rows. */
+@media (max-height: 500px) {
+  .ycard-popup .pcard--large {
+    height: 104px;
+  }
+
+  .ycard-popup .pcard--large .pcard__portrait {
+    width: 64px;
+    height: 64px;
+  }
+
+  .ycard-popup .pcard--large .pcard__tags {
+    display: none;
+  }
+
+  .ycard-popup .panel__head {
+    gap: 6px;
+  }
+}

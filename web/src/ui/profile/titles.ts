@@ -1,38 +1,31 @@
-import { fetchProfile } from "@/api/profile";
+import { fetchProfile, type Profile } from "@/api/profile";
 import * as titlesApi from "@/api/titles";
 import type { ShownTitle, TitleEntry, TitleList } from "@/api/titles";
 import { artUrl } from "@/artUrl";
 import { badgeArtUrl } from "@/ui/achievements/badge";
+import { rarityOf, RARITY_WORD } from "@/ui/card/playerCard";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
-import { Popup } from "@/ui/Popup";
 import { btn, el, messageOf } from "./OwnProfileControls";
-import { lookName, TIER_WORD, titleLook, titleTier, type TitleLook } from "./titleLook";
 import "./titles.css";
-import "./titles-r2.css";
 
 /**
- * Player titles in the profile (beta 12, owner 12 Dec 2026 decision 7, desk
- * 18 Dec "titles=now"): the title a player picked shows under their name on
- * a small orange tin plate, in their own profile and in every profile other
- * players open (from chat, Friends, ...). Chat lines carry no title (owner:
- * the chat title options were too cluttered); tapping a name in chat leads to
- * the profile, where it shows.
+ * Player titles (beta 12; owner 12 Dec 2026 decision 7, round 2 on 18 Dec):
+ * the title a player picked shows on their player card (`ui/card/`) as a
+ * bold caps line under their name, coloured by how many players hold it
+ * (the server's rarity: steel, brass, gold with a shine).
  *
- * On their own profile (the profile window's editor and Settings > Account) a
- * "Change" button opens the picker: the earned titles as big rows (the shown
- * one on the orange rim, saying "Showing"), "No title", then a few locked
- * titles greyed with how to earn them, and "More" for the rest.
+ * The player picks it in "Your card" (`ui/card/YourCardWindow.ts`), whose
+ * Titles tab is {@link TitleChooser}: the earned titles as big rows (the
+ * worn one says "Equipped"), "No title", then a few locked titles greyed
+ * with how to earn them, and "More" for the rest.
  *
  * Art: each title wears existing painted art (achievement medals, champion
- * and monster portraits, event pieces); see {@link TITLE_ART}.
+ * and monster portraits, event pieces) in the list; see {@link TITLE_ART}.
  */
 
 export const TITLE_TEXT = {
-  window: "Titles",
-  change: "Change",
-  changeLabel: "Change your title",
   none: "No title",
-  showing: "Showing",
+  equipped: "Equipped",
   toEarn: "To earn",
   more: (count: number) => `More (${count})`,
   failed: "Could not change your title. Try again in a moment.",
@@ -93,212 +86,67 @@ export const titleArt = (id: string, size: 24 | 32): HTMLElement => {
   return box;
 };
 
-/** The shown title in the current look (today: its tin plate). */
-export const titlePlate = (title: ShownTitle, look: TitleLook = titleLook()): HTMLElement => {
-  if (look === "a") return titleLine(title);
-  if (look === "b") return titleRibbon(title);
-  if (look === "c") return titleBilling(title);
-  const plate = el("span", "title-plate");
-  plate.dataset["title"] = title.id;
-  plate.title = title.name;
-  plate.append(titleArt(title.id, 24), el("span", "title-plate__name", title.name));
-  return plate;
-};
-
+const shownTitles = new Map<number, Promise<Profile | null>>();
 
 /**
- * The rarity mark: one, two or three small studs (common, rare, legendary),
- * its word for a screen reader and the tooltip.
+ * A player's profile for their card in the chat strip, fetched once a page
+ * (a profile already carries the title, its rarity and the banner).
  */
-export const tierMark = (id: string): HTMLElement => {
-  const tier = titleTier(id);
-  const mark = el("span", `title-tier title-tier--${tier}`);
-  mark.title = TIER_WORD[tier];
-  mark.setAttribute("aria-label", TIER_WORD[tier]);
-  const studs = tier === "legendary" ? 3 : tier === "rare" ? 2 : 1;
-  for (let i = 0; i < studs; i++) mark.append(el("span", "title-tier__stud"));
-  return mark;
-};
-
-/** Look a: the title as its own bold caps line under the name, art and rarity beside it. */
-export const titleLine = (title: ShownTitle): HTMLElement => {
-  const tier = titleTier(title.id);
-  const line = el("span", `title-line title-line--${tier}`);
-  line.dataset["title"] = title.id;
-  const name = lookName(title.id, title.name);
-  line.title = `${name} (${TIER_WORD[tier]})`;
-  line.append(titleArt(title.id, 24), el("span", "title-line__name", name), tierMark(title.id));
-  return line;
-};
-
-/** Look b: the title on a metal ribbon, steel, gold or gold with a glint. */
-export const titleRibbon = (title: ShownTitle): HTMLElement => {
-  const tier = titleTier(title.id);
-  const ribbon = el("span", `title-ribbon title-ribbon--${tier}`);
-  ribbon.dataset["title"] = title.id;
-  const name = lookName(title.id, title.name);
-  ribbon.title = `${name} (${TIER_WORD[tier]})`;
-  const face = el("span", "title-ribbon__face");
-  // The metal says the rarity (steel, brass, gold with a glint) and the studs under the name say it again.
-  const words = el("span", "title-ribbon__words");
-  words.append(el("span", "title-ribbon__name", name), tierMark(title.id));
-  face.append(titleArt(title.id, 32), words);
-  ribbon.append(el("span", "title-ribbon__tail title-ribbon__tail--left"), el("span", "title-ribbon__tail title-ribbon__tail--right"), face);
-  return ribbon;
-};
-
-/** Look c: the title as the billing over the name, stencilled caps. */
-export const titleBilling = (title: ShownTitle): HTMLElement => {
-  const tier = titleTier(title.id);
-  const bill = el("span", `title-bill title-bill--${tier}`);
-  bill.dataset["title"] = title.id;
-  const name = lookName(title.id, title.name);
-  bill.title = `${name} (${TIER_WORD[tier]})`;
-  bill.append(el("span", "title-bill__name", name), tierMark(title.id));
-  return bill;
-};
-
-/** Look c: the title's medal, pinned on the portrait's corner. */
-export const titleMedal = (title: ShownTitle): HTMLElement => {
-  const medal = el("span", `title-medal title-medal--${titleTier(title.id)}`);
-  medal.append(titleArt(title.id, 32));
-  return medal;
-};
-
-const shownTitles = new Map<number, Promise<ShownTitle | null>>();
-
-/**
- * A player's shown title, for the chat strip (round-2 design round: read from
- * their profile and kept for the page; the build-out would send it with the
- * chat line's speaker instead).
- */
-export const shownTitleOf = (userid: number): Promise<ShownTitle | null> => {
+export const cardProfileOf = (userid: number): Promise<Profile | null> => {
   let known = shownTitles.get(userid);
   if (!known) {
-    known = fetchProfile(userid).then(
-      (profile) => profile.title ?? null,
-      () => null,
-    );
+    known = fetchProfile(userid).catch(() => {
+      // A failed read is tried again next time.
+      shownTitles.delete(userid);
+      return null;
+    });
     shownTitles.set(userid, known);
   }
   return known;
 };
 
-/** The title in the chat strip, a line small enough for a one-row strip. */
-export const chatStripTitle = (title: ShownTitle, look: TitleLook = titleLook()): HTMLElement => {
-  const tier = titleTier(title.id);
-  const tag = el("span", `chat-title chat-title--${look} chat-title--${tier}`);
-  tag.append(el("span", "chat-title__name", lookName(title.id, title.name)));
-  return tag;
+/** Forgets a player's fetched card (their own after a change), or every one. */
+export const forgetCardProfile = (userid?: number): void => {
+  if (userid === undefined) shownTitles.clear();
+  else shownTitles.delete(userid);
 };
-
-export interface TitleRowOptions {
-  /** The shown title now. */
-  readonly title: ShownTitle | null;
-  /** Where the picker opens: the overlay's modal layer. */
-  readonly container: HTMLElement;
-  /** Called with the new shown title after a change. */
-  readonly onChanged?: (title: ShownTitle | null) => void;
-  readonly api?: TitlesApi;
-}
 
 export type TitlesApi = Pick<typeof titlesApi, "fetchTitles" | "showTitle">;
 
-/**
- * The row on the player's own profile: the shown title (or "No title") and
- * Change, which opens the picker. Redraws itself after a change.
- */
-export const ownTitleRow = (options: TitleRowOptions): HTMLElement => {
-  const look = titleLook();
-  if (look !== "today") return ownTitleLook(options, look);
-  const row = el("div", "title-row");
-  let current = options.title;
-  const draw = (): void => {
-    const shown = current ? titlePlate(current) : el("span", "title-row__none", TITLE_TEXT.none);
-    const change = btn("title-row__change", TITLE_TEXT.change, () => {
-      openTitlePicker({
-        container: options.container,
-        api: options.api,
-        onChanged: (title) => {
-          current = title;
-          draw();
-          options.onChanged?.(title);
-        },
-      });
-    });
-    change.setAttribute("aria-label", TITLE_TEXT.changeLabel);
-    row.replaceChildren(shown, change);
-  };
-  draw();
-  return row;
-};
-
-/** A title placeholder when none is shown: "Pick a title", in the look's own place. */
-export const TITLE_PICK = "Pick a title";
-
-/**
- * In a round-2 look, the player's own title is the button itself (a small
- * pencil key at its end), so the title sits exactly where others see it and
- * no extra row is needed.
- */
-const ownTitleLook = (options: TitleRowOptions, look: Exclude<TitleLook, "today">): HTMLElement => {
-  const holder = el("div", `title-own title-own--${look}`);
-  let current = options.title;
-  const draw = (): void => {
-    const button = el("button", "title-own__button");
-    button.type = "button";
-    button.setAttribute("aria-label", TITLE_TEXT.changeLabel);
-    button.title = TITLE_TEXT.changeLabel;
-    const shown = current ? titlePlate(current, look) : el("span", `title-own__none title-own__none--${look}`, TITLE_PICK);
-    const key = el("span", "title-own__key");
-    key.setAttribute("aria-hidden", "true");
-    key.append(gameIcon("tools", { size: 16, decorative: true }));
-    button.append(shown, key);
-    button.addEventListener("click", () => {
-      openTitlePicker({
-        container: options.container,
-        api: options.api,
-        onChanged: (title) => {
-          current = title;
-          draw();
-          options.onChanged?.(title);
-        },
-      });
-    });
-    holder.replaceChildren(button);
-  };
-  draw();
-  return holder;
-};
-
-export interface TitlePickerOptions {
-  readonly container: HTMLElement;
+export interface TitleChooserOptions {
   readonly api?: TitlesApi | undefined;
+  /** Called with the new shown title after a change. */
   readonly onChanged?: (title: ShownTitle | null) => void;
-  readonly onClose?: () => void;
 }
 
-/** The picker window. */
-export class TitlePicker {
-  readonly popup: Popup;
+/** The title as the card carries it, from a list entry. */
+export const shownOf = (entry: TitleEntry): ShownTitle => ({
+  id: entry.id,
+  name: entry.name,
+  ...(entry.rarity && { rarity: entry.rarity }),
+});
+
+/**
+ * The title list to pick from ("Your card" > Titles): the earned ones, No
+ * title, then the locked ones with how to earn them. A pick is sent at once
+ * and marked Equipped.
+ */
+export class TitleChooser {
+  readonly element: HTMLElement;
   private readonly api: TitlesApi;
-  private readonly options: TitlePickerOptions;
+  private readonly options: TitleChooserOptions;
   private list: TitleList | null = null;
   private moreOpen = false;
   private busy = false;
   private readonly note = el("p", "title-picker__note");
 
-  constructor(options: TitlePickerOptions) {
+  constructor(options: TitleChooserOptions = {}) {
     this.options = options;
     this.api = options.api ?? titlesApi;
-    this.popup = new Popup({
-      title: TITLE_TEXT.window,
-      className: `title-picker-popup kit${titleLook() === "today" ? "" : ` title-picker-popup--r2 title-picker-popup--${titleLook()}`}`,
-      ...(options.onClose && { onClose: options.onClose }),
-    });
+    this.element = el("div", "title-picker");
     this.note.setAttribute("role", "status");
     this.note.hidden = true;
-    this.popup.setContent(el("p", "title-picker__status", TITLE_TEXT.loading)).mount(options.container);
+    this.element.append(el("p", "title-picker__status", TITLE_TEXT.loading));
   }
 
   async load(): Promise<void> {
@@ -306,37 +154,37 @@ export class TitlePicker {
       this.list = await this.api.fetchTitles();
       this.draw();
     } catch (caught) {
-      this.popup.setContent(el("p", "title-picker__status title-picker__status--error", messageOf(caught, TITLE_TEXT.loadFailed)));
+      this.element.replaceChildren(el("p", "title-picker__status title-picker__status--error", messageOf(caught, TITLE_TEXT.loadFailed)));
     }
   }
 
   private draw(): void {
     const list = this.list;
     if (!list) return;
-    const body = el("div", "title-picker");
     const earned = list.titles.filter((title) => title.earned);
     const locked = list.titles.filter((title) => !title.earned);
 
     const mine = el("ul", "title-picker__list");
     for (const title of earned) mine.append(this.choice(title, title.id === list.shown));
     mine.append(this.choice(null, list.shown === null));
-    body.append(mine, this.note);
+    const parts: HTMLElement[] = [mine, this.note];
 
     if (locked.length > 0) {
-      body.append(el("h4", "title-picker__head kit-sign", TITLE_TEXT.toEarn));
+      parts.push(el("h4", "title-picker__head kit-sign", TITLE_TEXT.toEarn));
       const shown = this.moreOpen ? locked : locked.slice(0, LOCKED_SHOWN);
       const rest = el("ul", "title-picker__list title-picker__list--locked");
       for (const title of shown) rest.append(this.lockedRow(title));
-      body.append(rest);
+      parts.push(rest);
       if (shown.length < locked.length) {
-        const more = btn("title-picker__more", TITLE_TEXT.more(locked.length - shown.length), () => {
-          this.moreOpen = true;
-          this.draw();
-        });
-        body.append(more);
+        parts.push(
+          btn("title-picker__more", TITLE_TEXT.more(locked.length - shown.length), () => {
+            this.moreOpen = true;
+            this.draw();
+          }),
+        );
       }
     }
-    this.popup.setContent(body);
+    this.element.replaceChildren(...parts);
   }
 
   /** An earned title (or "No title", for null) to pick. */
@@ -346,23 +194,20 @@ export class TitlePicker {
     pick.type = "button";
     pick.setAttribute("aria-pressed", String(on));
     if (title) {
+      const rarity = rarityOf(title);
       pick.dataset["title"] = title.id;
-      const look = titleLook();
-      pick.append(titleArt(title.id, 32), el("span", "title-picker__name", lookName(title.id, title.name, look)));
-      if (look !== "today") {
-        const tier = titleTier(title.id);
-        pick.classList.add(`title-picker__pick--${tier}`);
-        // The rarity in words under the name, so the studs are explained (astra r1).
-        const words = el("span", "title-picker__namebox");
-        words.append(pick.querySelector(".title-picker__name") as HTMLElement, el("span", `title-picker__rarity title-picker__rarity--${tier}`, TIER_WORD[tier]));
-        pick.append(words, tierMark(title.id));
-      }
+      pick.classList.add(`title-picker__pick--${rarity}`);
+      const words = el("span", "title-picker__namebox");
+      words.append(
+        el("span", `title-picker__name pcard-title pcard-title--${rarity}`, title.name),
+        el("span", `title-picker__rarity title-picker__rarity--${rarity}`, RARITY_WORD[rarity]),
+      );
+      pick.append(titleArt(title.id, 32), words);
     } else {
       pick.classList.add("title-picker__pick--none");
       pick.append(el("span", "title-picker__name", TITLE_TEXT.none));
     }
-    // Round-2 looks say "Equipped", the word games use for a worn title (astra r1).
-    if (on) pick.append(el("span", "title-picker__on kit-badge", titleLook() === "today" ? TITLE_TEXT.showing : "Equipped"));
+    if (on) pick.append(el("span", "title-picker__on kit-badge", TITLE_TEXT.equipped));
     pick.addEventListener("click", () => void this.pick(title));
     item.append(pick);
     return item;
@@ -372,9 +217,8 @@ export class TitlePicker {
     const item = el("li", "title-picker__item title-picker__item--locked");
     item.dataset["title"] = title.id;
     const words = el("span", "title-picker__words");
-    words.append(el("span", "title-picker__name", lookName(title.id, title.name)), el("span", "title-picker__how", title.how));
+    words.append(el("span", "title-picker__name", title.name), el("span", "title-picker__how", title.how));
     item.append(titleArt(title.id, 32), words);
-    if (titleLook() !== "today") item.append(tierMark(title.id));
     return item;
   }
 
@@ -382,17 +226,15 @@ export class TitlePicker {
     const list = this.list;
     if (!list || this.busy) return;
     const id = title?.id ?? null;
-    if (id === list.shown) {
-      this.popup.close();
-      return;
-    }
+    if (id === list.shown) return;
     this.busy = true;
     this.note.hidden = true;
     try {
       const shown = await this.api.showTitle(id);
+      this.list = { ...list, shown };
       const entry = list.titles.find((one) => one.id === shown);
-      this.options.onChanged?.(entry ? { id: entry.id, name: entry.name } : null);
-      this.popup.close();
+      this.draw();
+      this.options.onChanged?.(entry ? shownOf(entry) : null);
     } catch (caught) {
       this.note.textContent = messageOf(caught, TITLE_TEXT.failed);
       this.note.hidden = false;
@@ -401,10 +243,3 @@ export class TitlePicker {
     }
   }
 }
-
-/** Opens the picker in `container`. */
-export const openTitlePicker = (options: TitlePickerOptions): TitlePicker => {
-  const picker = new TitlePicker(options);
-  void picker.load();
-  return picker;
-};

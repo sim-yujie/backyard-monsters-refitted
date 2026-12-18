@@ -1,7 +1,8 @@
 import { modalLayer } from "@/ui/events/WhatsNewDialog";
 import { openProfile } from "@/ui/profile/ProfileDialog";
-import { chatStripTitle, shownTitleOf } from "@/ui/profile/titles";
-import { titleLook } from "@/ui/profile/titleLook";
+import { cardProfileOf } from "@/ui/profile/titles";
+import { playerCard } from "@/ui/card/playerCard";
+import type { ShownTitle } from "@/api/titles";
 import { ApiError } from "@/api/http";
 import type { ChatApi } from "@/api/chat";
 import {
@@ -1023,19 +1024,24 @@ export class ChatBox {
     name.title = CHAT_STRIP_TEXT.profile(line.name);
     name.setAttribute("aria-label", CHAT_STRIP_TEXT.profile(line.name));
     name.addEventListener("click", () => void openProfile({ container: modalLayer(), userid: line.userId }));
-    // Titles round 2 (`?titlelook=`): the speaker's title in the strip, with their name.
-    const look = titleLook();
-    if (look !== "today") {
-      void shownTitleOf(line.userId).then((title) => {
-        if (!title || this.picked?.id !== line.id || !name.isConnected) return;
-        name.classList.add("chat-box__player-name--titled", `chat-box__player-name--${look}`);
-        const words = document.createElement("span");
-        words.className = "chat-box__player-words";
-        words.append(...name.childNodes);
-        if (look === "c") name.replaceChildren(chatStripTitle(title, look), words);
-        else name.replaceChildren(words, chatStripTitle(title, look));
-      });
-    }
+    // Player cards (beta 12): the speaker's card (banner, name, title) in the
+    // strip, a tap opening their profile. Chat lines themselves stay plain.
+    const open = (): void => void openProfile({ container: modalLayer(), userid: line.userId });
+    const cardOf = (title: ShownTitle | null, banner: string | null): HTMLElement => {
+      const card = playerCard(
+        { userid: line.userId, name: nameOnly(line.name), title, banner },
+        { size: "strip", onOpen: open, openLabel: CHAT_STRIP_TEXT.profile(line.name) },
+      );
+      card.classList.add("chat-box__player-name", "chat-box__player-card");
+      return card;
+    };
+    let head = cardOf(null, null);
+    void cardProfileOf(line.userId).then((profile) => {
+      if (!profile || this.picked?.id !== line.id || !head.isConnected) return;
+      const full = cardOf(profile.title ?? null, profile.banner ?? null);
+      head.replaceWith(full);
+      head = full;
+    });
 
     const actions = document.createElement("div");
     actions.className = "chat-box__actions";
@@ -1108,9 +1114,9 @@ export class ChatBox {
       ban.title = `Ban ${line.name} (moderators)`;
       ban.setAttribute("aria-label", CHAT_STRIP_TEXT.ban);
       ban.addEventListener("click", () => this.openBan(line));
-      this.player.replaceChildren(name, ban, actions, close);
+      this.player.replaceChildren(head, ban, actions, close);
     } else {
-      this.player.replaceChildren(name, actions, close);
+      this.player.replaceChildren(head, actions, close);
     }
   }
 

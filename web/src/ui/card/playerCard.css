@@ -1,0 +1,378 @@
+/*
+ * The player card (playerCard.ts; beta 12, owner 18 Dec 2026, look A): a wide
+ * painted banner, the portrait, the name big, the title as a bold caps line in
+ * its rarity's colour, level and alliance; the words on the banner's darker
+ * left side. Sizes are the banner spec's (cards-banner-spec.md): full 156 px
+ * tall (140 on a phone), large 176 (140), strip 56.
+ */
+
+:root {
+  /* Rarity (server `services/titles/rarity.ts`): steel, brass, gold with a shine. */
+  --rar-common: #e3e9ef;
+  --rar-common-deep: #7d8995;
+  --rar-rare: #d9a24f;
+  --rar-rare-deep: #8f5e1f;
+  --rar-legend: #ffe27a;
+  --rar-legend-deep: #ff951c;
+}
+
+/* ── The card ── */
+.pcard {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 14px;
+  width: 100%;
+  min-width: 0;
+  height: 156px;
+  margin: 0;
+  padding: 0 40px 0 14px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 12px;
+  background: #15191d;
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  box-shadow:
+    0 0 0 2px #0d0a07,
+    0 3px 0 2px rgb(0 0 0 / 45%);
+}
+
+/* The steel rim, drawn over the painting. */
+.pcard::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 0 solid transparent;
+  border-image: var(--kit-slot) var(--kit-slot-slice) / 12px stretch;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.pcard__banner {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* The dark left side the words sit on, and a little weight at the foot. */
+.pcard__shade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, rgb(8 9 11 / 88%) 0%, rgb(8 9 11 / 70%) 38%, rgb(8 9 11 / 22%) 64%, transparent 78%),
+    linear-gradient(0deg, rgb(0 0 0 / 35%) 0%, transparent 40%);
+  pointer-events: none;
+}
+
+.pcard__portrait {
+  position: relative;
+  display: block;
+  width: 96px;
+  height: 96px;
+}
+
+.pcard__portrait > .profile__picture {
+  width: 100%;
+  height: 100%;
+}
+
+.pcard__portrait .profile__image {
+  width: 100%;
+  height: 100%;
+}
+
+.pcard__words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+}
+
+.pcard__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 28px;
+  line-height: 1.05;
+  color: #fff;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.pcard__name > .profile__friend {
+  flex: none;
+}
+
+.pcard__name-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The title: bold caps in its rarity's colour (the colour is the rarity; no extra rule). */
+.pcard-title {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 17px;
+  line-height: 1.1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--rar-common);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.pcard-title--rare {
+  color: var(--rar-rare);
+}
+
+/* Legendary: gold with a slow shine running across the words. */
+.pcard-title--legendary {
+  background: linear-gradient(100deg, var(--rar-legend-deep) 0%, var(--rar-legend) 30%, #fffbe6 45%, var(--rar-legend) 60%, var(--rar-legend-deep) 100%) 0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1.2px #1a1008;
+  text-shadow: none;
+  filter: drop-shadow(0 2px 0 #1a1008) drop-shadow(0 0 6px rgb(255 190 60 / 55%));
+  animation: pcard-shine 3.2s ease-in-out infinite;
+}
+
+@keyframes pcard-shine {
+  0%,
+  100% {
+    background-position: 100% 0;
+  }
+
+  50% {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pcard-title--legendary {
+    animation: none;
+  }
+}
+
+.pcard__title--none {
+  font-family: var(--font-display);
+  font-size: 14px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #cfc6ba;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* Level and alliance. */
+.pcard__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  max-width: 100%;
+  margin-top: 2px;
+}
+
+.pcard__lv {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 3px 10px 2px;
+  border: 0 solid transparent;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 9px stretch;
+  color: var(--kit-ink-dark);
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.pcard__lv-word {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.pcard__ally {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 10px;
+  border: 0 solid transparent;
+  border-image: var(--kit-tag) var(--kit-tag-slice) fill / 8px stretch;
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 255 255 / 45%);
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.pcard__ally-name {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── A card that opens something ── */
+.pcard--button {
+  cursor: pointer;
+}
+
+.pcard--button:focus-visible {
+  outline: 3px solid #ffd36b;
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .pcard--button:hover {
+    filter: brightness(1.08);
+  }
+}
+
+.pcard--button:active {
+  transform: translateY(1px);
+}
+
+/* The own card's key: a small steel plate in the top right corner. */
+.pcard__key {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0 solid transparent;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / 10px stretch;
+}
+
+.pcard__more {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  z-index: 3;
+  transform: translateY(-50%);
+  font-family: var(--font-display);
+  font-size: 26px;
+  line-height: 1;
+  color: #fff;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* ── Sizes ── */
+.pcard--large {
+  height: 176px;
+  padding-left: 18px;
+  column-gap: 16px;
+}
+
+.pcard--large .pcard__portrait {
+  width: 112px;
+  height: 112px;
+}
+
+.pcard--large .pcard__name {
+  font-size: 32px;
+}
+
+.pcard--large .pcard-title {
+  font-size: 19px;
+}
+
+/* One row: name, the title under it; no portrait, no tags. */
+.pcard--strip {
+  grid-template-columns: minmax(0, 1fr);
+  height: 56px;
+  padding: 0 34px 0 12px;
+  border-radius: 9px;
+}
+
+.pcard--strip::after {
+  border-image-width: 9px;
+}
+
+.pcard--strip .pcard__words {
+  gap: 2px;
+}
+
+.pcard--strip .pcard__name {
+  font-size: 19px;
+}
+
+.pcard--strip .pcard-title {
+  font-size: 12.5px;
+  letter-spacing: 0.12em;
+}
+
+.pcard--strip .pcard__title--none {
+  font-size: 11.5px;
+}
+
+.pcard--strip .pcard__key {
+  top: 50%;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  transform: translateY(-50%);
+}
+
+/* Phones (the game's phone layout, `ui/phoneLayout.ts`): a shorter card, a smaller portrait. */
+@media (max-width: 620px), (max-height: 500px) {
+  .pcard,
+  .pcard--large {
+    height: 140px;
+    padding-left: 12px;
+    column-gap: 12px;
+  }
+
+  .pcard .pcard__portrait,
+  .pcard--large .pcard__portrait {
+    width: 76px;
+    height: 76px;
+  }
+
+  .pcard .pcard__name,
+  .pcard--large .pcard__name {
+    font-size: 22px;
+  }
+
+  .pcard .pcard-title,
+  .pcard--large .pcard-title {
+    font-size: 15px;
+    letter-spacing: 0.12em;
+  }
+
+  .pcard--strip {
+    height: 56px;
+  }
+
+  .pcard--strip .pcard__name {
+    font-size: 18px;
+  }
+
+  .pcard--strip .pcard-title {
+    font-size: 12px;
+  }
+}
