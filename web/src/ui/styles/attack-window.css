@@ -712,3 +712,16 @@
     padding: 6px 12px;
   }
 }
+
+/* A short upright phone (Safari's bars: 390x664): the footer board thinner,
+   so the army keeps its few rows (layout check: 120 px of the list). */
+@media (max-height: 700px) and (max-width: 620px) {
+  .win-attack .attack-window__actions {
+    margin: 0 var(--space-2) var(--space-2);
+    padding: 6px 12px;
+  }
+
+  .win-attack .attack-window__section {
+    padding: 8px 10px 10px;
+  }
+}
