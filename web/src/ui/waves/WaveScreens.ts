@@ -139,7 +139,7 @@ const yardLeftBar = (health: number): HTMLElement => {
   const notch = el("span", "wave-result__notch");
   notch.style.left = `${WAVE_HOLD * 100}%`;
   const text = el("span", "kit-bar__text");
-  text.append(gameIcon("health", { size: 20, decorative: true }), `${percent}%`);
+  text.append(gameIcon("health", { size: 24, decorative: true }), `${percent}%`);
   bar.append(fill, notch, text);
   return bar;
 };

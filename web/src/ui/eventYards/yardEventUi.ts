@@ -299,7 +299,7 @@ export const openYardPrizePopup = (container: HTMLElement, landed: EventYardLand
   const fill = el("span", "kit-bar__fill");
   fill.style.width = `${landed.total > 0 ? Math.min(100, (landed.beaten / landed.total) * 100) : 0}%`;
   const figure = el("span", "kit-bar__text");
-  figure.append(gameIcon("townhall", { size: 20, decorative: true }), `${landed.beaten} / ${landed.total}`);
+  figure.append(gameIcon("townhall", { size: 24, decorative: true }), `${landed.beaten} / ${landed.total}`);
   count.append(fill, figure);
   body.append(count);
   const row = el("div", "yard-prize-popup__buttons kit-foot");

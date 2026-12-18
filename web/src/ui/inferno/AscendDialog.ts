@@ -90,7 +90,7 @@ export class AscendDialog {
     this.label.setAttribute("aria-live", "polite");
     const head = document.createElement("div");
     head.className = "ascend-dialog__capacity-head";
-    head.append(gameIcon("housing", { size: 20, decorative: true }), text("span", "ascend-dialog__capacity-name u-visually-hidden", ASCEND_TEXT.capacity), this.label);
+    head.append(gameIcon("housing", { size: 24, decorative: true }), text("span", "ascend-dialog__capacity-name u-visually-hidden", ASCEND_TEXT.capacity), this.label);
     bar.append(head);
     capacity.append(bar);
 

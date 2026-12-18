@@ -599,7 +599,7 @@ export const healthBar = (health: number): HTMLElement => {
   const fill = element("span", "kit-bar__fill");
   fill.style.width = `${(value * 100).toFixed(1)}%`;
   const text = element("span", "kit-bar__text");
-  text.append(gameIcon("health", { size: 20, decorative: true }), healthText(health));
+  text.append(gameIcon("health", { size: 24, decorative: true }), healthText(health));
   bar.append(fill, text);
   return bar;
 };

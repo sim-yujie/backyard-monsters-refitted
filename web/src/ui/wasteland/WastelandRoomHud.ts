@@ -523,7 +523,7 @@ export class WastelandRoomHud {
       const mark = el("span", "wl-meter__mark");
       mark.style.left = `${stop}%`;
       const text = el("span", "kit-bar__text wl-card__line--damage");
-      text.append(gameIcon("yarddamage", { size: 20, decorative: true }), `${damage}%`, el("span", "wl-meter__goal", `/ ${stop}%`));
+      text.append(gameIcon("yarddamage", { size: 24, decorative: true }), `${damage}%`, el("span", "wl-meter__goal", `/ ${stop}%`));
       bar.append(fill, mark, text);
       body.append(bar);
     } else if (yard.status === "cleared" || (yard.status === "locked" && needs.length === 0)) {
