@@ -26,8 +26,10 @@
  *
  * The card is picked by how many browsers already run on each (counted from
  * the browsers' own environment, so playwright-cli sessions and other
- * helpers' scripts count too), the 5070 Ti first, a card a Blender render
- * holds last. BYMR_GPU=5070 / 3070 picks one; BYMR_GPU=0 keeps the old
+ * helpers' scripts count too), the 3070 first (owner, 18 Dec: the monitors
+ * are on the 5070 Ti, and test browsers there made them lag): the 3070 takes
+ * four browsers for each one on the 5070 Ti, it wins a tie, and a card a
+ * Blender render holds comes last. BYMR_GPU=5070 / 3070 picks one; BYMR_GPU=0 keeps the old
  * processor drawing. With no /dev/dxg, or when the card is not reached (the
  * page's WebGL still reports SwiftShader or llvmpipe), it falls back to the
  * processor and says so once.
@@ -46,9 +48,10 @@ interface CardInfo {
   readonly weight: number;
 }
 
+/** The 3070 first: it wins a tie (owner, 18 Dec: the monitors are on the 5070 Ti). */
 export const CARDS: readonly CardInfo[] = [
-  { card: "5070", index: 0, label: "RTX 5070 Ti", weight: 2 },
-  { card: "3070", index: 1, label: "RTX 3070", weight: 1 },
+  { card: "3070", index: 1, label: "RTX 3070", weight: 4 },
+  { card: "5070", index: 0, label: "RTX 5070 Ti", weight: 1 },
 ];
 
 /** Chromium switches that move WebGL to Mesa's OpenGL (ANGLE's GL back end) and allow the card. */
@@ -108,8 +111,10 @@ export const browsersPerCard = (): Record<GpuCard, number> => {
       const marked = /--bymr-gpu=(\d+)/.exec(cmd)?.[1];
       let name: string | undefined;
       if (marked && /chrom/.test(cmd)) name = marked;
-      else if (/MiniBrowser|pw_run/.test(cmd) && !/WebKit(Web|Network|GPU)Process/.test(cmd)) {
-        // A WebKit browser: its UI process only (its web and network processes share its environment).
+      else if (/MiniBrowser/.test(cmd) && !/WebKit(Web|Network|GPU)Process/.test(cmd)) {
+        // A WebKit browser: its UI process only (its web and network processes share its
+        // environment, and so does the pw_run.sh shell that starts it, which stays alive:
+        // counting that too made each WebKit browser count twice).
         const env = readFileSync(`/proc/${pid}/environ`, "utf8").split("\0");
         if (env.includes("GALLIUM_DRIVER=d3d12"))
           name = env.find((line) => line.startsWith("MESA_D3D12_DEFAULT_ADAPTER_NAME="))?.split("=")[1];
@@ -123,12 +128,20 @@ export const browsersPerCard = (): Record<GpuCard, number> => {
   return count;
 };
 
-/** The card for the next browser: BYMR_GPU if it names one, else the least loaded by share, the 5070 Ti on a tie. */
-export const pickCard = (counts: Record<GpuCard, number> = browsersPerCard()): GpuCard => {
+/**
+ * The card for the next browser: BYMR_GPU if it names one, else the least
+ * loaded by share ((browsers + 1) / weight), the 3070 on a tie, a card with a
+ * Blender lock last. So up to four browsers go on the 3070 before one goes on
+ * the 5070 Ti (same rule as tools/gpu-browser/playwright-cli).
+ */
+export const pickCard = (
+  counts: Record<GpuCard, number> = browsersPerCard(),
+  locked: (index: number) => boolean = lockHeld,
+): GpuCard => {
   const asked = process.env["BYMR_GPU"];
   const named = CARDS.find((one) => one.card === asked);
   if (named) return named.card;
-  const score = (one: CardInfo): number => (counts[one.card] + 1) / one.weight + (lockHeld(one.index) ? 100 : 0);
+  const score = (one: CardInfo): number => (counts[one.card] + 1) / one.weight + (locked(one.index) ? 1000 : 0);
   return [...CARDS].sort((a, b) => score(a) - score(b))[0]!.card;
 };
 

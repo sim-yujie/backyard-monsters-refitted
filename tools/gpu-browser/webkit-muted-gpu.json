@@ -16,7 +16,7 @@
         "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus",
         "PULSE_SERVER": "unix:/nonexistent/no-sound",
         "GALLIUM_DRIVER": "d3d12",
-        "MESA_D3D12_DEFAULT_ADAPTER_NAME": "5070"
+        "MESA_D3D12_DEFAULT_ADAPTER_NAME": "3070"
       },
       "args": []
     }
