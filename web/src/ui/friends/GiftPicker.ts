@@ -125,7 +125,7 @@ export class GiftPicker {
     });
     this.popup = new Popup({
       title: GIFT_TEXT.title,
-      className: "takeover-dialog gift-picker",
+      className: "takeover-dialog gift-picker kit win-friends",
       onClose: () => {
         if (this.closeTimer !== null) clearTimeout(this.closeTimer);
         settle(this.sent);
