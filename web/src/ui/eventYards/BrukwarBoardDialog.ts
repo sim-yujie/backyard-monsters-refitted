@@ -6,6 +6,7 @@ import { Popup } from "@/ui/Popup";
 import { el } from "@/ui/dom";
 import "@/ui/leaderboard/leaderboard.css";
 import "@/ui/styles/eventYards.css";
+import "@/ui/styles/kit-modes.css";
 
 /**
  * Brukkarg War's leaderboard (beta 12, owner 12 Dec 2026): the run's players
@@ -106,7 +107,7 @@ export const openBrukwarBoard = (options: BrukwarBoardOptions): Popup => {
   let closed = false;
   const popup = new Popup({
     title: BOARD_TITLE,
-    className: "leaderboard-popup brukwar-board-popup",
+    className: "leaderboard-popup brukwar-board-popup kit win-event",
     onClose: () => {
       closed = true;
       options.onClose?.();

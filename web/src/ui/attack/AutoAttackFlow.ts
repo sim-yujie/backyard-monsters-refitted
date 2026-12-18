@@ -42,6 +42,7 @@ import { RepeatBar } from "./RepeatBar";
 import { REAL_TIMERS, type BarTimers } from "./repeatBarTiming";
 import { QUEUE_NOTE, queueWords, watchQueuePlace } from "./repeatQueue";
 import "@/ui/styles/autoattack.css";
+import "@/ui/styles/kit-modes.css";
 
 /**
  * Auto-attack's screens (issue #221): the confirm sheet, the working bar,
@@ -127,7 +128,7 @@ const sheet = (title: string, className: string): { backdrop: HTMLElement; panel
   backdrop.className = `popup-backdrop attack-end__backdrop auto-attack__backdrop${
     className.includes("auto-attack--bar") ? " auto-attack__backdrop--bar" : ""
   }${/auto-attack--(confirm|failed|result)/.test(className) ? " auto-attack__backdrop--card" : ""}`;
-  const panel = new Panel({ title, closable: false, className: `map-panel attack-end auto-attack ${className}` });
+  const panel = new Panel({ title, closable: false, className: `map-panel attack-end auto-attack kit win-auto ${className}` });
   panel.element.setAttribute("role", "dialog");
   panel.element.setAttribute("aria-modal", "true");
   backdrop.append(panel.element);
@@ -405,7 +406,8 @@ export class AutoAttackFlow {
     // No buttons (the working sheets), no empty row under the words.
     if (actions.length > 0) {
       const row = document.createElement("div");
-      row.className = "attack-end__actions";
+      // The answers on the kit's wooden board (window roll-out batch 5).
+      row.className = "attack-end__actions kit-foot";
       row.append(...actions);
       if (className.includes("auto-attack--result")) {
         // The result (owner, 16 Nov 2026): the camp on top, then the loot,

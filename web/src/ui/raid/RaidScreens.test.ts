@@ -196,8 +196,10 @@ describe("raid result popup", () => {
     expect(spokenText(popup.querySelector(".raid-result__stolen .res-list")!)).toContain("Twigs 1,200 lost");
     // The repair price is a price, not a change: plain.
     expect(popup.querySelector(".raid-result__repair .res-amount")!.hasAttribute("data-change")).toBe(false);
-    expect(popup.textContent).toContain("2 damaged buildings are repairing now.");
-    expect(popup.textContent).toContain("1 housed monster was lost");
+    // Icons and numbers (batch 5): "[wrench] 2 repairing", "[lost] −1"; the sentences on hover and for a screen reader.
+    expect(popup.querySelector<HTMLElement>(".raid-result__fact")!.title).toBe("2 damaged buildings are repairing now.");
+    expect(popup.textContent).toContain("2 repairing");
+    expect(popup.querySelector(".raid-result__fact--lost")!.getAttribute("aria-label")).toContain("1 housed monster was lost");
 
     buttonNamed(popup, "Repair now").click();
     await Promise.resolve();

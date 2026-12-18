@@ -9,6 +9,7 @@ import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
 import "@/ui/styles/eventYards.css";
+import "@/ui/styles/kit-modes.css";
 
 /**
  * The Brukkarg attack events' screens (beta 10): the Events card's yard
@@ -269,13 +270,13 @@ export interface PrizePopupOptions {
 export const openYardPrizePopup = (container: HTMLElement, landed: EventYardLanded, options: PrizePopupOptions = {}): Popup => {
   const popup = new Popup({
     title: landed.event === "carnage" ? "Creature Carnage" : "Brukkarg War",
-    className: "yard-prize-popup",
+    className: "yard-prize-popup kit win-event",
     ...(options.onClose ? { onClose: options.onClose } : {}),
   });
   const body = el("div", "yard-prize-popup__body");
   const shown = landed.prizes.filter((prize) => prizeHeadline(prize));
   for (const prize of shown) {
-    const item = el("div", "yard-prize-popup__item");
+    const item = el("div", "yard-prize-popup__item kit-plate");
     const img = el("img", "yard-prize-popup__art");
     const picture = buildPicture(prize.decoration!);
     img.src = picture.url;
@@ -289,8 +290,19 @@ export const openYardPrizePopup = (container: HTMLElement, landed: EventYardLand
     item.append(img, el("h3", "yard-prize-popup__headline", prizeHeadline(prize)!), words);
     body.append(item);
   }
-  body.append(el("p", "yard-prize-popup__count", `${landed.beaten} of ${landed.total} yards wrecked`));
-  const row = el("div", "yard-prize-popup__buttons");
+  // The run's yards as the kit's bar with "3 / 10" on it, not a sentence (window layout rule 9).
+  const count = el("div", "yard-prize-popup__count kit-bar");
+  const sentence = `${landed.beaten} of ${landed.total} yards wrecked`;
+  count.setAttribute("role", "img");
+  count.setAttribute("aria-label", sentence);
+  count.title = sentence;
+  const fill = el("span", "kit-bar__fill");
+  fill.style.width = `${landed.total > 0 ? Math.min(100, (landed.beaten / landed.total) * 100) : 0}%`;
+  const figure = el("span", "kit-bar__text");
+  figure.append(gameIcon("townhall", { size: 20, decorative: true }), `${landed.beaten} / ${landed.total}`);
+  count.append(fill, figure);
+  body.append(count);
+  const row = el("div", "yard-prize-popup__buttons kit-foot");
   const ok = el("button", `btn ${row.childElementCount > 0 ? "" : "btn--primary "}yard-prize-popup__button`, "OK");
   ok.type = "button";
   ok.addEventListener("click", () => popup.close());
