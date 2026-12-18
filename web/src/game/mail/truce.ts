@@ -125,9 +125,8 @@ export const truceCard = (
     case "pending":
       detail = mine
         ? `Waiting for ${otherName} to answer.${until === null ? "" : ` The request lapses on${when}.`}`
-        : `Accept, and neither of you can attack the other's yards or outposts for ${TRUCE_DAYS} days.${
-            until === null ? "" : ` Answer by${when}.`
-          }`;
+        : // Short (owner, 18 Dec 2026: "too wordy"): what Accept gives and how long is left to answer.
+          `${TRUCE_DAYS} days of peace. ${until === null ? "" : `Answer in ${spanText(until - now)}.`}`.trim();
       break;
     case "active":
       detail = `Neither of you can attack the other's yards or outposts${until === null ? "." : ` until${when}.`}`;

@@ -153,21 +153,20 @@ export class HelpPanel {
         this.choice("speedup", help.speedup, speedupText(building, now), helpersText(helpersOf(building)), facts),
       );
     }
-    if (help.repair) {
-      const facts = make("div", "help-panel__facts");
-      facts.append(fact("tools", "100%"));
-      this.choices.append(this.choice("repair", help.repair, repairText(building), undefined, facts));
-    }
+    // Repair: the button says it all; its sentence is for a screen reader.
+    if (help.repair) this.choices.append(this.choice("repair", help.repair, repairText(building), undefined, null));
     if (help.rewardUsedUp) this.choices.append(make("p", "help-panel__note help-panel__reward-off", HELP_PANEL_TEXT.rewardUsedUp));
   }
 
-  private choice(kind: HelpKind, choice: HelpChoice, line: string, note?: string, facts?: HTMLElement): HTMLElement {
+  /** `facts`: pictures and numbers in place of the words (null: none, words hidden too); absent: the words show. */
+  private choice(kind: HelpKind, choice: HelpChoice, line: string, note?: string, facts?: HTMLElement | null): HTMLElement {
     const box = make("div", `help-panel__choice help-panel__choice--${kind}`);
     box.dataset["kind"] = kind;
     // The facts as pictures and numbers; the words stay for a screen reader.
+    const quiet = facts !== undefined;
     if (facts) box.append(facts);
-    box.append(make("p", `help-panel__line${facts ? " u-visually-hidden" : ""}`, line));
-    if (note) box.append(make("p", `help-panel__note${facts ? " u-visually-hidden" : ""}`, note));
+    box.append(make("p", `help-panel__line${quiet ? " u-visually-hidden" : ""}`, line));
+    if (note) box.append(make("p", `help-panel__note${quiet ? " u-visually-hidden" : ""}`, note));
     const press = make(
       "button",
       `btn ${choice.allowed ? "btn--primary" : "btn--outline"} help-panel__button`,
@@ -202,7 +201,7 @@ export class HelpPanel {
 }
 
 /** "[icon] −6m 30s": one fact as a picture and a number. */
-const fact = (icon: "speedup" | "tools", value: string): HTMLElement => {
+const fact = (icon: "speedup", value: string): HTMLElement => {
   const node = make("span", `help-panel__fact help-panel__fact--${icon}`);
   node.append(gameIcon(icon, { size: 32, decorative: true }), make("span", "help-panel__value", value));
   return node;
