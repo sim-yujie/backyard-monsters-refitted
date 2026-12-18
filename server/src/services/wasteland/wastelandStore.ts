@@ -2,6 +2,7 @@ import type { EntityManager } from "@mikro-orm/core";
 import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
 
 import { REAL_DAY_SECONDS } from "../../config/FrostmawDevClock.js";
+import { keepFrostmawTitle } from "../titles/titles.js";
 import { NO_WASTELAND, type WastelandRecord, type WastelandYardState } from "./wasteland.js";
 
 /**
@@ -64,6 +65,8 @@ export const readWasteland = async (em: EntityManager, userid: number): Promise<
  * is another run's (the Krampus claim is kept). Run inside a transaction.
  */
 export const lockWasteland = async (em: EntityManager, userid: number, runStart: number): Promise<WastelandRecord> => {
+  // A new run clears the throne: its title is stored for good first (beta 12 titles).
+  await keepFrostmawTitle(sql(em), userid, runStart);
   await sql(em).execute(
     `INSERT INTO bym.frostmaw_wasteland AS w (userid, run_start) VALUES (?, to_timestamp(?))
      ON CONFLICT (userid) DO UPDATE
