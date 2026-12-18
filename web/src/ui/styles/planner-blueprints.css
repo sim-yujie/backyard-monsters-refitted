@@ -1,0 +1,427 @@
+/*
+ * The Blueprints window of the Yard Planner (beta 12, owner 18 Dec 2026;
+ * ui/yard/BlueprintsPanel.ts): share a code, paste one, the last 5 pasted
+ * and the reference layer's switch and fade. It wears the junkyard kit
+ * (kit.css: the patchwork, tin plates, wells, the two-way switch, tin pills,
+ * the silver second button) like the other restyled windows; its own root
+ * class is `win-blueprints`. Only additions here: no kit.css rule changes.
+ * Rules: notes/decisions/window-layout.md (one column, one alignment, at
+ * most one short hint, taps >= 44 px).
+ */
+
+.planner-bp .panel__body {
+  display: flex;
+  flex-direction: column;
+}
+
+.planner-bp__page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.planner-bp__page[hidden] {
+  display: none;
+}
+
+.planner-bp__tabs {
+  display: flex;
+}
+
+.planner-bp__tabs > .planner-bp__tab {
+  flex: 1 1 0;
+  min-height: 44px;
+}
+
+/* A text box and its button on one line. */
+.planner-bp__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.planner-bp__line > .planner-bp__input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.planner-bp__line > .btn {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding-inline: 16px;
+}
+
+.planner-bp__line--share {
+  justify-content: space-between;
+}
+
+/* A text box is a well sunk into the patchwork (the queue slot's picture). */
+.planner-bp__input {
+  min-height: 44px;
+  font-size: var(--text-md, 16px);
+}
+
+:root[data-skin] .kit .planner-bp__input {
+  padding: 0 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 12px stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: 0 1px 0 #000;
+}
+
+:root[data-skin] .kit .planner-bp__input:focus-visible {
+  outline: 2px solid rgb(255 170 70 / 85%);
+  outline-offset: 1px;
+}
+
+:root[data-skin] .kit .planner-bp__input::placeholder {
+  color: rgb(243 230 207 / 55%);
+}
+
+.planner-bp__code-input {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.planner-bp__code-input::placeholder {
+  letter-spacing: 0.08em;
+}
+
+/* "Include traps": a tick box as big as a finger. */
+.planner-bp__check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  color: var(--kit-ink, inherit);
+  font-family: var(--font-display);
+  cursor: pointer;
+}
+
+.planner-bp__traps {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: #e8741c;
+  cursor: pointer;
+}
+
+/* One plain short line: a refusal, or the bigger-yard note. Never a plate. */
+.planner-bp__note {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.planner-bp__note[hidden] {
+  display: none;
+}
+
+.planner-bp__note--bad {
+  color: #ffb4a0;
+}
+
+.planner-bp__note--bigger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #ffd27a;
+  font-family: var(--font-display);
+}
+
+.planner-bp__note--bigger::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 18px;
+  height: 12px;
+  border: 2px dashed #ffd27a;
+  border-radius: 2px;
+}
+
+.planner-bp__empty {
+  margin: 0;
+}
+
+.kit .planner-bp__empty {
+  color: #f3e6cf;
+}
+
+.planner-bp__empty[hidden] {
+  display: none;
+}
+
+/* ── The list: each pasted blueprint a tin plate ── */
+
+.planner-bp__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.planner-bp__list[hidden] {
+  display: none;
+}
+
+.planner-bp__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px 8px 6px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--colour-border);
+}
+
+.kit .planner-bp__row {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+}
+
+/* The one shown: the plate glows orange round its rim, and says "Shown". */
+.planner-bp__row--on,
+.kit .planner-bp__row--on {
+  box-shadow: 0 0 0 2px rgb(255 160 60 / 85%), 0 0 12px rgb(255 140 40 / 45%);
+}
+
+.planner-bp__pick {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.planner-bp__pick:focus-visible {
+  outline: 2px solid rgb(255 170 70 / 85%);
+  outline-offset: 2px;
+}
+
+.planner-bp__words {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.planner-bp__name-text {
+  overflow: hidden;
+  color: var(--kit-ink, inherit);
+  font-family: var(--font-display);
+  font-size: var(--text-md, 16px);
+  text-overflow: ellipsis;
+  text-shadow: var(--kit-stroke-text, none);
+  white-space: nowrap;
+}
+
+.planner-bp__by {
+  overflow: hidden;
+  color: #f3e6cf;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "Shown" on an orange tin tag. */
+.planner-bp__shown {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 12px;
+  border: 0 solid transparent;
+  border-image: var(--kit-seg-on) var(--kit-seg-slice) fill / 8px 12px stretch;
+  color: var(--kit-ink-dark, #2a1606);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+/* Remove: a small red plate (rare, so small), a full finger's tap. */
+.planner-bp__remove.btn {
+  flex: 0 0 auto;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 18px;
+}
+
+:root[data-skin] .kit .planner-bp__remove.btn {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-red) var(--kit-red-slice) fill / var(--kit-red-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .kit .planner-bp__remove.btn:hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.12);
+}
+
+/* ── The layer's controls: On | Off, the fade, its number ── */
+
+.planner-bp__layer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px;
+}
+
+.kit .planner-bp__layer {
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+}
+
+.planner-bp__layer[hidden] {
+  display: none;
+}
+
+.planner-bp__layer-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3, 12px);
+}
+
+.planner-bp__seg {
+  flex: 0 0 auto;
+  display: inline-flex;
+}
+
+.planner-bp__seg-btn {
+  min-width: 56px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-seg) var(--kit-seg-slice) fill / var(--kit-seg-width) stretch;
+  background: none;
+  color: var(--kit-ink, #fff8ec);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  text-shadow: var(--kit-stroke-text, none);
+  cursor: pointer;
+}
+
+.planner-bp__seg-btn.is-on {
+  border-image-source: var(--kit-seg-on);
+  color: var(--kit-ink-dark, #2a1606);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+.planner-bp__seg-btn:focus-visible {
+  outline: 2px solid rgb(255 170 70 / 85%);
+  outline-offset: 1px;
+}
+
+.planner-bp__fade {
+  flex: 1 1 auto;
+  min-width: 60px;
+  height: 44px;
+  margin: 0;
+  accent-color: #e8741c;
+  cursor: pointer;
+}
+
+.planner-bp__fade:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.planner-bp__fade-value {
+  flex: 0 0 auto;
+  min-width: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 0 solid transparent;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  color: var(--kit-ink, inherit);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+/* ── Share: the code made, big on a dark well, with Copy ── */
+
+.planner-bp__made {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.planner-bp__made[hidden] {
+  display: none;
+}
+
+.planner-bp__code {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+  border: 0 solid transparent;
+  border-image: var(--kit-slot-on) var(--kit-slot-slice) fill / 14px stretch;
+  color: #ffd27a;
+  font-family: var(--font-display);
+  font-size: 26px;
+  letter-spacing: 0.12em;
+  text-shadow: var(--kit-stroke-text, none);
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+.planner-bp__copy.btn {
+  flex: 0 0 auto;
+  min-width: 88px;
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+:root[data-skin] .kit .planner-bp__copy.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / var(--kit-btn2-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .kit .planner-bp__copy.btn:hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.1);
+}
+
+/* Phones: the words of the bigger fields a little smaller, still one column. */
+@media (max-width: 620px), (max-height: 500px) {
+  .planner-bp__code {
+    font-size: 22px;
+  }
+}

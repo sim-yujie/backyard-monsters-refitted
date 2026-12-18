@@ -169,3 +169,67 @@ describe("BlueprintLayer moving tile", () => {
     renderer.destroy();
   });
 });
+
+/** Shared blueprints (beta 12): the see-through reference layer, under the player's own tiles. */
+describe("BlueprintLayer reference layer", () => {
+  type Layer = {
+    root: Pixi.Container;
+    reference: Pixi.Container;
+    ghosts: Pixi.Container;
+    ghostLabels: Pixi.Container;
+    tiles: Pixi.Container;
+    beyond: Pixi.Graphics;
+  };
+  const layerOf = (renderer: YardRenderer) => (renderer as unknown as { blueprint: Layer }).blueprint;
+  const ring = { nodes: [{ t: 21, x: 300, y: 0 }, { t: 17, x: -300, y: 0 }], expansion: 0 };
+
+  it("lies under the player's tiles, fades with the slider and turns off", () => {
+    const { renderer } = rendererOf();
+    renderer.setView(YardView.BLUEPRINT);
+    const layer = layerOf(renderer);
+    expect(layer.reference.visible).toBe(false);
+
+    renderer.setBlueprintReference(ring);
+    expect(layer.reference.visible).toBe(true);
+    const order = layer.root.children;
+    expect(order.indexOf(layer.reference)).toBeLessThan(order.indexOf(layer.tiles));
+    // A ghost is never picked: the player's own buildings are what move.
+    const ghost = tileCentre(21, 300, 0);
+    expect(renderer.pick(ghost.x, ghost.y)).toBeNull();
+
+    renderer.setBlueprintReferenceLook({ visible: true, alpha: 0.3 });
+    expect(layer.ghosts.alpha).toBeCloseTo(0.3);
+    renderer.setBlueprintReferenceLook({ visible: false, alpha: 0.3 });
+    expect(layer.reference.visible).toBe(false);
+    renderer.setBlueprintReferenceLook({ visible: true, alpha: 0.8 });
+    expect(layer.reference.visible).toBe(true);
+
+    renderer.setBlueprintReference(null);
+    expect(layer.reference.visible).toBe(false);
+    renderer.destroy();
+  });
+
+  it("shades the part of a bigger blueprint past the plot, and only then", () => {
+    const { renderer } = rendererOf();
+    renderer.setView(YardView.BLUEPRINT);
+    const layer = layerOf(renderer);
+    const clear = vi.spyOn(layer.beyond, "rect");
+    renderer.setBlueprintReference(ring);
+    expect(clear).not.toHaveBeenCalled();
+    renderer.setBlueprintReference({ ...ring, expansion: 4 });
+    // Four bands round the plot, then the bigger plot's dashed outline.
+    expect(clear.mock.calls.length).toBeGreaterThanOrEqual(4);
+    renderer.destroy();
+  });
+
+  it("is drawn when the blueprint view is first built, if it came before", () => {
+    const { renderer } = rendererOf();
+    renderer.setBlueprintReference(ring);
+    renderer.setView(YardView.BLUEPRINT);
+    const layer = layerOf(renderer);
+    expect(layer.reference.visible).toBe(true);
+    // The tower's ghost is named; the wall's is too narrow to carry a name.
+    expect(layer.ghostLabels.children).toHaveLength(1);
+    renderer.destroy();
+  });
+});

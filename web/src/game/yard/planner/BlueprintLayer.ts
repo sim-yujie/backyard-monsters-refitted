@@ -28,6 +28,13 @@ import {
 import type { Corners } from "./marquee";
 import { DECORATION_HEIGHT, DECORATION_WIDTH, isDecoration, plotSizeOf } from "./placement";
 import { dashedRect } from "./PlannerOverlay";
+import { beyondPlotBands, blueprintPlotRect, refTiles, type RefTile } from "./blueprintRef";
+
+/** What the reference layer draws: a shared blueprint's buildings and its plot size (`blueprintRef.ts`). */
+export interface ReferenceBlueprint {
+  readonly nodes: readonly { readonly t: number; readonly x: number; readonly y: number }[];
+  readonly expansion: number;
+}
 
 /**
  * The blueprint view's scene graph: flat ground, a grid, the plot and its next
@@ -56,6 +63,9 @@ import { dashedRect } from "./PlannerOverlay";
  */
 
 const GRASS = 0x669633;
+/** The shade over a bigger blueprint's part past the player's plot. */
+const BEYOND_SHADE = 0x10141a;
+const BEYOND_ALPHA = 0.45;
 const SNOW = 0x9fb6c9;
 const PLOT_EDGE = 0xffffff;
 const GRID_LINE = 0xffffff;
@@ -187,6 +197,20 @@ export class BlueprintLayer {
    */
   readonly decals = new Container();
   private readonly tiles = new Container();
+  /**
+   * A shared blueprint as a see-through layer (beta 12, owner 18 Dec 2026):
+   * under the player's own tiles, so a ghost still in sight is a building
+   * not yet moved onto it. `ghosts` fades with the slider; `beyond` (the
+   * shade over the part of a bigger blueprint past the player's plot) does
+   * not, so "this part will not fit" reads at every fade.
+   */
+  private readonly reference = new Container();
+  private readonly ghosts = new Container();
+  private readonly ghostShapes = new Graphics();
+  private readonly ghostLabels = new Container();
+  private readonly beyond = new Graphics();
+  private referenceBlueprint: ReferenceBlueprint | null = null;
+  private referenceShown = true;
   private readonly byId = new Map<number, Tile>();
   /** Draw order, so `pick` can walk it backwards. */
   private order: Tile[] = [];
@@ -231,7 +255,11 @@ export class BlueprintLayer {
     this.root.visible = false;
     this.root.eventMode = "none";
     this.decals.eventMode = "none";
-    this.root.addChild(this.ground, this.obstacles, this.decals, this.tiles);
+    this.reference.eventMode = "none";
+    this.reference.visible = false;
+    this.ghosts.addChild(this.ghostShapes, this.ghostLabels);
+    this.reference.addChild(this.ghosts, this.beyond);
+    this.root.addChild(this.ground, this.obstacles, this.decals, this.reference, this.tiles);
     this.unwatch = textures.watch(() => {
       this.scheduleSweep();
     });
@@ -266,6 +294,7 @@ export class BlueprintLayer {
     if (labels === this.labelsVisible && icons === this.iconsVisible) return;
     this.labelsVisible = labels;
     this.iconsVisible = icons;
+    this.ghostLabels.visible = labels;
     for (const tile of this.byId.values()) {
       if (tile.nameText) tile.nameText.visible = labels;
       if (tile.badge) tile.badge.visible = labels;
@@ -288,6 +317,23 @@ export class BlueprintLayer {
   plotCorners(): Corners {
     const [width, height] = plotSizeOf(this.yard ?? { expansionLevel: 0 });
     return rectCorners(centredRect(width / 2, height / 2));
+  }
+
+  /**
+   * Shows a shared blueprint as the see-through reference layer, or takes it
+   * away with null. Drawn for this yard's footprints and plot.
+   */
+  setReference(blueprint: ReferenceBlueprint | null): void {
+    this.referenceBlueprint = blueprint;
+    if (this.built) this.drawReference();
+    this.reference.visible = this.referenceShown && blueprint !== null;
+  }
+
+  /** The layer's switch and fade: `alpha` 0 to 1 for the ghost tiles. */
+  setReferenceLook(look: { readonly visible: boolean; readonly alpha: number }): void {
+    this.referenceShown = look.visible;
+    this.ghosts.alpha = Math.min(1, Math.max(0, look.alpha));
+    this.reference.visible = look.visible && this.referenceBlueprint !== null;
   }
 
   /** Draws a building's tile at a yard position. */
@@ -393,6 +439,7 @@ export class BlueprintLayer {
     this.drawObstacles(yard);
     this.clearTiles();
     for (const building of yard.buildings) this.addTile(building);
+    this.drawReference();
     // Catch up with whatever the renderer said before there were tiles.
     for (const [id, at] of this.moved) this.place(id, at.x, at.y);
     for (const id of this.hiddenIds) this.setHidden(id, true);
@@ -429,6 +476,41 @@ export class BlueprintLayer {
     g.rect(plot.x, plot.y, plot.width, plot.height)
       .fill({ color: 0xffffff, alpha: 0.25 })
       .stroke({ width: 2, color: PLOT_EDGE, alpha: 1 });
+  }
+
+  private drawReference(): void {
+    const g = this.ghostShapes;
+    g.clear();
+    this.beyond.clear();
+    for (const child of this.ghostLabels.removeChildren()) child.destroy();
+    const blueprint = this.referenceBlueprint;
+    const yard = this.yard;
+    if (!blueprint || !yard) return;
+    const tiles = refTiles(blueprint, yard.kind);
+    for (const tile of tiles) {
+      g.rect(tile.rect.x + 1, tile.rect.y + 1, tile.rect.width - 2, tile.rect.height - 2)
+        .fill({ color: tile.fill })
+        .stroke({ width: 2, color: tile.edge, alignment: 1 });
+    }
+    for (const tile of tiles) this.addGhostLabel(tile);
+    this.ghostLabels.visible = this.labelsVisible;
+
+    // A blueprint for a bigger plot: shade what lies past the player's plot
+    // and outline the plot it was made for.
+    const bands = beyondPlotBands(blueprint.expansion, yard.expansionLevel);
+    if (bands.length > 0) {
+      for (const band of bands) this.beyond.rect(band.x, band.y, band.width, band.height);
+      this.beyond.fill({ color: BEYOND_SHADE, alpha: BEYOND_ALPHA });
+      dashedRect(this.beyond, blueprintPlotRect(blueprint.expansion), { color: 0xffd27a, alpha: 0.9, width: 3 });
+    }
+  }
+
+  private addGhostLabel(tile: RefTile): void {
+    if (!tile.label) return;
+    const text = new BitmapText({ text: tile.label, style: { fontFamily: FONT, fontSize: 11 } });
+    text.anchor.set(0.5, 0.5);
+    text.position.set(tile.rect.x + tile.rect.width / 2, tile.rect.y + tile.rect.height / 2);
+    this.ghostLabels.addChild(text);
   }
 
   private drawObstacles(yard: Yard): void {
