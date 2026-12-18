@@ -908,6 +908,12 @@ export class LoginScene implements Scene {
   }
 }
 
+/** How the server's wrong email or password refusal starts (`server/src/errors/errors.ts` `emailPasswordErr`). */
+const SERVER_WRONG_LOGIN = "Your login credentials are incorrect";
+
+/** What the sign-in form says for it. */
+export const WRONG_LOGIN = "Wrong email or password.";
+
 /** Turns a thrown value into something worth showing a player. */
 const describe = (caught: unknown): string => {
   const banned = banRefusal(caught);
@@ -915,6 +921,8 @@ const describe = (caught: unknown): string => {
   if (caught instanceof NetworkError) {
     return "Could not reach the server. Check that it is running, then try again.";
   }
+  // The server's wrong-password line is three sentences; Forgot password? sits right under Play (batch 9).
+  if (caught instanceof ApiError && caught.message.startsWith(SERVER_WRONG_LOGIN)) return WRONG_LOGIN;
   if (caught instanceof ApiError) {
     return caught.message;
   }

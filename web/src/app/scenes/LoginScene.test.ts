@@ -126,6 +126,23 @@ describe("LoginScene sign-in", () => {
   });
 });
 
+describe("LoginScene wrong password", () => {
+  it("says the server's three-sentence refusal in four words (batch 9)", async () => {
+    auth.login.mockRejectedValue(
+      new ApiError(
+        "Your login credentials are incorrect. Please check and try again. If you forgot your password, you can reset it by clicking on forgot password.",
+        { status: 409 },
+      ),
+    );
+    open();
+    type("#email", "zz@example.com");
+    type("#password", "Wrong123!");
+    $<HTMLFormElement>(".login-form").requestSubmit();
+    await settle();
+    expect($(".form-error").textContent).toBe("Wrong email or password.");
+  });
+});
+
 describe("LoginScene sign-up", () => {
   it("opens on sign-in, offers Create account, and carries the email across", () => {
     open();

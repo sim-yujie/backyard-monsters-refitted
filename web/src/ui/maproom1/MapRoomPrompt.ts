@@ -23,10 +23,13 @@ export const showBuildMapRoom = (container: HTMLElement, onBuild: () => void): P
   picture.alt = "Map Room";
   picture.decoding = "async";
   picture.draggable = false;
-  picture.addEventListener("error", () => picture.remove(), { once: true });
+  // On a tin plate; the picture's own empty ground is cropped by the plate (kit-doors.css).
+  const plate = el("span", "map-prompt__plate");
+  plate.append(picture);
+  picture.addEventListener("error", () => plate.remove(), { once: true });
   const text = el("p", "map-prompt__text", NO_MAP_ROOM_TEXT);
   const offer = el("div", "map-prompt__offer");
-  offer.append(picture, text);
+  offer.append(plate, text);
   const actions = el("div", "map-prompt__actions");
   const build = button("btn btn--primary", "Build Map Room");
   build.addEventListener("click", () => {
