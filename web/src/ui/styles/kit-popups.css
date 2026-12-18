@@ -1025,3 +1025,45 @@
 :root[data-skin] .popup-backdrop > .panel.win-levelup:not(.level-up--inferno) {
   min-width: min(340px, calc(100vw - 32px));
 }
+
+/* ── Short screens: never taller than the screen below the top bar ─────── */
+/* (layout rules; the layout check's new cases for these pop-ups, batch 8).
+   The window stops there and its body scrolls; the title and close stay. */
+:root[data-skin] .popup-backdrop > .panel:is(.win-whatsnew, .win-announce, .win-weekend, .win-starter) {
+  max-height: calc(100vh - var(--hud-height) - var(--space-4));
+  max-height: calc(100dvh - var(--hud-height) - var(--space-4));
+}
+
+:root[data-skin] .popup-backdrop > .panel:is(.win-weekend, .win-starter) > .panel__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+}
+
+/* The weekend pop-up on a short screen (a tablet on its side, a zoomed page):
+   a smaller hero and tighter gaps, so OK stays in sight. */
+@media (max-height: 620px) {
+  .win-weekend .weekend-popup__hero {
+    width: 80px;
+    height: 80px;
+  }
+
+  .win-weekend .weekend-popup__icon {
+    width: 52px;
+    height: 52px;
+  }
+
+  .win-weekend .weekend-popup__body {
+    gap: 4px;
+  }
+
+  .win-weekend .weekend-popup__title {
+    margin-top: 2px;
+    font-size: var(--text-lg);
+  }
+
+  .win-weekend .weekend-popup__done {
+    margin-top: 2px;
+  }
+}
