@@ -35,7 +35,11 @@ describe("building panel rows fit the panel", () => {
   it("a free speed-up takes the whole row, and so does its partner", () => {
     const body = rule(
       sheet,
-      ".building-job .building-panel__buttons:has(> :is(.shiny-button--noted, .shiny-button--free)) > *",
+      [
+        ".building-job .building-panel__buttons > :has(~ :is(.shiny-button--noted, .shiny-button--free)),",
+        ".building-job .building-panel__buttons > :is(.shiny-button--noted, .shiny-button--free),",
+        ".building-job .building-panel__buttons > :is(.shiny-button--noted, .shiny-button--free) ~ *",
+      ].join("\n"),
     );
     expect(declaration(body, "grid-column")).toBe("1 / -1");
   });

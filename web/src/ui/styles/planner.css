@@ -574,8 +574,11 @@ html[data-hud="new"]:not(#_) .overlay__layer:has(> .planner-bar) > .hud {
 }
 
 /* Upgrade walls opened from Find would sit under it, off the screen: it takes
-   the dock while it is open, and Find comes back when it closes. */
-.planner-dock:has(> .planner-walls) > :not(.planner-walls) {
+   the dock while it is open, and Find comes back when it closes. The :has()
+   sits on the hidden ones themselves, so the page is not restyled whole
+   (hasRestyle.css.test.ts). */
+.planner-dock > :not(.planner-walls):has(~ .planner-walls),
+.planner-dock > .planner-walls ~ :not(.planner-walls) {
   display: none;
 }
 

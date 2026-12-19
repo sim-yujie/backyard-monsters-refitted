@@ -1102,6 +1102,9 @@ export const spotSentence = (check: SpotCheck, nameOf: (id: number) => string | 
   }
 };
 
+/** On the placing bar's layer while the bar is in it (the dock steps aside, yard-hud.css, hud-new.css). */
+export const PLACING_LAYER_CLASS = "overlay__layer--placing";
+
 export interface PlacementBarOptions {
   readonly type: number;
   /** The yard's kind, for the Inferno's picture and name; the main yard when absent. */
@@ -1459,6 +1462,10 @@ export class PlacementBar {
 
   mount(container: HTMLElement): this {
     container.append(this.element);
+    // Its layer says so with a class, not a CSS :has(> .build-placing): that
+    // made any element put in under the HUD restyle the whole page
+    // (hasRestyle.css.test.ts).
+    container.classList.add(PLACING_LAYER_CLASS);
     return this;
   }
 
@@ -1515,6 +1522,8 @@ export class PlacementBar {
     if (this.messageTimer !== null) clearTimeout(this.messageTimer);
     this.tipTimer = null;
     this.messageTimer = null;
+    const layer = this.element.parentElement;
     this.element.remove();
+    if (layer && !layer.querySelector(":scope > .build-placing")) layer.classList.remove(PLACING_LAYER_CLASS);
   }
 }

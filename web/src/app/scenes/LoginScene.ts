@@ -650,7 +650,8 @@ export class LoginScene implements Scene {
 
   private showSignUp(context: SceneContext, carried: { email?: string } = {}): void {
     const form = document.createElement("form");
-    form.className = "login-form";
+    // --signup lays out the short landscape phone's two columns (kit-doors.css).
+    form.className = "login-form login-form--signup";
     form.noValidate = true;
 
     const fields: Record<SignUpField, Field> = {

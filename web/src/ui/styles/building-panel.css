@@ -295,8 +295,12 @@
 
 /* A speed-up with lines under it, or a free one ("Free (5 left)", too long
    for half a 300px dock), takes the whole row, so it fits a phone; its
-   partner then does too, so neither sits beside an empty cell. */
-.building-job .building-panel__buttons:has(> :is(.shiny-button--noted, .shiny-button--free)) > * {
+   partner then does too, so neither sits beside an empty cell. (The button
+   itself, those before it and those after it: no :has() over the whole row,
+   hasRestyle.css.test.ts.) */
+.building-job .building-panel__buttons > :has(~ :is(.shiny-button--noted, .shiny-button--free)),
+.building-job .building-panel__buttons > :is(.shiny-button--noted, .shiny-button--free),
+.building-job .building-panel__buttons > :is(.shiny-button--noted, .shiny-button--free) ~ * {
   grid-column: 1 / -1;
 }
 

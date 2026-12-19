@@ -807,11 +807,14 @@
    max-width keeps it clear of them). Collect all, More, Monsters, Layout, Kits
    and the Friends button step aside however the dock is laid out, so a bar that
    wraps to two or three rows never covers a button. Hidden, not removed, so
-   Stop keeps its place. The phone hides the whole dock under its sheet. */
+   Stop keeps its place. The phone hides the whole dock under its sheet.
+   `overlay__layer--placing` is the placing bar's own class on its layer: a
+   :has(> .build-placing) here made the whole page restyle for any element
+   put in under the HUD (hasRestyle.css.test.ts). */
 @media (min-width: 620.02px) {
-  .overlay__layer:has(> .build-placing) > .yard-dock .yard-dock__right > :not(.yard-dock__button--build),
-  .overlay__layer:has(> .build-placing) > .yard-dock .yard-dock__button--menu,
-  .overlay__layer:has(> .build-placing) > .friends-button {
+  .overlay__layer.overlay__layer--placing > .yard-dock .yard-dock__right > :not(.yard-dock__button--build),
+  .overlay__layer.overlay__layer--placing > .yard-dock .yard-dock__button--menu,
+  .overlay__layer.overlay__layer--placing > .friends-button {
     visibility: hidden;
   }
 }

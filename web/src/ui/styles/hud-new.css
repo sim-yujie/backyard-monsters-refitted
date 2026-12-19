@@ -341,8 +341,9 @@ html[data-hud="new"]:not(#_) .hud-new__corner > :is(.yard-dock__button--build, .
   justify-self: end;
 }
 
-/* A building in hand: its placing bar has the bottom of the screen; only Build (Stop) stays. */
-html[data-hud="new"]:not(#_) .overlay__layer:has(> .build-placing) > .yard-dock .hud-new__corner > :not(.yard-dock__button--build) {
+/* A building in hand: its placing bar has the bottom of the screen; only Build (Stop) stays.
+   (The placing bar's class on its layer, not :has(), hasRestyle.css.test.ts.) */
+html[data-hud="new"]:not(#_) .overlay__layer.overlay__layer--placing > .yard-dock .hud-new__corner > :not(.yard-dock__button--build) {
   visibility: hidden;
 }
 
