@@ -38,7 +38,11 @@
   padding-top: calc(var(--space-2) + env(safe-area-inset-top, 0px));
 }
 
-.overlay__layer:has(> .planner-bar) > .hud {
+.overlay__layer:has(> .planner-bar) > .hud,
+html[data-hud="new"]:not(#_) .overlay__layer:has(> .planner-bar) > .hud {
+  /* The second line outranks the new HUD's own `display: grid` (hud-new.css),
+     which showed the resources over a sideways phone's planner panels, their
+     titles hidden under it (planner batch, 19 Dec 2026). */
   display: none;
 }
 
