@@ -1,7 +1,8 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { EVENTS, type EventDefinition } from "../../game-data/events/events.js";
-import { TITLES, type TitleDef } from "../../game-data/titles.js";
+import { infernoConfig } from "../../config/InfernoConfig.js";
+import { titlesInPlay, type TitleDef } from "../../game-data/titles.js";
 import { logger } from "../../utils/logger.js";
 import { ruleSource } from "./titles.js";
 
@@ -43,11 +44,13 @@ export const rarityOf = (holders: number): TitleRarity =>
 
 /**
  * Every title's holders now, in one query: for each, the players with it
- * stored joined with the players its proof finds, counted once each.
+ * stored joined with the players its proof finds, counted once each. Only
+ * the titles in play: one tied to `INFERNO_NEXT` content is not counted
+ * while that switch is off (`titlesInPlay`).
  */
 export const countTitleHolders = async (
   em: EntityManager,
-  titles: readonly TitleDef[] = TITLES,
+  titles: readonly TitleDef[] = titlesInPlay(infernoConfig.next),
   events: readonly EventDefinition[] = EVENTS,
 ): Promise<Map<string, number>> => {
   const counts = new Map<string, number>();

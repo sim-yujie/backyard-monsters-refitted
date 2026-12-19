@@ -90,6 +90,20 @@ describe.skipIf(!dbName)("title rarity counts on a real database", () => {
     expect(after.size).toBe(20);
   });
 
+  test("with INFERNO_NEXT off the Pit's title is not counted", async () => {
+    await sql(`INSERT INTO bym.inferno_progress (userid, pit_destroyed) VALUES (?, '[1,1,1,1,1,1,1,1,1,1]')`, [PROVED]);
+    expect((await countTitleHolders(em())).get("pit-boss")).toBeGreaterThanOrEqual(1);
+    const before = process.env.INFERNO_NEXT;
+    process.env.INFERNO_NEXT = "off";
+    try {
+      const off = await countTitleHolders(em());
+      expect(off.has("pit-boss")).toBe(false);
+      expect(off.size).toBe(19);
+    } finally {
+      process.env.INFERNO_NEXT = before;
+    }
+  });
+
   test("a recount keeps the counts and when they were taken", async () => {
     const at = new Date("2026-12-20T00:00:00Z");
     await recountTitleRarity(em(), at);
