@@ -39,6 +39,7 @@ export const yardBankAction = defineYardAction({
     // Goals BK1-BK4, or the Inferno's IBK1-IBK4: the most one tap has banked (#227).
     const onboarding = countBank(save, plan.report.banked, inferno ? "infernoBestBank" : "bestBank");
     // Midas's "Harvest resources" goal (design v5 §16): the surface's harvests only.
+    // Outposts' income counts where it is auto-banked (`services/maproom/v2/autobank.ts`).
     if (!inferno) {
       const { r1, r2, r3, r4 } = plan.report.banked;
       noteAllianceEvents(user.userid, { harvest: r1 + r2 + r3 + r4 });
