@@ -470,6 +470,19 @@
   }
 }
 
+/* A tall upright phone: the chips wrap to a second row rather than run off
+   the window's edge (19 Dec sheet: Results' "PuttyPunk 3" was cut off). A
+   short one (Safari's bars) keeps the one sideways row, for the list's rows. */
+@media (max-width: 620px) and (min-height: 641px) {
+  .baiter-friends__chips,
+  .baiter-friends__tools > .baiter-friends__chips {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
 /* A phone on its side: one pinned row (chips, search, Send) and no foot. */
 @media (min-width: 621px) and (max-height: 500px) {
   .baiter-friends__send--top {

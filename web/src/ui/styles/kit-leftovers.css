@@ -1,0 +1,223 @@
+/*
+ * The junkyard kit (kit.css) on the last plain spots of the 19 Dec window
+ * sheet, window batch 14 (owner, 18 Dec 2026: every game window in the kit
+ * look for beta 12):
+ * - Brukkarg War's board: its pinned head (how points come, how many play)
+ *   on a heading sign, the player's own row pinned on the wooden board,
+ *   not two strips of the old slate fill;
+ * - the Frozen Wasteland's top bar and zoom, and the attack screen's zoom
+ *   (and its overview map): the windows' painted rim round the patchwork,
+ *   as the attack strip and the other bars (kit-bars.css), the keys and
+ *   plates on them the kit's own, as the planner's zoom (planner-bars.css);
+ * - the Baiter window's pinned feet on a phone (Send, Clear / Start test):
+ *   the wooden board, as every window's foot.
+ *
+ * Only additions: no kit rule and no skin rule changes. Each rule is scoped
+ * to its window and outweighs the skin's bar rule (`:root[data-skin] :is(...)`)
+ * by at least one class, whatever order the files load in (kit-bars.css and
+ * kit-modes.css load with their scenes, after this file).
+ */
+
+/* ── 1. Brukkarg War's board ─────────────────────────────────────────────── */
+
+/* The rules and the player count: a dark rusty sign pinned over the list.
+   The sign is opaque, so the rows still slide under it. */
+:root[data-skin] .panel.kit.brukwar-board-popup .brukwar-board__head {
+  margin: var(--space-2) 0 0;
+  padding: 8px 14px 9px;
+  border: 0 solid transparent;
+  border-image: var(--kit-sign) var(--kit-sign-slice) fill / var(--kit-sign-width) stretch;
+  background: none;
+  box-shadow: 0 6px 8px -4px rgb(0 0 0 / 60%);
+}
+
+.kit.brukwar-board-popup :is(.brukwar-board__head .leaderboard__intro, .brukwar-board__top) {
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.brukwar-board-popup .brukwar-board__top {
+  color: #ffd27a;
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+
+/* The player's own row under the list: on the wooden board, as a window's foot. */
+:root[data-skin] .panel.kit.brukwar-board-popup .brukwar-board__you {
+  --kit-rack-width: 16px;
+
+  margin: 0 0 var(--space-2);
+  padding: 8px 12px 10px;
+  border: 0 solid transparent;
+  border-image: var(--kit-rack) var(--kit-rack-slice) fill / var(--kit-rack-width) stretch;
+  background: none;
+  box-shadow: 0 -6px 8px -4px rgb(0 0 0 / 60%);
+}
+
+.kit.brukwar-board-popup .brukwar-board__you .leaderboard__you-label {
+  padding: 0 2px 4px;
+}
+
+/* ── 2. The Frozen Wasteland's top bar, 3. the zooms ──────────────────────── */
+
+/* The plate: the windows' painted rim round the patchwork, at the old bar's
+   own edge widths (no bar grows); the patchwork drawn at a fixed size along
+   a band with seams and rivets, as the attack strip's (kit-bars.css). */
+:root[data-skin] :is(.wl-room__top.map-status, .wl-room__zoom.zoom-controls, .attack-viewtools .yard-zoom) {
+  --colour-text: var(--kit-ink);
+  --colour-text-strong: #fff;
+  --colour-text-secondary: #e6d6bd;
+  --colour-text-muted: #cdbfa8;
+
+  border-style: solid;
+  border-color: transparent;
+  border-width: var(--skin-bar-edge);
+  border-radius: 0;
+  border-image: var(--kit-frame) 100 fill / var(--skin-bar-width) round;
+  background: var(--kit-bg) center 92% / 520px auto repeat-x padding-box;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: inset 0 0 10px 1px rgb(0 0 0 / 60%), 0 4px 8px rgb(0 0 0 / 45%);
+  filter: none;
+  color: var(--kit-ink);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 85%), 0 0 4px rgb(0 0 0 / 45%);
+}
+
+/* The attack screen's patchwork (kit.css's `e`), as its strip and dock. */
+:root[data-skin] .attack-viewtools .yard-zoom {
+  --kit-bg: var(--kit-bg-e);
+
+  gap: 4px;
+  padding: 4px 8px;
+}
+
+/* The Wasteland's top bar: a band with seams along the top of the sheet. */
+:root[data-skin] .wl-room__top.map-status {
+  background-position: center 8%;
+  background-size: 1100px auto;
+  padding: 6px var(--space-4);
+}
+
+.wl-room__top.map-status .wl-room__title {
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The rings: dark tin strips; the open one the orange-rimmed well; a cleared one's count in green. */
+:root[data-skin] .wl-room__top.map-status .wl-room__ring {
+  padding: 2px 11px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+:root[data-skin] .wl-room__top.map-status .wl-room__ring--open {
+  border-image: var(--kit-slot-on) var(--kit-slot-slice) fill / 9px stretch;
+}
+
+:root[data-skin] .wl-room__top.map-status .wl-room__ring--done .wl-room__ring-count {
+  color: #9ff08a;
+}
+
+/* The keys on the zooms: − and + the kit's small dark keys, Fit the silver plate. */
+:root[data-skin] :is(.wl-room__zoom, .attack-viewtools .yard-zoom) .btn {
+  --btn-ascent: var(--font-display-ascent);
+  --btn-descent: var(--font-display-descent);
+
+  min-height: 36px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / 12px stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] :is(.wl-room__zoom .wl-room__zoom-btn, .attack-viewtools .yard-zoom .btn.yard-zoom__step) {
+  min-width: 40px;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+}
+
+/* The Wasteland's two keys stand apart on the plate, with no rule between them. */
+:root[data-skin] .wl-room__zoom.zoom-controls {
+  gap: 6px;
+  padding: 4px 6px;
+}
+
+:root[data-skin] .wl-room__zoom .wl-room__zoom-btn {
+  min-width: 44px;
+  min-height: 44px;
+  border-left-width: 0;
+}
+
+:root[data-skin] :is(.wl-room__zoom, .attack-viewtools .yard-zoom) .btn:hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.12);
+}
+
+.attack-viewtools .yard-zoom .yard-zoom__slider {
+  accent-color: #e8741c;
+}
+
+/* The zoom figure on a dark tin strip (a phone hides it, attack.css). */
+:root[data-skin] .attack-viewtools .yard-zoom .yard-zoom__readout {
+  margin-inline-end: 0;
+  padding: 3px 10px;
+  line-height: 20px;
+  text-align: center;
+  border: 0 solid transparent;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+/* The attack's overview map: a dark well in a steel rim (the kit's slot), as
+   the planner's. The rim hangs outside the map, so the canvas keeps its size. */
+:root[data-skin] .attack-viewtools .yard-minimap {
+  margin: 6px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) / 14px / 6px stretch;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 45%));
+}
+
+/* ── 4. The Baiter window's pinned feet on a phone ───────────────────────── */
+
+/* "0 picked · 24 h" and Send, and a test's Clear and Start test, pinned
+   under the list: the wooden board (it was the slate fill), so the list
+   still slides under an opaque foot. */
+@media (max-width: 620px), (max-height: 500px) {
+  :root[data-skin] .panel.kit.win-baiter .baiter-friends__foot {
+    --kit-rack-width: 14px;
+
+    padding: 8px 12px;
+    border: 0 solid transparent;
+    border-image: var(--kit-rack) var(--kit-rack-slice) fill / var(--kit-rack-width) stretch;
+    background: none;
+  }
+
+  .kit.win-baiter .baiter-friends__foot .baiter-friends__foot-note {
+    color: var(--kit-ink);
+    text-shadow: var(--kit-stroke-text);
+  }
+}
+
+@media (max-width: 620px) {
+  :root[data-skin] .panel.kit.win-baiter .baiter__view--army > .baiter__foot > .baiter__actions {
+    --kit-rack-width: 14px;
+
+    padding: 8px 12px;
+    border: 0 solid transparent;
+    border-image: var(--kit-rack) var(--kit-rack-slice) fill / var(--kit-rack-width) stretch;
+    background: none;
+  }
+}
