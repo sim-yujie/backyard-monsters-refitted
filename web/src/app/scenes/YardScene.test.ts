@@ -7,6 +7,7 @@ import { INFERNO_YARD, MAIN_YARD, outpostTarget } from "@/game/yard/ownYards";
 import { PlannerAccess } from "@/game/yard/planner/access";
 import { dockButtonsFor } from "@/ui/yard/YardDock";
 import {
+  chatOnYard,
   hudPoolFor,
   infernoViewFailureText,
   loadYardFor,
@@ -145,6 +146,22 @@ describe("hudPoolFor (#60)", () => {
   it("leaves the placeholders when the map never read the own yard", () => {
     expect(hudPoolFor(visit("main"), defender)).toBeNull();
     expect(hudPoolFor({ ...visit("main"), own: { resources: null } }, defender)).toBeNull();
+  });
+});
+
+describe("chatOnYard (bug report 111)", () => {
+  it("shows world chat on the own yards and a friend's yard", () => {
+    expect(chatOnYard(null)).toBe(true);
+    expect(chatOnYard(visit("friend"))).toBe(true);
+  });
+
+  it("hides it over a look at another player's yard or a camp, Attack button or not", () => {
+    const attack = { baseid: "21970243208", kind: "main" } as unknown as NonNullable<ViewTarget["attack"]>;
+    expect(chatOnYard(visit("main"))).toBe(false);
+    expect(chatOnYard({ ...visit("main"), attack, refusal: null })).toBe(false);
+    expect(chatOnYard(visit("outpost"))).toBe(false);
+    expect(chatOnYard(visit("wild"))).toBe(false);
+    expect(chatOnYard({ ...visit("main"), inferno: true })).toBe(false);
   });
 });
 
