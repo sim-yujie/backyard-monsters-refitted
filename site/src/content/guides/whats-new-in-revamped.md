@@ -3,7 +3,7 @@ title: What's new in Revamped
 description: The features you won't find in the original Backyard Monsters, and where to find them.
 order: 6
 icon: /images/guides/new-card.webp
-updated: 2026-12-12
+updated: 2026-12-19
 ---
 
 The first sections are new in **beta 6**. Everything from "New in beta 5" down, except the last section, came with beta 5. For beta 7 to 11, see the [changelog](/changelog/) and the guides to the [Hatchery Control Centre](/guides/hatchery-control-centre/), [moving monsters](/guides/move-monsters/), the [Infernal Lab](/guides/infernal-lab/), [events and the event prize](/guides/events-and-prizes/), [champion abilities](/guides/champion-abilities/), [Threat raids](/guides/threat-raids/), [Moloch's raids](/guides/moloch-raids/) and [your living yard and Daydream](/guides/living-yard-and-daydream/).
@@ -30,15 +30,15 @@ In **Modern**, most buildings are 3D with moving parts: the Hatchery's crank tur
 
 ## Quests
 
-Open the round **More** button on your main yard, then **Quests**.
+Tap **BOARD** (top right), the **Today** tab. See [The Notice Board](/guides/notice-board/).
 
 - **Daily login:** 7 days of Shiny.
-- **Daily quests:** 5 a day, with Shiny for finishing them all. One free swap a day.
+- **Daily quests:** 5 a day, with Shiny for finishing them all. One free swap a day: tap a quest to swap it.
 - **Weekly quests:** 3 a week, each paying Shiny.
 
 Daily quests reset at 00:00 UTC, weekly quests on Monday at 00:00 UTC.
 
-![The Quests window: the 7-day login card and the daily quests](/images/guides/new6-quests.webp)
+![The Notice Board's Today tab: the Daily Shiny, the daily quests and the weekly quests](/images/guides/noticeboard-today.webp)
 
 ## Monster Lab abilities
 
@@ -106,12 +106,9 @@ One switch: **Settings ▸ Look and sound ▸ Style**.
 
 ## Painted windows
 
-Every window has a painted frame. It follows the same switch.
+Every window has a painted frame of riveted steel and a yellow tin sign. Since beta 12 the windows look the same in Modern and Classic: **Classic** changes the buildings, monsters and effects, not the windows.
 
-- **Modern:** riveted steel and a yellow tin sign.
-- **Classic:** cream parchment and a red ribbon, like the original.
-
-![The same Champion Chamber window in Modern (steel) and Classic (parchment)](/images/guides/new-windows.webp)
+![The Hatchery window in beta 12: a wooden rack for the queue and metal plates for the monsters](/images/shots/hatchery.webp)
 
 ## Quality, for slow internet
 
