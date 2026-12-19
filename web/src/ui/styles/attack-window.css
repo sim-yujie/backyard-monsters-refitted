@@ -170,6 +170,35 @@
 
 /* ── Sections ──────────────────────────────────────────────────────────── */
 
+/* A short computer screen (1280x720, 1366x768): the Weapons heading beside
+   its three tiles, not over them, so the army's rows show (19 Dec sheet: its
+   second row lay half under Cancel and Attack). Still one column. */
+@media (min-width: 621px) and (min-height: 480.02px) and (max-height: 820px) {
+  .attack-window__section.attack-window__section--weapons {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .attack-window__section--weapons > .attack-window__heading {
+    flex: none;
+  }
+
+  .attack-window__section--weapons > .attack-window__grid {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  /* A little less air between and inside the plates. */
+  .attack-window > .panel__body {
+    gap: var(--space-2);
+  }
+
+  .panel.win-attack .attack-window__section {
+    padding: 8px 12px 10px;
+  }
+}
+
 .attack-window__section {
   display: flex;
   flex: none;

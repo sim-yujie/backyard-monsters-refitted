@@ -155,9 +155,13 @@ export const fitCentreWindow = (
  * (kept clear of it, a 980 px wide window was squeezed to 290 px between it and the column).
  */
 const DOCK_BUTTONS = [
-  ":scope > .yard-dock > :not(.yard-dock__left, .yard-dock__right, .yard-menu, .hud-new__row)",
+  ":scope > .yard-dock > :not(.yard-dock__left, .yard-dock__right, .yard-menu, .hud-new__row, .hud-new__corner)",
   ":scope > .yard-dock > .yard-dock__left > *",
   ":scope > .yard-dock > .yard-dock__right > *",
+  // The new HUD's bottom-right cluster, button by button: as one box it reached left of
+  // Map over the empty corner above Map, Friends and More, and stopped a middle window
+  // there (the Monster Bunker ended 150 px above Map at 1280x720, window sheet 19 Dec).
+  ":scope > .yard-dock > .hud-new__corner > *",
   ":scope > .friends-button",
 ].join(", ");
 

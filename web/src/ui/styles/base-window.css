@@ -70,8 +70,14 @@
 .base-window .mr2-cell__title {
   font-size: 20px;
   line-height: 1.15;
-  overflow-wrap: break-word;
+  /* Breaks between words only: a long word is drawn smaller until it fits
+     (`fitName`, BaseWindow.ts); only one too long even at its smallest breaks. */
+  overflow-wrap: normal;
   hyphens: none;
+}
+
+.base-window .mr2-cell__title.base-window__name--break {
+  overflow-wrap: anywhere;
 }
 
 /* A long name (a player's, "Legionnaire camp") a size down, so it breaks between words only. */
@@ -607,6 +613,33 @@
   }
 }
 
+/* An upright phone, another player's yard (19 Dec sheet): the four small
+   plates two by two, each with its whole word ("Me…", "Tru…" before), and
+   the yard's details scroll in their own plate, so the Status under them
+   stays in sight above the plates. */
+@media (max-width: 620px) {
+  .base-window .base-window__row.yard-card__row--second {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .base-window--player > .panel__body {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .base-window--player .base-window__columns {
+    min-height: 0;
+    grid-template-rows: minmax(120px, 1fr) auto;
+  }
+
+  .base-window--player .base-window__about {
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+  }
+}
+
 /* Upright phone: the window sits under the map's tool row (Find, Mail,
    Filter, Key), so its name plate and X never lie over those buttons; the
    plates share one line with their short words ("Repeat", "Look"). */
@@ -682,6 +715,28 @@
   .base-window {
     max-height: calc(100vh - var(--hud-height) - var(--skin-title-lift, 0px) - var(--space-2) - var(--space-4));
     max-height: calc(100dvh - var(--hud-height) - var(--skin-title-lift, 0px) - var(--space-2) - var(--space-4));
+  }
+}
+
+/* A computer or a tablet: the two columns fill the body and each scrolls on
+   its own, fading where more is (as on a phone on its side), so no row is cut
+   by the window's rim (19 Dec sheet: the Repeat plan's third row was cut at
+   the bottom while the left column stood empty). */
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .base-window > .panel__body {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .base-window .base-window__columns {
+    min-height: 0;
+  }
+
+  .base-window .base-window__about,
+  .base-window .base-window__side {
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
   }
 }
 

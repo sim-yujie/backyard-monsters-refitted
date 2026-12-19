@@ -1,5 +1,6 @@
 import { YardChangeReason, type YardChange } from "@/game/yard/YardStore";
 import "@/ui/styles/housing.css";
+import { scrollFade } from "@/ui/scrollFade";
 import { BunkerPanel } from "@/ui/yard/BunkerPanel";
 import { housingSection } from "./housingParts";
 import { MonsterBuilding, type MonstersFocus, type MonstersTab, type MonstersTabContext } from "./monstersTab";
@@ -20,6 +21,8 @@ export class BunkerTab implements MonstersTab {
   private bunker: BunkerPanel | null = null;
   /** The bunker shown (by building id); the first one when unset or gone. */
   private choice: number | null = null;
+  /** Stops the fade at the list's foot. */
+  private readonly stopFade: () => void;
 
   constructor(context: MonstersTabContext) {
     this.context = context;
@@ -36,6 +39,9 @@ export class BunkerTab implements MonstersTab {
     this.section.append(this.pick);
     scroll.append(this.section);
     this.element.append(scroll);
+    // On a screen too short for both plates the list ends on a fade, not a hard cut
+    // under the window's rim (window sheet, 19 Dec 2026: "In the bunker" was cut).
+    this.stopFade = scrollFade(scroll, this.section);
   }
 
   private get store() {
@@ -58,6 +64,7 @@ export class BunkerTab implements MonstersTab {
   }
 
   destroy(): void {
+    this.stopFade();
     this.bunker?.destroy();
     this.bunker = null;
     this.element.remove();

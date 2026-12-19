@@ -61,6 +61,30 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, 
 /** A phone on its side: the base window's columns scroll on their own (base-window.css). */
 const PHONE_SIDEWAYS_QUERY = "(min-width: 620.02px) and (max-height: 500px)";
 
+/** The smallest a long name is drawn before its longest word may break after all. */
+export const NAME_MIN_PX = 12;
+
+/**
+ * A name breaks between its words only (window sheet, 19 Dec 2026:
+ * "Bramblefooti / ngton"): from its CSS size, a pixel down at a time until
+ * its longest word fits the name's line, never below {@link NAME_MIN_PX};
+ * only a word too long even then may break (`base-window__name--break`).
+ */
+export const fitName = (title: HTMLElement): void => {
+  title.style.removeProperty("font-size");
+  title.classList.remove("base-window__name--break");
+  const line = title.parentElement;
+  const room = line?.clientWidth ?? 0;
+  if (room <= 0) return;
+  const over = (): boolean => title.scrollWidth > room + 1;
+  let size = Number.parseFloat(getComputedStyle(title).fontSize);
+  while (over() && size > NAME_MIN_PX) {
+    size -= 1;
+    title.style.fontSize = `${size}px`;
+  }
+  if (over()) title.classList.add("base-window__name--break");
+};
+
 /** The game's "destroyed" (`VICTORY_THRESHOLD`): Take over from here. */
 export const TAKEOVER_AT = 90;
 
@@ -163,6 +187,8 @@ export class BaseWindow {
   private readonly footNote: HTMLElement;
   private readonly secondRow: HTMLElement;
   private readonly observer: MutationObserver | null;
+  /** Fits the name again when its line changes width (a turned phone, the fonts arriving). */
+  private readonly nameWidth: ResizeObserver | null;
   /** Chips that say where a player's yard stands (protected, truce, an outpost's one chance): the right column's. */
   private statusChips: HTMLElement[] = [];
   private rangeChip: HTMLElement | null = null;
@@ -196,6 +222,7 @@ export class BaseWindow {
       onClose: () => {
         this.sideways?.removeEventListener("change", this.onSidewaysChange);
         this.observer?.disconnect();
+        this.nameWidth?.disconnect();
         this.stopHints();
         this.panel.close();
       },
@@ -300,6 +327,18 @@ export class BaseWindow {
     this.stopHints = () => {
       for (const stop of stops) stop();
     };
+    let nameRoom = -1;
+    this.nameWidth =
+      typeof ResizeObserver === "function"
+        ? new ResizeObserver(() => {
+            const room = parts.title.parentElement?.clientWidth ?? 0;
+            if (room === nameRoom) return;
+            nameRoom = room;
+            fitName(parts.title);
+          })
+        : null;
+    if (parts.title.parentElement) this.nameWidth?.observe(parts.title.parentElement);
+    void document.fonts?.ready.then(() => fitName(parts.title));
 
     // Repeat attack and Take over answer later: lay out again when they change.
     this.observer =
@@ -477,6 +516,7 @@ export class BaseWindow {
     // A long word in the name (a player's, "Legionnaire") a size down, so it is not split.
     const longest = Math.max(0, ...(parts.title.textContent ?? "").split(/\s+/).map((word) => word.length));
     el.classList.toggle("base-window--long-name", longest >= 10);
+    fitName(parts.title);
 
 
     // "Wild monsters" and "241, 210" on lines of their own, as on the outpost window (neon r1: a
