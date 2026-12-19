@@ -256,7 +256,7 @@ export class YardSwitcher {
     this.flash.setAttribute("aria-live", "polite");
     this.flash.hidden = true;
 
-    this.list = make("div", "yard-switcher__list");
+    this.list = make("div", "yard-switcher__list kit win-yards kit-bg--d");
     this.list.setAttribute("role", "dialog");
     this.list.setAttribute("aria-label", YARD_SWITCHER_TEXT.heading);
     this.list.hidden = true;

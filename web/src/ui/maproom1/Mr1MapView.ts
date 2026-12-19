@@ -113,12 +113,12 @@ export class Mr1MapView {
     this.world.append(art, this.pinLayer);
     this.viewport.append(this.world);
 
-    const myYard = button("btn mr1-map__home");
+    const myYard = button("btn mr1-map__home kit win-maproom");
     myYard.setAttribute("aria-label", "My yard");
     myYard.append(icon("target", 18), el("span", "mr1-map__home-label", "My yard"));
     myYard.addEventListener("click", () => this.centreOnYou());
 
-    this.mini = el("div", "mr1-mini");
+    this.mini = el("div", "mr1-mini kit win-maproom");
     this.mini.setAttribute("aria-hidden", "true");
     const miniMap = el("div", "mr1-mini__map");
     miniMap.style.backgroundImage = `url("${MAP_ART}")`;
@@ -456,7 +456,7 @@ export class Mr1MapView {
 
   /** What the pin colours mean (new: Flash never said). */
   private legend(): HTMLElement {
-    const legend = el("div", "mr1-legend");
+    const legend = el("div", "mr1-legend kit win-maproom");
     legend.setAttribute("aria-label", "What the pins mean");
     const entry = (swatch: string, text: string): HTMLElement => {
       const item = el("span", "mr1-legend__item");

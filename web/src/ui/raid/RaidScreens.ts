@@ -56,6 +56,7 @@ import "@/ui/styles/frost-raid.css";
 import "@/ui/styles/inferno-raid.css";
 import "@/ui/styles/kit-modes.css";
 import "@/ui/styles/kit-notices.css";
+import "@/ui/styles/kit-bars.css";
 import { classicLook } from "@/game/classicLook";
 import { buildPictureUrl } from "@/game/yard/buildButtonArt";
 import { ArtState, resolveArt } from "@/game/yard/buildingArt";
@@ -454,7 +455,8 @@ export class RaidBar {
   private readonly ready: HTMLButtonElement;
 
   constructor(onReady: () => void, inferno = false) {
-    this.element = element("section", inferno ? "raid-bar raid-bar--inferno" : "raid-bar");
+    // The kit's framed patchwork plate, as the raid alert (kit-bars.css).
+    this.element = element("section", inferno ? "raid-bar raid-bar--inferno kit win-raid-bar kit-bg--a" : "raid-bar kit win-raid-bar kit-bg--a");
     this.element.setAttribute("role", "status");
     const words = element("div", "raid-bar__words");
     this.line = element("p", "raid-bar__line");

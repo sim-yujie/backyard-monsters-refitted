@@ -1,0 +1,348 @@
+/*
+ * The junkyard kit (kit.css) on the attack, raid and event bars, window
+ * roll-out batch E (owner, 19 Dec 2026: every player-facing window, pop-up
+ * and bar in the kit look for beta 12). Until now these wore the skin's old
+ * bar plate (skin.css "Bars and chips": the slate-filled frame) or a plain
+ * gradient.
+ *
+ * Each bar has `kit`, one family class and a background class from kit.css's
+ * table (`kit-bg--e` the attack screen's, `kit-bg--a` the yard's):
+ * - `win-attack-strip`: the attack's top strip (and its raid, live, test and
+ *   wave versions), `AttackScene.buildStrip`;
+ * - `win-attack-menu`: the phone's Map / Yard / Log out list (AttackMenu.ts);
+ * - `win-baiter-dock`: the Baiter test's count over the army (BaiterSummary.ts);
+ * - `win-test-peek`: the test report's "Showing ... / Back to report" bar;
+ * - `win-raid-bar`: "WILD MONSTERS SPOTTED!" (RaidScreens.ts);
+ * - `win-inferno-quake`: Moloch's "EARTHQUAKE !" (EmergenceScreens.ts);
+ * - `win-wave-status`: a wave's status pill (WaveFight.ts);
+ * - `win-attack-dock`: the attack dock, whose phone sheet gets the plate;
+ * plus `kit-key` on the phone's fold button for the overview map and zoom.
+ *
+ * The plate is the windows' painted rim (frame-open) round the patchwork, as
+ * Daydream's bar (kit-doors.css), at the old bar's own edge widths, so no bar
+ * grows. The patchwork is drawn at a fixed size along a band with seams and
+ * rivets (`--kit-bar-bg-place`): "cover" in a bar this thin shows only the
+ * plain middle of one plate. These bars sit over a live battle: no filters and no animation, the
+ * drop shadow is a plain box shadow.
+ *
+ * Nothing here changes a kit rule or the skin's shared bar rule: every rule
+ * is scoped to the classes above, and outweighs the skin's bar rule
+ * (`:root[data-skin] :is(...)`) by one class.
+ */
+
+/* ── The plate: the painted rim round the patchwork ── */
+
+:root[data-skin] .kit:is(.win-attack-strip, .win-attack-menu, .win-baiter-dock, .win-test-peek, .win-raid-bar, .win-inferno-quake, .win-wave-status) {
+  --colour-text: var(--kit-ink);
+  --colour-text-strong: #fff;
+  --colour-text-secondary: #e6d6bd;
+  --colour-text-muted: #cdbfa8;
+
+  border-style: solid;
+  border-color: transparent;
+  border-width: var(--skin-bar-edge);
+  border-radius: 0;
+  border-image: var(--kit-frame) 100 fill / var(--skin-bar-width) round;
+  background: var(--kit-bar-bg, var(--kit-bg)) var(--kit-bar-bg-place, center 92% / 520px auto) repeat-x padding-box;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: inset 0 0 10px 1px rgb(0 0 0 / 60%), 0 4px 8px rgb(0 0 0 / 45%);
+  filter: none;
+  color: var(--kit-ink);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 85%), 0 0 4px rgb(0 0 0 / 45%);
+}
+
+/* The words painted on, in the kit's black stroke. */
+.kit:is(.win-attack-strip, .win-raid-bar, .win-test-peek, .win-inferno-quake) :is(.attack-strip__title, .raid-bar__title, .test-report__peek-text),
+.kit.win-inferno-quake {
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* ── The attack's top strip ── */
+
+/* The attack screen's patchwork (kit-bg--e) cut along its top band, where
+   its plates' seams and the hazard stripes are: "cover" left only the plain
+   middle of one plate in a bar this thin, near enough the old slate. */
+:root[data-skin] .kit.win-attack-strip {
+  --kit-bar-bg-place: center 6% / 1100px auto;
+}
+
+.kit.win-attack-strip .attack-strip__title {
+  color: var(--kit-ink);
+}
+
+/* The loot: the readouts' dark tin strip (attack.css), not a slate tray under it. */
+:root[data-skin] .kit.win-attack-strip .attack-strip__loot:not([hidden]) {
+  background: none;
+  box-shadow: none;
+}
+
+/* The shop boosts and Map Room 2's neighbour bonus: small dark tin strips. */
+:root[data-skin] .kit.win-attack-strip :is(.attack-strip__boosts, .attack-strip__neighbours) {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  background: none;
+  box-shadow: none;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+:root[data-skin] .kit.win-attack-strip .attack-strip__boosts {
+  color: #ffc45c;
+}
+
+:root[data-skin] .kit.win-attack-strip .attack-strip__neighbours {
+  padding-right: 10px;
+  color: var(--kit-ink);
+}
+
+/* "Don't Panic!" in a raid's strip: the red plate, cream words (a warning, not a button). */
+:root[data-skin] .kit.win-attack-strip .raid-panic {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-red) var(--kit-red-slice) fill / var(--kit-red-width) stretch;
+  background: none;
+  color: #fff4dc;
+  text-shadow:
+    0 2px 0 #4a0800, 1.5px 0 0 #4a0800, -1.5px 0 0 #4a0800, 0 -1.5px 0 #4a0800,
+    1px 1px 0 #4a0800, -1px 1px 0 #4a0800, 1px -1px 0 #4a0800, -1px -1px 0 #4a0800;
+}
+
+/* The chosen speed: the kit's orange tin (as the two-way switch's chosen side). */
+:root[data-skin] .kit.win-attack-strip .attack-strip__speed-button[aria-pressed="true"] {
+  border-width: 0 10px;
+  border-image: var(--kit-seg-on) var(--kit-seg-slice) fill / 0 10px stretch;
+  padding-inline: 4px;
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+/* A phone held upright: the loot row half as tall, each icon beside its
+   number, so the strip covers less of the battle (it was icon over number,
+   44 px). Four of "+999.9K" still share the row from 360 px. */
+@media (max-width: 620px) {
+  :root[data-skin] .kit.win-attack-strip .attack-strip__loot:not([hidden]) {
+    height: 30px;
+  }
+
+  .kit.win-attack-strip .attack-strip__loot .res-amount {
+    flex-direction: row;
+    gap: 4px;
+  }
+
+  .kit.win-attack-strip .attack-strip__loot .res-list > .res-amount + .res-amount {
+    border-left: 0;
+  }
+
+  .kit.win-attack-strip .attack-strip__loot .res-amount > .res-icon {
+    height: 18px;
+  }
+
+  /* The bolt and the neighbour bonus hanging under the strip: opaque tin, not glass. */
+  :root[data-skin] .kit.win-attack-strip :is(.attack-strip__boosts, .attack-strip__neighbours) {
+    background: none;
+  }
+}
+
+/* ── The attack dock: the phone's sheet ── */
+
+/* Along the bottom of a phone: the patchwork under the tabs and the Army
+   window, the rim along its top (no drop shadow: the sheet holds its
+   windows, as before). */
+:root[data-skin] .attack-dock--sheet.win-attack-dock {
+  border-style: solid;
+  border-color: transparent;
+  border-width: var(--skin-bar-edge) 0 0;
+  border-radius: 0;
+  border-image: var(--kit-frame) 100 fill / var(--skin-bar-width) 0 0 round;
+  background: var(--kit-bg-tall) center top / cover no-repeat padding-box;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: inset 0 8px 10px -4px rgb(0 0 0 / 60%), 0 -3px 8px rgb(0 0 0 / 40%);
+}
+
+/* The fold for the overview map and zoom: the kit's dark key, as the strip's
+   "?"; open, the orange tin. */
+@media (max-width: 620px), (max-height: 500px) {
+  :root[data-skin] .btn.kit-key.attack-viewtools__fold {
+    border-style: solid;
+    border-color: transparent;
+    border-width: 0;
+    border-radius: 0;
+    border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 3px 6px rgb(0 0 0 / 45%);
+    filter: none;
+    color: var(--kit-ink);
+  }
+
+  :root[data-skin] .btn.kit-key.attack-viewtools__fold[aria-expanded="true"] {
+    border-image: var(--kit-seg-on) var(--kit-seg-slice) fill / 12px 12px stretch;
+    color: var(--kit-ink-dark);
+  }
+}
+
+/* ── The phone's overflow menu (Map, Yard, Log out) ── */
+
+:root[data-skin] .kit.win-attack-menu {
+  gap: 6px;
+  padding: 6px;
+}
+
+/* Each item a bolt-on plate of worn silver steel, the kit's second button. */
+:root[data-skin] .kit.win-attack-menu .btn.attack-menu__item {
+  justify-content: center;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / 12px stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-align: center;
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .kit.win-attack-menu .btn.attack-menu__item:hover {
+  background: none;
+  filter: brightness(1.1);
+}
+
+/* ── The Baiter test's count over the army ── */
+
+:root[data-skin] .kit.win-baiter-dock {
+  padding: 4px 12px;
+}
+
+/* "[swords] 21  [skull] 9": icons and numbers on one line. */
+.kit.win-baiter-dock .baiter__figures {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.win-baiter-dock .baiter__figures[hidden] {
+  display: none;
+}
+
+.kit.win-baiter-dock .baiter-dock__figure {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kit.win-baiter-dock .baiter-dock__figure > .game-icon {
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 70%));
+}
+
+.kit.win-baiter-dock .baiter-dock__note {
+  color: var(--kit-ink);
+}
+
+/* ── The test report's peek bar ── */
+
+/* As wide as its words and button (up to the screen less its margins):
+   shrink-to-fit beside `left: 50%` gave it half the screen, so on a phone
+   the tower's name and "Back to report" each broke onto two lines. */
+:root[data-skin] .kit.win-test-peek {
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--space-4));
+  padding: 4px 6px 4px 14px;
+}
+
+.kit.win-test-peek .test-report__peek-text {
+  color: var(--kit-ink);
+  font-size: var(--text-md);
+}
+
+@media (max-width: 620px) {
+  .kit.win-test-peek .test-report__peek-text {
+    font-size: var(--text-sm);
+  }
+}
+
+/* ── "WILD MONSTERS SPOTTED!" ── */
+
+/* Its title the warning yellow, painted on; the hourglass and time gold. */
+.kit.win-raid-bar .raid-bar__title {
+  color: #ffd34d;
+}
+
+.kit.win-raid-bar .raid-bar__line {
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* Moloch's: the ember glow round the plate, a shadow rather than a filter. */
+:root[data-skin] .kit.win-raid-bar.raid-bar--inferno {
+  box-shadow:
+    inset 0 0 10px 1px rgb(0 0 0 / 60%),
+    0 0 10px 2px rgb(255 104 28 / 60%),
+    0 4px 8px rgb(0 0 0 / 50%);
+  filter: none;
+}
+
+.kit.win-raid-bar.raid-bar--inferno .raid-bar__title {
+  color: #ff9c3d;
+  text-shadow: var(--kit-stroke-text), 0 0 10px rgb(255 88 20 / 60%);
+}
+
+/* ── Moloch's "EARTHQUAKE !" ── */
+
+:root[data-skin] .kit.win-inferno-quake {
+  padding: 6px 22px;
+  color: #ff6a3d;
+  text-shadow: var(--kit-stroke-text), 0 0 12px rgb(255 72 20 / 55%);
+}
+
+/* ── A wave's status pill ── */
+
+/* In the strip it is one of the strip's readouts: the dark tin strip, not a
+   second framed plate inside the first. */
+:root[data-skin] .kit.win-wave-status.wave-status--in-strip {
+  border-width: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  background: none;
+  box-shadow: none;
+}
+
+/* The yard's health: the kit's bar, a dark well with a gold rim of shadow,
+   green while the wave is held. */
+.kit.win-wave-status .wave-status__bar {
+  box-sizing: border-box;
+  border: 2px solid #140d07;
+  background: rgb(8 6 4 / 70%);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 14%);
+}
+
+.kit.win-wave-status .wave-status__fill {
+  background: linear-gradient(#9cec62, #46b42a 55%, #2b8a1b);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 35%);
+}
+
+.kit.win-wave-status .wave-status__bar--low .wave-status__fill {
+  background: linear-gradient(#ffd36a, #f0a020 55%, #b86a0c);
+}
+
+.kit.win-wave-status .wave-status__bar--lost .wave-status__fill {
+  background: linear-gradient(#ff7a5a, #d93829 55%, #8e1a10);
+}
+
+.kit.win-wave-status :is(.wave-status__percent, .wave-status__count) {
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
