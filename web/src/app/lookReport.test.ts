@@ -41,6 +41,16 @@ describe("currentLook", () => {
     localStorage.setItem("bymr.mr2PrepareRescue.2", JSON.stringify({ plain: true, at: Date.now(), ver: LATCH_RELEASE }));
     expect(currentLook().map).toBe("plain");
   });
+
+  it("counts the smoothness guard's Low hold on the map too (patch 12.1; it was sent as ok)", () => {
+    localStorage.setItem("bymr.smoothGuard", JSON.stringify({ mapLow: Date.now() - 1000 }));
+    expect(currentLook().map).toBe("low");
+  });
+
+  it("sends ok for an old plain-tiles mark of the guard, which the map no longer heeds (patch 12.1)", () => {
+    localStorage.setItem("bymr.smoothGuard", JSON.stringify({ mapPlain: Date.now() - 1000 }));
+    expect(currentLook().map).toBe("ok");
+  });
 });
 
 describe("reportLook", () => {
