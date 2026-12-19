@@ -128,7 +128,10 @@ export const WINDOWS: readonly WindowCase[] = [
     open: async (page) => {
       if (!(await pressDock(page, "board"))) return false;
       await page.locator('.nb__tab[data-tab="events"]').click();
-      const view = page.locator(".nb-poster .nb-btn--view").first();
+      // Not the weekend's View: it opens the Weekend pop-up (its own case, weekend-popup), not
+      // the big view. On a weekend (Saturday and Sunday, UTC) the weekend poster comes before
+      // the events, so its View came first and the case failed every weekend (19 Dec 2026).
+      const view = page.locator('.nb-poster:not([data-poster="weekend"]) .nb-btn--view').first();
       if ((await view.count()) === 0) return false;
       await view.click();
       return true;
