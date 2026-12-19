@@ -386,6 +386,47 @@ describe("quests on the board (owner, 15 Dec 2026: the Quests window is gone)", 
     expect(calls.state).toBe(2);
     expect(door.isOpen).toBe(false);
   });
+
+  it("the read's own pending change does not start another read (beta 12: Maximum call stack size exceeded)", async () => {
+    // The yard store's run() tells its listeners "pending" before it returns,
+    // so the board hears its own read starting while it is still starting it.
+    const { mounts, save, notify } = mountsOf();
+    const { actions, calls } = fakeActions(view({ autoOpen: false }), { ...quests(), claimable: 0 });
+    const state = actions.state;
+    actions.state = () => {
+      notify();
+      return state();
+    };
+    const door = doorOf(mounts, actions);
+    door.start();
+    await flush();
+    expect(calls.state).toBe(1);
+    save["questsClaimable"] = 1;
+    expect(() => notify()).not.toThrow();
+    await flush();
+    expect(calls.state).toBe(2);
+  });
+
+  it("a count the board's read does not reach is read for once, not again on every change", async () => {
+    // Should the yard's answers count one more than the board's read shows,
+    // each answer must not send the board to read again.
+    const { mounts, save, notify } = mountsOf();
+    const { actions, calls } = fakeActions(view({ autoOpen: false }), { ...quests(), claimable: 0 });
+    const door = doorOf(mounts, actions);
+    door.start();
+    await flush();
+    save["questsClaimable"] = 1;
+    for (let i = 0; i < 3; i += 1) {
+      notify();
+      await flush();
+    }
+    expect(calls.state).toBe(2);
+    // A quest finished later still reads again.
+    save["questsClaimable"] = 2;
+    notify();
+    await flush();
+    expect(calls.state).toBe(3);
+  });
 });
 
 describe.each(["outpost", "inferno"] as const)("on an %s (owner, 15 Dec 2026: the bell's alerts stay in reach there)", (kind) => {

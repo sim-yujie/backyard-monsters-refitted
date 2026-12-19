@@ -161,6 +161,8 @@ export class NoticeBoardDoor implements BoardContext {
   private ticker: ReturnType<typeof setInterval> | null = null;
   /** When the quests were last read because the day or the week had turned (ms), so a stale answer is not asked again every second. */
   private staleReadAt = 0;
+  /** The yard answers' `questsClaimable` the board last read again for, so one count reads once. */
+  private claimableRead: number | null = null;
   private sending: string | null = null;
   private loading: Promise<void> | null = null;
   private destroyed = false;
@@ -322,10 +324,22 @@ export class NoticeBoardDoor implements BoardContext {
     });
   }
 
-  /** Reads the board (one read at a time). */
+  /**
+   * Reads the board (one read at a time). `loading` is set before the read
+   * starts: the main yard's store tells its listeners about the read as it
+   * queues it, before `run()` returns, and `storeChanged` calling here then
+   * must find this read, not start another (beta 12: an endless loop,
+   * "Maximum call stack size exceeded").
+   */
   load(): Promise<void> {
-    this.loading ??= this.read().finally(() => (this.loading = null));
-    return this.loading;
+    if (this.loading) return this.loading;
+    let settle!: { resolve: () => void; reject: (reason: unknown) => void };
+    const loading = new Promise<void>((resolve, reject) => (settle = { resolve, reject }));
+    this.loading = loading;
+    this.read()
+      .finally(() => (this.loading = null))
+      .then(settle.resolve, settle.reject);
+    return loading;
   }
 
   private async read(): Promise<void> {
@@ -423,9 +437,16 @@ export class NoticeBoardDoor implements BoardContext {
     this.alerts.setSaveCount(save.notifications);
     if (change.reason !== YardChangeReason.AWAY && change.completed.length > 0) this.alerts.jobsFinished(change.completed);
     const claimable = Number(save.questsClaimable);
-    if (Number.isFinite(claimable) && this.questsView && claimable > this.questsView.claimable && this.sending === null) {
-      void this.load();
+    if (!Number.isFinite(claimable) || !this.questsView || this.sending !== null) return;
+    if (claimable <= this.questsView.claimable) {
+      this.claimableRead = null;
+      return;
     }
+    // One read per count: should the board's read come back below it, the
+    // next change does not send it to read again, and the next one, ...
+    if (claimable === this.claimableRead) return;
+    this.claimableRead = claimable;
+    void this.load();
   }
 
   private closed(): void {
