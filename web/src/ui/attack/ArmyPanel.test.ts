@@ -596,6 +596,16 @@ describe("ArmyPanel champion", () => {
     expect(fomor?.disabled).toBe(false);
   });
 
+  it("leaves the pick alone on a tap on the Mode word or its picker", () => {
+    const { panel, bucket } = mount();
+    const row = panel.stanceFor(3)?.closest<HTMLElement>(".attack-army__champion");
+    row?.querySelector<HTMLElement>(".attack-army__mode-label")?.click();
+    panel.stanceFor(3)?.click();
+    expect(bucket.isPicked(3)).toBe(false);
+    row?.querySelector<HTMLElement>(".attack-army__name")?.click();
+    expect(bucket.isPicked(3)).toBe(true);
+  });
+
   it("has no Retreat button without a way to call a champion back", () => {
     const { panel } = mount();
     expect(panel.retreatFor(3)).toBeNull();
@@ -667,6 +677,23 @@ describe("ArmyPanel champion", () => {
       "attack-army__label",
       "attack-army__note",
     ]);
+  });
+
+  it("fills a ticked box solid, its tick not covered by the rim's art (owner, 19 Dec 2026)", () => {
+    // jsdom paints nothing, so the rule is what is pinned: the ticked box's
+    // rim is drawn without `fill` (the art's dark middle hid the tick) and a
+    // solid colour sits under the tick.
+    const css = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), "../styles/attack.css"),
+      "utf8",
+    );
+    const rule =
+      /\n\.kit :is\(\.attack-army__auto-load input, \.attack-army__champion-pick\):checked \{([^}]*)\}/.exec(
+        css,
+      )?.[1] ?? "";
+    expect(rule).toMatch(/border-image: var\(--kit-slot-on\)[^;]*;/);
+    expect(/border-image:[^;]*\bfill\b/.test(rule)).toBe(false);
+    expect(rule).toContain("linear-gradient(");
   });
 
   it("wraps the health under a champion's name rather than cut the name short", () => {
