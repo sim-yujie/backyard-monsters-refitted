@@ -55,7 +55,7 @@ export class HelpAllBar {
   private resultTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly options: HelpAllBarOptions) {
-    this.element = make("div", "help-all-bar");
+    this.element = make("div", "help-all-bar kit win-help kit-bg--c");
     this.element.setAttribute("role", "group");
     this.element.setAttribute("aria-label", HELP_ALL_TEXT.label);
     this.name = make("span", "help-all-bar__name");

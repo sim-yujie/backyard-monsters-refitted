@@ -28,7 +28,7 @@ export class RangeControl {
   private on = false;
 
   constructor(private readonly options: RangeControlOptions) {
-    this.legend = el("section", "mr2-float mr2-range-legend");
+    this.legend = el("section", "mr2-float mr2-range-legend kit win-maproom");
     this.legend.setAttribute("aria-label", "My attack range");
 
     const head = el("div", "mr2-range-legend__head");

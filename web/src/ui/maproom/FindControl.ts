@@ -25,7 +25,7 @@ export class FindControl {
     this.element = el("div", "mr2-find");
     tutTarget(this.element, TutTarget.MR2_FIND);
 
-    this.toggle = button("mr2-tool mr2-find__button");
+    this.toggle = button("mr2-tool mr2-find__button kit win-maproom");
     this.toggle.setAttribute("aria-expanded", "false");
     this.toggle.setAttribute("aria-label", "Find a place: bookmarks, outposts");
     this.toggle.append(

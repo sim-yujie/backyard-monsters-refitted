@@ -46,7 +46,7 @@ export class HoverCard {
   private readonly detailText: HTMLElement;
 
   constructor() {
-    this.element = el("div", "mr2-float mr2-hover");
+    this.element = el("div", "mr2-float mr2-hover kit win-maproom");
     this.element.setAttribute("role", "tooltip");
     this.element.hidden = true;
     this.picture = el("span", "mr2-hover__picture");
