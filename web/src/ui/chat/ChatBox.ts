@@ -113,6 +113,8 @@ const SHEET_MIN_DRAG = 96;
 const SHEET_SIGN_ROOM = 26;
 /** Keyboard heights under this are the browser's own bars coming and going. */
 const KEYBOARD_MIN = 80;
+/** Lines scrolled this close to the newest (px) count as read to the newest, and follow new ones. */
+const END_SLACK = 24;
 
 /**
  * Whether a half sheet leaves room for a conversation: not on a phone on its
@@ -300,6 +302,14 @@ export class ChatBox {
   private atEnd = true;
   /** A scroll to the newest line waiting for the next frame ({@link scrollToEndSoon}). */
   private scrollFrame: number | null = null;
+  /** Where a finger on the lines came down (its clientY), or null: a line coming in does not move the lines under it. */
+  private touchY: number | null = null;
+  /** A line came in under the finger while read to the newest: follow it when the finger lifts. */
+  private followOnLift = false;
+  /** Ticker Dock: the frame that ends {@link measureLines}. */
+  private measureFrame: number | null = null;
+  /** The lines' width as their ResizeObserver last saw it (0 while not shown). */
+  private linesWidth = 0;
   /** Keeps the newest line in sight as the lines' box changes height. */
   private resizeWatch: ResizeObserver | null = null;
   /** Stops following the phone's on-screen keyboard (visualViewport). */
@@ -432,10 +442,33 @@ export class ChatBox {
     // Read to the newest line, the newest line stays in sight when the lines
     // get shorter (the keyboard coming up, a sheet pulled down: astra, round 3).
     this.lines.addEventListener("scroll", () => {
-      this.atEnd = this.lines.scrollHeight - this.lines.scrollTop - this.lines.clientHeight < 24;
+      this.atEnd = this.lines.scrollHeight - this.lines.scrollTop - this.lines.clientHeight < END_SLACK;
     }, { passive: true });
+    // A finger on the lines holds them where it put them (owner, 19 Dec 2026:
+    // scrolling up from the bottom felt jittery): a line coming in waits for it to lift.
+    this.lines.addEventListener("touchstart", (event) => {
+      this.touchY = event.touches[0]?.clientY ?? 0;
+    }, { passive: true });
+    const lift = (event: TouchEvent): void => {
+      if (event.touches.length > 0) return;
+      const from = this.touchY ?? 0;
+      this.touchY = null;
+      if (!this.followOnLift) return;
+      this.followOnLift = false;
+      // Pulled down, the player scrolled up to read: they stay there.
+      const pulled = (event.changedTouches[0]?.clientY ?? from) - from;
+      if (this.open && pulled < END_SLACK) this.scrollToEndSoon();
+    };
+    this.lines.addEventListener("touchend", lift, { passive: true });
+    this.lines.addEventListener("touchcancel", lift, { passive: true });
     if (typeof ResizeObserver === "function") {
-      this.resizeWatch = new ResizeObserver(() => {
+      this.resizeWatch = new ResizeObserver((entries) => {
+        // Narrower or wider, long lines wrap anew: measure them again (measureLines).
+        const width = Math.round(entries[0]?.contentRect.width ?? 0);
+        if (width !== this.linesWidth) {
+          if (this.linesWidth > 0 && width > 0 && this.open) this.measureLines();
+          this.linesWidth = width;
+        }
         if (this.open && this.atEnd) this.scrollToEnd();
       });
       this.resizeWatch.observe(this.lines);
@@ -622,6 +655,8 @@ export class ChatBox {
 
   destroy(): void {
     this.cancelScrollSoon();
+    if (this.measureFrame !== null) cancelAnimationFrame(this.measureFrame);
+    this.measureFrame = null;
     this.followKeyboard(false);
     this.resizeWatch?.disconnect();
     this.unsubscribe();
@@ -754,7 +789,12 @@ export class ChatBox {
     else this.renderPlayer();
 
     // Folded, the Ticker Dock's lines are not drawn at all; opening scrolls them.
-    if (this.open ? wasAtEnd : !this.ticker) this.scrollToEndSoon();
+    if (!this.open) {
+      if (!this.ticker) this.scrollToEndSoon();
+    } else if (wasAtEnd) {
+      if (this.touchY !== null) this.followOnLift = true;
+      else this.scrollToEndSoon();
+    }
   }
 
   /** The room tabs, the folded tab's name, Global's English line and the input's words. */
@@ -867,6 +907,29 @@ export class ChatBox {
       }
     }
     this.lines.replaceChildren(...visibleEntries(state).map((entry) => this.entry(entry)));
+    if (this.open) this.measureLines();
+  }
+
+  /**
+   * Ticker Dock, open: draws every line in full for one frame, so each one
+   * keeps its real height once it is scrolled out of sight and no longer
+   * drawn (content-visibility: auto with contain-intrinsic-size: auto). Lines
+   * never drawn would stand in at 48 px and take their real height only as
+   * they scroll into sight, moving the lines under the finger: scrolling up
+   * from the newest line jumped on iPhones (owner, 19 Dec 2026). Lines
+   * coming in later are drawn as they arrive at the bottom.
+   */
+  private measureLines(): void {
+    if (!this.ticker || typeof requestAnimationFrame !== "function") return;
+    this.lines.classList.add("chat-box__lines--measure");
+    if (this.measureFrame !== null) cancelAnimationFrame(this.measureFrame);
+    // The next frame draws them all; the one after lets them go.
+    this.measureFrame = requestAnimationFrame(() => {
+      this.measureFrame = requestAnimationFrame(() => {
+        this.measureFrame = null;
+        this.lines.classList.remove("chat-box__lines--measure");
+      });
+    });
   }
 
   private entry(entry: ChatEntry): HTMLLIElement {
@@ -1365,6 +1428,11 @@ export class ChatBox {
     }
     this.scrollFrame = requestAnimationFrame(() => {
       this.scrollFrame = null;
+      // A finger came down on the lines since the line came in: it waits for the finger to lift.
+      if (this.open && this.touchY !== null) {
+        this.followOnLift = true;
+        return;
+      }
       this.scrollToEnd();
     });
   }
