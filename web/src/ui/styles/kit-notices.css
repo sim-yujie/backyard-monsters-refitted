@@ -194,6 +194,14 @@
   text-shadow: 0 1px 2px rgb(0 0 0 / 85%), 0 0 4px rgb(0 0 0 / 45%);
 }
 
+/* The two short, wide cards: the painting's top band (its seams, rust,
+   corrugated tin and wood), not its calm slate middle, which looked like the
+   old slate card. */
+:root[data-skin] :is(.maint-banner__card, .weather-lock__card).kit {
+  background-position: 50% 6%;
+  background-size: 100% auto;
+}
+
 /* ── The maintenance countdown under the resource bar ───────────────────── */
 
 :root[data-skin] .maint-banner__card.kit {
