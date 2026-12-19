@@ -8,7 +8,8 @@ import type { ChangelogRelease } from "./types";
  * archive/patreon-beta12/shots.md). In that copy only: yardtester was given
  * Glimmers to place four landmarks, yardtester and the test account
  * agenttester wrote the chat lines, and agenttester pasted yardtester's
- * shared blueprint. The bigger Inferno yard, Brimstone runes and Moloch's
+ * shared blueprint. beta12-blueprints was re-shot on 19 Dec after the Yard
+ * Planner bars and Blueprints window moved to the junkyard kit (PR #817). The bigger Inferno yard, Brimstone runes and Moloch's
  * Pit ship hidden (INFERNO_NEXT off): no card names them.
  *
  * moreUrl: the beta 12 Patreon post (draft 178645273, published by the owner
@@ -38,7 +39,7 @@ export const BETA_12: ChangelogRelease = {
     {
       image: artUrl("/whats-new/beta12-windows.webp"),
       title: "Windows in the junkyard look",
-      text: "The Hatchery's painted look is now on nearly every window: Shop, Build, the Map Room, Champion Cage, Settings and more. Short lines, with the how-to behind the ? keys.",
+      text: "Every window, pop-up, toast and bar now has the Hatchery's painted look: Shop, Build, the Map Room, the Yard Planner, attack bars and more. How-to lines sit behind the ? keys.",
     },
     {
       image: artUrl("/whats-new/beta12-chat.webp"),

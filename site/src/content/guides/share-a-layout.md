@@ -16,7 +16,7 @@ updated: 2026-12-19
 4. Give it a short name. Tick **Include traps** if the traps should go with it. Building levels are never shared.
 5. Tap **Share**. You get a code like **BP-7KQ2X**. Tap **Copy** and send it anywhere: chat, Discord, a message.
 
-<img class="narrow" src="/images/guides/blueprints-share.webp" alt="The Blueprints window, Share tab: the name Spiral fortress, Include traps, the Share button and the code BP-77VDA with Copy" width="720" height="552" loading="lazy">
+<img class="narrow" src="/images/guides/blueprints-share.webp" alt="The Blueprints window, Share tab: the name Spiral fortress, Include traps, the Share button and the code BP-DCMJ8 with Copy" width="720" height="552" loading="lazy">
 
 Codes do not expire.
 
@@ -28,7 +28,7 @@ Codes do not expire.
 4. **On** / **Off** shows or hides it. The slider makes it stronger or fainter.
 5. Move your own buildings to match. Nothing moves by itself.
 
-![Blueprint view: a friend's layout as a see-through layer over the player's own yard, with the Blueprints window showing Spiral fortress by yardtester, Shown](/images/guides/blueprints-layer.webp)
+![Blueprint view: a friend's layout as a see-through layer over the player's own yard, with the Blueprints window showing Spiral fortress by yardtester](/images/guides/blueprints-layer.webp)
 
 ## Good to know
 
