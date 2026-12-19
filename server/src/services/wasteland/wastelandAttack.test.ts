@@ -186,6 +186,7 @@ mock.module("../base/combat/replayRunner.js", () => ({
 const { startWastelandAttack, viewWastelandYard, wastelandYardView } = await import("../../controllers/wasteland/wastelandAttack.js");
 const { baseSave } = await import("../../controllers/base/save/baseSave.js");
 const { combatConfig } = await import("../../config/CombatConfig.js");
+const { saveReplays } = await import("../base/combat/sharedReplay.js");
 const MODE = combatConfig.mode;
 const { wastelandSessionKey, readWastelandFacts, readWastelandSession } = await import("./wastelandSession.js");
 const { rowlessKindOf, storeRowlessCheckpoint, readRowlessCheckpoint } = await import("../base/rowlessCheckpoint.js");
@@ -651,6 +652,9 @@ describe("the landing", () => {
     // Any other figure still has to agree.
     const other = await start(THRONE_BASEID);
     canned = { damage: 96, defenderChampions: [{ t: THRONE_KRAMPUS.t, hp: 0 }] };
+    // The same yard and log as the first save: a real replay would answer it the
+    // same and be shared (`sharedReplay.ts`); the stand-in answers otherwise.
+    saveReplays.clear();
     const wrong = finalSave(THRONE_BASEID, other.attackid);
     Object.assign(wrong.request.body as Record<string, unknown>, { damage: "95", destroyed: "1", buildinghealthdata: "{}" });
     expect((await run(wrong))?.data?.reason).toBe("replayMismatch");
@@ -846,7 +850,9 @@ describe("Frostmaw's answer after a battle (owner, 13 Dec 2026)", () => {
     expect(ctx.body.wasteland).toMatchObject({ angry: true, attackid });
     expect(landCalls[0]!.loot).toEqual({ r1: 4000, r2: 400, r3: 0, r4: 0 });
 
-    // The attack after it is calm: normal loot.
+    // The attack after it is calm: normal loot. (Its stand-in battle answers
+    // the same input otherwise than the one before: not shared, `sharedReplay.ts`.)
+    saveReplays.clear();
     const calm = await landedAttack(LEAF, { r1: 4000, r2: 0, r3: 0, r4: 0 });
     expect(userSave.resources.r1).toBe(9000);
     expect(calm).toBeGreaterThan(0);
@@ -937,5 +943,19 @@ describe("Frostmaw's answer after a battle (owner, 13 Dec 2026)", () => {
     expect(ctx.body).toEqual({ error: 0, answer: "trash", angry: true });
     const bad = { authUser: { userid: ATTACKER }, request: { body: { baseid: LEAF, attackid, answer: "rude" } } } as unknown as Context;
     await expect(wastelandAnswer(bad, async () => {})).rejects.toMatchObject({ data: { reason: "badRequest" } });
+  });
+});
+
+/*
+ * The shield (owner, 15 Dec 2026): a Frozen Wasteland attack never touches
+ * the attacker's own damage protection (unlike a Map Room 2 camp or a player,
+ * `baseModeAttack.ts`), so the page asks nothing before it.
+ */
+describe("the attacker's shield", () => {
+  test("a Wasteland attack starts and the shield stays", async () => {
+    const until = now() + 7 * 24 * 60 * 60;
+    userSave.protected = until;
+    await start(LEAF);
+    expect(userSave.protected).toBe(until);
   });
 });

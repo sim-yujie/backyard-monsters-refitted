@@ -6,6 +6,7 @@ import { landFeatureIconUrl, LAND_FEATURE_NAMES } from "@/game/maproom/landArt";
 import { heightBonus } from "@/game/maproom/heightBonus";
 import { neighbourBonusView } from "@/game/maproom/neighbourBonus";
 import type { Yard } from "@/game/yard/yardModel";
+import { onCentreWindowOpen } from "@/ui/centreWindow";
 import "@/ui/styles/outpost-bonus.css";
 
 /**
@@ -223,11 +224,6 @@ const infoMark = (): SVGSVGElement => {
   return svg;
 };
 
-export interface OutpostBonusOptions {
-  /** The flag on the button: the Classic look's own. */
-  readonly classic?: boolean;
-}
-
 /** What the button says to a screen reader and on hover (no words on the screen). */
 export const OUTPOST_BONUS_TITLE = "Outpost bonus";
 
@@ -269,6 +265,8 @@ export class OutpostBonus {
       : null;
   private watchedLayer: HTMLElement | null = null;
   private watchedDock: HTMLElement | null = null;
+  /** Stops hearing middle windows open (a building's window since 17 Dec 2026), while the rows are open. */
+  private stopCentreWatch: (() => void) | null = null;
 
   private readonly onDocumentDown = (event: Event): void => {
     if (event.target instanceof Node && this.element.contains(event.target)) return;
@@ -281,7 +279,7 @@ export class OutpostBonus {
     this.button.focus();
   };
 
-  constructor(model: OutpostBonusModel, options: OutpostBonusOptions = {}) {
+  constructor(model: OutpostBonusModel) {
     const id = ++nextId;
     const panelId = `outpost-bonus-panel-${id}`;
     const listId = `outpost-bonus-list-${id}`;
@@ -297,7 +295,7 @@ export class OutpostBonus {
     this.button.title = OUTPOST_BONUS_TITLE;
     const dome = make("span", "outpost-bonus__dome");
     dome.append(
-      gameIcon(options.classic ? "outpostclassic" : "outpost", {
+      gameIcon("outpost", {
         size: 32,
         decorative: true,
         className: "outpost-bonus__flag",
@@ -311,7 +309,8 @@ export class OutpostBonus {
     this.button.append(dome);
     this.button.addEventListener("click", () => (this.shown ? this.hide() : this.show()));
 
-    this.panel = make("div", "outpost-bonus__panel");
+    // `kit win-outpost`: the junkyard kit, small (kit-toasts.css; window roll-out batch 11).
+    this.panel = make("div", "outpost-bonus__panel kit win-outpost kit-bg--c");
     this.panel.id = panelId;
     this.panel.setAttribute("role", "group");
     this.panel.setAttribute("aria-label", "This outpost's bonuses");
@@ -437,6 +436,9 @@ export class OutpostBonus {
   show(): void {
     if (this.shown) return;
     this.watchDock();
+    // A building's window (every building's, centred since 17 Dec 2026) or
+    // any other middle window opening shuts the rows, as the side panel did.
+    this.stopCentreWatch ??= onCentreWindowOpen(() => this.hide());
     this.shown = true;
     this.panel.hidden = false;
     this.button.setAttribute("aria-expanded", "true");
@@ -449,6 +451,8 @@ export class OutpostBonus {
     if (!this.shown) return;
     this.close();
     this.shown = false;
+    this.stopCentreWatch?.();
+    this.stopCentreWatch = null;
     this.panel.hidden = true;
     this.button.setAttribute("aria-expanded", "false");
     document.removeEventListener("pointerdown", this.onDocumentDown, true);

@@ -3,6 +3,7 @@ import { gameIcon } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
 import "./support.css";
 import { el } from "@/ui/dom";
+import { artUrl } from "@/artUrl";
 
 /**
  * "Support the game" (owner 24 Oct 2026; built 4 Nov): one line on why, a
@@ -66,7 +67,7 @@ export const supportLinks = (options: { readonly notes?: boolean } = {}): HTMLEl
 
 /** The big painted heart at the top of the panel (`public/ui/support/`). */
 const heart = (): HTMLImageElement => {
-  const base = `${import.meta.env.BASE_URL}ui/support/heart`;
+  const base = artUrl(`${import.meta.env.BASE_URL}ui/support/heart`);
   const image = el("img", "support__heart");
   image.src = `${base}-128.webp`;
   image.srcset = `${base}-128.webp 128w, ${base}-256.webp 256w`;
@@ -101,7 +102,8 @@ export const openSupportPanel = (options: SupportPanelOptions): Popup => {
   let answered = false;
   const popup = new Popup({
     title: SUPPORT_TEXT.title,
-    className: reminder ? `${SUPPORT_POPUP_CLASS} support-popup--reminder` : SUPPORT_POPUP_CLASS,
+    // `kit win-support`: the junkyard kit (kit-dialogs.css; window roll-out batch 6).
+    className: `${SUPPORT_POPUP_CLASS} kit win-support${reminder ? " support-popup--reminder" : ""}`,
     onClose: () => {
       // Closed any other way than "Don't show again": that is "Maybe later".
       if (reminder && !answered) {

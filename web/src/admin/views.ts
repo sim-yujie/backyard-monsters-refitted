@@ -55,6 +55,8 @@ export const VIEWS = [
   ["shiny", "Give Shiny", "support"],
   ["chat", "Game chat", "support"],
   ["announcements", "Announcements", "announcements"],
+  // Server fund (owner 15 Dec 2026): the donations and server cost the Notice Board's News tab shows.
+  ["serverfund", "Server fund", "announcements"],
   ["events", "Events", "events"],
   ["players", "Players", "activity"],
   ["activity", "Gameplay", "activity"],

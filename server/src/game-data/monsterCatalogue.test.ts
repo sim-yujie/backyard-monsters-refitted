@@ -63,10 +63,13 @@ describe("monsterCatalogue", () => {
     expect(trainingStep("C15", 5)).toBeUndefined();
   });
 
-  test("holds the Inferno roster IC1 to IC8 (Inferno WP 2.1)", () => {
+  test("holds the Inferno roster IC1 to IC8 (Inferno WP 2.1) and Gobbard, IC9 (beta 12)", () => {
     expect(INFERNO_MONSTER_CATALOGUE.map((entry) => entry.id)).toEqual(
-      Array.from({ length: 8 }, (_, k) => `IC${k + 1}`)
+      Array.from({ length: 9 }, (_, k) => `IC${k + 1}`)
     );
+    // Gobbard is Moloch's Pit's floor 10 reward, level 1 only.
+    expect(monsterEntry("IC9")?.pitFloor).toBe(10);
+    expect(trainingStep("IC9", 1)).toBeUndefined();
     expect(monsterEntry("IC5")?.resource).toBe(614400);
     expect(monsterEntry("IC7")?.level).toBe(3);
     expect(trainingStep("IC8", 5)).toEqual([19248000, 1555200]);

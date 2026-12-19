@@ -6,8 +6,10 @@ import {
   isInfernoMonster,
   isListed,
   maxTrainingLevel,
+  monsterEntry,
   type MonsterEntry,
 } from "./monsterCatalogue";
+import { infernoNextOn } from "@/game/inferno/infernoNext";
 
 /**
  * Which roster a yard's monster screens serve (Inferno WP 2.4,
@@ -32,13 +34,27 @@ export const monsterRealmOf = (kind: YardKind | null | undefined): MonsterRealm 
 export const inRealm = (id: string, realm: MonsterRealm): boolean =>
   realm === "inferno" ? isInfernoMonster(id) : /^C\d+$/.test(id);
 
+/**
+ * Whether `monster` shows in the Inferno's lists now: a pit monster
+ * (`pitFloor`, Gobbard) only while the server's `INFERNO_NEXT` is on, since
+ * Moloch's Pit is closed off (beta 12, owner 18 Dec 2026).
+ */
+const shownNow = (monster: MonsterEntry): boolean => monster.pitFloor === undefined || infernoNextOn();
+
 /** Every monster `realm`'s yards unlock, hatch and house, in list order. */
 export const listedMonstersOf = (realm: MonsterRealm): readonly MonsterEntry[] =>
-  realm === "inferno" ? INFERNO_LISTED_MONSTERS : LISTED_MONSTERS;
+  realm === "inferno"
+    ? infernoNextOn()
+      ? INFERNO_LISTED_MONSTERS
+      : INFERNO_LISTED_MONSTERS.filter(shownNow)
+    : LISTED_MONSTERS;
 
 /** True for a monster `realm`'s yards can unlock, hatch and house. */
-export const isListedIn = (id: string, realm: MonsterRealm): boolean =>
-  realm === "inferno" ? isInfernoListed(id) : isListed(id);
+export const isListedIn = (id: string, realm: MonsterRealm): boolean => {
+  if (realm !== "inferno") return isListed(id);
+  const entry = monsterEntry(id);
+  return isInfernoListed(id) && (entry === undefined || shownNow(entry));
+};
 
 /**
  * The highest level an Inferno monster reaches in the Infernal Academy: five.

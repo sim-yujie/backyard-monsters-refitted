@@ -92,4 +92,27 @@ describe.skipIf(!dbName)("attack notice numbers on a real database", () => {
     expect(notice!.detail.text).toBe("Kai attacked your yard. It was left 40% damaged, and 500 Goo were looted.");
     expect(notice!.detail).not.toHaveProperty("stats");
   });
+
+  test("notices written at the same moment each get a thread of their own (thread_threadid_unique, live Dec 2026)", async () => {
+    // Two attacks landing together each wrote their defence notice; both took the highest thread
+    // number plus one, and the second failed on the unique number.
+    const results = await Promise.allSettled(
+      Array.from({ length: 6 }, (_, i) =>
+        writeOutpostNotice(em(), {
+          ownerId: OWNER,
+          byUserId: ATTACKER,
+          type: YARD_ATTACKED,
+          text: { subject: `Attack ${i}`, message: "It was left 10% damaged." },
+          cell: null,
+          baseid: `9940020${i}`,
+          now: 1_790_000_100 + i,
+        }),
+      ),
+    );
+    expect(results.filter((result) => result.status === "rejected")).toEqual([]);
+    const threads = await sql<{ threadid: number }>(`SELECT threadid FROM bym.thread WHERE targetid = ?`, [OWNER]);
+    expect(new Set(threads.map((row) => row.threadid)).size).toBe(6);
+    const messages = await sql<{ threadid: number }>(`SELECT threadid FROM bym.message WHERE targetid = ?`, [OWNER]);
+    expect(messages.map((row) => row.threadid).sort()).toEqual(threads.map((row) => row.threadid).sort());
+  });
 });

@@ -28,15 +28,14 @@ describe("CoveragePanel (#55)", () => {
     panel.showCoverage(split, { land: true, air: true });
 
     expect(element.querySelector(".panel__title")?.textContent).toBe("Coverage");
-    expect(element.querySelector(".planner-inspector__heading")?.textContent).toMatch(
+    expect(element.querySelector(".planner-inspector__heading")?.getAttribute("aria-label")).toMatch(
       /^Land \d+% · Air 0% of the yard is within reach of a tower\.$/,
     );
+    expect(element.querySelectorAll(".planner-coverage__bar")).toHaveLength(2);
     const land = element.querySelectorAll(".planner-inspector__dead--land .planner-inspector__dead-zone");
     expect(land).toHaveLength(2);
     // Air has no tower at all: one zone, the whole plot.
-    expect(element.querySelector(".planner-inspector__dead--air li")?.textContent).toContain(
-      "100% of the yard",
-    );
+    expect(element.querySelector(".planner-inspector__dead--air li")?.textContent).toContain("100%");
 
     land[0]!.querySelector<HTMLButtonElement>(".planner-inspector__show")!.click();
     expect(onShowPoint).toHaveBeenCalledWith(split.land.deadZones[0]!.at);
@@ -56,11 +55,11 @@ describe("CoveragePanel (#55)", () => {
       air: false,
     });
     expect(element.querySelector(".planner-inspector__dead--land")?.textContent).toContain(
-      "None: every part of the yard is in reach.",
+      "None: all in reach",
     );
 
     panel.showCoverage(computeCoverage([], plot), { land: true, air: true });
-    expect(element.textContent).toContain("No towers placed, so there is nothing to cover.");
+    expect(element.textContent).toContain("No towers placed yet.");
   });
 
   it("names a sliver as under 1%, and counts what is not listed", () => {
@@ -75,10 +74,10 @@ describe("CoveragePanel (#55)", () => {
     expect(zones).toBeGreaterThan(3);
     expect(element.querySelectorAll(".planner-inspector__dead-zone")).toHaveLength(3);
     expect(element.querySelector(".planner-inspector__dead-zone")?.textContent).toContain(
-      "Under 1% of the yard",
+      "Under 1%",
     );
     expect(element.querySelector(".planner-inspector__dead--land")?.textContent).toContain(
-      `${zones - 3} smaller ones are hatched on the yard.`,
+      `+${zones - 3} smaller, hatched on the yard`,
     );
   });
 });

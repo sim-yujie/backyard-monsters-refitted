@@ -25,11 +25,16 @@ import { artUrl } from "../artUrl";
 import { hasSkin, type MonsterSkin } from "./attack/monsterSkins";
 import { championLookId } from "./combat/rules/champions";
 
-/** The monsters with a painting: C1-C17, C19 and the Inferno ones IC1-IC8. */
+/**
+ * The monsters with a painting: C1-C17, C19 and the Inferno ones IC1-IC8,
+ * plus Gobbard (IC9, beta 12), painted by Codex in the style of IC1-IC8's
+ * cards (owner, 13 Dec 2026: no 3D render on his card), as are his Classic
+ * `IC9-portrait.jpg` and `IC9-small.png` (`art-samples/gobbard-card/`).
+ */
 export const PAINTED_MONSTERS: ReadonlySet<string> = new Set([
   ...Array.from({ length: 17 }, (_, i) => `C${i + 1}`),
   "C19",
-  ...Array.from({ length: 8 }, (_, i) => `IC${i + 1}`),
+  ...Array.from({ length: 9 }, (_, i) => `IC${i + 1}`),
 ]);
 
 /**
@@ -55,22 +60,33 @@ export interface Portrait {
 /** `card` for the big picture on a monster's card, `icon` for a row or a slot. */
 export type PortraitSize = "card" | "icon";
 
-const painted = (file: string): string => `${import.meta.env.BASE_URL}portraits/${file}.webp`;
+const painted = (file: string): string => artUrl(`${import.meta.env.BASE_URL}portraits/${file}.webp`);
 
-const portrait = (paintedFile: string | null, original: string): Portrait =>
-  paintedFile === null || classicLook() ? { src: original, fallback: null } : { src: painted(paintedFile), fallback: original };
+const portrait = (paintedFile: string | null, original: string, classic: boolean = classicLook()): Portrait =>
+  paintedFile === null || classic ? { src: original, fallback: null } : { src: painted(paintedFile), fallback: original };
 
-/** A monster's portrait; the originals are `-portrait.jpg` (180x120) and `-small.png` (45x40). */
-export const monsterPortrait = (id: string, size: PortraitSize, skin?: MonsterSkin): Portrait =>
+/**
+ * A monster's portrait; the originals are `-portrait.jpg` (180x120) and `-small.png` (45x40).
+ * `classic` false draws the painting whatever the player's look (the Notice
+ * Board's alerts, which are the same in both looks).
+ */
+export const monsterPortrait = (
+  id: string,
+  size: PortraitSize,
+  skin?: MonsterSkin,
+  classic: boolean = classicLook(),
+): Portrait =>
   skin && hasSkin(id, skin)
     ? // A skin's portraits (`monsterSkins.ts`): the painted frost card, then the frost Flash portrait.
       portrait(
         `${skin}/${size === "card" ? id : `${id}-icon`}`,
         artUrl(`/assets/monsters/${skin}/${id}-${size === "card" ? "portrait.jpg" : "small.png"}`),
+        classic,
       )
     : portrait(
     PAINTED_MONSTERS.has(id) ? (size === "card" ? id : `${id}-icon`) : null,
     artUrl(`/assets/monsters/${id}-${size === "card" ? "portrait.jpg" : "small.png"}`),
+    classic,
   );
 
 /** The painting's file name (no extension) for a champion at a level, or null. */

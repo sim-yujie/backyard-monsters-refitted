@@ -76,21 +76,23 @@ describe("FriendHopButtons", () => {
     expect(parts(hop).prev.disabled).toBe(false);
   });
 
-  it("shows the painted golden arrows, the Classic paint in the Classic look, sharp on a 3x phone", () => {
-    expect(hopArt(-1, false)).toBe("friendprev");
-    expect(hopArt(1, false)).toBe("friendnext");
-    expect(hopArt(-1, true)).toBe("friendprevclassic");
-    expect(hopArt(1, true)).toBe("friendnextclassic");
+  it("wears the painted discs with the golden arrows and PREV / NEXT on the rim, both looks", () => {
+    expect(hopArt(-1)).toBe("friendprev");
+    expect(hopArt(1)).toBe("friendnext");
     const hop = new FriendHopButtons({ onHop: () => true });
-    const art = hop.element.querySelector<HTMLImageElement>(".friend-hop__button--next .friend-hop__art")!;
-    expect(art.getAttribute("src")).toMatch(/ui\/icons\/friendnext-32\.webp$/);
-    expect(art.srcset).toMatch(/friendnext-64\.webp 64w, .*friendnext-96\.webp 96w, .*friendnext-128\.webp 128w$/);
-    expect(art.sizes).toBe("45px");
-    expect(art.classList.contains("yard-dock__picture")).toBe(true);
-    expect(art.getAttribute("aria-hidden")).toBe("true");
-    expect(hop.element.querySelector("svg")).toBeNull();
+    const { prev, next } = parts(hop);
+    for (const [button, name] of [[prev, "friend-prev"], [next, "friend-next"]] as const) {
+      expect(button.classList.contains("yard-dock__button--painted")).toBe(true);
+      const disc = button.querySelector<HTMLElement>(".yard-dock__disc")!;
+      expect(disc.dataset["art"]).toBe(name);
+      expect(disc.style.getPropertyValue("--dock-art-modern")).toBe(`url("/ui/dock/modern/${name}.webp")`);
+      // One interface (owner, 17 Dec 2026): no Classic picture.
+      expect(disc.style.getPropertyValue("--dock-art-classic")).toBe("");
+    }
+    expect(hop.element.querySelector("svg, img")).toBeNull();
+    // The arrows' large files stay: the yard switcher shows them, and make.py paints them in.
     const icons = path.resolve(__dirname, "../../../public/ui/icons");
-    for (const name of ["friendprev", "friendnext", "friendprevclassic", "friendnextclassic"]) {
+    for (const name of ["friendprev", "friendnext"]) {
       for (const side of HOP_ART_LARGE_SIDES) {
         const file = path.join(icons, `${name}-${side}.webp`);
         expect(existsSync(file), file).toBe(true);

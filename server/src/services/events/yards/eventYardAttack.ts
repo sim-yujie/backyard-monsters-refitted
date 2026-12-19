@@ -4,7 +4,6 @@ import { Save } from "../../../database/models/save.model.js";
 import type { User } from "../../../database/models/user.model.js";
 import { MapRoomVersion } from "../../../enums/MapRoom.js";
 import { lastAttackLandingErr } from "../../../errors/errors.js";
-import { academyRanks } from "../../../game-rules/combat/index.js";
 import { postgres } from "../../../server.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { brainsOf, healthOf, newAttackSession } from "../../base/attackSession.js";
@@ -12,7 +11,7 @@ import { mintAttackId } from "../../base/claimAttack.js";
 import { poolAmounts } from "../../base/combat/attackLoot.js";
 import { servedDefenderForces } from "../../base/combat/defenderForces.js";
 import { readRowlessCheckpoint } from "../../base/rowlessCheckpoint.js";
-import { surfaceArmyLevels } from "../../inferno/surfaceLevels.js";
+import { surfaceArmy } from "../../inferno/surfaceLevels.js";
 import { recordQuestEvents } from "../../quests/record.js";
 import { raidFighting } from "../../raids/raidLock.js";
 import { yardRaidInProgressErr } from "../../yard/yardErrors.js";
@@ -82,9 +81,9 @@ export const startEventYardAttack = async ({
   const championBrains = brainsOf(userSave.champion);
   const championHealth = healthOf(userSave.champion);
   // An Inferno monster brought up through the Cavern fights at its Inferno
-  // Academy level, as on a camp or a Descent yard (`surfaceArmyLevels`, B10-08).
-  const attackerAcademy = await surfaceArmyLevels(userSave, armies.entryHoused);
-  const attackerRanks = academyRanks(userSave.academy);
+  // Academy level and Infernal Lab rank, as on a camp or a Descent yard
+  // (`surfaceArmy`, B10-08, desk inferno-ranks1).
+  const { levels: attackerAcademy, ranks: attackerRanks } = await surfaceArmy(userSave, armies.entryHoused);
   // What one fling may carry (patch 10.1): the main yard's Flinger, as on Map Room 1.
   const flingRoom = await flingRoomAtStart(userSave, Object.keys(armies.entryHoused ?? {}));
 

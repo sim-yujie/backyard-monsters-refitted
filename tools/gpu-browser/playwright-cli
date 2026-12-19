@@ -1,0 +1,66 @@
+#!/bin/bash
+# playwright-cli on the graphics cards (17 Dec 2026). Install as
+# ~/.local/bin/playwright-cli (ahead of nvm's on PATH). It runs the real
+# playwright-cli; on `open` without --config it adds the config of the card
+# with fewer browsers on it (the 3070 takes four for each one on the 5070 Ti,
+# a card held by a Blender render last), so sessions spread over both cards.
+#   BYMR_GPU=5070 / 3070  pick a card;  BYMR_GPU=0  the old processor drawing.
+# Configs: ~/.playwright/cli.config.5070.json, ~/.playwright/cli.config.3070.json
+# (this folder's copies). Without /dev/dxg it changes nothing.
+set -u
+self=$(readlink -f "$0")
+real=""
+IFS=: read -ra dirs <<< "$PATH"
+for d in "${dirs[@]}"; do
+  c="$d/playwright-cli"
+  if [ -x "$c" ] && [ "$(readlink -f "$c")" != "$self" ]; then real="$c"; break; fi
+done
+[ -n "$real" ] || { echo "playwright-cli (gpu wrapper): the real playwright-cli is not on PATH" >&2; exit 127; }
+
+is_open=0; has_config=0
+for a in "$@"; do
+  case "$a" in
+    open) is_open=1 ;;
+    --config|--config=*) has_config=1 ;;
+  esac
+done
+if [ $is_open = 0 ] || [ $has_config = 1 ] || [ "${BYMR_GPU:-}" = "0" ] || [ ! -e /dev/dxg ]; then
+  exec "$real" "$@"
+fi
+
+repo=/home/yujiesim/Coding/backyard-monsters-refitted
+card="${BYMR_GPU:-}"
+if [ "$card" != "5070" ] && [ "$card" != "3070" ]; then
+  n5070=0; n3070=0
+  for p in /proc/[0-9]*; do
+    cmd=$(tr '\0' ' ' < "$p/cmdline" 2>/dev/null) || continue
+    case "$cmd" in *--type=*) continue ;; esac
+    c=""
+    case "$cmd" in
+      # Chromium writes its title over its environment: its card is the --bymr-gpu mark.
+      *chrom*--bymr-gpu=5070*) c=5070 ;;
+      *chrom*--bymr-gpu=3070*) c=3070 ;;
+      *WebKitWebProcess*|*WebKitNetworkProcess*|*WebKitGPUProcess*) ;;
+      # MiniBrowser only: its pw_run.sh shell stays alive with the same environment (counted twice).
+      *MiniBrowser*)
+        envs=$(tr '\0' '\n' < "$p/environ" 2>/dev/null) || continue
+        if grep -qx 'GALLIUM_DRIVER=d3d12' <<< "$envs"; then
+          case "$(grep -m1 '^MESA_D3D12_DEFAULT_ADAPTER_NAME=' <<< "$envs")" in
+            *=5070) c=5070 ;; *=3070) c=3070 ;;
+          esac
+        fi ;;
+    esac
+    case "$c" in 5070) n5070=$((n5070 + 1)) ;; 3070) n3070=$((n3070 + 1)) ;; esac
+  done
+  # Share: (browsers + 1) / weight. Owner 18 Dec: the 3070 first (the monitors are on
+  # the 5070 Ti and it lagged): 3070 weight 4, 5070 Ti weight 1, the 3070 on a tie;
+  # a Blender lock adds 1000.
+  s5070=$(( (n5070 + 1) * 100 )); s3070=$(( (n3070 + 1) * 25 ))
+  [ -d "$repo/blender-lock-0" ] && s5070=$((s5070 + 100000))
+  [ -d "$repo/blender-lock-1" ] && s3070=$((s3070 + 100000))
+  if [ $s3070 -le $s5070 ]; then card=3070; else card=5070; fi
+fi
+config="$HOME/.playwright/cli.config.$card.json"
+[ -f "$config" ] || exec "$real" "$@"
+echo "(test browser on graphics card $card)" >&2
+exec "$real" "$@" --config "$config"

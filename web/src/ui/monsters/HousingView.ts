@@ -1,68 +1,54 @@
 import {
   expansionEndsAt,
   housingBuildings,
-  housingExpansionOf,
   housingSummary,
   type HousedRow,
   type HousingBuildingRow,
 } from "@/game/monsters/housing";
-import {
-  housingBlocks,
-  livingHere,
-  sharedRoom,
-  waitingForRoom,
-  waitingText,
-  type WaitingMonster,
-} from "@/game/monsters/housingPanel";
+import { housingBlocks, livingHere } from "@/game/monsters/housingPanel";
 import { monsterRealmOf, monsterWords, type MonsterWords } from "@/game/monsters/realm";
-import { actionKey, type YardUiBinding } from "@/game/yard/YardStore";
+import type { YardUiBinding } from "@/game/yard/YardStore";
 import { formatAmount, formatCountdown } from "@/ui/format";
+import { gameIcon } from "@/ui/gameIcon";
 import { icon } from "@/ui/icons";
-import { resourceAmount } from "@/ui/resourceIcon";
 import "@/ui/styles/housing.css";
-import { ShinyButton } from "@/ui/yard/ShinyButton";
 import { monsterPicture } from "./LockerTab";
 import { MonstersTabId } from "./monstersTab";
-import { refusalText } from "@/ui/dom";
 
 /**
- * What lives in the yard's Housing, drawn as the approved Housing panel
- * (#170, mock-up R-Housing): the space as one big figure over a bar split
- * into one block per Housing, a card for the monsters waiting for room
- * (#169) that is gone when none wait, and the army as pictures with counts,
- * biggest space first, ending in a "Hatch more" tile.
+ * What lives in the yard's Housing, in the window layout (owner, desk
+ * win-layout1, 17 Dec 2026; notes/decisions/window-layout.md): the space as
+ * ONE housing bar, house and numbers over it ("2,040/2,160", as the Hatch
+ * tab's housing bar says it), split into one numbered block per Housing;
+ * then the army as the Hatch tab's monster cards, each with its count tag and
+ * the space it takes, ending in a "Hatch" card. Only the numbers: no "free"
+ * chip, no "Each block is..." legend, no "51 monsters · 7 kinds" line (rule
+ * 9). The one hint, "Housing full", shows under the bar only while the army
+ * fills the space. A Housing that houses nothing (being built, or too
+ * damaged) is a dim block with the tools mark; its words are on hover. No
+ * card for monsters waiting for room (owner, 16 Dec 2026, as in Flash).
  *
- * Shared by the Housing building's panel (`BuildingPanel`), where the clicked
- * Housing's block is ringed "This one" and the waiting card offers Housing
- * Expansion, and the Monsters screen's Housing tab (`HousingTab`), which has
- * the Juicer and the expansion in sections of their own below it.
+ * Shared by the Housing building's panel (`BuildingPanel`) and the Housing
+ * window's Housing tab (`HousingTab`), which has the expansion in a plate of
+ * its own below it. The block of the Housing the window is for is ringed; its
+ * number is the one in the window's title ("Housing 2 · Level 6").
  *
- * A block is the way to that Housing in the yard; a picture opens its
- * monster's card on the Unlock tab (the first tab on an outpost, which has
- * none).
+ * A block is the way to that Housing in the yard; a card opens its monster on
+ * the Unlock tab (the first tab on an outpost, which has none).
  *
- * On the Inferno yard every Housing is a Compound, the juice is Magma and the
- * expansion is the Compound Expansion (`EXHI`, Inferno WP 2.4).
+ * On the Inferno yard every Housing is a Compound and the expansion is the Compound Expansion (`EXHI`, Inferno WP 2.4).
  */
-
-type Status = { readonly tone: "good" | "bad"; readonly content: (Node | string)[] };
 
 export interface HousingViewOptions {
   readonly binding: YardUiBinding;
-  /** "Hatch more", and the empty army's way to hatch. */
+  /** "Hatch", and the empty army's way to hatch. */
   readonly onHatch: () => void;
-  /** The waiting card's "Juice some". */
-  readonly onJuice: () => void;
   /**
-   * With it, the view has Housing Expansion: its time left under the bar
-   * while one runs, and its buy in the waiting card, reported here. The
-   * Housing tab leaves it out: it has an expansion section of its own.
+   * True: Housing Expansion's time left shows under the bar while one runs.
+   * The Housing tab leaves it out: it has an expansion plate of its own.
    */
-  readonly onStatus?: (status: Status) => void;
+  readonly showExpansion?: boolean;
 }
-
-/** How many of the waiting monsters' pictures the card stacks. */
-const WAITING_PICTURES = 2;
 
 /** "10 free", "1,950 over". */
 export const freeText = (used: number, total: number): string =>
@@ -90,15 +76,12 @@ export class HousingView {
 
   private readonly options: HousingViewOptions;
   private readonly space: HTMLElement;
-  private readonly waiting: HTMLElement;
   private readonly living: HTMLElement;
   /** The Housing the panel is for, ringed "This one"; null in the Monsters screen. */
   private focus: number | null = null;
   /** The running expansion's end as last drawn, so its expiry redraws. */
   private drawnExpansion: number | null = null;
   private expansionClock: HTMLElement | null = null;
-  /** Long-lived, so an armed button survives the redraws. */
-  private buyButton: ShinyButton | null = null;
 
   constructor(options: HousingViewOptions) {
     this.options = options;
@@ -106,13 +89,10 @@ export class HousingView {
     this.element.className = "housing-view";
     this.space = document.createElement("div");
     this.space.className = "housing-space";
-    this.waiting = document.createElement("div");
-    this.waiting.className = "housing-waiting";
-    this.waiting.setAttribute("role", "status");
     this.living = document.createElement("section");
     this.living.className = "housing-living";
-    this.living.setAttribute("aria-label", "Living here");
-    this.element.append(this.space, this.waiting, this.living);
+    this.living.setAttribute("aria-label", "Your army");
+    this.element.append(this.space, this.living);
   }
 
   private get store() {
@@ -124,11 +104,6 @@ export class HousingView {
     return monsterWords(monsterRealmOf(this.store.kind));
   }
 
-  /** The expansion this yard sells: `EXH`, or `EXHI` in the Inferno. */
-  private get offer() {
-    return housingExpansionOf(this.store.save);
-  }
-
   /** The Housing to ring as "This one", or null for none. */
   setFocus(id: number | null): void {
     this.focus = id;
@@ -138,12 +113,9 @@ export class HousingView {
     const save = this.store.save;
     const now = this.store.now();
     const summary = housingSummary(save, now);
-    const waiting = waitingForRoom(save);
     this.drawnExpansion = expansionEndsAt(save, now);
-    this.renderSpace(housingBuildings(save, now), summary.used, summary.total, waiting.length > 0, now);
-    this.renderWaiting(waiting);
+    this.renderSpace(housingBuildings(save, now), summary.used, summary.total, now);
     this.renderLiving(livingHere(save));
-    this.syncPending();
   }
 
   /** Once a second: the expansion's clock, and a redraw when it runs out. */
@@ -157,13 +129,7 @@ export class HousingView {
     if (ends !== null && this.expansionClock) this.expansionClock.textContent = formatCountdown(ends - now);
   }
 
-  syncPending(): void {
-    this.buyButton?.setBusy(this.store.isRunning(actionKey("buy", this.offer.item)));
-  }
-
   destroy(): void {
-    this.buyButton?.destroy();
-    this.buyButton = null;
     this.element.remove();
   }
 
@@ -173,42 +139,37 @@ export class HousingView {
     buildings: readonly HousingBuildingRow[],
     used: number,
     total: number,
-    waiting: boolean,
     now: number,
   ): void {
-    const tight = waiting || used >= total;
-    this.space.classList.toggle("housing-space--tight", tight);
+    const full = buildings.length > 0 && used >= total;
+    const over = used > total;
+    this.space.classList.toggle("housing-space--full", full);
+    this.space.classList.toggle("housing-space--over", over);
+    const name = this.words.housing;
 
-    const head = document.createElement("div");
-    head.className = "housing-space__head";
+    // House and numbers, as the Hatch tab's housing bar has them.
+    const numbers = document.createElement("div");
+    numbers.className = "housing-space__numbers";
     const figures = document.createElement("span");
     figures.className = "housing-space__figures";
-    const value = document.createElement("span");
-    value.className = "housing-space__used";
-    value.textContent = formatAmount(used);
-    const of = document.createElement("span");
-    of.className = "housing-space__total";
-    of.textContent = `/ ${formatAmount(total)} spaces`;
-    figures.append(value, of);
-    const free = document.createElement("span");
-    free.className = "housing-space__free";
-    free.classList.toggle("housing-space__free--tight", tight);
-    free.textContent = freeText(used, total);
-    head.append(figures, free);
+    figures.textContent = `${formatAmount(used)}/${formatAmount(total)}`;
+    numbers.title = `${name} space: ${formatAmount(used)} of ${formatAmount(total)} used, ${freeText(used, total)}`;
+    numbers.append(gameIcon("housing", { size: 24, decorative: true, className: "housing-space__icon" }), figures);
 
-    const name = this.words.housing;
     const bar = document.createElement("div");
     bar.className = "housing-space__bar";
     bar.setAttribute("role", "group");
     bar.setAttribute("aria-label", `${name} space: ${formatAmount(used)} of ${formatAmount(total)} used`);
     const blocks = housingBlocks(buildings, used);
+    // A Housing that houses nothing keeps the width of a working one.
+    const widest = Math.max(1, ...blocks.map((block) => block.capacity));
     blocks.forEach((block, index) => {
       const row = buildings[index]!;
       const button = document.createElement("button");
       button.type = "button";
       button.className = "housing-space__block";
       button.dataset["building"] = String(block.id);
-      button.style.flexGrow = String(Math.max(block.capacity, 1));
+      button.style.flexGrow = String(row.zero !== null ? widest : Math.max(block.capacity, 1));
       const note = housingNote(row);
       button.classList.toggle("housing-space__block--zero", row.zero !== null);
       const mine = block.id === this.focus;
@@ -216,173 +177,97 @@ export class HousingView {
         button.classList.add("housing-space__block--this");
         button.setAttribute("aria-current", "true");
       }
-      button.setAttribute(
-        "aria-label",
+      const words =
         `${name} ${index + 1} of ${blocks.length}${mine ? ", this one" : ""}: ` +
-          `${formatAmount(block.used)} of ${formatAmount(block.capacity)} spaces used` +
-          (note ? `. ${note}` : ""),
-      );
-      button.title = note ? `${note} Show it in the yard.` : `Show this ${name} in the yard`;
+        `${formatAmount(block.used)} of ${formatAmount(block.capacity)} spaces used` +
+        (note ? `. ${note}` : "");
+      button.setAttribute("aria-label", words);
+      button.title = `${words}. Show it in the yard.`;
       const fill = document.createElement("span");
       fill.className = "housing-space__fill";
       fill.style.width = `${+(block.fraction * 100).toFixed(1)}%`;
-      button.append(fill);
+      const number = document.createElement("span");
+      number.className = "housing-space__number";
+      number.setAttribute("aria-hidden", "true");
+      number.textContent = String(index + 1);
+      button.append(fill, number);
+      if (row.zero !== null) button.append(gameIcon("tools", { size: 16, decorative: true, className: "housing-space__mark" }));
       button.addEventListener("click", () => this.options.binding.scene.selectBuilding(block.id));
       bar.append(button);
     });
 
-    const legend = document.createElement("div");
-    legend.className = "housing-space__legend";
-    const room = sharedRoom(buildings);
-    const left = document.createElement("span");
-    left.textContent =
+    const parts: HTMLElement[] = [numbers, bar];
+    // The tab's one hint, only when the player must act (rule 9): none built;
+    // this Housing too damaged to house anything (what to do about it); else full.
+    const mine = buildings.findIndex((row) => row.id === this.focus);
+    const words =
       buildings.length === 0
-        ? `No ${name} yet: build one to house monsters.`
-        : room === null
-          ? `Each block is one ${name}`
-          : `Each block is one ${name}, ${formatAmount(room)} spaces`;
-    legend.append(left);
-    if (this.focus !== null && blocks.some((block) => block.id === this.focus)) {
-      const key = document.createElement("span");
-      key.className = "housing-space__key";
-      const swatch = document.createElement("span");
-      swatch.className = "housing-space__swatch";
-      swatch.setAttribute("aria-hidden", "true");
-      key.append(swatch, "This one");
-      legend.append(key);
+        ? `Build a ${name} to house monsters`
+        : mine >= 0 && buildings[mine]!.zero === "damaged"
+          ? `Repair ${name} ${mine + 1} to use its space`
+          : full
+            ? `${name} full`
+            : null;
+    if (words) {
+      const hint = document.createElement("p");
+      hint.className = "housing-space__hint";
+      hint.textContent = words;
+      parts.push(hint);
     }
-
-    const parts: HTMLElement[] = [head, bar, legend];
     this.expansionClock = null;
     const ends = this.drawnExpansion;
-    if (ends !== null && this.options.onStatus) {
+    if (ends !== null && this.options.showExpansion) {
       const on = document.createElement("p");
       on.className = "housing-space__expansion";
       const clock = document.createElement("strong");
       clock.textContent = formatCountdown(ends - now);
       this.expansionClock = clock;
-      on.append(`${this.words.expansion} on: every ${name} houses 25% more for `, clock, ".");
-      parts.push(on);
+      on.title = `${this.words.expansion}: every ${name} houses 25% more`;
+      on.append(gameIcon("housing", { size: 16, decorative: true }), "+25% · ", clock);
+      numbers.append(on);
     }
     this.space.replaceChildren(...parts);
-  }
-
-  /* ── Waiting for room ───────────────────────────────────────────────── */
-
-  private renderWaiting(waiting: readonly WaitingMonster[]): void {
-    const words = waitingText(waiting, monsterRealmOf(this.store.kind));
-    this.waiting.hidden = words === null;
-    if (!words) {
-      this.buyButton?.destroy();
-      this.buyButton = null;
-      this.waiting.replaceChildren();
-      return;
-    }
-
-    const top = document.createElement("div");
-    top.className = "housing-waiting__top";
-    const faces = document.createElement("div");
-    faces.className = "housing-waiting__faces";
-    faces.setAttribute("aria-hidden", "true");
-    for (const entry of waiting.slice(0, WAITING_PICTURES)) {
-      const face = document.createElement("span");
-      face.className = "housing-waiting__face";
-      face.append(monsterPicture(entry.monster, "small", "housing-waiting__picture"));
-      faces.append(face);
-    }
-    const text = document.createElement("div");
-    text.className = "housing-waiting__text";
-    const title = document.createElement("span");
-    title.className = "housing-waiting__title";
-    title.append(icon("warning", 16, "housing-waiting__icon"), words.title);
-    const line = document.createElement("span");
-    line.className = "housing-waiting__line";
-    line.textContent = words.text;
-    text.append(title, line);
-    top.append(faces, text);
-
-    const buttons = document.createElement("div");
-    buttons.className = "housing-waiting__buttons";
-    const juice = document.createElement("button");
-    juice.type = "button";
-    juice.className = "btn housing-waiting__juice";
-    juice.append(icon("drop", 16), "Juice some");
-    juice.title = `Turn some of your monsters into ${this.words.goo} to make room`;
-    juice.addEventListener("click", () => this.options.onJuice());
-    buttons.append(juice);
-
-    if (this.options.onStatus && this.drawnExpansion === null) {
-      if (!this.buyButton) {
-        this.buyButton = new ShinyButton({
-          label: "+25% · 24 h",
-          spell: formatAmount,
-          onSpend: () => void this.runBuy(),
-          className: "housing-waiting__expand",
-        });
-        this.buyButton.element.title = `${this.words.expansion}: every ${this.words.housing} houses 25% more for 24 hours`;
-      }
-      this.buyButton.setPrice(this.offer.price);
-      this.buyButton.setBlocked(this.store.credits < this.offer.price ? "Not enough Shiny." : null);
-      buttons.append(this.buyButton.element);
-    } else {
-      this.buyButton?.destroy();
-      this.buyButton = null;
-    }
-    buttons.classList.toggle("housing-waiting__buttons--one", buttons.childElementCount === 1);
-    this.waiting.replaceChildren(top, buttons);
-  }
-
-  private async runBuy(): Promise<void> {
-    const onStatus = this.options.onStatus;
-    const result = await this.store.buy(this.offer.item);
-    if (result.ok) {
-      onStatus?.({
-        tone: "good",
-        content: [
-          `${this.words.expansion} on for 24 hours: `,
-          resourceAmount("shiny", result.report.credits),
-          " spent.",
-        ],
-      });
-    } else {
-      onStatus?.({ tone: "bad", content: [refusalText(result.refusal)] });
-    }
-    this.render();
   }
 
   /* ── Living here ────────────────────────────────────────────────────── */
 
   private renderLiving(rows: readonly HousedRow[]): void {
-    const head = document.createElement("div");
-    head.className = "housing-living__head";
-    const title = document.createElement("h3");
-    title.className = "housing-living__title";
-    title.textContent = "Living here";
-    const count = document.createElement("span");
-    count.className = "housing-living__count";
-    count.textContent = rows.length > 0 ? armyCount(rows) : "No monsters yet";
-    head.append(title, count);
+    const head = document.createElement("h3");
+    head.className = "housing-living__title";
+    const words = document.createElement("span");
+    // One army for every Housing: not "Living here", which read as this building's (astra).
+    words.textContent = "Your army";
+    head.append(words);
+    head.title = rows.length > 0 ? armyCount(rows) : "No monsters yet";
 
-    const grid = document.createElement("div");
+    const grid = document.createElement("ul");
     grid.className = "housing-living__grid";
     for (const row of rows) grid.append(this.tile(row));
 
     const hatch = document.createElement("button");
     hatch.type = "button";
-    hatch.className = "housing-living__hatch";
+    hatch.className = "hatch-monster housing-living__hatch";
     hatch.setAttribute("aria-label", "Hatch more monsters");
     hatch.title = "Hatch more monsters";
-    hatch.append(icon("plus", 22), "Hatch more");
+    const plus = document.createElement("span");
+    plus.className = "housing-living__plus";
+    plus.append(icon("plus", 28));
+    const label = document.createElement("span");
+    label.className = "hatch-monster__name";
+    label.textContent = "Hatch";
+    hatch.append(plus, label);
     hatch.addEventListener("click", () => this.options.onHatch());
-    grid.append(hatch);
+    const item = document.createElement("li");
+    item.append(hatch);
+    grid.append(item);
 
     this.living.replaceChildren(head, grid);
   }
 
-  private tile(row: HousedRow): HTMLButtonElement {
+  private tile(row: HousedRow): HTMLLIElement {
     const tile = document.createElement("button");
     tile.type = "button";
-    tile.className = "housing-living__tile";
+    tile.className = "hatch-monster housing-living__tile";
     tile.dataset["monster"] = row.monster.id;
     const label =
       `${row.monster.name}: ${formatAmount(row.count)} housed, ` +
@@ -390,19 +275,20 @@ export class HousingView {
     tile.setAttribute("aria-label", label);
     tile.title = `${label}. Open its card.`;
     const count = document.createElement("span");
-    count.className = "housing-living__badge";
+    count.className = "kit-badge housing-living__badge";
     count.textContent = `×${formatAmount(row.count)}`;
     const name = document.createElement("span");
-    name.className = "housing-living__name";
+    name.className = "hatch-monster__name housing-living__name";
     name.textContent = row.monster.name;
     const space = document.createElement("span");
-    space.className = "housing-living__space";
-    space.textContent = `${formatAmount(row.total)} space`;
-    tile.append(monsterPicture(row.monster, "small", "housing-living__picture"), count, name, space);
+    space.className = "hatch-monster__note housing-living__space";
+    space.append(gameIcon("housing", { size: 16, decorative: true }), formatAmount(row.total));
+    tile.append(monsterPicture(row.monster, "small", "hatch-monster__picture"), count, name, space);
     tile.addEventListener("click", () =>
       this.options.binding.scene.openMonsters?.(MonstersTabId.UNLOCK, { monster: row.monster.id }),
     );
-    return tile;
+    const item = document.createElement("li");
+    item.append(tile);
+    return item;
   }
 }
-

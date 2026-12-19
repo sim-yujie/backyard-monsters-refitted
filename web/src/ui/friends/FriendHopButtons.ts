@@ -1,6 +1,5 @@
-import { classicLook } from "@/game/classicLook";
 import type { HopDirection, HopView } from "@/game/friends/friendHop";
-import { gameIcon, gameIconUrl, type GameIconName } from "@/ui/gameIcon";
+import type { GameIconName } from "@/ui/gameIcon";
 import { dockButton } from "@/ui/yard/YardDock";
 import { followMapColumn } from "./FriendsButton";
 import { make } from "./rows";
@@ -40,33 +39,14 @@ const BADGE_MAX = 99;
 
 /**
  * The painted arrows (owner, 18 Nov 2026: painted, not line icons;
- * `ui/gameIcon.ts`), golden in Modern and in the softer Classic paint, chosen
- * by the look the game loaded with.
+ * `ui/gameIcon.ts`), golden, the same in both looks (owner, 17 Dec 2026: one
+ * interface). The yard switcher shows them; Prev and
+ * Next here have the same arrows painted into their discs (`dockArt.ts`).
  */
-export const hopArt = (direction: HopDirection, classic: boolean = classicLook()): GameIconName =>
-  `friend${direction === 1 ? "next" : "prev"}${classic ? "classic" : ""}` as GameIconName;
+export const hopArt = (direction: HopDirection): GameIconName => (direction === 1 ? "friendnext" : "friendprev");
 
-/**
- * The arrow's size on the disc, in CSS px: the dock's own painted pictures
- * (`.yard-dock__picture`, `yard-hud.css`: 45, 40 or 38 px), as Friends and
- * Monsters beside it.
- */
-export const HOP_ART_PX = 45;
-
-/** Files past the usual 64 px that these four ship, for 45 px on a 3x phone (135 px). */
+/** Files past the usual 64 px that these four ship, sharp on a 3x phone. */
 export const HOP_ART_LARGE_SIDES = [96, 128] as const;
-
-const hopPicture = (direction: HopDirection): HTMLImageElement => {
-  const name = hopArt(direction);
-  const image = gameIcon(name, { size: 32, decorative: true, className: "yard-dock__picture friend-hop__art" });
-  const url64 = gameIconUrl(name, 64);
-  image.srcset = [
-    image.srcset,
-    ...HOP_ART_LARGE_SIDES.map((side) => `${url64.replace(/-64\.webp$/, `-${side}.webp`)} ${side}w`),
-  ].join(", ");
-  image.sizes = `${HOP_ART_PX}px`;
-  return image;
-};
 
 export interface FriendHopOptions {
   /** Previous (-1) or Next (1); false when it did not go. */
@@ -126,7 +106,8 @@ export class FriendHopButtons {
     const { element } = dockButton(
       `friend-${name}`,
       FRIEND_HOP_TEXT[name],
-      hopPicture(direction),
+      // The disc wears its painted picture (`dockArt.ts`): the arrow and PREV / NEXT on the rim.
+      document.createElement("span"),
       () => {
         if (this.going || this.busy || element.disabled) return;
         this.going = true;
@@ -154,7 +135,7 @@ export class FriendHopButtons {
       ? FRIEND_HOP_TEXT.nextTitle(view.next.username)
       : FRIEND_HOP_TEXT.last;
     this.next.title = ahead > 0 ? `${nextTitle}. ${FRIEND_HOP_TEXT.ahead(ahead)}` : nextTitle;
-    // The word under the disc names it; the label says where it goes.
+    // The word on the disc names it; the label says where it goes.
     this.prev.setAttribute("aria-label", this.prev.title);
     this.next.setAttribute("aria-label", this.next.title);
     this.badge.textContent = ahead > BADGE_MAX ? `${BADGE_MAX}+` : String(ahead);

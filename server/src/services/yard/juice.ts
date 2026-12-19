@@ -41,9 +41,16 @@ import { yardBadRequestErr, yardRefusedErr } from "./yardErrors.js";
  * the Inferno yard last wrote there (`r4max`, `syncInfernoCap`), nothing to a
  * purse already at its cap, as Flash's `Fund` did. Flash's housing and bunker
  * popups never let the player pick one (`msg_juicernoinferno`,
- * `HOUSINGPOPUP.as:307-310`); the design opens it. An outpost refuses them
- * (`409 inferno`): its Magma would need the main row, which the outpost view
- * does not carry. A surface monster cannot be juiced on the Inferno yard.
+ * `HOUSINGPOPUP.as:307-310`); the design opens it. An outpost juices them
+ * like the main yard (owner, desk outpost-juice1, 15 Dec 2026; before, it
+ * refused them `409 inferno`): the route hands in the main row's
+ * `iresources` as the purse and writes the purse back to the main row
+ * (`controllers/yard/juice.ts`). A surface monster cannot be juiced on the
+ * Inferno yard. An Inferno monster juiced on the main yard or an outpost pays
+ * at its **Inferno Academy** level, the level it hatches and fights at there
+ * (beta 12, owner, desk hatch-polish1, 14 Dec 2026; the route reads
+ * `infernoAcademy`); before, it read the main Academy, which never trains
+ * one, so it paid at level 1.
  *
  * Pure: the wrapper hands in the caught-up save, this returns what changes.
  */
@@ -58,13 +65,24 @@ export const JUICER_RATES: readonly number[] = [0.6, 0.8, 1];
 export interface JuiceSave extends StorageCapSave {
   /** `BaseType`: an outpost's Juicer reads the outpost health ladder, the Inferno yard's the Inferno one. */
   type?: string;
-  /** The main yard's Inferno purse, where an `IC` monster juiced there pays its Magma. */
+  /**
+   * The player's Inferno purse (the main row's), where an `IC` monster juiced
+   * on the main yard or an outpost pays its Magma; on an outpost the route
+   * puts the main row's here.
+   */
   iresources?: JsonObject | null;
   buildingdata?: BuildingDataMap | null;
   buildinghealthdata?: BuildingHealthData | null;
   resources?: JsonObject | null;
   monsters?: JsonObject | null;
   academy?: JsonObject | null;
+  /**
+   * The player's Inferno yard's `academy`, which the route reads for an
+   * Inferno monster juiced on the main yard or an outpost: it juices at its
+   * Inferno Academy level, as on the Inferno yard (beta 12). Absent or null:
+   * level 1.
+   */
+  infernoAcademy?: JsonObject | null;
 }
 
 /** A Juicer that can juice right now. */
@@ -161,21 +179,32 @@ export const juiceGoo = (
 
 /**
  * A monster id the yard may juice, legacy rename applied: a `C` id on the
- * surface, an `IC` id on the main yard or the Inferno yard. `409 inferno` for an
- * Inferno monster on an outpost, `400 badRequest` for anything else (a surface
- * monster on the Inferno yard included).
+ * surface, an `IC` id on any yard. `400 badRequest` for anything else (a
+ * surface monster on the Inferno yard included).
  */
 export const juiceableOrThrow = (raw: string, kind: YardKind = "main"): string => {
   if (isInfernoMonster(raw)) {
-    if (kind === "outpost") {
-      throw yardRefusedErr("inferno", "Inferno monsters cannot be juiced on an outpost.", { monster: raw });
-    }
     if (monsterEntry(raw)) return raw;
   } else if (kind !== "inferno" && /^C\d+$/.test(raw)) {
     const id = monsterIdOf(raw);
     if (id && monsterEntry(id)) return id;
   }
   throw yardBadRequestErr("That is not a monster you can juice.", { monster: raw });
+};
+
+/**
+ * The academy levels a yard's monsters juice at: its own Academy's, and on
+ * the main yard or an outpost an Inferno monster's from the Inferno Academy
+ * (untrained there: level 1), as the HCC prices it (`hccInferno.ts`).
+ */
+export const juiceLevels = (save: JuiceSave, kind: YardKind = yardKindOf(save)): Record<string, number> => {
+  const levels = academyLevels(save.academy);
+  if (kind === "inferno") return levels;
+  for (const id of Object.keys(levels)) if (isInfernoMonster(id)) delete levels[id];
+  for (const [id, level] of Object.entries(academyLevels(save.infernoAcademy))) {
+    if (isInfernoMonster(id)) levels[id] = level;
+  }
+  return levels;
 };
 
 /** `report` of `juice`. */
@@ -200,7 +229,7 @@ export interface JuiceReport {
  * Surface monsters pay goo (`r4`) into the yard's storage; Inferno monsters
  * pay Magma into the Inferno purse (the file comment).
  *
- * Refusals, in order: `409 mapRoom3`; `409 inferno` / `400 badRequest` per id;
+ * Refusals, in order: `409 mapRoom3`; `400 badRequest` per id;
  * the Juicer's (`409 noJuicer`, `409 busy`, `409 damaged`); `409 notEnough
  * { monster, have, need }` when housing holds fewer than asked.
  *
@@ -238,7 +267,7 @@ export const planJuice = (save: JuiceSave, monsters: Readonly<Record<string, num
     }
   }
 
-  const levels = academyLevels(save.academy);
+  const levels = juiceLevels(save, kind);
   let goo = 0;
   let magma = 0;
   for (const [id, count] of Object.entries(wanted)) {

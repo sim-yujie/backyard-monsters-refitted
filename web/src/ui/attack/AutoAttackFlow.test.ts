@@ -803,3 +803,56 @@ describe("Repeat attack from the base window: no Attack now sheet (owner, 1 Dec 
     }
   });
 });
+
+describe("Repeat attack while shielded: the shield question first (owner, 15 Dec 2026)", () => {
+  const shieldOf = (go: boolean) => ({ left: () => 2 * 86_400, confirm: vi.fn(async () => go) });
+
+  it("Attack now asks, and Cancel runs nothing and keeps the confirm sheet", async () => {
+    const modal = document.createElement("div");
+    const api = calls();
+    const shield = shieldOf(false);
+    const flow = new AutoAttackFlow({ baseid: BASEID, modal, onWatch: vi.fn(), calls: api, shield });
+    await flow.start(answer({ moves: [], movesKey: null }));
+    button(modal, "Attack now")!.click();
+    await settle();
+    expect(shield.confirm).toHaveBeenCalledWith(modal, 2 * 86_400);
+    expect(api.run).not.toHaveBeenCalled();
+    expect(button(modal, "Attack now")).toBeDefined();
+  });
+
+  it("Attack on the question runs the Repeat attack", async () => {
+    const modal = document.createElement("div");
+    const api = calls();
+    const shield = shieldOf(true);
+    const flow = new AutoAttackFlow({ baseid: BASEID, modal, onWatch: vi.fn(), calls: api, shield });
+    await flow.start(answer({ moves: [], movesKey: null }));
+    button(modal, "Attack now")!.click();
+    await settle();
+    expect(shield.confirm).toHaveBeenCalledTimes(1);
+    expect(api.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("from the base window (no sheet): asked first, and Cancel ends the flow with nothing run", async () => {
+    const modal = document.createElement("div");
+    const api = calls();
+    const onClose = vi.fn();
+    const shield = shieldOf(false);
+    const flow = new AutoAttackFlow({ baseid: BASEID, modal, onWatch: vi.fn(), onClose, calls: api, shield });
+    await flow.start(answer({ fee: 2_000_000 }), { direct: true });
+    await settle();
+    expect(shield.confirm).toHaveBeenCalledTimes(1);
+    expect(api.run).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks nothing without a shield", async () => {
+    const modal = document.createElement("div");
+    const api = calls();
+    const confirm = vi.fn(async () => false);
+    const flow = new AutoAttackFlow({ baseid: BASEID, modal, onWatch: vi.fn(), calls: api, shield: { left: () => 0, confirm } });
+    await flow.start(answer({ fee: 2_000_000 }), { direct: true });
+    await settle();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(api.run).toHaveBeenCalledTimes(1);
+  });
+});

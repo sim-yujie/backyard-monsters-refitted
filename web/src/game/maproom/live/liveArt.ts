@@ -1,5 +1,6 @@
 import { Assets, Rectangle, Texture } from "pixi.js";
 import type { LivePlan } from "./liveLevel";
+import { artUrl } from "@/artUrl";
 
 /**
  * The living map's painted art (Codex, `web/tools/mr2-live-kit`), fetched
@@ -7,7 +8,7 @@ import type { LivePlan } from "./liveLevel";
  * copies and no clouds or birds (Classic's Medium does fetch the bird), High
  * everything.
  */
-const BASE = `${import.meta.env.BASE_URL}maproom/live/`;
+const BASE = artUrl(`${import.meta.env.BASE_URL}maproom/live/`);
 
 /** The three clouds' widths in `clouds.webp` (256 tall), left to right; `build.py` prints them. */
 const CLOUD_WIDTHS = [268, 370, 750] as const;

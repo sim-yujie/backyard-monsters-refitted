@@ -214,8 +214,9 @@ describe("presets: saved in order, one tap to send", () => {
     expect(boxes(3, 300)().report.preset).toEqual([["C1", 300]]);
     // Counted per stack: 30 Pokey > 40 Octo > 30 Pokey is 2 + 2 + 2 boxes at size 20, 1 + 2 + 1 at 30.
     expect(refusal(() => planPresetSave(mainOf(1), undefined, 0, [["C1", 30], ["C2", 40], ["C1", 30], ["C2", 21]], false))[2]).toMatchObject({ boxes: 8 });
-    // A monster that cannot be hatched is a 400.
-    expect(refusal(() => planPresetSave(mainOf(2), undefined, 0, [["IC1", 1]], false))[0]).toBe(400);
+    // A monster that cannot be hatched is a 400 (Inferno ones may be saved on the main yard, `hccInferno.test.ts`).
+    expect(refusal(() => planPresetSave(mainOf(2), undefined, 0, [["IC99", 1]], false))[0]).toBe(400);
+    expect(refusal(() => planPresetSave(mainOf(2), undefined, 0, [["C18", 1]], false))[0]).toBe(400);
   });
 
   test("send adds the stacks to the END of the queue in order, never merged into totals", () => {

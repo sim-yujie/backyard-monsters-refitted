@@ -67,14 +67,6 @@
   text-shadow: 0 1px 0 var(--skin-label-stroke);
 }
 
-:root[data-skin="flash"] :is(.wave-status__plaque, .wave-result__tip-sign, .wave-slam) {
-  border-width: 0 16px;
-  border-image-width: 0 16px;
-  padding-bottom: 3px;
-  text-shadow:
-    0 1px 0 var(--skin-label-stroke), 1px 0 0 var(--skin-label-stroke), -1px 0 0 var(--skin-label-stroke), 0 -1px 0 var(--skin-label-stroke);
-}
-
 /* The painted Surrender button in the fight (the pop-ups are panels and get theirs from skin.css). */
 :root[data-skin] .btn.btn--danger.wave-fight-piece {
   --btn-ascent: var(--font-display-ascent);
@@ -138,26 +130,8 @@
   filter: hue-rotate(-24deg) saturate(1.35) brightness(0.92);
 }
 
-:root[data-skin="flash"] :is(.btn.btn--danger.wave-fight-piece, .wave-surrender .btn.btn--danger) {
-  /* Flash's own crimson pill: a red gloss with a dark rim, not a tinted yellow. */
-  border: 2px solid #2b0808;
-  border-image: none;
-  border-radius: var(--radius-pill);
-  background:
-    linear-gradient(rgb(255 255 255 / 38%), rgb(255 255 255 / 6%) 48%, transparent 52%),
-    linear-gradient(#e83a2e, #9c1414);
-  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 25%), 0 2px 0 rgb(0 0 0 / 35%);
-  padding-inline: 14px;
-}
-
 :root[data-skin="scrap"] :is(.btn.btn--danger.wave-fight-piece, .wave-surrender .btn.btn--danger):hover:not(:disabled) {
   filter: hue-rotate(-24deg) saturate(1.35) brightness(1);
-}
-
-:root[data-skin="flash"] :is(.btn.btn--danger.wave-fight-piece, .wave-surrender .btn.btn--danger):hover:not(:disabled) {
-  background:
-    linear-gradient(rgb(255 255 255 / 42%), rgb(255 255 255 / 8%) 48%, transparent 52%),
-    linear-gradient(#f04a3c, #a81a1a);
 }
 
 /* The icons inside a turned button keep their own colours. */
@@ -294,15 +268,6 @@
 :root[data-skin] .wave-slam {
   border-width: 0 28px;
   border-image-width: 0 28px;
-}
-
-:root[data-skin="flash"] .wave-slam {
-  border-width: 0 36px;
-  border-image-width: 0 36px;
-  color: #fff;
-  text-shadow:
-    0 2px 0 var(--skin-label-stroke), 2px 0 0 var(--skin-label-stroke), -2px 0 0 var(--skin-label-stroke), 0 -2px 0 var(--skin-label-stroke),
-    2px 2px 0 var(--skin-label-stroke), -2px 2px 0 var(--skin-label-stroke);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -551,11 +516,6 @@
   color: var(--colour-text-muted, #9aa8b8);
 }
 
-:root[data-skin="flash"] .wave-track:not(.wave-track--bonus-open) .wave-track__mark--bonus .wave-track__wave {
-  background: rgb(110 86 60 / 18%);
-  color: #6e563c;
-}
-
 .wave-track:not(.wave-track--bonus-open) .wave-track__mark--bonus .wave-track__totem {
   filter: grayscale(1) brightness(1.3) drop-shadow(0 1px 1px #000);
 }
@@ -589,13 +549,38 @@
   text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
 }
 
-:root[data-skin="flash"] .wave-result__reward {
-  background: linear-gradient(#5a3418, #3e220c);
-}
-
 /* The gain's green, lit, on the dark pill. */
 .wave-result__reward :is(span, strong) {
   color: #9dff8a;
+}
+
+/* A Brukkarg yard just opened (astra, 13 Dec): the Town Hall, the wave won
+   and its Glimmers on one recessed row under the "Yard N is open!" title. */
+.wave-result__gate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 2px auto 8px;
+  padding: 4px 16px 4px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--colour-surface-sunken, rgb(0 0 0 / 25%));
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 35%);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.wave-result__gate-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.wave-result__gate-coins :is(span, strong) {
+  color: #9dff8a;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
 }
 
 .wave-result__lead {
@@ -828,10 +813,6 @@
   text-transform: uppercase;
 }
 
-:root[data-skin="flash"] .panel .wave-card__win {
-  color: #6b4c30;
-}
-
 /* Each prize flat and lower than Start, so it reads as a reward, not a button (neon r1). */
 .wave-card__chip {
   display: inline-flex;
@@ -845,11 +826,6 @@
   color: #fff;
   font-weight: 700;
   white-space: nowrap;
-}
-
-:root[data-skin="flash"] .panel .wave-card__chip {
-  background: rgb(74 45 20 / 14%);
-  color: #3b220d;
 }
 
 .wave-card__chip-totem {
@@ -909,10 +885,6 @@
   font-weight: 700;
 }
 
-:root[data-skin="flash"] .panel .wave-card__done {
-  background: rgb(74 45 20 / 14%);
-}
-
 .wave-card__done-totem {
   width: 28px;
   height: 38px;
@@ -929,10 +901,6 @@
 .events-card--wave {
   padding-bottom: 14px;
   border-bottom: 1px solid rgb(255 255 255 / 12%);
-}
-
-:root[data-skin="flash"] .events-card--wave {
-  border-bottom-color: rgb(92 58 28 / 20%);
 }
 
 /* The banner kept low and its words to the left; the countdown rides on its
@@ -1081,7 +1049,8 @@
   background: #1b1424;
 }
 
-:root[data-skin="flash"] .wave-intro__banner {
+/* The banner follows the Classic/Modern switch (it is game art): Classic's is Flash's wide strip. */
+.wave-intro__banner.wave-intro__banner--classic {
   aspect-ratio: 714 / 85;
 }
 
@@ -1154,4 +1123,17 @@
   .wave-result__actions {
     margin-top: 8px;
   }
+}
+
+/* Brukkarg War's yard gates (beta 12): a small Town Hall over the wave that opens each yard. */
+.wave-track__gate {
+  position: absolute;
+  bottom: 4px;
+  opacity: 0.55;
+  filter: grayscale(1) drop-shadow(0 1px 1px #000);
+}
+
+.wave-track__mark--won .wave-track__gate {
+  opacity: 1;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 60%));
 }

@@ -1,5 +1,6 @@
 import { ApiError, post, postJson } from "./http";
 import type { ApiEnvelope } from "./types";
+import type { CheckReplay } from "@/game/presence/checkRecorder";
 
 /**
  * The in-game check (#273): "Tap every one of these in the picture", asked
@@ -65,9 +66,16 @@ export const isCheckFirstRefusal = (error: unknown): error is ApiError =>
 
 export const fetchBotCheck = (): Promise<BotCheckAnswer> => post<BotCheckAnswer>(CHECK_PATH);
 
-/** `taps` in picture pixels, rounded. */
-export const answerBotCheck = (challenge: string, taps: readonly BotCheckTap[]): Promise<BotCheckAnswer> =>
-  postJson<BotCheckAnswer>(CHECK_ANSWER_PATH, { challenge, taps: taps.map(([x, y]) => [Math.round(x), Math.round(y)]) });
+/**
+ * `taps` in picture pixels, rounded; `replay`, how the check was solved
+ * (beta 12, `game/presence/checkRecorder.ts`), for the dashboard's replay.
+ */
+export const answerBotCheck = (challenge: string, taps: readonly BotCheckTap[], replay?: CheckReplay): Promise<BotCheckAnswer> =>
+  postJson<BotCheckAnswer>(CHECK_ANSWER_PATH, {
+    challenge,
+    taps: taps.map(([x, y]) => [Math.round(x), Math.round(y)]),
+    ...(replay && { replay }),
+  });
 
 /** DEV only; a server that is not local answers 404. */
 export const forceBotCheck = (): Promise<BotCheckAnswer> => post<BotCheckAnswer>(CHECK_DEV_PATH);

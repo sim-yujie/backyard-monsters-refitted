@@ -13,8 +13,10 @@ import { shortAmount } from "@/game/events/eventsModel";
 import { isMonsterMadness, takeoverScores, takeoverScoreText, type TakeoverScore } from "@/game/events/takeoverScores";
 import { formatAmount } from "@/ui/format";
 import { Popup } from "@/ui/Popup";
+import "@/ui/styles/kit-notices.css";
 import { RESOURCE_KEYS, resourceAmount, resourceIcon, type ResourceKey } from "@/ui/resourceIcon";
 import { GROUND_BONUS_TITLE, groundBonusIcons } from "./groundBonus";
+import { artUrl } from "@/artUrl";
 
 /**
  * The takeover confirm dialog (issue #82): Flash's `PopupTakeover`
@@ -98,7 +100,7 @@ export class TakeoverDialog {
 
     this.popup = new Popup({
       title: kind === "camp" ? TAKEOVER_TEXT.campTitle : outpostTitle(name),
-      className: "takeover-dialog",
+      className: "takeover-dialog kit win-maproom",
       onClose: () => this.stopClock(),
     });
 
@@ -323,7 +325,8 @@ export const showTakenOver = (
   name: string,
   scores: readonly TakeoverScore[] = takeoverScores.take(),
 ): Popup => {
-  const popup = new Popup({ title: TAKEOVER_TEXT.firstOpenTitle, className: "takeover-first-open" });
+  // `kit win-popup`: the junkyard kit (kit.css, kit-notices.css; window roll-out batch 10).
+  const popup = new Popup({ title: TAKEOVER_TEXT.firstOpenTitle, className: "takeover-first-open kit win-popup" });
 
   const art = document.createElement("img");
   art.className = "takeover-first-open__art";
@@ -334,15 +337,19 @@ export const showTakenOver = (
   line.className = "takeover-first-open__text";
   line.textContent = firstOpenText(kind, name);
 
-  const ok = button("OK", "btn btn--primary");
+  const ok = button("OK", "btn btn--primary takeover-first-open__ok");
   ok.addEventListener("click", () => popup.close());
+  // OK on the wooden board at the foot, as the other kit pop-ups.
+  const foot = document.createElement("div");
+  foot.className = "takeover-first-open__foot";
+  foot.append(ok);
 
-  popup.setContent(art, line, ...scores.map(scoreRow), ok);
+  popup.setContent(art, line, ...scores.map(scoreRow), foot);
   return popup.mount(container);
 };
 
 /** Monster Madness's logo (Flash `events/wotc/mm_logo_meter.png`). */
-export const MONSTER_MADNESS_LOGO = "/events/monster-madness-logo.png";
+export const MONSTER_MADNESS_LOGO = artUrl("/events/monster-madness-logo.png");
 
 /** One event's points from the takeover: its logo (or name), "+2.1M", "Total 45M". */
 const scoreRow = (score: TakeoverScore): HTMLElement => {

@@ -1697,6 +1697,37 @@ tbody th {
   }
 }
 
+/* A folded error group's versions: each near-copy and how often (owner, 17 Dec 2026). */
+.error-versions {
+  display: grid;
+  gap: 6px;
+}
+
+.error-versions ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.error-versions li {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  gap: 10px;
+  font-size: 0.8125rem;
+}
+
+.error-versions .code-ish {
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+}
+
+.bucket-note {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
 .empty {
   display: grid;
   gap: 4px;
@@ -2240,6 +2271,40 @@ tbody th {
   border-radius: var(--radius-sm);
 }
 
+/* "Show all" under the figures, and the tucked-away and retry folds of an opened player. */
+.flagged-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 12px 0;
+}
+
+.flagged-row.is-quiet .row-title {
+  color: var(--ink-2);
+}
+
+.flagged-quiet,
+.flagged-retries {
+  margin-top: 10px;
+}
+
+.flagged-quiet > summary,
+.flagged-retries > summary {
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.flagged-quiet > .flagged-entries,
+.flagged-retries > .flagged-entries {
+  margin-top: 10px;
+}
+
+.flagged-entry.is-quiet {
+  opacity: 0.8;
+}
+
 .flagged-message {
   font-family: var(--mono);
   font-size: 0.75rem;
@@ -2737,6 +2802,14 @@ tbody th {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+/* Map Room 1 newcomer splits (beta 12): one short line each. */
+.mod-splits {
+  margin: 0;
+  padding-left: 1.1em;
+  display: grid;
+  gap: 2px;
 }
 
 .mod-actions .button[aria-expanded="true"] {
@@ -6869,4 +6942,26 @@ tbody th {
   background: var(--accent);
   color: var(--accent-ink);
   box-shadow: none;
+}
+
+/* ── Server fund (`serverFund.ts`, owner 15 Dec 2026) ────────────────── */
+
+.fund-admin {
+  max-width: 640px;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.fund-admin__sentence {
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+
+.fund-admin__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
 }

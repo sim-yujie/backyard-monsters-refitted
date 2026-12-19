@@ -5,6 +5,7 @@ import { mr1LevelGapErr, notMr1NeighbourErr } from "../../../errors/errors.js";
 import { postgres } from "../../../server.js";
 import { calculateBaseLevel } from "../../base/calculateBaseLevel.js";
 import { MR1_ATTACK_LEVEL_GAP, mr1LevelPermission, vengeanceOwed } from "./mr1AttackRules.js";
+import { isSplitPair } from "./newcomerSplitStore.js";
 
 type LevelSave = Pick<Save, "points" | "basevalue">;
 
@@ -15,8 +16,9 @@ export type Mr1AttackVerdict =
 
 /**
  * The Map Room 1 rules (`mr1AttackRules.ts`) for one attack on a player's
- * main yard: the defender must be on the attacker's neighbour list, and not
- * more than the gap below them unless the attacker has vengeance on them.
+ * main yard: the defender must be on the attacker's neighbour list, the pair
+ * not split for good (`newcomerSplit.ts`), and not more than the gap below
+ * them unless the attacker has vengeance on them.
  *
  * @param attackerId - The attacking player.
  * @param attackerSave - Their main save.
@@ -35,6 +37,9 @@ export const mr1AttackVerdict = async (
   const entry = maproom?.neighbors.find((neighbour) => neighbour.userid === defenderId);
 
   if (!entry) return { ok: false, reason: "notNeighbour" };
+  // A pair split for good (`newcomerSplit.ts`) reads as not neighbours, both
+  // ways, even if a list somewhere still names them.
+  if (await isSplitPair(postgres.em, attackerId, defenderId)) return { ok: false, reason: "notNeighbour" };
 
   const permission = mr1LevelPermission({
     attackerLevel: calculateBaseLevel(attackerSave.points, attackerSave.basevalue),

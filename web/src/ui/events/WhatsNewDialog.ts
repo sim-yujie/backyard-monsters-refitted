@@ -56,8 +56,8 @@ const moreLink = (release: ChangelogRelease): HTMLAnchorElement | null => {
   return anchor;
 };
 
-/** The cards, then the "Full details" button when the release has one. */
-const releaseBody = (release: ChangelogRelease): HTMLElement[] => {
+/** The cards, then the "Full details" button when the release has one (also the Notice Board's big What's new). */
+export const releaseBody = (release: ChangelogRelease): HTMLElement[] => {
   const more = moreLink(release);
   return more ? [cardList(release), more] : [cardList(release)];
 };
@@ -76,7 +76,8 @@ export const openWhatsNew = (options: WhatsNewOptions): Popup | null => {
   if (!latest) return null;
   const popup = new Popup({
     title: "What's new",
-    className: POPUP_CLASS,
+    // `kit win-whatsnew`: the junkyard kit (kit.css, kit-popups.css; window roll-out batch 8).
+    className: `${POPUP_CLASS} kit win-whatsnew`,
     ...(options.onClose && { onClose: options.onClose }),
   });
   const body = el("div", "whats-new");

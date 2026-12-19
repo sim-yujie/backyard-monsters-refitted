@@ -118,3 +118,18 @@ describe("buildSaveData free speed-ups", () => {
     expect(buildSaveData(outpost, userOf(VIEWER, mainOf({ FREESP2: { q: 5 } })), null).storedata).toEqual({});
   });
 });
+
+describe("buildSaveData Inferno purse (desk outpost-juice1)", () => {
+  const PURSE = { r1: 1, r2: 2, r3: 3, r4: 400, r4max: 5_000 };
+  const mainWithPurse = () => Object.assign(yardOf(BaseType.MAIN), { iresources: PURSE });
+
+  test("an own outpost shows the main row's purse, for the outpost Juicer's Magma", () => {
+    const outpost = Object.assign(yardOf(BaseType.OUTPOST), { iresources: {} });
+    expect(buildSaveData(outpost, userOf(OWNER, mainWithPurse()), null).iresources).toEqual(PURSE);
+  });
+
+  test("a viewer of an outpost does not get the owner's purse", () => {
+    const outpost = Object.assign(yardOf(BaseType.OUTPOST), { iresources: {} });
+    expect(buildSaveData(outpost, userOf(VIEWER, mainWithPurse()), null).iresources).toEqual({});
+  });
+});

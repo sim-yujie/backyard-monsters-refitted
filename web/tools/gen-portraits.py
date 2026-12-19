@@ -10,6 +10,9 @@ The source folder holds the owner-approved paintings, made with Gemini from the
 original Kixeye art (see docs/art/portraits.md):
 
     <id>-new2.png            a monster painting, 1264x848 on its painted ground
+                             (Gobbard, IC9, was painted later by Codex:
+                             art-samples/gobbard-card/IC9-new2.png, whose
+                             make.py also writes his Classic files)
     G<n>-new2-cut.png        a champion at level 3 (Krallen, G5: her only one),
                              1024 square, background cut away
     G<n>-L<l>-new2-cut.png   a champion at another level
@@ -45,7 +48,7 @@ except ImportError as exc:  # pragma: no cover
 REPO = Path(__file__).resolve().parents[2]
 OUT_DIR = REPO / "web" / "public" / "portraits"
 
-MONSTERS = [f"C{n}" for n in range(1, 18)] + ["C19"] + [f"IC{n}" for n in range(1, 9)]
+MONSTERS = [f"C{n}" for n in range(1, 18)] + ["C19"] + [f"IC{n}" for n in range(1, 10)]
 CHAMPIONS = ["G1", "G2", "G3", "G4"]
 CHAMPION_LEVELS = range(1, 7)
 

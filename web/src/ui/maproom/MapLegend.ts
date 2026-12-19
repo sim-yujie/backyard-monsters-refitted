@@ -245,7 +245,7 @@ export class MapLegend {
   }
 
   constructor(options: { alliances?: boolean } = {}) {
-    this.element = el("section", "mr2-float mr2-key");
+    this.element = el("section", "mr2-float mr2-key kit win-maproom");
     this.element.id = "mr2-key";
     this.element.hidden = true;
     this.element.setAttribute("aria-label", MAP_LEGEND_TEXT.title);
@@ -273,7 +273,7 @@ export class MapLegend {
       el("p", "mr2-key__hint mr2-key__tap", LEGEND_TAP_HINT),
     );
 
-    this.toggle = button("mr2-tool mr2-key__toggle");
+    this.toggle = button("mr2-tool mr2-key__toggle kit win-maproom");
     this.toggle.append(buttonPicture(), el("span", "mr2-tool__label", MAP_LEGEND_TEXT.button));
     this.toggle.title = MAP_LEGEND_TEXT.tooltip;
     this.toggle.setAttribute("aria-controls", this.element.id);

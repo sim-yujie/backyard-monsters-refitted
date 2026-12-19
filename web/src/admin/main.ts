@@ -1,4 +1,5 @@
 import "./admin.css";
+import { checkReplaysBlock } from "./checkReplay";
 import { restoreStoredSession } from "@/api/auth";
 import { ApiError } from "@/api/http";
 import { SESSION_STORAGE_KEY } from "@/config";
@@ -24,6 +25,7 @@ import { SuspiciousSection } from "./suspicious";
 import { WatchView } from "./watch";
 import { BugsView } from "./bugs";
 import { ChatPanel } from "./chat";
+import { TelegramBridgeView } from "./telegramBridge";
 import { h, replace, type Child } from "./dom";
 import { ErrorsView } from "./errors";
 import { ModerationView } from "./moderation";
@@ -45,6 +47,7 @@ import {
   type Level,
 } from "./sections";
 import { QueueView } from "./queue";
+import { ServerFundView } from "./serverFund";
 import { ShinyView } from "./shiny";
 import { EventsView, liveLine, type EventsCalls } from "./events";
 import { fetchLive, type LiveSummary } from "./eventsApi";
@@ -205,6 +208,7 @@ class Dashboard {
     say: (message) => this.say(message),
     onChanged: () => void this.queue.refresh(),
     watchButton: (player) => this.watch.button(player),
+    checkReplays: (userid) => checkReplaysBlock(userid),
   });
   /** Player watch: watched players' live feeds, and the mouse check's switch (`watch.ts`). */
   private readonly watch = new WatchView({
@@ -227,6 +231,11 @@ class Dashboard {
   /** Players the cheat checks caught (`bym.report`), newest first. */
   private readonly flagged = new FlaggedSection({
     say: (message) => this.say(message),
+    onRecent: (recent) => {
+      this.recentFlagged = recent;
+      this.renderFlaggedState();
+      this.renderHomeNeeds();
+    },
     openPlayer: (userid) => this.openPlayer(userid),
     openAttacks: (userid) => {
       location.hash = viewHash("attacks", { player: userid });
@@ -257,6 +266,8 @@ class Dashboard {
   });
   /** Players in the Moderation list, by list, or null before they are read. */
   private inboxCounts: InboxList["counts"] | null = null;
+  /** Players the cheat checks caught with a real entry this week (`flagged.ts`, `recentFlagged`), or null before read. */
+  private recentFlagged: number | null = null;
   /** Photo reports (beta 7): reported profile photos, a tab of Moderation. */
   private readonly photos = new PhotosView({
     say: (message) => this.say(message),
@@ -274,7 +285,11 @@ class Dashboard {
     openPlayer: (userid) => this.openPlayer(userid),
     say: (message) => this.say(message),
   });
+  /** The global chat's Telegram bridge switch, under the chat on the Chat page (`telegramBridge.ts`). */
+  private readonly telegramBridge = new TelegramBridgeView({ say: (message) => this.say(message) });
   private readonly announcements = new AnnouncementsView({ say: (message) => this.say(message) });
+  /** The server fund's two numbers (owner, 15 Dec 2026), a tab of Announcements. */
+  private readonly serverFund = new ServerFundView({ say: (message) => this.say(message) });
   /**
    * The Events page (owner, 30 Nov 2026: mock-up A, the Agenda): every event
    * in one schedule. Read the first time it is opened; its running events
@@ -299,8 +314,8 @@ class Dashboard {
   private readonly monsters = new MonstersView();
   private readonly errors = new ErrorsView(
     (message) => this.say(message),
-    (totals) => {
-      this.errorReading = { totals, at: new Date().toISOString() };
+    (totals, buckets) => {
+      this.errorReading = { totals, buckets, at: new Date().toISOString() };
       this.renderServer();
     },
   );
@@ -469,6 +484,7 @@ class Dashboard {
       shiny: section("shiny"),
       chat: section("chat"),
       announcements: section("announcements"),
+      serverfund: section("serverfund"),
       events: section("events"),
       players: section("players", rangeButtons),
       activity: section("activity"),
@@ -486,9 +502,10 @@ class Dashboard {
     replace(this.sections.moderators.body, this.moderators.element, this.modSteps.element);
     replace(this.sections.chatfilter.body, this.chatFilter.element);
     replace(this.sections.modmail.body, this.modMail.element);
-    replace(this.sections.chat.body, this.chat.element);
+    replace(this.sections.chat.body, this.chat.element, this.telegramBridge.element);
     replace(this.sections.shiny.body, this.shiny.element);
     replace(this.sections.announcements.body, this.announcements.element);
+    replace(this.sections.serverfund.body, this.serverFund.element);
     replace(this.sections.events.body, this.events.element);
     // "+ Schedule event" beside the page title.
     const eventsTitle = this.sections.events.element.querySelector(".page-heading h1");
@@ -616,8 +633,10 @@ class Dashboard {
       this.modSteps.refresh(),
       this.chatFilter.refresh(),
       this.modMail.refresh(),
+      this.telegramBridge.refresh(),
       this.shiny.refresh(),
       this.announcements.refresh(),
+      this.serverFund.refresh(),
       this.photos.refresh(),
       this.loadLive(),
       route.view === "events" ? this.readEvents(route.params) : Promise.resolve(),
@@ -751,7 +770,9 @@ class Dashboard {
       this.modSteps.refresh(),
       this.chatFilter.refresh(),
       this.modMail.refresh(),
+      this.telegramBridge.refresh(),
       this.shiny.refresh(),
+      this.serverFund.refresh(),
       this.photos.refresh(),
       this.loadLive(),
       this.eventsRead ? this.events.refresh() : Promise.resolve(),
@@ -786,6 +807,20 @@ class Dashboard {
       "moderation",
       all ? () => h("span", { class: "count" }, allText, h("span", { class: "sr-only" }, " waiting")) : null,
     );
+  }
+
+  /** The players flagged this week (real entries only, each once) on the Flagged tab and heading. */
+  private renderFlaggedState(): void {
+    const recent = this.recentFlagged;
+    const { state } = this.sections.flagged;
+    if (recent) {
+      const text = String(recent);
+      this.setBadge("flagged", () => h("span", { class: "count" }, text, h("span", { class: "sr-only" }, " flagged this week")));
+      replace(state, h("span", { class: "chip chip-info" }, `${plural(recent, "player")} this week`));
+    } else {
+      this.setBadge("flagged", null);
+      replace(state);
+    }
   }
 
   /** The players with open photo reports on the Photo reports tab and heading. */
@@ -1153,7 +1188,12 @@ class Dashboard {
         "shield",
         total === null ? "Players to review" : total === 0 ? "Nobody to review" : `${plural(total, "player")} to review`,
         counts ? homeSplitWords(counts) : "Not read yet",
-        this.openPhotos ? `Also ${plural(this.openPhotos, "reported profile photo")} in Photo reports` : null,
+        [
+          this.openPhotos ? `Also ${plural(this.openPhotos, "reported profile photo")} in Photo reports.` : null,
+          this.recentFlagged ? `${plural(this.recentFlagged, "player")} flagged by the cheat checks this week.` : null,
+        ]
+          .filter(Boolean)
+          .join(" ") || null,
         "Open Moderation",
       ),
       card(

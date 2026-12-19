@@ -1,0 +1,285 @@
+import type { EntityManager } from "@mikro-orm/postgresql";
+
+import { infernoConfig } from "../../config/InfernoConfig.js";
+import { playerAchievementsAnswer } from "../../controllers/achievements/player.js";
+import { EVENTS, type EventDefinition } from "../../game-data/events/events.js";
+import { TITLES, titleById, titlesInPlay, type TitleDef, type TitleGroup, type TitleRule } from "../../game-data/titles.js";
+import { logger } from "../../utils/logger.js";
+import { titleRarity, type TitleRarity } from "./rarity.js";
+
+/**
+ * Player titles (beta 12, `game-data/titles.ts`): which a player has earned,
+ * and the one they show.
+ *
+ * EARNED = stored ∪ worked out. {@link earnedTitles} works every title out
+ * from the game's own data in one query (plus the achievements record the
+ * profile already reads), then stores any it finds that were not stored yet
+ * in `bym.player_title` (`20270107_CreatePlayerTitles.ts`). So a player who
+ * earned a title before titles existed has it the first time they look
+ * (backfill, no migration), and a source that is reset later cannot take one
+ * away. The one source that IS reset, Frostmaw's Wasteland on a new run,
+ * stores its title before the reset too ({@link keepFrostmawTitle}).
+ *
+ * SHOWN = `bym.player_profile.title`, set only to a title the player earned
+ * ({@link showTitle}); another player's profile shows it as stored.
+ *
+ * LOAD: the title list is read only when the player opens their own title
+ * picker or sets a title: one query of index lookups on primary keys that
+ * start with `userid` (event_clear, event_progress, inferno_progress,
+ * frostmaw_wasteland, player_title), the achievements record (one save
+ * row's few columns), and an insert only when something new was found.
+ * Profiles read the shown title from the row they already read. Nothing runs
+ * on a timer and nothing reads more than one player.
+ */
+
+/** One title as the player's own picker lists it. */
+export interface TitleView {
+  id: string;
+  name: string;
+  how: string;
+  group: TitleGroup;
+  /** How many players hold it, as a colour (`rarity.ts`). */
+  rarity: TitleRarity;
+  earned: boolean;
+  /** Unix seconds it was first seen earned; earned only. */
+  earnedAt?: number;
+}
+
+/** The shown title as profiles carry it. */
+export interface ShownTitle {
+  id: string;
+  name: string;
+  /** How many players hold it, as a colour (`rarity.ts`): the client only colours. */
+  rarity: TitleRarity;
+}
+
+export interface TitleList {
+  titles: TitleView[];
+  /** The shown title's id, or null for none. */
+  shown: string | null;
+}
+
+/** The last ladder tier's need of every event `prefix` names (`halloween-` → halloween-2026: 100). */
+export const ladderTops = (prefix: string, events: readonly EventDefinition[] = EVENTS): { id: string; need: number }[] =>
+  events
+    .filter((event) => event.id.startsWith(prefix) && (event.ladder?.tiers.length ?? 0) > 0)
+    .map((event) => ({ id: event.id, need: event.ladder!.tiers[event.ladder!.tiers.length - 1]!.need }));
+
+/** `LIKE` patterns for wave event runs (`wmi1-<start>`). */
+const runPatterns = (events: readonly string[]): string[] => events.map((event) => `${event.replace(/[%_\\]/g, "")}-%`);
+
+/**
+ * Where a rule's proof lives: one table and the test on its rows, the
+ * player's id left out. {@link ruleSql} asks it of one player; the rarity
+ * count (`rarity.ts`) asks it of everyone.
+ */
+export const ruleSource = (
+  rule: TitleRule,
+  events: readonly EventDefinition[] = EVENTS,
+): { table: string; where: string; params: unknown[] } => {
+  switch (rule.kind) {
+    case "eventClear":
+      return { table: "bym.event_clear", where: `event_key = ANY(?::text[])`, params: [`{${rule.events.join(",")}}`] };
+    case "waveBeaten": {
+      const patterns = runPatterns(rule.events);
+      return {
+        table: "bym.event_progress",
+        where: `event_id LIKE ANY(?::text[]) AND counter >= ?`,
+        params: [`{${patterns.join(",")}}`, rule.wave],
+      };
+    }
+    case "ladderTop": {
+      const tops = ladderTops(rule.prefix, events);
+      // No such event in the config: never earned.
+      if (tops.length === 0) return { table: "bym.event_progress", where: `false`, params: [] };
+      const clauses = tops.map(() => `(event_id = ? AND counter >= ?)`).join(" OR ");
+      return { table: "bym.event_progress", where: `(${clauses})`, params: tops.flatMap((top) => [top.id, top.need]) };
+    }
+    case "ladderClaimed":
+      return {
+        table: "bym.event_progress",
+        where: `event_id LIKE ? AND claimed_tiers @> ?::jsonb`,
+        params: [`${rule.prefix.replace(/[%_\\]/g, "")}%`, JSON.stringify([rule.tier])],
+      };
+    case "descentPassed":
+      return { table: "bym.inferno_progress", where: `descent_passed_at IS NOT NULL`, params: [] };
+    case "pitFloor":
+      return {
+        table: "bym.inferno_progress",
+        where: `jsonb_typeof(pit_destroyed) = 'array' AND COALESCE((pit_destroyed->>(?::int))::numeric, 0) >= 1`,
+        params: [rule.floor - 1],
+      };
+    case "frostmawThrone":
+      return { table: "bym.frostmaw_wasteland", where: `throne_cleared_at IS NOT NULL`, params: [] };
+    case "achievement":
+      // The main yard's achievements record (`save.achievements.c`, keyed by Flash's number).
+      return {
+        table: `(SELECT u.userid, s.achievements FROM bym."user" u JOIN bym.save s ON s.basesaveid = u.save_basesaveid) AS main`,
+        where: `(main.achievements->'c'->(?::text)) IS NOT NULL`,
+        params: [String(rule.id)],
+      };
+  }
+};
+
+/** One SQL test for a rule, its parameters after the player's id; null for rules worked out elsewhere. */
+export const ruleSql = (rule: TitleRule, events: readonly EventDefinition[] = EVENTS): { sql: string; params: unknown[] } | null => {
+  // Achievements go through the Achievements window's own count (a record never worked out is backfilled on the fly).
+  if (rule.kind === "achievement") return null;
+  const source = ruleSource(rule, events);
+  return { sql: `EXISTS (SELECT 1 FROM ${source.table} WHERE userid = ? AND ${source.where})`, params: source.params };
+};
+
+/** Title ids whose achievement the player has earned, as the Achievements window counts them. */
+const achievementTitles = async (em: EntityManager, userid: number, titles: readonly TitleDef[], now: Date): Promise<string[]> => {
+  const wanted = titles.filter((title) => title.rule.kind === "achievement");
+  if (wanted.length === 0) return [];
+  try {
+    const answer = await playerAchievementsAnswer(em, { userid }, Math.floor(now.getTime() / 1000));
+    const list = (answer.body as { achievements?: { id: number; status: string }[] }).achievements ?? [];
+    const earned = new Set(list.filter((entry) => entry.status === "earned").map((entry) => entry.id));
+    return wanted.filter((title) => title.rule.kind === "achievement" && earned.has(title.rule.id)).map((title) => title.id);
+  } catch (error) {
+    logger.warn(`Titles: achievements of ${userid} could not be read: ${String(error)}`);
+    return [];
+  }
+};
+
+/**
+ * The titles the game's data says `userid` has earned now (stored ones not
+ * counted). Only the titles in play: one tied to `INFERNO_NEXT` content is
+ * not earned while that switch is off ({@link titlesInPlay}).
+ */
+export const workOutTitles = async (
+  em: EntityManager,
+  userid: number,
+  now: Date = new Date(),
+  titles: readonly TitleDef[] = titlesInPlay(infernoConfig.next),
+): Promise<string[]> => {
+  const tests: string[] = [];
+  const params: unknown[] = [];
+  const ids: string[] = [];
+  for (const title of titles) {
+    const test = ruleSql(title.rule);
+    if (!test) continue;
+    tests.push(`(${test.sql}) AS "t${ids.length}"`);
+    params.push(userid, ...test.params);
+    ids.push(title.id);
+  }
+  const found: string[] = [];
+  if (tests.length > 0) {
+    const [row] = await em.execute<Record<string, boolean>[]>(`SELECT ${tests.join(", ")}`, params);
+    ids.forEach((id, index) => {
+      if (row?.[`t${index}`] === true) found.push(id);
+    });
+  }
+  found.push(...(await achievementTitles(em, userid, titles, now)));
+  return found;
+};
+
+/** The stored titles: id → unix seconds first seen. */
+const storedTitles = async (em: EntityManager, userid: number): Promise<Map<string, number>> => {
+  const rows = await em.execute<{ title_id: string; earned_at: Date | string }[]>(
+    `SELECT title_id, earned_at FROM bym.player_title WHERE userid = ?`,
+    [userid],
+  );
+  return new Map(rows.map((row) => [row.title_id, Math.floor(new Date(row.earned_at).getTime() / 1000)]));
+};
+
+/**
+ * Every title `userid` has earned (id → unix seconds first seen), storing the
+ * ones the data shows that were not stored yet. Titles no longer in the
+ * catalogue are left out.
+ */
+export const earnedTitles = async (em: EntityManager, userid: number, now: Date = new Date()): Promise<Map<string, number>> => {
+  const [stored, found] = await Promise.all([storedTitles(em, userid), workOutTitles(em, userid, now)]);
+  const fresh = found.filter((id) => !stored.has(id));
+  if (fresh.length > 0) {
+    await em.execute(
+      `INSERT INTO bym.player_title (userid, title_id, earned_at)
+       SELECT ?, id, ? FROM unnest(?::text[]) AS id ON CONFLICT DO NOTHING`,
+      [userid, now, `{${fresh.join(",")}}`],
+    );
+    const at = Math.floor(now.getTime() / 1000);
+    for (const id of fresh) stored.set(id, at);
+  }
+  for (const id of [...stored.keys()]) if (!titleById(id)) stored.delete(id);
+  return stored;
+};
+
+/** The player's shown title id as stored (not checked against the catalogue). */
+const shownTitleId = async (em: EntityManager, userid: number): Promise<string | null> => {
+  const [row] = await em.execute<{ title: string | null }[]>(`SELECT title FROM bym.player_profile WHERE userid = ?`, [userid]);
+  return row?.title ?? null;
+};
+
+/**
+ * The player's own title list: every title in play in the catalogue's order,
+ * earned or not, and the shown one. A title out of play (`INFERNO_NEXT` off)
+ * is listed only for a player who already holds it.
+ */
+export const readTitleList = async (em: EntityManager, userid: number, now: Date = new Date()): Promise<TitleList> => {
+  const [earned, shown] = await Promise.all([earnedTitles(em, userid, now), shownTitleId(em, userid)]);
+  const inPlay = new Set(titlesInPlay(infernoConfig.next).map((title) => title.id));
+  return {
+    titles: TITLES.filter((title) => inPlay.has(title.id) || earned.has(title.id)).map((title) => {
+      const at = earned.get(title.id);
+      return {
+        id: title.id,
+        name: title.name,
+        how: title.how,
+        group: title.group,
+        rarity: titleRarity(title.id),
+        earned: at !== undefined,
+        ...(at !== undefined && { earnedAt: at }),
+      };
+    }),
+    shown: shown && earned.has(shown) ? shown : null,
+  };
+};
+
+export type ShowTitleResult = { outcome: "shown"; shown: string | null } | { outcome: "unknown" | "notEarned" };
+
+/** Shows `titleId` under the player's name, or none for null. Only an earned title can be shown. */
+export const showTitle = async (
+  em: EntityManager,
+  userid: number,
+  titleId: string | null,
+  now: Date = new Date(),
+): Promise<ShowTitleResult> => {
+  if (titleId !== null) {
+    if (!titleById(titleId)) return { outcome: "unknown" };
+    const earned = await earnedTitles(em, userid, now);
+    if (!earned.has(titleId)) return { outcome: "notEarned" };
+  }
+  await em.execute(
+    `INSERT INTO bym.player_profile (userid, bio, photo_version, photo_hidden, upload_blocked, updated_at, title)
+     VALUES (?, '', 0, false, false, now(), ?)
+     ON CONFLICT (userid) DO UPDATE SET title = EXCLUDED.title, updated_at = now()`,
+    [userid, titleId],
+  );
+  return { outcome: "shown", shown: titleId };
+};
+
+/** A stored shown title as a profile carries it; null for none or one no longer in the catalogue. */
+export const shownTitleOf = (stored: string | null | undefined): ShownTitle | null => {
+  const title = stored ? titleById(stored) : undefined;
+  return title ? { id: title.id, name: title.name, rarity: titleRarity(title.id) } : null;
+};
+
+/**
+ * Stores the Frostmaw title of a player whose Wasteland row is about to start
+ * the run that began at `runStart` (unix s), which clears
+ * `throne_cleared_at`. Call it inside the reset's transaction, just before
+ * it (`wastelandStore.ts` `lockWasteland`); a row already in that run is left alone.
+ */
+export const keepFrostmawTitle = async (em: EntityManager, userid: number, runStart: number): Promise<void> => {
+  const title = TITLES.find((one) => one.rule.kind === "frostmawThrone");
+  if (!title) return;
+  await em.execute(
+    `INSERT INTO bym.player_title (userid, title_id, earned_at)
+     SELECT userid, ?, throne_cleared_at FROM bym.frostmaw_wasteland
+      WHERE userid = ? AND throne_cleared_at IS NOT NULL AND run_start IS DISTINCT FROM to_timestamp(?)
+     ON CONFLICT DO NOTHING`,
+    [title.id, userid, runStart],
+  );
+};

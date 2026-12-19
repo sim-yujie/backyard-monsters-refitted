@@ -133,3 +133,20 @@
     grid-template-columns: minmax(0, 1fr) auto;
   }
 }
+
+/* The map timeline (beta 12): the filter, and map lines set apart from real actions. */
+.pw-feed-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 4px 0 8px;
+}
+
+.pw-filter {
+  flex: 0 0 auto;
+}
+
+.pw-map-chip {
+  margin-right: 2px;
+}

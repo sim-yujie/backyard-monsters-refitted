@@ -4,8 +4,10 @@ import { logger } from "../../../utils/logger.js";
 import { ReplayPool } from "./replayPool.js";
 import { ReplayGate, type GateKind, type GateLog } from "./replayGate.js";
 import { ReplayTimeoutError, ReplayWorkerLoadError } from "./replayErrors.js";
+import { REPLAY_RESULT_KEEP_MS, replayKeyOf, saveReplays, type ReplayClaim } from "./sharedReplay.js";
 
 export { ReplayTimeoutError, ReplayWorkerLoadError } from "./replayErrors.js";
+export { REPLAY_RESULT_KEEP_MS, REPLAY_RESULT_MAX_KEPT, type ReplayClaim } from "./sharedReplay.js";
 
 /**
  * Runs battle replays off the request thread (issue #23, C5;
@@ -27,10 +29,20 @@ export { ReplayTimeoutError, ReplayWorkerLoadError } from "./replayErrors.js";
  *   gives up on landing the attack and leaves it to the finaliser
  *   (`attackResultPendingErr`); the finaliser, which has no one waiting on it,
  *   leaves the checkpoint for its next pass.
+ * - **A save's battle fights on** ({@link replayForSave}, desk card
+ *   replay-pileup1, 17 Dec 2026). The save stops waiting at its deadline as
+ *   above, but its battle is not stopped: it runs on to
+ *   {@link REPLAY_HARD_LIMIT_MS}, and only past that is its worker replaced.
+ *   A resend of the same save (the same replay input, `sharedReplay.ts`)
+ *   joins the battle still fighting, or takes its answer, kept
+ *   {@link REPLAY_RESULT_KEEP_MS}, instead of fighting it again.
  * - **Single flight.** Both callers run their replay holding the attack's final
  *   lock (`attack-final:<basesaveid>`, `attackCheckpointStore.ts`), so there is
- *   never more than one replay per base in flight; this module adds no lock of
- *   its own.
+ *   never more than one landing per base in flight. A save's battle that fights
+ *   on after its save gave up holds no lock: it writes nothing, and the next
+ *   copy of the save, under the lock again, joins it rather than starting a
+ *   second one. The live server is one process, so one map of battles is all
+ *   copies' (a second process would fight its own copy, as before).
  * - **The door for attacks a player starts at will** (`replayGate.ts`):
  *   Repeat attack (issue #221), a raid start, a Trojan Horse and a baiter test
  *   first wait their turn in line ({@link reserveReplaySlot}); past the
@@ -48,6 +60,15 @@ export const SAVE_REPLAY_DEADLINE_MS = 5_000;
  * short of the final lock's 30 s so the lock is still held when it lands.
  */
 export const FINALISE_REPLAY_DEADLINE_MS = 20_000;
+
+/**
+ * The longest a save's battle fights once its save stopped waiting: the
+ * finaliser's deadline, the longest the server already lets any attack's
+ * battle run (a save sent as the attacker left waits this long too). It holds
+ * no lock meanwhile, so the 30 s final lock does not bound it; a battle still
+ * fighting at 20 s is stuck, and its worker is replaced as before.
+ */
+export const REPLAY_HARD_LIMIT_MS = FINALISE_REPLAY_DEADLINE_MS;
 
 /** A replay to run: an attack's battle (a save's or an abandoned one), or a wild monster raid's fight (#226). */
 export type ReplayJob =
@@ -218,6 +239,7 @@ export const replayLoad = () => ({
   waiting: gate.waiting,
   admitted: gate.admitted,
   totals: gate.totals,
+  saves: { fighting: saveReplays.fighting, held: saveReplays.kept, ...saveReplays.counts },
 });
 
 export interface SlotOptions {
@@ -286,6 +308,39 @@ export const replayAbandonedInWorker = async (
   if (reply.kind !== "abandoned") throw new Error("Battle replay answered the wrong job");
   await noteRefused(input, reply.result);
   return reply.result;
+};
+
+/** What {@link replayForSave} answers: the battle, and whether this save started it or joined one. */
+export interface SaveReplay {
+  readonly outcome: AbandonedOutcome;
+  readonly claim: ReplayClaim;
+}
+
+/**
+ * An attack save's replay (`saveBattle.ts`), shared by every copy of the same
+ * save (`sharedReplay.ts`): this save waits `waitMs`, while the battle itself
+ * fights on to {@link REPLAY_HARD_LIMIT_MS} for a resend to join. Each caller
+ * gets its own copy of the outcome, so the one kept stays as the battle left it.
+ *
+ * @param waitMs - How long this save waits, from now, queue time included.
+ * @param fight - Fights the battle with the deadline it is given: the save
+ *   passes {@link replayAbandonedInWorker} (which notes refused drops, once
+ *   per battle), so the tests' stand-ins for it stand in here too.
+ * @throws {ReplayTimeoutError} This save's wait ran out (the battle goes on),
+ *   or the battle ran past the hard limit and its worker was replaced.
+ * @throws {ReplayWorkerLoadError} The worker never loaded.
+ */
+export const replayForSave = async (
+  input: AbandonedInput,
+  waitMs: number,
+  fight: (deadlineMs: number) => Promise<AbandonedOutcome>
+): Promise<SaveReplay> => {
+  const { value, claim } = await saveReplays.run(
+    replayKeyOf({ kind: "abandoned", input } satisfies ReplayJob),
+    () => fight(Math.max(waitMs, REPLAY_HARD_LIMIT_MS)),
+    waitMs
+  );
+  return { outcome: structuredClone(value), claim };
 };
 
 /**

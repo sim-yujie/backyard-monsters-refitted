@@ -143,7 +143,7 @@ export class GoalsDoor {
     this.badge.className = "yard-dock__badge goals-badge";
     this.badge.hidden = true;
     disc.append(this.badge);
-    mounts.dock.placeBesideMonsters(element);
+    mounts.dock.placeInRow(element);
     this.unsubscribe = mounts.store.subscribe(() => this.onStore());
     this.refreshBadge();
   }

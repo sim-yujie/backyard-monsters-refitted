@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 import { CLOUDFLARE_RANGES } from "./ProxyConfig.js";
+import { PAGE_PICTURE_FOLDERS } from "../utils/pagePictures.js";
 import {
   HEALTH_PATH,
   KEEP_ALIVE_MS,
@@ -52,9 +53,11 @@ describe("deploy/Caddyfile", () => {
     expect(caddyfile).not.toContain("{remote_host}");
   });
 
-  test("the art name serves only the three art folders", () => {
+  test("the art name serves only the art folders: the game's three and the page's pictures", () => {
     const cdn = siteBlock("{$CDN_DOMAIN}");
-    expect(cdn).toContain("@art path /assets/* /gamestage/* /templates/*");
+    const folders = ["assets", "gamestage", "templates", ...PAGE_PICTURE_FOLDERS];
+    expect(cdn).toContain(`@art path ${folders.map((folder) => `/${folder}/*`).join(" ")}\n`);
+    expect(cdn).not.toContain("/fonts/");
     expect(cdn).toContain("handle @art {");
     expect(cdn).toContain("respond 404");
     expect(cdn).not.toContain("web:3010");

@@ -48,6 +48,9 @@ import {
   photoReportLimiter,
   profilePhotoLimiter,
   outpostLabelLimiter,
+  blueprintCreateLimiter,
+  blueprintWriteLimiter,
+  blueprintReadLimiter,
   mailStatusLimiter,
   modReportsLimiter,
   mailFindPlayerLimiter,
@@ -92,6 +95,7 @@ import { infernoTransferAction } from "./controllers/inferno/transfer.js";
 import { infernoMap } from "./controllers/inferno/infernoMap.js";
 import { infernoNeighbours } from "./controllers/inferno/infernoNeighbours.js";
 import { infernoView } from "./controllers/inferno/infernoView.js";
+import { infernoPit } from "./controllers/inferno/pitState.js";
 import { wastelandDevAttack, wastelandHelp, wastelandHelpedSeen, wastelandState, wastelandThanksSeen } from "./controllers/wasteland/wasteland.js";
 import { wastelandAnswer, wastelandAttackStart, wastelandYardView } from "./controllers/wasteland/wastelandAttack.js";
 import { krampusNoticeSeen } from "./controllers/wasteland/krampusNotice.js";
@@ -158,8 +162,11 @@ import { adminOnly, moderationEffects, mountAdminRoutes } from "./controllers/ad
 import { mountModReportsRoutes } from "./controllers/moderator/routes.js";
 import { removeChatLine, removeRecentChatLines } from "./services/chat/removeChatLines.js";
 import { mountAnnouncementRoutes } from "./controllers/announcements/routes.js";
+import { mountServerFundRoutes } from "./controllers/serverFund/routes.js";
 import { mountProfileRoutes } from "./controllers/profile/routes.js";
 import { mountOutpostLabelRoutes } from "./controllers/outposts/labelRoutes.js";
+import { mountBlueprintRoutes } from "./controllers/yardplanner/blueprintRoutes.js";
+import { infernoConfig } from "./config/InfernoConfig.js";
 import { sharedWordFilter } from "./services/chat/badWords.js";
 import { postgres, redis } from "./server.js";
 import { clientErrors, guestClientErrors } from "./controllers/errors/clientErrors.js";
@@ -266,6 +273,7 @@ router.post("/api/:apiVersion/bm/wasteland/krampus/seen", apiVersion, verifyUser
 router.post("/api/:apiVersion/bm/inferno/attack/start", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, infernoAttackStart);
 router.get("/api/:apiVersion/bm/inferno/map", apiVersion, verifyUserAuth, verifyAccountStatus, infernoMap);
 router.get("/api/:apiVersion/bm/inferno/neighbours", apiVersion, verifyUserAuth, verifyAccountStatus, infernoNeighbours);
+router.get("/api/:apiVersion/bm/inferno/pit", apiVersion, verifyUserAuth, verifyAccountStatus, infernoPit);
 router.post("/api/:apiVersion/bm/inferno/view", apiVersion, verifyUserAuth, verifyAccountStatus, infernoView);
 router.post("/api/:apiVersion/bm/inferno/load", apiVersion, verifyUserAuth, verifyAccountStatus, infernoLoad);
 router.post("/api/:apiVersion/bm/inferno/transfer", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, yardRoute(infernoTransferAction));
@@ -555,6 +563,16 @@ mountAnnouncementRoutes(router, {
 });
 
 /**  ────────────────────────────────────────────────
+* 📦 Server fund (beta 12): this month's donations and server cost, typed by the owner on the
+* dashboard, shown on the Notice Board's News tab (`controllers/serverFund/routes.ts`).
+* ──────────────────────────────────────────────── */
+mountServerFundRoutes(router, {
+  em: () => postgres.em.fork(),
+  signedIn: [verifyUserAuth, verifyAccountStatus, announcementsLimiter],
+  adminOnly,
+});
+
+/**  ────────────────────────────────────────────────
 * 📦 Player profiles (beta 7): bio, photo, photo reports
 * ──────────────────────────────────────────────── */
 mountProfileRoutes(router, {
@@ -579,6 +597,16 @@ mountOutpostLabelRoutes(router, {
   signedIn: [verifyUserAuth, verifyAccountStatus],
   limiter: outpostLabelLimiter,
   filter: sharedWordFilter,
+});
+
+// Shared Yard Planner blueprints (beta 12, owner 18 Dec 2026): codes made,
+// read, pasted into the player's list of the last 5, and taken off it.
+mountBlueprintRoutes(router, {
+  em: () => postgres.em.fork(),
+  signedIn: [verifyUserAuth, verifyAccountStatus],
+  limiters: { create: blueprintCreateLimiter, write: blueprintWriteLimiter, read: blueprintReadLimiter },
+  filter: sharedWordFilter,
+  infernoOn: () => infernoConfig.enabled,
 });
 
 export default router;

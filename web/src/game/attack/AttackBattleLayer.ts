@@ -49,6 +49,7 @@ import { damageStep } from "@/game/yard/YardBuildings";
 import { depthKey, type Point } from "@/game/yard/YardGrid";
 import type { Yard, YardBuilding } from "@/game/yard/yardModel";
 import { combatKind, type AttackSession } from "./AttackSession";
+import { departuresOf, type AttackerDeath, type AttackerDepartures } from "./attackerDepartures";
 import { loadSheet, raidSheetQueue, SheetDropped, type SheetLoader, type SheetQueue } from "./sheetQueue";
 import {
   AttackSounds,
@@ -79,11 +80,14 @@ import {
   facingMouthPoint,
   mouthPoint,
   projectileStyle,
+  GOBBARD_FLIGHT_TICKS,
+  gobbardArc,
   type FlyerShotCue,
   type FlyerShotKind,
   type NumberMods,
   type Side,
 } from "./creepFx";
+import { GOBBARD_BLOB_SHEET, GOBBARD_MOUTH, GOBBARD_SPRITE_ID as GOBBARD_ID } from "./gobbardSprites";
 import { DRULL_ID, FOMOR_ID, UNTARGETABLE_TYPES } from "@/game/combat/rules/champions";
 import { buildingClass, type BuildingClass } from "@/game/combat/rules/yard";
 import { DAVE_ID } from "@/game/combat/rules/specialMoves";
@@ -285,6 +289,12 @@ export const SPLAT_TICKS = 32;
  * the picture follows the catch-up as it goes.
  */
 export const RAID_QUIET_MAX_MS = 3_000;
+
+/**
+ * The fastest the sound player's gaps follow the battle: 4x (replays, watched
+ * raids) sounds as if at 2x, as there is no voice limiter (owner, 15 Dec 2026).
+ */
+export const MAX_SOUND_PACE = 2;
 
 /** The walking hop of a single-pose creep, in px, and its period in ticks. */
 const HOP_HEIGHT = 2;
@@ -1355,6 +1365,7 @@ export class AttackBattleLayer {
         viewer: options.viewer ?? "attacker",
         landed: (id, amount) => this.onFireballLanded(id, amount),
         rocketCell: (column) => this.textures.frame(ROCKET_SHEET, column, 0),
+        blobCell: (frame) => this.textures.frame(GOBBARD_BLOB_SHEET, frame, 0),
       },
       this.reducedMotion,
       this.juice !== "off",
@@ -1573,8 +1584,10 @@ export class AttackBattleLayer {
     if (!options.playSound) preloadEffects(attackSoundsFor(inferno, siegeAlong));
     this.sounds = new AttackSounds({
       // Nothing sounds once the battle is put to rest: a skip to the end is silent.
+      // At the battle's speed: 2x sounds like the 1x battle played faster.
+      // Capped at 2x (`MAX_SOUND_PACE`): no voice limiter, so 4x would pile up.
       play: (effect, volume) => {
-        if (!this.settled) play(effect, volume);
+        if (!this.settled) play(effect, volume, Math.min(this.session.speed, MAX_SOUND_PACE));
       },
       inferno,
       building: (id) => buildingOf.get(id),
@@ -1644,7 +1657,7 @@ export class AttackBattleLayer {
         this.onEvent(event);
       }
       this.lastEventTick = tick;
-      this.settleGone(seen, tick);
+      this.settleGone(seen, tick, departuresOf(battle));
 
       this.towerFx.update(tick, (id) => this.views.get(id)?.snapshot ?? undefined, live);
       // On the shown clock: a killing shot that ended the attack still lands (the battle's clock stops).
@@ -2166,6 +2179,7 @@ export class AttackBattleLayer {
       const sheet = spriteFor(id, this.session.levels[id] ?? 1, creepSkin(this.session.skins, id, false));
       if (sheet) this.textures.preload(sheet, true);
       if (id === DAVE_ID) this.textures.preload(ROCKET_SHEET);
+      if (id === GOBBARD_ID) this.textures.preload(GOBBARD_BLOB_SHEET);
     }
   }
 
@@ -2178,6 +2192,7 @@ export class AttackBattleLayer {
     }
     // A ranked D.A.V.E. fires rockets; a bunker's D.A.V.E. is caught below.
     if (DAVE_ID in roster.monsters) this.textures.preload(ROCKET_SHEET);
+    if (GOBBARD_ID in roster.monsters) this.textures.preload(GOBBARD_BLOB_SHEET);
     for (const champion of roster.champions) {
       const sheet = spriteFor(`G${champion.t}`, champion.l);
       if (sheet) this.textures.preload(sheet);
@@ -2289,9 +2304,11 @@ export class AttackBattleLayer {
    * The views of creeps the engine no longer has: kept standing where they
    * were last seen while a bullet is still on its way to them (#77). An
    * attacker that left alive (nothing left to attack, or its champion
-   * called back) walks off; the rest are let go.
+   * called back) walks off; the rest are let go. One that died between two
+   * frames, its death gone from the events, is told apart by the battle's
+   * kept departures (bug #110, `attackerDepartures.ts`).
    */
-  private settleGone(seen: ReadonlySet<number>, tick: number): void {
+  private settleGone(seen: ReadonlySet<number>, tick: number, departures: AttackerDepartures | null): void {
     if (seen.size === this.views.size) return;
     for (const [id, view] of this.views) {
       if (seen.has(id)) continue;
@@ -2302,6 +2319,14 @@ export class AttackBattleLayer {
       this.views.delete(id);
       const creep = view.snapshot;
       if (creep && !creep.friendly && creep.hp > 0 && !this.died.has(id)) {
+        // Bug #110: one that died while no frame was drawn (its death already
+        // out of the events' memory) is shown dying, not walked off.
+        const death = departures?.deathOf(id);
+        if (death) {
+          this.showUnseenDeath(death, tick);
+          this.letGo(view, tick);
+          continue;
+        }
         this.startWalkOff(view, creep, this.shownTick(tick));
         continue;
       }
@@ -3173,6 +3198,35 @@ export class AttackBattleLayer {
             )
           : { x: ground.x, y: ground.y - BODY_HEIGHT - altitude };
       const champion = view?.sheet ? view.sheet.family !== view.sheet.key : false;
+      let style = projectileStyle(monsterId, view?.snapshot?.frost === true);
+      if (style === "gobbard") {
+        // Gobbard's mortar (beta 12): the blob leaves its open mouth, a little
+        // ahead of it and above its feet, and climbs a high arc.
+        const heading = view?.heading ?? Math.atan2(target.y - ground.y, target.x - ground.x);
+        const mouth = {
+          x: ground.x + Math.cos(heading) * GOBBARD_MOUTH.ahead,
+          y: ground.y + Math.sin(heading) * GOBBARD_MOUTH.ahead * 0.5 - GOBBARD_MOUTH.lift,
+        };
+        if (event.buildingId >= 0 && event.amount > 0) {
+          this.heldBuildingHp.set(
+            event.buildingId,
+            (this.heldBuildingHp.get(event.buildingId) ?? 0) + event.amount,
+          );
+        }
+        this.fx.projectile(
+          event.tick,
+          mouth,
+          target,
+          event.buildingId,
+          false,
+          event.amount,
+          GOBBARD_FLIGHT_TICKS,
+          style,
+          modsOf(event),
+          gobbardArc(mouth, target),
+        );
+        return;
+      }
       // The number over the building lands with the shot, and so does the
       // damage to the building's art, bar and smoke (#77).
       if (event.buildingId >= 0 && event.amount > 0) {
@@ -3181,7 +3235,6 @@ export class AttackBattleLayer {
           (this.heldBuildingHp.get(event.buildingId) ?? 0) + event.amount,
         );
       }
-      let style = projectileStyle(monsterId, view?.snapshot?.frost === true);
       // Fomor's painted bolt draws itself; CreepFx still lands the shot (number, flash, damage) on the same tick.
       if (style === "fomor" && this.fomorBolt?.ready) {
         // The painted bolt leaves his drawn mouth: reached along the way his sheet column faces, so the launch
@@ -3823,10 +3876,14 @@ export class AttackBattleLayer {
     if (this.session.ended && this.endedAt && tick - this.endedAt.tick <= 8) this.slowEnd = true;
   }
 
-  /** Holds the picture still for `ms` of wall clock; the battle runs on. */
+  /**
+   * Holds the picture still for `ms` of wall clock at 1x, the battle running
+   * on; at 2x for half that, so a faster battle is not held still for more
+   * of its time (2x is the 1x battle, only sooner).
+   */
   private hitStop(ms: number): void {
     if (this.juice !== "full" || this.reducedMotion) return;
-    this.holdUntil = Math.max(this.holdUntil, this.now() + ms);
+    this.holdUntil = Math.max(this.holdUntil, this.now() + ms / this.session.speed);
   }
 
   /* ── Shots and deaths ───────────────────────────────────────────────── */
@@ -3932,6 +3989,8 @@ export class AttackBattleLayer {
       // A Lab ability's painted effect (`?labfx=`) in place of the rings and
       // the flash, once its sheet is in.
       if (labDrawn) return;
+      // Gobbard's splash is drawn where its blob lands, when it lands (`creepFx.ts` "gobbard").
+      if (event.moveId === GOBBARD_ID) return;
       const at = groundWorld(event.ix, event.iy, this.origin);
       const look = splashLook(event.moveId, this.classic);
       if (look === "fiery") {
@@ -3972,6 +4031,16 @@ export class AttackBattleLayer {
     const at = groundWorld(event.ix, event.iy, this.origin);
     this.spawnSplat(event.tick, at, event.champion ? 22 : 12);
     this.sounds.onDeath(event);
+  }
+
+  /**
+   * A death no frame drew (bug #110): the battle ran past the events' memory
+   * between two frames. Its splat and cry where it fell, as a death read on
+   * time, on this frame's clock so the splat is not half faded already.
+   */
+  private showUnseenDeath(death: AttackerDeath, tick: number): void {
+    this.spawnSplat(tick, groundWorld(death.ix, death.iy, this.origin), death.champion ? 22 : 12);
+    this.sounds.onDeath(death);
   }
 
   /**

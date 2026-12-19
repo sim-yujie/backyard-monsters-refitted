@@ -6,6 +6,7 @@ import { createNeighbourData } from "../createNeighbourData.js";
 import { dayStart, noteDropped } from "../neighbourCache.js";
 import { AttackPermission } from "../../../enums/MapRoom.js";
 import { attackedRecently, vengeanceOwed } from "./mr1AttackRules.js";
+import { isSplitPair } from "./newcomerSplitStore.js";
 import type { NeighbourData } from "../../../types/NeighbourData.js";
 
 /** A list longer than this is cut back, keeping anyone who attacked its owner in the revenge window. */
@@ -21,6 +22,9 @@ const LIST_CAP = 25;
  * The 10th attack in a day on the same neighbour drops the pair from both
  * lists and notes the drop on both maproom rows, so a re-search leaves the
  * pair out until the day rolls over (issue #247).
+ *
+ * A pair split for good by the newcomer split (`newcomerSplit.ts`) is never
+ * added back: the attacker does not go on the defender's list.
  *
  * Map Room 1 vengeance (`mr1AttackRules.ts`): an attack made from more than
  * the level gap below (`permission` HIGHER_LEVEL) gives the defender one
@@ -59,6 +63,17 @@ export const registerAttacker = async (
   if (!attackerMaproom) attackerMaproom = await Maproom.setupMapRoomData(postgres.em, attacker);
 
   if (!attacker.save) throw new Error("Attacker save not found.");
+
+  // A pair split for good (`newcomerSplit.ts`) is never put back on either
+  // list, by this rule or any other: whatever still names them goes.
+  if (await isSplitPair(postgres.em, attacker.userid, defender.userid)) {
+    defenderMaproom.neighbors = defenderMaproom.neighbors.filter((entry) => entry.userid !== attacker.userid);
+    attackerMaproom.neighbors = attackerMaproom.neighbors.filter((entry) => entry.userid !== defender.userid);
+    postgres.em.persist(defenderMaproom);
+    postgres.em.persist(attackerMaproom);
+    await postgres.em.flush();
+    return;
+  }
 
   const { neighbors: defenderNeighbor } = defenderMaproom;
 

@@ -1,0 +1,619 @@
+/*
+ * The junkyard kit on the yard's drop-downs and bars and the map's small
+ * floats (window roll-out batch 12; owner, 18 Dec 2026: every window, pop-up
+ * and bar in beta 12; 17 Dec: look C "junkyard scrap", painted parts).
+ *
+ * Each of these wore the old bar plate (skin.css "Bars and chips", the slate
+ * middle). Now each has `kit` and a family class, and wears what the kitted
+ * map floats (maproom.css `.mr2-float.kit.win-maproom`) and Daydream's bar
+ * wear: the window's painted rim (frame-open) around the scrap patchwork,
+ * a background from the kit-bg family table (kit.css), and inside the kit's
+ * own parts: tin plates, dark wells, steel second buttons, the orange tin
+ * for what is chosen, words painted on with the windows' stroke.
+ *
+ *   win-yards (kit-bg--d): the yard list, the phone's Menu, the reset clock
+ *   win-help  (kit-bg--c): the Help all bar on a friend's yard (the help panel's family)
+ *   win-build (kit-bg--b): the bar while a new building is placed (Build's family)
+ *   win-maproom: the map's hover card, My range, Next idle, the tool buttons,
+ *     Map Room 1's minimap, key and My yard (the map floats' family)
+ *
+ * Only these elements change: the shared bar rule in skin.css (and so the
+ * HUD, the zoom and every other bar) is left as it was. Each rule names its
+ * element with `.kit`, which beats skin.css's `:root[data-skin] :is(...)`.
+ */
+
+/* ── The plate: the rim around the patchwork ─────────────────────────── */
+
+:root[data-skin] .kit:is(.yard-switcher__list, .reset-clock__list, .yard-menu, .help-all-bar, .build-placing, .mr1-mini, .mr1-legend) {
+  --skin-bar: var(--kit-frame);
+
+  /* The patchwork at a window's scale, so a thin bar shows its patches too. */
+  background: var(--kit-bg) center / max(900px, 100%) auto no-repeat padding-box;
+  box-shadow: inset 0 0 12px 2px rgb(0 0 0 / 55%);
+  color: var(--kit-ink);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 85%), 0 0 4px rgb(0 0 0 / 45%);
+}
+
+/* The map's own floats (maproom.css paints them): the same scale. */
+:root[data-skin] .kit.win-maproom:is(.mr2-hover, .mr2-range-legend, .mr2-idle-nav) {
+  background-size: max(900px, 100%) auto;
+}
+
+/* A tall sheet (a phone's yard list and Menu) takes the tall patchwork. */
+@media (max-width: 620px) {
+  :root[data-skin] .kit:is(.yard-switcher__list, .yard-menu) {
+    background-image: var(--kit-bg-tall);
+  }
+}
+
+/* A sheet along the screen's foot: no rounded ends to show (as the planner's bar). */
+@media (max-width: 620px), (max-height: 500px) {
+  :root[data-skin] .kit:is(.yard-switcher__list, .yard-menu) {
+    border-image-repeat: stretch;
+  }
+}
+
+/* A heading painted on the patchwork with the ember rule after it (as the map's filter). */
+.kit:is(.yard-switcher__list, .reset-clock__list) :is(.yard-switcher__heading, .reset-clock__heading) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.yard-switcher__list .yard-switcher__counts::before {
+  content: "";
+  flex: 1 1 auto;
+  height: 3px;
+  min-width: 12px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgb(255 170 70 / 75%), rgb(255 170 70 / 0%));
+  box-shadow: 0 1px 0 rgb(0 0 0 / 60%);
+}
+
+/* ── The yard list ───────────────────────────────────────────────────── */
+
+.kit.yard-switcher__list .yard-switcher__heading {
+  border-bottom: 0;
+  font-size: var(--text-md);
+}
+
+.kit.yard-switcher__list .yard-switcher__counts {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  color: #f3e6cf;
+  font-family: var(--font-body, inherit);
+  font-size: var(--text-xs);
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 80%);
+}
+
+/* Each yard a dark tin plate; the open one the orange tin, dark words. */
+.kit.yard-switcher__list .yard-switcher__rows {
+  gap: 4px;
+  padding: var(--space-1) 2px 2px;
+}
+
+:root[data-skin] .kit.yard-switcher__list .yard-switcher__row {
+  padding: 0 4px 0 2px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-sign) var(--kit-sign-slice) fill / 10px stretch;
+  background: none;
+  box-shadow: none;
+}
+
+:root[data-skin] .kit.yard-switcher__list .yard-switcher__row--pinned {
+  border-image-source: var(--kit-plate);
+  border-image-slice: var(--kit-plate-slice) fill;
+}
+
+:root[data-skin] .kit.yard-switcher__list .yard-switcher__row:has(> .yard-switcher__item[aria-current="true"]) {
+  border-image: var(--kit-seg-on) var(--kit-seg-slice) fill / 10px 16px stretch;
+  background: none;
+  box-shadow: none;
+}
+
+.kit.yard-switcher__list .yard-switcher__item {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.yard-switcher__list .yard-switcher__item[aria-current="true"] {
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+.kit.yard-switcher__list .yard-switcher__item[aria-current="true"] .yard-switcher__kind {
+  opacity: 1;
+}
+
+.kit.yard-switcher__list .yard-switcher__kind {
+  opacity: 0.9;
+  filter: drop-shadow(0 1px 0 #000);
+}
+
+.kit.yard-switcher__list .yard-switcher__cell {
+  color: #e3d4b8;
+  font-family: var(--font-body, inherit);
+  text-shadow: 0 1px 0 #000;
+}
+
+.kit.yard-switcher__list .yard-switcher__error {
+  color: #ffb4a0;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+/* The phone sheet's grip: a steel bar. */
+@media (max-width: 620px), (max-height: 500px) {
+  .kit.yard-switcher__list::before {
+    background: linear-gradient(#d9d9d9, #8a8a8a);
+    box-shadow: 0 1px 0 rgb(0 0 0 / 70%), inset 0 1px 0 rgb(255 255 255 / 50%);
+  }
+}
+
+/* ── The reset clock's list ──────────────────────────────────────────── */
+
+:root[data-skin] .kit.reset-clock__list {
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+/* Each reset a dark tin plate: the name and what it resets on the left,
+   the time on a dark well on the right. */
+:root[data-skin] .kit.reset-clock__list .reset-clock__row {
+  align-items: center;
+  padding: 6px 8px 6px 12px;
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 10px stretch;
+}
+
+.kit.reset-clock__list .reset-clock__title {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.reset-clock__list .reset-clock__detail {
+  color: #e3d4b8;
+  text-shadow: 0 1px 0 #000;
+}
+
+:root[data-skin] .kit.reset-clock__list .reset-clock__left {
+  padding: 3px 10px 2px;
+  border: 0 solid transparent;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  color: #ffd98a;
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+/* ── The phone's Menu sheet ──────────────────────────────────────────── */
+
+:root[data-skin] .kit.yard-menu {
+  border-bottom-width: 0;
+}
+
+.kit.yard-menu .yard-menu__title {
+  color: var(--kit-ink);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* Close: the kit's dark key. */
+:root[data-skin] .kit.yard-menu .yard-menu__close {
+  width: 44px;
+  height: 44px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+}
+
+/* ── The Help all bar on a friend's yard ─────────────────────────────── */
+
+:root[data-skin] .kit.help-all-bar {
+  padding: 2px 4px 2px 10px;
+}
+
+.kit.help-all-bar .help-all-bar__name {
+  color: #ffd98a;
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.help-all-bar .help-all-bar__name-rest {
+  color: var(--kit-ink);
+}
+
+/* The tools and the count: on a dark well, after the ember rule. */
+.kit.help-all-bar :is(.help-all-bar__help, .help-all-bar__result) {
+  border-left: 0;
+}
+
+.kit.help-all-bar .help-all-bar__help::before,
+.kit.help-all-bar .help-all-bar__result::before {
+  content: "";
+  align-self: stretch;
+  width: 3px;
+  margin-block: 6px;
+  border-radius: 2px;
+  background: linear-gradient(rgb(255 170 70 / 0%), rgb(255 170 70 / 80%), rgb(255 170 70 / 0%));
+}
+
+.kit.help-all-bar .help-all-bar__result {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: #b9f58c;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+.kit.help-all-bar .help-all-bar__result--error {
+  color: #ffb4a0;
+}
+
+.kit.help-all-bar .help-all-bar__count {
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* ── The bar while a new building is placed ──────────────────────────── */
+
+/* Blocked: the red plate's rim (the danger edge the bar had). */
+:root[data-skin] .kit.build-placing.build-placing--blocked {
+  box-shadow: inset 0 0 12px 2px rgb(0 0 0 / 55%), inset 0 0 0 2px rgb(255 90 70 / 75%);
+}
+
+/* The building on a dark well. */
+.kit.build-placing .build-placing__picture {
+  box-sizing: border-box;
+  width: 52px;
+  height: 52px;
+  padding: 6px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 10px stretch;
+  object-fit: contain;
+}
+
+.kit.build-placing .build-placing__name {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.build-placing .build-placing__time {
+  color: #e3d4b8;
+}
+
+.kit.build-placing .build-placing__hint {
+  color: #f3e6cf;
+}
+
+.kit.build-placing :is(.build-placing__message[data-tone="bad"], .build-placing--blocked .build-placing__hint) {
+  color: #ffb4a0;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+.kit.build-placing .build-placing__message[data-tone="good"] {
+  color: #b9f58c;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+/* Cancel and the line's quiet three (Line, undo, clear): the kit's steel
+   second button; the one thing to do stays the orange main button. */
+:root[data-skin] .kit.build-placing:not(.build-placing--line) .btn.build-placing__cancel,
+:root[data-skin] .kit.build-placing .btn:is(.build-placing__line-toggle, .build-placing__line-undo, .build-placing__line-clear) {
+  min-height: 44px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / var(--kit-btn2-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .kit.build-placing:not(.build-placing--line) .btn.build-placing__cancel {
+  padding-inline: 18px;
+}
+
+/* In line mode Cancel is the small × in the bar's corner: the kit's dark key. */
+:root[data-skin] .kit.build-placing--line .btn.build-placing__cancel {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / 10px stretch;
+  background: none;
+}
+
+.kit.build-placing--line .btn.build-placing__cancel::before {
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* A phone's sheet: the tip on a dark well, not a slate box. */
+@media (max-width: 620px) {
+  :root[data-skin] .kit.build-placing .build-placing__hint {
+    border: 0 solid transparent;
+    border-radius: 0;
+    border-image: var(--kit-slot) var(--kit-slot-slice) fill / 10px stretch;
+    background: none;
+  }
+}
+
+:root[data-skin] .kit.build-placing .btn:is(.build-placing__cancel, .build-placing__line-toggle, .build-placing__line-undo, .build-placing__line-clear):hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.12);
+}
+
+:root[data-skin] .kit.build-placing .btn:is(.build-placing__line-undo, .build-placing__line-clear):disabled {
+  border-image-source: var(--kit-key);
+  border-image-slice: var(--kit-key-slice) fill;
+  border-image-width: var(--kit-key-width);
+  filter: grayscale(1) brightness(0.8);
+  opacity: 1;
+}
+
+/* ── The map's floats (Map Room 2): the hover card, My range, Next idle ── */
+
+.kit.mr2-hover .mr2-hover__title,
+.kit.mr2-range-legend .mr2-range-legend__title {
+  color: var(--kit-ink);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.mr2-hover .mr2-hover__detail {
+  color: #e3d4b8;
+  text-shadow: 0 1px 0 #000;
+}
+
+.kit.mr2-hover .mr2-hover__detail--warn {
+  color: #ffd06a;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+/* The portrait in a dark well, its ring the tribe's colour as before. */
+:root[data-skin] .kit.mr2-hover .mr2-hover__picture {
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--ring) 30%, #1a1410), #0d0a08);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 14%);
+}
+
+/* The flingers' list under an ember rule, as the filter's sections (no plate:
+   it would narrow the rows, and the legend would grow over the map). */
+.kit.mr2-range-legend .mr2-range-legend__reaches {
+  border-top: 0;
+  background: linear-gradient(90deg, rgb(255 170 70 / 75%), rgb(255 170 70 / 0%)) top left / 100% 3px no-repeat;
+}
+
+.kit.mr2-range-legend .mr2-range-legend__cells {
+  color: #ffd98a;
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.mr2-range-legend :is(.mr2-range-legend__quiet, .mr2-range-legend__note) {
+  color: #e3d4b8;
+}
+
+/* My range's switch: a dark well for its track, the orange tin when on. */
+.kit.mr2-range-legend .mr2-switch {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.mr2-range-legend .mr2-switch__track {
+  border: 2px solid #140d07;
+  background: rgb(8 6 4 / 70%);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 14%);
+}
+
+.kit.mr2-range-legend .mr2-switch__track::after {
+  top: 1px;
+  left: 1px;
+  background: linear-gradient(#e8e8e8, #8d8d8d);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 70%);
+}
+
+.kit.mr2-range-legend .mr2-switch[aria-checked="true"] .mr2-switch__track {
+  background: linear-gradient(#ffb347, #e46f12 55%, #9c4206);
+}
+
+.kit.mr2-range-legend .mr2-switch[aria-checked="true"] .mr2-switch__track::after {
+  background: linear-gradient(#fff4dc, #d9c39a);
+}
+
+/* Next idle: the helper's run on the orange-rimmed well (as the filter's Next
+   idle), Stop the steel second button. The bar keeps its height. */
+:root[data-skin] .kit.mr2-idle-nav {
+  gap: 4px;
+  padding: 2px;
+  overflow: visible;
+}
+
+:root[data-skin] .kit.mr2-idle-nav .mr2-idle-nav__next {
+  border: 0 solid transparent;
+  border-image: var(--kit-slot-on) var(--kit-slot-slice) fill / 12px stretch;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .kit.mr2-idle-nav .mr2-idle-nav__close {
+  border: 0 solid transparent;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / 12px stretch;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .kit.mr2-idle-nav :is(.mr2-idle-nav__next, .mr2-idle-nav__close):hover {
+  background: none;
+  filter: brightness(1.12);
+}
+
+.kit.mr2-idle-nav .mr2-next-count {
+  background: rgb(0 0 0 / 55%);
+  color: #ffd98a;
+}
+
+.kit.mr2-idle-nav .mr2-next-chevron {
+  color: #ffb347;
+}
+
+/* ── The map's tool buttons (Mail, Filter, Key, Find, the tilt) ──────── */
+
+/* A dark rusted plate with its rivets; the chosen or open one the orange tin. */
+:root[data-skin] .mr2-tool.kit {
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-sign) var(--kit-sign-slice) fill / var(--kit-sign-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .mr2-tool.kit:is([aria-pressed="true"], [aria-expanded="true"], .mr2-filter__toggle--active) {
+  border-image-source: var(--kit-seg-on);
+  border-image-slice: var(--kit-seg-slice) fill;
+  border-image-width: var(--kit-seg-width);
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 45%));
+}
+
+/* ── Map Room 1's map tools (inside the kitted Map Room 1 window) ────── */
+
+.kit.mr1-mini .mr1-mini__map {
+  border: 3px solid #140d07;
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 14%);
+}
+
+:root[data-skin] .mr1 .kit:is(.mr1-mini, .mr1-legend) {
+  color: var(--kit-ink);
+}
+
+.kit.mr1-mini .mr1-mini__caption,
+.kit.mr1-legend {
+  color: #f3e6cf;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 80%);
+}
+
+/* My yard: the kit's steel second button. */
+:root[data-skin] .btn.mr1-map__home.kit {
+  border-width: 0;
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / var(--kit-btn2-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .btn.mr1-map__home.kit:hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.12);
+}
+
+/* ── The Inferno's map cards (inside the kitted Inferno windows) ─────── */
+
+/* A tribe's card: a tin plate pinned on the map, as the Descent's yard card. */
+:root[data-skin] .kit.inferno-map .inferno-card {
+  padding: 14px 16px;
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+}
+
+.kit.inferno-map .inferno-card__name,
+.kit.descent-map .descent-card__depth {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit.inferno-map .inferno-card__back {
+  color: #e3d4b8;
+  text-shadow: 0 1px 0 #000;
+}
+
+/* The Descent's depth: the kit's dark well with an ember fill (kit-meter.css). */
+.kit.descent-map .descent-card__bar {
+  height: 14px;
+  border: 2px solid #140d07;
+  background: rgb(8 6 4 / 70%);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 14%);
+}
+
+.kit.descent-map .descent-card__fill {
+  border-radius: inherit;
+  background: linear-gradient(#ff9a5a, #e0441c 55%, #8e1e08);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 30%);
+}
+
+.kit.descent-map .descent-card__warning {
+  color: #ffb4a0;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+/* ── The main button on a bar over the yard ──────────────────────────── */
+
+/* Help all, Place here and Build N: the windows' painted orange button (as
+   Daydream's Back to game), not the flat orange of a plain bar. */
+:root[data-skin] .kit:is(.help-all-bar, .build-placing) .btn.btn--primary:not(.build-placing__line-confirm) {
+  --btn-ascent: var(--font-display-ascent);
+  --btn-descent: var(--font-display-descent);
+
+  min-height: 44px;
+  padding: 0 2px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0 var(--skin-button-cap);
+  border-radius: 0;
+  border-image-source: var(--skin-button);
+  border-image-slice: 0 var(--skin-button-slice) fill;
+  border-image-width: 0 var(--skin-button-cap);
+  border-image-repeat: stretch;
+  background: none;
+  box-shadow: none;
+  color: #fff;
+  font-family: var(--font-display);
+  text-shadow:
+    0 2px 0 var(--skin-button-stroke), 2px 0 0 var(--skin-button-stroke), -2px 0 0 var(--skin-button-stroke), 0 -2px 0 var(--skin-button-stroke);
+}
+
+:root[data-skin] .kit:is(.help-all-bar, .build-placing) .btn.btn--primary:not(.build-placing__line-confirm):hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.1);
+}
+
+:root[data-skin] .kit:is(.help-all-bar, .build-placing) .btn.btn--primary:not(.build-placing__line-confirm):disabled {
+  filter: grayscale(1) brightness(0.8);
+  opacity: 1;
+}

@@ -106,6 +106,8 @@ const plan = (): AutoAttackPlanResponse => ({
   underAttack: false,
   damage: 45,
   fee: 1_500_000,
+  // Repeat attack's cap (beta 12): the meter above the plate, low.
+  repeats: { left: 3, cap: 100, nextBackAt: NOW() + 47 * 60 },
 });
 
 const quote = (): TakeoverQuoteResponse => ({

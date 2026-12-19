@@ -1,7 +1,12 @@
 import { tutTarget, TutTarget } from "@/game/guide/targets";
 import { el } from "@/ui/dom";
+import { formatAmount } from "@/ui/format";
+import { gameIcon } from "@/ui/gameIcon";
+import { infoKey } from "@/ui/infoKey";
 import { Popup } from "@/ui/Popup";
+import { resourceIcon } from "@/ui/resourceIcon";
 import "./damageWindow.css";
+import { artUrl } from "@/artUrl";
 
 /**
  * Flash's "Call the repairman!" window, back in place of the one-line
@@ -21,6 +26,12 @@ import "./damageWindow.css";
  * player; the yard's own teardown closes it too.
  *
  * When it opens is `game/yard/plugins/damageWindow.ts`.
+ *
+ * Window roll-out batch 8 (owner, 18 Dec 2026: the junkyard kit; "replace
+ * text with graphic where possible"): the count is a big number beside the
+ * damage icon, Flash's second sentence waits behind a "?" key, and the
+ * answers' hints are icons ("Free · up to 1 hr" a clock, "uses Shiny" the
+ * Shiny coin).
  */
 
 /** The window's class: what the layout check and the pictures look for. */
@@ -49,7 +60,7 @@ export const devShowDamageWindow = (search: string = window.location.search): bo
  * Desk 9 Dec 2026: "use the Flash monster in Modern too"). Its 159 x 129
  * source is shown at that size or smaller, never enlarged.
  */
-export const DAMAGE_PICTURE = `${import.meta.env.BASE_URL}popups/duct-tape.png`;
+export const DAMAGE_PICTURE = artUrl(`${import.meta.env.BASE_URL}popups/duct-tape.png`);
 
 export interface DamageWindowOptions {
   /** Where it mounts: the modal layer. */
@@ -74,34 +85,60 @@ export interface DamageWindow {
 export const START_HINT = "Free · up to 1 hr";
 export const NOW_HINT = "Shop · uses Shiny";
 
-const answer = (label: string, hint: string, variant: string): HTMLButtonElement => {
+/** The hints as drawn: an icon for what a word said ("up to 1 hr" a clock, "uses Shiny" the coin). */
+const START_HINT_SHOWN = "Free · 1 hr";
+const NOW_HINT_SHOWN = "Shop";
+
+const answer = (label: string, hint: HTMLElement, variant: string): HTMLButtonElement => {
   const button = el("button", `btn ${variant} damage-window__answer`);
   button.type = "button";
-  button.append(el("span", "damage-window__label", label), el("span", "damage-window__hint", hint));
+  button.append(el("span", "damage-window__label", label), hint);
   return button;
 };
 
+const hint = (icon: HTMLElement, words: string, full: string): HTMLElement => {
+  const line = el("span", "damage-window__hint");
+  line.title = full;
+  icon.classList.add("damage-window__hint-icon");
+  line.append(icon, words);
+  return line;
+};
+
+/** "damaged buildings" under the big number. */
+const countLabel = (count: number): string => (count === 1 ? "damaged building" : "damaged buildings");
+
 /** Opens the window with its two answers. */
 export const openDamageWindow = (options: DamageWindowOptions): DamageWindow => {
-  const popup = new Popup({ title: DAMAGE_TITLE, className: DAMAGE_WINDOW_CLASS, dismissable: false });
+  // `kit win-repair`: the junkyard kit (kit.css, kit-popups.css; window roll-out batch 8).
+  const popup = new Popup({ title: DAMAGE_TITLE, className: `${DAMAGE_WINDOW_CLASS} kit win-repair`, dismissable: false });
 
   const picture = el("img", "damage-window__picture");
   picture.src = DAMAGE_PICTURE;
   picture.alt = "";
   picture.decoding = "async";
 
-  const count = el("p", "damage-window__count", damageCountText(options.count));
+  // The count as a big number by the damage icon; the sentence is its words for a screen reader.
+  const number = el("span", "damage-window__number", formatAmount(options.count));
+  const label = el("span", "damage-window__what", countLabel(options.count));
+  const count = el("p", "damage-window__count");
+  count.setAttribute("aria-label", damageCountText(options.count));
+  count.append(gameIcon("yarddamage", { size: 32, decorative: true, className: "damage-window__icon" }), number, label);
+  // Flash's second sentence: small print behind the "?" (kept in the page for a screen reader).
+  const reason = el("p", "damage-window__reason u-visually-hidden", DAMAGE_REASON);
+  reason.id = "damage-window-reason";
+  const why = infoKey(() => DAMAGE_REASON, "damaged buildings");
+  why.setAttribute("aria-describedby", reason.id);
   const words = el("div", "damage-window__words");
-  words.append(count, el("p", "damage-window__reason", DAMAGE_REASON));
+  words.append(count, why, reason);
 
   const head = el("div", "damage-window__head");
   head.append(picture, words);
 
   // The game's quieter answer, as the Wild Monster Alert's Prepare defences (sol r1).
-  const start = answer(START_REPAIRS, START_HINT, "btn--ghost damage-window__start");
+  const start = answer(START_REPAIRS, hint(gameIcon("time", { size: 16, decorative: true }), START_HINT_SHOWN, START_HINT), "btn--ghost damage-window__start");
   start.setAttribute("aria-label", `${START_REPAIRS}: free, done within an hour`);
   tutTarget(start, TutTarget.REPAIR_ALL);
-  const now = answer(REPAIR_NOW, NOW_HINT, "btn--primary damage-window__now");
+  const now = answer(REPAIR_NOW, hint(resourceIcon("shiny", { decorative: true }), NOW_HINT_SHOWN, NOW_HINT), "btn--primary damage-window__now");
   now.setAttribute("aria-label", `${REPAIR_NOW}: start the repairs, then finish them at once for Shiny in the Shop`);
 
   let answered = false;
@@ -126,7 +163,9 @@ export const openDamageWindow = (options: DamageWindowOptions): DamageWindow => 
   return {
     popup,
     setCount: (value) => {
-      count.textContent = damageCountText(value);
+      number.textContent = formatAmount(value);
+      label.textContent = countLabel(value);
+      count.setAttribute("aria-label", damageCountText(value));
     },
     close: () => popup.close(),
   };

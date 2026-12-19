@@ -986,6 +986,19 @@ export const infernoOffErr = () =>
   });
 
 /**
+ * A route of the Inferno's next part (Moloch's Pit, beta 12) while the
+ * server's `INFERNO_NEXT` switch is off (`infernoConfig.next`). The client
+ * shows no pit then, so only a hand-made request meets it.
+ */
+export const infernoNextOffErr = () =>
+  new ClientSafeError({
+    message: "Moloch's Pit is not open yet.",
+    status: Status.FORBIDDEN,
+    data: { reason: "infernoNextOff" },
+    isClientFriendly: true,
+  });
+
+/**
  * `POST /bm/inferno/load` from a player with no Inferno yard: the server makes
  * it when the 13th Descent yard falls (`services/inferno/infernoYard.ts`).
  */
@@ -1054,7 +1067,12 @@ export type InfernoAttackRefusal =
   | "outOfRange"
   | "ownerOnline"
   | "kindNotReady"
-  | "lastAttackLanding";
+  | "lastAttackLanding"
+  | "pitSealed"
+  | "notPitFloor"
+  | "floorClosed"
+  | "pitDone"
+  | "notNextFloor";
 
 const INFERNO_ATTACK_REFUSAL_MESSAGES: Record<InfernoAttackRefusal, string> = {
   caveClosed: "Moloch's cave has not opened all the way yet.",
@@ -1077,6 +1095,12 @@ const INFERNO_ATTACK_REFUSAL_MESSAGES: Record<InfernoAttackRefusal, string> = {
   kindNotReady: "That kind of Inferno attack is not open yet.",
   // `lastAttackLandingErr`'s rule: the last attack on that yard has not landed yet.
   lastAttackLanding: "Your last attack there is still being worked out. Try again in a minute.",
+  // Moloch's Pit (beta 12, `services/inferno/pit.ts`).
+  pitSealed: "Moloch's Pit is still sealed. Hold off his pit raid to open it.",
+  notPitFloor: "That is not a floor of Moloch's Pit.",
+  floorClosed: "That floor of Moloch's Pit is not open yet.",
+  pitDone: "You have cleared every open floor of Moloch's Pit. More floors are coming.",
+  notNextFloor: "Only the next floor of Moloch's Pit can be attacked.",
 };
 
 /**
@@ -1110,6 +1134,7 @@ const RELOCATE_REFUSAL_MESSAGES: Record<RelocateRefusal, string> = {
   notAnOutpost: "you can only move your main yard onto one of your outposts.",
   notYours: "that outpost is not yours.",
   underAttack: "that yard is under attack. Try again when the attack is over.",
+  takeoverOpen: "the player who destroyed that outpost can still take it over. Try again in a few minutes.",
   notEnoughShiny: "you do not have enough Shiny.",
   notEnoughResources: "you do not have enough resources.",
 };
@@ -1208,7 +1233,9 @@ export type AutoAttackRefusal =
   | "planChanged"
   | "planOnBuilding"
   | "smartMoveOff"
-  | "flingRoom";
+  | "flingRoom"
+  | "shielded"
+  | "capReached";
 
 const AUTO_ATTACK_REFUSAL_MESSAGES: Record<AutoAttackRefusal, string> = {
   notMapRoom2: "Auto-attack is for Map Room 2 only.",
@@ -1225,6 +1252,8 @@ const AUTO_ATTACK_REFUSAL_MESSAGES: Record<AutoAttackRefusal, string> = {
   planOnBuilding: "Attack once by hand on a fresh camp to record a new plan.",
   smartMoveOff: "Smart moving is off in Settings.",
   flingRoom: "This plan flings more than your Flinger holds. Attack a fresh camp once by hand to record a new plan.",
+  shielded: "Only your shielded outposts could fling this army, and Repeat never ends their shield. Attack by hand to use them.",
+  capReached: "You have used all your Repeat attacks for the last 24 hours. Attack by hand, or wait for the next one to come back.",
 };
 
 /**
@@ -1240,9 +1269,15 @@ const AUTO_ATTACK_REFUSAL_MESSAGES: Record<AutoAttackRefusal, string> = {
  * of the camp's fresh layout (`autoAttack/planCheck.ts`); nothing is spent.
  * `smartMoveOff` (smart moving, beta 9): a hand attack asked for moves while
  * the account's "Smart moving" setting is off (`autoAttack/smartMove.ts`).
+ * `shielded` (desk card pvp-war1, 15 Dec 2026): the army needs the player's
+ * shielded outposts in reach (carries `shielded`, each `{ baseid, x, y,
+ * ends }`); Repeat attack never ends a shield, so it refuses with nothing spent.
  * `flingRoom` (patch 10.1): the plan's biggest fling is more than the
  * Flinger in range holds now (`autoAttack/planFlingRoom.ts`; carries
  * `biggest` and `room`); refused before the fee, never trimmed.
+ * `capReached` (beta 12, `autoAttack/repeatCap.ts`): 100 Repeat attacks
+ * started in the last 24 hours; carries `repeats` (`left`, `cap`,
+ * `nextBackAt`) so the window can say when the next one comes back.
  *
  * @param {AutoAttackRefusal} reason - Which rule refused it.
  * @param {object} [details] - Anything the refusal carries, such as `missing`.

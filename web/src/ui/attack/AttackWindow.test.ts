@@ -12,6 +12,7 @@ import {
   bombSlots,
   championSlots,
   confirmAttackWindow,
+  openAttackWindow,
   showsAttackWindow,
 } from "./AttackWindow";
 
@@ -115,6 +116,26 @@ describe("showsAttackWindow", () => {
     expect(showsAttackWindow({ cell, kind: "main", infernoPlayer: true })).toBe(false);
     expect(showsAttackWindow({ cell, kind: "main", descentYard: 1 })).toBe(false);
     expect(showsAttackWindow({ kind: "main" })).toBe(false);
+  });
+});
+
+describe("openAttackWindow: shielded outposts kept out (desk card pvp-war1)", () => {
+  it("says how many outposts keep their shield, and Use them leaves the window with that choice", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const answer = openAttackWindow(host, { name: "Kozu", kind: "outpost", roster: roster() }, { shieldsKept: 2 });
+    const line = host.querySelector(".panel__head .attack-window__shields");
+    expect(line?.textContent).toContain(ATTACK_WINDOW_TEXT.shieldsKept(2));
+    host.querySelector<HTMLButtonElement>(".attack-window__use-shielded")!.click();
+    expect(await answer).toBe("useShielded");
+    expect(host.querySelector(".attack-window")).toBeNull();
+  });
+
+  it("no line without shielded outposts kept out", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    void openAttackWindow(host, { name: "Kozu", kind: "outpost", roster: roster() });
+    expect(host.querySelector(".attack-window__shields")).toBeNull();
   });
 });
 
@@ -279,10 +300,6 @@ describe("attack-window.css", () => {
     expect(css).not.toMatch(/@media \(max-height: 480px\) \{\s*\.attack-window__grid \{/);
   });
 
-  it("centres the Classic title on the ribbon's red band, in this window only", () => {
-    expect(css).toMatch(/:root\[data-skin="flash"\] \.attack-window \.panel__title \{[^}]*padding-top: 3px;/);
-  });
-
   it("fades the scrolling edges and keeps a gap under the name line", () => {
     expect(css).toMatch(/\.attack-window__body--more-below \{[^}]*mask-image: linear-gradient\(to bottom/);
     expect(css).toMatch(/\.attack-window__body--more-above \{[^}]*mask-image: linear-gradient\(to bottom/);
@@ -317,7 +334,11 @@ describe("attack-window.css", () => {
     expect(css).toMatch(/\.attack-window \{[^}]*max-height: calc\(100dvh - var\(--hud-height\)/);
   });
 
-  it("sets no frame, title or button art of its own: the skin draws those", () => {
-    expect(css).not.toMatch(/border-image|--skin-(frame|button|title)\s*:/);
+  it("sets no frame, title or button art of its own: the skin draws those, the kit its parts (batch 7)", () => {
+    expect(css).not.toMatch(/--skin-(frame|button|title)\s*:/);
+    // Every painted part inside is the junkyard kit's (kit.css), never a picture of its own.
+    const images = css.match(/border-image(-source)?\s*:[^;]+;/g) ?? [];
+    expect(images.length).toBeGreaterThan(0);
+    for (const image of images) expect(image).toMatch(/var\(--kit-[a-z0-9-]+\)/);
   });
 });

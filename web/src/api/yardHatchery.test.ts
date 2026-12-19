@@ -140,6 +140,41 @@ describe("hatcheryActions", () => {
     expect(api.add).not.toHaveBeenCalled();
   });
 
+  it("an Inferno monster goes only into the main yard's HCC, once the server lists it (13 Dec 2026)", async () => {
+    const { api, actions } = setup({ infernohatch: { IC1: 3 } });
+    const toHatchery = await actions.add(10, "IC1", 1);
+    expect(toHatchery.ok ? null : toHatchery.refusal).toMatchObject({ reason: "infernoHcc", local: true });
+    const locked = await actions.add("hcc", "IC2", 1);
+    expect(locked.ok ? null : locked.refusal).toMatchObject({ reason: "locked", local: true });
+    expect(api.add).not.toHaveBeenCalled();
+    await actions.add("hcc", "IC1", 2);
+    expect(api.add).toHaveBeenCalledWith("hcc", "IC1", 2);
+
+    const before = setup();
+    const none = await before.actions.add("hcc", "IC1", 1);
+    expect(none.ok ? null : none.refusal.reason).toBe("locked");
+  });
+
+  it("the Inferno purse a report carries lands in the save", async () => {
+    const { store, api, actions } = setup({ infernohatch: { IC1: 3 }, iresources: { r4: 10_000, r4max: 100_000 } });
+    api.add.mockImplementationOnce((hatchery: number | "hcc", monster: string, count: number) =>
+      Promise.resolve(
+        answer({
+          hatchery,
+          monster,
+          added: count,
+          requested: count,
+          stoppedBy: null,
+          cost: { r4: 0 },
+          magma: count * 2000,
+          purse: { r1: 0, r2: 0, r3: 0, r4: 10_000 - count * 2000, caps: { r1: 0, r2: 0, r3: 0, r4: 100_000 } },
+        }),
+      ),
+    );
+    await actions.add("hcc", "IC1", 2);
+    expect(store.save.iresources?.r4).toBe(6_000);
+  });
+
   it("removes and finishes through the queue", async () => {
     const { api, actions } = setup();
     expect((await actions.remove("hcc", 3, "all")).ok).toBe(true);

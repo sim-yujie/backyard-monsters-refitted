@@ -23,8 +23,8 @@ describe("Daydream's bubble (owner, 5 Dec 2026)", () => {
     expect(button.element.querySelector(".yard-dock__label")?.textContent).toBe(DAYDREAM_TEXT.label);
     expect(DAYDREAM_TEXT.label).toBe("Daydream");
     expect(BUBBLE_ITEMS).toContain("daydream");
-    // A painted picture, not a line icon.
-    expect(button.element.querySelector("img.yard-dock__picture")).not.toBeNull();
+    // The painted button with its name on the nameplate (owner, 15 Dec 2026), not a line icon.
+    expect(button.element.querySelector<HTMLElement>(".yard-dock__disc--painted")!.dataset["art"]).toBe("daydream");
     expect(button.element.querySelector("svg")).toBeNull();
   });
 

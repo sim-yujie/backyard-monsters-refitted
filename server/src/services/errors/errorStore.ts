@@ -4,7 +4,8 @@ import { REPORTERS_KEPT, takeCapturedErrors, type ErrorReporter } from "../../ut
 import { logger } from "../../utils/logger.js";
 import { noteServerErrors } from "../alerts/errorRate.js";
 import { noteErrors, type ErrorSource } from "../stats/activity.js";
-import { isThirdPartyError } from "./errorText.js";
+import { errorShape, isThirdPartyError } from "./errorText.js";
+import { foldKey, foldTitle, sortError, type ErrorBucket, type ErrorLevel } from "./errorSort.js";
 
 /**
  * Errors for the owner's dashboard (`bym.app_error`, migration
@@ -48,6 +49,8 @@ export interface ErrorEntry {
   readonly gameVersion?: string;
   readonly screen?: string;
   readonly userid?: number | null;
+  /** `info` for a graphics fallback the game handled (`errorSort.ts`); `error` when left out. */
+  readonly level?: ErrorLevel;
   /** Who hit it (`utils/errorCapture.ts`), most recent first. */
   readonly reporters?: readonly ErrorReporter[];
 }
@@ -83,14 +86,15 @@ export const recordErrors = async (em: EntityManager, entries: readonly ErrorEnt
     const userids = entry.userid ? `{${entry.userid}}` : "{}";
     const rows = await em.execute<{ id: number | string }[]>(
       `INSERT INTO bym.app_error AS e
-         (source, fingerprint, message, place, stack, count, first_seen, last_seen, game_version, screen, userids)
-       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::int[]
+         (source, fingerprint, message, place, stack, count, first_seen, last_seen, game_version, screen, userids, level)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::int[], ?
         WHERE EXISTS (SELECT 1 FROM bym.app_error WHERE fingerprint = ?)
            OR (SELECT count(*) FROM bym.app_error) < ?
        ON CONFLICT (fingerprint) DO UPDATE SET
          count        = LEAST(e.count::bigint + EXCLUDED.count, ${COUNT_MAX})::integer,
          last_seen    = GREATEST(e.last_seen, EXCLUDED.last_seen),
          message      = EXCLUDED.message,
+         level        = EXCLUDED.level,
          stack        = CASE WHEN e.stack = '' THEN EXCLUDED.stack ELSE e.stack END,
          game_version = CASE WHEN EXCLUDED.game_version <> '' THEN EXCLUDED.game_version ELSE e.game_version END,
          screen       = CASE WHEN EXCLUDED.screen <> '' THEN EXCLUDED.screen ELSE e.screen END,
@@ -109,6 +113,7 @@ export const recordErrors = async (em: EntityManager, entries: readonly ErrorEnt
         entry.gameVersion ?? "",
         entry.screen ?? "",
         userids,
+        entry.level ?? "error",
         entry.fingerprint,
         ERROR_GROUPS_MAX,
       ]
@@ -120,12 +125,33 @@ export const recordErrors = async (em: EntityManager, entries: readonly ErrorEnt
   return kept;
 };
 
+/** One version of a folded group: a message (and place) that folded in, with its own total. */
+export interface ErrorVersion {
+  readonly message: string;
+  readonly place: string;
+  readonly count: number;
+  readonly lastSeen: string;
+}
+
+/**
+ * One group on the dashboard: one kind of error, or several near-copies of
+ * one message folded together (`errorSort.ts`), with their total.
+ */
 export interface ErrorGroup {
+  /** The stored kind it is shown by: its most frequent. */
   readonly id: number;
   readonly source: ErrorSource;
+  /** Which list it is in (`errorSort.ts`): Needs action, Watch or Noise. */
+  readonly bucket: ErrorBucket;
+  /** Why it is in that list, in plain words. */
+  readonly why: string;
+  /** `info` when every kind in it is a graphics fallback the game handled. */
+  readonly level: ErrorLevel;
+  /** The group's title: what its near-copies share. */
   readonly message: string;
   readonly place: string;
   readonly stack: string;
+  /** All the near-copies together. */
   readonly count: number;
   readonly firstSeen: string;
   readonly lastSeen: string;
@@ -136,6 +162,12 @@ export interface ErrorGroup {
   readonly reporters: readonly ErrorGroupReporter[];
   /** A browser error whose stack names none of the game's own code (an extension, an injected script). */
   readonly thirdParty: boolean;
+  /** How many stored kinds folded in (1: not folded). */
+  readonly kinds: number;
+  /** The different messages that folded in, most frequent first (at most {@link VERSIONS_SHOWN}). */
+  readonly versions: readonly ErrorVersion[];
+  /** How many different versions there are in all. */
+  readonly versionCount: number;
 }
 
 export interface ErrorGroupReporter {
@@ -147,6 +179,8 @@ export interface ErrorGroupReporter {
 
 export interface ErrorListQuery {
   readonly source?: ErrorSource;
+  /** Only this list; all three when left out. */
+  readonly bucket?: ErrorBucket;
   /** `last` (newest first, the default) or `count` (most frequent first). */
   readonly sort?: "last" | "count";
   /** Only kinds seen since this time. */
@@ -154,9 +188,26 @@ export interface ErrorListQuery {
   readonly limit?: number;
 }
 
+/** Groups and reports in one list. */
+export interface BucketCount {
+  groups: number;
+  reports: number;
+}
+
+/** Each source's three lists, counted after folding. */
+export type BucketTotals = Record<ErrorSource, Record<ErrorBucket, BucketCount>>;
+
+/** Versions listed per group. */
+export const VERSIONS_SHOWN = 20;
+/** Account numbers listed per folded group. */
+const GROUP_USERIDS_MAX = 20;
+/** What of a stack the sorting reads (the game's file names and a page report's detail come first). */
+const SORT_STACK_CHARS = 600;
+
 interface ErrorRow {
   id: number | string;
   source: ErrorSource;
+  level: ErrorLevel | null;
   message: string;
   place: string;
   stack: string;
@@ -166,7 +217,14 @@ interface ErrorRow {
   game_version: string;
   screen: string;
   userids: number[] | string | null;
-  reporters: { userid: number; username: string; ip: string; last_seen: string }[] | string | null;
+}
+
+interface ReporterRow {
+  error_id: number | string;
+  userid: number | string;
+  username: string;
+  ip: string;
+  last_seen: Date | string;
 }
 
 /** Postgres arrays may come back as `{1,2}` text, depending on the driver's mood. */
@@ -178,55 +236,196 @@ const idsOf = (raw: ErrorRow["userids"]): number[] => {
 
 const iso = (raw: Date | string): string => new Date(raw).toISOString();
 
-const reportersOf = (raw: ErrorRow["reporters"]): ErrorGroupReporter[] => {
-  const list = typeof raw === "string" ? (JSON.parse(raw) as Exclude<ErrorRow["reporters"], string>) : raw;
-  return (list ?? []).map((r) => ({
-    userid: Number(r.userid) || null,
-    username: r.username ?? "",
-    ip: r.ip ?? "",
-    lastSeen: iso(r.last_seen),
-  }));
+/**
+ * A version's words: a graphics entry without its bracketed details, cut to
+ * the graphics card (`Graphics: picture did not load: monsters/fly_4.png |
+ * gpu Mali-G52`); anything else as stored. The place loses its query
+ * (Facebook's `?fbclid=...`).
+ */
+const versionOf = (message: string, place: string): { message: string; place: string } => {
+  const parts = message.split(" | ");
+  const text = message.startsWith("Graphics: ")
+    ? [parts[0]!.replace(/\s*\([^()]*\)/g, "").replace(/\s*\([^()]*\)/g, "").trim(), parts.find((p) => p.startsWith("gpu "))]
+        .filter(Boolean)
+        .join(" | ")
+    : message;
+  return { message: text, place: place.replace(/[?#].*$/, "") };
 };
 
-/** The kept kinds of error, newest or most frequent first (at most 200). */
-export const listErrors = async (em: EntityManager, query: ErrorListQuery = {}): Promise<ErrorGroup[]> => {
-  const limit = Math.min(200, Math.max(1, Math.floor(query.limit ?? 100) || 100));
-  const where: string[] = [];
-  const params: unknown[] = [];
-  if (query.source) {
-    where.push("source = ?");
-    params.push(query.source);
-  }
-  if (query.since) {
-    where.push("last_seen >= ?");
-    params.push(query.since);
-  }
-  const order = query.sort === "count" ? "count DESC, last_seen DESC" : "last_seen DESC";
-  const rows = await em.execute<ErrorRow[]>(
-    `SELECT id, source, message, place, stack, count, first_seen, last_seen, game_version, screen, userids,
-            (SELECT coalesce(json_agg(json_build_object('userid', r.userid, 'username', r.username, 'ip', r.ip, 'last_seen', r.last_seen)
-                                      ORDER BY r.last_seen DESC, r.id DESC), '[]'::json)
-               FROM bym.app_error_reporter r WHERE r.error_id = e.id) AS reporters
-       FROM bym.app_error e ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
-      ORDER BY ${order}, id DESC LIMIT ${limit}`,
-    params
-  );
-  return rows.map((row) => ({
-    id: Number(row.id),
-    source: row.source,
-    message: row.message,
-    place: row.place,
-    stack: row.stack,
-    count: Number(row.count),
-    firstSeen: iso(row.first_seen),
-    lastSeen: iso(row.last_seen),
-    gameVersion: row.game_version,
-    screen: row.screen,
-    userids: idsOf(row.userids),
-    reporters: reportersOf(row.reporters),
-    thirdParty: row.source === "browser" && isThirdPartyError(row.place, row.stack, row.message),
-  }));
+/** One stored kind, sorted (`errorSort.ts`). */
+interface Sorted {
+  readonly row: ErrorRow;
+  readonly count: number;
+  readonly lastSeen: number;
+  readonly bucket: ErrorBucket;
+  readonly why: string;
+  readonly key: string;
+}
+
+const emptyTotals = (): BucketTotals => {
+  const zero = (): Record<ErrorBucket, BucketCount> => ({
+    action: { groups: 0, reports: 0 },
+    watch: { groups: 0, reports: 0 },
+    noise: { groups: 0, reports: 0 },
+  });
+  return { browser: zero(), server: zero() };
 };
+
+/**
+ * The dashboard's error list: every kept kind sorted into Needs action, Watch
+ * or Noise and folded with its near-copies (`errorSort.ts`), then the groups
+ * of the asked list, newest or most frequent first (at most 200), and each
+ * source's lists counted. Nothing is left out for being noise: Noise is a list
+ * like the others.
+ */
+export const readErrorList = async (
+  em: EntityManager,
+  query: ErrorListQuery = {}
+): Promise<{ groups: ErrorGroup[]; buckets: BucketTotals }> => {
+  const limit = Math.min(200, Math.max(1, Math.floor(query.limit ?? 100) || 100));
+  const rows = await em.execute<ErrorRow[]>(
+    `SELECT id, source, level, message, place, left(stack, ${SORT_STACK_CHARS}) AS stack, count, first_seen, last_seen,
+            game_version, screen, userids
+       FROM bym.app_error ${query.since ? "WHERE last_seen >= ?" : ""}`,
+    query.since ? [query.since] : []
+  );
+
+  const folds = new Map<string, Sorted[]>();
+  for (const row of rows) {
+    const { bucket, why } = sortError({
+      source: row.source,
+      level: row.level === "info" ? "info" : "error",
+      message: row.message,
+      place: row.place,
+      stack: row.stack ?? "",
+    });
+    const sorted: Sorted = {
+      row,
+      count: Number(row.count),
+      lastSeen: new Date(row.last_seen).getTime(),
+      bucket,
+      why,
+      key: foldKey(row.source, bucket, row.message),
+    };
+    const fold = folds.get(sorted.key);
+    if (fold) fold.push(sorted);
+    else folds.set(sorted.key, [sorted]);
+  }
+
+  const buckets = emptyTotals();
+  for (const fold of folds.values()) {
+    const { row, bucket } = fold[0]!;
+    const total = buckets[row.source][bucket];
+    total.groups += 1;
+    total.reports += fold.reduce((sum, s) => sum + s.count, 0);
+  }
+
+  const total = (fold: Sorted[]): number => fold.reduce((sum, s) => sum + s.count, 0);
+  const newest = (fold: Sorted[]): number => Math.max(...fold.map((s) => s.lastSeen));
+  const picked = [...folds.values()]
+    .filter((fold) => (!query.source || fold[0]!.row.source === query.source) && (!query.bucket || fold[0]!.bucket === query.bucket))
+    .map((fold) => ({ fold, total: total(fold), newest: newest(fold) }))
+    .sort((a, b) =>
+      query.sort === "count"
+        ? b.total - a.total || b.newest - a.newest
+        : b.newest - a.newest || b.total - a.total
+    )
+    .slice(0, limit);
+  if (picked.length === 0) return { groups: [], buckets };
+
+  // Each group is shown by its most frequent kind (the newest on a tie): its whole stack, and the
+  // senders of every kind in it.
+  const heads = picked.map(({ fold }) =>
+    fold.reduce((best, s) => (s.count > best.count || (s.count === best.count && s.lastSeen > best.lastSeen) ? s : best))
+  );
+  const allIds = picked.flatMap(({ fold }) => fold.map((s) => Number(s.row.id)));
+  const marks = (ids: readonly unknown[]) => ids.map(() => "?").join(", ");
+  const headIds = heads.map((s) => Number(s.row.id));
+  const stacks = new Map(
+    (await em.execute<{ id: number | string; stack: string }[]>(`SELECT id, stack FROM bym.app_error WHERE id IN (${marks(headIds)})`, headIds)).map(
+      (r) => [Number(r.id), r.stack ?? ""]
+    )
+  );
+  const reporterRows = await em.execute<ReporterRow[]>(
+    `SELECT error_id, userid, username, ip, last_seen FROM bym.app_error_reporter
+      WHERE error_id IN (${marks(allIds)}) ORDER BY last_seen DESC, id DESC`,
+    allIds
+  );
+  const reportersById = new Map<number, ReporterRow[]>();
+  for (const r of reporterRows) {
+    const id = Number(r.error_id);
+    const list = reportersById.get(id);
+    if (list) list.push(r);
+    else reportersById.set(id, [r]);
+  }
+
+  const groups = picked.map(({ fold, total: count, newest: lastSeen }, i): ErrorGroup => {
+    const head = heads[i]!;
+    const byTime = [...fold].sort((a, b) => b.lastSeen - a.lastSeen);
+    const latest = byTime[0]!.row;
+
+    const userids: number[] = [];
+    for (const s of byTime) for (const id of idsOf(s.row.userids)) if (!userids.includes(id)) userids.push(id);
+
+    const seen = new Set<string>();
+    const reporters = fold
+      .flatMap((s) => reportersById.get(Number(s.row.id)) ?? [])
+      .sort((a, b) => new Date(b.last_seen).getTime() - new Date(a.last_seen).getTime())
+      .filter((r) => {
+        const who = `${Number(r.userid)}\n${r.ip}`;
+        if (seen.has(who)) return false;
+        seen.add(who);
+        return true;
+      })
+      .slice(0, REPORTERS_KEPT)
+      .map((r) => ({ userid: Number(r.userid) || null, username: r.username ?? "", ip: r.ip ?? "", lastSeen: iso(r.last_seen) }));
+
+    const versions = new Map<string, { message: string; place: string; count: number; lastSeen: number }>();
+    for (const s of fold) {
+      const version = versionOf(s.row.message, s.row.place);
+      const key = `${errorShape(version.message)}\n${errorShape(version.place)}`;
+      const known = versions.get(key);
+      if (known) {
+        known.count += s.count;
+        known.lastSeen = Math.max(known.lastSeen, s.lastSeen);
+      } else versions.set(key, { ...version, count: s.count, lastSeen: s.lastSeen });
+    }
+
+    const stack = stacks.get(Number(head.row.id)) ?? head.row.stack ?? "";
+    return {
+      id: Number(head.row.id),
+      source: head.row.source,
+      bucket: head.bucket,
+      why: head.why,
+      level: fold.every((s) => s.row.level === "info") ? "info" : "error",
+      message: fold.length > 1 ? foldTitle(head.row.message) : head.row.message,
+      place: head.row.place,
+      stack,
+      count,
+      firstSeen: iso(new Date(Math.min(...fold.map((s) => new Date(s.row.first_seen).getTime())))),
+      lastSeen: iso(new Date(lastSeen)),
+      gameVersion: latest.game_version || (byTime.find((s) => s.row.game_version)?.row.game_version ?? ""),
+      screen: latest.screen || (byTime.find((s) => s.row.screen)?.row.screen ?? ""),
+      userids: userids.slice(0, fold.length > 1 ? GROUP_USERIDS_MAX : USERIDS_KEPT),
+      reporters,
+      thirdParty: head.row.source === "browser" && isThirdPartyError(head.row.place, stack, head.row.message),
+      kinds: fold.length,
+      versions:
+        versions.size > 1
+          ? [...versions.values()]
+              .sort((a, b) => b.count - a.count || b.lastSeen - a.lastSeen)
+              .slice(0, VERSIONS_SHOWN)
+              .map((v) => ({ message: v.message, place: v.place, count: v.count, lastSeen: iso(new Date(v.lastSeen)) }))
+          : [],
+      versionCount: versions.size,
+    };
+  });
+  return { groups, buckets };
+};
+
+/** The groups alone ({@link readErrorList}). */
+export const listErrors = async (em: EntityManager, query: ErrorListQuery = {}): Promise<ErrorGroup[]> =>
+  (await readErrorList(em, query)).groups;
 
 /** How many kinds are kept, per source, and the total count of each. */
 export const errorTotals = async (

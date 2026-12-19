@@ -1,7 +1,6 @@
 import type { WastelandFriendCall, WastelandState, WastelandYard } from "@/api/wasteland";
 import { artUrl } from "@/artUrl";
 import { FROSTMAW_NAMES } from "@/game/combat/rules/frostmaw";
-import type { RoomLook } from "@/game/wasteland/mapRoom";
 import {
   STATUS_WORDS,
   clearedCount,
@@ -17,10 +16,11 @@ import {
 import { HELPER_MAX_DAMAGE, finalBlowWords } from "@/game/wasteland/helperCap";
 import { helpedByWords, yardHelps } from "@/game/wasteland/helped";
 import { mayLook } from "@/game/wasteland/wastelandLook";
-import { gameIconUrl } from "@/ui/gameIcon";
+import { gameIcon, gameIconUrl } from "@/ui/gameIcon";
 import { resourceAmount } from "@/ui/resourceIcon";
 import { Panel } from "@/ui/Panel";
 import "@/ui/styles/wasteland-room.css";
+import "@/ui/styles/kit-modes.css";
 
 /**
  * The Frozen Wasteland map room's HTML over its painted scene
@@ -66,6 +66,22 @@ const button = (label: string, className: string, onClick: () => void): HTMLButt
   node.type = "button";
   node.addEventListener("click", onClick);
   return node;
+};
+
+/**
+ * A called yard's deal as icons and numbers: the call's horn, the damage a
+ * helper must deal, and the Shiny it pays; the sentence on hover and for a
+ * screen reader.
+ */
+const callDeal = (state: WastelandState, sentence: string): HTMLElement => {
+  const line = el("p", "wl-card__note wl-card__deal");
+  const horn = el("img", "wl-card__deal-horn");
+  horn.src = badgeUrl("call");
+  horn.alt = "";
+  line.append(horn, el("span", "wl-card__deal-need", `${state.helperMinDamage}%`), " → ", resourceAmount("shiny", state.helperShiny, { change: "gain" }));
+  line.title = sentence;
+  line.setAttribute("aria-label", sentence);
+  return line;
 };
 
 /**
@@ -158,9 +174,9 @@ export class WastelandRoomHud {
   constructor(
     host: HTMLElement,
     private readonly actions: RoomHudActions,
-    look: RoomLook,
   ) {
-    this.element = el("div", `wasteland wl-room wl-room--${look}`);
+    // One interface for both looks (owner, 17 Dec 2026): the HUD has no look of its own; the map painting does.
+    this.element = el("div", "wasteland wl-room");
     this.tagLayer = el("div", "wl-room__tags");
     this.tagLayer.setAttribute("aria-hidden", "true");
 
@@ -456,13 +472,14 @@ export class WastelandRoomHud {
     // A friend's called yard: whose, and its close goes back to the friends' calls.
     const panel = new Panel({
       title: own ? yardName(yard) : `${state.owner?.username ?? ""}'s ${yardName(yard)}`,
-      className: `wl-room__card wl-card--${yard.status}${own ? "" : " wl-room__card--friend"}`,
+      // The junkyard kit (window roll-out batch 5): the patchwork, the Wasteland family's class.
+      className: `wl-room__card kit win-wasteland wl-card--${yard.status}${own ? "" : " wl-room__card--friend"}`,
       onClose: own ? () => this.actions.select(null) : () => this.closeFriend(),
     });
     panel.element.dataset["baseid"] = yard.baseid;
     const body = el("div", `wl-card wl-card--${yard.status} wl-card--${yard.kind}`);
     body.setAttribute("aria-live", "polite");
-    const chip = el("span", `wl-chip wl-chip--${yard.status}`);
+    const chip = el("span", `wl-chip kit-pill wl-chip--${yard.status}`);
     const badge = el("img", "wl-room__chip-badge");
     badge.alt = "";
     badge.src = badgeUrl(statusBadge(yard.status));
@@ -474,13 +491,14 @@ export class WastelandRoomHud {
     const needs = yard.fedBy
       .map((baseid) => state.yards.find((one) => one.baseid === baseid))
       .filter((one): one is WastelandYard => one !== undefined && one.status !== "cleared");
-    const facts = el("dl", "wl-facts");
+    const facts = el("dl", "wl-facts kit-plate");
     const fact = (term: string, value: string) => facts.append(el("dt", "", term), el("dd", "", value));
     if (yard.status !== "open" && yard.status !== "cleared" && needs.length > 0) fact("Needs", needs.map(yardName).join(", "));
     fact("Ring", `${RING_CAMPS[yard.ring] ?? ""} · ${yard.ring + 1} of 5`);
     const danger = el("dd", "wl-danger");
     danger.append(el("span", "wl-danger__skulls", toughnessSkulls(yard.toughness)), el("span", "wl-danger__of", `${Math.max(1, Math.min(5, yard.toughness))}/5`));
-    facts.append(el("dt", "", "Danger"), danger);
+    // The skulls say it: the word only for a screen reader (owner, 18 Dec 2026: graphics over text).
+    facts.append(el("dt", "wl-facts__quiet", "Danger"), danger);
     if (yard.frostTowers) fact("Frost", frostTowerWords(yard.frostTowers));
     const loot = el("dd", "wl-loot");
     if (yard.kind === "throne") loot.append(el("strong", "wl-loot__prize", "Your own Krampus"));
@@ -488,23 +506,30 @@ export class WastelandRoomHud {
     for (const [key, amount] of lootAmounts(state.rings.find((ring) => ring.ring === yard.ring)?.loot)) {
       loot.append(resourceAmount(key, amount, { className: "wl-loot__amount" }));
     }
-    facts.append(el("dt", "", "Loot"), loot);
+    facts.append(el("dt", "wl-facts__quiet", "Loot"), loot);
     body.append(facts);
     if (yard.status === "open") {
-      const bar = el("div", "wl-meter wl-meter--damage");
-      const fill = el("div", "wl-meter__fill");
-      fill.style.width = `${yard.damage ?? 0}%`;
-      bar.append(fill, el("span", "wl-meter__mark"));
-      // The same words as the View's title (review r1): the damage is the yard's, kept between attacks.
-      // Two lines: the damage, then when it clears.
-      const line = el("p", "wl-card__line wl-card__line--damage");
-      // A helper stops at 89%: only the caller clears it (owner, 13 Dec 2026).
-      line.append(el("span", "", `${yard.damage ?? 0}% destroyed (saved)`), el("span", "", own ? "Clears at 90%" : `Helpers stop at ${HELPER_MAX_DAMAGE}%`));
-      body.append(bar, line);
+      // The damage as the kit's bar with its number on it, the 90% it clears at (a helper's 89%) a notch
+      // (window layout rule 9: a bar, not a sentence with numbers); the words on hover and for a screen reader.
+      const damage = yard.damage ?? 0;
+      const stop = own ? 90 : HELPER_MAX_DAMAGE;
+      const bar = el("div", "wl-meter wl-meter--damage kit-bar kit-bar--warn");
+      const sentence = `${damage}% destroyed (saved). ${own ? "Clears at 90%" : `Helpers stop at ${HELPER_MAX_DAMAGE}%`}.`;
+      bar.setAttribute("role", "img");
+      bar.setAttribute("aria-label", sentence);
+      bar.title = sentence;
+      const fill = el("span", "wl-meter__fill kit-bar__fill");
+      fill.style.width = `${damage}%`;
+      const mark = el("span", "wl-meter__mark");
+      mark.style.left = `${stop}%`;
+      const text = el("span", "kit-bar__text wl-card__line--damage");
+      text.append(gameIcon("yarddamage", { size: 24, decorative: true }), `${damage}%`, el("span", "wl-meter__goal", `/ ${stop}%`));
+      bar.append(fill, mark, text);
+      body.append(bar);
     } else if (yard.status === "cleared" || (yard.status === "locked" && needs.length === 0)) {
       body.append(el("p", "wl-card__line", yardLine(state, yard)));
     }
-    const actions = el("div", "wl-card__actions");
+    const actions = el("div", "wl-card__actions kit-foot");
     // View (owner, 12 Dec 2026): look at the yard first, next to Attack; locked and waiting yards too.
     if (mayLook(state, yard)) {
       const look = button("View", "btn btn--secondary wl-card__view", () => void this.actions.view(yard, state));
@@ -520,7 +545,9 @@ export class WastelandRoomHud {
       actions.append(go);
       if (own) {
         const called = state.call?.baseid === yard.baseid;
-        actions.append(button(called ? "Stop calling" : "Call for help", "btn btn--secondary wl-card__help", () => void this.call(called ? null : yard.baseid)));
+        const help = button(called ? "Stop calling" : "Call for help", "btn btn--secondary wl-card__help", () => void this.call(called ? null : yard.baseid));
+        if (!called) help.title = "Friends who help earn Shiny. Only you can clear it.";
+        actions.append(help);
       }
     }
     // Claimed: where to find him (the claim puts him in the cage, or frozen in the Chamber; owned Krampus, #653).
@@ -537,34 +564,31 @@ export class WastelandRoomHud {
     // Under the buttons, with the call's note: on a short phone Attack stays in sight, this scrolls.
     const helped = helpedByWords(yardHelps(state, yard.baseid));
     if (helped) body.append(el("p", "wl-card__line wl-card__helped", helped));
-    if (own && yard.status === "open") {
-      body.append(
-        el(
-          "p",
-          "wl-card__note",
-          state.call?.baseid === yard.baseid
-            ? `Called: a friend who deals ${state.helperMinDamage}% damage earns ${state.helperShiny} Shiny. Only you can clear it.`
-            : "Friends who help earn Shiny. Only you can clear it.",
-        ),
-      );
+    // The call's deal as icons and numbers once called ("[horn] 30% → +50 Shiny"); before, the words ride on
+    // Call for help's tooltip (owner, 18 Dec 2026: "too wordy").
+    if (own && yard.status === "open" && state.call?.baseid === yard.baseid) {
+      body.append(callDeal(state, `Called: a friend who deals ${state.helperMinDamage}% damage earns ${state.helperShiny} Shiny. Only you can clear it.`));
     }
     // The helper's Help card (owner, 13 Dec 2026): they weaken the yard, their friend finishes it.
     if (!own && yard.status === "open" && state.call?.baseid === yard.baseid) {
-      body.append(el("p", "wl-card__note", `${finalBlowWords(state.owner?.username)} Deal ${state.helperMinDamage}% for ${state.helperShiny} Shiny.`));
+      body.append(callDeal(state, `${finalBlowWords(state.owner?.username)} Deal ${state.helperMinDamage}% for ${state.helperShiny} Shiny.`));
     }
     panel.setContent(body);
     return panel;
   }
 
   private calls(state: WastelandState): Panel {
-    const panel = new Panel({ title: "Friends' calls", className: "wl-room__card wl-room__calls", onClose: () => { this.callsOpen = false; this.render(); } });
+    const panel = new Panel({ title: "Friends' calls", className: "wl-room__card kit win-wasteland wl-room__calls", onClose: () => { this.callsOpen = false; this.render(); } });
     const box = el("div", "wl-calls");
     if (state.friendCalls.length === 0) box.append(el("p", "wl-hint", "No friend has called for help."));
     for (const call of state.friendCalls) {
-      const row = el("div", "wl-call");
+      const row = el("div", "wl-call kit-plate");
+      const deal = el("span", "wl-call__line");
+      deal.title = `Weaken their yard · +${state.helperShiny} Shiny`;
+      deal.append(resourceAmount("shiny", state.helperShiny, { change: "gain" }));
       row.append(
         el("span", "wl-call__name", call.username),
-        el("span", "wl-call__line", `Weaken their yard · +${state.helperShiny} Shiny`),
+        deal,
         this.callView(call),
         button("Help", "btn btn--primary wl-call__go", () => void this.actions.openFriend(call).then((fresh) => fresh && this.showFriendCall(fresh))),
       );

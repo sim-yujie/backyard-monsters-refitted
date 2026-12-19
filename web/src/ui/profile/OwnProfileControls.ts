@@ -3,6 +3,7 @@ import type { OwnPhotoState, Profile } from "@/api/profile";
 import { gameIcon } from "@/ui/gameIcon";
 import { loadPicture, PhotoCropper } from "./PhotoCropper";
 import { el } from "@/ui/dom";
+import { whyWrap } from "@/ui/yard/whyBubble";
 
 export { el };
 
@@ -37,6 +38,9 @@ export interface ProfileHost {
   /** Shows the crop step in place of the profile. */
   readonly showCrop: (step: HTMLElement) => void;
 }
+
+/** A greyed Save's reason, on a tap. */
+export const BIO_UNCHANGED = "Write something new first";
 
 export const btn = (className: string, text: string, onClick: () => void): HTMLButtonElement => {
   const button = el("button", `btn ${className}`, text);
@@ -127,13 +131,15 @@ export class OwnProfileControls {
     const pick = btn("btn--primary profile__new-photo", NEW_PHOTO, () => input.click());
     if (this.cameraIcon) pick.prepend(gameIcon("camera", { size: 24, decorative: true }));
     pick.disabled = state ? !state.canUpload : true;
-    buttons.append(pick, input);
+    const note = state ? photoNote(state) : null;
+    // A greyed New photo says why on a tap (the window rules: greyed buttons explain themselves).
+    if (pick.disabled && note) pick.dataset["why"] = note;
+    buttons.append(whyWrap(pick, "profile__why"), input);
     if (profile.photoVersion !== null || state?.hidden) {
       const remove = btn("btn--ghost profile__remove-photo", "Remove", () => void this.remove(status, remove));
       buttons.append(remove);
     }
     row.append(buttons);
-    const note = state ? photoNote(state) : null;
     status.textContent = note ?? "";
     status.hidden = !note;
     row.append(status);
@@ -156,13 +162,15 @@ export class OwnProfileControls {
     const refresh = (): void => {
       count.textContent = `${area.value.length}/${profileApi.BIO_MAX}`;
       save.disabled = area.value === (this.profile?.bio ?? "");
+      if (save.disabled) save.dataset["why"] = BIO_UNCHANGED;
+      else delete save.dataset["why"];
     };
     area.addEventListener("input", () => {
       status.textContent = "";
       refresh();
     });
     refresh();
-    foot.append(count, status, save);
+    foot.append(count, status, whyWrap(save, "profile__why"));
     box.append(area, foot);
     return box;
   }

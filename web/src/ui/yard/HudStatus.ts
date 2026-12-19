@@ -147,7 +147,8 @@ export class HudStatus {
     this.boostsButton.addEventListener("click", () => this.toggleList("boosts"));
 
     this.list = document.createElement("div");
-    this.list.className = "hud-status__list";
+    // `kit win-status`: the junkyard kit, small (kit-toasts.css; window roll-out batch 11).
+    this.list.className = "hud-status__list kit win-status";
     this.list.id = listId;
     this.list.setAttribute("role", "group");
     this.list.hidden = true;
@@ -326,19 +327,46 @@ export class HudStatus {
     });
   }
 
-  /** The level-up box: one line and an OK, worded for the Inferno there. */
+  /** The level-up box, worded for the Inferno there. */
   private announce(level: number): void {
-    const inferno = this.store.kind === "inferno";
-    const popup = new Popup({ title: levelUpTitle(inferno), className: inferno ? "level-up level-up--inferno" : "level-up" });
-    const text = document.createElement("p");
-    text.className = "level-up__text";
-    text.textContent = levelUpText(level, inferno);
-    const ok = document.createElement("button");
-    ok.type = "button";
-    ok.className = "btn btn--primary";
-    ok.textContent = "OK";
-    ok.addEventListener("click", () => popup.close());
-    popup.body.append(text, ok);
-    popup.mount(this.modal ?? document.body);
+    openLevelUp(this.modal ?? document.body, level, this.store.kind === "inferno");
   }
 }
+
+/**
+ * The level-up box: the new level as a big number on a riveted badge under
+ * the level-up arrow, and an OK (also the window sheet's preview,
+ * `__levelUp`). Window roll-out batch 8 (owner, 18 Dec 2026: the junkyard
+ * kit, "replace text with graphic where possible"): the line "You reached
+ * level 24!" stays for a screen reader only.
+ */
+export const openLevelUp = (container: HTMLElement, level: number, inferno = false): Popup => {
+  const popup = new Popup({
+    title: levelUpTitle(inferno),
+    className: `${inferno ? "level-up level-up--inferno" : "level-up"} kit win-levelup`,
+  });
+  const text = document.createElement("p");
+  text.className = "level-up__text";
+  const words = document.createElement("span");
+  words.className = "u-visually-hidden";
+  words.textContent = levelUpText(level, inferno);
+  const arrow = gameIcon("levelup", { size: 32, decorative: true, className: "level-up__arrow" });
+  arrow.width = 64;
+  arrow.height = 64;
+  arrow.sizes = "64px";
+  const badge = document.createElement("span");
+  badge.className = "level-up__badge";
+  badge.setAttribute("aria-hidden", "true");
+  const number = document.createElement("span");
+  number.className = "level-up__level";
+  number.textContent = String(level);
+  badge.append(number);
+  text.append(words, arrow, badge);
+  const ok = document.createElement("button");
+  ok.type = "button";
+  ok.className = "btn btn--primary";
+  ok.textContent = "OK";
+  ok.addEventListener("click", () => popup.close());
+  popup.body.append(text, ok);
+  return popup.mount(container);
+};

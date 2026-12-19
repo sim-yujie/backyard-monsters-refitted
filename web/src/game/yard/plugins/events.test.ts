@@ -10,6 +10,7 @@ import { Notices } from "@/ui/maproom/Notices";
 import type { YardMounts } from "../yardPlugins";
 import type { WaveStatus } from "@/api/waves";
 import { resetWaveFeed, setWaveFeed } from "@/game/waves/waveFeed";
+import { setNoticeBoardOn } from "@/ui/noticeBoard/contract";
 import { EventsDoor } from "./events";
 
 // The "What's new" pop-up is another test's business; keep it quiet here.
@@ -85,10 +86,13 @@ const claimButton = (notices: Notices) =>
 beforeEach(() => {
   doors = [];
   document.body.replaceChildren();
+  // These tests are about the Events button itself, which the Notice Board hides while it is on (beta 12).
+  setNoticeBoardOn(false);
 });
 
 afterEach(() => {
   for (const door of doors) door.destroy();
+  setNoticeBoardOn(true);
   resetWeekend();
   resetWaveFeed();
   try {
@@ -266,7 +270,8 @@ describe("Events: a wave event's wave ready", () => {
     const { door, content } = await setup([invasion, hunt(12)]);
     setWaveFeed(wave());
     door.toggle();
-    expect(scrolled).toEqual([content.querySelector(".events-card--wave")]);
+    // The card, then its Start button (astra r2: in sight on a short screen too).
+    expect(scrolled).toEqual([content.querySelector(".events-card--wave"), content.querySelector(".wave-card__start")]);
     expect(content.querySelector(".wave-card__start")?.textContent).toContain("Start wave 10");
     door.toggle();
     expect(mark(door).hidden).toBe(true);

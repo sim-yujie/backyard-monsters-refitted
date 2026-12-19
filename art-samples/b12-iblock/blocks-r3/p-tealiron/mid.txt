@@ -1,0 +1,4 @@
+
+Ladder "TEAL STONE -> RED-HOT IRON" (concept-teal-redhot.png):
+- Level 4, TEAL STONE: a block of the Under Hall's carved teal-green stone, large stone panels, a few thick brass/copper structural bands; on top ONE broad raised teal stone cap (a single big bevelled step, like a plinth top), instead of spikes. Keep a lot of light teal area so it separates from grey steel at 44 px. No tiny seams or rivets.
+- Level 5, RED-HOT IRON: a horned furnace block: big orange-red glowing hot-iron face panels in a dark blackened steel frame; on top ONE dominant central dark iron peak and two THICK ivory bone horns rising from the top corners, curving upward and inward inside the footprint, unmistakable at 44 px. No minor competing spikes. Clearly the most powerful block.

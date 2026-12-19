@@ -1,3 +1,4 @@
+import { infoKey } from "@/ui/infoKey";
 import {
   NOTIFICATION_CATEGORY_IDS,
   setNotificationCategory,
@@ -25,7 +26,7 @@ interface CategoryText {
 
 export const NOTIFICATION_SETTINGS_TEXT = {
   title: "Notifications",
-  intro: "Choose what shows in your notification bell.",
+  intro: "Choose what shows on the Alerts poster of your Notice Board.",
   on: "On",
   off: "Off",
   alwaysOn: "Always on",
@@ -59,7 +60,7 @@ export const GAME_NOTICES_TEXT: CategoryText & { readonly why: string } = {
 };
 
 /** The row's icon, its label and hint, and a slot on the right for the switch. */
-const categoryRow = (text: CategoryText, id: string): { row: HTMLElement; hint: HTMLElement } => {
+const categoryRow = (text: CategoryText, id: string, key = false): { row: HTMLElement; hint: HTMLElement } => {
   const row = document.createElement("div");
   row.className = "notif-settings__row";
   row.dataset["category"] = id;
@@ -76,7 +77,11 @@ const categoryRow = (text: CategoryText, id: string): { row: HTMLElement; hint: 
   hint.setAttribute("aria-live", "polite");
   hint.textContent = text.hint;
   words.append(label, hint);
+  // The icon and the name say what a category is; its line is for a screen
+  // reader (kit-dialogs.css hides it from sight; owner, 18 Dec 2026: "too
+  // wordy"). Only the locked row keeps a "?", for why it cannot be turned off.
   row.append(icon, words);
+  if (key) row.append(infoKey(() => hint.textContent ?? "", text.label));
   return { row, hint };
 };
 
@@ -134,7 +139,7 @@ const switchRow = (
 
 /** The game notices' row: no switch, a lock and "Always on", and why. */
 const lockedRow = (): HTMLElement => {
-  const { row, hint } = categoryRow(GAME_NOTICES_TEXT, "game");
+  const { row, hint } = categoryRow(GAME_NOTICES_TEXT, "game", true);
   row.classList.add("notif-settings__row--locked");
   hint.textContent = `${GAME_NOTICES_TEXT.hint} ${GAME_NOTICES_TEXT.why}`;
   const badge = document.createElement("span");

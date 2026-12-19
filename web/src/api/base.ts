@@ -1,6 +1,8 @@
+import { shieldsField } from "@/game/attack/shieldedSources";
 import { post, send, type FormBody, type RequestOptions } from "./http";
 import { getSession } from "./auth";
 import { seasonFor, setSeason } from "@/game/season";
+import { setInfernoNextFrom } from "@/game/inferno/infernoNext";
 import { readCheckin, readWeekendState, setWeekend, setWeekendCheckin } from "@/game/weekend";
 import {
   BaseMode,
@@ -17,6 +19,7 @@ import type { AttackRoster, AttackTarget, AttackTargetKind } from "@/game/attack
 import { ATTACK_CHAMPION_PROPS, ATTACK_MONSTER_PROPS } from "@/game/attack/attackStats";
 import { ATTACK_STATS_STAMP } from "@/game/attack/attackStatsVersion";
 import { RULES_STAMP, startStamped } from "./rulesStamp";
+import { forgetOwnShield, loadEndsShield, noteOwnShield } from "@/game/attack/ownShield";
 
 /**
  * Base / yard routes. Mounted at /base/... with no /api/:apiVersion prefix and
@@ -31,6 +34,8 @@ const LOAD_PATH = "/base/load";
 const loadBase = async (body: BaseLoadRequest): Promise<BaseLoadResponse> => {
   const response = await post<BaseLoadResponse>(LOAD_PATH, { ...body });
   setSeason(seasonFor(response.activeevents ?? []));
+  // The Inferno's next part (beta 12, `INFERNO_NEXT`): every load carries the server's switch.
+  setInfernoNextFrom(response);
   // A foreign load (an attack, a visit) answers the same weekend: the server's, not the yard's.
   if (response.weekend !== undefined) setWeekend(readWeekendState(response.weekend), response.currenttime);
   // The owner's main-yard load: the weekend's daily check-in, while one runs.
@@ -126,6 +131,8 @@ export const loadOwnYard = async (
 
   const response = await loadBase(body);
   noteAwayJobs(response.completed);
+  // The player's own shield, for the "Attacking will end your shield" confirm.
+  noteOwnShield(response);
   return response;
 };
 
@@ -232,8 +239,10 @@ export const loadAttack = async (
   baseid: string,
   kind: AttackTargetKind,
   roster: AttackRoster,
-  options: { mapversion?: number; smartMoves?: string } = {},
+  options: { mapversion?: number; smartMoves?: string; shields?: "keep" | "use" } = {},
 ): Promise<BaseLoadResponse> => {
+  // The shielded outposts in reach: left out, or the player's yes to them (desk card pvp-war1).
+  const shields = options.shields ?? shieldsField(roster);
   const session = getSession();
 
   const body: BaseLoadRequest = {
@@ -248,9 +257,14 @@ export const loadAttack = async (
     stats: ATTACK_STATS_STAMP,
     // Smart moving (beta 9): the moves "Move & attack" agreed to, made by this same request.
     ...(options.smartMoves ? { smartmoves: options.smartMoves } : {}),
+    ...(shields ? { shields } : {}),
   };
 
-  return startStamped(loadBase(body));
+  const response = await startStamped(loadBase(body));
+  // The attack ended the player's own shield, as the server's
+  // `damageProtection` does for any attack but on a Map Room 1 tribe.
+  if (loadEndsShield(kind, body.mapversion)) forgetOwnShield();
+  return response;
 };
 
 /**

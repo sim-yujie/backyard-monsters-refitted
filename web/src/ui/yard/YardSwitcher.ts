@@ -13,7 +13,6 @@ import {
   seedOutpostLabels,
   setOutpostLabels,
 } from "@/game/yard/outpostLabels";
-import { classicLook } from "@/game/classicLook";
 import {
   outpostCountText,
   ownYardsOf,
@@ -26,6 +25,7 @@ import type { YardUiBinding } from "@/game/yard/YardStore";
 import { HOP_ART_LARGE_SIDES, hopArt } from "@/ui/friends/FriendHopButtons";
 import { gameIcon, gameIconUrl, iconAmount } from "@/ui/gameIcon";
 import { icon } from "@/ui/icons";
+import { isPhoneLayout } from "@/ui/phoneLayout";
 import "@/ui/styles/yard-switcher.css";
 
 /**
@@ -132,10 +132,31 @@ export interface YardSwitcherApi {
   readonly pin: (baseid: string, pin: boolean) => Promise<OutpostLabels>;
 }
 
+/**
+ * Where the list opens in the new HUD (owner, 16 Dec 2026): World chat's
+ * My yards tab, the chat drawer's second tab, instead of under the capsule.
+ * While world chat is off there is no drawer ({@link page} null) and the list
+ * opens under the capsule as before.
+ */
+export interface YardsDrawer {
+  /** The My yards tab's page, or null while world chat is off. */
+  readonly page: () => HTMLElement | null;
+  /** Opens the chat on its My yards tab. */
+  readonly open: () => void;
+  /** Folds the chat (a yard picked, Escape). */
+  readonly close: () => void;
+  /** Calls back when the My yards tab shows (true) or goes (false); returns the stop. */
+  readonly watch: (listener: (shown: boolean) => void) => () => void;
+  /** Whether the tab is offered: only while the switcher shows (not in the Inferno). */
+  readonly setAvailable: (available: boolean) => void;
+}
+
 export interface YardSwitcherOptions {
   /** A yard other than the open one was picked. */
   readonly onSelect: (target: OwnYardTarget) => void;
   readonly api?: YardSwitcherApi;
+  /** The new HUD's drawer the list opens in (`YardsDrawer`); none: under the capsule. */
+  readonly drawer?: YardsDrawer;
 }
 
 const DEFAULT_API: YardSwitcherApi = { rename: renameOutpost, pin: pinOutpost };
@@ -150,15 +171,18 @@ const make = <K extends keyof HTMLElementTagNameMap>(
 };
 
 /**
- * What stands above the list on the left: the World chat tab and, when chat
- * is off, the floating "?". The open list stops this far below the lowest.
+ * What stands above the list: the World chat tab and, when chat is off, the
+ * floating "?" on the left, and the top bar and the Notice Board's button.
+ * The open list stops this far below the lowest.
  */
-const LIST_CEILING = ".chat-box__tab, .guide-help--float";
+const LIST_CEILING = ".chat-box__tab, .guide-help--float, .hud--corner .hud__bar, .nb-door";
 const LIST_CEILING_GAP = 8;
 /** How long the arrows wait for the yard to go before they wake again. */
 const STEP_WAIT_MS = 2500;
 /** The name's fade, as `.yard-switcher__flash--out` runs it. */
 const FLASH_FADE_MS = 400;
+/** Pixels a finger moves down a phone's yards sheet heading to put the sheet away. */
+const SHEET_SWIPE = 50;
 /** The list never gets shorter than this, even on a very short screen. */
 const LIST_MIN_HEIGHT = 120;
 /** The fade at the top of a scrolled list (`.yard-switcher__rows--scrolled`): the open yard's row stays below it. */
@@ -197,10 +221,15 @@ export class YardSwitcher {
   private editing: { baseid: string; saving: boolean } | null = null;
   /** Outposts whose pin is on its way to the server. */
   private readonly pinning = new Set<string>();
+  /** The new HUD's drawer, and whether the list is showing in it now. */
+  private readonly drawer: YardsDrawer | null;
+  private inDrawer = false;
+  private readonly unwatchDrawer: () => void;
 
   constructor(options: YardSwitcherOptions) {
     this.onSelect = options.onSelect;
     this.api = options.api ?? DEFAULT_API;
+    this.drawer = options.drawer ?? null;
 
     this.element = make("div", "yard-switcher");
     this.element.hidden = true;
@@ -227,7 +256,7 @@ export class YardSwitcher {
     this.flash.setAttribute("aria-live", "polite");
     this.flash.hidden = true;
 
-    this.list = make("div", "yard-switcher__list");
+    this.list = make("div", "yard-switcher__list kit win-yards kit-bg--d");
     this.list.setAttribute("role", "dialog");
     this.list.setAttribute("aria-label", YARD_SWITCHER_TEXT.heading);
     this.list.hidden = true;
@@ -240,11 +269,21 @@ export class YardSwitcher {
     this.rows.addEventListener("click", this.onRowClick);
     this.rows.addEventListener("scroll", () => this.markScrolled(), { passive: true });
     this.list.append(this.heading, this.error, this.rows);
+    // A phone's sheet: a swipe down on its heading (or its grip above it) puts it away.
+    let swipeFrom: number | null = null;
+    this.heading.addEventListener("pointerdown", (event) => {
+      swipeFrom = isPhoneLayout() ? event.clientY : null;
+    });
+    this.heading.addEventListener("pointerup", (event) => {
+      if (swipeFrom !== null && event.clientY - swipeFrom > SHEET_SWIPE) this.toggle(false);
+      swipeFrom = null;
+    });
 
     this.element.append(this.flash, capsule, this.list);
     document.addEventListener("pointerdown", this.dismiss, true);
     document.addEventListener("keydown", this.dismiss, true);
     this.unsubscribe = onOutpostLabels(() => this.render());
+    this.unwatchDrawer = this.drawer?.watch((shown) => this.drawerShown(shown)) ?? (() => undefined);
   }
 
   get open(): boolean {
@@ -273,12 +312,16 @@ export class YardSwitcher {
     document.removeEventListener("pointerdown", this.dismiss, true);
     document.removeEventListener("keydown", this.dismiss, true);
     this.unsubscribe();
+    this.unwatchDrawer();
+    this.drawer?.setAvailable(false);
+    this.list.remove();
     this.element.remove();
   }
 
   private render(): void {
     const store = this.binding?.store;
     this.element.hidden = !store;
+    this.drawer?.setAvailable(Boolean(store));
     if (!store) return;
 
     const labels = outpostLabels();
@@ -288,7 +331,7 @@ export class YardSwitcher {
     const countText = outpostCountText(entries.length - 1);
     const main = store.target.kind !== "outpost";
     this.where.replaceChildren(
-      gameIcon(main ? "townhall" : classicLook() ? "outpostclassic" : "outpost", {
+      gameIcon(main ? "townhall" : "outpost", {
         size: 32,
         decorative: true,
         className: "yard-switcher__icon",
@@ -567,6 +610,37 @@ export class YardSwitcher {
   }
 
   private toggle(open: boolean): void {
+    // The new HUD: the list is World chat's My yards tab (the drawer's
+    // watcher, `drawerShown`, shows and puts it away); with world chat off
+    // it opens under the capsule as before.
+    if (this.drawer) {
+      if (open && this.drawer.page()) {
+        this.drawer.open();
+        return;
+      }
+      if (!open && this.inDrawer) {
+        this.drawer.close();
+        return;
+      }
+      if (this.list.parentElement !== this.element) this.element.append(this.list);
+    }
+    this.showList(open);
+  }
+
+  /** The drawer's My yards tab came up (the list moves in and fills it) or went. */
+  private drawerShown(shown: boolean): void {
+    const page = this.drawer?.page() ?? null;
+    if (shown && page) {
+      if (this.list.parentElement !== page) page.append(this.list);
+      this.inDrawer = true;
+      this.showList(true);
+    } else if (this.inDrawer) {
+      this.showList(false);
+      this.inDrawer = false;
+    }
+  }
+
+  private showList(open: boolean): void {
     // Only a list on screen has a place to keep: a hidden one reads 0.
     if (!open && this.open && this.rows.clientHeight > 0) lastListScroll = this.rows.scrollTop;
     if (!open && this.editing && !this.editing.saving) {
@@ -619,10 +693,17 @@ export class YardSwitcher {
    * Caps the open list's height so its top stays clear of what stands above
    * it on the left ({@link LIST_CEILING}), instead of running under the
    * World chat button. The list hangs from the switcher, so only its top moves.
+   *
+   * Only a list that opens upward: on a phone it is a bottom sheet, and where
+   * the capsule sits at the top left (beta 12, chat-ticker.css) it hangs
+   * down; their stylesheets cap those.
    */
   private fitList(): void {
     this.list.style.removeProperty("max-height");
+    // In the chat drawer the drawer's own height holds it (hud-new.css).
+    if (isPhoneLayout() || this.inDrawer) return;
     const list = this.list.getBoundingClientRect();
+    if (list.top >= this.button.getBoundingClientRect().bottom - 1) return;
     let ceiling = Number.NEGATIVE_INFINITY;
     for (const above of document.querySelectorAll<HTMLElement>(LIST_CEILING)) {
       const box = above.getBoundingClientRect();
@@ -653,6 +734,8 @@ export class YardSwitcher {
       this.button.focus();
       return;
     }
+    // In the chat drawer the chat stays open as it does for any press beside it.
+    if (this.inDrawer) return;
     if (event.target instanceof Node && this.element.contains(event.target)) return;
     this.toggle(false);
   };

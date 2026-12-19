@@ -12,6 +12,7 @@ import {
   lockerRows,
   overdriveBlocked,
   overdriveEndsAt,
+  rowState,
   runningUnlock,
   startGate,
   type LockerContext,
@@ -104,6 +105,18 @@ describe("lockerRows", () => {
     expect(state("C3")).toEqual({ kind: "available" });
     expect(state("C9")).toEqual({ kind: "locked", need: 3 });
     expect(state("C12")).toEqual({ kind: "locked", need: 4 });
+  });
+});
+
+describe("Gobbard (IC9), Moloch's Pit's floor 10 reward (beta 12)", () => {
+  it("is listed in the Strongbox, never for sale: its row says the pit floor until the pit unlocks him", () => {
+    const gobbard = entry("IC9");
+    expect(gobbard.pitFloor).toBe(10);
+    expect(rowState(gobbard, contextOf())).toEqual({ kind: "pit", floor: 10 });
+    expect(startGate(gobbard, contextOf())).toEqual({ reason: "pitMonster", floor: 10 });
+    expect(instantGate(gobbard, contextOf())).toEqual({ reason: "pitMonster", floor: 10 });
+    expect(gateText({ reason: "pitMonster", floor: 10 }, "inferno")).toBe("Clear Moloch's Pit floor 10 to unlock");
+    expect(rowState(gobbard, contextOf({ lockerdata: { IC9: { t: 2 } } }))).toEqual({ kind: "unlocked" });
   });
 });
 

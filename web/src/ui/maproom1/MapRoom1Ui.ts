@@ -105,7 +105,9 @@ export class MapRoom1Ui {
 
     this.view = lastView ?? (this.phone ? "list" : "map");
 
-    this.root = el("div", "mr1");
+    // `kit win-maproom`: the junkyard kit (kit.css, maproom1.css; owner 18 Dec
+    // 2026), and the map's root class for a background variant.
+    this.root = el("div", "mr1 kit win-maproom");
     this.root.setAttribute("role", "region");
     this.root.setAttribute("aria-label", "Map Room");
 
@@ -116,9 +118,11 @@ export class MapRoom1Ui {
     close.addEventListener("click", handlers.onClose);
     const title = el("h1", "mr1__title u-display", "Map Room");
     this.levelChip = el("span", "chip", "Level 1");
+    // The pins say what they are: the sentence is for a screen reader only (rule 9,
+    // notes/decisions/window-layout.md).
     const hint = el(
       "span",
-      "mr1__hint",
+      "mr1__hint u-visually-hidden",
       "Your neighbours and the wild monster tribes. Tap a pin to see it.",
     );
     this.phoneShield = el("span", "mr1__shield");

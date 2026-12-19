@@ -1,5 +1,6 @@
 import { readdirSync } from "fs";
 import { logger } from "./logger.js";
+import { isPagePicturePath, pagePicturesDir } from "./pagePictures.js";
 
 type StaticPaths = {
   prefixes: string[];
@@ -38,9 +39,29 @@ const readPublicDir = (): StaticPaths => {
 const { prefixes, files } = readPublicDir();
 
 /**
- * Whether a request is for a file in public/ rather than an API route.
+ * The folder the web page's own pictures are served from (`pagePictures.ts`),
+ * or null when there is none: then their paths are not static files here.
+ */
+export const PAGE_PICTURES_DIR = pagePicturesDir();
+
+if (PAGE_PICTURES_DIR === null) {
+  logger.error("No page pictures (server/page-pictures or ../web/public): the art name cannot serve /ui, /avatars and the rest");
+}
+
+/**
+ * Whether a request is for one of the page's pictures this server serves.
+ *
+ * @param {string} path - The request path.
+ * @returns {boolean} True when the page-pictures folder exists and the path is in one of its folders.
+ */
+export const isServedPagePicture = (path: string) => PAGE_PICTURES_DIR !== null && isPagePicturePath(path);
+
+/**
+ * Whether a request is for a file in public/ (or one of the page's pictures)
+ * rather than an API route.
  *
  * @param {string} path - The request path.
  * @returns {boolean} True when koa-static should handle the request.
  */
-export const isStaticPath = (path: string) => files.has(path) || prefixes.some((prefix) => path.startsWith(prefix));
+export const isStaticPath = (path: string) =>
+  files.has(path) || prefixes.some((prefix) => path.startsWith(prefix)) || isServedPagePicture(path);

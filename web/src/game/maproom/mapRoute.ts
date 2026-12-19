@@ -1,4 +1,5 @@
 import { getSession } from "@/api/auth";
+import { noteOwnShield } from "@/game/attack/ownShield";
 import type { BaseLoadResponse, BuildingDataMap } from "@/api/types";
 
 /**
@@ -71,7 +72,7 @@ export const mapRoomOf = (save: BaseLoadResponse): MapRoomChoice =>
 
 /** What the Map button says when there is no Map Room yet. */
 export const NO_MAP_ROOM_TEXT =
-  "Build a Map Room to see your neighbours and the wild monster tribes.";
+  "See your neighbours and the wild monster tribes.";
 
 /* ── The deciding load, handed on ──────────────────────────────────────── */
 
@@ -89,6 +90,8 @@ let primed: { userId: number | null; at: number; save: BaseLoadResponse } | null
  */
 export const primeOwnYard = (save: BaseLoadResponse, at = Date.now()): void => {
   primed = { userId: getSession()?.userId ?? null, at, save };
+  // The yard's latest shield, a bought one included (`ownShield.ts`).
+  noteOwnShield(save, at);
 };
 
 /** What {@link primeFromYard} reads off the own yard's store (`YardStore`). */

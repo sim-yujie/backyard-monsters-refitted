@@ -1,4 +1,5 @@
 import type { OffsetCell } from "@/game/HexGrid";
+import { whyWrap } from "@/ui/yard/whyBubble";
 import { IDLE_HELPER_URL } from "@/game/maproom/mapPicture";
 import {
   campGroupOn,
@@ -71,7 +72,7 @@ export const MAP_FILTER_TEXT = {
   campStatus: "Camp status: the same for every player",
   destroyedHint: "Any player can destroy a camp. It regrows 12 hours later.",
   tribes: "Tribe",
-  tribesLabel: "Tribes: pick one or more",
+  tribesLabel: "Tribes",
   allTribes: "All",
   clear: "Clear all",
   countNote: "Dimmed means not a match. Only the part of the map loaded so far is counted.",
@@ -164,7 +165,7 @@ export class MapFilterControl {
   private idleListKey = "";
 
   constructor(private readonly options: MapFilterControlOptions) {
-    this.element = el("section", "mr2-float mr2-filter");
+    this.element = el("section", "mr2-float mr2-filter kit win-maproom");
     this.element.id = "mr2-filter";
     this.element.hidden = true;
     this.element.setAttribute("aria-label", MAP_FILTER_TEXT.title);
@@ -247,11 +248,14 @@ export class MapFilterControl {
       tribes.append(chip);
     }
 
+    // Rules the player learns by playing need no sentence (owner, 27 Oct
+    // 2026; rule 9, notes/decisions/window-layout.md): the camp-status line
+    // and how camps regrow stay for a screen reader only.
     camps.append(
       el("h3", "mr2-filter__subtitle", MAP_FILTER_TEXT.camps),
-      el("p", "mr2-filter__label", MAP_FILTER_TEXT.campStatus),
+      el("p", "mr2-filter__label u-visually-hidden", MAP_FILTER_TEXT.campStatus),
       state.row,
-      el("p", "mr2-filter__note", MAP_FILTER_TEXT.destroyedHint),
+      el("p", "mr2-filter__note u-visually-hidden", MAP_FILTER_TEXT.destroyedHint),
       el("p", "mr2-filter__label", MAP_FILTER_TEXT.tribesLabel),
       tribes,
     );
@@ -261,15 +265,18 @@ export class MapFilterControl {
     const words = el("div", "mr2-filter__count-words");
     this.count = el("p", "mr2-filter__count");
     this.count.setAttribute("aria-live", "polite");
-    this.countNote = el("p", "mr2-filter__note", MAP_FILTER_TEXT.countNote);
+    // How the count is made, for a screen reader: dimmed camps show it on the map.
+    this.countNote = el("p", "mr2-filter__note u-visually-hidden", MAP_FILTER_TEXT.countNote);
     words.append(this.count, this.countNote);
     this.clear = button("mr2-filter__clear", MAP_FILTER_TEXT.clear);
     this.clear.addEventListener("click", () => this.change(NO_FILTER));
-    foot.append(words, this.clear);
+    // Greyed with nothing filtered: a tap says so (whyBubble.ts).
+    this.clear.dataset["why"] = MAP_FILTER_TEXT.off;
+    foot.append(words, whyWrap(this.clear, "mr2-filter__clear-wrap"));
 
     this.element.append(head, body, foot);
 
-    this.toggle = button("mr2-tool mr2-filter__toggle");
+    this.toggle = button("mr2-tool mr2-filter__toggle kit win-maproom");
     // A badge with how many filters are on, so a dimmed map is not taken for a slow one.
     this.badge = el("span", "mr2-filter__badge");
     this.badge.setAttribute("aria-hidden", "true");
@@ -282,7 +289,7 @@ export class MapFilterControl {
     document.addEventListener("keydown", this.dismiss, true);
 
     // Next idle on the map: the helper, the words and the count, then a close that ends the run.
-    this.nav = el("div", "mr2-float mr2-idle-nav");
+    this.nav = el("div", "mr2-float mr2-idle-nav kit win-maproom");
     this.nav.setAttribute("role", "group");
     this.nav.setAttribute("aria-label", MAP_FILTER_TEXT.nextIdle);
     this.navNext = button("mr2-idle-nav__next");
@@ -432,6 +439,8 @@ export class MapFilterControl {
 
   private renderCount(): void {
     this.count.textContent = countText(this.lastCount, this.filter);
+    // "Nothing filtered" is what a greyed Clear all already says: a screen reader's only.
+    this.count.classList.toggle("u-visually-hidden", !filterOn(this.filter));
     this.countNote.hidden = !filterOn(this.filter);
   }
 

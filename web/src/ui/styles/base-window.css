@@ -70,8 +70,14 @@
 .base-window .mr2-cell__title {
   font-size: 20px;
   line-height: 1.15;
-  overflow-wrap: break-word;
+  /* Breaks between words only: a long word is drawn smaller until it fits
+     (`fitName`, BaseWindow.ts); only one too long even at its smallest breaks. */
+  overflow-wrap: normal;
   hyphens: none;
+}
+
+.base-window .mr2-cell__title.base-window__name--break {
+  overflow-wrap: anywhere;
 }
 
 /* A long name (a player's, "Legionnaire camp") a size down, so it breaks between words only. */
@@ -170,12 +176,6 @@
   box-shadow: inset 0 1px 2px rgb(0 0 0 / 50%);
 }
 
-/* Classic: a dark espresso track in the cream window, so green and amber keep their contrast. */
-:root[data-skin="flash"] .base-window .base-window__bar {
-  border: 1.5px solid #8f6f47;
-  background: #3a2616;
-}
-
 .base-window .base-window__bar--hurt {
   --health-fill: #f2b230;
 }
@@ -221,11 +221,6 @@
   background: repeating-linear-gradient(135deg, rgb(224 82 82 / 18%) 0 4px, transparent 4px 8px), #18202a;
 }
 
-:root[data-skin="flash"] .base-window .base-window__bar--empty {
-  border-color: rgb(224 82 82 / 55%);
-  background: repeating-linear-gradient(135deg, rgb(224 82 82 / 22%) 0 4px, transparent 4px 8px), #3a2616;
-}
-
 /* Empty: no take-over zone or mark, the hatching runs end to end (neon r2). */
 .base-window__bar--empty :is(.base-window__bar-zone, .base-window__bar-marker) {
   display: none;
@@ -235,11 +230,6 @@
 .base-window__bar--empty + .base-window__bar-caption .game-icon--health {
   filter: grayscale(1) brightness(2.6);
   opacity: 0.8;
-}
-
-:root[data-skin="flash"] .base-window__bar--empty + .base-window__bar-caption .game-icon--health {
-  filter: grayscale(1);
-  opacity: 0.6;
 }
 
 .base-window__health {
@@ -623,6 +613,33 @@
   }
 }
 
+/* An upright phone, another player's yard (19 Dec sheet): the four small
+   plates two by two, each with its whole word ("Me…", "Tru…" before), and
+   the yard's details scroll in their own plate, so the Status under them
+   stays in sight above the plates. */
+@media (max-width: 620px) {
+  .base-window .base-window__row.yard-card__row--second {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .base-window--player > .panel__body {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .base-window--player .base-window__columns {
+    min-height: 0;
+    grid-template-rows: minmax(120px, 1fr) auto;
+  }
+
+  .base-window--player .base-window__about {
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+  }
+}
+
 /* Upright phone: the window sits under the map's tool row (Find, Mail,
    Filter, Key), so its name plate and X never lie over those buttons; the
    plates share one line with their short words ("Repeat", "Look"). */
@@ -701,6 +718,28 @@
   }
 }
 
+/* A computer or a tablet: the two columns fill the body and each scrolls on
+   its own, fading where more is (as on a phone on its side), so no row is cut
+   by the window's rim (19 Dec sheet: the Repeat plan's third row was cut at
+   the bottom while the left column stood empty). */
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .base-window > .panel__body {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .base-window .base-window__columns {
+    min-height: 0;
+  }
+
+  .base-window .base-window__about,
+  .base-window .base-window__side {
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+  }
+}
+
 /* Phone on its side: two columns stay and each scrolls on its own, fading
    where more is (as the outpost window's do). The plates have room for their
    whole words (neon r1). */
@@ -775,7 +814,42 @@
   }
 }
 
-/* Classic: a greyed plate's icon keeps a dark edge, like its words (neon r2). */
-:root[data-skin="flash"] .base-window__foot .btn[disabled] .map-icon {
-  filter: drop-shadow(0 1px 0 rgb(0 0 0 / 65%)) drop-shadow(0 -1px 0 rgb(0 0 0 / 40%));
+/* Repeats left (beta 12): at the foot of the plan's column, right above the Repeat attack plate. */
+.base-window__side > .auto-attack-meter {
+  margin-top: auto;
+}
+
+/* A phone on its side: Repeats left and the reasons over the plates share one line (`BaseWindow`). */
+.base-window__note-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  gap: var(--space-2);
+  margin: 0 var(--space-4) var(--space-1);
+}
+
+.base-window__note-row:not(:has(> :not([hidden], .base-window__detail-hidden))) {
+  display: none;
+}
+
+.base-window__note-row .base-window__foot-note {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+
+/* Beside the reasons the meter keeps to its words: they take what is left. */
+.base-window__note-row .auto-attack-meter:has(~ .base-window__foot-note:not([hidden])) {
+  flex: 0 1 auto;
+}
+
+.base-window__note-row .auto-attack-meter:has(~ .base-window__foot-note:not([hidden])) .auto-attack-meter__bar {
+  min-width: 48px;
+  max-width: 120px;
+}
+
+.base-window__note-row .auto-attack-meter:has(~ .base-window__foot-note:not([hidden])) .auto-attack-meter__next {
+  display: none;
 }

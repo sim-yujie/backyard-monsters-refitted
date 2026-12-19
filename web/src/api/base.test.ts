@@ -16,6 +16,8 @@ import manifest from "@/game/combat/rules/MANIFEST.json";
 import type { AttackRoster } from "@/game/attack/attackTarget";
 import { currentSeason, setSeason } from "@/game/season";
 import { ATTACK_CHAMPION_PROPS, ATTACK_MONSTER_PROPS } from "@/game/attack/attackStats";
+import { forgetOwnShield, noteOwnShield, ownShieldLeft } from "@/game/attack/ownShield";
+import { runAutoAttack } from "./autoAttack";
 
 /** A real own-yard load of the sandbox account, captured from the dev server. */
 const sandbox = JSON.parse(
@@ -152,6 +154,17 @@ describe("loadAttack", () => {
     await loadAttack("1000", "main", sandboxRoster());
     expect(sent[0]!.body.get("rules")).toBe(manifest.version);
     expect(RULES_STAMP).toMatch(/^[0-9a-f]{16}$/);
+  });
+
+  it("says what to do with the shielded outposts in reach (desk card pvp-war1)", async () => {
+    stubFetch();
+    const roster = sandboxRoster();
+    const shielded = { ...roster, sources: [...roster.sources, { baseid: "9", m: { housed: { C1: 1 } }, shield: { ends: 1, col: 1, row: 1 } }] };
+    await loadAttack("1000", "main", roster);
+    await loadAttack("1000", "main", shielded);
+    await loadAttack("1000", "main", { ...roster, keepShields: true });
+    await loadAttack("1000", "wild", roster, { smartMoves: "k", shields: "keep" });
+    expect(sent.map((call) => call.body.get("shields"))).toEqual([null, "use", "keep", "keep"]);
   });
 
   it("carries this page's attack-stats stamp beside it (beta 10)", async () => {
@@ -309,5 +322,30 @@ describe("the season off a base load", () => {
     stubFetch({ basesaveid: 9, buildingdata: {} });
     await viewBase("21970243208", "wild");
     expect(currentSeason()).toBe("normal");
+  });
+});
+
+describe("an attack start forgets the player's own shield where the server ends it (owner, 15 Dec 2026)", () => {
+  const shielded = (): void => noteOwnShield({ protected: Date.now() / 1000 + 86_400, currenttime: Date.now() / 1000 });
+  afterEach(() => forgetOwnShield());
+
+  it("a Map Room 2 camp, a player's yard and a Repeat attack end it", async () => {
+    stubFetch();
+    shielded();
+    await loadAttackOn({ baseid: "21970243208", kind: "wild", roster: sandboxRoster() });
+    expect(ownShieldLeft()).toBe(0);
+    shielded();
+    await loadAttackOn({ baseid: "1000", kind: "main", roster: sandboxRoster(), mapversion: 1 });
+    expect(ownShieldLeft()).toBe(0);
+    shielded();
+    await runAutoAttack("21970243208");
+    expect(ownShieldLeft()).toBe(0);
+  });
+
+  it("a Map Room 1 tribe keeps it", async () => {
+    stubFetch();
+    shielded();
+    await loadAttackOn({ baseid: "11", kind: "wild", roster: sandboxRoster(), mapversion: 1 });
+    expect(ownShieldLeft()).toBeGreaterThan(0);
   });
 });

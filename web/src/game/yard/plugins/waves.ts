@@ -4,10 +4,12 @@ import { waveApi, type WaveApi, type WaveStatus } from "@/api/waves";
 import { setRaidRun } from "@/game/raid/raidSession";
 import { rememberWaveArmy } from "@/game/waves/waveText";
 import { raidWatch } from "@/game/raid/raidWatch";
-import { setWaveFeed } from "@/game/waves/waveFeed";
+import { requestWaveCard, setWaveFeed } from "@/game/waves/waveFeed";
+import { brukkargIntroPopup } from "@/ui/eventYards/BrukkargIntro";
 import { waveIntroPopup } from "@/ui/waves/WaveScreens";
 import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
 import { screenBusy } from "./announcements";
+import { boardTakesOver } from "@/ui/noticeBoard/contract";
 
 /**
  * Own-yard plugin for the wave events (beta 10, Wild Monster Invasion), on
@@ -136,12 +138,18 @@ export const wavesYardPlugin: YardPlugin = (mounts) => {
     clearTimeout(introTimer);
     if (gone || document.hidden || intro || !status || status.beaten !== 0 || status.lost !== 0) return;
     if (raidWatch.current || !introDue(status.run)) return;
+    // The Notice Board's Events tab has the intro as a NEW poster (beta 12).
+    if (boardTakesOver("waveIntro")) return;
     if (screenBusy(mounts)) {
       introTimer = setTimeout(showIntro, INTRO_WAIT_MS);
       return;
     }
     const run = status.run;
-    intro = waveIntroPopup(status, go, () => markIntroSeen(run)).mount(overlay.modal);
+    // Brukkarg War meets its boss instead (beta 12): his portrait, three lines and "View event".
+    intro =
+      status.event === "brukwar"
+        ? brukkargIntroPopup(requestWaveCard, () => markIntroSeen(run)).mount(overlay.modal)
+        : waveIntroPopup(status, go, () => markIntroSeen(run)).mount(overlay.modal);
   };
   const apply = (): void => {
     showIntro();

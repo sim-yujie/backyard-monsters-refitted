@@ -11,12 +11,16 @@ import {
   type Game,
 } from "./game";
 import { checkAttackDock, openAttack } from "./attackDock";
+import { checkChatLayouts } from "./chatLayouts";
 import { checkFan, checkFanPresses } from "./fan";
+import { checkHudNew } from "./hudNew";
 import { checkOutpostBonus, checkOutpostBonusBesidePanel } from "./outpostBonus";
+import { checkLongAlerts, checkTodayBoard } from "./todayBoard";
 import { checkTopBar } from "./topBar";
 import { checkWeatherLock } from "./weatherLock";
 import { checkFriendMenu, leaveFriendYard, openFriendYard } from "./friendYard";
 import { knownFailure } from "./knownFailures";
+import { retryOnlyBrowserCrashes } from "./crashRetry";
 import { checkWindow, pageFacts, type CheckArgs, type CheckReport } from "./measure";
 import { selectedProfiles, type Profile } from "./profiles";
 import { settings } from "./settings";
@@ -30,14 +34,25 @@ import { CHAT_WINDOWS, MAX_TABS, WINDOWS, type WindowCase } from "./windows";
 
 const TOLERANCE = 2;
 
-/** Lets a window finish opening: its finite animations end (glows that loop forever are ignored). */
-const animationsDone = async (page: Page, selector: string): Promise<void> => {
+/**
+ * Lets a window finish opening: its finite animations end (glows that loop
+ * forever are ignored), its own and those of the boxes around it, as the
+ * Notice Board's fade sits on its wrapper (`.nb` around `.nb__board`): on a
+ * CI runner short of frames that fade was still at the start for all of the
+ * 8 s (run 50032595292, 17 Dec 2026: "the window (.nb__board) is not on the
+ * screen" at 768x1024, then found by its next check).
+ */
+export const animationsDone = async (page: Page, selector: string): Promise<void> => {
   await page
     .evaluate(async (panelSelector) => {
       const panel = [...document.querySelectorAll(`.overlay__layer ${panelSelector}`)].pop();
       if (!panel) return;
-      const running = panel
-        .getAnimations({ subtree: true })
+      const running = document
+        .getAnimations()
+        .filter((animation) => {
+          const target = (animation.effect as KeyframeEffect | null)?.target;
+          return Boolean(target && (target.contains(panel) || panel.contains(target)));
+        })
         .filter((animation) =>
           Number.isFinite(Number(animation.effect?.getComputedTiming().endTime ?? Infinity)),
         );
@@ -90,8 +105,9 @@ const expectWindow = async (
     tolerance: TOLERANCE,
     ...(win.closeButton === undefined ? {} : { closeSelector: win.closeButton }),
     ...(win.allTabs ? { allTabs: true } : {}),
-    ...(win.inSight ? { inSight: win.inSight } : {}),
+    ...(win.inSight && (!win.inSightOn || win.inSightOn.includes(profile.id)) ? { inSight: win.inSight } : {}),
     ...(win.list ? { listSelector: win.list } : {}),
+    ...(win.listReachable ? { listReachable: true } : {}),
   });
   const box = report.panel
     ? `${report.panel.width}x${report.panel.height} at ${report.panel.left},${report.panel.top}`
@@ -206,6 +222,7 @@ const CHAT_MIN_LINES = 3;
  * known failure (knownFailures.ts) skips its step and is listed as "fixme".
  */
 export const defineLayoutSuite = (profileIds: readonly string[]): void => {
+  retryOnlyBrowserCrashes();
   for (const profile of selectedProfiles().filter((item) => profileIds.includes(item.id))) {
     test(`${profile.id} ${profile.width}x${profile.height}: every window`, async ({
       browser,
@@ -254,6 +271,15 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
               tally.skipped.push(`${win.id}+chat (${said})`);
               return false;
             }
+            // A phone on its side opens World chat as a full sheet over the
+            // dock (beta 12): there is no window to open beside it.
+            if (await page.locator('.chat-box--open[data-sheet="full"]').isVisible().catch(() => false)) {
+              const why = "World chat is a full sheet on this screen";
+              tally.skipped.push(`${win.id}+chat (${why})`);
+              test.info().annotations.push({ type: "skipped", description: `${win.id}+chat: ${why}` });
+              await closeWorldChat(page);
+              return false;
+            }
             expect
               .soft(await chatLines(page), `World chat lines on ${profile.label}`)
               .toBeGreaterThanOrEqual(CHAT_MIN_LINES);
@@ -263,6 +289,20 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
           });
         }
         await closeAll(page);
+        await closeWorldChat(page);
+
+        // World chat open, then with the yards list (chatLayouts.ts, beta 12).
+        const chatLayouts: WindowCase = {
+          id: "chat-layouts",
+          label: "World chat open with the yards list",
+          panel: ".chat-box",
+          items: null,
+          optional: true,
+          why: "World chat is off on this yard",
+          tabs: false,
+          open: async () => true,
+        };
+        await windowStep(page, profile, chatLayouts, chatLayouts.id, tally, () => checkChatLayouts(page, profile));
         await closeWorldChat(page);
 
         // The top bar (topBar.ts): every readout whole, clear of the account
@@ -293,6 +333,33 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
         // Quick presses on More (fan.ts): never a hidden bubble (live bug #94).
         const fanPresses: WindowCase = { ...fan, id: "more-presses", label: "Quick presses on More" };
         await windowStep(page, profile, fanPresses, fanPresses.id, tally, () => checkFanPresses(page, profile));
+
+        // The Notice Board's Today tab on a desktop board (todayBoard.ts): every
+        // poster whole, the Alerts down the first column (owner, 15 Dec 2026).
+        const today: WindowCase = {
+          id: "notice-board-today",
+          label: "Notice Board Today",
+          panel: ".nb__board",
+          items: null,
+          optional: true,
+          why: "phones swipe it; the layout account may have no quests",
+          tabs: false,
+          open: async () => true,
+        };
+        await windowStep(page, profile, today, today.id, tally, () => checkTodayBoard(page, profile));
+
+        // A long Alerts list scrolls inside its own paper, phones too (owner, 15 Dec 2026).
+        const longAlerts: WindowCase = {
+          id: "notice-board-alerts",
+          label: "Notice Board long Alerts",
+          panel: ".nb__board",
+          items: null,
+          optional: true,
+          why: "no Notice Board on this yard",
+          tabs: false,
+          open: async () => true,
+        };
+        await windowStep(page, profile, longAlerts, longAlerts.id, tally, () => checkLongAlerts(page, profile));
 
         // The outpost view's bonus button and its busiest rows (OutpostBonus.ts),
         // put on the sandbox yard's row under the top bar: a sandbox has no outposts.
@@ -326,8 +393,9 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
         // friend's-yard step after it reloads the page anyway).
         const building: WindowCase = {
           id: "building",
-          label: "Building side panel",
-          panel: ".building-panel",
+          // Every building's card is a centred window now (owner, 17 Dec 2026).
+          label: "Building window",
+          panel: ".building-window",
           items: null,
           optional: true,
           tabs: false,
@@ -341,12 +409,12 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
           return null;
         });
 
-        // A building's side panel beside the outpost bonus (live bug #99,
-        // 13 Dec 2026): its rows shut, and open again beside it, clear of it.
+        // A building's window beside the outpost bonus (live bug #99,
+        // 13 Dec 2026): its rows shut, and open again, its name and close clear.
         const bonusBeside: WindowCase = {
           id: "outpost-bonus-beside-panel",
-          label: "Outpost bonus beside a building's panel",
-          panel: ".building-panel",
+          label: "Outpost bonus beside a building's window",
+          panel: ".building-window",
           items: null,
           optional: true,
           tabs: false,
@@ -379,6 +447,19 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
           }
           return null;
         });
+
+        // The new HUD arrangement, the default (owner's grilling, 16 Dec 2026;
+        // hudNew.ts): every step above ran in it; here its pieces, every
+        // readout whole, and the chat drawer's tabs.
+        const hudNew: WindowCase = {
+          id: "hud-new",
+          label: "New HUD arrangement",
+          panel: ".hud--corner",
+          items: null,
+          tabs: false,
+          open: async () => true,
+        };
+        await windowStep(page, profile, hudNew, hudNew.id, tally, () => checkHudNew(page, profile));
 
         // Very last: the attack screen's dock (owner, 18 Nov 2026), on a real
         // attack on a wild monster tribe. It leaves the yard, so nothing follows.

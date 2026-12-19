@@ -1,0 +1,46 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+You are painting a premium EVENT POSTER for our game Backyard Monsters Revamped (a monster base-building and raiding strategy game). It hangs on the game's Notice Board and opens big when tapped. The game's owner rejected the last round because the characters did NOT look like the game's real characters, so LIKENESS TO THE REFERENCE IS THE FIRST PRIORITY, above drama and style.
+
+Attached references:
+- korath-3d-ref.png (THE MOST IMPORTANT REFERENCE): KORATH, the hero, as the game's NEW in-game 3D model from many angles, with a close-up of his face. Paint HIM, exactly this model.
+- korath-poster-ref.png: top, TODAY'S Monster Madness poster (Korath breathing fire at a junk-built machine-tower, sparks, debris and lightning in a smoky sky): repaint THIS idea and composition. Bottom, the game's own FIRE BREATH effect for Korath: the breath in the poster must look like this.
+- finish-posters-modern.png: our two APPROVED posters (Frostmaw, left; Brukkarg, right). Match their finish, quality and framing: one big hero, dramatic cinematic light, a rich environment, polished key-art finish. Do NOT copy their characters, colours or scenes.
+- yard-buildings-ref.png: the REAL buildings of a player's yard (wooden, bolted, junk-built, chunky). Any building in the scene must look like these, not like medieval castles.
+
+WHO KORATH IS (copy the 3D model):
+- A huge, hunched, gorilla-like lava golem that walks on his knuckles: massive arms and shoulders, a small head set low and forward between the shoulders, short thick legs, round heavy fists and feet.
+- His whole body is made of rounded, lumpy DARK-BROWN / near-black volcanic rock plates, with bright glowing ORANGE-YELLOW LAVA showing in the cracks between every plate (a network of glowing seams).
+- Armour: a thick scratched dark-steel band/yoke across his shoulders and upper back, with bolts; jagged grey-steel blade-like plates sticking up from his back and shoulders; a heavy steel cuff with short conical spikes around each wrist.
+- Face: a blunt rock face with a pointed rocky brow ridge, narrow glowing yellow eyes and a wide jagged mouth glowing yellow-white from the lava inside.
+- Colours: dark brown-black rock, glowing orange and yellow cracks, grey steel. No horns, no hair, no fur, no extra limbs, no wings.
+
+THE FIRE BREATH (copy the game's effect in korath-poster-ref.png): from his wide-open glowing mouth bursts a short bright white-yellow flame lick, which swells into a long wide PLUME of billowing, puffy, rounded FIRE-CLOUD BALLS (glossy orange and yellow fireballs packed together like a rolling explosion), with thin golden heat arcs and flame ribbons curling through it and darker brown-black smoke billows with glowing undersides trailing behind; embers and sparks fly off it.
+
+THE MODERN LOOK:
+1. Premium stylised 3D-render key art, like the splash art of a top mobile strategy game, with the characters rendered like the game's own clean 3D models: smooth sculpted forms, crisp edges, glossy highlights, careful materials, rich but not neon colour.
+2. Cinematic light: warm key light from the upper left, a coloured rim light separating the hero from the background, readable medium shadows, atmospheric depth behind.
+3. No humans, no invented creatures, not photoreal, not grainy, not a sticker or clip-art look, no thick cartoon outlines.
+
+FORMAT AND COMPOSITION (strict):
+- Portrait 3:4 (for example 1152x1536). If your tool can only make 2:3 (1024x1536), keep the top 6% and bottom 6% as simple continuing background so it can be cropped to 3:4.
+- The TOP 18% is calm background only (sky, haze, distant scenery): nothing reaches into it; the game prints the title there.
+- The hero's FACE and the key action sit between 25% and 50% of the height, centred left-to-right.
+- On a phone the poster is cropped to the CENTRAL 45% of the width: the hero's face and body (and for Krallen her claws) must sit inside that central column.
+- The bottom 25% is calmer and a little darker (ground, foreground): a glass text panel covers it.
+- Full-bleed painting: no border, no frame, no vignette box.
+- ABSOLUTELY NO text, letters, numbers, logos, signatures or watermarks anywhere.
+
+THE CONCEPT FOR THIS POSTER:
+Repaint TODAY'S Monster Madness poster (korath-poster-ref.png) as a premium Modern poster: KORATH, big and close, in three-quarter view, hunched forward on his knuckles in a smoky battlefield, head thrust forward and turned toward the lower right, BREATHING FIRE: the game's billowing fire-cloud plume blasts from his mouth diagonally down and to the right, smashing into the base of a tall junk-built metal machine-tower (riveted steel, pipes, a cannon, like the yard's buildings) at the right edge, which bursts apart in sparks and flying debris. His lava cracks and the fire light his face and armour from below; behind him a dark, smoky, ember-filled storm sky with a crackle of lightning low behind the tower (keep the top 18% calm, dark smoke only). His face and open mouth sit in the centre, between 25% and 50% of the height; the plume runs from the centre down to the lower right. Ground: scorched rocks and scattered scrap, darker at the bottom. Mood: raw power, chaos, MADNESS. Polished: this is the one final version.
+
+Before saving, compare your result with the main reference side by side: if the hero's body plan, head, surface or colours differ from the reference, or any text crept in, or something reaches into the top 18%, regenerate once with the fix.
+
+THIS IS A FIX PASS. The LAST attached image, poster.png, is our previous take of this poster. KEEP its composition, scene, pose, character design, colours, lighting and finish, and change ONLY this:
+- His HEAD: lower and further forward, slung LOW between and slightly below his massive shoulders and under the front of the steel shoulder yoke, as in the 3D model (the back and shoulders rise above the head). Keep the whole face, including the open fire-breathing mouth, between 26% and 40% of the poster height and centred (on the PC card a glass panel covers everything below about 42%): move the whole of Korath up in the frame if needed (nothing in the top 18%).
+- REMOVE the two curved steel horn-like pieces beside his face: in the model the jagged grey steel blade plates sit only on his shoulders and back, and nothing frames his face.
+- Keep the bold, bright glowing lava seams between medium-size rounded rock plates (as in this take), and add a few thin branching cracks inside the larger plates, like the model.
+- His face: the model's pointed rocky brow ridge running down the middle of the forehead, narrow glowing yellow eyes, and a wide jagged glowing mouth open as it breathes the fire.
+- Keep the fire plume (the game's billowing fire-cloud balls), the tower, the sky and the ground. Polish everything: this is the final poster.
+
+Save the final PNG as madness-r2.png in the current working directory.

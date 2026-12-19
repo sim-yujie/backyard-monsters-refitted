@@ -1,11 +1,13 @@
+import { startTitleRarity } from "./services/titles/rarity.js";
 import { startScheduleRefresh } from "./services/events/eventSchedule/scheduleCache.js";
 import { freezeIfDue, syncCatalogue } from "./services/events/eventSchedule/scheduleSave.js";
 import { startMaintenanceRefresh } from "./services/admin/maintenance.js";
 import { startBotCheckSwitchRefresh } from "./services/user/botCheckSettings.js";
 import { getCurrentDateTime } from "./utils/getCurrentDateTime.js";
 import { ensureWelcomeLaunch } from "./services/events/mr2Welcome.js";
+import { ensureRookieLaunch } from "./services/events/rookiePass.js";
+import { recordServerStart } from "./services/admin/serverStarts.js";
 import Koa, { type Next } from "koa";
-import serve from "koa-static";
 import ormConfig from "./mikro-orm.config.js";
 import router from "./app.routes.js";
 
@@ -24,9 +26,7 @@ import { playTracker } from "./middleware/playTracker.js";
 import { processLanguagesFile } from "./middleware/processLanguageFile.js";
 import { logMissingAssets, requestLogging } from "./middleware/requestLogging.js";
 import { corsCacheControl } from "./middleware/corsCacheControlSetup.js";
-import { byteRanges } from "./middleware/byteRanges.js";
-import { notModified, tagFile } from "./middleware/notModified.js";
-import { isStaticPath } from "./utils/staticPaths.js";
+import { makeStaticFiles } from "./middleware/staticFiles.js";
 import { Env } from "./enums/Env.js";
 import { initAnticheat } from "./scripts/anticheat/anticheat.js";
 import { initialize as initVersionManifest } from "./config/VersionManifestConfig.js";
@@ -58,6 +58,9 @@ import { startWatchState } from "./services/watch/watchState.js";
 import { startAllianceProgress } from "./services/alliance/progressFeed.js";
 import { setQuestFactsReader, sqlQuestFacts } from "./services/quests/facts.js";
 import { startAlertSweep } from "./services/alerts/alertSweep.js";
+import { startTelegramBridge } from "./services/telegramBridge/bridge.js";
+import { loadBridgeSwitch } from "./services/telegramBridge/bridgeSwitch.js";
+import { postAsGameTeam } from "./chat/chatGameTeamPost.js";
 import { startDailySummary } from "./services/alerts/dailySummary.js";
 import { trackResponseTimes } from "./services/health/responseTimes.js";
 import { turnstileSecretKey } from "./services/auth/turnstile.js";
@@ -169,12 +172,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // Serve static files
   app.use(processLanguagesFile);
 
-  const staticFiles = serve("public/", { setHeaders: tagFile });
-  // Range requests get just the bytes asked for, which iPhone Safari needs to
-  // play music; a file the browser already has gets an empty 304.
-  app.use((ctx, next) =>
-    isStaticPath(ctx.path) ? byteRanges(ctx, () => notModified(ctx, () => staticFiles(ctx, next))) : next(),
-  );
+  // The game's art in public/ and the web page's own pictures (`middleware/staticFiles.ts`).
+  app.use(makeStaticFiles());
 
   process.on("unhandledRejection", (reason, promise) => {
     logger.error(`Unhandled Rejection at: ${promise} reason: ${reason}`);
@@ -212,6 +211,12 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // "New to Map Room 2": players already on Map Room 2 get their 10 days from
   // the first start of a server with this feature (`services/events/mr2Welcome.ts`).
   void ensureWelcomeLaunch(postgres.em.fork(), getCurrentDateTime());
+  void ensureRookieLaunch(postgres.em.fork(), getCurrentDateTime());
+
+  // This start, for the Flagged list: entries in the 3 hours after a start
+  // (a release or any restart) come from pages opened before it and are
+  // marked "after an update" (`services/admin/serverStarts.ts`).
+  void recordServerStart(postgres.em.fork());
 
   // Battle replay workers that keep failing to load (Bun 1.4.2's transpiler,
   // 22 Nov 2026) alert the owner and restart the server
@@ -275,6 +280,10 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // (`services/alliance/progressFeed.ts`); `ALLIANCE_PROGRESS=off` turns it off.
   if (process.env.ALLIANCE_PROGRESS !== "off") sweeps.push(["alliance progress", startAllianceProgress(postgres.em)]);
 
+  // Title rarity for the player cards (beta 12, `services/titles/rarity.ts`):
+  // every title's holders counted at start and once a day, kept in memory.
+  sweeps.push(["title rarity", startTitleRarity(() => postgres.em.fork())]);
+
   // The daily quests offer only what can be done today: whether a friend can
   // take a gift and whether a player's yard is in reach are read from the
   // database before each day's pick and on the free swap (`services/quests/facts.ts`).
@@ -316,6 +325,19 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // TELEGRAM_CHAT_ID are set.
   const stopAlerts = startAlertSweep({ redis, sql: (query) => postgres.em.fork().execute(query) });
   if (stopAlerts) sweeps.push(["alert sweep", stopAlerts]);
+  // Global chat <-> the owner's Telegram (owner 12 Dec 2026, beta 12; `services/telegramBridge/`).
+  // Off unless TELEGRAM_CHAT_BRIDGE_TOKEN and TELEGRAM_CHAT_BRIDGE_CHAT_ID are set.
+  await loadBridgeSwitch(postgres.em.fork());
+  const stopBridge = startTelegramBridge({
+    redis,
+    subscriber: async () => {
+      const sub = new RedisClient(process.env.REDIS_URL);
+      await sub.connect();
+      return sub;
+    },
+    postAsGm: (userid, text) => postAsGameTeam(userid, text),
+  });
+  if (stopBridge) sweeps.push(["Telegram chat bridge", stopBridge]);
   // And yesterday's numbers every morning, just after 00:00 UTC (08:00 SGT).
   const stopSummary = startDailySummary({
     redis,

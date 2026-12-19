@@ -1,5 +1,6 @@
 import type { PrepareState } from "@/game/maproom/prepareProgress";
 import { el } from "@/ui/dom";
+import { artUrl } from "@/artUrl";
 
 /**
  * Map Room 2's "Preparing map" loading screen (owner chose design A on the Review Desk, 8 Nov 2026;
@@ -20,7 +21,7 @@ export const PREPARE_LABEL = "Preparing map";
 export const HOLD_MS = 600;
 
 /** The painted map picture on the card (reused from the What's new pop-up, beta 6; no new art). */
-export const LOADING_ART_URL = `${import.meta.env.BASE_URL}whats-new/beta6-map.webp`;
+export const LOADING_ART_URL = artUrl(`${import.meta.env.BASE_URL}whats-new/beta6-map.webp`);
 
 export class PreparingMap {
   readonly element: HTMLDivElement;
@@ -44,7 +45,8 @@ export class PreparingMap {
       });
     }
 
-    const card = el("div", "panel mr2-prepare__card");
+    // The junkyard kit (window roll-out batch 9): the patchwork, the bar a dark well with a gold fill.
+    const card = el("div", "panel mr2-prepare__card kit win-mapgate");
     const art = el("img", "mr2-prepare__art");
     art.src = LOADING_ART_URL;
     art.alt = "";

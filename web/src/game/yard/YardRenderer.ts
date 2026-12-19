@@ -77,7 +77,7 @@ import { reduceEffects } from "@/game/attack/juice";
 import { currentGround } from "./groundChoice";
 import { UpgradePreview } from "./UpgradePreview";
 import { upgradeLook } from "./upgradeLook";
-import { BlueprintLayer } from "./planner/BlueprintLayer";
+import { BlueprintLayer, type ReferenceBlueprint } from "./planner/BlueprintLayer";
 import { blueprintToYard, blueprintToWorld, rectCorners, tileRect } from "./planner/blueprint";
 import { PlannerOverlay, type PlannerVisuals } from "./planner/PlannerOverlay";
 import { diamondCorners, type Corners, type Diamond } from "./planner/marquee";
@@ -402,6 +402,7 @@ export class YardRenderer {
       this.helpMarks.ground,
       this.ambient.ground,
       this.buildings.shadows,
+      this.buildings.runes,
       this.presentGlows.root,
       this.buildings.tops,
       this.giblets.root,
@@ -1183,6 +1184,7 @@ export class YardRenderer {
       this.giblets.ground,
       this.helpMarks.ground,
       this.buildings.shadows,
+      this.buildings.runes,
       this.buildings.tops,
       this.giblets.root,
       this.collect.root,
@@ -1315,6 +1317,16 @@ export class YardRenderer {
   /** Whether a building's animation is running now, on the work clock (#255). */
   isAnimating(id: number): boolean {
     return this.buildings.isAnimating(id, this.work?.now() ?? 0);
+  }
+
+  /**
+   * The building whose own window is open (a monster building's, owner 15 Dec
+   * 2026), or null: its progress bar steps aside, the window showing the
+   * same countdown.
+   */
+  setWindowBuilding(id: number | null): void {
+    this.jobBars.hide(id);
+    this.chromeDirty = true;
   }
 
   /**
@@ -1528,6 +1540,19 @@ export class YardRenderer {
     this.buildings.setHidden(id, hidden);
     this.blueprint.setHidden(id, hidden);
     this.jobBars.reposition();
+  }
+
+  /**
+   * A shared blueprint as the Blueprint view's see-through reference layer
+   * (beta 12), or null to take it away (`planner/blueprintRef.ts`).
+   */
+  setBlueprintReference(blueprint: ReferenceBlueprint | null): void {
+    this.blueprint.setReference(blueprint);
+  }
+
+  /** The reference layer's switch and fade (`alpha` 0 to 1). */
+  setBlueprintReferenceLook(look: { readonly visible: boolean; readonly alpha: number }): void {
+    this.blueprint.setReferenceLook(look);
   }
 
   /** Re-stacks the isometric draw list after a planner move is committed. */
@@ -2191,7 +2216,7 @@ export class YardRenderer {
       for (const id of traps) this.setConcealed(id, true);
       // Every building drawn, not only those on screen.
       this.buildings.draw(EVERYWHERE, 0, this.work?.now() ?? 0);
-      const keep = new Set<Container>([this.ground.root, this.buildings.shadows, this.buildings.tops]);
+      const keep = new Set<Container>([this.ground.root, this.buildings.shadows, this.buildings.runes, this.buildings.tops]);
       for (const child of this.root.children) child.visible = keep.has(child);
       const { frame, scale } = snapshotFrame(unionRect(this.buildings.drawnBoxes()), yardFitRect(yard.bounds), size);
       const picture = pixi.extract.canvas({

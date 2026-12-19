@@ -25,7 +25,8 @@ import { flushPlayCounters } from "../../services/suspicious/playStore.js";
 import { listScans, nextDailyAt, readScan, runScanNow, scanNowRunning, type ScanDeps } from "../../services/suspicious/scan.js";
 import { giveShiny, listShinyAwards, parseShinyAward, searchPlayers } from "../../services/admin/shinyAwards.js";
 import { parseTeamText, replyToReport } from "../../services/admin/supportMail.js";
-import { errorTotals, listErrors } from "../../services/errors/errorStore.js";
+import { errorTotals, readErrorList } from "../../services/errors/errorStore.js";
+import { ERROR_BUCKETS, type ErrorBucket } from "../../services/errors/errorSort.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { adminHealthReport } from "../../services/health/adminHealth.js";
 import { mountAdminEventScheduleRoutes } from "./eventSchedule.js";
@@ -36,9 +37,11 @@ import { mountAdminFrostRaidRoutes } from "./frostRaid.js";
 import { mountAdminInfernoRaidRoutes } from "./infernoRaid.js";
 import { mountAdminMaintenanceRoutes } from "./maintenance.js";
 import { mountAdminBotCheckSwitchRoutes } from "./botCheckSwitches.js";
+import { mountAdminTelegramBridgeRoutes } from "./telegramBridge.js";
 import { mountAdminBanWaveRoutes } from "./banWave.js";
 import { mountAdminStarFigureRoutes } from "./starFigures.js";
 import { mountAdminPlayerWatchRoutes } from "./playerWatch.js";
+import { mountAdminBotCheckReplayRoutes } from "./botCheckReplays.js";
 import { flushMouseCounts } from "../../services/watch/mouseCounts.js";
 import { daysBetween, readDailyStats, statsOverview, type StatsDeps } from "../../services/stats/dailyStats.js";
 import {
@@ -239,6 +242,11 @@ export const mountAdminRoutes = (router: Router): void => {
 
   // The bot checks' on/off switches, on the Suspicious play tab (`botCheckSwitches.ts`).
   mountAdminBotCheckSwitchRoutes(router, admin, adminOnly, () => postgres.em.fork());
+  // The global chat's Telegram bridge switch and state, on the Chat page (`telegramBridge.ts`).
+  mountAdminTelegramBridgeRoutes(router, admin, adminOnly, () => postgres.em.fork());
+
+  // The picture checks' cursor replays (beta 12, `botCheckReplays.ts`).
+  mountAdminBotCheckReplayRoutes(router, admin, adminOnly, () => postgres.em.fork());
 
   // The bot ban wave, on the Suspicious play tab (`banWave.ts`, patch 11.7).
   mountAdminBanWaveRoutes(router, admin, adminOnly, () => postgres.em.fork(), moderationEffects);
@@ -732,16 +740,17 @@ export const mountAdminRoutes = (router: Router): void => {
     const source = ctx.query.source === "browser" || ctx.query.source === "server" ? ctx.query.source : undefined;
     const sort = ctx.query.sort === "count" ? "count" : "last";
     const sinceDays = intOf(ctx.query.sinceDays);
+    // Needs action, Watch or Noise (`services/errors/errorSort.ts`); all three when left out.
+    const bucket = ERROR_BUCKETS.find((b) => b === ctx.query.bucket) as ErrorBucket | undefined;
     const em = postgres.em.fork();
-    ok(ctx, {
-      groups: await listErrors(em, {
-        source,
-        sort,
-        limit: intOf(ctx.query.limit),
-        ...(sinceDays !== undefined && sinceDays > 0 && { since: new Date(Date.now() - sinceDays * DAY_MS) }),
-      }),
-      totals: await errorTotals(em),
+    const { groups, buckets } = await readErrorList(em, {
+      source,
+      bucket,
+      sort,
+      limit: intOf(ctx.query.limit),
+      ...(sinceDays !== undefined && sinceDays > 0 && { since: new Date(Date.now() - sinceDays * DAY_MS) }),
     });
+    ok(ctx, { groups, buckets, totals: await errorTotals(em) });
   });
 
   // Server health and open alerts (docs/alerts.md). It never throws: a failed

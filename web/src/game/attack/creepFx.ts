@@ -84,7 +84,31 @@ export const BURST_TICKS = 6;
 export const HEAL_BURST_TICKS = 14;
 export const ROCKET_BURST_TICKS = 8;
 export const burstTicks = (style: ProjectileStyle): number =>
-  HEALER_STYLES.has(style) ? HEAL_BURST_TICKS : style === "rocket" ? ROCKET_BURST_TICKS : BURST_TICKS;
+  HEALER_STYLES.has(style)
+    ? HEAL_BURST_TICKS
+    : style === "rocket"
+      ? ROCKET_BURST_TICKS
+      : style === "gobbard"
+        ? GOBBARD_BURST_TICKS
+        : BURST_TICKS;
+
+/**
+ * Gobbard's mortar (beta 12): its magma blob is in the air
+ * {@link GOBBARD_FLIGHT_TICKS} (twice a shot's), on an arc
+ * {@link gobbardArc} high, and splats for {@link GOBBARD_BURST_TICKS} over
+ * {@link GOBBARD_SPLAT_PX} where it lands (about the engine's splash,
+ * `GOBBARD_SPLASH_RADIUS` screen px, drawn a little inside it). Drawing only:
+ * the engine dealt the blob and the splash on the swing.
+ */
+export const GOBBARD_FLIGHT_TICKS = 32;
+export const GOBBARD_BURST_TICKS = 14;
+export const GOBBARD_SPLAT_PX = 34;
+/** The blob's arc: half the throw's length, never under 40 px, so a short lob still climbs. */
+export const gobbardArc = (from: Point, to: Point): number =>
+  Math.max(40, Math.hypot(to.x - from.x, to.y - from.y) * 0.5);
+/** The blob's spin: one of its eight frames, a frame every two ticks. */
+export const gobbardBlobFrame = (age: number, frames = 8): number =>
+  ((Math.floor(Math.max(0, age) / 2) % frames) + frames) % frames;
 /** World px the arc rises at its middle. */
 export const ARC_HEIGHT = 12;
 
@@ -218,7 +242,15 @@ const STOMPING_CHAMPIONS: ReadonlySet<string> = new Set(["G1", "G2", "G4", "G5",
  * rockets, Fomor's magenta bolt, and the two healers' green shots.
  */
 /** `none`: lands as a shot does (numbers, flash) but draws nothing in flight (the krampus-fx bake-off draws it). */
-export type ProjectileStyle = "fireball" | "rocket" | "fomor" | "zafreeti" | "vorg" | "frostball" | "none";
+export type ProjectileStyle =
+  | "fireball"
+  | "rocket"
+  | "fomor"
+  | "zafreeti"
+  | "vorg"
+  | "frostball"
+  | "gobbard"
+  | "none";
 
 const STYLE_BY_MONSTER: Readonly<Record<string, ProjectileStyle>> = {
   C12: "rocket", // D.A.V.E.
@@ -227,6 +259,8 @@ const STYLE_BY_MONSTER: Readonly<Record<string, ProjectileStyle>> = {
   C16: "vorg",
   // Krampus's Ice Shards (beta 10): ice, not Korath's fire.
   G6: "frostball",
+  // Gobbard's lobbed magma blob (beta 12): a high mortar arc, a splat where it lands.
+  IC9: "gobbard",
 };
 
 /**
@@ -597,6 +631,11 @@ export interface CreepFxHost {
    * is in; a rocket is drawn by hand until then, and without a host for it.
    */
   rocketCell?(column: number): Texture | null;
+  /**
+   * Gobbard's blob sheet's spin frame `frame` (`gobbardSprites.ts`), or null
+   * until it is in; the blob is drawn by hand until then.
+   */
+  blobCell?(frame: number): Texture | null;
 }
 
 /** The two sides of a battle: the attacking army, and the yard with its bunkers' monsters and caged champion. */
@@ -703,6 +742,7 @@ export class CreepFx {
 
   private readonly projectiles: Projectile[] = [];
   private readonly rocketSprites: Sprite[] = [];
+  private readonly blobSprites: Sprite[] = [];
   private readonly puffs: Puff[] = [];
   private readonly puffPool: Graphics[] = [];
   private readonly streams: Stream[] = [];
@@ -1061,6 +1101,7 @@ export class CreepFx {
     this.projectiles.length = 0;
     this.fire.clear();
     for (const sprite of this.rocketSprites) sprite.visible = false;
+    for (const sprite of this.blobSprites) sprite.visible = false;
   }
 
   destroy(): void {
@@ -1070,6 +1111,7 @@ export class CreepFx {
     this.flashStarted.clear();
     this.projectiles.length = 0;
     this.rocketSprites.length = 0;
+    this.blobSprites.length = 0;
     this.puffs.length = 0;
     this.puffPool.length = 0;
     this.streams.length = 0;
@@ -1157,6 +1199,7 @@ export class CreepFx {
     const fire = this.fire;
     fire.clear();
     let rockets = 0;
+    let blobs = 0;
     let keep = 0;
     for (const shot of this.projectiles) {
       const age = tick - shot.tick;
@@ -1187,6 +1230,9 @@ export class CreepFx {
         case "frostball":
           this.drawFrostball(shot, age);
           break;
+        case "gobbard":
+          if (this.drawBlob(shot, age, blobs)) blobs += 1;
+          break;
         case "none":
           break;
         case "zafreeti":
@@ -1201,6 +1247,80 @@ export class CreepFx {
     for (let index = rockets; index < this.rocketSprites.length; index += 1) {
       this.rocketSprites[index]!.visible = false;
     }
+    for (let index = blobs; index < this.blobSprites.length; index += 1) {
+      this.blobSprites[index]!.visible = false;
+    }
+  }
+
+  /**
+   * Gobbard's magma blob (beta 12): its painted spin frames
+   * (`gobbard-blob*.png`, the Classic look's own) on a high mortar arc, a
+   * faint ember trail behind it, and where it lands a splat of magma that
+   * spreads, droplets thrown out round it, then cools away. Returns whether
+   * it used the `slot`-th blob sprite.
+   */
+  private drawBlob(shot: Projectile, age: number, slot: number): boolean {
+    const fire = this.fire;
+    const arc = shot.arc ?? ARC_HEIGHT;
+    if (age >= shot.flight) {
+      const burst = Math.min(1, (age - shot.flight) / GOBBARD_BURST_TICKS);
+      const fade = 1 - burst;
+      const spread = GOBBARD_SPLAT_PX * (0.35 + 0.65 * Math.sqrt(burst));
+      // The splat lies on the ground: an ellipse half as tall as wide.
+      fire
+        .ellipse(shot.to.x, shot.to.y, spread, spread * 0.5)
+        .fill({ color: FIREBALL_TAIL, alpha: 0.45 * fade });
+      fire
+        .ellipse(shot.to.x, shot.to.y, spread * 0.6, spread * 0.3)
+        .fill({ color: FIREBALL_BODY, alpha: 0.75 * fade });
+      fire
+        .ellipse(shot.to.x, shot.to.y, spread * 0.25, spread * 0.13)
+        .fill({ color: FIREBALL_CORE, alpha: 0.9 * fade });
+      if (!this.reducedMotion) {
+        // Droplets thrown out and falling back, fixed angles so a replay draws the same.
+        for (let drop = 0; drop < 6; drop += 1) {
+          const angle = (drop / 6) * Math.PI * 2 + 0.4;
+          const out = spread * 0.9;
+          const x = shot.to.x + Math.cos(angle) * out;
+          const y = shot.to.y + Math.sin(angle) * out * 0.5 - Math.sin(burst * Math.PI) * 10;
+          fire.circle(x, y, 2.2 * fade + 0.6).fill({ color: FIREBALL_BODY, alpha: 0.9 * fade });
+        }
+      }
+      return false;
+    }
+    const at = flightPoint(shot.from, shot.to, age, shot.flight, arc);
+    if (!this.reducedMotion) {
+      for (let back = 1; back <= 4; back += 1) {
+        const trail = flightPoint(shot.from, shot.to, age - back * 1.6, shot.flight, arc);
+        fire
+          .circle(trail.x, trail.y, 3.6 - back * 0.6)
+          .fill({ color: FIREBALL_TAIL, alpha: 0.5 - back * 0.1 });
+      }
+    }
+    const cell = this.host.blobCell?.(gobbardBlobFrame(age)) ?? null;
+    if (!cell) {
+      // Drawn by hand while the sheet is not in: a glowing magma ball.
+      fire.circle(at.x, at.y, 6).fill({ color: FIREBALL_TAIL, alpha: 0.9 });
+      fire.circle(at.x, at.y, 4).fill({ color: FIREBALL_BODY, alpha: 1 });
+      fire.circle(at.x - 1, at.y - 1, 1.8).fill({ color: FIREBALL_CORE, alpha: 1 });
+      return false;
+    }
+    const sprite = this.blobSprite(slot);
+    sprite.texture = cell;
+    sprite.visible = true;
+    sprite.position.set(Math.round(at.x), Math.round(at.y));
+    return true;
+  }
+
+  private blobSprite(slot: number): Sprite {
+    const pooled = this.blobSprites[slot];
+    if (pooled) return pooled;
+    const sprite = new Sprite();
+    sprite.anchor.set(0.5);
+    sprite.eventMode = "none";
+    this.rockets.addChild(sprite);
+    this.blobSprites.push(sprite);
+    return sprite;
   }
 
   /** Everyone else's: an orange ball with a hot core and three tail beads, a flare where it lands. */

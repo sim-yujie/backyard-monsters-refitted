@@ -8,6 +8,7 @@ import { noInfernoYardErr } from "../../errors/errors.js";
 import { postgres } from "../../server.js";
 import { isAttackActive } from "../../services/base/isAttackActive.js";
 import { requireInfernoEnabled } from "../../services/inferno/infernoGate.js";
+import { infernoConfig } from "../../config/InfernoConfig.js";
 import { closeBeforeInfernoLoad } from "../../services/inferno/infernoPlayerFinalise.js";
 import {
   infernoPurse,
@@ -22,6 +23,8 @@ import { visibleCredits } from "../../services/user/shinyLock.js";
 import { FilterFrontendKeys } from "../../utils/FrontendKey.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import type { KoaController } from "../../utils/KoaController.js";
+import { readInfernoProgress } from "../../services/inferno/infernoProgress.js";
+import { pitViewOf, underHallLevelOf } from "../../services/inferno/pit.js";
 import { awaitOwnLanding } from "../../services/base/awaitOwnLanding.js";
 import { countInfernoRaidSession } from "../../services/raids/infernoRaid.js";
 import { settleRaidOnYardLoad, type YardLoadRaid } from "../../services/raids/raidFlow.js";
@@ -123,6 +126,13 @@ export const loadInfernoYard = async (
     infernolevel: infernoYardLevel(yard),
     infernopoints: infernoYardPoints(yard),
     lastraid: readSchedule(yard.aiattacks).lastRaidId ?? "",
+    // The Inferno's next part (`INFERNO_NEXT`), for the page as the main load sends it.
+    flags: { infernoNext: infernoConfig.next ? 1 : 0 },
+    // Moloch's Pit (beta 12): sealed or open, and its floors; left out while
+    // `INFERNO_NEXT` is off, so the page draws no pit.
+    ...(infernoConfig.next
+      ? { pit: pitViewOf(await readInfernoProgress(em, user.userid), underHallLevelOf(yard.buildingdata)) }
+      : {}),
   };
 };
 

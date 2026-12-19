@@ -1,15 +1,15 @@
 import type { YardChange, YardUiBinding } from "@/game/yard/YardStore";
 
 /**
- * The contract between the Monsters screen and its tabs
- * (`docs/design/yard-buildings.md` §4.1, §4.9: WP2.6 and WP2.7 plug their tabs
- * in here without editing the shell).
+ * The contract between a monster building's window (`BuildingWindow.ts`) and
+ * the job tab it shows first (owner, 15 Dec 2026: "go back to how flash did
+ * it"; it was the six-tab Monsters screen's, `docs/design/yard-buildings.md`
+ * §4.1, until then).
  *
- * The screen owns the frame: the title bar, the tab strip, the header (housing
- * used/total, goo and putty), the "build one first" state for a tab whose
- * building the yard lacks, and the store subscription. A tab owns only its
- * body. To add one, write a {@link MonstersTab} and point its entry in
- * `MONSTERS_TABS` (`tabs.ts`) at a factory for it.
+ * The window owns the frame: the title bar, the job and Upgrade plates, and
+ * the store subscription. A job tab owns only its body. To add one, write a
+ * {@link MonstersTab} and add its entry to `MONSTERS_TABS` (`tabs.ts`) with
+ * the building types that open it.
  *
  * Life of a tab:
  *
@@ -25,27 +25,32 @@ import type { YardChange, YardUiBinding } from "@/game/yard/YardStore";
  * 4. `tick()` runs once a second while the tab is visible, for countdowns and
  *    time-priced Shiny.
  * 5. `hide()`, when a tab has it, runs when the tab stops being the visible
- *    one: another tab is shown, or the screen closes. Take down anything the
+ *    one: Upgrade is shown, or the window closes. Take down anything the
  *    tab drew outside its element (the Hatch tab's numbers over the yard).
- * 6. `destroy()` runs when the screen is destroyed (the yard closes). Destroy
+ * 6. `destroy()` runs when the window is destroyed (the yard closes). Destroy
  *    any `ShinyButton` so none stays armed.
  *
- * The screen stays open after every action (§4.1); a tab reports an outcome
- * on its own status line.
+ * The window stays open after every action; a tab reports an outcome on its
+ * own status line.
  */
 
 /**
- * The six tabs, in strip order (§4.1). Champion is the Champion Cage's and
- * Chamber's (owner, 12 Nov 2026: the champion lives with the monsters; the
- * buildings' panels open it).
+ * The job tabs, one per kind of monster building (owner, 15 Dec 2026):
+ * Unlock is the Monster Locker's, Hatch the Hatcheries' and the HCC's,
+ * Housing the Housings', Juice the Monster Juicer's, Bunker the Monster
+ * Bunker's, Train the Academy's, Lab the Monster Lab's, Champion the
+ * Champion Cage's and Freeze the Champion Chamber's ("nothing is left out").
  */
 export const MonstersTabId = {
   UNLOCK: "unlock",
   HATCH: "hatch",
   HOUSING: "housing",
+  JUICE: "juice",
+  BUNKER: "bunker",
   TRAIN: "train",
   LAB: "lab",
   CHAMPION: "champion",
+  FREEZE: "freeze",
 } as const;
 export type MonstersTabId = (typeof MonstersTabId)[keyof typeof MonstersTabId];
 
@@ -53,33 +58,38 @@ export const MONSTERS_TAB_ORDER: readonly MonstersTabId[] = [
   MonstersTabId.UNLOCK,
   MonstersTabId.HATCH,
   MonstersTabId.HOUSING,
+  MonstersTabId.JUICE,
+  MonstersTabId.BUNKER,
   MonstersTabId.TRAIN,
   MonstersTabId.LAB,
   MonstersTabId.CHAMPION,
+  MonstersTabId.FREEZE,
 ];
 
 /** What an opener asks the tab to put first. Every field is optional. */
 export interface MonstersFocus {
   /**
-   * The building that was clicked: a Hatchery or HCC selects its chip (§4.4);
-   * a Juicer or Monster Bunker brings its section of the Housing tab into
-   * view (the bunker chosen), a Champion Chamber its part of the Champion tab.
+   * The building that was clicked: a Hatchery or HCC selects its chip (§4.4),
+   * a Monster Bunker is the bunker the Bunker tab shows.
    */
   readonly buildingId?: number;
   /** A monster to select, by roster id. */
   readonly monster?: string;
-  /** The Champion tab's view: the cage, the Chamber's frozen champions, or the Monster Madness abilities (crystals). */
+  /** The Champion tab's view: the cage or the Monster Madness abilities (crystals); `chamber` is the Freeze tab's. */
   readonly view?: "cage" | "chamber" | "abilities";
 }
 
-/** What the screen hands a tab when it creates it. */
+/** What the window hands a tab when it creates it. */
 export interface MonstersTabContext {
   /**
    * The own yard: `binding.store` to read and to run actions (`YardStore.ts`,
    * "Hooks for the UI work packages"), `binding.scene`, `binding.notices`.
    */
   readonly binding: YardUiBinding;
-  /** Switches the screen to another tab, e.g. from Hatch to Housing. */
+  /**
+   * Opens another job: the window of the building that does it (the Locker's
+   * "Hatch" opens a Hatchery's window, Housing's "Juice some" the Juicer's).
+   */
   showTab(id: MonstersTabId, focus?: MonstersFocus): void;
 }
 
@@ -93,15 +103,14 @@ export interface MonstersTab {
   destroy(): void;
 }
 
-/** A tab as the screen registers it. */
+/** A job tab as `tabs.ts` registers it. */
 export interface MonstersTabDefinition {
   readonly id: MonstersTabId;
-  /** The word on the strip. */
+  /** The word on the window's job plate. */
   readonly label: string;
   /**
-   * The building types that open this tab. When the yard holds none of them,
-   * the screen shows what to build (the first type) and its Town Hall
-   * requirement instead of the tab.
+   * The building types whose window opens on this tab. A link to the job
+   * when the yard holds none of them says to build the first type.
    */
   readonly buildings: readonly number[];
   readonly create: (context: MonstersTabContext) => MonstersTab;
@@ -117,32 +126,27 @@ export const MonsterBuilding = {
   LAB: 116,
   /** The Inferno yard's housing, the Compound (`HOUSINGBUNKER`). */
   HOUSING_BUNKER: 128,
-  /** The Monster Juicer (`BUILDING9`): its controls are the Housing tab's. */
+  /** The Monster Juicer (`BUILDING9`). */
   JUICER: 9,
-  /** The Monster Bunker: its controls are the Housing tab's too. */
+  /** The Monster Bunker. */
   BUNKER: 22,
   CHAMPION_CAGE: 114,
   CHAMPION_CHAMBER: 119,
 } as const;
 
-/**
- * The tab each monster building opens (D4). The Juicer, the Bunker and the
- * champions' two buildings joined them on 12 Nov 2026 (owner: "Champion
- * cage, juicer, bunker should follow the same pattern"): each panel has an
- * Open button for its place in the screen.
- */
+/** The job tab each monster building's window opens on (owner, 15 Dec 2026). */
 export const TAB_FOR_BUILDING: Readonly<Record<number, MonstersTabId>> = {
   [MonsterBuilding.LOCKER]: MonstersTabId.UNLOCK,
   [MonsterBuilding.HATCHERY]: MonstersTabId.HATCH,
   [MonsterBuilding.HCC]: MonstersTabId.HATCH,
   [MonsterBuilding.HOUSING]: MonstersTabId.HOUSING,
   [MonsterBuilding.HOUSING_BUNKER]: MonstersTabId.HOUSING,
-  [MonsterBuilding.JUICER]: MonstersTabId.HOUSING,
-  [MonsterBuilding.BUNKER]: MonstersTabId.HOUSING,
+  [MonsterBuilding.JUICER]: MonstersTabId.JUICE,
+  [MonsterBuilding.BUNKER]: MonstersTabId.BUNKER,
   [MonsterBuilding.ACADEMY]: MonstersTabId.TRAIN,
   [MonsterBuilding.LAB]: MonstersTabId.LAB,
   [MonsterBuilding.CHAMPION_CAGE]: MonstersTabId.CHAMPION,
-  [MonsterBuilding.CHAMPION_CHAMBER]: MonstersTabId.CHAMPION,
+  [MonsterBuilding.CHAMPION_CHAMBER]: MonstersTabId.FREEZE,
 };
 
 /** The tab a building opens, or null for a building that is not a monster building. */

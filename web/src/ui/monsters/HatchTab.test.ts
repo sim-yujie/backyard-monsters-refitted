@@ -927,7 +927,7 @@ describe("HatchTab: the info panel and the batch add", () => {
     expect(text(element, ".monsters-status")).toBe("Added 60 of 61 Pokeys — out of goo: Goo 15,000 spent.");
   });
 
-  it("fills the queue even when housing is full, and says the monsters will wait (#169)", () => {
+  it("fills the queue even when housing is full, said once by the housing bar (#169)", () => {
     const full = twoHatcheries({
       monsters: { saved: T0, housed: { C1: 108 }, hid: [10, 11], h: [["", 0, []], ["", 0, []]], hstage: [0, 0] },
     });
@@ -936,13 +936,10 @@ describe("HatchTab: the info panel and the batch add", () => {
     maxButton(element).click();
     expect(box(element).value).toBe("81");
     expect(addButton(element).disabled).toBe(false);
-    expect(text(element, ".hatch-add__warning")).toBe(
-      "Housing full: they wait for room",
-    );
+    // Said once, by the housing bar above: no line under Add (owner, desk 18 Dec 2026).
+    expect(element.querySelector<HTMLElement>(".hatch-add__warning")!.hidden).toBe(true);
     type(box(element), "4");
-    expect(text(element, ".hatch-add__warning")).toBe(
-      "Housing full: they wait for room",
-    );
+    expect(element.querySelector<HTMLElement>(".hatch-add__warning")!.hidden).toBe(true);
     expect(addButton(element).disabled).toBe(false);
   });
 
@@ -1116,13 +1113,60 @@ describe("HatchTab: with a Hatchery Control Centre", () => {
     expect(actions.add).toHaveBeenLastCalledWith("hcc", "C3", 3);
   });
 
+  /**
+   * Inferno monsters in the main yard's HCC (owner, 13 Dec 2026,
+   * `hccInferno.ts`): after the Descent, the grid lists the Strongbox's
+   * unlocked ones after an "Inferno" heading, priced in Magma, with the Magma
+   * block over Add. Before it (no `infernohatch`), nothing changes.
+   */
+  const infernoYard = (infernohatch: Record<string, number> | null = { IC1: 3, IC2: 2 }) =>
+    ({
+      ...hccYard(),
+      type: "main",
+      iresources: { r1: 0, r2: 0, r3: 0, r4: 30_000, r1max: 1, r2max: 1, r3max: 1, r4max: 100_000 },
+      ...(infernohatch ? { infernohatch } : {}),
+    }) as BaseLoadResponse;
+
+  it("lists the unlocked Inferno monsters after an Inferno heading, with the Magma block, and adds them to the HCC", async () => {
+    const { element, actions } = setup(infernoYard(), { buildingId: 10, monster: "IC1" });
+    const divider = element.querySelector<HTMLElement>(".hatch__divider")!;
+    expect(divider.textContent).toBe("Inferno");
+    // The heading comes after every surface tile and before the Inferno ones.
+    const items = [...element.querySelectorAll<HTMLElement>(".hatch-monster, .hatch__divider")];
+    const at = items.indexOf(divider);
+    expect(items.slice(at + 1).map((item) => item.classList.contains("hatch-monster--inferno"))).toEqual([true, true]);
+    expect(items.slice(0, at).some((item) => item.classList.contains("hatch-monster--inferno"))).toBe(false);
+    expect(monster(element, "IC1")).not.toBeNull();
+    expect(monster(element, "IC2")).not.toBeNull();
+    // Malphus (IC3) is not unlocked in the Strongbox: not offered.
+    expect(monster(element, "IC3")).toBeNull();
+
+    const magma = element.querySelector<HTMLElement>(".hatch-magma")!;
+    expect(magma.hidden).toBe(false);
+    expect(text(magma, ".hatch-magma__purse")).toMatch(/30,000 \/ 100,000/);
+    expect(magma.querySelector('[role="meter"]')!.getAttribute("aria-valuenow")).toBe("30000");
+
+    type(box(element), "2");
+    expect(text(magma, ".hatch-magma__add")).toMatch(/Spend.*4,000/);
+    addButton(element).click();
+    await flush();
+    expect(actions.add).toHaveBeenLastCalledWith("hcc", "IC1", 2);
+  });
+
+  it("before the Descent (no infernohatch) shows no Inferno heading, monsters or Magma block", () => {
+    const { element } = setup(infernoYard(null), { buildingId: 10 });
+    expect(element.querySelector(".hatch__divider")).toBeNull();
+    expect(element.querySelector(".hatch-monster--inferno")).toBeNull();
+    expect(element.querySelector<HTMLElement>(".hatch-magma")!.hidden).toBe(true);
+  });
+
   it("numbers no hatchery in the yard: the shared queue has none to choose", () => {
     const { markHatcheries } = setup(hccYard(), { buildingId: 10 });
     expect(markHatcheries).toHaveBeenCalled();
     expect(markHatcheries.mock.calls.every(([marks]) => marks === null)).toBe(true);
   });
 
-  it("says hatched monsters are waiting for housing even while another hatchery works (#169)", () => {
+  it("says no line about hatched monsters waiting for room (owner, 16 Dec 2026); the card keeps its state", () => {
     // Hatchery 10's Pokey is done and stalled; hatchery 11 is still hatching a Bolt.
     const stalled = loadOf(
       {
@@ -1142,9 +1186,33 @@ describe("HatchTab: with a Hatchery Control Centre", () => {
     );
     const { element } = setup(stalled, { buildingId: 10, monster: "C1" });
     expect(spokenText(nowCard(element, 10))).toBe("Hatchery 1 Pokey Needs housing");
-    expect(text(element, ".hatch-message__title")).toBe(
-      "Housing is full: a hatched monster waits in the Hatcheries for room.",
+    expect(element.querySelector(".hatch-message__title")).toBeNull();
+    expect(element.querySelector(".hcc-warn")).toBeNull();
+    expect(element.textContent).not.toContain("waiting");
+  });
+
+  it("calls a finished monster in an upgrading hatchery paused, not waiting for housing", () => {
+    // The owner's bug (16 Dec 2026): housing 640 of 2,160 and the Hatch tab said
+    // "Housing full · 1 waiting". The monster sat finished in Hatchery 5, which
+    // was upgrading: it keeps it until the upgrade is over (Flash, BUILDING13.as:313).
+    const upgrading = loadOf(
+      {
+        monsters: {
+          saved: T0,
+          housed: { C1: 10 },
+          hid: [10, 11],
+          h: [
+            ["C3", 9, []],
+            ["C1", 0, []],
+          ],
+          hstage: [1, 2],
+          hcc: [],
+        },
+      },
+      [building(10, 13, 3), building(11, 13, 3, { cU: 3_600 }), building(20, 16, 1)],
     );
+    const { element } = setup(upgrading, { buildingId: 10, monster: "C1" });
+    expect(spokenText(nowCard(element, 11))).toBe("Hatchery 2 Pokey Upgrading");
   });
 });
 

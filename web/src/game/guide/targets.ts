@@ -32,13 +32,12 @@ export const TutTarget = {
   COLLECT_ALL: "collect-all",
   DOCK_BUILD: "dock-build",
   DOCK_MAP: "dock-map",
-  DOCK_MONSTERS: "dock-monsters",
   DOCK_LAYOUT: "dock-layout",
   /** Package (a) tags the Goals button it adds to the dock. */
   DOCK_GOALS: "dock-goals",
   DOCK_MAIL: "dock-mail",
   DOCK_YARDS: "dock-yards",
-  /** The phone's Menu button, which holds Map, Mail, Monsters and the rest (#381). */
+  /** The phone's Menu button, which holds Map, Mail and the rest (#381). */
   DOCK_MENU: "dock-menu",
   /** The bubble menu's More button, which fans out Layout, Goals, Alerts, Defences and Mail (beta 6). */
   DOCK_MORE: "dock-more",
@@ -51,6 +50,8 @@ export const TutTarget = {
   BUILD_CANCEL_CARRY: "build-cancel-carry",
   CARRY_GHOST: "carry-ghost",
   BUILDING: "building:",
+  /** The first built building of a type, by type id: `building-type:15` (a Housing). */
+  BUILDING_TYPE: "building-type:",
   FINISH: "finish",
   UPGRADE: "upgrade",
   INSTANT: "instant",
@@ -61,6 +62,7 @@ export const TutTarget = {
   SHOP_PROTECTION: "shop-protection",
   MAIL_THREADS: "mail-threads",
   MAIL_NEW: "mail-new",
+  /** A monster building's window's plates: `monsters-tab:hatch` (its job), `monsters-tab:upgrade`. */
   MONSTERS_TAB: "monsters-tab:",
   MR1_TRIBES: "mr1-tribes",
   MR1_NEIGHBOURS: "mr1-neighbours",

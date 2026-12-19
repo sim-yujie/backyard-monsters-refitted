@@ -1,3 +1,4 @@
+import { forgetOwnShield } from "@/game/attack/ownShield";
 import { get, post } from "./http";
 import { RULES_STAMP, startStamped } from "./rulesStamp";
 import type { ApiEnvelope, BaseLoadResponse } from "./types";
@@ -50,6 +51,17 @@ export interface YardLabel {
   readonly y: number;
 }
 
+/**
+ * A shielded outpost in reach (desk card pvp-war1): where it sits and when
+ * its shield ends, server seconds.
+ */
+export interface ShieldedYard {
+  readonly baseid: string;
+  readonly x: number;
+  readonly y: number;
+  readonly ends: number;
+}
+
 /** No room in range for the monsters that would have to move in. */
 export interface NoRoom {
   /** Housing space they take. */
@@ -75,6 +87,12 @@ export interface AutoAttackPlanResponse extends ApiEnvelope {
   readonly noRoom?: NoRoom | null;
   /** Where each yard `moves` and `noRoom` name sits. */
   readonly yards?: Readonly<Record<string, YardLabel>>;
+  /**
+   * Only the shielded outposts in reach could fling the army (desk card
+   * pvp-war1): Repeat attack refuses, it never ends a shield. Empty or
+   * absent otherwise.
+   */
+  readonly shielded?: readonly ShieldedYard[];
   readonly outOfRange: boolean;
   readonly underAttack: boolean;
   /** The camp's damage now, whole. */
@@ -96,6 +114,21 @@ export interface AutoAttackPlanResponse extends ApiEnvelope {
    * hand to record a new one. Null or absent when it fits.
    */
   readonly overRoom?: { readonly biggest: number; readonly room: number } | null;
+  /**
+   * The player's Repeat attacks left in the rolling 24 hours (beta 12, server
+   * `repeatCap.ts`); absent from an older server. At 0 a Repeat is refused.
+   */
+  readonly repeats?: RepeatAllowance;
+}
+
+/** Repeat attack's cap (owner, beta 12): 100 in any rolling 24 hours, each back 24 hours after it was used. */
+export interface RepeatAllowance {
+  /** Repeat attacks the player may still start now. */
+  readonly left: number;
+  /** The cap (100). */
+  readonly cap: number;
+  /** Unix seconds when the next one comes back; null when none is used. */
+  readonly nextBackAt: number | null;
 }
 
 export interface ResourceAmounts {
@@ -128,6 +161,8 @@ export interface AutoAttackResponse extends ApiEnvelope {
   readonly yards?: Readonly<Record<string, YardLabel>>;
   /** The putty fee burned before the attack started. */
   readonly fee?: number;
+  /** The Repeat attacks left after this one (beta 12); absent from an older server. */
+  readonly repeats?: RepeatAllowance;
 }
 
 /** The last auto-attack's battle, for Watch. */
@@ -173,8 +208,12 @@ export interface ShownPlan {
  * key, and otherwise refuses with `movesChanged`. `shown` is the plan the
  * player saw (`planChanged` when it is not the server's).
  */
-export const runAutoAttack = (baseid: string, movesKey?: string | null, shown?: ShownPlan | null): Promise<AutoAttackResponse> =>
-  startStamped(
+export const runAutoAttack = async (
+  baseid: string,
+  movesKey?: string | null,
+  shown?: ShownPlan | null,
+): Promise<AutoAttackResponse> => {
+  const result = await startStamped(
     post<AutoAttackResponse>("/worldmapv2/autoattack", {
       baseid,
       ...(movesKey ? { moves: movesKey } : {}),
@@ -182,6 +221,11 @@ export const runAutoAttack = (baseid: string, movesKey?: string | null, shown?: 
       rules: RULES_STAMP,
     }),
   );
+  // The Repeat attack started on a Map Room 2 camp, which ended the player's
+  // own shield (the server's `baseModeAttack`).
+  forgetOwnShield();
+  return result;
+};
 
 /** The player's place in the battle line (patch 9.1). */
 export interface AutoAttackQueueResponse extends ApiEnvelope {

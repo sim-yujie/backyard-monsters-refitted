@@ -57,7 +57,7 @@ import { prewarmStatus } from "./mr2Prewarm";
 import { MOVING_MS, notePrepareFinished, notePrepareStalled } from "./prepareRescue";
 import { lastLinkErrors } from "./painted/shaderWarmup";
 import { reportGraphicsProblem } from "@/game/graphicsLog";
-import { reportCaughtErrorNow } from "@/game/bugReport/errorReporter";
+import { reportCaughtErrorNow, reportCaughtInfoNow } from "@/game/bugReport/errorReporter";
 
 type PaintedLookModule = typeof PaintedLookNamespace;
 
@@ -847,8 +847,9 @@ export class MapRenderer {
     const atLow = this.mapAtLow();
     const latched = notePrepareStalled(undefined, atLow);
     this.reportPrepareStall(how, percent, now);
-    if (latched.low) reportGraphicsProblem("map-low", "Map Room 2", `player's Quality ${ownQuality()}`, reportCaughtErrorNow);
-    if (latched.plain) reportGraphicsProblem("map-plain", "Map Room 2", `player's Quality ${ownQuality()}`, reportCaughtErrorNow);
+    // Falling back to Low or plain tiles is the game coping, not a fault: sent as info (owner, 17 Dec 2026).
+    if (latched.low) reportGraphicsProblem("map-low", "Map Room 2", `player's Quality ${ownQuality()}`, reportCaughtInfoNow);
+    if (latched.plain) reportGraphicsProblem("map-plain", "Map Room 2", `player's Quality ${ownQuality()}`, reportCaughtInfoNow);
     const end = this.finishPrepare({ show: false, percent });
     // The graphics failed (not just slow): the rest of this open steps down at once too, so a context
     // that comes back is not handed the same programs again (Chrome turns WebGL off for a site whose

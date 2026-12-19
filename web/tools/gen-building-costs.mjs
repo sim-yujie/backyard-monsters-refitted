@@ -45,6 +45,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { SPURTZ_ONE_LEVEL_TYPES } from "./lib/spurtz.mjs";
+import * as INFERNO_YARD from "./lib/infernoYard.mjs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lineCounter, matchBrace, readIntArray, readPropsSource } from "./lib/props.mjs";
@@ -463,6 +464,15 @@ const REVAMP_DECORATIONS = [
   // Frostmaw's trophy (owner's pick, 8 Dec 2026, desk card frost-trophy): the prize for beating the
   // Christmas chain's step 5, never sold.
   [237, "bdg_krampusskullshrine"],
+  // Glimmer landmarks (beta 12, owner desk 12 Dec 2026): Premium, from OpenStreetMap building shapes.
+  [238, "bdg_colosseum"],
+  [239, "bdg_stonehenge"],
+  [240, "bdg_stbasils"],
+  [241, "bdg_angkorwat"],
+  [242, "bdg_pisa"],
+  [243, "bdg_parthenon"],
+  [244, "bdg_himeji"],
+  [245, "bdg_templeofheaven"],
 ];
 for (const [id, name] of REVAMP_DECORATIONS) {
   if (entries.some((one) => one.id === id)) throw new Error(`YARD_PROPS.as already has a type ${id}`);
@@ -817,6 +827,83 @@ for (const [table, file, steps] of [
   centre.hccLevels = centre.steps.length === 3 ? "levels 2-3 beta 9" : "level 2 beta 9";
 }
 
+/* ── The bigger Inferno yard (owner, 5 Dec 2026, beta 12) ─────────────────────
+ *
+ * Under Hall 7-10, up to three Compounds at 1,500 each, a 6th and 7th Resource
+ * Pod, and 260-320 Blocks with levels 4 and 5. The numbers and the reasons are
+ * in `tools/lib/infernoYard.mjs`, which the combat and art generators read too.
+ * Added after the Block's hall entries are dropped above: Block levels 4 and 5
+ * keep their Under Hall, or an Under Hall 3 yard could buy them.
+ */
+{
+  const hall = infernos.find((one) => one.id === UNDER_HALL);
+  for (const one of INFERNO_YARD.UNDER_HALL_7_10) {
+    hall.steps.push({ r1: one.cost, r2: one.cost, r3: 0, r4: 0, time: one.time, re: [[UNDER_HALL, 1, one.level - 1]] });
+  }
+  hall.hp = INFERNO_YARD.underHallHp(hall.hp, `INFERNOYARDPROPS.as:${hall.line}`);
+  hall.biggerYard = "levels 7-10 beta 12";
+
+  const compound = infernos.find((one) => one.id === INFERNO_YARD.COMPOUND);
+  if (!compound || compound.steps.length !== 6) throw new Error("INFERNOYARDPROPS.as: the Compound (128) no longer has 6 levels");
+  compound.quantity = [...INFERNO_YARD.COMPOUND_QUANTITY];
+  compound.capacity = INFERNO_YARD.compoundCapacity(compound.capacity, `INFERNOYARDPROPS.as:${compound.line}`);
+  compound.biggerYard = "3 from Under Hall 9, level 6 holds 1,500 (beta 12)";
+
+  const pod = infernos.find((one) => one.id === INFERNO_YARD.RESOURCE_POD);
+  if (!pod || !pod.stats) throw new Error("INFERNOYARDPROPS.as: the Resource Pod (6) has no capacity ladder");
+  pod.quantity = [...INFERNO_YARD.RESOURCE_POD_QUANTITY];
+  pod.biggerYard = "7 from Under Hall 9 (beta 12)";
+
+  const block = infernos.find((one) => one.id === INFERNO_YARD.BLOCK);
+  if (block.steps.length !== 3 || block.hp.length !== 5) {
+    throw new Error(`INFERNOYARDPROPS.as:${block.line}: the Block no longer has 3 steps and 5 health levels`);
+  }
+  block.quantity = [...INFERNO_YARD.BLOCK_QUANTITY];
+  for (const one of INFERNO_YARD.BLOCK_4_5) {
+    block.steps.push({ r1: one.cost, r2: one.cost, r3: 0, r4: 0, time: one.time, re: [[UNDER_HALL, 1, one.hall]] });
+  }
+  block.biggerYard = "levels 4-5 and 320 Blocks beta 12";
+}
+
+/* ── Brimstone runes (owner, 5 Dec 2026, beta 12) ─────────────────────────────
+ *
+ * The Inferno's own ladder in place of the surface's Fortify (desk
+ * inferno-numbers, "runes=health"): four rune levels on the Under Hall, the
+ * Resource Pods and the Sharpshooter, Blast, Quake and Magma Towers, each
+ * needing Under Hall 7, 8, 9 and 10 in turn. They ride the fortify ladder
+ * (`fortify` here, `fort` and its `cF` countdown on the building), so the
+ * worker, cancel, speed-up and catch-up rules are Fortify's; what a rune does
+ * in a fight is the combat rules' (`runeHealthPercent`, `runeSlowPercent`,
+ * `stats.ts`). Prices are the draft's (review-desk/drafts/inferno-numbers.md
+ * §5): rune 1 below, rune 2 x2.5, rune 3 x5, rune 4 x10, Bone / Coal /
+ * Sulfur / Magma; times per row. Flash's Inferno had no fortify ladder at all
+ * (no `can_fortify` in `INFERNOYARDPROPS.as`).
+ */
+const RUNE_SCALE = [1, 2.5, 5, 10];
+const RUNE_HALLS = [7, 8, 9, 10];
+const RUNE_LADDERS = [
+  // [types, rune 1 price, times]
+  [[21, 130], [250000, 250000, 125000, 125000], [21600, 43200, 86400, 172800]],
+  [[129, 132], [400000, 400000, 200000, 200000], [21600, 43200, 86400, 172800]],
+  [[UNDER_HALL], [500000, 500000, 250000, 250000], [43200, 86400, 172800, 345600]],
+  [[6], [100000, 100000, 0, 50000], [10800, 21600, 43200, 86400]],
+];
+for (const [types, price, times] of RUNE_LADDERS) {
+  for (const type of types) {
+    const entry = infernos.find((one) => one.id === type);
+    if (!entry) throw new Error(`INFERNOYARDPROPS.as: no entry ${type} for a Brimstone rune`);
+    if (entry.fortify.length > 0) throw new Error(`INFERNOYARDPROPS.as:${entry.line}: id ${type} already fortifies`);
+    entry.fortify = RUNE_SCALE.map((scale, k) => ({
+      r1: price[0] * scale,
+      r2: price[1] * scale,
+      r3: price[2] * scale,
+      r4: price[3] * scale,
+      time: times[k],
+      re: [[UNDER_HALL, 1, RUNE_HALLS[k]]],
+    }));
+  }
+}
+
 /* ── Emit ─────────────────────────────────────────────────────────────────── */
 
 const re = (list) => `[${list.map((one) => `[${one.join(",")}]`).join(",")}]`;
@@ -842,7 +929,8 @@ const costRows = (list, file) =>
         `— ${entry.source ?? `${file}:${entry.line}`}${entry.mr2 ? `, Map Room 2 override ${entry.mr2}` : ""}` +
         `${entry.capped ? `, capped at level ${entry.capped} (D16)` : ""}` +
         `${entry.anyHall ? ", upgrades need no hall (beta 8)" : ""}` +
-        `${entry.hccLevels ? `, ${entry.hccLevels}` : ""}\n` +
+        `${entry.hccLevels ? `, ${entry.hccLevels}` : ""}` +
+        `${entry.biggerYard ? `, ${entry.biggerYard}` : ""}\n` +
         `  [${entry.id}, ${JSON.stringify(entry.name)}, ${JSON.stringify(entry.kind)}, ` +
         `${entry.group}, [\n` +
         entry.steps.map((one) => `    ${step(one)},`).join("\n") +
@@ -878,6 +966,14 @@ const OUTPOST_SECTION = `
  * swaps in \`INFERNOYARDPROPS._infernoYardProps\` the same way (\`:718-719\`).
  */
 export type YardKind = "main" | "outpost" | "inferno";
+
+/**
+ * The kind a yard's pictures are picked by: a {@link YardKind}, or a
+ * Frostmaw yard of the Frozen Wasteland (\`"frost"\`), which fights and reads
+ * the props as a main yard but has looks of its own where it has them
+ * (\`buildingArtTiers.ts\` \`FROST_YARD_ART\`).
+ */
+export type ArtYardKind = YardKind | "frost";
 
 /**
  * The outpost core, the outpost's Town Hall.
@@ -952,8 +1048,9 @@ const INFERNO_SECTION = `
 /**
  * The Under Hall, the Inferno yard's Town Hall. It shares the Town Hall's type
  * id, so every \`re\` names \`[14, 1, level]\` and \`quantity[level]\` is read at
- * its level, 0 to 6. It is never built, only upgraded: the server places it
- * with the Flash start layout (\`client/scripts/BASE.as:1616-1656\`).
+ * its level, 0 to 10 (levels 7-10 are beta 12's, \`tools/lib/infernoYard.mjs\`).
+ * It is never built, only upgraded: the server places it with the Flash start
+ * layout (\`client/scripts/BASE.as:1616-1656\`).
  */
 export const UNDER_HALL_TYPE = ${UNDER_HALL};
 
@@ -975,12 +1072,29 @@ ${costRows(infernos, "INFERNOYARDPROPS.as")}
 
 /**
  * \`[type, blocked, hp, fortify, capacity]\`, one per Inferno row, in the shape of
- * {@link OUTPOST_TRAIT_ROWS}. \`capacity\` is the Housing Bunker's monster room
- * (\`[200, 300, 520, 780, 1140, 1820]\`) and the blocked Flinger's and Housing's.
+ * {@link OUTPOST_TRAIT_ROWS}. \`capacity\` is the Housing Bunker's (the
+ * Compound's) monster room (\`[200, 300, 520, 780, 1140, 1500]\`, level 6 cut from
+ * Flash's 1,820 in beta 12) and the blocked Flinger's and Housing's.
  */
 export const INFERNO_TRAIT_ROWS: readonly OutpostTraitRow[] = [
 ${traitRows(infernos)}
 ];
+
+/**
+ * The highest level each capped type reaches while the server's
+ * \`INFERNO_NEXT\` switch is off (owner, 18 Dec 2026, desk inferno-hide1:
+ * beta 12 ships the bigger yard hidden): the Under Hall at 6 and the Block at
+ * 3, as in beta 11 (\`tools/lib/infernoYard.mjs\`).
+ */
+export const INFERNO_TOPS_BEFORE_NEXT: Readonly<Record<number, number>> = { ${Object.entries(INFERNO_YARD.TOPS_BEFORE_NEXT)
+  .map(([type, top]) => `${type}: ${top}`)
+  .join(", ")} };
+
+/**
+ * The Compound's room by level while \`INFERNO_NEXT\` is off: Flash's, level 6
+ * at 1,820 (owner, 18 Dec 2026: kept until the bigger yard opens).
+ */
+export const COMPOUND_CAPACITY_BEFORE_NEXT: readonly number[] = [${INFERNO_YARD.COMPOUND_FLASH_CAPACITY.join(", ")}];
 
 /**
  * The types the Inferno build menu may offer: filed under one of the four menu
@@ -1156,12 +1270,33 @@ export const INFERNO_TRAITS: Record<number, OutpostTraits> = Object.fromEntries(
 );
 
 /**
+ * {@link INFERNO_COSTS} cut at {@link INFERNO_TOPS_BEFORE_NEXT}: the Inferno's
+ * table while the server's \`INFERNO_NEXT\` switch is off (beta 12 ships the
+ * bigger yard hidden, owner 18 Dec 2026). No Under Hall 7 and no Block 4, so
+ * every path that prices a step (upgrade, Shiny, walls, planner, catch-up)
+ * refuses them.
+ */
+export const INFERNO_COSTS_BEFORE_NEXT: Record<number, BuildingCost> = Object.fromEntries(
+  Object.entries(INFERNO_COSTS).map(([type, row]) => {
+    const top = INFERNO_TOPS_BEFORE_NEXT[Number(type)];
+    return [type, top === undefined ? row : { ...row, costs: row.costs.slice(0, top) }];
+  })
+);
+
+/**
  * The cost table a yard of \`kind\` builds from: the main yard's, the outpost's or
  * the Inferno's, each of which replaces the main one wholesale
- * (\`client/scripts/GLOBAL.as:716-723\`).
+ * (\`client/scripts/GLOBAL.as:716-723\`). The Inferno's is cut while
+ * \`INFERNO_NEXT\` is off ({@link INFERNO_COSTS_BEFORE_NEXT}).
  */
 export const propsFor = (kind: YardKind): Record<number, BuildingCost> =>
-  kind === "outpost" ? OUTPOST_COSTS : kind === "inferno" ? INFERNO_COSTS : COSTS;
+  kind === "outpost"
+    ? OUTPOST_COSTS
+    : kind === "inferno"
+      ? infernoConfig.next
+        ? INFERNO_COSTS
+        : INFERNO_COSTS_BEFORE_NEXT
+      : COSTS;
 
 /** The costs for a building type, or undefined for a type this table has no row for. */
 export const costOf = (type: number, kind: YardKind = "main"): BuildingCost | undefined =>
@@ -1215,7 +1350,10 @@ export const fortifyStepsOf = (type: number, kind: YardKind): readonly CostStep[
   kind === "outpost"
     ? (OUTPOST_TRAITS[type]?.fortify ?? [])
     : kind === "inferno"
-      ? (INFERNO_TRAITS[type]?.fortify ?? [])
+      ? // Brimstone runes (beta 12) only while \`INFERNO_NEXT\` is on.
+        infernoConfig.next
+        ? (INFERNO_TRAITS[type]?.fortify ?? [])
+        : []
       : (MAIN_FORTIFY_ROWS.find(([one]) => one === type)?.[1] ?? []);
 
 /**
@@ -1241,7 +1379,9 @@ export const TRAP_TYPES: readonly number[] = [24, 117];
 const body = `${header}${rows}\n];\n${OUTPOST_SECTION}${INFERNO_SECTION}`;
 
 writeFileSync(WEB_OUT, body, "utf8");
-writeFileSync(SERVER_OUT, `${body}${SERVER_FOOTER}`, "utf8");
+// The server's lookups read the Inferno switch (\`INFERNO_NEXT\`); the client's read \`flags.infernoNext\`.
+const SERVER_IMPORTS = `import { infernoConfig } from "../config/InfernoConfig.js";\n\n`;
+writeFileSync(SERVER_OUT, `${SERVER_IMPORTS}${body}${SERVER_FOOTER}`, "utf8");
 
 const steps = entries.reduce((total, one) => total + one.steps.length, 0);
 const statted = entries.filter((one) => one.stats).map((one) => one.id);

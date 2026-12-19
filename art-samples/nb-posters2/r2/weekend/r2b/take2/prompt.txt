@@ -1,0 +1,41 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+You are painting a premium EVENT POSTER for our game Backyard Monsters Revamped (a monster base-building and raiding strategy game). It hangs on the game's Notice Board and opens big when tapped. The game's owner rejected the last round because the characters did NOT look like the game's real characters, so LIKENESS TO THE REFERENCE IS THE FIRST PRIORITY, above drama and style.
+
+Attached references:
+- worker-yard-ref.png (THE MOST IMPORTANT REFERENCE): the game's WORKER exactly as players see him in their yard (a tiny sprite, enlarged).
+- monsters-ref.png: the game's REAL monsters, each named. Any other monster in the scene must be one of these, exactly as drawn (shape, colours, eyes, teeth, limb count).
+- finish-posters-modern.png: our two APPROVED posters (Frostmaw, left; Brukkarg, right). Match their finish, quality and framing: one big hero, dramatic cinematic light, a rich environment, polished key-art finish. Do NOT copy their characters, colours or scenes.
+- yard-buildings-ref.png: the REAL buildings of a player's yard (wooden, bolted, junk-built, chunky). Any building in the scene must look like these, not like medieval castles.
+
+WHO THE WORKER IS (copy the reference, not the old portrait art):
+- A small ROUND ball-shaped monster, a bright glossy cobalt-blue ball like a beach-ball-sized blob of smooth rubber, only a little taller than wide, with a soft ridge of small rounded blue nubs running down the middle of his back.
+- Two BIG round white googly EYES with black pupils, set close together on the upper front of the ball, bulging out a little just under the brim of his hat. No visible mouth (or at most a tiny friendly one); his expression is all in the eyes.
+- A shiny bright YELLOW construction HARD HAT on top, slightly tilted.
+- NO arms, NO hands, NO legs, NO teeth, NO tail, NO spikes or horns: he is just a round blue ball with eyes and a hard hat, and he gets around by bouncing and rolling.
+- He is SMALL: about knee-height to the other monsters. Several identical workers may appear; they all look exactly like this.
+
+THE MODERN LOOK:
+1. Premium stylised 3D-render key art, like the splash art of a top mobile strategy game, with the characters rendered like the game's own clean 3D models: smooth sculpted forms, crisp edges, glossy highlights, careful materials, rich but not neon colour.
+2. Cinematic light: warm key light from the upper left, a coloured rim light separating the hero from the background, readable medium shadows, atmospheric depth behind.
+3. No humans, no invented creatures, not photoreal, not grainy, not a sticker or clip-art look, no thick cartoon outlines.
+
+FORMAT AND COMPOSITION (strict):
+- Portrait 3:4 (for example 1152x1536). If your tool can only make 2:3 (1024x1536), keep the top 6% and bottom 6% as simple continuing background so it can be cropped to 3:4.
+- The TOP 18% is calm background only (sky, haze, distant scenery): nothing reaches into it; the game prints the title there.
+- The hero's FACE and the key action sit between 25% and 50% of the height, centred left-to-right.
+- On a phone the poster is cropped to the CENTRAL 45% of the width: the hero's face and body (and for Krallen her claws) must sit inside that central column.
+- The bottom 25% is calmer and a little darker (ground, foreground): a glass text panel covers it.
+- Full-bleed painting: no border, no frame, no vignette box.
+- ABSOLUTELY NO text, letters, numbers, logos, signatures or watermarks anywhere.
+
+THE CONCEPT FOR THIS POSTER:
+SATURDAY NIGHT in the yard: the game's monsters gather round a big crackling bonfire built from twigs, warm firelight on their faces. In front, centre, sitting on an upturned crate close to the fire, a worker (exactly as described: a round blue ball with big googly eyes and a yellow hard hat, no arms) gazes happily at a gooey marshmallow toasting on a stick that is propped against the crate beside him. Around the fire: Bandito laughing, Pokey and Octo-ooze, and two more little round blue workers in hard hats bouncing in the firelight. String lights glow between the wooden yard buildings behind; a starry deep-blue night sky with a few fireworks low on the horizon (top stays calm). Warm orange key light, cool blue rim. Mood: cosy, celebratory, the weekend has begun.
+
+Before saving, compare your result with the main reference side by side: if the hero's body plan, head, surface or colours differ from the reference, or any text crept in, or something reaches into the top 18%, regenerate once with the fix.
+
+THIS IS A FIX PASS. The LAST attached image, poster.png, is our previous take of this poster. KEEP its composition, scene, characters, colours, lighting and finish as they are, and change ONLY this:
+- Move the front hero worker (and his crate and marshmallow) UP so his two eyes sit at about 38-42% of the poster height, and make him a little bigger.
+- REPLACE the green crocodile-like monster on the left with EYE-RA from monsters-ref.png (a giant white eyeball with an orange iris sitting in a puddle of glossy red goo), glowing in the firelight. Remove the green monster completely.
+
+Save the final PNG as weekend-r2b.png in the current working directory.

@@ -157,6 +157,24 @@ describe("reportGraphicsProblem", () => {
     expect(sent.every(([message]) => !/\d/.test(message))).toBe(true);
   });
 
+  it("sends the fallbacks as info and the faults as errors (owner, 17 Dec 2026)", () => {
+    resetGraphicsLog(new GraphicsLogThrottle(8, 20, () => storage()));
+    const sent: [string, boolean][] = [];
+    const send = (message: string, _detail?: string, info?: boolean): void => void sent.push([message, info === true]);
+    reportGraphicsProblem("map-plain", "Map Room 2", "player's Quality low", send, () => OLD_PHONE);
+    reportGraphicsProblem("map-low", "Map Room 2", "player's Quality high", send, () => OLD_PHONE);
+    reportGraphicsProblem("smooth-step", "yard weather", "yard weather: 8.1 fps", send, () => OLD_PHONE);
+    reportGraphicsProblem("sheet-failed", "monsters/a@2x.png", "Error: 404", send, () => OLD_PHONE);
+    reportGraphicsProblem("map-stalled", "33% graphics lost", "", send, () => OLD_PHONE);
+    expect(sent.map(([message, info]) => [message.split(":").slice(0, 2).join(":"), info])).toEqual([
+      ["Graphics: map on plain tiles here, its loading failed at Low too", true],
+      ["Graphics: map held at Low here, its loading never finished", true],
+      ["Graphics: graphics lowered to keep the game smooth", true],
+      ["Graphics: picture did not load", false],
+      ["Graphics: map loading stood still", false],
+    ]);
+  });
+
   it("never throws", () => {
     resetGraphicsLog(new GraphicsLogThrottle(8, 20, () => storage()));
     const send = (): void => {

@@ -105,7 +105,7 @@ describe("BuildMenu", () => {
     expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
     expect(tileTypes(menu)).toEqual(["1", "2", "3", "4", "6"]);
     expect(menu.element.querySelector(".build-menu__meta")?.textContent).toBe(
-      "1 of 1 worker free · Town Hall level 3",
+      "1 / 1 free · Town Hall level 3",
     );
   });
 
@@ -117,7 +117,7 @@ describe("BuildMenu", () => {
     expect(cannon.tagName).toBe("BUTTON");
     expect(cannon.querySelector("img")?.getAttribute("src")).toBe("/assets/buildingbuttons/20.jpg");
     expect(cannon.querySelector(".build-tile__name")?.textContent).toBe("Cannon Tower");
-    expect(cannon.querySelector(".build-tile__count")?.textContent).toBe("1 of 4 built");
+    expect(cannon.querySelector(".build-tile__count")?.textContent).toBe("1 / 4");
   });
 
   it("a tile's name carries its widest word's width, so the CSS shrinks it rather than breaking it", () => {
@@ -185,7 +185,7 @@ describe("BuildMenu", () => {
     menu.turn(1);
     const locker = tile(menu, 8);
     expect(locker.querySelector(".build-badge--maxed")).not.toBeNull();
-    expect(locker.querySelector(".build-tile__count")?.textContent).toBe("1 of 1 · all built");
+    expect(locker.querySelector(".build-tile__count")?.textContent).toBe("1 / 1 · all built");
   });
 
   it("sorts ready, then locked, then all built, ten to a page", () => {
@@ -219,7 +219,7 @@ describe("BuildMenu", () => {
     expect(tile(menu, 13).getAttribute("aria-pressed")).toBe("true");
     const panel = info(menu);
     expect(panel.querySelector(".build-info__name")?.textContent).toBe("Hatchery");
-    expect(panel.querySelector(".build-info__count")?.textContent).toBe("0 of 3 built");
+    expect(panel.querySelector(".build-info__count")?.textContent).toBe("0 / 3");
     expect(panel.querySelector(".build-info__blurb")?.textContent).toMatch(/Goo into the monsters/);
     expect([...panel.querySelectorAll(".build-need")].map((line) => spokenText(line))).toEqual([
       "Done: Town Hall level 1",
@@ -250,6 +250,11 @@ describe("BuildMenu", () => {
     tile(menu, 20).click();
     const panel = info(menu);
     expect(spokenText(panel.querySelector(".build-info__gate")!)).toBe("Need Twigs 1,500 more.");
+    // Said in a bubble on a tap on the greyed Build, not in a line (window layout, rule 7).
+    expect(panel.querySelector(".build-info__gate")!.classList.contains("u-visually-hidden")).toBe(true);
+    const build = panel.querySelector<HTMLButtonElement>(".build-info__build")!;
+    expect(build.parentElement!.classList.contains("why-wrap")).toBe(true);
+    expect(build.dataset["why"]).toBeTruthy();
     expect(spokenText(panel.querySelector(".build-info__fact--short")!)).toBe("Twigs 2,000");
     // Pebbles and Putty are held in full, so they read green while Twigs reads red.
     expect([...panel.querySelectorAll(".build-info__fact--ok")].map((one) => spokenText(one))).toEqual([
@@ -357,7 +362,7 @@ describe("BuildMenu", () => {
     expect(spokenText(meta())).toBe("You have Glimmers 450");
   });
 
-  it("with nothing stored, the Decorations tab sells Flash's 73 and this project's 32 for event coins under its five sub-tabs", () => {
+  it("with nothing stored, the Decorations tab sells Flash's 73 and this project's 40 for event coins under its five sub-tabs", () => {
     const { menu } = setup([HALL], { eventcoins: 300 });
     menu.open(BuildCategory.DECORATIONS);
     expect(menu.element.querySelector(".build-menu__empty")).toBeNull();
@@ -380,9 +385,9 @@ describe("BuildMenu", () => {
       expect(button.getAttribute("aria-selected")).toBe("true");
       expect(menu.pickedType).toBe(Number(tileTypes(menu)[0]));
     }
-    expect(pages).toEqual(["Page 1 of 2", "Page 1 of 3", "Page 1 of 3", "Page 1 of 3", "Page 1 of 2"]);
-    // Premium: this project's nine new wonders (24 Nov 2026) first, then Flash's six.
-    expect(tileTypes(menu)).toEqual(["214", "215", "216", "217", "218", "219", "220", "221", "222", "96"]);
+    expect(pages).toEqual(["Page 1 of 2", "Page 1 of 3", "Page 1 of 3", "Page 1 of 3", "Page 1 of 3"]);
+    // Premium: this project's eight Glimmer landmarks (beta 12) and nine new wonders (24 Nov 2026) first, then Flash's six.
+    expect(tileTypes(menu)).toEqual(["239", "242", "240", "243", "245", "244", "238", "241", "214", "215"]);
     // The purse in the title bar, always in view (tester, 8 Nov: under the
     // tiles it was cut off at 1280x800 and below the fold on a phone).
     const meta = menu.element.querySelector(".build-menu__meta")!;

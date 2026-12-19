@@ -54,6 +54,9 @@ import { RESOURCE_KEYS, resourceAmount } from "@/ui/resourceIcon";
 import "@/ui/styles/raid.css";
 import "@/ui/styles/frost-raid.css";
 import "@/ui/styles/inferno-raid.css";
+import "@/ui/styles/kit-modes.css";
+import "@/ui/styles/kit-notices.css";
+import "@/ui/styles/kit-bars.css";
 import { classicLook } from "@/game/classicLook";
 import { buildPictureUrl } from "@/game/yard/buildButtonArt";
 import { ArtState, resolveArt } from "@/game/yard/buildingArt";
@@ -73,6 +76,7 @@ import {
   infernoLead,
   isInfernoRaid,
 } from "@/game/raid/infernoRaid";
+import { PIT_RAID_LOST, PIT_RAID_RULE, PIT_RAID_TITLE, PIT_RAID_WON, pitRaidLead } from "@/game/inferno/pitText";
 import { showWaveResult } from "@/ui/waves/WaveScreens";
 import { artUrl } from "../../artUrl";
 
@@ -207,6 +211,8 @@ export interface RaidAlertRaid {
   readonly mystery?: true;
   /** Moloch's raid on the Inferno yard (beta 11): the ember-tinted alert. */
   readonly inferno?: true;
+  /** Moloch's pit raid (beta 12): his title and the 90% rule. */
+  readonly pit?: true;
 }
 
 /** The threat pill's tier: amber up to 7, red from 8 (3 sides and Zafreetis; the champion from 10), pulsing red from 15. */
@@ -270,10 +276,15 @@ export class RaidAlert {
     const mystery = isMystery(raid);
     // Moloch's raid on the Inferno yard (beta 11, neon's direction 1): the same alert, ember-tinted.
     const inferno = isInfernoRaid(raid);
+    // Moloch's pit raid (beta 12): his own title, and what holding it wins.
+    const pit = raid.pit === true;
     this.popup = new Popup({
-      title: inferno ? INFERNO_ALERT_TITLE : ALERT_TITLE,
+      title: pit ? PIT_RAID_TITLE : inferno ? INFERNO_ALERT_TITLE : ALERT_TITLE,
+      // The junkyard kit (window roll-out batch 5): the patchwork inside the frame, the raid family's class.
       className: [
         "raid-alert",
+        "kit",
+        "win-raid",
         ...(raid.champion ? ["raid-alert--champion"] : []),
         ...(frost ? ["raid-alert--frost"] : []),
         ...(mystery ? ["raid-alert--mystery"] : []),
@@ -293,9 +304,10 @@ export class RaidAlert {
       element(
         "p",
         "raid-alert__lead",
-        mystery ? MYSTERY_LEAD : inferno ? infernoLead(coming) : `${coming} wild monsters are coming for your yard!`,
+        mystery ? MYSTERY_LEAD : pit ? pitRaidLead(coming) : inferno ? infernoLead(coming) : `${coming} wild monsters are coming for your yard!`,
       ),
     );
+    if (pit) words.append(element("p", "raid-alert__rule", PIT_RAID_RULE));
 
     head.append(mystery ? shamanSilhouette() : splash(raid.tribe, "raid-alert__splash"), words);
 
@@ -305,7 +317,7 @@ export class RaidAlert {
     // A frost raid neither raises nor lowers the threat (owner, 29 Nov 2026).
     const threatHint = frost ? FROST_THREAT_HINT : THREAT_HINT;
     if (threat > 0) {
-      const pill = element("button", `raid-alert__pill raid-alert__threat raid-alert__threat--${threatTier(threat)}`);
+      const pill = element("button", `raid-alert__pill kit-pill raid-alert__threat raid-alert__threat--${threatTier(threat)}`);
       pill.type = "button";
       pill.append(
         gameIcon("damage", { size: 24, decorative: true }),
@@ -328,12 +340,12 @@ export class RaidAlert {
       stats.append(pill, hint);
     }
     if ((raid.sides ?? 1) > 1) {
-      const sides = element("span", "raid-alert__pill raid-alert__sides");
+      const sides = element("span", "raid-alert__pill kit-pill raid-alert__sides");
       sides.append(gameIcon("swords", { size: 24, decorative: true }), element("span", "", `${raid.sides} sides`));
       sides.title = `They come in from ${raid.sides} sides.`;
       stats.append(sides);
     }
-    const eta = element("span", "raid-alert__pill raid-alert__eta");
+    const eta = element("span", "raid-alert__pill kit-pill raid-alert__eta");
     eta.title = "They arrive when this runs out.";
     eta.append(gameIcon("time", { size: 24, label: "Arrives in" }));
     this.eta = element("span", "raid-alert__eta-time");
@@ -346,13 +358,13 @@ export class RaidAlert {
     if (raid.champion) {
       list.classList.add("raid-alert__monsters--champion");
       const { t, l } = raid.champion;
-      const item = element("li", "raid-alert__monster raid-alert__champion");
+      const item = element("li", "raid-alert__monster kit-mcard kit-mcard--on raid-alert__champion");
       item.append(
-        element("span", "raid-alert__tag", "Champion"),
+        element("span", "raid-alert__tag kit-badge", "Champion"),
         mystery ? silhouette(championSilhouetteArt(t, l), "raid-alert__portrait raid-alert__art") : championArt(t, l),
-        element("span", "raid-alert__name", mystery ? MYSTERY : championName(t)),
+        element("span", "raid-alert__name kit-mcard__name", mystery ? MYSTERY : championName(t)),
         // The level shows even in the mystery (owner, 30 Nov 2026): only who it is stays hidden.
-        element("span", "raid-alert__count raid-alert__level", `Lv ${l}`),
+        element("span", "raid-alert__count kit-mcard__count raid-alert__level", `Lv ${l}`),
       );
       item.title = mystery
         ? `A level ${l} champion leads the raid.`
@@ -361,12 +373,12 @@ export class RaidAlert {
     }
     const shown = alertMonsters(raid.monsters);
     for (const monster of shown) {
-      const item = element("li", "raid-alert__monster");
+      const item = element("li", "raid-alert__monster kit-mcard");
       if (mystery) {
         item.append(
           silhouette(silhouetteArt(monster.id), "raid-alert__portrait"),
-          element("span", "raid-alert__name", MYSTERY),
-          element("span", "raid-alert__count", `×${MYSTERY}`),
+          element("span", "raid-alert__name kit-mcard__name", MYSTERY),
+          element("span", "raid-alert__count kit-mcard__count", `×${MYSTERY}`),
         );
         list.append(item);
         continue;
@@ -383,14 +395,19 @@ export class RaidAlert {
         picture.src = monster.picture;
         picture.addEventListener("error", () => (picture.src = monster.fallback), { once: true });
       }
-      item.append(picture, element("span", "raid-alert__name", monster.name), element("span", "raid-alert__count", `×${monster.count}`));
+      item.append(
+        picture,
+        element("span", "raid-alert__name kit-mcard__name", monster.name),
+        element("span", "raid-alert__count kit-mcard__count", `×${monster.count}`),
+      );
       list.append(item);
     }
     // The types the cards leave out, so the cards add up to the headline (neon r1).
     const more = raiderCount(raid.monsters) - shown.reduce((sum, monster) => sum + monster.count, 0);
-    const moreLine = more > 0 ? element("p", "raid-alert__more", `+${mystery ? MYSTERY : more} more`) : null;
+    const moreLine = more > 0 ? element("p", "raid-alert__more kit-line", `+${mystery ? MYSTERY : more} more`) : null;
 
-    const buttons = element("div", "raid-alert__actions");
+    // The answers on the kit's wooden board.
+    const buttons = element("div", "raid-alert__actions kit-foot");
     this.prepare = button("Prepare defences", "btn btn--ghost raid-alert__prepare", actions.onPrepare);
     this.prepare.title = "Get ready: they arrive when the countdown runs out.";
     this.engage = button("Engage now", "btn btn--primary raid-alert__engage", actions.onEngage);
@@ -438,7 +455,8 @@ export class RaidBar {
   private readonly ready: HTMLButtonElement;
 
   constructor(onReady: () => void, inferno = false) {
-    this.element = element("section", inferno ? "raid-bar raid-bar--inferno" : "raid-bar");
+    // The kit's framed patchwork plate, as the raid alert (kit-bars.css).
+    this.element = element("section", inferno ? "raid-bar raid-bar--inferno kit win-raid-bar kit-bg--a" : "raid-bar kit win-raid-bar kit-bg--a");
     this.element.setAttribute("role", "status");
     const words = element("div", "raid-bar__words");
     this.line = element("p", "raid-bar__line");
@@ -448,7 +466,17 @@ export class RaidBar {
   }
 
   update(stage: RaidStage, busy: RaidBusy): void {
-    this.line.textContent = spottedLine(stage);
+    // The countdown as the alert's hourglass and time (owner, 18 Dec 2026: graphics over text); the words on hover.
+    const words = spottedLine(stage);
+    if (stage.kind === "spotted") {
+      const time = element("span", "raid-bar__time", raidCountdownText(stage.secondsLeft));
+      time.setAttribute("role", "timer");
+      this.line.replaceChildren(gameIcon("time", { size: 24, label: "They attack in" }), " ", time);
+      this.line.title = words;
+    } else {
+      this.line.textContent = words;
+      this.line.removeAttribute("title");
+    }
     this.ready.hidden = stage.kind !== "spotted";
     this.ready.disabled = busy !== null;
   }
@@ -467,11 +495,16 @@ export class RaidLock {
   constructor(raid: FrostAware, onMap: () => void) {
     const inferno = isInfernoRaid(raid);
     this.element = element("div", inferno ? "yard-attack-lock raid-lock raid-lock--inferno" : "yard-attack-lock raid-lock");
-    const banner = element("section", "yard-attack-lock__banner");
+    // `kit`: the junkyard kit card of the own yard's under-attack lock
+    // (kit-notices.css; window roll-out batch 10): swords and the title, one
+    // short line, Open the map as the silver button on the wooden board.
+    const banner = element("section", "yard-attack-lock__banner kit");
     banner.setAttribute("role", "alert");
     const actions = element("div", "yard-attack-lock__actions");
-    actions.append(button("Open the map", "btn btn--ghost", onMap));
-    banner.append(
+    actions.append(button("Open the map", "btn btn--ghost yard-attack-lock__map", onMap));
+    const head = element("div", "yard-attack-lock__head");
+    head.append(
+      gameIcon("swords", { size: 32, decorative: true, className: "yard-attack-lock__icon" }),
       element(
         "h2",
         "yard-attack-lock__title",
@@ -481,7 +514,10 @@ export class RaidLock {
             ? "An invasion wave is attacking your yard!"
             : `The ${raidTribeTitle(raid)} is raiding your yard!`,
       ),
-      element("p", "", inferno ? INFERNO_LOCK_LINE : "Your yard opens again when the raid is over."),
+    );
+    banner.append(
+      head,
+      element("p", "yard-attack-lock__hint", inferno ? INFERNO_LOCK_LINE : "Your yard opens again when the raid is over."),
       actions,
     );
     this.element.append(banner);
@@ -570,11 +606,31 @@ export interface RaidRepairOffer {
 }
 
 /**
+ * The yard's health after the fight: the kit's bar with "[heart] 93%" on it,
+ * green from 90%, amber from 50%, red below (window layout rule 3: health is
+ * one bar with its number on it).
+ */
+export const healthBar = (health: number): HTMLElement => {
+  const value = Math.max(0, Math.min(1, health));
+  const tone = value >= 0.9 ? "" : value >= 0.5 ? " kit-bar--warn" : " kit-bar--bad";
+  const bar = element("div", `raid-result__health kit-bar${tone}`);
+  bar.setAttribute("role", "img");
+  bar.setAttribute("aria-label", `Your yard held at ${healthText(health)}.`);
+  bar.title = `Your yard held at ${healthText(health)}.`;
+  const fill = element("span", "kit-bar__fill");
+  fill.style.width = `${(value * 100).toFixed(1)}%`;
+  const text = element("span", "kit-bar__text");
+  text.append(gameIcon("health", { size: 24, decorative: true }), healthText(health));
+  bar.append(fill, text);
+  return bar;
+};
+
+/**
  * The winter trophy beating the Christmas chain's step 5 paid (neon r1): its
  * build picture, "+1 <name>", and where to find it, on a frosted banner.
  */
 const prizeBanner = (type: number): HTMLElement => {
-  const banner = element("div", "raid-result__prize");
+  const banner = element("div", "raid-result__prize kit-plate");
   const picture = document.createElement("img");
   picture.className = "raid-result__prize-picture";
   // The trophy's own yard art, transparent in both looks (Classic's build button is a white-backed JPEG, neon r2).
@@ -598,15 +654,19 @@ export const raidResultPopup = (result: RaidResult, repair: RaidRepairOffer | nu
   // The Christmas chain's steps 3 and 4 keep Frostmaw hidden, as their alerts did (owner, 10 Dec 2026).
   const mystery = hidesFrostmaw(result);
   const poor = inferno ? INFERNO_POOR_DEFENCE : POOR_DEFENCE;
+  // Moloch's pit raid (beta 12): whether his pit opened, and nothing stolen.
+  const pit = result.pit;
   const popup = new Popup({
-    title: result.defended ? "Yard defended!" : poor.title,
-    className: `raid-result raid-result--${result.defended ? "good" : "poor"}${inferno ? " raid-result--inferno" : ""}${mystery ? " raid-result--mystery" : ""}`,
+    title: pit ? (pit.won ? PIT_RAID_WON.title : PIT_RAID_LOST.title) : result.defended ? "Yard defended!" : poor.title,
+    className: `raid-result kit win-raid raid-result--${result.defended ? "good" : "poor"}${inferno ? " raid-result--inferno" : ""}${mystery ? " raid-result--mystery" : ""}`,
     onClose,
   });
 
   const head = element("div", "raid-result__head");
   const words = element("div", "raid-result__words");
-  if (result.defended) {
+  if (pit) {
+    words.append(element("p", "raid-result__lead", pit.won ? PIT_RAID_WON.line : PIT_RAID_LOST.line));
+  } else if (result.defended) {
     words.append(
       element(
         "p",
@@ -621,55 +681,66 @@ export const raidResultPopup = (result: RaidResult, repair: RaidRepairOffer | nu
       ),
     );
   } else {
-    words.append(element("p", "raid-result__lead", poor.line), element("p", "raid-result__advice", poor.advice));
+    // The tribe's one line; Flash's advice sentence only on hover (owner, 18 Dec 2026: "too wordy").
+    const lead = element("p", "raid-result__lead", poor.line);
+    lead.title = poor.advice;
+    words.append(lead);
   }
-  words.append(element("p", "raid-result__health", `Your yard held at ${healthText(result.health)}.`));
+  // The yard's health as the kit's bar with its number on it, not a sentence (window layout rule 9).
+  words.append(healthBar(result.health));
   head.append(mystery ? shamanSilhouette("raid-result__splash") : resultPicture(result.tribe, "raid-result__splash"), words);
   const parts: HTMLElement[] = [head];
 
-  if (result.shiny > 0) {
-    const reward = element("p", "raid-result__reward");
-    // Gains green with a plus, losses red with a minus (owner, 28 Oct).
-    reward.append("Reward: ", resourceAmount("shiny", result.shiny, { change: "gain" }));
-    parts.push(reward);
-  }
   // Beating the Christmas chain's step 5: the winter decoration, once ever (owner, 8 Dec 2026).
   if (result.decoration !== undefined) parts.push(prizeBanner(result.decoration));
-  if (anyStolen(result)) {
-    const stolen = element("div", "raid-result__stolen");
-    const list = element("span", "res-list");
-    for (const key of RESOURCE_KEYS) {
-      if (result.stolen[key] > 0) {
-        list.append(resourceAmount(key, result.stolen[key], { change: "loss", ...(inferno ? { realm: "inferno" as const } : {}) }));
-      }
+  // What the fight paid and cost on one plate: gains green with a plus, losses red with a minus (owner, 28 Oct).
+  // The words "Reward" and "The raiders took" only for a screen reader: the colour and sign say it.
+  if (result.shiny > 0 || anyStolen(result)) {
+    const purse = element("div", "raid-result__purse kit-plate");
+    if (result.shiny > 0) {
+      const reward = element("p", "raid-result__reward");
+      reward.append(element("span", "u-visually-hidden", "Reward: "), resourceAmount("shiny", result.shiny, { change: "gain" }));
+      purse.append(reward);
     }
-    stolen.append(element("span", "raid-result__label", inferno ? INFERNO_STOLEN_LABEL : "The raiders took"), list);
-    parts.push(stolen);
+    if (anyStolen(result)) {
+      const stolen = element("div", "raid-result__stolen");
+      const list = element("span", "res-list");
+      for (const key of RESOURCE_KEYS) {
+        if (result.stolen[key] > 0) {
+          list.append(resourceAmount(key, result.stolen[key], { change: "loss", ...(inferno ? { realm: "inferno" as const } : {}) }));
+        }
+      }
+      stolen.append(element("span", "raid-result__label u-visually-hidden", inferno ? INFERNO_STOLEN_LABEL : "The raiders took"), list);
+      purse.append(stolen);
+    }
+    parts.push(purse);
   }
+  // What is true now, as icons and numbers: buildings repairing, housed monsters lost.
+  const facts: HTMLElement[] = [];
   const damaged = result.damaged.length;
   if (damaged > 0) {
-    parts.push(
-      element(
-        "p",
-        "raid-result__note",
-        `${damaged} damaged ${damaged === 1 ? "building is" : "buildings are"} repairing now.`,
-      ),
-    );
+    const fact = element("span", "raid-result__fact kit-figure");
+    fact.append(gameIcon("tools", { size: 24, decorative: true }), `${damaged} repairing`);
+    fact.title = `${damaged} damaged ${damaged === 1 ? "building is" : "buildings are"} repairing now.`;
+    facts.push(fact);
   }
   if (result.housedLost > 0) {
-    parts.push(
-      element(
-        "p",
-        "raid-result__note",
-        `${result.housedLost} housed ${result.housedLost === 1 ? "monster was" : "monsters were"} lost with a fallen Housing.`,
-      ),
-    );
+    const fact = element("span", "raid-result__fact kit-figure raid-result__fact--lost");
+    fact.append(gameIcon("lost", { size: 24, decorative: true }), `−${result.housedLost} housed`);
+    fact.title = `${result.housedLost} housed ${result.housedLost === 1 ? "monster was" : "monsters were"} lost with a fallen Housing.`;
+    fact.setAttribute("aria-label", fact.title);
+    facts.push(fact);
+  }
+  if (facts.length > 0) {
+    const row = element("p", "raid-result__facts");
+    row.append(...facts);
+    parts.push(row);
   }
 
   const status = element("p", "raid-result__status");
   status.hidden = true;
   status.setAttribute("role", "status");
-  const actions = element("div", "raid-result__actions");
+  const actions = element("div", "raid-result__actions kit-foot");
   if (repair && !result.defended) {
     const fix = element("button", "btn raid-result__repair");
     fix.type = "button";
@@ -705,7 +776,7 @@ export const raidResultPopup = (result: RaidResult, repair: RaidRepairOffer | nu
  */
 export const frostmawRevealPopup = (onClose: () => void): Popup => {
   // One way on, to the results: no X beside it (neon r1). Escape still goes on.
-  const popup = new Popup({ title: REVEAL_TITLE, className: "frostmaw-reveal", onClose, closable: false, closeOnBackdrop: false });
+  const popup = new Popup({ title: REVEAL_TITLE, className: "frostmaw-reveal kit win-raid", onClose, closable: false, closeOnBackdrop: false });
   // The alert's icy glow, lit and still, so the reveal reads as the same raid (neon r1).
   alarmPulse(popup, { still: true }).classList.add("alarm-pulse--frost");
   const art = element("div", "frostmaw-reveal__art");
@@ -724,7 +795,7 @@ export const frostmawRevealPopup = (onClose: () => void): Popup => {
   );
 
   // Krampus at his side: the champion's own card picture, his name and level.
-  const champion = element("div", "frostmaw-reveal__champion");
+  const champion = element("div", "frostmaw-reveal__champion kit-plate");
   const icon = element("img", "frostmaw-reveal__champion-icon");
   icon.alt = "";
   icon.decoding = "async";
@@ -735,7 +806,7 @@ export const frostmawRevealPopup = (onClose: () => void): Popup => {
   champion.title = `${FROSTMAW} leads ${championName(6)}, a level 6 champion.`;
   words.append(champion);
 
-  const actions = element("div", "frostmaw-reveal__actions");
+  const actions = element("div", "frostmaw-reveal__actions kit-foot");
   actions.append(button(REVEAL_BUTTON, "btn btn--primary frostmaw-reveal__ok", () => popup.close()));
   popup.setContent(art, words, actions);
   return popup;
@@ -758,7 +829,7 @@ export const raidFrequencyPopup = (
   const inferno = tribe === INFERNO_RAID_TRIBE;
   const popup = new Popup({
     title: frequencyTitle(defended),
-    className: inferno ? "raid-frequency raid-frequency--inferno" : "raid-frequency",
+    className: inferno ? "raid-frequency kit win-raid raid-frequency--inferno" : "raid-frequency kit win-raid",
     onClose: () => {
       if (!answered) onAnswer(null);
     },

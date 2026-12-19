@@ -1,5 +1,6 @@
 import { formatAmount } from "@/ui/format";
 import { icon } from "@/ui/icons";
+import { paintDockButton } from "@/ui/yard/dockArt";
 import "@/ui/styles/mail.css";
 
 /**
@@ -7,7 +8,7 @@ import "@/ui/styles/mail.css";
  * opens the mailbox screen.
  *
  * It lives on two screens in their own dress: on the yard it is one of the
- * dock's round buttons, beside Monsters (`YardDock.placeBesideMonsters`); on
+ * dock's round buttons (`YardDock.placeInRow`); on
  * the Map Room 2 map it is a tool button at the head of the tool row. The
  * button only shows and reports; the scene opens the screen and says what the
  * count is.
@@ -48,11 +49,12 @@ export class MailButton {
       const disc = document.createElement("span");
       disc.className = "yard-dock__disc";
       this.badge.className = "yard-dock__badge mail-badge";
-      disc.append(icon("mail", 29), this.badge);
+      paintDockButton(this.element, disc, "mail");
+      disc.append(this.badge);
       label.className = "yard-dock__label";
       this.element.append(disc, label);
     } else {
-      this.element.className = "mr2-tool mail-tool";
+      this.element.className = "mr2-tool mail-tool kit win-maproom";
       this.badge.className = "mail-badge mail-badge--tool";
       label.className = "mr2-tool__label";
       this.element.append(icon("mail", 20, "map-icon"), label, this.badge);

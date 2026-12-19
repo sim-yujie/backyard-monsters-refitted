@@ -73,7 +73,33 @@ const upsert = mock(async () => {});
 const mint = mock(async () => {});
 const removeRow = mock((_row: unknown) => {});
 
+/** Repeat attack's starts (`repeatCap.ts`, beta 12), as `bym.repeat_start` holds them. */
+let repeatStarts: { id: number; userid: number; at: number }[] = [];
+let repeatStartId = 0;
+/**
+ * The few statements `repeatCap.ts` runs, over {@link repeatStarts}, and Smart
+ * Repeat attack's holder query (`HOLDERS_SQL`) over the outposts; other SQL reads nothing.
+ */
+const execute = async (sql: string, params: unknown[] = []): Promise<unknown[]> => {
+  if (isHoldersQuery(sql)) return repeatHoldersLike(outpostRows, params);
+  const [a, b] = params.map(Number);
+  // Anything else (an alliance's bonuses, say) finds nothing, as it did before this stand-in had `execute`.
+  if (!sql.includes("repeat_start")) return [];
+  if (sql.trimStart().startsWith("SELECT")) {
+    return repeatStarts.filter((row) => row.userid === a && row.at > b).sort((x, y) => x.at - y.at).map((row) => ({ at: String(row.at) }));
+  }
+  if (sql.trimStart().startsWith("INSERT")) {
+    repeatStartId += 1;
+    repeatStarts.push({ id: repeatStartId, userid: a, at: b });
+    return [{ id: String(repeatStartId) }];
+  }
+  if (sql.includes("WHERE id = ?")) repeatStarts = repeatStarts.filter((row) => row.id !== a);
+  else repeatStarts = repeatStarts.filter((row) => !(row.userid === a && row.at <= b));
+  return [];
+};
+
 const reset = () => {
+  repeatStarts = [];
   store.clear();
   sets.clear();
   flush.mockClear();
@@ -145,9 +171,8 @@ mock.module("../../../server.js", () => ({
       },
       find: async (_entity: unknown, where: { baseid?: { $in?: string[] } }) =>
         outpostRows.filter((row) => where?.baseid?.$in?.includes(row.baseid)),
-      // Smart Repeat attack's holder query (`HOLDERS_SQL`); no other SQL is asked here.
-      execute: async (sql: string, params: unknown[] = []) => (isHoldersQuery(sql) ? repeatHoldersLike(outpostRows, params) : []),
       populate: async () => {},
+      execute,
       persist: () => {},
       remove: removeRow,
       upsert,
@@ -194,6 +219,8 @@ mock.module("../../../utils/logger.js", () => ({
 // Bun keeps a module mock for every file that runs after this one, so each
 // stand-in below hands over to the real module once this file is done.
 let standIn = true;
+/** What the stand-in attack load was last asked (Repeat attack's `keepShields`, desk card pvp-war1). */
+let lastLoad: { keepShields?: boolean } | null = null;
 afterAll(() => {
   standIn = false;
 });
@@ -288,6 +315,7 @@ mock.module("../../../controllers/base/load/modes/baseModeAttack.js", () => ({
     // The real load's rule for a camp past its 12 hours: regrown in place,
     // never under someone else's attack (`regrowCamp.ts`, `campInPlay.ts`).
     if (camp.savetime < now() - 12 * 60 * 60 && (await isCampInPlay(BASESAVEID))) throw baseUnderAttackErr();
+    lastLoad = args[0];
     await mint();
     if (mintRefuses) throw new Error("the attack load said no");
     // Someone spends putty between the checks and the commit.
@@ -1377,6 +1405,83 @@ describe("Repeat attack's putty fee (owner, 20 Nov 2026)", () => {
   });
 });
 
+describe("Repeat attack's cap: 100 in a rolling 24 hours (owner, desk repeat-cap2, beta 12)", () => {
+  const DAY = 24 * 60 * 60;
+  /** `count` starts by the attacker, the oldest `oldest` seconds ago, the rest a minute apart after it. */
+  const startsAgo = (count: number, oldest: number) => {
+    const t = now();
+    for (let i = 0; i < count; i += 1) repeatStarts.push({ id: 10_000 + i, userid: ATTACKER, at: t - oldest + i * 60 });
+  };
+
+  test("the plan answer carries the Repeats left and when the next one comes back", async () => {
+    expect((await autoAttackPlanFor(user() as never, CAMP)).repeats).toEqual({ left: 100, cap: 100, nextBackAt: null });
+    startsAgo(27, 3_600);
+    const answer = await autoAttackPlanFor(user() as never, CAMP);
+    expect(answer.repeats.left).toBe(73);
+    expect(answer.repeats.nextBackAt).toBe(repeatStarts[0]!.at + DAY);
+    // Another player's starts are theirs alone.
+    repeatStarts.push({ id: 1, userid: ATTACKER + 1, at: now() });
+    expect((await autoAttackPlanFor(user() as never, CAMP)).repeats.left).toBe(73);
+  });
+
+  test("a Repeat counts as it starts, and its result says how many are left", async () => {
+    startsAgo(2, 600);
+    const result = await runAutoAttack(user() as never, CAMP);
+    expect(repeatStarts.filter((row) => row.userid === ATTACKER)).toHaveLength(3);
+    expect(result.repeats.left).toBe(97);
+    // The oldest seeded start is the next back.
+    expect(result.repeats.nextBackAt).toBe(repeatStarts[0]!.at + DAY);
+  });
+
+  test("the 101st start in 24 hours is refused capReached, saying when the next comes back, nothing spent", async () => {
+    startsAgo(100, DAY - 120);
+    const refused = await refusal(runAutoAttack(user() as never, CAMP));
+    expect(refused.reason).toBe("capReached");
+    expect(refused.repeats).toEqual({ left: 0, cap: 100, nextBackAt: repeatStarts[0]!.at + DAY });
+    nothingWritten();
+    expect(repeatStarts).toHaveLength(100);
+    // The window greys its button on the plan answer's own count.
+    expect((await autoAttackPlanFor(user() as never, CAMP)).repeats.left).toBe(0);
+  });
+
+  test("a start 24 hours and 1 second old no longer counts, and is cleared as the next is written", async () => {
+    startsAgo(1, DAY + 1);
+    startsAgo(99, 3_600);
+    expect((await autoAttackPlanFor(user() as never, CAMP)).repeats.left).toBe(1);
+    const result = await runAutoAttack(user() as never, CAMP);
+    expect(result.repeats.left).toBe(0);
+    // The old one is gone from the table; the 99 and the new one stay.
+    expect(repeatStarts).toHaveLength(100);
+    expect(repeatStarts.every((row) => row.at > now() - DAY)).toBe(true);
+    expect((await refusal(runAutoAttack(user() as never, CAMP))).reason).toBe("capReached");
+  });
+
+  test("a start exactly 24 hours old is back", async () => {
+    startsAgo(100, DAY);
+    expect((await autoAttackPlanFor(user() as never, CAMP)).repeats.left).toBe(1);
+  });
+
+  test("a refused Repeat does not count", async () => {
+    userSave.monsters.housed = { C1: 149 };
+    expect((await refusal(runAutoAttack(user() as never, CAMP))).reason).toBe("missing");
+    slotFree = false;
+    userSave.monsters.housed = { C1: 200 };
+    expect((await refusal(runAutoAttack(user() as never, CAMP))).reason).toBe("busy");
+    expect(repeatStarts).toHaveLength(0);
+  });
+
+  test("a Repeat the attack load refuses, or that can never land, is taken back with its fee", async () => {
+    mintRefuses = true;
+    await refusal(runAutoAttack(user() as never, CAMP));
+    expect(repeatStarts).toHaveLength(0);
+    mintRefuses = false;
+    mintFailsAfterCommit = true;
+    await refusal(runAutoAttack(user() as never, CAMP));
+    expect(repeatStarts).toHaveLength(0);
+    expect(userSave.resources.r3).toBe(5_000_000);
+  });
+});
+
 describe("Repeat attack's plan check (beta 9, owner's fix 2)", () => {
   test("a fling on a building of the camp's fresh layout: refused in the owner's words, nothing spent", async () => {
     // The stand-in plan's fling lands on the sandbox yard's walls.
@@ -1413,6 +1518,100 @@ describe("Repeat attack's plan check (beta 9, owner's fix 2)", () => {
  * makes before it starts the attack, put back should it not start.
  */
 const { smartMoveFor, startWithSmartMoves } = await import("./smartMove.js");
+
+describe("shielded outposts in reach (desk card pvp-war1, owner 15 Dec 2026)", () => {
+  const NEAR = "1000242208";
+  const FAR = "1000244208";
+  const shield = () => now() + 8 * 3600;
+  /** A shielded outpost in reach holds the army; the main yard, in reach too, holds none. */
+  const shieldedArmy = (mainRoom: boolean) => {
+    userSave.buildingdata = mainRoom ? housing(3) : {};
+    userSave.monsters.housed = {};
+    addOutpost(242, 208, 2, { C1: 200 });
+    outpostRows[0]!.protected = shield();
+  };
+
+  test("Repeat gathers the army out of the shielded outpost into the main yard, leaving the shield alone", async () => {
+    shieldedArmy(true);
+    const answer = await autoAttackPlanFor(user() as never, CAMP);
+    expect(answer.shielded).toEqual([]);
+    expect(answer.moves).toEqual([{ from: NEAR, to: HOME, monsters: { C1: 150 } }]);
+
+    lastLoad = null;
+    const ends = outpostRows[0]!.protected;
+    await runAutoAttack(user() as never, CAMP, answer.movesKey!);
+    // The attack load leaves the shielded outpost out of the roster.
+    expect((lastLoad as { keepShields?: boolean } | null)?.keepShields).toBe(true);
+    expect(outpostRows[0]!.protected).toBe(ends);
+    expect(outpostRows[0]!.monsters.housed).toEqual({ C1: 50 });
+  });
+
+  test("Repeat with only the shielded outpost able to fling: refused `shielded`, nothing spent or moved", async () => {
+    shieldedArmy(false);
+    const answer = await autoAttackPlanFor(user() as never, CAMP);
+    expect(answer.shielded).toEqual([{ baseid: NEAR, x: 242, y: 208, ends: outpostRows[0]!.protected }]);
+    expect(answer.moves).toEqual([]);
+    expect(answer.noRoom).toBeNull();
+
+    const refused = await refusal(runAutoAttack(user() as never, CAMP));
+    expect(refused.reason).toBe("shielded");
+    expect(refused.shielded).toEqual(answer.shielded);
+    expect(mint).not.toHaveBeenCalled();
+    expect(transactions).toBe(0);
+    expect(outpostRows[0]!.monsters.housed).toEqual({ C1: 200 });
+  });
+
+  test("a shield that has run out is no shield: Repeat flings from that outpost as before", async () => {
+    shieldedArmy(false);
+    outpostRows[0]!.protected = now() - 5;
+    const answer = await autoAttackPlanFor(user() as never, CAMP);
+    expect(answer).toMatchObject({ shielded: [], moves: [], missing: [], noRoom: null });
+  });
+
+  /** The army out of reach; only the shielded outpost in reach has room for it. */
+  const onlyShieldedRoom = () => {
+    userSave.buildingdata = {};
+    userSave.monsters.housed = {};
+    addOutpost(242, 208, 2, {});
+    outpostRows[0]!.buildingdata = housing(3);
+    outpostRows[0]!.protected = shield();
+    addOutpost(244, 208, 2, { C1: 200 });
+  };
+  const KEY = `${FAR}>${NEAR}:C1=150`;
+  const start = (seen: boolean[]) => async (keepShields: boolean) => {
+    seen.push(keepShields);
+    return { save: camp, started: true };
+  };
+
+  test("smart moving offers moves that keep shields with nothing to ask", async () => {
+    shieldedArmy(true);
+    const answer = await smartMoveFor(user() as never, CAMP);
+    expect(answer).toMatchObject({ verdict: "moves", shielded: [] });
+
+    const seen: boolean[] = [];
+    await startWithSmartMoves(user() as never, CAMP, answer.movesKey!, start(seen));
+    expect(seen).toEqual([true]);
+  });
+
+  test("smart moving that needs the shielded outpost names it, and moves only on the player's yes", async () => {
+    onlyShieldedRoom();
+    const answer = await smartMoveFor(user() as never, CAMP);
+    expect(answer).toMatchObject({ verdict: "moves", movesKey: KEY });
+    expect(answer.shielded.map((yard) => yard.baseid)).toEqual([NEAR]);
+
+    const seen: boolean[] = [];
+    const refused = await refusal(startWithSmartMoves(user() as never, CAMP, KEY, start(seen)));
+    expect(refused.reason).toBe("shielded");
+    expect(seen).toEqual([]);
+    expect(transactions).toBe(0);
+    expect(outpostRows[1]!.monsters.housed).toEqual({ C1: 200 });
+
+    await startWithSmartMoves(user() as never, CAMP, KEY, start(seen), true);
+    // The attack may fling from the shielded outpost: not started with keepShields.
+    expect(seen).toEqual([false]);
+    expect(outpostRows[0]!.monsters.housed).toEqual({ C1: 150 });
+  });
+});
 
 describe("Smart moving for hand attacks", () => {
   const FAR = "1000244208";

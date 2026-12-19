@@ -16,8 +16,10 @@ import {
 import { championPortrait, showPortrait } from "@/game/portraits";
 import { crystalArt, crystalImage, crystalShadeImage, crystalStill } from "@/ui/events/crystalArt";
 import { eventsArt } from "@/ui/events/eventsArt";
+import { infoKey } from "@/ui/infoKey";
 import { Popup } from "@/ui/Popup";
 import "@/ui/styles/crystals.css";
+import { artUrl } from "@/artUrl";
 
 /**
  * The Champion tab's Abilities view and its pop-ups (Monster Madness
@@ -34,9 +36,6 @@ import "@/ui/styles/crystals.css";
  * The words and counts are `game/events/crystals.ts`; the server checks every
  * spend (`champion/crystal`).
  */
-
-const BASE = import.meta.env.BASE_URL;
-const url = (path: string): string => `${BASE}${path.replace(/^\//, "")}`;
 
 /**
  * Each ability's icon: its painting (the Obsidian Hide style, owner's pick C1, 28 Nov 2026) seen through a
@@ -61,7 +60,7 @@ const ABILITY_ICON: Readonly<Record<AbilityInfo["id"], string>> = {
 
 /** The ability's gem; its dull stone when `locked`. */
 export const abilityIconUrl = (ability: AbilityInfo, locked = false): string =>
-  url(`/ui/abilities/gem-c/${ABILITY_ICON[ability.id]}${locked ? ".locked" : ""}.webp`);
+  artUrl(`/ui/abilities/gem-c/${ABILITY_ICON[ability.id]}${locked ? ".locked" : ""}.webp`);
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string) => {
   const element = document.createElement(tag);
@@ -117,13 +116,16 @@ export const unlockNote = (
   unlocked = false,
 ): string | null => {
   const name = CRYSTAL_CHAMPION_NAMES[t] ?? "him";
-  if (!owned) return `Get ${name} to unlock it.`;
+  if (!owned) return `Needs ${name}.`;
   if (!waitsForLevel(ability, owned)) return null;
   if (!unlocked) return `Needs ${name} at level ${ability.fromLevel}.`;
   const index = (CHAMPION_ABILITIES[t] ?? []).findIndex((one) => one.id === ability.id);
   return t === KORATH_TYPE && index > 0 ? `Works from ${name} level ${ability.fromLevel}.` : null;
 };
 
+
+/** The Abilities head's "?" line. */
+export const CRYSTALS_HOW = "1 crystal unlocks 1 ability. Win crystals by clearing events.";
 
 export interface CrystalAbilitiesOptions {
   readonly read: () => Pick<BaseLoadResponse, "rewards" | "champion">;
@@ -157,8 +159,11 @@ export class CrystalAbilities {
     held.append(crystalArt("crystal-abilities__crystal"), this.count);
     held.setAttribute("aria-live", "polite");
     this.total = el("span", "crystal-abilities__total");
-    const how = el("p", "crystal-abilities__how", "1 crystal unlocks 1 ability. Win them by clearing events.");
-    head.append(held, how, this.total);
+    // The how-to line waits behind a "?" beside the count (window trim, 18 Dec 2026); kept for a screen reader.
+    const how = el("p", "crystal-abilities__how u-visually-hidden", CRYSTALS_HOW);
+    const key = infoKey(() => CRYSTALS_HOW, "crystals");
+    key.classList.add("crystal-abilities__key");
+    head.append(held, key, how, this.total);
     this.rows = el("ol", "crystal-abilities__rows panel__list");
     this.inspector = el("p", "crystal-abilities__inspector");
     this.status = el("p", "crystal-abilities__status");
@@ -402,7 +407,7 @@ export const confirmUnlock = (
       answered = true;
       resolve(value);
     };
-    const popup = new Popup({ title: "Unlock ability?", className: "crystal-dialog", onClose: () => answer(false) });
+    const popup = new Popup({ title: "Unlock ability?", className: "crystal-dialog kit win-popup", onClose: () => answer(false) });
     const note = unlockNote(t, ability, owned);
     const index = (CHAMPION_ABILITIES[t] ?? []).indexOf(ability);
     popup.setContent(
@@ -440,7 +445,7 @@ export const showAbilityUnlocked = (
   if (!ability) return null;
   const popup = new Popup({
     title: "Ability unlocked",
-    className: "crystal-dialog crystal-dialog--unlocked",
+    className: "crystal-dialog crystal-dialog--unlocked kit win-popup",
     ...(onClose ? { onClose } : {}),
   });
   const note = unlockNote(t, ability, owned, true);
@@ -469,7 +474,7 @@ export const showCrystalEarned = (
   count = 1,
   canSpend = true,
 ): Popup => {
-  const popup = new Popup({ title: "Crystal earned", className: "crystal-dialog crystal-dialog--earned" });
+  const popup = new Popup({ title: "Crystal earned", className: "crystal-dialog crystal-dialog--earned kit win-popup" });
   const big = el("div", "crystal-dialog__earned");
   big.append(crystalArt("crystal-dialog__earned-icon"), el("strong", "", count === 1 ? "+1 Crystal" : `+${count} Crystals`));
   popup.setContent(

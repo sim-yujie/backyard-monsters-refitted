@@ -3,7 +3,7 @@ title: Resources and buildings
 description: The four resources, the harvesters that make them, and how building and upgrading works.
 order: 2
 icon: /images/monsters/C12.webp
-updated: 2026-12-12
+updated: 2026-12-19
 ---
 
 ## The four resources
@@ -42,7 +42,7 @@ You can only hold so much of each resource. Build and upgrade **Storage Silos** 
 
 ## Quests
 
-Tap the round **More** button, then **Quests**. A 7-day login card, daily quests and weekly quests all pay **Shiny**.
+Tap **BOARD** (top right): its **Today** tab has a 7-day login track, daily quests and weekly quests, all paying **Shiny**. See [The Notice Board](/guides/notice-board/).
 
 ## The Town Hall
 

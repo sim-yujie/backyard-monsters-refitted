@@ -4,9 +4,10 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
- * "New to Map Room 2" layout faults (picture tester, 9 Nov): Classic's white
- * accent words on the light orange tint over cream, and the kit picker running
- * 1px past a 375px phone's right edge.
+ * "New to Map Room 2" layout faults (picture tester, 9 Nov): the kit picker
+ * running 1px past a 375px phone's right edge, and the struck price's
+ * contrast. (Classic's white words on cream went with the Classic windows,
+ * owner 17 Dec 2026.)
  */
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -36,33 +37,12 @@ const contrast = (a: Rgb, b: Rgb): number => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
-/** Classic's window tokens: the cream fill, the card shade and the accent tint. */
-const classic = rule(skin, ':root[data-skin="flash"] :is(.panel, .stay-protected, .presence-check, .chat-box--open, .mr1, .maint-banner__card, .weather-lock__card, .maint-card)');
-const token = (name: string): string => new RegExp(`--${name}: ([^;]+);`).exec(classic)?.[1] ?? "";
-const textColour = (sheet: string, selector: string): Rgb => {
-  const h = /color: #([0-9a-f]{6});/.exec(rule(sheet, selector))?.[1];
-  expect(h).toBeDefined();
-  return hex(h!);
-};
-
-describe("New to Map Room 2 in Classic: labels readable on the cream", () => {
-  const fill = hex(token("skin-fill").replace("#", ""));
-  const tint = token("colour-accent-soft");
-
-  it("gives the takeover window's 'New to Map Room 2' label at least 4.5:1 on its tint", () => {
-    const text = textColour(takeover, ':root[data-skin="flash"] .takeover-dialog__welcome-tag');
-    expect(contrast(text, over(fill, tint))).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it("gives the kit card's Free label at least 4.5:1 on its tint over the card's shade", () => {
-    const text = textColour(kits, ':root[data-skin="flash"] .kit-card__free-tag');
-    const card = over(fill, token("colour-surface-sunken"));
-    expect(contrast(text, over(card, tint))).toBeGreaterThanOrEqual(4.5);
-  });
-});
+/** The window tokens (one interface, owner 17 Dec 2026: the steel; the Classic cream is gone). */
+const steel = rule(skin, ':root[data-skin="scrap"] :is(.panel, .stay-protected, .presence-check, .chat-box--open, .mr1, .maint-banner__card, .weather-lock__card, .maint-card)');
+const token = (name: string): string => new RegExp(`--${name}: ([^;]+);`).exec(steel)?.[1] ?? "";
 
 describe("the takeover window's struck usual price", () => {
-  it("is muted but readable in Classic: at least 4.5:1 on a price tile over the cream", () => {
+  it("is muted but readable: at least 4.5:1 on a price tile over the steel", () => {
     expect(rule(takeover, ".takeover-dialog__usual")).toMatch(/color: var\(--colour-text-muted\);/);
     const muted = hex(token("colour-text-muted").replace("#", ""));
     const tile = over(hex(token("skin-fill").replace("#", "")), token("colour-surface-sunken"));

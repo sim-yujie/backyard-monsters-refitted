@@ -1,0 +1,122 @@
+/* ── Brukkarg War's arrival (beta 12, astra's direction 1: "Meet Brukkarg") ──
+   The boss's full body on the left, three short lines on the right, one
+   button under both. A phone upright stacks them in a bottom sheet
+   (`.wave-sheet`); a phone on its side keeps two small columns. */
+
+.popup-backdrop > .panel.bruk-intro {
+  width: min(640px, calc(100vw - 32px));
+  max-width: min(640px, calc(100vw - 32px));
+}
+
+.bruk-intro__body {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  align-items: center;
+  gap: 22px;
+}
+
+.bruk-intro__portrait {
+  display: block;
+  width: 240px;
+  height: 240px;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 6px 8px rgb(0 0 0 / 45%));
+}
+
+.bruk-intro__words {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.bruk-intro__line {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1.38;
+}
+
+.bruk-intro__actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.bruk-intro__view {
+  min-width: 220px;
+  min-height: 48px;
+  white-space: nowrap;
+}
+
+/* A phone upright: the sheet stacks the portrait over the lines. */
+@media (max-width: 620px) {
+  .popup-backdrop > .panel.bruk-intro {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .bruk-intro__body {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 12px;
+  }
+
+  .bruk-intro__portrait {
+    width: 170px;
+    height: 170px;
+  }
+
+  .bruk-intro__words {
+    gap: 8px;
+    width: 100%;
+  }
+
+  .bruk-intro__line {
+    font-size: 16px;
+    line-height: 1.35;
+  }
+
+  .bruk-intro__view {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* A phone on its side: two small columns, so the sheet fits under 390 px. */
+@media (max-height: 500px) {
+  .popup-backdrop > .panel.bruk-intro {
+    width: min(620px, calc(100vw - 32px));
+    max-width: min(620px, calc(100vw - 32px));
+  }
+
+  .bruk-intro__body {
+    grid-template-columns: 130px minmax(0, 1fr);
+    justify-items: stretch;
+    gap: 14px;
+  }
+
+  .bruk-intro__portrait {
+    width: 130px;
+    height: 130px;
+  }
+
+  .bruk-intro__words {
+    gap: 6px;
+  }
+
+  .bruk-intro__line {
+    font-size: 15px;
+    line-height: 1.3;
+  }
+
+  .bruk-intro__actions {
+    margin-top: 10px;
+  }
+
+  .bruk-intro__view {
+    width: auto;
+    min-width: 220px;
+  }
+}

@@ -2,7 +2,9 @@ import { SHOP_ITEMS, shopOffer } from "@/game/yard/shop";
 import type { SpeedupItem } from "@/api/types";
 import type { YardStore, YardUiBinding } from "@/game/yard/YardStore";
 import { freeWorkers } from "@/game/yard/workers";
+import { artUrl } from "@/artUrl";
 import { formatAmount } from "@/ui/format";
+import { gameIcon } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
 import { jobOffer } from "./buildingActions";
 import { ShinyButton } from "./ShinyButton";
@@ -14,6 +16,34 @@ import { ShinyButton } from "./ShinyButton";
  * soonest job (the building panel's Finish, same item and price), instead of
  * only greying the button.
  */
+
+/** The worker art, as the top bar's worker count (`Hud.ts`): the orange builder with the hammer and the hard hat. */
+const WORKER_ART = artUrl("/assets/archived/worker.v1.png");
+
+/**
+ * The crew: one worker for each the player has, each with a clock on him
+ * (busy), in place of the sentence (window roll-out batch 8, owner 18 Dec
+ * 2026: "replace text with graphic where possible"); the sentence stays as
+ * the row's words for a screen reader.
+ */
+const crew = (total: number): HTMLElement => {
+  const row = document.createElement("p");
+  row.className = "workers-busy__crew";
+  row.setAttribute("role", "img");
+  row.setAttribute("aria-label", workersBusyText(total));
+  for (let index = 0; index < Math.max(1, total); index += 1) {
+    const worker = document.createElement("span");
+    worker.className = "workers-busy__worker";
+    const art = document.createElement("img");
+    art.className = "workers-busy__art";
+    art.src = WORKER_ART;
+    art.alt = "";
+    art.decoding = "async";
+    worker.append(art, gameIcon("time", { size: 24, decorative: true, className: "workers-busy__clock" }));
+    row.append(worker);
+  }
+  return row;
+};
 
 /** The Extra Worker's store code (see `SHOP_ITEMS`). */
 const WORKER_ITEM = "BEW";
@@ -80,19 +110,20 @@ export const openWorkersBusyBox = (
   binding: YardUiBinding,
   onFreed?: () => void,
   onDismissed?: () => void,
+  model: WorkersBusyModel = workersBusyModel(binding.store),
 ): Popup => {
   const { store } = binding;
   let freed = false;
   let stopWatching: (() => void) | null = null;
   const popup = new Popup({
     title: "All workers busy",
-    className: "workers-busy",
+    // `kit win-workers`: the junkyard kit (kit.css, kit-popups.css; window roll-out batch 8).
+    className: "workers-busy kit win-workers",
     onClose: () => {
       stopWatching?.();
       if (!freed) onDismissed?.();
     },
   });
-  const model = workersBusyModel(store);
   // Once only, however the worker came free.
   const free = (): void => {
     if (freed) return;
@@ -101,9 +132,7 @@ export const openWorkersBusyBox = (
     onFreed?.();
   };
 
-  const text = document.createElement("p");
-  text.className = "workers-busy__text";
-  text.textContent = workersBusyText(store.workers.total);
+  const text = crew(store.workers.total);
   const status = document.createElement("p");
   status.className = "workers-busy__status";
   status.setAttribute("role", "status");

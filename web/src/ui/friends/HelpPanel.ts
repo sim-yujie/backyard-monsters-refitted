@@ -1,15 +1,21 @@
 import type { HelpKind } from "@/api/friends";
 import {
+  HELPERS_PER_JOB,
   helpersOf,
   helpersText,
   repairText,
+  speedupSeconds,
   speedupText,
+  timeLeft,
   type BuildingHelpView,
   type HelpChoice,
 } from "@/game/friends/helpModel";
 import type { YardBuilding } from "@/game/yard/yardModel";
 import { Panel } from "../Panel";
 import { make } from "./rows";
+import { formatCountdown } from "@/ui/format";
+import { gameIcon } from "@/ui/gameIcon";
+import { whyWrap } from "@/ui/yard/whyBubble";
 import "./help.css";
 
 /**
@@ -59,7 +65,9 @@ export class HelpPanel {
     this.options = options;
     this.panel = new Panel({
       title: "Help",
-      className: "map-panel help-panel",
+      // `kit win-help`: the junkyard kit (kit.css, help.css; owner 18 Dec
+      // 2026), and the window's own root class for a background variant.
+      className: "map-panel help-panel kit win-help",
       closeOnEscape: true,
       ...(options.onClose && { onClose: options.onClose }),
     });
@@ -132,19 +140,33 @@ export class HelpPanel {
     }
     const now = this.options.now?.() ?? Date.now() / 1000;
     if (help.speedup) {
+      const left = timeLeft(building, now);
+      const seconds = left === null ? 0 : speedupSeconds(left);
+      // "[speed-up] −6m 30s" and the friends who helped as "3 / 5" on a bar:
+      // the sentence only for a screen reader (owner: icons, numbers, bars).
+      const facts = make("div", "help-panel__facts");
+      facts.append(
+        fact("speedup", seconds > 0 ? `\u2212${formatCountdown(seconds)}` : "\u22125%"),
+        helpersBar(helpersOf(building)),
+      );
       this.choices.append(
-        this.choice("speedup", help.speedup, speedupText(building, now), helpersText(helpersOf(building))),
+        this.choice("speedup", help.speedup, speedupText(building, now), helpersText(helpersOf(building)), facts),
       );
     }
-    if (help.repair) this.choices.append(this.choice("repair", help.repair, repairText(building)));
+    // Repair: the button says it all; its sentence is for a screen reader.
+    if (help.repair) this.choices.append(this.choice("repair", help.repair, repairText(building), undefined, null));
     if (help.rewardUsedUp) this.choices.append(make("p", "help-panel__note help-panel__reward-off", HELP_PANEL_TEXT.rewardUsedUp));
   }
 
-  private choice(kind: HelpKind, choice: HelpChoice, line: string, note?: string): HTMLElement {
+  /** `facts`: pictures and numbers in place of the words (null: none, words hidden too); absent: the words show. */
+  private choice(kind: HelpKind, choice: HelpChoice, line: string, note?: string, facts?: HTMLElement | null): HTMLElement {
     const box = make("div", `help-panel__choice help-panel__choice--${kind}`);
     box.dataset["kind"] = kind;
-    box.append(make("p", "help-panel__line", line));
-    if (note) box.append(make("p", "help-panel__note", note));
+    // The facts as pictures and numbers; the words stay for a screen reader.
+    const quiet = facts !== undefined;
+    if (facts) box.append(facts);
+    box.append(make("p", `help-panel__line${quiet ? " u-visually-hidden" : ""}`, line));
+    if (note) box.append(make("p", `help-panel__note${quiet ? " u-visually-hidden" : ""}`, note));
     const press = make(
       "button",
       `btn ${choice.allowed ? "btn--primary" : "btn--outline"} help-panel__button`,
@@ -153,9 +175,11 @@ export class HelpPanel {
     press.type = "button";
     press.disabled = !choice.allowed || this.busy;
     if (choice.allowed) press.addEventListener("click", () => void this.run(kind));
-    box.append(press);
+    box.append(whyWrap(press, "help-panel__press"));
     if (!choice.allowed) {
-      const why = make("p", "help-panel__reason", choice.text);
+      // Greyed: a tap says why in a bubble (whyBubble.ts; rule 7,
+      // notes/decisions/window-layout.md); the line is for a screen reader.
+      const why = make("p", "help-panel__reason u-visually-hidden", choice.text);
       box.append(why);
       press.title = choice.text;
     }
@@ -175,3 +199,21 @@ export class HelpPanel {
     }
   }
 }
+
+/** "[icon] −6m 30s": one fact as a picture and a number. */
+const fact = (icon: "speedup", value: string): HTMLElement => {
+  const node = make("span", `help-panel__fact help-panel__fact--${icon}`);
+  node.append(gameIcon(icon, { size: 32, decorative: true }), make("span", "help-panel__value", value));
+  return node;
+};
+
+/** The friends who helped this job, "[friends] 3 / 5" on a bar. */
+const helpersBar = (helpers: number): HTMLElement => {
+  const node = make("span", "help-panel__helpers");
+  node.setAttribute("aria-hidden", "true");
+  const bar = make("span", "help-panel__bar");
+  bar.style.setProperty("--fill", `${Math.round((100 * Math.min(helpers, HELPERS_PER_JOB)) / HELPERS_PER_JOB)}%`);
+  bar.append(make("span", "help-panel__bar-text", `${helpers} / ${HELPERS_PER_JOB}`));
+  node.append(gameIcon("friends", { size: 24, decorative: true }), bar);
+  return node;
+};

@@ -108,9 +108,22 @@ export interface BattleAttacker extends LootAttacker {
  * owned Krampus) was merged in. So does the Frostmaw merge's own,
  * `6c06b68b18898d29`: an attack started on it and landed after the
  * Wasteland's frost bunkers (12 Dec 2026) went in. So does patch 11.3 as it
- * went live, `3786c1502abf5f77` (the frost bunkers): an attack started on it
- * and landed after patch 11.4's real "Aerial Defense first" for Fomor went
- * live.
+ * went live, `3786c1502abf5f77` (the frost bunkers), in each list below: an
+ * attack started on it and landed after patch 11.4's real "Aerial Defense
+ * first" for Fomor went live, or after the bigger Inferno yard (beta 12: the
+ * Under Hall's health at levels 7-10, the Compound's level 6 room at 1,500)
+ * and beta 12's Brimstone runes went in. So do patch 11.4 as it went live,
+ * `e44cabcd987c9e9c` (Fomor's "Aerial Defense first"), beta 12's before
+ * main's 11.4 was merged back, `3337ce6a175ddb8c` (the bigger Inferno yard
+ * and the Brimstone runes), Gobbard's (IC9, beta 12's Moloch's Pit monster,
+ * 13 Dec 2026), `e402ea236443c957`, Gobbard's with his range cut to 240
+ * (owner, 13 Dec 2026), `860507092423084b`, and beta 12's after main's 11.4
+ * was merged back, `70195a43d1495a5f`: an attack started on any of them and
+ * landed after the Pit and 11.4 came together. Gobbard touches no older army.
+ * So does beta 12's with the Pit and 11.4 together, `0f5a118e38298d87`: the
+ * owner raised the version for Inferno monsters at their Inferno Academy level
+ * on the main yard and outposts (14 Dec 2026, "Hide safe replay"), which
+ * changes no rule, so an attack started on it and landed after keeps them all.
  */
 const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "92ea2dbbfe06531c",
@@ -136,6 +149,12 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "cdae5a3832b6b6e9",
   "6c06b68b18898d29",
   "3786c1502abf5f77",
+  "e44cabcd987c9e9c",
+  "3337ce6a175ddb8c",
+  "e402ea236443c957",
+  "860507092423084b",
+  "70195a43d1495a5f",
+  "0f5a118e38298d87",
 ];
 
 /**
@@ -165,8 +184,15 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
  * merge (9 Dec 2026) replaced, and the Frostmaw merge's own,
  * `6c06b68b18898d29`, which the Wasteland's frost bunkers (12 Dec 2026)
  * replaced, and patch 11.3's as it went live, `3786c1502abf5f77`, which
- * patch 11.4's real "Aerial Defense first" for Fomor replaced. Every older
- * version raises on the fraction, beta 10's before main's 9.4 was
+ * patch 11.4's real "Aerial Defense first" for Fomor and beta 12's Brimstone
+ * runes replaced, and patch 11.4's as it went live, `e44cabcd987c9e9c`,
+ * beta 12's before main's 11.4 was merged back, `3337ce6a175ddb8c`,
+ * Gobbard's (IC9, 13 Dec 2026), `e402ea236443c957`, Gobbard's with his range
+ * cut to 240, `860507092423084b`, and beta 12's after main's 11.4 was merged
+ * back, `70195a43d1495a5f`, which the Pit and 11.4 together replaced, and
+ * beta 12's with the two together, `0f5a118e38298d87`, which the owner's
+ * version raise for Inferno monsters at their Inferno Academy level (14 Dec
+ * 2026) replaced. Every older version raises on the fraction, beta 10's before main's 9.4 was
  * merged back (`1fcca3d9e14dafab`) too. When a later change moves the version
  * again, list the one it replaces here (and in
  * {@link WHOLE_HEALTH_RULES_SINCE_8_7}).
@@ -187,6 +213,12 @@ const WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4: readonly string[] = [
   "cdae5a3832b6b6e9",
   "6c06b68b18898d29",
   "3786c1502abf5f77",
+  "e44cabcd987c9e9c",
+  "3337ce6a175ddb8c",
+  "e402ea236443c957",
+  "860507092423084b",
+  "70195a43d1495a5f",
+  "0f5a118e38298d87",
 ];
 
 /**
@@ -218,8 +250,16 @@ const POWERLESS_KORATH_RULES_9_6: readonly string[] = ["8021e5803bbdf2e4"];
  * (9 Dec 2026) replaced them, and the Frostmaw merge's own,
  * `6c06b68b18898d29`, which the Wasteland's frost bunkers (12 Dec 2026)
  * replaced, and patch 11.3's as it went live, `3786c1502abf5f77`, which
- * patch 11.4's real "Aerial Defense first" for Fomor replaced. When a later
- * change moves the version again, list the one it replaces here.
+ * patch 11.4's real "Aerial Defense first" for Fomor and beta 12's Brimstone
+ * runes replaced, and patch 11.4's as it went live, `e44cabcd987c9e9c`,
+ * beta 12's before main's 11.4 was merged back, `3337ce6a175ddb8c`,
+ * Gobbard's (IC9, 13 Dec 2026), `e402ea236443c957`, Gobbard's with his range
+ * cut to 240, `860507092423084b`, and beta 12's after main's 11.4 was merged
+ * back, `70195a43d1495a5f`, which the Pit and 11.4 together replaced, and
+ * beta 12's with the two together, `0f5a118e38298d87`, which the owner's
+ * version raise for Inferno monsters at their Inferno Academy level (14 Dec
+ * 2026) replaced. When a later change moves the version again, list the one
+ * it replaces here.
  */
 const WALL_STOPS_CHASE_RULES_10_2: readonly string[] = [
   "15009a6a1f6fa5ab",
@@ -228,6 +268,12 @@ const WALL_STOPS_CHASE_RULES_10_2: readonly string[] = [
   "cdae5a3832b6b6e9",
   "6c06b68b18898d29",
   "3786c1502abf5f77",
+  "e44cabcd987c9e9c",
+  "3337ce6a175ddb8c",
+  "e402ea236443c957",
+  "860507092423084b",
+  "70195a43d1495a5f",
+  "0f5a118e38298d87",
 ];
 
 /**
@@ -239,26 +285,47 @@ const WALL_STOPS_CHASE_RULES_10_2: readonly string[] = [
  * (9 Dec 2026) replaced, and the Frostmaw merge's own, `6c06b68b18898d29`,
  * which the Wasteland's frost bunkers (12 Dec 2026) replaced, and patch
  * 11.3's as it went live, `3786c1502abf5f77`, which patch 11.4's real
- * "Aerial Defense first" for Fomor replaced, so an attack started on any of
- * them and landed after keeps it. When a later change moves the version
- * again, list the one it replaces here.
+ * "Aerial Defense first" for Fomor and beta 12's Brimstone runes replaced, and
+ * patch 11.4's as it went live, `e44cabcd987c9e9c`, beta 12's before main's
+ * 11.4 was merged back, `3337ce6a175ddb8c`, Gobbard's (IC9, 13 Dec 2026),
+ * `e402ea236443c957`, Gobbard's with his range cut to 240,
+ * `860507092423084b`, and beta 12's after main's 11.4 was merged back,
+ * `70195a43d1495a5f`, which the Pit and 11.4 together replaced, and beta
+ * 12's with the two together, `0f5a118e38298d87`, which the owner's version
+ * raise for Inferno monsters at their Inferno Academy level (14 Dec 2026)
+ * replaced, so an attack started on any of them and landed after keeps it.
+ * When a later change moves the version again, list the one it replaces here.
  */
 const FOOTPRINT_CELLS_RULES: readonly string[] = [
   "dfe1f6888b18c567",
   "cdae5a3832b6b6e9",
   "6c06b68b18898d29",
   "3786c1502abf5f77",
+  "e44cabcd987c9e9c",
+  "3337ce6a175ddb8c",
+  "e402ea236443c957",
+  "860507092423084b",
+  "70195a43d1495a5f",
+  "0f5a118e38298d87",
 ];
 
 /**
  * The older rules versions that already make Fomor's "Aerial Defense first"
  * habit real (patch 11.4, owner's pick A, 12 Dec 2026, reported by Nikoooo;
- * `BattleOptions.fomorAerialFirst`): none yet. An attack started under any
- * older rules, patch 11.3's `3786c1502abf5f77` among them, replays with the
- * habit as the nudge it was, as it was fought. When a later change moves the
- * version again, list the one it replaces here.
+ * `BattleOptions.fomorAerialFirst`): patch 11.4's as it went live,
+ * `e44cabcd987c9e9c`, which beta 12's Brimstone runes (merged with 11.4)
+ * replaced, and beta 12's after main's 11.4 was merged back,
+ * `70195a43d1495a5f`, which Moloch's Pit and Gobbard (IC9) merged with it
+ * replaced, and beta 12's with the two together, `0f5a118e38298d87`, which the
+ * owner's version raise for Inferno monsters at their Inferno Academy level
+ * (14 Dec 2026) replaced. An attack started under any older rules, patch 11.3's
+ * `3786c1502abf5f77`, beta 12's before main's 11.4 was merged back,
+ * `3337ce6a175ddb8c`, and the Pit's before it, `e402ea236443c957` and
+ * `860507092423084b`, among them, replays with the habit as the nudge it was,
+ * as it was fought. When a later change moves the version again, list the one
+ * it replaces here.
  */
-const FOMOR_AERIAL_FIRST_RULES: readonly string[] = [];
+const FOMOR_AERIAL_FIRST_RULES: readonly string[] = ["e44cabcd987c9e9c", "70195a43d1495a5f", "0f5a118e38298d87"];
 
 /**
  * The older rules versions that already fight Krallen by patch 8.6's rules

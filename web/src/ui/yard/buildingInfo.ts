@@ -3,7 +3,6 @@ import {
   aerialSalvo,
   BOMBS,
   buildingClass,
-  capacity,
   TESLA_TYPE,
   TOWER_STATS,
   towerRange,
@@ -12,13 +11,14 @@ import {
   type CombatTargetKind,
   type TowerLevelStats,
 } from "@/game/combat/rules";
+import { capacityNow } from "@/game/inferno/compoundRoom";
 import { outpostRange } from "@/game/maproom/rules/range";
 import { allowedAt, buildableTypesFor } from "@/game/yard/buildCatalogue";
 import { isSurfaceInferno, SURFACE_INFERNO_TYPES } from "@/game/yard/surfaceInferno";
 import { BUILDING_COST_ROWS, INFERNO_COST_ROWS } from "@/game/yard/buildingCostData";
 import { maxLevel, quantityOf, rowOf, type YardKind } from "@/game/yard/buildingCosts";
 import { typeName } from "@/game/yard/planner/summary";
-import type { YardBuilding } from "@/game/yard/yardModel";
+import { maxHealthOn, type YardBuilding } from "@/game/yard/yardModel";
 import { CHAMPION_CAGE_TYPE } from "@/game/yard/championModel";
 import { HCC_TYPE, hccLimits } from "@/game/monsters/hatchPlan";
 import { resourceKeyOf, type ResourceKey } from "@/ui/resourceIcon";
@@ -262,8 +262,9 @@ const towerRows = (
 const capacityRow = (building: YardBuilding, label: string, kind: YardKind): InfoRow | null => {
   const level = shownLevel(building);
   const nextLevel = nextLevelOf(building, kind);
-  const now = capacity(building.type, level, kind);
-  const next = nextLevel !== null ? capacity(building.type, nextLevel, kind) : 0;
+  // The Compound's room as the server's `INFERNO_NEXT` has it (`capacityNow`).
+  const now = capacityNow(building.type, level, kind);
+  const next = nextLevel !== null ? capacityNow(building.type, nextLevel, kind) : 0;
   if (!(now > 0)) return null;
   return row(
     label,
@@ -449,12 +450,24 @@ export const underHallYardUnlocks = (level: number): UnlockItem[] => {
 export const buildingHealthLabel = (type: number): string =>
   type === CHAMPION_CAGE_TYPE ? "Cage health" : "Health";
 
-/** The health row: current and maximum, as the save and the HP ladder give them. */
-const healthRow = (building: YardBuilding): InfoRow | null => {
+/**
+ * The health row: maximum health now and, when the next level raises it,
+ * there (owner, 18 Dec: "for each upgrade, show the hp upgrade as well"), as
+ * the HP ladder gives it, the outpost's own on an outpost. The current health
+ * is the health block's alone (owner, desk win-layout1), so the panel never
+ * lists this row; only its "now → next" reaches the upgrade plate.
+ */
+const healthRow = (building: YardBuilding, kind: YardKind): InfoRow | null => {
   if (building.maxHp === null) return null;
-  const max = building.maxHp.toLocaleString("en-US");
-  const current = building.hp === null ? max : building.hp.toLocaleString("en-US");
-  return { label: buildingHealthLabel(building.type), now: text(`${current} / ${max}`) };
+  const nextLevel = nextLevelOf(building, kind);
+  const next = nextLevel === null ? null : maxHealthOn(kind, building.type, nextLevel);
+  const spell = (value: number) => text(value.toLocaleString("en-US"));
+  return row(
+    buildingHealthLabel(building.type),
+    spell(building.maxHp),
+    next === null ? null : spell(next),
+    [building.maxHp, next ?? undefined],
+  );
 };
 
 /**
@@ -473,7 +486,7 @@ export const buildingInfo = (
   wild = false,
 ): BuildingInfo => {
   const rows: InfoRow[] = [];
-  const health = healthRow(building);
+  const health = healthRow(building, kind);
   if (health) rows.push(health);
 
   switch (building.type) {

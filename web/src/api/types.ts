@@ -209,6 +209,14 @@ export interface BaseLoadRequest {
    */
   smartmoves?: string;
   /**
+   * The player's shielded outposts in reach (owner, 15 Dec 2026, desk card
+   * pvp-war1): `keep` leaves them out of the attack's roster, so none loses
+   * its shield; `use` is the player's yes to flinging from them
+   * (`game/attack/shieldedSources.ts`). Left out, every yard in reach may
+   * fling, the unshielded ones spent first.
+   */
+  shields?: "keep" | "use";
+  /**
    * Which screen opens the own yard: the yard itself, or a map finding its
    * home cell. The server only logs it, beside Moloch's emergence (patch 7.12).
    */
@@ -984,6 +992,23 @@ export interface BaseLoadResponse extends ApiEnvelope {
    * emergence just raised it to (`docs/design/inferno.md` §2.2).
    */
   infernostate?: InfernoLoadState;
+  /**
+   * Only on the owner's build-mode load of their own main yard, once the
+   * Descent is beaten and while the new Inferno is on (13 Dec 2026): the
+   * Inferno monsters unlocked in the Inferno Strongbox, each at its Inferno
+   * Academy level. The main yard's HCC hatches them for Magma from the
+   * Inferno purse (`server/src/services/yard/hccInferno.ts`).
+   */
+  infernohatch?: Record<string, number>;
+  /**
+   * Only on the owner's build-mode load of their main yard or an outpost,
+   * when they have an Inferno yard that has trained or researched an Inferno
+   * monster (owner, desk inferno-ranks1, 15 Dec 2026): each Inferno monster's
+   * Inferno Academy level and Infernal Lab rank, `{ id: { level, powerup } }`,
+   * at which it fights, defends and juices on the surface
+   * (`game/monsters/infernoOnSurface.ts`).
+   */
+  infernoacademy?: AcademyData;
   /**
    * Only on the owner's build-mode load of their own main yard (patch 11.10):
    * true while "Krampus unlocked" is due (the Ice Throne fell, the claim is

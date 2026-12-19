@@ -33,6 +33,7 @@ const store = new Map<string, string>();
 const sets = new Map<string, Set<string>>();
 const fakeRedis = {
   get: async (key: string) => store.get(key) ?? null,
+  mget: async (...keys: string[]) => keys.map((key) => store.get(key) ?? null),
   setex: async (key: string, _ttl: number, value: string) => {
     store.set(key, value);
     return "OK";
@@ -162,6 +163,8 @@ mock.module("../../server.js", () => ({
       execute: async (sql: string, params: unknown[]) => {
         // The alliance lookups (`allianceBonuses.ts`): nobody here is in one.
         if (sql.includes("bym.alliance")) return [];
+        // The defence notice's thread number (`nextThreadId.ts`).
+        if (sql.includes("nextval")) return [{ id: "1" }];
         if (!sql.includes("event_progress")) throw new Error("no database");
         counted.push([String(params[1]), Number(params[2])]);
         return [{ counter: params[2] }];
@@ -181,7 +184,7 @@ mock.module("../../server.js", () => ({
             replays.push(row);
             return replays.length;
           },
-          execute: async () => [],
+          execute: async (sql: string) => (sql.includes("nextval") ? [{ id: "1" }] : []),
         }),
     },
   },
@@ -394,6 +397,31 @@ describe("finaliseAbandonedAttack", () => {
     // Nothing left to finish from, and the row is free.
     expect(store.has(attackCheckpointKey(BASESAVEID))).toBe(false);
     expect(store.has(attackSessionKey(BASESAVEID))).toBe(false);
+  }, REPLAY_TIMEOUT_MS);
+
+  // Desk card pvp-war1 (owner, 15 Dec 2026): only a cell that flung loses its shield.
+  test("a shielded outpost the main yard covered for keeps its monsters and its shield, whatever order the client sent", async () => {
+    const shield = now() + 8 * 3600;
+    outpost.protected = shield;
+    const log = { ...LOG, events: [{ ...LOG.events[0]!, monsters: { C1: 150 } }, LOG.events[1]!] };
+    await arm({ flinglog: log, sources: [OUTPOST, HOME] });
+
+    expect(await finaliseAbandonedAttack(BASESAVEID, "test")).toBe("finalised");
+
+    expect(userSave.monsters).toMatchObject({ housed: { C1: 50 } });
+    expect(outpost.monsters).toMatchObject({ housed: { C1: 150 } });
+    expect(outpost.protected).toBe(shield);
+  }, REPLAY_TIMEOUT_MS);
+
+  test("a shielded outpost is spent last, and loses its shield once it gave a monster", async () => {
+    outpost.protected = now() + 8 * 3600;
+    await arm({ sources: [OUTPOST, HOME] });
+
+    expect(await finaliseAbandonedAttack(BASESAVEID, "test")).toBe("finalised");
+
+    expect(userSave.monsters).toMatchObject({ housed: { C1: 0 } });
+    expect(outpost.monsters).toMatchObject({ housed: { C1: 50 } });
+    expect(outpost.protected).toBe(0);
   }, REPLAY_TIMEOUT_MS);
 
   test("a Repeat attack's checkpoint ends where a hand-played attack would, whoever lands it (bug #77)", async () => {

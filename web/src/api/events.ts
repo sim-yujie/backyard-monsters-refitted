@@ -136,6 +136,57 @@ export interface EventsBody extends ApiEnvelope {
    * (`api/eventClears.ts`). Absent from an older server.
    */
   clears?: PlayerClears;
+  /** A new player's Rookie Pass, or null (none, over, or all 7 claimed). Absent from an older server. */
+  rookiePass?: RookiePassStatus | null;
+  /** A new player's starter checklist, or null (none, all done, or 10 days over). Absent from an older server. */
+  starterChecklist?: StarterChecklistStatus | null;
+}
+
+/**
+ * The "Rookie Pass" (server `services/events/rookiePass.ts`): a new player's
+ * 10 UTC days from the day the tutorial ended, with 7 free -1 h building
+ * coupons, one a day at most.
+ */
+export interface RookiePassStatus {
+  /** 00:00 UTC of day 1 (the day the tutorial ended). */
+  startsAt: number;
+  /** 00:00 UTC after day 10. */
+  endsAt: number;
+  /** Days left counting today. */
+  daysLeft: number;
+  /** The pass's days (10). */
+  days: number;
+  /** Coupons in all (7). */
+  sets: number;
+  /** A coupon can be claimed now. */
+  ready: boolean;
+  /** Coupons left to claim. */
+  left: number;
+  /** Today's coupon is claimed. */
+  claimedToday: boolean;
+  /** The next 00:00 UTC: today's claim closes, the next opens. */
+  nextDayAt: number;
+  /** When each coupon was claimed (unix s). */
+  claims: number[];
+}
+
+export type ChecklistStepId = "townHall" | "hatchery" | "tribe" | "discord";
+
+/** The starter checklist (server `services/events/starterChecklist.ts`): four first steps, no rewards. */
+export interface StarterChecklistStatus {
+  /** When the list goes away (10 days after the tutorial ended). */
+  endsAt: number;
+  steps: { id: ChecklistStepId; done: boolean }[];
+}
+
+export interface RookieClaimReport {
+  granted: GrantedReward[];
+  /** The pass after the claim; null once all 7 are claimed. */
+  rookiePass: RookiePassStatus | null;
+}
+
+export interface ChecklistDiscordReport {
+  starterChecklist: StarterChecklistStatus | null;
 }
 
 /**
@@ -209,27 +260,53 @@ export const claimCalendar = (event: string): Promise<YardResponse<CalendarClaim
 export const claimLadderTier = (event: string, tier: number): Promise<YardResponse<LadderClaimReport>> =>
   post<YardResponse<LadderClaimReport>>(`${EVENTS_PATH}/ladder/claim`, { event, tier });
 
+/**
+ * Today's Rookie Pass coupon. Refusals: 409 `noRookiePass`, `rookieDone`,
+ * `claimedToday { nextAt }`.
+ */
+export const claimRookie = (): Promise<YardResponse<RookieClaimReport>> =>
+  post<YardResponse<RookieClaimReport>>(`${EVENTS_PATH}/rookie/claim`, {});
+
+/** Ticks the starter checklist's "Join the Discord" (the client opens the invite itself). */
+export const tapChecklistDiscord = (): Promise<YardResponse<ChecklistDiscordReport>> =>
+  post<YardResponse<ChecklistDiscordReport>>(`${EVENTS_PATH}/checklist/discord`, {});
+
 /** The calls the Events page makes, so tests can hand it stand-ins. */
 export interface EventsApi {
   list: typeof getEvents;
   claimCalendar: typeof claimCalendar;
   claimTier: typeof claimLadderTier;
+  claimRookie?: typeof claimRookie;
+  tapChecklistDiscord?: typeof tapChecklistDiscord;
 }
 
-export const eventsApi: EventsApi = { list: getEvents, claimCalendar, claimTier: claimLadderTier };
+export const eventsApi: EventsApi = {
+  list: getEvents,
+  claimCalendar,
+  claimTier: claimLadderTier,
+  claimRookie,
+  tapChecklistDiscord,
+};
 
 export const EventsKey = {
   calendar: (event: string): string => actionKey("events", `calendar-${event}`),
   tier: (event: string, tier: number): string => actionKey("events", `tier-${event}-${tier}`),
+  rookie: (): string => actionKey("events", "rookie-claim"),
+  discord: (): string => actionKey("events", "checklist-discord"),
 } as const;
 
 export interface EventsActions {
   claimCalendar(event: string): Promise<YardActionResult<CalendarClaimReport>>;
   claimTier(event: string, tier: number): Promise<YardActionResult<LadderClaimReport>>;
+  claimRookie?(): Promise<YardActionResult<RookieClaimReport>>;
+  tapChecklistDiscord?(): Promise<YardActionResult<ChecklistDiscordReport>>;
 }
 
 /** The claims through the store's one-at-a-time queue, which merges each answer. */
 export const eventsActions = (store: Pick<YardStore, "run">, api: EventsApi = eventsApi): EventsActions => ({
   claimCalendar: (event) => store.run({ key: EventsKey.calendar(event), send: () => api.claimCalendar(event) }),
   claimTier: (event, tier) => store.run({ key: EventsKey.tier(event, tier), send: () => api.claimTier(event, tier) }),
+  claimRookie: () => store.run({ key: EventsKey.rookie(), send: () => (api.claimRookie ?? claimRookie)() }),
+  tapChecklistDiscord: () =>
+    store.run({ key: EventsKey.discord(), send: () => (api.tapChecklistDiscord ?? tapChecklistDiscord)() }),
 });

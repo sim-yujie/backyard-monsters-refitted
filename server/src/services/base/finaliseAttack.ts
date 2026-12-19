@@ -10,6 +10,7 @@ import { logger } from "../../utils/logger.js";
 import { buildingDataHandler } from "../../controllers/base/save/handlers/buildingDataHandler.js";
 import { defenderLootHandler } from "../../controllers/base/save/handlers/defenderLootHandler.js";
 import { protectAfterAttack } from "../maproom/v2/damageProtection.js";
+import { gaveAny, isShieldUp, spendOrder } from "../maproom/v2/shieldedYards.js";
 import { takeoverOffer, type TakeoverOffer } from "../maproom/v2/takeoverOffer.js";
 import { noticeOutpostAttack } from "../maproom/v2/outpostNotices.js";
 import { afterYardDefended } from "./afterYardDefended.js";
@@ -185,6 +186,11 @@ export const FINALISE_SWEEP_MS = 60_000;
  * main yard's housing lives on the main save, every other cell on its own
  * row, which must be theirs. A main yard whose HCC finished meanwhile also
  * gets its queue refund on `userSave.resources`.
+ *
+ * The cells are the ones the attack recorded at entry when it did (the
+ * server's list, not the client's `sources`), spent main yard first, then
+ * the outposts without a shield, then shielded ones (desk card pvp-war1,
+ * `shieldedYards.ts`).
  */
 const sourceCells = async (
   checkpoint: AttackCheckpoint,
@@ -192,7 +198,8 @@ const sourceCells = async (
   userSave: Save,
   now: number
 ): Promise<{ cells: SourceCell[]; rows: Map<string, Save>; hatched: QuestEvents }> => {
-  const others = checkpoint.sources.filter((baseid) => baseid !== userSave.baseid);
+  const listed = checkpoint.entryHoused ? Object.keys(checkpoint.entryHoused) : checkpoint.sources;
+  const others = listed.filter((baseid) => baseid !== userSave.baseid);
   const found =
     others.length === 0
       ? []
@@ -201,7 +208,10 @@ const sourceCells = async (
 
   const cells: SourceCell[] = [];
   const hatched: QuestEvents[] = [];
-  for (const baseid of checkpoint.sources) {
+  const order = spendOrder(listed, (baseid) => baseid, userSave.baseid, (baseid) =>
+    isShieldUp(rows.get(baseid)?.protected, now)
+  );
+  for (const baseid of order) {
     const row = baseid === userSave.baseid ? userSave : rows.get(baseid);
     if (!row) continue;
     const army = catchUpArmyRow(row, userSave, now);
@@ -475,7 +485,7 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   // The attacker: what was flung leaves its cells for good, and the rest of
   // the attacker's keys land as the save would land them (`baseSave.ts`).
   const { cells, rows, hatched } = await sourceCells(checkpoint, attacker, userSave, now);
-  const { updates, unpaid } = spendFlung(cells, outcome.flung);
+  const { updates, unpaid, taken } = spendFlung(cells, outcome.flung);
   for (const update of updates) {
     if (update.baseid === userSave.baseid) {
       userSave.monsters = update.m;
@@ -483,7 +493,8 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
     }
     const row = rows.get(update.baseid);
     if (!row) continue;
-    row.protected = 0;
+    // Only a cell that flung loses its shield (desk card pvp-war1).
+    if (gaveAny(taken[update.baseid])) row.protected = 0;
     row.monsters = update.m;
     postgres.em.persist(row);
   }
@@ -561,7 +572,7 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   // A destroyed player outpost gives the attacker their one chance at it even
   // when the server finishes the attack (issue #182, `takeoverGrant.ts`).
   const grant =
-    isProtectable && !isMR3Structure(defender.wmid) ? await protectAfterAttack(defender, attacker.userid) : null;
+    isProtectable && !isMR3Structure(defender.wmid) ? await protectAfterAttack(defender, attacker.userid, damageBefore) : null;
   // Its owner is told of an attack on an outpost however it ended (outposts WP8, #187).
   if (!isMR3Structure(defender.wmid)) {
     await noticeOutpostAttack(postgres.em, {

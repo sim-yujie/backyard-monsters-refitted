@@ -1,4 +1,8 @@
-/** The replay did not answer before its deadline, and was stopped. */
+/**
+ * The replay did not answer before its deadline. Past the pool's deadline it
+ * was stopped; past an attack save's own wait it fights on to the hard limit
+ * for a resend to join (`sharedReplay.ts`).
+ */
 export class ReplayTimeoutError extends Error {
   constructor(readonly deadlineMs: number) {
     super(`The battle replay did not finish within ${deadlineMs} ms`);

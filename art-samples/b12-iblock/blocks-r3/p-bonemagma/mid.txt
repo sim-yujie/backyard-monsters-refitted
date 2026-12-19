@@ -1,0 +1,4 @@
+
+Ladder "BONE -> MAGMA" (concept-bone-magma.png):
+- Level 4, BONE: a block of pale ivory bone. Thick bone corner posts carry the weight; each visible face shows two broad horizontal rib bones with deep dark gaps between them; on top a crown of a few (5-7) stout, curved bone horns and tusks pointing up and slightly inward, all inside the footprint. Keep the big pale cream mass (a clear value jump up from level 3's grey steel); dark iron bindings only as small accents.
+- Level 5, MAGMA: a block of contained molten power: broad bright orange-yellow molten lava faces (yellow-hot core, orange masses, few fine streaks) held in a continuous blackened steel frame with substantial corner posts and a dark base, so neighbouring blocks separate. On top, a few large dark iron teeth pointing up and inward round a glowing molten top. The brightest, most dangerous block of all; it must not read as a shapeless orange blob.

@@ -16,6 +16,7 @@ import { MigrateBaseSchema } from "../../../schemas/MigrateBaseSchema.js";
 import { isShinyLocked } from "../../../services/user/shinyLock.js";
 import { yardUnderAttack } from "../../../services/base/yardUnderAttack.js";
 import { voidOutpostInvites } from "../../../services/mail/inviteRules.js";
+import { readTakeoverGrant } from "../../../services/maproom/v2/takeoverGrantStore.js";
 import {
   RELOCATE_COOLDOWN,
   chargeRelocation,
@@ -153,6 +154,9 @@ export const migrateBase: KoaController = async (ctx) => {
     // moved or no longer exists.
     const underAttack =
       (await yardUnderAttack(save)) || (lockedOutpost !== null && (await yardUnderAttack(lockedOutpost)));
+    // The destroyer's 10-minute takeover chance on it still runs (desk card pvp-war1).
+    const grant = lockedOutpost ? await readTakeoverGrant(lockedOutpost.basesaveid) : null;
+    const takeoverOpen = grant !== null && grant.expiresAt > now;
 
     const refusal = relocateTargetRefusal({
       userid: currentUser.userid,
@@ -166,6 +170,7 @@ export const migrateBase: KoaController = async (ctx) => {
       },
       save: outpostSave,
       underAttack,
+      takeoverOpen,
     });
 
     if (refusal || !outpostCell || !outpostSave) throw relocateRefusedErr(refusal ?? "notFound");

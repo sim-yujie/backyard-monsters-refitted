@@ -49,6 +49,7 @@ export type RelocateRefusal =
   | "notAnOutpost"
   | "notYours"
   | "underAttack"
+  | "takeoverOpen"
   | "notEnoughShiny"
   | "notEnoughResources";
 
@@ -78,6 +79,11 @@ export interface RelocateTargetInput extends RelocateTarget {
   outposts: readonly (readonly [number, number, string])[];
   /** Whether an attack on the target outpost is running right now. */
   underAttack: boolean;
+  /**
+   * Whether the player who destroyed the outpost still holds their 10-minute
+   * chance to take it over (`takeoverGrant.ts`).
+   */
+  takeoverOpen?: boolean;
 }
 
 /**
@@ -87,6 +93,11 @@ export interface RelocateTargetInput extends RelocateTarget {
  * The attack check is the server's, not Flash's: the popup does not look, but
  * a relocation deletes the outpost's save row, and an attack running on it
  * would then have nowhere to land.
+ *
+ * Nor while the player who destroyed the outpost still has their 10-minute
+ * chance to take it over (owner, 15 Dec 2026, desk card pvp-war1): moving
+ * the main yard onto it would delete the outpost from under that chance, a
+ * dodge the takeover rule was never meant to allow.
  *
  * @param {RelocateTargetInput} input - The caller and the target.
  * @returns {RelocateRefusal | null} Why not, or null when it may be.
@@ -98,6 +109,7 @@ export const relocateTargetRefusal = ({
   cell,
   save,
   underAttack,
+  takeoverOpen = false,
 }: RelocateTargetInput): RelocateRefusal | null => {
   if (!cell || !save) return "notFound";
 
@@ -116,6 +128,8 @@ export const relocateTargetRefusal = ({
     return "notYours";
 
   if (underAttack) return "underAttack";
+
+  if (takeoverOpen) return "takeoverOpen";
 
   return null;
 };

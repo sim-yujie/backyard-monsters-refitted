@@ -1,14 +1,15 @@
 import type { EventYardLanded, EventYards, EventYardView, YardPrizeView } from "@/api/eventYards";
 import { artUrl } from "@/artUrl";
 import { classicLook } from "@/game/classicLook";
-import { buildPictureUrl, buttonUrl } from "@/game/yard/buildButtonArt";
+import { buildPicture, buttonUrl } from "@/game/yard/buildButtonArt";
 import { BLACK_SPURTZ_TYPE, GOLD_SPURTZ_TYPE, SPURTZ_TYPE } from "@/game/yard/spurtzReward";
-import { formatCountdown } from "@/ui/format";
+import { formatAmount, formatCountdown } from "@/ui/format";
 import { coinAmount, coinWords } from "@/ui/events/coinUi";
 import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
 import "@/ui/styles/eventYards.css";
+import "@/ui/styles/kit-modes.css";
 
 /**
  * The Brukkarg attack events' screens (beta 10): the Events card's yard
@@ -36,6 +37,19 @@ const SPURTZ_FOLDERS: Readonly<Record<number, string>> = {
  * A Spurtz Cannon's picture, plain, Gold or Black: its build button in the
  * Classic look, the Modern tower otherwise.
  */
+/** True when {@link spurtzPictureOf} is Flash's build button (on white), so the window shows it as a card. */
+export const spurtzPictureIsFlash = (): boolean => classicLook();
+
+/**
+ * Flash's build buttons are painted on white: on the steel windows (both
+ * looks since 17 Dec 2026) they show as a small rounded card (`.flash-card`,
+ * ui.css) rather than a white box. Modern pictures stand on their own.
+ */
+const markFlash = (img: HTMLImageElement, flash: boolean): HTMLImageElement => {
+  img.classList.toggle("flash-card", flash);
+  return img;
+};
+
 export const spurtzPictureOf = (type: number): string =>
   classicLook()
     ? buttonUrl(type)
@@ -58,7 +72,9 @@ export const prizeChips = (prize: YardPrizeView, size: 16 | 24 | 32 = 24): HTMLE
   }
   if (prize.decoration) {
     const img = el("img", "yard-prize__building");
-    img.src = buildPictureUrl(prize.decoration);
+    const picture = buildPicture(prize.decoration);
+    img.src = picture.url;
+    markFlash(img, !picture.modern);
     img.alt = "";
     chips.append(img, el("span", "yard-prize__name", prizeName(prize) ?? ""));
   }
@@ -83,7 +99,9 @@ const track = (yards: EventYards): HTMLElement => {
     const item = el("li", `yard-track__yard yard-track__yard--${state}`);
     item.title = `${yardName(yard, total)}${yard.destroyed ? ": wrecked" : ""}`;
     if (yard.destroyed) item.append(el("span", "yard-track__check", "✓"));
-    item.append(el("span", "yard-track__number", yard.copy ? "Copy" : String(yard.index)));
+    // "5 · Final": the copy of your own yard is the last of the 5 (astra r1: "Copy" read as a copy button; r2:
+    // "5 · Copy" still read as an instruction). The Next box names it "copy of your yard".
+    item.append(el("span", "yard-track__number", yard.copy ? `${yard.index} · Final` : String(yard.index)));
     const prize = yards.prizes.find((one) => one.yards === yard.index);
     if (prize && !yard.destroyed && (prize.clear || prize.decoration)) {
       item.append(gameIcon("gift", { size: 16, decorative: true, className: "yard-track__gift" }));
@@ -98,12 +116,60 @@ export interface YardCardOptions {
   readonly now: number;
   /** Starts the attack; returns why it cannot, or null. */
   readonly onAttack: (yard: EventYardView) => string | null;
+  /** Opens the event's leaderboard (Brukkarg War); absent, no button. */
+  readonly onBoard?: () => void;
+  /** False when the score line is drawn above the wave part instead (`eventYards.ts`). */
+  readonly scoreInBody?: boolean;
 }
 
+/** Brukkarg War's top score: 25 waves and 5 yards (Flash's 5,025). */
+export const BRUKWAR_MAX_SCORE = 5_025;
+
+/** "25 waves × 1 + 3 yards × 1,000": the score taken apart (Flash's 1 a wave, 1,000 a yard). */
+export const scoreSum = (score: number, yardsWrecked: number): string => {
+  const waves = Math.max(0, score - yardsWrecked * 1_000);
+  return `${waves} ${waves === 1 ? "wave" : "waves"} × 1 + ${yardsWrecked} ${yardsWrecked === 1 ? "yard" : "yards"} × 1,000`;
+};
+
+/**
+ * Brukkarg War's score line (beta 12, Flash's score: 1 a wave, 1,000 a
+ * yard): the points, the most there are, and the leaderboard button.
+ */
+export const scoreLine = (score: number, onBoard?: () => void, yardsWrecked?: number): HTMLElement => {
+  const line = el("div", "yard-score");
+  const what = el("div", "yard-score__what");
+  const points = el("p", "yard-score__points");
+  points.title = "1 point a wave won, 1,000 a yard wrecked";
+  points.append(
+    el("span", "yard-score__label", "Score"),
+    el("strong", "yard-score__value", formatAmount(score)),
+    el("span", "yard-score__max", `/ ${formatAmount(BRUKWAR_MAX_SCORE)}`),
+  );
+  what.append(points);
+  // What the points are made of, in sight (astra r1: the score alone read like a bar to a prize).
+  if (yardsWrecked !== undefined) what.append(el("p", "yard-score__sum", scoreSum(score, yardsWrecked)));
+  line.append(what);
+  if (onBoard) {
+    const board = el("button", "btn btn--outline yard-score__board");
+    board.type = "button";
+    board.append(gameIcon("empire", { size: 24, decorative: true }), " Ranks");
+    board.setAttribute("aria-label", "Ranks: the Brukkarg War leaderboard");
+    board.addEventListener("click", () => onBoard());
+    line.append(board);
+  }
+  return line;
+};
+
 /** The Events card's body for a Brukkarg attack event. */
-export const yardCardBody = ({ yards, now, onAttack }: YardCardOptions): HTMLElement => {
+export const yardCardBody = ({ yards, now, onAttack, onBoard, scoreInBody = true }: YardCardOptions): HTMLElement => {
   const body = el("div", "yard-card");
   body.dataset["event"] = yards.event;
+  if (scoreInBody && typeof yards.score === "number") body.append(scoreLine(yards.score, onBoard, yards.beaten));
+  // Brukkarg War's yards open with its waves (astra r1: the small Town Halls on the wave track did not say so).
+  if (yards.event === "brukwar") {
+    const opening = yards.yards.some((yard) => !yard.destroyed && yard.wavesNeeded > 0);
+    body.append(el("p", "yard-track__head", opening ? "Brukkarg's yards · 1 opens every 5 waves" : "Brukkarg's yards"));
+  }
   body.append(track(yards));
   const total = yards.yards.length || TOTAL_YARDS[yards.event];
   const next = yards.yards.find((yard) => yard.next) ?? null;
@@ -204,15 +270,17 @@ export interface PrizePopupOptions {
 export const openYardPrizePopup = (container: HTMLElement, landed: EventYardLanded, options: PrizePopupOptions = {}): Popup => {
   const popup = new Popup({
     title: landed.event === "carnage" ? "Creature Carnage" : "Brukkarg War",
-    className: "yard-prize-popup",
+    className: "yard-prize-popup kit win-event",
     ...(options.onClose ? { onClose: options.onClose } : {}),
   });
   const body = el("div", "yard-prize-popup__body");
   const shown = landed.prizes.filter((prize) => prizeHeadline(prize));
   for (const prize of shown) {
-    const item = el("div", "yard-prize-popup__item");
+    const item = el("div", "yard-prize-popup__item kit-plate");
     const img = el("img", "yard-prize-popup__art");
-    img.src = buildPictureUrl(prize.decoration!);
+    const picture = buildPicture(prize.decoration!);
+    img.src = picture.url;
+    markFlash(img, !picture.modern);
     img.alt = "";
     const words = el("p", "yard-prize-popup__words");
     // "Build → Defensive." stays on one line (neon r3).
@@ -222,8 +290,19 @@ export const openYardPrizePopup = (container: HTMLElement, landed: EventYardLand
     item.append(img, el("h3", "yard-prize-popup__headline", prizeHeadline(prize)!), words);
     body.append(item);
   }
-  body.append(el("p", "yard-prize-popup__count", `${landed.beaten} of ${landed.total} yards wrecked`));
-  const row = el("div", "yard-prize-popup__buttons");
+  // The run's yards as the kit's bar with "3 / 10" on it, not a sentence (window layout rule 9).
+  const count = el("div", "yard-prize-popup__count kit-bar");
+  const sentence = `${landed.beaten} of ${landed.total} yards wrecked`;
+  count.setAttribute("role", "img");
+  count.setAttribute("aria-label", sentence);
+  count.title = sentence;
+  const fill = el("span", "kit-bar__fill");
+  fill.style.width = `${landed.total > 0 ? Math.min(100, (landed.beaten / landed.total) * 100) : 0}%`;
+  const figure = el("span", "kit-bar__text");
+  figure.append(gameIcon("townhall", { size: 24, decorative: true }), `${landed.beaten} / ${landed.total}`);
+  count.append(fill, figure);
+  body.append(count);
+  const row = el("div", "yard-prize-popup__buttons kit-foot");
   const ok = el("button", `btn ${row.childElementCount > 0 ? "" : "btn--primary "}yard-prize-popup__button`, "OK");
   ok.type = "button";
   ok.addEventListener("click", () => popup.close());

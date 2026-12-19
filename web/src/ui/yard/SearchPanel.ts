@@ -8,6 +8,7 @@ import {
   type SearchGroup,
 } from "@/game/yard/planner/search";
 import { Panel } from "@/ui/Panel";
+import { renderIcon } from "./InventoryPanel";
 
 /**
  * F16: search over the buildings standing in the yard.
@@ -64,7 +65,8 @@ export class SearchPanel {
     this.actions = actions;
     this.panel = new Panel({
       title: "Find buildings",
-      className: "map-panel planner-search",
+      // The junkyard kit (kit.css) and the window's own root class (owner, 18 Dec 2026).
+      className: "map-panel kit win-search planner-search",
       onClose: actions.onClose,
     });
     this.element = this.panel.element;
@@ -207,7 +209,9 @@ export class SearchPanel {
     count.className = "planner-search__count";
     count.textContent = `× ${group.ids.length}`;
 
-    link.append(name, count);
+    // The building's own picture, as the drawer's rows (owner, 18 Dec 2026:
+    // a picture where there can be one).
+    link.append(renderIcon(group, this.actions.kind), name, count);
     link.addEventListener("click", () => this.actions.onSelect([...group.ids]));
 
     item.append(link);

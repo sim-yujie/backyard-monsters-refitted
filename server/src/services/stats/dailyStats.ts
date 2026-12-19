@@ -539,7 +539,8 @@ export const getDailySummary = async (day: string, deps?: StatsDeps, now: number
   const from = dayStart(day);
   const to = dayStart(nextDay(day));
   const newErrors = await use.em.execute<{ id: number | string; source: string; count: number | string }[]>(
-    `SELECT id, source, count FROM bym.app_error WHERE first_seen >= ? AND first_seen < ?
+    // Graphics fallbacks are info, not errors (`services/errors/errorSort.ts`).
+    `SELECT id, source, count FROM bym.app_error WHERE first_seen >= ? AND first_seen < ? AND level = 'error'
       ORDER BY count DESC, id LIMIT 5`,
     [from, to]
   );

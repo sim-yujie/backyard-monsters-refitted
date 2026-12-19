@@ -71,6 +71,31 @@ export const dateTime = (iso: string | null | undefined): string => {
   return `${date.getDate()} ${MONTHS[date.getMonth()]} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
+/** "14 Dec 2026", in the viewer's own time zone. */
+export const dateOnly = (iso: string | null | undefined): string => {
+  if (!iso) return "–";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "–";
+  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+};
+
+/**
+ * A Map Room 1 newcomer split as the player page says it (beta 12):
+ * "Split from Bully (#12) on 14 Dec 2026: 3 one-sided attacks by them (level 15 on level 9)".
+ */
+export const splitLine = (split: {
+  userid: number;
+  username: string | null;
+  side: "attacker" | "newcomer";
+  attacks: number;
+  attackerLevel: number;
+  newcomerLevel: number;
+  at: string;
+}): string =>
+  `Split from ${split.username ?? "a deleted player"} (#${split.userid}) on ${dateOnly(split.at)}: ` +
+  `${split.attacks} one-sided attacks ${split.side === "newcomer" ? "by them" : "on them"} ` +
+  `(level ${split.attackerLevel} on level ${split.newcomerLevel})`;
+
 /** "Thu 22 Oct" for a UTC day `YYYY-MM-DD`. */
 export const dayLabel = (day: string): string => {
   const date = new Date(`${day}T00:00:00Z`);

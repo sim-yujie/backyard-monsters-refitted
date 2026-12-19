@@ -2,8 +2,7 @@
  * A battle event clear's prize (beta 10, owner 30 Nov 2026,
  * ui/events/ClearPrizePopup.ts): the pick pop-up in neon's three looks (A twin
  * cards, B choose then take, C before and after rows) and the Events page's
- * "Event prize" strip. Modern first; Classic (Flash refreshed) under
- * :root[data-skin="flash"].
+ * "Event prize" strip.
  */
 
 .clear-pick {
@@ -339,76 +338,6 @@
   flex: none;
   min-height: 44px;
   min-width: 96px;
-}
-
-/* ── Classic: parchment insets, brown ink, Flash's buttons ── */
-
-:root[data-skin="flash"] .clear-pick__tile,
-:root[data-skin="flash"] .clear-pick__readout {
-  border-color: #c88a14;
-  background: #fff2c2;
-  color: #3a2400;
-}
-
-:root[data-skin="flash"] .clear-pick__name,
-:root[data-skin="flash"] .events-clear-strip__title {
-  color: #3a2400;
-}
-
-:root[data-skin="flash"] .clear-pick__tag,
-:root[data-skin="flash"] .clear-pick__label,
-:root[data-skin="flash"] .clear-pick__event,
-:root[data-skin="flash"] .clear-pick__note,
-:root[data-skin="flash"] .events-clear-strip__sub {
-  color: #6b4a1c;
-}
-
-/* Classic: the chosen card plainly marked, the arrow and pills readable on parchment (neon r1). */
-:root[data-skin="flash"] .clear-pick__tile[aria-pressed="true"] {
-  border: 3px solid #c45d00;
-  background: #fff1a8;
-  box-shadow: 0 0 0 3px rgb(196 93 0 / 35%);
-}
-
-:root[data-skin="flash"] .clear-pick__arrow {
-  color: #5c3818;
-  font-weight: 800;
-}
-
-:root[data-skin="flash"] .clear-pick__count,
-:root[data-skin="flash"] .clear-pick__badge,
-:root[data-skin="flash"] .events-clear-strip__count {
-  background: #8a5a12;
-  color: #fff8e6;
-}
-
-:root[data-skin="flash"] .clear-pick__tile--off {
-  background: #efe3c4;
-}
-
-:root[data-skin="flash"] .clear-pick__tile--off .clear-pick__name,
-:root[data-skin="flash"] .clear-pick__tile--off .clear-pick__tag {
-  color: #6b4a1c;
-}
-
-:root[data-skin="flash"] .clear-pick__later {
-  border: 2px solid #6b533b;
-  border-radius: 10px;
-  background: #c8b99b;
-  color: #3a2400;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%);
-}
-
-/* Flash's build buttons are pictures on white: the white sinks into the parchment. */
-:root[data-skin="flash"] .clear-pick__art {
-  border-radius: 6px;
-  filter: none;
-  mix-blend-mode: multiply;
-}
-
-:root[data-skin="flash"] .events-clear-strip {
-  border-color: #e0a020;
-  background: linear-gradient(90deg, #ffe7a3, #fff2c2 60%);
 }
 
 /* ── A phone upright: the three cards stay side by side, smaller ── */

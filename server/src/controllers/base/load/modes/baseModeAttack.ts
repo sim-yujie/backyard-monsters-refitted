@@ -30,6 +30,8 @@ import { isEventYardId } from "../../../../game-data/tribes/events/index.js";
 import { startEventYardAttack } from "../../../../services/events/yards/eventYardAttack.js";
 import { flingRoomAtStart } from "../../../../services/base/combat/flingRoomAtStart.js";
 import { registerAttacker } from "../../../../services/maproom/v1/registerAttacker.js";
+import { splitOneSidedNewcomer } from "../../../../services/maproom/v1/newcomerSplit.js";
+import { logger } from "../../../../utils/logger.js";
 import { requireMr1Attack } from "../../../../services/maproom/v1/mr1AttackCheck.js";
 import { requireAttackableMR1Tribe } from "../../../../services/maproom/v1/mr1TribeAttack.js";
 import { startMR1TribeSession } from "../../../../services/maproom/v1/mr1TribeSession.js";
@@ -40,8 +42,7 @@ import { catchUpArmiesForAttack } from "../../../../services/yard/armies.js";
 import { getOutpostOwnerSave } from "../../../../services/base/getOutpostOwnerSave.js";
 import { poolAmounts } from "../../../../services/base/combat/attackLoot.js";
 import { autobankOwner } from "../../../../services/maproom/v2/autobank.js";
-import { surfaceArmyLevels } from "../../../../services/inferno/surfaceLevels.js";
-import { academyRanks } from "../../../../game-rules/combat/index.js";
+import { surfaceArmy } from "../../../../services/inferno/surfaceLevels.js";
 import { mr2NeighbourBonusMode } from "../../../../config/MapRoom2Config.js";
 import { loadFriendlyNeighbourCount } from "../../../../services/maproom/v2/neighbourDefence.js";
 import { activeLandFeature } from "../../../../services/maproom/v2/landFeature.js";
@@ -91,6 +92,13 @@ interface BaseModeAttack {
    * priced against). Hand-played attacks pass none.
    */
   beforeCommit?: (attackerSave: Save) => void;
+  /**
+   * Leave the attacker's shielded outposts out of the roster (desk card
+   * pvp-war1, `shieldedYards.ts`): the attack cannot fling from them, so
+   * none loses its shield. Repeat attack always does; a hand attack when its
+   * page asks (`shields: "keep"`).
+   */
+  keepShields?: boolean;
 }
 
 /**
@@ -114,6 +122,7 @@ export const baseModeAttack = async ({
   attackerLevel,
   mr1Rules = true,
   beforeCommit,
+  keepShields = false,
 }: BaseModeAttack) => {
   // Map Room 3 is closed (security audit 2026-10-29, C1): it took the attack's
   // cost and result from the client. The load refuses it first; this is the
@@ -256,7 +265,7 @@ export const baseModeAttack = async ({
   // attacker's own yards are caught up and written, and what each of the
   // attacker's yards houses is kept in the attack session, which caps what
   // the attack save can take from it. A main yard's catch-up autobanks it.
-  const armies = await catchUpArmiesForAttack({ user, defender: save, cell: cellCoords, mapversion });
+  const armies = await catchUpArmiesForAttack({ user, defender: save, cell: cellCoords, mapversion, keepShields });
   save = armies.defender;
 
   // What one fling may carry (patch 10.1): the highest Flinger among the
@@ -390,11 +399,10 @@ export const baseModeAttack = async ({
   // The attacker's academy levels after that catch-up, and whether Declare War
   // runs for them: frozen into the session and served to the client, so the
   // battle is fought with these however either moves meanwhile (issue #201).
-  // An Inferno monster brought up through the Cavern fights at its Inferno
-  // Academy level (beta 10, `surfaceArmyLevels`).
-  const attackerAcademy = await surfaceArmyLevels(userSave, armies.entryHoused);
-  // The Monster Lab ranks, frozen the same way (issue #352).
-  const attackerRanks = academyRanks(userSave.academy);
+  // The Monster Lab ranks are frozen the same way (issue #352). An Inferno
+  // monster brought up through the Cavern fights at its Inferno Academy level
+  // (beta 10) and its Infernal Lab rank (desk inferno-ranks1, `surfaceArmy`).
+  const { levels: attackerAcademy, ranks: attackerRanks } = await surfaceArmy(userSave, armies.entryHoused);
 
   if (isMR1Tribe) {
     await startMR1TribeSession(
@@ -456,6 +464,21 @@ export const baseModeAttack = async ({
 
     if (mapversion === MapRoomVersion.V1) await registerAttacker(user, defender, mr1Permission);
     await createAttackLog(user, defender, save)
+
+    // The newcomer split (owner, 14 Dec 2026, `newcomerSplit.ts`): this
+    // attack, now in the attack log, may be the 3rd one-sided one in 7 days
+    // on a newcomer, which splits the pair for good. Silent, and never in
+    // the way of the attack itself, which is already on.
+    if (mapversion === MapRoomVersion.V1 && save.type === BaseType.MAIN && save.saveuserid !== user.userid) {
+      await splitOneSidedNewcomer(postgres.em, {
+        attackerId: user.userid,
+        attackerSave: userSave,
+        victimId: defender.userid,
+        victimSave: save,
+      }).catch((caught) => {
+        logger.error("Newcomer split check failed", { event: "mr1-newcomer-split-failed", error: String(caught) });
+      });
+    }
 
     // The defender's alliance hears of it: "Ana_B's outpost (12, 40) is under
     // attack by Bob!" with Show on map (beta 7 design v5 §12). Never stops the attack.

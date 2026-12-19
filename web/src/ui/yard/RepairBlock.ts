@@ -1,7 +1,9 @@
 import { tutTarget, TutTarget } from "@/game/guide/targets";
 import { RepairKey } from "@/api/yardRepair";
 import type { RepairOffer } from "@/game/yard/repair";
-import { formatAmount, formatCountdown } from "@/ui/format";
+import { formatCountdown } from "@/ui/format";
+import { gameIcon } from "@/ui/gameIcon";
+import { HealthBar } from "./healthBar";
 import type { ShinyButton } from "./ShinyButton";
 import { describeSeconds } from "./upgradeText";
 
@@ -10,10 +12,15 @@ import { describeSeconds } from "./upgradeText";
  * damaged building's health, its **Repair** button, and **Repair all now**
  * for Shiny.
  *
+ * It is the card's ONE health block while the building is hurt (owner, desk
+ * win-layout1, 17 Dec 2026): the state word ("Damaged", "Repairing") and the
+ * timer on top, the health bar with its numbers under them, the buttons
+ * under the bar. Nothing else on the card repeats the health or the repair.
+ *
  * Repair is free and holds no worker, so it is a plain button; the original
- * put it where Upgrade would be (`client/scripts/BUILDINGINFO.as:98-107`), and
- * the upgrade block below says "Repair first." while the building is damaged.
- * While the repair runs the block shows its countdown and the health filling.
+ * put it where Upgrade would be (`client/scripts/BUILDINGINFO.as:98-107`).
+ * The upgrade plate below greys Upgrade while the building is damaged; a tap
+ * on it says why. While the repair runs the bar fills and the timer counts.
  * Repair all now (`FIX`) heals every damaged building in the yard at once, so
  * its label says how many; with every repair at five minutes or less it costs
  * nothing and becomes a plain button, as Finish free does.
@@ -47,9 +54,8 @@ export class RepairBlock {
   readonly element: HTMLElement;
 
   private readonly time: HTMLElement;
-  private readonly bar: HTMLElement;
-  private readonly fill: HTMLElement;
-  private readonly health: HTMLElement;
+  private readonly timeWords: HTMLElement;
+  private readonly bar: HealthBar;
   private readonly now: ShinyButton | null;
   private readonly free: boolean;
   private readonly repairing: boolean;
@@ -59,8 +65,17 @@ export class RepairBlock {
    * @param id - The building.
    * @param offer - Its repair offer at the moment of drawing.
    * @param used - The panel's set of Shiny keys still in use, which this adds to.
+   * @param fortified - The building's fortification step, for the bar's "F4" mark.
    */
-  constructor(id: number, offer: RepairOffer, hooks: RepairBlockHooks, used: Set<string>) {
+  constructor(
+    id: number,
+    offer: RepairOffer,
+    hooks: RepairBlockHooks,
+    used: Set<string>,
+    fortified = 0,
+    fortifyMax = 0,
+    healthLabel = "Health",
+  ) {
     const { damage } = offer;
     this.repairing = damage.repairing;
     this.free = offer.nowPrice === 0;
@@ -72,30 +87,24 @@ export class RepairBlock {
     this.element = block;
 
     const head = document.createElement("div");
-    head.className = "building-panel__head";
+    head.className = "building-panel__head building-repair__head";
     const title = document.createElement("h3");
-    title.className = "building-panel__heading";
+    title.className = "building-panel__heading building-repair__state";
     title.textContent = damage.repairing ? "Repairing" : "Damaged";
     this.time = document.createElement("span");
     this.time.className = "building-panel__time building-repair__time";
+    this.timeWords = document.createElement("span");
+    this.time.append(gameIcon("time", { size: 24, decorative: true }), this.timeWords);
     head.append(title, this.time);
 
-    this.bar = document.createElement("div");
-    this.bar.className = "building-job__bar building-repair__bar";
-    this.bar.setAttribute("role", "progressbar");
-    this.bar.setAttribute("aria-label", "Health");
-    this.bar.setAttribute("aria-valuemin", "0");
-    this.bar.setAttribute("aria-valuemax", "100");
-    this.fill = document.createElement("div");
-    this.fill.className = "building-job__fill building-repair__fill";
-    this.bar.append(this.fill);
-
-    this.health = document.createElement("p");
-    this.health.className = "building-panel__note building-repair__health";
-    // The info rows above already give the saved health; only a running
-    // repair has a live figure worth its own line.
-    this.health.hidden = !damage.repairing;
-    block.append(head, this.bar, this.health);
+    this.bar = new HealthBar(
+      { now: damage.now, max: damage.max, tone: damage.repairing ? "repairing" : "damaged" },
+      healthLabel,
+      fortified,
+      fortifyMax,
+    );
+    this.bar.element.classList.add("building-repair__bar");
+    block.append(head, this.bar.element);
 
     const row = document.createElement("div");
     row.className = "map-row map-row--wrap building-panel__buttons";
@@ -151,22 +160,14 @@ export class RepairBlock {
     }
 
     if (damage.repairing) {
-      this.time.textContent = formatCountdown(damage.secondsLeft);
+      this.timeWords.textContent = formatCountdown(damage.secondsLeft);
       this.time.title = "Until this building is back to full health.";
     } else {
-      this.time.textContent = describeSeconds(damage.secondsLeft);
+      this.timeWords.textContent = describeSeconds(damage.secondsLeft);
       this.time.title = "How long a repair takes. It is free and needs no worker.";
     }
 
-    const fraction = damage.max > 0 ? damage.now / damage.max : 1;
-    const percent = Math.round(fraction * 100);
-    this.fill.style.width = `${fraction * 100}%`;
-    this.bar.setAttribute("aria-valuenow", String(percent));
-    this.bar.setAttribute(
-      "aria-valuetext",
-      `${formatAmount(damage.now)} of ${formatAmount(damage.max)} health`,
-    );
-    this.health.textContent = `Healed to ${formatAmount(damage.now)} / ${formatAmount(damage.max)}`;
+    this.bar.update({ now: damage.now, max: damage.max, tone: damage.repairing ? "repairing" : "damaged" });
 
     if (this.now) {
       this.now.setPrice(offer.nowPrice);

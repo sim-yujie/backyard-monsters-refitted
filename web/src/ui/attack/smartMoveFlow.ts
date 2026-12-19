@@ -6,6 +6,9 @@ import type { BaseLoadResponse } from "@/api/types";
 import { rosterWithHousing } from "@/game/attack/attackEntry";
 import type { AttackTarget } from "@/game/attack/attackTarget";
 import { smartMovingOn } from "@/game/attack/smartMoveSetting";
+import { askBeforeShieldEnds, SHIELD_ASK, type ShieldAsk } from "./AttackShieldWarning";
+import { rosterKeepingShields } from "@/game/attack/shieldedSources";
+import { confirmUseShieldedOutposts, type ShieldedOutpost } from "./ShieldedOutpostsWarning";
 import { MOVES_CHANGED } from "./autoAttackText";
 import { SmartMoveChanged, SmartMoveClosed, SmartMoveSheet, smartMoveNote } from "./smartMoveSheet";
 
@@ -42,13 +45,19 @@ export type SmartMoveOutcome =
 
 export interface SmartMoveCalls {
   readonly offer: (baseid: string) => Promise<SmartMoveResponse>;
-  readonly start: (target: AttackTarget, movesKey: string) => Promise<BaseLoadResponse>;
+  /** `shields`: `use` when the player said yes to moves that need their shielded outposts. */
+  readonly start: (target: AttackTarget, movesKey: string, shields: "keep" | "use") => Promise<BaseLoadResponse>;
 }
 
 const CALLS: SmartMoveCalls = {
   offer: getSmartMove,
-  start: (target, movesKey) => loadAttack(target.baseid, target.kind, target.roster, { smartMoves: movesKey }),
+  start: (target, movesKey, shields) =>
+    loadAttack(target.baseid, target.kind, target.roster, { smartMoves: movesKey, shields }),
 };
+
+/** The offer's shielded outposts, as the warning names them. */
+const shieldedOf = (offer: SmartMoveResponse): ShieldedOutpost[] =>
+  (offer.shielded ?? []).map((yard) => ({ baseid: yard.baseid, col: yard.x, row: yard.y, ends: yard.ends }));
 
 /** The offer, or null when it does not come in time (the Attack window opens as before). */
 const offerInTime = async (calls: SmartMoveCalls, baseid: string, ms: number): Promise<SmartMoveResponse | null> => {
@@ -80,6 +89,13 @@ export interface SmartMoveOptions {
   /** The account's setting as this page last heard it. */
   readonly isOn?: () => boolean;
   readonly offerMs?: number;
+  /** The shield warning before "Move & attack" (owner, 15 Dec 2026); the real one by default. */
+  readonly shield?: ShieldAsk;
+  /**
+   * The shielded outposts warning, when the moves need them (desk card
+   * pvp-war1); the real one by default.
+   */
+  readonly warnShielded?: (container: HTMLElement, outposts: readonly ShieldedOutpost[]) => Promise<boolean>;
 }
 
 /**
@@ -92,6 +108,8 @@ export const smartMoveBeforeAttack = async ({
   calls = CALLS,
   isOn = smartMovingOn,
   offerMs = SMART_MOVE_OFFER_MS,
+  shield = SHIELD_ASK,
+  warnShielded = confirmUseShieldedOutposts,
 }: SmartMoveOptions): Promise<SmartMoveOutcome> => {
   // Map Room 2 camps only (owner, 24 Nov 2026): a Map Room 1 target names its Map Room.
   if (attack.kind !== "wild" || attack.mapversion !== undefined || !isOn()) return { kind: "window", note: null };
@@ -102,13 +120,28 @@ export const smartMoveBeforeAttack = async ({
   }
 
   let started: AttackTarget | null = null;
+  /** The offer the sheet shows now: a refreshed one replaces it. */
+  let shown: SmartMoveResponse = offer;
   const sheet: SmartMoveSheet = new SmartMoveSheet({
     container: modal,
     offer,
+    // "Move & attack" starts the attack on a Map Room 2 camp, which ends the
+    // player's shield (`attackEndsShield`): asked first, as Attack asks. Then,
+    // only when the moves cannot do without the player's shielded outposts,
+    // which ones would lose their shield (desk card pvp-war1).
+    beforeMove: () => {
+      const outposts = shieldedOf(shown);
+      const own = askBeforeShieldEnds(modal, shield);
+      if (outposts.length === 0) return own;
+      return (async () => (await own) && warnShielded(modal, outposts))();
+    },
     onMove: async (movesKey) => {
       try {
-        const load = await calls.start(attack, movesKey);
-        const roster = load.smartmoved ? rosterWithHousing(attack.roster, load.smartmoved.housed) : attack.roster;
+        const use = shieldedOf(shown).length > 0;
+        const load = await calls.start(attack, movesKey, use ? "use" : "keep");
+        // Moves that keep the shields: the server left the shielded outposts out of the roster, and so does this.
+        const base = use ? attack.roster : rosterKeepingShields(attack.roster);
+        const roster = load.smartmoved ? rosterWithHousing(base, load.smartmoved.housed) : base;
         started = { ...attack, roster, load };
       } catch (caught) {
         // "New version": nothing moved; the card with its Reload button says it.
@@ -116,6 +149,7 @@ export const smartMoveBeforeAttack = async ({
         if (reasonOf(caught) === "movesChanged") {
           const fresh = await offerInTime(calls, attack.baseid, offerMs);
           if (fresh?.verdict === "moves" && fresh.movesKey) {
+            shown = fresh;
             sheet.update(fresh, MOVES_CHANGED);
             throw new SmartMoveChanged();
           }

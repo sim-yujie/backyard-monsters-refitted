@@ -23,20 +23,21 @@ const memoryStore = (): Storage => {
 const visit = (search: string): void => history.replaceState(null, "", `/${search}`);
 
 describe("pickSkin", () => {
-  it("follows the Classic/Modern switch: steel for Modern, Flash parchment for Classic", () => {
-    expect(pickSkin(null, null, false)).toBe("scrap");
-    expect(pickSkin(null, null, true)).toBe("flash");
+  it("is steel for everyone: the Classic/Modern switch no longer picks the windows (owner, 17 Dec 2026)", () => {
+    expect(pickSkin(null, null)).toBe("scrap");
   });
 
-  it("lets a tester's ?skin= or saved choice win, and ignores names it does not know", () => {
-    expect(pickSkin("flash", null, false)).toBe("flash");
-    expect(pickSkin(null, "glass", true)).toBe("glass");
-    expect(pickSkin("scrap", "flash", true)).toBe("scrap");
-    expect(pickSkin("wood", "cardboard", true)).toBe("flash");
+  it("lets a tester's ?skin= or saved choice win, and ignores names it does not know, the old Classic flash too", () => {
+    expect(pickSkin("glass", null)).toBe("glass");
+    expect(pickSkin(null, "glass")).toBe("glass");
+    expect(pickSkin("scrap", "glass")).toBe("scrap");
+    expect(pickSkin("flash", null)).toBe("scrap");
+    expect(pickSkin(null, "flash")).toBe("scrap");
+    expect(pickSkin("wood", "cardboard")).toBe("scrap");
   });
 
-  it("goes back to the switch on ?skin=auto, whatever was saved", () => {
-    expect(pickSkin("auto", "glass", false)).toBe("scrap");
+  it("goes back to steel on ?skin=auto, whatever was saved", () => {
+    expect(pickSkin("auto", "glass")).toBe("scrap");
   });
 });
 
@@ -46,13 +47,22 @@ describe("applySkin", () => {
     visit("");
   });
 
-  it("dresses the page in the style the switch asks for", () => {
+  it("dresses the page in steel with Classic on or off", () => {
     const root = document.createElement("html");
     setClassicLook(true);
-    expect(applySkin(root, memoryStore())).toBe("flash");
-    expect(root.dataset.skin).toBe("flash");
+    expect(applySkin(root, memoryStore())).toBe("scrap");
+    expect(root.dataset.skin).toBe("scrap");
     setClassicLook(false);
     expect(applySkin(root, memoryStore())).toBe("scrap");
+    expect(root.dataset.skin).toBe("scrap");
+  });
+
+  it("forgets a tester's old saved ?skin=flash", () => {
+    const root = document.createElement("html");
+    const store = memoryStore();
+    store.setItem(SKIN_KEY, "flash");
+    expect(applySkin(root, store)).toBe("scrap");
+    expect(store.getItem(SKIN_KEY)).toBeNull();
     expect(root.dataset.skin).toBe("scrap");
   });
 
@@ -70,7 +80,7 @@ describe("applySkin", () => {
     expect(root.dataset.skin).toBe("scrap");
   });
 
-  it("still follows the switch when site data is blocked", () => {
+  it("is steel when site data is blocked", () => {
     const root = document.createElement("html");
     expect(applySkin(root, null)).toBe("scrap");
   });

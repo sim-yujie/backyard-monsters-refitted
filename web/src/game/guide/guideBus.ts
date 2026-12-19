@@ -27,8 +27,14 @@ export const GuideScreen = {
   MONSTERS_UNLOCK: "monsters-unlock",
   MONSTERS_HATCH: "monsters-hatch",
   MONSTERS_HOUSING: "monsters-housing",
+  /** The Monster Juicer's window (its own since 15 Dec 2026). */
+  MONSTERS_JUICE: "monsters-juice",
+  /** The Monster Bunker's window (its own since 15 Dec 2026). */
+  MONSTERS_BUNKER: "monsters-bunker",
   MONSTERS_TRAIN: "monsters-train",
   MONSTERS_LAB: "monsters-lab",
+  /** The Champion Chamber's Freeze window (15 Dec 2026); the Cage's is `champion`. */
+  MONSTERS_FREEZE: "monsters-freeze",
   SHOP: "shop",
   PLANNER: "planner",
   MR1: "mr1",

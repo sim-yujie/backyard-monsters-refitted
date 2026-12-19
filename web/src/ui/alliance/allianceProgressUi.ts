@@ -1,3 +1,4 @@
+import { infoKey } from "@/ui/infoKey";
 import type { AllianceResult, AllianceType, MyAlliance } from "@/api/alliance";
 import type { ConstellationView, NewsLine, TerritoryRow } from "@/api/allianceProgress";
 import { monsterPortrait, showPortrait } from "@/game/portraits";
@@ -5,6 +6,7 @@ import { formatAmount } from "@/ui/format";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { make } from "@/ui/friends/rows";
 import { CONSTELLATION_MONSTERS, FIGURE_HEIGHT, FIGURE_WIDTH, figureFor } from "@/ui/alliance/starFigures";
+import { artUrl } from "@/artUrl";
 
 /**
  * The alliance dashboard's phase 2 parts (design v5 §7b, §8, §9a, §11): the
@@ -104,8 +106,15 @@ export const todayCard = (alliance: MyAlliance): HTMLElement | null => {
     dots.append(make("span", `alliance-today__dot${i < today.contributed ? " alliance-today__dot--on" : ""}`));
   }
   const numbers = make("div", "alliance-today__numbers");
+  // "[mates] 9 / 12" beside the dots: the count as a number, the sentence for a
+  // screen reader (owner, 18 Dec 2026: "replace text with graphic where possible").
+  const line = make("span", "alliance-today__line");
+  line.append(gameIcon("friends", { size: 24, decorative: true }), make("span", "u-visually-hidden", `${today.contributed} of ${today.members} members helped today`));
+  const count = make("strong", "alliance-today__count", `${today.contributed} / ${today.members}`);
+  count.setAttribute("aria-hidden", "true");
+  line.append(count);
   numbers.append(
-    make("span", "alliance-today__line", `${today.contributed} of ${today.members} members helped today`),
+    line,
     make("span", "alliance-today__chip", `+${formatAmount(today.points_today)} today`),
     make("span", "alliance-today__chip alliance-today__chip--spend", `★ ${formatAmount(pointsToSpend(alliance))} to spend`),
   );
@@ -211,7 +220,7 @@ export const STAR_TINTS = ["white", "blue", "white", "gold", "blue", "white", "g
 /** How far a line stops short of each star, in box units, as on a star map. */
 const LINE_GAP = 6;
 
-const starArt = (file: string): string => `${import.meta.env.BASE_URL}ui/stars/${file}`;
+const starArt = (file: string): string => artUrl(`${import.meta.env.BASE_URL}ui/stars/${file}`);
 
 /** One figure: 10 stars, lit ones shining, the next one haloed and tagged with its price. */
 const figure = (c: ConstellationView, slot: number, saved: MyAlliance["star_figures"]): SVGSVGElement => {
@@ -425,10 +434,15 @@ export const territoryTab = (
   }
   const nodes: HTMLElement[] = [switcher];
   const mine = alliance.territory;
+  // How the board counts waits behind a "?" (owner, 18 Dec 2026: "too
+  // wordy"); the line stays for a screen reader.
+  const rule = "1 point per outpost held by a member, each day.";
+  const line = make("div", "alliance-board__line");
   if (mine && shown === alliance.type) {
-    nodes.push(make("p", "alliance-board__mine", `Your rank: #${mine.rank} of ${mine.of} · ${formatAmount(mine.month)} outpost-days this month`));
+    line.append(make("p", "alliance-board__mine", `Your rank: #${mine.rank} of ${mine.of} · ${formatAmount(mine.month)} outpost-days this month`));
   }
-  nodes.push(make("p", "alliance-board__rule", "1 point per outpost held by a member, each day."));
+  line.append(infoKey(() => rule, "Territory"), make("p", "alliance-board__rule u-visually-hidden", rule));
+  nodes.push(line);
   const table = make("table", "alliance-board");
   const head = make("tr", "alliance-board__head");
   for (const words of ["#", "Alliance", "Month", "All time"]) head.append(make("th", "", words));

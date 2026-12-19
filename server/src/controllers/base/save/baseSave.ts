@@ -55,6 +55,8 @@ import { landDescentAttack } from "../../../services/inferno/descentLanding.js";
 import { landInfernoPlayerAttack } from "../../../services/inferno/infernoPlayerLanding.js";
 import { landInfernoTribeAttack } from "../../../services/inferno/infernoTribeLanding.js";
 import { isInfernoTribeBaseid } from "../../../services/inferno/infernoTribes.js";
+import { isPitBaseid } from "../../../services/inferno/pit.js";
+import { landPitAttack } from "../../../services/inferno/pitLanding.js";
 import { economyConfig } from "../../../config/EconomyConfig.js";
 import {
   auditEconomySave,
@@ -77,6 +79,7 @@ import {
 import { beginAttackLanding, commitAttackLanding, rollbackAttackLanding } from "../../../services/base/attackLanding.js";
 import { ownerSaveConfig } from "../../../config/OwnerSaveConfig.js";
 import { requireOwnerSaveAllowed } from "../../../services/base/ownerSave.js";
+import { cappedLootMessage, reportFlag } from "../../../services/base/flagReports.js";
 import { storedDamage } from "../../../services/base/storedDamage.js";
 import {
   attackLootOf,
@@ -205,6 +208,17 @@ export const baseSave: KoaController = async (ctx) => {
     return;
   }
 
+  // Nor does a floor of Moloch's Pit (beta 12): bound as a tribe's
+  // (`services/inferno/pitLanding.ts`), answered in the same `tribe` block.
+  if (!baseSave && isPitBaseid(saveData.baseid)) {
+    const { save: yardSave, tribe, alreadySaved } = await landPitAttack(ctx, user, saveData);
+    const filteredSave = await mapSaveData(yardSave, user, { attack: true });
+
+    ctx.status = Status.OK;
+    ctx.body = { error: 0, ...filteredSave, ...(tribe && { tribe, pit: tribe.pit }), ...(alreadySaved && { alreadysaved: 1 }) };
+    return;
+  }
+
   // Nor does a Moloch tribe of the Inferno map: its attack is bound to the
   // attacker too (`services/inferno/infernoTribeLanding.ts`).
   if (!baseSave && isInfernoTribeBaseid(saveData.baseid)) {
@@ -258,7 +272,7 @@ export const baseSave: KoaController = async (ctx) => {
   // are retired: yards change through the server's action routes now, and this
   // path would let a request overwrite one wholesale. Refused before anything
   // else runs; attack saves pass. `OWNER_SAVE_MODE=allow` turns it back on.
-  requireOwnerSaveAllowed(ctx, user, baseSave, ownerSaveConfig.mode);
+  await requireOwnerSaveAllowed(ctx, user, baseSave, ownerSaveConfig.mode);
 
   // An attack's result lands once (issue #138). The save that ends it, a copy
   // of that save the web client sends again as the page closes, and the server
@@ -430,6 +444,9 @@ const saveBase = async (
     : null;
   // Where the save disagrees with it: logged, or refused under
   // `COMBAT_SAVE_VALIDATION=reject` before anything is written (C7).
+  // Whether the replay check already gave this save its Flagged entry: the
+  // loot check below then writes none, so one save is one entry (count once).
+  let replayFlagged = false;
   if (battle) {
     await recordBattleMismatches(
       ctx,
@@ -448,7 +465,13 @@ const saveBase = async (
       battle,
       baseSave.buildingdata,
       combatConfig.mode,
-      { oldPage: startedOnOldPage(session?.rules), pageRules: stampOf(body) }
+      {
+        oldPage: startedOnOldPage(session?.rules),
+        pageRules: stampOf(body),
+        onFlagged: () => {
+          replayFlagged = true;
+        },
+      }
     );
   }
 
@@ -462,7 +485,7 @@ const saveBase = async (
       })
     : null;
 
-  if (loot) logCappedLoot(ctx, user, baseSave, saveData.attackloot, loot);
+  if (loot) await logCappedLoot(ctx, user, baseSave, saveData.attackloot, loot, replayFlagged);
 
   // The economy audit (docs/design/economy-save-validation.md §3.3). It runs
   // before any key is applied, so a refusal in `reject` mode leaves the stored
@@ -800,7 +823,7 @@ const saveBase = async (
     const isProtectable = baseSave.type === BaseType.MAIN || baseSave.type === BaseType.OUTPOST;
 
     if (saveData.over && isProtectable && !isMR3Structure(baseSave.wmid)) {
-      const grant = await protectAfterAttack(baseSave, user.userid);
+      const grant = await protectAfterAttack(baseSave, user.userid, damageBefore);
       if (grant) takeoverGrant = await takeoverOffer(grant, userSave, baseSave);
     }
 
@@ -1085,15 +1108,19 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * Logs an attack save whose loot the server did not credit in full (issue
  * #163). An honest client reports what the server's replay derives, so a line
  * here is either a modified client or the two runtimes disagreeing, and either
- * is worth seeing.
+ * is worth seeing. A save that asked for more than it was credited is also an
+ * entry on the dashboard's Flagged list (owner, 17 Dec 2026, `flagReports.ts`);
+ * a line logged for its basis alone is not, nor a save the replay check
+ * already flagged (`flagged`), so one save is one entry.
  */
-const logCappedLoot = (
+const logCappedLoot = async (
   ctx: Context,
   user: User,
   baseSave: Save,
   sent: unknown,
-  loot: AttackLoot
-): void => {
+  loot: AttackLoot,
+  flagged: boolean
+): Promise<void> => {
   const asked = wholeAmounts(sent);
   const capped = RESOURCE_KEYS.some((key) => loot.credit[key] < asked[key]);
   if (!capped && loot.basis !== "no-log" && loot.basis !== "no-roster") return;
@@ -1110,6 +1137,8 @@ const logCappedLoot = (
     credited: loot.credit,
     ip: ctx.ip,
   });
+  const message = cappedLootMessage(baseSave.baseid, asked, loot.credit, loot.basis, baseSave.basesaveid);
+  if (message && !flagged) await reportFlag(user, message);
 };
 
 /**

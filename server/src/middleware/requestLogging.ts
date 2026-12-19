@@ -2,6 +2,7 @@ import { koaLogger, type KoaContext, type KoaLogTapeOptions } from "@logtape/koa
 import type { Context, Next } from "koa";
 import { devConfig } from "../config/GameConfig.js";
 import { logger } from "../utils/logger.js";
+import { isPagePicturePath } from "../utils/pagePictures.js";
 
 /**
  * Middleware to log missing assets.
@@ -47,7 +48,8 @@ export const requestLogLine = (ctx: KoaContext, responseTime: number): Record<st
 /** Options for the LogTape Koa request logger. */
 const requestLoggingOptions: KoaLogTapeOptions = {
   category: ["bymr", "http"],
-  skip: (ctx) => ctx.url.startsWith("/assets") || ctx.path === "/connection",
+  // The art and the page's pictures (`utils/pagePictures.ts`) are not logged: there are far too many.
+  skip: (ctx) => ctx.url.startsWith("/assets") || isPagePicturePath(ctx.path) || ctx.path === "/connection",
   context: { include: ["requestId", "remoteAddr", "userAgent"] },
   format: requestLogLine,
 };

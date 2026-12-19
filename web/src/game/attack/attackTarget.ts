@@ -60,6 +60,13 @@ export const targetTitle = (name: string, kind: AttackTargetKind): string =>
 export interface RosterSource {
   readonly baseid: string;
   readonly m: NonNullable<PlayerCell["m"]>;
+  /**
+   * On an outpost whose damage protection ran when the map was read: when
+   * it ends (server seconds, the cell's `pe`; 0 when the map did not say)
+   * and where it sits. Flinging from it ends that shield (desk card
+   * pvp-war1, `shieldedSources.ts`).
+   */
+  readonly shield?: { readonly ends: number; readonly col: number; readonly row: number };
 }
 
 /**
@@ -119,6 +126,12 @@ export interface AttackRoster {
    * ordered by base id. What `monsterupdate` is built from.
    */
   readonly sources: readonly RosterSource[];
+  /**
+   * The shielded outposts in reach are left out of `sources` (and of
+   * `monsters`) so they keep their shield: the attack load says so to the
+   * server (`shields: "keep"`), which leaves them out too (desk card pvp-war1).
+   */
+  readonly keepShields?: boolean;
   /** The attacker's siege inventory, or null when the save carries none. */
   readonly siege: SiegeInventory | null;
   /**
@@ -186,6 +199,11 @@ export interface AttackTarget {
    * serves it and its landing replays it. Absent for anything else.
    */
   readonly infernoTribe?: boolean;
+  /**
+   * A floor of Moloch's Pit (beta 12), 1-based: fought as a Moloch tribe
+   * (`infernoTribe`), cleared at 90% damage. Absent for anything else.
+   */
+  readonly pitFloor?: number;
   /**
    * Another player's Inferno yard from the Inferno map (Inferno WP 3.5),
    * fought as an Inferno yard with the Inferno yard's Housing Bunker army, as

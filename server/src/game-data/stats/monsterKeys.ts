@@ -37,4 +37,5 @@ export const inferoMonsters = [
   "IC6",    // Grokus
   "IC7",    // Sabnox
   "IC8",    // King Wormzer
+  "IC9",    // Gobbard (beta 12, Moloch's Pit floor 10)
 ];

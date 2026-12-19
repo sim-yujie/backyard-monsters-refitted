@@ -118,6 +118,23 @@ describe("HCC and a hatchery under upgrade", () => {
     expect(hOf(save.monsters, 2)).toEqual(["", 0, []]);
   });
 
+  test("a finished monster in an upgrading hatchery waits for the upgrade, not for room, then moves in", () => {
+    // The owner's '1 waiting' at 640 of 2,160 (16 Dec 2026): hatchery 2 finished its
+    // Pokey while housing was full (stage 2), then began an upgrade; room came later.
+    // Flash houses a finished monster only while the hatchery is not upgrading
+    // (BUILDING13.as:313-332), so it stays until the upgrade is over: not stuck.
+    const monsters = monstersOf([idle(), ["C1", 0, [], 1], idle()]);
+    monsters.hstage = [0, 2, 0];
+    const save = yardOf(monsters, { cU: 100 });
+    catchUpYard(save, NOW + 99);
+    expect(hOf(save.monsters, 2)).toEqual(["C1", 0, [], 1]);
+    expect((save.monsters!.housed as Record<string, number> | undefined)?.C1 ?? 0).toBe(0);
+
+    catchUpYard(save, NOW + 100);
+    expect((save.monsters!.housed as Record<string, number>).C1).toBe(1);
+    expect(hOf(save.monsters, 2)).toEqual(["", 0, []]);
+  });
+
   test("when the upgrade ends, the catch-up hands the upgraded hatchery work again", () => {
     // Every hatchery but 2 broken down to 0 health, so only 2 can take the queue; 100 s of upgrade left.
     const save = yardOf(monstersOf([idle(), idle(), idle()], [["C1", 3, 1]]), { cU: 100 });

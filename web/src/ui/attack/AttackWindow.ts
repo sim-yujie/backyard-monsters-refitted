@@ -215,6 +215,11 @@ export const ATTACK_WINDOW_TEXT = {
       : slot.state === "poor"
         ? `${bombName(slot.id)}: not enough ${resourceName(resourceKeyOf(slot.resource), "surface")}`
         : bombName(slot.id),
+  /** The shielded outposts left out of the attack (desk card pvp-war1). */
+  shieldsKept: (count: number): string =>
+    count === 1 ? "1 outpost keeps its shield" : `${formatAmount(count)} outposts keep their shield`,
+  shieldsKeptTip: "Shielded outposts sit this attack out: flinging from one ends its shield.",
+  useShielded: "Use them",
   siegeTip: (slot: SiegeSlot): string => `${slot.name}, level ${slot.level}`,
   championTip: (slot: ChampionSlot): string => `${slot.name}, level ${slot.level}`,
   monsterTip: (slot: MonsterSlot): string =>
@@ -226,36 +231,89 @@ export const ATTACK_WINDOW_TEXT = {
 /** What of the attack the window reads. */
 export type AttackWindowTarget = Pick<AttackTarget, "name" | "kind" | "roster">;
 
+/** What the player did with the window. */
+export type AttackWindowChoice = "attack" | "cancel" | "useShielded";
+
+export interface AttackWindowOptions {
+  /** Smart moving's "can't gather" note (beta 9). */
+  readonly note?: HTMLElement | null;
+  /**
+   * How many shielded outposts the roster leaves out (desk card pvp-war1,
+   * `shieldedSources.ts`): a line says so, with "Use them". 0 or absent: none.
+   */
+  readonly shieldsKept?: number;
+}
+
 /**
  * Opens the window over `container` (the overlay's modal layer) and resolves
  * true on Attack, false on Cancel, the close disc, Escape or the scrim.
  */
-export const confirmAttackWindow = (
+export const confirmAttackWindow = async (
   container: HTMLElement,
   target: AttackWindowTarget,
-  options: { readonly note?: HTMLElement | null } = {},
-): Promise<boolean> =>
+  options: AttackWindowOptions = {},
+): Promise<boolean> => (await openAttackWindow(container, target, options)) === "attack";
+
+/** The shielded outposts' line: the shield, how many keep theirs, and "Use them". */
+const shieldsKeptLine = (count: number, pick: () => void): HTMLElement => {
+  const line = document.createElement("p");
+  line.className = "attack-window__shields";
+  line.title = ATTACK_WINDOW_TEXT.shieldsKeptTip;
+  const words = document.createElement("span");
+  words.className = "attack-window__shields-words";
+  words.textContent = ATTACK_WINDOW_TEXT.shieldsKept(count);
+  const use = document.createElement("button");
+  use.type = "button";
+  use.className = "btn btn--outline attack-window__use-shielded";
+  use.dataset["useShielded"] = "";
+  use.textContent = ATTACK_WINDOW_TEXT.useShielded;
+  use.addEventListener("click", pick);
+  line.append(gameIcon("shield", { size: 24, decorative: true }), words, use);
+  return line;
+};
+
+/**
+ * {@link confirmAttackWindow}, saying which way the player left it: Attack,
+ * Cancel (the close disc, Escape or the scrim too), or "Use them" on the
+ * shielded outposts' line.
+ */
+export const openAttackWindow = (
+  container: HTMLElement,
+  target: AttackWindowTarget,
+  options: AttackWindowOptions = {},
+): Promise<AttackWindowChoice> =>
   new Promise((resolve) => {
     let answered = false;
     let stopScrollHint = (): void => {};
-    const answer = (value: boolean): void => {
+    const answer = (value: AttackWindowChoice): void => {
       if (answered) return;
       answered = true;
       resolve(value);
     };
     const popup = new Popup({
       title: ATTACK_WINDOW_TEXT.title,
-      className: "attack-window",
+      // `kit win-attack`: the junkyard kit (kit.css; window roll-out batch 7, owner 18 Dec 2026).
+      className: "attack-window kit win-attack",
       onClose: () => {
         stopScrollHint();
-        answer(false);
+        answer("cancel");
       },
     });
     const model = attackWindowModel(target.roster);
 
-    // Smart moving's "can't gather" note (beta 9, `smartMoveSheet.ts`) under the
-    // name line: in sight however the monsters scroll.
-    popup.setHead(targetLine(target), ...(options.note ? [options.note] : []));
+    // Smart moving's "can't gather" note (beta 9, `smartMoveSheet.ts`) and the
+    // shielded outposts' line under the name line: in sight however the
+    // monsters scroll.
+    const shields =
+      (options.shieldsKept ?? 0) > 0
+        ? [
+            shieldsKeptLine(options.shieldsKept ?? 0, () => {
+              answer("useShielded");
+              popup.close();
+            }),
+          ]
+        : [];
+    popup.setHead(targetLine(target), ...(options.note ? [options.note] : []), ...shields);
     popup.setContent(weaponsSection(model), monstersSection(model));
 
     const cancel = document.createElement("button");
@@ -269,7 +327,7 @@ export const confirmAttackWindow = (
     go.dataset["attack"] = "";
     go.textContent = ATTACK_WINDOW_TEXT.attack;
     go.addEventListener("click", () => {
-      answer(true);
+      answer("attack");
       popup.close();
     });
     const actions = document.createElement("div");

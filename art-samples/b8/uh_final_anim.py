@@ -42,6 +42,26 @@ ZONES = {
 }
 FLAME = {4: (0, 46, 46), 5: (1, 54, 82), 6: (2, 66, 120)}      # sheet column, width, height in frame px
 EMBERS = {4: 0, 5: 3, 6: 7}
+# Beta 12 (levels 7-10): where each level's funnel mouth stands and its glow zones, from uh12_levels.py; levels with a
+# furnace gate (Gate in uh_fire2_anim.py).
+MOUTHS = {}
+GATED = {6}
+try:
+    import uh12_levels as _L12
+    MOUTHS.update(_L12.MOUTHS)
+    ZONES.update(_L12.ZONES)
+    GATED |= set(_L12.GATED)
+except ImportError:
+    pass
+
+
+def mouth_of(level):
+    return MOUTHS.get(level, MOUTH)
+
+
+def mouth_box(level):
+    cx, cy, rx, ry = mouth_of(level)
+    return (cx - 33, cy - 18, cx + 33, cy + 18)
 
 
 def heat(a):

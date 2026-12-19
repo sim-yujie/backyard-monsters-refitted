@@ -11,6 +11,7 @@ import {
 } from "@/api/types";
 import { hexShape, type OffsetCell } from "@/game/HexGrid";
 import { academyRanks } from "@/game/combat/rules/defence";
+import { surfaceAcademy } from "@/game/monsters/infernoOnSurface";
 import {
   hexDistance,
   mainYardRange,
@@ -183,7 +184,13 @@ export const rosterInRange = (
 
     const m = own.cell.m;
     if (typeof m !== "object" || m === null) continue;
-    sources.push({ baseid: own.cell.bid, m });
+    // An outpost under damage protection: flinging from it ends that (desk card pvp-war1).
+    const shielded = own.cell.b === CellType.OUTPOST && own.cell.p === 1;
+    sources.push({
+      baseid: own.cell.bid,
+      m,
+      ...(shielded ? { shield: { ends: own.cell.pe ?? 0, col: own.col, row: own.row } } : {}),
+    });
   }
   sources.sort((a, b) => (a.baseid < b.baseid ? -1 : a.baseid > b.baseid ? 1 : 0));
 
@@ -200,7 +207,8 @@ export type RosterSave = Pick<
   | "storedata"
   | "resources"
   | "credits"
-> & { siege?: unknown; outposts?: unknown };
+> &
+  Partial<Pick<BaseLoadResponse, "infernoacademy" | "type">> & { siege?: unknown; outposts?: unknown };
 
 /**
  * What a Map Room 1 player can fling (issue #132): the main yard's housing
@@ -230,13 +238,17 @@ const rosterOf = (
 ): AttackRoster => {
   const monsters = monstersOf(sources);
 
+  // Inferno monsters at their Inferno Academy level and Infernal Lab rank, as
+  // the server freezes them at the load (`surfaceArmy`, desk inferno-ranks1),
+  // so the roster does not show them at level 1 before that answer arrives.
+  const academy = surfaceAcademy(ownSave);
   const levels: Record<string, number> = {};
-  for (const [id, entry] of Object.entries(ownSave?.academy ?? {})) {
+  for (const [id, entry] of Object.entries(academy ?? {})) {
     if (typeof entry?.level === "number") levels[id] = entry.level;
   }
 
   const siege = ownSave?.siege;
-  const ranks = academyRanks(ownSave?.academy);
+  const ranks = academyRanks(academy);
 
   return {
     monsters,
@@ -254,7 +266,7 @@ const rosterOf = (
 };
 
 /** Monsters per id summed over sources' `housed`, positive counts only. */
-const monstersOf = (sources: readonly RosterSource[]): Record<string, number> => {
+export const monstersOf = (sources: readonly RosterSource[]): Record<string, number> => {
   const monsters: Record<string, number> = {};
   for (const { m } of sources) {
     const housed = m["housed"];
@@ -280,7 +292,8 @@ export const rosterWithHousing = (
 ): AttackRoster => {
   const byId = new Map(roster.sources.map((source) => [source.baseid, source]));
   for (const [baseid, counts] of Object.entries(housed)) {
-    byId.set(baseid, { baseid, m: { ...(byId.get(baseid)?.m ?? {}), housed: { ...counts } } });
+    const known = byId.get(baseid);
+    byId.set(baseid, { ...known, baseid, m: { ...(known?.m ?? {}), housed: { ...counts } } });
   }
   const sources = [...byId.values()].sort((a, b) => (a.baseid < b.baseid ? -1 : a.baseid > b.baseid ? 1 : 0));
   return { ...roster, sources, monsters: monstersOf(sources) };

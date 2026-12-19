@@ -1,0 +1,79 @@
+import { describe, expect, test } from "bun:test";
+
+import { AVAILABLE_ACHIEVEMENTS } from "./achievements.js";
+import { TITLE_ID_MAX, TITLES, titleById, titlesInPlay } from "./titles.js";
+import { ladderTops, ruleSql } from "../services/titles/titles.js";
+
+/** The title catalogue (beta 12) and the SQL each rule asks. */
+describe("titles", () => {
+  test("twenty titles, ids unique, short and lower-case", () => {
+    expect(TITLES).toHaveLength(20);
+    const ids = TITLES.map((title) => title.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ids) {
+      expect(id.length).toBeLessThanOrEqual(TITLE_ID_MAX);
+      expect(id).toMatch(/^[a-z0-9-]+$/);
+    }
+    expect(titleById("deep-diver")?.name).toBe("Fireproof");
+    expect(titleById("gm")).toBeUndefined();
+  });
+
+  test("with INFERNO_NEXT off, the Pit's titles are out of play; on, every title is in", () => {
+    const off = titlesInPlay(false).map((title) => title.id);
+    expect(off).not.toContain("pit-boss");
+    // Every title proved by Moloch's Pit is tied to the switch, and only those.
+    for (const title of TITLES) expect(off.includes(title.id)).toBe(title.rule.kind !== "pitFloor");
+    expect(TITLES.filter((title) => title.infernoNext).map((title) => title.id)).toEqual(["pit-boss"]);
+    expect(off).toHaveLength(TITLES.length - 1);
+    expect(titlesInPlay(true)).toEqual(TITLES);
+  });
+
+  test("names and how-to-earn words are short enough for a phone row", () => {
+    for (const title of TITLES) {
+      expect(title.name.length).toBeLessThanOrEqual(18);
+      expect(title.how.length).toBeLessThanOrEqual(50);
+    }
+  });
+
+  test("every achievement title names an achievement the Achievements window counts", () => {
+    const known = new Set(AVAILABLE_ACHIEVEMENTS.map((entry) => entry.id));
+    for (const title of TITLES) {
+      if (title.rule.kind === "achievement") expect(known.has(title.rule.id)).toBe(true);
+    }
+  });
+
+  test("seasonal ladders' top steps come from the event config", () => {
+    expect(ladderTops("halloween-")).toEqual([{ id: "halloween-2026", need: 100 }]);
+    expect(ladderTops("thanksgiving-")).toEqual([{ id: "thanksgiving-2026", need: 200 }]);
+    expect(ladderTops("christmas-")).toEqual([{ id: "christmas-2026", need: 200 }]);
+    expect(ladderTops("nothing-")).toEqual([]);
+  });
+
+  test("each rule's SQL has one placeholder for the player and one per parameter", () => {
+    for (const title of TITLES) {
+      const test = ruleSql(title.rule);
+      if (title.rule.kind === "achievement") {
+        expect(test).toBeNull();
+        continue;
+      }
+      expect(test).not.toBeNull();
+      const placeholders = (test!.sql.match(/\?/g) ?? []).length;
+      expect(placeholders).toBe(1 + test!.params.length);
+    }
+  });
+
+  test("wave titles look at wave event runs, bonus waves as 31 and 32", () => {
+    const bonus2 = ruleSql(titleById("last-one-standing")!.rule)!;
+    expect(bonus2.params).toEqual(["{wmi1-%,wmi2-%}", 32]);
+    const clear = ruleSql(titleById("wave-breaker")!.rule)!;
+    expect(clear.params).toEqual(["{wmi1,wmi2}"]);
+    const pit = ruleSql(titleById("pit-boss")!.rule)!;
+    expect(pit.params).toEqual([9]);
+  });
+
+  test("a ladder with no event in the config is never earned", () => {
+    const test = ruleSql({ kind: "ladderTop", prefix: "easter-" })!;
+    expect(test.sql).toBe("EXISTS (SELECT 1 FROM bym.event_progress WHERE userid = ? AND false)");
+    expect(test.params).toEqual([]);
+  });
+});

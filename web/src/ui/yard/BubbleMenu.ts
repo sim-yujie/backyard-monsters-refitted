@@ -1,5 +1,5 @@
 import { tutTarget, TUT_FOLD_ATTRIBUTE, TutTarget } from "@/game/guide/targets";
-import { icon } from "@/ui/icons";
+import { paintDockButton } from "./dockArt";
 import "@/ui/styles/bubble-menu.css";
 import { menuBadgeLabel, menuBadgeText } from "./YardMenu";
 
@@ -42,14 +42,13 @@ export const BUBBLE_MENU_KEY = "bymr.bubbleMenu";
 
 /**
  * The buttons in the fan by their `data-dock` name, the one nearest More
- * first (Quests, the owner's beta 6 priority). A new one only needs its name
- * here, and its button put in the dock.
+ * first. A new one only needs its name here, and its button put in the dock.
+ * Quests and the Alerts bell left the fan on 15 Dec 2026 (owner): both live
+ * on the Notice Board's Today tab now.
  */
 export const BUBBLE_ITEMS: readonly string[] = [
-  "quests",
   "layout",
   "goals",
-  "bell",
   "defences",
   "mail",
   "alliance",
@@ -61,7 +60,7 @@ export const BUBBLE_ITEMS: readonly string[] = [
 /** Where the fan lays its bubbles out in rows: a phone on its side, too short for one column. */
 export const GRID_QUERY = "(min-width: 620.02px) and (max-height: 500px)";
 
-/** Bubbles in one row of the sideways grid: as many as fit between More and the zoom rail. */
+/** Bubbles in one row of the sideways grid: as many as fit between More and the screen's edge. */
 export const GRID_COLUMNS = 3;
 
 /** Kept free between the fan and the top bar or the screen's side. */
@@ -203,6 +202,8 @@ export interface BubbleMenuOptions {
   readonly scope: HTMLElement;
   /** The phone-on-its-side test; `matchMedia(GRID_QUERY)` by default, none where there is no window. */
   readonly media?: MediaQueryList | null;
+  /** The buttons it gathers, by `data-dock` name; {@link BUBBLE_ITEMS} by default (the new HUD leaves Mail and Layout out). */
+  readonly items?: readonly string[];
 }
 
 export class BubbleMenu {
@@ -240,14 +241,16 @@ export class BubbleMenu {
     this.button.className = "yard-dock__button yard-dock__button--more";
     this.button.dataset["dock"] = "more";
     tutTarget(this.button, TutTarget.DOCK_MORE);
-    this.button.title = "Layout, Goals, Alerts, Defences and Mail";
+    // The new HUD (its own list, `options.items`) keeps Layout and Mail out of the fan.
+    this.button.title = options.items ? "Goals, Defences and more" : "Layout, Goals, Alerts, Defences and Mail";
     this.button.setAttribute("aria-expanded", "false");
     const disc = document.createElement("span");
     disc.className = "yard-dock__disc";
     this.badge = document.createElement("span");
     this.badge.className = "yard-dock__badge bubble-menu__badge";
     this.badge.hidden = true;
-    disc.append(icon("more", 29), this.badge);
+    paintDockButton(this.button, disc, "more");
+    disc.append(this.badge);
     const label = document.createElement("span");
     label.className = "yard-dock__label";
     label.textContent = "More";
@@ -381,7 +384,7 @@ export class BubbleMenu {
   /** Moves the fan's buttons in from wherever they are in the dock, in the list's order. */
   private gather(): void {
     const wanted: HTMLElement[] = [];
-    for (const name of BUBBLE_ITEMS) {
+    for (const name of this.options.items ?? BUBBLE_ITEMS) {
       const found = this.options.scope.querySelector<HTMLElement>(
         `.yard-dock__button[data-dock="${CSS.escape(name)}"]`,
       );
@@ -421,13 +424,17 @@ export class BubbleMenu {
       .map((element) => element.getBoundingClientRect())
       .filter((rect) => rect.width > 0 && rect.height > 0 && rect.top < y)
       .map((rect) => ({ left: rect.left - x, right: rect.right - x, up: y - rect.top }));
-    const word = this.button.querySelector(".yard-dock__label")?.getBoundingClientRect().height ?? 0;
+    // A painted button's word is in its picture: its hidden text takes no room.
+    const label = this.button.querySelector(".yard-dock__label");
+    const word = label && getComputedStyle(label).clipPath === "none" ? label.getBoundingClientRect().height : 0;
+    const edge = window.innerWidth;
     return {
       up: y - top - FAN_GAP,
       left: x - FAN_GAP,
-      right: window.innerWidth - x - FAN_GAP,
+      right: edge - x - FAN_GAP,
       obstacles,
-      ...(word > 0 ? { label: word } : {}),
+      // No word under a bubble: none to keep clear of the dock below it.
+      label: word,
     };
   }
 

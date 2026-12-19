@@ -22,8 +22,8 @@ Astro.response.headers.set(
 
 const changelog = entries.sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
 const latest = changelog.slice(0, 2);
-// The beta 11 changelog entry, for the "full list" link in its section.
-const beta11Log = changelog.find((entry) => entry.id.includes("beta-11"));
+// The beta 12 changelog entry, for the "full list" link in its section.
+const beta12Log = changelog.find((entry) => entry.id.includes("beta-12"));
 
 const fmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
@@ -96,41 +96,63 @@ const whatsNew = [
   },
 ];
 
-// "New in beta 11": the three features with their own guide or guide
+// "New in beta 12": the six features with their own guide or guide
 // section. Pictures are real in-game screenshots (yardtester), the same crops
 // as the guide cards in public/images/guides/ (720 x 360). A card without
 // `img` shows text only.
-const beta11: { title: string; text: string; img?: string; alt: string; guide: string }[] = [
+const beta12: { title: string; text: string; img?: string; alt: string; guide: string }[] = [
   {
-    title: "Moloch raids the Inferno",
-    text: "Moloch sends raids to your Inferno yard, sized by your Inferno level, with a wild Korath from Inferno level 30.",
-    img: "/images/guides/moloch-card.webp",
-    alt: "Moloch's Inferno Monster Alert: 113 Inferno monsters from 4 sides, led by a level 3 Korath",
-    guide: "/guides/moloch-raids/",
+    title: "The Notice Board",
+    text: "Your daily Shiny, quests, alerts, events and news on one board. It opens once a day; tap a quest to swap it.",
+    img: "/images/guides/noticeboard-card.webp",
+    alt: "The Notice Board's Today tab: the Daily Shiny, five daily quests and three weekly quests",
+    guide: "/guides/notice-board/",
   },
   {
-    title: "A living yard and Daydream",
-    text: "In Modern, your main yard has weather, 4 looks and weather sounds. Daydream keeps it on screen, day and night.",
-    img: "/images/guides/living-card.webp",
-    alt: "A corner of a main yard in the Modern look, with snow falling",
-    guide: "/guides/living-yard-and-daydream/",
+    title: "Player cards",
+    text: "A painted banner with your name, level, alliance and a title you earned. Pick your title in Your card.",
+    img: "/images/guides/cards-card.webp",
+    alt: "A player card: the raccoon picture, the name yardtester, the title KABOOM, level 38 and the alliance, on the backyard banner",
+    guide: "/guides/player-cards/",
   },
   {
-    title: "Map Room 2 filter",
-    text: "Filter the map by idle workers, destroyed camps and tribe. Next idle jumps to the nearest outpost with a free worker.",
-    img: "/images/guides/map-filter-card.webp",
-    alt: "Map Room 2 with the filter open: only the outposts with an idle worker stay bright",
-    guide: "/guides/attacking-and-the-map-room/#filter-the-map-and-find-idle-workers",
+    title: "Share a layout",
+    text: "The Yard Planner turns your layout into a code. Paste a friend's code to see their layout over your yard.",
+    img: "/images/guides/blueprints-card.webp",
+    alt: "Blueprint view with a friend's layout as a see-through layer, and the Blueprints window",
+    guide: "/guides/share-a-layout/",
+  },
+  {
+    title: "Monster buildings, as in Flash",
+    text: "Tap a monster building and its job opens first, Upgrade second. The Hatchery has a new painted look.",
+    img: "/images/guides/monster-windows-card.webp",
+    alt: "The Hatchery window: the queue in a wooden rack, and every monster on a metal plate",
+    guide: "/guides/monsters-and-the-hatchery/",
+  },
+  {
+    title: "Inferno monsters on the surface",
+    text: "After the Descent, hatch your Inferno monsters on your main yard for Magma, at their Inferno Academy level.",
+    img: "/images/guides/hcc-inferno-card.webp",
+    alt: "The Hatch tab on a main yard: Spurtz and Zagnoid under Inferno, paid in Magma",
+    guide: "/guides/hatchery-control-centre/#4-hatch-inferno-monsters-on-your-main-yard",
+  },
+  {
+    title: "Daydream by itself",
+    text: "Sit still on your main yard and the game drifts into Daydream instead of the away screen. Any tap brings you back.",
+    img: "/images/guides/daydream-card.webp",
+    alt: "Daydream: the main yard on screen with no buttons",
+    guide: "/guides/living-yard-and-daydream/#daydream",
   },
 ];
 
-const beta11More = [
-  "On your outposts, a panel shows what the land, height and neighbours give.",
-  "Alliance Leaders and Officers see who helped today and each member's outposts.",
-  "Flash's \"Call the repairman!\" window is back.",
-  "Korath's Breath of Fire in 3D, and Krallen in 3D at all 5 levels.",
-  "Free -1 h and -2 h speed-ups work in the Inferno and on outposts.",
-  "Catapult bombs start on the 100K size.",
+const beta12More = [
+  "A new main screen: your card top left, painted buttons, new resource pictures.",
+  "Every window, pop-up, toast and bar has the Hatchery's painted junkyard look, in Modern and Classic.",
+  "The chat opens upwards from the bottom left, with a My yards tab. Mute asks once more.",
+  "8 Glimmer landmarks, from Stonehenge to the Colosseum.",
+  "Champion stories in the Champion Cage.",
+  "Repeat attack: up to 100 in any 24 hours. Attacks warn before they end your shield.",
+  "Rookie Pass for new players: a free -1 h speed-up a day.",
 ];
 
 const roster = [
@@ -339,16 +361,16 @@ const motes = Array.from({ length: 18 }, (_, i) => ({
     </div>
   </section>
 
-  <section id="beta-11" class="section update" aria-labelledby="update-title">
+  <section id="beta-12" class="section update" aria-labelledby="update-title">
     <div class="wrap">
       <div class="section__head reveal">
-        <span class="eyebrow">Beta 11 update</span>
-        <h2 id="update-title">New in beta 11</h2>
-        <p>Moloch raids your Inferno yard, your main yard gets weather and Daydream, and Map Room 2 gets a filter.</p>
+        <span class="eyebrow">Beta 12 update</span>
+        <h2 id="update-title">New in beta 12</h2>
+        <p>A Notice Board for your quests, alerts and events, player cards, layout sharing, a new main screen and a new look for every window.</p>
       </div>
       <div class="update__grid">
         {
-          beta11.map((b, i) => (
+          beta12.map((b, i) => (
             <a class="change update__card reveal reveal--pop" href={b.guide} style={`--i:${i}`}>
               {b.img && (
                 <div class="change__art update__art">
@@ -366,9 +388,9 @@ const motes = Array.from({ length: 18 }, (_, i) => ({
         <div class="update__more reveal" style="--i:1">
           <h3>Also in this update</h3>
           <ul>
-            {beta11More.map((item) => <li>{item}</li>)}
+            {beta12More.map((item) => <li>{item}</li>)}
           </ul>
-          {beta11Log && <a href={`/changelog/#${beta11Log.id}`}>See every change in beta 11</a>}
+          {beta12Log && <a href={`/changelog/#${beta12Log.id}`}>See every change in beta 12</a>}
         </div>
       </div>
     </div>
@@ -1291,7 +1313,7 @@ const motes = Array.from({ length: 18 }, (_, i) => ({
     }
   }
 
-  /* ── New in beta 11 ───────────────────────────────────────────────────── */
+  /* ── New in beta 12 ───────────────────────────────────────────────────── */
 
   .update__grid {
     display: grid;

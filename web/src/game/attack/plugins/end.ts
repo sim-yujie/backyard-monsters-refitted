@@ -14,6 +14,7 @@ import {
   descentLandingOf,
   playerLandingOf,
   tribeLandingOf,
+  pitLandingOf,
   type DescentLanding,
   type InfernoAmounts,
 } from "@/api/inferno";
@@ -26,13 +27,14 @@ import type {
   TakeoverQuoteResponse,
 } from "@/api/types";
 import { ATTACK_PLUGINS, type AttackMounts, type AttackPlugin } from "@/game/attack/attackPlugins";
-import { buildAttackSave, describeOutcome, forKeepalive, summariseAttack } from "@/game/attack/attackSave";
+import { buildAttackSave, describeOutcome, eventYardOutcome, forKeepalive, summariseAttack } from "@/game/attack/attackSave";
 import { combatKind } from "@/game/attack/AttackSession";
 import { fromInfernoYard, type AttackTarget } from "@/game/attack/attackTarget";
 import type { ResourceAmounts } from "@/game/combat/rules";
 import { playDescentResult } from "@/game/inferno/descentResult";
 import { RETURN_HOME } from "@/game/inferno/descentText";
 import { tribeOutcome } from "@/game/inferno/tribeMap";
+import { PIT_RETURN, pitOutcome } from "@/game/inferno/pitText";
 import { setMapFocus } from "@/game/maproom/mapFocus";
 import { takeoverGrantOf, type TakeoverKind } from "@/game/maproom/takeover";
 import { INFERNO_YARD, MAIN_YARD, outpostTarget } from "@/game/yard/ownYards";
@@ -596,10 +598,13 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
     /** The panel's saved state for a response. A grant's outpost is not protected yet. */
     const savedFrom = (response: BaseSaveResponse): SaveShown => {
       playDescent(response);
+      // A Brukkarg event yard's landing has the last word on its Town Hall (beta 12 playtest: the screen
+      // said "still stands" over the server's "4 of 5 yards wrecked" after a fight on carried damage).
+      let yardLanded: ReturnType<typeof eventYardLandedOf> = null;
       if (target.eventYard) {
-        const landed = eventYardLandedOf(response);
-        noteEventYardLanded(landed);
-        if (landed) eventExtra = eventYardResult(landed);
+        yardLanded = eventYardLandedOf(response);
+        noteEventYardLanded(yardLanded);
+        if (yardLanded) eventExtra = eventYardResult(yardLanded);
       }
       let held: SavedInfo["result"] = null;
       if (target.wasteland) {
@@ -607,7 +612,7 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
         noteWastelandLanded(landed);
         playWasteland(landed);
         // A helper's attack held at 89% (owner, 13 Dec 2026): the server's word on what the yard keeps.
-        if (landed?.capped) held = { title: HELD_TITLE, outcome: heldWords(landed.damage, target.wasteland?.ownerName), tone: "neutral" };
+        if (landed?.capped) held = { title: HELD_TITLE, outcome: heldWords(landed.damage, target.wasteland?.ownerName), tone: "neutral", damage: landed.damage };
       }
       const takeover = takeoverChanceOf(target, response, payload);
       const landing = infernoTribe ? tribeLandingOf(response) : null;
@@ -629,7 +634,13 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
         ...(landing
           ? {
               inferno: {
-                result: tribeOutcome(landing.won),
+                // A pit floor (beta 12): cleared at 90%, with its milestone; never back.
+                result: {
+                  ...(target.pitFloor !== undefined
+                    ? pitOutcome(target.pitFloor, landing.damage, pitLandingOf(response))
+                    : tribeOutcome(landing.won)),
+                  damage: landing.damage,
+                },
                 taken: amountsOf(landing.loot) ?? none,
                 backAt: landing.respawnat > 0 ? landing.respawnat : null,
                 purse: amountsOf(landing.total) ?? none,
@@ -638,12 +649,15 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
           : {}),
         // A camp attack that did not become the Repeat attack plan (patch 8.2, 8.3).
         ...(missed ? { warn: missed } : {}),
+        ...(yardLanded
+          ? { result: { ...eventYardOutcome(target.name, yardLanded.won, yardLanded.damage), damage: yardLanded.damage } }
+          : {}),
         ...(held ? { result: held } : {}),
         // A Descent fight the server's battle overruled: its outcome, not the screen's.
         ...(overruled
           ? {
               note: SERVER_RESULT_USED,
-              result: describeOutcome(target.kind, target.name, overruled.damage),
+              result: { ...describeOutcome(target.kind, target.name, overruled.damage), damage: overruled.damage },
             }
           : {}),
         // The server's damage has the last word (Flash ended a player attack with no popup).
@@ -653,6 +667,7 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
                 result: {
                   title: PLAYER_RESULT_TITLE,
                   ...describeOutcome("main", target.name, player.damage, false, true),
+                  damage: player.damage,
                 },
                 taken: playerTaken(amountsOf(player.loot) ?? none, session.state().loot),
                 backAt: null,
@@ -793,6 +808,8 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
         // A helper never clears a friend's Wasteland yard: past 89% it reads as weakened (owner, 13 Dec 2026).
         summary: heldSummary(summariseAttack(session), isWastelandHelp(target), target.wasteland?.ownerName),
         ...(descent || target.eventYard || target.wasteland ? { returnLabel: RETURN_HOME } : {}),
+        // A pit floor's way back is the pit's window (beta 12, `backToPit`).
+        ...(target.pitFloor !== undefined ? { returnLabel: PIT_RETURN } : {}),
         // Flash's Return Home went to the Inferno yard; Return to map opens the Inferno map over it.
         ...(fromInfernoYard(target) ? { home: { label: RETURN_HOME, onHome: () => goToOutpost(INFERNO_YARD) } } : {}),
         onReturn: () => {

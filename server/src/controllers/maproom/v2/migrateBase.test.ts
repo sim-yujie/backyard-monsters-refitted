@@ -34,6 +34,8 @@ let removed: Row[];
 let voided: string[];
 let flushed: number;
 let sessions: Set<number>;
+/** Takeover grants by key (`takeoverGrantStore.ts`). */
+let grants: Map<string, string>;
 
 const outpostCell = (
   baseid: string,
@@ -100,6 +102,7 @@ mock.module("../../../server.js", () => ({
     },
   },
   redis: {
+    get: async (key: string) => grants.get(key) ?? null,
     del: async (key: string) => {
       delCalls.push(key);
       return 0;
@@ -182,6 +185,7 @@ beforeEach(() => {
   voided = [];
   flushed = 0;
   sessions = new Set();
+  grants = new Map();
   lockedRows = [];
   delCalls = [];
 });
@@ -311,6 +315,20 @@ describe("migrateBase, type=outpost", () => {
     Object.assign(mainSave, { attackid: 7, attacks: [{ starttime: Math.floor(Date.now() / 1000) - 30 }] });
     expect((await run({ baseid: MY_OUTPOST, shiny: "1500" })).reason).toBe("underAttack");
     untouched();
+  });
+
+  // Desk card pvp-war1 (owner, 15 Dec 2026): no dodging the destroyer's takeover chance.
+  test("the outpost's 10-minute takeover chance still running: refused, nothing moves", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    grants.set("takeover-grant:900", JSON.stringify({ attackerid: THEM, basesaveid: 900, baseid: MY_OUTPOST, expiresAt: now + 300 }));
+    expect((await run({ baseid: MY_OUTPOST, shiny: "1500" })).reason).toBe("takeoverOpen");
+    untouched();
+  });
+
+  test("a takeover chance that has run out no longer holds the move", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    grants.set("takeover-grant:900", JSON.stringify({ attackerid: THEM, basesaveid: 900, baseid: MY_OUTPOST, expiresAt: now - 5 }));
+    expect((await run({ baseid: MY_OUTPOST, shiny: "1500" })).ok).toBe(true);
   });
 
   test("the main yard's row is locked first, then the outpost's", async () => {

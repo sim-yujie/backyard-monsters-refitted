@@ -51,6 +51,16 @@
   }
 }
 
+/* A building's window on a phone, upright or on its side, is a sheet from
+   the bottom as tall as its card, up to the top bar (monster-window.css): on
+   its side it reaches the flag's row, so the flag steps away there too while
+   it is open (owner, 17 Dec 2026: every building's window centred). */
+@media (max-width: 620px), (max-height: 500px) {
+  .overlay__layer:has(> .building-window:not([hidden])) > .hud--corner > .outpost-bonus {
+    display: none;
+  }
+}
+
 .outpost-bonus[hidden],
 .outpost-bonus [hidden] {
   display: none;

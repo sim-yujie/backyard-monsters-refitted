@@ -10,6 +10,8 @@ coverage/
 # Layout check (e2e/layout) results
 e2e/layout/results/
 e2e/layout/report/
+# Window sheet (e2e/layout/winSheet.shots.ts) pictures and contact sheets
+e2e/layout/win-sheet/
 # Tutorial walk (e2e/tutorial) results and pictures
 e2e/tutorial/results/
 e2e/tutorial/report/

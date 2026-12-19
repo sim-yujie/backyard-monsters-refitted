@@ -90,6 +90,32 @@ const yardCreatedAt = (user: ChatIdentity): number | null => {
   return Number.isFinite(at) ? at : null;
 };
 
+/** What a chat line needs to know about its speaker, read as a sign-in reads it. */
+export type ChatSpeaker = Pick<ChatClient, "userId" | "displayName" | "username" | "picSquare" | "gm" | "mutedUntil" | "yardCreatedAt">;
+
+/**
+ * Reads an account as a chat sign-in would (name and level, photo square,
+ * game team mark, mute, main yard age), for a line the server posts on the
+ * account's behalf without a connection (the Telegram bridge's GM replies,
+ * `chatGameTeamPost.ts`). Null for an unknown or banned account.
+ *
+ * @param {number} userid - The account.
+ * @returns {Promise<ChatSpeaker | null>} The speaker, or null.
+ */
+export const chatSpeakerOf = async (userid: number): Promise<ChatSpeaker | null> => {
+  const user = await postgres.orm.em.fork().findOne(User, { userid }, { fields: CHAT_FIELDS });
+  if (!user || user.banned) return null;
+  return {
+    userId: user.userid,
+    displayName: getDisplayName(user),
+    username: user.username,
+    picSquare: user.pic_square ?? null,
+    gm: isAdminUser(user.userid),
+    mutedUntil: await readMutedUntil(user.userid),
+    yardCreatedAt: yardCreatedAt(user),
+  };
+};
+
 /**
  * Authenticates a connection and registers it as a {@link ChatClient}.
  *

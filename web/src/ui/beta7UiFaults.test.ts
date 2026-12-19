@@ -60,18 +60,17 @@ describe("6 Nov UI check: phone faults", () => {
     );
   });
 
-  it("Hatchery on a phone (owner, 15 Nov): the monsters slide sideways in one row, a card cut at the edge", () => {
+  it("Hatchery on a phone (owner, desk win-layout1, 17 Dec 2026: phone=scroll): the monsters in rows that scroll up and down", () => {
     const source = css("styles/hatch.css");
     // Upright and on its side: the phone layout's own query (phoneLayout.ts), so an iPad keeps the grid.
     const row = block(source, "@media (max-width: 620px), (max-height: 500px) {");
-    expect(row).toMatch(/\.hatch__grid \{[^}]*grid-template-columns: none;[^}]*grid-auto-flow: column;[^}]*grid-auto-columns: var\(--hatch-card-width\);/);
-    expect(row).toMatch(/\.hatch__grid \{[^}]*overflow-x: auto;[^}]*overflow-y: hidden;[^}]*overscroll-behavior-x: contain;/);
-    // The row reaches the sheet's edges, so the next card is cut there.
-    expect(row).toMatch(/\.hatch__grid \{[^}]*margin-inline: calc\(-1 \* var\(--hatch-pad\)\);/);
-    // Never narrower than a whole "Slimeattikus" needs.
-    expect(row).toMatch(/--hatch-card-width: clamp\(76px,/);
-    // Not with the desktop's or iPad's queries.
-    expect(source).not.toMatch(/@media \(min-width: 621px\)[^{]*\{[^@]*grid-auto-flow: column/);
+    // As many cards across as fit, never narrower than a whole "Slimeattikus" needs.
+    expect(row).toMatch(/\.hatch__grid \{[^}]*grid-template-columns: repeat\(auto-fill, minmax\(76px, 1fr\)\);/);
+    // No sideways strip any more.
+    expect(source).not.toMatch(/grid-auto-flow: column/);
+    expect(row).not.toMatch(/\.hatch__grid \{[^}]*overflow-x: auto/);
+    // The chosen monster stays a bar at the bottom of an upright phone.
+    expect(block(source, "@media (max-width: 620px) {\n  .hatch-info")).toMatch(/position: sticky;/);
   });
 
   it("Hatchery with an HCC: idle, the totals still hold the first line, so a waiting stack fills the held one", () => {
@@ -138,10 +137,10 @@ describe("6 Nov UI check: phone faults", () => {
   });
 });
 
-describe("tester, 6 Nov: Classic on a phone", () => {
-  it("Settings: the tab words keep off Classic's painted ends", () => {
+describe("tester, 6 Nov: Settings on a phone", () => {
+  // The Classic window style and its 10px ends are gone (owner, 17 Dec 2026: one interface).
+  it("Settings: the tab words fit across, the strip's margins halved", () => {
     const skin = block(css("styles/skin.css"), "@media (max-width: 620px), (max-height: 500px) {");
-    expect(skin).toMatch(/:root\[data-skin="flash"\] \.panel \.tab-row > \.account-settings__tab \{\s*padding-inline: 10px;/);
     expect(skin).toMatch(/:root\[data-skin\] \.panel \.account-settings__tabs \{\s*margin-inline: var\(--space-2\);/);
     // After the shared 6px rule, so it wins at the same specificity.
     expect(skin.indexOf("account-settings__tab {")).toBeGreaterThan(
@@ -165,7 +164,6 @@ describe("Glimmers picture tester, 9 Nov", () => {
     // Over the middle windows, which sit one step over --z-hud (ui.css `.panel--centre`).
     expect(hud).toMatch(/\n\.yard-notices \{\s*z-index: calc\(var\(--z-hud\) \+ 2\);/);
     // One rule for every window, not one per window.
-    expect(css("quests/quests.css")).not.toMatch(/> \.yard-notices \{/);
   });
 
   it("Build: the painted title bar keeps the body's inset; on a phone the line shares the '?' row", () => {

@@ -1,0 +1,557 @@
+/*
+ * The painted parts kit for window insides (owner, 17 Dec 2026: look C,
+ * "junkyard scrap", Modern; ONE interface look for everyone). The skin
+ * (skin.css) paints a window's frame, title, close, tabs and main buttons;
+ * the kit paints what is inside: the background, raised panels, slots,
+ * cards, heading signs, the two-way switch, second buttons, stepper keys,
+ * status pills, tags and the red plate.
+ *
+ * Art: web/public/ui/kit/scrap/ (cut from the approved kit sheet,
+ * worktrees/win-mockups/art-mockups/round2/M-kit-raw.png; the background and
+ * the rack painted by Codex in the same style). Every part that stretches is
+ * a 9-slice (`border-image`): the slice is in the picture's pixels, the
+ * width in CSS px. `border-image-width` is independent of the border's own
+ * width, so a part never changes the size of what it dresses.
+ *
+ * Two ways to use a part:
+ * - a class: `kit-plate`, `kit-rack`, `kit-slot` (+ `kit-slot--on`),
+ *   `kit-badge`, `kit-card` (+ `kit-card--on`), `kit-sign`, `kit-seg`
+ *   (+ `kit-seg--on`), `kit-btn2`, `kit-key`, `kit-pill`, `kit-tag`,
+ *   `kit-red`; a window that wears the kit's background gets `kit`.
+ * - inside a `.kit` window, the shared classes that already exist are mapped
+ *   onto the same parts below (the building panel's blocks, plain and
+ *   switched-off buttons, stepper keys, the status pill, Details, Recycle)
+ *   plus the Hatch tab's own pieces. The Hatchery's window and every
+ *   building card with no job (a tower, a resource building, the Town
+ *   Hall...) have `kit` (BuildingWindow.ts); the roll-out adds the rest.
+ */
+
+:root {
+  --kit-bg: url("/ui/kit/scrap/window-bg.webp");
+  --kit-bg-tall: url("/ui/kit/scrap/window-bg-tall.webp");
+  --kit-frame: url("/ui/kit/scrap/frame-open.webp");
+  --kit-plate: url("/ui/kit/scrap/panel-plate.webp");
+  --kit-plate-slice: 64;
+  --kit-plate-width: 15px;
+  --kit-rack: url("/ui/kit/scrap/rack.webp");
+  --kit-rack-slice: 90;
+  --kit-rack-width: 30px;
+  --kit-slot: url("/ui/kit/scrap/slot.webp");
+  --kit-slot-on: url("/ui/kit/scrap/slot-on.webp");
+  --kit-slot-slice: 52;
+  --kit-slot-width: 16px;
+  --kit-badge: url("/ui/kit/scrap/badge.webp");
+  --kit-badge-slice: 42;
+  --kit-card: url("/ui/kit/scrap/card.webp");
+  --kit-card-on: url("/ui/kit/scrap/card-on.webp");
+  --kit-card-slice: 34 30 92 30;
+  --kit-card-width: 11px 10px 34px 10px;
+  --kit-sign: url("/ui/kit/scrap/sign.webp");
+  --kit-sign-slice: 50;
+  --kit-sign-width: 13px;
+  --kit-seg: url("/ui/kit/scrap/seg-off.webp");
+  --kit-seg-on: url("/ui/kit/scrap/seg-on.webp");
+  --kit-seg-slice: 40 64;
+  --kit-seg-width: 14px 22px;
+  --kit-btn2: url("/ui/kit/scrap/button-second.webp");
+  --kit-btn2-slice: 50;
+  --kit-btn2-width: 16px;
+  --kit-key: url("/ui/kit/scrap/stepper.webp");
+  --kit-key-slice: 44;
+  --kit-key-width: 13px;
+  --kit-pill: url("/ui/kit/scrap/pill.webp");
+  --kit-pill-slice: 40 64;
+  --kit-pill-width: 7px 12px;
+  --kit-tag: url("/ui/kit/scrap/tag.webp");
+  --kit-tag-slice: 44;
+  --kit-tag-width: 12px;
+  --kit-red: url("/ui/kit/scrap/plate-red.webp");
+  --kit-red-slice: 50;
+  --kit-red-width: 14px;
+
+  /* Words on the parts: light on dark metal and wood, dark on the orange tin. */
+  --kit-ink: #fff8ec;
+  --kit-ink-dark: #2a1606;
+  --kit-stroke: #1a1008;
+  --kit-stroke-text:
+    0 2px 0 var(--kit-stroke), 2px 0 0 var(--kit-stroke), -2px 0 0 var(--kit-stroke), 0 -2px 0 var(--kit-stroke),
+    1.5px 1.5px 0 var(--kit-stroke), -1.5px 1.5px 0 var(--kit-stroke), 1.5px -1.5px 0 var(--kit-stroke), -1.5px -1.5px 0 var(--kit-stroke);
+}
+
+/* ── The window: the scrap patchwork behind everything, inside the frame ── */
+
+/* The frame keeps its painted rim; its slate middle is cut out of the
+   picture (frame-open) so the patchwork shows to the rim. */
+:root[data-skin] .panel.kit {
+  --skin-frame: var(--kit-frame);
+  --skin-fill: #36424e;
+
+  background: var(--kit-bg) center / cover no-repeat padding-box;
+  box-shadow: inset 0 0 16px 2px rgb(0 0 0 / 55%);
+}
+
+/* What lay on the slate fill is now on the patchwork: a little more shadow
+   under the words. */
+:root[data-skin] .panel.kit > .panel__body {
+  text-shadow: 0 1px 2px rgb(0 0 0 / 85%), 0 0 4px rgb(0 0 0 / 45%);
+}
+
+/* The hosted building panel inside (the Upgrade tab) is a plain area of the
+   window, not a second frame. */
+:root[data-skin] .panel.kit .panel.building-panel--hosted {
+  background: none;
+}
+
+/* The Upgrade tab's scroll cue covered its ends with the slate fill; on the
+   patchwork only its two soft shadows stay. */
+.kit .building-window__upgrade {
+  background:
+    radial-gradient(farthest-side at 50% 0, rgb(0 0 0 / 30%), transparent) top / 100% 10px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgb(0 0 0 / 30%), transparent) bottom / 100% 10px no-repeat scroll;
+}
+
+/* ── Parts: one rule each, the class first, then what wears it in a .kit window ── */
+
+/* A raised plate: a tin sheet with a rusty edge and four rivets. */
+.kit-plate,
+.kit :is(.hatch-info, .building-panel__block) {
+  border-style: solid;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+}
+
+/* A building card's plates a little tighter, so a tower's upgrade and
+   fortify plates and its footer fit a 768 px screen (astra, layout pilot). */
+.kit .building-panel__block {
+  gap: 6px;
+}
+
+/* The wooden rack the queue slots sit in. */
+.kit-rack,
+.kit .hatch-lines {
+  padding: 7px 10px;
+  border: 0 solid transparent;
+  border-image: var(--kit-rack) var(--kit-rack-slice) fill / var(--kit-rack-width) stretch;
+}
+
+/* A slot: a dark well in a steel rim; on = the orange-painted rim. */
+.kit-slot,
+.kit :is(.hatch-slot, .hatch-now, .hcc-box--locked, .hatch-slot--empty, .hatch-slot--locked),
+.kit button.hatch-now {
+  border-style: solid;
+  border-color: transparent;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / var(--kit-slot-width) stretch;
+  background: none;
+}
+
+.kit-slot--on,
+.kit .hatch-now.building-window__owner,
+.kit button.hatch-slot.hatch-slot--taking {
+  border-image-source: var(--kit-slot-on);
+}
+
+/* The orange ring around the window's own slot is the painted rim now. */
+.kit .hatch-now.building-window__owner {
+  outline: 0;
+}
+
+/* Slots not open yet: the same well, dimmed. */
+.kit :is(.hcc-box--locked, .hatch-slot--locked) {
+  opacity: 0.6;
+}
+
+.kit button.hatch-slot:hover:not(:disabled),
+.kit button.hatch-now:hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.15);
+}
+
+/* A small orange tin tag: "#4" on the window's own slot. */
+.kit-badge,
+.kit .building-window__owner[data-bw-number]::after {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 7px stretch;
+  background: none;
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 220 160 / 60%);
+}
+
+.kit .building-window__owner[data-bw-number]::after {
+  padding: 2px 8px 1px;
+}
+
+/* A monster card: a cream picture window over a wooden name board. */
+.kit-card,
+.kit .hatch-monster,
+.kit .hatch-monster:hover {
+  border-style: solid;
+  border-color: transparent;
+  border-image: var(--kit-card) var(--kit-card-slice) fill / var(--kit-card-width) stretch;
+  background: none;
+}
+
+.kit-card--on,
+.kit .hatch-monster[aria-pressed="true"],
+.kit .hatch-monster[aria-pressed="true"]:hover {
+  border-image-source: var(--kit-card-on);
+  background: none;
+}
+
+@media (hover: hover) {
+  .kit .hatch-monster:hover {
+    filter: brightness(1.1);
+  }
+}
+
+/* The names and costs sit on the wooden board. */
+.kit .hatch-monster :is(.hatch-monster__name, .hatch-monster__note) {
+  color: var(--kit-ink);
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+/* A heading sign: a dark rusty plate with the word painted on. */
+.kit-sign {
+  border: 0 solid transparent;
+  border-image: var(--kit-sign) var(--kit-sign-slice) fill / var(--kit-sign-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+}
+
+/* The Inferno heading row: the word painted straight on the patchwork. */
+.kit .hatch__divider {
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The two-way switch: the chosen side a plate of orange tin, the other a
+   weathered board. */
+.kit .hcc-switch {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.kit-seg,
+.kit .hcc-tab {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-seg) var(--kit-seg-slice) fill / var(--kit-seg-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit-seg--on,
+.kit .hcc-tab--on {
+  border-image-source: var(--kit-seg-on);
+  box-shadow: none;
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+/* A second button: a bolt-on plate of worn silver steel. Plain buttons, a
+   switched-off main button (Add before a count) and the Shiny buttons. */
+.kit-btn2,
+:root[data-skin] .panel.kit .btn:not(.btn--primary, .btn--outline, .btn--ghost, .btn--danger, .tabs__tab, .qty-stepper__step),
+:root[data-skin] .panel.kit .btn--primary:disabled {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / var(--kit-btn2-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+  filter: none;
+}
+
+
+:root[data-skin] .panel.kit .btn:not(.btn--primary, .btn--outline, .btn--ghost, .btn--danger, .tabs__tab, .qty-stepper__step):hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.08);
+}
+
+/* Greyed (owner, desk 18 Dec 2026, batch 1B "grey=yes"): a main button that
+   cannot be pressed (Unlock, Add, Upgrade, Build, Buy, Arm...) and a greyed
+   second button are clearly dull, never a near twin of the lit silver one:
+   the dark key plate with no shine, drained of colour, the words dimmed. A
+   tap still shows why (whyBubble.ts). The selectors outweigh each window's
+   own button rules (attack.css, build-menu.css...), so every kit window
+   greys the same way. */
+:root[data-skin] .panel.kit .btn.btn--primary:disabled,
+:root[data-skin] .panel.kit .btn.build-info__build:disabled,
+:root[data-skin] .panel.kit .btn:not(.btn--primary, .btn--outline, .btn--ghost, .btn--danger, .tabs__tab, .qty-stepper__step):disabled {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: #a39b90;
+  text-shadow: 0 1px 0 #000, 0 0 2px rgb(0 0 0 / 80%);
+  filter: grayscale(1) brightness(0.8);
+  opacity: 1;
+}
+
+/* A key: a small dark riveted plate. The stepper's keys and count, the "?",
+   the housing stepper's ends and the queue's side keys. */
+.kit-key,
+:root[data-skin] .panel.kit :is(.qty-stepper__step, .guide-help, .hatch-line__boost-link, .hatch-clear) {
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+}
+
+:root[data-skin] .panel.kit :is(.qty-stepper__step, .guide-help, .hatch-line__boost-link, .hatch-clear):hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.15);
+}
+
+/* The stepper's count: a well sunk into the plate (the slot), not a key. */
+:root[data-skin] .panel.kit .qty-stepper__count {
+  --kit-slot-width: 11px;
+
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / var(--kit-slot-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+}
+
+/* A status pill: a long dark tin strip with round ends; the game's own lamp
+   (the coloured dot) sits on its left end. Also the housing stepper. */
+.kit-pill,
+.kit :is(.cell-kind, .hcc-stepper) {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  background: none;
+}
+
+.kit .cell-kind {
+  padding-inline: 12px;
+  color: var(--kit-ink);
+}
+
+.kit .hcc-stepper {
+  --kit-pill-width: 12px 22px;
+}
+
+.kit .hcc-stepper__where {
+  border-inline-color: rgb(0 0 0 / 45%);
+}
+
+/* A tag: a small riveted tin plate for Details. */
+.kit-tag,
+:root[data-skin] .panel.kit :is(.hatch-info__details, .building-panel__summary) {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-tag) var(--kit-tag-slice) fill / var(--kit-tag-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .panel.kit .hatch-info__details {
+  padding-inline: 12px;
+}
+
+.kit .building-panel__details {
+  border-top-color: rgb(0 0 0 / 50%);
+}
+
+:root[data-skin] .panel.kit .building-panel__summary {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: var(--text-sm);
+}
+
+.kit .building-panel__summary:is(:hover, :focus-visible) {
+  color: var(--kit-ink);
+  filter: brightness(1.1);
+}
+
+/* The red plate: Recycle, its words cream on red. */
+.kit-red,
+:root[data-skin] .panel.kit .building-recycle__open {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-red) var(--kit-red-slice) fill / var(--kit-red-width) stretch;
+  background: none;
+  color: #fff4dc;
+  font-family: var(--font-display);
+  text-shadow:
+    0 2px 0 #4a0800, 2px 0 0 #4a0800, -2px 0 0 #4a0800, 0 -2px 0 #4a0800,
+    1.5px 1.5px 0 #4a0800, -1.5px 1.5px 0 #4a0800, 1.5px -1.5px 0 #4a0800, -1.5px -1.5px 0 #4a0800;
+}
+
+:root[data-skin] .panel.kit .building-recycle__open {
+  width: auto;
+  min-width: 96px;
+  min-height: 44px;
+  padding-inline: 14px;
+}
+
+:root[data-skin] .panel.kit .building-recycle__open:disabled {
+  filter: grayscale(0.65) brightness(0.7);
+  opacity: 1;
+}
+
+/* The card's footer: a wooden board under the plates (the rack's wood),
+   Details on its left, the red Recycle on its right. */
+.kit .building-foot {
+  --kit-rack-width: 18px;
+
+  padding: 10px 14px;
+  border: 0 solid transparent;
+  border-image: var(--kit-rack) var(--kit-rack-slice) fill / var(--kit-rack-width) stretch;
+}
+
+/* The health bar's "F4": the small orange tin tag. */
+.kit .building-health__fortify {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 6px stretch;
+  background: none;
+  text-shadow: 0 1px 0 rgb(255 220 160 / 60%);
+}
+
+:root[data-skin] .panel.kit .building-recycle__open:hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.1);
+}
+
+/* ── Phones: the phone layout's smaller slots and keys (phoneLayout.ts) ── */
+
+@media (max-width: 620px), (max-height: 500px) {
+  /* A phone's sheet is tall and narrow: the patchwork painted for it, so
+     its plates stay the size they are in a PC window. */
+  :root[data-skin] .panel.kit {
+    background-image: var(--kit-bg-tall);
+  }
+
+  /* The queue's slots are about 54px: thinner rims keep the words on the
+     dark well, and the "#1" tag is smaller. */
+  .kit {
+    --kit-slot-width: 10px;
+    --kit-rack-width: 20px;
+  }
+
+  /* The rack's rim is thinner too: a short screen keeps its rows of monsters. */
+  .kit .hatch-lines {
+    padding: 4px 6px;
+  }
+
+  .kit .building-window__owner[data-bw-number]::after {
+    padding: 1px 5px 0;
+    border-image-width: 5px;
+    font-size: 11px;
+  }
+}
+
+/* A phone on its side: the window is wide again. */
+@media (max-height: 500px) and (orientation: landscape) {
+  :root[data-skin] .panel.kit {
+    background-image: var(--kit-bg);
+  }
+}
+
+/* ── More than one background (owner, 18 Dec 2026: "use more than 1 sheet for
+   the background as it might feel a bit repetitive") ──
+
+   Five painted patchworks of the same junkyard set, each a wide sheet (PC,
+   a phone on its side) and a tall one (a phone's sheet). A window wears one
+   through `--kit-bg` / `--kit-bg-tall`, which `.panel.kit` above paints;
+   these rules only change the two variables, so every window keeps its own
+   rules. `a` is the first one (the Hatchery's), and every window not in the
+   table below wears it. */
+:root {
+  --kit-bg-a: url("/ui/kit/scrap/window-bg.webp");
+  --kit-bg-a-tall: url("/ui/kit/scrap/window-bg-tall.webp");
+  --kit-bg-b: url("/ui/kit/scrap/window-bg-b.webp");
+  --kit-bg-b-tall: url("/ui/kit/scrap/window-bg-b-tall.webp");
+  --kit-bg-c: url("/ui/kit/scrap/window-bg-c.webp");
+  --kit-bg-c-tall: url("/ui/kit/scrap/window-bg-c-tall.webp");
+  --kit-bg-d: url("/ui/kit/scrap/window-bg-d.webp");
+  --kit-bg-d-tall: url("/ui/kit/scrap/window-bg-d-tall.webp");
+  --kit-bg-e: url("/ui/kit/scrap/window-bg-e.webp");
+  --kit-bg-e-tall: url("/ui/kit/scrap/window-bg-e-tall.webp");
+}
+
+/* Which window wears which background: THE one table. A window is named by
+   its root class (the Panel's `className`, or the `win-<name>` class the
+   roll-out gives it); to move a window, move its class to another line.
+   Later lines win when a window has classes on two lines (an attack's panels
+   also carry `map-panel`). */
+.panel:is(.building-window, .monsters-screen, .building-panel, .win-popup) {
+  /* a: building cards, the monster buildings (Hatchery, Housing, Locker...) and
+     the small pop-ups (warnings, questions) */
+  --kit-bg: var(--kit-bg-a);
+  --kit-bg-tall: var(--kit-bg-a-tall);
+}
+
+.panel:is(.shop-screen, .build-menu, .win-shop, .win-build) {
+  /* b: Shop and the Build menu */
+  --kit-bg: var(--kit-bg-b);
+  --kit-bg-tall: var(--kit-bg-b-tall);
+}
+
+.panel:is(.map-panel, .xfer-tray, .friends-screen, .help-panel, .mail-screen, .alliance-window, .star-editor, .win-maproom, .win-friends, .win-mail, .win-alliance) {
+  /* c: social: Map Room, Friends, Mail, Alliance */
+  --kit-bg: var(--kit-bg-c);
+  --kit-bg-tall: var(--kit-bg-c-tall);
+}
+
+.panel:is(.goals-panel, .ach-screen, .leaderboard-popup, .defences-screen, .win-goals, .win-achievements, .win-leaderboard, .win-reports, .win-defences, .win-settings, .win-support, .win-bugreport) {
+  /* d: progress (Goals, Achievements, Leaderboard, Reports, Defences) and the
+     forms (Settings, Support, bug report): rows on a tidy grid */
+  --kit-bg: var(--kit-bg-d);
+  --kit-bg-tall: var(--kit-bg-d-tall);
+}
+
+.panel:is(.attack-army, .attack-picker, .attack-end, .watch-dock, .win-attack) {
+  /* e: the attack screen (army, Catapult, Siege, the end of an attack, replays) */
+  --kit-bg: var(--kit-bg-e);
+  --kit-bg-tall: var(--kit-bg-e-tall);
+}
+
+/* A window can also name its background itself (wins over the table). */
+.panel.kit-bg--a,
+.kit-bg--a {
+  --kit-bg: var(--kit-bg-a);
+  --kit-bg-tall: var(--kit-bg-a-tall);
+}
+
+.panel.kit-bg--b,
+.kit-bg--b {
+  --kit-bg: var(--kit-bg-b);
+  --kit-bg-tall: var(--kit-bg-b-tall);
+}
+
+.panel.kit-bg--c,
+.kit-bg--c {
+  --kit-bg: var(--kit-bg-c);
+  --kit-bg-tall: var(--kit-bg-c-tall);
+}
+
+.panel.kit-bg--d,
+.kit-bg--d {
+  --kit-bg: var(--kit-bg-d);
+  --kit-bg-tall: var(--kit-bg-d-tall);
+}
+
+.panel.kit-bg--e,
+.kit-bg--e {
+  --kit-bg: var(--kit-bg-e);
+  --kit-bg-tall: var(--kit-bg-e-tall);
+}

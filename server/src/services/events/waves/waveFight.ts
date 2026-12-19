@@ -7,6 +7,7 @@ import { redis } from "../../../server.js";
 import { ClientSafeError } from "../../../middleware/clientSafeError.js";
 import { Status } from "../../../enums/StatusCodes.js";
 import { TICKS_PER_SECOND, defenderForcesOf, type RaidEvent } from "../../../game-rules/combat/index.js";
+import { infernoAcademyOf, withInfernoDefence } from "../../inferno/surfaceLevels.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { logger } from "../../../utils/logger.js";
 import { catchUpLockedRow } from "../../../controllers/yard/yardAction.js";
@@ -194,13 +195,17 @@ const freezeWave = async (
         buildinghealthdata: locked.buildinghealthdata ?? {},
         resources: locked.resources ?? {},
       });
-      const defence = defenderForcesOf({
-        buildingdata: yard.buildingdata,
-        academy: locked.academy,
-        champion: locked.champion,
-        storedata: locked.storedata,
-        now,
-      });
+      const defence = withInfernoDefence(
+        defenderForcesOf({
+          buildingdata: yard.buildingdata,
+          academy: locked.academy,
+          champion: locked.champion,
+          storedata: locked.storedata,
+          now,
+        }),
+        // Its Inferno monsters defend at their Inferno Academy level (beta 12) and Infernal Lab rank.
+        await infernoAcademyOf(locked, tx)
+      );
       const plan = planWave({ event: live.event, wave, quarter: randomInt(0, 4) });
       if (!plan) throw waveRefusedErr("allBeaten");
       if (plan.championsSkipped > 0) {

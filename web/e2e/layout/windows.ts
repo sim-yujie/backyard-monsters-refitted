@@ -2,16 +2,24 @@ import type { Page } from "@playwright/test";
 import {
   openAchievements,
   openSettings,
+  openYourCard,
   openBaiterPreview,
+  openBrukwarBoard,
+  openBrukwarIntro,
   openBaseWindow,
+  openBuildingWindow,
   openChampionAbilities,
   openChampionChamber,
+  openChampionStory,
   openClearPick,
   openDamageWindow,
   openFriendsScreen,
   openFriendsScreenWithCounts,
   openFrostAlert,
   openInfernoAlert,
+  openPitAlert,
+  openPitWindow,
+  openPopupPreview,
   openFrostReveal,
   openFrostmawDialogue,
   openGraphicsStopped,
@@ -66,12 +74,19 @@ export interface WindowCase {
   readonly allTabs?: boolean;
   /** Parts wholly in sight on every tab, without scrolling (measure.ts `inSight`). */
   readonly inSight?: string;
+  /** The screens (profile ids) `inSight` is judged on; every screen when left out. */
+  readonly inSightOn?: readonly string[];
   /** The window's own scroll box, when a bigger box scrolls inside it (measure.ts `listSelector`). */
   readonly list?: string;
+  /** Its list's whole content can be reached: in sight, or it scrolls (measure.ts `listReachable`). */
+  readonly listReachable?: boolean;
   readonly open: (page: Page) => Promise<boolean>;
 }
 
 const dock = (name: string) => (page: Page) => pressDock(page, name);
+
+/** Where the Hatchery's Add shows as its window opens, without a scroll (`monster-hatchery`). */
+const HATCH_ADD_IN_SIGHT = ["ipad-small-upright", "ipad-upright", "desktop", "desktop-large"] as const;
 
 export const WINDOWS: readonly WindowCase[] = [
   {
@@ -91,13 +106,80 @@ export const WINDOWS: readonly WindowCase[] = [
     open: dock("goals"),
   },
   {
+    // The Notice Board (beta 12): its button took the Events button's spot; on a phone it fills the screen.
+    id: "notice-board",
+    label: "Notice Board",
+    panel: ".nb__board",
+    items: ".nb-poster",
+    tabs: true,
+    list: ".nb__track",
+    open: dock("board"),
+  },
+  {
+    // A Notice Board poster opened big (beta 12): an event's whole card on its sheet, the picture beside or on top.
+    id: "notice-board-big",
+    optional: true,
+    why: "no event is on to open big",
+    label: "Notice Board big poster",
+    panel: ".nb-big__frame",
+    items: null,
+    tabs: false,
+    list: ".nb-big__sheet",
+    open: async (page) => {
+      if (!(await pressDock(page, "board"))) return false;
+      await page.locator('.nb__tab[data-tab="events"]').click();
+      // Not the weekend's View: it opens the Weekend pop-up (its own case, weekend-popup), not
+      // the big view. On a weekend (Saturday and Sunday, UTC) the weekend poster comes before
+      // the events, so its View came first and the case failed every weekend (19 Dec 2026).
+      const view = page.locator('.nb-poster:not([data-poster="weekend"]) .nb-btn--view').first();
+      if ((await view.count()) === 0) return false;
+      await view.click();
+      // A weekend event's View opens its own check-in card (win-weekend), not
+      // the big poster: on a weekend with no other event there is no big
+      // poster to check (19 Dec 2026, every branch's layout run failed on it).
+      return page
+        .locator(".nb-big__frame")
+        .first()
+        .waitFor({ state: "visible", timeout: 5000 })
+        .then(
+          () => true,
+          () => false,
+        );
+    },
+  },
+  {
+    // The Notice Board's Bugle (What's new) read big: its long story scrolls inside the sheet (owner, 15 Dec 2026).
+    id: "notice-board-bugle",
+    label: "Notice Board Bugle read big",
+    panel: ".nb-big__frame",
+    items: null,
+    tabs: false,
+    list: ".nb-big__sheet",
+    listReachable: true,
+    open: async (page) => {
+      if (!(await pressDock(page, "board"))) return false;
+      await page.locator('.nb__tab[data-tab="news"]').click();
+      await page.locator('.nb-poster[data-poster="whats-new"] .nb-btn').click();
+      return true;
+    },
+  },
+  {
     id: "events",
     optional: true,
+    why: "the Events page opens only with the Notice Board off (its tab has the events as posters)",
     label: "Events",
     panel: ".events-panel",
     items: null,
     tabs: true,
-    open: dock("events"),
+    // Beta 12: the Events page opens from the Notice Board's Events tab (its placeholder poster's button).
+    open: async (page) => {
+      if (!(await pressDock(page, "board"))) return false;
+      await page.locator('.nb__tab[data-tab="events"]').click();
+      const button = page.locator(".nb-poster button", { hasText: "Open the Events page" });
+      if ((await button.count()) === 0) return false;
+      await button.click();
+      return true;
+    },
   },
   {
     id: "wave-intro",
@@ -108,22 +190,6 @@ export const WINDOWS: readonly WindowCase[] = [
     items: null,
     tabs: false,
     open: openWaveIntro,
-  },
-  {
-    id: "quests",
-    label: "Quests",
-    panel: ".quests-panel",
-    items: null,
-    tabs: true,
-    open: dock("quests"),
-  },
-  {
-    id: "alerts",
-    label: "Alerts",
-    panel: ".notif-screen",
-    items: null,
-    tabs: true,
-    open: dock("bell"),
   },
   {
     id: "defences",
@@ -154,46 +220,82 @@ export const WINDOWS: readonly WindowCase[] = [
     tabs: true,
     open: dock("mail"),
   },
+  // The monster buildings' own windows (owner, 15 Dec 2026: the Monsters
+  // button and its six-tab screen are gone): each building's job first,
+  // Upgrade second (the building panel). The Locker's walks both plates
+  // (Upgrade is the same card in every window), the picked monster's cost
+  // and buttons in sight without scrolling (a phone on its side had them
+  // below the fold, beta 9); the others are checked as they open, on their
+  // job. The HCC's Hatch is the Hatchery's tab; the Cage's and Chamber's
+  // windows are the champion cases below. Kept to these so the check stays
+  // inside its 40 minutes. The Hatchery's Add is in sight as it opens on an
+  // upright iPad (768x1024 had it under the monster grid, owner 16 Dec 2026)
+  // and a desktop; a phone and a short screen scroll to it.
+  ...(
+    [
+      ["monster-locker", "Monster Locker: Unlock", 8, false, true, ".locker-detail__action", null],
+      ["monster-hatchery", "Hatchery: Hatch", 13, false, false, ".hatch-add__add", HATCH_ADD_IN_SIGHT],
+      ["monster-housing", "Housing: Housing", 15, false, false, null, null],
+      ["monster-juicer", "Monster Juicer: Juice", 9, true, false, null, null],
+      ["monster-bunker", "Monster Bunker: Bunker", 22, true, false, null, null],
+      ["monster-academy", "Monster Academy: Train", 26, true, false, null, null],
+      ["monster-lab", "Monster Lab: Lab", 116, true, false, null, null],
+    ] as const
+  ).map(
+    ([id, label, type, optional, tabs, inSight, inSightOn]): WindowCase => ({
+      id,
+      label,
+      panel: ".building-window",
+      items: null,
+      tabs,
+      allTabs: true,
+      ...(optional ? { optional: true, why: `the yard has no ${label.split(":")[0]}` } : {}),
+      ...(inSight ? { inSight } : {}),
+      ...(inSightOn ? { inSightOn } : {}),
+      open: (page) => openBuildingWindow(page, type),
+    }),
+  ),
   {
-    id: "monsters",
-    label: "Monsters",
-    panel: ".monsters-screen",
-    items: null,
-    tabs: true,
-    // Its six tabs all in sight (768 px iPad upright showed "La" and no
-    // Champion), and on Unlock, Train and Lab the picked monster's cost and
-    // buttons without scrolling (a phone on its side had Research below the
-    // fold). Old-layout fix, beta 9.
-    allTabs: true,
-    inSight: ".locker-detail__action",
-    open: dock("monsters"),
-  },
-  {
-    // The Champion tab's Abilities view (Monster Madness crystals, 27 Nov
-    // 2026): four champion rows and Unlock, the first row's Unlock in sight.
+    // The Champion Cage window's Abilities view (Monster Madness crystals, 27
+    // Nov 2026): four champion rows and Unlock, the first row's Unlock in sight.
     id: "champion-abilities",
     optional: true,
-    why: "the yard has no Champion Cage or Chamber, so no Champion tab",
+    why: "the yard has no Champion Cage",
     label: "Champion abilities",
-    panel: ".monsters-screen",
+    panel: ".building-window",
     items: ".crystal-row",
     tabs: false,
     inSight: ".crystal-abilities__held",
     open: openChampionAbilities,
   },
   {
-    // The Champion tab's Chamber view (owner, 30 Nov 2026): one sideways row
-    // of cards, the first card's Freeze or Thaw (or the empty line) in sight
-    // at every size, a phone on its side too.
+    // The Champion Chamber's Freeze window (owner, 15 Dec 2026; the view of 30
+    // Nov 2026): one sideways row of cards, the first card's Freeze or Thaw
+    // (or the empty line) in sight at every size, a phone on its side too.
     id: "champion-chamber",
     optional: true,
-    why: "the yard has no Champion Chamber, so no Chamber view",
+    why: "the yard has no Champion Chamber",
     label: "Champion chamber",
-    panel: ".monsters-screen",
+    panel: ".building-window",
     items: null,
     tabs: false,
     inSight: ".chamber__empty .champion__note, .chamber-card:first-child .chamber-card__act",
     open: openChampionChamber,
+  },
+  {
+    // The Champion Cage's Story (owner, 13 Dec 2026, beta 12): the cage
+    // champion's switch and its whole story in sight without scrolling at
+    // every size, a phone on its side too (Krallen's card further down has
+    // its own switch, out of sight until the list scrolls: not judged).
+    id: "champion-story",
+    optional: true,
+    why: "the yard has no Champion Cage, so no champion to tell of",
+    label: "Champion story",
+    panel: ".building-window",
+    items: null,
+    tabs: false,
+    inSight: ".champion__header--hero .champion__about-tabs, .champion__header--hero .champion__story",
+    open: openChampionStory,
   },
   {
     // The round Friends button opens this popup (FriendsWindow.ts) in the modal layer.
@@ -245,6 +347,17 @@ export const WINDOWS: readonly WindowCase[] = [
     tabs: true,
     list: ".account-settings__scroll",
     open: openSettings,
+  },
+  {
+    // Player cards (beta 12): "Your card" over Settings, the card and the
+    // Titles | Banners tabs on top, only the list scrolls. A new account shows
+    // No title (always there), a few locked titles and More; Banners the backyard.
+    id: "your-card",
+    label: "Your card",
+    panel: ".ycard-popup",
+    items: ".title-picker__pick",
+    tabs: true,
+    open: openYourCard,
   },
   {
     id: "alliance",
@@ -332,6 +445,30 @@ export const WINDOWS: readonly WindowCase[] = [
     items: ".attack-window__tile",
     tabs: false,
     open: (page) => openSmartMove(page, "short-note"),
+  },
+  {
+    // The Attack window leaving the shielded outposts out (desk card
+    // pvp-war1) under smart moving's note, over the busiest army: both lines,
+    // "Use them" and the monsters in sight, Cancel and Attack too.
+    id: "attack-shields-kept",
+    label: "Attack window, shielded outposts kept out",
+    panel: ".attack-window",
+    items: ".attack-window__tile",
+    tabs: false,
+    inSight: ".attack-window__use-shielded",
+    open: (page) => openSmartMove(page, "shields-kept"),
+  },
+  {
+    // The warning before flinging from shielded outposts (desk card
+    // pvp-war1): six outposts, four rows and "+2 more", both buttons in sight.
+    id: "shielded-warning",
+    label: "Shielded outposts warning",
+    panel: ".shielded-outposts-dialog",
+    items: ".shielded-outposts-dialog__row",
+    tabs: false,
+    // On a phone on its side the rows scroll in their own box; both buttons stay in sight.
+    inSight: ".shielded-outposts-dialog [data-use-shielded]",
+    open: (page) => openSmartMove(page, "shielded-warning"),
   },
   {
     // Repeat attack's working window, the battlefield scene (owner, 28 Nov
@@ -466,6 +603,28 @@ export const WINDOWS: readonly WindowCase[] = [
     open: openInfernoAlert,
   },
   {
+    // Moloch's pit raid (beta 12): the Inferno alert with his title and the 90% rule.
+    id: "raid-alert-pit",
+    label: "Moloch's pit raid alert",
+    panel: ".raid-alert--inferno",
+    items: ".raid-alert__monster",
+    tabs: false,
+    closeButton: ".raid-alert__prepare",
+    inSight: ".raid-alert__rule, .raid-alert__actions > .btn",
+    open: openPitAlert,
+  },
+  {
+    // Moloch's Pit's floors (beta 12): the title, the progress line and the
+    // next floor's Attack in sight; only the floors scroll.
+    id: "pit-window",
+    label: "Moloch's Pit",
+    panel: ".pit-window",
+    items: ".pit-floor",
+    tabs: false,
+    inSight: ".pit-window__progress, .pit-floor__attack",
+    open: openPitWindow,
+  },
+  {
     // "Call the repairman!" (owner, 9 Dec 2026) at a three-figure count: the
     // monster, both lines of words and both answers in sight at every size.
     // No close button, as Flash's: Start the repairs is its way out.
@@ -478,6 +637,61 @@ export const WINDOWS: readonly WindowCase[] = [
     inSight: ".damage-window__picture, .damage-window__words, .damage-window__actions > .btn",
     open: openDamageWindow,
   },
+  // The pop-ups that open on their own (window roll-out batch 8, owner 18 Dec
+  // 2026: every window in beta 12; the window sheet never had them), each at
+  // its busiest from the build's preview (web/src/ui/popupPreviews.ts).
+  {
+    id: "level-up",
+    label: "Level up!",
+    panel: ".level-up",
+    items: null,
+    tabs: false,
+    inSight: ".level-up__badge, .level-up .btn--primary",
+    open: (page) => openPopupPreview(page, "__levelUp", ".level-up"),
+  },
+  {
+    id: "whats-new",
+    label: "What's new (the shipped release)",
+    panel: ".whats-new-popup",
+    items: ".whats-new__card",
+    tabs: false,
+    open: (page) => openPopupPreview(page, "__whatsNew", ".whats-new-popup"),
+  },
+  {
+    id: "announcement",
+    label: "Announcement with a picture and a gift, 1 of 2",
+    panel: ".announcement-popup",
+    items: null,
+    tabs: false,
+    open: (page) => openPopupPreview(page, "__announcement", ".announcement-popup"),
+  },
+  {
+    id: "weekend-popup",
+    label: "Weekend event, day 2 of 3 to check in",
+    panel: ".weekend-popup",
+    items: null,
+    tabs: false,
+    // The check-in in sight; OK may need a scroll on a phone on its side.
+    inSight: ".weekend-checkin__days, .weekend-checkin__button",
+    open: (page) => openPopupPreview(page, "__weekendPopup", ".weekend-popup"),
+  },
+  {
+    id: "workers-busy",
+    label: "All workers busy, both answers",
+    panel: ".workers-busy",
+    items: null,
+    tabs: false,
+    inSight: ".workers-busy__crew, .workers-busy__buttons > .btn",
+    open: (page) => openPopupPreview(page, "__workersBusy", ".workers-busy"),
+  },
+  {
+    id: "starter-kits",
+    label: "Outpost Starter Kits, three kits",
+    panel: ".kit-picker",
+    items: ".starter-card",
+    tabs: false,
+    open: (page) => openPopupPreview(page, "__starterKits", ".kit-picker"),
+  },
   {
     // The longest title on the narrowest pop-up (owner, 10 Dec 2026: "Why do
     // some of the titles clip on mobile?"): its words whole on the sign, a
@@ -488,6 +702,27 @@ export const WINDOWS: readonly WindowCase[] = [
     items: null,
     tabs: false,
     open: openLongTitle,
+  },
+  {
+    // Brukkarg War's leaderboard (beta 12): a full top 100 with long names
+    // and the player's own row under it; the title and X stay, the list scrolls.
+    id: "brukwar-board",
+    label: "Brukkarg War leaderboard",
+    panel: ".brukwar-board-popup",
+    items: ".leaderboard__row",
+    tabs: false,
+    open: openBrukwarBoard,
+  },
+  {
+    // Brukkarg War's arrival (beta 12, astra direction 1): Brukkarg's portrait,
+    // two lines and "View event", all in sight without scrolling.
+    id: "brukwar-intro",
+    label: "Brukkarg War arrival",
+    panel: ".bruk-intro",
+    items: null,
+    tabs: false,
+    inSight: ".bruk-intro__portrait, .bruk-intro__line, .bruk-intro__view",
+    open: openBrukwarIntro,
   },
   {
     // A battle event clear's prize (beta 10, owner 30 Nov 2026): 2 waiting,

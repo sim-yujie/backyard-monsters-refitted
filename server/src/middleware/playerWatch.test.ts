@@ -38,7 +38,8 @@ const ctxOf = (over: Record<string, unknown> = {}): Context => {
 const hooksWith = (over: Partial<PlayerWatchHooks> = {}) => {
   const mouse: [number, CountedNote][] = [];
   const learnt: (string | null)[] = [];
-  const fed: [number, string, PressInput][] = [];
+  const fed: [number, string, PressInput, string?][] = [];
+  const maps: [number, string, string][] = [];
   const clicks: [number, boolean][] = [];
   const lines: [string, Record<string, unknown>][] = [];
   const raiseDeps: MouseCheckDeps = {
@@ -51,7 +52,9 @@ const hooksWith = (over: Partial<PlayerWatchHooks> = {}) => {
     noteMouse: (userid, _at, input) => void mouse.push([userid, input]),
     learnBuild: (build) => void learnt.push(build),
     sortNoNote: (build) => (build === "old" ? "oldpage" : "unsigned"),
-    noteWatched: (userid, route, _at, _ip, _ua, input) => void fed.push([userid, route, input]),
+    noteWatched: (userid, route, _at, _ip, _ua, input, _into, map) =>
+      void fed.push(map ? [userid, route, input, map.words] : [userid, route, input]),
+    noteMap: (userid, route, map) => void maps.push([userid, route, map.words]),
     watched: () => false,
     mouseOn: () => false,
     logLine: (message, properties) => void lines.push([message, properties]),
@@ -67,7 +70,7 @@ const hooksWith = (over: Partial<PlayerWatchHooks> = {}) => {
     },
     ...over,
   };
-  return { hooks, mouse, fed, clicks, learnt, lines, checks: () => checks };
+  return { hooks, mouse, fed, maps, clicks, learnt, lines, checks: () => checks };
 };
 
 const run = async (hooks: PlayerWatchHooks, ctx: Context) => {
@@ -150,6 +153,42 @@ describe("player watch's middleware", () => {
     const t = hooksWith();
     await run(t.hooks, ctxOf({ method: "GET" }));
     expect(t.mouse).toEqual([]);
+  });
+
+  test("a watched player's map looks go on the feed as map lines, never as real actions", async () => {
+    const t = hooksWith({ watched: () => true });
+    await run(t.hooks, ctxOf({ _matchedRoute: "/worldmapv2/getarea", path: "/worldmapv2/getarea", request: { body: { x: "120", y: "40" } } }));
+    await run(t.hooks, ctxOf({ _matchedRoute: "/worldmapv2/takeoverquote", request: { body: { baseid: "2291380212345" } }, body: { error: 0, eligible: false, reason: "notDestroyed" } }));
+    expect(t.maps).toEqual([
+      [7, "POST /worldmapv2/getarea", "map area read at 120,40"],
+      [7, "POST /worldmapv2/takeoverquote", "takeover price asked: refused (not destroyed yet)"],
+    ]);
+    expect(t.fed).toEqual([]);
+  });
+
+  test("an attack start and a takeover carry their target words on the action line", async () => {
+    const t = hooksWith({ watched: () => true });
+    await run(t.hooks, ctxOf({ _matchedRoute: "/api/:apiVersion/bm/base/load", querystring: "pi=m1", request: { body: { type: "wmattack", baseid: "2291380212345" } } }));
+    await run(t.hooks, ctxOf({ _matchedRoute: "/worldmapv2/takeoverCell", querystring: "pi=m1", request: { body: { baseid: "2291380212345" } } }));
+    expect(t.fed).toEqual([
+      [7, "POST /api/:apiVersion/bm/base/load", "m1", "attack start on a tribe"],
+      [7, "POST /worldmapv2/takeoverCell", "m1", "takeover taken"],
+    ]);
+    expect(t.maps).toEqual([]);
+  });
+
+  test("an unwatched player's map looks cost nothing and go nowhere", async () => {
+    const t = hooksWith();
+    await run(t.hooks, ctxOf({ _matchedRoute: "/worldmapv2/getarea", request: { body: { x: "1", y: "2" } } }));
+    await run(t.hooks, ctxOf({ _matchedRoute: "/worldmapv2/sight" }));
+    expect(t.maps).toEqual([]);
+    expect(t.fed).toEqual([]);
+  });
+
+  test("a refused map read is not on the timeline", async () => {
+    const t = hooksWith({ watched: () => true });
+    await run(t.hooks, ctxOf({ _matchedRoute: "/worldmapv2/sight", status: 429, body: { error: "slow down" } }));
+    expect(t.maps).toEqual([]);
   });
 
   test("never throws", async () => {

@@ -146,10 +146,18 @@ export const NOT_REAL_ACTION_YARD_PATHS: readonly string[] = [
   "events/weekend/checkin",
   // The Frozen Wasteland's Ice Throne prize, as an event claim.
   "wasteland/krampus/claim",
+  // The Rookie Pass's daily coupon (turning up, as the calendar) and the
+  // starter checklist's Discord tap (no game state).
+  "events/rookie/claim",
+  "events/checklist/discord",
   // The quest window's read, its login card (as the event calendar) and the daily swap.
   "quests/state",
   "quests/login/claim",
   "quests/swap",
+  // The Notice Board's read, "opened" and "seen" (beta 12): looking, not playing.
+  "noticeboard/state",
+  "noticeboard/opened",
+  "noticeboard/seen",
   // The HCC's preset edits and its level 3 yard list (beta 9): setting up, not playing.
   "hatchery/preset/save",
   "hatchery/outposts",

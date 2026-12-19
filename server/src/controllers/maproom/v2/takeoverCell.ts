@@ -47,6 +47,28 @@ const lockSave = (em: EntityManager, where: { basesaveid: number } | { userid: n
   em.findOne(Save, where, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
 
 /**
+ * Locks the taker's main yard, the cell's save and its owner's main yard in `basesaveid` order, the
+ * order an attack landing locks its rows in (`attackLanding.ts`). Locked taker, cell, owner, a
+ * takeover and a landing on the same outpost (or two takeovers between two players) each held one
+ * row the other wanted: Postgres deadlocks (live, 9 and 10 Dec 2026). The owner's main yard is
+ * found from the cell as read before the lock; {@link takeoverCell} checks it under the lock.
+ *
+ * @returns Each locked row by `basesaveid` (absent: gone), and the owner's main yard's id, if any.
+ */
+const lockTakeoverRows = async (em: EntityManager, takerId: number, cellSave: Save) => {
+  const ownerMain = cellSave.userid
+    ? ((await em.findOne(Save, { userid: cellSave.userid, type: BaseType.MAIN }, { fields: ["basesaveid"] }))?.basesaveid ?? null)
+    : null;
+  const ids = [...new Set([takerId, cellSave.basesaveid, ...(ownerMain === null ? [] : [ownerMain])])].sort((a, b) => a - b);
+  const locked = new Map<number, Save>();
+  for (const id of ids) {
+    const row = await lockSave(em, { basesaveid: id });
+    if (row) locked.set(id, row);
+  }
+  return { locked, ownerUserid: cellSave.userid, ownerMain };
+};
+
+/**
  * Controller to handle the takeover of a cell on the world map via shiny or resources.
  *
  * Retrieve the cell that is being taken over, by querying it with the baseid from the client.
@@ -110,8 +132,9 @@ export const takeoverCell: KoaController = async (ctx) => {
     wildCamp && welcomeReady(await readWelcome(postgres.em, currentUser.userid, onMapRoom2(userSave), readAt), "takeover", readAt);
 
   const result = await postgres.em.transactional(async (em) => {
-    const taker = await lockSave(em, { basesaveid: userSave.basesaveid });
-    const cellSave = await lockSave(em, { basesaveid: cell.save!.basesaveid });
+    const rows = await lockTakeoverRows(em, userSave.basesaveid, cell.save!);
+    const taker = rows.locked.get(userSave.basesaveid) ?? null;
+    const cellSave = rows.locked.get(cell.save!.basesaveid) ?? null;
 
     if (!taker || !cellSave) throw takeoverRefusedErr("notFound");
 
@@ -186,9 +209,12 @@ export const takeoverCell: KoaController = async (ctx) => {
     });
 
     // Clean up previous owner's save if the cell was player-owned
-    const previousOwner = cellSave.userid
-      ? await lockSave(em, { userid: cellSave.userid, type: BaseType.MAIN })
-      : null;
+    // Locked above with the others, unless the cell changed hands before the lock (then late, as before).
+    const previousOwner = !cellSave.userid
+      ? null
+      : cellSave.userid === rows.ownerUserid && rows.ownerMain !== null
+        ? (rows.locked.get(rows.ownerMain) ?? null)
+        : await lockSave(em, { userid: cellSave.userid, type: BaseType.MAIN });
 
     // Achievements (issue #204, `docs/design/achievements.md` §7.2): a wild
     // camp counts towards "Camp Crusher", a player's outpost "Empire Builder".

@@ -8,6 +8,7 @@ import "@/ui/styles/building-panel.css";
 import "@/ui/styles/attack.css";
 import "@/ui/styles/monsters.css";
 import "@/ui/styles/hatch.css";
+import "@/ui/styles/monster-window.css";
 import "@/ui/styles/hcc-levels.css";
 import "@/ui/styles/harvest.css";
 import "@/ui/styles/repair.css";
@@ -15,14 +16,24 @@ import "@/ui/styles/recycle.css";
 import "@/ui/styles/takeover.css";
 import "@/ui/styles/moveyards.css";
 import "@/ui/styles/skin.css";
+import "@/ui/styles/kit.css";
+import "@/ui/styles/kit-dialogs.css";
+import "@/ui/styles/kit-popups.css";
+import "@/ui/styles/kit-doors.css";
+import "@/ui/styles/kit-toasts.css";
+import "@/ui/styles/kit-yardmap.css";
+import "@/ui/styles/kit-leftovers.css";
+import "@/ui/styles/planner-blueprints.css";
+import "@/ui/styles/planner-bars.css";
 
 import { App } from "@/app/App";
 import { preloadGameScenes } from "@/app/gameLoader";
 import { installChunkErrorReload } from "@/app/chunkReload";
 import { installErrorLog } from "@/game/bugReport/errorLog";
-import { installErrorReporter, reportCaughtError } from "@/game/bugReport/errorReporter";
+import { installErrorReporter, reportCaughtInfo } from "@/game/bugReport/errorReporter";
 import { GraphicsOffError } from "@/app/graphicsOff";
 import { showGraphicsOffNotice } from "@/ui/GraphicsOffNotice";
+import { showStartFailedNotice } from "@/ui/StartFailedNotice";
 import { UpdateCheck, bundleNameIn, fetchLivePage, runningBundleName } from "@/app/updateCheck";
 import { UpdatePrompt } from "@/ui/UpdatePrompt";
 import { setReloadHost } from "@/app/settingsReload";
@@ -74,12 +85,14 @@ void app.start().catch((error: unknown) => {
   console.error("Failed to start:", error);
   if (error instanceof GraphicsOffError) {
     // The browser has graphics switched off: say how to turn them on, in
-    // plain HTML, and still send the error once as the evidence.
-    reportCaughtError(error);
+    // plain HTML, and still send it once as the evidence: as info, not an error (owner, 17 Dec 2026).
+    reportCaughtInfo(error);
     showGraphicsOffNotice(host);
     return;
   }
-  host.textContent = "The game could not start. Check the console for details.";
+  // Whatever was half drawn goes; the game's window says so, with a Reload (batch 9).
+  host.textContent = "";
+  showStartFailedNotice(host);
 });
 
 // "New version": a tab left open across a release learns the live page now
@@ -173,7 +186,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
     (globalThis as Record<string, unknown>)["__raidAlert"] = (
       champion?: number,
       level?: number,
-      frost?: "mystery" | "open" | "inferno",
+      frost?: "mystery" | "open" | "inferno" | "pit",
     ) => {
       const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
       return modal ? previewRaidAlert(modal, champion, level, frost) : null;
@@ -181,6 +194,14 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
     (globalThis as Record<string, unknown>)["__frostReveal"] = () => {
       const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
       return modal ? previewFrostReveal(modal) : null;
+    };
+  });
+  // Moloch's Pit's window at its busiest (beta 12): four floors cleared, the
+  // fifth next with its milestone, `__pitWindow()`; `__raidAlert(0, 0, "pit")` is his pit raid.
+  void import("@/ui/inferno/pitPreview").then(({ previewPitWindow }) => {
+    (globalThis as Record<string, unknown>)["__pitWindow"] = (cleared?: number) => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewPitWindow(modal, cleared) : null;
     };
   });
   // Frostmaw's word after a Frozen Wasteland battle in Moloch's popup (owner, 12 Dec 2026):
@@ -211,6 +232,25 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return () => popup.close();
     };
   });
+  // The pop-ups that open on their own, at their busiest (window roll-out
+  // batch 8): `__levelUp()`, `__whatsNew()`, `__announcement()`,
+  // `__weekendPopup()`, `__workersBusy()`, `__starterKits()`.
+  void import("@/ui/popupPreviews").then((previews) => {
+    const hooks: Record<string, (modal: HTMLElement) => (() => void) | null> = {
+      __levelUp: (modal) => previews.previewLevelUp(modal),
+      __whatsNew: (modal) => previews.previewWhatsNew(modal),
+      __announcement: (modal) => previews.previewAnnouncement(modal),
+      __weekendPopup: (modal) => previews.previewWeekend(modal),
+      __workersBusy: (modal) => previews.previewWorkersBusy(modal),
+      __starterKits: (modal) => previews.previewStarterKits(modal),
+    };
+    for (const [name, open] of Object.entries(hooks)) {
+      (globalThis as Record<string, unknown>)[name] = () => {
+        const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+        return modal ? open(modal) : null;
+      };
+    }
+  });
   // A battle event clear's pick pop-up at its busiest (beta 10): `__clearPick("pick" | "crystal")`.
   void import("@/ui/events/clearPrizePreview").then(({ previewClearPick }) => {
     (globalThis as Record<string, unknown>)["__clearPick"] = (state?: "pick" | "crystal") => {
@@ -230,6 +270,37 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
     (globalThis as Record<string, unknown>)["__yardCardPreview"] = (kind?: Parameters<typeof previewYardCard>[1]) => {
       const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
       return modal ? previewYardCard(modal, kind) : null;
+    };
+  });
+  // Brukkarg War's leaderboard at its busiest (beta 12): `__brukwarBoardPreview()`.
+  void import("@/ui/eventYards/brukwarBoardPreview").then(({ previewBrukwarBoard }) => {
+    (globalThis as Record<string, unknown>)["__brukwarBoardPreview"] = () => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewBrukwarBoard(modal) : null;
+    };
+  });
+  // Brukkarg War's arrival (beta 12): `__brukwarIntroPreview()`; `__brukwarIntroClose()` shuts it.
+  void Promise.all([import("@/ui/eventYards/BrukkargIntro"), import("@/game/waves/waveFeed")]).then(([{ brukkargIntroPopup }, { requestWaveCard }]) => {
+    (globalThis as Record<string, unknown>)["__brukwarIntroPreview"] = () => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      if (!modal) return null;
+      const popup = brukkargIntroPopup(requestWaveCard, () => undefined).mount(modal);
+      const close = () => popup.close();
+      (globalThis as Record<string, unknown>)["__brukwarIntroClose"] = close;
+      return close;
+    };
+  });
+  // A wave that opened a Brukkarg yard (13 Dec): `__brukwarYardOpenPreview(10)`, "Yard 2 is open!" with View yards.
+  void Promise.all([import("@/ui/waves/WaveScreens"), import("@/game/waves/waveFeed")]).then(([{ waveResultPopup }, { requestWaveCard }]) => {
+    (globalThis as Record<string, unknown>)["__brukwarYardOpenPreview"] = (wave = 5) => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      if (!modal) return null;
+      const result = {
+        id: "preview", tribe: "wave", at: 0, defended: false, health: 0.8, stolen: { r1: 0, r2: 0, r3: 0, r4: 0 }, shiny: 0, damaged: [1], housedLost: 0,
+        wave: { event: "brukwar", run: "preview", wave, waves: 25, firstBonusWave: 26, totemType: null, beaten: true, surrendered: false, next: wave < 25 ? wave + 1 : null, glimmers: 5 },
+      } as Parameters<typeof waveResultPopup>[0];
+      const popup = waveResultPopup(result, { onNext: () => undefined, onViewYards: () => requestWaveCard("yard") }, () => undefined).mount(modal);
+      return () => popup.close();
     };
   });
   // The map's filter panel at its busiest (owner, 9 Dec 2026): `__mapFilterPreview("few" | "many" | "nav")`.

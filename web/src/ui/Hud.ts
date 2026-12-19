@@ -1,11 +1,11 @@
 import { HudStatus } from "./yard/HudStatus";
 import type { SettingsPlace } from "@/app/settingsReopen";
 import { OutpostBonus, outpostBonusModel } from "./yard/OutpostBonus";
-import { classicLook } from "@/game/classicLook";
 import { tutTarget, TutTarget } from "@/game/guide/targets";
 import { setAvatar } from "@/api/account";
 import { getSession } from "@/api/auth";
-import { watchOwnPhoto } from "@/api/ownPhoto";
+import { watchOwnCard, watchOwnPhoto } from "@/api/ownPhoto";
+import { openOwnCard } from "@/ui/card/ownCard";
 import type { Friend } from "@/api/friends";
 import type { ResourceCaps, Resources } from "@/api/types";
 import { avatarOf, pickedAvatar, type AvatarId } from "@/game/avatars";
@@ -544,6 +544,8 @@ export class Hud {
             },
           }),
         onReportBug: () => void openBugReport({ container: modalLayer(), signedIn: true }),
+        // The menu's top row is the player's own card (beta 12): it opens "Your card".
+        ...(session && { onCard: () => void openOwnCard(session.userId) }),
         name: options.accountName === undefined ? session?.username : options.accountName,
         onSignOut: options.onSignOut,
         variant: this.corner ? "pill" : "button",
@@ -560,7 +562,15 @@ export class Hud {
       this.element.append(this.accountMenu.element);
       this.accountMenu.setFriendsCount(friendsStore.waiting);
       // An uploaded profile photo shows on the badge in place of the critter.
-      if (session) this.unwatchPhoto = watchOwnPhoto(session.userId, (url) => this.accountMenu?.setPhoto(url));
+      if (session) {
+        const stopPhoto = watchOwnPhoto(session.userId, (url) => this.accountMenu?.setPhoto(url));
+        // The pill wears the player's card: banner and title (beta 12).
+        const stopCard = watchOwnCard(session.userId, (card) => this.accountMenu?.setCard(card));
+        this.unwatchPhoto = () => {
+          stopPhoto();
+          stopCard();
+        };
+      }
     }
 
     // Last, once every element exists: `loadShinyLock` can turn a lock left
@@ -790,7 +800,7 @@ export class Hud {
         this.element.append(this.status.element);
         const bonus = outpostBonusModel(binding.store.yard);
         if (bonus) {
-          this.outpostBonus = new OutpostBonus(bonus, { classic: classicLook() });
+          this.outpostBonus = new OutpostBonus(bonus);
           this.element.append(this.outpostBonus.element);
         }
       }
@@ -825,6 +835,11 @@ export class Hud {
     if (!this.accountMenu) return false;
     this.accountMenu.openSettings(place);
     return true;
+  }
+
+  /** Opens Settings, as the account menu's Settings does (the new HUD's own Settings button). */
+  openSettings(): void {
+    this.accountMenu?.openSettings();
   }
 
   destroy(): void {

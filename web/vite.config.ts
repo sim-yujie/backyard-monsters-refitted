@@ -2,6 +2,12 @@ import { fileURLToPath, URL } from "node:url";
 import { loadEnv, type Plugin, type ProxyOptions } from "vite";
 // vitest/config re-exports Vite's defineConfig with the `test` block typed.
 import { defineConfig } from "vitest/config";
+import { artBase, pageArtBuiltUrl } from "./src/artFolders";
+
+/** Test workers' Node flags: web storage off where Node has it (see `test.poolOptions`). */
+const TEST_WORKER_ARGV = process.allowedNodeEnvironmentFlags.has("--webstorage")
+  ? ["--no-webstorage"]
+  : [];
 
 /**
  * Every top-level path the game server owns.
@@ -124,6 +130,9 @@ export default defineConfig(({ mode }) => {
   // directly, so the dev proxy would only get in the way.
   const useProxy = !env["VITE_SERVER_URL"];
 
+  // The art address (VITE_ART_URL, `src/artUrl.ts`); "" keeps every picture on the page.
+  const art = artBase(env["VITE_ART_URL"]);
+
   const proxy: Record<string, ProxyOptions> = {};
   if (useProxy) {
     for (const path of SERVER_PATHS) proxy[path] = { target, changeOrigin: true };
@@ -135,6 +144,12 @@ export default defineConfig(({ mode }) => {
     // even if someone puts it in this .env.
     envPrefix: ["VITE_", "TURNSTILE_SITE_KEY"],
     plugins: [preloadPixiStart()],
+    // The pictures of web/public that the CSS names in `url(...)` (the window skins, the stars)
+    // come from the art address like those the code names through `artUrl()` (Vercel request
+    // cut, 16 Dec 2026); fonts and the build's own files stay on the page.
+    experimental: {
+      renderBuiltUrl: (filename, { type }) => (type === "public" ? pageArtBuiltUrl(art, filename) : undefined),
+    },
     resolve: {
       alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
     },
@@ -166,6 +181,8 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: "node",
       include: ["src/**/*.test.ts"],
+      // The Inferno's next part (`INFERNO_NEXT`) is open for every test (`src/testing/infernoNextOn.ts`).
+      setupFiles: ["src/testing/infernoNextOn.ts"],
       // Worker threads, not the default child processes (#192). The forks
       // pool hands each worker its transformed modules as files in a temp
       // directory, one file per module, rewritten by every worker that asks
@@ -175,6 +192,16 @@ export default defineConfig(({ mode }) => {
       // often when two suites run at once). Threads get the code over their
       // message port and never touch the file.
       pool: "threads",
+      // Node 25+ has its own `localStorage` global (web storage, on by
+      // default), which hides jsdom's: `window.localStorage` is then
+      // undefined and the jsdom tests that use it fail (WorldChatBox,
+      // groundChoice, frostChain on the PC's Node 26). Each test worker starts
+      // with web storage off, so a local run matches CI's Node 24 without
+      // NODE_OPTIONS=--no-webstorage. Node 24 has no such flag and gets none.
+      poolOptions: {
+        threads: { execArgv: TEST_WORKER_ARGV },
+        forks: { execArgv: TEST_WORKER_ARGV },
+      },
     },
   };
 });

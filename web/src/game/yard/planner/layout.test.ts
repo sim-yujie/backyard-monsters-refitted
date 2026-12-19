@@ -7,7 +7,7 @@ import {
 } from "@/api/types";
 import fixture from "../../../../test/fixtures/baseload-sandbox-yard.json";
 import { readYard, type Yard } from "../yardModel";
-import { layoutMeta, payloadFor, planLoad } from "./layout";
+import { payloadFor, planLoad } from "./layout";
 import { Plan } from "./plan";
 
 /**
@@ -71,20 +71,6 @@ describe("old saved plans", () => {
     expect(result.didNotFit).toEqual([]);
     expect(result).not.toHaveProperty("plans");
     expect(plan.get(tower!)).not.toHaveProperty("plan");
-  });
-});
-
-describe("layoutMeta", () => {
-  it("names the drawer only when the layout keeps something in it", () => {
-    const layout = asLayout([]);
-    layout.updatedAt = "2026-10-05T00:00:00Z";
-    expect(layoutMeta(layout)).toMatch(/^0 buildings · expansion 6 · /);
-
-    layout.stored = [
-      { id: 1, t: 20 },
-      { id: 2, t: 20 },
-    ];
-    expect(layoutMeta(layout)).toMatch(/^0 buildings · 2 in storage · expansion 6 · /);
   });
 });
 

@@ -2,6 +2,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "@playwright/test";
 import { assertSafeSettings, settings } from "./settings";
+import { gpuChromiumArgs, gpuEnv, gpuPossible, type GpuCard } from "../support/gpuLaunch";
 
 /**
  * The layout check (owner, 15 Nov 2026): every window opened in Safari's
@@ -28,10 +29,14 @@ import { assertSafeSettings, settings } from "./settings";
  *   keeps a picture of every case, LAYOUT_IGNORE_KNOWN=1 also runs the cases
  *   in knownFailures.ts (to see a fix branch cure them), LAYOUT_FPS=0 draws the yard
  *   at the screen's rate (frameCap.ts: 5 frames a second by default), LAYOUT_ANTIALIAS=1
- *   keeps its smoothed edges. Results: e2e/layout/report/index.html
+ *   keeps its smoothed edges, LAYOUT_GPU=1 draws on the PC's graphics cards
+ *   (WSL only, see ../support/gpuLaunch.ts; BYMR_GPU=5070 or 3070 picks one,
+ *   else every fifth worker uses the 5070 Ti, the rest the 3070). Results: e2e/layout/report/index.html
  *   (npx playwright show-report e2e/layout/report).
  *
- * CI runs the same command in the `layout` job of .github/workflows/ci.yml.
+ * CI runs the same command in .github/workflows/ci.yml, split over five
+ * `layout-shard` jobs at once (LAYOUT_PROFILES picks each one's screens,
+ * LAYOUT_WORKERS=2); the `layout` job passes when all of them did.
  */
 
 assertSafeSettings();
@@ -42,6 +47,23 @@ const server = resolve(web, "../server");
 const ci = Boolean(process.env["CI"]);
 const home = process.env["HOME"] ?? "";
 
+/**
+ * LAYOUT_GPU=1 on a developer PC (17 Dec 2026): the browsers draw WebGL on a
+ * graphics card through Mesa's d3d12 driver instead of on the processor (no
+ * card on CI, so CI never sets it). The config is read again in each worker,
+ * so each worker picks its own card: workers 0 to 3 the 3070, 4 the 5070 Ti,
+ * and so on (owner, 18 Dec: the 3070 first, the monitors are on the 5070 Ti;
+ * the same four-to-one share as ../support/gpuLaunch.ts). BYMR_GPU names one card.
+ */
+const gpuCard = ((): GpuCard | null => {
+  if (ci || process.env["LAYOUT_GPU"] !== "1" || !gpuPossible()) return null;
+  const asked = process.env["BYMR_GPU"];
+  if (asked === "5070" || asked === "3070") return asked;
+  return Number(process.env["TEST_WORKER_INDEX"] ?? 0) % 5 === 4 ? "5070" : "3070";
+})();
+const browserEnv = { ...process.env, PULSE_SERVER: "unix:/nonexistent/no-sound" };
+const gpuBrowserEnv = gpuCard ? { ...browserEnv, ...gpuEnv(gpuCard, browserEnv) } : browserEnv;
+
 export default defineConfig({
   testDir: here,
   testMatch: /.*\.spec\.ts$/,
@@ -50,15 +72,23 @@ export default defineConfig({
   // A window test clicks through up to eight tabs, each polled until settled.
   timeout: 150_000,
   expect: { timeout: 10_000 },
-  // Each spec file is one group of screens sharing a signed-in page per
-  // screen; files spread over the workers, one account per worker.
-  fullyParallel: false,
-  workers: Number(process.env["LAYOUT_WORKERS"] ?? (ci ? 2 : 1)),
-  // No retries: a retry reboots a whole screen (minutes), and a layout fault
-  // that only shows sometimes should be seen, not hidden.
-  retries: 0,
+  // One test per screen, each booting its own signed-in page; the screens
+  // spread over the workers one by one (not a spec file's group at a time),
+  // one account per worker. CI: three workers on the runner's 4 processors
+  // (16 Dec 2026: with two, the 12 screens' 60+ minutes of work came to
+  // 34-37 minutes on a slow runner and once ran past the 40-minute limit).
+  // Since 17 Dec CI splits the screens over runners (five since 18 Dec) with two workers
+  // each (LAYOUT_WORKERS), as three workers slowed every screen.
+  fullyParallel: true,
+  workers: Number(process.env["LAYOUT_WORKERS"] ?? (ci ? 3 : 1)),
+  // One retry, for a browser crash only (crashRetry.ts, 18 Dec 2026): a
+  // first try that failed on the layout fails its retry at once, as a layout
+  // fault that only shows sometimes should be seen, not hidden. LAYOUT_RETRIES=0 turns it off.
+  retries: Number(process.env["LAYOUT_RETRIES"] ?? 1),
   // Under the CI job's 60 minutes, so the report is still written and uploaded.
-  globalTimeout: 40 * 60_000,
+  // (Every step in the new HUD and its own step, beta 12: 50 of the job's 60 minutes.)
+  // CI's shards set a shorter one under their own job limit (LAYOUT_GLOBAL_TIMEOUT_MIN).
+  globalTimeout: Number(process.env["LAYOUT_GLOBAL_TIMEOUT_MIN"] ?? 50) * 60_000,
   reporter: [
     ["list"],
     ["html", { outputFolder: resolve(here, "report"), open: "never" }],
@@ -71,7 +101,7 @@ export default defineConfig({
     // on CI, and once in more (17 Dec 2026; frameCap.ts eases the drawing).
     actionTimeout: 20_000,
     // No sound from test browsers (owner, 15 Nov 2026): point WebKit at a sound server that does not exist.
-    launchOptions: { env: { ...process.env, PULSE_SERVER: "unix:/nonexistent/no-sound" } },
+    launchOptions: { env: gpuBrowserEnv },
   },
   projects: [
     { name: "webkit", use: { browserName: "webkit" }, testIgnore: /android\.spec\.ts$/ },
@@ -79,7 +109,13 @@ export default defineConfig({
     {
       name: "android-chromium",
       testMatch: /android\.spec\.ts$/,
-      use: { browserName: "chromium", launchOptions: { args: ["--mute-audio"] } },
+      use: {
+        browserName: "chromium",
+        launchOptions: {
+          args: ["--mute-audio", ...(gpuCard ? gpuChromiumArgs(gpuCard) : [])],
+          ...(gpuCard ? { env: gpuBrowserEnv } : {}),
+        },
+      },
     },
   ],
   webServer: [
@@ -108,6 +144,8 @@ export default defineConfig({
         QUIET_LOGIN: "1",
         DEV_SANDBOX: "true",
         INFERNO_ENABLED: process.env["INFERNO_ENABLED"] ?? "on",
+        // Beta 12's Inferno part (`INFERNO_NEXT`, off on live until opened): on, so its windows are checked too.
+        INFERNO_NEXT: process.env["INFERNO_NEXT"] ?? "on",
         USE_VERSION_MANAGEMENT: "disabled",
         // Background sweeps a short test run does not need.
         ATTACK_FINALISER_SWEEP: "off",

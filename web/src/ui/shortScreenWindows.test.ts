@@ -24,17 +24,15 @@ const read = (path: string): string =>
 
 /** Every middle window (a `centreWindow(` caller) and the stylesheets that size it. */
 const WINDOWS: Record<string, readonly string[]> = {
-  "monsters/MonstersScreen.ts": ["styles/monsters.css"],
+  "monsters/BuildingWindow.ts": ["styles/monsters.css", "styles/monster-window.css"],
   "siege/SiegeScreen.ts": ["styles/monsters.css", "styles/siege.css"],
   "yard/ShopScreen.ts": ["styles/shop.css"],
   "mail/MailboxScreen.ts": ["styles/mail.css"],
   "friends/FriendsScreen.ts": ["friends/friends.css"],
   "achievements/AchievementsScreen.ts": ["achievements/achievements.css"],
   "defences/DefencesScreen.ts": ["styles/defences.css"],
-  "notifications/NotificationPanel.ts": ["styles/notifications.css"],
   "goals/GoalsPanel.ts": ["goals/goals.css"],
   "events/EventsPanel.ts": ["events/events.css"],
-  "quests/QuestsPanel.ts": ["quests/quests.css"],
   "yard/BuildMenu.ts": ["styles/build-menu.css"],
 };
 

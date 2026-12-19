@@ -21,7 +21,7 @@ import { yardKindOf } from "../yardplanner/costs.js";
  * culls.
  *
  * On the Inferno yard the housing is its Housing Bunkers (128, capacity
- * 200/300/520/780/1140/1820, `HOUSING.as:65` `HOUSINGBUNKER`) and the
+ * 200/300/520/780/1140/1500, `HOUSING.as:65` `HOUSINGBUNKER`, level 6 cut from 1,820 in beta 12) and the
  * expansion is the Inferno shop's `EXHI` (`docs/design/inferno.md` WP 2.3).
  */
 

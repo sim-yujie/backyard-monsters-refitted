@@ -1,0 +1,146 @@
+# The window sheet (owner, 17 Dec 2026): a picture of every window the layout check opens (web/e2e/layout/windows.ts,
+# each tab, a building's side panel, the attack dock) on a phone (390x844)
+# and a PC (1366x768), laid out on
+# labelled contact sheets for the lead to look through. Modern only: the
+# interface is the same in both looks (owner, 17 Dec 2026, desk win-one-ui1;
+# the Classic switch changes only the yard art), so Classic pages would repeat
+# the Modern ones (WIN_SHEET_LOOKS=classic still shoots them by hand). One artifact,
+# `win-sheet`: sheets/<look>-<screen>-pNN.jpg (+ .txt lists) and every single
+# picture in shots/<look>-<screen>/. Fetch the newest with
+# tools/win-sheet-fetch.sh.
+#
+# Its own workflow, apart from CI: it does not slow the `layout` job or run
+# on pull requests. It judges nothing; it fails only when it cannot take
+# pictures (the game never boots).
+#
+# Only on demand (owner, 18 Dec 2026; it ran after every merge into revamp
+# until then, two long jobs each time): release prep starts it on the commit
+# to release (.claude/skills/release-prep, with the full CI check), and the
+# lead can start it any time:
+#   gh workflow run win-sheet.yml --ref revamp
+name: Window sheet
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Started twice in quick succession: only the newest one's sheet is needed.
+concurrency:
+  group: win-sheet-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    name: pictures ${{ matrix.look }} ${{ matrix.profile }}
+    runs-on: ubuntu-latest
+    # Setup takes 4-13 minutes (the browsers' packages), the pictures ~10-20.
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        look: [modern]
+        profile: [phone-upright, desktop]
+    services:
+      postgres:
+        image: postgres:18.1
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: bym_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:8.10.1
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: ci-only
+      DB_NAME: bym_ci
+      SECRET_KEY: ci-only-test-key
+      LAYOUT_DB_NAME: bym_ci
+      LAYOUT_REDIS_URL: redis://localhost:6379/1
+      LAYOUT_SERVER_LOG: "1"
+      LAYOUT_PROFILES: ${{ matrix.profile }}
+      WIN_SHEET_LOOKS: ${{ matrix.look }}
+      LAYOUT_WORKERS: "1"
+      LAYOUT_GLOBAL_TIMEOUT_MIN: "35"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install server packages
+        working-directory: server
+        run: bun install --frozen-lockfile
+      - name: Install web packages
+        working-directory: web
+        run: bun install --frozen-lockfile
+      - name: Build the test database (as db:init does)
+        working-directory: server
+        env:
+          ENV: prod
+        run: |
+          bun --bun x mikro-orm schema:create -r
+          bun --bun x mikro-orm migration:up
+      - name: Install WebKit
+        working-directory: web
+        run: npx playwright install --with-deps webkit
+      - name: Runner processor
+        run: |
+          echo "$(nproc) processors, $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
+      - name: Pictures of every window (${{ matrix.look }}, ${{ matrix.profile }})
+        working-directory: web
+        run: npm run test:win-sheet
+      # Whatever pictures there are, even after a step above failed part-way.
+      - name: Contact sheets
+        if: always()
+        working-directory: web
+        run: node tools/win-sheet-compose.mjs e2e/layout/win-sheet
+      - name: Upload the pictures and sheets
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: win-sheet-part-${{ matrix.look }}-${{ matrix.profile }}
+          path: |
+            web/e2e/layout/win-sheet/shots
+            web/e2e/layout/win-sheet/sheets
+          retention-days: 3
+          if-no-files-found: ignore
+
+  # The parts in one artifact, `win-sheet` (what tools/win-sheet-fetch.sh downloads).
+  sheet:
+    needs: shots
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: One artifact
+        uses: actions/upload-artifact/merge@v4
+        with:
+          name: win-sheet
+          pattern: win-sheet-part-*
+          delete-merged: true
+          retention-days: 14
+      - name: The run's sheet
+        env:
+          SHOTS: ${{ needs.shots.result }}
+        run: |
+          echo "pictures jobs: $SHOTS"
+          echo "Fetch it: tools/win-sheet-fetch.sh --run $GITHUB_RUN_ID" >> "$GITHUB_STEP_SUMMARY"

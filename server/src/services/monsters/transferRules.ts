@@ -1,4 +1,6 @@
 import { monsterStats } from "../../game-data/stats/monsterStats.js";
+import { COMPOUND_CAPACITY_BEFORE_NEXT, INFERNO_TRAITS } from "../../game-data/buildingCosts.js";
+import { infernoConfig } from "../../config/InfernoConfig.js";
 import { BaseType } from "../../enums/Base.js";
 import type { BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
 import type { JsonObject } from "../../types/JsonObject.js";
@@ -62,10 +64,23 @@ export const HOUSING_BUNKER_BUILDING_TYPE = 128;
 export const MR2_HOUSING_CAPACITY = [200, 260, 320, 380, 450, 540];
 
 /**
- * Housing Bunker capacity by level, 1..6
- * (`client/scripts/INFERNOYARDPROPS.as:6067`). Map Room 2 does not override it.
+ * Housing Bunker (Compound) capacity by level, 1..6: Flash's
+ * (`client/scripts/INFERNOYARDPROPS.as:6067`) with level 6 cut from 1,820 to
+ * 1,500 (beta 12, owner 5 Dec 2026: up to three Compounds, 4,500 in all). Read
+ * from the generated Inferno trait rows (`web/tools/lib/infernoYard.mjs`), so
+ * the client's room and the server's cannot drift. Map Room 2 does not
+ * override it.
  */
-export const HOUSING_BUNKER_CAPACITY = [200, 300, 520, 780, 1140, 1820];
+export const HOUSING_BUNKER_CAPACITY: readonly number[] = INFERNO_TRAITS[HOUSING_BUNKER_BUILDING_TYPE]?.capacity ?? [];
+
+/**
+ * The Compound's room by level as the server's switch has it: beta 12's
+ * {@link HOUSING_BUNKER_CAPACITY} (level 6 at 1,500) while `INFERNO_NEXT` is
+ * on, else Flash's ladder with level 6 at 1,820 (owner, 18 Dec 2026, desk
+ * inferno-hide1: "compound=keep" until the bigger yard opens).
+ */
+export const housingBunkerCapacity = (): readonly number[] =>
+  infernoConfig.next ? HOUSING_BUNKER_CAPACITY : COMPOUND_CAPACITY_BEFORE_NEXT;
 
 /**
  * The "Housing Expansion" store item (`EXH`, `EXHI` in the Inferno) multiplies
@@ -289,7 +304,7 @@ export const deriveHousingCapacity = ({
   if (!buildingData) return 0;
 
   const type = inferno ? HOUSING_BUNKER_BUILDING_TYPE : HOUSING_BUILDING_TYPE;
-  const table = inferno ? HOUSING_BUNKER_CAPACITY : MR2_HOUSING_CAPACITY;
+  const table = inferno ? housingBunkerCapacity() : MR2_HOUSING_CAPACITY;
 
   let capacity = 0;
 

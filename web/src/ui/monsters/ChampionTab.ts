@@ -8,12 +8,22 @@ import { crystalsHeld } from "@/game/events/crystals";
 import { CrystalAbilities, crystalIcon } from "./CrystalAbilities";
 import {
   MonsterBuilding,
+  MonstersTabId,
   type MonstersFocus,
   type MonstersTab,
   type MonstersTabContext,
 } from "./monstersTab";
 
-type ChampionTabView = "cage" | "chamber" | "abilities";
+export type ChampionTabView = "cage" | "chamber" | "abilities";
+
+/** Which views a window's tab offers (owner, 15 Dec 2026). */
+export interface ChampionTabOptions {
+  /**
+   * The Champion Cage's Champion tab: `["cage", "abilities"]`; the Champion
+   * Chamber's Freeze tab: `["chamber"]`. All three when left out.
+   */
+  readonly views?: readonly ChampionTabView[];
+}
 
 /**
  * The Champion tab (owner, 12 Nov 2026: "can the champion panel be migrated
@@ -33,6 +43,11 @@ type ChampionTabView = "cage" | "chamber" | "abilities";
  * A yard holds one cage and one chamber (`YARD_PROPS.as` quantities), so
  * there is one of each panel at most; a view whose building is missing has
  * no switch button.
+ *
+ * Since 15 Dec 2026 each building has its own window (owner: "Champion is via
+ * the cage. Freeze is via the chamber"): the Cage's Champion tab offers Cage
+ * and Abilities, the Chamber's Freeze tab the Chamber alone, with no switch.
+ * The cage's "Chamber" link opens the Chamber's window.
  */
 export class ChampionTab implements MonstersTab {
   readonly element: HTMLElement;
@@ -54,12 +69,17 @@ export class ChampionTab implements MonstersTab {
   private readonly switchChamber: HTMLButtonElement;
   private readonly switchAbilities: HTMLButtonElement;
   private readonly switchCount: HTMLElement;
+  /** The Cage | Chamber | Abilities switch, hidden when the tab offers one view. */
+  private readonly switchGroup: HTMLElement;
   private readonly chamberCount: HTMLElement;
-  private view: ChampionTabView = "cage";
+  private readonly views: readonly ChampionTabView[];
+  private view: ChampionTabView;
 
-  constructor(context: MonstersTabContext, actions?: ChampionActions) {
+  constructor(context: MonstersTabContext, actions?: ChampionActions, options: ChampionTabOptions = {}) {
     this.context = context;
     this.actions = actions;
+    this.views = options.views && options.views.length > 0 ? options.views : ["cage", "chamber", "abilities"];
+    this.view = this.views[0] ?? "cage";
 
     this.element = document.createElement("div");
     this.element.className = "champion-tab";
@@ -77,6 +97,7 @@ export class ChampionTab implements MonstersTab {
     // Cage | Chamber | Abilities: the chamber and the crystals sit beside the cage, not in a 7th tab.
     const views = document.createElement("div");
     views.className = "champion-tab__views";
+    this.switchGroup = views;
     views.setAttribute("role", "group");
     views.setAttribute("aria-label", "Champion view");
     this.switchCage = viewButton("Cage", "cage");
@@ -114,6 +135,7 @@ export class ChampionTab implements MonstersTab {
   }
 
   private setView(view: ChampionTabView): void {
+    if (!this.views.includes(view)) return;
     this.view = view;
     this.syncView();
     this.render();
@@ -121,8 +143,8 @@ export class ChampionTab implements MonstersTab {
 
   /** The view shown: the one picked, unless its building is gone (then the cage, else the chamber). */
   private get shown(): ChampionTabView {
-    const cage = this.buildingOf(MonsterBuilding.CHAMPION_CAGE) !== null;
-    const chamber = this.buildingOf(MonsterBuilding.CHAMPION_CHAMBER) !== null;
+    const cage = this.views.includes("cage") && this.buildingOf(MonsterBuilding.CHAMPION_CAGE) !== null;
+    const chamber = this.views.includes("chamber") && this.buildingOf(MonsterBuilding.CHAMPION_CHAMBER) !== null;
     if (this.view === "cage" && !cage && chamber) return "chamber";
     if (this.view === "chamber" && !chamber) return "cage";
     return this.view;
@@ -133,8 +155,12 @@ export class ChampionTab implements MonstersTab {
     this.scroll.hidden = shown !== "cage";
     this.chamberView.hidden = shown !== "chamber";
     this.abilitiesView.hidden = shown !== "abilities";
-    this.switchCage.hidden = this.buildingOf(MonsterBuilding.CHAMPION_CAGE) === null;
-    this.switchChamber.hidden = this.buildingOf(MonsterBuilding.CHAMPION_CHAMBER) === null;
+    this.switchCage.hidden = !this.views.includes("cage") || this.buildingOf(MonsterBuilding.CHAMPION_CAGE) === null;
+    this.switchChamber.hidden =
+      !this.views.includes("chamber") || this.buildingOf(MonsterBuilding.CHAMPION_CHAMBER) === null;
+    this.switchAbilities.hidden = !this.views.includes("abilities");
+    this.switchGroup.hidden =
+      [this.switchCage, this.switchChamber, this.switchAbilities].filter((button) => !button.hidden).length < 2;
     this.switchCage.setAttribute("aria-pressed", String(shown === "cage"));
     this.switchChamber.setAttribute("aria-pressed", String(shown === "chamber"));
     this.switchAbilities.setAttribute("aria-pressed", String(shown === "abilities"));
@@ -155,14 +181,14 @@ export class ChampionTab implements MonstersTab {
   }
 
   show(focus: MonstersFocus): void {
-    if (focus.view) {
+    if (focus.view && this.views.includes(focus.view)) {
       this.view = focus.view;
     } else if (focus.buildingId !== undefined) {
       // A building's Open button: the Chamber's opens its view, the Cage's the cage.
       const chamber = this.buildingOf(MonsterBuilding.CHAMPION_CHAMBER);
       const cage = this.buildingOf(MonsterBuilding.CHAMPION_CAGE);
-      if (chamber && focus.buildingId === chamber.id) this.view = "chamber";
-      else if (cage && focus.buildingId === cage.id) this.view = "cage";
+      if (chamber && focus.buildingId === chamber.id && this.views.includes("chamber")) this.view = "chamber";
+      else if (cage && focus.buildingId === cage.id && this.views.includes("cage")) this.view = "cage";
     }
     this.syncView();
     this.render();
@@ -204,9 +230,15 @@ export class ChampionTab implements MonstersTab {
     const store = this.store;
     const actions = this.actions ? { actions: this.actions } : {};
 
-    const cage = this.buildingOf(MonsterBuilding.CHAMPION_CAGE);
+    const cage = this.views.includes("cage") ? this.buildingOf(MonsterBuilding.CHAMPION_CAGE) : null;
     if (cage && !this.champion) {
-      this.champion = new ChampionPanel({ store, ...actions, openChamber: () => this.setView("chamber") });
+      this.champion = new ChampionPanel({
+        store,
+        ...actions,
+        // The Chamber is its own building's window when this tab has no Chamber view.
+        openChamber: () =>
+          this.views.includes("chamber") ? this.setView("chamber") : this.context.showTab(MonstersTabId.FREEZE),
+      });
       this.cageSection.append(this.champion.element);
     } else if (!cage && this.champion) {
       this.champion.destroy();
@@ -214,7 +246,7 @@ export class ChampionTab implements MonstersTab {
     }
     this.cageSection.hidden = !cage;
 
-    const chamber = this.buildingOf(MonsterBuilding.CHAMPION_CHAMBER);
+    const chamber = this.views.includes("chamber") ? this.buildingOf(MonsterBuilding.CHAMPION_CHAMBER) : null;
     if (chamber && !this.chamber) {
       this.chamber = new ChamberPanel({ store, ...actions, popups: () => this.popups() });
       this.chamberSection.append(this.chamber.element);

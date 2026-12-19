@@ -3,7 +3,7 @@ title: Your living yard and Daydream
 description: Weather, 4 looks and weather sounds for your main yard in Modern, and Daydream, to leave your yard on screen.
 order: 16
 icon: /images/guides/living-card.webp
-updated: 2026-12-12
+updated: 2026-12-19
 ---
 
 In the **Modern** look, your own main yard is alive: grass and flowers sway in the wind, butterflies and birds fly over, leaves blow past and rain leaves puddles. It is for looks only: the weather changes no fight, harvester or timer.
@@ -42,6 +42,7 @@ Daydream keeps your yard on screen with no buttons, to leave on while you work o
 
 - Tap **More**, then **Daydream** (the moon). It is there in Modern, on your main yard.
 - Or wait: after 10 minutes without a tap, the **Still there?** warning offers **Switch to Daydream**.
+- Or do nothing: when the **Still there?** or **Stay protected?** countdown runs out on your main yard, the game goes into Daydream by itself instead of the away screen. Any tap, click or key brings you back.
 
 <img class="narrow" src="/images/guides/living-more.webp" alt="The More menu open, with the Daydream button (a moon) top left" width="720" height="856" loading="lazy">
 
@@ -52,7 +53,7 @@ In Daydream:
 - At night, fireflies come out.
 - Music stops; only the weather sounds play. The screen stays on where the browser allows it.
 - You are **offline**: other players see you as offline, and nothing is collected or built.
-- Tap the screen, then **Back to game**. The game reloads.
+- Tap the screen, then **Back to game**. The game reloads. (After a countdown ran out, any tap or key wakes you at once.)
 
 ![Daydream at night: the yard under a blue night light, with no buttons on screen](/images/guides/living-night.webp)
 

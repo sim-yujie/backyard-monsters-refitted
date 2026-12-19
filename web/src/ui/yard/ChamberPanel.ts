@@ -63,6 +63,9 @@ export const THAW_SHORT: Readonly<Record<ThawProblem, string>> = {
 };
 
 /** How long a done or refused line stays over the row before the lock line comes back. */
+/** What a frozen champion keeps: the Chamber's foot line and its detail pop-up's. */
+export const FROZEN_KEEPS = "Frozen: keeps its level, never hungry.";
+
 const STATUS_SECONDS = 4;
 
 export class ChamberPanel {
@@ -143,7 +146,7 @@ export class ChamberPanel {
       this.row.replaceChildren(...cards.map((card) => this.card(card, view)));
       this.row.dataset["count"] = String(cards.length);
       // Flash's long sentence, cut to what a frozen champion keeps.
-      const foot = note("Frozen champions keep their level and do not get hungry.");
+      const foot = note(FROZEN_KEEPS);
       foot.classList.add("chamber__foot");
       this.body.replaceChildren(this.rail, foot);
       this.row.scrollLeft = left;
@@ -350,7 +353,7 @@ export class ChamberPanel {
     this.detail?.popup.close();
     const popup = new Popup({
       title: "Champion",
-      className: "chamber-detail",
+      className: "chamber-detail kit win-chamber",
       onClose: () => {
         if (this.detail?.popup === popup) {
           this.detail = null;
@@ -408,7 +411,7 @@ export class ChamberPanel {
     acts.className = "champion__acts chamber-detail__acts";
     acts.append(act);
     box.append(frame(one.entry, one.level, caged ? "caged" : "frozen", "chamber-detail__frame"), words);
-    detail.popup.setContent(box, acts, hint, note("Frozen champions keep their level and do not get hungry."));
+    detail.popup.setContent(box, acts, hint, note(FROZEN_KEEPS));
     this.syncPending();
   }
 

@@ -159,6 +159,8 @@ describe("YardSwitcher", () => {
     const list = switcher.element.querySelector<HTMLElement>(".yard-switcher__list")!;
     // The list hangs from the switcher: its bottom is fixed at 660.
     list.getBoundingClientRect = () => rect(150, 25, 300, 510);
+    // The capsule under it: the list opens upward (a list hanging down is the stylesheet's to cap).
+    button().getBoundingClientRect = () => rect(668, 25, 120, 52);
     button().click();
     expect(list.style.maxHeight).toBe("min(60vh, 34rem, 488px)");
 

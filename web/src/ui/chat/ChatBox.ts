@@ -1,5 +1,8 @@
 import { modalLayer } from "@/ui/events/WhatsNewDialog";
 import { openProfile } from "@/ui/profile/ProfileDialog";
+import { cardProfileOf } from "@/ui/profile/titles";
+import { playerCard } from "@/ui/card/playerCard";
+import type { ShownTitle } from "@/api/titles";
 import { ApiError } from "@/api/http";
 import type { ChatApi } from "@/api/chat";
 import {
@@ -27,6 +30,16 @@ import { playerPicture, showPlayerPicture } from "@/game/playerPicture";
 import type { FriendsApi } from "@/api/friends";
 import type { FriendRelations } from "@/game/friends/friendRelations";
 import "@/ui/styles/chat.css";
+import "@/ui/styles/chat-ticker.css";
+import { isPhoneLayout } from "@/ui/phoneLayout";
+import {
+  CHAT_TICKER,
+  CHAT_TICKER_TEXT,
+  atNodes,
+  levelOf,
+  mentions,
+  nameOnly,
+} from "./chatTicker";
 
 /**
  * The yard's world chat box (#282): a see-through box in the top-left corner
@@ -68,12 +81,72 @@ export interface ChatBoxOptions {
   readonly onShowOnMap?: (cell: { readonly x: number; readonly y: number }) => void;
   /** The friend request flow behind Add friend; the game's own unless a test swaps it. */
   readonly friends?: { readonly api?: FriendsApi; readonly relations?: FriendRelations };
+  /** The Ticker Dock (`chatTicker.ts`) or the old box; {@link CHAT_TICKER} unless a test picks. */
+  readonly ticker?: boolean;
+  /**
+   * A second tab beside Chat in the open chat (the new HUD's My yards, owner
+   * 16 Dec 2026): its page ({@link ChatBox.pageElement}) holds what another
+   * part of the screen puts there. Chat is the tab shown on opening.
+   */
+  readonly page?: ChatPage;
 }
+
+/** The open chat's second tab: its id and its word. */
+export interface ChatPage {
+  readonly id: string;
+  readonly label: string;
+}
+
+/** The open chat's own tab: the rooms, the lines and the input. */
+export const CHAT_PAGE = "chat";
+
+/** How far a phone's open chat sheet is pulled up: half way (the dock stays usable) or the whole screen. */
+export type ChatSheet = "half" | "full";
+
+/** Pixels a finger moves before a press on the sheet's head counts as a drag. */
+const DRAG_SLOP = 8;
+/** Pixels a drag must cover to move the sheet a step up or down. */
+export const SHEET_FLICK = 60;
+/** The shortest a sheet is drawn while dragged down: its head and a line. */
+const SHEET_MIN_DRAG = 96;
+/** The room the window's sign takes above a full sheet (chat-ticker.css `--tk-sign-room`). */
+const SHEET_SIGN_ROOM = 26;
+/** Keyboard heights under this are the browser's own bars coming and going. */
+const KEYBOARD_MIN = 80;
+
+/**
+ * Whether a half sheet leaves room for a conversation: not on a phone on its
+ * side (500 px tall or less), where half way up showed about one line
+ * (astra, 16 Dec 2026). There the ticker opens the full sheet.
+ */
+export const halfSheetFits = (): boolean => typeof window === "undefined" || window.innerHeight > 500;
+
+/**
+ * Where a phone's chat sheet settles after its head is dragged `pulled`
+ * pixels up (negative: down): a step up or down per {@link SHEET_FLICK},
+ * two steps for a long drag; null is folded back to the ticker.
+ */
+export const sheetAfterDrag = (from: ChatSheet, pulled: number): ChatSheet | null => {
+  const steps = ["fold", "half", "full"] as const;
+  const at = steps.indexOf(from);
+  const by = Math.abs(pulled) < SHEET_FLICK ? 0 : Math.abs(pulled) < SHEET_FLICK * 4 ? 1 : 2;
+  const next = steps[Math.max(0, Math.min(2, at + Math.sign(pulled) * by))] ?? "fold";
+  return next === "fold" ? null : next;
+};
+
+/**
+ * How long the Mute ask's own Mute button waits before it counts (ms): the
+ * second tap of a double tap on the strip's Mute can land on it.
+ */
+export const MUTE_ASK_ARM_MS = 400;
 
 /** The strip's words: each button's tooltip and screen-reader name, and its tiny label. */
 export const CHAT_STRIP_TEXT = {
   profile: (name: string): string => `${name}'s profile`,
   mute: "Mute",
+  /** Mute asks once more first, for a slipped finger (owner, 18 Dec 2026); Unmute does not. */
+  muteAsk: (name: string): string => `Mute ${name}? You won't see their messages.`,
+  cancel: "Cancel",
   unmute: "Unmute",
   viewYard: "View yard",
   report: "Report",
@@ -115,6 +188,9 @@ const coarsePointer = (): boolean =>
 /** Global's tab. */
 export const GLOBAL_LABEL = "\u{1F310} Global";
 
+/** Global's tab in the Ticker Dock, whose header row has no room for the globe. */
+export const TICKER_GLOBAL_LABEL = "Global";
+
 /** What a room's tab says: "🌐 Global", "Alliance" (beside its shield) or "🇵🇭 Philippines". */
 export const roomLabel = (room: ChatRoom): string =>
   room.kind === "alliance"
@@ -139,6 +215,10 @@ export const globalRuleText = (hasCountryRoom: boolean): string =>
   hasCountryRoom
     ? "Global chat is in English. Use your country chat for your own language."
     : "Global chat is in English.";
+
+/** Ticker Dock: Global's line, short enough for a phone's row (astra, 16 Dec 2026). */
+export const tickerRuleText = (hasCountryRoom: boolean): string =>
+  hasCountryRoom ? "Global: English · your language: flag tab" : "Global: English";
 
 /** What the chat filter puts where it cut a link (`services/chat/chatFilter.ts` `LINK_REMOVED`). */
 export const LINK_REMOVED = "[link removed]";
@@ -199,22 +279,63 @@ export class ChatBox {
   private readonly send: HTMLButtonElement;
   private readonly unsubscribe: () => void;
 
+  /** The Ticker Dock's look (`chatTicker.ts`); the old box when false. */
+  private readonly ticker: boolean;
+  /** Ticker Dock: the folded ticker's two newest lines, inside the tab. */
+  private readonly tickerLines: HTMLElement | null = null;
+  /** Ticker Dock: how many lines came in since the chat was folded. */
+  private readonly badge: HTMLElement | null = null;
+  /** Ticker Dock: one of those lines names the player. */
+  private readonly ping: HTMLElement | null = null;
+  /** Ticker Dock: the open chat's head, a game window's: its sign, its close disc and (a phone's sheet) its grip. */
+  private readonly head: HTMLElement | null = null;
+  private readonly closeButton: HTMLButtonElement | null = null;
+  /** Ticker Dock on a phone: how far the bottom sheet is pulled up while open. */
+  private sheet: ChatSheet = "half";
+  /** A drag of the sheet's head (or the folded ticker) under way. */
+  private drag: { readonly id: number; readonly y: number; readonly height: number; moved: boolean; readonly from: "head" | "tab" } | null = null;
+  /** The press that ended a drag of the ticker: its click must not open the chat again. */
+  private dragged = false;
+  /** Whether the lines were last scrolled to the newest. */
+  private atEnd = true;
+  /** Keeps the newest line in sight as the lines' box changes height. */
+  private resizeWatch: ResizeObserver | null = null;
+  /** Stops following the phone's on-screen keyboard (visualViewport). */
+  private stopKeyboard: (() => void) | null = null;
+  /** Ticker Dock: the newest line's time when the chat was last open (or first heard); null before any. */
+  private seenTs: number | null = null;
+  /** Ticker Dock: what the ticker was last drawn from. */
+  private tickerKey = "";
+
   private state: ChatState;
   private open = false;
+  /** The Chat / second-page tabs, with a {@link ChatBoxOptions.page}. */
+  private readonly pageTabs: HTMLElement | null = null;
+  /** The second tab's page: the part of the screen that asked for it fills it. */
+  readonly pageElement: HTMLElement | null = null;
+  /** The tab the open chat shows: {@link CHAT_PAGE} or the second page's id. */
+  private shownPage: string = CHAT_PAGE;
+  private readonly pageListeners = new Set<(page: string | null) => void>();
+  /** The page the listeners last heard. */
+  private lastToldPage: string | null = null;
   /** The line whose speaker's strip is showing; null when none is. */
   private picked: ChatLine | null = null;
   /** The strip's question or answer, when it shows one instead of the actions. */
-  private pickedNote: { text: string; confirmReport?: boolean } | null = null;
+  private pickedNote: { text: string; confirmReport?: boolean; confirmMute?: boolean } | null = null;
+  /** When the Mute ask went up (Date.now), for {@link MUTE_ASK_ARM_MS}. */
+  private muteAskedAt = 0;
   /** What the lines were last drawn from; null before the first draw. */
   private drawn: {
     readonly entries: readonly ChatEntry[];
     readonly muted: ReadonlySet<number>;
     readonly channel: string | null;
     readonly open: boolean;
+    readonly me: string | null;
   } | null = null;
 
   constructor(private readonly options: ChatBoxOptions) {
     this.state = options.session.current;
+    this.ticker = options.ticker ?? CHAT_TICKER;
 
     this.element = document.createElement("section");
     this.element.className = "chat-box";
@@ -230,7 +351,60 @@ export class ChatBox {
     this.tabLabel.textContent = "World chat";
     const close = icon("close", 14, "chat-box__close-icon");
     this.tab.append(this.dot, this.tabLabel, close);
-    this.tab.addEventListener("click", () => this.setOpen(!this.open));
+    this.tab.addEventListener("click", () => {
+      if (this.dragged) {
+        this.dragged = false;
+        return;
+      }
+      this.setOpen(!this.open);
+    });
+
+    if (this.ticker) {
+      this.element.classList.add("chat-box--ticker");
+      // The folded ticker: the painted speech bubble with its marks, then the two newest lines.
+      const mark = document.createElement("span");
+      mark.className = "chat-box__mark";
+      this.badge = document.createElement("span");
+      this.badge.className = "chat-box__badge";
+      this.badge.hidden = true;
+      this.ping = document.createElement("span");
+      this.ping.className = "chat-box__ping";
+      this.ping.textContent = "@";
+      this.ping.title = CHAT_TICKER_TEXT.mentioned;
+      this.ping.hidden = true;
+      mark.append(gameIcon("chat", { size: 32, decorative: true, className: "chat-box__bubble" }), this.badge, this.ping);
+      this.tickerLines = document.createElement("span");
+      this.tickerLines.className = "chat-box__ticker";
+      this.tab.prepend(mark);
+      this.tab.append(this.tickerLines);
+      this.tab.addEventListener("pointerdown", (event) => this.startDrag(event, "tab"));
+
+      // Open, the chat is a game window (owner, beta 12): the window's sign on
+      // its top edge and the painted close disc, which folds it back to the
+      // ticker. On a phone the head is the sheet's handle, with a grip.
+      this.head = document.createElement("div");
+      this.head.className = "panel__titlebar chat-box__head";
+      const grip = document.createElement("span");
+      grip.className = "chat-box__grip";
+      grip.setAttribute("aria-hidden", "true");
+      const title = document.createElement("h2");
+      title.className = "panel__title chat-box__title";
+      title.textContent = CHAT_TICKER_TEXT.title;
+      this.closeButton = document.createElement("button");
+      this.closeButton.type = "button";
+      this.closeButton.className = "btn chat-box__close";
+      this.closeButton.setAttribute("aria-label", CHAT_TICKER_TEXT.close);
+      this.closeButton.title = CHAT_TICKER_TEXT.fold;
+      this.closeButton.textContent = "\u00d7";
+      this.closeButton.addEventListener("click", () => this.setOpen(false));
+      this.head.append(grip, title, this.closeButton);
+      this.head.addEventListener("pointerdown", (event) => this.startDrag(event, "head"));
+      for (const target of [this.head, this.tab]) {
+        target.addEventListener("pointermove", (event) => this.moveDrag(event));
+        target.addEventListener("pointerup", (event) => this.endDrag(event));
+        target.addEventListener("pointercancel", () => this.cancelDrag());
+      }
+    }
 
     this.rooms = document.createElement("div");
     this.rooms.className = "tab-row chat-box__rooms";
@@ -253,6 +427,17 @@ export class ChatBox {
     this.lines.className = "chat-box__lines";
     this.lines.setAttribute("aria-live", "polite");
     this.lines.addEventListener("click", (event) => this.onLinesClick(event));
+    // Read to the newest line, the newest line stays in sight when the lines
+    // get shorter (the keyboard coming up, a sheet pulled down: astra, round 3).
+    this.lines.addEventListener("scroll", () => {
+      this.atEnd = this.lines.scrollHeight - this.lines.scrollTop - this.lines.clientHeight < 24;
+    }, { passive: true });
+    if (typeof ResizeObserver === "function") {
+      this.resizeWatch = new ResizeObserver(() => {
+        if (this.open && this.atEnd) this.scrollToEnd();
+      });
+      this.resizeWatch.observe(this.lines);
+    }
 
     this.status = document.createElement("div");
     this.status.className = "chat-box__status";
@@ -267,6 +452,12 @@ export class ChatBox {
     this.player = document.createElement("div");
     this.player.className = "chat-box__player";
     this.player.hidden = true;
+    // Escape backs out of the strip's Mute ask, muting no one.
+    this.player.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !this.pickedNote?.confirmMute || !this.picked) return;
+      event.stopPropagation();
+      this.cancelMute(this.picked);
+    });
 
     this.form = document.createElement("form");
     this.form.className = "chat-box__form";
@@ -289,8 +480,37 @@ export class ChatBox {
     this.input.addEventListener("keydown", (event) => {
       if (event.key === "Escape") this.setOpen(false);
     });
+    // A phone's sheet goes full height while typing, its input kept over the keyboard.
+    if (this.ticker) this.input.addEventListener("focus", () => {
+      if (this.open && isPhoneLayout()) this.setSheet("full");
+    });
 
     this.element.append(this.tab, this.rooms, this.rule, this.lines, this.status, this.player, this.form);
+    if (this.head) this.tab.after(this.head);
+    if (options.page) {
+      // Chat | My yards (owner, 16 Dec 2026): under the sign, over the rooms.
+      this.pageTabs = document.createElement("div");
+      this.pageTabs.className = "tab-row chat-box__pages";
+      this.pageTabs.setAttribute("role", "tablist");
+      this.pageTabs.setAttribute("aria-label", "Chat and your yards");
+      for (const [id, label] of [[CHAT_PAGE, CHAT_TICKER_TEXT.title], [options.page.id, options.page.label]] as const) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "chat-box__page-tab";
+        button.dataset["page"] = id;
+        button.setAttribute("role", "tab");
+        button.textContent = label;
+        button.addEventListener("click", () => this.showPage(id));
+        this.pageTabs.append(button);
+      }
+      (this.head ?? this.tab).after(this.pageTabs);
+      this.pageElement = document.createElement("div");
+      this.pageElement.className = "chat-box__page";
+      this.pageElement.setAttribute("role", "tabpanel");
+      this.pageElement.hidden = true;
+      this.form.after(this.pageElement);
+      this.element.classList.add("chat-box--pages");
+    }
     options.container.append(this.element);
 
     this.unsubscribe = options.session.subscribe((state) => this.render(state));
@@ -301,19 +521,80 @@ export class ChatBox {
     return this.open;
   }
 
-  /** Opens the box to the whole room and the input, or folds it back. */
-  setOpen(open: boolean): void {
+  /**
+   * Opens the box to the whole room and the input (or on the second tab,
+   * `page`), or folds it back; folded, it opens on Chat next time.
+   */
+  setOpen(open: boolean, page: string = CHAT_PAGE): void {
     this.open = open;
+    this.setShownPage(open ? page : CHAT_PAGE);
     this.element.classList.toggle("chat-box--open", open);
     this.tab.setAttribute("aria-expanded", String(open));
     this.tab.title = open ? "Fold world chat away" : "Open world chat";
+    if (this.ticker) {
+      this.tab.setAttribute("aria-label", open ? CHAT_TICKER_TEXT.fold : CHAT_TICKER_TEXT.open);
+      // Folded, the ticker is the way in; open, the close disc is the way out.
+      this.tab.tabIndex = open ? -1 : 0;
+      // Opened or folded, what the chat shows now counts as seen.
+      this.seenTs = this.newestTs(this.state) ?? this.seenTs;
+      // A phone's sheet opens half way up (the dock stays usable) and folds from there.
+      if (!open || !this.element.dataset["sheet"]) this.setSheet(halfSheetFits() ? "half" : "full");
+      this.followKeyboard(open);
+    }
     if (!open) this.pick(null);
     this.render(this.state);
     if (open) {
       this.scrollToEnd();
       // Not on a touch screen: opening to read should not throw the keyboard up.
-      if (!coarsePointer()) this.input.focus({ preventScroll: true });
+      if (!coarsePointer() && this.shownPage === CHAT_PAGE) this.input.focus({ preventScroll: true });
     }
+    this.tellPage();
+  }
+
+  /** The tab the open chat shows, or null while it is folded. */
+  get page(): string | null {
+    return this.open ? this.shownPage : null;
+  }
+
+  /** Shows Chat or the second tab in the open chat. */
+  showPage(page: string): void {
+    if (!this.pageElement || page === this.shownPage) return;
+    this.setShownPage(page);
+    if (page === CHAT_PAGE && this.open) this.scrollToEnd();
+    this.tellPage();
+  }
+
+  /** Whether the second tab is offered (the yards list exists on this yard); without it the chat is Chat alone. */
+  setPageAvailable(available: boolean): void {
+    if (!this.pageTabs) return;
+    this.pageTabs.hidden = !available;
+    if (!available && this.shownPage !== CHAT_PAGE) this.showPage(CHAT_PAGE);
+  }
+
+  /** Calls back with {@link page} whenever it changes; returns the stop. */
+  onPage(listener: (page: string | null) => void): () => void {
+    this.pageListeners.add(listener);
+    return () => this.pageListeners.delete(listener);
+  }
+
+  private setShownPage(page: string): void {
+    const shown = this.pageElement ? page : CHAT_PAGE;
+    this.shownPage = shown;
+    if (!this.pageElement || !this.pageTabs) return;
+    this.element.dataset["page"] = shown;
+    this.pageElement.hidden = shown === CHAT_PAGE;
+    for (const tab of this.pageTabs.querySelectorAll<HTMLElement>("[data-page]")) {
+      const on = tab.dataset["page"] === shown;
+      tab.classList.toggle("chat-box__page-tab--on", on);
+      tab.setAttribute("aria-selected", String(on));
+    }
+  }
+
+  private tellPage(): void {
+    const page = this.page;
+    if (page === this.lastToldPage) return;
+    this.lastToldPage = page;
+    for (const listener of this.pageListeners) listener(page);
   }
 
   /** Steps aside while something else takes the screen (the planner). */
@@ -321,9 +602,122 @@ export class ChatBox {
     this.element.hidden = hidden;
   }
 
+  /** Ticker Dock on a phone: how far the open bottom sheet is pulled up. */
+  get sheetHeight(): ChatSheet {
+    return this.sheet;
+  }
+
+  /**
+   * Ticker Dock on a phone: pulls the open bottom sheet half way up (clear of
+   * the dock) or to the full screen. Elsewhere the stylesheet ignores it.
+   */
+  setSheet(sheet: ChatSheet): void {
+    if (!this.ticker) return;
+    this.sheet = sheet;
+    this.element.dataset["sheet"] = sheet;
+    if (this.open) this.scrollToEnd();
+  }
+
   destroy(): void {
+    this.followKeyboard(false);
+    this.resizeWatch?.disconnect();
     this.unsubscribe();
     this.element.remove();
+    if (this.lastToldPage !== null) {
+      this.lastToldPage = null;
+      for (const listener of this.pageListeners) listener(null);
+    }
+    this.pageListeners.clear();
+  }
+
+  /**
+   * A finger (or the mouse) on the sheet's head or the folded ticker, on a
+   * phone: the sheet follows it up and down, and where it is let go picks
+   * folded, half or full ({@link sheetAfterDrag}). The close disc and the
+   * room tabs keep their own presses.
+   */
+  private startDrag(event: PointerEvent, from: "head" | "tab"): void {
+    if (!isPhoneLayout() || event.button !== 0) return;
+    if (from === "head" && event.target instanceof Element && event.target.closest("button")) return;
+    if (from === "tab" && this.open) return;
+    this.drag = { id: event.pointerId, y: event.clientY, height: this.element.getBoundingClientRect().height, moved: false, from };
+    (event.currentTarget as HTMLElement | null)?.setPointerCapture?.(event.pointerId);
+  }
+
+  private moveDrag(event: PointerEvent): void {
+    const drag = this.drag;
+    if (!drag || drag.id !== event.pointerId) return;
+    const pulled = drag.y - event.clientY;
+    if (!drag.moved && Math.abs(pulled) < DRAG_SLOP) return;
+    drag.moved = true;
+    if (drag.from === "head") {
+      this.element.classList.add("chat-box--dragging");
+      // Never taller than the screen under the sign's room (the full sheet's top).
+      const tallest = this.element.getBoundingClientRect().bottom - SHEET_SIGN_ROOM;
+      const height = Math.min(Math.max(SHEET_MIN_DRAG, drag.height + pulled), Math.max(SHEET_MIN_DRAG, tallest));
+      this.element.style.setProperty("--sheet-drag", `${height}px`);
+    }
+  }
+
+  private endDrag(event: PointerEvent): void {
+    const drag = this.drag;
+    if (!drag || drag.id !== event.pointerId) return;
+    this.cancelDrag();
+    const pulled = drag.y - event.clientY;
+    if (!drag.moved) {
+      // A tap on the head's grip: half and full in turn.
+      if (drag.from === "head" && this.open && halfSheetFits()) this.setSheet(this.sheet === "half" ? "full" : "half");
+      return;
+    }
+    if (drag.from === "tab") {
+      // The ticker pulled up: open, all the way when pulled far.
+      this.dragged = true;
+      if (pulled > DRAG_SLOP) {
+        this.setOpen(true);
+        if (pulled > SHEET_FLICK * 2) this.setSheet("full");
+      }
+      return;
+    }
+    let next = sheetAfterDrag(this.sheet, pulled);
+    // Too short a screen for a half sheet: up is full, down is folded.
+    if (next === "half" && !halfSheetFits()) next = pulled > 0 ? "full" : null;
+    if (next === null) this.setOpen(false);
+    else this.setSheet(next);
+  }
+
+  private cancelDrag(): void {
+    this.drag = null;
+    this.element.classList.remove("chat-box--dragging");
+    this.element.style.removeProperty("--sheet-drag");
+  }
+
+  /**
+   * While open on a touch screen, keeps `--chat-kb` at the height the
+   * on-screen keyboard takes off the bottom of the page (iOS Safari leaves
+   * the page its full height and lays the keyboard over it): the phone's
+   * sheet stands on it, so the input stays in sight.
+   */
+  private followKeyboard(on: boolean): void {
+    this.stopKeyboard?.();
+    this.stopKeyboard = null;
+    this.element.style.removeProperty("--chat-kb");
+    this.element.classList.remove("chat-box--typing");
+    const viewport = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!on || !viewport) return;
+    const update = (): void => {
+      const covered = Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop));
+      const typing = covered > KEYBOARD_MIN;
+      if (typing) this.element.style.setProperty("--chat-kb", `${covered}px`);
+      else this.element.style.removeProperty("--chat-kb");
+      this.element.classList.toggle("chat-box--typing", typing);
+    };
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    this.stopKeyboard = () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+    };
+    update();
   }
 
   private render(state: ChatState): void {
@@ -339,6 +733,7 @@ export class ChatBox {
 
     this.renderRooms(state);
     this.renderLines(state);
+    if (this.ticker) this.renderTicker(state);
 
     const words = online ? null : statusText(state.status);
     this.status.hidden = words === null;
@@ -375,7 +770,8 @@ export class ChatBox {
     }
     this.element.dataset["unread"] = state.unread.size > 0 ? "true" : "false";
 
-    const two = state.rooms.length > 1;
+    // The Ticker Dock's room tabs are its header: there even with Global alone.
+    const two = state.rooms.length > 1 || (this.ticker && state.rooms.length === 1);
     this.rooms.hidden = !two || !this.open;
     if (two) {
       const key = state.rooms.map((room) => `${room.channel}|${room.country}|${room.alliance?.image ?? ""}`).join(",");
@@ -389,13 +785,23 @@ export class ChatBox {
             button.setAttribute("role", "tab");
             button.dataset["room"] = room.channel;
             if (room.kind === "country" && room.country) {
-              button.replaceChildren(...countryLabelNodes(room.country));
+              // The name in a span of its own: a narrow Ticker Dock shows the flag alone.
+              button.classList.add("chat-box__room--country");
+              button.replaceChildren(
+                ...countryLabelNodes(room.country).map((node) => {
+                  if (!(node instanceof Text)) return node;
+                  const name = document.createElement("span");
+                  name.className = "chat-box__room-name";
+                  name.append(node);
+                  return name;
+                }),
+              );
               button.title = countryName(room.country);
             } else if (room.kind === "alliance") {
               button.classList.add("chat-box__room--alliance");
               button.replaceChildren(...allianceLabelNodes(room));
               button.title = room.alliance?.name ?? ALLIANCE_ROOM_TEXT.tab;
-            } else button.textContent = roomLabel(room);
+            } else button.textContent = this.ticker ? TICKER_GLOBAL_LABEL : roomLabel(room);
             return button;
           }),
         );
@@ -414,7 +820,7 @@ export class ChatBox {
     }
 
     this.rule.hidden = !this.open || shown?.kind !== "global";
-    this.rule.textContent = globalRuleText(!!country);
+    this.rule.textContent = this.ticker ? tickerRuleText(!!country) : globalRuleText(!!country);
 
     const where = inCountry && shown?.country
       ? countryName(shown.country)
@@ -432,12 +838,14 @@ export class ChatBox {
    */
   private renderLines(state: ChatState): void {
     const drawn = this.drawn;
-    this.drawn = { entries: state.entries, muted: state.muted, channel: state.channel, open: this.open };
+    const me = this.me(state);
+    this.drawn = { entries: state.entries, muted: state.muted, channel: state.channel, open: this.open, me };
     if (
       drawn &&
       drawn.muted === state.muted &&
       drawn.channel === state.channel &&
-      drawn.open === this.open
+      drawn.open === this.open &&
+      drawn.me === me
     ) {
       if (drawn.entries === state.entries) return;
       const kept = keptOf(drawn.entries, state.entries);
@@ -470,6 +878,14 @@ export class ChatBox {
     const name = document.createElement(entry.own ? "span" : "button");
     name.className = "chat-line__name";
     name.textContent = entry.name;
+    const level = this.ticker ? levelOf(entry.name) : null;
+    if (level !== null) {
+      // The level moves onto the picture; the name reads as before ("[12] Bob") to a screen reader.
+      const lv = document.createElement("span");
+      lv.className = "chat-line__lv";
+      lv.textContent = entry.name.slice(0, entry.name.length - nameOnly(entry.name).length);
+      name.replaceChildren(lv, document.createTextNode(nameOnly(entry.name)));
+    }
     if (name instanceof HTMLButtonElement) {
       name.type = "button";
       name.title = `${entry.name}: mute, view yard or report`;
@@ -480,7 +896,11 @@ export class ChatBox {
 
     const body = document.createElement("span");
     body.className = "chat-line__body";
-    body.append(...bodyNodes(entry.body));
+    if (this.ticker) {
+      const me = this.me(this.state);
+      body.append(...bodyNodes(entry.body).flatMap((node) => (node instanceof Text ? atNodes(node.data, me) : [node])));
+      if (!entry.own && mentions(entry.body, me)) item.classList.add("chat-line--mention");
+    } else body.append(...bodyNodes(entry.body));
 
     if (entry.gm) {
       const badge = document.createElement("span");
@@ -496,6 +916,8 @@ export class ChatBox {
       item.append(badge);
     }
     item.prepend(this.picture(entry));
+    // The level's stamp under the picture is drawn from this (chat-ticker.css), not a word in the line.
+    if (level !== null) item.dataset["level"] = level;
     item.append(name, body);
     return item;
   }
@@ -589,9 +1011,22 @@ export class ChatBox {
     this.picked = line;
     this.pickedNote = null;
     this.renderPlayer();
+    // Ticker Dock: the strip is taller than the input it replaces; the picked line stays in view.
+    if (line && this.ticker) {
+      this.lines.querySelector<HTMLElement>(`[data-line="${line.id}"]`)?.scrollIntoView?.({ block: "nearest" });
+    }
   }
 
   private renderPlayer(): void {
+    // Each chat update redraws the strip; a focused button (the Mute ask's
+    // Cancel, say) gets the focus back on its new self.
+    const active = document.activeElement;
+    const focused = active instanceof HTMLElement && this.player.contains(active) ? active.dataset["action"] : undefined;
+    this.drawPlayer();
+    if (focused) this.player.querySelector<HTMLElement>(`[data-action="${focused}"]`)?.focus();
+  }
+
+  private drawPlayer(): void {
     const line = this.picked;
     this.player.hidden = !line || !this.open;
     this.form.hidden = !this.player.hidden;
@@ -605,9 +1040,34 @@ export class ChatBox {
     name.type = "button";
     name.className = "chat-box__player-name";
     name.textContent = line.name;
+    // The Ticker Dock's strip is one row: its level is for a screen reader only (the line's stamp shows it).
+    if (this.ticker && levelOf(line.name) !== null) {
+      const lv = document.createElement("span");
+      lv.className = "chat-line__lv";
+      lv.textContent = line.name.slice(0, line.name.length - nameOnly(line.name).length);
+      name.replaceChildren(lv, document.createTextNode(nameOnly(line.name)));
+    }
     name.title = CHAT_STRIP_TEXT.profile(line.name);
     name.setAttribute("aria-label", CHAT_STRIP_TEXT.profile(line.name));
     name.addEventListener("click", () => void openProfile({ container: modalLayer(), userid: line.userId }));
+    // Player cards (beta 12): the speaker's card (banner, name, title) in the
+    // strip, a tap opening their profile. Chat lines themselves stay plain.
+    const open = (): void => void openProfile({ container: modalLayer(), userid: line.userId });
+    const cardOf = (title: ShownTitle | null, banner: string | null): HTMLElement => {
+      const card = playerCard(
+        { userid: line.userId, name: nameOnly(line.name), title, banner },
+        { size: "strip", onOpen: open, openLabel: CHAT_STRIP_TEXT.profile(line.name) },
+      );
+      card.classList.add("chat-box__player-name", "chat-box__player-card");
+      return card;
+    };
+    let head = cardOf(null, null);
+    void cardProfileOf(line.userId).then((profile) => {
+      if (!profile || this.picked?.id !== line.id || !head.isConnected) return;
+      const full = cardOf(profile.title ?? null, profile.banner ?? null);
+      head.replaceWith(full);
+      head = full;
+    });
 
     const actions = document.createElement("div");
     actions.className = "chat-box__actions";
@@ -622,6 +1082,20 @@ export class ChatBox {
           this.button("Report", () => void this.report(line), "btn--danger"),
           this.button("Cancel", () => this.pick(line)),
         );
+      } else if (note.confirmMute) {
+        // The ask's yes is a real Mute button, the strip's picture and word on the
+        // kit's main plate (owner, 18 Dec 2026), with Cancel beside it.
+        const yes = this.button("", () => this.mute(line), "btn--primary chat-box__confirm chat-box__confirm--mute");
+        yes.dataset["action"] = "mute-confirm";
+        yes.setAttribute("aria-label", CHAT_STRIP_TEXT.mute);
+        const word = document.createElement("span");
+        word.textContent = CHAT_STRIP_TEXT.mute;
+        yes.append(gameIcon("mute", { size: 24, decorative: true }), word);
+        const no = this.button(CHAT_STRIP_TEXT.cancel, () => this.cancelMute(line), "chat-box__confirm");
+        no.dataset["action"] = "mute-cancel";
+        text.id = `chat-mute-ask-${line.id}`;
+        yes.setAttribute("aria-describedby", text.id);
+        actions.append(yes, no);
       } else {
         actions.append(this.button("OK", () => this.pick(null)));
       }
@@ -642,7 +1116,9 @@ export class ChatBox {
         ...this.options.friends,
       });
       friend.classList.add("chat-box__friend");
-      const mute = this.iconButton(muted ? CHAT_STRIP_TEXT.unmute : CHAT_STRIP_TEXT.mute, "mute", () => this.toggleMute(line));
+      const mute = this.iconButton(muted ? CHAT_STRIP_TEXT.unmute : CHAT_STRIP_TEXT.mute, "mute", () =>
+        muted ? this.unmute(line) : this.askMute(line),
+      );
       // Muted, the same picture sits on a lit button and the word turns to Unmute.
       mute.classList.toggle("chat-box__action--on", muted);
       actions.append(friend, mute, this.iconButton(CHAT_STRIP_TEXT.viewYard, "townhall", () => void this.viewYard(line)));
@@ -668,22 +1144,22 @@ export class ChatBox {
     close.append(icon("close", 14));
     close.addEventListener("click", () => this.pick(null));
 
-    // A moderator bans from a name too (owner, 24 Nov 2026): a red plate on the name's row, apart
-    // from the player's own four pictures; never on the game team or another moderator.
+    // A moderator bans from a name too (owner, 24 Nov 2026): a red plate at the end of the
+    // strip's row, after Report (18 Dec 2026: on the name's row it covered Add friend and
+    // pushed the pictures into a column); never on the game team or another moderator.
     const canBan = !note && this.state.channel !== ALLIANCE_ROOM && isModerator() && !line.gm && !line.mod;
-    this.player.classList.toggle("chat-box__player--ban", canBan);
     if (canBan) {
       const ban = document.createElement("button");
       ban.type = "button";
-      ban.className = "btn btn--primary chat-box__ban";
+      ban.className = "btn btn--primary chat-box__action chat-box__ban";
+      ban.dataset["action"] = "ban";
       ban.textContent = CHAT_STRIP_TEXT.ban;
       ban.title = `Ban ${line.name} (moderators)`;
       ban.setAttribute("aria-label", CHAT_STRIP_TEXT.ban);
       ban.addEventListener("click", () => this.openBan(line));
-      this.player.replaceChildren(name, ban, actions, close);
-    } else {
-      this.player.replaceChildren(name, actions, close);
+      actions.append(ban);
     }
+    this.player.replaceChildren(head, actions, close);
   }
 
   private button(label: string, onClick: () => void, variant?: string): HTMLButtonElement {
@@ -723,9 +1199,30 @@ export class ChatBox {
     }).mount(modalLayer());
   }
 
-  private toggleMute(line: ChatLine): void {
-    if (this.state.muted.has(line.userId)) this.options.session.unmute(line.userId);
-    else this.options.session.mute(line.userId);
+  /** Mute asks first in the strip ("Mute <name>?"); only its Mute button mutes. */
+  private askMute(line: ChatLine): void {
+    this.pickedNote = { text: CHAT_STRIP_TEXT.muteAsk(nameOnly(line.name)), confirmMute: true };
+    this.muteAskedAt = Date.now();
+    this.renderPlayer();
+    // Keyboard: the ask takes the focus on Cancel, so a second Enter does not mute.
+    this.player.querySelector<HTMLButtonElement>('[data-action="mute-cancel"]')?.focus();
+  }
+
+  /** Cancel (or Escape): the strip again, its Mute picture holding the focus. */
+  private cancelMute(line: ChatLine): void {
+    this.pick(line);
+    this.player.querySelector<HTMLButtonElement>('[data-action="mute"]')?.focus();
+  }
+
+  private mute(line: ChatLine): void {
+    // A double tap on Mute lands its second tap on the ask: too soon to count.
+    if (Date.now() - this.muteAskedAt < MUTE_ASK_ARM_MS) return;
+    this.options.session.mute(line.userId);
+    this.pick(null);
+  }
+
+  private unmute(line: ChatLine): void {
+    this.options.session.unmute(line.userId);
     this.pick(null);
   }
 
@@ -758,6 +1255,88 @@ export class ChatBox {
     if (this.picked?.id !== line.id) return;
     this.pickedNote = { text };
     this.renderPlayer();
+  }
+
+  /** The player's own name without its level, once the server has said who they are. */
+  private me(state: ChatState): string | null {
+    return state.self ? nameOnly(state.self.name) : null;
+  }
+
+  /** The newest line's time in the room shown; null when it has none. */
+  private newestTs(state: ChatState): number | null {
+    let newest: number | null = null;
+    for (const entry of state.entries) if (entry.kind === "line" && (newest === null || entry.ts > newest)) newest = entry.ts;
+    return newest;
+  }
+
+  /**
+   * Ticker Dock: the folded ticker's two newest lines (or what the chat is
+   * doing, while it is not joined), and its marks: how many lines came in
+   * since it was folded, and an "@" when one of them names the player.
+   */
+  private renderTicker(state: ChatState): void {
+    const lines = this.tickerLines;
+    const badge = this.badge;
+    const ping = this.ping;
+    if (!lines || !badge || !ping) return;
+    const shown = visibleEntries(state);
+    const newest = this.newestTs(state);
+    // The room's history as it arrives is not news; nor is anything said while the chat is open.
+    if (this.seenTs === null || this.open) this.seenTs = newest;
+    const seen = this.seenTs;
+    const me = this.me(state);
+    const fresh = shown.filter(
+      (entry): entry is ChatLine => entry.kind === "line" && !entry.own && seen !== null && entry.ts > seen,
+    );
+    const count = fresh.length;
+    badge.hidden = count === 0;
+    badge.textContent = count > 99 ? "99+" : String(count);
+    badge.title = CHAT_TICKER_TEXT.newLines(count);
+    const named = fresh.some((entry) => mentions(entry.body, me));
+    ping.hidden = !named;
+    this.element.dataset["mention"] = named ? "true" : "false";
+
+    const words = state.status === ChatStatus.ONLINE ? null : statusText(state.status);
+    const last = shown.slice(-2);
+    const key = words ?? last.map((entry) => entry.id).join(",") + `|${me ?? ""}`;
+    if (key === this.tickerKey) return;
+    this.tickerKey = key;
+    if (words) {
+      const row = document.createElement("span");
+      row.className = "chat-box__tick chat-box__tick--status";
+      row.textContent = words;
+      lines.replaceChildren(row);
+      return;
+    }
+    lines.replaceChildren(...last.map((entry) => this.tick(entry, me)));
+  }
+
+  /** One of the folded ticker's lines: the speaker's name and their words on one row, cut with "…". */
+  private tick(entry: ChatEntry, me: string | null): HTMLElement {
+    const row = document.createElement("span");
+    row.className = "chat-box__tick";
+    if (entry.kind === "notice" || entry.auto) {
+      row.classList.add("chat-box__tick--note");
+      row.textContent = entry.kind === "notice" ? entry.text : entry.body;
+      return row;
+    }
+    if (entry.gm || entry.mod) {
+      const badge = document.createElement("span");
+      badge.className = entry.gm ? "chat-box__tick-gm" : "chat-box__tick-mod";
+      badge.textContent = entry.gm ? "GM" : "Mod";
+      row.append(badge);
+      row.classList.add(entry.gm ? "chat-box__tick--gm" : "chat-box__tick--mod");
+    }
+    if (entry.own) row.classList.add("chat-box__tick--own");
+    else if (mentions(entry.body, me)) row.classList.add("chat-box__tick--mention");
+    const name = document.createElement("span");
+    name.className = "chat-box__tick-name";
+    name.textContent = nameOnly(entry.name);
+    const words = document.createElement("span");
+    words.className = "chat-box__tick-body";
+    words.append(...bodyNodes(entry.body).flatMap((node) => (node instanceof Text ? atNodes(node.data, me) : [node])));
+    row.append(name, words);
+    return row;
   }
 
   private scrollToEnd(): void {

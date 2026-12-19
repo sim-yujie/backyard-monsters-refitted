@@ -1,4 +1,4 @@
-import { mock } from "bun:test";
+import { beforeEach, mock } from "bun:test";
 
 /**
  * Runs before every `bun test` file (`bunfig.toml`).
@@ -19,6 +19,16 @@ process.env.ACHIEVEMENT_REWARDS = "off";
  * entity managers (32 local-only failures, 2 Nov 2026).
  */
 process.env.INFERNO_ENABLED = "off";
+
+/*
+ * The Inferno's next part (`INFERNO_NEXT`: beta 12's bigger yard, Brimstone
+ * runes, the 1,500 Compound and its grant, Moloch's Pit and Gobbard) is ON
+ * for every test, so the beta 12 tests keep testing it whatever server/.env
+ * says; production ships it off (owner, 18 Dec 2026, desk inferno-hide1).
+ * The switch's own tests turn it off themselves and put it back
+ * (`services/inferno/infernoNext.test.ts`).
+ */
+process.env.INFERNO_NEXT = "on";
 
 /*
  * The server's drop check (patch 11.4, `config/CombatConfig.ts`
@@ -116,3 +126,12 @@ mock.module("../server.js", () => ({
 const { DEFAULT_WEEKEND_SETTINGS } = await import("../game-data/events/weekendEvents.js");
 const { setWeekendSettings } = await import("../services/events/weekendSettings.js");
 setWeekendSettings({ ...DEFAULT_WEEKEND_SETTINGS, enabled: false });
+
+/**
+ * An attack save's battle is kept a minute for a resend of the same save
+ * (`services/base/combat/sharedReplay.ts`). A test's stand-in replay answers
+ * the same input differently from one test to the next, so each test starts
+ * with none kept.
+ */
+const { saveReplays } = await import("../services/base/combat/sharedReplay.js");
+beforeEach(() => saveReplays.clear());

@@ -3,6 +3,7 @@ import { MikroORM } from "@mikro-orm/postgresql";
 
 import ormConfig from "../../mikro-orm.config.js";
 import { flaggedPlayer, listFlaggedPlayers } from "./flaggedPlayers.js";
+import { recordServerStart } from "./serverStarts.js";
 
 /**
  * The dashboard's Flagged list against a real Postgres: one row per
@@ -28,6 +29,8 @@ const LIST = [...USERS, GONE].join(",");
 const BOT_BASE = "99730301";
 const SEEDED_BASE = "99730401";
 const SAVER_BASE = "99730201";
+/** A server start this test writes (and deletes): an hour before the saver's entry. */
+const TEST_START = "2026-11-09T07:00:00.000Z";
 
 describe.skipIf(!dbName)("the dashboard's Flagged list on a real database", () => {
   let orm: MikroORM;
@@ -43,6 +46,7 @@ describe.skipIf(!dbName)("the dashboard's Flagged list on a real database", () =
     );
 
   const clean = async () => {
+    await sql(`DELETE FROM bym.server_start WHERE started_at = ?::timestamptz AND version IS NULL`, [TEST_START]);
     await sql(`DELETE FROM bym.report WHERE userid IN (${LIST})`);
     await sql(`DELETE FROM bym.save WHERE saveuserid IN (${LIST})`);
     await sql(`DELETE FROM bym.bot WHERE userid IN (${LIST})`);
@@ -167,5 +171,17 @@ describe.skipIf(!dbName)("the dashboard's Flagged list on a real database", () =
     });
     expect(detail.history[3]!.yard).toMatchObject({ kind: "unknown", baseid: BOT_BASE, owner: null });
     expect(await flaggedPlayer(orm.em.fork(), BOT)).toBeNull();
+  });
+
+  test("tidied: siege-only entries tucked away, and an entry within 3 hours after a server start", async () => {
+    const before = (await listFlaggedPlayers(orm.em.fork())).filter((p) => [CHEAT, SAVER].includes(p.userid));
+    expect(before[0]!.tidy).toMatchObject({ real: 2, siegeOnly: 2, afterUpdate: 0, folded: 0, lastReal: "2026-11-10T10:27:00.000Z" });
+    expect(before[1]!.tidy).toMatchObject({ real: 1, afterUpdate: 0 });
+
+    await recordServerStart(orm.em.fork(), new Date(TEST_START));
+    const after = (await listFlaggedPlayers(orm.em.fork())).find((p) => p.userid === SAVER)!;
+    expect(after.tidy).toMatchObject({ real: 0, afterUpdate: 1, lastReal: null });
+    const detail = (await flaggedPlayer(orm.em.fork(), SAVER))!;
+    expect(detail.history[0]).toMatchObject({ kind: "economy", afterUpdate: true, quiet: "update", try: 0 });
   });
 });

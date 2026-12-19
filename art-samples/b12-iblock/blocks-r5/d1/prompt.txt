@@ -1,0 +1,23 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files). Do not write code.
+
+PRODUCTION ART for the isometric strategy game Backyard Monsters Revamped: the DAMAGED look of the Inferno wall Blocks levels 4 and 5 (shown when a wall has lost about half its health in a fight).
+
+The attached images:
+- healthy-sheet.png: the APPROVED game art (owner picked it): cell 1 = the real level 3 wall block (grey steel cube, 3x3 steel spikes), cell 2 = level 4 "Verdigris Deepstone" (teal stone block, one thick teal rampart wedge on top, one broad inlaid copper-patina fissure per side face, thin gold base edge), cell 3 = level 5 "Obsidian Sunforge" (glossy black obsidian panels, polished brass edge trims, bright lava seams up the corners, a thick brass ring with four chunky lugs round a domed molten lava pool).
+- ref-damage-style.png: the REAL game's walls, each row = healthy | damaged | destroyed, enlarged. This is the exact style of damage to copy.
+
+Output: ONE image, 1536x1024, the SAME LAYOUT as healthy-sheet.png: three objects in one row, each centred at exactly the same place and at exactly the same size and camera as in healthy-sheet.png. Cell 1 is level 3 HEALTHY, copied unchanged from healthy-sheet.png (it is the size anchor; do not damage it).
+
+Cells 2 and 3: levels 4 and 5 DAMAGED, in exactly the way the real game damages its walls (ref-damage-style.png, middle column): the SAME block, same outline, same footprint, same height, same colours and parts, with chunks knocked out. Two or three bold dark punched-in holes and gouges on the side faces (like level 3's damaged: a deep dark hole on the left face, a smaller gouge on the right face), broken edges with pale freshly-chipped stone showing, a chipped corner. Keep every part recognisable.
+- Level 4 damaged: the teal stone cracked with a deep broken hole on the left face and a gouge on the right face; a chunk bitten out of the top wedge's corner; one copper fissure split where the hole crosses it; a dent in the gold base edge. Still clearly the teal wedge block.
+- Level 5 damaged: one obsidian panel shattered (a dark broken hole with jagged glassy shards at its edge), a gouge in the other face; one brass lug broken off the ring and the ring dented; the lava pool darker and duller (deep orange-red, less white-yellow), a lava seam cracked. Still clearly the black obsidian block with the brass-ringed lava pool.
+Nothing may stick out sideways past the healthy block's outline; damaged parts never get taller or wider.
+
+Rules:
+- Same artist, same finish as healthy-sheet.png: crisp clean stylised 3D game render, smooth slightly bevelled shapes, thin bright bevel highlights, warm key light from the upper left, right face in readable medium shade, soft occlusion. No outline, no cel shading, no painterly strokes, not a cartoon.
+- It must read at game size (a block is only about 44 px wide): few big chunky breaks, strong value contrast, never fine noise or hairline cracks only.
+- Glow only from lava (orange, yellow, red), contained in the object, no halo on the background. No sparks, smoke, dust clouds or particles floating free. No fire.
+- No ground, no grass, no cast shadow, no base plate, no text, no labels, no frames.
+
+The whole image on a flat solid magenta (#FF00FF) background.
+Save the final PNG as sheet.png in the current working directory.

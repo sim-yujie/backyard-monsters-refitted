@@ -23,6 +23,7 @@ import {
 import { PerfOverlay } from "@/ui/PerfOverlay";
 import { SceneManager, type SceneFactory } from "./SceneManager";
 import { usePlainPictures } from "./plainPictures";
+import { antialiasLogLine, chooseAntialias } from "./antialias";
 import { notePictureLoads, releaseOnLeave } from "./releaseOnLeave";
 import { withHold, withPresence, withProtection } from "./presenceScene";
 import { holdReload } from "./settingsReload";
@@ -31,7 +32,7 @@ import { withMusic } from "./musicScene";
 import { withWatchYardLeave } from "@/game/watchYard";
 import { type DisconnectReason, IdleWatch, idleDurationText, idleTimingsFor } from "@/game/presence/idleWatch";
 import { IdleWarning } from "@/ui/IdleWarning";
-import { enterYardView, setYardViewDisconnect, yardViewAvailable } from "@/game/yard/ambient/yardView";
+import { dreamOnDisconnect, enterYardView, setYardViewDisconnect, yardViewAvailable } from "@/game/yard/ambient/yardView";
 import { livingYardOn } from "@/game/yard/ambient/ship";
 import { setScreenTune } from "@/game/sound/sound";
 import { authGeneration, getAuthToken, holdRequests, onAnswer, onRefusal, signedOutToken } from "@/api/http";
@@ -72,6 +73,7 @@ import { reportGraphicsProblem, watchGraphics } from "@/game/graphicsLog";
 import { reportCaughtErrorNow } from "@/game/bugReport/errorReporter";
 import { graphicsStoppedNotice } from "@/ui/GraphicsStoppedNotice";
 import { watchGraphicsStopped } from "./graphicsStopped";
+import { guardUniformSync } from "./uniformSyncGuard";
 import { graphicsStartError } from "./graphicsOff";
 import { classicLook, setClassicLook } from "@/game/classicLook";
 import { handToRoom } from "@/game/wasteland/roomEntry";
@@ -151,6 +153,13 @@ export class App {
     // texture loader makes none, so this only matters if that ever changes.
     notePictureLoads();
 
+    // Antialiasing off where WebGL draws in software, with no graphics card
+    // (owner, 17 Dec 2026): there it was ~40% of every frame. Decided before
+    // the renderer is made, since it cannot change afterwards (`antialias.ts`).
+    const smoothing = chooseAntialias();
+    // eslint-disable-next-line no-console
+    console.info(antialiasLogLine(smoothing));
+
     try {
       await this.pixi.init({
         // The canvas fills the game area (#game-root, pinned to the screen by
@@ -161,7 +170,7 @@ export class App {
         // top-left corner (bug #51). The element's own size is its layout size,
         // which zoom never changes.
         resizeTo: this.host,
-        antialias: true,
+        antialias: smoothing.antialias,
         background: "#11141a",
         // Render at the display's true pixel density, capped so a 3x phone does
         // not ask the GPU for nine times the work for no visible gain.
@@ -180,6 +189,8 @@ export class App {
     // the yard cuts building strips bigger than it (a black box otherwise) and
     // the monster sheets are fetched in a copy it can hold.
     gpuTextureLimit(this.pixi.renderer);
+    // A context lost again as it came back left Pixi's uniform upload throwing every frame (`uniformSyncGuard.ts`).
+    guardUniformSync(this.pixi.renderer);
     // A lost graphics context goes to the owner's dashboard with the card's
     // name and limit, for old phones that run out of graphics memory.
     this.stopGraphicsWatch = watchGraphics(this.pixi.renderer);
@@ -239,7 +250,7 @@ export class App {
     // real action's. It comes before both prompts: "Stay protected?" waits
     // while it is up (a tap would protect nothing), and so does "Still
     // there?", whose disconnect still comes on time.
-    const card = new BotCheckCard(this.host, (taps) => botCheck.choose(taps));
+    const card = new BotCheckCard(this.host, (taps, replay) => botCheck.choose(taps, replay));
     let idleWarnAt: number | null = null;
     let checkUp = false;
     const holdBack = (): void => protection.suppress(idleWarnAt !== null || checkUp);
@@ -330,6 +341,11 @@ export class App {
         holdBack();
       },
       onDisconnect: (reason) => {
+        // On the own yard, the "Stay protected?" minute or the "Still there?"
+        // countdown running out opens Daydream for the player instead of the
+        // away screen (owner, 18 Dec 2026). It goes offline just as this does
+        // (below), and a tap wakes them.
+        if (dreamOnDisconnect()) return;
         awayReason = reason;
         protection.stop();
         botCheck.stop();
@@ -410,7 +426,7 @@ export class App {
         const { previewState } = await import("@/ui/wasteland/roomPreview");
         const was = classicLook();
         setClassicLook(look === "classic");
-        document.documentElement.dataset["skin"] = look === "classic" ? "flash" : "scrap";
+        document.documentElement.dataset["skin"] = "scrap";
         handToRoom({ save: null, notice: null, owner: null, preview: { state: previewState(undefined, helpedNew, thanksNew), pick } });
         scenes.goTo(SceneName.WASTELAND);
         return () => {
@@ -425,7 +441,7 @@ export class App {
         const { WastelandViewBar } = await import("@/ui/wasteland/WastelandViewBar");
         const was = classicLook();
         setClassicLook(look === "classic");
-        document.documentElement.dataset["skin"] = look === "classic" ? "flash" : "scrap";
+        document.documentElement.dataset["skin"] = "scrap";
         const host = this.overlay?.content;
         if (!host) return () => {};
         const bar = new WastelandViewBar({

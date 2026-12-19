@@ -4,6 +4,7 @@ import {
   type CostRow,
   type CostStep,
   INFERNO_COST_ROWS,
+  INFERNO_TOPS_BEFORE_NEXT,
   INFERNO_TRAIT_ROWS,
   MAIN_FORTIFY_ROWS,
   OUTPOST_CORE_TYPE,
@@ -13,6 +14,7 @@ import {
   UNDER_HALL_TYPE,
   type YardKind,
 } from "./buildingCostData";
+import { infernoNextOn } from "@/game/inferno/infernoNext";
 import type { Yard } from "./yardModel";
 
 export { OUTPOST_CORE_TYPE, UNDER_HALL_TYPE, type YardKind };
@@ -128,16 +130,36 @@ const ROWS = byType(BUILDING_COST_ROWS);
 const OUTPOST_ROWS = byType(OUTPOST_COST_ROWS);
 const OUTPOST_TRAITS = byType(OUTPOST_TRAIT_ROWS);
 const INFERNO_ROWS = byType(INFERNO_COST_ROWS);
+/**
+ * The Inferno's rows cut at `INFERNO_TOPS_BEFORE_NEXT` (Under Hall 6, Block 3):
+ * the table while the server's `INFERNO_NEXT` switch is off (beta 12 ships
+ * the bigger yard hidden, owner 18 Dec 2026; `game/inferno/infernoNext.ts`).
+ */
+const INFERNO_ROWS_BEFORE_NEXT: ReadonlyMap<number, CostRow> = new Map(
+  [...INFERNO_ROWS].map(([type, row]) => {
+    const top = INFERNO_TOPS_BEFORE_NEXT[type];
+    if (top === undefined) return [type, row];
+    const [id, name, kind, group, costs, ...rest] = row;
+    return [type, [id, name, kind, group, costs.slice(0, top), ...rest] as CostRow];
+  }),
+);
 const INFERNO_TRAITS = byType(INFERNO_TRAIT_ROWS);
 const MAIN_FORTIFY = byType(MAIN_FORTIFY_ROWS);
 
 /**
  * The cost table a yard of `kind` builds from, keyed by type: the main yard's,
  * the outpost's or the Inferno's, each of which replaces it wholesale
- * (`client/scripts/GLOBAL.as:716-723`).
+ * (`client/scripts/GLOBAL.as:716-723`). The Inferno's stops at Under Hall 6
+ * and Block 3 while the server's `INFERNO_NEXT` is off.
  */
 export const propsFor = (kind: YardKind = "main"): ReadonlyMap<number, CostRow> =>
-  kind === "outpost" ? OUTPOST_ROWS : kind === "inferno" ? INFERNO_ROWS : ROWS;
+  kind === "outpost"
+    ? OUTPOST_ROWS
+    : kind === "inferno"
+      ? infernoNextOn()
+        ? INFERNO_ROWS
+        : INFERNO_ROWS_BEFORE_NEXT
+      : ROWS;
 
 /** The whole row for a type, or null for a type the props table has no costs for. */
 export const rowOf = (type: number, kind: YardKind = "main"): CostRow | null =>
@@ -229,7 +251,10 @@ export const fortifyStepsOf = (type: number, kind: YardKind): readonly CostStep[
   kind === "outpost"
     ? (OUTPOST_TRAITS.get(type)?.[3] ?? [])
     : kind === "inferno"
-      ? (INFERNO_TRAITS.get(type)?.[3] ?? [])
+      ? // Brimstone runes (beta 12) only while the server's `INFERNO_NEXT` is on.
+        infernoNextOn()
+        ? (INFERNO_TRAITS.get(type)?.[3] ?? [])
+        : []
       : (MAIN_FORTIFY.get(type)?.[1] ?? []);
 
 /** The four resource totals and the total time of a run of steps. */

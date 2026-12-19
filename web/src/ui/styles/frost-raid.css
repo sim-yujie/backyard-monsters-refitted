@@ -1,8 +1,7 @@
 /*
  * Frostmaw's frost raids (beta 10, owner 29 Nov 2026, `ui/raid/RaidScreens.ts`,
  * `docs/design/wild-raids.md` §12; neon's direction A): the alert's icy glow,
- * the mystery's silhouettes, and the reveal. The Classic look (`data-skin`
- * "flash") keeps its cream cards, in cool blues that read on cream.
+ * the mystery's silhouettes, and the reveal.
  */
 
 .raid-alert--frost,
@@ -12,14 +11,6 @@
   --frost-well-top: #1d3247;
   --frost-well-bottom: #132232;
   --frost-well-edge: rgb(127 220 255 / 38%);
-}
-
-[data-skin="flash"] .raid-alert--frost,
-[data-skin="flash"] .frostmaw-reveal {
-  --frost-ice-text: #0f5c8f;
-  --frost-well-top: #eaf6fc;
-  --frost-well-bottom: #d3e8f3;
-  --frost-well-edge: rgb(30 120 180 / 45%);
 }
 
 /* ── The alert's glow: ice, breathing slowly, in place of the red alarm ─── */
@@ -50,18 +41,10 @@
   text-shadow: 0 0 8px rgb(92 225 255 / 45%);
 }
 
-[data-skin="flash"] .raid-alert--frost .raid-alert__tribe {
-  text-shadow: none;
-}
-
-/* The cards' wells, cool blue-slate (cool blue on Classic's cream). */
+/* The cards' wells, cool blue-slate. */
 .raid-alert--frost .raid-alert__monster:not(.raid-alert__champion) {
   border-color: var(--frost-well-edge);
   background: linear-gradient(180deg, var(--frost-well-top), var(--frost-well-bottom));
-}
-
-[data-skin="flash"] .raid-alert--frost .raid-alert__monster:not(.raid-alert__champion) .raid-alert__name {
-  color: #12344d;
 }
 
 /* "+??? more" on one line, on a short screen too (neon r1). */
@@ -69,19 +52,10 @@
   white-space: nowrap;
 }
 
-/* Contrast on the frost alert (neon r1): a lighter red on steel, a darker amber on cream. */
+/* Contrast on the frost alert (neon r1): a lighter red on steel. */
 .raid-alert--frost .raid-alert__threat--danger,
 .raid-alert--frost .raid-alert__threat--extreme {
   color: #ff8a8a;
-}
-
-[data-skin="flash"] .raid-alert--frost .raid-alert__threat--danger,
-[data-skin="flash"] .raid-alert--frost .raid-alert__threat--extreme {
-  color: var(--colour-danger);
-}
-
-[data-skin="flash"] .raid-alert--frost .raid-alert__eta-time {
-  color: #6b3f00;
 }
 
 /* The threat pill's "what is this?" a full 44 px to a finger, whatever the pill's own height (neon r1). */
@@ -124,11 +98,6 @@
   box-shadow: inset 0 0 0.5rem rgb(92 225 255 / 35%);
 }
 
-[data-skin="flash"] .raid-alert__art.raid-alert__silhouette {
-  border-color: rgb(30 120 180 / 55%);
-  background: radial-gradient(circle at 50% 55%, #ffffff 0%, #bfe6f7 50%, #8fc6e2 100%);
-}
-
 /* On the dark steel cards, a frosted tile of its own, so the black figure stands out (neon r1). */
 .raid-alert__silhouette:not(.raid-alert__art) {
   border: 1px solid rgb(125 211 252 / 35%);
@@ -136,11 +105,6 @@
   background:
     radial-gradient(circle at 50% 55%, rgb(150 232 255 / 55%) 0%, rgb(60 150 215 / 25%) 50%, rgb(20 60 100 / 0%) 78%),
     rgb(186 230 253 / 18%);
-}
-
-[data-skin="flash"] .raid-alert__silhouette:not(.raid-alert__art) {
-  border-color: rgb(30 120 180 / 40%);
-  background: radial-gradient(circle at 50% 55%, #ffffff 0%, #d4eefa 55%, #b5dcef 100%);
 }
 
 .raid-alert__silhouette-picture {
@@ -279,11 +243,6 @@
     0 2px 0 #0b2236;
 }
 
-[data-skin="flash"] .frostmaw-reveal__name {
-  color: #0d5a8c;
-  text-shadow: none;
-}
-
 /* Balanced lines: no word left alone on the last one on a phone (neon r2). */
 .frostmaw-reveal__lore {
   font-style: italic;
@@ -314,11 +273,6 @@
   object-fit: contain;
 }
 
-[data-skin="flash"] .frostmaw-reveal__champion-icon {
-  border-color: rgb(182 136 36 / 55%);
-  background: radial-gradient(circle at 50% 50%, #fff5d1 0%, #edd17e 80%, #dcba58 100%);
-}
-
 .frostmaw-reveal__champion-words {
   display: grid;
   line-height: var(--leading-tight);
@@ -331,11 +285,6 @@
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-
-/* Dark gold-brown on Classic's cream, as the alert's countdown (neon r2). */
-[data-skin="flash"] .frostmaw-reveal__champion-lead {
-  color: #6b3f00;
 }
 
 .frostmaw-reveal__level {

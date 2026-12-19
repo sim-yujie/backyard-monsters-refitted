@@ -1,0 +1,29 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files). Do not write code.
+
+PRODUCTION ART for the isometric strategy game Backyard Monsters Revamped: the Inferno (lava world) wall Block levels 4 and 5, a POLISHED take on the design the owner liked best. The attached images:
+- base-l3.png: the REAL level 3 block (a square wall segment; grey steel cube with 3x3 steel pyramid spikes), enlarged 4x: the exact camera and square footprint levels 4 and 5 keep.
+- ref-inferno-blocks1-3.png: the real Blocks 1-3 in the game. ref-underhall7-10.png: the Inferno town hall the blocks stand beside ("Rising Forge": blackened riveted steel, brass and copper, teal stone, bone horns, orange lava glow).
+- ref-overworld-modern.png: the normal world's wall levels 1-5 (crate, concrete, patterned stone, gold with spikes, black diamond): the YARDSTICK for how big each step must be. Every level is a different material, recognisable at a glance at game size.
+- (not attached; previous-take.png replaces it) last round's "DEEPSTONE -> SUNFORGE" ladder (cell 1 level 3, cell 2 level 4 = teal stone block with one sloped rampart wedge on top, cell 3 level 5 = gold block with a black steel collar round a lava pool). The owner: "seems like the tier 3 walls are the coolest. Possible to make it better?" Keep its idea (teal stone wedge, then a forge block with a round molten crown) and its big steps, but make both blocks richer, more premium and more clearly INFERNO. Its weaknesses: the teal block is plain, and the plain smooth yellow-gold cube reads like the normal world's GOLD wall 4 or a toy brick; the lava centre is small.
+
+The owner rejected earlier designs because steps were too small ("4 and 5 look too similar ... compare to how drastic the changes are for overworld"). Level 3, 4 and 5 must each be a clearly different MATERIAL (colour and value) and SILHOUETTE, so a player tells them apart at a glance in a long wall at 44 px.
+
+TAKE C, SECOND PASS. previous-take.png is your first paint of this take; the art director ranked it first. Repaint it with ONLY these fixes, keep everything else (same shapes, colours, camera, size):
+- Level 4, VERDIGRIS DEEPSTONE: replace the thin copper veins with ONE broad, deliberate copper fissure per visible side face (a thick inlaid copper seam with a pale green patina edge, about 3x wider than before) so it survives at 44 px; keep the gold base edge restrained and at one constant height on both faces. Keep the single thick teal rampart wedge on top and the light teal top planes.
+- Level 5, OBSIDIAN SUNFORGE: keep the broad glossy black obsidian side panels, the polished brass edge trims and the bright lava seams up the vertical corners. Consolidate the brass collar's small hardware into FEWER, bigger pieces (a plain thick brass ring with four chunky lugs at most) round the large domed molten pool, white-yellow in the centre, orange at the rim. Bottom brass trim at one constant height on both faces. Do not add more ornament.
+
+Layout: canvas 1536x1024 landscape, ONE row of three equal cells (512 px wide each), the three blocks standing on the same bottom line about 120 px above the bottom edge, all at the same scale, each block about 380 px wide (base-l3.png enlarged to that width):
+- cell 1: the level 3 block exactly as base-l3.png (copied, just enlarged),
+- cell 2: level 4,
+- cell 3: level 5.
+
+Hard rules (follow all):
+- Levels 4 and 5 keep EXACTLY level 3's square footprint and camera: same bottom corner, same left and right side corners, about the same cube body height. Nothing may stick out sideways past the cube's outline (blocks stand touching in long walls); crests, rims and crowns rise straight up, inside the footprint. Total height at most 1.4x level 3's total height.
+- Horizontal bands and trims sit at the same heights on both faces, so that in a wall of touching blocks they line up into continuous bands.
+- It must read at game size (a block is only about 44 px wide): one bold main material per level, few big shapes with strong value contrast; details are chunky, never fine noise.
+- Finish: crisp clean stylised 3D game render exactly like base-l3.png and the real blocks in ref-inferno-blocks1-3.png (same artist, same software): smooth slightly bevelled shapes, thin bright bevel highlights, warm key light from the upper left, the right face in readable medium shade, soft occlusion in creases. No outline, no cel shading, no painterly strokes, not a cartoon or toy.
+- Glow only from lava and hot metal (orange, yellow, red), contained in the object, no halo spilling onto the background. NO neon, no purple, no cyan or blue glow, runes do not glow. No sparks, smoke or particles floating free.
+- No ground, no grass, no cast shadow, no base plate, no text, no labels, no grid lines, no frames.
+
+The whole image on a flat solid magenta (#FF00FF) background.
+Save the final PNG as sheet.png in the current working directory.

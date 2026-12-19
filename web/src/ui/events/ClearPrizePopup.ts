@@ -3,7 +3,7 @@ import { clearEventName, type CannonCard, type CannonOffer } from "@/game/events
 import { SPURTZ_TIER_NAMES, spurtzTypeForTier, tierOfSpurtzType } from "@/game/yard/spurtzReward";
 import { el } from "@/ui/dom";
 import { crystalArt } from "@/ui/events/crystalArt";
-import { spurtzPictureOf } from "@/ui/eventYards/yardEventUi";
+import { spurtzPictureIsFlash, spurtzPictureOf } from "@/ui/eventYards/yardEventUi";
 import { Popup } from "@/ui/Popup";
 import "@/ui/styles/clearPrize.css";
 
@@ -51,6 +51,8 @@ export interface ClearPickOptions {
 const cannonArt = (type: number, className: string): HTMLImageElement => {
   const image = el("img", className);
   image.src = spurtzPictureOf(type);
+  // Classic's cannon is Flash's build button on white: a small rounded card on the steel (ui.css `.flash-card`).
+  image.classList.toggle("flash-card", spurtzPictureIsFlash());
   image.alt = "";
   return image;
 };
@@ -181,7 +183,8 @@ export const openClearPick = (options: ClearPickOptions): Popup => {
   const cards = prizeCards(offer, options.crystals);
   const popup = new Popup({
     title: "Choose your prize",
-    className: "clear-pick",
+    // `kit win-prize`: the junkyard kit (kit.css, kit-popups.css; window roll-out batch 8).
+    className: "clear-pick kit win-prize",
     ...(options.onClose ? { onClose: options.onClose } : {}),
   });
   const note = el("p", "clear-pick__refusal");

@@ -49,7 +49,8 @@ const measure = ({ tolerance, slack }: { tolerance: number; slack: number }): Re
   const account = hud.querySelector<HTMLElement>(".account-menu");
   if (!contents && account && shown(account)) {
     const a = account.getBoundingClientRect();
-    if (b.right > a.left + tolerance && b.top < a.bottom && b.bottom > a.top)
+    // Either side of it: the old HUD has the pill at the right end, the new one at the left.
+    if (Math.min(b.right, a.right) - Math.max(b.left, a.left) > tolerance && b.top < a.bottom && b.bottom > a.top)
       problems.push(`the bar runs under the account pill (${fmt(b)} over ${fmt(a)})`);
   }
   const root = getComputedStyle(document.documentElement);

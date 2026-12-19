@@ -205,7 +205,6 @@ export class WastelandScene implements Scene {
         select: (baseid) => this.pick(baseid),
         zoom: (factor) => camera.zoomBy(factor, { x: context.width / 2, y: context.height / 2 }),
       },
-      this.look,
     );
     if (entry?.notice) this.hud.notice(entry.notice);
     // Now the HUD can be measured: the painting that suits the screen, the whole snowflake in view.

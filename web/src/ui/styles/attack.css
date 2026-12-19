@@ -1523,15 +1523,6 @@
   border-color: var(--colour-warning);
 }
 
-/* Classic's parchment: the amber is too soft beside the brown text; the damage chip's red reads (neon). */
-:root[data-skin="flash"] .attack-end__status-warn {
-  color: var(--colour-danger);
-}
-
-:root[data-skin="flash"] .attack-end__status--saved.attack-end__status--warned {
-  border-color: var(--colour-danger);
-}
-
 .attack-end__status-warn-icon {
   flex: none;
   margin-top: 2px;
@@ -1903,10 +1894,6 @@
   color: var(--colour-accent);
 }
 
-.attack-catapult__detail--blocked {
-  color: var(--colour-warning);
-}
-
 @media (max-width: 620px) {
   .attack-catapult__tier,
   .attack-catapult__arm {
@@ -2049,3 +2036,779 @@
 }
 
 /* end WP4 drop, catapult, siege */
+
+/* ── The junkyard kit (owner, desk hatch-layout1, 18 Dec 2026: batch 1) ──
+   The attack's windows (Army, Catapult, the siege weapon, the end of the
+   attack) wear the Hatchery's kit (kit.css): the scrap patchwork, each
+   monster and each bomb a tin plate, the counts in dark wells, the army's
+   space a bar with the numbers on it. The top strip keeps its frame; its
+   clock sits in a well, its readouts on a dark tin strip and Retreat is the
+   kit's small red plate. A greyed Arm says why on a tap (whyBubble.ts).
+   Nothing moves or grows: the battlefield is covered no more than before. */
+
+/* The army's space: the health bar's look (building-panel.css), orange fill. */
+.kit .attack-army__meter {
+  height: 24px;
+  border: 2px solid #140d07;
+  background: rgb(8 6 4 / 70%);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 14%);
+}
+
+.kit .attack-army__meter-fill {
+  border-radius: inherit;
+  background: linear-gradient(#ffb760, #f0691f 55%, #bf410d);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 35%);
+}
+
+.kit .attack-army__meter--full .attack-army__meter-fill {
+  background: linear-gradient(#9cec62, #46b42a 55%, #2b8a1b);
+}
+
+.kit .attack-army__meter-text {
+  color: #fffaf0;
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* Each monster, each champion and each bomb: a tin plate. */
+.kit :is(.attack-army__row, .attack-army__champions, .attack-catapult__row) {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+}
+
+.kit .attack-army__row {
+  padding: 10px 12px;
+}
+
+.kit .attack-catapult__row {
+  padding: 10px 12px;
+}
+
+.kit .attack-army__champions {
+  padding: 10px 12px;
+}
+
+.kit :is(.attack-army__name, .attack-catapult__resource, .attack-army__legend) {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit :is(.attack-army__housed, .attack-catapult__have, .attack-catapult__detail, .attack-picker__lead, .attack-army__hint) {
+  color: #f3e6cf;
+}
+
+/* The chosen bomb: the plate's orange rim, as a chosen Hatch slot. */
+.kit .attack-catapult__row--armed {
+  border-image-source: var(--kit-plate);
+  box-shadow: 0 0 0 2px #ff9a2e, 0 0 12px rgb(255 140 40 / 45%);
+}
+
+/* A row's Fill: the kit's second button. */
+:root[data-skin] .panel.kit .attack-army__fill {
+  --kit-btn2-width: 10px;
+
+  min-width: 52px;
+  padding-inline: 10px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / var(--kit-btn2-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The sizes: the kit's switch, the chosen one a plate of orange tin. */
+.kit .attack-catapult__tiers {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+:root[data-skin] .panel.kit .attack-catapult__tier {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-seg) var(--kit-seg-slice) fill / var(--kit-seg-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .panel.kit .attack-catapult__tier[aria-pressed="true"] {
+  border-image-source: var(--kit-seg-on);
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+:root[data-skin] .panel.kit .attack-catapult__tier:disabled {
+  filter: saturate(0.5) brightness(0.75);
+  opacity: 1;
+}
+
+/* Arm keeps its place: the wrapper that says why it is greyed. */
+.attack-catapult__arm-wrap {
+  flex: none;
+}
+
+.attack-catapult__arm-wrap > .attack-catapult__arm {
+  min-width: 76px;
+}
+
+/* ── The top strip: frame kept, parts from the kit ── */
+
+:root[data-skin] .attack-strip__clock {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 9px stretch;
+  padding: 1px 10px;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .attack-strip__clock--warning {
+  color: #ffc45c;
+}
+
+:root[data-skin] .attack-strip__readout {
+  padding: 2px 12px;
+  border: 0 solid transparent;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+:root[data-skin] .attack-strip__retreat {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-red) var(--kit-red-slice) fill / var(--kit-red-width) stretch;
+  background: none;
+  color: #fff4dc;
+  font-family: var(--font-display);
+  text-shadow:
+    0 2px 0 #4a0800, 2px 0 0 #4a0800, -2px 0 0 #4a0800, 0 -2px 0 #4a0800,
+    1.5px 1.5px 0 #4a0800, -1.5px 1.5px 0 #4a0800, 1.5px -1.5px 0 #4a0800, -1.5px -1.5px 0 #4a0800;
+}
+
+:root[data-skin] .attack-strip__retreat:not(:disabled):hover {
+  background: none;
+  filter: brightness(1.1);
+}
+
+:root[data-skin] .attack-strip__retreat:disabled {
+  filter: grayscale(0.65) brightness(0.7);
+}
+
+/* ── The end of the attack ── */
+
+.kit .attack-end__outcome {
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit .attack-end__stats {
+  padding: 12px 16px;
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+}
+
+.kit :is(.attack-end__reason, .attack-end__storage, .attack-end__protection, .attack-end__stats) {
+  color: #f3e6cf;
+}
+
+.kit .attack-end__loot-item {
+  padding: 3px 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+/* The save line: plain words on the patchwork, not a box that looks pressable. */
+.kit .attack-end__status {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #f3e6cf;
+}
+
+/* The sizes' plates a little slimmer at the ends, so "Huge" and "Massive"
+   keep apart in a phone's narrow row (astra, batch 1a). */
+:root[data-skin] .panel.kit .attack-catapult__tier {
+  --kit-seg-width: 9px 11px;
+
+  padding-inline: 2px;
+}
+
+/* A phone on its side: the Army sheet is short, so Fill all, Clear and
+   Auto-load share one row and the rows are a little tighter, and the first
+   monster's controls are in sight (astra, batch 1a). Nothing grows. */
+@media (min-width: 620.02px) and (max-height: 500px) {
+  .kit .attack-army__actions {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .kit :is(.attack-army__fill-all, .attack-army__clear) {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .kit .attack-army__auto-load {
+    flex: 0 1 auto;
+    min-width: 0;
+    font-size: var(--text-xs);
+    line-height: 1.1;
+  }
+
+  .kit .attack-army__meter {
+    height: 20px;
+  }
+
+  .kit .attack-army__meter-text {
+    line-height: 16px;
+  }
+
+  .kit .attack-army__row {
+    padding: 6px 10px;
+  }
+}
+
+/* ── The rest of the attack's parts (owner, 18 Dec 2026: "a lot of
+   components not stylized yet") ── every part from the kit; sizes kept. */
+
+/* The dock's tabs (Army, Catapult, Decoy): the painted tab plates every
+   window's tabs wear (skin.css), the one that is up the bright plate, so no
+   bar under the words. The skin's tab plates are named here: their
+   variables live on a window (.panel), and the dock's row is outside one. */
+/* `.btn`: as strong as the skin's bar rule, whose :is() list is long. */
+:root[data-skin] .attack-dock__tabs .btn.attack-dock__tab {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0 22px;
+  border-radius: 0;
+  border-image-source: url("/ui/skin/scrap/tab-off.webp");
+  border-image-slice: 0 52 fill;
+  border-image-width: 0 22px;
+  border-image-repeat: stretch;
+  background: none;
+  color: #f1e2cc;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 80%);
+}
+
+:root[data-skin] .attack-dock__tabs .attack-dock__tab:hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.1);
+}
+
+:root[data-skin] .attack-dock__tabs .attack-dock__tab[aria-selected="true"] {
+  border-image-source: url("/ui/skin/scrap/tab-on.webp");
+  background: none;
+  color: #1e252c;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 45%);
+}
+
+:root[data-skin] .attack-dock__tabs .attack-dock__tab[aria-selected="true"]::after {
+  content: none;
+}
+
+/* A tool waiting for its tap (a bomb armed): the words orange on either plate. */
+:root[data-skin] .attack-dock__tabs .attack-dock__tab.attack-tools__button--armed {
+  color: #ff8a1e;
+}
+
+/* The speed switch: a dark tin strip; the chosen speed keeps its gold plate. */
+:root[data-skin] .attack-strip__speed {
+  padding: 3px 6px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  background: none;
+}
+
+:root[data-skin] .attack-strip__speed-button:not([aria-pressed="true"]) {
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The strip's "?" and menu: small dark riveted keys. */
+:root[data-skin] .attack-strip :is(.guide-help, .attack-menu__button) {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* Clear: the kit's second button, not bare words. */
+:root[data-skin] .panel.kit .attack-army__clear {
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / 12px stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* Tick boxes (Auto-load, a champion's pick): a dark well; ticked, the
+   orange rim and a cream tick. */
+.kit :is(.attack-army__auto-load input, .attack-army__champion-pick) {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  border: 0 solid transparent;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 7px stretch;
+  background: none;
+  cursor: pointer;
+}
+
+.kit :is(.attack-army__auto-load input, .attack-army__champion-pick):checked {
+  border-image-source: var(--kit-slot-on);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%231a1008' stroke-width='5.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23fff8ec' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 18px no-repeat;
+}
+
+.kit :is(.attack-army__auto-load input, .attack-army__champion-pick):focus-visible {
+  outline: 3px solid #ffd27a;
+  outline-offset: 1px;
+}
+
+.kit .attack-army__auto-load {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The champion's Mode: a steel plate with a painted arrow, not a plain box. */
+.kit .attack-army__mode-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 0 30px 0 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / 12px stretch;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%231a1008' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23fff8ec' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 9px center / 16px no-repeat;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit .attack-army__mode-select option {
+  background: #2b1f15;
+  color: #fff8ec;
+  text-shadow: none;
+}
+
+.kit .attack-army__mode-label {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* A champion's aura ("up to x1.7"): the dark tin strip, its number green. */
+.kit .attack-army__aura {
+  padding: 1px 10px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / 6px 10px stretch;
+  color: #b9f58c;
+  text-shadow: 0 1px 0 #000;
+}
+
+/* The housing level tag beside a monster's name ("L6"): the small tin badge. */
+.kit .attack-army__level {
+  padding: 0 6px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 5px stretch;
+  background: none;
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 220 160 / 60%);
+}
+
+/* The one hint at the foot: plain words on the patchwork. */
+.kit .attack-army__hint {
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The siege weapon's (Decoy's) charge bar: the army bar's look. */
+.kit .attack-siege__bar {
+  border: 2px solid #140d07;
+  border-radius: 999px;
+  background: rgb(8 6 4 / 70%);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%);
+}
+
+.kit .attack-siege__bar-fill {
+  border-radius: inherit;
+  background: linear-gradient(#ffb760, #f0691f 55%, #bf410d);
+}
+
+/* A phone upright: the sizes and Arm share one narrow row, so the plates'
+   ends and Arm are slimmer and the size words a little smaller, and
+   "Huge" and "Massive" stay apart (astra, round 2). */
+@media (max-width: 620px) {
+  :root[data-skin] .panel.kit .attack-catapult__tier {
+    --kit-seg-width: 6px 7px;
+
+    padding-inline: 0;
+  }
+
+  .kit .attack-catapult__tier-name {
+    font-size: 12px;
+    letter-spacing: -0.01em;
+  }
+
+  .attack-catapult__arm-wrap > .attack-catapult__arm {
+    min-width: 60px;
+  }
+}
+
+/* ── Round 2 (owner, desk 18 Dec 2026: "Catapult and decoy misaligned i
+   think"; "Replace text with graphic where possible") ──
+   The three tabs line up as one family at every size: each plate (a monster,
+   a bomb, the siege weapon) is the same tin plate with the same padding and
+   starts where the Army tab's rows do; the one hint sits at the foot, as the
+   Army tab's. A bomb's sizes keep four equal columns in every row, so Small,
+   Big and Huge stand over each other whether the row has three sizes or
+   four; Arm and Fire are one fixed width, lit or greyed; a bomb's effect is
+   icons and numbers on one line, so every row is the same height. */
+.kit.attack-picker .panel__body {
+  gap: var(--space-2);
+}
+
+.kit .attack-catapult__tiers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.kit .attack-catapult__tier {
+  min-width: 0;
+}
+
+.kit .attack-catapult__foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.attack-catapult__arm-wrap > .attack-catapult__arm,
+.kit .attack-siege__fire {
+  width: 100%;
+  min-width: 0;
+}
+
+.kit .attack-catapult__detail,
+.kit .attack-siege__stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+  padding: 0;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  text-shadow: var(--kit-stroke-text);
+  white-space: nowrap;
+}
+
+.kit :is(.attack-catapult__detail, .attack-siege__stats) .icon-amount {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.kit .attack-catapult__detail {
+  gap: 2px 6px;
+}
+
+.kit .attack-catapult__detail .game-icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* The one hint at the foot, as the Army tab's. */
+.kit .attack-picker__lead {
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The siege weapon (Decoy, Vacuum, Jars): one plate as an Army row: its
+   picture, its name and level tag over its stats, Fire at the end. */
+.kit .attack-siege__head {
+  grid-template-columns: 48px minmax(0, 1fr) 76px;
+  grid-template-areas:
+    "image label fire"
+    "stats stats stats";
+  gap: 4px var(--space-2);
+  padding: 10px 12px;
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+}
+
+.kit .attack-siege__image {
+  grid-area: image;
+  width: 48px;
+  height: 48px;
+  border-radius: 4px;
+}
+
+.attack-siege__label {
+  grid-area: label;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.kit .attack-siege__name {
+  min-width: 0;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  line-height: 1.1;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit .attack-siege__level {
+  flex: none;
+  padding: 0 6px;
+  border: 0 solid transparent;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 5px stretch;
+  color: var(--kit-ink-dark);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-shadow: 0 1px 0 rgb(255 220 160 / 60%);
+}
+
+.kit .attack-siege__stats {
+  grid-area: stats;
+}
+
+.kit .attack-siege__fire {
+  grid-area: fire;
+}
+
+.kit .attack-siege__lead {
+  font-size: var(--text-sm);
+}
+
+/* A phone upright: the sizes and Arm share one row; Arm keeps one width. */
+@media (max-width: 620px) {
+  .kit .attack-catapult__row {
+    grid-template-columns: minmax(0, 1fr) 72px;
+  }
+
+  .kit .attack-catapult__foot {
+    display: contents;
+  }
+
+  .kit .attack-catapult__detail {
+    grid-column: 1 / -1;
+  }
+
+  .kit .attack-siege__head {
+    grid-template-columns: 48px minmax(0, 1fr) 72px;
+  }
+}
+
+/* ── The end window, round 2 (owner, desk 18 Dec 2026: "Change to progress
+   bar ... Replace text with graphic where possible") ──
+   The damage is a bar with its number on it and, where a damage wins (a
+   camp's 90%), a notch with "90%" over it; the bar turns green once won.
+   The counts are icons and numbers in a row. */
+.attack-end__damage {
+  margin: 0 0 var(--space-2);
+}
+
+.attack-end__damage--goal {
+  padding-top: 26px;
+}
+
+.attack-end__damage-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  border: 2px solid #140d07;
+  border-radius: 999px;
+  background: rgb(8 6 4 / 70%);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 14%);
+}
+
+.attack-end__damage-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+  background: linear-gradient(#ffb760, #f0691f 55%, #bf410d);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 35%);
+}
+
+.attack-end__damage--won .attack-end__damage-fill {
+  background: linear-gradient(#9cec62, #46b42a 55%, #2b8a1b);
+}
+
+.attack-end__damage-text {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #fffaf0;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  text-shadow: var(--kit-stroke-text, 0 1px 0 #000);
+}
+
+/* The win mark: a notch through the bar, its number over it. */
+.attack-end__damage-mark {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: #ffd977;
+  box-shadow: 0 0 0 1px #140d07, 0 0 6px rgb(255 217 119 / 70%);
+}
+
+.attack-end__damage-goal {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  padding: 0 6px;
+  border: 0 solid transparent;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 5px stretch;
+  color: #1d0f04;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  line-height: 20px;
+  text-shadow: 0 1px 0 rgb(255 226 170 / 70%);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* The counts: icon and number side by side, the champion's line under them. */
+.attack-end__stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+}
+
+.attack-end__stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.attack-end__stat dt,
+.attack-end__stat dd {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+}
+
+.kit .attack-end__stat dd {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.attack-end__stat--words {
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+
+.attack-end__stat--words dt {
+  color: var(--colour-text-muted);
+}
+
+.kit .attack-end__stat--words dd {
+  font-size: var(--text-sm);
+}
+
+/* The dock's tabs: the painted ends are drawn 22px wide but take only 8px of
+   room, and the words no padding, so "Catapult" fits and every label sits in
+   the middle of its plate (it started 38px in and ran off the right end). */
+:root[data-skin] .attack-dock__tabs .btn.attack-dock__tab {
+  justify-content: center;
+  border-width: 0 8px;
+  padding-inline: 0;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The Catapult and siege tabs' inside: the Army tab's (a map panel's,
+   maproom.css + skin.css), so their plates start and end where its rows do. */
+:root[data-skin] .kit.attack-picker .panel__body {
+  padding: var(--space-3) var(--space-2);
+}
+
+/* A short screen (a phone on its side): the result, its bar and Return in
+   one screen. The gaps close up and the "90%" sits in the bar beside its
+   notch, so nothing above the counts scrolls away (it did before). */
+@media (max-height: 480px) {
+  :root[data-skin] .attack-end.map-panel .panel__body {
+    gap: 6px;
+    padding-block: var(--space-2);
+  }
+
+  .kit .attack-end__outcome {
+    margin: 0;
+    font-size: var(--text-md);
+  }
+
+  .attack-end__damage,
+  .attack-end__reason,
+  .kit .attack-end__stats,
+  .attack-end__loot {
+    margin: 0;
+  }
+
+  .attack-end__damage--goal {
+    padding-top: 0;
+  }
+
+  .attack-end__damage-track {
+    height: 26px;
+  }
+
+  .attack-end__damage-goal {
+    top: 50%;
+    right: calc(100% + 4px);
+    bottom: auto;
+    left: auto;
+    transform: translateY(-50%);
+  }
+
+  .kit .attack-end__stats {
+    padding: 6px 12px;
+  }
+}

@@ -1,5 +1,4 @@
 import type { SmartMoveResponse } from "@/api/smartMove";
-import { classicLook } from "@/game/classicLook";
 import { gameIcon } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
 import { scrollHint } from "./AttackWindow";
@@ -58,6 +57,11 @@ export interface SmartMoveSheetOptions {
    * sheet staying open (or {@link SmartMoveSheet.update} with a new offer).
    */
   readonly onMove: (movesKey: string) => Promise<void>;
+  /**
+   * Asked before "Move & attack" does anything, the sheet staying as it is:
+   * the shield warning (owner, 15 Dec 2026). False leaves the sheet open.
+   */
+  readonly beforeMove?: () => true | Promise<boolean>;
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] => {
@@ -88,6 +92,8 @@ export class SmartMoveSheet {
   private offer: SmartMoveResponse;
   private stops: (() => void)[] = [];
   private choice: SmartMoveChoice = "close";
+  /** The shield question ({@link SmartMoveSheetOptions.beforeMove}) is up. */
+  private asking = false;
   private resolve: (choice: SmartMoveChoice) => void = () => {};
 
   constructor(options: SmartMoveSheetOptions) {
@@ -96,7 +102,7 @@ export class SmartMoveSheet {
     this.done = new Promise((resolve) => (this.resolve = resolve));
     this.popup = new HeldPopup({
       title: SMART_MOVE_TEXT.title,
-      className: "attack-window smart-move",
+      className: "attack-window smart-move kit win-attack",
       onClose: () => {
         for (const stop of this.stops) stop();
         this.stops = [];
@@ -162,7 +168,7 @@ export class SmartMoveSheet {
     const words = SMART_MOVE_TEXT.moves(this.offer.moves.length);
     count.title = `${words} first`;
     count.append(
-      gameIcon(classicLook() ? "outpostclassic" : "outpost", { size: 24, decorative: true }),
+      gameIcon("outpost", { size: 24, decorative: true }),
       el("span", "", words),
     );
     // Beside the level and the damage, so it wraps with them on a narrow phone (neon, round 2).
@@ -186,7 +192,15 @@ export class SmartMoveSheet {
 
   private async move(): Promise<void> {
     const key = this.offer.movesKey;
-    if (!key || this.popup.held) return;
+    if (!key || this.popup.held || this.asking) return;
+    const asked = this.options.beforeMove?.() ?? true;
+    if (asked !== true) {
+      this.asking = true;
+      const go = await asked.catch(() => false).finally(() => {
+        this.asking = false;
+      });
+      if (!go || this.popup.held) return;
+    }
     this.say("");
     this.popup.held = true;
     this.popup.element.classList.add("smart-move--busy");
@@ -235,7 +249,7 @@ export const smartMoveNote = (offer: SmartMoveResponse | null): HTMLElement | nu
   note.setAttribute("aria-label", words);
   const heading = el("h3", "smart-move-note__heading");
   heading.append(
-    gameIcon(classicLook() ? "outpostclassic" : "outpost", { size: 24, decorative: true }),
+    gameIcon("outpost", { size: 24, decorative: true }),
     el("span", "smart-move-note__words", words),
   );
   if (short) {

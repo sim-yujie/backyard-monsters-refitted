@@ -209,3 +209,45 @@ describe("BotCheckCard", () => {
     expect(line()).toBe("");
   });
 });
+
+describe("BotCheckCard's recording (beta 12)", () => {
+  it("sends how the check was solved with the answer: the mouse path, the presses, the buttons' places", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const sent: unknown[] = [];
+    const card = new BotCheckCard(host, async (_taps, replay) => void sent.push(replay));
+    card.show({ kind: "challenge", challenge: check("r1"), retry: false });
+    stage(host);
+    const move = (x: number, y: number) =>
+      window.dispatchEvent(Object.assign(new MouseEvent("pointermove", { clientX: RECT.left + x, clientY: RECT.top + y }), { pointerType: "mouse" }));
+    move(10, 10);
+    vi.advanceTimersByTime(50);
+    move(20, 15);
+    vi.advanceTimersByTime(50);
+    tapAt(host, 20, 15);
+    vi.advanceTimersByTime(500);
+    button(host, "done").dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: RECT.left + 200, clientY: RECT.top + 170 }));
+    await vi.runAllTimersAsync();
+    expect(sent).toHaveLength(1);
+    const replay = sent[0] as { v: number; m: number[]; e: number[]; ut: number; done?: number[] };
+    expect(replay.v).toBe(1);
+    // Half size on screen: picture pixels are twice the CSS ones.
+    expect(replay.m.filter((_, i) => i % 3 !== 0)).toEqual([20, 20, 40, 30]);
+    expect(replay.e.filter((_, i) => i % 4 !== 0)).toEqual([1, 40, 30, 4, 400, 340]);
+    // A test's events are not a real mouse: counted as the page's own script.
+    expect(replay.ut).toBe(2);
+    expect(replay.done).toHaveLength(4);
+    card.hide();
+    host.remove();
+  });
+
+  it("stops listening once the card is down", () => {
+    const host = document.createElement("div");
+    const remove = vi.spyOn(window, "removeEventListener");
+    const card = new BotCheckCard(host, async () => {});
+    card.show({ kind: "challenge", challenge: check("r2"), retry: false });
+    card.hide();
+    expect(remove.mock.calls.map(([type]) => type)).toEqual(expect.arrayContaining(["pointermove", "pointerdown"]));
+    remove.mockRestore();
+  });
+});

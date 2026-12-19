@@ -1,5 +1,5 @@
 import type { LatestMail } from "@/api/mail";
-import { icon } from "@/ui/icons";
+import { gameIcon } from "@/ui/gameIcon";
 import "@/ui/styles/mail.css";
 
 /**
@@ -28,7 +28,8 @@ export class MailToast {
 
   constructor() {
     this.element = document.createElement("div");
-    this.element.className = "mail-toast";
+    // `kit win-mailtoast`: the junkyard kit, small (kit-toasts.css; window roll-out batch 11).
+    this.element.className = "mail-toast kit win-mailtoast kit-bg--c";
     this.element.setAttribute("role", "status");
     this.element.setAttribute("aria-live", "polite");
     this.element.hidden = true;
@@ -57,7 +58,8 @@ export class MailToast {
     const { who, text } = toastText(mail);
     const icons = document.createElement("span");
     icons.className = "mail-toast__icon";
-    icons.append(icon("mail", 26));
+    // The painted envelope, in a dark well (kit-toasts.css).
+    icons.append(gameIcon("mail", { size: 32, decorative: true }));
     const body = document.createElement("span");
     body.className = "mail-toast__body";
     const name = document.createElement("span");

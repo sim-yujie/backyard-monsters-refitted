@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { BaseLoadResponse } from "@/api/types";
 import type { HousingBuildingRow } from "./housing";
-import { housingBlocks, livingHere, sharedRoom, waitingForRoom, waitingText } from "./housingPanel";
+import { housingBlocks, livingHere, sharedRoom } from "./housingPanel";
 
-/** The Housing panel's figures (#170): the blocks, the waiting monsters and the army's order. */
+/** The Housing panel's figures (#170): the blocks and the army's order. */
 
 const row = (id: number, capacity: number, extra: Partial<HousingBuildingRow> = {}): HousingBuildingRow => ({
   id,
@@ -41,38 +41,6 @@ describe("sharedRoom", () => {
     expect(sharedRoom([row(1, 540), row(2, 380)])).toBeNull();
     expect(sharedRoom([row(1, 0, { zero: "damaged" })])).toBeNull();
     expect(sharedRoom([])).toBeNull();
-  });
-});
-
-describe("waitingForRoom and waitingText", () => {
-  const save = (h: string[], hstage: number[]): BaseLoadResponse =>
-    ({ monsters: { h: h.map((id) => [id, 0]), hstage } }) as unknown as BaseLoadResponse;
-
-  it("lists the hatched monsters waiting for room, one entry per type", () => {
-    const waiting = waitingForRoom(save(["C14", "C3", "C14", "C1"], [2, 2, 2, 1]));
-    expect(waiting.map((entry) => [entry.monster.id, entry.count, entry.each])).toEqual([
-      ["C14", 2, 70],
-      ["C3", 1, 15],
-    ]);
-  });
-
-  it("says what waits, how much room it needs and that the hatcheries are paused", () => {
-    expect(waitingText(waitingForRoom(save(["C14", "C3"], [2, 2])))).toEqual({
-      title: "2 monsters are waiting for room",
-      text: "A Teratorn (70) and a Bolt (15) have hatched. They move in by themselves once 85 spaces are free. Until then those 2 hatcheries are paused.",
-    });
-    expect(waitingText(waitingForRoom(save(["C5"], [2])))).toEqual({
-      title: "1 monster is waiting for room",
-      text: "An Eye-ra (60) has hatched. It moves in by itself once 60 spaces are free. Until then its hatchery is paused.",
-    });
-    expect(waitingText(waitingForRoom(save(["C1", "C1", "C3"], [2, 2, 2])))!.text).toBe(
-      "2 Pokey (10 each) and a Bolt (15) have hatched. They move in by themselves once 35 spaces are free. Until then those 3 hatcheries are paused.",
-    );
-  });
-
-  it("is nothing when no hatchery waits", () => {
-    expect(waitingForRoom(save(["C14", ""], [1, 2]))).toEqual([]);
-    expect(waitingText([])).toBeNull();
   });
 });
 

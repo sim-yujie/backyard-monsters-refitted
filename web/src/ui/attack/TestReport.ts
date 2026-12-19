@@ -1,8 +1,10 @@
 import type { TestReport } from "@/game/baiter/testReport";
 import { formatAmount } from "@/ui/format";
+import { iconStat } from "@/ui/attack/replayBits";
 import { Panel } from "@/ui/Panel";
 import "@/ui/styles/baiter.css";
 import "@/ui/styles/baiterFriends.css";
+import "@/ui/styles/kit-bars.css";
 
 /**
  * The report of a Baiter test (#22, WP4, `docs/design/baiter-simulator.md`
@@ -15,6 +17,10 @@ import "@/ui/styles/baiterFriends.css";
  * Tapping a tower's row shows that tower: the window steps aside, the scrim
  * lifts, and a small bar at the foot names the tower with **Back to report**
  * (or Escape) to bring the window back.
+ *
+ * Window roll-out batch 3 (owner, 18 Dec 2026): the junkyard kit; the
+ * Summary's figures are icons and numbers on a riveted plate ("2 / 14"), the
+ * tables sit on plates, the second buttons are the kit's steel plates.
  */
 
 export type TestReportTab = "summary" | "towers" | "attackers";
@@ -139,7 +145,12 @@ export class TestReportPanel {
   constructor(private readonly options: TestReportOptions) {
     this.element = element("div", "popup-backdrop test-report__backdrop");
 
-    this.panel = new Panel({ title: options.title ?? "Test report", closable: false, className: "test-report baiter-window" });
+    // `kit`: the junkyard kit (kit.css); `win-test-report`: this window's own name (a background of its own later).
+    this.panel = new Panel({
+      title: options.title ?? "Test report",
+      closable: false,
+      className: "test-report baiter-window kit win-test-report",
+    });
     this.panel.element.setAttribute("role", "dialog");
     this.panel.element.setAttribute("aria-modal", "true");
 
@@ -175,18 +186,22 @@ export class TestReportPanel {
     const actions = element("div", "test-report__actions");
     const { onReplay, onAgain, onChangeArmy } = options;
     if (onReplay) {
-      actions.append(button(options.replayLabel ?? "Watch replay", "btn btn--ghost test-report__replay", onReplay));
+      actions.append(button(options.replayLabel ?? "Watch replay", "btn test-report__replay", onReplay));
     }
-    if (onAgain) actions.append(button("Test again", "btn btn--ghost test-report__again", onAgain));
-    if (onChangeArmy) actions.append(button("Change army", "btn btn--ghost test-report__change", onChangeArmy));
+    if (onAgain) actions.append(button("Test again", "btn test-report__again", onAgain));
+    if (onChangeArmy) actions.append(button("Change army", "btn test-report__change", onChangeArmy));
     actions.append(button(options.backLabel ?? "Back to yard", "btn btn--primary test-report__back", () => options.onBack()));
 
     this.note = element("p", "test-report__sent");
     this.note.hidden = true;
     this.note.setAttribute("role", "status");
-    this.panel.setContent(this.note, tablist, ...this.views.values(), actions);
+    // The tabs stay on the screen; only a tab's view scrolls (layout rules:
+    // a head over the body, `Panel.setHead`). Before, the whole body scrolled
+    // and a long Towers list took the tab row off the top.
+    this.panel.setHead(this.note, tablist);
+    this.panel.setContent(...this.views.values(), actions);
 
-    this.peekBar = element("div", "test-report__peek");
+    this.peekBar = element("div", "test-report__peek kit win-test-peek kit-bg--e");
     this.peekBar.hidden = true;
     this.peekBar.setAttribute("role", "status");
     this.peekText = element("p", "test-report__peek-text");
@@ -270,14 +285,23 @@ export class TestReportPanel {
     const view = element("div", "test-report__view");
     const headline = element("p", "test-report__result", report.resultLine);
 
+    // The four figures: icons and numbers, each one's words for a hover and a screen reader.
+    const figures = element("div", "test-report__stats");
+    const damage = `${Math.floor(report.damagePercent)}%`;
+    const destroyed = `${amount(report.buildingsDestroyed)} / ${amount(report.buildingsTotal)}`;
+    const beaten = `${amount(report.attackersBeaten)} / ${amount(report.attackersSent)}`;
+    figures.append(
+      iconStat("yarddamage2", damage, `Damage ${damage}`),
+      iconStat("yarddamage", destroyed, `Buildings destroyed ${destroyed}`),
+      iconStat("time", report.time, `Time ${report.time}`),
+      iconStat("lost", beaten, `Attackers beaten ${beaten}`),
+    );
+
+    // A champion's fate keeps its words.
     const facts = element("dl", "test-report__facts");
     const fact = (label: string, value: string): void => {
       facts.append(element("dt", "", label), element("dd", "", value));
     };
-    fact("Damage", `${Math.floor(report.damagePercent)}%`);
-    fact("Buildings destroyed", `${amount(report.buildingsDestroyed)} of ${amount(report.buildingsTotal)}`);
-    fact("Time", report.time);
-    fact("Attackers beaten", `${amount(report.attackersBeaten)} of ${amount(report.attackersSent)}`);
     for (const champion of report.champions) {
       fact(
         champion.name,
@@ -291,10 +315,11 @@ export class TestReportPanel {
       );
     }
 
-    view.append(headline, facts);
+    view.append(headline, figures);
+    if (report.champions.length > 0) view.append(facts);
     if (report.hint) view.append(element("p", "test-report__hint", report.hint));
     view.append(
-      element("p", "test-report__note", this.options.savedNote ?? "Nothing was saved: your yard, its traps and your resources are as they were."),
+      element("p", "test-report__note", this.options.savedNote ?? "Nothing was saved: your yard is as it was."),
     );
     return view;
   }
@@ -314,7 +339,7 @@ export class TestReportPanel {
     } else {
       view.append(
         table(
-          onBuilding ? "Towers, most damage first. Tap one to see it on your yard." : "Towers, most damage first.",
+          onBuilding ? "Towers · tap one to see it" : "Towers",
           ["Tower", "Damage", "Kills", "Shots", "First shot", "Fate"],
           report.towers.map((tower) =>
             row(

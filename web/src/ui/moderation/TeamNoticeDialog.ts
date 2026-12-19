@@ -1,6 +1,8 @@
 import { localWhen, type ModerationNotice } from "@/api/moderation";
+import { gameIcon } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
 import "./teamNotice.css";
+import "@/ui/styles/kit-notices.css";
 
 /**
  * A warning or a chat pause from the game team, as a pop-up in the yard
@@ -27,7 +29,8 @@ export const openTeamNotice = (options: TeamNoticeOptions): Popup => {
   const { notice } = options;
   const popup = new Popup({
     title: TEAM_NOTICE_TITLES[notice.kind],
-    className: TEAM_NOTICE_CLASS,
+    // `kit win-popup`: the junkyard kit (kit.css, kit-notices.css; window roll-out batch 10).
+    className: `${TEAM_NOTICE_CLASS} kit win-popup`,
     dismissable: false,
     onClose: options.onClose,
   });
@@ -51,7 +54,10 @@ export const openTeamNotice = (options: TeamNoticeOptions): Popup => {
   if (notice.kind === "mute" && notice.until) {
     const until = document.createElement("p");
     until.className = "team-notice__until";
-    until.textContent = `You can chat again ${localWhen(notice.until)}.`;
+    // The clock, then when: on a small plate of its own.
+    const when = document.createElement("span");
+    when.textContent = `You can chat again ${localWhen(notice.until)}.`;
+    until.append(gameIcon("time", { size: 24, decorative: true, className: "team-notice__until-icon" }), when);
     body.append(until);
   }
 

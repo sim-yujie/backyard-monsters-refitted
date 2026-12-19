@@ -338,6 +338,60 @@ describe("Repeat attack in the window", () => {
   });
 });
 
+describe("Repeats left in the window (beta 12, spot A)", () => {
+  const capped = { left: 0, cap: 100, nextBackAt: Math.floor(Date.now() / 1000) + 2 * 3_600 + 600 };
+  const meter = (root: HTMLElement) => root.querySelector<HTMLElement>(".auto-attack-meter")!;
+  const shownMeter = (root: HTMLElement) => {
+    const one = meter(root);
+    return !one.hidden && !one.classList.contains("base-window__detail-hidden");
+  };
+
+  it("last in the plan's column, right above the plates, with the count and when the next is back", async () => {
+    const { root } = await show(camp(45), { answer: plan({ repeats: { left: 73, cap: 100, nextBackAt: capped.nextBackAt } }) });
+    expect(meter(root).parentElement?.classList.contains("base-window__side")).toBe(true);
+    expect(meter(root).parentElement?.lastElementChild).toBe(meter(root));
+    expect(shownMeter(root)).toBe(true);
+    expect(meter(root).textContent).toContain("73 / 100");
+    expect(meter(root).textContent).toContain("Next one back in 2h 10m");
+  });
+
+  it("at 0: Repeat attack greyed with the wait, no refusal box under the army; Attack still works", async () => {
+    const { root, plates } = await show(camp(45), { answer: plan({ repeats: capped }) });
+    expect(plates().find((one) => one.words.startsWith("Next Repeat in"))).toMatchObject({ on: false });
+    expect(plates().find((one) => one.words === "Attack")?.on).toBe(true);
+    expect(root.querySelector<HTMLElement>(".base-window__side-note")?.hidden).toBe(true);
+    expect(meter(root).textContent).toContain("0 / 100");
+    // The reason over the plates, once (a computer: the meter is in the column).
+    expect(root.querySelector(".base-window__foot-note")?.textContent).toBe("All 100 Repeats used. Attack by hand.");
+  });
+
+  it("no plan, or a destroyed camp: no meter", async () => {
+    expect(shownMeter((await show(camp(45), { answer: plan({ plan: null, repeats: capped }) })).root)).toBe(false);
+    expect(shownMeter((await show(camp(95), { answer: plan({ repeats: capped }) })).root)).toBe(false);
+  });
+
+  it("a phone on its side: one line over the plates, and at 0 the reason is not said twice", async () => {
+    const listeners: (() => void)[] = [];
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("max-height: 500px"),
+      media: query,
+      addEventListener: (_: string, fn: () => void) => listeners.push(fn),
+      removeEventListener: vi.fn(),
+    }));
+    try {
+      const { root } = await show(camp(45), { answer: plan({ repeats: capped }) });
+      expect(meter(root).classList.contains("auto-attack-meter--row")).toBe(true);
+      // Beside the reasons, in one line over the plates.
+      expect(meter(root).parentElement?.classList.contains("base-window__note-row")).toBe(true);
+      expect(meter(root).nextElementSibling?.classList.contains("base-window__foot-note")).toBe(true);
+      expect(shownMeter(root)).toBe(true);
+      expect(root.querySelector<HTMLElement>(".base-window__foot-note")?.textContent ?? "").not.toContain("Repeats used");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe("another player's yard", () => {
   it("titled Main yard: Attack and View yard, no Repeat attack or Take over, the social row under", async () => {
     const { plates, root, side } = await show(player());

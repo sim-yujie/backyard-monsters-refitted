@@ -60,7 +60,7 @@ export const yardSnapshotPanel = (options: YardSnapshotPanelOptions): Panel => {
   let closed = false;
   const panel = new Panel({
     title: "Yard picture",
-    className: "map-panel planner-snapshot",
+    className: "map-panel kit win-snapshot planner-snapshot",
     onClose: () => {
       closed = true;
       if (url) revoke(url);

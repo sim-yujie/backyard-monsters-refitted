@@ -5,6 +5,7 @@ import {
   buildEngineYard,
   fortifiedDamage,
   propsSizeOf,
+  runedDamage,
   screenOf,
   type BombStats,
   type BuildingClass,
@@ -40,7 +41,7 @@ const SPARED: ReadonlySet<BuildingClass> = new Set<BuildingClass>([
 /** A building a bomb could reach, as the engine's hit test reads it. */
 export type BombCandidate = Pick<
   EngineBuilding,
-  "id" | "type" | "level" | "kind" | "sx" | "sy" | "middle" | "fortification" | "hp" | "maxHp"
+  "id" | "type" | "level" | "kind" | "sx" | "sy" | "middle" | "fortification" | "rune" | "hp" | "maxHp"
 >;
 
 /**
@@ -52,8 +53,10 @@ export const bombCandidatesOf = (load: BaseLoadResponse | null): BombCandidate[]
   const yard = buildEngineYard({
     buildingdata: load.buildingdata ?? {},
     buildinghealthdata: load.buildinghealthdata ?? null,
-    // An outpost's buildings have the outpost table's health.
+    // An outpost's buildings have the outpost table's health; an Inferno
+    // yard's read `fort` as their Brimstone rune.
     ...(load.type === "outpost" ? { kind: "outpost" as const } : {}),
+    ...(load.type === "inferno" ? { kind: "inferno" as const } : {}),
   });
   return yard.buildings.filter((building) => !SPARED.has(building.kind));
 };
@@ -92,7 +95,7 @@ export const bombHits = (
     if (share <= 0) continue;
     hits.push({
       id: building.id,
-      damage: fortifiedDamage(share * bomb.particles, building.fortification, 0),
+      damage: runedDamage(fortifiedDamage(share * bomb.particles, building.fortification, 0), building.rune),
       maxHp: building.maxHp,
     });
   }

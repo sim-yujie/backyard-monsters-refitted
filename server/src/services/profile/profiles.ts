@@ -13,6 +13,8 @@ import {
 } from "./profileRules.js";
 import { visiblePhotoVersion, visiblePhotoWhere } from "./visiblePhoto.js";
 import { markUsers } from "../maproom/live/liveMarks.js";
+import { shownTitleOf, type ShownTitle } from "../titles/titles.js";
+import { shownBannerOf } from "../banners/banners.js";
 
 /**
  * Player profiles (beta 7, owner 6 Nov 2026, grill Q27-28): what a profile
@@ -72,6 +74,10 @@ export interface ProfileView {
   reported: boolean;
   /** Only on the player's own profile. */
   photoState: OwnPhotoState | null;
+  /** The title they picked to show under their name (beta 12, `services/titles/titles.ts`); null for none. */
+  title: ShownTitle | null;
+  /** The banner behind their player card (beta 12, `services/banners/banners.ts`); the default when none was picked. */
+  banner: string;
 }
 
 interface ProfileRow {
@@ -92,6 +98,8 @@ interface ProfileRow {
   photo_hidden: boolean | null;
   photo_at: Date | string | null;
   upload_blocked: boolean | null;
+  title: string | null;
+  banner: string | null;
 }
 
 const asDate = (value: Date | string | null): Date | null => (value === null ? null : new Date(value));
@@ -134,7 +142,7 @@ export const readProfile = async (
             s.points, s.basevalue, s.thlevel, s.empirepoints, s.created_at AS joined,
             a.name AS alliance,
             (SELECT count(*) FROM bym.friend f WHERE f.userid = u.userid) AS friends,
-            p.bio, p.photo_version, (p.photo IS NOT NULL) AS has_photo, p.photo_hidden, p.photo_at, p.upload_blocked
+            p.bio, p.photo_version, (p.photo IS NOT NULL) AS has_photo, p.photo_hidden, p.photo_at, p.upload_blocked, p.title, p.banner
        FROM bym."user" u
        LEFT JOIN bym.save s ON s.basesaveid = u.save_basesaveid
        LEFT JOIN bym.alliance a ON a.id = u.alliance_id
@@ -203,6 +211,8 @@ export const readProfile = async (
     own,
     reported,
     photoState,
+    title: shownTitleOf(row.title),
+    banner: shownBannerOf(row.banner),
   };
 };
 

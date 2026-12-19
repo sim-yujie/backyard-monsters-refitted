@@ -41,6 +41,14 @@ mock.module("../../../server.js", () => ({
   redis: { setex: async () => "OK", get: async () => null, del: async () => 0 },
 }));
 
+/** The Flagged entry a refused owner save writes (`flagReports.ts`), apart from the save's own writes. */
+const logReport = mock(async (_user: unknown, _message: string) => {});
+mock.module("../../../services/base/reportManager.js", () => ({
+  logReport,
+  logAttackViolation: mock(async () => {}),
+  logBanReport: mock(async () => {}),
+}));
+
 mock.module("../../../utils/logger.js", () => ({
   logger: { warn: mock(() => {}), error: mock(() => {}), info: mock(() => {}), debug: mock(() => {}) },
 }));
@@ -111,6 +119,7 @@ const run = async (ctx: Context): Promise<unknown> => {
 beforeEach(() => {
   persist.mockClear();
   flush.mockClear();
+  logReport.mockClear();
   validateSave.mockClear();
 });
 
@@ -131,6 +140,9 @@ describe("baseSave owner-save gate", () => {
     expect(validateSave).not.toHaveBeenCalled();
     expect(persist).not.toHaveBeenCalled();
     expect(flush).not.toHaveBeenCalled();
+    // Only the Flagged entry is written (owner, 17 Dec 2026).
+    expect(logReport).toHaveBeenCalledTimes(1);
+    expect(logReport.mock.calls[0]![1]).toStartWith("YARD SAVE REFUSED: a hand-made save of ");
   });
 
   test("allow: the owner's main-yard save goes past the gate", async () => {
@@ -162,6 +174,9 @@ describe("baseSave owner-save gate", () => {
     expect(validateSave).not.toHaveBeenCalled();
     expect(persist).not.toHaveBeenCalled();
     expect(flush).not.toHaveBeenCalled();
+    // Only the Flagged entry is written (owner, 17 Dec 2026).
+    expect(logReport).toHaveBeenCalledTimes(1);
+    expect(logReport.mock.calls[0]![1]).toStartWith("YARD SAVE REFUSED: a hand-made save of ");
   });
 
   test("allow: the owner's outpost save goes past the gate", async () => {

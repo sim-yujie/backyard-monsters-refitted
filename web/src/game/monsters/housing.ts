@@ -1,6 +1,7 @@
 import type { AcademyData, BaseLoadResponse } from "@/api/types";
-import { capacity } from "@/game/combat/rules";
+import { capacityNow } from "@/game/inferno/compoundRoom";
 import { compareListOrder, housingSpace, monsterEntry, type MonsterEntry } from "./monsterCatalogue";
+import { surfaceAcademy } from "./infernoOnSurface";
 
 /**
  * Monster Housing on the client: the Housing tab's roster and building list
@@ -18,7 +19,7 @@ import { compareListOrder, housingSpace, monsterEntry, type MonsterEntry } from 
  *
  * On the Inferno yard (its save's `type` is `inferno`, Inferno WP 2.4) the
  * housing is its Compounds, the Housing Bunker type 128 at the Inferno's
- * 200/300/520/780/1140/1820 (`HOUSING.as:65`), and the expansion is the
+ * 200/300/520/780/1140/1500 (`HOUSING.as:65`, level 6 cut from 1,820 in beta 12), and the expansion is the
  * Inferno shop's `EXHI`, as the server counts them (`deriveHousingCapacity`).
  */
 
@@ -58,9 +59,6 @@ export const housingExpansionOf = (
   save: Pick<BaseLoadResponse, "type">,
 ): typeof HOUSING_EXPANSION | typeof INFERNO_HOUSING_EXPANSION =>
   isInfernoSave(save) ? INFERNO_HOUSING_EXPANSION : HOUSING_EXPANSION;
-
-/** The `hstage` value of a hatchery whose monster is done and waits for room (`production.ts`). */
-const STAGE_WAITING = 2;
 
 export interface HousingSummary {
   readonly used: number;
@@ -126,7 +124,8 @@ export const housingBuildings = (save: BaseLoadResponse, now: number): HousingBu
         : health !== undefined && Number(health) <= HOUSING_MIN_HEALTH
           ? "damaged"
           : null;
-    const room = capacity(type, level, kind);
+    // The Compound's room as the server's `INFERNO_NEXT` has it (1,820 or 1,500 at level 6).
+    const room = capacityNow(type, level, kind);
     rows.push({
       id,
       level,
@@ -145,11 +144,15 @@ export const housingCapacity = (save: BaseLoadResponse, now: number): number =>
 /** The housed army, one row per type in the hatchery and housing list order. */
 export const housedRows = (save: BaseLoadResponse): HousedRow[] => {
   const rows: HousedRow[] = [];
+  const academy = surfaceAcademy(save);
   for (const [id, raw] of Object.entries(save.monsters?.housed ?? {})) {
     const count = Number(raw);
     const monster = monsterEntry(id);
     if (!monster || !Number.isFinite(count) || count <= 0) continue;
-    const each = housingSpace(id, academyLevel(save.academy, id)) ?? 0;
+    // An Inferno monster at its Inferno Academy level (`infernoacademy`), as the
+    // server's Cavern Transfer counts it. No Inferno monster's size changes
+    // with its level today (one `cStorage` each), so this changes no number.
+    const each = housingSpace(id, academyLevel(academy, id)) ?? 0;
     rows.push({ monster, count, each, total: each * count });
   }
   return rows.sort((a, b) => compareListOrder(a.monster, b.monster));
@@ -163,19 +166,3 @@ export const housingSummary = (save: BaseLoadResponse, now: number): HousingSumm
   used: housingUsed(save),
   total: housingCapacity(save, now),
 });
-
-/**
- * How many hatcheries have a finished monster waiting for room: `hstage` 2
- * with a monster in its `h` entry (`server/src/services/yard/production.ts`,
- * `readProduction`).
- */
-export const stalledHatcheries = (save: BaseLoadResponse): number => {
-  const stages = save.monsters?.hstage ?? [];
-  const entries = save.monsters?.h ?? [];
-  let stalled = 0;
-  stages.forEach((stage, i) => {
-    const monster = entries[i]?.[0];
-    if (Number(stage) === STAGE_WAITING && typeof monster === "string" && monster !== "") stalled++;
-  });
-  return stalled;
-};

@@ -35,6 +35,11 @@
   --monsters-height: 820px;
   --centre-height: var(--monsters-height);
   --centre-min-height: 560px;
+  /* Never narrowed below its six tabs' row (Hatch to Champion) to clear the
+     button column under the HUD's right end: on a narrow screen (iPad Split
+     View) it covers the Notice Board button instead, which is always there
+     since beta 12 (the Events button it replaced was hidden outside events). */
+  --centre-min-width: 660px;
 }
 
 .monsters-screen[hidden] {
@@ -94,9 +99,6 @@
 }
 
 /* How far right of the middle the "?" stands when it is on the frame (below). */
-:root[data-skin="flash"] .monsters-screen .panel__titlebar > .guide-help {
-  --monsters-help-beside: 127px;
-}
 
 @container monsters-title (max-width: 679.98px) {
   :root[data-skin] .monsters-screen .monsters-tabs {
@@ -435,12 +437,14 @@
   font-weight: 700;
 }
 
-.locker-row--locked .locker-row__picture {
+.locker-row--locked .locker-row__picture,
+.locker-row--pit .locker-row__picture {
   filter: grayscale(1);
   opacity: 0.55;
 }
 
-.locker-row--locked .locker-row__name {
+.locker-row--locked .locker-row__name,
+.locker-row--pit .locker-row__name {
   color: var(--colour-text-muted);
 }
 

@@ -251,8 +251,8 @@ describe("the owner's first look", () => {
     ]);
     expect(document.querySelector("#view-attacks .subnav-more")?.classList.contains("is-current")).toBe(true);
     expect(document.querySelector("#view-attacks .subnav-more .more-wide")?.textContent).toBe("Attack log");
-    // Announcements keeps only announcements: no tab row; Events has its own menu link.
-    expect(tabs("announcements")).toEqual([]);
+    // Announcements and its Server fund tab (owner, 15 Dec 2026); Events has its own menu link.
+    expect(tabs("announcements")).toEqual(["Announcements", "Server fund"]);
     expect(tabs("events")).toEqual([]);
     expect([...document.querySelectorAll(".nav .nav-label")].map((l) => l.textContent)).toContain("Events");
     // The Events link counts the live events, and Home names them.
@@ -355,9 +355,14 @@ describe("the owner's first look", () => {
     expect(card("backups").querySelector(".badge")?.textContent).toBe("Overdue");
     expect(card("backups").classList.contains("is-bad")).toBe(true);
     expect(card("backups").textContent).toContain("1 half-written file");
-    // The error totals come from the list's own answer (311 in browsers + 16 on the server).
-    expect(card("errors").querySelector(".badge")?.textContent).toBe("327 recorded");
-    expect(card("errors").textContent).toContain("311 in players' browsers, 16 on the game server");
+    // The error totals come from the list's own answer, and only Needs action is counted (owner,
+    // 17 Dec 2026): 1 group from browsers + 2 from the server; Watch and Noise are named, not counted.
+    expect(card("errors").querySelector(".badge")?.textContent).toBe("3 need action");
+    // Something needs action: the amber attention style, not the green tick.
+    expect(card("errors").classList.contains("is-warn")).toBe(true);
+    expect(card("errors").classList.contains("is-ok")).toBe(false);
+    expect(card("errors").textContent).toContain("3 kinds of error in the game's own code or on the server, 49 times in all");
+    expect(card("errors").textContent).toContain("Also kept, not counted: 3 groups to watch and 1 group of noise");
     expect(card("machine").querySelector(".badge")?.textContent).toBe("Received");
     // The server's parts, Telegram and the error list stay on the page.
     expect(page.textContent).toContain("The server's parts");

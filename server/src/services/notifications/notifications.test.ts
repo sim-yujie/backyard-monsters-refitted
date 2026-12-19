@@ -4,10 +4,12 @@ import type { User } from "../../database/models/user.model.js";
 import { listAnswer, readAllAnswer, readAnswer, unreadAnswer } from "../../controllers/notifications/notifications.js";
 import {
   awayBatches,
+  JOIN_WINDOW_MS,
   liveBatches,
   NOTIFICATION_LIMIT,
   NOTIFICATION_MAX_AGE_MS,
   notifyAndCount,
+  soleJobKind,
 } from "./notifications.js";
 
 /**
@@ -51,7 +53,16 @@ describe("awayBatches", () => {
  * scan with `scan`.
  */
 const fakeEm = (
-  options: { unread?: number; fail?: boolean; rows?: unknown[]; muted?: string[]; scan?: unknown[] } = {},
+  options: {
+    unread?: number;
+    fail?: boolean;
+    rows?: unknown[];
+    muted?: string[];
+    scan?: unknown[];
+    main?: unknown;
+    /** How many rows a join's UPDATE changes (0: the row was read meanwhile). */
+    joined?: number;
+  } = {},
 ) => {
   const calls: { method: string; args: unknown[] }[] = [];
   const record =
@@ -67,11 +78,13 @@ const fakeEm = (
     nativeUpdate: record("nativeUpdate"),
     count: record("count", () => options.unread ?? 0),
     find: record("find", () => options.rows ?? []),
+    findOne: record("findOne", () => options.main ?? null),
     getConnection: () => ({
       execute: record("execute", (sql) => {
         const text = String(sql);
         if (text.includes(`"notifications_off"`)) return [{ notifications_off: options.muted ?? [] }];
         if (text.startsWith("SELECT")) return options.scan ?? [];
+        if (text.startsWith("UPDATE")) return { affectedRows: options.joined ?? 1 };
         return undefined;
       }),
     }),
@@ -106,6 +119,52 @@ describe("notifyAndCount", () => {
     const keepNewest = calls.find((call) => call.method === "execute" && String(call.args[0]).includes("DELETE"))!;
     expect(keepNewest.args[1]).toEqual([2505, 2505, NOTIFICATION_LIMIT]);
     expect(where(calls.find((call) => call.method === "count")!)).toMatchObject({ userid: 2505, read_at: null });
+  });
+
+  test("a live batch joins the newest unread row of its kind on its yard from the last hour: no new row", async () => {
+    const rows = [
+      { id: "12", kind: "jobs", baseid: "3511", jobs: [job("build", 9)], read_at: null },
+      { id: "11", kind: "jobs", baseid: "3511", jobs: [job("upgrade", 1)], read_at: null },
+      { id: "10", kind: "jobs", baseid: "3511", jobs: [job("upgrade", 0)], read_at: null },
+    ];
+    const { em, calls } = fakeEm({ rows });
+    await notifyAndCount(em, 2505, "3511", "jobs", [job("upgrade", 2)]);
+    const find = calls.find((call) => call.method === "find")!;
+    expect(where(find)).toMatchObject({ userid: 2505, kind: "jobs", baseid: "3511", read_at: null });
+    const since = (where(find)["created_at"] as { $gte: Date }).$gte;
+    expect(Date.now() - since.getTime()).toBeGreaterThanOrEqual(JOIN_WINDOW_MS - 1_000);
+    expect(find.args[2]).toMatchObject({ orderBy: { created_at: "DESC", id: "DESC" } });
+    const update = calls.find((call) => call.method === "execute" && String(call.args[0]).startsWith("UPDATE"))!;
+    expect(String(update.args[0])).toContain(`"read_at" IS NULL`);
+    const [jobs, , id, userid] = update.args[1] as unknown[];
+    expect([JSON.parse(String(jobs)), id, userid]).toEqual([[job("upgrade", 2)], 11, 2505]);
+    expect(calls.some((call) => call.method === "insertMany")).toBe(false);
+  });
+
+  test("a row read between the look and the join: a new row instead", async () => {
+    const rows = [{ id: "11", kind: "jobs", baseid: null, jobs: [job("upgrade", 1)], read_at: null }];
+    const { em, calls } = fakeEm({ rows, joined: 0 });
+    await notifyAndCount(em, 2505, null, "jobs", [job("upgrade", 2)]);
+    const insert = calls.find((call) => call.method === "insertMany")!;
+    expect((insert.args[1] as Record<string, unknown>[]).map((row) => row["jobs"])).toEqual([[job("upgrade", 2)]]);
+  });
+
+  test("an attack never joins; an away load never looks", async () => {
+    const rows = [{ id: "11", kind: "jobs", baseid: null, jobs: [job("yardAttacked", 1)], read_at: null }];
+    const live = fakeEm({ rows });
+    await notifyAndCount(live.em, 2505, null, "jobs", [job("yardAttacked", 2)]);
+    expect(live.calls.some((call) => call.method === "insertMany")).toBe(true);
+    expect(live.calls.some((call) => String(call.args[0]).startsWith("UPDATE"))).toBe(false);
+    const away = fakeEm({ rows });
+    await notifyAndCount(away.em, 2505, null, "away", [job("upgrade", 2)]);
+    expect(away.calls.some((call) => call.method === "find")).toBe(false);
+  });
+
+  test("soleJobKind: the one kind of every entry, else null", () => {
+    expect(soleJobKind([job("repair", 1), job("repair", 2)])).toBe("repair");
+    expect(soleJobKind([job("repair", 1), job("build", 2)])).toBeNull();
+    expect(soleJobKind([])).toBeNull();
+    expect(soleJobKind([null, { id: 1 }])).toBeNull();
   });
 
   test("an outpost's away row names the outpost", async () => {
@@ -151,6 +210,33 @@ describe("the routes", () => {
     const find = calls.find((call) => call.method === "find")!;
     expect(where(find)["userid"]).toBe(2505);
     expect(find.args[2]).toMatchObject({ limit: NOTIFICATION_LIMIT, orderBy: { created_at: "DESC", id: "DESC" } });
+  });
+
+  test("a row about the Inferno yard is marked inferno; an outpost's and the main yard's are not", async () => {
+    const created = new Date("2026-10-04T10:00:00Z");
+    const rows = [
+      { id: "9", kind: "jobs", baseid: "4400", jobs: [job("upgrade", 1)], read_at: null, created_at: created },
+      { id: "8", kind: "jobs", baseid: "3511", jobs: [job("upgrade", 2)], read_at: null, created_at: created },
+      { id: "7", kind: "jobs", baseid: null, jobs: [job("upgrade", 3)], read_at: null, created_at: created },
+    ];
+    const { em, calls } = fakeEm({ rows, main: { baseid_inferno: 4400 } });
+    const listed = (await listAnswer(em, user)).body.notifications as Record<string, unknown>[];
+    expect(listed.map((one) => [one["id"], one["inferno"]])).toEqual([
+      [9, true],
+      [8, undefined],
+      [7, undefined],
+    ]);
+    // The caller's own main row.
+    const findOne = calls.find((call) => call.method === "findOne")!;
+    expect(where(findOne)).toMatchObject({ userid: 2505, type: "main" });
+  });
+
+  test("a list about the main yard only reads no main row", async () => {
+    const created = new Date("2026-10-04T10:00:00Z");
+    const rows = [{ id: "7", kind: "jobs", baseid: null, jobs: [], read_at: null, created_at: created }];
+    const { em, calls } = fakeEm({ rows });
+    await listAnswer(em, user);
+    expect(calls.some((call) => call.method === "findOne")).toBe(false);
   });
 
   test("marking one read touches only the caller's row of that id", async () => {

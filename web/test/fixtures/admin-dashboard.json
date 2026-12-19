@@ -272,6 +272,12 @@
       {
         "id": 1,
         "source": "browser",
+        "bucket": "action",
+        "why": "An error in the game's own code or on the game server",
+        "level": "error",
+        "kinds": 1,
+        "versions": [],
+        "versionCount": 1,
         "message": "TypeError: Cannot read properties of undefined (reading 'path')",
         "place": "MonsterWalker.step (walker.ts:212)",
         "stack": "TypeError: Cannot read properties of undefined (reading 'path')\n    at MonsterWalker.step (walker.ts:212:18)\n    at AttackScene.tick (AttackScene.ts:540:12)\n    at Ticker.run (ticker.ts:44:7)",
@@ -292,6 +298,10 @@
         "thirdParty": false
       }
     ],
+    "buckets": {
+      "browser": { "action": { "groups": 1, "reports": 37 }, "watch": { "groups": 2, "reports": 270 }, "noise": { "groups": 1, "reports": 4 } },
+      "server": { "action": { "groups": 2, "reports": 12 }, "watch": { "groups": 1, "reports": 4 }, "noise": { "groups": 0, "reports": 0 } }
+    },
     "totals": {
       "browser": {
         "kinds": 3,

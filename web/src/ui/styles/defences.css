@@ -59,14 +59,6 @@
   overflow: hidden;
 }
 
-.defences-intro {
-  margin: 0;
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--colour-border-subtle);
-  color: var(--colour-text-muted);
-  font-size: var(--text-sm);
-}
-
 .defences-status {
   margin: 0;
   padding: var(--space-2) var(--space-4);
@@ -176,7 +168,6 @@
   gap: 2px var(--space-2);
 }
 
-.defences-row__loot--none,
 .defences-row__housed,
 .defences-row__left {
   color: var(--colour-text-muted);
@@ -186,13 +177,9 @@
   flex: none;
 }
 
-/* The owner's grey words in place of Watch. */
+/* A Watch that cannot play: greyed; a tap shows the owner's words (whyBubble.ts). */
 .defences-row__unavailable {
   flex: none;
-  max-width: 132px;
-  color: var(--colour-text-muted);
-  font-size: var(--text-xs);
-  text-align: right;
 }
 
 /* ── A notice's Watch and Defences, in the mailbox ─────────────────────── */
@@ -237,5 +224,124 @@
   /* The sheet has the yard's round buttons' place, as the mailbox does. */
   .overlay__layer:has(> .defences-screen:not([hidden])) > .yard-dock {
     display: none;
+  }
+}
+
+/* ── The junkyard kit (window roll-out batch 3, owner 18 Dec 2026) ─────────
+   kit.css paints the window; here each attack is a riveted tin plate, the
+   attacker's picture in the kit's slot, the facts icons and numbers (damage,
+   loot lost in red, housed monsters lost, the white flag of a retreat), and
+   Watch the main button, greyed with a tap bubble when it cannot play. */
+
+.defences-screen.kit .panel__body {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+
+.kit .defences-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kit .defences-row {
+  padding: 10px 14px;
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+  color: var(--kit-ink);
+}
+
+.kit .defences-row__picture {
+  width: 48px;
+  height: 48px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 9px stretch;
+  background: none;
+}
+
+.kit .defences-row__picture img {
+  width: 36px;
+  height: 36px;
+}
+
+.kit .defences-row__picture img.is-photo {
+  width: 38px;
+  height: 38px;
+  border-radius: 4px;
+}
+
+.kit .defences-row__main {
+  gap: 4px;
+}
+
+.kit .defences-row__name {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit .defences-row__time {
+  color: #e9dcc6;
+}
+
+.kit .defences-row__facts {
+  gap: 4px var(--space-3);
+}
+
+.kit :is(.defences-row__damage, .defences-row__housed, .defences-row__left) {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--kit-ink);
+  font-weight: 700;
+}
+
+.kit :is(.defences-row__damage, .defences-row__housed, .defences-row__left) > .game-icon {
+  width: 22px;
+  height: 22px;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 70%));
+}
+
+.kit .defences-row__figure {
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The loot's chips flow in the same row as the damage (each chip says "lost" to a screen reader). */
+.kit .defences-row__loot {
+  display: contents;
+  font-weight: 700;
+}
+
+.kit .defences-row__loot > .res-amount {
+  font-weight: 700;
+}
+
+.defences-row__action {
+  flex: none;
+}
+
+.kit :is(.defences-row__watch, .defences-row__unavailable) {
+  min-width: 96px;
+  min-height: 44px;
+}
+
+.kit .defences-list__empty,
+.kit .defences-status {
+  border-bottom: 0;
+  color: var(--kit-ink);
+}
+
+@media (max-width: 620px) {
+  .kit .defences-row {
+    gap: var(--space-2);
+    padding: 10px 12px;
+  }
+
+  .kit :is(.defences-row__watch, .defences-row__unavailable) {
+    min-width: 84px;
   }
 }

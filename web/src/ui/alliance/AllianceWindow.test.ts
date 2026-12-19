@@ -571,7 +571,8 @@ describe("AllianceWindow: my alliance", () => {
   it("opens on Overview with the tiles and the Leader's buttons", async () => {
     const view = await open(fakeApi({ mine: vi.fn(() => ok({ alliance: mine(), rejoinAt: null })) }));
     expect(view.kind).toBe("mine");
-    expect(document.querySelectorAll(".alliance__tile")).toHaveLength(3);
+    // Online and points; the member count is the head's (never said twice).
+    expect(document.querySelectorAll(".alliance__tile")).toHaveLength(2);
     expect(document.querySelector(".alliance__description")!.textContent).toBe("We farm goo.");
     expect(buttonNamed(ALLIANCE_TEXT.rename)).toBeDefined();
     expect(buttonNamed(ALLIANCE_TEXT.changeType)).toBeDefined();
@@ -670,7 +671,7 @@ describe("AllianceWindow: my alliance", () => {
     expect(document.querySelectorAll(".alliance-goal")).toHaveLength(2);
   });
 
-  it("the Goals tab is the 6th tab, second in the row, with its painted target in each look", async () => {
+  it("the Goals tab is the 6th tab, second in the row, with its painted target, the same in both looks", async () => {
     await open(fakeApi({ mine: vi.fn(() => ok({ alliance: mine(), rejoinAt: null })) }));
     const tabs = [...document.querySelectorAll<HTMLElement>(".alliance__tab")];
     expect(tabs.map((t) => t.dataset["tab"])).toEqual(["overview", "goals", "constellation", "members", "trade", "territory"]);
@@ -680,7 +681,7 @@ describe("AllianceWindow: my alliance", () => {
     setClassicLook(true);
     await open(fakeApi({ mine: vi.fn(() => ok({ alliance: mine(), rejoinAt: null })) }));
     const classic = document.querySelector('.alliance__tab[data-tab="goals"] img')!;
-    expect(classic.getAttribute("src")).toContain("/ui/icons/goalsclassic-24.webp");
+    expect(classic.getAttribute("src")).toContain("/ui/icons/goals-24.webp");
   });
 
   describe("the Goals tab (owner, 15 Nov 2026)", () => {

@@ -1,0 +1,336 @@
+/*
+ * The Yard Planner's own bars in the junkyard kit (owner, 18 Dec 2026: every
+ * window in beta 12; window roll-out, planner batch). The panels already wear
+ * the kit (planner.css, planner-blueprints.css); this paints what was left in
+ * the old slate look: the top bar, the bottom bar, the View and Yard
+ * drop-downs, and the zoom and minimap in the yard's corner while the planner
+ * is open.
+ *
+ * The bars and the drop-downs carry `kit win-planner` (PlannerBar.ts); the
+ * zoom corner is reached through the overlay that holds a planner bar, so the
+ * yard's and an attack's zoom keep their own look. The parts are kit.css's:
+ * - the patchwork behind everything, inside the thin rusty frame (as the map's
+ *   floating windows and the Account menu: `--skin-bar: var(--kit-frame)`);
+ * - a word button: the worn silver second-button plate;
+ * - an icon button (Select, Box, Find, Undo, Redo, the picture, "?", Upgrade
+ *   walls, Re-arm): the small dark riveted key;
+ * - a switch that is on (the tool in use, the view shown, a ticked overlay,
+ *   Upgrade walls while picking): the two-way switch's orange tin;
+ * - 3D | Blueprint: the two-way switch itself, side by side;
+ * - a count (Stored, Re-arm): the orange tin badge;
+ * - Checklist with something blocking Apply: the red plate;
+ * - greyed: the dark key drained of colour (kit.css, batch 1B "grey=yes").
+ * Apply keeps the skin's orange main plate, as every window's main button.
+ * Only additions here; kit.css and skin.css are untouched.
+ */
+
+/* ── The bars: the patchwork in the thin rusty frame ─────────────────────── */
+
+/* The same patchwork as the planner's windows (map-panel: kit.css's `c`). */
+.planner-bar.kit,
+.kit.planner-menu__list,
+.overlay__layer:has(> .planner-bar.kit) > .yard-viewtools .yard-zoom {
+  --kit-bg: var(--kit-bg-c);
+  --kit-bg-tall: var(--kit-bg-c-tall);
+}
+
+:root[data-skin] .planner-bar.kit {
+  --skin-bar: var(--kit-frame);
+
+  background: var(--kit-bg) center / cover no-repeat padding-box;
+  box-shadow: inset 0 0 14px 2px rgb(0 0 0 / 55%);
+  color: var(--kit-ink);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 85%), 0 0 4px rgb(0 0 0 / 45%);
+}
+
+/* The planner's name painted on, the layout's name beside it in cream. */
+.planner-bar.kit .planner-bar__title {
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.planner-bar.kit .planner-bar__slot {
+  color: #f3e6cf;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+}
+
+/* No layout loaded: no words (the bar says nothing until there is a name). */
+.planner-bar.kit .planner-bar__slot:empty {
+  display: none;
+}
+
+/* "Read-only": a small tin tag, the kit's word for a state. */
+.planner-bar.kit .planner-bar__slot--read-only {
+  padding: 2px 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  color: var(--kit-ink);
+}
+
+/* Groups sit apart by a gap, not a thin slate line. */
+.planner-bar.kit .planner-bar__group {
+  gap: 4px;
+  padding-inline: 0;
+  border-inline-start: 0;
+}
+
+/* ── Buttons ────────────────────────────────────────────────────────────── */
+
+/* A word button: the silver second-button plate. */
+:root[data-skin] .planner-bar.kit .btn:not(.btn--primary),
+:root[data-skin] .kit.planner-menu__list .btn {
+  --btn-ascent: var(--font-display-ascent);
+  --btn-descent: var(--font-display-descent);
+
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / 12px stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  text-shadow: var(--kit-stroke-text);
+  filter: none;
+}
+
+/* An icon button: the small dark riveted key, the painted icon on it. */
+:root[data-skin] .planner-bar.kit .btn:is(.planner-bar__icon, .btn--icon, .planner-bar__more, .planner-bar__line-undo, .planner-bar__line-clear) {
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+}
+
+:root[data-skin] .planner-bar.kit .btn.planner-bar__icon {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+}
+
+:root[data-skin] .planner-bar.kit .btn.btn--icon {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: var(--text-lg);
+}
+
+:root[data-skin] .planner-bar.kit .btn:not(.btn--primary):hover:not(:disabled),
+:root[data-skin] .kit.planner-menu__list .btn:hover:not(:disabled) {
+  background: none;
+  color: var(--kit-ink);
+  filter: brightness(1.12);
+}
+
+/* On: the tool in use, the view shown, an open menu, Upgrade walls while it
+   picks, an open More sheet: the two-way switch's orange tin, dark words. */
+:root[data-skin] .planner-bar.kit .btn:not(.btn--primary):is([aria-pressed="true"], [aria-expanded="true"]),
+:root[data-skin] .kit.planner-menu__list .btn.planner-menu__item--on {
+  border-width: 0;
+  border-image: var(--kit-seg-on) var(--kit-seg-slice) fill / var(--kit-seg-width) stretch;
+  padding-inline: 14px;
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+:root[data-skin] .planner-bar.kit .btn.planner-bar__icon:is([aria-pressed="true"], [aria-expanded="true"]) {
+  padding: 0;
+}
+
+/* The three dots take the words' colour: dark on the orange tin. */
+:root[data-skin] .planner-bar.kit .btn.planner-bar__more {
+  min-width: 44px;
+  color: var(--kit-ink);
+}
+
+:root[data-skin] .planner-bar.kit .btn.planner-bar__more[aria-pressed="true"] {
+  color: var(--kit-ink-dark);
+}
+
+/* Greyed: the dark key drained of colour (kit.css), never a near twin of a
+   live one. A locked tool stays pressable and keeps its padlock. */
+:root[data-skin] .planner-bar.kit .btn:not(.btn--primary):disabled {
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+  color: #a39b90;
+  text-shadow: 0 1px 0 #000, 0 0 2px rgb(0 0 0 / 80%);
+  filter: grayscale(1) brightness(0.8);
+  opacity: 1;
+}
+
+/* ── 3D | Blueprint: the two-way switch ─────────────────────────────────── */
+
+:root[data-skin] .planner-bar.kit .btn[data-compare="on"]:not(.planner-bar__view-switch) {
+  min-width: 64px;
+  border-image: var(--kit-seg) var(--kit-seg-slice) fill / var(--kit-seg-width) stretch;
+}
+
+:root[data-skin] .planner-bar.kit .btn[data-compare="on"]:not(.planner-bar__view-switch)[aria-pressed="true"] {
+  border-image-source: var(--kit-seg-on);
+}
+
+.planner-bar.kit .planner-bar__group:has(> [data-compare="on"]) {
+  gap: 0;
+}
+
+.planner-bar.kit .planner-bar__group:has(> [data-compare="on"]) > .planner-menu {
+  margin-inline-start: 4px;
+}
+
+/* ── Counts and Checklist ───────────────────────────────────────────────── */
+
+/* A count: the orange tin badge, dark figures. */
+.planner-bar.kit .planner-bar__badge,
+.kit.planner-more .planner-bar__badge {
+  min-width: 22px;
+  padding: 1px 7px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 8px stretch;
+  background: none;
+  color: var(--kit-ink-dark);
+  font-family: var(--font-display);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+/* An empty drawer shows no "0": the greyed Stored already says so. */
+.planner-bar.kit .planner-bar__inventory[disabled] .planner-bar__badge {
+  display: none;
+}
+
+/* Something blocks Apply: Checklist on the red plate. */
+:root[data-skin] .planner-bar.kit .btn.planner-bar__checklist--bad,
+:root[data-skin] .kit.planner-more .btn.planner-bar__checklist--bad {
+  border-image: var(--kit-red) var(--kit-red-slice) fill / var(--kit-red-width) stretch;
+  color: #fff4dc;
+  text-shadow:
+    0 2px 0 #4a0800, 2px 0 0 #4a0800, -2px 0 0 #4a0800, 0 -2px 0 #4a0800,
+    1.5px 1.5px 0 #4a0800, -1.5px 1.5px 0 #4a0800, 1.5px -1.5px 0 #4a0800, -1.5px -1.5px 0 #4a0800;
+}
+
+/* Put back, Done and a phone's Store chip: plain silver plates now (they
+   were the one outlined accent pill; the bar has no pills). */
+:root[data-skin] .planner-bar.kit .btn:is(.planner-bar__put-back, .planner-bar__store-chip) {
+  min-height: 40px;
+  padding-inline: 16px;
+  font-size: var(--text-sm);
+}
+
+/* The wall line's ✓ Place keeps its orange main plate (skin.css). The
+   counts and the tip sit on the patchwork with the kit's stroke. */
+.planner-bar.kit :is(.planner-bar__line-tip, .planner-bar__line-counts) {
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .planner-bar.kit .btn:is(.planner-bar__line-undo, .planner-bar__line-clear) {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+}
+
+/* ── The View and Yard drop-downs ───────────────────────────────────────── */
+
+:root[data-skin] .kit.planner-menu__list {
+  --skin-bar: var(--kit-frame);
+
+  gap: 4px;
+  padding: 8px;
+  background: var(--kit-bg-tall) center / cover no-repeat padding-box;
+  box-shadow: inset 0 0 14px 2px rgb(0 0 0 / 55%);
+}
+
+/* A row: a full-width silver plate, a ticked switch the orange tin. The
+   tick stays, so a row reads as on without the colour too. */
+:root[data-skin] .kit.planner-menu__list .btn.planner-menu__item {
+  justify-content: flex-start;
+  min-height: 40px;
+  font-size: var(--text-sm);
+}
+
+/* Land and Air while Tower ranges is off: ticked, but not drawn, so not the
+   orange tin of a live switch; the silver plate, faded, the tick kept. */
+:root[data-skin] .kit.planner-menu__list .btn.planner-menu__item--on.planner-menu__item--dim,
+:root[data-skin] .panel.kit.planner-more .planner-more__list .btn.planner-menu__item--on.planner-menu__item--dim {
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / 12px stretch;
+  color: var(--kit-ink);
+  text-shadow: var(--kit-stroke-text);
+  opacity: 0.6;
+}
+
+/* A menu shown as its rows inside More (a phone) keeps More's own look. */
+:root[data-skin] .planner-menu--inline > .kit.planner-menu__list {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border-image: none;
+  border-width: 0;
+  filter: none;
+}
+
+/* ── The zoom and the minimap, while the planner is open ────────────────── */
+
+:root[data-skin] .overlay__layer:has(> .planner-bar.kit) > .yard-viewtools .yard-zoom {
+  --skin-bar: var(--kit-frame);
+
+  gap: 4px;
+  padding: 4px 8px;
+  background: var(--kit-bg) center / cover no-repeat padding-box;
+  box-shadow: inset 0 0 14px 2px rgb(0 0 0 / 55%);
+  color: var(--kit-ink);
+}
+
+:root[data-skin] .overlay__layer:has(> .planner-bar.kit) > .yard-viewtools .yard-zoom .btn {
+  --btn-ascent: var(--font-display-ascent);
+  --btn-descent: var(--font-display-descent);
+
+  min-height: 36px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / 12px stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* − and +: the small dark keys. */
+:root[data-skin] .overlay__layer:has(> .planner-bar.kit) > .yard-viewtools .yard-zoom .btn.yard-zoom__step {
+  min-width: 36px;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;
+}
+
+:root[data-skin] .overlay__layer:has(> .planner-bar.kit) > .yard-viewtools .yard-zoom .btn:hover:not(:disabled) {
+  background: none;
+  filter: brightness(1.12);
+}
+
+/* The zoom figure on a dark tin strip. */
+/* No `display` here: a phone hides the figure (planner.css). */
+.overlay__layer:has(> .planner-bar.kit) > .yard-viewtools .yard-zoom__readout {
+  margin-inline-end: 0;
+  padding: 3px 10px;
+  line-height: 20px;
+  text-align: center;
+  border: 0 solid transparent;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 90%);
+}
+
+.overlay__layer:has(> .planner-bar.kit) > .yard-viewtools .yard-zoom__slider {
+  accent-color: #e8741c;
+}
+
+/* The minimap: a dark well in a steel rim (the kit's slot). The rim hangs
+   outside the map (outset), so the canvas keeps its size and its clicks. */
+:root[data-skin] .overlay__layer:has(> .planner-bar.kit) > .yard-viewtools .yard-minimap {
+  margin: 6px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) / 14px / 6px stretch;
+  background: none;
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 45%));
+}

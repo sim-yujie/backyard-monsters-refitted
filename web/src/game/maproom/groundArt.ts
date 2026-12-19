@@ -4,6 +4,7 @@ import { currentSeason } from "@/game/season";
 import { mapRoomGrid } from "@/game/HexGrid";
 import { terrainBand } from "./cellVisuals";
 import { timeArt } from "./openMarks";
+import { artUrl } from "@/artUrl";
 
 /**
  * Flash's eleven ground tiles (`MapRoomCell_CLIP`'s frames water1..3,
@@ -32,7 +33,7 @@ import { timeArt } from "./openMarks";
  * (`web/tools/maproom-ground/winter.py`); fetched only then.
  */
 const sheetUrl = (name: string): string =>
-  `${import.meta.env.BASE_URL}maproom/${name}${currentSeason() === "christmas" ? "-winter" : ""}@2x.webp`;
+  artUrl(`${import.meta.env.BASE_URL}maproom/${name}${currentSeason() === "christmas" ? "-winter" : ""}@2x.webp`);
 
 /** The Flash and painted sheets for the world grid's shape and cell size. */
 const sheetsForGrid = (): { flash: string; painted: string } => {

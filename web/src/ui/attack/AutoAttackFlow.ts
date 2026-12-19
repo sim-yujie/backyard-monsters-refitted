@@ -35,12 +35,14 @@ import {
   yardName,
   yardPlace,
 } from "./autoAttackText";
+import { askBeforeShieldEnds, SHIELD_ASK, type ShieldAsk } from "./AttackShieldWarning";
 import { armyParts, campHead, movesPart, roomParts, shortageList, watchMoreRows } from "./repeatPrompt";
 import { resultView } from "./autoAttackResultView";
 import { RepeatBar } from "./RepeatBar";
 import { REAL_TIMERS, type BarTimers } from "./repeatBarTiming";
 import { QUEUE_NOTE, queueWords, watchQueuePlace } from "./repeatQueue";
 import "@/ui/styles/autoattack.css";
+import "@/ui/styles/kit-modes.css";
 
 /**
  * Auto-attack's screens (issue #221): the confirm sheet, the working bar,
@@ -110,6 +112,8 @@ export interface AutoAttackFlowOptions {
   readonly barTimers?: BarTimers;
   /** Reduced motion for the bar; the player's setting by default. */
   readonly barReducedMotion?: boolean;
+  /** The shield warning before the run (owner, 15 Dec 2026); the real one by default. */
+  readonly shield?: ShieldAsk;
 }
 
 /** A modal sheet: a scrim and a panel that Escape and the scrim do not close. */
@@ -124,7 +128,7 @@ const sheet = (title: string, className: string): { backdrop: HTMLElement; panel
   backdrop.className = `popup-backdrop attack-end__backdrop auto-attack__backdrop${
     className.includes("auto-attack--bar") ? " auto-attack__backdrop--bar" : ""
   }${/auto-attack--(confirm|failed|result)/.test(className) ? " auto-attack__backdrop--card" : ""}`;
-  const panel = new Panel({ title, closable: false, className: `map-panel attack-end auto-attack ${className}` });
+  const panel = new Panel({ title, closable: false, className: `map-panel attack-end auto-attack kit win-auto ${className}` });
   panel.element.setAttribute("role", "dialog");
   panel.element.setAttribute("aria-modal", "true");
   backdrop.append(panel.element);
@@ -402,7 +406,8 @@ export class AutoAttackFlow {
     // No buttons (the working sheets), no empty row under the words.
     if (actions.length > 0) {
       const row = document.createElement("div");
-      row.className = "attack-end__actions";
+      // The answers on the kit's wooden board (window roll-out batch 5).
+      row.className = "attack-end__actions kit-foot";
       row.append(...actions);
       if (className.includes("auto-attack--result")) {
         // The result (owner, 16 Nov 2026): the camp on top, then the loot,
@@ -500,6 +505,16 @@ export class AutoAttackFlow {
   private async run(): Promise<void> {
     if (this.busy) return;
     this.busy = true;
+    // A Repeat attack on a Map Room 2 camp ends the player's shield, as a
+    // hand-played one does (`baseModeAttack.ts`): asked first (owner, 15 Dec
+    // 2026). Cancel keeps the confirm sheet; with none (the base window's
+    // direct start) the flow just ends.
+    const asked = askBeforeShieldEnds(this.options.modal, this.options.shield ?? SHIELD_ASK);
+    if (asked !== true && (!(await asked.catch(() => false)) || this.closed)) {
+      this.busy = false;
+      if (!this.open) this.close();
+      return;
+    }
     if (!this.options.progressBar) {
       this.show("Repeat attack", "auto-attack--running", [paragraph("Your monsters are attacking…", "u-muted")], []);
       try {

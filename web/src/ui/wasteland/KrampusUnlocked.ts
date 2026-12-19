@@ -10,6 +10,7 @@ import {
 import { championPortrait, showPortrait } from "@/game/portraits";
 import { Popup } from "@/ui/Popup";
 import "@/ui/styles/krampus-unlocked.css";
+import "@/ui/styles/kit-modes.css";
 
 /** Krampus's last evolution, whose painting the pop-up shows (as Korath's shows his). */
 const KRAMPUS_TOP_LEVEL = 6;
@@ -25,7 +26,7 @@ export const krampusUnlocked = (
   claim: Promise<KrampusStep>,
   onClose: () => void = () => {},
 ): Popup => {
-  const popup = new Popup({ title: KRAMPUS_UNLOCKED_TITLE, className: "krampus-popup", onClose });
+  const popup = new Popup({ title: KRAMPUS_UNLOCKED_TITLE, className: "krampus-popup kit win-wasteland", onClose });
   const art = document.createElement("img");
   art.className = "krampus-popup__art";
   art.alt = "Krampus";
@@ -44,7 +45,7 @@ export const krampusUnlocked = (
   });
 
   const actions = document.createElement("div");
-  actions.className = "krampus-popup__actions";
+  actions.className = "krampus-popup__actions kit-foot";
   const nice = document.createElement("button");
   nice.type = "button";
   nice.className = "btn btn--primary";

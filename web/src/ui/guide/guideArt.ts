@@ -1,3 +1,5 @@
+import { artUrl } from "@/artUrl";
+
 /**
  * Bob's art (issue #227, `docs/design/tutorial.md` §3): design A, "Round
  * buddy", painted with Gemini like the portraits and approved by the owner.
@@ -5,7 +7,7 @@
  * size it is drawn.
  */
 
-const guideFile = (file: string): string => `${import.meta.env.BASE_URL}guide/${file}.webp`;
+const guideFile = (file: string): string => artUrl(`${import.meta.env.BASE_URL}guide/${file}.webp`);
 
 /** Bob's moods. */
 export type BobMood = "happy" | "worried";

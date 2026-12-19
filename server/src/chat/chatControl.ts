@@ -31,6 +31,7 @@ export type ChatControlMessage =
     }
   | { type: ChatControlType.Moderators }
   | { type: ChatControlType.WatchWords }
+  | { type: ChatControlType.TelegramBridge }
   | { type: ChatControlType.Mail; userId: number };
 
 /**
@@ -124,4 +125,17 @@ export const publishWatchWordsChanged = async () => {
   await redis
     .publish(CHAT_CONTROL_CHANNEL, JSON.stringify(message))
     .catch((err) => logger.error(`Chat control publish failed for the watched words: ${err}`));
+};
+
+/**
+ * Tells every chat server the owner switched the Telegram chat bridge on or
+ * off (`services/telegramBridge/bridgeSwitch.ts`), so the one running it reads
+ * the switch again at once.
+ */
+export const publishTelegramBridgeChanged = async () => {
+  const message: ChatControlMessage = { type: ChatControlType.TelegramBridge };
+
+  await redis
+    .publish(CHAT_CONTROL_CHANNEL, JSON.stringify(message))
+    .catch((err) => logger.error(`Chat control publish failed for the Telegram bridge switch: ${err}`));
 };

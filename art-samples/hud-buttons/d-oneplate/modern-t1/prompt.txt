@@ -1,0 +1,23 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+We are redrawing the round HUD buttons of our mobile/web game Backyard Monsters Revamped so that each button carries its NAME in the button art itself. This sheet is a KIT: every button will be built from ONE shared painted base plate, with only the icon and the word changing, so the set looks perfectly consistent.
+
+The attached images are REAL art from the game:
+- dock-modern-today.png and dock-classic-today.png: today's button dock in its two looks, at 2x phone size (plain discs with a line icon; the name on a separate painted sign under each).
+- ref-modern.png: the Modern look's real painted UI pieces (riveted rusty steel close disc, yellow riveted scrap-metal title plate, orange riveted button, iron chip, steel tab, rusty riveted iron frame with bone corner clamps, two painted icons).
+- ref-classic.png: the Classic look's real painted UI pieces (red close disc with a thick gold-brown ring, red cloth ribbon with bone ends, golden pill button, brown chip, cream parchment tab and frame with crossed bones, two painted icons).
+This sheet is in the MODERN look (ref-modern.png, dock-modern-today.png): worn riveted steel, yellow scrap-metal plates and small bone accents, like the Modern frame with its bone corner clamps. It must look painted by the same artist as these pieces.
+
+Canvas 1536x1024 split into 4 columns x 2 rows of equal 384x512 cells, one part centred in each cell, generous margins, nothing touching a cell edge:
+- Row 1, column 1: THE BASE PLATE, about 300 px wide: a round disc: dark slate blue-grey face (#63778a lit top to #26313c), a riveted worn-steel rim (a few rivets evenly spaced). Its lower part holds an EMPTY nameplate: a yellow scrap-metal plate (worn chipped yellow paint) laid across the bottom of the disc, slightly wider than the disc, held at each end by a small bone clamp like the bone corners of ref-modern.png frame. The plate is BLANK (no letters) and the disc face is EMPTY (no icon).
+- Row 1, column 2: MAP icon alone (no disc): a small folded paper treasure map, three panels, a dotted trail and a red X, about 170 px wide.
+- Row 1, column 3: BUILD icon alone (no disc): a chunky wooden-handled hammer with a steel head, tilted, about 170 px wide.
+- Row 1, column 4: MORE icon alone (no disc): three big round dots in a row like a "more" menu, painted as three chunky metal studs, about 170 px wide.
+- Row 2, columns 1, 2, 3: the words "MAP", "BUILD", "MORE" alone, one per cell, each about 70 px tall: near-black brown (#2c1a04) letters with a thin light-yellow edge, as if painted on the yellow plate (show them on magenta, no plate behind them). Exactly these spellings, capitals, in a heavy, chunky, rounded game display font (like a bold rounded cartoon headline font), thick letters with tight even spacing. All three words in the SAME font, SAME letter height, SAME stroke and outline weight.
+- Row 2, column 4: empty magenta.
+The icons are painted in the same light and material language as the base plate so they sit naturally on its face. Light from the upper left.
+
+Restrained, hand-made game art from the game's own world: matte with modest highlights, few big readable parts. NOT the over-shiny, over-detailed "generated" finish: no glossy plastic sheen everywhere, no tiny noisy scratches, no ornament for its own sake. No glow, no neon, no sparkles, no drop shadows, no ground. No text other than the three words.
+
+The whole sheet on a flat solid magenta (#FF00FF) background, no grid lines, no labels, no frame.
+Save the final PNG as sheet.png in the current working directory.

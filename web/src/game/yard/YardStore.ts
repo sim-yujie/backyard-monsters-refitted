@@ -88,9 +88,9 @@ import { cachePart, cachedPart } from "./startReadCache";
  * - `binding.scene.selectBuilding(id)` — pans the camera to a building and
  *   opens its panel: the HUD's Workers control (soonest `nextWorkerJob`) and
  *   a clicked job notice use it.
- * - `binding.scene.openMonsters(tab, focus)` — opens the Monsters screen
- *   (`web/src/ui/monsters/MonstersScreen.ts`) on a tab: the HUD's Monsters
- *   button and the Open button on a monster building use it.
+ * - `binding.scene.openMonsters(tab, focus)` — opens the window of the
+ *   monster building that does a job (`web/src/ui/monsters/BuildingWindow.ts`):
+ *   a tab's link to another job uses it.
  * - `binding.notices` — the scene's notice dock, for job toasts.
  *
  * The scene owns the store's lifetime: it creates it after the own-yard
@@ -243,8 +243,10 @@ export interface YardSceneHooks {
   /** Pans the camera to a building and opens its panel. */
   selectBuilding(id: number): void;
   /**
-   * Opens the Monsters screen on a tab (§4.1): the HUD's Monsters button and a
-   * monster building's Open button use it. Absent where there is no screen.
+   * Opens the window of the monster building that does a job, on that job
+   * (owner, 15 Dec 2026): a tab's link to another job (the Locker's "Hatch",
+   * Housing's "Juice some") uses it. With none built, a note says to build
+   * one. Absent where there are no such windows (someone else's yard).
    */
   openMonsters?(tab: MonstersTabId, focus?: MonstersFocus): void;
   /**

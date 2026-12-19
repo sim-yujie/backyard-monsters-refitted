@@ -8,6 +8,10 @@ import { signIn, signUp, walkGuide } from "./walk";
  * A brand-new account plays Bob's whole guided start on this project's screen
  * (playwright.config.ts) and must reach the end: the guide `done` on the
  * server, after the protection step. Header of playwright.config.ts: why and how.
+ *
+ * The Notice Board (beta 12, owner 14 Dec 2026) must not open during the
+ * tutorial or right after it: its button may glow, and the board opens by
+ * itself from the player's next day.
  */
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -33,6 +37,16 @@ test("a new player finishes the whole tutorial", async ({ context, page }, testI
     },
     [JSON.stringify(session), look === "classic"] as const,
   );
+  // Notes the guide step at which the Notice Board first appears, if it ever does.
+  await context.addInitScript(() => {
+    const w = window as unknown as { __nbAppeared?: string[] };
+    w.__nbAppeared = [];
+    new MutationObserver(() => {
+      if (w.__nbAppeared!.length === 0 && document.querySelector(".nb")) {
+        w.__nbAppeared!.push(document.querySelector(".overlay__layer--guide")?.getAttribute("data-guide-step") ?? "none");
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  });
   await page.goto("/");
   // The new yard is up and Bob has said hello (the guide layer names its step).
   await expect(page.locator(".overlay__layer--guide[data-guide-step]")).toBeAttached({
@@ -50,4 +64,9 @@ test("a new player finishes the whole tutorial", async ({ context, page }, testI
   expect(result.steps.map((one) => one.step)).toEqual(
     expect.arrayContaining(["welcome", "collect", "build-sniper", "raid", "attack", "home-goals", "protection"]),
   );
+  // Right after the tutorial (the board would have decided within 8 s): still no board.
+  await page.waitForTimeout(10_000);
+  const appeared = await page.evaluate(() => (window as unknown as { __nbAppeared?: string[] }).__nbAppeared ?? []);
+  console.log(`[${project.name}] Notice Board during or after the tutorial: ${appeared.length ? `at ${appeared.join(", ")}` : "never"}`);
+  expect(appeared, "the Notice Board opened during or right after the tutorial").toEqual([]);
 });

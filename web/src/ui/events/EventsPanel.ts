@@ -2,7 +2,14 @@ import { classicLook } from "@/game/classicLook";
 import { CRYSTAL_ICON } from "@/game/events/crystals";
 import { crystalArt } from "@/ui/events/crystalArt";
 import { PRESENT_HUNT_KIND, PUMPKIN_HUNT_KIND, TURKEY_HUNT_KIND } from "@/game/events/pumpkinHunt";
-import type { EventReward, EventView, LadderView, Mr2WelcomeStatus } from "@/api/events";
+import type {
+  EventReward,
+  EventView,
+  LadderView,
+  Mr2WelcomeStatus,
+  RookiePassStatus,
+  StarterChecklistStatus,
+} from "@/api/events";
 import {
   calendarDays,
   claimableTiers,
@@ -18,7 +25,9 @@ import {
   type CountdownTimes,
 } from "@/game/events/eventsModel";
 import { championPortrait, showPortrait } from "@/game/portraits";
+import { brukkargPicture } from "@/game/maproom/tribeAvatars";
 import { KRALLEN_AURA_LEVEL, krallenAuraTimes } from "@/game/yard/krallenAura";
+import { artUrl } from "@/artUrl";
 
 /** The Krallen picture the aura reward shows: her level 3 icon, as before the 15 Nov 2026 rebalance. */
 const AURA_PICTURE_LEVEL = 3;
@@ -30,9 +39,11 @@ import { formatAmount, formatCountdown } from "@/ui/format";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { centreWindow, type CentreWindow } from "@/ui/centreWindow";
 import { Panel } from "@/ui/Panel";
-import { resourceIcon, RESOURCE_KEYS } from "@/ui/resourceIcon";
+import { resourceIcon, RESOURCE_KEYS, type ResourceRealm } from "@/ui/resourceIcon";
 import { eventsArt } from "./eventsArt";
 import { mr2WelcomeCard, paintWelcomeReward, paintWelcomeTimeline, welcomeDaysText, welcomeStartsText } from "./mr2WelcomeCard";
+import { ROOKIE_CLAIM_KEY, rookiePassCard, tickRookieCard } from "./rookiePassCard";
+import { starterChecklistCard } from "./starterChecklist";
 import { tickCheckin, WEEKEND_ICON, weekendAmount, weekendCheckinBlock } from "./weekendUi";
 import "./events.css";
 import { el } from "@/ui/dom";
@@ -79,6 +90,13 @@ export type EventsPanelView =
       readonly refusal: { readonly key: string; readonly message: string } | null;
       /** The player's "New to Map Room 2" card (`ui/events/mr2WelcomeCard.ts`), first on the page; null for none. */
       readonly mr2Welcome?: Mr2WelcomeStatus | null;
+      /** A new player's Rookie Pass (`ui/events/rookiePassCard.ts`), at the very top; null for none. */
+      readonly rookiePass?: RookiePassStatus | null;
+      /**
+       * A new player's starter checklist steps when it shows on this page
+       * (`ui/events/starterChecklist.ts`, placement "events"), under the Rookie Pass.
+       */
+      readonly checklist?: StarterChecklistStatus["steps"] | null;
       /** The weekend event (`game/weekend.ts`): its card while it runs, else the next one under "Coming up". */
       readonly weekend?: EventsWeekend | null;
       /** Battle event clears whose prize waits for the pick (`game/events/clearPicks.ts`): the strip on top. */
@@ -107,6 +125,10 @@ export interface EventsPanelOptions {
   onClose(): void;
   /** The "New to Map Room 2" card's Go to Map Room 2. */
   onGoToMapRoom2?(): void;
+  /** The Rookie Pass card's Claim. */
+  onClaimRookie?(): void;
+  /** The starter checklist's "Join the Discord" (the link opens the invite). */
+  onChecklistDiscord?(): void;
   /** The weekend card pressed: its pop-up (`openWeekendPopup`). */
   onOpenWeekend?(run: WeekendRun): void;
   /** The weekend card's Check in. */
@@ -159,15 +181,16 @@ export const rewardsText = (rewards: readonly EventReward[]): string =>
  * pictures and short figures, "[twig][pebble] +1K", the resources and Shiny
  * green with a plus as gains (owner, 28 Oct); the full words ("Day 3
  * claimed, gained 1,000 Twigs + 1,000 Pebbles") on hover and for a screen
- * reader.
+ * reader. `realm` draws the resources as that realm's whatever the screen's
+ * is (the Notice Board's claims in the Inferno pay the surface's).
  */
-export const claimedLine = (title: string, rewards: readonly EventReward[]): HTMLElement => {
+export const claimedLine = (title: string, rewards: readonly EventReward[], realm?: ResourceRealm): HTMLElement => {
   const words = rewards.length > 0 ? `${title}, gained ${rewardsText(rewards)}` : title;
   const line = el("span", "events-claimed");
   line.setAttribute("role", "img");
   line.setAttribute("aria-label", words);
   line.title = words;
-  line.append(el("span", "events-claimed__title", title), ...rewards.map((reward) => rewardBadge(reward, true)));
+  line.append(el("span", "events-claimed__title", title), ...rewards.map((reward) => rewardBadge(reward, true, realm)));
   return line;
 };
 
@@ -208,9 +231,10 @@ export const readyLine = (need: number, rewards: readonly EventReward[], kind: s
 
 /**
  * A small picture for one reward, and its short figure. A reward `gained`
- * (claimed, not on offer) signs its resources and Shiny "+10K", in green.
+ * (claimed, not on offer) signs its resources and Shiny "+10K", in green;
+ * `realm` draws its resources as that realm's ({@link claimedLine}).
  */
-export const rewardBadge = (reward: EventReward, gained = false): HTMLElement => {
+export const rewardBadge = (reward: EventReward, gained = false, realm?: ResourceRealm): HTMLElement => {
   const badge = el("span", `events-reward events-reward--${reward.kind}`);
   const pictures = el("span", "events-reward__pictures");
   let figure = "";
@@ -220,7 +244,7 @@ export const rewardBadge = (reward: EventReward, gained = false): HTMLElement =>
         const amount = reward.amounts[key] ?? 0;
         return amount > 0 ? [[key, amount] as const] : [];
       });
-      for (const [key] of amounts) pictures.append(resourceIcon(key, { decorative: true }));
+      for (const [key] of amounts) pictures.append(resourceIcon(key, { decorative: true, ...(realm && { realm }) }));
       // Three or four piles side by side spill out of a phone's day tile: a 2 x 2 block instead.
       if (amounts.length > 2) pictures.classList.add("events-reward__pictures--block");
       if (amounts.length === 2) pictures.classList.add("events-reward__pictures--pair");
@@ -252,7 +276,7 @@ export const rewardBadge = (reward: EventReward, gained = false): HTMLElement =>
       // Flash's own Monster Madness prize pictures (upstream `events/wotc/wotc_reward<n>.png`).
       const power = Math.min(Math.max(Math.floor(reward.power), 1), KORATH_POWER_SHORT.length);
       const image = el("img", "events-reward__image events-reward__image--korath");
-      image.src = `/events/korath-power-${power}.png`;
+      image.src = artUrl(`/events/korath-power-${power}.png`);
       image.alt = "";
       image.decoding = "async";
       pictures.append(image);
@@ -262,7 +286,7 @@ export const rewardBadge = (reward: EventReward, gained = false): HTMLElement =>
     case "crystal": {
       // A Monster Madness crystal: it unlocks a champion's next ability.
       const image = el("img", "events-reward__image events-reward__image--crystal");
-      image.src = `${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`;
+      image.src = artUrl(`${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`);
       image.alt = "";
       image.decoding = "async";
       pictures.append(image);
@@ -272,7 +296,7 @@ export const rewardBadge = (reward: EventReward, gained = false): HTMLElement =>
     case "eventClear": {
       // The clear's pick: the cannon's next tier or a crystal (owner, 30 Nov 2026).
       const image = el("img", "events-reward__image events-reward__image--crystal");
-      image.src = `${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`;
+      image.src = artUrl(`${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`);
       image.alt = "";
       image.decoding = "async";
       pictures.append(gameIcon("gift", { size: 24, decorative: true, className: "events-reward__icon" }), image);
@@ -458,7 +482,8 @@ const banner = (event: EventView): HTMLElement[] => {
   const classic = classicLook() && Boolean(event.bannerClassic);
   const band = el("div", `events-card__banner events-card__banner--${event.kind}${classic ? " events-card__banner--classic" : ""}`);
   const image = el("img", "events-card__banner-image");
-  image.src = classic ? event.bannerClassic! : event.banner;
+  // The server names the banner by its path on the page (`/events/...`).
+  image.src = artUrl(classic ? event.bannerClassic! : event.banner);
   image.alt = "";
   image.decoding = "async";
   image.addEventListener("error", () => band.remove(), { once: true });
@@ -552,21 +577,56 @@ const countdown = (event: CountdownTimes, now: number, tag: "p" | "span" = "p"):
   return line;
 };
 
+/**
+ * Moves every countdown under `root` on to `now` (server time, unix s): the
+ * events' ends and starts, the next treat, the weekend check-in and the
+ * Frontier Pass. The Events page's and the Notice Board's Events tab's tick.
+ */
+export const tickEventsPage = (root: HTMLElement, now: number): void => {
+  for (const line of root.querySelectorAll<HTMLElement>("[data-countdown]")) {
+    const { countdown: status, startsAt, endsAt, claimUntil } = line.dataset;
+    line.textContent = countdownText(
+      {
+        status: status === "active" || status === "ended" ? status : "upcoming",
+        startsAt: Number(startsAt),
+        endsAt: Number(endsAt),
+        claimUntil: claimUntil === undefined ? null : Number(claimUntil),
+      },
+      now,
+    );
+  }
+  for (const line of root.querySelectorAll<HTMLElement>("[data-next-at]")) {
+    line.textContent = nextText(Number(line.dataset["nextAt"]) - now);
+  }
+  tickCheckin(root, now);
+  tickRookieCard(root, now);
+  for (const line of root.querySelectorAll<HTMLElement>("[data-welcome-ends]")) {
+    line.textContent = welcomeDaysText(Number(line.dataset["welcomeEnds"]), now);
+  }
+  for (const line of root.querySelectorAll<HTMLElement>("[data-welcome-starts]")) {
+    line.textContent = welcomeStartsText(Number(line.dataset["welcomeStarts"]), now);
+  }
+  for (const line of root.querySelectorAll<HTMLElement>("[data-welcome-start]")) paintWelcomeTimeline(line, now);
+  // A Frontier Pass reward used today is back at the daily reset.
+  for (const row of root.querySelectorAll<HTMLElement>(".events-welcome__reward[data-back-at]")) paintWelcomeReward(row, now);
+};
+
 export class EventsPanel {
   readonly element: HTMLElement;
   private readonly panel: Panel;
   private readonly options: EventsPanelOptions;
-  /** A prize track's goal the player tapped, by event id (`trackLadder`); kept across redraws until claimed. */
-  private readonly trackChoice = new Map<string, number>();
+  /** Each event's card. */
+  private readonly cards: EventCards;
 
   /** Its place in the middle of the screen, one window at a time (`ui/centreWindow.ts`). */
   private readonly centre: CentreWindow;
 
   constructor(options: EventsPanelOptions) {
     this.options = options;
+    this.cards = new EventCards(options);
     this.panel = new Panel({
       title: "Events",
-      className: "events-panel",
+      className: "events-panel kit win-events",
       closeOnEscape: true,
       onClose: () => {
         this.centre.closed();
@@ -590,31 +650,7 @@ export class EventsPanel {
 
   /** Moves every countdown on to `now` (server time, unix s). */
   tick(now: number): void {
-    for (const line of this.element.querySelectorAll<HTMLElement>("[data-countdown]")) {
-      const { countdown: status, startsAt, endsAt, claimUntil } = line.dataset;
-      line.textContent = countdownText(
-        {
-          status: status === "active" || status === "ended" ? status : "upcoming",
-          startsAt: Number(startsAt),
-          endsAt: Number(endsAt),
-          claimUntil: claimUntil === undefined ? null : Number(claimUntil),
-        },
-        now,
-      );
-    }
-    for (const line of this.element.querySelectorAll<HTMLElement>("[data-next-at]")) {
-      line.textContent = nextText(Number(line.dataset["nextAt"]) - now);
-    }
-    tickCheckin(this.element, now);
-    for (const line of this.element.querySelectorAll<HTMLElement>("[data-welcome-ends]")) {
-      line.textContent = welcomeDaysText(Number(line.dataset["welcomeEnds"]), now);
-    }
-    for (const line of this.element.querySelectorAll<HTMLElement>("[data-welcome-starts]")) {
-      line.textContent = welcomeStartsText(Number(line.dataset["welcomeStarts"]), now);
-    }
-    for (const line of this.element.querySelectorAll<HTMLElement>("[data-welcome-start]")) paintWelcomeTimeline(line, now);
-    // A Frontier Pass reward used today is back at the daily reset.
-    for (const row of this.element.querySelectorAll<HTMLElement>(".events-welcome__reward[data-back-at]")) paintWelcomeReward(row, now);
+    tickEventsPage(this.element, now);
   }
 
   /**
@@ -629,11 +665,25 @@ export class EventsPanel {
     return true;
   }
 
-  /** Scrolls the first card of kind `kind` into view, if it is not already (the wave event's, opened for a wave). */
-  showCard(kind: string): boolean {
+  /**
+   * Scrolls the first card of kind `kind` into view, if it is not already (the wave event's, opened for a wave),
+   * then its first `action` (Start wave or the Next yard box; `.yard-next` alone for "View yards").
+   */
+  showCard(kind: string, action = ".wave-card__start, .yard-next"): boolean {
     const card = this.element.querySelector<HTMLElement>(`.events-card--${kind}`);
     if (!card) return false;
     card.scrollIntoView?.({ block: "nearest" });
+    // Its button in sight too: Brukkarg War's Start or Attack sits under the banner, the score and both tracks,
+    // and its yard part arrives a moment later (astra r2: on a short screen it opened with the action out of sight).
+    // The page may be drawn again meanwhile: the card is found afresh each try.
+    let tries = 0;
+    const reveal = (): void => {
+      const now = this.element.querySelector<HTMLElement>(`.events-card--${kind}`) ?? card;
+      const target = now.querySelector<HTMLElement>(action);
+      if (target) target.scrollIntoView?.({ block: "nearest" });
+      else if (++tries < 40) window.setTimeout(reveal, 100);
+    };
+    reveal();
     return true;
   }
 
@@ -659,7 +709,29 @@ export class EventsPanel {
     const { active, upcoming } = sortEvents(view.events);
     const page = el("div", "events-page");
     // A battle event clear's prize waiting: first, above everything (owner, 30 Nov 2026).
-    if ((view.clearsWaiting ?? 0) > 0 && this.options.onOpenClearPick) page.append(this.clearStrip(view.clearsWaiting!));
+    if ((view.clearsWaiting ?? 0) > 0 && this.options.onOpenClearPick) page.append(this.cards.clearStrip(view.clearsWaiting!));
+    // A new player's Rookie Pass leads the page (owner, 14 Dec 2026), the starter checklist under it.
+    const rookie = view.rookiePass ?? null;
+    if (rookie) {
+      page.append(
+        rookiePassCard(rookie, view.now, {
+          claiming: view.claiming === ROOKIE_CLAIM_KEY,
+          refusal: view.refusal?.key === ROOKIE_CLAIM_KEY ? view.refusal.message : null,
+          onClaim: () => this.options.onClaimRookie?.(),
+        }),
+      );
+    }
+    if (view.checklist) {
+      // The checklist is a self-contained block (starterChecklist.ts); this page frames it as a card.
+      const frame = el("article", "events-card events-card--checklist");
+      frame.append(
+        starterChecklistCard(view.checklist, {
+          placement: "events",
+          onDiscord: () => this.options.onChecklistDiscord?.(),
+        }),
+      );
+      page.append(frame);
+    }
     const welcome = view.mr2Welcome ?? null;
     if (welcome) page.append(mr2WelcomeCard(welcome, view.now, () => this.options.onGoToMapRoom2?.()));
     // The weekend event first while it runs: short, and over in two days.
@@ -669,7 +741,7 @@ export class EventsPanel {
     const main = el("div", "events-page__main");
     // Christmas leads even the weekend event while it is on (owner, 28 Nov 2026: "First, while Christmas is on").
     const leading = active.filter(leadsPage);
-    for (const event of leading) main.append(this.activeCard(event, view));
+    for (const event of leading) main.append(this.cards.activeCard(event, view));
     if (weekendOn && view.weekend) {
       const onCheckIn = this.options.onCheckInWeekend;
       main.append(
@@ -681,8 +753,8 @@ export class EventsPanel {
         ),
       );
     }
-    for (const event of active) if (!leading.includes(event)) main.append(this.activeCard(event, view));
-    if (main.childElementCount === 0 && !welcome) main.append(el("p", "events-status", "No event is on right now."));
+    for (const event of active) if (!leading.includes(event)) main.append(this.cards.activeCard(event, view));
+    if (main.childElementCount === 0 && !welcome && !rookie) main.append(el("p", "events-status", "No event is on right now."));
     if (main.childElementCount > 0) page.append(main);
     if (upcoming.length > 0 || weekendNext) {
       const section = el("section", "events-upcoming");
@@ -708,19 +780,73 @@ export class EventsPanel {
       // The side column only beside events that are on.
       if (main.childElementCount > 0) page.classList.add("events-page--side");
     }
+    // This page's long event words fold to three lines (the Notice Board's big view keeps them whole).
+    for (const text of page.querySelectorAll<HTMLElement>(".events-card__text")) foldText(text);
     // Keep the scroll where it was: a claim re-renders the whole page.
     const scroll = this.panel.body.scrollTop;
     this.panel.setContent(page);
     this.panel.body.scrollTop = scroll;
   }
+}
 
-  private activeCard(event: EventView, view: Extract<EventsPanelView, { kind: "list" }>): HTMLElement {
+/**
+ * An event's words, three lines at most in the Events page (window roll-out
+ * batch 9, kit-doors.css: the banner, countdown and bars say most of it);
+ * a tap or Enter opens the rest and closes it again. The Notice Board's big
+ * view (no `.win-events`) shows them whole, as before.
+ */
+const foldText = (text: HTMLElement): void => {
+  text.classList.add("events-card__text--fold");
+  text.tabIndex = 0;
+  text.setAttribute("role", "button");
+  text.setAttribute("aria-expanded", "false");
+  const toggle = (): void => {
+    const open = text.getAttribute("aria-expanded") !== "true";
+    text.setAttribute("aria-expanded", String(open));
+  };
+  text.addEventListener("click", toggle);
+  text.addEventListener("keydown", (event: KeyboardEvent) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    toggle();
+  });
+};
+
+/**
+ * The cards of the Events page, one event at a time: its banner, countdown,
+ * daily treats, ladder or prize track and its own part ({@link EVENT_EXTRAS}),
+ * plus the clear strip. Shared by the Events page and the Notice Board's
+ * Events tab, whose big view shows one event's whole card (beta 12).
+ */
+export class EventCards {
+  private readonly options: EventsPanelOptions;
+  /** A prize track's goal the player tapped, by event id (`trackLadder`); kept across redraws until claimed. */
+  private readonly trackChoice = new Map<string, number>();
+
+  constructor(options: EventsPanelOptions) {
+    this.options = options;
+  }
+
+  activeCard(event: EventView, view: Extract<EventsPanelView, { kind: "list" }>): HTMLElement {
     const ended = event.status === "ended" ? " events-card--ended" : "";
     const card = el("article", `events-card events-card--${event.kind}${ended}`);
     card.dataset["event"] = event.id;
     const head = el("div", "events-card__head");
     head.append(el("h3", "events-card__title", event.title), countdown(event, view.now));
-    card.append(...banner(event), head, el("p", "events-card__text", event.text));
+    const text = el("p", "events-card__text", event.text);
+    if (event.id.startsWith("brukwar-")) {
+      // Brukkarg War's boss beside its title and words (beta 12, astra r0: whose event this is).
+      const face = el("img", "events-card__boss");
+      face.src = brukkargPicture();
+      face.alt = "";
+      face.decoding = "async";
+      face.addEventListener("error", () => face.remove(), { once: true });
+      const words = el("div", "events-card__boss-words");
+      words.append(head, text);
+      const intro = el("div", "events-card__boss-row");
+      intro.append(face, words);
+      card.append(...banner(event), intro);
+    } else card.append(...banner(event), head, text);
     if (event.calendar) card.append(this.calendar(event, view));
     // The collection ladder's place (the pumpkin hunt): drawn when the event has one.
     if (event.ladder && event.krallen) card.append(this.krallenHunt(event, event.ladder, event.krallen, view));
@@ -861,11 +987,11 @@ export class EventsPanel {
   }
 
   /** The prizes of battle event clears waiting for the pick, and Pick. */
-  private clearStrip(waiting: number): HTMLElement {
+  clearStrip(waiting: number): HTMLElement {
     const strip = el("div", "events-clear-strip");
     const art = el("span", "events-clear-strip__art");
     const crystal = el("img", "events-clear-strip__crystal");
-    crystal.src = `${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`;
+    crystal.src = artUrl(`${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`);
     crystal.alt = "";
     art.append(gameIcon("gift", { size: 32, decorative: true, className: "events-clear-strip__gift" }), crystal);
     const words = el("span", "events-clear-strip__words");

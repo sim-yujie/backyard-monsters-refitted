@@ -22,6 +22,8 @@ import { monsterPortrait, showPortrait } from "@/game/portraits";
 import { alarmPulse } from "@/ui/alarmPulse";
 import { Popup } from "@/ui/Popup";
 import "@/ui/styles/inferno.css";
+import "@/ui/styles/kit-modes.css";
+import "@/ui/styles/kit-bars.css";
 
 /**
  * The screens of Moloch's emergence on the own main yard (WP 1.10,
@@ -71,8 +73,8 @@ const molochSays = (text: string): HTMLElement => {
  * the intro before the first raid, a taunt after each. Mounted on `host`.
  */
 export const molochDialogue = (host: HTMLElement, text: string, onClose: () => void = () => {}): Popup => {
-  const popup = new Popup({ title: "Moloch", className: "inferno-popup inferno-popup--moloch", onClose });
-  const actions = element("div", "inferno-popup__actions");
+  const popup = new Popup({ title: "Moloch", className: "inferno-popup kit win-inferno inferno-popup--moloch", onClose });
+  const actions = element("div", "inferno-popup__actions kit-foot");
   actions.append(button("Next", "btn btn--primary", () => popup.close()));
   popup.setContent(molochSays(text), actions);
   return popup.mount(host);
@@ -83,10 +85,10 @@ export const molochDialogue = (host: HTMLElement, text: string, onClose: () => v
  * of it so far, and "Upgrade Now" while the hall is below 5.
  */
 export const caveNote = (host: HTMLElement, text: string, upgrade: (() => void) | null): Popup => {
-  const popup = new Popup({ title: CAVE_NAME, className: "inferno-popup inferno-popup--note" });
+  const popup = new Popup({ title: CAVE_NAME, className: "inferno-popup kit win-inferno inferno-popup--note" });
   const nodes: Node[] = [molochSays(text)];
   if (upgrade) {
-    const actions = element("div", "inferno-popup__actions");
+    const actions = element("div", "inferno-popup__actions kit-foot");
     actions.append(
       button(UPGRADE_NOW, "btn btn--primary", () => {
         popup.close();
@@ -114,9 +116,9 @@ export type CaveMenuActions =
  * yard Exit Cavern, back up (`BUILDINGINFO.as:298-300`).
  */
 export const caveMenu = (host: HTMLElement, actions: CaveMenuActions): Popup => {
-  const popup = new Popup({ title: CAVE_NAME, className: "inferno-popup inferno-popup--menu" });
+  const popup = new Popup({ title: CAVE_NAME, className: "inferno-popup kit win-inferno inferno-popup--menu" });
   const art = picture(classicLook() ? CAVE_ART : CAVE_ART_MODERN, "inferno-menu__art", CAVE_NAME);
-  const buttons = element("div", "inferno-popup__actions inferno-menu__actions");
+  const buttons = element("div", "inferno-popup__actions kit-foot inferno-menu__actions");
   if ("exit" in actions) {
     buttons.append(
       button(EXIT_CAVERN, "btn btn--primary", () => {
@@ -163,7 +165,7 @@ export const molochWarning = (
 ): Popup => {
   const popup = new Popup({
     title: MOLOCH_ALERT_TITLE,
-    className: "inferno-popup inferno-popup--warning",
+    className: "inferno-popup kit win-inferno inferno-popup--warning",
     dismissable: false,
     onClose,
   });
@@ -202,7 +204,7 @@ export const molochWarning = (
   side.append(army, about);
   head.append(picture(MOLOCH_PORTRAIT, "inferno-warning__portrait", "Moloch"), side);
 
-  const actions = element("div", "inferno-popup__actions");
+  const actions = element("div", "inferno-popup__actions kit-foot");
   const start = button(ENGAGE_ATTACK, "btn btn--primary inferno-warning__engage", () => {
     start.disabled = true;
     start.textContent = "Engaging…";
@@ -229,8 +231,8 @@ export const molochWarning = (
  * is left out.
  */
 export const stagePassed = (host: HTMLElement, onClose: () => void): Popup => {
-  const popup = new Popup({ title: "Stage passed", className: "inferno-popup inferno-popup--stage", onClose });
-  const actions = element("div", "inferno-popup__actions");
+  const popup = new Popup({ title: "Stage passed", className: "inferno-popup kit win-inferno inferno-popup--stage", onClose });
+  const actions = element("div", "inferno-popup__actions kit-foot");
   actions.append(button("Next", "btn btn--primary", () => popup.close()));
   popup.setContent(molochSays(CAVERN_DEFENCE), actions);
   return popup.mount(host);
@@ -241,13 +243,13 @@ export const stagePassed = (host: HTMLElement, onClose: () => void): Popup => {
  * over `popup_emergecomplete.v2.jpg`): Enter Cavern while the hall is at 5.
  */
 export const emergenceComplete = (host: HTMLElement, enter: (() => void) | null, onClose: () => void = () => {}): Popup => {
-  const popup = new Popup({ title: "The way to Inferno is open", className: "inferno-popup inferno-popup--complete", onClose });
+  const popup = new Popup({ title: "The way to Inferno is open", className: "inferno-popup kit win-inferno inferno-popup--complete", onClose });
   const nodes: Node[] = [
     picture(EMERGE_COMPLETE_ART, "inferno-complete__art", "Moloch's Skull of Doom"),
     element("p", "inferno-complete__line", ENTER_CAVERN_INVITE),
   ];
   if (enter) {
-    const actions = element("div", "inferno-popup__actions");
+    const actions = element("div", "inferno-popup__actions kit-foot");
     actions.append(
       button(ENTER_CAVERN, "btn btn--primary", () => {
         popup.close();
@@ -262,7 +264,8 @@ export const emergenceComplete = (host: HTMLElement, enter: (() => void) | null,
 
 /** The warning bar's "EARTHQUAKE !" (`UI2._warning`, `emerge_earthquake`). */
 export const earthquakeBanner = (host: HTMLElement): HTMLElement => {
-  const banner = element("p", "inferno-quake", EARTHQUAKE);
+  // The kit's framed patchwork plate, the word in ember red (kit-bars.css).
+  const banner = element("p", "inferno-quake kit win-inferno-quake kit-bg--a", EARTHQUAKE);
   banner.setAttribute("role", "alert");
   host.append(banner);
   return banner;

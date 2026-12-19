@@ -4,12 +4,17 @@ import { ApiError, NetworkError } from "@/api/http";
 import {
   agoText,
   autoAttackErrorText,
+  capReachedText,
   movesLineText,
+  nextRepeatBackText,
+  nextRepeatButtonText,
   noPlanHint,
   planMissedText,
   planSourceText,
   repeatRefusal,
+  SHIELDED_REPEAT_TEXT,
   shortfallText,
+  waitText,
   yardName,
   yardPlace,
 } from "./autoAttackText";
@@ -65,6 +70,12 @@ describe("autoAttackText", () => {
     expect(repeatRefusal(answer({ missing }))).toBe("Not enough monsters for that attack.");
     expect(repeatRefusal(answer({ missing }), "panel")).toBe("Missing monsters for that attack:");
     expect(repeatRefusal(answer({ missing, underAttack: true }), "panel")).toContain("attacking this camp");
+  });
+
+  it("refuses a plan only the shielded outposts could fling: Repeat never ends a shield (desk card pvp-war1)", () => {
+    const shielded = [{ baseid: "o", x: 242, y: 208, ends: 9_000 }];
+    expect(repeatRefusal(answer({ shielded }))).toBe(SHIELDED_REPEAT_TEXT);
+    expect(repeatRefusal(answer({ shielded: [] }))).toBeNull();
   });
 
   it("refuses a plan whose biggest fling is more than the Flinger holds now (patch 10.1)", () => {
@@ -133,5 +144,33 @@ describe("why an attack would not save a Repeat plan (patch 8.3)", () => {
     expect(planMissedText("camp-damaged", "Abunakki", null)).toBe(
       "Repeat plan not saved: camp was damaged (heals in 12 h). Attack a full-health Abunakki camp.",
     );
+  });
+});
+
+describe("Repeat attack's cap (beta 12)", () => {
+  it("a wait in hours and minutes, rounded up so it never reads 0", () => {
+    expect(waitText(2 * 3_600 + 600)).toBe("2h 10m");
+    expect(waitText(2 * 3_600 + 599)).toBe("2h 10m");
+    expect(waitText(3 * 3_600)).toBe("3h");
+    expect(waitText(47 * 60)).toBe("47m");
+    expect(waitText(5)).toBe("1m");
+    expect(waitText(-30)).toBe("1m");
+    expect(waitText(23 * 3_600 + 59 * 60 + 1)).toBe("24h");
+  });
+
+  it("the meter's line and the greyed button's words", () => {
+    const now = 1_000;
+    expect(nextRepeatBackText({ left: 73, cap: 100, nextBackAt: now + 7_800 }, now)).toBe("Next one back in 2h 10m");
+    expect(nextRepeatBackText({ left: 100, cap: 100, nextBackAt: null }, now)).toBeNull();
+    expect(nextRepeatButtonText({ left: 0, cap: 100, nextBackAt: now + 7_800 }, now)).toBe("Next Repeat in 2h 10m");
+    expect(capReachedText({ cap: 100 })).toBe("All 100 Repeats used. Attack by hand.");
+  });
+
+  it("the server's capReached refusal says when the next one comes back", () => {
+    const refused = new ApiError("You have used all your Repeat attacks for the last 24 hours.", {
+      status: 409,
+      details: { data: { reason: "capReached", repeats: { left: 0, cap: 100, nextBackAt: Date.now() / 1000 + 600 } } },
+    });
+    expect(autoAttackErrorText(refused).message).toBe("All 100 Repeats used in the last 24 hours. Next one back in 10m.");
   });
 });

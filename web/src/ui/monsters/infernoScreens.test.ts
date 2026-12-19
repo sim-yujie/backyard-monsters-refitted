@@ -101,20 +101,22 @@ afterEach(() => {
 });
 
 describe("Inferno monster screens: the tab strip", () => {
-  it("offers Unlock, Hatch, Compound, Train and, since beta 9, the Infernal Lab", () => {
+  it("offers Unlock, Hatch, Compound, Juice, Train and, since beta 9, the Infernal Lab", () => {
     const tabs = monstersTabsFor("inferno");
     expect(tabs.map((tab) => tab.id)).toEqual([
       MonstersTabId.UNLOCK,
       MonstersTabId.HATCH,
       MonstersTabId.HOUSING,
+      MonstersTabId.JUICE,
       MonstersTabId.TRAIN,
       MonstersTabId.LAB,
     ]);
-    expect(tabs.map((tab) => tab.label)).toEqual(["Unlock", "Hatch", "Compound", "Train", "Lab"]);
+    expect(tabs.map((tab) => tab.label)).toEqual(["Unlock", "Hatch", "Compound", "Juice", "Train", "Lab"]);
     expect(tabs.find((tab) => tab.id === MonstersTabId.LAB)?.buildings).toEqual([116]);
     expect(tabs.find((tab) => tab.id === MonstersTabId.HOUSING)?.buildings).toEqual([128]);
     // Its Incubators and, once built, its Incubator Control Centre (the HCC type, owner 2 Nov 2026).
-    expect(tabs.find((tab) => tab.id === MonstersTabId.HATCH)?.buildings).toEqual([13, 16]);
+    // The HCC first: a link to Hatch opens its window when there is one.
+    expect(tabs.find((tab) => tab.id === MonstersTabId.HATCH)?.buildings).toEqual([16, 13]);
   });
 });
 
@@ -132,7 +134,7 @@ describe("Inferno monster screens: Hatch", () => {
     const ids = [...element.querySelectorAll<HTMLElement>(".hatch-monster")].map(
       (one) => one.dataset["monster"],
     );
-    expect([...ids].sort()).toEqual(["IC1", "IC2", "IC3", "IC4", "IC5", "IC6", "IC7", "IC8"]);
+    expect([...ids].sort()).toEqual(["IC1", "IC2", "IC3", "IC4", "IC5", "IC6", "IC7", "IC8", "IC9"]);
     const locked = element.querySelector<HTMLElement>('.hatch-monster[data-monster="IC3"]')!;
     expect(locked.className).toMatch(/locked/);
   });
@@ -197,14 +199,21 @@ describe("Inferno monster screens: Unlock", () => {
     return { element: tab.element };
   };
 
-  it("lists IC1-IC8 by the Strongbox and sells no Locker Overdrive", () => {
+  it("lists IC1-IC9 by the Strongbox (Gobbard as the pit's) and sells no Locker Overdrive", () => {
     const { element } = setup();
-    const ids = [...element.querySelectorAll<HTMLElement>(".locker-row")].map(
+    const ids = [...element.querySelectorAll<HTMLElement>(".locker-card")].map(
       (one) => one.dataset["monster"],
     );
-    expect([...ids].sort()).toEqual(["IC1", "IC2", "IC3", "IC4", "IC5", "IC6", "IC7", "IC8"]);
-    expect(element.textContent).toContain("Strongbox Lv");
-    expect(element.textContent).not.toContain("Overdrive 4 h");
+    expect([...ids].sort()).toEqual(["IC1", "IC2", "IC3", "IC4", "IC5", "IC6", "IC7", "IC8", "IC9"]);
+    expect([...element.querySelectorAll<HTMLElement>(".locker-card")].some((one) => one.title.includes("needs Strongbox"))).toBe(true);
+    expect(element.textContent).not.toContain("Overdrive 4h");
+    // Gobbard's row says where he comes from; his card sells nothing.
+    const gobbard = element.querySelector<HTMLElement>('.locker-card[data-monster="IC9"]')!;
+    expect(gobbard.classList.contains("locker-card--pit")).toBe(true);
+    expect(gobbard.textContent).toContain("Pit 10");
+    gobbard.click();
+    expect(element.querySelector(".monsters-gate")!.textContent).toBe("Moloch's Pit floor 10 reward");
+    expect([...element.querySelectorAll("button")].some((one) => one.textContent === "Unlock")).toBe(false);
   });
 });
 

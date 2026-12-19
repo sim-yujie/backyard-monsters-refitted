@@ -29,6 +29,11 @@ cd server && bun run typecheck && bun run lint && bun test
 
 Both must pass. Add or update tests for the behaviour you change.
 
+CI (`.github/workflows/ci.yml`) runs only the parts your pull request touches:
+a change to `web/` runs the web checks, the layout check and the tutorial walk;
+a change to `server/` runs the web and server checks; a change to docs alone
+runs none of the slow jobs. A new push to the pull request cancels its older run.
+
 ## Code
 
 - Match the style of the code around your change.

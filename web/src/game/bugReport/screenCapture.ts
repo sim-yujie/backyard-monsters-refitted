@@ -15,6 +15,7 @@
  * copied (a browser that refuses, a slow page) leaves the game layer alone.
  */
 import type { Container, ExtractOptions, ICanvas, Rectangle } from "pixi.js";
+import { isArtOrigin } from "@/artUrl";
 
 /**
  * The game as a picture (`picture`, read at once), and the page's game canvas
@@ -249,9 +250,10 @@ const INLINED_CACHE_MAX = 400;
 export const clearInlinedImages = (): void => inlinedCache.clear();
 
 /**
- * Same-origin images as data URLs, so the SVG copy can show them (an SVG
- * picture loads nothing from addresses); others are left out and noted in
- * `stats.missing`.
+ * Same-origin images, and those from the art name (`VITE_ART_URL`, which
+ * lets any page read them), as data URLs, so the SVG copy can show them (an
+ * SVG picture loads nothing from addresses); others are left out and noted
+ * in `stats.missing`.
  */
 export const inlineUrls = async (
   refs: readonly { url: string; base: string }[],
@@ -274,7 +276,7 @@ export const inlineUrls = async (
     [...wanted].map(async ([url, base]) => {
       try {
         const absolute = new URL(url, base);
-        if (absolute.origin !== window.location.origin) return miss(url);
+        if (absolute.origin !== window.location.origin && !isArtOrigin(absolute.origin)) return miss(url);
         let data = inlinedCache.get(absolute.href);
         if (!data) {
           const response = await fetch(absolute.href, { cache: "force-cache" });

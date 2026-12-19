@@ -68,11 +68,17 @@ export interface Game {
   readonly page: Page;
 }
 
-/** A new context with the profile's device, signed in, on the yard. */
+/**
+ * A new context with the profile's device, signed in, on the yard. `look`
+ * "classic" starts the page in the Classic look (Account Settings' switch,
+ * web/src/game/classicLook.ts CLASSIC_LOOK_KEY), as the window sheet's
+ * Classic pictures need; left out, the game's default (Modern).
+ */
 export const openGame = async (
   browser: Browser,
   profile: Profile,
   workerIndex: number,
+  look?: "modern" | "classic",
 ): Promise<Game> => {
   const { email, password } = account(workerIndex);
   const session = await signIn(email, password);
@@ -89,6 +95,15 @@ export const openGame = async (
     }
   }, JSON.stringify(session));
   await context.addInitScript(quietYard, { keys: YARD_QUIET, smoothKey: SMOOTH_GUARD_KEY });
+  if (look === "classic") {
+    await context.addInitScript(() => {
+      try {
+        window.localStorage.setItem("bymr.look", "classic");
+      } catch {
+        // No storage: the page stays Modern.
+      }
+    });
+  }
   await context.addInitScript(capFrames, settings.fps);
   if (!settings.antialias) await context.addInitScript(plainEdges);
   await damageOwnYard(context);
@@ -226,8 +241,6 @@ const WINDOW_CLASSES = [
   ".goals-panel",
   ".events-panel",
   ".clear-pick",
-  ".quests-panel",
-  ".notif-screen",
   ".defences-screen",
   ".shop-screen",
   ".mail-screen",
@@ -246,6 +259,11 @@ const WINDOW_CLASSES = [
   // A wave event's arrival pop-up (beta 10): it opens by itself on a yard
   // while a wave event is on, so it is closed with the rest.
   ".wave-intro",
+  // The Notice Board (beta 12) and a poster opened big on it: one Escape
+  // closes only the big poster, so both are closed by their ✕ ("Close the
+  // big poster", then "Close the Notice Board"). The board also opens by
+  // itself on a yard's first load of a UTC day, as on a run past midnight.
+  ".nb",
 ];
 
 /**
@@ -265,11 +283,29 @@ export const openWaveIntro = async (page: Page): Promise<boolean> => {
       /* no storage: no pop-up either */
     }
   });
+  // The own yard's load answer says whether a wave event is on (`wave`, null
+  // with none): with none, no pop-up can come, so the 10 s wait is skipped
+  // (16 Dec 2026: 10 s on every screen of every run). An answer without it
+  // (an older server) leaves the yard to ask, and the wait stays.
+  const loaded = page
+    .waitForResponse((response) => /\/base\/load$/.test(new URL(response.url()).pathname), {
+      timeout: settings.bootTimeout,
+    })
+    .then(async (response) => ((await response.json()) as { wave?: unknown }).wave)
+    .catch(() => undefined);
   await page.reload();
   await page
     .locator('.yard-dock__button[data-dock="build"]:not([disabled])')
     .first()
     .waitFor({ state: "visible", timeout: settings.bootTimeout });
+  if ((await loaded) === null) {
+    // No pop-up to wait for, so the next window's press came while the yard
+    // was still being drawn for the first time; Shop's press then timed out on
+    // both desktops (PR #752, 17 Dec 2026). Wait as a boot does.
+    // Not fatal: a pop-up over Build (the Notice Board on a UTC day's first load) is put away by the next step.
+    await untilResponsive(page, BUSY_PAGE_TIMEOUT).catch(() => undefined);
+    return false;
+  }
   return page
     .locator(".overlay__layer .wave-intro")
     .first()
@@ -469,7 +505,32 @@ export const openShop = async (page: Page): Promise<boolean> => {
  * Opens Settings from the account menu on its Look and sound tab, where the
  * living yard's Weather rows are (5 Dec 2026).
  */
+/**
+ * The title picker (beta 12): Settings > Account, then Change on the Title
+ * row. A new account has earned nothing, so it shows No title, a few locked
+ * titles and More.
+ */
+/** "Your card" (beta 12 player cards), from Settings > Account's own card strip. */
+export const openYourCard = async (page: Page): Promise<boolean> => {
+  if (!(await openSettings(page))) return false;
+  await page.locator("#account-settings-tab-account").click();
+  const card = page.locator(".own-profile__title button.pcard");
+  await card.waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT });
+  await card.click();
+  await page.locator(".ycard-popup .title-picker__pick").first().waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT });
+  return true;
+};
+
 export const openSettings = async (page: Page): Promise<boolean> => {
+  // The new HUD (the default since 16 Dec 2026) has Settings in its right-hand column, not the account menu.
+  const button = page.locator('.hud-new__column .yard-dock__button[data-dock="settings"]').first();
+  if (await button.isVisible().catch(() => false)) {
+    await button.click();
+    const tab = page.locator("#account-settings-tab-look");
+    await tab.waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT });
+    await tab.click();
+    return true;
+  }
   const menu = page.locator(".account-menu__button").first();
   if (!(await menu.isVisible())) return false;
   await menu.click();
@@ -509,8 +570,8 @@ export const openAchievements = async (page: Page): Promise<boolean> => {
 
 /**
  * Taps the middle of the yard, where the Town Hall usually stands, hoping to
- * open a building's side panel. Best effort: the yard is a canvas, so the test
- * skips when nothing opens.
+ * open a building's window (centred since 17 Dec 2026, a side panel before).
+ * Best effort: the yard is a canvas, so the test skips when nothing opens.
  */
 export const tapYardMiddle = async (page: Page, profile: Profile): Promise<boolean> => {
   const x = Math.round(profile.width / 2);
@@ -519,7 +580,7 @@ export const tapYardMiddle = async (page: Page, profile: Profile): Promise<boole
   else await page.mouse.click(x, y);
   try {
     await page
-      .locator(".overlay__layer .building-panel")
+      .locator(".overlay__layer .building-window")
       .first()
       .waitFor({ state: "visible", timeout: 4000 });
     return true;
@@ -534,8 +595,10 @@ export const tapYardMiddle = async (page: Page, profile: Profile): Promise<boole
  */
 export const fillWorldChat = async (page: Page, lines = 6): Promise<string> => {
   const tab = page.locator(".chat-box__tab").first();
-  if (!(await tab.isVisible().catch(() => false))) return "no World chat tab on this screen";
-  if ((await tab.getAttribute("aria-expanded")) !== "true") await tab.click();
+  // Open, the ticker steps aside for the window's head (beta 12).
+  const open = await page.locator(".chat-box--open").count() > 0;
+  if (!open && !(await tab.isVisible().catch(() => false))) return "no World chat tab on this screen";
+  if (!open) await tab.click();
   const input = page.locator(".chat-box__input").first();
   if (!(await input.isVisible().catch(() => false)))
     return "World chat opened but has no input";
@@ -561,13 +624,9 @@ export const chatLines = (page: Page): Promise<number> => page.locator(".chat-li
 
 /** Shuts World chat again so later checks see the plain yard. */
 export const closeWorldChat = async (page: Page): Promise<void> => {
-  const tab = page.locator(".chat-box__tab").first();
-  if (
-    (await tab.isVisible().catch(() => false)) &&
-    (await tab.getAttribute("aria-expanded")) === "true"
-  ) {
-    await tab.click().catch(() => undefined);
-  }
+  // Open, the chat folds by its painted close disc (beta 12).
+  const close = page.locator(".chat-box--open .chat-box__close").first();
+  if (await close.isVisible().catch(() => false)) await close.click().catch(() => undefined);
 };
 
 /**
@@ -642,9 +701,9 @@ export const openSmartMove = async (page: Page, state: string): Promise<boolean>
     return typeof shut === "function";
   }, state);
   if (!opened) return false;
-  await page.locator(".overlay__layer .attack-window").first().waitFor({ timeout: 10_000 });
+  await page.locator(".overlay__layer .attack-window, .overlay__layer .shielded-outposts-dialog").first().waitFor({ timeout: 10_000 });
   await page
-    .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .attack-window img")].every((image) => (image as HTMLImageElement).complete), null, {
+    .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .attack-window img, .overlay__layer .shielded-outposts-dialog img")].every((image) => (image as HTMLImageElement).complete), null, {
       timeout: 10_000,
     })
     .catch(() => undefined);
@@ -739,6 +798,32 @@ export const openLongTitle = async (page: Page): Promise<boolean> => {
   });
   if (!opened) return false;
   await page.locator(".overlay__layer .mushroom-reward").first().waitFor({ timeout: 10_000 });
+  return true;
+};
+
+/**
+ * A pop-up that opens on its own (window roll-out batch 8: Level up, What's
+ * new, an announcement, the weekend event, All workers busy, the Starter
+ * Kits), at its busiest, from the build's preview (`web/src/ui/popupPreviews.ts`,
+ * hooks in main.ts). Closed by `closeAll` the way it opened.
+ */
+export const openPopupPreview = async (page: Page, hook: string, panel: string): Promise<boolean> => {
+  const opened = await page.evaluate((name) => {
+    const open = (globalThis as Record<string, unknown>)[name];
+    if (typeof open !== "function") return false;
+    const shut = (open as () => unknown)();
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  }, hook);
+  if (!opened) return false;
+  await page.locator(`.overlay__layer ${panel}`).first().waitFor({ timeout: 10_000 });
+  await page
+    .waitForFunction(
+      (selector) => [...document.querySelectorAll(`.overlay__layer ${selector} img`)].every((image) => (image as HTMLImageElement).complete),
+      panel,
+      { timeout: 10_000 },
+    )
+    .catch(() => undefined);
   return true;
 };
 
@@ -860,6 +945,38 @@ export const openClearPick = async (page: Page, state: "pick" | "crystal" = "pic
   return true;
 };
 
+/**
+ * Brukkarg War's leaderboard at its busiest (beta 12), from the build's
+ * preview (`__brukwarBoardPreview`): a full top 100 and the player's row
+ * below it.
+ */
+/** Brukkarg War's arrival pop-up (dev and layout builds: `__brukwarIntroPreview`, `main.ts`). */
+export const openBrukwarIntro = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__brukwarIntroPreview"];
+    if (typeof open !== "function") return false;
+    return typeof (open as () => unknown)() === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .bruk-intro .bruk-intro__view").first().waitFor({ timeout: 10_000 });
+  // The portrait decoded, so its box is measured at its size.
+  await page.waitForFunction(() => document.querySelector<HTMLImageElement>(".bruk-intro__portrait")?.complete ?? true, null, { timeout: 10_000 }).catch(() => undefined);
+  return true;
+};
+
+export const openBrukwarBoard = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__brukwarBoardPreview"];
+    if (typeof open !== "function") return false;
+    const shut = (open as () => unknown)();
+    (globalThis as Record<string, unknown>)["__brukwarBoardClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .brukwar-board-popup .leaderboard__row").first().waitFor({ timeout: 10_000 });
+  return true;
+};
+
 export const openMoveTray = async (page: Page, state: "in" | "out"): Promise<boolean> => {
   const opened = await page.evaluate(async (which) => {
     const open = (globalThis as Record<string, unknown>)["__transferPreview"];
@@ -879,37 +996,79 @@ export const openMoveTray = async (page: Page, state: "in" | "out"): Promise<boo
 };
 
 /**
- * The Champion tab's Abilities view (Monster Madness crystals, 27 Nov 2026):
- * Monsters, then Champion, then Abilities. False without a Champion tab.
+ * A monster building's own window (owner, 15 Dec 2026: the Monsters button
+ * and its screen are gone): the first built building of `type`, opened on
+ * its job tab through the build's `__yardBuildings` and `__yardSelect`
+ * (YardScene, installed in the layout check's build). False when the yard
+ * has none.
  */
-export const openChampionAbilities = async (page: Page): Promise<boolean> => {
-  if (!(await pressDock(page, "monsters"))) return false;
-  const tab = page.locator(".monsters-screen").getByRole("tab", { name: "Champion" });
-  const shown = await tab
+export const openBuildingWindow = async (page: Page, type: number): Promise<boolean> => {
+  const opened = await page.evaluate((wanted) => {
+    const hooks = globalThis as Record<string, unknown>;
+    const list = hooks["__yardBuildings"];
+    const select = hooks["__yardSelect"];
+    if (typeof list !== "function" || typeof select !== "function") return false;
+    const found = (list() as { id: number; type: number; level: number }[])
+      .filter((one) => one.type === wanted && one.level > 0)
+      .sort((a, b) => a.id - b.id)[0];
+    return found ? select(found.id) === true : false;
+  }, type);
+  if (!opened) return false;
+  return page
+    .locator(".overlay__layer .building-window")
+    .first()
     .waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT })
     .then(() => true)
     .catch(() => false);
-  if (!shown) return false;
-  await tab.click();
-  const abilities = page.locator(".champion-tab__view--abilities");
+};
+
+const CHAMPION_CAGE = 114;
+const CHAMPION_CHAMBER = 119;
+
+/**
+ * The Champion Cage window's Abilities view (Monster Madness crystals, 27 Nov
+ * 2026). False without a Champion Cage.
+ */
+export const openChampionAbilities = async (page: Page): Promise<boolean> => {
+  if (!(await openBuildingWindow(page, CHAMPION_CAGE))) return false;
+  const abilities = page.locator(".building-window .champion-tab__view--abilities");
   if (!(await abilities.isVisible())) return false;
   await abilities.click();
   return true;
 };
 
-/** The Champion tab's Chamber view (owner, 30 Nov 2026): the row of champions on ice, or its empty line. */
+/** The Champion Chamber's window, its Freeze tab (owner, 15 Dec 2026): the row of champions on ice, or its empty line. */
 export const openChampionChamber = async (page: Page): Promise<boolean> => {
-  if (!(await pressDock(page, "monsters"))) return false;
-  const tab = page.locator(".monsters-screen").getByRole("tab", { name: "Champion" });
-  const shown = await tab
+  if (!(await openBuildingWindow(page, CHAMPION_CHAMBER))) return false;
+  return page
+    .locator(".building-window .champion-tab__chamber-view")
     .waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT })
     .then(() => true)
     .catch(() => false);
-  if (!shown) return false;
-  await tab.click();
-  const chamber = page.locator(".champion-tab__view--chamber");
-  if (!(await chamber.isVisible())) return false;
-  await chamber.click();
+};
+
+/**
+ * The Champion Cage's Story (owner, 13 Dec 2026, beta 12): the Cage's window,
+ * then the champion's Story switch. The sandbox yard's cage is empty, so the
+ * first champion on offer is raised first (raising is free; the account keeps
+ * it for the rest of the run). False without a cage.
+ */
+export const openChampionStory = async (page: Page): Promise<boolean> => {
+  if (!(await openBuildingWindow(page, CHAMPION_CAGE))) return false;
+  const cage = page.locator(".building-window .champion-tab__cage");
+  const story = cage.locator('.champion__header--hero [data-about="story"]');
+  if (!(await story.isVisible())) {
+    const raise = cage.locator(".champion-card__raise").first();
+    if (!(await raise.isVisible())) return false;
+    await raise.click();
+    const raised = await story
+      .waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT })
+      .then(() => true)
+      .catch(() => false);
+    if (!raised) return false;
+  }
+  await story.click();
+  await cage.locator(".champion__story").waitFor({ state: "visible", timeout: 10_000 });
   return true;
 };
 
@@ -1044,5 +1203,40 @@ export const openWastelandRoom = async (page: Page, look: "modern" | "classic", 
   await page.locator(".overlay__layer .wl-room .wl-room__card .wl-card__go").first().waitFor({ timeout: 20_000 });
   // The "who helped" note (patch 11.9) pops over the room once its map is read; the thank-you (11.10) likewise.
   if (helpedNote || thanksNote) await page.locator(".wl-helped-note .wl-helped-note__ok").first().waitFor({ timeout: 20_000 });
+  return true;
+};
+
+/**
+ * Moloch's pit raid alert (beta 12), from the build's preview
+ * (`__raidAlert(0, 0, "pit")`): his title and the 90% rule line.
+ */
+export const openPitAlert = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__raidAlert"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (champion: number, level: number, frost: string) => unknown)(0, 0, "pit");
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .raid-alert--inferno").first().waitFor({ timeout: 10_000 });
+  return true;
+};
+
+/**
+ * Moloch's Pit's floor window (beta 12) at its busiest, from the build's
+ * preview (`__pitWindow(4)`): four floors cleared, floor 5 next with its
+ * reward, five locked. Closed by `closeAll` the way it opened.
+ */
+export const openPitWindow = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__pitWindow"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (cleared: number) => unknown)(4);
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .pit-window").first().waitFor({ timeout: 10_000 });
   return true;
 };

@@ -11,6 +11,7 @@ const store = new Map<string, string>();
 const sets = new Map<string, Set<string>>();
 const fakeRedis = {
   get: async (key: string) => store.get(key) ?? null,
+  mget: async (...keys: string[]) => keys.map((key) => store.get(key) ?? null),
   smembers: async (key: string) => [...(sets.get(key) ?? [])],
 };
 
@@ -104,6 +105,37 @@ describe("awaitOwnLanding", () => {
     } finally {
       fakeRedis.get = get;
     }
+  });
+
+  test("each look reads every lock in one MGET, not one GET per lock (17 Dec 2026)", async () => {
+    store.set(attackerSessionKey(PLAYER), String(ROW));
+    store.set(attackFinalLockKey(ROW), "1");
+    afterSleep = () => {
+      if (clock >= 300) store.delete(attackFinalLockKey(ROW));
+    };
+    const { get, mget } = fakeRedis;
+    const asked: string[][] = [];
+    let gets = 0;
+    fakeRedis.get = async (key: string) => {
+      gets++;
+      return get(key);
+    };
+    fakeRedis.mget = async (...keys: string[]) => {
+      asked.push(keys);
+      return mget(...keys);
+    };
+    try {
+      expect(await awaitOwnLanding(PLAYER, deps)).toBe(true);
+    } finally {
+      fakeRedis.get = get;
+      fakeRedis.mget = mget;
+    }
+    // The session, once; then one MGET for each of the four looks (0, 100, 200, 300 ms).
+    expect(gets).toBe(1);
+    expect(asked).toHaveLength(4);
+    const keys = await ownLandingLocks(PLAYER);
+    expect(keys.length).toBeGreaterThan(30);
+    for (const look of asked) expect(look).toEqual(keys);
   });
 
   test("another player's landing is not waited for", async () => {

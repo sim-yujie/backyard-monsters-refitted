@@ -1,0 +1,1082 @@
+/*
+ * The Notice Board (beta 12, look A: a framed cork board with pinned paper
+ * posters; `NoticeBoard.ts`, `poster.ts`) and its button in the Events
+ * button's spot (`game/yard/plugins/noticeBoard.ts`). Phones (the game's
+ * phone layout query) get the board full screen and swipe between posters.
+ */
+
+/* ── The button: the Events button's spot, top right ──────────────────────── */
+
+.nb-door__art {
+  position: relative;
+  display: block;
+  width: 38px;
+  height: 36px;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 55%));
+}
+
+.nb-door__post {
+  position: absolute;
+  left: 17px;
+  bottom: 0;
+  width: 5px;
+  height: 14px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, #6b3d1c, #a8662f 50%, #5a3014);
+}
+
+.nb-door__board {
+  position: absolute;
+  inset: 0 0 9px;
+  border: 3px solid #7a4520;
+  border-radius: 3px;
+  background: #c8894d;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 25%), 0 1px 0 #3d2009;
+}
+
+.nb-door__note {
+  position: absolute;
+  width: 10px;
+  height: 12px;
+  background: #fff7dc;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 40%);
+}
+
+.nb-door__note::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #e0342a;
+}
+
+.nb-door__note--0 { left: 2px; top: 3px; transform: rotate(-8deg); }
+.nb-door__note--1 { left: 13px; top: 2px; background: #ffd66b; transform: rotate(5deg); }
+.nb-door__note--2 { left: 22px; top: 6px; width: 8px; height: 9px; background: #bfe3ff; transform: rotate(-3deg); }
+
+.nb-door--glow .yard-dock__disc {
+  animation: nb-glow 1.6s ease-in-out infinite;
+  border-color: #ffd34d;
+}
+
+@keyframes nb-glow {
+  0%, 100% { box-shadow: 0 0 0 2px rgb(255 211 77 / 60%), 0 0 10px 2px rgb(255 190 40 / 55%); }
+  50% { box-shadow: 0 0 0 3px rgb(255 226 120 / 90%), 0 0 22px 8px rgb(255 190 40 / 80%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nb-door--glow .yard-dock__disc { animation: none; box-shadow: 0 0 0 3px #ffd34d, 0 0 14px 4px rgb(255 190 40 / 70%); }
+}
+
+/* ── The board ────────────────────────────────────────────────────────────── */
+
+.nb {
+  --nb-ink: #3b2414;
+  --nb-ink-soft: #6c4a2c;
+  --nb-title: #8f2a10;
+  --nb-gap: 18px;
+  /* A row never squeezes a poster's content: more posters scroll the cork instead */
+  --nb-row-min: 250px;
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  font-family: var(--font-display);
+  color: var(--nb-ink);
+  /* Fades in by itself: no frame callback, so a page short of frames (a busy
+     yard, the layout check's capped frames) still shows the board at once. */
+  animation: nb-in 160ms ease;
+  pointer-events: auto;
+}
+
+@keyframes nb-in {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nb { animation: none; }
+}
+
+.nb__scrim {
+  position: absolute;
+  inset: 0;
+  background: rgb(10 6 2 / 55%);
+}
+
+.nb__board {
+  position: absolute;
+  top: calc(var(--hud-height) + 10px);
+  bottom: 14px;
+  left: 50%;
+  width: min(1180px, calc(100vw - 40px));
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "title tabs strip close"
+    "surface surface surface surface"
+    "dots dots dots dots";
+  box-sizing: border-box;
+  padding: 0 18px 18px;
+  border-radius: 12px;
+  background: var(--nb-frame) 0 0 / 256px, #7a4520;
+  box-shadow:
+    inset 0 2px 0 rgb(255 220 170 / 35%),
+    inset 0 -3px 0 rgb(0 0 0 / 40%),
+    0 12px 30px rgb(0 0 0 / 60%);
+}
+
+.nb__title { grid-area: title; align-self: center; padding: 10px 0 8px; }
+.nb__tabs { grid-area: tabs; display: flex; justify-content: center; gap: 14px; padding: 10px 0 8px; min-width: 0; }
+.nb__close { grid-area: close; }
+.nb__surface {
+  grid-area: surface;
+  position: relative;
+  min-height: 0;
+  border-radius: 4px;
+  background: var(--nb-cork) 0 0 / 300px, #b9824b;
+  box-shadow: inset 0 0 0 2px rgb(40 20 5 / 60%), inset 0 6px 14px rgb(0 0 0 / 50%), inset 0 -2px 8px rgb(0 0 0 / 35%);
+}
+.nb__dots { grid-area: dots; display: none; justify-content: center; gap: 0; padding: 6px 0 2px; }
+
+/*
+ * The tab's small line (Today: "First steps 0/4", which brings up the yard's
+ * checklist card). Wide screens: in the header, by the close button, so the
+ * posters keep their two rows on a 768px-high screen. An upright iPad and an
+ * upright phone (room to spare): under the posters.
+ */
+.nb__strip { grid-area: strip; display: flex; align-items: center; justify-content: center; min-width: 0; padding: 10px 14px 8px 0; }
+.nb__strip[hidden] { display: none; }
+
+@media (min-width: 621px) and (max-width: 900px) and (min-height: 501px) {
+  .nb__board {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "title tabs close"
+      "surface surface surface"
+      "strip strip strip";
+  }
+
+  .nb__strip { padding: 10px 0 0; }
+}
+
+.nb-steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 4px 12px 4px 10px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--nb-paper) center / 380px, #e2f4c8;
+  background-blend-mode: multiply;
+  color: var(--nb-ink);
+  font: 18px/1 var(--font-display);
+  box-shadow: 0 1px 1px rgb(0 0 0 / 30%), 0 5px 10px rgb(0 0 0 / 45%);
+  transform: rotate(-0.6deg);
+  cursor: pointer;
+}
+
+.nb-steps:hover { filter: brightness(1.05); }
+.nb-steps:focus-visible { outline: 3px solid #ffd34d; outline-offset: 2px; }
+.nb-steps__icon { flex: none; width: 24px; height: 24px; }
+.nb-steps__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.nb-steps__count {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgb(90 50 20 / 18%);
+  font-size: 15px;
+}
+
+/* An arrow: "show me" (the list is on the yard). */
+.nb-steps__go {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: 0 4px 0 2px;
+  border-top: 3px solid currentcolor;
+  border-right: 3px solid currentcolor;
+  transform: rotate(45deg);
+}
+
+.nb__title-word {
+  display: inline-block;
+  padding: 4px 14px;
+  font-size: 20px;
+  color: #ffe9b8;
+  text-shadow: 0 2px 0 #3b1d08, 0 0 6px rgb(0 0 0 / 60%);
+  white-space: nowrap;
+}
+
+/* Tabs: wooden signs */
+.nb__tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 6px 18px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--nb-frame) 30% 40% / 180px, #8a5228;
+  color: #ffe3b0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  text-shadow: 0 2px 0 rgb(0 0 0 / 60%);
+  box-shadow: inset 0 1px 0 rgb(255 220 170 / 40%), inset 0 -2px 0 rgb(0 0 0 / 35%), 0 3px 5px rgb(0 0 0 / 45%);
+  filter: brightness(1.35) saturate(0.9);
+  cursor: pointer;
+}
+
+.nb__tab:focus-visible, .nb__close:focus-visible { outline: 3px solid #ffd34d; outline-offset: 2px; }
+
+.nb__tab--on {
+  background: linear-gradient(#ffe7a6, #f0b648);
+  color: #5a2a08;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 60%);
+  filter: none;
+  transform: translateY(3px) rotate(-1.5deg);
+}
+
+.nb__tab-icon { width: 24px; height: 24px; }
+
+.nb__tab-new {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border: 2px solid #fff3c4;
+  border-radius: 10px;
+  background: #e2381f;
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  text-shadow: none;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 60%);
+}
+
+/* The game's painted close disc (skin.css `--skin-close`: Modern scrap, Classic Flash), as every window's. */
+.nb__close {
+  align-self: center;
+  width: 46px;
+  height: 46px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--skin-close, url("/ui/skin/scrap/close.webp")) center / contain no-repeat;
+  color: transparent;
+  font-size: 0;
+  filter: drop-shadow(0 3px 2px rgb(0 0 0 / 45%));
+  cursor: pointer;
+}
+
+.nb__close:hover { filter: drop-shadow(0 3px 2px rgb(0 0 0 / 45%)) brightness(1.1); }
+.nb__close:active { transform: translateY(1px); }
+.nb__close:focus-visible { outline: 3px solid #ffe066; outline-offset: 2px; }
+
+/* Desktop: the tab's posters at once, 3 columns, two rows in view */
+.nb__track {
+  height: 100%;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(var(--nb-row-min), 1fr);
+  grid-auto-flow: row dense;
+  gap: var(--nb-gap);
+  padding: calc(var(--nb-gap) + 2px) calc(var(--nb-gap) + 4px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.nb__track:has(> .nb__slot:nth-child(-n + 4):last-child) { grid-template-rows: repeat(2, minmax(var(--nb-row-min), 1fr)); }
+
+/* An upright iPad (or a narrow window): two columns, so no poster is squeezed under ~300px. */
+@media (min-width: 621px) and (max-width: 900px) and (min-height: 501px) {
+  .nb__track { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.nb__slot { min-width: 0; min-height: 0; }
+
+/*
+ * Today on the desktop board (owner, 15 Dec 2026): the Alerts down the whole
+ * first column; the Daily Shiny (only the room it needs) over the daily quests
+ * in the middle; the weekly quests down the third. All on the cork without it
+ * scrolling, from 1280x720 up.
+ */
+@media (min-width: 621px) and (min-height: 501px) {
+  .nb[data-tab="today"] .nb__track:has(> .nb__slot--claim):has(> .nb__slot--alerts) {
+    grid-template-rows: auto minmax(auto, 1fr);
+    grid-template-areas:
+      "alerts claim weekly"
+      "alerts quests weekly";
+  }
+
+  .nb[data-tab="today"] .nb__slot--alerts { grid-area: alerts; }
+  .nb[data-tab="today"] .nb__slot--claim { grid-area: claim; }
+  .nb[data-tab="today"] .nb__slot--quests { grid-area: quests; }
+  .nb[data-tab="today"] .nb__slot--weekly { grid-area: weekly; }
+  /* A screen too short for them: the cork scrolls, the quests are never squeezed (the Alerts' list scrolls inside). */
+  .nb[data-tab="today"] :is(.nb__slot--claim, .nb__slot--quests, .nb__slot--weekly) { min-height: auto; }
+}
+
+/* An upright iPad: two columns, the Alerts down the first, the Daily Shiny, the daily and the weekly quests down the second. */
+@media (min-width: 621px) and (max-width: 900px) and (min-height: 501px) {
+  .nb[data-tab="today"] .nb__track:has(> .nb__slot--claim):has(> .nb__slot--alerts) {
+    grid-template-rows: auto minmax(auto, 1fr) auto;
+    grid-template-areas:
+      "alerts claim"
+      "alerts quests"
+      "alerts weekly";
+  }
+}
+.nb__slot--wide { grid-column: span 2; }
+.nb__slot--tall { grid-row: span 2; }
+.nb__slot--big { grid-row: span 2; }
+
+.nb__empty { grid-column: 1 / -1; grid-row: 1 / -1; display: grid; place-items: center; }
+
+.nb__empty-line {
+  margin: 0;
+  padding: 18px 26px;
+  background: var(--nb-paper) center / 380px, #f4e7c8;
+  background-blend-mode: multiply;
+  box-shadow: 0 8px 16px rgb(0 0 0 / 45%);
+  font: 18px var(--font-display);
+  transform: rotate(-1deg);
+}
+
+/*
+ * A page dot: a 44px button for a finger (layout rules) around a 10px dot.
+ * The buttons overlap their neighbours and the row above and below, so the
+ * dots stay 26px apart and the row stays short.
+ */
+.nb__dot {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -16px -9px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.nb__dot::before {
+  content: "";
+  position: absolute;
+  top: 17px;
+  left: 17px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 40%);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 60%);
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.nb__dot--on::before { background: #ffd34d; transform: scale(1.25); }
+.nb__dot:focus-visible { outline: none; }
+.nb__dot:focus-visible::before { box-shadow: 0 0 0 3px #ffd34d; }
+
+/* World chat beside the board (it sits under the scrim, but its white words stayed bright): it fades out with the yard. */
+:root.nb-open .chat-box {
+  opacity: 0.2;
+  transition: opacity 160ms ease;
+}
+
+/* ── A poster ─────────────────────────────────────────────────────────────── */
+
+.nb-poster {
+  position: relative;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 18px 16px 14px;
+  font-family: var(--font-body);
+  color: var(--nb-ink);
+  background: var(--nb-paper) center / 380px, var(--nb-sheet, #f4e7c8);
+  background-blend-mode: multiply;
+  border-radius: 2px;
+  transform: rotate(var(--nb-tilt, 0deg));
+  box-shadow: 0 1px 1px rgb(0 0 0 / 30%), 0 8px 16px rgb(0 0 0 / 45%);
+}
+
+.nb-poster--claim { --nb-sheet: #ffe08a; }
+.nb-poster--quests { --nb-sheet: #fff5df; }
+.nb-poster--weekly { --nb-sheet: #e4f0d2; }
+.nb-poster--alerts { --nb-sheet: #d9e8f2; }
+.nb-poster--note { --nb-sheet: #f6f1e4; }
+.nb-poster--painted { padding: 0; background: #2a1006; border: 6px solid #f6ecd2; }
+
+.nb-pin {
+  position: absolute;
+  top: -7px;
+  left: calc(50% - 9px);
+  z-index: 3;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ff9a8a, #e0251a 45%, #85100a);
+  box-shadow: 2px 4px 3px rgb(0 0 0 / 45%);
+}
+
+.nb-pin--r { display: none; }
+.nb__slot--wide .nb-pin--l, .nb__slot--big .nb-pin--l { left: 14%; }
+.nb__slot--wide .nb-pin--r, .nb__slot--big .nb-pin--r {
+  display: block;
+  left: auto;
+  right: 14%;
+  background: radial-gradient(circle at 35% 30%, #9ad0ff, #1f6fd6 45%, #0a336e);
+}
+
+.nb-poster__body {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+
+.nb-poster__head { text-align: center; }
+.nb-poster:has(> .nb-new) .nb-poster__head { padding-inline: 34px; }
+
+.nb-poster__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1.05;
+  color: var(--nb-title);
+}
+
+.nb-poster__sub {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--nb-ink-soft);
+}
+
+.nb-poster__line { margin: 0; text-align: center; font: 16px/1.25 var(--font-display); }
+.nb-poster__refusal { margin: 0; text-align: center; font: 14px var(--font-display); color: #b3170c; }
+
+.nb-btn {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  font-size: 16px;
+}
+
+.nb-btn .res-icon { width: 20px; height: 20px; }
+.nb-btn.btn--ghost { border: 2px solid currentColor; background: rgb(255 255 255 / 35%); color: var(--nb-title); padding-inline: 18px; }
+.nb-btn--big { min-height: 48px; min-width: 180px; font-size: 20px; }
+.nb-btn--big .res-icon { width: 26px; height: 26px; }
+
+.nb-new {
+  position: absolute;
+  top: -10px;
+  right: -12px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #ff5b3a 0 58%, transparent 59%),
+    repeating-conic-gradient(#d7261a 0 10deg, #ff6a45 10deg 20deg);
+  color: #fff;
+  font: 14px/1 var(--font-display);
+  letter-spacing: 0.5px;
+  text-shadow: 0 1px 0 #7a1006;
+  transform: rotate(14deg);
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 50%));
+  pointer-events: none;
+}
+
+.nb-res {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+/* 0.1em down: the row centres the icon on the line, and the display face's
+   figures sit that far under the line's middle (measured 1.6 px at 15 px). */
+.nb-res .res-icon { width: 20px; height: 20px; translate: 0 0.1em; }
+.nb-res--lost { color: #c62316; }
+.nb-res--gain { color: #2f8a1d; }
+
+.nb-bar {
+  position: relative;
+  flex: 1 1 auto;
+  height: 10px;
+  min-width: 40px;
+  border-radius: 6px;
+  background: rgb(60 30 10 / 25%);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 35%);
+  overflow: hidden;
+}
+
+.nb-bar__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 6px;
+  background: linear-gradient(#9be05c, #4e9a1f);
+}
+
+.nb-time {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: rgb(40 20 5 / 75%);
+  color: #ffe9b8;
+  font: 14px var(--font-display);
+}
+
+.nb-tick {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #3a9a22;
+  color: #fff;
+  font-size: 15px;
+}
+
+.nb-icon { width: 24px; height: 24px; }
+.nb-time .nb-icon { width: 16px; height: 16px; }
+
+/* ── Today's posters ──────────────────────────────────────────────────────── */
+
+/* Daily Shiny */
+.nb-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  /* Room for today's coin, which grows and glows */
+  padding: 6px 6px 4px;
+  list-style: none;
+}
+
+.nb-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 2px 8px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 45%);
+  box-shadow: inset 0 0 0 2px rgb(120 70 20 / 25%);
+}
+
+.nb-day__n { font: 12px var(--font-display); color: var(--nb-ink-soft); white-space: nowrap; }
+.nb-day__prize { display: flex; flex-direction: column; align-items: center; }
+.nb-day__prize .res-icon { width: 34px; height: 34px; }
+.nb-day__shiny { font: 16px var(--font-display); }
+.nb-day--claimed { opacity: 0.55; }
+
+.nb-day__tick {
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #3a9a22;
+  color: #fff;
+  font-size: 12px;
+}
+
+.nb-day--today {
+  background: linear-gradient(#fff3b0, #ffc94a);
+  box-shadow: 0 0 0 3px #ffb21f, 0 0 16px 4px rgb(255 190 40 / 75%);
+  transform: scale(1.08);
+}
+
+.nb-day--last { background: linear-gradient(#ffe7a3, #f0b640); }
+.nb-day--last .res-icon { width: 40px; height: 40px; }
+.nb-claim__done { display: flex; align-items: center; justify-content: center; gap: 8px; font: 16px var(--font-display); }
+
+/* Daily quests */
+.nb-quests { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+/*
+ * A quest's card (owner, 15 Dec 2026): a daily one in progress turns over to
+ * its Swap (a 3D flip, both faces in one grid cell so the card keeps its
+ * height); a finished one glows and is the Claim.
+ */
+.nb-quest { position: relative; perspective: 800px; }
+
+.nb-quest__flip {
+  position: relative;
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 300ms cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+
+.nb-quest__flip > * {
+  grid-area: 1 / 1;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.nb-quest__flip--over { transform: rotateY(180deg); }
+.nb-quest__back { transform: rotateY(180deg); }
+
+.nb-quest__front {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 40%);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.nb-quest__front { cursor: pointer; touch-action: manipulation; }
+button.nb-quest__front:hover:not(:disabled) { background: rgb(255 255 255 / 62%); }
+button.nb-quest__front:focus-visible { outline: 3px solid #e2381f; outline-offset: 1px; }
+button.nb-quest__front:disabled { cursor: progress; }
+.nb-quest--claimed .nb-quest__front { opacity: 0.6; }
+
+/* Finished: a soft gold glow round the card, breathing; "Tap to claim" for its bar. */
+.nb-quest--ready .nb-quest__front {
+  background: linear-gradient(rgb(255 250 214 / 92%), rgb(255 226 140 / 88%));
+  box-shadow: 0 0 0 2px #ffc23a, 0 0 10px 2px rgb(255 196 50 / 70%);
+  animation: nb-quest-glow 1.6s ease-in-out infinite alternate;
+}
+
+.nb-quest--ready button.nb-quest__front:hover:not(:disabled) { background: linear-gradient(#fffbe0, #ffe49a); }
+
+@keyframes nb-quest-glow {
+  from { box-shadow: 0 0 0 2px #ffc23a, 0 0 6px 1px rgb(255 196 50 / 55%); }
+  to { box-shadow: 0 0 0 2px #ffd864, 0 0 16px 5px rgb(255 206 70 / 90%); }
+}
+
+.nb-quest__tap { font: 15px/1.1 var(--font-display); color: #2f7d12; text-shadow: 0 1px 0 rgb(255 255 255 / 70%); }
+
+/* The back: "Swap this quest?" and the game's painted Yes / No plates. */
+.nb-quest__back {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 8px 4px 12px;
+  border-radius: 10px;
+  background: linear-gradient(#5b3a1c, #3f2612);
+  color: #fff3d6;
+  box-shadow: inset 0 0 0 2px rgb(255 220 150 / 35%);
+}
+
+.nb-quest__back:focus-visible { outline: 3px solid #e2381f; outline-offset: 1px; }
+.nb-quest__ask { font: 17px/1.1 var(--font-display); text-shadow: 0 2px 0 rgb(0 0 0 / 45%); }
+.nb-quest__answer { display: flex; flex: 0 0 auto; gap: 6px; }
+.nb-quest__answer .nb-btn { min-width: 64px; min-height: 44px; padding-inline: 12px; font-size: 16px; }
+
+.nb-quest__back--used { flex-direction: column; justify-content: center; gap: 2px; text-align: center; }
+.nb-quest__later { font: 14px var(--font-display); color: #f0d9a8; }
+
+:root[data-skin] .nb-quest__answer .btn {
+  padding: 0 2px;
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 0;
+  border-image-repeat: stretch;
+  background: none;
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+}
+
+:root[data-skin] .nb-quest__answer .btn--primary {
+  border-width: 0 var(--skin-button-cap);
+  border-image-source: var(--skin-button);
+  border-image-slice: 0 var(--skin-button-slice) fill;
+  border-image-width: 0 var(--skin-button-cap);
+  color: #fff;
+  text-shadow:
+    0 2px 0 var(--skin-button-stroke), 2px 0 0 var(--skin-button-stroke), -2px 0 0 var(--skin-button-stroke), 0 -2px 0 var(--skin-button-stroke),
+    1.5px 1.5px 0 var(--skin-button-stroke), -1.5px 1.5px 0 var(--skin-button-stroke), 1.5px -1.5px 0 var(--skin-button-stroke), -1.5px -1.5px 0 var(--skin-button-stroke);
+}
+
+:root[data-skin] .nb-quest__answer .btn--ghost {
+  border-width: 0 var(--skin-button2-cap, 22px);
+  border-image-source: var(--skin-button2);
+  border-image-slice: 0 var(--skin-button2-slice) fill;
+  border-image-width: 0 var(--skin-button2-cap, 22px);
+  color: var(--skin-button2-ink);
+  text-shadow: 0 1px 0 var(--skin-button2-stroke), 1px 0 0 var(--skin-button2-stroke), -1px 0 0 var(--skin-button2-stroke), 0 -1px 0 var(--skin-button2-stroke);
+}
+
+/* Hovered: the same plate, a little brighter. `.nb` outranks the paper posters' ghost hover
+   (posters.css: title ink on a white wash), which would otherwise paint No red on white. */
+:root[data-skin] .nb .nb-quest__answer .btn:hover:not(:disabled) { background: none; filter: brightness(1.08); }
+:root[data-skin] .nb .nb-quest__answer .btn--ghost:hover:not(:disabled) { color: var(--skin-button2-ink); }
+:root[data-skin] .nb-quest__answer .btn:disabled { background: none; filter: grayscale(1) brightness(0.85); }
+
+@media (prefers-reduced-motion: reduce) {
+  .nb-quest__flip { transition: none; }
+  .nb-quest--ready .nb-quest__front { animation: none; }
+}
+.nb-quest__pic { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 8px; overflow: hidden; background: rgb(0 0 0 / 10%); }
+.nb-quest__img { width: 100%; height: 100%; object-fit: cover; }
+.nb-quest__pic .nb-icon { width: 36px; height: 36px; }
+.nb-quest__words { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.nb-quest__name { font: 15px/1.15 var(--font-display); }
+.nb-quest__progress { display: flex; align-items: center; gap: 6px; }
+.nb-quest__count { font: 13px var(--font-display); color: var(--nb-ink-soft); }
+.nb-quest__reward.nb-btn { min-height: 36px; padding-inline: 10px; }
+
+.nb-quests__bonus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: 15px var(--font-display);
+}
+
+.nb-quests__chest { width: 40px; height: 40px; object-fit: contain; }
+.nb-quests__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-around; gap: 8px; margin-top: auto; }
+.nb-quests__reset { flex: 0 0 auto; }
+
+/* Five or more quests (a high level): tighter rows, so all fit on the poster */
+.nb-quests:has(> .nb-quest:nth-child(4)) { gap: 5px; }
+.nb-quests:has(> .nb-quest:nth-child(4)) .nb-quest__front { grid-template-columns: 40px minmax(0, 1fr) auto; padding: 3px 8px; gap: 8px; }
+.nb-quests:has(> .nb-quest:nth-child(4)) .nb-quest__pic { width: 40px; height: 40px; }
+.nb-quests:has(> .nb-quest:nth-child(4)) .nb-quest__name { font-size: 14px; }
+
+/*
+ * Alerts: the old bell's list, one row per alert, an unread dot on the new
+ * ones. The list scrolls inside the paper (with a thin bar to say so); the
+ * title and Mark all read stay in sight above it.
+ */
+.nb-alerts__body { gap: 8px; overflow: hidden; }
+.nb-alerts__body > :not(.nb-alerts) { flex: 0 0 auto; }
+.nb-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 2px;
+  list-style: none;
+  flex: 0 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(60 90 120 / 55%) transparent;
+}
+
+.nb-alert {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 40%);
+  cursor: pointer;
+}
+
+.nb-alert:hover { background: rgb(255 255 255 / 60%); }
+.nb-alert:focus-visible { outline: 3px solid #e2381f; outline-offset: 1px; }
+.nb-alert--unread { background: rgb(255 250 225 / 85%); }
+
+.nb-alert__icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 255 255 / 80%) 0 55%, rgb(255 255 255 / 0%) 72%);
+}
+
+.nb-alert__icon .nb-icon { width: 26px; height: 26px; }
+
+.nb-alert__dot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid #fff3c4;
+  border-radius: 50%;
+  background: #e2381f;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 45%);
+}
+
+.nb-alert__what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nb-alert__text { font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.nb-alert--unread .nb-alert__text { font-weight: 700; }
+.nb-alert__meta { font-size: 12px; color: var(--nb-ink-soft); }
+.nb-alerts__all.nb-btn { flex: 0 0 auto; min-height: 34px; margin-top: -4px; font-size: 14px; }
+.nb-alerts__all.nb-btn:disabled { opacity: 0.45; }
+.nb-alerts__loading { margin: auto 0; color: var(--nb-ink-soft); }
+.nb-alerts__quiet { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: auto 0; font: 16px var(--font-display); color: var(--nb-ink-soft); }
+.nb-alerts__quiet .nb-icon { width: 48px; height: 48px; }
+
+/* An attack alert's numbers (ui/attackNotice): on paper, dark ink */
+.nb-alert .attack-notice { display: flex; flex-direction: column; gap: 2px; }
+
+/* The Daily Shiny beside the quests (one column on the desktop board): the seven days in one tighter row */
+@media (min-width: 621px) and (min-height: 501px) {
+  .nb__slot:not(.nb__slot--wide, .nb__slot--big) .nb-days { gap: 4px; padding-inline: 2px; }
+  .nb__slot:not(.nb__slot--wide, .nb__slot--big) .nb-day { padding: 4px 1px 6px; }
+  .nb__slot:not(.nb__slot--wide, .nb__slot--big) .nb-day__n { font-size: 10px; }
+  .nb__slot:not(.nb__slot--wide, .nb__slot--big) .nb-day__prize .res-icon { width: 26px; height: 26px; }
+  .nb__slot:not(.nb__slot--wide, .nb__slot--big) .nb-day--last .res-icon { width: 30px; height: 30px; }
+  .nb__slot:not(.nb__slot--wide, .nb__slot--big) .nb-day__shiny { font-size: 14px; }
+}
+
+/*
+ * Today's middle column on the desktop board (owner, 15 Dec 2026): the Daily
+ * Shiny's title and Claim side by side over its seven days, so the daily
+ * quests under it keep their room; a quest's name gets the row's whole width,
+ * its reward at the end of its bar (a Claim stands at the row's end).
+ */
+@media (min-width: 621px) and (min-height: 501px) {
+  .nb[data-tab="today"] .nb__slot--claim .nb-poster__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 10px;
+  }
+
+  .nb[data-tab="today"] .nb__slot--claim .nb-poster__head { grid-area: 1 / 1; padding-inline: 0; text-align: left; }
+  .nb[data-tab="today"] .nb__slot--claim .nb-days { grid-area: 2 / 1 / 3 / -1; }
+  .nb[data-tab="today"] .nb__slot--claim .nb-claim__button,
+  .nb[data-tab="today"] .nb__slot--claim .nb-claim__done { grid-area: 1 / 2; }
+  .nb[data-tab="today"] .nb__slot--claim .nb-poster__refusal { grid-area: 3 / 1 / 4 / -1; }
+  /* The NEW rosette sits on the top right corner: Claim keeps clear of it. */
+  .nb[data-tab="today"] .nb__slot--claim .nb-poster:has(> .nb-new) .nb-poster__body { padding-right: 30px; }
+  .nb[data-tab="today"] .nb__slot--claim .nb-claim__button.nb-btn--big { min-width: 0; min-height: 42px; padding-inline: 14px; font-size: 18px; }
+  .nb[data-tab="today"] .nb__slot--claim .nb-claim__done { max-width: 8.5em; font-size: 14px; line-height: 1.15; }
+
+  .nb[data-tab="today"] .nb__slot .nb-quest__front {
+    grid-template-areas:
+      "pic name name"
+      "pic progress reward";
+    row-gap: 2px;
+    padding-block: 3px;
+  }
+
+  .nb[data-tab="today"] .nb-quest__words { display: contents; }
+  .nb[data-tab="today"] .nb-quest__pic { grid-area: pic; }
+  .nb[data-tab="today"] .nb-quest__name { grid-area: name; line-height: 1.1; }
+  .nb[data-tab="today"] .nb-quest__progress { grid-area: progress; min-width: 0; }
+  .nb[data-tab="today"] .nb-quest__reward { grid-area: reward; justify-self: end; }
+  .nb[data-tab="today"] .nb__slot .nb-quests { gap: 4px; }
+  .nb[data-tab="today"] .nb__slot .nb-quest__pic { width: 38px; height: 38px; }
+  .nb[data-tab="today"] .nb__slot .nb-quest__front { grid-template-columns: 38px minmax(0, 1fr) auto; }
+  .nb[data-tab="today"] .nb__slot .nb-quest__answer .nb-btn { min-height: 34px; }
+  .nb[data-tab="today"] .nb__slot .nb-quest__ask { font-size: 16px; }
+  .nb[data-tab="today"] .nb-quest__reward.nb-res { line-height: 1; }
+  .nb[data-tab="today"] .nb-quest__reward.nb-res .res-icon { width: 18px; height: 18px; }
+  .nb[data-tab="today"] .nb-quests__chest { width: 30px; height: 30px; }
+  .nb[data-tab="today"] .nb-poster__title { font-size: 22px; }
+  .nb[data-tab="today"] .nb-poster__sub { line-height: 1.15; }
+
+  /* The seven days in a lower row */
+  .nb[data-tab="today"] .nb__slot--claim .nb-days { padding: 4px 4px 2px; }
+  .nb[data-tab="today"] .nb__slot--claim .nb-day { gap: 0; padding: 3px 1px 4px; }
+  .nb[data-tab="today"] .nb__slot--claim .nb-day__prize .res-icon { width: 24px; height: 24px; }
+  .nb[data-tab="today"] .nb__slot--claim .nb-day--last .res-icon { width: 28px; height: 28px; }
+  .nb[data-tab="today"] .nb__slot--claim .nb-day__shiny { font-size: 13px; line-height: 1; }
+  .nb[data-tab="today"] .nb__slot--claim .nb-day__n { line-height: 1.1; }
+}
+
+/* An iPad (narrower columns): the Daily Shiny's title and Claim a size smaller, so they share their row. */
+@media (min-width: 621px) and (max-width: 1199px) and (min-height: 501px) {
+  .nb[data-tab="today"] .nb__slot--claim .nb-poster__title { font-size: 19px; }
+  .nb[data-tab="today"] .nb__slot--claim .nb-poster__sub { font-size: 12px; }
+  .nb[data-tab="today"] .nb__slot--claim .nb-claim__button.nb-btn--big { padding-inline: 10px; font-size: 16px; }
+  .nb[data-tab="today"] .nb__slot--claim .nb-claim__button .res-icon { width: 22px; height: 22px; }
+}
+
+/*
+ * A short desktop screen (1280x720, 1366x768, an iPad on its side) and an
+ * upright iPad (three posters down a column): the cork's and the posters'
+ * margins shrink a little.
+ */
+@media (min-width: 621px) and (min-height: 501px) and (max-height: 820px), (min-width: 621px) and (max-width: 900px) and (min-height: 501px) {
+  .nb[data-tab="today"] .nb__track { gap: 12px; padding: 13px 18px 12px; }
+  .nb[data-tab="today"] .nb-poster { padding: 14px 14px 10px; }
+  .nb[data-tab="today"] .nb-poster__body { gap: 5px; }
+  .nb[data-tab="today"] .nb__slot--claim .nb-poster__body { gap: 5px 10px; }
+  .nb[data-tab="today"] .nb__slot .nb-quests { gap: 3px; }
+}
+
+/* ── Phones: full screen, swipe between the posters ───────────────────────── */
+
+@media (max-width: 620px), (max-height: 500px) {
+  .nb__board {
+    inset: 0;
+    top: 0;
+    bottom: 0;
+    width: auto;
+    transform: none;
+    border-radius: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "tabs close"
+      "surface surface"
+      "strip strip"
+      "dots dots";
+  }
+
+  .nb__title { display: none; }
+  .nb__dots { display: flex; padding: 8px 0 10px; }
+  .nb__strip { padding: 10px 10px 0; }
+
+  .nb__tabs {
+    justify-content: flex-start;
+    gap: 8px;
+    margin: 0;
+    padding: 12px 6px 8px 10px;
+  }
+
+  .nb__tab {
+    min-width: 0;
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 6px 8px;
+    font-size: 16px;
+    gap: 4px;
+  }
+
+  .nb__close { margin: 4px 10px 0 0; }
+  .nb__surface { margin: 0 8px; }
+
+  .nb__track {
+    display: flex;
+    gap: 14px;
+    padding: 20px 8%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 8%;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+
+  .nb__track--free { scroll-snap-type: none; }
+
+  .nb__slot {
+    display: flex;
+    align-items: center;
+    flex: 0 0 84%;
+    scroll-snap-align: center;
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .nb__slot > .nb-poster { height: auto; max-height: 100%; width: 100%; }
+
+  /* A poster peeking in at the edge: its paper and pin, no half-cut words (--nb-show, NoticeBoard.ts). */
+  .nb__slot > .nb-poster > :not(.nb-pin) { opacity: var(--nb-show, 1); }
+  .nb__slot--peek > .nb-poster > * { pointer-events: none; }
+  .nb__slot--peek { cursor: pointer; }
+  .nb__slot > .nb-poster--painted { height: 100%; }
+  /*
+   * The paper is as tall as its words, up to the card's room; past that the
+   * words scroll inside the paper, never out of it (owner, 15 Dec 2026: a long
+   * Alerts list spilled off its poster). A flex column, so the body's limit is
+   * the paper's own height (a percentage of an auto height is no limit).
+   */
+  .nb__slot > .nb-poster:not(.nb-poster--painted) { display: flex; flex-direction: column; }
+  .nb__slot > .nb-poster:not(.nb-poster--painted) > .nb-poster__body { flex: 0 1 auto; height: auto; min-height: 0; max-height: none; }
+  .nb-poster--painted .nb-poster__body { height: 100%; }
+  .nb__empty { flex: 1 0 100%; }
+
+  .nb-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .nb-day--last { grid-column: span 2; }
+
+  /* A quest card's back on a narrow card: the words on two lines, slimmer plates. */
+  .nb-quest__back { padding: 4px 6px 4px 10px; }
+  .nb-quest__ask { font-size: 16px; }
+  .nb-quest__answer { gap: 4px; }
+  .nb-quest__answer .nb-btn { --skin-button-cap: 14px; --skin-button2-cap: 14px; min-width: 54px; padding-inline: 6px; }
+  .nb-poster__title { font-size: 22px; }
+}
+
+@media (max-width: 380px) {
+  .nb__tab-icon { display: none; }
+}
+
+/* A phone on its side: short, so two posters show and each keeps its own scroll */
+@media (max-height: 500px) {
+  /* A phone on its side: no height to spare, so the line stands in the tab row. */
+  .nb__board {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "tabs strip close"
+      "surface surface surface"
+      "dots dots dots";
+  }
+
+  .nb__strip { padding: 6px 4px 4px; }
+  .nb-steps { gap: 6px; padding-inline: 8px; font-size: 16px; }
+  .nb__tabs { padding-top: 6px; padding-bottom: 4px; }
+  .nb__tab { min-height: 38px; flex: 0 0 auto; padding-inline: 14px; }
+  .nb__track { padding: 12px 4%; scroll-padding: 0 4%; }
+  .nb__slot { flex-basis: 44%; }
+  .nb__dots { padding: 2px 0 4px; }
+  .nb-days { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .nb-day--last { grid-column: auto; }
+  .nb-day__prize .res-icon { width: 24px; height: 24px; }
+  .nb-day__n { font-size: 10px; }
+  .nb-day { padding: 4px 1px; }
+  .nb-poster { padding: 14px 12px 10px; }
+  .nb-poster__title { font-size: 19px; }
+  .nb-poster__body { gap: 6px; }
+}
+
+/* A plain poster with one big picture and a button (the placeholder Events and News tabs) */
+.nb-link__art { flex: 1 1 auto; display: grid; place-items: center; min-height: 64px; }
+.nb-link__art .nb-icon { width: 72px; height: 72px; filter: drop-shadow(0 3px 3px rgb(0 0 0 / 35%)); }
+
+/* A claim's notice (an item or a speed-up the top bar cannot show) sits over the open board, not under it. */
+:root.nb-open .yard-notices { z-index: calc(var(--z-popup) + 1); }

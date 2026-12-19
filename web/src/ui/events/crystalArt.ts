@@ -25,10 +25,8 @@ import "@/ui/styles/crystal-art.css";
  * 256 px one (`srcset`), and on Low only the 128 px one is asked for.
  */
 
-const BASE = import.meta.env.BASE_URL;
-
 /** The address of one of the page's own pictures (`/events/...`), through {@link artUrl}. */
-const address = (path: string): string => artUrl(`${BASE}${path.replace(/^\//, "")}`);
+const address = (path: string): string => artUrl(`${import.meta.env.BASE_URL}${path.replace(/^\//, "")}`);
 
 /** Whether the device asks for less motion. */
 const reducedMotion = (): boolean =>

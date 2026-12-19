@@ -4,7 +4,11 @@ import type { ChatApi, ChatLineWire } from "@/api/chat";
 import { ALLIANCE_ROOM, ChatSession, type ChatSocket } from "@/game/chat/chatSession";
 import { setAllianceOpener } from "@/game/alliance/allianceView";
 import { setAllianceTradeOn, TRADE_OFF_TITLE } from "@/game/alliance/tradeSwitch";
-import { ALLIANCE_ROOM_TEXT, ChatBox, GLOBAL_LABEL } from "./ChatBox";
+import { ALLIANCE_ROOM_TEXT, ChatBox, GLOBAL_LABEL, TICKER_GLOBAL_LABEL } from "./ChatBox";
+import { CHAT_TICKER } from "./chatTicker";
+
+/** Global's tab: "🌐 Global" in the old box, "Global" in the Ticker Dock. */
+const GLOBAL_TAB = CHAT_TICKER ? TICKER_GLOBAL_LABEL : GLOBAL_LABEL;
 
 /**
  * The chat box's Alliance room (beta 7, design v5 §7c): its tab between
@@ -94,7 +98,7 @@ afterEach(() => {
 describe("the Alliance tab", () => {
   it("sits between Global and the country, with the alliance's own shield", () => {
     mount();
-    expect(tabs().map((tab) => tab.textContent)).toEqual([GLOBAL_LABEL, ALLIANCE_ROOM_TEXT.tab, "Philippines"]);
+    expect(tabs().map((tab) => tab.textContent)).toEqual([GLOBAL_TAB, ALLIANCE_ROOM_TEXT.tab, "Philippines"]);
     const shield = tabs()[1]!.querySelector("img")!;
     expect(shield.getAttribute("src")).toBe("/assets/alliances/12_small.png");
     expect(tabs()[1]!.title).toBe("Goo Gang");
@@ -116,7 +120,7 @@ describe("the Alliance tab", () => {
     mount();
     tabs()[1]!.click();
     socket.hear({ type: "left", channel: KEY });
-    expect(tabs().map((tab) => tab.textContent)).toEqual([GLOBAL_LABEL, "Philippines"]);
+    expect(tabs().map((tab) => tab.textContent)).toEqual([GLOBAL_TAB, "Philippines"]);
     expect(rule().hidden).toBe(false);
   });
 });

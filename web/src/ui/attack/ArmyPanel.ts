@@ -158,6 +158,10 @@ interface ChampionRow {
   readonly element: HTMLElement;
   readonly input: HTMLInputElement;
   readonly note: HTMLElement;
+  /** Its health: as it came to the attack, then as it fights (bug #110). */
+  readonly health: HTMLElement;
+  /** The health {@link health} shows, so a refresh that changes nothing writes nothing. */
+  shownHp: number;
   /** Shown only while this champion is on the field (issue #222). */
   readonly retreat: HTMLButtonElement | null;
   /**
@@ -198,7 +202,7 @@ export class ArmyPanel {
     panels.set(bucket, this);
     this.onRetreatChampion = options.onRetreatChampion ?? null;
     this.onStanceChange = options.onStanceChange ?? null;
-    this.panel = new Panel({ title: options.title ?? "Army", closable: false, className: "map-panel attack-army" });
+    this.panel = new Panel({ title: options.title ?? "Army", closable: false, className: "map-panel attack-army kit" });
     this.element = this.panel.element;
 
     // The capacity bar: bucket cost against the flinger's payload.
@@ -321,6 +325,26 @@ export class ArmyPanel {
     if (same) return;
     this.onField = [...types];
     this.refresh();
+  }
+
+  /**
+   * Each flung champion's health now, by type (bug #110): its row shows it as
+   * it fights, 0 once it died, rather than the health it came with. The
+   * session's `championsHp`, heard four times a battle-second; a champion not
+   * flung keeps the health it came with.
+   */
+  setChampionsHealth(hp: Readonly<Record<number, number>>): void {
+    for (const row of this.champions) {
+      const now = hp[row.t];
+      if (now === undefined || now === row.shownHp) continue;
+      row.shownHp = now;
+      row.health.textContent = `${formatAmount(Math.ceil(now))} hp`;
+    }
+  }
+
+  /** A champion's health as its row shows it, for the tests. */
+  healthTextFor(t: number): string | null {
+    return this.champions.find((row) => row.t === t)?.health.textContent ?? null;
   }
 
   /** The Mode picker of a champion's row, for the tests. */
@@ -465,7 +489,7 @@ export class ArmyPanel {
       });
       item.append(retreat);
     }
-    return { t, element: item, input, note, retreat, stance };
+    return { t, element: item, input, note, health, shownHp: hp, retreat, stance };
   }
 
   /** A champion's Mode picker, on its row's third line. */

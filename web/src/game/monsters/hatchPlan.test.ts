@@ -106,6 +106,23 @@ describe("readHatchYard", () => {
     expect(yard.capacity).toBe(1_080);
   });
 
+  it("calls an upgrading hatchery holding a finished monster upgrading, not stalled for housing", () => {
+    // The owner's '1 waiting' with housing at 640 of 2,160 (16 Dec 2026): the
+    // monster waits for the upgrade (Flash houses it only after, BUILDING13.as:313),
+    // not for room.
+    const save = saveOf(
+      {
+        monsters: monsters({ hid: [10, 11], h: [["C1", 0, []], ["C1", 0, []]], hstage: [2, 2] }),
+      },
+      [building(10, 13, 3), building(11, 13, 3, { cU: 3_600 })],
+    );
+    const [full, upgrading] = readHatchYard(save, T0).hatcheries;
+    expect(full!.state).toBe("stalled");
+    expect(upgrading!.state).toBe("upgrading");
+    expect(upgrading!.stage).toBe(2);
+    expect(upgrading!.endsAt).toBeNull();
+  });
+
   it("runs an Overdrive into the countdown and freezes one that cannot work", () => {
     const save = saveOf(
       {
@@ -405,9 +422,8 @@ describe("Fill", () => {
       saveOf({ monsters: monsters({ housed: { C1: 108 } }) }, [building(10, 13, 3)]),
       T0,
     );
-    expect(housingWarning(full, "C1", 1)).toBe(
-      "Housing full: they wait for room",
-    );
+    // Full: the housing bar says "Housing full"; no second line under Add.
+    expect(housingWarning(full, "C1", 1)).toBeNull();
     // patch 7.6.1 (astra): both amounts use commas, including the waiting remainder.
     expect(housingWarning({ ...yard, capacity: 30_000 }, "C1", 5_000)).toBe(
       "2,900 fit in housing; 2,100 wait for room",

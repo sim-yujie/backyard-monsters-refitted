@@ -66,6 +66,8 @@ export const runRaidAftermath = async (options: RaidAftermathOptions, result: Ra
     if (showsReveal(result)) await view.reveal?.(result);
     await view.result(result);
     if (result.tribe === TROJAN_TRIBE) return;
+    // Moloch's pit raid (beta 12) is no recurring raid to tune: its result alone.
+    if (result.pit) return;
     const taunt = frost ? raidTaunt(result.chainStep) : null;
     preference = await (taunt === null
       ? view.frequency(result.tribe, result.defended, hidesFrostmaw(result))

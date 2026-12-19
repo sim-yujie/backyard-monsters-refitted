@@ -136,10 +136,6 @@
   --events-hot-text: #ffb347;
 }
 
-:root[data-skin="flash"] .events-panel {
-  --events-hot-text: #9a3f00;
-}
-
 /* In the middle on a computer, like every window (ui.css `.panel--centre`,
    owner 9 Nov), clear of the Events button at the top right; this places it
    on a phone on its side. */
@@ -266,11 +262,6 @@
   max-width: 6.5em;
 }
 
-:root[data-skin="flash"] .events-card--christmas .events-day[data-day="7"],
-:root[data-skin="flash"] .events-card--christmas .events-day[data-day="14"] {
-  background-image: linear-gradient(180deg, #d99a1e 0 5px, #8a5a10 5px 6px, transparent 6px);
-}
-
 /* Christmas: the hint (where presents come from) just above the ladder it fills, not under it (neon, round 1). */
 .events-card--christmas > .events-card__extra {
   order: 1;
@@ -334,6 +325,42 @@
   font-size: var(--text-sm);
   line-height: var(--leading-normal);
   color: var(--colour-text-secondary);
+}
+
+/* Brukkarg War: the boss's portrait left of the title and words (beta 12, astra r0). */
+.events-card__boss-row {
+  display: grid;
+  grid-template-columns: 85px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.events-card__boss {
+  display: block;
+  width: 85px;
+  height: 100px;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 45%));
+}
+
+.events-card__boss-words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+@media (max-width: 620px), (max-height: 500px) {
+  .events-card__boss-row {
+    grid-template-columns: 61px minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .events-card__boss {
+    width: 61px;
+    height: 72px;
+  }
 }
 
 .events-card__extra:empty {
@@ -1169,87 +1196,14 @@
   white-space: nowrap;
 }
 
-/* Modern: a light glow behind a dark decoration (the lamp post), so it parts from the dark tile (neon round 3). */
-:root:not([data-skin="flash"]) .events-track__prize .events-reward--decoration .events-reward__image,
-:root:not([data-skin="flash"]) .events-track__chips .events-reward--decoration .events-reward__image {
+/* A light glow behind a dark decoration (the lamp post), so it parts from the dark tile (neon round 3). */
+:root:root .events-track__prize .events-reward--decoration .events-reward__image,
+:root:root .events-track__chips .events-reward--decoration .events-reward__image {
   filter: drop-shadow(0 0 2px rgb(255 255 255 / 60%)) drop-shadow(0 0 1px rgb(255 255 255 / 50%));
 }
 
 .events-track__refusal:empty {
   display: none;
-}
-
-/* Classic: the bar sunk into the parchment, the numbers in the window's brown. */
-:root[data-skin="flash"] .events-track__bar {
-  background: rgb(74 45 20 / 25%);
-  box-shadow: inset 0 1px 2px rgb(60 30 5 / 45%);
-}
-
-:root[data-skin="flash"] .events-track__pip {
-  border-color: #fff3d6;
-  background: #8b6a45;
-}
-
-:root[data-skin="flash"] .events-track__node--ready .events-track__pip {
-  background: #ff9f1c;
-}
-
-:root[data-skin="flash"] .events-track__node--claimed .events-track__pip {
-  background: var(--colour-success, #3c9a2a);
-}
-
-:root[data-skin="flash"] .events-track__more {
-  background: rgb(120 60 10 / 14%);
-  color: #5a2e06;
-}
-
-:root[data-skin="flash"] .events-track__prize {
-  border-color: rgb(110 70 30 / 35%);
-  background: linear-gradient(180deg, rgb(255 248 230 / 85%), rgb(232 210 170 / 85%));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 60%), 0 1px 2px rgb(60 30 5 / 30%);
-}
-
-:root[data-skin="flash"] .events-track__node--ready .events-track__prize {
-  border-color: #e0a020;
-  background: linear-gradient(180deg, #fff2bf, #f5cf6a);
-}
-
-:root[data-skin="flash"] .events-track__node--claimed .events-track__prize {
-  border: 2px solid #2f7a1f;
-  /* Claimed recedes: a soft sage fill and a dimmer prize, under the ready ones (neon round 3). */
-  background: linear-gradient(180deg, rgb(226 232 205 / 85%), rgb(200 208 172 / 85%));
-}
-
-:root[data-skin="flash"] .events-track__node--claimed .events-track__prize .events-reward {
-  opacity: 0.75;
-}
-
-/* Classic: the dock's edge and its pointer a shade darker, so the pointer shows on parchment. */
-:root[data-skin="flash"] .events-track__dock {
-  border-color: #b48c5a;
-}
-
-:root[data-skin="flash"] .events-track__dock::before {
-  border-bottom-color: #b48c5a;
-}
-
-:root[data-skin="flash"] .events-track__dock--ready {
-  border-color: #e0a020;
-}
-
-:root[data-skin="flash"] .events-track__dock--ready::before {
-  border-bottom-color: #e0a020;
-}
-
-:root[data-skin="flash"] .events-track__badge--locked {
-  border-color: #fff3d6;
-  background: #8b6a45;
-  color: #fff3d6;
-}
-
-/* A dark rim, so the dots part from the gold bar and the parchment (neon round 1). */
-:root[data-skin="flash"] .events-track__pip {
-  box-shadow: 0 0 0 1.5px #3b220d;
 }
 
 @media (max-width: 620px) {
@@ -1775,9 +1729,10 @@
   --events-welcome-open-ink: #2b1700;
 }
 
-:root[data-skin="flash"] .events-card--mr2-welcome {
-  --events-welcome-ready: #c86a00;
-  --events-welcome-open-ink: #fff;
+/* The Rookie Pass (rookiePassCard.ts) is drawn as the Frontier Pass is. */
+.events-card--rookie {
+  --events-welcome-ready: #ffb347;
+  --events-welcome-open-ink: #2b1700;
 }
 
 .events-welcome__head {
@@ -2116,11 +2071,6 @@
   display: none;
 }
 
-:root[data-skin="flash"] .events-welcome__timeline {
-  --stamp-kit-edge: rgb(90 58 22 / 35%);
-  --stamp-shadow: rgb(60 35 10 / 25%);
-}
-
 .events-welcome__mark-dot {
   position: relative;
   z-index: 1;
@@ -2234,6 +2184,14 @@
     border-bottom: 1px solid var(--colour-border-subtle);
   }
 
+  /* The Rookie Pass and the starter checklist (inline) across the top too. */
+  .events-page > .events-card--rookie,
+  .events-page > .events-card--checklist {
+    grid-column: 1 / -1;
+    padding-bottom: var(--space-5);
+    border-bottom: 1px solid var(--colour-border-subtle);
+  }
+
   /* Coming up at the side: a line between it and the main column. */
   .events-page--side > .events-upcoming {
     padding-left: var(--space-5);
@@ -2323,4 +2281,34 @@
 .events-krallen__aura-note--first {
   color: var(--colour-warning);
   font-weight: 700;
+}
+
+/* ── The Rookie Pass (rookiePassCard.ts) ── */
+
+/* An upright phone: the Rookie Pass's coupon row is narrow, so today's state
+   goes on its own line under the name and figures, not squeezed beside them. */
+@media screen and (max-width: 620px) {
+  .events-rookie__coupon {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+
+  .events-rookie__coupon > .events-welcome__state {
+    flex-basis: 100%;
+    max-width: none;
+    justify-content: flex-start;
+    padding-left: calc(36px + var(--space-2));
+    text-align: start;
+  }
+}
+
+/* The Rookie Pass's Claim: the stopwatch beside the words, one line. */
+.events-claim.events-rookie__claim {
+  flex-direction: row;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.events-rookie__claim > .game-icon {
+  flex: none;
 }

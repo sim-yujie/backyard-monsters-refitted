@@ -6,8 +6,14 @@ import type { AvatarPicker } from "@/ui/AvatarPicker";
 import { gameIcon } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
 import { btn, el, messageOf, NEW_PHOTO, OwnProfileControls, type ProfileApi } from "./OwnProfileControls";
-import { LOAD_FAILED, openProfile, pictureFrame } from "./ProfileDialog";
+import { LOAD_FAILED, openProfile } from "./ProfileDialog";
+import { pictureFrame } from "./pictureFrame";
+import type { ShownTitle } from "@/api/titles";
+import type { TitlesApi } from "./titles";
+import { cardPlayerOf, playerCard } from "@/ui/card/playerCard";
+import { openYourCard, type BannersApi } from "@/ui/card/YourCardWindow";
 import "./profile.css";
+import "./profile-kit.css";
 
 /**
  * The player's own profile in Settings > Account (owner, 13 Nov 2026: "Can
@@ -17,6 +23,8 @@ import "./profile.css";
  *   profile window as other players see it, stats and all;
  * - the photo (or the critter) beside "New photo" and "Remove", and the note
  *   on when the next photo may go up;
+ * - "Your card" (beta 12): the player's card as one thin strip; a tap opens
+ *   "Your card" to change the title and banner (`ui/card/YourCardWindow.ts`);
  * - the critter picker, headed "No-photo icon": the critter is only the
  *   picture of a player with no photo now;
  * - "Bio", the text box and its Save.
@@ -27,6 +35,7 @@ import "./profile.css";
 
 export const OWN_PROFILE_TEXT = {
   photo: "Photo",
+  title: "Your card",
   bio: "Bio",
   preview: "Preview",
   previewTitle: "See your profile as other players see it",
@@ -42,6 +51,9 @@ export interface OwnProfileSectionOptions {
   readonly api?: ProfileApi;
   /** Opens the preview; by default the profile window, `asOthers`. */
   readonly onPreview?: () => void;
+  /** "Your card"'s server calls; the real ones by default. */
+  readonly titlesApi?: TitlesApi;
+  readonly bannersApi?: BannersApi;
 }
 
 export class OwnProfileSection {
@@ -53,6 +65,10 @@ export class OwnProfileSection {
   /** Where the photo and its buttons go, and the bio box. */
   private readonly photo: HTMLElement;
   private readonly bio: HTMLElement;
+  /** "Your card" and the card's strip (beta 12). */
+  private readonly title: HTMLElement;
+  /** The title and banner picked from here, over the profile's (a photo change redraws). */
+  private picked: { title: ShownTitle | null; banner: string } | null = null;
   private profile: Profile | null = null;
   /** The crop step's window while it is open. */
   private crop: Popup | null = null;
@@ -80,7 +96,9 @@ export class OwnProfileSection {
     this.photo.append(el("p", "profile__status", "Loading…"));
     this.bio = el("div", "own-profile__bio");
     this.bio.hidden = true;
-    this.element.append(head, this.photo);
+    this.title = el("div", "own-profile__title");
+    this.title.hidden = true;
+    this.element.append(head, this.photo, this.title);
     const picker = options.avatarPicker;
     if (picker) this.element.append(picker.element);
     this.element.append(this.bio);
@@ -115,6 +133,27 @@ export class OwnProfileSection {
     }
     this.bio.replaceChildren(label, bio);
     this.bio.hidden = false;
+    const shown = this.picked ? { ...profile, title: this.picked.title, banner: this.picked.banner } : profile;
+    this.title.replaceChildren(
+      el("h3", "account-settings__heading", OWN_PROFILE_TEXT.title),
+      playerCard(cardPlayerOf(shown), { size: "strip", own: true, onOpen: () => this.openCard(shown) }),
+    );
+    this.title.hidden = false;
+  }
+
+  /** "Your card"; a change redraws the strip. */
+  private openCard(profile: Profile): void {
+    openYourCard({
+      container: this.options.container,
+      userid: this.options.userid,
+      profile,
+      ...(this.options.titlesApi && { titlesApi: this.options.titlesApi }),
+      ...(this.options.bannersApi && { bannersApi: this.options.bannersApi }),
+      onChanged: (change) => {
+        this.picked = change;
+        if (this.profile) this.show(this.profile);
+      },
+    });
   }
 
   /** Lets go of the picker, for a Settings window closing. */
@@ -127,7 +166,7 @@ export class OwnProfileSection {
     if (!this.crop) {
       const popup = new Popup({
         title: NEW_PHOTO,
-        className: "profile-popup own-profile-crop",
+        className: "profile-popup kit win-profile own-profile-crop",
         onClose: () => {
           if (this.crop === popup) this.crop = null;
         },

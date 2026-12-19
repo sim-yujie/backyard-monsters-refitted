@@ -80,5 +80,9 @@ describe("lazyScene", () => {
     const { overlay, context } = contextOn();
     await scene.enter?.(context);
     expect(overlay.content.textContent).toContain(GAME_LOAD_FAILED_TEXT);
+    // Its one way on, as the window's main button (batch 9); the running bar stops.
+    const reload = overlay.content.querySelector<HTMLButtonElement>(".boot-window__actions .btn--primary");
+    expect(reload?.textContent).toBe("Reload");
+    expect(overlay.content.querySelector(".boot-window--failed")).not.toBeNull();
   });
 });

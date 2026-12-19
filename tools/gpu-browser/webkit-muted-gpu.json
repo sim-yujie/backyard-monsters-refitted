@@ -1,0 +1,24 @@
+{
+  "browser": {
+    "browserName": "webkit",
+    "launchOptions": {
+      "env": {
+        "HOME": "/home/yujiesim",
+        "PATH": "/mnt/c/Users/Admin/AppData/Roaming/orca/wsl-managed-cli/03ad40b230ff29c29f3e:/home/yujiesim/.local/bin:/home/yujiesim/.bun/bin:/home/yujiesim/.nvm/versions/node/v26.13.1/bin:/home/yujiesim/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/usr/lib/wsl/lib:/mnt/c/Users/Admin/AppData/Local/Programs/orca/resources/bin:/mnt/c/Users/Admin/.volta/bin:/mnt/c/Users/Admin/.asdf/shims:/mnt/c/Users/Admin/.local/share/mise/shims:/mnt/c/Users/Admin/.local/bin:/mnt/c/Users/Admin/AppData/Roaming/npm:/mnt/c/Users/Admin/AppData/Local/pnpm:/mnt/c/Users/Admin/AppData/Local/Yarn/bin:/mnt/c/Users/Admin/.bun/bin:/mnt/c/Users/Admin/AppData/Roaming/fnm/aliases/default:/mnt/c/Users/Admin/.fnm/aliases/default:/mnt/c/WINDOWS/system32:/mnt/c/WINDOWS:/mnt/c/WINDOWS/System32/Wbem:/mnt/c/WINDOWS/System32/WindowsPowerShell/v1.0/:/mnt/c/WINDOWS/System32/OpenSSH/:/mnt/c/Program Files/NVIDIA Corporation/NVIDIA App/NvDLISR:/mnt/c/Program Files (x86)/NVIDIA Corporation/PhysX/Common:/mnt/c/Program Files/WSL/:/mnt/c/Users/Admin/AppData/Local/Microsoft/WindowsApps:/Docker/host/bin:/snap/bin",
+        "LANG": "C.UTF-8",
+        "USER": "yujiesim",
+        "LOGNAME": "yujiesim",
+        "SHELL": "/bin/bash",
+        "DISPLAY": ":0",
+        "WAYLAND_DISPLAY": "wayland-0",
+        "XDG_RUNTIME_DIR": "/run/user/1000",
+        "XDG_DATA_DIRS": "/usr/local/share:/usr/share:/var/lib/snapd/desktop",
+        "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus",
+        "PULSE_SERVER": "unix:/nonexistent/no-sound",
+        "GALLIUM_DRIVER": "d3d12",
+        "MESA_D3D12_DEFAULT_ADAPTER_NAME": "3070"
+      },
+      "args": []
+    }
+  }
+}

@@ -578,6 +578,33 @@ button.hatch-now:disabled {
   line-height: var(--leading-tight);
 }
 
+/* A rack slot's state as a small painted icon in its corner, no words
+   (owner, desk win-layout1: "never repeat a fact"; `stateMark`). A damaged
+   hatchery's slot is tinted red as well. */
+.hatch-now--compact {
+  position: relative;
+}
+
+.hatch-now__state--mark {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  z-index: 1;
+  display: flex;
+  line-height: 0;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 80%));
+}
+
+.hatch-now__mark {
+  width: 22px;
+  height: 22px;
+}
+
+/* Its picture, not the slot (the kit's painted slot covers a shadow). */
+.hatch-now--compact.hatch-now--damaged .hatch-now__picture {
+  filter: sepia(0.7) saturate(3.2) hue-rotate(-28deg) brightness(0.85);
+}
+
 /* A phone's card has room for the short words only (`stateWords`). */
 .hatch-now__words-short {
   display: none;
@@ -2118,40 +2145,14 @@ button.hatch-slot:disabled {
     }
   }
 
-  /* Upright, four cards and a part of the fifth: the row is the tab's width
-     (100cqi) and both edges' padding, the first card starts one padding in.
-     Never under 76 px, the width "Octo-ooze" and "Slimeattikus" need. */
+  /* The monsters in rows that the tab scrolls up and down (owner, desk
+     win-layout1: phone=scroll), not a strip swiped sideways: as many 76 px
+     cards across as fit (four upright on a 390 px phone), never under the
+     width "Octo-ooze" and "Slimeattikus" need. The Inferno heading is a row
+     across, as on a PC. */
   .hatch__grid {
-    --hatch-card-width: clamp(76px, calc((100cqi + var(--hatch-pad) - 4 * 6px) / 4.35), 88px);
-
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: var(--hatch-card-width);
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
     gap: 6px;
-    margin-inline: calc(-1 * var(--hatch-pad));
-    padding: 3px var(--hatch-pad);
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-    scroll-padding-inline: var(--hatch-pad);
-    scroll-snap-type: x proximity;
-    scrollbar-width: none;
-  }
-
-  /* Narrower (a 375 px phone), four would leave no part of a fifth to see:
-     three cards and half the fourth. */
-  @container hatch (width < 336px) {
-    .hatch__grid {
-      --hatch-card-width: calc((100cqi + var(--hatch-pad) - 3 * 6px) / 3.5);
-    }
-  }
-
-  .hatch__grid::-webkit-scrollbar {
-    display: none;
-  }
-
-  .hatch__grid > li {
-    scroll-snap-align: start;
   }
 
   /* A name stays whole: the card gives it its full width, the letters sit a
@@ -2188,6 +2189,18 @@ button.hatch-slot:disabled {
   }
 }
 
+/* An upright phone: the chosen monster is a bar stuck to the sheet's bottom
+   whatever its height (owner, desk win-layout1: "Chosen-monster plate is a
+   bar at the bottom"), the monster rows scrolling up and down above it. The
+   bar is the short phone one (the monster, the steps, Add), so a 664 px
+   screen keeps the queue or two rows of monsters over it. */
+@media (max-width: 620px) {
+  .hatch-info {
+    position: sticky;
+    box-shadow: var(--shadow-float);
+  }
+}
+
 /* A phone on its side (812x375): smaller hatchery tabs, so the box under
    them shows three rows or more. */
 @media (max-height: 500px) {
@@ -2208,10 +2221,220 @@ button.hatch-slot:disabled {
     height: 32px;
   }
 
-  /* The monsters' row (above) has the width for more: eight cards and half
-     the ninth. */
-  .hatch__grid {
-    --hatch-card-width: clamp(76px, calc((100cqi + var(--hatch-pad) - 8 * 6px) / 8.5), 100px);
+}
+
+/* ── Inferno monsters in the main yard's HCC (13 Dec 2026, astra) ────────
+   After the 18 surface monsters, under an "Inferno" heading; each wears an
+   ember edge and prices in Magma. Over Add, the Inferno storage's Magma:
+   held / cap, a meter with this add's spend marked inside the fill. */
+.hatch {
+  --hatch-inferno: #e0683c;
+}
+
+/* A heading row across the grid, the Inferno monsters under it (owner, desk
+   win-layout1: a heading inside the list, never a button that looks like a
+   tab): the magma icon, the word and a thin ember rule to the row's end,
+   with no plate around it (astra, layout pilot: a plate read as a button). */
+.hatch__divider {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 6px 2px 0;
+  color: var(--colour-text-strong);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+}
+
+.hatch__divider::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 2px;
+  margin-left: 4px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--hatch-inferno) 85%, transparent), transparent);
+}
+
+.hatch-monster--inferno {
+  box-shadow: inset 0 -3px 0 var(--hatch-inferno);
+}
+
+.hatch-monster--inferno[aria-pressed="true"] {
+  box-shadow: inset 0 -3px 0 var(--hatch-inferno);
+}
+
+.hatch-info__academy {
+  color: var(--hatch-inferno);
+  font-weight: 700;
+}
+
+/* The Magma line, only while an Inferno monster is chosen (window layout,
+   batch 1): the magma pile, the purse's meter with its numbers on it as the
+   health bar has them, this add's spend striped inside the fill and said at
+   the end. No box, no "Magma" word: the plate is the box, the pile the word. */
+.hatch-magma {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.hatch-magma[hidden] {
+  display: none;
+}
+
+.hatch-magma > .res-icon {
+  flex: none;
+  height: 22px;
+}
+
+.hatch-magma__bar {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  min-width: 60px;
+  height: 20px;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 6px;
+  background: rgb(0 0 0 / 50%);
+}
+
+.hatch-magma__fill {
+  background: linear-gradient(#ff9a52, var(--hatch-inferno));
+}
+
+/* What this add spends, marked inside what the storage holds. */
+.hatch-magma__spend {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--hatch-inferno) 0 3px,
+    color-mix(in srgb, var(--hatch-inferno) 35%, #fff) 3px 6px
+  );
+}
+
+.hatch-magma__purse {
+  position: absolute;
+  inset: 0;
+  font-family: var(--font-display);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  color: #fff8ec;
+  text-shadow: 0 1px 0 #1a1008, 1px 0 0 #1a1008, -1px 0 0 #1a1008, 0 -1px 0 #1a1008;
+  white-space: nowrap;
+}
+
+.hatch-magma__add {
+  flex: none;
+  color: var(--colour-text-strong);
+  font-family: var(--font-display);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* An Inferno stack in the queue: its Magma at the top left, the count stays bottom right. */
+.hatch-slot--inferno {
+  border-color: color-mix(in srgb, var(--hatch-inferno) 60%, var(--colour-border));
+}
+
+.hatch-slot__magma {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 17px;
+  height: 17px;
+}
+
+/* An upright iPad (768 x 1024, 820 x 1180): the grid stands over the chosen
+   monster, which put the picked card, the count and Add under the fold
+   (owner, 16 Dec 2026). The panel is a bar stuck to the bottom of the
+   scrolling tab, as on a tall phone, in two short rows: the monster and its
+   price, then the steps beside Add. Only on a tall screen: on a short one
+   (iPad Split View 694 x 768, 980 x 551) the bar would cover the monsters,
+   so it scrolls under them as before. The split steps aside so the bar's
+   containing block is the whole scrolling tab. Placed after the
+   `max-height: 960px` rule above and written a step more particular than
+   hcc-levels.css's "stays beside the grid" rule, which would unstick it. The
+   bar reaches down over the box's bottom padding, so no monster shows under it. */
+@media (min-width: 620.02px) and (min-height: 900px) {
+  @container hatch (width < 880px) {
+    .hatch .hatch__split {
+      display: contents;
+    }
+
+    .hatch .hatch__split > .hatch-info {
+      position: sticky;
+      top: auto;
+      bottom: calc(-1 * var(--space-3));
+      z-index: 3;
+      align-self: stretch;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 6px var(--space-4);
+      margin: 0 calc(-1 * var(--hatch-pad)) calc(-1 * var(--space-3));
+      padding: var(--space-2) var(--hatch-pad) var(--space-3);
+      border-width: 1px 0 0;
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      background: var(--colour-surface-base);
+      box-shadow: var(--shadow-float);
+    }
+
+    .hatch .hatch-info .hatch-info__head {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .hatch .hatch-info .hatch-info__blurb,
+    .hatch .hatch-info .hatch-info__stats,
+    .hatch .hatch-info .hatch-add {
+      grid-column: 1 / -1;
+    }
+
+    .hatch .hatch-info .hatch-info__portrait {
+      width: 48px;
+      height: 48px;
+    }
+
+    .hatch .hatch-info .hatch-info__picture {
+      width: 44px;
+      height: 44px;
+    }
+
+    .hatch .hatch-info .hatch-info__name {
+      font-size: var(--text-lg);
+    }
+
+    .hatch .hatch-info .hatch-info__each {
+      grid-column: 2;
+      grid-row: 1;
+      justify-self: end;
+      white-space: nowrap;
+    }
+
+    .hatch .hatch-info .hatch-add {
+      display: grid;
+      grid-template-columns: auto minmax(140px, 1fr);
+      align-items: center;
+      gap: 6px var(--space-3);
+      margin-top: 0;
+    }
+
+    .hatch .hatch-add > * {
+      grid-column: 1 / -1;
+    }
+
+    .hatch .hatch-add > .hatch-add__controls {
+      grid-column: 1;
+    }
+
+    .hatch .hatch-add > .hatch-add__add {
+      grid-column: 2;
+    }
   }
 }
 

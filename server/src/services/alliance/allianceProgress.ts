@@ -396,9 +396,14 @@ export const flushAllianceEvents = async (em: EntityManager, now: number): Promi
 // Weekly goals
 // ---------------------------------------------------------------------------
 
+/**
+ * Locks the player's row (FOR NO KEY UPDATE: a feed line written meanwhile, whose foreign key names
+ * them, goes through instead of waiting, which deadlocked against a goal or star of theirs waiting
+ * for the alliance row, live 30 Nov and 7 Dec 2026), then the alliance's.
+ */
 const lockLeadOrOfficer = async (em: EntityManager, userid: number) => {
   const [row] = await sql(em).execute<{ alliance_id: number | null; alliance_role: AllianceRole | null }[]>(
-    `SELECT alliance_id, alliance_role FROM bym."user" WHERE userid = ? FOR UPDATE`,
+    `SELECT alliance_id, alliance_role FROM bym."user" WHERE userid = ? FOR NO KEY UPDATE`,
     [userid]
   );
   if (!row?.alliance_id) throw progressRefusedErr("notMember", "You are not in an alliance.", Status.FORBIDDEN);

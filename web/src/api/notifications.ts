@@ -31,8 +31,10 @@ const READ_ALL_PATH = "/api/:apiVersion/bm/notifications/readall";
 export interface GameNotification {
   readonly id: number;
   readonly kind: "jobs" | "away" | "achievement" | "friend";
-  /** The outpost it is about; null for the main yard. */
+  /** The outpost or the Inferno yard it is about; null for the main yard. */
   readonly baseid: string | null;
+  /** True when `baseid` is the player's Inferno yard. */
+  readonly inferno?: boolean;
   /** Unix seconds it was written. */
   readonly at: number;
   readonly read: boolean;

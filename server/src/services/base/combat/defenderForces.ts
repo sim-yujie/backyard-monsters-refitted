@@ -4,6 +4,7 @@ import { defenderForcesOf, withAttackerBuffs, type DefenderForces } from "../../
 import { postgres } from "../../../server.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { championsHealedTo } from "../../yard/catchUpChampions.js";
+import { infernoAcademyOf, withInfernoDefence } from "../../inferno/surfaceLevels.js";
 
 /**
  * The defence an attack load serves (issue #195): the target row's bunker
@@ -21,6 +22,10 @@ import { championsHealedTo } from "../../yard/catchUpChampions.js";
  * the health stored at the owner's last visit: it heals in its cage while
  * the owner is away (`championsHealedTo`).
  *
+ * On a main yard or an outpost an Inferno monster defends at its owner's
+ * Inferno Academy level (beta 12) and Infernal Lab rank (desk inferno-ranks1,
+ * `withInfernoDefence`).
+ *
  * @param save - The row being attacked.
  * @param attacker - The attacker's main yard, whose monster boosts they bring.
  * @param now - The attack's start, unix seconds.
@@ -30,9 +35,10 @@ export const servedDefenderForces = async (
   attacker?: Pick<Save, "storedata"> | null,
   now: number = getCurrentDateTime()
 ): Promise<DefenderForces> => {
-  const forces = defenderForcesOf({
+  const owner = await defendingOwner(save);
+  const read = defenderForcesOf({
     buildingdata: save.buildingdata,
-    academy: await defendingAcademy(save),
+    academy: owner?.academy ?? null,
     champion: championsHealedTo(save.champion, Number(save.savetime), now),
     storedata: save.storedata,
     now,
@@ -40,6 +46,7 @@ export const servedDefenderForces = async (
     monsters: housedDefenders(save.monsters),
     buildinghealthdata: save.buildinghealthdata,
   });
+  const forces = owner && surfaceYard(save) ? withInfernoDefence(read, await infernoAcademyOf(owner)) : read;
   return attacker ? withAttackerBuffs(forces, attacker.storedata, now) : forces;
 };
 
@@ -54,13 +61,19 @@ export const housedDefenders = (monsters: Save["monsters"] | undefined): unknown
   return housed && typeof housed === "object" && !Array.isArray(housed) ? housed : monsters;
 };
 
-/** The academy the row's monsters fight at: its own, or its owner's main yard's for an outpost. */
-const defendingAcademy = async (save: Save): Promise<Save["academy"]> => {
-  if (save.type !== BaseType.OUTPOST) return save.academy;
-  const owner = await postgres.em.findOne(
+/** A player's main yard or outpost: its Inferno monsters defend at their Inferno level. */
+const surfaceYard = (save: Save): boolean => save.type === BaseType.MAIN || save.type === BaseType.OUTPOST;
+
+/**
+ * Whose academy the row's monsters fight at: its own, or its owner's main
+ * yard's for an outpost; with the main yard's `baseid_inferno`, where its
+ * Inferno monsters' levels are read.
+ */
+const defendingOwner = async (save: Save): Promise<Pick<Save, "academy" | "baseid_inferno"> | null> => {
+  if (save.type !== BaseType.OUTPOST) return save;
+  return postgres.em.findOne(
     Save,
     { saveuserid: save.saveuserid, type: BaseType.MAIN },
-    { fields: ["academy"] }
+    { fields: ["academy", "baseid_inferno"] }
   );
-  return owner?.academy ?? null;
 };

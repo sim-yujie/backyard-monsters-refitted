@@ -2,12 +2,16 @@ import { randomBytes, randomInt } from "node:crypto";
 import alea from "alea";
 
 import { redis } from "../../server.js";
+import { logger } from "../../utils/logger.js";
 import { monsterEntry } from "../../game-data/monsterCatalogue.js";
 import { logBotCheck } from "./botCheckLog.js";
 import { type BotTrigger, observeRealAction, resetPatterns } from "./botPatterns.js";
 import { PICTURE_HEIGHT, PICTURE_WIDTH, renderPicture, renderPortrait, type Spot } from "./botPicture.js";
 import { challengeKey, setChallengePending } from "./online.js";
 import { noteLongDay } from "./longDay.js";
+import { type CheckReplay, doneAtOf, readReplay } from "./checkReplay.js";
+import { storeCheckReplay, type ReplayRowIn } from "./checkReplayStore.js";
+import { scoreCursor } from "./cursorScore.js";
 
 /**
  * The in-game check (#273): "Tap every one of these", asked when
@@ -92,6 +96,8 @@ interface StoredChallenge {
   readonly seed: string;
   /** Where the targets are; never sent. */
   readonly spots: readonly Spot[];
+  /** When it was made, unix ms (beta 12; absent on a check made before). */
+  readonly madeAtMs?: number;
 }
 
 /** Where the player's check stands. */
@@ -133,7 +139,7 @@ export const makeChallenge = (): { stored: StoredChallenge; drawn: Drawn } => {
   const seed = token(16);
   const { png, spots } = renderPicture(target, count, alea(seed));
   return {
-    stored: { id, target, count, seed, spots },
+    stored: { id, target, count, seed, spots, madeAtMs: Date.now() },
     drawn: { picture: pngUrl(png), reference: pngUrl(renderPortrait(target, alea(token(16)))) },
   };
 };
@@ -281,6 +287,70 @@ export const readTaps = (sent: unknown): Tap[] | null => {
   return taps;
 };
 
+/** What came with an answer besides the taps (beta 12, `checkReplay.ts`). */
+export interface AnswerRecording {
+  /** The replay as sent (JSON text or object); undefined when none came. */
+  readonly replay: unknown;
+  /** phone, tablet, pc, script, other (`detectors.ts` `deviceKind`). */
+  readonly device: string;
+}
+
+/** The row kept for one answer: the check, the taps, the result, the replay made safe and its score. */
+export const answerRow = (
+  userid: number,
+  stored: StoredChallenge,
+  taps: readonly Tap[],
+  passed: boolean,
+  nowMs: number,
+  recording: AnswerRecording
+): { row: ReplayRowIn; refused: string | null } => {
+  const { replay, refused } = readReplay(recording.replay);
+  const scored = replay === null ? null : scoreCursor(replay, stored.spots ?? [], taps);
+  const doneAt = replay === null ? null : doneAtOf(replay);
+  return {
+    refused,
+    row: {
+      userid,
+      challengeId: stored.id,
+      answeredAtMs: nowMs,
+      madeAtMs: stored.madeAtMs ?? null,
+      solveMs: doneAt,
+      passed,
+      target: stored.target,
+      count: stored.count,
+      seed: stored.seed,
+      spots: stored.spots ?? [],
+      taps,
+      input: replay === null ? "none" : replay.in,
+      device: recording.device,
+      replay: replay as CheckReplay | null,
+      score: scored?.score ?? null,
+      reasons: scored?.reasons ?? [],
+    },
+  };
+};
+
+/** Keeps the answer's row; never waited on, never throws: a lost row only thins the evidence. */
+const keepAnswer = (
+  userid: number,
+  stored: StoredChallenge,
+  taps: readonly Tap[],
+  passed: boolean,
+  nowMs: number,
+  recording: AnswerRecording
+): void => {
+  try {
+    const { row, refused } = answerRow(userid, stored, taps, passed, nowMs, recording);
+    if (refused !== null && refused !== "missing") logger.warn(`Bot check replay from userid ${userid} not kept: ${refused}`);
+    // Loaded when used: a test of the check itself never reaches the server's database.
+    import("../../server.js")
+      .then(({ postgres }) => storeCheckReplay(postgres.em.fork(), row))
+      .catch((err) => logger.warn(`Bot check replay not stored for userid ${userid}: ${err}`));
+  } catch (err) {
+    logger.warn(`Bot check replay not kept for userid ${userid}: ${err}`);
+  }
+};
+
 /**
  * One answer: the player's taps. A check is used once: it is taken from the
  * store before it is marked, so two answers sent together cannot both try it.
@@ -296,7 +366,9 @@ export const answerCheck = async (
   /** The taps, in picture pixels; null when what was sent was no taps (a wrong answer). */
   taps: readonly Tap[] | null,
   now: number,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  /** What the game recorded while the player solved it, as sent, and the device kind; kept with the result. */
+  recording: AnswerRecording | null = null
 ): Promise<{ readonly solved: boolean; readonly state: CheckState }> => {
   if (!(await isPending(userid))) return { solved: false, state: { pending: false } };
   const until = await cooldownUntil(userid, now);
@@ -311,6 +383,7 @@ export const answerCheck = async (
 
   const score = taps === null ? null : scoreTaps(stored.spots ?? [], taps);
   const what = `${counted(stored.count, stored.target)}`;
+  if (recording !== null) keepAnswer(userid, stored, taps ?? [], score?.passed === true, nowMs, recording);
   if (score?.passed) {
     await Promise.all([
       setChallengePending(userid, false),

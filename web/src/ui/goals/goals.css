@@ -87,14 +87,6 @@
   margin-top: var(--space-1);
 }
 
-.goals-row__progress {
-  flex: none;
-  font-size: var(--text-sm);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--colour-text-muted);
-}
-
 .goals-row__note {
   margin: 0;
   font-size: var(--text-sm);
@@ -163,11 +155,6 @@
 .goals-claim__amount--capped .res-amount__value {
   text-decoration: underline dotted;
   text-underline-offset: 3px;
-}
-
-.goals-claim__full {
-  font-size: var(--text-sm);
-  font-weight: 400;
 }
 
 .goals-claim--busy {
@@ -303,4 +290,140 @@
   width: 24px;
   height: 24px;
   object-fit: contain;
+}
+
+/* ── The junkyard kit (window roll-out batch 3, owner 18 Dec 2026) ─────────
+   kit.css paints the window (patchwork, `kit-sign`, `kit-plate`); here the
+   Goals pieces wear it: each goal a riveted tin plate, a goal ready to claim
+   the orange-rimmed one, the section headings painted signs, progress a bar
+   with its numbers on it (kitMeter.ts), the reward beside it. A Claim with
+   no room is greyed and says why on a tap (whyBubble.ts). */
+
+.goals-panel.kit .panel__body {
+  gap: var(--space-3);
+}
+
+.kit .goals-section__title {
+  display: inline-block;
+  margin: 0 0 var(--space-2);
+  padding: 4px 14px 3px;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit .goals-row {
+  gap: 6px;
+  padding: 12px 14px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
+  background: none;
+}
+
+.kit .goals-row--ready {
+  border-image: var(--kit-slot-on) var(--kit-slot-slice) fill / 12px stretch;
+}
+
+.kit .goals-row__name {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit .goals-row__description {
+  color: #e9dcc6;
+}
+
+.kit .goals-row__foot {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 6px var(--space-3);
+}
+
+.kit .goals-row__progress {
+  flex: 1 1 120px;
+  max-width: 200px;
+}
+
+.kit .goals-row__foot .goals-reward {
+  flex: 0 1 auto;
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+.kit .goals-reward,
+.kit .goals-monsters__text {
+  color: var(--kit-ink);
+}
+
+.goals-claim__wrap {
+  margin-top: var(--space-1);
+}
+
+.kit .goals-claim {
+  margin-top: 0;
+}
+
+/* The one hint: plain words, never a plate (window-layout rule 9). */
+.goals-row__hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: #ffc861;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.goals-row__hint-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.kit .goals-row__note--refused {
+  color: #ff8a70;
+  font-weight: 700;
+}
+
+/* A capped amount: what fits, dimmed (its tooltip says the whole reward). */
+.kit .goals-claim__amount--capped {
+  opacity: 0.75;
+}
+
+.kit .goals-claimed {
+  padding: 10px 14px;
+}
+
+.kit .goals-claimed__summary {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit .goals-claimed__list {
+  color: #e9dcc6;
+}
+
+.kit .goals-status {
+  color: var(--kit-ink);
+}
+
+@media (max-width: 620px) {
+  .kit .goals-claimed__summary {
+    min-height: 44px;
+  }
+
+  .kit .goals-claimed__list {
+    columns: 1;
+  }
 }

@@ -1,5 +1,5 @@
 import type { Renderer } from "pixi.js";
-import { reportCaughtError, reportCaughtErrorWithDetail } from "@/game/bugReport/errorReporter";
+import { reportCaughtError, reportCaughtErrorWithDetail, reportCaughtInfo } from "@/game/bugReport/errorReporter";
 import { deviceMemoryGb, deviceTextureLimit, quality, qualityChoice, readRendererName, type Quality } from "@/game/quality";
 
 /**
@@ -210,9 +210,20 @@ export const ONE_ROW_KINDS: ReadonlySet<GraphicsProblem> = new Set<GraphicsProbl
 export const graphicsHead = (kind: GraphicsProblem, subject: string): string =>
   [`Graphics: ${PROBLEM_WORDS[kind]}`, subject ? clip(tidy(subject), SUBJECT_MAX) : ""].filter(Boolean).join(": ");
 
-/** How an entry is sent: a message alone, or with a {@link ONE_ROW_KINDS detail}. */
-const sendGraphicsLine = (message: string, detail?: string): void =>
-  detail === undefined ? reportCaughtError(message) : reportCaughtErrorWithDetail(message, detail);
+/**
+ * Kinds that are the game falling back to something simpler, not faults: sent
+ * as info, not errors (owner, 17 Dec 2026; the dashboard lists them under
+ * Watch). The server knows them by their words too, for older clients
+ * (`server/src/services/errors/errorSort.ts`).
+ */
+export const INFO_KINDS: ReadonlySet<GraphicsProblem> = new Set<GraphicsProblem>(["map-low", "map-plain", "smooth-step"]);
+
+/** How an entry is sent: a message alone, or with a {@link ONE_ROW_KINDS detail}; a fallback as info. */
+const sendGraphicsLine = (message: string, detail?: string, info = false): void => {
+  if (info) reportCaughtInfo(message, detail);
+  else if (detail === undefined) reportCaughtError(message);
+  else reportCaughtErrorWithDetail(message, detail);
+};
 
 /**
  * One entry's text, the most telling first, as the server keeps 500
@@ -297,14 +308,17 @@ export const reportGraphicsProblem = (
   kind: GraphicsProblem,
   subject = "",
   detail = "",
-  send: (message: string, detail?: string) => void = sendGraphicsLine,
+  send: (message: string, detail?: string, info?: boolean) => void = sendGraphicsLine,
   device: () => GraphicsDevice = graphicsDevice,
 ): boolean => {
   try {
     if (!throttle.allow(kind, subject)) return false;
+    const info = INFO_KINDS.has(kind);
     if (ONE_ROW_KINDS.has(kind)) {
       const line = graphicsMessage(kind, subject, detail, device());
-      send(graphicsHead(kind, subject), line);
+      send(graphicsHead(kind, subject), line, info);
+    } else if (info) {
+      send(graphicsMessage(kind, subject, detail, device()), undefined, true);
     } else {
       send(graphicsMessage(kind, subject, detail, device()));
     }

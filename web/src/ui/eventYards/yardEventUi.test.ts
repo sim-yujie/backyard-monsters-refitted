@@ -47,7 +47,7 @@ describe("the Events card's yard block", () => {
     const body = yardCardBody({ yards: brukwar(), now: NOW, onAttack });
     expect(body.querySelectorAll(".yard-track__yard--won")).toHaveLength(3);
     expect(body.querySelector(".yard-track__yard--next")!.textContent).toContain("4");
-    expect(body.querySelectorAll(".yard-track__yard")[4]!.textContent).toContain("Copy");
+    expect(body.querySelectorAll(".yard-track__yard")[4]!.textContent).toContain("5 · Final");
     expect(body.querySelector(".yard-next__kicker")!.textContent).toBe("Next · Yard 4 of 5");
     expect(body.querySelector(".yard-next__damage")!.textContent).toContain("35% damaged");
     expect(body.querySelector(".yard-next__prize")!.textContent).toContain("+30");
@@ -118,5 +118,21 @@ describe("the Spurtz build gate (the server's SpurtzConfig numbers)", () => {
     expect(spurtzAllowed(SPURTZ_TYPE, { brukwarSpurtz1: {}, brukwarSpurtz2: {} })).toBe(2);
     expect(spurtzTypesFor({ brukwarSpurtz1: {}, brukwarSpurtz2: {}, brukwarSpurtz3: {} })).toEqual([BLACK_SPURTZ_TYPE]);
     expect(spurtzTypesFor({ spurtzCannonReward: {}, spurtzCannonReward3: {} })).toEqual([]);
+  });
+});
+
+describe("Flash pictures on the steel windows (owner, 17 Dec 2026: one interface)", () => {
+  it("shows Classic's build-button picture as a rounded card, and Modern's on its own", async () => {
+    const { setClassicLook } = await import("@/game/classicLook");
+    const { prizeChips } = await import("./yardEventUi");
+    try {
+      setClassicLook(true);
+      expect(prizeChips({ yards: 10, decoration: 240 }).querySelector("img.yard-prize__building")!.classList).toContain("flash-card");
+      setClassicLook(false);
+      const modern = prizeChips({ yards: 10, decoration: 240 }).querySelector("img.yard-prize__building")!;
+      expect(modern.classList).not.toContain("flash-card");
+    } finally {
+      setClassicLook(false);
+    }
   });
 });

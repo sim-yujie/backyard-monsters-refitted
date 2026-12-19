@@ -6,6 +6,7 @@ import { monsterSheetLevel, sheetAtQuality, sheetCopies, sheetForDevice } from "
 import { artUrl } from "../../artUrl";
 import { hasSkin, sheetSkin, skinFile, skinnedSheet, type MonsterSkin } from "./monsterSkins";
 import { KRAMPUS_LAYOUTS, KRAMPUS_SPRITES } from "./krampusSprites";
+import { GOBBARD_LAYOUTS, GOBBARD_SPRITES } from "./gobbardSprites";
 import { gorgo3dLayouts, gorgo3dSheet } from "./gorgo3dTrial";
 import { fomor3dLayouts, fomor3dSheet } from "./fomor3dTrial";
 import { korath3dSheet } from "./korath3dTrial";
@@ -156,6 +157,8 @@ export interface AnimatedSheet extends MonsterSheet {
 export const REPAINT_LAYOUTS: Readonly<Record<string, SheetLayoutOverride>> = {
   // Krampus (G6, beta 10): its own table rows, with the blow's frame (`krampusSprites.ts`).
   ...KRAMPUS_LAYOUTS,
+  // Gobbard (IC9, beta 12): the 3D render's 64x56 cells, the blob on attack frame 2 (`gobbardSprites.ts`).
+  ...GOBBARD_LAYOUTS,
   // Bandito: 41x40 cells (the old 29x28 cell plus 6 px each side and 12 px on
   // top), so the anchor moves by (6, 12) and the feet stay on the same ground
   // point. Rows: 0 idle, 1-6 walk, 7-11 attack (strike is the third frame).
@@ -755,7 +758,8 @@ export const krallenLook = (level: number): number => (level >= 5 ? 3 : level >=
 export function spriteFor(creature: string, level = 1, skin?: MonsterSkin): AnimatedSheet | undefined {
   // The owned Krampus (G7) wears the raid Krampus's sheets (`championLookId`).
   const creatureId = championLookId(creature);
-  const direct = MONSTER_SPRITES[creatureId];
+  // Gobbard (IC9) has no Flash row: its sheet is hand-written (`gobbardSprites.ts`).
+  const direct = MONSTER_SPRITES[creatureId] ?? GOBBARD_SPRITES[creatureId];
   // A skin (`monsterSkins.ts`) draws the same sheet from its own copy of the file.
   if (direct) return withLayout(skin && hasSkin(creatureId, skin) ? skinnedSheet(direct, skin) : direct);
   if (creatureId === KRALLEN_SHEET_FAMILY) {
@@ -1024,6 +1028,8 @@ export const REPAINTED_SHEETS: Readonly<Record<string, string>> = {
   "monsters/grokus.v2.png": "monsters/grokus-anim@4x.png", // Grokus (Inferno IC6) animated repaint (30 headings, tentacle crawl + slam attack)
   "monsters/sabnox.png": "monsters/sabnox-anim@4x.png", // Sabnox (Inferno IC7) animated repaint (30 headings, salamander walk + spit attack)
   "monsters/wormzer.png": "monsters/kingwormzer-anim@4x.png", // King Wormzer (Inferno IC8) animated repaint (30 headings, waddle + drill slam)
+  "monsters/gobbard.png": "monsters/gobbard-anim@4x.png", // Gobbard (Inferno IC9, beta 12) 3D render (gobbardSprites.ts), 30 headings, walk + lob + animated idle, ground shadow
+  "monsters/gobbard-blob-classic.png": "monsters/gobbard-blob@4x.png", // Gobbard's magma blob in flight (gobbardSprites.ts), 8 spin frames
   "monsters/ape_1.png": "monsters/ape_1-repaint@4x.png", // Gorgo level 1 repaint (all 16 headings, idle + walk + attack)
   "monsters/fly_1.png": "monsters/fly_1-repaint@4x.png", // Fomor level 1 repaint (all 16 headings, idle + walk)
   "monsters/dragon_1.png": "monsters/dragon_1-repaint@4x.png", // Drull level 1 repaint (all 16 headings painted, idle + walk + attack)

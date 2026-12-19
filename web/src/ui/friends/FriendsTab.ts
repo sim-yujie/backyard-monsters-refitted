@@ -93,7 +93,8 @@ export type FriendFilter = "help" | "online" | "gift";
 
 /** The filter buttons, in order. */
 export const FRIEND_FILTERS: readonly { readonly id: FriendFilter; readonly label: string }[] = [
-  { id: "help", label: "Can help" },
+  // The Friends window's own words for the group (UX review, batch 2): they can use your help.
+  { id: "help", label: "Can use help" },
   { id: "online", label: "Online" },
   { id: "gift", label: "Gift not sent" },
 ];
@@ -268,7 +269,11 @@ export class FriendsTab implements FriendsTabView {
       return;
     }
     const title = narrowed ? FRIENDS_TEXT.matching(shown.length) : "Your friends";
-    this.body.replaceChildren(section(title, shown.map((friend) => this.row(friend)), FRIENDS_TEXT.empty));
+    const list = section(title, shown.map((friend) => this.row(friend)), FRIENDS_TEXT.empty);
+    // "Your friends" under the Friends tab and "16 of 100 friends" says it
+    // twice: the heading stays for a screen reader (rule 9, window-layout.md).
+    if (!narrowed) list.querySelector(".friends-section__title")?.classList.add("u-visually-hidden");
+    this.body.replaceChildren(list);
   }
 
   private clearSearch(): void {

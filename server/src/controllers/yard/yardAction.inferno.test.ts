@@ -248,7 +248,8 @@ describe("which yard a request acts on", () => {
     });
     expect(state.caps).toEqual({ r1: START_CAP, r2: START_CAP, r3: START_CAP, r4: START_CAP });
     expect(state.workers).toEqual({ total: 1, busy: 0 });
-    expect(answer.outpost).toBeNull();
+    // Its catch-up's alerts name the Inferno yard, not the main yard (Notice Board in the Inferno, 15 Dec 2026).
+    expect(answer.outpost).toBe(INFERNO_BASEID);
   });
 
   test("while the new Inferno is switched off: 403 infernoOff, nothing read past the main row", async () => {
@@ -737,9 +738,10 @@ describe("the account's free speed-ups in the Inferno (owner, 9 Dec 2026)", () =
     expect(mainSave().credits).toBe(1000);
     expect(levelOf(buildings(infernoSave())["6"] as unknown as BuildingData)).toBe(1);
     // Nothing is kept on the Inferno row: it stays the main yard's.
-    expect(infernoSave().storedata).toEqual({});
+    // Only the beta 12 grant's mark (`compoundGrant.ts`).
+    expect(infernoSave().storedata).toEqual({ CPD6: expect.anything() });
     // The answer shows the account's count, not the main yard's other store data.
-    expect(body(answer).storedata).toEqual({ FREESP2: { q: 1 } });
+    expect(body(answer).storedata).toEqual({ FREESP2: { q: 1 }, CPD6: expect.anything() });
   });
 
   test("a free −2 h takes two hours off a long Inferno job", async () => {
@@ -835,7 +837,7 @@ describe("the account's free speed-ups in the Inferno (owner, 9 Dec 2026)", () =
     keeping({ FREESP2: { q: 3 }, FREESP3: { q: 1 } });
     yardWith(layout(1), { storedata: { BEW: { q: 2 } } });
     const state = body(await inInferno(yardStateAction)).storedata;
-    expect(state).toEqual({ BEW: { q: 2 }, FREESP2: { q: 3 }, FREESP3: { q: 1 } });
+    expect(state).toEqual({ BEW: { q: 2 }, FREESP2: { q: 3 }, FREESP3: { q: 1 }, CPD6: expect.anything() });
   });
 });
 
@@ -883,14 +885,18 @@ describe("Shiny finishes in the Inferno", () => {
 });
 
 describe("fortifying in the Inferno", () => {
-  test("nothing fortifies there: 400 notFortifiable, and no fortification to cancel", async () => {
+  test("only Brimstone runes (beta 12): a harvester refuses 400 notFortifiable, the rune buildings want Under Hall 7, and no fortification to cancel", async () => {
     const yard = layout(2, { "6": { id: 6, t: SHARPSHOOTER, X: 200, Y: 200, l: 1 } });
     yardWith(yard);
     const before = structuredClone(infernoSave());
-    for (const id of [1, 2, 4, 6]) {
+    const harvester = await inInferno(yardFortifyAction, { id: 2 });
+    expect(harvester.status).toBe(400);
+    expect(body(harvester).reason).toBe("notFortifiable");
+    // The Under Hall, a Resource Pod and a Sharpshooter take runes, from Under Hall 7.
+    for (const id of [1, 4, 6]) {
       const answer = await inInferno(yardFortifyAction, { id });
-      expect(answer.status).toBe(400);
-      expect(body(answer).reason).toBe("notFortifiable");
+      expect(answer.status).toBe(409);
+      expect(body(answer).reason).toBe("townHall");
     }
     const cancel = await inInferno(yardCancelFortifyAction, { id: 6 });
     expect(cancel.status).toBe(409);
@@ -1069,7 +1075,7 @@ describe("the Inferno shop (STORE.as:210)", () => {
     expect(body(answer).report).toMatchObject({ item: "BR13I", amount: 100, credits: 5, inferno: true });
     expect(purse().r1).toBe(START_CAP);
     expect(mainSave().credits).toBe(995);
-    expect(infernoStore()).toEqual({});
+    expect(infernoStore()).toEqual({ CPD6: expect.anything() });
   });
 
   test("the Inferno's own items are not sold on the main yard", async () => {

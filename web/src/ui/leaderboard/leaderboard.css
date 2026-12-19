@@ -88,11 +88,6 @@
   color: var(--colour-medal-bronze);
 }
 
-/* beta 8 (astra round 2): Classic's light silver sank into the parchment and the lit row's wash. */
-:root[data-skin="flash"] .leaderboard__row--medal-2 .leaderboard__rank {
-  color: #737b80;
-}
-
 .leaderboard__face {
   width: 2.5rem;
   height: 2.5rem;
@@ -145,11 +140,6 @@
 /* beta 8 (astra round 1): quiet Modern's flag so the count reads first. */
 :root[data-skin="scrap"] .leaderboard__outposts > .game-icon {
   filter: brightness(0.94) saturate(0.95);
-}
-
-:root[data-skin="flash"] .leaderboard__outposts {
-  background: rgb(120 80 30 / 14%);
-  box-shadow: inset 0 1px 2px rgb(90 55 20 / 22%);
 }
 
 /* The total and a small "pts" after it, on one line. */
@@ -224,5 +214,120 @@
 
   .leaderboard__points {
     grid-area: points;
+  }
+}
+
+/* ── The junkyard kit (window roll-out batch 3, owner 18 Dec 2026) ─────────
+   kit.css paints the window; here each row is a riveted tin plate, the
+   player's own the orange-rimmed one, the rank on the kit's small dark key,
+   and the points carry the empire crown for "pts". */
+
+.kit .leaderboard__intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  color: #e9dcc6;
+  font-weight: 700;
+}
+
+.kit .leaderboard__intro > .game-icon {
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+}
+
+.kit .leaderboard__list {
+  gap: 4px;
+}
+
+.kit .leaderboard__row {
+  padding: 6px 12px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+  background: none;
+  box-shadow: none;
+}
+
+.kit .leaderboard__row--you {
+  border-image: var(--kit-slot-on) var(--kit-slot-slice) fill / 12px stretch;
+}
+
+/* The rank: a number on the kit's small dark key, gold, silver and bronze words for the top three. */
+.kit .leaderboard__rank {
+  justify-self: start;
+  min-width: 3rem;
+  padding: 4px 8px;
+  border: 0 solid transparent;
+  border-image: var(--kit-key) var(--kit-key-slice) fill / 10px stretch;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-align: center;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit .leaderboard__row--medal-1 .leaderboard__rank {
+  color: #ffd84a;
+}
+
+.kit .leaderboard__row--medal-2 .leaderboard__rank {
+  color: #e4ecf2;
+}
+
+.kit .leaderboard__row--medal-3 .leaderboard__rank {
+  color: #f0a060;
+}
+
+.kit .leaderboard__face {
+  box-shadow: 0 0 0 2px #140d07, 0 2px 3px rgb(0 0 0 / 60%);
+}
+
+.kit .leaderboard__name,
+.kit .leaderboard__points-value {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit .leaderboard__points {
+  align-items: center;
+}
+
+.kit .leaderboard__points-unit {
+  width: 22px;
+  height: 22px;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 70%));
+}
+
+.kit .leaderboard__outposts {
+  color: var(--kit-ink);
+  background: rgb(0 0 0 / 45%);
+}
+
+.kit .leaderboard__you {
+  border-top: 0;
+}
+
+.kit .leaderboard__you-label {
+  align-self: flex-start;
+  padding: 4px 14px 3px;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.kit .leaderboard__status,
+.kit .leaderboard__empty {
+  color: var(--kit-ink);
+}
+
+@media (max-width: 480px) {
+  .kit .leaderboard__rank {
+    min-width: 2.75rem;
+    padding: 3px 5px;
   }
 }

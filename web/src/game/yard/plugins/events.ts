@@ -10,6 +10,16 @@ import {
 } from "@/game/events/clearPicks";
 import { openClearPick } from "@/ui/events/ClearPrizePopup";
 import { quietLogin } from "@/game/quietLogin";
+import { setBoardLink, setStarterChecklistFeed } from "@/game/noticeBoard/boardLinks";
+import { whenScreenFree } from "@/game/noticeBoard/startupGate";
+import { boardTakesOver, noticeBoardOn } from "@/ui/noticeBoard/contract";
+import {
+  closeEventsBoard,
+  eventsChanged,
+  requestEventsBoard,
+  setEventsSource,
+  tickEventsBoard,
+} from "@/ui/noticeBoard/events/eventsSource";
 import {
   eventsActions,
   eventsApi,
@@ -17,7 +27,18 @@ import {
   type EventsApi,
   type EventView,
   type Mr2WelcomeStatus,
+  type RookiePassStatus,
+  type StarterChecklistStatus,
 } from "@/api/events";
+import { ROOKIE_CLAIM_KEY } from "@/ui/events/rookiePassCard";
+import {
+  checklistPlacement,
+  liveSteps,
+  readChecklistFolded,
+  saveChecklistFolded,
+  starterChecklistCard,
+} from "@/ui/events/starterChecklist";
+import { guideRunning } from "@/game/announcements/announcementQueue";
 import {
   claimableCount,
   claimableTiers,
@@ -29,7 +50,7 @@ import {
   type ServerClock,
 } from "@/game/events/eventsModel";
 import { setEventsFeed } from "@/game/events/eventsFeed";
-import { onWaveFeed, snoozeWaveMark, waveMarkDue } from "@/game/waves/waveFeed";
+import { onWaveCardRequest, onWaveFeed, snoozeWaveMark, waveMarkDue, type WaveCardSpot } from "@/game/waves/waveFeed";
 import { onHuntCount, withHuntCount } from "@/game/events/pumpkinHunt";
 import { currentSeason, seasonFor, setSeason } from "@/game/season";
 import {
@@ -50,6 +71,7 @@ import {
   EventsPanel,
   readyLine,
   tierKey,
+  type EventsPanelOptions,
   type EventsPanelView,
   type EventsWeekend,
 } from "@/ui/events/EventsPanel";
@@ -60,7 +82,11 @@ import "@/ui/events/presentHuntHint";
 import "@/ui/waves/waveEventCard";
 import { dockButton } from "@/ui/yard/YardDock";
 import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
+import { screenBusy } from "./announcements";
 import { ReadBackoff } from "@/game/readBackoff";
+
+/** "View yards" (a wave opened a Brukkarg yard) lands on the Next yard box and its Attack. */
+const YARD_SPOT = ".yard-next";
 
 /**
  * Own-yard plugin for events (server `game-data/events/events.ts`): the
@@ -130,6 +156,20 @@ export class EventsDoor {
   private welcome: Mr2WelcomeStatus | null = null;
   /** The Frontier Pass was read before its first reset: read again once it starts. */
   private welcomeAhead = false;
+  /** A new player's Rookie Pass (`ui/events/rookiePassCard.ts`), or null. */
+  private rookie: RookiePassStatus | null = null;
+  /** A new player's starter checklist (`ui/events/starterChecklist.ts`), or null. */
+  private checklist: StarterChecklistStatus | null = null;
+  /** "Join the Discord" was tapped here: ticked before the server's answer. */
+  private discordTapped = false;
+  /** The checklist's card on the yard (placement "yard"), or null. */
+  private checklistCard: HTMLElement | null = null;
+  /** The yard card folded to its one line (remembered on the device). */
+  private checklistFolded = readChecklistFolded();
+  /** Stops following the store for the checklist's live ticks. */
+  private readonly unwatchStore: () => void;
+  /** Bob's guide was running at the last store change. */
+  private guideWasRunning: boolean;
   private clock: ServerClock | null = null;
   private loadFailed: string | null = null;
   private claiming: string | null = null;
@@ -140,10 +180,14 @@ export class EventsDoor {
   private timer: number | null = null;
   private destroyed = false;
   private whatsNewChecked = false;
+  /** Stops waiting for a free screen to show "What's new". */
+  private stopWhatsNew: (() => void) | null = null;
   /** The page was just opened: scroll it to the first Claim once the list shows. */
   private scrollToClaim = false;
   /** The page was opened for a wave (the swords mark): scroll it to the invasion's card once the list shows. */
   private scrollToWave = false;
+  /** Where {@link scrollToWave} lands on the card. */
+  private waveSpot: WaveCardSpot = "wave";
   /** Stops following the yard hunts' counts: pumpkins, turkeys, presents (`game/events/pumpkinHunt.ts`). */
   private readonly unwatchHunts: () => void;
   /** Stops following the weekend event. */
@@ -200,11 +244,61 @@ export class EventsDoor {
     this.waveMark.hidden = true;
     this.waveMark.append(gameIcon("swords", { size: 16, decorative: true }));
     disc.append(this.badge, this.waveMark);
-    this.unwatchWaves = onWaveFeed(() => this.refresh());
+    const unwatchFeed = onWaveFeed(() => this.refresh());
+    // Brukkarg War's intro, "View event": the page opens on the event's card.
+    const unwatchCard = onWaveCardRequest((spot) => this.openAtWave(spot));
+    this.unwatchWaves = () => {
+      unwatchFeed();
+      unwatchCard();
+    };
     // A battle that cleared a run: read the list again, which then opens the pick.
     this.unwatchClearRequests = onClearPickRequest(() => void this.load());
     mounts.dock.element.append(element);
+    // A Town Hall 2 or a Hatchery built ticks the checklist at once.
+    // (Test stand-ins for the store may have no subscribe.)
+    // Bob's guide ending starts the Rookie Pass and the checklist: read the list again then.
+    this.guideWasRunning = guideRunning(mounts.store.save?.onboarding?.guide.state);
+    this.unwatchStore =
+      typeof mounts.store.subscribe === "function" ? mounts.store.subscribe(() => this.onStore()) : () => {};
     this.timer = window.setInterval(() => this.tick(), TICK_MS);
+    // The Notice Board's way to this page (its Events tab, until the posters land).
+    setBoardLink("eventsPage", () => {
+      if (!this.panel) this.toggle();
+    });
+    // The Notice Board's Today tab shows a small "First steps 0/4" line that
+    // brings up this card (owner, 15 Dec 2026: the checklist lives on the yard only).
+    setStarterChecklistFeed({
+      steps: () => (guideRunning(this.mounts.store.save?.onboarding?.guide.state) ? null : this.checklistSteps()),
+      open: () => this.showChecklist(),
+    });
+    // The Notice Board's Events tab (beta 12): the same view and actions as the page.
+    setEventsSource({
+      view: () => this.view(),
+      options: { ...this.pageActions(), onClose: () => undefined },
+      load: () => this.load(),
+    });
+  }
+
+  /** What the Events page and the Notice Board's Events tab do on a press. */
+  private pageActions(): Omit<EventsPanelOptions, "onClose"> {
+    return {
+      onClaimCalendar: (event) => void this.claimCalendar(event),
+      onClaimTier: (event, tier) => void this.claimTier(event, tier),
+      onClaimRookie: () => void this.claimRookie(),
+      onChecklistDiscord: () => void this.tapDiscord(),
+      onRetry: () => void this.load(),
+      onGoToMapRoom2: () => {
+        this.panel?.close();
+        closeEventsBoard();
+        this.mounts.scene.openMap();
+      },
+      onOpenWeekend: (run) => this.openWeekend(run),
+      crystals: () => crystalsHeld(this.mounts.store.save.rewards),
+      onSpendCrystals: () => this.openAbilities(),
+      canSpendCrystals: () => canTakeCrystal(this.mounts.store.save),
+      onOpenClearPick: () => this.openClearPick(),
+      onCheckInWeekend: () => void this.checkInWeekend(),
+    };
   }
 
   /** Reads the list (one read at a time). */
@@ -222,6 +316,8 @@ export class EventsDoor {
       this.events = body.events;
       setEventsFeed(body.events, this.clock);
       this.welcome = body.mr2Welcome ?? null;
+      this.rookie = body.rookiePass ?? null;
+      this.checklist = body.starterChecklist ?? null;
       setClears(body.clears);
       this.welcomeAhead = this.welcome !== null && body.now < this.welcome.startsAt;
       // An event that started since the yard loaded dresses it now. The yard's
@@ -275,6 +371,7 @@ export class EventsDoor {
       },
       onBuild: (type) => {
         this.panel?.close();
+        closeEventsBoard();
         this.mounts.scene.openBuildMenu(type);
       },
       onSpend: () => this.openAbilities(),
@@ -294,8 +391,30 @@ export class EventsDoor {
     const latest = latestRelease();
     const decision = whatsNewDecision(latest, serverSeen, localSeen(), this.mounts.store.save.onboarding?.guide.state);
     if (!latest || decision === "none") return;
+    // The Notice Board's News tab has it as a poster (beta 12): no pop-up, and the poster marks it seen.
+    if (decision === "show" && boardTakesOver("whatsNew")) return;
     void markSeen(latest.version);
-    if (decision === "show") openWhatsNew({ container: modalLayer() });
+    if (decision !== "show") return;
+    // It takes its turn with the other pop-ups now, after the board (it used to open over them).
+    this.stopWhatsNew?.();
+    this.stopWhatsNew = whenScreenFree(
+      () => screenBusy(this.mounts),
+      () => {
+        this.stopWhatsNew = null;
+        if (!this.destroyed) openWhatsNew({ container: modalLayer() });
+      },
+    );
+  }
+
+  /** Opens the Events page on the wave event's card (or scrolls an open page there); `yard`: on its Next yard box. */
+  openAtWave(spot: WaveCardSpot = "wave"): void {
+    // The Notice Board shows the event's poster instead (beta 12).
+    if (!this.panel && requestEventsBoard({ kind: "wave", spot })) return;
+    if (!this.panel) this.toggle();
+    this.scrollToClaim = false;
+    this.scrollToWave = true;
+    this.waveSpot = spot;
+    this.render();
   }
 
   /**
@@ -310,19 +429,7 @@ export class EventsDoor {
       return;
     }
     this.panel = new EventsPanel({
-      onClaimCalendar: (event) => void this.claimCalendar(event),
-      onClaimTier: (event, tier) => void this.claimTier(event, tier),
-      onRetry: () => void this.load(),
-      onGoToMapRoom2: () => {
-        this.panel?.close();
-        this.mounts.scene.openMap();
-      },
-      onOpenWeekend: (run) => this.openWeekend(run),
-      crystals: () => crystalsHeld(this.mounts.store.save.rewards),
-      onSpendCrystals: () => this.openAbilities(),
-      canSpendCrystals: () => canTakeCrystal(this.mounts.store.save),
-      onOpenClearPick: () => this.openClearPick(),
-      onCheckInWeekend: () => void this.checkInWeekend(),
+      ...this.pageActions(),
       onClose: () => {
         this.panel = null;
         this.refusal = null;
@@ -350,6 +457,8 @@ export class EventsDoor {
   /** The Events page open (opened if shut), scrolled to the first Claim. */
   private openAtClaim(): void {
     this.mounts.notices.clear(READY_NOTICE);
+    // The Notice Board's Events tab instead of the page (beta 12).
+    if (!this.panel && requestEventsBoard({ kind: "claim" })) return;
     if (this.panel) {
       this.panel.showFirstClaim();
       return;
@@ -441,6 +550,8 @@ export class EventsDoor {
         claiming: this.claiming,
         refusal: this.refusal,
         mr2Welcome: this.welcome,
+        rookiePass: this.rookie,
+        checklist: checklistPlacement() === "events" ? this.checklistSteps() : null,
         weekend: this.weekend(this.now),
         clearsWaiting: waitingClears().length,
       };
@@ -453,10 +564,13 @@ export class EventsDoor {
     this.weekendDrawn = this.weekendKey(this.now);
     const view = this.view();
     this.panel?.render(view);
+    eventsChanged();
     if (this.scrollToWave && view.kind === "list") {
       this.scrollToWave = false;
+      const action = this.waveSpot === "yard" ? YARD_SPOT : undefined;
+      this.waveSpot = "wave";
       // Brukkarg War's waves start from its yard card.
-      if (!this.panel?.showCard("wave")) this.panel?.showCard("yards");
+      if (!this.panel?.showCard("wave", action)) this.panel?.showCard("yards", action);
     }
     if (this.scrollToClaim && view.kind === "list") {
       this.scrollToClaim = false;
@@ -469,9 +583,15 @@ export class EventsDoor {
     const now = this.now;
     const weekendOut = runningWeekend(now) !== null || announcedWeekend(now) !== null;
     const picks = waitingClears().length;
-    this.button.hidden = events.length === 0 && this.welcome === null && !weekendOut && picks === 0;
-    // A weekend check-in waiting counts as one more thing to claim; so does each clear's prize to pick.
-    const count = claimableCount(events) + (checkinWaiting(now) ? 1 : 0) + picks;
+    const checklistHere = this.checklist !== null && checklistPlacement() === "events";
+    // The Notice Board's button has its spot (beta 12); the page opens from the board.
+    this.button.hidden =
+      noticeBoardOn() ||
+      (events.length === 0 && this.welcome === null && this.rookie === null && !checklistHere && !weekendOut && picks === 0);
+    // A weekend check-in waiting counts as one more thing to claim; so does each
+    // clear's prize to pick, and the Rookie Pass's coupon of the day (owner, 14 Dec 2026: a badge, no pop-up).
+    const rookieReady = this.rookie?.ready === true && now < this.rookie.nextDayAt ? 1 : 0;
+    const count = claimableCount(events) + (checkinWaiting(now) ? 1 : 0) + picks + rookieReady;
     this.badge.hidden = count === 0;
     this.badge.textContent = count > 99 ? "99+" : String(count);
     const wave = waveMarkDue(now);
@@ -484,6 +604,101 @@ export class EventsDoor {
     this.button.setAttribute("aria-label", words ? `Events. ${words}` : "Events");
     this.button.title = words ? `Events: ${words}` : "Events: what is on and coming up";
     this.render();
+    this.drawChecklist();
+  }
+
+  /** A store change: the guide just ended (read the list again for the pass), or the yard changed (the checklist). */
+  private onStore(): void {
+    const running = guideRunning(this.mounts.store.save?.onboarding?.guide.state);
+    const ended = this.guideWasRunning && !running;
+    this.guideWasRunning = running;
+    if (ended) void this.load();
+    this.drawChecklist();
+  }
+
+  /** The checklist's steps with the yard's own facts on top, or null when there is none. */
+  private checklistSteps(): StarterChecklistStatus["steps"] | null {
+    if (!this.checklist || this.now >= this.checklist.endsAt) return null;
+    const steps = liveSteps(this.checklist, this.mounts.store.yard.buildings, this.discordTapped);
+    return steps.every((step) => step.done) ? null : steps;
+  }
+
+  /**
+   * The checklist's card on the yard (placement "yard"): by the HUD, folded
+   * to one line or open, hidden while Bob's guide runs. Redrawn on every
+   * store change, so a step ticks as soon as the yard has it.
+   */
+  private drawChecklist(): void {
+    if (this.destroyed) return;
+    const steps = checklistPlacement() === "yard" ? this.checklistSteps() : null;
+    const hidden = steps === null || guideRunning(this.mounts.store.save?.onboarding?.guide.state);
+    const key = hidden ? "" : JSON.stringify([steps, this.checklistFolded]);
+    if ((this.checklistCard?.dataset["key"] ?? "") === key) return;
+    this.checklistCard?.remove();
+    this.checklistCard = null;
+    if (hidden || !steps) return;
+    const card = starterChecklistCard(steps, {
+      placement: "yard",
+      folded: this.checklistFolded,
+      onFold: (folded) => {
+        this.checklistFolded = folded;
+        saveChecklistFolded(folded);
+        this.drawChecklist();
+      },
+      onDiscord: () => void this.tapDiscord(),
+    });
+    card.dataset["key"] = key;
+    this.mounts.overlay.content.append(card);
+    this.checklistCard = card;
+  }
+
+  /** The board's "First steps" line: the yard card unfolds and glows for a moment, its head focused. */
+  private showChecklist(): void {
+    if (this.destroyed) return;
+    if (this.checklistFolded) {
+      this.checklistFolded = false;
+      saveChecklistFolded(false);
+    }
+    this.drawChecklist();
+    const card = this.checklistCard;
+    if (!card) return;
+    card.classList.remove("checklist--spot");
+    void card.offsetWidth; // restarts the glow when tapped twice
+    card.classList.add("checklist--spot");
+    card.addEventListener("animationend", () => card.classList.remove("checklist--spot"), { once: true });
+    card.querySelector<HTMLElement>(".checklist__head")?.focus({ preventScroll: true });
+  }
+
+  /** "Join the Discord": the link opened the invite; the step ticks here at once, then on the server. */
+  private async tapDiscord(): Promise<void> {
+    this.discordTapped = true;
+    this.refresh();
+    const result = await this.actions.tapChecklistDiscord?.();
+    if (this.destroyed || !result?.ok) return;
+    this.checklist = result.report.starterChecklist;
+    this.refresh();
+  }
+
+  /** The Rookie Pass's Claim: today's free -1 h coupon; the yard's count comes with the answer. */
+  private async claimRookie(): Promise<void> {
+    if (this.claiming !== null || !this.actions.claimRookie) return;
+    this.claiming = ROOKIE_CLAIM_KEY;
+    this.refusal = null;
+    this.render();
+    const result = await this.actions.claimRookie();
+    if (this.destroyed) return;
+    this.claiming = null;
+    if (result.ok) {
+      this.rookie = result.report.rookiePass;
+      this.mounts.notices.show(EVENTS_NOTICE, claimedLine("Claimed", [{ kind: "speedup", item: "SP2", count: 1 }]), {
+        level: "info",
+        timeoutMs: 5_000,
+      });
+    } else {
+      this.refusal = { key: ROOKIE_CLAIM_KEY, message: result.refusal.message };
+    }
+    this.refresh();
+    await this.load();
   }
 
   /** Every second: the page's countdowns, and a fresh read when the list has gone stale. */
@@ -505,6 +720,7 @@ export class EventsDoor {
       return;
     }
     this.panel?.tick(now);
+    tickEventsBoard(now);
   }
 
   /** Whether the list has gone stale: an event or the welcome over or begun, or a calendar day turned. */
@@ -513,6 +729,9 @@ export class EventsDoor {
     if (!events) return false;
     return (
       (this.welcome !== null && (now >= this.welcome.endsAt || (this.welcomeAhead && now >= this.welcome.startsAt))) ||
+      // The Rookie Pass's day turned: today's claim closed and the next opened.
+      (this.rookie !== null && now >= this.rookie.nextDayAt) ||
+      (this.checklist !== null && now >= this.checklist.endsAt) ||
       events.some((event) => isOver(event, now) || (event.calendar?.nextAt != null && now >= event.calendar.nextAt))
     );
   }
@@ -545,6 +764,7 @@ export class EventsDoor {
   /** The Champion tab's Abilities view, where crystals are spent. */
   private openAbilities(): void {
     this.panel?.close();
+    closeEventsBoard();
     this.mounts.scene.openMonsters("champion", { view: "abilities" });
   }
 
@@ -597,10 +817,16 @@ export class EventsDoor {
 
   destroy(): void {
     this.destroyed = true;
+    this.stopWhatsNew?.();
+    setBoardLink("eventsPage", null);
+    setEventsSource(null);
+    setStarterChecklistFeed(null);
     this.unwatchHunts();
     this.unwatchWeekend();
     this.unwatchWaves();
     this.unwatchClearRequests();
+    this.unwatchStore();
+    this.checklistCard?.remove();
     this.clearPopup?.close();
     if (this.timer !== null) window.clearInterval(this.timer);
     this.panel?.close();

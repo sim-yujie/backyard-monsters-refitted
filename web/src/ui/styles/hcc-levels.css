@@ -111,6 +111,15 @@
   width: 22px;
   height: 22px;
 }
+/* The tab's one hint, under the bar while hatched monsters wait for room. */
+.hcc-housing__full {
+  color: #ff9a4a;
+  font-family: var(--font-display);
+  font-size: 13px;
+  line-height: 1.1;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 80%);
+  white-space: nowrap;
+}
 .hcc-housing__coming {
   margin-left: auto;
   color: var(--colour-info);
@@ -641,9 +650,6 @@
 .hcc-yards {
   background: linear-gradient(var(--colour-surface-raised), var(--colour-surface-raised)), var(--hcc-solid, #303d4b);
 }
-:root[data-skin="flash"] .hcc-on {
-  --hcc-solid: #e7d6ad;
-}
 
 /* Review 1 (astra), kept: widths that wrap, 44 px targets, contrast. Its scroll-box and sticky
    rules were taken out again in round 2: they pushed Add off a phone and cut the bar on an iPad. */
@@ -805,36 +811,6 @@
   height: 22px;
 }
 
-/* The housing warning: always in the strip while hatched monsters wait; a tap opens the housing box. */
-.hcc-warn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  margin-left: auto;
-  padding: 0 12px;
-  border: 2px solid var(--colour-danger);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--colour-danger) 16%, var(--colour-surface-control));
-  color: var(--colour-text);
-  font-family: var(--font-display);
-  font-size: 14px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.hcc-warn__words {
-  color: var(--colour-danger);
-}
-.hcc-warn__short {
-  display: none;
-  color: var(--colour-danger);
-}
-.hcc-warn__count--short {
-  display: none;
-}
-.hcc-on.hcc-show-housing .hcc-warn {
-  background: color-mix(in srgb, var(--colour-danger) 34%, var(--colour-surface-control));
-}
 .hcc-on .hatch-message {
   margin: 0 0 8px;
 }
@@ -864,11 +840,10 @@
 }
 
 /* Round 4 (owner, 22 Nov): while a preset is built, the hatcheries, the queue, the yard and
-   housing strip and the housing warning are off the page; only the preset shows above the
+   housing strip are off the page; only the preset shows above the
    monsters. */
 .hcc-editing .hcc-strip,
-.hcc-editing .hcc-bench,
-.hcc-editing .hcc-warn {
+.hcc-editing .hcc-bench {
   display: none;
 }
 .hcc-editing .hcc-tabs {
@@ -1218,30 +1193,26 @@
     margin: 6px 0 4px;
     gap: 6px;
   }
-  /* Round 6: the switch keeps its width whether or not the housing warning stands beside it. */
+  /* Round 6: the switch keeps its width whatever stands beside it. */
   .hcc-switch {
     flex: 0 1 232px;
+    /* Presets wears its list's picture: it gets the room that leaves. */
+    grid-template-columns: auto minmax(0, 1fr);
   }
-  .hcc-warn {
-    padding: 0 8px;
-    gap: 4px;
+  .hcc-tab {
+    padding: 0 6px;
+    font-size: 14px;
   }
-  .hcc-warn__words,
-  .hcc-warn__count:not(.hcc-warn__count--short) {
-    display: none;
-  }
-  .hcc-warn__short,
-  .hcc-warn__count--short {
-    display: inline;
+  .hcc-tab > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .hcc-presets {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
     min-height: 0;
-  }
-  /* Building: the warning shrinks to its picture and number. */
-  .hcc-editing .hcc-warn__short {
-    display: none;
   }
   .hcc-editing .hcc-set {
     display: grid;
@@ -1760,14 +1731,6 @@
   font-size: 11px;
   color: var(--colour-text-muted);
 }
-/* Running an outpost from home in the Flash look: a frame the parchment cannot swallow. */
-:root[data-skin="flash"] .hcc-remote::after {
-  border-width: 4px;
-  border-color: #c87800;
-}
-:root[data-skin="flash"] .hcc-remote .hcc-strip {
-  background: rgb(232 160 32 / 0.28);
-}
 /* A phone on its side: the strip scrolls away with the bench (`HccBench` moves it into the scroll box). */
 .hatch__scroll > .hcc-strip {
   position: static;
@@ -1922,5 +1885,201 @@
   }
   .hcc-housing--over .hcc-housing__coming {
     padding: 0 4px;
+  }
+}
+
+/* ── Inferno monsters in the main yard's HCC: astra's review, round 2 (13 Dec 2026) ── */
+
+/* "Level 2 · Infernal Academy": 13 px in the strong text colour on both skins (the ember
+   text read at about 3:1, worse on parchment); the ember stays as a small mark before it. */
+.hatch-info__level--inferno {
+  font-size: 13px;
+  color: var(--colour-text-strong);
+  white-space: nowrap;
+}
+.hatch-info__level--inferno .hatch-info__academy {
+  color: var(--colour-text-strong);
+}
+/* "Inferno Lv 2" on every screen (window layout batch 1, astra: the whole
+   "Level 2 · Infernal Academy" ran under the plate's Details on a computer);
+   the building's whole name stays on hover. */
+.hatch-info__level-short {
+  display: inline;
+  white-space: nowrap;
+}
+.hatch-info__level-full {
+  display: none;
+}
+.hatch-info__level--inferno::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 2px;
+  background: var(--hatch-inferno);
+  vertical-align: 1px;
+}
+
+/* With the Magma block over Add, a smaller portrait keeps Add on a 768 px tall screen. */
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .hcc-on.hatch--magma .hatch-info {
+    gap: 6px;
+    padding-block: 6px;
+  }
+  .hcc-on.hatch--magma .hatch-add {
+    gap: 6px;
+    padding-top: 0;
+    border-top: 0;
+  }
+  .hcc-on.hatch--magma .hatch-info__level--inferno {
+    font-size: 12px;
+  }
+  .hcc-on.hatch--magma .hatch-info__portrait {
+    width: 52px;
+    height: 52px;
+  }
+  .hcc-on.hatch--magma .hatch-info__picture {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+/* The chosen monster's panel is as tall as what it holds (the Inferno row stretched it and
+   pushed Add under the window's edge), and stays beside the grid while the grid scrolls.
+   Where the panel sits under the grid (an upright iPad) sticking never moves it. */
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .hcc-on .hatch-info {
+    align-self: start;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+}
+
+@media (max-width: 620px), (max-height: 500px) {
+  /* A phone keeps the Infernal Academy line (its other level line stays hidden). */
+  .hcc-on .hatch-info__level--inferno {
+    display: block;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .hatch-info__level-full {
+    display: none;
+  }
+  .hcc-on.hatch--magma .hatch-info {
+    row-gap: 3px;
+    padding-top: 4px;
+    padding-bottom: 8px;
+  }
+  /* Nothing can be added: no Magma line, the strip keeps its whole height. */
+  .hatch-magma--full {
+    display: none;
+  }
+  .hatch-magma__bar {
+    height: 18px;
+  }
+  .hatch-magma__purse {
+    font-size: 12px;
+    line-height: 16px;
+  }
+}
+
+/* A phone on its side: the add panel is taller than the little box the tab scrolls in, so
+   pinned to its bottom it slid up over the monster strip. It scrolls with the strip instead
+   (as it does while a preset is changed here). */
+@media (max-height: 500px) {
+  .hcc-on .hatch-info {
+    position: static;
+  }
+}
+
+/* Clear all's confirm opens over the queue's corner instead of inside the narrow totals
+   column, where "Keep" and the Magma refund were cut off at the right edge. */
+.hcc-on .hatch-line--hcc > .hatch-line__slots {
+  position: relative;
+}
+.hcc-on .hatch-line__totals > .hatch-clear--confirm {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 8px;
+  width: max-content;
+  max-width: min(320px, 100%);
+  height: auto;
+  min-height: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--colour-danger);
+  border-radius: var(--radius-md);
+  background:
+    linear-gradient(var(--colour-danger-soft), var(--colour-danger-soft)),
+    var(--colour-surface-base);
+  box-shadow: var(--shadow-float);
+  font-size: 13px;
+  color: var(--colour-text);
+}
+.hcc-on .hatch-line__totals > .hatch-clear--confirm > .hatch-clear__refund {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  color: var(--colour-text);
+}
+.hcc-on .hatch-line__totals > .hatch-clear--confirm > .btn {
+  flex: 1 1 calc(50% - 4px);
+  min-width: 72px;
+  min-height: 44px;
+  font-size: 14px;
+}
+@media (pointer: fine) {
+  .hcc-on .hatch-line__totals > .hatch-clear--confirm > .btn {
+    min-height: 32px;
+  }
+}
+
+/* Presets: the Magma an Inferno preset draws on, which the top bar does not show. */
+.hcc-magma {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 8px;
+  border-left: 3px solid var(--hatch-inferno, #e0683c);
+  font-size: 13px;
+  color: var(--colour-text-secondary);
+}
+.hcc-magma strong {
+  color: var(--colour-text-strong);
+  font-variant-numeric: tabular-nums;
+}
+.hcc-magma .res-icon {
+  width: 18px;
+  height: 18px;
+}
+.hcc-row__plus-cost {
+  color: var(--colour-text-secondary);
+  font-weight: 700;
+}
+
+/* ── Inferno monsters in the main yard's HCC: astra's final round (14 Dec 2026) ── */
+
+/* A phone upright: the add panel pinned to the bottom with the Magma line covered the
+   strip's prices by about 15 px at the top of the tab (astra). Tighter gaps and a slimmer
+   Magma line give them back; the steps and Add keep their 44 px. */
+@media (max-width: 620px) {
+  .hcc-on.hatch--magma .hatch-info {
+    row-gap: 2px;
+    padding-top: 2px;
+    padding-bottom: 5px;
+  }
+  .hcc-on.hatch--magma .hatch-add {
+    gap: 4px;
+    padding-top: 0;
   }
 }

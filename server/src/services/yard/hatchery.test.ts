@@ -260,9 +260,10 @@ describe("hatchery/add — one hatchery's queue", () => {
       400,
       "badRequest",
     ]);
+    // An Inferno monster goes only into the main yard's HCC (`hccInferno.test.ts`).
     expect(refusal(() => planHatcheryAdd(yardOf(), 1, "IC1", 1, NOW)).slice(0, 2)).toEqual([
-      400,
-      "badRequest",
+      409,
+      "infernoHcc",
     ]);
     expect(refusal(() => planHatcheryAdd(yardOf(), 1, "C5", 1, NOW))).toEqual([
       409,

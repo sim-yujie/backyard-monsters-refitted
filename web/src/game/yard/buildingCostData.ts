@@ -985,6 +985,38 @@ export const BUILDING_COST_ROWS: readonly CostRow[] = [
   [237, "bdg_krampusskullshrine", "decoration", 4, [
     [0,0,0,0,0,[]],
   ], [0]],
+  // 238 bdg_colosseum (decoration) — this project's own decoration (gen-building-costs.mjs)
+  [238, "bdg_colosseum", "decoration", 4, [
+    [0,0,0,0,0,[]],
+  ], [0]],
+  // 239 bdg_stonehenge (decoration) — this project's own decoration (gen-building-costs.mjs)
+  [239, "bdg_stonehenge", "decoration", 4, [
+    [0,0,0,0,0,[]],
+  ], [0]],
+  // 240 bdg_stbasils (decoration) — this project's own decoration (gen-building-costs.mjs)
+  [240, "bdg_stbasils", "decoration", 4, [
+    [0,0,0,0,0,[]],
+  ], [0]],
+  // 241 bdg_angkorwat (decoration) — this project's own decoration (gen-building-costs.mjs)
+  [241, "bdg_angkorwat", "decoration", 4, [
+    [0,0,0,0,0,[]],
+  ], [0]],
+  // 242 bdg_pisa (decoration) — this project's own decoration (gen-building-costs.mjs)
+  [242, "bdg_pisa", "decoration", 4, [
+    [0,0,0,0,0,[]],
+  ], [0]],
+  // 243 bdg_parthenon (decoration) — this project's own decoration (gen-building-costs.mjs)
+  [243, "bdg_parthenon", "decoration", 4, [
+    [0,0,0,0,0,[]],
+  ], [0]],
+  // 244 bdg_himeji (decoration) — this project's own decoration (gen-building-costs.mjs)
+  [244, "bdg_himeji", "decoration", 4, [
+    [0,0,0,0,0,[]],
+  ], [0]],
+  // 245 bdg_templeofheaven (decoration) — this project's own decoration (gen-building-costs.mjs)
+  [245, "bdg_templeofheaven", "decoration", 4, [
+    [0,0,0,0,0,[]],
+  ], [0]],
 ];
 
 /* ── Outposts ───────────────────────────────────────────────────────────────── */
@@ -1860,8 +1892,9 @@ export const MAIN_FORTIFY_ROWS: readonly (readonly [type: number, steps: readonl
 /**
  * The Under Hall, the Inferno yard's Town Hall. It shares the Town Hall's type
  * id, so every `re` names `[14, 1, level]` and `quantity[level]` is read at
- * its level, 0 to 6. It is never built, only upgraded: the server places it
- * with the Flash start layout (`client/scripts/BASE.as:1616-1656`).
+ * its level, 0 to 10 (levels 7-10 are beta 12's, `tools/lib/infernoYard.mjs`).
+ * It is never built, only upgraded: the server places it with the Flash start
+ * layout (`client/scripts/BASE.as:1616-1656`).
  */
 export const UNDER_HALL_TYPE = 14;
 
@@ -1953,7 +1986,7 @@ export const INFERNO_COST_ROWS: readonly CostRow[] = [
     [283600,283600,141800,0,32400,[[14,1,4],[11,1,1]]],
     [1247840,1247840,623920,0,97200,[[14,1,4],[11,1,1]]],
   ], [0,1,1,1,1,1,1,1,1,1]],
-  // 6 Resource Pod (special) — INFERNOYARDPROPS.as:612
+  // 6 Resource Pod (special) — INFERNOYARDPROPS.as:612, 7 from Under Hall 9 (beta 12)
   [6, "Resource Pod", "special", 1, [
     [3010,1855,0,0,1200,[[14,1,1]]],
     [7421,3710,0,0,1800,[[14,1,1]]],
@@ -1965,7 +1998,7 @@ export const INFERNO_COST_ROWS: readonly CostRow[] = [
     [475000,237500,0,0,20503,[[14,1,4]]],
     [950000,475000,0,0,30754,[[14,1,5]]],
     [1900000,950000,0,0,46132,[[14,1,6]]],
-  ], [0,2,2,3,4,5,5], {
+  ], [0,2,2,3,4,5,5,6,6,7,7], {
     produce: [],
     cycleTime: [],
     capacity: [7500,15000,30000,60000,120000,240000,480000,960000,1920000,3840000],
@@ -2001,7 +2034,7 @@ export const INFERNO_COST_ROWS: readonly CostRow[] = [
     [21227,49529,0,0,3600,[[14,1,3],[8,1,1]]],
     [93600,218427,0,0,43200,[[14,1,4]]],
   ], [0,1,2,3,4,5,5,5,5,5]],
-  // 14 Under Hall (special) — INFERNOYARDPROPS.as:1079
+  // 14 Under Hall (special) — INFERNOYARDPROPS.as:1079, levels 7-10 beta 12
   [14, "Under Hall", "special", 2, [
     [0,0,0,0,10,[]],
     [7000,7000,0,0,600,[[14,1,1]]],
@@ -2009,6 +2042,10 @@ export const INFERNO_COST_ROWS: readonly CostRow[] = [
     [240000,240000,0,0,57600,[[14,1,3]]],
     [1400000,1400000,0,0,172800,[[14,1,4]]],
     [7560000,7560000,0,0,345600,[[14,1,5]]],
+    [11000000,11000000,0,0,518400,[[14,1,6]]],
+    [14000000,14000000,0,0,691200,[[14,1,7]]],
+    [17000000,17000000,0,0,1036800,[[14,1,8]]],
+    [25000000,25000000,0,0,1209600,[[14,1,9]]],
   ], [1,1,1,1,1,1,1,1,1,1]],
   // 15 Compound (special) — INFERNOYARDPROPS.as:1223
   [15, "Compound", "special", 2, [
@@ -2023,12 +2060,14 @@ export const INFERNO_COST_ROWS: readonly CostRow[] = [
   [16, "Incubator Control Centre", "special", 2, [
     [4000000,4000000,4000000,0,90000,[[14,1,4],[13,2,3]]],
   ], [0,0,0,0,1,1,1]],
-  // 17 Block (wall) — INFERNOYARDPROPS.as:1343, upgrades need no hall (beta 8)
+  // 17 Block (wall) — INFERNOYARDPROPS.as:1343, upgrades need no hall (beta 8), levels 4-5 and 320 Blocks beta 12
   [17, "Block", "wall", 3, [
     [1000,0,0,0,5,[[14,1,2]]],
     [0,10000,0,0,5,[]],
     [100000,100000,0,0,5,[]],
-  ], [0,0,30,60,120,200,220]],
+    [200000,200000,0,0,5,[[14,1,8]]],
+    [400000,400000,0,0,5,[[14,1,10]]],
+  ], [0,0,30,60,120,200,220,260,280,300,320]],
   // 18 Stone Block (wall) — INFERNOYARDPROPS.as:1418
   [18, "Stone Block", "wall", 3, [
     [0,2000,0,0,5,[[14,1,3]]],
@@ -2482,7 +2521,7 @@ export const INFERNO_COST_ROWS: readonly CostRow[] = [
     [0,0,0,0,5,[[14,1,1]]],
     [0,0,0,0,5,[[14,1,1]]],
   ], [0,1,1,1,1,1]],
-  // 128 Compound (tower) — INFERNOYARDPROPS.as:6007
+  // 128 Compound (tower) — INFERNOYARDPROPS.as:6007, 3 from Under Hall 9, level 6 holds 1,500 (beta 12)
   [128, "Compound", "tower", 2, [
     [2160,2160,0,0,300,[[14,1,1]]],
     [8640,8640,0,0,4500,[[14,1,2]]],
@@ -2490,7 +2529,7 @@ export const INFERNO_COST_ROWS: readonly CostRow[] = [
     [138240,138240,0,0,28800,[[14,1,4]]],
     [552960,552960,0,0,72000,[[14,1,5]]],
     [2211840,2211840,0,0,144000,[[14,1,6],[8,1,1]]],
-  ], [0,1,1,1,1,1,1]],
+  ], [0,1,1,1,1,1,1,2,2,3,3]],
   // 129 Quake Tower (tower) — INFERNOYARDPROPS.as:6108
   [129, "Quake Tower", "tower", 3, [
     [312500,187500,125000,0,18000,[[14,1,3]]],
@@ -2544,8 +2583,9 @@ export const INFERNO_COST_ROWS: readonly CostRow[] = [
 
 /**
  * `[type, blocked, hp, fortify, capacity]`, one per Inferno row, in the shape of
- * {@link OUTPOST_TRAIT_ROWS}. `capacity` is the Housing Bunker's monster room
- * (`[200, 300, 520, 780, 1140, 1820]`) and the blocked Flinger's and Housing's.
+ * {@link OUTPOST_TRAIT_ROWS}. `capacity` is the Housing Bunker's (the
+ * Compound's) monster room (`[200, 300, 520, 780, 1140, 1500]`, level 6 cut from
+ * Flash's 1,820 in beta 12) and the blocked Flinger's and Housing's.
  */
 export const INFERNO_TRAIT_ROWS: readonly OutpostTraitRow[] = [
   [1, false, [500,950,1800,3400,6500,12000,24000,45000,85000,165000], [], []],
@@ -2553,21 +2593,36 @@ export const INFERNO_TRAIT_ROWS: readonly OutpostTraitRow[] = [
   [3, false, [500,950,1800,3400,6500,12000,24000,45000,85000,165000], [], []],
   [4, false, [500,950,1800,3400,6500,12000,24000,45000,85000,165000], [], []],
   [5, true, [4000,8000,16000,28000], [], [200,300,520,640,1140,1820]],
-  [6, false, [750,1400,2550,4750,8800,16250,30000,55600,105000,190000], [], []],
+  [6, false, [750,1400,2550,4750,8800,16250,30000,55600,105000,190000], [
+    [100000,100000,0,50000,10800,[[14,1,7]]],
+    [250000,250000,0,125000,21600,[[14,1,8]]],
+    [500000,500000,0,250000,43200,[[14,1,9]]],
+    [1000000,1000000,0,500000,86400,[[14,1,10]]],
+  ], []],
   [8, false, [4000,16000,32000,64000], [], []],
   [9, false, [16000,32000,64000], [], []],
   [10, false, [16000], [], []],
   [11, true, [5000,10000], [], []],
   [12, false, [4000], [], []],
   [13, false, [4000,16000,32000], [], []],
-  [14, true, [4000,8800,20000,42000,94000,200000], [], []],
+  [14, true, [4000,8800,20000,42000,94000,200000,300000,400000,500000,600000], [
+    [500000,500000,250000,250000,43200,[[14,1,7]]],
+    [1250000,1250000,625000,625000,86400,[[14,1,8]]],
+    [2500000,2500000,1250000,1250000,172800,[[14,1,9]]],
+    [5000000,5000000,2500000,2500000,345600,[[14,1,10]]],
+  ], []],
   [15, true, [4000,14000,25000,43000,75000,130000], [], [200,260,320,380,450,540]],
   [16, false, [64000], [], []],
   [17, false, [1000,2300,5750,18000,27000], [], []],
   [18, true, [3600], [], []],
   [19, true, [1000,1500,2250,3375,5000,7500,12000], [], [600,900,1200,1500,2100,3200,4800]],
   [20, true, [6000,9000,12600,17640,26460,34400,45000,58000,75500,98200], [], []],
-  [21, false, [6000,9000,12600,17640,26460,34400,45000], [], []],
+  [21, false, [6000,9000,12600,17640,26460,34400,45000], [
+    [250000,250000,125000,125000,21600,[[14,1,7]]],
+    [625000,625000,312500,312500,43200,[[14,1,8]]],
+    [1250000,1250000,625000,625000,86400,[[14,1,9]]],
+    [2500000,2500000,1250000,1250000,172800,[[14,1,10]]],
+  ], []],
   [22, true, [10000,24500,52000,75000], [], [380,450,540,640]],
   [23, true, [9000,12600,17640,26460,34400,42200], [], []],
   [24, false, [10], [], []],
@@ -2664,15 +2719,44 @@ export const INFERNO_TRAIT_ROWS: readonly OutpostTraitRow[] = [
   [118, true, [17640,34400,45000,58000,75500,90000], [], []],
   [119, true, [16000], [], []],
   [127, false, [1,1,1,1,1], [], []],
-  [128, false, [4000,14000,25000,43000,75000,130000], [], [200,300,520,780,1140,1820]],
-  [129, false, [10000,16000,22000,28000,34000,48000], [], []],
-  [130, false, [6000,9000,12600,17640,26460,34400,45000], [], []],
+  [128, false, [4000,14000,25000,43000,75000,130000], [], [200,300,520,780,1140,1500]],
+  [129, false, [10000,16000,22000,28000,34000,48000], [
+    [400000,400000,200000,200000,21600,[[14,1,7]]],
+    [1000000,1000000,500000,500000,43200,[[14,1,8]]],
+    [2000000,2000000,1000000,1000000,86400,[[14,1,9]]],
+    [4000000,4000000,2000000,2000000,172800,[[14,1,10]]],
+  ], []],
+  [130, false, [6000,9000,12600,17640,26460,34400,45000], [
+    [250000,250000,125000,125000,21600,[[14,1,7]]],
+    [625000,625000,312500,312500,43200,[[14,1,8]]],
+    [1250000,1250000,625000,625000,86400,[[14,1,9]]],
+    [2500000,2500000,1250000,1250000,172800,[[14,1,10]]],
+  ], []],
   [131, true, [100,100,100,100,100,100], [], []],
-  [132, false, [15000,22000,30000,49000,59000,70000], [], []],
+  [132, false, [15000,22000,30000,49000,59000,70000], [
+    [400000,400000,200000,200000,21600,[[14,1,7]]],
+    [1000000,1000000,500000,500000,43200,[[14,1,8]]],
+    [2000000,2000000,1000000,1000000,86400,[[14,1,9]]],
+    [4000000,4000000,2000000,2000000,172800,[[14,1,10]]],
+  ], []],
   [133, true, [100,100,100,100,100,100], [], []],
   [134, true, [100,100,100,100,100,100], [], []],
   [135, true, [100], [], []],
 ];
+
+/**
+ * The highest level each capped type reaches while the server's
+ * `INFERNO_NEXT` switch is off (owner, 18 Dec 2026, desk inferno-hide1:
+ * beta 12 ships the bigger yard hidden): the Under Hall at 6 and the Block at
+ * 3, as in beta 11 (`tools/lib/infernoYard.mjs`).
+ */
+export const INFERNO_TOPS_BEFORE_NEXT: Readonly<Record<number, number>> = { 14: 6, 17: 3 };
+
+/**
+ * The Compound's room by level while `INFERNO_NEXT` is off: Flash's, level 6
+ * at 1,820 (owner, 18 Dec 2026: kept until the bigger yard opens).
+ */
+export const COMPOUND_CAPACITY_BEFORE_NEXT: readonly number[] = [200, 300, 520, 780, 1140, 1820];
 
 /**
  * The types the Inferno build menu may offer: filed under one of the four menu

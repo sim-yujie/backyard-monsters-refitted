@@ -123,6 +123,16 @@ describe("rosterInRange", () => {
     expect(roster.flingerLevel).toBe(4);
   });
 
+  it("marks a shielded outpost's source with its shield's end and place, a main yard never (desk card pvp-war1)", () => {
+    const roster = rosterInRange(
+      { col: 100, row: 100 },
+      [ownCell(99, 100, { p: 1, pe: 5000, bid: "m" }), ownCell(101, 100, { b: 3, p: 1, pe: 7000, bid: "o1" }), ownCell(100, 101, { b: 3, bid: "o2" })],
+      null,
+    );
+    const byId = Object.fromEntries(roster.sources.map((source) => [source.baseid, source.shield]));
+    expect(byId).toEqual({ m: undefined, o1: { ends: 7000, col: 101, row: 100 }, o2: undefined });
+  });
+
   it("ignores an own cell whose flinger falls short", () => {
     // Main yard at level 1 reaches 4; this one is 7 away.
     const roster = rosterInRange({ col: 100, row: 100 }, [ownCell(107, 100, { f: 1 })], null);
@@ -159,6 +169,29 @@ describe("rosterInRange", () => {
       catapult: 0,
     });
     expect(plain).not.toHaveProperty("ranks");
+  });
+
+  it("before the load answers, Inferno monsters show their Inferno level and rank (inferno-ranks1)", () => {
+    // The fallback roster the attack fights with until `attackeracademy` and
+    // `attackerranks` arrive: the own-yard load's `infernoacademy`, not level 1.
+    const roster = rosterInRange({ col: 100, row: 100 }, [ownCell(100, 101)], {
+      champion: [],
+      type: "main",
+      academy: { C4: { level: 3, powerup: 2 } },
+      infernoacademy: { IC1: { level: 4, powerup: 3 }, IC2: { level: 2 } },
+      catapult: 0,
+    });
+    expect(roster.levels).toEqual({ C4: 3, IC1: 4, IC2: 2 });
+    expect(roster.ranks).toEqual({ C4: 2, IC1: 3 });
+    // No Inferno yard: nothing laid over, the main Academy and Lab as they are.
+    const plain = rosterInRange({ col: 100, row: 100 }, [ownCell(100, 101)], {
+      champion: [],
+      type: "main",
+      academy: { C4: { level: 3, powerup: 2 } },
+      catapult: 0,
+    });
+    expect(plain.levels).toEqual({ C4: 3 });
+    expect(plain.ranks).toEqual({ C4: 2 });
   });
 
   describe("the catapult level (#70)", () => {

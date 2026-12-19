@@ -40,6 +40,27 @@ export interface InfernoProgressRecord {
   readonly korathNoticeAt: number | null;
   /** One-time story popups shown, by key: unix seconds each. */
   readonly popupsSeen: Readonly<Record<string, number>>;
+  /** Unix seconds the pit raid was won and Moloch's Pit opened, or null (beta 12, `pit.ts`). */
+  readonly pitOpenedAt: number | null;
+  /** The pit raid's tries so far. */
+  readonly pitRaid: PitRaidRecord;
+  /** The pit floors in order, 1 once cleared. */
+  readonly pitDestroyed: readonly number[];
+  /** Best damage (0-100) on each pit floor, in order. */
+  readonly pitBest: readonly number[];
+  /** What each pit floor not yet cleared kept from the attacks on it, by base id. */
+  readonly pitYards: Readonly<Record<string, DescentYardState>>;
+  /** The pit milestones paid, by floor number: unix seconds each. */
+  readonly pitRewards: Readonly<Record<string, number>>;
+}
+
+/** The pit raid's tries (`inferno_progress.pit_raid`). */
+export interface PitRaidRecord {
+  readonly tries: number;
+  /** Unix seconds the last one landed, or null. */
+  readonly lastAt: number | null;
+  /** The best share of the yard left standing, 0-1. */
+  readonly best: number;
 }
 
 export const NO_INFERNO_PROGRESS: InfernoProgressRecord = {
@@ -54,7 +75,16 @@ export const NO_INFERNO_PROGRESS: InfernoProgressRecord = {
   korathUnlockedAt: null,
   korathNoticeAt: null,
   popupsSeen: {},
+  pitOpenedAt: null,
+  pitRaid: { tries: 0, lastAt: null, best: 0 },
+  pitDestroyed: [],
+  pitBest: [],
+  pitYards: {},
+  pitRewards: {},
 };
+
+/** The most pit floors a stored array is read for (`PitConfig.ts` `PIT_FLOORS_MAX`). */
+const PIT_FLOORS_READ = 60;
 
 /** The Descent's yards (`maproom_inferno/DescentLayer.as:299-311`, ids 201-213). */
 export const DESCENT_YARDS = 13;
@@ -62,9 +92,22 @@ export const DESCENT_YARDS = 13;
 const seconds = (date: Date | null | undefined): number | null =>
   date ? Math.floor(new Date(date).getTime() / 1000) : null;
 
-/** Whole numbers from a stored array, anything else read as 0. */
-const numbers = (raw: unknown): number[] =>
-  Array.isArray(raw) ? raw.slice(0, DESCENT_YARDS).map((value) => Math.max(0, Math.floor(Number(value)) || 0)) : [];
+/** Whole numbers from a stored array (its first `length`), anything else read as 0. */
+const numbers = (raw: unknown, length: number = DESCENT_YARDS): number[] =>
+  Array.isArray(raw) ? raw.slice(0, length).map((value) => Math.max(0, Math.floor(Number(value)) || 0)) : [];
+
+/** The stored pit raid tries, read safely. */
+const pitRaidOf = (raw: unknown): PitRaidRecord => {
+  const value = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const tries = Math.max(0, Math.floor(Number(value.tries)) || 0);
+  const lastAt = Math.floor(Number(value.lastAt));
+  const best = Number(value.best);
+  return {
+    tries,
+    lastAt: Number.isFinite(lastAt) && lastAt > 0 ? lastAt : null,
+    best: Number.isFinite(best) ? Math.max(0, Math.min(1, best)) : 0,
+  };
+};
 
 const popups = (raw: unknown): Record<string, number> =>
   raw && typeof raw === "object" && !Array.isArray(raw)
@@ -120,6 +163,12 @@ export const progressRecordOf = (row: InfernoProgress | null | undefined): Infer
         korathUnlockedAt: seconds(row.korath_unlocked_at),
         korathNoticeAt: seconds(row.korath_notice_at),
         popupsSeen: popups(row.popups_seen),
+        pitOpenedAt: seconds(row.pit_opened_at),
+        pitRaid: pitRaidOf(row.pit_raid),
+        pitDestroyed: numbers(row.pit_destroyed, PIT_FLOORS_READ),
+        pitBest: numbers(row.pit_best, PIT_FLOORS_READ),
+        pitYards: descentYards(row.pit_yards),
+        pitRewards: popups(row.pit_rewards),
       }
     : NO_INFERNO_PROGRESS;
 

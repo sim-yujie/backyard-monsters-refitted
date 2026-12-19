@@ -168,14 +168,6 @@
     right: 28px;
     width: 92px;
   }
-
-  /* Centred over Build (28px in, 92px wide); 298px clears Collect all. */
-  .overlay__layer:has(> .yard-dock--bubbles):not(:has(> .planner-bar)) > .yard-viewtools--rail {
-    top: auto;
-    right: calc(28px + 46px - 35px);
-    bottom: 298px;
-    transform: none;
-  }
 }
 
 /* A phone held upright: the switcher over Map and Friends beside it in the
@@ -190,11 +182,7 @@
     --bubble-step: 60px;
   }
 
-  /* 101px (108px before the Friends button): Monsters' word keeps 8px from
-     Friends' on its left and Build's on its right in Classic, whose signs are
-     the wider (tester, 9 Nov: the Friends and Monsters ribbons touched). */
-  .yard-dock__right > .bubble-menu,
-  .yard-dock--bubbles .yard-dock__right > .yard-dock__button--monsters {
+  .yard-dock__right > .bubble-menu {
     right: 101px;
   }
 
@@ -237,24 +225,6 @@
     transform-origin: bottom center;
   }
 
-  /* The rail a little tighter, so it ends above Build rather than on it. */
-  .overlay__layer:has(> .yard-dock--bubbles) > .yard-viewtools--rail {
-    top: calc(var(--hud-height) + var(--space-1));
-    gap: 4px;
-    padding: 4px;
-  }
-
-  .overlay__layer:has(> .yard-dock--bubbles) > .yard-viewtools--rail .yard-zoom {
-    gap: 4px;
-  }
-
-  .overlay__layer:has(> .yard-dock--bubbles) > .yard-viewtools--rail .yard-zoom__step,
-  .overlay__layer:has(> .yard-dock--bubbles) > .yard-viewtools--rail .yard-viewtools__overview {
-    width: 36px;
-    min-width: 36px;
-    height: 36px;
-  }
-
   .yard-dock--bubbles .yard-dock__right > .yard-dock__button--kits {
     bottom: var(--space-4);
   }
@@ -278,10 +248,6 @@
 
 /* Classic's ribbon ends are wider than Modern's: in a row the neighbours'
    ends touched ("Mail", "Defences", "Alerts"); shorter ends keep them apart. */
-:root[data-skin="flash"] .bubble-menu--grid .bubble-menu__fan .yard-dock__label {
-  border-width: 0 9px;
-  border-image-width: 0 9px;
-}
 
 .bubble-menu--grid.bubble-menu--open .bubble-menu__fan > .yard-dock__button {
   transform: translate(

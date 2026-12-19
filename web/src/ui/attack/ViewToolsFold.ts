@@ -1,4 +1,5 @@
 import { icon } from "@/ui/maproom1/icons";
+import "@/ui/styles/kit-bars.css";
 
 /**
  * The attack's overview map and zoom, folded on a phone (#381): the two sat
@@ -16,7 +17,8 @@ export class ViewToolsFold {
   ) {
     this.button = document.createElement("button");
     this.button.type = "button";
-    this.button.className = "btn attack-viewtools__fold";
+    // The kit's small dark riveted key, as the strip's "?" (kit-bars.css).
+    this.button.className = "btn kit-key attack-viewtools__fold";
     this.button.append(icon("map", 22, "map-icon"));
     this.button.setAttribute("aria-label", "Overview map and zoom");
     this.button.title = "Overview map and zoom";

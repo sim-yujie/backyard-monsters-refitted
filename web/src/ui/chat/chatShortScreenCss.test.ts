@@ -88,7 +88,7 @@ describe("chat.css: the open box never runs under the left dock", () => {
 
   it("on a short screen the switcher, Map, Friends and a friend's Prev/Next hide while the box is open", () => {
     for (const part of ["> .yard-dock .yard-dock__left", "> .friends-button", "> .friend-hop"]) {
-      expect(short).toContain(`.overlay__layer:has(> .chat-box--open) ${part}`);
+      expect(short).toContain(`.overlay__layer:has(> .chat-box--open:not(.chat-box--ticker)) ${part}`);
     }
     // Hidden, not removed: Friends keeps measuring Map's box for its place.
     expect(short).toMatch(/\.friend-hop\s*\{\s*visibility:\s*hidden;\s*\}/);

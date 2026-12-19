@@ -178,9 +178,36 @@ export interface BugReportDetail extends Omit<BugReportSummary, "preview" | "unr
   awards: ShinyAwardView[];
 }
 
+/**
+ * The Errors list's three lists (owner, 17 Dec 2026): Needs action (errors in the game's own code
+ * or on the server, the only ones counted), Watch (not crashes: graphics fallbacks kept as info,
+ * graphics trouble on some devices, dropped connections), Noise (browser add-ons and apps).
+ */
+export type ErrorBucket = "action" | "watch" | "noise";
+
+/** One message that folded into a group, with its own total. */
+export interface ErrorVersion {
+  message: string;
+  place: string;
+  count: number;
+  lastSeen: string;
+}
+
 export interface ErrorGroup {
   id: number;
   source: ErrorSource;
+  /** Which list it is in; missing from an older server (read as Needs action). */
+  bucket?: ErrorBucket;
+  /** Why it is in that list, in plain words. */
+  why?: string;
+  /** `info` for a graphics fallback the game handled, not an error. */
+  level?: "error" | "info";
+  /** How many stored kinds folded into this group (near-copies of one message). */
+  kinds?: number;
+  /** The different messages folded in, most frequent first (the first 20). */
+  versions?: ErrorVersion[];
+  /** How many different messages folded in, in all. */
+  versionCount?: number;
   message: string;
   place: string;
   stack: string;
@@ -208,6 +235,15 @@ export interface ErrorTotals {
   browser: { kinds: number; occurrences: number };
   server: { kinds: number; occurrences: number };
 }
+
+/** Groups (after folding) and reports in one list. */
+export interface BucketCount {
+  groups: number;
+  reports: number;
+}
+
+/** Each source's three lists, counted. */
+export type BucketTotals = Record<ErrorSource, Record<ErrorBucket, BucketCount>>;
 
 export interface Problem {
   key: string;
@@ -541,8 +577,27 @@ export const fetchAttackLog = (userid: number, query: AttackLogQuery): Promise<E
 
 // ---- Flagged players (server: services/admin/flaggedPlayers.ts) ----
 
-/** fight: the attack save disagreed with the server's replay; economy: a yard save broke a rule; attack: a tampered attack load. */
-export type CheatKind = "fight" | "economy" | "attack" | "other";
+/**
+ * fight: the attack save disagreed with the server's replay; economy: a yard
+ * save broke a rule; attack: a tampered attack load; yardSave: a hand-made
+ * yard save, refused; loot: an attack save claimed more loot than allowed.
+ */
+export type CheatKind = "fight" | "economy" | "attack" | "yardSave" | "loot" | "other";
+/**
+ * Why an entry is tucked away: only the siege differs, a known game bug since
+ * fixed caused it, or it came within 3 h after an update.
+ */
+export type CheatQuiet = "siege" | "bug" | "update";
+/** A known game bug, since fixed, that made the checks flag honest players (server `knownFlagBugs.ts`). */
+export interface CheatBug {
+  id: string;
+  /** "Descent loot": shown as "Known bug: Descent loot, fixed in 9". */
+  label: string;
+  /** The release that fixed it ("11.9"). */
+  fixedIn: string;
+  /** What went wrong, one sentence. */
+  why: string;
+}
 /** refused: the server did not take the save; flagged: taken and only recorded. */
 export type CheatOutcome = "refused" | "flagged";
 
@@ -551,7 +606,7 @@ export type CheatOutcome = "refused" | "flagged";
  * Descent yard, a Moloch tribe, a Map Room 1 tribe), or "unknown" for an old
  * fight entry that did not say.
  */
-export type CheatYardKind = "yard" | "descent" | "inferno-tribe" | "mr1-tribe" | "unknown";
+export type CheatYardKind = "yard" | "descent" | "inferno-tribe" | "mr1-tribe" | "event-yard" | "wasteland" | "unknown";
 
 export interface CheatYard {
   /** Tells yards apart: "save:1200", "descent:201", "base:201"... */
@@ -573,6 +628,24 @@ export interface CheatEntry {
   baseid: string | null;
   message: string;
   yard: CheatYard | null;
+  /** Came within 3 h after the server started (an update or restart). */
+  afterUpdate: boolean;
+  /** The known bug, since fixed, that caused it; null for none. */
+  bug: CheatBug | null;
+  /** Why this entry alone is tucked away; null for a real one. */
+  quiet: CheatQuiet | null;
+  /** Its try, newest 0: entries with the same number are one try (retries folded in). */
+  try: number;
+}
+
+/** Counts per check: fight and economy split by outcome. */
+export interface CheatCounts {
+  fight: Record<CheatOutcome, number>;
+  economy: Record<CheatOutcome, number>;
+  attack: number;
+  yardSave: number;
+  loot: number;
+  other: number;
 }
 
 export interface CheatPlayer {
@@ -582,18 +655,30 @@ export interface CheatPlayer {
   gone: boolean;
   violations: number;
   attackViolations: number;
-  counts: {
-    fight: Record<CheatOutcome, number>;
-    economy: Record<CheatOutcome, number>;
-    attack: number;
-    other: number;
-  };
+  /** Every entry, as stored. */
+  counts: CheatCounts;
   fields: { name: string; count: number }[];
   yards: (CheatYard & { count: number })[];
   first: string | null;
   last: string | null;
   entries: number;
   banReason: { message: string; time: string | null } | null;
+  /** The entries tidied (owner, 17 Dec 2026): real tries, tucked-away tries, retries folded. */
+  tidy: {
+    /** Real tries, a retry minutes apart counted once. */
+    real: number;
+    realCounts: CheatCounts;
+    realFields: { name: string; count: number }[];
+    lastReal: string | null;
+    /** Tries tucked away for coming within 3 h after an update. */
+    afterUpdate: number;
+    /** Tries tucked away for differing only on the siege. */
+    siegeOnly: number;
+    /** Tries tucked away as a known bug's (since fixed), by bug; only bugs with a try. */
+    knownBugs: (CheatBug & { count: number })[];
+    /** Entries folded into another as retries. */
+    folded: number;
+  };
 }
 
 export const fetchCheatPlayers = (): Promise<Envelope<{ players: CheatPlayer[] }>> => adminGet(`${ADMIN}/flagged`);
@@ -721,11 +806,26 @@ export const giveShiny = (
 ): Promise<Envelope<{ award: ShinyAwardView; already: boolean; report?: BugReportDetail }>> =>
   adminPost(`${ADMIN}/shiny`, award);
 
+/** A list's groups and reports for the source shown (both sources added for "All"), or null from an older server. */
+export const bucketCount = (
+  buckets: BucketTotals | null,
+  source: ErrorSource | "all",
+  bucket: ErrorBucket,
+): BucketCount | null => {
+  if (!buckets) return null;
+  const sources: ErrorSource[] = source === "all" ? ["browser", "server"] : [source];
+  return sources.reduce<BucketCount>(
+    (sum, s) => ({ groups: sum.groups + buckets[s][bucket].groups, reports: sum.reports + buckets[s][bucket].reports }),
+    { groups: 0, reports: 0 },
+  );
+};
+
 export const fetchErrors = (
   source: ErrorSource | "all",
   sort: "last" | "count",
-): Promise<Envelope<{ groups: ErrorGroup[]; totals: ErrorTotals }>> =>
-  adminGet(`${ADMIN}/errors`, { source: source === "all" ? undefined : source, sort, limit: 100 });
+  bucket: ErrorBucket = "action",
+): Promise<Envelope<{ groups: ErrorGroup[]; totals: ErrorTotals; buckets?: BucketTotals }>> =>
+  adminGet(`${ADMIN}/errors`, { source: source === "all" ? undefined : source, sort, bucket, limit: 100 });
 
 /**
  * A bug report's screenshot or added picture, as a blob URL: an `<img src>`
@@ -865,7 +965,22 @@ export interface PlayerModeration {
   reportsAgainst: number;
   /** Their weekly quests' pace: Fighting and Resources multipliers (1 = normal); null before they had one. */
   questPace?: { fighting: number; resources: number } | null;
+  /** Map Room 1 pairs split for good by the newcomer split (beta 12), newest first. Older servers send none. */
+  splits?: PlayerSplit[];
   log: ModerationEntry[];
+}
+
+/** One Map Room 1 newcomer split, from the shown player's side. */
+export interface PlayerSplit {
+  /** The other player. */
+  userid: number;
+  username: string | null;
+  /** "attacker": the shown player made the one-sided attacks; "newcomer": they took them. */
+  side: "attacker" | "newcomer";
+  attacks: number;
+  attackerLevel: number;
+  newcomerLevel: number;
+  at: string;
 }
 
 /** One chat report, newest first in the list. */
@@ -1465,3 +1580,31 @@ export const fetchModConversations = (
 
 export const fetchModConversation = (threadid: number): Promise<Envelope<{ conversation: ModConversation }>> =>
   adminGet(`${ADMIN}/modmail/${threadid}`);
+
+/**
+ * The server fund (server `controllers/serverFund/routes.ts`, owner 15 Dec
+ * 2026): this month's donations and the monthly server cost, both typed by
+ * the owner; the game's Notice Board shows them on its News tab.
+ */
+export interface ServerFundStored {
+  goal: number;
+  donated: number;
+  /** "YYYY-MM" (Philippine time) the donations were typed for; null if never. */
+  month: string | null;
+}
+
+export interface ServerFundPanelView {
+  stored: ServerFundStored;
+  /** This month, "YYYY-MM", Philippine time. */
+  month: string;
+  /** What players see now; null while no monthly cost is set (no card). */
+  fund: { goal: number; donated: number; month: string } | null;
+  updatedAt: string | null;
+  updatedBy: number | null;
+  max: number;
+}
+
+export const fetchServerFundPanel = (): Promise<Envelope<ServerFundPanelView>> => adminGet(`${ADMIN}/server-fund`);
+
+export const changeServerFund = (change: { goal: number; donated: number }): Promise<Envelope<ServerFundPanelView>> =>
+  adminPost(`${ADMIN}/server-fund`, change as unknown as JsonBody);

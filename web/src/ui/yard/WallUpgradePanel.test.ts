@@ -293,7 +293,9 @@ describe("wallUpgradePanel picking", () => {
     const yard = yardOf({ r1: 0, r2: 25_000 }, 10);
     const harness = pickOpen(yard, [1, 2, 3, 4]);
 
-    expect(harness.read(".planner-walls__note")).toContain("Pick fewer, or press Affordable");
+    // No line under it: the greyed Upgrade says why on a tap (owner, 18 Dec 2026).
+    expect(harness.container.querySelector(".planner-walls__note")).toBeNull();
+    expect(harness.confirm.title).toContain("Pick fewer, or press Affordable");
     expect(harness.container.querySelector(".planner-cost__row--short")).not.toBeNull();
     expect(harness.confirm.disabled).toBe(true);
 
@@ -301,8 +303,8 @@ describe("wallUpgradePanel picking", () => {
     expect(harness.onPick).toHaveBeenLastCalledWith([1, 2]);
 
     harness.panel.setNodes(nodesOf(yard, [1, 2]));
-    expect(harness.read(".planner-walls__note")).toBe("");
     expect(harness.confirm.disabled).toBe(false);
+    expect(harness.read(".planner-walls__bar-words")).toBe("2 / 2");
   });
 
   it("shows Affordable pressed, not greyed, while the pick is what it would pick", () => {
@@ -410,6 +412,7 @@ describe("wallUpgradePanel picking", () => {
     expect(chip.classList.contains("planner-walls__cost--short")).toBe(true);
     expect(chip.title).toContain("30,000");
     expect(chip.title).toContain("5,000 short");
-    expect(harness.container.querySelector(".planner-walls__cost--time")).not.toBeNull();
+    // No "Instant" time chip: a wall batch always finishes on payment (owner, 18 Dec).
+    expect(harness.container.querySelector(".planner-walls__cost--time")).toBeNull();
   });
 });

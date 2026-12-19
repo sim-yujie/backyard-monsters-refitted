@@ -120,12 +120,17 @@ interface MemberRow {
   basesaveid: number | null;
 }
 
-/** Members' rows, locked in userid order so two trades between the same pair cannot deadlock. */
-const lockMembers = async (tx: EntityManager, userids: number[]): Promise<Map<number, MemberRow>> => {
+/**
+ * Members' rows, locked in userid order so two trades between the same pair cannot deadlock.
+ * FOR NO KEY UPDATE, not FOR UPDATE: a row written meanwhile that names the player (a help, a feed
+ * line: its foreign key check) goes through instead of waiting, which deadlocked with a help that
+ * held the yard a trade then wanted (live, 9 Dec 2026). Exported for its database test.
+ */
+export const lockMembers = async (tx: EntityManager, userids: number[]): Promise<Map<number, MemberRow>> => {
   const sorted = [...new Set(userids)].sort((a, b) => a - b);
   const rows = await tx.execute<{ userid: number | string; username: string; alliance_id: number | null; basesaveid: number | null }[]>(
     `SELECT userid, username, alliance_id, save_basesaveid AS basesaveid FROM bym."user"
-      WHERE userid IN (${sorted.map(() => "?").join(", ")}) ORDER BY userid FOR UPDATE`,
+      WHERE userid IN (${sorted.map(() => "?").join(", ")}) ORDER BY userid FOR NO KEY UPDATE`,
     sorted
   );
   return new Map(

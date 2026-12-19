@@ -55,6 +55,8 @@ import { clearExpiredStoreItems } from "../../../services/base/clearExpiredStore
 import { syncDerivedLevels } from "../../../services/yard/derivedLevels.js";
 import { catchUpOwnerOutpost, catchUpOwnerYard } from "../../yard/yardRoute.js";
 import { infernoLoadState, underHallOnceDescended } from "../../inferno/infernoState.js";
+import { rosterOnceDescended } from "../../../services/yard/hccInferno.js";
+import { infernoAcademyOf, infernoMonstersAcademy } from "../../../services/inferno/surfaceLevels.js";
 import { emergenceOnLoad, type EmergenceOnLoad } from "../../../services/inferno/emergenceOnLoad.js";
 import {
   frostChainLoadState,
@@ -136,7 +138,7 @@ const ownCoinsOnLoad = async (
 
 export const baseLoad: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
-  const { baseid, type, mapversion: requestedVersion, attackData, screen, smartmoves } = BaseLoadSchema.parse(
+  const { baseid, type, mapversion: requestedVersion, attackData, screen, smartmoves, shields } = BaseLoadSchema.parse(
     ctx.request.body
   );
 
@@ -238,6 +240,7 @@ export const baseLoad: KoaController = async (ctx) => {
         baseid,
         mapversion,
         attackerLevel,
+        keepShields: shields === "keep",
       }));
       break;
 
@@ -250,11 +253,15 @@ export const baseLoad: KoaController = async (ctx) => {
       if (!ctx.meetsDiscordAgeCheck && !MR1_TRIBE_IDS.has(baseid) && !isEventYardId(baseid)) throw discordAgeErr();
       
       await validateAttack(user, attackData, mapversion, oldPageLog);
-      const start = () => baseModeAttack({ user, baseid, mapversion, attackerLevel });
+      const start = (keepShields: boolean) => baseModeAttack({ user, baseid, mapversion, attackerLevel, keepShields });
       // Smart moving (beta 9): the saved plan's army moves into the yards in
       // range first, in this same request, and goes back should the attack
-      // not start (`smartMove.ts`).
-      const started = smartmoves === undefined ? await start() : await startWithSmartMoves(user, baseid, smartmoves, start);
+      // not start (`smartMove.ts`). Whether the shielded outposts in reach
+      // fling is then the moves' to say (desk card pvp-war1).
+      const started =
+        smartmoves === undefined
+          ? await start(shields === "keep")
+          : await startWithSmartMoves(user, baseid, smartmoves, start, shields === "use");
       ({ save: baseSave, defenderForces, championBrains, championHealth, attackerAcademy, attackerRanks, flingRoom } =
         started);
       smartMoved = (started as { smartMoved?: SmartMoved }).smartMoved;
@@ -311,6 +318,8 @@ export const baseLoad: KoaController = async (ctx) => {
   let emergence: EmergenceOnLoad | undefined;
   let frostChain: FrostChainOnLoad | undefined;
   let underHall: number | undefined;
+  /** Inferno monsters the main yard's HCC may hatch, at their Inferno Academy levels (13 Dec 2026). */
+  let infernoHatch: Record<string, number> | null = null;
   /** A wild monster raid this load landed (patch 7.5), for the yard's result popup. */
   let raidLanded: RaidResult | null = null;
   let raidKept: string | undefined;
@@ -376,6 +385,8 @@ export const baseLoad: KoaController = async (ctx) => {
     );
     // The Under Hall the main yard's Inferno buildings count by (WP 6.1).
     underHall = emergence && (await underHallOnceDescended(postgres.em, user.userid, emergence.progress, baseSave));
+    // Which Inferno monsters its HCC hatches, once the Descent is beaten (`hccInferno.ts`).
+    infernoHatch = emergence ? await rosterOnceDescended(postgres.em, user.userid, emergence.progress, baseSave) : null;
   } else if (
     type === BaseMode.BUILD &&
     isOwner &&
@@ -386,6 +397,14 @@ export const baseLoad: KoaController = async (ctx) => {
     const outpost = baseSave.type === BaseType.OUTPOST ? String(baseSave.baseid) : null;
     notifications = await notifyAndCount(postgres.em, user.userid, outpost, "away", completed);
   }
+
+  // The owner's Inferno monsters' Inferno levels and Infernal Lab ranks, on a
+  // build load of a main yard or outpost, as the server's defence and attack
+  // starts read them (desk inferno-ranks1, `infernoMonstersAcademy`).
+  const infernoAcademy =
+    type === BaseMode.BUILD && isOwner && !isInferno
+      ? infernoMonstersAcademy(await infernoAcademyOf(userSave))
+      : null;
 
   // Only a client on Map Room 1 asks for its tribes (the web never does).
   if (type === BaseMode.BUILD && requestedVersion === MapRoomVersion.V1 && mapversion === MapRoomVersion.V1) {
@@ -721,6 +740,10 @@ export const baseLoad: KoaController = async (ctx) => {
     ...(raidLanded && { raidresult: raidLanded }),
     ...(lastRaid !== undefined && { lastraid: lastRaid }),
     ...(emergence && { infernostate: infernoLoadState(emergence, baseSave, getCurrentDateTime(), underHall) }),
+    // The Inferno monsters the main yard's HCC may hatch, id → Inferno Academy level.
+    ...(infernoHatch && { infernohatch: infernoHatch }),
+    // The Inferno monsters' Inferno levels and Infernal Lab ranks on the surface.
+    ...(infernoAcademy && { infernoacademy: infernoAcademy }),
     // Frostmaw's Christmas chain, while its run is on: the storm and the
     // watcher this load played, and the watcher's footprints.
     ...(frostChain && { frostchain: frostChainLoadState(frostChain) }),

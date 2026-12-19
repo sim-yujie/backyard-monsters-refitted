@@ -53,7 +53,8 @@ export class NavPanel {
     // A rename or pin (the yard card, the yard switcher) shows here at once,
     // not only after the next yard load (tester, 9 Nov).
     this.stopLabels = onOutpostLabels(() => this.drawOutposts());
-    this.panel = new Panel({ title: "Find a place", closable: false, className: "map-panel" });
+    // `kit win-maproom`: the junkyard kit (kit.css, maproom.css; owner 18 Dec 2026).
+    this.panel = new Panel({ title: "Find a place", closable: false, className: "map-panel kit win-maproom" });
     this.element = this.panel.element;
 
     const actions = document.createElement("div");

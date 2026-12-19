@@ -132,7 +132,8 @@ describe("the quiet-login flag", () => {
 describe("the yard's own pop-ups on login", () => {
   it("off (every player): What's new, Slow internet?, announcements, team notices and the weekend pop-up as before", async () => {
     stops = await openYard();
-    expect(spies.openWhatsNew).toHaveBeenCalledTimes(1);
+    // "What's new" takes its turn with the other pop-ups (beta 12): it looks for a free screen after a moment.
+    await vi.waitFor(() => expect(spies.openWhatsNew).toHaveBeenCalledTimes(1), { timeout: 3_000 });
     expect(spies.whatsNewMarkSeen).toHaveBeenCalledWith("6.15");
     expect(spies.suggestLowOnce).toHaveBeenCalledTimes(1);
     expect(spies.queueStart).toHaveBeenCalledTimes(1);

@@ -15,7 +15,8 @@ import { TRIBE_NAMES, planNeeds, type PlanShortfall } from "./attackPlan.js";
 import { findAttackPlan, type StoredPlan } from "./attackPlanStore.js";
 import { AUTO_ATTACK_LOCK_SECONDS, autoAttackLockKey, campOf, type Camp, type NoRoom } from "./autoAttack.js";
 import { movesKey, type MovePlan, type YardMove } from "./movePlan.js";
-import { makeRepeatMoves, repeatPlanFor, undoRepeatMoves, type YardLabel } from "./repeatMoves.js";
+import { makeRepeatMoves, shieldAwarePlan, undoRepeatMoves, type YardLabel } from "./repeatMoves.js";
+import type { ShieldedYard } from "../../maproom/v2/shieldedYards.js";
 
 /**
  * Smart moving for hand attacks (beta 9, owner's grilling of 24 Nov 2026).
@@ -40,6 +41,12 @@ import { makeRepeatMoves, repeatPlanFor, undoRepeatMoves, type YardLabel } from 
  *   every check that writes nothing runs before the moves, and should the
  *   attack still not start (any refusal), the moves go back
  *   ({@link undoRepeatMoves}).
+ * - Shielded outposts (owner, 15 Dec 2026, desk card pvp-war1): the army is
+ *   gathered into the yards in range without a shield first, so the attack
+ *   leaves the shielded ones out and none loses its shield. Only when that
+ *   cannot work, the offer names the shielded outposts the moves would use
+ *   (`shielded`), the web warns, and "Move & attack" goes on only with the
+ *   player's yes (`shields: "use"` on the attack load).
  */
 
 /** What the web offers on Attack, as `POST /worldmapv2/smartmove` answers it. */
@@ -76,6 +83,12 @@ export interface SmartMoveAnswer {
   readonly noRoom: NoRoom | null;
   /** Where each yard the moves or the room name sits. */
   readonly yards: Readonly<Record<string, YardLabel>>;
+  /**
+   * The shielded outposts in range the moves cannot do without (desk card
+   * pvp-war1): the web asks before "Move & attack". Empty when the army can
+   * be gathered into the yards without a shield.
+   */
+  readonly shielded: readonly ShieldedYard[];
 }
 
 /** The camp's damage now; 0 once it has regenerated. */
@@ -87,10 +100,16 @@ const handMoves = async (
   camp: Camp,
   stored: StoredPlan,
   now: number,
-): Promise<{ move: MovePlan; reaching: string[]; yards: Record<string, YardLabel> }> => {
-  const reaching = await ownYardsInReach(user, camp.cell);
-  const { move, labels } = await repeatPlanFor(user, planNeeds(stored.plan).monsters, reaching, now);
-  return { move, reaching, yards: labels };
+): Promise<{
+  move: MovePlan;
+  reaching: string[];
+  yards: Record<string, YardLabel>;
+  keepShields: boolean;
+  shielded: readonly ShieldedYard[];
+}> => {
+  const inReach = await ownYardsInReach(user, camp.cell);
+  const plan = await shieldAwarePlan(user, planNeeds(stored.plan).monsters, inReach, now);
+  return { move: plan.move, reaching: plan.reaching, yards: plan.labels, keepShields: plan.keepShields, shielded: plan.shielded };
 };
 
 /**
@@ -109,7 +128,7 @@ export const smartMoveFor = async (user: User, baseid: string): Promise<SmartMov
   const now = getCurrentDateTime();
   const camp = await campOf(userSave, baseid, now);
   const head = { tribe: TRIBE_NAMES[camp.key.wmid] ?? "Wild monster", level: camp.key.level, damage: damageOf(camp) };
-  const nothing = { monsters: {}, moves: [], movesKey: null, missing: [], noRoom: null, yards: {} };
+  const nothing = { monsters: {}, moves: [], movesKey: null, missing: [], noRoom: null, yards: {}, shielded: [] };
   if (user.smart_moving_off) return { baseid, verdict: "off", camp: null, ...nothing };
 
   const stored = await findAttackPlan(user.userid, camp.key);
@@ -119,13 +138,14 @@ export const smartMoveFor = async (user: User, baseid: string): Promise<SmartMov
   const { verdict: range } = await rangeCheckV2(user, { baseid, cell: camp.cell });
   if (!range.ok) return { baseid, verdict: "outOfRange", camp: head, ...nothing, monsters };
 
-  const { move, yards } = await handMoves(user, camp, stored, now);
+  const { move, yards, shielded } = await handMoves(user, camp, stored, now);
   const base = { baseid, camp: head, ...nothing, monsters, yards };
   switch (move.kind) {
     case "ready":
+      // Ready only with the shielded outposts flinging: the Attack window asks about them.
       return { ...base, verdict: "ready" };
     case "moves":
-      return { ...base, verdict: "moves", moves: move.moves, movesKey: movesKey(move.moves) };
+      return { ...base, verdict: "moves", moves: move.moves, movesKey: movesKey(move.moves), shielded };
     case "short":
       return {
         ...base,
@@ -163,10 +183,15 @@ export interface SmartMoved {
  * @param user - The player, with their main save populated.
  * @param baseid - The camp.
  * @param acceptedKey - The `movesKey` the sheet showed.
- * @param start - Starts the attack; runs after the moves.
+ * @param start - Starts the attack; runs after the moves. `keepShields`:
+ *   the moves gathered the army without the shielded outposts in range, so
+ *   the attack leaves them out (desk card pvp-war1).
+ * @param useShields - The player said yes to the moves that need their
+ *   shielded outposts (`shields: "use"`). Without it such moves are refused
+ *   `shielded`, before anything moves.
  * @throws {ClientSafeError} `autoAttackRefusedErr` (`smartMoveOff`,
  *   `notMapRoom2`, `notACamp`, `noPlan`, `outOfRange`, `inFlight`,
- *   `movesChanged`, and `missing` / `noRoom` when the army can no longer be
+ *   `movesChanged`, `shielded`, and `missing` / `noRoom` when the army can no longer be
  *   gathered), `baseUnderAttackErr`, `lastAttackLandingErr`, or whatever
  *   `start` throws, each with no move left behind.
  */
@@ -174,7 +199,8 @@ export const startWithSmartMoves = async <T>(
   user: User,
   baseid: string,
   acceptedKey: string,
-  start: () => Promise<T>,
+  start: (keepShields: boolean) => Promise<T>,
+  useShields = false,
 ): Promise<T & { smartMoved: SmartMoved }> => {
   const userid = user.userid;
   const userSave: Save = user.save!;
@@ -198,18 +224,20 @@ export const startWithSmartMoves = async <T>(
     const { verdict: range } = await rangeCheckV2(user, { baseid, cell: camp.cell });
     if (!range.ok) throw autoAttackRefusedErr("outOfRange");
 
-    const { move, yards } = await handMoves(user, camp, stored, now);
+    const { move, yards, keepShields, shielded } = await handMoves(user, camp, stored, now);
     if (move.kind === "short") {
       const missing = move.short.map((item) => ({ kind: "monster" as const, id: item.id, need: item.need, have: item.have }));
       throw autoAttackRefusedErr("missing", { missing });
     }
     if (move.kind === "housing") throw autoAttackRefusedErr("noRoom", { noRoom: { need: move.need, free: move.free }, yards });
     if (move.kind !== "moves" || movesKey(move.moves) !== acceptedKey) throw autoAttackRefusedErr("movesChanged");
+    // Moves that need the shielded outposts, which the player has not said yes to.
+    if (shielded.length > 0 && !useShields) throw autoAttackRefusedErr("shielded", { shielded });
 
     const moved = await makeRepeatMoves(user, move.moves, now);
     let started: T;
     try {
-      started = await start();
+      started = await start(keepShields);
     } catch (err) {
       // The attack did not start: every monster goes back where it came from.
       await undoRepeatMoves(user, moved, now);

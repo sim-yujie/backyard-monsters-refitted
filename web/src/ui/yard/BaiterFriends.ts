@@ -266,7 +266,7 @@ export class BaiterFriends {
     sendTop.addEventListener("click", () => void this.send(sendTop));
     tools.append(chips, box, sendTop);
     // Under the pinned chips, so on a phone it scrolls away with the list rather than taking room.
-    const lead = make("p", "baiter__note baiter-friends__lead", "Invited players can test your main yard for 24 h with a free army. Nothing is lost.");
+    const lead = make("p", "baiter__note baiter-friends__lead", "They test your main yard for 24 h with a free army. Nothing is lost.");
     pick.append(tools, lead, this.status, list);
 
     const side = make("section", "baiter-friends__col baiter-friends__col--open");
@@ -387,7 +387,7 @@ export class BaiterFriends {
   private renderInvitedMe(): void {
     const data = this.data;
     if (!data) return;
-    const note = make("p", "baiter__note", "Test their main yard with a free made-up army, up to their Baiter's size. Nothing is lost or won.");
+    const note = make("p", "baiter__note", "A free army, up to their Baiter's size. Nothing is lost or won.");
     const list = make("ul", "baiter-friends__list friends-list");
     list.setAttribute("aria-label", "Invites to test a yard");
     for (const invite of data.invitedMe) {

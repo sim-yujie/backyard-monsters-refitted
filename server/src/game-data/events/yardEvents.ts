@@ -42,6 +42,13 @@ export const CARNAGE_TROPHY_RESERVED_TYPE = 240;
 /** Glimmers per Brukkarg War yard beaten, yards 1-4 (owner's pick b2, 30 Nov 2026); the 5th clears the run. */
 export const BRUKWAR_GLIMMERS: readonly number[] = [15, 20, 25, 30];
 
+/**
+ * Brukkarg War's score (Flash `BrukkargWarEvent.as`; owner, 12 Dec 2026): 1
+ * point per wave beaten, 1,000 per yard wrecked, 5,025 at most. On the Events
+ * card and the run's leaderboard (`services/events/yards/brukwarScore.ts`).
+ */
+export const BRUKWAR_POINTS = { wave: 1, yard: 1_000 } as const;
+
 /** Brukkarg War: waves to beat before each yard opens (Flash `readyToAttackNextYard`). */
 export const BRUKWAR_WAVES_PER_YARD = 5;
 

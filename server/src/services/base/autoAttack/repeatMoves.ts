@@ -15,6 +15,7 @@ import { readAttackSession } from "../attackSessionStore.js";
 import { isAttackActive } from "../isAttackActive.js";
 import { yardsUnderAttack } from "../yardUnderAttack.js";
 import { planMoves, type Counts, type MovePlan, type PlanYard, type YardMove } from "./movePlan.js";
+import { shieldedOutpostsAmong, type ShieldedYard } from "../../maproom/v2/shieldedYards.js";
 
 /**
  * Smart Repeat attack's reads and writes (owner, 16 Nov 2026): the player's
@@ -423,4 +424,60 @@ export const undoRepeatMoves = async (user: User, moves: readonly YardMove[], no
       error: err,
     });
   }
+};
+
+/** {@link repeatPlanFor}'s verdict with the player's shielded outposts weighed (desk card pvp-war1). */
+export interface ShieldAwarePlan extends RepeatPlan {
+  /**
+   * The yards the attack is to fling from: every yard in reach, or those
+   * without a shield when the plan keeps the shields.
+   */
+  readonly reaching: string[];
+  /** The plan leaves every shielded outpost in reach alone: the attack starts with `keepShields`. */
+  readonly keepShields: boolean;
+  /**
+   * The shielded outposts in reach whose shield the plan may cost: named only
+   * when the army cannot be gathered without them but can with them.
+   */
+  readonly shielded: readonly ShieldedYard[];
+}
+
+const workable = (move: MovePlan): boolean => move.kind === "ready" || move.kind === "moves";
+
+/**
+ * The plan's army gathered into the yards in reach WITHOUT a shield first
+ * (owner, 15 Dec 2026: "Algo should account for outposts with protection and
+ * deprioritise those when moving monsters before an attack"): a shielded
+ * outpost in reach is then planned as a yard out of reach, so its monsters
+ * may move out of it (a move never touches a shield) but it flings nothing.
+ * Only when that cannot work and planning with every yard in reach can, the
+ * shielded outposts are named, for smart moving to ask the player and
+ * Repeat attack to refuse. When neither works, the verdict is the one over
+ * every yard in reach (what is really short, or where there is no room).
+ *
+ * @param user - The player, with their main save populated.
+ * @param needs - Monsters the plan flings, per id.
+ * @param reaching - The yards whose own Flinger reaches the camp (`ownYardsInReach`).
+ * @param now - Server seconds.
+ */
+export const shieldAwarePlan = async (
+  user: User,
+  needs: Readonly<Counts>,
+  reaching: readonly string[],
+  now: number,
+): Promise<ShieldAwarePlan> => {
+  const shielded = await shieldedOutpostsAmong(user, reaching, now);
+  if (shielded.size === 0) {
+    return { ...(await repeatPlanFor(user, needs, reaching, now)), reaching: [...reaching], keepShields: false, shielded: [] };
+  }
+  const open = reaching.filter((baseid) => !shielded.has(baseid));
+  const kept = await repeatPlanFor(user, needs, open, now);
+  if (workable(kept.move)) return { ...kept, reaching: open, keepShields: true, shielded: [] };
+  const all = await repeatPlanFor(user, needs, reaching, now);
+  return {
+    ...all,
+    reaching: [...reaching],
+    keepShields: false,
+    shielded: workable(all.move) ? [...shielded.values()] : [],
+  };
 };

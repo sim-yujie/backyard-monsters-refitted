@@ -27,7 +27,7 @@ describe("Flash's Decorations sub-tabs", () => {
     const flash = flashDecorations();
     const all = DECOR_KINDS.flatMap((kind) => kind.types);
     expect(new Set(all).size).toBe(all.length);
-    expect(all).toHaveLength(84 + 37);
+    expect(all).toHaveLength(84 + 45);
     expect(flash.size).toBe(84);
     // This project's six autumn ones (owner, 10 Nov 2026): Plants and Good.
     expect(DECOR_KINDS[1]?.types.slice(0, 3)).toEqual([201, 205, 206]);
@@ -41,10 +41,10 @@ describe("Flash's Decorations sub-tabs", () => {
     }
   });
 
-  it("sell 14 Evil, 14 + 13 Plants, 16 + 9 Good, 23 + 1 Flags and 6 + 9 Premium, the shop's order sub-tab by sub-tab", () => {
+  it("sell 14 Evil, 14 + 13 Plants, 16 + 9 Good, 23 + 1 Flags and 6 + 9 + 8 Premium, the shop's order sub-tab by sub-tab", () => {
     const sold = new Set(DECORATIONS_FOR_SALE.map(([type]) => type));
     const counts = DECOR_KINDS.map((kind) => kind.types.filter((type) => sold.has(type)).length);
-    expect(counts).toEqual([14, 27, 25, 24, 15]);
+    expect(counts).toEqual([14, 27, 25, 24, 23]);
     expect(DECOR_KINDS.flatMap((kind) => kind.types.filter((type) => sold.has(type)))).toEqual(
       DECORATIONS_FOR_SALE.map(([type]) => type),
     );
@@ -85,9 +85,18 @@ describe("this project's autumn decorations (owner, 10 Nov 2026)", () => {
     expect(DECOR_KINDS[1]?.types.slice(3, 13)).toEqual([228, 232, 229, 231, 230, 225, 226, 223, 224, 227]);
     expect(DECOR_KINDS[2]?.types.slice(3, 9)).toEqual([211, 212, 209, 208, 210, 213]);
     expect(DECOR_KINDS[3]?.types[0]).toBe(207);
-    expect(DECOR_KINDS[4]?.types.slice(0, 9)).toEqual([214, 215, 216, 217, 218, 219, 220, 221, 222]);
+    expect(DECOR_KINDS[4]?.types.slice(8, 17)).toEqual([214, 215, 216, 217, 218, 219, 220, 221, 222]);
     // Placeholder prices until the owner's price card: only that each has one.
     for (let type = 207; type <= 232; type++) expect(prices.get(type), `${type}`).toBeGreaterThan(0);
+  });
+
+  it("lead Premium with the eight Glimmer landmarks (beta 12), cheapest first, at their prices", () => {
+    const prices = new Map(DECORATIONS_FOR_SALE);
+    const landmarks = [238, 239, 240, 241, 242, 243, 244, 245];
+    expect(DECOR_KINDS[4]?.types.slice(0, 8)).toEqual([239, 242, 240, 243, 245, 244, 238, 241]);
+    // The owner's (desk landmarks-r3, 13 Dec 2026) for 238-241; 242-245 proposed.
+    expect(landmarks.map((type) => prices.get(type))).toEqual([750, 500, 600, 750, 500, 600, 650, 600]);
+    for (const type of landmarks) expect(decorKindOf(type)).toBe(DecorKind.PREMIUM);
   });
 
   it("lead the sub-tab an announcement's Shop opens on", () => {

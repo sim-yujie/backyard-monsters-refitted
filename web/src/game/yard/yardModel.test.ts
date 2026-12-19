@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BaseLoadResponse } from "@/api/types";
 import { caveYardMargin } from "@/game/inferno/cave";
+import { pitYardMargin } from "@/game/inferno/pitText";
 import fixture from "../../../test/fixtures/baseload-sandbox-yard.json";
 import { artStateFor, BuildingCondition, readYard, TOWN_HALL_TYPE } from "./yardModel";
 import { ArtState } from "./buildingArt";
@@ -178,13 +179,20 @@ describe("whose yard it is", () => {
   it("reads an Inferno yard with its own More Yardage and Inferno buildings (WP 1.18)", () => {
     const hell = yardWith(
       { "1": { X: 0, Y: 0, t: 14, id: 1, l: 1 }, "2": { X: 200, Y: 0, t: 26, id: 2, l: 1 } },
-      { type: "inferno", storedata: { ENLI: { q: 1 } } } as Partial<BaseLoadResponse>,
+      { type: "inferno", storedata: { ENLI: { q: 1 } }, pit: { open: false, floors: [] } } as Partial<BaseLoadResponse>,
     );
     expect(hell.kind).toBe("inferno");
     expect(hell.foreign).toBe(false);
     // ENL + ENLI, as STORE.as:2346 adds them in the Inferno.
     expect(hell.expansionLevel).toBe(1);
-    expect(hell.bounds.margin).toBe(caveYardMargin(1));
+    // Moloch's Pit north of the plot (beta 12) may need more grass than the cave.
+    expect(hell.bounds.margin).toBe(Math.max(caveYardMargin(1), pitYardMargin(1)));
+    // A load without the pit (the server's INFERNO_NEXT off, beta 12): the cave's grass only.
+    const noPit = yardWith(
+      { "1": { X: 0, Y: 0, t: 14, id: 1, l: 1 } },
+      { type: "inferno", storedata: { ENLI: { q: 1 } } } as Partial<BaseLoadResponse>,
+    );
+    expect(noPit.bounds.margin).toBe(caveYardMargin(1));
     const underHall = hell.buildings.find((building) => building.type === 14)!;
     expect(underHall.name).toBe("Under Hall");
     expect(underHall.footprint).toEqual([160, 160]);

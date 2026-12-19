@@ -48,7 +48,7 @@ import { concealTraps, countedBuildings } from "@/game/attack/trapReveal";
 import { consumeRaidRun, raidSpawnsUntil, raidTarget, type RaidRun } from "@/game/raid/raidSession";
 import { MOLOCH_RAID_TITLE, MOLOCH_RAIDERS } from "@/game/inferno/emergenceText";
 import { isMolochRaid } from "@/game/inferno/molochRaid";
-import { backToInferno } from "@/game/inferno/tribeReturn";
+import { backToInferno, backToPit } from "@/game/inferno/tribeReturn";
 import { raidTribeTitle } from "@/game/raid/frostRaid";
 import { setFrostSnow } from "@/game/raid/frostSnow";
 import { Camera } from "@/game/Camera";
@@ -113,6 +113,7 @@ import { setScreenTune } from "@/game/sound/sound";
 import { ATTACK_PLUGINS, type AttackMounts, type AttackPlugin } from "@/game/attack/attackPlugins";
 import "@/game/attack/plugins";
 import { heldCounter, isWastelandHelp } from "@/game/wasteland/helperCap";
+import "@/ui/styles/kit-bars.css";
 
 export { ATTACK_PLUGINS, type AttackMounts, type AttackPlugin };
 
@@ -634,6 +635,12 @@ export class AttackScene implements Scene {
       notices: this.notices,
       goToMap: () => {
         // A Moloch tribe's or an Inferno player's map is the Inferno's, over the Inferno yard (WP 2.10, 3.5).
+        // A pit floor's way back is the pit's window, over the Inferno yard (beta 12).
+        if (target.pitFloor !== undefined) {
+          backToPit();
+          context.goTo(SceneName.YARD);
+          return;
+        }
         if (fromInfernoYard(target)) {
           backToInferno(true);
           context.goTo(SceneName.YARD);
@@ -812,6 +819,9 @@ export class AttackScene implements Scene {
     // A Baiter test or its replay: a phone on its side keeps the strip's name
     // (attack.css), the only word there that this is a test.
     if (this.practice) strip.classList.add("attack-strip--test");
+    // The junkyard kit's plate (window roll-out batch E, owner 19 Dec 2026):
+    // the patchwork inside the painted rim, as the Army window under it.
+    strip.classList.add("kit", "win-attack-strip", "kit-bg--e");
 
     const title = document.createElement("span");
     title.className = "attack-strip__title";
@@ -951,6 +961,8 @@ export class AttackScene implements Scene {
   private buildDock(context: SceneContext): void {
     const dock = document.createElement("div");
     dock.className = this.live ? "attack-dock attack-dock--live" : "attack-dock";
+    // On a phone the dock is a sheet along the bottom: the kit's patchwork behind its tabs.
+    dock.classList.add("win-attack-dock", "kit-bg--e");
 
     // The tab row (Army, Catapult, Siege; owner, 18 Nov 2026): pinned above
     // the scrolling body, the sheet's handle on a phone. The packages add
@@ -1373,7 +1385,8 @@ export class AttackScene implements Scene {
     before?.();
     // A Moloch tribe or an Inferno player is left for the Inferno: its yard, or its map over it (WP 2.10, 3.5).
     if (fromInfernoYard(this.target) && (scene === SceneName.MAP || scene === SceneName.YARD)) {
-      backToInferno(scene === SceneName.MAP);
+      if (this.target?.pitFloor !== undefined && scene === SceneName.MAP) backToPit();
+      else backToInferno(scene === SceneName.MAP);
       context.goTo(SceneName.YARD);
       return;
     }

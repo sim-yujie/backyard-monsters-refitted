@@ -1,5 +1,6 @@
 import { isPracticeCamp } from "@/game/guide/practiceBox";
 import { tribeOutcome, underHallFallen } from "@/game/inferno/tribeMap";
+import { pitOutcome } from "@/game/inferno/pitText";
 import type {
   AttackSavePayload,
   BuildingDataMap,
@@ -348,6 +349,8 @@ export interface AttackSummary {
   readonly title?: string;
   readonly outcome: string;
   readonly tone: OutcomeTone;
+  /** The damage that wins (a camp's or an outpost's 90%), the mark on the end window's bar; absent where damage does not decide it. */
+  readonly winAt?: number;
   /**
    * A Moloch tribe from the Inferno map (Inferno WP 2.10): won on its Under
    * Hall, with Flash's words for the result.
@@ -384,6 +387,12 @@ export interface AttackSummary {
   readonly elapsedSeconds: number;
 }
 
+/**
+ * "Bob's", and "Wild monsters'" for a name that ends in s: the end window
+ * once read "Wild monsters's camp" (owner, desk 18 Dec 2026).
+ */
+export const possessive = (name: string): string => (/s$/i.test(name) ? `${name}'` : `${name}'s`);
+
 /** The defender's main-yard protection threshold (`damageProtection.ts`). */
 const MAIN_PROTECTION_DAMAGE = 50;
 
@@ -405,26 +414,36 @@ export const describeOutcome = (
   damagePercent: number,
   practice = false,
   infernoYard = false,
-): { outcome: string; tone: OutcomeTone } => {
-  const damage = Math.floor(damagePercent);
+): { outcome: string; tone: OutcomeTone; winAt?: number } => {
+  // The damage is the end window's bar, with the win mark on it (owner, desk
+  // 18 Dec 2026: "Change to progress bar"), so the line says no number.
   if (kind === "wild" || kind === "outpost") {
     const what = kind === "wild" ? "camp" : "outpost";
-    const subject = practice ? "The practice camp" : `${name}'s ${what}`;
+    const subject = practice ? "The practice camp" : `${possessive(name)} ${what}`;
     return damagePercent >= VICTORY_THRESHOLD
       ? {
           outcome: `Victory! ${subject} is ${damagePercent >= 100 ? "destroyed" : "defeated"}.`,
           tone: "win",
+          winAt: VICTORY_THRESHOLD,
         }
-      : {
-          outcome: `${subject} still stands at ${damage}% damage (${VICTORY_THRESHOLD}% wins).`,
-          tone: "lose",
-        };
+      : { outcome: `${subject} still stands.`, tone: "lose", winAt: VICTORY_THRESHOLD };
   }
-  const yard = `${name}'s ${infernoYard ? "Inferno yard" : "yard"}`;
+  const yard = `${possessive(name)} ${infernoYard ? "Inferno yard" : "yard"}`;
   return damagePercent >= MAIN_PROTECTION_DAMAGE
-    ? { outcome: `Heavy damage: ${damage}% of ${yard}.`, tone: "win" }
-    : { outcome: `${damage}% damage dealt to ${yard}.`, tone: "neutral" };
+    ? { outcome: `Heavy damage to ${yard}.`, tone: "win" }
+    : { outcome: `Damage dealt to ${yard}.`, tone: "neutral" };
 };
+
+/**
+ * The outcome line for a Brukkarg event yard (beta 12): won when its Town
+ * Hall falls, whatever the damage (`services/events/yards/`), so not a camp's
+ * "90% wins", which read wrong on the first live-like playtest.
+ */
+export const eventYardOutcome = (name: string, hallDown: boolean, _damagePercent: number): { outcome: string; tone: OutcomeTone } =>
+  // The damage is the end window's bar (owner, desk 18 Dec 2026), so not said here.
+  hallDown
+    ? { outcome: `Victory! ${possessive(name)} Town Hall is down.`, tone: "win" }
+    : { outcome: `${possessive(name)} Town Hall still stands. Bring it down to win.`, tone: "lose" };
 
 /**
  * What the attack screen calls its target: "Kozu Tribe's camp", "Ann's
@@ -447,9 +466,9 @@ export const targetLabel = (
 ): string => {
   if (isPracticeCamp(target)) return sentenceStart ? "The practice camp" : "the practice camp";
   if (target.infernoTribe) return target.name;
-  if (target.infernoPlayer) return `${target.name}'s Inferno yard`;
+  if (target.infernoPlayer) return `${possessive(target.name)} Inferno yard`;
   const noun = target.kind === "wild" ? "camp" : target.kind === "outpost" ? "outpost" : "yard";
-  return `${target.name}'s ${noun}`;
+  return `${possessive(target.name)} ${noun}`;
 };
 
 export const summariseAttack = (session: AttackSession): AttackSummary => {
@@ -459,9 +478,14 @@ export const summariseAttack = (session: AttackSession): AttackSummary => {
   const inferno = combatKind(session.target) === "inferno";
   const infernoTribe = session.target.infernoTribe === true;
   // A tribe is won on its Under Hall, not the damage (WP 2.10); the landing has the last word.
-  const outcome = infernoTribe
+  const pitFloor = session.target.pitFloor;
+  const outcome = pitFloor !== undefined
+    ? pitOutcome(pitFloor, state.damagePercent)
+    : infernoTribe
     ? tribeOutcome(underHallFallen(load.buildingdata, session.battle()?.state().health ?? {}))
-    : describeOutcome(kind, name, state.damagePercent, isPracticeCamp(session.target), session.target.infernoPlayer);
+    : session.target.eventYard
+      ? eventYardOutcome(name, underHallFallen(load.buildingdata, session.battle()?.state().health ?? {}), state.damagePercent)
+      : describeOutcome(kind, name, state.damagePercent, isPracticeCamp(session.target), session.target.infernoPlayer);
   // The report's monster rows, without the champions' (#22): the engine's
   // own kill count takes in a champion at no health, which was never flung
   // as a monster, and the Minis and zombies born on the field.

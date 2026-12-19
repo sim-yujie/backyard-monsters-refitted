@@ -1,5 +1,6 @@
 import type { BaseLoadResponse, ResourceCaps, Resources } from "@/api/types";
 import { maxHp } from "@/game/combat/rules";
+import { carriedInfernoAcademy } from "./infernoOnSurface";
 import { academyLevel } from "./housing";
 import { hatchCost, isInfernoMonster } from "./monsterCatalogue";
 import { monsterWords, type MonsterRealm } from "./realm";
@@ -89,9 +90,21 @@ export const juicerProblemText = (problem: JuicerProblem, realm: MonsterRealm = 
   }
 };
 
-/** Goo `count` of `monster` juice into at `rate`, at the monster's academy level. */
+/**
+ * The level `monster` juices at: its academy level, and for an Inferno
+ * monster on the main yard or an outpost its Inferno Academy level (beta 12;
+ * outposts since desk outpost-juice1), which the load sends as
+ * `infernoacademy` whatever the Descent, as the server reads it
+ * (`juiceLevels`); level 1 when the Inferno Academy has not trained it.
+ */
+export const juiceLevel = (save: BaseLoadResponse, monster: string): number =>
+  isInfernoMonster(monster) && save.type !== "inferno"
+    ? academyLevel(carriedInfernoAcademy(save), monster)
+    : academyLevel(save.academy, monster);
+
+/** Goo `count` of `monster` juice into at `rate`, at {@link juiceLevel}. */
 export const juiceGoo = (save: BaseLoadResponse, monster: string, count: number, rate: number): number =>
-  Math.ceil((hatchCost(monster, academyLevel(save.academy, monster)) ?? 0) * rate) * count;
+  Math.ceil((hatchCost(monster, juiceLevel(save, monster)) ?? 0) * rate) * count;
 
 /** What a selection would come to. */
 export interface JuicePreview {
@@ -104,8 +117,9 @@ export interface JuicePreview {
   /** Goo the cap would swallow. */
   readonly lost: number;
   /**
-   * Magma from Inferno monsters juiced on the main yard, before the cap: it
-   * goes into the Inferno purse (`iresources`), as the server pays it
+   * Magma from Inferno monsters juiced on the main yard or an outpost, before
+   * the cap: it goes into the Inferno purse (`iresources`, the main row's,
+   * which an own outpost's load carries too), as the server pays it
    * (`planJuice`, Inferno WP 2.3). 0 on the Inferno yard, whose goo is Magma.
    */
   readonly magma: number;

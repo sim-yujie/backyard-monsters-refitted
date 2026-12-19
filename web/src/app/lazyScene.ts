@@ -1,5 +1,5 @@
 import { reportCaughtError } from "@/game/bugReport/errorReporter";
-import { Panel } from "@/ui/Panel";
+import { bootButton, bootWindow } from "@/app/scenes/bootWindow";
 import type { Scene, SceneContext } from "./SceneManager";
 
 /** Where a lazy scene's code comes from: in hand already, or on its way. */
@@ -10,7 +10,7 @@ export interface LazySource<T> {
 }
 
 export const GAME_LOADING_TEXT = "Loading…";
-export const GAME_LOAD_FAILED_TEXT = "The game could not load. Check your connection, then reload the page.";
+export const GAME_LOAD_FAILED_TEXT = "The game could not load. Check your connection.";
 
 /**
  * A scene whose code is fetched on demand (`gameLoader.ts`): it waits for the
@@ -27,23 +27,10 @@ export const lazyScene = <T>(source: LazySource<T>, make: (loaded: T) => Scene):
   let inner: Scene | null = null;
   let left = false;
 
-  const waitingWindow = (context: SceneContext): { status: HTMLElement; remove(): void } => {
-    const status = document.createElement("div");
-    status.className = "boot-status";
-    status.textContent = GAME_LOADING_TEXT;
-    const wrapper = document.createElement("div");
-    wrapper.className = "scene-centre";
-    const panel = new Panel({ title: "Backyard Monsters", closable: false, className: "boot-panel" });
-    panel.setContent(status);
-    wrapper.append(panel.element);
-    context.overlay.content.append(wrapper);
-    return {
-      status,
-      remove: () => {
-        panel.close();
-        wrapper.remove();
-      },
-    };
+  const waitingWindow = (context: SceneContext) => {
+    const waiting = bootWindow({ title: "Backyard Monsters", words: GAME_LOADING_TEXT, family: "win-boot" });
+    context.overlay.content.append(waiting.wrapper);
+    return waiting;
   };
 
   return {
@@ -55,7 +42,8 @@ export const lazyScene = <T>(source: LazySource<T>, make: (loaded: T) => Scene):
           loaded = await source.load();
         } catch (error) {
           reportCaughtError(error);
-          if (!left) waiting.status.textContent = GAME_LOAD_FAILED_TEXT;
+          // The words, and the reload they ask for as the window's one button (batch 9).
+          if (!left) waiting.failed(GAME_LOAD_FAILED_TEXT, bootButton("Reload", () => window.location.reload()));
           return;
         }
         waiting.remove();

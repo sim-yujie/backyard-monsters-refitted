@@ -31,9 +31,9 @@ GATE_BOX = (134, 496, 222, 562)
 TONE = 5.0
 # per level: how big the simulated flame stands (frame px per rendered px x 3), the smoke likewise, sparks
 SIM_SCALE = {4: 0.80, 5: 0.84, 6: 0.88}
-SMOKE_SCALE = {4: 0.62, 5: 0.8, 6: 1.0}
-SPARKS = {"sim": {4: 2, 5: 4, 6: 7}, "game": {4: 0, 5: 3, 6: 6}, "glow": {4: 4, 5: 7, 6: 11}}
-SPARK_RISE = {4: 60, 5: 95, 6: 130}
+SMOKE_SCALE = {4: 0.62, 5: 0.8, 6: 1.0, 7: 1.08, 8: 1.16, 9: 1.24, 10: 1.34}   # 7-10: beta 12
+SPARKS = {"sim": {4: 2, 5: 4, 6: 7}, "game": {4: 0, 5: 3, 6: 6}, "glow": {4: 4, 5: 7, 6: 11, 7: 13, 8: 15, 9: 17, 10: 20}}
+SPARK_RISE = {4: 60, 5: 95, 6: 130, 7: 140, 8: 150, 9: 160, 10: 175}
 # the game's flames in the funnel: (x offset, y offset of the foot, size against the torch's own 2x, frames later, mirrored)
 TIKI = {4: [(-9, -1, 1.0, 7, True), (10, -1, 0.95, 15, False), (0, 2, 1.4, 0, False)],
         5: [(-12, -1, 1.3, 7, True), (12, -1, 1.2, 15, False), (0, 2, 1.95, 0, False), (-3, 3, 1.15, 11, True)],
@@ -208,11 +208,13 @@ def coal_flicker(t, seed, box):
 
 
 def build(level, opt):
+    global CX, CY, RX, RY
+    CX, CY, RX, RY = A.mouth_of(level)                      # levels 7-10 may stand their funnel higher
     A.N_FRAMES = N
     body = arr(A.body_of(level))
     h = A.heat(body)
     rim = front_rim()
-    gate = Gate(body, h) if level == 6 else None
+    gate = Gate(body, h) if level in A.GATED else None
     foot = (CX, CY + 11)
     if opt == "sim":
         fire, meta = loop_frames(f"L{level}")
@@ -247,7 +249,7 @@ def build(level, opt):
     for t in range(N):
         gain = A.gain_at(level, t, h)
         if opt == "glow":
-            gain = gain + coal_flicker(t, 71, (130, 304, 196, 340)) * 0.30 * h      # the funnel's inside flickers like embers
+            gain = gain + coal_flicker(t, 71, A.mouth_box(level)) * 0.30 * h      # the funnel's inside flickers like embers
         f = A.glow(body, gain)
         if gate:
             if opt == "glow":

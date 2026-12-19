@@ -1,0 +1,33 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+We are painting the round HUD buttons of our mobile/web game Backyard Monsters Revamped. Each button carries its name stamped into a thick crescent at the bottom of its rim, like the lettering round the edge of a coin. The owner has CHOSEN this design (approved-b.png: Map, Build, More, Modern look on top, Classic look below). We will build all 18 buttons from ONE shared painted base per look, adding the icon and the curved word by script, so the set is perfectly consistent. This sheet is that KIT OF BLANK BASES.
+
+The attached images:
+- approved-b.png: the chosen design. Reproduce its build, materials and proportions closely: a clean circle with a rim; the rim is a thin ring at the top and swells into a thick crescent band along the bottom. Modern: the band is worn yellow scrap metal riveted onto the steel rim. Classic: the band is the polished gold-cream ring thickened.
+- ref-modern.png: the Modern look's REAL painted UI pieces (riveted rusty steel close disc, yellow riveted scrap-metal title plate, orange riveted button, iron chip, steel tab, rusty riveted frame).
+- ref-classic.png: the Classic look's REAL painted UI pieces (red close disc with a thick gold-brown ring, cream parchment tab and frame, golden pill button, brown chip).
+- previous-kit.png: our previous take of this kit. Keep its materials, colours, rim and finish exactly (they are right); ONLY the band's shape changes: it must be wider and reach further up the sides (GEOMETRY below), so long words fit.
+The bases must look painted by the same artist as these real pieces.
+
+Canvas 1536x1024 split into 3 columns x 2 rows of equal 512x512 cells. One base centred in each cell, every base EXACTLY the same size: a circle 400 px across, nothing touching a cell edge.
+- Row 1 = MODERN look (worn riveted scrap metal, like the top row of approved-b.png):
+  - column 1: disc face dark slate blue-grey (#63778a lit at the top to #26313c), thin rim of worn riveted steel with a touch of rust and copper. Crescent band of yellow scrap metal (worn chipped yellow paint, #e8a817 to #b87a0a), a small dark rivet at each end of the band (see GEOMETRY).
+  - column 2: the same base with a burnt-orange face (#a35624 to #3e1a06) and an orange-rust steel rim (the main Build button); the same yellow band.
+  - column 3: an exact copy of column 1 (a second take of the same base).
+- Row 2 = CLASSIC look (warm, smooth, softly lit, like the bottom row of approved-b.png):
+  - column 1: disc face warm brown (#a06a32 at the top to #40220a), rim a polished gold-cream ring like the Classic close disc, swelling into a smooth gold-cream crescent band (#f3d58a to #c9973e) at the bottom, a thin darker gold line along the band's top edge where it meets the face.
+  - column 2: the same base with a warm orange face (#c4560e to #5a1e02) and the same gold ring and band.
+  - column 3: an exact copy of column 1.
+
+GEOMETRY (very important, the same in all six; numbers for the 400 px circle, measured from its top):
+- The crescent band's OUTER edge is the circle itself. Its INNER (top) edge is ONE smooth gentle arc, flatter than the circle and curving the same way: it leaves the rim on the left and on the right at 220 px down (55% of the circle's height, just below its middle), and dips to 288 px down at the middle (72%).
+- So the band is 112 px thick at the bottom (28% of the diameter) and stays thick far out to the sides (still about 95 px thick, measured straight down, 140 px either side of the middle), then ends in short tips at the rim at the left and right, a little below the circle's middle. A WIDE band: the words run nearly its whole length.
+- Modern only: a small dark rivet at each tip, up at the far left and far right ends where the band meets the rim; none anywhere else on the band.
+- The band is BLANK: no letters, no marks, no rivets in its middle, an even clean surface (a curved word will be added along it).
+- The disc face above the band is EMPTY: no icon, no symbol, an even softly lit surface (icons will be added there). The top-right of each disc has no ornament.
+- The thin rim round the top half is the same thickness in all six.
+
+Restrained, hand-made game art: matte with modest highlights, few big readable parts, soft bevels, light from the upper left, a soft dark outer edge so the button reads on grass. NOT the over-shiny, over-detailed "generated" finish: no glossy plastic sheen, no tiny noisy scratches, no ornament for its own sake. No glow, no neon, no sparkles, no drop shadow under the buttons, no ground. No text anywhere.
+
+The whole sheet on a flat solid magenta (#FF00FF) background, no grid lines, no labels, no frame.
+Save the final PNG as sheet.png in the current working directory.

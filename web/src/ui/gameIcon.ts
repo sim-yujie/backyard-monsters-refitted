@@ -1,4 +1,5 @@
 import { writeAmount, type AmountChange } from "./amountChange";
+import { artUrl } from "@/artUrl";
 
 /**
  * The painted icons that stand in for words on screen (owner, 28 Oct: "icons
@@ -72,23 +73,21 @@ import { writeAmount, type AmountChange } from "./amountChange";
  *
  * The Alliance window's Goals tab (owner, 15 Nov 2026; Codex, how in
  * `art-samples/goals-tab-icon/make_nonp.py`): a red and white archery
- * target with a gold-fletched arrow in the bullseye, `goals` in the Modern
- * look and `goalsclassic` in the Classic (Flash) one, softer and dustier; the
- * window picks by the Classic/Modern switch.
+ * target with a gold-fletched arrow in the bullseye, `goals`.
  *
  * Champion habits (owner's pick B, 19 Nov 2026; `ui/yard/championModes.ts`,
  * Codex, how in `art-samples/habit-icons/make.py`): `habitactive` a gold
  * seal with a green check (an Active habit, and "Learned"), `habitunproven`
  * a plain grey seal with a dashed rim and a bar (Unproven), `habitfaded` the
- * gold seal cracked and faded with a down arrow ("Faded"); each with a
- * `classic` twin in the Classic look.
+ * gold seal cracked and faded with a down arrow ("Faded").
  * World chat's player strip (`ui/chat/ChatBox.ts`, owner 8 Nov: icons rather than
  * words): `addfriend` is the two monster heads (`friends`) with a green plus disc on
  * their corner (9 Nov, `tools/game-icons/friends_icons.py`, so Add no longer looks
- * like the friend count). `mute` and `report` are STAND-INS until they are painted:
- * `mute` the blue Protection shield (wants a speaker with a cross) and `report` the
- * white flag of Retreat (wants a red warning flag). Replace their `*.webp` files to
- * change them.
+ * like the friend count). `mute` is the painted chat bubble (`chat`) under a red
+ * "no" ring and bar (owner 18 Dec 2026: the blue Protection shield that stood in was
+ * "a no go"; the ring was their pick of three), made by `tools/game-icons/mute_icon.py`. `report` is still a STAND-IN
+ * until it is painted: the white flag of Retreat (wants a red warning flag).
+ * Replace its `*.webp` files to change it.
  *
  * Event coins (beta 7, `game/eventCoins.ts`, `art-samples/event-coin`,
  * repainted by Codex 8 Nov to look nothing like Shiny's gold coins): the
@@ -111,6 +110,10 @@ import { writeAmount, type AmountChange } from "./amountChange";
  * wax seal (painted by Codex, 9 Nov: Flash's gold `icon_mail` read as a gem at
  * 22 px, tester 9 Nov).
  *
+ * World chat's button (`chat`, painted by Codex 16 Dec 2026, `shots/chat-icon` on
+ * branch feat/chat-rework): a puffy round cream speech bubble with a thick dark
+ * outline, a tail at the bottom-left and three dark dots; one icon for both looks.
+ *
  * The Yard Planner's "Yard picture" button (owner 12 Nov: a photo icon,
  * `art-samples/camera-icon`, painted by Codex): `camera`, a chunky red camera
  * with a big blue lens and a yellow flash bulb; `camera2`, the other option, a
@@ -119,24 +122,24 @@ import { writeAmount, type AmountChange } from "./amountChange";
  * The leaderboard's outpost count (beta 8 outpost race,
  * `ui/leaderboard/LeaderboardDialog.ts`; astra's design advice, 19 Nov 2026,
  * `art-samples/outpost-icon`): a broad fork-tailed amber flag with a dark red
- * underside on a wooden stake with a riveted steel foot (`outpost`), and the
- * same flag in the Classic look, softer and warmer with a thin brown outline
- * and no white rim (`outpostclassic`). A flag because the dock's outposts
+ * underside on a wooden stake with a riveted steel foot (`outpost`). A flag
+ * because the dock's outposts
  * button already shows one; amber, never white, so it is not the `retreat`
  * flag, and no dome, so it is not the Town Hall.
  *
  * Prev and Next on a friend's yard (beta 8, `ui/friends/FriendHopButtons.ts`,
  * owner 18 Nov: painted, not line arrows; `art-samples/friend-hop-arrows`):
  * a fat glossy golden arrow pointing left (`friendprev`) and right
- * (`friendnext`), and the same pair in the Classic look, softer with a thin
- * brown outline and no white rim (`friendprevclassic`, `friendnextclassic`).
- * Gold reads on both the slate Modern disc and the brown Classic one. These
- * four also ship 96 and 128 px files for the 45 px dock picture on a 3x phone.
+ * (`friendnext`). These two also ship 96 and 128 px files for the 45 px dock
+ * picture on a 3x phone.
  *
  * The Trade tab's "−10% on the way" (owner, 20 Nov 2026, pick D over the
  * gravestone): the Flash "Mogul" banknote (`assets/popups/mogul.v2.png`) made
- * into an icon, brighter with a white rim (`tradetax`), and softer with a thin
- * brown outline in the Classic look (`tradetaxclassic`).
+ * into an icon, brighter with a white rim (`tradetax`).
+ *
+ * The interface is the same in both looks (owner, 17 Dec 2026, desk
+ * win-one-ui1): the Classic twins painted for the icons above (`*classic-*.webp`
+ * in web/public/ui/icons) are no longer used.
  */
 export const GAME_ICONS = {
   health: "Health",
@@ -194,24 +197,17 @@ export const GAME_ICONS = {
   event: "Events",
   gift: "Gift",
   mail: "Friend requests",
+  chat: "Chat",
   camera: "Yard picture",
   camera2: "Yard picture",
   goals: "Goals",
-  goalsclassic: "Goals",
   habitactive: "Active",
-  habitactiveclassic: "Active",
   habitunproven: "Unproven",
-  habitunprovenclassic: "Unproven",
   habitfaded: "Faded",
-  habitfadedclassic: "Faded",
   outpost: "Outposts",
-  outpostclassic: "Outposts",
   friendprev: "Previous friend",
   friendnext: "Next friend",
-  friendprevclassic: "Previous friend",
-  friendnextclassic: "Next friend",
   tradetax: "Lost on the way",
-  tradetaxclassic: "Lost on the way",
 } as const satisfies Record<string, string>;
 
 export type GameIconName = keyof typeof GAME_ICONS;
@@ -227,7 +223,7 @@ export const GAME_ICON_SIDES = [16, 24, 32, 48, 64] as const;
 
 /** Where one size of an icon is served from. */
 export const gameIconUrl = (name: GameIconName, side: (typeof GAME_ICON_SIDES)[number]): string =>
-  `${import.meta.env.BASE_URL}ui/icons/${name}-${side}.webp`;
+  artUrl(`${import.meta.env.BASE_URL}ui/icons/${name}-${side}.webp`);
 
 /** Every file of an icon, for the browser to pick the sharpest it needs. */
 export const gameIconSrcset = (name: GameIconName): string =>

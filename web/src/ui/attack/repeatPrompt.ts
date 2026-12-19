@@ -61,7 +61,7 @@ export const campHead = (plan: Pick<PlanSummary, "tribe" | "level">, damage: num
   const head = el("div", "repeat-prompt__camp");
   const url = tribeGoalPicture(plan.tribe);
   if (url) {
-    const frame = el("span", "repeat-prompt__tribe");
+    const frame = el("span", `repeat-prompt__tribe${classicLook() ? " repeat-prompt__tribe--classic" : ""}`);
     const image = document.createElement("img");
     image.src = url;
     image.alt = "";
@@ -203,7 +203,7 @@ export const armyParts = (plan: Pick<PlanSummary, "monsters" | "champions" | "bo
 /* ── The yards and the moves ────────────────────────────────────────────── */
 
 const yardIcon = (label: YardLabel | undefined): HTMLImageElement =>
-  gameIcon(label?.main ? "townhall" : classicLook() ? "outpostclassic" : "outpost", { size: 24, decorative: true });
+  gameIcon(label?.main ? "townhall" : "outpost", { size: 24, decorative: true });
 
 /** "Main yard" / "Outpost" with its painted icon, and its map spot. */
 export const yardChip = (label: YardLabel | undefined, end: "from" | "to" | "room"): HTMLElement => {
@@ -216,7 +216,7 @@ export const yardChip = (label: YardLabel | undefined, end: "from" | "to" | "roo
 };
 
 const arrow = (): HTMLElement => {
-  const node = gameIcon(classicLook() ? "friendnextclassic" : "friendnext", { size: 24, decorative: true });
+  const node = gameIcon("friendnext", { size: 24, decorative: true });
   node.classList.add("repeat-prompt__arrow");
   return node;
 };
@@ -257,7 +257,7 @@ const moreCue = (): HTMLElement => {
   const cue = el("button", "repeat-prompt__more-cue");
   cue.type = "button";
   cue.tabIndex = -1;
-  const down = gameIcon(classicLook() ? "friendnextclassic" : "friendnext", { size: 24, decorative: true });
+  const down = gameIcon("friendnext", { size: 24, decorative: true });
   down.classList.add("repeat-prompt__more-arrow");
   cue.append(down, el("span", "repeat-prompt__more-count"));
   more.append(cue);
@@ -271,7 +271,7 @@ export const movesPart = (moves: readonly YardMove[], yards: Readonly<Record<str
   const words = moves.length === 1 ? "1 move first" : `${moves.length} moves first`;
   part.setAttribute("aria-label", words);
   const heading = el("h3", "attack-window__heading repeat-prompt__heading");
-  heading.append(gameIcon(classicLook() ? "outpostclassic" : "outpost", { size: 24, decorative: true }), el("span", "repeat-prompt__heading-word", words));
+  heading.append(gameIcon("outpost", { size: 24, decorative: true }), el("span", "repeat-prompt__heading-word", words));
   part.append(heading, moveCards(moves, yards));
   return part;
 };

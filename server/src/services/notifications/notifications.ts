@@ -1,7 +1,9 @@
 import type { EntityManager } from "@mikro-orm/core";
 import { Notification, type NotificationKind } from "../../database/models/notification.model.js";
+import { Save } from "../../database/models/save.model.js";
+import { BaseType } from "../../enums/Base.js";
 import { logger } from "../../utils/logger.js";
-import { mutedSetOf, visibleEntries, type MutableCategory } from "./notificationCategories.js";
+import { mutedSetOf, NOTIFICATION_CATEGORIES, visibleEntries, type MutableCategory } from "./notificationCategories.js";
 
 /**
  * The yard's notification list behind the bell (issue #257; owner decisions
@@ -21,9 +23,10 @@ import { mutedSetOf, visibleEntries, type MutableCategory } from "./notification
  *   included (`baseLoad.ts`).
  *
  * Each row keeps the catch-up's `completed` entries as they were, and the
- * client words them as the toasts did. `baseid` is the outpost they finished
- * on, null for the main yard, so a click selects a building only in its own
- * yard.
+ * client words them as the toasts did. `baseid` is the outpost or the Inferno
+ * yard they finished on, null for the main yard, so a click selects a
+ * building only in its own yard; the list marks the Inferno's `inferno: true`
+ * ({@link withInfernoYard}), so the Notice Board names it.
  *
  * The list keeps the newest {@link NOTIFICATION_LIMIT} per player and nothing
  * older than {@link NOTIFICATION_MAX_AGE_MS}: every write prunes, and every
@@ -39,6 +42,15 @@ import { mutedSetOf, visibleEntries, type MutableCategory } from "./notification
  * newest 20 rows the player can see and, apart, the newest 20 they cannot,
  * so a noisy muted category never pushes the rows they want out of the list.
  * A player with nothing muted (the default) takes the plain queries below.
+ *
+ * **Joined rows** (owner, desk 18 Dec 2026, Alerts "C Digest", server=yes):
+ * a busy yard finishes a repair or an upgrade every few minutes, and each
+ * yard answer wrote its own row, so the 20 rows filled with near-identical
+ * "Repair finished" ones. A live answer's batch now joins the player's newest
+ * unread `jobs` row of the same kind of job on the same yard written in the
+ * last hour ({@link JOIN_WINDOW_MS}): its entries are added to that row's and
+ * the row moves to now. A read row, another yard, another kind of job, an
+ * attack, or a row older than an hour gets a new row, as before.
  */
 
 /** The most rows a player keeps. */
@@ -46,6 +58,21 @@ export const NOTIFICATION_LIMIT = 20;
 
 /** The oldest a row may be: 7 days. */
 export const NOTIFICATION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** How recent the newest row of a kind must be for a live batch to join it: an hour. */
+export const JOIN_WINDOW_MS = 60 * 60 * 1000;
+
+/** The kinds of job a live batch may join on: everything but the attacks, each of which is told on its own. */
+const JOINABLE_JOBS: ReadonlySet<string> = new Set(
+  NOTIFICATION_CATEGORIES.filter((category) => category.id !== "attacks").flatMap((category) => [...category.jobKinds]),
+);
+
+/** The one kind of job every entry of a batch or row is, or null for none, mixed or unknown entries. */
+export const soleJobKind = (jobs: readonly unknown[]): string | null => {
+  const kinds = new Set(jobs.map((job) => (job as Partial<JobLike> | null)?.kind));
+  const [kind] = kinds;
+  return kinds.size === 1 && typeof kind === "string" ? kind : null;
+};
 
 /** The kind of a hatch entry (`catchUpMonsters.ts`), which a yard answer's toasts never showed. */
 const HATCH = "hatch";
@@ -59,8 +86,10 @@ export interface JobLike {
 export interface NotificationView {
   id: number;
   kind: NotificationKind;
-  /** The outpost it is about; null for the main yard. */
+  /** The outpost or the Inferno yard it is about; null for the main yard. */
   baseid: string | null;
+  /** Set when `baseid` is the player's Inferno yard ({@link withInfernoYard}). */
+  inferno?: true;
   /** Unix seconds it was written. */
   at: number;
   read: boolean;
@@ -152,11 +181,38 @@ export const pruneNotifications = async (
 };
 
 /**
+ * The rows a live batch may join (see "Joined rows" above): the player's
+ * unread `jobs` rows on that yard from the last hour, newest first.
+ */
+const joinableRows = async (em: EntityManager, userid: number, baseid: string | null, now: Date): Promise<Notification[]> =>
+  em.find(
+    Notification,
+    { userid, kind: "jobs", baseid, read_at: null, created_at: { $gte: new Date(now.getTime() - JOIN_WINDOW_MS) } },
+    { orderBy: { created_at: "DESC", id: "DESC" } },
+  );
+
+/**
+ * Adds a batch's entries to a row and moves it to `now`, in one statement,
+ * only while the row is still unread. Whether it did.
+ */
+const joinRow = async (em: EntityManager, userid: number, id: number, jobs: readonly unknown[], now: Date): Promise<boolean> => {
+  const result: unknown = await em.getConnection().execute(
+    `UPDATE "bym"."notification" SET "jobs" = "jobs" || ?::jsonb, "created_at" = ?
+      WHERE "id" = ? AND "userid" = ? AND "read_at" IS NULL`,
+    [JSON.stringify(jobs), now, id, userid],
+    "run",
+  );
+  return Number((result as { affectedRows?: unknown } | undefined)?.affectedRows ?? 0) > 0;
+};
+
+/**
  * Writes one row per batch, then prunes. Nothing for no batches. A batch with
  * nothing the player wants (every entry in a category they turned off) is
- * written already read, so it never lights the bell.
+ * written already read, so it never lights the bell. A live (`jobs`) batch
+ * joins the newest unread row of its kind on its yard from the last hour
+ * instead of writing a new one ("Joined rows" above).
  *
- * @param baseid - The outpost the jobs finished on; null for the main yard.
+ * @param baseid - The outpost or the Inferno yard the jobs finished on; null for the main yard.
  * @param muted - The player's muted categories, when the caller has read them.
  */
 export const recordNotifications = async (
@@ -170,17 +226,31 @@ export const recordNotifications = async (
 ): Promise<void> => {
   if (batches.length === 0) return;
   const off = muted ?? (await mutedCategories(em, userid));
-  await em.insertMany(
-    Notification,
-    batches.map((jobs) => ({
-      userid,
-      baseid,
-      kind,
-      jobs: [...jobs],
-      read_at: showsAnything(kind, jobs, off) ? null : now,
-      created_at: now,
-    })),
-  );
+  const fresh: (readonly unknown[])[] = [];
+  const candidates = kind === "jobs" ? await joinableRows(em, userid, baseid, now) : [];
+  for (const jobs of batches) {
+    const jobKind = soleJobKind(jobs);
+    const shows = showsAnything(kind, jobs, off);
+    const row =
+      shows && jobKind !== null && JOINABLE_JOBS.has(jobKind)
+        ? candidates.find((one) => soleJobKind(Array.isArray(one.jobs) ? one.jobs : []) === jobKind)
+        : undefined;
+    if (row && (await joinRow(em, userid, Number(row.id), jobs, now))) continue;
+    fresh.push(jobs);
+  }
+  if (fresh.length > 0) {
+    await em.insertMany(
+      Notification,
+      fresh.map((jobs) => ({
+        userid,
+        baseid,
+        kind,
+        jobs: [...jobs],
+        read_at: showsAnything(kind, jobs, off) ? null : now,
+        created_at: now,
+      })),
+    );
+  }
   await pruneNotifications(em, userid, now, off);
 };
 
@@ -217,6 +287,24 @@ export const listNotifications = async (
     .map((view) => shownView(view, off))
     .filter((view): view is NotificationView => view !== null)
     .slice(0, NOTIFICATION_LIMIT);
+};
+
+/**
+ * Marks the rows about the player's Inferno yard with `inferno: true` (its
+ * `baseid` is the main yard's `baseid_inferno`), so the client says
+ * "Inferno" rather than "Outpost" for them. Reads the main row only when a
+ * row names a yard other than the main one.
+ */
+export const withInfernoYard = async (
+  em: EntityManager,
+  userid: number,
+  views: readonly NotificationView[],
+): Promise<NotificationView[]> => {
+  if (!views.some((view) => view.baseid !== null)) return [...views];
+  const main = await em.findOne(Save, { userid, type: BaseType.MAIN }, { fields: ["baseid_inferno"] });
+  const inferno = main && Number(main.baseid_inferno) > 0 ? String(main.baseid_inferno) : null;
+  if (inferno === null) return [...views];
+  return views.map((view) => (view.baseid === inferno ? { ...view, inferno: true } : view));
 };
 
 /** How many of the player's listed notifications are unread. */

@@ -36,8 +36,8 @@ const register = async (index: number): Promise<Account> => {
       if (response.ok()) return { email, password: PASSWORD, username };
       const text = await response.text();
       if (/usernameTaken|emailTaken/.test(text)) continue;
-      // Three sign-ups a minute outside production (registerLimiter): with
-      // two workers and their friend that is all of them, so a quick re-run waits.
+      // Three sign-ups a minute outside production (registerLimiter): CI's
+      // three workers take them all, so their friend (and a quick re-run) waits.
       if (response.status() === 429) {
         await new Promise((done) => setTimeout(done, 61_000));
         continue;

@@ -4,6 +4,7 @@ import { isAdminUser } from "../../config/AdminConfig.js";
 import { logger } from "../../utils/logger.js";
 import { TEAM_NOTICE, writeTeamMessage } from "./supportMail.js";
 import { readPace, type QuestPace } from "../quests/state.js";
+import { splitsOf } from "../maproom/v1/newcomerSplitStore.js";
 
 /**
  * The owner's moderation tools on the dashboard: chat reports, warnings,
@@ -304,7 +305,26 @@ export interface PlayerModeration {
   reportsAgainst: number;
   /** Their weekly quests' pace (owner, 9 Nov): Fighting and Resources multipliers; null before they had one. */
   questPace: QuestPace | null;
+  /**
+   * Map Room 1 pairs they are split from for good (newcomer split, owner 14
+   * Dec 2026, `maproom/v1/newcomerSplit.ts`), newest first. Silent in game:
+   * only the dashboard shows it.
+   */
+  splits: PlayerSplit[];
   log: ModerationEntry[];
+}
+
+/** One Map Room 1 split, from this player's side. */
+export interface PlayerSplit {
+  /** The other player. */
+  userid: number;
+  username: string | null;
+  /** "attacker": this player made the one-sided attacks; "newcomer": they took them. */
+  side: "attacker" | "newcomer";
+  attacks: number;
+  attackerLevel: number;
+  newcomerLevel: number;
+  at: string;
 }
 
 const iso = (value: Date | string | null | undefined): string | null => asDate(value)?.toISOString() ?? null;
@@ -352,6 +372,20 @@ export const playerModeration = async (
     [userid],
   );
   const muteUntil = asDate(player.mute_until);
+  const splits = (await splitsOf(em, userid)).map(
+    (split): PlayerSplit => {
+      const attacker = split.attackerId === userid;
+      return {
+        userid: attacker ? split.victimId : split.attackerId,
+        username: attacker ? split.victimName : split.attackerName,
+        side: attacker ? "attacker" : "newcomer",
+        attacks: split.attacks,
+        attackerLevel: split.attackerLevel,
+        newcomerLevel: split.victimLevel,
+        at: split.at.toISOString(),
+      };
+    },
+  );
   return {
     userid: Number(player.userid),
     username: player.username,
@@ -364,6 +398,7 @@ export const playerModeration = async (
     gameTeam: isAdminUser(Number(player.userid)),
     reportsAgainst: Number(player.reports),
     questPace: player.quest_pace !== null && typeof player.quest_pace === "object" ? readPace(player.quest_pace) : null,
+    splits,
     log: rows.map((row) => ({
       id: Number(row.id),
       action: row.action,

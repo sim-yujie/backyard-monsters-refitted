@@ -215,6 +215,29 @@ describe("a player's card", () => {
     expect(view.element.textContent).toContain("Weekly pace: fights ×1.56, loot ×0.85");
   });
 
+  it("lists Map Room 1 newcomer splits from the player's side, and nothing when there are none", async () => {
+    routes = {
+      "GET /chatreports": { reports: [], nextBefore: null },
+      "GET /players/42/moderation": {
+        player: player({
+          splits: [
+            { userid: 7, username: "Bully", side: "newcomer", attacks: 3, attackerLevel: 15, newcomerLevel: 9, at: "2026-12-14T12:00:00Z" },
+          ],
+        }),
+      },
+    };
+    const view = new ModerationView({ say: () => {} });
+    await view.open(42);
+    const lines = view.element.querySelectorAll(".mod-splits li");
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.textContent).toBe("Split from Bully (#7) on 14 Dec 2026: 3 one-sided attacks by them (level 15 on level 9)");
+
+    routes["GET /players/42/moderation"] = { player: player() };
+    const plain = new ModerationView({ say: () => {} });
+    await plain.open(42);
+    expect(plain.element.querySelector(".mod-splits")).toBeNull();
+  });
+
   it("offers a game team account only the lifts", async () => {
     routes = { "GET /players/42/moderation": { player: player({ gameTeam: true }) } };
     const view = new ModerationView({ say: () => {} });

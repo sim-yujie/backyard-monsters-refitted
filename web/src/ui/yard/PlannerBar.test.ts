@@ -524,6 +524,50 @@ describe("the Yard Planner tools lock", () => {
   });
 });
 
+/* ── Shared blueprints (beta 12) ──────────────────────────────────────── */
+
+describe("the Blueprints button", () => {
+  const blueprintsOf = (bar: PlannerBar): HTMLButtonElement | null =>
+    bar.actionBar.querySelector<HTMLButtonElement>(".planner-bar__blueprints");
+
+  it("sits with Layouts and opens the window", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const fired = { ...actions(), onBlueprints: vi.fn() };
+    const bar = new PlannerBar(fired, {}).mount(container);
+    const button = blueprintsOf(bar)!;
+    expect(button.textContent).toBe("Blueprints");
+    expect(button.previousElementSibling?.textContent).toBe("Layouts");
+    button.click();
+    expect(fired.onBlueprints).toHaveBeenCalledTimes(1);
+  });
+
+  it("is padlocked with \"Build a Yard Planner\" without one, and still says why when pressed", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const fired = { ...actions(), onBlueprints: vi.fn() };
+    const bar = new PlannerBar(fired, {}).mount(container);
+    bar.setToolsLocked("Build a Yard Planner");
+    const button = blueprintsOf(bar)!;
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.title).toBe("Build a Yard Planner");
+    expect(button.querySelectorAll(".planner-lock")).toHaveLength(1);
+    button.click();
+    expect(fired.onBlueprints).toHaveBeenCalled();
+    bar.setToolsLocked(null);
+    expect(button.querySelector(".planner-lock")).toBeNull();
+  });
+
+  it("is not there read-only, in an outpost, or without the action", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const fired = { ...actions(), onBlueprints: vi.fn() };
+    expect(blueprintsOf(new PlannerBar(fired, { readOnly: true }).mount(container))).toBeNull();
+    expect(blueprintsOf(new PlannerBar(fired, { layouts: false }).mount(container))).toBeNull();
+    expect(blueprintsOf(new PlannerBar(actions(), {}).mount(container))).toBeNull();
+  });
+});
+
 /* ── Phones (#45) ─────────────────────────────────────────────────────── */
 
 describe("the phone layout (#45)", () => {
@@ -901,5 +945,26 @@ describe("the wall line's controls (owner, 16 Nov 2026)", () => {
     expect(onLineUndo).toHaveBeenCalledOnce();
     expect(onLineClear).toHaveBeenCalledOnce();
     expect(onLinePlace).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the junkyard kit (owner, 18 Dec 2026: every window in beta 12)", () => {
+  it("dresses both bars and the drop-down lists in the kit", () => {
+    const bar = mount();
+    for (const element of [bar.toolbar, bar.actionBar]) {
+      expect(element.classList.contains("kit")).toBe(true);
+      expect(element.classList.contains("win-planner")).toBe(true);
+    }
+    const lists = bar.toolbar.querySelectorAll(".planner-menu__list");
+    expect(lists.length).toBeGreaterThan(0);
+    for (const list of lists) expect(list.classList.contains("kit")).toBe(true);
+  });
+
+  it("says nothing beside the title while no layout is loaded", () => {
+    const bar = mount();
+    bar.update(stateOf());
+    expect(bar.toolbar.querySelector(".planner-bar__slot")?.textContent).toBe("");
+    bar.update(stateOf({ dirty: true }));
+    expect(bar.toolbar.querySelector(".planner-bar__slot")?.textContent).toBe("Unsaved changes");
   });
 });

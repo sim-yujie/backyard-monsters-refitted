@@ -17,6 +17,7 @@ import { KRALLEN_ID } from "@/game/combat/rules/champions";
 import type { ChampionStance } from "@/game/combat/rules";
 import { championNature, STANCE_NAMES } from "@/game/yard/championBrain";
 import { CHAMPION_CATALOGUE, type ChampionEntry } from "@/game/yard/championCatalogue";
+import { championStory } from "@/game/yard/championStories";
 import {
   CHAMPION_CHAMBER_TYPE,
   CHAMPION_NAME_MAX,
@@ -43,6 +44,7 @@ import { monsterPicture } from "@/ui/monsters/LockerTab";
 import { resourceAmount } from "@/ui/resourceIcon";
 import "@/ui/styles/champion.css";
 import { modesBlock, modesShape, savedStance, showsModes } from "./championModes";
+import { HealthBar } from "./healthBar";
 import { ShinyButton } from "./ShinyButton";
 import { refusalText } from "@/ui/dom";
 
@@ -90,9 +92,10 @@ export interface ChampionPanelOptions {
 
 /** The nodes {@link ChampionPanel.tick} rewrites in place. */
 interface LiveRefs {
+  /** "Healing · full in 3h" over the bar while it heals; hidden when whole. */
   readonly health: HTMLElement;
-  readonly healthFill: HTMLElement;
-  readonly healthBar: HTMLElement;
+  /** ONE bar with the numbers on it (window layout rule 3, as a building card's). */
+  readonly healthBar: HealthBar;
   readonly hunger: HTMLElement;
 }
 
@@ -125,6 +128,8 @@ export class ChampionPanel {
   private refreshedStarving = false;
   /** The Mode tab shown, and for which champion type: kept over redraws. */
   private modeTab: { readonly t: number; readonly stance: ChampionStance } | null = null;
+  /** Champions (by id) showing their Story rather than their Stats: kept over redraws. */
+  private readonly stories = new Set<string>();
 
   constructor(options: ChampionPanelOptions) {
     this.store = options.store;
@@ -264,7 +269,7 @@ export class ChampionPanel {
   private raiseCards(choices: readonly RaiseChoice[], frozen: readonly ChampionEntry[]): HTMLElement[] {
     if (choices.length === 0 && frozen.length > 0) return [this.thawInstead(frozen)];
     const intro = note(
-      "Raise a champion to guard your yard and join your attacks. Raising is free. One champion lives in the cage at a time.",
+      "Guards your yard and joins your attacks. Free to raise. One in the cage at a time.",
     );
     intro.classList.add("champion__note--raise-intro");
     const list = document.createElement("ul");
@@ -403,18 +408,13 @@ export class ChampionPanel {
     const now = this.store.now();
     const health = document.createElement("p");
     health.className = "champion__line champion__line--health";
-    const healthBar = document.createElement("div");
-    healthBar.className = "monsters-bar champion__bar champion__bar--health";
-    healthBar.setAttribute("role", "meter");
-    healthBar.setAttribute("aria-label", healthLabel(view));
-    healthBar.setAttribute("aria-valuemin", "0");
-    const healthFill = document.createElement("div");
-    healthFill.className = "monsters-bar__fill";
-    healthBar.append(healthFill);
+    // The building cards' health bar (window roll-out batch 7, owner 18 Dec 2026): the numbers on it.
+    const healthBar = new HealthBar({ now: view.health, max: view.maxHealth, tone: "whole" }, healthLabel(view));
+    healthBar.element.classList.add("champion__health-bar");
     const hunger = document.createElement("p");
     hunger.className = "champion__hunger";
     hunger.setAttribute("aria-live", "polite");
-    this.live = { health, healthFill, healthBar, hunger };
+    this.live = { health, healthBar, hunger };
     this.drawHealth(view, now);
     this.drawHunger(view, now);
     const fights = this.fightsBlock(view);
@@ -495,16 +495,40 @@ export class ChampionPanel {
     const live = this.live;
     const health = document.createElement("div");
     health.className = "champion__health";
-    if (live) health.append(live.health, live.healthBar);
+    if (live) health.append(live.health, live.healthBar.element);
     health.append(this.heal.element);
     words.append(health);
 
     // The next level's picture on the feeds bar says what the arrows mean: the words for screen readers only.
-    const stats = statsBlock(view);
-    const arrows = stats.querySelector<HTMLElement>(".champion__note--arrows");
-    if (arrows) unseen(arrows);
-    header.append(cagePicture(view.entry, view.level), words, stats, ...this.acts(view));
+    // At the top level there is no next picture, so "Arrows show food bonus N / 3" stays in sight.
+    const about = this.about(view, !view.top);
+    header.append(cagePicture(view.entry, view.level), words, about, ...this.acts(view));
     return header;
+  }
+
+  /**
+   * Stats | Story ({@link aboutBlock}). Only the block redraws on a switch, so
+   * the rest of the cage keeps its focus and armed buttons; the story then
+   * scrolls fully into sight.
+   */
+  private about(view: ChampionView, hideArrows: boolean): HTMLElement {
+    const id = view.entry.id;
+    const draw = (): HTMLElement => {
+      const fresh = aboutBlock(view, this.stories.has(id) ? "story" : "stats", (pick) => {
+        if (pick === "story") this.stories.add(id);
+        else this.stories.delete(id);
+        const next = draw();
+        block.replaceWith(next);
+        block = next;
+        next.querySelector<HTMLElement>(`[data-about="${pick}"][role="tab"]`)?.focus({ preventScroll: true });
+        next.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      });
+      const arrows = hideArrows ? fresh.querySelector<HTMLElement>(".champion__note--arrows") : null;
+      if (arrows) unseen(arrows);
+      return fresh;
+    };
+    let block = draw();
+    return block;
   }
 
   private renameForm(view: ChampionView): HTMLElement {
@@ -558,24 +582,13 @@ export class ChampionPanel {
     const live = this.live;
     if (!live) return;
     const full = view.health >= view.maxHealth;
+    // Whole: the bar alone. Healing: the state word and the time above it (window layout rule 3).
+    const healing = !full && view.fullAt !== null;
+    live.health.hidden = !healing;
     live.health.replaceChildren(
-      gameIcon("health", { size: 16, label: healthLabel(view) }),
-      " ",
-      strong(`${formatAmount(Math.floor(view.health))} / ${formatAmount(view.maxHealth)}`),
-      full
-        ? " · full"
-        : view.fullAt !== null
-          ? ` · full in ${formatCountdown(view.fullAt - now)}`
-          : "",
+      ...(healing ? [strong("Healing"), ` · full in ${formatCountdown((view.fullAt ?? now) - now)}`] : []),
     );
-    const fraction = view.maxHealth > 0 ? Math.min(1, view.health / view.maxHealth) : 0;
-    live.healthFill.style.width = `${+(fraction * 100).toFixed(2)}%`;
-    live.healthBar.setAttribute("aria-valuemax", String(view.maxHealth));
-    live.healthBar.setAttribute("aria-valuenow", String(Math.floor(view.health)));
-    live.healthBar.setAttribute(
-      "aria-valuetext",
-      `${formatAmount(Math.floor(view.health))} of ${formatAmount(view.maxHealth)}`,
-    );
+    live.healthBar.update({ now: Math.floor(view.health), max: view.maxHealth, tone: full ? "whole" : healing ? "repairing" : "damaged" });
     this.heal.element.hidden = full;
     this.heal.setPrice(view.healShiny);
     this.heal.setBlocked(full ? "Already at full health." : this.store.credits < view.healShiny ? "Not enough Shiny." : null);
@@ -697,7 +710,7 @@ export class ChampionPanel {
       this.evolve.setPrice(view.evolveShiny);
       this.evolve.setBlocked(this.store.credits < view.evolveShiny ? "Not enough Shiny." : null);
       if (view.hunger === "fed") {
-        this.evolve.element.title = "Evolve now buys every feed left at this level at double the Shiny price.";
+        this.evolve.element.title = "Buys every feed left at this level, at double the Shiny price.";
       } else {
         this.evolve.element.removeAttribute("title");
       }
@@ -708,7 +721,7 @@ export class ChampionPanel {
     // What is short is the recipe's amber "you have" already; the sentence is the Feed button's hover.
     if (gate && view.hunger !== "fed") parts.push(unseen(gateLine(gate)));
     if (view.top && view.feedShiny !== null && view.hunger === "fed") {
-      parts.push(note("Not hungry yet: a food bonus bought now costs double."));
+      parts.push(note("Not hungry yet: Shiny feed costs x2."));
     }
     block.append(...parts);
     return block;
@@ -752,7 +765,7 @@ export class ChampionPanel {
       strength.title = "How much more monsters near Krallen loot in attacks";
       words.append(aura, strength);
     }
-    words.append(statsBlock(view));
+    words.append(this.about(view, false));
     header.append(cagePicture(view.entry, view.level), words);
     block.append(heading("Your second champion"), header);
     const health = document.createElement("p");
@@ -838,7 +851,7 @@ export class ChampionPanel {
       short: problem ? FREEZE_SHORT[problem] : "Keeps its level",
       sentence:
         freezeGate(this.store.save, view) ??
-        "Freeze in the Chamber: frozen champions keep their level and do not get hungry. Thaw it from the Champion Chamber.",
+        "Frozen champions keep their level and do not get hungry. Thaw from the Champion Chamber.",
       locked: problem !== null,
       missing: problem === "noChamber",
       hint,
@@ -969,17 +982,33 @@ export const statsBlock = (view: ChampionView): HTMLElement => {
       ? ["Storage", "buff", (value) => `+${value}%`, null, " in attacks"]
       : ["Buff", "buff", (value) => `${value}%`, null],
   ];
+  // At the top level the arrows show the next food-bonus rank instead of the
+  // next level (window roll-out trim, 18 Dec 2026: no long sentence under the chips).
+  const gain = view.nextBonus;
+  const target: ChampionStats | null =
+    view.nextStats ??
+    (gain
+      ? {
+          damage: view.stats.damage + gain.damage,
+          health: view.stats.health + gain.health,
+          speed: Math.round((view.stats.speed + gain.speed) * 10) / 10,
+          range: view.stats.range + gain.range,
+          buff: view.stats.buff + gain.buff,
+        }
+      : null);
+  let arrows = 0;
   for (const [label, key, spell, icon, suffix = ""] of rows) {
     const now = view.stats[key];
     if (key === "buff" && now <= 0) continue;
     const item = document.createElement("li");
     item.className = "champion__stat";
     item.dataset["stat"] = key;
-    const next = view.nextStats?.[key];
+    const next = target?.[key];
     const grows = next !== undefined && next !== now;
     item.title = `${label} ${spell(now)}${grows ? ` → ${spell(next)}` : ""}${suffix}`;
     item.append(icon ? gameIcon(icon, { size: 16, label, tooltip: false }) : `${label} `, strong(spell(now)));
     if (grows) {
+      arrows++;
       const after = document.createElement("span");
       after.className = "champion__stat-next";
       after.textContent = ` → ${spell(next)}`;
@@ -989,25 +1018,64 @@ export const statsBlock = (view: ChampionView): HTMLElement => {
     list.append(item);
   }
   wrap.append(list);
-  if (view.nextBonus) {
-    const gain = view.nextBonus;
-    const parts = [
-      gain.damage > 0 ? `+${formatAmount(gain.damage)} damage` : "",
-      gain.health > 0 ? `+${formatAmount(gain.health)} health` : "",
-      gain.speed > 0 ? `+${gain.speed} speed` : "",
-      gain.range > 0 ? `+${formatAmount(gain.range)} range` : "",
-      gain.buff > 0 ? `+${gain.buff}% buff` : "",
-    ].filter(Boolean);
-    if (parts.length > 0) {
-      wrap.append(note(`Next food-bonus rank (${view.foodBonus + 1} of 3): ${parts.join(", ")}.`));
-    }
-  }
-  if (view.nextStats) {
-    const arrows = note(`Arrows show level ${view.level + 1}.`);
-    arrows.classList.add("champion__note--arrows");
-    wrap.append(arrows);
+  if (arrows > 0) {
+    const what = view.nextStats ? `level ${view.level + 1}` : `food bonus ${view.foodBonus + 1} / 3`;
+    const line = note(`Arrows show ${what}.`);
+    line.classList.add("champion__note--arrows");
+    wrap.append(line);
   }
   return wrap;
+};
+
+export type AboutView = "stats" | "story";
+
+/**
+ * Stats | Story (owner, 13 Dec 2026, beta 12): a two-way switch over the
+ * stats, Stats first and shown by default; Story shows the champion's story
+ * (`championStories.ts`) in the stats' place. A champion with no story gets
+ * the stats alone, no switch.
+ */
+export const aboutBlock = (view: ChampionView, shown: AboutView, onPick: (pick: AboutView) => void): HTMLElement => {
+  const story = championStory(view.entry.id);
+  if (!story) return statsBlock(view);
+  const block = document.createElement("div");
+  block.className = "champion__about";
+  block.dataset["about"] = shown;
+  const tabs = document.createElement("div");
+  tabs.className = "champion__about-tabs";
+  tabs.setAttribute("role", "tablist");
+  tabs.setAttribute("aria-label", `${view.entry.name}: stats or story`);
+  const picks = [
+    ["stats", "Stats"],
+    ["story", "Story"],
+  ] as const;
+  for (const [pick, label] of picks) {
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.className = "champion__about-tab";
+    tab.dataset["about"] = pick;
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-selected", String(pick === shown));
+    tab.textContent = label;
+    tab.addEventListener("click", () => {
+      if (pick !== shown) onPick(pick);
+    });
+    tabs.append(tab);
+  }
+  const panel = document.createElement("div");
+  panel.className = "champion__about-panel";
+  panel.setAttribute("role", "tabpanel");
+  panel.setAttribute("aria-label", shown === "story" ? `${view.entry.name}'s story` : "Stats");
+  if (shown === "story") {
+    const text = document.createElement("p");
+    text.className = "champion__story";
+    text.textContent = story;
+    panel.append(text);
+  } else {
+    panel.append(statsBlock(view));
+  }
+  block.append(tabs, panel);
+  return block;
 };
 
 /** What the tick compares to decide whether the body must be rebuilt. */
@@ -1049,13 +1117,13 @@ export const hungerText = (view: ChampionView, now: number): { title: string; de
       return {
         title: "Hungry!",
         detail: loses
-          ? `Feed it within ${formatCountdown(view.starvesAt - now)} ${loses}.`
-          : `Feed it to keep it growing (${formatCountdown(view.starvesAt - now)} before it starves).`,
+          ? `Feed within ${formatCountdown(view.starvesAt - now)} ${loses}.`
+          : `Starves in ${formatCountdown(view.starvesAt - now)}.`,
       };
     case "starving":
       return {
         title: "Starving!",
-        detail: loses ? `It went too long without food and ${loses.replace("or it ", "")}.` : "Feed it soon.",
+        detail: loses ? `It ${loses.replace("or it ", "")}.` : "Feed it soon.",
       };
   }
 };
@@ -1065,7 +1133,7 @@ export const feedGate = (view: ChampionView): string | null => {
   if (view.hunger === "fed") return "Not hungry yet. Champions eat once a day.";
   const short = view.recipe.find((row) => row.have < row.need);
   if (short) {
-    return `Not enough ${short.name}: you have ${formatAmount(short.have)} of ${formatAmount(short.need)}. Hatch more, or feed with Shiny.`;
+    return `Not enough ${short.name} (${formatAmount(short.have)} of ${formatAmount(short.need)}). Hatch more or use Shiny.`;
   }
   return null;
 };

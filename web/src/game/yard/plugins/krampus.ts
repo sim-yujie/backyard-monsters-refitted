@@ -1,5 +1,6 @@
 import { claimKrampus, markKrampusSeen } from "@/api/wasteland";
 import { quietLogin } from "@/game/quietLogin";
+import { boardHoldsScreen } from "@/game/noticeBoard/startupGate";
 import { emergencePlaying } from "@/game/inferno/emergenceHold";
 import {
   krampusClaimedStep,
@@ -45,7 +46,7 @@ export const resetKrampusPlugin = (): void => {
   claimed = false;
 };
 
-const popupOpen = (): boolean => document.querySelector(".popup-backdrop") !== null;
+const popupOpen = (): boolean => document.querySelector(".popup-backdrop") !== null || boardHoldsScreen();
 
 export const krampusPlugin = (
   mounts: Pick<YardMounts, "store" | "overlay" | "scene">,

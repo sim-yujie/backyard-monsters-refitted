@@ -23,9 +23,15 @@ vi.mock(import("@/game/classicLook"), async (original) => ({
   classicLook: () => look.classic,
 }));
 const sentNow = vi.hoisted(() => [] as unknown[]);
+/** What of {@link sentNow} went as info, not an error (owner, 17 Dec 2026). */
+const infoNow = vi.hoisted(() => [] as unknown[]);
 vi.mock(import("@/game/bugReport/errorReporter"), async (original) => ({
   ...(await original()),
   reportCaughtErrorNow: (error: unknown) => void sentNow.push(error),
+  reportCaughtInfoNow: (message: unknown) => {
+    sentNow.push(message);
+    infoNow.push(message);
+  },
 }));
 
 /** The map's own state the screen reads, set directly (building the painted look needs a GPU). */
@@ -204,6 +210,7 @@ describe("MapRenderer.prepareState when the look can no longer come (patch 9.3)"
     ready.clear();
     failed.clear();
     sentNow.length = 0;
+    infoNow.length = 0;
     localStorage.removeItem(PREPARE_RESCUE_KEY);
     localStorage.removeItem(OLD_PREPARE_RESCUE_KEY);
     resetOldRescueDrop();
@@ -277,6 +284,7 @@ describe("MapRenderer.prepareState when the look can no longer come (patch 9.3)"
     expect(plainMapHere()).toBe(false);
     expect(sentNow).toHaveLength(2);
     expect(String(sentNow[1])).toContain("Graphics: map held at Low here");
+    expect(infoNow).toEqual([sentNow[1]]);
     expect(String(sentNow[1])).toContain("player's Quality medium");
   });
 
@@ -288,6 +296,7 @@ describe("MapRenderer.prepareState when the look can no longer come (patch 9.3)"
     map.contextLost(1_500);
     expect(plainMapHere()).toBe(true);
     expect(String(sentNow[1])).toContain("Graphics: map on plain tiles here");
+    expect(infoNow).toEqual([sentNow[1]]);
     expect(String(sentNow[1])).toContain("player's Quality medium");
   });
 

@@ -35,9 +35,11 @@
  * - **The building panel makes way.** {@link onCentreWindowOpen} tells the
  *   yard, which closes its building panel, as the Build menu always did.
  *
- * Only four things stay at the side on purpose: the building panel (so the
- * building clicked stays in view), the Yard Planner's tools, world chat and
- * the attack screen's tools. None of them uses this.
+ * Only a few things stay at the side on purpose: the Yard Planner's tools,
+ * world chat, the attack screen's tools and a friend's building's help panel.
+ * None of them uses this. Every building's own window is a middle window
+ * (owner, 17 Dec 2026; it was a side panel so the building clicked stayed in
+ * view).
  */
 
 /** The class ui.css centres a window by. */
@@ -146,11 +148,33 @@ export const fitCentreWindow = (
   };
 };
 
-/** The dock's buttons as laid out in the yard (not the More fan's bubbles, which fold away). */
+/**
+ * The dock's buttons as laid out in the yard (not the More fan's bubbles, which fold away).
+ * The new HUD's top-left row (the switcher, "?", the hourglass; HudArranger) is not one: a
+ * middle window may stand over it, as it stood over the "?" and the hourglass there before
+ * (kept clear of it, a 980 px wide window was squeezed to 290 px between it and the column).
+ */
 const DOCK_BUTTONS = [
-  ":scope > .yard-dock > :not(.yard-dock__left, .yard-dock__right, .yard-menu)",
+  ":scope > .yard-dock > :not(.yard-dock__left, .yard-dock__right, .yard-menu, .hud-new__row)",
   ":scope > .yard-dock > .yard-dock__left > *",
   ":scope > .yard-dock > .yard-dock__right > *",
+  ":scope > .friends-button",
+].join(", ");
+
+/**
+ * The same, with the new HUD's bottom-right cluster button by button: as one
+ * box it reaches left of Map over the empty corner above Map, Friends and
+ * More, and stopped a window that fits its content there (the Monster
+ * Bunker ended 150 px above Map at 1280x720, window sheet 19 Dec 2026). Used
+ * for a window with no minimum height; one with a minimum (Hatchery, Build,
+ * Friends...) keeps the cluster as one box, which it has always covered,
+ * and its inside is laid out for that.
+ */
+const DOCK_BUTTONS_SPLIT = [
+  ":scope > .yard-dock > :not(.yard-dock__left, .yard-dock__right, .yard-menu, .hud-new__row, .hud-new__corner)",
+  ":scope > .yard-dock > .yard-dock__left > *",
+  ":scope > .yard-dock > .yard-dock__right > *",
+  ":scope > .yard-dock > .hud-new__corner > *",
   ":scope > .friends-button",
 ].join(", ");
 
@@ -164,9 +188,9 @@ const visibleBox = (element: Element): DOMRect | null => {
 };
 
 /** Each dock button's box with its badges, from the layer's corner. */
-const dockBoxes = (layer: HTMLElement, origin: DOMRect): Box[] => {
+const dockBoxes = (layer: HTMLElement, origin: DOMRect, split = false): Box[] => {
   const boxes: Box[] = [];
-  for (const button of layer.querySelectorAll(DOCK_BUTTONS)) {
+  for (const button of layer.querySelectorAll(split ? DOCK_BUTTONS_SPLIT : DOCK_BUTTONS)) {
     const box = visibleBox(button);
     if (!box) continue;
     let { left, top, right, bottom } = box;
@@ -240,10 +264,11 @@ const layoutCentreWindow = (element: HTMLElement): void => {
   const top = centreTop(element, origin);
   if (top === undefined) style.removeProperty("--centre-top");
   else style.setProperty("--centre-top", `${top}px`);
-  const fit = fitCentreWindow(origin, element.offsetWidth, dockBoxes(layer, origin), {
+  const minHeight = lengthOf(element, "--centre-min-height");
+  const fit = fitCentreWindow(origin, element.offsetWidth, dockBoxes(layer, origin, minHeight === 0), {
     top,
     minWidth: lengthOf(element, "--centre-min-width"),
-    minHeight: lengthOf(element, "--centre-min-height"),
+    minHeight,
   });
   if (fit.maxWidth !== null) style.maxWidth = `${fit.maxWidth}px`;
   style.setProperty("--centre-bottom", `${fit.bottom}px`);

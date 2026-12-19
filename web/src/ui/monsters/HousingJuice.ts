@@ -1,6 +1,7 @@
 import { JUICE_KEY, juiceActions, type JuiceActions } from "@/api/yardJuice";
 import { housedRows, type HousedRow } from "@/game/monsters/housing";
 import { juicePreview, juicerProblemText, juicerStatus, type JuicerStatus } from "@/game/monsters/juice";
+import { isInfernoMonster } from "@/game/monsters/monsterCatalogue";
 import { monsterRealmOf, monsterWords } from "@/game/monsters/realm";
 import type { YardStore } from "@/game/yard/YardStore";
 import { formatAmount } from "@/ui/format";
@@ -92,7 +93,12 @@ export class HousingJuice {
 
     const intro = document.createElement("p");
     intro.className = "housing-juice__note";
-    intro.textContent = `Level ${status.level} Juicer: each monster gives back ${Math.round(status.rate * 100)}% of its hatch cost in ${monsterWords(monsterRealmOf(this.store.kind)).goo}. Juiced monsters are gone for good.`;
+    // The main yard may house Inferno monsters (the HCC hatches them, 13 Dec 2026): they juice
+    // into Magma for the Inferno storage, not goo (`juice.ts`), so the line says so (astra, 14 Dec).
+    const realm = monsterRealmOf(this.store.kind);
+    const magmaToo = realm !== "inferno" && this.rows.some((row) => isInfernoMonster(row.monster.id));
+    const paid = `${monsterWords(realm).goo}${magmaToo ? ` (Inferno monsters: ${monsterWords("inferno").goo})` : ""}`;
+    intro.textContent = `Returns ${Math.round(status.rate * 100)}% of hatch cost in ${paid}. No undo.`;
 
     if (this.rows.length === 0) {
       this.selection.clear();

@@ -151,13 +151,14 @@ export class InventoryPanel {
     this.actions = actions;
     this.panel = new Panel({
       title: "Stored buildings",
-      className: "map-panel planner-inventory",
+      // The junkyard kit (kit.css) and the window's own root class (owner, 18 Dec 2026).
+      className: "map-panel kit win-inventory planner-inventory",
       onClose: actions.onClose,
     });
     this.element = this.panel.element;
 
-    this.summary = document.createElement("p");
-    this.summary.className = "planner-inventory__summary u-muted";
+    this.summary = document.createElement("div");
+    this.summary.className = "planner-inventory__summary";
 
     this.input = document.createElement("input");
     this.input.type = "search";
@@ -283,23 +284,35 @@ export class InventoryPanel {
       else if (node.decoration) lifted++;
       else buildings++;
     }
-    const parts: string[] = [];
+    // Numbers on small tags, and the one hint only when the player must act
+    // (owner, 18 Dec 2026): buildings left in the drawer block Apply.
+    const parts: HTMLElement[] = [];
+    const tag = (text: string, title: string, kind: string): HTMLElement => {
+      const element = document.createElement("span");
+      element.className = `planner-inventory__tag planner-inventory__tag--${kind}`;
+      element.title = title;
+      element.textContent = text;
+      return element;
+    };
     if (buildings > 0) {
       parts.push(
-        `${buildings} ${buildings === 1 ? "building" : "buildings"} waiting. Apply is blocked until ${
-          buildings === 1 ? "it is" : "they are"
-        } placed.`,
+        tag(
+          `Place ${buildings} before Apply`,
+          `${buildings} ${buildings === 1 ? "building is" : "buildings are"} waiting: Apply is blocked until ${
+            buildings === 1 ? "it is" : "they are"
+          } placed`,
+          "blocked",
+        ),
       );
     }
     if (lifted > 0) {
-      parts.push(
-        `${lifted} ${lifted === 1 ? "decoration goes" : "decorations go"} into storage when you Apply.`,
-      );
+      parts.push(tag(`${lifted} to storage`, "Decorations that go into storage when you Apply", "lifted"));
     }
     if (storage > 0) {
-      parts.push(`${storage} ${storage === 1 ? "decoration" : "decorations"} from storage, free to place.`);
+      parts.push(tag(`${storage} free to place`, "Decorations from storage, free to place", "storage"));
     }
-    this.summary.textContent = parts.join(" ");
+    this.summary.replaceChildren(...parts);
+    this.summary.hidden = parts.length === 0;
   }
 
   /** One chip per kind the drawer holds, badged with how many it holds. */
@@ -492,7 +505,7 @@ export class InventoryPanel {
     const message = document.createElement("span");
     const filtered = this.nodes.length > 0;
     message.textContent = !filtered
-      ? "Nothing stored. Select some buildings and press Store to lift them off the yard."
+      ? "Nothing stored. Select buildings, then press Store."
       : trimmed.length > 0
         ? `No match for “${trimmed}”.`
         : "No match for the kinds you picked.";
@@ -539,7 +552,7 @@ export class InventoryPanel {
  * around an oversized image instead; `stripCrop` has the arithmetic and the
  * reasoning.
  */
-const renderIcon = (group: SearchGroup, kind?: YardKind): HTMLElement => {
+export const renderIcon = (group: SearchGroup, kind?: YardKind): HTMLElement => {
   const art = resolveArt(group.type, group.level, ArtState.DEFAULT, kind);
   if (!art) {
     const swatch = document.createElement("span");

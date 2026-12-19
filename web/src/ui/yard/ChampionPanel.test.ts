@@ -108,7 +108,7 @@ describe("ChampionPanel: no champion", () => {
 
   it("says nothing about eggs or hatching: raising is instant (owner, 2026-10-28)", () => {
     const { element } = setup([]);
-    expect(element.textContent).toContain("Raising is free.");
+    expect(element.textContent).toContain("Free to raise.");
     expect(element.textContent).not.toMatch(/egg|hatch/i);
     expect(element.querySelector(".champion-card__hatch")).toBeNull();
   });
@@ -171,11 +171,10 @@ describe("ChampionPanel: whose health each number is", () => {
   it("names the champion's live health and calls the card's figure its max health", () => {
     // Level 1 Gorgo, hurt: the live line is its own, the card's 40,000 → 80,000 its full health now and at level 2.
     const { element } = setup([gorgo({ hp: 1_200, nm: "Gorgy" })]);
-    // The heart says whose health it is, for hover and screen readers; the line shows the numbers.
-    const line = element.querySelector(".champion__line--health")!;
-    expect(line.querySelector(".game-icon--health")!.getAttribute("aria-label")).toBe("Gorgy's health");
-    expect(textOf(element, ".champion__line--health strong")).toBe("1,200 / 40,000");
-    expect(element.querySelector(".champion__bar--health")!.getAttribute("aria-label")).toBe("Gorgy's health");
+    // The bar says whose health it is, for screen readers, with the numbers on it (window layout rule 3).
+    const bar = element.querySelector(".champion__health-bar .building-health__bar")!;
+    expect(bar.getAttribute("aria-label")).toBe("Gorgy's health");
+    expect(textOf(element, ".champion__health-bar .building-health__words")).toBe("1,200 / 40,000");
     const stats = [...element.querySelectorAll<HTMLElement>(".champion__stat")].map((item) => item.title);
     expect(stats).toContain("Max health 40,000 → 80,000");
     expect(stats.some((line) => line.startsWith("Health"))).toBe(false);
@@ -196,7 +195,7 @@ describe("ChampionPanel: a fed champion", () => {
     expect(textOf(element, ".champion__name")).toBe("Gorgo");
     expect(textOf(element, ".champion__level")).toBe("Level 1 of 6 · High Defense");
     expect(element.querySelector(".champion__picture")!.getAttribute("src")).toBe("/portraits/G1-L1.webp");
-    expect(textOf(element, ".champion__line--health")).toContain("20,000 / 40,000");
+    expect(textOf(element, ".champion__health-bar .building-health__words")).toBe("20,000 / 40,000");
     expect(element.textContent).toContain("Feeds 1 / 3 to level 2");
     expect(textOf(element, ".champion__hunger").trim()).toBe("Fed. Hungry in 14h 0m.");
   });
@@ -368,7 +367,7 @@ describe("ChampionPanel: Modes, instincts and habits (champion modes round 2)", 
     expect(rows(stale.element, "habit")[0]).toEqual(["Guards its monsters", "active"]);
   });
 
-  it("paints each badge in the look the page is in", () => {
+  it("paints each badge the same in both looks (owner, 17 Dec 2026: one interface)", () => {
     const hl = { v: 1, off: { guard: { o: 8, d: 1 }, aerial: { o: 8 } }, r: { m: "off", n: 5, e: { aerial: "faded" } } };
     const icons = (root: HTMLElement) =>
       [...root.querySelectorAll<HTMLImageElement>(".champion__habit-icon")].map((img) => img.dataset["icon"]);
@@ -380,9 +379,9 @@ describe("ChampionPanel: Modes, instincts and habits (champion modes round 2)", 
     setClassicLook(true);
     try {
       expect(icons(setup([gorgo({ s: "offensive", hl, hs: { n: 5 } })]).element)).toEqual([
-        "habitactiveclassic",
-        "habitfadedclassic",
-        "habitunprovenclassic",
+        "habitactive",
+        "habitfaded",
+        "habitunproven",
       ]);
     } finally {
       setClassicLook(false);
@@ -424,7 +423,7 @@ describe("ChampionPanel: Modes, instincts and habits (champion modes round 2)", 
 describe("ChampionPanel: a hungry champion", () => {
   it("says it is hungry and when it starves, and feeds from housing", () => {
     const { element, spies } = setup([gorgo({ ft: T0 - HOUR })]);
-    expect(textOf(element, ".champion__hunger").trim()).toBe("Hungry! Feed it within 23h 0m or it loses a feed.");
+    expect(textOf(element, ".champion__hunger").trim()).toBe("Hungry! Feed within 23h 0m or it loses a feed.");
     expect(element.querySelector(".champion__hunger--hungry")).not.toBeNull();
     expect(textOf(element, ".champion__recipe")).toBe("15 Octo-oozeyou have 40");
     const feed = buttonNamed(element, "Feed now")!;
@@ -438,7 +437,7 @@ describe("ChampionPanel: a hungry champion", () => {
     const { element } = setup([gorgo({ ft: T0 - HOUR, l: 2 })]);
     // Level 2 Gorgo eats 10 Octo-ooze and 5 Wormzer; housing has no Wormzer.
     expect(buttonNamed(element, "Feed now")!.disabled).toBe(true);
-    expect(element.textContent).toMatch(/Not enough \w+: you have 0 of 5/);
+    expect(element.textContent).toMatch(/Not enough \w+ \(0 of 5\)/);
   });
 });
 
@@ -471,7 +470,7 @@ describe("ChampionPanel: one screen at 1280x800 (lead, 28 Oct)", () => {
   it("puts Freeze beside the champion's picture and the hunger clock under the feeds bar", () => {
     const { element } = setup([gorgo()], [CAGE, JUICER]);
     const hero = element.querySelector<HTMLElement>(".champion__header--hero")!;
-    const order = [".champion__picture", ".champion__who", ".champion__stats-wrap", ".champion__acts", ".champion__act-hint"];
+    const order = [".champion__picture", ".champion__who", ".champion__about", ".champion__acts", ".champion__act-hint"];
     expect([...hero.children].map((child, i) => child.matches(order[i] ?? "-"))).toEqual(order.map(() => true));
     expect(element.querySelectorAll(".champion-act")).toHaveLength(1);
     expect(element.querySelector(".champion__part--acts")).toBeNull();
@@ -550,7 +549,7 @@ describe("hunger words", () => {
 
   it("at the top level talks about the food bonus", () => {
     const top = view(gorgo({ l: 6, fb: 2, hp: 227_500, ft: T0 - HOUR }));
-    expect(hungerText(top, T0).detail).toBe("Feed it within 23h 0m or it loses a food bonus.");
+    expect(hungerText(top, T0).detail).toBe("Feed within 23h 0m or it loses a food bonus.");
   });
 
   it("with nothing to lose it just asks for food", () => {
@@ -562,7 +561,7 @@ describe("hunger words", () => {
     const starving = view(gorgo({ fd: 2, ft: T0 - 25 * HOUR }));
     expect(hungerText(starving, T0)).toEqual({
       title: "Starving!",
-      detail: "It went too long without food and loses a feed.",
+      detail: "It loses a feed.",
     });
   });
 });
@@ -582,9 +581,18 @@ describe("ChampionPanel: stats and Krallen", () => {
     expect(element.textContent).toMatch(/Arrows show level 2/);
   });
 
-  it("at the top level names what the next food-bonus rank adds", () => {
+  it("at the top level shows what the next food-bonus rank adds as arrows on the chips", () => {
     const { element } = setup([gorgo({ l: 6, fb: 1, hp: 227_500 })]);
-    expect(element.textContent).toMatch(/Next food-bonus rank \(2 of 3\): \+/);
+    const stats = element.querySelector(".champion__stats")!;
+    expect(stats.querySelectorAll(".champion__stat-next").length).toBeGreaterThan(0);
+    expect(element.textContent).toMatch(/Arrows show food bonus 2 \/ 3\./);
+    expect(element.textContent).not.toMatch(/Next food-bonus rank/);
+  });
+
+  it("at the top level with every food bonus shows no arrows", () => {
+    const { element } = setup([gorgo({ l: 6, fb: 3, hp: 227_500 })]);
+    expect(element.querySelectorAll(".champion__stat-next").length).toBe(0);
+    expect(element.textContent).not.toMatch(/Arrows show/);
   });
 
   it("shows Krallen under the cage and heals him with the special action", () => {
@@ -655,5 +663,53 @@ describe("ChampionPanel: stats and Krallen", () => {
       expect(auraLine([gorgo(), krallen({ l: 5, la: T0 })])).toBeNull();
       expect(auraLine([gorgo(), krallen({ l: 1 })])).toBeNull();
     });
+  });
+});
+
+describe("ChampionPanel: Stats | Story (owner, 13 Dec 2026, beta 12)", () => {
+  const about = (root: HTMLElement) => root.querySelector<HTMLElement>(".champion__header--hero .champion__about")!;
+  const tab = (root: HTMLElement, pick: "stats" | "story") =>
+    root.querySelector<HTMLButtonElement>(`[data-about="${pick}"][role="tab"]`)!;
+
+  it("opens on Stats, and Story shows the champion's story in their place", () => {
+    const { element } = setup([gorgo()]);
+    expect([...about(element).querySelectorAll('[role="tab"]')].map((one) => one.textContent)).toEqual(["Stats", "Story"]);
+    expect(tab(element, "stats").getAttribute("aria-selected")).toBe("true");
+    expect(about(element).querySelector(".champion__stats")).not.toBeNull();
+    expect(element.querySelector(".champion__story")).toBeNull();
+
+    tab(element, "story").click();
+    expect(tab(element, "story").getAttribute("aria-selected")).toBe("true");
+    expect(about(element).querySelector(".champion__stats")).toBeNull();
+    expect(textOf(element, ".champion__story")).toMatch(/^Sailors who cross the Bermuda Triangle .*giant ape/);
+
+    tab(element, "stats").click();
+    expect(about(element).querySelector(".champion__stats")).not.toBeNull();
+    expect(element.querySelector(".champion__story")).toBeNull();
+  });
+
+  it("keeps Story over a redraw, and the same words in the Classic look", () => {
+    const { element, panel } = setup([gorgo({ t: 2 })]);
+    tab(element, "story").click();
+    const modern = textOf(element, ".champion__story");
+    panel.show();
+    expect(textOf(element, ".champion__story")).toBe(modern);
+    setClassicLook(true);
+    try {
+      panel.show();
+      expect(textOf(element, ".champion__story")).toBe(modern);
+    } finally {
+      setClassicLook(false);
+    }
+  });
+
+  it("gives Krallen's card its own switch and story", () => {
+    const { element } = setup([gorgo(), gorgo({ t: 5, l: 5, hp: 30_000 })], [CAGE, { id: 4, t: 119, l: 1, X: 400, Y: 0 }]);
+    const card = element.querySelector<HTMLElement>(".champion__part--special")!;
+    card.querySelector<HTMLButtonElement>('[data-about="story"]')!.click();
+    const fresh = element.querySelector<HTMLElement>(".champion__part--special")!;
+    expect(textOf(fresh, ".champion__story")).toContain("blood-soaked grasslands of southeast Asia");
+    // The cage's own champion stays on Stats.
+    expect(tab(element, "stats").getAttribute("aria-selected")).toBe("true");
   });
 });

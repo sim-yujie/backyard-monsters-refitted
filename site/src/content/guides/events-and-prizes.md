@@ -3,10 +3,10 @@ title: Events and the event prize
 description: "Four events coming in the weeks ahead. Clear one and pick a Spurtz Cannon or a champion crystal."
 order: 12
 icon: /images/guides/events-card.webp
-updated: 2026-12-04
+updated: 2026-12-19
 ---
 
-Four events come in the weeks ahead, **one at a time**. Once an event is scheduled, the **Events** page on your main yard shows when it starts.
+Four events come in the weeks ahead, **one at a time**. Once an event is scheduled, the **Events** tab of the **Notice Board** (the **BOARD** button) shows when it starts.
 
 ## The four events
 
@@ -19,7 +19,7 @@ Four events come in the weeks ahead, **one at a time**. Once an event is schedul
 
 ## Start each wave yourself
 
-Open **Events** and tap **Start wave N** on the event's card. Waves come only when you start them, so you can repair and rebuild in between.
+Open the **Notice Board**'s **Events** tab and tap **Start wave N** on the event's card. Waves come only when you start them, so you can repair and rebuild in between.
 
 - **A wave fight costs only repairs.** Fired traps stay armed, bunkers keep their defenders, your champion keeps its health and no housed monster is lost.
 - Each wave pays **Glimmers**.
@@ -53,7 +53,7 @@ Each clear gives **one pick**:
 
 - A won cannon waits in **Build ▸ Defensive**, free and instant to place.
 - Once you have two Black Spurtz Cannons, the prize is always a champion crystal.
-- Not ready to pick? The prize waits on the **Events** page as **Event prize**. It is never lost, and more than one can wait.
+- Not ready to pick? The prize waits on the Notice Board's **Events** tab as **Event prize**. It is never lost, and more than one can wait.
 
 ## The Spurtz Cannons
 
