@@ -23,8 +23,9 @@ describe("goal counts on the bar (owner, 15 Nov 2026: round down, never look don
     expect(goalCount({ progress: 400, target: 300 })).toBe("300 / 300");
   });
 
-  it("the Hard targets of 24 Nov 2026 (x10) stay short: 22.5B Midas, 45B Conquest, 90B Fortress loot", () => {
+  it("big targets stay short: Hard loot of 45B Midas, 90B Conquest, 180B Fortress (owner, 19 Dec 2026)", () => {
     expect(shortTarget(22_500_000_000)).toBe("22.5B");
+    expect(shortTarget(180_000_000_000)).toBe("180B");
     expect(shortTarget(45_000_000_000)).toBe("45B");
     expect(shortTarget(90_000_000_000)).toBe("90B");
     expect(shortTarget(2_750)).toBe("2.75K");
