@@ -113,6 +113,7 @@ import { setScreenTune } from "@/game/sound/sound";
 import { ATTACK_PLUGINS, type AttackMounts, type AttackPlugin } from "@/game/attack/attackPlugins";
 import "@/game/attack/plugins";
 import { heldCounter, isWastelandHelp } from "@/game/wasteland/helperCap";
+import "@/ui/styles/kit-bars.css";
 
 export { ATTACK_PLUGINS, type AttackMounts, type AttackPlugin };
 
@@ -818,6 +819,9 @@ export class AttackScene implements Scene {
     // A Baiter test or its replay: a phone on its side keeps the strip's name
     // (attack.css), the only word there that this is a test.
     if (this.practice) strip.classList.add("attack-strip--test");
+    // The junkyard kit's plate (window roll-out batch E, owner 19 Dec 2026):
+    // the patchwork inside the painted rim, as the Army window under it.
+    strip.classList.add("kit", "win-attack-strip", "kit-bg--e");
 
     const title = document.createElement("span");
     title.className = "attack-strip__title";
@@ -957,6 +961,8 @@ export class AttackScene implements Scene {
   private buildDock(context: SceneContext): void {
     const dock = document.createElement("div");
     dock.className = this.live ? "attack-dock attack-dock--live" : "attack-dock";
+    // On a phone the dock is a sheet along the bottom: the kit's patchwork behind its tabs.
+    dock.classList.add("win-attack-dock", "kit-bg--e");
 
     // The tab row (Army, Catapult, Siege; owner, 18 Nov 2026): pinned above
     // the scrolling body, the sheet's handle on a phone. The packages add

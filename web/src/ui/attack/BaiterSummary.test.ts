@@ -50,15 +50,33 @@ describe("BaiterDock", () => {
     expect(baiterNote(RUN, true)).toBe("Replay of a test, on your yard as it was then. Nothing is saved.");
   });
 
-  it("counts what is attacking while the test runs", () => {
+  /** Each figure as "icon name: number" (window layout rule 9: icons and numbers, not words). */
+  const figures = (dock: BaiterDock): string[] =>
+    [...dock.element.querySelectorAll(".baiter__figures > *")].map((node) => {
+      const icon = node.querySelector("img");
+      return icon ? `${icon.getAttribute("aria-label")}: ${node.textContent}` : (node.textContent ?? "");
+    });
+
+  it("counts what is attacking while the test runs, as icons and numbers", () => {
     const dock = mount();
     dock.update(stateOf("running"));
-    expect(dock.element.querySelector(".baiter__figures")!.textContent).toBe("21 attacking · 9 beaten · 31% damage");
+    expect(figures(dock)).toEqual(["Attacking: 21", "Beaten: 9"]);
+  });
+
+  it("leaves the damage to the strip, which already shows it", () => {
+    const dock = mount();
+    dock.update(stateOf("running"));
+    expect(dock.element.querySelector(".baiter__figures")!.textContent).not.toContain("%");
   });
 
   it("says it is over rather than counting attackers it has put to rest", () => {
     const dock = mount();
     dock.update(stateOf("ended"));
-    expect(dock.element.querySelector(".baiter__figures")!.textContent).toBe("Over · 9 beaten · 31% damage");
+    expect(figures(dock)).toEqual(["Over", "Beaten: 9"]);
+  });
+
+  it("wears the kit's plate", () => {
+    const dock = mount();
+    expect([...dock.element.classList]).toEqual(expect.arrayContaining(["kit", "win-baiter-dock", "kit-bg--e"]));
   });
 });
