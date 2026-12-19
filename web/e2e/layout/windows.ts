@@ -128,7 +128,9 @@ export const WINDOWS: readonly WindowCase[] = [
     open: async (page) => {
       if (!(await pressDock(page, "board"))) return false;
       await page.locator('.nb__tab[data-tab="events"]').click();
-      const view = page.locator(".nb-poster .nb-btn--view").first();
+      // Not the weekend event's poster: its View opens the weekend pop-up, not the big sheet
+      // (every layout run failed here on the weekend of 19 Dec 2026).
+      const view = page.locator('.nb-poster:not([data-poster="weekend"]) .nb-btn--view').first();
       if ((await view.count()) === 0) return false;
       await view.click();
       return true;
