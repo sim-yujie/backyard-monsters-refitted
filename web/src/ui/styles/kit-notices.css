@@ -121,7 +121,8 @@
 
 /* Floor 10's prize, a tap away: the kit's dark rounded pill. */
 :root[data-skin] .pit-window.kit .pit-window__cue {
-  min-height: 2.25rem;
+  /* Its old height: the window is a few px under the screen on a 768 px
+     desktop (layout check), so the cue may not grow. */
   padding: 0.15rem 16px;
   border: 0 solid transparent;
   border-radius: 0;
@@ -133,7 +134,6 @@
 
 /* A floor's card over the map's foot: a tin plate, not a brown slab. */
 :root[data-skin] .pit-window.kit .pit-card {
-  margin: 0 6px 6px;
   padding: 14px 18px;
   border: 0 solid transparent;
   border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
