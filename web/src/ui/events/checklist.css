@@ -253,3 +253,12 @@
 .overlay__layer:has(.panel) > .checklist--yard {
   display: none;
 }
+
+/* A phone upright: the status strip's drop list and the outpost bonus rows
+   hang down the left and run under the card. While one is open the card
+   steps out of the way, so the list the player just opened is whole. */
+@media (max-width: 620px) {
+  .overlay__layer:has(:is(.hud-status__list, .outpost-bonus__panel):not([hidden])) > .checklist--yard {
+    visibility: hidden;
+  }
+}

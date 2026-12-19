@@ -123,7 +123,8 @@ export interface ChecklistOptions {
 export const starterChecklistCard = (steps: StarterChecklistStatus["steps"], options: ChecklistOptions): HTMLElement => {
   const done = steps.filter((step) => step.done).length;
   const yard = options.placement === "yard";
-  const card = el(yard ? "aside" : "section", yard ? "checklist checklist--yard" : "checklist checklist--inline");
+  // On the yard `kit win-checklist`: the junkyard kit, small (kit-toasts.css; window roll-out batch 11).
+  const card = el(yard ? "aside" : "section", yard ? "checklist checklist--yard kit win-checklist" : "checklist checklist--inline");
   card.dataset["checklist"] = options.placement;
   const titleText = `${CHECKLIST_TITLE} ${done}/${steps.length}`;
 

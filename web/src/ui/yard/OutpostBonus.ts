@@ -309,7 +309,8 @@ export class OutpostBonus {
     this.button.append(dome);
     this.button.addEventListener("click", () => (this.shown ? this.hide() : this.show()));
 
-    this.panel = make("div", "outpost-bonus__panel");
+    // `kit win-outpost`: the junkyard kit, small (kit-toasts.css; window roll-out batch 11).
+    this.panel = make("div", "outpost-bonus__panel kit win-outpost kit-bg--c");
     this.panel.id = panelId;
     this.panel.setAttribute("role", "group");
     this.panel.setAttribute("aria-label", "This outpost's bonuses");
