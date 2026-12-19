@@ -348,6 +348,23 @@
   width: min(340px, 100%);
 }
 
+/* What to try (Brave's Shields, graphics acceleration), then the error's own words, small. */
+.start-failed__hint {
+  margin: 0;
+  color: var(--kit-ink);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.start-failed__reason {
+  margin: 0;
+  max-width: 100%;
+  color: var(--kit-ink);
+  opacity: 0.7;
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
 /* ── "You were away too long" / "Protection ended" ─────────────────────── */
 
 .away-screen.win-away {

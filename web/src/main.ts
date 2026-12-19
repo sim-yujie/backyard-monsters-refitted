@@ -30,10 +30,11 @@ import { App } from "@/app/App";
 import { preloadGameScenes } from "@/app/gameLoader";
 import { installChunkErrorReload } from "@/app/chunkReload";
 import { installErrorLog } from "@/game/bugReport/errorLog";
-import { installErrorReporter, reportCaughtInfo } from "@/game/bugReport/errorReporter";
+import { installErrorReporter, reportCaughtErrorNowWithDetail, reportCaughtInfo } from "@/game/bugReport/errorReporter";
 import { GraphicsOffError } from "@/app/graphicsOff";
 import { showGraphicsOffNotice } from "@/ui/GraphicsOffNotice";
 import { showStartFailedNotice } from "@/ui/StartFailedNotice";
+import { readStartFailureFacts, startFailureDetail, startFailureHint, startFailureMessage, startFailureReason } from "@/app/startFailure";
 import { UpdateCheck, bundleNameIn, fetchLivePage, runningBundleName } from "@/app/updateCheck";
 import { UpdatePrompt } from "@/ui/UpdatePrompt";
 import { setReloadHost } from "@/app/settingsReload";
@@ -90,9 +91,14 @@ void app.start().catch((error: unknown) => {
     showGraphicsOffNotice(host);
     return;
   }
-  // Whatever was half drawn goes; the game's window says so, with a Reload (batch 9).
+  // Sent at once with the browser's graphics facts (patch 12.1, bug report
+  // 112: a start that failed in Brave left no row), then whatever was half
+  // drawn goes; the game's window says so, what to try and the error's words,
+  // with a Reload (batch 9).
+  const facts = readStartFailureFacts();
+  reportCaughtErrorNowWithDetail(startFailureMessage(error), startFailureDetail(error, facts));
   host.textContent = "";
-  showStartFailedNotice(host);
+  showStartFailedNotice(host, { hint: startFailureHint(error, facts), reason: startFailureReason(error) });
 });
 
 // "New version": a tab left open across a release learns the live page now
