@@ -120,6 +120,7 @@ import { demoState, readPrepareDemo } from "@/game/maproom/prepareDemo";
 import { classicLook } from "@/game/classicLook";
 import {
   decideTilt,
+  flatGroundResolution,
   DEFAULT_TILT,
   readTiltOverride,
   tiltFor,
@@ -1116,6 +1117,11 @@ export class MapRoom2Scene implements Scene {
 
     // Before the map draws, so the markers a plaque or crest stands for are left out this frame.
     if (this.cluster?.update()) this.stageMustDraw = true;
+    // A flat map at Low draws its painted ground at half resolution, as the tilted picture is (patch 12.1).
+    if (this.context) {
+      const ground = flatGroundResolution(this.context.renderer.resolution, quality(), this.tilt !== null);
+      if (this.renderer.setGroundResolution(ground)) this.stageMustDraw = true;
+    }
     this.renderer.draw(this.range, this.camera.zoom);
     if (this.framesMarked < 2) this.markFrames();
     if (this.tilt && this.tiltView && this.context) {

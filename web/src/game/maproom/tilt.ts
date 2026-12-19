@@ -209,6 +209,14 @@ export const tiltMinZoom = (tilt: Tilt, world: { width: number; height: number }
 export const tiltTextureResolution = (base: number, level: Quality): number => (level === "low" ? base / 2 : base);
 
 /**
+ * The resolution the flat map's painted ground draws at, or null for the screen's own (patch 12.1):
+ * on Quality Low halved, as the tilted picture is, so Low (the smoothness guard's map step) eases a
+ * flat map as much as a tilted one. Null on a tilted map, whose whole picture is halved already.
+ */
+export const flatGroundResolution = (base: number, level: Quality, tilted: boolean): number | null =>
+  tilted || level !== "low" ? null : tiltTextureResolution(base, level);
+
+/**
  * The four corners of the tilted screen on the map, clockwise from top-left:
  * the minimap's view box, a trapezoid wider at the top. `flatToWorld` is the
  * camera's `screenToWorld`.
