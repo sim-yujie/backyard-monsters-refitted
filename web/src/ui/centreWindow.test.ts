@@ -356,6 +356,34 @@ describe("Middle windows: never over the dock (tester, 9 Nov)", () => {
     expect(element.style.getPropertyValue("--centre-bottom")).toBe(`${720 - 640 + CENTRE_DOCK_GAP}px`);
   });
 
+  it("keeps the corner cluster as one box for a window with a minimum height (the Hatchery's inside is laid out for it)", () => {
+    const layer = document.createElement("div");
+    layer.className = "overlay__layer";
+    const box = (element: Element, left: number, top: number, width: number, height: number): void => {
+      element.getBoundingClientRect = () => new DOMRect(left, top, width, height);
+    };
+    box(layer, 0, 0, 1280, 720);
+    const dock = document.createElement("div");
+    dock.className = "yard-dock";
+    const corner = document.createElement("div");
+    corner.className = "hud-new__corner";
+    box(corner, 894, 496, 386, 224);
+    const map = document.createElement("button");
+    box(map, 894, 640, 80, 80);
+    corner.append(map);
+    dock.append(corner);
+    const element = document.createElement("section");
+    element.className = "panel";
+    element.style.setProperty("--centre-min-height", "560px");
+    Object.defineProperty(element, "offsetWidth", { value: 640 });
+    box(element, 320, 100, 640, 380);
+    layer.append(dock, element);
+    document.body.append(layer);
+    centreWindow(element, () => undefined).opened();
+    // Measured from the cluster's top (496), not from Map's (640).
+    expect(element.style.getPropertyValue("--centre-bottom")).toBe(`${720 - 496 + CENTRE_DOCK_GAP}px`);
+  });
+
   it("reads the window's minimum width from its CSS and keeps it, over Events", () => {
     const layer = document.createElement("div");
     layer.className = "overlay__layer";
