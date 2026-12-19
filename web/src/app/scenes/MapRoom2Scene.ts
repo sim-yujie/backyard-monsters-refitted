@@ -113,7 +113,6 @@ import { paintedMapOn } from "@/game/maproom/painted/paintedSwitch";
 import { plainMapHere } from "@/game/maproom/prepareRescue";
 import { mapLowReasonHere } from "@/game/maproom/mapLevel";
 import { SMOOTH_NOTE_MS, SmoothGuard, smoothReportWords, windowCoverWatch } from "@/game/smooth/smoothGuard";
-import { smoothMapPlain } from "@/game/smooth/smoothMarks";
 import { reportGraphicsProblem } from "@/game/graphicsLog";
 import { MapRenderer } from "@/game/maproom/MapRenderer";
 import { prewarmStatus } from "@/game/maproom/mr2Prewarm";
@@ -952,17 +951,17 @@ export class MapRoom2Scene implements Scene {
 
   /** Map pin clustering's layer (beta 9), fed from the map's own camera, tilt, zones and HUD. */
   /**
-   * The map's steps (`game/smooth/smoothGuard.ts`): held at Low (as the stall rescue holds it),
-   * then the plain tiles. Both at once on this open, and on every open for the week after.
+   * The map's step (`game/smooth/smoothGuard.ts`): held at Low (as the stall rescue holds it), at
+   * once on this open, and on every open for the week after. Never the plain tiles (patch 12.1).
    */
   private makeSmoothGuard(context: SceneContext): SmoothGuard {
     const covered = windowCoverWatch(() => context.overlay.content);
     const guard = new SmoothGuard({
       scene: "map",
-      changes: (step) => (step === "mapLow" ? quality() !== "low" : step === "mapPlain" && this.renderer.paintedAsked),
+      // The map's one step is Low (patch 12.1: never the plain tiles, which look like Classic's map).
+      changes: (step) => step === "mapLow" && quality() !== "low",
       apply: (step) => {
         if (step === "mapLow") setMapQualityCap("low");
-        else this.renderer.setPaintedMap(false);
         this.stageMustDraw = true;
       },
       notify: (text) => this.ui?.notices.show("smooth-guard", text, { level: "info", timeoutMs: SMOOTH_NOTE_MS }),
@@ -1188,12 +1187,13 @@ export class MapRoom2Scene implements Scene {
       setCurrentAllianceBonuses(base.alliancedata);
       // The player's outpost names (beta 7) for the outpost buttons and the move picker.
       seedOutpostLabels(base.outpostlabels);
-      // Map Room 2's painted look (MR2_PAINTED_MAP), never in Classic. Plain tiles on a device where
-      // its loading failed at Low too (patch 9.3, `prepareRescue.ts`).
+      // Map Room 2's painted look (MR2_PAINTED_MAP), never in Classic. Plain tiles only on a device where
+      // its loading failed at Low too (patch 9.3, `prepareRescue.ts`); the smoothness guard stops at
+      // Low and no longer puts a Modern map on the plain tiles, nor does a mark it kept (patch 12.1).
       const wanted = paintedMapOn({ serverFlag: base.flags?.["mr2painted"] });
       // Nothing reported here either (patch 10.3): the one line goes out where the device is first
       // put on the plain tiles, with the player's own Quality in it, not the map's cap.
-      const painted = wanted && !plainMapHere() && !smoothMapPlain();
+      const painted = wanted && !plainMapHere();
       this.renderer.setPaintedMap(painted);
       noteInfo("painted", painted);
       this.income = new IncomePrediction(base.buildingresources, base.resources);
