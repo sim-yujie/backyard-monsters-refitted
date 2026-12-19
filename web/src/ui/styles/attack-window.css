@@ -149,7 +149,10 @@
     flex-wrap: nowrap;
   }
 
-  .attack-window > .panel__head:has(> .attack-window__shields) > :not(.attack-window__target, .attack-window__shields) {
+  /* Everything but the name and the shields, before or after the shields
+     (no :has() over the whole head, hasRestyle.css.test.ts). */
+  .attack-window > .panel__head > :not(.attack-window__target, .attack-window__shields):has(~ .attack-window__shields),
+  .attack-window > .panel__head > .attack-window__shields ~ :not(.attack-window__target, .attack-window__shields) {
     flex: 1 0 100%;
     order: 1;
   }

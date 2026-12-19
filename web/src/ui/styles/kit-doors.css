@@ -709,7 +709,9 @@
     max-width: 640px;
   }
 
-  .win-login .login-form:has(#signup-username) > :not(.field) {
+  /* The sign-up form (LoginScene sets the class; :not(#_) keeps the weight of
+     the :has(#signup-username) it replaces, hasRestyle.css.test.ts). */
+  .win-login .login-form--signup:not(#_) > :not(.field) {
     grid-column: 1 / -1;
   }
 

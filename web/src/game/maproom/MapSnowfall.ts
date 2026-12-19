@@ -1,5 +1,6 @@
 import { flakeCount, moveFlake, newFlake, seeded, type Flake } from "@/game/yard/YardSnowfall";
 import { onQualityChange, quality } from "@/game/quality";
+import { prefersReducedMotion as reducedMotion } from "@/ui/reducedMotion";
 
 /**
  * Falling snow over the world map while Christmas runs (owner, 28 Nov 2026:
@@ -27,9 +28,6 @@ const switchedOff = (): boolean => {
   const asked = new URLSearchParams(location.search).get("snow");
   return asked === "0" || asked === "off";
 };
-
-const reducedMotion = (): boolean =>
-  typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Whether the map snows now (the season aside): not on Low, not with reduced motion, not switched off. */
 export const mapSnowAllowed = (): boolean => quality() !== "low" && !reducedMotion() && !switchedOff();

@@ -153,6 +153,7 @@ describe("LoginScene sign-up", () => {
     expect($("h2").textContent).toBe("Create account");
     expect($<HTMLInputElement>("#signup-email").value).toBe("zz@example.com");
     expect(document.activeElement).toBe($("#signup-username"));
+    expect($("form").classList.contains("login-form--signup")).toBe(true);
   });
 
   it("gives every field the autocomplete a password manager expects", () => {

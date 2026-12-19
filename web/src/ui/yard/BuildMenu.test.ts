@@ -15,7 +15,7 @@ import { YardStore, type YardUiBinding } from "@/game/yard/YardStore";
 import type { Notices } from "@/ui/maproom/Notices";
 import { spokenText } from "@/ui/resourceIcon";
 import type { LinePlan } from "@/game/yard/wallLine";
-import { BuildMenu, lineHint, PlacementBar, spotSentence } from "./BuildMenu";
+import { BuildMenu, lineHint, PLACING_LAYER_CLASS, PlacementBar, spotSentence } from "./BuildMenu";
 import { nameFitEm } from "./tileNameFit";
 
 /**
@@ -583,6 +583,26 @@ describe("BuildMenu", () => {
 });
 
 describe("PlacementBar", () => {
+  it("marks its layer while it is in it (the dock's CSS keys on the class, not :has())", () => {
+    const layer = document.createElement("div");
+    const options = {
+      type: 28,
+      instant: false,
+      instantPrice: 0,
+      price: 150,
+      cost: { r1: 0, r2: 0, r3: 0, r4: 0 },
+      time: "At once",
+      onCancel: vi.fn(),
+    };
+    const first = new PlacementBar(options).mount(layer);
+    expect(layer.classList.contains(PLACING_LAYER_CLASS)).toBe(true);
+    const second = new PlacementBar(options).mount(layer);
+    first.destroy();
+    expect(layer.classList.contains(PLACING_LAYER_CLASS)).toBe(true);
+    second.destroy();
+    expect(layer.classList.contains(PLACING_LAYER_CLASS)).toBe(false);
+  });
+
   it("a decoration bought for event coins shows its price", () => {
     const bar = new PlacementBar({
       type: 28,

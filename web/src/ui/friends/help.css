@@ -370,7 +370,10 @@
     border-left: 0;
   }
 
-  .help-all-done:has(> .visit-reward--each) > :not(.visit-reward) {
+  /* All but the reward, before or after it (a .visit-reward--each is always a
+     .visit-reward; no :has() over the whole line, hasRestyle.css.test.ts). */
+  .help-all-done > :not(.visit-reward):has(~ .visit-reward--each),
+  .help-all-done > .visit-reward--each ~ :not(.visit-reward) {
     display: none;
   }
 
