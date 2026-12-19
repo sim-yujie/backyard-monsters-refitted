@@ -72,6 +72,17 @@
   }
 }
 
+/* On a computer its whole content is its minimum height (centreWindow.ts):
+   where the band above the dock is too short for all of it, it reaches down
+   over the dock instead of stopping above the corner cluster's top (Collect
+   all) and scrolling its last monster row and Add out of sight (ZxCristian's
+   1919x919, 19 Dec 2026). A touch screen (iPad) keeps its own layout. */
+@media (min-width: 620.02px) and (min-height: 500.02px) and (pointer: fine) {
+  .overlay__layer > .panel.panel--centre.monsters-screen[data-tab="hatch"] {
+    --centre-min-content: 1;
+  }
+}
+
 .hatch__tabs-row {
   flex: none;
   padding-top: var(--space-2);
