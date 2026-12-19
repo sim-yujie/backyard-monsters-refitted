@@ -33,7 +33,7 @@ export class TiltToggle {
   private tilted = false;
 
   constructor(onToggle: (tilted: boolean) => void) {
-    this.element = button("mr2-tool mr2-tilt-toggle");
+    this.element = button("mr2-tool mr2-tilt-toggle kit win-maproom");
     this.element.hidden = true;
     this.element.addEventListener("click", () => onToggle(!this.tilted));
     this.render();
