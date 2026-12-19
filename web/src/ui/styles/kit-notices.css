@@ -147,7 +147,7 @@
   text-shadow: var(--kit-stroke-text);
 }
 
-/* The state word on the kit's badge (orange: next) or tag (silver). */
+/* The state word on the kit's silver tag in dark ink, no blur under it. */
 :root[data-skin] .pit-window.kit .pit-card__state {
   padding: 3px 10px;
   border: 0 solid transparent;
@@ -156,12 +156,19 @@
   background: none;
   color: var(--kit-ink-dark);
   font-family: var(--font-display);
+  font-size: var(--text-sm);
   font-weight: 400;
+  text-shadow: none;
 }
 
+/* Next: the kit's red plate, light words in a dark stroke (the orange badge
+   with dark words read as one blur at phone size; lead, 19 Dec). */
 :root[data-skin] .pit-window.kit .pit-card__state--next {
-  border-image-source: var(--kit-badge);
-  border-image-slice: var(--kit-badge-slice) fill;
+  border-image: var(--kit-red) var(--kit-red-slice) fill / 8px stretch;
+  color: #fff4dc;
+  text-shadow:
+    0 2px 0 #4a0800, 2px 0 0 #4a0800, -2px 0 0 #4a0800, 0 -2px 0 #4a0800,
+    1.5px 1.5px 0 #4a0800, -1.5px 1.5px 0 #4a0800, 1.5px -1.5px 0 #4a0800, -1.5px -1.5px 0 #4a0800;
 }
 
 /* Put away: the kit's dark key. */
@@ -369,6 +376,18 @@
   background: none;
   color: var(--kit-ink);
   filter: brightness(1.08);
+}
+
+/* Moloch's raid lock (RaidScreens.ts): his orange title and the ember glow
+   round the card (inferno-raid.css), on the kit card. */
+.raid-lock--inferno .yard-attack-lock__banner.kit .yard-attack-lock__title {
+  color: #ffac52;
+}
+
+:root[data-skin] .yard-attack-lock.raid-lock--inferno .yard-attack-lock__banner.kit {
+  filter:
+    drop-shadow(0 0 8px rgb(255 104 28 / 55%))
+    drop-shadow(0 4px 6px rgb(0 0 0 / 50%));
 }
 
 /* Phones: the tall patchwork on the taller cards. */
