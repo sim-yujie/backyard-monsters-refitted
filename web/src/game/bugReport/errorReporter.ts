@@ -141,6 +141,16 @@ export const reportCaughtErrorNow = (error: unknown): void => {
 };
 
 /**
+ * {@link reportCaughtErrorWithDetail}, sent at once as a request that
+ * outlives the page: the game could not start (patch 12.1, `main.ts`), and
+ * the player is about to press Reload. The detail is cut to
+ * {@link KEEPALIVE_STACK_MAX}, so its most useful words go first.
+ */
+export const reportCaughtErrorNowWithDetail = (message: string, detail: string): void => {
+  reportCaught?.(message, true, detail);
+};
+
+/**
  * Starts listening (once; a second call does nothing). Returns the function
  * that stops it, dropping anything not yet sent.
  */

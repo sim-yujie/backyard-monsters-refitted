@@ -10,7 +10,9 @@ import { readSmoothMarks, settingOf, smoothKept, takeSmoothStep, type SmoothStep
  *
  * Each screen has its own steps, taken one at a time, top first, and stops at its lowest:
  * - the yard: weather Clear, then Low (`smoothMarks.ts` `weather`, `low`);
- * - Map Room 2: the map held at Low, then its plain tiles (`mapLow`, `mapPlain`).
+ * - Map Room 2: the map held at Low (`mapLow`), and no further. Until patch 12.1 a slow map went on to
+ *   its plain tiles (`mapPlain`), which look like Classic's map: a live player on Modern took that
+ *   for the Classic look switched on. A Modern player always keeps the Modern map now.
  * A step that would change nothing here (the weather is Clear already, the map is at Low already)
  * is passed over, as is a setting the player set back themselves this week.
  *
@@ -28,7 +30,7 @@ export const SMOOTH_NOTE_MS = 10_000;
 /** The steps of each screen, top first. */
 export const SMOOTH_LADDERS: Readonly<Record<SmoothScene, readonly SmoothStep[]>> = {
   yard: ["weather", "low"],
-  map: ["mapLow", "mapPlain"],
+  map: ["mapLow"],
 };
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;

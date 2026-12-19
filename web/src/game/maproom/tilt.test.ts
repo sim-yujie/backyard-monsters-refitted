@@ -9,6 +9,7 @@ import { MapInput } from "./MapInput";
 import {
   decideTilt,
   DEFAULT_TILT,
+  flatGroundResolution,
   MR2_TILT_KEY,
   readTiltOverride,
   Tilt,
@@ -313,5 +314,21 @@ describe("the tilted picture's resolution", () => {
     expect(tiltTextureResolution(2, "high")).toBe(2);
     expect(tiltTextureResolution(2, "medium")).toBe(2);
     expect(tiltTextureResolution(2, "low")).toBe(1);
+  });
+});
+
+describe("the flat map's painted ground at Low (patch 12.1)", () => {
+  // A flat map at Low drew its ground at full resolution, so the smoothness guard's Low step eased
+  // it far less than a tilted one; a live player on Modern with the tilt off then went on to the
+  // plain tiles. Low now halves the flat ground just as it halves the tilted picture.
+  it("is halved on Quality Low, as the tilted picture is", () => {
+    expect(flatGroundResolution(2, "low", false)).toBe(tiltTextureResolution(2, "low"));
+    expect(flatGroundResolution(1, "low", false)).toBe(0.5);
+  });
+
+  it("is untouched on High and Medium, and on a tilted map (its picture is halved already)", () => {
+    expect(flatGroundResolution(2, "high", false)).toBeNull();
+    expect(flatGroundResolution(2, "medium", false)).toBeNull();
+    expect(flatGroundResolution(2, "low", true)).toBeNull();
   });
 });

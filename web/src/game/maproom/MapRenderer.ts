@@ -1,4 +1,4 @@
-import { Container, Graphics, type Renderer } from "pixi.js";
+import { AlphaFilter, Container, Graphics, type Renderer } from "pixi.js";
 import { AREA_ZONE_SIZE, MAX_TEXT_OBJECTS, WATER_MAX_HEIGHT, WORLD_HEIGHT, WORLD_WIDTH } from "@/config";
 import { mapRoomGrid, type OffsetCell } from "@/game/HexGrid";
 import { HOVER_COLOUR, SELECT_COLOUR, type CellFriend, type MapViewerContext } from "./cellVisuals";
@@ -183,6 +183,12 @@ export class MapRenderer {
   private renderer: Renderer | null = null;
   /** The map's WebGL2 context, where the painted look's shaders are compiled ahead (`shaderWarmup.ts`). */
   private gl: WebGL2RenderingContext | null = null;
+  /**
+   * The flat map's painted ground drawn at a lower resolution (`setGroundResolution`): the pass that
+   * does it, and the ground and resolution it was put on; null at the screen's own.
+   */
+  private groundFilter: AlphaFilter | null = null;
+  private groundLowered: { mesh: Container; resolution: number } | null = null;
   /** Whether the painted look is asked for (`setPaintedMap`); it shows once its code and shaders are ready. */
   private paintedWanted = false;
   /**
@@ -795,6 +801,28 @@ export class MapRenderer {
     return painted;
   }
 
+  /**
+   * Draws the painted ground at `resolution` (pixels per CSS pixel), or at the screen's own for null
+   * (patch 12.1, `tilt.ts` flatGroundResolution: a flat map at Low). The ground's shader is the
+   * map's heaviest work per pixel, so a quarter of the pixels makes Low really lighter, as the
+   * tilted picture's half resolution does. Cheap to call every frame; true when the picture changed.
+   */
+  setGroundResolution(resolution: number | null): boolean {
+    const mesh = this.painted?.mesh ?? null;
+    const wanted = mesh && resolution !== null && resolution > 0 ? { mesh, resolution } : null;
+    const now = this.groundLowered;
+    if (now?.mesh === wanted?.mesh && now?.resolution === wanted?.resolution) return false;
+    if (now && !now.mesh.destroyed) now.mesh.filters = [];
+    this.groundLowered = null;
+    if (wanted) {
+      this.groundFilter ??= new AlphaFilter({ alpha: 1 });
+      this.groundFilter.resolution = wanted.resolution;
+      wanted.mesh.filters = [this.groundFilter];
+      this.groundLowered = wanted;
+    }
+    return true;
+  }
+
   /** Whether the painted look is asked for on this open (on, or still on its way). */
   get paintedAsked(): boolean {
     return this.paintedWanted;
@@ -1195,6 +1223,9 @@ export class MapRenderer {
     this.clouds = null;
     this.painted?.destroy();
     this.painted = null;
+    this.groundLowered = null;
+    this.groundFilter?.destroy();
+    this.groundFilter = null;
     this.borders?.destroy();
     this.borders = null;
     setFlatGround(false);
