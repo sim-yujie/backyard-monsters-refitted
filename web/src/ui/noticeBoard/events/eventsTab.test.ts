@@ -223,6 +223,37 @@ describe("the Events tab's posters", () => {
     expect(source.options.calls).toEqual(["checkin", "weekend-popup", "weekend-popup"]);
   });
 
+  it("opens the big view from every View but the weekend's, weekend or not (the layout check's big poster case)", () => {
+    // The selector of e2e/layout/windows.ts "notice-board-big": on a weekend the weekend
+    // poster comes first and its View opens the Weekend pop-up, so the case skips it.
+    const BIG_VIEW_BUTTONS = '.nb-poster:not([data-poster="weekend"]) .nb-btn--view';
+    for (const weekend of [true, false]) {
+      const source = sourceOf(weekend ? listView() : listView({ weekend: null }));
+      const ctx = ctxOf();
+      const board = document.createElement("div");
+      board.className = "nb";
+      const cork = document.createElement("div");
+      cork.className = "nb__board";
+      board.append(cork);
+      ctx.mounts.overlay.modal.append(board);
+      for (const poster of eventPosters(ctx, source)) {
+        const card = document.createElement("div");
+        card.className = "nb-poster";
+        card.dataset["poster"] = poster.id;
+        card.append(poster.build(ctx));
+        cork.append(card);
+      }
+      const views = [...cork.querySelectorAll<HTMLButtonElement>(BIG_VIEW_BUTTONS)];
+      expect(views.length).toBeGreaterThan(0);
+      for (const view of views) {
+        view.click();
+        expect(cork.querySelector(".nb-big__frame"), view.closest<HTMLElement>(".nb-poster")?.dataset["poster"]).not.toBeNull();
+      }
+      expect(source.options.calls).not.toContain("weekend-popup");
+      board.remove();
+    }
+  });
+
   it("sends the Frontier Pass to Map Room 2 and the clear's prize to its pick", () => {
     const source = sourceOf(listView());
     const ctx = ctxOf();
