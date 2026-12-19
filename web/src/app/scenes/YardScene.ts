@@ -426,6 +426,16 @@ export const plannerAccessFor = (target: ViewTarget | null): PlannerAccess =>
     target === null,
   );
 
+/**
+ * Whether world chat's box shows over this yard: the player's own yards and a
+ * friend's yard (to help in) yes; a look at anyone else's yard (a player's,
+ * a camp, an Inferno or Frozen Wasteland yard), the step before an attack, no.
+ * There the folded chat sat across the yard between Home/Map and Attack on a
+ * phone (bug report 111, beta 12), and the attack itself has no chat either.
+ * The connection stays up; the box is back on the next own yard.
+ */
+export const chatOnYard = (target: ViewTarget | null): boolean => !target || target.kind === "friend";
+
 /** The new HUD's chat drawer's second tab: the yard switcher's list. */
 const YARDS_PAGE = "yards";
 
@@ -826,19 +836,22 @@ export class YardScene implements Scene {
     // A friend's yard has no readouts (`visitReward.ts`), from the first frame.
     this.hud.setReadoutsHidden(this.target?.kind === "friend");
 
-    this.chat = new WorldChatBox({
-      session: worldChat,
-      api: chatApi,
-      container: context.overlay.content,
-      // The new HUD's chat drawer: Chat and My yards (the yard switcher's list).
-      ...(hudNew && { page: { id: YARDS_PAGE, label: "My yards" } }),
-      onViewYard: (userId) => this.viewChatPlayer(userId),
-      // An Alliance room under-attack alert's Map button (beta 7): the map, opened on that yard.
-      onShowOnMap: (cell) => {
-        setMapFocus({ cell: { col: cell.x, row: cell.y }, open: true });
-        context.goTo(sceneForMap(MapRoomChoice.MAP_ROOM_2));
-      },
-    });
+    // Not over a look at another player's yard or a camp (bug report 111): see chatOnYard.
+    this.chat = chatOnYard(this.target)
+      ? new WorldChatBox({
+          session: worldChat,
+          api: chatApi,
+          container: context.overlay.content,
+          // The new HUD's chat drawer: Chat and My yards (the yard switcher's list).
+          ...(hudNew && { page: { id: YARDS_PAGE, label: "My yards" } }),
+          onViewYard: (userId) => this.viewChatPlayer(userId),
+          // An Alliance room under-attack alert's Map button (beta 7): the map, opened on that yard.
+          onShowOnMap: (cell) => {
+            setMapFocus({ cell: { col: cell.x, row: cell.y }, open: true });
+            context.goTo(sceneForMap(MapRoomChoice.MAP_ROOM_2));
+          },
+        })
+      : null;
 
     this.notices.mount(context.overlay.content);
     this.notices.element.classList.add("yard-notices");
