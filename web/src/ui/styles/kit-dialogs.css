@@ -429,7 +429,9 @@
 
 .win-settings .account-settings__toggle > span:not(.info-key) {
   order: 1;
-  min-width: 0;
+  /* Never narrower than its longest word: on a phone the list box beside it
+     gives way instead, so the "?" never lies over a word ("Style", 19 Dec sheet). */
+  min-width: min-content;
 }
 
 .win-settings .account-settings__toggle > .info-key {

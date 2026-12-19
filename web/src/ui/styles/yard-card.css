@@ -834,6 +834,14 @@
   color: var(--kit-ink);
 }
 
+/* A land with three bonuses (Forest) wraps its figures inside its strip on
+   a phone, never past its end (19 Dec sheet: "+25%" ran off the plate). */
+.kit.yard-card .yard-card__chips > .mr2-chip--land {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  max-width: 100%;
+}
+
 /* Rename and pin: the kit's small riveted keys. */
 .kit.yard-card .yard-card__tool {
   min-width: 44px;
