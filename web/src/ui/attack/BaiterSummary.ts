@@ -1,8 +1,9 @@
 import type { AttackSessionState } from "@/game/attack/AttackSession";
 import { arenaNote } from "@/game/baiter/arena";
 import type { BaiterRun } from "@/game/baiter/baiterSession";
-import { formatAmount } from "@/ui/format";
+import { iconAmount } from "@/ui/gameIcon";
 import "@/ui/styles/baiter.css";
+import "@/ui/styles/kit-bars.css";
 
 /**
  * The Baiter scene's dock line (issue #126): what is attacking while it
@@ -39,9 +40,18 @@ export const baiterNote = (run: BaiterRun, replay = false): string => {
  * Before the first drop it holds the test's note, shown only in a phone's
  * sheet (baiter.css), where the strip has no room to name the test; wider
  * screens have the strip's name and the note's notice, and no bar until then.
- * From the first drop on it keeps the running count. On a short screen it
- * never shows. The army itself, each row at its level, is in the panel below.
+ * From the first drop on it keeps the running count: icons and numbers
+ * (owner, 17 Dec 2026, window layout rule 9), the damage left to the strip,
+ * which already shows it. On a short screen it never shows. The army itself,
+ * each row at its level, is in the panel below.
  */
+const figure = (className: string, text: string): HTMLElement => {
+  const node = document.createElement("span");
+  node.className = className;
+  node.textContent = text;
+  return node;
+};
+
 export class BaiterDock {
   readonly element: HTMLElement;
   private readonly progress: HTMLElement;
@@ -49,7 +59,8 @@ export class BaiterDock {
   /** `replay`: a finished test played back (#22, WP5), on the yard as it was then. */
   constructor(run: BaiterRun, replay = false) {
     this.element = document.createElement("section");
-    this.element.className = "baiter-dock";
+    // The kit's framed patchwork plate (window roll-out batch E, kit-bars.css).
+    this.element.className = "baiter-dock kit win-baiter-dock kit-bg--e";
     this.element.setAttribute("aria-label", replay ? "Test replay" : "Test attack");
 
     const note = document.createElement("p");
@@ -75,9 +86,13 @@ export class BaiterDock {
     const started = state.phase === "ended" || state.creepsAlive > 0 || state.creepsKilled > 0;
     if (!started) return;
     // Once it is over the battle is put to rest (#308), so nothing is still attacking.
-    const attacking = state.phase === "ended" ? "Over" : `${formatAmount(state.creepsAlive)} attacking`;
-    this.progress.textContent =
-      `${attacking} · ${formatAmount(state.creepsKilled)} beaten · ${Math.floor(state.damagePercent)}% damage`;
+    const over = state.phase === "ended";
+    this.progress.replaceChildren(
+      over
+        ? figure("baiter-dock__over", "Over")
+        : iconAmount("swords", state.creepsAlive, { size: 24, label: "Attacking", className: "baiter-dock__figure" }),
+      iconAmount("lost2", state.creepsKilled, { size: 24, label: "Beaten", className: "baiter-dock__figure" }),
+    );
     this.progress.hidden = false;
     this.element.classList.add("baiter-dock--started");
   }

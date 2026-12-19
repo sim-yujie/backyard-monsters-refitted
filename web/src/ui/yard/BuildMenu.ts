@@ -1191,7 +1191,7 @@ export class PlacementBar {
     this.unitCost = options.cost;
     this.realm = options.realm;
     this.element = document.createElement("div");
-    this.element.className = "build-placing";
+    this.element.className = "build-placing kit win-build kit-bg--b";
     this.element.setAttribute("role", "region");
     this.element.setAttribute("aria-label", "Placing a building");
 

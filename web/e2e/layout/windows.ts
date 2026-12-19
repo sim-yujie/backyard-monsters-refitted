@@ -131,7 +131,17 @@ export const WINDOWS: readonly WindowCase[] = [
       const view = page.locator(".nb-poster .nb-btn--view").first();
       if ((await view.count()) === 0) return false;
       await view.click();
-      return true;
+      // A weekend event's View opens its own check-in card (win-weekend), not
+      // the big poster: on a weekend with no other event there is no big
+      // poster to check (19 Dec 2026, every branch's layout run failed on it).
+      return page
+        .locator(".nb-big__frame")
+        .first()
+        .waitFor({ state: "visible", timeout: 5000 })
+        .then(
+          () => true,
+          () => false,
+        );
     },
   },
   {

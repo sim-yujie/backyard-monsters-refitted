@@ -118,7 +118,8 @@ export class UnlockPopup {
 
   private show(card: UnlockCard): void {
     const element = document.createElement("div");
-    element.className = card.summary ? "ach-card ach-card--summary" : "ach-card";
+    // `kit win-achcard`: the junkyard kit, small (kit-toasts.css; window roll-out batch 11).
+    element.className = `${card.summary ? "ach-card ach-card--summary" : "ach-card"} kit win-achcard kit-bg--d`;
 
     // The achievement's own badge, as in the list (painted, or the stand-in
     // medal of the same size); several at once: their count on a gold medal.

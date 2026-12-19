@@ -59,7 +59,8 @@ export const showReloadNotice = (text: string): void => {
   if (!parent) return;
   if (!notice) {
     notice = document.createElement("div");
-    notice.className = "apply-notice";
+    // `kit win-apply`: the junkyard kit, small (kit-toasts.css; window roll-out batch 11).
+    notice.className = "apply-notice kit win-apply kit-bg--d";
     notice.setAttribute("role", "status");
     notice.setAttribute("aria-live", "polite");
   }

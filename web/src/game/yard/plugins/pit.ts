@@ -1,4 +1,6 @@
 import { loadPit, pitOf, type PitView } from "@/api/inferno";
+import "@/ui/styles/kit-modes.css";
+import "@/ui/styles/kit-notices.css";
 import { PitSprite } from "@/game/inferno/PitSprite";
 import { openPit } from "@/game/inferno/pitEntry";
 import { PIT_OPEN_NOTICE, PIT_TITLE, pitCentreFor, pitSealedNote } from "@/game/inferno/pitText";
@@ -40,12 +42,12 @@ const popupOpen = (): boolean => document.querySelector(".popup-backdrop") !== n
 
 /** The sealed pit's note: Moloch's line and OK. */
 const pitNote = (host: HTMLElement, text: string): Popup => {
-  const popup = new Popup({ title: PIT_TITLE, className: "inferno-popup inferno-popup--note pit-note" });
+  const popup = new Popup({ title: PIT_TITLE, className: "inferno-popup kit win-inferno inferno-popup--note pit-note" });
   const line = document.createElement("p");
   line.className = "pit-note__line";
   line.textContent = text;
   const actions = document.createElement("div");
-  actions.className = "inferno-popup__actions";
+  actions.className = "inferno-popup__actions kit-foot";
   const ok = document.createElement("button");
   ok.type = "button";
   ok.className = "btn btn--primary";

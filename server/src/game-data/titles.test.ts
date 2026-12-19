@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { AVAILABLE_ACHIEVEMENTS } from "./achievements.js";
-import { TITLE_ID_MAX, TITLES, titleById } from "./titles.js";
+import { TITLE_ID_MAX, TITLES, titleById, titlesInPlay } from "./titles.js";
 import { ladderTops, ruleSql } from "../services/titles/titles.js";
 
 /** The title catalogue (beta 12) and the SQL each rule asks. */
@@ -16,6 +16,16 @@ describe("titles", () => {
     }
     expect(titleById("deep-diver")?.name).toBe("Fireproof");
     expect(titleById("gm")).toBeUndefined();
+  });
+
+  test("with INFERNO_NEXT off, the Pit's titles are out of play; on, every title is in", () => {
+    const off = titlesInPlay(false).map((title) => title.id);
+    expect(off).not.toContain("pit-boss");
+    // Every title proved by Moloch's Pit is tied to the switch, and only those.
+    for (const title of TITLES) expect(off.includes(title.id)).toBe(title.rule.kind !== "pitFloor");
+    expect(TITLES.filter((title) => title.infernoNext).map((title) => title.id)).toEqual(["pit-boss"]);
+    expect(off).toHaveLength(TITLES.length - 1);
+    expect(titlesInPlay(true)).toEqual(TITLES);
   });
 
   test("names and how-to-earn words are short enough for a phone row", () => {

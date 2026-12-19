@@ -104,7 +104,7 @@ export class YardMenu {
     this.button.addEventListener("click", () => this.setOpen(this.sheet.hidden));
 
     this.sheet = document.createElement("div");
-    this.sheet.className = "yard-menu";
+    this.sheet.className = "yard-menu kit win-yards kit-bg--d";
     this.sheet.setAttribute("role", "dialog");
     this.sheet.setAttribute("aria-label", "Menu");
     this.sheet.hidden = true;

@@ -1,8 +1,9 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
+import { infernoConfig } from "../../config/InfernoConfig.js";
 import { playerAchievementsAnswer } from "../../controllers/achievements/player.js";
 import { EVENTS, type EventDefinition } from "../../game-data/events/events.js";
-import { TITLES, titleById, type TitleDef, type TitleGroup, type TitleRule } from "../../game-data/titles.js";
+import { TITLES, titleById, titlesInPlay, type TitleDef, type TitleGroup, type TitleRule } from "../../game-data/titles.js";
 import { logger } from "../../utils/logger.js";
 import { titleRarity, type TitleRarity } from "./rarity.js";
 
@@ -143,12 +144,16 @@ const achievementTitles = async (em: EntityManager, userid: number, titles: read
   }
 };
 
-/** The titles the game's data says `userid` has earned now (stored ones not counted). */
+/**
+ * The titles the game's data says `userid` has earned now (stored ones not
+ * counted). Only the titles in play: one tied to `INFERNO_NEXT` content is
+ * not earned while that switch is off ({@link titlesInPlay}).
+ */
 export const workOutTitles = async (
   em: EntityManager,
   userid: number,
   now: Date = new Date(),
-  titles: readonly TitleDef[] = TITLES,
+  titles: readonly TitleDef[] = titlesInPlay(infernoConfig.next),
 ): Promise<string[]> => {
   const tests: string[] = [];
   const params: unknown[] = [];
@@ -207,11 +212,16 @@ const shownTitleId = async (em: EntityManager, userid: number): Promise<string |
   return row?.title ?? null;
 };
 
-/** The player's own title list: every title in the catalogue's order, earned or not, and the shown one. */
+/**
+ * The player's own title list: every title in play in the catalogue's order,
+ * earned or not, and the shown one. A title out of play (`INFERNO_NEXT` off)
+ * is listed only for a player who already holds it.
+ */
 export const readTitleList = async (em: EntityManager, userid: number, now: Date = new Date()): Promise<TitleList> => {
   const [earned, shown] = await Promise.all([earnedTitles(em, userid, now), shownTitleId(em, userid)]);
+  const inPlay = new Set(titlesInPlay(infernoConfig.next).map((title) => title.id));
   return {
-    titles: TITLES.map((title) => {
+    titles: TITLES.filter((title) => inPlay.has(title.id) || earned.has(title.id)).map((title) => {
       const at = earned.get(title.id);
       return {
         id: title.id,

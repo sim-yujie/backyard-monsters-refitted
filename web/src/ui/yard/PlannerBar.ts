@@ -293,7 +293,7 @@ class Menu {
     });
 
     this.list = document.createElement("div");
-    this.list.className = "planner-menu__list";
+    this.list.className = "planner-menu__list kit win-planner";
     this.list.setAttribute("role", "menu");
     this.list.setAttribute("aria-label", title);
     this.list.hidden = true;
@@ -565,7 +565,8 @@ export class PlannerBar {
     const hasLayouts = options.layouts ?? true;
 
     this.toolbar = document.createElement("div");
-    this.toolbar.className = "planner-bar planner-bar--top";
+    // `kit win-planner`: the junkyard kit's patchwork (planner-bars.css; window roll-out, owner 18 Dec 2026).
+    this.toolbar.className = "planner-bar planner-bar--top kit win-planner";
     this.toolbar.setAttribute("aria-label", "Planner tools");
 
     const title = document.createElement("span");
@@ -736,7 +737,7 @@ export class PlannerBar {
     /* ── Bottom bar ─────────────────────────────────────────────────── */
 
     this.actionBar = document.createElement("div");
-    this.actionBar.className = "planner-bar planner-bar--bottom";
+    this.actionBar.className = "planner-bar planner-bar--bottom kit win-planner";
     this.actionBar.setAttribute("aria-label", "Planner actions");
 
     /*
@@ -1215,7 +1216,7 @@ export class PlannerBar {
           ? `${state.slotName}${state.dirty ? " · unsaved" : ""}`
           : state.dirty
             ? "Unsaved changes"
-            : "No layout loaded";
+            : "";
     this.slotLabel.title = state.readOnly
       ? "This yard can be looked at but not rearranged. Open your own yard in build mode to edit."
       : "";

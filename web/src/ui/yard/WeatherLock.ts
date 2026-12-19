@@ -40,6 +40,7 @@
  *    (`touchend`/`pointerup`) as well, the way the game's steppers and held
  *    buttons already do (`ui/QuantityStepper.ts`, `ui/holdPress.ts`).
  */
+import "@/ui/styles/kit-notices.css";
 
 /** The banner's close X: its name for screen readers and the layout check (starts "Close"). */
 export const WEATHER_LOCK_CLOSE_LABEL = "Close the weather warning";
@@ -68,7 +69,9 @@ export class WeatherLock {
     const box = document.createElement("div");
     box.className = "weather-lock__box";
     const card = document.createElement("section");
-    card.className = "weather-lock__card";
+    // `kit`: the junkyard kit's patchwork in the card's frame (kit-notices.css;
+    // window roll-out batch 10). On the card only: the box stays plain, see (1).
+    card.className = "weather-lock__card kit";
     card.setAttribute("role", "status");
     card.setAttribute("aria-live", "assertive");
     const kicker = document.createElement("p");
