@@ -679,6 +679,23 @@ describe("ArmyPanel champion", () => {
     ]);
   });
 
+  it("fills a ticked box solid, its tick not covered by the rim's art (owner, 19 Dec 2026)", () => {
+    // jsdom paints nothing, so the rule is what is pinned: the ticked box's
+    // rim is drawn without `fill` (the art's dark middle hid the tick) and a
+    // solid colour sits under the tick.
+    const css = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), "../styles/attack.css"),
+      "utf8",
+    );
+    const rule =
+      /\n\.kit :is\(\.attack-army__auto-load input, \.attack-army__champion-pick\):checked \{([^}]*)\}/.exec(
+        css,
+      )?.[1] ?? "";
+    expect(rule).toMatch(/border-image: var\(--kit-slot-on\)[^;]*;/);
+    expect(/border-image:[^;]*\bfill\b/.test(rule)).toBe(false);
+    expect(rule).toContain("linear-gradient(");
+  });
+
   it("wraps the health under a champion's name rather than cut the name short", () => {
     // The Classic frame left "Kr…" and "Fo…": the label must wrap, its gap
     // must not open a blank line between the wrapped parts, and the Mode
