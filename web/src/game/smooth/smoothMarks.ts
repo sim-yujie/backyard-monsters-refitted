@@ -9,7 +9,8 @@ import type { Quality } from "@/game/quality";
  * - `low`: the yard draws at Low (the living yard's moving pieces off at once; from the next page
  *   load the whole game's Quality is held at Low, as safe mode's cap is).
  * - `mapLow`: Map Room 2 opens at Low, as the stall rescue's hold does (`prepareRescue.ts`).
- * - `mapPlain`: Map Room 2 opens on its plain tiles, without the painted look.
+ * - `mapPlain`: no longer taken (patch 12.1): it put Modern's Map Room 2 on its plain tiles, which
+ *   look like Classic's map. A mark kept from before is ignored by the map and still counts below.
  *
  * **Kept for a week, and across new betas.** Unlike the map rescue's marks (`LATCH_RELEASE`), a new
  * `GAME_VERSION` or beta does not wipe these: a phone that could not draw the storm last night
@@ -188,9 +189,6 @@ export const resetSmoothCapAtLoad = (): void => {
 
 /** Map Room 2 opens at Low here (the `mapLow` step). */
 export const smoothMapLow = (store?: Store | null, now?: number): boolean => smoothStepOn("mapLow", store ?? browserStore(), now);
-
-/** Map Room 2 opens on its plain tiles here (the `mapPlain` step). */
-export const smoothMapPlain = (store?: Store | null, now?: number): boolean => smoothStepOn("mapPlain", store ?? browserStore(), now);
 
 /** Whether any step of the Quality kind is in force (for the Settings line). */
 export const smoothQualityLowered = (store?: Store | null, now?: number): boolean => {

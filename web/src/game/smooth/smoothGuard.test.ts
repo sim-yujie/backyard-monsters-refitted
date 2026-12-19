@@ -258,8 +258,29 @@ describe("SmoothGuard: one step at a time, never while hidden or covered", () =>
   it("passes over a step that would change nothing (the weather is Clear already)", () => {
     const store = memoryStore();
     expect(nextSmoothStep("yard", (step) => step !== "weather", store)).toBe("low");
-    expect(nextSmoothStep("map", (step) => step === "mapPlain", store)).toBe("mapPlain");
+    expect(nextSmoothStep("map", (step) => step !== "mapLow", store)).toBeNull();
     expect(nextSmoothStep("map", () => false, store)).toBeNull();
+  });
+});
+
+describe("Map Room 2: the guard stops at Low, never the plain tiles", () => {
+  // A live player on Modern saw Map Room 2 in its plain tiles, which look like Classic's map, from
+  // beta 11.6 on: a slow map was stepped to Low, then to the plain tiles, kept for a week.
+  it("has no step after Low on the map", () => {
+    const store = memoryStore();
+    expect(nextSmoothStep("map", () => true, store)).toBe("mapLow");
+    takeSmoothStep("mapLow", store);
+    expect(nextSmoothStep("map", () => true, store)).toBeNull();
+  });
+
+  it("a slow map at Low stays painted: nothing is taken, no note", () => {
+    const store = memoryStore();
+    takeSmoothStep("mapLow", store);
+    const applied: string[] = [];
+    const guard = new SmoothGuard({ scene: "map", changes: () => true, apply: (step) => applied.push(step), notify: () => applied.push("note"), store: () => store });
+    expect(guard.stepDown({ fps: 3, slowShare: 1, judgedMs: JUDGE_MS })).toBe(false);
+    expect(applied).toEqual([]);
+    expect(store.getItem(SMOOTH_KEY)).not.toContain("mapPlain");
   });
 });
 

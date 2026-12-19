@@ -4,6 +4,7 @@ import type { ApiEnvelope } from "@/api/types";
 import { savedClassicLook, savedMusicChoice, type MusicChoice } from "@/game/classicLook";
 import { mapHoldHere, type MapHold } from "@/game/maproom/prepareRescue";
 import { quality, type Quality } from "@/game/quality";
+import { smoothMapLow } from "@/game/smooth/smoothMarks";
 import { savedFontChoice, type FontChoice } from "@/ui/fontChoice";
 
 /**
@@ -26,10 +27,14 @@ export interface LookChoices {
   /**
    * Whether Map Room 2 is held back on this device (patch 10.3, `maproom/prepareRescue.ts`):
    * `low`, `plain`, or `ok` for a device nothing holds back. A settled state, counted with SQL
-   * over `user.look_map`, instead of an error row on every page load.
+   * over `user.look_map`, instead of an error row on every page load. `low` also when the
+   * smoothness guard holds the map at Low (patch 12.1; before, that device was sent as `ok`).
    */
   readonly map: MapHold;
 }
+
+/** The map's hold with the smoothness guard's Low hold counted in: the rescue's `plain` stays first. */
+const mapHoldWithGuard = (hold: MapHold, guardLow: boolean): MapHold => (hold === "ok" && guardLow ? "low" : hold);
 
 /** The choices as saved in this browser: what the game uses from the next load on. */
 export const currentLook = (): LookChoices => ({
@@ -37,7 +42,7 @@ export const currentLook = (): LookChoices => ({
   music: savedMusicChoice(),
   quality: quality(),
   font: savedFontChoice(),
-  map: mapHoldHere(),
+  map: mapHoldWithGuard(mapHoldHere(), smoothMapLow()),
 });
 
 export type LookSender = (look: LookChoices) => Promise<unknown>;
