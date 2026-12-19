@@ -298,6 +298,8 @@ export class ChatBox {
   private dragged = false;
   /** Whether the lines were last scrolled to the newest. */
   private atEnd = true;
+  /** A scroll to the newest line waiting for the next frame ({@link scrollToEndSoon}). */
+  private scrollFrame: number | null = null;
   /** Keeps the newest line in sight as the lines' box changes height. */
   private resizeWatch: ResizeObserver | null = null;
   /** Stops following the phone's on-screen keyboard (visualViewport). */
@@ -619,6 +621,7 @@ export class ChatBox {
   }
 
   destroy(): void {
+    this.cancelScrollSoon();
     this.followKeyboard(false);
     this.resizeWatch?.disconnect();
     this.unsubscribe();
@@ -721,8 +724,11 @@ export class ChatBox {
   }
 
   private render(state: ChatState): void {
-    const wasAtEnd =
-      this.lines.scrollHeight - this.lines.scrollTop - this.lines.clientHeight < 24;
+    // Nothing here reads the page's layout (scrollHeight and the like): a line
+    // arriving would make the browser lay the whole page out there and then,
+    // about 20 ms a line on a slow phone (bug report 113, 19 Dec 2026). Where
+    // the lines were scrolled is kept by their scroll listener instead.
+    const wasAtEnd = this.atEnd;
     const bounced =
       state.bounced !== null && state.bounced !== this.state.bounced ? state.bounced : null;
     this.state = state;
@@ -747,7 +753,8 @@ export class ChatBox {
     if (this.picked && !online) this.pick(null);
     else this.renderPlayer();
 
-    if (wasAtEnd || !this.open) this.scrollToEnd();
+    // Folded, the Ticker Dock's lines are not drawn at all; opening scrolls them.
+    if (this.open ? wasAtEnd : !this.ticker) this.scrollToEndSoon();
   }
 
   /** The room tabs, the folded tab's name, Global's English line and the input's words. */
@@ -1340,6 +1347,31 @@ export class ChatBox {
   }
 
   private scrollToEnd(): void {
+    this.cancelScrollSoon();
     this.lines.scrollTop = this.lines.scrollHeight;
+    this.atEnd = true;
+  }
+
+  /**
+   * Scrolls to the newest line in the next frame, with the browser's own
+   * layout of that frame, rather than now, in the middle of a chat message.
+   * Several lines in one frame scroll once.
+   */
+  private scrollToEndSoon(): void {
+    if (this.scrollFrame !== null) return;
+    if (typeof requestAnimationFrame !== "function") {
+      this.scrollToEnd();
+      return;
+    }
+    this.scrollFrame = requestAnimationFrame(() => {
+      this.scrollFrame = null;
+      this.scrollToEnd();
+    });
+  }
+
+  private cancelScrollSoon(): void {
+    if (this.scrollFrame === null) return;
+    cancelAnimationFrame(this.scrollFrame);
+    this.scrollFrame = null;
   }
 }
