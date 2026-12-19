@@ -654,6 +654,15 @@
 .nb-quest__flip--over { transform: rotateY(180deg); }
 .nb-quest__back { transform: rotateY(180deg); }
 
+/* WebKit (Safari, iPhone, iPad) ignored backface-visibility here and drew
+   every card's back mirrored over its front ("Swap this quest?" back to
+   front, window sheet 19 Dec). The face turned away is also hidden outright,
+   switching halfway through the 300 ms turn, when the card is edge-on. */
+.nb-quest__flip > .nb-quest__front,
+.nb-quest__flip > .nb-quest__back { transition: visibility 0s linear 150ms; }
+.nb-quest__flip:not(.nb-quest__flip--over) > .nb-quest__back,
+.nb-quest__flip--over > .nb-quest__front { visibility: hidden; }
+
 .nb-quest__front {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) auto;
@@ -754,7 +763,9 @@ button.nb-quest__front:disabled { cursor: progress; }
 :root[data-skin] .nb-quest__answer .btn:disabled { background: none; filter: grayscale(1) brightness(0.85); }
 
 @media (prefers-reduced-motion: reduce) {
-  .nb-quest__flip { transition: none; }
+  .nb-quest__flip,
+  .nb-quest__flip > .nb-quest__front,
+  .nb-quest__flip > .nb-quest__back { transition: none; }
   .nb-quest--ready .nb-quest__front { animation: none; }
 }
 .nb-quest__pic { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 8px; overflow: hidden; background: rgb(0 0 0 / 10%); }
