@@ -596,6 +596,16 @@ describe("ArmyPanel champion", () => {
     expect(fomor?.disabled).toBe(false);
   });
 
+  it("leaves the pick alone on a tap on the Mode word or its picker", () => {
+    const { panel, bucket } = mount();
+    const row = panel.stanceFor(3)?.closest<HTMLElement>(".attack-army__champion");
+    row?.querySelector<HTMLElement>(".attack-army__mode-label")?.click();
+    panel.stanceFor(3)?.click();
+    expect(bucket.isPicked(3)).toBe(false);
+    row?.querySelector<HTMLElement>(".attack-army__name")?.click();
+    expect(bucket.isPicked(3)).toBe(true);
+  });
+
   it("has no Retreat button without a way to call a champion back", () => {
     const { panel } = mount();
     expect(panel.retreatFor(3)).toBeNull();

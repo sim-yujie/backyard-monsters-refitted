@@ -518,6 +518,11 @@ export class ArmyPanel {
       this.onStanceChange?.(t, stance.value);
     });
     mode.append(modeLabel, stance);
+    // The dropdown is interactive, so the row's label leaves it alone; a tap
+    // on the word "Mode" or the gap beside it would still pick or un-pick.
+    mode.addEventListener("click", (event) => {
+      if (event.target !== stance) event.preventDefault();
+    });
     item.append(mode);
     return stance;
   }
