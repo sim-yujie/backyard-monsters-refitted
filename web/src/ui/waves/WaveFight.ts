@@ -2,6 +2,7 @@ import type { WaveStatus } from "@/api/waves";
 import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
 import "@/ui/styles/waves.css";
+import "@/ui/styles/kit-bars.css";
 import { waveMonsterImage, waveMonsterName } from "./waveArt";
 
 /**
@@ -58,7 +59,9 @@ export class WaveFightHud {
   private readonly extras: HTMLElement[] = [];
 
   constructor(private readonly options: WaveFightHudOptions) {
-    const status = el("div", "wave-status");
+    // The kit's look (kit-bars.css): in the strip it is part of the strip's
+    // plate; floating on its own, the framed patchwork plate.
+    const status = el("div", "wave-status kit win-wave-status kit-bg--e");
     status.setAttribute("role", "status");
     const plaque = el("span", "wave-status__plaque");
     plaque.append(el("span", "wave-status__label-long", options.label), el("span", "wave-status__label-short", options.shortLabel));

@@ -4,6 +4,7 @@ import { iconStat } from "@/ui/attack/replayBits";
 import { Panel } from "@/ui/Panel";
 import "@/ui/styles/baiter.css";
 import "@/ui/styles/baiterFriends.css";
+import "@/ui/styles/kit-bars.css";
 
 /**
  * The report of a Baiter test (#22, WP4, `docs/design/baiter-simulator.md`
@@ -200,7 +201,7 @@ export class TestReportPanel {
     this.panel.setHead(this.note, tablist);
     this.panel.setContent(...this.views.values(), actions);
 
-    this.peekBar = element("div", "test-report__peek");
+    this.peekBar = element("div", "test-report__peek kit win-test-peek kit-bg--e");
     this.peekBar.hidden = true;
     this.peekBar.setAttribute("role", "status");
     this.peekText = element("p", "test-report__peek-text");

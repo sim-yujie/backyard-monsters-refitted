@@ -23,6 +23,7 @@ import { alarmPulse } from "@/ui/alarmPulse";
 import { Popup } from "@/ui/Popup";
 import "@/ui/styles/inferno.css";
 import "@/ui/styles/kit-modes.css";
+import "@/ui/styles/kit-bars.css";
 
 /**
  * The screens of Moloch's emergence on the own main yard (WP 1.10,
@@ -263,7 +264,8 @@ export const emergenceComplete = (host: HTMLElement, enter: (() => void) | null,
 
 /** The warning bar's "EARTHQUAKE !" (`UI2._warning`, `emerge_earthquake`). */
 export const earthquakeBanner = (host: HTMLElement): HTMLElement => {
-  const banner = element("p", "inferno-quake", EARTHQUAKE);
+  // The kit's framed patchwork plate, the word in ember red (kit-bars.css).
+  const banner = element("p", "inferno-quake kit win-inferno-quake kit-bg--a", EARTHQUAKE);
   banner.setAttribute("role", "alert");
   host.append(banner);
   return banner;
