@@ -1,5 +1,6 @@
 import { backAtWords, countdownWords } from "@/api/maintenance";
 import { gameIcon } from "./gameIcon";
+import "./styles/kit-notices.css";
 
 /**
  * The maintenance countdown in the game (owner, 22 Nov 2026;
@@ -62,7 +63,9 @@ export class MaintenanceBanner {
     this.element.setAttribute("aria-label", "Maintenance");
 
     const card = document.createElement("div");
-    card.className = "maint-banner__card";
+    // `kit`: the junkyard kit's patchwork in the card's frame, as the full
+    // Maintenance card (kit-notices.css; window roll-out batch 10).
+    card.className = "maint-banner__card kit";
 
     const icon = gameIcon("tools", { size: 32, decorative: true, className: "maint-banner__icon" });
 
@@ -106,7 +109,7 @@ export class MaintenanceBanner {
 
     this.pill = document.createElement("button");
     this.pill.type = "button";
-    this.pill.className = "maint-banner__pill";
+    this.pill.className = "maint-banner__pill kit";
     this.pill.setAttribute("aria-label", "Maintenance: show details");
     this.pillClock = document.createElement("strong");
     this.pillClock.className = "maint-banner__clock";

@@ -55,6 +55,7 @@ import "@/ui/styles/raid.css";
 import "@/ui/styles/frost-raid.css";
 import "@/ui/styles/inferno-raid.css";
 import "@/ui/styles/kit-modes.css";
+import "@/ui/styles/kit-notices.css";
 import "@/ui/styles/kit-bars.css";
 import { classicLook } from "@/game/classicLook";
 import { buildPictureUrl } from "@/game/yard/buildButtonArt";
@@ -494,11 +495,16 @@ export class RaidLock {
   constructor(raid: FrostAware, onMap: () => void) {
     const inferno = isInfernoRaid(raid);
     this.element = element("div", inferno ? "yard-attack-lock raid-lock raid-lock--inferno" : "yard-attack-lock raid-lock");
-    const banner = element("section", "yard-attack-lock__banner");
+    // `kit`: the junkyard kit card of the own yard's under-attack lock
+    // (kit-notices.css; window roll-out batch 10): swords and the title, one
+    // short line, Open the map as the silver button on the wooden board.
+    const banner = element("section", "yard-attack-lock__banner kit");
     banner.setAttribute("role", "alert");
     const actions = element("div", "yard-attack-lock__actions");
-    actions.append(button("Open the map", "btn btn--ghost", onMap));
-    banner.append(
+    actions.append(button("Open the map", "btn btn--ghost yard-attack-lock__map", onMap));
+    const head = element("div", "yard-attack-lock__head");
+    head.append(
+      gameIcon("swords", { size: 32, decorative: true, className: "yard-attack-lock__icon" }),
       element(
         "h2",
         "yard-attack-lock__title",
@@ -508,7 +514,10 @@ export class RaidLock {
             ? "An invasion wave is attacking your yard!"
             : `The ${raidTribeTitle(raid)} is raiding your yard!`,
       ),
-      element("p", "", inferno ? INFERNO_LOCK_LINE : "Your yard opens again when the raid is over."),
+    );
+    banner.append(
+      head,
+      element("p", "yard-attack-lock__hint", inferno ? INFERNO_LOCK_LINE : "Your yard opens again when the raid is over."),
       actions,
     );
     this.element.append(banner);

@@ -1,4 +1,6 @@
 import type { PitFloorView, PitView } from "@/api/inferno";
+import "@/ui/styles/kit-modes.css";
+import "@/ui/styles/kit-notices.css";
 import { classicLook } from "@/game/classicLook";
 import {
   PIT_FLOOR_SPOTS,
@@ -69,7 +71,7 @@ export class PitScreen {
   ) {
     this.popup = new Popup({
       title: PIT_TITLE,
-      className: `inferno-popup pit-window pit-map${this.classic ? " pit-map--classic" : ""}`,
+      className: `inferno-popup kit win-inferno pit-window pit-map${this.classic ? " pit-map--classic" : ""}`,
       onClose: () => actions.onClose?.(),
     });
     const head = element("div", "pit-window__head");
