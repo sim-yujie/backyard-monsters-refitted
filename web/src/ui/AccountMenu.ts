@@ -54,6 +54,7 @@
  * (`game/sound/soundSwitches.ts`).
  */
 
+import { setText } from "@/ui/setText";
 import type { OwnCard } from "@/api/ownPhoto";
 import { cardBanner, cardTitleLine } from "@/ui/card/playerCard";
 import { DISCORD_URL } from "@/config";
@@ -539,13 +540,13 @@ export class AccountMenu {
    * the owner chose; only its tooltip and spoken label say whose level it is.
    */
   setLevel(level: number | null, xp: LevelProgress | null = null, inferno = false): void {
-    this.whoNext.textContent = xp ? xpLeftText(xp) : "";
+    setText(this.whoNext, xp ? xpLeftText(xp) : "");
     this.whoNext.hidden = xp === null;
     if (!this.level || !this.levelBar || !this.ringLevel) return;
     const text = level === null ? "" : levelText(level);
-    this.ringLevel.textContent = level === null ? "" : String(level);
+    setText(this.ringLevel, level === null ? "" : String(level));
     this.ringLevel.hidden = level === null;
-    this.level.textContent = text;
+    setText(this.level, text);
     this.level.hidden = level === null;
     this.levelBar.track.hidden = xp === null;
     this.levelBar.fill.style.width = xp ? `${barPercent(xp)}%` : "0%";

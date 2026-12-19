@@ -525,6 +525,15 @@
   text-shadow: none;
 }
 
+/* Lines scrolled out of sight are not styled or drawn (bug report 113, 19 Dec
+   2026): anything put on the page under the HUD restyles the whole page (its
+   :has() rules), and a hundred lines were most of what there was to restyle
+   with the chat open. A line keeps the height it was last drawn at. */
+:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__lines > .chat-line {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48px;
+}
+
 :root section.chat-box.chat-box--ticker .chat-line:last-child {
   border-bottom: 0;
 }
