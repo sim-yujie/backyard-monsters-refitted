@@ -947,3 +947,24 @@ describe("the wall line's controls (owner, 16 Nov 2026)", () => {
     expect(onLinePlace).toHaveBeenCalledOnce();
   });
 });
+
+describe("the junkyard kit (owner, 18 Dec 2026: every window in beta 12)", () => {
+  it("dresses both bars and the drop-down lists in the kit", () => {
+    const bar = mount();
+    for (const element of [bar.toolbar, bar.actionBar]) {
+      expect(element.classList.contains("kit")).toBe(true);
+      expect(element.classList.contains("win-planner")).toBe(true);
+    }
+    const lists = bar.toolbar.querySelectorAll(".planner-menu__list");
+    expect(lists.length).toBeGreaterThan(0);
+    for (const list of lists) expect(list.classList.contains("kit")).toBe(true);
+  });
+
+  it("says nothing beside the title while no layout is loaded", () => {
+    const bar = mount();
+    bar.update(stateOf());
+    expect(bar.toolbar.querySelector(".planner-bar__slot")?.textContent).toBe("");
+    bar.update(stateOf({ dirty: true }));
+    expect(bar.toolbar.querySelector(".planner-bar__slot")?.textContent).toBe("Unsaved changes");
+  });
+});
