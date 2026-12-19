@@ -1,3 +1,4 @@
+import { setText } from "@/ui/setText";
 import { tutTarget, TutTarget } from "@/game/guide/targets";
 import type { BaseLoadResponse, ResourceCaps, Resources } from "@/api/types";
 import { bankActions, BankKey, type BankActions, type BankReport } from "@/api/yardBank";
@@ -241,7 +242,7 @@ export class CollectAll {
     }
 
     if (ring.state === CollectState.EMPTY) {
-      this.amount.textContent = "";
+      setText(this.amount, "");
       this.icons.hidden = false;
       this.button.title = COLLECT_EMPTY_LABEL;
       this.button.setAttribute("aria-label", COLLECT_EMPTY_LABEL);
@@ -250,7 +251,7 @@ export class CollectAll {
     }
 
     this.icons.hidden = false;
-    this.amount.textContent = formatCompact(ring.total);
+    setText(this.amount, formatCompact(ring.total));
     const full = ring.state === CollectState.FULL;
     this.button.title = collectAllTitle(ring.amounts) + (full ? `\n${collectFullNote()}` : "");
     this.button.setAttribute(

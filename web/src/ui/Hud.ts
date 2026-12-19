@@ -1,3 +1,4 @@
+import { setText } from "@/ui/setText";
 import { HudStatus } from "./yard/HudStatus";
 import type { SettingsPlace } from "@/app/settingsReopen";
 import { OutpostBonus, outpostBonusModel } from "./yard/OutpostBonus";
@@ -896,22 +897,25 @@ export class Hud {
     // phone's quarter-width cell has no room for "23.1M/23.1M", so there the
     // short amount and the full mark say it. Amounts and rates are short past
     // 99,999 at every level (`formatBarAmount`).
-    readout.value.textContent =
+    // In place (`setText`): the readouts change every few seconds, and a new text node restyles the page.
+    setText(
+      readout.value,
       this.fitted !== HudFit.COMPACT && this.corner && full && readout.cap !== undefined
         ? fullText(shown, readout.cap)
-        : formatBarAmount(shown);
+        : formatBarAmount(shown),
+    );
     const showCap =
       !this.corner &&
       readout.cap !== undefined &&
       (this.fitted === HudFit.FULL || this.fitted === HudFit.NO_BRAND);
-    readout.capText.textContent = showCap ? ` / ${formatBarAmount(readout.cap)}` : "";
+    setText(readout.capText, showCap ? ` / ${formatBarAmount(readout.cap)}` : "");
     readout.bar.hidden = state === null;
     readout.fill.style.width = state === null ? "" : `${+(state.fraction * 100).toFixed(2)}%`;
     readout.button.classList.toggle("hud__resource-button--full", full);
     readout.fullMark.hidden = !full;
     readout.rate.hidden = readout.perHour === undefined;
     if (readout.perHour !== undefined) {
-      readout.rate.textContent = formatRate(readout.perHour);
+      setText(readout.rate, formatRate(readout.perHour));
       // Still made, but lost while the silo is full: dimmed, the pile marked full.
       readout.rate.classList.toggle("hud__rate--full", full);
     }

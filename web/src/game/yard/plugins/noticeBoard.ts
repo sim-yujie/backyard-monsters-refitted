@@ -1,3 +1,4 @@
+import { setText } from "@/ui/setText";
 import {
   noticeBoardActions,
   type NoticeBoardActions,
@@ -484,7 +485,7 @@ export class NoticeBoardDoor implements BoardContext {
   private refreshButton(): void {
     const count = this.board ? 0 : this.newTotal();
     this.badge.hidden = count === 0;
-    this.badge.textContent = count > 99 ? "99+" : String(count);
+    setText(this.badge, count > 99 ? "99+" : String(count));
     this.button.classList.toggle("nb-door--glow", count > 0);
     this.button.setAttribute("aria-label", count > 0 ? `Notice Board. ${count} new` : "Notice Board");
     this.button.title = count > 0 ? `Notice Board: ${count} new` : "Notice Board";

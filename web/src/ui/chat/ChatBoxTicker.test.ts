@@ -254,3 +254,57 @@ describe("the old box (CHAT_TICKER off)", () => {
     expect(box.element.querySelector(".chat-box__head, .chat-box__ticker, .chat-box__badge")).toBeNull();
   });
 });
+
+describe("a line coming in (bug report 113: chat lag on a phone)", () => {
+  /** Counts reads of the lines' layout, each of which makes the browser lay out the whole page. */
+  const watchLayout = () => {
+    const lines = box.element.querySelector<HTMLElement>(".chat-box__lines")!;
+    let reads = 0;
+    let top = 0;
+    Object.defineProperty(lines, "scrollHeight", { configurable: true, get: () => ((reads += 1), 500) });
+    Object.defineProperty(lines, "clientHeight", { configurable: true, get: () => ((reads += 1), 100) });
+    Object.defineProperty(lines, "scrollTop", {
+      configurable: true,
+      get: () => ((reads += 1), top),
+      set: (value: number) => (top = value),
+    });
+    return { reads: () => reads, top: () => top };
+  };
+  const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+
+  it("folded, reads no layout at all", async () => {
+    mount([wire(5, "old", 1)]);
+    const layout = watchLayout();
+    say(wire(6, "new", 2));
+    say(wire(7, "newer", 3));
+    await nextFrame();
+    expect(layout.reads()).toBe(0);
+    expect(ticks()).toEqual(["p6new", "p7newer"]);
+  });
+
+  it("open and at the newest line, scrolls to it once in the next frame, not while the message is handled", async () => {
+    mount([wire(5, "old", 1)]);
+    tab().click();
+    const layout = watchLayout();
+    say(wire(6, "new", 2));
+    say(wire(7, "newer", 3));
+    expect(layout.reads()).toBe(0);
+    await nextFrame();
+    expect(layout.reads()).toBe(1);
+    expect(layout.top()).toBe(500);
+  });
+
+  it("open and scrolled up to read, stays where the player is", async () => {
+    mount([wire(5, "old", 1)]);
+    tab().click();
+    const layout = watchLayout();
+    const lines = box.element.querySelector<HTMLElement>(".chat-box__lines")!;
+    lines.scrollTop = 50;
+    lines.dispatchEvent(new Event("scroll"));
+    const before = layout.reads();
+    say(wire(6, "new", 2));
+    await nextFrame();
+    expect(layout.reads()).toBe(before);
+    expect(layout.top()).toBe(50);
+  });
+});
