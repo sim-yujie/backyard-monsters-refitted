@@ -1,0 +1,557 @@
+/*
+ * The junkyard kit (kit.css) on the game's toasts, small cards and notices:
+ * "Achievement earned!", the new-mail toast, the notices (yard, both Map
+ * Rooms, the attack), "Applying…", the starter checklist on the yard, the
+ * status strip's drop list and the outpost bonus panel. Window roll-out
+ * batch 11 (owner, 18 Dec 2026: every window in beta 12; notes/decisions/
+ * window-layout.md, notes/active/window-style.md).
+ *
+ * Small and quick to read: each is the kit's painted rim on its thin edge
+ * (the bars' 7 px, so nothing grows) with the scrap patchwork inside, words
+ * painted on with the kit's stroke, and its controls the kit's parts (the
+ * windows' close disc, the silver second plate, the orange main plate, dark
+ * wells). Never a full window.
+ *
+ * Added only: no rule of kit.css or skin.css is changed here. Each root has
+ * `kit` and its own family class (`win-achcard`, `win-mailtoast`,
+ * `win-notice`, `win-apply`, `win-checklist`, `win-status`, `win-outpost`),
+ * and every rule below is scoped to those classes.
+ */
+
+/* ── The plate: the kit's rim on a thin edge, the patchwork inside ─────── */
+
+:root[data-skin] :is(.win-achcard, .win-mailtoast, .win-notice, .win-apply, .win-checklist, .win-status, .win-outpost).kit {
+  --skin-bar: var(--kit-frame);
+
+  /* Light words on the patchwork (as the bars set them, skin.css). */
+  --colour-text: var(--kit-ink);
+  --colour-text-strong: #ffffff;
+  --colour-text-secondary: #e3d4b8;
+  --colour-text-muted: #c4b8a4;
+
+  border-style: solid;
+  border-color: transparent;
+  border-width: var(--skin-bar-edge);
+  border-radius: 0;
+  border-image: var(--kit-frame) var(--skin-bar-slice) fill / var(--skin-bar-width) round;
+  background: #333e4a var(--kit-bg) 50% 30% / max(100%, 520px) auto no-repeat padding-box;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: inset 0 0 12px 2px rgb(0 0 0 / 55%);
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 45%));
+  color: var(--kit-ink);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 85%), 0 0 4px rgb(0 0 0 / 45%);
+}
+
+/* The drop lists hang down: the tall painting. */
+:root[data-skin] :is(.win-checklist, .win-status, .win-outpost).kit {
+  background-image: var(--kit-bg-tall);
+  background-position: 50% 20%;
+}
+
+/* ── The close: the windows' painted disc ──────────────────────────────── */
+
+/* The disc is laid over the button's own "×" (::after), so a disc that has
+   not loaded (a notice that comes up off line, before any window showed the
+   picture) still leaves a × to press. */
+:root[data-skin] :is(.win-achcard .ach-card__close, .win-mailtoast .mail-toast__close, .win-notice > .btn--icon, .win-outpost .outpost-bonus__close) {
+  position: relative;
+  flex: none;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-size: 22px;
+  line-height: 1;
+  text-shadow: var(--kit-stroke-text);
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 45%));
+  cursor: pointer;
+}
+
+:root[data-skin] :is(.win-achcard .ach-card__close, .win-mailtoast .mail-toast__close, .win-notice > .btn--icon, .win-outpost .outpost-bonus__close)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--skin-close) center / 32px no-repeat;
+  pointer-events: none;
+}
+
+:root[data-skin] :is(.win-achcard .ach-card__close, .win-mailtoast .mail-toast__close, .win-notice > .btn--icon, .win-outpost .outpost-bonus__close):hover:not(:disabled) {
+  background: none;
+  color: var(--kit-ink);
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 45%)) brightness(1.1);
+}
+
+:root[data-skin] :is(.win-achcard .ach-card__close, .win-mailtoast .mail-toast__close, .win-notice > .btn--icon, .win-outpost .outpost-bonus__close):focus-visible {
+  outline: none;
+  box-shadow: none;
+  filter: drop-shadow(0 0 2px #ffffff) drop-shadow(0 0 4px var(--colour-accent));
+}
+
+/* A touch screen: the disc's room is a finger's (44 px), the disc stays the same. */
+@media (pointer: coarse) {
+  :root[data-skin] :is(.win-achcard .ach-card__close, .win-mailtoast .mail-toast__close, .win-notice > .btn--icon, .win-outpost .outpost-bonus__close) {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+}
+
+/* ── "Achievement earned!" ─────────────────────────────────────────────── */
+
+:root[data-skin] .ach-card.win-achcard {
+  padding: 8px 8px 8px 10px;
+}
+
+/* The kicker on one line on every screen: amber, painted on. */
+.win-achcard .ach-card__kicker {
+  overflow: hidden;
+  color: #ffc94a;
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000, 0 -1px 0 #000;
+}
+
+.win-achcard .ach-card__name {
+  color: var(--kit-ink);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* The Shiny it paid: on the kit's dark tin pill. */
+:root[data-skin] .win-achcard .ach-card__shiny {
+  margin-top: 2px;
+  padding: 1px 12px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  color: #9dffa0;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 80%);
+}
+
+.win-achcard .ach-card__actions {
+  gap: 4px;
+}
+
+:root[data-skin] .win-achcard .ach-card__view {
+  min-height: 44px;
+}
+
+/* A phone: the words get the card's width. The kicker and the name each on
+   one line beside the badge, the Shiny and View on the row under them, and
+   the close the windows' disc on the top corner (as a window's). */
+@media (max-width: 600px) {
+  :root[data-skin] .ach-card.win-achcard {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "badge kicker kicker"
+      "badge name name"
+      "badge names names"
+      "badge shiny view";
+    column-gap: 10px;
+    row-gap: 2px;
+    align-items: center;
+    padding: 8px 10px;
+  }
+
+  .win-achcard :is(.ach-card__body, .ach-card__actions) {
+    display: contents;
+  }
+
+  .win-achcard .ach-card__badge {
+    grid-area: badge;
+  }
+
+  .win-achcard .ach-card__kicker {
+    grid-area: kicker;
+    margin: 0;
+    padding-right: 26px;
+  }
+
+  .win-achcard .ach-card__name {
+    grid-area: name;
+    margin: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .win-achcard .ach-card__names {
+    grid-area: names;
+    margin: 0;
+  }
+
+  :root[data-skin] .win-achcard .ach-card__shiny {
+    grid-area: shiny;
+    justify-self: start;
+  }
+
+  .win-achcard .ach-card__view {
+    grid-area: view;
+  }
+
+  :root[data-skin] .win-achcard .ach-card__close {
+    position: absolute;
+    top: -20px;
+    right: -14px;
+  }
+}
+
+/* ── New mail ──────────────────────────────────────────────────────────── */
+
+:root[data-skin] .mail-toast.win-mailtoast {
+  align-items: center;
+  padding: 2px 4px 2px 2px;
+}
+
+/* Moderator / game team: their badge says it (the coloured edge would sit
+   under the painted rim). */
+:root[data-skin] .win-mailtoast:is(.mail-toast--mod, .mail-toast--gm) {
+  border-left-width: var(--skin-bar-edge);
+}
+
+.win-mailtoast .mail-toast__open {
+  min-height: 44px;
+}
+
+/* The painted envelope in a dark well with a steel rim. */
+:root[data-skin] .win-mailtoast .mail-toast__icon {
+  width: 44px;
+  height: 44px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 12px stretch;
+  background: none;
+}
+
+.win-mailtoast .mail-toast__icon > .game-icon {
+  width: 32px;
+  height: 32px;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 60%));
+}
+
+.win-mailtoast .mail-toast__who {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-mailtoast .mail-toast__text {
+  color: #e3d4b8;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 80%);
+}
+
+/* No rule between the words and the disc: the disc stands on its own. */
+:root[data-skin] .win-mailtoast .mail-toast__close {
+  border-left: 0;
+}
+
+/* ── Notices ───────────────────────────────────────────────────────────── */
+
+:root[data-skin] .notice.win-notice {
+  gap: 10px;
+  padding: 4px 4px 4px 12px;
+}
+
+/* Its kind as a lamp before the words (the old stripe would sit under the
+   painted rim): red for a failure, amber for a warning, blue for news. */
+.win-notice::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffb3a8, #e2412f 55%, #6e1208);
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 65%), 0 0 8px 1px rgb(255 80 60 / 55%);
+}
+
+.win-notice.notice--warning::before {
+  background: radial-gradient(circle at 35% 35%, #fff1b0, #f5b324 55%, #7a4a04);
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 65%), 0 0 8px 1px rgb(255 190 60 / 55%);
+}
+
+.win-notice.notice--info::before {
+  background: radial-gradient(circle at 35% 35%, #d4ecff, #3d9be8 55%, #0d3b6b);
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 65%), 0 0 8px 1px rgb(80 170 255 / 55%);
+}
+
+.win-notice .notice__text {
+  color: var(--kit-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* Its action (Retry, Back to the map, Kits): the silver second plate. */
+:root[data-skin] .win-notice > .btn:not(.btn--icon) {
+  --btn-ascent: var(--font-display-ascent);
+  --btn-descent: var(--font-display-descent);
+
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-radius: 0;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / var(--kit-btn2-width) stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+  filter: none;
+}
+
+:root[data-skin] .win-notice > .btn:not(.btn--icon):hover:not(:disabled) {
+  background: none;
+  color: var(--kit-ink);
+  filter: brightness(1.08);
+}
+
+@media (pointer: coarse) {
+  :root[data-skin] .win-notice > .btn:not(.btn--icon) {
+    min-height: 44px;
+  }
+}
+
+/* A phone upright: the lamp keeps to the words' row (maproom.css puts a
+   notice with an action in a grid). */
+@media (max-width: 620px) {
+  .win-notice:has(> .btn:not(.btn--icon)) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "lamp text dismiss"
+      ". action action";
+  }
+
+  .win-notice:has(> .btn:not(.btn--icon))::before {
+    grid-area: lamp;
+    align-self: center;
+  }
+}
+
+/* ── "Applying…" ───────────────────────────────────────────────────────── */
+
+:root[data-skin] .apply-notice.win-apply {
+  padding: 8px 18px;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* ── The starter checklist on the yard (the Events page's copy sits in the
+   kitted Events window: the same tin plates and wells here) ─────────────── */
+
+:root[data-skin] .checklist--yard.win-checklist {
+  padding: 4px 6px 6px;
+}
+
+.win-checklist .checklist__title {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* "2/4": the kit's small orange tin tag. */
+:root[data-skin] .win-checklist .checklist__count {
+  padding: 1px 9px 2px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-radius: 0;
+  border-image: var(--kit-badge) var(--kit-badge-slice) fill / 10px stretch;
+  background: none;
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: 0 1px 0 #5a1800, 1px 0 0 #5a1800, -1px 0 0 #5a1800, 0 -1px 0 #5a1800;
+}
+
+.win-checklist .checklist__chevron {
+  color: var(--kit-ink);
+  filter: drop-shadow(0 1px 0 #000);
+}
+
+/* Each step: a dark well with a steel rim. */
+:root[data-skin] .win-checklist .checklist__step {
+  padding: 0 6px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-radius: 0;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 12px stretch;
+  background: none;
+}
+
+.win-checklist .checklist__words {
+  color: var(--kit-ink);
+}
+
+.win-checklist .checklist__step--done .checklist__words {
+  color: #a9a094;
+}
+
+.win-checklist .checklist__mark--open {
+  border-color: #c9bca6;
+  color: var(--kit-ink);
+  text-shadow: 0 1px 0 #000;
+}
+
+/* Join: the orange main plate (as "New version"'s Reload). */
+:root[data-skin] .win-checklist .checklist__join {
+  --btn-ascent: var(--font-display-ascent);
+  --btn-descent: var(--font-display-descent);
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 2px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0 18px;
+  border-radius: 0;
+  border-image-source: var(--skin-button);
+  border-image-slice: 0 var(--skin-button-slice) fill;
+  border-image-width: 0 18px;
+  border-image-repeat: stretch;
+  background: none;
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow:
+    0 2px 0 var(--skin-button-stroke), 2px 0 0 var(--skin-button-stroke), -2px 0 0 var(--skin-button-stroke), 0 -2px 0 var(--skin-button-stroke);
+}
+
+:root[data-skin] .win-checklist .checklist__join:hover {
+  background: none;
+  filter: brightness(1.08);
+}
+
+@media (pointer: coarse) {
+  :root[data-skin] .win-checklist .checklist__join {
+    min-height: 44px;
+  }
+}
+
+/* ── The status strip's drop list (protection, boosts) ─────────────────── */
+
+:root[data-skin] .hud-status__list.win-status {
+  padding: 8px 12px;
+}
+
+.win-status .hud-status__title {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.win-status .hud-status__detail {
+  color: #e3d4b8;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 80%);
+}
+
+/* The time left: on the kit's dark tin pill, amber. */
+:root[data-skin] .win-status .hud-status__left {
+  padding: 2px 12px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / var(--kit-pill-width) stretch;
+  color: #ffc94a;
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000, 0 -1px 0 #000;
+}
+
+/* ── The outpost bonus panel ───────────────────────────────────────────── */
+
+:root[data-skin] .outpost-bonus__panel.win-outpost {
+  padding: 6px 4px;
+}
+
+.win-outpost .outpost-bonus__label,
+.win-outpost .outpost-bonus__title-words {
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* A row: lit on hover; the row whose words are open is a dark well in the
+   orange-painted rim (the kit's "on" slot), its numbers still on dark. */
+:root[data-skin] .win-outpost .outpost-bonus__line {
+  /* Room for the "on" rim inside the row, the panel's own padding given back. */
+  padding-inline: 10px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0;
+  border-radius: 0;
+  background: none;
+}
+
+:root[data-skin] .win-outpost .outpost-bonus__line:hover {
+  background: rgb(255 255 255 / 7%);
+}
+
+:root[data-skin] .win-outpost .outpost-bonus__line[aria-expanded="true"] {
+  border-image: var(--kit-slot-on) var(--kit-slot-slice) fill / 12px stretch;
+  background: none;
+  box-shadow: none;
+}
+
+.win-outpost .outpost-bonus__info {
+  color: #e3d4b8;
+}
+
+/* The words under the rows: the ember rule above (as the map's floats). */
+:root[data-skin] .win-outpost .outpost-bonus__list {
+  border-top: 0;
+  background: linear-gradient(90deg, rgb(255 170 70 / 75%), rgb(255 170 70 / 0%)) top left / 100% 3px no-repeat;
+}
+
+.win-outpost :is(.outpost-bonus__words, .outpost-bonus__note) {
+  color: #e3d4b8;
+  text-shadow: 0 1px 0 #000, 0 0 3px rgb(0 0 0 / 80%);
+}
+
+/* With a mouse the explanation's disc is smaller, so its title row stays a
+   line of words (a finger keeps the 44 px above). */
+@media (pointer: fine) {
+  :root[data-skin] .win-outpost .outpost-bonus__close {
+    width: 30px;
+    min-width: 30px;
+    height: 30px;
+    min-height: 30px;
+  }
+
+  :root[data-skin] .win-outpost .outpost-bonus__close::after {
+    background-size: 26px;
+  }
+}

@@ -20,6 +20,7 @@ import "@/ui/styles/kit.css";
 import "@/ui/styles/kit-dialogs.css";
 import "@/ui/styles/kit-popups.css";
 import "@/ui/styles/kit-doors.css";
+import "@/ui/styles/kit-toasts.css";
 import "@/ui/styles/planner-blueprints.css";
 
 import { App } from "@/app/App";

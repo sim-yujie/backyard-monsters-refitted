@@ -60,7 +60,8 @@ export class Notices {
     }
 
     const element = document.createElement("div");
-    element.className = `notice notice--${options.level ?? "error"}`;
+    // `kit win-notice`: the junkyard kit, small (kit-toasts.css; window roll-out batch 11).
+    element.className = `notice notice--${options.level ?? "error"} kit win-notice`;
     if (options.standing) element.classList.add("notice--standing");
 
     const text = document.createElement("span");

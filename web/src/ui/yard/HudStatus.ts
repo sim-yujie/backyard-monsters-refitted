@@ -147,7 +147,8 @@ export class HudStatus {
     this.boostsButton.addEventListener("click", () => this.toggleList("boosts"));
 
     this.list = document.createElement("div");
-    this.list.className = "hud-status__list";
+    // `kit win-status`: the junkyard kit, small (kit-toasts.css; window roll-out batch 11).
+    this.list.className = "hud-status__list kit win-status";
     this.list.id = listId;
     this.list.setAttribute("role", "group");
     this.list.hidden = true;
