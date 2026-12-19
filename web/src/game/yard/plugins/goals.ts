@@ -1,3 +1,4 @@
+import { setText } from "@/ui/setText";
 import { goalsActions, type GoalsActions, type GoalView } from "@/api/goals";
 import { prefersReducedMotion } from "@/game/attack/AttackBattleLayer";
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
@@ -231,7 +232,7 @@ export class GoalsDoor {
   private refreshBadge(): void {
     const count = this.ready;
     this.badge.hidden = count === 0;
-    this.badge.textContent = count > 99 ? "99+" : String(count);
+    setText(this.badge, count > 99 ? "99+" : String(count));
     const { one, hint, panel } = this.words;
     const words = count === 1 ? `1 ${one} ready to claim` : `${count} ${one}s ready to claim`;
     this.button.setAttribute("aria-label", count > 0 ? `${panel.title}. ${words}` : panel.title);
