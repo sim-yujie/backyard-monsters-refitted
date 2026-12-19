@@ -188,6 +188,7 @@ import {
   type EffectsQuality,
   type JuiceLevel,
 } from "./juice";
+import { prefersReducedMotion } from "@/ui/reducedMotion";
 
 /** Kept here too: the yard life layer and older callers import it from the battle layer. */
 export { gpuTextureLimit };
@@ -1005,9 +1006,8 @@ export const BURST_TICKS = 14;
 const HEAVY_TRAP = 117;
 const SCORCH_COLOUR = 0x1c1410;
 
-/** Whether the viewer asked for less motion. */
-export const prefersReducedMotion = (): boolean =>
-  typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Whether the viewer asked for less motion (kept, not asked every frame: ui/reducedMotion.ts). */
+export { prefersReducedMotion };
 
 export class AttackBattleLayer {
   private readonly session: AttackSession;
