@@ -112,10 +112,11 @@
 
 /* ── Moloch's Pit: the map and the sealed pit's note ─────────────────────── */
 
-/* The progress line and Gobbard's cue lie on the patchwork. */
+/* The progress line lies on the patchwork. Its own font: the display face
+   is wider and would push the pips and Gobbard's cue onto a second row (the
+   window then ran 24 px past a 694x768 iPad split screen). */
 .pit-window.kit .pit-window__count {
   color: var(--kit-ink);
-  font-family: var(--font-display);
   text-shadow: var(--kit-stroke-text);
 }
 
@@ -123,7 +124,7 @@
 :root[data-skin] .pit-window.kit .pit-window__cue {
   /* Its old height: the window is a few px under the screen on a 768 px
      desktop (layout check), so the cue may not grow. */
-  padding: 0.15rem 16px;
+  padding: 0.15rem var(--space-3);
   border: 0 solid transparent;
   border-radius: 0;
   border-image: var(--kit-pill) var(--kit-pill-slice) fill / 10px 18px stretch;
