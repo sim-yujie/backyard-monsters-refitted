@@ -93,7 +93,7 @@ export class ResetClock {
     this.button.addEventListener("click", () => this.toggle());
 
     this.list = document.createElement("div");
-    this.list.className = "reset-clock__list";
+    this.list.className = "reset-clock__list kit win-yards kit-bg--d";
     this.list.id = listId;
     this.list.setAttribute("role", "group");
     this.list.setAttribute("aria-label", "Resets");

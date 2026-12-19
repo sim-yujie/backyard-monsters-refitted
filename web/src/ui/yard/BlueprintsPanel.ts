@@ -8,10 +8,10 @@ import { Panel } from "@/ui/Panel";
  * Two tabs of one junkyard-kit window:
  *
  * - **Received**: a "Paste code" box, the last 5 pasted blueprints (name and
- *   the sharer's player name; the one shown wears the orange rim and says
- *   "Shown"; each can be removed), and, while one is shown, the layer's
- *   On/Off switch, its fade slider and, for a blueprint made on a bigger
- *   plot, the "Made for a bigger yard" note.
+ *   the sharer's player name; the one shown wears the kit's orange rim,
+ *   "Shown" said to a screen reader only; each can be removed), and, while
+ *   one is shown, the layer's On/Off switch, its fade slider and, for a
+ *   blueprint made on a bigger plot, the "Made for a bigger yard" note.
  * - **Share**: a short name, "Include traps" and Share, which freezes what
  *   the planner shows right now into a code (`BP-7KQ2X`) with Copy.
  *
@@ -332,7 +332,7 @@ export class BlueprintsPanel {
     if (this.received.length === 0) {
       this.list.replaceChildren();
       this.list.hidden = true;
-      if (!this.status.textContent) this.status.textContent = "No blueprints yet. Paste a code to see one.";
+      if (!this.status.textContent) this.status.textContent = "No blueprints yet.";
       this.status.hidden = false;
       return;
     }
@@ -365,7 +365,7 @@ export class BlueprintsPanel {
     pick.append(words);
     if (on) {
       const shown = document.createElement("span");
-      shown.className = "planner-bp__shown";
+      shown.className = "planner-bp__shown u-visually-hidden";
       shown.textContent = "Shown";
       pick.append(shown);
     }

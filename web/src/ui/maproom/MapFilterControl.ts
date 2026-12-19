@@ -276,7 +276,7 @@ export class MapFilterControl {
 
     this.element.append(head, body, foot);
 
-    this.toggle = button("mr2-tool mr2-filter__toggle");
+    this.toggle = button("mr2-tool mr2-filter__toggle kit win-maproom");
     // A badge with how many filters are on, so a dimmed map is not taken for a slow one.
     this.badge = el("span", "mr2-filter__badge");
     this.badge.setAttribute("aria-hidden", "true");
@@ -289,7 +289,7 @@ export class MapFilterControl {
     document.addEventListener("keydown", this.dismiss, true);
 
     // Next idle on the map: the helper, the words and the count, then a close that ends the run.
-    this.nav = el("div", "mr2-float mr2-idle-nav");
+    this.nav = el("div", "mr2-float mr2-idle-nav kit win-maproom");
     this.nav.setAttribute("role", "group");
     this.nav.setAttribute("aria-label", MAP_FILTER_TEXT.nextIdle);
     this.navNext = button("mr2-idle-nav__next");

@@ -54,7 +54,7 @@ export class MailButton {
       label.className = "yard-dock__label";
       this.element.append(disc, label);
     } else {
-      this.element.className = "mr2-tool mail-tool";
+      this.element.className = "mr2-tool mail-tool kit win-maproom";
       this.badge.className = "mail-badge mail-badge--tool";
       label.className = "mr2-tool__label";
       this.element.append(icon("mail", 20, "map-icon"), label, this.badge);

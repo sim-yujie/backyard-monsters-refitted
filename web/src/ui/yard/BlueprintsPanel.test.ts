@@ -66,6 +66,8 @@ describe("BlueprintsPanel", () => {
     expect(rows[0]!.textContent).toContain("by yardtester");
     expect(rows[1]!.classList.contains("planner-bp__row--on")).toBe(true);
     expect(rows[1]!.textContent).toContain("Shown");
+    // Words for a screen reader: on screen the orange rim says it, never a pill.
+    expect(rows[1]!.querySelector(".planner-bp__shown")?.classList.contains("u-visually-hidden")).toBe(true);
     expect(rows[0]!.textContent).not.toContain("Shown");
     expect(visible(q(".planner-bp__empty"))).toBe(false);
 

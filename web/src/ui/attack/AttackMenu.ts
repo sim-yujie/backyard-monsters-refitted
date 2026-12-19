@@ -1,3 +1,5 @@
+import "@/ui/styles/kit-bars.css";
+
 /**
  * The attack's overflow menu on a phone (`docs/design/attack-flow.md` §4.3,
  * #151): the HUD gives way to the strip there, and this is where its screen
@@ -36,7 +38,8 @@ export class AttackMenu {
     this.button.addEventListener("click", () => this.toggle(this.list.hidden));
 
     this.list = document.createElement("div");
-    this.list.className = "attack-menu__list";
+    // The kit's framed patchwork plate (kit-bars.css), the items its steel plates.
+    this.list.className = "attack-menu__list kit win-attack-menu kit-bg--e";
     this.list.setAttribute("role", "menu");
     this.list.hidden = true;
     for (const item of items) {
