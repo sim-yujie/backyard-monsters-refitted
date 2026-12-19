@@ -195,7 +195,41 @@
   }
 
   .panel.win-attack .attack-window__section {
-    padding: 8px 12px 10px;
+    padding: 6px 12px 8px;
+  }
+
+  /* At its busiest (smart moving's note and the shielded outposts' line over
+     two rows of monsters) the army's second row still lay under the bottom
+     fade at 1280x720 (Beta 13 leftovers): the head's lines closer together,
+     the note's plate and "Use them" thinner, and the tiles a little shorter
+     (nearly square), so the whole army shows without scrolling. */
+  .attack-window > .panel__head {
+    gap: var(--space-2);
+    padding-bottom: var(--space-1);
+  }
+
+  .attack-window > .panel__body {
+    padding-top: var(--space-1);
+  }
+
+  .attack-window > .panel__head > .smart-move-note {
+    margin-top: 0;
+  }
+
+  :root[data-skin] .panel.win-attack .smart-move-note {
+    gap: 4px;
+    padding-block: 6px;
+  }
+
+  .panel.win-attack .attack-window__tile--painted::before,
+  .panel.win-attack .attack-window__art {
+    height: 38px;
+  }
+}
+
+@media (min-width: 621px) and (min-height: 480.02px) and (max-height: 820px) and (pointer: fine) {
+  :root[data-skin] .panel.win-attack .btn.attack-window__use-shielded {
+    min-height: 36px;
   }
 }
 
