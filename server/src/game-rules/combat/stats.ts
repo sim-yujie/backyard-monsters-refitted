@@ -106,9 +106,28 @@ export const ATTACK_MAX_SECONDS = DECLARE_WAR_COUNTDOWN_SECONDS + RETREAT_GRACE_
  *
  * A raid has no countdown: Flash ends it when no raider is left
  * (`client/scripts/WMATTACK.as:331-347`). This is only a safety cap, so a
- * raider stuck somewhere cannot keep the battle open for ever.
+ * raider stuck somewhere cannot keep the battle open for ever. Since the raid
+ * timer (owner's pick A, desk raidtimer1, 20 Dec 2026) the two limits below
+ * end a raid long before this; it stays only as the backstop for a battle
+ * whose `raidSpawnsUntil` is far off.
  */
 export const RAID_MAX_SECONDS = 600;
+
+/**
+ * The raid timer's quiet spell (owner's pick A, desk raidtimer1, 20 Dec 2026):
+ * once every wave has landed, a raid on the player's own yard ends when this
+ * many seconds pass with no building damaged and no monster hurt or killed,
+ * on either side. The raiders still standing leave; what they took and broke
+ * stays as it was. Hidden: no countdown is shown.
+ */
+export const RAID_QUIET_SECONDS = 60;
+
+/**
+ * The raid timer's cap (owner's pick A, desk raidtimer1, 20 Dec 2026): a raid
+ * on the player's own yard ends at the latest this many seconds after its last
+ * wave lands, busy or not (was {@link RAID_MAX_SECONDS} from the start).
+ */
+export const RAID_AFTER_LAST_WAVE_SECONDS = 180;
 
 /**
  * The damage percentage that counts as a win.
