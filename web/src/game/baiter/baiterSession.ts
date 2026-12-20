@@ -20,7 +20,7 @@ import {
 } from "@/game/combat/rules";
 import { academyLevel, housedCount } from "@/game/monsters/housing";
 import { LISTED_MONSTERS, housingSpace, maxTrainingLevel } from "@/game/monsters/monsterCatalogue";
-import { CRYSTAL_CHAMPION_TYPES } from "@/game/events/crystals";
+import { ABILITY_LEVELS, CRYSTAL_CHAMPION_TYPES } from "@/game/events/crystals";
 import { championEntry } from "@/game/yard/championCatalogue";
 import { arenaTarget, type ArenaSetup } from "./arena";
 import type { FriendRun } from "./friendTest";
@@ -205,8 +205,17 @@ export const powerOfUnlocks = (t: number, unlocks: number): number =>
   powerForAbilities(championByType(t) ?? "", unlocks);
 
 /**
+ * The most crystal unlocks a champion at evolution `level` can have: one for
+ * each {@link ABILITY_LEVELS} step it has reached, so level 1-2 none, 3 one,
+ * 4 two, 5 and 6 all three. In the game a crystal is only spent at those
+ * levels, so a test pick never has more (owner, 20 Dec 2026).
+ */
+export const maxUnlocksAt = (level: number): number => ABILITY_LEVELS.filter((from) => level >= from).length;
+
+/**
  * A champion pick made whole: its level and power level in range (never
- * below the power it hatches with: 1 for Gorgo, Drull and Fomor), and its
+ * below the power it hatches with: 1 for Gorgo, Drull and Fomor; a crystal
+ * champion's never above what its level allows, {@link maxUnlocksAt}), and its
  * Mode only for a champion that has Modes (`flungStance`: not Krallen, so a
  * remembered or sent army drops one picked for her); null for an unknown type.
  */
@@ -215,13 +224,14 @@ const clampChampion = (champion: TestChampion): TestChampion | null => {
   if (levels <= 0 || !championByType(champion.t)) return null;
   // The player's own Krampus is not shown to players yet (owner, 12 Dec 2026): a remembered or sent pick drops him.
   if (championByType(champion.t) === OWNED_KRAMPUS_ID) return null;
+  const l = Math.min(Math.max(Math.floor(champion.l) || 1, 1), levels);
+  const top = hasCrystalUnlocks(champion.t)
+    ? powerOfUnlocks(champion.t, maxUnlocksAt(l))
+    : championPowerLevels(champion.t);
   return {
     t: champion.t,
-    l: Math.min(Math.max(Math.floor(champion.l) || 1, 1), levels),
-    pl: Math.min(
-      Math.max(Math.floor(champion.pl) || 0, championBasePower(championByType(champion.t) ?? "")),
-      championPowerLevels(champion.t),
-    ),
+    l,
+    pl: Math.min(Math.max(Math.floor(champion.pl) || 0, championBasePower(championByType(champion.t) ?? "")), top),
     ...withStance(champion.t, champion.s),
   };
 };

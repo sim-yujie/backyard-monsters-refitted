@@ -16,6 +16,7 @@ import {
   isUnlocked,
   maxOf,
   myArmy,
+  maxUnlocksAt,
   myLevels,
   powerOfUnlocks,
   spaceOf,
@@ -29,7 +30,7 @@ import {
 import { arenaRequested, type ArenaSetup } from "@/game/baiter/arena";
 import { recentTests, replayOf, type RecordedTest } from "@/game/baiter/testHistory";
 import { CHAMPION_STANCES, OWNED_KRAMPUS_ID, isChampionStance } from "@/game/combat/rules";
-import { ABILITIES_PER_CHAMPION, abilitiesInFight } from "@/game/events/crystals";
+import { ABILITY_LEVELS, abilitiesInFight } from "@/game/events/crystals";
 import { maxTrainingLevel, monsterEntry } from "@/game/monsters/monsterCatalogue";
 import { CHAMPION_CATALOGUE } from "@/game/yard/championCatalogue";
 import { STANCE_TEXT, championName, monsterName } from "@/ui/attack/ArmyPanel";
@@ -138,6 +139,11 @@ const ORDINARY_CHAMPIONS: readonly number[] = CHAMPION_CATALOGUE.filter(
 
 /** The Mode a champion fights in when none was picked. */
 const DEFAULT_STANCE = "hybrid";
+
+/** The crystal unlocks picker's hover text. */
+const UNLOCKS_TITLE =
+  "How many of the champion's three crystal abilities are unlocked. A crystal unlocks ability 1, 2 and 3 " +
+  `at level ${ABILITY_LEVELS[0]}, ${ABILITY_LEVELS[1]} and ${ABILITY_LEVELS[2]}.`;
 
 /** One champion slot's controls: the ordinary one or Krallen's. */
 interface ChampionSlot {
@@ -611,7 +617,7 @@ export class BaiterPanel {
     const power = select("baiter-champion__power", krallen ? `${who}'s power level` : `${who}'s crystal unlocks`);
     power.title = krallen
       ? "Krallen's own power level, 0 to 2. She has no crystal abilities."
-      : "How many of the champion's three crystal abilities are unlocked";
+      : UNLOCKS_TITLE;
     // Krallen has no Mode (owner, 25 Nov 2026, patch 8.7): no picker on hers.
     const mode = krallen ? null : select("baiter-champion__mode", `${who}'s Mode`);
     for (const one of mode ? CHAMPION_STANCES : []) {
@@ -726,14 +732,20 @@ export class BaiterPanel {
     fillNumbers(slot.level, 1, championLevels(champion.t));
     slot.level.value = String(champion.l);
     if (hasCrystalUnlocks(champion.t)) {
+      // Only the unlocks the picked level allows (owner, 20 Dec 2026): a crystal
+      // is spent at level 3, 4 and 5 (`ABILITY_LEVELS`), so level 1-2 has none.
+      const allowed = maxUnlocksAt(champion.l);
       const unlocks = unlocksOf(champion);
-      fillNumbers(slot.power, 0, ABILITIES_PER_CHAMPION);
+      fillNumbers(slot.power, 0, allowed);
       slot.power.value = String(unlocks);
+      slot.power.disabled = allowed === 0;
       const names = abilitiesInFight(champion.t, champion.l, unlocks);
-      if (slot.abilities) slot.abilities.textContent = `Abilities: ${names.length > 0 ? names.join(" · ") : "none unlocked"}`;
+      const none = allowed === 0 ? `none before level ${ABILITY_LEVELS[0]}` : "none unlocked";
+      if (slot.abilities) slot.abilities.textContent = `Abilities: ${names.length > 0 ? names.join(" · ") : none}`;
     } else {
       fillNumbers(slot.power, 0, championPowerLevels(champion.t));
       slot.power.value = String(champion.pl);
+      slot.power.disabled = false;
     }
     if (slot.mode) slot.mode.value = champion.s ?? DEFAULT_STANCE;
   }

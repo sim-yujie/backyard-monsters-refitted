@@ -20,6 +20,7 @@ import {
   isUnlocked,
   levelsOf,
   maxOf,
+  maxUnlocksAt,
   myArmy,
   myLevels,
   picksOf,
@@ -214,6 +215,34 @@ describe("champions", () => {
     // A remembered pick below the power a champion hatches with is raised to it.
     expect(withChampion(armyOf({}), { t: 3, l: 2, pl: 0 }).champions).toEqual([{ t: 3, l: 2, pl: 1 }]);
     expect(withChampion(armyOf({}), { t: 1, l: 6, pl: 9 }).champions).toEqual([{ t: 1, l: 6, pl: 4 }]);
+  });
+
+  it("cap a crystal champion's unlocks at what its level allows: level 3, 4, 5 each unlock one (owner, 20 Dec 2026)", () => {
+    expect([1, 2, 3, 4, 5, 6].map(maxUnlocksAt)).toEqual([0, 0, 1, 2, 3, 3]);
+    // Level 1 with 3 unlocks has none: Gorgo back to his hatching power 1, Korath to 0.
+    expect(withChampion(armyOf({}), { t: 1, l: 1, pl: 4 }).champions).toEqual([{ t: 1, l: 1, pl: 1 }]);
+    expect(withChampion(armyOf({}), { t: 4, l: 2, pl: 3 }).champions).toEqual([{ t: 4, l: 2, pl: 0 }]);
+    // Level 4 with 3 unlocks keeps 2.
+    const four = withChampion(armyOf({}), { t: 2, l: 4, pl: 4 }).champions[0]!;
+    expect(four).toEqual({ t: 2, l: 4, pl: 3 });
+    expect(unlocksOf(four)).toBe(2);
+    expect(withChampion(armyOf({}), { t: 4, l: 4, pl: 3 }).champions).toEqual([{ t: 4, l: 4, pl: 2 }]);
+    expect(withChampion(armyOf({}), { t: 3, l: 3, pl: 4 }).champions).toEqual([{ t: 3, l: 3, pl: 2 }]);
+    // Level 5 and 6 allow all three.
+    expect(withChampion(armyOf({}), { t: 1, l: 5, pl: 4 }).champions).toEqual([{ t: 1, l: 5, pl: 4 }]);
+    // A remembered or sent army is capped too (`clampArmy`, which `testerRunOf` uses).
+    const remembered = clampArmy(armyOf({}, {}, [{ t: 1, l: 2, pl: 4 }, { t: 5, l: 1, pl: 2 }]), 600);
+    expect(remembered.champions).toEqual([
+      { t: 1, l: 2, pl: 1 },
+      // Krallen keeps her own power level at any level.
+      { t: 5, l: 1, pl: 2 },
+    ]);
+    // Lowering the level lowers the unlocks; raising it again does not raise them.
+    let army = withChampion(armyOf({}), { t: 1, l: 6, pl: 4 });
+    army = withChampion(army, { ...army.champions[0]!, l: 3 });
+    expect(army.champions[0]).toEqual({ t: 1, l: 3, pl: 2 });
+    army = withChampion(army, { ...army.champions[0]!, l: 6 });
+    expect(army.champions[0]).toEqual({ t: 1, l: 6, pl: 2 });
   });
 
   it("Krallen has no Mode: her pick, her roster entry and her drop carry none; Drull keeps his (patch 8.7)", () => {
