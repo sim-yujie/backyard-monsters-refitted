@@ -131,6 +131,9 @@ export const landWave = async (
     how: beaten ? (counted ? "beaten" : "beaten again") : record.surrendered ? "surrendered" : "lost",
     userid,
     health: outcome.healthShare,
+    // Raiders still standing when the raid timer ended it (owner, 20 Dec 2026:
+    // a wave so ended counts as won); absent on an outcome fought before it.
+    raidersLeft: outcome.raidersLeft,
     glimmers,
     totem: totem?.level ?? 0,
     cleared,

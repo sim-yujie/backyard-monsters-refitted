@@ -126,7 +126,8 @@ export interface RaidFightOutcome {
    * Raiders still standing when the fight ended: 0 when it ended because none
    * was left, more when the raid timer (`RAID_QUIET_SECONDS`,
    * `RAID_AFTER_LAST_WAVE_SECONDS`), a `retreat` wave or the cap ended it and
-   * they left.
+   * they left. Logged with a wave's landing; it does not decide the wave
+   * (`waveBeaten`: one the raid timer ended counts as won).
    * Absent on an outcome stored before the raid timer.
    */
   readonly raidersLeft?: number;

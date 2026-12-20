@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { BUILDING_HP } from "../../game-rules/combat/combatStatsData.js";
 import { replayRaid } from "../../game-rules/combat/replay.js";
 import type { CombatBuildingDataMap, RaidEvent, ResourceAmounts } from "../../game-rules/combat/types.js";
-import { RAID_AFTER_LAST_WAVE_SECONDS, RAID_QUIET_SECONDS, ticks } from "../../game-rules/combat/stats.js";
+import { RAID_AFTER_LAST_WAVE_SECONDS, RAID_MAX_SECONDS, RAID_QUIET_SECONDS, ticks } from "../../game-rules/combat/stats.js";
 import { raidSpawnsUntilOf } from "../../game-rules/combat/replay.js";
 import { WAVE_WIN_HEALTH, planWave, waveBeaten } from "../events/waves/wavePlan.js";
 import { waveEventByKey } from "../events/waves/waveEvents.js";
@@ -249,11 +249,37 @@ describe("fightRaid: the raid timer", () => {
     expect(outcome.raidersLeft).toBe(0);
   });
 
-  test("a wave event's wave: ended by the timer with raiders left, it is not beaten", () => {
+  test("a wave event's wave the timer ends with raiders left is beaten: the defender held out", () => {
+    // Owner, desk raidtimer2 "wmi = won" (20 Dec 2026).
     const plan = planWave({ event: waveEventByKey("wmi1")!, wave: 3, quarter: 0 })!;
     const outcome = fight(plan.events, { raidSpawnsUntil: plan.lastSpawnTick });
     expect(outcome.ticks).toBeLessThanOrEqual(plan.lastSpawnTick + CAP);
     expect(outcome.raidersLeft).toBeGreaterThan(0);
+    expect(outcome.healthShare).toBeGreaterThan(WAVE_WIN_HEALTH);
+    expect(waveBeaten(outcome)).toBe(true);
+  });
+
+  test("a wave the quiet minute ends, its raider hurting nothing, is beaten", () => {
+    const outcome = fight([{ kind: "raid", t: 0, x: 6000, y: 0, r: 20, monsters: { C1: 1 } }]);
+    expect(outcome.ticks).toBe(ticks(RAID_QUIET_SECONDS));
+    expect(outcome.raidersLeft).toBe(1);
+    expect(waveBeaten(outcome)).toBe(true);
+  });
+
+  test("a wave over by itself is still decided by the yard's 10%, as before", () => {
+    // Its raider flattens the lone building and leaves nothing to fight.
+    const flattened = fightRaid({ buildingdata: { "1": { id: 1, t: 1, l: 1, X: 0, Y: 0 } }, resources: {}, log: { v: 1, seed: 5, events: [chewer()] } });
+    expect(flattened.ticks).toBeLessThan(CAP);
+    expect(flattened.raidersLeft).toBe(0);
+    expect(flattened.healthShare).toBe(0);
+    expect(waveBeaten(flattened)).toBe(false);
+  });
+
+  test("a wave that runs to the 10-minute backstop with raiders left is still lost", () => {
+    // Waves due until 590 s: neither timer can end it before the backstop.
+    const outcome = fight([chewer()], { raidSpawnsUntil: ticks(590) });
+    expect(outcome.ticks).toBe(ticks(RAID_MAX_SECONDS));
+    expect(outcome.raidersLeft).toBe(1);
     expect(outcome.healthShare).toBeGreaterThan(WAVE_WIN_HEALTH);
     expect(waveBeaten(outcome)).toBe(false);
   });

@@ -132,11 +132,14 @@ describe("waveBeaten (Flash's WMATTACK clean-up for an event)", () => {
     expect(waveBeaten({ ticks: ticks(RAID_MAX_SECONDS), healthShare: 0.9 })).toBe(false);
   });
 
-  test("the raid timer (20 Dec 2026): raiders left when it ended is a loss, none left a win", () => {
-    // Ended by the quiet minute or the 3-minute cap, long before the old cap.
-    expect(waveBeaten({ ticks: ticks(90), healthShare: 0.9, raidersLeft: 1 })).toBe(false);
-    expect(waveBeaten({ ticks: ticks(90), healthShare: 0.9, raidersLeft: 0 })).toBe(true);
-    expect(waveBeaten({ ticks: ticks(90), healthShare: 0.1, raidersLeft: 0 })).toBe(false);
+  test("the raid timer (owner, desk raidtimer2 \"wmi = won\"): a wave it ends with raiders left is won", () => {
+    // Ended by the quiet minute or 3 minutes after the last wave, long before the backstop.
+    expect(waveBeaten({ ticks: ticks(90), healthShare: 0.9 })).toBe(true);
+    expect(waveBeaten({ ticks: ticks(240), healthShare: 0.5 })).toBe(true);
+    // The yard's 10% rule still decides it.
+    expect(waveBeaten({ ticks: ticks(240), healthShare: 0.1 })).toBe(false);
+    // The backstop (10 minutes from the first tick) is still a loss.
+    expect(waveBeaten({ ticks: ticks(RAID_MAX_SECONDS), healthShare: 0.9 })).toBe(false);
   });
 });
 

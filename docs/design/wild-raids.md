@@ -412,8 +412,9 @@ hit, bunkers, the caged champion, traps and towers (`engine.ts:186-197`, note 9)
    and in any case 180 s after its last wave lands (`RAID_AFTER_LAST_WAVE_SECONDS`); the 10-minute
    cap stays only as a backstop. The raiders left walk off (drawn only, `walkOff.ts`); damage and
    loot stay what they were at that tick. Hidden: no countdown is shown. A wave event's wave ended
-   this way had raiders left, so it is not beaten (`waveBeaten`, `raidersLeft`), as one that ran
-   to the old cap was not. Player attacks are untouched.
+   this way counts as beaten even with raiders left, the defender held out (owner, desk raidtimer2
+   "wmi = won", 20 Dec 2026; `waveBeaten`); only one that runs to the 10-minute backstop is lost
+   for its raiders, as before. Player attacks are untouched.
 5. **Defender side only, as a main yard.** The raid runs with target kind `main`, not `wild`:
    `wild` and `tribe` apply the camp rules (the camp storage scalar and the divide-by-5,
    `stats.ts:855-877`, `engine.ts:1063`, `:1212`), which belong to attacking a camp. No attacker

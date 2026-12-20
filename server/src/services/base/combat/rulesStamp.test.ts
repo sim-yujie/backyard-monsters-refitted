@@ -124,6 +124,19 @@ describe("a beta 10, patch 10.1 or patch 10.2 page after Korath's Breath of Fire
     expect(pageMayAttack(RULES_VERSION, RULES_VERSION, [], [RULES_VERSION])).toBe(true);
     expect(stampPlays(KEPT, RULES_VERSION, [KEPT])).toBe(true);
   });
+
+  test("patch 12.4 (Krampus's crystals + the raid timer): 12.3's battles still play, its page reloads before an attack", () => {
+    const PATCH_12_3 = "9f05c4c5b956e6fd";
+    expect(RULES_VERSION).not.toBe(PATCH_12_3);
+    expect(stampPlays(PATCH_12_3)).toBe(true);
+    expect(startedOnOldPage(PATCH_12_3)).toBe(false);
+    expect(pageMayAttack(PATCH_12_3)).toBe(false);
+    // Never live: Krampus's crystals alone, the raid timer alone.
+    for (const never of ["8d67dcd4da17c6e6", "3700061713e4ef94"]) {
+      expect(RULES_VERSION).not.toBe(never);
+      expect(stampPlays(never)).toBe(false);
+    }
+  });
 });
 
 describe("a save's attack, started on an old page", () => {
