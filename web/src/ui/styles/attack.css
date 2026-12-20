@@ -46,7 +46,13 @@
   padding: 0 var(--space-2);
   border: 1px solid var(--colour-border-strong);
   border-radius: var(--radius-sm);
-  min-width: 4.5ch;
+  /* One width whatever it reads (#114). Titan One's digits are not all one
+     width ("1" is narrow, "0" wide), so "3:52" and "4:24" differ by pixels,
+     and on a 360 px phone those pixels moved Retreat onto a row of its own
+     and back as the clock ran. Room for the widest m:ss ("0:00"), inside the
+     padding so each size's padding keeps it. */
+  box-sizing: content-box;
+  min-width: calc(var(--text-lg) * 2.5);
   text-align: center;
 }
 
@@ -77,6 +83,13 @@
   align-items: center;
   gap: var(--space-1);
   font-weight: 700;
+}
+
+/* Room for "100%" from the first second (#114): "51%" and "52%" differ by
+   pixels in Titan One, and that was enough to move Retreat on a phone. */
+.attack-strip__damage-value {
+  display: inline-block;
+  min-width: 2.9em;
 }
 
 /* The Retreat question's "[wall] 35% kept" (less-text job 8). */
@@ -838,8 +851,21 @@
     padding: var(--space-1) var(--space-2);
   }
 
+  /* Each amount keeps a slot for "+999.9K" (#114), so the slots sit closer. */
   .attack-strip .attack-strip__loot .res-list {
-    gap: var(--space-2);
+    gap: var(--space-1);
+  }
+}
+
+/* An iPad in Split View (694 px): the parts a little closer still, so the
+   speed, Retreat and "?" share the row under the readouts with the loot. */
+@media (min-width: 620.02px) and (max-width: 899.98px) and (min-height: 500.02px) {
+  .attack-strip {
+    column-gap: var(--space-1);
+  }
+
+  :root[data-skin] .attack-strip .attack-strip__speed {
+    padding-inline: 4px;
   }
 }
 
@@ -2204,6 +2230,95 @@
 
 :root[data-skin] .attack-strip__retreat:disabled {
   filter: grayscale(0.65) brightness(0.7);
+}
+
+/*
+ * Nothing on the strip grows while the attack runs (#114), so Retreat keeps
+ * its place from the first second to the last: the clock and the damage
+ * keep fixed widths (above), and the grace ("Retreating 1:42", #149) fits
+ * the clock's own box, the word over the count: the same 45 px inside, the
+ * padding traded for room.
+ */
+:root[data-skin] .attack-strip__clock--grace {
+  width: calc(var(--text-lg) * 2.5 + 18px);
+  min-width: 0;
+  padding-inline: 1px;
+  font-size: 10px;
+  line-height: 1.1;
+  white-space: normal;
+}
+
+/* A screen with the strip's name (not a phone): the loot amounts keep slots
+   wide enough for "+999.9K" (or "+999,999" with full figures, 1180 px and
+   up) from the first second, so a growing figure never pushes Retreat or
+   Bob's "?" onto a second row. Where the row cannot hold everything (an
+   iPad in Split View) it wraps from the first second, the same way all
+   through, with the speed, Retreat and "?" kept at the right. */
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .attack-strip .attack-strip__loot .res-amount__value {
+    display: inline-block;
+    min-width: 4.4em;
+  }
+
+  .attack-strip .attack-strip__speed {
+    margin-left: auto;
+  }
+}
+
+/* From 900 px the row holds everything but a long name: the name gives way,
+   cut short, rather than the row wrapping; it still shows whole wherever it
+   fits. */
+@media (min-width: 900px) and (min-height: 500.02px) {
+  .attack-strip .attack-strip__title {
+    flex: 1000 1 0;
+    min-width: 0;
+    max-width: max-content;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (min-width: 1180px) and (min-height: 500.02px) {
+  .attack-strip .attack-strip__loot .res-amount__value {
+    min-width: 5em;
+  }
+}
+
+/* The narrowest phones (360 px, #114): the row only just fitted, so its
+   parts sit a little closer, and the row (clock, damage at "100%", both
+   44 px speeds, Retreat) has room to spare instead of a pixel or two. */
+@media (max-width: 380px) {
+  .attack-strip {
+    column-gap: 3px;
+  }
+
+  :root[data-skin] .attack-strip__clock {
+    padding-inline: 7px;
+  }
+
+  :root[data-skin] .attack-strip__readout {
+    padding-inline: 10px;
+  }
+
+  .attack-strip__damage > .game-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  :root[data-skin] .attack-strip__speed {
+    padding-inline: 3px;
+  }
+
+  .attack-strip .attack-strip__retreat {
+    padding-inline: 6px;
+  }
+
+  /* The grace in the narrower clock: still its box, to the pixel. */
+  :root[data-skin] .attack-strip__clock--grace {
+    width: calc(var(--text-lg) * 2.5 + 12px);
+    padding-inline: 1px;
+    font-size: 9px;
+  }
 }
 
 /* ── The end of the attack ── */
