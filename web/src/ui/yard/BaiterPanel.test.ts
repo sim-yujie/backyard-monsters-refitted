@@ -203,31 +203,30 @@ describe("BaiterPanel", () => {
     expect(details()[0]!.hidden).toBe(false);
     expect(host.querySelector<HTMLSelectElement>(".baiter-champion__mode")!.value).toBe("hybrid");
     choose(".baiter-champion__level", "4");
-    // Crystal unlocks 0 to 3, not a raw power level (owner, 30 Nov 2026): Korath's unlocks are his power.
+    // Crystal unlocks, not a raw power level (owner, 30 Nov 2026): Korath's unlocks are his power.
+    // Level 4 allows two of them (owner, 20 Dec 2026: a crystal is spent at level 3, 4, 5).
     const unlocks = host.querySelector<HTMLSelectElement>(".baiter-champion__power")!;
-    expect([...unlocks.options].map((one) => one.value)).toEqual(["0", "1", "2", "3"]);
-    choose(".baiter-champion__power", "3");
+    expect([...unlocks.options].map((one) => one.value)).toEqual(["0", "1", "2"]);
+    choose(".baiter-champion__power", "2");
     choose(".baiter-champion__mode", "defensive");
-    expect(panel.army.champions).toEqual([{ t: 4, l: 4, pl: 3, s: "defensive" }]);
+    expect(panel.army.champions).toEqual([{ t: 4, l: 4, pl: 2, s: "defensive" }]);
     const abilities = (): string => host.querySelector(".baiter-champion__abilities")!.textContent ?? "";
-    // Fists of Doom still waits for Korath's level 5.
     expect(abilities()).toBe("Abilities: Burn · Breath of Fire");
     // A champion alone is a test.
     expect(run().disabled).toBe(false);
 
-    // Another ordinary champion takes the slot, keeping its level and its 3
-    // unlocks: power 4 for Gorgo, who hatches at 1.
+    // Another ordinary champion takes the slot, keeping its level and its 2
+    // unlocks: power 3 for Gorgo, who hatches at 1.
     choose(".baiter-champion__type", "1");
-    expect(panel.army.champions).toEqual([{ t: 1, l: 4, pl: 4, s: "defensive" }]);
-    expect(unlocks.value).toBe("3");
-    expect(abilities()).toBe("Abilities: Stone Skin · Chest Pound · Ground Slam");
+    expect(panel.army.champions).toEqual([{ t: 1, l: 4, pl: 3, s: "defensive" }]);
+    expect(unlocks.value).toBe("2");
+    expect(abilities()).toBe("Abilities: Stone Skin · Chest Pound");
     choose(".baiter-champion__power", "0");
     expect(panel.army.champions[0]).toMatchObject({ t: 1, pl: 1 });
     expect(abilities()).toBe("Abilities: none unlocked");
     choose(".baiter-champion__power", "2");
     expect(panel.army.champions[0]).toMatchObject({ t: 1, pl: 3 });
     expect(abilities()).toBe("Abilities: Stone Skin · Chest Pound");
-    choose(".baiter-champion__power", "3");
 
     // Krallen as well, with her own ranges: levels 1-5, power 0-2.
     krallenBox().click();
@@ -251,7 +250,7 @@ describe("BaiterPanel", () => {
     ]);
     expect(host.querySelectorAll(".baiter-champion__mode")).toHaveLength(1);
     expect(panel.army.champions).toEqual([
-      { t: 1, l: 4, pl: 4, s: "defensive" },
+      { t: 1, l: 4, pl: 3, s: "defensive" },
       { t: 5, l: 5, pl: 0 },
     ]);
 
@@ -260,6 +259,42 @@ describe("BaiterPanel", () => {
     krallenBox().click();
     expect(panel.army.champions).toEqual([]);
     expect(run().disabled).toBe(true);
+  });
+
+  it("offers only the crystal unlocks the champion's level allows, and its Abilities line matches (owner, 20 Dec 2026)", () => {
+    const { panel } = open();
+    const unlocks = host.querySelector<HTMLSelectElement>(".baiter-champion__power")!;
+    const values = (): string[] => [...unlocks.options].map((one) => one.value);
+    const abilities = (): string => host.querySelector(".baiter-champion__abilities")!.textContent ?? "";
+    choose(".baiter-champion__type", "1");
+    // Level 1 and 2: no crystal can be spent yet, so 0 only and the picker is off.
+    expect(values()).toEqual(["0"]);
+    expect(unlocks.disabled).toBe(true);
+    expect(unlocks.title).toContain("at level 3, 4 and 5");
+    expect(abilities()).toBe("Abilities: none before level 3");
+    choose(".baiter-champion__level", "2");
+    expect(values()).toEqual(["0"]);
+    choose(".baiter-champion__level", "3");
+    expect(values()).toEqual(["0", "1"]);
+    expect(unlocks.disabled).toBe(false);
+    expect(abilities()).toBe("Abilities: none unlocked");
+    choose(".baiter-champion__level", "6");
+    expect(values()).toEqual(["0", "1", "2", "3"]);
+    choose(".baiter-champion__power", "3");
+    expect(abilities()).toBe("Abilities: Stone Skin · Chest Pound · Ground Slam");
+    // Lowering the level lowers the unlocks to its cap ...
+    choose(".baiter-champion__level", "4");
+    expect(panel.army.champions[0]).toMatchObject({ t: 1, l: 4, pl: 3 });
+    expect(values()).toEqual(["0", "1", "2"]);
+    expect(unlocks.value).toBe("2");
+    expect(abilities()).toBe("Abilities: Stone Skin · Chest Pound");
+    // ... raising it again does not raise them by itself.
+    choose(".baiter-champion__level", "6");
+    expect(unlocks.value).toBe("2");
+    expect(abilities()).toBe("Abilities: Stone Skin · Chest Pound");
+    choose(".baiter-champion__level", "1");
+    expect(panel.army.champions[0]).toMatchObject({ t: 1, l: 1, pl: 1 });
+    expect(abilities()).toBe("Abilities: none before level 3");
   });
 
   it("starts the own yard against the test army, at the Baiter's level", () => {
