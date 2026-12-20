@@ -93,6 +93,16 @@ describe("friend tests: the army a tester may send", () => {
     }
     expect(parseTestArmy({ monsters: {}, champions: [{ t: 4, l: 6, pl: 4 }] }, 4800)).toEqual({ refusal: "badArmy" });
   });
+
+  test("a player's own Krampus (7) takes levels 1-6 and 0 to 3 crystal unlocks (patch 12.4); the raid's Krampus (6) never", () => {
+    for (const pl of [0, 1, 2, 3]) {
+      expect("army" in parseTestArmy({ monsters: {}, champions: [{ t: 7, l: 6, pl, s: "hybrid" }] }, 4800)).toBe(true);
+    }
+    expect(parseTestArmy({ monsters: {}, champions: [{ t: 7, l: 6, pl: 4 }] }, 4800)).toEqual({ refusal: "badArmy" });
+    expect(parseTestArmy({ monsters: {}, champions: [{ t: 7, l: 7, pl: 0 }] }, 4800)).toEqual({ refusal: "badArmy" });
+    expect(parseTestArmy({ monsters: {}, champions: [{ t: 6, l: 1, pl: 0 }] }, 4800)).toEqual({ refusal: "badArmy" });
+    expect("army" in parseTestArmy({ monsters: {}, champions: [{ t: 7, l: 4, pl: 2 }, { t: KRALLEN_TYPE, l: 1 }] }, 4800)).toBe(true);
+  });
 });
 
 describe("friend tests: the drops must fit the army", () => {

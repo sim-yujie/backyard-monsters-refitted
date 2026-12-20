@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { createBattle } from "./engine.js";
 import { replayAttack, replayRaid } from "./replay.js";
-import { RAID_MAX_SECONDS, monsterStat, ticks } from "./stats.js";
+import { RAID_AFTER_LAST_WAVE_SECONDS, RAID_MAX_SECONDS, RAID_QUIET_SECONDS, monsterStat, ticks } from "./stats.js";
 import { buildEngineYard, screenPointOf } from "./yard.js";
 import type { BattleOptions } from "./engine.js";
 import type { CombatBuildingDataMap, RaidEvent, RaidLog } from "./types.js";
@@ -107,7 +107,10 @@ describe("a raid wave", () => {
   });
 
   it("walks in from off the pathing grid and still reaches the yard", () => {
-    const { state } = raidOn(BUNKER, wave({ C1: 1 }, 1900, 0), {});
+    // A C3 (speed 2.5) arrives in about 43 s; a Pokey (1.2) took about 89 s
+    // from out here, past the raid timer's quiet minute (owner, 20 Dec 2026),
+    // which no raid lands this far off for.
+    const { state } = raidOn(BUNKER, wave({ C3: 1 }, 1900, 0), {});
     expect(state.health["1"]).toBeLessThan(10000);
   });
 });
@@ -117,14 +120,15 @@ describe("no hit limit (dropped, owner decision 2026-10-06)", () => {
     // A level 1 Bunker has 10,000 health and no garrison, so nothing fights
     // back; Flash's hit limit (`CreepBase.as:926-941`) would have sent the
     // raider home after 31 swings (`hitLimit` 30), long before it could take
-    // the Bunker down. With no limit it keeps swinging until the Bunker
-    // falls, then retreats with nothing left to attack (note 7).
+    // the Bunker down. With no limit it keeps swinging, and is still at it
+    // when the raid timer's cap ends the raid 3 minutes after its wave
+    // (owner, 20 Dec 2026; before it, it felled the Bunker inside the old 10-minute cap).
     const { yard, state } = raidOn(BUNKER, wave({ C3: 1 }), {});
     expect(healthLost(yard)).toBeGreaterThan(31 * monsterStat("C3", "damage", 1));
-    expect(state.destroyedIds).toEqual([1]);
     expect(state.creepsKilled).toBe(0);
-    expect(state.creepsAlive).toBe(0);
+    expect(state.creepsAlive).toBe(1);
     expect(state.over).toBe(true);
+    expect(state.tick).toBe(ticks(RAID_AFTER_LAST_WAVE_SECONDS));
   });
 
   it("is not applied to an attack either: a creep keeps fighting past 31 swings there too", () => {
@@ -165,13 +169,15 @@ describe("the end of a raid", () => {
   it("runs past an attack's countdown and grace with raiders still at work", () => {
     // A C3 deals 15 a swing; a level 5 Town Hall has 94,000 health, which
     // outlasts the raid's own cap with no hit limit to send the raider home.
+    // The raid timer's cap ends it 3 minutes after its wave (owner, 20 Dec
+    // 2026), not the old 10 minutes from the start.
     const { state } = raidOn(
       { "1": { id: 1, t: 14, l: 5, X: 0, Y: 0 } },
       wave({ C3: 1 }, 250, 0),
       {},
     );
     expect(state.over).toBe(true);
-    expect(state.tick).toBe(ticks(RAID_MAX_SECONDS));
+    expect(state.tick).toBe(ticks(RAID_AFTER_LAST_WAVE_SECONDS));
     expect(state.creepsAlive).toBe(1);
   });
 
@@ -298,5 +304,104 @@ describe("replayRaid", () => {
     const outcome = replayRaid({ buildingdata, log, resources: { r1: 5000 } });
     expect(outcome.ticks).toBeLessThanOrEqual(ticks(RAID_MAX_SECONDS));
     expect(outcome.creepsFlung).toBe(10);
+  });
+});
+
+/**
+ * The raid timer (owner's pick A, desk raidtimer1, 20 Dec 2026; fidelity note
+ * 17): once every wave has landed, a raid ends after a quiet minute (no
+ * building or monster losing health, nothing falling) and in any case three
+ * minutes after its last wave. Hidden, raid-only, and the end freezes what
+ * was taken.
+ */
+describe("the raid timer", () => {
+  /** A level 5 Town Hall (94,000 health): one C3 chews it for far longer than any limit. */
+  const HALL: CombatBuildingDataMap = { "1": { id: 1, t: 14, l: 5, X: 0, Y: 0 } };
+  /** Far enough off the yard that a Pokey walks for more than a minute before it reaches anything. */
+  const FAR = 6000;
+
+  it("ends a raid once a minute passes with nothing hurt or broken", () => {
+    // The Pokey walks the whole time, so nothing happens after its landing.
+    const { yard, state } = raidOn(HALL, wave({ C1: 1 }, FAR, 0), {});
+    expect(state.over).toBe(true);
+    expect(state.tick).toBe(ticks(RAID_QUIET_SECONDS));
+    expect(state.creepsAlive).toBe(1);
+    expect(healthLost(yard)).toBe(0);
+  });
+
+  it("never cuts a busy fight on the quiet spell: a raider still chewing runs to the cap", () => {
+    const { yard, state } = raidOn(HALL, wave({ C3: 1 }, 250, 0), {});
+    expect(state.tick).toBe(ticks(RAID_AFTER_LAST_WAVE_SECONDS));
+    expect(healthLost(yard)).toBeGreaterThan(0);
+    expect(state.destroyedIds).toEqual([]);
+  });
+
+  it("counts the cap from the LAST wave of a multi-wave raid", () => {
+    const later = ticks(40);
+    const yard = yardOf(HALL);
+    const battle = createBattle(yard, { seed: 7, raid: true, raidSpawnsUntil: later });
+    battle.apply(wave({ C3: 1 }, 250, 0));
+    battle.runTo(later);
+    battle.apply({ ...wave({ C3: 1 }, -250, 0), t: later });
+    run(battle);
+    expect(battle.state().tick).toBe(later + ticks(RAID_AFTER_LAST_WAVE_SECONDS));
+  });
+
+  it("does not end on a quiet spell before the last wave, and counts the quiet from its landing", () => {
+    // The first Pokey walks in from far off, so a minute passes with nothing
+    // happening before the second wave is due; the raid must wait for it.
+    const later = ticks(RAID_QUIET_SECONDS + 30);
+    const yard = yardOf(HALL);
+    const battle = createBattle(yard, { seed: 7, raid: true, raidSpawnsUntil: later });
+    battle.apply(wave({ C1: 1 }, FAR, 0));
+    battle.runTo(later);
+    expect(battle.over()).toBe(false);
+    battle.apply({ ...wave({ C1: 1 }, -FAR, 0), t: later });
+    run(battle);
+    expect(battle.state().tick).toBe(later + ticks(RAID_QUIET_SECONDS));
+    expect(battle.state().creepsAlive).toBe(2);
+  });
+
+  it("freezes the damage and loot at the moment it ends", () => {
+    const buildings: CombatBuildingDataMap = {
+      ...HALL,
+      "2": { id: 2, t: 1, l: 1, X: 160, Y: 0, st: 100_000 },
+    };
+    const yard = yardOf(buildings, { r1: 50_000, r2: 0, r3: 0, r4: 0 });
+    const battle = createBattle(yard, { seed: 7, raid: true });
+    battle.apply(wave({ C3: 2 }, 300, 0));
+    const end = ticks(RAID_AFTER_LAST_WAVE_SECONDS);
+    battle.runTo(end - 1);
+    expect(battle.over()).toBe(false);
+    const before = battle.state();
+    expect(before.defenderLoss.r1).toBeGreaterThan(0);
+    battle.step();
+    const after = battle.state();
+    expect(after.over).toBe(true);
+    expect(after.tick).toBe(end);
+    expect(after.health).toEqual(before.health);
+    expect(after.defenderLoss).toEqual(before.defenderLoss);
+    expect(after.creepsAlive).toBe(before.creepsAlive);
+    // Over is over: nothing more is fought.
+    battle.runTo(end + ticks(30));
+    expect(battle.state().defenderLoss).toEqual(before.defenderLoss);
+    expect(battle.state().tick).toBe(end);
+  });
+
+  it("leaves a player's attack alone: a quiet minute does not end it", () => {
+    const yard = yardOf(HALL);
+    const battle = createBattle(yard, { seed: 7 });
+    battle.apply({ kind: "fling", t: 0, x: FAR, y: 0, r: 20, monsters: { C1: 1 } });
+    battle.runTo(ticks(RAID_QUIET_SECONDS + 30));
+    expect(battle.over()).toBe(false);
+    expect(battle.state().creepsAlive).toBe(1);
+  });
+
+  it("leaves a player's attack alone: it still runs past three minutes with a raider chewing", () => {
+    const yard = yardOf(HALL);
+    const battle = createBattle(yard, { seed: 7, declareWar: true });
+    battle.apply({ kind: "fling", t: 0, x: 250, y: 0, r: 20, monsters: { C3: 1 } });
+    battle.runTo(ticks(RAID_AFTER_LAST_WAVE_SECONDS + 30));
+    expect(battle.over()).toBe(false);
   });
 });

@@ -183,11 +183,35 @@ describe("BaiterPanel", () => {
     expect(panel.army.monsters.C2!.count).toBe(0);
   });
 
-  it("does not offer the player's own Krampus, who is not shown to players yet (owner, 12 Dec 2026)", () => {
-    open();
-    const names = [...host.querySelectorAll<HTMLOptionElement>(".baiter-champion__type option")].map((one) => one.textContent);
-    expect(names).toContain("Gorgo");
-    expect(names).not.toContain("Krampus");
+  it("offers the player's own Krampus like the others, his crystal unlocks capped by level (owner, 20 Dec 2026)", () => {
+    const { panel } = open();
+    const choices = [...host.querySelectorAll<HTMLOptionElement>(".baiter-champion__type option")];
+    expect(choices.map((one) => one.textContent)).toEqual(["No champion", "Gorgo", "Drull", "Fomor", "Korath", "Krampus"]);
+    // The player's own Krampus (G7), never the raid's (6).
+    expect(choices.map((one) => one.value)).toEqual(["", "1", "2", "3", "4", "7"]);
+    choose(".baiter-champion__type", "7");
+    // He hatches at power 0, as Korath does.
+    expect(panel.army.champions).toEqual([{ t: 7, l: 1, pl: 0 }]);
+    const levels = host.querySelector<HTMLSelectElement>(".baiter-champion__level")!;
+    expect([...levels.options].map((one) => one.value)).toEqual(["1", "2", "3", "4", "5", "6"]);
+    const unlocks = host.querySelector<HTMLSelectElement>(".baiter-champion__power")!;
+    const abilities = (): string => host.querySelector(".baiter-champion__abilities")!.textContent ?? "";
+    expect(unlocks.disabled).toBe(true);
+    expect(abilities()).toBe("Abilities: none before level 3");
+    choose(".baiter-champion__level", "4");
+    expect([...unlocks.options].map((one) => one.value)).toEqual(["0", "1", "2"]);
+    choose(".baiter-champion__power", "2");
+    expect(abilities()).toBe("Abilities: Frostbite · Ice Shards");
+    // He has Modes, as the others.
+    expect(host.querySelector<HTMLSelectElement>(".baiter-champion__mode")!.value).toBe("hybrid");
+    choose(".baiter-champion__mode", "offensive");
+    expect(panel.army.champions).toEqual([{ t: 7, l: 4, pl: 2, s: "offensive" }]);
+    choose(".baiter-champion__level", "5");
+    choose(".baiter-champion__power", "3");
+    expect(abilities()).toBe("Abilities: Frostbite · Ice Shards · Blizzard Stomp");
+    // Krallen may join him.
+    krallenBox().click();
+    expect(panel.army.champions.map((one) => one.t)).toEqual([7, 5]);
   });
 
   it("picks an ordinary champion at a level, crystal unlocks and Mode, and Krallen besides", () => {
@@ -203,31 +227,30 @@ describe("BaiterPanel", () => {
     expect(details()[0]!.hidden).toBe(false);
     expect(host.querySelector<HTMLSelectElement>(".baiter-champion__mode")!.value).toBe("hybrid");
     choose(".baiter-champion__level", "4");
-    // Crystal unlocks 0 to 3, not a raw power level (owner, 30 Nov 2026): Korath's unlocks are his power.
+    // Crystal unlocks, not a raw power level (owner, 30 Nov 2026): Korath's unlocks are his power.
+    // Level 4 allows two of them (owner, 20 Dec 2026: a crystal is spent at level 3, 4, 5).
     const unlocks = host.querySelector<HTMLSelectElement>(".baiter-champion__power")!;
-    expect([...unlocks.options].map((one) => one.value)).toEqual(["0", "1", "2", "3"]);
-    choose(".baiter-champion__power", "3");
+    expect([...unlocks.options].map((one) => one.value)).toEqual(["0", "1", "2"]);
+    choose(".baiter-champion__power", "2");
     choose(".baiter-champion__mode", "defensive");
-    expect(panel.army.champions).toEqual([{ t: 4, l: 4, pl: 3, s: "defensive" }]);
+    expect(panel.army.champions).toEqual([{ t: 4, l: 4, pl: 2, s: "defensive" }]);
     const abilities = (): string => host.querySelector(".baiter-champion__abilities")!.textContent ?? "";
-    // Fists of Doom still waits for Korath's level 5.
     expect(abilities()).toBe("Abilities: Burn · Breath of Fire");
     // A champion alone is a test.
     expect(run().disabled).toBe(false);
 
-    // Another ordinary champion takes the slot, keeping its level and its 3
-    // unlocks: power 4 for Gorgo, who hatches at 1.
+    // Another ordinary champion takes the slot, keeping its level and its 2
+    // unlocks: power 3 for Gorgo, who hatches at 1.
     choose(".baiter-champion__type", "1");
-    expect(panel.army.champions).toEqual([{ t: 1, l: 4, pl: 4, s: "defensive" }]);
-    expect(unlocks.value).toBe("3");
-    expect(abilities()).toBe("Abilities: Stone Skin · Chest Pound · Ground Slam");
+    expect(panel.army.champions).toEqual([{ t: 1, l: 4, pl: 3, s: "defensive" }]);
+    expect(unlocks.value).toBe("2");
+    expect(abilities()).toBe("Abilities: Stone Skin · Chest Pound");
     choose(".baiter-champion__power", "0");
     expect(panel.army.champions[0]).toMatchObject({ t: 1, pl: 1 });
     expect(abilities()).toBe("Abilities: none unlocked");
     choose(".baiter-champion__power", "2");
     expect(panel.army.champions[0]).toMatchObject({ t: 1, pl: 3 });
     expect(abilities()).toBe("Abilities: Stone Skin · Chest Pound");
-    choose(".baiter-champion__power", "3");
 
     // Krallen as well, with her own ranges: levels 1-5, power 0-2.
     krallenBox().click();
@@ -251,7 +274,7 @@ describe("BaiterPanel", () => {
     ]);
     expect(host.querySelectorAll(".baiter-champion__mode")).toHaveLength(1);
     expect(panel.army.champions).toEqual([
-      { t: 1, l: 4, pl: 4, s: "defensive" },
+      { t: 1, l: 4, pl: 3, s: "defensive" },
       { t: 5, l: 5, pl: 0 },
     ]);
 
@@ -260,6 +283,42 @@ describe("BaiterPanel", () => {
     krallenBox().click();
     expect(panel.army.champions).toEqual([]);
     expect(run().disabled).toBe(true);
+  });
+
+  it("offers only the crystal unlocks the champion's level allows, and its Abilities line matches (owner, 20 Dec 2026)", () => {
+    const { panel } = open();
+    const unlocks = host.querySelector<HTMLSelectElement>(".baiter-champion__power")!;
+    const values = (): string[] => [...unlocks.options].map((one) => one.value);
+    const abilities = (): string => host.querySelector(".baiter-champion__abilities")!.textContent ?? "";
+    choose(".baiter-champion__type", "1");
+    // Level 1 and 2: no crystal can be spent yet, so 0 only and the picker is off.
+    expect(values()).toEqual(["0"]);
+    expect(unlocks.disabled).toBe(true);
+    expect(unlocks.title).toContain("at level 3, 4 and 5");
+    expect(abilities()).toBe("Abilities: none before level 3");
+    choose(".baiter-champion__level", "2");
+    expect(values()).toEqual(["0"]);
+    choose(".baiter-champion__level", "3");
+    expect(values()).toEqual(["0", "1"]);
+    expect(unlocks.disabled).toBe(false);
+    expect(abilities()).toBe("Abilities: none unlocked");
+    choose(".baiter-champion__level", "6");
+    expect(values()).toEqual(["0", "1", "2", "3"]);
+    choose(".baiter-champion__power", "3");
+    expect(abilities()).toBe("Abilities: Stone Skin · Chest Pound · Ground Slam");
+    // Lowering the level lowers the unlocks to its cap ...
+    choose(".baiter-champion__level", "4");
+    expect(panel.army.champions[0]).toMatchObject({ t: 1, l: 4, pl: 3 });
+    expect(values()).toEqual(["0", "1", "2"]);
+    expect(unlocks.value).toBe("2");
+    expect(abilities()).toBe("Abilities: Stone Skin · Chest Pound");
+    // ... raising it again does not raise them by itself.
+    choose(".baiter-champion__level", "6");
+    expect(unlocks.value).toBe("2");
+    expect(abilities()).toBe("Abilities: Stone Skin · Chest Pound");
+    choose(".baiter-champion__level", "1");
+    expect(panel.army.champions[0]).toMatchObject({ t: 1, l: 1, pl: 1 });
+    expect(abilities()).toBe("Abilities: none before level 3");
   });
 
   it("starts the own yard against the test army, at the Baiter's level", () => {
@@ -493,7 +552,7 @@ describe("BaiterPanel", () => {
       expect(host.querySelector(".arena")).toBeNull();
     });
 
-    it("offers six champions a side, and unlocks 0 to 3 for the crystal ones only", () => {
+    it("offers seven champions a side, and unlocks 0 to 3 for the crystal ones only", () => {
       open({ arena: true, save: () => caged });
       for (const which of ["attacker", "defender"] as const) {
         expect([...side(which).querySelectorAll(".arena-chip")].map((one) => one.textContent)).toEqual([
@@ -503,6 +562,7 @@ describe("BaiterPanel", () => {
           "Korath",
           "Krallen",
           "Krampus",
+          "Krampus (own)",
         ]);
       }
       const unlocks = side("attacker").querySelectorAll(".arena-seg")[1]!;
@@ -519,6 +579,11 @@ describe("BaiterPanel", () => {
         "Abilities: Unstoppable · Frostbite · Ice Shards · Blizzard Stomp",
       );
       expect(side("attacker").querySelector(".arena-side__none")!.textContent).toBe("Abilities come with his level.");
+      // A player's own Krampus: his abilities come with his crystal unlocks (patch 12.4).
+      chip("attacker", "Krampus (own)").click();
+      expect((unlocks.parentElement as HTMLElement).hidden).toBe(false);
+      segmentOf("attacker", 1, "1").click();
+      expect(side("attacker").querySelector(".arena-side__abilities")!.textContent).toBe("Abilities: Unstoppable · Frostbite");
       // Krallen goes to level 5, and says once that she has no abilities.
       chip("defender", "Krallen").click();
       expect(side("defender").querySelector(".arena-side__none")!.textContent).toBe("Krallen has no special abilities.");

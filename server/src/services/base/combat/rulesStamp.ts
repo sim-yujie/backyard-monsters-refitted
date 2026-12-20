@@ -75,8 +75,16 @@ export const stampOf = (body: unknown): unknown =>
  * 10.2's wall rule (owner, 6 Dec 2026): beta 10's battles no longer play the
  * same (`rulesCompat.ts`), so its page is refused at the start as any older
  * page is, and the entry has nothing left to do.
+ *
+ * - `9f05c4c5b956e6fd` (v2.0.0-beta.12.3): its page fights a player's own
+ *   Krampus by his level, with Frostbite at every level (owner, 20 Dec 2026,
+ *   patch 12.4: his abilities now come from crystals). Its battles still play
+ *   (`rulesCompat.ts`), but a page left open on it would go on giving him
+ *   abilities no crystal unlocked, so it reloads before it starts an attack;
+ *   an attack it started before the release replays with him by his level
+ *   (`battle.ts`, `KRAMPUS_CRYSTALS_RULES`).
  */
-export const RELOAD_PAGE_RULES_VERSIONS: readonly string[] = [];
+export const RELOAD_PAGE_RULES_VERSIONS: readonly string[] = ["9f05c4c5b956e6fd"];
 
 /**
  * Whether a page stamped `stamp` may start an attack: its rules play

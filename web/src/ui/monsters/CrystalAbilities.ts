@@ -25,8 +25,8 @@ import { artUrl } from "@/artUrl";
  * The Champion tab's Abilities view and its pop-ups (Monster Madness
  * crystals, owner's grilling 27 Nov 2026; neon's design A and pop-up 1):
  *
- * - {@link CrystalAbilities}: the crystals held, then Gorgo, Drull, Fomor and
- *   Korath, a row each: portrait, name and level (or "Not owned"), his three
+ * - {@link CrystalAbilities}: the crystals held, then Gorgo, Drull, Fomor,
+ *   Korath and Krampus (the player's own, type 7), a row each: portrait, name and level (or "Not owned"), his three
  *   abilities in unlock order (unlocked, next, locked) and Unlock for one
  *   crystal; one line under them names the ability last touched.
  * - {@link confirmUnlock}: Unlock asks first, a crystal being a week's work.
@@ -56,6 +56,10 @@ const ABILITY_ICON: Readonly<Record<AbilityInfo["id"], string>> = {
   burn: "burn",
   breathOfFire: "breath-of-fire",
   fistsOfDoom: "fists-of-doom",
+  // Krampus's own ice gems (patch 12.4; owner's picks of 20 Dec 2026).
+  frostbite: "frostbite",
+  iceShards: "ice-shards",
+  blizzardStomp: "blizzard-stomp",
 };
 
 /** The ability's gem; its dull stone when `locked`. */

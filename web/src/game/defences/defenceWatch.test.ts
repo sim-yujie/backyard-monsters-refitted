@@ -58,6 +58,30 @@ describe("the version check", () => {
     expect(watchRefusal(other)).toBe("update");
   });
 
+  it("plays 12.3's replays (kept compatible) unless a player's own Krampus fought in them: he now fights by his crystals", () => {
+    const old = "9f05c4c5b956e6fd";
+    expect(watchRefusal(run(old))).toBeNull();
+    const base = run(old);
+    const flung = {
+      ...base,
+      replay: {
+        ...base.replay,
+        events: [...base.replay.events, { kind: "fling", t: 900, x: 0, y: 0, r: 100, monsters: {}, champion: { t: 7, l: 1, pl: 0 } }],
+      },
+    };
+    expect(watchRefusal(flung)).toBe("update");
+    const caged = {
+      ...base,
+      replay: {
+        ...base.replay,
+        load: { ...base.replay.load, defenderforces: { bunkers: {}, defenderLevels: {}, defenderChampions: [{ t: 7, l: 1, hp: 30_000, pl: 0 }] } },
+      },
+    };
+    expect(watchRefusal(caged)).toBe("update");
+    // Under this client's own rules he plays as fought.
+    expect(watchRefusal({ ...flung, defence: { ...flung.defence, rulesVersion: CLIENT_RULES_VERSION } })).toBeNull();
+  });
+
   it("says why in the owner's words", () => {
     expect(DEFENCE_REFUSAL_TEXT.update).toBe("Recorded before beta 10");
     expect(DEFENCE_REFUSAL_TEXT.missing).toBe("Replay not available");

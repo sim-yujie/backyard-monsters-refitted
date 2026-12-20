@@ -60,6 +60,12 @@ export const TEST_ROSTER: readonly string[] = [
 /** Krallen's champion type: one Krallen may join one ordinary champion. */
 export const KRALLEN_TYPE = 5;
 
+/**
+ * A player's own Krampus's champion type (G7): a test may bring him since
+ * patch 12.4 (owner, 20 Dec 2026). The raid's Krampus (6) never.
+ */
+export const OWNED_KRAMPUS_TYPE = 7;
+
 /** How long an invite lasts (owner, 21 Nov: 24 h, any number of tests). */
 export const INVITE_SECONDS = 24 * 60 * 60;
 
@@ -109,10 +115,13 @@ export const spaceOf = (id: string, level: number): number => {
   return storage[index] ?? 0;
 };
 
-/** How many evolution levels champion type `t` has: 6 for the four basic ones, 5 for Krallen. */
+/**
+ * How many evolution levels champion type `t` has: 6 for the four basic ones
+ * and a player's own Krampus, 5 for Krallen; 0 (refused) for the raid's Krampus.
+ */
 export const championLevelsOf = (t: number): number => {
   if (!championByType(t)) return 0;
-  return t === KRALLEN_TYPE ? 5 : t >= 1 && t <= 4 ? 6 : 0;
+  return t === KRALLEN_TYPE ? 5 : (t >= 1 && t <= 4) || t === OWNED_KRAMPUS_TYPE ? 6 : 0;
 };
 
 /** The highest power level champion type `t` can have. */

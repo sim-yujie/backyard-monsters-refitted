@@ -1,6 +1,8 @@
 import { mailRoleForSession } from "@/api/mail";
 import type { DecorKind } from "@/game/yard/decorShop";
 import { getSession, logout } from "@/api/auth";
+import { browserStorage, draftKey, draftOf, draftYardId, removeDraft, writeDraft } from "@/game/yard/planner/draft";
+import { Plan } from "@/game/yard/planner/plan";
 import { setCurrentAllianceBonuses } from "@/game/alliance/allianceBonuses";
 import { allianceButtonShows } from "@/game/alliance/allianceButton";
 import { setAllianceTradeFrom } from "@/game/alliance/tradeSwitch";
@@ -763,6 +765,10 @@ export class YardScene implements Scene {
       // And to go to another of the player's yards: the Inferno, an outpost.
       (window as unknown as { __yardOpen?: (target: OwnYardTarget) => void }).__yardOpen = (target) =>
         this.openOwnYard(target);
+      // And the planner's "Restore it?" (owner, 20 Dec 2026): keeps a draft with one
+      // building in the drawer, opens the planner on it; the close drops both.
+      (window as unknown as { __plannerDraftPreview?: () => (() => void) | null }).__plannerDraftPreview = () =>
+        this.previewPlannerDraft();
     }
     this.viewportWidth = context.width;
     this.viewportHeight = context.height;
@@ -3325,6 +3331,8 @@ export class YardScene implements Scene {
       ...(this.save?.firedtraps ? { firedtraps: this.save.firedtraps } : {}),
       // An outpost's Apply and batch actions act on it (outposts WP3).
       ...(this.store?.baseid !== undefined ? { baseid: this.store.baseid } : {}),
+      // The unsaved plan, kept on this device per player and yard (owner, 20 Dec 2026).
+      ...(this.plannerDraftKey() ? { draftKey: this.plannerDraftKey()! } : {}),
       onApplied: (buildingdata, _moved, resources, storage) => this.onApplied(buildingdata, resources, storage),
       onYardChanged: (buildingdata, resources, mushrooms) =>
         this.onYardChanged(buildingdata, resources, mushrooms),
@@ -3408,6 +3416,45 @@ export class YardScene implements Scene {
    * nothing is stored, or in an outpost or the Inferno, whose plans take
    * nothing out of the main yard's storage.
    */
+  /**
+   * Where the planner keeps this yard's unsaved plan (`draft.ts`): the
+   * player's id and the yard (main, an outpost, the Inferno). Null with no
+   * session, no store, or in the tribe yard editor (LOCAL only).
+   */
+  private plannerDraftKey(): string | null {
+    const userId = getSession()?.userId;
+    const store = this.store;
+    if (userId === undefined || !store || this.tribe) return null;
+    return draftKey(userId, draftYardId(store.kind, store.baseid));
+  }
+
+  /**
+   * The layout check's and the pictures' way to the planner's "Restore it?"
+   * (dev or VITE_LAYOUT_CHECK only): a draft five minutes old with the first
+   * building in the drawer, and the planner opened on it. Returns its close,
+   * or null when the planner cannot open here.
+   */
+  private previewPlannerDraft(): (() => void) | null {
+    const key = this.plannerDraftKey();
+    const yard = this.plannerYard();
+    if (!key || !yard || this.planner) return null;
+    const plan = Plan.fromYard(yard);
+    const first = plan.buildings()[0];
+    if (!first) return null;
+    plan.store([first.id]);
+    writeDraft(browserStorage(), key, draftOf(plan, null, "", Date.now() - 5 * 60_000));
+    this.togglePlanner();
+    const drop = (): void => removeDraft(browserStorage(), key);
+    if (!this.planner) {
+      drop();
+      return null;
+    }
+    return () => {
+      if (this.planner) this.closePlanner();
+      drop();
+    };
+  }
+
   private plannerYard(): Yard | null {
     const store = this.store;
     if (!store || store.kind !== "main") return this.yard;

@@ -11,6 +11,7 @@ import {
   type Game,
 } from "./game";
 import { checkAttackDock, openAttack } from "./attackDock";
+import { checkStripSteady } from "./stripSteady";
 import { checkChatLayouts } from "./chatLayouts";
 import { checkFan, checkFanPresses } from "./fan";
 import { checkHudNew } from "./hudNew";
@@ -474,6 +475,8 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
         await windowStep(page, profile, attackDock, attackDock.id, tally, async () => {
           const noWayIn = await openAttack(page);
           if (noWayIn !== null) return noWayIn;
+          // Retreat keeps its place as the readouts tick (#114).
+          await checkStripSteady(page, profile);
           await checkAttackDock(page, profile);
           return null;
         });

@@ -31,7 +31,7 @@ const { memoryClearStore, useClearStore } = await import("../eventClears.js");
 const { landRaid } = await import("../../raids/raidLanding.js");
 const { fightRaid } = await import("../../raids/raidFight.js");
 const { readSchedule } = await import("../../raids/raidSchedule.js");
-const { RAID_MAX_SECONDS, ticks } = await import("../../../game-rules/combat/index.js");
+const { RAID_AFTER_LAST_WAVE_SECONDS, RAID_MAX_SECONDS, ticks } = await import("../../../game-rules/combat/index.js");
 
 const WMI1 = waveEventByKey("wmi1")!;
 const WMI2 = waveEventByKey("wmi2")!;
@@ -129,6 +129,16 @@ describe("waveBeaten (Flash's WMATTACK clean-up for an event)", () => {
     expect(waveBeaten({ ticks: 8000, healthShare: 0.11 })).toBe(true);
     expect(waveBeaten({ ticks: 8000, healthShare: 0.1 })).toBe(false);
     // Ran to the cap: raiders were left standing.
+    expect(waveBeaten({ ticks: ticks(RAID_MAX_SECONDS), healthShare: 0.9 })).toBe(false);
+  });
+
+  test("the raid timer (owner, desk raidtimer2 \"wmi = won\"): a wave it ends with raiders left is won", () => {
+    // Ended by the quiet minute or 3 minutes after the last wave, long before the backstop.
+    expect(waveBeaten({ ticks: ticks(90), healthShare: 0.9 })).toBe(true);
+    expect(waveBeaten({ ticks: ticks(240), healthShare: 0.5 })).toBe(true);
+    // The yard's 10% rule still decides it.
+    expect(waveBeaten({ ticks: ticks(240), healthShare: 0.1 })).toBe(false);
+    // The backstop (10 minutes from the first tick) is still a loss.
     expect(waveBeaten({ ticks: ticks(RAID_MAX_SECONDS), healthShare: 0.9 })).toBe(false);
   });
 });
@@ -417,7 +427,8 @@ describe("Brukkarg War's waves (bruk-port, Flash BrukkargWarEvent.as)", () => {
         raidSpawnsUntil: plan.lastSpawnTick,
       });
       expect(fight.ticks).toBeGreaterThan(0);
-      expect(fight.ticks).toBeLessThanOrEqual(ticks(RAID_MAX_SECONDS) + 1);
+      // The raid timer's cap: 3 minutes after the last group at the latest.
+      expect(fight.ticks).toBeLessThanOrEqual(plan.lastSpawnTick + ticks(RAID_AFTER_LAST_WAVE_SECONDS));
       expect(Number.isFinite(fight.damage)).toBe(true);
       expect(fight.creepsFlung).toBeGreaterThan(0);
     }
