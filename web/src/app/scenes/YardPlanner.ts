@@ -20,7 +20,7 @@ import { TRAP_TYPES } from "@/game/yard/buildingCosts";
 import { hasLayoutSlots } from "@/game/yard/planner/access";
 import { blueprintToWorld } from "@/game/yard/planner/blueprint";
 import type { Checklist } from "@/game/yard/planner/checklist";
-import type { LoadMiss } from "@/game/yard/planner/layout";
+import type { LoadMiss, LoadResult } from "@/game/yard/planner/layout";
 import type { PlanNode } from "@/game/yard/planner/placement";
 import { PlannerSession, PlannerTool, type PlannerState } from "@/game/yard/planner/PlannerSession";
 import {
@@ -79,6 +79,7 @@ import { SearchPanel } from "@/ui/yard/SearchPanel";
 import { wallUpgradePanel, type WallUpgradePanel } from "@/ui/yard/WallUpgradePanel";
 import { YardPlannerLayouts } from "./YardPlannerLayouts";
 import { YardPlannerBlueprints } from "./YardPlannerBlueprints";
+import { DRAFT_NAME, YardPlannerDraft } from "./YardPlannerDraft";
 
 /**
  * Planner mode, from the scene's side.
@@ -256,6 +257,12 @@ export interface YardPlannerOptions {
    * their level. Absent, the picture carries the game's name only.
    */
   snapshotCaption?: () => SnapshotCaption;
+  /**
+   * Where this yard's unsaved plan is kept on this device (`draft.ts`,
+   * `draftKey`: the player and the yard), or absent for none: a read-only
+   * planner and the tribe yard editor keep no draft.
+   */
+  draftKey?: string;
 }
 
 export class YardPlanner {
@@ -264,6 +271,8 @@ export class YardPlanner {
   private readonly layouts: YardPlannerLayouts;
   /** Shared blueprints (beta 12): the main yard's and the Inferno's own planner only. */
   private readonly blueprints: YardPlannerBlueprints | null;
+  /** The unsaved plan kept on this device (owner, 20 Dec 2026), or null when none is kept. */
+  private readonly draft: YardPlannerDraft | null;
   private readonly bar: PlannerBar;
   /** Re-measures the bars when they change height (#192). */
   private barObserver: ResizeObserver | null = null;
@@ -550,6 +559,25 @@ export class YardPlanner {
       this.barObserver.observe(this.bar.actionBar);
     }
 
+    // The unsaved plan (owner, 20 Dec 2026): asked about before the first
+    // refresh, which would clear a draft the open plan does not match.
+    this.draft =
+      !this.readOnly && !options.drawerRemoves && options.draftKey !== undefined
+        ? new YardPlannerDraft({
+            key: options.draftKey,
+            session: this.session,
+            yard: () => this.yard,
+            dock: this.helpDock,
+            onRestored: (result) => this.reportLoad(result, DRAFT_NAME, false, "plan"),
+          })
+        : null;
+    this.draft?.start();
+    if (this.draft) {
+      window.addEventListener("pagehide", this.keepDraft);
+      window.addEventListener("beforeunload", this.keepDraft);
+      document.addEventListener("visibilitychange", this.onVisibility);
+    }
+
     this.session.attach();
     this.mountOverlays();
     // The crosshair holds its size on screen, so it has to hear about a wheel
@@ -565,8 +593,15 @@ export class YardPlanner {
     // First opening only. The flag is per browser rather than per account: it
     // is about whether this person has seen the card, and the client has no
     // per-player settings to hang it on.
-    if (!hasSeenPlannerHint()) this.openHelp("basics", true);
+    if (!hasSeenPlannerHint() && !this.draft?.asking) this.openHelp("basics", true);
   }
+
+  /** The page is being hidden or closed: the unsaved plan is kept now, not in two seconds. */
+  private readonly keepDraft = (): void => this.draft?.flush();
+
+  private readonly onVisibility = (): void => {
+    if (document.visibilityState === "hidden") this.draft?.flush();
+  };
 
   /** True when there are edits that have not been saved to a slot. */
   get hasUnsavedChanges(): boolean {
@@ -599,6 +634,8 @@ export class YardPlanner {
     ) {
       return;
     }
+    // The player said discard: the draft goes with the changes.
+    if (this.hasUnsavedChanges) this.draft?.drop();
     this.options.onExit();
   }
 
@@ -888,6 +925,11 @@ export class YardPlanner {
 
   destroy(): void {
     if (import.meta.env.DEV) delete (window as unknown as { __planner?: unknown }).__planner;
+    // Closed some other way than Exit (a disconnect, another yard): the plan is kept.
+    this.draft?.destroy();
+    window.removeEventListener("pagehide", this.keepDraft);
+    window.removeEventListener("beforeunload", this.keepDraft);
+    document.removeEventListener("visibilitychange", this.onVisibility);
     window.removeEventListener("resize", this.onResize);
     this.dockObserver?.disconnect();
     this.dockObserver = null;
@@ -992,12 +1034,18 @@ export class YardPlanner {
 
   private loadLayout(layout: Layout, preview: boolean): void {
     const result = this.session.load(layout, { preview });
+    this.reportLoad(result, layout.name, preview);
+  }
+
+  /** What a load, a preview or a restored draft could not do, in the banner. */
+  private reportLoad(result: LoadResult, name: string, preview: boolean, noun?: "layout" | "plan"): void {
     this.layouts.setCurrentSlot(this.session.state().slot);
 
     const missed = result.didNotFit.length;
     const missedStored = result.didNotFit.filter((miss) => miss.stored).length;
     const message = describeLoadProblems({
-      name: layout.name,
+      name,
+      ...(noun ? { noun } : {}),
       layoutExpansion: result.expansion,
       yardExpansion: this.session.plan.expansion,
       cleared: result.cleared.length,
@@ -1017,7 +1065,7 @@ export class YardPlanner {
         : [];
 
     if (preview) {
-      const head = `Previewing “${layout.name}”. Nothing has been changed.`;
+      const head = `Previewing “${name}”. Nothing has been changed.`;
       // Both buttons, not one: a preview that also left something behind has
       // two things to offer, and dropping either strands the player with a
       // preview they cannot close or a list they cannot reach.
@@ -1148,6 +1196,8 @@ export class YardPlanner {
       }
 
       const response = await applyLayout(this.session.payload(), this.options.baseid);
+      // Applied: the yard is the plan now, so the unsaved plan goes (owner, 20 Dec 2026).
+      this.draft?.drop();
       this.options.onApplied(
         response.buildingdata,
         response.moved,
@@ -1396,6 +1446,7 @@ export class YardPlanner {
     // A move, a placement, a turn, an undo, a selection or a tool: the player
     // at work, which keeps "Stay protected?" away (`plannerActivity.ts`).
     if (!this.readOnly) this.noteWork();
+    this.draft?.changed();
     const state = this.session.state();
     this.bar.update(state);
     this.drawOverlays();

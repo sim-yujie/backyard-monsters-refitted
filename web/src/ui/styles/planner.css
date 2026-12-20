@@ -1910,6 +1910,26 @@ html[data-hud="new"]:not(#_) .overlay__layer:has(> .planner-bar) > .hud {
   max-height: 100%;
 }
 
+/* "You have an unsaved plan from 14:32. Restore it?" (owner, 20 Dec 2026):
+   centred over the yard like the help card, as wide as the docked dialogs. */
+.planner-draft {
+  width: min(92vw, 400px);
+  max-height: 100%;
+}
+
+.planner-draft__message {
+  margin: 0 0 var(--space-2);
+}
+
+.planner-draft__note {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.planner-draft .planner-apply__actions {
+  justify-content: flex-end;
+}
+
 .planner-help__intro {
   margin: 0;
   font-size: var(--text-sm);
