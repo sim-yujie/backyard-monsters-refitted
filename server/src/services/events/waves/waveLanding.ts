@@ -84,7 +84,7 @@ export const landWave = async (
   save: Save,
   userid: number,
   plan: unknown,
-  outcome: Pick<RaidFightOutcome, "ticks" | "healthShare">
+  outcome: Pick<RaidFightOutcome, "ticks" | "healthShare" | "raidersLeft">
 ): Promise<WaveResult | undefined> => {
   const record = wavePlanOf(plan);
   // The run's own prizes (the stored schedule's numbers), even if it ended since.

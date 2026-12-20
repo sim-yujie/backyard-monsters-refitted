@@ -405,7 +405,15 @@ hit, bunkers, the caged champion, traps and towers (`engine.ts:186-197`, note 9)
    has. `BattleOptions.raid` is now a plain boolean flag (was an object carrying the limit); `_hitLimit`
    stays "not modelled" (`engine.ts`, note 8), now for raids too.
 4. **No countdown.** A raid ends when no raider is left on the yard (`WMATTACK.as:331-347`), with
-   a safety cap of 10 minutes of game time.
+   a safety cap of 10 minutes of game time. **Raid timer (owner's pick A, desk raidtimer1,
+   20 Dec 2026):** once every wave has landed, a raid on the player's own yard (wild raids of any
+   threat, wave events, frost raids, Moloch's Inferno raids, the Trojan Horse) also ends when
+   60 s pass with no building or monster losing health and nothing falling (`RAID_QUIET_SECONDS`),
+   and in any case 180 s after its last wave lands (`RAID_AFTER_LAST_WAVE_SECONDS`); the 10-minute
+   cap stays only as a backstop. The raiders left walk off (drawn only, `walkOff.ts`); damage and
+   loot stay what they were at that tick. Hidden: no countdown is shown. A wave event's wave ended
+   this way had raiders left, so it is not beaten (`waveBeaten`, `raidersLeft`), as one that ran
+   to the old cap was not. Player attacks are untouched.
 5. **Defender side only, as a main yard.** The raid runs with target kind `main`, not `wild`:
    `wild` and `tribe` apply the camp rules (the camp storage scalar and the divide-by-5,
    `stats.ts:855-877`, `engine.ts:1063`, `:1212`), which belong to attacking a camp. No attacker

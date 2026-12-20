@@ -332,6 +332,20 @@
  * reload before it starts an attack (`rulesStamp.ts`,
  * `RELOAD_PAGE_RULES_VERSIONS`), and an attack it started before the release
  * replays with him by his level (`battle.ts`, `KRAMPUS_CRYSTALS_RULES`).
+ *
+ * The raid timer (owner's pick A, desk raidtimer1, 20 Dec 2026, also patch
+ * 12.4; engine fidelity note 17, `RAID_QUIET_SECONDS`,
+ * `RAID_AFTER_LAST_WAVE_SECONDS`) moves no stored battle either: it ends only
+ * a raid on the player's own yard (`BattleOptions.raid`), which no player
+ * attack is and which is never recorded as a defence replay
+ * (`docs/design/defence-replays.md`). Every attack, and so every defence
+ * replay, plays exactly as before. A raid is fought once on the server and
+ * played back on the page only up to the tick the server stopped at
+ * (`AttackSession.playScript`); the timer only cuts a raid short and never
+ * changes a tick before its end, so a page still on 12.3's rules plays a new
+ * raid the same as the server fought it. The two never-live versions between
+ * (8d67dcd4da17c6e6, Krampus's crystals alone; 3700061713e4ef94, the raid
+ * timer alone) stamped no live battle and are not listed.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = ["9f05c4c5b956e6fd"];
 

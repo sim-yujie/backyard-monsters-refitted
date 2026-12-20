@@ -4,8 +4,13 @@ import { fileURLToPath } from "node:url";
 import { BUILDING_HP } from "../../game-rules/combat/combatStatsData.js";
 import { replayRaid } from "../../game-rules/combat/replay.js";
 import type { CombatBuildingDataMap, RaidEvent, ResourceAmounts } from "../../game-rules/combat/types.js";
+import { RAID_AFTER_LAST_WAVE_SECONDS, RAID_QUIET_SECONDS, ticks } from "../../game-rules/combat/stats.js";
+import { raidSpawnsUntilOf } from "../../game-rules/combat/replay.js";
+import { WAVE_WIN_HEALTH, planWave, waveBeaten } from "../events/waves/wavePlan.js";
+import { waveEventByKey } from "../events/waves/waveEvents.js";
 import { fightRaid, fightSecondsOf } from "./raidFight.js";
 import { planRaid } from "./raidPlan.js";
+import { TROJAN_LAST_SPAWN_TICK, trojanArmy, trojanDoorPoint } from "./trojanArmy.js";
 
 /**
  * The raid's fight on the server (#226 WP3): the same battle `replayRaid`
@@ -197,4 +202,88 @@ describe("fightRaid: beta 10 raids", () => {
     }
     // Two 400-raider fights, each twice: a few seconds on a CI runner.
   }, 60_000);
+});
+
+/**
+ * The raid timer (owner's pick A, desk raidtimer1, 20 Dec 2026; engine
+ * fidelity note 17) on every raid fought on the player's own yard: a wild
+ * raid (one wave or timed groups), a wave event's wave, the Trojan Horse's
+ * army, a frost raid and Moloch's raid on the Inferno yard all go through
+ * `fightRaid`, so all end at the latest 3 minutes after their last wave.
+ */
+describe("fightRaid: the raid timer", () => {
+  /** Town Halls (94,000 health each at level 5) with nothing to defend them: raiders chew for minutes. */
+  const HALLS: CombatBuildingDataMap = {
+    "1": { id: 1, t: 14, l: 5, X: 0, Y: 0 },
+    "2": { id: 2, t: 14, l: 5, X: 200, Y: 0 },
+    "3": { id: 3, t: 14, l: 5, X: -200, Y: 0 },
+    "4": { id: 4, t: 14, l: 5, X: 0, Y: 200 },
+    "5": { id: 5, t: 14, l: 5, X: 0, Y: -200 },
+  };
+  const CAP = ticks(RAID_AFTER_LAST_WAVE_SECONDS);
+  const fight = (events: readonly RaidEvent[], extra: Partial<Parameters<typeof fightRaid>[0]> = {}) => {
+    const input = { buildingdata: HALLS, resources: {}, log: { v: 1 as const, seed: 5, events: [...events] }, ...extra };
+    const outcome = fightRaid(input);
+    // The client plays the same fight back to the same tick.
+    expect(outcome.ticks).toBe(replayRaid({ ...input, raidSpawnsUntil: input.raidSpawnsUntil }).ticks);
+    return outcome;
+  };
+  const chewer = (t = 0, x = 300): RaidEvent => ({ kind: "raid", t, x, y: 0, r: 20, monsters: { C3: 1 } });
+
+  test("a wild raid's leftover still chewing ends 3 minutes after its wave, its raider leaving", () => {
+    const outcome = fight([chewer()]);
+    expect(outcome.ticks).toBe(CAP);
+    expect(outcome.raidersLeft).toBe(1);
+    expect(outcome.healthShare).toBeLessThan(1);
+  });
+
+  test("a raid that lands in timed groups counts from its last group", () => {
+    const outcome = fight([chewer(0), chewer(ticks(30), -300)]);
+    expect(outcome.ticks).toBe(ticks(30) + CAP);
+    expect(outcome.raidersLeft).toBe(2);
+  });
+
+  test("a raid that is over by itself ends as before, with no raider left", () => {
+    const outcome = fightRaid({ buildingdata: { "1": { id: 1, t: 1, l: 1, X: 0, Y: 0 } }, resources: {}, log: { v: 1, seed: 5, events: [chewer()] } });
+    expect(outcome.ticks).toBeLessThan(CAP);
+    expect(outcome.raidersLeft).toBe(0);
+  });
+
+  test("a wave event's wave: ended by the timer with raiders left, it is not beaten", () => {
+    const plan = planWave({ event: waveEventByKey("wmi1")!, wave: 3, quarter: 0 })!;
+    const outcome = fight(plan.events, { raidSpawnsUntil: plan.lastSpawnTick });
+    expect(outcome.ticks).toBeLessThanOrEqual(plan.lastSpawnTick + CAP);
+    expect(outcome.raidersLeft).toBeGreaterThan(0);
+    expect(outcome.healthShare).toBeGreaterThan(WAVE_WIN_HEALTH);
+    expect(waveBeaten(outcome)).toBe(false);
+  });
+
+  test("the Trojan Horse's army ends at the latest 3 minutes after its last spawn", () => {
+    const door = trojanDoorPoint(-300, 300);
+    const events = trojanArmy({ horseX: door.x, horseY: door.y, empirePoints: 0 });
+    const outcome = fight(events, { raidSpawnsUntil: TROJAN_LAST_SPAWN_TICK });
+    expect(outcome.ticks).toBeGreaterThan(TROJAN_LAST_SPAWN_TICK);
+    expect(outcome.ticks).toBeLessThanOrEqual(TROJAN_LAST_SPAWN_TICK + CAP);
+  });
+
+  test("a frost raid (Krampus leads it) ends at the latest 3 minutes after its last wave", () => {
+    const plan = planRaid({ buildingdata: HALLS, resources: {}, level: 30, preference: 0, seed: 3, frost: "force" });
+    if (!plan) throw new Error("a yard of Town Halls always has a raid");
+    expect(plan.frost).toBe(true);
+    const outcome = fight(plan.log.events);
+    expect(outcome.ticks).toBeLessThanOrEqual(raidSpawnsUntilOf(plan.log.events) + CAP);
+  });
+
+  test("Moloch's raid on the Inferno yard is a raid like any other", () => {
+    const outcome = fight([chewer()], { kind: "inferno" });
+    expect(outcome.ticks).toBeLessThanOrEqual(CAP);
+    expect(outcome.ticks).toBeGreaterThan(ticks(RAID_QUIET_SECONDS));
+  });
+
+  test("a raider that only walks, hurting nothing, ends the raid a quiet minute after it landed", () => {
+    const outcome = fight([{ kind: "raid", t: 0, x: 6000, y: 0, r: 20, monsters: { C1: 1 } }]);
+    expect(outcome.ticks).toBe(ticks(RAID_QUIET_SECONDS));
+    expect(outcome.raidersLeft).toBe(1);
+    expect(outcome.healthShare).toBe(1);
+  });
 });

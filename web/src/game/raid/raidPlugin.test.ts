@@ -92,6 +92,7 @@ const mount = (
   },
   holdSheets?: () => () => void,
   clearRaidImpl: () => void = () => {},
+  playing?: () => boolean,
 ) => {
   const session = fakeSession();
   const hudSlot = document.createElement("span");
@@ -105,6 +106,7 @@ const mount = (
     notices,
     renderer,
     ...(withRun ? { raid: theRun } : {}),
+    ...(playing ? { presentation: { playing } } : {}),
   } as unknown as AttackMounts;
   const plugin = createRaidPlugin({
     api: { finish: vi.fn(finish) as never },
@@ -172,6 +174,19 @@ describe("raidPlugin", () => {
     await settle();
     expect(consumeRaidResult()).toEqual(RESULT);
     expect(t.clearRaid).toHaveBeenCalled();
+    expect(t.goToYard).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets the raiders still standing walk off before it opens the yard (raid timer, 20 Dec 2026)", async () => {
+    let walking = true;
+    const t = mount(async () => ({ error: 0, result: RESULT }), true, run(), undefined, undefined, undefined, () => walking);
+    t.session.end();
+    await settle();
+    expect(consumeRaidResult()).toEqual(RESULT);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(t.goToYard).not.toHaveBeenCalled();
+    walking = false;
+    await new Promise((resolve) => setTimeout(resolve, 250));
     expect(t.goToYard).toHaveBeenCalledTimes(1);
   });
 
