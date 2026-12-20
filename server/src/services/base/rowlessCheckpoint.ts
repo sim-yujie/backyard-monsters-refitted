@@ -36,6 +36,7 @@ import {
   type AttackCheckpoint,
 } from "./attackCheckpoint.js";
 import type { AttackSession } from "./attackSession.js";
+import { readReplayTimeoutMark, type ReplayTimeoutMark } from "./replayTimeoutMark.js";
 import { isWastelandBaseid } from "../../game-data/events/wastelandMap.js";
 import {
   acquireWastelandFinalLock,
@@ -114,6 +115,20 @@ export const rowlessCheckpointKey = ({ kind, userid, baseid }: RowlessRef) =>
 export const rowlessCloseFailuresKey = ({ kind, userid, baseid }: RowlessRef) =>
   `attack-close-failures:${kind}:${userid}:${baseid}`;
 
+/**
+ * When the rowless finaliser may try that attack again after its replay ran
+ * past its deadline (`finaliseRowlessAttack.ts`, as `landingRetryKey` does
+ * for Map Room 2). The Map Room 2 key ends in a number, this one in the kind,
+ * so the two never meet. Holds a `replayTimeoutMark.ts` mark; dropped with
+ * the checkpoint.
+ */
+export const rowlessLandingRetryKey = ({ kind, userid, baseid }: RowlessRef) =>
+  `attack-landing-retry:${kind}:${userid}:${baseid}`;
+
+/** The rowless attack's retry mark (`replayTimeoutMark.ts`). */
+export const readRowlessRetryMark = (ref: RowlessRef): Promise<ReplayTimeoutMark | null> =>
+  readReplayTimeoutMark(rowlessLandingRetryKey(ref));
+
 /** Every rowless attack holding a checkpoint, as `kind:userid:baseid`, for the sweep and the loads. */
 export const ROWLESS_CHECKPOINT_INDEX = "attack-checkpoints:rowless";
 
@@ -159,6 +174,7 @@ const parseRowlessCheckpoint = (ref: RowlessRef, raw: string | null | undefined)
 export const discardRowlessCheckpoint = async (ref: RowlessRef): Promise<void> => {
   await redis.del(rowlessCheckpointKey(ref));
   await redis.del(rowlessCloseFailuresKey(ref));
+  await redis.del(rowlessLandingRetryKey(ref));
   await redis.srem(ROWLESS_CHECKPOINT_INDEX, memberOf(ref));
 };
 

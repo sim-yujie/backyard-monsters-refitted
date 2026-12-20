@@ -145,14 +145,17 @@ mock.module("../base/reportManager.js", () => ({
 const REAL_RUNNER = "../base/combat/replayRunner.ts?real";
 const realRunner = (await import(REAL_RUNNER)) as typeof import("../base/combat/replayRunner.js");
 let canned: Partial<AbandonedOutcome> | null = null;
-/** The replay runs past its deadline. */
+/** The replay runs and throws: a real failed replay. */
 let replayFails = false;
+/** The replay runs past its deadline (a replay pile-up, 17 Dec 2026). */
+let replayTimesOut = false;
 const inputs: AbandonedInput[] = [];
 mock.module("../base/combat/replayRunner.js", () => ({
   ...realRunner,
   replayAbandonedInWorker: async (...args: Parameters<typeof realRunner.replayAbandonedInWorker>) => {
     inputs.push(args[0]);
-    if (replayFails) throw new Error("the replay ran past its deadline");
+    if (replayTimesOut) throw new realRunner.ReplayTimeoutError(20_000);
+    if (replayFails) throw new Error("the battle threw");
     if (canned) return outcome(canned);
     return realRunner.replayAbandonedInWorker(...args);
   },
@@ -188,6 +191,9 @@ const {
   closeInfernoPlayerAttacksOf,
   INFERNO_CLOSE_ATTEMPTS,
 } = await import("./infernoPlayerFinalise.js");
+const { infernoPlayerRetryKey, readInfernoPlayerCloseFailures } = await import("./infernoPlayerSession.js");
+const { REPLAY_TIMEOUT_GRACE_SECONDS, readReplayTimeoutMark } = await import("../base/replayTimeoutMark.js");
+const { landingRetryDelaySeconds } = await import("../base/attackCheckpoint.js");
 
 const outcome = (part: Partial<AbandonedOutcome>): AbandonedOutcome => ({
   tick: 2_400,
@@ -264,6 +270,7 @@ beforeEach(() => {
   (combatConfig as { mode: typeof MODE }).mode = "log";
   canned = null;
   replayFails = false;
+  replayTimesOut = false;
   inputs.length = 0;
   store.clear();
   transactions = 0;
@@ -331,6 +338,7 @@ afterEach(() => {
   // every later file's replay (CI run 41459356322, finaliseAttack.test.ts).
   canned = null;
   replayFails = false;
+  replayTimesOut = false;
   if (savedSwitch === undefined) delete process.env.INFERNO_ENABLED;
   else process.env.INFERNO_ENABLED = savedSwitch;
   (combatConfig as { mode: typeof MODE }).mode = MODE;
@@ -904,6 +912,102 @@ describe("an attack left without its final save (owner, 27 Oct)", () => {
     expect(store.has(infernoPlayerSessionKey(TARGET_SAVEID))).toBe(false);
     // The count goes with the session.
     expect([...store.keys()].some((key) => key.startsWith("attack-close-failures"))).toBe(false);
+  });
+
+  describe("a replay past its deadline (a replay pile-up, 17 Dec 2026)", () => {
+    const later = (seconds: number) => setSystemTime(new Date(Date.now() + seconds * 1000));
+    const yardLoad = () => closeInfernoPlayerAttacksOf(ATTACKER, "build", false);
+    const BATTLE = {
+      damage: 30,
+      flung: { IC1: 6 },
+      attackloot: { r1: 1_000, r2: 0, r3: 0, r4: 0 },
+      defenderDelta: { r1: -1_000, r2: 0, r3: 0, r4: 0 },
+    };
+
+    test("is not a failed close: loads and the sweep wait, then it lands with its battle", async () => {
+      startSession();
+      await checkpoint(900);
+      replayTimesOut = true;
+      // Its window closed, so the sweep may take it too.
+      later(attackWindowSeconds() + 1);
+      try {
+        // Past the three failed closes that would land it with no battle: the
+        // five misses of its first hour (waits of 2, 4, 8, 16 and 30 minutes).
+        const misses = 5;
+        expect(misses).toBeGreaterThan(INFERNO_CLOSE_ATTEMPTS);
+        for (let attempt = 1; attempt <= misses; attempt++) {
+          const tries = inputs.length;
+          expect(await yardLoad()).toBe(0);
+          expect(inputs).toHaveLength(tries + 1);
+          expect(await readInfernoPlayerCloseFailures(TARGET_SAVEID)).toBe(0);
+          const mark = await readReplayTimeoutMark(infernoPlayerRetryKey(TARGET_SAVEID));
+          expect(mark).toMatchObject({ attackid: ATTACK_ID, timeouts: attempt });
+          expect(mark!.notBefore - Math.floor(Date.now() / 1000)).toBe(landingRetryDelaySeconds(attempt));
+          // Inside the wait a yard load, the defender's load and the sweep leave it alone.
+          expect(await yardLoad()).toBe(0);
+          later(landingRetryDelaySeconds(attempt) - 1);
+          await closeBeforeInfernoLoad(DEFENDER);
+          expect(await closeExpiredInfernoPlayerAttacks()).toBe(0);
+          expect(inputs).toHaveLength(tries + 1);
+          later(1);
+        }
+        expect(store.has(infernoPlayerSessionKey(TARGET_SAVEID))).toBe(true);
+        expect(inferno.monsters.housed).not.toEqual({ IC1: 0 });
+
+        // The pile-up is over: the battle is replayed, not skipped.
+        replayTimesOut = false;
+        canned = BATTLE;
+        expect(await yardLoad()).toBe(1);
+      } finally {
+        setSystemTime();
+      }
+      expect(inferno.monsters.housed).toEqual({ IC1: 4 });
+      expect(target).toMatchObject({ attackid: 0, damage: 30 });
+      expect(store.has(infernoPlayerSessionKey(TARGET_SAVEID))).toBe(false);
+      expect(store.has(infernoPlayerRetryKey(TARGET_SAVEID))).toBe(false);
+    });
+
+    test("an attack start and a late save try it at once, wait or no wait", async () => {
+      startSession();
+      await checkpoint(900);
+      replayTimesOut = true;
+      expect(await yardLoad()).toBe(0);
+      expect(await closeInfernoPlayerAttacksOf(ATTACKER, "attack-start:tribe")).toBe(0);
+      await expect(closeInfernoPlayerAttack(TARGET_SAVEID, "late-save")).rejects.toThrow();
+      expect(inputs).toHaveLength(3);
+      expect(await readInfernoPlayerCloseFailures(TARGET_SAVEID)).toBe(0);
+      replayTimesOut = false;
+      canned = BATTLE;
+      expect(await yardLoad()).toBe(0);
+      expect(inputs).toHaveLength(3);
+      expect(await closeInfernoPlayerAttacksOf(ATTACKER, "attack-start:tribe")).toBe(1);
+      expect(target).toMatchObject({ attackid: 0, damage: 30 });
+    });
+
+    test("not for ever: an hour after the first miss, misses count, and it lands with no battle", async () => {
+      startSession();
+      await checkpoint(900);
+      replayTimesOut = true;
+      try {
+        expect(await yardLoad()).toBe(0);
+        later(REPLAY_TIMEOUT_GRACE_SECONDS - 1);
+        expect(await yardLoad()).toBe(0);
+        expect(await readInfernoPlayerCloseFailures(TARGET_SAVEID)).toBe(0);
+        for (let attempt = 1; attempt <= INFERNO_CLOSE_ATTEMPTS; attempt++) {
+          later(30 * 60);
+          expect(await yardLoad()).toBe(0);
+          expect(await readInfernoPlayerCloseFailures(TARGET_SAVEID)).toBe(attempt);
+        }
+        later(30 * 60);
+        expect(await yardLoad()).toBe(1);
+      } finally {
+        setSystemTime();
+      }
+      // Landed with no battle: its army spent.
+      expect(inferno.monsters.housed).toEqual({ IC1: 0 });
+      expect(target.attackid).toBe(0);
+      expect(store.has(infernoPlayerRetryKey(TARGET_SAVEID))).toBe(false);
+    });
   });
 
   test("an attack that cannot land even with no battle is released after as many more tries", async () => {

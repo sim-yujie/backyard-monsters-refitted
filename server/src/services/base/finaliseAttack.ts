@@ -27,6 +27,7 @@ import {
   MAX_CHECKPOINT_TICK,
   checkpointExpired,
   checkpointSession,
+  landingRetryDelaySeconds,
   type AttackCheckpoint,
 } from "./attackCheckpoint.js";
 import { recordLandedResult } from "./landedResult.js";
@@ -269,13 +270,9 @@ const parseDeferredMark = (marked: string | null): { attackid: number; timeouts:
  */
 export const landingRetryKey = (basesaveid: number): string => `attack-landing-retry:${basesaveid}`;
 
-/**
- * How long a load or the sweep waits before trying a timed-out landing
- * again, after its `timeouts`th deadline in a row: 2, 4, 8, 16 minutes, then
- * every 30. The finaliser still lands it in the end, as before.
- */
-export const landingRetryDelaySeconds = (timeouts: number): number =>
-  Math.min(30 * 60, 2 * 60 * 2 ** Math.max(0, timeouts - 1));
+// The wait itself lives beside the checkpoint, so the rowless finaliser
+// (`finaliseRowlessAttack.ts`, which this file imports) shares it.
+export { landingRetryDelaySeconds };
 
 const parseRetryMark = (marked: string | null): { attackid: number; timeouts: number; notBefore: number } | null => {
   if (!marked) return null;
@@ -969,7 +966,7 @@ export const finaliseBeforeLoad = async (
     await finaliseAttacksFor(userid, mode, attacking);
     // So is one on a Map Room 1 tribe, a Descent yard or a Moloch tribe
     // (`finaliseRowlessAttack.ts`), which have no row of their own.
-    await finaliseRowlessAttacksOf(userid, mode);
+    await finaliseRowlessAttacksOf(userid, mode, attacking);
     await releaseUnfoughtAttackOf(userid);
     if (attacking) await finaliseExpiredOnBase(baseid);
   } catch (err) {

@@ -1,7 +1,8 @@
 import { dayOf, frostHours } from "../../config/FrostmawDevClock.js";
 import { BaseType } from "../../enums/Base.js";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
-import { FROST_CHAIN_GAP_HOURS, FROST_CHAIN_STEPS, FROST_KRAMPUS_STEP } from "../../game-data/events/frostRaids.js";
+import { FROST_CHAIN_GAP_HOURS, FROST_CHAIN_STEPS, FROST_KRAMPUS_STEP, FROST_MIN_LEVEL } from "../../game-data/events/frostRaids.js";
+import { playerLevelOf } from "../base/calculateBaseLevel.js";
 import type { FrostWindow } from "../events/eventSchedule/scheduleGame.js";
 import { tutorialOver, type CaveSave } from "../inferno/emergence.js";
 import { clampThreat } from "./raidThreat.js";
@@ -10,7 +11,8 @@ import { RAIDED_MAP_ROOMS, boughtProtection, yardDamaged, type RaidDueSave } fro
 /**
  * Frostmaw's Christmas chain (owner's grilling, 8 Dec 2026; replaces beta 10's
  * one-off mystery raid): while the Frostmaw event runs, every player past the
- * guided start gets five steps on their main yard, each at least the run's
+ * guided start and at level 30 or more (`FROST_MIN_LEVEL`, owner 20 Dec 2026;
+ * one whose chain had started carries on at any level) gets five steps on their main yard, each at least the run's
  * gap (23 hours) after the one before, played on the yard's load as Moloch's
  * emergence is (`frostChainOnLoad.ts`): no timer, no polling.
  *
@@ -103,6 +105,7 @@ export type FrostChainNotDue =
   | "notMainYard"
   | "mapRoom"
   | "tutorial"
+  | "level"
   | "screen"
   | "done"
   | "tooSoon"
@@ -110,6 +113,18 @@ export type FrostChainNotDue =
   | "raidOpen"
   | "protected"
   | "damaged";
+
+/**
+ * Whether the player may have a chain in this run (owner, 20 Dec 2026, desk
+ * frostlvl1): one already begun (step 1 or more in this run) carries on at any
+ * level; one not begun waits until the player is level {@link FROST_MIN_LEVEL}
+ * (the profile's level, `playerLevelOf`), checked on every load, so it starts
+ * the load after they reach it.
+ *
+ * @param chain - The chain in the run on now ({@link chainInRun}).
+ */
+export const frostChainStarts = (save: Pick<RaidDueSave, "points" | "basevalue">, chain: Pick<FrostChainRecord, "step">): boolean =>
+  chain.step > 0 || playerLevelOf(save) >= FROST_MIN_LEVEL;
 
 /** The slice of a main save the due rule reads. */
 export interface FrostChainSave extends CaveSave, RaidDueSave {
@@ -141,7 +156,9 @@ export interface FrostChainFacts {
  *
  * 1. The Frostmaw event runs now (no step after its end).
  * 2. The player's main yard, on Map Room 1 or 2 (the yards wild raids reach).
- * 3. The guided start is over (no yard-level gate: every player).
+ * 3. The guided start is over.
+ * 3a. The chain has started in this run, or the player is level 30 or more
+ *    ({@link frostChainStarts}).
  * 4. The yard's own load, not a map's.
  * 5. Fewer than five steps done in this run.
  * 6. The run's gap since the last step (its landing, for a raid step); the
@@ -159,6 +176,7 @@ export const frostChainDueCheck = (facts: FrostChainFacts): FrostChainNotDue | n
   if (save.type !== BaseType.MAIN) return "notMainYard";
   if (!RAIDED_MAP_ROOMS.has(Number(save.mapversion ?? MapRoomVersion.V1))) return "mapRoom";
   if (!tutorialOver(save, facts.skipTutorial)) return "tutorial";
+  if (!frostChainStarts(save, chain)) return "level";
   if (facts.screen === "map") return "screen";
   const nextAt = nextStepAt(chain, window);
   if (nextAt === null) return "done";
@@ -174,7 +192,8 @@ export const frostChainDueCheck = (facts: FrostChainFacts): FrostChainNotDue | n
 
 /**
  * Whether the chain holds the player's wild raids back now: the event runs,
- * their main yard on a raided Map Room, the guided start over, and fewer than
+ * their main yard on a raided Map Room, the guided start over, the chain
+ * begun or the player level 30+ ({@link frostChainStarts}), and fewer than
  * five steps done (owner, 8 Dec 2026, as Moloch's emergence holds them).
  */
 export const frostChainPausesWildRaids = (
@@ -190,4 +209,5 @@ export const frostChainPausesWildRaids = (
   save.type === BaseType.MAIN &&
   RAIDED_MAP_ROOMS.has(Number(save.mapversion ?? MapRoomVersion.V1)) &&
   tutorialOver(save, skipTutorial) &&
+  frostChainStarts(save, chainInRun(chain, window)) &&
   !chainDone(chainInRun(chain, window));

@@ -23,6 +23,15 @@ export const FROST_RAIDS_END = Date.UTC(2027, 0, 1, 16, 0, 0) / 1000;
 /** The chain's steps: storm, watcher, then three frost raids, the last led by Krampus. */
 export const FROST_CHAIN_STEPS = 5;
 
+/**
+ * The player level a chain must start at (owner, 20 Dec 2026, desk
+ * frostlvl1: "Cap Frostmaw to level 30 and above"): a player whose chain has
+ * not started in the run gets none below it (no storm, no watcher, no frost
+ * raids, no Krampus, and no pause on their wild raids); one already partway
+ * carries on at any level. The level is the profile's (`playerLevelOf`).
+ */
+export const FROST_MIN_LEVEL = 30;
+
 /** The step that brings Krampus and ends with the reveal: the last. */
 export const FROST_KRAMPUS_STEP = FROST_CHAIN_STEPS;
 

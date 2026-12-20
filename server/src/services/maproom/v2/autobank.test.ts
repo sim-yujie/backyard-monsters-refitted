@@ -6,6 +6,7 @@ import type { BuildingData } from "../../../types/BuildingData.js";
 import type { JsonObject } from "../../../types/JsonObject.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { OUTPOST_STORAGE, storageCap } from "../../base/economy/resourceBudget.js";
+import { countAfterCommit, pendingAllianceEvents } from "../../alliance/allianceProgress.js";
 import {
   autobankOwner,
   autobankTicks,
@@ -437,6 +438,49 @@ describe("autobanking a player", () => {
     db.rows.set(MAIN, mainRow({ attackid: 5, attacks: [{ starttime: getCurrentDateTime() - 30 }] }));
     expect(await autobankOwner(em, OWNER)).toBeNull();
     expect(pool().r1).toBe(0);
+  });
+});
+
+describe("Midas's Harvest resources goal counts outpost income (owner, 19 Dec 2026)", () => {
+  const harvested = () => pendingAllianceEvents(OWNER)?.harvest ?? 0;
+
+  test("what landed in the main pool is queued as harvest for the owner, once per interval", async () => {
+    const before = harvested();
+    await autobankOwner(em, OWNER);
+    expect(harvested() - before).toBe(224 * 360 + 112 * 360);
+    // Paid up to now: a second payout straight after pays, and counts, nothing more.
+    await autobankOwner(em, OWNER);
+    expect(harvested() - before).toBe(224 * 360 + 112 * 360);
+  });
+
+  test("only what fits under the storage cap counts, never the overflow", async () => {
+    const cap = storageCap(mainRow() as Parameters<typeof storageCap>[0]);
+    db.rows.set(MAIN, mainRow({ resources: { r1: cap - 1000, r2: 0, r3: 0, r4: 0 } }));
+    const before = harvested();
+    const report = await autobankOwner(em, OWNER);
+    expect(report!.overflow.r1).toBe(224 * 360 - 1000);
+    expect(harvested() - before).toBe(1000 + 112 * 360);
+  });
+
+  test("a payout rolled back counts nothing", async () => {
+    const before = harvested();
+    const main = mainRow() as unknown as Parameters<typeof autobankYard>[1];
+    await expect(
+      countAfterCommit(() =>
+        em.transactional(async (tx) => {
+          await autobankYard(tx, main, getCurrentDateTime());
+          throw new Error("rolled back");
+        })
+      )
+    ).rejects.toThrow("rolled back");
+    expect(harvested()).toBe(before);
+  });
+
+  test("the Inferno yard autobanks nothing and counts nothing", async () => {
+    const before = harvested();
+    const inferno = mainRow({ type: "inferno" }) as unknown as Parameters<typeof autobankYard>[1];
+    expect(await em.transactional((tx) => autobankYard(tx, inferno, getCurrentDateTime()))).toBeNull();
+    expect(harvested()).toBe(before);
   });
 });
 

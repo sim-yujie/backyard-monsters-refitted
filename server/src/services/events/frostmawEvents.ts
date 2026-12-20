@@ -1,4 +1,5 @@
 import type { EventDefinition } from "../../game-data/events/events.js";
+import { FROST_MIN_LEVEL } from "../../game-data/events/frostRaids.js";
 import type { FrostWindow } from "./eventSchedule/scheduleGame.js";
 import { gameSchedule } from "./eventSchedule/scheduleCache.js";
 
@@ -22,8 +23,8 @@ export const frostmawEvents = (windows: readonly FrostWindow[] = gameSchedule().
   windows.map((window) => ({
     id: frostmawEventId(window),
     title: "Frostmaw",
-    text: "A snowstorm, a watcher in the snow, then three frost raids, the last led by Krampus. Then the Frozen Rift opens.",
-    upcomingText: "Frostmaw is coming: snow, a watcher, and frost raids led by Krampus.",
+    text: `A snowstorm, a watcher in the snow, then three frost raids, the last led by Krampus. Then the Frozen Rift opens. For players level ${FROST_MIN_LEVEL} and up.`,
+    upcomingText: `Frostmaw is coming: snow, a watcher, and frost raids led by Krampus (level ${FROST_MIN_LEVEL} and up).`,
     kind: FROSTMAW_KIND,
     series: FROSTMAW_KIND,
     startsAt: iso(window.startsAt),

@@ -534,6 +534,13 @@
   contain-intrinsic-size: auto 48px;
 }
 
+/* Drawn in full for one frame when the lines are put in (ChatBox.measureLines),
+   so a line scrolled out of sight keeps its real height, not 48 px: scrolling
+   up from the bottom moved the lines under the finger (owner, 19 Dec 2026). */
+:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__lines.chat-box__lines--measure > .chat-line {
+  content-visibility: visible;
+}
+
 :root section.chat-box.chat-box--ticker .chat-line:last-child {
   border-bottom: 0;
 }

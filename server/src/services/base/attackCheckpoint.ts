@@ -51,6 +51,16 @@ export const MAX_CHECKPOINT_SOURCES = 64;
  */
 export const ATTACK_CHECKPOINT_TTL = 7 * 24 * 60 * 60;
 
+/**
+ * How long a load or the sweep waits before trying a timed-out landing
+ * again, after its `timeouts`th deadline in a row: 2, 4, 8, 16 minutes, then
+ * every 30. The finaliser still lands it in the end, as before. Shared by the
+ * Map Room 2 finaliser (`finaliseAttack.ts`) and the rowless one
+ * (`finaliseRowlessAttack.ts`).
+ */
+export const landingRetryDelaySeconds = (timeouts: number): number =>
+  Math.min(30 * 60, 2 * 60 * 2 ** Math.max(0, timeouts - 1));
+
 /** What the client sends. */
 export interface CheckpointInput {
   /** Battle ticks the client's clock has reached. */
