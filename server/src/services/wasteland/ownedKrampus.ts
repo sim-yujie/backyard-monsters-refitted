@@ -2,6 +2,7 @@ import { championEntry } from "../../game-data/championCatalogue.js";
 import { OWNED_KRAMPUS_TYPE } from "../../game-data/events/wastelandNumbers.js";
 import type { ChampionData } from "../../schemas/ChampionSchema.js";
 import type { BuildingDataMap } from "../../types/BuildingData.js";
+import { powerLevelFor } from "../events/championCrystals.js";
 import { frozenBlob } from "../yard/chamber.js";
 import {
   activeChampionIndex,
@@ -46,7 +47,7 @@ export interface KrampusGrant {
 }
 
 export const grantOwnedKrampus = (
-  save: { champion?: unknown; buildingdata?: BuildingDataMap | null },
+  save: { champion?: unknown; buildingdata?: BuildingDataMap | null; rewards?: unknown },
   now: number,
 ): KrampusGrant => {
   const entry = championEntry(OWNED_KRAMPUS_TYPE)!;
@@ -61,7 +62,9 @@ export const grantOwnedKrampus = (
     ft: now + entry.feedTime,
     fd: 0,
     fb: 0,
-    pl: entry.powerLevel,
+    // His crystal abilities (`championCrystals.ts`, patch 12.4): none on a
+    // first claim, since a crystal goes only on a Krampus the player owns.
+    pl: powerLevelFor(save.rewards, OWNED_KRAMPUS_TYPE, entry.powerLevel),
     status: CHAMPION_STATUS.ACTIVE,
   };
   born.hp = maxHealthOf(born, entry);

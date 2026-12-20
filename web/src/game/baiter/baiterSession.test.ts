@@ -212,6 +212,10 @@ describe("champions", () => {
     expect(unlocksOf({ t: 4, pl: 3 })).toBe(3);
     expect(hasCrystalUnlocks(4)).toBe(true);
     expect(hasCrystalUnlocks(5)).toBe(false);
+    // A player's own Krampus (patch 12.4): his power level is his count, as Korath's.
+    expect(hasCrystalUnlocks(7)).toBe(true);
+    expect([0, 1, 2, 3].map((unlocks) => powerOfUnlocks(7, unlocks))).toEqual([0, 1, 2, 3]);
+    expect([0, 1, 2, 3].map((pl) => unlocksOf({ t: 7, pl }))).toEqual([0, 1, 2, 3]);
     // A remembered pick below the power a champion hatches with is raised to it.
     expect(withChampion(armyOf({}), { t: 3, l: 2, pl: 0 }).champions).toEqual([{ t: 3, l: 2, pl: 1 }]);
     expect(withChampion(armyOf({}), { t: 1, l: 6, pl: 9 }).champions).toEqual([{ t: 1, l: 6, pl: 4 }]);

@@ -14,6 +14,7 @@ import {
 } from "./attackLoot.js";
 import { fallenIn } from "./bunkerGarrison.js";
 import { stampPlays } from "./rulesStamp.js";
+import { RULES_VERSION } from "../../defences/rulesVersion.js";
 import { dropCheckConfig } from "../../../config/CombatConfig.js";
 
 /**
@@ -328,6 +329,22 @@ const FOOTPRINT_CELLS_RULES: readonly string[] = [
 const FOMOR_AERIAL_FIRST_RULES: readonly string[] = ["e44cabcd987c9e9c", "70195a43d1495a5f", "0f5a118e38298d87"];
 
 /**
+ * The older rules versions that already fight a player's own Krampus (G7)
+ * with the abilities his Monster Madness crystals unlocked (owner, 20 Dec
+ * 2026, patch 12.4; `BattleOptions.krampusCrystals`). Empty: these rules are
+ * the first. An attack started under these rules or one listed here fights
+ * him by his crystal count; one started under any older rules (12.3's
+ * `9f05c4c5b956e6fd` among them, though it is listed as compatible,
+ * `rulesCompat.ts`) fights him by his level, as it was fought.
+ *
+ * Unlike the lists above, the gate does NOT read "these rules or a
+ * compatible one" (`stampPlays`): 12.3's version stays compatible, so that
+ * gate would let its attacks fight him by crystals. When a later change moves
+ * the version again, list the one it replaces here.
+ */
+const KRAMPUS_CRYSTALS_RULES: readonly string[] = [];
+
+/**
  * The older rules versions that already fight Krallen by patch 8.6's rules
  * (no Mode, Flash's route and turns): 8.6's own, `cf287596a22ae2e0`, and
  * beta 9's with them, `22d6196bc811ac42`, and every version that keeps
@@ -410,6 +427,10 @@ export const battleReplayInput = ({
   // under these rules or `FOMOR_AERIAL_FIRST_RULES`; one started under any
   // older ones replays with the habit as the nudge it was.
   const fomorAerialFirst = rulesNow || stampIn(FOMOR_AERIAL_FIRST_RULES);
+  // A player's own Krampus by his crystals (patch 12.4): only an attack started
+  // under exactly these rules or `KRAMPUS_CRYSTALS_RULES`; any other, 12.3's
+  // compatible one included, fights him by his level, as it was fought.
+  const krampusCrystals = session?.rules === RULES_VERSION || stampIn(KRAMPUS_CRYSTALS_RULES);
   const fighter: LootAttacker = {
     academy,
     champion: attacker.champion ?? null,
@@ -479,6 +500,9 @@ export const battleReplayInput = ({
     // Fomor goes for a standing Aerial Defense first when he has the habit
     // (patch 11.4) only in an attack started under these rules.
     fomorAerialFirst,
+    // A player's own Krampus fights with the abilities his crystals unlocked
+    // (patch 12.4) only in an attack started under these rules.
+    krampusCrystals,
     // Every drop is held to the game's drop rule at its own tick (patch 11.4,
     // sec-audit fix 1), and a refused one noted against the attacker, except
     // a Repeat's own plan, which `planCheck.ts` held to it before it ran, and

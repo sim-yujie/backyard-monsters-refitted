@@ -52,7 +52,10 @@ import {
   hasFireball,
   hasFlame,
   hasLootAura,
+  hasFrostbite,
   hasQuake,
+  krampusLevelAbilities,
+  OWNED_KRAMPUS_ID,
   immuneTo,
   krallenAuraRadius,
   linearAreaDamage,
@@ -977,6 +980,17 @@ export interface BattleOptions {
    * its session), which plays as it was fought.
    */
   readonly fomorAerialFirst?: boolean;
+  /**
+   * Whether a player's own Krampus (G7) fights with the abilities the Monster
+   * Madness crystals unlocked (owner, 20 Dec 2026, patch 12.4): his power
+   * level is his count, 0 to 3, so at 0 he has no Frostbite and no freeze
+   * (`champions.ts` `krampusAbilities`). Absent or true, that is the rule;
+   * false is the rule before, which gave him the raid Krampus's abilities by
+   * his level, for an attack started under older rules (the server's replay
+   * of its session), which plays as it was fought. The raid's Krampus (G6)
+   * fights by his level under both.
+   */
+  readonly krampusCrystals?: boolean;
 }
 
 /**
@@ -3044,6 +3058,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const wallStopsChaseRules = options.wallStopsChase !== false;
   /** Fomor's "Aerial Defense first" habit is real (`BattleOptions.fomorAerialFirst`). */
   const fomorAerialFirstRules = options.fomorAerialFirst !== false;
+  /** A player's own Krampus fights with his crystal abilities (`BattleOptions.krampusCrystals`). */
+  const krampusCrystalsRules = options.krampusCrystals !== false;
   /**
    * A champion's reach to `foe` when `foe` is a flyer it shoots (Breath of
    * Fire, Ice Shards; `champions.ts` {@link flyerReachOf}, owner 1 Dec 2026),
@@ -3393,6 +3409,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    */
   const freezeRoll = (krampus: Creep, building: EngineBuilding): void => {
     if (krampus.friendly || building.hp <= 0 || building.kind !== "tower") return;
+    if (!hasFrostbite(krampus.monsterId, krampus.level, krampus.power)) return;
     const tower = towerOfBuilding.get(building.id);
     if (!tower) return;
     if (rng.int(100) >= krampusFreezeChance(krampus.level)) return;
@@ -4149,6 +4166,12 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   ): void => {
     const id = creep.monsterId;
     creep.power = fightPower(id, power);
+    // A player's own Krampus under the rules before his crystals
+    // (`BattleOptions.krampusCrystals`): his abilities by his level, as the
+    // raid Krampus's, which his power level then holds.
+    if (!krampusCrystalsRules && id === OWNED_KRAMPUS_ID) {
+      creep.power = krampusLevelAbilities(creep.level);
+    }
     // Gorgo's, Drull's and Fomor's abilities, each ready from the start.
     if (id !== KORATH_ID) creep.abilities = championAbilities(id, creep.power);
     creep.frame = frame ?? startFrame(creep.flying);
@@ -5810,8 +5833,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (creep.abilities > 0) championBlow(creep, dealt, null, target, null);
     if (creep.rank > 0) onAttack(creep, creep.damage * multiplier, null, target);
     if (creep.frost) frostHit(creep, creep.damage * multiplier, null, target);
-    // Krampus's Frostbite (beta 10, `champions.ts`).
-    if (creep.champion && isKrampus(creep.monsterId)) {
+    // Krampus's Frostbite (beta 10, `champions.ts`): the raid's by his level,
+    // a player's own by his crystals.
+    if (creep.champion && hasFrostbite(creep.monsterId, creep.level, creep.power)) {
       frostbite(creep, creep.damage * KRAMPUS_FROSTBITE_SHARE, null, target);
       freezeRoll(creep, target);
     }
@@ -5946,7 +5970,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     creep.hits += 1;
     const dealt = damageCreep(foe, creep.damage, by, creep);
     burn(foe, creep);
-    if (krampus) frostbite(creep, creep.damage * KRAMPUS_FROSTBITE_SHARE, foe, null);
+    if (krampus && hasFrostbite(creep.monsterId, creep.level, creep.power)) {
+      frostbite(creep, creep.damage * KRAMPUS_FROSTBITE_SHARE, foe, null);
+    }
     return dealt;
   };
 

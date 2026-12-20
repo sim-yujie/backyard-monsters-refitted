@@ -6,6 +6,7 @@ import { academyRanks } from "@/game/combat/rules/defence";
 import {
   CHAMPION_MAX_FOOD_BONUS,
   championAbilities,
+  krampusAbilities,
   championBasePower,
   championMaxPower,
   powerForAbilities,
@@ -192,9 +193,14 @@ export const championPowerLevels = (t: number): number =>
  */
 export const hasCrystalUnlocks = (t: number): boolean => CRYSTAL_CHAMPION_TYPES.includes(t);
 
-/** How many crystal unlocks a pick's power level means, 0 to 3 (`championAbilities`). */
-export const unlocksOf = (champion: Pick<TestChampion, "t" | "pl">): number =>
-  championAbilities(championByType(champion.t) ?? "", champion.pl);
+/**
+ * How many crystal unlocks a pick's power level means, 0 to 3
+ * (`championAbilities`; a player's own Krampus's, `krampusAbilities`).
+ */
+export const unlocksOf = (champion: Pick<TestChampion, "t" | "pl">): number => {
+  const id = championByType(champion.t) ?? "";
+  return id === OWNED_KRAMPUS_ID ? krampusAbilities(id, 1, champion.pl) : championAbilities(id, champion.pl);
+};
 
 /**
  * The power level `unlocks` crystal unlocks mean for champion type `t`

@@ -96,9 +96,10 @@ describe("the owned Krampus's numbers (championStats.ts G7)", () => {
     }
   });
 
-  it("has the boss's abilities at the same levels: shards from 4, the stomp from 5, never stunned, melee reach", () => {
-    expect([3, 4].map((level) => hasFireball(OWNED_KRAMPUS_ID, level, 0))).toEqual([false, true]);
-    expect([4, 5].map((level) => hasQuake(OWNED_KRAMPUS_ID, level, 0))).toEqual([false, true]);
+  it("has the boss's abilities by his crystals (patch 12.4), not his level: shards with 2, the stomp with 3, never stunned, melee reach", () => {
+    expect([0, 1, 2].map((pl) => hasFireball(OWNED_KRAMPUS_ID, 6, pl))).toEqual([false, false, true]);
+    expect([2, 3].map((pl) => hasQuake(OWNED_KRAMPUS_ID, 6, pl))).toEqual([false, true]);
+    expect([4, 5].map((level) => hasQuake(OWNED_KRAMPUS_ID, level, 0))).toEqual([false, false]);
     expect(immuneTo("stun", { monsterId: OWNED_KRAMPUS_ID, champion: true, abilities: 0, power: 0 })).toBe(true);
     expect(buildingReachOf(OWNED_KRAMPUS_ID, true, 35)).toBe(MELEE_BUILDING_REACH);
   });

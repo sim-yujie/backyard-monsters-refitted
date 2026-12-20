@@ -21,22 +21,27 @@ import type { BuildingDataMap } from "../../types/BuildingData.js";
 
 /** Korath's type, written here so this module never waits on `champion.ts` loading. */
 const KORATH_TYPE = 4;
+/** A player's own Krampus's type (G7, the Ice Throne's prize; `wastelandNumbers.ts` `OWNED_KRAMPUS_TYPE`). */
+const OWNED_KRAMPUS_TYPE = 7;
 
 /**
  * Monster Madness crystals (owner's grilling, 27 Nov 2026).
  *
  * A clear of a Monster Madness run pays a crystal (`grant.ts`, kind
- * `crystal`). The player spends one on Gorgo, Drull, Fomor or Korath (not
- * Krallen) to unlock that champion's next ability, 1 then 2 then 3: 12
- * crystals unlock everything. Crystals are kept until spent, and may be
+ * `crystal`). The player spends one on Gorgo, Drull, Fomor, Korath or his
+ * own Krampus (not Krallen) to unlock that champion's next ability, 1 then 2
+ * then 3: 15 crystals unlock everything. Krampus joined on 20 Dec 2026
+ * (owner, patch 12.4: "Krampus should get his 3 abilities from crystals, same
+ * as the others"): Frostbite, Ice Shards, Blizzard Stomp, which he had by
+ * his level before. Crystals are kept until spent, and may be
  * spent on a champion the player does not have yet: the ability waits for
  * him, as a Korath power always did.
  *
  * Kept in the main yard's `rewards`:
  * - `Reward.MM_CRYSTALS` `{ value: n }`, the crystals not yet spent;
- * - `Reward.CHAMPION_ABILITIES` `{ value: { "1": n, "2": n, "3": n, "4": n } }`,
- *   Gorgo's, Drull's, Fomor's and Korath's unlocked counts. Korath's
- *   abilities are his three Flash powers.
+ * - `Reward.CHAMPION_ABILITIES` `{ value: { "1": n, "2": n, "3": n, "4": n, "7": n } }`,
+ *   Gorgo's, Drull's, Fomor's, Korath's and Krampus's unlocked counts.
+ *   Korath's abilities are his three Flash powers.
  *
  * Crystals (event gems) are the ONLY way to unlock an ability (owner, 1 Dec
  * 2026: "Abilities can only be unlocked via the gems (through events)").
@@ -45,7 +50,8 @@ const KORATH_TYPE = 4;
  *
  * Every champion of that type in the `champion` list (frozen ones too) is
  * lifted to the power level that holds its count (`powerForAbilities`: 1 + n
- * for Gorgo, Drull and Fomor, who hatch at 1; n for Korath); one raised
+ * for Gorgo, Drull and Fomor, who hatch at 1; n for Korath and Krampus, who
+ * hatch at 0, so the 0 every Krampus was granted with means none); one raised
  * later hatches with it (`planChampionRaise`). The fight rules read nothing
  * else (`game-rules/combat/championAbilities.ts`).
  *
@@ -53,8 +59,8 @@ const KORATH_TYPE = 4;
  * changed, a fresh list.
  */
 
-/** The champions a crystal can be spent on: Gorgo, Drull, Fomor, Korath. */
-export const CRYSTAL_CHAMPION_TYPES: readonly number[] = [1, 2, 3, KORATH_TYPE];
+/** The champions a crystal can be spent on: Gorgo, Drull, Fomor, Korath and a player's own Krampus. */
+export const CRYSTAL_CHAMPION_TYPES: readonly number[] = [1, 2, 3, KORATH_TYPE, OWNED_KRAMPUS_TYPE];
 
 /** The most crystals a player can hold: every ability of every champion. */
 export const MAX_CRYSTALS = CRYSTAL_CHAMPION_TYPES.length * MAX_CHAMPION_ABILITIES;
@@ -132,8 +138,9 @@ export const ownsChampion = (champions: unknown, t: number): boolean => ownedCha
 
 /**
  * The champion level each ability needs before a crystal can unlock it,
- * ability 1, 2, 3, for Gorgo, Drull, Fomor and Korath alike (owner, 29 Nov
- * 2026: "tier 1 abilities min L3, tier 2 at L4, tier 3 at L5"). The page's
+ * ability 1, 2, 3, for Gorgo, Drull, Fomor, Korath and Krampus alike (owner,
+ * 29 Nov 2026: "tier 1 abilities min L3, tier 2 at L4, tier 3 at L5"; for
+ * Krampus too, 20 Dec 2026). The page's
  * `ABILITY_LEVELS` (`web/src/game/events/crystals.ts`) is the same table.
  * Only the spend checks it: the fights gate Korath's Breath of Fire and
  * Fists of Doom by his level as Flash did (4+, 5+), and nothing else.
@@ -168,7 +175,7 @@ export const spendCrystal = (
   t: number,
 ): CrystalSpend => {
   if (!CRYSTAL_CHAMPION_TYPES.includes(t)) {
-    throw yardRefusedErr("notCrystalChampion", "Crystals unlock Gorgo, Drull, Fomor and Korath only.", { type: t });
+    throw yardRefusedErr("notCrystalChampion", "Crystals unlock Gorgo, Drull, Fomor, Korath and Krampus only.", { type: t });
   }
   if (!hasChampionBuilding(save)) {
     throw yardRefusedErr("noCage", "Build a Champion Cage to spend crystals.");

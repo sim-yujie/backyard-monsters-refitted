@@ -620,7 +620,7 @@ describe("Monster Madness: a clear's crystal, spent on a champion (owner, 27 Nov
     expect(db.row!.champion).toEqual([{ ...gorgo, pl: 3 }, { ...frozenDrull, pl: 2 }]);
     expect(db.row!.rewards).toEqual({
       mmCrystals: { id: "mmCrystals", value: 0 },
-      championAbilities: { id: "championAbilities", value: { "1": 2, "2": 1, "3": 0, "4": 0 } },
+      championAbilities: { id: "championAbilities", value: { "1": 2, "2": 1, "3": 0, "4": 0, "7": 0 } },
     });
     expect(await spend(1)).toMatchObject({ status: 409, body: { reason: "noCrystal" } });
   });

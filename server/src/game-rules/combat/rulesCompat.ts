@@ -319,8 +319,29 @@
  * joins the server's whole-health, whole-zombie-health, Krallen, wall-rule,
  * footprint-cells and Fomor "Aerial Defense first" lists (`battle.ts`), so an
  * attack started on it and landed after keeps every rule it was fought with.
+ *
+ * Krampus's crystals (owner, 20 Dec 2026, patch 12.4,
+ * `BattleOptions.krampusCrystals`): a player's own Krampus (G7) now fights
+ * with the abilities his Monster Madness crystals unlocked, his power level,
+ * instead of by his level; the raid's Krampus (G6) is unchanged. Every live
+ * owned Krampus holds power level 0, so each battle he fights in moves (no
+ * Frostbite, no freeze). Every other battle plays as before, so 12.3's
+ * 9f05c4c5b956e6fd is listed and its defence replays stay watchable, all
+ * but those with an owned Krampus in them, which the web viewer refuses
+ * ({@link KRAMPUS_BY_LEVEL_RULES}, `defenceWatch.ts`). A page on it must
+ * reload before it starts an attack (`rulesStamp.ts`,
+ * `RELOAD_PAGE_RULES_VERSIONS`), and an attack it started before the release
+ * replays with him by his level (`battle.ts`, `KRAMPUS_CRYSTALS_RULES`).
  */
-export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
+export const COMPATIBLE_RULES_VERSIONS: readonly string[] = ["9f05c4c5b956e6fd"];
+
+/**
+ * The compatible versions ({@link COMPATIBLE_RULES_VERSIONS}) whose battles
+ * fought a player's own Krampus (G7) by his level, before his crystals
+ * (patch 12.4): a battle stamped with one plays the same here only if no
+ * owned Krampus fought in it.
+ */
+export const KRAMPUS_BY_LEVEL_RULES: readonly string[] = ["9f05c4c5b956e6fd"];
 
 /**
  * Whether a battle stamped with the rules version `stamp` plays to its stored

@@ -2,9 +2,9 @@ import type { ChampionSaveEntry } from "@/api/types";
 import type { Defence, DefenceReplayPayload, DefenceReplayResponse } from "@/api/defences";
 import type { AttackRoster, AttackTarget, SiegeInventory } from "@/game/attack/attackTarget";
 import { flungOf } from "@/game/attack/attackSave";
-import { RESOURCE_KEYS, type FlingEvent, type ResourceAmounts } from "@/game/combat/rules";
+import { RESOURCE_KEYS, parseDefenderForces, type FlingEvent, type ResourceAmounts } from "@/game/combat/rules";
 import manifest from "@/game/combat/rules/MANIFEST.json";
-import { rulesPlay } from "@/game/combat/rules/rulesCompat";
+import { KRAMPUS_BY_LEVEL_RULES, rulesPlay } from "@/game/combat/rules/rulesCompat";
 
 /**
  * Watch on a defence (issue #362, `docs/design/defence-replays.md` §7):
@@ -68,9 +68,35 @@ export const defenceRefusal = (
   return defence.playable && rulesPlay(defence.rulesVersion, ours) ? null : "update";
 };
 
-/** {@link defenceRefusal} for a whole run, which also needs a payload this client reads. */
-export const defenceWatchRefusal = (run: DefenceWatch, ours: string = CLIENT_RULES_VERSION): DefenceRefusal | null =>
-  defenceRefusal(run.defence, ours) ?? (run.replay?.v === 1 ? null : "update");
+/** A player's own Krampus's champion type (G7). */
+const OWNED_KRAMPUS_TYPE = 7;
+
+/**
+ * Whether a player's own Krampus fought in the replay: flung by the attacker
+ * or in the defender's cage.
+ */
+export const ownedKrampusFought = (replay: DefenceReplayPayload): boolean => {
+  const flung = (replay.events ?? []).some((event) => {
+    const champion = event && typeof event === "object" ? (event as { champion?: { t?: unknown } }).champion : undefined;
+    return Number(champion?.t) === OWNED_KRAMPUS_TYPE;
+  });
+  if (flung) return true;
+  const defence = parseDefenderForces(replay.load?.defenderforces);
+  return (defence?.defenderChampions ?? []).some((one) => Number(one.t) === OWNED_KRAMPUS_TYPE);
+};
+
+/**
+ * {@link defenceRefusal} for a whole run, which also needs a payload this
+ * client reads. A replay stamped with rules that fought a player's own
+ * Krampus by his level (`KRAMPUS_BY_LEVEL_RULES`, before his crystals, patch
+ * 12.4) plays the same here only without him in it.
+ */
+export const defenceWatchRefusal = (run: DefenceWatch, ours: string = CLIENT_RULES_VERSION): DefenceRefusal | null => {
+  const refusal = defenceRefusal(run.defence, ours) ?? (run.replay?.v === 1 ? null : "update");
+  if (refusal) return refusal;
+  const byLevel = run.defence.rulesVersion !== ours && KRAMPUS_BY_LEVEL_RULES.includes(run.defence.rulesVersion);
+  return byLevel && ownedKrampusFought(run.replay) ? "update" : null;
+};
 
 /**
  * The run for a `GET defences/:id/replay` answer, or why it cannot be
