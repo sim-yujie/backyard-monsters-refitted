@@ -1,9 +1,13 @@
 import { devFrostChain, makeRaidDue, markFrostSceneSeen } from "@/api/raid";
 import type { FrostChainLoadState } from "@/api/types";
+import { reportCaughtErrorWithDetail, reportCaughtInfo } from "@/game/bugReport/errorReporter";
 import { classicLook } from "@/game/classicLook";
+import { boardHoldsScreen } from "@/game/noticeBoard/startupGate";
 import {
+  LOCK_SAFETY_MARGIN_SECONDS,
   SCENE_SECONDS,
   WATCHER_RETRY_MS,
+  WATCHER_WAIT_MAX_SECONDS,
   footprintsShown,
   forgetWatcherSeen,
   frostChainOf,
@@ -33,7 +37,7 @@ import { CameraGlide, GLIDE_OUT_SECONDS } from "@/game/raid/watcherGlide";
 import { FrostmawSays } from "@/ui/frostmaw/FrostmawSays";
 import { WeatherLock } from "@/ui/yard/WeatherLock";
 import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
-import { screenTaken } from "./announcements";
+import { screenTakenExceptBoard } from "./announcements";
 
 /**
  * Own-yard plugin for Frostmaw's Christmas chain (owner, 8 and 10 Dec 2026,
@@ -54,10 +58,24 @@ import { screenTaken } from "./announcements";
  * As the watchers walk off, the shaman says his line for the step (owner,
  * 12 Dec 2026: `frostmawLines.ts`, unnamed, his silhouette), once the yard
  * has no window or pop-up over it.
+ *
+ * A scene always ends and gives the yard back (frozen scene, 20 Dec 2026).
+ * Beta 12's Notice Board held the screen while it waited to open by itself,
+ * and waited for the scene's lock to go; the scene waited for the board's
+ * hold to go. Neither moved: the storm, every button greyed, no watchers, for
+ * as long as the player stayed. So: the scene never waits for the board
+ * (the board waits for the scene); once due, the watchers wait for a busy
+ * yard at most `WATCHER_WAIT_MAX_SECONDS` of shown page, then come anyway;
+ * an error while they play gives the yard back at once; and a watchdog lets
+ * the yard go if the lock has held it, page shown, longer than the scene could
+ * (`LOCK_SAFETY_MARGIN_SECONDS`). Both last two go on the owner's dashboard.
  */
 
 /** How long a scene waits for Krampus's sheet before he comes without it (his eyes first, his body as it lands), ms. */
 const KRAMPUS_WAIT_MS = 6000;
+
+/** How often the lock's watchdog looks, ms. */
+const WATCHDOG_MS = 1000;
 
 /** The step last played, so a yard opened again on the same answer plays it once ({@link playedKey}). */
 let playedStep: string | null = null;
@@ -132,6 +150,15 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
   let appearedAt: number | null = null;
   /** When the scene first waited for Krampus's sheet, ms. */
   let waitedSince: number | null = null;
+  /** How long the watchers have waited, due, with the page shown, ms; and when they last looked. */
+  let waitedMs = 0;
+  let lookedAt: number | null = null;
+  /** The dashboard told once that they came over a busy yard. */
+  let toldBusy = false;
+  /** The lock's watchdog: its timer, the page-shown time the lock has held, and the most it may. */
+  let watchdog: ReturnType<typeof setTimeout> | null = null;
+  let heldMs = 0;
+  let mayHoldMs = 0;
   const lock = new WeatherLock();
   /** His words as the scene ends, made when he speaks. */
   let says: FrostmawSays | null = null;
@@ -194,21 +221,79 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
    */
   const yardHidden = (): boolean =>
     document.hidden ||
-    screenTaken(mounts) ||
+    // Not the Notice Board's hold while it waits to open by itself: it waits for this scene
+    // (`screenBusyExceptBoard`), and the scene waiting for it held both for good (beta 12).
+    // Open, it is in the modal layer, below.
+    screenTakenExceptBoard(mounts) ||
     overlay.modal.childElementCount > 0 ||
     document.querySelector(".popup-backdrop, .build-menu") !== null ||
     !renderer.shown?.bounds;
 
-  /** The yard locked for the scene: from its storm on this visit until the watchers have gone. */
-  const startLock = (): void => {
+  /** What holds the scene back now, for the dashboard. */
+  const blockers = (): string =>
+    [
+      `hidden=${document.hidden}`,
+      `screenTaken=${screenTakenExceptBoard(mounts)}`,
+      `board=${boardHoldsScreen()}`,
+      `modal=${overlay.modal.childElementCount}`,
+      `popup=${document.querySelector(".popup-backdrop, .build-menu") !== null}`,
+      `drawn=${!!renderer.shown?.bounds}`,
+      `waited=${Math.round(waitedMs / 1000)}s`,
+      `watchers=${walkers.length}`,
+    ].join(" ");
+
+  /** The watchdog's look: the page-shown time the lock has held; past the most it may, the yard goes back. */
+  const watch = (): void => {
+    watchdog = null;
+    if (!alive || !lock.shown) return;
+    if (!document.hidden) heldMs += WATCHDOG_MS;
+    if (heldMs >= mayHoldMs) {
+      giveBack("Frostmaw scene: safety end (the lock held the yard too long)", blockers());
+      return;
+    }
+    watchdog = setTimeout(watch, WATCHDOG_MS);
+  };
+
+  /** From now, the lock may hold the yard `ms` more of shown page. */
+  const allowHold = (ms: number): void => {
+    heldMs = 0;
+    mayHoldMs = ms;
+    if (watchdog === null) watchdog = setTimeout(watch, WATCHDOG_MS);
+  };
+
+  /**
+   * The yard locked for the scene: from its storm on this visit until the watchers have gone;
+   * at most the delay, their longest wait, Krampus's sheet, the scene and a margin.
+   */
+  const startLock = (delayMs: number): void => {
     setSceneLocked(true);
     // The banner on the game's root, beside the maintenance banner, not among the greyed doors.
     lock.show(overlay.content, overlay.root.parentElement ?? overlay.root);
+    allowHold(delayMs + KRAMPUS_WAIT_MS + (WATCHER_WAIT_MAX_SECONDS + SCENE_SECONDS + LOCK_SAFETY_MARGIN_SECONDS) * 1000);
   };
   const endLock = (): void => {
+    if (watchdog !== null) clearTimeout(watchdog);
+    watchdog = null;
     if (!lock.shown) return;
     setSceneLocked(false);
     lock.hide();
+  };
+
+  /** Something went wrong: the watchers go, the yard is given back, and the owner hears of it. The storm stays. */
+  const giveBack = (message: string, detail: string): void => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    try {
+      stopWatchers();
+    } catch {
+      // The figures half gone: the lock still goes below.
+    }
+    endLock();
+    reportCaughtErrorWithDetail(message, detail);
+  };
+  const failed = (error: unknown): void => {
+    const detail = error instanceof Error ? `${error.message}\n${error.stack ?? ""}` : String(error);
+    giveBack("Frostmaw scene: error while it played", detail);
   };
 
   /** The shaman's line for the scene's step, when nothing is over the yard (else a little later). */
@@ -249,7 +334,13 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
     await layPrints();
     const bounds = renderer.shown?.bounds;
     const at = spot();
-    if (!alive || !bounds || !at || walkers.length > 0) return;
+    // Gone, already there, or the yard given back (the lock's safety, an error): nothing to play.
+    if (!alive || walkers.length > 0 || !lock.shown) return;
+    if (!bounds || !at) {
+      // The yard not drawn: look again (the watchdog ends the lock if it never is).
+      timer = setTimeout(appearWhenShown, WATCHER_RETRY_MS);
+      return;
+    }
     const shaman = new FrostWatcher(art);
     walkers.push({
       figure: shaman,
@@ -283,10 +374,19 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
       // Not ended by a tap or a key, as it is elsewhere: the player is locked out and taps the greyed
       // buttons, and would lose the scene for it. A pan or a zoom moves the camera, which ends it.
     }
+    // From their first frame: the scene's length and the margin, whatever happened before.
+    allowHold((SCENE_SECONDS + LOCK_SAFETY_MARGIN_SECONDS) * 1000);
     const started = performance.now();
     appearedAt = started;
     let faded = false;
     const step = (time: number): void => {
+      try {
+        play(time);
+      } catch (error) {
+        failed(error);
+      }
+    };
+    const play = (time: number): void => {
       if (!alive || walkers.length === 0) return;
       const t = (time - started) / 1000;
       // Faded in: seen, even if the player leaves before they walk off (owner, 10 Dec 2026).
@@ -318,13 +418,29 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
     frame = requestAnimationFrame(step);
   };
 
-  /** Due: they come when the yard is in view (and Krampus's sheet is in, a few seconds at most), else look again shortly. */
+  /**
+   * Due: they come when the yard is in view (and Krampus's sheet is in, a few seconds at most), else
+   * look again shortly; but never wait longer than {@link WATCHER_WAIT_MAX_SECONDS} of shown page:
+   * then they come over whatever holds the yard (the camera stays put over a window).
+   */
   const appearWhenShown = (): void => {
     timer = null;
     if (!alive) return;
+    const now = performance.now();
+    if (lookedAt !== null && !document.hidden) waitedMs += now - lookedAt;
+    lookedAt = now;
     const waitingForKrampus = shade !== null && !shade.ready && Date.now() - (waitedSince ??= Date.now()) < KRAMPUS_WAIT_MS;
-    if (yardHidden() || waitingForKrampus) timer = setTimeout(appearWhenShown, WATCHER_RETRY_MS);
-    else void appear();
+    const busy = yardHidden() || waitingForKrampus;
+    const waitedOut = !document.hidden && waitedMs >= WATCHER_WAIT_MAX_SECONDS * 1000;
+    if (busy && !waitedOut) {
+      timer = setTimeout(appearWhenShown, WATCHER_RETRY_MS);
+      return;
+    }
+    if (busy && !toldBusy) {
+      toldBusy = true;
+      reportCaughtInfo("Frostmaw scene: watchers came over a busy yard", blockers());
+    }
+    void appear().catch(failed);
   };
 
   if (printsAtOpen) void layPrints().then(() => {
@@ -336,16 +452,17 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
     renderer.setFrostStorm(true, "sweep");
   }
   if (watching) {
-    startLock();
-    timer = setTimeout(appearWhenShown, watcherDelayOverride() ?? watcherDelayMs());
+    const delay = watcherDelayOverride() ?? watcherDelayMs();
+    startLock(delay);
+    timer = setTimeout(appearWhenShown, delay);
   }
   if (import.meta.env.DEV) {
     // For the checks and clips: the watchers now, the camera on their spot, the storm by hand.
     (globalThis as Record<string, unknown>)["__frostChain"] = {
       watcher: () => {
         if (timer) clearTimeout(timer);
-        if (!lock.shown) startLock();
-        void appear();
+        if (!lock.shown) startLock(0);
+        void appear().catch(failed);
       },
       focus: () => {
         const at = spot();

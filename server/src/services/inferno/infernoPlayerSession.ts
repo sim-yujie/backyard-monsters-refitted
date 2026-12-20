@@ -41,6 +41,13 @@ export const infernoPlayerCheckpointKey = (basesaveid: number) => `attack-checkp
 export const infernoPlayerCloseFailuresKey = (basesaveid: number) => `attack-close-failures:inferno-player:${basesaveid}`;
 
 /** Every Inferno yard with an open player attack, for the finaliser. */
+/**
+ * When a yard load or the sweep may try closing that attack again after its
+ * replay ran past its deadline (`replayTimeoutMark.ts`). Dropped with the
+ * session, like the failure count.
+ */
+export const infernoPlayerRetryKey = (basesaveid: number) => `attack-landing-retry:inferno-player:${basesaveid}`;
+
 export const INFERNO_PLAYER_ATTACKS = "attack-sessions:inferno-player";
 
 /** The lock that lets exactly one save end that attack (issue #138's rule). */
@@ -67,6 +74,7 @@ export const startInfernoPlayerSession = async (basesaveid: number, attack: Infe
   // A checkpoint (or a failed close) left by an earlier attack on this yard is not this one's.
   await redis.del(infernoPlayerCheckpointKey(basesaveid));
   await redis.del(infernoPlayerCloseFailuresKey(basesaveid));
+  await redis.del(infernoPlayerRetryKey(basesaveid));
   await redis.sadd(INFERNO_PLAYER_ATTACKS, String(basesaveid));
   return true;
 };
@@ -88,6 +96,7 @@ export const endInfernoPlayerSession = async (basesaveid: number, attackid: numb
   await redis.del(infernoPlayerSessionKey(basesaveid));
   await redis.del(infernoPlayerCheckpointKey(basesaveid));
   await redis.del(infernoPlayerCloseFailuresKey(basesaveid));
+  await redis.del(infernoPlayerRetryKey(basesaveid));
   await redis.srem(INFERNO_PLAYER_ATTACKS, String(basesaveid));
   return true;
 };

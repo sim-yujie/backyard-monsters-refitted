@@ -2,18 +2,25 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FrostChainLoadState } from "@/api/types";
 import {
+  LOCK_SAFETY_MARGIN_SECONDS,
   SCENE_SECONDS,
   WATCHER_DELAY_SECONDS,
   WATCHER_FADE_IN_SECONDS,
+  WATCHER_WAIT_MAX_SECONDS,
   sceneLocked,
   watcherSeenKey,
 } from "@/game/raid/frostChain";
 import type { YardMounts } from "../yardPlugins";
 
 /** The word to the server that a scene was seen (patch 11.1). */
-const api = vi.hoisted(() => ({ markFrostSceneSeen: vi.fn() }));
+const api = vi.hoisted(() => ({ markFrostSceneSeen: vi.fn(), reported: vi.fn() }));
 vi.mock("@/api/raid", () => ({ devFrostChain: vi.fn(), makeRaidDue: vi.fn(), markFrostSceneSeen: api.markFrostSceneSeen }));
 vi.mock("@/game/classicLook", () => ({ classicLook: () => false }));
+// A scene's safety end goes on the owner's dashboard (frozen scene, 20 Dec 2026).
+vi.mock("@/game/bugReport/errorReporter", async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  reportCaughtErrorWithDetail: api.reported,
+}));
 vi.mock("@/game/raid/watcherGlide", () => ({
   GLIDE_OUT_SECONDS: 1,
   CameraGlide: class {
@@ -25,12 +32,14 @@ vi.mock("@/game/raid/watcherGlide", () => ({
   },
 }));
 /** What the scenes made: figures, and the prints laid (by whose art). */
-const made = { watchers: 0, krampus: 0, prints: [] as string[], shown: [] as string[] };
+const made = { watchers: 0, krampus: 0, prints: [] as string[], shown: [] as string[], poseFails: false };
 const figure = () => ({
   view: { position: { x: 0, y: 0 }, getGlobalPosition: () => ({ x: 0, y: 0 }) },
   place(): void {},
   walkTo(): void {},
-  pose(): void {},
+  pose(): void {
+    if (made.poseFails) throw new Error("pose failed");
+  },
   destroy(): void {},
 });
 vi.mock("@/game/raid/FrostWatcher", () => ({
@@ -67,7 +76,8 @@ vi.mock("@/game/raid/KrampusShade", () => ({
 }));
 
 const { frostChainPlugin, resetFrostChainPlugin } = await import("./frostChain");
-const { screenBusy } = await import("./announcements");
+const { holdForBoard, resetStartupGate } = await import("@/game/noticeBoard/startupGate");
+const { screenBusy, screenBusyExceptBoard } = await import("./announcements");
 const { FROSTMAW_LINES, HIDDEN_SPEAKER } = await import("@/game/raid/frostmawLines");
 
 const BASE = "1001";
@@ -135,6 +145,9 @@ beforeEach(() => {
   made.krampus = 0;
   made.prints = [];
   made.shown = [];
+  made.poseFails = false;
+  resetStartupGate();
+  api.reported.mockReset();
   window.localStorage.clear();
   api.markFrostSceneSeen.mockReset();
   api.markFrostSceneSeen.mockResolvedValue({ error: 0, seen: true });
@@ -454,6 +467,101 @@ describe("seen per account, on any device (live patch 11.1)", () => {
     expect(sceneLocked()).toBe(false);
     await advance(DELAY + SCENE + 500);
     expect(made.watchers).toBe(1);
+    stop();
+  });
+});
+
+describe("a scene always ends and gives the yard back (frozen scene, 20 Dec 2026)", () => {
+  /** The Notice Board as it waits to open by itself (`plugins/noticeBoard.ts` openWhenFree): holding the screen while anything else has it. */
+  const boardWaiting = (mounts: YardMounts) => {
+    const board = { opened: false };
+    holdForBoard();
+    const look = (): void => {
+      if (screenBusyExceptBoard(mounts)) {
+        holdForBoard();
+        setTimeout(look, 500);
+      } else board.opened = true;
+    };
+    setTimeout(look, 500);
+    return board;
+  };
+
+  it("the Notice Board due to open by itself waits for the scene, and the scene does not wait for it (beta 12's deadlock)", async () => {
+    for (const step of [1, 2]) {
+      const { mounts, dock } = yard(chain(step, step));
+      const stop = open(mounts);
+      const board = boardWaiting(mounts);
+      await advance(DELAY + 100);
+      expect(made.watchers).toBe(1);
+      expect(board.opened).toBe(false);
+      await advance(SCENE + 300);
+      expect(sceneLocked()).toBe(false);
+      expect(dock.hasAttribute("inert")).toBe(false);
+      // The shaman's word, then the board.
+      document.querySelector<HTMLButtonElement>(".frostmaw-says__close")?.click();
+      await advance(600);
+      expect(board.opened).toBe(true);
+      expect(api.reported).not.toHaveBeenCalled();
+      stop();
+      document.body.replaceChildren();
+      resetStartupGate();
+      resetFrostChainPlugin();
+      made.watchers = 0;
+      window.localStorage.clear();
+    }
+  });
+
+  it("a window that never goes: the watchers come anyway once they have waited their longest, and the yard is let go", async () => {
+    const { mounts, modal, dock } = yard(chain(1, 1));
+    modal.appendChild(document.createElement("div"));
+    const stop = open(mounts);
+    await advance(DELAY + WATCHER_WAIT_MAX_SECONDS * 1000 - 600);
+    expect(made.watchers).toBe(0);
+    await advance(1200);
+    expect(made.watchers).toBe(1);
+    await advance(SCENE + 300);
+    expect(sceneLocked()).toBe(false);
+    expect(dock.hasAttribute("inert")).toBe(false);
+    stop();
+  });
+
+  it("a hidden page: they wait for the player however long, and come once the page is shown", async () => {
+    const { mounts } = yard(chain(1, 1));
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    const stop = open(mounts);
+    await advance(DELAY + WATCHER_WAIT_MAX_SECONDS * 1000 + 5000);
+    expect(made.watchers).toBe(0);
+    expect(sceneLocked()).toBe(true);
+    hidden.mockReturnValue(false);
+    await advance(600);
+    expect(made.watchers).toBe(1);
+    hidden.mockRestore();
+    stop();
+  });
+
+  it("the yard never drawn: the lock's safety gives the yard back, and says so on the dashboard", async () => {
+    const { mounts, renderer, dock } = yard(chain(1, 1));
+    (renderer as { shown: unknown }).shown = null;
+    const stop = open(mounts);
+    const longest = DELAY + (WATCHER_WAIT_MAX_SECONDS + 6 + SCENE_SECONDS + LOCK_SAFETY_MARGIN_SECONDS) * 1000;
+    await advance(longest - 1000);
+    expect(sceneLocked()).toBe(true);
+    await advance(1500);
+    expect(sceneLocked()).toBe(false);
+    expect(dock.hasAttribute("inert")).toBe(false);
+    expect(document.querySelector(".weather-lock")).toBeNull();
+    expect(api.reported).toHaveBeenCalledWith(expect.stringContaining("safety end"), expect.any(String));
+    stop();
+  });
+
+  it("an error while they play: the yard is given back at once, and the error reported", async () => {
+    const { mounts, dock } = yard(chain(2, 2));
+    const stop = open(mounts);
+    made.poseFails = true;
+    await advance(DELAY + 300);
+    expect(sceneLocked()).toBe(false);
+    expect(dock.hasAttribute("inert")).toBe(false);
+    expect(api.reported).toHaveBeenCalledWith(expect.stringContaining("Frostmaw scene"), expect.stringContaining("pose failed"));
     stop();
   });
 });

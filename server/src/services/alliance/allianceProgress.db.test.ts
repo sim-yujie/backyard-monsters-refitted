@@ -30,6 +30,7 @@ mock.module("../../server.js", () => ({
 const progress = await import("./allianceProgress.js");
 const { productionScheduleOfUser } = await import("./productionHistory.js");
 const { getAllianceMessages } = await import("./allianceMessages.js");
+const { autobankOwner } = await import("../maproom/v2/autobank.js");
 
 const BASE = 993_900;
 const LEADER = BASE + 1;
@@ -142,38 +143,40 @@ describe.skipIf(!enabled)("alliance progress", () => {
     expect(tribes.tiers.map((t) => [t.target, t.points])).toEqual([
       [200, 15],
       [2_750, 37],
-      [10_000, 70],
+      [4_000, 70],
     ]);
   });
 
-  test("a goal set before the 24 Nov raise keeps its stored target; only goals set after it use the new ones", async () => {
-    // Set this week at the 12 Nov Hard target (1,000 tribe yards), before the x10.
+  test("a goal set at an older target keeps its stored target; only goals set after a change use the new ones", async () => {
+    // Set this week at the 24 Nov Hard target (10,000 tribe yards), before the 19 Dec sizes.
     await sql(
       `INSERT INTO bym.alliance_goal (alliance_id, week, kind, tier, target, points, set_by)
-       VALUES (?, ?::date, 'tribeDestroy', 'hard', 1000, 70, ?)`,
+       VALUES (?, ?::date, 'tribeDestroy', 'hard', 10000, 70, ?)`,
       [ALLIANCE, progress.weekOf(NOW), LEADER]
     );
-    await progress.addGoalProgress(em(), MEMBER, { tribeDestroy: 1_000 }, NOW);
+    await progress.addGoalProgress(em(), MEMBER, { tribeDestroy: 4_000 }, NOW);
+    expect(Number((await alliance()).points)).toBe(0);
+    await progress.addGoalProgress(em(), MEMBER, { tribeDestroy: 6_000 }, NOW);
     expect(Number((await alliance()).points)).toBe(70);
     const view = await progress.progressView(em(), ALLIANCE, AllianceType.MIDAS, NOW);
-    expect(view.goals[0]).toMatchObject({ kind: "tribeDestroy", tier: "hard", target: 1_000, progress: 1_000, done: true });
+    expect(view.goals[0]).toMatchObject({ kind: "tribeDestroy", tier: "hard", target: 10_000, progress: 10_000, done: true });
     // The menu offers the new numbers for the next one.
     const tribes = view.goal_menu.find((g) => g.kind === "tribeDestroy")!;
-    expect(tribes.tiers.find((t) => t.tier === "hard")!.target).toBe(10_000);
+    expect(tribes.tiers.find((t) => t.tier === "hard")!.target).toBe(4_000);
     await progress.setGoal(em(), LEADER, "loot", "hard", NOW);
     const [loot] = await sql<{ target: string }>(`SELECT target FROM bym.alliance_goal WHERE alliance_id = ? AND kind = 'loot'`, [ALLIANCE]);
-    expect(Number(loot!.target)).toBe(22_500_000_000);
+    expect(Number(loot!.target)).toBe(45_000_000_000);
   });
 
-  test("one tribe yard on a Hard goal (10,000) still counts the member as helping", async () => {
+  test("one tribe yard on a Hard goal (4,000) still counts the member as helping", async () => {
     await progress.setGoal(em(), LEADER, "tribeDestroy", "hard", NOW);
     await progress.addGoalProgress(em(), MEMBER, { tribeDestroy: 1 }, NOW);
     const view = await progress.progressView(em(), ALLIANCE, AllianceType.MIDAS, NOW);
     expect(view.today.contributed).toBe(1);
     expect(view.today.helped_ids).toEqual([MEMBER]);
     expect(view.top_helpers[0]).toMatchObject({ userid: MEMBER, goal_share: 0 });
-    // Shares are per million of a goal: half the 10,000 is 50% of a goal.
-    await progress.addGoalProgress(em(), MEMBER, { tribeDestroy: 4_999 }, NOW);
+    // Shares are per million of a goal: half the 4,000 is 50% of a goal.
+    await progress.addGoalProgress(em(), MEMBER, { tribeDestroy: 1_999 }, NOW);
     const half = await progress.progressView(em(), ALLIANCE, AllianceType.MIDAS, NOW);
     expect(half.top_helpers[0]).toMatchObject({ userid: MEMBER, goal_share: 50 });
   });
@@ -442,5 +445,52 @@ describe.skipIf(!enabled)("alliance progress", () => {
       })
     );
     expect(tribes()).toBe(start + 5);
+  });
+
+  test("outpost auto-banking counts towards a Midas member's Harvest resources goal: what landed in the pool (19 Dec 2026)", async () => {
+    // Whatever earlier tests left queued goes first.
+    await progress.flushAllianceEvents(em(), NOW);
+    await progress.setGoal(em(), LEADER, "harvest", "easy", NOW);
+    const outpostBaseid = String(BASE * 10 + 200);
+    const harvesters = Object.fromEntries(
+      [1, 2, 3, 4].map((t) => [String(t), { id: t, t, X: 0, Y: 0, l: 10 }])
+    );
+    const insertSave = (baseid: string, type: string, extra: { outposts?: unknown; buildingdata?: unknown; buildingresources?: unknown }) =>
+      sql(
+        `INSERT INTO bym.save (userid, saveuserid, baseid, type, mapversion, points, basevalue, createtime, savetime, name,
+                               credits, attacks, outposts, buildingdata, buildingresources, resources, takeover_date, created_at, lastupdate_at)
+         VALUES (?, ?, ?, ?, 2, '0', '0', 0, ?, 'zz_ap', 0, '[]', ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, now(), now(), now())`,
+        [
+          MEMBER,
+          MEMBER,
+          baseid,
+          type,
+          Math.floor(Date.now() / 1000),
+          JSON.stringify(extra.outposts ?? []),
+          JSON.stringify(extra.buildingdata ?? {}),
+          JSON.stringify(extra.buildingresources ?? {}),
+          JSON.stringify({ r1: 0, r2: 0, r3: 0, r4: 0 }),
+        ]
+      );
+    await insertSave(outpostBaseid, "outpost", { buildingdata: harvesters });
+    await insertSave(String(BASE * 10 + 201), "main", {
+      outposts: [[0, 0, outpostBaseid]],
+      buildingresources: { t: Math.floor(Date.now() / 1000) - 3600 },
+    });
+
+    const report = await autobankOwner(em(), MEMBER);
+    const paid = report!.paid.r1 + report!.paid.r2 + report!.paid.r3 + report!.paid.r4;
+    expect(paid).toBeGreaterThan(0);
+    const [main] = await sql<{ resources: Record<string, number> }>(
+      `SELECT resources FROM bym.save WHERE saveuserid = ? AND type = 'main'`,
+      [MEMBER]
+    );
+    const r = main!.resources;
+    expect(r.r1 + r.r2 + r.r3 + r.r4).toBe(paid);
+
+    await progress.flushAllianceEvents(em(), NOW);
+    const view = await progress.progressView(em(), ALLIANCE, AllianceType.MIDAS, NOW);
+    expect(view.goals.find((g) => g.kind === "harvest")).toMatchObject({ progress: paid, done: false });
+    expect(view.today.helped_ids).toEqual([MEMBER]);
   });
 });

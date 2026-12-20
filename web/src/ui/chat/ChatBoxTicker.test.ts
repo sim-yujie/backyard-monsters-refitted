@@ -308,3 +308,68 @@ describe("a line coming in (bug report 113: chat lag on a phone)", () => {
     expect(layout.top()).toBe(50);
   });
 });
+
+describe("scrolling up through the open lines (owner, 19 Dec 2026: jittery on a phone)", () => {
+  const lines = () => box.element.querySelector<HTMLElement>(".chat-box__lines")!;
+  const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+  const fakeLayout = () => {
+    let top = 0;
+    Object.defineProperty(lines(), "scrollHeight", { configurable: true, get: () => 500 });
+    Object.defineProperty(lines(), "clientHeight", { configurable: true, get: () => 100 });
+    Object.defineProperty(lines(), "scrollTop", { configurable: true, get: () => top, set: (value: number) => (top = value) });
+    return { top: () => top };
+  };
+  /** A finger on the lines: down at `y`, or lifted at `y`. */
+  const finger = (type: "touchstart" | "touchend", y: number) => {
+    const event = new Event(type);
+    const point = [{ clientY: y }];
+    Object.defineProperty(event, "touches", { value: type === "touchstart" ? point : [] });
+    Object.defineProperty(event, "changedTouches", { value: point });
+    lines().dispatchEvent(event);
+  };
+
+  it("opening draws every line in full for one frame, so each keeps its real height out of sight", async () => {
+    mount([wire(5, "one", 1), wire(6, "two", 2)]);
+    tab().click();
+    expect(lines().classList.contains("chat-box__lines--measure")).toBe(true);
+    await nextFrame();
+    expect(lines().classList.contains("chat-box__lines--measure")).toBe(true);
+    await nextFrame();
+    await nextFrame();
+    expect(lines().classList.contains("chat-box__lines--measure")).toBe(false);
+  });
+
+  it("a line coming in waits while a finger holds the lines, and follows when it lifts", async () => {
+    mount([wire(5, "old", 1)]);
+    tab().click();
+    const layout = fakeLayout();
+    finger("touchstart", 300);
+    say(wire(6, "new", 2));
+    await nextFrame();
+    expect(layout.top()).toBe(0);
+    finger("touchend", 305);
+    await nextFrame();
+    expect(layout.top()).toBe(500);
+  });
+
+  it("a finger that pulled the lines down to read leaves them there", async () => {
+    mount([wire(5, "old", 1)]);
+    tab().click();
+    const layout = fakeLayout();
+    finger("touchstart", 300);
+    say(wire(6, "new", 2));
+    finger("touchend", 360);
+    await nextFrame();
+    expect(layout.top()).toBe(0);
+  });
+
+  it("a finger coming down before the frame's scroll stops it too", async () => {
+    mount([wire(5, "old", 1)]);
+    tab().click();
+    const layout = fakeLayout();
+    say(wire(6, "new", 2));
+    finger("touchstart", 300);
+    await nextFrame();
+    expect(layout.top()).toBe(0);
+  });
+});

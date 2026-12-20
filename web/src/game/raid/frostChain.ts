@@ -112,6 +112,23 @@ export const SCENE_SECONDS = WATCHER_FADE_IN_SECONDS + WATCHER_STAND_SECONDS + W
 /** The watcher's delay for this visit, ms. */
 export const watcherDelayMs = (): number => WATCHER_DELAY_SECONDS * 1000;
 
+/**
+ * The longest the watchers wait, once due, for the yard to be free while the
+ * page is shown (frozen scene, 20 Dec 2026). Past it they come anyway (the
+ * camera stays put if a window is open), so the scene always plays out and
+ * gives the yard back. A hidden page does not count: they wait for the player.
+ */
+export const WATCHER_WAIT_MAX_SECONDS = 20;
+
+/**
+ * The last guard on a scene's lock (frozen scene, 20 Dec 2026): it never holds
+ * the yard longer than its delay, the watchers' longest wait, Krampus's sheet,
+ * the scene itself and this margin, whatever went wrong. Beta 12 shipped a
+ * scene that waited for the Notice Board while the board waited for the scene,
+ * and players stood in the storm with every button greyed until they left.
+ */
+export const LOCK_SAFETY_MARGIN_SECONDS = 10;
+
 /* ── Until it has been seen (owner, 10 Dec 2026) ──────────────────────── */
 
 /**
