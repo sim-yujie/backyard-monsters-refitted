@@ -234,6 +234,12 @@ describe("champions", () => {
     expect(withChampion(armyOf({}), { t: 3, l: 3, pl: 4 }).champions).toEqual([{ t: 3, l: 3, pl: 2 }]);
     // Level 5 and 6 allow all three.
     expect(withChampion(armyOf({}), { t: 1, l: 5, pl: 4 }).champions).toEqual([{ t: 1, l: 5, pl: 4 }]);
+    // A player's own Krampus (patch 12.4) by the same cap, his power his count: level 4 keeps 2, level 2 none.
+    expect(withChampion(armyOf({}), { t: 7, l: 4, pl: 3, s: "defensive" }).champions).toEqual([
+      { t: 7, l: 4, pl: 2, s: "defensive" },
+    ]);
+    expect(withChampion(armyOf({}), { t: 7, l: 2, pl: 3 }).champions).toEqual([{ t: 7, l: 2, pl: 0 }]);
+    expect(withChampion(armyOf({}), { t: 7, l: 9, pl: 3 }).champions).toEqual([{ t: 7, l: 6, pl: 3 }]);
     // A remembered or sent army is capped too (`clampArmy`, which `testerRunOf` uses).
     const remembered = clampArmy(armyOf({}, {}, [{ t: 1, l: 2, pl: 4 }, { t: 5, l: 1, pl: 2 }]), 600);
     expect(remembered.champions).toEqual([
@@ -247,6 +253,16 @@ describe("champions", () => {
     expect(army.champions[0]).toEqual({ t: 1, l: 3, pl: 2 });
     army = withChampion(army, { ...army.champions[0]!, l: 6 });
     expect(army.champions[0]).toEqual({ t: 1, l: 6, pl: 2 });
+  });
+
+  it("keeps a player's own Krampus (7) in a remembered or sent army since patch 12.4, never the raid's (6)", () => {
+    const kept = clampArmy(armyOf({}, {}, [{ t: 7, l: 4, pl: 2, s: "offensive" }, { t: 5, l: 1, pl: 0 }]), 600);
+    expect(kept.champions).toEqual([
+      { t: 7, l: 4, pl: 2, s: "offensive" },
+      { t: 5, l: 1, pl: 0 },
+    ]);
+    expect(clampArmy(armyOf({}, {}, [{ t: 6, l: 6, pl: 0 }]), 600).champions).toEqual([]);
+    expect(withChampion(armyOf({}), { t: 6, l: 4, pl: 0 }).champions).toEqual([]);
   });
 
   it("Krallen has no Mode: her pick, her roster entry and her drop carry none; Drull keeps his (patch 8.7)", () => {

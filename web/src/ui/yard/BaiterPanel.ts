@@ -29,7 +29,7 @@ import {
 } from "@/game/baiter/baiterSession";
 import { arenaRequested, type ArenaSetup } from "@/game/baiter/arena";
 import { recentTests, replayOf, type RecordedTest } from "@/game/baiter/testHistory";
-import { CHAMPION_STANCES, OWNED_KRAMPUS_ID, isChampionStance } from "@/game/combat/rules";
+import { CHAMPION_STANCES, isChampionStance } from "@/game/combat/rules";
 import { ABILITY_LEVELS, abilitiesInFight } from "@/game/events/crystals";
 import { maxTrainingLevel, monsterEntry } from "@/game/monsters/monsterCatalogue";
 import { CHAMPION_CATALOGUE } from "@/game/yard/championCatalogue";
@@ -130,12 +130,14 @@ export const resetBaiterMemory = (): void => {
 };
 
 /**
- * The ordinary champions, in the cage's order: every one but Krallen and the
- * player's own Krampus (G7), who is not shown to players yet (owner, 12 Dec 2026).
+ * The ordinary champions, in the cage's order: every one but Krallen. The
+ * player's own Krampus (G7) is one of them since patch 12.4, his crystal
+ * unlocks capped by level as the others' (owner, 20 Dec 2026); the raid's
+ * Krampus (G6) is not in the cage's catalogue, so never offered.
  */
-const ORDINARY_CHAMPIONS: readonly number[] = CHAMPION_CATALOGUE.filter(
-  (entry) => entry.t !== KRALLEN_TYPE && entry.id !== OWNED_KRAMPUS_ID,
-).map((entry) => entry.t);
+const ORDINARY_CHAMPIONS: readonly number[] = CHAMPION_CATALOGUE.filter((entry) => entry.t !== KRALLEN_TYPE).map(
+  (entry) => entry.t,
+);
 
 /** The Mode a champion fights in when none was picked. */
 const DEFAULT_STANCE = "hybrid";
@@ -612,7 +614,7 @@ export class BaiterPanel {
 
     const who = krallen ? championName(KRALLEN_TYPE) : "Champion";
     const level = select("baiter-champion__level", `${who}'s level`);
-    // Crystal unlocks for Gorgo, Drull, Fomor and Korath (owner, 30 Nov 2026);
+    // Crystal unlocks for Gorgo, Drull, Fomor, Korath (owner, 30 Nov 2026) and the own Krampus (patch 12.4);
     // Krallen is no crystal champion and keeps her own power level.
     const power = select("baiter-champion__power", krallen ? `${who}'s power level` : `${who}'s crystal unlocks`);
     power.title = krallen

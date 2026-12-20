@@ -183,11 +183,35 @@ describe("BaiterPanel", () => {
     expect(panel.army.monsters.C2!.count).toBe(0);
   });
 
-  it("does not offer the player's own Krampus, who is not shown to players yet (owner, 12 Dec 2026)", () => {
-    open();
-    const names = [...host.querySelectorAll<HTMLOptionElement>(".baiter-champion__type option")].map((one) => one.textContent);
-    expect(names).toContain("Gorgo");
-    expect(names).not.toContain("Krampus");
+  it("offers the player's own Krampus like the others, his crystal unlocks capped by level (owner, 20 Dec 2026)", () => {
+    const { panel } = open();
+    const choices = [...host.querySelectorAll<HTMLOptionElement>(".baiter-champion__type option")];
+    expect(choices.map((one) => one.textContent)).toEqual(["No champion", "Gorgo", "Drull", "Fomor", "Korath", "Krampus"]);
+    // The player's own Krampus (G7), never the raid's (6).
+    expect(choices.map((one) => one.value)).toEqual(["", "1", "2", "3", "4", "7"]);
+    choose(".baiter-champion__type", "7");
+    // He hatches at power 0, as Korath does.
+    expect(panel.army.champions).toEqual([{ t: 7, l: 1, pl: 0 }]);
+    const levels = host.querySelector<HTMLSelectElement>(".baiter-champion__level")!;
+    expect([...levels.options].map((one) => one.value)).toEqual(["1", "2", "3", "4", "5", "6"]);
+    const unlocks = host.querySelector<HTMLSelectElement>(".baiter-champion__power")!;
+    const abilities = (): string => host.querySelector(".baiter-champion__abilities")!.textContent ?? "";
+    expect(unlocks.disabled).toBe(true);
+    expect(abilities()).toBe("Abilities: none before level 3");
+    choose(".baiter-champion__level", "4");
+    expect([...unlocks.options].map((one) => one.value)).toEqual(["0", "1", "2"]);
+    choose(".baiter-champion__power", "2");
+    expect(abilities()).toBe("Abilities: Frostbite · Ice Shards");
+    // He has Modes, as the others.
+    expect(host.querySelector<HTMLSelectElement>(".baiter-champion__mode")!.value).toBe("hybrid");
+    choose(".baiter-champion__mode", "offensive");
+    expect(panel.army.champions).toEqual([{ t: 7, l: 4, pl: 2, s: "offensive" }]);
+    choose(".baiter-champion__level", "5");
+    choose(".baiter-champion__power", "3");
+    expect(abilities()).toBe("Abilities: Frostbite · Ice Shards · Blizzard Stomp");
+    // Krallen may join him.
+    krallenBox().click();
+    expect(panel.army.champions.map((one) => one.t)).toEqual([7, 5]);
   });
 
   it("picks an ordinary champion at a level, crystal unlocks and Mode, and Krallen besides", () => {

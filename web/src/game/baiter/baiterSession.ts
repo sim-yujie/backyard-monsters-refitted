@@ -188,7 +188,8 @@ export const championPowerLevels = (t: number): number =>
 
 /**
  * Whether champion type `t` is picked by its crystal unlocks, 0 to 3:
- * Gorgo, Drull, Fomor and Korath (owner, 30 Nov 2026). Krallen keeps her own
+ * Gorgo, Drull, Fomor and Korath (owner, 30 Nov 2026), and a player's own
+ * Krampus (G7, patch 12.4). Krallen keeps her own
  * power level, 0 to 2.
  */
 export const hasCrystalUnlocks = (t: number): boolean => CRYSTAL_CHAMPION_TYPES.includes(t);
@@ -205,7 +206,7 @@ export const unlocksOf = (champion: Pick<TestChampion, "t" | "pl">): number => {
 /**
  * The power level `unlocks` crystal unlocks mean for champion type `t`
  * (`powerForAbilities`): Gorgo, Drull and Fomor hatch at 1, so 0/1/2/3
- * unlocks are power 1/2/3/4; Korath's are 0/1/2/3.
+ * unlocks are power 1/2/3/4; Korath's and the own Krampus's are 0/1/2/3.
  */
 export const powerOfUnlocks = (t: number, unlocks: number): number =>
   powerForAbilities(championByType(t) ?? "", unlocks);
@@ -228,8 +229,6 @@ export const maxUnlocksAt = (level: number): number => ABILITY_LEVELS.filter((fr
 const clampChampion = (champion: TestChampion): TestChampion | null => {
   const levels = championLevels(champion.t);
   if (levels <= 0 || !championByType(champion.t)) return null;
-  // The player's own Krampus is not shown to players yet (owner, 12 Dec 2026): a remembered or sent pick drops him.
-  if (championByType(champion.t) === OWNED_KRAMPUS_ID) return null;
   const l = Math.min(Math.max(Math.floor(champion.l) || 1, 1), levels);
   const top = hasCrystalUnlocks(champion.t)
     ? powerOfUnlocks(champion.t, maxUnlocksAt(l))
