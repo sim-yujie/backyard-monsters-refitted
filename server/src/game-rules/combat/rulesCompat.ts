@@ -319,8 +319,20 @@
  * joins the server's whole-health, whole-zombie-health, Krallen, wall-rule,
  * footprint-cells and Fomor "Aerial Defense first" lists (`battle.ts`), so an
  * attack started on it and landed after keeps every rule it was fought with.
+ *
+ * The raid timer (owner's pick A, desk raidtimer1, 20 Dec 2026; engine
+ * fidelity note 17, `RAID_QUIET_SECONDS`, `RAID_AFTER_LAST_WAVE_SECONDS`)
+ * moves no stored battle, so beta 12.2's 9f05c4c5b956e6fd is listed: it ends
+ * only a raid on the player's own yard (`BattleOptions.raid`), which no
+ * player attack is and which is never recorded as a defence replay
+ * (`docs/design/defence-replays.md`). Every attack, and so every defence
+ * replay, plays exactly as before. A raid is fought once on the server and
+ * played back on the page only up to the tick the server stopped at
+ * (`AttackSession.playScript`); the timer only cuts a raid short and never
+ * changes a tick before its end, so a page still on 12.2's rules plays a new
+ * raid the same as the server fought it.
  */
-export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
+export const COMPATIBLE_RULES_VERSIONS: readonly string[] = ["9f05c4c5b956e6fd"];
 
 /**
  * Whether a battle stamped with the rules version `stamp` plays to its stored

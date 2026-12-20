@@ -110,14 +110,21 @@ export const planWave = (input: WavePlanInput): WavePlan | null => {
  * Whether a wave's fight was a win (Flash's `WMATTACK` clean-up for an event,
  * `WMATTACK.as:851-858`): every group spawned and none of them left standing,
  * and more than 10% of the yard still standing (`_loc3_ <= _loc4_ * 0.1` is a
- * loss). A raid's raiders all turn back at its cap (`RAID_MAX_SECONDS` from
- * the first tick, the engine's `retreatAt`), so a fight that ran to the cap
- * had raiders left: a loss. One that ended sooner ended because none was left.
+ * loss). A fight the raid timer or the cap ended had raiders left
+ * (`raidersLeft`): a loss, as one that ran to the old 10-minute cap was. An
+ * outcome stored before the raid timer has no `raidersLeft`: one that ran to
+ * the cap (`RAID_MAX_SECONDS` from the first tick) had raiders left, and one
+ * that ended sooner ended because none was left.
  */
 export const WAVE_WIN_HEALTH = 0.1;
 
-export const waveBeaten = (outcome: { readonly ticks: number; readonly healthShare: number }): boolean =>
-  outcome.healthShare > WAVE_WIN_HEALTH && outcome.ticks < ticks(RAID_MAX_SECONDS);
+export const waveBeaten = (outcome: {
+  readonly ticks: number;
+  readonly healthShare: number;
+  readonly raidersLeft?: number;
+}): boolean =>
+  outcome.healthShare > WAVE_WIN_HEALTH &&
+  (outcome.raidersLeft === undefined ? outcome.ticks < ticks(RAID_MAX_SECONDS) : outcome.raidersLeft === 0);
 
 /** Total monsters in a wave, for the HUD's preview. */
 export const waveSize = (event: WaveEventDefinition, wave: number): number =>

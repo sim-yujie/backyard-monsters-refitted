@@ -187,6 +187,8 @@ import {
   ATTACK_COUNTDOWN_SECONDS,
   BEHAVIOUR_SPEED,
   RAID_MAX_SECONDS,
+  RAID_AFTER_LAST_WAVE_SECONDS,
+  RAID_QUIET_SECONDS,
   BOMBS,
   type BombStats,
   bombParticleDamage,
@@ -663,7 +665,7 @@ const ownCellMiddle = (
  *    for about 45.8 s, so {@link BattleOptions.raidSpawnsUntil} holds the
  *    fight open through the gaps between its spawns the way Flash's own horse
  *    did not (`BUILDING27.as:51-81`) — every wave must have landed, not only
- *    the field be empty. Either way {@link RAID_MAX_SECONDS} caps it. Flash
+ *    the field be empty. Either way the raid timer below caps it. Flash
  *    also ended a wild raid when no raider was still attacking, looting or
  *    hunting; a raider with nothing left to attack retreats and is gone (note
  *    7), so the two agree. A spawn off the pathing grid has no route, so the
@@ -673,6 +675,15 @@ const ownCellMiddle = (
  *    held open the same way (`raidSpawnsUntilOf`); a wave may bring a wild
  *    champion ({@link RaidEvent.champion}, which may leave after a set time)
  *    and a last wave with `retreat` sends every raider still here home.
+ *    The raid timer (owner's pick A, desk raidtimer1, 20 Dec 2026), not
+ *    Flash: once every wave has landed, a raid ends when
+ *    {@link RAID_QUIET_SECONDS} pass with no building or monster losing
+ *    health and no monster falling (either side), and in any case
+ *    {@link RAID_AFTER_LAST_WAVE_SECONDS} after its last wave lands. It ends
+ *    as the cap does, on the tick the time is up and without fighting it:
+ *    damage and loot are what they were, and the raiders left are frozen in
+ *    the battle (the screen walks them off, `walkOff.ts`). Hidden: nothing
+ *    shows a countdown. An attack never reads it.
  * 18. **The Spurtz Cannon (issue #313, `SpurtzCannon.as`).** Its burst, the
  *    shells' flight and the hatching are Flash's, and its shells, unlike
  *    note 1, are in the air until they land. Where it is not Flash: a shell
@@ -803,7 +814,7 @@ export interface BattleOptions {
   /**
    * The last tick a raid wave is due (fidelity note 17): a raid does not end
    * merely because no raider is on the field, only once this tick is behind
-   * it too (or {@link RAID_MAX_SECONDS}, whichever comes first) — set it to
+   * it too (or the raid timer's limits, whichever comes first) — set it to
    * the last wave's own tick, not one past it, so the caller's own
    * `runTo(tick); apply(event)` for that wave still lands first. Absent, 0:
    * every wave has already landed, as a wild raid's single wave at tick 0
@@ -3081,6 +3092,30 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const retreatAt = raid ? ticks(RAID_MAX_SECONDS) : countdown + ticks(RETREAT_GRACE_SECONDS);
   // Every wave must have landed, not only the field be empty (fidelity note 17).
   const raidSpawnsUntil = options.raidSpawnsUntil ?? 0;
+  /**
+   * The raid timer (fidelity note 17, owner's pick A, 20 Dec 2026): the last
+   * tick anything happened (a building or a monster lost health, a monster
+   * fell, a wave landed) and the last tick a wave landed anyone. Only a raid
+   * reads them.
+   */
+  let raidStirredAt = 0;
+  let raidLastWaveAt = 0;
+  const raidQuietTicks = ticks(RAID_QUIET_SECONDS);
+  const raidAfterLastWaveTicks = ticks(RAID_AFTER_LAST_WAVE_SECONDS);
+  /** Something happened this tick: the raid timer's quiet spell starts again. */
+  const stir = (): void => {
+    raidStirredAt = tick;
+  };
+  /**
+   * Whether the raid timer ends the raid on this tick: every wave has landed
+   * and either nothing has happened for {@link RAID_QUIET_SECONDS} or the
+   * last wave landed {@link RAID_AFTER_LAST_WAVE_SECONDS} ago.
+   */
+  const raidTimeUp = (): boolean => {
+    if (!raid || tick <= raidSpawnsUntil) return false;
+    if (tick - Math.max(raidLastWaveAt, raidSpawnsUntil) >= raidAfterLastWaveTicks) return true;
+    return creepsFlung > 0 && tick - raidStirredAt >= raidQuietTicks;
+  };
   const playerLevel = options.playerLevel ?? 20;
   const storageHitScalar = storageScalar(yard.kind);
   const wildMonsterAttack = isWildMonsterAttack(yard.kind);
@@ -3353,6 +3388,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    * what it held.
    */
   const destroy = (building: EngineBuilding, byAttacker: boolean): void => {
+    stir();
     building.hp = 0;
     end.changed(building);
     destroyedIds.push(building.id);
@@ -3471,6 +3507,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     // a building left on 0.4 falls, one left on 0.5 stands on 1.
     building.hp = healthAfter(building.hp - dealt);
     end.changed(building);
+    if (dealt > 0) stir();
     if (building.hp > 0) {
       if (byAttacker) {
         // Flash's `Loot` runs on the hit and marks an empty harvester looted
@@ -3489,6 +3526,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   };
 
   const recordDeath = (creep: Creep): void => {
+    stir();
     visual.push({
       kind: "death",
       tick,
@@ -3640,6 +3678,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       });
     }
     creep.hp = healthAfter(creep.hp - raw);
+    if (applied > 0) stir();
     const killed = creep.hp <= 0;
     if (killed) {
       creep.hp = 0;
@@ -4466,6 +4505,12 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
         if (!creep.friendly) creep.gone = true;
       }
     }
+    // The raid timer counts from here (fidelity note 17): a landing is news,
+    // and the cap runs from the last wave that brings anyone (`raidSpawnsUntilOf`).
+    stir();
+    if (event.champion !== undefined || Object.values(event.monsters).some((count) => count > 0)) {
+      raidLastWaveAt = tick;
+    }
     const radius = Math.max(0, event.r);
     const strength = event.strength ?? 1;
     const rage = Math.max(0, Math.round((event.rage ?? 0) * TICKS_PER_SECOND));
@@ -4716,6 +4761,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const damageCaged = (slot: CageSlot, raw: number): void => {
     const dealt = buffOn(defenderBuffs.monsterArmour, tick) ? raw * (1 - MONSTER_ARMOUR_BUFF) : raw;
     const hp = Math.max(0, healthAfter(slot.report.hp - dealt));
+    if (hp < slot.report.hp) stir();
     slot.report.hp = hp;
     if (slot.champion) slot.champion.hp = hp;
     if (hp <= 0) slot.pen = null;
@@ -9942,6 +9988,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     building.fired = true;
     building.hp = 0;
     end.changed(building);
+    stir();
     firedTraps.push(building.id);
     trapReports.push({ id: building.id, type: building.type, tick, damageDealt: dealt, kills });
     grid.removeBuilding(building);
@@ -10387,7 +10434,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (finished) return;
     tick += 1;
     pruneVisual();
-    if (tick >= retreatAt || (retreated && !anyAttackerLeft())) {
+    if (tick >= retreatAt || (retreated && !anyAttackerLeft()) || raidTimeUp()) {
       finished = true;
       return;
     }
