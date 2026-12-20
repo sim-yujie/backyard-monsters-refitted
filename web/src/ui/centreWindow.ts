@@ -240,6 +240,52 @@ const lengthOf = (element: HTMLElement, name: string): number => {
   return Number.isFinite(value) && value > 0 ? value : 0;
 };
 
+/** The boxes a middle window's content scrolls in: its body, or a tab's own scroll box inside it. */
+const SCROLL_BOXES = ".panel__body, .tab-scroll";
+
+const scrolls = (box: Element): boolean => /^(auto|scroll)$/.test(getComputedStyle(box).overflowY);
+
+/**
+ * How tall the window would be with nothing scrolled out of sight: its
+ * height now plus what its scroll boxes hide (the outermost of each, so a
+ * box inside another is not counted twice).
+ */
+export const contentHeight = (element: HTMLElement): number => {
+  const counted: Element[] = [];
+  let hidden = 0;
+  for (const box of element.querySelectorAll(SCROLL_BOXES)) {
+    const extra = box.scrollHeight - box.clientHeight;
+    if (extra <= 0 || !scrolls(box) || counted.some((outer) => outer.contains(box))) continue;
+    counted.push(box);
+    hidden += extra;
+  }
+  return element.offsetHeight + hidden;
+};
+
+/**
+ * Its minimum height: `--centre-min-height`, or for a window whose CSS sets
+ * `--centre-min-content: 1` (the Hatch tab) at least its whole content. Such
+ * a window stops above the dock only where all of it fits there, and else
+ * reaches down over the dock rather than scroll. Without it the Hatch tab
+ * stopped above the corner cluster's top (Collect all) on a 1919x919 screen
+ * and scrolled its last row and Add out of sight (ZxCristian, 19 Dec 2026),
+ * though below the cluster there was room enough.
+ */
+const minHeightOf = (element: HTMLElement): number => {
+  const own = lengthOf(element, "--centre-min-height");
+  return lengthOf(element, "--centre-min-content") > 0 ? Math.max(own, contentHeight(element)) : own;
+};
+
+/**
+ * For a window that counts its content: the parts in its scroll boxes,
+ * watched so the window is laid out again when they grow inside a window
+ * already capped (which keeps its size, so no resize of its own is heard).
+ */
+const contentParts = (element: HTMLElement): Element[] =>
+  lengthOf(element, "--centre-min-content") > 0
+    ? [...element.querySelectorAll(SCROLL_BOXES)].flatMap((box) => [...box.children])
+    : [];
+
 /**
  * Places the open middle window clear of the HUD, the dock and the Events
  * column as far as its minimum size lets it (`--centre-top`, `max-width`
@@ -264,7 +310,7 @@ const layoutCentreWindow = (element: HTMLElement): void => {
   const top = centreTop(element, origin);
   if (top === undefined) style.removeProperty("--centre-top");
   else style.setProperty("--centre-top", `${top}px`);
-  const minHeight = lengthOf(element, "--centre-min-height");
+  const minHeight = minHeightOf(element);
   const fit = fitCentreWindow(origin, element.offsetWidth, dockBoxes(layer, origin, minHeight === 0), {
     top,
     minWidth: lengthOf(element, "--centre-min-width"),
@@ -286,9 +332,23 @@ let watcher: ResizeObserver | null = null;
 let marks: MutationObserver | null = null;
 let watched: HTMLElement | null = null;
 let resizeHeard = false;
+/** The content parts watched for the open window (`contentParts`). */
+const parts = new Set<Element>();
+
+/** Watches the window's content parts not yet watched (a tab change brings new ones). */
+const watchParts = (element: HTMLElement): void => {
+  if (!watcher || watched !== element) return;
+  for (const part of contentParts(element)) {
+    if (parts.has(part)) continue;
+    parts.add(part);
+    watcher.observe(part);
+  }
+};
 
 const relayout = (): void => {
-  if (current) layoutCentreWindow(current.element);
+  if (!current) return;
+  layoutCentreWindow(current.element);
+  watchParts(current.element);
 };
 
 /** Its own inline style is what the layout writes: only another attribute counts. */
@@ -313,11 +373,14 @@ const watch = (element: HTMLElement): void => {
     marks.observe(element, { attributes: true });
   }
   watched = element;
+  watchParts(element);
 };
 
 const unwatch = (element: HTMLElement): void => {
   if (watched !== element) return;
   watcher?.unobserve(element);
+  for (const part of parts) watcher?.unobserve(part);
+  parts.clear();
   marks?.disconnect();
   watched = null;
 };

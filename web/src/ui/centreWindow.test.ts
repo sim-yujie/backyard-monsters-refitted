@@ -13,6 +13,7 @@ import {
   centreWindow,
   centredLayout,
   closeCentreWindow,
+  contentHeight,
   fitCentreWindow,
   onCentreWindowOpen,
   openCentreWindow,
@@ -382,6 +383,75 @@ describe("Middle windows: never over the dock (tester, 9 Nov)", () => {
     centreWindow(element, () => undefined).opened();
     // Measured from the cluster's top (496), not from Map's (640).
     expect(element.style.getPropertyValue("--centre-bottom")).toBe(`${720 - 496 + CENTRE_DOCK_GAP}px`);
+  });
+
+  describe("a window whose whole content is its minimum (the Hatch tab, ZxCristian 19 Dec 2026)", () => {
+    /** The Hatch tab at 1919x919: the corner cluster's top is Collect all's (695), 584px under the band's top. */
+    const hatchAt = (
+      layerHeight: number,
+      clusterTop: number,
+      shown: number,
+      hidden: number,
+    ): { element: HTMLElement; scroll: HTMLElement } => {
+      const layer = document.createElement("div");
+      layer.className = "overlay__layer";
+      const box = (element: Element, left: number, top: number, width: number, height: number): void => {
+        element.getBoundingClientRect = () => new DOMRect(left, top, width, height);
+      };
+      box(layer, 0, 0, 1919, layerHeight);
+      const hud = document.createElement("div");
+      hud.className = "hud hud--corner";
+      box(hud, 0, 0, 1919, 93);
+      const dock = document.createElement("div");
+      dock.className = "yard-dock";
+      const corner = document.createElement("div");
+      corner.className = "hud-new__corner";
+      box(corner, 1533, clusterTop, 386, layerHeight - clusterTop);
+      dock.append(corner);
+      const element = document.createElement("section");
+      element.className = "panel";
+      element.style.setProperty("--centre-min-height", "560px");
+      element.style.setProperty("--centre-min-content", "1");
+      Object.defineProperty(element, "offsetWidth", { value: 1208 });
+      Object.defineProperty(element, "offsetHeight", { value: shown });
+      box(element, 356, 99, 1208, shown);
+      const body = document.createElement("div");
+      body.className = "panel__body";
+      const scroll = document.createElement("div");
+      scroll.className = "tab-scroll";
+      scroll.style.overflowY = "auto";
+      Object.defineProperty(scroll, "clientHeight", { value: 400 });
+      Object.defineProperty(scroll, "scrollHeight", { value: 400 + hidden });
+      body.append(scroll);
+      element.append(body);
+      layer.append(dock, element);
+      document.body.append(hud, layer);
+      return { element, scroll };
+    };
+
+    it("counts what its scroll box hides in its content's height", () => {
+      const { element } = hatchAt(919, 695, 584, 71);
+      expect(contentHeight(element)).toBe(584 + 71);
+    });
+
+    it("reaches over the corner cluster rather than scroll when all of it does not fit above (1919x919)", () => {
+      const { element } = hatchAt(919, 695, 584, 71);
+      centreWindow(element, () => undefined).opened();
+      expect(element.style.getPropertyValue("--centre-bottom")).toBe(`${CENTRE_MIN_BOTTOM}px`);
+    });
+
+    it("still stops above the cluster where all of it fits there (1920x1080)", () => {
+      const { element } = hatchAt(1080, 856, 655, 0);
+      centreWindow(element, () => undefined).opened();
+      expect(element.style.getPropertyValue("--centre-bottom")).toBe(`${1080 - 856 + CENTRE_DOCK_GAP}px`);
+    });
+
+    it("is set for the Hatch tab on a computer only, not on a touch screen", () => {
+      const css = read("styles/hatch.css");
+      expect(css).toMatch(
+        /@media \(min-width: 620\.02px\) and \(min-height: 500\.02px\) and \(pointer: fine\) \{\s*\.overlay__layer > \.panel\.panel--centre\.monsters-screen\[data-tab="hatch"\] \{\s*--centre-min-content: 1;/,
+      );
+    });
   });
 
   it("reads the window's minimum width from its CSS and keeps it, over Events", () => {
