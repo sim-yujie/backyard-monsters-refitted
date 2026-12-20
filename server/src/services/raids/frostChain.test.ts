@@ -30,6 +30,9 @@ const HOUR = 3600;
 const START = 1_797_609_600;
 const RUN: FrostWindow = { startsAt: START, endsAt: START + 14 * 24 * HOUR, chance: 50, gapHours: 23, ringDays: [5, 6, 7, 8, 9], lootEach: [3_000_000, 4_000_000, 5_000_000, 6_000_000, 8_000_000], lootGoo: [1_200_000, 1_600_000, 2_000_000, 2_400_000, 3_200_000], helperShiny: 5, helpsPerDay: 5, helperMinDamage: 20 };
 const NOW = START + 2 * HOUR;
+/** Empire points for level 30 (`experiencePoints.ts`) and for level 29, one point short. */
+const LEVEL_30 = "33749097";
+const LEVEL_29 = "33749096";
 
 const yard = (): BuildingDataMap => ({
   "1": { id: 1, t: 14, l: 3, x: 0, y: 0 } as BuildingData,
@@ -45,7 +48,7 @@ const chainAt = (step: number, lastAt: number | null): FrostChainRecord => ({
 
 const facts = (extra: Partial<FrostChainFacts> = {}, save: Partial<FrostChainFacts["save"]> = {}): FrostChainFacts => ({
   window: RUN,
-  save: { type: "main", mapversion: 2, buildingdata: yard(), buildinghealthdata: {}, tutorialstage: 205, ...save },
+  save: { type: "main", mapversion: 2, buildingdata: yard(), buildinghealthdata: {}, tutorialstage: 205, points: LEVEL_30, basevalue: "0", ...save },
   chain: chainInRun(NO_FROST_CHAIN, RUN),
   now: NOW,
   screen: "yard",
@@ -80,7 +83,7 @@ describe("the chain's due rule", () => {
     const inGuide = { tutorialstage: 205, onboarding: { v: 1, guide: { state: "active", step: "raid" } } };
     expect(frostChainDueCheck({ ...facts({}, inGuide as never), skipTutorial: true })).toBe("tutorial");
     expect(frostChainDueCheck(facts({}, { tutorialstage: 205, onboarding: { v: 1, guide: { state: "pending" } } } as never))).toBe("tutorial");
-    expect(frostChainPausesWildRaids(RUN, { type: "main", mapversion: 2, ...inGuide } as never, NO_FROST_CHAIN, NOW, true)).toBe(false);
+    expect(frostChainPausesWildRaids(RUN, { type: "main", mapversion: 2, points: LEVEL_30, ...inGuide } as never, NO_FROST_CHAIN, NOW, true)).toBe(false);
     expect(frostChainDueCheck(facts({}, { tutorialstage: 201, buildingdata: { "1": { id: 1, t: 14, l: 1 } as BuildingData } }))).toBeNull();
   });
 
@@ -139,6 +142,53 @@ describe("on a dev server's fast clock (FROSTMAW_DEV_DAY_SECONDS)", () => {
   });
 });
 
+describe("level 30 and up (owner, 20 Dec 2026, desk frostlvl1)", () => {
+  const low = { points: LEVEL_29, basevalue: "0" };
+  test("a chain not begun waits below level 30: no step at all", () => {
+    expect(frostChainDueCheck(facts({}, low))).toBe("level");
+    expect(frostChainDueCheck(facts({}, { points: "0", basevalue: "0" }))).toBe("level");
+    expect(frostChainDueCheck(facts({}, { points: null, basevalue: null }))).toBe("level");
+    // After the guided start's gate: a player still in it is told "tutorial".
+    expect(frostChainDueCheck(facts({}, { ...low, tutorialstage: 100 }))).toBe("tutorial");
+  });
+
+  test("and holds none of their wild raids back", () => {
+    expect(frostChainPausesWildRaids(RUN, { type: "main", mapversion: 2, tutorialstage: 205, ...low }, NO_FROST_CHAIN, NOW, false)).toBe(false);
+  });
+
+  test("a chain begun carries on below level 30, wild raids still paused", () => {
+    expect(frostChainDueCheck(facts({ chain: chainAt(2, NOW - 23 * HOUR) }, low))).toBeNull();
+    expect(frostChainDueCheck(facts({ chain: chainAt(1, NOW - 23 * HOUR) }, low))).toBeNull();
+    expect(frostChainDueCheck(facts({ chain: chainAt(4, NOW - 23 * HOUR) }, low))).toBeNull();
+    expect(frostChainDueCheck(facts({ chain: chainAt(2, NOW - HOUR) }, low))).toBe("tooSoon");
+    expect(frostChainPausesWildRaids(RUN, { type: "main", mapversion: 2, tutorialstage: 205, ...low }, chainAt(2, NOW), NOW, false)).toBe(true);
+    // Done is done, at any level.
+    expect(frostChainDueCheck(facts({ chain: chainAt(5, NOW) }, low))).toBe("done");
+    expect(frostChainPausesWildRaids(RUN, { type: "main", mapversion: 2, tutorialstage: 205, ...low }, chainAt(5, NOW), NOW, false)).toBe(false);
+  });
+
+  test("level 30 and up at step 0: step 1 is due", () => {
+    expect(frostChainDueCheck(facts({}, { points: LEVEL_30, basevalue: "0" }))).toBeNull();
+    // Points and base value add up (the profile's level).
+    expect(frostChainDueCheck(facts({}, { points: "33000000", basevalue: "749097" }))).toBeNull();
+    expect(frostChainDueCheck(facts({}, { points: "500000000", basevalue: "0" }))).toBeNull();
+  });
+
+  test("reaching level 30 while the run is on starts the chain on the next load", () => {
+    const record = chainInRun(NO_FROST_CHAIN, RUN);
+    expect(frostChainDueCheck(facts({ chain: record }, low))).toBe("level");
+    expect(frostChainDueCheck(facts({ chain: record, now: NOW + 3 * 24 * HOUR }, { points: LEVEL_30, basevalue: "0" }))).toBeNull();
+    expect(frostChainPausesWildRaids(RUN, { type: "main", mapversion: 2, tutorialstage: 205, points: LEVEL_30, basevalue: "0" }, NO_FROST_CHAIN, NOW, false)).toBe(true);
+  });
+
+  test("a chain of last year's run at step 3 counts as not begun in this run", () => {
+    const lastYear: FrostChainRecord = { ...chainAt(3, START - 400 * 24 * HOUR), runStart: START - 365 * 24 * HOUR };
+    expect(frostChainDueCheck(facts({ chain: chainInRun(lastYear, RUN) }, low))).toBe("level");
+    expect(frostChainPausesWildRaids(RUN, { type: "main", mapversion: 2, tutorialstage: 205, ...low }, lastYear, NOW, false)).toBe(false);
+    expect(frostChainDueCheck(facts({ chain: chainInRun(lastYear, RUN) }))).toBeNull();
+  });
+});
+
 describe("the steps", () => {
   test("in order: 1 and 2 have no raid, 3-5 are raids", () => {
     expect([1, 2, 3, 4, 5].map(isRaidStep)).toEqual([false, false, true, true, true]);
@@ -167,7 +217,7 @@ describe("the steps", () => {
 });
 
 describe("the pause on wild raids", () => {
-  const save = { type: "main", mapversion: 2, tutorialstage: 205 } as const;
+  const save = { type: "main", mapversion: 2, tutorialstage: 205, points: LEVEL_30, basevalue: "0" } as const;
   test("from the run's start until step 5 is done; none outside a run", () => {
     expect(frostChainPausesWildRaids(RUN, save, NO_FROST_CHAIN, NOW, false)).toBe(true);
     expect(frostChainPausesWildRaids(RUN, save, chainAt(4, NOW), NOW, false)).toBe(true);
