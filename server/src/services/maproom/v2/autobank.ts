@@ -5,6 +5,7 @@ import {
   weightedFactor,
   type ProductionFactor,
 } from "../../alliance/productionHistory.js";
+import { countAfterCommit, noteAllianceEvents } from "../../alliance/allianceProgress.js";
 import { Save } from "../../../database/models/save.model.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { BaseType } from "../../../enums/Base.js";
@@ -602,7 +603,24 @@ export const autobankYard = async (
   const { rates, changes } = await outpostIncomes(em, main, now, inHand);
   if (Object.keys(rates).length === 0) return payAutobank(main, rates, now, completed, changes);
   const factor = await productionScheduleOfUser(em, main.saveuserid);
-  return payAutobank(main, rates, now, completed, changes, factor);
+  const report = payAutobank(main, rates, now, completed, changes, factor);
+  noteHarvest(main.saveuserid, report);
+  return report;
+};
+
+/**
+ * Midas's "Harvest resources" goal counts outpost income too (owner, 19 Dec
+ * 2026, desk goal-audit1), as `controllers/yard/bank.ts` counts a main-yard
+ * bank tap: only what landed under the storage cap (`paid`, never the
+ * overflow). Each interval is paid once under the main row's lock (the file
+ * comment), and outposts never bank by hand, so nothing is counted twice. Only
+ * the surface's main pool is paid here, never the Inferno purse. Queued with
+ * the caller's transaction ({@link noteAllianceEvents} inside
+ * `countAfterCommit`), so a rolled-back payout counts nothing.
+ */
+const noteHarvest = (userid: number, report: AutobankReport) => {
+  const { r1, r2, r3, r4 } = report.paid;
+  noteAllianceEvents(userid, { harvest: r1 + r2 + r3 + r4 });
 };
 
 /**
@@ -620,15 +638,18 @@ export const autobankOwner = async (
   em: EntityManager,
   saveuserid: number
 ): Promise<AutobankReport | null> =>
-  em.transactional(async (tx) => {
-    const main = await tx.findOne(
-      Save,
-      { saveuserid, type: BaseType.MAIN },
-      { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
-    );
-    if (!main || isAttackActive(main)) return null;
+  // The harvest goal progress the payout notes counts only once this commits.
+  countAfterCommit(() =>
+    em.transactional(async (tx) => {
+      const main = await tx.findOne(
+        Save,
+        { saveuserid, type: BaseType.MAIN },
+        { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
+      );
+      if (!main || isAttackActive(main)) return null;
 
-    const report = await autobankYard(tx, main, getCurrentDateTime());
-    await tx.flush();
-    return report;
-  });
+      const report = await autobankYard(tx, main, getCurrentDateTime());
+      await tx.flush();
+      return report;
+    })
+  );
