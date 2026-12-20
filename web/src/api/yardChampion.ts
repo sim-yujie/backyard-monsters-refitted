@@ -403,7 +403,7 @@ export const championActions = (store: YardStore, api: ChampionApi = championApi
       key: ChampionKey.crystal,
       check: (reader) => {
         if (!CRYSTAL_CHAMPION_TYPES.includes(type)) {
-          return refuse("notCrystalChampion", "Crystals unlock Gorgo, Drull, Fomor and Korath only.");
+          return refuse("notCrystalChampion", "Crystals unlock Gorgo, Drull, Fomor, Korath and Krampus only.");
         }
         // As the server: only a champion the player owns (owner, 29 Nov 2026).
         const owned = ownedEntry(reader.save.champion, type);
