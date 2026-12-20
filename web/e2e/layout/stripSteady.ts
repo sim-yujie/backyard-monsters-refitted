@@ -14,7 +14,7 @@ import type { Profile } from "./profiles";
  * four of "+999.9K" or "+999,999", the retreat grace "Retreating 1:45"),
  * with the game's own writes held off meanwhile, and Retreat and the speed
  * switch must sit in the same place every time, whole on the screen. On a
- * phone each loot figure must also stay inside its slot. A phone upright is
+ * phone no loot figure may run into the next icon or out of the tray. A phone upright is
  * checked at 360 x 667 too, the screen in the report.
  */
 
@@ -81,13 +81,22 @@ const pinAndMeasure = (args: { readouts: Readouts; tolerance: number }): StripFa
   }
   const lootOver: string[] = [];
   const phone = window.matchMedia("(max-width: 620px), (max-height: 500px)").matches;
-  if (phone) {
-    for (const amount of document.querySelectorAll(".attack-strip__loot:not([hidden]) .res-amount")) {
-      const slot = amount.getBoundingClientRect();
-      const value = amount.querySelector(".res-amount__value")?.getBoundingClientRect();
-      if (value && value.right > slot.right + args.tolerance)
-        lootOver.push(`"${amount.querySelector(".res-amount__value")?.textContent}" runs ${Math.round(value.right - slot.right)} px out of its slot`);
-    }
+  const tray = document.querySelector(".attack-strip__loot:not([hidden])");
+  if (phone && tray) {
+    // A figure may use its slot's own padding, but never reach the next
+    // amount's icon (the live report's "+306.2K" over the Pebbles) or run
+    // out of the tray.
+    const amounts = [...tray.querySelectorAll(".res-amount")];
+    const trayRight = tray.getBoundingClientRect().right;
+    amounts.forEach((amount, index) => {
+      const value = amount.querySelector(".res-amount__value");
+      const valueBox = value?.getBoundingClientRect();
+      if (!valueBox) return;
+      const next = amounts[index + 1]?.querySelector(".res-icon")?.getBoundingClientRect();
+      const limit = next && Math.abs(next.top - valueBox.top) < valueBox.height ? next.left : trayRight;
+      if (valueBox.right > limit + args.tolerance)
+        lootOver.push(`"${value?.textContent}" runs ${Math.round(valueBox.right - limit)} px into ${next ? "the next icon" : "the tray's edge"}`);
+    });
   }
   return { retreat: where(retreat), speed: where(speed), offScreen, lootOver };
 };
