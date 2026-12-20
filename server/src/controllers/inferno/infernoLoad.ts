@@ -145,7 +145,7 @@ export const infernoLoad: KoaController = async (ctx) => {
   await awaitOwnLanding(ctx.authUser.userid);
   await closeBeforeInfernoLoad(ctx.authUser.userid);
   // And a Descent or Moloch tribe attack they left (`finaliseRowlessAttack.ts`).
-  await finaliseRowlessAttacksOf(ctx.authUser.userid, "inferno-load");
+  await finaliseRowlessAttacksOf(ctx.authUser.userid, "inferno-load", false);
   // Moloch's Inferno raids (beta 11), as the main yard's load treats wild
   // raids (patch 7.5): a fight whose finish could already land is landed
   // before the yard is read; one left sooner, or any with the game closed,
