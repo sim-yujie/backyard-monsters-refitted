@@ -154,6 +154,11 @@ export interface ReplayInput {
    * patch 11.4 (`BattleOptions.fomorAerialFirst`).
    */
   readonly fomorAerialFirst?: boolean;
+  /**
+   * False fights a player's own Krampus by his level, as the rules before
+   * patch 12.4 did (`BattleOptions.krampusCrystals`).
+   */
+  readonly krampusCrystals?: boolean;
 }
 
 /**
@@ -313,6 +318,7 @@ export const replayAttack = (input: ReplayInput): ReplayOutcome => {
     ...(input.wallStopsChase === false ? { wallStopsChase: false } : {}),
     ...(input.footprintCells === false ? { footprintCells: false } : {}),
     ...(input.fomorAerialFirst === false ? { fomorAerialFirst: false } : {}),
+    ...(input.krampusCrystals === false ? { krampusCrystals: false } : {}),
   };
 
   const battle = createBattle(yard, options);

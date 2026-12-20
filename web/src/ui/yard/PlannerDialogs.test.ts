@@ -5,6 +5,7 @@ import {
   applyPanel,
   describeLoadProblems,
   didNotFitPanel,
+  draftPanel,
   type ApplyPanelOptions,
 } from "./PlannerDialogs";
 
@@ -105,6 +106,12 @@ describe("the load banner", () => {
     expect(problems({ cleared: 1 })).toContain("1 building built since this layout is in Stored.");
   });
 
+  it("a restored unsaved plan is a plan, not a layout (owner, 20 Dec 2026)", () => {
+    expect(problems({ name: "Your unsaved plan", noun: "plan", cleared: 1 })).toBe(
+      "“Your unsaved plan”: 1 building built since this plan is in Stored. Place them before Apply.",
+    );
+  });
+
   it("names the layout's expansion and the player's own when the plot is the reason", () => {
     expect(problems({ yardExpansion: 2, didNotFit: 5, didNotFitStored: 2 })).toBe(
       "“Turtle” was made for expansion 4 and you are at 2. 2 saved buildings did not fit and are in Stored. 5 saved buildings did not fit and stayed where they stood. Place them before Apply.",
@@ -176,5 +183,20 @@ describe("what a load could not place", () => {
 
     expect(panel.element.textContent).not.toContain("made for expansion");
     expect(panel.element.textContent).toContain("1 saved building did not fit.");
+  });
+});
+
+describe("the unsaved plan's question (owner, 20 Dec 2026)", () => {
+  it("asks with the time, has Restore and Discard and no close", () => {
+    const onRestore = vi.fn();
+    const onDiscard = vi.fn();
+    const panel = draftPanel({ when: "14:32", onRestore, onDiscard }).mount(document.body);
+    expect(panel.element.textContent).toContain("You have an unsaved plan from 14:32. Restore it?");
+    expect(panel.element.querySelector('[aria-label="Close"]')).toBeNull();
+    panel.element.querySelector<HTMLButtonElement>(".planner-draft__restore")!.click();
+    panel.element.querySelector<HTMLButtonElement>(".planner-draft__discard")!.click();
+    expect(onRestore).toHaveBeenCalledTimes(1);
+    expect(onDiscard).toHaveBeenCalledTimes(1);
+    panel.close();
   });
 });

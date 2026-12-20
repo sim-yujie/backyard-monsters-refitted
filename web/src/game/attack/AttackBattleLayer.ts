@@ -13,6 +13,7 @@ import { KrampusSpikesFx } from "./krampusSpikes/spikesFx";
 import { FomorBoltFx, boltSize, paintedFomorBolt } from "./fomorBolt/fomorBoltFx";
 import {
   KORATH_ID,
+  OWNED_KRAMPUS_ID,
   KRAMPUS_ICE_SHARDS_LEVEL,
   isKrampus,
   QUAKE_STRIKE_FRAME,
@@ -3301,7 +3302,8 @@ export class AttackBattleLayer {
     if (!caster?.champion) return null;
     const flying = this.views.get(event.creepTargetId)?.snapshot?.flying === true;
     if (!flying) return null;
-    const power = caster.monsterId === KORATH_ID ? this.championPowerOf(caster) : undefined;
+    const power =
+      caster.monsterId === KORATH_ID || caster.monsterId === OWNED_KRAMPUS_ID ? this.championPowerOf(caster) : undefined;
     return flyerShotOf(caster.monsterId, caster.level, flying, power);
   }
 

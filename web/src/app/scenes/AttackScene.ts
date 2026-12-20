@@ -851,7 +851,9 @@ export class AttackScene implements Scene {
     clock.className = "attack-strip__clock";
     clock.setAttribute("role", "timer");
     clock.setAttribute("aria-live", "off");
-    clock.textContent = "—:——";
+    // En dashes, as wide as digits: the clock keeps one width from the first
+    // frame (#114, attack.css).
+    clock.textContent = "–:––";
 
     // The broken wall and "37%" (less-text job 8): no word, so Retreat stays
     // on the one row even on the narrowest phones (#381). The wall says "Yard
@@ -859,6 +861,8 @@ export class AttackScene implements Scene {
     const damage = document.createElement("span");
     damage.className = "attack-strip__readout attack-strip__damage";
     const damageValue = document.createElement("span");
+    // Room for "100%" from the start (#114, attack.css), so the readout never grows.
+    damageValue.className = "attack-strip__damage-value";
     damageValue.textContent = "0%";
     damage.append(gameIcon("yarddamage2", { size: 24, label: "Yard damage" }), damageValue);
 

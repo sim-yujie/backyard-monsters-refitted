@@ -93,6 +93,14 @@ describe("an arena fighter", () => {
     expect(arenaAbilities(fighter(5, 0, 5))).toEqual([]);
   });
 
+  it("gives a player's own Krampus (7) crystal unlocks: his abilities follow them, not his level (patch 12.4)", () => {
+    expect(clampFighter(fighter(7, 3), DEFAULT_ARENA.attacker)).toEqual({ t: 7, l: 6, unlocks: 3 });
+    expect([0, 1, 2, 3].map((unlocks) => arenaPower(fighter(7, unlocks)))).toEqual([0, 1, 2, 3]);
+    expect(arenaAbilities(fighter(7, 0))).toEqual(["Unstoppable"]);
+    expect(arenaAbilities(fighter(7, 1))).toEqual(["Unstoppable", "Frostbite"]);
+    expect(arenaAbilities(fighter(7, 3, 1))).toEqual(["Unstoppable", "Frostbite", "Ice Shards", "Blizzard Stomp"]);
+  });
+
   it("names the abilities an unlock count brings; Korath's still wait for his level", () => {
     expect(arenaAbilities(fighter(1, 0))).toEqual([]);
     expect(arenaAbilities(fighter(1, 2))).toEqual(["Stone Skin", "Chest Pound"]);

@@ -1830,6 +1830,73 @@ describe("a layout with buildings in the drawer", () => {
   });
 });
 
+/* ── The unsaved plan's restore (owner, 20 Dec 2026) ─────────────────────── */
+
+describe("restoring an unsaved plan", () => {
+  const draftLayout = (): Layout => ({
+    slot: -1,
+    name: "Your unsaved plan",
+    version: LAYOUT_VERSION,
+    expansion: 0,
+    updatedAt: 1_700_000_000,
+    nodes: [
+      { id: 1, t: 20, x: 0, y: 200 },
+      { id: 3, t: 17, x: -300, y: -300 },
+    ],
+    stored: [{ id: 2, t: 20 }],
+  });
+
+  it("puts positions and the drawer back as one undo, leaving the plan unsaved", () => {
+    const harness = planner();
+    harness.session.restore(draftLayout(), null, "");
+
+    expect(at(harness, 1)).toEqual({ x: 0, y: 200 });
+    expect(harness.session.plan.storedIds()).toEqual([2]);
+    const state = harness.session.state();
+    expect(state.dirty).toBe(true);
+    expect(state.slot).toBeNull();
+    expect(state.undoLabel).toBe("Restore unsaved plan");
+
+    harness.session.undo();
+    expect(at(harness, 1)).toEqual({ x: 0, y: 0 });
+    expect(harness.session.plan.storedIds()).toEqual([]);
+  });
+
+  it("keeps the slot the plan belonged to, so Save goes back to it", () => {
+    const harness = planner();
+    harness.session.restore(draftLayout(), 3, "Ring");
+    expect(harness.session.state().slot).toBe(3);
+    expect(harness.session.state().slotName).toBe("Ring");
+    expect(harness.session.state().dirty).toBe(true);
+  });
+
+  it("a yard changed since: a building gone is skipped, one built on a restored spot goes in the drawer", () => {
+    // Tower 2 sold; tower 4 built since, standing where the plan puts tower 1.
+    const harness = planner({
+      buildings: [
+        { id: 1, t: 20, X: 0, Y: 0 },
+        { id: 3, t: 17, X: -300, Y: -300 },
+        { id: 4, t: 20, X: 0, Y: 200 },
+      ],
+    });
+    const result = harness.session.restore(draftLayout(), null, "");
+
+    expect(at(harness, 1)).toEqual({ x: 0, y: 200 });
+    expect(result.cleared.map((miss) => miss.id)).toEqual([4]);
+    expect(harness.session.plan.storedIds()).toEqual([4]);
+    expect(harness.session.plan.validate().valid).toBe(true);
+    // Apply waits until it is placed.
+    expect(harness.session.checklist().ok).toBe(false);
+  });
+
+  it("a read-only planner restores nothing", () => {
+    const harness = planner({ readOnly: true });
+    harness.session.restore(draftLayout(), null, "");
+    expect(at(harness, 1)).toEqual({ x: 0, y: 0 });
+    expect(harness.session.state().canUndo).toBe(false);
+  });
+});
+
 /* ── Upgrade walls: picking (owner, 2026-11-04) ───────────────────────────── */
 
 describe("wall picking", () => {

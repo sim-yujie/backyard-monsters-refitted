@@ -122,6 +122,15 @@ export interface RaidFightOutcome {
   readonly defenderChampions: readonly { readonly t: number; readonly hp: number }[];
   readonly creepsFlung: number;
   readonly creepsKilled: number;
+  /**
+   * Raiders still standing when the fight ended: 0 when it ended because none
+   * was left, more when the raid timer (`RAID_QUIET_SECONDS`,
+   * `RAID_AFTER_LAST_WAVE_SECONDS`), a `retreat` wave or the cap ended it and
+   * they left. Logged with a wave's landing; it does not decide the wave
+   * (`waveBeaten`: one the raid timer ended counts as won).
+   * Absent on an outcome stored before the raid timer.
+   */
+  readonly raidersLeft?: number;
   readonly digest: string;
 }
 
@@ -198,6 +207,7 @@ export const fightRaid = (input: RaidFightInput): RaidFightOutcome => {
     defenderChampions: state.defenderChampions.map((caged) => ({ t: caged.t, hp: caged.hp })),
     creepsFlung: state.creepsFlung,
     creepsKilled: state.creepsKilled,
+    raidersLeft: state.creepsAlive,
     digest: digestState(battle.checkpoint()),
   };
 };

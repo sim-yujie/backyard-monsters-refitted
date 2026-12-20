@@ -123,13 +123,18 @@
    number, so the strip covers less of the battle (it was icon over number,
    44 px). Four of "+999.9K" still share the row from 360 px. */
 @media (max-width: 620px) {
+  /* 12 px figures in a tray 8 px from its rim, so four of "+999.9K" keep
+     inside their quarters: at 13 px each ran a few pixels into the next
+     icon (#114). */
   :root[data-skin] .kit.win-attack-strip .attack-strip__loot:not([hidden]) {
     height: 30px;
+    padding-inline: 8px;
+    font-size: 12px;
   }
 
   .kit.win-attack-strip .attack-strip__loot .res-amount {
     flex-direction: row;
-    gap: 4px;
+    gap: 3px;
   }
 
   .kit.win-attack-strip .attack-strip__loot .res-list > .res-amount + .res-amount {
@@ -143,6 +148,22 @@
   /* The bolt and the neighbour bonus hanging under the strip: opaque tin, not glass. */
   :root[data-skin] .kit.win-attack-strip :is(.attack-strip__boosts, .attack-strip__neighbours) {
     background: none;
+  }
+}
+
+/* The narrowest phones (360 px): the quarters a little wider, the icons a
+   little smaller, so "+999.9K" still keeps inside (#114). */
+@media (max-width: 380px) {
+  :root[data-skin] .kit.win-attack-strip .attack-strip__loot:not([hidden]) {
+    padding-inline: 6px;
+  }
+
+  .kit.win-attack-strip .attack-strip__loot .res-list {
+    gap: 0 2px;
+  }
+
+  .kit.win-attack-strip .attack-strip__loot .res-amount > .res-icon {
+    height: 16px;
   }
 }
 

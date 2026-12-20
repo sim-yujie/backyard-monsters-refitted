@@ -152,12 +152,12 @@ export const hasFlame = (id: string, power: number): boolean =>
  */
 export const hasFireball = (id: string, level: number, power: number): boolean =>
   (id === KORATH_ID && power >= KORATH_POWER_FIREBALL && level > 3) ||
-  (isKrampus(id) && level >= KRAMPUS_ICE_SHARDS_LEVEL);
+  krampusAbilities(id, level, power) >= 2;
 
 /** The quake, from power level 3 at level 5 and up (`Korath.as:184`). */
 export const hasQuake = (id: string, level: number, power: number): boolean =>
   (id === KORATH_ID && power >= KORATH_POWER_STOMP && level > 4) ||
-  (isKrampus(id) && level >= KRAMPUS_BLIZZARD_LEVEL);
+  krampusAbilities(id, level, power) >= 3;
 
 /** The fireball deals a quarter of his damage, as an `int` (`Korath.as:114`). */
 export const KORATH_FIREBALL_DIVISOR = 4;
@@ -449,10 +449,10 @@ export const krampusSightCut = (level: number): number => krampusRung(KRAMPUS_SI
 
 /*
  * Krampus's three active abilities (owner, 27 Nov 2026: "3 'active' abilities
- * similar to Korath"), beside his frost aura. He is the frost tribe's and
- * never a player's, so no power level unlocks them (the raids bring him at
- * power 0): his level does, as Korath's level gates his fireball and quake.
- * PROPOSED for the owner's desk.
+ * similar to Korath"), beside his frost aura. The raid's Krampus (G6) gets
+ * them by his level, as Korath's level gates his fireball and quake; a
+ * player's own (G7) by the crystals spent on him ({@link krampusAbilities}).
+ * The levels below are G6's.
  *
  * 1. Frostbite (every level): each blow and ice shard leaves
  *    frostbite on the monster or building it hit (`frost.ts`, the frost
@@ -476,6 +476,41 @@ export const krampusSightCut = (level: number): number => krampusRung(KRAMPUS_SI
  *    Korath's Fists of Doom.
  */
 export const KRAMPUS_FROSTBITE_SHARE = 0.15;
+
+/**
+ * How many of Krampus's three abilities fight, in unlock order (1 Frostbite
+ * with its tower freeze, 2 Ice Shards, 3 Blizzard Stomp); 0 for any other
+ * champion. His frost aura and Unstoppable are not counted: they are
+ * always on.
+ *
+ * - The raid's and the Wasteland's Krampus (G6) by his level, as before:
+ *   Frostbite at every level, Ice Shards from {@link KRAMPUS_ICE_SHARDS_LEVEL},
+ *   Blizzard Stomp from {@link KRAMPUS_BLIZZARD_LEVEL}.
+ * - A player's own Krampus (G7) by the Monster Madness crystals spent on him
+ *   (owner, 20 Dec 2026: "Krampus should get his 3 abilities from crystals,
+ *   same as the others"): his power level, which hatches at 0 and holds his
+ *   count as Korath's does (`championAbilities.ts` `powerForAbilities`,
+ *   `services/events/championCrystals.ts`). Before this he fought by his
+ *   level as G6 does; a battle fought under those rules sets his power to
+ *   {@link krampusLevelAbilities} instead (`BattleOptions.krampusCrystals`).
+ */
+export const krampusAbilities = (id: string, level: number, power: number): number => {
+  if (id === KRAMPUS_ID) return krampusLevelAbilities(level);
+  if (id !== OWNED_KRAMPUS_ID) return 0;
+  return Math.min(Math.max(Math.floor(power) || 0, 0), 3);
+};
+
+/** Krampus's abilities by his level, the raid boss's rule ({@link krampusAbilities}). */
+export const krampusLevelAbilities = (level: number): number =>
+  1 + (level >= KRAMPUS_ICE_SHARDS_LEVEL ? 1 : 0) + (level >= KRAMPUS_BLIZZARD_LEVEL ? 1 : 0);
+
+/**
+ * Whether a Krampus's blows and shards leave Frostbite, and his blows on a
+ * tower may freeze it ({@link krampusFreezeChance}): ability 1
+ * ({@link krampusAbilities}).
+ */
+export const hasFrostbite = (id: string, level: number, power: number): boolean =>
+  krampusAbilities(id, level, power) >= 1;
 export const KRAMPUS_ICE_SHARDS_LEVEL = 4;
 export const KRAMPUS_SHARD_SLOW = 30;
 export const KRAMPUS_SHARD_SECONDS = 2;

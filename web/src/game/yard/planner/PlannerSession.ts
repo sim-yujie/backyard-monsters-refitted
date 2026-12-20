@@ -1019,24 +1019,45 @@ export class PlannerSession {
       this.plan.move(result.entries, false);
       this.plan.setStored(result.places, false);
     } else {
-      // One command for every part of a load: the drawer and the positions
-      // are one gesture and have to be one undo. Reverted backwards, so the drawer refills before the moves
-      // are undone and empties after.
-      const label = `Load “${layout.name}”`;
-      const setStored = (batch: readonly StoreEntry[], reverse: boolean) =>
-        this.plan.setStored(batch, reverse);
-      const parts = [
-        ...(result.lifts.length > 0 ? [storeCommand(result.lifts, setStored, label)] : []),
-        moveCommand(result.entries, (batch, reverse) => this.plan.move(batch, reverse), label),
-        ...(result.places.length > 0 ? [storeCommand(result.places, setStored, label)] : []),
-      ];
-      this.stack.push(parts.length === 1 ? parts[0]! : compositeCommand(label, parts));
+      this.pushLoad(result, `Load “${layout.name}”`);
       this.slot = layout.slot;
       this.slotName = layout.name;
     }
 
     this.afterHistory();
     return result;
+  }
+
+  /**
+   * Puts an unsaved plan back (the planner's draft, `draft.ts`): the same
+   * load as a slot's, "Clear first" included, as one undo, but it keeps the
+   * slot the plan belonged to rather than naming one, and it leaves the plan
+   * dirty, since nothing of it is saved anywhere but this device.
+   */
+  restore(layout: Layout, slot: number | null, slotName: string): LoadResult {
+    this.dismissPreview();
+    const result = planLoad(this.plan, layout);
+    if (this.readOnly) return result;
+    this.pushLoad(result, "Restore unsaved plan");
+    this.slot = slot;
+    this.slotName = slot === null ? "" : slotName;
+    this.afterHistory();
+    return result;
+  }
+
+  /**
+   * One command for every part of a load: the drawer and the positions are
+   * one gesture and have to be one undo. Reverted backwards, so the drawer
+   * refills before the moves are undone and empties after.
+   */
+  private pushLoad(result: LoadResult, label: string): void {
+    const setStored = (batch: readonly StoreEntry[], reverse: boolean) => this.plan.setStored(batch, reverse);
+    const parts = [
+      ...(result.lifts.length > 0 ? [storeCommand(result.lifts, setStored, label)] : []),
+      moveCommand(result.entries, (batch, reverse) => this.plan.move(batch, reverse), label),
+      ...(result.places.length > 0 ? [storeCommand(result.places, setStored, label)] : []),
+    ];
+    this.stack.push(parts.length === 1 ? parts[0]! : compositeCommand(label, parts));
   }
 
   /** Ends a read-only preview, restoring what was there before it. */

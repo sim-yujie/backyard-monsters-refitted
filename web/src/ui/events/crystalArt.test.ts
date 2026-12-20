@@ -34,7 +34,8 @@ const allPictures = (): string[] => [
   CRYSTAL_ICON,
   ...CRYSTAL_GEM_FRAMES,
   ...CRYSTAL_MIST_FRAMES,
-  ...Object.values(CRYSTAL_SHADES).map((shade) => shade.picture),
+  // The player's own Krampus (7) wears the raid Krampus's (6) colour: one picture.
+  ...new Set(Object.values(CRYSTAL_SHADES).map((shade) => shade.picture)),
 ];
 
 const lessMotion = (on: boolean) =>
@@ -62,8 +63,9 @@ describe("the crystal's pictures", () => {
 
   it("gives every crystal champion his own colour, and Krampus his snow blue", () => {
     for (const t of CRYSTAL_CHAMPION_TYPES) expect(crystalShade(t), String(t)).not.toBeNull();
-    expect(Object.values(CRYSTAL_SHADES).map((shade) => shade.name)).toEqual(["gorgo", "drull", "fomor", "korath", "krampus"]);
+    expect(Object.values(CRYSTAL_SHADES).map((shade) => shade.name)).toEqual(["gorgo", "drull", "fomor", "korath", "krampus", "krampus"]);
     expect(crystalShade(6)?.name).toBe("krampus");
+    expect(crystalShade(7)).toBe(crystalShade(6));
     expect(crystalShade(9)).toBeNull();
     for (const shade of Object.values(CRYSTAL_SHADES)) expect(shade.rgb).toMatch(/^\d{1,3} \d{1,3} \d{1,3}$/);
   });

@@ -81,6 +81,16 @@ export const LEAVE_NOTICE = "raid-leave";
 export const LEAVE_TEXT = "Raid over";
 export const LEAVE_LABEL = "Back to yard";
 
+/**
+ * The longest the raid screen waits, once the fight is over and landed, for
+ * what it still plays out (`AttackPresentation.playing`): above all the
+ * raiders still standing walking off (`walkOff.ts`), as they do when the raid
+ * timer ends a raid (owner's pick A, 20 Dec 2026) or its cap did.
+ */
+export const LEAVE_PLAYOUT_MAX_MS = 4_000;
+/** How often that wait looks again. */
+const LEAVE_PLAYOUT_STEP_MS = 100;
+
 export const finishNotice = (finish: RaidFinish, tribe = ""): string | null => {
   if (finish.kind === "cancelled") {
     return isMolochRaid({ tribe }) ? MOLOCH_RAID_GONE : "The raid was called off: the wild monsters will be back.";
@@ -195,7 +205,17 @@ export const createRaidPlugin =
       if (gone || left) return;
       left = true;
       stopOffer();
-      mounts.goToYard?.();
+      // The raiders left walk off first, rather than vanishing as the yard opens.
+      const since = Date.now();
+      const go = (): void => {
+        if (gone) return;
+        if (mounts.presentation?.playing() && Date.now() - since < LEAVE_PLAYOUT_MAX_MS) {
+          setTimeout(go, LEAVE_PLAYOUT_STEP_MS);
+          return;
+        }
+        mounts.goToYard?.();
+      };
+      go();
     };
     /**
      * The way back, {@link LEAVE_OFFER_MS} after the finish (or its next try)

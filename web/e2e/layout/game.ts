@@ -345,6 +345,10 @@ export const closeAll = async (page: Page): Promise<void> => {
       const filter = (globalThis as Record<string, unknown>)["__mapFilterClose"];
       (globalThis as Record<string, unknown>)["__mapFilterClose"] = null;
       if (typeof filter === "function") (filter as () => void)();
+      // The planner's "Restore it?" (owner, 20 Dec 2026): the planner closes and the draft goes.
+      const draft = (globalThis as Record<string, unknown>)["__plannerDraftClose"];
+      (globalThis as Record<string, unknown>)["__plannerDraftClose"] = null;
+      if (typeof draft === "function") (draft as () => void)();
     })
     .catch(() => undefined);
   // The Repeat attack's result covers the dock's More bubble on a phone
@@ -726,6 +730,25 @@ export const openBaiterPreview = async (page: Page, view: string): Promise<boole
   await page.locator(".overlay__layer .baiter-window").first().waitFor({ timeout: 10_000 });
   // The list fills from the preview's answer.
   if (view !== "host") await page.locator(".overlay__layer .baiter-window .friends-row").first().waitFor({ timeout: 10_000 }).catch(() => undefined);
+  return true;
+};
+
+/**
+ * The Yard Planner's "You have an unsaved plan from 14:32. Restore it?"
+ * (owner, 20 Dec 2026): the build's `__plannerDraftPreview` (YardScene, dev
+ * or VITE_LAYOUT_CHECK) keeps a draft for the yard and opens the planner on
+ * it. `closeAll` closes the planner and drops the draft.
+ */
+export const openPlannerDraft = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__plannerDraftPreview"];
+    if (typeof open !== "function") return false;
+    const shut = (open as () => unknown)();
+    (globalThis as Record<string, unknown>)["__plannerDraftClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".planner-draft").first().waitFor({ state: "visible", timeout: 10_000 });
   return true;
 };
 

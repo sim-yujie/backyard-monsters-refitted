@@ -21,6 +21,7 @@ import {
   KRAMPUS_SHARD_HIT_TICKS,
   hasFireball,
 } from "@/game/combat/rules/champions";
+import { MAX_CHAMPION_ABILITIES } from "@/game/combat/rules/championAbilities";
 import { JET_LANDS_TICKS, JET_LASTS_TICKS } from "./breath/breathJet";
 import { directionColumn } from "./monsterSprites";
 import { StatusIconTextures, type StatusIcon } from "./statusIcons";
@@ -411,7 +412,9 @@ export type FlyerShotKind = "breathOfFire" | "iceShards";
  * Which shot a champion's blow at a creep is, or null for a blow. `power` is
  * Korath's power level when the drawing knows it; left out, his level
  * decides, as the engine lets him reach a flyer only with his fireball
- * (`championReach`). Krampus's shards come with his level alone.
+ * (`championReach`). The raid Krampus's shards come with his level alone; a
+ * player's own Krampus's with his crystal count, his power level, which,
+ * left out, is taken as all three (he reaches a flyer only with his shards).
  */
 export const flyerShotOf = (
   monsterId: string,
@@ -423,7 +426,9 @@ export const flyerShotOf = (
   if (monsterId === KORATH_ID) {
     return hasFireball(KORATH_ID, level, power ?? KORATH_POWER_FIREBALL) ? "breathOfFire" : null;
   }
-  if (championLookId(monsterId) === KRAMPUS_ID) return hasFireball(monsterId, level, 0) ? "iceShards" : null;
+  if (championLookId(monsterId) === KRAMPUS_ID) {
+    return hasFireball(monsterId, level, power ?? MAX_CHAMPION_ABILITIES) ? "iceShards" : null;
+  }
   return null;
 };
 
