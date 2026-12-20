@@ -56,8 +56,7 @@ const ABILITY_ICON: Readonly<Record<AbilityInfo["id"], string>> = {
   burn: "burn",
   breathOfFire: "breath-of-fire",
   fistsOfDoom: "fists-of-doom",
-  // Krampus's own ice gems (patch 12.4): take A of two. Take B is the same name plus ".b"
-  // (e.g. "frostbite.b") until the owner picks; the other take's files are then deleted.
+  // Krampus's own ice gems (patch 12.4; owner's picks of 20 Dec 2026).
   frostbite: "frostbite",
   iceShards: "ice-shards",
   blizzardStomp: "blizzard-stomp",

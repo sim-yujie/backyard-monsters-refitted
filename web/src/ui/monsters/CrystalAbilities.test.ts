@@ -351,8 +351,8 @@ describe("ability icons", () => {
   });
 
   const krampus = CHAMPION_ABILITIES[7]!;
-  /** Krampus's three gems, two takes each (patch 12.4): A is `<name>`, B is `<name>.b`. */
-  const krampusGems = /^ui\/abilities\/gem-c\/(frostbite|ice-shards|blizzard-stomp)(\.b)?\.webp$/;
+  /** Krampus's three gems (patch 12.4; owner's picks of 20 Dec: Frostbite B, Ice Shards A, Blizzard Stomp B). */
+  const krampusGems = /^ui\/abilities\/gem-c\/(frostbite|ice-shards|blizzard-stomp)\.webp$/;
 
   it("gives every ability its own gem (Obsidian Hide no longer borrows Stone Skin's)", () => {
     const files = all.map((ability) => file(ability));
@@ -370,8 +370,8 @@ describe("ability icons", () => {
 
   it("keeps all fifteen in the one gem set (owner's pick C), not the fight's status stickers", () => {
     for (const ability of all) {
-      expect(file(ability), ability.id).toMatch(/^ui\/abilities\/gem-c\/[a-z-]+(\.b)?\.webp$/);
-      expect(file(ability, true), ability.id).toMatch(/^ui\/abilities\/gem-c\/[a-z-]+(\.b)?\.locked\.webp$/);
+      expect(file(ability), ability.id).toMatch(/^ui\/abilities\/gem-c\/[a-z-]+\.webp$/);
+      expect(file(ability, true), ability.id).toMatch(/^ui\/abilities\/gem-c\/[a-z-]+\.locked\.webp$/);
     }
   });
 
@@ -379,10 +379,6 @@ describe("ability icons", () => {
     const folder = path.resolve(__dirname, "../../../public/ui/abilities");
     expect(readdirSync(folder)).toEqual(["gem-c"]);
     const wanted = new Set(all.flatMap((ability) => [false, true].map((locked) => file(ability, locked).replace(/^.*\//, ""))));
-    // Krampus's two takes (A, B) both ship until the owner picks one; the other's files are then deleted.
-    for (const name of ["frostbite", "ice-shards", "blizzard-stomp"]) {
-      for (const take of ["", ".b"]) for (const locked of ["", ".locked"]) wanted.add(`${name}${take}${locked}.webp`);
-    }
     expect(readdirSync(path.join(folder, "gem-c")).sort()).toEqual([...wanted].sort());
   });
 });
