@@ -56,10 +56,11 @@ const ABILITY_ICON: Readonly<Record<AbilityInfo["id"], string>> = {
   burn: "burn",
   breathOfFire: "breath-of-fire",
   fistsOfDoom: "fists-of-doom",
-  // Krampus's gems are not painted yet (patch 12.4): Korath's matching three stand in.
-  frostbite: "burn",
-  iceShards: "breath-of-fire",
-  blizzardStomp: "fists-of-doom",
+  // Krampus's own ice gems (patch 12.4): take A of two. Take B is the same name plus ".b"
+  // (e.g. "frostbite.b") until the owner picks; the other take's files are then deleted.
+  frostbite: "frostbite",
+  iceShards: "ice-shards",
+  blizzardStomp: "blizzard-stomp",
 };
 
 /** The ability's gem; its dull stone when `locked`. */

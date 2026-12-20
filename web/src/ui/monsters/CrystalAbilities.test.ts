@@ -350,31 +350,39 @@ describe("ability icons", () => {
     }
   });
 
-  /** Krampus's three have no gems of their own yet: Korath's stand in (patch 12.4). */
   const krampus = CHAMPION_ABILITIES[7]!;
-  const own = all.filter((ability) => !krampus.includes(ability));
+  /** Krampus's three gems, two takes each (patch 12.4): A is `<name>`, B is `<name>.b`. */
+  const krampusGems = /^ui\/abilities\/gem-c\/(frostbite|ice-shards|blizzard-stomp)(\.b)?\.webp$/;
 
   it("gives every ability its own gem (Obsidian Hide no longer borrows Stone Skin's)", () => {
-    const files = own.map((ability) => file(ability));
+    const files = all.map((ability) => file(ability));
     expect(new Set(files).size).toBe(files.length);
     expect(file(all.find((a) => a.id === "obsidianHide")!)).toBe("ui/abilities/gem-c/obsidian-hide.webp");
   });
 
-  it("lends Krampus Korath's gems until his own are painted: Burn, Breath of Fire, Fists of Doom", () => {
-    expect(krampus.map((ability) => file(ability))).toEqual(CHAMPION_ABILITIES[4]!.map((ability) => file(ability)));
+  it("gives Krampus his own ice gems, none of Korath's fiery ones (patch 12.4)", () => {
+    const korath = CHAMPION_ABILITIES[4]!.map((ability) => file(ability));
+    for (const ability of krampus) {
+      expect(korath, ability.id).not.toContain(file(ability));
+      expect(file(ability), ability.id).toMatch(krampusGems);
+    }
   });
 
   it("keeps all fifteen in the one gem set (owner's pick C), not the fight's status stickers", () => {
     for (const ability of all) {
-      expect(file(ability), ability.id).toMatch(/^ui\/abilities\/gem-c\/[a-z-]+\.webp$/);
-      expect(file(ability, true), ability.id).toMatch(/^ui\/abilities\/gem-c\/[a-z-]+\.locked\.webp$/);
+      expect(file(ability), ability.id).toMatch(/^ui\/abilities\/gem-c\/[a-z-]+(\.b)?\.webp$/);
+      expect(file(ability, true), ability.id).toMatch(/^ui\/abilities\/gem-c\/[a-z-]+(\.b)?\.locked\.webp$/);
     }
   });
 
   it("ships only the gem set: no square icons or other framings left in the folder", () => {
     const folder = path.resolve(__dirname, "../../../public/ui/abilities");
     expect(readdirSync(folder)).toEqual(["gem-c"]);
-    const wanted = own.flatMap((ability) => [false, true].map((locked) => file(ability, locked).replace(/^.*\//, "")));
-    expect(readdirSync(path.join(folder, "gem-c")).sort()).toEqual(wanted.sort());
+    const wanted = new Set(all.flatMap((ability) => [false, true].map((locked) => file(ability, locked).replace(/^.*\//, ""))));
+    // Krampus's two takes (A, B) both ship until the owner picks one; the other's files are then deleted.
+    for (const name of ["frostbite", "ice-shards", "blizzard-stomp"]) {
+      for (const take of ["", ".b"]) for (const locked of ["", ".locked"]) wanted.add(`${name}${take}${locked}.webp`);
+    }
+    expect(readdirSync(path.join(folder, "gem-c")).sort()).toEqual([...wanted].sort());
   });
 });
