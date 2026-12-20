@@ -4169,7 +4169,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     // A player's own Krampus under the rules before his crystals
     // (`BattleOptions.krampusCrystals`): his abilities by his level, as the
     // raid Krampus's, which his power level then holds.
-    if (!krampusCrystalsRules && id === OWNED_KRAMPUS_ID) creep.power = krampusLevelAbilities(creep.level);
+    if (!krampusCrystalsRules && id === OWNED_KRAMPUS_ID) {
+      creep.power = krampusLevelAbilities(creep.level);
+    }
     // Gorgo's, Drull's and Fomor's abilities, each ready from the start.
     if (id !== KORATH_ID) creep.abilities = championAbilities(id, creep.power);
     creep.frame = frame ?? startFrame(creep.flying);
@@ -5831,7 +5833,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (creep.abilities > 0) championBlow(creep, dealt, null, target, null);
     if (creep.rank > 0) onAttack(creep, creep.damage * multiplier, null, target);
     if (creep.frost) frostHit(creep, creep.damage * multiplier, null, target);
-    // Krampus's Frostbite (beta 10, `champions.ts`): the raid's by his level, a player's own by his crystals.
+    // Krampus's Frostbite (beta 10, `champions.ts`): the raid's by his level,
+    // a player's own by his crystals.
     if (creep.champion && hasFrostbite(creep.monsterId, creep.level, creep.power)) {
       frostbite(creep, creep.damage * KRAMPUS_FROSTBITE_SHARE, null, target);
       freezeRoll(creep, target);
