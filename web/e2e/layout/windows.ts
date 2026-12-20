@@ -19,6 +19,7 @@ import {
   openInfernoAlert,
   openPitAlert,
   openPitWindow,
+  openPlannerDraft,
   openPopupPreview,
   openFrostReveal,
   openFrostmawDialogue,
@@ -972,6 +973,16 @@ export const WINDOWS: readonly WindowCase[] = [
     tabs: false,
     inSight: ".wl-view .panel__title, .wl-view__line, .wl-view__go, .wl-view__back",
     open: (page) => openWastelandViewBar(page, "classic"),
+  },
+  {
+    // The Yard Planner's "Restore it?" (owner, 20 Dec 2026): two answers, no close.
+    id: "planner-draft",
+    label: "Yard Planner unsaved plan",
+    panel: ".planner-draft",
+    items: null,
+    tabs: false,
+    closeButton: null,
+    open: openPlannerDraft,
   },
 ];
 

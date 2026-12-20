@@ -204,6 +204,58 @@ export const confirmPanel = (options: ConfirmPanelOptions): Panel => {
   return panel;
 };
 
+/* ── The unsaved plan (owner, 20 Dec 2026) ─────────────────────────────── */
+
+export interface DraftPanelOptions {
+  /** When the plan was kept, as the player reads time: "14:32", "19 Dec at 14:32". */
+  when: string;
+  onRestore: () => void;
+  onDiscard: () => void;
+}
+
+/**
+ * "You have an unsaved plan from 14:32. Restore it?" when the planner opens
+ * on a yard with a draft waiting (`draft.ts`).
+ *
+ * Two answers and no close button: closing would leave the question open,
+ * and the draft is the player's only copy of that work, so it goes only on
+ * Discard.
+ */
+export const draftPanel = (options: DraftPanelOptions): Panel => {
+  const panel = new Panel({
+    title: "Unsaved plan",
+    closable: false,
+    className: "map-panel kit win-planner planner-confirm planner-draft",
+  });
+
+  const message = document.createElement("p");
+  message.className = "planner-draft__message";
+  message.textContent = `You have an unsaved plan from ${options.when}. Restore it?`;
+
+  const note = document.createElement("p");
+  note.className = "u-muted planner-draft__note";
+  note.textContent = "It was kept on this device. Nothing changes in your yard until you press Apply.";
+
+  const discard = document.createElement("button");
+  discard.type = "button";
+  discard.className = "btn btn--ghost planner-draft__discard";
+  discard.textContent = "Discard";
+  discard.addEventListener("click", options.onDiscard);
+
+  const restore = document.createElement("button");
+  restore.type = "button";
+  restore.className = "btn btn--primary planner-draft__restore";
+  restore.textContent = "Restore";
+  restore.addEventListener("click", options.onRestore);
+
+  const actions = document.createElement("div");
+  actions.className = "planner-apply__actions";
+  actions.append(discard, restore);
+
+  panel.setContent(message, note, actions);
+  return panel;
+};
+
 /* ── Apply ────────────────────────────────────────────────────────────── */
 
 export interface ApplyPanelOptions {
@@ -321,6 +373,8 @@ export interface LoadProblems {
   readonly didNotFitStored: number;
   /** Saved nodes this yard has no building for. */
   readonly missing: number;
+  /** What was loaded, as the sentence names it: a slot's "layout" (the default), or a restored "plan". */
+  readonly noun?: "layout" | "plan";
 }
 
 /**
@@ -339,7 +393,7 @@ export const describeLoadProblems = (problems: LoadProblems): string | null => {
   const { cleared, didNotFit, didNotFitStored, missing } = problems;
 
   if (cleared > 0) {
-    parts.push(`${count(cleared, "building")} built since this layout ${cleared === 1 ? "is" : "are"} in Stored.`);
+    parts.push(`${count(cleared, "building")} built since this ${problems.noun ?? "layout"} ${cleared === 1 ? "is" : "are"} in Stored.`);
   }
   if (didNotFitStored > 0) {
     parts.push(`${count(didNotFitStored, "saved building")} did not fit and ${didNotFitStored === 1 ? "is" : "are"} in Stored.`);
