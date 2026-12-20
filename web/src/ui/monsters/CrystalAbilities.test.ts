@@ -59,6 +59,46 @@ describe("crystal counts", () => {
   });
 });
 
+describe("the player's own Krampus's crystals (owner, 20 Dec 2026)", () => {
+  const krampus = (l: number, status = 0) => ({ t: 7, l, hp: 1, pl: 0, status }) as ChampionSaveEntry;
+
+  it("counts his unlocks under type 7, and never the raid Krampus's 6", () => {
+    const held = rewards(1, { "7": 2, "6": 3 });
+    expect(abilitiesUnlocked(held, 7)).toBe(2);
+    expect(abilitiesUnlocked(held, 6)).toBe(0);
+  });
+
+  it("waits for him, then for his level 3, 4, 5, and his unlocked ones work at any level", () => {
+    const [frostbite, shards] = CHAMPION_ABILITIES[7]!;
+    expect(unlockNote(7, frostbite!, null)).toBe("Needs Krampus.");
+    expect(unlockNote(7, frostbite!, { level: 1 })).toBe("Needs Krampus at level 3.");
+    expect(unlockNote(7, shards!, { level: 3 })).toBe("Needs Krampus at level 4.");
+    expect(unlockNote(7, shards!, { level: 1 }, true)).toBeNull();
+    expect(ownedChampion([krampus(2, 1)], 7)).toEqual({ level: 2, frozen: true });
+  });
+
+  it("can take a crystal only at level 3 or more", () => {
+    expect(canTakeCrystal({ rewards: rewards(1, {}), champion: [krampus(1)] })).toBe(false);
+    expect(canTakeCrystal({ rewards: rewards(1, {}), champion: [krampus(3)] })).toBe(true);
+    expect(canTakeCrystal({ rewards: rewards(1, { "7": 1 }), champion: [krampus(3)] })).toBe(false);
+  });
+
+  it("shows Unlock off with Needs level 3 at level 1, and on at level 3", () => {
+    for (const [level, off] of [[1, true], [3, false]] as const) {
+      const save = { rewards: rewards(2, {}), champion: [krampus(level)] };
+      const panel = new CrystalAbilities({ read: () => save, actions: { crystal: vi.fn() }, popups: () => document.body });
+      document.body.replaceChildren(panel.element);
+      panel.render();
+      const row = document.querySelector<HTMLElement>('.crystal-row[data-type="7"]')!;
+      expect(row.querySelector(".crystal-pill")?.textContent).toBe(`Lv ${level}`);
+      expect(row.style.getPropertyValue("--crystal-shade")).toBe("150 208 250");
+      const unlock = row.querySelector<HTMLButtonElement>(".crystal-row__unlock")!;
+      expect(unlock.disabled).toBe(off);
+      expect(unlock.title).toBe(off ? "Needs level 3" : "Unlock Frostbite");
+    }
+  });
+});
+
 describe("the Abilities view", () => {
   const view = (crystals: number, crystal = vi.fn()) => {
     const save = { rewards: rewards(crystals, { "1": 2 }, 1), champion: [gorgo, korath] };
@@ -68,12 +108,25 @@ describe("the Abilities view", () => {
     return { panel, save, crystal };
   };
 
-  it("shows the crystals, four champions and their slots' states", () => {
+  it("shows the crystals, five champions and their slots' states", () => {
     view(2);
     expect(document.querySelector(".crystal-abilities__count")?.textContent).toBe("2");
-    expect(document.querySelector(".crystal-abilities__total")?.textContent).toBe("3 / 12 unlocked");
+    expect(document.querySelector(".crystal-abilities__total")?.textContent).toBe("3 / 15 unlocked");
     const rows = [...document.querySelectorAll(".crystal-row")];
-    expect(rows.map((row) => (row as HTMLElement).dataset.type)).toEqual(["1", "2", "3", "4"]);
+    // The player's own Krampus (type 7) last, always shown, owned or not (owner, 20 Dec 2026).
+    expect(rows.map((row) => (row as HTMLElement).dataset.type)).toEqual(["1", "2", "3", "4", "7"]);
+    expect(rows[4]!.querySelector("strong")?.textContent).toBe("Krampus");
+    expect(rows[4]!.classList.contains("crystal-row--unowned")).toBe(true);
+    expect([...rows[4]!.querySelectorAll(".crystal-slot__name")].map((one) => one.textContent)).toEqual([
+      "Frostbite",
+      "Ice Shards",
+      "Blizzard Stomp",
+    ]);
+    expect([...rows[4]!.querySelectorAll(".crystal-slot__gate")].map((gate) => gate.textContent)).toEqual([
+      "Lv 3+",
+      "Lv 4+",
+      "Lv 5+",
+    ]);
     const states = (row: Element) =>
       [...row.querySelectorAll(".crystal-slot")].map((slot) => slot.className.match(/--(unlocked|next|locked)/)?.[1]);
     expect(states(rows[0]!)).toEqual(["unlocked", "unlocked", "next"]);
@@ -106,8 +159,9 @@ describe("the Abilities view", () => {
   it("offers Unlock only on a champion the player owns: the others say Not owned (owner, 29 Nov 2026)", () => {
     view(2);
     const unlocks = [...document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")];
-    // Gorgo in the cage and frozen Korath: Unlock on; Drull and Fomor, never had: off.
-    expect(unlocks.map((one) => one.disabled)).toEqual([false, true, true, false]);
+    // Gorgo in the cage and frozen Korath: Unlock on; Drull, Fomor and Krampus, never had: off.
+    expect(unlocks.map((one) => one.disabled)).toEqual([false, true, true, false, true]);
+    expect(unlocks[4]!.title).toBe("Not owned");
     expect(unlocks[1]!.title).toBe("Not owned");
     expect(document.querySelectorAll(".crystal-row")[1]!.querySelector(".crystal-pill")?.textContent).toBe("Not owned");
   });
@@ -132,7 +186,7 @@ describe("the Abilities view", () => {
   it("offers no Unlock without a crystal, and none for a champion with all three", () => {
     view(0);
     const unlocks = [...document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")];
-    expect(unlocks).toHaveLength(4);
+    expect(unlocks).toHaveLength(5);
     expect(unlocks.every((one) => one.disabled)).toBe(true);
   });
 
@@ -296,13 +350,21 @@ describe("ability icons", () => {
     }
   });
 
+  /** Krampus's three have no gems of their own yet: Korath's stand in (patch 12.4). */
+  const krampus = CHAMPION_ABILITIES[7]!;
+  const own = all.filter((ability) => !krampus.includes(ability));
+
   it("gives every ability its own gem (Obsidian Hide no longer borrows Stone Skin's)", () => {
-    const files = all.map((ability) => file(ability));
+    const files = own.map((ability) => file(ability));
     expect(new Set(files).size).toBe(files.length);
     expect(file(all.find((a) => a.id === "obsidianHide")!)).toBe("ui/abilities/gem-c/obsidian-hide.webp");
   });
 
-  it("keeps all twelve in the one gem set (owner's pick C), not the fight's status stickers", () => {
+  it("lends Krampus Korath's gems until his own are painted: Burn, Breath of Fire, Fists of Doom", () => {
+    expect(krampus.map((ability) => file(ability))).toEqual(CHAMPION_ABILITIES[4]!.map((ability) => file(ability)));
+  });
+
+  it("keeps all fifteen in the one gem set (owner's pick C), not the fight's status stickers", () => {
     for (const ability of all) {
       expect(file(ability), ability.id).toMatch(/^ui\/abilities\/gem-c\/[a-z-]+\.webp$/);
       expect(file(ability, true), ability.id).toMatch(/^ui\/abilities\/gem-c\/[a-z-]+\.locked\.webp$/);
@@ -312,7 +374,7 @@ describe("ability icons", () => {
   it("ships only the gem set: no square icons or other framings left in the folder", () => {
     const folder = path.resolve(__dirname, "../../../public/ui/abilities");
     expect(readdirSync(folder)).toEqual(["gem-c"]);
-    const wanted = all.flatMap((ability) => [false, true].map((locked) => file(ability, locked).replace(/^.*\//, "")));
+    const wanted = own.flatMap((ability) => [false, true].map((locked) => file(ability, locked).replace(/^.*\//, "")));
     expect(readdirSync(path.join(folder, "gem-c")).sort()).toEqual(wanted.sort());
   });
 });

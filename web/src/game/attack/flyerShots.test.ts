@@ -35,6 +35,15 @@ describe("flyerShotOf", () => {
     expect(flyerShotOf("G4", 5, true)).toBe("breathOfFire");
   });
 
+  it("draws Krampus's Ice Shards: the raid's by his level, a player's own by his crystals (patch 12.4)", () => {
+    expect(flyerShotOf("G6", 4, true)).toBe("iceShards");
+    expect(flyerShotOf("G6", 3, true)).toBeNull();
+    expect(flyerShotOf("G7", 6, true, 2)).toBe("iceShards");
+    expect(flyerShotOf("G7", 6, true, 1)).toBeNull();
+    // Power unknown: he reaches a flyer only with his shards.
+    expect(flyerShotOf("G7", 1, true)).toBe("iceShards");
+  });
+
   it("keeps Korath's blow at anything on the ground a blow (his lunge)", () => {
     expect(flyerShotOf("G4", 6, false, 3)).toBeNull();
     // He stamps rather than shoots at a building or a walker.

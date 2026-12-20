@@ -30,11 +30,16 @@ import { TOWN_HALL_TYPE } from "@/game/yard/yardModel";
  * production build drops it whatever the address says.
  */
 
-/** Gorgo, Drull, Fomor, Korath, Krallen and Krampus, as the menus list them. */
-export const ARENA_CHAMPIONS: readonly number[] = [1, 2, 3, 4, 5, 6];
+/**
+ * Gorgo, Drull, Fomor, Korath, Krallen, the raid's Krampus (6) and a player's
+ * own Krampus (7, his abilities by crystals since patch 12.4), as the menus
+ * list them.
+ */
+export const ARENA_CHAMPIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7];
 
 const KRALLEN = 5;
 const KRAMPUS = 6;
+const OWNED_KRAMPUS = 7;
 
 /** The most crystal unlocks a champion holds. */
 export const MAX_UNLOCKS = 3;
@@ -78,12 +83,13 @@ export const ARENA_NAMES: Readonly<Record<number, string>> = {
   4: "Korath",
   5: "Krallen",
   6: "Krampus",
+  7: "Krampus (own)",
 };
 
 /** The highest level of champion type `t`: Krallen 5, the rest 6. */
 export const arenaLevels = (t: number): number => (t === KRALLEN ? 5 : 6);
 
-/** Whether champion type `t` has crystal unlocks to pick: Gorgo, Drull, Fomor, Korath. */
+/** Whether champion type `t` has crystal unlocks to pick: Gorgo, Drull, Fomor, Korath, a player's own Krampus. */
 export const hasUnlocks = (t: number): boolean => CRYSTAL_CHAMPION_TYPES.includes(t);
 
 /** A fighter made whole: a known champion, its level and unlocks in range. */
@@ -103,8 +109,9 @@ export const clampArena = (setup: ArenaSetup): ArenaSetup => ({
 
 /**
  * The power level a fighter's unlocks mean (`powerForAbilities`): Gorgo, Drull
- * and Fomor hatch at 1, so unlocks 1/2/3 are power 2/3/4; Korath's are 1/2/3.
- * Krampus's abilities follow his level and Krallen has none: 0.
+ * and Fomor hatch at 1, so unlocks 1/2/3 are power 2/3/4; Korath's and a
+ * player's own Krampus's are 1/2/3. The raid Krampus's abilities follow his
+ * level and Krallen has none: 0.
  */
 export const arenaPower = (fighter: ArenaFighter): number =>
   hasUnlocks(fighter.t) ? powerForAbilities(`G${fighter.t}`, fighter.unlocks) : 0;
@@ -186,6 +193,7 @@ export const arenaAbilities = (fighter: ArenaFighter): string[] => {
       ...(l >= KRAMPUS_BLIZZARD_LEVEL ? ["Blizzard Stomp"] : []),
     ];
   }
+  if (t === OWNED_KRAMPUS) return ["Unstoppable", ...abilitiesInFight(t, l, fighter.unlocks)];
   return abilitiesInFight(t, l, fighter.unlocks);
 };
 

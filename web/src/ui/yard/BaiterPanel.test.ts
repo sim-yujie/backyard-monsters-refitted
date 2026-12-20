@@ -493,7 +493,7 @@ describe("BaiterPanel", () => {
       expect(host.querySelector(".arena")).toBeNull();
     });
 
-    it("offers six champions a side, and unlocks 0 to 3 for the crystal ones only", () => {
+    it("offers seven champions a side, and unlocks 0 to 3 for the crystal ones only", () => {
       open({ arena: true, save: () => caged });
       for (const which of ["attacker", "defender"] as const) {
         expect([...side(which).querySelectorAll(".arena-chip")].map((one) => one.textContent)).toEqual([
@@ -503,6 +503,7 @@ describe("BaiterPanel", () => {
           "Korath",
           "Krallen",
           "Krampus",
+          "Krampus (own)",
         ]);
       }
       const unlocks = side("attacker").querySelectorAll(".arena-seg")[1]!;
@@ -519,6 +520,11 @@ describe("BaiterPanel", () => {
         "Abilities: Unstoppable · Frostbite · Ice Shards · Blizzard Stomp",
       );
       expect(side("attacker").querySelector(".arena-side__none")!.textContent).toBe("Abilities come with his level.");
+      // A player's own Krampus: his abilities come with his crystal unlocks (patch 12.4).
+      chip("attacker", "Krampus (own)").click();
+      expect((unlocks.parentElement as HTMLElement).hidden).toBe(false);
+      segmentOf("attacker", 1, "1").click();
+      expect(side("attacker").querySelector(".arena-side__abilities")!.textContent).toBe("Abilities: Unstoppable · Frostbite");
       // Krallen goes to level 5, and says once that she has no abilities.
       chip("defender", "Krallen").click();
       expect(side("defender").querySelector(".arena-side__none")!.textContent).toBe("Krallen has no special abilities.");

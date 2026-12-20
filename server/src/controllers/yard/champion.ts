@@ -46,7 +46,7 @@ export const yardChampionRaiseAction = defineYardAction({
 
 /**
  * `POST /bm/yard/champion/crystal` — spend one Monster Madness crystal on
- * Gorgo, Drull, Fomor or Korath the player owns (in the cage or frozen): his
+ * Gorgo, Drull, Fomor, Korath or Krampus (type 7) the player owns (in the cage or frozen): his
  * next ability (`services/events/championCrystals.ts`). Refusals:
  * `409 notCrystalChampion`, `409 noCage` (no Champion Cage or Chamber),
  * `409 notOwned`, `409 noCrystal`, `409 allAbilities`.

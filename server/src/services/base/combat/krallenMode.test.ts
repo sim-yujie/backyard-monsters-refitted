@@ -367,6 +367,19 @@ describe("an attack started under older rules replays exactly as it was fought",
     }
   });
 
+  test("fights a player's own Krampus by his crystals only when the session's rules are exactly these (patch 12.4)", () => {
+    expect(inputOf(sent, sessionOf(RULES_VERSION)).krampusCrystals).toBe(true);
+    // 12.3's rules stay compatible, but its attacks fought him by his level, and keep every other rule.
+    const live = inputOf(sent, sessionOf("9f05c4c5b956e6fd"));
+    expect(live.krampusCrystals).toBe(false);
+    expect(live.fomorAerialFirst).toBe(true);
+    expect(live.footprintCells).toBe(true);
+    expect(live.wholeHealth).toBe(true);
+    for (const old of ["0f5a118e38298d87", "3786c1502abf5f77", OLD_RULES, undefined]) {
+      expect(inputOf(sent, sessionOf(old)).krampusCrystals).toBe(false);
+    }
+  });
+
   test("an attack started on Gobbard's first rules (e402ea236443c957), before his range cut, keeps all of them but Fomor's real Aerial Defense first", () => {
     const input = inputOf(sent, sessionOf("e402ea236443c957"));
     expect(input.flashKrallen).toBe(true);
