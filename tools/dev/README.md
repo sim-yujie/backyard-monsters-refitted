@@ -18,6 +18,20 @@ and selected rules, raid, crystal, planner and release-note checks. It falls
 back to both unit suites on unmapped changes. Run the normal checks before
 merging. Browser tests and opt-in database checks still need their own setup.
 
+## Reproducing a shard
+
+From `web/`, run `npx vitest run --shard=1/2` or `npx vitest run --shard=2/2`.
+The web summary checks both reports against the tracked test paths. Running
+`bun run test` still runs the entire suite.
+
+For layout checks, follow the throwaway database and browser setup in
+`web/e2e/layout/playwright.config.ts`. Set `LAYOUT_PROFILES` to a screen
+or a pair from the job name. Set `LAYOUT_PART=windows` for the windows
+through the move tray or `LAYOUT_PART=yard` for the remaining windows,
+chat, HUD and attacks. Leave it unset to run both parts on a single page.
+CI runs Android taps once alongside the windows for the iPad Pro and
+upright phone. The other jobs use `--project webkit`.
+
 ## Reuse CI
 
 Use `python3 tools/dev/ci_guard.py pr` after opening a pull request. Wait
@@ -43,6 +57,7 @@ For a read-only release check, run
 `python3 tools/dev/ci_guard.py candidate --branch revamp --require-full "$(git rev-parse origin/revamp)"`
 after fetching. For a patch, substitute the patch branch and its remote
 commit. This exits successfully only when the remote tip matches and
-one full run passed, including both server shards, all five layout shards
-and both tutorial jobs. Pull request runs cannot qualify. Record the run
-URL and verify that the final merge tree matches this commit before tagging.
+one full run passed, including both web shards, both server shards, all
+twelve layout shards and both tutorial jobs. Patches on the two recognized
+older workflows still require their original complete job sets. Pull
+request runs cannot qualify. Record the run URL and verify that the final merge tree matches this commit before tagging.

@@ -88,12 +88,44 @@ class WorkflowTests(unittest.TestCase):
                 expected.add(spec.get("name", job))
                 continue
             matrix = spec["strategy"]["matrix"]
-            for row in matrix.get("include", [{"shard": i} for i in matrix.get("shard", [])]):
+            if job == "layout-shard":
+                rows = [dict(part=part, profiles=pair) for part in matrix["part"] for pair in matrix["profiles"]]
+                self.assertEqual(len(matrix["include"]), 1)
+                android, = matrix["include"]
+                self.assertTrue(android["android"])
+                self.assertIn({k: android[k] for k in ("part", "profiles")}, rows)
+            else:
+                rows = matrix.get("include", [{"shard": i} for i in matrix.get("shard", [])])
+            for row in rows:
                 title = spec["name"]
                 for k, v in row.items():
                     title = title.replace("${{ matrix." + k + " }}", str(v))
                 expected.add(title)
         self.assertEqual(guard.EXPECTED, expected)
+
+    def test_layout_coverage(self):
+        script = self.jobs["layout"]["steps"][1]["run"]
+        subprocess.run(["bash", "-eo", "pipefail", "-c", script], cwd=ROOT, check=True)
+
+    def test_web_summary(self):
+        summary = self.jobs["web"]
+        self.assertIn("web-shard", summary["needs"])
+        script = summary["steps"][-1]["run"]
+        for shards, second, ok in [
+            ("success", '["src/b.test.ts"]', True),
+            ("success", '["src/a.test.ts"]', False),
+            ("success", '[]', False),
+            ("success", '', False),
+            ("failure", '["src/b.test.ts"]', False),
+        ]:
+            with TemporaryDirectory() as temp:
+                git = Path(temp)/"git"
+                git.write_text("#!/bin/sh\nprintf 'src/a.test.ts\\0src/b.test.ts\\0src/c.ts\\0'\n")
+                git.chmod(0o700)
+                env = dict(os.environ, CHANGES="success", SHARDS=shards, PATH=temp+":"+os.environ["PATH"],
+                           FILES_1='["src/a.test.ts"]', FILES_2=second)
+                result = subprocess.run(["bash", "-eo", "pipefail", "-c", script], env=env, capture_output=True)
+                self.assertEqual(result.returncode == 0, ok, result.stderr)
 
     def test_server_summary(self):
         summary = self.jobs["server"]
@@ -237,3 +269,14 @@ class ReleaseTests(unittest.TestCase):
         for key, wrong in (("run_id", 23), ("head_sha", "b" * 40)):
             with patch.dict(jobs[0], {key: wrong}), self.assertRaises(ValueError):
                 lookup()
+
+        # Patches based on the live branch can still carry the original matrix.
+        jobs[:] = [dict(head_sha=self.sha, run_id=22, name=n, conclusion="success")
+                   for n in guard.PREVIOUS_EXPECTED]
+        with patch("ci_guard.subprocess.check_output", return_value="newer"):
+            self.assertEqual(lookup(), ("coverage-gap", 22))
+        for blob in guard.PREVIOUS_WORKFLOWS:
+            with patch("ci_guard.subprocess.check_output", return_value=blob):
+                self.assertEqual(lookup(), ("review-full", 22))
+                with patch.dict(jobs[0], conclusion="skipped"):
+                    self.assertEqual(lookup(), ("coverage-gap", 22))
