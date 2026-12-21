@@ -65,8 +65,8 @@ test yard.
 Tests and type checks:
 
 ```bash
-cd web && bun run typecheck && bun run test
-cd server && bun run typecheck && bun test
+(cd web && bun run typecheck && bun run test)
+(cd server && bun run typecheck && bun run test)
 ```
 
 To put your own copy online, follow [`docs/deploy.md`](docs/deploy.md).
