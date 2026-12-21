@@ -400,7 +400,7 @@ const costChips = (
     const name = resourceName(key, realm).toLowerCase();
     const words =
       lacking > 0
-        ? `${formatAmount(cost[key])} ${name} needed — you hold ${formatAmount(held[key])}, ${formatAmount(lacking)} short`
+        ? `${formatAmount(cost[key])} ${name} needed — you hold ${formatAmount(held[key])}`
         : `${formatAmount(cost[key])} ${name} of ${formatAmount(held[key])}`;
     chip.title = words;
     if (lacking > 0) chip.classList.add("planner-cost__row--short", "planner-walls__cost--short");
