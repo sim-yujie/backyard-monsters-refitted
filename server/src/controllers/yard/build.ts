@@ -71,8 +71,10 @@ export const yardCancelBuildAction = defineYardAction({
     }
     return planCancelBuild(save, body.id, fundGrantFor(onboarding, body.id));
   },
-  // `msg_stopconstructionoutpostbuilding` (`client/scripts/BFOUNDATION.as:2511-2517`).
-  outposts: { refuse: "You cannot stop the construction of a building in your Outposts." },
+  // Flash refused this in an outpost (`msg_stopconstructionoutpostbuilding`,
+  // `client/scripts/BFOUNDATION.as:2511-2517`); the owner allowed it (21 Dec
+  // 2026). The price goes back to the main pool, as an outpost upgrade's does.
+  outposts: "allow",
   inferno: "allow",
 });
 

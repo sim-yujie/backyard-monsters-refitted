@@ -1518,17 +1518,18 @@ caller's Map Room 2 outposts (the id `/base/load` and `Save.outposts` use) acts 
   a Housing and the HCC two Hatcheries, the core is the hall (`409 townHall` says "core"), and the
   core cannot be upgraded (`409 maxLevel`, "The outpost can not be upgraded."). **One worker**,
   whatever `BEW` says (`client/scripts/QUEUE.as:31-52`).
-- **Routes.** Allowed: `state`, `build`, `build/instant`, `upgrade`, `upgrade/cancel`,
+- **Routes.** Allowed: `state`, `build`, `build/cancel`, `build/instant`, `upgrade`, `upgrade/cancel`,
   `upgrade/instant`, `speedup` (a fortification too), `fortify`, `fortify/cancel`, `repair`,
   `repair/instant`, `hatchery/*`, `juice`, `bunker/*` and `shop/buy`, which sells an outpost only
   `BST`, `HOD`, `HOD2`, `HOD3`, `EXH` and `POD` (`client/scripts/STORE.as:198-199`; anything else is
   `400 notForSale`), bought into the outpost's own `storedata`. Refused `409 { reason:
   "notInOutpost" }`, before the catch-up, so nothing is written: `recycle` ("You cannot Recycle
-  buildings in Outposts."), `build/cancel` ("You cannot stop the construction of a building in
-  your Outposts."), `bank` ("Outposts bank automatically (Auto-Banking)."), and `locker/*`,
+  buildings in Outposts."), `bank` ("Outposts bank automatically (Auto-Banking)."), and `locker/*`,
   `academy/*`, `lab/*`, `siege/*`, `champion/*` and `mushroom/pick` ("That cannot be done in an outpost."), and
   `decor/place` ("Decorations go in your main yard.").
-  Cancelling an upgrade or a fortification is allowed, as in Flash.
+  Cancelling an upgrade or a fortification is allowed, as in Flash. Cancelling a construction
+  (`build/cancel`) is allowed too, though Flash refused it (owner, 21 Dec 2026): the outpost-table
+  build price goes back to the main pool, clamped to its cap, as an outpost upgrade's does.
 - **Old rows.** The first time a process catches an outpost up at load it logs (and changes
   nothing) where the row breaks the outpost props: unknown or blocked types, more of a type than
   allowed, levels above the outpost ladder, no core or more than one.
