@@ -139,10 +139,10 @@ const negative = (amounts: Record<string, number>) =>
   Object.fromEntries(Object.entries(amounts).map(([key, value]) => [key, value > 0 ? -value : 0]));
 
 /**
- * `AttackSession`: the engine, each event at its tick, stopped at `end`, at
+ * `AttackSession`: the engine, each event at its tick, sampled at each stop, at
  * the level the attack load served; the loot it would report.
  */
-const honestClient = (one: Fixture, end: number, playerLevel?: number, height = defenderOf(one).height) => {
+const clientSnapshots = (one: Fixture, ends: number[], playerLevel?: number, height = defenderOf(one).height) => {
   const defender = defenderOf(one);
   const battle = createBattle(
     buildEngineYard({
@@ -155,14 +155,28 @@ const honestClient = (one: Fixture, end: number, playerLevel?: number, height = 
     }),
     { seed: one.log.seed, levels: one.levels, declareWar: false, ...(playerLevel !== undefined && { playerLevel }) }
   );
-  for (const event of one.log.events) {
-    if (event.t > end) break;
-    battle.runTo(event.t);
-    battle.apply(event);
-  }
-  battle.runTo(end);
-  const state = battle.state();
-  return { attackloot: wholeAmounts(state.loot), defenderLoss: wholeAmounts(state.defenderLoss) };
+  // Each stop shares the same history. Copy the totals before continuing,
+  // and still run a fresh server replay against every reported stop.
+  let next = 0;
+  return ends.map((end) => {
+    while (next < one.log.events.length && one.log.events[next]!.t <= end) {
+      const event = one.log.events[next++]!;
+      battle.runTo(event.t);
+      battle.apply(event);
+    }
+    battle.runTo(end);
+    const state = battle.state();
+    return { attackloot: wholeAmounts(state.loot), defenderLoss: wholeAmounts(state.defenderLoss) };
+  });
+};
+
+const honestClient = (one: Fixture, end: number, playerLevel?: number, height = defenderOf(one).height) =>
+  clientSnapshots(one, [end], playerLevel, height)[0]!;
+
+const stops = (one: Fixture, playerLevel?: number) => {
+  const first = one.log.events[0]!.t;
+  const ends = [first + 1600, first + 8000, FULL].sort((a, b) => a - b);
+  return clientSnapshots(one, ends, playerLevel);
 };
 
 /**
@@ -201,9 +215,7 @@ describe("an honest attack is credited in full", () => {
     test(
       `${one.name}: whenever the client stops, what it reports is credited`,
       () => {
-        const first = one.log.events[0]!.t;
-        for (const end of [first + 1600, first + 8000, FULL]) {
-          const client = honestClient(one, end);
+        for (const client of stops(one)) {
           const loot = lootFor(one, client.attackloot, { reported: negative(client.defenderLoss) });
           expect(loot.basis).toBe("replay");
           expect(loot.credit).toEqual(client.attackloot);
@@ -263,9 +275,7 @@ describe("a low-level attacker (issue #167)", () => {
     test(
       `${one.name}: a level 1 client, at the level its session kept, is credited in full`,
       () => {
-        const first = one.log.events[0]!.t;
-        for (const end of [first + 1600, first + 8000, FULL]) {
-          const client = honestClient(one, end, 1);
+        for (const client of stops(one, 1)) {
           const loot = lootFor(one, client.attackloot, {
             reported: negative(client.defenderLoss),
             session: sessionOf(one.log, { attackerlevel: 1 }),

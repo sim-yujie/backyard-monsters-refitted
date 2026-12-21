@@ -178,18 +178,19 @@ jobs:
         working-directory: server
         env:
           SECRET_KEY: ci-only-test-key
+          UI_ONLY: ${{ needs.changes.outputs.ui-only }}
         run: bash ../.github/scripts/server-from-web.sh
 
   # The server's typecheck, lint and tests (owner, 17 Dec 2026: faster CI).
   # One after another on one runner the tests took 11-14 minutes, so they
-  # are split over two runners at once: bun test --shard, balanced by each
-  # file's seconds in server/test-timings.json (the median of five CI runs,
-  # 17 Dec 2026; a file not in it still runs, in one shard or the other). Each shard runs
+  # are split over three runners at once: bun test --shard, balanced by each
+  # file's seconds in server/test-timings.json (median of three CI runs,
+  # 21 Dec 2026; new files still run). Each shard runs
   # its files exactly as before (one at a time, --isolate) against its own
   # Postgres and Redis. Not --parallel on one runner: four files at once
   # slowed each test ~10% and pushed one that takes 3.3-4.6 s alone past
   # bun's 5 s limit (run 50072220673). The `server` job after the shards
-  # passes only when both passed and together ran every server test file.
+  # passes only when all passed and together ran every server test file.
   #
   # The shards run only when server/ (or ci.yml) changed (the `changes` job).
   server-shard:
@@ -201,10 +202,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     outputs:
       files-1: ${{ steps.tests.outputs.files-1 }}
       files-2: ${{ steps.tests.outputs.files-2 }}
+      files-3: ${{ steps.tests.outputs.files-3 }}
     defaults:
       run:
         working-directory: server
@@ -286,15 +288,24 @@ jobs:
       # Bun runs files in the order the disk lists them, which differs between
       # GitHub's Azure and AWS runners; without it the leaks failed CI at
       # random (18 Nov 2026, RECURRING-PROBLEMS.md).
-      - name: Tests (shard ${{ matrix.shard }} of 2)
+      - name: Tests (shard ${{ matrix.shard }} of 3)
         id: tests
         shell: bash
         run: |
-          bun test --isolate --shard=${{ matrix.shard }}/2 --timings=test-timings.json 2>&1 | tee "$RUNNER_TEMP/tests.log"
-          files=$(grep -oE 'Ran [0-9]+ tests? across [0-9]+ files?' "$RUNNER_TEMP/tests.log" | tail -1 | grep -oE '[0-9]+ files?' | grep -oE '[0-9]+')
-          echo "files-${{ matrix.shard }}=$files" >> "$GITHUB_OUTPUT"
+          bun test --isolate --shard=${{ matrix.shard }}/3 --timings=test-timings.json 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          python3 - <<'PYTHON'
+          import json, os, re
+          from pathlib import Path
+          log = (Path(os.environ["RUNNER_TEMP"]) / "tests.log").read_text()
+          files = re.findall(r"^::group::(.+):$", log, re.M)
+          totals = re.findall(r"^Ran [0-9]+ tests? across ([0-9]+) files?\.", log, re.M)
+          if not files or totals != [str(len(files))]:
+              raise SystemExit("Bun test groups disagree with the file count")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("files-${{ matrix.shard }}=" + json.dumps(files), file=out)
+          PYTHON
 
-  # The server check passed: both shards above passed, and between them they
+  # The server check passed: all shards above passed, and between them they
   # ran every test file under server/ (a file left out by the split would
   # otherwise never run), or server/ did not change and any required
   # web compatibility tests passed.
@@ -319,6 +330,7 @@ jobs:
           SHARDS: ${{ needs.server-shard.result }}
           FILES_1: ${{ needs.server-shard.outputs.files-1 }}
           FILES_2: ${{ needs.server-shard.outputs.files-2 }}
+          FILES_3: ${{ needs.server-shard.outputs.files-3 }}
         run: |
           test "$CHANGES" = success
           case "$NEEDED/$CROSS_NEEDED" in
@@ -331,10 +343,45 @@ jobs:
             test "$SHARDS" = skipped
             exit 0
           fi
-          total=$(git ls-tree -r --name-only HEAD -- server | grep -cE '/[^/]*[._](test|spec)\.[^/]*$')
-          echo "server shards: $SHARDS; test files: $total; shard 1 ran $FILES_1, shard 2 ran $FILES_2"
           test "$SHARDS" = success
-          test "$((FILES_1 + FILES_2))" -eq "$total"
+          python3 - <<'PYTHON'
+          import json, os, re, subprocess
+          tracked = subprocess.check_output(["git", "ls-tree", "-rz", "--name-only", "HEAD:server"])
+          expected = sorted(p for p in tracked.decode().split("\0") if re.search(r"(^|/)[^/]*[._](test|spec)\.[^/]*$", p))
+          groups = [json.loads(os.environ[f"FILES_{i}"]) for i in (1, 2, 3)]
+          if not all(groups) or sorted(p for group in groups for p in group) != expected:
+              raise SystemExit("Server shards must cover every tracked test file exactly once")
+          print(f"Verified all {len(expected)} server test files across {list(map(len, groups))}")
+          PYTHON
+
+  production:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Production game build
+        if: needs.changes.outputs.web == 'true'
+        working-directory: web
+        env:
+          VITE_SERVER_URL: https://api.bymrevamped.com
+        run: |
+          bun install --frozen-lockfile
+          npm run build
+      - name: Production website build
+        working-directory: site
+        env:
+          ASTRO_TELEMETRY_DISABLED: "1"
+        run: |
+          bun install --frozen-lockfile
+          npm run build
 
   # The layout check (web/e2e/layout, owner 15 Nov 2026): every window opened
   # in Safari's engine (Playwright WebKit) on phone, iPad and desktop sizes,
@@ -365,7 +412,8 @@ jobs:
   #   client/scripts/: web and server tests read the Flash catalogues
   #   docs/releases/: web tests check the newest release against GAME_VERSION
   #   tools/dev/: web job including CI helper tests
-  #   anything else (docs, site, other tools, notes, art, other workflows): nothing
+  #   site/: production build (also runs with the full matrix)
+  #   anything else (docs, other tools, notes, art, other workflows): nothing
   #     but this job and the summary jobs (seconds each)
   # A push to revamp whose commits are all merges (`Merge <branch>`, as
   # merge-approved.sh makes them) of branch tips that already have a green CI
@@ -381,12 +429,20 @@ jobs:
       actions: read
     outputs:
       tooling: ${{ steps.plan.outputs.tooling }}
+      build: ${{ steps.plan.outputs.build }}
+      ui-only: ${{ steps.plan.outputs.ui-only }}
       web: ${{ steps.plan.outputs.web }}
       server: ${{ steps.plan.outputs.server }}
       server-from-web: ${{ steps.plan.outputs.server-from-web }}
       layout: ${{ steps.plan.outputs.layout }}
       tutorial: ${{ steps.plan.outputs.tutorial }}
     steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          sparse-checkout: tools/dev
+          fetch-depth: 2
+          persist-credentials: false
       - name: What does this change touch?
         id: plan
         env:
@@ -397,10 +453,16 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          web=false; server=false; layout=false; tutorial=false; web_files=false; tooling=false
+          web=false; server=false; layout=false; tutorial=false; web_files=false; tooling=false; build=false; ui_only=false
           everything() { tooling=true; web=true; server=true; layout=true; tutorial=true; }
           api() { gh api "repos/$GITHUB_REPOSITORY/$1" --jq "$2"; }
-          if [ "$EVENT" = schedule ]; then
+          if [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; then
+            if evidence=$(python3 tools/dev/reuse_ci.py "$GITHUB_REPOSITORY" "$BASE" "$HEAD") && [[ "$evidence" =~ ^[0-9]+$ ]]; then
+              why="identical release tree verified in https://github.com/$GITHUB_REPOSITORY/actions/runs/$evidence"
+            else
+              everything; why="no verified release tree for main"
+            fi
+          elif [ "$EVENT" = schedule ]; then
             everything; why="the night's full check"
           elif [ "$EVENT" = workflow_dispatch ]; then
             everything; why="the full check by hand"
@@ -422,6 +484,10 @@ jobs:
               everything; why="CI workflow or compatibility script changed"
             else
               why="changed:"
+              if grep -q '^site/' <<< "$files"; then build=true; why="$why site/"; fi
+              # Only known UI paths, including both names of every rename.
+              # Unknown inputs, shared code and fixtures keep the entire selection.
+              if ! grep -qvE '^web/src/ui/[A-Za-z0-9_./-]+\.(css|tsx?)$' <<< "$files"; then ui_only=true; fi
               if has '^tools/dev/'; then web=true; tooling=true; why="$why CI tools"; fi
               if has '^web/'; then web_files=true; web=true; layout=true; tutorial=true; why="$why web/"; fi
               if has '^server/'; then
@@ -459,6 +525,7 @@ jobs:
               fi
             fi
           fi
+          if [ "$server/$web/$layout/$tutorial" = true/true/true/true ]; then build=true; fi
           from_web=false
           # Only web files can affect the server compatibility suite. A
           # release-note-only change still needs the web version test.
@@ -467,6 +534,7 @@ jobs:
           echo "web=$web server=$server (server tests from web: $from_web) layout=$layout tutorial=$tutorial"
           {
             echo "web=$web"; echo "server=$server"; echo "server-from-web=$from_web"
+            echo "build=$build"; echo "ui-only=$ui_only"
             echo "tooling=$tooling"; echo "layout=$layout"; echo "tutorial=$tutorial"
           } >> "$GITHUB_OUTPUT"
           echo "**Jobs:** web $web, server shards $server, layout shards $layout, tutorial $tutorial ($EVENT: $why)" >> "$GITHUB_STEP_SUMMARY"

@@ -11,25 +11,27 @@ A release happens only when the owner says "release". Versions are tagged
 
 ## Making a release (version N)
 
-1. Bring `revamp` into `main` with a merge (not a rebase), in a fresh
-   worktree on `main`:
-   `git merge --no-ff origin/revamp`
-2. Run the checks: in `web/` vitest, `tsc`, `eslint`; in `server/` `bun run test` (= `bun test --isolate`, as CI runs it).
-   Fix anything that fails on `revamp` first, then merge again.
-3. Look at it in a browser locally (log in, base, one attack).
-4. Write `docs/releases/v2.0.0-beta.N.md`: a short list, in plain words, of
-   what changed for players. Commit it on `main`.
+1. Commit the player-facing notes in `docs/releases/v2.0.0-beta.N.md`
+   on the candidate branch and update `GAME_VERSION` before testing.
+2. Verify full CI and the matching window sheet for that exact commit.
+   See [release preparation](../tools/dev/README.md#release-preparation).
+   Review the images and check login, the base and an attack locally.
+3. After explicit release approval, use the existing `worktrees/release-hotfix`
+   checkout on `main`. Fast-forward to `origin/main` and merge the verified
+   candidate SHA with `git merge --no-ff`.
+4. Verify that the merged tree equals the tested tree before tagging.
+   If it differs, test the combined change first.
 5. Tag and push (never force-push):
    `git tag -a v2.0.0-beta.N -m "Release N"`
    `git push origin main v2.0.0-beta.N`
 6. Go live, all from this `main` checkout at the tag:
    - **Game server**: follow "Updating without GitHub" in `docs/deploy.md`
-     (backup, copy the code with `git archive ... main`, rebuild), then,
+     (backup, copy the code with `git archive ... <tag>`, rebuild), then,
      once every container is healthy, clear Docker's build cache down to
      5 GB (`server/deploy/prune-build-cache.sh`; `release.sh` runs it at the
      end of its step 7 and only warns if it fails).
    - **Vercel deploys** (game page and info site) run from the
-     `worktrees/release-hotfix` worktree (on `release`), because both Vercel
+     `worktrees/release-hotfix` worktree (on `main`), because both Vercel
      links live there. Keep that worktree; do not delete it. First
      fast-forward it to the tag (`git merge --ff-only v2.0.0-beta.N`).
    - **Game page**: from `worktrees/release-hotfix/web`,
