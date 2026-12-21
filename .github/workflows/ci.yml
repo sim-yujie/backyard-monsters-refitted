@@ -33,7 +33,7 @@ on:
   # The full check by hand, every job and every layout shard whatever
   # changed (release prep runs it on the commit to release and waits for
   # green; scripts/release.sh wants a run with every layout shard):
-  #   gh workflow run ci.yml --ref revamp
+  #   python3 tools/dev/ci_guard.py candidate --branch revamp --request-full
   # Without the layout shards: gh workflow run ci.yml --ref revamp -f full=false
   workflow_dispatch:
     inputs:
@@ -59,8 +59,7 @@ concurrency:
 jobs:
   # The web client's checks: when web/ or server/ changed (web tests import
   # server code). After a change to web/ alone, the server shards are skipped
-  # and this job runs the server tests that read web files instead (catalogue
-  # and fixture copies, ~1-2 minutes) so a web change cannot break them unseen.
+  # and server-from-web checks their web dependencies alongside this job.
   web:
     needs: changes
     if: needs.changes.outputs.web == 'true'
@@ -77,6 +76,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Test CI routing and release checks
+        if: needs.changes.outputs.tooling == 'true'
+        working-directory: .
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ci-tools"
+          "$RUNNER_TEMP/ci-tools/bin/python" -m pip install PyYAML==6.0.3
+          "$RUNNER_TEMP/ci-tools/bin/python" -m unittest discover -s tools/dev
       - name: Install
         run: bun install --frozen-lockfile
       # Some web tests import server code (e.g. yard error rules), which needs
@@ -92,17 +98,33 @@ jobs:
         run: npx vitest run
       - name: Combat-rules copies in the server match the web originals
         run: node tools/sync-combat-rules.mjs --check
-      # Only when the server shards are skipped (web/ changed, server/ did
-      # not). Every server test file that names web/ (no database ones).
+
+  # Web-only changes still need the server tests consuming web catalogues and
+  # fixtures. Run them alongside Vitest and require their result in server.
+  server-from-web:
+    needs: changes
+    if: needs.changes.outputs.server-from-web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install web packages
+        working-directory: web
+        run: bun install --frozen-lockfile
+      - name: Install server packages
+        working-directory: server
+        run: bun install --frozen-lockfile
       - name: Server tests that read web files
-        if: needs.changes.outputs.server-from-web == 'true'
         working-directory: server
         env:
           SECRET_KEY: ci-only-test-key
-        run: |
-          mapfile -t files < <(git grep -lE "\.\./web/|['\"]web['\"]|web/" -- '*.test.ts' ':!*.db.test.ts' | sed 's#^#./#')
-          echo "${#files[@]} server test files read web files"
-          bun test --isolate "${files[@]}"
+        run: bash ../.github/scripts/server-from-web.sh
 
   # The server's typecheck, lint and tests (owner, 17 Dec 2026: faster CI).
   # One after another on one runner the tests took 11-14 minutes, so they
@@ -220,10 +242,11 @@ jobs:
 
   # The server check passed: both shards above passed, and between them they
   # ran every test file under server/ (a file left out by the split would
-  # otherwise never run), or server/ did not change and they were skipped.
+  # otherwise never run), or server/ did not change and any required
+  # web compatibility tests passed.
   # The one name for merge and release checks to read.
   server:
-    needs: [changes, server-shard]
+    needs: [changes, server-shard, server-from-web]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -233,15 +256,22 @@ jobs:
         if: needs.changes.outputs.server == 'true'
         with:
           sparse-checkout: .github
-      - name: Both shards passed and ran every test file
+      - name: Verify server coverage for this change
         env:
           CHANGES: ${{ needs.changes.result }}
           NEEDED: ${{ needs.changes.outputs.server }}
+          CROSS_NEEDED: ${{ needs.changes.outputs.server-from-web }}
+          CROSS_RESULT: ${{ needs.server-from-web.result }}
           SHARDS: ${{ needs.server-shard.result }}
           FILES_1: ${{ needs.server-shard.outputs.files-1 }}
           FILES_2: ${{ needs.server-shard.outputs.files-2 }}
         run: |
           test "$CHANGES" = success
+          case "$NEEDED/$CROSS_NEEDED" in
+            false/true) test "$CROSS_RESULT" = success ;;
+            false/false|true/false) test "$CROSS_RESULT" = skipped ;;
+            *) echo "Invalid server test plan" >&2; exit 1 ;;
+          esac
           if [ "$NEEDED" != true ]; then
             echo "No change to server/: the server shards were skipped ($SHARDS)."
             test "$SHARDS" = skipped
@@ -289,12 +319,15 @@ jobs:
   #
   # The `changes` job (owner, 17-18 Dec 2026: fewer jobs in GitHub's queue)
   # decides which parts run, from the files the push or pull request changed
-  # (since the merge base; *.md files never count):
+  # (since the merge base, including old paths for renames):
   #   ci.yml, or the files unknown (300+, a new branch, the API failing): everything
   #   web/:    web, layout, tutorial (and the server tests that read web files)
   #   server/: web, server shards; on a push to revamp/main also the tutorial
   #   server/package.json or bun.lock: also layout and tutorial (they install them)
-  #   anything else (docs, site, tools, notes, art, other workflows): nothing
+  #   client/scripts/: web and server tests read the Flash catalogues
+  #   docs/releases/: web tests check the newest release against GAME_VERSION
+  #   tools/dev/: web job including CI helper tests
+  #   anything else (docs, site, other tools, notes, art, other workflows): nothing
   #     but this job and the summary jobs (seconds each)
   # A push to revamp whose commits are all merges (`Merge <branch>`, as
   # merge-approved.sh makes them) of branch tips that already have a green CI
@@ -309,6 +342,7 @@ jobs:
       contents: read
       actions: read
     outputs:
+      tooling: ${{ steps.plan.outputs.tooling }}
       web: ${{ steps.plan.outputs.web }}
       server: ${{ steps.plan.outputs.server }}
       server-from-web: ${{ steps.plan.outputs.server-from-web }}
@@ -325,8 +359,8 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          web=false; server=false; layout=false; tutorial=false
-          everything() { web=true; server=true; layout=true; tutorial=true; }
+          web=false; server=false; layout=false; tutorial=false; web_files=false; tooling=false
+          everything() { tooling=true; web=true; server=true; layout=true; tutorial=true; }
           api() { gh api "repos/$GITHUB_REPOSITORY/$1" --jq "$2"; }
           if [ "$EVENT" = schedule ]; then
             everything; why="the night's full check"
@@ -337,33 +371,36 @@ jobs:
             listed=false
             # A new branch has no "before": run everything. GitHub lists at
             # most 300 files; with 300, or when the API fails, run everything.
-            if [ -n "$BASE" ] && [ "${BASE//0/}" != "" ] && files=$(api "compare/$BASE...$HEAD" '.files[].filename'); then
+            if [ -n "$BASE" ] && [ "${BASE//0/}" != "" ] && files=$(api "compare/$BASE...$HEAD" '.files[] | .filename, (.previous_filename // empty)'); then
               count=$(printf '%s' "$files" | grep -c . || true)
               echo "$count files changed since ${BASE:0:9}"
               [ "$count" -lt 300 ] && listed=true
             fi
             code=$(printf '%s\n' "${files:-}" | grep -vE '\.md$' || true)
-            has() { printf '%s\n' "$code" | grep -qE "$1"; }
+            has() { grep -qE "$1" <<< "$code"; }
             if [ $listed = false ]; then
               everything; why="the changed files are unknown"
-            elif has '^\.github/workflows/ci\.yml$'; then
-              everything; why="ci.yml changed"
+            elif has '^\.github/(workflows/ci\.yml|scripts/server-from-web\.sh)$'; then
+              everything; why="CI workflow or compatibility script changed"
             else
               why="changed:"
-              if has '^web/'; then web=true; layout=true; tutorial=true; why="$why web/"; fi
+              if has '^tools/dev/'; then web=true; tooling=true; why="$why CI tools"; fi
+              if has '^web/'; then web_files=true; web=true; layout=true; tutorial=true; why="$why web/"; fi
               if has '^server/'; then
                 web=true; server=true; why="$why server/"
                 [ "$EVENT" = push ] && tutorial=true
               fi
               if has '^server/(package\.json|bun\.lock)$'; then layout=true; tutorial=true; why="$why server packages"; fi
-              [ "$why" = "changed:" ] && why="no web/ or server/ change"
+              if has '^client/scripts/'; then web=true; server=true; why="$why catalogue sources"; fi
+              if grep -qE '^docs/releases/' <<< "$files"; then web=true; why="$why release notes"; fi
+              [ "$why" = "changed:" ] && why="no game inputs changed"
             fi
             # A push to revamp that only merges branches with a green CI run
             # of their own (owner, 18 Dec 2026): no layout shards. Walks the
             # first parents from the new head back to the old one; every one
             # must be a merge whose second parent (the branch tip) has a
             # successful ci.yml run.
-            if [ $listed = true ] && [ $layout = true ] && [ "$EVENT" = push ] && [ "$REF" = refs/heads/revamp ]; then
+            if [ $listed = true ] && [ $tooling = false ] && [ $layout = true ] && [ "$EVENT" = push ] && [ "$REF" = refs/heads/revamp ]; then
               commits=$(api "compare/$BASE...$HEAD" '.commits[] | ([.sha] + [.parents[].sha]) | join(" ")' || true)
               cur=$HEAD; merged=""; light=true; steps=0
               while [ "$cur" != "$BASE" ]; do
@@ -385,12 +422,14 @@ jobs:
             fi
           fi
           from_web=false
-          [ $web = true ] && [ $server = false ] && from_web=true
+          # Only web files can affect the server compatibility suite. A
+          # release-note-only change still needs the web version test.
+          [ $web_files = true ] && [ $server = false ] && from_web=true
           echo "$EVENT: $why"
           echo "web=$web server=$server (server tests from web: $from_web) layout=$layout tutorial=$tutorial"
           {
             echo "web=$web"; echo "server=$server"; echo "server-from-web=$from_web"
-            echo "layout=$layout"; echo "tutorial=$tutorial"
+            echo "tooling=$tooling"; echo "layout=$layout"; echo "tutorial=$tutorial"
           } >> "$GITHUB_OUTPUT"
           echo "**Jobs:** web $web, server shards $server, layout shards $layout, tutorial $tutorial ($EVENT: $why)" >> "$GITHUB_STEP_SUMMARY"
 
