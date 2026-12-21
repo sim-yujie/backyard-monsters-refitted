@@ -266,7 +266,7 @@ describe("layoutBotYard", () => {
 });
 
 /** Whether a footprint can be reached from the plot's edge without crossing a wall or a trap. */
-const reachable = (blocks: readonly PlacedSpot[], target: PlacedSpot, expansion: number): boolean => {
+const reachFromEdge = (blocks: readonly PlacedSpot[], expansion: number) => {
   const [width, height] = yardSize(expansion);
   const cols = width / GRID + 2;
   const rows = height / GRID + 2;
@@ -279,11 +279,6 @@ const reachable = (blocks: readonly PlacedSpot[], target: PlacedSpot, expansion:
       for (let x = block.X; x < block.X + w; x += GRID) blocked[((y - oy) / GRID) * cols + (x - ox) / GRID] = 1;
     }
   }
-  const { w, h } = footprintOf(target.t);
-  const c0 = (target.X - ox) / GRID - 1;
-  const c1 = (target.X + w - ox) / GRID;
-  const r0 = (target.Y - oy) / GRID - 1;
-  const r1 = (target.Y + h - oy) / GRID;
   const seen = new Uint8Array(cols * rows);
   const queue = [0];
   seen[0] = 1;
@@ -291,7 +286,6 @@ const reachable = (blocks: readonly PlacedSpot[], target: PlacedSpot, expansion:
     const at = queue.pop()!;
     const c = at % cols;
     const r = (at - c) / cols;
-    if (c >= c0 && c <= c1 && r >= r0 && r <= r1) return true;
     for (const [dc, dr] of [
       [1, 0],
       [-1, 0],
@@ -307,7 +301,21 @@ const reachable = (blocks: readonly PlacedSpot[], target: PlacedSpot, expansion:
       queue.push(next);
     }
   }
-  return false;
+  // Walls and traps are fixed. Flood the plot once, then check the same
+  // inclusive one-cell margin around each target against the reachable cells.
+  return (target: PlacedSpot): boolean => {
+    const { w, h } = footprintOf(target.t);
+    const c0 = (target.X - ox) / GRID - 1;
+    const c1 = (target.X + w - ox) / GRID;
+    const r0 = (target.Y - oy) / GRID - 1;
+    const r1 = (target.Y + h - oy) / GRID;
+    for (let r = Math.max(0, r0); r <= Math.min(rows - 1, r1); r++) {
+      for (let c = Math.max(0, c0); c <= Math.min(cols - 1, c1); c++) {
+        if (seen[r * cols + c]) return true;
+      }
+    }
+    return false;
+  };
 };
 
 /** The Base Defense Guide's rules, measured (issue #250). */
@@ -322,8 +330,7 @@ describe("layoutBotYard follows the Base Defense Guide", () => {
       let thin = 0;
       for (let level = 10; level <= 40; level++) {
         for (let index = 0; index < 3; index++) {
-          const seed = level * 7919 + index * 104729;
-          const { yard, layout } = laidOut(seed, PERSONAS[index]!, level, (index + 0.5) / 3);
+          const { yard, layout } = matrix()[(level - 1) * PERSONAS.length + index]!;
           const towers = layout.buildings.flatMap((spot, at) => {
             const range = TOWER_STATS[spot.t]?.[yard.buildings[at]!.l - 1]?.range;
             if (!TOWERS.has(spot.t) || range === undefined) return [];
@@ -358,12 +365,12 @@ describe("layoutBotYard follows the Base Defense Guide", () => {
     () => {
       for (let level = 25; level <= 40; level++) {
         for (let index = 0; index < 3; index++) {
-          const seed = level * 7919 + index * 104729;
-          const { yard, layout } = laidOut(seed, PERSONAS[index]!, level, (index + 0.5) / 3);
+          const { seed, yard, layout } = matrix()[(level - 1) * PERSONAS.length + index]!;
           if (yard.townHall < 4) continue;
           const blocks = layout.buildings.filter((spot) => spot.t === WALL_TYPE || TRAP_TYPES.has(spot.t));
+          const reachable = reachFromEdge(blocks, layout.expansion);
           const hall = layout.buildings.find((spot) => spot.t === TOWN_HALL_TYPE)!;
-          expect({ level, index, hall: reachable(blocks, hall, layout.expansion) }).toEqual({ level, index, hall: false });
+          expect({ level, index, hall: reachable(hall) }).toEqual({ level, index, hall: false });
           // A core-walled yard's fifth and sixth silos stand inside its tower ring, which has gaps; a
           // whole-yard-walled one's inside its ring round the grid, once that is closed.
           const silos = layout.buildings.filter((spot) => spot.t === SILO);
@@ -371,7 +378,7 @@ describe("layoutBotYard follows the Base Defense Guide", () => {
           const ring = botWallPlan(seed).filter((cell) => cell.enclosure);
           const closed = ring.length > 0 && ring.every((cell) => walls.has(`${cell.x},${cell.y}`));
           for (const silo of closed ? silos : silos.slice(0, 4)) {
-            expect({ level, index, silo: reachable(blocks, silo, layout.expansion) }).toEqual({ level, index, silo: false });
+            expect({ level, index, silo: reachable(silo) }).toEqual({ level, index, silo: false });
           }
         }
       }
@@ -399,12 +406,13 @@ describe("layoutBotYard follows the Base Defense Guide", () => {
           if (!closed) continue;
           closedYards++;
           const blocks = layout.buildings.filter((spot) => spot.t === WALL_TYPE || TRAP_TYPES.has(spot.t));
+          const reachable = reachFromEdge(blocks, layout.expansion);
           const key = layout.buildings.filter(
             (spot) => spot.t === TOWN_HALL_TYPE || spot.t === SILO || TOWERS.has(spot.t) || HARVESTERS.has(spot.t)
           );
           for (const building of key) {
             all++;
-            if (!reachable(blocks, building, layout.expansion)) inside++;
+            if (!reachable(building)) inside++;
           }
         }
       }

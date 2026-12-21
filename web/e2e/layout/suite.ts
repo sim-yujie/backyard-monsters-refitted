@@ -231,10 +231,22 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
   if (split <= 0 || !["windows", "yard", "all"].includes(part)) {
     throw new Error(`Invalid layout partition: ${part} at index ${split}`);
   }
-  const cases = part === "windows" ? WINDOWS.slice(0, split) : part === "yard" ? WINDOWS.slice(split) : WINDOWS;
+  const partition = part === "windows" ? WINDOWS.slice(0, split) : part === "yard" ? WINDOWS.slice(split) : WINDOWS;
+  const focus = process.env["LAYOUT_WINDOWS"];
+  const wanted = focus?.split(",").map((id) => id.trim());
+  if (wanted) {
+    if (process.env["CI"]) throw new Error("LAYOUT_WINDOWS is only for local checks");
+    for (const id of wanted) {
+      if (!partition.some((win) => win.id === id)) {
+        throw new Error(`Unknown window "${id}" in layout part ${part}`);
+      }
+    }
+  }
+  const cases = wanted ? partition.filter((win) => wanted.includes(win.id)) : partition;
+  const label = wanted ? cases.map((win) => win.id).join(", ") : part === "all" ? "every window" : part;
   retryOnlyBrowserCrashes();
   for (const profile of selectedProfiles().filter((item) => profileIds.includes(item.id))) {
-    test(`${profile.id} ${profile.width}x${profile.height}: ${part === "all" ? "every window" : part}`, async ({
+    test(`${profile.id} ${profile.width}x${profile.height}: ${label}`, async ({
       browser,
     }) => {
       test.setTimeout(settings.bootTimeout + 12 * 60_000);
@@ -271,7 +283,7 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
           });
         }
 
-        if (part === "windows") return;
+        if (wanted || part === "windows") return;
 
         for (const id of CHAT_WINDOWS) {
           const win = WINDOWS.find((item) => item.id === id);

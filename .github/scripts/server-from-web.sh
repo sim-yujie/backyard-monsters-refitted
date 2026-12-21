@@ -9,8 +9,17 @@ git grep -lzE "\.\./web/|['\"]web['\"]|web/" -- '*.test.ts' ':!*.db.test.ts' > "
 }
 mapfile -d '' -t files < "$manifest"
 (( ${#files[@]} > 0 )) || exit 1
+selected=()
 for file in "${files[@]}"; do
   [[ "$file" == *.test.ts && "$file" != *.db.test.ts && -f "$file" ]] || exit 1
+  # These four replays only read the combat and sandbox fixtures from web/.
+  if [[ ${UI_ONLY:-false} == true ]]; then
+    case "$file" in
+      src/services/base/combat/attackLoot.test.ts|src/services/base/combat/battle.test.ts|src/services/base/combat/repeatParity.test.ts|src/services/base/finaliseAttack.test.ts) continue ;;
+    esac
+  fi
+  selected+=("$file")
 done
-echo "${#files[@]} server test files read web files"
-bun test --isolate "${files[@]/#/./}"
+(( ${#selected[@]} > 0 )) || exit 1
+echo "${#selected[@]} server test files read web files"
+bun test --isolate "${selected[@]/#/./}"

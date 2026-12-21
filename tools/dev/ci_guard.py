@@ -26,11 +26,13 @@ PAIRS = (
     "ipad-pro-side,phone-upright", "ipad-upright,ipad-side-short",
     "ipad-side-bars,odd-980", "ipad-small-upright,ipad-split",
 )
-EXPECTED = {
+SPLIT_EXPECTED = {
     "changes", "web", "web shard 1", "web shard 2", "server", "server shard 1", "server shard 2",
     "layout", "tutorial", "tutorial 1 (phone-upright,phone-side)", "tutorial 2 (desktop,phone-upright-classic)",
     *(f"layout shard {part} ({pair})" for part in ("windows", "yard") for pair in PAIRS),
 }
+SPLIT_WORKFLOW = "07905bd93620a80de7363a959621c3e40b429d23"
+EXPECTED = SPLIT_EXPECTED | {"server shard 3", "production"}
 ACTIVE = {"requested", "queued", "pending", "waiting", "in_progress"}
 
 
@@ -65,7 +67,7 @@ def api(endpoint):
     return json.loads(subprocess.check_output(["gh", "api", "--method", "GET", endpoint], text=True))
 
 
-def lookup(repo, sha, branch, mode):
+def lookup(repo, sha, branch, mode, *, current_only=False):
     query = urlencode({"head_sha": sha, "per_page": 100})
     data = api(f"repos/{repo}/actions/workflows/ci.yml/runs?{query}")
     if data["total_count"] != len(data["workflow_runs"]):
@@ -82,10 +84,18 @@ def lookup(repo, sha, branch, mode):
             raise ValueError("Job evidence does not match the candidate run")
         run["jobs"] = jobs["jobs"]
         expected = EXPECTED
-        if {j["name"] for j in run["jobs"]} - {"server-from-web"} == PREVIOUS_EXPECTED:
+        names = {j["name"] for j in run["jobs"]} - {"server-from-web"}
+        if current_only:
+            builds = [j for j in run["jobs"] if j["name"] == "production"]
+            steps = {s["name"] for j in builds for s in j["steps"] if s["conclusion"] == "success"}
+            if not {"Production game build", "Production website build"} <= steps:
+                return "coverage-gap", run_id
+        elif names in (PREVIOUS_EXPECTED, SPLIT_EXPECTED):
             blob = subprocess.check_output(
                 ["git", "rev-parse", "--verify", f"{sha}:.github/workflows/ci.yml"], text=True).strip()
-            if blob in PREVIOUS_WORKFLOWS:
+            if blob == SPLIT_WORKFLOW:
+                expected = SPLIT_EXPECTED
+            elif blob in PREVIOUS_WORKFLOWS:
                 expected = PREVIOUS_EXPECTED
         verdict, run_id = decide(runs, sha, branch, mode, expected)
     return verdict, run_id
