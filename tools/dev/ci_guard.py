@@ -6,7 +6,7 @@ import re
 import subprocess
 from urllib.parse import quote, urlencode
 
-EXPECTED = {
+PREVIOUS_EXPECTED = {
     "changes", "web", "server", "server shard 1", "server shard 2", "layout",
     "layout shard 1 (desktop-large,phone-upright,phone-upright-bars)",
     "layout shard 2 (desktop,ipad-side-short,phone-side)",
@@ -15,10 +15,26 @@ EXPECTED = {
     "layout shard 5 (ipad-split,odd-980)", "tutorial",
     "tutorial 1 (phone-upright,phone-side)", "tutorial 2 (desktop,phone-upright-classic)",
 }
+# A patch based on main may still run one of the two pre-split workflows.
+# Only those exact workflow blobs qualify for the older coverage checks.
+PREVIOUS_WORKFLOWS = {
+    "cc8d5e93088e74192faf2ed2b1f3f31f244e736b",
+    "82b6f8d110e1a16d6e739c790d674a05e97978e9",
+}
+PAIRS = (
+    "desktop-large,phone-upright-bars", "desktop,phone-side",
+    "ipad-pro-side,phone-upright", "ipad-upright,ipad-side-short",
+    "ipad-side-bars,odd-980", "ipad-small-upright,ipad-split",
+)
+EXPECTED = {
+    "changes", "web", "web shard 1", "web shard 2", "server", "server shard 1", "server shard 2",
+    "layout", "tutorial", "tutorial 1 (phone-upright,phone-side)", "tutorial 2 (desktop,phone-upright-classic)",
+    *(f"layout shard {part} ({pair})" for part in ("windows", "yard") for pair in PAIRS),
+}
 ACTIVE = {"requested", "queued", "pending", "waiting", "in_progress"}
 
 
-def decide(runs, sha, branch, mode):
+def decide(runs, sha, branch, mode, expected=EXPECTED):
     if mode not in {"pr", "candidate"}:
         raise ValueError("Choose pr or candidate")
     events = {"pull_request"} if mode == "pr" else {"push", "schedule", "workflow_dispatch"}
@@ -40,7 +56,7 @@ def decide(runs, sha, branch, mode):
     cross = [j for j in jobs if j["name"] == "server-from-web"]
     if len(cross) == 1 and cross[0]["conclusion"] == "skipped":
         jobs = [j for j in jobs if j["name"] != "server-from-web"]
-    complete = (len(jobs) == len(EXPECTED) and {j["name"] for j in jobs} == EXPECTED
+    complete = (len(jobs) == len(expected) and {j["name"] for j in jobs} == expected
                 and all(j["conclusion"] == "success" for j in jobs))
     return ("review-full" if complete else "coverage-gap"), latest["id"]
 
@@ -65,7 +81,13 @@ def lookup(repo, sha, branch, mode):
         if any(j["head_sha"] != sha or j["run_id"] != run_id for j in jobs["jobs"]):
             raise ValueError("Job evidence does not match the candidate run")
         run["jobs"] = jobs["jobs"]
-        verdict, run_id = decide(runs, sha, branch, mode)
+        expected = EXPECTED
+        if {j["name"] for j in run["jobs"]} - {"server-from-web"} == PREVIOUS_EXPECTED:
+            blob = subprocess.check_output(
+                ["git", "rev-parse", "--verify", f"{sha}:.github/workflows/ci.yml"], text=True).strip()
+            if blob in PREVIOUS_WORKFLOWS:
+                expected = PREVIOUS_EXPECTED
+        verdict, run_id = decide(runs, sha, branch, mode, expected)
     return verdict, run_id
 
 

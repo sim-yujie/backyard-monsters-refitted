@@ -60,8 +60,16 @@ jobs:
   # The web client's checks: when web/ or server/ changed (web tests import
   # server code). After a change to web/ alone, the server shards are skipped
   # and server-from-web checks their web dependencies alongside this job.
-  web:
+  web-shard:
+    name: web shard ${{ matrix.shard }}
     needs: changes
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    outputs:
+      files-1: ${{ steps.tests.outputs.files-1 }}
+      files-2: ${{ steps.tests.outputs.files-2 }}
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -77,7 +85,7 @@ jobs:
         with:
           node-version: 24
       - name: Test CI routing and release checks
-        if: needs.changes.outputs.tooling == 'true'
+        if: matrix.shard == 1 && needs.changes.outputs.tooling == 'true'
         working-directory: .
         run: |
           python3 -m venv "$RUNNER_TEMP/ci-tools"
@@ -91,13 +99,59 @@ jobs:
         working-directory: server
         run: bun install --frozen-lockfile
       - name: Typecheck
+        if: matrix.shard == 1
         run: npm run typecheck
       - name: Lint
+        if: matrix.shard == 2
         run: npm run lint
-      - name: Tests
-        run: npx vitest run
       - name: Combat-rules copies in the server match the web originals
+        if: matrix.shard == 2
         run: node tools/sync-combat-rules.mjs --check
+      - name: Vitest
+        id: tests
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          npx vitest run --shard="$SHARD/2" --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/web.json"
+          python3 - <<'PYTHON'
+          import json, os
+          from pathlib import Path
+          results = json.loads((Path(os.environ["RUNNER_TEMP"]) / "web.json").read_text())
+          files = [str(Path(t["name"]).relative_to(Path.cwd())) for t in results["testResults"]]
+          print(f"Ran {len(files)} web test files")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("files-" + os.environ["SHARD"] + "=" + json.dumps(files), file=out)
+          PYTHON
+
+  # Keep the required web check and verify the actual test paths, including
+  # duplicate or missing files, against the tracked Vitest inputs.
+  web:
+    needs: [changes, web-shard]
+    if: always() && (needs.changes.outputs.web == 'true' || needs.changes.result != 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+      - name: Both web shards passed and ran every test file once
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          SHARDS: ${{ needs.web-shard.result }}
+          FILES_1: ${{ needs.web-shard.outputs.files-1 }}
+          FILES_2: ${{ needs.web-shard.outputs.files-2 }}
+        run: |
+          test "$CHANGES" = success
+          test "$SHARDS" = success
+          python3 - <<'PYTHON'
+          import json, os, subprocess
+          tracked = subprocess.check_output(["git", "ls-tree", "-rz", "--name-only", "HEAD:web", "--", "src"])
+          expected = sorted(p for p in tracked.decode().split("\0") if p.endswith(".test.ts"))
+          first, second = (json.loads(os.environ[key]) for key in ("FILES_1", "FILES_2"))
+          if not first or not second or sorted(first + second) != expected:
+              raise SystemExit("Web shards must cover each tracked src/**/*.test.ts file exactly once")
+          print(f"Verified all {len(expected)} web test files ({len(first)} + {len(second)})")
+          PYTHON
 
   # Web-only changes still need the server tests consuming web catalogues and
   # fixtures. Run them alongside Vitest and require their result in server.
@@ -290,26 +344,10 @@ jobs:
   # built as the server job builds it; every run uploads the report, with a
   # picture of each broken window. Rules: .claude/skills/layout-rules.
   #
-  # Split over five runners at once (owner, 17 Dec 2026: four, then five on
-  # 18 Dec): on one runner the 12 screens took 27-40 minutes and ran out of
-  # time on a slow one (an AMD EPYC 7763 is ~1.5x slower than an Intel Xeon
-  # 6975P-C). Each shard runs on two workers, its screens grouped by their
-  # mean minutes with two workers a runner (21 shard runs, 16-17 Dec;
-  # desktop-large 8.3, ipad-side-bars and ipad-upright 6.7, desktop 6.3,
-  # ipad-pro-side 5.6, ipad-small-upright and odd-980 5.4, ipad-split 5.1,
-  # ipad-side-short 3.9, the three phones 3.0-3.1): two middling screens side
-  # by side, or a long screen on one worker and two short ones after each
-  # other on the other, ~6-8 minutes of checks a shard. Two short screens
-  # after each other take longer than their sum says (a second game boot,
-  # and slower beside desktop-large: ipad-side-short + phone-side outran
-  # desktop-large in runs 50186564037 and 50186568082), so desktop-large
-  # gets the two shortest phones and desktop the longer pair. The long screen must
-  # be the first in Playwright's order (desktops, ipads-other, ipads-side,
-  # phones spec files) so it starts at once. The screens are picked with
-  # LAYOUT_PROFILES (not Playwright's --shard, which splits by count and
-  # would put the two desktops together). Shard 5 also runs the Android
-  # Chrome yard-card file (seconds). The `layout` job after them passes only
-  # when every shard passed: the one name to rely on.
+  # Six pairs of screens, each checked in two parts. Both workers boot
+  # their own account and run one screen each. Pair big and small surfaces
+  # to limit CPU contention in software WebGL. The second part includes
+  # chat, HUD and attack checks. One phone pair also runs Android Chrome.
   #
   # The layout shards run only when the change touches the game page (the
   # `changes` job below), and a push to revamp that only merges branches whose
@@ -434,7 +472,7 @@ jobs:
           echo "**Jobs:** web $web, server shards $server, layout shards $layout, tutorial $tutorial ($EVENT: $why)" >> "$GITHUB_STEP_SUMMARY"
 
   layout-shard:
-    name: layout shard ${{ matrix.shard }} (${{ matrix.profiles }})
+    name: layout shard ${{ matrix.part }} (${{ matrix.profiles }})
     needs: changes
     if: needs.changes.outputs.layout == 'true'
     runs-on: ubuntu-latest
@@ -446,27 +484,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        part: [windows, yard]
+        profiles:
+          - desktop-large,phone-upright-bars
+          - desktop,phone-side
+          - ipad-pro-side,phone-upright
+          - ipad-upright,ipad-side-short
+          - ipad-side-bars,odd-980
+          - ipad-small-upright,ipad-split
         include:
-          - shard: 1
-            profiles: desktop-large,phone-upright,phone-upright-bars
-            projects: --project webkit
-            browsers: webkit
-          - shard: 2
-            profiles: desktop,ipad-side-short,phone-side
-            projects: --project webkit
-            browsers: webkit
-          - shard: 3
-            profiles: ipad-upright,ipad-side-bars
-            projects: --project webkit
-            browsers: webkit
-          - shard: 4
-            profiles: ipad-small-upright,ipad-pro-side
-            projects: --project webkit
-            browsers: webkit
-          - shard: 5
-            profiles: ipad-split,odd-980
-            projects: ""
-            browsers: webkit chromium
+          - part: windows
+            profiles: ipad-pro-side,phone-upright
+            android: true
     services:
       postgres:
         image: postgres:18.1
@@ -501,6 +530,7 @@ jobs:
       # The game server's log in the job's output, for a sign-in or boot failure.
       LAYOUT_SERVER_LOG: "1"
       LAYOUT_PROFILES: ${{ matrix.profiles }}
+      LAYOUT_PART: ${{ matrix.part }}
       # Two workers (and their friend: three sign-ups, inside the server's
       # three a minute) on the runner's 4 processors; three slowed each screen.
       LAYOUT_WORKERS: "2"
@@ -526,10 +556,9 @@ jobs:
         run: |
           bun --bun x mikro-orm schema:create -r
           bun --bun x mikro-orm migration:up
-      # Chromium only for android.spec.ts (shard 5): the yard card's buttons under Android Chrome's taps.
-      - name: Install the test browsers (${{ matrix.browsers }})
+      - name: Install the test browsers
         working-directory: web
-        run: npx playwright install --with-deps ${{ matrix.browsers }}
+        run: npx playwright install --with-deps webkit ${{ matrix.android && 'chromium' || '' }}
       # The same check takes 1.5x longer on some runners than on others (16 Dec 2026):
       # the processor in the log tells a slow runner from a slow change.
       - name: Runner processor
@@ -537,12 +566,12 @@ jobs:
           echo "$(nproc) processors, $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
       - name: Layout check (WebKit, and Chromium for the yard card)
         working-directory: web
-        run: npm run test:layout -- ${{ matrix.projects }}
+        run: npm run test:layout -- ${{ !matrix.android && '--project webkit' || '' }}
       - name: Upload the layout report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: layout-report-${{ matrix.shard }}
+          name: layout-report-${{ matrix.part }}-${{ matrix.profiles }}
           path: |
             web/e2e/layout/report
             web/e2e/layout/results
@@ -565,16 +594,14 @@ jobs:
             .github/workflows/ci.yml
             web/e2e/layout/profiles.ts
           sparse-checkout-cone-mode: false
-      # A screen added to profiles.ts but to no shard would never be checked;
-      # one in two shards would be checked twice.
-      - name: Every screen is in exactly one shard
+      - name: Every screen is in one pair and both parts run
         run: |
           want=$(grep -oP '^\s*profile\("\K[^"]+' web/e2e/layout/profiles.ts | sort)
-          have=$(grep -oP '^\s*profiles: \K\S+' .github/workflows/ci.yml | tr ',' '\n' | sort)
-          echo "screens: $(echo $want)"
+          matrix=$(sed -n '/^  layout-shard:/,/^    services:/p' .github/workflows/ci.yml)
+          have=$(grep -oP '^          - \K[a-z0-9-]+,[a-z0-9-]+$' <<< "$matrix" | tr ',' '\n' | sort)
           diff <(echo "$want") <(echo "$have")
-          # android.spec.ts (the Android Chrome yard card) runs in the one shard with every project.
-          test "$(grep -cP '^\s*projects: ""$' .github/workflows/ci.yml)" = 1
+          grep -Fxq '        part: [windows, yard]' <<< "$matrix"
+          test "$(grep -c 'android: true' <<< "$matrix")" = 1
       - name: Every layout shard passed
         env:
           CHANGES: ${{ needs.changes.result }}

@@ -43,6 +43,7 @@ For a read-only release check, run
 `python3 tools/dev/ci_guard.py candidate --branch revamp --require-full "$(git rev-parse origin/revamp)"`
 after fetching. For a patch, substitute the patch branch and its remote
 commit. This exits successfully only when the remote tip matches and
-one full run passed, including both server shards, all five layout shards
-and both tutorial jobs. Pull request runs cannot qualify. Record the run
+one full run passed, including both web shards, both server shards, all
+twelve layout shards and both tutorial jobs. Patches on the two recognized
+older workflows still require their original complete job sets. Pull request runs cannot qualify. Record the run
 URL and verify that the final merge tree matches this commit before tagging.
