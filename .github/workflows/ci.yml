@@ -78,6 +78,16 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v4
+        # Exclude design samples and reference captures. Keep both clients,
+        # release notes, server assets and the tools used by the tests.
+        with:
+          sparse-checkout: |
+            .github
+            client
+            docs
+            server
+            tools
+            web
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
@@ -537,6 +547,16 @@ jobs:
       LAYOUT_GLOBAL_TIMEOUT_MIN: "25"
     steps:
       - uses: actions/checkout@v4
+        # Exclude design samples and reference captures. Keep both clients,
+        # release notes, server assets and the tools used by the tests.
+        with:
+          sparse-checkout: |
+            .github
+            client
+            docs
+            server
+            tools
+            web
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4

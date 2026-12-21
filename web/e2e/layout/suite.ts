@@ -285,7 +285,16 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
             }
             // A phone on its side opens World chat as a full sheet over the
             // dock (beta 12): there is no window to open beside it.
-            if (await page.locator('.chat-box--open[data-sheet="full"]').isVisible().catch(() => false)) {
+            const fullSheet = page.locator('.chat-box--open[data-sheet="full"]');
+            const full = await fullSheet.isVisible();
+            if (full && profile.height > 500) {
+              // A fresh worker may have to type all six lines. Focusing the
+              // input expands chat. Reopen it for reading so Build is tested
+              // whether or not the other worker already filled the room.
+              await fullSheet.locator(".chat-box__close").click();
+              await page.locator(".chat-box__tab").first().click();
+              await expect(page.locator('.chat-box--open[data-sheet="half"]')).toBeVisible();
+            } else if (full) {
               const why = "World chat is a full sheet on this screen";
               tally.skipped.push(`${win.id}+chat (${why})`);
               test.info().annotations.push({ type: "skipped", description: `${win.id}+chat: ${why}` });
