@@ -13,9 +13,9 @@ import type { ResolvedImage } from "./buildingArt";
 const SOURCE = 64;
 /** Its size on the yard, world px, and the least it may look on screen, CSS px. */
 const WORLD = 18;
-const MIN_SCREEN = 18;
+const MIN_SCREEN = 22;
 /** The most it grows past its yard size as the camera zooms out. */
-const MAX_GROW = 1.5;
+const MAX_GROW = 1.8;
 
 export const usedMarkImage = (): ResolvedImage => ({
   url: artUrl(`${import.meta.env.BASE_URL}ui/icons/rearm2-${SOURCE}.webp`),

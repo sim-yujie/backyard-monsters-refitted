@@ -28,7 +28,7 @@ import { artUrl } from "@/artUrl";
  * standing in for neon, r0). Both answers close it, so it cannot trap the
  * player; the yard's own teardown closes it too.
  *
- * Used traps (owner, 22 Dec 2026) add a third button over the answers, **Arm
+ * Used traps (owner, 22 Dec 2026) add a third button under the answers, **Arm
  * all**, with their count and price. It is no answer: the window stays open,
  * so the repairs are still asked for, and the button goes once nothing is
  * left to arm. Repair never arms a trap.
@@ -188,7 +188,7 @@ export const openDamageWindow = (options: DamageWindowOptions): DamageWindow => 
     if (busy) armButton.disabled = true;
   };
   setArm(options.arm ?? null);
-  body.append(head, armSlot, actions);
+  body.append(head, actions, armSlot);
   popup.setContent(body).mount(options.container);
   // The free answer has the focus: Enter never opens the Shop by surprise.
   start.focus({ preventScroll: true });

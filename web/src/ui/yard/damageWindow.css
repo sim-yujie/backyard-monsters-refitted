@@ -67,6 +67,20 @@
   gap: var(--space-3);
 }
 
+/* Arm all under the answers, as wide as the pair: armed or not, the repairs come first. */
+.damage-window__arm {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.damage-window__arm[hidden] {
+  display: none;
+}
+
+.damage-window__arm .arm-all-wrap {
+  width: min(100%, calc(22rem + var(--space-3)));
+}
+
 /* Two lines in each answer: the Flash label and a short hint under it. */
 .damage-window .damage-window__answer {
   display: flex;
@@ -153,6 +167,10 @@
 
   .damage-window__head {
     padding-inline: 6px;
+  }
+
+  .damage-window__arm .arm-all-wrap {
+    width: 100%;
   }
 
   .damage-window .damage-window__answer {

@@ -814,7 +814,7 @@
   gap: 2px var(--space-2);
   height: auto;
   min-height: 48px;
-  padding-block: var(--space-1);
+  padding: var(--space-1) var(--space-1) 10px;
   line-height: var(--leading-tight);
   white-space: normal;
 }
@@ -823,11 +823,29 @@
   white-space: nowrap;
 }
 
+/* Three six-figure prices stay on one row on a phone. */
 .arm-all__price {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 4px;
   font-family: var(--font-body);
   font-size: var(--text-sm);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.arm-all .arm-all__price .res-amount ~ .res-amount {
+  margin-left: 0;
+}
+
+.arm-all__price .res-amount {
+  gap: 2px;
+}
+
+.arm-all__price .res-icon {
+  width: 16px;
+  height: 16px;
 }
 
 .arm-all[disabled] .arm-all__icon {
