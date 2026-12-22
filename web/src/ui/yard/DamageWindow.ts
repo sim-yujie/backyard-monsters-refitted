@@ -4,7 +4,6 @@ import { formatAmount } from "@/ui/format";
 import { gameIcon } from "@/ui/gameIcon";
 import { infoKey } from "@/ui/infoKey";
 import { Popup } from "@/ui/Popup";
-import { resourceIcon } from "@/ui/resourceIcon";
 import "./damageWindow.css";
 import type { ArmOffer } from "@/game/yard/usedTraps";
 import { armAllButton, drawArmAll } from "./armAll";
@@ -18,36 +17,28 @@ import { artUrl } from "@/artUrl";
  * `english.json` (`pop_damaged_title`, `pop_damaged`,
  * `pop_damaged_repairall_btn`, `pop_damaged_repairnow_btn`).
  *
- * Flash's monster with duct tape on the left (both looks), the words beside it, and two
- * answers at the foot: **Start the repairs** (free: every repair starts and
- * the buildings heal over at most an hour) and the highlighted **Repair
- * Now** (the same repairs, then the Shop on its Repairs card, where Shiny
- * finishes them at once). No close button, as Flash's `mcFrame.Setup(false)`:
- * Escape and a tap on the dark backdrop do nothing, so a stray key or tap
- * never skips it and never starts repairs the player did not ask for (sol,
- * standing in for neon, r0). Both answers close it, so it cannot trap the
- * player; the yard's own teardown closes it too.
- *
- * Used traps (owner, 22 Dec 2026) add a third button under the answers, **Arm
- * all**, with their count and price. It is no answer: the window stays open,
- * so the repairs are still asked for, and the button goes once nothing is
- * left to arm. Repair never arms a trap.
+ * Flash's monster with duct tape on the left (both looks), the words beside it, and one
+ * answer at the foot: **Repair now**, always free (every repair starts and the
+ * buildings heal over at most an hour). Flash's second, paid answer is gone
+ * (owner, 22 Dec 2026: "just be a repair now button", nothing to pay). No
+ * close button, as Flash's `mcFrame.Setup(false)`: Escape and a tap on the
+ * dark backdrop do nothing, so a stray key or tap never skips it and never
+ * starts repairs the player did not ask for (sol, standing in for neon, r0).
+ * The answer closes it, so it cannot trap the player; the yard's own teardown
+ * closes it too.
  *
  * When it opens is `game/yard/plugins/damageWindow.ts`.
  *
  * Window roll-out batch 8 (owner, 18 Dec 2026: the junkyard kit; "replace
  * text with graphic where possible"): the count is a big number beside the
- * damage icon, Flash's second sentence waits behind a "?" key, and the
- * answers' hints are icons ("Free · up to 1 hr" a clock, "uses Shiny" the
- * Shiny coin).
+ * damage icon and Flash's second sentence waits behind a "?" key.
  */
 
 /** The window's class: what the layout check and the pictures look for. */
 export const DAMAGE_WINDOW_CLASS = "damage-window";
 
 export const DAMAGE_TITLE = "Call the repairman!";
-export const START_REPAIRS = "Start the repairs";
-export const REPAIR_NOW = "Repair Now";
+export const REPAIR_NOW = "Repair now";
 
 /** Flash's `pop_damaged` first sentence, with `#v1#` the live count. */
 export const damageCountText = (count: number): string =>
@@ -81,8 +72,6 @@ export interface DamageWindowOptions {
   readonly onArm?: () => void;
   /** Start the repairs (free). The window has closed by then. */
   readonly onStart: () => void;
-  /** Repair Now: the same repairs, then the Shop. The window has closed by then. */
-  readonly onRepairNow: () => void;
 }
 
 export interface DamageWindow {
@@ -94,29 +83,6 @@ export interface DamageWindow {
   /** Closes it without an answer: the yard is going. */
   close(): void;
 }
-
-/** The hints under the two labels (sol r1: say it is free, and that Repair Now goes to the Shop for Shiny). */
-export const START_HINT = "Free · up to 1 hr";
-export const NOW_HINT = "Shop · uses Shiny";
-
-/** The hints as drawn: an icon for what a word said ("up to 1 hr" a clock, "uses Shiny" the coin). */
-const START_HINT_SHOWN = "Free · 1 hr";
-const NOW_HINT_SHOWN = "Shop";
-
-const answer = (label: string, hint: HTMLElement, variant: string): HTMLButtonElement => {
-  const button = el("button", `btn ${variant} damage-window__answer`);
-  button.type = "button";
-  button.append(el("span", "damage-window__label", label), hint);
-  return button;
-};
-
-const hint = (icon: HTMLElement, words: string, full: string): HTMLElement => {
-  const line = el("span", "damage-window__hint");
-  line.title = full;
-  icon.classList.add("damage-window__hint-icon");
-  line.append(icon, words);
-  return line;
-};
 
 /** "damaged buildings" under the big number. */
 const countLabel = (count: number): string => (count === 1 ? "damaged building" : "damaged buildings");
@@ -148,12 +114,10 @@ export const openDamageWindow = (options: DamageWindowOptions): DamageWindow => 
   const head = el("div", "damage-window__head");
   head.append(picture, words);
 
-  // The game's quieter answer, as the Wild Monster Alert's Prepare defences (sol r1).
-  const start = answer(START_REPAIRS, hint(gameIcon("time", { size: 16, decorative: true }), START_HINT_SHOWN, START_HINT), "btn--ghost damage-window__start");
-  start.setAttribute("aria-label", `${START_REPAIRS}: free, done within an hour`);
+  // The one answer: free repairs, no way to pay here (owner, 22 Dec 2026).
+  const start = el("button", "btn btn--primary damage-window__start", REPAIR_NOW);
+  start.type = "button";
   tutTarget(start, TutTarget.REPAIR_ALL);
-  const now = answer(REPAIR_NOW, hint(resourceIcon("shiny", { decorative: true }), NOW_HINT_SHOWN, NOW_HINT), "btn--primary damage-window__now");
-  now.setAttribute("aria-label", `${REPAIR_NOW}: start the repairs, then finish them at once for Shiny in the Shop`);
 
   let answered = false;
   const take = (run: () => void) => () => {
@@ -163,10 +127,9 @@ export const openDamageWindow = (options: DamageWindowOptions): DamageWindow => 
     run();
   };
   start.addEventListener("click", take(options.onStart));
-  now.addEventListener("click", take(options.onRepairNow));
 
   const actions = el("div", "damage-window__actions");
-  actions.append(start, now);
+  actions.append(start);
 
   const body = el("div", "damage-window__body");
   const armSlot = el("div", "damage-window__arm");
@@ -190,7 +153,6 @@ export const openDamageWindow = (options: DamageWindowOptions): DamageWindow => 
   setArm(options.arm ?? null);
   body.append(head, actions, armSlot);
   popup.setContent(body).mount(options.container);
-  // The free answer has the focus: Enter never opens the Shop by surprise.
   start.focus({ preventScroll: true });
 
   return {

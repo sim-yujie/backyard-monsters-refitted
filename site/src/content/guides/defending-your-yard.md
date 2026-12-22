@@ -51,6 +51,6 @@ In the Baiter's **Invite** tab you can also invite **friends and alliance mates*
 
 ## After an attack
 
-You'll get an attack report in your mail. Damaged buildings stop working until you repair them: when you next visit the yard, the **Call the repairman!** window offers **Start the repairs** (free, done within 1 hour) or **Repair Now** (finish at once for Shiny in the Shop). You can also tap a building to repair it.
+You'll get an attack report in your mail. Damaged buildings stop working until you repair them: when you next visit the yard, the **Call the repairman!** window has a **Repair now** button (free, done within 1 hour). To finish at once, use Shiny in the Shop. You can also tap a building to repair it.
 
 Tip: in a player's mail thread you can propose a **truce**. While it lasts, neither of you can attack the other.

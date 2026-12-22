@@ -10,7 +10,7 @@ import { Popup } from "@/ui/Popup";
  * roomy cards (painted icon, full name, a wide bar with a short count inside,
  * ★ and the tier on the right, a small × for the Leader and Officers), and a
  * full-tab list for adding one, every kind in one scroll with an Easy, Medium
- * and Hard button each. A kind used this week is greyed. The Overview shows
+ * and Hard button each. A kind set this week is greyed. The Overview shows
  * one line of it instead ({@link goalsLine}). Pure DOM builders; the window
  * (`AllianceWindow.ts`) owns the state and the calls.
  */
@@ -22,15 +22,14 @@ export const GOALS_TEXT = {
   back: "Back",
   empty: "No goals yet this week.",
   emptyLead: "No goals yet this week. Add up to 5.",
-  used: "Used",
-  usedTitle: "Used this week: try again next week",
+  set: "Set",
+  setTitle: "One of this week's goals",
   full: (of: number): string => `All ${of} set this week`,
   done: "Done",
   remove: "Remove",
   removeLabel: (name: string): string => `Remove ${name}`,
   removeTitle: "Remove goal?",
   removeLost: (count: string): string => `Its progress is lost (${count}).`,
-  removeOnce: "It can't be set again this week.",
   cancel: "Cancel",
   slots: (set: number, of: number): string => `${set} of ${of} goals set this week`,
   endsIn: (left: string): string => `Week ends in ${left}`,
@@ -216,8 +215,8 @@ export const goalsTab = (alliance: MyAlliance, host: GoalsHost, api: GoalsApi): 
 // The Add list
 // ---------------------------------------------------------------------------
 
-/** Whether a kind cannot be set this week: set now, or set and removed (the server says `used`). */
-const usedThisWeek = (item: GoalMenuItem, goals: readonly GoalView[]): boolean =>
+/** Whether a kind is one of this week's goals already (the server says `used`). */
+const setThisWeek = (item: GoalMenuItem, goals: readonly GoalView[]): boolean =>
   item.used === true || goals.some((g) => g.kind === item.kind);
 
 /** Every kind in one scroll, each with Easy / Medium / Hard; Back returns to the cards. */
@@ -248,17 +247,17 @@ export const goalPicker = (alliance: MyAlliance, host: GoalsHost, api: GoalsApi)
   }
 
   const list = make("div", "goal-picker__list");
-  // The kinds that can still be set first; the used ones, greyed, after them.
-  const ordered = [...menu.filter((item) => !usedThisWeek(item, goals)), ...menu.filter((item) => usedThisWeek(item, goals))];
+  // The kinds that can still be set first; the set ones, greyed, after them.
+  const ordered = [...menu.filter((item) => !setThisWeek(item, goals)), ...menu.filter((item) => setThisWeek(item, goals))];
   for (const item of ordered) {
-    const used = usedThisWeek(item, goals);
+    const used = setThisWeek(item, goals);
     const row = make("div", `goal-pick${used ? " goal-pick--used" : ""}${item.only ? " goal-pick--only" : ""}`);
     row.dataset["kind"] = item.kind;
     const name = make("span", "goal-pick__name");
     name.append(gameIcon(goalIcon(item.kind), { size: 32, decorative: true }), make("span", "goal-pick__words", item.name));
     if (used) {
-      const tag = make("span", "goal-pick__used", GOALS_TEXT.used);
-      tag.title = GOALS_TEXT.usedTitle;
+      const tag = make("span", "goal-pick__used", goals.some((g) => g.kind === item.kind && g.done) ? GOALS_TEXT.done : GOALS_TEXT.set);
+      tag.title = GOALS_TEXT.setTitle;
       name.append(tag);
     }
     row.append(name);
@@ -270,7 +269,7 @@ export const goalPicker = (alliance: MyAlliance, host: GoalsHost, api: GoalsApi)
         make("span", "goal-pick__stars", `★${formatAmount(tier.points)}`),
       );
       pick.disabled = used;
-      pick.title = used ? GOALS_TEXT.usedTitle : `${tierWord(tier.tier)}: ${formatAmount(tier.target)} · ★ ${formatAmount(tier.points)}`;
+      pick.title = used ? GOALS_TEXT.setTitle : `${tierWord(tier.tier)}: ${formatAmount(tier.target)} · ★ ${formatAmount(tier.points)}`;
       pick.setAttribute("aria-label", `${item.name}, ${tierWord(tier.tier)} ${formatAmount(tier.target)}, ${formatAmount(tier.points)} points`);
       row.append(pick);
     }
@@ -308,7 +307,7 @@ export const goalsLine = (alliance: MyAlliance, now: number, open: () => void): 
 /**
  * Asks before a goal goes. Its progress is lost, said with the count; Hold's
  * comes from the territory tally, so its pop-up does not say so (owner, 15
- * Nov). Either way the kind cannot be set again this week. True on Remove;
+ * Nov). The kind can be set again, from zero. True on Remove;
  * false on Cancel, Escape or the scrim.
  */
 export const confirmRemoveGoal = (container: HTMLElement, goal: GoalView): Promise<boolean> =>
@@ -328,7 +327,6 @@ export const confirmRemoveGoal = (container: HTMLElement, goal: GoalView): Promi
     what.append(gameIcon(goalIcon(goal.kind), { size: 32, decorative: true }), make("strong", "", goal.name));
     const lines: HTMLElement[] = [];
     if (goal.kind !== "hold") lines.push(make("p", "takeover-dialog__lead goal-remove-dialog__lost", GOALS_TEXT.removeLost(goalCount(goal))));
-    lines.push(make("p", "takeover-dialog__lead goal-remove-dialog__once", GOALS_TEXT.removeOnce));
     const cancel = make("button", "btn btn--ghost", GOALS_TEXT.cancel);
     cancel.type = "button";
     cancel.addEventListener("click", () => popup.close());

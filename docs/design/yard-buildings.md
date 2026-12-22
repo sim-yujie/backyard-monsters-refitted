@@ -884,9 +884,8 @@ already deletes them with the building entry (`buildingdata[id].m`).
 (`FIX`) finishes every running repair for the §2.6 price. On each visit to an own yard (main,
 outpost, Inferno) with buildings damaged and not repairing, Flash's "Call the repairman!" window opens
 once (`BASE.as:2063-2110`; owner, Review Desk 9 Dec 2026, in place of the earlier one-line banner):
-"Your base has 14 damaged buildings. ...", **Start the repairs** (= repair all, Flash's `repair1`
-sound) and the highlighted **Repair Now** (repair all, then the Shop on its Repairs card, `FIX`). No
-close button; Escape and the backdrop do nothing. It waits its turn with the yard's other pop-ups
+"Your base has 14 damaged buildings. ...", and one free answer, **Repair now** (= repair all, Flash's
+`repair1` sound; owner, 22 Dec 2026: no paid answer here, `FIX` stays in the Shop). No close button; Escape and the backdrop do nothing. It waits its turn with the yard's other pop-ups
 (`web/src/game/yard/plugins/damageWindow.ts`). Picture: Flash's duct-tape monster in both looks (owner, 9 Dec 2026). Clicks: repair everything 1.
 
 As built (#113): `repairTime` per type comes from its own generated table

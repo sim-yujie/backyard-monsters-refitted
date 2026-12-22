@@ -52,12 +52,12 @@ Your Town Hall is the heart of your yard. Upgrading it unlocks new buildings and
 
 Buildings damaged in an attack stop working until they are repaired. When you visit a yard with damaged buildings, the **Call the repairman!** window opens:
 
-- **Start the repairs:** free. Every damaged building is repaired within 1 hour.
-- **Repair Now:** starts the repairs and opens the Shop's **Repairs**, to finish them at once for Shiny.
+- **Repair now:** free. Every damaged building is repaired within 1 hour.
+- To finish them at once, open the Shop's **Repairs** and use Shiny.
 
 You can also tap one damaged building to repair it.
 
-<img class="narrow" src="/images/guides/repairman.webp" alt="The Call the repairman! window: Your base has 9 damaged buildings, with Start the repairs (free, up to 1 hr) and Repair Now (Shop, uses Shiny)" width="720" height="460" loading="lazy">
+<img class="narrow" src="/images/guides/repairman.webp" alt="The Call the repairman! window: 137 damaged buildings, a Repair now button and Arm all 93 traps" width="720" height="460" loading="lazy">
 
 ## Plan your layout
 
