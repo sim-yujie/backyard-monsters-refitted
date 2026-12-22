@@ -64,6 +64,8 @@ URL (`URL.createObjectURL`), since an `<img src>` cannot send the header.
 | `GET /api/:apiVersion/admin/suspicious?scan=` | `{ scan: (ScanRow & { result: ScanResult }) \| null, scans: ScanRow[], pending: number[], running, nextDailyAt }`: the newest Suspicious play scan (or scan `id`), the last 30 scans, and which of its players have a bot check waiting (see "Suspicious play") |
 | `POST /api/:apiVersion/admin/suspicious/scan` | Scan now: today so far, stored and answered as above; `409 busy` while one runs on this server |
 | `POST /api/:apiVersion/admin/suspicious/botcheck/:id` | body `{ why? }`; asks the player for the in-game bot check and writes a `botcheck` step in their moderation log; answers `{ sent: true, username }`; `404 noPlayer`, `409 alreadyPending` |
+| `GET /api/:apiVersion/admin/serviceaccount?before=` | `{ state, waiting, suggested, log: { entries, nextBefore } }`; with `before` only `{ log }` (docs/design/service-account.md) |
+| `POST /api/:apiVersion/admin/serviceaccount` | body `{ mode: "off" \| "suggest" \| "on" }`; answers as the GET; `400` for anything else |
 
 Bug report list: `filter` is `all` (default), `open` (new or working),
 `closed` (fixed or won't fix), or one status; `limit` 1 to 100 (default 50);
