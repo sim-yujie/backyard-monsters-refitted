@@ -115,7 +115,7 @@ function activityContent(state: PracticeView, watch?: () => void): HTMLElement {
     const main = el("div", "defences-row__main");
     const head = el("div", "defences-row__head");
     const day = Math.max(1, Math.min(14, Math.floor((line.at - state.startsAt) / DAY) + 1));
-    head.append(el("strong", "defences-row__name", alias ?? "Activity"), el("span", "defences-row__time", `Day ${day} · ${timeAgo(Math.max(0, state.now - line.at))}`));
+    head.append(el("strong", "defences-row__name", alias ?? "Your world"), el("span", "defences-row__time", `Day ${day} · ${timeAgo(Math.max(0, state.now - line.at))}`));
     main.append(head);
     const facts = el("div", "defences-row__facts");
     if (line.kind) {

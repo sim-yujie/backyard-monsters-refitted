@@ -103,6 +103,7 @@ const liveSettlement = (options: DominionAttackOptions, attack: LiveDominionAtta
     let confirmed = 0;
     let report: EndAttackPanel | null = null;
     let showReport: number | undefined;
+    let closedEmpty = false;
     let retry: number | undefined;
 
     const showClaim = (view: PracticeView) => {
@@ -157,7 +158,8 @@ const liveSettlement = (options: DominionAttackOptions, attack: LiveDominionAtta
     const renderReport = () => {
       if (report || stopped) return;
       report = new EndAttackPanel({
-        summary: summariseAttack(session),
+        // An attack that closed by itself was not a retreat; the server's line says why.
+        summary: { ...summariseAttack(session), ...(closedEmpty && { endReason: null }) },
         onReturn: goToMap,
         onLeave: goToMap,
         onRetry: () => { report?.setSaving(); flush(); },
@@ -242,6 +244,7 @@ const liveSettlement = (options: DominionAttackOptions, attack: LiveDominionAtta
         return;
       }
       stopLanding();
+      closedEmpty = true;
       session.retreat();
     };
     if (landUntil !== null) {

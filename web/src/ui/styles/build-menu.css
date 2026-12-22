@@ -301,6 +301,10 @@
   font-size: var(--text-sm);
 }
 
+.build-menu__legend[hidden] {
+  display: none;
+}
+
 .build-menu__key {
   display: inline-flex;
   align-items: center;

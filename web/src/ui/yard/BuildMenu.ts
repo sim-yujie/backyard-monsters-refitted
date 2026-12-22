@@ -588,7 +588,7 @@ export class BuildMenu {
       this.meta.replaceChildren("You have ", purse);
     } else if (this.event) {
       this.meta.title = "";
-      this.meta.textContent = "Outpost limits";
+      this.meta.textContent = "";
     } else {
       // The worker icon and "4 / 5 free", the number in place of a sentence
       // (owner, desk 18 Dec 2026: "1 / 6", graphic over text); in words on hover.
@@ -673,6 +673,8 @@ export class BuildMenu {
       parts.push(upgrade);
     }
     this.legend.replaceChildren(...parts);
+    // An event yard never has a line here: no empty bar under the tiles.
+    this.legend.hidden = this.event !== undefined;
   }
 
   private tile(offer: BuildOffer): HTMLElement {

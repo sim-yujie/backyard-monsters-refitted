@@ -428,6 +428,7 @@ describe("BuildMenu", () => {
     expect([...event.element.querySelectorAll(".build-menu__tabs [role=tab]")].map(tab => tab.textContent)).not.toContain("Decorations");
     expect(event.element.querySelector('.build-tile[data-type="15"]')).not.toBeNull();
     expect(event.element.querySelector('.build-tile[data-type="13"]')).toBeNull();
+    expect(event.element.querySelector<HTMLElement>(".build-menu__legend")!.hidden).toBe(true);
   });
 
   it("a decoration for sale: the coin icon and price, and Buy picks it up on the second tap", () => {
