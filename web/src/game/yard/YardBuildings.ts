@@ -28,7 +28,7 @@ import { spriteBox, unionRect } from "./yardSnapshot";
 import { artFor, BuildingCondition, type Yard, type YardBuilding } from "./yardModel";
 import { snowContactSprite } from "./snowContact";
 import { runeArtFor, runePulse, type RuneArt } from "./runeArt";
-import { USED_MARK_LIFT, usedMarkImage, usedMarkScale } from "./usedTrapMark";
+import { USED_MARK_LIFT, usedMarkImage, usedMarkScale, usedMarkSize } from "./usedTrapMark";
 import { classicTowerTier, tierPlateImage, tierPlateScale, tierPlateSpot } from "./classicTierPlates";
 import { bakeHelpGlow, glowAlpha, helpLook, liftAlpha, litTint, type BakedGlow, type GlowSource } from "./helpGlow";
 
@@ -674,7 +674,33 @@ export class YardBuildings {
     return rises;
   }
 
+  /**
+   * The used trap whose mark is under a world point, the nearest where two
+   * overlap. The mark stands over the trap's tile, often in front of the wall
+   * behind it, and is what a player taps to arm it.
+   */
+  private pickUsedMark(worldX: number, worldY: number): YardBuilding | null {
+    const size = usedMarkSize(this.markScale);
+    let best: YardBuilding | null = null;
+    let nearest = Infinity;
+    for (const view of this.views) {
+      if (view.hidden || !view.building.used) continue;
+      const dx = worldX - (view.building.centreX + view.offsetX);
+      const dy = worldY - (view.building.centreY + view.offsetY - USED_MARK_LIFT - size / 2);
+      if (Math.abs(dx) > size / 2 || Math.abs(dy) > size / 2) continue;
+      const distance = Math.hypot(dx, dy);
+      if (distance < nearest) {
+        nearest = distance;
+        best = view.building;
+      }
+    }
+    return best;
+  }
+
   pick(worldX: number, worldY: number): YardBuilding | null {
+    const marked = this.pickUsedMark(worldX, worldY);
+    if (marked) return marked;
+
     for (let i = this.views.length - 1; i >= 0; i--) {
       const view = this.views[i];
       if (!view || view.hidden) continue;

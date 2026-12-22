@@ -1310,7 +1310,9 @@ spots never reach another account, and an own-yard load is not weighed down by u
 layouts nothing reads there. Only the routes in this section read or write them.
 
 `firedtraps` (the used traps, drawn only in the owner's own yard and armed again from there) does ride along, but only to the yard's owner: anyone else (view, help, attack,
-an Inferno attack's save) gets `[]` (`services/base/mapSaveData.ts`).
+an Inferno attack's save) gets `[]` (`services/base/mapSaveData.ts`). Nor does anyone else get
+`buildinghealthdata` entries for buildings the yard does not list: the zero a fired trap leaves would
+name it. The next catch-up drops that zero from the row.
 
 A **layout** is `{ slot, name, version: 2, expansion, updatedAt, nodes }`. `expansion` is the
 `storedata.ENL.q` the layout was drawn for (0-6) and `updatedAt` is unix seconds. A **node** is

@@ -697,3 +697,25 @@ describe("YardBuildings.setHelpLit (a friend's visit, owner's pick F, 26 Nov 202
     }
   });
 });
+
+describe("YardBuildings.pick on a used trap's mark", () => {
+  it("is the trap, not the wall behind it that the mark stands in front of", () => {
+    const wall = (id: number, X: number, Y: number) => ({ id, t: 17, X, Y, l: 5 });
+    const response = {
+      ...yardResponse(),
+      buildingdata: { "2": wall(2, 80, 100), "3": wall(3, 100, 80), "4": wall(4, 80, 80) },
+      firedtraps: [{ t: 24, X: 100, Y: 100, at: 1, id: 9 }],
+    } as BaseLoadResponse;
+    const yard = readYard(response, { usedTraps: true });
+    const trap = yard.buildings.find((one) => one.id === 9)!;
+    const buildings = new YardBuildings();
+    buildings.show(yard, fakeAtlas());
+    for (const zoom of [1, 0.5]) {
+      buildings.setZoom(zoom);
+      for (const up of [2, 8, 14, 20]) expect(buildings.pick(trap.centreX, trap.centreY - up)?.id, `${zoom} ${up}`).toBe(9);
+    }
+    // Beside the mark the wall is still the wall.
+    const behind = yard.buildings.find((one) => one.id === 2)!;
+    expect(buildings.pick(behind.centreX - 15, behind.centreY)?.id).toBe(2);
+  });
+});

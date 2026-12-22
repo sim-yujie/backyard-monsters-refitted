@@ -184,6 +184,19 @@ describe("a yard from before Beta 13 changes over (first catch-up)", () => {
     expect(save.firedtraps).toBe(list);
   });
 
+  test("the zero health a fired trap leaves is dropped, every other entry stays", () => {
+    const save = {
+      buildingdata: hall(10),
+      buildinghealthdata: { "0": 40, "9": 0, "12": 0 },
+      firedtraps: [{ ...fired(24, -300, 300), id: 9 }],
+    };
+    pruneFiredTraps(save);
+    expect(save.buildinghealthdata as Record<string, number>).toEqual({ "0": 40, "12": 0 });
+    const health = save.buildinghealthdata;
+    pruneFiredTraps(save);
+    expect(save.buildinghealthdata).toBe(health);
+  });
+
   test("a yard with none is left exactly as it was", () => {
     const save = { buildingdata: hall(4), firedtraps: null };
     pruneFiredTraps(save);

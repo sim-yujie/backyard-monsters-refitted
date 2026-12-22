@@ -133,6 +133,10 @@ export const withUsedTraps = (save: FiredTrapsSave): BuildingDataMap => {
  * something: an untouched list (or a column never written) stays exactly as
  * it was. This is the whole changeover of a yard from before Beta 13: its old
  * list is cut to what fits and given ids the first time the yard is caught up.
+ *
+ * The zero a trap leaves in `buildinghealthdata` as it goes off is dropped
+ * too: a used trap has no health, and an attack's load and a defence replay
+ * carry the whole map, so its id would tell which traps are still used.
  */
 export const pruneFiredTraps = (save: FiredTrapsSave): void => {
   const current = Array.isArray(save.firedtraps) ? save.firedtraps : [];
@@ -140,4 +144,9 @@ export const pruneFiredTraps = (save: FiredTrapsSave): void => {
   if (live.length !== current.length || live.some((entry, index) => entry.id !== current[index]?.id)) {
     save.firedtraps = live;
   }
+
+  const health = save.buildinghealthdata;
+  if (!health || !live.some(({ id }) => String(id) in health)) return;
+  const used = new Set(live.map(({ id }) => String(id)));
+  save.buildinghealthdata = Object.fromEntries(Object.entries(health).filter(([id]) => !used.has(id)));
 };

@@ -94,11 +94,14 @@ describe("buildSaveData firedtraps", () => {
     for (const type of [BaseType.MAIN, BaseType.OUTPOST, BaseType.INFERNO]) {
       const yard = Object.assign(firedYard(type), {
         buildingdata: { "0": { id: 0, t: type === BaseType.OUTPOST ? 112 : 14, X: 0, Y: 0, l: 10 } },
+        buildinghealthdata: { "0": 500, "7": 0 },
       });
       for (const options of [{}, { attack: true }]) {
         const sent = JSON.stringify(buildSaveData(yard, userOf(VIEWER, new Save()), null, options));
         expect(sent).not.toContain("210");
         expect(sent).not.toContain("1700000000");
+        expect(JSON.parse(sent).buildinghealthdata).not.toHaveProperty("7");
+        expect(JSON.parse(sent).buildinghealthdata).toHaveProperty("0");
       }
     }
   });

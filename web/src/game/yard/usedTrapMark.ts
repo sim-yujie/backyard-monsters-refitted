@@ -27,6 +27,8 @@ export const usedMarkImage = (): ResolvedImage => ({
 /** How far over the trap's middle the mark's foot stands, world px: the sprung picture shows under it. */
 export const USED_MARK_LIFT = 5;
 
-/** The mark's sprite scale at a camera zoom. */
+/** The mark's sprite scale at a camera zoom; {@link usedMarkSize} is its side, world px. */
 export const usedMarkScale = (zoom: number): number =>
   (WORLD / SOURCE) * Math.min(MAX_GROW, Math.max(1, MIN_SCREEN / (WORLD * Math.max(zoom, 0.05))));
+
+export const usedMarkSize = (scale: number): number => SOURCE * scale;
