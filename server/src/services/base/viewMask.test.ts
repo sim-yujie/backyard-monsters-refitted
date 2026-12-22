@@ -164,7 +164,9 @@ describe("who still gets the whole yard", () => {
     const sent = asViewer(yardOf(BaseType.MAIN), { attack: true });
 
     expect(sent.buildingdata).toEqual(BUILDINGS);
-    expect(sent.buildinghealthdata).toEqual(HEALTH);
+    // All but trap 99: it went off, and its id would tell it still stands there used.
+    const { "99": _fired, ...listed } = HEALTH;
+    expect(sent.buildinghealthdata).toEqual(listed);
   });
 
   test("anyone, on a wild monster camp", () => {

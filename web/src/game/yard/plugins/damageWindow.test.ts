@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { BaseLoadResponse, BuildingData, YardResponse } from "@/api/types";
+import type { BaseLoadResponse, BuildingData, FiredTrap, YardResponse } from "@/api/types";
 import type { YardApi } from "@/api/yard";
 import { repairActions, type RepairApi, type RepairReport } from "@/api/yardRepair";
+import type { armTrapsAction } from "@/api/yardTraps";
 import { YardStore } from "@/game/yard/YardStore";
 import { Notices } from "@/ui/maproom/Notices";
 import { YARD_PLUGINS, type YardMounts } from "../yardPlugins";
@@ -47,7 +48,7 @@ let openShop: ReturnType<typeof vi.fn>;
 let api: RepairApi;
 let store: YardStore;
 
-const visit = (buildings: BuildingData[], options: { allowed?: boolean } = {}): void => {
+const visit = (buildings: BuildingData[], options: { allowed?: boolean; firedtraps?: FiredTrap[]; arm?: typeof armTrapsAction } = {}): void => {
   api = {
     ids: vi.fn(),
     all: vi.fn(() => Promise.resolve(answer(buildings))),
@@ -59,7 +60,8 @@ const visit = (buildings: BuildingData[], options: { allowed?: boolean } = {}): 
       error: 0,
       currenttime: T0,
       savetime: T0,
-      resources: {},
+      resources: { r1: 5000, r2: 5000, r3: 5000, r4: 0 },
+      firedtraps: options.firedtraps ?? [],
       buildingdata: Object.fromEntries(buildings.map((b) => [String(b.id), b])),
       buildinghealthdata: {},
       storedata: {},
@@ -76,6 +78,7 @@ const visit = (buildings: BuildingData[], options: { allowed?: boolean } = {}): 
   } as unknown as YardMounts;
   stop = damageWindowPlugin({
     actions: repairActions(store, api),
+    ...(options.arm ? { arm: options.arm } : {}),
     busy: () => busy,
     sound,
     allowed: () => options.allowed ?? true,
@@ -213,5 +216,45 @@ describe("damageWindowPlugin", () => {
     button(/Start the repairs/).click();
     await vi.advanceTimersByTimeAsync(0);
     expect(document.querySelector(".notice")?.textContent).toContain("Repairs are off for a moment.");
+  });
+});
+
+/** Used traps (owner, 22 Dec 2026): one button beside the repairs, never a pop-up of their own. */
+describe("used traps", () => {
+  const traps: FiredTrap[] = [5, 6].map((id) => ({ t: 24, X: id * 40, Y: 200, at: 1, id }));
+
+  it("alone open nothing, however many", () => {
+    visit([snapper(1)], { firedtraps: traps });
+    vi.advanceTimersByTime(FIRST_LOOK_MS + 5 * RETRY_MS);
+    expect(window_()).toBeNull();
+  });
+
+  it("with damage: Arm all shows the count and price, arms, and leaves the repairs to be asked for", async () => {
+    const arm = vi.fn(() => Promise.resolve({ ok: true })) as unknown as typeof armTrapsAction;
+    visit([snapper(1, { hp: 5 })], { firedtraps: traps, arm });
+    vi.advanceTimersByTime(FIRST_LOOK_MS);
+    const all = button(/Arm all 2 traps/);
+    expect(all.textContent).toContain("2,000");
+    all.click();
+    await Promise.resolve();
+    expect(arm).toHaveBeenCalledWith(store, [5, 6]);
+    expect(api.all).not.toHaveBeenCalled();
+    expect(window_()).not.toBeNull();
+  });
+
+  it("Start the repairs arms nothing", async () => {
+    const arm = vi.fn() as unknown as typeof armTrapsAction;
+    visit([snapper(1, { hp: 5 })], { firedtraps: traps, arm });
+    vi.advanceTimersByTime(FIRST_LOOK_MS);
+    button(/Start the repairs/).click();
+    await Promise.resolve();
+    expect(api.all).toHaveBeenCalled();
+    expect(arm).not.toHaveBeenCalled();
+  });
+
+  it("no used traps, no button", () => {
+    visit([snapper(1, { hp: 5 })]);
+    vi.advanceTimersByTime(FIRST_LOOK_MS);
+    expect(document.querySelector(".damage-window .arm-all")).toBeNull();
   });
 });

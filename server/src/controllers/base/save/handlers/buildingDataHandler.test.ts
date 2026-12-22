@@ -73,8 +73,9 @@ describe("buildingDataHandler", () => {
     buildingDataHandler(submitted, save);
 
     expect(save.firedtraps).toHaveLength(2);
-    expect(save.firedtraps![0]).toEqual(older);
-    expect(save.firedtraps![1]).toMatchObject({ t: 117, X: 300, Y: -200 });
+    expect(save.firedtraps![0]).toMatchObject(older);
+    // The building id it had stays its own.
+    expect(save.firedtraps![1]).toMatchObject({ id: 3, t: 117, X: 300, Y: -200 });
   });
 
   test("the list is capped, keeping the newest", () => {

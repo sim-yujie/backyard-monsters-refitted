@@ -247,9 +247,11 @@ export const recycleOffer = (
   resources: Resources,
   caps: ResourceCaps | null,
   now: number,
+  /** A used trap gives nothing back: half would make recycling and rebuilding cheaper than arming. */
+  used = false,
 ): RecycleOffer => {
   const blocked = recycleBlock(building, save, now);
-  const owed = recycleRefund(building);
+  const owed = used ? { ...ZERO } : recycleRefund(building);
   const refund = { ...ZERO };
   const lost = { ...ZERO };
   for (const key of KEYS) {

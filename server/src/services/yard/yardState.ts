@@ -1,7 +1,8 @@
 import type { ChampionData } from "../../schemas/ChampionSchema.js";
-import type { BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
+import type { BuildingDataMap, BuildingHealthData, FiredTrap } from "../../types/BuildingData.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import type { OnboardingSummary } from "../onboarding/summary.js";
+import { liveFiredTraps } from "../yardplanner/firedTraps.js";
 import { yardKindOf } from "../yardplanner/costs.js";
 import { busyWorkers, workerCount } from "../yardplanner/workers.js";
 import { capOf } from "./credit.js";
@@ -24,7 +25,7 @@ import { capOf } from "./credit.js";
  *
  * FROZEN (2026-09-27): other work packages build against this shape. Add a
  * field only by agreement, never rename or remove one. Added by agreement:
- * `onboarding` (the tutorial's WP0, issue #227).
+ * `onboarding` (the tutorial's WP0, issue #227), `firedtraps` (used traps, Beta 13).
  */
 export interface YardState {
   /** Unix seconds the stored countdowns are measured from; equals `currenttime` after a catch-up. */
@@ -50,6 +51,8 @@ export interface YardState {
   champion: ChampionData[];
   mushrooms: JsonObject;
   researchdata: JsonObject;
+  /** The used traps, each with its id (Beta 13). Only ever the owner's own yard's. */
+  firedtraps: FiredTrap[];
   /**
    * The account's new-player tutorial summary: the guide's state and step,
    * the practice camp, the Goals badge count and the tips seen
@@ -78,6 +81,7 @@ export interface YardStateSave {
   champion?: ChampionData[] | null;
   mushrooms?: JsonObject | null;
   researchdata?: JsonObject | null;
+  firedtraps?: FiredTrap[] | null;
   outposts?: readonly unknown[] | null;
 }
 
@@ -120,6 +124,7 @@ export const yardState = (
     champion: save.champion ?? [],
     mushrooms: save.mushrooms ?? {},
     researchdata: save.researchdata ?? {},
+    firedtraps: liveFiredTraps(save),
     onboarding,
   };
 };

@@ -271,6 +271,7 @@ export const takeoverCell: KoaController = async (ctx) => {
     if (cellSave.type === BaseType.TRIBE) {
       cellSave.type = BaseType.OUTPOST;
       cellSave.buildingdata = {};
+      cellSave.firedtraps = [];
       // A camp saved by the tribe yard editor carries its large plot as
       // yardage (`campPlot.ts`); the outpost starts on its own, like any other.
       cellSave.storedata = withoutYardage(cellSave.storedata);

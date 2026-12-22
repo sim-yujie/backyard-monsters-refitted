@@ -1052,6 +1052,9 @@ export const gateSentence = (gate: BuildGate, kind: YardKind = "main", inferno =
     case "townHall":
       return gate.have <= 0 ? `Build a ${hall} first.` : `Needs ${hall} ${gate.need}.`;
     case "limit":
+      if (gate.used) {
+        return `You have all ${gate.allowed}, and ${gate.used} of them ${gate.used === 1 ? "is" : "are"} used. Tap a used trap to arm it.`;
+      }
       return gate.next === null
         ? `You have the most a yard can hold (${gate.allowed}).`
         : `You have all ${gate.allowed} your ${hall} allows. ${hall} ${gate.next} allows more.`;

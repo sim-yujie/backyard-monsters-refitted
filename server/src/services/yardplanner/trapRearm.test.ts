@@ -148,7 +148,7 @@ describe("planTrapRearm over the sandbox yard", () => {
     const plan = planTrapRearm(save, [gone[0]!]);
 
     expect(plan.firedtraps).toHaveLength(2);
-    expect(plan.firedtraps).toContainEqual(stranger);
+    expect(plan.firedtraps).toContainEqual(expect.objectContaining(stranger));
     expect(plan.firedtraps.some((entry) => entry.X === gone[0]!.x && entry.Y === gone[0]!.y)).toBe(
       false
     );

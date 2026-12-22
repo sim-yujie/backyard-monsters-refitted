@@ -130,21 +130,20 @@ describe("POST /bm/yard/build", () => {
     expect(db.row!.points).toBe("515");
   });
 
-  test("a trap built by hand on a fired trap's spot strikes that entry off the re-arm list", async () => {
-    // Player report 2026-11-12: traps rebuilt from the build menu stayed on
-    // the list, so re-arm offered them again and refused every one.
-    const answered = { t: 24, X: 200, Y: 0, at: 1 };
-    const waiting = { t: 24, X: 300, Y: 0, at: 2 };
-    db.row = rowOf({ firedtraps: [answered, waiting] });
+  test("nothing is built on a used trap's spot: it is still there", async () => {
+    const used = [{ t: 24, X: 200, Y: 0, at: 1, id: 8 }];
+    db.row = rowOf({ firedtraps: used });
 
-    const answer = await build(24, 200, 0);
+    const answer = await build(17, 200, 0);
 
-    expect(answer.status).toBe(200);
-    expect(db.row!.firedtraps).toEqual([waiting]);
+    expect(answer.status).toBe(409);
+    expect(answer.body).toMatchObject({ reason: "placement", placement: "overlap", with: 8 });
+    expect(answer.body.error).toContain("used trap");
+    expect(db.row!.firedtraps).toEqual(used);
   });
 
   test("a build away from every fired spot leaves the list exactly as it was", async () => {
-    const list = [{ t: 24, X: 300, Y: 0, at: 2 }];
+    const list = [{ t: 24, X: 300, Y: 0, at: 2, id: 8 }];
     db.row = rowOf({ firedtraps: list });
 
     await build(17, 0, 200);

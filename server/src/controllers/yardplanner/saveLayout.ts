@@ -10,6 +10,7 @@ import {
 } from "../../services/yardplanner/validateLayout.js";
 import type { User } from "../../database/models/user.model.js";
 import type { KoaController } from "../../utils/KoaController.js";
+import { withUsedTraps } from "../../services/yardplanner/firedTraps.js";
 import { onLayoutYard } from "./plannerYard.js";
 import { requireUsableSlot } from "../../services/yardplanner/plannerGate.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
@@ -57,7 +58,7 @@ export const saveLayout: KoaController = async (ctx) => {
       // Slot 2 and up need a Yard Planner in this yard (owner, beta 8).
       requireUsableSlot(save, slot, getCurrentDateTime());
       const stored = payload.stored ?? [];
-      checkNodesOwned([...payload.nodes, ...stored], save.buildingdata);
+      checkNodesOwned([...payload.nodes, ...stored], withUsedTraps(save));
       checkNodePlacement(payload.nodes, payload.expansion, save.buildingdata, kind);
 
       const made = makeLayout(slot, name, payload.expansion, payload.nodes, stored);

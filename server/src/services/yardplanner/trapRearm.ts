@@ -5,9 +5,10 @@ import {
   TrapPlacementListSchema,
   type TrapPlacement,
 } from "../../schemas/YardPlannerSchemas.js";
-import type { BuildingData, BuildingDataMap, FiredTrap } from "../../types/BuildingData.js";
+import type { BuildingData, BuildingDataMap, BuildingHealthData, FiredTrap } from "../../types/BuildingData.js";
 import type { JsonObject } from "../../types/JsonObject.js";
-import { buildableTypesOf } from "../yard/build.js";
+import { standArmed } from "../yard/armTraps.js";
+import { buildableTypesOf, nextBuildingId } from "../yard/build.js";
 import {
   FREE_FINISH_SECONDS,
   countOfType,
@@ -27,7 +28,7 @@ import {
   withinBounds,
   type PlacedRect,
 } from "./layoutGeometry.js";
-import { liveFiredTraps } from "./firedTraps.js";
+import { liveFiredTraps, withUsedTraps } from "./firedTraps.js";
 import { checkRequirements } from "./wallUpgrade.js";
 import { listIds, MAX_LISTED } from "./validateLayout.js";
 
@@ -36,15 +37,11 @@ import { listIds, MAX_LISTED } from "./validateLayout.js";
  * client asks for, in one charge
  * (`docs/design/yard-planner-phase1-remainder.md` §2.5).
  *
- * A trap that fires is gone. `BTRAP.Explode` sets its health to zero
- * (`client/scripts/BTRAP.as:88-151`), the next save leaves it out of
- * `buildingdata` altogether, and the attack save drops it here
- * (`controllers/base/save/handlers/buildingDataHandler.ts`). Only the id
- * survives, never the position — which is why that handler now records
- * `{ t, X, Y, at }` on `save.firedtraps` and why this route re-*builds* rather
- * than un-deleting. New traps take fresh ids continuing from the highest the
- * yard holds, exactly as `_buildingCount` does in the Flash client
- * (`client/scripts/BFOUNDATION.as:1668-1669`).
+ * **Kept for pages from before Beta 13.** Their Layout window still offers
+ * Re-arm. A trap that goes off now stays on its spot as used
+ * (`firedTraps.ts`) and is armed by `POST /bm/yard/traps/arm`
+ * (`services/yard/armTraps.ts`); here a position that names a used trap arms
+ * that one, and any other builds a new trap, as before.
  *
  * Both trap builds are 5 seconds, inside the free-finish window, so a trap is
  * written finished with no `cB` — decision Q1.
@@ -62,6 +59,7 @@ import { listIds, MAX_LISTED } from "./validateLayout.js";
 export interface TrapRearmSave {
   type?: string;
   buildingdata?: BuildingDataMap | null;
+  buildinghealthdata?: BuildingHealthData | null;
   resources?: JsonObject | null;
   storedata?: JsonObject | null;
   firedtraps?: FiredTrap[] | null;
@@ -71,6 +69,8 @@ export interface TrapRearmSave {
 export interface TrapRearmPlan {
   /** A new `buildingdata` with the new traps added. */
   buildingdata: BuildingDataMap;
+  /** Health without the 0 a trap went off with. */
+  buildinghealthdata: BuildingHealthData;
   /** Total charge for every trap. */
   cost: ResourceAmounts;
   /** Empire points earned, summed over the same builds. */
@@ -148,24 +148,19 @@ export const parseTrapPlacements = (raw: unknown): TrapPlacement[] => {
   return parsed.data;
 };
 
-/** The highest building id the yard holds, or 0 for an empty yard. */
-const highestId = (buildings: BuildingDataMap): number => {
-  let highest = 0;
-  for (const [key, building] of Object.entries(buildings)) {
-    const id = Number(building.id ?? key);
-    if (Number.isFinite(id)) highest = Math.max(highest, id);
-  }
-  return highest;
-};
-
 /**
  * Checks a trap re-arm against the caller's yard and works out what it costs.
  * Throws a `ClientSafeError` on the first rule the batch breaks; like the wall
  * route it is all or nothing.
  */
 export const planTrapRearm = (save: TrapRearmSave, traps: readonly TrapPlacement[]): TrapRearmPlan => {
-  const buildings = save.buildingdata ?? {};
   const kind = yardKindOf(save);
+  // A position that names a used trap arms that trap, under its own id. Every
+  // other used trap is ground taken and a place in the limit, as a building is.
+  const used = liveFiredTraps(save);
+  const arming = traps.map((trap) => used.find((one) => one.t === trap.t && one.X === trap.x && one.Y === trap.y) ?? null);
+  const buildings: BuildingDataMap = { ...withUsedTraps(save) };
+  for (const one of arming) if (one) delete buildings[String(one.id)];
 
   // 1. Type.
   const notTraps = traps
@@ -298,32 +293,23 @@ export const planTrapRearm = (save: TrapRearmSave, traps: readonly TrapPlacement
     });
   }
 
-  // The plan. Ids continue from the highest the yard holds, and a finished
-  // trap carries no `l` (absent means level 1) and no `cB`.
-  const buildingdata: BuildingDataMap = { ...buildings };
-  const firedtraps = [...(save.firedtraps ?? [])];
-  const ids: number[] = [];
-  let nextId = highestId(buildings);
-
-  for (const trap of traps) {
-    const id = ++nextId;
-    ids.push(id);
-    buildingdata[String(id)] = { id, t: trap.t, X: trap.x, Y: trap.y } as unknown as BuildingData;
-
-    const at = firedtraps.findIndex(
-      (entry) => entry.t === trap.t && entry.X === trap.x && entry.Y === trap.y
-    );
-    if (at >= 0) firedtraps.splice(at, 1);
-  }
+  // The plan. A used trap keeps its id; any other takes one above every id the
+  // yard has given out. Finished at level 1: no `l`, no `cB`.
+  let nextId = nextBuildingId(save);
+  const ids = arming.map((one) => one?.id ?? nextId++);
+  const { buildingdata, buildinghealthdata } = standArmed(
+    save,
+    traps.map((trap, index) => ({ id: ids[index]!, t: trap.t, X: trap.x, Y: trap.y }))
+  );
+  const armed = new Set(ids);
 
   return {
     buildingdata,
+    buildinghealthdata,
     cost,
     points: steps.reduce((total, step) => total + pointsForBuild(step), 0),
     ids,
-    // Struck off by spot as well: an entry under one of the new traps, or one
-    // the yard has no room left for, is answered too (`liveFiredTraps`).
-    firedtraps: liveFiredTraps({ type: save.type, buildingdata, firedtraps }),
+    firedtraps: used.filter((one) => !armed.has(one.id)),
     placed: traps.length,
   };
 };

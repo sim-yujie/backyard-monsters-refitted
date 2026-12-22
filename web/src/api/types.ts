@@ -797,13 +797,7 @@ export interface BaseLoadResponse extends ApiEnvelope {
   level?: number;
   tutorialstage?: unknown;
   flags?: Record<string, unknown>;
-  /**
-   * Traps that fired and were dropped from `buildingdata`, newest last.
-   *
-   * Written by the attack save and never by the client — it is not one of the
-   * save's writable keys — so this is the only record of where a fired trap
-   * stood. The planner's re-arm button counts it.
-   */
+  /** The yard's used traps, newest last: the owner's own load only (`game/yard/usedTraps.ts`). */
   firedtraps?: FiredTrap[];
   /** `main`, `outpost` or `tribe` (`server/src/enums/Base.ts`, BaseType). */
   type?: string;
@@ -1436,6 +1430,8 @@ export interface ApplyLayoutResponse extends ApiEnvelope {
    * up on free ground. Absent from a server that predates it.
    */
   mushrooms?: MushroomSave;
+  /** The used traps where the layout put them (Beta 13). */
+  firedtraps?: FiredTrap[];
 }
 
 /** Twigs, pebbles, putty and goo. */
@@ -1503,44 +1499,17 @@ export interface WallUpgradeResponse extends ApiEnvelope {
 }
 
 /**
- * One trap to re-arm: a type and a position in yard units.
- *
- * Lower case `x` and `y`, like a `LayoutNode` and unlike a `buildingdata` row,
- * because this is a request field rather than a save row.
- */
-export interface TrapPlacement {
-  t: number;
-  x: number;
-  y: number;
-}
-
-/**
- * A trap that fired, recorded by the attack save so it can be put back.
- *
- * Upper case `X` and `Y`: this one *is* lifted straight off the save row the
- * attacker's client stopped reporting. `at` is unix seconds.
+ * A used trap: one that went off and waits on its spot to be armed again
+ * (`game/yard/usedTraps.ts`). Upper case `X` and `Y`, as a `buildingdata` row.
+ * `at` is the unix second it went off; `id` is the building id it had and gets
+ * back when armed (absent only from a server before Beta 13).
  */
 export interface FiredTrap {
   t: number;
   X: number;
   Y: number;
   at: number;
-}
-
-/** `POST /bm/yardplanner/traps/rearm`. */
-export interface TrapRearmResponse extends ApiEnvelope {
-  error: number;
-  /** How many traps were built. */
-  placed: number;
-  /** The ids they were given, continuing from the highest id in the yard. */
-  ids: number[];
-  cost: BatchCost;
-  resources: Resources;
-  buildingdata: BuildingDataMap;
-  /** What is left of the fired list once the placed traps are struck off. */
-  firedtraps: FiredTrap[];
-  /** The mushrooms after the re-arm: one a trap landed on has moved (#263). */
-  mushrooms?: MushroomSave;
+  id?: number;
 }
 
 /* ── Yard actions ───────────────────────────────────────────────────────── */
@@ -1575,6 +1544,8 @@ export interface YardState {
   champion: ChampionSaveEntry[];
   mushrooms: MushroomSave;
   researchdata: Record<string, unknown>;
+  /** The used traps (Beta 13). */
+  firedtraps?: FiredTrap[];
   /** The account's new-player tutorial summary (issue #227); the main yard's on an outpost too. */
   onboarding: Onboarding;
 }
@@ -1633,6 +1604,7 @@ export const YARD_STATE_KEYS = [
   "champion",
   "mushrooms",
   "researchdata",
+  "firedtraps",
   "onboarding",
 ] as const satisfies readonly (keyof YardState)[];
 

@@ -100,7 +100,7 @@ export const blueprintBlock = (
 /*
  * The Yard Planner building's gate on the planner's tools (owner, beta 8,
  * grilling of 19 Nov 2026). Layout mode stays every player's — moving,
- * Apply, undo and redo, Stored, re-arming traps, Select and Box — but these
+ * Apply, undo and redo, Stored, Select and Box — but these
  * need a finished Yard Planner in the yard shown (the Blueprint rule above:
  * level 1 or more, damage and upgrades never matter):
  *

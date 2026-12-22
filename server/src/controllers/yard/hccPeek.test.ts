@@ -192,6 +192,7 @@ const OWN_KEYS = [
   "champion",
   "mushrooms",
   "researchdata",
+  "firedtraps",
 ].sort();
 
 describe("POST /bm/hcc/peek", () => {

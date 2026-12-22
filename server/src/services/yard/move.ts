@@ -1,5 +1,6 @@
 import { TROJAN_HORSE_TYPE } from "../../game-data/buildingFootprints.js";
 import type { BuildingData } from "../../types/BuildingData.js";
+import { liveFiredTraps } from "../yardplanner/firedTraps.js";
 import { placementGate, type BuildSave } from "./build.js";
 import { yardBadRequestErr, yardRefusedErr } from "./yardErrors.js";
 
@@ -18,7 +19,8 @@ import { yardBadRequestErr, yardRefusedErr } from "./yardErrors.js";
  * the yard's own footprints. A building still being built or upgraded may move:
  * Flash never checked (the Yard Planner's Apply moves them too,
  * `controllers/yardplanner/applyLayout.ts`). Nothing is paid and no countdown
- * changes; only `X` and `Y` do.
+ * changes; only `X` and `Y` do. A used trap moves like any building and stays
+ * used (`services/yardplanner/firedTraps.ts`).
  *
  * Pure: no database, no clock.
  */
@@ -45,6 +47,13 @@ export const planMove = (save: BuildSave, request: { id: number; x: number; y: n
   const { id, x, y } = request;
   const key = String(id);
   const building = save.buildingdata?.[key];
+  const used = building ? undefined : liveFiredTraps(save).find((trap) => trap.id === id);
+  if (used) {
+    placementGate(save, { type: used.t, x, y }, id);
+    const report: MoveReport = { id, x, y };
+    const firedtraps = liveFiredTraps(save).map((trap) => (trap.id === id ? { ...trap, X: x, Y: y } : trap));
+    return { report, slices: { firedtraps } };
+  }
   if (!building) throw yardBadRequestErr("That building is not in your yard.", { id });
 
   const type = Number(building.t);
