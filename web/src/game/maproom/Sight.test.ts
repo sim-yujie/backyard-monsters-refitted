@@ -249,6 +249,55 @@ describe("Sight zone lookup matches the per-cell scan", () => {
     }, 60_000);
   }
 
+  for (const shape of ["flat", "pointy"] as const) {
+    it(`answers every cell as the shared rule does, over 120 random ${shape} sights (bug #120)`, async () => {
+      setHexShape(shape);
+      const rng = generator(shape === "flat" ? 120 : 121);
+      let lit = 0;
+      for (let setup = 0; setup < 120; setup++) {
+        const response = randomSight(rng, 6);
+        const sight = await loadedSight(response);
+        const wrong: string[] = [];
+        for (const centre of [...response.sources, ...response.revealed]) {
+          for (let dx = -14; dx <= 14; dx++) {
+            for (let dy = -14; dy <= 14; dy++) {
+              // Across the world's edges, and just past them (a zone's cover runs to column 800).
+              for (const [x, y] of [
+                [centre.x + dx, centre.y + dy],
+                [(centre.x + dx + 800) % 800, (centre.y + dy + 800) % 800],
+              ] as const) {
+                const rule = sight.isCellVisibleByRule(x, y);
+                if (rule) lit++;
+                if (sight.isCellVisible(x, y) !== rule) wrong.push(`${x},${y}`);
+              }
+            }
+          }
+        }
+        expect(wrong, JSON.stringify(response)).toEqual([]);
+      }
+      expect(lit).toBeGreaterThan(1000);
+    });
+  }
+
+  it("answers cells from a new sight and a new hex shape, not the last one's", async () => {
+    let current = response();
+    const sight = new Sight({ fetcher: async () => current });
+    await sight.refresh();
+    expect(sight.isCellVisible(101, 107)).toBe(true);
+    current = response({ sv: "v2", sources: [{ x: 300, y: 300, reach: 2, kind: "own" }] });
+    await sight.refresh();
+    expect(sight.isCellVisible(101, 107)).toBe(false);
+    expect(sight.isCellVisible(300, 302)).toBe(true);
+    const differs = [...Array(25).keys()].some((i) => {
+      const [x, y] = [298 + (i % 5), 298 + Math.floor(i / 5)];
+      setHexShape("flat");
+      const flat = sight.isCellVisible(x, y);
+      setHexShape("pointy");
+      return sight.isCellVisible(x, y) !== flat;
+    });
+    expect(differs).toBe(true);
+  });
+
   it("lights the far zones across the world's wrap from a source on the edge", async () => {
     const sight = await loadedSight(response({ sources: [{ x: 0, y: 0, reach: 4, kind: "own" }], revealed: [] }));
 
