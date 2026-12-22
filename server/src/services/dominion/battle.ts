@@ -246,6 +246,7 @@ const resultOf = (defender: DominionBattleDefender, prepared: PreparedBattle, ou
     buildinghealthdata: outcome.buildinghealthdata,
     loot: outcome.attackloot,
     defenderDelta: outcome.defenderDelta,
+    harvesterLoss: outcome.harvesterLoss,
     attackerChampions: outcome.attackerchampion ?? [],
     defenderChampions: championsAfterDefence(defender.champion, outcome.defenderChampions) ?? [],
     firedTraps: outcome.firedTraps,

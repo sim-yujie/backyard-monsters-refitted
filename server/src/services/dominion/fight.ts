@@ -15,6 +15,7 @@ import { flingRoomAt } from "../../game-rules/combat/index.js";
 import { simulateDominionBattleInWorker, type DominionBattleResult } from "./battle.js";
 import { attackSources, bestFlinger, loseHousing, rosterOf, spendArmy, type AttackSource } from "./armies.js";
 import { housingLossLine, lostCount } from "../base/combat/housingLoss.js";
+import { emptyProducers, landLoot } from "./landedLoot.js";
 import type { CatapultShot, Drop, LiveFlingEvent, PracticeView, PracticeYard, Stock } from "./practiceTypes.js";
 import { HOUR, spendDominionAction } from "./rules.js";
 import { buildings, campStock, capOf, combatantBusy, groundAt, inspectYard, isCurrentSite, isHuman, reachOf, refuse, saveBattleSite, tell, alertPlayer, coord, waitFor, wildAcademyOf, yardUnderAttack, type FiredTrap, type Seat, type Site, type World } from "./world.js";
@@ -176,12 +177,13 @@ export function settleBattle(
   const now = w.now;
   // The Goo bonus, then the camp bonus, in the order `baseSave.ts` lands them.
   const camp = site.kind === "wild";
-  const loot = withCampLootBonus(withTribeGooBonus(outcome.loot, camp, now), camp);
   const taken = { resources: { ...(owner?.economy.resources ?? resources) } };
+  const landed = landLoot(site.kind, taken.resources, outcome, buildings(site));
+  const loot = withCampLootBonus(withTribeGooBonus(landed.paid, camp, now), camp);
   const before = { ...taken.resources };
-  defenderLootHandler(outcome.defenderDelta, taken);
+  defenderLootHandler(landed.bankDelta, taken);
   const damage = storedDamage(outcome.damage) ?? site.damage;
-  const afterBuildings = updateBuildings(site, outcome);
+  const afterBuildings = emptyProducers(updateBuildings(site, outcome), landed.producers);
   const hits = [...site.hits.filter((at) => at > now - 36 * HOUR), now];
   const shield = damageShield(now, site, hits, damage);
   const cap = Math.floor(capOf(w, slot) * (1 + krallenBuffOf(outcome.replay, attacker.economy.champion)));

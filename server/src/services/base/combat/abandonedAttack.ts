@@ -244,6 +244,13 @@ export interface AbandonedOutcome {
   attackloot: ResourceAmounts;
   /** `resources`: the defender's loss as a negative delta, whole units. */
   defenderDelta: ResourceAmounts;
+  /**
+   * The part of that loss each producer gave up out of its own unbanked
+   * amount (`st`), by building id, whole units. On a main yard, a Map Room 2
+   * camp or an Inferno yard only, whose landings read it (`defenderLoss.ts`;
+   * `producerLoot.ts`, bug #119); absent when none gave any.
+   */
+  harvesterLoss?: Readonly<Record<string, number>>;
   /** Monsters flung, per id, from the log. */
   flung: Record<string, number>;
   /** `attackerchampion`, or undefined when the attacker has none. */
@@ -448,6 +455,8 @@ export const replayAbandonedAttack = (
     kind,
     height: defender.height ?? null,
   });
+  // The battle empties the engine yard's producers in place.
+  const storedBefore = new Map(engineYard.buildings.map((building) => [building.id, building.stored]));
   const battle = createBattle(
     engineYard,
     {
@@ -560,6 +569,12 @@ export const replayAbandonedAttack = (
 
   const loot = whole(state.loot, 1);
 
+  const harvesterLoss: Record<string, number> = {};
+  for (const building of kind === "inferno" || kind === "main" || kind === "wild" ? engineYard.buildings : []) {
+    const gave = Math.trunc((storedBefore.get(building.id) ?? 0) - building.stored);
+    if (building.kind === "resource" && gave > 0) harvesterLoss[String(building.id)] = gave;
+  }
+
   return {
     tick: state.tick,
     buildinghealthdata: { ...state.health },
@@ -568,6 +583,7 @@ export const replayAbandonedAttack = (
     firedTraps: [...state.firedTraps],
     attackloot: loot,
     defenderDelta: whole(state.defenderLoss, -1),
+    ...(Object.keys(harvesterLoss).length > 0 && { harvesterLoss }),
     flung: flungOf(log.events),
     attackerchampion,
     championsFlung: [...championsFlung].sort((one, other) => one - other),
