@@ -80,6 +80,23 @@ describe("title art", () => {
       "big-bang",
       "party-monster",
       "landlord",
+      "night-watch",
+      "warpath",
+      "raider",
+      "warlord",
+      "veteran",
+      "gold-cap",
+      "moneybags",
+      "zookeeper",
+      "mad-scientist",
+      "yard-saint",
+      "gift-machine",
+      "always-on",
+      "nosy",
+      "kozus-bane",
+      "founder",
+      "architect",
+      "warden",
     ]) {
       expect(TITLE_ART[id], id).toBeDefined();
     }
@@ -121,6 +138,13 @@ describe("the title list (Your card > Titles)", () => {
     const common = q('.title-picker__pick[data-title="deep-diver"]')!;
     expect(common.querySelector(".title-picker__name")?.classList.contains("pcard-title--common")).toBe(true);
     expect(common.querySelector(".title-picker__rarity")?.textContent).toBe("Common");
+  });
+
+  it("a staff title wears magma red and says Staff", async () => {
+    await openChooser(titlesApi({ shown: null, titles: [{ ...entry("warden", "Warden", true, "staff"), group: "staff" }, ...LIST.titles] }));
+    const staff = q('.title-picker__pick[data-title="warden"]')!;
+    expect(staff.querySelector(".title-picker__name")?.classList.contains("pcard-title--staff")).toBe(true);
+    expect(staff.querySelector(".title-picker__rarity")?.textContent).toBe("Staff");
   });
 
   it("More shows the rest of the locked titles", async () => {

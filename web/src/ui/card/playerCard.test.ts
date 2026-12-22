@@ -49,6 +49,7 @@ describe("the player card", () => {
     const gold = cardTitleLine({ id: "c", name: "C", rarity: "legendary" });
     expect(gold.classList.contains("pcard-title--legendary")).toBe(true);
     expect(gold.title).toBe("C (Legendary)");
+    expect(cardTitleLine({ id: "warden", name: "Warden", rarity: "staff" }).classList.contains("pcard-title--staff")).toBe(true);
     expect(rarityOf({})).toBe("common");
     expect(cardTitleLine({ id: "d", name: "D" }).dataset["rarity"]).toBe("common");
   });

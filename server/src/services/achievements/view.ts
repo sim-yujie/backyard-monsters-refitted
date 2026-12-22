@@ -10,6 +10,7 @@ import { evaluateAchievements } from "./evaluate.js";
 import { readView, unseenAchievements, type UnlockView, type ViewSave } from "./record.js";
 import {
   needsBackfill,
+  needsPast,
   readAchievements,
   type Achievements,
   type AchievementsSave,
@@ -28,11 +29,16 @@ import {
  * told. With rewards on, the next evaluation pays it.
  */
 
-/** Names for the parts of an entry with several rules: entries 4 and 5, one per champion. */
+/** Names for the parts of an entry with several rules: entries 4, 5 and 40, one per champion. */
 const PART_LABELS: Partial<Record<AchievementStat, string>> = {
   upgrade_champ1: "Gorgo",
   upgrade_champ2: "Drull",
   upgrade_champ3: "Fomor",
+  own_champ1: "Gorgo",
+  own_champ2: "Drull",
+  own_champ3: "Fomor",
+  own_champ4: "Korath",
+  own_champ5: "Krallen",
 };
 
 /** One part of an entry with several rules. */
@@ -207,7 +213,8 @@ export const publicAchievements = (
  * taken as stored. One never worked out (`NULL`: a bot, a seeded player,
  * anyone who has not loaded since achievements came in) gets the backfill
  * worked out on the fly, its unlocks owed as `recordAchievements` would store
- * them while rewards are off. Nothing is written: no lock, no flush.
+ * them while rewards are off; one from before beta 13 has its past counted
+ * the same way (`past.ts`). Nothing is written: no lock, no flush.
  *
  * @param em - Any entity manager; only reads.
  * @param main - The player's main save.
@@ -221,7 +228,7 @@ export const readPublicRecord = async (
   rewards: boolean = achievementConfig.rewards
 ): Promise<Achievements> => {
   const record = readAchievements(main);
-  if (!needsBackfill(record)) return record;
+  if (!needsBackfill(record) && !needsPast(record)) return record;
   const evaluation = evaluateAchievements(record, await readView(em, main, null, record), now);
   if (!rewards) {
     for (const unlock of evaluation.unlocked) evaluation.record.c[String(unlock.id)]!.unpaid = 1;

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { PAINTED, achievementBadge, badgeArtUrl } from "./badge";
+import { PAINTED, STAND_IN_ART, achievementArtUrl, achievementBadge, badgeArtUrl } from "./badge";
 
 /** The badge: the painted medal for every achievement, the CSS medal otherwise or when the picture fails (#298). */
 
@@ -44,6 +44,22 @@ describe("achievementBadge", () => {
       expect(file.subarray(0, 4).toString("latin1")).toBe("RIFF");
       expect(file.subarray(8, 12).toString("latin1")).toBe("WEBP");
     }
+  });
+
+  it("beta 13's twenty wear a picture the game has, on the CSS medal, until they are painted", () => {
+    const ids = Array.from({ length: 20 }, (_, i) => i + 28);
+    expect(Object.keys(STAND_IN_ART).map(Number)).toEqual(ids);
+    // One picture each, so no two look alike.
+    expect(new Set(Object.values(STAND_IN_ART)).size).toBe(20);
+    for (const id of ids) {
+      expect(PAINTED.has(id)).toBe(false);
+      const badge = achievementBadge(id, "gold", true);
+      expect(badge.classList.contains("ach-badge--art")).toBe(false);
+      expect(badge.querySelector("img.ach-badge__icon")?.getAttribute("src")).toBe(achievementArtUrl(id));
+      badge.querySelector("img")!.dispatchEvent(new Event("error"));
+      expect(badge.querySelector(".ach-badge__cup")).not.toBeNull();
+    }
+    expect(achievementArtUrl(23)).toBe(badgeArtUrl(23));
   });
 
   it("draws the CSS medal for an achievement without a picture", () => {

@@ -68,6 +68,7 @@ export const RARITY_WORD: Readonly<Record<TitleRarity, string>> = {
   common: "Common",
   rare: "Rare",
   legendary: "Legendary",
+  staff: "Staff",
 };
 
 /** A title's rarity; an older server sends none: common. */
@@ -99,7 +100,7 @@ export const cardBanner = (id: string | null | undefined, className = "pcard__ba
 
 /**
  * The title as its caps line, coloured by rarity: steel (common), brass
- * (rare), gold with a shine (legendary). The rarity's word is its tooltip.
+ * (rare), gold with a shine (legendary); a staff title magma red. The rarity's word is its tooltip.
  */
 export const cardTitleLine = (title: ShownTitle, className = "pcard__title"): HTMLElement => {
   const rarity = rarityOf(title);

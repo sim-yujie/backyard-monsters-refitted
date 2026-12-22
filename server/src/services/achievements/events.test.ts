@@ -2,9 +2,12 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { EntityManager } from "@mikro-orm/core";
 import { achievementConfig } from "../../config/AchievementConfig.js";
 import {
+  attackedPlayer,
+  campHallFell,
   KOZU_CAMP_WMID,
   kozuHallFell,
   landedAttackEvents,
+  raidStep,
   recordAchievementEvents,
   recordAttackAchievements,
   type DefenderLike,
@@ -147,7 +150,7 @@ describe("landedAttackEvents", () => {
       after: { "0": 0 },
       bombs: [{ id: "pu3" }, { id: "tw3" }, { id: "pu3" }],
     };
-    expect(landedAttackEvents(attack)).toEqual({ wm2hall: 1, hugerage: 2 });
+    expect(landedAttackEvents(attack)).toEqual({ wm2hall: 1, camps: 1, hugerage: 2 });
     expect(landedAttackEvents({ ...attack, defender: {}, bombs: undefined })).toEqual({});
   });
 
@@ -173,7 +176,8 @@ describe("recordAttackAchievements", () => {
   });
 
   test("any other landing opens no transaction at all", async () => {
-    expect(await recordAttackAchievements(em, landed(kozuCamp({ wmid: 1 })))).toBe(false);
+    // Another tribe's camp with its Town Hall still up.
+    expect(await recordAttackAchievements(em, landed(kozuCamp({ wmid: 1 }), { "0": 300 }))).toBe(false);
     expect(await recordAttackAchievements(em, landed(kozuCamp(), { "0": 300 }))).toBe(false);
     expect(db.transactions).toBe(0);
     expect(readAchievements(db.row!).s.wm2hall).toBe(0);
@@ -206,5 +210,94 @@ describe("recordAttackAchievements", () => {
       },
     } as unknown as EntityManager;
     expect(await recordAttackAchievements(failing, landed(kozuCamp()))).toBe(false);
+  });
+});
+
+describe("Tribe Buster and Warpath: any tribe's camp (beta 13)", () => {
+  test("a camp of any tribe counts when its Town Hall falls in this attack, a player's yard never", () => {
+    for (const wmid of [1, 11, 21, 31]) expect(campHallFell(kozuCamp({ wmid }), {}, { "0": 0 })).toBe(true);
+    expect(campHallFell(kozuCamp({ wmid: 1 }), { "0": 0 }, { "0": 0 })).toBe(false);
+    expect(campHallFell(kozuCamp({ wmid: 1 }), {}, { "0": 5 })).toBe(false);
+    expect(campHallFell(kozuCamp({ type: "main" }), {}, { "0": 0 })).toBe(false);
+  });
+
+  test("the 100th unlocks Tribe Buster, the 500th Warpath, each paid once", async () => {
+    achievementConfig.rewards = true;
+    const camp = { attackerBasesaveid: 7, defender: kozuCamp({ wmid: 1 }), before: {}, after: { "0": 0 } };
+    for (const [had, id, pays] of [[98, "30", 10], [498, "31", 25]] as const) {
+      db.row = {
+        ...db.row,
+        credits: 100,
+        achievements: { ...BACKFILLED, rev: 13, s: { camps: had }, c: id === "31" ? { ...BACKFILLED.c, "30": { at: 1, shiny: 10 } } : BACKFILLED.c },
+      };
+      await recordAttackAchievements(em, camp);
+      expect(readAchievements(db.row!).c[id]).toBeUndefined();
+      await recordAttackAchievements(em, camp);
+      expect(readAchievements(db.row!).c[id]).toMatchObject({ shiny: pays });
+      await recordAttackAchievements(em, camp);
+      expect(db.row!.credits).toBe(100 + pays);
+    }
+  });
+});
+
+describe("Raider and Warlord: one player, once a UTC day (beta 13)", () => {
+  const DAY = 86_400;
+  const hit = (overrides: Partial<Parameters<typeof attackedPlayer>[0]> = {}) => ({
+    attackerBasesaveid: 7,
+    defender: { type: "main", saveuserid: 900, buildingdata: {} } as DefenderLike,
+    before: {},
+    after: {},
+    damageBefore: 0,
+    damageAfter: 12,
+    ...overrides,
+  });
+
+  test("a landed attack that damaged a player's main yard or outpost names its owner", () => {
+    expect(attackedPlayer(hit())).toBe(900);
+    expect(attackedPlayer(hit({ defender: { type: "outpost", saveuserid: 900 } }))).toBe(900);
+    // No new damage, a tribe, or nobody's yard.
+    expect(attackedPlayer(hit({ damageAfter: 0 }))).toBeNull();
+    expect(attackedPlayer(hit({ damageBefore: 40, damageAfter: 40 }))).toBeNull();
+    expect(attackedPlayer(hit({ defender: kozuCamp({ saveuserid: 900 }) }))).toBeNull();
+    expect(attackedPlayer(hit({ defender: { type: "outpost", saveuserid: 0 } }))).toBeNull();
+    expect(attackedPlayer(hit({ kozuCamp: true }))).toBeNull();
+  });
+
+  test("the tracker takes each player once, and starts again the next UTC day", () => {
+    const now = 20_000 * DAY + DAY - 1;
+    const first = raidStep(undefined, 900, now)!;
+    expect(first).toEqual({ raidDay: 20_000, raided: [900] });
+    expect(raidStep(first, 900, now)).toBeNull();
+    expect(raidStep(first, 901, now)?.raided).toEqual([900, 901]);
+    expect(raidStep(first, 900, now + 1)).toEqual({ raidDay: 20_001, raided: [900] });
+    // The other trackers are kept.
+    expect(raidStep({ login: 5, streak: 2 }, 900, now)).toMatchObject({ login: 5, streak: 2 });
+  });
+
+  test("attacking the same player all day counts once; the attacker's own yard never", async () => {
+    for (let i = 0; i < 3; i += 1) await recordAttackAchievements(em, hit());
+    expect(readAchievements(db.row!).s.playerattacks).toBe(1);
+    await recordAttackAchievements(em, hit({ defender: { type: "main", saveuserid: 901 } }));
+    expect(readAchievements(db.row!).s.playerattacks).toBe(2);
+    await recordAttackAchievements(em, hit({ defender: { type: "main", saveuserid: 2503 } }));
+    expect(readAchievements(db.row!).s.playerattacks).toBe(2);
+  });
+
+  test("the 50th pays Raider and the 200th Warlord, once each", async () => {
+    achievementConfig.rewards = true;
+    const now = 20_000 * DAY;
+    for (const [had, id, pays] of [[48, "32", 15], [198, "33", 25]] as const) {
+      db.row = {
+        ...db.row,
+        credits: 100,
+        achievements: { ...BACKFILLED, rev: 13, s: { playerattacks: had }, c: id === "33" ? { ...BACKFILLED.c, "32": { at: 1, shiny: 15 } } : BACKFILLED.c },
+      };
+      await recordAchievementEvents(em, 7, {}, now, 900);
+      expect(readAchievements(db.row!).c[id]).toBeUndefined();
+      await recordAchievementEvents(em, 7, {}, now, 901);
+      expect(readAchievements(db.row!).c[id]).toMatchObject({ shiny: pays });
+      await recordAchievementEvents(em, 7, {}, now, 902);
+      expect(db.row!.credits).toBe(100 + pays);
+    }
   });
 });

@@ -29,7 +29,8 @@ import { ruleSource } from "./titles.js";
  * reads Legendary (the counts arrive seconds after boot).
  */
 
-export type TitleRarity = "common" | "rare" | "legendary";
+/** `staff` is no rarity but a staff title's own colour (`staffTitles.ts`); no count ever gives it. */
+export type TitleRarity = "common" | "rare" | "legendary" | "staff";
 
 /** Players at or over which a title is Common. */
 export const COMMON_FROM = 100;

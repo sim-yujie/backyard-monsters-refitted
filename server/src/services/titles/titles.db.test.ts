@@ -4,7 +4,8 @@ import { MikroORM } from "@mikro-orm/postgresql";
 import ormConfig from "../../mikro-orm.config.js";
 import { readProfile } from "../profile/profiles.js";
 import { lockWasteland } from "../wasteland/wastelandStore.js";
-import { earnedTitles, readTitleList, showTitle, workOutTitles } from "./titles.js";
+import { TITLES } from "../../game-data/titles.js";
+import { earnedTitles, founderSource, readTitleList, showTitle, workOutTitles } from "./titles.js";
 
 /**
  * Player titles against a real Postgres (beta 12): every rule worked out from
@@ -33,6 +34,7 @@ describe.skipIf(!dbName)("player titles on a real database", () => {
   const sql = <R = Record<string, any>>(query: string, params: unknown[] = []) => em().execute<R[]>(query, params);
 
   const clean = async () => {
+    await sql(`DELETE FROM bym.chat_moderator WHERE userid IN (${LIST})`);
     for (const table of ["player_title", "player_profile", "event_clear", "event_progress", "inferno_progress", "frostmaw_wasteland"]) {
       await sql(`DELETE FROM bym.${table} WHERE userid IN (${LIST})`);
     }
@@ -53,7 +55,7 @@ describe.skipIf(!dbName)("player titles on a real database", () => {
         : await sql(
             `INSERT INTO bym.save (userid, saveuserid, baseid, type, points, basevalue, createtime, name, credits, attacks,
                                    takeover_date, created_at, lastupdate_at)
-             VALUES (?, ?, ?, 'main', '50000000', '0', 0, 'yard', 0, '[]', now(), now(), now()) RETURNING basesaveid`,
+             VALUES (?, ?, ?, 'main', '0', '0', 0, 'yard', 0, '[]', now(), now(), now()) RETURNING basesaveid`,
             [userid, userid, `${userid}00`],
           );
       await sql(`UPDATE bym."user" SET save_basesaveid = ? WHERE userid = ?`, [row!.basesaveid, userid]);
@@ -107,15 +109,16 @@ describe.skipIf(!dbName)("player titles on a real database", () => {
         "deep-diver",
         "monster-mentor", // achievement 4
         "top-of-the-heap", // achievement 22
+        "founder", // everybody until 1.0
       ].sort(),
     );
     // Not: Bonus 2 (31 < 32), turkeys (199 < 200), presents (50), Pit floor 10 (9 floors), Madness.
-    expect(await workOutTitles(em(), NOBODY, NOW)).toEqual([]);
+    expect(await workOutTitles(em(), NOBODY, NOW)).toEqual(["founder"]);
   });
 
   test("the Pit title needs floor 10 cleared (INFERNO_NEXT on, as the test preload sets it)", async () => {
     await sql(`INSERT INTO bym.inferno_progress (userid, pit_destroyed) VALUES (?, '[1,1,1,1,1,1,1,1,1,1]')`, [NOBODY]);
-    expect(await workOutTitles(em(), NOBODY, NOW)).toEqual(["pit-boss"]);
+    expect(await workOutTitles(em(), NOBODY, NOW)).toEqual(["pit-boss", "founder"]);
     expect((await readTitleList(em(), NOBODY, NOW)).titles.some((title) => title.id === "pit-boss")).toBe(true);
   });
 
@@ -131,18 +134,18 @@ describe.skipIf(!dbName)("player titles on a real database", () => {
 
   const pitTitleHiddenButKept = async () => {
     await sql(`INSERT INTO bym.inferno_progress (userid, pit_destroyed) VALUES (?, '[1,1,1,1,1,1,1,1,1,1]')`, [NOBODY]);
-    expect(await workOutTitles(em(), NOBODY, NOW)).toEqual([]);
+    expect(await workOutTitles(em(), NOBODY, NOW)).toEqual(["founder"]);
     expect((await earnedTitles(em(), NOBODY, NOW)).has("pit-boss")).toBe(false);
     const list = await readTitleList(em(), NOBODY, NOW);
     expect(list.titles.some((title) => title.id === "pit-boss")).toBe(false);
-    expect(list.titles).toHaveLength(19);
+    expect(list.titles).toHaveLength(34);
     expect(await showTitle(em(), NOBODY, "pit-boss", NOW)).toEqual({ outcome: "notEarned" });
 
     // One stored before the switch went off stays: listed as earned, and it can still be shown.
     await sql(`INSERT INTO bym.player_title (userid, title_id) VALUES (?, 'pit-boss')`, [NOBODY]);
     const kept = await readTitleList(em(), NOBODY, NOW);
     expect(kept.titles.find((title) => title.id === "pit-boss")).toMatchObject({ earned: true });
-    expect(kept.titles).toHaveLength(20);
+    expect(kept.titles).toHaveLength(35);
     expect(await showTitle(em(), NOBODY, "pit-boss", NOW)).toEqual({ outcome: "shown", shown: "pit-boss" });
   };
 
@@ -163,7 +166,7 @@ describe.skipIf(!dbName)("player titles on a real database", () => {
   test("the list holds every title in play in order, earned ones marked, and the shown one", async () => {
     await earnMost();
     const list = await readTitleList(em(), ALL_IN, NOW);
-    expect(list.titles).toHaveLength(20);
+    expect(list.titles).toHaveLength(35);
     expect(list.titles[0]).toMatchObject({ id: "wave-breaker", name: "Wave Breaker", earned: true, group: "event" });
     expect(list.titles.find((title) => title.id === "beastmaster")).toMatchObject({ earned: false });
     expect(list.titles.find((title) => title.id === "beastmaster")!.earnedAt).toBeUndefined();
@@ -211,7 +214,74 @@ describe.skipIf(!dbName)("player titles on a real database", () => {
     // A new run: the throne is cleared, the title stored first.
     const record = await em().transactional((tx) => lockWasteland(tx, FROSTY, 5000));
     expect(record.throneClearedAt).toBeNull();
-    expect(await workOutTitles(em(), FROSTY, NOW)).toEqual([]);
+    expect(await workOutTitles(em(), FROSTY, NOW)).toEqual(["founder"]);
     expect((await earnedTitles(em(), FROSTY, NOW)).has("frostmaw-slayer")).toBe(true);
+  });
+
+  test("beta 13: each achievement title is earned with its achievement, and only then", async () => {
+    const titles = TITLES.filter((title) => title.rule.kind === "achievement").slice(-14);
+    expect(titles.map((title) => title.id)).toContain("nosy");
+    for (const title of titles) {
+      const id = (title.rule as { id: number }).id;
+      const c = Object.fromEntries(titles.map((one) => [(one.rule as { id: number }).id, { at: 1, shiny: 5 }]));
+      const others = Object.fromEntries(Object.entries(c).filter(([key]) => Number(key) !== id));
+      const store = (record: object) =>
+        sql(`UPDATE bym.save SET achievements = ?::jsonb WHERE userid = ?`, [JSON.stringify({ v: 1, s: {}, c: record, backfilledAt: 1, rev: 13 }), NOBODY]);
+      await store(others);
+      expect(await workOutTitles(em(), NOBODY, NOW, [title])).toEqual([]);
+      await store({ [id]: { at: 1, shiny: 5 } });
+      expect(await workOutTitles(em(), NOBODY, NOW, [title])).toEqual([title.id]);
+    }
+  });
+
+  test("Founder with 1.0's date set: a main yard made before it, not after", async () => {
+    const [{ created_at }] = await sql<{ created_at: string }>(`SELECT created_at FROM bym.save WHERE userid = ?`, [NOBODY]);
+    const joined = new Date(created_at).getTime();
+    const holds = async (cutOff: number) => {
+      const source = founderSource(new Date(cutOff).toISOString());
+      const [row] = await sql<{ holds: boolean }>(`SELECT EXISTS (SELECT 1 FROM ${source.table} WHERE userid = ? AND ${source.where}) AS holds`, [
+        NOBODY,
+        ...source.params,
+      ]);
+      return row!.holds;
+    };
+    expect(await holds(joined + 60_000)).toBe(true);
+    expect(await holds(joined - 60_000)).toBe(false);
+  });
+
+  test("Warden: held while on the moderators list, gone from the list and the card with the role, never stored", async () => {
+    // Without the role nobody hears of it.
+    expect((await readTitleList(em(), NOBODY, NOW)).titles.some((title) => title.group === "staff")).toBe(false);
+    expect(await showTitle(em(), NOBODY, "warden", NOW)).toEqual({ outcome: "unknown" });
+
+    await sql(`INSERT INTO bym.chat_moderator (userid, added_by) VALUES (?, ?)`, [NOBODY, ALL_IN]);
+    const list = await readTitleList(em(), NOBODY, NOW);
+    expect(list.titles[0]).toEqual({ id: "warden", name: "Warden", how: "Moderator", group: "staff", rarity: "staff", earned: true });
+    expect(list.titles.some((title) => title.id === "architect")).toBe(false);
+    expect(await showTitle(em(), NOBODY, "warden", NOW)).toEqual({ outcome: "shown", shown: "warden" });
+    expect((await readTitleList(em(), NOBODY, NOW)).shown).toBe("warden");
+    expect((await readProfile(em(), ALL_IN, NOBODY, NOW))?.title).toEqual({ id: "warden", name: "Warden", rarity: "staff" });
+
+    await sql(`DELETE FROM bym.chat_moderator WHERE userid = ?`, [NOBODY]);
+    expect((await readProfile(em(), ALL_IN, NOBODY, NOW))?.title).toBeNull();
+    expect((await readTitleList(em(), NOBODY, NOW)).shown).toBeNull();
+    expect(await sql(`SELECT 1 FROM bym.player_title WHERE userid = ? AND title_id = 'warden'`, [NOBODY])).toEqual([]);
+  });
+
+  test("The Architect: the one account ARCHITECT_USER_ID names, gone when it names another", async () => {
+    const before = process.env.ARCHITECT_USER_ID;
+    try {
+      delete process.env.ARCHITECT_USER_ID;
+      expect(await showTitle(em(), NOBODY, "architect", NOW)).toEqual({ outcome: "unknown" });
+      process.env.ARCHITECT_USER_ID = String(NOBODY);
+      expect(await showTitle(em(), NOBODY, "architect", NOW)).toEqual({ outcome: "shown", shown: "architect" });
+      expect((await readProfile(em(), ALL_IN, NOBODY, NOW))?.title).toEqual({ id: "architect", name: "The Architect", rarity: "staff" });
+      expect((await readTitleList(em(), ALL_IN, NOW)).titles.some((title) => title.group === "staff")).toBe(false);
+      process.env.ARCHITECT_USER_ID = String(FROSTY);
+      expect((await readProfile(em(), ALL_IN, NOBODY, NOW))?.title).toBeNull();
+    } finally {
+      if (before === undefined) delete process.env.ARCHITECT_USER_ID;
+      else process.env.ARCHITECT_USER_ID = before;
+    }
   });
 });

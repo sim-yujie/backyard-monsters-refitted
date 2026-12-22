@@ -111,11 +111,11 @@ describe("the checks before any lock", () => {
 type Row = Record<string, unknown>;
 
 /** One main row in memory, a friend count, and the locked transaction's writes. */
-const db = { row: null as Row | null, friends: 0, transactions: 0, bell: [] as Row[] };
+const db = { row: null as Row | null, friends: 0, eventsjoined: 0, coinsspent: 0, transactions: 0, bell: [] as Row[] };
 
 const em = {
   async execute() {
-    return [{ n: db.friends }];
+    return [{ n: db.friends, friends: db.friends, eventsjoined: db.eventsjoined, coinsspent: db.coinsspent }];
   },
   async transactional<T>(cb: (fork: unknown) => Promise<T>): Promise<T> {
     db.transactions += 1;
@@ -152,6 +152,8 @@ describe("recordLogin and recordVisit, under the main row's lock", () => {
       achievements: { v: 1, s: {}, c: {}, backfilledAt: 1, d: { login: TODAY - 1, streak: 29 } },
     };
     db.friends = 80;
+    db.eventsjoined = 0;
+    db.coinsspent = 0;
     db.transactions = 0;
     db.bell = [];
     achievementConfig.rewards = true;
@@ -172,6 +174,38 @@ describe("recordLogin and recordVisit, under the main row's lock", () => {
     // The same day again: nothing is even locked.
     expect(await recordLogin(em, main(), NOW + 60)).toBe(false);
     expect(db.transactions).toBe(1);
+  });
+
+  test("the 60th day in a row pays Always On, once; the 59th does not (beta 13)", async () => {
+    const run = (streak: number) => {
+      db.row!.achievements = { v: 1, s: {}, c: { "24": { at: 1, shiny: 25 }, "25": { at: 1, shiny: 15 } }, backfilledAt: 1, d: { login: TODAY - 1, streak } };
+    };
+    run(58);
+    await recordLogin(em, main(), NOW);
+    expect(readAchievements(db.row!).c["47"]).toBeUndefined();
+    run(59);
+    await recordLogin(em, main(), NOW);
+    expect(readAchievements(db.row!).c["47"]).toMatchObject({ shiny: 25 });
+    expect(db.row!.credits).toBe(125);
+    await recordLogin(em, main(), NOW + DAY);
+    expect(db.row!.credits).toBe(125);
+  });
+
+  test("the day's first load reads events joined and Glimmers spent: 5 and 1,000 pay, one short does not (beta 13)", async () => {
+    db.friends = 0;
+    db.eventsjoined = 4;
+    db.coinsspent = 999;
+    await recordLogin(em, main(), NOW);
+    expect(Object.keys(readAchievements(db.row!).c)).toEqual(["24"]);
+    db.eventsjoined = 5;
+    db.coinsspent = 1000;
+    await recordLogin(em, main(), NOW + DAY);
+    expect(Object.keys(readAchievements(db.row!).c).sort()).toEqual(["24", "45", "46"]);
+    expect(db.row!.credits).toBe(145);
+    // The same totals the next day add nothing: they are totals, not counts.
+    await recordLogin(em, main(), NOW + 2 * DAY);
+    expect(readAchievements(db.row!).s).toMatchObject({ eventsjoined: 5, coinsspent: 1000 });
+    expect(db.row!.credits).toBe(145);
   });
 
   test("the 30th yard visited today pays Neighbourly; the player's own yard never counts", async () => {

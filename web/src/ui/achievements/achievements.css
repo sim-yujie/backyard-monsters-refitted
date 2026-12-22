@@ -255,6 +255,16 @@
     linear-gradient(var(--medal-light), var(--medal-light)) center bottom / 16px 4px no-repeat;
 }
 
+/* A picture the game already has, standing in for a painted medal: inside the rim. */
+.ach-badge__icon {
+  position: absolute;
+  inset: 7px;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 60%));
+}
+
 /* A hidden achievement not earned yet (#299): a "?" on a grey medal. */
 .ach-badge__secret {
   position: absolute;
