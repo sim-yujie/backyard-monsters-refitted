@@ -260,12 +260,20 @@ export class Dominion {
 
   run = (action: PracticeAction) => { if (!this.busy) void this.command(action).catch(this.warn); };
 
+  /** Whether this is the player's first look at an outpost they just took over. */
+  arrived(cell: number): boolean {
+    const first = this.taken === cell;
+    this.taken = null;
+    return first;
+  }
+
   private yardOrMap = () => {
     if (this.state.yard) this.screen(() => new EventYard(this));
     else this.map();
   };
 
   scout = (cell: number) => {
+    if (this.afterOrders(() => this.scout(cell))) return;
     if (this.refreshing) {
       this.afterRefresh ??= () => this.scout(cell);
       return;
@@ -273,7 +281,6 @@ export class Dominion {
     if (this.busy || this.state.preparing) return;
     const current = this.ticket;
     void this.command({ kind: "scout", cell }).then(() => {
-    if (this.afterOrders(() => this.scout(cell))) return;
       if (current === this.ticket) this.yardOrMap();
     }).catch(this.warn);
   };
@@ -291,7 +298,11 @@ export class Dominion {
         scout: this.scout, attack: this.attack, home: () => this.scout(this.state.home), leave: this.leave,
         signOut: this.signOut, unseen: () => this.unseen,
         refresh: () => this.command({ kind: "refresh" }),
-        capture: cell => this.command({ kind: "capture", cell }),
+        capture: async cell => {
+          const next = await this.command({ kind: "capture", cell });
+          this.taken = cell;
+          return next;
+        },
         repeat: async cell => {
           const next = await this.command({ kind: "repeat", cell });
           if (next.lastBattle) this.replay();
@@ -326,7 +337,7 @@ export class Dominion {
         request: (action, revision, options) => action.kind === "begin-attack"
           ? this.command(action) : this.request(action, revision, options),
         onView: updated => { this.state = updated; this.receivedAt = performance.now(); },
-        onCapture: updated => { this.state = updated; this.receivedAt = performance.now(); },
+        onCapture: () => { this.taken = cell; },
       });
     }, true);
   };

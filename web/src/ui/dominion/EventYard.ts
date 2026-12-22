@@ -4,12 +4,15 @@ import type { YardPlanner } from "@/app/scenes/YardPlanner";
 import { Camera } from "@/game/Camera";
 import type { WorkSource } from "@/game/yard/buildingWork";
 import { HatchWalkLayer } from "@/game/yard/HatchWalkLayer";
+import { playEffect } from "@/game/sound/sound";
 import { YardInput } from "@/game/yard/YardInput";
 import { YardRenderer, YardView } from "@/game/yard/YardRenderer";
 import { readYard, type Yard } from "@/game/yard/yardModel";
+import { isEmptyOutpost } from "@/game/yard/ownYards";
 import { yardLifeOf } from "@/game/yard/yardLifeModel";
 import { Notices } from "@/ui/maproom/Notices";
 import { costAmounts } from "@/ui/resourceIcon";
+import { isPopupOver } from "@/ui/Popup";
 import { prefersReducedMotion } from "@/ui/reducedMotion";
 import { dataOf, eventYardLoad, eventYardWork } from "./eventYardLoad";
 import { hatchWalks } from "./hatchWalks";
@@ -17,6 +20,7 @@ import type { Dominion } from "./Dominion";
 import { EventHud } from "./EventHud";
 import { openDominionPlanner } from "./Planner";
 import { BuildingMenu } from "./BuildingMenu";
+import { RepairOffer } from "./RepairOffer";
 
 export class EventYard implements Scene {
   private ctx!: SceneContext;
@@ -31,6 +35,7 @@ export class EventYard implements Scene {
   private camera!: Camera;
   private yard!: Yard;
   private planner: YardPlanner | null = null;
+  private repairs!: RepairOffer;
   private menu: BuildingMenu | undefined;
   private size = { width: 1, height: 1 };
   private inset = { top: 70, bottom: 80 };
@@ -74,15 +79,24 @@ export class EventYard implements Scene {
       onLayout: this.layout, onBuild: () => this.menu?.build(), onKits: () => this.menu?.kits(),
       onActivity: game.showActivity, onTime: () => game.panels.show("clock"),
       onAttack: () => game.attack(game.state.yard!.id),
+      now: () => this.now(),
     }).mount(ctx.overlay.content);
     this.mounted = true;
+    this.repairs = new RepairOffer({
+      state: () => game.state, container: ctx.overlay.modal, start: () => {
+        playEffect("repair1");
+        this.repair();
+      },
+      busy: () => !!this.planner || !!this.menu?.busy || isPopupOver(document.body) || !!document.querySelector("dialog[open]"),
+    });
     this.updateControls();
+    // As in the normal game, an outpost taken over with nothing on it asks for its Starter Kit.
+    if (game.arrived(game.state.yard!.id) && isEmptyOutpost(this.yard)) this.menu?.kits();
     game.onChange(action => {
       if (action.kind === "scout" || action.kind === "reset" || this.planner) return;
       if (!game.state.yard) { game.map(); return; }
       this.drawYard();
       this.updateControls();
-      if (action.kind === "capture" && !game.state.yard.kit && game.state.yard.damage === 0) this.menu?.kits();
       if (action.kind === "repeat" && game.state.lastBattle) game.replay();
       if (action.kind === "refresh") game.panels.render();
       if (game.state.now >= game.state.endsAt) game.panels.show("standings");
@@ -115,6 +129,7 @@ export class EventYard implements Scene {
     const state = this.game.state;
     this.hud.update(state, { editing: !!this.planner, unseen: this.game.unseen });
     this.offerTraps();
+    this.repairs.update();
     this.positionNotices();
     if (!this.menu?.refreshPlacement(state, this.yard) && !this.menu?.refreshJob(state, this.yard) && !this.menu?.refreshBuild(state, this.yard)) {
       this.menu?.destroy();
@@ -154,7 +169,8 @@ export class EventYard implements Scene {
     });
   }
 
-  private repair = () => this.game.run({ kind: "repair", cell: this.game.state.yard!.id });
+  /** Waits its turn: a refresh on the way must not swallow it. */
+  private repair = () => void this.game.order({ kind: "repair", cell: this.game.state.yard!.id }).catch(this.game.warn);
 
   private layout = () => {
     if (this.planner) return this.planner.requestExit();
@@ -260,6 +276,7 @@ export class EventYard implements Scene {
     this.mounted = false;
     this.planner?.destroy();
     this.menu?.destroy();
+    this.repairs?.destroy();
     this.hud?.destroy();
     this.input?.detach();
     this.camera?.detach();

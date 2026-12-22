@@ -18,13 +18,20 @@ const withOutpost = (view: PracticeView): PracticeView => {
   };
 };
 
+/** The home yard after an attack: every building down. */
+const withDamage = (view: PracticeView): PracticeView => {
+  const yard = view.yard!;
+  const hurt = Object.fromEntries(Object.values(yard.buildingdata).map(({ id }) => [id, 1]));
+  return { ...view, yard: { ...yard, damage: 100, buildinghealthdata: hurt } };
+};
+
 /**
  * Monster Dominion for the layout check (`web/e2e/layout`), over the server's
- * private practice: the event yard, its map, or a new outpost's yard.
+ * private practice: the event yard, its map, a new outpost's yard, or the damaged home yard.
  * Installed as `window.__dominionPreview(view)` in a dev build or one built
  * with VITE_LAYOUT_CHECK=1, never in a release build. Returns the way back.
  */
-export const previewDominion = (view: "yard" | "map" | "outpost"): (() => void) => {
+export const previewDominion = (view: "yard" | "map" | "outpost" | "damaged"): (() => void) => {
   let mapped = view !== "map";
   const game = new Dominion("practice", async (action, revision, options) => {
     let state = await dominionPractice(action, revision, options);
@@ -33,6 +40,7 @@ export const previewDominion = (view: "yard" | "map" | "outpost"): (() => void) 
       mapped = true;
       window.setTimeout(game.map, 500);
     }
+    if (view === "damaged") return withDamage(state);
     return view === "outpost" ? withOutpost(state) : state;
   });
   game.open();

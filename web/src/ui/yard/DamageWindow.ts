@@ -69,8 +69,8 @@ export interface DamageWindowOptions {
   readonly count: number;
   /** Start the repairs (free). The window has closed by then. */
   readonly onStart: () => void;
-  /** Repair Now: the same repairs, then the Shop. The window has closed by then. */
-  readonly onRepairNow: () => void;
+  /** Repair Now: the same repairs, then the Shop. The window has closed by then. Left out where there is no Shop (Dominion). */
+  readonly onRepairNow?: () => void;
 }
 
 export interface DamageWindow {
@@ -135,7 +135,7 @@ export const openDamageWindow = (options: DamageWindowOptions): DamageWindow => 
   head.append(picture, words);
 
   // The game's quieter answer, as the Wild Monster Alert's Prepare defences (sol r1).
-  const start = answer(START_REPAIRS, hint(gameIcon("time", { size: 16, decorative: true }), START_HINT_SHOWN, START_HINT), "btn--ghost damage-window__start");
+  const start = answer(START_REPAIRS, hint(gameIcon("time", { size: 16, decorative: true }), START_HINT_SHOWN, START_HINT), `${options.onRepairNow ? "btn--ghost" : "btn--primary"} damage-window__start`);
   start.setAttribute("aria-label", `${START_REPAIRS}: free, done within an hour`);
   tutTarget(start, TutTarget.REPAIR_ALL);
   const now = answer(REPAIR_NOW, hint(resourceIcon("shiny", { decorative: true }), NOW_HINT_SHOWN, NOW_HINT), "btn--primary damage-window__now");
@@ -149,10 +149,13 @@ export const openDamageWindow = (options: DamageWindowOptions): DamageWindow => 
     run();
   };
   start.addEventListener("click", take(options.onStart));
-  now.addEventListener("click", take(options.onRepairNow));
 
   const actions = el("div", "damage-window__actions");
-  actions.append(start, now);
+  actions.append(start);
+  if (options.onRepairNow) {
+    now.addEventListener("click", take(options.onRepairNow));
+    actions.append(now);
+  }
 
   const body = el("div", "damage-window__body");
   body.append(head, actions);
