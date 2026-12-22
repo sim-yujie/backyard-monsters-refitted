@@ -4,13 +4,14 @@ import { damagePercent, toCombatYard } from "../../game-rules/combat/index.js";
 import { RESOURCE_KEYS } from "../base/economy/resourceBudget.js";
 import { GRID } from "../bots/layout.js";
 import { planBuild } from "../yard/build.js";
+import { planBuildWalls, type WallCell } from "../yard/buildWalls.js";
 import { finishBuildingJob } from "../yard/buildingJobs.js";
 import { planFortify } from "../yard/fortify.js";
 import { planUpgradeAction } from "../yard/upgrade.js";
 import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import { HATCHERY_TYPE, HCC_TYPE } from "../yard/hatchery.js";
 import { PRACTICE_EXPANSION } from "./layout.js";
-import { buildings, canClaim, refuse, type FiredTrap, type Site, type World } from "./world.js";
+import { buildings, canClaim, refuse, type FiredTrap, type Seat, type Site, type World } from "./world.js";
 
 export type ConstructionAction =
   | { kind: "build"; cell: number; type: number; x: number; y: number }
@@ -19,26 +20,59 @@ export type ConstructionAction =
 /** All hatching happens at the home Hatcheries, so these would do nothing in an outpost. */
 export const NO_USE_IN_OUTPOSTS: ReadonlySet<number> = new Set([HATCHERY_TYPE, HCC_TYPE]);
 
+const builderOf = (w: World, slot: number, site: Site, cell: number): Seat => {
+  const owner = w.seats[slot];
+  if (!owner || site.id !== cell || site.kind !== "outpost" || site.owner !== slot) {
+    return refuse("Choose your own outpost.");
+  }
+  if (site.grant !== undefined && canClaim(w, site.grant, site)) return refuse("This outpost is open for takeover.");
+  return owner;
+};
+
+const checkGrid = ({ x, y }: { x: number; y: number }): void => {
+  if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y) || x % GRID !== 0 || y % GRID !== 0) {
+    refuse("Building positions must be on the five-unit yard grid.");
+  }
+};
+
+const LEFT_OUT: Readonly<Record<string, string>> = {
+  shortfall: "you need more resources",
+  limit: "you have as many as an outpost can hold",
+  placement: "the spot is taken or outside the yard",
+};
+
+/** A drawn line of wall Blocks, by the normal route's rules: one order, one charge, as many as can be built. */
+export function drawWalls(
+  w: World, slot: number, site: Site, action: { cell: number; type: number; cells: readonly WallCell[] },
+): string {
+  const owner = builderOf(w, slot, site, action.cell);
+  for (const cell of action.cells) checkGrid(cell);
+  const { report, slices } = planBuildWalls({
+    type: BaseType.OUTPOST, resources: owner.economy.resources, buildingdata: buildings(site), buildinghealthdata: site.health,
+  }, action);
+  const buildingdata = { ...slices.buildingdata };
+  for (const { id, x, y } of report.built) buildingdata[String(id)] = { ...buildingdata[String(id)]!, l: 1, x, y };
+  const resources = { ...owner.economy.resources };
+  for (const resource of RESOURCE_KEYS) resources[resource] -= report.cost[resource];
+  const combat = toCombatYard({ buildingdata, buildinghealthdata: site.health, kind: "outpost" });
+  owner.economy.resources = resources;
+  site.buildings = buildingdata;
+  site.damage = Math.max(0, Math.floor(damagePercent(combat, site.health)));
+  // The reason that ended the line, rather than a spot skipped on the way.
+  const why = report.refused.at(-1)?.reason;
+  return `Built ${report.built.length}.` + (why ? ` ${report.refused.length} left out: ${LEFT_OUT[why] ?? "they can’t be built here"}.` : "");
+}
+
 /**
  * Validate and price the normal MR2 resource action, then complete just its
  * new job in the same turn. The event store wraps this in the world transaction.
  */
 export function construct(w: World, slot: number, site: Site, action: ConstructionAction): string {
-  const owner = w.seats[slot];
-  if (!owner || site.id !== action.cell || site.kind !== "outpost" || site.owner !== slot) {
-    return refuse("Choose your own outpost.");
-  }
-  if (site.grant !== undefined && canClaim(w, site.grant, site)) {
-    return refuse("This outpost is open for takeover.");
-  }
+  const owner = builderOf(w, slot, site, action.cell);
   if (action.kind !== "fortify" && NO_USE_IN_OUTPOSTS.has(action.kind === "build" ? action.type : buildings(site)[String(action.id)]?.t ?? 0)) {
     return refuse("Monsters only hatch in your Dominion Yard. This building would do nothing here.");
   }
-  if (action.kind === "build" && (
-    !Number.isSafeInteger(action.x) || !Number.isSafeInteger(action.y) || action.x % GRID !== 0 || action.y % GRID !== 0
-  )) {
-    return refuse("Building positions must be on the five-unit yard grid.");
-  }
+  if (action.kind === "build") checkGrid(action);
 
   const before = {
     type: BaseType.OUTPOST,

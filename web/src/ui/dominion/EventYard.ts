@@ -116,12 +116,12 @@ export class EventYard implements Scene {
     this.hud.update(state, { editing: !!this.planner, unseen: this.game.unseen });
     this.offerTraps();
     this.positionNotices();
-    if (!this.menu?.refreshJob(state, this.yard) && !this.menu?.refreshBuild(state, this.yard)) {
+    if (!this.menu?.refreshPlacement(state, this.yard) && !this.menu?.refreshJob(state, this.yard) && !this.menu?.refreshBuild(state, this.yard)) {
       this.menu?.destroy();
       this.menu = new BuildingMenu({
         now: this.now, scout: this.game.scout, map: this.game.map, context: this.ctx, renderer: this.renderer, camera: this.camera, yard: this.yard, state, notices: this.notices,
         prep: !!state.preparing || state.now >= state.endsAt,
-        command: this.game.command, layout: this.layout, practice: this.game.mode === "practice", repair: this.repair, rebuildTraps: this.rebuildTraps,
+        command: this.game.command, order: this.game.order, layout: this.layout, practice: this.game.mode === "practice", repair: this.repair, rebuildTraps: this.rebuildTraps,
       });
     }
     const due = state.army.queue.map(q => q.readyAt).filter(t => t > state.now);

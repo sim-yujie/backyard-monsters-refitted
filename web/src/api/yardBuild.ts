@@ -151,7 +151,7 @@ const refuse = (reason: string, message: string): YardRefusal => ({
  * building's (`inferno`) hall is the Under Hall and its price the purse's,
  * in the server's words for them (`server/src/services/yard/surfaceInferno.ts`).
  */
-const gateMessage = (gate: BuildGate, inferno = false): string => {
+export const gateMessage = (gate: BuildGate, inferno = false): string => {
   switch (gate.reason) {
     case "infernoLocked":
       return INFERNO_LOCKED_MESSAGE;

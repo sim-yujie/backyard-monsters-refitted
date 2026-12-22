@@ -5,7 +5,7 @@ import { RESOURCE_KEYS } from "../base/economy/resourceBudget.js";
 import { cullHousing } from "../yard/housing.js";
 import { armyView, clearHatching, hatch, removeHatching, saveHatchPreset, sendHatchPreset, switchChampion } from "./economy.js";
 import { fight } from "./fight.js";
-import { construct, rebuildTraps } from "./construction.js";
+import { construct, drawWalls, rebuildTraps } from "./construction.js";
 import { setGarrison } from "./bunker.js";
 import { startBotHours, takeBotVisit } from "./botHours.js";
 import { botTurn, loadBunkers } from "./bots.js";
@@ -226,6 +226,9 @@ export async function play(w: World, action: PracticeAction, now: number, slot =
     case "upgrade":
     case "fortify":
       message = construct(w, slot, site!, action);
+      break;
+    case "walls":
+      message = drawWalls(w, slot, site!, action);
       break;
     case "garrison":
       setGarrison(w, slot, site!, action.id, action.monster, action.count);
