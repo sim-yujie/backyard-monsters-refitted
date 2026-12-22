@@ -12,14 +12,15 @@ import type { ApiEnvelope } from "./types";
  * that title yet.") comes back as an ApiError with the server's words.
  */
 
-export type TitleGroup = "event" | "season" | "inferno" | "feat";
+export type TitleGroup = "event" | "season" | "inferno" | "feat" | "staff";
 
 /**
  * How many players hold a title, as the server counts it once a day
  * (server `services/titles/rarity.ts`): 100+ common (steel), 10-99 rare
  * (brass), under 10 legendary (gold with a shine). The page only colours.
+ * `staff` is a staff title's own colour (The Architect, Warden), not a rarity.
  */
-export type TitleRarity = "common" | "rare" | "legendary";
+export type TitleRarity = "common" | "rare" | "legendary" | "staff";
 
 export interface TitleEntry {
   readonly id: string;

@@ -225,6 +225,9 @@ For the owner's dashboard at `/admin`: `ADMIN_USER_IDS` is your own account
 number (several separated by commas). Left empty, the dashboard does not open
 for anyone (see `docs/design/admin-dashboard-api.md`).
 
+For the title "The Architect": `ARCHITECT_USER_ID` is the owner's own account
+number (one only). Left empty, nobody has it.
+
 Save with Ctrl+O, Enter, then leave with Ctrl+X.
 
 Keep a copy of `production.env` somewhere safe off the server (a password

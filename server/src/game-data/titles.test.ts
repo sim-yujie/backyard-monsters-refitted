@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
 
 import { AVAILABLE_ACHIEVEMENTS } from "./achievements.js";
-import { TITLE_ID_MAX, TITLES, titleById, titlesInPlay } from "./titles.js";
-import { ladderTops, ruleSql } from "../services/titles/titles.js";
+import { FOUNDER_JOINED_BEFORE, STAFF_TITLES, TITLE_ID_MAX, TITLES, titleById, titlesInPlay } from "./titles.js";
+import { founderSource, ladderTops, ruleSql } from "../services/titles/titles.js";
 
 /** The title catalogue (beta 12) and the SQL each rule asks. */
 describe("titles", () => {
-  test("twenty titles, ids unique, short and lower-case", () => {
-    expect(TITLES).toHaveLength(20);
+  test("thirty-five titles, ids unique, short and lower-case", () => {
+    expect(TITLES).toHaveLength(35);
     const ids = TITLES.map((title) => title.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) {
@@ -69,6 +69,41 @@ describe("titles", () => {
     expect(clear.params).toEqual(["{wmi1,wmi2}"]);
     const pit = ruleSql(titleById("pit-boss")!.rule)!;
     expect(pit.params).toEqual([9]);
+  });
+
+  test("beta 13's titles and the achievement behind each", () => {
+    const added = TITLES.slice(20).map((title) => `${title.name} ${title.rule.kind === "achievement" ? title.rule.id : title.rule.kind}`);
+    expect(added).toEqual([
+      "Night Watch 28",
+      "Warpath 31",
+      "Raider 32",
+      "Warlord 33",
+      "Veteran 35",
+      "Gold Cap 37",
+      "Moneybags 38",
+      "Zookeeper 40",
+      "Mad Scientist 41",
+      "Yard Saint 43",
+      "Gift Machine 44",
+      "Always On 47",
+      "Nosy 23",
+      "Kozu's Bane 26",
+      "Founder founder",
+    ]);
+  });
+
+  test("Founder: 1.0 is not out, so everybody; with a cut-off, main yards made before it", () => {
+    expect(FOUNDER_JOINED_BEFORE).toBeNull();
+    expect(founderSource(null)).toEqual({ table: `bym."user"`, where: "true", params: [] });
+    expect(founderSource("2027-06-01T00:00:00Z")).toMatchObject({ params: ["2027-06-01T00:00:00Z"] });
+  });
+
+  test("staff titles are apart: never in the catalogue a player earns from", () => {
+    expect(STAFF_TITLES.map((title) => `${title.name}: ${title.role}`)).toEqual(["The Architect: owner", "Warden: moderator"]);
+    for (const title of STAFF_TITLES) {
+      expect(titleById(title.id)).toBeUndefined();
+      expect(title.id.length).toBeLessThanOrEqual(TITLE_ID_MAX);
+    }
   });
 
   test("a ladder with no event in the config is never earned", () => {

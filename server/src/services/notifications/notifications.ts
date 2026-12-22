@@ -115,6 +115,16 @@ export const liveBatches = (completed: readonly JobLike[]): JobLike[][] => {
 export const awayBatches = (completed: readonly JobLike[]): JobLike[][] =>
   completed.length === 0 ? [] : [[...completed]];
 
+/**
+ * One statement on the caller's own transaction, if it is in one. An
+ * achievement paid under the main row's lock writes its bell row there: a
+ * plain `getConnection().execute` took a second connection while holding the
+ * first, so as many paying loads at once as the pool has connections all
+ * waited for each other.
+ */
+const run = (em: EntityManager, sql: string, params: unknown[], method: "all" | "run" = "all"): Promise<unknown> =>
+  em.getConnection().execute(sql, params, method, em.getTransactionContext?.());
+
 const cutoffOf = (now: Date): Date => new Date(now.getTime() - NOTIFICATION_MAX_AGE_MS);
 
 /**
@@ -122,9 +132,7 @@ const cutoffOf = (now: Date): Date => new Date(now.getTime() - NOTIFICATION_MAX_
  * a player who never changed it, or a row that is not there.
  */
 export const mutedCategories = async (em: EntityManager, userid: number): Promise<ReadonlySet<MutableCategory>> => {
-  const rows: unknown = await em
-    .getConnection()
-    .execute(`SELECT "notifications_off" FROM "bym"."user" WHERE "userid" = ?`, [userid]);
+  const rows: unknown = await run(em, `SELECT "notifications_off" FROM "bym"."user" WHERE "userid" = ?`, [userid]);
   const first = Array.isArray(rows) ? (rows[0] as { notifications_off?: unknown } | undefined) : undefined;
   return mutedSetOf(first?.notifications_off);
 };
@@ -152,7 +160,8 @@ export const pruneNotifications = async (
   await em.nativeDelete(Notification, { userid, created_at: { $lt: cutoffOf(now) } });
   const off = muted ?? (await mutedCategories(em, userid));
   if (off.size > 0) {
-    const found: unknown = await em.getConnection().execute(
+    const found: unknown = await run(
+      em,
       `SELECT "id", "kind", "jobs" FROM "bym"."notification" WHERE "userid" = ? ORDER BY "created_at" DESC, "id" DESC`,
       [userid],
     );
@@ -167,7 +176,8 @@ export const pruneNotifications = async (
     if (drop.length > 0) await em.nativeDelete(Notification, { userid, id: { $in: drop } });
     return;
   }
-  await em.getConnection().execute(
+  await run(
+    em,
     `DELETE FROM "bym"."notification"
       WHERE "userid" = ?
         AND "id" NOT IN (
@@ -196,7 +206,8 @@ const joinableRows = async (em: EntityManager, userid: number, baseid: string | 
  * only while the row is still unread. Whether it did.
  */
 const joinRow = async (em: EntityManager, userid: number, id: number, jobs: readonly unknown[], now: Date): Promise<boolean> => {
-  const result: unknown = await em.getConnection().execute(
+  const result: unknown = await run(
+    em,
     `UPDATE "bym"."notification" SET "jobs" = "jobs" || ?::jsonb, "created_at" = ?
       WHERE "id" = ? AND "userid" = ? AND "read_at" IS NULL`,
     [JSON.stringify(jobs), now, id, userid],

@@ -50,6 +50,26 @@ export const ACHIEVEMENT_STATS = [
   "friends",
   "kozuattacks",
   "outposts",
+  // Beta 13's twenty (owner, 22 Dec 2026): web-only.
+  "level",
+  "wildraids",
+  "tribes",
+  // Map Room 2 camps flattened: no rule reads it, `tribes` adds it to Map Room 1's.
+  "camps",
+  "playerattacks",
+  "mushrooms",
+  "goldmushrooms",
+  "bestbank",
+  "own_champ1",
+  "own_champ2",
+  "own_champ3",
+  "own_champ4",
+  "own_champ5",
+  "baiterruns",
+  "helps",
+  "gifts",
+  "eventsjoined",
+  "coinsspent",
 ] as const;
 
 export type AchievementStat = (typeof ACHIEVEMENT_STATS)[number];
@@ -61,7 +81,7 @@ export interface AchievementRule {
 }
 
 export interface AchievementDef {
-  /** Flash's number, 1 to 22. */
+  /** Flash's number, 1 to 22; the web's own from 23. */
   readonly id: number;
   readonly name: string;
   readonly description: string;
@@ -390,9 +410,224 @@ const LIST: readonly AchievementDef[] = [
     hidden: true,
     flash: "web",
   },
+  // ── Beta 13's twenty (owner, 22 Dec 2026, desk b13rewards1): all visible.
+  // What the game had already recorded counts (`services/achievements/past.ts`).
+  {
+    id: 28,
+    name: "Night Watch",
+    description: "Survive 10 wild raids with 90% of your yard standing.",
+    shiny: 10,
+    // `onboarding.counters.raidsSurvived`: the same good defence that pays 10 Shiny.
+    rules: [{ stat: "wildraids", target: 10 }],
+    mode: "all",
+    available: true,
+    flash: "web",
+  },
+  {
+    id: 29,
+    name: "Fortress",
+    description: "Survive 25 wild raids with 90% of your yard standing.",
+    shiny: 25,
+    rules: [{ stat: "wildraids", target: 25 }],
+    mode: "all",
+    available: true,
+    flash: "web",
+  },
+  {
+    id: 30,
+    name: "Tribe Buster",
+    description: "Destroy 100 wild monster tribes.",
+    shiny: 10,
+    // Map Room 1 tribes (`onboarding.counters.tribes`) and Map Room 2 camps whose Town Hall fell.
+    rules: [{ stat: "tribes", target: 100 }],
+    mode: "all",
+    available: true,
+    flash: "web",
+  },
+  {
+    id: 31,
+    name: "Warpath",
+    description: "Destroy 500 wild monster tribes.",
+    shiny: 25,
+    rules: [{ stat: "tribes", target: 500 }],
+    mode: "all",
+    available: true,
+    flash: "web",
+  },
+  {
+    id: 32,
+    name: "Raider",
+    description: "Attack other players 50 times. Each player counts once a day.",
+    shiny: 15,
+    // Landed attacks that did damage; one per player attacked per UTC day (`events.ts`).
+    rules: [{ stat: "playerattacks", target: 50 }],
+    mode: "all",
+    available: true,
+    flash: "web",
+  },
+  {
+    id: 33,
+    name: "Warlord",
+    description: "Attack other players 200 times. Each player counts once a day.",
+    shiny: 25,
+    rules: [{ stat: "playerattacks", target: 200 }],
+    mode: "all",
+    available: true,
+    flash: "web",
+  },
+  {
+    id: 34,
+    name: "Growing Up",
+    description: "Reach level 25.",
+    shiny: 10,
+    rules: [{ stat: "level", target: 25 }],
+    mode: "all",
+    available: true,
+    flash: "web",
+  },
+  {
+    id: 35,
+    name: "Veteran",
+    description: "Reach level 40.",
+    shiny: 20,
+    rules: [{ stat: "level", target: 40 }],
+    mode: "all",
+    available: true,
+    flash: "web",
+  },
+  {
+    id: 36,
+    name: "Mushroom Hunter",
+    description: "Pick 250 mushrooms.",
+    shiny: 10,
+    rules: [{ stat: "mushrooms", target: 250 }],
+    mode: "all",
+    available: true,
+    flash: "web",
+  },
+  {
+    id: 37,
+    name: "Gold Cap",
+    description: "Pick 100 golden mushrooms.",
+    shiny: 20,
+    rules: [{ stat: "goldmushrooms", target: 100 }],
+    mode: "all",
+    available: true,
+    flash: "web",
+  },
+  {
+    id: 38,
+    name: "Big Haul",
+    description: "Bank 5,000,000 resources in one tap.",
+    shiny: 15,
+    rules: [{ stat: "bestbank", target: 5_000_000 }],
+    mode: "all",
+    available: true,
+    flash: "web",
+  },
+  {
+    id: 39,
+    name: "Landowner",
+    description: "Hold 25 outposts at once.",
+    shiny: 15,
+    rules: [{ stat: "outposts", target: 25 }],
+    mode: "all",
+    available: true,
+    flash: "web",
+  },
+  {
+    id: 40,
+    name: "Full Cage",
+    description: "Own Gorgo, Drull, Fomor, Korath and Krallen.",
+    shiny: 20,
+    // Hatched ones; one lost later still counts.
+    rules: [
+      { stat: "own_champ1", target: 1 },
+      { stat: "own_champ2", target: 1 },
+      { stat: "own_champ3", target: 1 },
+      { stat: "own_champ4", target: 1 },
+      { stat: "own_champ5", target: 1 },
+    ],
+    mode: "all",
+    available: true,
+    flash: "web",
+  },
+  {
+    id: 41,
+    name: "Mad Scientist",
+    description: "Finish 100 Monster Baiter runs.",
+    shiny: 15,
+    rules: [{ stat: "baiterruns", target: 100 }],
+    mode: "all",
+    available: true,
+    flash: "web",
+  },
+  {
+    id: 42,
+    name: "Good Neighbour",
+    description: "Help friends 1,000 times.",
+    shiny: 10,
+    // At most `HELPS_COUNTED_PER_FRIEND_DAY` a friend a UTC day (`friendCounts.ts`).
+    rules: [{ stat: "helps", target: 1_000 }],
+    mode: "all",
+    available: true,
+    flash: "web",
+  },
+  {
+    id: 43,
+    name: "Yard Saint",
+    description: "Help friends 5,000 times.",
+    shiny: 25,
+    rules: [{ stat: "helps", target: 5_000 }],
+    mode: "all",
+    available: true,
+    flash: "web",
+  },
+  {
+    id: 44,
+    name: "Gift Machine",
+    description: "Send friends 1,000 gifts.",
+    shiny: 15,
+    // One gift a friend a UTC day is the gifts' own rule.
+    rules: [{ stat: "gifts", target: 1_000 }],
+    mode: "all",
+    available: true,
+    flash: "web",
+  },
+  {
+    id: 45,
+    name: "Party Season",
+    description: "Take part in 5 events.",
+    shiny: 10,
+    rules: [{ stat: "eventsjoined", target: 5 }],
+    mode: "all",
+    available: true,
+    flash: "web",
+  },
+  {
+    id: 46,
+    name: "Big Spender",
+    description: "Spend 1,000 Glimmers.",
+    shiny: 10,
+    // Glimmers are the event coins (`services/events/eventCoins.ts`).
+    rules: [{ stat: "coinsspent", target: 1_000 }],
+    mode: "all",
+    available: true,
+    flash: "web",
+  },
+  {
+    id: 47,
+    name: "Always On",
+    description: "Play 60 days in a row.",
+    shiny: 25,
+    rules: [{ stat: "loginstreak", target: 60 }],
+    mode: "all",
+    available: true,
+    flash: "web",
+  },
 ];
 
-/** All 27: Flash's 22 in Flash's order, then the web's own. */
+/** All 47: Flash's 22 in Flash's order, then the web's own. */
 export const ACHIEVEMENTS: readonly AchievementDef[] = LIST;
 
 /** The entries players can earn whether or not the new Inferno is on (§5.1). */

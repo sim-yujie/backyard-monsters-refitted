@@ -13,7 +13,7 @@ import {
 } from "./profileRules.js";
 import { visiblePhotoVersion, visiblePhotoWhere } from "./visiblePhoto.js";
 import { markUsers } from "../maproom/live/liveMarks.js";
-import { shownTitleOf, type ShownTitle } from "../titles/titles.js";
+import { profileTitleOf, type ShownTitle } from "../titles/titles.js";
 import { shownBannerOf } from "../banners/banners.js";
 
 /**
@@ -211,7 +211,7 @@ export const readProfile = async (
     own,
     reported,
     photoState,
-    title: shownTitleOf(row.title),
+    title: await profileTitleOf(em, Number(row.userid), row.title),
     banner: shownBannerOf(row.banner),
   };
 };

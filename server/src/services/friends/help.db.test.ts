@@ -235,6 +235,23 @@ describe.skipIf(!dbName)("the help engine on a real database (issue #373)", () =
     expect(notice!.jobs[0]).toMatchObject({ event: "helpRepair", userid: H1, buildingId: 1 });
   });
 
+  test("helps count towards Good Neighbour, at most 10 to one friend a UTC day (beta 13)", async () => {
+    await sql(`UPDATE bym.save SET achievements = NULL WHERE userid = ?`, [H1]);
+    const helps = async () => (await sql(`SELECT achievements->'s'->>'helps' AS n FROM bym.save WHERE userid = ? AND type = 'main'`, [H1]))[0]!.n;
+    const jobs = Array.from({ length: 12 }, (_, i) => i + 1);
+    await setYard(OWNER, { buildingdata: Object.fromEntries(jobs.map((id) => [id, upgrading(id, 500_000)])) });
+    await setYard(H2, { buildingdata: { "1": upgrading(1, 500_000) } });
+    await befriend(H1, H2);
+    for (const id of jobs) expect(await help(H1, id, "speedup")).toMatchObject({ error: 0 });
+    expect(Number(await helps())).toBe(10);
+    // Another friend the same day, and the same friend the next day, count again.
+    await help(H1, 1, "speedup", T0 + 60, H2);
+    expect(Number(await helps())).toBe(11);
+    await setYard(OWNER, { buildingdata: { "20": upgrading(20, 500_000) } });
+    await help(H1, 20, "speedup", T0 + DAY);
+    expect(Number(await helps())).toBe(12);
+  });
+
   test("one repair per friend's yard per UTC day (owner, 16 Nov 2026); speed-ups are not counted", async () => {
     const hurt = (id: number) => ({ id, t: CANNON, x: id, y: 0, l: 2, hp: 10 });
     await setYard(OWNER, {

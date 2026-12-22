@@ -335,6 +335,18 @@ describe.skipIf(!dbName)("Gift all on a real database (owner, 13 Nov 2026)", () 
     expect(await held()).toMatchObject({ r1: 5000 - 3 * AMOUNT, r2: 5000 - AMOUNT });
   });
 
+  test("gifts count towards Gift Machine, one a friend a day, one at a time or all together (beta 13)", async () => {
+    await sql(`UPDATE bym.save SET achievements = NULL WHERE userid = ?`, [S]);
+    const gifts = async () => Number((await sql(`SELECT achievements->'s'->>'gifts' AS n FROM bym.save WHERE userid = ? AND type = 'main'`, [S]))[0]!.n);
+    await setHeld({ r1: 9000, r2: 9000, r3: 9000, r4: 9000 });
+    await sendGiftAnswer(em() as never, as(S), { userid: F1, resource: "r1" }, T0);
+    expect(await gifts()).toBe(1);
+    await sendAll();
+    expect(await gifts()).toBe(OPEN.length);
+    await sendAll();
+    expect(await gifts()).toBe(OPEN.length);
+  });
+
   test("only the resources a gift was taken from are written", async () => {
     // A yard row with no Putty or Goo entry at all: the send must not invent them.
     await setHeld({ r1: 5000, r2: 40 });

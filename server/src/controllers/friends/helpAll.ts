@@ -17,7 +17,7 @@ import type { BuildingData } from "../../types/BuildingData.js";
 import { logger } from "../../utils/logger.js";
 import type { FriendsBody } from "./friends.js";
 import { parsedList } from "./gift.js";
-import { dropOwnerSight, giveOneHelp, helpNoticeOf, helpRecordOf, openHelpVisit, type LandedHelp } from "./help.js";
+import { countHelps, dropOwnerSight, giveOneHelp, helpNoticeOf, helpRecordOf, openHelpVisit, type LandedHelp } from "./help.js";
 
 /**
  * `POST /bm/friends/help/all` `{ userid, targets: [{ buildingId, kind }] }`:
@@ -163,6 +163,7 @@ export const helpAllAnswer = async (em: EntityManager, user: User, body: unknown
         // Nothing went through: roll the catch-up back, as a refused single help does.
         if (landed.length === 0) throw new NothingLanded(helps, rewardsLeft);
 
+        await countHelps(tx, visit, helper, owner, landed.length, now);
         await recordHelps(
           tx,
           landed.map((help) => helpRecordOf(visit, helper, owner, help, now))
