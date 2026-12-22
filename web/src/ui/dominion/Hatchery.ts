@@ -2,22 +2,23 @@ import type { PracticeAction, PracticeView } from "@/api/dominionTypes";
 import { yardRefusal } from "@/api/yard";
 import type { HccPresetSaveReport, HatcheryActions } from "@/api/yardHatchery";
 import { HCC_MAX_LEVEL, priceOf, spaceOf, type HatchMonster, type HatchYard } from "@/game/monsters/hatchPlan";
-import { INFERNO_LISTED_MONSTERS, LISTED_MONSTERS, isInfernoMonster, maxTrainingLevel } from "@/game/monsters/monsterCatalogue";
+import { INFERNO_LISTED_MONSTERS, LISTED_MONSTERS, maxTrainingLevel } from "@/game/monsters/monsterCatalogue";
 import type { YardActionResult } from "@/game/yard/YardStore";
 import { HatchTab } from "@/ui/monsters/HatchTab";
 import type { EventJobContext } from "./EventJob";
 import { eventYardLoad } from "./eventYardLoad";
 import { hatchDuration, hatcheryIds, production } from "./hatchProduction";
 
-const rows: (HatchMonster & { infernoRoster?: boolean })[] = [...LISTED_MONSTERS, ...INFERNO_LISTED_MONSTERS].map(monster => {
+/** Surface monsters only: Inferno monsters can't be hatched in Dominion. */
+const rows: HatchMonster[] = LISTED_MONSTERS.map(monster => {
   const level = maxTrainingLevel(monster.id);
   return {
     monster, level, price: priceOf(monster.id, level), seconds: hatchDuration(monster.id, level),
     space: spaceOf(monster.id, level), state: { kind: "ready" }, magma: false,
-    infernoRoster: isInfernoMonster(monster.id),
   };
 });
-const levels = Object.fromEntries(rows.map(row => [row.monster.id, row.level]));
+/** An older world may still have Inferno monsters queued or housed. */
+const levels = Object.fromEntries([...LISTED_MONSTERS, ...INFERNO_LISTED_MONSTERS].map(({ id }) => [id, maxTrainingLevel(id)]));
 
 function eventHatchYard(view: PracticeView): HatchYard {
   const army = view.army;

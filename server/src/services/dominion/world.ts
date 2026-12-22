@@ -5,7 +5,7 @@ import { Tribe, Tribes } from "../../enums/Tribes.js";
 import { damagePercent } from "../../game-rules/combat/damagePercent.js";
 import { axialR, MAX_MAIN_YARD_RANGE, outpostRange } from "../../game-rules/maproom/range.js";
 import type { BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
-import { baseValueOf } from "../base/economy/resourceBudget.js";
+import { baseValueOf, RESOURCE_KEYS } from "../base/economy/resourceBudget.js";
 import { empirePointsColumnValue } from "../base/calculateEmpirePoints.js";
 import { maskBuildings, maskHealth } from "../base/viewMask.js";
 import { calculateTribeLevel } from "../maproom/v2/calculateTribeLevel.js";
@@ -89,6 +89,7 @@ export interface Site {
   lastHit: number;
   grant?: number;
   hits: number[];
+  /** What a damaged camp has left. An untouched one holds the amounts of its Map Room 2 save, see `campStock`. */
   stock?: Stock;
   /** Traps used up in battle, kept so the owner can put them back where they stood. */
   firedTraps?: FiredTrap[];
@@ -157,7 +158,7 @@ export const tell = (w: World, message: string, slot = 0, details: Omit<Activity
 };
 export const wild = (id: number, seed: number): Site => ({
   id, seed, owner: null, kind: "wild", kit: 0, health: {}, damage: 0, shield: 0,
-  repairs: 0, lastHit: 0, hits: [], stock: stock(seed ? 15_000_000 : 10_000_000),
+  repairs: 0, lastHit: 0, hits: [],
 });
 
 /** Use the regular MR2 tribe order and level on the canonical, wrapped tile. */
@@ -180,6 +181,20 @@ export const wildAcademyOf = (site: Site): unknown => {
   if (site.kind !== "wild") return undefined;
   const { seed, level } = campProfile(site);
   return practiceCampSave(seed, level).academy;
+};
+
+/**
+ * What a wild camp holds: the resources of its Map Room 2 save, or what is left
+ * once it has been hit. Worlds saved before this rule keep a flat amount on
+ * untouched camps, which is ignored.
+ */
+export const campStock = (site: Site): Stock => {
+  const left = stock(0);
+  if (site.lastHit) return { ...left, ...site.stock };
+  const { seed, level } = campProfile(site);
+  const saved = practiceCampSave(seed, level).resources as Partial<Record<keyof Stock, unknown>> | null | undefined;
+  for (const key of RESOURCE_KEYS) left[key] = Math.max(0, Math.floor(Number(saved?.[key]) || 0));
+  return left;
 };
 
 const generatedCamp = (id: number): Site => {
@@ -220,7 +235,7 @@ export function newWorld(now: number, members?: { alias: string; bot: boolean; p
     const prep = members?.[slot]?.preparation;
     const seed = prep?.positions.length ? prep.seed : DOMINION_HOME_SEED;
     if (!isLand(terrainAt(home)) || !isLand(terrainAt(home + 1))) throw new Error("Invalid Dominion spawn terrain");
-    sites[home] = { ...wild(home, seed), kind: "main", owner: slot, stock: undefined };
+    sites[home] = { ...wild(home, seed), kind: "main", owner: slot };
     // Prioritise nearby land camps for the bots. Other camps are generated on demand.
     sites[home + 1] = wild(home + 1, 0);
     for (const [index, offset] of [-2, -3 * SIZE + 2, SIZE * 2 - 2, 3 * SIZE + 3, 2 * SIZE, -2 * SIZE - 3].entries()) {

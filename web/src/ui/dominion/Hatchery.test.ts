@@ -54,15 +54,28 @@ it("uses the native HCC bench, yard switcher and hatch clock with no Shiny actio
   expect(ui.querySelector<HTMLButtonElement>(".hatch-line__boost-link")?.disabled).toBe(true);
 });
 
-it("hatches an Inferno monster with Goo at its event level", () => {
+it("lists surface monsters only and hatches one with Goo at its event level", () => {
   const { ui, command } = render();
-  const inferno = ui.querySelector<HTMLButtonElement>(".hatch__grid [data-monster^=IC]")!;
-  inferno.click();
+  expect(ui.querySelector(".hatch__grid [data-monster^=IC]")).toBeNull();
+  const picked = ui.querySelector<HTMLButtonElement>(".hatch__grid [data-monster=C14]")!;
+  picked.click();
   click(ui, '[aria-label="One more"]');
   click(ui, ".hatch-add__add");
-  expect(command).toHaveBeenCalledWith({ kind: "hatch", id: inferno.dataset.monster, count: 1 });
+  expect(command).toHaveBeenCalledWith({ kind: "hatch", id: "C14", count: 1 });
   expect(ui.querySelector<HTMLElement>(".hatch-info__level")?.textContent).toMatch(/Level/);
   expect(ui.querySelector<HTMLElement>(".hatch-magma")?.hidden ?? true).toBe(true);
+});
+
+it("still names and removes an Inferno monster an older world has queued", () => {
+  const { ui, command } = render({ ...state, army: {
+    ...state.army,
+    housed: { IC5: 2 },
+    hatcheries: [{ id: 41, working: true, occupied: true }],
+    queue: [{ id: "IC5", count: 1, readyAt: now + 60 }, { id: "IC7", count: 4, readyAt: 0 }],
+  } });
+  expect(ui.querySelector(".hatch-slot__name")?.textContent).toBe("Sabnox");
+  click(ui, '[data-focus-key="slot-hcc-1"]');
+  expect(command).toHaveBeenCalledWith({ kind: "hatch-remove", hatchery: "hcc", slot: 1, count: 1, monster: "IC7" });
 });
 
 it("disables orders while preparing and labels a paused hatchery", () => {

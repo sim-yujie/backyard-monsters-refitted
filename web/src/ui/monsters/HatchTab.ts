@@ -582,7 +582,7 @@ export abstract class HatchView {
    * nodes, so the button under the finger, its focus and the grid's height
    * all stay. The grid is rebuilt only when the monsters in it change.
    */
-  protected renderGrid(monsters: readonly (HatchMonster & { infernoRoster?: boolean })[]): void {
+  protected renderGrid(monsters: readonly HatchMonster[]): void {
     const order = monsters.map((row) => row.monster.id).join(",");
     if (order !== this.gridOrder) {
       this.gridOrder = order;
@@ -592,7 +592,7 @@ export abstract class HatchView {
       // under their own heading (astra, 13 Dec 2026).
       const items: HTMLElement[] = [];
       for (const row of monsters) {
-        if ((row.magma || row.infernoRoster) && !items.includes(this.infernoDivider(row.magma))) items.push(this.infernoDivider(row.magma));
+        if (row.magma && !items.includes(this.infernoDivider())) items.push(this.infernoDivider());
         items.push(this.tile(row).item);
       }
       this.grid.replaceChildren(...items);
@@ -621,7 +621,7 @@ export abstract class HatchView {
   }
 
   /** The "Inferno" heading before the Inferno monsters: across the grid, a narrow card in a phone's strip. */
-  private infernoDivider(magma: boolean): HTMLLIElement {
+  private infernoDivider(): HTMLLIElement {
     if (this.divider) return this.divider;
     const item = document.createElement("li");
     item.className = "hatch__divider";
@@ -629,8 +629,8 @@ export abstract class HatchView {
     const words = document.createElement("span");
     words.className = "hatch__divider-words";
     words.textContent = "Inferno";
-    item.append(resourceIcon("r4", { realm: magma ? "inferno" : "surface" }), words);
-    item.title = !magma ? "Inferno monsters cost event Goo." : "Inferno monsters: hatched with Magma from your Inferno storage, at their Inferno Academy level";
+    item.append(resourceIcon("r4", { realm: "inferno" }), words);
+    item.title = "Inferno monsters: hatched with Magma from your Inferno storage, at their Inferno Academy level";
     this.divider = item;
     return item;
   }

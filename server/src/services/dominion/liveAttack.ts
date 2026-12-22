@@ -4,7 +4,6 @@ import { isDeepStrictEqual } from "node:util";
 import { ATTACK_COUNTDOWN_SECONDS, RETREAT_GRACE_SECONDS, ticks } from "../../game-rules/combat/index.js";
 import type { ChampionData } from "../../schemas/ChampionSchema.js";
 import { catapultLevelOf, type BombAttacker } from "../base/combat/bombSpend.js";
-import { noAmounts } from "../base/economy/resourceBudget.js";
 import {
   DOMINION_BATTLE_TICK_LIMIT, dominionDefenderForces, liveFlingLog, replayDominionLive, type DominionBattleDefender,
 } from "./battle.js";
@@ -14,7 +13,7 @@ import {
   dominionDailyBudget, dominionEndsAt, EMPTY_ATTACK_GRACE_SECONDS, EMPTY_ATTACK_SECONDS, EMPTY_ATTACK_WAIT_SECONDS,
 } from "./rules.js";
 import {
-  buildings, combatantBusy, inspectYard, isCurrentSite, reachOf, refuse, saveBattleSite, siteAt, wildAcademyOf, yardUnderAttack,
+  buildings, campStock, combatantBusy, inspectYard, isCurrentSite, reachOf, refuse, saveBattleSite, siteAt, wildAcademyOf, yardUnderAttack,
   type Site, type World,
 } from "./world.js";
 
@@ -64,7 +63,7 @@ function snapshot(w: World, slot: number, site: Site): StoredDominionAttack {
   const target = {
     cell: site.id,
     yard: structuredClone(inspectYard(w, site, slot, "committed")),
-    resources: { ...(owner?.economy.resources ?? site.stock ?? noAmounts()) },
+    resources: { ...(owner?.economy.resources ?? campStock(site)) },
   };
   const defence = dominionDefenderForces({ ...defenderOf(target, defenderChampions), academy: wildAcademyOf(site) });
   return {

@@ -29,7 +29,8 @@ function makeWorld(): { w: World; camp: Site; rival: Site; post: Site } {
   const home = makeHome(HOME, 0);
   const rival = makeHome(HOME + 2, 1);
   const camp: Site = {
-    ...wild(HOME + 1, 0), stock: { ...STOCK },
+    // Hit an hour ago, so it holds what is left rather than its full amounts.
+    ...wild(HOME + 1, 0), stock: { ...STOCK }, lastHit: now - HOUR,
     buildings: { 1: { id: 1, t: 14, l: 4, x: 0, y: 0 }, 2: { id: 2, t: 6, l: 2, x: 150, y: 0 } },
   };
   const post: Site = {

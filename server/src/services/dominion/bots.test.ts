@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { hatchCost, maxTrainingLevel } from "../../game-data/monsterCatalogue.js";
+import { hatchCost, LISTED_MONSTERS, maxTrainingLevel } from "../../game-data/monsterCatalogue.js";
 import { BUNKER_TYPE, bunkerPutty, readBunker } from "../yard/bunker.js";
 import { dominionDropAllowed } from "./battle.js";
 import { botTurn, chooseBotTarget, loadBunkers, planBotDrops, recruitBotArmy } from "./bots.js";
@@ -60,7 +60,7 @@ test("shared target selection ignores the raid flag and participant identity", (
 test("four strategies use distinct troops and legally timed drops against scouted yards", () => {
   const world = newWorld(START);
   world.now = START + DAY + 15 * HOUR;
-  const opponents = [[1, "C14", "IC5"], [2, "C13", "IC6"], [3, "C6", "IC7"], [4, "C5", "C11"]] as const;
+  const opponents = [[1, "C14", "C16"], [2, "C13", "C9"], [3, "C6", "C10"], [4, "C5", "C11"]] as const;
   const target = world.sites[HOME]!;
   const layout = { buildingdata: buildings(target), buildinghealthdata: target.health, kind: target.kind };
   for (const [slot, first, second] of opponents) {
@@ -71,6 +71,23 @@ test("four strategies use distinct troops and legally timed drops against scoute
     expect(deployments.at(-1)?.id).toMatch(/^G[12347]$/);
     for (const drop of deployments) expect(dominionDropAllowed(layout, drop, economy.champion)).toBe(true);
   }
+});
+
+test("bots recruit only monsters a player can hatch, and still use Inferno ones from a stored world", () => {
+  const world = newWorld(START);
+  world.now = START + DAY + 8 * HOUR;
+  for (const slot of [1, 2, 3, 4]) {
+    const { economy } = world.seats[slot]!;
+    settle(economy, world.now, 0);
+    economy.housed = {};
+    recruitBotArmy(world, slot);
+    const { queue } = armyView(economy, 0);
+    expect(queue.length).toBeGreaterThan(0);
+    expect(queue.filter(({ id }) => !LISTED_MONSTERS.some(monster => monster.id === id))).toEqual([]);
+  }
+  world.seats[2]!.economy.housed = { C12: 6, IC6: 7 };
+  const drops = planBotDrops(world, 2, world.sites[HOME]!, true);
+  expect(drops.find(({ id }) => id === "IC6")?.count).toBe(5);
 });
 
 test("a strategic refill pays for every recruit and waits on the active queue", () => {
