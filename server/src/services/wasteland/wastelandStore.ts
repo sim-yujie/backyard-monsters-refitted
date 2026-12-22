@@ -237,6 +237,10 @@ export const recordUnpaidHelp = async (
 export interface PaidHelp {
   /** The friend who helped (for the caller), or the caller helped (for the helper's thanks). */
   readonly username: string;
+  /** The friend who helped; on the caller's own list only. */
+  readonly userid?: number;
+  /** The caller can give them fame now (beta 13), set on helps not seen yet: the note offers it. */
+  readonly fame?: boolean;
   readonly baseid: string;
   /** Points of damage the friend's attacks on the yard added themselves, summed. */
   readonly damage: number;
@@ -256,9 +260,9 @@ export interface PaidHelp {
  */
 export const paidHelps = async (em: EntityManager, owner: number, runStart: number, minDamage = 0, limit = 60): Promise<PaidHelp[]> => {
   const rows = await sql(em).execute<
-    { username: string | null; baseid: string; damage: number | string; at: Date | string; seen_at: Date | string | null }[]
+    { helper_userid: number | string; username: string | null; baseid: string; damage: number | string; at: Date | string; seen_at: Date | string | null }[]
   >(
-    `SELECT u.username, h.baseid, h.damage, COALESCE(h.last_at, h.at) AS at, h.seen_at
+    `SELECT h.helper_userid, u.username, h.baseid, h.damage, COALESCE(h.last_at, h.at) AS at, h.seen_at
        FROM bym.frostmaw_wasteland_help h
        LEFT JOIN bym."user" u ON u.userid = h.helper_userid
       WHERE h.owner_userid = ? AND h.run_start = to_timestamp(?) AND h.damage IS NOT NULL AND h.damage >= ?
@@ -268,6 +272,7 @@ export const paidHelps = async (em: EntityManager, owner: number, runStart: numb
   );
   return rows.map((row) => ({
     username: String(row.username ?? ""),
+    userid: Number(row.helper_userid),
     baseid: String(row.baseid),
     damage: Number(row.damage),
     at: seconds(row.at) ?? 0,

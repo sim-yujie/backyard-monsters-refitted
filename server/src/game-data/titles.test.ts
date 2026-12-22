@@ -6,8 +6,8 @@ import { founderSource, ladderTops, ruleSql } from "../services/titles/titles.js
 
 /** The title catalogue (beta 12) and the SQL each rule asks. */
 describe("titles", () => {
-  test("thirty-five titles, ids unique, short and lower-case", () => {
-    expect(TITLES).toHaveLength(35);
+  test("thirty-eight titles, ids unique, short and lower-case", () => {
+    expect(TITLES).toHaveLength(38);
     const ids = TITLES.map((title) => title.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) {
@@ -88,6 +88,9 @@ describe("titles", () => {
       "Always On 47",
       "Nosy 23",
       "Kozu's Bane 26",
+      "Helping Hand fame",
+      "Backyard Friend fame",
+      "Backyard Hero fame",
       "Founder founder",
     ]);
   });

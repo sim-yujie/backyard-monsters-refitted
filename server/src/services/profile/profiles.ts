@@ -1,7 +1,7 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { playerAchievementsAnswer } from "../../controllers/achievements/player.js";
-import { calculateBaseLevel } from "../base/calculateBaseLevel.js";
+import { fameGive, type FameGive } from "../fame/fame.js";
 import { outpostTallyOf } from "../maproom/v2/outpostPointsStore.js";
 import { logger } from "../../utils/logger.js";
 import {
@@ -12,6 +12,7 @@ import {
   type UploadRefusal,
 } from "./profileRules.js";
 import { visiblePhotoVersion, visiblePhotoWhere } from "./visiblePhoto.js";
+import { levelOf, playerLevel } from "./playerLevel.js";
 import { markUsers } from "../maproom/live/liveMarks.js";
 import { profileTitleOf, type ShownTitle } from "../titles/titles.js";
 import { shownWinSql, type TitleWin } from "../titles/winners/winnerStore.js";
@@ -46,6 +47,8 @@ export interface ProfileStats {
   /** When their main yard was made (ISO); null when unknown. */
   joined: string | null;
   alliance: string | null;
+  /** All the fame they were ever given (beta 13, `services/fame/fame.ts`). */
+  fame: number;
 }
 
 /** What the player themself sees about their photo. */
@@ -79,6 +82,8 @@ export interface ProfileView {
   title: ShownTitle | null;
   /** The banner behind their player card (beta 12, `services/banners/banners.ts`); the default when none was picked. */
   banner: string;
+  /** Whether the viewer can give them fame now, and why not (beta 13); null on the player's own profile. */
+  giveFame: FameGive | null;
 }
 
 interface ProfileRow {
@@ -93,6 +98,7 @@ interface ProfileRow {
   joined: Date | string | null;
   alliance: string | null;
   friends: number | string;
+  fame: number | string;
   bio: string | null;
   photo_version: number | null;
   has_photo: boolean | null;
@@ -106,17 +112,7 @@ interface ProfileRow {
 
 const asDate = (value: Date | string | null): Date | null => (value === null ? null : new Date(value));
 
-const levelOf = (row: { points: string | null; basevalue: string | null }): number =>
-  row.points === null && row.basevalue === null ? 1 : calculateBaseLevel(row.points ?? "0", row.basevalue ?? "0");
-
-/** A player's level, from their main yard; null for no such player. */
-export const playerLevel = async (em: EntityManager, userid: number): Promise<number | null> => {
-  const [row] = await em.execute<{ points: string | null; basevalue: string | null }[]>(
-    `SELECT s.points, s.basevalue FROM bym."user" u LEFT JOIN bym.save s ON s.basesaveid = u.save_basesaveid WHERE u.userid = ?`,
-    [userid],
-  );
-  return row ? levelOf(row) : null;
-};
+export { playerLevel };
 
 const achievementsOf = async (em: EntityManager, userid: number, now: Date): Promise<ProfileStats["achievements"]> => {
   try {
@@ -144,6 +140,7 @@ export const readProfile = async (
             s.points, s.basevalue, s.thlevel, s.empirepoints, s.created_at AS joined,
             a.name AS alliance,
             (SELECT count(*) FROM bym.friend f WHERE f.userid = u.userid) AS friends,
+            (SELECT count(*) FROM bym.fame g WHERE g.receiver_userid = u.userid) AS fame,
             p.bio, p.photo_version, (p.photo IS NOT NULL) AS has_photo, p.photo_hidden, p.photo_at, p.upload_blocked, p.title, p.banner,
             ${shownWinSql("p.userid", "p.title")} AS title_win
        FROM bym."user" u
@@ -210,12 +207,14 @@ export const readProfile = async (
       friends: Number(row.friends),
       joined: joined && !Number.isNaN(joined.getTime()) ? joined.toISOString() : null,
       alliance: row.alliance ?? null,
+      fame: Number(row.fame),
     },
     own,
     reported,
     photoState,
     title: await profileTitleOf(em, Number(row.userid), row.title, row.title_win),
     banner: shownBannerOf(row.banner),
+    giveFame: own ? null : await fameGive(em, viewer, userid, now),
   };
 };
 

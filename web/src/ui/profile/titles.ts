@@ -4,6 +4,7 @@ import type { ShownTitle, TitleEntry, TitleList } from "@/api/titles";
 import { artUrl } from "@/artUrl";
 import { achievementArtUrl } from "@/ui/achievements/badge";
 import { cardTitleLine, rarityOf, RARITY_WORD, winLine } from "@/ui/card/playerCard";
+import { fameStar } from "@/ui/fame/fameStar";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { btn, el, messageOf } from "./OwnProfileControls";
 import "./titles.css";
@@ -38,7 +39,7 @@ export const TITLE_TEXT = {
 /** Locked titles shown before "More". */
 export const LOCKED_SHOWN = 4;
 
-type TitleArt = { readonly icon: GameIconName } | { readonly src: string };
+type TitleArt = { readonly icon: GameIconName } | { readonly src: string } | { readonly star: true };
 
 const achievement = (id: number): TitleArt => ({ src: achievementArtUrl(id) });
 /** Art the page itself ships (`web/public/<path>`). */
@@ -86,6 +87,10 @@ export const TITLE_ART: Readonly<Record<string, TitleArt>> = {
   "always-on": achievement(47),
   nosy: achievement(23),
   "kozus-bane": achievement(26),
+  // Fame (beta 13): the star beside every fame number.
+  "helping-hand": { star: true },
+  "backyard-friend": { star: true },
+  "backyard-hero": { star: true },
   founder: { icon: "townhall" },
   architect: { icon: "tools" },
   warden: { icon: "alliance" },
@@ -98,6 +103,12 @@ export const titleArt = (id: string, size: 24 | 32): HTMLElement => {
   box.setAttribute("aria-hidden", "true");
   if ("icon" in art) {
     box.append(gameIcon(art.icon, { size, decorative: true }));
+    return box;
+  }
+  if ("star" in art) {
+    const star = fameStar();
+    star.style.width = star.style.height = `${size}px`;
+    box.append(star);
     return box;
   }
   const image = el("img", "title-art__image");

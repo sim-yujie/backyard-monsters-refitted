@@ -47,6 +47,7 @@ describe("friend notification lines", () => {
     expect(friendNoticeText({ event: "taunt", username: "Bob" })).toBe("News from Bob.");
     expect(friendNoticeText({ event: "request" })).toBe("Friend request");
     expect(friendNoticeText({ event: "gift" })).toBe("Gift from a friend");
+    expect(friendNoticeText({ event: "fame", username: "Bob", reason: "Good trade" })).toBe("Bob gave you fame: Good trade");
     expect(friendNoticeText({ event: "taunt" })).toBe("News from your friends.");
     expect(friendLineText([])).toBe("News from your friends.");
     expect(friendLineText([{ event: "accepted", username: "Cat" }])).toBe("Now friends with Cat");

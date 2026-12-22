@@ -7,14 +7,15 @@ import { recordNotifications } from "../notifications/notifications.js";
  * The `friend` notifications (`docs/design/friends.md` §6.1, issue #368): one
  * row in the bell's list per event, its payload the only entry of the row's
  * `jobs`. WP1 writes `request` (to the player asked) and `accepted` (to both
- * players); later packages add `gift`, `helpSpeedup` and `helpRepair`.
+ * players); later packages add `gift`, `helpSpeedup` and `helpRepair`; beta 13 adds
+ * `fame` (any player's, with its `reason`; `services/fame/fame.ts`).
  *
  * A decline writes nothing: it is silent to the sender (§3.1).
  */
 
 /** What a `friend` row carries: the event, and the other player. */
 export interface FriendNotice {
-  event: "request" | "accepted" | "gift" | "helpSpeedup" | "helpRepair" | "baiterInvite" | "baiterTest";
+  event: "request" | "accepted" | "gift" | "helpSpeedup" | "helpRepair" | "baiterInvite" | "baiterTest" | "fame";
   userid: number;
   username: string;
   [detail: string]: unknown;

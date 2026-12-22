@@ -179,6 +179,7 @@ import { clientTiming } from "./controllers/maproom/clientTiming.js";
 import { getAvailableWorlds } from "./controllers/leaderboards/getAvailableWorlds.js";
 import { getLeaderboards } from "./controllers/leaderboards/getLeaderboards.js";
 import { getEmpireBoard } from "./controllers/leaderboards/getEmpireBoard.js";
+import { getFameBoard } from "./controllers/leaderboards/getFameBoard.js";
 import { getAttackLogs } from "./controllers/attacklogs/getAttackLogs.js";
 
 
@@ -476,6 +477,8 @@ router.get("/api/:apiVersion/worlds", publicReadLimiter, getAvailableWorlds);
 router.get("/api/:apiVersion/leaderboards", publicReadLimiter, getLeaderboards);
 // The leaderboard by empire points (beta.4, `services/leaderboard/empireBoard.ts`): the top 100 and the caller's own row.
 router.get("/api/:apiVersion/leaderboards/empire", apiVersion, verifyUserAuth, verifyAccountStatus, leaderboardLimiter, getEmpireBoard);
+// The monthly "Most helpful" list (beta 13, `services/fame/fameBoard.ts`): fame received this month.
+router.get("/api/:apiVersion/leaderboards/fame", apiVersion, verifyUserAuth, verifyAccountStatus, leaderboardLimiter, getFameBoard);
 router.get("/api/:apiVersion/attacklogs", verifyUserAuth, attackLogsLimiter, getAttackLogs);
 
 /**  ────────────────────────────────────────────────

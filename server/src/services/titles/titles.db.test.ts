@@ -139,14 +139,14 @@ describe.skipIf(!dbName)("player titles on a real database", () => {
     expect((await earnedTitles(em(), NOBODY, NOW)).has("pit-boss")).toBe(false);
     const list = await readTitleList(em(), NOBODY, NOW);
     expect(list.titles.some((title) => title.id === "pit-boss")).toBe(false);
-    expect(list.titles).toHaveLength(WINNER_TITLES.length + 34);
+    expect(list.titles).toHaveLength(WINNER_TITLES.length + 37);
     expect(await showTitle(em(), NOBODY, "pit-boss", NOW)).toEqual({ outcome: "notEarned" });
 
     // One stored before the switch went off stays: listed as earned, and it can still be shown.
     await sql(`INSERT INTO bym.player_title (userid, title_id) VALUES (?, 'pit-boss')`, [NOBODY]);
     const kept = await readTitleList(em(), NOBODY, NOW);
     expect(kept.titles.find((title) => title.id === "pit-boss")).toMatchObject({ earned: true });
-    expect(kept.titles).toHaveLength(WINNER_TITLES.length + 35);
+    expect(kept.titles).toHaveLength(WINNER_TITLES.length + 38);
     expect(await showTitle(em(), NOBODY, "pit-boss", NOW)).toEqual({ outcome: "shown", shown: "pit-boss" });
   };
 
@@ -167,7 +167,7 @@ describe.skipIf(!dbName)("player titles on a real database", () => {
   test("the list holds every title in play in order, earned ones marked, and the shown one", async () => {
     await earnMost();
     const list = await readTitleList(em(), ALL_IN, NOW);
-    expect(list.titles).toHaveLength(WINNER_TITLES.length + 35);
+    expect(list.titles).toHaveLength(WINNER_TITLES.length + 38);
     expect(list.titles.slice(0, WINNER_TITLES.length).every((title) => title.rarity === "winner" && !title.earned)).toBe(true);
     expect(list.titles[WINNER_TITLES.length]).toMatchObject({ id: "wave-breaker", name: "Wave Breaker", earned: true, group: "event" });
     expect(list.titles.find((title) => title.id === "beastmaster")).toMatchObject({ earned: false });

@@ -1,4 +1,5 @@
 import { apiUrl, get, post, postJson } from "./http";
+import type { FameGive } from "./fame";
 import type { ShownTitle } from "./titles";
 import type { ApiEnvelope } from "./types";
 
@@ -34,6 +35,8 @@ export interface ProfileStats {
   /** When their main yard was made (ISO); null when unknown. */
   readonly joined: string | null;
   readonly alliance: string | null;
+  /** All the fame they were ever given (beta 13); absent from an older server. */
+  readonly fame?: number;
 }
 
 export type UploadRefusal = "lowLevel" | "blocked" | "underReview" | "tooSoon";
@@ -68,6 +71,8 @@ export interface Profile {
   readonly title?: ShownTitle | null;
   /** The banner behind their player card (beta 12, `api/banners.ts`); absent from an older server: the default. */
   readonly banner?: string;
+  /** Whether the player can give them fame now, and why not (beta 13); null on their own, absent from an older server. */
+  readonly giveFame?: FameGive | null;
 }
 
 /** Bio limits, the server's (`services/profile/profileRules.ts`). */

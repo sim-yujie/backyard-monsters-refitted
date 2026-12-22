@@ -141,6 +141,12 @@ export const ruleSource = (
         where: `(main.achievements->'c'->(?::text)) IS NOT NULL`,
         params: [String(rule.id)],
       };
+    case "fame":
+      return {
+        table: `(SELECT receiver_userid AS userid, count(*) AS fame FROM bym.fame GROUP BY receiver_userid) AS famed`,
+        where: `famed.fame >= ?`,
+        params: [rule.need],
+      };
     case "founder":
       return founderSource(FOUNDER_JOINED_BEFORE);
   }

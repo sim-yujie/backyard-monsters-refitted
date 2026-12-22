@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WastelandHelp, WastelandState, WastelandYard } from "@/api/wasteland";
-import { helpedByWords, helpedNoteLines, newestAt, newHelps, newThanks, thanksNoteLines, yardHelps } from "./helped";
+import { helpedByWords, helpedNoteFame, helpedNoteLines, newestAt, newHelps, newThanks, thanksNoteLines, yardHelps } from "./helped";
 
 /** Who helped (patch 11.9, owner 16 Dec 2026): the card's line and the one-time note's. */
 
@@ -98,5 +98,24 @@ describe("the helper's thank-you (patch 11.10)", () => {
   it("says whose yard and what the help did", () => {
     expect(thanksNoteLines(state(), [OWED, OWED2])).toEqual(["Your help on uwupeasant's Gate 1 did +34%", "Your help on Kuro's Drift 3 did +27%"]);
     expect(thanksNoteLines(state(), [help("Ren", "399", 21, 1)])).toEqual(["Your help on Ren's yard did +21%"]);
+  });
+});
+
+describe("Give fame in the note (beta 13)", () => {
+  const can = (one: WastelandHelp, userid: number): WastelandHelp => ({ ...one, userid, fame: true });
+
+  it("offers each friend once, beside their name and what they did", () => {
+    const again = { ...can(SHIRO, 7), baseid: "319", damage: 22 };
+    expect(helpedNoteFame(state(), [can(SHIRO, 7), MIKA, again])).toEqual([
+      { name: "Shiro", detail: expect.stringMatching(/ · \+34%$/), to: { userid: 7, username: "Shiro" } },
+      { name: "Mika", detail: expect.stringMatching(/ · \+25%$/), to: null },
+      { name: "Shiro", detail: expect.stringMatching(/ · \+22%$/), to: null },
+    ]);
+  });
+
+  it("offers nothing when no friend can get it now, and stays beside the lines shown", () => {
+    expect(helpedNoteFame(state(), [SHIRO, MIKA])).toEqual([]);
+    const five = [1, 2, 3, 4, 5].map((id) => can(help(`p${id}`, "303", 30, id), id));
+    expect(helpedNoteFame(state(), five)).toHaveLength(helpedNoteLines(state(), five).length - 1);
   });
 });
