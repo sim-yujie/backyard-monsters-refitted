@@ -1,7 +1,6 @@
 import { MAX_LOOT_PER_RESOURCE } from "../../controllers/base/save/handlers/defenderLootHandler.js";
-import { RESOURCE_KEYS } from "../../game-rules/combat/index.js";
+import { HARVESTER_TYPES, RESOURCE_KEYS } from "../../game-rules/combat/index.js";
 import type { BuildingDataMap } from "../../types/BuildingData.js";
-import { stealFromHarvesters } from "../raids/raidLanding.js";
 import type { DominionBattleResult } from "./battle.js";
 import type { Stock } from "./practiceTypes.js";
 import type { Site } from "./world.js";
@@ -15,6 +14,25 @@ export interface LandedLoot {
   /** What each producer gave, by building id. */
   readonly producers: Readonly<Record<string, number>>;
 }
+
+/**
+ * Takes what the battle won from the producers out of them, never more than
+ * each holds, as `stealFromHarvesters` does for a raid. (That file brings the
+ * whole server with it, which an event world must load without.)
+ */
+const takeFromProducers = (buildings: BuildingDataMap, producers: LandedLoot["producers"]) => {
+  const left: BuildingDataMap = { ...buildings };
+  const stolen: Stock = { r1: 0, r2: 0, r3: 0, r4: 0 };
+  for (const [key, building] of Object.entries(buildings)) {
+    const type = Number(building.t);
+    const held = Math.max(0, Math.trunc(Number(building.st) || 0));
+    const taken = Math.min(held, producers[String(building.id ?? key)] ?? 0);
+    if (!HARVESTER_TYPES.includes(type) || taken <= 0) continue;
+    left[key] = { ...building, st: held - taken };
+    stolen[`r${type}` as keyof Stock] += taken;
+  }
+  return { left, stolen };
+};
 
 /**
  * Lands loot by Map Room 2's rules (owner, 22 Dec 2026).
@@ -43,7 +61,7 @@ export const landLoot = (
     }
     return { paid, bankDelta, producers: {} };
   }
-  const { stolen } = stealFromHarvesters(buildings ?? {}, harvesterLoss);
+  const { stolen } = takeFromProducers(buildings ?? {}, harvesterLoss);
   const bankDelta = { r1: 0, r2: 0, r3: 0, r4: 0 };
   for (const key of RESOURCE_KEYS) bankDelta[key] = Math.min(0, (defenderDelta[key] ?? 0) + stolen[key]);
   return { paid: { ...loot }, bankDelta, producers: harvesterLoss };
@@ -51,4 +69,4 @@ export const landLoot = (
 
 /** The yard with that loot gone from its producers. */
 export const emptyProducers = (buildings: BuildingDataMap, producers: LandedLoot["producers"]): BuildingDataMap =>
-  stealFromHarvesters(buildings, producers).buildingdata;
+  takeFromProducers(buildings, producers).left;
