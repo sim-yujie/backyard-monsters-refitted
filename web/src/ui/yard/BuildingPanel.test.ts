@@ -536,6 +536,13 @@ describe("BuildingPanel: buildings without an Upgrade here", () => {
     expect(element.querySelector(".building-repair, .health-bar")).toBeNull();
   });
 
+  it("recycling a used trap says it gives nothing back", () => {
+    const { element } = setup([HALL], 5, { load: { firedtraps: used(5) } });
+    buttonNamed(element, "Recycle")!.click();
+    expect(element.querySelector(".building-recycle__question")!.textContent).toContain("get back nothing?");
+    expect(element.querySelector(".building-recycle__warning")).toBeNull();
+  });
+
   it("the only used trap has just its own Arm", () => {
     const { element } = setup([HALL], 5, { load: { firedtraps: used(5) } });
     expect(element.querySelector(".arm-all")).toBeNull();

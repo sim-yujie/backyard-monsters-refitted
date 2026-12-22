@@ -207,14 +207,17 @@ describe("a used trap in the player's own yard", () => {
     expect((await run(yardMoveAction, { id: "42", x: "0", y: "0" })).body.reason).toBe("placement");
   });
 
-  test("recycling it gives back what an armed one does, and arming first never pays", async () => {
+  test("recycling it gives nothing back, and arming first never pays", async () => {
+    const before = structuredClone(db.row!.resources);
     const used = (await run(yardRecycleAction, { id: "41" })).body.report as { refund: Row };
+    expect(used.refund).toEqual({ r1: 0, r2: 0, r3: 0, r4: 0 });
+    expect(db.row!.resources).toEqual(before);
     expect(fired()).toEqual([42, 43]);
 
     db.row = rowOf();
     await arm(41);
     const armed = (await run(yardRecycleAction, { id: "41" })).body.report as { refund: Row };
-    expect(used.refund).toEqual(armed.refund);
+    expect(Number(armed.refund.r1)).toBeGreaterThan(0);
     // Armed for the full price, back for half: the pool is lower, never higher.
     const pool = db.row!.resources as Record<string, number>;
     expect(Object.values(pool).reduce((sum, n) => sum + n, 0)).toBeLessThan(4 * POOL);

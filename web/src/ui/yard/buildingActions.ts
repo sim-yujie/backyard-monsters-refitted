@@ -760,5 +760,5 @@ const TOWN_HALL_TYPE = 14;
 const recycleOfferFor = (building: YardBuilding, context: PanelContext): RecycleOffer => {
   // A main-yard Inferno building's refund goes to the Inferno purse (WP 6.1).
   const funds = fundsFor(building.type, context);
-  return recycleOffer({ ...building.raw, id: building.id }, context.save, funds.resources, funds.caps, context.now());
+  return recycleOffer({ ...building.raw, id: building.id }, context.save, funds.resources, funds.caps, context.now(), building.used);
 };

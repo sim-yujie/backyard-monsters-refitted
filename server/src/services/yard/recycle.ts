@@ -37,6 +37,7 @@ import { siegeHold, siegeRecycleMessage } from "./siege.js";
  *   `researchdata["b<type>"]` (`InventoryManager.buildingStorageAdd`,
  *   `client/scripts/com/monsters/inventory/InventoryManager.as:13-21`); the
  *   two Wild Monster totems also keep their level in `"bl<type>"`;
+ * - a used trap: nothing ({@link recycleUsedTrap});
  * - a taunt or gift sign: nothing (`Recycle` → `RecycleC`, `:2521-2524`).
  *   No building type in the Map Room 2 props table is `rewarded`
  *   (`client/scripts/YARD_PROPS.as:7156` is the only mention, `false`), so the
@@ -111,7 +112,7 @@ export interface RecycleSave extends StorageCapSave {
   /** The siege weapons: a Siege Factory holding one may not be recycled. */
   siege?: JsonObject | null;
   mapversion?: number;
-  /** The used traps, recycled for what an armed one gives back. */
+  /** The used traps, recycled for nothing back. */
   firedtraps?: FiredTrap[] | null;
 }
 
@@ -291,22 +292,20 @@ interface RecycleSlices {
 }
 
 /**
- * Recycles a used trap: half its build price back, as an armed one gives
- * (owner, 22 Dec 2026: "recycled like any other"). Arming costs the full
- * price, so arming and recycling always loses.
+ * Recycles a used trap: nothing back (owner, 22 Dec 2026). With the usual half,
+ * recycling it and building a new one would cost half of arming it.
  */
 const recycleUsedTrap = (save: RecycleSave, id: number) => {
   const used = liveFiredTraps(save);
-  const { t, X, Y } = used.find((trap) => trap.id === id)!;
-  const owed = refundOf({ id, t, X, Y } as unknown as BuildingData, yardKindOf(save));
-  const fit = fitCredit(save, owed);
+  const { t } = used.find((trap) => trap.id === id)!;
+  const fit = fitCredit(save, {});
   const report: RecycleReport = { id, t, refund: fit.credited, lost: fit.overflow, stored: null, culled: {} };
   const slices: RecycleSlices = {
     buildingdata: save.buildingdata ?? {},
     buildinghealthdata: save.buildinghealthdata ?? {},
     firedtraps: used.filter((trap) => trap.id !== id),
   };
-  return { report, slices, credit: owed };
+  return { report, slices, credit: undefined };
 };
 
 /**
