@@ -24,6 +24,7 @@ import {
   openFrostReveal,
   openFrostmawDialogue,
   openGraphicsStopped,
+  openLockerStory,
   openLongTitle,
   openMapFilter,
   openMoveTray,
@@ -256,6 +257,18 @@ export const WINDOWS: readonly WindowCase[] = [
       open: (page) => openBuildingWindow(page, type),
     }),
   ),
+  {
+    // The Monster Locker's Story (owner, 22 Dec 2026, beta 13): the switch, the
+    // longest of the unlocked monsters' stories and Hatch in sight without
+    // scrolling at every size.
+    id: "locker-story",
+    label: "Monster Locker story",
+    panel: ".building-window",
+    items: ".locker-card",
+    tabs: false,
+    inSight: ".locker .champion__about-tabs, .locker .champion__story, .locker-detail__hatch",
+    open: openLockerStory,
+  },
   {
     // The Champion Cage window's Abilities view (Monster Madness crystals, 27
     // Nov 2026): four champion rows and Unlock, the first row's Unlock in sight.
