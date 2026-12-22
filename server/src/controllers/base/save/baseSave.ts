@@ -997,6 +997,8 @@ const saveBase = async (
       after: battle?.buildinghealthdata,
       bombs: bombs?.charges,
       damage: battle?.damage,
+      damageBefore,
+      damageAfter: battle ? Number(baseSave.damage) || 0 : damageBefore,
     });
   }
 

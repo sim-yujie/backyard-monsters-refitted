@@ -3,10 +3,11 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { infernoConfig } from "../../config/InfernoConfig.js";
 import { playerAchievementsAnswer } from "../../controllers/achievements/player.js";
 import { EVENTS, type EventDefinition } from "../../game-data/events/events.js";
-import { TITLES, titleById, titlesInPlay, type TitleDef, type TitleGroup, type TitleRule } from "../../game-data/titles.js";
+import { FOUNDER_JOINED_BEFORE, TITLES, titleById, titlesInPlay, type TitleDef, type TitleGroup, type TitleRule } from "../../game-data/titles.js";
 import { WINNER_TITLES, winnerTitleById } from "../../game-data/winnerTitles.js";
 import { logger } from "../../utils/logger.js";
 import { titleRarity, type TitleRarity } from "./rarity.js";
+import { heldStaffTitle, staffTitlesOf } from "./staffTitles.js";
 import { winsOf, type TitleWin } from "./winners/winnerStore.js";
 
 /**
@@ -27,6 +28,9 @@ import { winsOf, type TitleWin } from "./winners/winnerStore.js";
  *
  * WINNER TITLES (`game-data/winnerTitles.ts`) are apart: only a settled
  * event's stored places prove one (`winners/`), read here and never worked out.
+ *
+ * Staff titles (The Architect, Warden) are neither earned nor stored: the
+ * role is asked each time (`staffTitles.ts`).
  *
  * LOAD: the title list is read only when the player opens their own title
  * picker or sets a title: one query of index lookups on primary keys that
@@ -76,6 +80,16 @@ export const ladderTops = (prefix: string, events: readonly EventDefinition[] = 
 
 /** `LIKE` patterns for wave event runs (`wmi1-<start>`). */
 const runPatterns = (events: readonly string[]): string[] => events.map((event) => `${event.replace(/[%_\\]/g, "")}-%`);
+
+/** Founder: players whose main yard was made before `cutOff`; everybody while it is null. */
+export const founderSource = (cutOff: string | null): { table: string; where: string; params: unknown[] } =>
+  cutOff === null
+    ? { table: `bym."user"`, where: `true`, params: [] }
+    : {
+        table: `(SELECT u.userid, s.created_at AS joined FROM bym."user" u JOIN bym.save s ON s.basesaveid = u.save_basesaveid) AS main`,
+        where: `main.joined < ?::timestamptz`,
+        params: [cutOff],
+      };
 
 /**
  * Where a rule's proof lives: one table and the test on its rows, the
@@ -127,6 +141,8 @@ export const ruleSource = (
         where: `(main.achievements->'c'->(?::text)) IS NOT NULL`,
         params: [String(rule.id)],
       };
+    case "founder":
+      return founderSource(FOUNDER_JOINED_BEFORE);
   }
 };
 
@@ -239,15 +255,22 @@ const winnerViews = (wins: Awaited<ReturnType<typeof winsOf>>): TitleView[] =>
 /**
  * The player's own title list: the winner titles, then every title in play in the catalogue's order,
  * earned or not, and the shown one. A title out of play (`INFERNO_NEXT` off)
- * is listed only for a player who already holds it.
+ * is listed only for a player who already holds it. A staff title comes
+ * first, and only for who holds its role: nobody else learns of it here.
  */
 export const readTitleList = async (em: EntityManager, userid: number, now: Date = new Date()): Promise<TitleList> => {
-  const [earned, shown, wins] = await Promise.all([earnedTitles(em, userid, now), shownTitleId(em, userid), winsOf(em, userid)]);
+  const [earned, shown, staff, wins] = await Promise.all([
+    earnedTitles(em, userid, now),
+    shownTitleId(em, userid),
+    staffTitlesOf(em, userid),
+    winsOf(em, userid),
+  ]);
   const inPlay = new Set(titlesInPlay(infernoConfig.next).map((title) => title.id));
   return {
     titles: [
+      ...staff.map(({ id, name, how, group }): TitleView => ({ id, name, how, group, rarity: "staff", earned: true })),
       ...winnerViews(wins),
-      ...TITLES.filter((title) => inPlay.has(title.id) || earned.has(title.id)).map((title) => {
+      ...TITLES.filter((title) => inPlay.has(title.id) || earned.has(title.id)).map((title): TitleView => {
         const at = earned.get(title.id);
         return {
           id: title.id,
@@ -260,7 +283,7 @@ export const readTitleList = async (em: EntityManager, userid: number, now: Date
         };
       }),
     ],
-    shown: shown && (earned.has(shown) || wins.has(shown)) ? shown : null,
+    shown: shown && (earned.has(shown) || wins.has(shown) || staff.some((title) => title.id === shown)) ? shown : null,
   };
 };
 
@@ -273,7 +296,8 @@ export const showTitle = async (
   titleId: string | null,
   now: Date = new Date(),
 ): Promise<ShowTitleResult> => {
-  if (titleId !== null) {
+  // A staff title nobody but its holder knows of is "unknown" to everyone else.
+  if (titleId !== null && !(await heldStaffTitle(em, userid, titleId))) {
     const winner = winnerTitleById(titleId) !== undefined;
     if (!winner && !titleById(titleId)) return { outcome: "unknown" };
     const held = winner ? await winsOf(em, userid) : await earnedTitles(em, userid, now);
@@ -298,6 +322,18 @@ export const shownTitleOf = (stored: string | null | undefined, win: TitleWin | 
   if (winner) return win && { id: winner.id, name: winner.name, rarity: "winner", win };
   const title = stored ? titleById(stored) : undefined;
   return title ? { id: title.id, name: title.name, rarity: titleRarity(title.id) } : null;
+};
+
+/** The title `userid`'s profile shows: {@link shownTitleOf}, or a staff title while they hold its role. */
+export const profileTitleOf = async (
+  em: EntityManager,
+  userid: number,
+  stored: string | null | undefined,
+  win: TitleWin | null = null,
+): Promise<ShownTitle | null> => {
+  if (!stored) return null;
+  const staff = await heldStaffTitle(em, userid, stored);
+  return staff ? { id: staff.id, name: staff.name, rarity: "staff" } : shownTitleOf(stored, win);
 };
 
 /**

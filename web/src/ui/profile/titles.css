@@ -182,6 +182,10 @@
   color: var(--rar-legend-deep);
 }
 
+.title-picker__rarity--staff {
+  color: var(--rar-staff);
+}
+
 /* "Equipped": a small orange tin tag riveted on the slot's top rim, so the
    name keeps the row's whole width. */
 .title-picker__on {

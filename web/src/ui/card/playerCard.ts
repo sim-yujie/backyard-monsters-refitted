@@ -69,6 +69,7 @@ export const RARITY_WORD: Readonly<Record<TitleRarity, string>> = {
   rare: "Rare",
   legendary: "Legendary",
   winner: "Winner",
+  staff: "Staff",
 };
 
 /** A title's rarity; an older server sends none: common. */
@@ -124,7 +125,8 @@ export const winLine = (win: TitleWin): HTMLElement => el("span", "pcard-win", w
 /**
  * The title as its caps line, coloured by rarity: steel (common), brass
  * (rare), gold with a shine (legendary), and for an event's winners a crown
- * and moving pearl colours. The rarity's word (or the win) is its tooltip.
+ * and moving pearl colours; a staff title magma red. The rarity's word (or
+ * the win) is its tooltip.
  */
 export const cardTitleLine = (title: ShownTitle, className = "pcard__title"): HTMLElement => {
   const rarity = rarityOf(title);

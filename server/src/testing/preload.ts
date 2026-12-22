@@ -135,3 +135,12 @@ setWeekendSettings({ ...DEFAULT_WEEKEND_SETTINGS, enabled: false });
  */
 const { saveReplays } = await import("../services/base/combat/sharedReplay.js");
 beforeEach(() => saveReplays.clear());
+
+/*
+ * Most tests' entity managers are stand-ins with no SQL, and every record
+ * below `ACHIEVEMENTS_REV` reads `bym.achievement_past` at its first
+ * evaluation: they read as a player with nothing there. The past's own tests
+ * put the real read back (`services/achievements/past.db.test.ts`).
+ */
+const { usePastReader } = await import("../services/achievements/past.js");
+usePastReader(async () => null);

@@ -220,6 +220,7 @@ const deleteSteps = (u: number): DeleteStep[] => [
   { label: "the dashboard's error senders (name and address)", table: "app_error_reporter", where: `userid = ?`, params: [u] },
   { label: "announcements they pressed \"Got it\" on", table: "announcement_dismissal", where: `userid = ?`, params: [u] },
   { label: "announcement gifts they claimed", table: "announcement_claim", where: `userid = ?`, params: [u] },
+  { label: "achievement counts from before beta 13", table: "achievement_past", where: `userid = ?`, params: [u] },
   { label: "titles earned", table: "player_title", where: `userid = ?`, params: [u] },
   { label: "event wins (winner titles)", table: "event_winner", where: `userid = ?`, params: [u] },
   { label: "banners owned", table: "player_banner", where: `userid = ?`, params: [u] },

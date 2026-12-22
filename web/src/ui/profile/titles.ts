@@ -2,7 +2,7 @@ import { fetchProfile, type Profile } from "@/api/profile";
 import * as titlesApi from "@/api/titles";
 import type { ShownTitle, TitleEntry, TitleList } from "@/api/titles";
 import { artUrl } from "@/artUrl";
-import { badgeArtUrl } from "@/ui/achievements/badge";
+import { achievementArtUrl } from "@/ui/achievements/badge";
 import { cardTitleLine, rarityOf, RARITY_WORD, winLine } from "@/ui/card/playerCard";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { btn, el, messageOf } from "./OwnProfileControls";
@@ -40,7 +40,7 @@ export const LOCKED_SHOWN = 4;
 
 type TitleArt = { readonly icon: GameIconName } | { readonly src: string };
 
-const achievement = (id: number): TitleArt => ({ src: badgeArtUrl(id) });
+const achievement = (id: number): TitleArt => ({ src: achievementArtUrl(id) });
 /** Art the page itself ships (`web/public/<path>`). */
 const picture = (path: string): TitleArt => ({ src: artUrl(`${import.meta.env.BASE_URL}${path}`) });
 
@@ -71,6 +71,24 @@ export const TITLE_ART: Readonly<Record<string, TitleArt>> = {
   warchief: { icon: "fist" },
   "last-bastion": { icon: "swords" },
   frostlord: picture("portraits/frost/C1-icon.webp"),
+  // Beta 13.
+  "night-watch": achievement(28),
+  warpath: achievement(31),
+  raider: achievement(32),
+  warlord: achievement(33),
+  veteran: achievement(35),
+  "gold-cap": achievement(37),
+  moneybags: achievement(38),
+  zookeeper: achievement(40),
+  "mad-scientist": achievement(41),
+  "yard-saint": achievement(43),
+  "gift-machine": achievement(44),
+  "always-on": achievement(47),
+  nosy: achievement(23),
+  "kozus-bane": achievement(26),
+  founder: { icon: "townhall" },
+  architect: { icon: "tools" },
+  warden: { icon: "alliance" },
 };
 
 /** A title's art, `size` px, decorative (the name beside it says it). */

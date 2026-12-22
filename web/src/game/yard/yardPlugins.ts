@@ -35,6 +35,8 @@ export interface YardSceneControls {
   closeBuildMenu(): void;
   /** Pans to a building and opens its panel (a monster building's own window). */
   focusBuilding(id: number): void;
+  /** Pans to a building and opens it on its Upgrade tab, a monster building too. */
+  openUpgrade(id: number): void;
   /** Closes the building panel. */
   closePanel(): void;
   /** The building whose panel is open, or null. */

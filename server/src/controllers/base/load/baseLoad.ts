@@ -50,6 +50,7 @@ import { mapSaveData } from "../../../services/base/mapSaveData.js";
 import { outpostLabelsOnLoad } from "../../../services/outposts/outpostLabels.js";
 import { onboardingSummary } from "../../../services/onboarding/summary.js";
 import { unseenAchievements } from "../../../services/achievements/record.js";
+import { loginTipKinds } from "../../../services/loginTip/loginTip.js";
 import { recordLogin, recordVisit } from "../../../services/achievements/daily.js";
 import { clearExpiredStoreItems } from "../../../services/base/clearExpiredStoreItems.js";
 import { syncDerivedLevels } from "../../../services/yard/derivedLevels.js";
@@ -657,6 +658,13 @@ export const baseLoad: KoaController = async (ctx) => {
   // open by themselves on login shut. Never on a production server.
   const quietLogin = isOwner && type === BaseMode.BUILD && quietLoginOn();
 
+  // The kinds of login tip that may show now (beta 13, `services/loginTip/loginTip.ts`),
+  // on the own main yard: read off the row already loaded.
+  const loginTips =
+    isOwner && type === BaseMode.BUILD && baseSave.type === BaseType.MAIN && !quietLogin
+      ? loginTipKinds(userSave, getCurrentDateTime())
+      : [];
+
   const response: Record<string, unknown> = {
     ...filteredSave,
     relationship,
@@ -713,6 +721,7 @@ export const baseLoad: KoaController = async (ctx) => {
     // The column itself is server-only and never sent.
     ...(isOwner && !isInferno && type === BaseMode.BUILD && { onboarding: onboardingSummary(user.save!) }),
     ...(achievements.length > 0 && { achievements }),
+    ...(loginTips.length > 0 && { logintip: loginTips }),
     ...(cellHeight !== undefined && { cellheight: cellHeight }),
     ...(landFeature !== 0 && { landfeature: landFeature }),
     ...(cellNeighbours !== undefined && { cellneighbours: cellNeighbours }),

@@ -3851,6 +3851,7 @@ export class YardScene implements Scene {
       },
       // The Champion Cage and Chamber open their own windows (owner, 15 Dec 2026).
       focusBuilding: (id) => this.focusBuilding(id),
+      openUpgrade: (id) => this.focusBuilding(id, true),
       closePanel: () => this.select(null),
       selectedBuilding: () => this.selected?.id ?? null,
       openMap: () => this.openMap(),
@@ -4330,8 +4331,11 @@ export class YardScene implements Scene {
     this.minimap?.markDirty();
   }
 
-  /** Pans the camera to a building and opens its panel (the binding's `selectBuilding`). */
-  private focusBuilding(id: number): void {
+  /**
+   * Pans the camera to a building and opens its panel (the binding's
+   * `selectBuilding`); `upgrade`: on its Upgrade tab, not its job's.
+   */
+  private focusBuilding(id: number, upgrade = false): void {
     const camera = this.camera;
     const building = this.yard?.buildings.find((one) => one.id === id) ?? null;
     if (!camera || !building || this.planner) return;
@@ -4339,9 +4343,9 @@ export class YardScene implements Scene {
     camera.dirty = true;
     // From inside a monster building's window (the Hatch tab's locked slot
     // "Upgrade"): that building's window opens on its Upgrade tab.
-    const fromWindow = this.buildingWindow?.isOpen === true;
+    const onUpgrade = upgrade || this.buildingWindow?.isOpen === true;
     this.select(building);
-    if (fromWindow && this.buildingWindow?.isOpen) this.buildingWindow.show("upgrade");
+    if (onUpgrade && this.buildingWindow?.isOpen) this.buildingWindow.show("upgrade");
   }
 
   /**

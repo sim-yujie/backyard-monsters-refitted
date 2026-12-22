@@ -12,7 +12,7 @@ import type { ApiEnvelope } from "./types";
  * that title yet.") comes back as an ApiError with the server's words.
  */
 
-export type TitleGroup = "event" | "season" | "inferno" | "feat";
+export type TitleGroup = "event" | "season" | "inferno" | "feat" | "staff";
 
 /**
  * How many players hold a title, as the server counts it once a day
@@ -20,8 +20,9 @@ export type TitleGroup = "event" | "season" | "inferno" | "feat";
  * (brass), under 10 legendary (gold with a shine). The page only colours.
  * `winner` is the level above: a title only the best of an event win
  * (server `game-data/winnerTitles.ts`), drawn in Prism.
+ * `staff` is a staff title's own colour (The Architect, Warden), not a rarity.
  */
-export type TitleRarity = "common" | "rare" | "legendary" | "winner";
+export type TitleRarity = "common" | "rare" | "legendary" | "winner" | "staff";
 
 /** A winner title's win, the line under it: "#1 Wild Monster Invasion". */
 export interface TitleWin {

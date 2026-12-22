@@ -32,6 +32,8 @@ describe("achievements: progress words", () => {
     expect(progressText(entry(2, { progress: { value: 4, target: 5 } }))).toBe("Town Hall 4 / 5");
     expect(progressText(entry(11, { progress: { value: 1200, target: 5000 } }))).toBe("Juiced 1,200 / 5,000");
     expect(progressText(entry(5, { progress: { value: 2, target: 3 } }))).toBe("Fully evolved 2 / 3");
+    expect(progressText(entry(40, { progress: { value: 3, target: 5 } }))).toBe("Champions 3 / 5");
+    expect(progressText(entry(34, { progress: { value: 18, target: 25 } }))).toBe("Level 18 / 25");
   });
 
   it("says Not yet for a one-step entry with no unit, and a bare count for an unknown one", () => {

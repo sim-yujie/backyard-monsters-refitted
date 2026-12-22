@@ -19,6 +19,8 @@
   --rar-pearl: #7df3ff, #b9a5ff, #ff9de6, #ffe58f, #8dffc9, #7df3ff;
   --rar-pearl-ink: #120b1c;
   --rar-pearl-glow: #a77bff;
+  /* Staff titles (The Architect, Warden): magma red. */
+  --rar-staff: #ff5a36;
 }
 
 /* ── The card ── */
@@ -157,6 +159,14 @@
 
 .pcard-title--rare {
   color: var(--rar-rare);
+}
+
+/* Staff: magma red with a glow of its own heat. */
+.pcard-title--staff {
+  color: var(--rar-staff);
+  text-shadow:
+    var(--kit-stroke-text),
+    0 0 9px rgb(255 72 20 / 75%);
 }
 
 /* Legendary: gold with a slow shine running across the words. */

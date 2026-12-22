@@ -240,7 +240,8 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
   });
   // The pop-ups that open on their own, at their busiest (window roll-out
   // batch 8): `__levelUp()`, `__whatsNew()`, `__announcement()`,
-  // `__weekendPopup()`, `__workersBusy()`, `__starterKits()`.
+  // `__weekendPopup()`, `__workersBusy()`, `__starterKits()`; and the login
+  // tip (beta 13): `__loginTip()`, `__loginUpgrade()`.
   void import("@/ui/popupPreviews").then((previews) => {
     const hooks: Record<string, (modal: HTMLElement) => (() => void) | null> = {
       __levelUp: (modal) => previews.previewLevelUp(modal),
@@ -249,6 +250,8 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       __weekendPopup: (modal) => previews.previewWeekend(modal),
       __workersBusy: (modal) => previews.previewWorkersBusy(modal),
       __starterKits: (modal) => previews.previewStarterKits(modal),
+      __loginTip: (modal) => previews.previewLoginTip(modal),
+      __loginUpgrade: (modal) => previews.previewLoginTip(modal, true),
     };
     for (const [name, open] of Object.entries(hooks)) {
       (globalThis as Record<string, unknown>)[name] = () => {

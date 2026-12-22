@@ -235,6 +235,31 @@ as a third unfinished, and some may never come. Instead, one quiet line at the b
 "More achievements arrive with alliances and the Inferno." The alternative the owner may prefer:
 a collapsed "Coming later" group at the bottom with the six greyed out and no progress.
 
+### 5.4 Beta 13's twenty (owner, 22 Dec 2026)
+
+330 Shiny in all, shown from the start. "Past" is what players did before beta 13.
+
+| # | Achievement | Rule | Shiny | Counted from | Past |
+| --- | --- | --- | --- | --- | --- |
+| 28, 29 | Night Watch, Fortress | 10, 25 wild raids survived | 10, 25 | `onboarding.counters.raidsSurvived` | Counts |
+| 30, 31 | Tribe Buster, Warpath | 100, 500 tribes destroyed | 10, 25 | Map Room 1 tribes (`counters.tribes`) + Map Room 2 camps whose Town Hall fell (`camps`) | Map Room 1 counts; Map Room 2 camps from now |
+| 32, 33 | Raider, Warlord | 50, 200 attacks on players | 15, 25 | Landed attacks that did damage, each player once a UTC day (`d.raided`) | `attack_logs` (a year), once a player a day |
+| 34, 35 | Growing Up, Veteran | Level 25, 40 | 10, 20 | `points` + `basevalue` | Counts |
+| 36, 37 | Mushroom Hunter, Gold Cap | 250 mushrooms, 100 golden | 10, 20 | `counters.mushrooms`, `goldMushrooms` | Counts |
+| 38 | Big Haul | 5,000,000 banked in one tap | 15 | `counters.bestBank` | Counts |
+| 39 | Landowner | 25 outposts at once | 15 | The main row's outposts | Counts |
+| 40 | Full Cage | Five different champions | 20 | `save.champion`, hatched | The champions held now |
+| 41 | Mad Scientist | 100 Monster Baiter runs | 15 | `counters.baiterRuns` | Counts |
+| 42, 43 | Good Neighbour, Yard Saint | 1,000, 5,000 helps | 10, 25 | Helps, at most 10 a friend a UTC day | `friend_help` (90 days) |
+| 44 | Gift Machine | 1,000 gifts sent | 15 | Gifts (one a friend a UTC day) | `friend_gift` (90 days) |
+| 45 | Party Season | 5 events | 10 | `event_progress`, read on the day's first load | Counts |
+| 46 | Big Spender | 1,000 Glimmers spent | 10 | `event_coins.spent` | Counts |
+| 47 | Always On | 60 days in a row | 25 | `loginstreak` | The run going now |
+
+The past that lives in other tables was counted once by a migration into `bym.achievement_past`; a
+record takes it at its first evaluation (`rev` 13, `services/achievements/past.ts`), and everything
+it proves unlocks as one summary pop-up. From then on only the record's own stats count.
+
 ## 6. Storage
 
 **Proposal: a new server-only jsonb column `save.achievements` on the main save**, built like
@@ -439,7 +464,8 @@ studded medal whose rim is bronze, silver or gold by reward (5: bronze, 10-15: s
 `web/public/achievements/badge-<id>.webp`, 176 px square, shown at 60 px (52 px on a phone, 24 px in
 another player's line), grey while not earned. The tier is painted into each picture, so it shows on
 the public list too. The CSS trophy in the same three tiers stays as the fallback when a picture
-fails to load or an achievement has none.
+fails to load or an achievement has none. Beta 13's twenty (28-47) are not painted yet: they show
+a picture the game already has on the CSS medal (`STAND_IN_ART` in `web/src/ui/achievements/badge.ts`).
 
 ## 11. Safety
 

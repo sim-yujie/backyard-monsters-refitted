@@ -359,8 +359,9 @@ describe.skipIf(!dbName)("the profile routes on a real database", () => {
     const empty = await call("GET", "/api/v/bm/titles", PLAYER);
     expect(empty.status).toBe(200);
     expect(empty.cache).toBe("no-store");
-    expect(empty.body.titles).toHaveLength(WINNER_TITLES.length + 20);
-    expect(empty.body.titles.every((title: { earned: boolean }) => !title.earned)).toBe(true);
+    expect(empty.body.titles).toHaveLength(WINNER_TITLES.length + 35);
+    // Everybody is a Founder until 1.0 is out; nothing else is earned.
+    expect(empty.body.titles.filter((title: { earned: boolean }) => title.earned).map((title: { id: string }) => title.id)).toEqual(["founder"]);
     expect(empty.body.shown).toBeNull();
 
     const refused = await call("POST", "/api/v/bm/titles/show", PLAYER, { title: "deep-diver" });

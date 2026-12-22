@@ -5,6 +5,7 @@ import {
   availableAchievements,
   type AchievementStat,
 } from "../../game-data/achievements.js";
+import { playerLevelOf } from "../base/calculateBaseLevel.js";
 import type { BuildingData, BuildingDataMap } from "../../types/BuildingData.js";
 import {
   achievementMet,
@@ -80,14 +81,14 @@ describe("evaluateAchievements: the rules", () => {
     expect(evaluation.shiny).toBe(0);
   });
 
-  test("everything met pays the 22 shown achievements, 330 Shiny, once", () => {
+  test("everything met pays the 42 shown achievements, 660 Shiny, once", () => {
     const all = Object.fromEntries(
-      ACHIEVEMENTS.flatMap((entry) => entry.rules.map((rule) => [rule.stat, 10_000]))
+      ACHIEVEMENTS.flatMap((entry) => entry.rules.map((rule) => [rule.stat, 5_000_000]))
     );
-    const first = evaluateAchievements(worked(all), {}, NOW);
+    const first = evaluateAchievements({ ...worked(all), rev: 13 }, {}, NOW);
 
-    expect(first.unlocked).toHaveLength(22);
-    expect(first.shiny).toBe(330);
+    expect(first.unlocked).toHaveLength(42);
+    expect(first.shiny).toBe(660);
     expect(first.unlocked.every((unlock) => unlock.backfill === undefined)).toBe(true);
     expect(first.record.c["22"]).toEqual({ at: NOW, shiny: 25 });
 
@@ -427,5 +428,111 @@ describe("the hidden achievements' stats (#392)", () => {
   test("a daily tracker in the record is carried through an evaluation", () => {
     const record = { ...worked(), d: { login: 5, streak: 2 } };
     expect(evaluateAchievements(record, {}, NOW).record.d).toEqual({ login: 5, streak: 2 });
+  });
+});
+
+/** A main save that shows `n` of what achievement `id` counts, from the place the game keeps it (beta 13). */
+const POINTS_AT = (level: number): string => {
+  let low = 0;
+  let high = 1e12;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (playerLevelOf({ points: String(middle), basevalue: "0" }) >= level) high = middle;
+    else low = middle + 1;
+  }
+  return String(low);
+};
+const counters = (c: Record<string, unknown>): AchievementView => ({ onboarding: { v: 1, counters: c } });
+const FROM_SAVE: Record<number, (n: number) => AchievementView> = {
+  28: (n) => counters({ raidsSurvived: n }),
+  29: (n) => counters({ raidsSurvived: n }),
+  30: (n) => counters({ tribes: { legionnaire: n - 1, kozu: 1 } }),
+  31: (n) => counters({ tribes: { legionnaire: n - 3, kozu: 1, abunakki: 1, dreadnaut: 1 } }),
+  34: (n) => ({ points: POINTS_AT(n), basevalue: "0" }),
+  35: (n) => ({ points: POINTS_AT(n), basevalue: "0" }),
+  36: (n) => counters({ mushrooms: n }),
+  37: (n) => counters({ goldMushrooms: n }),
+  38: (n) => counters({ bestBank: n }),
+  39: (n) => ({ outposts: Array.from({ length: n }, (_, i) => [i, i, i]) }),
+  41: (n) => counters({ baiterRuns: n }),
+  32: (n) => ({ past: { playerattacks: n } }),
+  33: (n) => ({ past: { playerattacks: n } }),
+  42: (n) => ({ past: { helps: n } }),
+  43: (n) => ({ past: { helps: n } }),
+  44: (n) => ({ past: { gifts: n } }),
+  45: (n) => ({ past: { eventsjoined: n } }),
+  46: (n) => ({ past: { coinsspent: n } }),
+};
+
+describe("beta 13's twenty (28 to 47)", () => {
+  /** A veteran's record from beta 12: worked out, no `rev`. */
+  const old = () => worked();
+  const entryOf = (id: number) => ACHIEVEMENTS.find((entry) => entry.id === id)!;
+
+  for (const [key, viewOf] of Object.entries(FROM_SAVE)) {
+    const id = Number(key);
+    const { name, shiny, rules } = entryOf(id);
+    const target = rules[0]!.target;
+    test(`${name}: ${target - 1} is short, ${target} pays ${shiny} Shiny once, counted from the past`, () => {
+      expect(ids(evaluateAchievements(old(), viewOf(target - 1), NOW))).not.toContain(id);
+      const at = evaluateAchievements(old(), viewOf(target), NOW);
+      expect(at.unlocked).toContainEqual({ id, name, shiny, backfill: true });
+      // One summary for the catch-up; the next evaluation adds nothing.
+      const again = evaluateAchievements(at.record, viewOf(target + 5), NOW + 60);
+      expect(again.unlocked).toEqual([]);
+    });
+  }
+
+  const cage = (...types: number[]) => types.map((t) => ({ t, l: 1, status: 0 }));
+
+  test("Full Cage: four kinds are short, five pay once; an egg and a second of a kind do not count", () => {
+    expect(ids(evaluateAchievements(old(), { champion: cage(1, 2, 3, 4, 4) }, NOW))).not.toContain(40);
+    expect(ids(evaluateAchievements(old(), { champion: [...cage(1, 2, 3, 4), { t: 5, l: 1, status: 3 }] }, NOW))).not.toContain(40);
+    const full = evaluateAchievements(old(), { champion: cage(1, 2, 3, 4, 5) }, NOW);
+    expect(full.unlocked).toEqual([{ id: 40, name: "Full Cage", shiny: 20, backfill: true }]);
+    expect(evaluateAchievements(full.record, { champion: cage(1, 2, 3, 4, 5) }, NOW).unlocked).toEqual([]);
+  });
+
+  test("Full Cage: champions owned one after another count too", () => {
+    let record = old();
+    for (const type of [1, 2, 3, 4]) record = evaluateAchievements(record, { champion: cage(type) }, NOW).record;
+    expect(ids(evaluateAchievements(record, { champion: cage(5) }, NOW))).toEqual([40]);
+  });
+
+  test("Always On reads the run the record already keeps", () => {
+    expect(ids(evaluateAchievements(worked({ loginstreak: 59 }), {}, NOW))).not.toContain(47);
+    expect(ids(evaluateAchievements(worked({ loginstreak: 60 }), {}, NOW))).toContain(47);
+  });
+
+  test("the past is counted once: with `rev` set it is never read again", () => {
+    const first = evaluateAchievements(old(), { past: { helps: 400 } }, NOW, { helps: 3 });
+    expect(first.record.rev).toBe(13);
+    expect(first.record.s.helps).toBe(403);
+    expect(evaluateAchievements(first.record, { past: { helps: 5000 } }, NOW, { helps: 1 }).record.s.helps).toBe(404);
+  });
+
+  test("the older entries are not caught up again: their unlocks stay ordinary", () => {
+    const evaluation = evaluateAchievements(old(), { buildingdata: yard(building(TOWN_HALL, 2)), past: { gifts: 1000 } }, NOW);
+    expect(evaluation.unlocked).toEqual([
+      { id: 44, name: "Gift Machine", shiny: 15, backfill: true },
+      { id: 1, name: "Moving Up", shiny: 5 },
+    ]);
+  });
+
+  test("Map Room 1 tribes and Map Room 2 camps add up, and no camp counts twice", () => {
+    const view = counters({ tribes: { kozu: 60 } });
+    const at99 = evaluateAchievements({ ...old(), rev: 13, s: { ...emptyStats(), camps: 38 } }, view, NOW, { camps: 1 });
+    expect(at99.record.s.tribes).toBe(99);
+    const at100 = evaluateAchievements(at99.record, view, NOW, { camps: 1 });
+    expect(at100.record.s.tribes).toBe(100);
+    expect(ids(at100)).toEqual([30]);
+    expect(evaluateAchievements(at100.record, view, NOW).record.s.tribes).toBe(100);
+  });
+
+  test("helps and gifts add; events and Glimmers are totals and only rise", () => {
+    let record: Achievements = { ...old(), rev: 13 };
+    record = evaluateAchievements(record, {}, NOW, { helps: 2, gifts: 1, eventsjoined: 3, coinsspent: 500 }).record;
+    record = evaluateAchievements(record, {}, NOW, { helps: 2, gifts: 1, eventsjoined: 3, coinsspent: 650 }).record;
+    expect(record.s).toMatchObject({ helps: 4, gifts: 2, eventsjoined: 3, coinsspent: 650 });
   });
 });
