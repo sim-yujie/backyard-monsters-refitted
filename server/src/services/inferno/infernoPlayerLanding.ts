@@ -55,6 +55,7 @@ import {
 } from "./infernoPlayerSession.js";
 import { housedAfterBattle, inInfernoRange, monsterBunkersOnly, withAttackFrom, withAttackOn } from "./infernoPvp.js";
 import { infernoYardLevel } from "./infernoTribes.js";
+import { addAmounts, landProducerLoot } from "./producerLoot.js";
 
 type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
 
@@ -82,9 +83,11 @@ type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
  * locked first, then the defender's, each main row before its Inferno yard:
  * - the monsters that fought leave the attacker's Housing Bunkers;
  * - the loot (`attackLootOf`, the client's claim held to the replay's): the
- *   defender's purse loses at least what was credited and at most what the
- *   replay took, never below 0, and the attacker's Inferno purse gains no
- *   more than the defender's really gave up (`creditPaidFor`), up to its caps;
+ *   defender loses at least what was credited and at most what the replay
+ *   took. What it took out of a producer leaves that producer, the rest the
+ *   purse, neither below 0 (`producerLoot.ts`, bug #119), and the attacker's
+ *   Inferno purse gains no more than both really gave up (`creditPaidFor`),
+ *   up to its caps;
  * - the defender's yard keeps the replay's health, damage, fired traps and
  *   report; each Housing Bunker still standing keeps the monsters the battle
  *   left it, one that fell loses all it housed (`housedAfterBattle`); the
@@ -103,7 +106,7 @@ type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
 export interface InfernoPlayerLanded {
   /** The server's damage, 0-100. */
   damage: number;
-  /** What the attack took from the defender's purse. */
+  /** What the attack took from the defender: their producers and their purse. */
   loot: ResourceAmounts;
   /** What of it the attacker's purse took, up to its caps. */
   lootcredited: ResourceAmounts;
@@ -367,13 +370,15 @@ export const writePlayerLanding = async (
     });
     inferno.monsters = subtractHoused(inferno.monsters, taken[inferno.baseid]);
 
-    // The loot: out of the defender's purse, into the attacker's up to its caps.
+    // The loot: out of the defender's producers and purse, into the attacker's up to its caps.
     const loss: ResourceAmounts = { r1: 0, r2: 0, r3: 0, r4: 0 };
     for (const key of RESOURCE_KEYS) loss[key] = -Math.min(0, loot.defenderDelta[key]);
-    // No defender's main row, no purse to take from: nothing is credited.
-    const looted = defenderMain ? lootPurse(defenderMain.iresources, loss) : null;
+    const produced = landProducerLoot(target.buildingdata ?? {}, loss, battle?.harvesterLoss);
+    target.buildingdata = produced.buildingdata;
+    // No defender's main row, no purse to take from: only the producers pay.
+    const looted = defenderMain ? lootPurse(defenderMain.iresources, produced.bankLoss) : null;
     if (defenderMain && looted) defenderMain.iresources = looted.iresources;
-    const lost: ResourceAmounts = looted?.lost ?? { r1: 0, r2: 0, r3: 0, r4: 0 };
+    const lost = looted ? addAmounts(produced.taken, looted.lost) : produced.taken;
     syncInfernoCap(main, inferno);
     const gain = creditPaidFor(loot.credit, lost, attack.session.attackerlevel);
     const funded = fundPurse(main.iresources, gain);
@@ -474,7 +479,7 @@ export const writePlayerLanding = async (
 };
 
 /**
- * The credit, held to what the defender's purse really gave up at landing:
+ * The credit, held to what the defender really gave up at landing:
  * `loot.credit` is reckoned over the purse the start froze, and the purse may
  * have been spent since (or the defender's main row be gone), so no loot is
  * made from nothing. Flash's one multiplier stays: `ATTACK.Loot`

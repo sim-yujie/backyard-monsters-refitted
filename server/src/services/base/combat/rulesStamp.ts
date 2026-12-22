@@ -83,8 +83,12 @@ export const stampOf = (body: unknown): unknown =>
  *   abilities no crystal unlocked, so it reloads before it starts an attack;
  *   an attack it started before the release replays with him by his level
  *   (`battle.ts`, `KRAMPUS_CRYSTALS_RULES`).
+ * - `360e219400be7aa3` (v2.0.0-beta.12.4): its page heals a Housing Bunker's
+ *   hurt defender that walks back in (bug #103), so its picture of an Inferno
+ *   fight would part from the server's. An attack it started before the
+ *   release replays with that healing (`battle.ts`, `HOUSED_WOUNDS_RULES`).
  */
-export const RELOAD_PAGE_RULES_VERSIONS: readonly string[] = ["9f05c4c5b956e6fd"];
+export const RELOAD_PAGE_RULES_VERSIONS: readonly string[] = ["9f05c4c5b956e6fd", "360e219400be7aa3"];
 
 /**
  * Whether a page stamped `stamp` may start an attack: its rules play

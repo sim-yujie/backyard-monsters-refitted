@@ -1002,6 +1002,19 @@ export interface BattleOptions {
    * fights by his level under both.
    */
   readonly krampusCrystals?: boolean;
+  /**
+   * Whether a Housing Bunker's defender that walks back in keeps the health it
+   * has, and comes out again with it (bug #103, patch 12.5). In Flash it is
+   * the same monster throughout: an Inferno creature home again stays on the
+   * field (`CreepBase.tickBBunker`, `CreepBase.as:1448`), and nothing heals
+   * it. Before, it went back as a bare count and the next one out was whole,
+   * so a King Wormzer could be worn down over and over and never die. A
+   * Monster Bunker's still come out whole, as Flash spawned them anew
+   * (`BUILDING22.as:414`). Absent or true, the health is kept; false is the
+   * rule before, for an attack started under older rules (the server's replay
+   * of its session), which plays as it was fought.
+   */
+  readonly housedWounds?: boolean;
 }
 
 /**
@@ -2554,6 +2567,11 @@ interface Bunker {
   readonly building: EngineBuilding;
   /** What is left to send out. */
   pool: Map<string, number>;
+  /**
+   * The health of each hurt monster in {@link pool}, by id, in the order they
+   * went back in (`BattleOptions.housedWounds`); the rest of the pool is whole.
+   */
+  wounded: Map<string, number[]>;
   dispatched: number;
   tickNumber: number;
   /** Whether its door is open, for the drawing ({@link BattleVisualEvent} `bunkerDoor`). */
@@ -3071,6 +3089,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const fomorAerialFirstRules = options.fomorAerialFirst !== false;
   /** A player's own Krampus fights with his crystal abilities (`BattleOptions.krampusCrystals`). */
   const krampusCrystalsRules = options.krampusCrystals !== false;
+  /** A Housing Bunker's defender keeps its wounds at home (`BattleOptions.housedWounds`). */
+  const housedWoundsRules = options.housedWounds !== false;
   /**
    * A champion's reach to `foe` when `foe` is a flyer it shoots (Breath of
    * Fire, Ice Shards; `champions.ts` {@link flyerReachOf}, owner 1 Dec 2026),
@@ -3166,7 +3186,15 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
           if (count > 0) pool.set(id, count);
         }
       }
-      bunkers.push({ building, pool, dispatched: 0, tickNumber: 0, doorOpen: false, door: 0 });
+      bunkers.push({
+        building,
+        pool,
+        wounded: new Map(),
+        dispatched: 0,
+        tickNumber: 0,
+        doorOpen: false,
+        door: 0,
+      });
       bunkerReports.set(building.id, {
         id: building.id,
         level: building.level,
@@ -7377,6 +7405,15 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       const bunker = creep.homeBunker >= 0 ? bunkerById.get(creep.homeBunker) : undefined;
       if (bunker && bunker.building.hp > 0) {
         bunker.pool.set(creep.monsterId, (bunker.pool.get(creep.monsterId) ?? 0) + 1);
+        if (
+          housedWoundsRules &&
+          bunker.building.type === HOUSING_BUNKER_TYPE &&
+          creep.hp < creep.maxHp
+        ) {
+          const hurt = bunker.wounded.get(creep.monsterId) ?? [];
+          hurt.push(creep.hp);
+          bunker.wounded.set(creep.monsterId, hurt);
+        }
         creep.gone = true;
       }
       return;
@@ -10136,7 +10173,11 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     scan: Cart,
   ): Creep => {
     const building = bunker.building;
-    bunker.pool.set(monsterId, (bunker.pool.get(monsterId) ?? 0) - 1);
+    const held = bunker.pool.get(monsterId) ?? 0;
+    // The whole ones go first, then the hurt ones as they came in.
+    const hurt = bunker.wounded.get(monsterId);
+    const health = hurt && hurt.length >= held ? hurt.shift() : undefined;
+    bunker.pool.set(monsterId, held - 1);
     bunker.dispatched += 1;
     const sentBy = bunkerReports.get(building.id);
     if (sentBy) sentBy.sent += 1;
@@ -10152,6 +10193,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       1,
       rankOf(options.defenderRanks, monsterId),
     );
+    if (health !== undefined) defender.hp = health;
     defender.targetCreep = foe.id;
     defender.home = {
       ix: building.x,
@@ -10174,6 +10216,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       for (let lost = 0; lost < count; lost += 1) addBunkerLoss(bunkerLosses, id, monsterId);
     }
     bunker.pool.clear();
+    bunker.wounded.clear();
     for (const creep of creeps) {
       if (creep.homeBunker === id && !creep.gone && creep.hp > 0) creep.hp = 0;
     }
@@ -10862,6 +10905,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
         for (const [monsterId, count] of [...bunker.pool.entries()].sort()) {
           values.push(monsterId.length, count);
         }
+        // Only a bunker with a hurt monster in it folds more than it always did.
+        for (const [, hurt] of [...bunker.wounded.entries()].sort()) values.push(...hurt);
       }
       // Each caged champion's health, or -1 for none: one folds as it always did (issue #310).
       if (cageSlots.length === 0) values.push(-1);
