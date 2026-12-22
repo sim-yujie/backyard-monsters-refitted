@@ -4,7 +4,7 @@
  * crowded and the quiet part of `seed.ts`'s world.
  *
  *   node tools/map-lag/measure.mjs <label> [--quality=medium,low] [--area=crowded,quiet] [--runs=3]
- *        [--slow=6] [--phase=idle,pan,new,zoom] [--profile] [--trace] [--shot] [--base=http://localhost:5321]
+ *        [--slow=6] [--phase=idle,pan,new,zoom] [--profile] [--trace] [--shot] [--tilt=off] [--base=http://localhost:5321]
  *
  * Writes .shots/<label>.json (and pictures and .cpuprofile files) in the worktree's root.
  */
@@ -127,6 +127,8 @@ const openMap = async (quality) => {
 
 /** Goes to an area and lets it load and settle. */
 const goTo = async (page, area) => {
+  const tilt = option("tilt");
+  if (tilt) await page.evaluate((strength) => globalThis.__bymrMr2Tilt(strength), tilt);
   await page.evaluate(async (cell) => {
     const { mapRoomGrid } = await import("/src/game/HexGrid.ts");
     const { camera } = globalThis.__bymrMr2TiltDebug;
@@ -265,6 +267,19 @@ try {
     for (const area of list("area", "crowded,quiet")) {
       await goTo(page, area);
       if (option("shot")) await page.screenshot({ path: `${out}${label}-${quality}-${area}.png` });
+      // And zoomed out, where plaques and crests stand for the outposts (map pin clustering).
+      if (option("shot") && area === "crowded") {
+        for (const zoom of [0.4, 0.28]) {
+          await page.evaluate((next) => {
+            const { camera } = globalThis.__bymrMr2TiltDebug;
+            camera.zoomAt(next, { x: innerWidth / 2, y: innerHeight / 2 });
+            camera.dirty = true;
+          }, zoom);
+          await page.waitForTimeout(2500);
+          await page.screenshot({ path: `${out}${label}-${quality}-${area}-zoom${zoom}.png` });
+        }
+        await goTo(page, area);
+      }
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: slow });
       for (const phase of list("phase", "idle,pan,zoom,new")) {
         for (let run = 0; run < runs; run++) {
