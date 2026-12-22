@@ -31,7 +31,7 @@ export const previewFameProfile = (modal: HTMLElement, give: FameGive = { can: t
     bio: "Trades pebbles for putty, twigs for anything. Ask me about trap layouts and I will answer, slowly, once the yard is quiet again.",
     photoVersion: 1,
     stats: { level: 64, townHall: 10, empirePoints: 512_345_678, achievements: { earned: 12, total: 22 }, friends: 87, joined: "2026-03-04T00:00:00.000Z", alliance: "The Rusty Gate Society", fame: 1_042 },
-    title: { id: "good-neighbour", name: "Good Neighbour", rarity: "rare" },
+    title: { id: "backyard-friend", name: "Backyard Friend", rarity: "rare" },
     giveFame: give,
     own: false,
     reported: false,

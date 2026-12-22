@@ -92,6 +92,7 @@ export const FAME_REFUSAL_WORDS: Readonly<Record<FameRefusal | "badReason", stri
   notFound: "That player was not found.",
   unavailable: "You can't give fame to this player.",
   lowLevel: "You need level 20 to give fame.",
+  samePlace: "You play from the same place as this player.",
   recently: "You gave this player fame in the last 4 weeks.",
   usedThisWeek: "You already gave your fame this week.",
   badReason: "Pick a reason.",

@@ -14,7 +14,7 @@ import { makeWordFilter } from "../chat/badWords.js";
 import { listNotifications } from "../notifications/notifications.js";
 import { DELETED_PLAYER_NAME, deleteAccount, findAccount } from "../privacy/deleteAccount.js";
 import { earnedTitles } from "../titles/titles.js";
-import { fameGives, fameTotal, giveFame } from "./fame.js";
+import { fameGives, fameTotal, giveFame, type FameGive } from "./fame.js";
 import { fameBoard } from "./fameBoard.js";
 
 /**
@@ -71,7 +71,7 @@ describe.skipIf(!dbName)("fame on a real database", () => {
 
   const clean = async () => {
     await sql(`DELETE FROM bym.fame WHERE receiver_userid IN (${LIST}) OR giver_userid IN (${LIST})`);
-    for (const table of ["notification", "player_banner", "player_title", "player_profile"]) {
+    for (const table of ["notification", "player_banner", "player_title", "player_profile", "play_link"]) {
       await sql(`DELETE FROM bym.${table} WHERE userid IN (${LIST})`);
     }
   };
@@ -198,6 +198,22 @@ describe.skipIf(!dbName)("fame on a real database", () => {
     expect((await sql(`SELECT 1 FROM bym.fame WHERE receiver_userid IN (${LIST})`)).length).toBe(0);
   });
 
+  test("refused: the same network and browser on the same day; not another day, network or browser", async () => {
+    const mark = (userid: number, day: string, net: string, dev: string) =>
+      sql(`INSERT INTO bym.play_link (day, userid, net, dev, device, logins) VALUES (?, ?, ?, ?, 'pc', 1)`, [day, userid, net, dev]);
+    await mark(GIVER, "2026-12-01", "home", "chrome");
+    await mark(FRIEND, "2026-12-01", "home", "chrome");
+    await mark(OTHER, "2026-12-01", "home", "safari");
+    await mark(CROWD[0]!, "2026-12-02", "home", "chrome");
+    await mark(CROWD[1]!, "2026-12-01", "work", "chrome");
+    const gives = await fameGives(em(), GIVER, [FRIEND, OTHER, CROWD[0]!, CROWD[1]!, CROWD[2]!], WED);
+    expect([...gives.values()]).toEqual([{ can: false, reason: "samePlace" }, ...Array.from({ length: 4 }, (): FameGive => ({ can: true }))]);
+    expect((await fameGives(em(), FRIEND, [GIVER], WED)).get(GIVER)).toEqual({ can: false, reason: "samePlace" });
+    const refused = await call("POST", `/bm/profile/${FRIEND}/fame`, GIVER, { reason: "battle" });
+    expect([refused.status, refused.body.reason, refused.body.error]).toEqual([409, "samePlace", "You play from the same place as this player."]);
+    expect(await fameTotal(em(), FRIEND)).toBe(0);
+  });
+
   test("the route: a fixed reason only, then the new total; a refusal says why", async () => {
     for (const reason of [undefined, "", "because", "toString", 3]) {
       const bad = await call("POST", `/bm/profile/${FRIEND}/fame`, GIVER, { reason });
@@ -259,7 +275,7 @@ describe.skipIf(!dbName)("fame on a real database", () => {
   });
 
   test("titles at 5, 25 and 100; the 100th fame gives the card, once", async () => {
-    const mine = async () => [...(await earnedTitles(em(), FRIEND, WED)).keys()].filter((id) => ["helping-hand", "good-neighbour", "backyard-hero"].includes(id)).sort();
+    const mine = async () => [...(await earnedTitles(em(), FRIEND, WED)).keys()].filter((id) => ["helping-hand", "backyard-friend", "backyard-hero"].includes(id)).sort();
     const cards = async () => (await sql(`SELECT banner_id FROM bym.player_banner WHERE userid = ?`, [FRIEND])).map((row) => row.banner_id);
     const month = new Date("2026-11-03T00:00:00Z");
     await seed(FRIEND, 4, month);
@@ -267,14 +283,14 @@ describe.skipIf(!dbName)("fame on a real database", () => {
     await giveFame(em(), GIVER, FRIEND, "battle", WED);
     expect(await mine()).toEqual(["helping-hand"]);
     await seed(FRIEND, 20, month, CROWD.slice(4));
-    expect(await mine()).toEqual(["good-neighbour", "helping-hand"]);
+    expect(await mine()).toEqual(["backyard-friend", "helping-hand"]);
     await seed(FRIEND, 73, month, CROWD.slice(24));
     expect(await fameTotal(em(), FRIEND)).toBe(98);
     expect(await cards()).toEqual([]);
     // The 99th and the 100th at once: the card still comes.
     await Promise.all([OTHER, CROWD[99]!].map((from) => giveFame(em(), from, FRIEND, "trade", WED)));
     expect(await fameTotal(em(), FRIEND)).toBe(100);
-    expect(await mine()).toEqual(["backyard-hero", "good-neighbour", "helping-hand"]);
+    expect(await mine()).toEqual(["backyard-friend", "backyard-hero", "helping-hand"]);
     expect(await cards()).toEqual([FAME_BANNER]);
   });
 

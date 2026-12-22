@@ -119,7 +119,7 @@ const crown = (): SVGSVGElement => {
 
 /** A winner title's name longer than this is drawn a little smaller, to fit a phone's card. */
 const LONG_WINNER_NAME = 14;
-/** Any other title longer than this ("Good Neighbour") likewise. */
+/** Any other title longer than this ("Backyard Friend") likewise. */
 const LONG_NAME = 12;
 
 /** A win in words: "#1 Wild Monster Invasion". */

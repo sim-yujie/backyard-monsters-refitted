@@ -117,7 +117,7 @@ export const TITLES: readonly TitleDef[] = [
   { id: "kozus-bane", name: "Kozu's Bane", how: "Attack Kozu camps 100 times", group: "feat", rule: { kind: "achievement", id: 26 } },
   // Fame from other players (owner, 22 Dec 2026).
   { id: "helping-hand", name: "Helping Hand", how: "Get 5 fame from other players", group: "feat", rule: { kind: "fame", need: 5 } },
-  { id: "good-neighbour", name: "Good Neighbour", how: "Get 25 fame from other players", group: "feat", rule: { kind: "fame", need: 25 } },
+  { id: "backyard-friend", name: "Backyard Friend", how: "Get 25 fame from other players", group: "feat", rule: { kind: "fame", need: 25 } },
   { id: "backyard-hero", name: "Backyard Hero", how: "Get 100 fame from other players", group: "feat", rule: { kind: "fame", need: 100 } },
   { id: "founder", name: "Founder", how: "Join before version 1.0", group: "feat", rule: { kind: "founder" } },
 ];

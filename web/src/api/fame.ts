@@ -14,7 +14,7 @@ import type { ApiEnvelope } from "./types";
 /** The fixed reasons' ids (server `game-data/fame.ts`). */
 export type FameReason = "battle" | "taught" | "trade" | "mate";
 
-export type FameRefusal = "self" | "notFound" | "unavailable" | "lowLevel" | "recently" | "usedThisWeek";
+export type FameRefusal = "self" | "notFound" | "unavailable" | "lowLevel" | "samePlace" | "recently" | "usedThisWeek";
 
 /** Whether the player can give someone fame now; if not, why, and until when (unix seconds). */
 export type FameGive =

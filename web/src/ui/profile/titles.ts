@@ -89,7 +89,7 @@ export const TITLE_ART: Readonly<Record<string, TitleArt>> = {
   "kozus-bane": achievement(26),
   // Fame (beta 13): the star beside every fame number.
   "helping-hand": { star: true },
-  "good-neighbour": { star: true },
+  "backyard-friend": { star: true },
   "backyard-hero": { star: true },
   founder: { icon: "townhall" },
   architect: { icon: "tools" },

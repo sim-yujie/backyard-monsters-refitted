@@ -51,6 +51,8 @@ export const whyNoFame = (give: Extract<FameGive, { can: false }>, nowS: number 
         : `Given · again ${new Date(give.nextAt * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
     case "lowLevel":
       return "Level 20 to give fame";
+    case "samePlace":
+      return "Same place as you";
     default:
       return "Can't give fame";
   }

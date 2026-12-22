@@ -21,8 +21,9 @@ import { playerLevel } from "../profile/playerLevel.js";
  *
  * One fame a week, not saved up; the week starts on Monday 00:00 UTC, as the
  * alliance goals' does (`weekOf`). The giver must be level 20 or more. Never
- * to oneself, to a player given fame in the last 4 weeks, or when either
- * player blocked the other. It cannot be taken back.
+ * to oneself, to a player given fame in the last 4 weeks, when either player
+ * blocked the other, or to an account that plays from the same place
+ * ({@link samePlace}). It cannot be taken back.
  *
  * WHO KNOWS: the receiver alone learns who gave it and why, in one bell
  * notice. Everything else here answers with totals only; never add a giver or
@@ -36,7 +37,7 @@ const secondsOf = (at: Date): number => Math.floor(at.getTime() / 1000);
  * Why a player cannot give fame now. `unavailable` covers a block on either
  * side, so it never says who blocked whom.
  */
-export type FameRefusal = "self" | "notFound" | "unavailable" | "lowLevel" | "recently" | "usedThisWeek";
+export type FameRefusal = "self" | "notFound" | "unavailable" | "lowLevel" | "samePlace" | "recently" | "usedThisWeek";
 
 /** Whether the viewer can give a player fame now; if not, why, and when that ends (unix seconds). */
 export type FameGive =
@@ -51,6 +52,22 @@ interface UserRow {
   blocked_users: unknown;
   bot: boolean;
 }
+
+/**
+ * Which of `others` signed in on the same UTC day as `giver`, from the same
+ * network with the same browser agent (owner, 23 Dec 2026: refuse those, a
+ * family at home included). Read from the hashed sign-in marks (`play_link`),
+ * which are kept 7 days; the hashes change daily, so only the same day matches.
+ */
+const samePlace = async (em: EntityManager, giver: number, others: readonly number[]): Promise<Set<number>> => {
+  const rows = await em.execute<{ userid: number | string }[]>(
+    `SELECT DISTINCT o.userid FROM bym.play_link g
+       JOIN bym.play_link o ON o.day = g.day AND o.net = g.net AND o.dev = g.dev
+      WHERE g.userid = ? AND o.userid = ANY(?::int[])`,
+    [giver, `{${others.join(",")}}`],
+  );
+  return new Set(rows.map((row) => Number(row.userid)));
+};
 
 /** Whether `giver` can give each of `receivers` fame now, by player id. */
 export const fameGives = async (
@@ -79,12 +96,15 @@ export const fameGives = async (
   );
   const used = given.some((row) => row.week === weekOf(secondsOf(now)));
 
+  const near = await samePlace(em, giver, others);
+
   for (const id of others) {
     const user = byId.get(id);
     const last = given.filter((row) => Number(row.receiver_userid) === id).map((row) => new Date(row.given_at).getTime());
     if (!user || user.banned || user.bot) out.set(id, no("notFound"));
     else if (mine.includes(id) || blockedIdsOf(user.blocked_users).includes(giver)) out.set(id, no("unavailable"));
     else if (level < FAME_MIN_LEVEL) out.set(id, no("lowLevel"));
+    else if (near.has(id)) out.set(id, no("samePlace"));
     // Before the week: next Monday would be the wrong promise for this player.
     else if (last.length > 0) out.set(id, no("recently", Math.ceil((Math.max(...last) + FAME_SAME_PLAYER_DAYS * DAY_MS) / 1000)));
     else if (used) out.set(id, no("usedThisWeek", weekEndsAt(secondsOf(now))));

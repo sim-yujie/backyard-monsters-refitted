@@ -29,7 +29,7 @@ Every player has a card: a painted banner with their picture, name, title, level
 
 - Titles come from event clears, seasonal ladders, the Inferno Descent and rare achievements.
 - Titles you earned before this update are there already.
-- Three titles come from fame: **Helping Hand** (5), **Good Neighbour** (25) and **Backyard Hero** (100).
+- Three titles come from fame: **Helping Hand** (5), **Backyard Friend** (25) and **Backyard Hero** (100).
 - Under **To earn**, each title you do not have yet says how to get it. **More** shows the rest.
 - A title's colour shows how many players hold it: **steel** (100 or more), **brass** (10 to 99), **gold** (fewer than 10). The counts are updated every day.
 
@@ -48,6 +48,7 @@ Did someone really help you? Give them fame.
 - You can give 1 fame a week. A new week starts on Monday, 00:00 UTC. Fame you do not give is not saved up.
 - You need level 20 to give fame. Anyone can get it.
 - You can give the same player fame again after 4 weeks.
+- You can't give fame to someone who plays from the same place as you, such as a brother or sister at home.
 - Only the player who gets it sees who gave it and why, in their Alerts.
 - Fame is for looks: it gives no resources, Shiny or power.
 

@@ -16,6 +16,10 @@ describe("why fame cannot be given now", () => {
     expect(whyNoFame({ can: false, reason: "lowLevel" })).toBe("Level 20 to give fame");
   });
 
+  it("says so when both play from the same place", () => {
+    expect(whyNoFame({ can: false, reason: "samePlace" })).toBe("Same place as you");
+  });
+
   it("starts a new week on Monday, 00:00 UTC", () => {
     const next = at("2026-12-28T00:00:00Z");
     expect(nextFameWeek(at("2026-12-23T12:00:00Z"))).toBe(next);

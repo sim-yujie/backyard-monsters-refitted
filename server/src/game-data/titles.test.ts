@@ -89,7 +89,7 @@ describe("titles", () => {
       "Nosy 23",
       "Kozu's Bane 26",
       "Helping Hand fame",
-      "Good Neighbour fame",
+      "Backyard Friend fame",
       "Backyard Hero fame",
       "Founder founder",
     ]);

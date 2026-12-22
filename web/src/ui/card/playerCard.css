@@ -157,7 +157,7 @@
   text-shadow: var(--kit-stroke-text);
 }
 
-/* A long name ("Good Neighbour"): tighter letters and a little more room, to show whole. */
+/* A long name ("Backyard Friend"): tighter letters and a little more room, to show whole. */
 .pcard:not(.pcard--strip) .pcard-title--long:not(.pcard-title--winner) {
   max-width: calc(96cqw - var(--pcard-lead));
   letter-spacing: 0.05em;

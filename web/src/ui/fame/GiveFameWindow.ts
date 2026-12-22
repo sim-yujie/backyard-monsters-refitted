@@ -128,4 +128,5 @@ const WHY: Partial<Record<Extract<FameGive, { can: false }>["reason"], string>> 
   usedThisWeek: "One fame a week",
   recently: "The same player again after 4 weeks",
   lowLevel: "Anyone can get fame. To give it, reach level 20",
+  samePlace: "You play from the same place as this player",
 };
