@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CellType } from "@/api/types";
-import type { PracticeCell } from "@/api/dominionTypes";
+import type { PracticeCell, YardArmy } from "@/api/dominionTypes";
 import { LandFeature } from "@/game/combat/rules/landFeatures";
 import { dominionCellId, dominionMapPayload } from "./WorldMap";
 
@@ -46,5 +46,12 @@ describe("Dominion MR2 map adapter", () => {
       ...yard, kind: "wild", name: "Legionnaire · Training camp", terrain: "forest",
     }, 2300, 1200, 500, 2);
     expect(packet).toMatchObject({ b: CellType.WILD_MONSTER, n: "Legionnaire", lf: 1, uid: 0, l: 25 });
+  });
+
+  it("gives the yard window the player's own army, and never a rival's", () => {
+    const army = { housed: { C1: 5 }, capacity: 540 } as unknown as YardArmy;
+    const own = dominionMapPayload({ ...yard, mine: true, kind: "outpost" }, 2300, 1200, 500, 3, { army, stock: undefined });
+    expect(own).toMatchObject({ m: { housed: { C1: 5 }, space: 540 } });
+    expect(dominionMapPayload(yard, 2300, 1200, 500, 3)).not.toHaveProperty("m");
   });
 });

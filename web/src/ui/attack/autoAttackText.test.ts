@@ -5,6 +5,7 @@ import {
   agoText,
   autoAttackErrorText,
   capReachedText,
+  repeatsLeftLabel,
   movesLineText,
   nextRepeatBackText,
   nextRepeatButtonText,
@@ -164,6 +165,14 @@ describe("Repeat attack's cap (beta 12)", () => {
     expect(nextRepeatBackText({ left: 100, cap: 100, nextBackAt: null }, now)).toBeNull();
     expect(nextRepeatButtonText({ left: 0, cap: 100, nextBackAt: now + 7_800 }, now)).toBe("Next Repeat in 2h 10m");
     expect(capReachedText({ cap: 100 })).toBe("All 100 Repeats used. Attack by hand.");
+  });
+
+  it("Monster Dominion counts the day's attacks, which come back together", () => {
+    const repeats = { left: 40, cap: 100, nextBackAt: 7_800, daily: true } as const;
+    expect(repeatsLeftLabel(repeats)).toBe("Attacks left today");
+    expect(nextRepeatBackText(repeats, 0)).toBe("Resets in 2h 10m");
+    expect(capReachedText(repeats)).toBe("All 100 attacks used today.");
+    expect(repeatsLeftLabel({})).toBe("Repeats left");
   });
 
   it("the server's capReached refusal says when the next one comes back", () => {

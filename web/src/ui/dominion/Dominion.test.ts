@@ -125,3 +125,13 @@ it("knows the first look at an outpost just taken over, once", async () => {
   expect(game.arrived(9)).toBe(true);
   expect(game.arrived(9)).toBe(false);
 });
+
+it("does not send a refused Repeat again when its plan changed", async () => {
+  const send = vi.fn(async () => {
+    throw new ApiError("Your saved attack changed.", { status: 200, serverStatus: 409, details: { status: 409, data: { reason: "planChanged" } } });
+  });
+  const game = new Dominion("shared", send);
+  game.state = { revision: 1, now: 30, startsAt: 5, log: [], yard: null } as unknown as PracticeView;
+  await expect(game.order({ kind: "repeat", cell: 4 })).rejects.toThrow("changed");
+  expect(send).toHaveBeenCalledOnce();
+});
