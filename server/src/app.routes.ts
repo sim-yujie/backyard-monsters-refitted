@@ -58,6 +58,7 @@ import {
   waveNextLimiter,
   waveSurrenderLimiter,
   frostSeenLimiter,
+  serviceKeyLimiter,
 } from "./middleware/rateLimiters.js";
 import { Status } from "./enums/StatusCodes.js";
 
@@ -159,6 +160,7 @@ import { mountBaiterRoutes } from "./controllers/baiter/routes.js";
 import { mountEventsRoutes } from "./controllers/events/routes.js";
 import { mountSupportRoutes } from "./controllers/support/routes.js";
 import { adminOnly, moderationEffects, mountAdminRoutes } from "./controllers/admin/routes.js";
+import { mountServiceRoutes } from "./controllers/service/routes.js";
 import { mountModReportsRoutes } from "./controllers/moderator/routes.js";
 import { removeChatLine, removeRecentChatLines } from "./services/chat/removeChatLines.js";
 import { mountAnnouncementRoutes } from "./controllers/announcements/routes.js";
@@ -538,6 +540,12 @@ router.post("/api/:apiVersion/clienttiming", apiVersion, verifyUserAuth, clientT
 * 📦 The owner's dashboard (`controllers/admin/routes.ts`): 404 to anyone not in ADMIN_USER_IDS.
 * ──────────────────────────────────────────────── */
 mountAdminRoutes(router);
+
+/**  ────────────────────────────────────────────────
+* 📦 The service account's limited key (`controllers/service/routes.ts`): bug report tickets,
+* approved replies and maintenance, and nothing else. 404 to anyone without the key.
+* ──────────────────────────────────────────────── */
+mountServiceRoutes(router, { em: () => postgres.em.fork(), limiter: serviceKeyLimiter });
 
 /**  ────────────────────────────────────────────────
 * 📦 The game's Reports window for moderators (`controllers/moderator/routes.ts`):

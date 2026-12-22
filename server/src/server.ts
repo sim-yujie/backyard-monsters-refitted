@@ -57,6 +57,7 @@ import { setWatchFeedDeps } from "./services/watch/watchFeed.js";
 import { startWatchState } from "./services/watch/watchState.js";
 import { startAllianceProgress } from "./services/alliance/progressFeed.js";
 import { setQuestFactsReader, sqlQuestFacts } from "./services/quests/facts.js";
+import { startServiceAccount } from "./services/serviceAccount/triageJob.js";
 import { startAlertSweep } from "./services/alerts/alertSweep.js";
 import { startTelegramBridge } from "./services/telegramBridge/bridge.js";
 import { loadBridgeSwitch } from "./services/telegramBridge/bridgeSwitch.js";
@@ -325,6 +326,9 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // TELEGRAM_CHAT_ID are set.
   const stopAlerts = startAlertSweep({ redis, sql: (query) => postgres.em.fork().execute(query) });
   if (stopAlerts) sweeps.push(["alert sweep", stopAlerts]);
+  // The service account's 3-hourly bug report check (docs/design/service-account.md):
+  // never runs without ANTHROPIC_API_KEY or while the owner's dashboard switch is off.
+  sweeps.push(["service account", startServiceAccount(() => postgres.em.fork())]);
   // Global chat <-> the owner's Telegram (owner 12 Dec 2026, beta 12; `services/telegramBridge/`).
   // Off unless TELEGRAM_CHAT_BRIDGE_TOKEN and TELEGRAM_CHAT_BRIDGE_CHAT_ID are set.
   await loadBridgeSwitch(postgres.em.fork());

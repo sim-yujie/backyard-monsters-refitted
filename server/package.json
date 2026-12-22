@@ -39,6 +39,7 @@
     "bun": ">=1.0.0"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.24.0",
     "@koa/router": "15.7.0",
     "@logtape/file": "2.3.4",
     "@logtape/koa": "2.3.4",

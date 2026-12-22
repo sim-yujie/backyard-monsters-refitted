@@ -918,3 +918,19 @@ export const frostSeenLimiter = RateLimit.middleware({
     ctx.body = { error: "Too many requests. Please slow down.", data: { reason: "rateLimited" } };
   },
 });
+
+/**
+ * The service account's limited key (`controllers/service/routes.ts`): 60 a
+ * minute per address, counted before the key is checked. Over it the answer
+ * is the same plain 404 as for a wrong key, so it gives nothing away.
+ */
+export const serviceKeyLimiter = RateLimit.middleware({
+  interval: { min: 1 },
+  max: 60,
+  prefixKey: "service-key",
+  headers: false,
+  handler: async (ctx: Context) => {
+    ctx.status = Status.NOT_FOUND;
+    ctx.body = "Not Found";
+  },
+});
