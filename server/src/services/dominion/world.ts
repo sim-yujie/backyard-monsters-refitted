@@ -14,12 +14,13 @@ import { outpostValue } from "../maproom/v2/outpostValue.js";
 import { takeoverResourceCost } from "../maproom/v2/takeoverCost.js";
 import { TAKEOVER_DAMAGE } from "../maproom/v2/takeoverRules.js";
 import { TRIBE_IDS, TRIBE_OF, tribeIdAt } from "../maproom/v2/tribeLayouts.js";
+import { costOf } from "../../game-data/buildingCosts.js";
 import { catchUpRepairs } from "../yard/catchUpRepairs.js";
 import { planRepair } from "../yard/repair.js";
 import { drawWorlds } from "./draw.js";
 import { armyView, createEconomy, hatch, settle, switchChampion, type Economy } from "./economy.js";
 import { practiceCamp, practiceCampSave, practiceHome, practiceRival } from "./layout.js";
-import type { CatapultShot, Drop, LiveFlingEvent, PracticeCell, PracticeView, PracticeYard, Stock } from "./practiceTypes.js";
+import type { ActivityEntry, CatapultShot, Drop, LiveFlingEvent, PracticeCell, PracticeView, PracticeYard, Stock } from "./practiceTypes.js";
 import type { StoredDominionAttack } from "./liveAttack.js";
 import { DAY, dominionDailyBudget, dominionEndsAt, HOUR, type DominionDailyUsage } from "./rules.js";
 import { rankDominionFinale, type DominionScoreSample } from "./scoring.js";
@@ -54,6 +55,8 @@ export interface Seat {
   bot?: boolean;
   repeat?: { cell: number; drops: Drop[]; bombs?: CatapultShot[]; events?: readonly LiveFlingEvent[]; tick?: number };
   combat?: StoredDominionAttack;
+  /** Owner slots this seat opened an empty attack on, with the time each wait ends. */
+  waits?: Record<number, number>;
   completedCombat?: { id: string; cell: number; result: { message: string; lastBattle?: PracticeView["lastBattle"] } };
   defence?: PracticeView["lastBattle"];
   log?: PracticeView["log"];
@@ -84,7 +87,11 @@ export interface Site {
   grant?: number;
   hits: number[];
   stock?: Stock;
+  /** Traps used up in battle, kept so the owner can put them back where they stood. */
+  firedTraps?: FiredTrap[];
 }
+
+export interface FiredTrap { id: number; t: number; x: number; y: number }
 
 export interface World {
   terrainVersion?: 1;
@@ -111,16 +118,36 @@ export const refuse = (message: string): never => { throw new PracticeRefusal(me
 export const isHuman = (w: World, slot: number) =>
   !!w.seats[slot] && (w.shared ? w.seats[slot]!.bot === false : slot === 0);
 
+/** An opened attack reserves nothing until monsters or a champion have landed. */
+const landed = (combat?: StoredDominionAttack) => !!combat && combat.view.landBy === undefined;
+
 export const yardUnderAttack = (w: World, cell: number) =>
-  w.seats.find(seat => seat.combat?.view.cell === cell)?.combat;
+  w.seats.find(seat => landed(seat.combat) && seat.combat!.view.cell === cell)?.combat;
 
 export const combatantBusy = (w: World, slot: number) =>
-  !!w.seats[slot]?.combat || w.seats.some(seat => seat.combat?.targetOwner === slot);
+  landed(w.seats[slot]?.combat) || w.seats.some(seat => landed(seat.combat) && seat.combat!.targetOwner === slot);
 
-export const tell = (w: World, message: string, slot = 0) => {
+/** What a player should hear about outside the event. Delivered after the world is saved. */
+export type WorldAlert = { slot: number } & (
+  | ({ kind: "attacked" | "lost" } & Required<Pick<ActivityEntry, "by" | "yard">> & Pick<ActivityEntry, "damage" | "loot">)
+  | { kind: "ended"; rank: number; title: boolean });
+const alerts = new WeakMap<World, WorldAlert[]>();
+export const alertPlayer = (w: World, alert: WorldAlert) => {
+  if (!w.shared || !isHuman(w, alert.slot)) return;
+  const list = alerts.get(w);
+  if (list) list.push(alert);
+  else alerts.set(w, [alert]);
+};
+export const takeAlerts = (w: World): WorldAlert[] => {
+  const list = alerts.get(w) ?? [];
+  alerts.delete(w);
+  return list;
+};
+
+export const tell = (w: World, message: string, slot = 0, details: Omit<ActivityEntry, "at" | "message"> = {}) => {
   if (!isHuman(w, slot)) return;
   const log = w.shared ? (w.seats[slot]!.log ??= []) : w.log;
-  log.unshift({ at: w.now, message });
+  log.unshift({ at: w.now, message, ...details });
   log.length = Math.min(40, log.length);
 };
 export const wild = (id: number, seed: number): Site => ({
@@ -290,6 +317,10 @@ export const price = (w: World, slot: number, site: Site) => takeoverResourceCos
   adjacentToMainYard: distance(w.seats[slot]!.home, site.id) === 1,
 });
 
+/** When the viewer may attack this owner again after an empty attack, or 0. */
+export const waitFor = (w: World, slot: number, owner: number | null): number =>
+  owner === null ? 0 : w.seats[slot]?.waits?.[owner] ?? 0;
+
 const publicCell = (w: World, s: Site, inRange: boolean, viewer: number, ground = groundAt(s.id, w)): PracticeCell => {
   const camp = s.kind === "wild" ? campProfile(s) : undefined;
   const name = s.owner !== null ? w.seats[s.owner]!.alias
@@ -304,7 +335,19 @@ const publicCell = (w: World, s: Site, inRange: boolean, viewer: number, ground 
     ...(s.owner === viewer && { flinger: s.kind === "main" ? 4
       : Object.values(s.buildings ?? {}).find(b => b.t === 5)?.l ?? 0 }),
     battleEndsAt: yardUnderAttack(w, s.id)?.view.endsAt,
+    ...(waitFor(w, viewer, s.owner) > w.now && { waitUntil: waitFor(w, viewer, s.owner) }),
   };
+};
+
+/** The normal build price of every trap this yard has used up. */
+export const trapCost = (s: Site): Stock => {
+  const total = stock(0);
+  for (const { t } of s.firedTraps ?? []) {
+    const step = costOf(t, s.kind === "main" ? "main" : "outpost")?.costs[0];
+    if (!step) continue;
+    total.r1 += step[0]; total.r2 += step[1]; total.r3 += step[2]; total.r4 += step[3];
+  }
+  return total;
 };
 
 /**
@@ -332,6 +375,7 @@ export function inspectYard(w: World, s: Site, viewer = 0, detail: "scout" | "co
       const { id, t, l, fort } = b;
       return [key, { id, t, l, fort, X: x, Y: y, x, y }];
     })),
+    ...(s.owner === viewer && s.firedTraps?.length && { firedTraps: { count: s.firedTraps.length, cost: trapCost(s) } }),
     champion: masked ? [] : champion.filter(c => c.status === 0).map(({ t, l, hp }) => ({ t, l, hp })),
   };
 }

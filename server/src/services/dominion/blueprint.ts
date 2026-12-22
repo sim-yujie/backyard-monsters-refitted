@@ -6,6 +6,7 @@ import { GRID } from "../bots/layout.js";
 import { IMMOBILE_TYPES } from "../yard/move.js";
 import { checkNodePlacement, checkNodesOwned } from "../yardplanner/validateLayout.js";
 import { PRACTICE_EXPANSION } from "./layout.js";
+import { buildings as buildingsOf, type Site } from "./world.js";
 
 export const dominionPositions = z.array(z.strictObject({
   id: z.number().int().nonnegative(),
@@ -41,4 +42,19 @@ export function applyDominionBlueprint(
     const key = String(id);
     return [key, { ...buildings[key]!, x, y, X: x, Y: y }];
   }));
+}
+
+/**
+ * Apply a layout to an event yard. A saved layout still lists traps that have
+ * fired since. Their places are kept for when the owner rebuilds them.
+ */
+export function applyLayout(site: Site, positions: readonly DominionPosition[]): void {
+  const standing = buildingsOf(site);
+  const fired = new Map((site.firedTraps ?? []).filter(({ id }) => !standing[String(id)]).map(trap => [trap.id, trap]));
+  const kind = site.kind === "main" ? "main" : "outpost";
+  site.buildings = applyDominionBlueprint(standing, positions.filter(({ id }) => !fired.has(id)), kind);
+  for (const { id, x, y } of positions) {
+    const trap = fired.get(id);
+    if (trap) Object.assign(trap, { x, y });
+  }
 }

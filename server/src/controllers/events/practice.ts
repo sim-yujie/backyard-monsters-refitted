@@ -36,7 +36,7 @@ const command = z.discriminatedUnion("kind", [
     stacks: z.array(z.tuple([id, count])).max(10) }),
   z.strictObject({ kind: z.literal("hatch-preset-send"), slot: z.number().int().min(0).max(5) }),
   z.strictObject({ kind: z.literal("champion"), type: z.number().int().min(1).max(7) }),
-  z.strictObject({ kind: z.enum(["scout", "capture", "repair", "repeat"]), cell }),
+  z.strictObject({ kind: z.enum(["scout", "capture", "repair", "rebuild-traps", "repeat"]), cell }),
   z.strictObject({ kind: z.literal("kit"), cell, kit: z.number().int().min(1).max(3) }),
   z.strictObject({ kind: z.literal("garrison"), cell, id: z.number().int().nonnegative(),
     monster: z.string().regex(/^I?C[1-9][0-9]?$/), count: z.number().int().min(0).max(1000) }),
@@ -75,7 +75,7 @@ export const practiceController = (
   const season = start();
   if (season === null || (!shared && !dominionPracticeBots())) {
     ctx.status = Status.NOT_FOUND;
-    ctx.body = { error: "Monster Dominion is unavailable." };
+    ctx.body = { error: shared ? "Monster Dominion is switched off." : "Monster Dominion is unavailable." };
     return;
   }
   const body = (shared ? sharedRequest : practiceRequest).safeParse(ctx.request.body);

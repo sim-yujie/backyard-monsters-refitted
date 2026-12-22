@@ -5,17 +5,17 @@ import { RESOURCE_KEYS } from "../base/economy/resourceBudget.js";
 import { cullHousing } from "../yard/housing.js";
 import { armyView, clearHatching, hatch, removeHatching, saveHatchPreset, sendHatchPreset, switchChampion } from "./economy.js";
 import { fight } from "./fight.js";
-import { construct } from "./construction.js";
+import { construct, rebuildTraps } from "./construction.js";
 import { setGarrison } from "./bunker.js";
 import { botTurn } from "./bots.js";
 import { moveBuilding } from "./layout.js";
-import { applyDominionBlueprint } from "./blueprint.js";
+import { applyLayout } from "./blueprint.js";
 import { advanceLiveAttack, beginLiveAttack, closeExpiredAttacks, nextAttackExpiry, repeatLiveAttack } from "./liveAttack.js";
 import type { PracticeAction, PracticeView } from "./practiceTypes.js";
 import { DAY, dominionEndsAt, HOUR, spendDominionAction } from "./rules.js";
 import { dominionSampleTimes } from "./scoring.js";
 import {
-  adoptTerrain, advanceEconomy, buildings, canClaim, combatantBusy, economySources, isHuman, kitsOf, price, PracticeRefusal,
+  adoptTerrain, advanceEconomy, alertPlayer, coord, buildings, canClaim, combatantBusy, economySources, isHuman, kitsOf, price, PracticeRefusal,
   reachOf, refuse, scores, siteAt, startRepairs, tell, viewWorld, yardUnderAttack, type Site, type World,
 } from "./world.js";
 import { planDominionStarterKit } from "./yard.js";
@@ -58,7 +58,9 @@ export function capture(w: World, slot: number, site: Site) {
     const loser = w.seats[previous]!;
     if (loser.defence?.cell === site.id) delete loser.defence;
     trimHousing(w, previous);
-    tell(w, player.alias + " captured your outpost.", previous);
+    const lost = { by: player.alias, yard: { kind: "outpost", cell: site.id, ...coord(site.id) } } as const;
+    tell(w, player.alias + " captured your outpost.", previous, { kind: "lost", ...lost });
+    alertPlayer(w, { slot: previous, kind: "lost", ...lost });
   }
   for (const seat of w.seats) if (seat.repeat?.cell === site.id) delete seat.repeat;
   tell(w, "Outpost captured. Your storage grew by 10M per resource.", slot);
@@ -76,6 +78,7 @@ export function buildKit(w: World, slot: number, site: Site, kit: number) {
   site.health = {};
   site.damage = 0;
   site.repairs = 0;
+  delete site.firedTraps;
   trimHousing(w, slot);
 }
 
@@ -144,7 +147,7 @@ export async function play(w: World, action: PracticeAction, now: number, slot =
   if ("cell" in action && action.kind !== "attack-progress" && (!site || !reachOf(w, slot)(site.id, 2))) {
     refuse("This yard is beyond your sight.");
   }
-  if (combatantBusy(w, slot) && !["open", "setup", "refresh", "scout", "begin-attack", "attack-progress", "advance"].includes(action.kind)) {
+  if ((player.combat || combatantBusy(w, slot)) && !["open", "setup", "refresh", "scout", "begin-attack", "attack-progress", "advance"].includes(action.kind)) {
     refuse("Finish the battle before issuing new yard orders.");
   }
   // Preserve the attacker's exclusive claim even if the defender is online.
@@ -225,13 +228,16 @@ export async function play(w: World, action: PracticeAction, now: number, slot =
     }
     case "layout":
       if (site!.owner !== slot || site!.kind === "wild") return refuse("Choose your own yard.");
-      site!.buildings = applyDominionBlueprint(buildings(site!), action.positions, site!.kind);
+      applyLayout(site!, action.positions);
       message = "Layout saved.";
       break;
     case "repair":
       if (site!.owner !== slot) return refuse("Choose your own yard.");
       startRepairs(w, site!);
       message = "Repairs started.";
+      break;
+    case "rebuild-traps":
+      message = rebuildTraps(w, slot, site!);
       break;
     case "repeat":
     case "attack": {

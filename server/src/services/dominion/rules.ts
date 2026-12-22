@@ -6,6 +6,12 @@ export const FINALE_HOURS = 72;
 export const RESULTS_DAYS = 7;
 export const DAILY_ATTACKS = 100;
 export const DAILY_CHAMPION_SWITCHES = 1;
+/** An opened attack closes after this long unless monsters or a champion have landed. */
+export const EMPTY_ATTACK_SECONDS = 30;
+/** Time for the last order to arrive before the server closes an empty attack. */
+export const EMPTY_ATTACK_GRACE_SECONDS = 5;
+/** After an empty attack, how long before the same player can be attacked again. */
+export const EMPTY_ATTACK_WAIT_SECONDS = 300;
 
 export type DominionPhaseName = "registration" | "expansion" | "battle" | "finale" | "results";
 

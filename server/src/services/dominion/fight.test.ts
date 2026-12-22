@@ -87,7 +87,7 @@ describe("live Dominion combat", () => {
       attackerChampions, catapult, log, tick, false, view.defence);
     expect(expected.buildinghealthdata).not.toEqual(current.buildinghealthdata);
 
-    w.now = view.endsAt - 1;
+    w.now = view.startedAt + DOMINION_BATTLE_TICK_LIMIT / 40;
     const result = await advanceLiveAttack(w, 0, {
       kind: "attack-progress", attackId: view.id, cell: post.id, tick, events, finish: true,
     });
@@ -144,7 +144,6 @@ describe("live Dominion combat", () => {
     beginLiveAttack(w, 0, camp);
     expect(attacker.combat!.view.seed).toBe(initial.seed);
     expect(attacker.usage?.attacks).toBe(1);
-    await expect(fight(w, 1, camp, army)).rejects.toThrow("already in a battle");
     expect(attacker.economy.housed.C12).toBe(16);
     const events: LiveFlingEvent[] = [
       { kind: "fling", monsters: { C12: 12 }, r: 0, t: 17, x: -400, y: -350 },
@@ -152,6 +151,7 @@ describe("live Dominion combat", () => {
     ];
     const draft = { kind: "attack-progress", tick: 55, cell: camp.id, attackId: initial.id, events } as const;
     await advanceLiveAttack(w, 0, draft);
+    await expect(fight(w, 1, camp, army)).rejects.toThrow("already in a battle");
     // PostgreSQL jsonb sorting and undefined fields don't break append-only equality.
     attacker.combat = JSON.parse(JSON.stringify(attacker.combat));
     await expect(advanceLiveAttack(w, 0, { ...draft, events: [events[1]!] })).rejects.toThrow("clock");
@@ -179,14 +179,14 @@ describe("live Dominion combat", () => {
     const { w, camp, rival } = makeWorld();
     const attacker = w.seats[0]!;
     beginLiveAttack(w, 0, camp);
-    const { id, endsAt } = attacker.combat!.view;
+    const { id } = attacker.combat!.view;
     const checkpoint: PracticeAction = {
       kind: "attack-progress", attackId: id, cell: camp.id, tick: 17,
       events: [{ kind: "fling", monsters: { C12: 12 }, r: 0, t: 17, x: -400, y: -350 }],
     };
     await advanceLiveAttack(w, 0, checkpoint);
     expect(() => beginLiveAttack(w, 0, rival)).toThrow("already in a battle");
-    w.now = endsAt;
+    w.now = attacker.combat!.view.endsAt;
     await closeExpiredAttacks(w);
     expect(attacker.combat).toBeUndefined();
     expect(attacker.economy.housed.C12).toBe(4);

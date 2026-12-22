@@ -10,8 +10,13 @@ import {
 } from "./battle.js";
 import { assertAttackTarget, attackUsage, settleBattle, type PracticeFightResult } from "./fight.js";
 import type { LiveDominionAttack, LiveFlingEvent, PracticeAction } from "./practiceTypes.js";
-import { dominionEndsAt } from "./rules.js";
-import { buildings, inspectYard, refuse, saveBattleSite, wildAcademyOf, type Site, type World } from "./world.js";
+import {
+  dominionDailyBudget, dominionEndsAt, EMPTY_ATTACK_GRACE_SECONDS, EMPTY_ATTACK_SECONDS, EMPTY_ATTACK_WAIT_SECONDS,
+} from "./rules.js";
+import {
+  buildings, combatantBusy, inspectYard, isCurrentSite, reachOf, refuse, saveBattleSite, siteAt, wildAcademyOf, yardUnderAttack,
+  type Site, type World,
+} from "./world.js";
 
 const RESERVATION_SECONDS = ATTACK_COUNTDOWN_SECONDS + RETREAT_GRACE_SECONDS + 30;
 
@@ -20,6 +25,8 @@ export interface StoredDominionAttack {
   attackerChampions: ChampionData[];
   defenderChampions: ChampionData[];
   targetOwner: number | null;
+  /** The defence this battle was opened on, compared again when the first monsters land. */
+  defenceKey?: string;
 }
 
 const defenderOf = (
@@ -40,6 +47,15 @@ const catapultOf = ({ view }: StoredDominionAttack): BombAttacker => ({
   resources: view.attackerResources,
 });
 
+/** Everything a defender can change that would make the attacker's copy of the yard wrong. */
+const defenceKeyOf = (w: World, site: Site): string => JSON.stringify([
+  site.owner, site.kind, site.kit, site.lastHit, site.shield > w.now,
+  Object.values(buildings(site)).map(b => [b.id, b.t, b.l, b.fort, Number(b.X ?? b.x), Number(b.Y ?? b.y),
+    Object.entries(b.m ?? {}).sort(([a], [c]) => a.localeCompare(c))]).sort(([a], [c]) => Number(a) - Number(c)),
+  site.kind === "main" && site.owner !== null
+    ? w.seats[site.owner]!.economy.champion.filter(c => c.status === 0).map(c => c.t) : null,
+]);
+
 function snapshot(w: World, slot: number, site: Site): StoredDominionAttack {
   const attacker = w.seats[slot]!;
   const owner = site.owner === null ? undefined : w.seats[site.owner];
@@ -55,6 +71,7 @@ function snapshot(w: World, slot: number, site: Site): StoredDominionAttack {
     attackerChampions,
     defenderChampions,
     targetOwner: site.owner,
+    defenceKey: defenceKeyOf(w, site),
     view: {
       id: randomUUID(),
       ...target,
@@ -78,11 +95,71 @@ export function beginLiveAttack(w: World, slot: number, site: Site): void {
   if (existing?.view.cell === site.id) return;
   const attacker = assertAttackTarget(w, slot, site);
   const usage = attackUsage(w, slot, site);
-  attacker.combat = snapshot(w, slot, site);
-  saveBattleSite(w, site);
+  // Nothing is reserved yet: the defender keeps every order until monsters land.
+  const combat = snapshot(w, slot, site);
+  const landBy = Math.min(w.now + EMPTY_ATTACK_SECONDS, combat.view.endsAt);
+  combat.view.landBy = landBy;
+  combat.view.endsAt = Math.min(landBy + EMPTY_ATTACK_GRACE_SECONDS, combat.view.endsAt);
+  attacker.combat = combat;
   attacker.usage = usage;
-  // Entering combat relinquishes the main yard's damage protection.
-  w.sites[attacker.home]!.shield = 0;
+}
+
+const isLanding = (event: { kind: string; monsters?: Readonly<Record<string, number>>; champion?: unknown }): boolean =>
+  event.kind === "fling" && (!!event.champion || Object.values(event.monsters ?? {}).some(count => count > 0));
+
+/** Why monsters can no longer land on the yard this attack was opened on. */
+function landingRefusal(w: World, slot: number, combat: StoredDominionAttack, site: Site | undefined): string | null {
+  if (!site || !isCurrentSite(w, site) || site.owner !== combat.targetOwner || !reachOf(w, slot)(site.id)) {
+    return "This yard is no longer available.";
+  }
+  if (yardUnderAttack(w, site.id) || combatantBusy(w, slot) || (site.owner !== null && combatantBusy(w, site.owner))) {
+    return "Another battle started here first.";
+  }
+  return defenceKeyOf(w, site) === combat.defenceKey ? null : "The yard changed before your monsters landed.";
+}
+
+/** Close an attack that never took hold. Only the attacker's own empty attack costs anything. */
+function closeEmpty(w: World, slot: number, blocked: string | null): PracticeFightResult {
+  const attacker = w.seats[slot]!;
+  const { view, targetOwner } = attacker.combat!;
+  delete attacker.combat;
+  let message: string;
+  if (blocked) {
+    const usage = attacker.usage;
+    // Give the attack back only on the day it was spent.
+    if (usage && usage.attacks > 0 && dominionDailyBudget(w.startsAt, view.startedAt)?.day === usage.day) {
+      attacker.usage = { ...usage, attacks: usage.attacks - 1 };
+    }
+    message = `${blocked} Your army and your attack were not used.`;
+  } else {
+    message = "The attack closed because no monsters landed.";
+    if (targetOwner !== null) {
+      const waits = Object.entries(attacker.waits ?? {}).filter(([, until]) => until > w.now);
+      attacker.waits = { ...Object.fromEntries(waits), [targetOwner]: w.now + EMPTY_ATTACK_WAIT_SECONDS };
+      message += ` You can attack this player again in ${Math.ceil(EMPTY_ATTACK_WAIT_SECONDS / 60)} minutes.`;
+    }
+  }
+  const result = { message };
+  attacker.completedCombat = { id: view.id, cell: view.cell, result };
+  return result;
+}
+
+/** Lock the defender once the server's own replay shows monsters or a champion on the ground. */
+async function landIfArrived(w: World, slot: number, combat: StoredDominionAttack): Promise<string | null> {
+  const { view } = combat;
+  if (view.landBy === undefined || !view.events.some(isLanding)) return null;
+  const outcome = await replayDominionLive(defenderOf(view, combat.defenderChampions), combat.attackerChampions,
+    catapultOf(combat), checkpointLog(combat, view.events, view.tick), view.tick, false, view.defence);
+  if (!outcome.replay.events.some(isLanding)) return null;
+  const site = siteAt(w, view.cell);
+  const blocked = landingRefusal(w, slot, combat, site);
+  if (blocked) return blocked;
+  delete view.landBy;
+  view.endsAt = Math.min(view.startedAt + RESERVATION_SECONDS, dominionEndsAt(w.startsAt));
+  saveBattleSite(w, site!);
+  // Landing troops gives up the main yard's own damage protection.
+  w.sites[w.seats[slot]!.home]!.shield = 0;
+  return null;
 }
 
 function checkpointLog(attack: StoredDominionAttack, events: readonly LiveFlingEvent[], tick: number) {
@@ -123,6 +200,8 @@ export async function advanceLiveAttack(
   }
   view.events = log.events as readonly LiveFlingEvent[];
   view.tick = action.tick;
+  const blocked = await landIfArrived(w, slot, combat);
+  if (blocked) return closeEmpty(w, slot, blocked);
   if (action.finish || log.events.at(-1)?.kind === "retreat") return finishLiveAttack(w, slot, false);
   return { message: "" };
 }
@@ -131,6 +210,7 @@ async function finishLiveAttack(w: World, slot: number, abandoned: boolean): Pro
   const attacker = w.seats[slot]!;
   const combat = attacker.combat!;
   const { view } = combat;
+  if (view.landBy !== undefined) return closeEmpty(w, slot, null);
   const site = w.sites[view.cell]!;
   let result: PracticeFightResult = { message: "Attack ended before any army or Catapult shot landed." };
   if (view.events.some(event => event.kind === "fling" || event.kind === "bomb")) {

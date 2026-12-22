@@ -5,7 +5,7 @@ import { catapultLevelOf, chargeBombSpend } from "../base/combat/bombSpend.js";
 import { garrisonsAfterBattle } from "../base/combat/bunkerGarrison.js";
 import { lootPoints } from "../base/combat/lootPoints.js";
 import { withCampLootBonus } from "../base/campLootBonus.js";
-import { noAmounts } from "../base/economy/resourceBudget.js";
+import { noAmounts, RESOURCE_KEYS } from "../base/economy/resourceBudget.js";
 import { storedDamage } from "../base/storedDamage.js";
 import { OUTPOST_PROTECTION_SECONDS, TAKEOVER_GRANT_SECONDS } from "../maproom/v2/takeoverGrant.js";
 import { TAKEOVER_DAMAGE } from "../maproom/v2/takeoverRules.js";
@@ -13,7 +13,7 @@ import { creditResources } from "../yard/credit.js";
 import { simulateDominionBattleInWorker, type DominionBattleResult } from "./battle.js";
 import type { CatapultShot, Drop, LiveFlingEvent, PracticeView, Stock } from "./practiceTypes.js";
 import { HOUR, spendDominionAction } from "./rules.js";
-import { buildings, capOf, combatantBusy, groundAt, inspectYard, isCurrentSite, isHuman, reachOf, refuse, saveBattleSite, tell, wildAcademyOf, yardUnderAttack, type Seat, type Site, type World } from "./world.js";
+import { buildings, capOf, combatantBusy, groundAt, inspectYard, isCurrentSite, isHuman, reachOf, refuse, saveBattleSite, tell, alertPlayer, coord, waitFor, wildAcademyOf, yardUnderAttack, type FiredTrap, type Seat, type Site, type World } from "./world.js";
 
 const fightLocks = new WeakSet<World>();
 
@@ -40,8 +40,10 @@ const checkHousing = (housed: Readonly<Record<string, number>>, drops: readonly 
 const updateBuildings = (site: Site, outcome: DominionBattleResult) => {
   const fired = new Set(outcome.firedTraps);
   const left = garrisonsAfterBattle(buildings(site), outcome);
+  const used: FiredTrap[] = [];
   for (const [key, entry] of Object.entries(left)) {
     if (fired.has(Number(entry.id ?? key))) {
+      used.push({ id: Number(entry.id ?? key), t: entry.t, x: Number(entry.X ?? entry.x), y: Number(entry.Y ?? entry.y) });
       delete left[key];
       continue;
     }
@@ -49,6 +51,7 @@ const updateBuildings = (site: Site, outcome: DominionBattleResult) => {
     const { rE: _repairing, hp: _previousHealth, ...building } = entry;
     left[key] = building;
   }
+  if (used.length && site.owner !== null) site.firedTraps = [...(site.firedTraps ?? []), ...used];
   return left;
 };
 
@@ -74,10 +77,15 @@ export function assertAttackTarget(w: World, slot: number, site: Site): Seat {
   if (site.owner === slot) return refuse("You already own this yard.");
   if (!reachOf(w, slot)(site.id)) return refuse("This yard is outside your flinger range.");
   if (site.shield > w.now) return refuse("This yard is under damage protection.");
+  const wait = waitFor(w, slot, site.owner) - w.now;
+  if (wait > 0) {
+    return refuse(`Your last attack on this player landed no monsters. Try again in ${Math.ceil(wait / 60)} min.`);
+  }
   if (yardUnderAttack(w, site.id) || combatantBusy(w, slot) ||
     (site.owner !== null && combatantBusy(w, site.owner))) {
     return refuse("This yard or army is already in a battle.");
   }
+  if (attacker.combat && attacker.combat.view.cell !== site.id) return refuse("Finish your current battle first.");
   return attacker;
 }
 
@@ -154,6 +162,7 @@ export function settleBattle(
   const now = w.now;
   const loot = withCampLootBonus(outcome.loot, site.kind === "wild");
   const taken = { resources: { ...(owner?.economy.resources ?? resources) } };
+  const before = { ...taken.resources };
   defenderLootHandler(outcome.defenderDelta, taken);
   const damage = storedDamage(outcome.damage) ?? site.damage;
   const afterBuildings = updateBuildings(site, outcome);
@@ -194,7 +203,14 @@ export function settleBattle(
   const defended = `${attacker.alias} attacked your yard and left it at ${damage}% damage.`;
   if (owner && ownerSlot !== null && defenderYard) {
     owner.defence = { cell: site.id, yard: defenderYard, resources, replay: outcome.replay };
-    tell(w, defended, ownerSlot);
+    const lost = Object.fromEntries(RESOURCE_KEYS.map(key =>
+      [key, Math.max(0, Math.floor(before[key] - taken.resources[key]))])) as Stock;
+    const details = {
+      by: attacker.alias, damage, loot: lost,
+      yard: { kind: site.kind === "main" ? "main" : "outpost", cell: site.id, ...coord(site.id) },
+    } as const;
+    tell(w, defended, ownerSlot, { kind: "attacked", ...details });
+    alertPlayer(w, { slot: ownerSlot, kind: "attacked", ...details });
   }
   if (!attackerYard) return { message: defenderYard ? defended : `${attacker.alias} attacked ${name}.` };
   const skipped = liveEvents

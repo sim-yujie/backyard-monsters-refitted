@@ -85,9 +85,11 @@ test("can reserve combat on a previously empty tile without storing an unplayed 
   const cell = HOME + SIZE;
   const started = await play(w, { kind: "begin-attack", cell }, start);
   expect(started.attack?.yard).toMatchObject({ id: cell, name: "Kozu", kind: "wild" });
-  expect(w.sites[cell]?.generated).toBe(true);
+  // Nothing is reserved until monsters land.
+  expect(w.sites[cell]).toBeUndefined();
+  expect(started.cells.find(({ id }) => id === cell)?.battleEndsAt).toBeUndefined();
   const attackId = started.attack!.id;
-  // The reservation and camp survive the same JSON round trip used by storage.
+  // The open attack survives the same JSON round trip used by storage.
   const loaded = JSON.parse(JSON.stringify(w)) as typeof w;
   const finished = await play(loaded, {
     kind: "attack-progress", cell, attackId, tick: 0, events: [], finish: true,

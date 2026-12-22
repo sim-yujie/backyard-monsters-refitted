@@ -7,11 +7,17 @@ import { planBuild } from "../yard/build.js";
 import { finishBuildingJob } from "../yard/buildingJobs.js";
 import { planFortify } from "../yard/fortify.js";
 import { planUpgradeAction } from "../yard/upgrade.js";
-import { buildings, canClaim, refuse, type Site, type World } from "./world.js";
+import { ClientSafeError } from "../../middleware/clientSafeError.js";
+import { HATCHERY_TYPE, HCC_TYPE } from "../yard/hatchery.js";
+import { PRACTICE_EXPANSION } from "./layout.js";
+import { buildings, canClaim, refuse, type FiredTrap, type Site, type World } from "./world.js";
 
 export type ConstructionAction =
   | { kind: "build"; cell: number; type: number; x: number; y: number }
   | { kind: "upgrade" | "fortify"; cell: number; id: number };
+
+/** All hatching happens at the home Hatcheries, so these would do nothing in an outpost. */
+export const NO_USE_IN_OUTPOSTS: ReadonlySet<number> = new Set([HATCHERY_TYPE, HCC_TYPE]);
 
 /**
  * Validate and price the normal MR2 resource action, then complete just its
@@ -24,6 +30,9 @@ export function construct(w: World, slot: number, site: Site, action: Constructi
   }
   if (site.grant !== undefined && canClaim(w, site.grant, site)) {
     return refuse("This outpost is open for takeover.");
+  }
+  if (action.kind !== "fortify" && NO_USE_IN_OUTPOSTS.has(action.kind === "build" ? action.type : buildings(site)[String(action.id)]?.t ?? 0)) {
+    return refuse("Monsters only hatch in your Dominion Yard. This building would do nothing here.");
   }
   if (action.kind === "build" && (
     !Number.isSafeInteger(action.x) || !Number.isSafeInteger(action.y) || action.x % GRID !== 0 || action.y % GRID !== 0
@@ -61,4 +70,50 @@ export function construct(w: World, slot: number, site: Site, action: Constructi
   if (action.kind === "build") return `${name} built.`;
   if (action.kind === "upgrade") return `${name} upgraded to level ${building.l}.`;
   return `${name} fortified to level ${building.fort}.`;
+}
+
+/**
+ * Put fired traps back where they stood, at the normal build price. A trap
+ * whose spot is taken or can't be paid for stays on the list.
+ */
+export function rebuildTraps(w: World, slot: number, site: Site): string {
+  const owner = w.seats[slot];
+  if (!owner || site.owner !== slot || site.kind === "wild") return refuse("Choose your own yard.");
+  if (site.grant !== undefined && canClaim(w, site.grant, site)) return refuse("This outpost is open for takeover.");
+  const fired = site.firedTraps ?? [];
+  if (!fired.length) return refuse("No traps have fired here.");
+  const main = site.kind === "main";
+  const left: FiredTrap[] = [];
+  let standing = buildings(site);
+  let resources = owner.economy.resources;
+  let short = false;
+  for (const trap of fired) {
+    try {
+      const { report, slices } = planBuild({
+        type: main ? BaseType.MAIN : BaseType.OUTPOST,
+        ...(main && { storedata: { ENL: { q: PRACTICE_EXPANSION } } }),
+        resources, buildingdata: standing, buildinghealthdata: site.health,
+      }, { type: trap.t, x: trap.x, y: trap.y }, w.now);
+      const { [String(report.id)]: built, ...others } = slices.buildingdata;
+      // Keep the old number, so layouts saved before the battle still fit.
+      const id = others[String(trap.id)] ? report.id : trap.id;
+      standing = { ...others, [String(id)]: { ...built!, id, x: trap.x, y: trap.y, l: built!.l ?? 1 } };
+      resources = { ...resources };
+      for (const key of RESOURCE_KEYS) resources[key] -= report.cost[key];
+    } catch (error) {
+      if (!(error instanceof ClientSafeError)) throw error;
+      short ||= RESOURCE_KEYS.some(key => resources[key] < (costOf(trap.t, main ? "main" : "outpost")?.costs[0]?.[RESOURCE_KEYS.indexOf(key)] as number ?? 0));
+      left.push(trap);
+    }
+  }
+  const rebuilt = fired.length - left.length;
+  const why = short ? "You need more resources" : "Something stands in the way";
+  if (!rebuilt) return refuse(`${why}. No traps were rebuilt.`);
+  site.buildings = standing;
+  owner.economy.resources = resources;
+  if (left.length) site.firedTraps = left;
+  else delete site.firedTraps;
+  const health = toCombatYard({ buildingdata: standing, buildinghealthdata: site.health, kind: main ? "main" : "outpost" });
+  site.damage = Math.max(0, Math.floor(damagePercent(health, site.health)));
+  return `${rebuilt} ${rebuilt === 1 ? "trap" : "traps"} rebuilt.` + (left.length ? ` ${why} for the other ${left.length}.` : "");
 }
