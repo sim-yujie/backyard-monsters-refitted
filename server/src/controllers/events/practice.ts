@@ -73,7 +73,8 @@ export const practiceController = (
 ): Middleware => async (ctx) => {
   ctx.set("Cache-Control", "private, no-store");
   const season = start();
-  if (season === null || (!shared && !dominionPracticeBots())) {
+  // Private practice has its own clock, so it needs no season date.
+  if (shared ? season === null : !dominionPracticeBots()) {
     ctx.status = Status.NOT_FOUND;
     ctx.body = { error: shared ? "Monster Dominion is switched off." : "Monster Dominion is unavailable." };
     return;
@@ -94,7 +95,7 @@ export const practiceController = (
   const userid = ctx.authUser.userid;
   try {
     const practice = shared
-      ? await (await import("../../services/dominion/shared.js")).playShared(em(), userid, season, clock(), revision, action, clock)
+      ? await (await import("../../services/dominion/shared.js")).playShared(em(), userid, season!, clock(), revision, action, clock)
       : await (await import("../../services/dominion/store.js")).playPractice(em(), userid, clock(), revision, action);
     ctx.status = Status.OK;
     ctx.body = { error: 0, practice };

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { normaliseJsonBody } from "../../middleware/jsonBody.js";
-import { sharedRequest, practiceRequest } from "./practice.js";
+import { practiceController, practiceRequest, sharedRequest } from "./practice.js";
 
 test("a practice request accepts only commands, never an account, world state or combat result", () => {
   const command = { kind: "attack" as const, cell: 133, drops: [{ id: "C12", count: 7, x: 450, y: 0 }] };
@@ -40,4 +40,25 @@ test("the shared event accepts live checkpoints and rejects private controls or 
     { ...valid.action, events: [{ kind: "bomb", id: "tw3", t: 55, x: 20, y: 30 }] },
     { ...valid.action, events: [{ kind: "siege", weapon: "W1", t: 55, x: 20, y: 30 }] },
   ]) expect(sharedRequest.safeParse(normaliseJsonBody({ ...valid, action })).success).toBe(false);
+});
+
+test("private practice opens with no season date; the shared event does not", async () => {
+  const before = { env: process.env.ENV, node: process.env.NODE_ENV, bots: process.env.DOMINION_PRACTICE_BOTS };
+  Object.assign(process.env, { ENV: "local", NODE_ENV: "test", DOMINION_PRACTICE_BOTS: "true" });
+  try {
+    const status = async (shared: boolean) => {
+      const ctx = { set() {}, status: 0, body: undefined as unknown, request: { body: {} }, authUser: { userid: 1 } };
+      const noDatabase = () => { throw new Error("The database must not be reached."); };
+      await practiceController(noDatabase, shared, () => null)(ctx as never, async () => {});
+      return ctx.status;
+    };
+    // Past the season check: the empty order itself is what is refused.
+    expect(await status(false)).toBe(400);
+    expect(await status(true)).toBe(404);
+  } finally {
+    for (const [key, value] of [["ENV", before.env], ["NODE_ENV", before.node], ["DOMINION_PRACTICE_BOTS", before.bots]] as const) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 });
