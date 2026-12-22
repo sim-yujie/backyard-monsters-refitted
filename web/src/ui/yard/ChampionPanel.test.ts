@@ -634,6 +634,11 @@ describe("ChampionPanel: stats and Krallen", () => {
     expect(stat([gorgo(), krallen({ l: 5 })])!.textContent).not.toMatch(/Buff/);
   });
 
+  it("calls Krampus's chill on enemies a Debuff (owner, 22 Dec 2026)", () => {
+    const { element } = setup([gorgo({ t: 7, l: 6 })]);
+    expect(element.querySelector<HTMLElement>('[data-stat="buff"]')!.textContent).toBe("Debuff 30%");
+  });
+
   it("keeps Fomor's buff (its enrage) as Buff", () => {
     const { element } = setup([gorgo({ t: 3, l: 1 })]);
     expect(element.querySelector<HTMLElement>('[data-stat="buff"]')!.title).toMatch(/^Buff 10%/);

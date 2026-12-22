@@ -959,6 +959,15 @@ const specialShapeOf = (save: YardStore["save"], now: number): string => {
  */
 export const healthLabel = (view: Pick<ChampionView, "name">): string => `${view.name}'s health`;
 
+/**
+ * What a champion's `buffs` number is called: Krampus's is the chill he puts
+ * on enemy monsters near him, a debuff (owner, 22 Dec 2026).
+ */
+export const buffWord = (id: string): "Buff" | "Debuff" => (id === KRAMPUS_OWNED_ID ? "Debuff" : "Buff");
+
+/** The owned Krampus (`championCatalogue.ts`). */
+const KRAMPUS_OWNED_ID = "G7";
+
 /** The numbers on a champion's card: current, with what evolving (or the next food-bonus rank) adds. */
 export const statsBlock = (view: ChampionView): HTMLElement => {
   const wrap = document.createElement("div");
@@ -980,7 +989,7 @@ export const statsBlock = (view: ChampionView): HTMLElement => {
     ["Range", "range", formatAmount, null],
     krallen
       ? ["Storage", "buff", (value) => `+${value}%`, null, " in attacks"]
-      : ["Buff", "buff", (value) => `${value}%`, null],
+      : [buffWord(view.entry.id), "buff", (value) => `${value}%`, null],
   ];
   // At the top level the arrows show the next food-bonus rank instead of the
   // next level (window roll-out trim, 18 Dec 2026: no long sentence under the chips).
