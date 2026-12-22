@@ -11,6 +11,8 @@
  * `grantBanner` (`services/banners/banners.ts`), and paint its picture.
  */
 
+import { FAME_BANNER } from "./fame.js";
+
 /** How a banner is obtained. */
 export type BannerObtain =
   /** Every player owns it from the start (no row stored, so nobody needs a backfill). */
@@ -25,6 +27,12 @@ export interface BannerDef {
   /** How it is obtained, a few words for the Banners tab. */
   readonly how: string;
   readonly obtain: BannerObtain;
+  /**
+   * Its painting is not in the game yet: nobody sees the banner or can equip
+   * it, but it can already be given, so it is there the day the painting is.
+   * Take this off with the painting (`banners.test.ts` checks the two agree).
+   */
+  readonly artPending?: true;
 }
 
 /** Longest id, for the columns' checks (`20270108_CreatePlayerBanners.ts`). */
@@ -33,8 +41,19 @@ export const BANNER_ID_MAX = 32;
 /** The banner a player shows when they never picked one. */
 export const DEFAULT_BANNER = "backyard";
 
-export const BANNERS: readonly BannerDef[] = [
+/** Every banner, those still waiting for their painting too. */
+export const ALL_BANNERS: readonly BannerDef[] = [
   { id: "backyard", name: "The Backyard", how: "Every player's first banner", obtain: { kind: "starter" } },
+  {
+    id: FAME_BANNER,
+    name: "Backyard Hero",
+    how: "Get 100 fame from other players",
+    obtain: { kind: "granted", source: "reward" },
+    artPending: true,
+  },
 ];
+
+/** The banners in the game: those with their painting. */
+export const BANNERS: readonly BannerDef[] = ALL_BANNERS.filter((banner) => !banner.artPending);
 
 export const bannerById = (id: string): BannerDef | undefined => BANNERS.find((banner) => banner.id === id);

@@ -12,6 +12,8 @@ import { processPhoto } from "../../services/profile/photo.js";
 import { checkBio, PROFILE_REFUSAL_WORDS, type ProfileRefusal } from "../../services/profile/profileRules.js";
 import { readPhoto, readProfile, removeOwnPhoto, reportPhoto, saveBio, savePhoto } from "../../services/profile/profiles.js";
 import { readTitleList, showTitle } from "../../services/titles/titles.js";
+import { isFameReason } from "../../game-data/fame.js";
+import { giveFame, type FameRefusal } from "../../services/fame/fame.js";
 import { equipBanner, readBannerList } from "../../services/banners/banners.js";
 import { logger } from "../../utils/logger.js";
 
@@ -25,6 +27,7 @@ import { logger } from "../../utils/logger.js";
  *   POST /api/:apiVersion/bm/profile/photo           { photo }: a JPEG data URL; stored re-encoded at 128x128
  *   POST /api/:apiVersion/bm/profile/photo/remove    takes the own photo down
  *   POST /api/:apiVersion/bm/profile/:userid/report  "Report inappropriate image"
+ *   POST /api/:apiVersion/bm/profile/:userid/fame    { reason }: this week's fame, for good (beta 13, `services/fame/`)
  *   GET  /api/:apiVersion/profile/photos/:userid     the photo (an `<img>` sends no sign-in); `?v=` is the upload number
  *   GET  /api/:apiVersion/bm/titles                  the player's own titles, earned or not, and the shown one (beta 12)
  *   POST /api/:apiVersion/bm/titles/show             { title }: an earned title's id to show, or null for none
@@ -82,6 +85,17 @@ export const BANNER_REFUSAL_WORDS = {
   unknown: "That banner does not exist.",
   notOwned: "You do not own that banner yet.",
 } as const;
+
+/** Why fame was not given: 409 (404 for no such player). A block is never named. */
+export const FAME_REFUSAL_WORDS: Readonly<Record<FameRefusal | "badReason", string>> = {
+  self: "You can't give fame to yourself.",
+  notFound: "That player was not found.",
+  unavailable: "You can't give fame to this player.",
+  lowLevel: "You need level 20 to give fame.",
+  recently: "You gave this player fame in the last 4 weeks.",
+  usedThisWeek: "You already gave your fame this week.",
+  badReason: "Pick a reason.",
+};
 
 const refuseBanner = (ctx: Context, reason: keyof typeof BANNER_REFUSAL_WORDS): void => {
   ctx.status = Status.BAD_REQUEST;
@@ -163,6 +177,28 @@ export const mountProfileRoutes = (router: Router, deps: ProfileRouteDeps): void
     if (done.outcome === "self") return refuse(ctx, Status.BAD_REQUEST, "self");
     if (done.outcome === "noPhoto") return refuse(ctx, Status.CONFLICT, "noPhoto");
     ok(ctx, { reported: true, already: done.outcome === "already" });
+  });
+
+  // Fame (beta 13). The answer is the receiver's total and what the giver can
+  // do next; only the receiver's own bell says who gave it and why.
+  router.post(`${api}/bm/profile/:userid/fame`, apiVersion, ...deps.signedIn, limiters.write, async (ctx) => {
+    const userid = useridOf(ctx);
+    if (userid === null) return;
+    ctx.set("Cache-Control", "no-store");
+    const reason = (ctx.request.body as { reason?: unknown } | undefined)?.reason;
+    if (!isFameReason(reason)) {
+      ctx.status = Status.BAD_REQUEST;
+      ctx.body = { error: FAME_REFUSAL_WORDS.badReason, reason: "badReason" };
+      return;
+    }
+    const done = await giveFame(deps.em(), ctx.authUser.userid, userid, reason, now());
+    if (done.outcome === "refused") {
+      const why = done.give.reason;
+      ctx.status = why === "notFound" ? Status.NOT_FOUND : Status.CONFLICT;
+      ctx.body = { error: FAME_REFUSAL_WORDS[why], reason: why, giveFame: done.give };
+      return;
+    }
+    ok(ctx, { fame: done.total, giveFame: done.give });
   });
 
   router.get(`${api}/profile/photos/:userid`, apiVersion, limiters.image, async (ctx) => {

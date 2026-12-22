@@ -42,6 +42,8 @@ export type TitleRule =
   | { readonly kind: "frostmawThrone" }
   /** Achievement `id` earned (`save.achievements`, as the Achievements window counts it). */
   | { readonly kind: "achievement"; readonly id: number }
+  /** `need` fame received in all (`bym.fame`, beta 13). */
+  | { readonly kind: "fame"; readonly need: number }
   /** Joined before version 1.0 ({@link FOUNDER_JOINED_BEFORE}). */
   | { readonly kind: "founder" };
 
@@ -113,6 +115,10 @@ export const TITLES: readonly TitleDef[] = [
   { id: "always-on", name: "Always On", how: "Play 60 days in a row", group: "feat", rule: { kind: "achievement", id: 47 } },
   { id: "nosy", name: "Nosy", how: "Visit 30 yards in one day", group: "feat", rule: { kind: "achievement", id: 23 } },
   { id: "kozus-bane", name: "Kozu's Bane", how: "Attack Kozu camps 100 times", group: "feat", rule: { kind: "achievement", id: 26 } },
+  // Fame from other players (owner, 22 Dec 2026).
+  { id: "helping-hand", name: "Helping Hand", how: "Get 5 fame from other players", group: "feat", rule: { kind: "fame", need: 5 } },
+  { id: "good-neighbour", name: "Good Neighbour", how: "Get 25 fame from other players", group: "feat", rule: { kind: "fame", need: 25 } },
+  { id: "backyard-hero", name: "Backyard Hero", how: "Get 100 fame from other players", group: "feat", rule: { kind: "fame", need: 100 } },
   { id: "founder", name: "Founder", how: "Join before version 1.0", group: "feat", rule: { kind: "founder" } },
 ];
 
