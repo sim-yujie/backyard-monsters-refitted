@@ -641,7 +641,7 @@ export const WINDOWS: readonly WindowCase[] = [
   {
     // "Call the repairman!" (owner, 9 Dec 2026) at a three-figure count: the
     // monster, both lines of words and both answers in sight at every size.
-    // No close button, as Flash's: Start the repairs is its way out.
+    // No close button, as Flash's: Repair now is its way out.
     id: "damage-window",
     label: "Call the repairman!, 137 damaged buildings",
     panel: ".damage-window",

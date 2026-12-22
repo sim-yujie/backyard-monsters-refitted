@@ -122,28 +122,6 @@
   text-shadow: var(--kit-stroke-text);
 }
 
-/* The answers' hints: an icon and a word or two, on one line. */
-.win-repair .damage-window__hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.win-repair .damage-window__hint-icon {
-  flex: none;
-  width: 16px;
-  height: 16px;
-}
-
-/* Start the repairs: the silver second plate, not the old sunken box (damageWindow.css). */
-:root[data-skin] .win-repair.panel.kit .damage-window__start {
-  border-width: 0;
-}
-
-:root[data-skin] .win-repair.panel.kit .damage-window__start .damage-window__hint {
-  color: #d8f5c0;
-}
-
 /* ── All workers busy ───────────────────────────────────────────────────── */
 
 .win-workers {
@@ -1069,14 +1047,6 @@
 }
 
 /* ── Desk win-b8-1 (owner, 18 Dec 2026) ────────────────────────────────── */
-
-/* "Why is shop in a visible shaded pill": Repair Now's hint is plain words
-   like "Free · 1 hr", no dark pill (damageWindow.css gave it one). */
-:root[data-skin] .win-repair .damage-window__now .damage-window__hint {
-  padding: 0;
-  border-radius: 0;
-  background: none;
-}
 
 /* "Plain to gold": both cannons inside the slot's rim. The tile keeps clear
    of the 16 px rim, and the two pictures shrink to share its width. */

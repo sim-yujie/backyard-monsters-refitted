@@ -747,7 +747,7 @@ describe("AllianceWindow: my alliance", () => {
       const dialog = document.querySelector(".goal-remove-dialog")!;
       expect(dialog.textContent).toContain("Loot resources");
       expect(dialog.querySelector(".goal-remove-dialog__lost")!.textContent).toBe("Its progress is lost (2.24B / 2.25B).");
-      expect(dialog.querySelector(".goal-remove-dialog__once")!.textContent).toBe("It can't be set again this week.");
+      expect(dialog.textContent).not.toContain("again");
       [...dialog.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Remove")!.click();
       await flush();
       expect(progress.removeGoal).toHaveBeenCalledWith(8);
@@ -769,16 +769,17 @@ describe("AllianceWindow: my alliance", () => {
       expect(document.querySelector(".goal-remove-dialog")).toBeNull();
     });
 
-    it("Add swaps the cards for every kind with Easy / Medium / Hard; used kinds are greyed; Back returns", async () => {
+    it("Add swaps the cards for every kind with Easy / Medium / Hard; kinds already set are greyed; Back returns", async () => {
       const progress = fakeProgress();
       await openGoals("leader", progress);
       document.querySelector<HTMLButtonElement>(".alliance-goals__add")!.click();
       expect(document.querySelector(".alliance-goal")).toBeNull();
       const rows = [...document.querySelectorAll<HTMLElement>(".goal-pick")];
-      // Set now (loot) or removed this week (catapultHit, the server's `used`): greyed, after the rest, cannot be picked.
+      // Set this week (loot; catapultHit by the server's `used`): greyed, after the rest, cannot be picked.
       expect(rows.map((r) => r.dataset["kind"])).toEqual(["upgrade", "harvest", "loot", "catapultHit"]);
       expect(rows.map((r) => r.classList.contains("goal-pick--used"))).toEqual([false, false, true, true]);
       expect([...rows[2]!.querySelectorAll<HTMLButtonElement>(".goal-pick__tier")].every((b) => b.disabled)).toBe(true);
+      expect([...document.querySelectorAll(".goal-pick__used")].map((tag) => tag.textContent)).toEqual(["Set", "Set"]);
       const harvest = [...rows[1]!.querySelectorAll<HTMLButtonElement>(".goal-pick__tier")];
       expect(harvest.map((b) => b.textContent)).toEqual(["450M★15", "1.2B★37", "2.25B★70"]);
       expect(harvest[1]!.getAttribute("aria-label")).toBe("Harvest resources, Medium 1,200,000,000, 37 points");

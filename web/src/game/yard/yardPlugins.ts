@@ -45,8 +45,8 @@ export interface YardSceneControls {
   openMap(): void;
   /** Opens the window of the building that does a job (`YardSceneHooks.openMonsters`). */
   openMonsters(tab: MonstersTabId, focus?: MonstersFocus): void;
-  /** Opens the Shop; with "repairs", scrolled to its Repairs card (Flash's `STORE.ShowB(3, 1, ["FIX"])`). */
-  openShop(section?: "repairs"): void;
+  /** Opens the Shop. */
+  openShop(): void;
   /** Centres the camera on a yard point (`buildingdata` X/Y units). */
   centreOn(x: number, y: number): void;
   /** Whether the Yard Planner is open (the guide waits; tips do not show over it). */

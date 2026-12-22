@@ -161,10 +161,10 @@ describe("damageWindowPlugin", () => {
     expect(window_()).toBeNull();
   });
 
-  it("Start the repairs: Repair all on the wire, Flash's repair sound, and the window goes", async () => {
+  it("Repair now: Repair all on the wire, Flash's repair sound, and the window goes", async () => {
     visit([snapper(1, { hp: 100 }), snapper(2, { hp: 50 })]);
     await vi.advanceTimersByTimeAsync(FIRST_LOOK_MS);
-    button(/Start the repairs/).click();
+    button(/Repair now/).click();
     await vi.advanceTimersByTimeAsync(0);
     expect(window_()).toBeNull();
     expect(api.all).toHaveBeenCalledTimes(1);
@@ -175,24 +175,11 @@ describe("damageWindowPlugin", () => {
     expect(Object.values(store.save.buildingdata ?? {}).every((one) => one.rE)).toBe(true);
   });
 
-  it("Repair Now: the same repairs, then the Shop on its Repairs card", async () => {
-    visit([snapper(1, { hp: 100 })]);
-    await vi.advanceTimersByTimeAsync(FIRST_LOOK_MS);
-    button(/Repair Now/).click();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(window_()).toBeNull();
-    expect(api.all).toHaveBeenCalledTimes(1);
-    // Paying happens in the Shop, priced as the building panel prices it: nothing bought here.
-    expect(api.now).not.toHaveBeenCalled();
-    expect(openShop).toHaveBeenCalledWith("repairs");
-    expect(sound).not.toHaveBeenCalled();
-  });
-
   it("opens once a visit: not again on the same visit, again on the next", async () => {
     const yard = [snapper(1, { hp: 100 })];
     visit(yard);
     await vi.advanceTimersByTimeAsync(FIRST_LOOK_MS);
-    button(/Start the repairs/).click();
+    button(/Repair now/).click();
     await vi.advanceTimersByTimeAsync(FIRST_LOOK_MS + 10 * RETRY_MS);
     expect(window_()).toBeNull();
     leave();
@@ -213,7 +200,7 @@ describe("damageWindowPlugin", () => {
     visit([snapper(1, { hp: 100 })]);
     api.all = vi.fn(() => Promise.reject(new Error("Repairs are off for a moment.")));
     await vi.advanceTimersByTimeAsync(FIRST_LOOK_MS);
-    button(/Start the repairs/).click();
+    button(/Repair now/).click();
     await vi.advanceTimersByTimeAsync(0);
     expect(document.querySelector(".notice")?.textContent).toContain("Repairs are off for a moment.");
   });
@@ -246,7 +233,7 @@ describe("used traps", () => {
     const arm = vi.fn() as unknown as typeof armTrapsAction;
     visit([snapper(1, { hp: 5 })], { firedtraps: traps, arm });
     vi.advanceTimersByTime(FIRST_LOOK_MS);
-    button(/Start the repairs/).click();
+    button(/Repair now/).click();
     await Promise.resolve();
     expect(api.all).toHaveBeenCalled();
     expect(arm).not.toHaveBeenCalled();

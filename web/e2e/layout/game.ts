@@ -784,7 +784,7 @@ export const openRaidAlert = async (page: Page): Promise<boolean> => {
 /**
  * "Call the repairman!" (owner, 9 Dec 2026) at its busiest count, from the
  * build's preview (`__damageWindow(137)`): the real window, its answers doing
- * nothing. Closed by `closeAll` the way it opened, or by Start the repairs.
+ * nothing. Closed by `closeAll` the way it opened, or by Repair now.
  */
 export const openDamageWindow = async (page: Page): Promise<boolean> => {
   const opened = await page.evaluate(() => {

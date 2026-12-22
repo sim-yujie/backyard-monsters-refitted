@@ -31,10 +31,8 @@ import { screenBusy } from "./announcements";
  * it shut like the other pop-ups that open by themselves (`quietLogin.ts`),
  * except with the dev switch `?damageWindow=1`, for pictures.
  *
- * **Start the repairs** is Repair all (`POST /bm/yard/repair` `all=1`), with
- * Flash's `repair1` sound. **Repair Now** starts the same repairs and opens
- * the Shop on its Repairs card (Flash's `STORE.ShowB(3, 1, ["FIX"])`), where
- * Repair everything now (`FIX`) is priced as the building panel prices it.
+ * **Repair now** is Repair all (`POST /bm/yard/repair` `all=1`), free, with
+ * Flash's `repair1` sound. Flash's paid answer is gone (owner, 22 Dec 2026).
  *
  * Used traps alone never open it (owner, 22 Dec 2026: no pop-up for them);
  * when damage does, its Arm all button arms them (`usedTraps.ts`).
@@ -127,7 +125,6 @@ export const damageWindowPlugin =
           answered(() => {
             sound();
           }),
-        onRepairNow: () => answered(() => mounts.scene.openShop("repairs")),
       });
       // The count follows the store while it is open; it goes by itself once
       // nothing is left to start (another device repaired them).

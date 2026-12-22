@@ -28,7 +28,6 @@ export const previewDamageWindow = (
     // A full yard's traps, all used: the longest Arm all.
     arm: BUSY_ARM,
     onStart: () => undefined,
-    onRepairNow: () => undefined,
   });
   return () => view.close();
 };
