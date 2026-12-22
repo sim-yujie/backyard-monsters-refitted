@@ -1,6 +1,6 @@
 # Monster Dominion
 
-A two-week free-for-all on separate, wrapping Map Room 2 worlds. Players get an equal starting yard and a fresh alias. After play ends, only their world sees the usernames behind those aliases.
+A two-week free-for-all on separate, wrapping Map Room 2 worlds. Players get an equal starting yard and a fresh alias. Aliases are all anyone ever sees: the results never show usernames.
 
 ## Beta 13 key item
 
@@ -16,7 +16,7 @@ Every new player starts from the same maxed layout. **Layout** opens the native 
 2. In private practice, press **Start Practice**. Choose **Practice Time → Hatch 7 D.A.V.E.**, then **Full batch**. Open **Map → Training camp → Attack**. Select a monster, your champion and Krallen and tap a clear landing zone. Confirm both champions deploy together. Try an ordinary camp directly from its map tile and through **Look inside → Attack**. Capture the camp and purchase a Regular Kit. Reopen the outpost from the map.
 3. Hatch again. Choose **Practice Time → Start Day 2**, then **Map → Rival in range**. Test Catapult, Retreat and Repeat. The army and attack budget belong to this event only.
 4. Advance an hour. Open **More → Defences** and check **Watch defence** for an available replay. Select a building to start repairs if needed. Return to the main yard and verify that your permanent account still loads.
-5. Open **Map → Standings** and advance through Day 14 to test the final 72 hourly standings samples. In a shared world, use **View standings** after the close to see usernames beside aliases in your own world.
+5. Open **Map → Standings** and advance through Day 14 to test the final 72 hourly standings samples. In a shared world, **View standings** after the close shows aliases only, with your own row marked **You**.
 
 ## Configuration
 
@@ -28,7 +28,7 @@ Apply server migrations through `20270113_CreateDominionLog`. The season is run 
 - Every change is recorded under **Changes** (`bym.dominion_log`). A world that fails to update is named there and in the server log, and the other worlds keep running.
 - `DOMINION_START_UTC` pins the season on a local test server only and locks the dashboard controls. Other servers ignore it. `DOMINION_ENABLED` is no longer used.
 - `DOMINION_PRACTICE_BOTS=on` with `ENV=local` adds **Play vs bots**. Each practice account owns its own private save. Resetting it has no effect on the registered season.
-- Bots fill the empty seats of every shared world at the draw. They keep an alias during play, are labelled **Bot** in the results and never receive the title.
+- Bots fill the empty seats of every shared world at the draw. No player response, text or notification marks a seat as a bot, during play or after it, and no text claims that every rival is a person. Bots never receive the title. If a bot finishes first, nobody gets it and the results say nothing about it. Only the admin dashboard shows how many seats bots fill.
 - The card's **Rules** and **View** actions stay in game. The Events window provides the same actions when the Notice Board is disabled.
 
 A season has seven registration days, fourteen game days and seven results days. The draw balances rooms of up to 16 on a 32 × 32 wrapping hex grid. It separates accounts sharing a verified Discord identity or a confirmed season-specific `group_key`, including overlapping groups. Unlinked identities cannot be identified reliably. No network or browser fingerprint is used.
@@ -37,15 +37,17 @@ A season has seven registration days, fourteen game days and seven results days.
 
 | Server time | What the caller sees |
 | --- | --- |
-| Registration | Their own registration status and the reveal policy. World assignment and roster stay hidden. |
+| Registration | Their own registration status and that they play under an alias. World assignment and roster stay hidden. |
 | First 24 hours | World number, aliases and a marker for the caller. Tribe attacks only under the gameplay rules. |
 | Day 2 through Day 11 | Same aliases. PvP becomes available under the gameplay rules. |
 | Last 72 hours | Same aliases through the final second. One Empire Points observation at each hour's close. |
-| From the end timestamp | Roster with current usernames beside aliases in the caller's world. No profile or messaging links. |
+| From the end timestamp | The same aliases with the final standings. No usernames, profile or messaging links. |
 
-`POST /api/:apiVersion/bm/events/dominion/register` accepts only the numeric `startsAt` from the Events response. The signed-in account determines the entrant. Retries are idempotent. `GET /api/:apiVersion/bm/events` includes an optional `dominion` view. In live phases its per-player fields are exactly `alias` and `you`. The database query selects usernames only in results. Both routes use private, non-cacheable responses. Deleting an account cascades to its entries.
+`POST /api/:apiVersion/bm/events/dominion/register` accepts only the numeric `startsAt` from the Events response. The signed-in account determines the entrant. Retries are idempotent. `GET /api/:apiVersion/bm/events` includes an optional `dominion` view. Its per-player fields are exactly `alias` and `you` in every phase. The database query never selects usernames. Both routes use private, non-cacheable responses. Deleting an account cascades to its entries. A banned or deleted player keeps their alias in the roster and standings, so a gap never shows which seats were people.
 
 During play the map, replays, activity and leaderboard use aliases. There are no profile, chat, mail or alliance actions in the event. A rival scout hides traps, garrisons and exact building levels. Battle participants receive the combat data required for a deterministic replay after an attack commits. A player may still recognise a shared layout or a voluntarily disclosed alias.
+
+Bot seats and player seats must send the same fields. Both kinds of attack settle through `settleBattle`, and both kinds of takeover through `capture`, so put any new message or field there and not in `bots.ts`. `services/dominion/hiddenBots.test.ts` plays each scene twice, once with a bot in the seat, and compares the responses.
 
 ## Gameplay and persistence
 
