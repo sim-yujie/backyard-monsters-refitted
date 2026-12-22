@@ -43,6 +43,7 @@ import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { monsterPicture } from "@/ui/monsters/LockerTab";
 import { resourceAmount } from "@/ui/resourceIcon";
 import "@/ui/styles/champion.css";
+import { aboutSwitch, storyPage, type AboutView } from "./aboutSwitch";
 import { modesBlock, modesShape, savedStance, showsModes } from "./championModes";
 import { HealthBar } from "./healthBar";
 import { ShinyButton } from "./ShinyButton";
@@ -1027,8 +1028,6 @@ export const statsBlock = (view: ChampionView): HTMLElement => {
   return wrap;
 };
 
-export type AboutView = "stats" | "story";
-
 /**
  * Stats | Story (owner, 13 Dec 2026, beta 12): a two-way switch over the
  * stats, Stats first and shown by default; Story shows the champion's story
@@ -1038,44 +1037,7 @@ export type AboutView = "stats" | "story";
 export const aboutBlock = (view: ChampionView, shown: AboutView, onPick: (pick: AboutView) => void): HTMLElement => {
   const story = championStory(view.entry.id);
   if (!story) return statsBlock(view);
-  const block = document.createElement("div");
-  block.className = "champion__about";
-  block.dataset["about"] = shown;
-  const tabs = document.createElement("div");
-  tabs.className = "champion__about-tabs";
-  tabs.setAttribute("role", "tablist");
-  tabs.setAttribute("aria-label", `${view.entry.name}: stats or story`);
-  const picks = [
-    ["stats", "Stats"],
-    ["story", "Story"],
-  ] as const;
-  for (const [pick, label] of picks) {
-    const tab = document.createElement("button");
-    tab.type = "button";
-    tab.className = "champion__about-tab";
-    tab.dataset["about"] = pick;
-    tab.setAttribute("role", "tab");
-    tab.setAttribute("aria-selected", String(pick === shown));
-    tab.textContent = label;
-    tab.addEventListener("click", () => {
-      if (pick !== shown) onPick(pick);
-    });
-    tabs.append(tab);
-  }
-  const panel = document.createElement("div");
-  panel.className = "champion__about-panel";
-  panel.setAttribute("role", "tabpanel");
-  panel.setAttribute("aria-label", shown === "story" ? `${view.entry.name}'s story` : "Stats");
-  if (shown === "story") {
-    const text = document.createElement("p");
-    text.className = "champion__story";
-    text.textContent = story;
-    panel.append(text);
-  } else {
-    panel.append(statsBlock(view));
-  }
-  block.append(tabs, panel);
-  return block;
+  return aboutSwitch(view.entry.name, shown, [shown === "story" ? storyPage(story) : statsBlock(view)], onPick);
 };
 
 /** What the tick compares to decide whether the body must be rebuilt. */

@@ -516,6 +516,7 @@
  * Stats | Story (owner, 13 Dec 2026, beta 12): a small segmented switch over
  * the stats, like the tab's Cage | Chamber | Abilities switch; Story shows the
  * champion's story in the stats' place. Tokens only, so both looks colour it.
+ * The Monster Locker's plate has the same switch (`ui/yard/aboutSwitch.ts`).
  */
 .champion__about {
   display: flex;
@@ -2005,14 +2006,14 @@
 }
 
 /* Stats | Story and Offensive | Defensive | Hybrid: the two-way tin switch. */
-:root[data-skin] .win-champion .champion__about-tabs {
+:root[data-skin] :is(.win-champion, .locker) .champion__about-tabs {
   gap: 4px;
   padding: 0;
   border: 0;
   background: none;
 }
 
-:root[data-skin] .win-champion :is(.champion__about-tab, .champion__mode-tab) {
+:root[data-skin] :is(.win-champion, .locker) :is(.champion__about-tab, .champion__mode-tab) {
   border: 0 solid transparent;
   border-radius: 0;
   border-image: var(--kit-seg) var(--kit-seg-slice) fill / var(--kit-seg-width) stretch;
@@ -2023,13 +2024,13 @@
   text-shadow: var(--kit-stroke-text);
 }
 
-:root[data-skin] .win-champion :is(.champion__about-tab, .champion__mode-tab)[aria-selected="true"] {
+:root[data-skin] :is(.win-champion, .locker) :is(.champion__about-tab, .champion__mode-tab)[aria-selected="true"] {
   border-image-source: var(--kit-seg-on);
   color: var(--kit-ink-dark);
   text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
 }
 
-:root[data-skin] .win-champion .champion__about-tab {
+:root[data-skin] :is(.win-champion, .locker) .champion__about-tab {
   min-height: 34px;
   min-width: 76px;
 }
@@ -2044,7 +2045,7 @@
 }
 
 /* The story (approved words, restyle only): a cream page pinned on the plate. */
-:root[data-skin] .win-champion .champion__story {
+:root[data-skin] :is(.win-champion, .locker) .champion__story {
   max-width: 72ch;
   padding: 12px 16px;
   border: 0;

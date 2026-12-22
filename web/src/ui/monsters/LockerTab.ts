@@ -11,9 +11,11 @@ import {
   lockerRows,
   overdriveBlocked,
   overdriveEndsAt,
+  rowStory,
   runningUnlock,
   startGate,
   type LockerRow,
+  type RowStory,
   type RunningUnlock,
   type UnlockGate,
 } from "@/game/monsters/lockerModel";
@@ -26,6 +28,7 @@ import { gameIcon, iconAmount } from "@/ui/gameIcon";
 import { lockArt } from "@/ui/lockArt";
 import "@/ui/styles/hatch.css";
 import "@/ui/styles/locker.css";
+import { aboutSwitch, storyPage, type AboutView } from "@/ui/yard/aboutSwitch";
 import { whyWrap } from "@/ui/yard/whyBubble";
 import { resourceAmount } from "@/ui/resourceIcon";
 import { ShinyButton } from "@/ui/yard/ShinyButton";
@@ -43,8 +46,9 @@ import { refusalText } from "@/ui/dom";
  * obtainable monster as the Hatch tab's cards, each saying only what is left
  * (its price short, its time left, the locker level it waits for, a padlock);
  * beside them (under them on a phone) the chosen monster's plate: name,
- * Details (the blurb), its numbers, what unlocking costs and takes, Unlock
- * and Instant. A greyed button says why on a tap (`whyBubble`).
+ * Stats (its numbers, and Details: the blurb) or Story (`rowStory`: readable
+ * once the monster is unlocked), what unlocking costs and takes, Unlock and
+ * Instant. A greyed button says why on a tap (`whyBubble`).
  *
  * What is offered, why a button is disabled and every price come from
  * `game/monsters/lockerModel.ts`; the requests go through the store's queue
@@ -86,6 +90,8 @@ export class LockerTab implements MonstersTab {
   private confirmingCancel = false;
   /** The plate's Details: the monster's blurb shown. */
   private detailsOpen = false;
+  /** Stats or Story, kept from one monster to the next while the window is open. */
+  private about: AboutView = "stats";
   private runningRefs: RunningRefs | null = null;
   /** Long-lived Shiny buttons, so an armed one survives the redraws. */
   private readonly shiny = new Map<string, ShinyButton>();
@@ -421,8 +427,9 @@ export class LockerTab implements MonstersTab {
   }
 
   /**
-   * The chosen monster's plate, as the Hatch tab's: picture, name and
-   * Details (the blurb), its four numbers; then what unlocking it costs and
+   * The chosen monster's plate, as the Hatch tab's: picture and name; Stats
+   * (its four numbers and Details, the blurb) or Story, the Champion Cage's
+   * switch; then what unlocking it costs and
    * takes, Unlock (about two thirds) and Instant. A greyed button says why on
    * a tap (whyBubble); the plate's one hint is the reason only when the
    * player can do something about it here (a locker level, putty), never
@@ -517,7 +524,22 @@ export class LockerTab implements MonstersTab {
     }
 
     facts.append(stats, details);
-    this.detail.replaceChildren(head, facts, blurb, action);
+    const story = rowStory(row);
+    const about = story
+      ? aboutSwitch(
+          monster.name,
+          this.about,
+          this.about === "story" ? [storyView(story, monster.name)] : [facts, blurb],
+          (pick) => {
+            this.about = pick;
+            this.render();
+            revealPicked(this.list);
+          },
+        )
+      : null;
+    // locker.css gives the story more room on a phone on its side.
+    this.detail.dataset["about"] = about ? this.about : "stats";
+    this.detail.replaceChildren(head, ...(about ? [about] : [facts, blurb]), action);
   }
 
   private select(id: string, redraw = true): void {
@@ -673,6 +695,15 @@ export const describe = (markup: string): Node[] => {
   }
   if (bold) nodes.push(bold);
   return nodes;
+};
+
+/** The story on its page, or the page still shut: a padlock and what opens it. */
+const storyView = (story: RowStory, name: string): HTMLElement => {
+  if (story.kind === "open") return storyPage(story.text);
+  const page = storyPage(`Unlock ${name} to read its story.`);
+  page.classList.add("locker-detail__story--locked");
+  page.prepend(lockArt(22, "locker-detail__story-lock"));
+  return page;
 };
 
 /** The one line that says why Start is disabled; a putty (Sulfur) shortfall with its icon. */
