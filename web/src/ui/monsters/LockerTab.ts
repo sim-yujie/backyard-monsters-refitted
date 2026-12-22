@@ -185,6 +185,7 @@ export class LockerTab implements MonstersTab {
 
     this.plainButtons = [];
     const used = new Set<string>();
+    const rackMoved = this.running.hidden !== !running;
     this.renderRunning(running, used);
     this.renderList(rows);
     this.renderDetail(rows.find((row) => row.monster.id === this.selected) ?? null, used);
@@ -196,6 +197,8 @@ export class LockerTab implements MonstersTab {
       }
     }
     this.syncPending();
+    // The rack came or went and the list is shorter or taller: keep the picked card in sight.
+    if (rackMoved) revealPicked(this.list);
     // Without preventScroll the browser scrolls the list to the redrawn copy:
     // on a phone that threw the list about on a tap (the Hatch tab's bug, 13 Nov).
     if (focusKey) this.element.querySelector<HTMLElement>(`[data-focus-key="${focusKey}"]`)?.focus({ preventScroll: true });
@@ -529,7 +532,7 @@ export class LockerTab implements MonstersTab {
       ? aboutSwitch(
           monster.name,
           this.about,
-          this.about === "story" ? [storyView(story, monster.name)] : [facts, blurb],
+          this.about === "story" ? [storyView(story, monster.name, state.kind === "unlocking")] : [facts, blurb],
           (pick) => {
             this.about = pick;
             this.render();
@@ -537,7 +540,7 @@ export class LockerTab implements MonstersTab {
           },
         )
       : null;
-    // locker.css gives the story more room on a phone on its side.
+    // locker.css moves Hatch to make room for the story on a short upright phone.
     this.detail.dataset["about"] = about ? this.about : "stats";
     this.detail.replaceChildren(head, ...(about ? [about] : [facts, blurb]), action);
   }
@@ -548,7 +551,10 @@ export class LockerTab implements MonstersTab {
     // Another monster's Instant is a different price: never carry an armed one across.
     this.shiny.get("instant")?.destroy();
     this.shiny.delete("instant");
-    if (redraw) this.render();
+    if (!redraw) return;
+    this.render();
+    // A taller plate may have covered the picked card on a phone.
+    revealPicked(this.list);
   }
 
   private shinyButton(key: string, label: string, onSpend: () => void): ShinyButton {
@@ -698,9 +704,11 @@ export const describe = (markup: string): Node[] => {
 };
 
 /** The story on its page, or the page still shut: a padlock and what opens it. */
-const storyView = (story: RowStory, name: string): HTMLElement => {
+const storyView = (story: RowStory, name: string, unlocking: boolean): HTMLElement => {
   if (story.kind === "open") return storyPage(story.text);
-  const page = storyPage(`Unlock ${name} to read its story.`);
+  const page = storyPage(
+    unlocking ? `Story opens once ${name} is unlocked.` : `Unlock ${name} to read its story.`,
+  );
   page.classList.add("locker-detail__story--locked");
   page.prepend(lockArt(22, "locker-detail__story-lock"));
   return page;

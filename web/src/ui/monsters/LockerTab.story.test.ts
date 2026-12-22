@@ -77,8 +77,8 @@ const setup = (lockerdata: LockerData, type: "main" | "inferno" = "main") => {
 type Setup = ReturnType<typeof setup>;
 
 /** The page is shut: the one line and a padlock, no part of the story anywhere in the tab. */
-const expectShut = ({ element, page }: Setup, id: string, name: string): void => {
-  expect(page()).toBe(`Unlock ${name} to read its story.`);
+const expectShut = ({ element, page }: Setup, id: string, name: string, unlocking = false): void => {
+  expect(page()).toBe(unlocking ? `Story opens once ${name} is unlocked.` : `Unlock ${name} to read its story.`);
   expect(element.querySelector(".champion__story svg")).not.toBeNull();
   for (const sentence of monsterStory(id)!.split(/(?<=[.!?])\s+/)) {
     expect(element.innerHTML).not.toContain(sentence);
@@ -127,9 +127,9 @@ describe("LockerTab: Stats | Story", () => {
     const tab = setup({ C1: { t: 2 }, C4: { t: 1, s: T0 - 10, e: T0 + 60 } });
     tab.pick("C4");
     tab.view("story");
-    expectShut(tab, "C4", "Fink");
+    expectShut(tab, "C4", "Fink", true);
     tab.passTo(T0 + 59);
-    expectShut(tab, "C4", "Fink");
+    expectShut(tab, "C4", "Fink", true);
     tab.passTo(T0 + 61);
     expectOpen(tab, "C4");
   });
@@ -140,7 +140,7 @@ describe("LockerTab: Stats | Story", () => {
     tab.view("story");
     expectShut(tab, "C5", "Eye-ra");
     tab.store.mergeWrite({ lockerdata: { C1: { t: 2 }, C5: { t: 1, s: T0, e: T0 + 500 } } });
-    expectShut(tab, "C5", "Eye-ra");
+    expectShut(tab, "C5", "Eye-ra", true);
     tab.store.mergeWrite({ lockerdata: { C1: { t: 2 } } });
     expectShut(tab, "C5", "Eye-ra");
     tab.store.mergeWrite({ lockerdata: { C1: { t: 2 }, C5: { t: 2 } } });
