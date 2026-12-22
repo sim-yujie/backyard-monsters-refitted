@@ -156,6 +156,42 @@ export const contentItems = (kit: Pick<StarterKitSummary, "contents">): KitConte
 
 export const contentLines = (kit: Pick<StarterKitSummary, "contents">): string[] => contentItems(kit).map((item) => item.line);
 
+/**
+ * What is in the kit as pictures (owner, desk win-b8-1, 18 Dec 2026: "too
+ * wordy ... replaced with icons? Players also dont care about building count,
+ * only whats in it"): each building's picture with how many and the level; its
+ * line in words for a hover and a screen reader. Monster Dominion's kit window
+ * shows the same (owner, 22 Dec 2026).
+ */
+export const kitContentsList = (kit: Pick<StarterKitSummary, "name" | "contents">): HTMLUListElement => {
+  const list = document.createElement("ul");
+  list.className = "starter-card__contents";
+  list.setAttribute("aria-label", `In the ${kit.name}`);
+  for (const content of contentItems(kit)) {
+    const item = document.createElement("li");
+    item.className = "starter-card__item";
+    item.title = content.line;
+    item.setAttribute("aria-label", content.line);
+    const art = document.createElement("img");
+    art.className = "starter-card__item-art";
+    art.src = buildPicture(content.type, "outpost").url;
+    art.alt = "";
+    art.decoding = "async";
+    art.loading = "lazy";
+    const many = document.createElement("span");
+    many.className = "starter-card__item-count";
+    many.setAttribute("aria-hidden", "true");
+    many.textContent = `×${formatAmount(content.count)}`;
+    const level = document.createElement("span");
+    level.className = "starter-card__item-level";
+    level.setAttribute("aria-hidden", "true");
+    level.textContent = content.level;
+    item.append(art, many, level);
+    list.append(item);
+  }
+  return list;
+};
+
 /** "1,000,000 Twigs and 500,000 Putty": what a short pool misses, in words. */
 export const shortfallText = (shortfall: KitOffer["shortfall"]): string => {
   const parts = (["r1", "r2", "r3"] as const)
@@ -453,35 +489,7 @@ export class StarterKitPicker {
     name.className = "starter-card__name";
     name.textContent = kit.name;
 
-    // What is in the kit as pictures (owner, desk win-b8-1, 18 Dec 2026:
-    // "too wordy ... replaced with icons? Players also dont care about
-    // building count, only whats in it"): each building's picture with how
-    // many and the level; its line in words for a hover and a screen reader.
-    const list = document.createElement("ul");
-    list.className = "starter-card__contents";
-    list.setAttribute("aria-label", `In the ${kit.name}`);
-    for (const content of contentItems(kit)) {
-      const item = document.createElement("li");
-      item.className = "starter-card__item";
-      item.title = content.line;
-      item.setAttribute("aria-label", content.line);
-      const art = document.createElement("img");
-      art.className = "starter-card__item-art";
-      art.src = buildPicture(content.type, "outpost").url;
-      art.alt = "";
-      art.decoding = "async";
-      art.loading = "lazy";
-      const many = document.createElement("span");
-      many.className = "starter-card__item-count";
-      many.setAttribute("aria-hidden", "true");
-      many.textContent = `×${formatAmount(content.count)}`;
-      const level = document.createElement("span");
-      level.className = "starter-card__item-level";
-      level.setAttribute("aria-hidden", "true");
-      level.textContent = content.level;
-      item.append(art, many, level);
-      list.append(item);
-    }
+    const list = kitContentsList(kit);
 
     const price = document.createElement("div");
     price.className = "starter-card__price";

@@ -131,6 +131,10 @@ it("requires confirming a resource-paid kit on an owned live outpost", async () 
   const { command } = fixture(false, "outpost");
   menu.kits();
   expect(bodyButton("Buy Regular Kit").disabled).toBe(false);
+  // What is in a kit is pictures, as in the game's own Starter Kits window.
+  const items = [...document.querySelectorAll(".win-starter .starter-card:first-child .starter-card__item")];
+  expect(items.length).toBeGreaterThan(5);
+  expect(items.every(item => item.querySelector("img") && item.getAttribute("aria-label"))).toBe(true);
   expect(bodyButton("Buy Mega Kit").getAttribute("aria-disabled")).toBe("true");
   bodyButton("Buy Regular Kit").click();
   expect(command).not.toHaveBeenCalled();

@@ -18,6 +18,7 @@ import { STARTER_KIT_SUMMARIES } from "@/game/yard/starterKitData";
 import type { YardRenderer } from "@/game/yard/YardRenderer";
 import type { Yard, YardBuilding } from "@/game/yard/yardModel";
 import { el } from "@/ui/dom";
+import { formatCompact } from "@/ui/format";
 import type { Notices } from "@/ui/maproom/Notices";
 import { BuildingWindow } from "@/ui/monsters/BuildingWindow";
 import { Popup } from "@/ui/Popup";
@@ -25,7 +26,7 @@ import { costAmounts } from "@/ui/resourceIcon";
 import { BuildMenu, PLACING_LAYER_CLASS, PlacementBar, spotSentence } from "@/ui/yard/BuildMenu";
 import { BuildingPanel } from "@/ui/yard/BuildingPanel";
 import { MAP_ROOM_TYPE } from "@/ui/yard/buildingActions";
-import { KIT_WARNING, contentItems } from "@/ui/yard/StarterKitPicker";
+import { KIT_WARNING, kitContentsList } from "@/ui/yard/StarterKitPicker";
 import { eventYardLoad } from "./eventYardLoad";
 import { buildCosts, developmentOffer, NOT_SOLD } from "./YardRules";
 import { allow } from "./why";
@@ -269,17 +270,15 @@ export class BuildingMenu {
     if (this.busy || this.closed || !this.canBuild || !tile) return;
     this.select(null);
     const { resources } = this.options.state;
-    const popup = this.openPopup("Starter Kits", "kit kit-picker");
+    const popup = this.openPopup("Starter Kits", "kit-picker kit win-starter");
     const cards = el("div", "kit-picker__cards");
     for (const kit of STARTER_KIT_SUMMARIES) {
       const card = el("article", "starter-card");
       const img = el("img", "starter-card__picture");
       img.alt = "";
       showKitPicture(img, kit);
-      const contents = el("ul", "starter-card__contents");
-      for (const item of contentItems(kit)) contents.append(el("li", "", item.line));
       const price = el("div", "starter-card__price");
-      price.append(costAmounts(kit.resources) ?? "Free");
+      price.append(costAmounts(kit.resources, formatCompact) ?? "Free");
       const reason = tile.damage > 0 ? "Repair this outpost before replacing its kit."
         : (["r1", "r2", "r3"] as const).some(key => kit.resources[key] > resources[key])
           ? "You need more resources." : null;
@@ -288,7 +287,7 @@ export class BuildingMenu {
         const back = control("Back", () => { popup.setContent(cards); popup.focusFirst(); });
         const details = el("div", "kit-picker__confirm");
         details.append(el("h3", "", kit.name), el("p", "", "This kit finishes immediately."),
-          costAmounts(kit.resources) ?? "Free");
+          costAmounts(kit.resources, formatCompact) ?? "Free");
         if (Object.keys(tile.buildingdata).length > 1) details.append(el("p", "kit-picker__warning", KIT_WARNING));
         const actions = el("div", "kit-picker__actions");
         actions.append(back, confirm);
@@ -296,10 +295,11 @@ export class BuildingMenu {
         popup.setContent(details);
         popup.focusFirst();
       }, false, true), reason);
+      // Above the button, so the three buttons stay on one line.
+      if (reason) price.append(el("p", "kit-picker__blocked", reason));
       const buttons = el("div", "starter-card__buttons");
       buttons.append(buy);
-      card.append(img, el("h3", "starter-card__name", kit.name), contents, price, buttons);
-      if (reason) card.append(el("p", "", reason));
+      card.append(img, el("h3", "starter-card__name", kit.name), kitContentsList(kit), price, buttons);
       cards.append(card);
     }
     popup.setContent(cards);
