@@ -4,9 +4,11 @@ import { infernoConfig } from "../../config/InfernoConfig.js";
 import { playerAchievementsAnswer } from "../../controllers/achievements/player.js";
 import { EVENTS, type EventDefinition } from "../../game-data/events/events.js";
 import { FOUNDER_JOINED_BEFORE, TITLES, titleById, titlesInPlay, type TitleDef, type TitleGroup, type TitleRule } from "../../game-data/titles.js";
+import { WINNER_TITLES, winnerTitleById } from "../../game-data/winnerTitles.js";
 import { logger } from "../../utils/logger.js";
 import { titleRarity, type TitleRarity } from "./rarity.js";
 import { heldStaffTitle, staffTitlesOf } from "./staffTitles.js";
+import { winsOf, type TitleWin } from "./winners/winnerStore.js";
 
 /**
  * Player titles (beta 12, `game-data/titles.ts`): which a player has earned,
@@ -23,6 +25,9 @@ import { heldStaffTitle, staffTitlesOf } from "./staffTitles.js";
  *
  * SHOWN = `bym.player_profile.title`, set only to a title the player earned
  * ({@link showTitle}); another player's profile shows it as stored.
+ *
+ * WINNER TITLES (`game-data/winnerTitles.ts`) are apart: only a settled
+ * event's stored places prove one (`winners/`), read here and never worked out.
  *
  * Staff titles (The Architect, Warden) are neither earned nor stored: the
  * role is asked each time (`staffTitles.ts`).
@@ -47,6 +52,8 @@ export interface TitleView {
   earned: boolean;
   /** Unix seconds it was first seen earned; earned only. */
   earnedAt?: number;
+  /** A winner title's place and event, once won. */
+  win?: TitleWin;
 }
 
 /** The shown title as profiles carry it. */
@@ -55,6 +62,8 @@ export interface ShownTitle {
   name: string;
   /** How many players hold it, as a colour (`rarity.ts`): the client only colours. */
   rarity: TitleRarity;
+  /** A winner title's place and event, the line under it. */
+  win?: TitleWin;
 }
 
 export interface TitleList {
@@ -228,22 +237,39 @@ const shownTitleId = async (em: EntityManager, userid: number): Promise<string |
   return row?.title ?? null;
 };
 
+/** The winner titles, won ones marked, as the list's first entries. */
+const winnerViews = (wins: Awaited<ReturnType<typeof winsOf>>): TitleView[] =>
+  WINNER_TITLES.map(({ id, name, how }) => {
+    const win = wins.get(id);
+    return {
+      id,
+      name,
+      how,
+      group: "event",
+      rarity: "winner",
+      earned: win !== undefined,
+      ...(win && { earnedAt: win.endedAt, win: { place: win.place, event: win.event } }),
+    };
+  });
+
 /**
- * The player's own title list: every title in play in the catalogue's order,
+ * The player's own title list: the winner titles, then every title in play in the catalogue's order,
  * earned or not, and the shown one. A title out of play (`INFERNO_NEXT` off)
  * is listed only for a player who already holds it. A staff title comes
  * first, and only for who holds its role: nobody else learns of it here.
  */
 export const readTitleList = async (em: EntityManager, userid: number, now: Date = new Date()): Promise<TitleList> => {
-  const [earned, shown, staff] = await Promise.all([
+  const [earned, shown, staff, wins] = await Promise.all([
     earnedTitles(em, userid, now),
     shownTitleId(em, userid),
     staffTitlesOf(em, userid),
+    winsOf(em, userid),
   ]);
   const inPlay = new Set(titlesInPlay(infernoConfig.next).map((title) => title.id));
   return {
     titles: [
       ...staff.map(({ id, name, how, group }): TitleView => ({ id, name, how, group, rarity: "staff", earned: true })),
+      ...winnerViews(wins),
       ...TITLES.filter((title) => inPlay.has(title.id) || earned.has(title.id)).map((title): TitleView => {
         const at = earned.get(title.id);
         return {
@@ -257,7 +283,7 @@ export const readTitleList = async (em: EntityManager, userid: number, now: Date
         };
       }),
     ],
-    shown: shown && (earned.has(shown) || staff.some((title) => title.id === shown)) ? shown : null,
+    shown: shown && (earned.has(shown) || wins.has(shown) || staff.some((title) => title.id === shown)) ? shown : null,
   };
 };
 
@@ -272,9 +298,10 @@ export const showTitle = async (
 ): Promise<ShowTitleResult> => {
   // A staff title nobody but its holder knows of is "unknown" to everyone else.
   if (titleId !== null && !(await heldStaffTitle(em, userid, titleId))) {
-    if (!titleById(titleId)) return { outcome: "unknown" };
-    const earned = await earnedTitles(em, userid, now);
-    if (!earned.has(titleId)) return { outcome: "notEarned" };
+    const winner = winnerTitleById(titleId) !== undefined;
+    if (!winner && !titleById(titleId)) return { outcome: "unknown" };
+    const held = winner ? await winsOf(em, userid) : await earnedTitles(em, userid, now);
+    if (!held.has(titleId)) return { outcome: "notEarned" };
   }
   await em.execute(
     `INSERT INTO bym.player_profile (userid, bio, photo_version, photo_hidden, upload_blocked, updated_at, title)
@@ -285,8 +312,14 @@ export const showTitle = async (
   return { outcome: "shown", shown: titleId };
 };
 
-/** A stored shown title as a profile carries it; null for none or one no longer in the catalogue. */
-export const shownTitleOf = (stored: string | null | undefined): ShownTitle | null => {
+/**
+ * A stored shown title as a profile carries it; null for none or one no
+ * longer in the catalogue. `win`: the player's win of it (`shownWinSql`);
+ * without one a winner title is not shown.
+ */
+export const shownTitleOf = (stored: string | null | undefined, win: TitleWin | null = null): ShownTitle | null => {
+  const winner = stored ? winnerTitleById(stored) : undefined;
+  if (winner) return win && { id: winner.id, name: winner.name, rarity: "winner", win };
   const title = stored ? titleById(stored) : undefined;
   return title ? { id: title.id, name: title.name, rarity: titleRarity(title.id) } : null;
 };
@@ -296,10 +329,11 @@ export const profileTitleOf = async (
   em: EntityManager,
   userid: number,
   stored: string | null | undefined,
+  win: TitleWin | null = null,
 ): Promise<ShownTitle | null> => {
   if (!stored) return null;
   const staff = await heldStaffTitle(em, userid, stored);
-  return staff ? { id: staff.id, name: staff.name, rarity: "staff" } : shownTitleOf(stored);
+  return staff ? { id: staff.id, name: staff.name, rarity: "staff" } : shownTitleOf(stored, win);
 };
 
 /**

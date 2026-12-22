@@ -64,6 +64,7 @@ describe.skipIf(!dbName)("event progress on a real database", () => {
       "data",
       "created_at",
       "updated_at",
+      "counter_at",
     ]);
     const [seen] = await sql(
       `SELECT is_nullable FROM information_schema.columns WHERE table_schema = 'bym' AND table_name = 'user' AND column_name = 'whatsnew_seen'`

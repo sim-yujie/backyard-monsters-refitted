@@ -222,6 +222,7 @@ const deleteSteps = (u: number): DeleteStep[] => [
   { label: "announcement gifts they claimed", table: "announcement_claim", where: `userid = ?`, params: [u] },
   { label: "achievement counts from before beta 13", table: "achievement_past", where: `userid = ?`, params: [u] },
   { label: "titles earned", table: "player_title", where: `userid = ?`, params: [u] },
+  { label: "event wins (winner titles)", table: "event_winner", where: `userid = ?`, params: [u] },
   { label: "banners owned", table: "player_banner", where: `userid = ?`, params: [u] },
   { label: "profile (bio and photo)", table: "player_profile", where: `userid = ?`, params: [u] },
   { label: "outpost names and pins", table: "outpost_label", where: `userid = ?`, params: [u] },

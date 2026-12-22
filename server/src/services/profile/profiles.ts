@@ -14,6 +14,7 @@ import {
 import { visiblePhotoVersion, visiblePhotoWhere } from "./visiblePhoto.js";
 import { markUsers } from "../maproom/live/liveMarks.js";
 import { profileTitleOf, type ShownTitle } from "../titles/titles.js";
+import { shownWinSql, type TitleWin } from "../titles/winners/winnerStore.js";
 import { shownBannerOf } from "../banners/banners.js";
 
 /**
@@ -99,6 +100,7 @@ interface ProfileRow {
   photo_at: Date | string | null;
   upload_blocked: boolean | null;
   title: string | null;
+  title_win: TitleWin | null;
   banner: string | null;
 }
 
@@ -142,7 +144,8 @@ export const readProfile = async (
             s.points, s.basevalue, s.thlevel, s.empirepoints, s.created_at AS joined,
             a.name AS alliance,
             (SELECT count(*) FROM bym.friend f WHERE f.userid = u.userid) AS friends,
-            p.bio, p.photo_version, (p.photo IS NOT NULL) AS has_photo, p.photo_hidden, p.photo_at, p.upload_blocked, p.title, p.banner
+            p.bio, p.photo_version, (p.photo IS NOT NULL) AS has_photo, p.photo_hidden, p.photo_at, p.upload_blocked, p.title, p.banner,
+            ${shownWinSql("p.userid", "p.title")} AS title_win
        FROM bym."user" u
        LEFT JOIN bym.save s ON s.basesaveid = u.save_basesaveid
        LEFT JOIN bym.alliance a ON a.id = u.alliance_id
@@ -211,7 +214,7 @@ export const readProfile = async (
     own,
     reported,
     photoState,
-    title: await profileTitleOf(em, Number(row.userid), row.title),
+    title: await profileTitleOf(em, Number(row.userid), row.title, row.title_win),
     banner: shownBannerOf(row.banner),
   };
 };

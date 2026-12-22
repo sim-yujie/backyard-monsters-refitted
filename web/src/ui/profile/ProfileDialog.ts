@@ -151,12 +151,12 @@ export class ProfileDialog {
 
   /** Draws `profile` as the window's content. */
   show(profile: Profile): void {
-    // The account badge shows the player's own photo; tell it what this one is.
-    if (profile.own) recordOwnProfile(profile);
+    const shown = this.picked ? { ...profile, title: this.picked.title, banner: this.picked.banner } : profile;
+    // The account badge shows the player's own photo and card; tell it what these are now.
+    if (profile.own) recordOwnProfile(shown);
     const body = el("div", "profile");
     body.dataset["userid"] = String(profile.userid);
     const editing = profile.own && !this.asOthers;
-    const shown = this.picked ? { ...profile, title: this.picked.title, banner: this.picked.banner } : profile;
     // A friend's profile wears the friend marker before the name (beta 7).
     const badge = profile.own ? null : friendBadge(friendMarkOf(profile.userid), 24, "profile__friend");
     const card = playerCard(cardPlayerOf(shown), {

@@ -54,6 +54,23 @@ describe("the player card", () => {
     expect(cardTitleLine({ id: "d", name: "D" }).dataset["rarity"]).toBe("common");
   });
 
+  it("a winner title has the crown, its place and event under it, and lights the card's edge", () => {
+    const title = { id: "last-bastion", name: "Last Bastion", rarity: "winner" as const, win: { place: 1, event: "Wild Monster Invasion" } };
+    for (const size of ["full", "large", "strip"] as const) {
+      const card = playerCard({ ...player, title }, { size });
+      expect(card.classList.contains("pcard--winner")).toBe(true);
+      const line = card.querySelector<HTMLElement>(".pcard-title--winner")!;
+      expect(line.textContent).toBe("Last Bastion");
+      expect(line.querySelector(".pcard-title__crown")).not.toBeNull();
+      expect(line.title).toBe("Last Bastion (#1 Wild Monster Invasion)");
+      expect(line.nextElementSibling?.className).toBe("pcard-win");
+      expect(line.nextElementSibling?.textContent).toBe("#1 Wild Monster Invasion");
+    }
+    const gold = playerCard({ ...player, title: { ...title, rarity: "legendary", win: undefined } as never }, { size: "full" });
+    expect(gold.classList.contains("pcard--winner")).toBe(false);
+    expect(gold.querySelector(".pcard-win, .pcard-title__crown")).toBeNull();
+  });
+
   it("the own card is a button with a key, and says Pick a title without one", () => {
     const onOpen = vi.fn();
     const card = playerCard({ ...player, title: null }, { size: "full", own: true, onOpen });

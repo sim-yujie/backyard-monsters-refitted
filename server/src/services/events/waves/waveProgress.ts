@@ -52,11 +52,11 @@ export const sqlWaveProgressStore: WaveProgressStore = {
     if (!Number.isInteger(wave) || wave < 1) return false;
     const rows = await sql(em).execute<{ counter: number }[]>(
       wave === 1
-        ? `INSERT INTO bym.event_progress AS p (userid, event_id, counter) VALUES (?, ?, 1)
-           ON CONFLICT (userid, event_id) DO UPDATE SET counter = 1, updated_at = now()
+        ? `INSERT INTO bym.event_progress AS p (userid, event_id, counter, counter_at) VALUES (?, ?, 1, now())
+           ON CONFLICT (userid, event_id) DO UPDATE SET counter = 1, updated_at = now(), counter_at = now()
             WHERE p.counter = 0
            RETURNING counter`
-        : `UPDATE bym.event_progress SET counter = ?, updated_at = now()
+        : `UPDATE bym.event_progress SET counter = ?, updated_at = now(), counter_at = now()
             WHERE userid = ? AND event_id = ? AND counter = ?
            RETURNING counter`,
       wave === 1 ? [userid, runId] : [wave, userid, runId, wave - 1]
