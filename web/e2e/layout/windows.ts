@@ -1040,10 +1040,12 @@ export const WINDOWS: readonly WindowCase[] = [
     open: (page) => openDominion(page, "kits"),
   },
   // An outpost's own monster windows, full: its queues, Housing, Juicer and Bunker.
+  // A hatch window's first list is its queue: on a phone on its side the
+  // monsters start below it, as in the normal game.
   ...(
     [
-      ["dominion-hatchery", "Hatchery", "queues", 13, ".hatch-monster"],
-      ["dominion-hcc", "Hatchery Control Centre", "army", 16, ".hatch-monster"],
+      ["dominion-hatchery", "Hatchery", "queues", 13, ".hatch-slot"],
+      ["dominion-hcc", "Hatchery Control Centre", "army", 16, ".hatch-slot"],
       ["dominion-housing", "Housing", "army", 15, ".housing-living__tile"],
       ["dominion-juicer", "Monster Juicer", "army", 9, ".housing-juice__row"],
       ["dominion-bunker", "Monster Bunker", "army", 22, ".bunker__row"],
@@ -1054,6 +1056,8 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".building-window",
     items,
     tabs: false,
+    // The Bunker's two lists scroll inside the window's own scroll box.
+    ...(type === 22 && { list: ".housing__scroll" }),
     open: async (page) => (await openDominion(page, view)) && openBuildingWindow(page, type),
   })),
   {
