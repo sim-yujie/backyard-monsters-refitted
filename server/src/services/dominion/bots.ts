@@ -13,7 +13,7 @@ import { buildKit, capture } from "./play.js";
 import type { Drop } from "./practiceTypes.js";
 import { DAY, HOUR, dominionDailyBudget } from "./rules.js";
 import {
-  buildings, canClaim, combatantBusy, economySources, distance, isHuman, kitsOf, price, PracticeRefusal, reachOf, SIZE, siteAt, startRepairs, tell, territory, yardUnderAttack,
+  buildings, canClaim, combatantBusy, economySources, distance, isHuman, kitsOf, price, PracticeRefusal, reachOf, SIZE, siteAt, startRepairs, territory, yardUnderAttack,
   type Site, type World,
 } from "./world.js";
 
@@ -141,15 +141,9 @@ const buildBotKit = (w: World, slot: number, site: Site): void => {
   if (kit) buildKit(w, slot, site, kit.id);
 };
 
-const claimAndBuild = (w: World, slot: number, site: Site): void => {
+export const claimAndBuild = (w: World, slot: number, site: Site): void => {
   capture(w, slot, site);
   buildBotKit(w, slot, site);
-  // Notify only players who could scout the site after the takeover.
-  w.seats.forEach((_, recipient) => {
-    if (isHuman(w, recipient) && reachOf(w, recipient)(site.id, 2)) {
-      tell(w, w.seats[slot]!.alias + " claimed an outpost nearby.", recipient);
-    }
-  });
 };
 
 export const recruitBotArmy = (w: World, slot: number): void => {

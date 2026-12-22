@@ -218,8 +218,7 @@ async function finishLiveAttack(w: World, slot: number, abandoned: boolean): Pro
     const outcome = await replayDominionLive(defenderOf(view, combat.defenderChampions), combat.attackerChampions,
       catapultOf(combat), log, abandoned ? DOMINION_BATTLE_TICK_LIMIT : view.tick, abandoned, view.defence);
     if (outcome.replay.events.some(event => event.kind === "fling" || event.kind === "bomb")) {
-      const opponentYard = site.owner === null ? undefined
-        : { ...view.yard, mine: true, canCapture: false, inRange: true, captureCost: 0 };
+      const opponentYard = site.owner === null ? undefined : view.yard;
       result = settleBattle(w, slot, site, outcome, view.resources, view.yard, opponentYard, {
         cell: view.cell,
         drops: [],
@@ -259,5 +258,5 @@ export async function repeatLiveAttack(
   }
   attacker.usage = usage;
   return settleBattle(w, slot, site, outcome, view.resources, view.yard,
-    site.owner === null ? undefined : { ...view.yard, mine: true, inRange: true, canCapture: false, captureCost: 0 });
+    site.owner === null ? undefined : view.yard);
 }

@@ -63,6 +63,12 @@ export function capture(w: World, slot: number, site: Site) {
     alertPlayer(w, { slot: previous, kind: "lost", ...lost });
   }
   for (const seat of w.seats) if (seat.repeat?.cell === site.id) delete seat.repeat;
+  // Everyone else who can see the tile hears of it, whoever took it. The loser has their own line.
+  w.seats.forEach((_, recipient) => {
+    if (recipient !== slot && recipient !== previous && reachOf(w, recipient)(site.id, 2)) {
+      tell(w, player.alias + " claimed an outpost nearby.", recipient);
+    }
+  });
   tell(w, "Outpost captured. Your storage grew by 10M per resource.", slot);
 }
 

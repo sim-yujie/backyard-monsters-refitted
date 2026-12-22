@@ -11,7 +11,7 @@ import { OUTPOST_PROTECTION_SECONDS, TAKEOVER_GRANT_SECONDS } from "../maproom/v
 import { TAKEOVER_DAMAGE } from "../maproom/v2/takeoverRules.js";
 import { creditResources } from "../yard/credit.js";
 import { simulateDominionBattleInWorker, type DominionBattleResult } from "./battle.js";
-import type { CatapultShot, Drop, LiveFlingEvent, PracticeView, Stock } from "./practiceTypes.js";
+import type { CatapultShot, Drop, LiveFlingEvent, PracticeView, PracticeYard, Stock } from "./practiceTypes.js";
 import { HOUR, spendDominionAction } from "./rules.js";
 import { buildings, capOf, combatantBusy, groundAt, inspectYard, isCurrentSite, isHuman, reachOf, refuse, saveBattleSite, tell, alertPlayer, coord, waitFor, wildAcademyOf, yardUnderAttack, type FiredTrap, type Seat, type Site, type World } from "./world.js";
 
@@ -150,9 +150,17 @@ async function resolveFight(
   return settleBattle(w, slot, site, outcome, resources, attackerYard, defenderYard, acceptedPlan);
 }
 
+/**
+ * The defender's copy of their yard for the replay. Every attack goes through
+ * here, so its fields never show which kind of seat attacked.
+ */
+const defenceYard = (
+  { flinger: _flinger, firedTraps: _fired, battleEndsAt: _ends, waitUntil: _wait, ...yard }: PracticeYard,
+): PracticeYard => ({ ...yard, mine: true, inRange: true, canCapture: false, captureCost: 0 });
+
 export function settleBattle(
   w: World, slot: number, site: Site, outcome: DominionBattleResult, resources: Stock,
-  attackerYard?: PracticeView["yard"], defenderYard?: PracticeView["yard"],
+  attackerYard?: PracticeYard, defenderYard?: PracticeYard,
   repeat?: Seat["repeat"], liveEvents?: readonly LiveFlingEvent[],
 ): PracticeFightResult {
   const attacker = w.seats[slot]!;
@@ -202,7 +210,7 @@ export function settleBattle(
 
   const defended = `${attacker.alias} attacked your yard and left it at ${damage}% damage.`;
   if (owner && ownerSlot !== null && defenderYard) {
-    owner.defence = { cell: site.id, yard: defenderYard, resources, replay: outcome.replay };
+    owner.defence = { cell: site.id, yard: defenceYard(defenderYard), resources, replay: outcome.replay };
     const lost = Object.fromEntries(RESOURCE_KEYS.map(key =>
       [key, Math.max(0, Math.floor(before[key] - taken.resources[key]))])) as Stock;
     const details = {
