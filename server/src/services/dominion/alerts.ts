@@ -67,6 +67,6 @@ export const announceStart = async (em: EntityManager, startsAt: number): Promis
     "SELECT userid, world, alias FROM bym.dominion_entry WHERE starts_at = ? AND userid IS NOT NULL AND world IS NOT NULL", [startsAt]);
   for (const { userid, world, alias } of rows) {
     await send(em, userid, [plainJob("dominionStarted",
-      `${EVENT} has started. You are ${alias} in World ${world}. Pick Dominion under your portrait to enter.`)]);
+      `${EVENT} has started. You are ${alias} in World ${world}. Open your list of yards and pick Dominion Yard.`)]);
   }
 };

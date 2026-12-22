@@ -49,6 +49,7 @@ import {
 import { QueueView } from "./queue";
 import { ServerFundView } from "./serverFund";
 import { ShinyView } from "./shiny";
+import { DominionSeasonView } from "./dominion";
 import { EventsView, liveLine, type EventsCalls } from "./events";
 import { fetchLive, type LiveSummary } from "./eventsApi";
 import { MaintenanceView } from "./maintenance";
@@ -301,6 +302,8 @@ class Dashboard {
     onLive: (running, now) =>
       this.setLive({ now, count: running.length, running: running.map((r) => ({ ref: r.ref, name: r.name, kind: r.kind, endsAt: r.endsAt, playersToday: r.live?.playersToday ?? null })) }),
   });
+  /** Monster Dominion's season, under the schedule. */
+  private readonly dominion = new DominionSeasonView({ say: (message) => this.say(message) });
   /** Whether the Events page has read the schedule once. */
   private eventsRead = false;
   /** The events running now, for the menu badge and Home, or null before they are read. */
@@ -506,7 +509,7 @@ class Dashboard {
     replace(this.sections.shiny.body, this.shiny.element);
     replace(this.sections.announcements.body, this.announcements.element);
     replace(this.sections.serverfund.body, this.serverFund.element);
-    replace(this.sections.events.body, this.events.element);
+    replace(this.sections.events.body, this.events.element, this.dominion.element);
     // "+ Schedule event" beside the page title.
     const eventsTitle = this.sections.events.element.querySelector(".page-heading h1");
     if (eventsTitle) {
@@ -603,7 +606,10 @@ class Dashboard {
       void this.loadHealth();
       void this.loadLive();
       // A run that has started becomes locked: the open Events page reads again (not while a sheet is open).
-      if (this.view === "events" && this.eventsRead && !this.events.hasSheet) void this.events.refresh();
+      if (this.view === "events" && this.eventsRead && !this.events.hasSheet) {
+        void this.events.refresh();
+        void this.dominion.refresh();
+      }
     }, HEALTH_REFRESH_MS);
     // The game signing in again in another tab ends the token this page
     // started with and saves the new one; take it up straight away.
@@ -665,7 +671,7 @@ class Dashboard {
   private async readEvents(params: ViewParams = {}): Promise<void> {
     this.eventsRead = true;
     this.events.openFromAddress(params);
-    await this.events.refresh();
+    await Promise.all([this.events.refresh(), this.dominion.refresh()]);
   }
 
   /** The events running now (cheap, cached 60 s on the server): the menu badge and Home's line. */
@@ -775,7 +781,7 @@ class Dashboard {
       this.serverFund.refresh(),
       this.photos.refresh(),
       this.loadLive(),
-      this.eventsRead ? this.events.refresh() : Promise.resolve(),
+      this.eventsRead ? Promise.all([this.events.refresh(), this.dominion.refresh()]) : Promise.resolve(),
       this.maintenance.refresh(),
       this.monsters.reload(),
     ]);

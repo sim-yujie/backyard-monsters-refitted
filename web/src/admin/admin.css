@@ -6965,3 +6965,28 @@ tbody th {
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 12px;
 }
+
+/* Monster Dominion's season, on the Events page (dominion.ts). */
+.dominion-season-now {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+
+.dominion-season-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dominion-season-date input {
+  min-height: 44px;
+  padding: 0 10px;
+}
+
+.dominion-season-log ul {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
