@@ -338,7 +338,9 @@
   background: none;
 }
 
-.kit.build-placing--line .btn.build-placing__cancel::before {
+/* skin.css hides the × for its own round art, which the dark key replaces. */
+:root[data-skin] .kit.build-placing--line .btn.build-placing__cancel::before {
+  content: "×";
   color: var(--kit-ink);
   text-shadow: var(--kit-stroke-text);
 }
