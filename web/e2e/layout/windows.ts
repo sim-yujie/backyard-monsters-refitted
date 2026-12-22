@@ -738,6 +738,47 @@ export const WINDOWS: readonly WindowCase[] = [
     open: openLongTitle,
   },
   {
+    // Fame (beta 13): the four reasons, all in sight.
+    id: "give-fame",
+    label: "Give fame, the reasons",
+    panel: ".fame-popup",
+    items: ".fame-give__reason",
+    tabs: false,
+    inSight: ".fame-popup .panel__title, .fame-give__name, .fame-give__reason",
+    open: (page) => openPopupPreview(page, "__giveFame", ".fame-popup"),
+  },
+  {
+    // ...and its "are you sure", with Back and Give fame.
+    id: "give-fame-sure",
+    label: "Give fame, are you sure",
+    panel: ".fame-popup",
+    items: null,
+    tabs: false,
+    inSight: ".fame-popup .panel__title, .fame-give__plate, .fame-give__note, .fame-give__actions .btn",
+    open: (page) => openPopupPreview(page, "__giveFameSure", ".fame-popup"),
+  },
+  {
+    // Another player's profile at its busiest: the card and "Give fame" beside Report stay, the rest scrolls.
+    id: "fame-profile",
+    label: "Profile with Give fame",
+    panel: ".profile-popup",
+    items: null,
+    tabs: false,
+    inSight: ".profile-popup .panel__title, .profile-popup .pcard__fame, .profile__foot .btn",
+    open: (page) => openPopupPreview(page, "__fameProfile", ".profile-popup .pcard"),
+  },
+  {
+    // The Leaderboard's "Most helpful" tab: a full top 100 and the player's own row under it.
+    id: "fame-board",
+    label: "Leaderboard, Most helpful",
+    panel: ".leaderboard-popup",
+    items: ".leaderboard__row",
+    tabs: false,
+    allTabs: true,
+    inSight: ".leaderboard-popup .panel__title, .leaderboard__tabs .tabs__tab",
+    open: (page) => openPopupPreview(page, "__fameBoard", ".leaderboard-popup .leaderboard__row"),
+  },
+  {
     // Brukkarg War's leaderboard (beta 12): a full top 100 with long names
     // and the player's own row under it; the title and X stay, the list scrolls.
     id: "brukwar-board",
@@ -957,7 +998,7 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".wl-helped-note",
     items: null,
     tabs: false,
-    inSight: ".wl-helped-note .panel__title, .wl-helped-note__line, .wl-helped-note__ok",
+    inSight: ".wl-helped-note .panel__title, .wl-helped-note__line, .wl-helped-note .fame-button, .wl-helped-note__ok",
     open: (page) => openWastelandRoom(page, "modern", true),
   },
   {
@@ -966,7 +1007,7 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".wl-helped-note",
     items: null,
     tabs: false,
-    inSight: ".wl-helped-note .panel__title, .wl-helped-note__line, .wl-helped-note__ok",
+    inSight: ".wl-helped-note .panel__title, .wl-helped-note__line, .wl-helped-note .fame-button, .wl-helped-note__ok",
     open: (page) => openWastelandRoom(page, "classic", true),
   },
   {

@@ -69,7 +69,7 @@
 }
 
 /* Second buttons (Remove, Report, Cancel): the kit's worn silver plate. */
-:root[data-skin] .win-profile .profile .btn:is(.btn--ghost, .btn--outline) {
+:root[data-skin] .win-profile :is(.profile, .profile__foot) .btn:is(.btn--ghost, .btn--outline) {
   min-height: 44px;
   padding-inline: 14px;
   border-width: 0;
@@ -81,7 +81,7 @@
   text-shadow: var(--kit-stroke-text);
 }
 
-:root[data-skin] .win-profile .profile .btn:is(.btn--ghost, .btn--outline):hover:not(:disabled) {
+:root[data-skin] .win-profile :is(.profile, .profile__foot) .btn:is(.btn--ghost, .btn--outline):hover:not(:disabled) {
   background: none;
   filter: brightness(1.1);
 }

@@ -4,7 +4,8 @@ import type { QuestPeriod, QuestSetView, QuestView, QuestsView } from "@/api/que
 import { achievementLineText } from "@/game/achievements/unlockText";
 import { shortAmount } from "@/game/events/eventsModel";
 import { baiterOpener } from "@/game/baiter/baiterOpener";
-import { friendLineBaiter, friendLineTab, friendLineText } from "@/game/friends/friendText";
+import { fameStar } from "@/ui/fame/fameStar";
+import { friendLineBaiter, friendLineTab, friendLineText, isFameLine } from "@/game/friends/friendText";
 import { friendsOpener } from "@/game/friends/friendsView";
 import { sentText } from "@/game/mail/mailbox";
 import { starterChecklistFeed } from "@/game/noticeBoard/boardLinks";
@@ -560,7 +561,7 @@ const alertRow = (ctx: BoardContext, alert: GameNotification): HTMLElement => {
   const line = digestLine(alert, yard, select, redraw) ?? el("span", "", words);
   line.classList.add("nb-alert__text");
   const badge = el("span", "nb-alert__icon");
-  badge.append(posterIcon(alertIcon(alert), 24));
+  badge.append(alert.kind === "friend" && isFameLine(alert.jobs) ? fameStar("nb-alert__fame") : posterIcon(alertIcon(alert), 24));
   if (!alert.read) badge.append(el("span", "nb-alert__dot"));
   const what = el("span", "nb-alert__what");
   const meta = el("span", "nb-alert__meta", [sentText(alert.at, ctx.now()), ...alertYard(alert, here)].join(" · "));

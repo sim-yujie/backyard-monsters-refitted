@@ -260,6 +260,21 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       };
     }
   });
+  // Fame's windows at their busiest (beta 13).
+  void import("@/ui/fame/famePreviews").then((previews) => {
+    const hooks: Record<string, (modal: HTMLElement) => () => void> = {
+      __giveFame: (modal) => previews.previewGiveFame(modal),
+      __giveFameSure: (modal) => previews.previewGiveFame(modal, "sure"),
+      __fameProfile: (modal) => previews.previewFameProfile(modal),
+      __fameBoard: (modal) => previews.previewFameBoard(modal),
+    };
+    for (const [name, open] of Object.entries(hooks)) {
+      (globalThis as Record<string, unknown>)[name] = () => {
+        const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+        return modal ? open(modal) : null;
+      };
+    }
+  });
   // A battle event clear's pick pop-up at its busiest (beta 10): `__clearPick("pick" | "crystal")`.
   void import("@/ui/events/clearPrizePreview").then(({ previewClearPick }) => {
     (globalThis as Record<string, unknown>)["__clearPick"] = (state?: "pick" | "crystal") => {

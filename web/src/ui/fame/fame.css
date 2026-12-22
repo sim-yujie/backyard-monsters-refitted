@@ -1,0 +1,279 @@
+/*
+ * Fame (beta 13, owner 22 Dec 2026): the gold star, the "Give fame" button
+ * and its small window (`GiveFameWindow.ts`), in the junkyard kit.
+ */
+
+.fame-star {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  overflow: visible;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 70%));
+}
+
+.fame-star__body {
+  fill: #ffc53d;
+  stroke: #2a1606;
+  stroke-width: 2.4px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.fame-star__shine {
+  fill: #fff2b8;
+}
+
+@keyframes fame-pop {
+  0% {
+    transform: scale(0.4);
+  }
+
+  55% {
+    transform: scale(1.7) rotate(14deg);
+  }
+
+  100% {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fame-star {
+    animation: none !important;
+  }
+}
+
+.fame-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+/* ── The profile's foot ── */
+.profile__foot {
+  flex: none;
+  display: flex;
+  margin: 0 var(--space-3) var(--space-3);
+  padding: 10px 14px;
+  border: 0 solid transparent;
+  border-image: var(--kit-rack) var(--kit-rack-slice) fill / 18px stretch;
+}
+
+.profile__foot[hidden] {
+  display: none;
+}
+
+.profile__foot > .fame-button,
+.profile__foot > .fame-button__why {
+  flex: 1 1 auto;
+}
+
+/* The photo's Report beside it; its question takes the board for itself, at the same height. */
+.profile__foot {
+  gap: 10px;
+}
+
+.profile__foot > .profile__report {
+  flex: none;
+  flex-wrap: nowrap;
+  min-height: 44px;
+}
+
+.profile__foot > .profile__report > .btn {
+  min-height: 44px;
+}
+
+.profile__foot > .profile__report:has(.profile__report-ask) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.profile__foot > .profile__report:has(.profile__report-ask) ~ .fame-button,
+.profile__foot > .profile__report:has(.profile__report-ask) ~ .fame-button__why {
+  display: none;
+}
+
+.profile__foot .profile__report-ask {
+  display: -webkit-box;
+  flex: 1 1 0;
+  min-width: 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  text-align: left;
+  white-space: normal;
+}
+
+/* ── The window ── */
+.fame-popup.panel {
+  width: min(400px, calc(100vw - 2 * var(--space-4)));
+  max-height: calc(100vh - 2 * var(--space-4));
+  max-height: calc(100dvh - 2 * var(--space-4));
+}
+
+.fame-popup .panel__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.fame-give {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--kit-ink);
+}
+
+.fame-give p {
+  margin: 0;
+}
+
+.fame-give__to {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fame-give__name {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 19px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  text-shadow: var(--kit-stroke-text);
+  white-space: nowrap;
+}
+
+.fame-give__week {
+  flex: none;
+  color: #d9cfc2;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.fame-give__reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+:root[data-skin] .panel.kit.fame-popup .fame-give__reason {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  text-align: left;
+}
+
+.fame-give__plate {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 18px;
+}
+
+.fame-give__name--big {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 23px;
+}
+
+.fame-give__name--big > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fame-give__why {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.fame-give__note {
+  color: #e9dcc6;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: center;
+}
+
+.fame-give__note--error {
+  color: #ffb09a;
+}
+
+.fame-give__actions {
+  display: flex;
+  gap: 10px;
+}
+
+.fame-give__actions > .btn {
+  min-height: 46px;
+}
+
+.fame-give__yes {
+  flex: 1 1 auto;
+}
+
+/* A phone held sideways: every reason in sight without a scroll. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .fame-popup.panel {
+    width: min(600px, calc(100vw - 2 * var(--space-4)));
+  }
+
+  .fame-give__reasons {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  :root[data-skin] .panel.kit.fame-popup .fame-give__reason {
+    gap: 8px;
+    padding-inline: 4px 0;
+    white-space: nowrap;
+  }
+
+  /* The card, the numbers, the bio's first line and the button, all in sight. */
+  .profile__foot:not([hidden]) {
+    margin-bottom: 2px;
+    padding-block: 5px;
+  }
+
+  .profile-popup:has(> .profile__foot:not([hidden])) .profile {
+    gap: 6px;
+  }
+
+  .profile-popup:has(> .profile__foot:not([hidden])) .pcard {
+    height: 104px;
+  }
+
+  /* The card is wide here: the alliance beside the level and the fame. */
+  .profile-popup .pcard__tags {
+    flex-flow: row nowrap;
+    align-items: center;
+  }
+
+  .profile-popup:has(> .profile__foot:not([hidden])) .profile__bio {
+    padding-block: 7px;
+  }
+}
+
+/* The bell's line. */
+.nb-alert__fame {
+  width: 26px;
+  height: 26px;
+}
+
+/* Off a phone, never taller than the screen under the top bar. */
+@media (min-width: 621px) and (min-height: 501px) {
+  .profile-popup.win-profile:has(> .profile__foot:not([hidden])) {
+    max-height: calc(100vh - var(--hud-height) - var(--space-4));
+    max-height: calc(100dvh - var(--hud-height) - var(--space-4));
+  }
+}

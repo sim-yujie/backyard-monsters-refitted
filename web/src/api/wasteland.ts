@@ -62,6 +62,10 @@ export interface WastelandFriendCall {
 export interface WastelandHelp {
   /** The friend who helped; in `thanks`, the friend helped. */
   readonly username: string;
+  /** The friend who helped (beta 13); absent in `thanks` and from an older server. */
+  readonly userid?: number;
+  /** The player can give them fame now (beta 13): the note offers it. */
+  readonly fame?: boolean;
   readonly baseid: string;
   /** Points of damage the friend's attacks on the yard added themselves, summed. */
   readonly damage: number;

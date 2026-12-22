@@ -1,4 +1,5 @@
 import type { WastelandHelp, WastelandState } from "@/api/wasteland";
+import type { FameTo } from "@/api/fame";
 import { yardName } from "./wastelandMap";
 
 /**
@@ -61,6 +62,29 @@ const noteLines = (helps: readonly WastelandHelp[], max: number, line: (help: Wa
 /** The note's lines: "Shiro helped on Drift 3 (+34%)", then "and N more" past {@link NOTE_LINES}. */
 export const helpedNoteLines = (state: WastelandState, helps: readonly WastelandHelp[], max = NOTE_LINES): string[] =>
   noteLines(helps, max, (help) => `${help.username} helped on ${yardWords(state, help.baseid) ?? "your yard"} (${points(help)})`);
+
+/** One friend's help in the note that offers fame: the name over "Drift 3 · +34%", and who the button gives to. */
+export interface HelpedFameRow {
+  readonly name: string;
+  readonly detail: string;
+  readonly to: FameTo | null;
+}
+
+/**
+ * The note's lines as rows with "Give fame" (beta 13), only for a friend the
+ * player can give it to now, and each friend once. Empty with nobody to offer
+ * it for: the note keeps its plain lines.
+ */
+export const helpedNoteFame = (state: WastelandState, helps: readonly WastelandHelp[], max = NOTE_LINES): HelpedFameRow[] => {
+  const offered = new Set<number>();
+  const rows = (helps.length > max ? helps.slice(0, max - 1) : helps).map((help): HelpedFameRow => {
+    const row = { name: help.username, detail: `${yardWords(state, help.baseid) ?? "Your yard"} · ${points(help)}` };
+    if (help.fame !== true || help.userid === undefined || offered.has(help.userid)) return { ...row, to: null };
+    offered.add(help.userid);
+    return { ...row, to: { userid: help.userid, username: help.username } };
+  });
+  return offered.size > 0 ? rows : [];
+};
 
 /**
  * The player's own helps not thanked yet (patch 11.10, owner 16 Dec 2026),

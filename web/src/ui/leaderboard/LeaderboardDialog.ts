@@ -1,4 +1,6 @@
 import { getEmpireBoard, type BoardRow, type EmpireBoard } from "@/api/leaderboard";
+import { getFameBoard, type FameBoard, type FameBoardRow } from "@/api/fame";
+import { fameCount, fameStar } from "@/ui/fame/fameStar";
 import { playerPicture, showPlayerPicture } from "@/game/playerPicture";
 import { formatAmount } from "@/ui/format";
 import { gameIcon, iconAmount, type GameIconName } from "@/ui/gameIcon";
@@ -21,10 +23,17 @@ import { el } from "@/ui/dom";
  * for words. Each row a riveted plate (the player's own the orange-rimmed
  * one), the rank on a small dark key, the points with the empire crown for
  * "pts", and one short key line over the list: crown = yard + flag outposts.
+ *
+ * Beta 13 (owner, 22 Dec 2026) adds the "Most helpful" tab: players by fame
+ * received this calendar month (UTC), fresh on the 1st, no prize; the server's
+ * `services/fame/fameBoard.ts`. The tabs stay put, the list under them scrolls.
  */
 
 export const LOAD_FAILED = "Could not load the leaderboard. Try again in a moment.";
 export const EMPTY = "Nobody is on the board yet.";
+export const FAME_EMPTY = "No fame yet this month. Thank someone from their profile.";
+export const TABS = { empire: "Empire", fame: "Most helpful" } as const;
+export type LeaderboardTab = keyof typeof TABS;
 
 /** "1 outpost", "3 outposts". */
 export const outpostText = (count: number): string => `${formatAmount(count)} ${count === 1 ? "outpost" : "outposts"}`;
@@ -47,7 +56,11 @@ export const splitText = (item: BoardRow): string | null =>
     ? `Main yard ${formatAmount(item.yardPoints ?? item.empirePoints - item.outpostPoints)} + outposts ${formatAmount(item.outpostPoints)}`
     : null;
 
-const row = (item: BoardRow, mine: boolean): HTMLLIElement => {
+/** What every row has, whichever board it is on. */
+type RowPlayer = Pick<BoardRow, "rank" | "userId" | "name" | "pic" | "photo">;
+
+/** A row: the rank, the face, the name with what goes beside it, and the number it is ranked by. */
+const rowOf = (item: RowPlayer, mine: boolean, beside: HTMLElement | null, points: HTMLElement): HTMLLIElement => {
   const line = el("li", "leaderboard__row");
   if (item.rank <= 3) line.classList.add(`leaderboard__row--medal-${item.rank}`);
   if (mine) {
@@ -64,18 +77,65 @@ const row = (item: BoardRow, mine: boolean): HTMLLIElement => {
 
   const words = el("div", "leaderboard__who");
   words.append(el("span", "leaderboard__name", item.name));
-  const held = outpostCount(item.outposts);
-  if (held) words.append(held);
+  if (beside) words.append(beside);
 
+  line.append(el("span", "leaderboard__rank", `#${item.rank}`), face, words, points);
+  return line;
+};
+
+const row = (item: BoardRow, mine: boolean): HTMLLIElement => {
   const points = el("span", "leaderboard__points");
   points.append(
     el("span", "leaderboard__points-value", formatAmount(item.empirePoints)),
     gameIcon("empire", { size: 24, label: "empire points", tooltip: false, className: "leaderboard__points-unit" }),
   );
   points.title = splitText(item) ?? `${formatAmount(item.empirePoints)} empire points`;
+  return rowOf(item, mine, outpostCount(item.outposts), points);
+};
 
-  line.append(el("span", "leaderboard__rank", `#${item.rank}`), face, words, points);
+const fameRow = (item: FameBoardRow, mine: boolean): HTMLLIElement => {
+  const line = rowOf(item, mine, null, fameCount(item.fame, "leaderboard__fame"));
+  line.classList.add("leaderboard__row--fame");
   return line;
+};
+
+/** The rows under the key line, and the "You: #N" line when the player is below them. */
+const boardList = <T extends RowPlayer>(
+  body: HTMLElement,
+  board: { readonly top: readonly T[]; readonly you: T | null },
+  userId: number | null,
+  draw: (item: T, mine: boolean) => HTMLLIElement,
+): void => {
+  const mineRank = board.you?.rank ?? null;
+  const list = el("ol", "leaderboard__list");
+  list.append(...board.top.map((item) => draw(item, item.rank === mineRank || item.userId === userId)));
+  body.append(list);
+
+  const inTop = mineRank !== null && board.top.some((item) => item.rank === mineRank);
+  if (board.you && !inTop) {
+    const you = el("div", "leaderboard__you");
+    you.append(el("span", "leaderboard__you-label kit-sign", `You: #${formatAmount(board.you.rank)}`));
+    const own = el("ol", "leaderboard__list leaderboard__list--you");
+    own.append(draw(board.you, true));
+    you.append(own);
+    body.append(you);
+  }
+};
+
+/** "December": the month a "Most helpful" list is for (UTC). */
+export const fameMonth = (startsAt: number): string =>
+  new Date(startsAt * 1000).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
+
+/** The "Most helpful" tab: this month's fame. */
+export const fameContent = (board: FameBoard, userId: number | null): HTMLElement => {
+  const body = el("div", "leaderboard");
+  const intro = el("p", "leaderboard__intro");
+  const next = new Date(board.endsAt * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  intro.append(fameStar(), ` fame in ${fameMonth(board.startsAt)} · new list ${next}`);
+  body.append(intro);
+  if (board.top.length === 0) body.append(el("p", "leaderboard__empty", FAME_EMPTY));
+  else boardList(body, board, userId, fameRow);
+  return body;
 };
 
 /** The board's body: the list, and the "You" line when the player is below it. */
@@ -96,20 +156,7 @@ export const boardContent = (board: EmpireBoard, userId: number | null): HTMLEle
     body.append(el("p", "leaderboard__empty", EMPTY));
     return body;
   }
-  const mineRank = board.you?.rank ?? null;
-  const list = el("ol", "leaderboard__list");
-  list.append(...board.top.map((item) => row(item, item.rank === mineRank || item.userId === userId)));
-  body.append(list);
-
-  const inTop = mineRank !== null && board.top.some((item) => item.rank === mineRank);
-  if (board.you && !inTop) {
-    const you = el("div", "leaderboard__you");
-    you.append(el("span", "leaderboard__you-label kit-sign", `You: #${formatAmount(board.you.rank)}`));
-    const own = el("ol", "leaderboard__list leaderboard__list--you");
-    own.append(row(board.you, true));
-    you.append(own);
-    body.append(you);
-  }
+  boardList(body, board, userId, row);
   return body;
 };
 
@@ -120,13 +167,18 @@ export interface LeaderboardOptions {
   readonly userId: number | null;
   /** The board's request; the server's by default. */
   readonly load?: () => Promise<EmpireBoard>;
+  /** The "Most helpful" list's request; the server's by default. */
+  readonly loadFame?: () => Promise<FameBoard>;
+  /** The tab it opens on; empire points by default. */
+  readonly tab?: LeaderboardTab;
   readonly onClose?: () => void;
 }
 
-/** Opens the leaderboard: a loading line until the board arrives, then the list. */
+/** Opens the leaderboard on a tab: a loading line until its board arrives, then the list. Each board is asked for once. */
 export const openLeaderboard = (options: LeaderboardOptions): Popup => {
   let stopFade: (() => void) | undefined;
   let closed = false;
+  let shown: LeaderboardTab | null = null;
   const popup = new Popup({
     title: "Leaderboard",
     // `kit`: the junkyard kit (kit.css); `win-leaderboard`: this window's own name (a background of its own later).
@@ -137,25 +189,77 @@ export const openLeaderboard = (options: LeaderboardOptions): Popup => {
       options.onClose?.();
     },
   });
-  const waiting = el("div", "leaderboard");
-  waiting.append(el("p", "leaderboard__status", "Loading the leaderboard…"));
-  popup.setContent(waiting).mount(options.container);
+  const boards: Partial<Record<LeaderboardTab, Promise<HTMLElement>>> = {};
+  const load = (tab: LeaderboardTab): Promise<HTMLElement> =>
+    tab === "fame"
+      ? (options.loadFame ?? getFameBoard)().then((board) => fameContent(board, options.userId))
+      : (options.load ?? getEmpireBoard)().then((board) => boardContent(board, options.userId));
 
-  void (options.load ?? getEmpireBoard)()
-    .then((board) => {
-      if (closed) return;
-      popup.setContent(boardContent(board, options.userId));
-      // The player's own row in view, without moving the page behind.
-      popup.element.querySelector<HTMLElement>(".leaderboard__list .leaderboard__row--you")?.scrollIntoView?.({ block: "nearest" });
-      // beta 8 (astra round 1): fade the edges where more rows wait.
-      const list = popup.body.querySelector<HTMLOListElement>(".leaderboard__list");
-      if (list) stopFade = scrollFade(popup.body, list);
-    })
-    .catch(() => {
-      if (closed) return;
-      const failed = el("div", "leaderboard");
-      failed.append(el("p", "leaderboard__status leaderboard__status--error", LOAD_FAILED));
-      popup.setContent(failed);
-    });
+  const line = (className: string, words: string): HTMLElement => {
+    const holder = el("div", "leaderboard");
+    holder.append(el("p", `leaderboard__status ${className}`.trim(), words));
+    return holder;
+  };
+
+  const strip = el("div", "tabs tab-row leaderboard__tabs");
+  strip.setAttribute("role", "tablist");
+  strip.setAttribute("aria-label", "Boards");
+  const tabs = (Object.keys(TABS) as LeaderboardTab[]).map((id) => {
+    const tab = el("button", "tabs__tab");
+    tab.append(id === "fame" ? fameStar() : gameIcon("empire", { size: 24, decorative: true }), el("span", "", TABS[id]));
+    tab.type = "button";
+    tab.id = `leaderboard-tab-${id}`;
+    tab.dataset["tab"] = id;
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-controls", "leaderboard-pane");
+    tab.addEventListener("click", () => show(id));
+    return tab;
+  });
+  strip.append(...tabs);
+  strip.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    const other = tabs.find((tab) => tab !== document.activeElement);
+    other?.focus();
+    other?.click();
+  });
+  popup.body.id = "leaderboard-pane";
+  popup.body.setAttribute("role", "tabpanel");
+
+  const show = (id: LeaderboardTab): void => {
+    if (shown === id) return;
+    shown = id;
+    for (const tab of tabs) {
+      const on = tab.dataset["tab"] === id;
+      tab.setAttribute("aria-selected", String(on));
+      tab.tabIndex = on ? 0 : -1;
+    }
+    popup.body.setAttribute("aria-labelledby", `leaderboard-tab-${id}`);
+    stopFade?.();
+    stopFade = undefined;
+    popup.setContent(line("", "Loading the leaderboard…"));
+    const board = (boards[id] ??= load(id));
+    void board
+      .then((content) => {
+        if (closed || shown !== id) return;
+        popup.setContent(content);
+        popup.body.scrollTop = 0;
+        // The player's own row in view, without moving the page behind. The month's list starts at its first place.
+        if (id === "empire") popup.element.querySelector<HTMLElement>(".leaderboard__list .leaderboard__row--you")?.scrollIntoView?.({ block: "nearest" });
+        // beta 8 (astra round 1): fade the edges where more rows wait.
+        const list = popup.body.querySelector<HTMLOListElement>(".leaderboard__list");
+        if (list) stopFade = scrollFade(popup.body, list);
+      })
+      .catch(() => {
+        // Asked again the next time the tab is pressed.
+        delete boards[id];
+        if (closed || shown !== id) return;
+        popup.setContent(line("leaderboard__status--error", LOAD_FAILED));
+        shown = null;
+      });
+  };
+
+  popup.setHead(strip);
+  popup.mount(options.container);
+  show(options.tab ?? "empire");
   return popup;
 };

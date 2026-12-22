@@ -2,6 +2,7 @@ import type { Profile } from "@/api/profile";
 import type { ShownTitle, TitleRarity, TitleWin } from "@/api/titles";
 import { bannerArt, bannerSrc } from "@/game/banners";
 import { el } from "@/ui/dom";
+import { fameCount } from "@/ui/fame/fameStar";
 import { gameIcon } from "@/ui/gameIcon";
 import "./playerCard.css";
 
@@ -38,6 +39,8 @@ export interface CardPlayer {
   /** Absent: no level tag. */
   readonly level?: number | null;
   readonly alliance?: string | null;
+  /** Their all-time fame (beta 13), a gold star and a number beside the level; absent: none. Never on a strip. */
+  readonly fame?: number | null;
 }
 
 export interface CardOptions {
@@ -83,6 +86,7 @@ export const cardPlayerOf = (profile: Profile, title: ShownTitle | null = profil
   banner: banner ?? profile.banner ?? null,
   level: profile.stats.level,
   alliance: profile.stats.alliance,
+  fame: profile.stats.fame ?? null,
 });
 
 /** The banner painting, decorative, cropped to the card by CSS. */
@@ -115,6 +119,8 @@ const crown = (): SVGSVGElement => {
 
 /** A winner title's name longer than this is drawn a little smaller, to fit a phone's card. */
 const LONG_WINNER_NAME = 14;
+/** Any other title longer than this ("Good Neighbour") likewise. */
+const LONG_NAME = 12;
 
 /** A win in words: "#1 Wild Monster Invasion". */
 export const winWords = (win: TitleWin): string => `#${win.place} ${win.event}`;
@@ -134,7 +140,10 @@ export const cardTitleLine = (title: ShownTitle, className = "pcard__title"): HT
   if (rarity === "winner") {
     line.append(crown(), el("span", "pcard-title__words", title.name));
     line.classList.toggle("pcard-title--long", title.name.length > LONG_WINNER_NAME);
-  } else line.textContent = title.name;
+  } else {
+    line.textContent = title.name;
+    line.classList.toggle("pcard-title--long", title.name.length > LONG_NAME);
+  }
   line.dataset["title"] = title.id;
   line.dataset["rarity"] = rarity;
   line.title = `${title.name} (${title.win ? winWords(title.win) : RARITY_WORD[rarity]})`;
@@ -201,7 +210,14 @@ export const playerCard = (player: CardPlayer, options: CardOptions): HTMLElemen
 
   if (options.size !== "strip") {
     const tags = el("span", "pcard__tags");
-    if (typeof player.level === "number") tags.append(levelTag(player.level));
+    const numbers = el("span", "pcard__numbers");
+    if (typeof player.level === "number") numbers.append(levelTag(player.level));
+    if (typeof player.fame === "number") {
+      const fame = fameCount(player.fame, "pcard__fame");
+      fame.classList.toggle("pcard__fame--none", player.fame === 0);
+      numbers.append(fame);
+    }
+    if (numbers.childElementCount > 0) tags.append(numbers);
     if (player.alliance) tags.append(allianceTag(player.alliance));
     if (tags.childElementCount > 0) words.append(tags);
   }

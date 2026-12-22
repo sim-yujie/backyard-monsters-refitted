@@ -871,3 +871,43 @@
   min-height: 44px;
 }
 
+/* "Give fame" beside a friend (beta 13): the name over what they did, the button on the right. */
+.wl-helped-note__line--fame {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 52px;
+}
+
+.wl-helped-note__line--fame .wl-helped-note__words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.wl-helped-note__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wl-helped-note__detail {
+  color: #d9cfc2;
+  font-size: var(--text-sm);
+}
+
+.wl-helped-note__line > .fame-button {
+  flex: none;
+  padding-inline: 12px;
+}
+
+.wl-helped-note__given {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  color: #ffe9a8;
+  font-family: var(--font-display);
+}
