@@ -9,7 +9,7 @@ type LootTarget = Partial<Pick<Save, ResourceType>>;
 /**
  * The largest single-resource payout the client can produce from downing one building
  */
-const MAX_LOOT_PER_RESOURCE = 10_000_000;
+export const MAX_LOOT_PER_RESOURCE = 10_000_000;
 
 /**
  * Applies the resources looted from the defender during an attack.

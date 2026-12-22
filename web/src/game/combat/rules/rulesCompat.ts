@@ -358,6 +358,14 @@
  * attack (`rulesStamp.ts`, `RELOAD_PAGE_RULES_VERSIONS`), and an attack it
  * started before the release replays with the monster healed at home
  * (`battle.ts`, `HOUSED_WOUNDS_RULES`).
+ *
+ * An outpost gives only what its owner's bank holds (owner, 22 Dec 2026,
+ * `BattleOptions.outpostBank`), released together with bug #103's fix: the
+ * version that had the fix alone (85f5ee31f3b8a7a3) was never live and is not
+ * listed. It moves only the loot of an attack on a player's outpost, and no
+ * defence replay is kept of one, so the two versions below stay. An attack a
+ * page on either started before the release replays with the outpost's loot as
+ * it was fought (`battle.ts`, `OUTPOST_BANK_RULES`).
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [
   "9f05c4c5b956e6fd",

@@ -164,6 +164,11 @@ export interface ReplayInput {
    * before bug #103's fix did (`BattleOptions.housedWounds`).
    */
   readonly housedWounds?: boolean;
+  /**
+   * False pays an outpost's producers' stock out whatever its owner's bank
+   * holds, as the rules before 22 Dec 2026 did (`BattleOptions.outpostBank`).
+   */
+  readonly outpostBank?: boolean;
 }
 
 /**
@@ -325,6 +330,7 @@ export const replayAttack = (input: ReplayInput): ReplayOutcome => {
     ...(input.fomorAerialFirst === false ? { fomorAerialFirst: false } : {}),
     ...(input.krampusCrystals === false ? { krampusCrystals: false } : {}),
     ...(input.housedWounds === false ? { housedWounds: false } : {}),
+    ...(input.outpostBank === false ? { outpostBank: false } : {}),
   };
 
   const battle = createBattle(yard, options);

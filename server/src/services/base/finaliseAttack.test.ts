@@ -354,6 +354,16 @@ const landedBattle = (log: Log = LOG, resources: Record<string, number> = SERVED
     fightOn: true,
   });
 
+/** What the attack took from the camp's producers (`defenderLoss.ts`): the rest of its loss is its bank's. */
+const takenFromProducers = (yard = defender) => {
+  const taken = { r1: 0, r2: 0, r3: 0, r4: 0 };
+  for (const [id, building] of Object.entries<Record<string, any>>(sandbox.buildingdata)) {
+    if (building.t < 1 || building.t > 4) continue;
+    taken[`r${building.t}` as keyof typeof taken] += Number(building.st ?? 0) - Number(yard.buildingdata[id]?.st ?? 0);
+  }
+  return taken;
+};
+
 beforeEach(reset);
 
 describe("finaliseAbandonedAttack", () => {
@@ -390,7 +400,7 @@ describe("finaliseAbandonedAttack", () => {
     expect(defender.damage).toBeGreaterThan(0);
     expect(defender.destroyed).toBe(expected.destroyed!);
     expect(defender.buildinghealthdata).toEqual(expected.buildinghealthdata);
-    expect(defender.resources.r1).toBe(5_000_000 + expected.defenderDelta.r1);
+    expect(defender.resources.r1 - takenFromProducers().r1).toBe(5_000_000 + expected.defenderDelta.r1);
     expect(defender.attackreport).toContain("Left the attack");
     expect(flush).toHaveBeenCalledTimes(1);
 
@@ -525,7 +535,7 @@ describe("finaliseAbandonedAttack", () => {
     // far more than the 13,000 that fitted.
     expect(Number(userSave.points)).toBeGreaterThanOrEqual(expected.attackloot.r1);
     // The defender still loses the whole loot.
-    expect(defender.resources.r1).toBe(5_000_000 + expected.defenderDelta.r1);
+    expect(defender.resources.r1 - takenFromProducers().r1).toBe(5_000_000 + expected.defenderDelta.r1);
     expect(-expected.defenderDelta.r1).toBeGreaterThanOrEqual(expected.attackloot.r1);
   }, REPLAY_TIMEOUT_MS);
 
@@ -557,11 +567,13 @@ describe("finaliseAbandonedAttack", () => {
     expect(userSave.resources).toEqual({ r1: save.credit.r1, r2: save.credit.r2, r3: save.credit.r3, r4: r4WithBonus });
     // One point per resource looted, on the attacker's main save, as the save gives them (patch 7.7.2).
     expect(userSave.points).toBe(String(lootPoints(withTribeGooBonus(save.credit, true, now()))));
+    const taken = takenFromProducers();
+    expect(taken.r1).toBeGreaterThan(0);
     expect(defender.resources).toEqual({
-      r1: 5_000_000 + save.defenderDelta.r1,
-      r2: 5_000_000 + save.defenderDelta.r2,
-      r3: 5_000_000 + save.defenderDelta.r3,
-      r4: 5_000_000 + save.defenderDelta.r4,
+      r1: 5_000_000 + save.defenderDelta.r1 + taken.r1,
+      r2: 5_000_000 + save.defenderDelta.r2 + taken.r2,
+      r3: 5_000_000 + save.defenderDelta.r3 + taken.r3,
+      r4: 5_000_000 + save.defenderDelta.r4 + taken.r4,
     });
   }, REPLAY_TIMEOUT_MS);
 

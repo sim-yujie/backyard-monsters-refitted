@@ -87,6 +87,9 @@ export const stampOf = (body: unknown): unknown =>
  *   hurt defender that walks back in (bug #103), so its picture of an Inferno
  *   fight would part from the server's. An attack it started before the
  *   release replays with that healing (`battle.ts`, `HOUSED_WOUNDS_RULES`).
+ *   Its loot counter also runs past an outpost owner's bank (22 Dec 2026),
+ *   as 12.3's does; an attack open across the release keeps that counter and
+ *   is held to the bank where it lands (`defenderLoss.ts`, `heldToOwnersBank`).
  */
 export const RELOAD_PAGE_RULES_VERSIONS: readonly string[] = ["9f05c4c5b956e6fd", "360e219400be7aa3"];
 

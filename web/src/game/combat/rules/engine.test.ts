@@ -1445,7 +1445,9 @@ describe("loot", () => {
       (sum, hit) => sum + Math.trunc(Math.trunc(Math.trunc(hit * 0.5) * scalar) / divisor),
       0,
     );
-    expect(state.defenderLoss.r1).toBe(hits.reduce((sum, hit) => sum + Math.trunc(hit * 0.5), 0));
+    // An outpost's owner loses only what the attacker gets (`outpostBank`).
+    const lost = hits.reduce((sum, hit) => sum + Math.trunc(hit * 0.5), 0);
+    expect(state.defenderLoss.r1).toBe(kind === "outpost" ? got : lost);
     expect(state.loot.r1).toBe(got);
   });
 });
@@ -1551,9 +1553,9 @@ describe("an outpost", () => {
     expect(core.hp).toBeLessThan(200_000);
     const state = battle.state();
     expect(state.defenderLoss.r1).toBeGreaterThan(0);
-    // `BSTORAGE.Loot`: 0.9 of each draw, truncated (`BSTORAGE.as:77-85`).
-    expect(state.loot.r1).toBeLessThan(state.defenderLoss.r1);
-    expect(state.loot.r1).toBeGreaterThanOrEqual(Math.trunc(state.defenderLoss.r1 * 0.9) - 4);
+    // Nine tenths of each draw (`BSTORAGE.as:77-85`), and the owner loses no more.
+    expect(state.loot.r1).toBe(state.defenderLoss.r1);
+    expect(yard.resources.r1).toBe(1_000_000 - state.loot.r1);
   });
 
   it("drops the core at a twentieth of each resource, capped at 10,000,000, goo halved", () => {

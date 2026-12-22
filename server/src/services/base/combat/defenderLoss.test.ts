@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
 import type { Save } from "../../../database/models/save.model.js";
-import { landDefenderLoss } from "./defenderLoss.js";
+import type { ResourceAmounts } from "../../../game-rules/combat/index.js";
+import type { AttackLoot } from "./attackLoot.js";
+import { heldToOwnersBank, landDefenderLoss } from "./defenderLoss.js";
 
 /** Two Twig Snappers and a Goo Factory holding 1,000 each. */
 const yard = (type: string, bank: Record<string, number>) =>
@@ -55,17 +57,68 @@ describe("what an attack looted leaves its defender (owner, 22 Dec 2026)", () =>
     expect(save.resources).toMatchObject({ r1: 500 });
   });
 
-  test("a camp's and an outpost's producers are left alone, and their bank pays it all", () => {
+  test("a camp's producers pay for their part, its bank for the rest", () => {
     const camp = yard("tribe", { r1: 5_000 });
-    landDefenderLoss(camp, null, delta(700), { "1": 700 });
-    expect(heldBy(camp)).toEqual([1_000, 1_000, 1_000]);
-    expect(camp.resources).toMatchObject({ r1: 4_300 });
+    landDefenderLoss(camp, null, delta(1_900), { "1": 700, "2": 1_000 });
+    expect(heldBy(camp)).toEqual([300, 0, 1_000]);
+    expect(camp.resources).toMatchObject({ r1: 4_800 });
+  });
 
+  test("an outpost's producers are left alone, and its owner's bank pays it all", () => {
     const outpost = yard("outpost", { r1: 5_000 });
     const owner = { resources: { r1: 9_000 } } as unknown as Save;
     expect(landDefenderLoss(outpost, owner as never, delta(700), { "1": 700 })).toBe(owner);
     expect(heldBy(outpost)).toEqual([1_000, 1_000, 1_000]);
     expect(outpost.resources).toMatchObject({ r1: 5_000 });
     expect(owner.resources).toEqual({ r1: 8_300 });
+  });
+});
+
+describe("an outpost pays no more than its owner has (owner, 22 Dec 2026)", () => {
+  const loot = (credit: ResourceAmounts, lost: ResourceAmounts): AttackLoot => ({
+    credit,
+    cap: credit,
+    defenderDelta: { r1: 0 - lost.r1, r2: 0 - lost.r2, r3: 0 - lost.r3, r4: 0 - lost.r4 },
+    basis: "replay",
+    krallenBuff: 0,
+    fallen: null,
+  });
+  const four = (r1: number, r2 = 0, r3 = 0, r4 = 0): ResourceAmounts => ({ r1, r2, r3, r4 });
+  const owner = (resources: Record<string, unknown>) => ({ resources }) as never;
+  const outpost = { type: "outpost" };
+
+  test("each resource is held to the bank on its own; paid is what the owner loses", () => {
+    const held = heldToOwnersBank(outpost, owner({ r1: 9_000, r2: 300, r3: 0 }), loot(four(900, 900, 900, 900), four(900, 900, 900, 900)), 20);
+    expect(held.credit).toEqual(four(900, 300, 0, 0));
+    expect(held.defenderDelta).toMatchObject({ r1: -900, r2: -300 });
+    expect(Math.abs(held.defenderDelta.r3) + Math.abs(held.defenderDelta.r4)).toBe(0);
+  });
+
+  test("an empty bank, or an owner with no main yard, pays nothing", () => {
+    const asked = loot(four(900, 900, 900, 900), four(900, 900, 900, 900));
+    expect(heldToOwnersBank(outpost, owner({}), asked, 20).credit).toEqual(four(0));
+    expect(heldToOwnersBank(outpost, null, asked, 20).credit).toEqual(four(0));
+  });
+
+  test("a low-level attacker's bonus comes on top of what the owner loses, never out of nothing", () => {
+    // Level 10: 30% more on every gain.
+    const asked = loot(four(1_300, 1_300, 1_300), four(1_000, 1_000, 1_000));
+    const held = heldToOwnersBank(outpost, owner({ r1: 5_000, r2: 100, r3: 0 }), asked, 10);
+    expect(held.credit).toEqual(four(1_300, 130, 0));
+    expect(held.defenderDelta).toMatchObject({ r1: -1_000, r2: -100 });
+  });
+
+  test("a bank that covers the battle's loss changes nothing, whatever the level", () => {
+    for (let level = 1; level <= 22; level += 1) {
+      for (const lost of [1, 2, 7, 99, 1_001, 60_143]) {
+        const asked = loot(four(Math.floor(lost * 1.3)), four(lost, lost));
+        expect(heldToOwnersBank(outpost, owner({ r1: lost, r2: lost + 0.5 }), asked, level)).toEqual(asked);
+      }
+    }
+  });
+
+  test("a main yard's and a camp's loot is not touched", () => {
+    const asked = loot(four(900), four(1_000));
+    for (const type of ["main", "tribe"]) expect(heldToOwnersBank({ type }, null, asked, 20)).toBe(asked);
   });
 });
