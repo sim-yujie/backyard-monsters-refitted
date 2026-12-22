@@ -121,8 +121,9 @@ export class OwnProfileSection {
   show(profile: Profile): void {
     this.profile = profile;
     this.crop?.close();
-    // The account badge shows the player's own photo; tell it what this one is.
-    if (profile.own) recordOwnProfile(profile);
+    const shown = this.picked ? { ...profile, title: this.picked.title, banner: this.picked.banner } : profile;
+    // The account badge shows the player's own photo and card; tell it what these are now.
+    if (profile.own) recordOwnProfile(shown);
     const { photo, bio } = this.controls.parts(profile);
     this.photo.replaceChildren(pictureFrame(profile), photo);
     const label = el("label", "account-settings__heading own-profile__bio-label", OWN_PROFILE_TEXT.bio);
@@ -133,7 +134,6 @@ export class OwnProfileSection {
     }
     this.bio.replaceChildren(label, bio);
     this.bio.hidden = false;
-    const shown = this.picked ? { ...profile, title: this.picked.title, banner: this.picked.banner } : profile;
     this.title.replaceChildren(
       el("h3", "account-settings__heading", OWN_PROFILE_TEXT.title),
       playerCard(cardPlayerOf(shown), { size: "strip", own: true, onOpen: () => this.openCard(shown) }),

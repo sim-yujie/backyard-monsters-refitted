@@ -1,5 +1,5 @@
 import type { Profile } from "@/api/profile";
-import type { ShownTitle, TitleRarity } from "@/api/titles";
+import type { ShownTitle, TitleRarity, TitleWin } from "@/api/titles";
 import { bannerArt, bannerSrc } from "@/game/banners";
 import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
@@ -68,6 +68,7 @@ export const RARITY_WORD: Readonly<Record<TitleRarity, string>> = {
   common: "Common",
   rare: "Rare",
   legendary: "Legendary",
+  winner: "Winner",
 };
 
 /** A title's rarity; an older server sends none: common. */
@@ -97,16 +98,44 @@ export const cardBanner = (id: string | null | undefined, className = "pcard__ba
   return image;
 };
 
+const SVG = "http://www.w3.org/2000/svg";
+
+/** The small crown before a winner title. */
+const crown = (): SVGSVGElement => {
+  const picture = document.createElementNS(SVG, "svg");
+  picture.setAttribute("class", "pcard-title__crown");
+  picture.setAttribute("viewBox", "0 0 24 20");
+  picture.setAttribute("aria-hidden", "true");
+  const shape = document.createElementNS(SVG, "path");
+  shape.setAttribute("d", "M2 5l5 5 5-8 5 8 5-5-2 10H4zM4 16.5h16v2.8H4z");
+  picture.append(shape);
+  return picture;
+};
+
+/** A winner title's name longer than this is drawn a little smaller, to fit a phone's card. */
+const LONG_WINNER_NAME = 14;
+
+/** A win in words: "#1 Halloween 2026". */
+export const winWords = (win: TitleWin): string => `#${win.place} ${win.event}`;
+
+/** The small line under a winner title: its place and event. */
+export const winLine = (win: TitleWin): HTMLElement => el("span", "pcard-win", winWords(win));
+
 /**
  * The title as its caps line, coloured by rarity: steel (common), brass
- * (rare), gold with a shine (legendary). The rarity's word is its tooltip.
+ * (rare), gold with a shine (legendary), and for an event's winners a crown
+ * and moving pearl colours. The rarity's word (or the win) is its tooltip.
  */
 export const cardTitleLine = (title: ShownTitle, className = "pcard__title"): HTMLElement => {
   const rarity = rarityOf(title);
-  const line = el("span", `${className} pcard-title pcard-title--${rarity}`, title.name);
+  const line = el("span", `${className} pcard-title pcard-title--${rarity}`);
+  if (rarity === "winner") {
+    line.append(crown(), el("span", "pcard-title__words", title.name));
+    line.classList.toggle("pcard-title--long", title.name.length > LONG_WINNER_NAME);
+  } else line.textContent = title.name;
   line.dataset["title"] = title.id;
   line.dataset["rarity"] = rarity;
-  line.title = `${title.name} (${RARITY_WORD[rarity]})`;
+  line.title = `${title.name} (${title.win ? winWords(title.win) : RARITY_WORD[rarity]})`;
   return line;
 };
 
@@ -133,6 +162,8 @@ export const playerCard = (player: CardPlayer, options: CardOptions): HTMLElemen
   const own = options.own === true;
   const card = options.onOpen ? el("button", `pcard pcard--${options.size} pcard--button`) : el("div", `pcard pcard--${options.size}`);
   if (own) card.classList.add("pcard--own");
+  // An event winner's card has the glowing pearl edge.
+  if (player.title && rarityOf(player.title) === "winner") card.classList.add("pcard--winner");
   if (card instanceof HTMLButtonElement) {
     card.type = "button";
     const label = options.openLabel ?? (own ? CARD_TEXT.open : player.name);
@@ -161,8 +192,10 @@ export const playerCard = (player: CardPlayer, options: CardOptions): HTMLElemen
   }
   name.append(el("span", "pcard__name-text", player.name));
   words.append(name);
-  if (player.title) words.append(cardTitleLine(player.title));
-  else if (own) words.append(el("span", "pcard__title pcard__title--none", CARD_TEXT.pickTitle));
+  if (player.title) {
+    words.append(cardTitleLine(player.title));
+    if (player.title.win) words.append(winLine(player.title.win));
+  } else if (own) words.append(el("span", "pcard__title pcard__title--none", CARD_TEXT.pickTitle));
 
   if (options.size !== "strip") {
     const tags = el("span", "pcard__tags");

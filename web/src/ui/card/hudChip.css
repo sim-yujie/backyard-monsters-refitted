@@ -63,6 +63,18 @@
 }
 
 
+/* An event winner's chip and top row: the card's pearl glow. */
+.account-menu--winner.account-menu--carded :is(.account-menu__button--pill, .account-menu__who) {
+  box-shadow:
+    0 0 0 2px #0d0a07,
+    0 0 0 3.5px #c9b2ff,
+    0 0 10px 3px rgb(167 123 255 / 70%);
+}
+
+.account-menu__title.pcard-title--winner {
+  display: flex;
+}
+
 /* A title takes the level line's place; the level rides the critter. */
 .account-menu--titled .account-menu__pill-level {
   display: none;

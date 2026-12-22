@@ -18,8 +18,16 @@ export type TitleGroup = "event" | "season" | "inferno" | "feat";
  * How many players hold a title, as the server counts it once a day
  * (server `services/titles/rarity.ts`): 100+ common (steel), 10-99 rare
  * (brass), under 10 legendary (gold with a shine). The page only colours.
+ * `winner` is the level above: a title only the best of an event win
+ * (server `game-data/winnerTitles.ts`), drawn in Prism.
  */
-export type TitleRarity = "common" | "rare" | "legendary";
+export type TitleRarity = "common" | "rare" | "legendary" | "winner";
+
+/** A winner title's win, the line under it: "#1 Halloween 2026". */
+export interface TitleWin {
+  readonly place: number;
+  readonly event: string;
+}
 
 export interface TitleEntry {
   readonly id: string;
@@ -32,6 +40,8 @@ export interface TitleEntry {
   readonly earned: boolean;
   /** Unix seconds it was first seen earned. */
   readonly earnedAt?: number;
+  /** A winner title's best win; won only. */
+  readonly win?: TitleWin;
 }
 
 export interface TitleList {
@@ -46,6 +56,8 @@ export interface ShownTitle {
   readonly name: string;
   /** Absent from an older server: drawn as common. */
   readonly rarity?: TitleRarity;
+  /** A winner title's best win. */
+  readonly win?: TitleWin;
 }
 
 interface ListAnswer extends ApiEnvelope {
