@@ -16,19 +16,23 @@ import { QuantityStepper } from "@/ui/QuantityStepper";
 import { resourceAmount } from "@/ui/resourceIcon";
 import { scrollFade } from "@/ui/scrollFade";
 import { bunkerMonsterName } from "@/ui/yard/BunkerPanel";
-import { eventYardLoad } from "./eventYardLoad";
+import { armyIn, eventYardLoad } from "./eventYardLoad";
 import type { EventJobContext } from "./EventJob";
 
 const eventAcademy = (ids: string[]) => Object.fromEntries(
   ids.map(id => [id, { level: maxTrainingLevel(id) }]),
 );
 
-const monsterLoad = (view: PracticeView, tile: PracticeYard, garrison: string[] = []) => ({
-  ...eventYardLoad(view, tile),
-  monsters: { housed: view.army.housed },
-  academy: eventAcademy([...Object.keys(view.army.housed), ...garrison]),
-  infernoacademy: eventAcademy(Object.keys(view.army.housed).filter(isInfernoMonster)),
-});
+/** Each yard's windows work on the monsters housed in that yard. */
+const monsterLoad = (view: PracticeView, tile: PracticeYard, garrison: string[] = []) => {
+  const { housed } = armyIn(view, tile);
+  return {
+    ...eventYardLoad(view, tile),
+    monsters: { housed },
+    academy: eventAcademy([...Object.keys(housed), ...garrison]),
+    infernoacademy: eventAcademy(Object.keys(housed).filter(isInfernoMonster)),
+  };
+};
 
 const eventBlocked = (view: PracticeView, beforeStart: string): string | null => {
   if (view.now >= view.endsAt) return "The event has ended.";
@@ -42,10 +46,11 @@ export function housingJob(ctx: EventJobContext): MonstersTab {
     housing: () => {
       const state = ctx.state();
       const save = state.yard?.mine ? monsterLoad(state, state.yard) : null;
+      const { used, capacity } = state.yard ? armyIn(state, state.yard) : state.army;
       return {
         buildings: save ? housingBuildings(save, state.now) : [],
         army: save ? livingHere(save) : [],
-        summary: { used: state.army.used, total: state.army.capacity },
+        summary: { used, total: capacity },
       };
     },
     selectBuilding: buildingId => ctx.open(MonstersTabId.HOUSING, { buildingId }),

@@ -19,7 +19,7 @@ const fixture = (prep: boolean, kind: "main" | "outpost" = "main", mine = true) 
   const modal = document.createElement("div");
   document.body.append(content, modal);
   const state = {
-    now: 100, endsAt: 200, preparing: prep, army: { capacity: 1000, used: 0, queue: [], housed: {}, champions: [] }, yard: { kind, id: 16, mine, damage: 0, buildingdata: {}, buildinghealthdata: {}, champion: [] },
+    now: 100, endsAt: 200, preparing: prep, army: { capacity: 1000, used: 0, queue: [], housed: {}, champions: [] }, armies: [], yard: { kind, id: 16, mine, damage: 0, buildingdata: {}, buildinghealthdata: {}, champion: [] },
     cells: [{ id: 16, kind, mine, name: "Home" }],
     resources: { r1: 23_050_000, r2: 23_050_000, r3: 23_050_000, r4: 23_050_000 },
   } as unknown as PracticeView;

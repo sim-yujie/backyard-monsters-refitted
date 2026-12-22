@@ -31,7 +31,7 @@ const view: PracticeView = {
   alias: "Bogjaw",
   resources: { r1: 23_050_000, r2: 23_050_000, r3: 23_050_000, r4: 23_050_000 },
   cap: 23_050_000,
-  army: { housed: {}, capacity: 1_200, used: 0, queue: [], champions: [] },
+  army: { housed: {}, capacity: 1_200, used: 0, queue: [], champions: [] }, armies: [],
   size: 32,
   home: 132,
   cells: [],

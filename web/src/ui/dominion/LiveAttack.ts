@@ -77,7 +77,7 @@ const targetOf = (attack: LiveDominionAttack, storageCap: number): AttackTarget 
     storageCap,
     sources: [],
     siege: null,
-    flingerLevel: 4,
+    flingerLevel: attack.flingerLevel ?? 4,
     catapultLevel: attack.catapultLevel,
   },
 });

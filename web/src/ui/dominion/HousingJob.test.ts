@@ -27,7 +27,12 @@ function fixture(type: number) {
     revision: 3, now: 10, startsAt: 0, day: 1, endsAt: 1000, attacksLeft: 100,
     switchesLeft: 1, size: 32, cells: [tile], home: 1, yard: tile,
     alias: "Bogjaw", resources: { r1: 10, r2: 10, r3: 300_000, r4: 10 }, cap: 300_000,
-    army: { housed: { C1: 8 }, capacity: 2345, used: 40, queue: [], champions: [] },
+    // Home houses something else. This outpost's windows show its own Housing.
+    army: { housed: { C12: 5 }, capacity: 2160, used: 800, queue: [], champions: [] },
+    armies: [{
+      cell: 17, kind: "outpost", housed: { C1: 8 }, capacity: 2345, used: 40, flinger: 1, range: 1,
+      shieldUntil: 0, underAttack: false, hatcheries: [], hcc: null,
+    }],
     standings: [], log: [], message: "", repeatCell: null,
   };
   const yard = readYard(eventYardLoad(state, tile));
@@ -48,7 +53,7 @@ function button(selector: string): HTMLButtonElement {
   return document.querySelector<HTMLButtonElement>(selector)!;
 }
 
-it("shows pooled event housing and opens the Hatchery for a selected monster", () => {
+it("shows the open yard's housing and opens the Hatchery for a selected monster", () => {
   const { open, command, state, tab } = fixture(15);
   expect(document.querySelector(".housing-space__figures")?.textContent).toBe("40/2,345");
   expect(document.querySelector(".housing-living__badge")?.textContent).toBe("×8");
@@ -62,7 +67,7 @@ it("shows pooled event housing and opens the Hatchery for a selected monster", (
   expect(command).not.toHaveBeenCalled();
 });
 
-it("stocks one species from the event pool and confirms a destructive removal", async () => {
+it("stocks one species from the yard's own housing and confirms a destructive removal", async () => {
   const { command } = fixture(22);
   expect(document.querySelector(".bunker__room [role=meter]")).not.toBeNull();
   expect(document.querySelector(".bunker__buy, .shiny-button")).toBeNull();

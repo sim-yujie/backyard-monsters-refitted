@@ -4,7 +4,7 @@ import { costOf, fortifyStepsOf, kindOf, nameOf, OUTPOST_CORE_TYPE } from "@/gam
 
 type PracticeBuilding = PracticeYard["buildingdata"][string];
 
-/** The Hatchery and the HCC: monsters only hatch at the home yard, so outposts don't sell them. */
+/** The Hatchery and the HCC. The server sells them; hidden until the Hatch window can run an outpost's own. */
 export const NOT_SOLD: ReadonlySet<number> = new Set([13, 16]);
 export const buildCosts = (step: CostStep): Stock => {
   const [r1, r2, r3, r4] = step;

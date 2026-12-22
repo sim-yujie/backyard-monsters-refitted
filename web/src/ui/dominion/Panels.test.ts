@@ -14,7 +14,7 @@ const fixture = (): PracticeView => ({
   revision: 4, now: START + 86400, startsAt: START, day: 2, endsAt: END,
   attacksLeft: 99, switchesLeft: 1, alias: home.name,
   resources: { r1: 960, r2: 960, r3: 960, r4: 960 }, cap: 1000,
-  army: { housed: {}, capacity: 1000, used: 0, queue: [], champions: [] },
+  army: { housed: {}, capacity: 1000, used: 0, queue: [], champions: [] }, armies: [],
   size: 32, home: home.id, cells: [home], yard: home,
   standings: [
     { rank: 1, alias: "Quartz Raven", you: true, points: 8320, outposts: 1 },

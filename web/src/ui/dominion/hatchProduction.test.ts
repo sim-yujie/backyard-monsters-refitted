@@ -16,7 +16,7 @@ const home: PracticeYard = {
 
 function fixture(): PracticeView {
   return {
-    now, revision: 1, startsAt: now, endsAt: now + 86400, day: 1, attacksLeft: 100, switchesLeft: 1,
+    now, revision: 1, startsAt: now, endsAt: now + 86400, day: 1, attacksLeft: 100, switchesLeft: 1, armies: [],
     army: {
       housed: {}, capacity: 2160, used: 0, champions: [],
       hatcheries: [

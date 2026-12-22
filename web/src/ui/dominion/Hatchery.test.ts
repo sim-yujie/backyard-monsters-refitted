@@ -18,6 +18,7 @@ const state: PracticeView = {
   army: { housed: {}, capacity: 2_160, used: 0, queue: [], champions: [],
     hatcheries: Array.from({ length: 5 }, (_, index) => ({ id: 40 + index, working: true, occupied: false })),
   },
+  armies: [],
   revision: 1, startsAt: now, endsAt: now + 86_400 * 14, day: 1,
   attacksLeft: 100, switchesLeft: 1, alias: home.name,
   resources: { r1: 23_050_000, r2: 23_050_000, r3: 23_050_000, r4: 23_050_000 }, cap: 23_050_000,

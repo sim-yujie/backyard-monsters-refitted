@@ -1,4 +1,4 @@
-import type { PracticeView, PracticeYard } from "@/api/dominionTypes";
+import type { PracticeView, PracticeYard, YardArmy } from "@/api/dominionTypes";
 import type { BaseLoadResponse, BuildingDataMap } from "@/api/types";
 import { maxTrainingLevel } from "@/game/monsters/monsterCatalogue";
 import { fixedWorkSource, type WorkSource } from "@/game/yard/buildingWork";
@@ -16,10 +16,15 @@ export function terrainOf(yard: PracticeYard): Pick<BaseLoadResponse, "cellheigh
   };
 }
 
+const NO_ARMY = { housed: {}, used: 0, capacity: 0 };
+/** What one of the viewer's own yards houses. Nothing for any other yard. */
+export const armyIn = (view: PracticeView, tile: PracticeYard): Pick<YardArmy, "housed" | "used" | "capacity"> =>
+  view.armies.find(({ cell }) => cell === tile.id) ?? NO_ARMY;
+
 // A render-only projection. No ordinary yard save, banking, seasonal plugins or API bindings.
 export function eventYardLoad(view: PracticeView, tile: PracticeYard): BaseLoadResponse {
   const ownHome = tile.mine && tile.kind === "main";
-  const housed = ownHome ? view.army.housed : {};
+  const { housed } = armyIn(view, tile);
   const champions = ownHome ? view.army.champions.filter(c => c.active) : tile.champion;
   return {
     error: 0, id: 0, baseid: `dominion-${tile.id}`, basesaveid: 0, currenttime: view.now, savetime: view.now,
