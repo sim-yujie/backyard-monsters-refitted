@@ -1,12 +1,23 @@
 import { terminalSnapshot } from "./endcheck.snapshots.js";
 import { expect, test } from "bun:test";
-import { replayAbandonedAttack } from "./abandonedAttack.js";
+import { replayAbandonedAttack, type AbandonedInput } from "./abandonedAttack.js";
 import { replayAbandonedAttack as frozen } from "./abandonedAttack.frozen.js";
 import { goldenCases, randomCase } from "./endcheck.cases.js";
+
+/**
+ * The battle without `harvesterLoss`, a note on it the frozen copy never made
+ * (which producer gave what of the loss, for `defenderLoss.ts`): everything
+ * the battle did must still be the frozen one's.
+ */
+const replayed = (input: AbandonedInput) => {
+  const { harvesterLoss: _note, ...battle } = replayAbandonedAttack(input);
+  return battle;
+};
+
 for (const { name, input, fixture } of goldenCases) {
   if (fixture.raid) continue;
   test(`Repeat end differential: golden ${name}`, () => {
-    expect(replayAbandonedAttack(input)).toEqual(frozen(input));
+    expect(replayed(input)).toEqual(frozen(input));
     expect(terminalSnapshot(input, false)).toEqual(
       terminalSnapshot(input, true),
     );
@@ -15,7 +26,7 @@ for (const { name, input, fixture } of goldenCases) {
 test("Repeat end differential: 128 seeded battles, whole and legacy HP", () => {
   for (let seed = 1; seed <= 128; seed++) {
     const input = randomCase(seed);
-    expect(replayAbandonedAttack(input)).toEqual(frozen(input));
+    expect(replayed(input)).toEqual(frozen(input));
     expect(terminalSnapshot(input, false)).toEqual(
       terminalSnapshot(input, true),
     );
@@ -23,7 +34,7 @@ test("Repeat end differential: 128 seeded battles, whole and legacy HP", () => {
 }, 120000);
 test("Repeat end differential: empty log reaches the 33,600 cap", () => {
   const input = { ...randomCase(16), declareWar: true };
-  const result = replayAbandonedAttack(input);
+  const result = replayed(input);
   expect(result.tick).toBe(33600);
   expect(result).toEqual(frozen(input));
 });
@@ -61,7 +72,7 @@ for (const legacy of [true, false])
       };
       input.wholeHealth = !legacy;
       input.wholeZombieHealth = !legacy;
-      expect(replayAbandonedAttack(input)).toEqual(frozen(input));
+      expect(replayed(input)).toEqual(frozen(input));
       expect(terminalSnapshot(input, false)).toEqual(
         terminalSnapshot(input, true),
       );

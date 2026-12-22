@@ -239,8 +239,9 @@ export interface AbandonedOutcome {
   defenderDelta: ResourceAmounts;
   /**
    * The part of that loss each producer gave up out of its own unbanked
-   * amount (`st`), by building id, whole units. On an Inferno yard only, whose
-   * landing reads it (`producerLoot.ts`, bug #119); absent when none gave any.
+   * amount (`st`), by building id, whole units. On a main or an Inferno yard
+   * only, whose landings read it (`defenderLoss.ts`; `producerLoot.ts`, bug
+   * #119); absent when none gave any.
    */
   harvesterLoss?: Readonly<Record<string, number>>;
   /** Monsters flung, per id, from the log. */
@@ -533,7 +534,7 @@ export const replayAbandonedAttack = (
   const loot = whole(state.loot, 1);
 
   const harvesterLoss: Record<string, number> = {};
-  for (const building of kind === "inferno" ? engineYard.buildings : []) {
+  for (const building of kind === "inferno" || kind === "main" ? engineYard.buildings : []) {
     const gave = Math.trunc((storedBefore.get(building.id) ?? 0) - building.stored);
     if (building.kind === "resource" && gave > 0) harvesterLoss[String(building.id)] = gave;
   }
