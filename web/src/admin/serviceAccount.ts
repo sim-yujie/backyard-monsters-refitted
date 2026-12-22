@@ -97,19 +97,22 @@ const MODES: readonly { mode: ServiceMode; label: string; means: string; done: s
 ];
 
 const ACTORS: Readonly<Record<ServiceLogEntry["actor"], string>> = {
-  check: "Bug report check",
+  check: "3-hour check",
   key: "Release script",
   owner: "You",
 };
 
 const dollars = (value: number): string => `$${value.toFixed(2)}`;
 
-/** "in 2 h 10 min", "in 5 min", "within a minute". */
+/** The most reports a list shows before "Show all". */
+const SHORT_LIST = 5;
+
+/** "In 2 h 10 min", "In 5 min", "Within a minute". */
 export const inTime = (iso: string, now: number): string => {
   const minutes = Math.ceil((Date.parse(iso) - now) / 60_000);
   if (minutes <= 1) return "Within a minute";
   if (minutes < 60) return `In ${minutes} min`;
-  return `In ${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  return `In ${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
 };
 
 /** What stops it from working, in the owner's words; empty when nothing does. */
@@ -135,6 +138,8 @@ export class ServiceAccountView {
   private page: ServicePage | null = null;
   private loadError: string | null = null;
   private busy = false;
+  /** The lists the owner opened in full, by title. */
+  private readonly opened = new Set<string>();
   private readonly calls: ServiceCalls;
   private readonly now: () => number;
 
@@ -275,8 +280,10 @@ export class ServiceAccountView {
         ),
         figure(
           "Next check",
-          state.nextCheckAt ? inTime(state.nextCheckAt, this.now()) : "None",
-          state.nextCheckAt ? "Every 3 hours" : state.mode === "off" ? "Switched off" : "No Claude API key",
+          !state.nextCheckAt ? "None" : reached ? "Next month" : inTime(state.nextCheckAt, this.now()),
+          !state.nextCheckAt
+            ? state.mode === "off" ? "Switched off" : "No Claude API key"
+            : reached ? "Limit reached" : "Every 3 hours",
         ),
         figure("Replies approved", `${approved} of ${state.replies.length}`),
       ),
@@ -284,6 +291,7 @@ export class ServiceAccountView {
   }
 
   private items(title: string, items: ServiceItem[], empty: string): HTMLElement {
+    const shown = this.opened.has(title) ? items : items.slice(0, SHORT_LIST);
     return h(
       "section",
       { class: "panel", attrs: { "aria-label": title } },
@@ -292,7 +300,7 @@ export class ServiceAccountView {
         ? h(
             "ul",
             { class: "service-items" },
-            ...items.map((item) =>
+            ...shown.map((item) =>
               h(
                 "li",
                 {},
@@ -308,6 +316,20 @@ export class ServiceAccountView {
             ),
           )
         : h("p", { class: "note" }, empty),
+      shown.length < items.length
+        ? h(
+            "button",
+            {
+              class: "button quiet",
+              attrs: { type: "button", "data-all": "" },
+              onClick: () => {
+                this.opened.add(title);
+                this.render();
+              },
+            },
+            `Show all ${items.length}`,
+          )
+        : null,
     );
   }
 

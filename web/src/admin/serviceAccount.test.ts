@@ -97,6 +97,14 @@ describe("ServiceAccountView", () => {
     expect(view.element.querySelector("[data-more]")).toBeNull();
   });
 
+  it("shows five waiting reports, and the rest on request", async () => {
+    const waiting = Array.from({ length: 7 }, (_, i) => ({ reportId: i + 1, preview: "x", category: null, reason: "x", note: "", at: "2026-12-24T09:00:00Z" }));
+    const { view } = await open(page({ waiting }));
+    expect(view.element.querySelectorAll(".service-item")).toHaveLength(5);
+    view.element.querySelector<HTMLButtonElement>("[data-all]")!.click();
+    expect(view.element.querySelectorAll(".service-item")).toHaveLength(7);
+  });
+
   it("says a failed load", async () => {
     const view = new ServiceAccountView({
       say: () => {},
@@ -122,6 +130,7 @@ it("inTime", () => {
   expect(inTime("2026-12-24T10:00:30Z", NOW)).toBe("Within a minute");
   expect(inTime("2026-12-24T10:05:00Z", NOW)).toBe("In 5 min");
   expect(inTime("2026-12-24T12:10:00Z", NOW)).toBe("In 2 h 10 min");
+  expect(inTime("2026-12-24T12:00:00Z", NOW)).toBe("In 2 h");
 });
 
 it("a ticket's history names the service account", () => {
