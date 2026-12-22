@@ -39,6 +39,7 @@ import { syncBaseValue, type BaseValueSave } from "./derivedLevels.js";
 import { addStarterBase, type StarterBaseJob, type StarterBaseSave } from "./starterBase.js";
 import { catchUpSiege, type SiegeCompletedJob, type SiegeSave } from "./siege.js";
 import { yardKindOf } from "../yardplanner/costs.js";
+import { pruneFiredTraps } from "../yardplanner/firedTraps.js";
 import type { ProductionFactor } from "../alliance/productionHistory.js";
 import { grantCompoundExpansion } from "../inferno/compoundGrant.js";
 import { infernoConfig } from "../../config/InfernoConfig.js";
@@ -164,6 +165,8 @@ export interface CatchUpSave
  *   A schedule when it changed while they were away (`productionHistory.ts`).
  */
 export const catchUpYard = (save: CatchUpSave, now: number, productionFactor: ProductionFactor = 1): CompletedJob[] => {
+  // First, so every step below sees the used traps the yard really has.
+  pruneFiredTraps(save);
   const kind = yardKindOf(save);
   if (kind === "outpost") return catchUpOutpost(save, now);
   if (kind === "inferno") return catchUpInferno(save, now);

@@ -194,11 +194,6 @@ html[data-hud="new"]:not(#_) .overlay__layer:has(> .planner-bar) > .hud {
   text-align: center;
 }
 
-.planner-bar__rearm[disabled] .planner-bar__badge {
-  background: var(--colour-border);
-  color: var(--colour-text-muted);
-}
-
 /* ── Batch wall upgrade (owner, 2026-11-04: the level first, then the pick) ──
    Top to bottom: Raise to (four big level buttons with the wall's picture),
    Select all / Affordable / Clear, the pick and its cost chips, Upgrade N.
@@ -333,12 +328,6 @@ html[data-hud="new"]:not(#_) .overlay__layer:has(> .planner-bar) > .hud {
   text-align: center;
 }
 
-.planner-rearm__heading {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-sm);
-  line-height: var(--leading-normal);
-}
-
 .planner-walls__costs {
   display: flex;
   flex-wrap: wrap;
@@ -399,8 +388,7 @@ html[data-hud="new"]:not(#_) .overlay__layer:has(> .planner-bar) > .hud {
   font-size: var(--text-sm);
 }
 
-.planner-walls__actions,
-.planner-rearm__actions {
+.planner-walls__actions {
   display: flex;
   gap: var(--space-2);
   margin-top: var(--space-3);
@@ -439,32 +427,6 @@ html[data-hud="new"]:not(#_) .overlay__layer:has(> .planner-bar) > .hud {
 
 .planner-phone--portrait .planner-walls :is(.planner-walls__levels, .planner-walls__tools) {
   margin-bottom: var(--space-2);
-}
-
-/* ── Trap re-arm ──────────────────────────────────────────────────────── */
-
-.planner-rearm__blocked {
-  list-style: none;
-  margin: var(--space-2) 0 0;
-  padding: 0;
-  font-size: var(--text-sm);
-}
-
-.planner-rearm__blocked li {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  padding-block: var(--space-1);
-  color: var(--colour-danger);
-}
-
-.planner-rearm__blocked li + li {
-  border-top: 1px solid var(--colour-border);
-}
-
-.planner-rearm__show {
-  font-size: var(--text-sm);
-  padding-inline: var(--space-2);
 }
 
 /* ── Find ─────────────────────────────────────────────────────────────── */
@@ -2981,12 +2943,11 @@ html[data-hud="new"]:not(#_) .overlay__layer:has(> .planner-bar) > .hud {
 :root[data-skin] .kit :is(
   .planner-apply__actions,
   .planner-walls__actions,
-  .planner-rearm__actions,
   .planner-compare__actions,
   .planner-snapshot__actions,
   .planner-inventory__strip
 ) > .btn--ghost,
-:root[data-skin] .kit :is(.planner-misfits__show, .planner-rearm__show, .planner-inspector__show, .planner-search__clear, .planner-checklist__show--drawer) {
+:root[data-skin] .kit :is(.planner-misfits__show, .planner-inspector__show, .planner-search__clear, .planner-checklist__show--drawer) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3005,12 +2966,11 @@ html[data-hud="new"]:not(#_) .overlay__layer:has(> .planner-bar) > .hud {
 :root[data-skin] .kit :is(
   .planner-apply__actions,
   .planner-walls__actions,
-  .planner-rearm__actions,
   .planner-compare__actions,
   .planner-snapshot__actions,
   .planner-inventory__strip
 ) > .btn--ghost:hover:not(:disabled),
-:root[data-skin] .kit :is(.planner-misfits__show, .planner-rearm__show, .planner-inspector__show, .planner-search__clear):hover:not(:disabled) {
+:root[data-skin] .kit :is(.planner-misfits__show, .planner-inspector__show, .planner-search__clear):hover:not(:disabled) {
   background: none;
   filter: brightness(1.1);
 }
@@ -3489,7 +3449,7 @@ html[data-hud="new"]:not(#_) .overlay__layer:has(> .planner-bar) > .hud {
 }
 
 /* Compare's figures, the misfits and the re-arm problems on a plate. */
-.kit :is(.planner-compare__figures, .planner-misfits__rows, .planner-rearm__blocked:not([hidden])) {
+.kit :is(.planner-compare__figures, .planner-misfits__rows) {
   padding: 10px 14px;
   border: 0 solid transparent;
   border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
@@ -3573,8 +3533,8 @@ html[data-hud="new"]:not(#_) .overlay__layer:has(> .planner-bar) > .hud {
    dark key plate drained of colour, never a near twin of a lit one. A tap
    on the wrapper still says why (whyBubble.ts). */
 :root[data-skin] .panel.kit.planner-walls :is(.planner-walls__level, .planner-walls__tool):disabled,
-:root[data-skin] .panel.kit :is(.planner-layouts__delete, .planner-misfits__show, .planner-rearm__show, .planner-inspector__show):disabled,
-:root[data-skin] .panel.kit :is(.planner-apply__actions, .planner-walls__actions, .planner-rearm__actions, .planner-compare__actions, .planner-snapshot__actions) > .btn--ghost:disabled {
+:root[data-skin] .panel.kit :is(.planner-layouts__delete, .planner-misfits__show, .planner-inspector__show):disabled,
+:root[data-skin] .panel.kit :is(.planner-apply__actions, .planner-walls__actions, .planner-compare__actions, .planner-snapshot__actions) > .btn--ghost:disabled {
   border-width: 0;
   border-color: transparent;
   border-image: var(--kit-key) var(--kit-key-slice) fill / var(--kit-key-width) stretch;

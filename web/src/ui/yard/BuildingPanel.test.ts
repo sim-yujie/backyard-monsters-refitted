@@ -514,10 +514,48 @@ describe("BuildingPanel: buildings without an Upgrade here", () => {
     expect(buttonNamed(element, "Pick more walls")).toBeUndefined();
   });
 
-  it("a trap still points at the layout planner and offers no Upgrade", () => {
+  it("an armed trap offers no Upgrade and no Arm", () => {
     const { element } = setup([HALL, building(2, 24, 1)], 2);
     expect(buttonNamed(element, "Upgrade")).toBeUndefined();
-    expect(element.querySelector(".building-panel__note")?.textContent).toMatch(/re-armed in the layout planner/);
+    expect(buttonNamed(element, "Arm")).toBeUndefined();
+    expect(element.textContent).not.toMatch(/Used|re-arm/i);
+  });
+
+  /** Used traps (owner, 22 Dec 2026). */
+  const used = (...ids: number[]) => ids.map((id) => ({ t: 24, X: id * 40, Y: 0, at: 1, id }));
+
+  it("a used trap says so, with Arm at its price, Arm all with the sum, and Recycle; no health, no Upgrade", () => {
+    const { element } = setup([HALL], 5, { load: { firedtraps: used(5, 6, 7) } });
+    expect(element.textContent).toContain("Used");
+    expect(buttonNamed(element, "Arm")!.disabled).toBe(false);
+    expect(element.querySelector(".building-used .building-panel__cost")!.textContent).toContain("1,000");
+    expect(buttonNamed(element, "Arm all 3 traps")!.textContent).toContain("3,000");
+    expect(buttonNamed(element, "Upgrade")).toBeUndefined();
+    expect(buttonNamed(element, "Repair")).toBeUndefined();
+    expect(buttonNamed(element, "Recycle")!.disabled).toBe(false);
+    expect(element.querySelector(".building-repair, .health-bar")).toBeNull();
+  });
+
+  it("the only used trap has just its own Arm", () => {
+    const { element } = setup([HALL], 5, { load: { firedtraps: used(5) } });
+    expect(element.querySelector(".arm-all")).toBeNull();
+  });
+
+  it("short of the whole price greys Arm all and says to tap one; short of one greys Arm", () => {
+    const some = { r1: 1_500, r2: 1_500, r3: 1_500, r4: 0 };
+    const { element } = setup([HALL], 5, { load: { firedtraps: used(5, 6), resources: some } });
+    expect(buttonNamed(element, "Arm")!.disabled).toBe(false);
+    const all = element.querySelector<HTMLButtonElement>(".arm-all")!;
+    expect(all.disabled).toBe(true);
+    expect(all.title).toMatch(/arm just that one/);
+    document.body.replaceChildren();
+    const poor = setup([HALL], 5, { load: { firedtraps: used(5), resources: { r1: 0, r2: 0, r3: 0, r4: 0 } } });
+    expect(buttonNamed(poor.element, "Arm")!.disabled).toBe(true);
+  });
+
+  it("a damaged building's repair has Arm all beside it", () => {
+    const { element } = setup([HALL, building(2, 20, 1, { hp: 5 })], 2, { load: { firedtraps: used(5) } });
+    expect(element.querySelector(".building-repair .arm-all")!.textContent).toContain("Arm 1 trap");
   });
 
   it("a Map Room 2 opens the map", () => {

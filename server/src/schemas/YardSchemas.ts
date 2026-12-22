@@ -1,5 +1,6 @@
 import z from "zod";
 import { CHAMPION_STANCES, type ChampionStance } from "../game-rules/combat/index.js";
+import { FIRED_TRAP_MAX } from "../types/BuildingData.js";
 import { jsonField } from "./jsonField.js";
 import { formBoolean } from "./formBoolean.js";
 
@@ -279,6 +280,18 @@ export const YardMoveSchema = z.object({
   x: YardCoordinateField,
   y: YardCoordinateField,
 });
+
+/**
+ * `POST /bm/yard/traps/arm`: the used traps to arm, by building id, as a JSON
+ * array. At most a yard's worth (`FIRED_TRAP_MAX`).
+ */
+export const YardArmTrapsSchema = z.object({
+  ids: jsonField("ids must be a JSON array of building ids").pipe(
+    z.array(z.number().int().positive()).min(1).max(FIRED_TRAP_MAX)
+  ),
+});
+
+export type ArmTrapsBody = z.infer<typeof YardArmTrapsSchema>;
 
 /** `POST /bm/yard/build/cancel`: the building under construction to cancel. */
 export const YardCancelBuildSchema = z.object({ id: BuildingIdField });

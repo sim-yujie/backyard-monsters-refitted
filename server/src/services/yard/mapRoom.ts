@@ -3,7 +3,7 @@ import type { Save } from "../../database/models/save.model.js";
 import type { User } from "../../database/models/user.model.js";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
 import { MUSHROOM_TYPE } from "../../game-data/buildingFootprints.js";
-import type { BuildingData, BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
+import type { BuildingData, BuildingDataMap, BuildingHealthData, FiredTrap } from "../../types/BuildingData.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import { levelOf, type ResourceAmounts } from "../yardplanner/costs.js";
 import {
@@ -13,6 +13,7 @@ import {
   yardSize,
   type FootprintRect,
 } from "../yardplanner/layoutGeometry.js";
+import { withUsedTraps } from "../yardplanner/firedTraps.js";
 import { nextBuildingId, placementProblem } from "./build.js";
 import { MAP_ROOM_TYPE } from "./buildingJobs.js";
 import { creditResources, type CreditSave } from "./credit.js";
@@ -113,6 +114,7 @@ export interface MigrationSave extends CreditSave {
   mushrooms?: JsonObject | null;
   mr2upgraded?: boolean;
   mapversion?: number;
+  firedtraps?: FiredTrap[] | null;
 }
 
 /** The step between the spots {@link freeSpotFor} tries: twice the build grid's 5 units. */
@@ -121,7 +123,7 @@ const SPOT_STEP = 10;
 /** Every building's footprint and every mushroom's: what a new building must not touch. */
 const obstaclesOf = (save: MigrationSave): FootprintRect[] => {
   const rects: FootprintRect[] = [];
-  for (const building of Object.values(save.buildingdata ?? {})) {
+  for (const building of Object.values(withUsedTraps(save))) {
     const x = Number(building?.X);
     const y = Number(building?.Y);
     const t = Number(building?.t);

@@ -82,6 +82,7 @@ export const REAL_ACTION_YARD_PATHS: readonly string[] = [
   "repair",
   "repair/instant",
   "recycle",
+  "traps/arm",
   "juice",
   "bunker/fill",
   "bunker/remove",

@@ -1,4 +1,4 @@
-import type { BaseLoadResponse, BuildingData, Layout } from "@/api/types";
+import type { BaseLoadResponse, BuildingData, FiredTrap, Layout } from "@/api/types";
 import { readYard, type Yard } from "../yardModel";
 import { computeCoverage, coverageTowers } from "./coverage";
 import { Plan } from "./plan";
@@ -29,13 +29,21 @@ import { isDecoration, type PlanNode, type PlotBounds } from "./placement";
 export const slotSave = (save: BaseLoadResponse, layout: Layout): BaseLoadResponse => {
   const current = save.buildingdata ?? {};
   const buildingdata: Record<string, BuildingData> = {};
+  // A used trap the slot names is used there too; one it does not name is left out.
+  const used = new Map((save.firedtraps ?? []).map((trap) => [trap.id, trap]));
+  const firedtraps: FiredTrap[] = [];
   for (const node of layout.nodes) {
+    const trap = used.get(node.id);
+    if (trap) {
+      firedtraps.push({ ...trap, X: node.x, Y: node.y });
+      continue;
+    }
     const building = current[String(node.id)];
     buildingdata[String(node.id)] = building
       ? { ...building, X: node.x, Y: node.y }
       : ({ id: node.id, t: node.t, X: node.x, Y: node.y, ...(node.l && node.l > 1 ? { l: node.l } : {}) } as BuildingData);
   }
-  return { ...save, buildingdata };
+  return { ...save, buildingdata, firedtraps };
 };
 
 /** Both sides of a comparison, ready to draw. */
@@ -45,7 +53,7 @@ export interface SlotView {
 }
 
 export const slotView = (save: BaseLoadResponse, layout: Layout): SlotView => {
-  const yard = readYard(slotSave(save, layout));
+  const yard = readYard(slotSave(save, layout), { usedTraps: true });
   return { yard, plan: Plan.fromYard(yard) };
 };
 

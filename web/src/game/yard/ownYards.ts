@@ -244,7 +244,7 @@ export const outpostShortTitle = (
  * (`client/scripts/BASE.as:2321-2324`).
  */
 export const isEmptyOutpost = (yard: Pick<Yard, "kind" | "buildings">): boolean =>
-  yard.kind === "outpost" && yard.buildings.every((one) => one.type === OUTPOST_CORE_TYPE);
+  yard.kind === "outpost" && yard.buildings.every((one) => one.type === OUTPOST_CORE_TYPE || one.used === true);
 
 /* ── The handoff to the yard screen ─────────────────────────────────────── */
 

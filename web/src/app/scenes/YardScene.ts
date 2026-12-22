@@ -26,7 +26,6 @@ import {
   BaseMode,
   type BaseLoadResponse,
   type BuildingDataMap,
-  type MushroomSave,
   type Resources,
 } from "@/api/types";
 import { bankActions } from "@/api/yardBank";
@@ -3328,14 +3327,12 @@ export class YardScene implements Scene {
       // first and the many-walls upgrade need one too (owner, beta 8). The
       // tribe editor (LOCAL only) designs camp yards and keeps every tool.
       toolsBlocked: this.tribe ? null : plannerToolBlock(yard),
-      ...(this.save?.firedtraps ? { firedtraps: this.save.firedtraps } : {}),
       // An outpost's Apply and batch actions act on it (outposts WP3).
       ...(this.store?.baseid !== undefined ? { baseid: this.store.baseid } : {}),
       // The unsaved plan, kept on this device per player and yard (owner, 20 Dec 2026).
       ...(this.plannerDraftKey() ? { draftKey: this.plannerDraftKey()! } : {}),
       onApplied: (buildingdata, _moved, resources, storage) => this.onApplied(buildingdata, resources, storage),
-      onYardChanged: (buildingdata, resources, mushrooms) =>
-        this.onYardChanged(buildingdata, resources, mushrooms),
+      onYardChanged: (buildingdata, resources) => this.onYardChanged(buildingdata, resources),
       onView: (view) => this.setView(view),
       onInset: (inset) => this.setInset(inset),
       // The plan moved something. The session stays ignorant of the DOM and
@@ -3459,7 +3456,7 @@ export class YardScene implements Scene {
     const store = this.store;
     if (!store || store.kind !== "main") return this.yard;
     const save = withStoredDecorations(store.save);
-    return save === store.save ? store.yard : readYard(save, this.tribe ? { wild: true, plotEdge: true } : {});
+    return save === store.save ? store.yard : readYard(save, this.tribe ? { wild: true, plotEdge: true } : { usedTraps: true });
   }
 
   /* ── Compare (#9) ───────────────────────────────────────────────────── */
@@ -3594,6 +3591,8 @@ export class YardScene implements Scene {
       ...(storage.buildinghealthdata ? { buildinghealthdata: storage.buildinghealthdata } : {}),
       // Mushrooms a building landed on have popped up elsewhere (#263).
       ...(storage.mushrooms ? { mushrooms: storage.mushrooms } : {}),
+      // Used traps move with the layout too.
+      ...(storage.firedtraps ? { firedtraps: storage.firedtraps } : {}),
     });
 
     // Raised here rather than by the planner because the planner has just been
@@ -3608,7 +3607,7 @@ export class YardScene implements Scene {
    * Rebuilds the yard after a batch action, with the planner left open.
    *
    * This is the other half of `onApplied` and it differs in exactly one way
-   * that matters: the planner stays up. A wall upgrade or a trap re-arm is
+   * that matters: the planner stays up. A wall upgrade is
    * something a player does *during* a layout, so closing the planner would
    * throw away the arrangement in progress and the undo stack with it. The
    * plan is brought up to date instead, through `rebase`.
@@ -3621,10 +3620,9 @@ export class YardScene implements Scene {
   private onYardChanged(
     buildingdata: BuildingDataMap,
     resources: Resources,
-    mushrooms?: MushroomSave,
   ): void {
     // The store's change does the rebuild and the `rebase` (`onStoreChange`).
-    this.store?.mergeWrite({ buildingdata, resources, ...(mushrooms ? { mushrooms } : {}) });
+    this.store?.mergeWrite({ buildingdata, resources });
   }
 
   /* ── Map Room 2, ahead ──────────────────────────────────────────────── */

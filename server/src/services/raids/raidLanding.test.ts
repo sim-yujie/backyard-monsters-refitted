@@ -156,14 +156,14 @@ describe("landRaid", () => {
     expect(save.damage).toBe(40);
   });
 
-  test("a trap that fired is gone and kept for re-arming", () => {
+  test("a trap that fired leaves the battle data and stands used, under its own id", () => {
     const save = saveOf();
     // Town Hall 4: room for 20 Booby Traps (Town Hall 1 allows none, and the
     // re-arm list keeps only what the hall has room for, `liveFiredTraps`).
     save.buildingdata!["0"]!.l = 4;
     land(save, outcomeOf({ firedTraps: [3] }));
     expect(save.buildingdata!["3"]).toBeUndefined();
-    expect(save.firedtraps).toEqual([expect.objectContaining({ t: 24, X: 200, Y: 0 })]);
+    expect(save.firedtraps).toEqual([expect.objectContaining({ id: 3, t: 24, X: 200, Y: 0 })]);
   });
 
   test("the wait starts again from the fight's start and the yard's fight lock is lifted", () => {

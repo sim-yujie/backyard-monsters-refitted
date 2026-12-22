@@ -1,6 +1,6 @@
 import { costOf, type YardKind } from "../../game-data/buildingCosts.js";
 import { TROJAN_HORSE_TYPE } from "../../game-data/buildingFootprints.js";
-import type { BuildingData, BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
+import type { BuildingData, BuildingDataMap, BuildingHealthData, FiredTrap } from "../../types/BuildingData.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import { pricingType, refundOf, type StorageCapSave } from "../base/economy/resourceBudget.js";
 import {
@@ -10,6 +10,7 @@ import {
   housingUsed,
 } from "../monsters/transferRules.js";
 import { hallName, TOWN_HALL_TYPE, yardKindOf, type ResourceAmounts } from "../yardplanner/costs.js";
+import { liveFiredTraps } from "../yardplanner/firedTraps.js";
 import { MAP_ROOM_TYPE, OBSERVATORY_TYPE } from "./buildingJobs.js";
 import { fundPurse, isSurfaceInferno, purseReport } from "./surfaceInferno.js";
 import { academyLevels, isMapRoom3Monsters } from "./catchUpMonsters.js";
@@ -110,6 +111,8 @@ export interface RecycleSave extends StorageCapSave {
   /** The siege weapons: a Siege Factory holding one may not be recycled. */
   siege?: JsonObject | null;
   mapversion?: number;
+  /** The used traps, recycled for what an armed one gives back. */
+  firedtraps?: FiredTrap[] | null;
 }
 
 /** `report` of `POST /bm/yard/recycle`. */
@@ -277,6 +280,35 @@ export const cullAfterRemoving = (
   return { capacity, housed, culled };
 };
 
+/** What a recycle writes on the save. */
+interface RecycleSlices {
+  buildingdata: BuildingDataMap;
+  buildinghealthdata: BuildingHealthData;
+  firedtraps?: FiredTrap[];
+  researchdata?: JsonObject;
+  monsters?: JsonObject;
+  iresources?: JsonObject;
+}
+
+/**
+ * Recycles a used trap: half its build price back, as an armed one gives
+ * (owner, 22 Dec 2026: "recycled like any other"). Arming costs the full
+ * price, so arming and recycling always loses.
+ */
+const recycleUsedTrap = (save: RecycleSave, id: number) => {
+  const used = liveFiredTraps(save);
+  const { t, X, Y } = used.find((trap) => trap.id === id)!;
+  const owed = refundOf({ id, t, X, Y } as unknown as BuildingData, yardKindOf(save));
+  const fit = fitCredit(save, owed);
+  const report: RecycleReport = { id, t, refund: fit.credited, lost: fit.overflow, stored: null, culled: {} };
+  const slices: RecycleSlices = {
+    buildingdata: save.buildingdata ?? {},
+    buildinghealthdata: save.buildinghealthdata ?? {},
+    firedtraps: used.filter((trap) => trap.id !== id),
+  };
+  return { report, slices, credit: owed };
+};
+
 /**
  * Recycles one building.
  *
@@ -288,6 +320,7 @@ export const cullAfterRemoving = (
 export const planRecycle = (save: RecycleSave, id: number, now: number) => {
   const key = String(id);
   const building = save.buildingdata?.[key];
+  if (!building && liveFiredTraps(save).some((trap) => trap.id === id)) return recycleUsedTrap(save, id);
   if (!building) throw yardBadRequestErr("That building is not in your yard.", { id });
   refuse(save, building, id, now);
 
@@ -321,7 +354,7 @@ export const planRecycle = (save: RecycleSave, id: number, now: number) => {
     }
   }
 
-  const slices = {
+  const slices: RecycleSlices = {
     buildingdata,
     buildinghealthdata,
     ...(researchdata && { researchdata }),

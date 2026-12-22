@@ -28,6 +28,7 @@ import { spriteBox, unionRect } from "./yardSnapshot";
 import { artFor, BuildingCondition, type Yard, type YardBuilding } from "./yardModel";
 import { snowContactSprite } from "./snowContact";
 import { runeArtFor, runePulse, type RuneArt } from "./runeArt";
+import { usedMarkImage, usedMarkScale } from "./usedTrapMark";
 import { classicTowerTier, tierPlateImage, tierPlateScale, tierPlateSpot } from "./classicTierPlates";
 import { bakeHelpGlow, glowAlpha, helpLook, liftAlpha, litTint, type BakedGlow, type GlowSource } from "./helpGlow";
 
@@ -173,7 +174,8 @@ interface BuildingView {
   readonly fort: FortOverlay | null;
   /**
    * The Classic look's tier plate (`classicTierPlates.ts`), in `markers`, and
-   * the tier it shows; null and 0 for a building that has none.
+   * the tier it shows; null and 0 for a building that has none. A used trap's
+   * "arm me" mark (`usedTrapMark.ts`, both looks) is one too, tier 0.
    */
   readonly plate: Sprite | null;
   readonly plateTier: number;
@@ -334,6 +336,7 @@ export class YardBuildings {
   private readonly guests = new Set<Container>();
   /** The tier plates' scale at the camera's zoom (`setZoom`). */
   private plateScale = 1;
+  private markScale = usedMarkScale(1);
   /** How lit each building a visitor can speed up is drawn, by id (`setHelpLit`). */
   private readonly helpLit = new Map<number, number>();
   /** Towers Krampus froze solid, drawn icy blue (`setFrozen`). */
@@ -481,7 +484,7 @@ export class YardBuildings {
       // The Classic look's tier plate, over the buildings and under the job bars.
       const plateTier = classicTowerTier(building.type, building.level, yard.kind);
       let plate: Sprite | null = null;
-      if (plateTier > 0) {
+      if (plateTier > 0 || building.used) {
         plate = new Sprite(Texture.EMPTY);
         plate.visible = false;
         this.markers.addChild(plate);
@@ -1241,11 +1244,12 @@ export class YardBuildings {
   /** Tells the tier plates the camera zoom (`YardRenderer.setZoom`): they grow when it zooms out. */
   setZoom(zoom: number): void {
     this.plateScale = tierPlateScale(zoom);
+    this.markScale = usedMarkScale(zoom);
   }
 
   /** Puts a building's tier plate on, once its picture is in. */
   private resolvePlate(view: BuildingView): void {
-    const image = tierPlateImage(view.plateTier);
+    const image = view.building.used ? usedMarkImage() : tierPlateImage(view.plateTier);
     if (!view.plate || !image) {
       view.plateResolved = true;
       return;
@@ -1266,6 +1270,13 @@ export class YardBuildings {
    */
   private placePlate(view: BuildingView, plate: Sprite, on: boolean): void {
     const building = view.building;
+    if (building.used) {
+      plate.visible = on && plate.texture !== Texture.EMPTY;
+      plate.anchor.set(0.5);
+      plate.position.set(building.centreX + view.offsetX, building.centreY + view.offsetY);
+      plate.scale.set(this.markScale);
+      return;
+    }
     plate.visible =
       on &&
       plate.texture !== Texture.EMPTY &&

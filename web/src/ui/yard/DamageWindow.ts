@@ -6,6 +6,9 @@ import { infoKey } from "@/ui/infoKey";
 import { Popup } from "@/ui/Popup";
 import { resourceIcon } from "@/ui/resourceIcon";
 import "./damageWindow.css";
+import type { ArmOffer } from "@/game/yard/usedTraps";
+import { armAllButton, drawArmAll } from "./armAll";
+import { whyWrap } from "./whyBubble";
 import { artUrl } from "@/artUrl";
 
 /**
@@ -24,6 +27,11 @@ import { artUrl } from "@/artUrl";
  * never skips it and never starts repairs the player did not ask for (sol,
  * standing in for neon, r0). Both answers close it, so it cannot trap the
  * player; the yard's own teardown closes it too.
+ *
+ * Used traps (owner, 22 Dec 2026) add a third button over the answers, **Arm
+ * all**, with their count and price. It is no answer: the window stays open,
+ * so the repairs are still asked for, and the button goes once nothing is
+ * left to arm. Repair never arms a trap.
  *
  * When it opens is `game/yard/plugins/damageWindow.ts`.
  *
@@ -67,6 +75,10 @@ export interface DamageWindowOptions {
   readonly container: HTMLElement;
   /** Buildings damaged and not repairing. */
   readonly count: number;
+  /** Arming every used trap, or null for none. */
+  readonly arm?: ArmOffer | null;
+  /** Arm all was pressed. The window stays open. */
+  readonly onArm?: () => void;
   /** Start the repairs (free). The window has closed by then. */
   readonly onStart: () => void;
   /** Repair Now: the same repairs, then the Shop. The window has closed by then. */
@@ -77,6 +89,8 @@ export interface DamageWindow {
   readonly popup: Popup;
   /** Shows a new count while it is open. */
   setCount(count: number): void;
+  /** Shows a new arming offer; null takes the button away. `busy` greys it while a request runs. */
+  setArm(offer: ArmOffer | null, busy?: boolean): void;
   /** Closes it without an answer: the yard is going. */
   close(): void;
 }
@@ -155,7 +169,26 @@ export const openDamageWindow = (options: DamageWindowOptions): DamageWindow => 
   actions.append(start, now);
 
   const body = el("div", "damage-window__body");
-  body.append(head, actions);
+  const armSlot = el("div", "damage-window__arm");
+  let armButton: HTMLButtonElement | null = null;
+  const setArm = (offer: ArmOffer | null, busy = false): void => {
+    armSlot.hidden = offer === null;
+    if (!offer) {
+      // The focus never falls off the window with the button.
+      if (armButton && document.activeElement === armButton) start.focus({ preventScroll: true });
+      armSlot.replaceChildren();
+      armButton = null;
+      return;
+    }
+    if (armButton) drawArmAll(armButton, offer);
+    else {
+      armButton = armAllButton(offer, () => options.onArm?.());
+      armSlot.replaceChildren(whyWrap(armButton, "arm-all-wrap"));
+    }
+    if (busy) armButton.disabled = true;
+  };
+  setArm(options.arm ?? null);
+  body.append(head, armSlot, actions);
   popup.setContent(body).mount(options.container);
   // The free answer has the focus: Enter never opens the Shop by surprise.
   start.focus({ preventScroll: true });
@@ -167,6 +200,7 @@ export const openDamageWindow = (options: DamageWindowOptions): DamageWindow => 
       label.textContent = countLabel(value);
       count.setAttribute("aria-label", damageCountText(value));
     },
+    setArm,
     close: () => popup.close(),
   };
 };

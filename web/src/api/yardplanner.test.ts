@@ -6,7 +6,6 @@ import {
   applyLayout,
   MAX_LAYOUT_NAME_LENGTH,
   normaliseLayoutName,
-  rearmTraps,
   upgradeWalls,
 } from "./yardplanner";
 
@@ -156,18 +155,6 @@ describe("applyLayout", () => {
 
     const response = await applyLayout(payload);
     expect(response.resources).toEqual({ r1: 10 });
-  });
-});
-
-describe("rearmTraps", () => {
-  it("posts the placements as a JSON string in one field", async () => {
-    stubFetch({ placed: 1, ids: [601], firedtraps: [] });
-    const response = await rearmTraps([{ t: 24, x: 105, y: -60 }]);
-
-    const call = sent[0]!;
-    expect(call.url).toContain("/bm/yardplanner/traps/rearm");
-    expect(call.body.get("traps")).toBe('[{"t":24,"x":105,"y":-60}]');
-    expect(response.ids).toEqual([601]);
   });
 });
 

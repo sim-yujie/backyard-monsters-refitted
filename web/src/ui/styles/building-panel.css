@@ -756,6 +756,65 @@
   min-width: 0;
 }
 
+/* A used trap: what it is, its price and Arm (usedTraps.ts). */
+.building-used {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.building-used__words {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.building-used__buttons {
+  display: flex;
+}
+
+.building-used__arm {
+  flex: 1 1 auto;
+}
+
+/* Arm all traps (armAll.ts): the icon, the count, and the price beside it or
+   under it when there is no room. */
+.arm-all-wrap {
+  width: 100%;
+}
+
+.building-repair > .arm-all-wrap {
+  margin-top: var(--space-2);
+}
+
+.btn.arm-all {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px var(--space-2);
+  height: auto;
+  min-height: 48px;
+  padding-block: var(--space-1);
+  line-height: var(--leading-tight);
+  white-space: normal;
+}
+
+.arm-all__label {
+  white-space: nowrap;
+}
+
+.arm-all__price {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.arm-all[disabled] .arm-all__icon {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
 /* The upgrade plate's buttons: Upgrade about two thirds, Instant (or Top up)
    the rest, its price under its word. */
 .building-upgrade__buttons,

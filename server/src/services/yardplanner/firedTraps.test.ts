@@ -2,13 +2,16 @@ import { describe, expect, test } from "bun:test";
 import type { Save } from "../../database/models/save.model.js";
 import { buildingDataHandler } from "../../controllers/base/save/handlers/buildingDataHandler.js";
 import type { BuildingData, BuildingDataMap, FiredTrap } from "../../types/BuildingData.js";
-import { liveFiredTraps } from "./firedTraps.js";
+import { liveFiredTraps, pruneFiredTraps, withUsedTraps, type FiredTrapsSave } from "./firedTraps.js";
 import { planTrapRearm } from "./trapRearm.js";
 
 const building = (id: number, t: number, X: number, Y: number, l?: number): BuildingData =>
   ({ id, t, X, Y, ...(l === undefined ? {} : { l }) }) as unknown as BuildingData;
 
 const fired = (t: number, X: number, Y: number, at = 1): FiredTrap => ({ t, X, Y, at });
+
+/** The list without the ids `liveFiredTraps` gave it: what came back, and in what order. */
+const live = (save: FiredTrapsSave): FiredTrap[] => liveFiredTraps(save).map(({ id: _id, ...entry }) => entry);
 
 /** Booby Traps allowed: 20 at Town Hall 4, 28 at 5, 75 at 10. Heavy: 4 at 4. */
 const hall = (level: number): BuildingDataMap => ({ "0": building(0, 14, 5, -15, level) });
@@ -23,7 +26,7 @@ const row = (count: number, firstId: number): BuildingDataMap => {
 describe("liveFiredTraps", () => {
   test("a fired trap on a free spot, with room for it, stays", () => {
     const save = { buildingdata: hall(10), firedtraps: [fired(24, -300, 300)] };
-    expect(liveFiredTraps(save)).toEqual([fired(24, -300, 300)]);
+    expect(live(save)).toEqual([fired(24, -300, 300)]);
   });
 
   test("a trap rebuilt by hand on the spot answers the entry", () => {
@@ -31,20 +34,20 @@ describe("liveFiredTraps", () => {
       buildingdata: { ...hall(10), "9": building(9, 24, -300, 300) },
       firedtraps: [fired(24, -300, 300)],
     };
-    expect(liveFiredTraps(save)).toEqual([]);
+    expect(live(save)).toEqual([]);
   });
 
   test("anything else standing on the spot answers it too", () => {
     const wall = { ...hall(10), "9": building(9, 17, -290, 310) };
-    expect(liveFiredTraps({ buildingdata: wall, firedtraps: [fired(24, -300, 300)] })).toEqual([]);
+    expect(live({ buildingdata: wall, firedtraps: [fired(24, -300, 300)] })).toEqual([]);
     // A building that only touches the edge leaves the spot free.
     const beside = { ...hall(10), "9": building(9, 17, -280, 300) };
-    expect(liveFiredTraps({ buildingdata: beside, firedtraps: [fired(24, -300, 300)] })).toHaveLength(1);
+    expect(live({ buildingdata: beside, firedtraps: [fired(24, -300, 300)] })).toHaveLength(1);
   });
 
   test("an older entry under a newer one goes, the newer one stays, order kept", () => {
     const list = [fired(24, -300, 300, 1), fired(24, 200, 200, 2), fired(117, -300, 300, 3), fired(24, -300, 300, 4)];
-    expect(liveFiredTraps({ buildingdata: hall(10), firedtraps: list })).toEqual([
+    expect(live({ buildingdata: hall(10), firedtraps: list })).toEqual([
       fired(24, 200, 200, 2),
       fired(24, -300, 300, 4),
     ]);
@@ -56,7 +59,7 @@ describe("liveFiredTraps", () => {
       buildingdata: { ...hall(4), ...row(18, 100) },
       firedtraps: [fired(24, -300, -300, 1), fired(24, -280, -300, 2), fired(24, -260, -300, 3)],
     };
-    expect(liveFiredTraps(save)).toEqual([fired(24, -280, -300, 2), fired(24, -260, -300, 3)]);
+    expect(live(save)).toEqual([fired(24, -280, -300, 2), fired(24, -260, -300, 3)]);
   });
 
   test("a yard at its cap has nothing to put back", () => {
@@ -64,7 +67,7 @@ describe("liveFiredTraps", () => {
       buildingdata: { ...hall(4), ...row(20, 100) },
       firedtraps: [fired(24, -300, -300), fired(24, -280, -300)],
     };
-    expect(liveFiredTraps(save)).toEqual([]);
+    expect(live(save)).toEqual([]);
   });
 
   test("an outpost counts against the outpost table (25 Booby Traps)", () => {
@@ -74,7 +77,7 @@ describe("liveFiredTraps", () => {
       buildingdata: { ...core, ...row(24, 100) },
       firedtraps: [fired(24, -300, -300, 1), fired(24, -280, -300, 2)],
     };
-    expect(liveFiredTraps(save)).toEqual([fired(24, -280, -300, 2)]);
+    expect(live(save)).toEqual([fired(24, -280, -300, 2)]);
   });
 
   test("not a trap, or no usable position: dropped", () => {
@@ -84,12 +87,12 @@ describe("liveFiredTraps", () => {
       null as unknown as FiredTrap,
       fired(24, 200, 200),
     ];
-    expect(liveFiredTraps({ buildingdata: hall(10), firedtraps: list })).toEqual([fired(24, 200, 200)]);
+    expect(live({ buildingdata: hall(10), firedtraps: list })).toEqual([fired(24, 200, 200)]);
   });
 
   test("an empty or missing list is an empty list", () => {
-    expect(liveFiredTraps({ buildingdata: hall(10) })).toEqual([]);
-    expect(liveFiredTraps({ buildingdata: hall(10), firedtraps: null })).toEqual([]);
+    expect(live({ buildingdata: hall(10) })).toEqual([]);
+    expect(live({ buildingdata: hall(10), firedtraps: null })).toEqual([]);
   });
 
   test("leaves the save alone", () => {
@@ -150,5 +153,49 @@ describe("player report: 24 traps, rebuilt by hand, re-arm stuck at 41", () => {
     expect(live).toHaveLength(4);
     // The newest four.
     expect(live.map((entry) => entry.at)).toEqual([20, 21, 22, 23]);
+  });
+});
+
+describe("a yard from before Beta 13 changes over (first catch-up)", () => {
+  const old = () => ({
+    buildingdata: { ...hall(4), ...row(18, 100) } as BuildingDataMap,
+    buildinghealthdata: { "300": 0 },
+    firedtraps: [fired(24, -300, -300, 1), fired(24, -280, -300, 2), fired(24, -260, -300, 3)],
+  });
+
+  test("brings back what the limit has room for, newest first, each with an id nothing else has", () => {
+    const save = old();
+    const before = structuredClone(save.buildingdata);
+    pruneFiredTraps(save);
+    // 20 allowed, 18 armed: the two newest. No armed trap is touched.
+    expect(save.firedtraps).toEqual([
+      { ...fired(24, -280, -300, 2), id: 301 },
+      { ...fired(24, -260, -300, 3), id: 302 },
+    ]);
+    expect(save.buildingdata).toEqual(before);
+    expect(Object.values(withUsedTraps(save)).filter((one) => one.t === 24)).toHaveLength(20);
+  });
+
+  test("a second run changes nothing, not even the list object", () => {
+    const save = old();
+    pruneFiredTraps(save);
+    const list = save.firedtraps;
+    pruneFiredTraps(save);
+    expect(save.firedtraps).toBe(list);
+  });
+
+  test("a yard with none is left exactly as it was", () => {
+    const save = { buildingdata: hall(4), firedtraps: null };
+    pruneFiredTraps(save);
+    expect(save.firedtraps).toBeNull();
+  });
+
+  test("an id a building has taken since is given again, never shared", () => {
+    const save = {
+      buildingdata: { ...hall(10), "9": building(9, 17, 200, 200) } as BuildingDataMap,
+      firedtraps: [{ ...fired(24, -300, 300), id: 9 }],
+    };
+    expect(liveFiredTraps(save)).toEqual([{ ...fired(24, -300, 300), id: 10 }]);
+    expect(withUsedTraps(save)["9"]!.t).toBe(17);
   });
 });

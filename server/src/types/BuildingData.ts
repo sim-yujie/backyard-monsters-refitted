@@ -39,21 +39,25 @@ export interface OutpostIncomeData {
 }
 
 /**
- * One trap that fired and was removed from the yard, kept so the Yard Planner
- * can offer to put it back where it was.
+ * One used trap: a trap that went off and waits on its spot to be armed again
+ * (owner, 22 Dec 2026).
  *
- * A fired trap leaves nothing behind but a zero in `buildinghealthdata`
- * (`client/scripts/BFOUNDATION.as:439-441`), so the position is gone from the
- * save the moment the attack lands. `buildingDataHandler.ts` records it here as
- * the trap is dropped, using the same `X`/`Y` spelling `buildingdata` does.
- * `at` is unix seconds, for nothing more than ordering and eviction.
+ * It is kept here, on `save.firedtraps`, and never in `buildingdata`, so no
+ * battle and nothing served to anyone but the owner can meet it
+ * (`services/yardplanner/firedTraps.ts`). `X`/`Y` are spelled as `buildingdata`
+ * spells them. `at` is unix seconds, the moment it went off.
+ *
+ * `id` is the building id it had and gets back when armed, so a saved layout
+ * still names it. Entries written before Beta 13 have none; the first
+ * catch-up of the yard gives them one.
  */
 export interface FiredTrap {
   t: number;
   X: number;
   Y: number;
   at: number;
+  id?: number;
 }
 
-/** How many fired traps a save remembers; the oldest fall off the front. */
+/** How many used traps a save holds (more than any yard's limit); the oldest fall off the front. */
 export const FIRED_TRAP_MAX = 200;
