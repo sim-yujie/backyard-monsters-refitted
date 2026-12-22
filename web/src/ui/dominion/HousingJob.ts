@@ -108,14 +108,13 @@ export function juiceJob(ctx: EventJobContext): MonstersTab {
   section.append(view.element);
   scroll.append(section);
   element.append(status.element, scroll);
-  const stopFade = scrollFade(scroll, section);
   return {
     element, show: () => view.render(), tick: () => view.syncPending(),
     update: change => {
       if (change.reason !== YardChangeReason.PENDING) view.render();
       view.syncPending();
     },
-    destroy: () => { stopFade(); view.destroy(); element.remove(); },
+    destroy: () => { view.destroy(); element.remove(); },
   };
 }
 
