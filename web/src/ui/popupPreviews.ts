@@ -1,10 +1,13 @@
 import type { StarterKitActions } from "@/api/yardStarterKit";
 import { artUrl } from "@/artUrl";
 import { currentWeekend, setWeekendCheckin, weekendCheckin, weekendNow, type WeekendRun } from "@/game/weekend";
+import { monsterEntry } from "@/game/monsters/monsterCatalogue";
+import type { LoginTip } from "@/game/loginPrompt/loginTips";
 import type { YardUiBinding } from "@/game/yard/YardStore";
 import { openAnnouncement } from "@/ui/announcements/AnnouncementDialog";
 import { openWhatsNew } from "@/ui/events/WhatsNewDialog";
 import { openWeekendPopup } from "@/ui/events/weekendUi";
+import { openLoginPrompt } from "@/ui/loginPrompt/LoginPrompt";
 import { openLevelUp } from "@/ui/yard/HudStatus";
 import { StarterKitPicker } from "@/ui/yard/StarterKitPicker";
 import { openWorkersBusyBox, type WorkersBusyModel } from "@/ui/yard/WorkersBusyBox";
@@ -52,6 +55,20 @@ export const previewAnnouncement = (modal: HTMLElement): Close => {
     claim: () => new Promise(() => undefined),
     openShop: () => undefined,
   });
+  return () => popup.close();
+};
+
+/**
+ * The login tip (beta 13): `__loginTip()`, a monster with a long name and its
+ * building; `__loginUpgrade()`, a building with a long name and its levels.
+ */
+export const previewLoginTip = (modal: HTMLElement, upgrade = false): Close => {
+  const tip = (
+    upgrade
+      ? { kind: "upgrade", building: { id: 1, type: 115, level: 5 }, monster: null, from: 5, to: 6 }
+      : { kind: "hatchery", building: { id: 1, type: 13, level: 3 }, monster: monsterEntry("C17") }
+  ) as unknown as LoginTip;
+  const popup = openLoginPrompt(modal, { tip, onGo: () => undefined, onClose: () => undefined });
   return () => popup.close();
 };
 

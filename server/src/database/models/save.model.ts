@@ -434,6 +434,15 @@ export class Save {
   @Property({ type: "json", columnType: "jsonb", nullable: true })
   noticeboard?: JsonObject | null = null;
 
+  /**
+   * When a login tip was last on the player's screen, and each kind of tip
+   * (beta 13, `services/loginTip/loginTip.ts`). Main saves only; `NULL` until
+   * the first. Server-only like {@link Save.noticeboard}: `/base/save` can
+   * never write it.
+   */
+  @Property({ type: "json", columnType: "jsonb", nullable: true })
+  logintip?: JsonObject | null = null;
+
   @Property({ type: Date })
   takeoverDate: Opt<Date> = new Date();
 

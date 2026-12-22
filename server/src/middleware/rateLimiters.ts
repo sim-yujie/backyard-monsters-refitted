@@ -919,6 +919,18 @@ export const frostSeenLimiter = RateLimit.middleware({
   },
 });
 
+/** `POST /bm/login-tip/claim` and `/shown` (beta 13), each sent about once a login. */
+export const loginTipLimiter = RateLimit.middleware({
+  interval: { min: 1 },
+  max: 10,
+  prefixKey: "login-tip",
+  keyGenerator: byUser("login-tip"),
+  handler: async (ctx: Context) => {
+    ctx.status = Status.TOO_MANY_REQUESTS;
+    ctx.body = { error: "Too many requests. Please slow down.", data: { reason: "rateLimited" } };
+  },
+});
+
 /**
  * The service account's limited key (`controllers/service/routes.ts`): 60 a
  * minute per address, counted before the key is checked. Over it the answer

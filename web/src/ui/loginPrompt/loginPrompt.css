@@ -1,0 +1,168 @@
+/* The login tip (LoginPrompt.ts): a small scrap window with one big picture, one question and one button. */
+
+:root[data-skin] .login-prompt.panel {
+  /* The monster's picture, and the building that stands on its corner. */
+  --tip-art-w: 276px;
+  --tip-art-h: 188px;
+  --tip-building-w: 128px;
+  --tip-building-h: 150px;
+  --tip-building-out: -44px;
+
+  width: 440px;
+  max-width: calc(100vw - 48px);
+  animation: login-prompt-in 0.28s ease-out both;
+}
+
+.login-prompt > .panel__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 8px 6px;
+  overflow: visible;
+}
+
+.login-prompt__art {
+  position: relative;
+  flex: none;
+  width: var(--tip-art-w);
+  height: var(--tip-art-h);
+}
+
+.login-prompt__monster {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: 3px solid #b5652a;
+  border-radius: 10px;
+  outline: 2px solid #2a1606;
+  box-shadow: 0 4px 8px rgb(0 0 0 / 50%);
+}
+
+.login-prompt__monster > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.login-prompt__building {
+  position: absolute;
+  right: var(--tip-building-out);
+  bottom: -4px;
+  display: block;
+  width: var(--tip-building-w);
+  height: var(--tip-building-h);
+  pointer-events: none;
+  filter: drop-shadow(0 0 4px rgb(255 240 200 / 35%)) drop-shadow(0 5px 5px rgb(0 0 0 / 55%));
+}
+
+/* The upgrade tip has no monster: the building is the picture. */
+.login-prompt__art--alone .login-prompt__building {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  width: var(--tip-art-h);
+  height: var(--tip-art-h);
+  margin: 0 auto;
+}
+
+.login-prompt__building > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+}
+
+/* An animation strip shows its first cell. */
+.login-prompt__building--strip {
+  overflow: hidden;
+}
+
+.login-prompt__building--strip > img {
+  position: absolute;
+  width: auto;
+  max-width: none;
+}
+
+.login-prompt__text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.login-prompt__ask {
+  margin: 0;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: 26px;
+  line-height: 1.1;
+  text-align: center;
+  text-shadow: var(--kit-stroke-text);
+  text-wrap: balance;
+}
+
+.login-prompt__levels {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-lg);
+}
+
+.login-prompt .login-prompt__go {
+  min-width: 190px;
+  min-height: 48px;
+  font-size: 18px;
+  white-space: nowrap;
+}
+
+@keyframes login-prompt-in {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+}
+
+/* A phone upright. */
+@media (max-width: 620px) {
+  :root[data-skin] .login-prompt.panel {
+    --tip-art-w: 246px;
+    --tip-art-h: 166px;
+    --tip-building-w: 94px;
+    --tip-building-h: 112px;
+    --tip-building-out: -18px;
+
+    width: 326px;
+  }
+}
+
+/* A phone on its side: the picture beside the words. */
+@media (max-height: 500px) {
+  :root[data-skin] .login-prompt.panel {
+    --tip-art-w: 210px;
+    --tip-art-h: 146px;
+    --tip-building-w: 84px;
+    --tip-building-h: 100px;
+    --tip-building-out: -18px;
+
+    width: 520px;
+  }
+
+  .login-prompt > .panel__body {
+    flex-direction: row;
+    justify-content: center;
+    gap: 26px;
+    max-height: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin] .login-prompt.panel {
+    animation: none;
+  }
+}
