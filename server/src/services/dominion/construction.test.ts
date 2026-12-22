@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { costOf, fortifyStepsOf } from "../../game-data/buildingCosts.js";
 import { RESOURCE_KEYS, stepAmounts } from "../base/economy/resourceBudget.js";
 import { outpostPoints } from "../maproom/v2/outpostPoints.js";
-import { construct, type ConstructionAction } from "./construction.js";
+import { construct, drawWalls, type ConstructionAction } from "./construction.js";
 import { HOME, newWorld, STARTER, type Site } from "./world.js";
 
 const NOW = 1_800_000_000;
@@ -62,6 +62,34 @@ describe("Dominion outpost construction", () => {
     const withHousing = structuredClone(world);
     expect(() => run({ kind: "build", type: 15, x: 210, y: 100 })).toThrow();
     expect(world).toEqual(withHousing);
+  });
+
+  test("draws a line of Blocks as one order, skipping taken spots and stopping when resources run out", () => {
+    const { world, site, economy } = fixture();
+    const step = stepAmounts(costOf(17, "outpost")!.costs[0]!);
+    const paid = RESOURCE_KEYS.find(key => step[key] > 0)!;
+    const draw = (cells: { x: number; y: number }[], type = 17) => drawWalls(world, 0, site, { cell: site.id, type, cells });
+    const before = { ...economy.resources };
+    const row = Array.from({ length: 5 }, (_, i) => ({ x: 200 + 20 * i, y: 100 }));
+    expect(draw(row)).toBe("Built 5.");
+    expect(Object.values(site.buildings!).filter(b => b.t === 17)).toHaveLength(5);
+    expect(site.buildings!["2"]).toMatchObject({ id: 2, t: 17, l: 1, X: 200, Y: 100, x: 200, y: 100 });
+    expect(economy.resources[paid]).toBe(before[paid] - 5 * step[paid]);
+
+    expect(draw([{ x: 180, y: 100 }, row[0]!])).toBe("Built 1. 1 left out: the spot is taken or outside the yard.");
+
+    economy.resources[paid] = 2 * step[paid];
+    expect(draw(Array.from({ length: 4 }, (_, i) => ({ x: 200 + 20 * i, y: 200 })))).toBe("Built 2. 2 left out: you need more resources.");
+    expect(economy.resources[paid]).toBe(0);
+
+    const settled = structuredClone(world);
+    expect(() => draw([{ x: 300, y: 200 }])).toThrow("enough resources");
+    expect(() => draw([{ x: 1.5, y: 200 }])).toThrow("five-unit yard grid");
+    expect(() => draw([{ x: 300, y: 200 }], CANNON)).toThrow("Only walls");
+    site.owner = 1;
+    expect(() => draw(row)).toThrow("Choose your own outpost");
+    site.owner = 0;
+    expect(world).toEqual(settled);
   });
 
   test("refuses an unaffordable improvement and a damaged tower without charging", () => {

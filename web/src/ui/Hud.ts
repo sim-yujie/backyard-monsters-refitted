@@ -830,24 +830,30 @@ export class Hud {
     if (!binding) this.releaseHeld();
     this.unsubscribeYard?.();
     this.unsubscribeYard = null;
+    this.showYardFacts(binding);
+    this.yardBinding = binding;
+    if (binding) {
+      this.unsubscribeYard = binding.store.subscribe((change) => this.onYardChange(change));
+    }
+    this.syncYard();
+  }
+
+  /**
+   * The strip and the outpost bonus of an own yard, or neither with null. An
+   * event yard, which has no binding, shows these two alone.
+   */
+  showYardFacts(yard: Pick<YardUiBinding, "store" | "modal"> | null): void {
     this.status?.destroy();
     this.status = null;
     this.outpostBonus?.destroy();
     this.outpostBonus = null;
-    this.yardBinding = binding;
-    if (binding) {
-      if (this.corner) {
-        this.status = new HudStatus(binding);
-        this.element.append(this.status.element);
-        const bonus = outpostBonusModel(binding.store.yard);
-        if (bonus) {
-          this.outpostBonus = new OutpostBonus(bonus);
-          this.element.append(this.outpostBonus.element);
-        }
-      }
-      this.unsubscribeYard = binding.store.subscribe((change) => this.onYardChange(change));
-    }
-    this.syncYard();
+    if (!yard || !this.corner) return;
+    this.status = new HudStatus(yard);
+    this.element.append(this.status.element);
+    const bonus = outpostBonusModel(yard.store.yard);
+    if (!bonus) return;
+    this.outpostBonus = new OutpostBonus(bonus);
+    this.element.append(this.outpostBonus.element);
   }
 
   /** The amount a readout is showing, or undefined before the first. */

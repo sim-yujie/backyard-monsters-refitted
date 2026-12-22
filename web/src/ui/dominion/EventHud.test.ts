@@ -210,3 +210,30 @@ test("Look inside allows wild camps from Day 1 and respects damage, reservations
   hud.update({ ...view, yard: camp, attacksLeft: 0 });
   expect(attack.getAttribute("aria-disabled")).toBe("true");
 });
+
+test("Reports, a moderators' button, is not there", () => {
+  hud = new EventHud({ mode: "shared", onReturn: vi.fn(), onSignOut: vi.fn(), onLayout: vi.fn(), onActivity: vi.fn() }).mount(document.body);
+  hud.update(view, { unseen: 2 });
+  expect(document.querySelector('[data-dock="reports"]')).toBeNull();
+  expect(document.querySelector('[data-dock="defences"] .yard-dock__badge')?.textContent).toBe("2");
+});
+
+test("an own yard shows its shield's time left, and an outpost its land and height", () => {
+  hud = new EventHud({ mode: "shared", onReturn: vi.fn(), onSignOut: vi.fn(), onLayout: vi.fn() }).mount(document.body);
+  const shield = () => document.querySelector<HTMLElement>(".hud-status__shield");
+  const home = view.yard!;
+  hud.update({ ...view, yard: { ...home, shieldUntil: view.now + 7200 } });
+  expect(shield()!.hidden).toBe(false);
+  expect(shield()!.textContent).toBe("2h");
+  expect(document.querySelector(".hud-status__boosts")).toHaveProperty("hidden", true);
+  expect(document.querySelector(".outpost-bonus")).toBeNull();
+  hud.update({ ...view, yard: { ...home, shieldUntil: 0 } });
+  expect(shield()!.hidden).toBe(true);
+
+  const post = { ...home, id: 7, kind: "outpost" as const, height: 140, lf: 2 as const };
+  hud.update({ ...view, yard: post });
+  expect(document.querySelectorAll(".outpost-bonus")).toHaveLength(1);
+  expect(document.querySelector(".outpost-bonus__list, .outpost-bonus__panel")?.parentElement?.textContent).toMatch(/Height/);
+  hud.update({ ...view, yard: { ...post, mine: false, shieldUntil: view.now + 60 } });
+  expect(document.querySelector(".outpost-bonus, .hud-status")).toBeNull();
+});

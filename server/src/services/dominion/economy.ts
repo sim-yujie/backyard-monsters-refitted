@@ -33,6 +33,14 @@ import {
 } from "./yard.js";
 
 const LEVELS = Object.fromEntries([...LISTED_MONSTERS, ...INFERNO_LISTED_MONSTERS].map(({ id }) => [id, maxTrainingLevel(id)]));
+/** Inferno monsters can't be hatched. Those already in a stored world keep their levels above. */
+const HATCHABLE: ReadonlySet<string> = new Set(LISTED_MONSTERS.map(({ id }) => id));
+const checkHatchable = (id: string): void => {
+  if (HATCHABLE.has(id)) return;
+  throw new Error(Object.hasOwn(LEVELS, id) ? "Inferno monsters can't be hatched in Dominion." : "Choose a monster from the roster.");
+};
+/** Presets saved before that rule show and send their surface monsters only. */
+const hatchablePreset = (preset: Preset): Preset => preset.filter(([id]) => HATCHABLE.has(id));
 const HALL_LEVEL = maxLevel(14);
 const mainQuantity = (type: number) => COSTS[type]?.quantity[HALL_LEVEL] ?? 0;
 
@@ -234,12 +242,12 @@ const enqueue = (
   return { added, requested, stoppedBy, cost: { r4: goo } };
 };
 
-/** All breeds, including Inferno monsters, use the event's Goo balance. */
+/** Every surface monster uses the event's Goo balance. */
 export const hatch = (
   e: Economy, id: string, count: number, now: number, outposts: number, kits?: readonly number[], sources?: EventIncomeSources,
   allowPartial = false,
 ): HatcheryAddReport => {
-  if (!Object.hasOwn(LEVELS, id)) throw new Error("Choose a monster from the roster.");
+  checkHatchable(id);
   if (!Number.isSafeInteger(count) || count < 1 || count > MAX_ADD) throw new Error(`Choose between 1 and ${MAX_ADD} monsters.`);
   settle(e, now, outposts, kits, sources);
   return { hatchery: "hcc", monster: id, ...enqueue(e, [[id, count]], sources, allowPartial) };
@@ -309,8 +317,9 @@ export const saveHatchPreset = (e: Economy, slot: number, stacks: Preset): void 
   checkPresetSlot(slot);
   const preset: Preset = [];
   for (const [id, count] of stacks) {
-    if (!Object.hasOwn(LEVELS, id) || !Number.isSafeInteger(count) || count < 1) {
-      throw new Error("Choose a monster from the roster and a positive count.");
+    checkHatchable(id);
+    if (!Number.isSafeInteger(count) || count < 1) {
+      throw new Error("Choose a monster and a positive count.");
     }
     const last = preset.at(-1);
     if (last?.[0] === id) last[1] += count;
@@ -319,15 +328,15 @@ export const saveHatchPreset = (e: Economy, slot: number, stacks: Preset): void 
   if (boxesOf(preset, MAX_HCC.size) > MAX_HCC.stacks) {
     throw new Error(`A preset holds at most ${MAX_HCC.stacks} stacks of ${MAX_HCC.size}.`);
   }
-  const presets = Array.from({ length: MAX_HCC.presets }, (_, index) => e.hatchPresets?.[index] ?? []);
+  const presets = Array.from({ length: MAX_HCC.presets }, (_, index) => hatchablePreset(e.hatchPresets?.[index] ?? []));
   presets[slot] = preset;
   e.hatchPresets = presets;
 };
 
 export const sendHatchPreset = (e: Economy, slot: number, sources?: EventIncomeSources): PresetSendReport => {
   checkPresetSlot(slot);
-  const preset = e.hatchPresets?.[slot];
-  if (!preset?.length) throw new Error("That preset is empty.");
+  const preset = hatchablePreset(e.hatchPresets?.[slot] ?? []);
+  if (!preset.length) throw new Error("That preset is empty.");
   return { list: "home", slot, skipped: [], ...enqueue(e, preset, sources) };
 };
 
@@ -361,7 +370,7 @@ export const armyView = (e: Economy, outposts: number, kits?: readonly number[],
     capacity: sources ? productionSpace(sources, e.lastAt, e.lastAt)[0]!.value : empireCapacity(outposts, kits),
     used: housingUsedBy(e.housed, LEVELS),
     hccWorking: !production || production.hccFrom === e.lastAt,
-    ...(e.hatchPresets && { hatchPresets: e.hatchPresets }),
+    ...(e.hatchPresets && { hatchPresets: e.hatchPresets.map(hatchablePreset) }),
     hatcheries: model.hatcheries.map(h => {
       const status = work?.[h.id - 1];
       return {

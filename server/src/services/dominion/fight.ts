@@ -5,7 +5,8 @@ import { catapultLevelOf, chargeBombSpend } from "../base/combat/bombSpend.js";
 import { garrisonsAfterBattle } from "../base/combat/bunkerGarrison.js";
 import { lootPoints } from "../base/combat/lootPoints.js";
 import { withCampLootBonus } from "../base/campLootBonus.js";
-import { noAmounts, RESOURCE_KEYS } from "../base/economy/resourceBudget.js";
+import { withTribeGooBonus } from "../base/tribeGooBonus.js";
+import { RESOURCE_KEYS } from "../base/economy/resourceBudget.js";
 import { storedDamage } from "../base/storedDamage.js";
 import { OUTPOST_PROTECTION_SECONDS, TAKEOVER_GRANT_SECONDS } from "../maproom/v2/takeoverGrant.js";
 import { TAKEOVER_DAMAGE } from "../maproom/v2/takeoverRules.js";
@@ -13,7 +14,7 @@ import { creditResources } from "../yard/credit.js";
 import { simulateDominionBattleInWorker, type DominionBattleResult } from "./battle.js";
 import type { CatapultShot, Drop, LiveFlingEvent, PracticeView, PracticeYard, Stock } from "./practiceTypes.js";
 import { HOUR, spendDominionAction } from "./rules.js";
-import { buildings, capOf, combatantBusy, groundAt, inspectYard, isCurrentSite, isHuman, reachOf, refuse, saveBattleSite, tell, alertPlayer, coord, waitFor, wildAcademyOf, yardUnderAttack, type FiredTrap, type Seat, type Site, type World } from "./world.js";
+import { buildings, campStock, capOf, combatantBusy, groundAt, inspectYard, isCurrentSite, isHuman, reachOf, refuse, saveBattleSite, tell, alertPlayer, coord, waitFor, wildAcademyOf, yardUnderAttack, type FiredTrap, type Seat, type Site, type World } from "./world.js";
 
 const fightLocks = new WeakSet<World>();
 
@@ -99,7 +100,7 @@ async function resolveFight(
   const now = w.now;
   const ownerSlot = site.owner;
   const owner = ownerSlot === null ? undefined : w.seats[ownerSlot];
-  const resources = { ...(owner?.economy.resources ?? site.stock ?? noAmounts()) };
+  const resources = { ...(owner?.economy.resources ?? campStock(site)) };
   const champions = attacker.economy.champion;
   const attackerYard = isHuman(w, slot)
     ? structuredClone(inspectYard(w, site, slot, "committed")) : undefined;
@@ -168,7 +169,9 @@ export function settleBattle(
   const owner = ownerSlot === null ? undefined : w.seats[ownerSlot];
   const home = w.sites[attacker.home]!;
   const now = w.now;
-  const loot = withCampLootBonus(outcome.loot, site.kind === "wild");
+  // The Goo bonus, then the camp bonus, in the order `baseSave.ts` lands them.
+  const camp = site.kind === "wild";
+  const loot = withCampLootBonus(withTribeGooBonus(outcome.loot, camp, now), camp);
   const taken = { resources: { ...(owner?.economy.resources ?? resources) } };
   const before = { ...taken.resources };
   defenderLootHandler(outcome.defenderDelta, taken);

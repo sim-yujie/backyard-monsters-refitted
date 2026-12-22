@@ -1,6 +1,6 @@
 import { effectLine, labAbilitiesOf, topRank } from "@/game/monsters/lab";
 import {
-  INFERNO_LISTED_MONSTERS, LISTED_MONSTERS, hatchTime, maxTrainingLevel, monsterEntry,
+  LISTED_MONSTERS, hatchTime, maxTrainingLevel, monsterEntry,
   type LabAbility, type MonsterEntry,
 } from "@/game/monsters/monsterCatalogue";
 import { academiesOf } from "@/game/monsters/training";
@@ -20,16 +20,14 @@ interface ResearchRow {
   readonly ability?: LabAbility;
 }
 
-const LOCKER_ROSTER = [...LISTED_MONSTERS, ...INFERNO_LISTED_MONSTERS].map(monster => ({ monster }));
-const LAB_ROSTER = (["surface", "inferno"] as const).flatMap(realm =>
-  [...labAbilitiesOf(realm)].sort((a, b) => a.order - b.order).flatMap(ability => {
-    const monster = monsterEntry(ability.id);
-    return monster ? [{ monster, ability }] : [];
-  }),
-);
+const LOCKER_ROSTER = LISTED_MONSTERS.map(monster => ({ monster }));
+const LAB_ROSTER = [...labAbilitiesOf("surface")].sort((a, b) => a.order - b.order).flatMap(ability => {
+  const monster = monsterEntry(ability.id);
+  return monster ? [{ monster, ability }] : [];
+});
 
 /**
- * Dominion grants the combined Surface and Inferno roster at its top level
+ * Dominion grants the Surface roster at its top level
  * and each ability at its top rank. These tabs display that fixed event rule
  * using the native job layouts without binding to permanent yard data.
  */

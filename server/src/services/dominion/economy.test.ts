@@ -42,16 +42,49 @@ describe("Monster Dominion practice economy", () => {
     expect(armyView(e, 0).queue).toEqual([]);
   });
 
-  test("uses the event's Goo and the trained catalogue time for Inferno monsters", () => {
+  test("refuses to hatch Inferno monsters, alone or in a preset", () => {
     const e = createEconomy(START);
-    const id = "IC1";
+    const goo = e.resources.r4;
+    expect(() => hatch(e, "IC1", 1, START, 0)).toThrow("Inferno monsters can't be hatched");
+    expect(() => saveHatchPreset(e, 0, [["C1", 1], ["IC5", 1]])).toThrow("Inferno monsters can't be hatched");
+    expect(e.resources.r4).toBe(goo);
+    expect(armyView(e, 0).queue).toEqual([]);
+  });
+
+  test("a preset saved with Inferno monsters shows and sends its surface monsters", () => {
+    const e = createEconomy(START);
+    e.hatchPresets = [[["IC5", 2], ["C1", 3]], [["IC7", 4]]];
+    expect(armyView(e, 0).hatchPresets).toEqual([[["C1", 3]], []]);
+    expect(sendHatchPreset(e, 0)).toMatchObject({ added: 3, requested: 3, stoppedBy: null });
+    expect(armyView(e, 0).queue.every(({ id }) => id === "C1")).toBe(true);
+    expect(() => sendHatchPreset(e, 1)).toThrow("That preset is empty.");
+    saveHatchPreset(e, 2, [["C2", 1]]);
+    expect(e.hatchPresets.slice(0, 3)).toEqual([[["C1", 3]], [], [["C2", 1]]]);
+  });
+
+  test("Inferno monsters already queued or housed in a stored world finish, count and refund", () => {
+    const e = createEconomy(START);
+    e.housed = { IC5: 2 };
+    hatch(e, "C1", 1, START, 0);
+    // The same production record the game writes, with the monster swapped for a stored Inferno one.
+    e.monsters = JSON.parse(JSON.stringify(e.monsters).replaceAll('"C1"', '"IC1"'));
+    expect(armyView(e, 0).used).toBe(2 * housingSpace("IC5", maxTrainingLevel("IC5"))!);
+    expect(armyView(e, 0).queue.some(({ id }) => id === "IC1")).toBe(true);
+    settle(e, START + 86_400, 0);
+    expect(e.housed.IC1).toBeGreaterThan(0);
+    expect(e.housed.IC5).toBe(2);
+  });
+
+  test("uses the event's Goo and the trained catalogue time for every breed", () => {
+    const e = createEconomy(START);
+    const id = "C14";
     const level = maxTrainingLevel(id);
     hatch(e, id, 1, START, 0);
     expect(e.resources.r4).toBe(23_050_000 - hatchCost(id, level)!);
     const ready = START + Math.max(1, Math.ceil(hatchTime(id, level)! / 10));
     expect(armyView(e, 0).queue).toEqual([{ id, count: 1, readyAt: ready }]);
     settle(e, ready, 0);
-    expect(e.housed).toEqual({ IC1: 1 });
+    expect(e.housed).toEqual({ C14: 1 });
   });
 
   test("stalls a paid hatch at normal housing capacity until the army has room", () => {

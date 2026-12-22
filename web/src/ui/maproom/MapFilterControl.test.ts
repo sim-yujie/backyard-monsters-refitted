@@ -27,6 +27,15 @@ describe("MapFilterControl", () => {
     return { control, onFilterChange, onJump, onOpen, onNextIdle, onStopIdle, chip };
   };
 
+  it("shows nothing about workers where outposts have none", () => {
+    control = new MapFilterControl({ onFilterChange: vi.fn(), onJump: vi.fn(), workers: false });
+    document.body.append(control.toggle, control.element, control.nav);
+    control.setOpen(true);
+    expect(control.element.textContent).not.toMatch(/idle|worker/i);
+    expect(control.element.querySelector('[aria-label="Starter Kit"]')).not.toBeNull();
+    expect(control.nav.hidden).toBe(true);
+  });
+
   it("starts with nothing filtered, closed, with a plain Filter button", () => {
     const { control, chip } = setup();
     expect(control.value).toEqual(NO_FILTER);

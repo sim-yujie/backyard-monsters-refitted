@@ -1,6 +1,6 @@
 import { STARTER_KITS } from "../../game-data/starterKits.js";
 import { KRALLEN_TYPE } from "../../game-data/events/eventRewards.js";
-import { hatchCost, housingSpace, maxTrainingLevel } from "../../game-data/monsterCatalogue.js";
+import { hatchCost, housingSpace, INFERNO_LISTED_MONSTERS, maxTrainingLevel } from "../../game-data/monsterCatalogue.js";
 import { championByType } from "../../game-rules/combat/index.js";
 import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import { RESOURCE_KEYS } from "../base/economy/resourceBudget.js";
@@ -31,20 +31,24 @@ interface Strategy {
   readonly flank: boolean;
 }
 
+/** Inferno monsters hatched before they were taken off the roster. They still fight, and free their housing. */
+const veterans = (housed: Readonly<Record<string, number>>): Troop[] =>
+  Object.keys(housed).filter(id => INFERNO_LISTED_MONSTERS.some(monster => monster.id === id)).map(id => ({ id, count: 5 }));
+
 const OPENING: readonly Troop[] = [{ id: "C12", count: 14 }];
 const STRATEGIES: readonly Strategy[] = [
   // Tower hunters push behind the D.A.V.E.s while Eye-ra opens walls.
   { prefers: "outpost", maxKit: 3, flank: false,
     recruits: [{ id: "C12", count: 7 }, { id: "C5", count: 5 }, { id: "C11", count: 6 }] },
-  // Fliers can approach from another side when the first wave reaches towers.
+  // Fliers approach from another side while Vorgs heal the first wave.
   { prefers: "wild", maxKit: 2, flank: true,
-    recruits: [{ id: "C12", count: 6 }, { id: "C14", count: 8 }, { id: "IC5", count: 5 }] },
+    recruits: [{ id: "C12", count: 6 }, { id: "C14", count: 8 }, { id: "C16", count: 3 }] },
   // Burrowers and resource hunters look for a second route into the yard.
   { prefers: "main", maxKit: 1, flank: true,
-    recruits: [{ id: "C12", count: 6 }, { id: "C13", count: 8 }, { id: "IC6", count: 5 }] },
-  // Infantry distracts the towers, with ranged Inferno support coming in behind.
+    recruits: [{ id: "C12", count: 6 }, { id: "C13", count: 8 }, { id: "C9", count: 8 }] },
+  // Infantry distracts the towers, with Crabatrons coming in behind to break them.
   { prefers: "outpost", maxKit: 2, flank: false,
-    recruits: [{ id: "C12", count: 7 }, { id: "C6", count: 10 }, { id: "IC7", count: 5 }] },
+    recruits: [{ id: "C12", count: 7 }, { id: "C6", count: 10 }, { id: "C10", count: 10 }] },
 ];
 
 const strategyOf = (slot: number): Strategy => STRATEGIES[slot % STRATEGIES.length]!;
@@ -99,7 +103,7 @@ export const planBotDrops = (w: World, slot: number, target: Site, raid: boolean
   const seat = w.seats[slot]!;
   const strategy = strategyOf(slot);
   const opening = dayOne(w) || isOpeningRaid(w, raid);
-  const roster = opening ? OPENING : strategy.recruits;
+  const roster = opening ? OPENING : [...strategy.recruits, ...veterans(seat.economy.housed)];
   const layout = buildings(target);
   const side = slot + target.hits.length;
   const drops: Drop[] = [];

@@ -28,12 +28,13 @@ const monster = (root: HTMLElement, id: string) =>
 
 afterEach(() => document.body.replaceChildren());
 
-test("the Locker shows the combined unlocked roster and links to the selected monster after preparation", () => {
+test("the Locker shows the unlocked surface roster and links to the selected monster after preparation", () => {
   const { tab, state, root, open, command } = fixture(building(MonsterBuilding.LOCKER));
   state.preparing = true;
-  tab.show({ monster: "IC2" });
+  tab.show({ monster: "C2" });
   expect(root.querySelector(".locker__grid .locker-card--unlocked")).not.toBeNull();
-  expect(monster(root, "IC2").getAttribute("aria-pressed")).toBe("true");
+  expect(root.querySelector("[data-monster^=IC]")).toBeNull();
+  expect(monster(root, "C2").getAttribute("aria-pressed")).toBe("true");
   expect(root.querySelector(".locker-detail__blurb")?.hasAttribute("hidden")).toBe(true);
   root.querySelector<HTMLButtonElement>(".locker-detail__more")!.click();
   expect(root.querySelector(".locker-detail__blurb")?.hasAttribute("hidden")).toBe(false);
@@ -45,7 +46,7 @@ test("the Locker shows the combined unlocked roster and links to the selected mo
   state.preparing = false;
   tab.tick();
   hatch.click();
-  expect(open).toHaveBeenCalledWith(MonstersTabId.HATCH, { monster: "IC2" });
+  expect(open).toHaveBeenCalledWith(MonstersTabId.HATCH, { monster: "C2" });
 
   state.now = state.endsAt;
   tab.tick();
@@ -53,15 +54,15 @@ test("the Locker shows the combined unlocked roster and links to the selected mo
   expect(command).not.toHaveBeenCalled();
 });
 
-test("the Academy reports max levels for both rosters and shows each academy's condition", () => {
+test("the Academy reports max levels and shows each academy's condition", () => {
   const target = building(MonsterBuilding.ACADEMY);
   const damaged = { ...building(MonsterBuilding.ACADEMY, 2), condition: BuildingCondition.DAMAGED };
   const { tab, root, command } = fixture(target, [target, damaged]);
   tab.show({});
   expect(root.querySelectorAll(".train-slot")).toHaveLength(2);
   expect(root.querySelector(".train-slot--damaged")?.textContent).toContain("Needs repair");
-  monster(root, "IC9").click();
-  const level = maxTrainingLevel("IC9");
+  monster(root, "C14").click();
+  const level = maxTrainingLevel("C14");
   expect(root.querySelector(".locker-detail__facts")?.textContent).toBe(`Level ${level} of ${level}`);
   expect(root.querySelector(".locker-detail__note")?.textContent).toContain("is fully trained");
   expect(root.querySelector("button.shiny-button")).toBeNull();
@@ -70,8 +71,8 @@ test("the Academy reports max levels for both rosters and shows each academy's c
 
 test("the Lab shows the real effect at the event's maximum rank without a research action", () => {
   const { tab, root, command } = fixture(building(MonsterBuilding.LAB));
-  tab.show({ monster: "IC1" });
-  const ability = labAbility("IC1")!;
+  tab.show({ monster: "C5" });
+  const ability = labAbility("C5")!;
   expect(root.querySelector(".locker-detail__stats")?.textContent).toBe(effectLine(ability, topRank(ability)));
   expect(root.querySelector(".locker-detail__note")?.textContent).toBe(`${ability.name} is fully researched.`);
   expect(root.querySelector(".locker-detail__action button")).toBeNull();

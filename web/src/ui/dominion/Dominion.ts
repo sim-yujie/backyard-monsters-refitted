@@ -5,6 +5,7 @@ import { setOwnYardTarget, MAIN_YARD } from "@/game/yard/ownYards";
 import { dominionPlay, dominionPractice, dominionPrepare } from "@/api/dominion";
 import type { PracticeAction, PracticeView } from "@/api/dominionTypes";
 import { ApiError } from "@/api/http";
+import { buildsAtOnce } from "@/game/yard/buildCatalogue";
 import { Notices } from "@/ui/maproom/Notices";
 import { logout } from "@/api/auth";
 import { keepDominionPlace } from "@/app/dominionReturn";
@@ -24,6 +25,14 @@ export const openPreparation = (startsAt: number) =>
 export const openDominionWorld = (season: Season) =>
   new Dominion("shared", (action, revision, options) => dominionPlay(season.startsAt, action, revision, options), season).open();
 
+/** The server's answer to an order made on an older view of the world. */
+const isStale = (error: unknown): boolean =>
+  error instanceof ApiError && error.serverStatus === 409 && /refresh|changed/i.test(error.message);
+
+/** The placement bar already says what became of a wall or trap. */
+const saidOnBar = (action: PracticeAction): boolean =>
+  action.kind === "walls" || (action.kind === "build" && buildsAtOnce(action.type, "outpost"));
+
 /** A visit owns the event state. Its individual screens use the game's normal scene lifecycle. */
 export class Dominion {
   state!: PracticeView;
@@ -36,6 +45,13 @@ export class Dominion {
   private refreshing = false;
   private afterRefresh: (() => void) | undefined;
   busy = false;
+  /** The outpost just taken over, until the player arrives there. */
+  private taken: number | null = null;
+  /** Settles when the order now with the server is answered. */
+  private answered: Promise<void> = Promise.resolve();
+  /** Orders waiting their turn, see {@link order}. Never rejects. */
+  private queue: Promise<unknown> = Promise.resolve();
+  private queued = 0;
   constructor(
     readonly mode: "shared" | "preparation" | "practice",
     private readonly request: typeof dominionPractice,
@@ -125,6 +141,7 @@ export class Dominion {
   };
 
   leave = () => {
+    if (this.afterOrders(this.leave)) return;
     keepDominionPlace(null);
     setOwnYardTarget(MAIN_YARD);
     this.context?.goTo(SceneName.YARD);
@@ -152,6 +169,8 @@ export class Dominion {
     const current = this.ticket;
     const prev = this.state;
     this.busy = true;
+    let done!: () => void;
+    this.answered = new Promise(resolve => { done = resolve; });
     this.refreshing = action.kind === "refresh";
     try {
       const order = action.kind === "advance" && prev.yard ? { ...action, inspect: prev.yard.id } : action;
@@ -171,14 +190,13 @@ export class Dominion {
       if (action.kind === "reset") this.toldAt = 0;
       this.changed?.(action);
       this.announceAttacks();
-      if (next.message && action.kind !== "refresh") this.notify(next.message);
+      if (next.message && action.kind !== "refresh" && !saidOnBar(action)) this.notify(next.message);
       if (action.kind === "reset") this.yardOrMap();
       if (action.kind === "advance" && !this.changed) this.map();
       return next;
     } catch (err) {
       if (current === this.ticket && err instanceof ApiError && err.serverStatus === 404) this.closed();
-      if (current === this.ticket && err instanceof ApiError && err.serverStatus === 409 &&
-          /refresh|changed/i.test(err.message) && !prev.preparing) {
+      if (current === this.ticket && isStale(err) && !prev.preparing) {
         const refresh: PracticeAction = prev.yard ? { kind: "refresh", inspect: prev.yard.id } : { kind: "refresh" };
         const fresh = await this.request(refresh, 0, { signal: AbortSignal.timeout(12_000) });
         if (current === this.ticket) {
@@ -195,8 +213,44 @@ export class Dominion {
       const resume = this.afterRefresh;
       this.afterRefresh = undefined;
       if (current === this.ticket) resume?.();
+      done();
     }
   };
+
+  /**
+   * An order made while another is with the server waits its turn instead of
+   * being refused, so walls can be put down as fast as the player clicks. One
+   * refused only because the world moved on is sent again on the new state.
+   * `check` runs when its turn comes: a reason stops it before it is sent.
+   */
+  order = (action: PracticeAction, check?: () => string | null): Promise<PracticeView> => {
+    const { ticket } = this;
+    this.queued++;
+    const sent = this.queue.then(() => this.inTurn(action, ticket, check)).finally(() => { this.queued--; });
+    this.queue = sent.catch(() => undefined);
+    return sent;
+  };
+
+  private async inTurn(action: PracticeAction, ticket: number, check?: () => string | null): Promise<PracticeView> {
+    for (let tries = 1; ; tries++) {
+      while (this.busy) await this.answered;
+      const reason = ticket === this.ticket ? check?.() : "You left this yard before the order was sent.";
+      if (reason) throw new ApiError(reason, { status: 409 });
+      try {
+        return await this.command(action);
+      } catch (error) {
+        if (tries >= 4 || !isStale(error)) throw error;
+      }
+    }
+  }
+
+  /** Leaving a screen waits for the orders already made on it. */
+  private afterOrders(run: () => void): boolean {
+    if (!this.queued) return false;
+    const { ticket } = this;
+    void this.queue.then(() => { if (ticket === this.ticket) run(); });
+    return true;
+  }
 
   /** The event was switched off, or its season replaced, while the player was in it. */
   private closed() {
@@ -206,12 +260,20 @@ export class Dominion {
 
   run = (action: PracticeAction) => { if (!this.busy) void this.command(action).catch(this.warn); };
 
+  /** Whether this is the player's first look at an outpost they just took over. */
+  arrived(cell: number): boolean {
+    const first = this.taken === cell;
+    this.taken = null;
+    return first;
+  }
+
   private yardOrMap = () => {
     if (this.state.yard) this.screen(() => new EventYard(this));
     else this.map();
   };
 
   scout = (cell: number) => {
+    if (this.afterOrders(() => this.scout(cell))) return;
     if (this.refreshing) {
       this.afterRefresh ??= () => this.scout(cell);
       return;
@@ -223,7 +285,7 @@ export class Dominion {
     }).catch(this.warn);
   };
 
-  map = () => this.openMap();
+  map = () => { if (!this.afterOrders(this.map)) this.openMap(); };
 
   private openMap(message?: string) {
     if (this.state.preparing) return;
@@ -236,7 +298,11 @@ export class Dominion {
         scout: this.scout, attack: this.attack, home: () => this.scout(this.state.home), leave: this.leave,
         signOut: this.signOut, unseen: () => this.unseen,
         refresh: () => this.command({ kind: "refresh" }),
-        capture: cell => this.command({ kind: "capture", cell }),
+        capture: async cell => {
+          const next = await this.command({ kind: "capture", cell });
+          this.taken = cell;
+          return next;
+        },
         repeat: async cell => {
           const next = await this.command({ kind: "repeat", cell });
           if (next.lastBattle) this.replay();
@@ -271,7 +337,7 @@ export class Dominion {
         request: (action, revision, options) => action.kind === "begin-attack"
           ? this.command(action) : this.request(action, revision, options),
         onView: updated => { this.state = updated; this.receivedAt = performance.now(); },
-        onCapture: updated => { this.state = updated; this.receivedAt = performance.now(); },
+        onCapture: () => { this.taken = cell; },
       });
     }, true);
   };
