@@ -17,9 +17,10 @@ import { TRIBE_IDS, TRIBE_OF, tribeIdAt } from "../maproom/v2/tribeLayouts.js";
 import { costOf } from "../../game-data/buildingCosts.js";
 import { catchUpRepairs } from "../yard/catchUpRepairs.js";
 import { planRepair } from "../yard/repair.js";
+import { startBotHours } from "./botHours.js";
 import { drawWorlds } from "./draw.js";
 import { armyView, createEconomy, hatch, settle, switchChampion, type Economy } from "./economy.js";
-import { practiceCamp, practiceCampSave, practiceHome, practiceRival } from "./layout.js";
+import { practiceCamp, practiceCampSave, practiceHome } from "./layout.js";
 import type { ActivityEntry, CatapultShot, Drop, LiveFlingEvent, PracticeCell, PracticeView, PracticeYard, Stock } from "./practiceTypes.js";
 import type { StoredDominionAttack } from "./liveAttack.js";
 import { DAY, dominionDailyBudget, dominionEndsAt, HOUR, type DominionDailyUsage } from "./rules.js";
@@ -53,6 +54,8 @@ export interface Preparation {
 
 export interface Seat {
   bot?: boolean;
+  /** Visits a bot has finished, see botHours.ts. */
+  visits?: number;
   repeat?: { cell: number; drops: Drop[]; bombs?: CatapultShot[]; events?: readonly LiveFlingEvent[]; tick?: number };
   combat?: StoredDominionAttack;
   /** Owner slots this seat opened an empty attack on, with the time each wait ends. */
@@ -107,6 +110,8 @@ export interface World {
   repeat?: Seat["repeat"];
   defence?: PracticeView["lastBattle"];
   log: PracticeView["log"];
+  /** Decides when bots play. Server only: with it, their times could be worked out. */
+  botSecret?: string;
   nextBotAt: number;
   turn: number;
   raidAt: number;
@@ -245,11 +250,13 @@ export function newWorld(now: number, members?: { alias: string; bot: boolean; p
   });
   const home = sites[HOME]!;
   const end = dominionEndsAt(now);
-  return {
+  const world: World = {
     terrainVersion: 1, revision: 0, shared: !!members, now, startsAt: now, elapsedAt: now, sites, seats, log: [],
-    nextBotAt: seats.some(s => s.bot) ? now + 600 : end, turn: 0, raidAt: members ? end : now + DAY + 1800,
+    nextBotAt: end, turn: 0, raidAt: members ? end : now + DAY + 1800,
     basePoints: baseValueOf(buildings(home)),
   };
+  startBotHours(world);
+  return world;
 }
 
 // Unchanged templates stay out of the JSON save. Reuse them until a battle or
@@ -263,7 +270,8 @@ export function buildings(site: Site): BuildingDataMap {
       const { seed, level } = campProfile(site);
       template = practiceCamp(seed, level);
     } else {
-      template = practiceRival(site.seed);
+      // Every home starts with empty bunkers, whoever holds the seat.
+      template = practiceHome(site.seed);
     }
     templates.set(site, template);
   }

@@ -1,9 +1,13 @@
 import { expect, test } from "bun:test";
+import { hatchCost, maxTrainingLevel } from "../../game-data/monsterCatalogue.js";
+import { BUNKER_TYPE, bunkerPutty, readBunker } from "../yard/bunker.js";
 import { dominionDropAllowed } from "./battle.js";
-import { chooseBotTarget, planBotDrops, recruitBotArmy } from "./bots.js";
+import { botTurn, chooseBotTarget, loadBunkers, planBotDrops, recruitBotArmy } from "./bots.js";
 import { armyView, settle } from "./economy.js";
+import { fight } from "./fight.js";
+import { garrisonPlan, practiceDropPoints } from "./layout.js";
 import { DAY, HOUR } from "./rules.js";
-import { buildings, HOME, newWorld, wild } from "./world.js";
+import { advanceEconomy, buildings, HOME, newWorld, startRepairs, wild, type World } from "./world.js";
 
 const START = 1_900_000_000;
 
@@ -82,4 +86,106 @@ test("a strategic refill pays for every recruit and waits on the active queue", 
   const paid = economy.resources.r4;
   recruitBotArmy(world, 3);
   expect(economy.resources.r4).toBe(paid);
+});
+
+const homeOf = (world: World, slot: number) => world.sites[world.seats[slot]!.home]!;
+const bunkersOf = (world: World, slot: number) =>
+  Object.values(buildings(homeOf(world, slot))).filter(({ t }) => t === BUNKER_TYPE).map((bunker) => readBunker(bunker));
+const planOf = (world: World, slot: number) => garrisonPlan(buildings(homeOf(world, slot)), homeOf(world, slot).seed);
+const puttyFor = (contents: Record<string, number>[]) => contents.flatMap(Object.entries)
+  .reduce((sum, [id, count]) => sum + bunkerPutty(id, 1, { [id]: maxTrainingLevel(id) }) * count, 0);
+
+test("bots start with the same empty bunkers as a player", () => {
+  const world = newWorld(START);
+  for (const slot of world.seats.keys()) expect(bunkersOf(world, slot)).toEqual([{}, {}, {}, {}]);
+  expect(buildings(homeOf(world, 1))).toEqual(buildings(world.sites[HOME]!));
+});
+
+test("a bot hatches its defenders for Goo and loads them for Putty once they are out", () => {
+  const world = newWorld(START);
+  const { economy } = world.seats[1]!;
+  world.now += 600;
+  settle(economy, world.now, 0);
+  economy.housed = {};
+  const goo = economy.resources.r4;
+  recruitBotArmy(world, 1);
+  const queued: Record<string, number> = {};
+  for (const { id, count } of armyView(economy, 0).queue) queued[id] = (queued[id] ?? 0) + count;
+  const wanted = planOf(world, 1);
+  expect(queued[wanted[0]!.monster]).toBe(wanted[0]!.count);
+  expect(goo - economy.resources.r4).toBe(
+    Object.entries(queued).reduce((sum, [id, count]) => sum + count * hatchCost(id, maxTrainingLevel(id))!, 0));
+
+  // Nothing to load until it has hatched.
+  loadBunkers(world, 1);
+  expect(bunkersOf(world, 1)).toEqual([{}, {}, {}, {}]);
+  advanceEconomy(world, world.now + 30 * 60);
+  const before = economy.resources.r3;
+  const defenders = wanted.map(({ monster }) => economy.housed[monster] ?? 0);
+  loadBunkers(world, 1);
+  const loaded = bunkersOf(world, 1);
+  expect(loaded.map((contents, index) => contents[wanted[index]!.monster] ?? 0)).toEqual(defenders);
+  expect(before - economy.resources.r3).toBe(puttyFor(loaded));
+  expect(puttyFor(loaded)).toBeGreaterThan(0);
+  for (const { monster } of wanted) expect(economy.housed[monster]).toBeUndefined();
+});
+
+test("a bot without Putty cannot load, and one short of Goo buys its army first", () => {
+  const world = newWorld(START);
+  const { economy } = world.seats[1]!;
+  world.now = START + DAY + HOUR;
+  settle(economy, world.now, 0);
+  const [first] = planOf(world, 1);
+  economy.housed = { [first!.monster]: first!.count };
+  economy.resources.r3 = bunkerPutty(first!.monster, 1, { [first!.monster]: maxTrainingLevel(first!.monster) }) - 1;
+  loadBunkers(world, 1);
+  expect(bunkersOf(world, 1)).toEqual([{}, {}, {}, {}]);
+  economy.housed = {};
+  economy.resources.r4 = 1_000_000 + 6 * hatchCost("C12", maxTrainingLevel("C12"))!;
+  recruitBotArmy(world, 1);
+  expect(new Set(armyView(economy, 0).queue.map(({ id }) => id))).toEqual(new Set(["C12"]));
+});
+
+test("after an attack empties its bunkers, a bot pays to fill them again", async () => {
+  const world = newWorld(START);
+  const { economy } = world.seats[1]!;
+  world.now = START + 2 * DAY;
+  for (const seat of world.seats) settle(seat.economy, world.now, 0);
+  const home = homeOf(world, 1);
+  const wanted = planOf(world, 1);
+  economy.housed = Object.fromEntries(wanted.map(({ monster, count }) => [monster, count]));
+  loadBunkers(world, 1);
+  const full = bunkersOf(world, 1);
+  expect(full).toEqual(wanted.map(({ monster, count }) => ({ [monster]: count })));
+
+  economy.champion = economy.champion.map((champion) => ({ ...champion, hp: 0 }));
+  world.seats[0]!.economy.housed = { C12: 13 };
+  const [point] = practiceDropPoints(buildings(home), { monsters: { C12: 13 } }, { C12: maxTrainingLevel("C12") }, {}, "main");
+  await fight(world, 0, home, [{ id: "C12", count: 13, ...point! }]);
+  // However the battle went, carry on from a yard with no defender left.
+  for (const building of Object.values(home.buildings!)) if (building.t === BUNKER_TYPE) building.m = {};
+
+  economy.housed = {};
+  const { r3, r4 } = economy.resources;
+  // Damaged Hatcheries stand still until the repairs reach them, as for a player.
+  startRepairs(world, home);
+  recruitBotArmy(world, 1);
+  expect(economy.resources.r4).toBeLessThan(r4);
+  for (let round = 0; round < 24; round++) {
+    advanceEconomy(world, world.now + HOUR);
+    loadBunkers(world, 1);
+    economy.housed = {};
+    recruitBotArmy(world, 1);
+  }
+  expect(bunkersOf(world, 1)).toEqual(full);
+  expect(r3).toBeGreaterThan(puttyFor(full));
+});
+
+test("a bot visit never touches a person's bunkers", async () => {
+  const world = newWorld(START);
+  world.seats[0]!.economy.housed = { C9: 22 };
+  loadBunkers(world, 0);
+  await botTurn(world, 0, false);
+  expect(bunkersOf(world, 0)).toEqual([{}, {}, {}, {}]);
+  expect(world.seats[0]!.economy.housed).toEqual({ C9: 22 });
 });

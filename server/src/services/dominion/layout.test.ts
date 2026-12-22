@@ -14,16 +14,16 @@ import {
 import type { BuildingDataMap } from "../../types/BuildingData.js";
 import { tribeLayoutFor, tribeLevels, TRIBE_IDS } from "../maproom/v2/tribeLayouts.js";
 import { BUILDABLE_TYPES } from "../yard/build.js";
-import { BUNKER_TYPE, bunkerCapacity, bunkerSpace, readBunker } from "../yard/bunker.js";
+import { BUNKER_TYPE, BUNKERABLE_MONSTERS, bunkerCapacity, bunkerSpace, readBunker } from "../yard/bunker.js";
 import { kitBuildings, starterKit } from "../yard/starterKit.js";
 import { rectOf, sweepOverlaps, withinBounds } from "../yardplanner/layoutGeometry.js";
 import {
   PRACTICE_EXPANSION,
   moveBuilding,
   practiceCamp,
+  garrisonPlan,
   practiceDropPoints,
   practiceHome,
-  practiceRival,
 } from "./layout.js";
 import { dominionRoster } from "./yard.js";
 
@@ -57,16 +57,18 @@ describe("Dominion practice layouts", () => {
     expect(byType[BUNKER_TYPE]?.every((building) => Object.keys(readBunker(building)).length === 0)).toBe(true);
   });
 
-  test("the seed varies the layout and all rival bunkers carry legal garrisons", () => {
-    const rival = practiceRival(21);
-    assertLegal(rival);
-    expect(practiceRival(21)).toEqual(rival);
-    expect(practiceHome(21)).not.toEqual(practiceHome(0));
-    for (const building of Object.values(rival).filter(({ t }) => t === BUNKER_TYPE)) {
-      const contents = readBunker(building);
-      const levels = Object.fromEntries(Object.keys(contents).map((id) => [id, maxTrainingLevel(id)]));
-      expect(bunkerSpace(contents, levels)).toBeGreaterThan(0);
-      expect(bunkerSpace(contents, levels)).toBeLessThanOrEqual(bunkerCapacity(building.l!));
+  test("the seed varies the layout, and every bot garrison is legal for its bunker", () => {
+    const home = practiceHome(21);
+    assertLegal(home);
+    expect(practiceHome(21)).toEqual(home);
+    expect(home).not.toEqual(practiceHome(0));
+    const plan = garrisonPlan(home, 21);
+    expect(plan.map(({ id }) => id)).toEqual(Object.values(home).filter(({ t }) => t === BUNKER_TYPE).map(({ id }) => id));
+    for (const { id, monster, count } of plan) {
+      expect(BUNKERABLE_MONSTERS).toContain(monster);
+      const used = bunkerSpace({ [monster]: count }, { [monster]: maxTrainingLevel(monster) });
+      expect(used).toBeGreaterThan(0);
+      expect(used).toBeLessThanOrEqual(bunkerCapacity(home[String(id)]!.l!));
     }
   });
 
@@ -97,7 +99,7 @@ describe("Dominion practice layouts", () => {
   });
 
   test("moves a building without changing the starting layout, garrison or upgrade", () => {
-    const buildings = practiceRival(0);
+    const buildings = practiceHome(0);
     const bunker = Object.values(buildings).find(({ t }) => t === BUNKER_TYPE)!;
     const [x, y] = [-885, -705];
     const moved = moveBuilding(buildings, bunker.id, x, y);

@@ -7,7 +7,8 @@ import { armyView, clearHatching, hatch, removeHatching, saveHatchPreset, sendHa
 import { fight } from "./fight.js";
 import { construct, rebuildTraps } from "./construction.js";
 import { setGarrison } from "./bunker.js";
-import { botTurn } from "./bots.js";
+import { startBotHours, takeBotVisit } from "./botHours.js";
+import { botTurn, loadBunkers } from "./bots.js";
 import { moveBuilding } from "./layout.js";
 import { applyLayout } from "./blueprint.js";
 import { advanceLiveAttack, beginLiveAttack, closeExpiredAttacks, nextAttackExpiry, repeatLiveAttack } from "./liveAttack.js";
@@ -93,10 +94,10 @@ const overloaded = (err: unknown): boolean =>
 
 async function advance(w: World, until: number) {
   adoptTerrain(w);
+  startBotHours(w);
   const end = dominionEndsAt(w.startsAt);
   const to = Math.min(until, end);
   const samples = dominionSampleTimes(w.startsAt);
-  const bots = w.seats.flatMap((_, slot) => isHuman(w, slot) ? [] : [slot]);
   // Simulate at the time of each event, regardless of how often the browser refreshes.
   while (w.now < to) {
     const sample = samples[w.seats[0]!.samples.length] ?? Infinity;
@@ -109,11 +110,17 @@ async function advance(w: World, until: number) {
     if (next === end) break;
     const raid = next === w.raidAt;
     if (raid || next === w.nextBotAt) {
-      // Stagger decisions so time jumps never launch simultaneous attacks.
-      const slot = raid ? [1, 4, 3, 12][Math.floor((next - w.startsAt) / DAY) % 4]! : bots[w.turn++ % bots.length]!;
+      // One visit at a time, so time jumps never launch simultaneous attacks.
+      const visit = raid
+        ? { slot: [1, 4, 3, 12][Math.floor((next - w.startsAt) / DAY) % 4]!, kind: "turn" }
+        : takeBotVisit(w);
       if (raid) w.raidAt += 12 * HOUR;
-      else w.nextBotAt = w.startsAt + 600 + Math.floor(w.turn * DAY / bots.length);
-      try { await botTurn(w, slot, raid); } catch (err) {
+      else w.turn++;
+      if (!visit) continue;
+      try {
+        if (visit.kind === "load") loadBunkers(w, visit.slot);
+        else await botTurn(w, visit.slot, raid);
+      } catch (err) {
         if (!overloaded(err)) throw err;
         // A position can become blocked or a rival can lose its army. No free troops or wins.
       }

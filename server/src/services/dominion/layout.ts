@@ -67,26 +67,23 @@ export const practiceHome = (seed: number): BuildingDataMap => {
   ]));
 };
 
-const garrison = (level: number, monster: string, fraction: number): Record<string, number> => {
-  // Calculate with whichever academy level uses the most space, so even a
-  // defender whose academy was omitted can never overflow its bunker.
-  const levels = Array.from({ length: maxTrainingLevel(monster) }, (_, index) => index + 1);
-  const space = Math.max(...levels.map((rank) => housingSpace(monster, rank) ?? 0));
-  const count = Math.floor(bunkerCapacity(level) * fraction / space);
-  return { [monster]: count };
-};
+export interface GarrisonOrder {
+  /** The bunker's building id. */
+  readonly id: number;
+  readonly monster: string;
+  readonly count: number;
+}
 
-/** A fully built practice rival with seeded bunker compositions. */
-export const practiceRival = (seed: number): BuildingDataMap => {
-  const composition = ["C2", "C4", "C6", "C9", "C10"];
-  const home = practiceHome(seed);
-  let index = seed >>> 0;
-  for (const building of Object.values(home)) {
-    if (building.t !== BUNKER_TYPE) continue;
-    building.m = garrison(building.l!, composition[index++ % composition.length]!, 0.85);
-  }
-  return home;
-};
+const GARRISON_MONSTERS = ["C2", "C4", "C6", "C9", "C10"];
+const GARRISON_FILL = 0.85;
+
+/** The defenders a bot wants in each home bunker. It hatches and loads them itself. */
+export const garrisonPlan = (home: BuildingDataMap, seed: number): GarrisonOrder[] =>
+  Object.values(home).filter(({ t }) => t === BUNKER_TYPE).map(({ id, l }, index) => {
+    const monster = GARRISON_MONSTERS[((seed >>> 0) + index) % GARRISON_MONSTERS.length]!;
+    const space = housingSpace(monster, maxTrainingLevel(monster))!;
+    return { id, monster, count: Math.floor(bunkerCapacity(l!) * GARRISON_FILL / space) };
+  });
 
 /** The native Map Room 2 camp, including the save selected for its level. */
 export const practiceCampSave = (seed: number, level: number) => {

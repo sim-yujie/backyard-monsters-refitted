@@ -5,12 +5,14 @@ import { Migration20270110_CreateDominion } from "../../database/migrations/2027
 import { Migration20270112_CreateDominionWorlds } from "../../database/migrations/20270112_CreateDominionWorlds.js";
 import ormConfig from "../../mikro-orm.config.js";
 import type { BuildingDataMap } from "../../types/BuildingData.js";
+import { botVisit } from "./botHours.js";
 import { practiceDropPoints } from "./layout.js";
 import type { PracticeAction } from "./practiceTypes.js";
 import { DAY, dominionEndsAt } from "./rules.js";
 import { prepare } from "./preparation.js";
 import { registerDominion, dominionView } from "./roster.js";
 import { playShared, SharedStale, tickWorlds } from "./shared.js";
+import type { World } from "./world.js";
 
 const dbName = process.env.EVENTS_TEST_DB;
 const START = 1_901_923_200;
@@ -109,6 +111,43 @@ describe.skipIf(!dbName)("Monster Dominion shared worlds on PostgreSQL", () => {
       SELECT userid FROM bym.player_title WHERE title_id = 'dominion-champion' AND userid IN (?, ?) ORDER BY userid
     `, [A, B])).toEqual([{ userid: A }, { userid: B }]);
   });
+
+  test("two servers ticking at once give every bot each of its visits exactly once", async () => {
+    await em().execute(`
+      INSERT INTO bym.dominion_entry (starts_at, userid, world, alias)
+      VALUES (?, NULL, 2, 'Bot One'), (?, NULL, 2, 'Bot Two'), (?, NULL, 2, 'Bot Three')
+    `, [START, START, START]);
+    try {
+      const stored = async () => {
+        const [row] = await em().execute<{ world: World }[]>(
+          "SELECT state -> 'world' AS world FROM bym.dominion_world WHERE starts_at = ? AND world = 2", [START]);
+        return row!.world;
+      };
+      const opened = await request(C, 0, { kind: "open" });
+      const first = await stored();
+      expect(JSON.stringify(opened)).not.toContain(first.botSecret!);
+      let now = START;
+      // Uneven ticks, with half a day of downtime in the middle.
+      for (const hours of [1, 2, 5, 12, 3, 1, 9]) {
+        now += hours * 3_600;
+        await Promise.all([tickWorlds(em(), START, now), tickWorlds(em(), START, now), tickWorlds(em(), START, now - 60)]);
+      }
+      await tickWorlds(em(), START, now);
+      const world = await stored();
+      expect(world.botSecret).toBe(first.botSecret);
+      let done = 0;
+      world.seats.forEach(({ bot, visits }, slot) => {
+        if (!bot) return;
+        expect(botVisit(world, slot, visits! - 1).at).toBeLessThanOrEqual(now);
+        expect(botVisit(world, slot, visits!).at).toBeGreaterThan(now);
+        done += visits! - first.seats[slot]!.visits!;
+      });
+      expect(done).toBeGreaterThan(0);
+      expect(world.turn).toBe(done);
+    } finally {
+      await em().execute("DELETE FROM bym.dominion_entry WHERE starts_at = ? AND userid IS NULL", [START]);
+    }
+  }, 60_000);
 
   test("racing opens reuse one world per roster assignment and show only aliases", async () => {
     const [[a, b], c] = await Promise.all([pair(), request(C, 0, { kind: "open" })]);

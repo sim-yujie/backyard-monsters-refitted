@@ -4,11 +4,13 @@ import { hatchCost, housingSpace, maxTrainingLevel } from "../../game-data/monst
 import { championByType } from "../../game-rules/combat/index.js";
 import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import { RESOURCE_KEYS } from "../base/economy/resourceBudget.js";
+import { bunkerPutty, readBunker } from "../yard/bunker.js";
 import { TAKEOVER_DAMAGE } from "../maproom/v2/takeoverRules.js";
 import { CHAMPION_STATUS, entryOf, maxHealthOf, statusOf } from "../yard/champion.js";
 import { armyView, hatch } from "./economy.js";
+import { setGarrison } from "./bunker.js";
 import { fight } from "./fight.js";
-import { practiceDropPoints } from "./layout.js";
+import { garrisonPlan, practiceDropPoints, type GarrisonOrder } from "./layout.js";
 import { buildKit, capture } from "./play.js";
 import type { Drop } from "./practiceTypes.js";
 import { DAY, HOUR, dominionDailyBudget } from "./rules.js";
@@ -146,25 +148,61 @@ export const claimAndBuild = (w: World, slot: number, site: Site): void => {
   buildBotKit(w, slot, site);
 };
 
+/** Defenders still missing from the home bunkers. */
+const missingDefenders = (w: World, slot: number): (GarrisonOrder & { loaded: number })[] => {
+  const home = w.sites[w.seats[slot]!.home]!;
+  const yard = buildings(home);
+  return garrisonPlan(yard, home.seed).flatMap((order) => {
+    const bunker = Object.values(yard).find(({ id }) => id === order.id);
+    const loaded = readBunker(bunker)[order.monster] ?? 0;
+    return loaded < order.count ? [{ ...order, count: order.count - loaded, loaded }] : [];
+  });
+};
+
+/** Move hatched defenders from housing into the home bunkers, for the Putty and under the rules a player has. */
+export const loadBunkers = (w: World, slot: number): void => {
+  if (isHuman(w, slot) || combatantBusy(w, slot)) return;
+  const { home, economy: e } = w.seats[slot]!;
+  for (const { id, monster, count, loaded } of missingDefenders(w, slot)) {
+    const putty = bunkerPutty(monster, 1, { [monster]: maxTrainingLevel(monster) });
+    const add = Math.min(count, e.housed[monster] ?? 0, Math.floor(e.resources.r3 / putty));
+    if (add <= 0) continue;
+    try { setGarrison(w, slot, w.sites[home]!, id, monster, loaded + add); } catch (error) { if (!canSkip(error)) throw error; }
+  }
+};
+
+/**
+ * Refill the army and the home bunkers from the bot's own Goo. The army has
+ * first call on the Goo. The defenders hatch first, and the army takes their
+ * room in housing once they are loaded.
+ */
 export const recruitBotArmy = (w: World, slot: number): void => {
   const kits = kitsOf(w, slot);
   const e = w.seats[slot]!.economy;
   const army = armyView(e, kits.length, kits, economySources(w, slot));
   if (army.queue.length > 0) return;
 
-  let room = army.capacity - army.used;
-  const troops = dayOne(w) ? OPENING : strategyOf(slot).recruits;
-  for (const { id, count } of troops) {
-    const level = maxTrainingLevel(id);
-    const cost = hatchCost(id, level)!;
-    const space = housingSpace(id, level)!;
-    const missing = count - (army.housed[id] ?? 0);
-    // Keep a million Goo available for an ordinary camp takeover.
-    const available = Math.max(0, e.resources.r4 - 1_000_000);
-    const add = Math.min(missing, Math.floor(room / space), Math.floor(available / cost));
-    if (add <= 0) continue;
-    hatch(e, id, add, w.now, kits.length, kits, economySources(w, slot));
-    room -= add * space;
+  // Keep a million Goo available for an ordinary camp takeover.
+  let goo = Math.max(0, e.resources.r4 - 1_000_000);
+  const plan = (orders: readonly Troop[]): Troop[] => {
+    let room = army.capacity - army.used;
+    return orders.flatMap(({ id, count }) => {
+      const level = maxTrainingLevel(id);
+      const cost = hatchCost(id, level)!;
+      const space = housingSpace(id, level)!;
+      const add = Math.min(count, Math.floor(room / space), Math.floor(goo / cost));
+      if (add <= 0) return [];
+      room -= add * space;
+      goo -= add * cost;
+      return [{ id, count: add }];
+    });
+  };
+  const troops = plan((dayOne(w) ? OPENING : strategyOf(slot).recruits)
+    .map(({ id, count }) => ({ id, count: count - (army.housed[id] ?? 0) })));
+  const defenders = plan(missingDefenders(w, slot)
+    .map(({ monster, count }) => ({ id: monster, count: count - (army.housed[monster] ?? 0) })));
+  for (const { id, count } of [...defenders, ...troops]) {
+    hatch(e, id, count, w.now, kits.length, kits, economySources(w, slot), true);
   }
 };
 
@@ -181,6 +219,7 @@ export async function botTurn(w: World, slot: number, raid: boolean): Promise<vo
   }
   const budget = dominionDailyBudget(w.startsAt, w.now, seat.usage);
   if (!budget) return;
+  loadBunkers(w, slot);
   // Fund a bare outpost on a later turn if there was not enough after capture.
   const bare = posts.find((site) => site.kit === 0);
   if (bare) buildBotKit(w, slot, bare);

@@ -2,12 +2,11 @@ import { describe, expect, test } from "bun:test";
 
 import { maxTrainingLevel } from "../../game-data/monsterCatalogue.js";
 import { championByType } from "../../game-rules/combat/index.js";
-import { BUNKER_TYPE } from "../yard/bunker.js";
 import { alertJob } from "./alerts.js";
 import { fight } from "./fight.js";
-import { practiceDropPoints } from "./layout.js";
+import { garrisonPlan, practiceDropPoints } from "./layout.js";
 import { advanceLiveAttack, beginLiveAttack } from "./liveAttack.js";
-import { claimAndBuild } from "./bots.js";
+import { claimAndBuild, loadBunkers } from "./bots.js";
 import { play } from "./play.js";
 import { DAY, dominionEndsAt } from "./rules.js";
 import { dominionSampleTimes } from "./scoring.js";
@@ -96,15 +95,41 @@ describe("a bot's seat reads like any other player's", () => {
   test("opening an attack sends the same fields for both", () => {
     const view = (bot: boolean) => {
       const w = makeWorld(bot);
-      const home = w.sites[w.seats[RIVAL]!.home]!;
-      // A person can stock bunkers too. Only what is in them may differ.
-      home.buildings = structuredClone(buildings(home));
-      for (const building of Object.values(home.buildings)) if (building.t === BUNKER_TYPE) building.m = { C2: 1 };
-      beginLiveAttack(w, VIEWER, home);
+      beginLiveAttack(w, VIEWER, w.sites[w.seats[RIVAL]!.home]!);
       return sent(viewWorld(w, undefined, "", VIEWER).attack);
     };
     expect(shape(view(true))).toEqual(shape(view(false)));
+    // The yards match down to the bunkers, which start empty in both.
+    expect(view(true)!.yard.buildingdata).toEqual(view(false)!.yard.buildingdata);
     expect(JSON.stringify(view(true))).not.toMatch(MARKER);
+  });
+
+  test("a bunker a bot has loaded looks like one a person has loaded", async () => {
+    const run = async (bot: boolean) => {
+      const w = makeWorld(bot);
+      const { home, economy } = w.seats[RIVAL]!;
+      const [order] = garrisonPlan(buildings(w.sites[home]!), w.sites[home]!.seed);
+      const { id, monster, count } = order!;
+      economy.housed = { [monster]: count };
+      if (bot) loadBunkers(w, RIVAL);
+      else await play(w, { kind: "garrison", cell: home, id, monster, count }, NOW, RIVAL);
+      const map = sent(viewWorld(w, w.sites[home]!, "", VIEWER));
+      beginLiveAttack(w, VIEWER, w.sites[home]!);
+      return { map, yard: sent(viewWorld(w, undefined, "", VIEWER).attack!.yard.buildingdata), id, monster, count };
+    };
+    const bot = await run(true);
+    expect(bot).toEqual(await run(false));
+    expect(bot.yard[String(bot.id)]!.m).toEqual({ [bot.monster]: bot.count });
+  });
+
+  test("no player is sent what decides when bots play", () => {
+    const w = makeWorld(true);
+    w.nextBotAt = 1_900_123_457;
+    const all = JSON.stringify([viewWorld(w, w.sites[w.seats[RIVAL]!.home]!, "", VIEWER), viewWorld(w, undefined, "", 2), viewWorld(w, undefined, "", 3)]);
+    expect(w.botSecret).toMatch(/^[0-9a-f]{32}$/);
+    expect(all).not.toContain(w.botSecret!);
+    expect(all).not.toContain("1900123457");
+    expect(all).not.toMatch(/botSecret|nextBotAt|"visits"/);
   });
 
   test.each(["main", "outpost"] as const)("being attacked on a %s yard reads the same in the replay, activity and bell", async (target) => {
