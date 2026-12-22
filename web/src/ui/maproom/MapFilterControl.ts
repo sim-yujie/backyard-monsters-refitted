@@ -53,6 +53,8 @@ export interface MapFilterControlOptions {
   readonly onNextIdle?: () => void;
   /** The map's Next idle button was closed: the run starts again from the first press. */
   readonly onStopIdle?: () => void;
+  /** False where outposts have no worker to be idle (Dominion): nothing about workers shows. */
+  readonly workers?: boolean;
   /** The panel opened: the scene sends the idle outposts and the count. */
   readonly onOpen?: () => void;
 }
@@ -207,10 +209,7 @@ export class MapFilterControl {
     // Idle workers first (the owner's ask), the older Starter Kit after.
     outposts.append(
       el("h3", "mr2-filter__subtitle", MAP_FILTER_TEXT.outposts),
-      this.idleToggle,
-      this.idleTitle,
-      this.nextButton,
-      this.idleList,
+      ...(options.workers === false ? [] : [this.idleToggle, this.idleTitle, this.nextButton, this.idleList]),
       el("p", "mr2-filter__label", MAP_FILTER_TEXT.kit),
       kit.row,
     );

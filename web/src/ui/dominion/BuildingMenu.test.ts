@@ -159,3 +159,13 @@ it("opens the game's own Build window at an outpost, without Shiny, workers or h
   menu.build();
   expect(window.hidden).toBe(true);
 });
+
+it("says in one line that a building has no use in the event", () => {
+  fixture(false);
+  for (const type of [12, 19, 133, 134, 150]) {
+    menu.select(building(type));
+    expect(document.querySelector(".building-panel__note")?.textContent).toBe("Not used in Dominion.");
+  }
+  menu.select(building(11));
+  expect(document.querySelector(".building-panel__note")).toBeNull();
+});

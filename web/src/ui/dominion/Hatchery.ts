@@ -54,7 +54,7 @@ interface HatcheryOptions {
   scout?: (cell: number) => void;
 }
 
-/** The main-yard Hatch tab, fed from the event's pooled queue and event-only commands. */
+/** The home yard's Hatch tab, fed from its queue and event-only commands. */
 export class Hatchery extends HatchTab {
   constructor(ctx: EventJobContext, { now, command, scout }: HatcheryOptions) {
     const blocked = () => {

@@ -1031,6 +1031,25 @@ export const WINDOWS: readonly WindowCase[] = [
     tabs: true,
     open: (page) => openDominion(page, "build"),
   },
+  {
+    id: "dominion-kits",
+    label: "Monster Dominion Starter Kits",
+    panel: ".kit-picker",
+    items: ".starter-card",
+    tabs: false,
+    open: (page) => openDominion(page, "kits"),
+  },
+  {
+    // The normal repair window with its one answer.
+    id: "dominion-repair",
+    label: "Monster Dominion Call the repairman!",
+    panel: ".damage-window",
+    items: null,
+    tabs: false,
+    closeButton: ".damage-window__start",
+    inSight: ".damage-window__picture, .damage-window__words, .damage-window__actions > .btn",
+    open: (page) => openDominion(page, "damaged"),
+  },
 ];
 
 /** The windows checked again with World chat open and full (the iPad report's open question). */

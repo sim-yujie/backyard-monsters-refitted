@@ -77,12 +77,13 @@ const ATTACKED = /^(.+) attacked your yard and left it at (\d+)% damage\.$/;
 
 const timeAgo = (seconds: number): string => seconds < 60 ? "Just now" : `${formatCountdown(seconds)} ago`;
 
-function activityContent(state: PracticeView, watch?: () => void): HTMLElement {
+function activityContent(state: PracticeView, watch?: () => void, cell = state.lastBattle?.cell): HTMLElement {
   const list = el("ul", "defences-list");
   list.setAttribute("aria-label", "Monster Dominion battle activity");
   const activity = [...state.log].sort((a, b) => b.at - a.at);
   const ids = avatarIds(state.standings);
-  const replayIndex = watch ? activity.findIndex((line) => line.kind === "attacked" || ATTACKED.test(line.message)) : -1;
+  const replayIndex = watch ? activity.findIndex((line) =>
+    line.kind === "attacked" ? !line.yard || line.yard.cell === cell : ATTACKED.test(line.message)) : -1;
   if (watch && replayIndex < 0) {
     const row = el("li", "defences-row");
     row.append(el("strong", "defences-row__main", "Latest defence"), watchDefence(watch));

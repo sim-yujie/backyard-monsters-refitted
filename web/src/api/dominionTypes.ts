@@ -36,6 +36,7 @@ export type PracticeAction =
   | { kind: "kit"; cell: number; kit: number }
   | { kind: "garrison"; cell: number; id: number; monster: string; count: number }
   | { kind: "build"; cell: number; type: number; x: number; y: number }
+  | { kind: "walls"; cell: number; type: number; cells: { x: number; y: number }[] }
   | { kind: "upgrade" | "fortify"; cell: number; id: number }
   | { kind: "move"; cell: number; id: number; x: number; y: number }
   | { kind: "layout"; cell: number; positions: LayoutPosition[] }

@@ -1,6 +1,6 @@
 import type { Bookmark } from "@/api/bookmarks";
 import type { PracticeCell, PracticeView } from "@/api/dominionTypes";
-import { CellType, type GetAreaResponse, type MapCell, type TakeoverQuoteResponse } from "@/api/types";
+import { CellType, isPlayerCell, type GetAreaResponse, type MapCell, type TakeoverQuoteResponse } from "@/api/types";
 import type { Scene, SceneContext } from "@/app/SceneManager";
 import { AREA_ZONE_SIZE, DEFAULT_ZOOM, MAX_ZOOM, WATER_MAX_HEIGHT, WORLD_HEIGHT, WORLD_WIDTH } from "@/config";
 import { Camera } from "@/game/Camera";
@@ -8,6 +8,7 @@ import { classicLook } from "@/game/classicLook";
 import { LandFeature } from "@/game/combat/rules";
 import { hexShape, mapRoomGrid, setHexShape, type OffsetCell } from "@/game/HexGrid";
 import { reachText, reachTo, type RangeSource } from "@/game/maproom/attackRange";
+import { cellMatchesFilter, filterOn, NO_FILTER, type FilterCount, type MapFilter } from "@/game/maproom/mapFilter";
 import { MapInput } from "@/game/maproom/MapInput";
 import { MapRenderer } from "@/game/maproom/MapRenderer";
 import { paintedMapOn } from "@/game/maproom/painted/paintedSwitch";
@@ -22,6 +23,7 @@ import type { CellPanelAction } from "@/ui/maproom/CellPanel";
 import { hoverContentFor } from "@/ui/maproom/HoverCard";
 import { MapRoomUi } from "@/ui/maproom/MapRoomUi";
 import { attackRefusal, attackShortcut } from "./attackAccess";
+import { MAX_EVENT_BOOKMARKS, mapBookmarks } from "./mapBookmarks";
 import "./worldMap.css";
 
 export interface DominionMapActions {
@@ -109,7 +111,9 @@ class DominionWorldMap implements Scene {
   private readonly camera = new Camera({ minZoom: 0.2, zoom: DEFAULT_ZOOM });
   private readonly sites = new Map<number, PracticeCell>();
   private readonly payloads = new Map<number, MapCell>();
-  private readonly bookmarks: Bookmark[] = [];
+  private readonly saved: ReturnType<typeof mapBookmarks>;
+  private readonly bookmarks: Bookmark[];
+  private filter: MapFilter = NO_FILTER;
   private readonly origin: number;
   private readonly previousHex = hexShape();
   private readonly sight = new EventSight((x, y) => this.payloads.has(this.cellId({ col: x, row: y })));
@@ -141,6 +145,8 @@ class DominionWorldMap implements Scene {
 
   constructor(private state: PracticeView, private readonly actions: DominionMapActions) {
     this.origin = Math.floor(WORLD_WIDTH / 2 / state.size) * state.size;
+    this.saved = mapBookmarks(state, actions.practice === true);
+    this.bookmarks = this.saved.read();
   }
 
   enter(context: SceneContext): void {
@@ -189,6 +195,7 @@ class DominionWorldMap implements Scene {
     banner.append(words, this.hint, leave);
     this.ui.placeEventActions(banner);
 
+    this.ui.setBookmarks(this.bookmarks);
     this.showSnapshot(this.state);
     this.input = new MapInput({
       camera: this.camera,
@@ -282,11 +289,11 @@ class DominionWorldMap implements Scene {
       onHome: () => this.jump(offsetId(this.state.home, this.state.size), false),
       onRefresh: () => void this.refresh(),
       onJump: (cell) => this.jump(cell),
-      canBookmark: () => !!this.selected && this.bookmarks.length < 10,
+      canBookmark: () => !!this.selected && this.bookmarks.length < MAX_EVENT_BOOKMARKS,
       onBookmarkAdd: (name) => this.addBookmark(name),
       onBookmarkRemove: (index) => {
         this.bookmarks.splice(index, 1);
-        this.ui?.setBookmarks(this.bookmarks);
+        this.keepBookmarks();
       },
       onBookmarkCell: () => this.addBookmark(),
       onViewYard: () => {
@@ -315,11 +322,15 @@ class DominionWorldMap implements Scene {
       // The window closes itself: let go of it, or the next camp would not open one.
       onCellPanelClose: () => this.clearSelection(),
       onRangeToggle: (on) => { this.showRange = on; this.tile = ""; this.rangeOverlay(); },
-      onFilterChange: (filter) => this.renderer?.setFilter(filter),
+      onFilterChange: (filter) => {
+        this.filter = filter;
+        this.renderer?.setFilter(filter);
+        this.countFilter();
+      },
       onFilterJump: (cell) => this.jump(cell),
       onNextIdle: NO_ACTION,
       onStopIdle: NO_ACTION,
-      onFilterOpen: () => this.ui?.setFilterInfo([], this.sources.length - 1, null),
+      onFilterOpen: () => this.countFilter(),
       reach: (cell) => {
         const site = this.sites.get(this.cellId(cell));
         if (!site) return null;
@@ -388,6 +399,7 @@ class DominionWorldMap implements Scene {
       else this.clearSelection();
     }
     this.tile = "";
+    this.countFilter();
     this.rangeOverlay();
     this.showHover();
     if (this.title) {
@@ -549,11 +561,27 @@ class DominionWorldMap implements Scene {
   }
 
   private addBookmark(name?: string): void {
-    if (!this.selected || this.bookmarks.length >= 10) return;
+    if (!this.selected || this.bookmarks.length >= MAX_EVENT_BOOKMARKS) return;
     const site = this.selectedSite();
     const { col, row } = offsetId(this.cellId(this.selected), this.state.size);
     this.bookmarks.push({ x: col, y: row, name: name?.trim() || site?.name || `${col}, ${row}` });
+    this.keepBookmarks();
+  }
+
+  private keepBookmarks(): void {
+    this.saved.write(this.bookmarks);
     this.ui?.setBookmarks(this.bookmarks);
+  }
+
+  /** The filter panel's line: how many of the world's cells stay bright. */
+  private countFilter(): void {
+    const count = { outposts: 0, camps: 0 };
+    if (filterOn(this.filter)) {
+      for (const cell of this.payloads.values()) {
+        if (cellMatchesFilter(cell, this.filter)) count[isPlayerCell(cell) ? "outposts" : "camps"]++;
+      }
+    }
+    this.ui?.setFilterInfo([], 0, count satisfies FilterCount);
   }
 
   private viewport(): CellRange {

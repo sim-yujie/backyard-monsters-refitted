@@ -22,6 +22,15 @@ test("a practice request accepts only commands, never an account, world state or
   ]) expect(practiceRequest.safeParse(normaliseJsonBody(input)).success).toBe(false);
 });
 
+test("a drawn wall line is one order of a bounded number of whole spots", () => {
+  const cells = (count: number) => Array.from({ length: count }, (_, i) => ({ x: i, y: 0 }));
+  const body = (action: object) => normaliseJsonBody({ startsAt: 1900000000, revision: 1, action: { kind: "walls", cell: 5, type: 17, ...action } });
+  expect(sharedRequest.safeParse(body({ cells: cells(400) })).success).toBe(true);
+  for (const bad of [{ cells: [] }, { cells: cells(401) }, { cells: [{ x: 1, y: 2, l: 9 }] }, { cells: [{ x: 1e9, y: 0 }] }]) {
+    expect(sharedRequest.safeParse(body(bad)).success).toBe(false);
+  }
+});
+
 test("the shared event accepts live checkpoints and rejects private controls or planned combat", () => {
   const valid = { startsAt: 1900000000, revision: 7, action: {
     kind: "attack-progress" as const, cell: 133, attackId: "49eaf7b7-420a-4e18-a38f-0cd8c681dc24", tick: 101,

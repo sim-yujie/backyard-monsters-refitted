@@ -28,7 +28,7 @@ it("walks only confirmed gains from their actual slots, even after the server cl
   ]);
 });
 
-it("covers a practice time jump and never walks the pooled queue on a different yard", () => {
+it("covers a practice time jump and never walks the home queue on a different yard", () => {
   const start = snapshot(55);
   start.army.queue.push({ id: "C12", count: 3, readyAt: 0 });
   const next = snapshot(400, { C1: 2, C12: 3 });

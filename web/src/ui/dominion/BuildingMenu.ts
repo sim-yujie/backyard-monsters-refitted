@@ -1,8 +1,9 @@
+import { gateMessage } from "@/api/yardBuild";
 import type { PracticeAction, PracticeView, PracticeYard } from "@/api/dominionTypes";
 import type { SceneContext } from "@/app/SceneManager";
 import type { Camera } from "@/game/Camera";
 import { YardChangeReason, type YardListener, type YardStore, type YardUiBinding } from "@/game/yard/YardStore";
-import type { BuildContext } from "@/game/yard/buildCatalogue";
+import { buildOffer, buildsAtOnce, type BuildContext } from "@/game/yard/buildCatalogue";
 import { MonstersTabId, type MonstersFocus, type MonstersTab } from "@/ui/monsters/monstersTab";
 import { jobFor, monstersTabsFor } from "@/ui/monsters/tabs";
 import type { EventJobContext } from "./EventJob";
@@ -10,8 +11,9 @@ import { championJob } from "./ChampionJob";
 import { Hatchery } from "./Hatchery";
 import { housingJob, bunkerJob, juiceJob } from "./HousingJob";
 import { researchJob } from "./ResearchJob";
-import { costOf } from "@/game/yard/buildingCosts";
-import { BuildPlacement } from "@/game/yard/BuildPlacement";
+import { costOf, WALL_TYPES } from "@/game/yard/buildingCosts";
+import { BuildPlacement, type DropOutcome } from "@/game/yard/BuildPlacement";
+import { lineBudgetOf, readLineModePreference, writeLineModePreference } from "@/game/yard/wallLine";
 import { showKitPicture } from "@/game/yard/kitPictures";
 import { YARD_PLANNER_TYPE } from "@/game/yard/planner/access";
 import { STARTER_KIT_SUMMARIES } from "@/game/yard/starterKitData";
@@ -42,6 +44,8 @@ export interface BuildingMenuOptions {
   prep: boolean;
   notices: Notices;
   command: (action: PracticeAction) => Promise<PracticeView>;
+  /** The same, waiting its turn behind orders already made. `check` may stop it when its turn comes. */
+  order: (action: PracticeAction, check?: () => string | null) => Promise<PracticeView>;
   layout: () => void;
   practice: boolean;
   repair: () => void;
@@ -58,10 +62,17 @@ const control = (label: string, run: () => void, disabled = false, primary = fal
   return button;
 };
 
+const refusalWords = (error: unknown): string =>
+  error instanceof Error ? error.message : "The event server refused this action.";
+
 const withDisabled = (button: HTMLButtonElement, reason: string | null) => {
   if (reason) allow(button, false, reason);
   return button;
 };
+
+/** General Store, Baiter, Siege Factory, Siege Lab, Observatory: the Shop, raids and siege weapons are not in the event. */
+const UNUSED_TYPES: ReadonlySet<number> = new Set([12, 19, 133, 134, 150]);
+export const NOT_USED = "Not used in Dominion.";
 
 /** Building selection and construction for an event save rendered in the regular yard. */
 export class BuildingMenu {
@@ -73,12 +84,14 @@ export class BuildingMenu {
   private placement: BuildPlacement | null = null;
   private bar: PlacementBar | null = null;
   private pending = false;
+  /** Placements sent and not yet answered. */
+  private placing = 0;
   private closed = false;
 
   constructor(private readonly options: BuildingMenuOptions) {}
 
   get interacting(): boolean {
-    return this.busy || this.popup !== null || (this.panel !== null && !this.tile?.mine);
+    return this.pending || this.placing > 0 || this.popup !== null || (this.panel !== null && !this.tile?.mine);
   }
 
   tick(): void { this.buildingWindow?.tick(); }
@@ -89,6 +102,16 @@ export class BuildingMenu {
     this.options.yard = yard;
     this.options.state = state;
     for (const listener of this.listeners) listener({ reason: YardChangeReason.REFRESH, completed: [], predicted: [] });
+    return true;
+  }
+
+  /** Keep the piece in hand, and the drops still waiting, through every answer for the same outpost. */
+  refreshPlacement(state: PracticeView, yard: Yard): boolean {
+    if ((!this.placement && !this.placing) || !state.yard?.mine || state.yard.id !== this.tile?.id || state.now >= state.endsAt) return false;
+    this.options.yard = yard;
+    this.options.state = state;
+    if (this.placement) this.placement.rebase(yard);
+    else if (!this.refreshJob(state, yard)) this.refreshBuild(state, yard);
     return true;
   }
 
@@ -187,6 +210,7 @@ export class BuildingMenu {
   private buildingActions(building: YardBuilding, tile: PracticeYard): HTMLElement[] {
     const { layout, repair, prep, state, map } = this.options;
     const actions: HTMLElement[] = [
+      ...(UNUSED_TYPES.has(building.type) ? [el("p", "building-panel__note", NOT_USED)] : []),
       control(building.type === YARD_PLANNER_TYPE ? "Open Yard Planner" : "Move building", () => this.open(layout), !this.editable),
     ];
     if (building.type === MAP_ROOM_TYPE) {
@@ -343,7 +367,7 @@ export class BuildingMenu {
   private hatchHelp = () => {
     const popup = this.openPopup("Hatching in Dominion", "kit");
     popup.setContent(
-      el("p", "", "All Dominion yards share the home Hatcheries, queue and Housing. Every monster uses Goo and hatches at ten times its usual speed."),
+      el("p", "", "Each Dominion yard houses its own monsters. These are your home Hatcheries, and they fill your home Housing. Every monster uses Goo and hatches at ten times its usual speed."),
       el("p", "", "Select a monster, set a quantity and press Add. Hatcheries take the next monster in order. A completed monster waits when there is no room in Housing."),
       el("p", "", "Click a hatch or a waiting stack to remove monsters and recover Goo. Clear refunds the waiting stacks. Save repeat batches under Presets."),
     );
@@ -370,7 +394,7 @@ export class BuildingMenu {
       popup?.close();
       return true;
     } catch (error) {
-      const words = error instanceof Error ? error.message : "The event server refused this action.";
+      const words = refusalWords(error);
       if (!this.closed) {
         if (popup) {
           const body = popup.element.querySelector<HTMLElement>(".panel__body")!;
@@ -389,27 +413,76 @@ export class BuildingMenu {
     }
   }
 
+  /** Why one more of `type` can't be built on the latest snapshot, in the normal game's words. */
+  private refusal(type: number): string | null {
+    const offer = buildOffer(type, this.buildStore());
+    if (!offer) return "That cannot be built here.";
+    return offer.gate && gateMessage(offer.gate);
+  }
+
+  /** As the main yard's own `startPlacement` (`YardScene.ts`): a wall or trap stays in hand, and walls can be drawn in a line. */
   private startPlacement(tile: PracticeYard, type: number, cost: ReturnType<typeof buildCosts>): void {
     const { camera, context, renderer, yard } = this.options;
+    const repeat = buildsAtOnce(type, "outpost");
+    const lineable = repeat && WALL_TYPES.includes(type);
+    const lineOn = lineable && readLineModePreference();
     const bar = new PlacementBar({
+      ...(lineable && {
+        line: {
+          on: lineOn,
+          onToggle: (on: boolean) => {
+            writeLineModePreference(on);
+            bar.setMessage(null);
+            placement.setLineMode(on);
+          },
+          onConfirm: () => void placement.confirmLine(),
+          onClear: () => placement.clearLine(),
+          onUndo: () => placement.undoAnchor(),
+        },
+      }),
       type, kind: "outpost", cost, time: "At once", instant: false, instantPrice: 0,
       onCancel: () => this.endPlacement(),
       onBuildHere: () => this.placement?.dropHere(),
     }).mount(context.overlay.content);
     this.bar = bar;
+    const send = async (action: PracticeAction, said: (view: PracticeView) => void): Promise<DropOutcome> => {
+      this.placing++;
+      try {
+        const view = await this.options.order(action, () => this.refusal(type));
+        if (this.placement === placement) said(view);
+        return "placed";
+      } catch (error) {
+        const words = refusalWords(error);
+        if (this.placement === placement) bar.setMessage(words, "bad");
+        else if (!this.closed) this.options.notices.show("dominion-building", words, { level: "error", timeoutMs: 5600 });
+        return "refused";
+      } finally {
+        this.placing--;
+      }
+    };
     const placement = new BuildPlacement({
       type, yard, camera, canvas: context.canvas, layer: renderer.root,
       worldToYard: (x, y) => renderer.worldToYard(x, y),
-      repeat: false,
+      repeat,
       onCancel: () => this.endPlacement(),
       onDone: () => this.endPlacement(),
       onSpot: spot => bar.setSpot(spot?.problem ? spotSentence(spot, id => placement.grid.nameOf(id)) : null),
       onDrop: async (x, y) => {
-        bar.setBuilding(true);
-        const placed = await this.run({ kind: "build", cell: tile.id, type, x, y });
-        if (this.bar === bar) bar.setBuilding(false);
-        return placed ? "placed" : "refused";
+        if (!repeat) bar.setBuilding(true);
+        const outcome = await send({ kind: "build", cell: tile.id, type, x, y }, () => { if (repeat) bar.setBuiltAgain(); });
+        if (!repeat && this.bar === bar) bar.setBuilding(false);
+        return outcome;
       },
+      ...(lineable && {
+        line: {
+          on: lineOn,
+          budget: () => lineBudgetOf(buildOffer(type, this.buildStore()), this.options.state.resources),
+          unitCost: cost,
+          onPlan: (plan, stage) => bar.setLine(plan, stage),
+          onBuild: cells => send({ kind: "walls", cell: tile.id, type, cells: cells.map(({ x, y }) => ({ x, y })) },
+            view => bar.setMessage(view.message, "good")),
+        },
+      }),
     });
     this.placement = placement;
     const centre = camera.screenToWorld({ x: context.width / 2, y: context.height / 2 });

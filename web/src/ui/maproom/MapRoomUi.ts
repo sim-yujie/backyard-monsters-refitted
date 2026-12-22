@@ -272,6 +272,7 @@ export class MapRoomUi {
       onNextIdle: () => this.handlers.onNextIdle(),
       onStopIdle: () => this.handlers.onStopIdle(),
       onOpen: () => this.handlers.onFilterOpen(),
+      workers: !handlers.event,
     });
   }
 

@@ -4,6 +4,7 @@ import z from "zod";
 import { Status } from "../../enums/StatusCodes.js";
 import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import { dominionPracticeBots, dominionStart } from "../../services/dominion/roster.js";
+import { MAX_WALL_LINE_CELLS } from "../../schemas/YardSchemas.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { ATTACK_COUNTDOWN_SECONDS, RETREAT_GRACE_SECONDS, TICKS_PER_SECOND } from "../../game-rules/combat/stats.js";
 
@@ -46,6 +47,8 @@ const command = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("garrison"), cell, id: z.number().int().nonnegative(),
     monster: z.string().regex(/^I?C[1-9][0-9]?$/), count: z.number().int().min(0).max(1000) }),
   z.strictObject({ kind: z.literal("build"), cell, type: z.number().int().positive(), ...point }),
+  z.strictObject({ kind: z.literal("walls"), cell, type: z.number().int().positive(),
+    cells: z.array(z.strictObject(point)).min(1).max(MAX_WALL_LINE_CELLS) }),
   z.strictObject({ kind: z.enum(["upgrade", "fortify"]), cell, id: z.number().int().nonnegative() }),
   z.strictObject({ kind: z.literal("move"), cell, id: z.number().int().nonnegative(), ...point }),
   z.strictObject({ kind: z.literal("layout"), cell, positions: z.array(

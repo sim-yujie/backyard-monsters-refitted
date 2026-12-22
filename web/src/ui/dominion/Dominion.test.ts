@@ -118,3 +118,10 @@ it("still says so when another player's move made this refresh stale", async () 
   await expect(game.command({ kind: "refresh" })).rejects.toThrow("changed");
   expect(show).toHaveBeenCalledWith("dominion-attacked", "Amber Lynx took your outpost at 9, 0.", expect.anything());
 });
+
+it("knows the first look at an outpost just taken over, once", async () => {
+  const game = new Dominion("practice", vi.fn());
+  Object.assign(game, { taken: 9 });
+  expect(game.arrived(9)).toBe(true);
+  expect(game.arrived(9)).toBe(false);
+});
