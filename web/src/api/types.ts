@@ -706,6 +706,18 @@ export interface MushroomSave {
  */
 export type OutpostEntry = [x: number, y: number, baseid: string];
 
+/** What a landing adds to an attack's loot, in percent (server `services/base/lootExtras.ts`). */
+export interface LootExtras {
+  /** The attacker's alliance loot and the defender's raiders-carry; can be below 0. */
+  readonly alliance?: number;
+  /** The wild tribes' Goo bonus, on Goo alone. */
+  readonly goo?: number;
+  /** A Map Room 2 camp's extra. */
+  readonly camp?: number;
+  /** Tribe Plunder's, on a weekend. */
+  readonly plunder?: number;
+}
+
 /**
  * The /base/load envelope. The server spreads every @FrontendKey field of the
  * Save entity into the top level, so this lists the handful the client needs
@@ -851,6 +863,11 @@ export interface BaseLoadResponse extends ApiEnvelope {
    * server's loot replay runs at the same level (issue #167).
    */
   attackerlevel?: number;
+  /**
+   * Attack modes only: what the landing will add to the loot, in percent, for
+   * the battle's counter (`game/attack/lootExtras.ts`). Absent when nothing.
+   */
+  lootextras?: LootExtras;
   /**
    * Attack modes only: the attacker's champions' learned brains, by type, as
    * the server froze them into this attack at launch (issue #219). Each flung

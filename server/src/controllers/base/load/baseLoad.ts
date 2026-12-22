@@ -44,6 +44,8 @@ import { createMR1Tribes } from "../../../services/maproom/v1/createMR1Tribes.js
 import { MR1_TRIBES } from "../../../enums/Tribes.js";
 import { MR1_TRIBE_IDS } from "../../../game-data/tribes/v1/index.js";
 import { isEventYardId } from "../../../game-data/tribes/events/index.js";
+import { attackLootPercent } from "../../../services/alliance/allianceBonuses.js";
+import { lootExtrasOf } from "../../../services/base/lootExtras.js";
 import { calculateBaseLevel, playerLevelOf, playerPointsOf } from "../../../services/base/calculateBaseLevel.js";
 import { RESOURCE_KEYS } from "../../../services/base/updateResources.js";
 import { mapSaveData } from "../../../services/base/mapSaveData.js";
@@ -279,6 +281,13 @@ export const baseLoad: KoaController = async (ctx) => {
   const isOwner = user.userid === baseSave.userid;
   const isInferno = baseSave.type === BaseType.INFERNO;
   const isAttack = ATTACK_MODES.has(type);
+  // What the landing will add to the loot, for the battle's counter.
+  const yardOwner = baseSave.saveuserid;
+  const lootExtras = attacking
+    ? await lootExtrasOf({ baseid, type: baseSave.type }, userSave.mapversion, getCurrentDateTime(), () =>
+        attackLootPercent(postgres.em, user.userid, yardOwner)
+      )
+    : undefined;
 
   // Read before any catch-up below might finish a Flinger upgrade or heal
   // historic drift (issue #94); compared against the post-sync value near
@@ -700,6 +709,7 @@ export const baseLoad: KoaController = async (ctx) => {
     chatservers: [process.env.CHAT_WS_HOST!],
     ...(type === BaseMode.HELP && { help: await helpBlockFor(user.userid, baseSave) }),
     ...(attackerLevel !== undefined && { attackerlevel: attackerLevel }),
+    ...(lootExtras && { lootextras: lootExtras }),
     // Smart moving (beta 9): what moved, and what each yard in range houses
     // now, as the attack session recorded it, so the battle's army counts
     // the monsters that just moved in.
