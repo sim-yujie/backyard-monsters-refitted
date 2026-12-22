@@ -211,7 +211,24 @@ describe("an Inferno player attack's end", () => {
     session.retreat();
     await flush();
     expect(storageNote()?.hidden).toBe(false);
-    expect(storageNote()?.textContent).toBe("Your Inferno storage was full, so some loot was lost.");
+    expect(storageNote()?.textContent).toBe("Your Bone storage was full, so some was lost.");
+  });
+
+  it("names the resource that was full, so a full Sulfur store is not read as lost Magma (bug #119)", async () => {
+    const { session } = mount({
+      ...landed,
+      player: {
+        ...landed.player,
+        damage: 100,
+        loot: { r1: 0, r2: 0, r3: 3_000, r4: 15_660 },
+        lootcredited: { r1: 0, r2: 0, r3: 0, r4: 15_660 },
+      },
+    });
+    session.appendFling({ x: -100, y: -100, monsters: { IC1: 1 } });
+    tookLoot(session, { r1: 0, r2: 0, r3: 2_700, r4: 15_660 });
+    session.retreat();
+    await flush();
+    expect(storageNote()?.textContent).toBe("Your Sulfur storage was full, so some was lost.");
   });
 
   it("its checkpoints name the yard's basesaveid, so the server can close it from the last one", () => {

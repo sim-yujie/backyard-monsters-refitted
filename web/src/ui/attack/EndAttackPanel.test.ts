@@ -102,7 +102,7 @@ describe("EndAttackPanel", () => {
     expect(items[2]?.title).toBe("Putty: 800 gained");
     const note = full.query(".attack-end__storage");
     expect(note.hidden).toBe(false);
-    expect(note.textContent).toBe("Your storage was full, so some loot was lost.");
+    expect(note.textContent).toBe("Your Twigs and Pebbles storage was full, so some was lost.");
     full.panel.close();
 
     const roomy = mountPanel();
@@ -147,7 +147,7 @@ describe("EndAttackPanel", () => {
     expect(items[1]?.title).toBe("Pebbles: 3,240 gained");
     const note = query(".attack-end__storage");
     expect(note.hidden).toBe(false);
-    expect(note.textContent).toBe("Your storage was full, so some loot was lost.");
+    expect(note.textContent).toBe("Your Twigs storage was full, so some was lost.");
   });
 
   /** The panel's stats as label: value, one per line. */
@@ -325,7 +325,7 @@ describe("EndAttackPanel", () => {
       expect(items.map(spokenText)).toEqual(["Bone 400 gained", "Coal 300 gained", "Sulfur 0", "Magma 0"]);
       expect(items[0]?.title).toBe("Bone: 400 gained of 900 taken; the rest did not fit in your storage");
       expect(query(".attack-end__storage").hidden).toBe(false);
-      expect(query(".attack-end__storage").textContent).toBe("Your Inferno storage was full, so some loot was lost.");
+      expect(query(".attack-end__storage").textContent).toBe("Your Bone storage was full, so some was lost.");
       panel.close();
     });
 

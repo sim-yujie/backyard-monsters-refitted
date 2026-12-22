@@ -264,9 +264,29 @@ describe("golden replays", () => {
     ["raid-east", "167e904d37a2542f"],
   ])("%s replays to its 8.6 digest with wholeHealth off", (name, digest) => {
     const fixture = read<Fixture>(`${FIXTURE_DIR}${name}.json`);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const old = replayAttack({ ...(inputOf(fixture) as any), wholeHealth: false, footprintCells: false });
+    const old = replayAttack({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ...(inputOf(fixture) as any),
+      wholeHealth: false,
+      footprintCells: false,
+      outpostBank: false,
+    });
     expect(old.digest).toBe(digest);
+  }, REPLAY_TIMEOUT_MS);
+
+  // An outpost gives only what its owner's bank holds, and its owner loses only
+  // what the attacker gets (owner, 22 Dec 2026). An attack started under older
+  // rules is replayed with `outpostBank` off and plays as it was fought: these
+  // are the outpost fixtures' digests before the change. No other yard moved.
+  it.each([
+    ["empty-yard", "0541193f927361a1"],
+    ["outpost-core", "8e506eda7be82a60"],
+  ])("%s replays to its old digest with outpostBank off", (name, digest) => {
+    const fixture = read<Fixture>(`${FIXTURE_DIR}${name}.json`);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const old = replayAttack({ ...(inputOf(fixture) as any), outpostBank: false });
+    expect(old.digest).toBe(digest);
+    expect(fixture.expected.digest).not.toBe(digest);
   }, REPLAY_TIMEOUT_MS);
 
   // Patch 9.6 (main, merged back 2 Dec 2026) fought Korath with no powers;

@@ -331,8 +331,8 @@ const FOMOR_AERIAL_FIRST_RULES: readonly string[] = ["e44cabcd987c9e9c", "70195a
 /**
  * The older rules versions that already fight a player's own Krampus (G7)
  * with the abilities his Monster Madness crystals unlocked (owner, 20 Dec
- * 2026, patch 12.4; `BattleOptions.krampusCrystals`). Empty: these rules are
- * the first. An attack started under these rules or one listed here fights
+ * 2026, patch 12.4; `BattleOptions.krampusCrystals`): 12.4's own,
+ * `360e219400be7aa3`, which bug #103's fix replaced. An attack started under these rules or one listed here fights
  * him by his crystal count; one started under any older rules (12.3's
  * `9f05c4c5b956e6fd` among them, though it is listed as compatible,
  * `rulesCompat.ts`) fights him by his level, as it was fought.
@@ -342,7 +342,26 @@ const FOMOR_AERIAL_FIRST_RULES: readonly string[] = ["e44cabcd987c9e9c", "70195a
  * gate would let its attacks fight him by crystals. When a later change moves
  * the version again, list the one it replaces here.
  */
-const KRAMPUS_CRYSTALS_RULES: readonly string[] = [];
+const KRAMPUS_CRYSTALS_RULES: readonly string[] = ["360e219400be7aa3"];
+
+/**
+ * The older rules versions under which a Housing Bunker's defender that walks
+ * back in already keeps its health (bug #103, `BattleOptions.housedWounds`).
+ * Empty: these rules are the first. An attack started under any older rules
+ * heals it there, as it was fought; like the list above, the gate does not
+ * read "or a compatible one", since 12.3's and 12.4's stay compatible. When a
+ * later change moves the version again, list the one it replaces here.
+ */
+const HOUSED_WOUNDS_RULES: readonly string[] = [];
+
+/**
+ * The older rules versions under which an outpost already gives only what its
+ * owner's bank holds (owner, 22 Dec 2026, `BattleOptions.outpostBank`).
+ * Empty: these rules, released with bug #103's fix, are the first. An attack
+ * started under any older rules pays out as it was fought. When a later
+ * change moves the version again, list the one it replaces here.
+ */
+const OUTPOST_BANK_RULES: readonly string[] = [];
 
 /**
  * The older rules versions that already fight Krallen by patch 8.6's rules
@@ -431,6 +450,12 @@ export const battleReplayInput = ({
   // under exactly these rules or `KRAMPUS_CRYSTALS_RULES`; any other, 12.3's
   // compatible one included, fights him by his level, as it was fought.
   const krampusCrystals = session?.rules === RULES_VERSION || stampIn(KRAMPUS_CRYSTALS_RULES);
+  // A Housing Bunker's hurt defender keeps its health at home (bug #103): only
+  // an attack started under exactly these rules or `HOUSED_WOUNDS_RULES`.
+  const housedWounds = session?.rules === RULES_VERSION || stampIn(HOUSED_WOUNDS_RULES);
+  // An outpost gives only what its owner's bank holds: only an attack started
+  // under exactly these rules or `OUTPOST_BANK_RULES`.
+  const outpostBank = session?.rules === RULES_VERSION || stampIn(OUTPOST_BANK_RULES);
   const fighter: LootAttacker = {
     academy,
     champion: attacker.champion ?? null,
@@ -503,6 +528,12 @@ export const battleReplayInput = ({
     // A player's own Krampus fights with the abilities his crystals unlocked
     // (patch 12.4) only in an attack started under these rules.
     krampusCrystals,
+    // A Housing Bunker's hurt defender keeps its health at home (bug #103)
+    // only in an attack started under these rules.
+    housedWounds,
+    // An outpost gives only what its owner's bank holds (owner, 22 Dec 2026)
+    // only in an attack started under these rules.
+    outpostBank,
     // Every drop is held to the game's drop rule at its own tick (patch 11.4,
     // sec-audit fix 1), and a refused one noted against the attacker, except
     // a Repeat's own plan, which `planCheck.ts` held to it before it ran, and

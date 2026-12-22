@@ -1002,6 +1002,33 @@ export interface BattleOptions {
    * fights by his level under both.
    */
   readonly krampusCrystals?: boolean;
+  /**
+   * Whether a Housing Bunker's defender that walks back in keeps the health it
+   * has, and comes out again with it (bug #103, patch 12.5). In Flash it is
+   * the same monster throughout: an Inferno creature home again stays on the
+   * field (`CreepBase.tickBBunker`, `CreepBase.as:1448`), and nothing heals
+   * it. Before, it went back as a bare count and the next one out was whole,
+   * so a King Wormzer could be worn down over and over and never die. A
+   * Monster Bunker's still come out whole, as Flash spawned them anew
+   * (`BUILDING22.as:414`). Absent or true, the health is kept; false is the
+   * rule before, for an attack started under older rules (the server's replay
+   * of its session), which plays as it was fought.
+   */
+  readonly housedWounds?: boolean;
+  /**
+   * Whether an attack on a player's outpost takes only what the owner's bank
+   * holds (owner, 22 Dec 2026). An outpost's producers are given a stock to be
+   * robbed of ({@link outpostHarvesterStock}) that the owner never banked;
+   * Flash paid it out whatever the bank held. Now it only says how much one
+   * producer can give: the resources themselves come from the bank, as a
+   * storage hit's do, and stop when it is empty. And a storage hit takes from
+   * the owner just what it pays the attacker, without the tenth that Flash
+   * took and gave to nobody. So on an outpost the attacker's gain, before the
+   * low-level bonus, is the owner's loss. No other yard reads it. Absent or
+   * true, that rule; false is the one before, for an attack started under
+   * older rules, which plays as it was fought.
+   */
+  readonly outpostBank?: boolean;
 }
 
 /**
@@ -2554,6 +2581,11 @@ interface Bunker {
   readonly building: EngineBuilding;
   /** What is left to send out. */
   pool: Map<string, number>;
+  /**
+   * The health of each hurt monster in {@link pool}, by id, in the order they
+   * went back in (`BattleOptions.housedWounds`); the rest of the pool is whole.
+   */
+  wounded: Map<string, number[]>;
   dispatched: number;
   tickNumber: number;
   /** Whether its door is open, for the drawing ({@link BattleVisualEvent} `bunkerDoor`). */
@@ -3071,6 +3103,10 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const fomorAerialFirstRules = options.fomorAerialFirst !== false;
   /** A player's own Krampus fights with his crystal abilities (`BattleOptions.krampusCrystals`). */
   const krampusCrystalsRules = options.krampusCrystals !== false;
+  /** A Housing Bunker's defender keeps its wounds at home (`BattleOptions.housedWounds`). */
+  const housedWoundsRules = options.housedWounds !== false;
+  /** An outpost gives only what its owner's bank holds (`BattleOptions.outpostBank`). */
+  const outpostBankRules = options.outpostBank !== false && yard.kind === "outpost";
   /**
    * A champion's reach to `foe` when `foe` is a flyer it shoots (Breath of
    * Fire, Ice Shards; `champions.ts` {@link flyerReachOf}, owner 1 Dec 2026),
@@ -3166,7 +3202,15 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
           if (count > 0) pool.set(id, count);
         }
       }
-      bunkers.push({ building, pool, dispatched: 0, tickNumber: 0, doorOpen: false, door: 0 });
+      bunkers.push({
+        building,
+        pool,
+        wounded: new Map(),
+        dispatched: 0,
+        tickNumber: 0,
+        doorOpen: false,
+        door: 0,
+      });
       bunkerReports.set(building.id, {
         id: building.id,
         level: building.level,
@@ -3355,23 +3399,29 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       const picked = pickStored();
       if (picked === null) return;
       const key = `r${picked}` as keyof ResourceAmounts;
-      const wanted = Math.trunc(amount * multiplier);
+      const drawn = Math.trunc(amount * multiplier);
+      // An outpost's owner loses what the attacker gets, so the scalar comes first.
+      const wanted = outpostBankRules ? Math.trunc(drawn * storageHitScalar) : drawn;
       const taken = Math.trunc(Math.min(yard.resources[key], wanted));
       if (taken <= 0) return;
       yard.resources[key] -= taken;
       defenderLoss[key] += taken;
-      let credited = Math.trunc(taken * storageHitScalar);
+      let credited = outpostBankRules ? taken : Math.trunc(taken * storageHitScalar);
       if (wildMonsterAttack) credited = Math.trunc(credited / WILD_MONSTER_LOOT_DIVISOR);
       showLoot(building.id, picked, creditLoot(picked, credited));
       return;
     }
     // A harvester: its own buffer, its own resource, no scalar.
     const wanted = Math.trunc(amount * multiplier);
-    const taken = Math.min(building.stored, wanted);
-    if (taken <= 0) return;
-    building.stored -= taken;
+    const given = Math.min(building.stored, wanted);
+    if (given <= 0) return;
+    building.stored -= given;
     if (building.stored <= 0) building.looted = true;
     const key = `r${building.type}` as keyof ResourceAmounts;
+    // The buffer runs down either way, so the attackers' targets do not turn
+    // on what the owner's bank holds.
+    const taken = outpostBankRules ? Math.trunc(Math.min(given, yard.resources[key])) : given;
+    if (taken <= 0) return;
     // An outpost's buffer is given, not banked, so what it hands over comes
     // out of the owner's pool too (`BRESOURCE.as:104-118`), before any later
     // storage hit or fall reads it.
@@ -7377,6 +7427,15 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       const bunker = creep.homeBunker >= 0 ? bunkerById.get(creep.homeBunker) : undefined;
       if (bunker && bunker.building.hp > 0) {
         bunker.pool.set(creep.monsterId, (bunker.pool.get(creep.monsterId) ?? 0) + 1);
+        if (
+          housedWoundsRules &&
+          bunker.building.type === HOUSING_BUNKER_TYPE &&
+          creep.hp < creep.maxHp
+        ) {
+          const hurt = bunker.wounded.get(creep.monsterId) ?? [];
+          hurt.push(creep.hp);
+          bunker.wounded.set(creep.monsterId, hurt);
+        }
         creep.gone = true;
       }
       return;
@@ -10136,7 +10195,11 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     scan: Cart,
   ): Creep => {
     const building = bunker.building;
-    bunker.pool.set(monsterId, (bunker.pool.get(monsterId) ?? 0) - 1);
+    const held = bunker.pool.get(monsterId) ?? 0;
+    // The whole ones go first, then the hurt ones as they came in.
+    const hurt = bunker.wounded.get(monsterId);
+    const health = hurt && hurt.length >= held ? hurt.shift() : undefined;
+    bunker.pool.set(monsterId, held - 1);
     bunker.dispatched += 1;
     const sentBy = bunkerReports.get(building.id);
     if (sentBy) sentBy.sent += 1;
@@ -10152,6 +10215,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       1,
       rankOf(options.defenderRanks, monsterId),
     );
+    if (health !== undefined) defender.hp = health;
     defender.targetCreep = foe.id;
     defender.home = {
       ix: building.x,
@@ -10174,6 +10238,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       for (let lost = 0; lost < count; lost += 1) addBunkerLoss(bunkerLosses, id, monsterId);
     }
     bunker.pool.clear();
+    bunker.wounded.clear();
     for (const creep of creeps) {
       if (creep.homeBunker === id && !creep.gone && creep.hp > 0) creep.hp = 0;
     }
@@ -10862,6 +10927,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
         for (const [monsterId, count] of [...bunker.pool.entries()].sort()) {
           values.push(monsterId.length, count);
         }
+        // Only a bunker with a hurt monster in it folds more than it always did.
+        for (const [, hurt] of [...bunker.wounded.entries()].sort()) values.push(...hurt);
       }
       // Each caged champion's health, or -1 for none: one folds as it always did (issue #310).
       if (cageSlots.length === 0) values.push(-1);

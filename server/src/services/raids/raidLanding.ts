@@ -49,8 +49,8 @@ import {
  * - **Theft** (D3): the bank loses what storage hits and falls took, and each
  *   harvester what it gave up from its unbanked amount (`st`), each clamped
  *   at what is there now, since harvesters kept filling during the fight and
- *   nothing may take the bank below 0. The PvP landing never wrote a drained
- *   harvester back; this is new.
+ *   nothing may take the bank below 0. An attack on a main yard lands its
+ *   harvesters the same way (`base/combat/defenderLoss.ts`).
  * - **Good defence** (D4, new): a health share of 90% or more pays 10 Shiny
  *   and counts towards goal N1, "survive a tribe attack" (`raidsSurvived`,
  *   WP5, Q7); a poor defence counts nothing.

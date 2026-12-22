@@ -111,6 +111,14 @@ export const monstersLostText = (
   return born === 0 ? `${lost} of ${sent} sent` : `${lost} of ${sent + born} (${sent} sent, ${born} born in the fight)`;
 };
 
+/** "Your Sulfur storage was full, so some was lost.": the resources that did not fit, by name; empty for none. */
+export const storageFullText = (names: readonly string[]): string => {
+  const last = names[names.length - 1];
+  if (last === undefined) return "";
+  const listed = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${last}` : last;
+  return `Your ${listed} storage was full, so some was lost.`;
+};
+
 /**
  * Each champion sent, with the health it came back with. One at no health was
  * beaten, not called back: Flash's attacker log said "retreated." there
@@ -511,7 +519,8 @@ export class EndAttackPanel {
 
   /**
    * The loot the attacker keeps, per resource, and a note when some of what
-   * the battle took did not fit in their storage (issue #166). Flash banked
+   * the battle took did not fit in their storage (issue #166), naming what
+   * spilled: a full Sulfur store was read as lost Magma (bug #119). Flash banked
    * only what fit without saying so (`ATTACK.as:703-710`); the note is the
    * one line that explains a figure below the battle's.
    *
@@ -536,7 +545,7 @@ export class EndAttackPanel {
     // The Inferno path keeps its own rule: the purse's caps, by the server's `taken`.
     const storageCapped = (key: (typeof RESOURCE_KEYS)[number]): boolean =>
       inferno || Math.floor(estimate[key]) < Math.floor(lootTaken[key]);
-    let spilled = false;
+    const spilled: string[] = [];
     this.loot.replaceChildren();
     for (const key of RESOURCE_KEYS) {
       const item = document.createElement("li");
@@ -549,7 +558,7 @@ export class EndAttackPanel {
       item.title = lost
         ? `${name}: ${whole(amount)} gained of ${whole(taken)} taken; the rest did not fit in your storage`
         : `${name}: ${whole(amount)}${amount >= 1 ? " gained" : ""}`;
-      if (lost) spilled = true;
+      if (lost) spilled.push(name);
       this.loot.append(item);
     }
     // Tribe Plunder: the server banked more than the battle took (a wild
@@ -565,9 +574,8 @@ export class EndAttackPanel {
       item.append(plunder);
       this.loot.append(item);
     }
-    const storage = inferno ? "Your Inferno storage" : "Your storage";
-    this.storageNote.textContent = spilled ? `${storage} was full, so some loot was lost.` : "";
-    this.storageNote.hidden = !spilled;
+    this.storageNote.textContent = storageFullText(spilled);
+    this.storageNote.hidden = spilled.length === 0;
   }
 
   /** Opens or shuts the ways out: the return, and the second one when there is one. */

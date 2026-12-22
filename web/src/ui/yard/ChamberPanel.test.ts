@@ -133,6 +133,14 @@ describe("ChamberPanel: one row, the caged champion first (owner, 30 Nov 2026)",
     const { element } = setup([champ({ t: 3, status: 1, ft: HOUR, hp: 9_000, l: 6 })]);
     const stats = [...element.querySelectorAll<HTMLElement>('[data-champion="G3"] .champion__stat')];
     expect(stats.map((one) => one.dataset["stat"])).toEqual(["health", "buff"]);
+    expect(stats[1]!.textContent).toMatch(/^Buff /);
+  });
+
+  it("calls Krampus's chill a Debuff on his card and in his details", () => {
+    const { element } = setup([champ({ t: 7, status: 1, ft: HOUR, hp: 9_000, l: 6 })]);
+    const words = '[data-stat="buff"]';
+    expect(element.querySelector(`[data-champion="G7"] ${words}`)!.textContent).toBe("Debuff 30%");
+    expect(details(element, "G7").querySelector(words)!.textContent).toBe("Debuff 30%");
   });
 
   it("cuts each picture to the creature, so a level-1 Korath is no speck; Krallen keeps her frame", () => {

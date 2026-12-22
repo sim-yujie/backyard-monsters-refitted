@@ -272,3 +272,16 @@ describe("a fixed range (the map's shape)", () => {
     expect(fit?.className).toBe("btn btn--ghost btn--icon");
   });
 });
+
+describe("the readout while zooming (bug #120)", () => {
+  it("writes into the one text node, never swapping it: the page's `:has()` rules watch children", () => {
+    const control = new ZoomControl({ onZoom: () => undefined, onStep: () => undefined, readout: "factor", minZoom: 0.1, maxZoom: 2 });
+    const readout = control.element.querySelector("[role=status]")!;
+    const node = readout.firstChild;
+    control.setZoom(0.5);
+    control.setZoom(0.75);
+    expect(readout.textContent).toBe("0.75×");
+    expect(readout.firstChild).toBe(node);
+    expect(readout.childNodes).toHaveLength(1);
+  });
+});
