@@ -2,6 +2,7 @@ import type { EntityManager } from "@mikro-orm/core";
 import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
 
 import type { FrostWindow } from "../events/eventSchedule/scheduleGame.js";
+import { FROST_PRIZE_DECORATION } from "../../game-data/events/frostRaids.js";
 import {
   NO_FROST_CHAIN,
   chainDone,
@@ -114,7 +115,7 @@ export const markFrostSeen = async (em: EntityManager, userid: number, runStart:
   return rows.length > 0;
 };
 
-/** The winter decoration was paid at `now` (step 5 beaten): once, ever. True when this call marked it. */
+/** The winter decoration was paid at `now` (step 5 or a later frost raid beaten, or the Ice Throne): once, ever. True when this call marked it. */
 export const markFrostPrize = async (em: EntityManager, userid: number, now: number): Promise<boolean> => {
   const rows = await sql(em).execute<{ userid: number }[]>(
     `UPDATE bym.frostmaw_chain SET prize_at = to_timestamp(?), updated_at = now()
@@ -122,6 +123,27 @@ export const markFrostPrize = async (em: EntityManager, userid: number, now: num
     [now, userid]
   );
   return rows.length > 0;
+};
+
+/**
+ * Pays the winter trophy (`FROST_PRIZE_DECORATION`) for a fallen Ice Throne
+ * (owner, 22 Dec 2026, patch 12.6) unless the player has had it: one more
+ * under Build, as one addition on the main yard, in the caller's transaction.
+ * The raid's landing pays the same trophy on its own locked row (`raidFlow.ts`).
+ *
+ * @returns The decoration paid, or null when it was paid before.
+ */
+export const payFrostPrize = async (em: EntityManager, userid: number, now: number): Promise<number | null> => {
+  if (!(await markFrostPrize(em, userid, now))) return null;
+  const key = `b${FROST_PRIZE_DECORATION}`;
+  await sql(em).execute(
+    `UPDATE bym.save
+        SET researchdata = jsonb_set(COALESCE(researchdata, '{}'::jsonb), ARRAY[?]::text[],
+                                     to_jsonb(COALESCE((researchdata->>?)::int, 0) + 1))
+      WHERE basesaveid = (SELECT save_basesaveid FROM bym."user" WHERE userid = ?) AND type = 'main'`,
+    [key, key, userid]
+  );
+  return FROST_PRIZE_DECORATION;
 };
 
 /**

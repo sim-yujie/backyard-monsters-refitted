@@ -61,6 +61,8 @@ export interface WastelandLanded {
   readonly helperShiny: number;
   /** The clear's prize on the player's own map (owner, 11 Dec 2026): Glimmers on Drift and Gate, Shiny further in. */
   readonly prize?: { readonly glimmers: number; readonly shiny: number };
+  /** The Krampus Skull Shrine the fallen Throne paid (its building type); sent only when paid. */
+  readonly decoration?: number;
   /** The yard was angry: its loot paid 25% more. Sent only when true. */
   readonly angry?: boolean;
   /** The attack this landed: the player's answer to Frostmaw names it ({@link answerFrostmaw}). */
