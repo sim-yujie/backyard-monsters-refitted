@@ -51,6 +51,9 @@ const PULSE_MS = 900;
 /** At most this many hexes glow after a tap. */
 const PULSE_MAX = 150;
 
+/** Spare tokens made whenever the pool runs short. */
+const TOKEN_BATCH = 24;
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 /** Canvas pixels the HUD takes off each side of the screen. */
@@ -106,7 +109,11 @@ const RANK: Record<ClusterGroup, number> = Object.fromEntries(STACK_ORDER.map((g
 interface Shown {
   readonly el: HTMLDivElement;
   readonly pic: HTMLImageElement;
+  /** The picture `pic` was last given: the same one is not set again, which would load it anew. */
+  src: string;
   readonly count: HTMLSpanElement;
+  /** The count's words, written in place (see `makeToken`). */
+  readonly words: Text;
   kind: string;
   group: string;
   n: number;
@@ -116,6 +123,12 @@ interface Shown {
   x: number;
   y: number;
 }
+
+const setPicture = (shown: Shown, src: string): void => {
+  if (shown.src === src) return;
+  shown.src = src;
+  shown.pic.src = src;
+};
 
 export class ClusterLayer {
   private readonly layer = document.createElement("div");
@@ -397,15 +410,19 @@ export class ClusterLayer {
     layer.classList.toggle("mc-layer--classic", classic);
     layer.classList.toggle("mc-layer--touch", this.touch);
     layer.classList.toggle("mc-layer--far", zoom <= FAR_ZOOM);
-    while (this.pool.length < tokens.length) this.pool.push(this.makeToken());
+    // Made a batch at a time: adding elements restyles the page too, so not a few on every frame.
+    if (this.pool.length < tokens.length) {
+      const wanted = tokens.length + TOKEN_BATCH;
+      while (this.pool.length < wanted) this.pool.push(this.makeToken());
+    }
     for (let i = 0; i < this.pool.length; i++) {
       const shown = this.pool[i]!;
       const token = tokens[i];
       if (!token) {
-        if (i < this.shownCount) shown.el.hidden = true;
+        if (i < this.shownCount) shown.el.style.display = "none";
         continue;
       }
-      if (i >= this.shownCount) shown.el.hidden = false;
+      if (i >= this.shownCount) shown.el.style.display = "";
       if (shown.x !== token.x || shown.y !== token.y) {
         shown.x = token.x;
         shown.y = token.y;
@@ -444,25 +461,34 @@ export class ClusterLayer {
     pic.draggable = false;
     const count = document.createElement("span");
     count.className = "mc__n";
+    const words = document.createTextNode("0");
+    count.append(words);
     el.append(pic, count);
-    el.hidden = true;
+    // The token and its count are shown and hidden by their own style, never the `hidden` attribute,
+    // and the count is written into the one text node, never emptied: the page has `:has()` rules on
+    // `[hidden]`, `:empty` and changed children, so any of them made the browser work out the whole
+    // page's styles again on every frame of a zoom (bug #120).
+    el.style.display = "none";
     this.layer.append(el);
-    return { el, pic, count, kind: "", group: "", n: -1, classic: false, aid: -1, far: false, x: Number.NaN, y: Number.NaN };
+    return { el, pic, src: "", count, words, kind: "", group: "", n: -1, classic: false, aid: -1, far: false, x: Number.NaN, y: Number.NaN };
   }
 
   private draw(shown: Shown, token: ScreenToken, classic: boolean, zoom: number): void {
-    const { el, pic, count } = shown;
+    const { el, count, words } = shown;
     const { hw, hh } = tokenSize(token.kind, token.group, token.count, this.touch, zoom);
-    el.className = `mc mc--${token.kind} mc--${token.group}`;
+    const className = `mc mc--${token.kind} mc--${token.group}`;
+    // The ring of the open cell's crest (`mc--selected`) is put back by `show`.
+    if (el.className !== className) el.className = className;
     el.style.zIndex = String(RANK[token.group]);
     el.style.width = `${hw * 2}px`;
     el.style.height = `${hh * 2}px`;
     el.style.marginLeft = `${-hw}px`;
     el.style.marginTop = `${-hh}px`;
     if (token.kind === "crest") {
-      pic.src = art(classic, `crest-${token.group as "home" | "you" | "hostile"}`);
+      setPicture(shown, art(classic, `crest-${token.group as "home" | "you" | "hostile"}`));
       // A stack of overlapping same-side crests carries its count (CREST_STACK).
-      count.textContent = token.count > 1 ? countText(token.count) : "";
+      count.style.display = token.count > 1 ? "" : "none";
+      if (token.count > 1) words.data = countText(token.count);
       return;
     }
     el.style.setProperty("--mc-plaque", `url("${art(classic, token.group === "alliance" ? "plaque-alliance" : "plaque-other")}")`);
@@ -470,8 +496,9 @@ export class ClusterLayer {
     el.style.setProperty("--mc-cap", `${(hh * 2 * 0.85).toFixed(1)}px`);
     const emblem = token.group === "alliance" ? this.emblemOf(token.token.aid) : null;
     // The alliance's own shield: every alliance has one (owner 25 Nov); shield 1 until the roster lands.
-    pic.src = token.group === "alliance" ? (emblem ?? shieldUrl(1, "medium")) : art(classic, "icon-other");
-    count.textContent = countText(token.count);
+    setPicture(shown, token.group === "alliance" ? (emblem ?? shieldUrl(1, "medium")) : art(classic, "icon-other"));
+    count.style.display = "";
+    words.data = countText(token.count);
   }
 
   /** The alliance's own shield picture, when the map knows it. */
