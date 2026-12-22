@@ -40,6 +40,8 @@ export const DAMAGE_WINDOW_CLASS = "damage-window";
 export const DAMAGE_TITLE = "Call the repairman!";
 export const START_REPAIRS = "Start the repairs";
 export const REPAIR_NOW = "Repair Now";
+/** The one button where repairs are always free (owner, 22 Dec 2026). */
+export const ONLY_REPAIR = "Repair now";
 
 /** Flash's `pop_damaged` first sentence, with `#v1#` the live count. */
 export const damageCountText = (count: number): string =>
@@ -69,7 +71,7 @@ export interface DamageWindowOptions {
   readonly count: number;
   /** Start the repairs (free). The window has closed by then. */
   readonly onStart: () => void;
-  /** Repair Now: the same repairs, then the Shop. The window has closed by then. Left out where there is no Shop (Dominion). */
+  /** Repair Now: the same repairs, then the Shop. The window has closed by then. Left out where there is no Shop (Dominion): the free repairs are then the one "Repair now" button. */
   readonly onRepairNow?: () => void;
 }
 
@@ -89,10 +91,10 @@ export const NOW_HINT = "Shop · uses Shiny";
 const START_HINT_SHOWN = "Free · 1 hr";
 const NOW_HINT_SHOWN = "Shop";
 
-const answer = (label: string, hint: HTMLElement, variant: string): HTMLButtonElement => {
+const answer = (label: string, hint: HTMLElement | null, variant: string): HTMLButtonElement => {
   const button = el("button", `btn ${variant} damage-window__answer`);
   button.type = "button";
-  button.append(el("span", "damage-window__label", label), hint);
+  button.append(el("span", "damage-window__label", label), ...(hint ? [hint] : []));
   return button;
 };
 
@@ -135,8 +137,10 @@ export const openDamageWindow = (options: DamageWindowOptions): DamageWindow => 
   head.append(picture, words);
 
   // The game's quieter answer, as the Wild Monster Alert's Prepare defences (sol r1).
-  const start = answer(START_REPAIRS, hint(gameIcon("time", { size: 16, decorative: true }), START_HINT_SHOWN, START_HINT), `${options.onRepairNow ? "btn--ghost" : "btn--primary"} damage-window__start`);
-  start.setAttribute("aria-label", `${START_REPAIRS}: free, done within an hour`);
+  const start = options.onRepairNow
+    ? answer(START_REPAIRS, hint(gameIcon("time", { size: 16, decorative: true }), START_HINT_SHOWN, START_HINT), "btn--ghost damage-window__start")
+    : answer(ONLY_REPAIR, null, "btn--primary damage-window__start");
+  if (options.onRepairNow) start.setAttribute("aria-label", `${START_REPAIRS}: free, done within an hour`);
   tutTarget(start, TutTarget.REPAIR_ALL);
   const now = answer(REPAIR_NOW, hint(resourceIcon("shiny", { decorative: true }), NOW_HINT_SHOWN, NOW_HINT), "btn--primary damage-window__now");
   now.setAttribute("aria-label", `${REPAIR_NOW}: start the repairs, then finish them at once for Shiny in the Shop`);
