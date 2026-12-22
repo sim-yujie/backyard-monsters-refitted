@@ -1,3 +1,4 @@
+/* global document, Image, innerWidth, innerHeight */
 /**
  * Monster Dominion square publicity artwork only. Render the game's existing sprite files
  * at their own aspect ratios. No new buildings, character art or player data.
