@@ -68,3 +68,21 @@
     display: none;
   }
 }
+
+/* The tool plates' dark outline would fill the count in. */
+.dominion-map-tool > .yard-dock__badge {
+  color: var(--colour-warning-text);
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+}
+
+/* Notices dock under the strip rather than behind it. */
+.overlay__layer:has(> .dominion-map-actions) > .map-dock--top-centre {
+  top: calc(var(--hud-height) + var(--space-2) + 52px + var(--space-2));
+}
+
+@media (max-width: 620px) {
+  .overlay__layer:has(> .dominion-map-actions) > .map-dock--top-centre {
+    top: calc(var(--hud-height) + var(--space-2) + 2 * (52px + var(--space-2)));
+  }
+}

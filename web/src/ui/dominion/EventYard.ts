@@ -145,7 +145,12 @@ export class EventYard implements Scene {
     words.append(`${fired.count} ${fired.count === 1 ? "trap has" : "traps have"} fired.`, costAmounts(fired.cost) ?? "");
     this.notices.show("dominion-traps", words, {
       level: "info", timeoutMs: 15_000, actionLabel: "Rebuild",
-      onAction: () => { this.notices.clear("dominion-traps"); this.rebuildTraps(); },
+      onAction: () => {
+        this.notices.clear("dominion-traps");
+        // Offered again if the order is refused.
+        this.trapsOffered = "";
+        this.rebuildTraps();
+      },
     });
   }
 

@@ -59,6 +59,11 @@
   overflow-wrap: anywhere;
 }
 
+/* The day and time go under a name that would not fit beside them. */
+.dm-defences-popup .defences-row__head {
+  flex-wrap: wrap;
+}
+
 @media (max-width: 620px) {
   .dm-defences-popup .defences-row:has(.defences-row__watch) {
     display: grid;

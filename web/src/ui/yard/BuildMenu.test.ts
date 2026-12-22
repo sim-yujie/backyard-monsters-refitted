@@ -421,6 +421,13 @@ describe("BuildMenu", () => {
     menu.open(BuildCategory.DECORATIONS);
     expect(menu.element.querySelector(".build-menu__empty")?.textContent).toBe("Decorations go in your main yard.");
     expect(menu.element.querySelector<HTMLElement>(".build-menu__kinds")!.hidden).toBe(true);
+
+    // An event outpost has no Decorations tab and leaves out what does nothing there.
+    const event = new BuildMenu({ binding, onPick: vi.fn(), event: { hidden: new Set([13]) } }).mount(document.body);
+    event.open(BuildCategory.BUILDINGS);
+    expect([...event.element.querySelectorAll(".build-menu__tabs [role=tab]")].map(tab => tab.textContent)).not.toContain("Decorations");
+    expect(event.element.querySelector('.build-tile[data-type="15"]')).not.toBeNull();
+    expect(event.element.querySelector('.build-tile[data-type="13"]')).toBeNull();
   });
 
   it("a decoration for sale: the coin icon and price, and Buy picks it up on the second tap", () => {

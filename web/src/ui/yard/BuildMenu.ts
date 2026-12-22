@@ -276,7 +276,7 @@ export class BuildMenu {
     strip.className = "tabs monsters-tabs build-menu__tabs";
     strip.setAttribute("role", "tablist");
     strip.setAttribute("aria-label", "Building types");
-    for (const category of BUILD_CATALOGUE) {
+    for (const category of this.categories()) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "tabs__tab monsters-tabs__tab";
@@ -483,10 +483,15 @@ export class BuildMenu {
     this.render();
   }
 
+  /** An event yard has no decorations to place. */
+  private categories() {
+    return this.event ? BUILD_CATALOGUE.filter(({ id }) => id !== BuildCategory.DECORATIONS) : BUILD_CATALOGUE;
+  }
+
   private onStripKey(event: KeyboardEvent): void {
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
     event.preventDefault();
-    const order = BUILD_CATALOGUE.map((category) => category.id);
+    const order = this.categories().map((category) => category.id);
     const index = order.indexOf(this.active);
     const step = event.key === "ArrowRight" ? 1 : -1;
     const next = order[(index + step + order.length) % order.length] ?? this.active;

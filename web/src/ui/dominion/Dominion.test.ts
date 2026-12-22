@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { dominionPlay, dominionPrepare } from "@/api/dominion";
 import type { PracticeAction, PracticeView } from "@/api/dominionTypes";
-import { setLocalRoute } from "@/api/http";
+import { ApiError, setLocalRoute } from "@/api/http";
 import { bindDominion, takeDominion } from "@/app/dominionRoute";
 import type { SceneContext, SceneManager } from "@/app/SceneManager";
 import { Dominion, openDominionPractice, openPreparation } from "./Dominion";
@@ -102,4 +102,19 @@ it("says on screen when the player was attacked, once, by alias", async () => {
   game.panels.show = vi.fn();
   game.showActivity();
   expect(game.unseen).toBe(0);
+});
+
+it("still says so when another player's move made this refresh stale", async () => {
+  const state = { revision: 1, now: 30, startsAt: 5, log: [], yard: null } as unknown as PracticeView;
+  const log = [{ at: 20, message: "", kind: "lost", by: "Amber Lynx", yard: { kind: "outpost", cell: 9, x: 9, y: 0 } }];
+  let calls = 0;
+  const game = new Dominion("shared", async () => {
+    if (calls++ === 0) throw new ApiError("The yard or your orders changed. Refresh and try again.", { status: 200, serverStatus: 409 });
+    return { ...state, log } as unknown as PracticeView;
+  });
+  game.state = state;
+  const show = vi.fn();
+  Object.assign(game, { notices: { show, clear: vi.fn() } });
+  await expect(game.command({ kind: "refresh" })).rejects.toThrow("changed");
+  expect(show).toHaveBeenCalledWith("dominion-attacked", "Amber Lynx took your outpost at 9, 0.", expect.anything());
 });

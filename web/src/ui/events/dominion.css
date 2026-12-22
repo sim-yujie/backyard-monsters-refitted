@@ -228,6 +228,15 @@
   aspect-ratio: 1.36;
 }
 
+/* A phone on its side: less picture, so the buttons are on the card. */
+@media (max-height: 500px) {
+  .nb-dominion.nb-glass .nb-glass__window {
+    flex-basis: 48px;
+    min-height: 48px;
+    aspect-ratio: auto;
+  }
+}
+
 .nb-big .dominion-rules__heading {
   color: var(--nb-title);
 }

@@ -186,6 +186,7 @@ export class Dominion {
           this.receivedAt = performance.now();
           this.state = fresh;
           this.changed?.(refresh);
+          this.announceAttacks();
         }
       }
       throw err;
