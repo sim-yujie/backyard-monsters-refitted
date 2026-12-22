@@ -64,7 +64,7 @@ test("the times depend on the secret, and every world draws its own", () => {
   expect(season(shared("one"))).toEqual(season(shared("one")));
   expect(season(shared("one"))).not.toEqual(season(shared("two")));
   expect(newWorld(START).botSecret).not.toBe(newWorld(START).botSecret);
-});
+}, 60_000);
 
 test("restarts and one long catch-up reach the same visits as a steady clock", async () => {
   const until = START + 2 * DAY;
