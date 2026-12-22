@@ -2,7 +2,7 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { isSwitchOn } from "../../config/envValues.js";
 import { announceStart } from "./alerts.js";
-import { drawWorlds } from "./draw.js";
+import { drawWorlds, TARGET_WORLD_SIZE } from "./draw.js";
 import { dominionEndsAt, dominionPhase, type DominionPhase } from "./rules.js";
 import { localServer, registrationOpen, type RegistrationMode } from "./season.js";
 export { dominionStart } from "./season.js";
@@ -16,7 +16,8 @@ export interface DominionView extends DominionPhase {
   practice?: boolean;
   unplayed?: boolean;
   world: number | null;
-  players: { alias: string; you: boolean; username?: string }[];
+  /** Aliases only, during play and after it. Nothing says who, or what, holds a seat. */
+  players: { alias: string; you: boolean }[];
 }
 
 /** Private practice against bots, with its time controls, is for local test servers only. */
@@ -113,8 +114,8 @@ export async function ensureDraw(em: EntityManager, startsAt: number): Promise<v
 }
 
 /**
- * No user-supplied lookup by world, alias or player. During play even the SQL projection
- * excludes names. Never spread a user, MR2 cell or database row into this response.
+ * No user-supplied lookup by world, alias or player. The query never reads a name, and the
+ * response never tells a bot's seat from a person's (owner, 22 Dec 2026). Never spread a user, MR2 cell or database row into this response.
  */
 export async function dominionView(
   em: EntityManager, userid: number, startsAt: number | null, now: number,
@@ -134,25 +135,40 @@ export async function dominionView(
   }
   // The season is closed to new players. They still see it running, with no world or roster.
   if (!entry) return phase.phase !== "results" || dominionPracticeBots() ? emptyView(startsAt, phase, false) : null;
-  const reveal = phase.phase === "results";
-  // Never retroactively publish the names of people whose world never ran.
-  if (entry.world === null && !reveal) await ensureDraw(em, startsAt);
-  const unplayed = reveal && entry.world !== null &&
-    !await (await import("./shared.js")).finalizeForReveal(em, startsAt, entry.world, now);
-  const rows = await em.execute<{ world: number; alias: string; you: boolean; username?: string }[]>(`
+  const over = phase.phase === "results";
+  if (entry.world === null && !over) await ensureDraw(em, startsAt);
+  const unplayed = over && entry.world !== null &&
+    !await (await import("./shared.js")).finalizeWorld(em, startsAt, entry.world, now);
+  // A banned player keeps their line, as in the standings. A gap would mark the seat as a person's.
+  const rows = await em.execute<{ world: number; alias: string; you: boolean }[]>(`
     SELECT e.world, e.alias, e.entry_id = me.entry_id AS you
-      ${reveal ? ", CASE WHEN e.userid IS NULL THEN 'Bot' ELSE u.username END AS username" : ""}
     FROM bym.dominion_entry me
+    JOIN bym."user" u ON u.userid = me.userid AND NOT u.banned
     JOIN bym.dominion_entry e ON e.starts_at = me.starts_at AND e.world = me.world
-    LEFT JOIN bym."user" u ON u.userid = e.userid
-    WHERE me.starts_at = ? AND me.userid = ? AND (e.userid IS NULL OR NOT u.banned)
+    WHERE me.starts_at = ? AND me.userid = ?
     ORDER BY e.alias
   `, [startsAt, userid]);
-  if (!rows.some((row) => row.you)) return null;
+  const own = rows.find((row) => row.you);
+  if (!own) return null;
   return {
     ...emptyView(startsAt, phase, true),
-    world: rows[0]!.world,
+    world: own.world,
     ...(unplayed && { unplayed: true }),
-    players: rows.map(({ alias, you, username }) => reveal ? { alias, you, username } : { alias, you }),
+    players: (await seatAliases(em, startsAt, own.world, rows.map(({ alias }) => alias)))
+      .map((alias) => ({ alias, you: alias === own.alias })),
   };
+}
+
+/**
+ * Deleting an account deletes its entry, while its yard stays in the world and
+ * the standings. The roster then comes from the world, so it never comes up
+ * short by the seats that were people.
+ */
+async function seatAliases(em: EntityManager, startsAt: number, world: number, entries: string[]): Promise<string[]> {
+  if (entries.length >= TARGET_WORLD_SIZE) return entries;
+  const [stored] = await em.execute<{ aliases: string[] | null }[]>(`
+    SELECT (SELECT jsonb_agg(seat -> 'alias') FROM jsonb_array_elements(state #> '{world,seats}') AS seat) AS aliases
+    FROM bym.dominion_world WHERE starts_at = ? AND world = ? AND state IS NOT NULL
+  `, [startsAt, world]);
+  return stored?.aliases ? [...stored.aliases].sort() : entries;
 }

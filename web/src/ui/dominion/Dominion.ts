@@ -16,7 +16,6 @@ import { EventYard } from "./EventYard";
 interface Season {
   startsAt: number;
   world: number;
-  results?: ReadonlyMap<string, string>;
 }
 
 export const openDominionPractice = () => new Dominion("practice", dominionPractice).open();
@@ -42,7 +41,7 @@ export class Dominion {
     private readonly request: typeof dominionPractice,
     private readonly season?: Season,
   ) {
-    this.panels = new Panels(mode, () => this.state, this.command, season?.results, this.replay,
+    this.panels = new Panels(mode, () => this.state, this.command, this.replay,
       () => this.state.now + Math.floor((performance.now() - this.receivedAt) / 1000));
   }
 

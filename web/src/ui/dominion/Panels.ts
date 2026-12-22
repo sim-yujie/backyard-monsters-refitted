@@ -41,7 +41,7 @@ function avatarIds(standings: PracticeView["standings"]): Map<string, number> {
     .map(({ alias }, index) => [alias, -1 - index]));
 }
 
-function standingsContent(state: PracticeView, mode: string, results?: ReadonlyMap<string, string>): HTMLElement {
+function standingsContent(state: PracticeView, mode: string): HTMLElement {
   const finished = state.now >= state.endsAt;
   if (mode === "shared" && finished && state.readings !== BOARD_READINGS) {
     return el("p", "leaderboard__status", "Final standings are being calculated.");
@@ -65,20 +65,9 @@ function standingsContent(state: PracticeView, mode: string, results?: ReadonlyM
   modeLine?.classList.add("dm-standings__summary");
   modeLine?.replaceChildren(gameIcon("empire", { size: 24, decorative: true }), el("span", "", label));
   modeLine?.setAttribute("aria-label", label);
-  if (finished && results) {
-    const rows = content.querySelectorAll(".leaderboard__name");
-    for (const [index, player] of state.standings.entries()) {
-      const username = results.get(player.alias);
-      if (username) rows[index]?.append(el("small", "dm-standings__username", username));
-    }
-  }
-  if (mode === "shared" && finished) {
-    if (state.standings.some((player) => player.you && player.rank === 1)) {
-      content.append(el("p", "dm-standings__winner", "You earned the Dominion Champion title. Equip it on your player card."));
-    }
-    if (!results) {
-      content.append(el("p", "leaderboard__status", "Open results from the Notice Board to see who played in your world."));
-    }
+  content.querySelectorAll(".leaderboard__name")[ownIndex]?.append(el("small", "dm-standings__you", "You"));
+  if (mode === "shared" && finished && state.standings[ownIndex]?.rank === 1) {
+    content.append(el("p", "dm-standings__winner", "You earned the Dominion Champion title. Equip it on your player card."));
   }
   return content;
 }
@@ -162,7 +151,6 @@ export class Panels {
     private readonly mode: "practice" | "shared" | "preparation",
     private readonly view: () => PracticeView,
     private readonly request: (action: PracticeAction) => Promise<PracticeView>,
-    private readonly results?: ReadonlyMap<string, string>,
     private readonly onReplay?: () => void,
     private readonly now = () => view().now,
   ) {
@@ -267,7 +255,7 @@ export class Panels {
       this.close();
       onReplay();
     } : undefined;
-    const content = board ? standingsContent(state, this.mode, this.results) : activityContent(state, watch);
+    const content = board ? standingsContent(state, this.mode) : activityContent(state, watch);
     if (!this.popup) {
       const popup = new Popup({
         title,

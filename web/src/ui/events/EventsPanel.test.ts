@@ -132,7 +132,7 @@ describe("EventsPanel", () => {
     panel.close();
   });
 
-  it("keeps Dominion's roster private until the server reports results", () => {
+  it("shows Dominion's roster by alias once the world is drawn, and the same way in the results", () => {
     const { panel, options } = mounted();
     const season: DominionView = {
       startsAt: 4_000,
@@ -141,7 +141,7 @@ describe("EventsPanel", () => {
       phase: "registration",
       registered: false,
       world: 5,
-      players: [{ alias: "Redfang", username: "<b>Player 1</b>", you: false }],
+      players: [{ alias: "<b>Redfang</b>", you: false }],
     };
     panel.render(list([], { dominion: season }));
     const root = panel.element;
@@ -154,13 +154,11 @@ describe("EventsPanel", () => {
     panel.render(list([], { dominion: { ...season, phase: "finale", nextAt: season.endsAt, registered: true } }));
     panel.tick(season.endsAt + 1);
     expect(root.textContent).toContain("Redfang");
-    expect(root.textContent).not.toContain("Player 1");
     expect(root.textContent).toContain("Updating event status");
 
     panel.render(list([], { dominion: { ...season, phase: "results", nextAt: null, registered: true } }));
     const roster = root.querySelector(".dominion-roster");
-    expect(roster?.textContent).toContain("Redfang");
-    expect(roster?.textContent).toContain("<b>Player 1</b>");
+    expect(roster?.textContent).toBe("<b>Redfang</b>");
     expect(roster?.querySelector("a,b")).toBeNull();
     panel.close();
   });

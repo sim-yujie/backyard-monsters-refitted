@@ -17,7 +17,6 @@ const start = 1_893_456_000;
 const end = dominionEndsAt(start);
 const practiceStart = start + 120 * DAY;
 const first = 998_700;
-const name = (id: number) => `zz_dom_${id}`;
 
 describe.skipIf(!dbName)("Monster Dominion registration and privacy on PostgreSQL", () => {
   let orm: MikroORM;
@@ -79,7 +78,7 @@ describe.skipIf(!dbName)("Monster Dominion registration and privacy on PostgreSQ
     expect(await em().execute("SELECT userid FROM bym.dominion_entry WHERE starts_at = ?", [start])).toEqual([{ userid: first }]);
   });
 
-  test("racing opens draw once, no live names, exact cutoff reveals only your own world", async () => {
+  test("racing opens draw once, and the results still name nobody", async () => {
     const users = Array.from({ length: 32 }, (_, i) => first + i);
     await Promise.all(users.map(id => registerDominion(em(), id, start, start, now)));
     await em().execute("UPDATE bym.dominion_entry SET group_key = 'private' WHERE starts_at = ? AND userid IN (?, ?)",
@@ -100,10 +99,8 @@ describe.skipIf(!dbName)("Monster Dominion registration and privacy on PostgreSQ
     expect(JSON.stringify(last)).not.toContain("zz_dom_");
     expect(await dominionView(em(), first + 32, start, end)).toBeNull();
     const results = await dominionView(em(), first, start, end);
-    expect(results?.players.map(({alias, you}) => ({alias, you}))).toEqual(roster.players);
-    expect(results?.players.find(p => p.you)?.username).toBe(name(first));
-    expect(results?.players.every(p => p.username?.startsWith("zz_dom_"))).toBe(true);
-    expect(results?.players.some(p => p.username === name(first + 1))).toBe(false);
+    expect(results?.players).toEqual(roster.players);
+    expect(JSON.stringify(results)).not.toContain("zz_dom_");
     expect(await dominionView(em(), first, start, end + 7 * DAY)).toBeNull();
     const next = start + 60 * DAY;
     await registerDominion(em(), first, next, next, next - 1);
@@ -112,7 +109,7 @@ describe.skipIf(!dbName)("Monster Dominion registration and privacy on PostgreSQ
     expect(await em().execute("SELECT * FROM bym.dominion_entry WHERE userid = ?", [first])).toEqual([]);
   });
 
-  test("local practice seats persist once and reveal their bot status only after play", async () => {
+  test("bot seats persist once and are never marked, during play or after", async () => {
     const env = { ENV: process.env.ENV, NODE_ENV: process.env.NODE_ENV, DOMINION_PRACTICE_BOTS: process.env.DOMINION_PRACTICE_BOTS };
     process.env.ENV = "local";
     process.env.NODE_ENV = "test";
@@ -136,8 +133,8 @@ describe.skipIf(!dbName)("Monster Dominion registration and privacy on PostgreSQ
 
       delete process.env.DOMINION_PRACTICE_BOTS;
       const results = await dominionView(em(), player, practiceStart, dominionEndsAt(practiceStart));
-      expect(results?.players.filter((p) => p.username === "Bot" && p.you === false)).toHaveLength(15);
-      expect(results?.players.find((p) => p.you)?.username).toBe(name(player));
+      expect(results?.players).toEqual(openings[0]!.players);
+      expect(JSON.stringify(results)).not.toMatch(/bot|username|userid/i);
     } finally {
       for (const [key, value] of Object.entries(env)) {
         if (value === undefined) delete process.env[key];

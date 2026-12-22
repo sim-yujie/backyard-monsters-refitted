@@ -30,15 +30,13 @@ afterEach(() => {
   panels = undefined;
 });
 
-it("uses the native board, highlights only the player's row in a tie and reveals names at close", () => {
+it("uses the native board, marks only the player's row in a tie, and the final board shows aliases only", () => {
   const state = fixture();
   const request = vi.fn(async () => state);
-  const names = new Map([["Quartz Raven", "johndoe"], ["Amber Wren", "janedoe"]]);
-  panels = new Panels("shared", () => state, request, names);
+  panels = new Panels("shared", () => state, request);
   panels.show("standings");
   const popup = document.querySelector(".win-leaderboard");
   expect(popup?.textContent).toContain("Current Empire Points");
-  expect(popup?.textContent).not.toMatch(/johndoe|janedoe/);
   expect(popup?.querySelectorAll(".leaderboard__row--you")).toHaveLength(1);
   expect(popup?.querySelectorAll(".leaderboard__row--medal-1")).toHaveLength(2);
   state.now = END;
@@ -46,8 +44,7 @@ it("uses the native board, highlights only the player's row in a tie and reveals
   panels.render();
   expect(popup?.textContent).toContain("Final standings");
   expect(popup?.textContent).toContain("72/72 hourly readings");
-  expect(popup?.textContent).toContain("johndoe");
-  expect(popup?.textContent).toContain("janedoe");
+  expect([...popup!.querySelectorAll(".leaderboard__name")].map(row => row.textContent)).toEqual(["Quartz RavenYou", "Amber Wren"]);
   expect(request).not.toHaveBeenCalled();
 });
 
@@ -56,7 +53,7 @@ it("shows the native Defences list with an owned-yard replay and closes before l
   state.lastBattle = { cell: home.id, yard: home, resources: state.resources, replay: {} };
   const watch = vi.fn(() => expect(document.querySelector(".dm-defences-popup")).toBeNull());
   const request = vi.fn(async () => state);
-  panels = new Panels("practice", () => state, request, undefined, watch);
+  panels = new Panels("practice", () => state, request, watch);
   panels.show("activity");
   const popup = document.querySelector(".win-defences");
   const row = popup?.querySelector(".defences-row");
@@ -71,7 +68,7 @@ it("keeps the activity entry without offering a defence replay from an attack on
   const state = fixture();
   state.lastBattle = { cell: 135, yard: { ...home, id: 135, mine: false }, resources: state.resources, replay: {} };
   const watch = vi.fn();
-  panels = new Panels("practice", () => state, async () => state, undefined, watch);
+  panels = new Panels("practice", () => state, async () => state, watch);
   panels.show("activity");
   expect(document.querySelector(".defences-row")?.textContent).toContain("Amber Wren");
   expect(document.querySelector(".defences-row__watch")).toBeNull();
@@ -83,7 +80,7 @@ it("puts the practice shortcuts in Practice Time and advances only the remaining
   state.resources.r4 = 23_050_000;
   const request = vi.fn(async () => state);
   let now = state.now;
-  panels = new Panels("practice", () => state, request, undefined, undefined, () => now);
+  panels = new Panels("practice", () => state, request, undefined, () => now);
   const modal = HTMLDialogElement.prototype;
   const open = modal.showModal;
   modal.showModal = vi.fn();
@@ -104,4 +101,17 @@ it("puts the practice shortcuts in Practice Time and advances only the remaining
   } finally {
     modal.showModal = open;
   }
+});
+
+it("shows a season someone else won like any other, with no word about the title", () => {
+  const state = { ...fixture(), now: END, readings: 72 };
+  state.standings = [
+    { rank: 1, alias: "Amber Wren", you: false, points: 9000, outposts: 2 },
+    { rank: 2, alias: "Quartz Raven", you: true, points: 8320, outposts: 1 },
+  ];
+  panels = new Panels("shared", () => state, async () => state);
+  panels.show("standings");
+  const popup = document.querySelector(".win-leaderboard")!;
+  expect(popup.querySelectorAll(".leaderboard__row")).toHaveLength(2);
+  expect(popup.textContent).not.toMatch(/title|\bbots?\b|username|notice board/i);
 });

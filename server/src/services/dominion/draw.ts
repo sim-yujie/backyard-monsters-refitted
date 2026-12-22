@@ -1,7 +1,7 @@
 import { randomInt } from "node:crypto";
 import { shuffle } from "../../utils/shuffle.js";
 
-const TARGET_WORLD_SIZE = 16;
+export const TARGET_WORLD_SIZE = 16;
 const ALIAS_DESCRIPTORS = [
   "Amber", "Ashen", "Bronze", "Cinder", "Copper", "Flint", "Frost", "Granite", "Indigo", "Iron",
   "Jade", "Moss", "Ochre", "Pewter", "Quartz", "Ruby", "Sable", "Silver", "Slate", "Umber",

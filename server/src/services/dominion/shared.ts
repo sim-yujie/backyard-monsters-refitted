@@ -254,8 +254,8 @@ async function tickWorld(em: EntityManager, startsAt: number, world: number, now
   if (ticked) await notifyWorld(em, startsAt, world, ticked);
 }
 
-/** Serialize the reveal with the last command and publish before reading names. */
-export async function finalizeForReveal(em: EntityManager, startsAt: number, number: number, now: number) {
+/** Serialize the results with the last command. False when the world never ran. */
+export async function finalizeWorld(em: EntityManager, startsAt: number, number: number, now: number) {
   if (now < dominionEndsAt(startsAt)) return false;
   let settled: World | undefined;
   const ran = await em.transactional(async tx => {

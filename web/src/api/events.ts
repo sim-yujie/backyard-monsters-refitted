@@ -129,7 +129,7 @@ export interface DominionView {
   practice?: boolean;
   unplayed?: boolean;
   world: number | null;
-  players: readonly { alias: string; you: boolean; username?: string }[];
+  players: readonly { alias: string; you: boolean }[];
 }
 
 export interface EventsBody extends ApiEnvelope {

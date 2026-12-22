@@ -34,8 +34,8 @@ export const dominionSampleTimes = (startsAt: number): readonly number[] => {
 /**
  * The preauthorised viewer's world only. The same elapsed hours must be present for each
  * participant. Returns null for an incomplete or invalid set of readings, so the caller can
- * wait for the snapshot to commit before displaying the board. Real identities are joined
- * separately after play ends.
+ * wait for the snapshot to commit before displaying the board. Aliases only: no name is
+ * ever joined to them.
  */
 export const rankDominionFinale = (
   startsAt: number,

@@ -63,10 +63,6 @@
   font-weight: 700;
 }
 
-.dominion-roster__name {
-  flex-basis: 100%;
-}
-
 .events-card--dominion .events-card__title {
   color: var(--colour-text-strong);
   overflow-wrap: anywhere;

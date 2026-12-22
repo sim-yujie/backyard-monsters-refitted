@@ -233,7 +233,7 @@ describe("the Events tab's posters", () => {
     const poster = byId(eventPosters(ctx, source), "monster-dominion");
     expect(poster.title).toBe("Monster Dominion");
     const root = poster.build(ctx);
-    expect(root.textContent).toContain("Only your world sees your username after the event.");
+    expect(root.textContent).toContain("You play under an alias. Your username is never shown.");
     press(root, "Register");
     expect(source.options.onRegisterDominion).toHaveBeenCalledWith(dominion.startsAt);
     expect(root.querySelector(".dominion-play")).toBeNull();
@@ -243,7 +243,7 @@ describe("the Events tab's posters", () => {
       phase: "battle",
       registered: true,
       world: 8,
-      players: [{ alias: "Muckjaw", username: "Private Name", you: true }],
+      players: [{ alias: "Muckjaw", you: true }],
     } }));
     const board = document.createElement("div");
     board.className = "nb";
@@ -255,7 +255,6 @@ describe("the Events tab's posters", () => {
     press(liveRoot, "View");
     expect(cork.textContent).toContain("World 8 roster");
     expect(cork.textContent).toContain("Muckjaw");
-    expect(cork.textContent).not.toContain("Private Name");
   });
 
   it("offers Play vs bots on the Dominion poster and in Rules before registration", () => {

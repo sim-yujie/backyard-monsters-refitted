@@ -110,7 +110,7 @@ describe.skipIf(!dbName)("Monster Dominion shared worlds on PostgreSQL", () => {
     `, [A, B])).toEqual([{ userid: A }, { userid: B }]);
   });
 
-  test("racing opens reuse one world per roster assignment and reveal only aliases", async () => {
+  test("racing opens reuse one world per roster assignment and show only aliases", async () => {
     const [[a, b], c] = await Promise.all([pair(), request(C, 0, { kind: "open" })]);
     expect(a.revision).toBe(0);
     expect(b.revision).toBe(0);
@@ -209,6 +209,26 @@ describe.skipIf(!dbName)("Monster Dominion shared worlds on PostgreSQL", () => {
     expect(repeat.attacksLeft).toBe(98);
   }, 30_000);
 
+  test("a banned or deleted player keeps their line in the roster, so a gap never shows who was a person", async () => {
+    await pair();
+    const before = await dominionView(em(), A, START, START);
+    expect(before?.players).toHaveLength(2);
+    await em().execute('UPDATE bym."user" SET banned = true WHERE userid = ?', [B]);
+    try {
+      expect(await dominionView(em(), A, START, START)).toEqual(before);
+      expect(await dominionView(em(), B, START, START)).toBeNull();
+    } finally {
+      await em().execute('UPDATE bym."user" SET banned = false WHERE userid = ?', [B]);
+    }
+    // What deleting the account does: its entry goes, its yard stays.
+    await em().execute("DELETE FROM bym.dominion_entry WHERE starts_at = ? AND userid = ?", [START, B]);
+    try {
+      expect(await dominionView(em(), A, START, START)).toEqual(before);
+    } finally {
+      await em().execute("INSERT INTO bym.dominion_entry (starts_at, userid, world, alias) VALUES (?, ?, 1, ?)", [START, B, SECOND_ALIAS]);
+    }
+  }, 30_000);
+
   test("finished standings stay readable while shared resets and actions are refused", async () => {
     const [a] = await pair();
     await expect(request(A, a.revision, { kind: "reset" })).rejects.toThrow("event clock");
@@ -217,8 +237,8 @@ describe.skipIf(!dbName)("Monster Dominion shared worlds on PostgreSQL", () => {
     await expect(request(A, a.revision, { kind: "hatch", id: "C1", count: 1 }, end)).rejects.toThrow("season is over");
     await expect(playShared(em(), A, START, end - 1, a.revision, { kind: "hatch", id: "C1", count: 1 }, () => end))
       .rejects.toThrow("season is over");
-    const reveal = await dominionView(em(), A, START, end);
-    expect(reveal?.players.map(p => p.username)).toEqual(["zz_dom_shared_" + A, "zz_dom_shared_" + B]);
+    const results = await dominionView(em(), A, START, end);
+    expect(results?.players).toEqual([{ alias: FIRST_ALIAS, you: true }, { alias: SECOND_ALIAS, you: false }]);
     const result = await request(A, 0, { kind: "refresh" }, end);
     expect(result.attacksLeft).toBe(0);
     expect(result.readings).toBe(72);

@@ -7,7 +7,7 @@ import "./dominion.css";
 export const DOMINION_TITLE = "Monster Dominion";
 export const DOMINION_REGISTER_KEY = "dominion:register";
 export const DOMINION_IDENTITY_TEXT =
-  "Play under an alias. Only your world sees your username after the event.";
+  "You play under an alias. Your username is never shown.";
 
 const PHASE_TEXT: Record<DominionView["phase"], string> = {
   registration: "Registration open",
@@ -109,10 +109,7 @@ export function enterDominionPractice(close: () => void): void {
 
 export function enterDominionWorld(close: () => void, view: DominionView): void {
   if (view.world === null || !view.registered || view.phase === "registration") return;
-  const results = view.phase === "results"
-    ? new Map(view.players.flatMap(p => p.username ? [[p.alias, p.username] as const] : []))
-    : undefined;
-  const session = { startsAt: view.startsAt, world: view.world, ...(results && { results }) };
+  const session = { startsAt: view.startsAt, world: view.world };
   void import("@/ui/dominion/Dominion").then(({ openDominionWorld }) => {
     close();
     openDominionWorld(session);
@@ -207,7 +204,6 @@ export const dominionCard = (view: DominionView, now: number, actions: DominionA
   } else if (!view.registered) {
     card.append(el("p", "dominion-description", "Registration is closed for this season."));
   } else if (view.world !== null) {
-    const reveal = view.phase === "results";
     card.append(el("h4", "dominion-world", `World ${view.world} roster`));
     if (view.players.length > 0) {
       const list = el("ul", "dominion-roster");
@@ -216,7 +212,6 @@ export const dominionCard = (view: DominionView, now: number, actions: DominionA
         const row = el("li", "dominion-roster__player");
         row.append(el("span", "dominion-roster__alias", player.alias));
         if (player.you) row.append(el("span", "dominion-roster__you", "You"));
-        if (reveal && player.username) row.append(el("span", "dominion-roster__name", player.username));
         list.append(row);
       }
       card.append(list);
