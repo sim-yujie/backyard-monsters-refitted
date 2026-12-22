@@ -386,7 +386,7 @@ export class BuildingWindow {
     // As the building's own card names it (BuildingPanel.show): no level on
     // someone else's yard, nor on a Spurtz Cannon, which has only its tier.
     const levelled = building.level > 0 && this.binding !== null && !isSpurtzCannonType(building.type);
-    this.panel.setTitle(levelled ? `${name} · Level ${building.level}` : name);
+    this.panel.setTitle(building.used ? `${name} · Used` : levelled ? `${name} · Level ${building.level}` : name);
     this.closeButton.setAttribute("aria-label", `Close ${name}`);
   }
 

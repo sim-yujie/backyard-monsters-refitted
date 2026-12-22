@@ -430,8 +430,8 @@ export class BuildingPanel {
         building.used
           ? `${building.name} · Used`
           : building.level > 0 && this.yard && !isSpurtzCannonType(building.type)
-          ? `${building.name} · Level ${building.level}`
-          : building.name,
+            ? `${building.name} · Level ${building.level}`
+            : building.name,
       );
     }
     this.render();

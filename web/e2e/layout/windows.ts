@@ -635,7 +635,7 @@ export const WINDOWS: readonly WindowCase[] = [
     items: null,
     tabs: false,
     closeButton: ".damage-window__start",
-    inSight: ".damage-window__picture, .damage-window__words, .damage-window__actions > .btn",
+    inSight: ".damage-window__picture, .damage-window__words, .damage-window .arm-all, .damage-window__actions > .btn",
     open: openDamageWindow,
   },
   // The pop-ups that open on their own (window roll-out batch 8, owner 18 Dec

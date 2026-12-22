@@ -32,7 +32,9 @@ export const drawArmAll = (button: HTMLButtonElement, offer: ArmOffer): void => 
     ...(price ? [price] : []),
   );
   button.disabled = offer.short;
-  button.title = offer.short ? armAllShortText(count) : "Used traps do nothing until you arm them again.";
+  // Only a greyed one explains itself: on touch a title shows as a bubble on every tap.
+  if (offer.short) button.title = armAllShortText(count);
+  else button.removeAttribute("title");
 };
 
 export const armAllButton = (offer: ArmOffer, onArm: () => void): HTMLButtonElement => {

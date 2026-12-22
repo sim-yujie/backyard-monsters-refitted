@@ -12,7 +12,7 @@ import type { ResolvedImage } from "./buildingArt";
 /** The picture's own size, px: twice what it is drawn at, for sharp screens. */
 const SOURCE = 64;
 /** Its size on the yard, world px, and the least it may look on screen, CSS px. */
-const WORLD = 22;
+const WORLD = 18;
 const MIN_SCREEN = 18;
 /** The most it grows past its yard size as the camera zooms out. */
 const MAX_GROW = 1.5;
@@ -23,6 +23,9 @@ export const usedMarkImage = (): ResolvedImage => ({
   y: 0,
   frame: null,
 });
+
+/** How far over the trap's middle the mark's foot stands, world px: the sprung picture shows under it. */
+export const USED_MARK_LIFT = 5;
 
 /** The mark's sprite scale at a camera zoom. */
 export const usedMarkScale = (zoom: number): number =>

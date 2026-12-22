@@ -169,6 +169,7 @@ describe("POST /bm/yard/state", () => {
       "champion",
       "mushrooms",
       "researchdata",
+      "firedtraps",
       "onboarding",
       "completed",
       "report",

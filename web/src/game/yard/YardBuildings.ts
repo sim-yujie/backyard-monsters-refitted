@@ -28,7 +28,7 @@ import { spriteBox, unionRect } from "./yardSnapshot";
 import { artFor, BuildingCondition, type Yard, type YardBuilding } from "./yardModel";
 import { snowContactSprite } from "./snowContact";
 import { runeArtFor, runePulse, type RuneArt } from "./runeArt";
-import { usedMarkImage, usedMarkScale } from "./usedTrapMark";
+import { USED_MARK_LIFT, usedMarkImage, usedMarkScale } from "./usedTrapMark";
 import { classicTowerTier, tierPlateImage, tierPlateScale, tierPlateSpot } from "./classicTierPlates";
 import { bakeHelpGlow, glowAlpha, helpLook, liftAlpha, litTint, type BakedGlow, type GlowSource } from "./helpGlow";
 
@@ -1272,8 +1272,8 @@ export class YardBuildings {
     const building = view.building;
     if (building.used) {
       plate.visible = on && plate.texture !== Texture.EMPTY;
-      plate.anchor.set(0.5);
-      plate.position.set(building.centreX + view.offsetX, building.centreY + view.offsetY);
+      plate.anchor.set(0.5, 1);
+      plate.position.set(building.centreX + view.offsetX, building.centreY - USED_MARK_LIFT + view.offsetY);
       plate.scale.set(this.markScale);
       return;
     }

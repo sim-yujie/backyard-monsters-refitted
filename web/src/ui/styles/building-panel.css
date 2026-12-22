@@ -768,6 +768,26 @@
   line-height: var(--leading-normal);
 }
 
+/* A trap costs three resources: one row, so Arm all stays in sight on a short screen. */
+.building-used .building-panel__cost {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  grid-auto-flow: column;
+  gap: 6px;
+}
+
+.building-used .build-info__fact {
+  justify-content: center;
+  min-width: 0;
+  padding-inline: 2px;
+  font-size: 13px;
+}
+
+.building-used .build-info__fact .res-icon {
+  width: 16px;
+  height: 16px;
+}
+
 .building-used__buttons {
   display: flex;
 }
