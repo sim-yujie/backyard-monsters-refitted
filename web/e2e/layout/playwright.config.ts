@@ -141,6 +141,8 @@ export default defineConfig({
         INFERNO_ENABLED: process.env["INFERNO_ENABLED"] ?? "on",
         // Beta 12's Inferno part (`INFERNO_NEXT`, off on live until opened): on, so its windows are checked too.
         INFERNO_NEXT: process.env["INFERNO_NEXT"] ?? "on",
+        // Monster Dominion's private practice, for its windows.
+        DOMINION_PRACTICE_BOTS: "true",
         USE_VERSION_MANAGEMENT: "disabled",
         // Background sweeps a short test run does not need.
         ATTACK_FINALISER_SWEEP: "off",

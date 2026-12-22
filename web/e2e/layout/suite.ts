@@ -107,6 +107,7 @@ const expectWindow = async (
     ...(win.closeButton === undefined ? {} : { closeSelector: win.closeButton }),
     ...(win.allTabs ? { allTabs: true } : {}),
     ...(win.inSight && (!win.inSightOn || win.inSightOn.includes(profile.id)) ? { inSight: win.inSight } : {}),
+    ...(win.hud ? { hud: true } : {}),
     ...(win.list ? { listSelector: win.list } : {}),
     ...(win.listReachable ? { listReachable: true } : {}),
   });

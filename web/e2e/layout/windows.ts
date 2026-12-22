@@ -13,6 +13,7 @@ import {
   openChampionStory,
   openClearPick,
   openDamageWindow,
+  openDominion,
   openFriendsScreen,
   openFriendsScreenWithCounts,
   openFrostAlert,
@@ -75,6 +76,8 @@ export interface WindowCase {
   readonly allTabs?: boolean;
   /** Parts wholly in sight on every tab, without scrolling (measure.ts `inSight`). */
   readonly inSight?: string;
+  /** Buttons drawn over the screen, not a window: only `inSight` is judged (measure.ts `hud`). */
+  readonly hud?: boolean;
   /** The screens (profile ids) `inSight` is judged on; every screen when left out. */
   readonly inSightOn?: readonly string[];
   /** The window's own scroll box, when a bigger box scrolls inside it (measure.ts `listSelector`). */
@@ -983,6 +986,50 @@ export const WINDOWS: readonly WindowCase[] = [
     tabs: false,
     closeButton: null,
     open: openPlannerDraft,
+  },
+  {
+    // Monster Dominion's yard (beta 13): its dock, every button in sight.
+    id: "dominion-yard",
+    label: "Monster Dominion yard dock",
+    panel: ".yard-dock",
+    items: null,
+    tabs: false,
+    closeButton: null,
+    inSight: "[data-dock]",
+    hud: true,
+    open: (page) => openDominion(page, "yard"),
+  },
+  {
+    // The map's strip: the day and attacks left, a target, Main yard. Covered by nothing.
+    id: "dominion-map",
+    label: "Monster Dominion map strip",
+    panel: ".dominion-map-actions",
+    items: null,
+    tabs: false,
+    closeButton: null,
+    inSight: ".mr2-tool",
+    hud: true,
+    open: (page) => openDominion(page, "map"),
+  },
+  {
+    // Find beside the event's wider tool row (the crown covered it on an iPad).
+    id: "dominion-map-find",
+    label: "Monster Dominion map Find",
+    panel: ".mr2-find-dock",
+    items: null,
+    tabs: false,
+    closeButton: null,
+    inSight: ".mr2-find__button",
+    hud: true,
+    open: (page) => openDominion(page, "map"),
+  },
+  {
+    id: "dominion-build",
+    label: "Monster Dominion outpost Build",
+    panel: ".build-menu",
+    items: ".build-tile",
+    tabs: true,
+    open: (page) => openDominion(page, "build"),
   },
 ];
 

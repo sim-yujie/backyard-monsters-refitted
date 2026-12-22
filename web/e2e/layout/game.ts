@@ -322,6 +322,17 @@ export const openWindows = (page: Page) =>
  * fan; if one will not close, reloads the page and waits for the yard again.
  */
 export const closeAll = async (page: Page): Promise<void> => {
+  // Monster Dominion is another scene: leave it, then wait for the own yard.
+  const left = await page
+    .evaluate(() => {
+      const leave = (globalThis as Record<string, unknown>)["__dominionLeave"];
+      (globalThis as Record<string, unknown>)["__dominionLeave"] = null;
+      if (typeof leave !== "function") return false;
+      (leave as () => void)();
+      return true;
+    })
+    .catch(() => false);
+  if (left) await waitForYard(page);
   // Repeat attack's sheet from the build's preview: closed the way it opened
   // (its working bar has no button while it runs).
   await page
@@ -1261,5 +1272,26 @@ export const openPitWindow = async (page: Page): Promise<boolean> => {
   });
   if (!opened) return false;
   await page.locator(".overlay__layer .pit-window").first().waitFor({ timeout: 10_000 });
+  return true;
+};
+
+/**
+ * Monster Dominion from the build's preview (`__dominionPreview`), over the
+ * check server's private practice: the event yard, its map, or a new
+ * outpost's Build window. `closeAll` leaves the event.
+ */
+export const openDominion = async (page: Page, view: "yard" | "map" | "build"): Promise<boolean> => {
+  const opened = await page.evaluate((which) => {
+    const open = (globalThis as Record<string, unknown>)["__dominionPreview"];
+    if (typeof open !== "function") return false;
+    const leave = (open as (view: string) => unknown)(which === "build" ? "outpost" : which);
+    (globalThis as Record<string, unknown>)["__dominionLeave"] = leave;
+    return typeof leave === "function";
+  }, view);
+  if (!opened) return false;
+  await page.locator(view === "map" ? ".dominion-map-leave" : ".dominion-switcher").first().waitFor({ timeout: BUSY_PAGE_TIMEOUT });
+  if (view !== "build") return true;
+  await page.locator('[data-dock="build"]').first().click({ timeout: BUSY_PAGE_TIMEOUT });
+  await page.locator(".overlay__layer .build-menu").first().waitFor({ timeout: BUSY_PAGE_TIMEOUT });
   return true;
 };

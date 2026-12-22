@@ -55,6 +55,11 @@ export interface CheckArgs {
    */
   readonly inSight?: string | null;
   /**
+   * Buttons drawn over the screen (a dock, a strip), not a window: only
+   * `inSight` is judged, and at least one part must show.
+   */
+  readonly hud?: boolean;
+  /**
    * The window's own scroll box, when the biggest box that scrolls is not it:
    * Settings' Social tab has a country list (a box of its own, 240px, every
    * country in it) further down the tab, which the plain rule took for the
@@ -199,7 +204,7 @@ export const checkWindow = (args: CheckArgs): CheckReport => {
   }
   const hud = document.querySelector(".hud");
   const hudBottom = hud && shown(hud) ? Math.max(0, hud.getBoundingClientRect().bottom) : 0;
-  if (!phoneLayout && height(own) > vh - hudBottom + tol) {
+  if (!args.hud && !phoneLayout && height(own) > vh - hudBottom + tol) {
     problems.push(
       `window is ${round(height(own))} px tall, taller than the ${round(vh - hudBottom)} px below the top bar`,
     );
@@ -287,7 +292,9 @@ export const checkWindow = (args: CheckArgs): CheckReport => {
 
   // Parts that must be in sight as the window opens, without scrolling.
   if (args.inSight) {
-    for (const part of [...panel.querySelectorAll(args.inSight)].filter(shown)) {
+    const parts = [...panel.querySelectorAll(args.inSight)].filter(shown);
+    if (args.hud && parts.length === 0) problems.push(`none of ${args.inSight} is showing`);
+    for (const part of parts) {
       const full = boxOf(part);
       if (height(full) < 1 || width(full) < 1) continue;
       const box = visibleBox(part);
@@ -326,7 +333,9 @@ export const checkWindow = (args: CheckArgs): CheckReport => {
   const minList = fillsScreen ? Math.min(args.minList, args.minListFull) : args.minList;
   if (fillsScreen) notes.push("fills the screen below the top bar");
   let listHeight = 0;
-  if (!list) {
+  if (args.hud) {
+    // No list of its own.
+  } else if (!list) {
     problems.push("the window has no body or list");
   } else {
     const listBox = visibleBox(list);

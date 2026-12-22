@@ -147,6 +147,10 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return modal ? previewAutoAttackConfirm(modal, state) : null;
     };
   });
+  // Monster Dominion over its private practice: the event yard, its map, a new outpost.
+  void import("@/ui/dominion/dominionPreview").then(({ previewDominion }) => {
+    (globalThis as Record<string, unknown>)["__dominionPreview"] = previewDominion;
+  });
   // The alliance Members tab as its Leader, with the Helped today and Outposts columns (9 Dec 2026).
   void import("@/ui/alliance/allianceMembersPreview").then(({ previewAllianceMembers }) => {
     (globalThis as Record<string, unknown>)["__allianceMembers"] = () => {

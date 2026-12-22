@@ -86,3 +86,16 @@
     top: calc(var(--hud-height) + var(--space-2) + 2 * (52px + var(--space-2)));
   }
 }
+
+/* iPad Split View: Find is its icon alone. */
+@media (min-width: 620.02px) and (max-width: 760px) {
+  .overlay__layer:has(> .dominion-map-actions) .mr2-find__button {
+    justify-content: center;
+    width: var(--control-height);
+    padding: 0;
+  }
+
+  .overlay__layer:has(> .dominion-map-actions) .mr2-find__button > .mr2-tool__label {
+    display: none;
+  }
+}
