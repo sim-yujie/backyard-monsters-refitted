@@ -1,10 +1,11 @@
 import type { Save } from "../../../database/models/save.model.js";
 import { autoAttackRefusedErr } from "../../../errors/errors.js";
-import { bucketCost, type FlingLog, type MonsterLevels } from "../../../game-rules/combat/index.js";
 import { surfaceArmyLevels } from "../../inferno/surfaceLevels.js";
-import { championRoomOf } from "../combat/flingRoom.js";
+import { biggestFling } from "../combat/flingRoom.js";
 import { flingRoomAtStart } from "../combat/flingRoomAtStart.js";
 import { planLog, planNeeds, type AttackPlan, type OwnedChampion } from "./attackPlan.js";
+
+export { biggestFling };
 
 /**
  * Repeat attack and the fling room (patch 10.1, owner 4 Dec 2026). A plan
@@ -27,21 +28,6 @@ export interface PlanOverRoom {
   /** What one fling may carry now. */
   readonly room: number;
 }
-
-/**
- * The biggest fling of a log: monsters plus the champion's own room.
- *
- * @param log - The log as it would be fought (`planLog`).
- * @param levels - The monster levels it would be fought at.
- */
-export const biggestFling = (log: Pick<FlingLog, "events">, levels: MonsterLevels | undefined): number => {
-  let biggest = 0;
-  for (const event of log.events) {
-    if (event.kind !== "fling") continue;
-    biggest = Math.max(biggest, bucketCost(event.monsters, levels) + championRoomOf(event.champion));
-  }
-  return biggest;
-};
 
 /**
  * Whether a plan's biggest fling is over the room the player has now: null

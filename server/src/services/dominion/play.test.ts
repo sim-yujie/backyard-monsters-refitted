@@ -112,7 +112,7 @@ test("a real attack on a generated Kozu camp persists the damage and repeat plan
   expect(point).toBeDefined();
   const attack = await play(w, { kind: "attack", cell, drops: [{ id, count, ...point! }] }, start);
   expect(attack.attacksLeft).toBe(99);
-  expect(attack.repeatCell).toBe(cell);
+  expect(Object.values(w.seats[0]!.plans ?? {})).toMatchObject([{ cell, plan: { events: [{ kind: "fling" }] } }]);
   expect(attack.lastBattle?.yard.buildingdata).toEqual(scout.buildingdata);
   expect(w.sites[cell]).toMatchObject({ seed: 2, generated: true, level: scout.level, lastHit: start });
   expect((await play(w, { kind: "scout", cell }, start)).yard?.damage).toBe(attack.yard?.damage);

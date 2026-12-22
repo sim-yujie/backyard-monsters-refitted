@@ -7,7 +7,7 @@ import { DOMINION_BATTLE_TICK_LIMIT, liveFlingLog, replayDominionLive } from "./
 import { createEconomy } from "./economy.js";
 import { fight } from "./fight.js";
 import { practiceDropPoints } from "./layout.js";
-import { advanceLiveAttack, beginLiveAttack, closeExpiredAttacks, repeatLiveAttack } from "./liveAttack.js";
+import { advanceLiveAttack, beginLiveAttack, closeExpiredAttacks } from "./liveAttack.js";
 import { DAY, HOUR } from "./rules.js";
 import { buildings, groundAt, HOME, inspectYard, PracticeRefusal, viewWorld, wild, type Site, type World } from "./world.js";
 import type { LiveFlingEvent, PracticeAction } from "./practiceTypes.js";
@@ -172,8 +172,7 @@ describe("live Dominion combat", () => {
     expect(attacker.usage?.attacks).toBe(1);
     expect(await advanceLiveAttack(w, 0, final)).toEqual(result);
     expect(attacker.economy.housed.C12).toBe(4);
-    await expect(repeatLiveAttack(w, 0, camp, attacker.repeat!.events!, attacker.repeat!.tick!)).rejects.toThrow("more monsters");
-    expect(attacker.usage?.attacks).toBe(1);
+    expect(attacker.plans?.["1:25"]).toMatchObject({ cell: camp.id, at: w.now, plan: { events: [{ kind: "fling" }, { kind: "bomb" }, { kind: "retreat" }] } });
   }, 10_000);
 
   test("settles committed waves after their attacker disconnects", async () => {
@@ -217,7 +216,7 @@ describe("Monster Dominion practice attack settlement", () => {
     expect(p.economy.housed.C12).toBe(4);
     expect(p.usage?.attacks).toBe(1);
     expect(w.sites[p.home]!.shield).toBe(0);
-    expect(p.repeat).toEqual({ cell: camp.id, drops: army });
+    expect(p.plans?.["1:25"]).toMatchObject({ cell: camp.id, plan: { events: [{ kind: "fling", monsters: { C12: 12 } }] } });
     expect(reply.lastBattle).toMatchObject({
       cell: camp.id, yard: { damage: 0, buildinghealthdata: {}, buildingdata: { 1: { rE: 1 } } }, resources: STOCK,
       replay: { events: [expect.objectContaining({ monsters: { C12: 12 } })] },
@@ -269,7 +268,7 @@ describe("Monster Dominion practice attack settlement", () => {
     expect(w.seats[0]!.defence?.yard.mine).toBe(true);
   }, 10_000);
 
-  test("a shot-only attack pays for the accepted shot and preserves its timing on repeat", async () => {
+  test("a shot-only attack pays for the accepted shot and is nothing to repeat", async () => {
     const { w, camp } = makeWorld();
     const p = w.seats[0]!;
     camp.stock = { r1: 0, r2: 0, r3: 0, r4: 0 };
@@ -278,7 +277,7 @@ describe("Monster Dominion practice attack settlement", () => {
     expect(p.economy.resources).toEqual({ ...STOCK, r1: STOCK.r1 - 10_000 });
     expect(p.economy.housed.C12).toBe(16);
     expect(p.usage?.attacks).toBe(1);
-    expect(p.repeat).toEqual({ cell: camp.id, drops: [], bombs: [shots[0]] });
+    expect(p.plans).toBeUndefined();
     expect(reply.lastBattle?.replay).toMatchObject({ events: [{ kind: "bomb", id: "tw0", t: 320 }] });
     expect(reply.message).toContain("1 order was skipped.");
   }, 10_000);
@@ -292,7 +291,7 @@ describe("Monster Dominion practice attack settlement", () => {
     const reply = await fight(w, 1, home, [{ ...army[0]!, at: 5 }]);
     expect(reply.lastBattle?.yard.mine).toBe(false);
     expect(reply.lastBattle?.yard.name).toBe(owner!.alias);
-    expect(attacker!.repeat?.drops[0]?.at).toBe(5);
+    expect(attacker!.plans).toBeUndefined();
     expect(owner!.defence?.yard.mine).toBe(true);
     expect(owner!.defence?.replay).toEqual(reply.lastBattle?.replay);
     // The owner can watch it from any yard of their own; nobody else is sent it.
@@ -328,34 +327,5 @@ describe("Monster Dominion practice attack settlement", () => {
     const attack = await fight(w, 0, rival, army);
     expect(attack.lastBattle?.yard.buildingdata["4"]?.t).toBe(24);
     expect(attack.lastBattle?.replay).toMatchObject({ defence: { bunkers: { 5: { C3: 1 } } } });
-  }, 10_000);
-
-  test("an invalid repeat refuses atomically and keeps the recorded manual plan", async () => {
-    const { w, camp } = makeWorld();
-    const p = w.seats[0]!;
-    const blocked = { id: "C12", count: 4, x: 35, y: 35 };
-    const plan = { cell: camp.id, drops: [blocked, ...army] };
-    p.repeat = plan;
-    const before = structuredClone(w);
-    await expect(fight(w, 0, camp, plan.drops, [], true)).rejects.toThrow("The old plan no longer fits this yard.");
-    expect(w).toEqual(before);
-  }, 10_000);
-
-  test("an earlier victory skips later repeat orders without changing the saved plan", async () => {
-    const { w, camp } = makeWorld();
-    const p = w.seats[0]!;
-    camp.buildings = { 1: { id: 1, t: 14, l: 1, x: 0, y: 0 } };
-    p.repeat = {
-      cell: camp.id,
-      drops: [{ ...army[0]!, at: 5 }],
-      bombs: [{ id: "tw2", x: 50, y: 50 }],
-    };
-    const plan = structuredClone(p.repeat);
-    const answer = await fight(w, 0, camp, plan.drops, plan.bombs, true);
-    expect(camp.damage).toBe(100);
-    expect(p.economy.housed.C12).toBe(16);
-    expect(p.usage?.attacks).toBe(1);
-    expect(p.repeat).toEqual(plan);
-    expect(answer.lastBattle?.replay).toMatchObject({ events: [{ kind: "bomb", id: "tw2" }] });
   }, 10_000);
 });

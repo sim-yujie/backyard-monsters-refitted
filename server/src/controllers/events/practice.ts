@@ -1,6 +1,7 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 import type { Middleware } from "koa";
 import z from "zod";
+import { autoAttackRefusedErr } from "../../errors/errors.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import { dominionPracticeBots, dominionStart } from "../../services/dominion/roster.js";
@@ -27,6 +28,9 @@ const combatEvent = z.discriminatedUnion("kind", [
 const hatchery = z.union([z.literal("hcc"), z.number().int().positive()]);
 const hatchPlace = { cell: cell.optional(), remote: z.boolean().optional() };
 const shields = z.literal("keep").optional();
+const monsters = z.record(z.string().regex(/^I?C[1-9][0-9]?$/), count).refine(counts => Object.keys(counts).length > 0);
+/** The key of the moves the player agreed to, compared and never read. */
+const movesKey = z.string().max(20_000).optional();
 const command = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.enum(["open", "setup", "start"]) }),
   z.strictObject({ kind: z.literal("reset"), prepare: z.boolean().optional() }),
@@ -39,10 +43,12 @@ const command = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("hatch-preset-save"), ...hatchPlace, slot: z.number().int().min(0).max(5),
     stacks: z.array(z.tuple([id, count])).max(10) }),
   z.strictObject({ kind: z.literal("hatch-preset-send"), ...hatchPlace, slot: z.number().int().min(0).max(5) }),
-  z.strictObject({ kind: z.literal("juice"), cell, monsters: z.record(z.string().regex(/^I?C[1-9][0-9]?$/), count)
-    .refine(monsters => Object.keys(monsters).length > 0) }),
+  z.strictObject({ kind: z.literal("juice"), cell, monsters }),
   z.strictObject({ kind: z.literal("champion"), type: z.number().int().min(1).max(7) }),
-  z.strictObject({ kind: z.enum(["scout", "capture", "repair", "rebuild-traps", "repeat"]), cell }),
+  z.strictObject({ kind: z.enum(["scout", "capture", "repair", "rebuild-traps", "repeat-plan", "smart-move"]), cell }),
+  z.strictObject({ kind: z.literal("move-monsters"), pairs: z.array(z.strictObject({ from: cell, to: cell, moved: monsters })).min(1).max(400) }),
+  z.strictObject({ kind: z.literal("repeat"), cell, recordedAt: z.number().int().nonnegative().optional(),
+    fee: z.number().int().nonnegative().optional(), moves: movesKey }),
   z.strictObject({ kind: z.literal("kit"), cell, kit: z.number().int().min(1).max(3) }),
   z.strictObject({ kind: z.literal("garrison"), cell, id: z.number().int().nonnegative(),
     monster: z.string().regex(/^I?C[1-9][0-9]?$/), count: z.number().int().min(0).max(1000) }),
@@ -54,7 +60,7 @@ const command = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("layout"), cell, positions: z.array(
     z.strictObject({ id: z.number().int().nonnegative(), ...point }),
   ).max(1500) }),
-  z.strictObject({ kind: z.literal("begin-attack"), cell, shields }),
+  z.strictObject({ kind: z.literal("begin-attack"), cell, shields: z.enum(["keep", "use"]).optional(), moves: movesKey }),
   z.strictObject({ kind: z.literal("attack-progress"), cell, attackId: z.uuid(), tick, events: z.array(combatEvent).max(500),
     finish: z.boolean().optional() }),
   z.strictObject({
@@ -102,6 +108,9 @@ export const practiceController = (
   const { revision, action } = body.data;
   const userid = ctx.authUser.userid;
   try {
+    if (ctx.authUser.smart_moving_off && (action.kind === "smart-move" || (action.kind === "begin-attack" && action.moves !== undefined))) {
+      throw autoAttackRefusedErr("smartMoveOff");
+    }
     const practice = shared
       ? await (await import("../../services/dominion/shared.js")).playShared(em(), userid, season!, clock(), revision, action, clock)
       : await (await import("../../services/dominion/store.js")).playPractice(em(), userid, clock(), revision, action);
@@ -111,6 +120,10 @@ export const practiceController = (
     if (!(error instanceof PracticeRefusal || error instanceof ClientSafeError)) throw error;
     ctx.status = error instanceof ClientSafeError ? error.status : Status.CONFLICT;
     const stale = shared && error instanceof (await import("../../services/dominion/shared.js")).SharedStale;
-    ctx.body = { error: error.message, ...(stale && { reason: "stale" }) };
+    ctx.body = {
+      error: error.message, ...(stale && { reason: "stale" }),
+      // What a refused Repeat or Move & attack lacks, for its window to list.
+      ...(error instanceof ClientSafeError && "reason" in error.data && { errorDetails: error.toSafeJson() }),
+    };
   }
 };

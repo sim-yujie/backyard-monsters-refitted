@@ -233,19 +233,16 @@ describe.skipIf(!dbName)("Monster Dominion shared worlds on PostgreSQL", () => {
     expect(battle.attacksLeft).toBe(99);
     expect(battle.army.housed.C1).toBe(1);
     expect(retried.army.housed.C1).toBe(1);
-    expect(battle.repeatCell).toBe(defender.home);
     expect(battle.lastBattle?.cell).toBe(defender.home);
     expect(battle.yard?.mine).toBe(false);
     const evidence = await request(A, 0, { kind: "scout", cell: defender.home }, dayTwo);
     expect(evidence.lastBattle?.cell).toBe(defender.home);
     expect(evidence.lastBattle?.yard.mine).toBe(true);
     expect(evidence.log[0]?.message).toContain(SECOND_ALIAS);
-    expect(evidence.repeatCell).toBeNull();
     const opponentScout = await request(B, 0, { kind: "scout", cell: defender.home }, dayTwo);
     expect(opponentScout.lastBattle).toBeUndefined();
-    const repeat = await request(B, opponentScout.revision, { kind: "repeat", cell: defender.home }, dayTwo);
-    expect(repeat.lastBattle?.cell).toBe(defender.home);
-    expect(repeat.attacksLeft).toBe(98);
+    // Repeat is for camps only.
+    await expect(request(B, opponentScout.revision, { kind: "repeat", cell: defender.home }, dayTwo)).rejects.toThrow("Only a wild monster camp");
   }, 30_000);
 
   test("a banned or deleted player keeps their line in the roster, so a gap never shows who was a person", async () => {

@@ -3,13 +3,17 @@ import { isDeepStrictEqual } from "node:util";
 
 import { ATTACK_COUNTDOWN_SECONDS, flingRoomAt, RETREAT_GRACE_SECONDS, ticks } from "../../game-rules/combat/index.js";
 import type { ChampionData } from "../../schemas/ChampionSchema.js";
+import { autoAttackRefusedErr } from "../../errors/errors.js";
+import { TAKEOVER_DAMAGE } from "../maproom/v2/takeoverRules.js";
 import { catapultLevelOf, type BombAttacker } from "../base/combat/bombSpend.js";
 import {
   DOMINION_BATTLE_TICK_LIMIT, dominionDefenderForces, liveFlingLog, replayDominionLive, type DominionBattleDefender,
 } from "./battle.js";
+import { afterMoves } from "./armyMoves.js";
+import { allowanceOf, requirePlan, requireSmartMoves, type ShownRepeat } from "./repeatPlans.js";
 import { attackSources, bestFlinger, rosterOf, sourcesHold, type AttackSource } from "./armies.js";
 import { assertAttackTarget, attackUsage, settleBattle, type PracticeFightResult } from "./fight.js";
-import type { LiveDominionAttack, LiveFlingEvent, PracticeAction } from "./practiceTypes.js";
+import type { LiveDominionAttack, LiveFlingEvent, PracticeAction, RepeatResult } from "./practiceTypes.js";
 import {
   dominionDailyBudget, dominionEndsAt, EMPTY_ATTACK_GRACE_SECONDS, EMPTY_ATTACK_SECONDS, EMPTY_ATTACK_WAIT_SECONDS,
 } from "./rules.js";
@@ -107,6 +111,15 @@ export function beginLiveAttack(w: World, slot: number, site: Site, shields?: "k
   combat.view.endsAt = Math.min(landBy + EMPTY_ATTACK_GRACE_SECONDS, combat.view.endsAt);
   attacker.combat = combat;
   attacker.usage = usage;
+}
+
+/** Move & attack: bring the camp's saved army into reach and open the attack, or do neither. */
+export async function beginWithMoves(w: World, slot: number, site: Site, accepted: string, useShields: boolean): Promise<void> {
+  if (w.seats[slot]?.combat?.view.cell === site.id) return;
+  assertAttackTarget(w, slot, site);
+  attackUsage(w, slot, site);
+  const { moves, keepShields } = requireSmartMoves(w, slot, site, accepted, useShields);
+  await afterMoves(w, slot, moves, () => beginLiveAttack(w, slot, site, keepShields ? "keep" : undefined));
 }
 
 const isLanding = (event: { kind: string; monsters?: Readonly<Record<string, number>>; champion?: unknown }): boolean =>
@@ -226,12 +239,9 @@ async function finishLiveAttack(w: World, slot: number, abandoned: boolean): Pro
       catapultOf(combat), log, abandoned ? DOMINION_BATTLE_TICK_LIMIT : view.tick, abandoned, view.defence);
     if (outcome.replay.events.some(event => event.kind === "fling" || event.kind === "bomb")) {
       const opponentYard = site.owner === null ? undefined : view.yard;
-      result = settleBattle(w, slot, site, outcome, view.resources, combat.sources, view.yard, opponentYard, {
-        cell: view.cell,
-        drops: [],
-        events: outcome.replay.events as readonly LiveFlingEvent[],
-        tick: outcome.tick,
-      }, view.events);
+      const { message, lastBattle } = settleBattle(w, slot, site, outcome, view.resources, combat.sources, view.yard,
+        opponentYard, view.events);
+      result = { message, lastBattle };
     }
   }
   if (site.generated && !site.lastHit) delete w.sites[site.id];
@@ -249,21 +259,56 @@ export async function closeExpiredAttacks(w: World): Promise<void> {
   }
 }
 
-/** Repeat a native attack at the same ticks using this army's current troops and powers. */
-export async function repeatLiveAttack(
-  w: World, slot: number, site: Site, events: readonly LiveFlingEvent[], tick: number,
-): Promise<PracticeFightResult> {
+/**
+ * Repeat the saved attack for this kind of camp, with today's champions, to the
+ * battle's natural end. The moves, the fee and the attack all happen, or none do.
+ */
+export async function repeatAttack(
+  w: World, slot: number, site: Site, shown: ShownRepeat,
+): Promise<PracticeFightResult & { repeatResult: RepeatResult }> {
   const attacker = assertAttackTarget(w, slot, site);
+  if (attacker.combat) refuse("Finish your current battle first.");
   const usage = attackUsage(w, slot, site);
-  const combat = snapshot(w, slot, site);
-  const { view } = combat;
-  const log = checkpointLog(combat, events, tick);
-  const outcome = await replayDominionLive(defenderOf(view, combat.defenderChampions), combat.attackerChampions,
-    catapultOf(combat), log, tick, false, view.defence);
-  if (outcome.refusedDrops.length || outcome.refusedBombs.length || !outcome.replay.events.some(event => event.kind === "fling" || event.kind === "bomb")) {
-    return refuse("The old plan no longer fits this yard. Scout it and start another attack.");
-  }
-  attacker.usage = usage;
-  return settleBattle(w, slot, site, outcome, view.resources, combat.sources, view.yard,
-    site.owner === null ? undefined : view.yard);
+  const { key, plan, view: { plan: summary, fee, moves, yards } } = requirePlan(w, slot, site, shown);
+  const { economy } = attacker;
+  const purse = economy.resources;
+  const damageBefore = site.damage;
+  return afterMoves(w, slot, moves, async () => {
+    try {
+      economy.resources = { ...purse, r3: purse.r3 - fee };
+      // Nobody is there to agree to it, so a Repeat never ends an outpost's protection.
+      const combat = snapshot(w, slot, site, "keep");
+      const { view } = combat;
+      const end = plan.events.at(-1);
+      const log = checkpointLog(combat, plan.events as readonly LiveFlingEvent[], end?.kind === "retreat" ? end.t : DOMINION_BATTLE_TICK_LIMIT);
+      const outcome = await replayDominionLive(defenderOf(view, combat.defenderChampions), combat.attackerChampions,
+        catapultOf(combat), log, DOMINION_BATTLE_TICK_LIMIT, true, view.defence);
+      const [clash] = outcome.refusedDrops;
+      if (clash) {
+        const { t, x, y } = plan.events[clash.index] as Extract<LiveFlingEvent, { kind: "fling" }>;
+        throw autoAttackRefusedErr("planOnBuilding", { fling: { t, x, y } });
+      }
+      if (!outcome.replay.events.some(isLanding)) throw autoAttackRefusedErr("failed");
+      attacker.usage = usage;
+      const { message, lastBattle, loot } = settleBattle(w, slot, site, outcome, view.resources, combat.sources, view.yard,
+        undefined, undefined, true);
+      const { events } = outcome.replay;
+      return {
+        message, lastBattle,
+        repeatResult: {
+          baseid: String(site.id), tribe: summary!.tribe, level: key.level,
+          damageBefore, damageAfter: site.damage, damageAdded: Math.max(0, site.damage - damageBefore),
+          conquered: site.damage >= TAKEOVER_DAMAGE, destroyed: outcome.destroyed ? 1 : 0,
+          loot: loot.credited, lootLeft: loot.overflow, flung: outcome.flung,
+          champions: events.flatMap(event => event.kind === "fling" && event.champion ? [event.champion.t] : [])
+            .map(t => ({ t, hp: outcome.attackerChampions.find(champion => champion.t === t)?.hp ?? 0 })),
+          bombs: events.flatMap(event => event.kind === "bomb" ? [event.id] : []),
+          report: outcome.report, plan: summary!, moved: moves, yards, fee, repeats: allowanceOf(w, slot),
+        },
+      };
+    } catch (error) {
+      economy.resources = purse;
+      throw error;
+    }
+  });
 }

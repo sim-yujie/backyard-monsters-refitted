@@ -54,6 +54,21 @@ export const championRoomOf = (champion: { readonly t: number; readonly l: numbe
 };
 
 /**
+ * The biggest fling of a log: monsters plus the champion's own room.
+ *
+ * @param log - The log as it would be fought (`planLog`).
+ * @param levels - The monster levels it would be fought at.
+ */
+export const biggestFling = (log: Pick<FlingLog, "events">, levels: MonsterLevels | undefined): number => {
+  let biggest = 0;
+  for (const event of log.events) {
+    if (event.kind !== "fling") continue;
+    biggest = Math.max(biggest, bucketCost(event.monsters, levels) + championRoomOf(event.champion));
+  }
+  return biggest;
+};
+
+/**
  * A fling log as the web client sends it from the release after
  * v2.0.0-beta.6.15: `championRoom: 1` says its champion takes its own room in
  * the Flinger. The mark is kept out of the shared rules' `FlingLog`, whose

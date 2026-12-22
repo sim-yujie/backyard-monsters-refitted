@@ -23,8 +23,9 @@ import { startBotHours } from "./botHours.js";
 import { drawWorlds } from "./draw.js";
 import { armyView, createEconomy, hatch, settle, switchChampion, type Economy } from "./economy.js";
 import { DOMINION_HOME_SEED, practiceCamp, practiceCampSave, practiceHome } from "./layout.js";
-import type { ActivityEntry, CatapultShot, Drop, LiveFlingEvent, PracticeCell, PracticeView, PracticeYard, Stock } from "./practiceTypes.js";
+import type { ActivityEntry, LiveFlingEvent, PracticeCell, PracticeView, PracticeYard, Stock } from "./practiceTypes.js";
 import type { StoredDominionAttack } from "./liveAttack.js";
+import type { StoredRepeatPlan } from "./repeatPlans.js";
 import { DAY, dominionDailyBudget, dominionEndsAt, HOUR, type DominionDailyUsage } from "./rules.js";
 import { rankDominionFinale, type DominionScoreSample } from "./scoring.js";
 import { dominionStorageCap } from "./yard.js";
@@ -57,7 +58,10 @@ export interface Seat {
   bot?: boolean;
   /** Visits a bot has finished, see botHours.ts. */
   visits?: number;
-  repeat?: { cell: number; drops: Drop[]; bombs?: CatapultShot[]; events?: readonly LiveFlingEvent[]; tick?: number };
+  /** The attacks to repeat, by tribe and level ("11:30"). Private to the player. */
+  plans?: Record<string, StoredRepeatPlan>;
+  /** Older saves kept one attack for one yard. */
+  repeat?: { cell: number; events?: readonly LiveFlingEvent[]; tick?: number };
   combat?: StoredDominionAttack;
   /** Owner slots this seat opened an empty attack on, with the time each wait ends. */
   waits?: Record<number, number>;
@@ -175,7 +179,7 @@ const naturalCamp = (id: number): { seed: number; level: number } => {
   return { seed: index + 1, level: calculateTribeLevel(x, y, TRIBE_OF[tribeIdAt(index)]) };
 };
 
-const campProfile = (site: Site): { seed: number; level: number } =>
+export const campProfile = (site: Site): { seed: number; level: number } =>
   site.seed === 0 ? { seed: 0, level: 25 }
     : site.level !== undefined || site.buildings || site.lastHit
       // Legacy camps already damaged have persisted building IDs. Give them a
@@ -450,7 +454,7 @@ export function viewWorld(w: World, yard: Site | undefined, message: string, vie
     // From any of the player's own yards, not only the one that was hit.
     ...(yard?.owner === viewer && p.defence && { lastBattle: p.defence }),
     ...(p.combat && { attack: p.combat.view }),
-    standings: ranked, readings: finale?.readings ?? 0, yard: yard ? inspectYard(w, yard, viewer) : null, log: w.shared ? p.log ?? [] : w.log, message, repeatCell: p.repeat?.cell ?? null,
+    standings: ranked, readings: finale?.readings ?? 0, yard: yard ? inspectYard(w, yard, viewer) : null, log: w.shared ? p.log ?? [] : w.log, message,
   };
 }
 

@@ -35,7 +35,7 @@ export class SharedStale extends PracticeRefusal {
   }
 }
 
-const reads = new Set<PracticeAction["kind"]>(["open", "refresh", "scout"]);
+const reads = new Set<PracticeAction["kind"]>(["open", "refresh", "scout", "repeat-plan", "smart-move"]);
 
 const membership = async (em: EntityManager, startsAt: number, userid: number): Promise<Membership | undefined> => {
   const [member] = await em.execute<Membership[]>(`

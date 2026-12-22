@@ -7,7 +7,7 @@ import { newWorld, PracticeRefusal, type World } from "./world.js";
 /** The namespace for practice locks, independent of ordinary yard transactions. */
 const DOMINION_PRACTICE_LOCK = 0x444f4d50;
 
-const reads = new Set<PracticeAction["kind"]>(["open", "setup", "refresh", "scout"]);
+const reads = new Set<PracticeAction["kind"]>(["open", "setup", "refresh", "scout", "repeat-plan", "smart-move"]);
 
 /**
  * Load and advance only this account's local practice world. The lock covers

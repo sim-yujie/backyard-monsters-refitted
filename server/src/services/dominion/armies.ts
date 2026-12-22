@@ -4,7 +4,7 @@ import { MAX_MAIN_YARD_RANGE, outpostRange } from "../../game-rules/maproom/rang
 import type { JsonObject } from "../../types/JsonObject.js";
 import { housingLossOf, type HousingLoss } from "../base/combat/housingLoss.js";
 import { gaveAny, isShieldUp, spendOrder } from "../maproom/v2/spendOrder.js";
-import { planMonsterTransfer } from "../monsters/transferRules.js";
+import { planBatchTransfer } from "../monsters/transferBatch.js";
 import { takeFlung, type Counts } from "../yard/attackRoster.js";
 import { creditResources } from "../yard/credit.js";
 import { HATCHERY_TYPE, type HatcheryTarget } from "../yard/hatchery.js";
@@ -54,8 +54,11 @@ export const setHoused = (w: World, site: Site, housed: Readonly<Counts>): void 
   else site.monsters = { ...site.monsters, housed: kept };
 };
 
+/** The Housing that works in the yard now. */
+export const housingOf = (site: Site): number => housingRoom(armyYard(site));
+
 /** Free Housing in the yard, below zero while it is over capacity. */
-export const freeRoom = (w: World, site: Site): number => housingRoom(armyYard(site)) - housingUse(housedIn(w, site));
+export const freeRoom = (w: World, site: Site): number => housingOf(site) - housingUse(housedIn(w, site));
 
 const addTo = (total: Counts, counts: Readonly<Counts>): Counts => {
   for (const [id, count] of Object.entries(counts)) total[id] = (total[id] ?? 0) + count;
@@ -140,19 +143,30 @@ export function loseHousing(w: World, site: Site, before: Readonly<Record<string
 
 // Orders
 
-/** Move housed monsters between two own yards: free and instant, with room at the destination. */
-export function moveMonsters(w: World, slot: number, from: Site, to: Site, moved: Readonly<Counts>): void {
-  if (from.owner !== slot || to.owner !== slot || from.kind === "wild" || to.kind === "wild") refuse("Choose your own yards.");
-  if (yardUnderAttack(w, from.id) || yardUnderAttack(w, to.id)) refuse("Monsters can’t move while a yard is under attack.");
-  const end = (site: Site) => ({
-    baseid: String(site.id), type: site.kind === "main" ? BaseType.MAIN : BaseType.OUTPOST,
-    stored: { housed: housedIn(w, site) }, capacity: housingRoom(armyYard(site)),
-  });
-  const verdict = planMonsterTransfer({ from: end(from), to: end(to), moved, monsterLevels: { ...LEVELS } });
+export interface MonsterMove { from: number; to: number; moved: Readonly<Counts> }
+
+/**
+ * Move housed monsters between own yards: free and instant, with an outpost at
+ * one end and room at the destination. One bad pair refuses them all.
+ */
+export function moveBatch(w: World, slot: number, moves: readonly MonsterMove[]): void {
+  const yards = new Map([...new Set(moves.flatMap(({ from, to }) => [from, to]))].map((cell) => {
+    const site = w.sites[cell];
+    if (site?.owner !== slot || site.kind === "wild") return refuse("Choose your own yards.");
+    if (yardUnderAttack(w, cell)) return refuse("Monsters can’t move while a yard is under attack.");
+    return [String(cell), {
+      baseid: String(cell), type: site.kind === "main" ? BaseType.MAIN : BaseType.OUTPOST,
+      stored: { housed: housedIn(w, site) }, capacity: housingOf(site),
+    }] as const;
+  }));
+  const pairs = moves.map(({ from, to, moved }) => ({ from: String(from), to: String(to), moved }));
+  const verdict = planBatchTransfer({ yards, pairs, monsterLevels: { ...LEVELS } });
   if (!verdict.ok) return refuse(verdict.message.charAt(0).toUpperCase() + verdict.message.slice(1));
-  setHoused(w, from, verdict.fromHoused);
-  setHoused(w, to, verdict.toHoused);
+  for (const [cell, housed] of Object.entries(verdict.housed)) setHoused(w, w.sites[Number(cell)]!, housed);
 }
+
+export const moveMonsters = (w: World, slot: number, from: Site, to: Site, moved: Readonly<Counts>): void =>
+  moveBatch(w, slot, [{ from: from.id, to: to.id, moved }]);
 
 /** One hatching order for any own yard, paid from the player's one Goo balance. */
 export function orderAt(

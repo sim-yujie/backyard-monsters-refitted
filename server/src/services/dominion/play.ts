@@ -1,7 +1,7 @@
 import { BaseType } from "../../enums/Base.js";
 import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import { RESOURCE_KEYS } from "../base/economy/resourceBudget.js";
-import { adoptArmies, homeOf, juice, orderAt } from "./armies.js";
+import { adoptArmies, homeOf, juice, moveBatch, orderAt } from "./armies.js";
 import { switchChampion } from "./economy.js";
 import { fight } from "./fight.js";
 import { construct, drawWalls, rebuildTraps } from "./construction.js";
@@ -10,8 +10,9 @@ import { startBotHours, takeBotVisit } from "./botHours.js";
 import { botTurn, loadBunkers } from "./bots.js";
 import { moveBuilding } from "./layout.js";
 import { applyLayout } from "./blueprint.js";
-import { advanceLiveAttack, beginLiveAttack, closeExpiredAttacks, nextAttackExpiry, repeatLiveAttack } from "./liveAttack.js";
+import { advanceLiveAttack, beginLiveAttack, beginWithMoves, closeExpiredAttacks, nextAttackExpiry, repeatAttack } from "./liveAttack.js";
 import type { PracticeAction, PracticeView } from "./practiceTypes.js";
+import { adoptPlans, planFor, smartMoveFor } from "./repeatPlans.js";
 import { DAY, dominionEndsAt, HOUR, spendDominionAction } from "./rules.js";
 import { dominionSampleTimes } from "./scoring.js";
 import {
@@ -52,7 +53,6 @@ export function capture(w: World, slot: number, site: Site) {
     tell(w, player.alias + " captured your outpost.", previous, { kind: "lost", ...lost });
     alertPlayer(w, { slot: previous, kind: "lost", ...lost });
   }
-  for (const seat of w.seats) if (seat.repeat?.cell === site.id) delete seat.repeat;
   // Everyone else who can see the tile hears of it, whoever took it. The loser has their own line.
   w.seats.forEach((_, recipient) => {
     if (recipient !== slot && recipient !== previous && reachOf(w, recipient)(site.id, 2)) {
@@ -84,6 +84,7 @@ const overloaded = (err: unknown): boolean =>
 async function advance(w: World, until: number) {
   adoptTerrain(w);
   adoptArmies(w);
+  adoptPlans(w);
   startBotHours(w);
   const end = dominionEndsAt(w.startsAt);
   const to = Math.min(until, end);
@@ -151,7 +152,9 @@ export async function play(w: World, action: PracticeAction, now: number, slot =
   if ("cell" in action && action.cell !== undefined && action.kind !== "attack-progress" && (!site || !reachOf(w, slot)(site.id, 2))) {
     refuse("This yard is beyond your sight.");
   }
-  if ((player.combat || combatantBusy(w, slot)) && !["open", "setup", "refresh", "scout", "begin-attack", "attack-progress", "advance"].includes(action.kind)) {
+  // Monsters still move between yards that are not in the battle.
+  const busy = player.combat || (action.kind !== "move-monsters" && combatantBusy(w, slot));
+  if (busy && !["open", "setup", "refresh", "scout", "repeat-plan", "smart-move", "begin-attack", "attack-progress", "advance"].includes(action.kind)) {
     refuse("Finish the battle before issuing new yard orders.");
   }
   // Preserve the attacker's exclusive claim even if the defender is online.
@@ -159,7 +162,7 @@ export async function play(w: World, action: PracticeAction, now: number, slot =
       action.kind !== "scout") refuse("An attacker still has a takeover claim on this outpost.");
   let message = "";
   let lastBattle: PracticeView["lastBattle"];
-  const results: Pick<PracticeView, "hatchResult" | "hatchRemoveResult" | "hatchClearResult" | "hatchPresetResult" | "juiceResult"> = {};
+  const results: Pick<PracticeView, "hatchResult" | "hatchRemoveResult" | "hatchClearResult" | "hatchPresetResult" | "juiceResult" | "repeatPlan" | "smartMove" | "repeatResult"> = {};
   let shown = site;
   switch (action.kind) {
     case "setup":
@@ -232,20 +235,25 @@ export async function play(w: World, action: PracticeAction, now: number, slot =
     case "rebuild-traps":
       message = rebuildTraps(w, slot, site!);
       break;
-    case "repeat":
-    case "attack": {
-      const plan = action.kind === "attack" ? action : player.repeat;
-      if (!plan || plan.cell !== action.cell) return refuse("There is no previous attack on this yard.");
-      if ("events" in plan && plan.events && plan.tick !== undefined) {
-        ({ message, lastBattle } = await repeatLiveAttack(w, slot, site!, plan.events, plan.tick));
-      } else {
-        ({ message, lastBattle } = await fight(w, slot, site!, plan.drops, plan.bombs, action.kind === "repeat",
-          action.kind === "attack" ? action.shields : undefined));
-      }
+    case "move-monsters":
+      moveBatch(w, slot, action.pairs);
+      message = "Monsters moved.";
       break;
-    }
+    case "repeat-plan":
+      results.repeatPlan = planFor(w, slot, site!).view;
+      break;
+    case "smart-move":
+      results.smartMove = smartMoveFor(w, slot, site!);
+      break;
+    case "repeat":
+      ({ message, lastBattle, repeatResult: results.repeatResult } = await repeatAttack(w, slot, site!, action));
+      break;
+    case "attack":
+      ({ message, lastBattle } = await fight(w, slot, site!, action.drops, action.bombs, action.shields));
+      break;
     case "begin-attack":
-      beginLiveAttack(w, slot, site!, action.shields);
+      if (action.moves !== undefined) await beginWithMoves(w, slot, site!, action.moves, action.shields === "use");
+      else beginLiveAttack(w, slot, site!, action.shields === "keep" ? "keep" : undefined);
       break;
     case "attack-progress":
       ({ message, lastBattle } = await advanceLiveAttack(w, slot, action));

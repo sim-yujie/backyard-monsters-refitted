@@ -31,6 +31,9 @@ test("hatching orders name a yard and its queue, and housed monsters can be juic
     { kind: "hatch-preset-send", cell: 5, slot: 5, remote: true },
     { kind: "juice", cell: 5, monsters: { C1: 2, C12: 1 } },
     { kind: "begin-attack", cell: 5, shields: "keep" },
+    { kind: "begin-attack", cell: 5, shields: "use", moves: "4>5:C1=2" },
+    { kind: "repeat", cell: 5, recordedAt: 1900000000, fee: 1000000, moves: "4>5:C1=2" },
+    { kind: "move-monsters", pairs: [{ from: 4, to: 5, moved: { C1: 2 } }] },
   ]) expect(sharedRequest.parse(body(action)).action).toEqual(action as never);
   for (const action of [
     { kind: "hatch", cell: 1024, id: "C1", count: 3 },
@@ -39,6 +42,9 @@ test("hatching orders name a yard and its queue, and housed monsters can be juic
     { kind: "juice", cell: 5, monsters: { C1: -2 } },
     { kind: "juice", cell: 5, monsters: { constructor: 1 } },
     { kind: "begin-attack", cell: 5, shields: "spend" },
+    { kind: "move-monsters", pairs: [] },
+    { kind: "move-monsters", pairs: [{ from: 4, to: 5, moved: { C1: -2 } }] },
+    { kind: "move-monsters", pairs: [{ from: 4, to: 1024, moved: { C1: 2 } }] },
   ]) expect(sharedRequest.safeParse(body(action)).success).toBe(false);
 });
 
@@ -75,15 +81,20 @@ test("private practice opens with no season date; the shared event does not", as
   const before = { env: process.env.ENV, node: process.env.NODE_ENV, bots: process.env.DOMINION_PRACTICE_BOTS };
   Object.assign(process.env, { ENV: "local", NODE_ENV: "test", DOMINION_PRACTICE_BOTS: "true" });
   try {
-    const status = async (shared: boolean) => {
-      const ctx = { set() {}, status: 0, body: undefined as unknown, request: { body: {} }, authUser: { userid: 1 } };
+    const status = async (shared: boolean, order = {}, account = {}) => {
+      const ctx = { set() {}, status: 0, body: undefined as unknown, request: { body: order }, authUser: { userid: 1, ...account } };
       const noDatabase = () => { throw new Error("The database must not be reached."); };
       await practiceController(noDatabase, shared, () => null)(ctx as never, async () => {});
+      if (ctx.status === 409) expect(ctx.body).toMatchObject({ errorDetails: { data: { reason: "smartMoveOff" } } });
       return ctx.status;
     };
     // Past the season check: the empty order itself is what is refused.
     expect(await status(false)).toBe(400);
     expect(await status(true)).toBe(404);
+    // The account's Smart moving setting holds here too, and the refusal says why.
+    for (const action of [{ kind: "smart-move", cell: 5 }, { kind: "begin-attack", cell: 5, moves: "4>5:C1=2" }]) {
+      expect(await status(false, { revision: 1, action }, { smart_moving_off: true })).toBe(409);
+    }
   } finally {
     for (const [key, value] of [["ENV", before.env], ["NODE_ENV", before.node], ["DOMINION_PRACTICE_BOTS", before.bots]] as const) {
       if (value === undefined) delete process.env[key];

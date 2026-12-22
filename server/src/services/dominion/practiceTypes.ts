@@ -1,3 +1,5 @@
+import type { AutoAttackResult, PlanAnswer } from "../base/autoAttack/autoAttack.js";
+import type { SmartMoveAnswer } from "../base/autoAttack/smartMove.js";
 import type { DefenderForces, LandFeatureId } from "../../game-rules/combat/index.js";
 import type { HatcheryAddReport, HatcheryClearReport, HatcheryRemoveReport } from "../yard/hatchery.js";
 import type { Preset, PresetSendReport } from "../yard/hccPresets.js";
@@ -21,6 +23,12 @@ export type LayoutPosition = { id: number; x: number; y: number };
 type HatchPlace = { cell?: number; remote?: boolean };
 /** `keep` leaves outposts under damage protection out of the attack, so they keep it. */
 type AttackShields = { shields?: "keep" };
+/** Monsters to send from one own yard to another. An outpost must be at one end. */
+export type MonsterPair = { from: number; to: number; moved: Record<string, number> };
+/** What a saved attack would do on a camp, as in Map Room 2. `baseid` is a cell. */
+export type RepeatPlanView = PlanAnswer;
+export type SmartMoveView = SmartMoveAnswer;
+export type RepeatResult = AutoAttackResult;
 export type PracticeAction =
   | { kind: "open" | "setup" | "start" }
   | { kind: "reset"; prepare?: boolean }
@@ -33,7 +41,10 @@ export type PracticeAction =
   | HatchPlace & { kind: "hatch-preset-send"; slot: number }
   | { kind: "juice"; cell: number; monsters: Record<string, number> }
   | { kind: "champion"; type: number }
-  | { kind: "scout" | "capture" | "repair" | "rebuild-traps" | "repeat"; cell: number }
+  | { kind: "scout" | "capture" | "repair" | "rebuild-traps" | "repeat-plan" | "smart-move"; cell: number }
+  | { kind: "move-monsters"; pairs: MonsterPair[] }
+  /** The plan, fee and moves the player saw. Anything else now is refused. */
+  | { kind: "repeat"; cell: number; recordedAt?: number; fee?: number; moves?: string }
   | { kind: "kit"; cell: number; kit: number }
   | { kind: "garrison"; cell: number; id: number; monster: string; count: number }
   | { kind: "build"; cell: number; type: number; x: number; y: number }
@@ -41,7 +52,8 @@ export type PracticeAction =
   | { kind: "upgrade" | "fortify"; cell: number; id: number }
   | { kind: "move"; cell: number; id: number; x: number; y: number }
   | { kind: "layout"; cell: number; positions: LayoutPosition[] }
-  | AttackShields & { kind: "begin-attack"; cell: number }
+  /** `moves` is the key of the smart moves to make first. `use` agrees that they may end an outpost's protection. */
+  | { kind: "begin-attack"; cell: number; shields?: "keep" | "use"; moves?: string }
   | { kind: "attack-progress"; cell: number; attackId: string; tick: number; events: readonly LiveFlingEvent[]; finish?: boolean }
   | AttackShields & { kind: "attack"; cell: number; drops: Drop[]; bombs?: CatapultShot[] };
 interface PracticeTerrain {
@@ -187,12 +199,14 @@ export interface PracticeView {
   standings: { rank?: number; alias: string; you: boolean; points: number; outposts: number }[];
   log: ActivityEntry[];
   message: string;
-  repeatCell: number | null;
   attack?: LiveDominionAttack;
   hatchResult?: HatcheryAddReport;
   hatchRemoveResult?: HatcheryRemoveReport;
   hatchClearResult?: HatcheryClearReport;
   hatchPresetResult?: PresetSendReport;
+  repeatPlan?: RepeatPlanView;
+  smartMove?: SmartMoveView;
+  repeatResult?: RepeatResult;
   juiceResult?: { juiced: Record<string, number>; goo: number; lost: number; rate: number };
   lastBattle?: { cell: number; yard: PracticeYard; resources: Stock; replay: unknown };
 }
