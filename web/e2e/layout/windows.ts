@@ -1039,6 +1039,23 @@ export const WINDOWS: readonly WindowCase[] = [
     tabs: false,
     open: (page) => openDominion(page, "kits"),
   },
+  // An outpost's own monster windows, full: its queues, Housing, Juicer and Bunker.
+  ...(
+    [
+      ["dominion-hatchery", "Hatchery", "queues", 13, ".hatch-monster"],
+      ["dominion-hcc", "Hatchery Control Centre", "army", 16, ".hatch-monster"],
+      ["dominion-housing", "Housing", "army", 15, ".housing-living__tile"],
+      ["dominion-juicer", "Monster Juicer", "army", 9, ".housing-juice__row"],
+      ["dominion-bunker", "Monster Bunker", "army", 22, ".bunker__row"],
+    ] as const
+  ).map(([id, name, view, type, items]): WindowCase => ({
+    id,
+    label: `Monster Dominion outpost ${name}`,
+    panel: ".building-window",
+    items,
+    tabs: false,
+    open: async (page) => (await openDominion(page, view)) && openBuildingWindow(page, type),
+  })),
   {
     // The normal repair window with its one answer.
     id: "dominion-repair",

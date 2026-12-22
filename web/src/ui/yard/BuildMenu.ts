@@ -84,9 +84,9 @@ export interface BuildMenuOptions {
   readonly onTownHall?: () => void;
   /**
    * An event yard: everything finishes at once for its own resources, with no
-   * workers and no Shiny. `hidden` types are not offered there.
+   * workers and no Shiny.
    */
-  readonly event?: { readonly hidden: ReadonlySet<number> };
+  readonly event?: true;
   /** After the player closes it. */
   readonly onClose?: () => void;
 }
@@ -538,7 +538,7 @@ export class BuildMenu {
   private sorted(): BuildOffer[] {
     if (this.active === BuildCategory.DECORATIONS) return sortOffers(decorationOffers(this.kind, this.binding.store));
     const offers = buildOffers(this.active, this.binding.store);
-    return sortOffers(this.event ? offers.filter(({ type }) => !this.event!.hidden.has(type)) : offers);
+    return sortOffers(offers);
   }
 
   /** The sub-tabs: shown on the Decorations tab while it has any, the chosen one lit, each with its stored count. */

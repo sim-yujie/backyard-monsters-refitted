@@ -15,6 +15,7 @@ import { costAmounts } from "@/ui/resourceIcon";
 import { isPopupOver } from "@/ui/Popup";
 import { prefersReducedMotion } from "@/ui/reducedMotion";
 import { dataOf, eventYardLoad, eventYardWork } from "./eventYardLoad";
+import { armyAt } from "./hatchProduction";
 import { hatchWalks } from "./hatchWalks";
 import type { Dominion } from "./Dominion";
 import { EventHud } from "./EventHud";
@@ -82,6 +83,17 @@ export class EventYard implements Scene {
       now: () => this.now(),
     }).mount(ctx.overlay.content);
     this.mounted = true;
+    // The layout check opens a building's window by its id, as in the normal yard (YardScene).
+    if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
+      Object.assign(window, {
+        __yardBuildings: () => this.yard.buildings.map(({ id, type, level, name }) => ({ id, type, level, name })),
+        __yardSelect: (id: number) => {
+          const building = this.yard.buildings.find(b => b.id === id);
+          if (building) this.menu?.select(building);
+          return !!building;
+        },
+      });
+    }
     this.repairs = new RepairOffer({
       state: () => game.state, container: ctx.overlay.modal, start: () => {
         playEffect("repair1");
@@ -134,15 +146,18 @@ export class EventYard implements Scene {
     if (!this.menu?.refreshPlacement(state, this.yard) && !this.menu?.refreshJob(state, this.yard) && !this.menu?.refreshBuild(state, this.yard)) {
       this.menu?.destroy();
       this.menu = new BuildingMenu({
-        now: this.now, scout: this.game.scout, map: this.game.map, context: this.ctx, renderer: this.renderer, camera: this.camera, yard: this.yard, state, notices: this.notices,
+        now: this.now, refresh: this.refresh, map: this.game.map, context: this.ctx, renderer: this.renderer, camera: this.camera, yard: this.yard, state, notices: this.notices,
         prep: !!state.preparing || state.now >= state.endsAt,
         command: this.game.command, order: this.game.order, layout: this.layout, practice: this.game.mode === "practice", repair: this.repair, rebuildTraps: this.rebuildTraps,
       });
     }
-    const due = state.army.queue.map(q => q.readyAt).filter(t => t > state.now);
+    const due = (armyAt(state, state.yard!.id)?.hatcheries ?? [])
+      .map(({ hatching }) => hatching?.readyAt ?? 0).filter(t => t > state.now);
     this.nextRefresh = state.preparing || state.now >= state.endsAt ? Infinity :
       performance.now() + Math.max(0, Math.min(state.now + 15, state.endsAt, ...due) - this.now()) * 1000;
   }
+
+  private refresh = () => this.game.run({ kind: "refresh", inspect: this.game.state.yard!.id });
 
   private rebuildTraps = () => this.game.run({ kind: "rebuild-traps", cell: this.game.state.yard!.id });
 
@@ -268,7 +283,7 @@ export class EventYard implements Scene {
     if (performance.now() >= this.nextRefresh && !document.hidden && !this.planner && !this.game.busy &&
         !this.menu?.interacting && !this.game.panels.holdRefresh) {
       this.nextRefresh = performance.now() + 15000;
-      this.game.run({ kind: "refresh", inspect: this.game.state.yard!.id });
+      this.refresh();
     }
   }
 

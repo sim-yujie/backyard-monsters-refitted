@@ -29,9 +29,9 @@ export const openDominionWorld = (season: Season) =>
 const isStale = (error: unknown): boolean =>
   error instanceof ApiError && error.serverStatus === 409 && /refresh|changed/i.test(error.message);
 
-/** The placement bar already says what became of a wall or trap. */
+/** The placement bar already says what became of a wall or trap, and the Juicer's window what it paid. */
 const saidOnBar = (action: PracticeAction): boolean =>
-  action.kind === "walls" || (action.kind === "build" && buildsAtOnce(action.type, "outpost"));
+  action.kind === "walls" || action.kind === "juice" || (action.kind === "build" && buildsAtOnce(action.type, "outpost"));
 
 /** A visit owns the event state. Its individual screens use the game's normal scene lifecycle. */
 export class Dominion {
@@ -180,8 +180,8 @@ export class Dominion {
         : await this.request(order, prev.revision);
       if (current !== this.ticket) return next;
       if (this.season && next.startsAt !== this.season.startsAt) throw Error("Unexpected Dominion season");
-      // Army-only responses have no inspected yard. Keep the current building window open.
-      if (!next.yard && (order.kind === "champion" || order.kind === "hatch" || order.kind.startsWith("hatch-"))) {
+      // Army-only responses have no inspected yard, or the outpost run from home. Keep the current building window open.
+      if (next.yard?.id !== prev.yard?.id && (order.kind === "champion" || order.kind === "hatch" || order.kind.startsWith("hatch-"))) {
         next.yard = prev.yard;
       }
       this.receivedAt = performance.now();

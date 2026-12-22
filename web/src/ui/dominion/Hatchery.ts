@@ -1,13 +1,11 @@
-import type { PracticeAction, PracticeView } from "@/api/dominionTypes";
-import { yardRefusal } from "@/api/yard";
+import type { PracticeAction, PracticeView, YardArmy } from "@/api/dominionTypes";
 import type { HccPresetSaveReport, HatcheryActions } from "@/api/yardHatchery";
-import { HCC_MAX_LEVEL, priceOf, spaceOf, type HatchMonster, type HatchYard } from "@/game/monsters/hatchPlan";
+import { priceOf, spaceOf, type HatchMonster, type HatchYard } from "@/game/monsters/hatchPlan";
 import { INFERNO_LISTED_MONSTERS, LISTED_MONSTERS, maxTrainingLevel } from "@/game/monsters/monsterCatalogue";
-import type { YardActionResult } from "@/game/yard/YardStore";
 import { HatchTab } from "@/ui/monsters/HatchTab";
-import type { EventJobContext } from "./EventJob";
-import { eventYardLoad } from "./eventYardLoad";
-import { hatchDuration, hatcheryIds, production } from "./hatchProduction";
+import { eventOrder, refused, type EventJobContext } from "./EventJob";
+import { eventYardLoad, NO_ARMY } from "./eventYardLoad";
+import { armyAt, hatchDuration } from "./hatchProduction";
 
 /** Surface monsters only: Inferno monsters can't be hatched in Dominion. */
 const rows: HatchMonster[] = LISTED_MONSTERS.map(monster => {
@@ -20,99 +18,102 @@ const rows: HatchMonster[] = LISTED_MONSTERS.map(monster => {
 /** An older world may still have Inferno monsters queued or housed. */
 const levels = Object.fromEntries([...LISTED_MONSTERS, ...INFERNO_LISTED_MONSTERS].map(({ id }) => [id, maxTrainingLevel(id)]));
 
-function eventHatchYard(view: PracticeView): HatchYard {
-  const army = view.army;
-  const { lines, waiting } = production(army);
-  const homeHatcheries = view.yard?.kind === "main" && view.yard.mine
-    ? hatcheryIds(Object.values(view.yard.buildingdata).map(b => ({ id: b.id, type: b.t })))
-    : [];
-  const hatcheries = lines.map(({ working, row }, index): HatchYard["hatcheries"][number] => {
-    const id = army.hatcheries?.[index]?.id ?? homeHatcheries[index] ?? index - lines.length;
-    const countdown = working && row ? Math.max(0, row.readyAt - view.now) : 0;
-    const stage = row ? !working || countdown > 0 ? 1 : 2 : 0;
-    return {
-      id, level: 3, monster: row?.id ?? null, paidLevel: row ? levels[row.id] ?? 1 : 0,
-      countdown, stage, queue: [], stackLimit: 0, canTake: working, works: working,
-      state: !working ? "damaged" : stage === 1 ? "producing" : stage === 2 ? "stalled" : "idle",
-      endsAt: countdown > 0 && row ? row.readyAt : null,
-    };
-  });
+const stacksOf = (queue: YardArmy["hatcheries"][number]["queue"]): HatchYard["shared"] =>
+  queue.map(({ id, count }) => [id, count, levels[id] ?? 1]);
+
+function hatchYardOf(view: PracticeView, army: Pick<YardArmy, "housed" | "capacity" | "hatcheries" | "hcc">): HatchYard {
   return {
-    hatcheries, hcc: { id: 0, level: HCC_MAX_LEVEL, works: army.hccWorking !== false },
-    shared: waiting.map(row => [row.id, row.count, levels[row.id] ?? 1]),
+    hatcheries: army.hatcheries.map(({ id, level, working, hatching, queue, stacks }) => {
+      const stalled = hatching?.stalled === true;
+      const countdown = hatching && !stalled ? Math.max(0, hatching.readyAt - view.now) : 0;
+      return {
+        id, level, monster: hatching?.id ?? null, paidLevel: hatching ? levels[hatching.id] ?? 1 : 0,
+        countdown, stage: !hatching ? 0 : stalled ? 2 : 1,
+        queue: stacksOf(queue), stackLimit: stacks, canTake: working, works: working,
+        state: !working ? "damaged" : !hatching ? "idle" : stalled ? "stalled" : "producing",
+        endsAt: working && hatching && !stalled ? hatching.readyAt : null,
+      };
+    }),
+    hcc: army.hcc && { id: 0, level: army.hcc.level, works: army.hcc.working },
+    shared: army.hcc ? stacksOf(army.hcc.queue) : [],
     housed: army.housed, levels, capacity: army.capacity, goo: view.resources.r4, magma: null,
   };
 }
 
-const refused = <Report>(message: string): YardActionResult<Report> => ({
-  ok: false, refusal: { reason: "event", detail: {}, message, local: true },
-});
+const queued = ({ hatcheries, hcc }: YardArmy): number =>
+  [...(hcc?.queue ?? []), ...hatcheries.flatMap(one => one.queue)].reduce((sum, { count }) => sum + count, 0) +
+  hatcheries.filter(one => one.hatching).length;
 
 interface HatcheryOptions {
   now: () => number;
-  command: (action: PracticeAction) => Promise<PracticeView>;
-  scout?: (cell: number) => void;
+  /** Fetches the open yard again. */
+  refresh: () => void;
+  upgrade: (id: number) => void;
 }
 
-/** The home yard's Hatch tab, fed from its queue and event-only commands. */
+/**
+ * The Hatch tab of the open yard, on its own Hatcheries, queues and Housing.
+ * As in Map Room 2, the home Control Center at level 3 can also show and run an
+ * outpost that has one, without leaving home.
+ */
 export class Hatchery extends HatchTab {
-  constructor(ctx: EventJobContext, { now, command, scout }: HatcheryOptions) {
+  constructor(ctx: EventJobContext, { now, refresh, upgrade }: HatcheryOptions) {
+    let chosen: number | null = null;
+    /** The outpost run from home, while it is still the player's and has a Control Center. */
+    const remote = (): number | null => chosen !== null && armyAt(ctx.state(), chosen)?.hcc ? chosen : null;
+    const here = () => ctx.state().yard!;
+    const cell = () => remote() ?? here().id;
+    /** The server takes an order without a cell for the home yard. */
+    const place = () => ({
+      ...(cell() !== ctx.state().home && { cell: cell() }),
+      ...(remote() !== null && { remote: true }),
+    });
     const blocked = () => {
       const state = ctx.state();
       if (state.preparing) return "Hatching opens when the event starts.";
       if (now() >= state.endsAt) return "The event has ended.";
       return null;
     };
-    const order = async <Report>(
-      action: PracticeAction,
-      reportOf: (view: PracticeView) => Report | undefined,
-    ): Promise<YardActionResult<Report>> => {
-      const reason = blocked();
-      if (reason) return refused(reason);
-      if (ctx.pending()) return refused("Please wait for the previous order.");
-      try {
-        const report = reportOf(await command(action));
-        return report === undefined
-          ? refused("The event did not return a hatchery result.")
-          : { ok: true, report, completed: [] };
-      } catch (error) {
-        return { ok: false, refusal: yardRefusal(error) };
-      }
+    const order = <Report>(action: PracticeAction, reportOf: (view: PracticeView) => Report | undefined) =>
+      eventOrder(ctx, blocked(), action, reportOf);
+    const home = () => {
+      const state = ctx.state();
+      return {
+        ...eventYardLoad(state, here()),
+        hccpresets: { home: state.army.hatchPresets ?? [], out: state.army.outPresets ?? [] },
+      };
     };
+    const kind = () => cell() === ctx.state().home ? "main" : "outpost";
     const actions: HatcheryActions = {
-      add: (_target, id, count) => order({ kind: "hatch", id, count }, view => view.hatchResult),
+      add: (hatchery, id, count) => order({ kind: "hatch", ...place(), hatchery, id, count }, view => view.hatchResult),
       remove: (hatchery, slot, count, monster) => order(
-        { kind: "hatch-remove", hatchery, slot, count, ...(monster && { monster }) },
+        { kind: "hatch-remove", ...place(), hatchery, slot, count, ...(monster && { monster }) },
         view => view.hatchRemoveResult,
       ),
-      clear: () => order({ kind: "hatch-clear" }, view => view.hatchClearResult),
-      presetSave: (slot, stacks) => order<HccPresetSaveReport>(
-        { kind: "hatch-preset-save", slot, stacks },
-        view => ({ list: "home", slot, preset: view.army.hatchPresets?.[slot] ?? [] }),
-      ),
-      presetSend: slot => order({ kind: "hatch-preset-send", slot }, view => view.hatchPresetResult),
+      clear: hatchery => order({ kind: "hatch-clear", ...place(), hatchery }, view => view.hatchClearResult),
+      presetSave: (slot, stacks) => {
+        const list = kind() === "main" ? "home" : "out";
+        return order<HccPresetSaveReport>({ kind: "hatch-preset-save", ...place(), slot, stacks }, ({ army }) => ({
+          list, slot, preset: (list === "home" ? army.hatchPresets : army.outPresets)?.[slot] ?? [],
+        }));
+      },
+      presetSend: slot => order({ kind: "hatch-preset-send", ...place(), slot }, view => view.hatchPresetResult),
       finish: async () => refused("Shiny spending is disabled in Dominion."),
       overdrive: async () => refused("Dominion already hatches at 10× speed."),
     };
     super({
       showTab: ctx.open,
       event: {
-        actions,
-        blocked, pending: ctx.pending,
-        yard: () => eventHatchYard(ctx.state()),
+        actions, blocked, home, upgrade,
+        pending: ctx.pending,
+        yard: () => hatchYardOf(ctx.state(), armyAt(ctx.state(), cell()) ?? NO_ARMY),
         rows: () => rows,
         seconds: hatchDuration,
         store: {
-          get save() {
-            const state = ctx.state();
-            return {
-              ...eventYardLoad(state, state.yard!),
-              hccpresets: { home: state.army.hatchPresets ?? [] },
-            };
-          },
+          get save() { return remote() === null ? home() : { ...home(), type: "outpost" }; },
           get yard() { return ctx.yard(); },
-          get kind() { return ctx.yard().kind; },
-          get baseid() { return "dominion-" + ctx.state().home; },
+          get kind() { return kind(); },
+          get baseid() { return "dominion-" + cell(); },
           get caps() {
             const cap = ctx.state().cap;
             return { r1: cap, r2: cap, r3: cap, r4: cap };
@@ -120,14 +121,22 @@ export class Hatchery extends HatchTab {
           credits: 0,
           now,
         },
-        location: {
-          current: () => String(ctx.state().yard?.id ?? ctx.state().home),
-          go: baseid => scout?.(Number(baseid)),
-          yards: () => ctx.state().cells.flatMap(cell => {
-            if (!cell.mine || cell.kind === "wild") return [];
-            return [{ kind: cell.kind, baseid: String(cell.id), title: cell.kind === "main" ? "Event Yard" : cell.name }];
-          }).sort((a, b) => Number(a.kind === "outpost") - Number(b.kind === "outpost")),
+        remote: {
+          current: () => remote()?.toString() ?? null,
+          go: baseid => { chosen = baseid === null ? null : Number(baseid); },
         },
+        yards: () => {
+          const { armies, cells } = ctx.state();
+          return armies.map(army => {
+            const at = cells.find(({ id }) => id === army.cell);
+            return {
+              kind: army.kind, baseid: String(army.cell), pinned: false, hcc: army.hcc?.level ?? 0, queued: queued(army),
+              title: army.kind === "main" ? "Dominion Yard" : at ? `Outpost (${at.x}, ${at.y})` : "Outpost",
+            };
+          });
+        },
+        // The open yard refreshes itself as its own monsters finish.
+        refresh: () => { if (remote() !== null) refresh(); },
       },
     });
   }

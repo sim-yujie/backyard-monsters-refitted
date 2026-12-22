@@ -1,4 +1,4 @@
-import type { JuiceActions } from "@/api/yardJuice";
+import { juiceActions, type JuiceActions } from "@/api/yardJuice";
 import { YardChangeReason, type YardChange } from "@/game/yard/YardStore";
 import "@/ui/styles/housing.css";
 import { HousingJuice } from "./HousingJuice";
@@ -16,7 +16,7 @@ export class JuiceTab implements MonstersTab {
 
   private readonly juice: HousingJuice;
 
-  constructor(context: MonstersTabContext, juiceActions?: JuiceActions) {
+  constructor(context: MonstersTabContext, actions: JuiceActions = juiceActions(context.binding.store)) {
     this.element = document.createElement("div");
     this.element.className = "housing housing--juice";
     const status = statusLine();
@@ -26,7 +26,7 @@ export class JuiceTab implements MonstersTab {
     this.juice = new HousingJuice({
       store: context.binding.store,
       onStatus: (next) => status.set(next),
-      ...(juiceActions ? { actions: juiceActions } : {}),
+      actions,
     });
     section.append(this.juice.element);
     scroll.append(section);

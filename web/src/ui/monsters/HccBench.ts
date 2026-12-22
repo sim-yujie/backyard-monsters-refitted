@@ -72,19 +72,15 @@ export interface HccBenchHost {
   redraw(): void;
   /** The housing the batch chosen on the Hatch tab would take, before Add; 0 with none. */
   adding(): number;
-  /** With a pooled event queue, the switcher moves between the event's owned yards. */
-  readonly location?: {
-    yards(): readonly Pick<YardRow, "kind" | "baseid" | "title">[];
-    current(): string;
-    go(baseid: string): void;
-  };
+  /** An event lists the player's yards there itself, the main one first. */
+  yards?(): readonly HccYardRow[];
   blocked?(): string | null;
 }
 
 /** A preset as the bench edits it: its stacks in order. */
 type Preset = [id: string, count: number][];
 
-interface YardRow {
+export interface HccYardRow {
   readonly kind: "main" | "outpost";
   readonly baseid: string;
   readonly title: string;
@@ -221,7 +217,7 @@ export class HccBench {
   }
 
   private listOf(): PresetList {
-    return !this.host.location && this.host.kind() === "outpost" ? "out" : "home";
+    return this.host.kind() === "outpost" ? "out" : "home";
   }
 
   /** How many presets, and how big each may be, here (`presetLimits`, the server's `hccContext`). */
@@ -332,10 +328,8 @@ export class HccBench {
   }
 
   /** The main yard, then every outpost in the yard list's order, with what the level 3 list says of it. */
-  private yards(): YardRow[] {
-    if (this.host.location) return this.host.location.yards().map(yard => ({
-      ...yard, pinned: false, hcc: this.level, queued: null,
-    }));
+  private yards(): readonly HccYardRow[] {
+    if (this.host.yards) return this.host.yards();
     const listed = new Map((this.host.outposts() ?? []).map((one) => [one.baseid, one]));
     return ownYardsOf(this.host.homeSave(), MAIN_YARD, outpostLabels()).map((entry) => {
       if (entry.target.kind !== "outpost") {
@@ -359,33 +353,28 @@ export class HccBench {
     return queuedCount(yard.shared) + yard.hatcheries.filter((one) => one.monster !== null).length;
   }
 
-  private hccYards(): YardRow[] {
+  private hccYards(): HccYardRow[] {
     return this.yards().filter((one) => one.hcc > 0);
   }
 
   /** Run from home: level 3 in the main yard, or an outpost run from there. */
   private canRunOutposts(): boolean {
-    return this.host.location !== undefined || this.homeLevel() >= 3 && (this.host.kind() === "main" || this.host.remote() !== null);
+    return this.homeLevel() >= 3 && (this.host.kind() === "main" || this.host.remote() !== null);
   }
 
   private place(): { at: number; of: number } {
     const yards = this.hccYards();
-    const remote = this.host.location?.current() ?? this.host.remote();
+    const remote = this.host.remote();
     const at = remote ? yards.findIndex((one) => one.baseid === remote) : 0;
     return { at: Math.max(0, at), of: Math.max(1, yards.length) };
   }
 
-  private setRemote(row: YardRow | null): void {
+  private setRemote(row: HccYardRow | null): void {
     this.yardsOpen = false;
     this.editing = null;
     this.sent = null;
     // The tab the player is on (Presets, say) stays (patch 11.4, owner).
-    if (this.host.location) {
-      if (row && row.baseid !== this.host.location.current()) this.host.location.go(row.baseid);
-      this.renderYards();
-    } else {
-      this.host.goRemote(row && row.kind === "outpost" ? row.baseid : null);
-    }
+    this.host.goRemote(row && row.kind === "outpost" ? row.baseid : null);
   }
 
   /* ── The strip: which yard, and its housing ─────────────────────────── */
@@ -423,7 +412,7 @@ export class HccBench {
       this.host.kind() === "outpost" && !this.host.remote()
         ? "Run your outposts from your main yard's Hatchery Control Centre at level 3"
         : "Run your outposts from here at HCC level 3";
-    const here = this.host.location ? (yards[at]?.title ?? "Event yard") : this.host.remote() ? (yards[at]?.title ?? "Outpost") : this.host.kind() === "outpost" ? "This outpost" : "Main yard";
+    const here = this.host.remote() ? (yards[at]?.title ?? "Outpost") : this.host.kind() === "outpost" ? "This outpost" : "Main yard";
     const middle = btn("hcc-stepper__where", locked ? why : `${here}: all your yards with an HCC`, this.where(locked));
     if (locked) {
       middle.disabled = true;
@@ -435,7 +424,7 @@ export class HccBench {
     this.strip.replaceChildren(stepper, this.housing());
     // The two outposts either side of this one, nearest first, held ahead so
     // the next taps are instant, quick ones too (patch 10.1).
-    if (!locked && !this.host.location) {
+    if (!locked) {
       this.host.near(
         [yards[at + 1], yards[at - 1], yards[at + 2], yards[at - 2]].flatMap((row) =>
           row && row.kind === "outpost" ? [row.baseid] : [],
@@ -951,7 +940,7 @@ export class HccBench {
 
   private toggleYards(): void {
     this.yardsOpen = !this.yardsOpen;
-    if (this.yardsOpen && !this.host.location) this.host.refreshOutposts();
+    if (this.yardsOpen) this.host.refreshOutposts();
     this.renderYards();
   }
 
@@ -967,7 +956,7 @@ export class HccBench {
     }
     const cards: HTMLElement[] = [];
     const yards = this.yards();
-    const remote = this.host.location?.current() ?? this.host.remote();
+    const remote = this.host.remote();
     yards
       .filter((one) => one.hcc > 0)
       .forEach((yard, at) => {

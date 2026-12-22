@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { PracticeView, PracticeYard } from "@/api/dominionTypes";
+import type { PracticeView, PracticeYard, YardArmy } from "@/api/dominionTypes";
 import { maxHp } from "@/game/combat/rules/stats";
 import { readWork } from "@/game/yard/buildingWork";
 import { eventYardLoad, eventYardWork } from "./eventYardLoad";
@@ -14,24 +14,22 @@ const home: PracticeYard = {
   buildinghealthdata: {}, champion: [],
 };
 
+type Line = YardArmy["hatcheries"][number];
+const line = (id: number, hatching: Line["hatching"] = null, working = true): Line =>
+  ({ id, level: 3, working, hatching, queue: [], stacks: 4, size: 20 });
+
 function fixture(): PracticeView {
   return {
-    now, revision: 1, startsAt: now, endsAt: now + 86400, day: 1, attacksLeft: 100, switchesLeft: 1, armies: [],
-    army: {
-      housed: {}, capacity: 2160, used: 0, champions: [],
+    now, revision: 1, startsAt: now, endsAt: now + 86400, day: 1, attacksLeft: 100, switchesLeft: 1,
+    army: { housed: {}, capacity: 2160, used: 0, champions: [], queue: [] },
+    armies: [{
+      cell: home.id, kind: "main", housed: {}, capacity: 2160, used: 0, flinger: 4, range: 10, shieldUntil: 0, underAttack: false,
       hatcheries: [
-        { occupied: false, working: true },
-        { occupied: true, working: false },
-        { occupied: true, working: true },
-        { occupied: true, working: true },
-        { occupied: false, working: true },
+        line(40), line(41, { id: "C1", readyAt: 0 }, false), line(42, { id: "C12", readyAt: now + 240 }),
+        line(43, { id: "C3", readyAt: now, stalled: true }), line(44),
       ],
-      queue: [
-        { id: "C1", count: 1, readyAt: 0 },
-        { id: "C12", count: 1, readyAt: now + 240 },
-        { id: "C3", count: 1, readyAt: now },
-      ],
-    },
+      hcc: { level: 3, working: true, queue: [], stacks: 10, size: 30, presets: 6 },
+    }],
     alias: home.name, home: home.id, yard: home, cells: [home], size: 32, cap: 1000,
     resources: { r1: 0, r2: 0, r3: 0, r4: 0 }, standings: [], log: [], message: "", repeatCell: null,
   };
@@ -54,7 +52,7 @@ it("matches the working hatchery to its building and stops at the accelerated se
 
 it("stops a busy line at its deadline until a snapshot assigns the next queued monster", () => {
   const state = fixture();
-  state.army.queue.push({ id: "C12", count: 4, readyAt: 0 });
+  state.armies[0]!.hcc!.queue.push({ id: "C12", count: 4 });
   let local = 0;
   const source = eventYardWork(state, eventYardLoad(state, home), () => local)!;
   const work = readWork(source.save());
@@ -64,9 +62,9 @@ it("stops a busy line at its deadline until a snapshot assigns the next queued m
   local += 240;
   expect(work.get(42)).toBe(source.now());
 
-  const updated = { ...state, now: now + 240, army: { ...state.army,
-    hatcheries: [{ working: true, occupied: true }], queue: [{ id: "C12", count: 1, readyAt: now + 480 }],
-  } };
+  const updated = { ...state, now: now + 240, armies: [{ ...state.armies[0]!, hatcheries: [
+    line(40, { id: "C12", readyAt: now + 480 }), line(42),
+  ] }] };
   const refreshed = readWork(eventYardWork(updated, eventYardLoad(updated, home), () => local)!.save());
   expect(refreshed.get(40)).toBe(now + 480);
   expect(refreshed.has(42)).toBe(false);
@@ -90,11 +88,14 @@ it("automatically collects independent of the local buffer and uses the appropri
   expect(readWork(native).has(7)).toBe(false);
 });
 
-it("never paints the home queue on another yard or outside active play", () => {
+it("paints an outpost's own Hatcheries, and nobody's outside active play", () => {
   const state = fixture();
+  const post = { ...home, id: 8, kind: "outpost" } as const;
+  state.armies.push({ ...state.armies[0]!, cell: 8, kind: "outpost", hcc: null, hatcheries: [line(42, { id: "C1", readyAt: now + 9 })] });
+  expect(readWork(eventYardLoad(state, post)).get(42)).toBe(now + 9);
   for (const load of [
     eventYardLoad(state, { ...home, mine: false }),
-    eventYardLoad(state, { ...home, kind: "outpost" }),
+    eventYardLoad(state, { ...home, id: 9, kind: "outpost" }),
     eventYardLoad({ ...state, preparing: true }, home),
     eventYardLoad({ ...state, now: state.endsAt }, home),
   ]) {

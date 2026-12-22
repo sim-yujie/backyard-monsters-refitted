@@ -31,7 +31,7 @@ const setup = (building: YardBuilding, hasChamber = true) => {
     for (const champion of state.army.champions) champion.active = champion.t === 5 || champion.t === type;
   });
   const open = vi.fn();
-  job = championJob({ state: () => state, building, yard: () => yard, pending: () => false, command, open });
+  job = championJob({ state: () => state, building, yard: () => yard, pending: () => false, command, request: vi.fn(), open });
   document.body.append(job.element);
   job.show({});
   return { command, open, state, node: job.element };

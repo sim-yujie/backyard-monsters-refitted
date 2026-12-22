@@ -413,13 +413,7 @@ export class BunkerPanel {
       this.outList.hidden = true;
       return;
     }
-    this.outNote.textContent = juicer.ok
-      ? ids.some(isInfernoMonster)
-        ? "Taking a monster out juices it for goo, but an Inferno monster is deleted. Nothing goes back to housing."
-        : "Taking a monster out juices it for goo. It does not go back to housing."
-      : juicer.problem === "noJuicer"
-        ? "Taking a monster out deletes it: it does not go back to housing, and nothing is refunded. Build a Monster Juicer to get goo back instead."
-        : `Taking a monster out deletes it: nothing is refunded. ${juicerProblemText(juicer.problem)}`;
+    this.outNote.textContent = takingOutText(juicer, ids);
     this.outList.hidden = false;
     this.outList.replaceChildren(...ids.map((id) => this.outItem(id, state.contents[id]!)));
     this.syncOut(true);
@@ -582,6 +576,16 @@ const heading = (text: string): HTMLElement => {
   element.textContent = text;
   return element;
 };
+
+/** What becomes of a monster taken out of a bunker. */
+export const takingOutText = (juicer: JuicerStatus, ids: readonly string[]): string =>
+  juicer.ok
+    ? ids.some(isInfernoMonster)
+      ? "Taking a monster out juices it for goo, but an Inferno monster is deleted. Nothing goes back to housing."
+      : "Taking a monster out juices it for goo. It does not go back to housing."
+    : juicer.problem === "noJuicer"
+      ? "Taking a monster out deletes it: it does not go back to housing, and nothing is refunded. Build a Monster Juicer to get goo back instead."
+      : `Taking a monster out deletes it: nothing is refunded. ${juicerProblemText(juicer.problem)}`;
 
 const note = (text: string): HTMLElement => {
   const element = document.createElement("p");
