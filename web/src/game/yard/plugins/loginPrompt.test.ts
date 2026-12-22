@@ -187,15 +187,13 @@ describe("the login tip", () => {
   });
 
   it("is not counted when a pop-up beat it to the screen; it asks again after", async () => {
-    let modal!: HTMLElement;
     let other: Popup | null = null;
     const setup = mount({
       claim: async () => {
-        other ??= new Popup({ title: "Level up!" }).mount(modal);
+        other ??= new Popup({ title: "Level up!" }).mount(document.querySelector<HTMLElement>(".overlay > div")!);
         return ["locker"];
       },
     });
-    modal = setup.modal;
     await wait(5_000);
     expect(prompt()).toBeNull();
     expect(setup.api.shown).not.toHaveBeenCalled();

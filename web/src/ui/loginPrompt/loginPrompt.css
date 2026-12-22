@@ -18,7 +18,7 @@
   flex-direction: column;
   align-items: center;
   gap: 14px;
-  padding: 14px 8px 6px;
+  padding: 6px 8px 14px;
   overflow: visible;
 }
 
@@ -27,6 +27,8 @@
   flex: none;
   width: var(--tip-art-w);
   height: var(--tip-art-h);
+  /* Centred with the building that stands out of it, clear of the words beside it. */
+  margin-right: calc(-1 * var(--tip-building-out));
 }
 
 .login-prompt__monster {
@@ -58,17 +60,22 @@
   object-fit: contain;
   object-position: 50% 100%;
   pointer-events: none;
-  filter: drop-shadow(0 0 4px rgb(255 240 200 / 35%)) drop-shadow(0 5px 5px rgb(0 0 0 / 55%));
+  filter: drop-shadow(0 0 6px rgb(255 240 200 / 45%)) drop-shadow(0 5px 5px rgb(0 0 0 / 55%));
 }
 
 /* The upgrade tip has no monster: the building is the picture. */
+.login-prompt__art--alone {
+  width: var(--tip-art-h);
+  margin-right: 0;
+  background: radial-gradient(circle, rgb(255 240 200 / 16%), transparent 68%);
+}
+
 .login-prompt__art--alone .login-prompt__building {
   position: relative;
   right: auto;
   bottom: auto;
-  width: var(--tip-art-h);
-  height: var(--tip-art-h);
-  margin: 0 auto;
+  width: 100%;
+  height: 100%;
 }
 
 .login-prompt__text {
@@ -94,7 +101,10 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  margin-top: -6px;
+  color: var(--kit-ink);
   font-size: var(--text-lg);
+  text-shadow: var(--kit-stroke-text);
 }
 
 .login-prompt .login-prompt__go {
@@ -118,9 +128,10 @@
     --tip-art-h: 166px;
     --tip-building-w: 94px;
     --tip-building-h: 112px;
-    --tip-building-out: -18px;
+    --tip-building-out: -28px;
 
-    width: 326px;
+    width: 358px;
+    max-width: calc(100vw - 32px);
   }
 }
 
@@ -141,6 +152,11 @@
     justify-content: center;
     gap: 26px;
     max-height: none;
+  }
+
+  /* The question's two lines, so picture and words stay one group in the middle. */
+  .login-prompt__text {
+    max-width: 236px;
   }
 }
 
