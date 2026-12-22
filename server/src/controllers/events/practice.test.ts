@@ -22,6 +22,26 @@ test("a practice request accepts only commands, never an account, world state or
   ]) expect(practiceRequest.safeParse(normaliseJsonBody(input)).success).toBe(false);
 });
 
+test("hatching orders name a yard and its queue, and housed monsters can be juiced", () => {
+  const body = (action: object) => normaliseJsonBody({ startsAt: 1900000000, revision: 1, action });
+  for (const action of [
+    { kind: "hatch", id: "C1", count: 3 },
+    { kind: "hatch", cell: 5, hatchery: 15, id: "C1", count: 3 },
+    { kind: "hatch-clear", cell: 5, hatchery: "hcc", remote: true },
+    { kind: "hatch-preset-send", cell: 5, slot: 5, remote: true },
+    { kind: "juice", cell: 5, monsters: { C1: 2, C12: 1 } },
+    { kind: "begin-attack", cell: 5, shields: "keep" },
+  ]) expect(sharedRequest.parse(body(action)).action).toEqual(action as never);
+  for (const action of [
+    { kind: "hatch", cell: 1024, id: "C1", count: 3 },
+    { kind: "hatch", hatchery: "home", id: "C1", count: 3 },
+    { kind: "juice", cell: 5, monsters: {} },
+    { kind: "juice", cell: 5, monsters: { C1: -2 } },
+    { kind: "juice", cell: 5, monsters: { constructor: 1 } },
+    { kind: "begin-attack", cell: 5, shields: "spend" },
+  ]) expect(sharedRequest.safeParse(body(action)).success).toBe(false);
+});
+
 test("a drawn wall line is one order of a bounded number of whole spots", () => {
   const cells = (count: number) => Array.from({ length: count }, (_, i) => ({ x: i, y: 0 }));
   const body = (action: object) => normaliseJsonBody({ startsAt: 1900000000, revision: 1, action: { kind: "walls", cell: 5, type: 17, ...action } });
