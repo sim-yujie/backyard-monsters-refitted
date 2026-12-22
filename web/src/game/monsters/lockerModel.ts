@@ -4,6 +4,7 @@ import { JobKind, type YardJob } from "@/game/yard/jobs";
 import { NEED_MORE_SILOS_PHRASE, overCap } from "@/game/yard/storage";
 import type { Yard } from "@/game/yard/yardModel";
 import { monsterEntry, type MonsterEntry } from "./monsterCatalogue";
+import { monsterStory } from "./monsterStories";
 import { inRealm, listedMonstersOf, monsterRealmOf, monsterWords, type MonsterRealm } from "./realm";
 
 /**
@@ -163,6 +164,19 @@ export const rowState = (
   if (monster.pitFloor !== undefined) return { kind: "pit", floor: monster.pitFloor };
   if (level < monster.level) return { kind: "locked", need: monster.level };
   return { kind: "available" };
+};
+
+/** What a row's Story view shows. */
+export type RowStory =
+  | { readonly kind: "open"; readonly text: string }
+  /** Not unlocked yet: that there is a story, never a word of it (owner, 22 Dec 2026). */
+  | { readonly kind: "locked" };
+
+/** A row's story: open once its monster is unlocked, or null for a monster with none. */
+export const rowStory = ({ monster, state }: LockerRow): RowStory | null => {
+  const text = monsterStory(monster.id);
+  if (text === null) return null;
+  return state.kind === "unlocked" ? { kind: "open", text } : { kind: "locked" };
 };
 
 /** Every listed monster of the yard's realm in list order (never C18), each with its state. */

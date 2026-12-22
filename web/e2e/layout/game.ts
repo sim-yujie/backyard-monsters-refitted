@@ -1045,6 +1045,28 @@ export const openBuildingWindow = async (page: Page, type: number): Promise<bool
     .catch(() => false);
 };
 
+const MONSTER_LOCKER = 8;
+
+/**
+ * The Monster Locker's Story view (owner, 22 Dec 2026, beta 13) on the longest
+ * story the account may read, whichever that is: the owner edits the texts.
+ */
+export const openLockerStory = async (page: Page): Promise<boolean> => {
+  if (!(await openBuildingWindow(page, MONSTER_LOCKER))) return false;
+  await page.locator('.locker [role="tab"][data-about="story"]').click();
+  return page.evaluate(() => {
+    const pick = (id: string): number => {
+      document.querySelector<HTMLElement>(`.locker-card[data-monster="${id}"]`)?.click();
+      return document.querySelector(".locker .champion__story")?.textContent?.length ?? 0;
+    };
+    const longest = [...document.querySelectorAll<HTMLElement>(".locker-card--unlocked")]
+      .map((card) => card.dataset["monster"] ?? "")
+      .map((id) => ({ id, length: pick(id) }))
+      .sort((a, b) => b.length - a.length)[0];
+    return longest !== undefined && pick(longest.id) > 0;
+  });
+};
+
 const CHAMPION_CAGE = 114;
 const CHAMPION_CHAMBER = 119;
 
