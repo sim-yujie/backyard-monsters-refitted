@@ -87,11 +87,12 @@ describe("the limited key's reach", () => {
     expect(admin.length).toBeGreaterThan(80);
     const wrong: string[] = [];
     for (const route of admin) {
-      for (const headers of [
+      const tries: Record<string, string>[] = [
         { [SERVICE_KEY_HEADER]: KEY },
         { Authorization: `Bearer ${KEY}` },
         { [SERVICE_KEY_HEADER]: KEY, Authorization: `Bearer ${KEY}` },
-      ]) {
+      ];
+      for (const headers of tries) {
         const answer = await ask(route, headers);
         if (answer.status !== 404 || (await answer.text()) !== "Not Found") wrong.push(`${route.method} ${route.path}: ${answer.status}`);
       }

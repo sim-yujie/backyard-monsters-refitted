@@ -294,7 +294,7 @@ describe.skipIf(!dbName)("the service account on a real database", () => {
       await switchTo("on");
       await check(client);
       expect(requests).toEqual([]);
-      expect([await triage(old), await triage(paused)]).toEqual([undefined, undefined]);
+      expect((await triage(old)) ?? (await triage(paused))).toBeUndefined();
     });
 
     test("a report the owner touched is left alone: status, notes or a reply, before or while Claude thinks", async () => {

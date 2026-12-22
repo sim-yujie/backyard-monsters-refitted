@@ -1,0 +1,359 @@
+import "./serviceAccount.css";
+import { adminGet, adminPost, type Envelope } from "./api";
+import { h, replace } from "./dom";
+import { ago, dateTime, plural } from "./format";
+import { figure, statusList, statusRow } from "./sections";
+import { errorWords } from "./shiny";
+
+/**
+ * The Service account page (owner, 22 Dec 2026), a tab of Player support:
+ * the switch (off, suggest only, on), how it is doing, the reports it left
+ * for the owner, what it suggests, and everything it did.
+ *
+ *   GET  /api/:apiVersion/admin/serviceaccount?before=<log id>
+ *   POST /api/:apiVersion/admin/serviceaccount   { mode }
+ *
+ * (server: `controllers/admin/serviceAccount.ts`,
+ * docs/design/service-account.md).
+ */
+
+const ADDRESS = "/api/:apiVersion/admin/serviceaccount";
+
+export type ServiceMode = "off" | "suggest" | "on";
+
+export interface ServiceState {
+  mode: ServiceMode;
+  modeChangedAt: string | null;
+  setup: { claudeKey: boolean; serviceKey: boolean };
+  spend: { month: string; usedUsd: number; limitUsd: number; reached: boolean };
+  lastCheckAt: string | null;
+  lastCheckResult: string;
+  nextCheckAt: string | null;
+  keyLastUsedAt: string | null;
+  replies: { id: string; name: string; text: string; approved: boolean }[];
+}
+
+export interface ServiceItem {
+  reportId: number;
+  preview: string;
+  category: string | null;
+  reason: string;
+  note: string;
+  at: string;
+}
+
+export interface ServiceLogEntry {
+  id: number;
+  at: string;
+  actor: "check" | "key" | "owner";
+  action: string;
+  reportId: number | null;
+  summary: string;
+}
+
+export interface ServiceLog {
+  entries: ServiceLogEntry[];
+  nextBefore: number | null;
+}
+
+export interface ServicePage {
+  state: ServiceState;
+  waiting: ServiceItem[];
+  suggested: ServiceItem[];
+  log: ServiceLog;
+}
+
+export interface ServiceCalls {
+  fetch(): Promise<Envelope<ServicePage>>;
+  older(before: number): Promise<Envelope<{ log: ServiceLog }>>;
+  change(mode: ServiceMode): Promise<Envelope<ServicePage>>;
+}
+
+const realCalls: ServiceCalls = {
+  fetch: () => adminGet(ADDRESS),
+  older: (before) => adminGet(ADDRESS, { before }),
+  change: (mode) => adminPost(ADDRESS, { mode }),
+};
+
+const MODES: readonly { mode: ServiceMode; label: string; means: string; done: string }[] = [
+  {
+    mode: "off",
+    label: "Off",
+    means: "It does nothing. Reports wait for you, and the release script cannot start maintenance.",
+    done: "Service account is off",
+  },
+  {
+    mode: "suggest",
+    label: "Suggest only",
+    means: "It reads new bug reports and shows here what it would do. Reports are not changed and players get no replies.",
+    done: "Service account only suggests now",
+  },
+  {
+    mode: "on",
+    label: "On",
+    means: "It sorts new bug reports, adds a note and sends the replies you approved. Anything it is unsure about waits for you.",
+    done: "Service account is on",
+  },
+];
+
+const ACTORS: Readonly<Record<ServiceLogEntry["actor"], string>> = {
+  check: "Bug report check",
+  key: "Release script",
+  owner: "You",
+};
+
+const dollars = (value: number): string => `$${value.toFixed(2)}`;
+
+/** "in 2 h 10 min", "in 5 min", "within a minute". */
+export const inTime = (iso: string, now: number): string => {
+  const minutes = Math.ceil((Date.parse(iso) - now) / 60_000);
+  if (minutes <= 1) return "Within a minute";
+  if (minutes < 60) return `In ${minutes} min`;
+  return `In ${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+};
+
+/** What stops it from working, in the owner's words; empty when nothing does. */
+export const troubles = (state: ServiceState): string[] => [
+  ...(state.setup.claudeKey ? [] : ["The Claude API key is not on the game server yet, so bug reports are not checked."]),
+  ...(state.spend.reached ? [`This month's ${dollars(state.spend.limitUsd)} limit is reached. Checks start again next month.`] : []),
+  ...(state.mode === "on" && state.replies.some((reply) => !reply.approved)
+    ? [`${plural(state.replies.filter((reply) => !reply.approved).length, "reply is", "replies are")} not approved yet. Reports that need one wait for you.`]
+    : []),
+];
+
+export interface ServiceAccountOptions {
+  readonly say: (message: string) => void;
+  /** How many reports wait for the owner, for the tab's badge. */
+  readonly onWaiting?: (count: number) => void;
+  readonly confirm?: (question: string) => boolean;
+  readonly now?: () => number;
+  readonly calls?: ServiceCalls;
+}
+
+export class ServiceAccountView {
+  readonly element = h("div", { class: "service" });
+  private page: ServicePage | null = null;
+  private loadError: string | null = null;
+  private busy = false;
+  private readonly calls: ServiceCalls;
+  private readonly now: () => number;
+
+  constructor(private readonly options: ServiceAccountOptions) {
+    this.calls = options.calls ?? realCalls;
+    this.now = options.now ?? (() => Date.now());
+    this.render();
+  }
+
+  async refresh(): Promise<void> {
+    try {
+      this.take(await this.calls.fetch());
+    } catch (err) {
+      this.loadError = `Could not load the service account: ${errorWords(err)}`;
+    }
+    this.render();
+  }
+
+  private take(page: ServicePage): void {
+    this.page = page;
+    this.loadError = null;
+    this.options.onWaiting?.(page.waiting.length);
+  }
+
+  private async set(mode: ServiceMode): Promise<void> {
+    if (this.busy || !this.page || this.page.state.mode === mode) return;
+    // Off is never asked about: it has to be quick.
+    if (mode === "on") {
+      const ask = this.options.confirm ?? ((words: string) => window.confirm(words));
+      if (!ask("Switch the service account on? It will change new bug reports and send players the replies you approved.")) return;
+    }
+    this.busy = true;
+    this.render();
+    try {
+      this.take(await this.calls.change(mode));
+      this.options.say(MODES.find((one) => one.mode === mode)!.done);
+    } catch (err) {
+      this.options.say(`Not changed: ${errorWords(err)}`);
+    }
+    this.busy = false;
+    this.render();
+  }
+
+  private async more(): Promise<void> {
+    const before = this.page?.log.nextBefore;
+    if (this.busy || !this.page || !before) return;
+    this.busy = true;
+    try {
+      const { log } = await this.calls.older(before);
+      this.page = { ...this.page, log: { entries: [...this.page.log.entries, ...log.entries], nextBefore: log.nextBefore } };
+    } catch (err) {
+      this.options.say(`Could not load more: ${errorWords(err)}`);
+    }
+    this.busy = false;
+    this.render();
+  }
+
+  private render(): void {
+    const page = this.page;
+    const error = this.loadError ? h("p", { class: "form-error", attrs: { role: "alert" } }, this.loadError) : null;
+    if (!page) {
+      replace(this.element, error ?? h("div", { class: "skeleton" }));
+      return;
+    }
+    replace(
+      this.element,
+      error,
+      this.switchPanel(page.state),
+      this.status(page.state),
+      this.items(
+        "Waiting for you",
+        page.waiting,
+        page.state.mode === "off" ? "Nothing is waiting." : "Nothing is waiting. Reports it is unsure about, or that are always yours, come here.",
+      ),
+      page.suggested.length || page.state.mode === "suggest"
+        ? this.items("What it would do", page.suggested, "No suggestions yet. They come with the next new bug report.")
+        : null,
+      this.log(page.log),
+      this.replies(page.state),
+    );
+  }
+
+  private switchPanel(state: ServiceState): HTMLElement {
+    const current = MODES.find((one) => one.mode === state.mode)!;
+    const problems = troubles(state);
+    return h(
+      "section",
+      { class: `panel service-switch is-${state.mode}`, attrs: { "aria-labelledby": "service-switch-title" } },
+      h("h2", { class: "section-title", attrs: { id: "service-switch-title" } }, "Switch"),
+      h(
+        "div",
+        { class: "segmented", attrs: { role: "group", "aria-labelledby": "service-switch-title" } },
+        ...MODES.map(({ mode, label }) =>
+          h(
+            "button",
+            {
+              class: "seg",
+              attrs: {
+                type: "button",
+                "aria-pressed": String(mode === state.mode),
+                "data-mode": mode,
+                ...(this.busy ? { disabled: "" } : {}),
+              },
+              onClick: () => void this.set(mode),
+            },
+            label,
+          ),
+        ),
+      ),
+      h("p", { class: "service-means", attrs: { role: "status" } }, current.means),
+      problems.length ? h("ul", { class: "service-troubles" }, ...problems.map((words) => h("li", {}, words))) : null,
+    );
+  }
+
+  private status(state: ServiceState): HTMLElement {
+    const { usedUsd, limitUsd, reached } = state.spend;
+    const share = Math.min(100, (usedUsd / limitUsd) * 100);
+    const level = reached ? "bad" : share >= 80 ? "warn" : "ok";
+    const fill = h("span", { class: `meter-fill meter-${level}` });
+    fill.style.width = `${share}%`;
+    const approved = state.replies.filter((reply) => reply.approved).length;
+    return h(
+      "section",
+      { class: "panel", attrs: { "aria-labelledby": "service-status-title" } },
+      h("h2", { class: "section-title", attrs: { id: "service-status-title" } }, "How it is doing"),
+      h(
+        "div",
+        { class: "figures" },
+        figure(
+          "Claude this month",
+          `${dollars(usedUsd)} of $${limitUsd}`,
+          h("span", { class: "meter", attrs: { "aria-hidden": "true" } }, fill),
+        ),
+        figure(
+          "Last check",
+          state.lastCheckAt ? ago(state.lastCheckAt, this.now()) : "None yet",
+          state.lastCheckResult || undefined,
+        ),
+        figure(
+          "Next check",
+          state.nextCheckAt ? inTime(state.nextCheckAt, this.now()) : "None",
+          state.nextCheckAt ? "Every 3 hours" : state.mode === "off" ? "Switched off" : "No Claude API key",
+        ),
+        figure("Replies approved", `${approved} of ${state.replies.length}`),
+      ),
+    );
+  }
+
+  private items(title: string, items: ServiceItem[], empty: string): HTMLElement {
+    return h(
+      "section",
+      { class: "panel", attrs: { "aria-label": title } },
+      h("h2", { class: "section-title" }, title, items.length ? h("span", { class: "count" }, String(items.length)) : null),
+      items.length
+        ? h(
+            "ul",
+            { class: "service-items" },
+            ...items.map((item) =>
+              h(
+                "li",
+                {},
+                h(
+                  "a",
+                  { class: "service-item", attrs: { href: `#bugs?bug=${item.reportId}` } },
+                  h("span", { class: "service-item-head" }, h("strong", {}, `Report ${item.reportId}`), h("span", { class: "note" }, ago(item.at, this.now()))),
+                  h("span", { class: "service-item-words" }, `“${item.preview}”`),
+                  h("span", {}, item.reason),
+                  item.note ? h("span", { class: "note" }, `Claude's note: ${item.note}`) : null,
+                ),
+              ),
+            ),
+          )
+        : h("p", { class: "note" }, empty),
+    );
+  }
+
+  private log(log: ServiceLog): HTMLElement {
+    return h(
+      "section",
+      { class: "panel", attrs: { "aria-labelledby": "service-log-title" } },
+      h("h2", { class: "section-title", attrs: { id: "service-log-title" } }, "Everything it did"),
+      log.entries.length
+        ? h(
+            "ol",
+            { class: "service-log" },
+            ...log.entries.map((entry) =>
+              h(
+                "li",
+                { attrs: { "data-action": entry.action } },
+                h("time", { class: "note", attrs: { datetime: entry.at } }, dateTime(entry.at)),
+                h("span", { class: "service-log-who" }, ACTORS[entry.actor]),
+                h(
+                  "span",
+                  { class: "service-log-what" },
+                  entry.reportId === null ? null : h("a", { attrs: { href: `#bugs?bug=${entry.reportId}` } }, `Report ${entry.reportId}`),
+                  entry.reportId === null ? null : ": ",
+                  entry.summary,
+                ),
+              ),
+            ),
+          )
+        : h("p", { class: "note" }, "Nothing yet."),
+      log.nextBefore
+        ? h("button", { class: "button quiet", attrs: { type: "button", "data-more": "" }, onClick: () => void this.more() }, "Show older")
+        : null,
+    );
+  }
+
+  private replies(state: ServiceState): HTMLElement {
+    return h(
+      "section",
+      { class: "panel", attrs: { "aria-labelledby": "service-replies-title" } },
+      h("h2", { class: "section-title", attrs: { id: "service-replies-title" } }, "Standard replies"),
+      h("p", { class: "hint" }, "Players see these from “The game team”. It can send no other words."),
+      statusList(
+        ...state.replies.map((reply) =>
+          statusRow(reply.approved ? "ok" : "warn", reply.name, reply.approved ? "Approved" : "Not approved", reply.text),
+        ),
+      ),
+    );
+  }
+}
