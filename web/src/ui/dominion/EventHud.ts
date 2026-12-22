@@ -200,8 +200,11 @@ export class EventHud {
         title: "Outpost", name: "Outpost", current: tile?.id === cell.id, pinned: false,
       });
     }
+    // Where the open outpost stands among the player's own, as the arrows walk them.
+    const outposts = destinations.slice(2);
+    const place = `Outpost ${outposts.findIndex(entry => entry.current) + 1}/${outposts.length}`;
     const detail = preparing ? "Preparation" : !active ? "Season over"
-      : !ownYard ? "Scouting" : outpost ? "Outpost" : `Day ${view.day} of 14`;
+      : !ownYard ? "Scouting" : outpost ? place : `Day ${view.day} of 14`;
     const status = active ? `Day ${view.day} of 14 · ${view.attacksLeft} attacks left today` : detail;
     this.switcher.setDestinations(destinations, "Dominion", detail,
       `${this.practice ? "Bot practice · " : ""}${status}. Switch yards or return to Main Yard.`);

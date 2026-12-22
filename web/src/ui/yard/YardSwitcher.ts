@@ -14,6 +14,7 @@ import {
   setOutpostLabels,
 } from "@/game/yard/outpostLabels";
 import {
+  MAIN_YARD,
   outpostCountText,
   ownYardsOf,
   stepOwnYard,
@@ -305,12 +306,19 @@ export class YardSwitcher {
 
   private destinations: OwnYardEntry[] | null = null;
 
+  /** The yards the arrows walk: an event's own ones, never the way out of the event. */
+  private get steps(): OwnYardEntry[] {
+    return this.destinations?.filter((entry) => entry.target !== MAIN_YARD) ?? this.entries;
+  }
+
   /** Event yards have their own destinations and never edit permanent outpost labels. */
   setDestinations(entries: OwnYardEntry[], label: string, detail: string, hint: string): void {
+    const open = (list: readonly OwnYardEntry[] | null): string | undefined => list?.find((entry) => entry.current)?.target.baseid;
+    // The yard an arrow asked for is here (or the player went elsewhere): the arrows wake.
+    if (open(this.destinations) !== open(entries)) this.wake();
     this.destinations = entries;
     this.element.hidden = false;
-    this.prev.hidden = this.next.hidden = true;
-    this.element.classList.add("yard-switcher--alone");
+    this.renderArrows();
     const outpost = entries.some(entry => entry.current && entry.target.kind === "outpost");
     const art = outpost ? "outpost" : "townhall";
     if (this.where.dataset.art !== art) {
@@ -375,6 +383,14 @@ export class YardSwitcher {
     const words = YARD_SWITCHER_TEXT.where(title, at, entries.length);
     this.button.setAttribute("aria-label", words);
     this.button.title = `${title}. ${countText}. Tap for the list of your yards.`;
+    this.renderArrows();
+
+    if (this.open) this.renderList();
+  }
+
+  /** The arrows, each saying where it goes; none with nowhere to go. */
+  private renderArrows(): void {
+    const entries = this.steps;
     this.element.classList.toggle("yard-switcher--alone", stepOwnYard(entries, 1) === null);
     for (const [arrow, direction, words] of [
       [this.prev, -1, YARD_SWITCHER_TEXT.prev],
@@ -385,7 +401,12 @@ export class YardSwitcher {
       arrow.disabled = this.stepping;
       arrow.title = to ? YARD_SWITCHER_TEXT.stepTitle(words, to.title) : words;
     }
-    if (this.open) this.renderList();
+  }
+
+  private wake(): void {
+    if (this.steppingTimer !== null) clearTimeout(this.steppingTimer);
+    this.steppingTimer = null;
+    this.stepping = false;
   }
 
   /** One of the capsule's arrows, painted as the friend arrows are (beta 8). */
@@ -412,16 +433,15 @@ export class YardSwitcher {
    */
   private step(direction: -1 | 1): void {
     if (this.stepping) return;
-    const to = stepOwnYard(this.entries, direction);
+    const to = stepOwnYard(this.steps, direction);
     if (!to || to.current) return;
     this.toggle(false);
     this.stepping = true;
     this.prev.disabled = true;
     this.next.disabled = true;
     this.steppingTimer = setTimeout(() => {
-      this.steppingTimer = null;
-      this.stepping = false;
-      this.render();
+      this.wake();
+      this.renderArrows();
     }, STEP_WAIT_MS);
     this.onSelect(to.target);
   }

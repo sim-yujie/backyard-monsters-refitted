@@ -147,6 +147,52 @@ test("the switcher only lists owned event yards and keeps permanent outpost acti
   expect(onSelectYard).toHaveBeenLastCalledWith(view.home);
 });
 
+test("the arrows walk the player's Dominion yards, go round, and never leave the event", () => {
+  const onSelectYard = vi.fn();
+  const onReturn = vi.fn();
+  hud = new EventHud({ mode: "shared", onReturn, onSignOut: vi.fn(), onSelectYard, onLayout: vi.fn() }).mount(document.body);
+  const outposts = [7, 9].map(id => ({ ...view.yard!, kind: "outpost" as const, id, x: id, y: 0 }));
+  const at = (yard: PracticeView["yard"]) => hud!.update({ ...view, yard, cells: outposts });
+  const text = () => document.querySelector(".yard-switcher__count")!.textContent;
+
+  // The main yard alone: nowhere to step.
+  hud.update(view);
+  expect(named("Next yard").hidden).toBe(true);
+
+  at(view.yard);
+  expect(named("Next yard").hidden).toBe(false);
+  named("Next yard").click();
+  expect(onSelectYard).toHaveBeenLastCalledWith(7);
+  // On its way: a second press waits, and the arrival wakes it.
+  expect(named("Next yard").disabled).toBe(true);
+  at(outposts[0]!);
+  expect(text()).toContain("Outpost 1/2");
+  named("Next yard").click();
+  expect(onSelectYard).toHaveBeenLastCalledWith(9);
+  at(outposts[1]!);
+  expect(text()).toContain("Outpost 2/2");
+  named("Next yard").click();
+  expect(onSelectYard).toHaveBeenLastCalledWith(view.home);
+  at(view.yard);
+  named("Previous yard").click();
+  expect(onSelectYard).toHaveBeenLastCalledWith(9);
+  expect(onReturn).not.toHaveBeenCalled();
+});
+
+test("an arrow whose yard never comes wakes again", () => {
+  vi.useFakeTimers();
+  try {
+    hud = new EventHud({ mode: "shared", onReturn: vi.fn(), onSignOut: vi.fn(), onSelectYard: vi.fn(), onLayout: vi.fn() }).mount(document.body);
+    hud.update({ ...view, cells: [{ ...view.yard!, kind: "outpost", id: 7 }] });
+    named("Next yard").click();
+    expect(named("Next yard").disabled).toBe(true);
+    vi.advanceTimersByTime(3_000);
+    expect(named("Next yard").disabled).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("Look inside allows wild camps from Day 1 and respects damage, reservations and daily limits", () => {
   const onAttack = vi.fn();
   hud = new EventHud({ mode: "practice", onReturn: vi.fn(), onSignOut: vi.fn(), onLayout: vi.fn(), onAttack }).mount(document.body);
