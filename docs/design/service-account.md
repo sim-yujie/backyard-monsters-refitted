@@ -140,8 +140,8 @@ runs as normal.
 ## Replies and known problems
 
 `replies.ts` holds the five replies: `looking`, `info`, `known`, `fixed`,
-`idea`. They ship as placeholders with `approved: false` and cannot be sent.
-To approve one, put the owner's exact words in `text` (at most 580 characters)
+`idea`. The owner approved all five on 22 Dec 2026.
+To change one, put the owner's newly approved words in `text` (at most 580 characters)
 and set `approved: true`, in a commit that goes through a normal release.
 
 `knownIssues.ts` lists the problems the `known` reply may be used for. It is
@@ -178,3 +178,9 @@ account cannot use it: the server does not know the key yet.
 `serviceRoutes.test.ts` tries the key on every real route of the app.
 `serviceAccount.db.test.ts` needs `DASHBOARD_TEST_DB` (a throwaway database).
 All use a pretend Claude.
+
+## Before Suggest only
+
+The privacy page (section 10) promises to announce big changes before they take
+effect. Publish a short in-game announcement and have the new privacy page live
+before choosing **Suggest only**, which already sends reports to Anthropic.

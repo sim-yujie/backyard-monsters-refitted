@@ -1,9 +1,8 @@
 /**
  * The standard replies the service account may send (owner, 22 Dec 2026).
- * The owner approves each wording on the Review Desk; until then `approved`
- * stays false and the reply cannot be sent by anyone but the owner.
- *
- * To put a final text in: replace `text`, set `approved: true`. A text that
+ * The owner approved all five wordings on 22 Dec 2026. A changed or new
+ * wording goes to the owner first: until then `approved` is false and the
+ * service account cannot send it. A text that
  * still says PLACEHOLDER is refused whatever `approved` says.
  */
 
@@ -13,28 +12,28 @@ export const REPLY_MAX = 580;
 export const REPLIES = {
   looking: {
     name: "We are looking into it",
-    text: "PLACEHOLDER (not approved): thank you for the report, we are looking into it.",
-    approved: false,
+    text: "Thanks for the report. We're looking into it.",
+    approved: true,
   },
   info: {
     name: "Please tell us more",
-    text: "PLACEHOLDER (not approved): thank you for the report, please tell us what you did just before it happened.",
-    approved: false,
+    text: "Thanks for the report. We couldn't tell what went wrong. Which building or screen was it, and what did you tap just before? A screenshot helps.",
+    approved: true,
   },
   known: {
     name: "We know about this one",
-    text: "PLACEHOLDER (not approved): thank you for the report, we know about this problem and are working on it.",
-    approved: false,
+    text: "Thanks for the report. We know about this one and it's on our list.",
+    approved: true,
   },
   fixed: {
     name: "This is fixed",
-    text: "PLACEHOLDER (not approved): the problem you reported is fixed in the latest version.",
-    approved: false,
+    text: "This is fixed in the latest patch. Reload the game to get it. If it still happens, reply here.",
+    approved: true,
   },
   idea: {
     name: "Thanks for the idea",
-    text: "PLACEHOLDER (not approved): thank you for the idea, we have written it down.",
-    approved: false,
+    text: "Thanks for the idea. We've noted it down. We can't promise if or when it gets added.",
+    approved: true,
   },
 } as const satisfies Record<string, Reply>;
 

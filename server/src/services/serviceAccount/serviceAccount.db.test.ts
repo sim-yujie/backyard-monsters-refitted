@@ -40,6 +40,9 @@ const HOUR = 3_600_000;
 const approved = Object.fromEntries(
   Object.entries(REPLIES).map(([id, { name }]) => [id, { name, text: `Final words for ${id}.`, approved: true }])
 ) as unknown as ReplyBook;
+const unapproved = Object.fromEntries(
+  Object.entries(approved).map(([id, reply]) => [id, { ...reply, approved: false }])
+) as ReplyBook;
 
 const answer = (extra: Partial<Answer> = {}): Answer => ({
   category: "bug",
@@ -360,7 +363,7 @@ describe.skipIf(!dbName)("the service account on a real database", () => {
 
     test("a reply that is not approved is never sent: the report is the owner's", async () => {
       const id = await report();
-      await check(claude(says(answer())).client, REPLIES);
+      await check(claude(says(answer())).client, unapproved);
       expect((await triage(id))!.state).toBe("flagged");
       expect((await ticket(id)).status).toBe("new");
       expect(await mail()).toEqual([]);
@@ -501,7 +504,7 @@ describe.skipIf(!dbName)("the service account on a real database", () => {
     test("a reply: approved only, and once", async () => {
       await switchTo("on");
       const id = await report();
-      expect(await keyReply(em(), id, "info", now, REPLIES)).toEqual({ ok: false, reason: "notApproved" });
+      expect(await keyReply(em(), id, "info", now, unapproved)).toEqual({ ok: false, reason: "notApproved" });
       const twice = await Promise.all([keyReply(em(), id, "info", now, approved), keyReply(em(), id, "info", now, approved)]);
       expect(twice.map((one) => one.ok).sort()).toEqual([false, true]);
       expect(await mail()).toHaveLength(1);
@@ -511,7 +514,7 @@ describe.skipIf(!dbName)("the service account on a real database", () => {
       await switchTo("on");
       const id = await report();
       await updateBugReportTicket(em(), id, { status: "working" }, OWNER);
-      expect(await markFixed(em(), id, now, REPLIES)).toEqual({ ok: false, reason: "notApproved" });
+      expect(await markFixed(em(), id, now, unapproved)).toEqual({ ok: false, reason: "notApproved" });
       expect((await ticket(id)).status).toBe("working");
       expect(await markFixed(em(), id, now, approved)).toMatchObject({ ok: true });
       expect(await markFixed(em(), id, now, approved)).toMatchObject({ ok: true });
