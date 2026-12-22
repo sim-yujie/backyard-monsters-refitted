@@ -40,6 +40,10 @@ const READERS: Record<string, string> = {
     "refuses a gift to or from a bot as notFriends, the same answer as for any player who is not a friend (#375)",
   "controllers/friends/giftAll.ts":
     "leaves a bot out of Gift all as any friend who cannot take a gift is left out; a confirmed one reads as cannotSend, the same as a blocked or banned friend",
+  "services/dominion/blueprint.ts": "reads the yard grid's size only; no bot table or bot data",
+  "services/dominion/construction.ts": "reads the yard grid's size only; no bot table or bot data",
+  "services/dominion/layout.ts":
+    "reuses the bot yards' layout maker (a pure function) for the event's one fixed yard; reads no bot table or bot data",
   "services/inferno/infernoNeighbours.ts":
     "leaves bots out of the Inferno neighbours (no bots in the Inferno, R10); a bot is simply not listed, like a player out of range",
   "controllers/inferno/playerAttack.ts":
