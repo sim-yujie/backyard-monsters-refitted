@@ -120,8 +120,8 @@ import { pruneFiredTraps } from "../../services/yardplanner/firedTraps.js";
  * pool, caps, Shiny and points, so every charge, credit and point lands on the
  * main row. The catch-up is the outpost's (`catchUpOutpost`), Map Room 2 is
  * never joined from one, and a route refuses unless its `outposts` says
- * `"allow"` (Flash's list: recycle, cancelling a construction, banking and the
- * player-level buildings are refused).
+ * `"allow"` (Flash's list: recycle, banking and the player-level buildings
+ * are refused; cancelling a construction is allowed since 21 Dec 2026).
  *
  * ## The Inferno yard (`docs/design/inferno.md` §5, WP 1.15)
  *

@@ -691,12 +691,19 @@ describe("on an outpost (outposts WP5)", () => {
     expect(offer?.cost).toEqual({ r1: step?.[0], r2: step?.[1], r3: step?.[2], r4: step?.[3] });
   });
 
-  it("offers no Recycle, and no Cancel on a building still under construction", () => {
+  it("offers no Recycle, but Cancel on a build and on an upgrade (owner, 21 Dec 2026)", () => {
     const building2 = building(2, 20, 0, { cB: 600 });
     const upgrading = building(3, 21, 1, { cU: 600 });
     const outpost = contextOf({ type: "outpost", buildings: [CORE, building2, upgrading] });
     expect(panelModel(pick(outpost, 3), outpost).recycle).toBeNull();
-    expect(jobOffer(pick(outpost, 2), outpost)?.cancel).toBeNull();
+    // A construction can be cancelled for its outpost-table price (Flash refused it).
+    const build = costOf(20, 0, "outpost");
+    expect(jobOffer(pick(outpost, 2), outpost)?.cancel?.refund).toEqual({
+      r1: build?.[0],
+      r2: build?.[1],
+      r3: build?.[2],
+      r4: build?.[3],
+    });
     // Cancelling an upgrade stays, as in Flash.
     expect(jobOffer(pick(outpost, 3), outpost)?.cancel).not.toBeNull();
 

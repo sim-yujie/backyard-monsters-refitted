@@ -368,6 +368,28 @@ describe("the one pool", () => {
     expect(buildings(outpostSave())["3"]!.cU).toBeUndefined();
   });
 
+  test("a construction can be cancelled (owner, 21 Dec 2026): gone, its outpost price back in the main pool", async () => {
+    const placed = await onOutpost(yardBuildAction, { type: 20, x: 250, y: -200 });
+    expect(placed.status).toBe(200);
+    const id = (placed.body.report as { id: number }).id;
+    const step = stepOf(20);
+    expect(pool().r1).toBe(1_000_000 - step.r1);
+    expect(Number(buildings(outpostSave())[String(id)]!.cB)).toBeGreaterThan(0);
+
+    const answer = await onOutpost(yardCancelBuildAction, { id });
+    expect(answer.status).toBe(200);
+    expect(answer.body.report).toMatchObject({ id, t: 20, refund: { r1: step.r1, r2: step.r2, r3: step.r3, r4: step.r4 } });
+    expect(buildings(outpostSave())[String(id)]).toBeUndefined();
+    expect(pool()).toEqual(mainRow().resources as Record<string, number>);
+    expect(outpostSave().resources).toEqual({});
+  });
+
+  test("cancelling a finished outpost building is refused notBuilding", async () => {
+    const answer = await onOutpost(yardCancelBuildAction, { id: 3 });
+    expect(answer.status).toBe(409);
+    expect(answer.body.reason).toBe("notBuilding");
+  });
+
   test("a shortfall is measured against the main pool", async () => {
     db.rows.set(MAIN, mainRow({ resources: { r1: 10, r2: 10, r3: 10, r4: 10 } }));
     db.rows.set(OUTPOST, outpostRow({ resources: { r1: 10_000_000, r2: 10_000_000, r3: 10_000_000, r4: 10_000_000 } }));
@@ -546,12 +568,6 @@ describe("outpost build rules", () => {
 describe("routes Flash refuses in an outpost", () => {
   const cases: [string, YardAction<z.ZodType, unknown>, Row, string][] = [
     ["recycle", yardRecycleAction, { id: 3 }, "You cannot Recycle buildings in Outposts."],
-    [
-      "build/cancel",
-      yardCancelBuildAction,
-      { id: 3 },
-      "You cannot stop the construction of a building in your Outposts.",
-    ],
     ["bank", yardBankAction, { all: 1 }, "Outposts bank automatically (Auto-Banking)."],
     ["academy/train", yardAcademyTrainAction, { monster: "C1", academy: 3 }, "That cannot be done in an outpost."],
     ["locker/start", yardLockerStartAction, { monster: "C5" }, "That cannot be done in an outpost."],
