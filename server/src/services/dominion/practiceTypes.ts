@@ -13,16 +13,25 @@ export type LiveFlingEvent =
   | { kind: "retreat"; t: number }
   | { kind: "championRetreat"; t: number; c: number };
 export type LayoutPosition = { id: number; x: number; y: number };
+/**
+ * The own yard a hatching order is for, the home yard without a cell. An order
+ * names the Control Center (`"hcc"`, also the default) or one Hatchery's own queue.
+ * `remote` runs an outpost with a Control Center of its own from the home one.
+ */
+type HatchPlace = { cell?: number; remote?: boolean };
+/** `keep` leaves outposts under damage protection out of the attack, so they keep it. */
+type AttackShields = { shields?: "keep" };
 export type PracticeAction =
   | { kind: "open" | "setup" | "start" }
   | { kind: "reset"; prepare?: boolean }
   | { kind: "refresh"; inspect?: number }
   | { kind: "advance"; seconds: number; inspect?: number }
-  | { kind: "hatch"; id: string; count: number }
-  | { kind: "hatch-remove"; hatchery: "hcc" | number; slot: number; count: "all" | number; monster?: string }
-  | { kind: "hatch-clear" }
-  | { kind: "hatch-preset-save"; slot: number; stacks: Preset }
-  | { kind: "hatch-preset-send"; slot: number }
+  | HatchPlace & { kind: "hatch"; hatchery?: "hcc" | number; id: string; count: number }
+  | HatchPlace & { kind: "hatch-remove"; hatchery: "hcc" | number; slot: number; count: "all" | number; monster?: string }
+  | HatchPlace & { kind: "hatch-clear"; hatchery?: "hcc" | number }
+  | HatchPlace & { kind: "hatch-preset-save"; slot: number; stacks: Preset }
+  | HatchPlace & { kind: "hatch-preset-send"; slot: number }
+  | { kind: "juice"; cell: number; monsters: Record<string, number> }
   | { kind: "champion"; type: number }
   | { kind: "scout" | "capture" | "repair" | "rebuild-traps" | "repeat"; cell: number }
   | { kind: "kit"; cell: number; kit: number }
@@ -31,9 +40,9 @@ export type PracticeAction =
   | { kind: "upgrade" | "fortify"; cell: number; id: number }
   | { kind: "move"; cell: number; id: number; x: number; y: number }
   | { kind: "layout"; cell: number; positions: LayoutPosition[] }
-  | { kind: "begin-attack"; cell: number }
+  | AttackShields & { kind: "begin-attack"; cell: number }
   | { kind: "attack-progress"; cell: number; attackId: string; tick: number; events: readonly LiveFlingEvent[]; finish?: boolean }
-  | { kind: "attack"; cell: number; drops: Drop[]; bombs?: CatapultShot[] };
+  | AttackShields & { kind: "attack"; cell: number; drops: Drop[]; bombs?: CatapultShot[] };
 interface PracticeTerrain {
   height?: number;
   /** Legacy terrain in saved battle views. */
@@ -60,6 +69,12 @@ export interface PracticeCell extends PracticeTerrain {
   kit: number;
   flinger?: number;
   battleEndsAt?: number;
+  /**
+   * For a yard the viewer could attack: their own yards whose Flinger reaches it,
+   * in the order an attack takes monsters (home, outposts without damage
+   * protection, then protected ones). Only these yards' monsters can be flung.
+   */
+  reachedBy?: number[];
   /** The viewer opened an empty attack on this player and may try again then. */
   waitUntil?: number;
 }
@@ -70,15 +85,46 @@ export interface PracticeYard extends PracticeCell {
   /** Fired traps of the viewer's own yard, and the price to put them all back. */
   firedTraps?: { count: number; cost: Stock };
 }
+/** Monsters waiting in a Hatchery's or the Control Center's queue. */
+export interface HatchStack { id: string; count: number }
+/** One of the viewer's own yards. Monsters live, hatch and fight from the yard they are in. */
+export interface YardArmy {
+  cell: number;
+  kind: "main" | "outpost";
+  housed: Record<string, number>;
+  /** Room in the Housing that works now. An army can be over it: it stays, and hatching waits. */
+  capacity: number;
+  used: number;
+  /** Flinger level, 0 without one, and its reach in tiles. */
+  flinger: number;
+  range: number;
+  /** Damage protection. An attack ends the home yard's, and an outpost's only if it gave a monster. */
+  shieldUntil: number;
+  /** No monsters move in or out while a battle runs here. */
+  underAttack: boolean;
+  /** In the order they take from the Control Center's queue. */
+  hatcheries: {
+    id: number; level: number; working: boolean;
+    /** `readyAt` is 0 while the Hatchery is broken. `stalled`: finished, and waiting for room in Housing. */
+    hatching: { id: string; readyAt: number; stalled?: true } | null;
+    /** Its own queue. A Control Center replaces it. */
+    queue: HatchStack[]; stacks: number; size: number;
+  }[];
+  /** The finished Control Center. `stacks` of `size` monsters fit, and `presets` is how many it offers in the yard itself. */
+  hcc: { level: number; working: boolean; queue: HatchStack[]; stacks: number; size: number; presets: number } | null;
+}
+/** The home yard's army, and what belongs to the whole seat: champions and presets. */
 export interface ArmyView {
   housed: Record<string, number>;
   capacity: number;
   used: number;
-  /** Occupied hatcheries correspond in order to the first entries of the shared queue. */
+  /** Occupied Hatcheries match the first entries of `queue`, in order. */
   hatcheries?: { id?: number; working: boolean; occupied: boolean }[];
-  /** The home Control Center can dispatch waiting stacks, including orders from an outpost. */
+  /** The home Control Center can dispatch waiting stacks. */
   hccWorking?: boolean;
+  /** The home yard's presets, and the one list every outpost shares. */
   hatchPresets?: Preset[];
+  outPresets?: Preset[];
   queue: { id: string; count: number; readyAt: number }[];
   champions: { t: number; l: number; hp: number; maxHp: number; active: boolean }[];
 }
@@ -95,7 +141,10 @@ export interface LiveDominionAttack {
   yard: PracticeYard;
   resources: Stock;
   defence: DefenderForces;
+  /** What the yards in reach housed when the attack opened. */
   housed: Record<string, number>;
+  /** The best Flinger among those yards. It sets how much one fling carries. Absent in older saves: level 4. */
+  flingerLevel?: number;
   attackerResources: Stock;
   attackerChampions: { t: number; l: number; hp: number; pl?: number; fb?: number; s?: "offensive" | "defensive" | "hybrid" }[];
   catapultLevel: number;
@@ -110,6 +159,8 @@ export interface ActivityEntry {
   yard?: { kind: "main" | "outpost"; cell: number; x: number; y: number };
   damage?: number;
   loot?: Stock;
+  /** Housed monsters lost with fallen Housing. */
+  housedLost?: number;
 }
 export interface PracticeView {
   preparing?: boolean;
@@ -124,6 +175,8 @@ export interface PracticeView {
   resources: Stock;
   cap: number;
   army: ArmyView;
+  /** Every yard the viewer owns, the home yard first. */
+  armies: YardArmy[];
   size: number;
   home: number;
   cells: PracticeCell[];
@@ -139,6 +192,7 @@ export interface PracticeView {
   hatchRemoveResult?: HatcheryRemoveReport;
   hatchClearResult?: HatcheryClearReport;
   hatchPresetResult?: PresetSendReport;
+  juiceResult?: { juiced: Record<string, number>; goo: number; lost: number; rate: number };
   lastBattle?: { cell: number; yard: PracticeYard; resources: Stock; replay: unknown };
 }
 

@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 
 import { applyLayout } from "./blueprint.js";
 import { construct, rebuildTraps } from "./construction.js";
-import { armyView } from "./economy.js";
-import { buildings, economySources, HOME, inspectYard, newWorld, type Site } from "./world.js";
+import { armiesView } from "./armies.js";
+import { buildings, HOME, inspectYard, newWorld, type Site } from "./world.js";
 
 const START = 1_900_000_000;
 const TRAPS = new Set([24, 117]);
@@ -61,20 +61,32 @@ test("traps that can't be paid for wait for the next try", () => {
   expect(home.firedTraps).toHaveLength(5);
 });
 
-test("outposts don't sell hatcheries, which would hatch nothing there", () => {
+test("outposts sell two Hatcheries, then a Control Center to level 2, and a Juicer, as in Map Room 2", () => {
   const w = newWorld(START, [{ alias: "Amber Lynx", bot: false }]);
   const post: Site = { ...w.sites[HOME + 1]!, kind: "outpost", owner: 0, stock: undefined,
-    buildings: { 1: { id: 1, t: 112, l: 1, x: -65, y: -65 }, 2: { id: 2, t: 13, l: 1, x: 200, y: 0 } } };
+    buildings: { 1: { id: 1, t: 112, l: 1, x: -65, y: -65, X: -65, Y: -65 }, 2: { id: 2, t: 15, l: 1, x: 200, y: 0, X: 200, Y: 0 } } };
   w.sites[post.id] = post;
-  // The one this outpost already has adds no hatchery to the queue.
-  const working = () => armyView(w.seats[0]!.economy, 1, [0], economySources(w, 0)).hatcheries!.filter(h => h.working).length;
-  const withPost = working();
-  delete w.sites[post.id];
-  expect(working()).toBe(withPost);
-  const before = { ...w.seats[0]!.economy.resources };
-  for (const type of [13, 16]) {
-    expect(() => construct(w, 0, post, { kind: "build", cell: post.id, type, x: 300, y: 0 })).toThrow("only hatch in your Dominion Yard");
-  }
-  expect(() => construct(w, 0, post, { kind: "upgrade", cell: post.id, id: 2 })).toThrow("would do nothing");
-  expect(w.seats[0]!.economy.resources).toEqual(before);
+  const { resources } = w.seats[0]!.economy;
+  /** Builds on the first free spot, so only the limits can refuse. */
+  const buy = (type: number) => {
+    for (let x = -600; x <= 600; x += 100) for (let y = -400; y <= 400; y += 100) {
+      try { return construct(w, 0, post, { kind: "build", cell: post.id, type, x, y }); }
+      catch (error) { if (!/already built|outside|edge|plot/i.test((error as Error).message)) throw error; }
+    }
+    throw new Error("no free spot");
+  };
+  const upgrade = (id: number) => construct(w, 0, post, { kind: "upgrade", cell: post.id, id });
+  const idsOf = (type: number) => Object.values(post.buildings!).filter(b => b.t === type).map(b => b.id);
+  Object.assign(resources, { r1: 2e7, r2: 2e7, r3: 2e7 });
+  expect(() => buy(16)).toThrow("needs other buildings");
+  buy(13);
+  buy(13);
+  expect(() => buy(13)).toThrow();
+  buy(16);
+  expect(armiesView(w, 0)[1]).toMatchObject({ cell: post.id, hcc: { level: 1, stacks: 7, size: 20 }, hatcheries: [{ working: true }, { working: true }] });
+  for (const id of idsOf(13)) { upgrade(id); upgrade(id); }
+  upgrade(idsOf(16)[0]!);
+  expect(() => upgrade(idsOf(16)[0]!)).toThrow();
+  buy(9);
+  expect(armiesView(w, 0)[1]!.hcc).toMatchObject({ level: 2, stacks: 10, size: 20, presets: 4 });
 });

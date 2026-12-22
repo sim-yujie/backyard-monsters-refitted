@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { hatchCost, maxTrainingLevel } from "../../game-data/monsterCatalogue.js";
 import { BUNKER_TYPE, readBunker } from "../yard/bunker.js";
+import { housedIn, setHoused } from "./armies.js";
 import { setGarrison } from "./bunker.js";
 import { buildings, HOME, newWorld, wild } from "./world.js";
 
@@ -68,12 +69,12 @@ test("removing Inferno troops from an owned outpost gives no Goo", () => {
     1: { id: 1, t: BUNKER_TYPE, l: 1, x: 0, y: 0 },
   } };
   w.sites[site.id] = site;
-  e.housed.IC1 = 3;
+  setHoused(w, w.sites[site.id]!, { IC1: 3 });
   const goo = e.resources.r4;
   setGarrison(w, 0, site, 1, "IC1", 3);
   expect(readBunker(site.buildings[1])).toEqual({ IC1: 3 });
   setGarrison(w, 0, site, 1, "IC1", 0);
-  expect(e.housed).toEqual({});
+  expect(housedIn(w, site)).toEqual({});
   expect(e.resources.r4).toBe(goo);
   expect(readBunker(site.buildings[1])).toEqual({});
 });

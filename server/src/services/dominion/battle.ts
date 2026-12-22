@@ -36,6 +36,7 @@ import {
   type AbandonedOutcome,
 } from "../base/combat/abandonedAttack.js";
 import { bombSpendOf, type BombAttacker, type BombSpend } from "../base/combat/bombSpend.js";
+import { championRoomOf } from "../base/combat/flingRoom.js";
 import { championsAfterDefence } from "../base/combat/defenderChampion.js";
 import type { CatapultShot, Drop, LiveFlingEvent } from "./practiceTypes.js";
 
@@ -72,6 +73,8 @@ export interface DominionBattleInput {
   readonly attackerChampions: readonly ChampionData[];
   /** The caller checks these against the attacker's event housing before running the battle. */
   readonly deployments: readonly DominionDeployment[];
+  /** What one fling carries, from the best Flinger in reach. A complete one by default. */
+  readonly flingRoom?: number;
   readonly bombs?: readonly Readonly<CatapultShot>[];
   /** Level and purse from the attacker's event yard at the start of the attack. */
   readonly catapult?: Readonly<BombAttacker>;
@@ -101,6 +104,7 @@ const atTick = (at = 0): number => {
 const dropOf = (
   { id, count, x, y, at }: DominionDeployment,
   champions: readonly ChampionData[],
+  room = dominionFlingPayload,
 ): FlingDrop => {
   if (!Number.isSafeInteger(count) || count < 1 || !inBounds(x, GRID_WIDTH) || !inBounds(y, GRID_HEIGHT)) {
     throw new RangeError("Choose a positive whole number of monsters and a point inside the yard.");
@@ -116,7 +120,7 @@ const dropOf = (
     armed = { ...event, monsters: {}, champion: { t, l, pl, fb, s, hp } };
   }
   const cost = flingCost(armed, LEVELS);
-  if (cost > dominionFlingPayload) throw new RangeError("The deployment exceeds the flinger's capacity.");
+  if (cost > room) throw new RangeError("The deployment exceeds the flinger's capacity.");
   return { ...armed, r: dropRadius(cost) };
 };
 
@@ -174,7 +178,7 @@ const checkBombPlan = (log: FlingLog, catapult: Readonly<BombAttacker>): void =>
 };
 
 const prepareBattle = ({
-  defender, seed, deployments, attackerChampions, bombs = [], catapult = { catapultLevel: 0, resources: null },
+  defender, seed, deployments, attackerChampions, bombs = [], catapult = { catapultLevel: 0, resources: null }, flingRoom,
 }: DominionBattleInput): PreparedBattle => {
   if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) throw new RangeError("Invalid combat seed.");
   if (deployments.length + bombs.length === 0 || deployments.length + bombs.length > MAX_CHECKPOINT_EVENTS) {
@@ -184,7 +188,7 @@ const prepareBattle = ({
 
   const championsSent = new Set<number>();
   const actions: PlannedAction[] = deployments.map((deployment, index) => {
-    const event = dropOf(deployment, attackerChampions);
+    const event = dropOf(deployment, attackerChampions, flingRoom);
     if (event.champion) {
       if (championsSent.has(event.champion.t)) throw new RangeError("A champion can be deployed once per battle.");
       championsSent.add(event.champion.t);
@@ -290,7 +294,7 @@ type LiveCombatLog = FlingLog & { readonly events: readonly Exclude<FlingEvent, 
 /** Freeze the charges and champion equipment from this attack's roster, not the browser's log. */
 export function liveFlingLog(
   seed: number, events: readonly LiveFlingEvent[], tick: number, housed: Readonly<Record<string, number>>,
-  champions: readonly ChampionData[], catapult: Readonly<BombAttacker>,
+  champions: readonly ChampionData[], catapult: Readonly<BombAttacker>, room = dominionFlingPayload,
 ): LiveCombatLog {
   if (!Number.isSafeInteger(tick) || tick < 0 || tick > DOMINION_BATTLE_TICK_LIMIT || events.length > MAX_CHECKPOINT_EVENTS) {
     throw new RangeError("Invalid attack checkpoint.");
@@ -337,7 +341,8 @@ export function liveFlingLog(
     } else if (!Object.keys(monsters).length) {
       throw new RangeError("Choose a monster or champion to deploy.");
     }
-    if (flingCost({ monsters }, LEVELS) > dominionFlingPayload) {
+    // A champion takes its own room first, as in Map Room 2.
+    if (flingCost({ monsters }, LEVELS) + championRoomOf(champion) > room) {
       throw new RangeError("The deployment exceeds the flinger's capacity.");
     }
     const payload = { monsters, ...(champion && { champion }) };

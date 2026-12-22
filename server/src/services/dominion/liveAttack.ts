@@ -1,12 +1,13 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
-import { ATTACK_COUNTDOWN_SECONDS, RETREAT_GRACE_SECONDS, ticks } from "../../game-rules/combat/index.js";
+import { ATTACK_COUNTDOWN_SECONDS, flingRoomAt, RETREAT_GRACE_SECONDS, ticks } from "../../game-rules/combat/index.js";
 import type { ChampionData } from "../../schemas/ChampionSchema.js";
 import { catapultLevelOf, type BombAttacker } from "../base/combat/bombSpend.js";
 import {
   DOMINION_BATTLE_TICK_LIMIT, dominionDefenderForces, liveFlingLog, replayDominionLive, type DominionBattleDefender,
 } from "./battle.js";
+import { attackSources, bestFlinger, rosterOf, sourcesHold, type AttackSource } from "./armies.js";
 import { assertAttackTarget, attackUsage, settleBattle, type PracticeFightResult } from "./fight.js";
 import type { LiveDominionAttack, LiveFlingEvent, PracticeAction } from "./practiceTypes.js";
 import {
@@ -24,6 +25,8 @@ export interface StoredDominionAttack {
   attackerChampions: ChampionData[];
   defenderChampions: ChampionData[];
   targetOwner: number | null;
+  /** What each yard in reach can send. The player sees only the total. */
+  sources: AttackSource[];
   /** The defence this battle was opened on, compared again when the first monsters land. */
   defenceKey?: string;
 }
@@ -55,7 +58,7 @@ const defenceKeyOf = (w: World, site: Site): string => JSON.stringify([
     ? w.seats[site.owner]!.economy.champion.filter(c => c.status === 0).map(c => c.t) : null,
 ]);
 
-function snapshot(w: World, slot: number, site: Site): StoredDominionAttack {
+function snapshot(w: World, slot: number, site: Site, shields?: "keep"): StoredDominionAttack {
   const attacker = w.seats[slot]!;
   const owner = site.owner === null ? undefined : w.seats[site.owner];
   const attackerChampions = structuredClone(attacker.economy.champion);
@@ -66,10 +69,12 @@ function snapshot(w: World, slot: number, site: Site): StoredDominionAttack {
     resources: { ...(owner?.economy.resources ?? campStock(site)) },
   };
   const defence = dominionDefenderForces({ ...defenderOf(target, defenderChampions), academy: wildAcademyOf(site) });
+  const sources = attackSources(w, slot, site.id, shields);
   return {
     attackerChampions,
     defenderChampions,
     targetOwner: site.owner,
+    sources,
     defenceKey: defenceKeyOf(w, site),
     view: {
       id: randomUUID(),
@@ -80,7 +85,8 @@ function snapshot(w: World, slot: number, site: Site): StoredDominionAttack {
       tick: 0,
       events: [],
       defence,
-      housed: { ...attacker.economy.housed },
+      housed: rosterOf(sources),
+      flingerLevel: bestFlinger(w, sources),
       attackerResources: { ...attacker.economy.resources },
       attackerChampions: attackerChampions.filter(entry => entry.status === 0)
         .map(({ t, l, hp, pl, fb, s }) => ({ t, l, hp, pl, fb, s })),
@@ -89,13 +95,13 @@ function snapshot(w: World, slot: number, site: Site): StoredDominionAttack {
   };
 }
 
-export function beginLiveAttack(w: World, slot: number, site: Site): void {
+export function beginLiveAttack(w: World, slot: number, site: Site, shields?: "keep"): void {
   const existing = w.seats[slot]?.combat;
   if (existing?.view.cell === site.id) return;
   const attacker = assertAttackTarget(w, slot, site);
   const usage = attackUsage(w, slot, site);
   // Nothing is reserved yet: the defender keeps every order until monsters land.
-  const combat = snapshot(w, slot, site);
+  const combat = snapshot(w, slot, site, shields);
   const landBy = Math.min(w.now + EMPTY_ATTACK_SECONDS, combat.view.endsAt);
   combat.view.landBy = landBy;
   combat.view.endsAt = Math.min(landBy + EMPTY_ATTACK_GRACE_SECONDS, combat.view.endsAt);
@@ -114,6 +120,7 @@ function landingRefusal(w: World, slot: number, combat: StoredDominionAttack, si
   if (yardUnderAttack(w, site.id) || combatantBusy(w, slot) || (site.owner !== null && combatantBusy(w, site.owner))) {
     return "Another battle started here first.";
   }
+  if (!sourcesHold(w, slot, combat.sources, combat.view.housed)) return "Your army changed before your monsters landed.";
   return defenceKeyOf(w, site) === combat.defenceKey ? null : "The yard changed before your monsters landed.";
 }
 
@@ -163,7 +170,8 @@ async function landIfArrived(w: World, slot: number, combat: StoredDominionAttac
 
 function checkpointLog(attack: StoredDominionAttack, events: readonly LiveFlingEvent[], tick: number) {
   try {
-    return liveFlingLog(attack.view.seed, events, tick, attack.view.housed, attack.attackerChampions, catapultOf(attack));
+    return liveFlingLog(attack.view.seed, events, tick, attack.view.housed, attack.attackerChampions, catapultOf(attack),
+      attack.view.flingerLevel === undefined ? undefined : flingRoomAt(attack.view.flingerLevel));
   } catch (error) {
     if (error instanceof RangeError) return refuse(error.message);
     throw error;
@@ -218,7 +226,7 @@ async function finishLiveAttack(w: World, slot: number, abandoned: boolean): Pro
       catapultOf(combat), log, abandoned ? DOMINION_BATTLE_TICK_LIMIT : view.tick, abandoned, view.defence);
     if (outcome.replay.events.some(event => event.kind === "fling" || event.kind === "bomb")) {
       const opponentYard = site.owner === null ? undefined : view.yard;
-      result = settleBattle(w, slot, site, outcome, view.resources, view.yard, opponentYard, {
+      result = settleBattle(w, slot, site, outcome, view.resources, combat.sources, view.yard, opponentYard, {
         cell: view.cell,
         drops: [],
         events: outcome.replay.events as readonly LiveFlingEvent[],
@@ -256,6 +264,6 @@ export async function repeatLiveAttack(
     return refuse("The old plan no longer fits this yard. Scout it and start another attack.");
   }
   attacker.usage = usage;
-  return settleBattle(w, slot, site, outcome, view.resources, view.yard,
+  return settleBattle(w, slot, site, outcome, view.resources, combat.sources, view.yard,
     site.owner === null ? undefined : view.yard);
 }

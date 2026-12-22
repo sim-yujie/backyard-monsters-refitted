@@ -1,12 +1,13 @@
 import { STARTER_KITS } from "../../game-data/starterKits.js";
 import { KRALLEN_TYPE } from "../../game-data/events/eventRewards.js";
 import { hatchCost, housingSpace, INFERNO_LISTED_MONSTERS, maxTrainingLevel } from "../../game-data/monsterCatalogue.js";
-import { championByType } from "../../game-rules/combat/index.js";
+import { championByType, flingCost, flingRoomAt } from "../../game-rules/combat/index.js";
 import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import { RESOURCE_KEYS } from "../base/economy/resourceBudget.js";
 import { bunkerPutty, readBunker } from "../yard/bunker.js";
 import { TAKEOVER_DAMAGE } from "../maproom/v2/takeoverRules.js";
 import { CHAMPION_STATUS, entryOf, maxHealthOf, statusOf } from "../yard/champion.js";
+import { attackSources, bestFlinger, freeRoom, housedIn, moveMonsters, ownYards, rosterOf, yardsReaching } from "./armies.js";
 import { armyView, hatch } from "./economy.js";
 import { setGarrison } from "./bunker.js";
 import { fight } from "./fight.js";
@@ -14,8 +15,9 @@ import { garrisonPlan, practiceDropPoints, type GarrisonOrder } from "./layout.j
 import { buildKit, capture } from "./play.js";
 import type { Drop } from "./practiceTypes.js";
 import { DAY, HOUR, dominionDailyBudget } from "./rules.js";
+import { LEVELS } from "./yardArmy.js";
 import {
-  buildings, canClaim, combatantBusy, economySources, distance, isHuman, kitsOf, price, PracticeRefusal, reachOf, SIZE, siteAt, startRepairs, territory, yardUnderAttack,
+  buildings, canClaim, combatantBusy, economySources, distance, isHuman, price, PracticeRefusal, reachOf, SIZE, siteAt, startRepairs, territory, yardUnderAttack,
   type Site, type World,
 } from "./world.js";
 
@@ -98,18 +100,50 @@ export const chooseBotTarget = (w: World, slot: number, raid: boolean): Site | u
   return closest;
 };
 
+/** Everything the player houses, in whichever yard. */
+const allHoused = (w: World, slot: number): Record<string, number> =>
+  rosterOf(ownYards(w, slot).map((site) => ({ cell: site.id, housed: housedIn(w, site) })));
+
+const rosterFor = (w: World, slot: number, raid: boolean): readonly Troop[] =>
+  dayOne(w) || isOpeningRaid(w, raid) ? OPENING : [...strategyOf(slot).recruits, ...veterans(allHoused(w, slot))];
+
+/**
+ * Bring the troops for this attack into yards whose Flinger reaches the target,
+ * as a player moves monsters by hand: only between own yards, and only while
+ * the Housing there has room.
+ */
+export const gatherBotArmy = (w: World, slot: number, target: Site, raid: boolean): void => {
+  const near = yardsReaching(w, slot)(target.id);
+  const far = ownYards(w, slot).filter((site) => !near.includes(site));
+  if (!far.length) return;
+  for (const { id, count } of rosterFor(w, slot, raid)) {
+    const space = housingSpace(id, maxTrainingLevel(id))!;
+    let missing = count - near.reduce((sum, site) => sum + (housedIn(w, site)[id] ?? 0), 0);
+    for (const from of far) {
+      for (const to of near) {
+        const moved = Math.min(missing, housedIn(w, from)[id] ?? 0, Math.floor(freeRoom(w, to) / space));
+        if (moved <= 0) continue;
+        moveMonsters(w, slot, from, to, { [id]: moved });
+        missing -= moved;
+      }
+    }
+  }
+};
+
 /** Use the same drop suggestions available when a player scouts the selected yard. */
 export const planBotDrops = (w: World, slot: number, target: Site, raid: boolean): Drop[] => {
   const seat = w.seats[slot]!;
   const strategy = strategyOf(slot);
   const opening = dayOne(w) || isOpeningRaid(w, raid);
-  const roster = opening ? OPENING : [...strategy.recruits, ...veterans(seat.economy.housed)];
+  const sources = attackSources(w, slot, target.id);
+  const housed = rosterOf(sources);
+  const room = flingRoomAt(bestFlinger(w, sources));
   const layout = buildings(target);
   const side = slot + target.hits.length;
   const drops: Drop[] = [];
 
-  for (const { id, count } of roster) {
-    const ready = Math.min(count, seat.economy.housed[id] ?? 0);
+  for (const { id, count } of rosterFor(w, slot, raid)) {
+    const ready = Math.min(count, housed[id] ?? 0, Math.floor(room / flingCost({ monsters: { [id]: 1 } }, LEVELS)));
     if (ready === 0) continue;
     const points = practiceDropPoints(layout, { monsters: { [id]: ready } }, { [id]: maxTrainingLevel(id) }, target.health, target.kind);
     const point = points[(side + (strategy.flank ? 2 * drops.length : 0)) % points.length];
@@ -144,7 +178,8 @@ const buildBotKit = (w: World, slot: number, site: Site): void => {
   const max = dayOne(w) ? 1 : strategyOf(slot).maxKit;
   const kit = STARTER_KITS.findLast(({ id, resources: cost }) =>
     id <= max && id > site.kit && resources.r1 >= cost.r1 && resources.r2 >= cost.r2 && resources.r3 >= cost.r3);
-  if (kit) buildKit(w, slot, site, kit.id);
+  // A garrison left in its bunkers stops the kit. The outpost then stays as it is.
+  try { if (kit) buildKit(w, slot, site, kit.id); } catch (error) { if (!canSkip(error)) throw error; }
 };
 
 export const claimAndBuild = (w: World, slot: number, site: Site): void => {
@@ -178,12 +213,12 @@ export const loadBunkers = (w: World, slot: number): void => {
 /**
  * Refill the army and the home bunkers from the bot's own Goo. The army has
  * first call on the Goo. The defenders hatch first, and the army takes their
- * room in housing once they are loaded.
+ * room in housing once they are loaded. Bots hatch at home only.
  */
 export const recruitBotArmy = (w: World, slot: number): void => {
-  const kits = kitsOf(w, slot);
   const e = w.seats[slot]!.economy;
-  const army = armyView(e, kits.length, kits, economySources(w, slot));
+  const army = armyView(e, economySources(w, slot));
+  const owned = allHoused(w, slot);
   if (army.queue.length > 0) return;
 
   // Keep a million Goo available for an ordinary camp takeover.
@@ -202,11 +237,11 @@ export const recruitBotArmy = (w: World, slot: number): void => {
     });
   };
   const troops = plan((dayOne(w) ? OPENING : strategyOf(slot).recruits)
-    .map(({ id, count }) => ({ id, count: count - (army.housed[id] ?? 0) })));
+    .map(({ id, count }) => ({ id, count: count - (owned[id] ?? 0) })));
   const defenders = plan(missingDefenders(w, slot)
     .map(({ monster, count }) => ({ id: monster, count: count - (army.housed[monster] ?? 0) })));
   for (const { id, count } of [...defenders, ...troops]) {
-    hatch(e, id, count, w.now, kits.length, kits, economySources(w, slot), true);
+    hatch(e, id, count, w.now, economySources(w, slot), true);
   }
 };
 
@@ -229,6 +264,7 @@ export async function botTurn(w: World, slot: number, raid: boolean): Promise<vo
   if (bare) buildBotKit(w, slot, bare);
 
   const target = budget.attacksLeft ? chooseBotTarget(w, slot, raid) : undefined;
+  if (target) gatherBotArmy(w, slot, target, raid);
   const drops = target ? planBotDrops(w, slot, target, raid) : [];
   if (target && drops.length > 0) {
     try {

@@ -472,6 +472,10 @@ export const push = (
  * once the Descent is beaten and the monster unlocked in the Inferno
  * Strongbox (`save.infernoRoster`), at its Inferno Academy level, paid in
  * Magma from the Inferno purse (`infernoHatchGate`'s refusals).
+ *
+ * `rush` is Hatch Rush's percentage for a monster started now. Monster
+ * Dominion passes 0, here and in the other planners: the weekend's boost is
+ * the normal game's alone.
  */
 export const planHatcheryAdd = (
   save: HatcherySave,
@@ -479,7 +483,8 @@ export const planHatcheryAdd = (
   monster: string,
   count: number,
   now: number,
-  outpostPercent = 0
+  outpostPercent = 0,
+  rush = weekendBoost("hatch", now)
 ) => {
   const inferno = infernoOnSurface(save, monster) ? infernoHatchGate(save, target, monster) : null;
   if (!inferno) {
@@ -525,8 +530,8 @@ export const planHatcheryAdd = (
     }
     added += 1;
     // What each single add did next, so a batch fills exactly as clicks did.
-    if (resolved.hcc) handOut(save, model, levels, weekendBoost("hatch", now));
-    else if (resolved.hatchery.monster === "") startNext(resolved.hatchery, queue, levels, weekendBoost("hatch", now));
+    if (resolved.hcc) handOut(save, model, levels, rush);
+    else if (resolved.hatchery.monster === "") startNext(resolved.hatchery, queue, levels, rush);
   }
 
   const cost = added * price;
@@ -572,7 +577,8 @@ export const planHatcheryRemove = (
   target: HatcheryTarget,
   slot: number,
   count: number | "all",
-  now: number
+  now: number,
+  rush = weekendBoost("hatch", now)
 ) => {
   const { levels, model } = modelOf(save);
   const resolved = targetOf(save, model, target, slot === 0);
@@ -589,7 +595,7 @@ export const planHatcheryRemove = (
     removed = 1;
     goo = gooOf(monster, hatchery.paidLevel);
     clear(hatchery);
-    if (!startNext(hatchery, hatchery.queue, levels, weekendBoost("hatch", now))) handOut(save, model, levels, weekendBoost("hatch", now));
+    if (!startNext(hatchery, hatchery.queue, levels, rush)) handOut(save, model, levels, rush);
   } else {
     const queue = resolved.hcc ? model.hcc : resolved.hatchery.queue;
     const stack = queue[slot - 1];

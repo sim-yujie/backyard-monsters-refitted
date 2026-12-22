@@ -3,8 +3,9 @@ import { toCombatYard } from "../../game-rules/combat/index.js";
 import { BaseType } from "../../enums/Base.js";
 import { Tribe, Tribes } from "../../enums/Tribes.js";
 import { damagePercent } from "../../game-rules/combat/damagePercent.js";
-import { axialR, MAX_MAIN_YARD_RANGE, outpostRange } from "../../game-rules/maproom/range.js";
+import { axialR } from "../../game-rules/maproom/range.js";
 import type { BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
+import type { JsonObject } from "../../types/JsonObject.js";
 import { baseValueOf, RESOURCE_KEYS } from "../base/economy/resourceBudget.js";
 import { empirePointsColumnValue } from "../base/calculateEmpirePoints.js";
 import { maskBuildings, maskHealth } from "../base/viewMask.js";
@@ -17,10 +18,11 @@ import { TRIBE_IDS, TRIBE_OF, tribeIdAt } from "../maproom/v2/tribeLayouts.js";
 import { costOf } from "../../game-data/buildingCosts.js";
 import { catchUpRepairs } from "../yard/catchUpRepairs.js";
 import { planRepair } from "../yard/repair.js";
+import { armiesView, flingerOf, flingRange, hatchInOutposts, ownYards, yardsReaching, type PooledArmies } from "./armies.js";
 import { startBotHours } from "./botHours.js";
 import { drawWorlds } from "./draw.js";
 import { armyView, createEconomy, hatch, settle, switchChampion, type Economy } from "./economy.js";
-import { practiceCamp, practiceCampSave, practiceHome } from "./layout.js";
+import { DOMINION_HOME_SEED, practiceCamp, practiceCampSave, practiceHome } from "./layout.js";
 import type { ActivityEntry, CatapultShot, Drop, LiveFlingEvent, PracticeCell, PracticeView, PracticeYard, Stock } from "./practiceTypes.js";
 import type { StoredDominionAttack } from "./liveAttack.js";
 import { DAY, dominionDailyBudget, dominionEndsAt, HOUR, type DominionDailyUsage } from "./rules.js";
@@ -29,8 +31,7 @@ import { dominionStorageCap } from "./yard.js";
 
 import { coord, SIZE, terrainAt, priorGround, isLand, type Ground } from "./terrain.js";
 export { coord, SIZE };
-// Identical generated footprint and building IDs for practice, preparation and the live draw.
-export const DOMINION_HOME_SEED = 13;
+export { DOMINION_HOME_SEED };
 export const HOME = 4 * SIZE + 4;
 export const STARTER = HOME + 1;
 const stock = (value: number): Stock => ({ r1: value, r2: value, r3: value, r4: value });
@@ -91,6 +92,8 @@ export interface Site {
   hits: number[];
   /** What a damaged camp has left. An untouched one holds the amounts of its Map Room 2 save, see `campStock`. */
   stock?: Stock;
+  /** An outpost's own Housing, Hatcheries and queues, as Map Room 2 stores them. The home yard's are on the seat's economy. */
+  monsters?: JsonObject;
   /** Traps used up in battle, kept so the owner can put them back where they stood. */
   firedTraps?: FiredTrap[];
 }
@@ -99,6 +102,10 @@ export interface FiredTrap { id: number; t: number; x: number; y: number }
 
 export interface World {
   terrainVersion?: 1;
+  /** Absent while a stored world still has one pooled army per seat. */
+  armyVersion?: 1;
+  /** Server only. */
+  pooledArmies?: PooledArmies;
   preparing?: boolean;
   revision: number;
   startsAt: number;
@@ -135,7 +142,7 @@ export const combatantBusy = (w: World, slot: number) =>
 
 /** What a player should hear about outside the event. Delivered after the world is saved. */
 export type WorldAlert = { slot: number } & (
-  | ({ kind: "attacked" | "lost" } & Required<Pick<ActivityEntry, "by" | "yard">> & Pick<ActivityEntry, "damage" | "loot">)
+  | ({ kind: "attacked" | "lost" } & Required<Pick<ActivityEntry, "by" | "yard">> & Pick<ActivityEntry, "damage" | "loot" | "housedLost">)
   | { kind: "ended"; rank: number; title: boolean });
 const alerts = new WeakMap<World, WorldAlert[]>();
 export const alertPlayer = (w: World, alert: WorldAlert) => {
@@ -259,14 +266,14 @@ export function newWorld(now: number, members?: { alias: string; bot: boolean; p
     } else {
       const type = [1, 2, 3, 4, 7][slot % 5]!;
       if (type !== 1) switchChampion(economy, type);
-      hatch(economy, "C12", 7, now, 0);
+      hatch(economy, "C12", 7, now);
     }
     return { home, alias, economy, samples: [], bot };
   });
   const home = sites[HOME]!;
   const end = dominionEndsAt(now);
   const world: World = {
-    terrainVersion: 1, revision: 0, shared: !!members, now, startsAt: now, elapsedAt: now, sites, seats, log: [],
+    terrainVersion: 1, armyVersion: 1, revision: 0, shared: !!members, now, startsAt: now, elapsedAt: now, sites, seats, log: [],
     nextBotAt: end, turn: 0, raidAt: members ? end : now + DAY + 1800,
     basePoints: baseValueOf(buildings(home)),
   };
@@ -318,15 +325,10 @@ export function adoptTerrain(w: World): void {
 
 export const territory = (w: World, slot: number) =>
   Object.values(w.sites).filter(s => s.kind === "outpost" && s.owner === slot);
-export const kitsOf = (w: World, slot: number) => territory(w, slot).map(s => s.kit);
 export const capOf = (w: World, slot: number) =>
   dominionStorageCap(buildings(w.sites[w.seats[slot]!.home]!), territory(w, slot).length);
 export const reachOf = (w: World, slot: number) => {
-  const sources = territory(w, slot).map(site => {
-    const flinger = Object.values(site.buildings ?? {}).find(b => b.t === 5);
-    return { id: site.id, range: outpostRange(flinger?.l ?? 0) };
-  });
-  sources.unshift({ id: w.seats[slot]!.home, range: MAX_MAIN_YARD_RANGE });
+  const sources = ownYards(w, slot).map(site => ({ id: site.id, range: flingRange(site) }));
   return (id: number, extra = 0) => sources.some(s => distance(s.id, id) <= s.range + extra);
 };
 
@@ -355,8 +357,7 @@ const publicCell = (w: World, s: Site, inRange: boolean, viewer: number, ground 
     shieldUntil: s.shield, repairAt: s.repairs,
     captureCost: s.kind === "main" ? 0 : price(w, viewer, s),
     canCapture: inRange && canClaim(w, viewer, s),
-    ...(s.owner === viewer && { flinger: s.kind === "main" ? 4
-      : Object.values(s.buildings ?? {}).find(b => b.t === 5)?.l ?? 0 }),
+    ...(s.owner === viewer && { flinger: flingerOf(s) }),
     battleEndsAt: yardUnderAttack(w, s.id)?.view.endsAt,
     ...(waitFor(w, viewer, s.owner) > w.now && { waitUntil: waitFor(w, viewer, s.owner) }),
   };
@@ -416,6 +417,7 @@ export function viewWorld(w: World, yard: Site | undefined, message: string, vie
   const p = w.seats[viewer]!;
   const budget = dominionDailyBudget(w.startsAt, w.now, p.usage);
   const reach = reachOf(w, viewer);
+  const reaching = yardsReaching(w, viewer);
   const ground = [];
   const cells: PracticeCell[] = [];
   if (!w.preparing) {
@@ -423,11 +425,17 @@ export function viewWorld(w: World, yard: Site | undefined, message: string, vie
       if (!reach(id, 2)) continue;
       const land = groundAt(id, w);
       const site = w.sites[id] ?? (isLand(land) ? generatedCamp(id) : undefined);
-      if (site) cells.push(publicCell(w, site, reach(id), viewer, land));
+      if (site) {
+        const from = reaching(id);
+        // Only on the viewer's own map: a stored yard also reaches the other side of a battle.
+        cells.push({
+          ...publicCell(w, site, from.length > 0, viewer, land),
+          ...(site.owner !== viewer && from.length > 0 && { reachedBy: from.map((yard) => yard.id) }),
+        });
+      }
       else ground.push(land);
     }
   }
-  const kits = kitsOf(w, viewer);
   const standings = scores(w, viewer);
   const finale = rankDominionFinale(w.startsAt, w.now, w.seats, p.alias);
   standings.sort((a, b) => b.points - a.points || a.alias.localeCompare(b.alias));
@@ -437,7 +445,7 @@ export function viewWorld(w: World, yard: Site | undefined, message: string, vie
   return {
     revision: w.revision, now: w.now, startsAt: w.startsAt, endsAt: dominionEndsAt(w.startsAt),
     day: budget?.day ?? 14, attacksLeft: budget?.attacksLeft ?? 0, switchesLeft: budget?.championSwitchesLeft ?? 0,
-    alias: p.alias, resources: p.economy.resources, cap: capOf(w, viewer), army: armyView(p.economy, kits.length, kits, economySources(w, viewer)),
+    alias: p.alias, resources: p.economy.resources, cap: capOf(w, viewer), army: armyView(p.economy, economySources(w, viewer)), armies: armiesView(w, viewer),
     size: SIZE, home: p.home, ground, cells,
     ...(yard?.owner === viewer && p.defence?.cell === yard.id && { lastBattle: p.defence }),
     ...(p.combat && { attack: p.combat.view }),
@@ -474,7 +482,8 @@ export function advanceEconomy(w: World, at: number) {
   // Settle from the pre-repair snapshots before advancing health to this tick.
   w.seats.forEach((seat, slot) => {
     const posts = territory(w, slot);
-    settle(seat.economy, at, posts.length, posts.map(s => s.kit), economySources(w, slot, posts));
+    settle(seat.economy, at, economySources(w, slot, posts));
+    hatchInOutposts(posts, from, at);
   });
   for (const s of Object.values(w.sites)) {
     if (yardUnderAttack(w, s.id)) continue;

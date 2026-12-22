@@ -8,16 +8,13 @@ import { finishBuildingJob } from "../yard/buildingJobs.js";
 import { planFortify } from "../yard/fortify.js";
 import { planUpgradeAction } from "../yard/upgrade.js";
 import { ClientSafeError } from "../../middleware/clientSafeError.js";
-import { HATCHERY_TYPE, HCC_TYPE } from "../yard/hatchery.js";
+import { wakeHatcheries } from "./armies.js";
 import { PRACTICE_EXPANSION } from "./layout.js";
 import { buildings, canClaim, refuse, type FiredTrap, type Site, type World } from "./world.js";
 
 export type ConstructionAction =
   | { kind: "build"; cell: number; type: number; x: number; y: number }
   | { kind: "upgrade" | "fortify"; cell: number; id: number };
-
-/** All hatching happens at the home Hatcheries, so these would do nothing in an outpost. */
-export const NO_USE_IN_OUTPOSTS: ReadonlySet<number> = new Set([HATCHERY_TYPE, HCC_TYPE]);
 
 /**
  * Validate and price the normal MR2 resource action, then complete just its
@@ -30,9 +27,6 @@ export function construct(w: World, slot: number, site: Site, action: Constructi
   }
   if (site.grant !== undefined && canClaim(w, site.grant, site)) {
     return refuse("This outpost is open for takeover.");
-  }
-  if (action.kind !== "fortify" && NO_USE_IN_OUTPOSTS.has(action.kind === "build" ? action.type : buildings(site)[String(action.id)]?.t ?? 0)) {
-    return refuse("Monsters only hatch in your Dominion Yard. This building would do nothing here.");
   }
   if (action.kind === "build" && (
     !Number.isSafeInteger(action.x) || !Number.isSafeInteger(action.y) || action.x % GRID !== 0 || action.y % GRID !== 0
@@ -66,6 +60,7 @@ export function construct(w: World, slot: number, site: Site, action: Constructi
   owner.economy.resources = resources;
   site.buildings = buildingdata;
   site.damage = damage;
+  wakeHatcheries(w, site);
   const name = costOf(building.t, "outpost")?.name ?? "Building";
   if (action.kind === "build") return `${name} built.`;
   if (action.kind === "upgrade") return `${name} upgraded to level ${building.l}.`;

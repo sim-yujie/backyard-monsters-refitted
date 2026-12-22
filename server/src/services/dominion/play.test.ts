@@ -177,7 +177,9 @@ test("one human can hatch, take the training camp, build, face a bot and repair"
   expect(built.yard?.kit).toBe(1);
   expect(Object.values(built.yard!.buildingdata).every(b => Number.isFinite(b.x) && Number.isFinite(b.y))).toBe(true);
   expect(built.yard?.shieldUntil).toBe(built.now + 12 * HOUR);
-  expect(built.army.capacity).toBeGreaterThan(opening.army.capacity);
+  // The kit's Housing is the outpost's own.
+  expect(built.army.capacity).toBe(opening.army.capacity);
+  expect(built.armies.map(({ cell, capacity }) => [cell, capacity > 0])).toEqual([[HOME, true], [STARTER, true]]);
   await play(w, { kind: "hatch", id: "C12", count: 7 }, start);
   const day2 = await play(w, { kind: "advance", seconds: DAY - 480 }, start);
   expect(day2.attacksLeft).toBe(100);

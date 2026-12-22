@@ -23,18 +23,23 @@ const combatEvent = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("retreat"), t: tick }),
   z.strictObject({ kind: z.literal("championRetreat"), t: tick, c: championType }),
 ]);
+const hatchery = z.union([z.literal("hcc"), z.number().int().positive()]);
+const hatchPlace = { cell: cell.optional(), remote: z.boolean().optional() };
+const shields = z.literal("keep").optional();
 const command = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.enum(["open", "setup", "start"]) }),
   z.strictObject({ kind: z.literal("reset"), prepare: z.boolean().optional() }),
   z.strictObject({ kind: z.literal("refresh"), inspect: cell.optional() }),
   z.strictObject({ kind: z.literal("advance"), seconds: z.number().int().min(1).max(86400), inspect: cell.optional() }),
-  z.strictObject({ kind: z.literal("hatch"), id, count }),
-  z.strictObject({ kind: z.literal("hatch-remove"), hatchery: z.union([z.literal("hcc"), z.number().int().positive()]),
+  z.strictObject({ kind: z.literal("hatch"), ...hatchPlace, hatchery: hatchery.optional(), id, count }),
+  z.strictObject({ kind: z.literal("hatch-remove"), ...hatchPlace, hatchery,
     slot: z.number().int().min(0).max(10), count: z.union([count, z.literal("all")]), monster: id.optional() }),
-  z.strictObject({ kind: z.literal("hatch-clear") }),
-  z.strictObject({ kind: z.literal("hatch-preset-save"), slot: z.number().int().min(0).max(5),
+  z.strictObject({ kind: z.literal("hatch-clear"), ...hatchPlace, hatchery: hatchery.optional() }),
+  z.strictObject({ kind: z.literal("hatch-preset-save"), ...hatchPlace, slot: z.number().int().min(0).max(5),
     stacks: z.array(z.tuple([id, count])).max(10) }),
-  z.strictObject({ kind: z.literal("hatch-preset-send"), slot: z.number().int().min(0).max(5) }),
+  z.strictObject({ kind: z.literal("hatch-preset-send"), ...hatchPlace, slot: z.number().int().min(0).max(5) }),
+  z.strictObject({ kind: z.literal("juice"), cell, monsters: z.record(z.string().regex(/^I?C[1-9][0-9]?$/), count)
+    .refine(monsters => Object.keys(monsters).length > 0) }),
   z.strictObject({ kind: z.literal("champion"), type: z.number().int().min(1).max(7) }),
   z.strictObject({ kind: z.enum(["scout", "capture", "repair", "rebuild-traps", "repeat"]), cell }),
   z.strictObject({ kind: z.literal("kit"), cell, kit: z.number().int().min(1).max(3) }),
@@ -46,11 +51,11 @@ const command = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("layout"), cell, positions: z.array(
     z.strictObject({ id: z.number().int().nonnegative(), ...point }),
   ).max(1500) }),
-  z.strictObject({ kind: z.literal("begin-attack"), cell }),
+  z.strictObject({ kind: z.literal("begin-attack"), cell, shields }),
   z.strictObject({ kind: z.literal("attack-progress"), cell, attackId: z.uuid(), tick, events: z.array(combatEvent).max(500),
     finish: z.boolean().optional() }),
   z.strictObject({
-    kind: z.literal("attack"), cell,
+    kind: z.literal("attack"), cell, shields,
     drops: z.array(z.strictObject({ id, count, ...point, at })).max(128),
     bombs: z.array(z.strictObject({ id: bombId, ...point, at })).max(3).optional(),
   }).refine(a => !!(a.drops.length || a.bombs?.length)),

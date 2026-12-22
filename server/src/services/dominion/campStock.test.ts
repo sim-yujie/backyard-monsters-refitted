@@ -67,7 +67,7 @@ test("camp loot gets the Goo bonus, then the camp bonus, as Map Room 2 banks it"
     defenderChampions: [], buildinghealthdata: {}, bombSpend: {}, refusedBombs: [], refusedDrops: [],
     replay: { events: [] },
   } as unknown as DominionBattleResult;
-  settleBattle(w, 0, camp, outcome, campStock(camp));
+  settleBattle(w, 0, camp, outcome, campStock(camp), []);
   expect(economy.resources).toMatchObject({ r1: 1_151, r4: Math.floor(Math.floor(1_003 * 1.25) * 1.15) });
   expect(economy.resources).toMatchObject(withCampLootBonus(withTribeGooBonus(loot, true, w.now), true));
 
@@ -76,6 +76,6 @@ test("camp loot gets the Goo bonus, then the camp bonus, as Map Room 2 banks it"
   w.sites[post.id] = post;
   w.now += DAY;
   economy.resources = { r1: 0, r2: 0, r3: 0, r4: 0 };
-  settleBattle(w, 0, post, outcome, { ...loot });
+  settleBattle(w, 0, post, outcome, { ...loot }, []);
   expect(economy.resources).toMatchObject({ r1: 1_001, r4: 1_003 });
 });

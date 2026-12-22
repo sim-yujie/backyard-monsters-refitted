@@ -23,6 +23,9 @@ import { yardBadRequestErr } from "../yard/yardErrors.js";
 import { TOWN_HALL_TYPE } from "../yardplanner/costs.js";
 import { MAX_EXPANSIONS, yardSize } from "../yardplanner/layoutGeometry.js";
 
+/** Identical footprint and building ids for practice, preparation and the live draw. */
+export const DOMINION_HOME_SEED = 13;
+
 /** Practice player yards use the fully expanded, centered plot. */
 export const PRACTICE_EXPANSION = MAX_EXPANSIONS;
 export const PRACTICE_PLOT = yardSize(PRACTICE_EXPANSION);

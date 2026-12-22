@@ -21,11 +21,11 @@ export const alertJob = (alert: WorldAlert) => {
     return plainJob("dominionEnded", `${EVENT} is over. You finished ${ordinal(alert.rank)} in your world.` +
       (alert.title ? " You earned the Dominion Champion title." : "") + " Open Events to see the final standings.");
   }
-  const { by, yard, damage = 0, loot = {} } = alert;
+  const { by, yard, damage = 0, loot = {}, housedLost } = alert;
   if (alert.kind === "lost") return attackJob("dominionOutpostLost", takenNoticeText(by, yard));
   return attackJob("dominionAttacked",
     yard.kind === "main" ? yardAttackNoticeText(by, damage, loot) : attackNoticeText(by, yard, damage, loot),
-    attackStats(damage, loot));
+    attackStats(damage, loot, housedLost));
 };
 
 export const ordinal = (n: number): string => {

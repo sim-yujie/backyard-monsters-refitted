@@ -2,6 +2,9 @@ import { Save } from "../../../database/models/save.model.js";
 import type { User } from "../../../database/models/user.model.js";
 import { BaseType } from "../../../enums/Base.js";
 import { postgres } from "../../../server.js";
+import { isShieldUp } from "./spendOrder.js";
+
+export { gaveAny, isShieldUp, spendOrder } from "./spendOrder.js";
 
 /**
  * Shielded outposts and an attack's sources (owner, 15 Dec 2026, desk card
@@ -25,9 +28,6 @@ import { postgres } from "../../../server.js";
  *   the shielded outposts it would take: smart moving asks the player, Repeat
  *   attack refuses (`autoAttack.ts`).
  */
-
-/** Whether a yard's damage protection runs at `now` (server seconds). */
-export const isShieldUp = (protectedUntil: unknown, now: number): boolean => Number(protectedUntil) > now;
 
 /** A shielded outpost in reach, as the warnings name it. */
 export interface ShieldedYard {
@@ -70,34 +70,3 @@ export const shieldedOutpostsAmong = async (
   }
   return found;
 };
-
-/**
- * The order an attack spends its sources in: the main yard first, then the
- * outposts without a shield, then the shielded ones, each group in the order
- * given.
- *
- * @param items - The sources.
- * @param idOf - Each one's base id.
- * @param mainBaseid - The player's main yard.
- * @param shielded - Whether a base id's shield runs now.
- */
-export const spendOrder = <T>(
-  items: readonly T[],
-  idOf: (item: T) => string,
-  mainBaseid: string,
-  shielded: (baseid: string) => boolean
-): T[] => {
-  const rank = (item: T): number => {
-    const baseid = idOf(item);
-    if (baseid === mainBaseid) return 0;
-    return shielded(baseid) ? 2 : 1;
-  };
-  return items
-    .map((item, index) => ({ item, index, rank: rank(item) }))
-    .sort((one, other) => one.rank - other.rank || one.index - other.index)
-    .map(({ item }) => item);
-};
-
-/** True when `counts` holds at least one monster. */
-export const gaveAny = (counts: Readonly<Record<string, number>> | undefined): boolean =>
-  Object.values(counts ?? {}).some((count) => count > 0);

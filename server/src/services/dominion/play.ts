@@ -1,9 +1,8 @@
 import { BaseType } from "../../enums/Base.js";
-import { maxTrainingLevel } from "../../game-data/monsterCatalogue.js";
 import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import { RESOURCE_KEYS } from "../base/economy/resourceBudget.js";
-import { cullHousing } from "../yard/housing.js";
-import { armyView, clearHatching, hatch, removeHatching, saveHatchPreset, sendHatchPreset, switchChampion } from "./economy.js";
+import { adoptArmies, homeOf, juice, orderAt } from "./armies.js";
+import { switchChampion } from "./economy.js";
 import { fight } from "./fight.js";
 import { construct, rebuildTraps } from "./construction.js";
 import { setGarrison } from "./bunker.js";
@@ -16,20 +15,11 @@ import type { PracticeAction, PracticeView } from "./practiceTypes.js";
 import { DAY, dominionEndsAt, HOUR, spendDominionAction } from "./rules.js";
 import { dominionSampleTimes } from "./scoring.js";
 import {
-  adoptTerrain, advanceEconomy, alertPlayer, coord, buildings, canClaim, combatantBusy, economySources, isHuman, kitsOf, price, PracticeRefusal,
+  adoptTerrain, advanceEconomy, alertPlayer, coord, buildings, canClaim, combatantBusy, isHuman, price, PracticeRefusal,
   reachOf, refuse, scores, siteAt, startRepairs, tell, viewWorld, yardUnderAttack, type Site, type World,
 } from "./world.js";
 import { planDominionStarterKit } from "./yard.js";
-
-function trimHousing(w: World, slot: number) {
-  const e = w.seats[slot]!.economy;
-  const kits = kitsOf(w, slot);
-  const { capacity, used } = armyView(e, kits.length, kits, economySources(w, slot));
-  if (used > capacity) {
-    const levels = Object.fromEntries(Object.keys(e.housed).map(id => [id, maxTrainingLevel(id)]));
-    e.housed = cullHousing(e.housed, capacity, levels).housed;
-  }
-}
+import { ACADEMY } from "./yardArmy.js";
 
 export function capture(w: World, slot: number, site: Site) {
   if (yardUnderAttack(w, site.id) || (site.owner !== null && combatantBusy(w, site.owner))) {
@@ -48,6 +38,8 @@ export function capture(w: World, slot: number, site: Site) {
     site.damage = 0;
     site.stock = undefined;
   }
+  // Housed and hatching monsters are lost with the yard. Bunker garrisons stand in its buildings, and stay.
+  delete site.monsters;
   site.owner = slot;
   site.kind = "outpost";
   delete site.generated;
@@ -58,7 +50,6 @@ export function capture(w: World, slot: number, site: Site) {
   if (previous !== null) {
     const loser = w.seats[previous]!;
     if (loser.defence?.cell === site.id) delete loser.defence;
-    trimHousing(w, previous);
     const lost = { by: player.alias, yard: { kind: "outpost", cell: site.id, ...coord(site.id) } } as const;
     tell(w, player.alias + " captured your outpost.", previous, { kind: "lost", ...lost });
     alertPlayer(w, { slot: previous, kind: "lost", ...lost });
@@ -77,16 +68,16 @@ export function buildKit(w: World, slot: number, site: Site, kit: number) {
   if (site.kind !== "outpost" || site.owner !== slot) refuse("Choose your own outpost.");
   const e = w.seats[slot]!.economy;
   const plan = planDominionStarterKit({
-    type: BaseType.OUTPOST, buildingdata: site.buildings, buildinghealthdata: site.health,
+    type: BaseType.OUTPOST, buildingdata: site.buildings, buildinghealthdata: site.health, monsters: site.monsters, academy: ACADEMY,
   }, e.resources, kit, w.now);
   e.resources = plan.resources;
   site.kit = kit;
   site.buildings = plan.slices.buildingdata;
+  site.monsters = plan.slices.monsters;
   site.health = {};
   site.damage = 0;
   site.repairs = 0;
   delete site.firedTraps;
-  trimHousing(w, slot);
 }
 
 const overloaded = (err: unknown): boolean =>
@@ -94,6 +85,7 @@ const overloaded = (err: unknown): boolean =>
 
 async function advance(w: World, until: number) {
   adoptTerrain(w);
+  adoptArmies(w);
   startBotHours(w);
   const end = dominionEndsAt(w.startsAt);
   const to = Math.min(until, end);
@@ -156,8 +148,9 @@ export async function play(w: World, action: PracticeAction, now: number, slot =
     refuse(w.shared ? "This event has ended." : "This practice season is over. Reset to start a new one.");
   }
   const e = player.economy;
-  const site = "cell" in action ? siteAt(w, action.cell) : undefined;
-  if ("cell" in action && action.kind !== "attack-progress" && (!site || !reachOf(w, slot)(site.id, 2))) {
+  // A hatching order without a cell is for the home yard.
+  const site = "cell" in action && action.cell !== undefined ? siteAt(w, action.cell) : undefined;
+  if ("cell" in action && action.cell !== undefined && action.kind !== "attack-progress" && (!site || !reachOf(w, slot)(site.id, 2))) {
     refuse("This yard is beyond your sight.");
   }
   if ((player.combat || combatantBusy(w, slot)) && !["open", "setup", "refresh", "scout", "begin-attack", "attack-progress", "advance"].includes(action.kind)) {
@@ -168,7 +161,7 @@ export async function play(w: World, action: PracticeAction, now: number, slot =
       action.kind !== "scout") refuse("An attacker still has a takeover claim on this outpost.");
   let message = "";
   let lastBattle: PracticeView["lastBattle"];
-  const hatching: Pick<PracticeView, "hatchResult" | "hatchRemoveResult" | "hatchClearResult" | "hatchPresetResult"> = {};
+  const results: Pick<PracticeView, "hatchResult" | "hatchRemoveResult" | "hatchClearResult" | "hatchPresetResult" | "juiceResult"> = {};
   let shown = site;
   switch (action.kind) {
     case "setup":
@@ -182,32 +175,18 @@ export async function play(w: World, action: PracticeAction, now: number, slot =
     case "hatch-clear":
     case "hatch-preset-save":
     case "hatch-preset-send": {
-      const kits = kitsOf(w, slot);
-      const sources = economySources(w, slot);
       try {
-        switch (action.kind) {
-          case "hatch":
-            hatching.hatchResult = hatch(e, action.id, action.count, w.now, kits.length, kits, sources, true);
-            if (hatching.hatchResult.added) message = "Hatchery queue updated.";
-            break;
-          case "hatch-remove":
-            hatching.hatchRemoveResult = removeHatching(e, action, kits, sources);
-            break;
-          case "hatch-clear":
-            hatching.hatchClearResult = clearHatching(e, kits.length, sources);
-            break;
-          case "hatch-preset-save":
-            saveHatchPreset(e, action.slot, action.stacks);
-            break;
-          case "hatch-preset-send":
-            hatching.hatchPresetResult = sendHatchPreset(e, action.slot, sources);
-            break;
-        }
+        Object.assign(results, orderAt(w, slot, site ?? homeOf(w, slot), action));
+        if (results.hatchResult?.added) message = "Hatchery queue updated.";
       } catch (err) {
         refuse(err instanceof Error ? err.message : "Unable to update the hatchery.");
       }
       break;
     }
+    case "juice":
+      results.juiceResult = juice(w, slot, site!, action.monsters);
+      message = "Monsters juiced.";
+      break;
     case "champion": {
       const change = spendDominionAction(w.startsAt, w.now, "switch-champion", player.usage);
       if (!change.ok) return refuse("You can switch champions once per day.");
@@ -259,12 +238,13 @@ export async function play(w: World, action: PracticeAction, now: number, slot =
       if ("events" in plan && plan.events && plan.tick !== undefined) {
         ({ message, lastBattle } = await repeatLiveAttack(w, slot, site!, plan.events, plan.tick));
       } else {
-        ({ message, lastBattle } = await fight(w, slot, site!, plan.drops, plan.bombs, action.kind === "repeat"));
+        ({ message, lastBattle } = await fight(w, slot, site!, plan.drops, plan.bombs, action.kind === "repeat",
+          action.kind === "attack" ? action.shields : undefined));
       }
       break;
     }
     case "begin-attack":
-      beginLiveAttack(w, slot, site!);
+      beginLiveAttack(w, slot, site!, action.shields);
       break;
     case "attack-progress":
       ({ message, lastBattle } = await advanceLiveAttack(w, slot, action));
@@ -285,7 +265,7 @@ export async function play(w: World, action: PracticeAction, now: number, slot =
     const preview = viewWorld(w, w.sites[player.home], message, slot);
     return { ...preview, preparing: true, standings: [], cells: [], ground: [] };
   }
-  const view = { ...viewWorld(w, shown, message, slot), ...hatching };
+  const view = { ...viewWorld(w, shown, message, slot), ...results };
   if (lastBattle) view.lastBattle = lastBattle;
   return view;
 }

@@ -122,6 +122,10 @@ describe("a bot's seat reads like any other player's", () => {
     expect(bot.yard[String(bot.id)]!.m).toEqual({ [bot.monster]: bot.count });
   });
 
+  test("a stored battle never says which yards the attacker sent from", async () => {
+    for (const bot of [false, true]) expect(JSON.stringify((await attackViewer(bot, "main")).view.lastBattle)).not.toContain("reachedBy");
+  });
+
   test("no player is sent what decides when bots play", () => {
     const w = makeWorld(true);
     w.nextBotAt = 1_900_123_457;

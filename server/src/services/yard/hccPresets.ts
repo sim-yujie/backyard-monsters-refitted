@@ -285,7 +285,8 @@ export const planPresetSend = (
   slot: number,
   remote: boolean,
   now: number,
-  outpostPercent = 0
+  outpostPercent = 0,
+  rush = weekendBoost("hatch", now)
 ) => {
   const context = hccContext(save, main, remote);
   slotOrThrow(context, slot);
@@ -297,7 +298,6 @@ export const planPresetSend = (
   const extra = yardKindOf(save) === "outpost" ? Math.max(0, outpostPercent) : 0;
   const goo = numberOf(save.resources?.r4);
   const magmaPurse = magmaHeld(save);
-  const rush = weekendBoost("hatch", now);
 
   let added = 0;
   let cost = 0;

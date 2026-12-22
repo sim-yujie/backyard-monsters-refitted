@@ -11,7 +11,10 @@ import { storedDamage } from "../base/storedDamage.js";
 import { OUTPOST_PROTECTION_SECONDS, TAKEOVER_GRANT_SECONDS } from "../maproom/v2/takeoverGrant.js";
 import { TAKEOVER_DAMAGE } from "../maproom/v2/takeoverRules.js";
 import { creditResources } from "../yard/credit.js";
+import { flingRoomAt } from "../../game-rules/combat/index.js";
 import { simulateDominionBattleInWorker, type DominionBattleResult } from "./battle.js";
+import { attackSources, bestFlinger, loseHousing, rosterOf, spendArmy, type AttackSource } from "./armies.js";
+import { housingLossLine, lostCount } from "../base/combat/housingLoss.js";
 import type { CatapultShot, Drop, LiveFlingEvent, PracticeView, PracticeYard, Stock } from "./practiceTypes.js";
 import { HOUR, spendDominionAction } from "./rules.js";
 import { buildings, campStock, capOf, combatantBusy, groundAt, inspectYard, isCurrentSite, isHuman, reachOf, refuse, saveBattleSite, tell, alertPlayer, coord, waitFor, wildAcademyOf, yardUnderAttack, type FiredTrap, type Seat, type Site, type World } from "./world.js";
@@ -26,7 +29,7 @@ export const attackUsage = (w: World, slot: number, target: Site) => {
   return refuse("The event is closed to attacks.");
 };
 
-/** Validate the combined army before the worker runs, including repeated entries for the same troop. */
+/** Validate the army of the yards in reach before the worker runs, including repeated entries for the same troop. */
 const checkHousing = (housed: Readonly<Record<string, number>>, drops: readonly Drop[]): void => {
   const requested = new Map<string, number>();
   for (const { id, count } of drops) {
@@ -91,11 +94,12 @@ export function assertAttackTarget(w: World, slot: number, site: Site): Seat {
 }
 
 async function resolveFight(
-  w: World, slot: number, site: Site, drops: Drop[], bombs: CatapultShot[], repeat: boolean,
+  w: World, slot: number, site: Site, drops: Drop[], bombs: CatapultShot[], repeat: boolean, shields?: "keep",
 ): Promise<PracticeFightResult> {
   const attacker = assertAttackTarget(w, slot, site);
   const usage = attackUsage(w, slot, site);
-  checkHousing(attacker.economy.housed, drops);
+  const sources = attackSources(w, slot, site.id, shields);
+  checkHousing(rosterOf(sources), drops);
 
   const now = w.now;
   const ownerSlot = site.owner;
@@ -124,6 +128,7 @@ async function resolveFight(
       land: terrain.lf,
     },
     deployments: army,
+    flingRoom: flingRoomAt(bestFlinger(w, sources)),
     bombs: shots,
     catapult: {
       catapultLevel: shots.length > 0 ? catapultLevelOf({ buildingdata: buildings(home) }) : 0,
@@ -148,7 +153,7 @@ async function resolveFight(
     drops: outcome.acceptedDrops.map((index) => army[index]!),
     ...(outcome.acceptedBombs.length > 0 && { bombs: outcome.acceptedBombs.map((index) => shots[index]!) }),
   } : undefined;
-  return settleBattle(w, slot, site, outcome, resources, attackerYard, defenderYard, acceptedPlan);
+  return settleBattle(w, slot, site, outcome, resources, sources, attackerYard, defenderYard, acceptedPlan);
 }
 
 /**
@@ -160,7 +165,7 @@ const defenceYard = (
 ): PracticeYard => ({ ...yard, mine: true, inRange: true, canCapture: false, captureCost: 0 });
 
 export function settleBattle(
-  w: World, slot: number, site: Site, outcome: DominionBattleResult, resources: Stock,
+  w: World, slot: number, site: Site, outcome: DominionBattleResult, resources: Stock, sources: readonly AttackSource[],
   attackerYard?: PracticeYard, defenderYard?: PracticeYard,
   repeat?: Seat["repeat"], liveEvents?: readonly LiveFlingEvent[],
 ): PracticeFightResult {
@@ -183,11 +188,9 @@ export function settleBattle(
   const name = owner?.alias ?? attackerYard?.name ?? "a Wild Monster camp";
   saveBattleSite(w, site);
 
-  for (const [id, count] of Object.entries(outcome.flung)) {
-    const left = attacker.economy.housed[id]! - count;
-    if (left > 0) attacker.economy.housed[id] = left;
-    else delete attacker.economy.housed[id];
-  }
+  spendArmy(w, slot, sources, outcome.flung);
+  // The battle was fought on the health it opened with, which repairs may have moved since.
+  const housingLoss = owner ? loseHousing(w, site, attackerYard?.buildinghealthdata ?? site.health, outcome.buildinghealthdata) : null;
   const sentChampions = new Set(outcome.replay.events.flatMap(event =>
     event.kind === "fling" && event.champion ? [event.champion.t] : []));
   attacker.economy.champion = attacker.economy.champion.map(champion =>
@@ -211,13 +214,14 @@ export function settleBattle(
   site.lastHit = now;
   site.grant = site.kind === "outpost" && damage >= TAKEOVER_DAMAGE ? slot : undefined;
 
-  const defended = `${attacker.alias} attacked your yard and left it at ${damage}% damage.`;
+  const fell = housingLossLine(housingLoss);
+  const defended = `${attacker.alias} attacked your yard and left it at ${damage}% damage.` + (fell ? ` ${fell}` : "");
   if (owner && ownerSlot !== null && defenderYard) {
     owner.defence = { cell: site.id, yard: defenceYard(defenderYard), resources, replay: outcome.replay };
     const lost = Object.fromEntries(RESOURCE_KEYS.map(key =>
       [key, Math.max(0, Math.floor(before[key] - taken.resources[key]))])) as Stock;
     const details = {
-      by: attacker.alias, damage, loot: lost,
+      by: attacker.alias, damage, loot: lost, ...(fell && { housedLost: lostCount(housingLoss) }),
       yard: { kind: site.kind === "main" ? "main" : "outpost", cell: site.id, ...coord(site.id) },
     } as const;
     tell(w, defended, ownerSlot, { kind: "attacked", ...details });
@@ -236,12 +240,12 @@ export function settleBattle(
 
 /** Players and practice opponents use one authoritative attack and settlement path. */
 export async function fight(
-  w: World, slot: number, site: Site, drops: Drop[], bombs: CatapultShot[] = [], repeat = false,
+  w: World, slot: number, site: Site, drops: Drop[], bombs: CatapultShot[] = [], repeat = false, shields?: "keep",
 ): Promise<PracticeFightResult> {
   if (fightLocks.has(w)) return refuse("A battle is already running in this practice world.");
   fightLocks.add(w);
   try {
-    return await resolveFight(w, slot, site, drops, bombs, repeat);
+    return await resolveFight(w, slot, site, drops, bombs, repeat, shields);
   } finally {
     fightLocks.delete(w);
   }

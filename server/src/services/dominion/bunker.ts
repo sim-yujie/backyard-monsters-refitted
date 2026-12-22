@@ -4,11 +4,12 @@ import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import { BUNKER_TYPE, BUNKERABLE_MONSTERS, planBunkerFill, planBunkerRemove, readBunker } from "../yard/bunker.js";
 import { creditResources } from "../yard/credit.js";
 import { readHoused } from "../yard/production.js";
+import { housedIn, setHoused } from "./armies.js";
 import { buildings, capOf, refuse, type Site, type World } from "./world.js";
 
 const ACADEMY = Object.fromEntries(BUNKERABLE_MONSTERS.map((id) => [id, { level: maxTrainingLevel(id) }]));
 
-/** Set the desired count of one species. The stock and housing are the event seat's alone. */
+/** Set the desired count of one species. A bunker fills from its own yard's Housing. */
 export function setGarrison(w: World, slot: number, site: Site, id: number, monster: string, count: number): void {
   if (w.sites[site.id] !== site || site.owner !== slot || site.kind === "wild") refuse("Choose your own yard.");
   if (!Number.isSafeInteger(count) || count < 0) refuse("Choose a whole number of monsters.");
@@ -27,7 +28,7 @@ export function setGarrison(w: World, slot: number, site: Site, id: number, mons
     buildinghealthdata: site.health,
     resources: e.resources,
     poolCap: capOf(w, slot),
-    monsters: { housed: e.housed },
+    monsters: { housed: housedIn(w, site) },
     academy: ACADEMY,
   };
 
@@ -37,7 +38,7 @@ export function setGarrison(w: World, slot: number, site: Site, id: number, mons
       const putty = fill.report.cost.r3;
       if (e.resources.r3 < putty) refuse("You need more Putty to fill this Monster Bunker.");
       site.buildings = fill.slices.buildingdata;
-      e.housed = readHoused(fill.slices.monsters);
+      setHoused(w, site, readHoused(fill.slices.monsters));
       e.resources.r3 -= putty;
     } else {
       // The normal MR2 removal juices surface troops when possible. They
