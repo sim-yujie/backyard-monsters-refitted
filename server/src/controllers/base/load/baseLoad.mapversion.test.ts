@@ -335,22 +335,21 @@ describe("an attack load with smart moves", () => {
   });
 });
 
-describe("the alliance change to the loot, for the battle's counter", () => {
+describe("what the landing adds to the loot, served for the battle's counter", () => {
   const NEAR_CAMP = campId(243, 209);
 
-  test("an attack load leaves it out without an alliance", async () => {
+  test("a Map Room 2 camp's extra, without an alliance", async () => {
     expect(await load(NEAR_CAMP, 2)).toBeNull();
-    expect(answered).toHaveProperty("attackerlevel");
-    expect(answered).not.toHaveProperty("lootpercent");
+    expect(answered.lootextras).toEqual({ camp: 15 });
   });
 
   for (const type of [AllianceType.MIDAS, AllianceType.CONQUEST]) {
-    test(`an attack load serves a ${type} member's`, async () => {
+    test(`a ${type} member's alliance change with it`, async () => {
       alliance = { type, stars: {} };
       const { loot } = bonusesFor(type, {});
       expect(loot).not.toBe(0);
       expect(await load(NEAR_CAMP, 2)).toBeNull();
-      expect(answered.lootpercent).toBe(loot);
+      expect(answered.lootextras).toEqual({ alliance: loot, camp: 15 });
     });
   }
 });
