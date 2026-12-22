@@ -139,7 +139,7 @@ describe("a Moloch tribe attack's end", () => {
       "Magma: 0",
     ]);
     expect(modal.querySelector(".attack-end__storage")?.textContent).toBe(
-      "Your Inferno storage was full, so some loot was lost.",
+      "Your Bone storage was full, so some was lost.",
     );
     expect(showResources).toHaveBeenCalledTimes(1);
     expect(showResources).toHaveBeenCalledWith({ r1: 2_000, r2: 1_080, r3: 0, r4: 0 });
