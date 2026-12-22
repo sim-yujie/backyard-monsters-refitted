@@ -1,3 +1,4 @@
+import { nextFameWeek, whyNoFame } from "@/game/fame/fameText";
 import type { HelpedFameRow } from "@/game/wasteland/helped";
 import { fameStar } from "@/ui/fame/fameStar";
 import { giveFameButton } from "@/ui/fame/GiveFameWindow";
@@ -5,6 +6,13 @@ import { Popup } from "@/ui/Popup";
 import { badgeUrl } from "./WastelandRoomHud";
 import "@/ui/styles/wasteland-room.css";
 import "@/ui/styles/kit-modes.css";
+
+const nextFame = (): HTMLElement => {
+  const next = document.createElement("p");
+  next.className = "wl-helped-note__next";
+  next.textContent = whyNoFame({ can: false, reason: "usedThisWeek", nextAt: nextFameWeek() });
+  return next;
+};
 
 /** The note's words: the caller's "who helped", or the helper's thank-you (patch 11.10). */
 const WORDS = {
@@ -33,7 +41,7 @@ export const helpedNote = (
   fame: readonly HelpedFameRow[] = []
 ): Popup => {
   const words = WORDS[kind];
-  const popup = new Popup({ title: words.title, className: `wl-helped-note kit win-wasteland wl-helped-note--${kind}`, onClose });
+  const popup = new Popup({ title: words.title, className: `wl-helped-note kit win-wasteland wl-helped-note--${kind}${fame.length > 0 ? " wl-helped-note--fame" : ""}`, onClose });
   const head = document.createElement("div");
   head.className = "wl-helped-note__head";
   const horn = document.createElement("img");
@@ -82,6 +90,8 @@ export const helpedNote = (
           given.className = "wl-helped-note__given";
           given.append(fameStar(), "Given");
           item.append(given);
+          // Why the other buttons went.
+          if (offers.length > 1) actions.prepend(nextFame());
         },
         // Given on another device meanwhile, say.
         onRefused: dropOffers,

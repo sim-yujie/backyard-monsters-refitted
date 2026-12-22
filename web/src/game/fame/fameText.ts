@@ -25,6 +25,13 @@ export const GIVE_FAME = "Give fame";
 
 const DAY_S = 86_400;
 
+/** The next Monday, 00:00 UTC, when a new fame can be given (server `services/fame/fame.ts`); unix seconds. */
+export const nextFameWeek = (nowS: number = Date.now() / 1000): number => {
+  const day = Math.floor(nowS / DAY_S);
+  // 1 January 1970 was a Thursday.
+  return (day + 7 - ((day + 3) % 7)) * DAY_S;
+};
+
 /**
  * Why fame cannot be given, for the greyed button. Days and dates are the
  * player's own clock's: the week starts on Monday 00:00 UTC, which is Sunday
@@ -40,8 +47,8 @@ export const whyNoFame = (give: Extract<FameGive, { can: false }>, nowS: number 
     }
     case "recently":
       return give.nextAt === undefined
-        ? "Fame given"
-        : `Fame again ${new Date(give.nextAt * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
+        ? "Given"
+        : `Given · again ${new Date(give.nextAt * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
     case "lowLevel":
       return "Level 20 to give fame";
     default:

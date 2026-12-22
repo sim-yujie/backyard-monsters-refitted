@@ -911,3 +911,38 @@
   color: #ffe9a8;
   font-family: var(--font-display);
 }
+
+/* On the board beside OK once given: when the others can get one. */
+.wl-helped-note__next {
+  margin: 0 auto 0 10px;
+  align-self: center;
+  color: var(--kit-ink);
+  font-weight: 700;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.wl-helped-note--fame.panel {
+  width: min(430px, calc(100vw - 32px));
+}
+
+/* A short screen (a phone on its side, a small tablet): two beside each other, so all four are in sight over OK. */
+@media (max-height: 600px) and (orientation: landscape) {
+  .wl-helped-note--fame.panel {
+    width: min(720px, calc(100vw - 32px));
+    max-width: none;
+  }
+
+  .wl-helped-note--fame .wl-helped-note__line--fame {
+    min-height: 0;
+    padding-block: 5px;
+  }
+
+  .wl-helped-note--fame .wl-helped-note__actions {
+    margin-top: var(--space-1);
+  }
+
+  .wl-helped-note--fame .wl-helped-note__list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

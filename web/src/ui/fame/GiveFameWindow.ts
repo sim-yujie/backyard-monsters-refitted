@@ -33,6 +33,14 @@ export interface GiveFameOptions {
   readonly onRefused?: (give: FameGive) => void;
 }
 
+/** Longer than this, a name is set smaller, to stay whole on one line. */
+const LONG_NAME = 15;
+
+const nameOf = (to: FameTo, className = ""): HTMLElement => {
+  const long = to.username.length > LONG_NAME ? "fame-give__name--long" : "";
+  return el("strong", `fame-give__name ${className} ${long}`.trim().replace(/ +/g, " "), to.username);
+};
+
 /** Opens the window on its reasons. */
 export const openGiveFame = (options: GiveFameOptions): Popup => {
   const { to } = options;
@@ -42,7 +50,7 @@ export const openGiveFame = (options: GiveFameOptions): Popup => {
   const pick = (focus?: FameReason): void => {
     const body = el("div", "fame-give");
     const head = el("p", "fame-give__to");
-    head.append(el("span", "fame-give__name", to.username), el("span", "fame-give__week", FAME_TEXT.week));
+    head.append(nameOf(to), el("span", "fame-give__week", FAME_TEXT.week));
     const list = el("div", "fame-give__reasons");
     for (const reason of FAME_REASONS) {
       const button = btn("btn--outline fame-give__reason", "", () => sure(reason));
@@ -52,6 +60,7 @@ export const openGiveFame = (options: GiveFameOptions): Popup => {
     }
     body.append(head, list);
     popup.setContent(body);
+    popup.element.classList.remove("fame-popup--sure");
     if (focus) list.querySelector<HTMLButtonElement>(`[data-reason="${focus}"]`)?.focus();
   };
 
@@ -60,13 +69,11 @@ export const openGiveFame = (options: GiveFameOptions): Popup => {
     const plate = el("div", "fame-give__plate kit-plate");
     const why = el("p", "fame-give__why");
     why.append(gameIcon(reason.icon, { size: 24, decorative: true }), el("span", "", reason.label));
-    const name = el("p", "fame-give__name fame-give__name--big");
-    name.append(fameStar(), el("span", "", to.username));
-    plate.append(name, why);
+    plate.append(nameOf(to, "fame-give__name--big"), why);
     const note = el("p", "fame-give__note", FAME_TEXT.sure);
     note.setAttribute("role", "status");
     const back = btn("btn--outline fame-give__back", FAME_TEXT.back, () => pick(reason.id));
-    const yes = btn("btn--primary fame-give__yes", GIVE_FAME, () => {
+    const yes = btn("btn--primary fame-button fame-give__yes", "", () => {
       if (busy) return;
       busy = true;
       back.disabled = yes.disabled = true;
@@ -88,10 +95,12 @@ export const openGiveFame = (options: GiveFameOptions): Popup => {
           busy = false;
         });
     });
+    yes.append(fameStar(), el("span", "", GIVE_FAME));
     const actions = el("div", "fame-give__actions");
     actions.append(back, yes);
     body.append(plate, note, actions);
     popup.setContent(body);
+    popup.element.classList.add("fame-popup--sure");
     yes.focus();
   };
 

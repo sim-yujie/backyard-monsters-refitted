@@ -342,6 +342,10 @@
   min-height: 44px;
 }
 
+:root[data-skin] .panel.kit .leaderboard__tabs .tabs__tab {
+  min-height: 44px;
+}
+
 .leaderboard__tabs .game-icon {
   width: 20px;
   height: 20px;
@@ -382,5 +386,20 @@
   .leaderboard-popup.win-leaderboard {
     max-height: calc(100vh - var(--hud-height) - var(--space-4));
     max-height: calc(100dvh - var(--hud-height) - var(--space-4));
+  }
+}
+
+/* A phone on its side: less air round the tabs, for one more row. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .leaderboard-popup.win-leaderboard > .panel__head {
+    padding-top: 6px;
+  }
+
+  .leaderboard-popup.win-leaderboard > .panel__body {
+    padding-top: 6px;
+  }
+
+  .win-leaderboard .leaderboard {
+    gap: 6px;
   }
 }

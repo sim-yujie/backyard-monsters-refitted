@@ -52,6 +52,12 @@
   white-space: nowrap;
 }
 
+/* Why not now, on the dark plate: still easy to read. */
+:root[data-skin] .panel.kit.win-profile .profile__foot .fame-button.btn.btn--primary:disabled {
+  color: #cdd3d8;
+  opacity: 1;
+}
+
 /* ── The profile's foot ── */
 .profile__foot {
   flex: none;
@@ -134,18 +140,18 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
 }
 
 .fame-give__name {
+  /* The whole name, always: this cannot be taken back. */
   min-width: 0;
-  overflow: hidden;
   font-family: var(--font-display);
   font-size: 19px;
   line-height: 1.2;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  font-weight: 400;
   text-shadow: var(--kit-stroke-text);
-  white-space: nowrap;
 }
 
 .fame-give__week {
@@ -179,16 +185,15 @@
 }
 
 .fame-give__name--big {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   font-size: 23px;
 }
 
-.fame-give__name--big > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.fame-give__name--long {
+  font-size: 15.5px;
+}
+
+.fame-give__name--long.fame-give__name--big {
+  font-size: 17px;
 }
 
 .fame-give__why {
@@ -228,14 +233,19 @@
     width: min(600px, calc(100vw - 2 * var(--space-4)));
   }
 
+  .fame-popup--sure.panel {
+    width: min(440px, calc(100vw - 2 * var(--space-4)));
+  }
+
   .fame-give__reasons {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
   :root[data-skin] .panel.kit.fame-popup .fame-give__reason {
-    gap: 8px;
-    padding-inline: 4px 0;
+    gap: 7px;
+    padding-inline: 0;
+    font-size: 14px;
     white-space: nowrap;
   }
 
@@ -245,22 +255,25 @@
     padding-block: 5px;
   }
 
+  .profile-popup.kit:has(> .profile__foot:not([hidden])) .panel__body {
+    padding-block: 6px 4px;
+  }
+
   .profile-popup:has(> .profile__foot:not([hidden])) .profile {
-    gap: 6px;
+    gap: 5px;
   }
 
   .profile-popup:has(> .profile__foot:not([hidden])) .pcard {
-    height: 104px;
+    height: 116px;
   }
 
-  /* The card is wide here: the alliance beside the level and the fame. */
   .profile-popup .pcard__tags {
-    flex-flow: row nowrap;
-    align-items: center;
+    gap: 2px;
+    margin-top: 0;
   }
 
   .profile-popup:has(> .profile__foot:not([hidden])) .profile__bio {
-    padding-block: 7px;
+    padding-block: 5px;
   }
 }
 
