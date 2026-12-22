@@ -190,6 +190,10 @@ const SERVER_NOTICES: Readonly<Record<string, string>> = {
   outpostTaken: "One of your outposts was taken",
   yardAttacked: "Your yard was attacked",
   infernoAttacked: "Your Inferno yard was attacked",
+  dominionAttacked: "Your Monster Dominion yard was attacked",
+  dominionOutpostLost: "You lost a Monster Dominion outpost",
+  dominionStarted: "Monster Dominion has started",
+  dominionEnded: "Monster Dominion is over",
 };
 
 /** Whether a job is a server-written notice (an attack on a yard or an outpost), told as its own sentence. */

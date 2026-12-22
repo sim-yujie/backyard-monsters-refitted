@@ -80,6 +80,8 @@ export interface AccountMenuOptions {
   /** The signed-in player's name; null or empty when the server sent none. */
   readonly name: string | null | undefined;
   readonly onSignOut: () => void;
+  /** Inside an event with its own yards: no guided start, which belongs to the main yard. */
+  readonly event?: boolean;
   /** Keep the profile badge visible when the scene has no account actions. */
   readonly disabled?: boolean;
   /** The avatar, and the picker in Settings; without it there is neither. */
@@ -204,7 +206,10 @@ export class AccountMenu {
   /** Opens Settings (the menu's Settings item, or the reopen after its reload). */
   private readonly settingsOpener: (place?: SettingsPlace) => void;
 
+  private readonly event: boolean;
+
   constructor(options: AccountMenuOptions) {
+    this.event = options.event === true;
     this.element = document.createElement("div");
     this.element.className = "account-menu";
 
@@ -506,6 +511,7 @@ export class AccountMenu {
     this.stopSound.push(() => sound.destroy());
     tools.prepend(settings, this.fullscreen);
     tools.append(this.replay);
+    play.hidden = play.childElementCount === 0;
     this.list.append(sound.element, signOut);
     // Each item's small painted icon before its word (owner, 18 Dec 2026:
     // "replace text with graphic where possible"); the words stay, so the
@@ -658,7 +664,7 @@ export class AccountMenu {
 
   private toggle(open: boolean): void {
     if (open) {
-      this.replay.hidden = !guideTourAvailable();
+      this.replay.hidden = this.event || !guideTourAvailable();
       this.fullscreen.textContent = isFullscreen() ? "Exit fullscreen" : "Fullscreen";
     }
     this.list.hidden = !open;

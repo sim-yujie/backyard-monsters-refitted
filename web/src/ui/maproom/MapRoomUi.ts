@@ -215,7 +215,7 @@ export class MapRoomUi {
       scenes,
       onSceneSelect: handlers.onSceneSelect,
       onSignOut: handlers.onSignOut,
-      ...(handlers.event && { accountDisabled: true, spendingDisabled: true }),
+      ...(handlers.event && { accountBasics: true, spendingDisabled: true }),
       ...(handlers.onAchievementsOpen ? { onAchievementsOpen: handlers.onAchievementsOpen } : {}),
       ...(handlers.onVisitFriend ? { onVisitFriend: handlers.onVisitFriend } : {}),
       ...(handlers.onMessageFriend ? { onMessageFriend: handlers.onMessageFriend } : {}),
@@ -265,12 +265,6 @@ export class MapRoomUi {
     });
 
     this.tiltToggle = new TiltToggle((tilted) => this.handlers.onTiltToggle?.(tilted));
-    if (handlers.event && !handlers.onTiltToggle) {
-      this.tiltToggle.set({ available: true, tilted: false });
-      this.tiltToggle.element.disabled = true;
-      this.tiltToggle.element.title = "Monster Dominion uses the flat map.";
-    }
-
     this.rangeControl = new RangeControl({ onToggle: (on) => this.toggleRange(on) });
     this.filterControl = new MapFilterControl({
       onFilterChange: (filter) => this.handlers.onFilterChange(filter),

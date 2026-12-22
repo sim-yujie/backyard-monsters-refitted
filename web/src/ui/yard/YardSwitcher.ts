@@ -21,6 +21,7 @@ import {
   type OwnYardEntry,
   type OwnYardTarget,
 } from "@/game/yard/ownYards";
+import { dominionDoor, onDominionDoor } from "@/game/yard/dominionDoor";
 import type { YardUiBinding } from "@/game/yard/YardStore";
 import { HOP_ART_LARGE_SIDES, hopArt } from "@/ui/friends/FriendHopButtons";
 import { gameIcon, gameIconUrl, iconAmount } from "@/ui/gameIcon";
@@ -282,7 +283,12 @@ export class YardSwitcher {
     this.element.append(this.flash, capsule, this.list);
     document.addEventListener("pointerdown", this.dismiss, true);
     document.addEventListener("keydown", this.dismiss, true);
-    this.unsubscribe = onOutpostLabels(() => this.render());
+    const stopLabels = onOutpostLabels(() => this.render());
+    const stopDoor = onDominionDoor(() => this.render());
+    this.unsubscribe = () => {
+      stopLabels();
+      stopDoor();
+    };
     this.unwatchDrawer = this.drawer?.watch((shown) => this.drawerShown(shown)) ?? (() => undefined);
   }
 
@@ -465,8 +471,25 @@ export class YardSwitcher {
 
     const scroll = this.rows.scrollTop;
     this.rows.replaceChildren(...this.shown.map((entry, index) => this.row(entry, index)));
+    const event = this.destinations ? null : dominionDoor();
+    // Right under the main yard, where a long list of outposts can't hide it.
+    if (event) this.rows.children[0]?.after(this.eventRow(event.label));
     this.rows.scrollTop = scroll;
     this.rows.querySelector<HTMLInputElement>(".yard-switcher__input")?.focus();
+  }
+
+  /** The Monster Dominion yard, while the player has a season to enter. */
+  private eventRow(label: string): HTMLElement {
+    const row = make("div", "yard-switcher__row");
+    row.setAttribute("role", "listitem");
+    const item = make("button", "btn btn--ghost yard-switcher__item");
+    item.type = "button";
+    item.dataset["action"] = "event";
+    const name = make("span", "yard-switcher__name");
+    name.textContent = label;
+    item.append(gameIcon("event", { size: 16, decorative: true, className: "yard-switcher__kind" }), name);
+    row.append(item);
+    return row;
   }
 
   private row(entry: OwnYardEntry, index: number): HTMLElement {
@@ -555,6 +578,11 @@ export class YardSwitcher {
   private readonly onRowClick = (event: MouseEvent): void => {
     const target = event.target instanceof Element ? event.target : null;
     const control = target?.closest<HTMLButtonElement>("button[data-action]");
+    if (control?.dataset["action"] === "event") {
+      this.toggle(false);
+      dominionDoor()?.open();
+      return;
+    }
     const row = control?.closest<HTMLElement>(".yard-switcher__row");
     const entry = row ? this.shown[Number(row.dataset["index"])] : undefined;
     if (!control || !entry || control.disabled) return;

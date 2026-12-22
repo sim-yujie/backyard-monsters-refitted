@@ -10,7 +10,14 @@ import {
 } from "@/game/events/clearPicks";
 import { openClearPick } from "@/ui/events/ClearPrizePopup";
 import { ApiError } from "@/api/http";
-import { DOMINION_REGISTER_KEY } from "@/ui/events/dominionCard";
+import { takeDominionPlace } from "@/app/dominionReturn";
+import { setDominionDoor } from "@/game/yard/dominionDoor";
+import {
+  DOMINION_REGISTER_KEY,
+  enterDominionPractice,
+  enterDominionWorld,
+  prepareDominionYard,
+} from "@/ui/events/dominionCard";
 import { quietLogin } from "@/game/quietLogin";
 import { setBoardLink, setStarterChecklistFeed } from "@/game/noticeBoard/boardLinks";
 import { whenScreenFree } from "@/game/noticeBoard/startupGate";
@@ -322,6 +329,7 @@ export class EventsDoor {
       setEventsFeed(body.events, this.clock);
       this.welcome = body.mr2Welcome ?? null;
       this.dominion = body.dominion ?? null;
+      this.openDominion();
       if (this.dominion?.phase !== "registration" && this.refusal?.key === DOMINION_REGISTER_KEY) this.refusal = null;
       this.rookie = body.rookiePass ?? null;
       this.checklist = body.starterChecklist ?? null;
@@ -709,6 +717,26 @@ export class EventsDoor {
     await this.load();
   }
 
+  /** The event's row in the yards list, and the way back in after a reload. */
+  private openDominion(): void {
+    const view = this.dominion;
+    const leave = (): void => undefined;
+    const entered = view !== null && view.registered && view.world !== null && !view.unplayed;
+    if (view?.registered && view.phase === "registration") {
+      setDominionDoor({ label: "Prepare Dominion Yard", open: () => prepareDominionYard(leave, view.startsAt) });
+    } else if (entered && view.phase !== "results") {
+      setDominionDoor({ label: "Dominion Yard", open: () => enterDominionWorld(leave, view) });
+    } else {
+      setDominionDoor(null);
+    }
+    const place = takeDominionPlace();
+    if (place === "practice") {
+      if (view?.practice) enterDominionPractice(leave);
+    } else if (place && entered && view.startsAt === place.startsAt) {
+      enterDominionWorld(leave, view);
+    }
+  }
+
   private async registerDominion(startsAt: number): Promise<void> {
     const view = this.dominion;
     if (this.claiming !== null || !this.api.registerDominion || view?.phase !== "registration" ||
@@ -857,6 +885,7 @@ export class EventsDoor {
     this.stopWhatsNew?.();
     setBoardLink("eventsPage", null);
     setEventsSource(null);
+    setDominionDoor(null);
     setStarterChecklistFeed(null);
     this.unwatchHunts();
     this.unwatchWeekend();

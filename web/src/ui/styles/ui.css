@@ -1259,6 +1259,10 @@ select option {
   gap: var(--space-1);
 }
 
+.account-menu__items[hidden] {
+  display: none;
+}
+
 .account-menu__items > .account-menu__help {
   min-width: 0;
   min-height: 40px;

@@ -1,0 +1,15 @@
+/* Greyed buttons in the event stay tappable, so a tap can say why (why.ts). */
+.yard-dock__button[aria-disabled="true"] .yard-dock__disc {
+  opacity: 0.55;
+}
+
+.mr2-tool[aria-disabled="true"],
+.dominion-yard-dock .yard-collect [aria-disabled="true"],
+.dominion-switcher [aria-disabled="true"] {
+  opacity: 0.55;
+}
+
+.yard-dock__button[aria-disabled="true"],
+.mr2-tool[aria-disabled="true"] {
+  cursor: default;
+}

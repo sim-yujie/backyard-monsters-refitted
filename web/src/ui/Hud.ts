@@ -168,6 +168,8 @@ export interface HudOptions {
   accountName?: string | null;
   /** Show the signed-in account badge with the menu disabled. */
   accountDisabled?: boolean;
+  /** An event with its own economy: the menu keeps only settings, sound and log out. */
+  accountBasics?: boolean;
   /** Keep the currency readouts visible without opening shops or resource offers. */
   spendingDisabled?: boolean;
   /**
@@ -519,7 +521,13 @@ export class Hud {
     if (options.onSignOut || this.accountDisabled) {
       const session = getSession();
       this.accountMenu = new AccountMenu({
-        ...(!this.accountDisabled && this.accountActions(options, session?.userId ?? null)),
+        ...(options.accountBasics
+          ? {
+              event: true,
+              ...(session && { userid: session.userId }),
+              onReportBug: () => void openBugReport({ container: modalLayer(), signedIn: true }),
+            }
+          : !this.accountDisabled && this.accountActions(options, session?.userId ?? null)),
         disabled: this.accountDisabled,
         name: options.accountName === undefined ? session?.username : options.accountName,
         onSignOut: options.onSignOut ?? (() => undefined),

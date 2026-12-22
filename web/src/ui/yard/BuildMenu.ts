@@ -82,6 +82,11 @@ export interface BuildMenuOptions {
   readonly onPick: (type: number, instant: boolean, topUp?: number) => void;
   /** "Upgrade Town Hall": show the Town Hall. Left out, the link is not drawn. */
   readonly onTownHall?: () => void;
+  /**
+   * An event yard: everything finishes at once for its own resources, with no
+   * workers and no Shiny. `hidden` types are not offered there.
+   */
+  readonly event?: { readonly hidden: ReadonlySet<number> };
   /** After the player closes it. */
   readonly onClose?: () => void;
 }
@@ -200,6 +205,7 @@ export class BuildMenu {
   private readonly onPick: BuildMenuOptions["onPick"];
   private readonly onTownHall: (() => void) | undefined;
   private readonly onClose: (() => void) | undefined;
+  private readonly event: BuildMenuOptions["event"];
   private readonly tabButtons = new Map<BuildCategory, HTMLButtonElement>();
   private readonly kindButtons = new Map<DecorKind, HTMLButtonElement>();
   /** The Decorations tab's sub-tabs. */
@@ -237,6 +243,7 @@ export class BuildMenu {
     this.onPick = options.onPick;
     this.onTownHall = options.onTownHall;
     this.onClose = options.onClose;
+    this.event = options.event;
 
     // `kit`: the junkyard kit's patchwork, cards and plates (kit.css; owner,
     // desk hatch-layout1, 18 Dec 2026: the Hatchery's layout rolled out).
@@ -525,7 +532,8 @@ export class BuildMenu {
 
   private sorted(): BuildOffer[] {
     if (this.active === BuildCategory.DECORATIONS) return sortOffers(decorationOffers(this.kind, this.binding.store));
-    return sortOffers(buildOffers(this.active, this.binding.store));
+    const offers = buildOffers(this.active, this.binding.store);
+    return sortOffers(this.event ? offers.filter(({ type }) => !this.event!.hidden.has(type)) : offers);
   }
 
   /** The sub-tabs: shown on the Decorations tab while it has any, the chosen one lit, each with its stored count. */
@@ -573,6 +581,9 @@ export class BuildMenu {
       purse.setAttribute("aria-label", coinWords(store.eventCoins));
       this.meta.title = "";
       this.meta.replaceChildren("You have ", purse);
+    } else if (this.event) {
+      this.meta.title = "";
+      this.meta.textContent = "Outpost limits";
     } else {
       // The worker icon and "4 / 5 free", the number in place of a sentence
       // (owner, desk 18 Dec 2026: "1 / 6", graphic over text); in words on hover.
@@ -802,10 +813,10 @@ export class BuildMenu {
     facts.append(...costFactChips(offer.cost, held, offerRealm(offer)));
     const time = document.createElement("li");
     time.className = "build-info__fact";
-    time.append(glyph(CLOCK, "build-info__fact-icon"), offer.atOnce ? "At once" : formatCountdown(offer.seconds));
+    time.append(glyph(CLOCK, "build-info__fact-icon"), offer.atOnce || this.event ? "At once" : formatCountdown(offer.seconds));
     const worker = document.createElement("li");
     worker.className = "build-info__fact";
-    worker.append(glyph(WORKER, "build-info__fact-icon"), offer.atOnce ? "No worker" : "1 worker");
+    worker.append(glyph(WORKER, "build-info__fact-icon"), offer.atOnce || this.event ? "No worker" : "1 worker");
     facts.append(time, worker);
 
     const nodes: Node[] = [back, picture(offer, "build-info__picture", kind), head, blurb, needs];
@@ -850,7 +861,7 @@ export class BuildMenu {
     // (Flash's top-up, issue #393). Tap, then tap again, then pick a spot.
     const store = this.binding.store;
     const guidePaid = guidePays(offer.type, store.save.onboarding, store.kind);
-    if (!guidePaid && gate?.reason === "shortfall" && !gate.overCap) {
+    if (!this.event && !guidePaid && gate?.reason === "shortfall" && !gate.overCap) {
       const price = topUpPrice(gate.shortfall);
       if (price > 0) {
         const topUp = this.topUpButton(offer.type);
@@ -865,7 +876,7 @@ export class BuildMenu {
     // Not while the guided start pays for this one ("This one's on me: tap
     // Build"): there is nothing to spend Shiny on, and Bob's cover over the
     // panel swallowed the tap, so the button did nothing.
-    if (!guidePaid && (!offer.instantGate || offer.instantGate.reason === "credits")) {
+    if (!this.event && !guidePaid && (!offer.instantGate || offer.instantGate.reason === "credits")) {
       const instant = this.instantButton(offer.type);
       instant.setPrice(offer.instantPrice);
       instant.setBlocked(offer.instantGate ? "Not enough Shiny." : null);
