@@ -55,6 +55,8 @@
   display: block;
   width: var(--tip-building-w);
   height: var(--tip-building-h);
+  object-fit: contain;
+  object-position: 50% 100%;
   pointer-events: none;
   filter: drop-shadow(0 0 4px rgb(255 240 200 / 35%)) drop-shadow(0 5px 5px rgb(0 0 0 / 55%));
 }
@@ -67,25 +69,6 @@
   width: var(--tip-art-h);
   height: var(--tip-art-h);
   margin: 0 auto;
-}
-
-.login-prompt__building > img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: 50% 100%;
-}
-
-/* An animation strip shows its first cell. */
-.login-prompt__building--strip {
-  overflow: hidden;
-}
-
-.login-prompt__building--strip > img {
-  position: absolute;
-  width: auto;
-  max-width: none;
 }
 
 .login-prompt__text {

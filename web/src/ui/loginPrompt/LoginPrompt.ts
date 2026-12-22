@@ -1,35 +1,52 @@
 import type { LoginTip } from "@/game/loginPrompt/loginTips";
 import { monsterPortrait, showPortrait } from "@/game/portraits";
-import { ArtState, resolveArt, stripCrop } from "@/game/yard/buildingArt";
+import { artUrl } from "@/artUrl";
+import { ArtState, resolveArt } from "@/game/yard/buildingArt";
 import { nameOf } from "@/game/yard/buildingCosts";
+import { previewLayers } from "@/game/yard/upgradeLook";
 import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
 import { tipWords } from "./tipWords";
 import "./loginPrompt.css";
 
-/** The building in one picture, fitted into a `size` px square (the CSS scales the square). */
-const buildingPicture = (tip: LoginTip, size: number): HTMLElement => {
+const loaded = (url: string): Promise<HTMLImageElement> =>
+  new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error(`No picture at ${url}`));
+    image.src = artUrl(url);
+  });
+
+/**
+ * The building as the yard draws it at rest, on one canvas the CSS scales: a
+ * single picture, or in Classic its body with the roof, gun or lid that
+ * Flash keeps in strips of their own (`previewLayers`). Empty until they load.
+ */
+const buildingPicture = (tip: LoginTip): HTMLElement => {
+  const canvas = el("canvas", "login-prompt__building");
   // An upgrade shows what the building becomes.
   const art = resolveArt(tip.building.type, tip.to ?? tip.building.level, ArtState.DEFAULT);
-  const picture = art?.still ?? art?.top;
-  const box = el("span", "login-prompt__building");
-  if (!picture) return box;
-  const image = el("img", "");
-  image.src = picture.url;
-  image.alt = "";
-  image.draggable = false;
-  const crop = picture.frame && stripCrop(picture.frame, size);
-  if (crop) {
-    // An animation strip: its first cell (`stripCrop`).
-    const share = (value: number): string => `${(value / size) * 100}%`;
-    box.classList.add("login-prompt__building--strip");
-    image.style.height = share(crop.height);
-    image.style.left = share(crop.left);
-    image.style.top = share(crop.top);
-  }
-  box.append(image);
-  return box;
+  if (!art) return canvas;
+  const layers = previewLayers(art);
+  void Promise.all(layers.map((layer) => loaded(layer.url)))
+    .then((images) => {
+      const parts = layers.map((layer, i) => {
+        const image = images[i]!;
+        return { image, x: layer.x, y: layer.y, width: layer.frame?.width ?? image.naturalWidth, height: layer.frame?.height ?? image.naturalHeight };
+      });
+      const left = Math.min(...parts.map((part) => part.x));
+      const top = Math.min(...parts.map((part) => part.y));
+      canvas.width = Math.ceil(Math.max(...parts.map((part) => part.x + part.width)) - left);
+      canvas.height = Math.ceil(Math.max(...parts.map((part) => part.y + part.height)) - top);
+      const draw = canvas.getContext("2d");
+      for (const { image, x, y, width, height } of parts) {
+        draw?.drawImage(image, 0, 0, width, height, x - left, y - top, width, height);
+      }
+    })
+    // The words and the button do without it.
+    .catch(() => undefined);
+  return canvas;
 };
 
 const monsterPicture = (tip: LoginTip): HTMLElement | null => {
@@ -64,7 +81,7 @@ export const openLoginPrompt = (container: HTMLElement, { tip, onGo, onClose }: 
   const monster = monsterPicture(tip);
   const art = el("div", "login-prompt__art");
   art.classList.toggle("login-prompt__art--alone", !monster);
-  art.append(...(monster ? [monster] : []), buildingPicture(tip, 160));
+  art.append(...(monster ? [monster] : []), buildingPicture(tip));
 
   const text = el("div", "login-prompt__text");
   text.append(el("p", "login-prompt__ask", words.ask));
