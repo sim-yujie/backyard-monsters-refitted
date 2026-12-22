@@ -394,6 +394,13 @@ describe("an attack started under older rules replays exactly as it was fought",
     }
   });
 
+  test("an outpost gives only what its owner's bank holds only when the session's rules are exactly these", () => {
+    expect(inputOf(sent, sessionOf(RULES_VERSION)).outpostBank).toBe(true);
+    for (const old of ["360e219400be7aa3", "9f05c4c5b956e6fd", OLD_RULES, undefined]) {
+      expect(inputOf(sent, sessionOf(old)).outpostBank).toBe(false);
+    }
+  });
+
   test("an attack started on Gobbard's first rules (e402ea236443c957), before his range cut, keeps all of them but Fomor's real Aerial Defense first", () => {
     const input = inputOf(sent, sessionOf("e402ea236443c957"));
     expect(input.flashKrallen).toBe(true);

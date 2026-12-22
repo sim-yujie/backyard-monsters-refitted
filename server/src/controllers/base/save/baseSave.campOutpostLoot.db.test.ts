@@ -29,12 +29,18 @@ mock.module("../../../scripts/anticheat/anticheat.js", () => ({
 
 /** Runs while the server replays the battle, between its read of the rows and its write. */
 let duringReplay: (() => Promise<void>) | null = null;
+/**
+ * The last battle fought: what the attacker's loot counter showed at its end,
+ * since the page runs the same rules over the same bank (`honestSaves.test.ts`).
+ */
+let fought: { attackloot: Amounts; defenderDelta: Amounts; buildinghealthdata: Record<string, number> } | null = null;
 const REAL_RUNNER = "../../../services/base/combat/replayRunner.ts?real";
 const realRunner = (await import(REAL_RUNNER)) as typeof import("../../../services/base/combat/replayRunner.js");
 mock.module("../../../services/base/combat/replayRunner.js", () => ({
   ...realRunner,
   replayAbandonedInWorker: async (...args: Parameters<typeof realRunner.replayAbandonedInWorker>) => {
     const outcome = await realRunner.replayAbandonedInWorker(...args);
+    fought = outcome;
     if (duringReplay) await duringReplay();
     return outcome;
   },
@@ -44,6 +50,7 @@ const { baseSave } = await import("./baseSave.js");
 const { startAttackSession } = await import("../../../services/base/attackSessionStore.js");
 const { storeCheckpoint } = await import("../../../services/base/attackCheckpointStore.js");
 const { landCheckpointedAttack } = await import("../../../services/base/finaliseAttack.js");
+const { RULES_VERSION } = await import("../../../services/defences/rulesVersion.js");
 const { regrowCamp } = await import("../../../services/maproom/v2/regrowCamp.js");
 const { Save } = await import("../../../database/models/save.model.js");
 const { combatConfig } = await import("../../../config/CombatConfig.js");
@@ -73,6 +80,8 @@ const PRODUCERS = {
 /** Producers alone within reach, so what the attacker gets is what they gave. */
 const CAMP_YARD = { "0": { id: 0, t: 14, l: 1, X: 0, Y: 0 }, ...PRODUCERS };
 const POST_YARD = { "0": { id: 0, t: 112, l: 1, X: 0, Y: 0 }, ...PRODUCERS };
+/** The same with a silo in the army's way, whose hits draw on the bank at random. */
+const SILO_YARD = { ...POST_YARD, "6": { id: 6, t: 6, l: 1, X: 280, Y: 280 } };
 /** Room for all an attacker is paid, so what it is told is what it was paid. */
 const SILOS = Object.fromEntries([1, 2, 3].map((id) => [id, { id, t: 6, l: 10, X: 0, Y: id * 100 }]));
 const LOG = { v: 1, seed: 5, events: [{ kind: "fling", t: 80, x: 400, y: 400, r: 200, monsters: { C4: 12 } }] };
@@ -112,7 +121,7 @@ describe.skipIf(!dbName)("loot off camps and outposts, on a real database", () =
     sql(`UPDATE bym.save SET resources = ? WHERE basesaveid = ?`, [JSON.stringify(bank), ids[baseid]]);
 
   /** An attack on the yard as it stands, whole again; its battle draws on `bankid`'s bank as it is now. */
-  const startAttack = async (baseid: string, attacker: number, bankid = baseid, level?: number) => {
+  const startAttack = async (baseid: string, attacker: number, bankid = baseid, level?: number, rules = RULES_VERSION) => {
     attackid += 1;
     attacks[baseid] = { attacker, attackid };
     await sql(
@@ -124,6 +133,7 @@ describe.skipIf(!dbName)("loot off camps and outposts, on a real database", () =
       attackerid: attacker,
       attackid,
       startedat: now(),
+      rules,
       entryHoused: { [homeOf(attacker)]: { C4: 12 } },
       defenderResources: await bankOf(bankid),
       ...(level !== undefined && { attackerlevel: level }),
@@ -164,6 +174,7 @@ describe.skipIf(!dbName)("loot off camps and outposts, on a real database", () =
       attackid: attack.attackid,
       startedat: now(),
       at: now(),
+      rules: RULES_VERSION,
       tick: 3200,
       flinglog: logOf(attack.attacker),
       sources: [homeOf(attack.attacker)],
@@ -305,28 +316,42 @@ describe.skipIf(!dbName)("loot off camps and outposts, on a real database", () =
     };
 
     for (const [name, land] of [
-      ["the attack's own save", (post: string) => finalSave(post)],
+      ["the attack's own save", (post: string) => finalSave(post, 6_000)],
       ["the server's landing", (post: string) => finalise(post, homeOf(OWNER))],
     ] as const) {
-      for (const [size, bank] of [["a full", each(1_000_000)], ["a low", { r1: 40, r2: 0, r3: 25, r4: 1_000_000 }], ["an empty", each(0)]] as const) {
-        test(`${name}, ${size} bank: paid is what the owner lost, and the notice and points say so`, async () => {
-          await setBank(BANK, bank);
-          await startAttack(POSTS[0], ONE, BANK);
-          const paid = await land(POSTS[0]);
-          const lost = await lostFrom(bank);
-          expect(paid).toEqual(lost);
-          for (const key of KEYS) {
-            expect(lost[key]).toBeLessThanOrEqual(bank[key]);
-            if (bank[key] >= 1_000_000) expect(lost[key]).toBeGreaterThan(0);
-          }
-          expect(await bankOf(homeOf(ONE))).toEqual(paid);
-          expect(Number((await rowOf(homeOf(ONE))).points)).toBe(sum(lost));
-          const [told] = await noticed();
-          expect(told).toBeDefined();
-          expect(by((key) => told?.[key] ?? 0)).toEqual(lost);
-        });
+      for (const [place, yard] of [["producers", POST_YARD], ["producers and a silo", SILO_YARD]] as const) {
+        for (const [size, bank] of [["a full", each(1_000_000)], ["a low", { r1: 40, r2: 0, r3: 25, r4: 1_000_000 }], ["an empty", each(0)]] as const) {
+          test(`${name}, ${place}, ${size} bank: the counter, the pay, the owner's loss, the notice and the points are one figure`, async () => {
+            await sql(`UPDATE bym.save SET buildingdata = ? WHERE basesaveid = ?`, [JSON.stringify(yard), ids[POSTS[0]]]);
+            await setBank(BANK, bank);
+            await startAttack(POSTS[0], ONE, BANK);
+            const paid = await land(POSTS[0]);
+            const lost = await lostFrom(bank);
+            expect(paid).toEqual(fought!.attackloot);
+            expect(paid).toEqual(lost);
+            expect(by((key) => Math.abs(fought!.defenderDelta[key]))).toEqual(lost);
+            if (yard === SILO_YARD) expect(fought!.buildinghealthdata["6"]).toBeDefined();
+            for (const key of KEYS) {
+              expect(lost[key]).toBeLessThanOrEqual(bank[key]);
+              if (bank[key] >= 1_000_000) expect(lost[key]).toBeGreaterThan(0);
+            }
+            expect(await bankOf(homeOf(ONE))).toEqual(paid);
+            expect(Number((await rowOf(homeOf(ONE))).points)).toBe(sum(lost));
+            const [told] = await noticed();
+            expect(told).toBeDefined();
+            expect(by((key) => told?.[key] ?? 0)).toEqual(lost);
+          });
+        }
       }
     }
+
+    test("an attack open across the release, whose counter ran past the bank, still lands and is held to it", async () => {
+      await setBank(BANK, each(50));
+      await startAttack(POSTS[0], ONE, BANK, undefined, "360e219400be7aa3");
+      expect(await finalSave(POSTS[0])).toEqual(each(50));
+      for (const key of KEYS) expect(fought!.attackloot[key]).toBeGreaterThan(50);
+      expect(await bankOf(BANK)).toEqual(each(0));
+    });
 
     test("a low-level attacker's bonus is on what the owner really lost", async () => {
       await setBank(BANK, each(100));

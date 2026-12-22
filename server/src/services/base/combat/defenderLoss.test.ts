@@ -78,7 +78,7 @@ describe("an outpost pays no more than its owner has (owner, 22 Dec 2026)", () =
   const loot = (credit: ResourceAmounts, lost: ResourceAmounts): AttackLoot => ({
     credit,
     cap: credit,
-    defenderDelta: { r1: -lost.r1, r2: -lost.r2, r3: -lost.r3, r4: -lost.r4 },
+    defenderDelta: { r1: 0 - lost.r1, r2: 0 - lost.r2, r3: 0 - lost.r3, r4: 0 - lost.r4 },
     basis: "replay",
     krallenBuff: 0,
     fallen: null,
@@ -88,7 +88,7 @@ describe("an outpost pays no more than its owner has (owner, 22 Dec 2026)", () =
   const outpost = { type: "outpost" };
 
   test("each resource is held to the bank on its own; paid is what the owner loses", () => {
-    const held = heldToOwnersBank(outpost, owner({ r1: 9_000, r2: 300, r3: 0 }), loot(four(900, 900, 900, 900), four(1_000, 900, 900, 900)), 20);
+    const held = heldToOwnersBank(outpost, owner({ r1: 9_000, r2: 300, r3: 0 }), loot(four(900, 900, 900, 900), four(900, 900, 900, 900)), 20);
     expect(held.credit).toEqual(four(900, 300, 0, 0));
     expect(held.defenderDelta).toMatchObject({ r1: -900, r2: -300 });
     expect(Math.abs(held.defenderDelta.r3) + Math.abs(held.defenderDelta.r4)).toBe(0);
@@ -108,12 +108,11 @@ describe("an outpost pays no more than its owner has (owner, 22 Dec 2026)", () =
     expect(held.defenderDelta).toMatchObject({ r1: -1_000, r2: -100 });
   });
 
-  test("a full bank pays every credit as it was, whatever the level", () => {
+  test("a bank that covers the battle's loss changes nothing, whatever the level", () => {
     for (let level = 1; level <= 22; level += 1) {
-      for (const credit of [1, 2, 7, 99, 1_001, 60_143]) {
-        const held = heldToOwnersBank(outpost, owner({ r1: 1e8 }), loot(four(credit), four(credit)), level);
-        expect(held.credit.r1).toBe(credit);
-        expect(-held.defenderDelta.r1).toBeLessThanOrEqual(credit);
+      for (const lost of [1, 2, 7, 99, 1_001, 60_143]) {
+        const asked = loot(four(Math.floor(lost * 1.3)), four(lost, lost));
+        expect(heldToOwnersBank(outpost, owner({ r1: lost, r2: lost + 0.5 }), asked, level)).toEqual(asked);
       }
     }
   });

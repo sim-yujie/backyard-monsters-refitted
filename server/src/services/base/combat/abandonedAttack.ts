@@ -181,6 +181,13 @@ export interface AbandonedInput {
    */
   housedWounds?: boolean;
   /**
+   * Whether an attack on an outpost takes only what its owner's bank holds
+   * (owner, 22 Dec 2026, `BattleOptions.outpostBank`): false for an attack
+   * whose session was minted under older rules, which pays its producers'
+   * stock out whatever the bank held, as it was fought. Absent is true.
+   */
+  outpostBank?: boolean;
+  /**
    * Whether the battle fights on to where a hand-played attack would have
    * ended, instead of stopping at {@link tick} (bug #77, owner's pick A,
    * patch 9.4): a Repeat attack (`autoAttack.ts`), whose checkpoint says so
@@ -450,6 +457,7 @@ export const replayAbandonedAttack = (
       ...(input.fomorAerialFirst === false && { fomorAerialFirst: false }),
       ...(input.krampusCrystals === false && { krampusCrystals: false }),
       ...(input.housedWounds === false && { housedWounds: false }),
+      ...(input.outpostBank === false && { outpostBank: false }),
       // Each attacking champion's lesson for its brain (issue #219); reads only.
       learn: true,
     }

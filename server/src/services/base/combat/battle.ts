@@ -355,6 +355,15 @@ const KRAMPUS_CRYSTALS_RULES: readonly string[] = ["360e219400be7aa3"];
 const HOUSED_WOUNDS_RULES: readonly string[] = [];
 
 /**
+ * The older rules versions under which an outpost already gives only what its
+ * owner's bank holds (owner, 22 Dec 2026, `BattleOptions.outpostBank`).
+ * Empty: these rules, released with bug #103's fix, are the first. An attack
+ * started under any older rules pays out as it was fought. When a later
+ * change moves the version again, list the one it replaces here.
+ */
+const OUTPOST_BANK_RULES: readonly string[] = [];
+
+/**
  * The older rules versions that already fight Krallen by patch 8.6's rules
  * (no Mode, Flash's route and turns): 8.6's own, `cf287596a22ae2e0`, and
  * beta 9's with them, `22d6196bc811ac42`, and every version that keeps
@@ -444,6 +453,9 @@ export const battleReplayInput = ({
   // A Housing Bunker's hurt defender keeps its health at home (bug #103): only
   // an attack started under exactly these rules or `HOUSED_WOUNDS_RULES`.
   const housedWounds = session?.rules === RULES_VERSION || stampIn(HOUSED_WOUNDS_RULES);
+  // An outpost gives only what its owner's bank holds: only an attack started
+  // under exactly these rules or `OUTPOST_BANK_RULES`.
+  const outpostBank = session?.rules === RULES_VERSION || stampIn(OUTPOST_BANK_RULES);
   const fighter: LootAttacker = {
     academy,
     champion: attacker.champion ?? null,
@@ -519,6 +531,9 @@ export const battleReplayInput = ({
     // A Housing Bunker's hurt defender keeps its health at home (bug #103)
     // only in an attack started under these rules.
     housedWounds,
+    // An outpost gives only what its owner's bank holds (owner, 22 Dec 2026)
+    // only in an attack started under these rules.
+    outpostBank,
     // Every drop is held to the game's drop rule at its own tick (patch 11.4,
     // sec-audit fix 1), and a refused one noted against the attacker, except
     // a Repeat's own plan, which `planCheck.ts` held to it before it ran, and

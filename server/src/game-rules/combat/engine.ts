@@ -1015,6 +1015,20 @@ export interface BattleOptions {
    * of its session), which plays as it was fought.
    */
   readonly housedWounds?: boolean;
+  /**
+   * Whether an attack on a player's outpost takes only what the owner's bank
+   * holds (owner, 22 Dec 2026). An outpost's producers are given a stock to be
+   * robbed of ({@link outpostHarvesterStock}) that the owner never banked;
+   * Flash paid it out whatever the bank held. Now it only says how much one
+   * producer can give: the resources themselves come from the bank, as a
+   * storage hit's do, and stop when it is empty. And a storage hit takes from
+   * the owner just what it pays the attacker, without the tenth that Flash
+   * took and gave to nobody. So on an outpost the attacker's gain, before the
+   * low-level bonus, is the owner's loss. No other yard reads it. Absent or
+   * true, that rule; false is the one before, for an attack started under
+   * older rules, which plays as it was fought.
+   */
+  readonly outpostBank?: boolean;
 }
 
 /**
@@ -3091,6 +3105,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const krampusCrystalsRules = options.krampusCrystals !== false;
   /** A Housing Bunker's defender keeps its wounds at home (`BattleOptions.housedWounds`). */
   const housedWoundsRules = options.housedWounds !== false;
+  /** An outpost gives only what its owner's bank holds (`BattleOptions.outpostBank`). */
+  const outpostBankRules = options.outpostBank !== false && yard.kind === "outpost";
   /**
    * A champion's reach to `foe` when `foe` is a flyer it shoots (Breath of
    * Fire, Ice Shards; `champions.ts` {@link flyerReachOf}, owner 1 Dec 2026),
@@ -3383,23 +3399,29 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       const picked = pickStored();
       if (picked === null) return;
       const key = `r${picked}` as keyof ResourceAmounts;
-      const wanted = Math.trunc(amount * multiplier);
+      const drawn = Math.trunc(amount * multiplier);
+      // An outpost's owner loses what the attacker gets, so the scalar comes first.
+      const wanted = outpostBankRules ? Math.trunc(drawn * storageHitScalar) : drawn;
       const taken = Math.trunc(Math.min(yard.resources[key], wanted));
       if (taken <= 0) return;
       yard.resources[key] -= taken;
       defenderLoss[key] += taken;
-      let credited = Math.trunc(taken * storageHitScalar);
+      let credited = outpostBankRules ? taken : Math.trunc(taken * storageHitScalar);
       if (wildMonsterAttack) credited = Math.trunc(credited / WILD_MONSTER_LOOT_DIVISOR);
       showLoot(building.id, picked, creditLoot(picked, credited));
       return;
     }
     // A harvester: its own buffer, its own resource, no scalar.
     const wanted = Math.trunc(amount * multiplier);
-    const taken = Math.min(building.stored, wanted);
-    if (taken <= 0) return;
-    building.stored -= taken;
+    const given = Math.min(building.stored, wanted);
+    if (given <= 0) return;
+    building.stored -= given;
     if (building.stored <= 0) building.looted = true;
     const key = `r${building.type}` as keyof ResourceAmounts;
+    // The buffer runs down either way, so the attackers' targets do not turn
+    // on what the owner's bank holds.
+    const taken = outpostBankRules ? Math.trunc(Math.min(given, yard.resources[key])) : given;
+    if (taken <= 0) return;
     // An outpost's buffer is given, not banked, so what it hands over comes
     // out of the owner's pool too (`BRESOURCE.as:104-118`), before any later
     // storage hit or fall reads it.
