@@ -685,6 +685,26 @@ export const WINDOWS: readonly WindowCase[] = [
     inSight: ".workers-busy__crew, .workers-busy__buttons > .btn",
     open: (page) => openPopupPreview(page, "__workersBusy", ".workers-busy"),
   },
+  // The login tip (beta 13): picture, question and button in sight without a scroll, with a long
+  // monster name and, for an upgrade, a long building name and its levels.
+  {
+    id: "login-tip",
+    label: "Login tip: an empty Hatchery",
+    panel: ".login-prompt",
+    items: null,
+    tabs: false,
+    inSight: ".login-prompt__art, .login-prompt__ask, .login-prompt__go",
+    open: (page) => openPopupPreview(page, "__loginTip", ".login-prompt"),
+  },
+  {
+    id: "login-tip-upgrade",
+    label: "Login tip: a building to upgrade",
+    panel: ".login-prompt",
+    items: null,
+    tabs: false,
+    inSight: ".login-prompt__art, .login-prompt__ask, .login-prompt__levels, .login-prompt__go",
+    open: (page) => openPopupPreview(page, "__loginUpgrade", ".login-prompt"),
+  },
   {
     id: "starter-kits",
     label: "Outpost Starter Kits, three kits",

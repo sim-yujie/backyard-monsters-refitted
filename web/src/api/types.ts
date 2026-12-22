@@ -1,3 +1,4 @@
+import type { TipKind } from "@/game/loginPrompt/loginTips";
 import type { ModerationNotice } from "./moderation";
 /**
  * Wire types for the routes this client calls.
@@ -948,6 +949,13 @@ export interface BaseLoadResponse extends ApiEnvelope {
   countryask?: number;
   /** The owner's build-mode loads on a local test server started with `QUIET_LOGIN=1` (`game/quietLogin.ts`). */
   quietlogin?: number;
+  /**
+   * Only on the owner's build-mode load of their own main yard: the kinds of
+   * login tip that may show now, by the server's memory and clock
+   * (`game/yard/plugins/loginPrompt.ts`). Absent when none may: one came
+   * within the day, below level 10, or in the guided start.
+   */
+  logintip?: readonly TipKind[];
   /**
    * Map Room 2 attack loads only: the target cell's height, `i`, which
    * stretches an outpost's tower range (`BTOWER.as:80-85`). The server's loot
