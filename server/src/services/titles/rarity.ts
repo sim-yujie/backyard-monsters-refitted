@@ -29,7 +29,8 @@ import { ruleSource } from "./titles.js";
  * reads Legendary (the counts arrive seconds after boot).
  */
 
-export type TitleRarity = "common" | "rare" | "legendary";
+/** `winner` is above Legendary and never counted: the winner titles' own level (`game-data/winnerTitles.ts`). */
+export type TitleRarity = "common" | "rare" | "legendary" | "winner";
 
 /** Players at or over which a title is Common. */
 export const COMMON_FROM = 100;
