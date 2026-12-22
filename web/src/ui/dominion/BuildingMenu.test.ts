@@ -19,7 +19,7 @@ const fixture = (prep: boolean, kind: "main" | "outpost" = "main", mine = true) 
   const modal = document.createElement("div");
   document.body.append(content, modal);
   const state = {
-    now: 100, endsAt: 200, preparing: prep, army: { capacity: 1000, used: 0, queue: [], housed: {}, champions: [] }, yard: { kind, id: 16, mine, damage: 0, buildingdata: {} },
+    now: 100, endsAt: 200, preparing: prep, army: { capacity: 1000, used: 0, queue: [], housed: {}, champions: [] }, yard: { kind, id: 16, mine, damage: 0, buildingdata: {}, buildinghealthdata: {}, champion: [] },
     cells: [{ id: 16, kind, mine, name: "Home" }],
     resources: { r1: 23_050_000, r2: 23_050_000, r3: 23_050_000, r4: 23_050_000 },
   } as unknown as PracticeView;
@@ -118,7 +118,7 @@ it("offers layout editing but disables the Hatchery and Map Room in preparation"
   expect(layout).toHaveBeenCalledOnce();
 
   menu.select(building(11));
-  expect(bodyButton("Open Map").disabled).toBe(true);
+  expect(bodyButton("Open Map").getAttribute("aria-disabled")).toBe("true");
   bodyButton("Open Map").click();
   expect(map).not.toHaveBeenCalled();
   menu.build();
@@ -131,11 +131,27 @@ it("requires confirming a resource-paid kit on an owned live outpost", async () 
   const { command } = fixture(false, "outpost");
   menu.kits();
   expect(bodyButton("Buy Regular Kit").disabled).toBe(false);
-  expect(bodyButton("Buy Mega Kit").disabled).toBe(true);
+  expect(bodyButton("Buy Mega Kit").getAttribute("aria-disabled")).toBe("true");
   bodyButton("Buy Regular Kit").click();
   expect(command).not.toHaveBeenCalled();
   expect(menu.interacting).toBe(true);
   bodyButton("Confirm purchase").click();
   expect(command).toHaveBeenCalledExactlyOnceWith({ kind: "kit", cell: 16, kit: 1 });
   await vi.waitFor(() => expect(document.querySelector(".popup-backdrop")).toBeNull());
+});
+
+it("opens the game's own Build window at an outpost, without Shiny, workers or hatcheries", () => {
+  const { command } = fixture(false, "outpost");
+  menu.build();
+  const window = document.querySelector<HTMLElement>(".build-menu")!;
+  expect(window.hidden).toBe(false);
+  expect(window.textContent).not.toMatch(/instantly|Top up|worker[s]? free|\d+ \/ \d+ free/i);
+  window.querySelector<HTMLButtonElement>("#build-tab-buildings")!.click();
+  const types = [...window.querySelectorAll<HTMLElement>(".build-tile")].map(tile => Number(tile.dataset["type"]));
+  expect(types.length).toBeGreaterThan(0);
+  expect(types).not.toContain(13);
+  expect(types).not.toContain(16);
+  expect(command).not.toHaveBeenCalled();
+  menu.build();
+  expect(window.hidden).toBe(true);
 });

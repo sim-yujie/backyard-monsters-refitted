@@ -193,6 +193,13 @@ const liveSettlement = (options: DominionAttackOptions, attack: LiveDominionAtta
           finished = true;
           showResources(next.resources);
           savedReport();
+        } else if (next.attack?.id !== attack.id) {
+          // The yard changed, or someone else landed first: nothing here counts any more.
+          stopped = true;
+          stopLanding();
+          const words = next.message || "This attack has ended.";
+          if (options.onUnavailable) options.onUnavailable(words);
+          else goToMap();
         } else {
           confirmed = attempted;
           session.holdDrops(session.state().eventCount > confirmed);
@@ -217,6 +224,30 @@ const liveSettlement = (options: DominionAttackOptions, attack: LiveDominionAtta
         if (!stopped && !finish && (next.phase === "ended" || next.eventCount > attempted)) flush();
       });
     };
+    // Until monsters land the server holds nothing for this attack, and closes it soon.
+    const landUntil = attack.landBy === undefined ? null : performance.now() + Math.max(0, attack.landBy - first.now) * 1000;
+    let landing: number | undefined;
+    const stopLanding = () => {
+      window.clearInterval(landing);
+      landing = undefined;
+      notices.clear("dominion-landing");
+    };
+    const tickLanding = () => {
+      const state = session.state();
+      if (stopped || landUntil === null || state.phase === "ended" ||
+          session.flingLog().events.some(event => event.kind === "fling")) return stopLanding();
+      const left = Math.ceil((landUntil - performance.now()) / 1000);
+      if (left > 0) {
+        notices.show("dominion-landing", `Land monsters within ${left} s, or the attack closes.`, { level: left > 10 ? "info" : "warning" });
+        return;
+      }
+      stopLanding();
+      session.retreat();
+    };
+    if (landUntil !== null) {
+      landing = window.setInterval(tickLanding, 500);
+      tickLanding();
+    }
     let checkpointQueued = false;
     const unsubscribe = session.subscribe(state => {
       if (checkpointQueued || finished || (state.phase !== "ended" && state.eventCount <= attempted)) return;
@@ -240,6 +271,7 @@ const liveSettlement = (options: DominionAttackOptions, attack: LiveDominionAtta
     window.addEventListener("pagehide", onPageHide);
     return () => {
       stopped = true;
+      stopLanding();
       unsubscribe();
       window.clearInterval(heartbeat);
       window.clearInterval(showReport);

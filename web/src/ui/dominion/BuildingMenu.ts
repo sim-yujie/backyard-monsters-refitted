@@ -1,7 +1,8 @@
 import type { PracticeAction, PracticeView, PracticeYard } from "@/api/dominionTypes";
 import type { SceneContext } from "@/app/SceneManager";
 import type { Camera } from "@/game/Camera";
-import { YardChangeReason } from "@/game/yard/YardStore";
+import { YardChangeReason, type YardListener, type YardStore, type YardUiBinding } from "@/game/yard/YardStore";
+import type { BuildContext } from "@/game/yard/buildCatalogue";
 import { MonstersTabId, type MonstersFocus, type MonstersTab } from "@/ui/monsters/monstersTab";
 import { jobFor, monstersTabsFor } from "@/ui/monsters/tabs";
 import type { EventJobContext } from "./EventJob";
@@ -9,8 +10,7 @@ import { championJob } from "./ChampionJob";
 import { Hatchery } from "./Hatchery";
 import { housingJob, bunkerJob, juiceJob } from "./HousingJob";
 import { researchJob } from "./ResearchJob";
-import { buildPictureUrl } from "@/game/yard/buildButtonArt";
-import { nameOf } from "@/game/yard/buildingCosts";
+import { costOf } from "@/game/yard/buildingCosts";
 import { BuildPlacement } from "@/game/yard/BuildPlacement";
 import { showKitPicture } from "@/game/yard/kitPictures";
 import { YARD_PLANNER_TYPE } from "@/game/yard/planner/access";
@@ -22,11 +22,13 @@ import type { Notices } from "@/ui/maproom/Notices";
 import { BuildingWindow } from "@/ui/monsters/BuildingWindow";
 import { Popup } from "@/ui/Popup";
 import { costAmounts } from "@/ui/resourceIcon";
-import { PLACING_LAYER_CLASS, PlacementBar, spotSentence } from "@/ui/yard/BuildMenu";
+import { BuildMenu, PLACING_LAYER_CLASS, PlacementBar, spotSentence } from "@/ui/yard/BuildMenu";
 import { BuildingPanel } from "@/ui/yard/BuildingPanel";
 import { MAP_ROOM_TYPE } from "@/ui/yard/buildingActions";
 import { KIT_WARNING, contentItems } from "@/ui/yard/StarterKitPicker";
-import { BUILD_CATEGORIES, buildCosts, buildOffer, developmentOffer } from "./YardRules";
+import { eventYardLoad } from "./eventYardLoad";
+import { buildCosts, developmentOffer, NOT_SOLD } from "./YardRules";
+import { allow } from "./why";
 import "./buildingMenu.css";
 
 export interface BuildingMenuOptions {
@@ -42,6 +44,7 @@ export interface BuildingMenuOptions {
   layout: () => void;
   practice: boolean;
   repair: () => void;
+  rebuildTraps: () => void;
   scout?: (cell: number) => void;
   map?: () => void;
 }
@@ -55,10 +58,7 @@ const control = (label: string, run: () => void, disabled = false, primary = fal
 };
 
 const withDisabled = (button: HTMLButtonElement, reason: string | null) => {
-  if (reason) {
-    button.disabled = true;
-    button.title = reason;
-  }
+  if (reason) allow(button, false, reason);
   return button;
 };
 
@@ -67,6 +67,8 @@ export class BuildingMenu {
   private panel: BuildingPanel | null = null;
   private buildingWindow: BuildingWindow | null = null;
   private popup: Popup | null = null;
+  private buildMenu: BuildMenu | null = null;
+  private readonly listeners = new Set<YardListener>();
   private placement: BuildPlacement | null = null;
   private bar: PlacementBar | null = null;
   private pending = false;
@@ -79,6 +81,15 @@ export class BuildingMenu {
   }
 
   tick(): void { this.buildingWindow?.tick(); }
+
+  /** Whether the Build window stays up through a new snapshot of the same outpost. */
+  refreshBuild(state: PracticeView, yard: Yard): boolean {
+    if (!this.buildMenu?.isOpen || !state.yard?.mine || state.yard.id !== this.tile?.id || state.now >= state.endsAt) return false;
+    this.options.yard = yard;
+    this.options.state = state;
+    for (const listener of this.listeners) listener({ reason: YardChangeReason.REFRESH, completed: [], predicted: [] });
+    return true;
+  }
 
   /** Keep the selected building, tab and job controls through event orders and periodic snapshots. */
   refreshJob(state: PracticeView, yard: Yard): boolean {
@@ -178,12 +189,19 @@ export class BuildingMenu {
       control(building.type === YARD_PLANNER_TYPE ? "Open Yard Planner" : "Move building", () => this.open(layout), !this.editable),
     ];
     if (building.type === MAP_ROOM_TYPE) {
-      actions.push(withDisabled(control("Open Map", () => { if (map) this.open(map); }, !map),
+      actions.push(withDisabled(control("Open Map", () => { if (map) this.open(map); }, !map && !prep),
         prep ? "The map opens with the event." : null));
     }
     if (tile.damage > 0) {
       actions.push(control("Start repairs", () => this.open(repair),
         prep || !this.editable || tile.repairAt > state.now));
+    }
+    const fired = this.editable && !prep ? tile.firedTraps : undefined;
+    if (fired) {
+      const section = el("div", "dominion-building-panel__cost");
+      section.append(costAmounts(fired.cost) ?? "Free",
+        control(`Rebuild traps (${fired.count})`, () => this.open(this.options.rebuildTraps)));
+      actions.push(section);
     }
     const source = tile.buildingdata[String(building.id)];
     if (this.canBuild && source) {
@@ -203,38 +221,47 @@ export class BuildingMenu {
     return actions;
   }
 
+  /** The game's own Build window, reading this event yard and its resources. */
   build(): void {
     const tile = this.tile;
     if (this.busy || this.closed || !this.canBuild || !tile) return;
+    if (this.buildMenu?.isOpen) return this.buildMenu.close();
     this.select(null);
-    const popup = this.openPopup("Build", "kit win-build dominion-build-popup");
-    const list = el("div", "dominion-build-popup__list");
-    const { resources } = this.options.state;
-    for (const category of BUILD_CATEGORIES) {
-      const group = el("section", "dominion-build-popup__category");
-      group.append(el("h3", "", category.label));
-      const items = el("div", "dominion-build-popup__items");
-      for (const type of category.types) {
-        const offer = buildOffer(tile, resources, type);
-        if (!offer) continue;
-        const name = nameOf(type, "outpost");
-        const choose = withDisabled(control("", () => {
-          popup.close();
-          this.startPlacement(tile, type, buildCosts(offer.step));
-        }), offer.refusal);
-        const picture = el("img", "");
-        picture.alt = "";
-        picture.loading = "lazy";
-        picture.src = buildPictureUrl(type, "outpost");
-        choose.append(picture, el("strong", "", name), costAmounts(buildCosts(offer.step)) ?? "Free");
-        if (offer.refusal) choose.append(el("small", "", offer.refusal));
-        items.append(choose);
-      }
-      group.append(items);
-      list.append(group);
-    }
-    popup.setContent(list);
-    popup.focusFirst();
+    this.buildMenu ??= new BuildMenu({
+      binding: { store: this.buildStore(), notices: this.options.notices, scene: {} as YardUiBinding["scene"] },
+      event: { hidden: NOT_SOLD },
+      onPick: type => {
+        const at = this.tile;
+        const step = costOf(type, 0, "outpost");
+        this.buildMenu?.close();
+        if (at && step) this.startPlacement(at, type, buildCosts(step));
+      },
+    }).mount(this.options.context.overlay.content);
+    this.buildMenu.open();
+  }
+
+  /** The read side of a yard store, over the event's latest snapshot. */
+  private buildStore(): YardStore {
+    const { options, listeners } = this;
+    const view: BuildContext & { subscribe(listener: YardListener): () => void } = {
+      kind: "outpost",
+      get yard() { return options.yard; },
+      get save() { return eventYardLoad(options.state, options.state.yard!); },
+      get resources() { return options.state.resources; },
+      credits: 0,
+      eventCoins: 0,
+      get caps() {
+        const { cap } = options.state;
+        return { r1: cap, r2: cap, r3: cap, r4: cap };
+      },
+      workers: { total: 1, busy: 0 } as BuildContext["workers"],
+      now: () => options.now(),
+      subscribe: listener => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    return view as unknown as YardStore;
   }
 
   kits(): void {
@@ -285,6 +312,8 @@ export class BuildingMenu {
     this.closed = true;
     this.closeBuilding();
     this.popup?.close();
+    this.buildMenu?.destroy();
+    this.buildMenu = null;
     this.endPlacement();
   }
 

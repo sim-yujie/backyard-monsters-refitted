@@ -37,9 +37,13 @@ interface DominionActions {
 const timeText = (label: string, remaining: number): string =>
   remaining > 0 ? `${label} ${formatCountdown(remaining)}` : "Updating event status…";
 
+/** No place in this season any more: it has begun, or the owner closed registration early. */
+const closedTo = (view: DominionView): boolean =>
+  !view.registered && view.phase !== "results" && (view.phase !== "registration" || view.registrationOpen === false);
+
 export const dominionTime = (view: DominionView, now: number): HTMLElement | null => {
   if (view.nextAt === null || view.phase === "results") return null;
-  if (view.phase === "registration" && view.registered) {
+  if (view.phase === "registration" && (view.registered || closedTo(view))) {
     return countdown("Event starts in", view.nextAt, now);
   }
   return countdown(TIME_LABEL[view.phase], view.nextAt, now);
@@ -59,10 +63,11 @@ export const tickDominion = (root: HTMLElement, now: number): void => {
 };
 
 export const dominionStatusText = (view: DominionView): string =>
-  view.phase === "registration" && view.registered ? "You're registered" : PHASE_TEXT[view.phase];
+  closedTo(view) ? "Registration closed"
+    : view.phase === "registration" && view.registered ? "You're registered" : PHASE_TEXT[view.phase];
 
 export const dominionRegisterButton = (view: DominionView, actions: DominionActions): HTMLButtonElement | null => {
-  if (view.phase !== "registration" || view.registered || !actions.onRegister) return null;
+  if (view.phase !== "registration" || view.registered || closedTo(view) || !actions.onRegister) return null;
   const button = el("button", "btn btn--primary dominion-register", actions.claiming ? "Registering…" : "Register");
   button.type = "button";
   button.disabled = actions.claiming;
@@ -177,7 +182,7 @@ const dominionRules = (): HTMLElement => {
     ruleSection("How to win",
       "No alliances or Shiny spending. Your world ranks you by your average Empire Points over the final 72 hours. Scores are recorded hourly. Finishing first earns the Dominion Champion title in the shared event. Practice awards no prizes."),
   );
-  rules.append(el("h4", "dominion-rules__title", "Season rules preview"), yard, stats, details);
+  rules.append(el("h4", "dominion-rules__title", "Season rules"), yard, stats, details);
   return rules;
 };
 
@@ -187,7 +192,7 @@ export const dominionCard = (view: DominionView, now: number, actions: DominionA
     el("h3", "events-card__title", DOMINION_TITLE),
     el("p", "dominion-description", "14-day free-for-all on Map Room 2"),
   );
-  if (view.phase !== "registration" || view.registered) {
+  if (view.phase !== "registration" || view.registered || closedTo(view)) {
     card.append(el("p", "dominion-status", dominionStatusText(view)));
   }
   const play = dominionWorldButton(view, actions);
@@ -195,7 +200,9 @@ export const dominionCard = (view: DominionView, now: number, actions: DominionA
   if (play) card.append(play);
   if (prepare) card.append(prepare);
 
-  if (view.phase === "registration") {
+  if (closedTo(view)) {
+    card.append(el("p", "dominion-description", "Registration is closed for this season. You can join the next one."));
+  } else if (view.phase === "registration") {
     if (view.registered) card.append(el("p", "dominion-description", "Your world and alias appear when the event starts."));
   } else if (!view.registered) {
     card.append(el("p", "dominion-description", "Registration is closed for this season."));
@@ -218,7 +225,7 @@ export const dominionCard = (view: DominionView, now: number, actions: DominionA
     card.append(el("p", "dominion-description", view.phase === "results" ? "No world was assigned." : "Your world assignment is pending."));
   }
 
-  if (view.phase !== "results") {
+  if (view.phase !== "results" && !closedTo(view)) {
     card.append(el("p", "dominion-description", DOMINION_IDENTITY_TEXT));
   }
   const time = dominionTime(view, now);

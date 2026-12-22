@@ -179,3 +179,51 @@ it("sends a failed entry back to the event map with a readable reason", async ()
   expect(mount.open).not.toHaveBeenCalled();
   scene.exit?.();
 });
+
+const openEmpty = async (request: (action: PracticeAction) => Promise<PracticeView>, onUnavailable?: (words: string) => void) => {
+  const context = { overlay: { content: document.body }, goTo: vi.fn() } as unknown as SceneContext;
+  await createDominionAttack({
+    request, view: initial, cell: 4, returnScene: "dominion", onView: vi.fn(), ...(onUnavailable && { onUnavailable }),
+  }).enter?.(context);
+  const [plugins, isolated] = mount.open.mock.calls[0]!;
+  const session = new AttackSession({ target: isolated.target, seed: isolated.seed });
+  const notices = new Notices().mount(document.body);
+  const stop = plugins.at(-1)!({
+    session, notices, modal: document.body, goToMap: vi.fn(), showResources: vi.fn(), presentation: new AttackPresentation(),
+  } as unknown as AttackMounts);
+  session.start();
+  return { session, stop };
+};
+
+it("counts down to land monsters and closes an attack that lands none", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
+  const request = vi.fn(async (action: PracticeAction) => action.kind === "begin-attack"
+    ? { ...initial, attack: { ...attack, landBy: 130, endsAt: 135 } }
+    : { ...initial, message: "The attack closed because no monsters landed." });
+  const { session, stop } = await openEmpty(request);
+  try {
+    expect(document.body.textContent).toContain("Land monsters within 30 s");
+    vi.advanceTimersByTime(29_000);
+    expect(session.state().phase).not.toBe("ended");
+    vi.advanceTimersByTime(1_500);
+    expect(session.state().phase).toBe("ended");
+    expect(document.body.textContent).not.toContain("Land monsters within");
+    await Promise.resolve();
+    expect(request.mock.lastCall![0]).toMatchObject({ kind: "attack-progress", finish: true });
+  } finally {
+    stop?.();
+    vi.useRealTimers();
+  }
+});
+
+it("goes back to the map with the reason when the server closed the attack", async () => {
+  const unavailable = vi.fn();
+  const request = vi.fn(async (action: PracticeAction) => action.kind === "begin-attack"
+    ? { ...initial, attack: { ...attack, landBy: 130, endsAt: 135 } }
+    : { ...initial, message: "Another battle started here first." });
+  const { session, stop } = await openEmpty(request, unavailable);
+  session.advance(0.5);
+  session.appendFling({ x: 380, y: 0, monsters: { C1: 1 } });
+  await vi.waitFor(() => expect(unavailable).toHaveBeenCalledWith("Another battle started here first."));
+  stop?.();
+});

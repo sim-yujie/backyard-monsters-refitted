@@ -124,6 +124,8 @@ export interface DominionView {
   nextAt: number | null;
   phase: "registration" | "expansion" | "battle" | "finale" | "results";
   registered: boolean;
+  /** Before the start: whether new players may still register. */
+  registrationOpen?: boolean;
   practice?: boolean;
   unplayed?: boolean;
   world: number | null;

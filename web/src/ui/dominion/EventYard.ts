@@ -9,6 +9,7 @@ import { YardRenderer, YardView } from "@/game/yard/YardRenderer";
 import { readYard, type Yard } from "@/game/yard/yardModel";
 import { yardLifeOf } from "@/game/yard/yardLifeModel";
 import { Notices } from "@/ui/maproom/Notices";
+import { costAmounts } from "@/ui/resourceIcon";
 import { prefersReducedMotion } from "@/ui/reducedMotion";
 import { dataOf, eventYardLoad, eventYardWork } from "./eventYardLoad";
 import { hatchWalks } from "./hatchWalks";
@@ -67,11 +68,11 @@ export class EventYard implements Scene {
     });
     this.input.attach();
     this.hud = new EventHud({
-      mode: game.mode, onReturn: game.leave,
+      mode: game.mode, onReturn: game.leave, onSignOut: game.signOut,
       onSelectYard: game.scout, onMap: game.map,
       onStart: () => game.run({ kind: "start" }),
       onLayout: this.layout, onBuild: () => this.menu?.build(), onKits: () => this.menu?.kits(),
-      onActivity: () => game.panels.show("activity"), onTime: () => game.panels.show("clock"),
+      onActivity: game.showActivity, onTime: () => game.panels.show("clock"),
       onAttack: () => game.attack(game.state.yard!.id),
     }).mount(ctx.overlay.content);
     this.mounted = true;
@@ -112,19 +113,40 @@ export class EventYard implements Scene {
 
   private updateControls() {
     const state = this.game.state;
-    this.hud.update(state, { editing: !!this.planner });
+    this.hud.update(state, { editing: !!this.planner, unseen: this.game.unseen });
+    this.offerTraps();
     this.positionNotices();
-    if (!this.menu?.refreshJob(state, this.yard)) {
+    if (!this.menu?.refreshJob(state, this.yard) && !this.menu?.refreshBuild(state, this.yard)) {
       this.menu?.destroy();
       this.menu = new BuildingMenu({
         now: this.now, scout: this.game.scout, map: this.game.map, context: this.ctx, renderer: this.renderer, camera: this.camera, yard: this.yard, state, notices: this.notices,
         prep: !!state.preparing || state.now >= state.endsAt,
-        command: this.game.command, layout: this.layout, practice: this.game.mode === "practice", repair: this.repair,
+        command: this.game.command, layout: this.layout, practice: this.game.mode === "practice", repair: this.repair, rebuildTraps: this.rebuildTraps,
       });
     }
     const due = state.army.queue.map(q => q.readyAt).filter(t => t > state.now);
     this.nextRefresh = state.preparing || state.now >= state.endsAt ? Infinity :
       performance.now() + Math.max(0, Math.min(state.now + 15, state.endsAt, ...due) - this.now()) * 1000;
+  }
+
+  private rebuildTraps = () => this.game.run({ kind: "rebuild-traps", cell: this.game.state.yard!.id });
+
+  private trapsOffered = "";
+  /** Fired traps leave no building to tap, so the yard says it once per visit. */
+  private offerTraps() {
+    const { yard, now, endsAt, preparing } = this.game.state;
+    const fired = yard?.mine && !preparing && now < endsAt ? yard.firedTraps : undefined;
+    const key = fired ? `${yard!.id}:${fired.count}` : "";
+    if (key === this.trapsOffered) return;
+    this.trapsOffered = key;
+    if (!fired) return this.notices.clear("dominion-traps");
+    const words = document.createElement("span");
+    words.className = "dominion-traps-notice";
+    words.append(`${fired.count} ${fired.count === 1 ? "trap has" : "traps have"} fired.`, costAmounts(fired.cost) ?? "");
+    this.notices.show("dominion-traps", words, {
+      level: "info", timeoutMs: 15_000, actionLabel: "Rebuild",
+      onAction: () => { this.notices.clear("dominion-traps"); this.rebuildTraps(); },
+    });
   }
 
   private repair = () => this.game.run({ kind: "repair", cell: this.game.state.yard!.id });

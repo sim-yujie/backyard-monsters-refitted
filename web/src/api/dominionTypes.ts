@@ -23,7 +23,7 @@ export type PracticeAction =
   | { kind: "hatch-preset-save"; slot: number; stacks: readonly HccPresetStack[] }
   | { kind: "hatch-preset-send"; slot: number }
   | { kind: "champion"; type: number }
-  | { kind: "scout" | "capture" | "repair" | "repeat"; cell: number }
+  | { kind: "scout" | "capture" | "repair" | "rebuild-traps" | "repeat"; cell: number }
   | { kind: "kit"; cell: number; kit: number }
   | { kind: "garrison"; cell: number; id: number; monster: string; count: number }
   | { kind: "build"; cell: number; type: number; x: number; y: number }
@@ -58,11 +58,15 @@ export interface PracticeCell extends PracticeTerrain {
   kit: number;
   flinger?: number;
   battleEndsAt?: number;
+  /** The viewer opened an empty attack on this player and may try again then. */
+  waitUntil?: number;
 }
 export interface PracticeYard extends PracticeCell {
   buildingdata: Record<string, { id: number; t: number; l?: number; x: number; y: number; fort?: number; [key: string]: unknown }>;
   buildinghealthdata: Record<string, number>;
   champion: { t: number; l: number; hp: number }[];
+  /** Fired traps of the viewer's own yard, and the price to put them all back. */
+  firedTraps?: { count: number; cost: Stock };
 }
 export interface ArmyView {
   housed: Record<string, number>;
@@ -82,6 +86,8 @@ export interface LiveDominionAttack {
   seed: number;
   startedAt: number;
   endsAt: number;
+  /** Until monsters land: the last moment to land them. The defender stays free to act. */
+  landBy?: number;
   tick: number;
   events: readonly LiveFlingEvent[];
   yard: PracticeYard;
@@ -91,6 +97,17 @@ export interface LiveDominionAttack {
   attackerResources: Stock;
   attackerChampions: { t: number; l: number; hp: number; pl?: number; fb?: number; s?: "offensive" | "defensive" | "hybrid" }[];
   catapultLevel: number;
+}
+/** One line of a player's event log. The extra fields describe an attack on them. */
+export interface ActivityEntry {
+  at: number;
+  message: string;
+  kind?: "attacked" | "lost";
+  /** The other player's alias. Never an account name. */
+  by?: string;
+  yard?: { kind: "main" | "outpost"; cell: number; x: number; y: number };
+  damage?: number;
+  loot?: Stock;
 }
 export interface PracticeView {
   preparing?: boolean;
@@ -112,7 +129,7 @@ export interface PracticeView {
   yard: PracticeYard | null;
   readings?: number;
   standings: { rank?: number; alias: string; you: boolean; points: number; outposts: number }[];
-  log: { at: number; message: string }[];
+  log: ActivityEntry[];
   message: string;
   repeatCell: number | null;
   hatchResult?: HatcheryAddReport;

@@ -1,11 +1,11 @@
 import type { PracticeYard, Stock } from "@/api/dominionTypes";
-import { OUTPOST_BUILD_CATALOGUE, OUTPOST_BUILDABLE_TYPES } from "@/game/yard/buildCatalogue";
 import type { CostStep } from "@/game/yard/buildingCostData";
-import { costOf, fortifyStepsOf, kindOf, nameOf, OUTPOST_CORE_TYPE, quantityOf } from "@/game/yard/buildingCosts";
+import { costOf, fortifyStepsOf, kindOf, nameOf, OUTPOST_CORE_TYPE } from "@/game/yard/buildingCosts";
 
 type PracticeBuilding = PracticeYard["buildingdata"][string];
 
-export const BUILD_CATEGORIES = OUTPOST_BUILD_CATALOGUE.filter((category) => category.types.length);
+/** The Hatchery and the HCC: monsters only hatch at the home yard, so outposts don't sell them. */
+export const NOT_SOLD: ReadonlySet<number> = new Set([13, 16]);
 export const buildCosts = (step: CostStep): Stock => {
   const [r1, r2, r3, r4] = step;
   return { r1, r2, r3, r4 };
@@ -37,21 +37,11 @@ export interface ConstructionOffer {
   readonly refusal: string | null;
 }
 
-export const buildOffer = (yard: PracticeYard, pool: Stock, type: number): ConstructionOffer | null => {
-  if (!OUTPOST_BUILDABLE_TYPES.has(type)) return null;
-  const step = costOf(type, 0, "outpost");
-  if (!step) return null;
-  const have = Object.values(yard.buildingdata).filter((building) => pricingType(building) === type).length;
-  const allowed = quantityOf(type, standingCore(yard), "outpost");
-  const refusal = allowed > 0 && have >= allowed ? `This outpost already has the maximum of ${allowed}.`
-    : constructionRefusal(yard, pool, step);
-  return { step, refusal };
-};
-
 export const developmentOffer = (
   yard: PracticeYard, pool: Stock, building: PracticeBuilding, kind: "upgrade" | "fortify",
 ): (ConstructionOffer & { readonly next: number }) | null => {
   const type = pricingType(building);
+  if (kind === "upgrade" && NOT_SOLD.has(type)) return null;
   if (kind === "upgrade" && kindOf(type, "outpost") === "trap") return null;
   const at = kind === "upgrade" ? levelOf(building) : building.fort ?? 0;
   const step = kind === "upgrade" ? costOf(type, at, "outpost") : fortifyStepsOf(type, "outpost")[at];

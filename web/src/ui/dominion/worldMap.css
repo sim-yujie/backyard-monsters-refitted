@@ -1,28 +1,70 @@
+/* The event's strip on the map: the day, a target in range and the way out.
+   Same plates as the tool row below, under the top bar at the right. */
 .dominion-map-actions {
   top: calc(var(--hud-height) + var(--space-2));
-  right: var(--space-2);
-  flex-direction: row;
-  align-items: center;
-  flex-wrap: wrap;
+  right: max(var(--space-4), env(safe-area-inset-right, 0px));
+  flex-flow: row wrap;
+  align-items: stretch;
   justify-content: flex-end;
-  max-width: calc(100vw - 2 * var(--space-2));
+  max-width: calc(100vw - 2 * var(--space-4));
+}
+
+.dominion-map-actions > .mr2-tool {
+  min-height: 44px;
+  padding-inline: var(--space-3);
+  white-space: nowrap;
+}
+
+.dominion-map-actions > .dominion-map-hint[hidden] {
+  display: none;
 }
 
 .dominion-map-day {
-  padding: var(--space-1) var(--space-2);
-  color: var(--colour-text);
-  background: var(--colour-surface-raised);
-  border-radius: var(--radius-sm);
+  display: grid;
+  align-content: center;
+  gap: 0;
+  cursor: default;
+  line-height: 1.2;
 }
 
+.dominion-map-day > span {
+  color: var(--colour-text-muted);
+  font-size: var(--text-xs);
+}
+
+.dominion-map-tool {
+  position: relative;
+}
+
+/* Standings and Battle activity widen the tool row: Find drops its hint to make room. */
+@media (min-width: 620.02px) and (max-width: 900px) {
+  .overlay__layer:has(> .dominion-map-actions) .mr2-find__hint {
+    display: none;
+  }
+}
+
+/* A phone keeps Find and the tools in the row under the top bar: the strip goes below them. */
 @media (max-width: 620px) {
   .dominion-map-actions {
-    top: calc(var(--hud-height) + 62px);
+    top: calc(var(--hud-height) + var(--space-2) + 52px + var(--space-2));
     right: 12px;
+    left: 12px;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    max-width: none;
   }
 
-  .dominion-map-day {
-    flex-basis: 100%;
-    text-align: right;
+  .dominion-map-actions > .mr2-tool {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-width: 0;
+    padding-inline: var(--space-2);
+    font-size: var(--text-sm);
+  }
+}
+
+@media (max-width: 440px) {
+  .dominion-map-leave > .game-icon {
+    display: none;
   }
 }

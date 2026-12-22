@@ -831,7 +831,7 @@ const dominionPoster = (ctx: BoardContext, source: EventsSource, view: ListView,
     const open = () => openDominionBig(ctx, source);
     art.addEventListener("click", open);
     body.append(art, posterHead(DOMINION_TITLE, "14-day free-for-all"), el("p", "nb-poster__line", dominionStatusText(dominion)));
-    if (dominion.phase === "registration") body.append(el("p", "nb-poster__sub", DOMINION_IDENTITY_TEXT));
+    if (dominion.phase === "registration" && dominion.registrationOpen !== false) body.append(el("p", "nb-poster__sub", DOMINION_IDENTITY_TEXT));
     const time = dominionTime(dominion, view.now);
     if (time) body.append(time);
     const refusal = dominionRefusal(actions.refusal);

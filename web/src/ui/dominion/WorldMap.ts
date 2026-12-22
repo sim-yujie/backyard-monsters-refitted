@@ -29,6 +29,7 @@ export interface DominionMapActions {
   attack(cell: number): void;
   home(): void;
   leave(): void;
+  signOut(): void;
   refresh(): Promise<PracticeView>;
   capture?(cell: number): Promise<PracticeView>;
   repeat?(cell: number): Promise<PracticeView>;
@@ -36,6 +37,8 @@ export interface DominionMapActions {
   activity?(): void;
   clock?(): void;
   practice?: boolean;
+  /** Attacks on the player they have not looked at yet. */
+  unseen?(): number;
 }
 
 type Coordinate = { x: number; y: number };
@@ -90,7 +93,6 @@ export const dominionMapPayload = (
 const tool = (label: string, icon: GameIconName, run?: () => void): HTMLButtonElement => {
   const button = el("button", "mr2-tool kit win-maproom dominion-map-tool");
   button.type = "button";
-  button.disabled = run === undefined;
   button.title = label;
   button.setAttribute("aria-label", label);
   button.append(gameIcon(icon, { size: 32, decorative: true }));
@@ -133,6 +135,9 @@ class DominionWorldMap implements Scene {
   private drawNeeded = true;
   private hint: HTMLButtonElement | null = null;
   private title: HTMLElement | null = null;
+  private status: HTMLElement | null = null;
+  private readonly badge = el("span", "yard-dock__badge yard-dock__badge--warning");
+  private over = false;
 
   constructor(private state: PracticeView, private readonly actions: DominionMapActions) {
     this.origin = Math.floor(WORLD_WIDTH / 2 / state.size) * state.size;
@@ -156,24 +161,32 @@ class DominionWorldMap implements Scene {
     this.camera.setBounds(mapRoomGrid.worldBounds(WORLD_WIDTH, WORLD_HEIGHT));
     this.camera.attach(context.canvas);
     this.ui = this.createUi().mount(context.overlay.content, context.overlay.modal);
-    this.ui.placeTool(tool("Mail is disabled in Monster Dominion", "mail"));
     if (this.actions.clock) this.ui.placeTool(tool("Practice time", "time", this.actions.clock));
-    if (this.actions.activity) this.ui.placeTool(tool("Activity", "report", this.actions.activity));
+    if (this.actions.activity) {
+      const activity = tool("Battle activity", "report", this.actions.activity);
+      this.badge.hidden = true;
+      activity.append(this.badge);
+      this.ui.placeTool(activity);
+    }
     if (this.actions.standings) this.ui.placeTool(tool("Standings", "empire", this.actions.standings));
 
     const banner = el("div", "map-dock dominion-map-actions");
-    this.title = el("span", "dominion-map-day");
-    this.hint = el("button", "btn btn--ghost", "Training camp");
+    const words = el("div", "mr2-tool kit win-maproom dominion-map-day");
+    this.title = el("strong", "");
+    this.status = el("span", "");
+    words.append(this.title, this.status);
+    this.hint = el("button", "mr2-tool kit win-maproom dominion-map-hint", "Training camp");
     this.hint.type = "button";
     this.hint.addEventListener("click", () => {
       const target = attackShortcut(this.state);
       if (this.state.attack) this.actions.attack(this.state.attack.cell);
       else if (target) this.jump(offset(target.site));
     });
-    const leave = el("button", "btn btn--primary dominion-map-leave", "Return to Main Yard");
+    const leave = el("button", "mr2-tool kit win-maproom dominion-map-leave", "Main yard");
     leave.type = "button";
     leave.addEventListener("click", this.actions.leave);
-    banner.append(this.title, this.hint, leave);
+    leave.prepend(gameIcon("townhall", { size: 24, decorative: true }));
+    banner.append(words, this.hint, leave);
     this.ui.placeEventActions(banner);
 
     this.showSnapshot(this.state);
@@ -265,7 +278,7 @@ class DominionWorldMap implements Scene {
         ...(this.actions.repeat && { repeat: () => this.repeatControl() }),
       },
       onSceneSelect: (id) => { if (id === "yard") this.actions.home(); },
-      onSignOut: NO_ACTION,
+      onSignOut: () => this.actions.signOut(),
       onHome: () => this.jump(offsetId(this.state.home, this.state.size), false),
       onRefresh: () => void this.refresh(),
       onJump: (cell) => this.jump(cell),
@@ -299,10 +312,8 @@ class DominionWorldMap implements Scene {
       onTakeoverDeclined: NO_ACTION,
       onZoom: (zoom) => this.zoom(zoom),
       onZoomStep: (amount) => this.zoomBy(amount),
-      onCellPanelClose: () => {
-        this.selected = null;
-        this.renderer?.setSelected(null);
-      },
+      // The window closes itself: let go of it, or the next camp would not open one.
+      onCellPanelClose: () => this.clearSelection(),
       onRangeToggle: (on) => { this.showRange = on; this.tile = ""; this.rangeOverlay(); },
       onFilterChange: (filter) => this.renderer?.setFilter(filter),
       onFilterJump: (cell) => this.jump(cell),
@@ -380,8 +391,19 @@ class DominionWorldMap implements Scene {
     this.rangeOverlay();
     this.showHover();
     if (this.title) {
-      this.title.textContent = `Monster Dominion${this.actions.practice ? " · Practice" : ""} · Day ${next.day}/14`;
+      const over = next.now >= next.endsAt;
+      this.title.textContent = over ? "Season over" : `Day ${next.day} of 14`;
+      if (this.status) {
+        this.status.textContent = over ? "Your orders are closed." : `${this.actions.practice ? "Practice · " : ""}${next.attacksLeft} attacks left`;
+      }
+      if (over && !this.over) {
+        this.over = true;
+        this.actions.standings?.();
+      }
     }
+    const unseen = this.actions.unseen?.() ?? 0;
+    this.badge.hidden = unseen === 0;
+    this.badge.textContent = String(unseen);
     if (this.hint) {
       const shortcut = attackShortcut(next);
       this.hint.hidden = !shortcut;

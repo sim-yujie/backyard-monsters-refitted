@@ -24,7 +24,7 @@ afterEach(() => {
 it.each(["preparation", "practice"] as const)("opens the native %s scene from the game manager", async mode => {
   const goTo = vi.fn();
   bindDominion({ goTo } as unknown as SceneManager);
-  const preview = { preparing: true, revision: 0 };
+  const preview = { preparing: true, revision: 0, log: [] };
   const route = vi.fn(async () => ({ error: 0, plan: preview, practice: preview }));
   setLocalRoute(route);
   if (mode === "practice") openDominionPractice();
@@ -62,7 +62,7 @@ it.each([true, false])("rechecks a camp selected mid-refresh against the new sna
   const goTo = vi.fn();
   bindDominion({ goTo } as unknown as SceneManager);
   const cell = { kind: "wild", id: 0, mine: false, damage: 0, inRange: true } as const;
-  const state = { cells: [cell], day: 1, now: 10, endsAt: 100, attacksLeft: 5, revision: 7 } as unknown as PracticeView;
+  const state = { cells: [cell], day: 1, now: 10, endsAt: 100, attacksLeft: 5, revision: 7, log: [] } as unknown as PracticeView;
   let respond!: (result: PracticeView) => void;
   const game = new Dominion("practice", () => new Promise(resolve => { respond = resolve; }));
   game.state = state;
@@ -80,9 +80,26 @@ it.each([
   { kind: "hatch-preset-save", slot: 1, stacks: [] },
   { kind: "hatch-preset-send", slot: 1 },
 ] satisfies PracticeAction[])("keeps the current event yard when $kind returns an army-only update", async action => {
-  const state = { revision: 3, yard: { id: 45, kind: "outpost" } } as PracticeView;
+  const state = { revision: 3, yard: { id: 45, kind: "outpost" }, log: [] } as unknown as PracticeView;
   const game = new Dominion("practice", async () => ({ ...state, yard: null, revision: 4 }));
   game.state = state;
   await game.command(action);
   expect(game.state.yard).toBe(state.yard);
+});
+
+it("says on screen when the player was attacked, once, by alias", async () => {
+  const log = [{ at: 20, message: "", kind: "attacked", by: "Amber Lynx", damage: 40, yard: { kind: "outpost", cell: 9, x: 9, y: 0 } }];
+  const state = { revision: 1, now: 30, startsAt: 5, log: [], yard: null } as unknown as PracticeView;
+  const game = new Dominion("practice", async () => ({ ...state, log } as unknown as PracticeView));
+  game.state = state;
+  const show = vi.fn();
+  Object.assign(game, { notices: { show, clear: vi.fn() } });
+  await game.command({ kind: "refresh" });
+  await game.command({ kind: "refresh" });
+  expect(show).toHaveBeenCalledOnce();
+  expect(show.mock.calls[0]!.slice(0, 2)).toEqual(["dominion-attacked", "Amber Lynx attacked your outpost at 9, 0."]);
+  expect(game.unseen).toBe(1);
+  game.panels.show = vi.fn();
+  game.showActivity();
+  expect(game.unseen).toBe(0);
 });

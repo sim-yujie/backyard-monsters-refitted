@@ -6,7 +6,10 @@ import { dominionPlay, dominionPractice, dominionPrepare } from "@/api/dominion"
 import type { PracticeAction, PracticeView } from "@/api/dominionTypes";
 import { ApiError } from "@/api/http";
 import { Notices } from "@/ui/maproom/Notices";
+import { logout } from "@/api/auth";
+import { keepDominionPlace } from "@/app/dominionReturn";
 import { attackRefusal } from "./attackAccess";
+import { attacksText, markAttacksSeen, unseenAttacks } from "./seenAttacks";
 import { Panels } from "./Panels";
 import { EventYard } from "./EventYard";
 
@@ -89,11 +92,41 @@ export class Dominion {
     this.screen(async () => {
       this.state = await this.request({ kind: this.mode === "practice" ? "setup" : "open" }, 0);
       this.receivedAt = performance.now();
+      if (this.mode === "practice") keepDominionPlace("practice");
+      else if (this.season && this.state.now < this.state.endsAt) keepDominionPlace({ startsAt: this.season.startsAt });
+      this.announceAttacks();
       return new EventYard(this);
     });
   }
 
+  get unseen(): number { return unseenAttacks(this.state, this.mode === "practice").length; }
+
+  showActivity = () => {
+    markAttacksSeen(this.state, this.mode === "practice");
+    this.notices?.clear("dominion-attacked");
+    this.panels.show("activity");
+    this.changed?.({ kind: "refresh" });
+  };
+
+  private toldAt = 0;
+  /** Say it on screen when the player was attacked or lost an outpost, once per event. */
+  private announceAttacks() {
+    const news = unseenAttacks(this.state, this.mode === "practice").filter(entry => entry.at > this.toldAt);
+    if (!news.length) return;
+    this.toldAt = this.state.now;
+    this.notices?.show("dominion-attacked", attacksText(news), {
+      level: "warning", timeoutMs: 12_000, actionLabel: "Show", onAction: this.showActivity,
+    });
+  }
+
+  signOut = () => {
+    keepDominionPlace(null);
+    logout();
+    this.context?.goTo(SceneName.LOGIN);
+  };
+
   leave = () => {
+    keepDominionPlace(null);
     setOwnYardTarget(MAIN_YARD);
     this.context?.goTo(SceneName.YARD);
   };
@@ -136,12 +169,15 @@ export class Dominion {
       this.receivedAt = performance.now();
       this.state = next;
       this.busy = false;
+      if (action.kind === "reset") this.toldAt = 0;
       this.changed?.(action);
+      this.announceAttacks();
       if (next.message && action.kind !== "refresh") this.notify(next.message);
       if (action.kind === "reset") this.yardOrMap();
       if (action.kind === "advance" && !this.changed) this.map();
       return next;
     } catch (err) {
+      if (current === this.ticket && err instanceof ApiError && err.serverStatus === 404) this.closed();
       if (current === this.ticket && err instanceof ApiError && err.serverStatus === 409 &&
           /refresh|changed/i.test(err.message) && !prev.preparing) {
         const refresh: PracticeAction = prev.yard ? { kind: "refresh", inspect: prev.yard.id } : { kind: "refresh" };
@@ -161,6 +197,12 @@ export class Dominion {
       if (current === this.ticket) resume?.();
     }
   };
+
+  /** The event was switched off, or its season replaced, while the player was in it. */
+  private closed() {
+    const { ticket } = this;
+    window.setTimeout(() => { if (ticket === this.ticket) this.leave(); }, 5000);
+  }
 
   run = (action: PracticeAction) => { if (!this.busy) void this.command(action).catch(this.warn); };
 
@@ -192,6 +234,7 @@ export class Dominion {
       if (message) this.notices?.show("dominion", message, { level: "warning", timeoutMs: 8000 });
       return createWorldMap(this.state, {
         scout: this.scout, attack: this.attack, home: () => this.scout(this.state.home), leave: this.leave,
+        signOut: this.signOut, unseen: () => this.unseen,
         refresh: () => this.command({ kind: "refresh" }),
         capture: cell => this.command({ kind: "capture", cell }),
         repeat: async cell => {
@@ -201,7 +244,7 @@ export class Dominion {
         },
         practice: this.mode === "practice",
         standings: () => this.panels.show("standings"),
-        activity: () => this.panels.show("activity"),
+        activity: this.showActivity,
         ...(this.mode === "practice" && { clock: () => this.panels.show("clock") }),
       });
     });

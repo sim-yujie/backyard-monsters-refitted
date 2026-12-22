@@ -4,7 +4,9 @@ import { playerPicture, showPlayerPicture } from "@/game/playerPicture";
 import { hatchCost, maxTrainingLevel } from "@/game/monsters/monsterCatalogue";
 import { batchReadyAt } from "./hatchProduction";
 import { el } from "@/ui/dom";
-import { formatCountdown } from "@/ui/format";
+import { formatAmount, formatCountdown } from "@/ui/format";
+import { costAmounts } from "@/ui/resourceIcon";
+import { attackWords } from "./seenAttacks";
 import { gameIcon } from "@/ui/gameIcon";
 import { boardContent } from "@/ui/leaderboard/LeaderboardDialog";
 import { Popup } from "@/ui/Popup";
@@ -81,15 +83,17 @@ function standingsContent(state: PracticeView, mode: string, results?: ReadonlyM
   return content;
 }
 
-/** The event log has the resulting damage, without a per-attack damage or loot breakdown. */
+/** Lines saved before attacks carried their own details. */
 const ATTACKED = /^(.+) attacked your yard and left it at (\d+)% damage\.$/;
+
+const timeAgo = (seconds: number): string => seconds < 60 ? "Just now" : `${formatCountdown(seconds)} ago`;
 
 function activityContent(state: PracticeView, watch?: () => void): HTMLElement {
   const list = el("ul", "defences-list");
   list.setAttribute("aria-label", "Monster Dominion battle activity");
   const activity = [...state.log].sort((a, b) => b.at - a.at);
   const ids = avatarIds(state.standings);
-  const replayIndex = watch ? activity.findIndex((line) => ATTACKED.test(line.message)) : -1;
+  const replayIndex = watch ? activity.findIndex((line) => line.kind === "attacked" || ATTACKED.test(line.message)) : -1;
   if (watch && replayIndex < 0) {
     const row = el("li", "defences-row");
     row.append(el("strong", "defences-row__main", "Latest defence"), watchDefence(watch));
@@ -97,7 +101,7 @@ function activityContent(state: PracticeView, watch?: () => void): HTMLElement {
   }
   for (const [index, line] of activity.entries()) {
     const match = ATTACKED.exec(line.message);
-    const alias = match?.[1];
+    const alias = line.by ?? match?.[1];
     const row = el("li", "defences-row");
     const picture = el("span", "defences-row__picture");
     if (alias) {
@@ -111,10 +115,22 @@ function activityContent(state: PracticeView, watch?: () => void): HTMLElement {
     const main = el("div", "defences-row__main");
     const head = el("div", "defences-row__head");
     const day = Math.max(1, Math.min(14, Math.floor((line.at - state.startsAt) / DAY) + 1));
-    head.append(el("strong", "defences-row__name", alias ?? "Activity"), el("span", "defences-row__time", `Day ${day}`));
+    head.append(el("strong", "defences-row__name", alias ?? "Activity"), el("span", "defences-row__time", `Day ${day} · ${timeAgo(Math.max(0, state.now - line.at))}`));
     main.append(head);
     const facts = el("div", "defences-row__facts");
-    if (match) {
+    if (line.kind) {
+      const attacked = attackWords(line).slice((alias ?? "Another player").length + 1);
+      facts.append(el("span", "", attacked.charAt(0).toUpperCase() + attacked.slice(1)));
+      if (line.kind === "attacked") {
+        facts.classList.add("dm-activity__facts");
+        const damage = el("span", "dm-activity__damage");
+        damage.append(gameIcon("yarddamage2", { size: 24, decorative: true }), `${formatAmount(line.damage ?? 0)}% damage`);
+        const taken = line.loot && Object.values(line.loot).some(amount => amount > 0) ? costAmounts(line.loot) : null;
+        const loot = el("span", "dm-activity__loot", taken ? "Lost " : "Nothing taken");
+        if (taken) loot.append(taken);
+        facts.append(damage, loot);
+      }
+    } else if (match) {
       facts.append(gameIcon("yarddamage2", { size: 24, decorative: true }),
         el("span", "", `Yard at ${match[2]}% damage`));
     } else {

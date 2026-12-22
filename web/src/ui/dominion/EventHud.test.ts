@@ -62,26 +62,29 @@ test("preparation keeps the real account chip and disabled native dock controls"
   const onReturn = vi.fn();
   const onMap = vi.fn();
   const onLayout = vi.fn();
-  hud = new EventHud({ mode: "preparation", onReturn, onMap, onLayout }).mount(document.body);
+  hud = new EventHud({ mode: "preparation", onReturn, onSignOut: vi.fn(), onMap, onLayout }).mount(document.body);
   hud.update(view);
 
   const account = document.querySelector<HTMLButtonElement>(".account-menu__button--pill")!;
-  expect(account.disabled).toBe(true);
+  expect(account.disabled).toBe(false);
   expect(account.textContent).toContain("My Actual Account");
   expect(account.querySelector("img")?.getAttribute("src")).toBe("/profile-photo.png");
   expect(hud.hud.amountOf("r4")).toBe(23_050_000);
-  for (const label of ["Map", "Friends", "Notice Board", "Mail", "Shop", "Build", "More"]) {
+  for (const label of ["Map", "Friends", "Notice Board", "Mail", "Shop", "Build"]) {
     const button = named(label);
-    expect(button.disabled).toBe(true);
+    // Still tappable: a tap says why it is greyed out.
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.disabled).toBe(false);
     expect(button.hidden).toBe(false);
     button.click();
+    expect(document.querySelector(".why-bubble")?.textContent).toMatch(/^(Available when the event begins|Return to your main yard to use .+)\.$/);
   }
   expect(onMap).not.toHaveBeenCalled();
   expect(document.querySelector(".dominion-yard-hud, .dominion-switcher__practice")).toBeNull();
   expect(document.querySelector(".yard-switcher__count")?.textContent).toContain("Preparation");
   named("Layout").click();
   document.querySelector<HTMLButtonElement>(".yard-switcher__button")!.click();
-  named("Return to Main Yard").click();
+  named("Return to Main yard").click();
   expect(onLayout).toHaveBeenCalledOnce();
   expect(onReturn).toHaveBeenCalledOnce();
 });
@@ -91,12 +94,12 @@ test("practice starts in preparation and restores event controls after launch", 
   const onTime = vi.fn();
   const onMap = vi.fn();
   hud = new EventHud({
-    mode: "practice", onReturn: vi.fn(), onLayout: vi.fn(), onMap,
+    mode: "practice", onReturn: vi.fn(), onSignOut: vi.fn(), onLayout: vi.fn(), onMap,
     onStart, onTime,
   }).mount(document.body);
   hud.update({ ...view, preparing: true });
   expect(document.querySelector('[aria-label="Practice Time"]')).toBeNull();
-  expect(named("Map").disabled).toBe(true);
+  expect(named("Map").getAttribute("aria-disabled")).toBe("true");
   named("Start Practice").click();
   expect(onStart).toHaveBeenCalledOnce();
 
@@ -107,13 +110,27 @@ test("practice starts in preparation and restores event controls after launch", 
   named("Practice Time").click();
   expect(onMap).toHaveBeenCalledOnce();
   expect(onTime).toHaveBeenCalledOnce();
-  expect(named("Friends").disabled).toBe(true);
+  expect(named("Friends").getAttribute("aria-disabled")).toBe("true");
+});
+
+test("settings, sound and log out stay available in the event", () => {
+  const onSignOut = vi.fn();
+  hud = new EventHud({ mode: "shared", onReturn: vi.fn(), onSignOut, onLayout: vi.fn() }).mount(document.body);
+  hud.update({ ...view }, { unseen: 2 });
+  document.querySelector<HTMLButtonElement>(".account-menu__button--pill")!.click();
+  const menu = document.querySelector(".account-menu")!;
+  expect(menu.querySelector(".account-menu__settings")).not.toBeNull();
+  expect(menu.querySelectorAll('input[type="range"]').length).toBeGreaterThan(0);
+  expect(menu.querySelector(".account-menu__friends, .account-menu__leaderboard")).toBeNull();
+  named("Log out").click();
+  expect(onSignOut).toHaveBeenCalledOnce();
+  expect(document.querySelector('[data-dock="defences"] .yard-dock__badge')?.textContent).toBe("2");
 });
 
 test("the switcher only lists owned event yards and keeps permanent outpost actions out of the event", () => {
   const onSelectYard = vi.fn();
   const onReturn = vi.fn();
-  hud = new EventHud({ mode: "shared", onReturn, onSelectYard, onLayout: vi.fn() }).mount(document.body);
+  hud = new EventHud({ mode: "shared", onReturn, onSignOut: vi.fn(), onSelectYard, onLayout: vi.fn() }).mount(document.body);
   const outpost = { ...view.yard!, kind: "outpost" as const, id: 0, x: 0, y: 0 };
   hud.update({ ...view, cells: [outpost, { ...outpost, id: 1, mine: false }] });
   const trigger = document.querySelector<HTMLButtonElement>(".yard-switcher__button")!;
@@ -132,7 +149,7 @@ test("the switcher only lists owned event yards and keeps permanent outpost acti
 
 test("Look inside allows wild camps from Day 1 and respects damage, reservations and daily limits", () => {
   const onAttack = vi.fn();
-  hud = new EventHud({ mode: "practice", onReturn: vi.fn(), onLayout: vi.fn(), onAttack }).mount(document.body);
+  hud = new EventHud({ mode: "practice", onReturn: vi.fn(), onSignOut: vi.fn(), onLayout: vi.fn(), onAttack }).mount(document.body);
   const camp = { ...view.yard!, id: 0, mine: false, kind: "wild" as const };
   const attack = document.querySelector<HTMLButtonElement>('[data-dock="attack"]')!;
   hud.update({ ...view, yard: camp });
@@ -142,8 +159,8 @@ test("Look inside allows wild camps from Day 1 and respects damage, reservations
   for (const yard of [{ ...camp, kind: "main" as const }, { ...camp, inRange: false },
     { ...camp, damage: 100 }, { ...camp, shieldUntil: view.now + 1 }, { ...camp, battleEndsAt: view.now + 1 }]) {
     hud.update({ ...view, yard });
-    expect(attack.disabled).toBe(true);
+    expect(attack.getAttribute("aria-disabled")).toBe("true");
   }
   hud.update({ ...view, yard: camp, attacksLeft: 0 });
-  expect(attack.disabled).toBe(true);
+  expect(attack.getAttribute("aria-disabled")).toBe("true");
 });
