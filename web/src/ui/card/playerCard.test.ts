@@ -54,16 +54,16 @@ describe("the player card", () => {
   });
 
   it("a winner title has the crown, its place and event under it, and lights the card's edge", () => {
-    const title = { id: "nightmare", name: "Nightmare", rarity: "winner" as const, win: { place: 1, event: "Halloween 2026" } };
+    const title = { id: "last-bastion", name: "Last Bastion", rarity: "winner" as const, win: { place: 1, event: "Wild Monster Invasion" } };
     for (const size of ["full", "large", "strip"] as const) {
       const card = playerCard({ ...player, title }, { size });
       expect(card.classList.contains("pcard--winner")).toBe(true);
       const line = card.querySelector<HTMLElement>(".pcard-title--winner")!;
-      expect(line.textContent).toBe("Nightmare");
+      expect(line.textContent).toBe("Last Bastion");
       expect(line.querySelector(".pcard-title__crown")).not.toBeNull();
-      expect(line.title).toBe("Nightmare (#1 Halloween 2026)");
+      expect(line.title).toBe("Last Bastion (#1 Wild Monster Invasion)");
       expect(line.nextElementSibling?.className).toBe("pcard-win");
-      expect(line.nextElementSibling?.textContent).toBe("#1 Halloween 2026");
+      expect(line.nextElementSibling?.textContent).toBe("#1 Wild Monster Invasion");
     }
     const gold = playerCard({ ...player, title: { ...title, rarity: "legendary", win: undefined } as never }, { size: "full" });
     expect(gold.classList.contains("pcard--winner")).toBe(false);

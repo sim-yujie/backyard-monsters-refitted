@@ -57,11 +57,11 @@ describe.skipIf(!dbName)("winner titles on a real database", () => {
   };
 
   /** A progress row from before `counter_at` existed. */
-  const old = (userid: number, id: string, counter: number, updatedAt: number, over: { days?: number; tiers?: number[]; data?: object } = {}) =>
+  const old = (userid: number, id: string, counter: number, updatedAt: number, over: { tiers?: number[]; data?: object } = {}) =>
     sql(
-      `INSERT INTO bym.event_progress (userid, event_id, counter, updated_at, calendar_days, claimed_tiers, data)
-       VALUES (?, ?, ?, to_timestamp(?), ?, ?::jsonb, ?::jsonb)`,
-      [userid, id, counter, updatedAt, over.days ?? 0, JSON.stringify(over.tiers ?? []), JSON.stringify(over.data ?? {})],
+      `INSERT INTO bym.event_progress (userid, event_id, counter, updated_at, claimed_tiers, data)
+       VALUES (?, ?, ?, to_timestamp(?), ?::jsonb, ?::jsonb)`,
+      [userid, id, counter, updatedAt, JSON.stringify(over.tiers ?? []), JSON.stringify(over.data ?? {})],
     );
   const paid = (userid: number, reason: string, at: number, key: string | null = null) =>
     sql(`INSERT INTO bym.event_coin_log (userid, amount, reason, award_key, created_at) VALUES (?, 5, ?, ?, to_timestamp(?))`, [userid, reason, key, at]);
@@ -96,8 +96,8 @@ describe.skipIf(!dbName)("winner titles on a real database", () => {
     await orm.close();
   });
 
-  test("a seasonal event: the top five, no sixth, no banned player or bot", async () => {
-    const id = "halloween-3001";
+  test("Monster Madness: the top five, no sixth, no banned player or bot", async () => {
+    const id = "monster-madness-9000000001";
     for (const [userid, score] of [[A, 60], [B, 50], [C, 40], [D, 30], [E, 20], [F, 10], [BANNED, 99], [BOT, 98]] as const) {
       await old(userid, id, score, START + 100);
     }
@@ -106,7 +106,7 @@ describe.skipIf(!dbName)("winner titles on a real database", () => {
   });
 
   test("a tie goes to the first there, by the recorded moment, not the last claim", async () => {
-    const id = "christmas-3001";
+    const id = "monster-madness-9000000002";
     await sqlProgressStore.addToCounter(em(), B, id, 7);
     await sqlProgressStore.addToCounter(em(), A, id, 7);
     // B's row changes last, by a claim: B was still first.
@@ -116,16 +116,23 @@ describe.skipIf(!dbName)("winner titles on a real database", () => {
     expect(await winners(id)).toEqual([[1, B, true], [2, A, true]]);
   });
 
-  test("a past tie: a row whose last change was a claim proves only an upper bound", async () => {
-    const id = "thanksgiving-3001";
-    await old(A, id, 275, START + 500, { days: 3 }); // last change: a claim, logged with it
-    await paid(A, "calendar", START + 100);
-    await paid(A, "calendar", START + 500);
-    await old(B, id, 275, START + 400, { days: 3 }); // last change: a turkey
-    await paid(B, "calendar", START + 100);
-    await old(C, id, 300, START + 900, { days: 3 }); // no tie: proven whatever moved it
+  test("a past tie: a row that holds a claim proves only an upper bound", async () => {
+    const id = "monster-madness-9000000001";
+    await old(A, id, 275, START + 500, { tiers: [0] }); // points or the claim moved it last, nothing says which
+    await paid(A, "ladder", START + 100); // another event's claim says nothing here
+    await old(B, id, 275, START + 400);
+    await old(C, id, 300, START + 900, { tiers: [0] }); // no tie: proven whatever moved it
     await settleRun(em(), run(id));
     expect(await winners(id)).toEqual([[1, C, true], [2, B, false], [3, A, false]]);
+  });
+
+  test("Halloween, Thanksgiving and Christmas settle nothing and store nothing", async () => {
+    const holidays = ["halloween-3001", "thanksgiving-3001", "christmas-3001"];
+    for (const id of holidays) await old(A, id, 50, START + 100);
+    expect(await settleDueWinners(em(), OVER, holidays.map((id) => event(id)))).toEqual([]);
+    for (const id of holidays) expect(await settleRun(em(), run(id))).toBe(false);
+    for (const table of ["event_settled", "event_winner"]) expect(await sql(`SELECT 1 FROM bym.${table} WHERE ${RUNS}`)).toHaveLength(0);
+    expect((await readTitleList(em(), A)).titles.filter((title) => title.rarity === "winner" && title.earned)).toEqual([]);
   });
 
   test("Wild Monster Invasion: a past wave's prize says when it was beaten; later lost waves do not count", async () => {
@@ -187,7 +194,7 @@ describe.skipIf(!dbName)("winner titles on a real database", () => {
   });
 
   test("a running event has no places; one nobody scored in is settled with none", async () => {
-    const id = "halloween-3002";
+    const id = "monster-madness-9000000002";
     await old(A, id, 0, START + 100);
     expect(await settleDueWinners(em(), END - 1, [event(id)])).toEqual([]);
     expect(await sql(`SELECT 1 FROM bym.event_settled WHERE run_id = ?`, [id])).toHaveLength(0);
@@ -196,7 +203,7 @@ describe.skipIf(!dbName)("winner titles on a real database", () => {
   });
 
   test("settled once: a later change, a second call and a restarted server move nobody", async () => {
-    const id = "halloween-3003";
+    const id = "monster-madness-9000000003";
     await old(A, id, 10, START + 100);
     await old(B, id, 5, START + 100);
     expect(await settleDueWinners(em(), OVER, [event(id)])).toEqual([id]);
@@ -209,7 +216,7 @@ describe.skipIf(!dbName)("winner titles on a real database", () => {
   });
 
   test("settled at the same moment by several servers: one decides, once", async () => {
-    const id = "halloween-3004";
+    const id = "monster-madness-9000000004";
     for (const [index, userid] of [A, B, C, D, E, F].entries()) await old(userid, id, 60 - index, START + 100);
     const done = await Promise.all(Array.from({ length: 5 }, () => settleRun(em(), run(id))));
     expect(done.filter(Boolean)).toHaveLength(1);
@@ -217,8 +224,8 @@ describe.skipIf(!dbName)("winner titles on a real database", () => {
   });
 
   test("a settling that fails half-way leaves nothing, and can be done again", async () => {
-    const id = "halloween-3005";
-    const settled = { id, titleId: "nightmare", label: "Halloween 3005", endedAt: END };
+    const id = "monster-madness-9000000005";
+    const settled = { id, titleId: "madness-king", label: "Monster Madness", endedAt: END };
     const failing = recordWinners(em(), settled, async () => {
       throw new Error("lost connection");
     });
@@ -230,28 +237,28 @@ describe.skipIf(!dbName)("winner titles on a real database", () => {
 
   test("the picker and the profile show the win; a second win shows the best place, the newest of equals", async () => {
     const win = (id: string, label: string, userid: number, place: number, endedAt: number) =>
-      recordWinners(em(), { id, titleId: "nightmare", label, endedAt }, async () => [{ userid, place, score: 1, reachedAt: null, proven: true }]);
-    expect(await showTitle(em(), A, "nightmare")).toEqual({ outcome: "notEarned" });
-    await win("halloween-3006", "Halloween 3006", A, 3, END);
-    expect(await showTitle(em(), A, "nightmare")).toEqual({ outcome: "shown", shown: "nightmare" });
+      recordWinners(em(), { id, titleId: "last-bastion", label, endedAt }, async () => [{ userid, place, score: 1, reachedAt: null, proven: true }]);
+    expect(await showTitle(em(), A, "last-bastion")).toEqual({ outcome: "notEarned" });
+    await win("wmi1-9000000006", "Invasion 6", A, 3, END);
+    expect(await showTitle(em(), A, "last-bastion")).toEqual({ outcome: "shown", shown: "last-bastion" });
     const shown = async () => (await readProfile(em(), B, A))?.title;
-    expect(await shown()).toEqual({ id: "nightmare", name: "Nightmare", rarity: "winner", win: { place: 3, event: "Halloween 3006" } });
+    expect(await shown()).toEqual({ id: "last-bastion", name: "Last Bastion", rarity: "winner", win: { place: 3, event: "Invasion 6" } });
 
-    await win("halloween-3007", "Halloween 3007", A, 3, END + DAY);
-    expect((await shown())?.win).toEqual({ place: 3, event: "Halloween 3007" });
-    await win("halloween-3008", "Halloween 3008", A, 1, END - DAY);
-    expect((await shown())?.win).toEqual({ place: 1, event: "Halloween 3008" });
-    await win("halloween-3009", "Halloween 3009", A, 4, END + 2 * DAY);
+    await win("wmi1-9000000007", "Invasion 7", A, 3, END + DAY);
+    expect((await shown())?.win).toEqual({ place: 3, event: "Invasion 7" });
+    await win("wmi1-9000000008", "Invasion 8", A, 1, END - DAY);
+    expect((await shown())?.win).toEqual({ place: 1, event: "Invasion 8" });
+    await win("wmi1-9000000009", "Invasion 9", A, 4, END + 2 * DAY);
     const list = await readTitleList(em(), A);
-    expect(list.shown).toBe("nightmare");
-    expect(list.titles.filter((title) => title.id === "nightmare")).toEqual([
-      expect.objectContaining({ earned: true, rarity: "winner", win: { place: 1, event: "Halloween 3008" } }),
+    expect(list.shown).toBe("last-bastion");
+    expect(list.titles.filter((title) => title.id === "last-bastion")).toEqual([
+      expect.objectContaining({ earned: true, rarity: "winner", win: { place: 1, event: "Invasion 8" } }),
     ]);
     expect(list.titles.find((title) => title.id === "warchief")).toMatchObject({ earned: false, how: "Finish top 5 in Brukkarg War" });
   });
 
   test("a winner title with no win behind it is not shown", async () => {
-    await sql(`INSERT INTO bym.player_profile (userid, bio, title) VALUES (?, '', 'nightmare')`, [B]);
+    await sql(`INSERT INTO bym.player_profile (userid, bio, title) VALUES (?, '', 'last-bastion')`, [B]);
     expect((await readProfile(em(), A, B))?.title).toBeNull();
     expect((await readTitleList(em(), B)).shown).toBeNull();
   });

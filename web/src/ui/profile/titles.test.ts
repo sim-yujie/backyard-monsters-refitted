@@ -78,9 +78,6 @@ describe("title art", () => {
       "warchief",
       "last-bastion",
       "frostlord",
-      "nightmare",
-      "big-gobbler",
-      "winter-legend",
       "beastmaster",
       "juice-master",
       "top-of-the-heap",
@@ -277,7 +274,7 @@ describe("winner titles in the list", () => {
   });
   const list: TitleList = {
     shown: null,
-    titles: [winner("warchief", "Warchief"), winner("nightmare", "Nightmare", { place: 2, event: "Halloween 2026" }), ...LIST.titles],
+    titles: [winner("warchief", "Warchief"), winner("last-bastion", "Last Bastion", { place: 2, event: "Wild Monster Invasion" }), ...LIST.titles],
   };
 
   it("a won one comes first with its place and event; wearing it hands the win on", async () => {
@@ -286,12 +283,12 @@ describe("winner titles in the list", () => {
     container.append(chooser.element);
     await chooser.load();
     const pick = all(".title-picker__pick")[0]!;
-    expect(pick.dataset["title"]).toBe("nightmare");
+    expect(pick.dataset["title"]).toBe("last-bastion");
     expect(pick.classList.contains("title-picker__pick--winner")).toBe(true);
-    expect(pick.querySelector(".pcard-win")?.textContent).toBe("#2 Halloween 2026");
+    expect(pick.querySelector(".pcard-win")?.textContent).toBe("#2 Wild Monster Invasion");
     pick.click();
     await flush();
-    expect(onChanged).toHaveBeenCalledWith({ id: "nightmare", name: "Nightmare", rarity: "winner", win: { place: 2, event: "Halloween 2026" } });
+    expect(onChanged).toHaveBeenCalledWith({ id: "last-bastion", name: "Last Bastion", rarity: "winner", win: { place: 2, event: "Wild Monster Invasion" } });
   });
 
   it("those still to win have their own part, apart from the titles to earn", async () => {

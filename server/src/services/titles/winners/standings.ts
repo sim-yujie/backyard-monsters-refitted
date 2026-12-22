@@ -16,9 +16,9 @@ import type { WinnerRanking } from "../../../game-data/winnerTitles.js";
  * - a wave's prize is logged when the wave is beaten (`event_coin_log`,
  *   `wave:<run>:<wave>`): that is the moment, exactly;
  * - otherwise `updated_at` is the moment unless something else may have moved
- *   it: a claim (its coins are logged in the same transaction, so with the
- *   same time), a lost wave, or anything after the event's end. Then it only
- *   says "by then at the latest" and the row is not {@link Standing.exact}.
+ *   it: a claim (Monster Madness logs none), a lost wave, or anything after
+ *   the event's end. Then it only says "by then at the latest" and the row is
+ *   not {@link Standing.exact}.
  *
  * A tie is still settled by that time, the best there is; the places it
  * decides are marked not proven ({@link rankStandings}).
@@ -84,13 +84,7 @@ export interface CounterRow {
   readonly updatedAt: number;
   /** When the last wave's prize was paid; null without one. */
   readonly waveAt: number | null;
-  /** Claims this row holds: calendar days or ladder tiers. */
-  readonly claims: boolean;
-  /** Claims were being logged by the row's last change (an earlier or equal log row of theirs). */
-  readonly claimsLogged: boolean;
-  /** A claim was logged at the very moment the row last changed. */
-  readonly claimedLast: boolean;
-  /** The row counts lost waves or paid yards, which move `updated_at` too. */
+  /** The row holds claimed tiers, lost waves or paid yards, which move `updated_at` too. */
   readonly otherMoves: boolean;
 }
 
@@ -98,8 +92,7 @@ export interface CounterRow {
 export const counterReached = (row: CounterRow, endsAt: number): Pick<Standing, "reachedAt" | "exact"> => {
   if (row.counterAt !== null) return { reachedAt: row.counterAt, exact: true };
   if (row.waveAt !== null) return { reachedAt: row.waveAt, exact: true };
-  const onlyCounted = !row.otherMoves && (!row.claims || (row.claimsLogged && !row.claimedLast));
-  return { reachedAt: row.updatedAt, exact: onlyCounted && row.updatedAt < endsAt };
+  return { reachedAt: row.updatedAt, exact: !row.otherMoves && row.updatedAt < endsAt };
 };
 
 interface CounterSqlRow {
@@ -108,9 +101,6 @@ interface CounterSqlRow {
   counter_at: number | null;
   updated_at: number;
   wave_at: number | null;
-  claims: boolean;
-  claims_logged: boolean;
-  claimed_last: boolean;
   other_moves: boolean;
   yard_at?: number | null;
 }
@@ -120,12 +110,7 @@ const COUNTER_FACTS = `
   ${epoch("t.counter_at")} AS counter_at, ${epoch("t.updated_at")} AS updated_at,
   (SELECT ${epoch("l.created_at")} FROM bym.event_coin_log l
     WHERE l.userid = t.userid AND l.award_key = 'wave:' || ?::text || ':' || t.counter) AS wave_at,
-  (t.calendar_days > 0 OR jsonb_array_length(t.claimed_tiers) > 0) AS claims,
-  EXISTS (SELECT 1 FROM bym.event_coin_log l
-           WHERE l.userid = t.userid AND l.created_at <= t.updated_at AND l.reason IN ('calendar', 'ladder')) AS claims_logged,
-  EXISTS (SELECT 1 FROM bym.event_coin_log l
-           WHERE l.userid = t.userid AND l.created_at = t.updated_at AND l.reason IN ('calendar', 'ladder')) AS claimed_last,
-  (jsonb_exists(t.data, 'lost') OR jsonb_exists(t.data, 'yardPrizes')) AS other_moves`;
+  (jsonb_array_length(t.claimed_tiers) > 0 OR jsonb_exists(t.data, 'lost') OR jsonb_exists(t.data, 'yardPrizes')) AS other_moves`;
 
 const factsOf = (row: CounterSqlRow): CounterRow => ({
   userid: Number(row.userid),
@@ -133,9 +118,6 @@ const factsOf = (row: CounterSqlRow): CounterRow => ({
   counterAt: row.counter_at === null ? null : Number(row.counter_at),
   updatedAt: Number(row.updated_at),
   waveAt: row.wave_at === null ? null : Number(row.wave_at),
-  claims: row.claims,
-  claimsLogged: row.claims_logged,
-  claimedLast: row.claimed_last,
   otherMoves: row.other_moves,
 });
 

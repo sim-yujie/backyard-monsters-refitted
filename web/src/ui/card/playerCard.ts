@@ -115,7 +115,7 @@ const crown = (): SVGSVGElement => {
 /** A winner title's name longer than this is drawn a little smaller, to fit a phone's card. */
 const LONG_WINNER_NAME = 14;
 
-/** A win in words: "#1 Halloween 2026". */
+/** A win in words: "#1 Wild Monster Invasion". */
 export const winWords = (win: TitleWin): string => `#${win.place} ${win.event}`;
 
 /** The small line under a winner title: its place and event. */

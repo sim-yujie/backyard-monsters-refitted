@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { TITLES, TITLE_ID_MAX } from "../../../game-data/titles.js";
 import { WINNER_TITLES, winnerTitleOfRun } from "../../../game-data/winnerTitles.js";
-import type { EventDefinition } from "../../../game-data/events/events.js";
+import { EVENTS, type EventDefinition } from "../../../game-data/events/events.js";
 import { dueRuns, LAST_FIGHTS_SECONDS, LAST_THRONE_FIGHTS_SECONDS } from "./settleWinners.js";
 import { counterReached, rankStandings, type CounterRow, type Standing } from "./standings.js";
 
@@ -68,9 +68,6 @@ describe("winner titles: when a score was reached", () => {
     counterAt: null,
     updatedAt: 100,
     waveAt: null,
-    claims: false,
-    claimsLogged: false,
-    claimedLast: false,
     otherMoves: false,
     ...over,
   });
@@ -83,10 +80,6 @@ describe("winner titles: when a score was reached", () => {
 
   test("otherwise the last change, exact only when it was no claim, lost wave or late change", () => {
     expect(reached({})).toEqual({ reachedAt: 100, exact: true });
-    expect(reached({ claims: true, claimsLogged: true })).toEqual({ reachedAt: 100, exact: true });
-    expect(reached({ claims: true, claimsLogged: true, claimedLast: true })).toEqual({ reachedAt: 100, exact: false });
-    // Claims made before event coins existed left no trace.
-    expect(reached({ claims: true })).toEqual({ reachedAt: 100, exact: false });
     expect(reached({ otherMoves: true })).toEqual({ reachedAt: 100, exact: false });
     expect(reached({ updatedAt: 1_000 })).toEqual({ reachedAt: 1_000, exact: false });
   });
@@ -107,11 +100,11 @@ describe("winner titles: which runs are due", () => {
   const ids = (events: EventDefinition[], now: number, forced?: ReadonlySet<string>) => dueRuns(events, now, forced).map((one) => one.id);
 
   test("a running event, and one just over, are not; a day later it is", () => {
-    const halloween = [run("halloween-2026", 0, 10 * DAY)];
-    expect(ids(halloween, 5 * DAY)).toEqual([]);
-    expect(ids(halloween, 10 * DAY)).toEqual([]);
-    expect(ids(halloween, 10 * DAY + LAST_FIGHTS_SECONDS - 1)).toEqual([]);
-    expect(ids(halloween, 10 * DAY + LAST_FIGHTS_SECONDS)).toEqual(["halloween-2026"]);
+    const invasion = [run("wmi1-1", 1, 10 * DAY)];
+    expect(ids(invasion, 5 * DAY)).toEqual([]);
+    expect(ids(invasion, 10 * DAY)).toEqual([]);
+    expect(ids(invasion, 10 * DAY + LAST_FIGHTS_SECONDS - 1)).toEqual([]);
+    expect(ids(invasion, 10 * DAY + LAST_FIGHTS_SECONDS)).toEqual(["wmi1-1"]);
   });
 
   test("Monster Madness waits for its claims to close, Frostmaw only for his last fights", () => {
@@ -122,9 +115,15 @@ describe("winner titles: which runs are due", () => {
   });
 
   test("events without a winner title, and runs forced on locally, never are", () => {
-    const events = [run("krallen-2026-11", 0, DAY), run("carnage-1", 0, DAY), run("christmas-2026", 0, DAY), run("monster-madness", 0, DAY)];
-    expect(ids(events, 100 * DAY)).toEqual(["christmas-2026"]);
-    expect(ids(events, 100 * DAY, new Set(["christmas-2026"]))).toEqual([]);
+    const events = [run("krallen-2026-11", 0, DAY), run("carnage-1", 0, DAY), run("wmi1-1", 1, DAY), run("monster-madness", 0, DAY)];
+    expect(ids(events, 100 * DAY)).toEqual(["wmi1-1"]);
+    expect(ids(events, 100 * DAY, new Set(["wmi1-1"]))).toEqual([]);
+  });
+
+  test("the holidays never are: Halloween, Thanksgiving and Christmas have no winner title", () => {
+    const holidays = EVENTS.filter((event) => /^(halloween|thanksgiving|christmas)-/.test(event.id));
+    expect(new Set(holidays.map((event) => event.id.split("-")[0])).size).toBe(3);
+    expect(ids(holidays, Date.parse("2100-01-01") / 1000)).toEqual([]);
   });
 
   test("a Frostmaw run is marked once a later one has begun", () => {
@@ -148,14 +147,12 @@ describe("the winner titles' catalogue", () => {
   test("a run's id names its title and the words under it", () => {
     const of = (id: string) => {
       const won = winnerTitleOfRun(id);
-      return won && [won.title.name, won.label];
+      return won && [won.title.name, won.events.label];
     };
-    expect(of("halloween-2026")).toEqual(["Nightmare", "Halloween 2026"]);
-    expect(of("thanksgiving-2027")).toEqual(["Big Gobbler", "Thanksgiving 2027"]);
     expect(of("wmi2-1796428800")).toEqual(["Last Bastion", "Wild Monster Invasion"]);
     expect(of("monster-madness-1796428800")).toEqual(["Madness King", "Monster Madness"]);
     expect(of("brukwar-1796428800")).toEqual(["Warchief", "Brukkarg War"]);
     expect(of("frostmaw-1796428800")).toEqual(["Frostlord", "Frostmaw's Throne"]);
-    expect(of("krallen-2026-12")).toBeNull();
+    for (const none of ["krallen-2026-12", "halloween-2026", "thanksgiving-2026", "christmas-2026"]) expect(of(none)).toBeNull();
   });
 });

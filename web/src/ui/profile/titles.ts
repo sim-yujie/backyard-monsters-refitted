@@ -71,9 +71,6 @@ export const TITLE_ART: Readonly<Record<string, TitleArt>> = {
   warchief: { icon: "fist" },
   "last-bastion": { icon: "swords" },
   frostlord: picture("portraits/frost/C1-icon.webp"),
-  nightmare: { src: artUrl("/assets/buildings/decorations/pumpkins/mini-pumpkin.modern@2x.webp") },
-  "big-gobbler": { src: artUrl("/assets/specialevent/thanksgiving/golden-turkey.png") },
-  "winter-legend": picture("events/christmas-2026-present.png"),
 };
 
 /** A title's art, `size` px, decorative (the name beside it says it). */

@@ -68,7 +68,7 @@ export const dueRuns = (events: readonly EventDefinition[], now: number, forced:
 export const settleRun = async (em: EntityManager, run: RankedRun): Promise<boolean> => {
   const won = winnerTitleOfRun(run.id);
   if (!won) return false;
-  const winners = await recordWinners(em, { id: run.id, titleId: won.title.id, label: won.label, endedAt: run.endsAt }, (tx) =>
+  const winners = await recordWinners(em, { id: run.id, titleId: won.title.id, label: won.events.label, endedAt: run.endsAt }, (tx) =>
     readPlaces(tx, run, won.events.ranking, WINNER_PLACES),
   );
   if (!winners) return false;

@@ -23,7 +23,7 @@ export type TitleGroup = "event" | "season" | "inferno" | "feat";
  */
 export type TitleRarity = "common" | "rare" | "legendary" | "winner";
 
-/** A winner title's win, the line under it: "#1 Halloween 2026". */
+/** A winner title's win, the line under it: "#1 Wild Monster Invasion". */
 export interface TitleWin {
   readonly place: number;
   readonly event: string;

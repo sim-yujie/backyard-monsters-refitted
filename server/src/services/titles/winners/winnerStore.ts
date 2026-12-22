@@ -10,10 +10,10 @@ import { winnerTitleById } from "../../../game-data/winnerTitles.js";
 
 /** A run whose places are final. */
 export interface SettledRun {
-  /** The run's own id (`halloween-2026`, `wmi1-<start>`); at most 64 characters. */
+  /** The run's own id (`wmi1-<start>`); at most 64 characters. */
   readonly id: string;
   readonly titleId: string;
-  /** The words after the place, "Halloween 2026"; at most 48 characters. */
+  /** The words after the place, "Wild Monster Invasion"; at most 48 characters. */
   readonly label: string;
   /** When it ended (unix s): the newer of two equal places shows. */
   readonly endedAt: number;
@@ -32,7 +32,7 @@ export interface Winner {
 /** A player's win of a title, as shown under it. */
 export interface TitleWin {
   readonly place: number;
-  /** "Halloween 2026". */
+  /** "Wild Monster Invasion". */
   readonly event: string;
 }
 
