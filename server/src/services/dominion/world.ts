@@ -439,7 +439,8 @@ export function viewWorld(w: World, yard: Site | undefined, message: string, vie
     day: budget?.day ?? 14, attacksLeft: budget?.attacksLeft ?? 0, switchesLeft: budget?.championSwitchesLeft ?? 0,
     alias: p.alias, resources: p.economy.resources, cap: capOf(w, viewer), army: armyView(p.economy, kits.length, kits, economySources(w, viewer)),
     size: SIZE, home: p.home, ground, cells,
-    ...(yard?.owner === viewer && p.defence?.cell === yard.id && { lastBattle: p.defence }),
+    // From any of the player's own yards, not only the one that was hit.
+    ...(yard?.owner === viewer && p.defence && { lastBattle: p.defence }),
     ...(p.combat && { attack: p.combat.view }),
     standings: ranked, readings: finale?.readings ?? 0, yard: yard ? inspectYard(w, yard, viewer) : null, log: w.shared ? p.log ?? [] : w.log, message, repeatCell: p.repeat?.cell ?? null,
   };

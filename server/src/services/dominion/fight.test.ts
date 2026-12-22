@@ -9,7 +9,7 @@ import { fight } from "./fight.js";
 import { practiceDropPoints } from "./layout.js";
 import { advanceLiveAttack, beginLiveAttack, closeExpiredAttacks, repeatLiveAttack } from "./liveAttack.js";
 import { DAY, HOUR } from "./rules.js";
-import { buildings, groundAt, HOME, inspectYard, PracticeRefusal, wild, type Site, type World } from "./world.js";
+import { buildings, groundAt, HOME, inspectYard, PracticeRefusal, viewWorld, wild, type Site, type World } from "./world.js";
 import type { LiveFlingEvent, PracticeAction } from "./practiceTypes.js";
 
 const START = 1_800_000_000;
@@ -295,6 +295,13 @@ describe("Monster Dominion practice attack settlement", () => {
     expect(attacker!.repeat?.drops[0]?.at).toBe(5);
     expect(owner!.defence?.yard.mine).toBe(true);
     expect(owner!.defence?.replay).toEqual(reply.lastBattle?.replay);
+    // The owner can watch it from any yard of their own; nobody else is sent it.
+    const post = { ...home, id: HOME + 1, owner: 0, kind: "outpost" as const };
+    w.sites[post.id] = post;
+    expect(viewWorld(w, post, "", 0).lastBattle).toBe(owner!.defence!);
+    expect(viewWorld(w, home, "", 0).lastBattle).toBe(owner!.defence!);
+    expect(viewWorld(w, home, "", 1).lastBattle).toBeUndefined();
+    expect(viewWorld(w, undefined, "", 0).lastBattle).toBeUndefined();
     expect(attacker!.log?.[0]?.message).toContain("You attacked Silver Mite");
     expect(owner!.log?.[0]?.message).toContain("Amber Beetle attacked your yard");
   }, 10_000);

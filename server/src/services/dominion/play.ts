@@ -56,8 +56,6 @@ export function capture(w: World, slot: number, site: Site) {
   site.grant = undefined;
   site.hits = [];
   if (previous !== null) {
-    const loser = w.seats[previous]!;
-    if (loser.defence?.cell === site.id) delete loser.defence;
     trimHousing(w, previous);
     const lost = { by: player.alias, yard: { kind: "outpost", cell: site.id, ...coord(site.id) } } as const;
     tell(w, player.alias + " captured your outpost.", previous, { kind: "lost", ...lost });
