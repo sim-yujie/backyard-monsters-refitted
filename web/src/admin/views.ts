@@ -54,6 +54,8 @@ export const VIEWS = [
   ["bugs", "Bug reports", "support"],
   ["shiny", "Give Shiny", "support"],
   ["chat", "Game chat", "support"],
+  // The service account (owner 22 Dec 2026): its switch, what it left for the owner and everything it did.
+  ["service", "Service account", "support"],
   ["announcements", "Announcements", "announcements"],
   // Server fund (owner 15 Dec 2026): the donations and server cost the Notice Board's News tab shows.
   ["serverfund", "Server fund", "announcements"],

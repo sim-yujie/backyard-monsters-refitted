@@ -68,8 +68,11 @@ const STATUS_HINTS: Record<TicketStatus, string> = {
 };
 
 /** The words for one change in a report's history. */
+/** The service account in a ticket's history (server `SERVICE_ACCOUNT_ID`). */
+const SERVICE_ACCOUNT_ID = -2;
+
 export const changeText = (change: TicketChange): string => {
-  const parts: string[] = [];
+  const parts: string[] = change.by === SERVICE_ACCOUNT_ID ? ["Service account"] : [];
   if (change.status) {
     parts.push(
       change.status.from

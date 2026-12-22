@@ -53,6 +53,7 @@ import { DominionSeasonView } from "./dominion";
 import { EventsView, liveLine, type EventsCalls } from "./events";
 import { fetchLive, type LiveSummary } from "./eventsApi";
 import { MaintenanceView } from "./maintenance";
+import { ServiceAccountView } from "./serviceAccount";
 import { MonstersView } from "./monsters";
 import { applyTheme, readTheme, themePicker } from "./theme";
 import {
@@ -288,6 +289,11 @@ class Dashboard {
   });
   /** The global chat's Telegram bridge switch, under the chat on the Chat page (`telegramBridge.ts`). */
   private readonly telegramBridge = new TelegramBridgeView({ say: (message) => this.say(message) });
+  /** The service account: its switch, what waits for the owner and its log (`serviceAccount.ts`). */
+  private readonly service = new ServiceAccountView({
+    say: (message) => this.say(message),
+    onWaiting: (count) => this.renderServiceState(count),
+  });
   private readonly announcements = new AnnouncementsView({ say: (message) => this.say(message) });
   /** The server fund's two numbers (owner, 15 Dec 2026), a tab of Announcements. */
   private readonly serverFund = new ServerFundView({ say: (message) => this.say(message) });
@@ -486,6 +492,7 @@ class Dashboard {
       bugs: section("bugs"),
       shiny: section("shiny"),
       chat: section("chat"),
+      service: section("service"),
       announcements: section("announcements"),
       serverfund: section("serverfund"),
       events: section("events"),
@@ -507,6 +514,7 @@ class Dashboard {
     replace(this.sections.modmail.body, this.modMail.element);
     replace(this.sections.chat.body, this.chat.element, this.telegramBridge.element);
     replace(this.sections.shiny.body, this.shiny.element);
+    replace(this.sections.service.body, this.service.element);
     replace(this.sections.announcements.body, this.announcements.element);
     replace(this.sections.serverfund.body, this.serverFund.element);
     replace(this.sections.events.body, this.events.element, this.dominion.element);
@@ -606,6 +614,7 @@ class Dashboard {
       void this.loadHealth();
       void this.loadLive();
       // A run that has started becomes locked: the open Events page reads again (not while a sheet is open).
+      if (this.view === "service") void this.service.refresh();
       if (this.view === "events" && this.eventsRead && !this.events.hasSheet) {
         void this.events.refresh();
         void this.dominion.refresh();
@@ -647,6 +656,7 @@ class Dashboard {
       this.loadLive(),
       route.view === "events" ? this.readEvents(route.params) : Promise.resolve(),
       this.maintenance.refresh(),
+      this.service.refresh(),
     ]);
   }
 
@@ -783,6 +793,7 @@ class Dashboard {
       this.loadLive(),
       this.eventsRead ? Promise.all([this.events.refresh(), this.dominion.refresh()]) : Promise.resolve(),
       this.maintenance.refresh(),
+      this.service.refresh(),
       this.monsters.reload(),
     ]);
     this.refreshButton.classList.remove("is-busy");
@@ -813,6 +824,12 @@ class Dashboard {
       "moderation",
       all ? () => h("span", { class: "count" }, allText, h("span", { class: "sr-only" }, " waiting")) : null,
     );
+  }
+
+  /** The reports the service account left for the owner, on its tab. */
+  private renderServiceState(waiting: number): void {
+    const text = String(waiting);
+    this.setBadge("service", waiting ? () => h("span", { class: "count" }, text, h("span", { class: "sr-only" }, " for you")) : null);
   }
 
   /** The players flagged this week (real entries only, each once) on the Flagged tab and heading. */

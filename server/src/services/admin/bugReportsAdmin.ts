@@ -45,7 +45,7 @@ export interface BugReportSummary {
 /** One change to a report's ticket, oldest first in {@link BugReportDetail.changes}. */
 export interface TicketChange {
   readonly at: string;
-  /** The account number of the owner who made it. */
+  /** The account number of the owner who made it; `SERVICE_ACCOUNT_ID` (-2) for the service account. */
   readonly by: number | null;
   /** Set when the status changed: from and to. */
   readonly status: { readonly from: TicketStatus | null; readonly to: TicketStatus } | null;
@@ -198,8 +198,8 @@ const errorsOf = (raw: unknown): string[] => {
   return Array.isArray(list) ? list.filter((line): line is string => typeof line === "string") : [];
 };
 
-/** One report with everything but the picture bytes, or null when there is none. */
-export const getBugReport = async (em: EntityManager, id: number): Promise<BugReportDetail | null> => {
+/** One report with everything but the picture bytes, or null when there is none. `markRead` false leaves the player's answers unread. */
+export const getBugReport = async (em: EntityManager, id: number, markRead = true): Promise<BugReportDetail | null> => {
   const [row] = await em.execute<DetailRow[]>(
     `SELECT ${SUMMARY_COLUMNS}, contact_email, user_agent, screen_size, errors, screenshot_type, picture_type,
             owner_notes, notes_changed_at
@@ -227,7 +227,7 @@ export const getBugReport = async (em: EntityManager, id: number): Promise<BugRe
     ownerNotes: row.owner_notes,
     notesChangedAt: iso(row.notes_changed_at),
     changes: changes.map(changeOf),
-    thread: row.mail_thread_id === null ? [] : await readSupportThread(em, Number(row.mail_thread_id)),
+    thread: row.mail_thread_id === null ? [] : await readSupportThread(em, Number(row.mail_thread_id), markRead),
     cannotReply: await noReplyReason(em, summary.userid),
     awards: await awardsForReport(em, id),
   };
@@ -306,17 +306,18 @@ export const parseTicketUpdate = (
 };
 
 /**
- * Changes report `id`'s ticket:its status, its notes, or both, as owner
- * `by`. Only what really changes is written, and each write is kept in
- * `bym.bug_report_change` with its time. Answers the report as it is
- * afterwards, or null when there is no such report.
+ * Changes report `id`'s ticket: its status, its notes, or both, as `by`
+ * (the owner's account number, or `SERVICE_ACCOUNT_ID`). Only what really
+ * changes is written, and each write is kept in `bym.bug_report_change` with
+ * its time. Answers whether anything changed, or null when there is no such
+ * report.
  */
-export const updateBugReportTicket = async (
+export const changeBugReportTicket = async (
   em: EntityManager,
   id: number,
   update: TicketUpdate,
   by: number
-): Promise<BugReportDetail | null> => {
+): Promise<boolean | null> => {
   const notes = update.notes === undefined ? undefined : update.notes.slice(0, MAX_OWNER_NOTES);
   const changed = await em.transactional(async (tx) => {
     const [row] = await tx.execute<{ status: string; owner_notes: string }[]>(
@@ -342,7 +343,15 @@ export const updateBugReportTicket = async (
     );
     return true;
   });
-  if (changed === null) return null;
   if (changed) logger.info(`Dashboard: bug report ${id} ticket changed by ${by}`);
-  return getBugReport(em, id);
+  return changed;
 };
+
+/** {@link changeBugReportTicket} from the dashboard: answers the report as it is afterwards, or null when there is none. */
+export const updateBugReportTicket = async (
+  em: EntityManager,
+  id: number,
+  update: TicketUpdate,
+  by: number
+): Promise<BugReportDetail | null> =>
+  (await changeBugReportTicket(em, id, update, by)) === null ? null : getBugReport(em, id);
