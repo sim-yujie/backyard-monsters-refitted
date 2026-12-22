@@ -14,7 +14,7 @@ Every new player starts from the same maxed layout. **Layout** opens the native 
 
 1. Open **Layout**, arrange buildings and apply. Switch champions twice before the start. Verify the map, friends and hatchery are disabled. Return to the regular yard, then reopen the event and check the arrangement.
 2. In private practice, press **Start Practice**. Choose **Practice Time → Hatch 7 D.A.V.E.**, then **Full batch**. Open **Map → Training camp → Attack**. Select a monster, your champion and Krallen and tap a clear landing zone. Confirm both champions deploy together. Try an ordinary camp directly from its map tile and through **Look inside → Attack**. Capture the camp and purchase a Regular Kit. Reopen the outpost from the map.
-3. Hatch again. Choose **Practice Time → Start Day 2**, then **Map → Rival in range**. Test Catapult, Retreat and Repeat. The army and attack budget belong to this event only.
+3. Hatch again. Choose **Practice Time → Start Day 2**, then **Map → Rival in range**. Test Catapult and Retreat. The army and attack budget belong to this event only. Then select a second camp of a tribe and level you have beaten by hand and press **Repeat attack**. With an outpost, select one of your yards on the map and try **Move monsters from here** and **Bring monsters here**.
 4. Advance an hour. Open **More → Defences** and check **Watch defence** for an available replay. Select a building to start repairs if needed. Return to the main yard and verify that your permanent account still loads.
 5. Open **Map → Standings** and advance through Day 14 to test the final 72 hourly standings samples. In a shared world, **View standings** after the close shows aliases only, with your own row marked **You**.
 
@@ -54,7 +54,7 @@ Bot seats and player seats must send the same fields. Both kinds of attack settl
 Under `/api/:apiVersion/bm/events/dominion`, the server derives identity from the authenticated account on every request.
 
 - `prepare` validates each move and saves positions and champion choice on the registration row. The draw closes further edits. The starting choice leaves one Day 1 champion switch.
-- `play` resolves membership from the draw, locks the assigned world and advances its clock. Seat and target revisions reject conflicting orders before spending anything. Independent orders can proceed. One world stores each participant's economy, latest defence, repeat plan and personal log.
+- `play` resolves membership from the draw, locks the assigned world and advances its clock. Seat and target revisions reject conflicting orders before spending anything. Independent orders can proceed. One world stores each participant's economy, latest defence, Repeat plans and personal log.
 - `practice` locks one account's `bym.dominion_practice` row. It accepts time advances and a confirmed reset. The world catches up on re-entry.
 - The server clock advances started shared worlds while players are offline. The first results read and the background clock share one settlement transaction. It freezes the average of the final 72 hourly Empire Points observations. Ties share rank. Human players at rank one unlock the **Dominion Champion** profile title once. It stays unequipped until chosen. Practice has no awards.
 
@@ -73,10 +73,20 @@ Monsters work as in Map Room 2, through its own planners (`services/dominion/arm
 - An attack uses only monsters in yards whose own Flinger reaches the target: home first, then outposts without damage protection, then protected ones. An outpost loses its protection only if it gave a monster. `shields: "keep"` leaves protected outposts out. The best Flinger in reach sets how much one fling carries. Champions and the Catapult always come from home.
 - When Housing falls in an attack, that yard loses the share of its army that lived there. Damaged Housing only holds fewer. Taking an outpost removes its monsters and queue; a garrison stays in its Bunker and serves the new owner.
 - Bunkers fill from their own yard. A Starter Kit is refused while the outpost has a queue or a garrison, or more monsters than the new Housing holds.
-- `moveMonsters` moves monsters between own yards at once, if one of the two is an outpost and there is room. Bots use it before an attack that home cannot reach; they hatch at home only.
+- Monsters move between own yards at once and for free (`move-monsters`), if one of the two is an outpost, there is room and neither is under attack. One bad pair refuses the whole order. On the map it is Map Room 2’s move mode, opened from an own yard’s window or by `Dominion.moveMonsters(cell, "out" | "in")`. Bots use `moveMonsters` before an attack that home cannot reach; they hatch at home only.
+- **Move & attack.** Pressing **Attack** on a camp with a saved plan, while the yards in reach lack its monsters, lists the moves that would bring them (`smart-move`, `services/dominion/armyMoves.ts`). `begin-attack` with the `moves` key makes them and opens the attack, or does neither. Protected outposts take part only after a yes. The account’s **Smart moving** setting turns it off.
 - `view.army` is the home yard with the seat's champions and presets. `view.armies` has every own yard, and a map cell's `reachedBy` names the own yards that reach it. A stored battle never carries `reachedBy`, because the other side also sees it.
 
 Worlds stored with one shared army per seat are converted once, before their clock moves (`adoptArmies`): the biggest monsters fill home, then the outposts with room, and what is left stays at home, over its capacity. Queues stay at home, and an attack in progress is paid by all the seat's yards. The old numbers stay in `world.pooledArmies`, which is never sent to players.
+
+#### Repeat attack
+
+A hand attack on an undamaged camp saves one plan for that tribe and level (`services/dominion/repeatPlans.ts`). It works on every camp of that kind in range, the training camp included with the other level 25 Legionnaires. Plans are private and only for camps, never for players.
+
+- `repeat-plan` returns what the camp’s window shows: the army, the fee, the moves needed and the attacks left today. `repeat` carries the plan, fee and moves the player saw, and is refused if any has changed.
+- The putty fee follows Map Room 2: 1M, 1.5M, 2M or 2.5M by level. A Repeat is one of the day’s 100 attacks. It has no limit of its own.
+- The moves, the fee and the attack succeed or fail together. The battle runs to its natural end, even if the hand attack ended early. Protected outposts are left out. From 90% damage a camp can be taken over and Repeat is not offered.
+- An older save with one plan for one cell becomes a plan if that cell is a camp and the plan has its orders. Others are dropped.
 
 ### Playtest tuning
 

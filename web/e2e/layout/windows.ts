@@ -1024,6 +1024,15 @@ export const WINDOWS: readonly WindowCase[] = [
     open: (page) => openDominion(page, "map"),
   },
   {
+    // Moving monsters on the event map: the event's strip and tools stand aside.
+    id: "dominion-move",
+    label: "Monster Dominion move monsters tray",
+    panel: ".xfer-tray",
+    items: ".xfer-chip",
+    tabs: false,
+    open: (page) => openDominion(page, "move"),
+  },
+  {
     id: "dominion-build",
     label: "Monster Dominion outpost Build",
     panel: ".build-menu",

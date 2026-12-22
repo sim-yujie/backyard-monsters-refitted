@@ -1280,7 +1280,7 @@ export const openPitWindow = async (page: Page): Promise<boolean> => {
  * check server's private practice: the event yard, its map, or a new
  * outpost's Build window. `closeAll` leaves the event.
  */
-export const openDominion = async (page: Page, view: "yard" | "map" | "build" | "kits" | "damaged"): Promise<boolean> => {
+export const openDominion = async (page: Page, view: "yard" | "map" | "move" | "build" | "kits" | "damaged"): Promise<boolean> => {
   const opened = await page.evaluate((which) => {
     const open = (globalThis as Record<string, unknown>)["__dominionPreview"];
     if (typeof open !== "function") return false;
@@ -1289,7 +1289,7 @@ export const openDominion = async (page: Page, view: "yard" | "map" | "build" | 
     return typeof leave === "function";
   }, view);
   if (!opened) return false;
-  await page.locator(view === "map" ? ".dominion-map-leave" : ".dominion-switcher").first().waitFor({ timeout: BUSY_PAGE_TIMEOUT });
+  await page.locator(view === "move" ? ".xfer-tray" : view === "map" ? ".dominion-map-leave" : ".dominion-switcher").first().waitFor({ timeout: BUSY_PAGE_TIMEOUT });
   if (view === "damaged") await page.locator(".damage-window").first().waitFor({ timeout: BUSY_PAGE_TIMEOUT });
   if (view === "kits") {
     await page.locator('[data-dock="kits"]').first().click({ timeout: BUSY_PAGE_TIMEOUT });
