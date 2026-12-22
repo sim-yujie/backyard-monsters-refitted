@@ -129,7 +129,12 @@
 
 .title-picker__pick--winner {
   min-height: 60px;
-  border-radius: 10px;
+  border-radius: 6px;
+  box-shadow: 0 0 12px 3px rgb(167 123 255 / 65%);
+}
+
+/* Not worn: a pearl line round it too (worn, its orange plate is the line). */
+.title-picker__pick--winner:not(.title-picker__pick--on) {
   box-shadow:
     0 0 0 2px #c9b2ff,
     0 0 12px 2px rgb(167 123 255 / 55%);
@@ -142,8 +147,8 @@
 /* Still to win: the colours held still and dimmed. */
 .title-picker__item--to-win .title-picker__name.pcard-title--winner {
   font-size: 14px;
-  color: inherit;
-  filter: drop-shadow(0 1px 0 var(--rar-pearl-ink));
+  opacity: 0.7;
+  filter: saturate(0.5) brightness(0.85) drop-shadow(0 1px 0 var(--rar-pearl-ink));
 }
 
 .title-picker__item--to-win .pcard-title__words {
