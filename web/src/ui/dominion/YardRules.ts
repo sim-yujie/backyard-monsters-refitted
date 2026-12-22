@@ -4,8 +4,6 @@ import { costOf, fortifyStepsOf, kindOf, nameOf, OUTPOST_CORE_TYPE } from "@/gam
 
 type PracticeBuilding = PracticeYard["buildingdata"][string];
 
-/** The Hatchery and the HCC. The server sells them; hidden until the Hatch window can run an outpost's own. */
-export const NOT_SOLD: ReadonlySet<number> = new Set([13, 16]);
 export const buildCosts = (step: CostStep): Stock => {
   const [r1, r2, r3, r4] = step;
   return { r1, r2, r3, r4 };
@@ -41,7 +39,6 @@ export const developmentOffer = (
   yard: PracticeYard, pool: Stock, building: PracticeBuilding, kind: "upgrade" | "fortify",
 ): (ConstructionOffer & { readonly next: number }) | null => {
   const type = pricingType(building);
-  if (kind === "upgrade" && NOT_SOLD.has(type)) return null;
   if (kind === "upgrade" && kindOf(type, "outpost") === "trap") return null;
   const at = kind === "upgrade" ? levelOf(building) : building.fort ?? 0;
   const step = kind === "upgrade" ? costOf(type, at, "outpost") : fortifyStepsOf(type, "outpost")[at];

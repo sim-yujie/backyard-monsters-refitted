@@ -4,14 +4,14 @@ import type { SceneContext } from "@/app/SceneManager";
 import type { Camera } from "@/game/Camera";
 import { YardChangeReason, type YardListener, type YardStore, type YardUiBinding } from "@/game/yard/YardStore";
 import { buildOffer, buildsAtOnce, type BuildContext } from "@/game/yard/buildCatalogue";
-import { MonstersTabId, type MonstersFocus, type MonstersTab } from "@/ui/monsters/monstersTab";
+import { MonsterBuilding, MonstersTabId, type MonstersFocus, type MonstersTab } from "@/ui/monsters/monstersTab";
 import { jobFor, monstersTabsFor } from "@/ui/monsters/tabs";
 import type { EventJobContext } from "./EventJob";
 import { championJob } from "./ChampionJob";
 import { Hatchery } from "./Hatchery";
 import { housingJob, bunkerJob, juiceJob } from "./HousingJob";
 import { researchJob } from "./ResearchJob";
-import { costOf, WALL_TYPES } from "@/game/yard/buildingCosts";
+import { costOf, nameOf, WALL_TYPES } from "@/game/yard/buildingCosts";
 import { BuildPlacement, type DropOutcome } from "@/game/yard/BuildPlacement";
 import { lineBudgetOf, readLineModePreference, writeLineModePreference } from "@/game/yard/wallLine";
 import { showKitPicture } from "@/game/yard/kitPictures";
@@ -30,7 +30,7 @@ import { BuildingPanel } from "@/ui/yard/BuildingPanel";
 import { MAP_ROOM_TYPE } from "@/ui/yard/buildingActions";
 import { KIT_WARNING, kitContentsList } from "@/ui/yard/StarterKitPicker";
 import { eventYardLoad } from "./eventYardLoad";
-import { buildCosts, developmentOffer, NOT_SOLD } from "./YardRules";
+import { buildCosts, developmentOffer } from "./YardRules";
 import { allow } from "./why";
 import "./buildingMenu.css";
 
@@ -50,8 +50,11 @@ export interface BuildingMenuOptions {
   practice: boolean;
   repair: () => void;
   rebuildTraps: () => void;
-  scout?: (cell: number) => void;
+  /** Fetches the open yard again. */
+  refresh: () => void;
   map?: () => void;
+  /** Opens the map to move monsters out of the open yard. */
+  moveMonsters?: () => void;
 }
 
 const control = (label: string, run: () => void, disabled = false, primary = false): HTMLButtonElement => {
@@ -133,10 +136,22 @@ export class BuildingMenu {
   private openJob = (id: MonstersTabId, focus: MonstersFocus = {}) => {
     const yard = this.options.yard;
     const job = monstersTabsFor(yard.kind).find(tab => tab.id === id);
-    const target = job?.buildings.map(type => yard.buildings.find(b => b.type === type &&
-      (focus.buildingId === undefined || focus.buildingId === b.id))).find(Boolean);
-    if (target) this.select(target, focus);
-    else this.options.notices.show("dominion-building", "This building is unavailable here.", { level: "info", timeoutMs: 3000 });
+    if (!job) return;
+    // As in the normal game: the building named, else the first of the kind that does the job.
+    const does = (b: YardBuilding) => job.buildings.includes(b.type) && b.level > 0;
+    const target = yard.buildings.find(b => b.id === focus.buildingId && does(b)) ?? job.buildings
+      .map(type => yard.buildings.filter(b => b.type === type && does(b)).sort((a, b) => a.id - b.id)[0])
+      .find(Boolean);
+    if (target) return this.select(target, focus);
+    const name = nameOf(id === MonstersTabId.HATCH ? MonsterBuilding.HATCHERY : job.buildings[0]!, yard.kind) || job.label;
+    this.options.notices.show("build-first", `Build a ${name} first.`, { level: "info", timeoutMs: 6000 });
+  };
+
+  private openUpgrade = (id: number) => {
+    const building = this.options.yard.buildings.find(b => b.id === id);
+    if (!building) return;
+    this.select(building);
+    this.buildingWindow?.show("upgrade");
   };
 
   private createJob(id: MonstersTabId, building: YardBuilding): MonstersTab {
@@ -144,13 +159,15 @@ export class BuildingMenu {
       building, practice: this.options.practice, yard: () => this.options.yard, state: () => this.options.state,
       open: this.openJob, pending: () => this.busy,
       command: async action => { await this.run(action); },
+      request: this.request,
+      ...(this.canMove && { moveMonsters: this.options.moveMonsters }),
     };
     switch (id) {
       case MonstersTabId.HATCH:
         return new Hatchery(ctx, {
           now: this.options.now,
-          command: this.hatchCommand,
-          ...(this.options.scout && { scout: this.options.scout }),
+          refresh: this.options.refresh,
+          upgrade: this.openUpgrade,
         });
       case MonstersTabId.HOUSING: return housingJob(ctx);
       case MonstersTabId.BUNKER: return bunkerJob(ctx);
@@ -170,6 +187,11 @@ export class BuildingMenu {
   private get editable(): boolean {
     const { state } = this.options;
     return this.tile?.mine === true && state.now < state.endsAt;
+  }
+
+  /** Moving needs a second yard of the player's own. */
+  private get canMove(): boolean {
+    return !!this.options.moveMonsters && this.editable && !this.options.prep && this.options.state.armies.length > 1;
   }
 
   private get canBuild(): boolean {
@@ -254,7 +276,7 @@ export class BuildingMenu {
     this.select(null);
     this.buildMenu ??= new BuildMenu({
       binding: { store: this.buildStore(), notices: this.options.notices, scene: {} as YardUiBinding["scene"] },
-      event: { hidden: NOT_SOLD },
+      event: true,
       onPick: type => {
         const at = this.tile;
         const step = costOf(type, 0, "outpost");
@@ -367,18 +389,19 @@ export class BuildingMenu {
   private hatchHelp = () => {
     const popup = this.openPopup("Hatching in Dominion", "kit");
     popup.setContent(
-      el("p", "", "Each Dominion yard houses its own monsters. These are your home Hatcheries, and they fill your home Housing. Every monster uses Goo and hatches at ten times its usual speed."),
-      el("p", "", "Select a monster, set a quantity and press Add. Hatcheries take the next monster in order. A completed monster waits when there is no room in Housing."),
-      el("p", "", "Click a hatch or a waiting stack to remove monsters and recover Goo. Clear refunds the waiting stacks. Save repeat batches under Presets."),
+      el("p", "", "Each Dominion yard hatches into its own Housing. Every monster uses your shared Goo and hatches at ten times its usual speed."),
+      el("p", "", "Select a monster, set a quantity and press Add. A completed monster waits when there is no room in Housing."),
+      el("p", "", "A Hatchery Control Centre gives a yard's Hatcheries one shared queue. From your home yard, its arrows also run every outpost that has one."),
+      el("p", "", "Click a hatch or a waiting stack to remove monsters and recover Goo. Clear refunds the waiting stacks. Save repeat batches under Presets: one list for home, and one all your outposts share."),
     );
   };
 
-  private hatchCommand = async (action: PracticeAction): Promise<PracticeView> => {
+  private request = async (action: PracticeAction): Promise<PracticeView> => {
     if (this.busy || this.closed) throw new Error("Please wait for the previous order.");
     this.pending = true;
     this.buildingWindow?.onChange({ reason: YardChangeReason.PENDING, completed: [], predicted: [] });
     try {
-      return await this.options.command(action);
+      return await this.options.order(action);
     } finally {
       this.pending = false;
       this.buildingWindow?.onChange({ reason: YardChangeReason.PENDING, completed: [], predicted: [] });

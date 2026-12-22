@@ -2,7 +2,7 @@ import type { PracticeView, PracticeYard, YardArmy } from "@/api/dominionTypes";
 import type { BaseLoadResponse, BuildingDataMap } from "@/api/types";
 import { maxTrainingLevel } from "@/game/monsters/monsterCatalogue";
 import { fixedWorkSource, type WorkSource } from "@/game/yard/buildingWork";
-import { hatchWork } from "./hatchProduction";
+import { armyAt, hatchWork } from "./hatchProduction";
 
 export const dataOf = (yard: PracticeYard): BuildingDataMap => Object.fromEntries(
   Object.entries(yard.buildingdata).map(([key, b]) => [key, { ...b, X: b.x, Y: b.y }]),
@@ -16,10 +16,10 @@ export function terrainOf(yard: PracticeYard): Pick<BaseLoadResponse, "cellheigh
   };
 }
 
-const NO_ARMY = { housed: {}, used: 0, capacity: 0 };
+export const NO_ARMY = { housed: {}, used: 0, capacity: 0, hatcheries: [], hcc: null };
 /** What one of the viewer's own yards houses. Nothing for any other yard. */
 export const armyIn = (view: PracticeView, tile: PracticeYard): Pick<YardArmy, "housed" | "used" | "capacity"> =>
-  view.armies.find(({ cell }) => cell === tile.id) ?? NO_ARMY;
+  armyAt(view, tile.id) ?? NO_ARMY;
 
 // A render-only projection. No ordinary yard save, banking, seasonal plugins or API bindings.
 export function eventYardLoad(view: PracticeView, tile: PracticeYard): BaseLoadResponse {

@@ -10,14 +10,15 @@ import { el } from "@/ui/dom";
 import { formatAmount } from "@/ui/format";
 import { HousingJuice } from "@/ui/monsters/HousingJuice";
 import { HousingView } from "@/ui/monsters/HousingView";
-import { housingSection } from "@/ui/monsters/housingParts";
+import { housingSection, statusLine } from "@/ui/monsters/housingParts";
 import { MonstersTabId, type MonstersTab } from "@/ui/monsters/monstersTab";
+import { YardChangeReason } from "@/game/yard/YardStore";
 import { QuantityStepper } from "@/ui/QuantityStepper";
 import { resourceAmount } from "@/ui/resourceIcon";
 import { scrollFade } from "@/ui/scrollFade";
-import { bunkerMonsterName } from "@/ui/yard/BunkerPanel";
+import { bunkerMonsterName, takingOutText } from "@/ui/yard/BunkerPanel";
 import { armyIn, eventYardLoad } from "./eventYardLoad";
-import type { EventJobContext } from "./EventJob";
+import { eventOrder, type EventJobContext } from "./EventJob";
 
 const eventAcademy = (ids: string[]) => Object.fromEntries(
   ids.map(id => [id, { level: maxTrainingLevel(id) }]),
@@ -60,6 +61,7 @@ export function housingJob(ctx: EventJobContext): MonstersTab {
   });
   scroll.append(view.element);
   element.append(scroll);
+  if (ctx.moveMonsters) scroll.append(press("btn btn--outline housing-living__move", "Move monsters", ctx.moveMonsters));
   const stopFade = scrollFade(scroll, view.element);
   return {
     element,
@@ -76,25 +78,43 @@ export function housingJob(ctx: EventJobContext): MonstersTab {
 export function juiceJob(ctx: EventJobContext): MonstersTab {
   const element = el("div", "housing housing--juice");
   const scroll = el("div", "housing__scroll");
+  const status = statusLine();
   const section = housingSection("housing-juicer", "Monster Juicer");
+  const blocked = () => eventBlocked(ctx.state(), "Bunker stocking and juicing open when the event begins.");
   const view = new HousingJuice({
-    readOnly: () => {
-      const state = ctx.state();
-      if (!state.yard?.mine) return null;
-      return {
-        save: monsterLoad(state, state.yard),
-        reason: eventBlocked(state, "Bunker stocking and juicing open when the event begins.") ??
-          "Remove surface monsters from a Bunker to earn Goo when this yard's Juicer is working. Housed monsters can't be juiced directly in Dominion.",
-      };
+    store: {
+      get save() {
+        const state = ctx.state();
+        const save = monsterLoad(state, state.yard!);
+        // Dominion has no Magma to pay for the Inferno monsters an older world may still house.
+        const housed = Object.fromEntries(Object.entries(save.monsters.housed).filter(([id]) => !isInfernoMonster(id)));
+        return { ...save, monsters: { housed } };
+      },
+      get kind() { return ctx.yard().kind; },
+      get resources() { return ctx.state().resources; },
+      get caps() {
+        const { cap } = ctx.state();
+        return { r1: cap, r2: cap, r3: cap, r4: cap };
+      },
+      isRunning: ctx.pending,
+    },
+    blocked,
+    onStatus: next => status.set(next),
+    actions: {
+      juice: monsters => eventOrder(ctx, blocked(),
+        { kind: "juice", cell: ctx.state().yard!.id, monsters: { ...monsters } }, view => view.juiceResult),
     },
   });
   section.append(view.element);
   scroll.append(section);
-  element.append(scroll);
-  const stopFade = scrollFade(scroll, section);
+  element.append(status.element, scroll);
   return {
-    element, show: () => view.render(), update: () => view.render(), tick: () => undefined,
-    destroy: () => { stopFade(); view.destroy(); element.remove(); },
+    element, show: () => view.render(), tick: () => view.syncPending(),
+    update: change => {
+      if (change.reason !== YardChangeReason.PENDING) view.render();
+      view.syncPending();
+    },
+    destroy: () => { view.destroy(); element.remove(); },
   };
 }
 
@@ -302,8 +322,8 @@ export function bunkerJob(ctx: EventJobContext): MonstersTab {
     const rows = fillRows(save, "housing");
     const reason = blocked();
     const words = reason ?? (rows.length
-      ? "From housing. Costs half the hatch cost in Putty."
-      : "Hatch eligible monsters to stock the bunker.");
+      ? "From this yard's housing. Costs half the hatch cost in Putty. No way back to housing."
+      : "None of this yard's housed monsters can go in a bunker. Hatch some first.");
     from.append(el("h4", "bunker__heading", "Put monsters in"), el("p", "bunker__note", words));
     for (const { available, each, monster } of rows) {
       const id = monster.id;
@@ -323,7 +343,7 @@ export function bunkerJob(ctx: EventJobContext): MonstersTab {
     insideList.setAttribute("aria-label", "Monsters in the bunker");
     const monsters = Object.keys(contents).flatMap(id => monsterEntry(id) ?? []).sort(compareListOrder);
     inside.append(el("h4", "bunker__heading", "In the bunker"), el("p", "bunker__note", monsters.length
-      ? "Taking a monster out is permanent."
+      ? takingOutText(juicer, monsters.map(({ id }) => id))
       : "The bunker is empty."));
     for (const { id, name } of monsters) {
       const held = contents[id]!;

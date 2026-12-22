@@ -17,7 +17,7 @@ function fixture(target: YardBuilding, buildings = [target]) {
   const open = vi.fn();
   const command = vi.fn();
   const tab = researchJob({
-    state: () => state, building: target, yard: () => yard, pending: () => false, open, command,
+    state: () => state, building: target, yard: () => yard, pending: () => false, open, command, request: vi.fn(),
   });
   document.body.append(tab.element);
   return { tab, state, open, command, root: tab.element };

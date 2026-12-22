@@ -56,7 +56,7 @@ import { maxLevel, quantityOf, townHallLevel, type YardKind } from "@/game/yard/
 import { NEED_MORE_SILOS, overCap } from "@/game/yard/storage";
 import { YardChangeReason, YardStore, type YardActionResult, type YardChange } from "@/game/yard/YardStore";
 import { outpostTarget, withCell } from "@/game/yard/ownYards";
-import { HccBench } from "./HccBench";
+import { HccBench, type HccYardRow } from "./HccBench";
 import { formatAmount, formatCountdown, formatShortPrice } from "@/ui/format";
 import { holdPress } from "@/ui/holdPress";
 import { QuantityStepper } from "@/ui/QuantityStepper";
@@ -153,7 +153,16 @@ export interface EventHatchContext {
     seconds(id: string, level: number): number;
     blocked(): string | null;
     pending(): boolean;
-    readonly location: NonNullable<ConstructorParameters<typeof HccBench>[2]["location"]>;
+    /** The save of the yard the player is in. `store` is an outpost's while one is run from home. */
+    home(): BaseLoadResponse;
+    /** The outpost run from the home Control Centre, by `baseid`. */
+    readonly remote: { current(): string | null; go(baseid: string | null): void };
+    /** The player's own yards, the main one first. */
+    yards(): readonly HccYardRow[];
+    /** A monster shown hatching is done. */
+    refresh(): void;
+    /** Opens a Hatchery's Upgrade tab. */
+    upgrade(id: number): void;
   };
   readonly showTab: MonstersTabContext["showTab"];
 }
@@ -938,7 +947,8 @@ export class HatchTab extends HatchView implements MonstersTab {
         this.asked.add(key);
         due = true;
       }
-      if (due && !this.event) void (this.remote?.store ?? this.homeStore).refresh();
+      if (due && this.event) this.event.refresh();
+      else if (due) void (this.remote?.store ?? this.homeStore).refresh();
       for (const { node, target } of this.totals) node.textContent = this.doneIn(yard, target);
       if (this.target !== null) this.drawFinishPrice(yard, this.target);
     }
@@ -976,10 +986,10 @@ export class HatchTab extends HatchView implements MonstersTab {
     }
     this.bench ??= new HccBench(this.element, this.scroll, {
       save: () => this.store.save,
-      homeSave: () => this.event?.store.save ?? this.homeStore.save,
+      homeSave: () => this.event?.home() ?? this.homeStore.save,
       homeYard: () => this.event?.yard() ?? readHatchYard(this.homeStore.save, this.homeStore.now()),
       kind: () => this.store.kind,
-      remote: () => this.remote?.baseid ?? null,
+      remote: () => this.event ? this.event.remote.current() : this.remote?.baseid ?? null,
       goRemote: (baseid) => void this.goRemote(baseid),
       near: (baseids) => this.near(baseids),
       outposts: () => this.outpostRows,
@@ -991,7 +1001,7 @@ export class HatchTab extends HatchView implements MonstersTab {
       sendPreset: (slot) => this.sendPreset(slot),
       redraw: () => this.render(),
       adding: () => this.addingSpace,
-      ...(this.event && { location: this.event.location, blocked: () => this.event?.blocked() ?? null }),
+      ...(this.event && { yards: this.event.yards, blocked: this.event.blocked }),
     });
     // The main yard's level 3 runs its outposts: the switcher needs to know which have an HCC.
     if (!this.event && this.outpostRows === null && this.homeStore.kind === "main" && (readHatchYard(this.homeStore.save, 0).hcc?.level ?? 0) >= 3) {
@@ -1002,7 +1012,7 @@ export class HatchTab extends HatchView implements MonstersTab {
 
   /** The level 3 HCC's outpost list, through the main yard's store (once, or again when `again`). */
   private async askOutposts(again: boolean): Promise<void> {
-    if (this.askingOutposts || (!again && this.outpostRows !== null)) return;
+    if (this.event || this.askingOutposts || (!again && this.outpostRows !== null)) return;
     this.askingOutposts = true;
     const home = this.homeStore;
     const result = await home.run({ key: HatcheryKey.OUTPOSTS, send: () => hccOutposts() });
@@ -1019,6 +1029,14 @@ export class HatchTab extends HatchView implements MonstersTab {
    * outpost up and writes it on the first of them, as on any yard action.
    */
   private async goRemote(baseid: string | null): Promise<void> {
+    if (this.event) {
+      // An event's snapshot already holds every own yard.
+      this.event.remote.go(baseid);
+      this.target = "hcc";
+      this.setStatus(null);
+      this.render();
+      return;
+    }
     if (baseid === null) {
       this.dropRemote();
       this.render();
@@ -1113,7 +1131,7 @@ export class HatchTab extends HatchView implements MonstersTab {
    * outposts it stops by, not every one it passed.
    */
   private near(baseids: readonly string[]): void {
-    if (this.lookFailed) return;
+    if (this.event || this.lookFailed) return;
     const wanted = baseids.filter((id) => !this.looks.has(id) && !this.lookingAt.has(id) && this.remote?.baseid !== id);
     if (this.nearOut) {
       this.nearWanted = wanted;
@@ -1990,7 +2008,7 @@ export class HatchTab extends HatchView implements MonstersTab {
     label.textContent = name;
     const time = document.createElement("span");
     time.className = "hatch-slot__note";
-    time.textContent = `${duration(secondsOf(id, this.yard?.levels[id] ?? 1))} each`;
+    time.textContent = `${duration((this.event?.seconds ?? secondsOf)(id, this.yard?.levels[id] ?? 1))} each`;
     button.append(label, time);
 
     const topUp = preview?.topUps.get(slot);
@@ -2020,6 +2038,7 @@ export class HatchTab extends HatchView implements MonstersTab {
     upgrade.setAttribute("aria-label", `Upgrade the ${this.words.hatchery} for a ${ordinal(hatchery.stackLimit + 1)} slot`);
     upgrade.addEventListener("click", () => {
       if ("binding" in this.context) this.context.binding.scene.selectBuilding(hatchery.id);
+      else this.event?.upgrade(hatchery.id);
     });
     slot.append(lock, words, upgrade);
     return slot;

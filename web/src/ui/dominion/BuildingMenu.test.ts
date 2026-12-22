@@ -15,6 +15,7 @@ const fixture = (prep: boolean, kind: "main" | "outpost" = "main", mine = true) 
   const layout = vi.fn();
   const map = vi.fn();
   const setSelected = vi.fn();
+  const show = vi.fn();
   const content = document.createElement("div");
   const modal = document.createElement("div");
   document.body.append(content, modal);
@@ -29,10 +30,10 @@ const fixture = (prep: boolean, kind: "main" | "outpost" = "main", mine = true) 
     context: { overlay: { content, modal } },
     renderer: { setSelected },
     yard: { kind, buildings: [building(13), building(20)] },
-    notices: { show: vi.fn() },
-    state, prep, command, layout, map, practice: false, repair: vi.fn(),
+    notices: { show },
+    state, prep, command, order: command, refresh: vi.fn(), layout, map, practice: false, repair: vi.fn(),
   } as unknown as BuildingMenuOptions);
-  return { command, state, layout, map, setSelected };
+  return { command, state, layout, map, setSelected, show };
 };
 
 afterEach(() => {
@@ -40,6 +41,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+const yardOf = (of: BuildingMenu) => (of as unknown as { options: { yard: { buildings: YardBuilding[] } } }).options.yard;
 const building = (type: number): YardBuilding => ({
   id: 1, name: "Building", type, level: 3, maxHp: 100, hp: null, fortification: 0, raw: { t: type },
 } as YardBuilding);
@@ -144,7 +146,7 @@ it("requires confirming a resource-paid kit on an owned live outpost", async () 
   await vi.waitFor(() => expect(document.querySelector(".popup-backdrop")).toBeNull());
 });
 
-it("opens the game's own Build window at an outpost, without Shiny, workers or hatcheries", () => {
+it("opens the game's own Build window at an outpost, without Shiny or workers", () => {
   const { command } = fixture(false, "outpost");
   menu.build();
   const window = document.querySelector<HTMLElement>(".build-menu")!;
@@ -152,12 +154,25 @@ it("opens the game's own Build window at an outpost, without Shiny, workers or h
   expect(window.textContent).not.toMatch(/instantly|Top up|worker[s]? free|\d+ \/ \d+ free/i);
   window.querySelector<HTMLButtonElement>("#build-tab-buildings")!.click();
   const types = [...window.querySelectorAll<HTMLElement>(".build-tile")].map(tile => Number(tile.dataset["type"]));
-  expect(types.length).toBeGreaterThan(0);
-  expect(types).not.toContain(13);
-  expect(types).not.toContain(16);
+  // Housing, Hatchery, Control Center, Flinger and Juicer, as in the normal game.
+  expect(types).toEqual(expect.arrayContaining([15, 13, 16, 5, 9]));
   expect(command).not.toHaveBeenCalled();
   menu.build();
   expect(window.hidden).toBe(true);
+});
+
+it("asks for a Hatchery first, as the normal game does, in an outpost without one", () => {
+  const { show } = fixture(false, "outpost");
+  const housing = building(15);
+  menu.select(housing);
+  yardOf(menu).buildings = [housing];
+  document.querySelector<HTMLButtonElement>(".housing-living__hatch")!.click();
+  expect(show).toHaveBeenCalledWith("build-first", "Build a Hatchery first.", expect.anything());
+  expect(document.querySelector<HTMLElement>(".building-window")!.dataset.tab).toBe("housing");
+
+  yardOf(menu).buildings = [housing, { ...building(13), id: 8 }, { ...building(13), id: 5 }];
+  document.querySelector<HTMLButtonElement>(".housing-living__hatch")!.click();
+  expect(document.querySelector<HTMLElement>(".building-window")!.dataset.tab).toBe("hatch");
 });
 
 it("says in one line that a building has no use in the event", () => {
@@ -168,4 +183,27 @@ it("says in one line that a building has no use in the event", () => {
   }
   menu.select(building(11));
   expect(document.querySelector(".building-panel__note")).toBeNull();
+});
+
+it("offers Move monsters in Housing once there is a second yard, while the event runs", () => {
+  const { state } = fixture(false);
+  const moveMonsters = vi.fn();
+  const { options } = menu as unknown as { options: BuildingMenuOptions };
+  options.moveMonsters = moveMonsters;
+  const moveButton = () => document.querySelector<HTMLButtonElement>(".housing-living__move");
+  const army = { cell: 16, housed: {}, capacity: 100, used: 0, hatcheries: [], hcc: null };
+  (state as { armies: unknown[] }).armies = [army];
+  menu.select(building(15));
+  expect(moveButton()).toBeNull();
+
+  menu.select(null);
+  (state as { armies: unknown[] }).armies = [army, { ...army, cell: 17 }];
+  menu.select(building(15));
+  moveButton()!.click();
+  expect(moveMonsters).toHaveBeenCalledOnce();
+
+  menu.select(null);
+  options.prep = true;
+  menu.select(building(15));
+  expect(moveButton()).toBeNull();
 });

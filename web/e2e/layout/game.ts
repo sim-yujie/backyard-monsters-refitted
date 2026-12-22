@@ -1280,7 +1280,7 @@ export const openPitWindow = async (page: Page): Promise<boolean> => {
  * check server's private practice: the event yard, its map, or a new
  * outpost's Build window. `closeAll` leaves the event.
  */
-export const openDominion = async (page: Page, view: "yard" | "map" | "move" | "build" | "kits" | "damaged"): Promise<boolean> => {
+export const openDominion = async (page: Page, view: "yard" | "map" | "move" | "build" | "kits" | "army" | "queues" | "damaged"): Promise<boolean> => {
   const opened = await page.evaluate((which) => {
     const open = (globalThis as Record<string, unknown>)["__dominionPreview"];
     if (typeof open !== "function") return false;

@@ -37,9 +37,9 @@ const isStale = (error: unknown): boolean =>
 const keepsYard = ({ kind }: PracticeAction): boolean =>
   kind === "champion" || kind === "hatch" || kind.startsWith("hatch-") || kind === "repeat-plan" || kind === "smart-move" || kind === "move-monsters";
 
-/** The placement bar already says what became of a wall or trap, and a Repeat has its own result window. */
+/** The placement bar already says what became of a wall or trap, and a Repeat and the Juicer have windows of their own. */
 const alreadySaid = (action: PracticeAction): boolean =>
-  action.kind === "repeat" ||
+  action.kind === "repeat" || action.kind === "juice" ||
   action.kind === "walls" || (action.kind === "build" && buildsAtOnce(action.type, "outpost"));
 
 /** A visit owns the event state. Its individual screens use the game's normal scene lifecycle. */
@@ -195,8 +195,8 @@ export class Dominion {
         : await this.request(order, prev.revision);
       if (current !== this.ticket) return next;
       if (this.season && next.startsAt !== this.season.startsAt) throw Error("Unexpected Dominion season");
-      // Army-only responses have no inspected yard. Keep the current building window open.
-      if (!next.yard && keepsYard(order)) next.yard = prev.yard;
+      // Army-only responses have no inspected yard, or the outpost run from home. Keep the current building window open.
+      if (next.yard?.id !== prev.yard?.id && keepsYard(order)) next.yard = prev.yard;
       if (!["refresh", "scout", "repeat-plan", "smart-move"].includes(action.kind)) this.repeatPlans.forgetAll();
       this.receivedAt = performance.now();
       this.state = next;
