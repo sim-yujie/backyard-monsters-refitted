@@ -852,6 +852,11 @@ export interface BaseLoadResponse extends ApiEnvelope {
    */
   attackerlevel?: number;
   /**
+   * Attack modes only: the alliance change, in percent, to the loot the
+   * attacker brings home (`game/attack/allianceLoot.ts`). Absent when none.
+   */
+  lootpercent?: number;
+  /**
    * Attack modes only: the attacker's champions' learned brains, by type, as
    * the server froze them into this attack at launch (issue #219). Each flung
    * champion's log entry carries its own, which is what the server replays.

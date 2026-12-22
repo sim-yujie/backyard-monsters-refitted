@@ -44,6 +44,7 @@ import { createMR1Tribes } from "../../../services/maproom/v1/createMR1Tribes.js
 import { MR1_TRIBES } from "../../../enums/Tribes.js";
 import { MR1_TRIBE_IDS } from "../../../game-data/tribes/v1/index.js";
 import { isEventYardId } from "../../../game-data/tribes/events/index.js";
+import { attackLootPercent } from "../../../services/alliance/allianceBonuses.js";
 import { calculateBaseLevel, playerLevelOf, playerPointsOf } from "../../../services/base/calculateBaseLevel.js";
 import { RESOURCE_KEYS } from "../../../services/base/updateResources.js";
 import { mapSaveData } from "../../../services/base/mapSaveData.js";
@@ -208,6 +209,9 @@ export const baseLoad: KoaController = async (ctx) => {
   // the battle at the same level (issue #167).
   const attackerLevel = attacking ? playerLevelOf(user.save!) : undefined;
 
+  /** The alliance change to the attack's loot, in percent, for the battle's counter; the landing reads its own. */
+  let lootPercent = 0;
+
   switch (type) {
     case BaseMode.BUILD:
       // Read before the mark is refreshed below (wild monster raids, #226).
@@ -279,6 +283,10 @@ export const baseLoad: KoaController = async (ctx) => {
   const isOwner = user.userid === baseSave.userid;
   const isInferno = baseSave.type === BaseType.INFERNO;
   const isAttack = ATTACK_MODES.has(type);
+  // A Brukkarg event yard lands its loot without the alliance (`eventYardLanding.ts`).
+  if (attacking && !isEventYardId(baseid)) {
+    lootPercent = await attackLootPercent(postgres.em, user.userid, baseSave.saveuserid);
+  }
 
   // Read before any catch-up below might finish a Flinger upgrade or heal
   // historic drift (issue #94); compared against the post-sync value near
@@ -700,6 +708,7 @@ export const baseLoad: KoaController = async (ctx) => {
     chatservers: [process.env.CHAT_WS_HOST!],
     ...(type === BaseMode.HELP && { help: await helpBlockFor(user.userid, baseSave) }),
     ...(attackerLevel !== undefined && { attackerlevel: attackerLevel }),
+    ...(lootPercent !== 0 && { lootpercent: lootPercent }),
     // Smart moving (beta 9): what moved, and what each yard in range houses
     // now, as the attack session recorded it, so the battle's army counts
     // the monsters that just moved in.

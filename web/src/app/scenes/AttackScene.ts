@@ -25,6 +25,7 @@ import {
   type AttackSpeed,
 } from "@/game/attack/AttackSession";
 import { consumeAttackTarget, fromInfernoYard, type AttackTarget } from "@/game/attack/attackTarget";
+import { servedLootPercent, withAllianceLoot } from "@/game/attack/allianceLoot";
 import { targetLabel } from "@/game/attack/attackSave";
 import {
   BattleWallClock,
@@ -1227,7 +1228,7 @@ export class AttackScene implements Scene {
           state.defenderLoss,
           state.phase === "ended" && this.session?.endedBy !== "left",
         )
-      : { damage: Math.floor(damageShown), loot: state.loot };
+      : { damage: Math.floor(damageShown), loot: withAllianceLoot(state.loot, servedLootPercent(this.session?.attackLoad()?.lootpercent)) };
     if (this.damage) {
       this.damage.textContent = `${readout.damage}%`;
     }

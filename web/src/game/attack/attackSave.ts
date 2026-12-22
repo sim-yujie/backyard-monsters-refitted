@@ -1,3 +1,4 @@
+import { servedLootPercent, withAllianceLoot } from "./allianceLoot";
 import { isPracticeCamp } from "@/game/guide/practiceBox";
 import { tribeOutcome, underHallFallen } from "@/game/inferno/tribeMap";
 import { pitOutcome } from "@/game/inferno/pitText";
@@ -365,7 +366,7 @@ export interface AttackSummary {
    * Inferno fight's goes to the Inferno purse in full, so it is all of it.
    */
   readonly loot: ResourceAmounts;
-  /** What the battle took from the defender, before the attacker's storage cap. */
+  /** What the attack brings home before the attacker's storage cap, the alliance's change counted. */
   readonly lootTaken: ResourceAmounts;
   /**
    * The fight was on an Inferno yard (a Descent yard, Inferno WP 1.13): its
@@ -476,6 +477,8 @@ export const summariseAttack = (session: AttackSession): AttackSummary => {
   const state = session.state();
   const { kind, name, roster } = session.target;
   const inferno = combatKind(session.target) === "inferno";
+  // As the server lands it, the alliance's change counted (`allianceLoot.ts`).
+  const loot = withAllianceLoot(state.loot, servedLootPercent(load.lootpercent));
   const infernoTribe = session.target.infernoTribe === true;
   // A tribe is won on its Under Hall, not the damage (WP 2.10); the landing has the last word.
   const pitFloor = session.target.pitFloor;
@@ -504,9 +507,9 @@ export const summariseAttack = (session: AttackSession): AttackSummary => {
     buildingsTotal: countedBuildings(Object.values(load.buildingdata ?? {}).map((entry) => entry.t)),
     // The main yard's storage does not hold an Inferno fight's take.
     loot: inferno
-      ? { ...state.loot }
-      : keptLoot(state.loot, roster.resources, roster.storageCap ?? null, session.flingLog(), roster.champions),
-    lootTaken: { ...state.loot },
+      ? { ...loot }
+      : keptLoot(loot, roster.resources, roster.storageCap ?? null, session.flingLog(), roster.champions),
+    lootTaken: { ...loot },
     inferno,
     monstersSent: sum("sent"),
     monstersBorn: sum("spawned"),

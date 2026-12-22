@@ -6,6 +6,7 @@ import { TICKS_PER_SECOND } from "@/game/combat/rules";
 import { AttackSession } from "./AttackSession";
 import {
   eventYardOutcome,
+  attackLootOf,
   attackReportOf,
   buildAttackSave,
   defenderChampionsAfter,
@@ -532,6 +533,18 @@ describe("the pieces", () => {
     expect(surface.inferno).toBe(false);
     expect(surface.loot).toEqual({ r1: 0, r2: 0, r3: 0, r4: 0 });
     expect(surface.lootTaken).toEqual(taken);
+  });
+
+  it("counts the alliance's loot change in the summary, never in the save", () => {
+    const session = new AttackSession({ target: targetOf({ load: { ...towerLoad(), lootpercent: 10 } }), seed: 7 });
+    session.start();
+    session.appendFling({ x: -600, y: 120, monsters: { C1: 1 } });
+    play(session, 1);
+    session.retreat();
+    const state = session.state();
+    vi.spyOn(session, "state").mockReturnValue({ ...state, loot: { r1: 5_000, r2: 0, r3: 0, r4: 0 } });
+    expect(summariseAttack(session).lootTaken).toEqual({ r1: 5_500, r2: 0, r3: 0, r4: 0 });
+    expect(buildAttackSave(session).attackloot).toEqual(attackLootOf(session.battle()!.state()));
   });
 });
 
