@@ -102,6 +102,10 @@ export const getTerrainHeight = (noise: Noise, cellX: number, cellY: number) => 
     smoothHeightNoise = (smoothHeightNoise + edgeNoiseBlend) / 3;
   }
 
+  return terrainHeight(smoothHeightNoise);
+};
+
+const terrainHeight = (smoothHeightNoise: number): number => {
   let height = Math.round((smoothHeightNoise + 1) * TERRAIN_SCALE);
   height += 18;
 
@@ -125,12 +129,29 @@ const smoothHeight = (noise: Noise, cellX: number, cellY: number) => {
 
   const topCellY = cellY - 1 < 0 ? MapRoom2.HEIGHT - cellY - 1 : cellY - 1;
   const rightCellX = cellX - 1 < 0 ? MapRoom2.HEIGHT - cellX - 1 : cellX - 1;
-  let currentCell = noiseAt(cellX, cellY) / 4;
-
-  // Retrieve the noise values for the adjacent cells
-  const topCell = noiseAt(cellX, topCellY);
-  const rightCell = noiseAt(rightCellX, cellY);
-
-  // Calculate the average height by combining the surrounding values
-  return (topCell + rightCell) / 4 + currentCell;
+  return average(noiseAt(cellX, cellY), noiseAt(cellX, topCellY), noiseAt(rightCellX, cellY));
 };
+
+const average = (current: number, top: number, left: number) => (top + left) / 4 + current / 4;
+
+/**
+ * MR2 terrain on a smaller wraparound grid. The interior uses the same noise,
+ * smoothing and elevation bands. At either seam blend the two neighbouring
+ * copies of the noise field, including both axes together at the corners.
+ */
+export function wrappedTerrain(seed: string, size: number) {
+  const noise = generateNoise(seed);
+  const edge = EDGE_TRANSITION_WIDTH;
+  const axis = (n: number) => {
+    const cell = ((n % size) + size) % size;
+    const t = Math.max(0, Math.min(1, (cell - size + 2 * edge) / (2 * edge)));
+    return { at: cell / NOISE_SCALE, other: (cell - size) / NOISE_SCALE, weight: t * t * (3 - 2 * t) };
+  };
+  const sample = (x: number, y: number) => {
+    const col = axis(x);
+    const row = axis(y);
+    const across = (at: number) => noise(col.at, at) * (1 - col.weight) + noise(col.other, at) * col.weight;
+    return across(row.at) * (1 - row.weight) + across(row.other) * row.weight;
+  };
+  return (x: number, y: number) => terrainHeight(average(sample(x, y), sample(x, y - 1), sample(x - 1, y)));
+}

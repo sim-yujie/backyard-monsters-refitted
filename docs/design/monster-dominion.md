@@ -1,0 +1,76 @@
+# Monster Dominion
+
+A two-week free-for-all on separate, wrapping Map Room 2 worlds. Players get an equal starting yard and a fresh alias. After play ends, only their world sees the usernames behind those aliases.
+
+## Beta 13 key item
+
+**Shared season.** Open **Notice Board → Events → Monster Dominion → Register**, then **Prepare yard**. The game switches to the event yard with the usual camera, buildings, player portrait, name and HUD. Use the **Dominion** yard switcher under your portrait to select **Return to Main Yard**, your event yard or an event outpost. The map, friends, Hatchery, bunker stocking and unrelated controls stay visible and disabled during preparation. There is no resource generation until the event starts.
+
+Every new player starts from the same maxed layout. **Layout** opens the native Yard Planner. **Save** and **Load** use ten named slots on the current browser, scoped to the account and event yard. **Apply** writes the active arrangement to the server. Select a tower to see its level, health, fortification and combat stats in the regular building window. Select the Champion Cage or Chamber to choose a champion freely during preparation. The regular job and Upgrade tabs share a window. Once play starts, use the Hatchery or Hatchery Control Center to queue monsters, or select Hatch in Housing. The native Hatch tab shows the home Hatcheries and their shared queue from any event yard. Both monster rosters use event Goo and hatch at 10× speed. Click an active hatch to cancel it or a waiting stack to remove monsters. **Clear** empties only the waiting stacks. Refunds are limited by event storage. **Presets** saves batches for this season across your event yards. Shiny speed-ups stay disabled. The Locker, Academy and Lab show the fully unlocked roster. The Juicer recovers Goo from eligible Bunker removals only. The choice and applied positions carry into the draw with one switch still available on Day 1.
+
+**Bot practice.** **Play vs bots** opens the same yard with a separate private save. **Start** beside the yard switcher begins the 14-day clock and changes to the **Practice Time** hourglass. Returning players resume their current world. **Practice Time → Reset practice** asks for confirmation before restarting in preparation. Regular games and shared events have no access to these time controls.
+
+### Playtest route
+
+1. Open **Layout**, arrange buildings and apply. Switch champions twice before the start. Verify the map, friends and hatchery are disabled. Return to the regular yard, then reopen the event and check the arrangement.
+2. In private practice, press **Start Practice**. Choose **Practice Time → Hatch 7 D.A.V.E.**, then **Full batch**. Open **Map → Training camp → Attack**. Select a monster, your champion and Krallen and tap a clear landing zone. Confirm both champions deploy together. Try an ordinary camp directly from its map tile and through **Look inside → Attack**. Capture the camp and purchase a Regular Kit. Reopen the outpost from the map.
+3. Hatch again. Choose **Practice Time → Start Day 2**, then **Map → Rival in range**. Test Catapult, Retreat and Repeat. The army and attack budget belong to this event only.
+4. Advance an hour. Open **More → Defences** and check **Watch defence** for an available replay. Select a building to start repairs if needed. Return to the main yard and verify that your permanent account still loads.
+5. Open **Map → Standings** and advance through Day 14 to test the final 72 hourly standings samples. In a shared world, use **View standings** after the close to see usernames beside aliases in your own world.
+
+## Configuration
+
+Apply server migrations through `20270112_CreateDominionWorlds`. Set `DOMINION_START_UTC` to an exact UTC second such as `2030-01-01T00:00:00Z`. A blank start hides the event. A different start creates a new season. Keep the configured start through the full results period so the same season stays visible. No automatic recurrence is configured.
+
+- In local development, set `ENV=local`. Set `DOMINION_PRACTICE_BOTS=on` to add **Play vs bots** and fill empty local shared seats at the draw. Each practice account owns its own private save. Resetting this save has no effect on the registered season.
+- Outside local development, an explicit `DOMINION_ENABLED=on` and a start date are both required. Practice and bot fill are always disabled there.
+- The card's **Rules** and **View** actions stay in game. The Events window provides the same actions when the Notice Board is disabled.
+
+A season has seven registration days, fourteen game days and seven results days. The draw balances rooms of up to 16 on a 32 × 32 wrapping hex grid. It separates accounts sharing a verified Discord identity or a confirmed season-specific `group_key`, including overlapping groups. Unlinked identities cannot be identified reliably. No network or browser fingerprint is used.
+
+## Identity and timing
+
+| Server time | What the caller sees |
+| --- | --- |
+| Registration | Their own registration status and the reveal policy. World assignment and roster stay hidden. |
+| First 24 hours | World number, aliases and a marker for the caller. Tribe attacks only under the gameplay rules. |
+| Day 2 through Day 11 | Same aliases. PvP becomes available under the gameplay rules. |
+| Last 72 hours | Same aliases through the final second. One Empire Points observation at each hour's close. |
+| From the end timestamp | Roster with current usernames beside aliases in the caller's world. No profile or messaging links. |
+
+`POST /api/:apiVersion/bm/events/dominion/register` accepts only the numeric `startsAt` from the Events response. The signed-in account determines the entrant. Retries are idempotent. `GET /api/:apiVersion/bm/events` includes an optional `dominion` view. In live phases its per-player fields are exactly `alias` and `you`. The database query selects usernames only in results. Both routes use private, non-cacheable responses. Deleting an account cascades to its entries.
+
+During play the map, replays, activity and leaderboard use aliases. There are no profile, chat, mail or alliance actions in the event. A rival scout hides traps, garrisons and exact building levels. Battle participants receive the combat data required for a deterministic replay after an attack commits. A player may still recognise a shared layout or a voluntarily disclosed alias.
+
+## Gameplay and persistence
+
+Under `/api/:apiVersion/bm/events/dominion`, the server derives identity from the authenticated account on every request.
+
+- `prepare` validates each move and saves positions and champion choice on the registration row. The draw closes further edits. The starting choice leaves one Day 1 champion switch.
+- `play` resolves membership from the draw, locks the assigned world and advances its clock. Seat and target revisions reject conflicting orders before spending anything. Independent orders can proceed. One world stores each participant's economy, latest defence, repeat plan and personal log.
+- `practice` locks one account's `bym.dominion_practice` row. It accepts time advances and a confirmed reset. The world catches up on re-entry.
+- The server clock advances started shared worlds while players are offline. The first results read and the background clock share one settlement transaction. It freezes the average of the final 72 hourly Empire Points observations. Ties share rank. Human players at rank one unlock the **Dominion Champion** profile title once. It stays unequipped until chosen. Practice has no awards.
+
+### World terrain
+
+Beta 13 uses one fixed seed across practice and shared rooms. The 32 × 32 grid uses Map Room 2's height noise, smoothing, elevation bands, land features and river drainage. Heights blend across both wrapping edges. All 16 home positions and their training camps sit on natural land. A fresh room contains 805 land tiles and 219 water tiles.
+
+Water has no camp and cannot be scouted, attacked or captured. Land features affect camp and outpost combat, and outposts earn income according to elevation and land features. Rivers are visual only. Existing outposts retain their previous terrain and yields. Where water replaces a damaged camp, the camp remains until its normal regrowth or capture. A battle already underway keeps the terrain and defence from its opening snapshot.
+
+### Playtest tuning
+
+- A fully fortified main yard starts with full silos, empty housing, all monsters and Lab abilities, a level 6 champion and level 5 Krallen. Maximum food bonuses apply. Active champions recover in one hour. All monsters use event Goo. Hatcheries run at 10× speed.
+- The event collects production automatically at 5×. Damage and repairs affect harvesters, hatcheries and usable housing. Outpost income uses the site's terrain and height. The army and housing are pooled across owned yards. Range and fog use the nearest qualifying yard.
+- Players can attack tribes immediately. Attacks against other players open after 24 hours. Manual and repeat attacks share a 100-per-day limit. Unused actions expire. Monster deployments are spent. The native attack UI supports live deployments, recalls, resource-paid Catapult shots and Retreat. Entering a fight spends one attack. The server checks append-only orders against the reserved yard and army. If the browser disconnects, committed orders settle on expiry. Successful actions can be replayed.
+- Every unclaimed land tile is a Wild Monster camp. Ordinary camps use the Map Room 2 coordinate rules and the original yard saved for that tribe and level. The training camp next to each spawn uses the level 25 Legionnaire layout. Damaged camps keep their saved yard until the 12-hour regrowth timer expires. Capturing territory adds 10M storage per resource. Regular, Mega and Ultra kits retain their levels and resource prices. Players can edit layouts, build, upgrade, fortify and load Monster Bunkers. Defenders must start repairs. Outposts retain eight hours of damage protection and twelve hours after takeover.
+- Bots pay to hatch troops, build, raid and start repairs. Their four strategies vary army makeup, preferred targets and timing. Private practice schedules an extra raid attempt every twelve hours starting thirty minutes into Day 2. Shared opponents never receive special human targeting orders.
+
+## Release scope
+
+The Beta 13 implementation uses one cosmetic title and a manually scheduled season. Glimmer, kits as prizes, lower placement tiers and an automatic cadence are undecided. No Shiny purchases, alliances, account progression imports or relocation are enabled inside the event. Recommended balance checks are capture rates outside the training camp, daily resource use, and the relative value of holding territory versus raiding.
+
+## Artwork
+
+The Notice Board uses a 720 × 960 painting in `web/public/noticeboard/poster-dominion-modern.webp`. The art direction comes from Gemini Neon’s review of the Modern Krallen Hunt and Monster Madness cards and game references. The painting uses D.A.V.E. (`C12`), Pokey (`C1`) and the Modern level 10 Town Hall (`townhall/top.new10@2x.webp`). Keep the action above the glass controls and check the desktop and phone crops.
+
+The separate square publicity composition uses the published sprites. Rebuild it from `web/` with `node tools/dominion/art.mjs <output-directory>`. It does not generate the in-game poster.

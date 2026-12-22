@@ -1,0 +1,55 @@
+.dominion-switcher .yard-switcher__count {
+  white-space: pre;
+  font-size: 12px;
+  line-height: 1.15;
+  text-align: left;
+}
+
+.dominion-switcher .yard-switcher__count::first-line {
+  color: var(--colour-accent);
+  font-size: 14px;
+}
+
+.dominion-switcher .dominion-switcher__practice {
+  font-size: 13px;
+  border-inline-start: 2px solid var(--colour-dome-rim);
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+}
+
+.yard-viewtools.dominion-yard-viewtools {
+  right: auto;
+  left: max(8px, env(safe-area-inset-left, 0px));
+  bottom: calc(94px + env(safe-area-inset-bottom, 0px));
+}
+
+html:not([data-hud="new"]) .dominion-yard-dock__tools {
+  position: absolute;
+  top: calc(var(--hud-height, 66px) + var(--space-2));
+  right: max(8px, env(safe-area-inset-right, 0px));
+  display: grid;
+  justify-items: end;
+  pointer-events: none;
+}
+
+.dominion-yard-dock .yard-dock__left > .friends-button {
+  position: relative;
+  inset: auto;
+}
+
+@media (max-width: 620px) {
+  .yard-viewtools.dominion-yard-viewtools {
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* The new HUD opens below the switcher. Keep the mobile sheet anchored
+   there too, since a fixed top of 100% puts it below the whole viewport. */
+@media (max-width: 620px), (max-height: 500px) {
+  html[data-hud="new"] .hud-new__row .dominion-switcher .yard-switcher__list {
+    position: absolute;
+    right: auto;
+    width: min(300px, calc(100vw - 24px));
+    max-height: calc(100vh - 190px);
+    max-height: calc(100dvh - 190px);
+  }
+}

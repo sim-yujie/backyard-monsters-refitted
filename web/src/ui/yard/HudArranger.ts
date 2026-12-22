@@ -81,6 +81,7 @@ export const HUD_SLOTS: readonly Slot[] = [
       ".yard-collect",
       '.yard-dock__button[data-dock="kits"]',
       '.yard-dock__button[data-dock="build"]',
+      '.yard-dock__button[data-dock="attack"]',
     ],
   },
 ];

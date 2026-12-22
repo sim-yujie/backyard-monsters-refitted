@@ -959,8 +959,10 @@ const specialShapeOf = (save: YardStore["save"], now: number): string => {
  */
 export const healthLabel = (view: Pick<ChampionView, "name">): string => `${view.name}'s health`;
 
+type ChampionAbout = Pick<ChampionView, "entry" | "level" | "stats" | "foodBonus" | "nextStats" | "nextBonus">;
+
 /** The numbers on a champion's card: current, with what evolving (or the next food-bonus rank) adds. */
-export const statsBlock = (view: ChampionView): HTMLElement => {
+export const statsBlock = (view: ChampionAbout): HTMLElement => {
   const wrap = document.createElement("div");
   wrap.className = "champion__stats-wrap";
   const list = document.createElement("ul");
@@ -1035,7 +1037,7 @@ export type AboutView = "stats" | "story";
  * (`championStories.ts`) in the stats' place. A champion with no story gets
  * the stats alone, no switch.
  */
-export const aboutBlock = (view: ChampionView, shown: AboutView, onPick: (pick: AboutView) => void): HTMLElement => {
+export const aboutBlock = (view: ChampionAbout, shown: AboutView, onPick: (pick: AboutView) => void): HTMLElement => {
   const story = championStory(view.entry.id);
   if (!story) return statsBlock(view);
   const block = document.createElement("div");
@@ -1228,7 +1230,7 @@ const portrait = (picture: Portrait, className: string): HTMLImageElement => {
  * where the painting leaves a low level a speck ({@link cageZoom}, Krampus
  * at levels 1-2, patch 11.10).
  */
-const cagePicture = (entry: ChampionEntry, level: number): HTMLElement => {
+export const cagePicture = (entry: ChampionEntry, level: number): HTMLElement => {
   const image = portrait(championPicture(entry, level), "champion__picture");
   const crop = cageZoom(entry.id, level);
   if (!crop) return image;

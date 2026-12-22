@@ -70,14 +70,16 @@ const runPatterns = (events: readonly string[]): string[] => events.map((event) 
 
 /**
  * Where a rule's proof lives: one table and the test on its rows, the
- * player's id left out. {@link ruleSql} asks it of one player; the rarity
+ * player's id left out. Null for a direct award. {@link ruleSql} asks it of one player. The rarity
  * count (`rarity.ts`) asks it of everyone.
  */
 export const ruleSource = (
   rule: TitleRule,
   events: readonly EventDefinition[] = EVENTS,
-): { table: string; where: string; params: unknown[] } => {
+): { table: string; where: string; params: unknown[] } | null => {
   switch (rule.kind) {
+    case "awarded":
+      return null;
     case "eventClear":
       return { table: "bym.event_clear", where: `event_key = ANY(?::text[])`, params: [`{${rule.events.join(",")}}`] };
     case "waveBeaten": {
@@ -126,7 +128,10 @@ export const ruleSql = (rule: TitleRule, events: readonly EventDefinition[] = EV
   // Achievements go through the Achievements window's own count (a record never worked out is backfilled on the fly).
   if (rule.kind === "achievement") return null;
   const source = ruleSource(rule, events);
-  return { sql: `EXISTS (SELECT 1 FROM ${source.table} WHERE userid = ? AND ${source.where})`, params: source.params };
+  return source && {
+    sql: `EXISTS (SELECT 1 FROM ${source.table} WHERE userid = ? AND ${source.where})`,
+    params: source.params,
+  };
 };
 
 /** Title ids whose achievement the player has earned, as the Achievements window counts them. */
@@ -214,14 +219,14 @@ const shownTitleId = async (em: EntityManager, userid: number): Promise<string |
 
 /**
  * The player's own title list: every title in play in the catalogue's order,
- * earned or not, and the shown one. A title out of play (`INFERNO_NEXT` off)
- * is listed only for a player who already holds it.
+ * earned or not, and the shown one. Titles out of play and direct awards
+ * are listed only for players who already hold them.
  */
 export const readTitleList = async (em: EntityManager, userid: number, now: Date = new Date()): Promise<TitleList> => {
   const [earned, shown] = await Promise.all([earnedTitles(em, userid, now), shownTitleId(em, userid)]);
   const inPlay = new Set(titlesInPlay(infernoConfig.next).map((title) => title.id));
   return {
-    titles: TITLES.filter((title) => inPlay.has(title.id) || earned.has(title.id)).map((title) => {
+    titles: TITLES.filter((title) => earned.has(title.id) || (title.rule.kind !== "awarded" && inPlay.has(title.id))).map((title) => {
       const at = earned.get(title.id);
       return {
         id: title.id,

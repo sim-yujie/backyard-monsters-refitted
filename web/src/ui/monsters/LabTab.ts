@@ -25,7 +25,7 @@ import { resourceAmount } from "@/ui/resourceIcon";
 import "@/ui/styles/train.css";
 import "@/ui/styles/lab.css";
 import { ShinyButton } from "@/ui/yard/ShinyButton";
-import { monsterPicture } from "./LockerTab";
+import { monsterPicture, researchDetailHead, researchRow, slotTitle } from "./researchParts";
 import { revealPicked, type MonstersFocus, type MonstersTab, type MonstersTabContext } from "./monstersTab";
 import { studySeconds, weekendChip, withWeekendChip } from "@/ui/events/weekendUi";
 import { refusalText } from "@/ui/dom";
@@ -359,8 +359,6 @@ export class LabTab implements MonstersTab {
     const items = rows.map((row) => {
       const gate = row.research ? null : monsterGate(row.ability, store);
       const item = document.createElement("li");
-      const button = document.createElement("button");
-      button.type = "button";
       const kind = row.research
         ? "training"
         : !row.step
@@ -368,20 +366,6 @@ export class LabTab implements MonstersTab {
           : gate?.reason === "locked"
             ? "locked"
             : "ready";
-      button.className = `locker-row train-row train-row--${kind} lab-row${kind === "locked" ? " locker-row--locked" : ""}`;
-      button.dataset["monster"] = row.monster.id;
-      button.dataset["focusKey"] = `row-${row.monster.id}`;
-      button.setAttribute("aria-pressed", String(row.monster.id === this.selected));
-      button.addEventListener("click", () => this.select(row.monster.id));
-
-      const name = document.createElement("span");
-      name.className = "locker-row__name";
-      name.append(row.monster.name, " ");
-      const rank = document.createElement("span");
-      rank.className = "train-row__level";
-      rank.textContent = `Rank ${row.rank}/${row.top}`;
-      name.append(rank);
-
       const state = document.createElement("span");
       state.className = "locker-row__state";
       if (row.research) {
@@ -396,18 +380,12 @@ export class LabTab implements MonstersTab {
         state.textContent = "Fully researched";
       }
 
-      const effect = document.createElement("span");
-      effect.className = "lab-row__effect";
-      effect.textContent = effectLine(row.ability, row.rank);
-
-      button.append(monsterPicture(row.monster, "small", "locker-row__picture"), name, " ", state, " ", effect);
-      if (gate && gate.reason !== "maxRank") {
-        const why = document.createElement("span");
-        why.className = "lab-row__gate";
-        why.textContent = gateText(gate, this.realm);
-        button.append(" ", why);
-      }
-      item.append(button);
+      item.append(researchRow({
+        monster: row.monster, kind, state, progress: `Rank ${row.rank}/${row.top}`,
+        selected: row.monster.id === this.selected, select: () => this.select(row.monster.id),
+        effect: effectLine(row.ability, row.rank),
+        gate: gate && gate.reason !== "maxRank" ? gateText(gate, this.realm) : undefined,
+      }));
       return item;
     });
     this.list.replaceChildren(...items);
@@ -421,22 +399,14 @@ export class LabTab implements MonstersTab {
     const { ability, monster, rank, top, step, research } = row;
     const store = this.store;
 
-    const head = document.createElement("div");
-    head.className = "locker-detail__head";
-    head.append(monsterPicture(monster, "portrait", "locker-detail__portrait"));
-    const heading = document.createElement("div");
-    heading.className = "locker-detail__heading";
-    const name = document.createElement("h3");
-    name.className = "locker-detail__name";
-    name.textContent = monster.name;
+    const { head, heading } = researchDetailHead(monster);
     const facts = document.createElement("p");
     facts.className = "locker-detail__facts";
     facts.textContent = `${ability.name} · rank ${rank} of ${top}`;
     const stats = document.createElement("p");
     stats.className = "locker-detail__stats";
     stats.textContent = effectLine(ability, rank);
-    heading.append(name, facts, stats);
-    head.append(heading);
+    heading.append(facts, stats);
 
     const action = document.createElement("div");
     action.className = "locker-detail__action";
@@ -586,20 +556,6 @@ export class LabTab implements MonstersTab {
 
 const nameOf = (id: string): string => monsterEntry(id)?.name ?? id;
 const abilityOf = (id: string): string => labAbility(id)?.name ?? "its ability";
-
-/** "Monster Lab · level 2" (or the Infernal Monster Lab's) as the slot's heading. */
-const slotTitle = (name: string, level: number): HTMLElement => {
-  const heading = document.createElement("h3");
-  heading.className = "train-slot__title";
-  heading.textContent = name;
-  if (level > 0) {
-    const small = document.createElement("span");
-    small.className = "train-slot__level";
-    small.textContent = ` · level ${level}`;
-    heading.append(small);
-  }
-  return heading;
-};
 
 /** The one line that says why Research is disabled; a putty shortfall with its icon. */
 const gateLine = (gate: LabGate, realm: MonsterRealm): HTMLElement => {

@@ -143,6 +143,21 @@ const hatchRushChip = (): (Node | string)[] => {
  * the tab redraws from the answer. Shiny spends are {@link ShinyButton}s.
  */
 
+/** An event provides its own queue snapshot, clock and actions to the native tab. */
+export interface EventHatchContext {
+  readonly event: {
+    readonly store: Pick<YardStore, "save" | "now" | "yard" | "kind" | "baseid" | "credits" | "caps">;
+    readonly actions: HatcheryActions;
+    yard(): HatchYard;
+    rows(): HatchMonster[];
+    seconds(id: string, level: number): number;
+    blocked(): string | null;
+    pending(): boolean;
+    readonly location: NonNullable<ConstructorParameters<typeof HccBench>[2]["location"]>;
+  };
+  readonly showTab: MonstersTabContext["showTab"];
+}
+
 type Status = { readonly tone: "good" | "bad"; readonly content: (Node | string)[] };
 
 /**
@@ -274,74 +289,46 @@ interface SlotPreview {
   readonly starts: ReadonlyMap<number, string>;
 }
 
-export class HatchTab implements MonstersTab {
+/** Shared Hatch window, roster, monster details, quantity controls and housing preview.
+ * The yard supplies its own production line, prices, limits and actions. */
+export abstract class HatchView {
   readonly element: HTMLElement;
-
-  private readonly context: MonstersTabContext;
-  private readonly actions: HatcheryActions;
-  private readonly status: HTMLElement;
-  /** Hides the floating status (`setStatus`). */
-  private statusTimer: ReturnType<typeof setTimeout> | null = null;
+  protected readonly status: HTMLElement;
   /** The hatchery tabs, over the scroll box: they never scroll out of sight (owner, 6 Nov 2026). */
-  private readonly tabsRow: HTMLElement;
+  protected readonly tabsRow: HTMLElement;
   /** Everything under the tabs; only this scrolls. */
-  private readonly scroll: HTMLElement;
-  private readonly lines: HTMLElement;
-  private readonly boosts: HTMLElement;
-  private readonly message: HTMLElement;
-  private readonly grid: HTMLElement;
-  private readonly info: HTMLElement;
+  protected readonly scroll: HTMLElement;
+  protected readonly lines: HTMLElement;
+  protected readonly boosts: HTMLElement;
+  protected readonly message: HTMLElement;
+  protected readonly grid: HTMLElement;
+  protected readonly info: HTMLElement;
   private readonly infoHead: HTMLElement;
   private readonly infoEach: HTMLElement;
   private readonly detailsButton: HTMLButtonElement;
   private readonly stats: HTMLElement;
-  private readonly addBlock: HTMLElement;
+  protected readonly addBlock: HTMLElement;
   /** "Adding to Hatchery 2 (Level 3)". */
-  private readonly toLine: HTMLElement;
-  private readonly stepper: QuantityStepper;
-  private readonly addButton: HTMLButtonElement;
+  protected readonly toLine: HTMLElement;
+  protected readonly stepper: QuantityStepper;
+  protected readonly addButton: HTMLButtonElement;
   /** The button's words, kept from draw to draw: see `drawAddLabel`. */
-  private readonly addWords: HTMLElement;
-  private readonly warningLine: HTMLElement;
-  private readonly gateLine: HTMLElement;
+  protected readonly addWords: HTMLElement;
+  protected readonly warningLine: HTMLElement;
+  protected readonly gateLine: HTMLElement;
   /**
    * The Inferno purse's Magma over Add, while the main yard's HCC offers
    * Inferno monsters (13 Dec 2026, `hccInferno.ts`): held / cap, a meter
    * and what this add spends of it.
    */
-  private readonly magmaBlock: HTMLElement;
+  protected readonly magmaBlock: HTMLElement;
   /** The "Inferno" heading before the Inferno monsters in the grid, built once. */
   private divider: HTMLLIElement | null = null;
 
-  /** The hatchery (or `hcc`) a batch goes to, and Finish now is for. */
-  private target: HatchTarget | null = null;
-  private selected: string | null = null;
-  private count = DEFAULT_COUNT;
-  /**
-   * A held `−` on a waiting stack: how many it has counted out so far. The
-   * slot shows them gone at once; one request takes them out on release.
-   */
-  private taking: Taking | null = null;
-  /** The queue (a hatchery, or `hcc`) waiting on "Clear 44?". */
-  private clearing: HatchTarget | null = null;
-  /** Finish now and the Overdrive, opened by the small link. */
-  private boostsOpen = false;
+  protected selected: string | null = null;
+  protected count = DEFAULT_COUNT;
   /** On a phone, the bar's blurb and numbers. */
   private detailsOpen = false;
-  /** The yard as last read, for the count-only redraw. */
-  private yard: HatchYard | null = null;
-  /** Each hatchery's number by id, as the lines and the yard show it. */
-  private numbers: ReadonlyMap<number, number> = new Map();
-  private clocks: Clock[] = [];
-  /** "All done in" per line, recomputed each second. */
-  private totals: { node: HTMLElement; target: HatchTarget }[] = [];
-  /** Countdowns already asked about, `id@endsAt`, so each asks the server once. */
-  private readonly asked = new Set<string>();
-  private readonly shiny = new Map<string, ShinyButton>();
-  /** The slot buttons, disabled while any hatchery request runs: a slot's number moves under a queued removal. */
-  private plainButtons: HTMLButtonElement[] = [];
-  /** Add has a reason not to be pressed, or nothing to add. */
-  private addBlocked = true;
   /**
    * The grid's tiles by monster, kept from draw to draw: a tap updates them
    * where they are rather than building the grid again under the finger.
@@ -349,50 +336,18 @@ export class HatchTab implements MonstersTab {
   private readonly tiles = new Map<string, HatchTile>();
   /** The monsters the grid shows, in order, as last drawn. */
   private gridOrder = "";
-  /** The hatchery tabs as last drawn, kept while nothing on them changed (see `renderLines`). */
-  private strip: { key: string; element: HTMLElement; clocks: Clock[] } | null = null;
-  /** The frame that checks the box stayed put after a redraw (`settleScroll`). */
-  private settling: number | null = null;
   /** When the player last scrolled the box by hand (`performance.now()`), so a late check leaves it be. */
-  private scrolledAt = Number.NEGATIVE_INFINITY;
-  /**
-   * The HCC's levels 2 and 3 (beta 9, `HccBench`): the yard switcher, the
-   * housing strip and the presets, on a surface yard with a finished HCC.
-   */
-  private bench: HccBench | null = null;
-  /** The housing the batch chosen would take, before Add (the housing bars show it). */
-  private addingSpace = 0;
-  /**
-   * An outpost run from the main yard's level 3 HCC: its own store (its
-   * buildings and queue; the pool is the main yard's) and actions that say
-   * `remote`. Null while the tab shows the yard the player is in.
-   */
-  private remote: { baseid: string; store: YardStore; actions: HatcheryActions; unsubscribe: () => void } | null = null;
-  /** An outpost being opened from home: its `baseid`, until its state comes. */
-  private opening: string | null = null;
-  /**
-   * Outposts the level 3 switcher holds, so a tap shows one at once (patch
-   * 10.1): what the server's look (`hccPeek`) sent, or the outpost's own
-   * slices as its last answer left them while it was shown. Never the
-   * player's pool, which comes from the main yard when one opens.
-   */
-  private readonly looks = new Map<string, HccPeekYard>();
-  /** Outposts being looked at, each with the look that brings it. */
-  private readonly lookingAt = new Map<string, Promise<void>>();
-  /** The neighbours wanted while a look for others was out; asked for when it lands. */
-  private nearWanted: readonly string[] = [];
-  /** A look failed (an older server, no network): the switcher opens outposts as it did before. */
-  private lookFailed = false;
-  /** The level 3 HCC's list of outposts, once asked for; null before. */
-  private outpostRows: readonly HccOutpostRow[] | null = null;
-  private askingOutposts = false;
-  /** The monsters as last drawn, for the bench's "can it hatch now". */
-  private monsterRows: readonly HatchMonster[] = [];
+  protected scrolledAt = Number.NEGATIVE_INFINITY;
 
-  constructor(context: MonstersTabContext, actions?: HatcheryActions) {
-    this.context = context;
-    this.actions = actions ?? hatcheryActions(context.binding.store);
+  protected abstract get realm(): MonsterRealm;
+  protected get words(): MonsterWords { return monsterWords(this.realm); }
+  protected abstract realmOf(id: string): MonsterRealm;
+  protected abstract tapMonster(id: string): void;
+  protected abstract fill(): void;
+  protected abstract renderCount(rewrite: boolean): void;
+  protected abstract runAdd(count: number): Promise<void>;
 
+  protected constructor(realm: MonsterRealm, private readonly weekend: boolean) {
     this.element = document.createElement("div");
     this.element.className = "hatch";
 
@@ -474,7 +429,7 @@ export class HatchTab implements MonstersTab {
       inputLabel: "How many to add",
       fewerLabel: "One fewer",
       moreLabel: "One more",
-      fillTitle: `As many as the queue and your ${monsterWords(monsterRealmOf(context.binding.store.kind)).goo} allow`,
+      fillTitle: `As many as the queue and your ${monsterWords(realm).goo} allow`,
       jumps: JUMPS,
       value: () => this.count,
       set: (value) => this.setCount(value),
@@ -513,9 +468,394 @@ export class HatchTab implements MonstersTab {
     this.element.append(this.tabsRow, this.scroll, this.status);
   }
 
+  protected setCount(value: number): void {
+    this.count = Math.max(0, Math.floor(value));
+    this.renderCount(document.activeElement !== this.stepper.input);
+  }
+
+  /**
+   * On a phone the monsters are one sliding row (hatch.css): a chosen monster
+   * out of sight along it is slid into the middle when the tab opens. The row
+   * is moved by itself, never with scrollIntoView, which would move the tab too.
+   */
+  protected revealChosen(): void {
+    const grid = this.grid;
+    if (!this.selected || grid.scrollWidth <= grid.clientWidth) return;
+    const item = this.tiles.get(this.selected)?.item;
+    if (!item) return;
+    const row = grid.getBoundingClientRect();
+    const tile = item.getBoundingClientRect();
+    if (tile.left >= row.left && tile.right <= row.right) return;
+    grid.scrollLeft += tile.left - row.left - (row.width - tile.width) / 2;
+  }
+
+  protected renderHousing(capacity: number, housed: number, pending: number, adding: number,
+    parts: HTMLElement[] = [], fullSaid = false): void {
+    const after = housed + pending + adding;
+    const scale = Math.max(capacity, after, 1);
+    // One low row (owner, 15 Nov 2026): the painted house, the numbers, the
+    // bar and its key as numbers; the warning only when the batch is over.
+    const housing = document.createElement("div");
+    housing.className = `hatch-housing${after > capacity ? " hatch-housing--over" : ""}`;
+    const words = `${this.words.housing} after this ${adding > 0 ? "add" : "line"}`;
+    const label = document.createElement("span");
+    label.className = "hatch-housing__label";
+    label.append(gameIcon("housing", { label: words }));
+    const value = document.createElement("span");
+    value.className = "hatch-housing__value";
+    // "After:" so the total reads as the housing once the line has hatched,
+    // not as the housing now (owner, desk card p761-housing-number, 16 Nov 2026).
+    const afterWord = document.createElement("span");
+    afterWord.className = "hatch-housing__after";
+    afterWord.textContent = "After:";
+    value.append(afterWord, ` ${formatAmount(after)} / ${formatAmount(capacity)}`);
+
+    const bar = document.createElement("div");
+    bar.className = "hatch-housing__bar";
+    bar.setAttribute("role", "meter");
+    bar.setAttribute("aria-label", words);
+    bar.setAttribute("aria-valuemin", "0");
+    bar.setAttribute("aria-valuemax", String(Math.max(capacity, 1)));
+    bar.setAttribute("aria-valuenow", String(Math.min(after, Math.max(capacity, 1))));
+    bar.setAttribute(
+      "aria-valuetext",
+      `${formatAmount(housed)} housed, ${formatAmount(pending)} on the way, ${formatAmount(adding)} adding, of ${formatAmount(capacity)}`,
+    );
+    for (const [part, amount] of [
+      ["housed", housed],
+      ["pending", pending],
+      ["adding", adding],
+    ] as const) {
+      if (amount <= 0) continue;
+      const segment = document.createElement("span");
+      segment.className = `hatch-housing__part hatch-housing__part--${part}`;
+      segment.style.width = `${+((amount / scale) * 100).toFixed(2)}%`;
+      bar.append(segment);
+    }
+    // What each colour is (#268, G), as numbers by coloured squares; the
+    // words on hover. The batch in its own colour.
+    const key = document.createElement("span");
+    key.className = "hatch-housing__key";
+    key.setAttribute("aria-hidden", "true");
+    for (const [part, name, amount] of [
+      ["housed", "Housed", housed],
+      ["pending", "On the way", pending],
+      ["adding", "This add", adding],
+    ] as const) {
+      if (part !== "housed" && amount <= 0) continue;
+      const item = document.createElement("span");
+      item.className = `hatch-housing__item hatch-housing__item--${part}`;
+      item.textContent = `${part === "adding" ? "+" : ""}${formatAmount(amount)}`;
+      item.title = `${name} ${formatAmount(amount)}`;
+      key.append(item);
+    }
+    // The key and, past the capacity (allowed, #169), a short warning: one
+    // line beside the bar, under it on a phone.
+    const foot = document.createElement("span");
+    foot.className = "hatch-housing__foot";
+    foot.append(key);
+    // "Housing is full: ... wait for room" above already says it (7.6.1):
+    // the short warning is not said twice; it stays on hover of the numbers.
+    value.title = `${words}: ${formatAmount(housed)} housed, ${formatAmount(pending)} on the way${adding > 0 ? `, ${formatAmount(adding)} adding` : ""}, of ${formatAmount(capacity)}`;
+    if (after > capacity) value.title += `. Over by ${formatAmount(after - capacity)}: the rest hatch and wait in the ${this.words.hatchery} for room.`;
+    if (after > capacity && !fullSaid) {
+      const over = document.createElement("span");
+      over.className = "hatch-housing__over";
+      over.textContent = `${formatAmount(after - capacity)} over: they wait for room`;
+      over.title = `Over by ${formatAmount(after - capacity)}: the rest hatch and wait in the ${this.words.hatchery} for room.`;
+      foot.append(over);
+    }
+    housing.append(label, value, bar, foot);
+
+    // With a warning the housing row has a line of its own under it, so a
+    // count chosen (a "+20" in the key) never moves what is below (7.6.1).
+    this.message.classList.toggle("hatch-message--warning", parts.length > 0);
+    this.message.replaceChildren(...parts, housing);
+  }
+
+  /* ── The grid ───────────────────────────────────────────────────────── */
+
+  /**
+   * The monsters to choose from. Each tile is built once and then updated
+   * where it is (owner, 13 Nov: on a phone a tap threw the list back to the
+   * top): a tap changes which tile is pressed and the counts, never the
+   * nodes, so the button under the finger, its focus and the grid's height
+   * all stay. The grid is rebuilt only when the monsters in it change.
+   */
+  protected renderGrid(monsters: readonly (HatchMonster & { infernoRoster?: boolean })[]): void {
+    const order = monsters.map((row) => row.monster.id).join(",");
+    if (order !== this.gridOrder) {
+      this.gridOrder = order;
+      const ids = new Set(monsters.map((row) => row.monster.id));
+      for (const id of [...this.tiles.keys()]) if (!ids.has(id)) this.tiles.delete(id);
+      // The Inferno monsters the main yard's HCC hatches come after the rest,
+      // under their own heading (astra, 13 Dec 2026).
+      const items: HTMLElement[] = [];
+      for (const row of monsters) {
+        if ((row.magma || row.infernoRoster) && !items.includes(this.infernoDivider(row.magma))) items.push(this.infernoDivider(row.magma));
+        items.push(this.tile(row).item);
+      }
+      this.grid.replaceChildren(...items);
+    }
+    for (const row of monsters) {
+      const tile = this.tile(row);
+      const { button, note } = tile;
+      const kind = `hatch-monster hatch-monster--${row.state.kind}${row.magma ? " hatch-monster--inferno" : ""}`;
+      if (button.className !== kind) button.className = kind;
+      button.setAttribute("aria-pressed", String(row.monster.id === this.selected));
+      // The tile says its price short ("468K", owner 9 Nov: easier to see), rounded up so it never looks cheaper;
+      // the full figure stays on hover here and in the chosen monster's stats.
+      button.title =
+        row.state.kind === "ready"
+          ? `Choose ${row.monster.name} · ${formatAmount(row.price)} each`
+          : `${row.monster.name}: ${row.state.kind === "unlocking" ? "still unlocking" : "locked"}. Open the ${this.words.locker}`;
+      const noteKey = row.state.kind === "ready" ? `ready ${row.price}` : row.state.kind;
+      if (tile.noteKey !== noteKey) {
+        tile.noteKey = noteKey;
+        if (row.state.kind === "ready") {
+          note.replaceChildren(resourceAmount("r4", formatShortPrice(row.price), row.magma ? { realm: "inferno" } : {}));
+        }
+        else note.replaceChildren(...lockedNote(row.state.kind === "unlocking"));
+      }
+    }
+  }
+
+  /** The "Inferno" heading before the Inferno monsters: across the grid, a narrow card in a phone's strip. */
+  private infernoDivider(magma: boolean): HTMLLIElement {
+    if (this.divider) return this.divider;
+    const item = document.createElement("li");
+    item.className = "hatch__divider";
+    item.dataset["focusKey"] = "inferno";
+    const words = document.createElement("span");
+    words.className = "hatch__divider-words";
+    words.textContent = "Inferno";
+    item.append(resourceIcon("r4", { realm: magma ? "inferno" : "surface" }), words);
+    item.title = !magma ? "Inferno monsters cost event Goo." : "Inferno monsters: hatched with Magma from your Inferno storage, at their Inferno Academy level";
+    this.divider = item;
+    return item;
+  }
+
+  /** A monster's tile, built the first time the grid shows it; `renderGrid` fills in the rest. */
+  private tile(row: HatchMonster): HatchTile {
+    const id = row.monster.id;
+    const kept = this.tiles.get(id);
+    if (kept) return kept;
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset["monster"] = id;
+    button.dataset["focusKey"] = `monster-${id}`;
+    button.addEventListener("click", () => this.tapMonster(id));
+    const name = document.createElement("span");
+    // A long name ("Slimeattikus") gets smaller letters on a phone, so it
+    // stays whole on one line rather than breaking mid-word.
+    // Side by side, nine across, a name of nine letters or more is drawn a
+    // little smaller too, so none is cut with "…" (patch 7.6.1, astra).
+    const letters = row.monster.name.length;
+    name.className = `hatch-monster__name${letters > LONG_NAME ? " hatch-monster__name--long" : ""}${letters > MID_NAME ? " hatch-monster__name--mid" : ""}`;
+    name.textContent = row.monster.name;
+    const note = document.createElement("span");
+    note.className = "hatch-monster__note";
+    button.append(monsterPicture(row.monster, "small", "hatch-monster__picture"), name, " ", note);
+    item.append(button);
+    const tile: HatchTile = { item, button, note, noteKey: "" };
+    this.tiles.set(id, tile);
+    return tile;
+  }
+
+  /* ── The info panel ─────────────────────────────────────────────────── */
+
+  protected renderInfo(row: HatchMonster | null): void {
+    if (!row) {
+      this.info.hidden = true;
+      return;
+    }
+    this.info.hidden = false;
+    const { monster } = row;
+    this.info.setAttribute("aria-label", monster.name);
+
+    const portrait = document.createElement("span");
+    portrait.className = "hatch-info__portrait";
+    portrait.append(monsterPicture(monster, "portrait", "hatch-info__picture"));
+    const heading = document.createElement("div");
+    heading.className = "hatch-info__heading";
+    const level = document.createElement("span");
+    level.className = "hatch-info__level";
+    level.textContent = `Level ${row.level}`;
+    // Their level is the Inferno Academy's, not this yard's Academy (astra, 13 Dec 2026):
+    // the building's whole name, in the text colour; a phone, whose line sits beside the
+    // price under the name, says "Inferno Lv 2" (astra, round 2: phones showed none).
+    if (row.magma) {
+      const academy = document.createElement("span");
+      academy.className = "hatch-info__academy";
+      academy.textContent = monsterWords("inferno").academy;
+      const full = document.createElement("span");
+      full.className = "hatch-info__level-full";
+      full.append(`Level ${row.level} · `, academy);
+      const short = document.createElement("span");
+      short.className = "hatch-info__level-short";
+      short.textContent = `Inferno Lv ${row.level}`;
+      level.replaceChildren(full, short);
+      level.classList.add("hatch-info__level--inferno");
+      level.title = `${monsterWords("inferno").academy} level ${row.level}`;
+    }
+    const name = document.createElement("h3");
+    name.className = "hatch-info__name";
+    name.textContent = monster.name;
+    const blurb = document.createElement("p");
+    blurb.className = "hatch-info__blurb";
+    blurb.append(...describe(monster.description));
+    blurb.title = blurb.textContent ?? "";
+    heading.append(level, name, blurb);
+    // patch 7.6.1 (astra): Details belongs to the portrait/name row, with its full tap target.
+    this.infoHead.replaceChildren(portrait, heading, this.detailsButton);
+
+    // The phone bar's line: what one costs, takes and fills, as icons.
+    this.infoEach.replaceChildren(
+      resourceAmount("r4", row.price, { realm: this.realmOf(monster.id) }),
+      " · ",
+      iconAmount("time", duration(row.seconds), { label: "Time each" }),
+      ...(this.weekend ? hatchRushChip() : []),
+      " · ",
+      iconAmount("housing", row.space, { label: this.realm === "inferno" ? "Space each" : "Housing each" }),
+    );
+
+    // Each number under its painted icon, the word kept for a screen reader
+    // and on hover: [shoe] 16, [heart] 480, [claw] 30 (a healer's heart +60).
+    const damage = monsterStat(monster.id, "damage", row.level);
+    // A third entry is a second <dd> on its own line in the tile: Hatch
+    // Rush's chip under the time, as a 98 px tile has no room beside it.
+    const stats: [Node, Node | string, (Node | null)?][] = [
+      [gameIcon("speed"), statNumber(monsterStat(monster.id, "speed", row.level))],
+      [gameIcon("health"), statNumber(monsterStat(monster.id, "health", row.level))],
+      damage < 0
+        ? [gameIcon("health", { label: "Heals" }), `+${statNumber(-damage)}`]
+        : [gameIcon("damage"), statNumber(damage)],
+      [resourceIcon("r4", { realm: this.realmOf(monster.id) }), formatAmount(row.price)],
+      [gameIcon("housing", { label: this.realm === "inferno" ? "Space each" : "Housing each" }), String(row.space)],
+      [gameIcon("time", { label: "Time each" }), duration(row.seconds), this.weekend ? weekendChip("hatch") : null],
+    ];
+    this.stats.replaceChildren(
+      ...stats.map(([term, value, extra]) => {
+        const item = document.createElement("div");
+        item.className = "hatch-info__stat";
+        const dt = document.createElement("dt");
+        dt.append(term);
+        const dd = document.createElement("dd");
+        dd.append(value);
+        item.append(dt, dd);
+        if (extra) {
+          const more = document.createElement("dd");
+          more.className = "hatch-info__stat-extra";
+          more.append(extra);
+          item.append(more);
+        }
+        return item;
+      }),
+    );
+    this.drawDetails();
+  }
+
+  private drawDetails(): void {
+    this.info.classList.toggle("hatch-info--details", this.detailsOpen);
+    this.detailsButton.textContent = this.detailsOpen ? "Less" : "Details";
+    this.detailsButton.setAttribute("aria-expanded", String(this.detailsOpen));
+  }
+
+  /** Why Add cannot be pressed, as nodes, or none. */
+}
+
+export class HatchTab extends HatchView implements MonstersTab {
+  private statusTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private readonly context: MonstersTabContext | EventHatchContext;
+  private readonly actions: HatcheryActions;
+  /** The hatchery (or `hcc`) a batch goes to, and Finish now is for. */
+  private target: HatchTarget | null = null;
+  /**
+   * A held `−` on a waiting stack: how many it has counted out so far. The
+   * slot shows them gone at once; one request takes them out on release.
+   */
+  private taking: Taking | null = null;
+  /** The queue (a hatchery, or `hcc`) waiting on "Clear 44?". */
+  private clearing: HatchTarget | null = null;
+  /** Finish now and the Overdrive, opened by the small link. */
+  private boostsOpen = false;
+  /** The yard as last read, for the count-only redraw. */
+  private yard: HatchYard | null = null;
+  /** Each hatchery's number by id, as the lines and the yard show it. */
+  private numbers: ReadonlyMap<number, number> = new Map();
+  private clocks: Clock[] = [];
+  /** "All done in" per line, recomputed each second. */
+  private totals: { node: HTMLElement; target: HatchTarget }[] = [];
+  /** Countdowns already asked about, `id@endsAt`, so each asks the server once. */
+  private readonly asked = new Set<string>();
+  private readonly shiny = new Map<string, ShinyButton>();
+  /** The slot buttons, disabled while any hatchery request runs: a slot's number moves under a queued removal. */
+  private plainButtons: HTMLButtonElement[] = [];
+  /** Add has a reason not to be pressed, or nothing to add. */
+  private addBlocked = true;
+  /** The hatchery tabs as last drawn, kept while nothing on them changed (see `renderLines`). */
+  private strip: { key: string; element: HTMLElement; clocks: Clock[] } | null = null;
+  /** The frame that checks the box stayed put after a redraw (`settleScroll`). */
+  private settling: number | null = null;
+
+  /**
+   * The HCC's levels 2 and 3 (beta 9, `HccBench`): the yard switcher, the
+   * housing strip and the presets, on a surface yard with a finished HCC.
+   */
+  private bench: HccBench | null = null;
+  /** The housing the batch chosen would take, before Add (the housing bars show it). */
+  private addingSpace = 0;
+  /**
+   * An outpost run from the main yard's level 3 HCC: its own store (its
+   * buildings and queue; the pool is the main yard's) and actions that say
+   * `remote`. Null while the tab shows the yard the player is in.
+   */
+  private remote: { baseid: string; store: YardStore; actions: HatcheryActions; unsubscribe: () => void } | null = null;
+  /** An outpost being opened from home: its `baseid`, until its state comes. */
+  private opening: string | null = null;
+  /**
+   * Outposts the level 3 switcher holds, so a tap shows one at once (patch
+   * 10.1): what the server's look (`hccPeek`) sent, or the outpost's own
+   * slices as its last answer left them while it was shown. Never the
+   * player's pool, which comes from the main yard when one opens.
+   */
+  private readonly looks = new Map<string, HccPeekYard>();
+  /** Outposts being looked at, each with the look that brings it. */
+  private readonly lookingAt = new Map<string, Promise<void>>();
+  /** The neighbours wanted while a look for others was out; asked for when it lands. */
+  private nearWanted: readonly string[] = [];
+  /** A look failed (an older server, no network): the switcher opens outposts as it did before. */
+  private lookFailed = false;
+  /** The level 3 HCC's list of outposts, once asked for; null before. */
+  private outpostRows: readonly HccOutpostRow[] | null = null;
+  private askingOutposts = false;
+  /** The monsters as last drawn, for the bench's "can it hatch now". */
+  private monsterRows: readonly HatchMonster[] = [];
+
+  constructor(context: MonstersTabContext | EventHatchContext, actions?: HatcheryActions) {
+    super("event" in context ? "surface" : monsterRealmOf(context.binding.store.kind), !("event" in context));
+    this.context = context;
+    this.actions = "event" in context ? context.event.actions : actions ?? hatcheryActions(context.binding.store);
+  }
+
+  private get event(): EventHatchContext["event"] | undefined {
+    return "event" in this.context ? this.context.event : undefined;
+  }
+
+  private get homeStore(): YardStore {
+    if ("binding" in this.context) return this.context.binding.store;
+    throw new Error("The event does not use a permanent yard store.");
+  }
+
+  private readYard(): HatchYard {
+    return this.event?.yard() ?? readHatchYard(this.store.save, this.store.now());
+  }
+
   /** The store the tab shows: the yard's own, or an outpost run from home (level 3). */
-  private get store(): YardStore {
-    return this.remote?.store ?? this.context.binding.store;
+  private get store(): EventHatchContext["event"]["store"] {
+    return this.event?.store ?? this.remote?.store ?? this.homeStore;
   }
 
   /** The hatchery requests for {@link store}. */
@@ -524,12 +864,8 @@ export class HatchTab implements MonstersTab {
   }
 
   /** The Inferno yard's Incubators hatch the Inferno monsters (WP 2.4). */
-  private get realm(): MonsterRealm {
+  protected get realm(): MonsterRealm {
     return monsterRealmOf(this.store.kind);
-  }
-
-  private get words(): MonsterWords {
-    return monsterWords(this.realm);
   }
 
   /**
@@ -537,7 +873,7 @@ export class HatchTab implements MonstersTab {
    * HCC the Inferno monsters it hatches for Magma after them (`hccInferno.ts`).
    */
   private hatchRows(): HatchMonster[] {
-    return hatchMonsters(this.store.save, this.realm, this.target === "hcc");
+    return this.event?.rows() ?? hatchMonsters(this.store.save, this.realm, this.target === "hcc");
   }
 
   /** True when `id` is paid in Magma from the Inferno purse here (an Inferno monster in the main yard's HCC). */
@@ -546,7 +882,7 @@ export class HatchTab implements MonstersTab {
   }
 
   /** The realm whose icons price `id`: the Inferno's (Magma) for one paid from the purse. */
-  private realmOf(id: string): MonsterRealm {
+  protected realmOf(id: string): MonsterRealm {
     return this.paysMagma(id) ? "inferno" : this.realm;
   }
 
@@ -561,7 +897,7 @@ export class HatchTab implements MonstersTab {
   }
 
   show(focus: MonstersFocus): void {
-    const yard = readHatchYard(this.store.save, this.store.now());
+    const yard = this.readYard();
     if (focus.buildingId !== undefined && yard.hcc) this.target = "hcc";
     else if (focus.buildingId !== undefined && yard.hatcheries.some((one) => one.id === focus.buildingId)) {
       // The hatchery tapped in the yard is the tab chosen, and the one remembered.
@@ -573,22 +909,6 @@ export class HatchTab implements MonstersTab {
     if (focus.monster && monsterEntry(focus.monster)?.blocked === false) this.select(focus.monster, false);
     this.render();
     this.revealChosen();
-  }
-
-  /**
-   * On a phone the monsters are one sliding row (hatch.css): a chosen monster
-   * out of sight along it is slid into the middle when the tab opens. The row
-   * is moved by itself, never with scrollIntoView, which would move the tab too.
-   */
-  private revealChosen(): void {
-    const grid = this.grid;
-    if (!this.selected || grid.scrollWidth <= grid.clientWidth) return;
-    const item = this.tiles.get(this.selected)?.item;
-    if (!item) return;
-    const row = grid.getBoundingClientRect();
-    const tile = item.getBoundingClientRect();
-    if (tile.left >= row.left && tile.right <= row.right) return;
-    grid.scrollLeft += tile.left - row.left - (row.width - tile.width) / 2;
   }
 
   update(change: YardChange): void {
@@ -618,7 +938,7 @@ export class HatchTab implements MonstersTab {
         this.asked.add(key);
         due = true;
       }
-      if (due) void this.store.refresh();
+      if (due && !this.event) void (this.remote?.store ?? this.homeStore).refresh();
       for (const { node, target } of this.totals) node.textContent = this.doneIn(yard, target);
       if (this.target !== null) this.drawFinishPrice(yard, this.target);
     }
@@ -656,8 +976,8 @@ export class HatchTab implements MonstersTab {
     }
     this.bench ??= new HccBench(this.element, this.scroll, {
       save: () => this.store.save,
-      homeSave: () => this.context.binding.store.save,
-      homeYard: () => readHatchYard(this.context.binding.store.save, this.context.binding.store.now()),
+      homeSave: () => this.event?.store.save ?? this.homeStore.save,
+      homeYard: () => this.event?.yard() ?? readHatchYard(this.homeStore.save, this.homeStore.now()),
       kind: () => this.store.kind,
       remote: () => this.remote?.baseid ?? null,
       goRemote: (baseid) => void this.goRemote(baseid),
@@ -671,9 +991,10 @@ export class HatchTab implements MonstersTab {
       sendPreset: (slot) => this.sendPreset(slot),
       redraw: () => this.render(),
       adding: () => this.addingSpace,
+      ...(this.event && { location: this.event.location, blocked: () => this.event?.blocked() ?? null }),
     });
     // The main yard's level 3 runs its outposts: the switcher needs to know which have an HCC.
-    if (this.outpostRows === null && this.context.binding.store.kind === "main" && (readHatchYard(this.context.binding.store.save, 0).hcc?.level ?? 0) >= 3) {
+    if (!this.event && this.outpostRows === null && this.homeStore.kind === "main" && (readHatchYard(this.homeStore.save, 0).hcc?.level ?? 0) >= 3) {
       void this.askOutposts(false);
     }
     this.bench.afterDraw(yard);
@@ -683,7 +1004,7 @@ export class HatchTab implements MonstersTab {
   private async askOutposts(again: boolean): Promise<void> {
     if (this.askingOutposts || (!again && this.outpostRows !== null)) return;
     this.askingOutposts = true;
-    const home = this.context.binding.store;
+    const home = this.homeStore;
     const result = await home.run({ key: HatcheryKey.OUTPOSTS, send: () => hccOutposts() });
     this.askingOutposts = false;
     this.outpostRows = result.ok ? result.report.yards : (this.outpostRows ?? []);
@@ -728,7 +1049,7 @@ export class HatchTab implements MonstersTab {
    * is predicted and checked as the store's tick does (`caughtUpAt`).
    */
   private openRemote(baseid: string, look: HccPeekYard): void {
-    const home = this.context.binding.store;
+    const home = this.homeStore;
     const save = { ...home.save, ...look, currenttime: home.now(), type: "outpost", baseid } as unknown as BaseLoadResponse;
     this.adoptRemote(baseid, new YardStore({ save, target: withCell(outpostTarget(baseid), home.save), caughtUpAt: look.currenttime }));
   }
@@ -739,7 +1060,7 @@ export class HatchTab implements MonstersTab {
    * one of the player's own, which this call then refuses).
    */
   private async openByState(baseid: string): Promise<void> {
-    const home = this.context.binding.store;
+    const home = this.homeStore;
     this.opening = baseid;
     let state: Awaited<ReturnType<typeof yardApi.state>> | null = null;
     try {
@@ -759,7 +1080,7 @@ export class HatchTab implements MonstersTab {
 
   /** Shows `store`, an outpost run from home, in place of whatever the tab showed. */
   private adoptRemote(baseid: string, store: YardStore): void {
-    const home = this.context.binding.store;
+    const home = this.homeStore;
     const unsubscribe = store.subscribe((change) => {
       // The pool is the main yard's: what a request here spent shows there too.
       if (change.reason === YardChangeReason.ACTION) {
@@ -938,8 +1259,7 @@ export class HatchTab implements MonstersTab {
   }
 
   private draw(): void {
-    const store = this.store;
-    const yard = readHatchYard(store.save, store.now());
+    const yard = this.readYard();
     this.yard = yard;
     this.numbers = hatcheryNumbers(yard);
     this.target = pickTarget(yard, this.target);
@@ -961,7 +1281,7 @@ export class HatchTab implements MonstersTab {
     const used = new Set<string>();
     this.renderGrid(monsters);
     this.renderInfo(monsters.find((row) => row.monster.id === this.selected) ?? null);
-    this.renderBoosts(yard, used);
+    if (!this.event) this.renderBoosts(yard, used);
     for (const [key, button] of this.shiny) {
       if (!used.has(key)) {
         button.destroy();
@@ -979,6 +1299,7 @@ export class HatchTab implements MonstersTab {
    * one queue has no hatchery to choose.
    */
   private markYard(chosen: HatchTarget | null): void {
+    if (!("binding" in this.context)) return;
     const mark = this.context.binding.scene.markHatcheries;
     if (!mark) return;
     mark(typeof chosen === "number" ? { numbers: this.numbers, chosen } : null);
@@ -995,7 +1316,7 @@ export class HatchTab implements MonstersTab {
    * hold, so the grid and the info panel are left alone. The line over the
    * grid is redrawn, so the box is held still (`keepScroll`).
    */
-  private renderCount(rewrite: boolean): void {
+  protected renderCount(rewrite: boolean): void {
     this.keepScroll(() => this.drawCount(rewrite));
   }
 
@@ -1373,7 +1694,7 @@ export class HatchTab implements MonstersTab {
     for (const hatchery of yard.hatcheries) now.append(this.nowCard(yard, hatchery, true, preview));
     const hall = townHallLevel(this.store.yard);
     const allowed = Math.min(MAX_HATCHERIES, quantityOf(HATCHERY_TYPE, hall, this.store.kind));
-    if (yard.hatcheries.length < allowed) {
+    if (!this.event && yard.hatcheries.length < allowed) {
       const more = document.createElement("div");
       more.className = "hatch-now hatch-now--more";
       more.textContent = `Build another ${this.words.hatchery} to hatch more at once`;
@@ -1519,7 +1840,7 @@ export class HatchTab implements MonstersTab {
       bar.className = "hatch-now__bar";
       const fill = document.createElement("span");
       fill.className = "hatch-now__fill";
-      const total = secondsOf(monster, yard.levels[monster] ?? 1);
+      const total = (this.event?.seconds ?? secondsOf)(monster, yard.levels[monster] ?? 1);
       fill.style.width = progressWidth(hatchery.endsAt - now, total);
       bar.append(fill);
       card.append(bar);
@@ -1697,7 +2018,9 @@ export class HatchTab implements MonstersTab {
     upgrade.textContent = "Upgrade";
     upgrade.dataset["focusKey"] = `upgrade-${hatchery.id}`;
     upgrade.setAttribute("aria-label", `Upgrade the ${this.words.hatchery} for a ${ordinal(hatchery.stackLimit + 1)} slot`);
-    upgrade.addEventListener("click", () => this.context.binding.scene.selectBuilding(hatchery.id));
+    upgrade.addEventListener("click", () => {
+      if ("binding" in this.context) this.context.binding.scene.selectBuilding(hatchery.id);
+    });
     slot.append(lock, words, upgrade);
     return slot;
   }
@@ -1744,18 +2067,29 @@ export class HatchTab implements MonstersTab {
     short.className = "hatch-line__boost-words hatch-line__boost-words--short";
     short.textContent = "Speed up";
     link.append(resourceIcon("shiny", { decorative: true }), words, short);
-    link.addEventListener("click", () => {
-      this.boostsOpen = !this.boostsOpen;
-      this.boosts.hidden = !this.boostsOpen;
-      link.setAttribute("aria-expanded", String(this.boostsOpen));
-    });
+    if (this.event) {
+      link.disabled = true;
+      const reason = "Dominion hatches at 10× speed. Shiny spending is disabled.";
+      link.title = reason;
+      link.setAttribute("aria-label", reason);
+      const speed = document.createElement("span");
+      speed.className = "hatch-line__overdrive";
+      speed.textContent = "10×";
+      link.replaceChildren(resourceIcon("shiny", { decorative: true }), speed);
+    } else {
+      link.addEventListener("click", () => {
+        this.boostsOpen = !this.boostsOpen;
+        this.boosts.hidden = !this.boostsOpen;
+        link.setAttribute("aria-expanded", String(this.boostsOpen));
+      });
+    }
     totals.append(link);
     if (clear) totals.append(clear);
     return totals;
   }
 
   private doneIn(yard: HatchYard, target: HatchTarget): string {
-    const seconds = lineSeconds(yard, target, this.store.save.storedata, this.store.now());
+    const seconds = lineSeconds(yard, target, this.store.save.storedata, this.store.now(), this.event?.seconds);
     return seconds === null ? "—" : duration(seconds);
   }
 
@@ -1782,280 +2116,13 @@ export class HatchTab implements MonstersTab {
 
     const housed = housedSpace(yard);
     const pending = pendingSpace(yard);
-    const after = housed + pending + adding;
-    const scale = Math.max(yard.capacity, after, 1);
-    // One low row (owner, 15 Nov 2026): the painted house, the numbers, the
-    // bar and its key as numbers; the warning only when the batch is over.
-    const housing = document.createElement("div");
-    housing.className = `hatch-housing${after > yard.capacity ? " hatch-housing--over" : ""}`;
-    const words = `${this.words.housing} after this ${adding > 0 ? "add" : "line"}`;
-    const label = document.createElement("span");
-    label.className = "hatch-housing__label";
-    label.append(gameIcon("housing", { label: words }));
-    const value = document.createElement("span");
-    value.className = "hatch-housing__value";
-    // "After:" so the total reads as the housing once the line has hatched,
-    // not as the housing now (owner, desk card p761-housing-number, 16 Nov 2026).
-    const afterWord = document.createElement("span");
-    afterWord.className = "hatch-housing__after";
-    afterWord.textContent = "After:";
-    value.append(afterWord, ` ${formatAmount(after)} / ${formatAmount(yard.capacity)}`);
-
-    const bar = document.createElement("div");
-    bar.className = "hatch-housing__bar";
-    bar.setAttribute("role", "meter");
-    bar.setAttribute("aria-label", words);
-    bar.setAttribute("aria-valuemin", "0");
-    bar.setAttribute("aria-valuemax", String(Math.max(yard.capacity, 1)));
-    bar.setAttribute("aria-valuenow", String(Math.min(after, Math.max(yard.capacity, 1))));
-    bar.setAttribute(
-      "aria-valuetext",
-      `${formatAmount(housed)} housed, ${formatAmount(pending)} on the way, ${formatAmount(adding)} adding, of ${formatAmount(yard.capacity)}`,
-    );
-    for (const [part, amount] of [
-      ["housed", housed],
-      ["pending", pending],
-      ["adding", adding],
-    ] as const) {
-      if (amount <= 0) continue;
-      const segment = document.createElement("span");
-      segment.className = `hatch-housing__part hatch-housing__part--${part}`;
-      segment.style.width = `${+((amount / scale) * 100).toFixed(2)}%`;
-      bar.append(segment);
-    }
-    // What each colour is (#268, G), as numbers by coloured squares; the
-    // words on hover. The batch in its own colour.
-    const key = document.createElement("span");
-    key.className = "hatch-housing__key";
-    key.setAttribute("aria-hidden", "true");
-    for (const [part, name, amount] of [
-      ["housed", "Housed", housed],
-      ["pending", "On the way", pending],
-      ["adding", "This add", adding],
-    ] as const) {
-      if (part !== "housed" && amount <= 0) continue;
-      const item = document.createElement("span");
-      item.className = `hatch-housing__item hatch-housing__item--${part}`;
-      item.textContent = `${part === "adding" ? "+" : ""}${formatAmount(amount)}`;
-      item.title = `${name} ${formatAmount(amount)}`;
-      key.append(item);
-    }
-    // The key and, past the capacity (allowed, #169), a short warning: one
-    // line beside the bar, under it on a phone.
-    const foot = document.createElement("span");
-    foot.className = "hatch-housing__foot";
-    foot.append(key);
-    // "Housing is full: ... wait for room" above already says it (7.6.1):
-    // the short warning is not said twice; it stays on hover of the numbers.
-    const fullSaid = tone === "warning" && yard.hatcheries.some((one) => one.stage === 2);
-    value.title = `${words}: ${formatAmount(housed)} housed, ${formatAmount(pending)} on the way${adding > 0 ? `, ${formatAmount(adding)} adding` : ""}, of ${formatAmount(yard.capacity)}`;
-    if (after > yard.capacity) value.title += `. Over by ${formatAmount(after - yard.capacity)}: the rest hatch and wait in the ${this.words.hatchery} for room.`;
-    if (after > yard.capacity && !fullSaid) {
-      const over = document.createElement("span");
-      over.className = "hatch-housing__over";
-      over.textContent = `${formatAmount(after - yard.capacity)} over: they wait for room`;
-      over.title = `Over by ${formatAmount(after - yard.capacity)}: the rest hatch and wait in the ${this.words.hatchery} for room.`;
-      foot.append(over);
-    }
-    housing.append(label, value, bar, foot);
-
-    // With a warning the housing row has a line of its own under it, so a
-    // count chosen (a "+20" in the key) never moves what is below (7.6.1).
-    this.message.classList.toggle("hatch-message--warning", parts.length > 0);
-    this.message.replaceChildren(...parts, housing);
+    this.renderHousing(yard.capacity, housed, pending, adding, parts,
+      tone === "warning" && yard.hatcheries.some((one) => one.stage === 2));
   }
 
-  /* ── The grid ───────────────────────────────────────────────────────── */
-
-  /**
-   * The monsters to choose from. Each tile is built once and then updated
-   * where it is (owner, 13 Nov: on a phone a tap threw the list back to the
-   * top): a tap changes which tile is pressed and the counts, never the
-   * nodes, so the button under the finger, its focus and the grid's height
-   * all stay. The grid is rebuilt only when the monsters in it change.
-   */
-  private renderGrid(monsters: readonly HatchMonster[]): void {
-    const order = monsters.map((row) => row.monster.id).join(",");
-    if (order !== this.gridOrder) {
-      this.gridOrder = order;
-      const ids = new Set(monsters.map((row) => row.monster.id));
-      for (const id of [...this.tiles.keys()]) if (!ids.has(id)) this.tiles.delete(id);
-      // The Inferno monsters the main yard's HCC hatches come after the rest,
-      // under their own heading (astra, 13 Dec 2026).
-      const items: HTMLElement[] = [];
-      for (const row of monsters) {
-        if (row.magma && !items.includes(this.infernoDivider())) items.push(this.infernoDivider());
-        items.push(this.tile(row).item);
-      }
-      this.grid.replaceChildren(...items);
-    }
-    for (const row of monsters) {
-      const tile = this.tile(row);
-      const { button, note } = tile;
-      const kind = `hatch-monster hatch-monster--${row.state.kind}${row.magma ? " hatch-monster--inferno" : ""}`;
-      if (button.className !== kind) button.className = kind;
-      button.setAttribute("aria-pressed", String(row.monster.id === this.selected));
-      // The tile says its price short ("468K", owner 9 Nov: easier to see), rounded up so it never looks cheaper;
-      // the full figure stays on hover here and in the chosen monster's stats.
-      button.title =
-        row.state.kind === "ready"
-          ? `Choose ${row.monster.name} · ${formatAmount(row.price)} each`
-          : `${row.monster.name}: ${row.state.kind === "unlocking" ? "still unlocking" : "locked"}. Open the ${this.words.locker}`;
-      const noteKey = row.state.kind === "ready" ? `ready ${row.price}` : row.state.kind;
-      if (tile.noteKey !== noteKey) {
-        tile.noteKey = noteKey;
-        if (row.state.kind === "ready") {
-          note.replaceChildren(resourceAmount("r4", formatShortPrice(row.price), row.magma ? { realm: "inferno" } : {}));
-        }
-        else note.replaceChildren(...lockedNote(row.state.kind === "unlocking"));
-      }
-    }
-  }
-
-  /** The "Inferno" heading before the Inferno monsters: across the grid, a narrow card in a phone's strip. */
-  private infernoDivider(): HTMLLIElement {
-    if (this.divider) return this.divider;
-    const item = document.createElement("li");
-    item.className = "hatch__divider";
-    item.dataset["focusKey"] = "inferno";
-    const words = document.createElement("span");
-    words.className = "hatch__divider-words";
-    words.textContent = "Inferno";
-    item.append(resourceIcon("r4", { realm: "inferno" }), words);
-    item.title = "Inferno monsters: hatched with Magma from your Inferno storage, at their Inferno Academy level";
-    this.divider = item;
-    return item;
-  }
-
-  /** A monster's tile, built the first time the grid shows it; `renderGrid` fills in the rest. */
-  private tile(row: HatchMonster): HatchTile {
-    const id = row.monster.id;
-    const kept = this.tiles.get(id);
-    if (kept) return kept;
-    const item = document.createElement("li");
-    const button = document.createElement("button");
-    button.type = "button";
-    button.dataset["monster"] = id;
-    button.dataset["focusKey"] = `monster-${id}`;
-    button.addEventListener("click", () => this.tapMonster(id));
-    const name = document.createElement("span");
-    // A long name ("Slimeattikus") gets smaller letters on a phone, so it
-    // stays whole on one line rather than breaking mid-word.
-    // Side by side, nine across, a name of nine letters or more is drawn a
-    // little smaller too, so none is cut with "…" (patch 7.6.1, astra).
-    const letters = row.monster.name.length;
-    name.className = `hatch-monster__name${letters > LONG_NAME ? " hatch-monster__name--long" : ""}${letters > MID_NAME ? " hatch-monster__name--mid" : ""}`;
-    name.textContent = row.monster.name;
-    const note = document.createElement("span");
-    note.className = "hatch-monster__note";
-    button.append(monsterPicture(row.monster, "small", "hatch-monster__picture"), name, " ", note);
-    item.append(button);
-    const tile: HatchTile = { item, button, note, noteKey: "" };
-    this.tiles.set(id, tile);
-    return tile;
-  }
-
-  /* ── The info panel ─────────────────────────────────────────────────── */
-
-  private renderInfo(row: HatchMonster | null): void {
-    if (!row) {
-      this.info.hidden = true;
-      return;
-    }
-    this.info.hidden = false;
-    const { monster } = row;
-    this.info.setAttribute("aria-label", monster.name);
-
-    const portrait = document.createElement("span");
-    portrait.className = "hatch-info__portrait";
-    portrait.append(monsterPicture(monster, "portrait", "hatch-info__picture"));
-    const heading = document.createElement("div");
-    heading.className = "hatch-info__heading";
-    const level = document.createElement("span");
-    level.className = "hatch-info__level";
-    level.textContent = `Level ${row.level}`;
-    // Their level is the Inferno Academy's, not this yard's Academy (astra, 13 Dec 2026):
-    // the building's whole name, in the text colour; a phone, whose line sits beside the
-    // price under the name, says "Inferno Lv 2" (astra, round 2: phones showed none).
-    if (row.magma) {
-      const academy = document.createElement("span");
-      academy.className = "hatch-info__academy";
-      academy.textContent = monsterWords("inferno").academy;
-      const full = document.createElement("span");
-      full.className = "hatch-info__level-full";
-      full.append(`Level ${row.level} · `, academy);
-      const short = document.createElement("span");
-      short.className = "hatch-info__level-short";
-      short.textContent = `Inferno Lv ${row.level}`;
-      level.replaceChildren(full, short);
-      level.classList.add("hatch-info__level--inferno");
-      level.title = `${monsterWords("inferno").academy} level ${row.level}`;
-    }
-    const name = document.createElement("h3");
-    name.className = "hatch-info__name";
-    name.textContent = monster.name;
-    const blurb = document.createElement("p");
-    blurb.className = "hatch-info__blurb";
-    blurb.append(...describe(monster.description));
-    blurb.title = blurb.textContent ?? "";
-    heading.append(level, name, blurb);
-    // patch 7.6.1 (astra): Details belongs to the portrait/name row, with its full tap target.
-    this.infoHead.replaceChildren(portrait, heading, this.detailsButton);
-
-    // The phone bar's line: what one costs, takes and fills, as icons.
-    this.infoEach.replaceChildren(
-      resourceAmount("r4", row.price, { realm: this.realmOf(monster.id) }),
-      " · ",
-      iconAmount("time", duration(row.seconds), { label: "Time each" }),
-      ...hatchRushChip(),
-      " · ",
-      iconAmount("housing", row.space, { label: this.realm === "inferno" ? "Space each" : "Housing each" }),
-    );
-
-    // Each number under its painted icon, the word kept for a screen reader
-    // and on hover: [shoe] 16, [heart] 480, [claw] 30 (a healer's heart +60).
-    const damage = monsterStat(monster.id, "damage", row.level);
-    // A third entry is a second <dd> on its own line in the tile: Hatch
-    // Rush's chip under the time, as a 98 px tile has no room beside it.
-    const stats: [Node, Node | string, (Node | null)?][] = [
-      [gameIcon("speed"), statNumber(monsterStat(monster.id, "speed", row.level))],
-      [gameIcon("health"), statNumber(monsterStat(monster.id, "health", row.level))],
-      damage < 0
-        ? [gameIcon("health", { label: "Heals" }), `+${statNumber(-damage)}`]
-        : [gameIcon("damage"), statNumber(damage)],
-      [resourceIcon("r4", { realm: this.realmOf(monster.id) }), formatAmount(row.price)],
-      [gameIcon("housing", { label: this.realm === "inferno" ? "Space each" : "Housing each" }), String(row.space)],
-      [gameIcon("time", { label: "Time each" }), duration(row.seconds), weekendChip("hatch")],
-    ];
-    this.stats.replaceChildren(
-      ...stats.map(([term, value, extra]) => {
-        const item = document.createElement("div");
-        item.className = "hatch-info__stat";
-        const dt = document.createElement("dt");
-        dt.append(term);
-        const dd = document.createElement("dd");
-        dd.append(value);
-        item.append(dt, dd);
-        if (extra) {
-          const more = document.createElement("dd");
-          more.className = "hatch-info__stat-extra";
-          more.append(extra);
-          item.append(more);
-        }
-        return item;
-      }),
-    );
-    this.drawDetails();
-  }
-
-  private drawDetails(): void {
-    this.info.classList.toggle("hatch-info--details", this.detailsOpen);
-    this.detailsButton.textContent = this.detailsOpen ? "Less" : "Details";
-    this.detailsButton.setAttribute("aria-expanded", String(this.detailsOpen));
-  }
-
-  /** Why Add cannot be pressed, as nodes, or none. */
   private addGate(yard: HatchYard | null, row: HatchMonster | null, limits: FillLimits | null): (Node | string)[] {
+    const blocked = this.event?.blocked();
+    if (blocked) return [blocked];
     if (!yard || this.target === null) return [`Build ${article(this.words.hatchery)} first.`];
     if (!row) return [];
     if (row.state.kind !== "ready") {
@@ -2192,7 +2259,8 @@ export class HatchTab implements MonstersTab {
   }
 
   private hatcheryBusy(): boolean {
-    const store = this.store;
+    if (this.event) return this.event.pending() || this.event.blocked() !== null;
+    const store = this.remote?.store ?? this.homeStore;
     return HATCHERY_KEYS.some((key) => store.isRunning(key));
   }
 
@@ -2215,7 +2283,7 @@ export class HatchTab implements MonstersTab {
    * that made two ways to add and surprise extras. A locked or unlocking
    * monster's tap opens the Monster Locker on it instead (owner, 15 Nov 2026).
    */
-  private tapMonster(id: string): void {
+  protected tapMonster(id: string): void {
     const row = this.hatchRows().find((one) => one.monster.id === id);
     if (row && row.state.kind !== "ready") {
       this.context.showTab(MonstersTabId.UNLOCK, { monster: id });
@@ -2236,12 +2304,7 @@ export class HatchTab implements MonstersTab {
     this.element.querySelector<HTMLElement>(`[data-focus-key="tab-${id}"]`)?.focus();
   }
 
-  private setCount(value: number): void {
-    this.count = Math.max(0, Math.floor(value));
-    this.renderCount(document.activeElement !== this.stepper.input);
-  }
-
-  private fill(): void {
+  protected fill(): void {
     const yard = this.yard;
     const row = this.selectedRow();
     if (!yard || !row || this.target === null) return;
@@ -2252,10 +2315,10 @@ export class HatchTab implements MonstersTab {
 
   /* ── Actions ────────────────────────────────────────────────────────── */
 
-  private async runAdd(count: number): Promise<void> {
+  protected async runAdd(count: number): Promise<void> {
     const target = this.target;
     const monster = this.selected;
-    if (target === null || !monster || count < 1) return;
+    if (target === null || !monster || count < 1 || this.hatcheryBusy()) return;
     // A tap on a full queue or with too little goo says so here rather than
     // sending a request that can only come back empty.
     const yard = this.yard;
@@ -2299,8 +2362,10 @@ export class HatchTab implements MonstersTab {
     });
   }
 
-  private async runRemove(target: HatchTarget, slot: number, count: number | "all"): Promise<void> {
-    const result = await this.act.remove(target, slot, count);
+  private async runRemove(target: HatchTarget, slot: number, count: number | "all", monster: string): Promise<void> {
+    const result = this.event
+      ? await this.act.remove(target, slot, count, monster)
+      : await this.act.remove(target, slot, count);
     this.report(result, (report) => [
       `${slot === 0 ? "Cancelled" : "Took out"} ${formatAmount(report.removed)} ${plural(nameOf(report.monster), report.removed)}`,
       ...refundWords(report),
@@ -2343,7 +2408,7 @@ export class HatchTab implements MonstersTab {
       this.render();
       return;
     }
-    const queue = queueOf(readHatchYard(this.store.save, this.store.now()), taking.target);
+    const queue = queueOf(this.readYard(), taking.target);
     let slot = taking.slot;
     if (queue[slot - 1]?.[0] !== taking.monster && queue[slot - 2]?.[0] === taking.monster) slot -= 1;
     const stack = queue[slot - 1];
@@ -2352,7 +2417,7 @@ export class HatchTab implements MonstersTab {
       return;
     }
     // The slot keeps showing them gone until the answer redraws it.
-    await this.runRemove(taking.target, slot, Math.min(taking.count, stack[1]));
+    await this.runRemove(taking.target, slot, Math.min(taking.count, stack[1]), taking.monster);
   }
 
   /**
@@ -2362,11 +2427,11 @@ export class HatchTab implements MonstersTab {
    */
   private cancelStep(hatcheryId: number): boolean {
     if (this.hatcheryBusy()) return true;
-    const hatchery = readHatchYard(this.store.save, this.store.now()).hatcheries.find(
+    const hatchery = this.readYard().hatcheries.find(
       (one) => one.id === hatcheryId,
     );
     if (!hatchery?.monster) return false;
-    void this.runRemove(hatcheryId, 0, 1);
+    void this.runRemove(hatcheryId, 0, 1, hatchery.monster);
     return true;
   }
 
@@ -2564,7 +2629,7 @@ const lockedNote = (unlocking: boolean): Node[] => {
 };
 
 /** A free slot in the queue: a faint dashed box (patch 7.6.1). */
-const emptySlot = (): HTMLElement => {
+export const emptySlot = (): HTMLElement => {
   const slot = document.createElement("div");
   slot.className = "hatch-slot hatch-slot--empty";
   const words = document.createElement("span");
@@ -2575,7 +2640,7 @@ const emptySlot = (): HTMLElement => {
 };
 
 /** A new stack the chosen batch would open, dashed. */
-const previewSlot = (monster: string, count: number): HTMLElement => {
+export const previewSlot = (monster: string, count: number): HTMLElement => {
   const slot = document.createElement("div");
   slot.className = "hatch-slot hatch-slot--preview";
   const badge = document.createElement("span");

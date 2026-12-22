@@ -112,6 +112,8 @@ export interface AttackMounts {
    * absent on any other attack. Only the watch package reads it.
    */
   readonly watch?: WatchRun;
+  /** An isolated replay of an attack on the viewer's event yard. */
+  readonly defending?: boolean;
   /** Opens the watch scene on an auto-attack's battle (issue #221). */
   readonly openWatch?: (run: WatchRun) => void;
   /**

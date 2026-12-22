@@ -1,0 +1,243 @@
+import type { PracticeView } from "@/api/dominionTypes";
+import type { Scene, SceneContext } from "@/app/SceneManager";
+import type { YardPlanner } from "@/app/scenes/YardPlanner";
+import { Camera } from "@/game/Camera";
+import type { WorkSource } from "@/game/yard/buildingWork";
+import { HatchWalkLayer } from "@/game/yard/HatchWalkLayer";
+import { YardInput } from "@/game/yard/YardInput";
+import { YardRenderer, YardView } from "@/game/yard/YardRenderer";
+import { readYard, type Yard } from "@/game/yard/yardModel";
+import { yardLifeOf } from "@/game/yard/yardLifeModel";
+import { Notices } from "@/ui/maproom/Notices";
+import { prefersReducedMotion } from "@/ui/reducedMotion";
+import { dataOf, eventYardLoad, eventYardWork } from "./eventYardLoad";
+import { hatchWalks } from "./hatchWalks";
+import type { Dominion } from "./Dominion";
+import { EventHud } from "./EventHud";
+import { openDominionPlanner } from "./Planner";
+import { BuildingMenu } from "./BuildingMenu";
+
+export class EventYard implements Scene {
+  private ctx!: SceneContext;
+  private readonly renderer = new YardRenderer();
+  private readonly walks = new HatchWalkLayer(this.renderer);
+  private previous?: PracticeView;
+  private work: WorkSource | null = null;
+  private now = () => Math.floor(this.work?.now() ?? this.game.state.now);
+  private readonly notices = new Notices();
+  private hud!: EventHud;
+  private input!: YardInput;
+  private camera!: Camera;
+  private yard!: Yard;
+  private planner: YardPlanner | null = null;
+  private menu: BuildingMenu | undefined;
+  private size = { width: 1, height: 1 };
+  private inset = { top: 70, bottom: 80 };
+  private mounted = false;
+  private nextTick = 0;
+  private nextRefresh = Infinity;
+  private shown = "";
+  constructor(private readonly game: Dominion) {}
+
+  enter(ctx: SceneContext) {
+    const game = this.game;
+    this.ctx = ctx;
+    this.size = { width: ctx.width, height: ctx.height };
+    ctx.stage.addChild(this.renderer.root);
+    this.renderer.attach(ctx.renderer);
+    this.renderer.setAmbient(true);
+    this.notices.mount(ctx.overlay.content);
+    this.notices.element.classList.add("yard-notices");
+    this.drawYard();
+    this.camera = new Camera({ bounds: this.renderer.worldSize(), minZoom: 0.05, maxZoom: 2.5, zoom: 0.9 });
+    this.camera.resize(ctx.width, ctx.height);
+    this.camera.attach(ctx.canvas);
+    this.fit(true);
+    this.input = new YardInput({
+      camera: this.camera, canvas: ctx.canvas, pick: (x, y) => this.renderer.pick(x, y),
+      onHover: (over, mouse) => {
+        if (this.planner || this.menu?.busy) return;
+        this.renderer.setHovered(over);
+        this.renderer.setRangeHover(mouse ? over : null);
+      },
+      onSelect: b => { if (!this.planner && !game.busy && !this.menu?.busy) this.menu?.select(b); },
+      onCancel: () => { if (!this.planner) this.menu?.select(null); },
+      onZoomReset: () => this.fit(true),
+      onZoomStep: d => this.camera.zoomBy(1.2 ** d, { x: this.size.width / 2, y: this.size.height / 2 }),
+    });
+    this.input.attach();
+    this.hud = new EventHud({
+      mode: game.mode, onReturn: game.leave,
+      onSelectYard: game.scout, onMap: game.map,
+      onStart: () => game.run({ kind: "start" }),
+      onLayout: this.layout, onBuild: () => this.menu?.build(), onKits: () => this.menu?.kits(),
+      onActivity: () => game.panels.show("activity"), onTime: () => game.panels.show("clock"),
+      onAttack: () => game.attack(game.state.yard!.id),
+    }).mount(ctx.overlay.content);
+    this.mounted = true;
+    this.updateControls();
+    game.onChange(action => {
+      if (action.kind === "scout" || action.kind === "reset" || this.planner) return;
+      if (!game.state.yard) { game.map(); return; }
+      this.drawYard();
+      this.updateControls();
+      if (action.kind === "capture" && !game.state.yard.kit && game.state.yard.damage === 0) this.menu?.kits();
+      if (action.kind === "repeat" && game.state.lastBattle) game.replay();
+      if (action.kind === "refresh") game.panels.render();
+      if (game.state.now >= game.state.endsAt) game.panels.show("standings");
+    });
+    if (game.state.now >= game.state.endsAt) game.panels.show("standings");
+  }
+
+  private drawYard() {
+    const state = this.game.state;
+    const tile = state.yard!;
+    const load = eventYardLoad(state, tile);
+    // Use one clock for the renderer and the Hatch tab. Reopening the planner
+    // or a building on the same snapshot must not restart the countdown.
+    if (this.previous !== state) this.work = eventYardWork(state, load);
+    this.renderer.setWork(this.work);
+    const key = JSON.stringify([tile.kind, tile.mine, tile.buildingdata, tile.buildinghealthdata]);
+    if (this.shown !== key) {
+      this.walks.destroy();
+      this.yard = readYard(load, { foreign: !tile.mine });
+      this.renderer.show(this.yard);
+      this.shown = key;
+    } else if (this.previous && !document.hidden && !prefersReducedMotion() && this.renderer.view === YardView.ISO) {
+      for (const walk of hatchWalks(this.previous, state)) this.walks.start(this.yard, walk);
+    }
+    this.previous = state;
+    this.renderer.setLife(yardLifeOf(load, this.yard, tile.mine ? "own" : "visit"));
+  }
+
+  private updateControls() {
+    const state = this.game.state;
+    this.hud.update(state, { editing: !!this.planner });
+    this.positionNotices();
+    if (!this.menu?.refreshJob(state, this.yard)) {
+      this.menu?.destroy();
+      this.menu = new BuildingMenu({
+        now: this.now, scout: this.game.scout, map: this.game.map, context: this.ctx, renderer: this.renderer, camera: this.camera, yard: this.yard, state, notices: this.notices,
+        prep: !!state.preparing || state.now >= state.endsAt,
+        command: this.game.command, layout: this.layout, practice: this.game.mode === "practice", repair: this.repair,
+      });
+    }
+    const due = state.army.queue.map(q => q.readyAt).filter(t => t > state.now);
+    this.nextRefresh = state.preparing || state.now >= state.endsAt ? Infinity :
+      performance.now() + Math.max(0, Math.min(state.now + 15, state.endsAt, ...due) - this.now()) * 1000;
+  }
+
+  private repair = () => this.game.run({ kind: "repair", cell: this.game.state.yard!.id });
+
+  private layout = () => {
+    if (this.planner) return this.planner.requestExit();
+    const tile = this.game.state.yard!;
+    if (!tile.mine || this.game.busy || this.game.state.now >= this.game.state.endsAt) return;
+    this.menu?.destroy();
+    this.menu = undefined;
+    this.renderer.setSelected(null);
+    this.renderer.setHovered(null);
+    this.renderer.setRangeHover(null);
+    this.walks.destroy();
+    this.renderer.setLifeHidden(true);
+    this.hud.update(this.game.state, { editing: true });
+    const prefix = this.game.mode === "practice" ? "practice" : "season-" + this.game.state.startsAt;
+    this.planner = openDominionPlanner({
+      scope: prefix + (tile.kind === "main" ? ".home" : ".post-" + tile.id),
+      yard: this.yard, renderer: this.renderer, camera: this.camera, canvas: this.ctx.canvas,
+      overlay: this.ctx.overlay.content, notices: this.notices, readOnlyToolbar: this.hud.hud.element,
+      apply: async positions => {
+        const result = await this.game.command({ kind: "layout", positions, cell: tile.id });
+        return { buildingdata: dataOf(result.yard!), buildinghealthdata: result.yard!.buildinghealthdata };
+      },
+      onView: view => {
+        this.renderer.setView(view);
+        this.camera.setBounds(this.renderer.worldSize());
+        this.fit(true);
+      },
+      onInset: inset => { this.inset = inset; this.fit(false); },
+      onExit: this.closePlanner, onApplied: this.closePlanner,
+    });
+  };
+
+  private closePlanner = () => {
+    if (!this.mounted) return;
+    this.planner?.destroy();
+    this.planner = null;
+    this.renderer.setLifeHidden(false);
+    this.renderer.setView(YardView.ISO);
+    this.shown = "";
+    this.drawYard();
+    this.camera.setBounds(this.renderer.worldSize());
+    this.inset = { top: 70, bottom: 80 };
+    this.fit(false);
+    this.updateControls();
+  };
+
+  private positionNotices() {
+    const bottom = this.hud.bottom;
+    this.game.setNoticeInset(bottom);
+    this.notices.setTopInset(Math.ceil(bottom) + 5);
+  }
+
+  private fit(reset: boolean) {
+    const { width, height } = this.size;
+    const rect = this.renderer.fitRect();
+    const zoom = Math.max(0.05, Math.min(width / rect.width, (height - this.inset.top - this.inset.bottom) / rect.height, 2.5));
+    this.camera.setMinZoom(zoom);
+    if (reset) {
+      this.camera.zoom = zoom;
+      this.camera.setPosition(rect.x + rect.width / 2 - width / 2 / zoom,
+        rect.y + rect.height / 2 - (height + this.inset.top - this.inset.bottom) / 2 / zoom);
+    }
+    this.camera.dirty = true;
+  }
+
+  resize(width: number, height: number) {
+    const previous = this.size;
+    this.size = { width, height };
+    if (this.mounted && !this.planner) this.positionNotices();
+    if (this.camera) {
+      const center = this.camera.screenToWorld({ x: previous.width / 2, y: previous.height / 2 });
+      const fitted = !this.planner && this.camera.zoom === this.camera.minZoom;
+      this.camera.resize(width, height);
+      this.fit(fitted);
+      if (!fitted) this.camera.setPosition(center.x - width / 2 / this.camera.zoom, center.y - height / 2 / this.camera.zoom);
+    }
+  }
+
+  update(dt: number) {
+    if (!this.mounted) return;
+    const camera = this.camera;
+    if (camera.dirty) {
+      camera.dirty = false;
+      this.renderer.root.scale.set(camera.zoom);
+      this.renderer.root.position.set(-camera.position.x * camera.zoom, -camera.position.y * camera.zoom);
+      this.renderer.setZoom(camera.zoom);
+      this.menu?.setZoom(camera.zoom);
+    }
+    const rect = camera.visibleWorldRect();
+    this.renderer.draw({ x: rect.left, y: rect.top, width: rect.right - rect.left, height: rect.bottom - rect.top }, dt);
+    if (performance.now() >= this.nextTick) {
+      this.nextTick = performance.now() + 1000;
+      this.menu?.tick();
+    }
+    if (performance.now() >= this.nextRefresh && !document.hidden && !this.planner && !this.game.busy &&
+        !this.menu?.interacting && !this.game.panels.holdRefresh) {
+      this.nextRefresh = performance.now() + 15000;
+      this.game.run({ kind: "refresh", inspect: this.game.state.yard!.id });
+    }
+  }
+
+  exit() {
+    this.mounted = false;
+    this.planner?.destroy();
+    this.menu?.destroy();
+    this.hud?.destroy();
+    this.input?.detach();
+    this.camera?.detach();
+    this.walks.destroy();
+    this.renderer.destroy();
+    this.notices.destroy();
+  }
+}

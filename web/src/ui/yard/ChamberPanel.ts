@@ -570,6 +570,8 @@ const arrow = (side: "prev" | "next", label: string, onPress: () => void): HTMLB
   return button;
 };
 
+export { arrow as chamberArrow, compactAct as chamberActionButton, frame as chamberFrame, keyStats as chamberKeyStats };
+
 /** Health, damage and speed as painted-icon chips; Buff (no icon yet) by its word, when it has one. */
 const statChips = (stats: ChampionStats, health: number, maxHealth: number): HTMLElement => {
   const list = document.createElement("ul");

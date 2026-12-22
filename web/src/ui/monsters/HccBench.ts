@@ -72,6 +72,13 @@ export interface HccBenchHost {
   redraw(): void;
   /** The housing the batch chosen on the Hatch tab would take, before Add; 0 with none. */
   adding(): number;
+  /** With a pooled event queue, the switcher moves between the event's owned yards. */
+  readonly location?: {
+    yards(): readonly Pick<YardRow, "kind" | "baseid" | "title">[];
+    current(): string;
+    go(baseid: string): void;
+  };
+  blocked?(): string | null;
 }
 
 /** A preset as the bench edits it: its stacks in order. */
@@ -214,7 +221,7 @@ export class HccBench {
   }
 
   private listOf(): PresetList {
-    return this.host.kind() === "outpost" ? "out" : "home";
+    return !this.host.location && this.host.kind() === "outpost" ? "out" : "home";
   }
 
   /** How many presets, and how big each may be, here (`presetLimits`, the server's `hccContext`). */
@@ -326,6 +333,9 @@ export class HccBench {
 
   /** The main yard, then every outpost in the yard list's order, with what the level 3 list says of it. */
   private yards(): YardRow[] {
+    if (this.host.location) return this.host.location.yards().map(yard => ({
+      ...yard, pinned: false, hcc: this.level, queued: null,
+    }));
     const listed = new Map((this.host.outposts() ?? []).map((one) => [one.baseid, one]));
     return ownYardsOf(this.host.homeSave(), MAIN_YARD, outpostLabels()).map((entry) => {
       if (entry.target.kind !== "outpost") {
@@ -355,12 +365,12 @@ export class HccBench {
 
   /** Run from home: level 3 in the main yard, or an outpost run from there. */
   private canRunOutposts(): boolean {
-    return this.homeLevel() >= 3 && (this.host.kind() === "main" || this.host.remote() !== null);
+    return this.host.location !== undefined || this.homeLevel() >= 3 && (this.host.kind() === "main" || this.host.remote() !== null);
   }
 
   private place(): { at: number; of: number } {
     const yards = this.hccYards();
-    const remote = this.host.remote();
+    const remote = this.host.location?.current() ?? this.host.remote();
     const at = remote ? yards.findIndex((one) => one.baseid === remote) : 0;
     return { at: Math.max(0, at), of: Math.max(1, yards.length) };
   }
@@ -370,7 +380,12 @@ export class HccBench {
     this.editing = null;
     this.sent = null;
     // The tab the player is on (Presets, say) stays (patch 11.4, owner).
-    this.host.goRemote(row && row.kind === "outpost" ? row.baseid : null);
+    if (this.host.location) {
+      if (row && row.baseid !== this.host.location.current()) this.host.location.go(row.baseid);
+      this.renderYards();
+    } else {
+      this.host.goRemote(row && row.kind === "outpost" ? row.baseid : null);
+    }
   }
 
   /* ── The strip: which yard, and its housing ─────────────────────────── */
@@ -408,7 +423,7 @@ export class HccBench {
       this.host.kind() === "outpost" && !this.host.remote()
         ? "Run your outposts from your main yard's Hatchery Control Centre at level 3"
         : "Run your outposts from here at HCC level 3";
-    const here = this.host.remote() ? (yards[at]?.title ?? "Outpost") : this.host.kind() === "outpost" ? "This outpost" : "Main yard";
+    const here = this.host.location ? (yards[at]?.title ?? "Event yard") : this.host.remote() ? (yards[at]?.title ?? "Outpost") : this.host.kind() === "outpost" ? "This outpost" : "Main yard";
     const middle = btn("hcc-stepper__where", locked ? why : `${here}: all your yards with an HCC`, this.where(locked));
     if (locked) {
       middle.disabled = true;
@@ -420,7 +435,7 @@ export class HccBench {
     this.strip.replaceChildren(stepper, this.housing());
     // The two outposts either side of this one, nearest first, held ahead so
     // the next taps are instant, quick ones too (patch 10.1).
-    if (!locked) {
+    if (!locked && !this.host.location) {
       this.host.near(
         [yards[at + 1], yards[at - 1], yards[at + 2], yards[at - 2]].flatMap((row) =>
           row && row.kind === "outpost" ? [row.baseid] : [],
@@ -442,70 +457,12 @@ export class HccBench {
     const room = Math.max(1, yard.capacity);
     const coming = pendingSpace(yard);
     const adding = Math.max(0, this.host.adding());
-    const over = housed + coming > room;
-    const box = btn(
-      `hcc-housing${over ? " hcc-housing--over" : ""}`,
-      `Housing ${housed.toLocaleString("en-US")} of ${room.toLocaleString("en-US")}; after the queue ${(housed + coming).toLocaleString("en-US")}`,
-    );
-    const numbers = el("span", "hcc-housing__numbers");
     const remote = this.host.remote();
     const name = remote ? (this.yards().find((one) => one.baseid === remote)?.title ?? "") : "";
-    if (name) {
-      const yard = el("span", "hcc-housing__yard", name);
-      yard.title = `Running ${name} from home`;
-      numbers.append(yard);
-    }
-    numbers.append(
-      art("housing", 24, "hcc-housing__icon"),
-      el("span", "hcc-housing__now", `${housed.toLocaleString("en-US")}/${room.toLocaleString("en-US")}`),
-      el("span", "hcc-housing__compact", `${short(housed)}/${short(room)}`),
-    );
-    // The queue's "+N" only when it adds something (or the yard is over its room):
-    // no "+0" beside the batch's number (owner's lead, 28 Nov 2026).
-    if (coming > 0 || over) numbers.append(el("span", "hcc-housing__coming", `+${short(coming)}`));
-    // The batch's space as a number too, as the tab's own housing box says it
-    // ("+35"): a small batch is only a sliver on the bar (owner, desk card
-    // hatch-preview B, 28 Nov 2026). In the bar's colour for it: after the
-    // queue's number where the row has room, at the bar's end on a phone
-    // (neon: the row is full there; the short form, as the queue's).
-    const batchOver = housed + coming + adding > room;
-    const batchNumber = (where: "row" | "track", text: string): HTMLElement => {
-      const batch = el("span", `hcc-housing__batch hcc-housing__batch--${where}${batchOver ? " hcc-housing__batch--over" : ""}`, text);
-      batch.title = `This add ${adding.toLocaleString("en-US")}`;
-      return batch;
-    };
-    if (adding > 0) numbers.append(batchNumber("row", `+${adding.toLocaleString("en-US")}`));
-    const bar = el("span", "hcc-housing__bar");
-    const fill = el("span", "hcc-housing__fill");
-    // With no batch the bar is as it was: cut at the room.
-    const scale = adding > 0 ? Math.max(room, housed + coming + adding) : room;
-    const percent = (part: number) => +Math.min(100, (part / scale) * 100).toFixed(2);
-    const now = percent(housed);
-    fill.style.width = `${now}%`;
-    const more = el("span", "hcc-housing__more");
-    const queued = percent(housed + coming);
-    more.style.width = `${Math.max(0, +(queued - now).toFixed(2))}%`;
-    bar.append(fill, more);
-    if (adding > 0) {
-      const batch = el("span", `hcc-housing__adding${batchOver ? " hcc-housing__adding--over" : ""}`);
-      batch.style.width = `${Math.max(0, +(percent(housed + coming + adding) - queued).toFixed(2))}%`;
-      bar.append(batch);
-    }
-    box.title = `Housing ${housed.toLocaleString("en-US")} of ${room.toLocaleString("en-US")}; the queue and the hatcheries add ${coming.toLocaleString("en-US")} more${adding > 0 ? `; this add ${adding.toLocaleString("en-US")}` : ""}`;
-    const track = el("span", "hcc-housing__track");
-    track.append(bar);
-    // Only one of the two batch numbers shows at a time (CSS), so one is read.
-    if (adding > 0) track.append(batchNumber("track", `+${short(adding)}`));
-    box.append(numbers, track);
-    // The card's one hint (owner, desk win-layout1): said here once, not under
-    // each hatchery's slot, while hatched monsters wait for room, or while
-    // the housing and its queue fill every space, where Add says nothing more
-    // (owner, desk 18 Dec 2026: "Housing full" not said twice).
-    if (yard.hatcheries.some((one) => one.state === "stalled") || housed + coming >= room) {
-      box.append(el("span", "hcc-housing__full", "Housing full"));
-    }
-    box.addEventListener("click", () => this.root.classList.toggle("hcc-show-housing"));
-    return box;
+    return hccHousing({ housed, room, coming, adding, name,
+      stalled: yard.hatcheries.some((one) => one.state === "stalled"),
+      onToggle: () => this.root.classList.toggle("hcc-show-housing"),
+    });
   }
 
   /* ── The switch: Monsters | Presets ──────────────────────────────── */
@@ -677,10 +634,13 @@ export class HccBench {
     const list = this.listOf();
     const rows: Node[] = [];
     const full = this.queueFull();
+    const blocked = this.host.blocked?.();
     this.presets().forEach((preset, at) => {
       const row = el("div", `hcc-row${preset.length ? "" : " hcc-row--empty"}`);
       if (!preset.length) {
         const make = btn("hcc-row__body", `Make preset ${at + 1}`, this.badge(at), el("span", "hcc-row__plus", "+"));
+        make.disabled = Boolean(blocked);
+        if (blocked) make.title = blocked;
         make.addEventListener("click", () => this.edit(at));
         row.append(make);
         rows.push(row);
@@ -689,6 +649,8 @@ export class HccBench {
       const total = totalOf(preset);
       // The number (with a small pencil) opens the preset to change it; so does a tap on its stacks.
       const body = btn("hcc-row__body", `Preset ${at + 1}, ${total} monsters: change it`, this.badge(at), el("span", "hcc-row__pencil", "✎"));
+      body.disabled = Boolean(blocked);
+      if (blocked) body.title = blocked;
       body.addEventListener("click", () => this.edit(at));
       // The stacks are NOT inside the button: a strip inside a button does not scroll in every browser.
       const faces = this.faces(preset, "hcc-row__stacks");
@@ -702,9 +664,9 @@ export class HccBench {
       if (this.host.remote()) send.append(art("outpost", 24, "hcc-addflag"));
       send.append(el("span", "", "Send"));
       send.addEventListener("click", () => void this.send(at, send));
-      if (full) {
+      if (full || blocked) {
         send.disabled = true;
-        send.title = "The queue is full: Send works again when a box is free";
+        send.title = blocked ?? "The queue is full: Send works again when a box is free";
       }
       row.append(body, faces, cost, send);
       const sent = this.sent && this.sent.list === list && this.sent.slot === at ? this.sent : null;
@@ -741,6 +703,7 @@ export class HccBench {
   /* ── Building a preset: the monsters and the count, for slot N ────── */
 
   private edit(at: number): void {
+    if (this.host.blocked?.()) return;
     const list = this.listOf();
     const preset = (this.presets()[at] ?? []).map(([id, count]): [string, number] => [id, count]);
     this.tab = "presets";
@@ -988,7 +951,7 @@ export class HccBench {
 
   private toggleYards(): void {
     this.yardsOpen = !this.yardsOpen;
-    if (this.yardsOpen) this.host.refreshOutposts();
+    if (this.yardsOpen && !this.host.location) this.host.refreshOutposts();
     this.renderYards();
   }
 
@@ -1004,7 +967,7 @@ export class HccBench {
     }
     const cards: HTMLElement[] = [];
     const yards = this.yards();
-    const remote = this.host.remote();
+    const remote = this.host.location?.current() ?? this.host.remote();
     yards
       .filter((one) => one.hcc > 0)
       .forEach((yard, at) => {
@@ -1060,3 +1023,77 @@ const keepSameCards = (grid: HTMLElement, fresh: readonly HTMLElement[]): void =
   });
   while (grid.children.length > fresh.length) grid.lastElementChild?.remove();
 };
+
+/** The shared HCC meter works with both a yard queue and pooled event housing. */
+export function hccHousing({ housed, room, coming, adding, name, stalled, onToggle }: {
+  housed: number;
+  room: number;
+  coming: number;
+  adding: number;
+  name?: string;
+  stalled: boolean;
+  onToggle: () => void;
+}): HTMLElement {
+  const over = housed + coming > room;
+  const box = btn(
+    `hcc-housing${over ? " hcc-housing--over" : ""}`,
+    `Housing ${housed.toLocaleString("en-US")} of ${room.toLocaleString("en-US")}; after the queue ${(housed + coming).toLocaleString("en-US")}`,
+  );
+  const numbers = el("span", "hcc-housing__numbers");
+  if (name) {
+    const yard = el("span", "hcc-housing__yard", name);
+    yard.title = `Running ${name} from home`;
+    numbers.append(yard);
+  }
+  numbers.append(
+    art("housing", 24, "hcc-housing__icon"),
+    el("span", "hcc-housing__now", `${housed.toLocaleString("en-US")}/${room.toLocaleString("en-US")}`),
+    el("span", "hcc-housing__compact", `${short(housed)}/${short(room)}`),
+  );
+  // The queue's "+N" only when it adds something (or the yard is over its room):
+  // no "+0" beside the batch's number (owner's lead, 28 Nov 2026).
+  if (coming > 0 || over) numbers.append(el("span", "hcc-housing__coming", `+${short(coming)}`));
+  // The batch's space as a number too, as the tab's own housing box says it
+  // ("+35"): a small batch is only a sliver on the bar (owner, desk card
+  // hatch-preview B, 28 Nov 2026). In the bar's colour for it: after the
+  // queue's number where the row has room, at the bar's end on a phone
+  // (neon: the row is full there; the short form, as the queue's).
+  const batchOver = housed + coming + adding > room;
+  const batchNumber = (where: "row" | "track", text: string): HTMLElement => {
+    const batch = el("span", `hcc-housing__batch hcc-housing__batch--${where}${batchOver ? " hcc-housing__batch--over" : ""}`, text);
+    batch.title = `This add ${adding.toLocaleString("en-US")}`;
+    return batch;
+  };
+  if (adding > 0) numbers.append(batchNumber("row", `+${adding.toLocaleString("en-US")}`));
+  const bar = el("span", "hcc-housing__bar");
+  const fill = el("span", "hcc-housing__fill");
+  // With no batch the bar is as it was: cut at the room.
+  const scale = adding > 0 ? Math.max(room, housed + coming + adding) : room;
+  const percent = (part: number) => +Math.min(100, (part / scale) * 100).toFixed(2);
+  const now = percent(housed);
+  fill.style.width = `${now}%`;
+  const more = el("span", "hcc-housing__more");
+  const queued = percent(housed + coming);
+  more.style.width = `${Math.max(0, +(queued - now).toFixed(2))}%`;
+  bar.append(fill, more);
+  if (adding > 0) {
+    const batch = el("span", `hcc-housing__adding${batchOver ? " hcc-housing__adding--over" : ""}`);
+    batch.style.width = `${Math.max(0, +(percent(housed + coming + adding) - queued).toFixed(2))}%`;
+    bar.append(batch);
+  }
+  box.title = `Housing ${housed.toLocaleString("en-US")} of ${room.toLocaleString("en-US")}; the queue and the hatcheries add ${coming.toLocaleString("en-US")} more${adding > 0 ? `; this add ${adding.toLocaleString("en-US")}` : ""}`;
+  const track = el("span", "hcc-housing__track");
+  track.append(bar);
+  // Only one of the two batch numbers shows at a time (CSS), so one is read.
+  if (adding > 0) track.append(batchNumber("track", `+${short(adding)}`));
+  box.append(numbers, track);
+  // The card's one hint (owner, desk win-layout1): said here once, not under
+  // each hatchery's slot, while hatched monsters wait for room, or while
+  // the housing and its queue fill every space, where Add says nothing more
+  // (owner, desk 18 Dec 2026: "Housing full" not said twice).
+  if (stalled || housed + coming >= room) {
+    box.append(el("span", "hcc-housing__full", "Housing full"));
+  }
+  box.addEventListener("click", onToggle);
+  return box;
+}

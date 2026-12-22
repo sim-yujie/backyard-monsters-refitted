@@ -1,3 +1,4 @@
+import { startDominionClock } from "./services/dominion/clock.js";
 import { startTitleRarity } from "./services/titles/rarity.js";
 import { startScheduleRefresh } from "./services/events/eventSchedule/scheduleCache.js";
 import { freezeIfDue, syncCatalogue } from "./services/events/eventSchedule/scheduleSave.js";
@@ -232,6 +233,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // The background sweeps' stops, run first when a release stops the server
   // (`gracefulShutdown.ts`), so none starts new database work meanwhile.
   const sweeps: (readonly [string, () => unknown])[] = [];
+  sweeps.push(["Monster Dominion", startDominionClock(() => postgres.em.fork(),
+    error => logger.error(`Monster Dominion clock failed: ${error}`))]);
   if (process.env.ATTACK_FINALISER_SWEEP !== "off") {
     sweeps.push(["attack finaliser", startAttackFinaliser()]);
     // Inferno player attacks left without a save (`infernoPlayerFinalise.ts`).

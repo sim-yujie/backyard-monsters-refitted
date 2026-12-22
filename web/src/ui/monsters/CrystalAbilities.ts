@@ -89,8 +89,11 @@ const abilityIcon = (ability: AbilityInfo, className: string, locked = false): H
 export const crystalIcon = (className = "crystal-icon"): HTMLImageElement => crystalImage(CRYSTAL_ICON, className);
 
 /** The player's champion of type `t` as the row shows it: level, and whether frozen; null when not owned. */
+type CrystalChampion = Pick<ChampionSaveEntry, "t" | "status" | "l">;
+type CrystalSave = Pick<BaseLoadResponse, "rewards"> & { readonly champion?: readonly CrystalChampion[] | null };
+
 export const ownedChampion = (
-  champions: readonly ChampionSaveEntry[] | null | undefined,
+  champions: readonly CrystalChampion[] | null | undefined,
   t: number,
 ): { level: number; frozen: boolean } | null => {
   // In the cage or frozen; a juiced one is not owned (`ownedEntry`, the server's rule too).
@@ -132,8 +135,10 @@ export const unlockNote = (
 export const CRYSTALS_HOW = "1 crystal unlocks 1 ability. Win crystals by clearing events.";
 
 export interface CrystalAbilitiesOptions {
-  readonly read: () => Pick<BaseLoadResponse, "rewards" | "champion">;
+  readonly read: () => CrystalSave;
   readonly actions?: Pick<ChampionActions, "crystal">;
+  /** Event champions already have their abilities and do not use account crystals. */
+  readonly readOnly?: boolean;
   /** Where its pop-ups mount; the page body by default. */
   readonly popups?: () => HTMLElement;
 }
@@ -167,7 +172,8 @@ export class CrystalAbilities {
     const how = el("p", "crystal-abilities__how u-visually-hidden", CRYSTALS_HOW);
     const key = infoKey(() => CRYSTALS_HOW, "crystals");
     key.classList.add("crystal-abilities__key");
-    head.append(held, key, how, this.total);
+    if (!options.readOnly) head.append(held, key, how);
+    head.append(this.total);
     this.rows = el("ol", "crystal-abilities__rows panel__list");
     this.inspector = el("p", "crystal-abilities__inspector");
     this.status = el("p", "crystal-abilities__status");
@@ -188,7 +194,7 @@ export class CrystalAbilities {
     this.showPicked(save);
   }
 
-  private row(t: number, save: Pick<BaseLoadResponse, "rewards" | "champion">, crystals: number): HTMLElement {
+  private row(t: number, save: CrystalSave, crystals: number): HTMLElement {
     const owned = ownedChampion(save.champion, t);
     const count = abilitiesUnlocked(save.rewards, t);
     const abilities = CHAMPION_ABILITIES[t] ?? [];
@@ -255,7 +261,7 @@ export class CrystalAbilities {
     const act = el("div", "crystal-row__act");
     if (count >= ABILITIES_PER_CHAMPION) {
       act.append(el("span", "crystal-row__done", "3/3 ✓"));
-    } else {
+    } else if (!this.options.readOnly) {
       const unlock = el("button", "btn btn--primary crystal-row__unlock");
       unlock.type = "button";
       unlock.append(el("span", "", "Unlock"), crystalIcon("crystal-row__unlock-icon"), el("span", "crystal-row__cost", "1"));
@@ -279,7 +285,7 @@ export class CrystalAbilities {
     return row;
   }
 
-  private showPicked(save: Pick<BaseLoadResponse, "rewards" | "champion">): void {
+  private showPicked(save: CrystalSave): void {
     const picked = this.picked ?? this.firstNext(save);
     const ability = picked ? CHAMPION_ABILITIES[picked.t]?.[picked.index] : undefined;
     if (!picked || !ability) {
@@ -315,7 +321,7 @@ export class CrystalAbilities {
   private async spend(t: number, index: number, owned: { level: number } | null): Promise<void> {
     const actions = this.options.actions;
     const ability = CHAMPION_ABILITIES[t]?.[index];
-    if (!actions || !ability || this.busy) return;
+    if (this.options.readOnly || !actions || !ability || this.busy) return;
     // Busy from the first click, through the confirm: a second click (or a
     // second row's Unlock) cannot stack another confirm and spend twice (B10-29).
     this.busy = true;

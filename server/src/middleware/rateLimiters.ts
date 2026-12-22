@@ -553,6 +553,18 @@ export const friendActionLimiter = spamLimiter(
   friendsRefusal("You have done that a lot. Please wait a while and try again.")
 );
 
+/** Practice commands and map reads are independent of the Events page budget. */
+export const dominionPracticeLimiter = RateLimit.middleware({
+  interval: { min: 1 },
+  max: 120,
+  prefixKey: "dominion-practice",
+  keyGenerator: byUser("dominion-practice"),
+  handler: async (ctx: Context) => {
+    ctx.status = Status.TOO_MANY_REQUESTS;
+    ctx.body = { error: "Please wait a moment before your next practice action." };
+  },
+});
+
 /**
  * Rate limit for the Events page's reads and the "What's new" record
  * (`controllers/events/eventsState.ts`): 30 a minute per user, counted

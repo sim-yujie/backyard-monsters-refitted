@@ -1,6 +1,6 @@
 import type { PlayerClears } from "./eventClears";
 import { actionKey, type YardActionResult, type YardStore } from "@/game/yard/YardStore";
-import { get, post } from "./http";
+import { get, post, postJson } from "./http";
 import type { ApiEnvelope, YardResponse } from "./types";
 
 /**
@@ -118,6 +118,18 @@ export interface EventView {
   } | null;
 }
 
+export interface DominionView {
+  startsAt: number;
+  endsAt: number;
+  nextAt: number | null;
+  phase: "registration" | "expansion" | "battle" | "finale" | "results";
+  registered: boolean;
+  practice?: boolean;
+  unplayed?: boolean;
+  world: number | null;
+  players: readonly { alias: string; you: boolean; username?: string }[];
+}
+
 export interface EventsBody extends ApiEnvelope {
   error: 0;
   /** The server's clock (unix s), so countdowns do not trust the device's. */
@@ -140,6 +152,8 @@ export interface EventsBody extends ApiEnvelope {
   rookiePass?: RookiePassStatus | null;
   /** A new player's starter checklist, or null (none, all done, or 10 days over). Absent from an older server. */
   starterChecklist?: StarterChecklistStatus | null;
+  /** Monster Dominion registration and the player's event roster. */
+  dominion?: DominionView | null;
 }
 
 /**
@@ -240,6 +254,12 @@ export interface LadderClaimReport {
 
 export const getEvents = (): Promise<EventsBody> => get<EventsBody>("/api/:apiVersion/bm/events");
 
+export const registerDominion = (startsAt: number): Promise<ApiEnvelope & {
+  error: 0;
+  now: number;
+  dominion: DominionView | null;
+}> => postJson("/api/:apiVersion/bm/events/dominion/register", { startsAt });
+
 export const markWhatsNewSeen = (version: string): Promise<ApiEnvelope> =>
   post<ApiEnvelope>("/api/:apiVersion/bm/whatsnew/seen", { version });
 
@@ -274,6 +294,7 @@ export const tapChecklistDiscord = (): Promise<YardResponse<ChecklistDiscordRepo
 /** The calls the Events page makes, so tests can hand it stand-ins. */
 export interface EventsApi {
   list: typeof getEvents;
+  registerDominion?: typeof registerDominion;
   claimCalendar: typeof claimCalendar;
   claimTier: typeof claimLadderTier;
   claimRookie?: typeof claimRookie;
@@ -282,6 +303,7 @@ export interface EventsApi {
 
 export const eventsApi: EventsApi = {
   list: getEvents,
+  registerDominion,
   claimCalendar,
   claimTier: claimLadderTier,
   claimRookie,

@@ -63,6 +63,7 @@ import { AwayScene, awayText } from "./scenes/AwayScene";
 import { SceneName } from "./sceneName";
 import { INFERNO_YARD, MAIN_YARD, setOwnYardTarget } from "@/game/yard/ownYards";
 import { guardTick } from "./guardedTick";
+import { bindDominion, takeDominion } from "./dominionRoute";
 import type { GameScenes } from "./gameScenes";
 import { gameScenesSource } from "./gameLoader";
 import { lazyScene } from "./lazyScene";
@@ -484,6 +485,9 @@ export class App {
     register(SceneName.YARD, game(later("yard")));
     // A fight on screen holds back the reload a Style, Music or Monster detail change asks for (`settingsReload.ts`).
     const fight = (factory: SceneFactory): SceneFactory => withHold(factory, { hold: () => holdReload(() => "fight") });
+    bindDominion(scenes);
+    register(SceneName.DOMINION, game(takeDominion));
+    register(SceneName.DOMINION_ATTACK, fight(game(takeDominion, true)));
     register(SceneName.ATTACK, fight(game(later("attack"), true)));
     register(SceneName.BAITER, fight(game(later("baiter"), true, true)));
     register(SceneName.BAITER_REPLAY, fight(game(later("baiterReplay"), true, true)));
@@ -636,6 +640,7 @@ export class App {
     this.playTurnstile = null;
     this.pixi.renderer.off("resize", this.handleResize);
     setGameFrameSource(null);
+    bindDominion(undefined);
     this.scenes?.destroy();
     this.scenes = null;
     this.perf?.destroy();

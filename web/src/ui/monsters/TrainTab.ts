@@ -25,7 +25,7 @@ import { monsterStats, statGrid } from "./monsterNumbers";
 import { resourceAmount } from "@/ui/resourceIcon";
 import "@/ui/styles/train.css";
 import { ShinyButton } from "@/ui/yard/ShinyButton";
-import { describe, monsterPicture } from "./LockerTab";
+import { describe, monsterPicture, researchDetailHead, researchRow, slotTitle } from "./researchParts";
 import { revealPicked, type MonstersFocus, type MonstersTab, type MonstersTabContext } from "./monstersTab";
 import { studySeconds, weekendChip, withWeekendChip } from "@/ui/events/weekendUi";
 import { refusalText } from "@/ui/dom";
@@ -365,23 +365,7 @@ export class TrainTab implements MonstersTab {
     }
     const items = rows.map((row) => {
       const item = document.createElement("li");
-      const button = document.createElement("button");
-      button.type = "button";
       const kind = row.training ? "training" : row.step ? "ready" : "max";
-      button.className = `locker-row train-row train-row--${kind}`;
-      button.dataset["monster"] = row.monster.id;
-      button.dataset["focusKey"] = `row-${row.monster.id}`;
-      button.setAttribute("aria-pressed", String(row.monster.id === this.selected));
-      button.addEventListener("click", () => this.select(row.monster.id));
-
-      const name = document.createElement("span");
-      name.className = "locker-row__name";
-      name.append(row.monster.name, " ");
-      const level = document.createElement("span");
-      level.className = "train-row__level";
-      level.textContent = `Level ${row.level}/${row.max}`;
-      name.append(level);
-
       const state = document.createElement("span");
       state.className = "locker-row__state";
       if (row.training) {
@@ -395,8 +379,10 @@ export class TrainTab implements MonstersTab {
       } else {
         state.textContent = "Fully trained";
       }
-      button.append(monsterPicture(row.monster, "small", "locker-row__picture"), name, " ", state);
-      item.append(button);
+      item.append(researchRow({
+        monster: row.monster, kind, state, progress: `Level ${row.level}/${row.max}`,
+        selected: row.monster.id === this.selected, select: () => this.select(row.monster.id),
+      }));
       return item;
     });
     this.list.replaceChildren(...items);
@@ -410,21 +396,13 @@ export class TrainTab implements MonstersTab {
     const { monster, level, max, step, training } = row;
     const store = this.store;
 
-    const head = document.createElement("div");
-    head.className = "locker-detail__head";
-    head.append(monsterPicture(monster, "portrait", "locker-detail__portrait"));
-    const heading = document.createElement("div");
-    heading.className = "locker-detail__heading";
-    const name = document.createElement("h3");
-    name.className = "locker-detail__name";
-    name.textContent = monster.name;
+    const { head, heading } = researchDetailHead(monster);
     const facts = document.createElement("p");
     facts.className = "locker-detail__facts";
     facts.textContent = `Level ${level} of ${max}`;
     const stats = statGrid(monsterStats(monster.id, level, step ? level + 1 : null), this.realm);
     stats.classList.add("locker-detail__stats");
-    heading.append(name, facts, stats);
-    head.append(heading);
+    heading.append(facts, stats);
 
     const action = document.createElement("div");
     action.className = "locker-detail__action";
@@ -586,20 +564,6 @@ const defaultSelection = (rows: readonly TrainRow[]): string | null =>
   rows.find((row) => row.step !== null && row.training === null)?.monster.id ??
   rows[0]?.monster.id ??
   null;
-
-/** "Academy 1 · level 3" as the slot's heading. */
-const slotTitle = (title: string, level: number | null): HTMLElement => {
-  const heading = document.createElement("h3");
-  heading.className = "train-slot__title";
-  heading.textContent = title;
-  if (level !== null && level > 0) {
-    const small = document.createElement("span");
-    small.className = "train-slot__level";
-    small.textContent = ` · level ${level}`;
-    heading.append(small);
-  }
-  return heading;
-};
 
 /** The one line that says why Train is disabled; a putty (Sulfur) shortfall with its icon. */
 const gateLine = (gate: TrainGate, realm: MonsterRealm): HTMLElement => {

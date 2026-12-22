@@ -491,6 +491,7 @@ export class PlannerBar {
   private readonly apply: HTMLButtonElement;
   private readonly checklist: HTMLButtonElement;
   private readonly upgradeWalls: HTMLButtonElement;
+  private readonly positionOnly: boolean;
   private readonly rearm: HTMLButtonElement;
   private readonly rearmBadge: HTMLElement;
   private readonly putBack: HTMLButtonElement;
@@ -558,9 +559,11 @@ export class PlannerBar {
        * planner could neither save nor load one (`BasePlanner.as:41`, #191).
        */
       layouts?: boolean;
+      positionOnly?: boolean;
     } = {},
   ) {
     this.readOnly = options.readOnly ?? false;
+    this.positionOnly = options.positionOnly ?? false;
     this.actions = actions;
     const hasLayouts = options.layouts ?? true;
 
@@ -808,10 +811,15 @@ export class PlannerBar {
     layouts.disabled = !hasLayouts;
 
     const onBlueprints = actions.onBlueprints;
-    if (onBlueprints && hasLayouts && !this.readOnly) {
+    if ((onBlueprints || this.positionOnly) && hasLayouts && !this.readOnly) {
       const blueprints = button("Blueprints", "Share this layout as a code, or paste a code to see one");
       blueprints.classList.add("planner-bar__blueprints");
-      blueprints.addEventListener("click", () => onBlueprints());
+      if (this.positionOnly) {
+        blueprints.disabled = true;
+        blueprints.title = "Blueprint sharing is unavailable in event yards.";
+      } else {
+        blueprints.addEventListener("click", () => onBlueprints?.());
+      }
       this.blueprintsButton = blueprints;
     } else {
       this.blueprintsButton = null;
@@ -1150,9 +1158,9 @@ export class PlannerBar {
     setControlLocked(this.find, reason, "corner", 22);
     if (this.snapshot) setControlLocked(this.snapshot, reason, "corner", 22);
     // Sharing and pasting blueprints need a Yard Planner too (owner, 18 Dec 2026).
-    if (this.blueprintsButton) setControlLocked(this.blueprintsButton, reason, "lead", 18);
+    if (this.blueprintsButton && !this.positionOnly) setControlLocked(this.blueprintsButton, reason, "lead", 18);
     if (!this.readOnly) {
-      if (reason !== null) this.upgradeWalls.disabled = false;
+      if (reason !== null && !this.positionOnly) this.upgradeWalls.disabled = false;
       setControlLocked(this.upgradeWalls, reason, "corner", 22);
     }
     this.viewMenu.setLocked(["ranges", "land", "air", "deadZones"], reason);
@@ -1346,6 +1354,11 @@ export class PlannerBar {
    */
   setWallCount(count: number): void {
     if (this.readOnly) return;
+    if (this.positionOnly) {
+      this.upgradeWalls.setAttribute("aria-label", "Upgrade walls");
+      this.upgradeWalls.title = "Upgrade buildings from your event outpost.";
+      return;
+    }
     // Locked, it stays pressable and says why (owner, beta 8).
     if (this.toolsLock !== null) return;
     this.upgradeWalls.disabled = count === 0;
@@ -1356,6 +1369,11 @@ export class PlannerBar {
   /** How many fired traps are waiting to be put back. Zero disables the button. */
   setRearmCount(count: number): void {
     if (this.readOnly) return;
+    if (this.positionOnly) {
+      this.rearm.setAttribute("aria-label", "Re-arm traps");
+      this.rearm.title = "Trap re-arming is unavailable in the event planner.";
+      return;
+    }
     this.rearmBadge.hidden = count === 0;
     this.rearmBadge.textContent = String(count);
     this.rearm.disabled = count === 0;

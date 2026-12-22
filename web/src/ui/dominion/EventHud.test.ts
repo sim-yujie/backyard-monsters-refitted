@@ -1,0 +1,149 @@
+// @vitest-environment jsdom
+import { afterEach, expect, test, vi } from "vitest";
+import type * as Auth from "@/api/auth";
+import type { PracticeView } from "@/api/dominionTypes";
+import { EventHud } from "./EventHud";
+
+vi.mock("@/api/auth", async importOriginal => {
+  const api = await importOriginal<typeof Auth>();
+  return {
+    ...api,
+    getSession: () => ({ userId: 42, username: "My Actual Account", picSquare: "" }),
+  };
+});
+
+vi.mock("@/api/ownPhoto", () => ({
+  watchOwnPhoto: (_userid: number, show: (photo: string) => void) => {
+    show("/profile-photo.png");
+    return () => undefined;
+  },
+  watchOwnCard: () => () => undefined,
+}));
+
+const view: PracticeView = {
+  revision: 10,
+  now: 4_000,
+  startsAt: 2_000,
+  day: 1,
+  endsAt: 1_200_000,
+  attacksLeft: 100,
+  switchesLeft: 1,
+  alias: "Bogjaw",
+  resources: { r1: 23_050_000, r2: 23_050_000, r3: 23_050_000, r4: 23_050_000 },
+  cap: 23_050_000,
+  army: { housed: {}, capacity: 1_200, used: 0, queue: [], champions: [] },
+  size: 32,
+  home: 132,
+  cells: [],
+  yard: {
+    id: 132, kind: "main", name: "Bogjaw", x: 4, y: 4, mine: true, inRange: true,
+    damage: 0, shieldUntil: 0, repairAt: 0, captureCost: 0, canCapture: false, kit: 0,
+    buildingdata: {}, buildinghealthdata: {}, champion: [],
+  },
+  standings: [],
+  log: [],
+  message: "",
+  repeatCell: null,
+};
+
+let hud: EventHud | undefined;
+afterEach(() => {
+  hud?.destroy();
+  hud = undefined;
+});
+
+function named(label: string): HTMLButtonElement {
+  const button = [...document.querySelectorAll("button")].find(node => node.textContent?.trim() === label || node.getAttribute("aria-label") === label);
+  expect(button).toBeDefined();
+  return button!;
+}
+
+test("preparation keeps the real account chip and disabled native dock controls", () => {
+  const onReturn = vi.fn();
+  const onMap = vi.fn();
+  const onLayout = vi.fn();
+  hud = new EventHud({ mode: "preparation", onReturn, onMap, onLayout }).mount(document.body);
+  hud.update(view);
+
+  const account = document.querySelector<HTMLButtonElement>(".account-menu__button--pill")!;
+  expect(account.disabled).toBe(true);
+  expect(account.textContent).toContain("My Actual Account");
+  expect(account.querySelector("img")?.getAttribute("src")).toBe("/profile-photo.png");
+  expect(hud.hud.amountOf("r4")).toBe(23_050_000);
+  for (const label of ["Map", "Friends", "Notice Board", "Mail", "Shop", "Build", "More"]) {
+    const button = named(label);
+    expect(button.disabled).toBe(true);
+    expect(button.hidden).toBe(false);
+    button.click();
+  }
+  expect(onMap).not.toHaveBeenCalled();
+  expect(document.querySelector(".dominion-yard-hud, .dominion-switcher__practice")).toBeNull();
+  expect(document.querySelector(".yard-switcher__count")?.textContent).toContain("Preparation");
+  named("Layout").click();
+  document.querySelector<HTMLButtonElement>(".yard-switcher__button")!.click();
+  named("Return to Main Yard").click();
+  expect(onLayout).toHaveBeenCalledOnce();
+  expect(onReturn).toHaveBeenCalledOnce();
+});
+
+test("practice starts in preparation and restores event controls after launch", () => {
+  const onStart = vi.fn();
+  const onTime = vi.fn();
+  const onMap = vi.fn();
+  hud = new EventHud({
+    mode: "practice", onReturn: vi.fn(), onLayout: vi.fn(), onMap,
+    onStart, onTime,
+  }).mount(document.body);
+  hud.update({ ...view, preparing: true });
+  expect(document.querySelector('[aria-label="Practice Time"]')).toBeNull();
+  expect(named("Map").disabled).toBe(true);
+  named("Start Practice").click();
+  expect(onStart).toHaveBeenCalledOnce();
+
+  hud.update(view);
+  expect(document.querySelector('[aria-label="Start Practice"]')).toBeNull();
+  expect(named("Practice Time").disabled).toBe(false);
+  named("Map").click();
+  named("Practice Time").click();
+  expect(onMap).toHaveBeenCalledOnce();
+  expect(onTime).toHaveBeenCalledOnce();
+  expect(named("Friends").disabled).toBe(true);
+});
+
+test("the switcher only lists owned event yards and keeps permanent outpost actions out of the event", () => {
+  const onSelectYard = vi.fn();
+  const onReturn = vi.fn();
+  hud = new EventHud({ mode: "shared", onReturn, onSelectYard, onLayout: vi.fn() }).mount(document.body);
+  const outpost = { ...view.yard!, kind: "outpost" as const, id: 0, x: 0, y: 0 };
+  hud.update({ ...view, cells: [outpost, { ...outpost, id: 1, mine: false }] });
+  const trigger = document.querySelector<HTMLButtonElement>(".yard-switcher__button")!;
+  trigger.click();
+  const rows = document.querySelectorAll<HTMLButtonElement>(".yard-switcher__item");
+  expect(rows).toHaveLength(3);
+  expect(document.querySelector(".yard-switcher__action, .dominion-switcher__practice")).toBeNull();
+  rows[2]!.click();
+  expect(onSelectYard).toHaveBeenCalledWith(0);
+  expect(onReturn).not.toHaveBeenCalled();
+  hud.update({ ...view, yard: outpost, cells: [outpost] });
+  trigger.click();
+  named("Dominion Yard").click();
+  expect(onSelectYard).toHaveBeenLastCalledWith(view.home);
+});
+
+test("Look inside allows wild camps from Day 1 and respects damage, reservations and daily limits", () => {
+  const onAttack = vi.fn();
+  hud = new EventHud({ mode: "practice", onReturn: vi.fn(), onLayout: vi.fn(), onAttack }).mount(document.body);
+  const camp = { ...view.yard!, id: 0, mine: false, kind: "wild" as const };
+  const attack = document.querySelector<HTMLButtonElement>('[data-dock="attack"]')!;
+  hud.update({ ...view, yard: camp });
+  expect(attack.hidden).toBe(false);
+  attack.click();
+  expect(onAttack).toHaveBeenCalledOnce();
+  for (const yard of [{ ...camp, kind: "main" as const }, { ...camp, inRange: false },
+    { ...camp, damage: 100 }, { ...camp, shieldUntil: view.now + 1 }, { ...camp, battleEndsAt: view.now + 1 }]) {
+    hud.update({ ...view, yard });
+    expect(attack.disabled).toBe(true);
+  }
+  hud.update({ ...view, yard: camp, attacksLeft: 0 });
+  expect(attack.disabled).toBe(true);
+});

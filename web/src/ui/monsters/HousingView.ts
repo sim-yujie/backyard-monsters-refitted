@@ -4,6 +4,7 @@ import {
   housingSummary,
   type HousedRow,
   type HousingBuildingRow,
+  type HousingSummary,
 } from "@/game/monsters/housing";
 import { housingBlocks, livingHere } from "@/game/monsters/housingPanel";
 import { monsterRealmOf, monsterWords, type MonsterWords } from "@/game/monsters/realm";
@@ -39,16 +40,33 @@ import { MonstersTabId } from "./monstersTab";
  * On the Inferno yard every Housing is a Compound and the expansion is the Compound Expansion (`EXHI`, Inferno WP 2.4).
  */
 
-export interface HousingViewOptions {
-  readonly binding: YardUiBinding;
+interface SharedHousingOptions {
   /** "Hatch", and the empty army's way to hatch. */
   readonly onHatch: () => void;
+}
+
+interface YardHousingOptions extends SharedHousingOptions {
+  readonly binding: YardUiBinding;
   /**
    * True: Housing Expansion's time left shows under the bar while one runs.
    * The Housing tab leaves it out: it has an expansion plate of its own.
    */
   readonly showExpansion?: boolean;
 }
+
+/** Dominion housing reads the event's shared army without binding an account yard. */
+interface EventHousingOptions extends SharedHousingOptions {
+  readonly housing: () => {
+    readonly buildings: readonly HousingBuildingRow[];
+    readonly summary: HousingSummary;
+    readonly army: readonly HousedRow[];
+  };
+  readonly selectBuilding: (id: number) => void;
+  readonly openMonster: (id: string) => void;
+  readonly hatchBlocked: () => string | null;
+}
+
+export type HousingViewOptions = YardHousingOptions | EventHousingOptions;
 
 /** "10 free", "1,950 over". */
 export const freeText = (used: number, total: number): string =>
@@ -95,13 +113,9 @@ export class HousingView {
     this.element.append(this.space, this.living);
   }
 
-  private get store() {
-    return this.options.binding.store;
-  }
-
   /** The words for this yard's buildings: "Housing", or "Compound" in the Inferno. */
   private get words(): MonsterWords {
-    return monsterWords(monsterRealmOf(this.store.kind));
+    return monsterWords("binding" in this.options ? monsterRealmOf(this.options.binding.store.kind) : "surface");
   }
 
   /** The Housing to ring as "This one", or null for none. */
@@ -110,8 +124,15 @@ export class HousingView {
   }
 
   render(): void {
-    const save = this.store.save;
-    const now = this.store.now();
+    if ("housing" in this.options) {
+      const { buildings, summary, army } = this.options.housing();
+      this.renderSpace(buildings, summary.used, summary.total, 0);
+      this.renderLiving(army);
+      return;
+    }
+    const { store } = this.options.binding;
+    const save = store.save;
+    const now = store.now();
     const summary = housingSummary(save, now);
     this.drawnExpansion = expansionEndsAt(save, now);
     this.renderSpace(housingBuildings(save, now), summary.used, summary.total, now);
@@ -120,8 +141,10 @@ export class HousingView {
 
   /** Once a second: the expansion's clock, and a redraw when it runs out. */
   tick(): void {
-    const now = this.store.now();
-    const ends = expansionEndsAt(this.store.save, now);
+    if (!("binding" in this.options)) return;
+    const { store } = this.options.binding;
+    const now = store.now();
+    const ends = expansionEndsAt(store.save, now);
     if (ends !== this.drawnExpansion) {
       this.render();
       return;
@@ -192,7 +215,9 @@ export class HousingView {
       number.textContent = String(index + 1);
       button.append(fill, number);
       if (row.zero !== null) button.append(gameIcon("tools", { size: 16, decorative: true, className: "housing-space__mark" }));
-      button.addEventListener("click", () => this.options.binding.scene.selectBuilding(block.id));
+      const options = this.options;
+      button.addEventListener("click", () =>
+        "binding" in options ? options.binding.scene.selectBuilding(block.id) : options.selectBuilding(block.id));
       bar.append(button);
     });
 
@@ -216,7 +241,7 @@ export class HousingView {
     }
     this.expansionClock = null;
     const ends = this.drawnExpansion;
-    if (ends !== null && this.options.showExpansion) {
+    if (ends !== null && "binding" in this.options && this.options.showExpansion) {
       const on = document.createElement("p");
       on.className = "housing-space__expansion";
       const clock = document.createElement("strong");
@@ -249,6 +274,9 @@ export class HousingView {
     hatch.className = "hatch-monster housing-living__hatch";
     hatch.setAttribute("aria-label", "Hatch more monsters");
     hatch.title = "Hatch more monsters";
+    const hatchBlocked = "hatchBlocked" in this.options ? this.options.hatchBlocked() : null;
+    hatch.disabled = hatchBlocked !== null;
+    if (hatchBlocked) hatch.title = hatchBlocked;
     const plus = document.createElement("span");
     plus.className = "housing-living__plus";
     plus.append(icon("plus", 28));
@@ -284,9 +312,11 @@ export class HousingView {
     space.className = "hatch-monster__note housing-living__space";
     space.append(gameIcon("housing", { size: 16, decorative: true }), formatAmount(row.total));
     tile.append(monsterPicture(row.monster, "small", "hatch-monster__picture"), count, name, space);
-    tile.addEventListener("click", () =>
-      this.options.binding.scene.openMonsters?.(MonstersTabId.UNLOCK, { monster: row.monster.id }),
-    );
+    const options = this.options;
+    tile.addEventListener("click", () => {
+      if ("binding" in options) options.binding.scene.openMonsters?.(MonstersTabId.UNLOCK, { monster: row.monster.id });
+      else options.openMonster(row.monster.id);
+    });
     const item = document.createElement("li");
     item.append(tile);
     return item;

@@ -33,7 +33,7 @@ import {
   type YardActionResult,
   type YardUiBinding,
 } from "@/game/yard/YardStore";
-import { artStateFor, type YardBuilding } from "@/game/yard/yardModel";
+import { artStateFor, type Yard, type YardBuilding } from "@/game/yard/yardModel";
 import { Panel } from "@/ui/Panel";
 import { formatAmount, formatCountdown } from "@/ui/format";
 import { icon } from "@/ui/icons";
@@ -167,6 +167,11 @@ export interface BuildingPanelOptions {
    * dock. Absent on a foreign yard, which is read-only.
    */
   yard?: YardUiBinding;
+  /** Stats and caller-provided actions for an owned yard with its own command transport. */
+  inspection?: {
+    readonly yard: Yard;
+    readonly actions: (building: YardBuilding) => readonly HTMLElement[];
+  };
 }
 
 /** Words for each job kind, as the heading of the job block. */
@@ -238,6 +243,7 @@ export class BuildingPanel {
   private readonly planner: BuildingPanelOptions["planner"];
   private readonly upgradeWalls: BuildingPanelOptions["upgradeWalls"];
   private readonly openMap: (() => void) | undefined;
+  private readonly inspection: BuildingPanelOptions["inspection"];
   private readonly unsubscribe: (() => void) | null;
 
   private building: YardBuilding | null = null;
@@ -272,6 +278,7 @@ export class BuildingPanel {
     this.upgradeWalls = options.upgradeWalls;
     this.openMap = options.openMap;
     this.yard = options.yard;
+    this.inspection = options.inspection;
     this.panel = new Panel({
       title: "Building",
       className: "map-panel building-panel",
@@ -424,7 +431,7 @@ export class BuildingPanel {
       this.housing = null;
       // A Spurtz Cannon has no levels, only its tier (owner, 30 Nov 2026).
       this.panel.setTitle(
-        building.level > 0 && this.yard && !isSpurtzCannonType(building.type)
+        building.level > 0 && this.inspectedYard && !isSpurtzCannonType(building.type)
           ? `${building.name} · Level ${building.level}`
           : building.name,
       );
@@ -607,16 +614,15 @@ export class BuildingPanel {
     this.toggleMore(false);
   };
 
+  private get inspectedYard(): Yard | undefined {
+    return this.yard?.store.yard ?? this.inspection?.yard;
+  }
+
   private renderInfo(building: YardBuilding): void {
     // Every row tells the level, on a foreign yard a level the server made up.
-    const { rows, list, yardList } = this.yard
-      ? buildingInfo(
-          building,
-          this.yard.store.kind,
-          this.yard.store.yard.cellHeight,
-          this.yard.store.yard.landRangePct,
-          this.yard.store.yard.wild === true,
-        )
+    const yard = this.inspectedYard;
+    const { rows, list, yardList } = yard
+      ? buildingInfo(building, yard.kind, yard.cellHeight, yard.landRangePct, yard.wild === true)
       : { rows: [], list: null, yardList: null };
     // With an upgrade to offer, what it changes sits in the upgrade plate
     // instead (`upgradeGains`), and only there: a fact is never said twice
@@ -644,7 +650,7 @@ export class BuildingPanel {
     this.unlocks.replaceChildren();
     this.unlocks.hidden = list === null;
     if (list) {
-      const kind = this.yard?.store.kind ?? "main";
+      const kind = yard?.kind ?? "main";
       // "Lv 3 unlocks", then each building's picture with its name and a
       // "+1" or NEW badge; the words whole on hover and for a screen reader.
       // The Under Hall adds a second group for what it lets the main yard
@@ -730,6 +736,9 @@ export class BuildingPanel {
         if (this.confirmingRecycle === building.id) blocks.push(this.recycleConfirm(building, model.recycle));
         if (!housing) recycle = this.recycleButton(building, model.recycle);
       }
+    } else if (this.inspection) {
+      health = this.healthBlock(building);
+      blocks.push(...this.inspection.actions(building));
     } else {
       // Someone else's yard keeps its numbers to itself (owner report 2026-10-22).
       const open = this.openButton(null);
@@ -772,7 +781,7 @@ export class BuildingPanel {
 
   /** The bar's "F4": the building's fortification and its ladder's top; 0 on a rune yard and someone else's. */
   private fortifyMark(building: YardBuilding): { level: number; max: number } {
-    const kind = this.yard?.store.kind;
+    const kind = this.inspectedYard?.kind;
     if (!kind || this.runes() || building.fortification <= 0) return { level: 0, max: 0 };
     return { level: building.fortification, max: fortifyStepsOf(building.type, kind).length };
   }
@@ -1769,7 +1778,7 @@ export class BuildingPanel {
     // health, the job and what it holds (#150).
     const dev = devDetails();
     // Someone else's yard keeps its level, and what would tell it, to itself.
-    const foreign = this.yard === undefined;
+    const foreign = this.inspectedYard === undefined;
     // Details hold only what the panel does not already show above them
     // (owner, 10 Nov: an upgrading Flinger's Details repeated its level, its
     // health and its countdown). Read after the rest of the panel is drawn.
@@ -1845,7 +1854,7 @@ export class BuildingPanel {
     countdown: boolean;
     repairing: boolean;
   } {
-    const own = this.yard !== undefined;
+    const own = this.inspectedYard !== undefined;
     const housing = this.isHousing(building);
     const levelInTitle = own && building.level > 0 && !housing;
     // Its job plate ("Building · 2h 10m") says it is still being built.

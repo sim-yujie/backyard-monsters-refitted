@@ -4,13 +4,16 @@ import { Status } from "../../enums/StatusCodes.js";
 import { apiVersion } from "../../middleware/apiVersioning.js";
 import { verifyAccountStatus, verifyUserAuth } from "../../middleware/auth.js";
 import { logRequest } from "../../middleware/logRequest.js";
-import { eventsLimiter } from "../../middleware/rateLimiters.js";
+import { eventsLimiter, dominionPracticeLimiter } from "../../middleware/rateLimiters.js";
 import { postgres } from "../../server.js";
 import { sqlProgressStore } from "../../services/events/progressStore.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { weekendCheckinState } from "../../services/events/weekendCoins.js";
 import { weekendState } from "../../services/events/weekendSchedule.js";
 import { weekendSettings } from "../../services/events/weekendSettings.js";
+import { preparationController } from "./preparation.js";
+import { practiceController } from "./practice.js";
+import { dominionRegistration } from "./dominion.js";
 import { eventsAnswer, whatsNewSeenAnswer } from "./eventsState.js";
 import { eventYardsAnswer } from "../../services/events/yards/yardEventGate.js";
 import { brukwarBoard } from "../../services/events/yards/brukwarScore.js";
@@ -30,8 +33,29 @@ export const mountEventsRoutes = (router: Router): void => {
     // The main yard says who may take part and Krallen's level.
     await postgres.em.populate(ctx.authUser, ["save"]);
     ctx.status = Status.OK;
+    ctx.set("Cache-Control", "private, no-store");
     ctx.body = await eventsAnswer(postgres.em, sqlProgressStore, ctx.authUser, getCurrentDateTime());
   });
+  router.post(
+    `${api}/bm/events/dominion/register`,
+    apiVersion, verifyUserAuth, verifyAccountStatus, eventsLimiter,
+    dominionRegistration(() => postgres.em)
+  );
+  router.post(
+    `${api}/bm/events/dominion/practice`,
+    apiVersion, verifyUserAuth, verifyAccountStatus, dominionPracticeLimiter,
+    practiceController(() => postgres.em)
+  );
+  router.post(
+    `${api}/bm/events/dominion/play`,
+    apiVersion, verifyUserAuth, verifyAccountStatus, dominionPracticeLimiter,
+    practiceController(() => postgres.em, true)
+  );
+  router.post(
+    `${api}/bm/events/dominion/prepare`,
+    apiVersion, verifyUserAuth, verifyAccountStatus, dominionPracticeLimiter,
+    preparationController(() => postgres.em)
+  );
   // The weekend event on now and the next one (`services/events/weekendSchedule.ts`),
   // with the server's clock, and the player's check-in for the one on now
   // (`services/events/weekendCoins.ts`; left out when none runs or the coin

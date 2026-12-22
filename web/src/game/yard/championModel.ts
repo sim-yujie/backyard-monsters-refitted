@@ -220,7 +220,7 @@ const levelOf = (champion: ChampionSaveEntry, entry: ChampionEntry): number =>
 const foodBonusOf = (champion: ChampionSaveEntry): number =>
   Math.min(Math.max(Math.trunc(numberOf(champion.fb)), 0), MAX_FOOD_BONUS);
 
-const statsAt = (entry: ChampionEntry, level: number, foodBonus: number): ChampionStats => {
+export const statsAt = (entry: ChampionEntry, level: number, foodBonus: number): ChampionStats => {
   const bonus = (ladder: readonly number[]): number => (foodBonus > 0 ? atChampionLevel(ladder, foodBonus) : 0);
   return {
     damage: atChampionLevel(entry.damage, level) + bonus(entry.bonusDamage),

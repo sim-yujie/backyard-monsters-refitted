@@ -1,4 +1,5 @@
-import type { BaseLoadResponse } from "@/api/types";
+import type { BaseLoadResponse, BuildingData } from "@/api/types";
+import { maxHp } from "@/game/combat/rules/stats";
 import { readHcc } from "@/game/monsters/hatchPlan";
 import {
   harvesterFullAt,
@@ -48,7 +49,7 @@ import { animPolicy, WorkKind } from "./yardAnim";
 /** Building id → the server-clock second its work stops. */
 export type WorkMap = ReadonlyMap<number, number>;
 
-/** The slices of a save the reading needs. */
+/** The slices of a save the reading needs and the yard's optional automatic collection deadline. */
 export type WorkSave = Pick<
   BaseLoadResponse,
   | "type"
@@ -60,7 +61,7 @@ export type WorkSave = Pick<
   | "storedata"
   | "academy"
   | "monsters"
->;
+> & { readonly autoCollectUntil?: number };
 
 /** Where the renderer reads a yard's work from: the save it is drawing, and the clock. */
 export interface WorkSource {
@@ -94,6 +95,14 @@ const later = (map: Map<number, number>, id: number | null, until: number | null
 const hasQueue = (queue: unknown): boolean =>
   Array.isArray(queue) && queue.some((stack) => Array.isArray(stack) && Number(stack[1]) > 0);
 
+/** Automatic collection follows the server's main-yard cycles and Map Room 2 outpost income rules. */
+const autoHarvesterWorks = (building: BuildingData, health: number | undefined, outpost: boolean): boolean => {
+  if (outpost) return health === undefined || health > 0;
+  if (building.cB || building.cU || building.cF) return false;
+  if (health === undefined) return true;
+  return health > 0 && health >= maxHp(building.t, building.l ?? 1) / 2;
+};
+
 /** Every working building in a save; see the module comment. */
 export const readWork = (save: WorkSave): WorkMap => {
   const savedAt = savedAtOf(save);
@@ -111,6 +120,10 @@ export const readWork = (save: WorkSave): WorkMap => {
     if (kind === WorkKind.UNLOCK) lockers.push(id);
     if (kind === WorkKind.CONTROL) centres.push(id);
     if (kind !== WorkKind.HARVEST) continue;
+    if (save.autoCollectUntil !== undefined) {
+      if (autoHarvesterWorks(raw, health?.[String(id)] ?? raw.hp, outpost)) work.set(id, save.autoCollectUntil);
+      continue;
+    }
     if (outpost) {
       // An outpost harvester never stays full: `BRESOURCE.Setup` starts it
       // producing on every load (`BRESOURCE.as:507-517`) and the autobank

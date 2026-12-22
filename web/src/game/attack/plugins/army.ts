@@ -24,11 +24,13 @@ import { ArmyPanel } from "@/ui/attack/ArmyPanel";
 export interface TestFlavour {
   /** A made-up army: keep no last army and save no champion's Mode. */
   readonly test?: boolean;
+  /** An event army with its own roster and no access to the permanent champion save. */
+  readonly isolated?: boolean;
 }
 
 /** The bucket options of a flavour; the drop package passes the same ones. */
 export const bucketOptionsOf = (flavour: TestFlavour): BucketOptions | undefined =>
-  flavour.test ? { storage: null } : undefined;
+  flavour.test || flavour.isolated ? { storage: null } : undefined;
 
 /** The army package, in a real attack's flavour or a Baiter test's. */
 export const createArmyPlugin =
@@ -54,7 +56,7 @@ export const createArmyPlugin =
       // #220). Only a preference: this attack's fling carries the Mode itself,
       // so a failed save costs nothing but the memory. A test champion is
       // made up, so there is nothing to remember it on.
-      ...(flavour.test
+      ...(flavour.test || flavour.isolated
         ? {}
         : {
             onStanceChange: (t: number, stance: ChampionStance) => {

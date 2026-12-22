@@ -1,6 +1,5 @@
 import { LOCKER_KEYS, lockerActions, type LockerActions } from "@/api/yardMonsters";
 import { academyLevel } from "@/game/monsters/housingSummary";
-import { monsterPortrait, showPortrait } from "@/game/portraits";
 import {
   cancelRefund,
   finishPrice,
@@ -17,7 +16,7 @@ import {
   type RunningUnlock,
   type UnlockGate,
 } from "@/game/monsters/lockerModel";
-import { monsterEntry, type MonsterEntry } from "@/game/monsters/monsterCatalogue";
+import { monsterEntry } from "@/game/monsters/monsterCatalogue";
 import { monsterRealmOf, monsterWords, type MonsterRealm, type MonsterWords } from "@/game/monsters/realm";
 import { progressFraction } from "@/game/yard/jobs";
 import { YardChangeReason, type YardActionResult, type YardChange } from "@/game/yard/YardStore";
@@ -32,6 +31,7 @@ import { ShinyButton } from "@/ui/yard/ShinyButton";
 import { monsterStats, statGrid } from "./monsterNumbers";
 import { MonstersTabId, revealPicked, type MonstersFocus, type MonstersTab, type MonstersTabContext } from "./monstersTab";
 import { refusalText } from "@/ui/dom";
+import { describe, lockerCard, monsterPicture, researchDetailHead } from "./researchParts";
 
 /**
  * The Unlock tab: the Monster Locker (`docs/design/yard-buildings.md` §4.3).
@@ -357,21 +357,7 @@ export class LockerTab implements MonstersTab {
   private renderList(rows: readonly LockerRow[]): void {
     const items = rows.map((row) => {
       const item = document.createElement("li");
-      const button = document.createElement("button");
-      button.type = "button";
-      const grey = row.state.kind === "locked" || row.state.kind === "pit";
-      button.className = `hatch-monster locker-card locker-card--${row.state.kind}${grey ? " hatch-monster--locked" : ""}`;
-      button.dataset["monster"] = row.monster.id;
-      button.dataset["focusKey"] = `row-${row.monster.id}`;
-      const selected = row.monster.id === this.selected;
-      button.setAttribute("aria-pressed", String(selected));
-      button.addEventListener("click", () => this.select(row.monster.id));
-
-      const name = document.createElement("span");
-      // As the Hatch tab's cards: a long name a little smaller, so it is never cut with "…".
-      const letters = row.monster.name.length;
-      name.className = `hatch-monster__name${letters > 10 ? " hatch-monster__name--long" : ""}${letters > 8 ? " hatch-monster__name--mid" : ""}`;
-      name.textContent = row.monster.name;
+      let title = "";
       const state = document.createElement("span");
       state.className = "hatch-monster__note locker-card__state";
       const marks: Node[] = [];
@@ -381,7 +367,7 @@ export class LockerTab implements MonstersTab {
           word.className = "u-visually-hidden";
           word.textContent = "Unlocked";
           state.append(word);
-          button.title = `${row.monster.name}: unlocked`;
+          title = `${row.monster.name}: unlocked`;
           break;
         }
         case "unlocking": {
@@ -390,30 +376,33 @@ export class LockerTab implements MonstersTab {
           word.className = "u-visually-hidden";
           word.textContent = "Unlocking";
           state.append(word);
-          button.title = `${row.monster.name}: unlocking, ${duration(row.state.endsAt - this.store.now())} left`;
+          title = `${row.monster.name}: unlocking, ${duration(row.state.endsAt - this.store.now())} left`;
           marks.push(gameIcon("time", { decorative: true, className: "hatch-monster__lock" }));
           break;
         }
         case "available":
           state.append(resourceAmount("r3", formatShortPrice(row.monster.resource)));
-          button.title = `${row.monster.name}: ${formatAmount(row.monster.resource)} · ${duration(row.monster.time)}`;
+          title = `${row.monster.name}: ${formatAmount(row.monster.resource)} · ${duration(row.monster.time)}`;
           break;
         case "locked": {
           const where = this.realm === "inferno" ? this.words.locker : "Locker";
           // "Locker 4", not "Lv 4": the level is the Locker's, not the monster's (astra).
           state.textContent = `${where} ${row.state.need}`;
-          button.title = `${row.monster.name}: needs ${where} ${row.state.need}`;
+          title = `${row.monster.name}: needs ${where} ${row.state.need}`;
           marks.push(lockArt(26, "hatch-monster__lock"));
           break;
         }
         case "pit":
           state.textContent = `Pit ${row.state.floor}`;
-          button.title = `${row.monster.name}: Moloch's Pit floor ${row.state.floor} reward`;
+          title = `${row.monster.name}: Moloch's Pit floor ${row.state.floor} reward`;
           marks.push(lockArt(26, "hatch-monster__lock"));
           break;
       }
-      // The space keeps name and state two words for a screen reader.
-      button.append(monsterPicture(row.monster, "small", "hatch-monster__picture"), ...marks, name, " ", state);
+      const button = lockerCard({
+        monster: row.monster, kind: row.state.kind, selected: row.monster.id === this.selected,
+        select: () => this.select(row.monster.id), state, marks,
+      });
+      button.title = title;
       item.append(button);
       return item;
     });
@@ -437,21 +426,13 @@ export class LockerTab implements MonstersTab {
     const store = this.store;
     const level = academyLevel(store.save.academy, monster.id);
 
-    const head = document.createElement("div");
-    head.className = "locker-detail__head";
-    head.append(monsterPicture(monster, "portrait", "locker-detail__portrait"));
-    const heading = document.createElement("div");
-    heading.className = "locker-detail__heading";
-    const name = document.createElement("h3");
-    name.className = "locker-detail__name";
-    name.textContent = monster.name;
+    const { head } = researchDetailHead(monster);
     // The hatch cost and time are the Hatch tab's: here only what the monster is.
     const stats = statGrid(
       monsterStats(monster.id, level).filter((stat) => stat.label !== "Hatch cost" && stat.label !== "Hatch time"),
       this.realm,
     );
     stats.classList.add("locker-detail__stats");
-    heading.append(name);
     const details = document.createElement("button");
     details.type = "button";
     details.className = "btn btn--ghost hatch-info__details locker-detail__more";
@@ -461,7 +442,6 @@ export class LockerTab implements MonstersTab {
       this.detailsOpen = !this.detailsOpen;
       this.render();
     });
-    head.append(heading);
     // The numbers, then Details at the row's end: the name keeps the head's width.
     const facts = document.createElement("div");
     facts.className = "locker-detail__row";
@@ -632,48 +612,7 @@ const defaultSelection = (rows: readonly LockerRow[], running: RunningUnlock | n
   rows[0]?.monster.id ??
   null;
 
-/**
- * A monster's picture: the painted card for the card, the painted icon for a
- * row, or the game server's art where there is no painting (`game/portraits.ts`).
- * Decorative: the name is always beside it.
- */
-export const monsterPicture = (
-  monster: MonsterEntry,
-  size: "portrait" | "small",
-  className: string,
-): HTMLImageElement => {
-  const image = document.createElement("img");
-  image.className = `monster-picture ${className}`;
-  showPortrait(image, monsterPortrait(monster.id, size === "portrait" ? "card" : "icon"));
-  image.alt = "";
-  image.loading = "lazy";
-  image.decoding = "async";
-  return image;
-};
-
-/**
- * The game's blurb as nodes: its only markup is `<br>` and `<b>…</b>`
- * (`monsterCatalogue.ts`), drawn as a line break and bold. Everything else is
- * text, never parsed as HTML.
- */
-export const describe = (markup: string): Node[] => {
-  const nodes: Node[] = [];
-  let bold: HTMLElement | null = null;
-  for (const part of markup.split(/(<br\s*\/?>|<b>|<\/b>)/i)) {
-    const tag = part.toLowerCase();
-    if (tag.startsWith("<br")) nodes.push(document.createElement("br"));
-    else if (tag === "<b>") bold = document.createElement("strong");
-    else if (tag === "</b>") {
-      if (bold) nodes.push(bold);
-      bold = null;
-    } else if (part) {
-      if (bold) bold.append(part);
-      else nodes.push(document.createTextNode(part));
-    }
-  }
-  if (bold) nodes.push(bold);
-  return nodes;
-};
+export { describe, monsterPicture } from "./researchParts";
 
 /** The one line that says why Start is disabled; a putty (Sulfur) shortfall with its icon. */
 const gateLine = (gate: UnlockGate, realm: MonsterRealm): HTMLElement => {

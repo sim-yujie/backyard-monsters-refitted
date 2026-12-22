@@ -516,3 +516,26 @@ describe("the camp's health (owner, 2 Dec 2026)", () => {
     expect(root.querySelector<HTMLElement>(".base-window__bar-zone")?.style.width).toBe("10%");
   });
 });
+
+it("opens owned Dominion outposts and leaves ordinary transfers and relocation disabled", async () => {
+  const onViewYard = vi.fn();
+  const { root, plates } = await show(player({ mine: 1, b: 3 }), { options: { event: true, onViewYard } });
+  expect(plates()).toEqual([{ words: "Open outpost", on: true, primary: true }]);
+  root.querySelector<HTMLButtonElement>(".yard-card__row--main > button")!.click();
+  expect(onViewYard).toHaveBeenCalledOnce();
+  expect(root.querySelectorAll(".base-window__foot button:disabled").length).toBeGreaterThanOrEqual(2);
+});
+
+it("keeps a pressed Attack button attached across an event camp refresh", async () => {
+  const { root, base } = await show(camp(0), { options: { event: true } });
+  const attack = root.querySelector<HTMLButtonElement>(".base-window__attack")!;
+  attack.focus();
+  const observer = new MutationObserver(() => {});
+  observer.observe(attack.parentElement!, { childList: true });
+  base.update(camp(0));
+  base.refresh();
+  const detached = observer.takeRecords().some(record => [...record.removedNodes].includes(attack));
+  observer.disconnect();
+  expect(detached).toBe(false);
+  expect(document.activeElement).toBe(attack);
+});

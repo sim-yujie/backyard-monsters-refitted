@@ -17,7 +17,7 @@ import type { AchievementsDoor } from "@/ui/achievements/AchievementsDoor";
 import { addFriendButton } from "@/ui/friends/AddFriendButton";
 import { Hud } from "@/ui/Hud";
 import { ZoomControl } from "@/ui/ZoomControl";
-import type { CellPanelOptions, OwnFlinger, OwnMoves } from "./CellPanel";
+import type { CellPanelAction, CellPanelOptions, OwnFlinger, OwnMoves } from "./CellPanel";
 import { BaseWindow, isBaseCell } from "./BaseWindow";
 import { FindControl } from "./FindControl";
 import { HoverCard, type HoverCardContent } from "./HoverCard";
@@ -67,6 +67,11 @@ const ZOOM_LABELS = {
  */
 
 export interface MapRoomUiHandlers {
+  /** A separate event map has its own world size, no regular account actions or spending. */
+  event?: {
+    readonly worldSize: number;
+    readonly repeat?: () => CellPanelAction & { readonly button: HTMLButtonElement };
+  };
   onSceneSelect: (id: string) => void;
   onSignOut: () => void;
   /** Before the Account menu's achievements screen opens (#204): it docks where the cell panel does. */
@@ -210,6 +215,7 @@ export class MapRoomUi {
       scenes,
       onSceneSelect: handlers.onSceneSelect,
       onSignOut: handlers.onSignOut,
+      ...(handlers.event && { accountDisabled: true, spendingDisabled: true }),
       ...(handlers.onAchievementsOpen ? { onAchievementsOpen: handlers.onAchievementsOpen } : {}),
       ...(handlers.onVisitFriend ? { onVisitFriend: handlers.onVisitFriend } : {}),
       ...(handlers.onMessageFriend ? { onMessageFriend: handlers.onMessageFriend } : {}),
@@ -236,7 +242,10 @@ export class MapRoomUi {
       onBookmarkRemove: handlers.onBookmarkRemove,
     });
 
-    this.minimap = new Minimap({ onJump: (cell) => handlers.onJump(cell, "minimap") });
+    this.minimap = new Minimap({
+      onJump: (cell) => handlers.onJump(cell, "minimap"),
+      ...(handlers.event && { worldSize: handlers.event.worldSize }),
+    });
     // The Navigate panel and the world map sit behind one Find button (#176).
     const world = document.createElement("div");
     world.className = "mr2-find__world";
@@ -256,6 +265,11 @@ export class MapRoomUi {
     });
 
     this.tiltToggle = new TiltToggle((tilted) => this.handlers.onTiltToggle?.(tilted));
+    if (handlers.event && !handlers.onTiltToggle) {
+      this.tiltToggle.set({ available: true, tilted: false });
+      this.tiltToggle.element.disabled = true;
+      this.tiltToggle.element.title = "Monster Dominion uses the flat map.";
+    }
 
     this.rangeControl = new RangeControl({ onToggle: (on) => this.toggleRange(on) });
     this.filterControl = new MapFilterControl({
@@ -304,6 +318,11 @@ export class MapRoomUi {
   /** Puts a tool button at the head of the tool row: the Mail button (#193). */
   placeTool(element: HTMLElement): void {
     this.tools?.prepend(element);
+  }
+
+  placeEventActions(element: HTMLElement): void {
+    this.container?.append(element);
+    this.docks.push(element);
   }
 
   destroy(): void {
@@ -447,6 +466,10 @@ export class MapRoomUi {
     this.minimap.setSight(sources);
   }
 
+  setVisibleCells(cells: readonly OffsetCell[]): void {
+    this.minimap.setVisibleCells(cells);
+  }
+
   /** Revealed attacker bases (#331), own bases and outposts already excluded; see `Minimap.setAttackers`. */
   setAttackers(cells: readonly OffsetCell[]): void {
     this.minimap.setAttackers(cells);
@@ -491,7 +514,7 @@ export class MapRoomUi {
         quote: this.handlers.takeoverQuote,
         takeOver: this.handlers.takeOver,
         onTaken: this.handlers.onTakenOver,
-        decline: this.handlers.declineTakeover,
+        ...(!this.handlers.event && { decline: this.handlers.declineTakeover }),
         onDeclined: this.handlers.onTakeoverDeclined,
         modal: () => this.modal ?? this.container,
       });
@@ -500,6 +523,10 @@ export class MapRoomUi {
         autoAttackPlan && onRepeatAttack
           ? new AutoAttackControl({ plan: autoAttackPlan, onRepeat: onRepeatAttack })
           : null;
+      const eventRepeat = this.handlers.event?.repeat?.();
+      const extras: CellPanelAction[] = [this.takeover];
+      if (this.autoAttack) extras.unshift(this.autoAttack);
+      if (eventRepeat) extras.unshift(eventRepeat);
       const options: CellPanelOptions = {
         onClose: () => {
           if (!this.swappingPanel) this.handlers.onCellPanelClose();
@@ -523,14 +550,16 @@ export class MapRoomUi {
         ...(this.handlers.allianceOf ? { allianceOf: this.handlers.allianceOf } : {}),
         ...(this.handlers.myAlliance ? { myAlliance: this.handlers.myAlliance } : {}),
         onRangeToggle: (on) => this.toggleRange(on),
-        extraAction: this.autoAttack ? [this.autoAttack, this.takeover] : this.takeover,
-        addFriend: (payload: PlayerCell) =>
+        extraAction: extras,
+        ...(eventRepeat && { eventRepeat }),
+        ...(this.handlers.event && { event: true }),
+        ...(!this.handlers.event && { addFriend: (payload: PlayerCell) =>
           addFriendButton({
             userid: payload.uid,
             username: payload.n,
             friend: payload.fr === 1,
             className: "btn btn--outline mr2-cell__secondary",
-          }),
+          }) }),
       };
       this.cellPanel = new BaseWindow(options).mount(this.modal ?? this.container);
       this.cellPanel.setRangeOn(this.rangeOn);

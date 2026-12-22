@@ -140,12 +140,20 @@ export { formatClock };
 const destinationName = (scene: string): string =>
   scene === SceneName.YARD ? "your yard" : scene === SceneName.LOGIN ? "the sign-in screen" : "there";
 
+interface IsolatedBattle {
+  readonly target: AttackTarget;
+  readonly returnScene: string;
+  readonly seed: number;
+  readonly defending?: boolean;
+}
+
 export class AttackScene implements Scene {
   private readonly renderer = new YardRenderer();
   private readonly notices = new Notices();
   private readonly battleLayer = new Container();
   private presentation = new AttackPresentation();
   private readonly plugins: readonly AttackPlugin[];
+  private readonly isolated: IsolatedBattle | undefined;
   /**
    * A Wild Monster Baiter practice attack on the player's own yard (#126):
    * the Baiter scene is this scene with {@link BAITER_PLUGINS} and this set.
@@ -238,12 +246,18 @@ export class AttackScene implements Scene {
 
   constructor(
     plugins: readonly AttackPlugin[] = ATTACK_PLUGINS,
-    options: { practice?: boolean; watch?: boolean; raid?: boolean } = {},
+    options: {
+      practice?: boolean;
+      watch?: boolean;
+      raid?: boolean;
+      isolated?: IsolatedBattle;
+    } = {},
   ) {
     this.plugins = plugins;
     this.practice = options.practice ?? false;
     this.watching = options.watch ?? false;
     this.raiding = options.raid ?? false;
+    this.isolated = options.isolated;
     this.parts = attackScreenParts({ practice: this.practice, watching: this.watching, raiding: this.raiding });
     this.battleLayer.eventMode = "none";
   }
@@ -252,7 +266,10 @@ export class AttackScene implements Scene {
     this.context = context;
     this.viewportWidth = context.width;
     this.viewportHeight = context.height;
-    if (this.practice) {
+    if (this.isolated) {
+      this.target = this.isolated.target;
+      setScreenTune(this.isolated.defending ? "underAttack" : "attack");
+    } else if (this.practice) {
       this.run = consumeBaiterRun();
       // A friend's test fights on THEIR yard as the server served it (beta 9 #4).
       this.target = this.run ? (this.run.friend ? friendTarget(this.run, this.run.friend) : baiterTarget(this.run)) : null;
@@ -284,7 +301,7 @@ export class AttackScene implements Scene {
 
     // A raid has no HUD: nothing on it may be left until it is over. A live
     // attack has none either: the attack bar is the screen's top.
-    if (this.parts.hud) {
+    if (this.parts.hud && !this.isolated) {
       this.hud = new Hud({
         scenes: [
           { id: SceneName.MAP, label: "Map" },
@@ -487,6 +504,7 @@ export class AttackScene implements Scene {
   private async load(target: AttackTarget, context: SceneContext): Promise<void> {
     let response: BaseLoadResponse;
     try {
+      if (this.isolated && !target.load) throw new Error("The event battle did not load.");
       response = target.load ?? (await loadAttackOn(target));
       if (this.context !== context) return;
     } catch (caught) {
@@ -534,7 +552,9 @@ export class AttackScene implements Scene {
     // An attacker never sees a trap until it fires (`BTRAP.as:33-43`, #66);
     // the battle layer reveals each one as the engine reports it going off.
     // The player's own traps are no secret to them, on a defence replay too.
-    if (!this.practice && !this.raiding && !isDefenceWatch(this.watchRun)) concealTraps(this.renderer, yard);
+    if (!this.practice && !this.raiding && !isDefenceWatch(this.watchRun) && !this.isolated?.defending) {
+      concealTraps(this.renderer, yard);
+    }
     // The defender's pens, as Flash drew them on an attacked yard (#159):
     // scenery in the yard's own containers, never in the battle layer, so no
     // creep targets them and no count includes them. The caged champion is
@@ -558,6 +578,7 @@ export class AttackScene implements Scene {
     const raidRun = this.raidRun;
     const session = new AttackSession({
       target: { ...target, load: response },
+      ...(this.isolated ? { seed: this.isolated.seed } : {}),
       ...(replay ? { seed: replay.seed, declareWar: replay.declareWar } : {}),
       ...(testReplay
         ? { seed: testReplay.seed }
@@ -570,7 +591,7 @@ export class AttackScene implements Scene {
       // to see it before the Descent's own attacks exist (Inferno WP 1.21).
       ...(import.meta.env.DEV && this.practice ? devDescentYard(window.location.search) : {}),
       // Dev only: `?monsterSkin=frost` draws the attacking side as the frost tribe (beta 10).
-      ...(import.meta.env.DEV ? devSkins(window.location.search) : {}),
+      ...(import.meta.env.DEV && !this.isolated ? devSkins(window.location.search) : {}),
       // Dev only, a practice fight: the frost skins fight with frost too (beta 10).
       ...(import.meta.env.DEV && this.practice ? devFrostOf(window.location.search) : {}),
       // Dev only, a practice fight: `?frostmaw=1` the Frostmaw rules, `?throne=1` the Throne's Krampus too.
@@ -633,7 +654,12 @@ export class AttackScene implements Scene {
       guide: context.overlay.guide,
       battleLayer: this.battleLayer,
       notices: this.notices,
+      ...(this.isolated?.defending && { defending: true }),
       goToMap: () => {
+        if (this.isolated) {
+          context.goTo(this.isolated.returnScene);
+          return;
+        }
         // A Moloch tribe's or an Inferno player's map is the Inferno's, over the Inferno yard (WP 2.10, 3.5).
         // A pit floor's way back is the pit's window, over the Inferno yard (beta 12).
         if (target.pitFloor !== undefined) {
@@ -649,6 +675,10 @@ export class AttackScene implements Scene {
         context.goTo(SceneName.MAP);
       },
       goToOutpost: (outpostTarget: OwnYardTarget) => {
+        if (this.isolated) {
+          context.goTo(this.isolated.returnScene);
+          return;
+        }
         setOwnYardTarget(outpostTarget);
         context.goTo(SceneName.YARD);
       },
@@ -729,7 +759,7 @@ export class AttackScene implements Scene {
     this.measureDock();
     // No tips over a raid or a replay (an auto-attack's or a defence's): the
     // player has no army to pick or drop on it.
-    if (this.raiding || this.watching) return;
+    if (this.raiding || this.watching || this.isolated) return;
     // The tutorial's tips (issue #227); the attack strip is the screen's header.
     guideBus.emit("screen", {
       id: GuideScreen.ATTACK,
@@ -842,7 +872,9 @@ export class AttackScene implements Scene {
         : isDefenceWatch(this.watchRun)
           ? `Defence replay: ${this.watchRun.defence.attacker.name}`
           : this.watching && this.target
-            ? `Replay: ${this.target.name} camp`
+            ? this.isolated
+              ? this.isolated.defending ? "Defence replay" : `Replay: ${this.target.name}`
+              : `Replay: ${this.target.name} camp`
             : this.target
               ? `Attacking ${this.target.name}`
               : "Attack";
@@ -939,7 +971,7 @@ export class AttackScene implements Scene {
     // A raid cannot be stopped or left (quitting the game cancels it). A
     // defence replay has no Retreat either (owner, #362): Skip to end, or leave.
     retreat.hidden = this.raiding || isDefenceWatch(this.watchRun);
-    this.menu.element.hidden = !this.parts.menu;
+    this.menu.element.hidden = !this.parts.menu || !!this.isolated;
 
     // The shop boosts this battle is fought with (beta.4): hidden until the load says.
     const boosts = document.createElement("span");
@@ -1227,7 +1259,7 @@ export class AttackScene implements Scene {
           state.defenderLoss,
           state.phase === "ended" && this.session?.endedBy !== "left",
         )
-      : { damage: Math.floor(damageShown), loot: state.loot };
+      : { damage: Math.floor(damageShown), loot: this.isolated?.defending ? state.defenderLoss : state.loot };
     if (this.damage) {
       this.damage.textContent = `${readout.damage}%`;
     }
@@ -1258,7 +1290,7 @@ export class AttackScene implements Scene {
 
   /** The loot readout's side: won by the attacker, or the yard's loss in a defence replay. */
   private lootChange(): AmountChange {
-    return isDefenceWatch(this.watchRun) ? "loss" : "gain";
+    return isDefenceWatch(this.watchRun) || this.isolated?.defending ? "loss" : "gain";
   }
 
   private refreshStatus(state: AttackSessionState): void {
@@ -1319,6 +1351,10 @@ export class AttackScene implements Scene {
     const session = this.session;
     if (!context || !session || this.confirm) return;
     const state = session.state();
+    if (this.watching && this.isolated) {
+      context.goTo(this.isolated.returnScene);
+      return;
+    }
     if (state.phase === "ended") {
       after?.();
       return;

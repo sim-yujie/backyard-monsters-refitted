@@ -59,14 +59,10 @@ export const countTitleHolders = async (
   const params: unknown[] = [];
   titles.forEach((title, index) => {
     const source = ruleSource(title.rule, events);
-    parts.push(
-      `(SELECT count(*) FROM (
-          SELECT userid FROM bym.player_title WHERE title_id = ?
-          UNION
-          SELECT userid FROM ${source.table} WHERE ${source.where}
-        ) AS holders) AS "t${index}"`,
-    );
-    params.push(title.id, ...source.params);
+    const stored = "SELECT userid FROM bym.player_title WHERE title_id = ?";
+    const union = source ? ` UNION SELECT userid FROM ${source.table} WHERE ${source.where}` : "";
+    parts.push(`(SELECT count(*) FROM (${stored}${union}) AS holders) AS "t${index}"`);
+    params.push(title.id, ...(source?.params ?? []));
   });
   const [row] = await em.execute<Record<string, number | string>[]>(`SELECT ${parts.join(", ")}`, params);
   titles.forEach((title, index) => counts.set(title.id, Number(row?.[`t${index}`] ?? 0)));

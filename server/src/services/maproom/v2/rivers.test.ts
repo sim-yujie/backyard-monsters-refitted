@@ -6,6 +6,7 @@ import { generateNoise, getTerrainHeight } from "./generateMap.js";
 import {
   activeRiverEdges,
   buildRiverNetwork,
+  buildRiverNetworkFromHeights,
   cornerCells,
   cornerLinks,
   neighbourIndex,
@@ -210,6 +211,57 @@ describe("the same rivers every time", () => {
 
   test("the two shapes give different rivers for one world", () => {
     expect(riverNetwork(WORLDS[0]!, "pointy").rv).not.toEqual(riverNetwork(WORLDS[0]!, "flat").rv);
+  });
+});
+
+describe.each(SHAPES)("a 32 × 32 river network on %s-top hexes", (shape) => {
+  const size = { width: 32, height: 32 };
+
+  test("drains the supplied terrain across map seams and ends at water", () => {
+    const wrappedDistance = (a: number, b: number) => Math.min(Math.abs(a - b), 32 - Math.abs(a - b));
+    const field = Int16Array.from({ length: size.width * size.height }, (_, cell) => {
+      const x = cell % size.width;
+      const y = Math.floor(cell / size.width);
+      return 75 + 8 * (wrappedDistance(x, 24) + wrappedDistance(y, 4));
+    });
+    const network = buildRiverNetworkFromHeights("small test", shape, size, field, { share: 1 });
+    expect(network.rv).toHaveLength(field.length);
+    expect(network.next).toHaveLength(field.length * 2);
+    expect(network.sources.length).toBeGreaterThan(0);
+
+    let crossesSeam = false;
+    const links = [0, 0, 0];
+    const edges = [0, 0, 0];
+    for (const source of network.sources) {
+      let corner = source;
+      let steps = 0;
+      while (network.next[corner] !== -1 && steps++ < network.next.length) {
+        const next = network.next[corner]!;
+        cornerLinks(corner, shape, links, edges, size);
+        const link = links.indexOf(next);
+        expect(link).toBeGreaterThanOrEqual(0);
+        const edge = edges[link]!;
+        const cell = Math.floor(edge / 3);
+        const neighbour = neighbourIndex(cell, edge % 3, shape, size);
+        expect((network.rv[cell]! >> (2 * (edge % 3))) & 3).toBeGreaterThan(0);
+        expect(field[cell]!).toBeGreaterThan(Terrain.WATER3);
+        expect(field[neighbour]!).toBeGreaterThan(Terrain.WATER3);
+        expect(network.elevation[next]!).toBeLessThanOrEqual(network.elevation[corner]!);
+        if (Math.abs(cell % size.width - neighbour % size.width) > 1 ||
+          Math.abs(Math.floor(cell / size.width) - Math.floor(neighbour / size.width)) > 1) {
+          crossesSeam = true;
+        }
+        corner = next;
+      }
+      expect(network.water[corner]).toBe(1);
+    }
+    expect(crossesSeam).toBe(true);
+  });
+
+  test("rejects an incompatible height field or odd dimensions", () => {
+    expect(() => buildRiverNetworkFromHeights("small test", shape, size, new Int16Array(32))).toThrow(RangeError);
+    expect(() => buildRiverNetworkFromHeights("small test", shape, { ...size, width: 31 }, new Int16Array(31 * 32)))
+      .toThrow(RangeError);
   });
 });
 

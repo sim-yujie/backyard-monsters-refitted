@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
-import type { EventView } from "@/api/events";
+import type { DominionView, EventView } from "@/api/events";
 import { shortDate } from "@/game/events/eventsModel";
 import type { WeekendRun } from "@/game/weekend";
 import {
@@ -60,12 +60,111 @@ const list = (events: EventView[], over: Partial<Extract<EventsPanelView, { kind
 });
 
 const mounted = () => {
-  const options = { onClaimCalendar: vi.fn(), onClaimTier: vi.fn(), onRetry: vi.fn(), onClose: vi.fn() };
+  const options = { onClaimCalendar: vi.fn(), onClaimTier: vi.fn(), onRetry: vi.fn(), onClose: vi.fn(), onRegisterDominion: vi.fn() };
   const panel = new EventsPanel(options).mount(document.body);
   return { panel, options };
 };
 
 describe("EventsPanel", () => {
+  it("puts Dominion registration above the visible starting yard and season rules", () => {
+    const { panel } = mounted();
+    panel.render(list([], { dominion: {
+      startsAt: 4_000,
+      endsAt: 4_000 + 14 * 86_400,
+      nextAt: 4_000,
+      phase: "registration",
+      registered: false,
+      world: null,
+      players: [],
+    } }));
+
+    const card = panel.element.querySelector(".events-card--dominion")!;
+    const rules = card.querySelector(".dominion-rules")!;
+    const register = card.querySelector(".dominion-register")!;
+    expect(register.compareDocumentPosition(rules) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.textContent).toContain("14-day free-for-all on Map Room 2");
+    expect(rules.querySelector(".dominion-rules__yard")?.textContent).toContain("max-level buildings and blocks");
+    expect(rules.querySelector(".dominion-rules__yard")?.textContent).toContain("full resource storage");
+    expect(Array.from(rules.querySelectorAll(".dominion-rules__stat"), (stat) => stat.textContent)).toEqual([
+      "10×Hatching speed",
+      "5×Resource production",
+      "100Attacks per day",
+      "72 hoursFinal scoring window",
+    ]);
+    expect(rules.textContent).toContain("PvP opens on Day 2.");
+    expect(rules.textContent).toContain("Level 5 Krallen");
+    expect(rules.textContent).toContain("10M storage per resource");
+    expect(rules.textContent).toContain("your average Empire Points");
+    panel.close();
+  });
+
+  it("shows the practice shortcut before registration only when the server enables it", () => {
+    const { panel } = mounted();
+    const dominion: DominionView = {
+      startsAt: 4_000, endsAt: 8_000, nextAt: 4_000, phase: "registration",
+      registered: false, world: null, players: [],
+    };
+    panel.render(list([], { dominion }));
+    expect(panel.element.querySelector(".dominion-play")).toBeNull();
+    panel.render(list([], { dominion: { ...dominion, practice: true } }));
+    expect(panel.element.querySelector(".dominion-play")?.textContent).toBe("Play vs bots");
+    expect(panel.element.querySelector(".dominion-register")?.textContent).toBe("Register");
+    panel.close();
+  });
+
+  it("offers preparation to registered players and limits world entry to the assigned season", () => {
+    const { panel } = mounted();
+    const season: DominionView = {
+      startsAt: 4_000, endsAt: 8_000, nextAt: 4_000, phase: "registration",
+      registered: true, world: null, players: [],
+    };
+    const show = (dominion: DominionView) => panel.render(list([], { dominion }));
+    show(season);
+    expect(panel.element.querySelector(".dominion-prepare")?.textContent).toBe("Prepare yard");
+    expect(panel.element.querySelector(".dominion-world-entry")).toBeNull();
+    show({ ...season, phase: "battle" });
+    expect(panel.element.querySelector(".dominion-world-entry")).toBeNull();
+    show({ ...season, phase: "battle", world: 4 });
+    expect(panel.element.querySelector(".dominion-prepare")).toBeNull();
+    expect(panel.element.querySelector(".dominion-world-entry")?.textContent).toBe("Enter world");
+    show({ ...season, phase: "results", world: 4 });
+    expect(panel.element.querySelector(".dominion-world-entry")?.textContent).toBe("View standings");
+    panel.close();
+  });
+
+  it("keeps Dominion's roster private until the server reports results", () => {
+    const { panel, options } = mounted();
+    const season: DominionView = {
+      startsAt: 4_000,
+      endsAt: 8_000,
+      nextAt: 4_000,
+      phase: "registration",
+      registered: false,
+      world: 5,
+      players: [{ alias: "Redfang", username: "<b>Player 1</b>", you: false }],
+    };
+    panel.render(list([], { dominion: season }));
+    const root = panel.element;
+    expect(root.textContent).toContain("Monster Dominion");
+    expect(root.textContent).not.toContain("World 5");
+    expect(root.textContent).not.toContain("Redfang");
+    root.querySelector<HTMLButtonElement>(".dominion-register")?.click();
+    expect(options.onRegisterDominion).toHaveBeenCalledWith(season.startsAt);
+
+    panel.render(list([], { dominion: { ...season, phase: "finale", nextAt: season.endsAt, registered: true } }));
+    panel.tick(season.endsAt + 1);
+    expect(root.textContent).toContain("Redfang");
+    expect(root.textContent).not.toContain("Player 1");
+    expect(root.textContent).toContain("Updating event status");
+
+    panel.render(list([], { dominion: { ...season, phase: "results", nextAt: null, registered: true } }));
+    const roster = root.querySelector(".dominion-roster");
+    expect(roster?.textContent).toContain("Redfang");
+    expect(roster?.textContent).toContain("<b>Player 1</b>");
+    expect(roster?.querySelector("a,b")).toBeNull();
+    panel.close();
+  });
+
   it("shows the event, its countdown and every calendar day in its state", () => {
     const { panel } = mounted();
     panel.render(list([event()]));

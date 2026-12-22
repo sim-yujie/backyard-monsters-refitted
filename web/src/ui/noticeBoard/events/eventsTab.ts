@@ -1,4 +1,4 @@
-import type { EventView, Mr2WelcomeStatus, RookiePassStatus } from "@/api/events";
+import type { DominionView, EventView, Mr2WelcomeStatus, RookiePassStatus } from "@/api/events";
 import { CRYSTAL_ICON } from "@/game/events/crystals";
 import { calendarDays, payingClaimableTiers, sortEvents, type CountdownTimes } from "@/game/events/eventsModel";
 import { FIRST_OPEN_ART } from "@/game/maproom/takeover";
@@ -13,6 +13,22 @@ import { STARTER_KIT_SUMMARIES } from "@/game/yard/starterKits";
 import { el } from "@/ui/dom";
 import { formatCountdown } from "@/ui/format";
 import { calendarKey, EventCards, nextText, rewardBadge, tierKey, type EventsPanelView } from "@/ui/events/EventsPanel";
+import {
+  DOMINION_IDENTITY_TEXT,
+  DOMINION_REGISTER_KEY,
+  DOMINION_TITLE,
+  dominionCard,
+  dominionPracticeButton,
+  dominionPrepareButton,
+  dominionRefusal,
+  dominionRegisterButton,
+  dominionStatusText,
+  dominionTime,
+  dominionWorldButton,
+  enterDominionPractice,
+  enterDominionWorld,
+  prepareDominionYard,
+} from "@/ui/events/dominionCard";
 import { mr2WelcomeCard, WELCOME_TITLE, welcomeDaysText, welcomeLeftText, welcomeStartsText } from "@/ui/events/mr2WelcomeCard";
 import { passDay, passDaysOf } from "@/ui/events/passTimeline";
 import { ROOKIE_CLAIM_KEY, ROOKIE_TITLE, rookieNextText, rookiePassCard } from "@/ui/events/rookiePassCard";
@@ -767,6 +783,75 @@ const mainYardPoster: PosterSpec = {
   },
 };
 
+const dominionArt = (): string => paintedArt("dominion")!;
+
+const dominionActions = (ctx: BoardContext, source: EventsSource, view: ListView, dominion: DominionView) => ({
+  claiming: view.claiming === DOMINION_REGISTER_KEY,
+  refusal: view.refusal?.key === DOMINION_REGISTER_KEY ? view.refusal.message : null,
+  onRegister: source.options.onRegisterDominion ? () => source.options.onRegisterDominion?.(dominion.startsAt) : null,
+  onPractice: () => enterDominionPractice(() => leaveBoard(ctx, () => undefined)),
+  onPlay: () => enterDominionWorld(() => leaveBoard(ctx, () => undefined), dominion),
+  onPrepare: () => prepareDominionYard(() => leaveBoard(ctx, () => undefined), dominion.startsAt),
+});
+
+const openDominionBig = (ctx: BoardContext, source: EventsSource): void => {
+  const content = (): HTMLElement => {
+    const view = source.view();
+    const box = el("div", "nb-big__card");
+    if (view.kind === "list" && view.dominion) {
+      box.append(dominionCard(view.dominion, view.now, dominionActions(ctx, source, view, view.dominion)));
+    } else {
+      box.append(el("p", "nb-poster__line", "This season is unavailable."));
+    }
+    tickRoot(box);
+    return box;
+  };
+  const big = openBigView({
+    ctx,
+    kind: "event",
+    title: DOMINION_TITLE,
+    art: dominionArt(),
+    content,
+    onClose: () => {
+      if (bigFor?.id === "monster-dominion") bigFor = null;
+    },
+  });
+  if (big) bigFor = { id: "monster-dominion", refresh: () => big.refresh() };
+};
+
+const dominionPoster = (ctx: BoardContext, source: EventsSource, view: ListView, dominion: DominionView): PosterSpec => ({
+  id: "monster-dominion",
+  kind: "event",
+  title: DOMINION_TITLE,
+  newKey: `dominion:${dominion.startsAt}${dominion.phase === "results" ? ":results" : ""}`,
+  build: () => {
+    const body = tickingBody("nb-ev nb-dominion");
+    const actions = dominionActions(ctx, source, view, dominion);
+    const art = paintedBand(dominionArt());
+    const open = () => openDominionBig(ctx, source);
+    art.addEventListener("click", open);
+    body.append(art, posterHead(DOMINION_TITLE, "14-day free-for-all"), el("p", "nb-poster__line", dominionStatusText(dominion)));
+    if (dominion.phase === "registration") body.append(el("p", "nb-poster__sub", DOMINION_IDENTITY_TEXT));
+    const time = dominionTime(dominion, view.now);
+    if (time) body.append(time);
+    const refusal = dominionRefusal(actions.refusal);
+    if (refusal) body.append(refusal);
+    const register = dominionRegisterButton(dominion, actions);
+    register?.classList.add("nb-btn");
+    const play = dominionWorldButton(dominion, actions);
+    play?.classList.add("nb-btn");
+    const prepare = dominionPrepareButton(dominion, actions);
+    prepare?.classList.add("nb-btn");
+    const practice = dominionPracticeButton(dominion, actions);
+    practice?.classList.add("nb-btn");
+    if ((play || prepare || register) && practice) practice.classList.replace("btn--primary", "btn--ghost");
+    const info = posterButton(dominion.phase === "registration" ? "Rules" : "View", open, "ghost");
+    info.classList.add("nb-btn--view");
+    body.append(footRow(play, prepare, register, practice, info));
+    return glassCard(body, art);
+  },
+});
+
 /** Every poster of the tab, in order. */
 export const eventPosters = (ctx: BoardContext, source: EventsSource): PosterSpec[] => {
   const view = source.view();
@@ -775,6 +860,7 @@ export const eventPosters = (ctx: BoardContext, source: EventsSource): PosterSpe
   const posters: PosterSpec[] = [];
   const waiting = view.clearsWaiting ?? 0;
   if (waiting > 0 && source.options.onOpenClearPick) posters.push(prizePoster(source, waiting));
+  if (view.dominion) posters.push(dominionPoster(ctx, source, view, view.dominion));
   const waves = active.filter(isWaveEvent);
   for (const event of waves) posters.push(wavePoster(ctx, source, event, view));
   const weekend = weekendPoster(source, view);

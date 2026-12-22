@@ -80,6 +80,8 @@ export interface AccountMenuOptions {
   /** The signed-in player's name; null or empty when the server sent none. */
   readonly name: string | null | undefined;
   readonly onSignOut: () => void;
+  /** Keep the profile badge visible when the scene has no account actions. */
+  readonly disabled?: boolean;
   /** The avatar, and the picker in Settings; without it there is neither. */
   readonly avatar?: AccountAvatar;
   /**
@@ -261,6 +263,7 @@ export class AccountMenu {
     }
     this.button.setAttribute("aria-haspopup", "true");
     this.button.setAttribute("aria-expanded", "false");
+    this.button.disabled = options.disabled === true;
     this.button.addEventListener("click", () => this.toggle(this.list.hidden));
 
     this.list = document.createElement("div");

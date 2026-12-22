@@ -11,6 +11,8 @@ export const SceneName = {
   MAP_ROOM_1: "maproom1",
   MAP_ROOM_2: "maproom2",
   YARD: "yard",
+  DOMINION: "dominion",
+  DOMINION_ATTACK: "dominion-attack",
   /** An attack on a foreign yard; opened through `game/attack/attackTarget`. */
   ATTACK: "attack",
   /**

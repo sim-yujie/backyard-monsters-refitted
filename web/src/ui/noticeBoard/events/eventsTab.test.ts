@@ -5,7 +5,9 @@ import type { WeekendRun } from "@/game/weekend";
 import type { YardMounts } from "@/game/yard/yardPlugins";
 import type { EventsPanelOptions, EventsPanelView } from "@/ui/events/EventsPanel";
 import type { BoardContext, PosterSpec } from "../contract";
-import { eventsSource, resetEventsSource, setEventsSource, tickEventsBoard, tickRoot, type EventsSource } from "./eventsSource";
+import { NoticeBoard } from "../NoticeBoard";
+import { registerBoardTab, resetBoardTabs } from "../contract";
+import { eventsChanged, eventsSource, resetEventsSource, setEventsSource, tickEventsBoard, tickRoot, type EventsSource } from "./eventsSource";
 
 const wave = vi.hoisted(() => ({ calls: 0 }));
 vi.mock("@/game/yard/plugins/waves", () => ({ callNextWave: () => (wave.calls += 1) }));
@@ -174,6 +176,127 @@ afterEach(() => {
 });
 
 describe("the Events tab's posters", () => {
+  it("confirms registration on the pinned Dominion card without leaving the board", () => {
+    const ctx = ctxOf();
+    const season = {
+      startsAt: NOW + DAY, endsAt: NOW + 15 * DAY, nextAt: NOW + DAY,
+      phase: "registration" as const, registered: false, world: null, players: [],
+    };
+    const source = sourceOf(listView({ dominion: season }));
+    const register = vi.fn(() => {
+      season.registered = true;
+      eventsChanged();
+    });
+    source.options.onRegisterDominion = register;
+    setEventsSource(source);
+    registerBoardTab(eventsTab);
+    const board = new NoticeBoard({ container: ctx.mounts.overlay.modal, ctx, tab: "events" });
+    ctx.changed = () => board.update();
+    try {
+      const card = () => board.element.querySelector<HTMLElement>('[data-poster="monster-dominion"]')!;
+      expect(card().querySelector("a")).toBeNull();
+      press(card(), "Rules");
+      const details = board.element.querySelector(".nb-big__sheet")!;
+      expect(details.textContent).toContain("Level 10 Town Hall");
+      expect(details.textContent).toContain("10×Hatching speed");
+      expect(details.textContent).toContain("5×Resource production");
+      expect(details.textContent).toContain("PvP opens on Day 2");
+      expect(register).not.toHaveBeenCalled();
+      board.element.querySelector<HTMLButtonElement>(".nb-big__close")!.click();
+      expect(card().querySelector("img")?.src).toContain("poster-dominion-modern.webp");
+      press(card(), "Register");
+      expect(register).toHaveBeenCalledExactlyOnceWith(season.startsAt);
+      expect(board.tab).toBe("events");
+      expect(card().textContent).toContain("You're registered");
+      expect(card().textContent).toContain("Event starts in");
+      expect(card().querySelector(".dominion-register")).toBeNull();
+      expect(ctx.closed).toBe(0);
+    } finally {
+      board.close();
+      resetBoardTabs();
+    }
+  });
+
+  it("lets players register for Monster Dominion and displays aliases when the season is live", () => {
+    const ctx = ctxOf();
+    const dominion = {
+      startsAt: NOW + DAY,
+      endsAt: NOW + 15 * DAY,
+      nextAt: NOW + DAY,
+      phase: "registration" as const,
+      registered: false,
+      world: null,
+      players: [],
+    };
+    const source = sourceOf(listView({ dominion }));
+    source.options.onRegisterDominion = vi.fn();
+    const poster = byId(eventPosters(ctx, source), "monster-dominion");
+    expect(poster.title).toBe("Monster Dominion");
+    const root = poster.build(ctx);
+    expect(root.textContent).toContain("Only your world sees your username after the event.");
+    press(root, "Register");
+    expect(source.options.onRegisterDominion).toHaveBeenCalledWith(dominion.startsAt);
+    expect(root.querySelector(".dominion-play")).toBeNull();
+
+    const live = sourceOf(listView({ dominion: {
+      ...dominion,
+      phase: "battle",
+      registered: true,
+      world: 8,
+      players: [{ alias: "Muckjaw", username: "Private Name", you: true }],
+    } }));
+    const board = document.createElement("div");
+    board.className = "nb";
+    const cork = document.createElement("div");
+    cork.className = "nb__board";
+    board.append(cork);
+    ctx.mounts.overlay.modal.append(board);
+    const liveRoot = byId(eventPosters(ctx, live), "monster-dominion").build(ctx);
+    press(liveRoot, "View");
+    expect(cork.textContent).toContain("World 8 roster");
+    expect(cork.textContent).toContain("Muckjaw");
+    expect(cork.textContent).not.toContain("Private Name");
+  });
+
+  it("offers Play vs bots on the Dominion poster and in Rules before registration", () => {
+    const ctx = ctxOf();
+    const source = sourceOf(listView({ dominion: {
+      startsAt: NOW + DAY,
+      endsAt: NOW + 15 * DAY,
+      nextAt: NOW + DAY,
+      phase: "registration",
+      registered: false,
+      practice: true,
+      world: null,
+      players: [],
+    } }));
+    const board = document.createElement("div");
+    board.className = "nb";
+    const cork = document.createElement("div");
+    cork.className = "nb__board";
+    board.append(cork);
+    ctx.mounts.overlay.modal.append(board);
+    const poster = byId(eventPosters(ctx, source), "monster-dominion").build(ctx);
+    expect(poster.querySelector(".dominion-play")?.textContent).toBe("Play vs bots");
+    press(poster, "Rules");
+    expect(cork.querySelector(".dominion-play")?.textContent).toBe("Play vs bots");
+  });
+
+  it("replaces registration with preparation, world entry and results as the season progresses", () => {
+    const ctx = ctxOf();
+    const dominion = {
+      startsAt: NOW, endsAt: NOW + 14 * DAY, nextAt: NOW + DAY, phase: "registration" as const,
+      registered: true, practice: true, world: null, players: [],
+    };
+    const labels = (season: NonNullable<Extract<EventsPanelView, { kind: "list" }>["dominion"]>) => {
+      const poster = byId(eventPosters(ctx, sourceOf(listView({ dominion: season }))), "monster-dominion").build(ctx);
+      return [...poster.querySelectorAll<HTMLButtonElement>(".nb-ev__foot button")].map((button) => button.textContent);
+    };
+    expect(labels(dominion)).toEqual(["Prepare yard", "Play vs bots", "Rules"]);
+    expect(labels({ ...dominion, phase: "battle", world: 1 })).toEqual(["Enter world", "Play vs bots", "View"]);
+    expect(labels({ ...dominion, phase: "results", world: 1 })).toEqual(["View standings", "Play vs bots", "View"]);
+  });
+
   it("puts the prize, the wave event, the weekend, the pass, the other events and Coming up in that order", () => {
     const posters = eventPosters(ctxOf(), sourceOf(listView()));
     expect(posters.map((one) => one.id)).toEqual([

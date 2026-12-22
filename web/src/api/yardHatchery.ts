@@ -306,6 +306,7 @@ export interface HatcheryActions {
     target: HatchTarget,
     slot: number,
     count: number | "all",
+    expectedMonster?: string,
   ): Promise<YardActionResult<HatcheryRemoveReport>>;
   /** Clear all: every waiting stack of the target's queue. */
   clear(target: HatchTarget): Promise<YardActionResult<HatcheryClearReport>>;

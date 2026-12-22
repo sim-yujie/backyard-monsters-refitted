@@ -1,9 +1,11 @@
 import type {
+  ApplyLayoutResponse,
   BaseLoadResponse,
   BuildingDataMap,
   BuildingHealthData,
   FiredTrap,
   Layout,
+  LayoutPayload,
   MushroomSave,
   Resources,
   TrapPlacement,
@@ -77,7 +79,7 @@ import {
 } from "@/ui/yard/PlannerHelp";
 import { SearchPanel } from "@/ui/yard/SearchPanel";
 import { wallUpgradePanel, type WallUpgradePanel } from "@/ui/yard/WallUpgradePanel";
-import { YardPlannerLayouts } from "./YardPlannerLayouts";
+import { YardPlannerLayouts, type LayoutSlotStorage } from "./YardPlannerLayouts";
 import { YardPlannerBlueprints } from "./YardPlannerBlueprints";
 import { DRAFT_NAME, YardPlannerDraft } from "./YardPlannerDraft";
 
@@ -263,6 +265,11 @@ export interface YardPlannerOptions {
    * planner and the tribe yard editor keep no draft.
    */
   draftKey?: string;
+  /** An isolated yard uses its own slot storage and applies position changes only. */
+  positionEdits?: {
+    storage: LayoutSlotStorage;
+    apply(payload: LayoutPayload): Promise<ApplyLayoutResponse>;
+  };
 }
 
 export class YardPlanner {
@@ -437,12 +444,14 @@ export class YardPlanner {
       };
     }
 
+    const hasSlots = options.positionEdits !== undefined || hasLayoutSlots(options.yard);
     this.layouts = new YardPlannerLayouts({
       session: this.session,
       dock: this.dock,
       // An outpost has no layout slots (`BasePlanner.as:41`, #191): no panel, no Ctrl+S.
       // The Inferno yard has its own (owner decision 2026-10-29).
-      readOnly: this.readOnly || !hasLayoutSlots(options.yard),
+      readOnly: this.readOnly || !hasSlots,
+      ...(options.positionEdits && { storage: options.positionEdits.storage }),
       ...(options.baseid !== undefined ? { baseid: options.baseid } : {}),
       onLoad: (layout) => this.loadLayout(layout, false),
       onPreview: (layout) => this.loadLayout(layout, true),
@@ -463,7 +472,7 @@ export class YardPlanner {
     // visit showed comes back when the yard may use them.
     const yardKind = options.yard.kind;
     this.blueprints =
-      !this.readOnly && (yardKind === "main" || yardKind === "inferno")
+      !this.readOnly && !options.positionEdits && (yardKind === "main" || yardKind === "inferno")
         ? new YardPlannerBlueprints({
             session: this.session,
             dock: this.dock,
@@ -525,7 +534,11 @@ export class YardPlanner {
       onSnapshot: () => this.showSnapshot(),
       onExit: () => this.requestExit(),
       onMore: () => this.applySheet(),
-    }, { readOnly: this.readOnly, layouts: hasLayoutSlots(options.yard) });
+    }, {
+      readOnly: this.readOnly,
+      layouts: hasSlots,
+      positionOnly: options.positionEdits !== undefined,
+    });
     this.bar.mount(options.overlay);
     // A press on the planner's own bars and panels is work in it, as a plan
     // edit is (`refreshBar`): "Stay protected?" waits while the player is busy
@@ -1195,7 +1208,10 @@ export class YardPlanner {
         }
       }
 
-      const response = await applyLayout(this.session.payload(), this.options.baseid);
+      const payload = this.session.payload();
+      const response = await (this.options.positionEdits
+        ? this.options.positionEdits.apply(payload)
+        : applyLayout(payload, this.options.baseid));
       // Applied: the yard is the plan now, so the unsaved plan goes (owner, 20 Dec 2026).
       this.draft?.drop();
       this.options.onApplied(
@@ -1240,7 +1256,7 @@ export class YardPlanner {
    * Find's Walls row still works; `ids`, from a wall's own pop-up, picks those.
    */
   startWallPick(ids?: readonly number[]): void {
-    if (this.readOnly) return;
+    if (this.readOnly || this.options.positionEdits) return;
     // Many walls at once is a Yard Planner tool; one wall upgrades from its pop-up.
     if (this.toolLocked()) return;
     if (this.session.wallPicking && this.wallPanel) {
@@ -1305,7 +1321,7 @@ export class YardPlanner {
   }
 
   private async runWallUpgrade(ids: number[], level: number): Promise<void> {
-    if (this.readOnly || this.batching) return;
+    if (this.readOnly || this.batching || this.options.positionEdits) return;
     this.batching = true;
     try {
       const response = await postWallUpgrade(ids, level, this.options.baseid);
@@ -1346,6 +1362,7 @@ export class YardPlanner {
   }
 
   private showRearm(): void {
+    if (this.options.positionEdits) return;
     const traps = this.rearmTargets();
     this.openDialog(
       rearmPanel({
@@ -1363,7 +1380,7 @@ export class YardPlanner {
   }
 
   private async runRearm(traps: TrapPlacement[]): Promise<void> {
-    if (this.readOnly || this.batching) return;
+    if (this.readOnly || this.batching || this.options.positionEdits) return;
     this.batching = true;
     try {
       const response = await postTrapRearm(traps, this.options.baseid);
@@ -1553,6 +1570,7 @@ export class YardPlanner {
    * yard's, so none goes from there.
    */
   private readonly noteWork = (): void => {
+    if (this.options.positionEdits) return;
     notePlannerActivity(this.options.baseid === undefined ? this.planJson : undefined);
   };
 

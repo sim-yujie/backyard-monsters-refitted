@@ -1,0 +1,255 @@
+.events-card--dominion {
+  padding: var(--space-4);
+  border: 1px solid var(--colour-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.events-page > .events-card--dominion {
+  grid-column: 1 / -1;
+}
+
+.dominion-status,
+.dominion-description,
+.dominion-world,
+.dominion-time {
+  margin: 0;
+}
+
+.dominion-status,
+.dominion-world {
+  font-weight: 700;
+}
+
+.dominion-register,
+.dominion-play,
+.dominion-world-entry,
+.dominion-prepare {
+  align-self: start;
+}
+
+/* Keep D.A.V.E. above the controls. */
+.nb-dominion.nb-glass[data-glass-art="painted"] .nb-glass__bg .nb-ev__band-img {
+  object-position: center top;
+}
+
+.nb-dominion .dominion-time {
+  text-align: center;
+  align-self: center;
+  color: var(--nb-title);
+}
+
+.dominion-roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dominion-roster__player {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  align-items: baseline;
+  min-width: 0;
+  padding: var(--space-2);
+  overflow-wrap: anywhere;
+  border: 1px solid var(--colour-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.dominion-roster__you {
+  font-weight: 700;
+}
+
+.dominion-roster__name {
+  flex-basis: 100%;
+}
+
+.events-card--dominion .events-card__title {
+  color: var(--colour-text-strong);
+  overflow-wrap: anywhere;
+}
+
+.nb-big .events-card--dominion > .events-card__title {
+  padding-inline-end: 42px;
+}
+
+.dominion-preview-note {
+  margin: 0;
+  color: var(--colour-text-muted);
+  font-size: var(--text-sm);
+}
+
+.dominion-rules {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--colour-border-subtle);
+  container-type: inline-size;
+}
+
+.dominion-rules__title,
+.dominion-rules__heading,
+.dominion-rules__text {
+  margin: 0;
+}
+
+.dominion-rules__title,
+.dominion-rules__heading,
+.dominion-rules__number {
+  color: var(--colour-text-strong);
+}
+
+.dominion-rules__title {
+  font: var(--text-lg)/1.1 var(--font-display);
+}
+
+.dominion-rules__yard {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-3);
+  border: 1px solid var(--colour-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--colour-surface-sunken);
+}
+
+.dominion-rules__yard-icon,
+.dominion-rules__stat .game-icon {
+  flex: 0 0 auto;
+}
+
+.dominion-rules__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dominion-rules__stat {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--colour-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.dominion-rules__stat-words {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dominion-rules__number {
+  font: var(--text-lg)/1 var(--font-display);
+}
+
+.dominion-rules__label {
+  color: var(--colour-text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.dominion-rules__details {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.dominion-rules__heading {
+  margin-bottom: 3px;
+  font-size: var(--text-md);
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.dominion-rules__text {
+  color: var(--colour-text);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+@container (min-width: 540px) {
+  .dominion-rules__stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 245px) {
+  .dominion-rules__stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The NEW rosette sits on the artwork, well above this title. */
+.nb-poster .nb-dominion .nb-glass__panel .nb-poster__head {
+  padding-inline: 0;
+}
+
+/* Keep the full scene on narrow screens. */
+.nb-dominion .nb-glass__bg {
+  container-type: size;
+  background: #251419;
+}
+
+.nb-dominion.nb-glass[data-glass-art="painted"] .nb-glass__bg .nb-ev__band-img {
+  height: min(100%, 140cqw);
+  mask-image: linear-gradient(black 80%, transparent);
+}
+
+.nb-dominion.nb-glass .nb-glass__panel {
+  border-top: 1px solid #ffcd78;
+  background-color: rgb(28 13 18 / 60%);
+}
+
+.dominion-signup {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.dominion-signup .dominion-time {
+  flex: 1 1 145px;
+}
+
+.nb-dominion.nb-glass .nb-glass__window {
+  flex: 1 0 auto;
+  width: 100%;
+  min-height: 184px;
+  aspect-ratio: 1.36;
+}
+
+.nb-big .dominion-rules__heading {
+  color: var(--nb-title);
+}
+
+.win-bigposter .dominion-signup .dominion-register {
+  color: #122124;
+  text-shadow: none;
+}
+
+.nb-dominion .nb-ev__foot .nb-btn {
+  min-width: 72px;
+  padding-inline: 12px;
+}
+
+@media (max-width: 620px) {
+  .nb-dominion .nb-ev__foot .nb-btn {
+    min-width: 61px;
+    padding-inline: 8px;
+    font-size: 14px;
+  }
+
+  .nb-dominion .nb-ev__foot .nb-btn.btn--primary {
+    flex-basis: 100%;
+  }
+}

@@ -184,7 +184,9 @@ export const infernoYardPlugin: YardPlugin = (mounts) => {
     const started = performance.now();
     const step = (now: number): void => {
       const framesLeft = SHAKE_FRAMES - Math.floor(((now - started) / 1000) * SHAKE_FPS);
-      if (!alive || framesLeft <= 0) {
+      // Teardown already restored the pivot. A late frame must not touch the destroyed scene.
+      if (!alive) return;
+      if (framesLeft <= 0) {
         stopShake();
         return;
       }

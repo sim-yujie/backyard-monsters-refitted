@@ -25,7 +25,7 @@ import { liquidGlass } from "./liquidGlass";
  * neon painted `frostmaw`; Codex sol painted the rest (prompts and takes in `art-samples/nb-posters2`;
  * `christmas`, Octo-ooze trimming the tree, in `art-samples/nb-comingup`, owner's pick 17 Dec 2026).
  */
-export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "christmas", "frostmaw", "krallen", "monster-madness", "rookie", "weekend"]);
+export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "christmas", "dominion", "frostmaw", "krallen", "monster-madness", "rookie", "weekend"]);
 
 /** Which painted poster an event would wear, painted yet or not. */
 export const paintedName = (event: Pick<EventView, "id" | "kind">): string | null => {

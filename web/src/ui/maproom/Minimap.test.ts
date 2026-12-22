@@ -28,6 +28,18 @@ const press = (element: HTMLElement, key: string, shiftKey = false): KeyboardEve
 };
 
 describe("Minimap from the keyboard (#153)", () => {
+  it("wraps the marker over a Dominion seam and jumps to the real cell", () => {
+    const onJump = vi.fn();
+    const minimap = new Minimap({ onJump, worldSize: 32 }).mount(document.body);
+    minimap.setViewport({ minCol: 30, maxCol: 32, minRow: -1, maxRow: 1 });
+    minimap.element.focus();
+    press(minimap.element, "ArrowRight");
+    press(minimap.element, "ArrowUp");
+    press(minimap.element, "Enter");
+    expect(onJump).toHaveBeenCalledWith({ col: 0, row: 31 });
+    minimap.destroy();
+  });
+
   it("jumps to the viewport's centre on Enter when the marker has not moved", () => {
     const { element, onJump, minimap } = make();
     element.focus();

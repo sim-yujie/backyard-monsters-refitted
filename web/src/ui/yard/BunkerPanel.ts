@@ -290,7 +290,7 @@ export class BunkerPanel {
         : row.locked
           ? "Locked: unlock it in the Monster Locker"
           : `${formatAmount(row.price)} Shiny each · ${formatAmount(row.each)} space`;
-    item.append(nameBlock(monster.id, sub));
+    item.append(bunkerMonsterName(monster.id, sub));
     if (row.locked) {
       item.classList.add("bunker__row--locked");
       return item;
@@ -436,7 +436,7 @@ export class BunkerPanel {
     item.className = "bunker__row";
     item.dataset["monster"] = id;
     item.append(
-      nameBlock(id, `${formatAmount(count)} inside · ${formatAmount(spaceEach(this.store.save, id) * count)} space`),
+      bunkerMonsterName(id, `${formatAmount(count)} inside · ${formatAmount(spaceEach(this.store.save, id) * count)} space`),
     );
 
     const stepper = new QuantityStepper({
@@ -597,7 +597,7 @@ const strong = (text: string): HTMLElement => {
 };
 
 /** A monster's picture, name and one line under it. */
-const nameBlock = (id: string, sub: string): HTMLElement => {
+export const bunkerMonsterName = (id: string, sub: string): HTMLElement => {
   const monster = monsterEntry(id)!;
   const block = document.createElement("span");
   block.className = "bunker__name";

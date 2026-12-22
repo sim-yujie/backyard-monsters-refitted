@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
 
 import { AVAILABLE_ACHIEVEMENTS } from "./achievements.js";
-import { TITLE_ID_MAX, TITLES, titleById, titlesInPlay } from "./titles.js";
+import { DOMINION_CHAMPION_TITLE_ID, TITLE_ID_MAX, TITLES, titleById, titlesInPlay } from "./titles.js";
 import { ladderTops, ruleSql } from "../services/titles/titles.js";
 
 /** The title catalogue (beta 12) and the SQL each rule asks. */
 describe("titles", () => {
-  test("twenty titles, ids unique, short and lower-case", () => {
-    expect(TITLES).toHaveLength(20);
+  test("title ids are unique, short and lower-case", () => {
+    expect(TITLES).toHaveLength(21);
     const ids = TITLES.map((title) => title.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) {
@@ -52,7 +52,7 @@ describe("titles", () => {
   test("each rule's SQL has one placeholder for the player and one per parameter", () => {
     for (const title of TITLES) {
       const test = ruleSql(title.rule);
-      if (title.rule.kind === "achievement") {
+      if (title.rule.kind === "achievement" || title.rule.kind === "awarded") {
         expect(test).toBeNull();
         continue;
       }
@@ -60,6 +60,12 @@ describe("titles", () => {
       const placeholders = (test!.sql.match(/\?/g) ?? []).length;
       expect(placeholders).toBe(1 + test!.params.length);
     }
+  });
+
+  test("Dominion Champion is a direct award and cannot be earned by opening the picker", () => {
+    const title = titleById(DOMINION_CHAMPION_TITLE_ID)!;
+    expect(title).toMatchObject({ name: "Dominion Champion", group: "event", rule: { kind: "awarded" } });
+    expect(ruleSql(title.rule)).toBeNull();
   });
 
   test("wave titles look at wave event runs, bonus waves as 31 and 32", () => {

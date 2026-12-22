@@ -1,7 +1,6 @@
-import type { ChampionSaveEntry } from "@/api/types";
 import type { Defence, DefenceReplayPayload, DefenceReplayResponse } from "@/api/defences";
 import type { AttackRoster, AttackTarget, SiegeInventory } from "@/game/attack/attackTarget";
-import { flungOf } from "@/game/attack/attackSave";
+import { flungChampionsOf, flungOf } from "@/game/attack/attackSave";
 import { RESOURCE_KEYS, parseDefenderForces, type FlingEvent, type ResourceAmounts } from "@/game/combat/rules";
 import manifest from "@/game/combat/rules/MANIFEST.json";
 import { KRAMPUS_BY_LEVEL_RULES, rulesPlay } from "@/game/combat/rules/rulesCompat";
@@ -113,39 +112,6 @@ export const defenceWatchOf = (
 };
 
 /**
- * The attacker's champions the battle flings, as save entries: the stored
- * one for each type flung, or, when none was stored, what the fling says of
- * it. The battle layer starts their sheets from these; the fling events carry
- * what each fights with.
- */
-const flungChampions = (run: DefenceWatch, events: readonly FlingEvent[]): ChampionSaveEntry[] => {
-  const stored = Array.isArray(run.replay.champion) ? (run.replay.champion as unknown[]) : [];
-  const champions: ChampionSaveEntry[] = [];
-  const seen = new Set<number>();
-  for (const event of events) {
-    if (event.kind !== "fling" || !event.champion || seen.has(event.champion.t)) continue;
-    const { t, l, pl, fb } = event.champion;
-    seen.add(t);
-    const entry = stored.find(
-      (one): one is Record<string, unknown> =>
-        typeof one === "object" && one !== null && (one as { t?: unknown }).t === t,
-    );
-    champions.push({
-      ...entry,
-      t,
-      l: typeof entry?.l === "number" ? entry.l : l,
-      hp: typeof entry?.hp === "number" ? entry.hp : 0,
-      ft: typeof entry?.ft === "number" ? entry.ft : 0,
-      fd: typeof entry?.fd === "number" ? entry.fd : 0,
-      fb: typeof entry?.fb === "number" ? entry.fb : (fb ?? 0),
-      pl: typeof entry?.pl === "number" ? entry.pl : (pl ?? 0),
-      status: 0,
-    });
-  }
-  return champions;
-};
-
-/**
  * The defence's roster: exactly what the battle flings, at the levels and
  * ranks it fought at, the attacker's flung champions, and their siege.
  * Nothing is sent from it: the session plays the fought log.
@@ -154,7 +120,7 @@ export const defenceRoster = (run: DefenceWatch, events: readonly FlingEvent[]):
   monsters: flungOf(events),
   levels: { ...run.replay.levels },
   ...(run.replay.ranks ? { ranks: { ...run.replay.ranks } } : {}),
-  champions: flungChampions(run, events),
+  champions: flungChampionsOf(events, run.replay.champion),
   flingerLevel: 0,
   catapultLevel: 0,
   sources: [],

@@ -292,12 +292,36 @@ export class YardSwitcher {
 
   /** Every yard the list shows, in its order, the open one marked; empty while unbound. */
   get entries(): OwnYardEntry[] {
+    if (this.destinations) return this.destinations;
     const store = this.binding?.store;
     return store ? ownYardsOf(store.save, store.target, outpostLabels()) : [];
   }
 
+  private destinations: OwnYardEntry[] | null = null;
+
+  /** Event yards have their own destinations and never edit permanent outpost labels. */
+  setDestinations(entries: OwnYardEntry[], label: string, detail: string, hint: string): void {
+    this.destinations = entries;
+    this.element.hidden = false;
+    this.prev.hidden = this.next.hidden = true;
+    this.element.classList.add("yard-switcher--alone");
+    const outpost = entries.some(entry => entry.current && entry.target.kind === "outpost");
+    const art = outpost ? "outpost" : "townhall";
+    if (this.where.dataset.art !== art) {
+      this.where.dataset.art = art;
+      this.where.replaceChildren(gameIcon(art, { size: 32, decorative: true, className: "yard-switcher__icon" }));
+    }
+    this.count.hidden = false;
+    this.count.textContent = label + "\n" + detail;
+    this.button.setAttribute("aria-label", `Switch yards. ${label}. ${detail}.`);
+    this.button.title = hint;
+    if (this.open) this.renderList();
+  }
+
   /** The own yard's binding, or null to hide the switcher (the map, a visit). */
   bind(binding: YardUiBinding | null): void {
+    this.destinations = null;
+    delete this.where.dataset.art;
     this.binding = binding;
     this.editing = null;
     this.toggle(false);
@@ -319,6 +343,7 @@ export class YardSwitcher {
   }
 
   private render(): void {
+    if (this.destinations) return;
     const store = this.binding?.store;
     this.element.hidden = !store;
     this.drawer?.setAvailable(Boolean(store));
@@ -425,7 +450,7 @@ export class YardSwitcher {
     words.textContent = YARD_SWITCHER_TEXT.heading;
     const counts = make("span", "yard-switcher__counts");
     const total = make("span", "yard-switcher__outposts");
-    total.title = YARD_SWITCHER_TEXT.yardsTitle(yards);
+    total.title = this.destinations ? YARD_SWITCHER_TEXT.yards(yards) : YARD_SWITCHER_TEXT.yardsTitle(yards);
     total.textContent = YARD_SWITCHER_TEXT.yards(yards);
     counts.append(total);
     if (pinned > 0) {
@@ -472,7 +497,7 @@ export class YardSwitcher {
     item.title = entry.current ? `${entry.title}. You are here` : entry.title;
     if (entry.current) item.setAttribute("aria-current", "true");
     row.append(item);
-    if (!outpost) return row;
+    if (!outpost || this.destinations) return row;
 
     const pinWords = entry.pinned ? YARD_SWITCHER_TEXT.unpin : YARD_SWITCHER_TEXT.pin;
     const pin = make(
@@ -642,7 +667,7 @@ export class YardSwitcher {
 
   private showList(open: boolean): void {
     // Only a list on screen has a place to keep: a hidden one reads 0.
-    if (!open && this.open && this.rows.clientHeight > 0) lastListScroll = this.rows.scrollTop;
+    if (!this.destinations && !open && this.open && this.rows.clientHeight > 0) lastListScroll = this.rows.scrollTop;
     if (!open && this.editing && !this.editing.saving) {
       // Closing while typing keeps what was typed, as leaving the box does.
       const input = this.rows.querySelector<HTMLInputElement>(".yard-switcher__input");
@@ -658,8 +683,11 @@ export class YardSwitcher {
       this.renderList();
       this.fitList();
       // Where the player left it (owner, 28 Nov 2026), then the open yard in view (neon, round 1).
-      if (lastListScroll !== null) this.rows.scrollTop = lastListScroll;
-      this.revealCurrent();
+      if (this.destinations) this.rows.scrollTop = 0;
+      else {
+        if (lastListScroll !== null) this.rows.scrollTop = lastListScroll;
+        this.revealCurrent();
+      }
       this.markScrolled();
     }
   }

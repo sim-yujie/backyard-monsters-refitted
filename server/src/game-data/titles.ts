@@ -7,7 +7,7 @@
  * name" column); the ids are round 1's and never change, so a rename never
  * takes a title away. The client shows them in caps on the player card.
  *
- * Every title is worked out from data the game already keeps
+ * Most titles are worked out from data the game already keeps
  * (`services/titles/titles.ts`), so players who earned one before titles
  * existed have it the first time they look (backfill). Once worked out, a
  * title is stored for good in `bym.player_title`, so a source that is later
@@ -18,6 +18,8 @@
 
 /** How a title is earned, in the game's own data. */
 export type TitleRule =
+  /** An authoritative event writes the award to `bym.player_title` directly. */
+  | { readonly kind: "awarded" }
   /** A clear of any run of these battle events (`bym.event_clear.event_key`, `services/events/eventClears.ts`). */
   | { readonly kind: "eventClear"; readonly events: readonly string[] }
   /**
@@ -66,6 +68,7 @@ export interface TitleDef {
 
 /** Longest id, for the columns' checks (`20270107_CreatePlayerTitles.ts`). */
 export const TITLE_ID_MAX = 32;
+export const DOMINION_CHAMPION_TITLE_ID = "dominion-champion";
 
 export const TITLES: readonly TitleDef[] = [
   { id: "wave-breaker", name: "Wave Breaker", how: "Beat wave 30 of Wild Monster Invasion", group: "event", rule: { kind: "eventClear", events: ["wmi1", "wmi2"] } },
@@ -74,6 +77,7 @@ export const TITLES: readonly TitleDef[] = [
   { id: "brukkarg-breaker", name: "Tuskbreaker", how: "Beat the 5th yard of Brukkarg War", group: "event", rule: { kind: "eventClear", events: ["brukwar"] } },
   { id: "madness-master", name: "100M Club", how: "Reach 100M points in Monster Madness", group: "event", rule: { kind: "eventClear", events: ["monster-madness"] } },
   { id: "frostmaw-slayer", name: "Frostbane", how: "Clear Frostmaw's throne yard", group: "event", rule: { kind: "frostmawThrone" } },
+  { id: DOMINION_CHAMPION_TITLE_ID, name: "Dominion Champion", how: "Finish first in a Monster Dominion world", group: "event", rule: { kind: "awarded" } },
   { id: "pumpkin-king", name: "Pumpkin King", how: "Find 100 pumpkins at Halloween", group: "season", rule: { kind: "ladderTop", prefix: "halloween-" } },
   { id: "turkey-wrangler", name: "Turkey Tamer", how: "Catch 200 turkeys at Thanksgiving", group: "season", rule: { kind: "ladderTop", prefix: "thanksgiving-" } },
   { id: "present-hoarder", name: "Sleigh Boss", how: "Find 200 presents at Christmas", group: "season", rule: { kind: "ladderTop", prefix: "christmas-" } },

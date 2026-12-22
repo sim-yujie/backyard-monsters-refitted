@@ -1,0 +1,236 @@
+import type { PracticeView } from "@/api/dominionTypes";
+import { MAIN_YARD, outpostTarget, type OwnYardEntry } from "@/game/yard/ownYards";
+import { YardSwitcher } from "@/ui/yard/YardSwitcher";
+import { el } from "@/ui/dom";
+import { gameIcon, type GameIconName } from "@/ui/gameIcon";
+import { Hud } from "@/ui/Hud";
+import { hudNewOn, markHudNew } from "@/ui/hudLayout";
+import { HudArranger, HUD_NEW_BUBBLES } from "@/ui/yard/HudArranger";
+import { YardDock, dockButton } from "@/ui/yard/YardDock";
+import { ZoomControl, type ZoomControlOptions } from "@/ui/ZoomControl";
+import { attackRefusal } from "./attackAccess";
+import "./eventHud.css";
+
+export interface EventHudOptions {
+  readonly mode: "preparation" | "practice" | "shared";
+  readonly onReturn: () => void;
+  readonly onStart?: () => void;
+  readonly onLayout: () => void;
+  readonly onSelectYard?: (cell: number) => void;
+  readonly onMap?: () => void;
+  readonly onBuild?: () => void;
+  readonly onKits?: () => void;
+  readonly onActivity?: () => void;
+  readonly onTime?: () => void;
+  readonly onAttack?: () => void;
+  readonly zoom?: ZoomControlOptions;
+}
+
+export interface EventHudState {
+  readonly pending?: boolean;
+  readonly editing?: boolean;
+  readonly building?: boolean;
+  readonly carrying?: boolean;
+}
+
+function allow(button: HTMLButtonElement, enabled: boolean, unavailable: string): void {
+  button.disabled = !enabled;
+  if (!enabled) button.title = unavailable;
+  else button.removeAttribute("title");
+}
+
+const NO_ACTION = () => undefined;
+const PREPARING = "Available when the event begins.";
+const DISABLED = "Unavailable in Monster Dominion.";
+
+/** A Dominion yard uses the same status bar and round dock as the main yard. */
+export class EventHud {
+  readonly hud: Hud;
+  readonly dock: YardDock;
+  readonly zoom: ZoomControl | null;
+  private readonly switcher: YardSwitcher;
+  private readonly practice?: HTMLButtonElement;
+  private readonly viewTools = el("div", "yard-viewtools dominion-yard-viewtools");
+  private readonly map: HTMLButtonElement;
+  private readonly collect: HTMLElement;
+  private readonly friends: HTMLButtonElement;
+  private readonly tools: HTMLButtonElement[];
+  private readonly modernLayout: boolean;
+  private arranger: HudArranger | null = null;
+  private unmark: (() => void) | null = null;
+
+  constructor(private readonly options: EventHudOptions) {
+    this.modernLayout = hudNewOn();
+    this.hud = new Hud({
+      layout: "corner",
+      scenes: [],
+      onSceneSelect: NO_ACTION,
+      accountDisabled: true,
+      spendingDisabled: true,
+    });
+    this.dock = new YardDock({
+      onMap: () => options.onMap?.(),
+      onLayout: () => options.onLayout(),
+      onBuild: () => options.onBuild?.(),
+      onKits: () => options.onKits?.(),
+      ...(options.onAttack && { onAttack: options.onAttack }),
+      ...(this.modernLayout && { bubbleItems: HUD_NEW_BUBBLES }),
+    });
+    this.dock.element.classList.add("dominion-yard-dock");
+    this.map = this.dock.element.querySelector<HTMLButtonElement>('[data-dock="map"]')!;
+    this.collect = this.dock.element.querySelector<HTMLElement>(".yard-collect")!;
+    this.collect.dataset.state = "empty";
+    const collection = this.collect.querySelector("button")!;
+    collection.disabled = true;
+    collection.title = "Dominion collects resources automatically.";
+    const friends = this.nativeButton("friends", "Friends", "friends");
+    friends.classList.add("friends-button");
+    this.friends = friends;
+    this.tools = [
+      this.nativeButton("board", "Notice Board", "event"),
+      this.nativeButton("settings", "Settings", "tools"),
+      this.nativeButton("mail", "Mail", "mail"),
+      this.nativeButton("shop", "Shop", "resourcebomb"),
+    ];
+    const extras = [
+      this.nativeButton("goals", "Goals", "goals"),
+      this.nativeButton("defences", "Defences", "shield", options.onActivity),
+      this.nativeButton("alliance", "Alliance", "alliance"),
+      this.nativeButton("reports", "Reports", "report"),
+      this.nativeButton("daydream", "Daydream", "camera"),
+    ];
+    for (const extra of extras) this.dock.placeInRow(extra);
+    this.switcher = new YardSwitcher({
+      onSelect: target => {
+        if (target === MAIN_YARD) options.onReturn();
+        else options.onSelectYard?.(Number(target.baseid));
+      },
+    });
+    this.switcher.element.classList.add("dominion-switcher");
+    if (options.mode === "practice") {
+      this.practice = el("button", "yard-switcher__arrow dominion-switcher__practice");
+      this.practice.type = "button";
+      this.switcher.element.querySelector(".yard-switcher__capsule")!.append(this.practice);
+    }
+    const preparing = options.mode === "preparation";
+    this.zoom = options.zoom ? new ZoomControl(options.zoom) : null;
+    allow(this.map, false, preparing ? PREPARING : "Loading the event map.");
+    allow(this.friends, false, DISABLED);
+  }
+
+  mount(container: HTMLElement): this {
+    this.unmark = markHudNew(this.modernLayout);
+    this.hud.mount(container);
+    this.dock.mount(container);
+    this.dock.element.querySelector(".yard-dock__left")?.append(this.friends, this.switcher.element);
+    const tools = el("div", "dominion-yard-dock__tools");
+    tools.append(...this.tools);
+    this.dock.element.append(tools);
+    if (this.zoom) {
+      this.zoom.mount(this.viewTools);
+      container.append(this.viewTools);
+    }
+    if (this.modernLayout) {
+      this.arranger = new HudArranger({ layer: container, dock: this.dock.element, hud: this.hud.element });
+    }
+    return this;
+  }
+
+  update(view: PracticeView & { readonly preparing?: boolean }, state: EventHudState = {}): void {
+    const { options } = this;
+    const tile = view.yard;
+    const preparing = options.mode === "preparation" || view.preparing === true;
+    const active = !preparing && view.now < view.endsAt;
+    this.switcher.element.inert = !!state.editing || !!state.pending;
+    const usable = state.pending !== true;
+    const ownYard = tile?.mine === true;
+    const outpost = tile?.kind === "outpost";
+    const noMap = preparing ? PREPARING : "The world map is unavailable.";
+    allow(this.map, !preparing && usable && !!options.onMap, noMap);
+    this.dock.setLayout({
+      disabled: !ownYard || (!preparing && !active) || !usable,
+      open: state.editing === true,
+      label: state.editing ? "Close layout" : "Layout",
+      title: ownYard ? "Arrange your buildings and save layouts." : "Choose one of your own yards to edit it.",
+    });
+    this.dock.setBuild({
+      disabled: !active || !ownYard || !outpost || !usable || !options.onBuild,
+      carrying: state.carrying === true,
+      open: state.building === true || state.carrying === true,
+    });
+    const build = this.dock.element.querySelector<HTMLButtonElement>('[data-dock="build"]')!;
+    build.hidden = !!tile && !ownYard;
+    if (build.disabled) build.title = preparing ? PREPARING : "Construction is available at your event outposts.";
+    this.collect.hidden = outpost && ownYard;
+    const kits = this.dock.element.querySelector<HTMLButtonElement>('[data-dock="kits"]')!;
+    kits.hidden = !outpost || !ownYard;
+    allow(kits, active && outpost && ownYard && usable && !!options.onKits, DISABLED);
+    if (options.onAttack) {
+      const reason = preparing ? PREPARING : attackRefusal(view, tile);
+      const attack = this.dock.element.querySelector<HTMLButtonElement>('[data-dock="attack"]')!;
+      attack.hidden = tile === null || ownYard;
+      this.dock.setAttack({
+        disabled: reason !== null || !usable,
+        title: reason ?? "Attack this yard.",
+        busy: !usable,
+      });
+    }
+    const defs = this.dock.element.querySelector<HTMLButtonElement>('[data-dock="defences"]');
+    if (defs) allow(defs, !preparing && !!options.onActivity && usable, preparing ? PREPARING : DISABLED);
+    const more = this.dock.element.querySelector<HTMLButtonElement>('[data-dock="more"]');
+    if (more) allow(more, !preparing && usable, PREPARING);
+
+    const destinations: OwnYardEntry[] = [
+      { target: MAIN_YARD, title: "Return to Main Yard", current: false, name: "", pinned: false },
+      { target: { kind: "main", baseid: String(view.home) }, title: "Dominion Yard",
+        current: tile?.id === view.home, name: "", pinned: false },
+    ];
+    for (const cell of view.cells) {
+      if (!cell.mine || cell.kind !== "outpost") continue;
+      destinations.push({
+        target: outpostTarget(String(cell.id), { col: cell.x, row: cell.y }),
+        title: "Outpost", name: "Outpost", current: tile?.id === cell.id, pinned: false,
+      });
+    }
+    const detail = preparing ? "Preparation" : !active ? "Season over"
+      : !ownYard ? "Scouting" : outpost ? "Outpost" : `Day ${view.day} of 14`;
+    const status = active ? `Day ${view.day} of 14 · ${view.attacksLeft} attacks left today` : detail;
+    this.switcher.setDestinations(destinations, "Dominion", detail,
+      `${this.practice ? "Bot practice · " : ""}${status}. Switch yards or return to Main Yard.`);
+    if (this.practice) {
+      const label = preparing ? "Start Practice" : "Practice Time";
+      const run = preparing ? options.onStart : options.onTime;
+      if (this.practice.title !== label) {
+        this.practice.title = label;
+        this.practice.setAttribute("aria-label", label);
+        this.practice.replaceChildren(preparing ? "Start" : gameIcon("time", {
+          size: 32, decorative: true, className: "yard-switcher__arrow-art",
+        }));
+        this.practice.onclick = run ?? null;
+      }
+      this.practice.disabled = !usable || !run;
+    }
+    this.hud.setStorageCaps({ r1: view.cap, r2: view.cap, r3: view.cap, r4: view.cap });
+    this.hud.setResources(view.resources, undefined, { float: !preparing });
+  }
+
+  get bottom(): number { return (this.modernLayout ? this.switcher.element : this.hud.element).getBoundingClientRect().bottom; }
+
+  destroy(): void {
+    this.arranger?.destroy();
+    this.arranger = null;
+    this.unmark?.();
+    this.unmark = null;
+    this.zoom?.destroy();
+    this.viewTools.remove();
+    this.switcher.destroy();
+    this.dock.destroy();
+    this.hud.destroy();
+  }
+
+  private nativeButton(name: string, label: string, picture: GameIconName, run?: () => void): HTMLButtonElement {
+    const { element } = dockButton(name, label, gameIcon(picture, { size: 32, decorative: true }), run ?? NO_ACTION);
+    allow(element, !!run, DISABLED);
+    return element;
+  }
+}

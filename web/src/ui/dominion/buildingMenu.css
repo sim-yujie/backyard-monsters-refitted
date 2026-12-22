@@ -1,0 +1,56 @@
+.dominion-building-panel__cost {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-top: var(--space-2);
+}
+
+.dominion-building-panel__cost {
+  padding: var(--space-2);
+}
+
+.dominion-building-panel__cost small {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.dominion-build-popup {
+  width: min(760px, calc(100vw - 32px));
+  max-height: min(680px, calc(100vh - 32px));
+  max-height: min(680px, calc(100dvh - 32px));
+}
+
+.dominion-build-popup .panel__body {
+  overflow: auto;
+}
+
+.dominion-build-popup__list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.dominion-build-popup__category h3 {
+  margin: 0 0 var(--space-2);
+}
+
+.dominion-build-popup__items {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: var(--space-2);
+}
+
+.dominion-build-popup__items button {
+  min-width: 0;
+  display: flex;
+  flex-flow: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  white-space: normal;
+}
+
+.dominion-build-popup__items img {
+  width: 66px;
+  height: 60px;
+  object-fit: contain;
+}

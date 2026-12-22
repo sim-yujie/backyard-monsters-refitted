@@ -3,6 +3,7 @@ import { CRYSTAL_ICON } from "@/game/events/crystals";
 import { crystalArt } from "@/ui/events/crystalArt";
 import { PRESENT_HUNT_KIND, PUMPKIN_HUNT_KIND, TURKEY_HUNT_KIND } from "@/game/events/pumpkinHunt";
 import type {
+  DominionView,
   EventReward,
   EventView,
   LadderView,
@@ -47,6 +48,9 @@ import { starterChecklistCard } from "./starterChecklist";
 import { tickCheckin, WEEKEND_ICON, weekendAmount, weekendCheckinBlock } from "./weekendUi";
 import "./events.css";
 import { el } from "@/ui/dom";
+import {
+  DOMINION_REGISTER_KEY, dominionCard, enterDominionPractice, enterDominionWorld, prepareDominionYard, tickDominion,
+} from "./dominionCard";
 
 /**
  * The Events page: every event on now with its banner, a countdown to its
@@ -92,6 +96,7 @@ export type EventsPanelView =
       readonly mr2Welcome?: Mr2WelcomeStatus | null;
       /** A new player's Rookie Pass (`ui/events/rookiePassCard.ts`), at the very top; null for none. */
       readonly rookiePass?: RookiePassStatus | null;
+      readonly dominion?: DominionView | null;
       /**
        * A new player's starter checklist steps when it shows on this page
        * (`ui/events/starterChecklist.ts`, placement "events"), under the Rookie Pass.
@@ -127,6 +132,7 @@ export interface EventsPanelOptions {
   onGoToMapRoom2?(): void;
   /** The Rookie Pass card's Claim. */
   onClaimRookie?(): void;
+  onRegisterDominion?(startsAt: number): void;
   /** The starter checklist's "Join the Discord" (the link opens the invite). */
   onChecklistDiscord?(): void;
   /** The weekend card pressed: its pop-up (`openWeekendPopup`). */
@@ -600,6 +606,7 @@ export const tickEventsPage = (root: HTMLElement, now: number): void => {
   }
   tickCheckin(root, now);
   tickRookieCard(root, now);
+  tickDominion(root, now);
   for (const line of root.querySelectorAll<HTMLElement>("[data-welcome-ends]")) {
     line.textContent = welcomeDaysText(Number(line.dataset["welcomeEnds"]), now);
   }
@@ -734,6 +741,15 @@ export class EventsPanel {
     }
     const welcome = view.mr2Welcome ?? null;
     if (welcome) page.append(mr2WelcomeCard(welcome, view.now, () => this.options.onGoToMapRoom2?.()));
+    const dominion = view.dominion;
+    if (dominion) page.append(dominionCard(dominion, view.now, {
+      claiming: view.claiming === DOMINION_REGISTER_KEY,
+      refusal: view.refusal?.key === DOMINION_REGISTER_KEY ? view.refusal.message : null,
+      onRegister: this.options.onRegisterDominion ? () => this.options.onRegisterDominion?.(dominion.startsAt) : null,
+      onPractice: () => enterDominionPractice(() => this.close()),
+      onPlay: () => enterDominionWorld(() => this.close(), dominion),
+      onPrepare: () => prepareDominionYard(() => this.close(), dominion.startsAt),
+    }));
     // The weekend event first while it runs: short, and over in two days.
     // When none runs, the next one goes in Coming up in its place by start.
     const weekendOn = view.weekend?.on ?? null;
@@ -754,7 +770,7 @@ export class EventsPanel {
       );
     }
     for (const event of active) if (!leading.includes(event)) main.append(this.cards.activeCard(event, view));
-    if (main.childElementCount === 0 && !welcome && !rookie) main.append(el("p", "events-status", "No event is on right now."));
+    if (main.childElementCount === 0 && !welcome && !rookie && !dominion) main.append(el("p", "events-status", "No event is on right now."));
     if (main.childElementCount > 0) page.append(main);
     if (upcoming.length > 0 || weekendNext) {
       const section = el("section", "events-upcoming");

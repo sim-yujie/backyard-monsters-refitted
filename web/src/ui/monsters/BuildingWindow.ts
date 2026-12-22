@@ -1,7 +1,7 @@
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
 import { tutTarget, TutTarget } from "@/game/guide/targets";
 import { YardChangeReason, type YardChange, type YardUiBinding } from "@/game/yard/YardStore";
-import type { YardBuilding } from "@/game/yard/yardModel";
+import type { Yard, YardBuilding } from "@/game/yard/yardModel";
 import { centreWindow, type CentreWindow } from "@/ui/centreWindow";
 import { buildPicture } from "@/game/yard/buildButtonArt";
 import { gameIcon } from "@/ui/gameIcon";
@@ -93,6 +93,11 @@ const JOB_SCREEN: Readonly<Record<MonstersTabId, GuideScreen>> = {
 export interface BuildingWindowOptions {
   /** The own yard's; null on someone else's yard, where no building has a job. */
   readonly binding: YardUiBinding | null;
+  /** Own-yard names and levels when the caller supplies its own building actions. */
+  readonly inspectionYard?: Yard;
+  /** A self-contained job for a yard using another save and command transport. */
+  readonly inspectionJob?: () => MonstersTab;
+  readonly onHelp?: () => void;
   /** After the player (or another window) closes it: the scene drops the selection. */
   readonly onClose: () => void;
   /**
@@ -108,6 +113,8 @@ export class BuildingWindow {
   readonly upgradeSlot: HTMLElement;
 
   private readonly binding: YardUiBinding | null;
+  private readonly inspectionJob: BuildingWindowOptions["inspectionJob"];
+  private readonly inspectionYard: Yard | undefined;
   private readonly onClose: () => void;
   private readonly openJob: BuildingWindowOptions["openJob"];
   private readonly panel: Panel;
@@ -134,6 +141,8 @@ export class BuildingWindow {
 
   constructor(options: BuildingWindowOptions) {
     this.binding = options.binding;
+    this.inspectionYard = options.inspectionYard;
+    this.inspectionJob = options.inspectionJob;
     this.onClose = options.onClose;
     this.openJob = options.openJob;
     this.panel = new Panel({ title: "", className: "monsters-screen building-window", closable: false });
@@ -181,6 +190,15 @@ export class BuildingWindow {
     this.closeButton.textContent = "×";
     this.closeButton.addEventListener("click", () => this.close());
     this.panel.titlebar.append(strip, this.closeButton);
+    if (options.onHelp) {
+      const help = document.createElement("button");
+      help.type = "button";
+      help.className = "btn btn--ghost btn--icon guide-help";
+      help.textContent = "?";
+      help.setAttribute("aria-label", "Hatchery Help");
+      help.addEventListener("click", options.onHelp);
+      this.closeButton.before(help);
+    }
 
     this.jobSlot = document.createElement("div");
     this.jobSlot.className = "monsters-body building-window__job";
@@ -243,9 +261,10 @@ export class BuildingWindow {
       if (this.job?.id !== job.id || wasPlain) this.hideVisible();
       this.job = job;
       this.jobLabel.textContent = job.label;
-      if (this.binding) {
+      const kind = this.binding?.store.kind ?? this.inspectionYard?.kind;
+      if (kind) {
         // Classic's picture is Flash's button, on white: a small rounded card on the steel tab, not scaled up.
-        const picture = buildPicture(building.type, this.binding.store.kind);
+        const picture = buildPicture(building.type, kind);
         this.jobPic.src = picture.url;
         this.jobPic.classList.toggle("building-window__tab-pic--flash", !picture.modern);
       }
@@ -293,10 +312,10 @@ export class BuildingWindow {
     if (switched) this.centre.opened();
     if (tab === "job" && job) {
       const binding = this.binding;
-      if (!binding) return;
       let view = this.created.get(job.id);
       if (!view) {
-        view = job.create({ binding, showTab: (id, next) => this.openJob(id, next) });
+        view = binding ? job.create({ binding, showTab: (id, next) => this.openJob(id, next) }) : this.inspectionJob?.();
+        if (!view) return;
         this.created.set(job.id, view);
       }
       if (this.visible !== view) {
@@ -310,7 +329,8 @@ export class BuildingWindow {
       this.hideVisible();
     }
     if (first) (this.plain ? this.closeButton : tab === "job" ? this.jobButton : this.upgradeButton).focus({ preventScroll: true });
-    if (switched) {
+    // Account tutorial steps describe permanent-yard purchases and progression.
+    if (switched && !this.inspectionJob) {
       const screen = tab === "job" && job ? JOB_SCREEN[job.id] : GuideScreen.BUILDING;
       guideBus.emit("screen", { id: screen, root: this.element, header: this.panel.titlebar });
     }
@@ -360,8 +380,9 @@ export class BuildingWindow {
    * (window layout rule 2, roll-out batch 1).
    */
   private nameOf(building: YardBuilding): string {
-    if (!NUMBERED.has(building.type) || !this.binding) return building.name;
-    const ids = this.binding.store.yard.buildings
+    const yard = this.binding?.store.yard ?? this.inspectionYard;
+    if (!NUMBERED.has(building.type) || !yard) return building.name;
+    const ids = yard.buildings
       .filter((one) => one.type === building.type)
       .map((one) => one.id)
       .sort((a, b) => a - b);
@@ -385,12 +406,13 @@ export class BuildingWindow {
     const name = this.nameOf(building);
     // As the building's own card names it (BuildingPanel.show): no level on
     // someone else's yard, nor on a Spurtz Cannon, which has only its tier.
-    const levelled = building.level > 0 && this.binding !== null && !isSpurtzCannonType(building.type);
+    const levelled = building.level > 0 && (this.binding !== null || this.inspectionYard !== undefined) &&
+      !isSpurtzCannonType(building.type);
     this.panel.setTitle(levelled ? `${name} · Level ${building.level}` : name);
     this.closeButton.setAttribute("aria-label", `Close ${name}`);
   }
 
-  private onChange(change: YardChange): void {
+  onChange(change: YardChange): void {
     if (!this.opened || this.tab !== "job") return;
     if (change.reason !== YardChangeReason.PENDING && this.building && this.binding) {
       const now = this.binding.store.yard.buildings.find((one) => one.id === this.building?.id);

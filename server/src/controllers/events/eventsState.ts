@@ -2,6 +2,7 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import z from "zod";
 
 import type { User } from "../../database/models/user.model.js";
+import { dominionStart, dominionView, type DominionView } from "../../services/dominion/roster.js";
 import { clearStore, NO_CLEARS, type EventClearStore, type PlayerClears } from "../../services/events/eventClears.js";
 import { eventPlayerOf, type EventPlayer } from "../../services/events/eventPlayer.js";
 import { eventView, hasTierToClaim, type EventView } from "../../services/events/eventViews.js";
@@ -43,6 +44,7 @@ export interface EventsBody {
   error: 0;
   now: number;
   events: EventView[];
+  dominion?: DominionView;
   whatsNewSeen: string | null;
   mr2Welcome: WelcomeStatus | null;
   clears: PlayerClears;
@@ -91,7 +93,7 @@ export const eventsAnswer = async (
   player: EventPlayer = eventPlayerOf(user.save)
 ): Promise<EventsBody> => {
   const shown = visibleEvents(now);
-  const [progress, whatsNewSeen, welcome, clears, rookie, checklist] = await Promise.all([
+  const [progress, whatsNewSeen, welcome, clears, rookie, checklist, dominion] = await Promise.all([
     store.read(
       em,
       user.userid,
@@ -102,6 +104,10 @@ export const eventsAnswer = async (
     readClears(em, user.userid),
     readRookie(em, user.userid, user.save, now),
     readChecklist(em, user.userid, user.save, now),
+    dominionView(em, user.userid, dominionStart(), now).catch((error) => {
+      logger.warn("Monster Dominion unavailable: {error}", { error: String(error) });
+      return null;
+    }),
   ]);
   return {
     error: 0,
@@ -110,6 +116,7 @@ export const eventsAnswer = async (
       .map((one) => eventView(one, progress.get(one.event.id), now, player))
       .filter((view) => view.status !== "ended" || hasTierToClaim(view)),
     whatsNewSeen,
+    ...(dominion && { dominion }),
     mr2Welcome: welcomeStatus(welcome, now),
     clears,
     rookiePass: rookieStatus(rookie, now),

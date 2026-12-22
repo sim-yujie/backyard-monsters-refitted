@@ -320,6 +320,15 @@ describe("the earthquake on a raise", () => {
     expect(pivot.set).toHaveBeenLastCalledWith(0, 0);
   });
 
+  it("ignores an earthquake frame delivered after switching yards", async () => {
+    const { pivot, teardown } = await raise();
+    const lateFrame = frames[0]!;
+    teardown?.();
+    const previous = pivot.set.mock.calls.length;
+    lateFrame(performance.now());
+    expect(pivot.set).toHaveBeenCalledTimes(previous);
+  });
+
   it("does not shake with screen shake turned off in the settings", async () => {
     localStorage.setItem(SCREEN_SHAKE_KEY, "0");
     const { content, pivot, teardown } = await raise();

@@ -16,7 +16,7 @@ import { nextWorkerJob } from "@/game/yard/jobs";
 import { actionKey, YardChangeReason, type YardChange, type YardUiBinding } from "@/game/yard/YardStore";
 import { PACK_LABELS, packGroupFor, PACK_RESOURCES, type PackGroup, type PackResource } from "@/game/yard/resourcePacks";
 import { levelProgress } from "@/game/yard/experience";
-import { AccountMenu } from "./AccountMenu";
+import { AccountMenu, type AccountMenuOptions } from "./AccountMenu";
 import { AchievementsDoor } from "./achievements/AchievementsDoor";
 import { friendsStore } from "@/game/friends/friendsStore";
 import { FriendsDoor } from "./friends/FriendsDoor";
@@ -166,6 +166,10 @@ export interface HudOptions {
   onSignOut?: () => void;
   /** The name the Account menu shows; the signed-in session's by default. */
   accountName?: string | null;
+  /** Show the signed-in account badge with the menu disabled. */
+  accountDisabled?: boolean;
+  /** Keep the currency readouts visible without opening shops or resource offers. */
+  spendingDisabled?: boolean;
   /**
    * "bar" (default): one bar across the top with the brand and the screen
    * tabs. "corner": the yard's (#171), see the class comment.
@@ -334,6 +338,8 @@ export class Hud {
   private readonly workersValue: HTMLElement;
   /** The yard's corner layout (#171) rather than the bar. */
   private readonly corner: boolean;
+  private readonly accountDisabled: boolean;
+  private readonly spendingDisabled: boolean;
   private accountMenu: AccountMenu | null = null;
   /** The achievements screen behind the Account menu's item; null without the menu. */
   private achievementsDoor: AchievementsDoor | null = null;
@@ -357,6 +363,9 @@ export class Hud {
 
   constructor(options: HudOptions) {
     this.corner = options.layout === "corner";
+    this.accountDisabled = options.accountDisabled === true;
+    this.spendingDisabled = options.spendingDisabled === true;
+    if (this.spendingDisabled) this.locked = false;
     this.element = document.createElement("header");
     this.element.className = this.corner ? "hud hud--corner" : "hud";
     this.element.dataset["fit"] = HudFit.FULL;
@@ -383,6 +392,7 @@ export class Hud {
       button.type = "button";
       button.className = "hud__resource-button";
       button.dataset["resource"] = key;
+      button.disabled = this.spendingDisabled && key === "shiny";
       if (key === "shiny") tutTarget(button, TutTarget.HUD_SHINY);
       const amount = resourceAmount(key, "—", { decorative: true });
       const value = amount.querySelector<HTMLElement>(".res-amount__value")!;
@@ -450,7 +460,9 @@ export class Hud {
     resources.append(this.coins.item);
     // A change of balance floats "+N" / "-N" as the resources do; the first
     // balance (or the first after a sign-out) is the purse arriving and floats nothing.
-    this.unwatchCoins = onCoinBalance((balance, before) => this.renderCoins(before === null ? 0 : balance - before));
+    this.unwatchCoins = onCoinBalance((balance, before) =>
+      this.renderCoins(before === null || this.spendingDisabled ? 0 : balance - before),
+    );
     this.renderCoins();
 
     // Workers: only on the player's own yard, so hidden until a binding comes.
@@ -504,58 +516,20 @@ export class Hud {
       this.element.append(brand, resources, this.workers, spacer, scenes);
     }
 
-    if (options.onSignOut) {
+    if (options.onSignOut || this.accountDisabled) {
       const session = getSession();
-      // Docked beside the HUD, in whatever the scene put it in.
-      const door = new AchievementsDoor({
-        container: () => this.element.parentElement,
-        onOpen: () => {
-          this.friendsDoor?.close();
-          options.onAchievementsOpen?.();
-        },
-        onClosedWithFocus: () => this.accountMenu?.focus(),
-      });
-      this.achievementsDoor = door;
-      // The Friends screen docks where the achievements screen does (#370).
-      const friends = new FriendsDoor({
-        container: () => this.element.parentElement,
-        onOpen: () => {
-          door.close();
-          options.onAchievementsOpen?.();
-        },
-        onClosedWithFocus: () => this.accountMenu?.focus(),
-        onCount: (waiting) => this.accountMenu?.setFriendsCount(waiting),
-        ...(options.onVisitFriend && { onVisit: options.onVisitFriend }),
-        ...(options.onMessageFriend && { onMessage: options.onMessageFriend }),
-      });
-      this.friendsDoor = friends;
       this.accountMenu = new AccountMenu({
-        ...(session && { userid: session.userId }),
-        onAchievements: () => void door.open(),
-        onFriends: () => void friends.open(),
-        onLeaderboard: () => void openLeaderboard({ container: modalLayer(), userId: session?.userId ?? null }),
-        onWhatsNew: () => void openWhatsNew({ container: modalLayer() }),
-        onNews: () =>
-          void openNews({
-            container: modalLayer(),
-            load: async () => (await fetchAnnouncements()).announcements,
-            onSeen: (ids) => {
-              markShownOnThisPage(ids);
-              for (const id of ids) void dismissAnnouncement(id).catch(() => undefined);
-            },
-          }),
-        onReportBug: () => void openBugReport({ container: modalLayer(), signedIn: true }),
-        // The menu's top row is the player's own card (beta 12): it opens "Your card".
-        ...(session && { onCard: () => void openOwnCard(session.userId) }),
+        ...(!this.accountDisabled && this.accountActions(options, session?.userId ?? null)),
+        disabled: this.accountDisabled,
         name: options.accountName === undefined ? session?.username : options.accountName,
-        onSignOut: options.onSignOut,
+        onSignOut: options.onSignOut ?? (() => undefined),
         variant: this.corner ? "pill" : "button",
         ...(session && {
           avatar: {
             current: avatarOf(session.picSquare, session.userId),
             picked: pickedAvatar(session.picSquare) !== null,
             onPick: async (id: AvatarId) => {
-              await setAvatar(id);
+              if (!this.accountDisabled) await setAvatar(id);
             },
           },
         }),
@@ -579,10 +553,68 @@ export class Hud {
     // this constructor. Earlier, that refit met no Workers control yet and threw
     // on phones (bug report 46, "My game keeps on crashing").
     this.built = true;
-    this.unwatchLock = onShinyLock((on) => this.applyShinyLock(on));
+    this.unwatchLock = this.spendingDisabled ? (() => undefined) : onShinyLock((on) => this.applyShinyLock(on));
     const shinyReadout = this.readouts.get("shiny");
     if (shinyReadout) this.render(shinyReadout);
-    loadShinyLock();
+    if (!this.spendingDisabled) loadShinyLock();
+  }
+
+  private accountActions(options: HudOptions, userid: number | null): Partial<AccountMenuOptions> {
+    // Docked beside the HUD, in whatever the scene put it in.
+    const door = new AchievementsDoor({
+      container: () => this.element.parentElement,
+      onOpen: () => {
+        this.friendsDoor?.close();
+        options.onAchievementsOpen?.();
+      },
+      onClosedWithFocus: () => this.accountMenu?.focus(),
+    });
+    this.achievementsDoor = door;
+    // The Friends screen docks where the achievements screen does (#370).
+    const friends = new FriendsDoor({
+      container: () => this.element.parentElement,
+      onOpen: () => {
+        door.close();
+        options.onAchievementsOpen?.();
+      },
+      onClosedWithFocus: () => this.accountMenu?.focus(),
+      onCount: (waiting) => this.accountMenu?.setFriendsCount(waiting),
+      ...(options.onVisitFriend && { onVisit: options.onVisitFriend }),
+      ...(options.onMessageFriend && { onMessage: options.onMessageFriend }),
+    });
+    this.friendsDoor = friends;
+    return {
+      ...(userid !== null && { userid }),
+      onAchievements: () => void door.open(),
+      onFriends: () => void friends.open(),
+      onLeaderboard: () => void openLeaderboard({ container: modalLayer(), userId: userid }),
+      onWhatsNew: () => void openWhatsNew({ container: modalLayer() }),
+      onNews: () =>
+        void openNews({
+          container: modalLayer(),
+          load: async () => (await fetchAnnouncements()).announcements,
+          onSeen: (ids) => {
+            markShownOnThisPage(ids);
+            for (const id of ids) void dismissAnnouncement(id).catch(() => undefined);
+          },
+        }),
+      onReportBug: () => void openBugReport({ container: modalLayer(), signedIn: true }),
+      // The menu's top row is the player's own card (beta 12): it opens "Your card".
+      ...(userid !== null && { onCard: () => void openOwnCard(userid) }),
+    };
+  }
+
+  /** Storage for a scene with its own economy and no ordinary yard binding. */
+  setStorageCaps(caps: ResourceCaps): void {
+    for (const key of RESOURCE_KEYS) {
+      const readout = this.readouts.get(key);
+      if (!readout || readout.cap === caps[key]) continue;
+      readout.cap = caps[key];
+      this.render(readout);
+      this.label(readout);
+      if (this.bubbleFor === key) this.fillExact(readout);
+    }
+    this.fit();
   }
 
   /**
@@ -833,14 +865,14 @@ export class Hud {
    * its own reload fired (`app/settingsReopen.ts`); false without the account menu.
    */
   reopenSettings(place: SettingsPlace): boolean {
-    if (!this.accountMenu) return false;
+    if (!this.accountMenu || this.accountDisabled) return false;
     this.accountMenu.openSettings(place);
     return true;
   }
 
   /** Opens Settings, as the account menu's Settings does (the new HUD's own Settings button). */
   openSettings(): void {
-    this.accountMenu?.openSettings();
+    if (!this.accountDisabled) this.accountMenu?.openSettings();
   }
 
   destroy(): void {
@@ -1079,6 +1111,7 @@ export class Hud {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "hud__resource-button hud__coins-button";
+    button.disabled = this.spendingDisabled;
     button.addEventListener("click", () => {
       this.hideExact();
       this.yardBinding?.scene.openDecorations?.();
@@ -1237,7 +1270,7 @@ export class Hud {
   private offerGroup(key: ResourceKey): PackGroup | null {
     const store = this.yardBinding?.store;
     // `resources` is missing only from a test's stand-in store.
-    if (!store?.resources || this.locked || !(PACK_RESOURCES as readonly string[]).includes(key)) return null;
+    if (!store?.resources || this.locked || this.spendingDisabled || !(PACK_RESOURCES as readonly string[]).includes(key)) return null;
     return packGroupFor(store, key as PackResource);
   }
 

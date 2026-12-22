@@ -803,9 +803,10 @@ export const lineSeconds = (
   target: HatchTarget,
   storedata: StoreData | null | undefined,
   now: number,
+  hatchSeconds = secondsOf,
 ): number | null => {
   const overdrive = overdriveAt(storedata, now);
-  const seconds = (id: string) => secondsOf(id, levelIn(yard.levels, id));
+  const seconds = (id: string) => hatchSeconds(id, levelIn(yard.levels, id));
   /** When a working hatchery is next free: its monster's end, or now. */
   const freeAt = (hatchery: HatcheryView) => Math.max(now, hatchery.endsAt ?? now);
 

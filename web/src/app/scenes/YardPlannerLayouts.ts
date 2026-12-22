@@ -1,9 +1,15 @@
 import { ApiError, NetworkError } from "@/api/http";
-import type { Layout } from "@/api/types";
+import type { Layout, LayoutPayload, LayoutsResponse } from "@/api/types";
 import { deleteLayout, listLayouts, saveLayout } from "@/api/yardplanner";
 import type { PlannerSession } from "@/game/yard/planner/PlannerSession";
 import { usableLayoutSlots } from "@/game/yard/planner/access";
 import { LayoutsPanel } from "@/ui/yard/LayoutsPanel";
+
+export interface LayoutSlotStorage {
+  list(): Promise<LayoutsResponse>;
+  save(slot: number, name: string, payload: LayoutPayload): Promise<Layout>;
+  remove(slot: number): Promise<void>;
+}
 
 /**
  * The layout slots and the three calls that serve them.
@@ -37,6 +43,7 @@ export interface LayoutsControllerOptions {
    * the main yard.
    */
   baseid?: string;
+  storage?: LayoutSlotStorage;
   onLoad: (layout: Layout) => void;
   onPreview: (layout: Layout) => void;
   /** Compare the plan with a slot (#9). Absent, the rows have no Compare. */
@@ -53,10 +60,16 @@ export interface LayoutsControllerOptions {
 
 export class YardPlannerLayouts {
   private readonly options: LayoutsControllerOptions;
+  private readonly storage: LayoutSlotStorage;
   private panel: LayoutsPanel | null = null;
 
   constructor(options: LayoutsControllerOptions) {
     this.options = options;
+    this.storage = options.storage ?? {
+      list: () => listLayouts(options.baseid),
+      save: (slot, name, payload) => saveLayout(slot, name, payload, options.baseid),
+      remove: (slot) => deleteLayout(slot, options.baseid),
+    };
     if (!options.readOnly) window.addEventListener("keydown", this.onKeyDown, true);
   }
 
@@ -108,7 +121,7 @@ export class YardPlannerLayouts {
     const panel = this.panel;
     if (!panel) return;
     try {
-      const response = await listLayouts(this.options.baseid);
+      const response = await this.storage.list();
       // The panel may have been closed while the request was in flight.
       if (this.panel !== panel) return;
       const locked = this.options.locked ?? null;
@@ -157,11 +170,10 @@ export class YardPlannerLayouts {
   private async save(slot: number, name: string): Promise<void> {
     this.panel?.setBusy(true);
     try {
-      const layout = await saveLayout(
+      const layout = await this.storage.save(
         slot,
         name,
         this.options.session.payload(),
-        this.options.baseid,
       );
       this.options.session.markSaved(layout.slot, layout.name);
       // The slot list updates; only a save with buildings still in storage
@@ -184,7 +196,7 @@ export class YardPlannerLayouts {
   private async remove(slot: number): Promise<void> {
     this.panel?.setBusy(true);
     try {
-      await deleteLayout(slot, this.options.baseid);
+      await this.storage.remove(slot);
     } catch (caught) {
       this.options.notify(describe(caught, "Could not delete the layout."), "error");
     } finally {
@@ -220,5 +232,6 @@ export class YardPlannerLayouts {
 const describe = (caught: unknown, fallback: string): string => {
   if (caught instanceof NetworkError) return "Could not reach the server.";
   if (caught instanceof ApiError) return caught.message || fallback;
+  if (caught instanceof Error && caught.message) return caught.message;
   return fallback;
 };

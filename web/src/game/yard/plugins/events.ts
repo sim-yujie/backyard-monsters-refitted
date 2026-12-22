@@ -9,6 +9,8 @@ import {
   waitingClears,
 } from "@/game/events/clearPicks";
 import { openClearPick } from "@/ui/events/ClearPrizePopup";
+import { ApiError } from "@/api/http";
+import { DOMINION_REGISTER_KEY } from "@/ui/events/dominionCard";
 import { quietLogin } from "@/game/quietLogin";
 import { setBoardLink, setStarterChecklistFeed } from "@/game/noticeBoard/boardLinks";
 import { whenScreenFree } from "@/game/noticeBoard/startupGate";
@@ -23,6 +25,7 @@ import {
 import {
   eventsActions,
   eventsApi,
+  type DominionView,
   type EventsActions,
   type EventsApi,
   type EventView,
@@ -152,6 +155,7 @@ export class EventsDoor {
   private readonly actions: EventsActions;
   private panel: EventsPanel | null = null;
   private events: readonly EventView[] | null = null;
+  private dominion: DominionView | null = null;
   /** The "New to Map Room 2" card, or null. */
   private welcome: Mr2WelcomeStatus | null = null;
   /** The Frontier Pass was read before its first reset: read again once it starts. */
@@ -285,6 +289,7 @@ export class EventsDoor {
       onClaimCalendar: (event) => void this.claimCalendar(event),
       onClaimTier: (event, tier) => void this.claimTier(event, tier),
       onClaimRookie: () => void this.claimRookie(),
+      onRegisterDominion: (startsAt) => void this.registerDominion(startsAt),
       onChecklistDiscord: () => void this.tapDiscord(),
       onRetry: () => void this.load(),
       onGoToMapRoom2: () => {
@@ -316,6 +321,8 @@ export class EventsDoor {
       this.events = body.events;
       setEventsFeed(body.events, this.clock);
       this.welcome = body.mr2Welcome ?? null;
+      this.dominion = body.dominion ?? null;
+      if (this.dominion?.phase !== "registration" && this.refusal?.key === DOMINION_REGISTER_KEY) this.refusal = null;
       this.rookie = body.rookiePass ?? null;
       this.checklist = body.starterChecklist ?? null;
       setClears(body.clears);
@@ -551,6 +558,7 @@ export class EventsDoor {
         refusal: this.refusal,
         mr2Welcome: this.welcome,
         rookiePass: this.rookie,
+        dominion: this.dominion,
         checklist: checklistPlacement() === "events" ? this.checklistSteps() : null,
         weekend: this.weekend(this.now),
         clearsWaiting: waitingClears().length,
@@ -587,7 +595,7 @@ export class EventsDoor {
     // The Notice Board's button has its spot (beta 12); the page opens from the board.
     this.button.hidden =
       noticeBoardOn() ||
-      (events.length === 0 && this.welcome === null && this.rookie === null && !checklistHere && !weekendOut && picks === 0);
+      (events.length === 0 && this.welcome === null && this.rookie === null && this.dominion === null && !checklistHere && !weekendOut && picks === 0);
     // A weekend check-in waiting counts as one more thing to claim; so does each
     // clear's prize to pick, and the Rookie Pass's coupon of the day (owner, 14 Dec 2026: a badge, no pop-up).
     const rookieReady = this.rookie?.ready === true && now < this.rookie.nextDayAt ? 1 : 0;
@@ -701,6 +709,34 @@ export class EventsDoor {
     await this.load();
   }
 
+  private async registerDominion(startsAt: number): Promise<void> {
+    const view = this.dominion;
+    if (this.claiming !== null || !this.api.registerDominion || view?.phase !== "registration" ||
+        view.registered || view.startsAt !== startsAt) return;
+    this.claiming = DOMINION_REGISTER_KEY;
+    this.refusal = null;
+    this.render();
+    try {
+      const report = await this.api.registerDominion(startsAt);
+      // Wait for an overlapping list read before updating the registration.
+      await this.loading;
+      if (this.destroyed) return;
+      if (this.dominion?.startsAt === startsAt && this.dominion.phase === "registration") {
+        this.dominion = report.dominion;
+        this.clock = serverClock(report.now, Date.now());
+      }
+    } catch (error) {
+      if (this.destroyed) return;
+      this.refusal = {
+        key: DOMINION_REGISTER_KEY,
+        message: error instanceof ApiError ? error.message : "Could not register. Check your connection and try again.",
+      };
+    }
+    this.claiming = null;
+    this.refresh();
+    await this.load();
+  }
+
   /** Every second: the page's countdowns, and a fresh read when the list has gone stale. */
   private tick(): void {
     if (this.loading) return;
@@ -732,6 +768,7 @@ export class EventsDoor {
       // The Rookie Pass's day turned: today's claim closed and the next opened.
       (this.rookie !== null && now >= this.rookie.nextDayAt) ||
       (this.checklist !== null && now >= this.checklist.endsAt) ||
+      (this.dominion?.nextAt != null && now >= this.dominion.nextAt) ||
       events.some((event) => isOver(event, now) || (event.calendar?.nextAt != null && now >= event.calendar.nextAt))
     );
   }

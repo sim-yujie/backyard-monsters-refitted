@@ -220,6 +220,38 @@ export const flungOf = (events: readonly FlingEvent[]): Roster => {
   return flung;
 };
 
+/**
+ * Replays preload the sheets for each flung champion. Use the stored entry
+ * where one exists, otherwise take the type and level from the recorded drop.
+ * The drop carries the champion's combat state.
+ */
+export const flungChampionsOf = (events: readonly FlingEvent[], saved?: unknown): ChampionSaveEntry[] => {
+  const stored: readonly unknown[] = Array.isArray(saved) ? saved : [];
+  const champions: ChampionSaveEntry[] = [];
+  const seen = new Set<number>();
+  for (const event of events) {
+    if (event.kind !== "fling" || !event.champion || seen.has(event.champion.t)) continue;
+    const { t, l, pl, fb } = event.champion;
+    seen.add(t);
+    const entry = stored.find(
+      (one): one is Record<string, unknown> =>
+        typeof one === "object" && one !== null && (one as { t?: unknown }).t === t,
+    );
+    champions.push({
+      ...entry,
+      t,
+      l: typeof entry?.l === "number" ? entry.l : l,
+      hp: typeof entry?.hp === "number" ? entry.hp : 0,
+      ft: typeof entry?.ft === "number" ? entry.ft : 0,
+      fd: typeof entry?.fd === "number" ? entry.fd : 0,
+      fb: typeof entry?.fb === "number" ? entry.fb : (fb ?? 0),
+      pl: typeof entry?.pl === "number" ? entry.pl : (pl ?? 0),
+      status: 0,
+    });
+  }
+  return champions;
+};
+
 /* ── The report ─────────────────────────────────────────────────────────── */
 
 // The report's words are the shared rules' (`rules/report.ts`), so the server

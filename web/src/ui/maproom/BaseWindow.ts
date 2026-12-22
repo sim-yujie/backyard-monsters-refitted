@@ -825,11 +825,21 @@ export class BaseWindow {
 
   private arrangeFoot(kind: BaseKind): void {
     const parts = this.panel.parts;
-    const repeat = this.repeat?.button ?? null;
+    // Event yards use the same card without the ordinary outpost label,
+    // transfer and invitation APIs. Keep the native Open action reachable.
+    if (this.options.event && !parts.openButton.hidden) {
+      this.mainRow.replaceChildren(parts.openButton);
+      this.secondRow.replaceChildren(parts.moves);
+      this.secondRow.hidden = parts.moves.hidden;
+      this.arrangeFootNote([]);
+      return;
+    }
+    const eventRepeat = this.options.eventRepeat?.button;
+    const repeat = eventRepeat ?? this.repeat?.button ?? null;
     const takeover = this.takeover?.button ?? null;
 
     // Take over is a destroyed camp's, or an outpost's one chance; Repeat attack a live camp's.
-    if (repeat && kind !== "camp") repeat.hidden = true;
+    if (repeat && !eventRepeat && kind !== "camp") repeat.hidden = true;
     if (takeover && kind === "camp") takeover.hidden = true;
     // Greyed below for the price; given back first, so a price now met frees it.
     if (takeover && this.takeoverGreyed) {
@@ -849,8 +859,16 @@ export class BaseWindow {
       look: parts.viewYardButton,
     };
     const shown = order.map((one) => plates[one]).filter((node): node is HTMLElement => node !== null);
+    if (eventRepeat && !eventRepeat.hidden && !shown.includes(eventRepeat)) {
+      shown.splice(shown.length - 1, 0, eventRepeat);
+    }
     // The live map's "Taken by …" bar stands in Attack's place while it shows.
-    this.mainRow.replaceChildren(parts.liveBar, ...shown);
+    // Detaching a pressed button between pointerdown and pointerup cancels
+    // the browser's click. Snapshot and quote updates often leave this row unchanged.
+    const row = [parts.liveBar, ...shown];
+    if (this.mainRow.children.length !== row.length || row.some((node, index) => this.mainRow.children[index] !== node)) {
+      this.mainRow.replaceChildren(...row);
+    }
     for (const one of Object.keys(plates) as BaseAction[]) {
       const button = plates[one];
       if (!button) continue;

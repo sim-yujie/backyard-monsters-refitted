@@ -1,0 +1,28 @@
+.dominion-map-actions {
+  top: calc(var(--hud-height) + var(--space-2));
+  right: var(--space-2);
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: calc(100vw - 2 * var(--space-2));
+}
+
+.dominion-map-day {
+  padding: var(--space-1) var(--space-2);
+  color: var(--colour-text);
+  background: var(--colour-surface-raised);
+  border-radius: var(--radius-sm);
+}
+
+@media (max-width: 620px) {
+  .dominion-map-actions {
+    top: calc(var(--hud-height) + 62px);
+    right: 12px;
+  }
+
+  .dominion-map-day {
+    flex-basis: 100%;
+    text-align: right;
+  }
+}

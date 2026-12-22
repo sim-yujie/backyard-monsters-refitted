@@ -32,13 +32,19 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
 export interface MinimapOptions {
   /** Called with the cell the player clicked. */
   onJump: (cell: OffsetCell) => void;
+  /** Square world width in cells. Defaults to regular Map Room 2. */
+  worldSize?: number;
 }
 
 export class Minimap {
   readonly element: HTMLCanvasElement;
 
   private readonly context: CanvasRenderingContext2D;
-  private readonly scale = SIZE / WORLD_WIDTH;
+  private readonly scale: number;
+  private readonly width: number;
+  private readonly height: number;
+  private readonly keyStep: number;
+  private readonly wraps: boolean;
 
   private home: OffsetCell | null = null;
   private selected: OffsetCell | null = null;
@@ -47,6 +53,7 @@ export class Minimap {
   private viewShape: readonly { col: number; row: number }[] | null = null;
   /** The viewer's fog of war sight (#331), painted as filled circles instead of the old "loaded zones" shading. */
   private sources: readonly SightSource[] = [];
+  private visibleCells: readonly OffsetCell[] | null = null;
   /** The player's own outposts (#331): a dot each, like home's but smaller. */
   private outposts: readonly OffsetCell[] = [];
   /** Revealed attacker bases (#331): the player's own bases and outposts are never in this list (the scene already subtracts them). */
@@ -60,6 +67,11 @@ export class Minimap {
   private dirty = true;
 
   constructor(options: MinimapOptions) {
+    this.width = options.worldSize ?? WORLD_WIDTH;
+    this.height = options.worldSize ?? WORLD_HEIGHT;
+    this.scale = SIZE / this.width;
+    this.keyStep = options.worldSize === undefined ? KEY_STEP : 1;
+    this.wraps = options.worldSize !== undefined;
     this.element = document.createElement("canvas");
     this.element.className = "minimap";
     this.element.width = SIZE;
@@ -78,8 +90,8 @@ export class Minimap {
     this.element.addEventListener("pointerdown", (event) => {
       const rect = this.element.getBoundingClientRect();
       const cell = {
-        col: clampInt((event.clientX - rect.left) / this.scale, WORLD_WIDTH),
-        row: clampInt((event.clientY - rect.top) / this.scale, WORLD_HEIGHT),
+        col: clampInt((event.clientX - rect.left) * this.width / rect.width, this.width),
+        row: clampInt((event.clientY - rect.top) * this.height / rect.height, this.height),
       };
       options.onJump(cell);
     });
@@ -99,7 +111,7 @@ export class Minimap {
       const arrow = ARROWS[event.key];
       if (arrow) {
         event.preventDefault();
-        this.moveCursor(arrow[0], arrow[1], event.shiftKey ? KEY_STEP_BIG : KEY_STEP);
+        this.moveCursor(arrow[0], arrow[1], event.shiftKey ? Math.min(KEY_STEP_BIG, Math.ceil(this.width / 8)) : this.keyStep);
         return;
       }
       if (event.key !== "Enter" && event.key !== " ") return;
@@ -140,6 +152,12 @@ export class Minimap {
     this.dirty = true;
   }
 
+  /** Dominion already has the complete, server-projected sight of its small world. */
+  setVisibleCells(cells: readonly OffsetCell[]): void {
+    this.visibleCells = cells;
+    this.dirty = true;
+  }
+
   /** The player's own outposts (#331), each a small dot beside home's. */
   setOutposts(outposts: readonly OffsetCell[]): void {
     this.outposts = outposts;
@@ -168,8 +186,15 @@ export class Minimap {
     // zones" shading: own and alliance circles in two tints, so it is
     // obvious which parts of the world are visible and whose sight it is.
     context.globalAlpha = 0.35;
-    for (const source of this.sources) {
-      this.circle(source, source.kind === "own" ? palette.accent : palette.ally);
+    if (this.visibleCells) {
+      context.fillStyle = palette.accent;
+      for (const cell of this.visibleCells) {
+        context.fillRect(cell.col * this.scale, cell.row * this.scale, this.scale, this.scale);
+      }
+    } else {
+      for (const source of this.sources) {
+        this.circle(source, source.kind === "own" ? palette.accent : palette.ally);
+      }
     }
     context.globalAlpha = 1;
 
@@ -196,14 +221,18 @@ export class Minimap {
       context.closePath();
       context.stroke();
     } else if (this.viewport) {
-      const left = this.viewport.minCol * this.scale;
-      const top = this.viewport.minRow * this.scale;
-      const width = Math.max((this.viewport.maxCol - this.viewport.minCol + 1) * this.scale, 3);
-      const height = Math.max((this.viewport.maxRow - this.viewport.minRow + 1) * this.scale, 3);
-
       context.strokeStyle = palette.text;
       context.lineWidth = 1.5;
-      context.strokeRect(left, top, width, height);
+      const { minCol, maxCol, minRow, maxRow } = this.viewport;
+      const cols: [number, number][] = this.wraps ? wrappedSpan(minCol, maxCol, this.width) : [[minCol, maxCol + 1]];
+      const rows: [number, number][] = this.wraps ? wrappedSpan(minRow, maxRow, this.height) : [[minRow, maxRow + 1]];
+      for (const [left, right] of cols) {
+        for (const [top, bottom] of rows) {
+          const width = Math.max((right - left) * this.scale, 3);
+          const height = Math.max((bottom - top) * this.scale, 3);
+          context.strokeRect(left * this.scale, top * this.scale, width, height);
+        }
+      }
     }
   }
 
@@ -234,9 +263,10 @@ export class Minimap {
 
   private moveCursor(dx: number, dy: number, step: number): void {
     const from = this.cursor ?? this.viewportCentre();
+    const edge = this.wraps ? wrapInt : clampInt;
     this.cursor = {
-      col: clampInt(from.col + dx * step, WORLD_WIDTH),
-      row: clampInt(from.row + dy * step, WORLD_HEIGHT),
+      col: edge(from.col + dx * step, this.width),
+      row: edge(from.row + dy * step, this.height),
     };
     this.element.setAttribute("aria-label", `${LABEL} Marker at ${this.cursor.col}, ${this.cursor.row}.`);
     this.dirty = true;
@@ -246,10 +276,11 @@ export class Minimap {
   /** The middle of the viewport's rectangle, or the world's before there is one. */
   private viewportCentre(): OffsetCell {
     const view = this.viewport;
-    if (!view) return { col: Math.floor(WORLD_WIDTH / 2), row: Math.floor(WORLD_HEIGHT / 2) };
+    if (!view) return { col: Math.floor(this.width / 2), row: Math.floor(this.height / 2) };
+    const edge = this.wraps ? wrapInt : clampInt;
     return {
-      col: Math.floor((view.minCol + view.maxCol) / 2),
-      row: Math.floor((view.minRow + view.maxRow) / 2),
+      col: edge((view.minCol + view.maxCol) / 2, this.width),
+      row: edge((view.minRow + view.maxRow) / 2, this.height),
     };
   }
 
@@ -309,6 +340,17 @@ const LABEL =
 
 const clampInt = (value: number, size: number): number =>
   Math.min(Math.max(Math.floor(value), 0), size - 1);
+
+const wrapInt = (value: number, size: number): number =>
+  ((Math.floor(value) % size) + size) % size;
+
+const wrappedSpan = (min: number, max: number, size: number): [number, number][] => {
+  const width = max - min + 1;
+  if (width >= size) return [[0, size]];
+  const start = wrapInt(min, size);
+  const end = start + width;
+  return end <= size ? [[start, end]] : [[start, size], [0, end - size]];
+};
 
 /** Keeps a view box corner on the minimap, half a line inside its edge. */
 const clampTo = (at: number, size: number): number => Math.min(size - 0.75, Math.max(0.75, at));

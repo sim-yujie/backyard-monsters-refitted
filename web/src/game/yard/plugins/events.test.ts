@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { EventReward, EventsActions, EventsApi, EventView, Mr2WelcomeStatus } from "@/api/events";
+import type { DominionView, EventReward, EventsActions, EventsApi, EventView, Mr2WelcomeStatus } from "@/api/events";
 import { noteHuntCount, notePumpkins, PRESENT_HUNT_KIND, TURKEY_HUNT_KIND } from "@/game/events/pumpkinHunt";
 import { resetWeekend, setWeekend, setWeekendCheckin, type WeekendCheckin, type WeekendRun } from "@/game/weekend";
 import { Notices } from "@/ui/maproom/Notices";
@@ -57,6 +57,7 @@ const setup = async (
   events: EventView[],
   mr2Welcome: Mr2WelcomeStatus | null = null,
   checkIn: () => Promise<string | null> = vi.fn(() => Promise.resolve(null)),
+  apiOverrides: Partial<EventsApi> = {},
 ) => {
   const notices = new Notices();
   const dock = document.body.appendChild(document.createElement("div"));
@@ -71,6 +72,7 @@ const setup = async (
   } as unknown as YardMounts;
   const api = {
     list: vi.fn(() => Promise.resolve({ now: 3_600, events, whatsNewSeen: null, mr2Welcome })),
+    ...apiOverrides,
   } as unknown as EventsApi;
   const actions: EventsActions = { claimCalendar: vi.fn(), claimTier: vi.fn() };
   const door = new EventsDoor(mounts, api, actions, checkIn);
@@ -102,6 +104,48 @@ afterEach(() => {
   }
   // jsdom has no scrollIntoView; the tests that spy on it add their own.
   delete (Element.prototype as Partial<Element>).scrollIntoView;
+});
+
+describe("Events: Monster Dominion", () => {
+  it("registers from the Events window and refreshes into the world from the server clock", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    try {
+      vi.setSystemTime(0);
+      const startsAt = 3_605;
+      const endsAt = startsAt + 14 * 86_400;
+      let dominion: DominionView = {
+        startsAt, endsAt, nextAt: startsAt, phase: "registration", registered: false, world: null, players: [],
+      };
+      let now = 3_600;
+      const list = vi.fn(async () => ({ error: 0 as const, now, events: [], whatsNewSeen: null, dominion }));
+      const registerDominion = vi.fn(async () => {
+        dominion = { ...dominion, registered: true };
+        return { error: 0 as const, now, dominion };
+      });
+      const { door, content } = await setup([], null, undefined, { list, registerDominion });
+      expect(door.button.hidden).toBe(false);
+      door.toggle();
+      content.querySelector<HTMLButtonElement>(".dominion-register")?.click();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(registerDominion).toHaveBeenCalledWith(startsAt);
+      expect(content.textContent).toContain("You're registered");
+
+      now = startsAt;
+      dominion = {
+        ...dominion,
+        phase: "expansion",
+        nextAt: startsAt + 86_400,
+        world: 2,
+        players: [{ alias: "Redfang", you: true }],
+      };
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(content.textContent).toContain("World 2 roster");
+      expect(content.textContent).toContain("Redfang");
+      expect(content.querySelector(".dominion-register")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("Events: a pumpkin that reaches a ladder tier", () => {

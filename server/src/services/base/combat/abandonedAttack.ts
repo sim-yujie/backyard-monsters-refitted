@@ -1,9 +1,12 @@
 import {
+  BOMBS,
   RESOURCE_KEYS,
   sessionEnd,
   academyRanks,
   attackReport,
   battleDefence,
+  blastTouching,
+  bombBlast,
   buildEngineYard,
   championByType,
   createBattle,
@@ -13,6 +16,7 @@ import {
   felledCount,
   flingZoneSize,
   overlappingBuildings,
+  puttyReach,
   toCombatYard,
   type Battle,
   type BuildingHealthMap,
@@ -200,6 +204,10 @@ export interface AbandonedInput {
    * plan check's own battle, a baiter test.
    */
   checkDrops?: boolean;
+  /** Hold planned bombs to the attack screen's live targeting rules at their own tick. */
+  checkBombTargets?: boolean;
+  /** Record the original log indices of actions actually applied, for planned attacks. */
+  trackApplied?: boolean;
   /**
    * Whom a refused drop is noted against in the Suspicious play report
    * (`replayRunner.ts`): the attacker and the attack. Absent, nobody.
@@ -216,6 +224,12 @@ export interface RefusedDrop {
   y: number;
   /** The standing buildings its drop zone touched, by id. */
   buildings: number[];
+}
+
+export interface RefusedBomb {
+  readonly index: number;
+  readonly id: string;
+  readonly t: number;
 }
 
 /** Everything the attack save would have carried, derived. */
@@ -258,6 +272,10 @@ export interface AbandonedOutcome {
    * with every honest attack.
    */
   refusedDrops?: RefusedDrop[];
+  /** Planned bombs that could not reach a standing building or live attacking monster. */
+  refusedBombs?: RefusedBomb[];
+  /** Original log indices for actions that actually played, when requested. */
+  appliedEventIndices?: number[];
   /**
    * Each attacking monster type and champion as the battle saw it: level,
    * flung, born on the field, lost (`BattleState.attackers`). Read only by the
@@ -385,6 +403,24 @@ export const refusedDropOf = (
   return hits.filter((hit) => !down.has(hit.id)).map((hit) => hit.id);
 };
 
+const bombCanLand = (
+  event: Extract<FlingEvent, { kind: "bomb" }>,
+  standing: readonly DropObstacle[],
+  battle: Battle,
+): boolean => {
+  const spec = BOMBS.find((bomb) => bomb.id === event.id);
+  if (!spec) return false;
+  if (spec.resource === 3) {
+    return battle.creeps().some((creep) => !creep.friendly && creep.hp > 0 &&
+      Math.hypot(creep.ix - event.x, creep.iy - event.y) <= puttyReach(spec));
+  }
+  const targets = blastTouching(event, bombBlast(spec), standing).filter((building) =>
+    building.kind !== "enemy" && building.kind !== "immovable");
+  if (targets.length === 0) return false;
+  const fallen = new Set(battle.state().destroyedIds);
+  return targets.some(({ id }) => !fallen.has(id));
+};
+
 /**
  * Replays an abandoned attack to the tick its attacker was last seen at.
  *
@@ -467,15 +503,18 @@ export const replayAbandonedAttack = (
   // Each fling's spot, held to the game's drop rule at its own tick (patch
   // 11.4, `refusedDropOf`); one on a standing building is not fought.
   const checkDrops = input.checkDrops === true;
-  const standing = checkDrops ? dropObstaclesOf(buildingdata, defender.buildinghealthdata ?? null, [], kind) : [];
+  const checkBombs = input.checkBombTargets === true;
+  const standing = checkDrops || checkBombs ? dropObstaclesOf(buildingdata, defender.buildinghealthdata ?? null, [], kind) : [];
   const logIndex = new Map(log.events.map((event, at) => [event, at] as const));
   const refusedDrops: RefusedDrop[] = [];
+  const refusedBombs: RefusedBomb[] = [];
+  const appliedEventIndices = input.trackApplied ? [] as number[] : undefined;
   let applied = 0;
   for (const [index, event] of events.entries()) {
     // The first event fought is never skipped: nothing ends an attack before it.
     if (applied > 0) runTo(Math.max(0, Math.floor(event.t)), false);
     else battle.runTo(Math.max(0, Math.floor(event.t)));
-    if (ended) break;
+    if (ended || (appliedEventIndices && battle.over())) break;
     if (watched.has(index)) fallenBefore[String(index)] = [...battle.state().destroyedIds];
     if (checkDrops && event.kind === "fling") {
       const buildings = refusedDropOf(event, standing, levels, () => battle.state().destroyedIds);
@@ -484,7 +523,12 @@ export const replayAbandonedAttack = (
         continue;
       }
     }
+    if (checkBombs && event.kind === "bomb" && !bombCanLand(event, standing, battle)) {
+      refusedBombs.push({ index: logIndex.get(event) ?? -1, id: event.id, t: event.t });
+      continue;
+    }
     battle.apply(event);
+    appliedEventIndices?.push(logIndex.get(event) ?? -1);
     applied += 1;
     if (event.kind === "fling" && event.champion) championsFlung.add(event.champion.t);
     if (!fightOn) continue;
@@ -530,7 +574,9 @@ export const replayAbandonedAttack = (
     attackersiege: siegeAfter(attacker.siege, log.events),
     // In the web client's words (the shared `report.ts`), from this replay:
     // a refused fling was never fought, so it is not reported either.
-    attackreport: attackReport(withoutRefusedDrops(log, refusedDrops).events, {
+    attackreport: attackReport(appliedEventIndices
+      ? appliedEventIndices.map((index) => log.events[index]!)
+      : withoutRefusedDrops(log, refusedDrops).events, {
       tick: state.tick,
       left: input.left ?? true,
       damagePercent: percent,
@@ -544,6 +590,8 @@ export const replayAbandonedAttack = (
     lessons: state.lessons ?? [],
     ...(watched.size > 0 && { fallenBefore }),
     ...(refusedDrops.length > 0 && { refusedDrops }),
+    ...(refusedBombs.length > 0 && { refusedBombs }),
+    ...(appliedEventIndices && { appliedEventIndices }),
     attackers: state.attackers,
   };
 };

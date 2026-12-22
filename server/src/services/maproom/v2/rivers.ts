@@ -57,8 +57,11 @@ export const RIVER_MAX_FLOW = 24;
 
 const W = MAP_WIDTH;
 const H = MAP_HEIGHT;
-const CELLS = W * H;
-const CORNERS = CELLS * 2;
+export interface RiverWorldSize {
+  readonly width: number;
+  readonly height: number;
+}
+const MR2_SIZE: RiverWorldSize = { width: W, height: H };
 
 const DQ = [1, 1, 0, -1, -1, 0] as const;
 const DR = [0, -1, -1, 0, 1, 1] as const;
@@ -88,14 +91,14 @@ const offsetSteps = (shape: HexShape): number[][][] =>
 const STEPS: Record<HexShape, number[][][]> = { flat: offsetSteps("flat"), pointy: offsetSteps("pointy") };
 
 /** Index of the cell one step from `(x, y)` in axial direction `d`, wrapped into the world. */
-const stepCell = (x: number, y: number, d: number, shape: HexShape): number => {
+const stepCell = (x: number, y: number, d: number, shape: HexShape, { width, height }: RiverWorldSize): number => {
   const [dx, dy] = STEPS[shape][shape === "pointy" ? y & 1 : x & 1]![d]!;
-  return wrap(y + dy!, H) * W + wrap(x + dx!, W);
+  return wrap(y + dy!, height) * width + wrap(x + dx!, width);
 };
 
 /** Index of the cell one step from cell `index` in direction `d`. */
-export const neighbourIndex = (index: number, d: number, shape: HexShape): number =>
-  stepCell(index % W, Math.floor(index / W), d, shape);
+export const neighbourIndex = (index: number, d: number, shape: HexShape, size = MR2_SIZE): number =>
+  stepCell(index % size.width, Math.floor(index / size.width), d, shape, size);
 
 /**
  * The corner graph, shape aware.
@@ -106,23 +109,23 @@ export const neighbourIndex = (index: number, d: number, shape: HexShape): numbe
  * cell and its neighbours 0 and 1; corner 1 the cell and its neighbours 1
  * and 2. An edge is `cell * 3 + d` for the cell's own directions 0..2.
  */
-export const cornerCells = (corner: number, shape: HexShape): [number, number, number] => {
+export const cornerCells = (corner: number, shape: HexShape, size = MR2_SIZE): [number, number, number] => {
   const cell = corner >> 1;
   const k = corner & 1;
-  return [cell, neighbourIndex(cell, k, shape), neighbourIndex(cell, k + 1, shape)];
+  return [cell, neighbourIndex(cell, k, shape, size), neighbourIndex(cell, k + 1, shape, size)];
 };
 
 /**
  * Writes the three corners joined to `corner` by an edge into `corners`, and
  * the edge to each into `edges`.
  */
-export const cornerLinks = (corner: number, shape: HexShape, corners: number[], edges: number[]): void => {
+export const cornerLinks = (corner: number, shape: HexShape, corners: number[], edges: number[], size = MR2_SIZE): void => {
   const cell = corner >> 1;
   if ((corner & 1) === 0) {
     // Corner 0: back round the cell to corner 5 (= neighbour 5's corner 1),
     // on to corner 1, and out along the edge between neighbours 0 and 1.
-    const n0 = neighbourIndex(cell, 0, shape);
-    corners[0] = neighbourIndex(cell, 5, shape) * 2 + 1;
+    const n0 = neighbourIndex(cell, 0, shape, size);
+    corners[0] = neighbourIndex(cell, 5, shape, size) * 2 + 1;
     edges[0] = cell * 3;
     corners[1] = cell * 2 + 1;
     edges[1] = cell * 3 + 1;
@@ -132,10 +135,10 @@ export const cornerLinks = (corner: number, shape: HexShape, corners: number[], 
   }
   // Corner 1: back to corner 0, on to corner 2 (= neighbour 3's corner 0), and
   // out along the edge between neighbours 1 and 2 (neighbour 2's own edge 0).
-  const n2 = neighbourIndex(cell, 2, shape);
+  const n2 = neighbourIndex(cell, 2, shape, size);
   corners[0] = cell * 2;
   edges[0] = cell * 3 + 1;
-  corners[1] = neighbourIndex(cell, 3, shape) * 2;
+  corners[1] = neighbourIndex(cell, 3, shape, size) * 2;
   edges[1] = cell * 3 + 2;
   corners[2] = n2 * 2;
   edges[2] = n2 * 3;
@@ -195,17 +198,33 @@ const widthOf = (flow: number): number => {
  * @param shape - The world's hex shape.
  */
 export const buildRiverNetwork = (worldid: string, shape: HexShape, tuning: Partial<RiverTuning> = {}): RiverNetwork => {
-  const { minHeight, share, spacing, minEdges } = { ...DEFAULT_TUNING, ...tuning };
   const noise = generateNoise(worldid);
-  const height = new Int16Array(CELLS);
+  const height = new Int16Array(W * H);
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) height[y * W + x] = getTerrainHeight(noise, x, y);
   }
+  return buildRiverNetworkFromHeights(worldid, shape, MR2_SIZE, height, tuning);
+};
 
-  const elevation = new Int16Array(CORNERS);
-  const water = new Uint8Array(CORNERS);
-  for (let corner = 0; corner < CORNERS; corner++) {
-    const [a, b, c] = cornerCells(corner, shape);
+/** Routes rivers over existing terrain. Both dimensions are even to keep the offset hexes aligned across their seams. */
+export function buildRiverNetworkFromHeights(
+  worldid: string,
+  shape: HexShape,
+  size: RiverWorldSize,
+  height: Int16Array,
+  tuning: Partial<RiverTuning> = {},
+): RiverNetwork {
+  const { width, height: rows } = size;
+  if (![width, rows].every(n => Number.isSafeInteger(n) && n >= 4 && n % 2 === 0) || height.length !== width * rows) {
+    throw new RangeError("The river height field must match the world size, with both dimensions even and at least 4.");
+  }
+  const cellCount = height.length;
+  const cornerCount = cellCount * 2;
+  const { minHeight, share, spacing, minEdges } = { ...DEFAULT_TUNING, ...tuning };
+  const elevation = new Int16Array(cornerCount);
+  const water = new Uint8Array(cornerCount);
+  for (let corner = 0; corner < cornerCount; corner++) {
+    const [a, b, c] = cornerCells(corner, shape, size);
     elevation[corner] = height[a]! + height[b]! + height[c]!;
     if (height[a]! <= Terrain.WATER3 || height[b]! <= Terrain.WATER3 || height[c]! <= Terrain.WATER3) {
       water[corner] = 1;
@@ -213,11 +232,11 @@ export const buildRiverNetwork = (worldid: string, shape: HexShape, tuning: Part
   }
 
   // 2. Drainage: steps to the water along a never-rising path, -1 for hollows.
-  const steps = new Int32Array(CORNERS).fill(-1);
-  const queue = new Int32Array(CORNERS);
+  const steps = new Int32Array(cornerCount).fill(-1);
+  const queue = new Int32Array(cornerCount);
   let head = 0;
   let tail = 0;
-  for (let corner = 0; corner < CORNERS; corner++) {
+  for (let corner = 0; corner < cornerCount; corner++) {
     if (water[corner]) {
       steps[corner] = 0;
       queue[tail++] = corner;
@@ -227,7 +246,7 @@ export const buildRiverNetwork = (worldid: string, shape: HexShape, tuning: Part
   const edges = [0, 0, 0];
   while (head < tail) {
     const from = queue[head++]!;
-    cornerLinks(from, shape, links, edges);
+    cornerLinks(from, shape, links, edges, size);
     for (const to of links) {
       if (steps[to] !== -1 || water[to] || elevation[to]! < elevation[from]!) continue;
       steps[to] = steps[from]! + 1;
@@ -237,7 +256,7 @@ export const buildRiverNetwork = (worldid: string, shape: HexShape, tuning: Part
 
   // 3. Downhill: the lowest draining neighbour, never higher; level only nearer the water.
   const downhill = (corner: number): { to: number; edge: number } => {
-    cornerLinks(corner, shape, links, edges);
+    cornerLinks(corner, shape, links, edges, size);
     let best = -1;
     let bestEdge = -1;
     for (let i = 0; i < 3; i++) {
@@ -261,18 +280,18 @@ export const buildRiverNetwork = (worldid: string, shape: HexShape, tuning: Part
   const shareLimit = Math.floor(share * 0x1_0000_0000);
   const minElevation = minHeight * 3;
   const candidates: { corner: number; rank: number }[] = [];
-  for (let corner = 0; corner < CORNERS; corner++) {
+  for (let corner = 0; corner < cornerCount; corner++) {
     if (water[corner] || steps[corner]! <= 0 || elevation[corner]! < minElevation) continue;
     const rank = mix(seed ^ Math.imul(corner + 1, 0x9e3779b1));
     if (rank < shareLimit) candidates.push({ corner, rank });
   }
   candidates.sort((a, b) => elevation[b.corner]! - elevation[a.corner]! || a.rank - b.rank);
 
-  const next = new Int32Array(CORNERS).fill(-1);
-  const nextEdge = new Int32Array(CORNERS).fill(-1);
-  const onRiver = new Uint8Array(CORNERS);
+  const next = new Int32Array(cornerCount).fill(-1);
+  const nextEdge = new Int32Array(cornerCount).fill(-1);
+  const onRiver = new Uint8Array(cornerCount);
   /** Steps to the nearest river corner, up to the spacing (255 = farther). */
-  const near = new Uint8Array(CORNERS).fill(255);
+  const near = new Uint8Array(cornerCount).fill(255);
   const sources: number[] = [];
   const path: number[] = [];
   const pathEdges: number[] = [];
@@ -307,7 +326,7 @@ export const buildRiverNetwork = (worldid: string, shape: HexShape, tuning: Part
       const from = spread[i]!;
       const distance = near[from]!;
       if (distance >= spacing) continue;
-      cornerLinks(from, shape, links, edges);
+      cornerLinks(from, shape, links, edges, size);
       for (const to of links) {
         if (near[to]! <= distance + 1) continue;
         near[to] = distance + 1;
@@ -318,22 +337,22 @@ export const buildRiverNetwork = (worldid: string, shape: HexShape, tuning: Part
 
   // 5. Width: upstream first (a river corner flows to a lower one, or a level one nearer the water).
   const riverCorners: number[] = [];
-  for (let corner = 0; corner < CORNERS; corner++) if (next[corner] !== -1) riverCorners.push(corner);
+  for (let corner = 0; corner < cornerCount; corner++) if (next[corner] !== -1) riverCorners.push(corner);
   riverCorners.sort((a, b) => elevation[b]! - elevation[a]! || steps[b]! - steps[a]!);
-  const flow = new Int32Array(CORNERS);
-  const rv = new Uint8Array(CELLS);
+  const flow = new Int32Array(cornerCount);
+  const rv = new Uint8Array(cellCount);
   for (const corner of riverCorners) {
     const through = flow[corner]! + 1;
     flow[next[corner]!] += through;
     const edge = nextEdge[corner]!;
     const cell = Math.floor(edge / 3);
     const shift = 2 * (edge % 3);
-    const width = Math.max(widthOf(through), (rv[cell]! >> shift) & 3);
-    rv[cell] = (rv[cell]! & ~(3 << shift)) | (width << shift);
+    const riverWidth = Math.max(widthOf(through), (rv[cell]! >> shift) & 3);
+    rv[cell] = (rv[cell]! & ~(3 << shift)) | (riverWidth << shift);
   }
 
   return { shape, rv, next, elevation, water, sources };
-};
+}
 
 const networks = new Map<string, RiverNetwork>();
 /** Worlds kept at once; a server runs one or two, tests a few more. */

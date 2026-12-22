@@ -74,8 +74,8 @@ interface DevHook {
  * flings an army at the player's own yard), the attacker's otherwise (an
  * attack, and the replay of one of the player's auto-attacks).
  */
-export const viewerSideOf = (mounts: Pick<AttackMounts, "raid" | "watch" | "practice">): Side =>
-  mounts.raid || mounts.practice || isDefenceWatch(mounts.watch) ? "defender" : "attacker";
+export const viewerSideOf = (mounts: Pick<AttackMounts, "raid" | "watch" | "practice" | "defending">): Side =>
+  mounts.raid || mounts.practice || mounts.defending || isDefenceWatch(mounts.watch) ? "defender" : "attacker";
 
 const plugin: AttackPlugin = (mounts) => {
   const layer = new AttackBattleLayer({

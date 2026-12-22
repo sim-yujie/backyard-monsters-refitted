@@ -61,6 +61,9 @@ delete process.env.BOTS_TOTAL;
  * after the lines above, so nothing reads the environment before it is set.
  */
 delete process.env.WEEKEND_FORCE;
+delete process.env.DOMINION_ENABLED;
+delete process.env.DOMINION_START_UTC;
+delete process.env.DOMINION_PRACTICE_BOTS;
 /*
  * Nor does a developer's `EVENTS_FORCE_ON` (e.g. `thanksgiving-2026` in
  * server/.env) turn an event on: it failed the pumpkin hunt test locally

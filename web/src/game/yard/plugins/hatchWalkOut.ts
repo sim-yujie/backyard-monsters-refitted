@@ -3,9 +3,12 @@ import { prefersReducedMotion } from "@/game/attack/AttackBattleLayer";
 import { walkOutOfHatchery, type MonsterWalkIn } from "@/game/guide/MonsterWalkIn";
 import { housedCount } from "@/game/monsters/housing";
 import { JobKind } from "@/game/yard/jobs";
-import { YardView, type YardRenderer } from "@/game/yard/YardRenderer";
+import { HatchWalkLayer, type HatchWalk, type HatchWalkRenderer } from "../HatchWalkLayer";
+import { YardView } from "@/game/yard/YardRenderer";
 import { YardChangeReason, type YardChange, type YardStore } from "@/game/yard/YardStore";
 import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
+
+export type { HatchWalk } from "../HatchWalkLayer";
 
 /**
  * Hatched monsters walk out of their Hatchery to Housing (issue #228), as the
@@ -33,16 +36,6 @@ import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
  *
  * Mounted on every own yard, main or outpost, with a Hatchery or not.
  */
-
-/** One walk to start: who, how many, from where, and what the pens may show meanwhile. */
-export interface HatchWalk {
-  readonly monster: string;
-  readonly count: number;
-  /** Hatchery building ids to walk from, best first; the first one on the yard is used. */
-  readonly hatcheries: readonly number[];
-  /** The most of `monster` the pens show while they walk. */
-  readonly cap: number;
-}
 
 /** The monster hatchery `id` is making (`monsters.h[i][0]` where `hid[i]` is `id`), or null. */
 export const hatchingMonster = (monsters: BaseLoadResponse["monsters"], id: number): string | null => {
@@ -113,31 +106,27 @@ export const plannedWalks = (
 /** What the walks need from the yard. */
 export interface HatchWalkMounts {
   readonly store: Pick<YardStore, "save" | "yard" | "subscribe">;
-  readonly renderer: Pick<YardRenderer, "standAmongBuildings" | "leaveBuildings" | "yardToWorld" | "holdLife" | "view">;
+  readonly renderer: HatchWalkRenderer;
   /** Whether walks are left out just now: the planner is open. */
   readonly quiet?: () => boolean;
   readonly reducedMotion?: boolean;
 }
 
 export class HatchWalkOuts {
-  private readonly walks = new Set<MonsterWalkIn>();
+  private readonly layer: HatchWalkLayer;
   private ahead = new Map<string, number>();
   private readonly unsubscribe: () => void;
 
   constructor(private readonly mounts: HatchWalkMounts) {
+    this.layer = new HatchWalkLayer(mounts.renderer);
     this.unsubscribe = mounts.store.subscribe((change) => this.onChange(change));
   }
 
-  /** How many walks are under way, for tests. */
-  get walking(): number {
-    return this.walks.size;
-  }
+  get walking(): number { return this.layer.walking; }
 
   destroy(): void {
     this.unsubscribe();
-    const walks = [...this.walks];
-    this.walks.clear();
-    for (const walk of walks) walk.destroy();
+    this.layer.destroy();
   }
 
   private onChange(change: YardChange): void {
@@ -146,26 +135,7 @@ export class HatchWalkOuts {
     this.ahead = planned.ahead;
     if (planned.walks.length === 0) return;
     if (this.mounts.reducedMotion || renderer.view !== YardView.ISO || this.mounts.quiet?.()) return;
-    for (const walk of planned.walks) this.start(walk);
-  }
-
-  private start(planned: HatchWalk): void {
-    const { store, renderer } = this.mounts;
-    const release = renderer.holdLife(planned.monster, planned.cap);
-    for (const hatchery of planned.hatcheries) {
-      let walk: MonsterWalkIn | null = null;
-      walk = walkOutOfHatchery(renderer, store.yard, hatchery, planned.monster, planned.count, () => {
-        release();
-        // Over by itself: take it down. Over because `destroy` took it down: already gone.
-        const done = walk;
-        if (done && this.walks.delete(done)) queueMicrotask(() => done.destroy());
-      });
-      if (walk) {
-        this.walks.add(walk);
-        return;
-      }
-    }
-    release();
+    for (const walk of planned.walks) this.layer.start(store.yard, walk);
   }
 }
 

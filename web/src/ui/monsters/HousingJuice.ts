@@ -1,4 +1,5 @@
 import { JUICE_KEY, juiceActions, type JuiceActions } from "@/api/yardJuice";
+import type { BaseLoadResponse } from "@/api/types";
 import { housedRows, type HousedRow } from "@/game/monsters/housing";
 import { juicePreview, juicerProblemText, juicerStatus, type JuicerStatus } from "@/game/monsters/juice";
 import { isInfernoMonster } from "@/game/monsters/monsterCatalogue";
@@ -30,7 +31,7 @@ import { refusalText } from "@/ui/dom";
 
 type Status = { readonly tone: "good" | "bad"; readonly content: (Node | string)[] };
 
-export interface HousingJuiceOptions {
+interface YardJuiceOptions {
   readonly store: YardStore;
   /** Tells the tab to show an outcome on its status line. */
   readonly onStatus: (status: Status) => void;
@@ -38,12 +39,17 @@ export interface HousingJuiceOptions {
   readonly actions?: JuiceActions;
 }
 
+interface ReadOnlyJuiceOptions {
+  readonly readOnly: () => { readonly save: BaseLoadResponse; readonly reason: string } | null;
+}
+
+export type HousingJuiceOptions = YardJuiceOptions | ReadOnlyJuiceOptions;
+
 export class HousingJuice {
   readonly element: HTMLElement;
 
-  private readonly store: YardStore;
-  private readonly actions: JuiceActions;
-  private readonly onStatus: HousingJuiceOptions["onStatus"];
+  private readonly store?: YardStore;
+  private readonly actions?: JuiceActions;
   private readonly selection = new Map<string, number>();
   private readonly steppers = new Map<string, QuantityStepper>();
   private rows: readonly HousedRow[] = [];
@@ -55,18 +61,25 @@ export class HousingJuice {
   private clear: HTMLButtonElement | null = null;
   private confirmButton: HTMLButtonElement | null = null;
 
-  constructor(options: HousingJuiceOptions) {
-    this.store = options.store;
-    this.onStatus = options.onStatus;
-    this.actions = options.actions ?? juiceActions(options.store);
+  constructor(private readonly options: HousingJuiceOptions) {
+    if ("store" in options) {
+      this.store = options.store;
+      this.actions = options.actions ?? juiceActions(options.store);
+    }
     this.element = document.createElement("div");
     this.element.className = "housing-juice";
   }
 
+  private get realm() {
+    return monsterRealmOf(this.store?.kind ?? "main");
+  }
+
   /** Redraws from the store: the rows, the selection clamped to housing, the footer. */
   render(): void {
-    this.status = juicerStatus(this.store.save);
-    this.rows = housedRows(this.store.save);
+    const readOnly = "readOnly" in this.options ? this.options.readOnly() : null;
+    const save = this.store?.save ?? readOnly?.save;
+    this.status = save ? juicerStatus(save) : null;
+    this.rows = save ? housedRows(save) : [];
     for (const [id, count] of this.selection) {
       const have = this.rows.find((row) => row.monster.id === id)?.count ?? 0;
       if (count > have) this.setSelected(id, have);
@@ -80,13 +93,14 @@ export class HousingJuice {
     this.confirmButton = null;
 
     const status = this.status;
-    if (!status.ok) {
+    if (!status || (!status.ok && !readOnly)) {
       this.selection.clear();
       this.confirming = false;
       const note = document.createElement("p");
       note.className =
-        status.problem === "noJuicer" ? "housing-juice__note" : "housing-juice__note housing-juice__note--bad";
-      note.textContent = juicerProblemText(status.problem, monsterRealmOf(this.store.kind));
+        status && !status.ok && status.problem !== "noJuicer"
+          ? "housing-juice__note housing-juice__note--bad" : "housing-juice__note";
+      note.textContent = status && !status.ok ? juicerProblemText(status.problem, this.realm) : "Choose your own Monster Juicer.";
       this.element.replaceChildren(note);
       return;
     }
@@ -95,18 +109,26 @@ export class HousingJuice {
     intro.className = "housing-juice__note";
     // The main yard may house Inferno monsters (the HCC hatches them, 13 Dec 2026): they juice
     // into Magma for the Inferno storage, not goo (`juice.ts`), so the line says so (astra, 14 Dec).
-    const realm = monsterRealmOf(this.store.kind);
+    const realm = this.realm;
     const magmaToo = realm !== "inferno" && this.rows.some((row) => isInfernoMonster(row.monster.id));
     const paid = `${monsterWords(realm).goo}${magmaToo ? ` (Inferno monsters: ${monsterWords("inferno").goo})` : ""}`;
-    intro.textContent = `Returns ${Math.round(status.rate * 100)}% of hatch cost in ${paid}. No undo.`;
+    intro.textContent = readOnly?.reason ??
+      (status.ok ? `Returns ${Math.round(status.rate * 100)}% of hatch cost in ${paid}. No undo.` : "");
+    const notes = [intro];
+    if (!status.ok && readOnly) {
+      const note = document.createElement("p");
+      note.className = "housing-juice__note housing-juice__note--bad";
+      note.textContent = juicerProblemText(status.problem, this.realm);
+      notes.push(note);
+    }
 
     if (this.rows.length === 0) {
       this.selection.clear();
       this.confirming = false;
       const empty = document.createElement("p");
       empty.className = "housing-juice__note";
-      empty.textContent = "No monsters housed to juice.";
-      this.element.replaceChildren(intro, empty);
+      empty.textContent = readOnly ? "No monsters housed." : "No monsters housed to juice.";
+      this.element.replaceChildren(...notes, empty);
       return;
     }
 
@@ -117,14 +139,14 @@ export class HousingJuice {
 
     this.footer = document.createElement("div");
     this.footer.className = "housing-juice__footer";
-    this.element.replaceChildren(intro, list, this.footer);
+    this.element.replaceChildren(...notes, list, this.footer);
     this.drawFooter();
     this.sync();
   }
 
   /** Disables the buttons while the juice request runs. */
   syncPending(): void {
-    const running = this.store.isRunning(JUICE_KEY);
+    const running = !this.store || this.store.isRunning(JUICE_KEY);
     if (this.juiceButton) this.juiceButton.disabled = running || this.selectedCount() === 0;
     if (this.confirmButton) this.confirmButton.disabled = running;
   }
@@ -179,8 +201,8 @@ export class HousingJuice {
     this.juiceButton = null;
     this.confirmButton = null;
 
-    if (this.confirming) {
-      const preview = this.preview();
+    if (this.confirming && this.store) {
+      const preview = this.preview(this.store);
       const wrap = document.createElement("div");
       wrap.className = "housing-juice__confirm";
       wrap.setAttribute("role", "group");
@@ -196,7 +218,7 @@ export class HousingJuice {
       if (preview.lost > 0) {
         const lost = document.createElement("p");
         lost.className = "housing-juice__lost";
-        lost.append(`Your ${monsterWords(monsterRealmOf(this.store.kind)).goo} storage is full: `, resourceAmount("r4", formatAmount(preview.lost)), " will not fit and is lost.");
+        lost.append(`Your ${monsterWords(this.realm).goo} storage is full: `, resourceAmount("r4", formatAmount(preview.lost)), " will not fit and is lost.");
         wrap.append(lost);
       }
       if (preview.magmaLost > 0) {
@@ -233,7 +255,7 @@ export class HousingJuice {
     }, "btn--ghost");
     this.juiceButton = button("", () => this.setConfirming(true), "btn--primary");
     this.juiceButton.classList.add("housing-juice__go");
-    footer.replaceChildren(this.selectAll, this.clear, this.juiceButton);
+    footer.replaceChildren(...(this.store ? [this.selectAll, this.clear] : []), this.juiceButton);
   }
 
   /** Redraws the figures and buttons after the selection changed; `rewrite` also rewrites typed boxes. */
@@ -244,7 +266,7 @@ export class HousingJuice {
       stepper.sync({
         value: this.selection.get(row.monster.id) ?? 0,
         max: row.count,
-        disabled: this.confirming,
+        disabled: !this.store || this.confirming,
         rewrite: rewrite || document.activeElement !== stepper.input,
       });
     }
@@ -254,16 +276,17 @@ export class HousingJuice {
     }
     if (this.clear) this.clear.disabled = total === 0;
     if (this.juiceButton) {
-      const preview = this.preview();
+      const preview = total && this.store ? this.preview(this.store) : null;
       this.juiceButton.replaceChildren(
-        total === 0 ? "Juice selected" : `Juice ${formatAmount(total)} · `,
-        ...(total === 0 ? [] : juiceAmounts(preview.goo, preview.magma, preview.magma > 0 && preview.goo === 0)),
+        preview ? `Juice ${formatAmount(total)} · ` : "Juice selected",
+        ...(preview ? juiceAmounts(preview.goo, preview.magma, preview.magma > 0 && preview.goo === 0) : []),
       );
     }
     this.syncPending();
   }
 
   private change(id: string, value: number): void {
+    if (!this.store) return;
     const have = this.rows.find((row) => row.monster.id === id)?.count ?? 0;
     this.setSelected(id, value, have);
     this.sync();
@@ -276,6 +299,7 @@ export class HousingJuice {
   }
 
   private setConfirming(on: boolean): void {
+    if (!this.store) return;
     this.confirming = on && this.selectedCount() > 0;
     this.drawFooter();
     this.sync();
@@ -289,21 +313,23 @@ export class HousingJuice {
     return total;
   }
 
-  private preview() {
+  private preview(store: YardStore) {
     const rate = this.status?.ok ? this.status.rate : 0;
     return juicePreview(
-      this.store.save,
+      store.save,
       Object.fromEntries(this.selection),
       rate,
-      this.store.resources,
-      this.store.caps,
-      monsterRealmOf(this.store.kind),
+      store.resources,
+      store.caps,
+      this.realm,
     );
   }
 
   /* ── Action ─────────────────────────────────────────────────────────── */
 
   private async runJuice(): Promise<void> {
+    if (!this.actions || !("store" in this.options)) return;
+    const { onStatus } = this.options;
     const selection = Object.fromEntries(this.selection);
     const result = await this.actions.juice(selection);
     this.confirming = false;
@@ -324,9 +350,9 @@ export class HousingJuice {
       if (magmaLost > 0) {
         content.push(" The Inferno's storage was full, so ", magmaAmount(magmaLost), " was lost.");
       }
-      this.onStatus({ tone: "good", content });
+      onStatus({ tone: "good", content });
     } else {
-      this.onStatus({ tone: "bad", content: [refusalText(result.refusal)] });
+      onStatus({ tone: "bad", content: [refusalText(result.refusal)] });
     }
     this.render();
   }
