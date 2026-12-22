@@ -236,14 +236,16 @@ export async function play(w: World, action: PracticeAction, now: number, slot =
       message = rebuildTraps(w, slot, site!);
       break;
     case "move-monsters":
+      // Move mode says what moved.
       moveBatch(w, slot, action.pairs);
-      message = "Monsters moved.";
       break;
     case "repeat-plan":
       results.repeatPlan = planFor(w, slot, site!).view;
+      shown = undefined;
       break;
     case "smart-move":
       results.smartMove = smartMoveFor(w, slot, site!);
+      shown = undefined;
       break;
     case "repeat":
       ({ message, lastBattle, repeatResult: results.repeatResult } = await repeatAttack(w, slot, site!, action));

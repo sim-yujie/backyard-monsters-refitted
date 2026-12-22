@@ -9,7 +9,10 @@ import { buildsAtOnce } from "@/game/yard/buildCatalogue";
 import { Notices } from "@/ui/maproom/Notices";
 import { logout } from "@/api/auth";
 import { keepDominionPlace } from "@/app/dominionReturn";
+import { RepeatPlanMemory } from "@/game/autoAttack/repeatPlanMemory";
+import type { MoveMode } from "@/game/maproom/transferPlan";
 import { attackRefusal } from "./attackAccess";
+import { beforeEventAttack } from "./eventMoves";
 import { attacksText, markAttacksSeen, unseenAttacks } from "./seenAttacks";
 import { Panels } from "./Panels";
 import { EventYard } from "./EventYard";
@@ -25,12 +28,18 @@ export const openPreparation = (startsAt: number) =>
 export const openDominionWorld = (season: Season) =>
   new Dominion("shared", (action, revision, options) => dominionPlay(season.startsAt, action, revision, options), season).open();
 
-/** The server's answer to an order made on an older view of the world. */
+/** The server's answer to an order made on an older view of the world. A refusal with a reason of its own is final. */
 const isStale = (error: unknown): boolean =>
-  error instanceof ApiError && error.serverStatus === 409 && /refresh|changed/i.test(error.message);
+  error instanceof ApiError && error.serverStatus === 409 &&
+  !(error.details?.data as { reason?: unknown } | undefined)?.reason && /refresh|changed/i.test(error.message);
 
-/** The placement bar already says what became of a wall or trap. */
-const saidOnBar = (action: PracticeAction): boolean =>
+/** Orders whose answer has no yard in it: the yard on screen stays. */
+const keepsYard = ({ kind }: PracticeAction): boolean =>
+  kind === "champion" || kind === "hatch" || kind.startsWith("hatch-") || kind === "repeat-plan" || kind === "smart-move" || kind === "move-monsters";
+
+/** The placement bar already says what became of a wall or trap, and a Repeat has its own result window. */
+const alreadySaid = (action: PracticeAction): boolean =>
+  action.kind === "repeat" ||
   action.kind === "walls" || (action.kind === "build" && buildsAtOnce(action.type, "outpost"));
 
 /** A visit owns the event state. Its individual screens use the game's normal scene lifecycle. */
@@ -42,6 +51,9 @@ export class Dominion {
   private ticket = 0;
   private changed: ((action: PracticeAction) => void) | undefined;
   private receivedAt = performance.now();
+  /** What each camp would repeat, remembered between map visits. */
+  private readonly repeatPlans = new RepeatPlanMemory();
+  private entering = false;
   private refreshing = false;
   private afterRefresh: (() => void) | undefined;
   busy = false;
@@ -58,8 +70,11 @@ export class Dominion {
     private readonly season?: Season,
   ) {
     this.panels = new Panels(mode, () => this.state, this.command, this.replay,
-      () => this.state.now + Math.floor((performance.now() - this.receivedAt) / 1000));
+      this.now);
   }
+
+  /** The event's clock, which in practice is not the real time. */
+  now = (): number => this.state.now + Math.floor((performance.now() - this.receivedAt) / 1000);
 
   private screen(make: () => Scene | Promise<Scene>, battle = false) {
     goDominion(() => {
@@ -181,16 +196,15 @@ export class Dominion {
       if (current !== this.ticket) return next;
       if (this.season && next.startsAt !== this.season.startsAt) throw Error("Unexpected Dominion season");
       // Army-only responses have no inspected yard. Keep the current building window open.
-      if (!next.yard && (order.kind === "champion" || order.kind === "hatch" || order.kind.startsWith("hatch-"))) {
-        next.yard = prev.yard;
-      }
+      if (!next.yard && keepsYard(order)) next.yard = prev.yard;
+      if (!["refresh", "scout", "repeat-plan", "smart-move"].includes(action.kind)) this.repeatPlans.forgetAll();
       this.receivedAt = performance.now();
       this.state = next;
       this.busy = false;
       if (action.kind === "reset") this.toldAt = 0;
       this.changed?.(action);
       this.announceAttacks();
-      if (next.message && action.kind !== "refresh" && !saidOnBar(action)) this.notify(next.message);
+      if (next.message && action.kind !== "refresh" && !alreadySaid(action)) this.notify(next.message);
       if (action.kind === "reset") this.yardOrMap();
       if (action.kind === "advance" && !this.changed) this.map();
       return next;
@@ -287,7 +301,12 @@ export class Dominion {
 
   map = () => { if (!this.afterOrders(this.map)) this.openMap(); };
 
-  private openMap(message?: string) {
+  /** Open the map in move mode: monsters out of this own yard, or in to it. */
+  moveMonsters = (cell: number, mode: MoveMode) => {
+    if (!this.afterOrders(() => this.moveMonsters(cell, mode))) this.openMap(undefined, { cell, mode });
+  };
+
+  private openMap(message?: string, move?: { cell: number; mode: MoveMode }) {
     if (this.state.preparing) return;
     this.screen(async () => {
       // Once on the map there is no inspected yard to return to or refresh.
@@ -297,15 +316,18 @@ export class Dominion {
       return createWorldMap(this.state, {
         scout: this.scout, attack: this.attack, home: () => this.scout(this.state.home), leave: this.leave,
         signOut: this.signOut, unseen: () => this.unseen,
-        refresh: () => this.command({ kind: "refresh" }),
+        // An order on its way brings the news itself.
+        refresh: () => this.busy ? Promise.resolve(this.state) : this.command({ kind: "refresh" }),
+        now: this.now,
+        ...(move && { move }),
+        moveMonsters: pairs => this.order({ kind: "move-monsters", pairs }),
+        repeatPlans: this.repeatPlans,
+        repeatPlan: async cell => (await this.order({ kind: "repeat-plan", cell })).repeatPlan!,
+        repeat: (cell, shown) => this.order({ kind: "repeat", cell, ...shown }),
+        watch: this.replay,
         capture: async cell => {
           const next = await this.command({ kind: "capture", cell });
           this.taken = cell;
-          return next;
-        },
-        repeat: async cell => {
-          const next = await this.command({ kind: "repeat", cell });
-          if (next.lastBattle) this.replay();
           return next;
         },
         practice: this.mode === "practice",
@@ -327,10 +349,27 @@ export class Dominion {
     const site = this.state.cells.find(s => s.id === cell) ?? (this.state.yard?.id === cell ? this.state.yard : undefined);
     const reason = attackRefusal(this.state, site);
     if (reason) return this.notify(reason);
+    const modal = this.context?.overlay.modal;
+    // An open battle goes on as it was entered.
+    if (!modal || this.state.attack) return this.battle(cell);
+    if (this.entering) return;
+    this.entering = true;
+    const { ticket } = this;
+    void beforeEventAttack(modal, this.state, this.state.cells.find(s => s.id === cell) ?? site!, this.now, {
+      smartMove: id => this.order({ kind: "smart-move", cell: id }),
+      moveAndAttack: (id, moves, shields) => this.order({ kind: "begin-attack", cell: id, moves, shields }),
+    }).then(answer => {
+      if (!answer || ticket !== this.ticket) return;
+      if (typeof answer === "string") this.notify(answer);
+      else this.battle(cell, answer.shields);
+    }).catch(this.warn).finally(() => { this.entering = false; });
+  };
+
+  private battle(cell: number, shields?: "keep") {
     this.screen(async () => {
       const { createDominionAttack } = await import("./LiveAttack");
       return createDominionAttack({
-        view: this.state, cell, returnScene: SceneName.DOMINION,
+        view: this.state, cell, ...(shields && { shields }), returnScene: SceneName.DOMINION,
         onUnavailable: message => this.openMap(message),
         // Opening an attack needs the same stale-view recovery as other map orders.
         // Checkpoints keep their own revision and must also work on pagehide.
@@ -340,10 +379,9 @@ export class Dominion {
         onCapture: () => { this.taken = cell; },
       });
     }, true);
-  };
+  }
 
-  replay = () => {
-    const battle = this.state.lastBattle;
+  replay = (battle = this.state.lastBattle) => {
     if (!battle) return;
     this.screen(async () => (await import("./LiveAttack")).createDominionReplay({ battle, returnScene: SceneName.DOMINION }), true);
   };

@@ -59,6 +59,8 @@ export interface YardCardOptions {
   readonly onWithdrawInvite?: (cell: OffsetCell, payload: PlayerCell) => void;
   /** Cells between this yard and the main yard, or null when not known. */
   readonly cellsFromHome?: (cell: OffsetCell) => number | null;
+  /** False: the outpost has no name or pin of its own (Monster Dominion). */
+  readonly nameable?: boolean;
   /** Renames and pins (the yard switcher's own routes); replaced in the tests. */
   readonly rename?: (baseid: string, name: string) => Promise<OutpostLabels>;
   readonly pin?: (baseid: string, pin: boolean) => Promise<OutpostLabels>;
@@ -392,6 +394,11 @@ export class YardCard {
     // An unnamed outpost is called by its cell, as the yard list calls it.
     name.textContent = own || `Outpost ${cellText(this.shown)}`;
     name.classList.toggle("yard-card__name--unnamed", own === "");
+
+    if (this.options.nameable === false) {
+      this.nameRow.replaceChildren(name);
+      return;
+    }
 
     const rename = make("button", "yard-card__tool yard-card__rename");
     rename.type = "button";

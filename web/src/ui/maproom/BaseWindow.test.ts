@@ -517,18 +517,6 @@ describe("the camp's health (owner, 2 Dec 2026)", () => {
   });
 });
 
-it("opens owned Dominion outposts and leaves ordinary transfers and relocation disabled", async () => {
-  const onViewYard = vi.fn();
-  const { root, plates } = await show(player({ mine: 1, b: 3 }), { options: { event: true, onViewYard } });
-  expect(plates()).toEqual([{ words: "Open outpost", on: true, primary: true }]);
-  root.querySelector<HTMLButtonElement>(".yard-card__row--main > button")!.click();
-  expect(onViewYard).toHaveBeenCalledOnce();
-  // Greyed, but a tap still says why.
-  const greyed = [...root.querySelectorAll<HTMLButtonElement>('.base-window__foot button[aria-disabled="true"]')];
-  expect(greyed.length).toBeGreaterThanOrEqual(2);
-  expect(greyed.every(button => button.dataset["why"])).toBe(true);
-});
-
 it("keeps a pressed Attack button attached across an event camp refresh", async () => {
   const { root, base } = await show(camp(0), { options: { event: true } });
   const attack = root.querySelector<HTMLButtonElement>(".base-window__attack")!;

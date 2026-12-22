@@ -129,6 +129,8 @@ export interface RepeatAllowance {
   readonly cap: number;
   /** Unix seconds when the next one comes back; null when none is used. */
   readonly nextBackAt: number | null;
+  /** Monster Dominion: the day's attacks, by hand and repeated, which all come back together at `nextBackAt`. */
+  readonly daily?: true;
 }
 
 export interface ResourceAmounts {

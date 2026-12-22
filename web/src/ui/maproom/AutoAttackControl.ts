@@ -9,7 +9,7 @@ import {
   noPlanHint,
   planSourceText,
   repeatRefusal,
-  REPEATS_LEFT_LABEL,
+  repeatsLeftLabel,
   repeatsCountText,
   waitText,
 } from "@/ui/attack/autoAttackText";
@@ -70,7 +70,7 @@ export interface AutoAttackControlOptions {
     answer: AutoAttackPlanResponse | null,
     options?: { readonly confirm?: boolean },
   ) => void;
-  /** Local unix seconds; `Date.now` by default. */
+  /** Local unix seconds; `Date.now` by default. An event with a clock of its own passes that. */
   readonly now?: () => number;
   /** The session's memory of answers; the shared one by default. */
   readonly memory?: RepeatPlanMemory;
@@ -144,6 +144,7 @@ export class AutoAttackControl implements CellPanelAction {
 
   private readonly options: AutoAttackControlOptions;
   private readonly buttonWords: HTMLElement;
+  private readonly meterLabel: HTMLElement;
   private readonly meterCount: HTMLElement;
   private readonly meterBar: HTMLElement;
   private readonly meterFill: HTMLElement;
@@ -178,10 +179,10 @@ export class AutoAttackControl implements CellPanelAction {
     this.meter = el("div", "auto-attack-meter");
     const meterHead = el("div", "auto-attack-meter__head");
     this.meterCount = el("span", "auto-attack-meter__count");
-    meterHead.append(el("span", "auto-attack-meter__label", REPEATS_LEFT_LABEL), this.meterCount);
+    this.meterLabel = el("span", "auto-attack-meter__label");
+    meterHead.append(this.meterLabel, this.meterCount);
     this.meterBar = el("div", "auto-attack-meter__bar");
     this.meterBar.setAttribute("role", "meter");
-    this.meterBar.setAttribute("aria-label", REPEATS_LEFT_LABEL);
     this.meterBar.setAttribute("aria-valuemin", "0");
     this.meterFill = el("span", "auto-attack-meter__fill");
     this.meterBar.append(this.meterFill);
@@ -239,7 +240,8 @@ export class AutoAttackControl implements CellPanelAction {
   }
 
   /** The countdown; once the next Repeat is due, the server is asked again (once). */
-  tick(nowSeconds: number): void {
+  tick(wallSeconds: number): void {
+    const nowSeconds = this.options.now?.() ?? wallSeconds;
     const repeats = this.repeats;
     if (!repeats || this.meter.hidden) return;
     this.showCountdown(repeats, nowSeconds);
@@ -380,11 +382,14 @@ export class AutoAttackControl implements CellPanelAction {
     this.buttonWords.textContent = REPEAT_WORDS;
     if (!repeats) return;
     const share = repeats.cap > 0 ? Math.max(0, Math.min(1, repeats.left / repeats.cap)) : 0;
+    const label = repeatsLeftLabel(repeats);
+    this.meterLabel.textContent = label;
+    this.meterBar.setAttribute("aria-label", label);
     this.meterCount.textContent = repeatsCountText(repeats);
     this.meterFill.style.width = `${Math.round(share * 1_000) / 10}%`;
     this.meterBar.setAttribute("aria-valuemax", String(repeats.cap));
     this.meterBar.setAttribute("aria-valuenow", String(repeats.left));
-    this.meterBar.setAttribute("aria-valuetext", `${repeats.left} of ${repeats.cap} Repeat attacks left`);
+    this.meterBar.setAttribute("aria-valuetext", `${repeats.left} of ${repeats.cap} ${repeats.daily ? "attacks" : "Repeat attacks"} left`);
     const band = repeatsBand(repeats);
     for (const name of ["high", "mid", "low", "empty"] as const) {
       this.meter.classList.toggle(`auto-attack-meter--${name}`, band === name);

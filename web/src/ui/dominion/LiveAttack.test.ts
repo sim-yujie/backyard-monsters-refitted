@@ -39,7 +39,7 @@ const stock = { r1: 23_050_000, r2: 23_050_000, r3: 23_050_000, r4: 23_050_000 }
 const initial: PracticeView = {
   revision: 0, now: 100, startsAt: 100, endsAt: 10000, day: 1, attacksLeft: 100, switchesLeft: 1, alias: "Amber Bat",
   resources: stock, cap: stock.r1, army: { housed: {}, used: 0, capacity: 100, queue: [], champions: [] }, armies: [],
-  size: 32, home: 2, cells: [yard], yard, standings: [], log: [], message: "", repeatCell: null,
+  size: 32, home: 2, cells: [yard], yard, standings: [], log: [], message: "",
 };
 const attack: LiveDominionAttack = {
   id: "attack-1", cell: 4, seed: 432, startedAt: 100, endsAt: 550, tick: 0, events: [],

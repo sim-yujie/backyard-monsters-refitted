@@ -49,10 +49,8 @@ export const CELL_ALLIANCE_TEXT = {
  */
 
 export interface CellPanelOptions {
-  /** Event yards have no social actions or relocation. */
+  /** Event yards have no social actions. */
   event?: boolean;
-  /** A repeat plan supplied by the event world. */
-  eventRepeat?: CellPanelAction & { readonly button: HTMLButtonElement };
   onClose: () => void;
   onBookmark: (cell: OffsetCell) => void;
   /** Whether "Bookmark" should be offered for this cell. */
@@ -653,15 +651,10 @@ export class CellPanel {
       this.openButton.title = outpost ? VIEW_OWN_OUTPOST : VIEW_OWN;
       this.setActions("open");
       const moves = this.options.ownMoves?.(cell, payload) ?? { monsters: false, relocate: false };
-      this.moveMonstersButton.hidden = !moves.monsters && !this.options.event;
-      this.relocateButton.hidden = !moves.relocate && !this.options.event;
-      if (this.options.event) {
-        allow(this.moveMonstersButton, false, "Your army is shared by all your yards here.");
-        allow(this.relocateButton, false, "Your Dominion Yard can't move.");
-      } else {
-        this.moveMonstersButton.disabled = !moves.monsters;
-        this.relocateButton.disabled = !moves.relocate;
-      }
+      this.moveMonstersButton.hidden = !moves.monsters;
+      this.relocateButton.hidden = !moves.relocate;
+      this.moveMonstersButton.disabled = !moves.monsters;
+      this.relocateButton.disabled = !moves.relocate;
       // Invite is an own outpost's, as Flash's `bInviteMigrate` was (`PopupInfoMine.as:171`).
       const pending = outpost && payload.pi > 0;
       this.inviteButton.hidden = !outpost || this.options.onInvite === undefined;
@@ -669,7 +662,7 @@ export class CellPanel {
       this.inviteButton.title = pending
         ? "Withdraw the invitation waiting on this outpost."
         : "Invite a player to move their main yard here. It replaces this outpost.";
-      this.moves.hidden = !this.options.event && !moves.monsters && !moves.relocate && this.inviteButton.hidden;
+      this.moves.hidden = !moves.monsters && !moves.relocate && this.inviteButton.hidden;
       if (pending) {
         this.addChip("clock", "Invite pending", "info", "A player is invited to move their main yard here.");
       }

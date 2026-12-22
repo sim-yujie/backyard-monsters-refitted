@@ -33,7 +33,7 @@ function fixture(): PracticeView {
       ],
     },
     alias: home.name, home: home.id, yard: home, cells: [home], size: 32, cap: 1000,
-    resources: { r1: 0, r2: 0, r3: 0, r4: 0 }, standings: [], log: [], message: "", repeatCell: null,
+    resources: { r1: 0, r2: 0, r3: 0, r4: 0 }, standings: [], log: [], message: "",
   };
 }
 

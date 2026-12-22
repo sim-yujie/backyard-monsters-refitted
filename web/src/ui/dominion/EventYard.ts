@@ -97,7 +97,6 @@ export class EventYard implements Scene {
       if (!game.state.yard) { game.map(); return; }
       this.drawYard();
       this.updateControls();
-      if (action.kind === "repeat" && game.state.lastBattle) game.replay();
       if (action.kind === "refresh") game.panels.render();
       if (game.state.now >= game.state.endsAt) game.panels.show("standings");
     });

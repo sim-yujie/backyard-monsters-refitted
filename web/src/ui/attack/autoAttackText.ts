@@ -119,6 +119,8 @@ export const repeatRefusal = (answer: AutoAttackPlanResponse, context: "sheet" |
 
 /** The meter's label in the camp window. */
 export const REPEATS_LEFT_LABEL = "Repeats left";
+export const repeatsLeftLabel = (repeats: Pick<RepeatAllowance, "daily">): string =>
+  repeats.daily ? "Attacks left today" : REPEATS_LEFT_LABEL;
 
 /**
  * A wait in hours and minutes, rounded up to the minute so it never reads 0:
@@ -137,7 +139,9 @@ export const repeatsCountText = (repeats: RepeatAllowance): string => `${repeats
 
 /** The meter's small line: "Next one back in 2h 10m"; null when none is used (100 / 100). */
 export const nextRepeatBackText = (repeats: RepeatAllowance, nowSeconds: number): string | null =>
-  repeats.nextBackAt === null || repeats.left >= repeats.cap ? null : `Next one back in ${waitText(repeats.nextBackAt - nowSeconds)}`;
+  repeats.nextBackAt === null || repeats.left >= repeats.cap
+    ? null
+    : `${repeats.daily ? "Resets" : "Next one back"} in ${waitText(repeats.nextBackAt - nowSeconds)}`;
 
 /** The greyed button at 0 left: "Next Repeat in 2h 10m". */
 export const nextRepeatButtonText = (repeats: RepeatAllowance, nowSeconds: number): string =>
@@ -147,8 +151,8 @@ export const nextRepeatButtonText = (repeats: RepeatAllowance, nowSeconds: numbe
  * Why Repeat attack is greyed at 0 left; the time is on the button and the
  * meter. Short, so it fits whole on an upright phone (owner, 16 Dec: "shorten it").
  */
-export const capReachedText = (repeats: Pick<RepeatAllowance, "cap">): string =>
-  `All ${repeats.cap} Repeats used. Attack by hand.`;
+export const capReachedText = (repeats: Pick<RepeatAllowance, "cap" | "daily">): string =>
+  repeats.daily ? `All ${repeats.cap} attacks used today.` : `All ${repeats.cap} Repeats used. Attack by hand.`;
 
 /**
  * The refusal when only the player's shielded outposts could fling the army

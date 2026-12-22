@@ -33,7 +33,7 @@ function fixture(type: number) {
       cell: 17, kind: "outpost", housed: { C1: 8 }, capacity: 2345, used: 40, flinger: 1, range: 1,
       shieldUntil: 0, underAttack: false, hatcheries: [], hcc: null,
     }],
-    standings: [], log: [], message: "", repeatCell: null,
+    standings: [], log: [], message: "",
   };
   const yard = readYard(eventYardLoad(state, tile));
   const open = vi.fn();

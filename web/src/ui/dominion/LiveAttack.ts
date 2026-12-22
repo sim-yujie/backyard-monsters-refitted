@@ -10,16 +10,18 @@ import { createArmyPlugin } from "@/game/attack/plugins/army";
 import { battlePlugin } from "@/game/attack/plugins/battle";
 import { createDropPlugin } from "@/game/attack/plugins/drop";
 import type { FlingEvent, FlingLog } from "@/game/combat/rules";
-import { INFERNO_LISTED_MONSTERS, LISTED_MONSTERS, labAbility, maxTrainingLevel } from "@/game/monsters/monsterCatalogue";
 import { EndAttackPanel } from "@/ui/attack/EndAttackPanel";
 import { formatAmount } from "@/ui/format";
 import { Notices } from "@/ui/maproom/Notices";
+import { LEVELS, RANKS } from "./eventArmy";
 import { dataOf, terrainOf } from "./eventYardLoad";
 
 export interface DominionAttackOptions {
   readonly request: (action: PracticeAction, revision: number, options?: RequestOptions) => Promise<PracticeView>;
   readonly view: PracticeView;
   readonly cell: number;
+  /** Protected outposts sit this attack out. */
+  readonly shields?: "keep";
   readonly onView: (updated: PracticeView) => void;
   readonly onUnavailable?: (message: string) => void;
   readonly onCapture?: (updated: PracticeView) => void;
@@ -31,9 +33,6 @@ export interface DominionReplayOptions {
   readonly returnScene: string;
 }
 
-const MONSTERS = [...LISTED_MONSTERS, ...INFERNO_LISTED_MONSTERS];
-const LEVELS = Object.fromEntries(MONSTERS.map(({ id }) => [id, maxTrainingLevel(id)]));
-const RANKS = Object.fromEntries(MONSTERS.map(({ id }) => [id, labAbility(id)?.costs.length ?? 0]));
 const MAIN_YARD_EXPANSION = 6;
 
 const loadOf = (yard: PracticeYard, resources: Stock, currenttime: number, defence: unknown): BaseLoadResponse => ({
@@ -295,7 +294,8 @@ export function createDominionAttack(options: DominionAttackOptions): Scene {
       notices.mount(context.overlay.content);
       notices.show("dominion-attack", "Opening battle…", { level: "info" });
       try {
-        const started = await options.request({ kind: "begin-attack", cell: options.cell }, options.view.revision);
+        const started = await options.request(
+          { kind: "begin-attack", cell: options.cell, ...(options.shields && { shields: options.shields }) }, options.view.revision);
         if (!active) return;
         options.onView(started);
         const attack = started.attack;

@@ -22,7 +22,7 @@ const state: PracticeView = {
   revision: 1, startsAt: now, endsAt: now + 86_400 * 14, day: 1,
   attacksLeft: 100, switchesLeft: 1, alias: home.name,
   resources: { r1: 23_050_000, r2: 23_050_000, r3: 23_050_000, r4: 23_050_000 }, cap: 23_050_000,
-  size: 60, home: 1, cells: [home, outpost], yard: home, standings: [], log: [], message: "", repeatCell: null,
+  size: 60, home: 1, cells: [home, outpost], yard: home, standings: [], log: [], message: "",
 };
 
 let tab: Hatchery;

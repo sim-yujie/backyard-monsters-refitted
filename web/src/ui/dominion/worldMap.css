@@ -19,6 +19,11 @@
   display: none;
 }
 
+/* Move mode's plates and tray take the map. */
+.overlay__layer.xfer-on > .dominion-map-actions {
+  display: none;
+}
+
 .dominion-map-day {
   display: grid;
   align-content: center;

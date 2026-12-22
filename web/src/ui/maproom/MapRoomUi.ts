@@ -70,7 +70,8 @@ export interface MapRoomUiHandlers {
   /** A separate event map has its own world size, no regular account actions or spending. */
   event?: {
     readonly worldSize: number;
-    readonly repeat?: () => CellPanelAction & { readonly button: HTMLButtonElement };
+    /** The event's own clock, and its camps' Repeat answers, kept apart from the normal game's. */
+    readonly repeat: Required<Pick<AutoAttackControlOptions, "now" | "memory">>;
   };
   onSceneSelect: (id: string) => void;
   onSignOut: () => void;
@@ -516,12 +517,10 @@ export class MapRoomUi {
       const { autoAttackPlan, onRepeatAttack } = this.handlers;
       this.autoAttack =
         autoAttackPlan && onRepeatAttack
-          ? new AutoAttackControl({ plan: autoAttackPlan, onRepeat: onRepeatAttack })
+          ? new AutoAttackControl({ plan: autoAttackPlan, onRepeat: onRepeatAttack, ...this.handlers.event?.repeat })
           : null;
-      const eventRepeat = this.handlers.event?.repeat?.();
       const extras: CellPanelAction[] = [this.takeover];
       if (this.autoAttack) extras.unshift(this.autoAttack);
-      if (eventRepeat) extras.unshift(eventRepeat);
       const options: CellPanelOptions = {
         onClose: () => {
           if (!this.swappingPanel) this.handlers.onCellPanelClose();
@@ -546,7 +545,6 @@ export class MapRoomUi {
         ...(this.handlers.myAlliance ? { myAlliance: this.handlers.myAlliance } : {}),
         onRangeToggle: (on) => this.toggleRange(on),
         extraAction: extras,
-        ...(eventRepeat && { eventRepeat }),
         ...(this.handlers.event && { event: true }),
         ...(!this.handlers.event && { addFriend: (payload: PlayerCell) =>
           addFriendButton({
@@ -622,6 +620,7 @@ export class MapRoomUi {
       ...(handlers.onInvite ? { onInvite: (at: OffsetCell, own: PlayerCell) => this.leaveCardFor(() => handlers.onInvite?.(at, own)) } : {}),
       ...(handlers.onWithdrawInvite ? { onWithdrawInvite: handlers.onWithdrawInvite } : {}),
       cellsFromHome: extra.cellsFromHome,
+      ...(handlers.event && { nameable: false }),
       onClose: () => {
         this.yardCard = null;
         handlers.onCellPanelClose();

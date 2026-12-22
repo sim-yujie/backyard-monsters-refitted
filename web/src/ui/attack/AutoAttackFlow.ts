@@ -69,7 +69,7 @@ export interface AutoAttackCalls {
    * (patch 10.1).
    */
   readonly run: (baseid: string, movesKey?: string | null, shown?: ShownPlan | null) => Promise<AutoAttackResponse>;
-  readonly replay: () => Promise<AutoAttackReplayResponse>;
+  readonly replay?: () => Promise<AutoAttackReplayResponse>;
   /** The player's place in the server's battle line while a Repeat is out (patch 9.1). */
   readonly queue?: () => Promise<AutoAttackQueueResponse>;
   readonly quote: (baseid: string) => Promise<TakeoverQuoteResponse>;
@@ -92,7 +92,9 @@ export interface AutoAttackFlowOptions {
   /** Where the sheets open: the overlay's modal layer. */
   readonly modal: HTMLElement;
   /** Opens the watch scene on the battle. */
-  readonly onWatch: (run: WatchRun) => void;
+  readonly onWatch?: (run: WatchRun) => void;
+  /** Shows the battle in the caller's own way, in place of `calls.replay` and `onWatch`. */
+  readonly watch?: () => void;
   /** An auto-attack landed: the map refreshes the camp, the HUD the pool. */
   readonly onAttacked?: (result: AutoAttackResponse) => void;
   /** The camp was taken over from the result screen. */
@@ -688,14 +690,19 @@ export class AutoAttackFlow {
   }
 
   private async watch(): Promise<void> {
+    if (this.options.watch) {
+      this.close();
+      this.options.watch();
+      return;
+    }
     try {
-      const { replay } = await this.calls.replay();
+      const { replay = null } = (await this.calls.replay?.()) ?? {};
       if (!replay) {
         this.failed(new Error("The replay is no longer kept."));
         return;
       }
       this.close();
-      this.options.onWatch({ replay, ...(this.options.cell ? { cell: this.options.cell } : {}) });
+      this.options.onWatch?.({ replay, ...(this.options.cell ? { cell: this.options.cell } : {}) });
     } catch (caught) {
       this.failed(caught);
     }

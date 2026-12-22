@@ -1,8 +1,10 @@
 import type { Bookmark } from "@/api/bookmarks";
-import type { PracticeCell, PracticeView } from "@/api/dominionTypes";
-import { CellType, isPlayerCell, type GetAreaResponse, type MapCell, type TakeoverQuoteResponse } from "@/api/types";
+import type { AutoAttackPlanResponse, AutoAttackResponse, ShownPlan } from "@/api/autoAttack";
+import type { MonsterPair, PracticeCell, PracticeView, RepeatPlanView, YardArmy } from "@/api/dominionTypes";
+import { CellType, isPlayerCell, type GetAreaResponse, type MapCell, type PlayerCell, type TakeoverQuoteResponse } from "@/api/types";
 import type { Scene, SceneContext } from "@/app/SceneManager";
 import { AREA_ZONE_SIZE, DEFAULT_ZOOM, MAX_ZOOM, WATER_MAX_HEIGHT, WORLD_HEIGHT, WORLD_WIDTH } from "@/config";
+import type { RepeatPlanMemory } from "@/game/autoAttack/repeatPlanMemory";
 import { Camera } from "@/game/Camera";
 import { classicLook } from "@/game/classicLook";
 import { LandFeature } from "@/game/combat/rules";
@@ -11,18 +13,24 @@ import { reachText, reachTo, type RangeSource } from "@/game/maproom/attackRange
 import { cellMatchesFilter, filterOn, NO_FILTER, type FilterCount, type MapFilter } from "@/game/maproom/mapFilter";
 import { MapInput } from "@/game/maproom/MapInput";
 import { MapRenderer } from "@/game/maproom/MapRenderer";
+import type { ArmyYard, MoveMode } from "@/game/maproom/transferPlan";
 import { paintedMapOn } from "@/game/maproom/painted/paintedSwitch";
 import { mainYardRange, outpostRange } from "@/game/maproom/rules/range";
 import { Sight } from "@/game/maproom/Sight";
 import { stageChanged } from "@/game/maproom/TiltView";
 import type { CellRange } from "@/game/maproom/zones";
 import { ZoneStore } from "@/game/maproom/ZoneStore";
+import { MAIN_YARD_TITLE } from "@/game/yard/ownYards";
+import { AutoAttackFlow } from "@/ui/attack/AutoAttackFlow";
 import { el } from "@/ui/dom";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
-import type { CellPanelAction } from "@/ui/maproom/CellPanel";
 import { hoverContentFor } from "@/ui/maproom/HoverCard";
 import { MapRoomUi } from "@/ui/maproom/MapRoomUi";
+import { TransferMode } from "@/ui/maproom/TransferMode";
 import { attackRefusal, attackShortcut } from "./attackAccess";
+import {
+  armyYards, cellOfBaseid, eventBaseid, eventDistance, eventHousingSize, eventRepeatPlan, eventShield, monsterPairs,
+} from "./eventMoves";
 import { MAX_EVENT_BOOKMARKS, mapBookmarks } from "./mapBookmarks";
 import "./worldMap.css";
 
@@ -34,7 +42,15 @@ export interface DominionMapActions {
   signOut(): void;
   refresh(): Promise<PracticeView>;
   capture?(cell: number): Promise<PracticeView>;
-  repeat?(cell: number): Promise<PracticeView>;
+  /** The event's clock. */
+  now(): number;
+  /** Start in move mode at this yard. */
+  move?: { cell: number; mode: MoveMode };
+  moveMonsters(pairs: MonsterPair[]): Promise<PracticeView>;
+  repeatPlans: RepeatPlanMemory;
+  repeatPlan(cell: number): Promise<RepeatPlanView>;
+  repeat(cell: number, shown: Partial<ShownPlan> & { moves?: string }): Promise<PracticeView>;
+  watch(battle: PracticeView["lastBattle"]): void;
   standings?(): void;
   activity?(): void;
   clock?(): void;
@@ -48,8 +64,9 @@ const wrap = (n: number, size: number): number => ((n % size) + size) % size;
 const offset = ({ x, y }: Coordinate): OffsetCell => ({ col: x, row: y });
 const offsetId = (id: number, size: number): OffsetCell => ({ col: id % size, row: Math.floor(id / size) });
 const groundKind = { forest: LandFeature.FOREST, rocks: LandFeature.ROCKS, marsh: LandFeature.MARSH } as const;
-const BASE = "dominion-";
 const ZOOM_STEP = 1.2;
+/** Below this zoom the plates of move mode have no room. */
+const MOVE_MIN_ZOOM = 0.72;
 const NO_ACTION = () => undefined;
 
 const landscapeOf = ({ height, lf, rv, terrain }: Pick<PracticeCell, "height" | "terrain" | "lf" | "rv">) => {
@@ -67,13 +84,14 @@ export const dominionMapPayload = (
   wallTime: number,
   points: number,
   owner: number,
+  own?: { army: YardArmy | undefined; stock: PlayerCell["r"] },
 ): MapCell => {
   const i = site.height ?? 125;
   const b = site.kind === "wild" ? CellType.WILD_MONSTER :
     site.kind === "main" ? CellType.HOME_CELL : CellType.OUTPOST;
   const landscape = landscapeOf(site);
   const d = site.damage >= 90 ? 1 : 0;
-  const bid = BASE + site.id;
+  const bid = eventBaseid(site.id);
   if (b === CellType.WILD_MONSTER) {
     const n = site.name.split(" · ")[0] ?? site.name;
     return { b, i, bid, uid: 0, n, l: site.level ?? (site.name.includes("Training camp") ? 25 : 35), dm: site.damage, d, ...landscape };
@@ -87,6 +105,8 @@ export const dominionMapPayload = (
     ...(timeLeft > 0 && { pe: wallTime + timeLeft }),
     ...(inBattle > 0 && { atk: wallTime + inBattle }),
     ...(site.mine && { f: site.flinger ?? (site.kind === "main" ? 4 : 0) }),
+    ...(own?.army && { m: { housed: own.army.housed, space: own.army.capacity } }),
+    ...(own?.stock && site.kind === "main" && { r: own.stock }),
     ...(site.kind === "outpost" ? { kit: site.kit } : { th: 10 }),
     ...landscape,
   };
@@ -135,6 +155,7 @@ class DominionWorldMap implements Scene {
   private showRange = false;
   private timer?: number;
   private busy = false;
+  private transfer: TransferMode | null = null;
   private drawnAt = 0;
   private drawNeeded = true;
   private hint: HTMLButtonElement | null = null;
@@ -200,24 +221,34 @@ class DominionWorldMap implements Scene {
     this.input = new MapInput({
       camera: this.camera,
       canvas: context.canvas,
-      onHover: (cell) => { this.pointer = cell; this.showHover(); },
-      onSelect: (cell) => this.select(cell),
+      onHover: (cell) => {
+        this.pointer = cell;
+        this.transfer?.hoverCell(cell && offsetId(this.cellId(cell), this.state.size));
+        this.showHover();
+      },
+      onSelect: (cell) => {
+        const { col, row } = offsetId(this.cellId(cell), this.state.size);
+        if (!this.transfer?.tapCell(col, row)) this.select(cell);
+      },
       onZoomToCell: (cell) => {
         this.camera.settle();
         this.camera.zoomAt(this.camera.zoom * ZOOM_STEP, this.camera.worldToScreen(this.point(cell)));
         this.camera.centreOn(this.point(cell));
       },
       onZoomStep: (amount) => this.zoomBy(amount),
-      onCancel: () => this.clearSelection(),
+      onCancel: () => { if (this.transfer?.active) this.transfer.end(); else this.clearSelection(); },
       liftOf: renderer.liftAt,
     });
     this.input.attach();
     this.resize(context.width, context.height);
     this.jump(offsetId(this.state.home, this.state.size), false);
+    let seconds = 0;
     this.timer = window.setInterval(() => {
       this.ui?.tickCell(Date.now() / 1000);
-      if (!document.hidden) void this.refresh();
-    }, 15_000);
+      if (++seconds % 15 === 0 && !document.hidden) void this.refresh();
+    }, 1000);
+    const { move } = this.actions;
+    if (move) this.startMove(eventBaseid(move.cell), move.mode);
   }
 
   resize(width: number, height: number): void {
@@ -255,6 +286,7 @@ class DominionWorldMap implements Scene {
       this.ui.setViewport(this.minimapViewport(this.range));
       this.showHover();
       this.rangeOverlay();
+      this.transfer?.place();
     }
     if (this.store.pendingRequests > 0) void this.store.pump();
     if (this.range) {
@@ -269,6 +301,8 @@ class DominionWorldMap implements Scene {
     this.input?.detach();
     this.camera.detach();
     this.store.stop();
+    this.transfer?.destroy();
+    this.transfer = null;
     this.ui?.destroy();
     this.ui = null;
     this.renderer?.destroy();
@@ -282,7 +316,17 @@ class DominionWorldMap implements Scene {
     return new MapRoomUi({
       event: {
         worldSize: this.state.size,
-        ...(this.actions.repeat && { repeat: () => this.repeatControl() }),
+        repeat: { now: this.actions.now, memory: this.actions.repeatPlans },
+      },
+      autoAttackPlan: async (baseid) => eventRepeatPlan(await this.actions.repeatPlan(cellOfBaseid(baseid)), baseid),
+      onRepeatAttack: (cell, baseid, answer, options) => this.openRepeat(cell, baseid, answer, options?.confirm),
+      yardCard: {
+        sizeOf: eventHousingSize,
+        cellsFromHome: (cell) => {
+          const home = offsetId(this.state.home, this.state.size);
+          return eventDistance({ x: home.col, y: home.row }, { x: cell.col, y: cell.row }, this.state.size);
+        },
+        onBringMonsters: (_cell, payload) => this.startMove(payload.bid, "in"),
       },
       onSceneSelect: (id) => { if (id === "yard") this.actions.home(); },
       onSignOut: () => this.actions.signOut(),
@@ -342,8 +386,8 @@ class DominionWorldMap implements Scene {
         level: payload.f ?? 0,
         reach: payload.b === CellType.HOME_CELL ? mainYardRange(payload.f) : outpostRange(payload.f),
       }),
-      ownMoves: () => ({ monsters: false, relocate: false }),
-      onMoveMonsters: NO_ACTION,
+      ownMoves: () => ({ monsters: this.state.armies.length > 1 && this.actions.now() < this.state.endsAt, relocate: false }),
+      onMoveMonsters: (_cell, payload) => this.startMove(payload.bid, "out"),
       onRelocate: NO_ACTION,
     }, "map", [{ id: "yard", label: "Yard" }, { id: "map", label: "Map" }]);
   }
@@ -353,6 +397,8 @@ class DominionWorldMap implements Scene {
     const wallTime = Math.floor(Date.now() / 1000);
     const ranks = new Map([...next.standings].sort((a, b) => a.alias.localeCompare(b.alias))
       .map((row, index) => [row.alias, { points: row.points, owner: index }]));
+    const armies = new Map(next.armies.map((army) => [army.cell, army]));
+    const stock = { ...next.resources, r1max: next.cap, r2max: next.cap, r3max: next.cap, r4max: next.cap };
     const payloads = new Map<number, MapCell>();
     this.state = next;
     this.sites.clear();
@@ -363,7 +409,8 @@ class DominionWorldMap implements Scene {
     for (const site of next.cells) {
       this.sites.set(site.id, site);
       const rank = ranks.get(site.name);
-      payloads.set(site.id, dominionMapPayload(site, next.now, wallTime, rank?.points ?? 0, rank?.owner ?? 0));
+      payloads.set(site.id, dominionMapPayload(site, next.now, wallTime, rank?.points ?? 0, rank?.owner ?? 0,
+        site.mine ? { army: armies.get(site.id), stock } : undefined));
     }
     this.payloads.clear();
     for (const [id, payload] of payloads) this.payloads.set(id, payload);
@@ -385,11 +432,9 @@ class DominionWorldMap implements Scene {
     this.ui?.setVisibleCells([...this.payloads.keys()].map((id) => offsetId(id, next.size)));
     this.ui?.setHome(offsetId(next.home, next.size));
     this.ui?.setOutposts(next.cells.filter((s) => s.mine && s.kind === "outpost").map((s) => ({
-      baseid: BASE + s.id, cell: offset(s),
+      baseid: eventBaseid(s.id), cell: offset(s),
     })));
-    this.ui?.setResources({
-      ...next.resources, r1max: next.cap, r2max: next.cap, r3max: next.cap, r4max: next.cap,
-    }, undefined);
+    this.ui?.setResources(stock, undefined);
     const selected = this.selectedSite();
     if (this.selected) {
       if (selected) {
@@ -446,7 +491,7 @@ class DominionWorldMap implements Scene {
   }
 
   private siteFor(baseid: string): PracticeCell | undefined {
-    return baseid.startsWith(BASE) ? this.sites.get(Number(baseid.slice(BASE.length))) : undefined;
+    return this.sites.get(cellOfBaseid(baseid));
   }
 
   private quote(baseid: string): TakeoverQuoteResponse {
@@ -463,26 +508,79 @@ class DominionWorldMap implements Scene {
     };
   }
 
-  private repeatControl(): CellPanelAction & { readonly button: HTMLButtonElement } {
-    const button = el("button", "btn btn--outline", "Repeat attack");
-    button.type = "button";
-    const detail = el("p", "");
-    detail.hidden = true;
-    const set = (cell: OffsetCell) => {
-      const id = this.cellId(cell);
-      button.hidden = !!this.state.attack || this.state.repeatCell !== id;
-      const refusal = attackRefusal(this.state, this.sites.get(id));
-      button.disabled = refusal !== null;
-      button.title = refusal ?? "Replay your last attack orders against this yard";
-    };
-    button.addEventListener("click", () => {
-      const site = this.selectedSite();
-      const repeat = this.actions.repeat;
-      if (site && repeat && this.state.repeatCell === site.id && attackRefusal(this.state, site) === null) {
-        void this.run(() => repeat(site.id));
-      }
+  /** Repeat attack from the camp's window: the working bar and the result, or the sheet when monsters must move first. */
+  private openRepeat(cell: OffsetCell, baseid: string, answer: AutoAttackPlanResponse | null, confirm = false): void {
+    const modal = this.ui?.modalLayer();
+    if (!modal) return;
+    const id = cellOfBaseid(baseid);
+    let landed: PracticeView | undefined;
+    void new AutoAttackFlow({
+      baseid, cell, modal, progressBar: true, now: this.actions.now,
+      shield: eventShield(() => this.state, this.actions.now),
+      calls: {
+        plan: async () => eventRepeatPlan(await this.actions.repeatPlan(id), baseid),
+        run: async (_baseid, moves, shown): Promise<AutoAttackResponse> => {
+          landed = await this.actions.repeat(id, { ...shown, ...(moves && { moves }) });
+          return { ...landed.repeatResult!, baseid, error: 0 };
+        },
+        quote: async () => this.quote(baseid),
+        takeOver: async () => this.actions.capture?.(id),
+      },
+      onAttacked: () => {
+        if (landed && this.context) this.showSnapshot(landed);
+        this.ui?.refreshAutoAttack();
+      },
+      watch: () => this.actions.watch(landed?.lastBattle),
+      onTaken: () => this.actions.scout(id),
+    }).start(answer ?? undefined, { direct: !confirm });
+  }
+
+  /** Move mode, as on Map Room 2: a plate on each own yard, and the tray at the bottom. */
+  private startMove(anchor: string, mode: MoveMode): void {
+    const { context } = this;
+    if (!context) return;
+    this.clearSelection();
+    this.ui?.hideHover();
+    const size = this.state.size;
+    const home = offsetId(cellOfBaseid(anchor), size);
+    if (this.camera.zoom < MOVE_MIN_ZOOM) this.zoom(MOVE_MIN_ZOOM);
+    this.jump(home, false);
+    this.transfer ??= new TransferMode({
+      layer: context.overlay.content,
+      sizeOf: eventHousingSize,
+      distance: (a, b) => eventDistance(a, b, size),
+      nameOf: (yard) => yard.main ? MAIN_YARD_TITLE : `${yard.x}, ${yard.y}`,
+      place: (yard) => this.placeOf(yard),
+      load: async () => armyYards(await this.actions.refresh()),
+      send: async (pairs) => {
+        const view = await this.actions.moveMonsters(monsterPairs(pairs));
+        if (this.context) this.showSnapshot(view);
+        return { yards: armyYards(view).map(({ baseid, housed, capacity }) => ({ baseid, housed: { ...housed }, capacity })) };
+      },
+      onMoved: NO_ACTION,
+      mark: (marks) => this.renderer?.setMarks(marks && marks.flatMap(({ kind, ...cell }) => {
+        const near = this.nearestCopy(cell);
+        return [-size, 0, size].flatMap((x) => [-size, 0, size].map((y) => ({ cell: { col: near.col + x, row: near.row + y }, kind })));
+      })),
+      onEnd: () => { this.renderer?.setMarks(null); this.showHover(); },
     });
-    return { button, detail, setCell: set, tick: NO_ACTION };
+    void this.transfer.start(anchor, mode).then(() => {
+      // Its yard in the middle of the map left between the top bar and the tray.
+      const trayTop = this.transfer?.trayTop();
+      if (!this.ui || trayTop == null) return;
+      const at = this.camera.worldToScreen(this.point(this.nearestCopy(home)));
+      this.camera.settle();
+      this.camera.panByScreen(context.canvas.clientWidth / 2 - at.x, (this.ui.hudBottom() + trayTop) / 2 - at.y);
+    });
+  }
+
+  private placeOf({ x, y }: ArmyYard): { x: number; y: number; hexWidth: number } | null {
+    const canvas = this.context?.canvas;
+    if (!canvas) return null;
+    const at = this.camera.worldToScreen(this.point(this.nearestCopy({ col: x, row: y })));
+    const hexWidth = mapRoomGrid.cellWidth * this.camera.zoom;
+    const outside = at.x < -hexWidth || at.y < -hexWidth || at.x > canvas.clientWidth + hexWidth || at.y > canvas.clientHeight + hexWidth;
+    return outside ? null : { x: at.x, y: at.y, hexWidth };
   }
 
   private cellId(cell: OffsetCell): number {
@@ -515,17 +613,22 @@ class DominionWorldMap implements Scene {
     this.zoom(this.camera.zoom * Math.pow(ZOOM_STEP, amount));
   }
 
-  private jump(cell: OffsetCell, select = true): void {
+  /** The copy of a cell nearest to the middle of the screen. The small world repeats on every side. */
+  private nearestCopy(cell: OffsetCell): OffsetCell {
     const view = this.camera.visibleWorldRect();
     const nearby = mapRoomGrid.pixelToCell((view.left + view.right) / 2, (view.top + view.bottom) / 2);
     const size = this.state.size;
     const local = offsetId(this.cellId(cell), size);
     const col = nearby.col < this.origin - 160 ? this.origin : nearby.col;
     const row = nearby.row < this.origin - 160 ? this.origin : nearby.row;
-    const display = {
+    return {
       col: local.col + Math.round((col - local.col) / size) * size,
       row: local.row + Math.round((row - local.row) / size) * size,
     };
+  }
+
+  private jump(cell: OffsetCell, select = true): void {
+    const display = this.nearestCopy(cell);
     this.camera.settle();
     this.camera.centreOn(this.point(display));
     if (select) this.select(display);
@@ -551,8 +654,9 @@ class DominionWorldMap implements Scene {
   private showHover(): void {
     const cell = this.pointer;
     const site = cell && this.sites.get(this.cellId(cell));
-    this.renderer?.setHovered(this.selected || !site ? null : cell);
-    if (!site || !cell || this.selected || !this.context) return this.ui?.hideHover();
+    const covered = this.selected || this.transfer?.active;
+    this.renderer?.setHovered(covered || !site ? null : cell);
+    if (!site || !cell || covered || !this.context) return this.ui?.hideHover();
     const hover = hoverContentFor(this.payloads.get(site.id), this.reach(cell));
     if (!hover) return this.ui?.hideHover();
     const screen = this.camera.worldToScreen(this.point(cell));

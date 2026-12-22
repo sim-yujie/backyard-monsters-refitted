@@ -21,7 +21,7 @@ const fixture = (): PracticeView => ({
     { rank: 1, alias: "Amber Wren", you: false, points: 8320, outposts: 0 },
   ],
   log: [{ at: START + 86400, message: "Amber Wren attacked your yard and left it at 16% damage." }],
-  message: "", repeatCell: null,
+  message: "",
 });
 
 let panels: Panels | undefined;

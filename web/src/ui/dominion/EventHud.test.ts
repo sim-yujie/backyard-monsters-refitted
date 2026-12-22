@@ -43,7 +43,7 @@ const view: PracticeView = {
   standings: [],
   log: [],
   message: "",
-  repeatCell: null,
+ 
 };
 
 let hud: EventHud | undefined;
