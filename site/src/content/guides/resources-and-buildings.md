@@ -57,7 +57,7 @@ Buildings damaged in an attack stop working until they are repaired. When you vi
 
 You can also tap one damaged building to repair it.
 
-<img class="narrow" src="/images/guides/repairman.webp" alt="The Call the repairman! window: 583 damaged buildings and a Repair now button" width="720" height="460" loading="lazy">
+<img class="narrow" src="/images/guides/repairman.webp" alt="The Call the repairman! window: 137 damaged buildings, a Repair now button and Arm all 93 traps" width="720" height="460" loading="lazy">
 
 ## Plan your layout
 
