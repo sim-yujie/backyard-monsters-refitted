@@ -105,6 +105,14 @@ describe("ServiceAccountView", () => {
     expect(view.element.querySelectorAll(".service-item")).toHaveLength(7);
   });
 
+  it("a reached limit reads as paused, not as on", async () => {
+    const { view } = await open(page({ state: state({ mode: "on", spend: { month: "2026-12", usedUsd: 9.9, limitUsd: 10, reached: true } }) }));
+    const panel = view.element.querySelector(".service-switch")!;
+    expect(panel.querySelector("h2")!.textContent).toBe("Bug report checks are paused");
+    expect(panel.textContent).not.toContain("It sorts new bug reports");
+    expect(view.element.textContent).toContain("Next month");
+  });
+
   it("says a failed load", async () => {
     const view = new ServiceAccountView({
       say: () => {},
@@ -116,10 +124,9 @@ describe("ServiceAccountView", () => {
 });
 
 describe("troubles", () => {
-  it("names a missing key, the limit, and unapproved replies once it is on", () => {
+  it("names a missing key, and unapproved replies once it is on", () => {
     expect(troubles(state())).toEqual([]);
     expect(troubles(state({ setup: { claudeKey: false, serviceKey: true } }))[0]).toContain("Claude API key is not on the game server");
-    expect(troubles(state({ spend: { month: "2026-12", usedUsd: 9.9, limitUsd: 10, reached: true } }))[0]).toContain("$10.00 limit is reached");
     const replies = [{ id: "info", name: "x", text: "x", approved: false }];
     expect(troubles(state({ replies }))).toEqual([]);
     expect(troubles(state({ replies, mode: "on" }))[0]).toContain("1 reply is not approved");

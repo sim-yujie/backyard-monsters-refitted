@@ -75,22 +75,25 @@ const realCalls: ServiceCalls = {
   change: (mode) => adminPost(ADDRESS, { mode }),
 };
 
-const MODES: readonly { mode: ServiceMode; label: string; means: string; done: string }[] = [
+const MODES: readonly { mode: ServiceMode; label: string; title: string; means: string; done: string }[] = [
   {
     mode: "off",
     label: "Off",
-    means: "It does nothing. Reports wait for you, and the release script cannot start maintenance.",
+    title: "The service account is off",
+    means: "It does nothing. Every report waits for you, and a release cannot start the maintenance countdown.",
     done: "Service account is off",
   },
   {
     mode: "suggest",
     label: "Suggest only",
+    title: "The service account only suggests",
     means: "It reads new bug reports and shows here what it would do. Reports are not changed and players get no replies.",
     done: "Service account only suggests now",
   },
   {
     mode: "on",
     label: "On",
+    title: "The service account is on",
     means: "It sorts new bug reports, adds a note and sends the replies you approved. Anything it is unsure about waits for you.",
     done: "Service account is on",
   },
@@ -115,12 +118,14 @@ export const inTime = (iso: string, now: number): string => {
   return `In ${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
 };
 
+/** Log lines that stand out: the switch, the limit and maintenance. */
+const LOUD: ReadonlySet<string> = new Set(["mode", "limit", "error", "maintenance-on", "maintenance-off"]);
+
 /** What stops it from working, in the owner's words; empty when nothing does. */
 export const troubles = (state: ServiceState): string[] => [
   ...(state.setup.claudeKey ? [] : ["The Claude API key is not on the game server yet, so bug reports are not checked."]),
-  ...(state.spend.reached ? [`This month's ${dollars(state.spend.limitUsd)} limit is reached. Checks start again next month.`] : []),
   ...(state.mode === "on" && state.replies.some((reply) => !reply.approved)
-    ? [`${plural(state.replies.filter((reply) => !reply.approved).length, "reply is", "replies are")} not approved yet. Reports that need one wait for you.`]
+    ? [`${plural(state.replies.filter((reply) => !reply.approved).length, "reply is", "replies are")} not approved yet (see Standard replies below). Reports that need one wait for you.`]
     : []),
 ];
 
@@ -214,10 +219,18 @@ export class ServiceAccountView {
         page.waiting,
         page.state.mode === "off" ? "Nothing is waiting." : "Nothing is waiting. Reports it is unsure about, or that are always yours, come here.",
       ),
-      page.suggested.length || page.state.mode === "suggest"
+      page.state.mode === "suggest"
         ? this.items("What it would do", page.suggested, "No suggestions yet. They come with the next new bug report.")
         : null,
       this.log(page.log),
+      page.state.mode !== "suggest" && page.suggested.length
+        ? this.items(
+            "Earlier suggestions, not carried out",
+            page.suggested,
+            "",
+            "From when it only suggested. These reports were not changed, so they are yours to handle.",
+          )
+        : null,
       this.replies(page.state),
     );
   }
@@ -225,10 +238,11 @@ export class ServiceAccountView {
   private switchPanel(state: ServiceState): HTMLElement {
     const current = MODES.find((one) => one.mode === state.mode)!;
     const problems = troubles(state);
+    const paused = state.mode !== "off" && state.spend.reached;
     return h(
       "section",
-      { class: `panel service-switch is-${state.mode}`, attrs: { "aria-labelledby": "service-switch-title" } },
-      h("h2", { class: "section-title", attrs: { id: "service-switch-title" } }, "Switch"),
+      { class: `panel service-switch is-${state.mode}${paused ? " is-paused" : ""}`, attrs: { "aria-labelledby": "service-switch-title" } },
+      h("h2", { class: "section-title", attrs: { id: "service-switch-title" } }, paused ? "Bug report checks are paused" : current.title),
       h(
         "div",
         { class: "segmented", attrs: { role: "group", "aria-labelledby": "service-switch-title" } },
@@ -249,7 +263,13 @@ export class ServiceAccountView {
           ),
         ),
       ),
-      h("p", { class: "service-means", attrs: { role: "status" } }, current.means),
+      h(
+        "p",
+        { class: "service-means", attrs: { role: "status" } },
+        paused
+          ? `This month's $${state.spend.limitUsd} is used up. Until next month every new report waits for you. To keep it from starting again, choose Off.`
+          : current.means,
+      ),
       problems.length ? h("ul", { class: "service-troubles" }, ...problems.map((words) => h("li", {}, words))) : null,
     );
   }
@@ -290,12 +310,13 @@ export class ServiceAccountView {
     );
   }
 
-  private items(title: string, items: ServiceItem[], empty: string): HTMLElement {
+  private items(title: string, items: ServiceItem[], empty: string, hint?: string): HTMLElement {
     const shown = this.opened.has(title) ? items : items.slice(0, SHORT_LIST);
     return h(
       "section",
       { class: "panel", attrs: { "aria-label": title } },
       h("h2", { class: "section-title" }, title, items.length ? h("span", { class: "count" }, String(items.length)) : null),
+      hint ? h("p", { class: "hint" }, hint) : null,
       items.length
         ? h(
             "ul",
@@ -342,12 +363,16 @@ export class ServiceAccountView {
         ? h(
             "ol",
             { class: "service-log" },
-            ...log.entries.map((entry) =>
-              h(
+            ...log.entries.map((entry, i) => {
+              // A check's reports stand under its own line; the time and name are not repeated.
+              const above = log.entries[i - 1];
+              const under = entry.actor === "check" && entry.reportId !== null && above?.actor === "check";
+              const time = dateTime(entry.at);
+              return h(
                 "li",
-                { attrs: { "data-action": entry.action } },
-                h("time", { class: "note", attrs: { datetime: entry.at } }, dateTime(entry.at)),
-                h("span", { class: "service-log-who" }, ACTORS[entry.actor]),
+                { class: under ? "is-under" : LOUD.has(entry.action) ? "is-loud" : "", attrs: { "data-action": entry.action } },
+                h("time", { class: "note", attrs: { datetime: entry.at } }, under && above && dateTime(above.at) === time ? "" : time),
+                h("span", { class: "service-log-who" }, under ? "" : ACTORS[entry.actor]),
                 h(
                   "span",
                   { class: "service-log-what" },
@@ -355,8 +380,8 @@ export class ServiceAccountView {
                   entry.reportId === null ? null : ": ",
                   entry.summary,
                 ),
-              ),
-            ),
+              );
+            }),
           )
         : h("p", { class: "note" }, "Nothing yet."),
       log.nextBefore
@@ -370,7 +395,7 @@ export class ServiceAccountView {
       "section",
       { class: "panel", attrs: { "aria-labelledby": "service-replies-title" } },
       h("h2", { class: "section-title", attrs: { id: "service-replies-title" } }, "Standard replies"),
-      h("p", { class: "hint" }, "Players see these from “The game team”. It can send no other words."),
+      h("p", { class: "hint" }, "Players see these from “The game team”. It can send no other words. To approve or change one, tell Claude in Claude Code; it counts from the next release."),
       statusList(
         ...state.replies.map((reply) =>
           statusRow(reply.approved ? "ok" : "warn", reply.name, reply.approved ? "Approved" : "Not approved", reply.text),

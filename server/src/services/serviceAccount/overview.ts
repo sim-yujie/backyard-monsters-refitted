@@ -95,7 +95,7 @@ export interface LogEntry {
   readonly summary: string;
 }
 
-export const LOG_PAGE = 30;
+export const LOG_PAGE = 15;
 
 /** The log, newest first, a page at a time. */
 export const readLog = async (em: EntityManager, before?: number): Promise<{ entries: LogEntry[]; nextBefore: number | null }> => {
