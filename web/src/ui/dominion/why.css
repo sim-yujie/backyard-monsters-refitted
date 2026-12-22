@@ -13,3 +13,10 @@
 .mr2-tool[aria-disabled="true"] {
   cursor: default;
 }
+
+/* A map window's plate has no greyed picture for this state, so it is dimmed,
+   under the pointer too. */
+.base-window .btn[aria-disabled="true"] {
+  filter: grayscale(1) brightness(0.55) !important;
+  cursor: default;
+}

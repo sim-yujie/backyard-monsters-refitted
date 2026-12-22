@@ -1,3 +1,4 @@
+import { allow } from "@/ui/dominion/why";
 import { heightBonus } from "@/game/maproom/heightBonus";
 import { campTitle } from "@/game/attack/attackTarget";
 import { CellType, isFogCell, isPlayerCell, isWaterCell, type MapCell, type PlayerCell } from "@/api/types";
@@ -654,8 +655,13 @@ export class CellPanel {
       const moves = this.options.ownMoves?.(cell, payload) ?? { monsters: false, relocate: false };
       this.moveMonstersButton.hidden = !moves.monsters && !this.options.event;
       this.relocateButton.hidden = !moves.relocate && !this.options.event;
-      this.moveMonstersButton.disabled = !moves.monsters;
-      this.relocateButton.disabled = !moves.relocate;
+      if (this.options.event) {
+        allow(this.moveMonstersButton, false, "Your army is shared by all your yards here.");
+        allow(this.relocateButton, false, "Your Dominion Yard can't move.");
+      } else {
+        this.moveMonstersButton.disabled = !moves.monsters;
+        this.relocateButton.disabled = !moves.relocate;
+      }
       // Invite is an own outpost's, as Flash's `bInviteMigrate` was (`PopupInfoMine.as:171`).
       const pending = outpost && payload.pi > 0;
       this.inviteButton.hidden = !outpost || this.options.onInvite === undefined;
@@ -673,8 +679,10 @@ export class CellPanel {
       this.messageButton.hidden = this.options.onMessage === undefined && !this.options.event;
       this.truceButton.hidden =
         !this.options.event && (this.options.onTruce === undefined || (payload.t !== undefined && payload.t > Date.now() / 1000));
-      this.messageButton.disabled = this.options.event === true;
-      this.truceButton.disabled = this.options.event === true;
+      if (this.options.event) {
+        allow(this.messageButton, false, "No messages in Monster Dominion.");
+        allow(this.truceButton, false, "No truces in Monster Dominion.");
+      }
       this.social.hidden = this.messageButton.hidden && this.truceButton.hidden;
       this.inviteRow.hidden =
         this.options.onInviteToOutpost === undefined || !(this.options.canInviteToOutpost?.(payload) ?? true);
