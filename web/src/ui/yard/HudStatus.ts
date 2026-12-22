@@ -122,7 +122,7 @@ export class HudStatus {
     opener.focus();
   };
 
-  constructor(binding: YardUiBinding) {
+  constructor(binding: Pick<YardUiBinding, "store"> & Partial<YardUiBinding>) {
     this.store = binding.store;
     this.modal = binding.modal;
     // This yard's level only: a new strip (and so a new shown level) comes

@@ -5,10 +5,13 @@ import { el } from "@/ui/dom";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { Hud } from "@/ui/Hud";
 import { hudNewOn, markHudNew } from "@/ui/hudLayout";
+import { YardChangeReason, type YardListener, type YardStore } from "@/game/yard/YardStore";
+import { readYard } from "@/game/yard/yardModel";
 import { HudArranger, HUD_NEW_BUBBLES } from "@/ui/yard/HudArranger";
 import { YardDock, dockButton } from "@/ui/yard/YardDock";
 import { ZoomControl, type ZoomControlOptions } from "@/ui/ZoomControl";
 import { attackRefusal } from "./attackAccess";
+import { eventYardLoad } from "./eventYardLoad";
 import { allow } from "./why";
 import "./eventHud.css";
 
@@ -26,6 +29,8 @@ export interface EventHudOptions {
   readonly onTime?: () => void;
   readonly onAttack?: () => void;
   readonly zoom?: ZoomControlOptions;
+  /** Event time, which keeps counting between two snapshots. */
+  readonly now?: () => number;
 }
 
 export interface EventHudState {
@@ -59,6 +64,10 @@ export class EventHud {
   private readonly badge = el("span", "yard-dock__badge yard-dock__badge--warning");
   private arranger: HudArranger | null = null;
   private unmark: (() => void) | null = null;
+  /** The own yard whose shield and bonus are up, and who redraws them. */
+  private facts = "";
+  private readonly factListeners = new Set<YardListener>();
+  private view: PracticeView | null = null;
 
   constructor(private readonly options: EventHudOptions) {
     this.modernLayout = hudNewOn();
@@ -97,7 +106,6 @@ export class EventHud {
       this.nativeButton("goals", "Goals", "goals"),
       this.nativeButton("defences", "Defences", "shield", options.onActivity),
       this.nativeButton("alliance", "Alliance", "alliance"),
-      this.nativeButton("reports", "Reports", "report"),
       this.nativeButton("daydream", "Daydream", "camera"),
     ];
     for (const extra of extras) this.dock.placeInRow(extra);
@@ -223,6 +231,39 @@ export class EventHud {
     }
     this.hud.setStorageCaps({ r1: view.cap, r2: view.cap, r3: view.cap, r4: view.cap });
     this.hud.setResources(view.resources, undefined, { float: !preparing });
+    this.updateFacts(view, active);
+  }
+
+  /** The shield's time left and an outpost's land and height bonus, in the normal game's own places. */
+  private updateFacts(view: PracticeView, active: boolean): void {
+    this.view = view;
+    const tile = view.yard;
+    const facts = active && tile?.mine ? `${tile.id}:${tile.height}:${tile.lf}` : "";
+    if (facts === this.facts) {
+      for (const listener of this.factListeners) listener({ reason: YardChangeReason.REFRESH, completed: [], predicted: [] });
+      return;
+    }
+    this.facts = facts;
+    this.hud.showYardFacts(facts ? { store: this.factStore(view) } : null);
+  }
+
+  /** The read side of a yard store, as far as the strip needs it. No Shop, so no boosts, and no level to gain. */
+  private factStore(first: PracticeView): YardStore {
+    const current = () => this.view ?? first;
+    const load = eventYardLoad(first, first.yard!);
+    const store = {
+      kind: first.yard!.kind,
+      yard: readYard(load),
+      get save() { return { ...load, protected: current().yard?.shieldUntil ?? 0 }; },
+      get resources() { return current().resources; },
+      credits: 0, eventCoins: 0, yardLevel: null,
+      now: () => this.options.now?.() ?? current().now,
+      subscribe: (listener: YardListener) => {
+        this.factListeners.add(listener);
+        return () => { this.factListeners.delete(listener); };
+      },
+    };
+    return store as unknown as YardStore;
   }
 
   get bottom(): number { return (this.modernLayout ? this.switcher.element : this.hud.element).getBoundingClientRect().bottom; }
