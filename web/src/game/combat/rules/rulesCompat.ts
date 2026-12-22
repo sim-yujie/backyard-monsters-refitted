@@ -346,8 +346,23 @@
  * raid the same as the server fought it. The two never-live versions between
  * (8d67dcd4da17c6e6, Krampus's crystals alone; 3700061713e4ef94, the raid
  * timer alone) stamped no live battle and are not listed.
+ *
+ * A Housing Bunker's hurt defender keeps its health at home (bug #103, 22 Dec
+ * 2026, `BattleOptions.housedWounds`): it used to come out again whole. That
+ * moves only a battle in a yard with a Housing Bunker (type 128), which stands
+ * on Inferno, Descent, Moloch and Pit yards alone. A defence replay is kept
+ * only of an attack on a Map Room 2 main yard
+ * (`docs/design/defence-replays.md`), which has none, so every stored replay
+ * plays as before: 12.4's 360e219400be7aa3 is listed, and 12.3's
+ * 9f05c4c5b956e6fd stays. A page on either must reload before it starts an
+ * attack (`rulesStamp.ts`, `RELOAD_PAGE_RULES_VERSIONS`), and an attack it
+ * started before the release replays with the monster healed at home
+ * (`battle.ts`, `HOUSED_WOUNDS_RULES`).
  */
-export const COMPATIBLE_RULES_VERSIONS: readonly string[] = ["9f05c4c5b956e6fd"];
+export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [
+  "9f05c4c5b956e6fd",
+  "360e219400be7aa3",
+];
 
 /**
  * The compatible versions ({@link COMPATIBLE_RULES_VERSIONS}) whose battles
