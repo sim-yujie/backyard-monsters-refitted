@@ -1,4 +1,5 @@
 import { startDominionClock } from "./services/dominion/clock.js";
+import { startDominionRefresh } from "./services/dominion/season.js";
 import { startTitleRarity } from "./services/titles/rarity.js";
 import { startScheduleRefresh } from "./services/events/eventSchedule/scheduleCache.js";
 import { freezeIfDue, syncCatalogue } from "./services/events/eventSchedule/scheduleSave.js";
@@ -141,6 +142,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   await startMaintenanceRefresh(() => postgres.em.fork());
   // The bot checks' dashboard switches (`services/user/botCheckSettings.ts`).
   await startBotCheckSwitchRefresh(() => postgres.em.fork());
+  // Monster Dominion's dashboard season (`services/dominion/season.ts`).
+  await startDominionRefresh(() => postgres.em.fork());
 
   const chatServer = startChatServer();
   // The live map (beta 9): zone versions bumped by every write a map cell shows, published once a

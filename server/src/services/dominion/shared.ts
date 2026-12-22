@@ -5,7 +5,9 @@ import type { PracticeAction, PracticeView } from "./practiceTypes.js";
 import { dominionView } from "./roster.js";
 import { awardDominionChampions } from "./rewards.js";
 import { dominionEndsAt, dominionPhase, FINALE_HOURS } from "./rules.js";
-import { newWorld, PracticeRefusal, type Preparation, type World } from "./world.js";
+import { alertPlayer, isHuman, newWorld, PracticeRefusal, takeAlerts, yardUnderAttack, type Preparation, type World } from "./world.js";
+import { deliverAlerts } from "./alerts.js";
+import { rankDominionFinale } from "./scoring.js";
 
 interface Membership {
   world: number | null;
@@ -60,7 +62,8 @@ const targetStates = (world: World, includeHealth: boolean): Map<number, string>
     return [site.id, JSON.stringify([
       site.owner, site.kind, site.seed, site.kit, site.lastHit, site.shield, site.grant, site.hits,
       placements, defendingChampion, includeHealth ? site.health : null,
-      world.seats.find(seat => seat.combat?.view.cell === site.id)?.combat?.view.id,
+      // An attack without monsters on the ground changes nothing for the defender.
+      yardUnderAttack(world, site.id)?.view.id,
     ])];
   }),
 );
@@ -113,6 +116,7 @@ export const playShared = async (
     await dominionView(em, userid, startsAt, now);
   }
 
+  let played: { world: World; number: number } | undefined;
   const result = await em.transactional(async (tx) => {
     const member = await membership(tx, startsAt, userid);
     if (!member?.world || !member.alias) throw new PracticeRefusal("Your Monster Dominion world is unavailable.");
@@ -148,6 +152,7 @@ export const playShared = async (
       })));
       state = { world, actions: {}, targets: {} };
     }
+    played = { world: state.world, number: member.world };
     const slot = state.world.seats.findIndex(({ alias }) => alias === member.alias);
     if (slot < 0) throw new PracticeRefusal("Your Monster Dominion seat is unavailable.");
     const target = "cell" in action ? action.cell : undefined;
@@ -172,9 +177,13 @@ export const playShared = async (
     if (!row.state || mutation || changed) await save();
     return { ...view, revision: state.world.revision };
   });
+  if (played) await notifyWorld(em, startsAt, played.number, played.world);
   if (result === null) throw new SharedStale();
   return result;
 };
+
+const notifyWorld = (em: EntityManager, startsAt: number, number: number, world: World) =>
+  deliverAlerts(em, startsAt, number, world.seats.map(({ alias }) => alias), takeAlerts(world));
 
 async function advanceStored(tx: EntityManager, number: number, state: StoredWorld, now: number) {
   if (state.finalized) return false;
@@ -189,43 +198,78 @@ async function advanceStored(tx: EntityManager, number: number, state: StoredWor
     if (state.world.seats.some(s => s.samples.length !== FINALE_HOURS)) throw new Error("Incomplete Dominion standings");
     await awardDominionChampions(tx, number, state.world);
     state.finalized = true;
+    const { startsAt, seats, now: endedAt } = state.world;
+    const ranks = new Map(rankDominionFinale(startsAt, endedAt, seats, seats[0]!.alias)?.rows.map(row => [row.alias, row.rank]));
+    seats.forEach(({ alias }, slot) => {
+      const rank = ranks.get(alias);
+      if (rank !== undefined && isHuman(state.world, slot)) alertPlayer(state.world, { slot, kind: "ended", rank, title: rank === 1 });
+    });
     return true;
   }
   return elapsedChanges.length > 0 || state.world.now !== oldTime;
 }
 
-/** Keep started worlds moving even if everyone logs off before the final hour. */
-export async function tickWorlds(em: EntityManager, startsAt: number, now: number) {
+const problems = new Map<string, { world: number; since: number; message: string }>();
+
+/** Worlds whose clock is failing now, for the dashboard. */
+export const worldProblems = (startsAt: number) =>
+  [...problems].filter(([key]) => key.startsWith(`${startsAt}:`)).map(([, problem]) => problem);
+
+/**
+ * Keep started worlds moving even if everyone logs off before the final hour.
+ * A world that fails is reported and tried again next time. The others go on.
+ */
+export async function tickWorlds(
+  em: EntityManager, startsAt: number, now: number, report: (error: unknown, world: number) => void = () => {},
+) {
   if (now < startsAt) return;
   const rows = await em.execute<{ world: number }[]>(`
     SELECT world FROM bym.dominion_world WHERE starts_at = ?
       AND state IS NOT NULL AND state ->> 'finalized' IS DISTINCT FROM 'true'
   `, [startsAt]);
   for (const { world } of rows) {
-    await em.transactional(async tx => {
-      const [row] = await tx.execute<{ state: StoredWorld }[]>(`
-        SELECT state FROM bym.dominion_world WHERE starts_at = ? AND world = ? FOR UPDATE SKIP LOCKED
-      `, [startsAt, world]);
-      if (!row || !(await advanceStored(tx, world, row.state, now))) return;
-      await tx.execute(`
-        UPDATE bym.dominion_world SET state = ?::jsonb WHERE starts_at = ? AND world = ?
-      `, [JSON.stringify(row.state), startsAt, world]);
-    });
+    const key = `${startsAt}:${world}`;
+    try {
+      await tickWorld(em, startsAt, world, now);
+      problems.delete(key);
+    } catch (error) {
+      problems.set(key, { world, since: problems.get(key)?.since ?? now, message: error instanceof Error ? error.message : String(error) });
+      report(error, world);
+    }
   }
+}
+
+async function tickWorld(em: EntityManager, startsAt: number, world: number, now: number) {
+  let ticked: World | undefined;
+  await em.transactional(async tx => {
+    const [row] = await tx.execute<{ state: StoredWorld }[]>(`
+      SELECT state FROM bym.dominion_world WHERE starts_at = ? AND world = ? FOR UPDATE SKIP LOCKED
+    `, [startsAt, world]);
+    if (!row || !(await advanceStored(tx, world, row.state, now))) return;
+    await tx.execute(`
+      UPDATE bym.dominion_world SET state = ?::jsonb WHERE starts_at = ? AND world = ?
+    `, [JSON.stringify(row.state), startsAt, world]);
+    ticked = row.state.world;
+  });
+  if (ticked) await notifyWorld(em, startsAt, world, ticked);
 }
 
 /** Serialize the reveal with the last command and publish before reading names. */
 export async function finalizeForReveal(em: EntityManager, startsAt: number, number: number, now: number) {
   if (now < dominionEndsAt(startsAt)) return false;
-  return em.transactional(async tx => {
+  let settled: World | undefined;
+  const ran = await em.transactional(async tx => {
     const [row] = await tx.execute<{ state: StoredWorld | null }[]>(`
       SELECT state FROM bym.dominion_world WHERE starts_at = ? AND world = ? FOR UPDATE
     `, [startsAt, number]);
     if (!row?.state) return false;
+    settled = row.state.world;
     if (await advanceStored(tx, number, row.state, now)) {
       await tx.execute("UPDATE bym.dominion_world SET state = ?::jsonb WHERE starts_at = ? AND world = ?",
         [JSON.stringify(row.state), startsAt, number]);
     }
     return true;
   });
+  if (settled) await notifyWorld(em, startsAt, number, settled);
+  return ran;
 }

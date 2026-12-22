@@ -5,15 +5,14 @@ import { DAY } from "./rules.js";
 
 const start = 1_893_456_000;
 
-test("an exact UTC date enables local development, other environments require explicit enablement", () => {
+test("an exact UTC date pins a local test server and is ignored everywhere else", () => {
   const env = { ENV: "local", DOMINION_START_UTC: "2030-01-01T00:00:00Z" };
   expect(dominionStart(env)).toBe(start);
   expect(dominionStart({ ...env, ENV: "production" })).toBeNull();
   expect(dominionStart({ ...env, NODE_ENV: "production" })).toBeNull();
   const release = { ...env, NODE_ENV: "production", ENV: "production", DOMINION_ENABLED: "on", DOMINION_PRACTICE_BOTS: "on" };
-  expect(dominionStart(release)).toBe(start);
+  expect(dominionStart(release)).toBeNull();
   expect(dominionPracticeBots(release)).toBe(false);
-  expect(dominionStart({ ...release, DOMINION_START_UTC: "" })).toBeNull();
   for (const date of ["", "2030-02-30T00:00:00Z", "2030-01-01", "2030-01-01T00:00:00"]) {
     expect(dominionStart({ ...env, DOMINION_START_UTC: date })).toBeNull();
   }

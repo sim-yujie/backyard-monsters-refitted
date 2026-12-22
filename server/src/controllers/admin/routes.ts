@@ -32,6 +32,7 @@ import { adminHealthReport } from "../../services/health/adminHealth.js";
 import { mountAdminEventScheduleRoutes } from "./eventSchedule.js";
 import { mountAdminMonsterMadnessRoutes } from "./monsterMadness.js";
 import { mountAdminWaveEventRoutes } from "./waveEvents.js";
+import { mountAdminDominionRoutes } from "./dominion.js";
 import { mountAdminWeekendRoutes } from "./weekend.js";
 import { mountAdminFrostRaidRoutes } from "./frostRaid.js";
 import { mountAdminInfernoRaidRoutes } from "./infernoRaid.js";
@@ -236,6 +237,8 @@ export const mountAdminRoutes = (router: Router): void => {
 
   // Weekend events' old panel, on the events schedule since 30 Nov 2026 (`weekend.ts`).
   mountAdminWeekendRoutes(router, admin, adminOnly, () => postgres.em.fork());
+  // Monster Dominion's season: date, registration, on and off (`dominion.ts`).
+  mountAdminDominionRoutes(router, admin, adminOnly, () => postgres.em.fork());
 
   // Maintenance switch: only the owner signs in, countdown for the rest (`maintenance.ts`).
   mountAdminMaintenanceRoutes(router, admin, adminOnly, () => postgres.em.fork());

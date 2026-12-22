@@ -49,7 +49,7 @@ describe.skipIf(!dbName)("Monster Dominion registration and privacy on PostgreSQ
       ctx.authUser = { userid: first } as typeof ctx.authUser;
       await next();
     });
-    app.use(dominionRegistration(em, () => start, () => now));
+    app.use(dominionRegistration(em, () => ({ startsAt: start, registration: "auto" }), () => now, async () => true));
     server = app.listen(0, "127.0.0.1");
     await new Promise<void>(resolve => server.once("listening", resolve));
     const address = server.address();
@@ -107,7 +107,7 @@ describe.skipIf(!dbName)("Monster Dominion registration and privacy on PostgreSQ
     expect(await dominionView(em(), first, start, end + 7 * DAY)).toBeNull();
     const next = start + 60 * DAY;
     await registerDominion(em(), first, next, next, next - 1);
-    expect((await dominionView(em(), first, next, next))?.players).toHaveLength(1);
+    expect((await dominionView(em(), first, next, next))?.players).toHaveLength(16);
     await em().execute('DELETE FROM bym."user" WHERE userid = ?', [first]);
     expect(await em().execute("SELECT * FROM bym.dominion_entry WHERE userid = ?", [first])).toEqual([]);
   });
@@ -136,7 +136,7 @@ describe.skipIf(!dbName)("Monster Dominion registration and privacy on PostgreSQ
 
       delete process.env.DOMINION_PRACTICE_BOTS;
       const results = await dominionView(em(), player, practiceStart, dominionEndsAt(practiceStart));
-      expect(results?.players.filter((p) => p.username === "Practice bot" && p.you === false)).toHaveLength(15);
+      expect(results?.players.filter((p) => p.username === "Bot" && p.you === false)).toHaveLength(15);
       expect(results?.players.find((p) => p.you)?.username).toBe(name(player));
     } finally {
       for (const [key, value] of Object.entries(env)) {

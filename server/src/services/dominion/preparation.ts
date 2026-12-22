@@ -4,7 +4,6 @@ import { applyDominionBlueprint, type DominionPosition } from "./blueprint.js";
 import { switchChampion } from "./economy.js";
 import { moveBuilding } from "./layout.js";
 import type { PracticeView } from "./practiceTypes.js";
-import { dominionPhase } from "./rules.js";
 import { buildings, DOMINION_HOME_SEED, HOME, newWorld, refuse, viewWorld, type Preparation } from "./world.js";
 
 export type PlanAction =
@@ -17,7 +16,7 @@ export type PlanAction =
 export async function prepare(
   em: EntityManager, userid: number, start: number, now: number, revision: number, action: PlanAction,
 ): Promise<PracticeView> {
-  if (dominionPhase(start, now)?.phase !== "registration") return refuse("Preparation has closed.");
+  if (now >= start) return refuse("Preparation has closed.");
   return em.transactional(async tx => {
     const [row] = await tx.execute<{ preparation: Preparation | null }[]>(`
       SELECT e.preparation FROM bym.dominion_entry e

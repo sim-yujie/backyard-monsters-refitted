@@ -20,7 +20,7 @@ import type { NotificationKind } from "../../database/models/notification.model.
 /** A category the player can turn off. */
 export const NOTIFICATION_CATEGORIES = [
   /** Someone attacked the yard, the Inferno yard or an outpost, or took an outpost. Also kept in the mailbox. */
-  { id: "attacks", rowKinds: [], jobKinds: ["yardAttacked", "infernoAttacked", "outpostAttacked", "outpostTaken"] },
+  { id: "attacks", rowKinds: [], jobKinds: ["yardAttacked", "infernoAttacked", "outpostAttacked", "outpostTaken", "dominionAttacked", "dominionOutpostLost"] },
   /** A build, upgrade, fortification or repair finished. */
   { id: "buildings", rowKinds: [], jobKinds: ["build", "upgrade", "fortify", "repair"] },
   /** Monsters unlocked, trained, researched, hatched or culled; Chaos weapons; the champion hatching or starving. */

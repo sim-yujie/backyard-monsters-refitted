@@ -1,50 +1,45 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { isSwitchOn } from "../../config/envValues.js";
+import { announceStart } from "./alerts.js";
 import { drawWorlds } from "./draw.js";
 import { dominionEndsAt, dominionPhase, type DominionPhase } from "./rules.js";
+import { localServer, registrationOpen, type RegistrationMode } from "./season.js";
+export { dominionStart } from "./season.js";
 
 export interface DominionView extends DominionPhase {
   startsAt: number;
   endsAt: number;
   registered: boolean;
+  /** Before the start: whether new players may still register. */
+  registrationOpen: boolean;
   practice?: boolean;
   unplayed?: boolean;
   world: number | null;
   players: { alias: string; you: boolean; username?: string }[];
 }
 
-const localPreview = (env: Record<string, string | undefined>): boolean =>
-  env.ENV === "local" && env.NODE_ENV !== "production";
-
-/** The server owns all season dates. Local practice is gated separately. */
-export function dominionStart(env: Record<string, string | undefined> = process.env): number | null {
-  if (!localPreview(env) && !isSwitchOn(env.DOMINION_ENABLED)) return null;
-  const raw = env.DOMINION_START_UTC;
-  if (!raw || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(raw)) return null;
-  const ms = Date.parse(raw);
-  if (!Number.isFinite(ms) || new Date(ms).toISOString() !== raw.slice(0, -1) + ".000Z") return null;
-  return ms / 1000;
-}
-
-/** Fill unused seats during a local draw. Existing draws are kept when this changes. */
+/** Private practice against bots, with its time controls, is for local test servers only. */
 export function dominionPracticeBots(env: Record<string, string | undefined> = process.env): boolean {
-  return localPreview(env) && isSwitchOn(env.DOMINION_PRACTICE_BOTS);
+  return localServer(env) && isSwitchOn(env.DOMINION_PRACTICE_BOTS);
 }
 
-const emptyView = (startsAt: number, phase: DominionPhase, registered: boolean): DominionView => ({
-  startsAt, endsAt: dominionEndsAt(startsAt), ...phase, registered, world: null, players: [],
+const emptyView = (startsAt: number, phase: DominionPhase, registered: boolean, open = false): DominionView => ({
+  startsAt, endsAt: dominionEndsAt(startsAt), ...phase, registered, registrationOpen: open, world: null, players: [],
   ...(dominionPracticeBots() && { practice: true }),
 });
 
 /** Register only the authenticated account. A stale tab cannot enrol it in a different season. */
 export async function registerDominion(
-  em: EntityManager, userid: number, startsAt: number | null, requestedStart: number, now: number
+  em: EntityManager, userid: number, startsAt: number | null, requestedStart: number, now: number,
+  registration: RegistrationMode = "auto",
+  /** Checks the season again inside the transaction, against a date change from the dashboard. */
+  confirm: (tx: EntityManager) => Promise<boolean> = async () => true,
 ): Promise<DominionView | null> {
-  if (startsAt === null || startsAt !== requestedStart) return null;
-  const phase = dominionPhase(startsAt, now);
-  if (phase?.phase !== "registration") return null;
+  if (startsAt === null || startsAt !== requestedStart || !registrationOpen({ startsAt, registration }, now)) return null;
+  const phase: DominionPhase = { phase: "registration", nextAt: startsAt };
   return em.transactional(async (tx) => {
+    if (!(await confirm(tx))) return null;
     await tx.execute("INSERT INTO bym.dominion_season (starts_at) VALUES (?) ON CONFLICT DO NOTHING", [startsAt]);
     // Hold a shared lock until registration commits. The draw must see this entry or close registration first.
     const [season] = await tx.execute<{ drawn: boolean }[]>(
@@ -52,7 +47,7 @@ export async function registerDominion(
     );
     if (!season || season.drawn) return null;
     await tx.execute("INSERT INTO bym.dominion_entry (starts_at, userid) VALUES (?, ?) ON CONFLICT DO NOTHING", [startsAt, userid]);
-    return emptyView(startsAt, phase, true);
+    return emptyView(startsAt, phase, true, true);
   });
 }
 
@@ -85,11 +80,11 @@ export function linkedEntrants(rows: { entryId: number; groupKey: string | null;
 
 /** The first player opening the event draws the entire season once, even across multiple server processes. */
 export async function ensureDraw(em: EntityManager, startsAt: number): Promise<void> {
-  await em.transactional(async (tx) => {
+  const drawn = await em.transactional(async (tx) => {
     const claimed = await tx.execute(
       "UPDATE bym.dominion_season SET drawn = true WHERE starts_at = ? AND NOT drawn RETURNING starts_at", [startsAt]
     );
-    if (!claimed.length) return;
+    if (!claimed.length) return false;
     // group_key is private, season-specific and set only for confirmed links. A network match alone is inconclusive.
     const entrants = await tx.execute<{ entryId: number; groupKey: string | null; verifiedId: string | null }[]>(`
       SELECT e.entry_id AS "entryId", e.group_key AS "groupKey",
@@ -98,7 +93,8 @@ export async function ensureDraw(em: EntityManager, startsAt: number): Promise<v
       JOIN bym."user" u ON u.userid = e.userid
       WHERE e.starts_at = ? AND NOT u.banned
     `, [startsAt]);
-    const seats = drawWorlds(linkedEntrants(entrants), dominionPracticeBots());
+    // Bots fill every empty seat, so each world starts with 16 rivals.
+    const seats = drawWorlds(linkedEntrants(entrants), true);
     await tx.execute(`
       UPDATE bym.dominion_entry e SET world = s.world, alias = s.alias
       FROM jsonb_to_recordset(?::jsonb) AS s("entryId" integer, world integer, alias text)
@@ -111,7 +107,9 @@ export async function ensureDraw(em: EntityManager, startsAt: number): Promise<v
         SELECT ?, s.world, s.alias FROM jsonb_to_recordset(?::jsonb) AS s(world integer, alias text)
       `, [startsAt, JSON.stringify(bots)]);
     }
+    return true;
   });
+  if (drawn) await announceStart(em, startsAt);
 }
 
 /**
@@ -119,16 +117,23 @@ export async function ensureDraw(em: EntityManager, startsAt: number): Promise<v
  * excludes names. Never spread a user, MR2 cell or database row into this response.
  */
 export async function dominionView(
-  em: EntityManager, userid: number, startsAt: number | null, now: number
+  em: EntityManager, userid: number, startsAt: number | null, now: number,
+  registration: RegistrationMode = "auto",
 ): Promise<DominionView | null> {
   if (startsAt === null) return null;
-  const phase = dominionPhase(startsAt, now);
+  const open = registrationOpen({ startsAt, registration }, now);
+  const scheduled = dominionPhase(startsAt, now);
+  // Registration opened or closed by hand can move ahead of the usual seven days.
+  const phase = scheduled ?? (now < startsAt && registration !== "auto" ? { phase: "registration" as const, nextAt: startsAt } : null);
   if (!phase) return null;
   const [entry] = await em.execute<{ world: number | null }[]>(
     "SELECT world FROM bym.dominion_entry WHERE starts_at = ? AND userid = ?", [startsAt, userid]
   );
-  if (phase.phase === "registration") return emptyView(startsAt, phase, !!entry);
-  if (!entry) return dominionPracticeBots() ? emptyView(startsAt, phase, false) : null;
+  if (phase.phase === "registration") {
+    return entry || open || scheduled ? emptyView(startsAt, phase, !!entry, open) : null;
+  }
+  // The season is closed to new players. They still see it running, with no world or roster.
+  if (!entry) return phase.phase !== "results" || dominionPracticeBots() ? emptyView(startsAt, phase, false) : null;
   const reveal = phase.phase === "results";
   // Never retroactively publish the names of people whose world never ran.
   if (entry.world === null && !reveal) await ensureDraw(em, startsAt);
@@ -136,7 +141,7 @@ export async function dominionView(
     !await (await import("./shared.js")).finalizeForReveal(em, startsAt, entry.world, now);
   const rows = await em.execute<{ world: number; alias: string; you: boolean; username?: string }[]>(`
     SELECT e.world, e.alias, e.entry_id = me.entry_id AS you
-      ${reveal ? ", CASE WHEN e.userid IS NULL THEN 'Practice bot' ELSE u.username END AS username" : ""}
+      ${reveal ? ", CASE WHEN e.userid IS NULL THEN 'Bot' ELSE u.username END AS username" : ""}
     FROM bym.dominion_entry me
     JOIN bym.dominion_entry e ON e.starts_at = me.starts_at AND e.world = me.world
     LEFT JOIN bym."user" u ON u.userid = e.userid
