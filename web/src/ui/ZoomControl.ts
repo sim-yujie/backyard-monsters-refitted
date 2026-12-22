@@ -113,7 +113,11 @@ export class ZoomControl {
   readonly element: HTMLElement;
 
   private readonly slider: HTMLInputElement;
-  private readonly readout: HTMLElement;
+  /**
+   * The readout's words, written into the one text node: replacing the node on every frame of a zoom
+   * made the browser check the page's `:has()` rules and restyle the whole overlay (bug #120).
+   */
+  private readonly words = document.createTextNode("");
   private readonly out: HTMLButtonElement;
   private readonly into: HTMLButtonElement;
   private readonly readoutStyle: "percent" | "factor";
@@ -157,12 +161,13 @@ export class ZoomControl {
     this.into = iconButton(classes.step, "+", labels.into);
     this.into.addEventListener("click", () => options.onStep(1));
 
-    this.readout = document.createElement("span");
-    this.readout.className = classes.readout;
-    this.readout.setAttribute("role", "status");
-    this.readout.textContent = this.readoutStyle === "factor" ? "1.00×" : "100%";
+    const readout = document.createElement("span");
+    readout.className = classes.readout;
+    readout.setAttribute("role", "status");
+    this.words.data = this.readoutStyle === "factor" ? "1.00×" : "100%";
+    readout.append(this.words);
 
-    this.element.append(this.out, this.slider, this.into, this.readout);
+    this.element.append(this.out, this.slider, this.into, readout);
 
     if (options.onFit) {
       const fit = document.createElement("button");
@@ -217,12 +222,16 @@ export class ZoomControl {
     if (this.slider.value !== position) this.slider.value = position;
   }
 
+  private write(text: string): void {
+    if (this.words.data !== text) this.words.data = text;
+  }
+
   private writeReadout(): void {
     if (this.readoutStyle === "factor") {
-      this.readout.textContent = factorText(this.zoom);
+      this.write(factorText(this.zoom));
     } else {
       const percent = zoomPercent(this.zoom);
-      this.readout.textContent = `${percent}%`;
+      this.write(`${percent}%`);
       this.slider.setAttribute("aria-valuetext", `${percent} percent`);
     }
 
