@@ -234,11 +234,9 @@
   font-weight: 900;
   margin-top: 12px;
 }
-.bio details,
 .skills li {
   border-bottom: 1px solid #fffaec42;
 }
-.bio summary,
 .skills svg,
 .film-head button {
   color: var(--link);
@@ -246,7 +244,7 @@
 .skills {
   list-style: none;
   padding: 0;
-  margin: 0;
+  margin: 14px 0 0;
 }
 .skills li > * {
   display: flex;
