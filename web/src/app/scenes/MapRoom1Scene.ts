@@ -12,7 +12,11 @@ import { setAttackTarget, setViewTarget, type AttackTarget } from "@/game/attack
 import { visitFriend } from "@/game/friends/friendVisit";
 import { mapRefreshSeconds } from "@/game/quality";
 import { attackWithFriendWarning } from "@/game/friends/attackWarning";
-import { MailDoor } from "@/ui/mail/MailDoor";
+import { MessagesDoor } from "@/ui/messages/MessagesDoor";
+import { WorldChatBox } from "@/ui/chat/WorldChatBox";
+import { openAttacks } from "@/ui/attacks/AttacksWindow";
+import { chatApi } from "@/api/chat";
+import { takeYardFocus } from "@/game/maproom/yardFocus";
 import { worldChat } from "@/game/chat/chatSession";
 import { Mr1Guide } from "@/game/guide/mr1Guide";
 import { takePrimedOwnYard } from "@/game/maproom/mapRoute";
@@ -60,8 +64,9 @@ export class MapRoom1Scene implements Scene {
   private ui: MapRoom1Ui | null = null;
   /** Bob, while the guided start's practice camp is open (issue #227). */
   private guide: Mr1Guide | null = null;
-  /** The mailbox behind the card's Message and Truce buttons (#193, #203). */
-  private mail: MailDoor | null = null;
+  /** The chat and its Messages tab, behind the card's Message and Truce buttons (beta 13). */
+  private messages: MessagesDoor | null = null;
+  private chat: WorldChatBox | null = null;
   private ownSave: BaseLoadResponse | null = null;
   private own: Mr1Own | null = null;
   private world: Mr1World | null = null;
@@ -90,13 +95,13 @@ export class MapRoom1Scene implements Scene {
           context.goTo(SceneName.YARD);
         },
         // The Friends list's Message: a new message to them.
-        onMessageFriend: (friend) => void this.mail?.openCompose({ userid: friend.userid, name: friend.username }),
+        onMessageFriend: (friend) => this.messages?.openWith({ userid: friend.userid, name: friend.username }),
         onView: (target) => this.view(target),
         onAttack: (target) => this.attack(target),
         onAction: (action) => this.act(action),
-        onMessage: (target) => void this.mail?.openCompose({ userid: target.userid, name: target.name }),
+        onMessage: (target) => this.messages?.openWith({ userid: target.userid, name: target.name }),
         onTruce: (target) =>
-          void this.mail?.openTruce({ userid: target.userid, name: target.name, baseid: target.baseid }),
+          this.messages?.openTruce({ userid: target.userid, name: target.name, baseid: target.baseid }),
       },
       SceneName.MAP_ROOM_1,
       [
@@ -104,13 +109,21 @@ export class MapRoom1Scene implements Scene {
         { id: SceneName.YARD, label: "Yard" },
       ],
     ).mount(context.overlay.content);
-    this.mail = new MailDoor({
-      style: "tool",
+    this.messages = new MessagesDoor({
       container: context.overlay.content,
-      // New mail shows at once (owner, beta 7): pushed over world chat, else asked every 45 s.
       live: { chat: worldChat },
+      onOpenAttacks: () => openAttacks({ goTo: (id) => context.goTo(id) }),
+      onVisit: (userId) => this.visitPlayer(userId),
       onTruceAccepted: () => void this.refresh(),
     });
+    this.chat = new WorldChatBox({
+      session: worldChat,
+      api: chatApi,
+      container: context.overlay.content,
+      messages: this.messages.tab,
+      onViewYard: (userId) => this.visitPlayer(userId),
+    });
+    this.messages.attach(this.chat);
     this.guide = new Mr1Guide(context.overlay.guide, {
       goHome: () => context.goTo(SceneName.YARD),
       refresh: () => void this.refresh(),
@@ -120,15 +133,20 @@ export class MapRoom1Scene implements Scene {
     document.addEventListener("visibilitychange", this.onVisibility);
     await this.loadOwn();
     await this.refresh();
-    if (this.context === context) this.ui?.announce();
+    if (this.context !== context) return;
+    this.ui?.announce();
+    const revenge = takeYardFocus();
+    if (revenge) this.ui?.pickYard(revenge);
   }
 
   exit(): void {
     document.removeEventListener("visibilitychange", this.onVisibility);
     this.guide?.destroy();
     this.guide = null;
-    this.mail?.destroy();
-    this.mail = null;
+    this.chat?.destroy();
+    this.chat = null;
+    this.messages?.destroy();
+    this.messages = null;
     this.ui?.destroy();
     this.ui = null;
     this.context = null;
@@ -303,6 +321,22 @@ export class MapRoom1Scene implements Scene {
       own: save ? { resources: save.resources ?? null, credits: save.credits } : undefined,
     });
     context.goTo(SceneName.YARD);
+  }
+
+  /** A chat's or a conversation's Visit yard: the player's main yard, to look at. */
+  private async visitPlayer(userId: number): Promise<void> {
+    const yard = await chatApi.yardOf(userId);
+    if (!yard) throw new Error("No yard");
+    const save = this.ownSave;
+    setViewTarget({
+      baseid: yard.baseid,
+      kind: "main",
+      name: yard.name,
+      attack: null,
+      refusal: null,
+      own: save ? { resources: save.resources ?? null, credits: save.credits } : undefined,
+    });
+    this.context?.goTo(SceneName.YARD);
   }
 
   /** A card's way out: the Build window on the Flinger, or the Hatch tab. */

@@ -1,0 +1,105 @@
+/* "See all attacks" (beta 13; `AttacksWindow.ts`): the shared popup, a row an attack. */
+
+.attacks-popup {
+  width: min(620px, calc(100vw - 2 * var(--space-4)));
+  max-height: calc(100vh - 2 * var(--space-4));
+  max-height: calc(100dvh - 2 * var(--space-4));
+}
+
+.attacks-popup .panel__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.attacks__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attacks__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border-radius: 6px;
+  background: rgb(10 8 6 / 55%);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 55%);
+  color: #f6f9fc;
+}
+
+.attacks__face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 35%);
+}
+
+button.attacks__face {
+  cursor: pointer;
+}
+
+button.attacks__face:focus-visible {
+  outline: 2px solid #ff8a2a;
+}
+
+.attacks__pic {
+  width: 48px;
+  height: 48px;
+  border: 2px solid #2b3640;
+  border-radius: 50%;
+  box-sizing: border-box;
+  object-fit: cover;
+}
+
+.attacks__words {
+  display: grid;
+  flex: 1 1 200px;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.attacks__what {
+  font-size: 15px;
+}
+
+.attacks :is(.attacks__when, .attacks__text, .attacks__note) {
+  margin: 0;
+  color: #c8d3df;
+  font-size: 13px;
+}
+
+.attacks__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.attacks__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.attacks__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-6, 32px) var(--space-4);
+  text-align: center;
+}

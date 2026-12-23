@@ -15,7 +15,7 @@ import { isGameTeamSender, moderatorsAmong } from "./modMail.js";
 import { onlinePlayers } from "../user/online.js";
 import { seenStepOf, type SeenStep } from "../user/seenStep.js";
 import { isServerSender, SUPPORT_SENDER, SUPPORT_SENDER_NAME, SYSTEM_SENDER, SYSTEM_SENDER_NAME } from "./systemSender.js";
-import { truceEndsAt } from "./truceTimes.js";
+import { TRUCE_REQUEST_LIFETIME, truceEndsAt } from "./truceTimes.js";
 
 /**
  * The chat's Messages tab (beta 13): one conversation per player, made of
@@ -67,6 +67,10 @@ export interface ConversationRow extends ConversationWith {
   mine: 0 | 1;
   time: number;
   unread: number;
+  /** The last message is a truce request or an alliance invite nobody has answered yet. */
+  waiting: 0 | 1;
+  /** An alliance invite: the alliance's name. */
+  alliance: string | null;
 }
 
 const attackTypes = [...ATTACK_NOTICE_TYPES];
@@ -124,10 +128,13 @@ export const listConversations = async (
       messagetype: string;
       updatetime: number | string;
       unread: number | string;
+      waiting: number | string;
+      alliance: string | null;
     }[]
   >(
     `WITH mine AS (
        SELECT m.userid AS sender, m.message, m.messagetype, m.updatetime, m.created_at, m.id, m.threadid,
+              m.allianceinviteid,
               ${OTHER} AS other, CASE WHEN ${UNREAD} THEN 1 ELSE 0 END AS unread
          FROM bym.message m
         WHERE (m.userid = ? OR m.targetid = ?) AND ${NOT_ATTACK}
@@ -138,12 +145,18 @@ export const listConversations = async (
               row_number() OVER (PARTITION BY other, thread ORDER BY created_at DESC, id DESC) AS place
          FROM split
      )
-     SELECT other, thread, sender, message, messagetype, updatetime, unread_all AS unread
+     SELECT ranked.other, ranked.thread, ranked.sender, ranked.message, ranked.messagetype, ranked.updatetime,
+            ranked.unread_all AS unread, a.name AS alliance,
+            CASE WHEN (t.status = 'requested' AND t.created_at > to_timestamp(?)) OR i.status = 'pending' THEN 1 ELSE 0 END AS waiting
        FROM ranked
-      WHERE place = 1 ${blocked.length ? `AND other NOT IN (${placeholders(blocked)})` : ""}
-      ORDER BY created_at DESC, id DESC
+       LEFT JOIN bym.thread h ON ranked.messagetype = 'trucerequest' AND h.threadid = ranked.threadid
+       LEFT JOIN bym.truce t ON t.id = h.truce_id
+       LEFT JOIN bym.alliance_invite i ON ranked.messagetype = 'allianceinvite' AND i.id = ranked.allianceinviteid
+       LEFT JOIN bym.alliance a ON a.id = i.alliance_id
+      WHERE place = 1 ${blocked.length ? `AND ranked.other NOT IN (${placeholders(blocked)})` : ""}
+      ORDER BY ranked.created_at DESC, ranked.id DESC
       LIMIT ${CONVERSATION_LIMIT}`,
-    [me, me, me, me, me, ...attackTypes, ...blocked],
+    [me, me, me, me, me, ...attackTypes, now - TRUCE_REQUEST_LIFETIME, ...blocked],
   );
   const people = await describe(em, rows.map((row) => Number(row.other)), now);
   return rows.map((row) => ({
@@ -154,6 +167,8 @@ export const listConversations = async (
     mine: Number(row.sender) === me ? 1 : 0,
     time: Number(row.updatetime) || 0,
     unread: Number(row.unread),
+    waiting: Number(row.waiting) === 1 ? 1 : 0,
+    alliance: row.alliance ?? null,
   }));
 };
 
@@ -179,6 +194,8 @@ export type ConversationMessage = Record<string, unknown> & {
 
 export interface Conversation {
   with: ConversationWith;
+  /** The player's own face, for their lines. */
+  me: Pick<ConversationWith, "pic" | "photo">;
   /** Oldest first. */
   messages: ConversationMessage[];
   /** There are older ones: ask again with `before` the first message's id. */
@@ -226,7 +243,9 @@ export const readConversation = async (
       LIMIT ${CONVERSATION_PAGE + 1}`,
     [...bound, ...(key.before ? [key.before] : [])],
   );
-  const person = (await describe(em, [key.userid], now)).get(key.userid)!;
+  const people = await describe(em, [key.userid, me], now);
+  const person = people.get(key.userid)!;
+  const mine = people.get(me)!;
   if (found.length === 0 && (person.deleted || isServerSender(key.userid))) return null;
 
   if (!key.before) {
@@ -252,6 +271,7 @@ export const readConversation = async (
 
   return {
     with: { ...person, thread: team ? key.thread : 0 },
+    me: { pic: mine.pic, photo: mine.photo },
     messages: await messagesOf(em, me, page, threads, now),
     more: found.length > CONVERSATION_PAGE ? 1 : 0,
     replythread: team ? key.thread : (threads[0]?.threadid ?? 0),

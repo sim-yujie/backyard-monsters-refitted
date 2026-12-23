@@ -9,7 +9,7 @@ const { getConversation, getConversations } = await import("./conversations.js")
 /** Whose messages a request reads: always the signed-in player's, whatever ids its body carries. */
 
 const person = { userid: 7, thread: 0, name: "Bram", pic: null, photo: null, level: 3, deleted: 0, mod: 0, gm: 0, seen: null } as const;
-const conversation = { with: person, messages: [], more: 0, replythread: 0, trucethread: 0 } as const;
+const conversation = { with: person, me: { pic: null, photo: null }, messages: [], more: 0, replythread: 0, trucethread: 0 } as const;
 const context = (body: unknown) =>
   ({ authUser: { userid: 5, blockedUsers: [7] }, request: { body }, status: 0, body: undefined as any }) as any;
 

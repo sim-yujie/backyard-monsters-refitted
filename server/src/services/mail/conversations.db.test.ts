@@ -218,6 +218,8 @@ describe.skipIf(!dbName)("conversations on a real database", () => {
       [FRIEND, ME, NOW],
     );
     await sql(`UPDATE bym.thread SET truce_id = ?, trucestate = 'requested' WHERE threadid = 997401`, [truce!.id]);
+    expect((await listConversations(em(), ME, [], NOW))[0]).toMatchObject({ lasttype: "trucerequest", waiting: 1, alliance: null });
+    expect((await listConversations(em(), ME, [], NOW + 8 * 86_400))[0]?.waiting).toBe(0);
     const read = await readConversation(em(), ME, { userid: FRIEND, thread: 0 }, NOW);
     expect(read?.messages[0]).toMatchObject({ trucestate: "requested", truceexpire: NOW + 7 * 86_400, current: 1, threadid: 997401 });
     expect(read?.trucethread).toBe(0);

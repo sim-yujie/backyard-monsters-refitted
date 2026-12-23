@@ -50,7 +50,6 @@ export const BUBBLE_ITEMS: readonly string[] = [
   "layout",
   "goals",
   "defences",
-  "mail",
   "alliance",
   "reports",
   // Daydream (owner, 5 Dec 2026; `DaydreamButton`): the own Modern main yard only.
@@ -202,7 +201,7 @@ export interface BubbleMenuOptions {
   readonly scope: HTMLElement;
   /** The phone-on-its-side test; `matchMedia(GRID_QUERY)` by default, none where there is no window. */
   readonly media?: MediaQueryList | null;
-  /** The buttons it gathers, by `data-dock` name; {@link BUBBLE_ITEMS} by default (the new HUD leaves Mail and Layout out). */
+  /** The buttons it gathers, by `data-dock` name; {@link BUBBLE_ITEMS} by default (the new HUD leaves Layout out). */
   readonly items?: readonly string[];
 }
 

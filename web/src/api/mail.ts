@@ -144,11 +144,17 @@ export interface LatestMail {
   readonly gm: boolean;
   /** The game's own notice (an attack, a takeover). */
   readonly notice: boolean;
+  /** It says the player was attacked: it opens the attack list, not a conversation (beta 13). */
+  readonly attack: boolean;
 }
 
 /** What the live mail check gives back. */
 export interface MailStatus {
   readonly unread: number;
+  /** Unread in the chat's Messages tab: {@link unread} without attack notices (beta 13). */
+  readonly messages: number;
+  /** The Pepe emojis are switched on (`game/emoji/pepeSwitch.ts`). */
+  readonly pepe: boolean;
   readonly latest: LatestMail | null;
   /** The player is a moderator: New message may find any player. */
   readonly mod: boolean;
@@ -158,8 +164,11 @@ export interface MailStatus {
 
 interface StatusResponse extends ApiEnvelope {
   unread?: number;
+  messages?: unknown;
+  pepe?: unknown;
   gm?: unknown;
   latest?: {
+    attack?: unknown;
     id?: unknown;
     threadid?: unknown;
     from?: unknown;
@@ -187,8 +196,11 @@ export type FoundPlayer =
 export const statusOf = (response: StatusResponse): MailStatus => {
   const latest = response.latest;
   const id = latest && typeof latest.id === "string" ? latest.id : "";
+  const count = (value: unknown): number => Math.max(0, Math.floor(Number(value) || 0));
   return {
-    unread: Math.max(0, Math.floor(Number(response.unread) || 0)),
+    unread: count(response.unread),
+    messages: count(response.messages ?? response.unread),
+    pepe: Number(response.pepe) === 1,
     latest:
       latest && id
         ? {
@@ -202,6 +214,7 @@ export const statusOf = (response: StatusResponse): MailStatus => {
             mod: Number(latest.mod) === 1 && Number(latest.gm) !== 1,
             gm: Number(latest.gm) === 1,
             notice: Number(latest.notice) === 1,
+            attack: Number(latest.attack) === 1,
           }
         : null,
     mod: Number(response.mod) === 1,

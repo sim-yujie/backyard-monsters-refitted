@@ -139,7 +139,6 @@ describe("Middle windows: which windows", () => {
     "monsters/BuildingWindow.ts", // every monster building: its job and Upgrade
     "siege/SiegeScreen.ts",
     "yard/ShopScreen.ts",
-    "mail/MailboxScreen.ts",
     "friends/FriendsScreen.ts",
     "achievements/AchievementsScreen.ts",
     "defences/DefencesScreen.ts",

@@ -1,9 +1,10 @@
 import type { LatestMail } from "@/api/mail";
+import { emojiNodes } from "@/game/emoji/emojiText";
 import { gameIcon } from "@/ui/gameIcon";
-import "@/ui/styles/mail.css";
+import "@/ui/styles/messages.css";
 
 /**
- * The live mail pop-up (owner, beta 7): a small card under the HUD when a
+ * The new message pop-up (owner, beta 7): a small card under the HUD when a
  * message arrives, the envelope, who sent it (with the light blue Mod badge
  * for a moderator, the green GM badge for the game team) and its first words. Pressing it opens the message; ×
  * puts it away; it goes by itself after {@link TOAST_MS}. No sound: the game
@@ -19,7 +20,7 @@ export const toastText = (mail: LatestMail): { who: string; text: string } => ({
   text: mail.preview || mail.subject,
 });
 
-export class MailToast {
+export class MessageToast {
   readonly element: HTMLElement;
 
   private readonly open: HTMLButtonElement;
@@ -59,7 +60,7 @@ export class MailToast {
     const icons = document.createElement("span");
     icons.className = "mail-toast__icon";
     // The painted envelope, in a dark well (kit-toasts.css).
-    icons.append(gameIcon("mail", { size: 32, decorative: true }));
+    icons.append(gameIcon(mail.attack ? "swords" : "mail", { size: 32, decorative: true }));
     const body = document.createElement("span");
     body.className = "mail-toast__body";
     const name = document.createElement("span");
@@ -69,10 +70,10 @@ export class MailToast {
     name.append(who);
     const words = document.createElement("span");
     words.className = "mail-toast__text";
-    words.textContent = text;
+    words.append(...emojiNodes(text));
     body.append(name, words);
     this.open.replaceChildren(icons, body);
-    this.open.setAttribute("aria-label", `New mail from ${mail.gm ? "the game team, " : mail.mod ? "moderator " : ""}${who}: ${text}. Open it`);
+    this.open.setAttribute("aria-label", `New message from ${mail.gm ? "the game team, " : mail.mod ? "moderator " : ""}${who}: ${text}. Open it`);
     this.element.classList.toggle("mail-toast--gm", mail.gm);
     this.element.classList.toggle("mail-toast--mod", mail.mod && !mail.gm);
     this.onOpen = onOpen;

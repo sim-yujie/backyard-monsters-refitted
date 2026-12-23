@@ -79,8 +79,8 @@ describe("bubbleMenuOn", () => {
 });
 
 describe("BubbleMenu", () => {
-  it("holds Layout, Goals, Defences, Mail, Alliance, Reports and Daydream, nearest More first; a new one only needs its name", () => {
-    expect(BUBBLE_ITEMS).toEqual(["layout", "goals", "defences", "mail", "alliance", "reports", "daydream"]);
+  it("holds Layout, Goals, Defences, Alliance, Reports and Daydream, nearest More first; a new one only needs its name", () => {
+    expect(BUBBLE_ITEMS).toEqual(["layout", "goals", "defences", "alliance", "reports", "daydream"]);
   });
 
   it("no longer holds Quests or the Alerts bell: both moved onto the Notice Board (owner, 15 Dec 2026)", () => {
@@ -101,16 +101,16 @@ describe("BubbleMenu", () => {
 
   it("gathers buttons put in later, wherever they land, in the list's order", async () => {
     const { menu, monsters, names } = setup();
-    const mail = button("mail");
-    monsters.after(mail);
+    const alliance = button("alliance");
+    monsters.after(alliance);
     await settle();
-    // Alliance and Defences go in after Mail, which is in the fan by now.
-    mail.after(button("alliance"));
-    mail.after(button("defences"));
+    // Reports and Defences go in after Alliance, which is in the fan by now.
+    alliance.after(button("reports"));
+    alliance.after(button("defences"));
     monsters.after(button("goals"));
     await settle();
 
-    expect(names()).toEqual(["layout", "goals", "defences", "mail", "alliance"]);
+    expect(names()).toEqual(["layout", "goals", "defences", "alliance", "reports"]);
     const ks = menu.items.map((item) => item.style.getPropertyValue("--bubble-k"));
     expect(ks).toEqual(["1", "2", "3", "4", "5"]);
   });
@@ -119,19 +119,19 @@ describe("BubbleMenu", () => {
     const { menu, layout, monsters } = setup();
     const defences = button("defences");
     defences.hidden = true;
-    const mail = button("mail");
-    monsters.after(defences, mail);
+    const alliance = button("alliance");
+    monsters.after(defences, alliance);
     await settle();
 
-    expect(mail.style.getPropertyValue("--bubble-k")).toBe("2");
+    expect(alliance.style.getPropertyValue("--bubble-k")).toBe("2");
     defences.hidden = false;
     await settle();
     expect(defences.style.getPropertyValue("--bubble-k")).toBe("2");
-    expect(mail.style.getPropertyValue("--bubble-k")).toBe("3");
+    expect(alliance.style.getPropertyValue("--bubble-k")).toBe("3");
 
     layout.hidden = true;
     defences.hidden = true;
-    mail.hidden = true;
+    alliance.hidden = true;
     await settle();
     expect(menu.element.hidden).toBe(true);
   });
@@ -139,9 +139,9 @@ describe("BubbleMenu", () => {
   it("adds up the badges inside it on More", async () => {
     const { menu, monsters } = setup();
     const goals = button("goals", "6");
-    const mail = button("mail", "2");
-    const bell = button("alliance", "");
-    monsters.after(goals, mail, bell);
+    const alliance = button("alliance", "2");
+    const bell = button("reports", "");
+    monsters.after(goals, alliance, bell);
     await settle();
 
     const badge = menu.button.querySelector(".bubble-menu__badge") as HTMLElement;
@@ -282,7 +282,7 @@ describe("BubbleMenu", () => {
 
   it("on a phone on its side stands the bubbles in rows of three, and in a column again upright", async () => {
     const { menu, right, monsters, layout, flip } = setup();
-    monsters.after(button("goals"), button("defences"), button("mail"), button("alliance"));
+    monsters.after(button("goals"), button("defences"), button("alliance"), button("reports"));
     await settle();
     menu.button.click();
 
@@ -319,7 +319,7 @@ describe("BubbleMenu", () => {
 });
 
 describe("YardDock with the bubble menu", () => {
-  it("puts the own yard's Layout in the fan, and Mail when the scene adds it", async () => {
+  it("puts the own yard's Layout in the fan, and Alliance when the scene adds it", async () => {
     const dock = new YardDock(
       { onMap: vi.fn(), onLayout: vi.fn(), onBuild: vi.fn() },
       true,
@@ -329,9 +329,9 @@ describe("YardDock with the bubble menu", () => {
     expect(more).not.toBeNull();
     expect(fan.querySelector('[data-dock="layout"]')).not.toBeNull();
 
-    dock.placeInRow(button("mail", "1"));
+    dock.placeInRow(button("alliance", "1"));
     await settle();
-    expect(fan.querySelector('[data-dock="mail"]')).not.toBeNull();
+    expect(fan.querySelector('[data-dock="alliance"]')).not.toBeNull();
     expect(more.querySelector(".bubble-menu__badge")?.textContent).toBe("1");
     dock.destroy();
   });
