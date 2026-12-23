@@ -47,7 +47,7 @@
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }]
     },
     {
-      "source": "/(achievements|avatars|flags|friends|guide|noticeboard|popups|quests|status-icons|tribes)/(.*)",
+      "source": "/(achievements|avatars|emoji|flags|friends|guide|noticeboard|popups|quests|status-icons|tribes)/(.*)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }]
     }
   ]
