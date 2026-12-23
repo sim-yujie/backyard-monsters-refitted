@@ -2113,12 +2113,6 @@
     white-space: nowrap;
   }
 
-  .mr2-tools-dock .mail-badge--tool {
-    position: absolute;
-    top: -6px;
-    right: -6px;
-  }
-
   /* The filter panel hangs under the row, the screen's width, as tall as it needs or the screen allows. */
   .mr2-tools-dock .mr2-filter {
     position: fixed;
@@ -2746,11 +2740,11 @@
   color: #f3e6cf;
 }
 
-/* Greyed brass and plain buttons in batch 2's windows (Mail, Friends, the
+/* Greyed brass and plain buttons in batch 2's windows (Friends, the
    help panel, the map's windows, Map Room 1) look as kit.css greys a main
    button (owner, desk 18 Dec 2026, "grey=yes"): the dark key plate, no
    shine, drained of colour, the words dimmed. A tap still says why. */
-:root[data-skin] .panel.kit:is(.win-mail, .win-friends, .win-help, .win-maproom) .btn.btn--outline:disabled,
+:root[data-skin] .panel.kit:is(.win-friends, .win-help, .win-maproom) .btn.btn--outline:disabled,
 :root[data-skin] :is(.mr1, .mr2-float).kit.win-maproom .btn:is(.btn--primary, .btn--outline):disabled,
 :root[data-skin] :is(.mr1, .mr2-float).kit.win-maproom .btn:not(.btn--primary, .btn--outline, .btn--ghost, .btn--danger, .btn--icon):disabled {
   border-style: solid;

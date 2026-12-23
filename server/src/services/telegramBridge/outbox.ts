@@ -1,3 +1,4 @@
+import { codesAsUnicode } from "../chat/emojiText.js";
 import { escapeHtml, TG_MAX_TEXT, type BotApi } from "./botApi.js";
 
 /**
@@ -68,7 +69,8 @@ const speakerOf = (line: ForwardLine): { name: string; tag: string } => {
 };
 
 const bodyOf = (line: ForwardLine): string => {
-  const body = line.body.replace(/\s+/g, " ").trim();
+  // Telegram has no picture for a code like :catangry:, so it gets the nearest ordinary emoji (beta 13).
+  const body = codesAsUnicode(line.body).replace(/\s+/g, " ").trim();
   return body.length > MAX_BODY ? `${body.slice(0, MAX_BODY - 1)}…` : body;
 };
 

@@ -4,7 +4,9 @@ import { cellKey } from "@/game/maproom/cluster/clusterRules";
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
 import { logout } from "@/api/auth";
 import { loadOwnYard } from "@/api/base";
-import { MailDoor } from "@/ui/mail/MailDoor";
+import { MessagesDoor } from "@/ui/messages/MessagesDoor";
+import { WorldChatBox } from "@/ui/chat/WorldChatBox";
+import { openAttacks } from "@/ui/attacks/AttacksWindow";
 import { worldChat } from "@/game/chat/chatSession";
 import { mailApi } from "@/api/mail";
 import { INVITE_SUBJECT, INVITE_WITHDRAW_TEXT } from "@/game/mail/invite";
@@ -22,14 +24,12 @@ import { takePrimedOwnYard } from "@/game/maproom/mapRoute";
 import { mateAllianceOf } from "@/game/maproom/mapAlliances";
 import { WorkerFinishWatch, hatchFinishOf } from "@/game/maproom/workerFinish";
 import { DOWN_REFRESH_SECONDS, LiveUpdates, ringTier } from "@/game/maproom/live/liveUpdates";
-import { chatSocketUrl } from "@/api/chat";
+import { chatApi, chatSocketUrl } from "@/api/chat";
 import { getAuthToken } from "@/api/http";
 import { getAutoAttackPlan, type AutoAttackPlanResponse } from "@/api/autoAttack";
 import { repeatPlanMemory } from "@/game/autoAttack/repeatPlanMemory";
 import { runsFromWindow } from "@/ui/maproom/AutoAttackControl";
 import { setWatchRun } from "@/game/autoAttack/watchRun";
-import { openDefence } from "@/game/defences/openDefence";
-import { setYardIntent } from "@/game/yard/yardIntent";
 import { AutoAttackFlow } from "@/ui/attack/AutoAttackFlow";
 import { ApiError, NetworkError } from "@/api/http";
 import {
@@ -353,8 +353,9 @@ export class MapRoom2Scene implements Scene {
    * the catapult (`game/attack/attackEntry.ts`, `rosterInRange`).
    */
   private ownSave: BaseLoadResponse | null = null;
-  /** The Mail button and the mailbox behind it (#193). */
-  private mail: MailDoor | null = null;
+  /** The chat and its Messages tab (beta 13; it was the mailbox). */
+  private messages: MessagesDoor | null = null;
+  private chat: WorldChatBox | null = null;
   /** The pool the HUD shows, so a takeover can take its price off at once. */
   private resources: Resources | null = null;
   private credits: number | undefined;
@@ -515,9 +516,8 @@ export class MapRoom2Scene implements Scene {
           logout();
           context.goTo(SceneName.LOGIN);
         },
-        // The achievements screen docks where the mailbox and the cell panel do.
+        // The achievements screen docks where the cell panel does.
         onAchievementsOpen: () => {
-          this.mail?.close();
           this.clearSelection();
         },
         // The Friends list's Visit (#372): the friend's main yard, wherever it is.
@@ -529,7 +529,7 @@ export class MapRoom2Scene implements Scene {
           context.goTo(SceneName.YARD);
         },
         // The Friends list's Message: a new message to them.
-        onMessageFriend: (friend) => void this.mail?.openCompose({ userid: friend.userid, name: friend.username }),
+        onMessageFriend: (friend) => this.messages?.openWith({ userid: friend.userid, name: friend.username }),
         onHome: () => this.goHome(),
         onRefresh: () => this.refreshNow(),
         onJump: (cell, source) => this.jumpTo(cell, undefined, true, source),
@@ -614,21 +614,17 @@ export class MapRoom2Scene implements Scene {
           onBringMonsters: (_cell, payload) => this.startMove(payload.bid, "in"),
         },
         onRelocate: (cell, payload) => this.openRelocate(cell, payload),
-        onMessage: (payload) => void this.mail?.openCompose({ userid: payload.uid, name: payload.n }),
-        onTruce: (payload) => void this.mail?.openTruce({ userid: payload.uid, name: payload.n, baseid: payload.bid }),
+        onMessage: (payload) => this.messages?.openWith({ userid: payload.uid, name: payload.n }),
+        onTruce: (payload) => this.messages?.openTruce({ userid: payload.uid, name: payload.n, baseid: payload.bid }),
         // Invitations to move (#205): from the player's own outpost, or to another player's yard.
         onInvite: (cell, payload) =>
-          void this.mail?.openInvite({
-            to: null,
-            outposts: [{ baseid: payload.bid, cell }],
-            share: inviteMovePrice(this.outpostCount()),
-          }),
+          this.messages?.openInvite({ to: null, outposts: [{ baseid: payload.bid, cell }], ...this.inviteShare() }),
         onWithdrawInvite: (cell, payload) => void this.withdrawInvite(cell, payload.pi),
         onInviteToOutpost: (payload) =>
-          void this.mail?.openInvite({
+          this.messages?.openInvite({
             to: { userid: payload.uid, name: payload.n },
             outposts: this.ownSave ? outpostsOf(this.ownSave) : [],
-            share: inviteMovePrice(this.outpostCount()),
+            ...this.inviteShare(),
           }),
         // An outpost is needed to offer. Alliance mates may be invited too (beta 7: the rule is gone).
         canInviteToOutpost: () => this.ownSave !== null && outpostsOf(this.ownSave).length > 0,
@@ -659,40 +655,33 @@ export class MapRoom2Scene implements Scene {
     snowFor(currentSeason());
     this.unwatchSnowSeason = onSeasonChange(snowFor);
 
-    // Mail (#193): the tool row's first button, and the mailbox behind it.
-    this.mail = new MailDoor({
-      style: "tool",
+    // The chat, with the player's messages (beta 13): Message, Truce and Invite on a cell open there.
+    this.messages = new MessagesDoor({
       container: context.overlay.content,
-      // New mail shows at once (owner, beta 7): pushed over world chat, else asked every 45 s.
       live: { chat: worldChat },
-      // The mailbox docks where the cell panel and the achievements screen do.
       onOpen: () => {
         this.ui?.achievements?.close();
         this.clearSelection();
       },
-      onShowOnMap: (cell) => {
-        this.mail?.close();
-        this.jumpTo(cell, undefined, true, "mail");
-      },
-      // A truce accepted in the mailbox: its mark and its Attack block come with fresh zones (#203).
+      onOpenAttacks: () => openAttacks({ goTo: (id) => this.context?.goTo(id) }),
+      onVisit: (userId) => this.visitPlayer(userId),
+      onShowOnMap: (cell) => this.jumpTo(cell, undefined, true, "mail"),
+      // A truce accepted: its mark and its Attack block come with fresh zones (#203).
       onTruceAccepted: () => this.store.refreshVisible(),
       // An invitation sent or withdrawn: the outpost's pending mark comes with fresh zones (#205).
       onInviteChanged: () => this.store.refreshVisible(),
       onInviteAccepted: (coords) => this.movedByInvite(coords),
-      // An attack notice's Watch plays its replay; its Defences opens the list, in the yard (#363).
-      onWatchDefence: async (id) => {
-        const opening = await openDefence(id);
-        if ("refusal" in opening) return opening.refusal;
-        setWatchRun(opening.run);
-        this.context?.goTo(SceneName.WATCH);
-        return null;
-      },
-      onOpenDefences: () => {
-        setYardIntent({ kind: "defences" });
-        this.context?.goTo(SceneName.YARD);
-      },
     });
-    this.ui.placeTool(this.mail.button.element);
+    this.chat = new WorldChatBox({
+      session: worldChat,
+      api: chatApi,
+      container: context.overlay.content,
+      messages: this.messages.tab,
+      onMap: true,
+      onViewYard: (userId) => this.visitPlayer(userId),
+      onShowOnMap: (cell) => this.jumpTo({ col: cell.x, row: cell.y }, undefined, true, "mail"),
+    });
+    this.messages.attach(this.chat);
 
     this.ui.setBookmarks(this.bookmarks.all);
     this.updateBookmarkTarget();
@@ -838,8 +827,10 @@ export class MapRoom2Scene implements Scene {
 
     this.transfer?.destroy();
     this.transfer = null;
-    this.mail?.destroy();
-    this.mail = null;
+    this.chat?.destroy();
+    this.chat = null;
+    this.messages?.destroy();
+    this.messages = null;
     this.ui?.destroy();
     this.ui = null;
     this.unwatchSnowSeason?.();
@@ -1212,7 +1203,6 @@ export class MapRoom2Scene implements Scene {
       this.income = new IncomePrediction(base.buildingresources, base.resources);
       this.incomeCap = storageCapOf(base);
       this.clockOffset = base.currenttime - Date.now() / 1000;
-      this.mail?.setSaveUnread(base.unreadmessages);
 
       const home = base.homebase;
       if (home) {
@@ -2098,6 +2088,11 @@ export class MapRoom2Scene implements Scene {
     return this.ownSave ? outpostsOf(this.ownSave).length : 0;
   }
 
+  /** The player's side of an invitation to move: their share, and what they hold to pay it with. */
+  private inviteShare(): { share: number; held: Resources | null } {
+    return { share: inviteMovePrice(this.outpostCount()), held: this.resources };
+  }
+
   /**
    * "Move main yard here" on an own outpost. On success the map reloads the
    * player's own yard, which moves home and drops the outpost from the list,
@@ -2121,6 +2116,22 @@ export class MapRoom2Scene implements Scene {
         },
       }),
     );
+  }
+
+  /** A chat's or a conversation's Visit yard: the player's main yard, to look at. */
+  private async visitPlayer(userId: number): Promise<void> {
+    const yard = await chatApi.yardOf(userId);
+    if (!yard) throw new Error("No yard");
+    const save = this.ownSave;
+    setViewTarget({
+      baseid: yard.baseid,
+      kind: "main",
+      name: yard.name,
+      attack: null,
+      refusal: null,
+      own: save ? { resources: save.resources ?? null, credits: save.credits } : undefined,
+    });
+    this.context?.goTo(SceneName.YARD);
   }
 
   /**

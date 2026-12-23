@@ -14,8 +14,6 @@ import { settings } from "./settings";
  * From the first full run on revamp (15 Nov 2026, WebKit).
  */
 export const KNOWN_FAILURES: Readonly<Record<string, string>> = {
-  "odd-980/mail":
-    "Mail stops above Main yard at 194px, list 9px; fix/ipad-panels (Mail --centre-min-height)",
   "phone-upright/goals+chat":
     "More's fan opens under the open World chat, Goals cannot be pressed; fix/ipad-panels (chat steps aside)",
   "phone-upright-bars/goals+chat":

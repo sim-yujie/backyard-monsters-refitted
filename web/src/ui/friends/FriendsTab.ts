@@ -13,7 +13,7 @@ import { button, make, playerRow, section, StatusLine, type FriendsTabView, type
  * name, level and how recently they were about, online first, then highest
  * level. Each row has Remove (asked twice, it is silent and at once for
  * both); Visit, Message, Send gift and Block show when the screen's opener
- * hands their action in (WP5, WP8, WP9; Message opens the mailbox).
+ * hands their action in (WP5, WP8, WP9; Message opens the chat).
  *
  * The rows come from the store, which this tab refreshes when it comes
  * forward; a removal takes the row off at once.
@@ -34,7 +34,7 @@ export interface FriendActions {
   readonly onVisit?: (friend: Friend) => void;
   /** Send them a gift (WP8). */
   readonly onGift?: (friend: Friend) => void;
-  /** Write to them: the mailbox opens a new message to them. */
+  /** Write to them: the chat opens on their conversation. */
   readonly onMessage?: (friend: Friend) => void;
   /** Gift all (owner, 13 Nov 2026): a gift to every friend who can take one today. */
   readonly onGiftAll?: () => void;

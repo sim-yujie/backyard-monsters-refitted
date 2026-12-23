@@ -73,7 +73,7 @@ const TEST_TIPS: Partial<Record<GuideScreen, readonly Tip[]>> = {
   [GuideScreen.BUILDING]: [{ text: "Upgrade.", target: TutTarget.UPGRADE }],
   [GuideScreen.REPAIR]: [{ text: "Repair.", target: [TutTarget.REPAIR, TutTarget.REPAIR_ALL] }],
   [GuideScreen.MAIL]: [
-    { text: "Threads.", target: TutTarget.MAIL_THREADS },
+    { text: "Threads.", target: "mail-first" },
     { text: "Nothing to point at." },
   ],
   [GuideScreen.MR2]: [{ text: "Find.", target: TutTarget.MR2_FIND }],
@@ -223,7 +223,7 @@ describe("when tips show by themselves", () => {
     expect(view()).toBeUndefined();
 
     const mail = box();
-    control(TutTarget.MAIL_THREADS, mail);
+    control("mail-first", mail);
     bus.emit("screen", { id: GuideScreen.MAIL, root: mail, header: null });
     await settle();
     expect(view()!.shown).toMatchObject({ text: "Threads." });
@@ -240,7 +240,7 @@ describe("when tips show by themselves", () => {
     expect(view()).toBeUndefined();
 
     const mail = box();
-    control(TutTarget.MAIL_THREADS, mail);
+    control("mail-first", mail);
     bus.emit("screen", { id: GuideScreen.MAIL, root: mail, header: null });
     await settle();
     view()!.press("Skip tips");
@@ -329,7 +329,7 @@ describe("selector targets", () => {
     const { bus, view, runner: tips } = setup();
     tips.setOnboarding(onboarding("skipped"));
     const mail = box();
-    const threads = control(TutTarget.MAIL_THREADS, mail);
+    const threads = control("mail-first", mail);
     const scroll = vi.fn();
     threads.scrollIntoView = scroll;
     bus.emit("screen", { id: GuideScreen.MAIL, root: mail, header: null });
@@ -368,7 +368,7 @@ describe("seen when the player moves on", () => {
     const { bus, view, send, runner: tips } = setup();
     tips.setOnboarding(onboarding("skipped"));
     const mail = box();
-    control(TutTarget.MAIL_THREADS, mail);
+    control("mail-first", mail);
 
     bus.emit("screen", { id: GuideScreen.MAIL, root: mail, header: null });
     mail.hidden = true;
@@ -389,7 +389,7 @@ describe("seen when the player moves on", () => {
     const { bus, view, send, runner: tips } = setup();
     tips.setOnboarding(onboarding("skipped"));
     const mail = box();
-    control(TutTarget.MAIL_THREADS, mail);
+    control("mail-first", mail);
     bus.emit("screen", { id: GuideScreen.MAIL, root: mail, header: null });
     await settle();
     expect(view()!.shown).not.toBeNull();
@@ -461,7 +461,7 @@ describe("more than one screen", () => {
     view()!.press("Next");
 
     const mail = box();
-    control(TutTarget.MAIL_THREADS, mail);
+    control("mail-first", mail);
     bus.emit("screen", { id: GuideScreen.MAIL, root: mail, header: null });
     // The yard's tip stays up until the mail's start.
     expect(view()!.shown).toMatchObject({ text: "Build is here." });
@@ -479,7 +479,7 @@ describe("more than one screen", () => {
     bus.emit("screen", { id: GuideScreen.YARD, root: yard(), header: null });
     await settle();
     const mail = box();
-    control(TutTarget.MAIL_THREADS, mail);
+    control("mail-first", mail);
     bus.emit("screen", { id: GuideScreen.MAIL, root: mail, header: null });
     await settle();
     expect(view()!.shown).toMatchObject({ text: "Threads." });

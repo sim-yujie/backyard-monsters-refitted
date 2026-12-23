@@ -244,7 +244,9 @@ const WINDOW_CLASSES = [
   ".clear-pick",
   ".defences-screen",
   ".shop-screen",
-  ".mail-screen",
+  ".attacks-popup",
+  // The chat on its Messages tab (messages.ts opens it as a window; a phone's sheet covers the dock).
+  ".chat-box--open.chat-box--messages",
   ".monsters-screen",
   ".friends-window",
   ".friends-screen",

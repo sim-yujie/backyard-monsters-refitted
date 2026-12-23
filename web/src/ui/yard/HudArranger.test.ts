@@ -79,17 +79,16 @@ describe("HudArranger", () => {
     friends.style.left = "120px";
     layer.append(friends);
     const board = el("button", "yard-dock__button yard-dock__button--board", "board");
-    const mail = el("button", "yard-dock__button yard-dock__button--mail", "mail");
     const settings = el("button", "yard-dock__button yard-dock__button--settings", "settings");
     const shop = el("button", "yard-dock__button yard-dock__button--shop", "shop");
-    dock.element.append(shop, mail, board, settings);
+    dock.element.append(shop, board, settings);
     const help = el("button", "guide-help guide-help--float");
     const clock = el("div", "reset-clock");
     layer.append(clock, help);
     const bonus = el("div", "outpost-bonus");
     hud.append(bonus);
     await flush();
-    expect(names(arranger.boxes.column)).toEqual(["board", "settings", "mail", "shop", "layout"]);
+    expect(names(arranger.boxes.column)).toEqual(["board", "settings", "shop", "layout"]);
     expect(names(arranger.boxes.row)).toEqual(["yard-switcher", "guide-help", "reset-clock", "outpost-bonus"]);
     expect(names(arranger.boxes.corner)).toEqual(["map", "friends", "bubble-menu", "yard-collect", "kits", "build"]);
     // What Friends' old place set on it inline (it followed Map's column) is gone.
@@ -105,13 +104,7 @@ describe("HudArranger", () => {
     await flush();
     expect(goals.closest(".bubble-menu__fan")).not.toBeNull();
     expect(goals.closest(`[${TUT_FOLD_ATTRIBUTE}]`)).not.toBeNull();
-    // Mail and Layout have their own buttons: not in the fan, no fold.
-    const mail = el("button", "yard-dock__button yard-dock__button--mail", "mail");
-    dock.placeInRow(mail);
-    await flush();
-    await flush();
-    expect(mail.parentElement).toBe(arranger.boxes.column);
-    expect(mail.closest(`[${TUT_FOLD_ATTRIBUTE}]`)).toBeNull();
+    // Layout has its own button: not in the fan, no fold.
     expect(dock.element.querySelector('[data-dock="layout"]')?.closest(`[${TUT_FOLD_ATTRIBUTE}]`)).toBeNull();
   });
 
@@ -204,13 +197,12 @@ describe("HudArranger", () => {
     expect(dock.element.classList.contains("yard-dock--hud-new")).toBe(false);
   });
 
-  it("keeps Mail and Layout out of the fan, and the fan's other bubbles as they were", () => {
-    expect(HUD_NEW_BUBBLES).toEqual(BUBBLE_ITEMS.filter((name) => name !== "mail" && name !== "layout"));
+  it("keeps Layout out of the fan, and the fan's other bubbles as they were", () => {
+    expect(HUD_NEW_BUBBLES).toEqual(BUBBLE_ITEMS.filter((name) => name !== "layout"));
     const column = HUD_SLOTS.find((slot) => slot.name === "column")!;
     expect(column.selectors.map((selector) => /data-dock="(\w+)"|--(\w+)$/.exec(selector)?.slice(1).find(Boolean))).toEqual([
       "board",
       "settings",
-      "mail",
       "shop",
       "layout",
     ]);

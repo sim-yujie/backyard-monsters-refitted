@@ -58,8 +58,8 @@ export const REPORTS_TEXT = {
   },
   explain: {
     close: "Nothing happens to the player and they are not told. The reports and catches are closed.",
-    warn: "They see your reason in a pop-up in the game and in their mail.",
-    mute: "They can still read chat but cannot write in it until it ends. They see your reason in a pop-up and in their mail.",
+    warn: "They see your reason in a pop-up in the game and in their messages.",
+    mute: "They can still read chat but cannot write in it until it ends. They see your reason in a pop-up and in their messages.",
     ban: "They are signed out at once and can’t play until it ends. They see your reason; the owner is told.",
   },
   removeLines: "Also remove their chat lines from the last hour",

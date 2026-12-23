@@ -4,8 +4,8 @@ import { attackNoticeRealm, attackNoticeStatsOf, type AttackNoticeStats } from "
 import type { ResourceRealm } from "@/ui/resourceIcon";
 
 /**
- * What the mailbox screen shows (#193), worked out from what the mail routes
- * send. Pure: `ui/mail/MailboxScreen.ts` draws it.
+ * What a message says (#193), worked out from what the mail routes
+ * send. Pure: `ui/messages/MessagesPane.ts` draws it.
  *
  * The game's own notices (outpost attacked, outpost taken, #187) come from
  * `userid` 0, which no player has: they read as notices, with no reply and no

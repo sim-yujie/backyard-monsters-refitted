@@ -712,10 +712,10 @@ export const profileReadLimiter = RateLimit.middleware({
   handler: profileRefusal("Too many requests. Please slow down."),
 });
 
-/** Bio saves and photo removals: 20 every 15 minutes per user. */
+/** Card changes (title, banner, bio, a Fame star) and photo removals, counted together: 40 every 15 minutes per user. */
 export const profileWriteLimiter = RateLimit.middleware({
   interval: { min: 15 },
-  max: 20,
+  max: 40,
   prefixKey: "profile-write",
   keyGenerator: byUser("profile-write"),
   handler: profileRefusal("You have changed your profile a lot. Please wait a few minutes."),
@@ -782,6 +782,23 @@ export const wallLineLimiter = RateLimit.middleware({
   handler: async (ctx: Context) => {
     ctx.status = Status.TOO_MANY_REQUESTS;
     ctx.body = { error: "Too many wall lines at once. Please slow down.", reason: "rateLimited" };
+  },
+});
+
+/**
+ * The Messages tab and "See all attacks" (beta 13): the list, a conversation
+ * and its older pages, counted together. Opening the tab asks once or twice
+ * and each message that arrives while it is open once, so 90 a minute is far
+ * above use.
+ */
+export const conversationLimiter = RateLimit.middleware({
+  interval: { min: 1 },
+  max: 90,
+  prefixKey: "conversations",
+  keyGenerator: byUser("conversations"),
+  handler: async (ctx: Context) => {
+    ctx.status = Status.TOO_MANY_REQUESTS;
+    ctx.body = { error: "Too many requests. Please slow down.", reason: "rateLimited" };
   },
 });
 

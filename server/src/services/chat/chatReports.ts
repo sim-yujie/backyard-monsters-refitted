@@ -17,8 +17,8 @@ import { fileChatReport } from "../admin/chatCases.js";
  * unverified, rather than being refused.
  */
 
-/** The longest line the chat server accepts (`chatRooms.ts` `MAX_MSG_LEN`). */
-export const CHAT_REPORT_MAX_TEXT = 200;
+/** The longest line the chat server stores, picture codes written out (`chatRooms.ts` `MAX_STORED_LEN`). */
+export const CHAT_REPORT_MAX_TEXT = 250;
 
 export interface ChatReportInput {
   reporter: number;

@@ -6,6 +6,9 @@ import { ChatBox, type ChatBoxOptions } from "./ChatBox";
  * (owner, 1 Nov 2026): the chat box while it is on, nothing at all while it is
  * off. Turned on again, the box comes back in the same place without a reload.
  *
+ * With a Messages tab (beta 13) the box stays when world chat is off, holding
+ * that tab alone: messages are not world chat, and had their own button.
+ *
  * The connection follows the same switch on its own (`worldChat`); this is
  * only the box.
  */
@@ -19,6 +22,8 @@ export class WorldChatBox {
   /** The second tab's listeners and whether it is offered, kept for a box made later. */
   private readonly pageListeners = new Set<(page: string | null) => void>();
   private pageAvailable = true;
+  private on: boolean | null = null;
+  private unread = 0;
 
   constructor(private readonly options: ChatBoxOptions) {
     this.anchor = document.createComment("world chat");
@@ -34,6 +39,20 @@ export class WorldChatBox {
 
   setOpen(open: boolean, page?: string): void {
     this.box?.setOpen(open, page);
+  }
+
+  /** Opens the chat on its Messages tab. */
+  showMessages(): void {
+    this.box?.showMessages();
+  }
+
+  get showsMessages(): boolean {
+    return this.box?.showsMessages ?? false;
+  }
+
+  setUnreadMessages(count: number): void {
+    this.unread = count;
+    this.box?.setUnreadMessages(count);
   }
 
   /** The open chat's second tab's page (`ChatBoxOptions.page`), while world chat is on. */
@@ -68,18 +87,21 @@ export class WorldChatBox {
   }
 
   private sync(on: boolean): void {
-    if (on && !this.box) {
-      const box = new ChatBox(this.options);
-      this.anchor.after(box.element);
-      box.setHidden(this.hidden);
-      box.setPageAvailable(this.pageAvailable);
-      box.onPage((page) => {
-        for (const listener of this.pageListeners) listener(page);
-      });
-      this.box = box;
-    } else if (!on && this.box) {
-      this.box.destroy();
-      this.box = null;
-    }
+    if (on === this.on) return;
+    this.on = on;
+    const open = this.box?.showsMessages ?? false;
+    this.box?.destroy();
+    this.box = null;
+    if (!on && !this.options.messages) return;
+    const box = new ChatBox({ ...this.options, messagesOnly: !on });
+    this.anchor.after(box.element);
+    box.setHidden(this.hidden);
+    box.setPageAvailable(this.pageAvailable);
+    box.setUnreadMessages(this.unread);
+    box.onPage((page) => {
+      for (const listener of this.pageListeners) listener(page);
+    });
+    this.box = box;
+    if (open) box.showMessages();
   }
 }
