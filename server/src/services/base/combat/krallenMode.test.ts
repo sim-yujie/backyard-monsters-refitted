@@ -401,6 +401,16 @@ describe("an attack started under older rules replays exactly as it was fought",
     }
   });
 
+  test("an attack started on 12.5 or 12.6 and landed after the Goo Jam (beta 13) keeps every rule it was fought with", () => {
+    const now = inputOf(sent, sessionOf(RULES_VERSION));
+    const before = inputOf(sent, sessionOf("9a8915907a969c6d"));
+    for (const rule of ["krampusCrystals", "housedWounds", "outpostBank", "fomorAerialFirst", "footprintCells", "wallStopsChase", "wholeZombieHealth", "wholeHealth", "flashKrallen"] as const) {
+      expect(before[rule]).toBe(true);
+      expect(now[rule]).toBe(true);
+    }
+    expect(before.powerlessKorath).toBe(now.powerlessKorath);
+  });
+
   test("an attack started on Gobbard's first rules (e402ea236443c957), before his range cut, keeps all of them but Fomor's real Aerial Defense first", () => {
     const input = inputOf(sent, sessionOf("e402ea236443c957"));
     expect(input.flashKrallen).toBe(true);

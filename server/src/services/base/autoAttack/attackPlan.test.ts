@@ -127,6 +127,15 @@ describe("planNeeds and planShortfall", () => {
       { kind: "bomb", id: "tw1", reason: "cost" },
     ]);
   });
+
+  test("a Goo Jam is paid again each time: missing without the goo or the Catapult level (beta 13)", () => {
+    const jammed = { ...needs, bombs: ["gj2"] };
+    const goo = (r4: number, catapultLevel: number) =>
+      planShortfall(jammed, supply({ catapultLevel, resources: { r4 } }));
+    expect(goo(5_000_000, 3)).toEqual([]);
+    expect(goo(4_999_999, 3)).toEqual([{ kind: "bomb", id: "gj2", reason: "cost" }]);
+    expect(goo(5_000_000, 2)).toEqual([{ kind: "bomb", id: "gj2", reason: "catapult" }]);
+  });
 });
 
 describe("planLog", () => {

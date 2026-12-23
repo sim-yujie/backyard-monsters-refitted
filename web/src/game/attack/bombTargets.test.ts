@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { BaseLoadResponse } from "@/api/types";
-import { BOMBS, buildEngineYard, createBattle, type BombStats } from "@/game/combat/rules";
-import { bombCandidatesOf, bombHits } from "./bombTargets";
+import { BOMBS, buildEngineYard, createBattle, TICKS_PER_SECOND, type BombStats } from "@/game/combat/rules";
+import { bombCandidatesOf, bombHits, jamHits } from "./bombTargets";
 
 /**
  * The buildings a bomb is shown to hit are the buildings the engine hits
@@ -90,6 +90,26 @@ describe("bombHits", () => {
 
   it("hits no building with a putty bomb", () => {
     expect(bombHits(bomb("pu3"), points()[0]!, candidates)).toEqual([]);
+  });
+
+  it("names exactly the towers and bunkers the engine jams (beta 13)", () => {
+    const input = { buildingdata: load.buildingdata ?? {}, buildinghealthdata: load.buildinghealthdata ?? null };
+    let stopped = 0;
+    for (const id of ["gj0", "gj3"]) {
+      for (const point of points().filter((_, at) => at % 5 === 0)) {
+        const yard = buildEngineYard(input);
+        const battle = createBattle(yard, { seed: 7 });
+        battle.apply({ kind: "bomb", t: 0, x: point.x, y: point.y, id });
+        // Someone on the field, so the battle runs till the goo lands.
+        battle.apply({ kind: "fling", t: 0, x: 1_100, y: -1_100, r: 0, monsters: { C1: 1 } });
+        battle.runTo(2 * TICKS_PER_SECOND);
+        const shown = jamHits(bomb(id), point, candidates, yard.kind);
+        expect(battle.abilityMarks?.().jammed).toEqual(shown);
+        stopped += shown.length;
+      }
+    }
+    expect(stopped).toBeGreaterThan(5);
+    expect(bombHits(bomb("gj3"), points()[0]!, candidates)).toEqual([]);
   });
 
   it("reads nothing before the attack has loaded", () => {

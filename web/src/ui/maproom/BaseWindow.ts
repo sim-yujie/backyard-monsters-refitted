@@ -694,7 +694,7 @@ export class BaseWindow {
       tile.append(resourceIcon(resourceKeyOf(bomb?.resource ?? 1), { decorative: true, realm: "surface" }));
       const caption = make("span", "yard-card__caption");
       // "Big twigs", not "Big" alone (neon r2: a bare size read as a price).
-      caption.append(make("span", "yard-card__count", catapultLabel(id).replace(/^Catapult, /, "").replace(/^./, (c) => c.toUpperCase())));
+      caption.append(make("span", "yard-card__count", catapultLabel(id).replace(/^Catapult, | jam$/g, "").replace(/^./, (c) => c.toUpperCase())));
       tile.append(caption);
       tile.title = catapultLabel(id);
       grid.append(tile);

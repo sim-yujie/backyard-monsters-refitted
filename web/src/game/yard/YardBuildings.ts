@@ -1329,6 +1329,19 @@ export class YardBuildings {
     view.top.tint = on ? 0xffffff : this.tintOf(view);
   }
 
+  /**
+   * The world box a building's picture and its moving parts fill now, and the
+   * depth key just in front of them, or null while its picture is on the way:
+   * where the Goo Jam's goo sticks.
+   */
+  pictureSpot(id: number): { readonly box: Rect; readonly depth: number } | null {
+    const view = this.byId.get(id);
+    if (!view || !view.resolved) return null;
+    const box = unionRect([view.top, ...view.anims.map((layer) => layer.sprite)].map(spriteBox));
+    // Over a fortification's front (+4), inside the building's own eight keys.
+    return box ? { box, depth: view.top.zIndex + 4.5 } : null;
+  }
+
   /* ── Frozen, for a live battle (beta 10) ──────────────────────────── */
 
   /**

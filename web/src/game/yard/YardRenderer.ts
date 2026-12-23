@@ -2254,6 +2254,11 @@ export class YardRenderer {
     this.buildings.setFrozen(id, on);
   }
 
+  /** Where a building's picture stands, for the Goo Jam's goo; see `YardBuildings.pictureSpot`. */
+  pictureSpot(id: number): { readonly box: Rect; readonly depth: number } | null {
+    return this.buildings.pictureSpot(id);
+  }
+
   /**
    * Lights a building up, or puts it back, for the drop an armed bomb or the
    * bucket would make (#88); see `YardBuildings.setHighlight`. The isometric

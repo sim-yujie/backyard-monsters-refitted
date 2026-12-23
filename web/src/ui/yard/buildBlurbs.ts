@@ -40,7 +40,7 @@ export const BUILD_BLURBS: Readonly<Record<number, string>> = {
   24: "Hidden until a monster steps on it, then hits hard over a small area.",
   25: "Fries any monster that comes within range. Upgrades add shocks, damage and range.",
   26: "Trains your monsters to higher levels.",
-  51: "A siege weapon that hurls Twigs at enemy yards to damage buildings.",
+  51: "Flings Twigs and Pebbles at an enemy yard to damage buildings, Putty to enrage your monsters, and Goo to jam towers and bunkers. Each level unlocks more.",
   114: "Raise and evolve a Champion to attack with and to defend your yard.",
   115: "A fast-firing gun against flying monsters.",
   116: "Research secret abilities for your monsters.",

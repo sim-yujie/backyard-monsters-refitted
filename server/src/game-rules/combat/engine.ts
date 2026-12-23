@@ -146,6 +146,7 @@ import {
   jarFrame,
   jarShot,
   jarsPlan,
+  JAR_SHOT_MULTIPLIER,
 } from "./jars.js";
 import {
   VACUUM_FRAME_TICKS,
@@ -196,6 +197,7 @@ import {
   type BombStats,
   bombParticleDamage,
   bombReaches,
+  jamSecondsOn,
   puttyReach,
   TICKS_PER_SECOND,
   DECLARE_WAR_COUNTDOWN_SECONDS,
@@ -322,6 +324,7 @@ import {
   findBuildingTarget,
   findChampionTarget,
   unlootedForKrallen,
+  canJam,
   isBunker,
   isFlyingMovement,
   oldStyleTargets,
@@ -1816,13 +1819,14 @@ export interface Battle {
    */
   weakenedTowers(): readonly number[];
   /**
-   * The towers Gorgo's Ground Slam holds and the buildings a Fomor's Acid
-   * Spit marks right now, ascending building id (`championAbilities.ts`).
-   * Drawing only.
+   * The towers Gorgo's Ground Slam holds, the buildings a Fomor's Acid Spit
+   * marks and the towers and bunkers stuck in a Goo Jam right now, ascending
+   * building id (`championAbilities.ts`, `tickJams`). Drawing only.
    */
   abilityMarks?(): {
     readonly stunned: readonly number[];
     readonly marked: readonly number[];
+    readonly jammed?: readonly number[];
     /** Towers a Chest Pound holds: the tower's building id, its Gorgo's creep id. */
     readonly taunted?: readonly { readonly tower: number; readonly by: number }[];
   };
@@ -2387,6 +2391,8 @@ interface Tower {
   weakShare: number;
   /** Stunned by Gorgo's Ground Slam until this tick: it holds its fire. */
   stunUntil: number;
+  /** Stuck in a Goo Jam until this tick: it holds its fire (`tickJams`). */
+  jamUntil: number;
   /** Gorgo's Chest Pound on it: the Gorgo it shoots only, by creep id, or -1, and till when. */
   tauntBy: number;
   tauntUntil: number;
@@ -2595,6 +2601,8 @@ interface Bunker {
    * {@link BUNKER_DOOR_FRAMES} fully open. It sends nothing out until then.
    */
   door: number;
+  /** Stuck in a Goo Jam until this tick: its door shuts and nobody comes out (`tickJams`). */
+  jamUntil: number;
 }
 
 /**
@@ -3210,6 +3218,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
         tickNumber: 0,
         doorOpen: false,
         door: 0,
+        jamUntil: 0,
       });
       bunkerReports.set(building.id, {
         id: building.id,
@@ -3262,6 +3271,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       weakUntil: 0,
       weakShare: 0,
       stunUntil: 0,
+      jamUntil: 0,
       tauntBy: -1,
       tauntUntil: 0,
       tauntPrev: [],
@@ -4662,7 +4672,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    * changes when a building falls but not how much it takes.
    *
    * Putty bombs carry no damage; they enrage the attacker's own creeps (see
-   * {@link puttyBomb}).
+   * {@link puttyBomb}). A Goo Jam carries none either; it stops towers and
+   * bunkers for a while (see {@link tickJams}).
    */
   /** Ticks from drop to the first blob landing: 1 s fall delay plus the shortest flight. */
   const PUTTY_LAND_TICKS = Math.round(1.3 * TICKS_PER_SECOND);
@@ -4712,9 +4723,51 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     }
   };
 
+  /** Goo Jams on their way down: they land with the first blob, as putty does. */
+  const jamPending: { at: number; spec: BombStats; drop: Cart }[] = [];
+
+  /**
+   * Lands the Goo Jams that are due (owner, 22 Dec 2026, beta 13): every
+   * standing tower and bunker the ring reaches ({@link canJam}, the same reach
+   * test as a damage bomb's) is stuck for {@link jamSecondsOn}, half as long in
+   * another player's yard. It takes the later end, so jams never add up, and
+   * it runs beside a slam's stun and a Candy Jar rather than after them.
+   */
+  const tickJams = (): void => {
+    for (let at = 0; at < jamPending.length; at += 1) {
+      const { at: landsAt, spec, drop } = jamPending[at] as (typeof jamPending)[number];
+      if (landsAt > tick) continue;
+      jamPending.splice(at, 1);
+      at -= 1;
+      const until = tick + Math.round(jamSecondsOn(spec, yard.kind) * TICKS_PER_SECOND);
+      for (const stopped of [...towers, ...bunkers]) {
+        const building = stopped.building;
+        if (building.hp <= 0 || !canJam(building, yard.kind)) continue;
+        const spot = screenOf(building.x, building.y);
+        const dx = spot.x - drop.x;
+        const dy = spot.y + building.middle - drop.y;
+        if (!bombReaches(spec, dx, dy, propsSizeOf(building.type))) continue;
+        stopped.jamUntil = Math.max(stopped.jamUntil, until);
+      }
+    }
+  };
+
+  /**
+   * Whether a Goo Jam stops this tower's turn. Under a landed Candy Jar its
+   * shots only wear the jar down, so it goes on: were it to stop, the jar would
+   * last the jam longer and the two would add up.
+   */
+  const jamHolds = (tower: Tower): boolean =>
+    tower.jamUntil > tick &&
+    !(JAR_SHOT_MULTIPLIER[tower.building.type] !== undefined && jarOn(tower.building));
+
   const bomb = (event: BombDrop): void => {
     const spec = BOMBS.find((one) => one.id === event.id);
     if (!spec) return;
+    if (spec.jam !== undefined) {
+      jamPending.push({ at: tick + PUTTY_LAND_TICKS, spec, drop: screenOf(event.x, event.y) });
+      return;
+    }
     if (spec.damage <= 0) {
       puttyBomb(event, spec);
       return;
@@ -4884,7 +4937,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       const building = bunker.building;
       if (building.hp <= 0 || building.type === HOUSING_BUNKER_TYPE) continue;
       // Only through a door that is fully up (`_animTick >= 15`, `:204`).
-      if (bunker.door < BUNKER_DOOR_FRAMES) continue;
+      if (bunker.door < BUNKER_DOOR_FRAMES || bunker.jamUntil > tick) continue;
       const at = screenOf(building.x, building.y);
       const dx = at.x - drop.x;
       const dy = at.y + building.middle - drop.y;
@@ -5025,7 +5078,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       if (building.type === HOUSING_BUNKER_TYPE) continue;
       if (doorStuck(building)) continue;
       let open = false;
-      if (building.hp > 0) {
+      // A Goo Jam shuts it, whoever is in range or outside.
+      if (building.hp > 0 && bunker.jamUntil <= tick) {
         if (!out) {
           out = new Map();
           for (const creep of creeps) {
@@ -9034,7 +9088,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     }
     if (building.hp <= 0) return;
     // Stunned by Gorgo's Ground Slam: it holds its fire, its clock standing still.
-    if (tower.stunUntil > tick) return;
+    if (tower.stunUntil > tick || jamHolds(tower)) return;
     const stats = towerStats(building.type, building.level, yard.kind);
     const base = stats?.damage;
     if (stats?.range === undefined || base === undefined) return;
@@ -9537,6 +9591,12 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     // Stunned by Gorgo's Ground Slam: as every tower, it holds its fire, its
     // reload, its barrel and its jar standing still (B10-15).
     if (tower.stunUntil > tick) return;
+    if (jamHolds(tower)) {
+      // Its breaking jar still finishes its strip, which this loop alone runs.
+      const jar = jars.size > 0 ? jars.get(building.id) : undefined;
+      if (jar) tickJar(jar);
+      return;
+    }
     const stats = towerStats(building.type, building.level, yard.kind);
     const base = stats?.damage;
     if (stats?.range === undefined || base === undefined) return;
@@ -9594,7 +9654,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       // A landed jar takes it, and the burst does not count it (`shootJar`, `:173-201`).
       const jar = jarOn(building);
       if (jar) hitJar(tower, jar, damage);
-      else shootSpurtz(tower, gun, gun.target, damage, stats.speed ?? 0);
+      else if (tower.jamUntil <= tick)
+        shootSpurtz(tower, gun, gun.target, damage, stats.speed ?? 0);
     }
   };
 
@@ -10081,7 +10142,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
 
   const tickBunker = (bunker: Bunker): void => {
     const building = bunker.building;
-    if (building.hp <= 0) return;
+    if (building.hp <= 0 || bunker.jamUntil > tick) return;
     bunker.tickNumber += 1;
     // Only through a door that is fully up (`_animTick >= 15`, `BUILDING22.as:344`).
     if (bunker.tickNumber % 30 !== 0 || bunker.door < BUNKER_DOOR_FRAMES) return;
@@ -10148,7 +10209,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    */
   const tickHousingBunker = (bunker: Bunker): void => {
     const building = bunker.building;
-    if (building.hp <= 0) return;
+    if (building.hp <= 0 || bunker.jamUntil > tick) return;
     bunker.tickNumber += 1;
     if (bunker.tickNumber % 30 !== 0 || building.busy) return;
     if (![...bunker.pool.values()].some((count) => count > 0)) return;
@@ -10546,6 +10607,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       for (const creep of creeps) if (creep.friendly && creep.hp > 0) defendersOut += 1;
     }
     tickPutty();
+    tickJams();
     tickDecoy();
     tickBunkerDoors();
     tickVacuum();
@@ -10709,6 +10771,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const abilityMarks = (): {
     stunned: number[];
     marked: number[];
+    jammed: number[];
     taunted: { tower: number; by: number }[];
   } => ({
     stunned: towers
@@ -10718,6 +10781,10 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     marked: [...buildingMarks.entries()]
       .filter(([id, mark]) => mark.until > tick && (buildingOf(id)?.hp ?? 0) > 0)
       .map(([id]) => id)
+      .sort((one, other) => one - other),
+    jammed: [...towers, ...bunkers]
+      .filter((stopped) => stopped.jamUntil > tick && stopped.building.hp > 0)
+      .map((stopped) => stopped.building.id)
       .sort((one, other) => one - other),
     // Only a live Gorgo's holds: a tower lets go of a dead one at its next
     // rearm, and a stunned tower may not rearm before the hold's time is up.

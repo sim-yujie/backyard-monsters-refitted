@@ -47,7 +47,7 @@ import {
 } from "@/game/combat/rules";
 import { playEffect, preloadEffects } from "@/game/sound/sound";
 import { damageStep } from "@/game/yard/YardBuildings";
-import { depthKey, type Point } from "@/game/yard/YardGrid";
+import { depthKey, type Point, type Rect } from "@/game/yard/YardGrid";
 import type { Yard, YardBuilding } from "@/game/yard/yardModel";
 import { combatKind, type AttackSession } from "./AttackSession";
 import { departuresOf, type AttackerDeath, type AttackerDepartures } from "./attackerDepartures";
@@ -61,6 +61,7 @@ import {
   type PlaySound,
 } from "./attackSounds";
 import { BombFx, type BombArt } from "./bombFx";
+import { JamFx } from "./jamFx";
 import { bombCandidatesOf, bombHits, type BombCandidate } from "./bombTargets";
 import { BAR_OFFSET, BAR_WIDTH, BuildingBars } from "./buildingBars";
 import {
@@ -764,6 +765,8 @@ export interface BattleYardHost {
   showAnim?(id: number, layer: number, on: boolean): void;
   /** Draws a tower frozen solid (icy tint) or puts it back (beta 10); a host without one shows none. */
   frostBuilding?(id: number, on: boolean): void;
+  /** Where a building's picture stands, for the Goo Jam's goo (beta 13); a host without one shows none. */
+  pictureSpot?(id: number): { readonly box: Rect; readonly depth: number } | null;
   /** Switches a building's hit flash on or off (#63); a host without one shows no flash. */
   flashBuilding?(id: number, on: boolean): void;
   /** The camera's zoom, so damage numbers keep their size on screen (#68); 1 when absent. */
@@ -1134,6 +1137,8 @@ export class AttackBattleLayer {
 
   /* Resource bombs (#87): the rain, and the health its particles still carry. */
   private readonly bombFx: BombFx;
+  /** The goo stuck on what a Goo Jam holds (beta 13). */
+  private readonly jamFx: JamFx;
   /** The Decoy, the Vacuum's hose and the Jars (Inferno WP 6.8), in the bombs' air layer. */
   private readonly siegeFx: SiegeFx;
   /** Flash's attack sounds, chosen from what is drawn (`attackSounds.ts`). */
@@ -1345,6 +1350,14 @@ export class AttackBattleLayer {
         ...(options.bombArt ? { art: options.bombArt } : {}),
         ...(options.random ? { random: options.random } : {}),
       },
+    );
+    this.jamFx = new JamFx(
+      {
+        among: () => this.depth,
+        ground: () => this.debrisLayer(),
+        pictureOf: (id) => this.host.pictureSpot?.(id) ?? null,
+      },
+      { classic: this.classic, reducedMotion: this.reducedMotion },
     );
     const buildingOf = new Map(options.yard.buildings.map((building) => [building.id, building]));
     this.siegeFx = new SiegeFx(
@@ -1698,6 +1711,7 @@ export class AttackBattleLayer {
       marked: marks?.marked ?? [],
     });
     this.syncFrozenTowers(frozen);
+    this.jamFx.update(marks?.jammed ?? [], shown, (id) => !this.lastDestroyed.includes(id));
     if (this.frostBake) {
       for (const view of this.views.values()) {
         if (isKrampus(view.monsterId) && view.quakeTick !== Number.NEGATIVE_INFINITY) {
@@ -2131,6 +2145,7 @@ export class AttackBattleLayer {
     this.overlay.removeChild(this.immunePops.root);
     this.immunePops.root.destroy({ children: true });
     this.bombFx.destroy();
+    this.jamFx.destroy();
     this.siegeFx.destroy();
     this.lootFx.destroy();
     this.heldBombHp.clear();
@@ -3791,6 +3806,7 @@ export class AttackBattleLayer {
       this.rains.set(key, { left: Math.trunc(bomb.particles), owed });
       const at = groundWorld(event.x, event.y, this.origin);
       this.bombFx.drop(key, bomb, at, Math.min(event.t, tick), this.host.zoom ?? 1);
+      if (bomb.jam !== undefined) this.jamFx.prepare();
       this.sounds.onBomb(bomb.resource);
     }
   }

@@ -27,14 +27,16 @@ import { artUrl } from "../../artUrl";
  * nothing here reaches the simulation. No sound (phase 1 has none).
  */
 
-/** The four sheets under `/assets/effects/`. */
-export type BombSheet = "twigs" | "pebble" | "pebblehit" | "putty";
+/** The sheets under `/assets/effects/`. */
+export type BombSheet = "twigs" | "pebble" | "pebblehit" | "putty" | "goo";
 
 const SHEET_URL: Readonly<Record<BombSheet, string>> = {
   twigs: artUrl("/assets/effects/twigs.png"),
   pebble: artUrl("/assets/effects/pebble.png"),
   pebblehit: artUrl("/assets/effects/pebblehit.png"),
   putty: artUrl("/assets/effects/putty.png"),
+  // Putty's blobs in goo green, for the Goo Jam (owner, 22 Dec 2026).
+  goo: artUrl("/assets/effects/goo.png"),
 };
 
 /** One cell of a sheet, in its pixels, and the point of it that sits on the drop. */
@@ -59,6 +61,11 @@ export const PUTTY_SPLAT_FRAMES = 14;
 
 const TWIG = 1;
 const PEBBLE = 2;
+const PUTTY = 3;
+const GOO = 4;
+
+/** Putty and goo fall as blobs and splat. */
+const blobSheet = (resource: number): BombSheet => (resource === GOO ? "goo" : "putty");
 
 /** One particle of the rain, decided when the bomb is dropped. */
 export interface BombParticlePlan {
@@ -89,13 +96,14 @@ export const planBombRain = (
   // Flash scattered over `radius / 2`, a 2:1 ellipse. A twig or pebble blast
   // is now a 2:1 ground circle that wide times sqrt 1.6 (`bombBlast`), so its
   // rain spreads over the whole ring it hits; putty keeps Flash's spread.
-  const spread = bomb.resource === TWIG || bomb.resource === PEBBLE ? bombBlast(bomb).rx : bomb.radius / 2;
+  // A Goo Jam reaches as a twig bomb does, so its blobs fill that ring too.
+  const spread = bomb.resource === PUTTY ? bomb.radius / 2 : bombBlast(bomb).rx;
   for (let index = 0; index < count; index += 1) {
     const angle = random() * 360 * 0.0174532925;
     const distance = Math.trunc(random() * spread);
     const x = at.x + Math.sin(angle) * distance;
     const y = at.y + Math.cos(angle) * distance * 0.5;
-    const putty = bomb.resource !== TWIG && bomb.resource !== PEBBLE;
+    const blob = bomb.resource !== TWIG && bomb.resource !== PEBBLE;
     const shape =
       bomb.resource === TWIG
         ? Math.trunc(random() * 5)
@@ -103,7 +111,7 @@ export const planBombRain = (
           ? Math.trunc(random() * 18)
           : 0;
     const fall = Math.round((0.3 + random() * 0.5) * TICKS_PER_SECOND);
-    const delay = Math.round((putty ? 1 : 1 + random() * 4) * TICKS_PER_SECOND);
+    const delay = Math.round((blob ? 1 : 1 + random() * 4) * TICKS_PER_SECOND);
     const variation = bomb.resource === TWIG ? shape : Math.trunc(random() * 4);
     plans.push({ x, y, delay, fall, variation, shape });
   }
@@ -138,7 +146,7 @@ export const fallingCell = (resource: number, plan: BombParticlePlan): BombCell 
       pivotY: 12,
     };
   }
-  return { sheet: "putty", x: 0, y: 0, width: 81, height: 52, pivotX: 40, pivotY: 26 };
+  return { sheet: blobSheet(resource), x: 0, y: 0, width: 81, height: 52, pivotX: 40, pivotY: 26 };
 };
 
 /**
@@ -178,7 +186,7 @@ export const landedCell = (
   }
   const cell = Math.min(PUTTY_SPLAT_FRAMES - 1, Math.max(0, frame));
   return {
-    sheet: "putty",
+    sheet: blobSheet(resource),
     x: 81 * cell,
     y: 52 * plan.variation,
     width: 81,
