@@ -186,6 +186,15 @@ describe.skipIf(!dbName)("monster counts on a real database", () => {
     expect(stats.camps.tribes.find((tribe) => tribe.key === "inferno:moloch")).toMatchObject({ attacks: 1, range: [1, 59] });
     expect(stats.camps.tribes.find((tribe) => tribe.key === "descent:descent")).toMatchObject({ attacks: 0, range: [1, 13] });
 
+    // The big events' yards, by yard, ring or floor (owner, 23 Dec 2026).
+    await land(BEN, 1, { C6: [3, 9] }, { arena: "event", mode: "camp", tribe: "brukwar", campLevel: 5 });
+    await land(BEN, 1, { C6: [3, 9] }, { arena: "frostmaw", mode: "camp", tribe: "frostmaw", campLevel: 4 });
+    await land(BEN, 1, { C6: [3, 9] }, { arena: "inferno", mode: "camp", tribe: "pit", campLevel: 2 });
+    const events = (await monsterStatsFor(orm.em.fork(), "30", NOW)).camps.tribes;
+    for (const [key, level] of [["event:brukwar", 5], ["frostmaw:frostmaw", 4], ["inferno:pit", 2]] as const) {
+      expect(events.find((tribe) => tribe.key === key)).toMatchObject({ where: "Event", attacks: 1, levels: [{ level, attacks: 1, players: 1 }] });
+    }
+
     // 7 days and all time.
     expect((await monsterStatsFor(orm.em.fork(), "7", NOW)).days).toHaveLength(7);
     const all = await monsterStatsFor(orm.em.fork(), "all", NOW);

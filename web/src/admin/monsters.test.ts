@@ -116,6 +116,7 @@ describe("the words", () => {
   it("a camp chart shows a Map Room 2 tribe's real levels, the Descent's 13 yards, else the span attacked", () => {
     expect(campLevels(tribe("mr2:kozu", "Kozu", "Map Room 2", 1, { only: [30, 34, 38, 42] }))).toEqual([30, 34, 38, 42]);
     expect(campLevels(tribe("descent:descent", "Descent", "Descent", 0))).toHaveLength(13);
+    expect(campLevels(tribe("event:brukwar", "Brukkarg War", "Event", 0, { range: [1, 5] }))).toEqual([1, 2, 3, 4, 5]);
     expect(
       campLevels(tribe("mr1:kozu", "Kozu", "Map Room 1", 2, { range: [1, 56], levels: [{ level: 12, attacks: 1, players: 1 }, { level: 15, attacks: 1, players: 1 }] })),
     ).toEqual([12, 13, 14, 15]);
@@ -154,7 +155,7 @@ describe("the Monsters tab", () => {
     seg("On camps").click();
     expect(names()[0]).toBe("C9");
     expect(document.querySelector(".mon-tab .activity-panel .small")?.textContent).toContain("· Repeat attacks included");
-    expect(document.querySelector(".mon-tab .not-counted")?.textContent).toContain("Moloch tribes and the Descent's 13 yards");
+    expect(document.querySelector(".mon-tab .not-counted")?.textContent).toContain("the Descent's 13 yards and the big events' yards");
     seg("Inferno").click();
     expect(document.querySelectorAll(".mrow")).toHaveLength(8);
     seg("All 26").click();

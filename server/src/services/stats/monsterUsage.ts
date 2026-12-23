@@ -20,7 +20,11 @@ import { MapRoomVersion } from "../../enums/MapRoom.js";
  * - Map Room 1 tribes (`scaledMR1Tribes.ts`), Moloch tribes
  *   (`infernoTribeLanding.ts`), the Descent (`descentLanding.ts`) and other
  *   players' Inferno yards (`infernoPlayerLanding.ts`), each from the save or
- *   from the checkpoint.
+ *   from the checkpoint;
+ * - the big events' yards (owner, 23 Dec 2026): Brukkarg War and Creature
+ *   Carnage (`eventYardLanding.ts`), the Pit (`pitLanding.ts`) and Frostmaw's
+ *   Wasteland (`wastelandLanding.ts`). An event yard the player attacks with
+ *   an army must record it here, so a new one does too.
  *
  * Everything in a row is the server's own: the replay the landing already ran
  * (its `attackers`: each type's level, flung and lost), or, where a landing
@@ -34,7 +38,7 @@ import { MapRoomVersion } from "../../enums/MapRoom.js";
  */
 
 /** Where the attack was fought. */
-export type UsageArena = "mr1" | "mr2" | "inferno" | "descent";
+export type UsageArena = "mr1" | "mr2" | "inferno" | "descent" | "event" | "frostmaw";
 
 /** Whose yard: another player's (main or outpost) or a wild monster camp (tribes, the Descent). */
 export type UsageMode = "player" | "camp";
@@ -65,9 +69,9 @@ export interface UsageAttack {
   readonly repeat?: boolean;
   /** The yard's owner, for an attack on a player. */
   readonly defenderUserid?: number | null;
-  /** The camp's tribe (`legionnaire`, `kozu`, `abunakki`, `dreadnaut`, `moloch`, `descent`). */
+  /** The camp's tribe (`legionnaire`, `kozu`, `abunakki`, `dreadnaut`, `moloch`, `descent`), the Pit's `pit`, an event's key (`brukwar`, `carnage`) or `frostmaw`. */
   readonly tribe?: string | null;
-  /** The camp's level as the map showed it; the Descent's yard 1 to 13. */
+  /** The camp's level as the map showed it; the Descent's yard 1 to 13, the Pit's floor, an event's yard from 1, the Wasteland's ring from 1 (Drift) to 5 (the Ice Throne). */
   readonly campLevel?: number | null;
   /** The server's battle, when the landing ran one. */
   readonly battle: Pick<AbandonedOutcome, "flung" | "attackers" | "destroyed"> | null;
