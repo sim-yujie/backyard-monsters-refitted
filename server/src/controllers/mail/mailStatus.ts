@@ -2,6 +2,8 @@ import { Status } from "../../enums/StatusCodes.js";
 import type { User } from "../../database/models/user.model.js";
 import { postgres } from "../../server.js";
 import { blocksIgnoringStaff, findMailRecipient, isMailStaff } from "../../services/mail/modMail.js";
+import { pepeShown } from "../../services/chat/pepeSwitch.js";
+import { unreadInMessages } from "../../services/mail/conversations.js";
 import { readMailStatus } from "../../services/mail/mailStatus.js";
 import type { KoaController } from "../../utils/KoaController.js";
 
@@ -13,9 +15,14 @@ export const getMailStatus: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
   // Mail from moderators and admins counts even if the player blocked them (owner, 8 Nov).
   const blocked = await blocksIgnoringStaff(postgres.em, user.blockedUsers ?? []);
-  const status = await readMailStatus(postgres.em, user.userid, blocked);
+  const [status, messages, pepe] = await Promise.all([
+    readMailStatus(postgres.em, user.userid, blocked),
+    unreadInMessages(postgres.em, user.userid, blocked),
+    pepeShown(postgres.em),
+  ]);
   ctx.status = Status.OK;
-  ctx.body = { error: 0, ...status };
+  // `messages`: the chat bar's number, without attack notices; `pepe`: whether that emoji set shows (beta 13).
+  ctx.body = { error: 0, ...status, messages, pepe: pepe ? 1 : 0 };
 };
 
 /** What a player not on the moderators list is told. */

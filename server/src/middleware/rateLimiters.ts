@@ -786,6 +786,23 @@ export const wallLineLimiter = RateLimit.middleware({
 });
 
 /**
+ * The Messages tab and "See all attacks" (beta 13): the list, a conversation
+ * and its older pages, counted together. Opening the tab asks once or twice
+ * and each message that arrives while it is open once, so 90 a minute is far
+ * above use.
+ */
+export const conversationLimiter = RateLimit.middleware({
+  interval: { min: 1 },
+  max: 90,
+  prefixKey: "conversations",
+  keyGenerator: byUser("conversations"),
+  handler: async (ctx: Context) => {
+    ctx.status = Status.TOO_MANY_REQUESTS;
+    ctx.body = { error: "Too many requests. Please slow down.", reason: "rateLimited" };
+  },
+});
+
+/**
  * The live mail check (`/player/mailstatus`, owner, beta 7): asked on a chat
  * nudge or every 45 s or so without chat, so 20 a minute is far above use.
  */
