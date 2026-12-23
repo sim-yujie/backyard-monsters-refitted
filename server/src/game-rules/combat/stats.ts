@@ -26,9 +26,9 @@ import {
 } from "./frostmaw.js";
 import {
   CATAPULT_WARN_SECONDS,
-  SHACKLE_HP,
-  SHACKLE_STATS,
-  SHACKLE_TOWER_TYPE,
+  ROOT_HP,
+  ROOT_STATS,
+  ROOT_TOWER_TYPE,
 } from "./brukkarg.js";
 import { WILD_CHAMPION_PROPS } from "./wildChampions.js";
 import type {
@@ -470,7 +470,7 @@ export const maxHp = (type: number, level: number, kind: CombatTargetKind = "mai
 /** The whole health ladder of a type in a yard of `kind`, or an empty array. */
 export const hpLadder = (type: number, kind: CombatTargetKind = "main"): readonly number[] =>
   FROSTMAW_HP[type] ??
-  (type === SHACKLE_TOWER_TYPE ? SHACKLE_HP : undefined) ??
+  (type === ROOT_TOWER_TYPE ? ROOT_HP : undefined) ??
   overrideFor(kind, OUTPOST_BUILDING_HP, INFERNO_BUILDING_HP)?.[type] ??
   BUILDING_HP[type] ??
   [];
@@ -488,10 +488,10 @@ export const towerStats = (
   kind: CombatTargetKind = "main",
 ): TowerLevelStats | undefined => {
   // A Frostmaw defence (`frostmaw.ts`) reads its own table in any yard, and
-  // so does Brukkarg's Shackle Tower (`brukkarg.ts`).
+  // so does Brukkarg's Root Tower (`brukkarg.ts`).
   const levels: readonly TowerLevelStats[] | undefined =
     FROSTMAW_TOWER_STATS[type] ??
-    (type === SHACKLE_TOWER_TYPE ? SHACKLE_STATS : undefined) ??
+    (type === ROOT_TOWER_TYPE ? ROOT_STATS : undefined) ??
     overrideFor(kind, OUTPOST_TOWER_STATS, INFERNO_TOWER_STATS)?.[type] ??
     TOWER_STATS[type];
   if (!levels || levels.length === 0) return undefined;
@@ -554,7 +554,7 @@ export const towerRange = (
 export const isTower = (type: number): boolean =>
   TOWER_STATS[type] !== undefined ||
   FROSTMAW_TOWER_STATS[type] !== undefined ||
-  type === SHACKLE_TOWER_TYPE;
+  type === ROOT_TOWER_TYPE;
 
 /**
  * A tower waits `rate * 2` fast ticks between shots.
@@ -615,8 +615,8 @@ export const gridCost = (
 ): readonly GridCostRect[] => {
   // A Rime Wall stamps a Block's rectangles, priced as a level 5 Block (the Black Diamond).
   if (type === RIME_WALL_TYPE) return gridCost(17, 5, kind);
-  // A Frostmaw tower or a Shackle Tower stamps a Cannon Tower's: the same 70 footprint.
-  if (FROSTMAW_TOWER_STATS[type] !== undefined || type === SHACKLE_TOWER_TYPE)
+  // A Frostmaw tower or a Root Tower stamps a Cannon Tower's: the same 70 footprint.
+  if (FROSTMAW_TOWER_STATS[type] !== undefined || type === ROOT_TOWER_TYPE)
     return gridCost(20, 1, kind);
   const rects = (readsInfernoProps(kind) ? INFERNO_GRID_COST[type] : undefined) ?? GRID_COST[type];
   if (!rects) return [];

@@ -9,7 +9,9 @@ import { Status } from "../../../enums/StatusCodes.js";
 import { TICKS_PER_SECOND, defenderForcesOf, type RaidEvent } from "../../../game-rules/combat/index.js";
 import { infernoAcademyOf, withInfernoDefence } from "../../inferno/surfaceLevels.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
+import { extractTownHall } from "../../../utils/extractTownHall.js";
 import { logger } from "../../../utils/logger.js";
+import type { JsonObject } from "../../../types/JsonObject.js";
 import { catchUpLockedRow } from "../../../controllers/yard/yardAction.js";
 import { countAfterCommit } from "../../alliance/allianceProgress.js";
 import { isAttackActive } from "../../base/isAttackActive.js";
@@ -206,7 +208,7 @@ const freezeWave = async (
         // Its Inferno monsters defend at their Inferno Academy level (beta 12) and Infernal Lab rank.
         await infernoAcademyOf(locked, tx)
       );
-      const plan = planWave({ event: live.event, wave, quarter: randomInt(0, 4) });
+      const plan = planWave({ event: live.event, wave, quarter: randomInt(0, 4), townHall: extractTownHall(yard.buildingdata as JsonObject)?.l ?? 1 });
       if (!plan) throw waveRefusedErr("allBeaten");
       if (plan.championsSkipped > 0) {
         logger.info(`Wave ${wave} of ${live.event.key}: ${plan.championsSkipped} champion group(s) skipped`);

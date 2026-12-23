@@ -179,6 +179,7 @@ export const FOOTPRINTS: Record<number, Footprint> = {
   140: { w: 130, h: 130, decoration: false }, // b_opdefender (special)
   150: { w: 100, h: 100, decoration: false }, // Observatory (special): this project's alliance pass, HCC-sized
   151: { w: 70, h: 70, decoration: false }, // Gold Spurtz Cannon (tower): this project's, the plain cannon's size (beta 10)
+  170: { w: 70, h: 70, decoration: false }, // Root Tower (tower): Brukkarg's alone, never a player's (`brukkarg.ts` of the combat rules)
   // 201 and up: this project's own decorations (`revampDecorations.ts`).
   ...Object.fromEntries(
     REVAMP_DECORATIONS.map((one): [number, Footprint] => [one.type, { w: one.size, h: one.size, decoration: true }]),

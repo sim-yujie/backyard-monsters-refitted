@@ -127,6 +127,7 @@ const { CARNAGE_GLIMMERS } = await import("../../../game-data/events/yardEvents.
 const { attackCheckpoint } = await import("../../../controllers/base/attackCheckpoint.js");
 const { readRowlessCheckpoint } = await import("../../base/rowlessCheckpoint.js");
 const { landEventYardFromCheckpoint } = await import("./eventYardLanding.js");
+const { RULES_VERSION } = await import("../../defences/rulesVersion.js");
 const { MAX_CHECKPOINT_TICK } = await import("../../base/attackCheckpoint.js");
 const { replayAbandonedAttack } = await import("../../base/combat/abandonedAttack.js");
 
@@ -151,7 +152,7 @@ const outcome = (part: Partial<AbandonedOutcome>): AbandonedOutcome => ({
 
 const now = () => Math.floor(Date.now() / 1000);
 
-const startSession = (baseid: string) =>
+const startSession = (baseid: string, rules?: string) =>
   store.set(
     eventYardSessionKey(ATTACKER, baseid),
     serialiseAttackSession({
@@ -161,6 +162,7 @@ const startSession = (baseid: string) =>
       entryHoused: { [MAIN_BASEID]: { C1: 20 } },
       defenderForces: { bunkers: {}, defenderLevels: {}, defenderChampions: [] } as never,
       attackerAcademy: {},
+      ...(rules && { rules }),
     })
   );
 
@@ -262,6 +264,43 @@ describe("an event yard's landing", () => {
     const ctx = finalSave("906");
     expect(await run(ctx)).toBeNull();
     expect(ctx.body.eventyard).toMatchObject({ won: true, beaten: 1 });
+  });
+
+  test("Brukkarg War: the Town Hall down is not a win, 90% damage is (owner, 23 Dec 2026)", async () => {
+    setYardEventRuns([{ event: "brukwar", startsAt: RUN_START, endsAt: RUN_START + 7 * 86_400 }]);
+    startSession("902");
+    canned = { buildinghealthdata: { [hallOf("902")]: 0 }, damage: 60 };
+    const short = finalSave("902");
+    expect(await run(short)).toBeNull();
+    expect(short.body.eventyard).toMatchObject({ event: "brukwar", won: false, beaten: 0, prizes: [] });
+    // Its damage stays, for a day.
+    expect(yards.get("902")).toMatchObject({ destroyed: false, damage: 60 });
+
+    startSession("901");
+    canned = { buildinghealthdata: { "28": 0 }, damage: 90 };
+    const won = finalSave("901");
+    expect(await run(won)).toBeNull();
+    expect(won.body.eventyard).toMatchObject({ won: true, beaten: 1 });
+  });
+
+  test("a Brukkarg War yard is replayed with its powers, an attack from before them without", async () => {
+    setYardEventRuns([{ event: "brukwar", startsAt: RUN_START, endsAt: RUN_START + 7 * 86_400 }]);
+    for (const [rules, powers] of [
+      [RULES_VERSION, { burningLaser: true, mist: 0.02 }],
+      ["6911a2cd02932ea0", undefined],
+    ] as const) {
+      yards.clear();
+      inputs.length = 0;
+      startSession("902", rules);
+      canned = { damage: 5 };
+      expect(await run(finalSave("902"))).toBeNull();
+      expect(inputs.at(-1)!.brukkarg).toEqual(powers as never);
+    }
+    setYardEventRuns([{ event: "carnage", startsAt: RUN_START, endsAt: RUN_START + 7 * 86_400 }]);
+    startSession("906", RULES_VERSION);
+    canned = { damage: 5 };
+    expect(await run(finalSave("906"))).toBeNull();
+    expect(inputs.at(-1)!.brukkarg).toBeUndefined();
   });
 
   test("short of both: the yard keeps its damage for a day, no prize", async () => {

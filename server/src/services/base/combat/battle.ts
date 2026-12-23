@@ -13,7 +13,7 @@ import {
   type ReplayedLoot,
 } from "./attackLoot.js";
 import { fallenIn } from "./bunkerGarrison.js";
-import { stampPlays } from "./rulesStamp.js";
+import { knowsBrukkargPowers, stampPlays } from "./rulesStamp.js";
 import { RULES_VERSION } from "../../defences/rulesVersion.js";
 import { dropCheckConfig } from "../../../config/CombatConfig.js";
 
@@ -464,6 +464,9 @@ export const battleReplayInput = ({
   // An outpost gives only what its owner's bank holds: only an attack started
   // under exactly these rules or `OUTPOST_BANK_RULES`.
   const outpostBank = session?.rules === RULES_VERSION || stampIn(OUTPOST_BANK_RULES);
+  // Brukkarg War's powers: only an attack started under exactly these rules or
+  // `BRUKKARG_POWERS_RULES` (`rulesStamp.ts`).
+  const brukkargPowers = knowsBrukkargPowers(session?.rules);
   const fighter: LootAttacker = {
     academy,
     champion: attacker.champion ?? null,
@@ -507,7 +510,9 @@ export const battleReplayInput = ({
     ...(session?.defenderForces && { defence: session.defenderForces }),
     ...(descentYard !== undefined && { descentYard }),
     ...(frostmaw === true && { frostmaw: true }),
-    ...(brukkarg && { brukkarg }),
+    // Brukkarg's towers and mist only in an attack started under these rules:
+    // an older page's screen showed ordinary towers.
+    ...(brukkarg && brukkargPowers && { brukkarg }),
     ...(fightOn === true && { fightOn: true }),
     // Krallen keeps her route and turns only on a defender that reaches or
     // hits her (patch 8.6) only in an attack started under these rules.

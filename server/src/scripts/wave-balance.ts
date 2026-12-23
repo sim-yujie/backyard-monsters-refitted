@@ -9,6 +9,7 @@
  *
  * `yards.jsonl`: one JSON object per line with `userid`, `th`, `buildingdata`,
  * `academy`, `champion`, `storedata`, `resources` (a main yard as saved).
+ * `--no-catapult`: Brukkarg War's waves without his catapult, for before/after.
  * Touches no database: a tuning aid only.
  */
 import { readFileSync, writeFileSync } from "node:fs";
@@ -35,6 +36,9 @@ const arg = (name: string, fallback: string): string => {
   return at >= 0 ? process.argv[at + 1] : fallback;
 };
 
+/** Whether the waves come with their catapult shots. */
+const CATAPULT = !process.argv.includes("--no-catapult");
+
 /** How far one yard gets: waves beaten in a row, and the share of tries won on each wave fought. */
 export const runYard = (event: WaveEventDefinition, yard: YardLine, tries: number, now: number) => {
   const defence = defenderForcesOf({ buildingdata: yard.buildingdata, academy: yard.academy, champion: yard.champion, storedata: yard.storedata, now });
@@ -43,7 +47,7 @@ export const runYard = (event: WaveEventDefinition, yard: YardLine, tries: numbe
   for (let wave = 1; wave <= event.waves.length; wave += 1) {
     let won = 0;
     for (let attempt = 0; attempt < tries; attempt += 1) {
-      const plan = planWave({ event, wave, quarter: attempt % 4 });
+      const plan = planWave({ event, wave, quarter: attempt % 4, ...(CATAPULT ? { townHall: yard.th } : {}) });
       if (!plan) break;
       const outcome = fightRaid({
         buildingdata: yard.buildingdata as never,

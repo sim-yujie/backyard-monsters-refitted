@@ -2,7 +2,7 @@
  * Brukkarg's own powers, for the Brukkarg War event (owner, 23 Dec 2026, beta
  * 13): the ONE file their numbers live in.
  *
- * - The Shackle Tower, a type only his yards hold: it chains monsters on foot
+ * - The Root Tower, a type only his yards hold: its roots hold monsters on foot
  *   to the spot, where they may still hit what is in their reach.
  * - Twin Teslas and Burning Lasers: the ordinary towers of a yard that fights
  *   with {@link BrukkargPowers} (`BattleOptions.brukkarg`). The power is the
@@ -18,21 +18,21 @@
  * This file imports nothing, like `frostmaw.ts`: `stats.ts` reads it.
  */
 
-/* ── The Shackle Tower ────────────────────────────────────────────────────── */
+/* ── The Root Tower ────────────────────────────────────────────────────── */
 
 /** Free in the props table, past the Frostmaw set (160-166). No player builds it. */
-export const SHACKLE_TOWER_TYPE = 170;
-export const SHACKLE_TOWER_NAME = "Shackle Tower";
-export const SHACKLE_LEVELS = 5;
+export const ROOT_TOWER_TYPE = 170;
+export const ROOT_TOWER_NAME = "Root Tower";
+export const ROOT_LEVELS = 5;
 
 /**
  * Health per level: the Tesla Tower's at levels 1, 3, 4, 6 and 8. As tough as
  * the big towers beside it, so taking it out first is a choice, not a gift.
  */
-export const SHACKLE_HP: readonly number[] = [15000, 30000, 48000, 72000, 90000];
+export const ROOT_HP: readonly number[] = [15000, 30000, 48000, 72000, 90000];
 
 /** Its footprint in yard units: 70, as every tower's. */
-export const SHACKLE_FOOTPRINT = 70;
+export const ROOT_FOOTPRINT = 70;
 
 /**
  * Its levels, in `TowerLevelStats`' units. Range: past the Laser Tower
@@ -41,7 +41,7 @@ export const SHACKLE_FOOTPRINT = 70;
  * 160 slow ticks, a throw every 4 s: a hold of 3 s, then a second to get by.
  * It does no damage: its bite is the time it buys the others.
  */
-export const SHACKLE_STATS: readonly {
+export const ROOT_STATS: readonly {
   readonly range: number;
   readonly damage: number;
   readonly rate: number;
@@ -54,16 +54,16 @@ export const SHACKLE_STATS: readonly {
 ];
 
 /** Monsters one throw holds at most (owner). */
-export const SHACKLE_TARGETS = 3;
+export const ROOT_TARGETS = 3;
 /** How long a monster is held, seconds (owner); a champion half of it. */
-export const SHACKLE_HOLD_SECONDS = 3;
-export const SHACKLE_CHAMPION_SHARE = 0.5;
-/** How long it cannot be held again once let go, by any Shackle Tower (owner). */
-export const SHACKLE_IMMUNE_SECONDS = 4;
+export const ROOT_HOLD_SECONDS = 3;
+export const ROOT_CHAMPION_SHARE = 0.5;
+/** How long it cannot be held again once let go, by any Root Tower (owner). */
+export const ROOT_IMMUNE_SECONDS = 4;
 
-/** The level of the Shackle Towers in a copy of a player's yard, by its Town Hall. */
-export const shackleLevelFor = (townHall: number): number =>
-  Math.max(1, Math.min(SHACKLE_LEVELS, Math.ceil(townHall / 2)));
+/** The level of the Root Towers in a copy of a player's yard, by its Town Hall. */
+export const rootTowerLevelFor = (townHall: number): number =>
+  Math.max(1, Math.min(ROOT_LEVELS, Math.ceil(townHall / 2)));
 
 /* ── The powers of each yard ──────────────────────────────────────────────── */
 
@@ -83,7 +83,7 @@ export interface BrukkargPowers {
 /**
  * Brukkarg War's yards by base id: the one table to tune. Each power first
  * shows on the yard that teaches it; the fifth is the player's own yard,
- * captured. Shackle Towers stand in 903, 904 and 905's own layouts.
+ * captured. Root Towers stand in 903, 904 and 905's own layouts.
  */
 export const BRUKKARG_YARD_POWERS: Readonly<Record<string, BrukkargPowers>> = {
   "901": { twinTesla: true },

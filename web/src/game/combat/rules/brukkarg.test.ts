@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   BRUKKARG_YARD_POWERS,
   LASER_BURN_SECONDS,
-  SHACKLE_LEVELS,
-  SHACKLE_TOWER_TYPE,
+  ROOT_LEVELS,
+  ROOT_TOWER_TYPE,
   brukkargPowersOf,
   catapultBomb,
-  shackleLevelFor,
+  rootTowerLevelFor,
 } from "./brukkarg.js";
 import {
   createBattle,
@@ -78,15 +78,15 @@ const eventsOver = (battle: Battle, ticks: number): BattleVisualEvent[] => {
   return seen;
 };
 
-const held = (battle: Battle) => battle.creeps().filter((creep) => creep.shackledBy !== undefined);
+const held = (battle: Battle) => battle.creeps().filter((creep) => creep.rootedBy !== undefined);
 
-const SHACKLE: CombatBuildingDataMap = {
-  "1": { id: 1, t: SHACKLE_TOWER_TYPE, l: 5, X: 0, Y: 0 },
+const ROOTS: CombatBuildingDataMap = {
+  "1": { id: 1, t: ROOT_TOWER_TYPE, l: 5, X: 0, Y: 0 },
 };
 
-describe("the Shackle Tower", () => {
-  it("chains 3 at most for 3 s, who stand still, then lets each be for 4 s", () => {
-    const battle = battleOf(SHACKLE);
+describe("the Root Tower", () => {
+  it("roots 3 at most for 3 s, who stand still, then lets each be for 4 s", () => {
+    const battle = battleOf(ROOTS);
     battle.apply(fling({ C2: 8 }, 150, 150, 20));
     const spans = new Map<number, { from: number; to: number }[]>();
     const stood = new Map<number, { ix: number; iy: number }>();
@@ -118,15 +118,15 @@ describe("the Shackle Tower", () => {
   });
 
   it("does no damage, and what it holds still hits what it stands at", () => {
-    const battle = battleOf(SHACKLE);
+    const battle = battleOf(ROOTS);
     battle.apply(fling({ C2: 3 }, 90, 40));
     run(battle, 6 * TICKS_PER_SECOND);
     let swings = 0;
     let since = battle.tick;
     run(battle, 10 * TICKS_PER_SECOND, () => {
-      const chained = new Set(held(battle).map((creep) => creep.id));
+      const caught = new Set(held(battle).map((creep) => creep.id));
       for (const event of battle.recentEvents(since)) {
-        if (event.kind === "hit" && chained.has(event.creepId)) swings += 1;
+        if (event.kind === "hit" && caught.has(event.creepId)) swings += 1;
       }
       since = battle.tick;
     });
@@ -136,8 +136,8 @@ describe("the Shackle Tower", () => {
   });
 
   it("holds a champion half as long, Krampus never, and never a flyer", () => {
-    const chained = (event: AttackEvent): number => {
-      const battle = battleOf(SHACKLE);
+    const caught = (event: AttackEvent): number => {
+      const battle = battleOf(ROOTS);
       battle.apply(event);
       let ticks = 0;
       run(battle, 5 * TICKS_PER_SECOND, () => {
@@ -145,33 +145,33 @@ describe("the Shackle Tower", () => {
       });
       return ticks;
     };
-    expect(Math.abs(chained(champion(1, 150, 150)) - 1.5 * TICKS_PER_SECOND)).toBeLessThanOrEqual(1);
-    expect(chained(champion(7, 150, 150))).toBe(0);
+    expect(Math.abs(caught(champion(1, 150, 150)) - 1.5 * TICKS_PER_SECOND)).toBeLessThanOrEqual(1);
+    expect(caught(champion(7, 150, 150))).toBe(0);
     // Teratorn and Zafreeti fly.
-    expect(chained(fling({ C14: 3 }, 150, 150))).toBe(0);
-    expect(chained(fling({ C15: 3 }, 150, 150))).toBe(0);
+    expect(caught(fling({ C14: 3 }, 150, 150))).toBe(0);
+    expect(caught(fling({ C15: 3 }, 150, 150))).toBe(0);
   });
 
   it("is stopped by a Goo Jam", () => {
-    const battle = battleOf(SHACKLE);
+    const battle = battleOf(ROOTS);
     battle.apply({ kind: "bomb", t: 0, x: 20, y: 20, id: "gj0" });
     // Far off, so the fight goes on whatever happens here.
     battle.apply(fling({ C1: 1 }, 900, 900));
     run(battle, 2 * TICKS_PER_SECOND);
     expect(battle.abilityMarks?.().jammed).toEqual([1]);
     battle.apply(fling({ C2: 5 }, 150, 150));
-    let chained = 0;
+    let caught = 0;
     const count = (): void => {
-      chained += held(battle).length;
+      caught += held(battle).length;
     };
     run(battle, 4 * TICKS_PER_SECOND, count);
-    expect(chained).toBe(0);
+    expect(caught).toBe(0);
     run(battle, 4 * TICKS_PER_SECOND, count);
-    expect(chained).toBeGreaterThan(0);
+    expect(caught).toBeGreaterThan(0);
   });
 
   it("lets go when it falls", () => {
-    const battle = battleOf({ "1": { id: 1, t: SHACKLE_TOWER_TYPE, l: 1, X: 0, Y: 0 } });
+    const battle = battleOf({ "1": { id: 1, t: ROOT_TOWER_TYPE, l: 1, X: 0, Y: 0 } });
     battle.apply(fling({ C2: 3 }, 100, 100));
     run(battle, 2 * TICKS_PER_SECOND);
     expect(held(battle).length).toBe(3);
@@ -180,8 +180,8 @@ describe("the Shackle Tower", () => {
   });
 
   it("goes up with the Town Hall in a copied yard", () => {
-    expect([1, 2, 3, 6, 9, 10, 14].map(shackleLevelFor)).toEqual([1, 1, 2, 3, 5, 5, 5]);
-    expect(maxHp(SHACKLE_TOWER_TYPE, SHACKLE_LEVELS)).toBe(90_000);
+    expect([1, 2, 3, 6, 9, 10, 14].map(rootTowerLevelFor)).toEqual([1, 1, 2, 3, 5, 5, 5]);
+    expect(maxHp(ROOT_TOWER_TYPE, ROOT_LEVELS)).toBe(90_000);
   });
 });
 

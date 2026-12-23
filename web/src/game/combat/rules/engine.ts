@@ -98,11 +98,11 @@ import {
 import {
   LASER_BURN_SECONDS,
   LASER_BURN_SHARE,
-  SHACKLE_CHAMPION_SHARE,
-  SHACKLE_HOLD_SECONDS,
-  SHACKLE_IMMUNE_SECONDS,
-  SHACKLE_TARGETS,
-  SHACKLE_TOWER_TYPE,
+  ROOT_CHAMPION_SHARE,
+  ROOT_HOLD_SECONDS,
+  ROOT_IMMUNE_SECONDS,
+  ROOT_TARGETS,
+  ROOT_TOWER_TYPE,
   MIST_SECONDS,
   TWIN_TESLA_PERCENT,
   mistPoisons,
@@ -1048,7 +1048,7 @@ export interface BattleOptions {
   readonly outpostBank?: boolean;
   /**
    * What a Brukkarg War yard has beyond a player's (`brukkarg.ts`, beta 13):
-   * Twin Teslas, Burning Lasers, the poison mist. The Shackle Tower is a type
+   * Twin Teslas, Burning Lasers, the poison mist. The Root Tower is a type
    * of its own and needs nothing here. The server sets it from the event yard
    * it handed out, never from the page; absent, a yard fights as a player's.
    */
@@ -1399,8 +1399,8 @@ export interface CreepSnapshot {
   readonly marked?: boolean;
   /** Drull's Obsidian Hide: the scale layers he wears, 1 to 5. */
   readonly scales?: number;
-  /** Chained to the spot by a Shackle Tower, this building id (`brukkarg.ts`). */
-  readonly shackledBy?: number;
+  /** Held to the spot by the roots of a Root Tower, this building id (`brukkarg.ts`). */
+  readonly rootedBy?: number;
   /** In a Brukkarg yard's poison mist, which it feels. */
   readonly misted?: boolean;
 }
@@ -1484,8 +1484,8 @@ export type BattleVisualEvent =
       readonly iy: number;
     }
   | {
-      /** A Shackle Tower's chain caught this monster (`brukkarg.ts`). Drawing only. */
-      readonly kind: "shackle";
+      /** A Root Tower's roots caught this monster (`brukkarg.ts`). Drawing only. */
+      readonly kind: "root";
       readonly tick: number;
       readonly towerId: number;
       readonly creepId: number;
@@ -2203,7 +2203,7 @@ interface Creep {
   scalesUntil: number;
   /** Stunned by Gorgo's Ground Slam until this tick: it neither moves nor swings. */
   stunUntil: number;
-  /** Chained by the Shackle Tower `rootBy` until this tick: it does not walk (`shackled`). */
+  /** Held by the roots of Root Tower `rootBy` until this tick: it does not walk (`rooted`). */
   rootUntil: number;
   rootBy: number;
   /** A Fomor's Bubble on it: the damage it still soaks up, and the tick it pops. */
@@ -7318,9 +7318,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       if (into >= HOP_TICKS) creep.hopStart = -1;
       else speed *= into < HOP_UP_TICKS ? HOP_UP_SPEED : HOP_DOWN_SPEED;
     }
-    // In a Shackle Tower's chains it gets nowhere, but it still finds that it
+    // In a Root Tower's roots it gets nowhere, but it still finds that it
     // has arrived where it already stands, and so swings (`brukkarg.ts`).
-    if (shackled(creep)) speed = 0;
+    if (rooted(creep)) speed = 0;
     if (creep.attacking) return;
     if (creep.waypointIndex >= creep.waypoints.length) return;
 
@@ -8981,7 +8981,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     const last = creep.waypoints[creep.waypoints.length - 1];
     const left = creep.waypoints.length - creep.waypointIndex;
     const within =
-      !shackled(creep) &&
+      !rooted(creep) &&
       !creep.atTarget &&
       !!last &&
       left > 0 &&
@@ -9252,8 +9252,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       return;
     }
     if (building.type === HUSH_TOTEM_TYPE) return;
-    if (building.type === SHACKLE_TOWER_TYPE) {
-      tickShackle(tower, stats.rate ?? 0);
+    if (building.type === ROOT_TOWER_TYPE) {
+      tickRootTower(tower, stats.rate ?? 0);
       return;
     }
     // A Quake Tower winding up does nothing else, its fire tick standing still.
@@ -9396,30 +9396,30 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     creep.attacking = false;
   };
 
-  /** Whether a Shackle Tower's chain holds this creep now; it breaks if the tower falls. */
-  const shackled = (creep: Creep): boolean =>
+  /** Whether a Root Tower's roots hold this creep now; they let go if the tower falls. */
+  const rooted = (creep: Creep): boolean =>
     creep.rootUntil > tick && (buildingOf(creep.rootBy)?.hp ?? 0) > 0;
 
   /**
-   * Whether a Shackle Tower may chain this creep: on foot, not Krampus, not
-   * mid-hop, and long enough free of the last chain.
+   * Whether a Root Tower may hold this creep: on foot, not Krampus, not
+   * mid-hop, and long enough free of the last roots.
    */
-  const canShackle = (creep: Creep): boolean =>
+  const canRoot = (creep: Creep): boolean =>
     creep.hp > 0 &&
     !creep.gone &&
     creep.targetable &&
     !creep.flying &&
     !isKrampus(creep.monsterId) &&
     creep.hopStart < 0 &&
-    (creep.rootBy < 0 || tick >= creep.rootUntil + ticks(SHACKLE_IMMUNE_SECONDS));
+    (creep.rootBy < 0 || tick >= creep.rootUntil + ticks(ROOT_IMMUNE_SECONDS));
 
   /**
-   * A Shackle Tower's throw (`brukkarg.ts`): the nearest
-   * {@link SHACKLE_TARGETS} it may chain are held to the spot; a Gorgo whose
-   * Chest Pound holds the tower takes the throw alone. With nobody to chain it
+   * A Root Tower's throw (`brukkarg.ts`): the nearest
+   * {@link ROOT_TARGETS} it may hold are rooted to the spot; a Gorgo whose
+   * Chest Pound holds the tower takes the throw alone. With nobody to hold it
    * looks again soon, its throw kept.
    */
-  const tickShackle = (tower: Tower, rate: number): void => {
+  const tickRootTower = (tower: Tower, rate: number): void => {
     tower.fireTick -= 1;
     if (tower.fireTick > 0) return;
     const scan = scanOf(tower);
@@ -9427,8 +9427,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     const caught = index
       .inRange(sightOf(tower), scan.x, scan.y, scan.flags)
       .map((hit) => hit.creep)
-      .filter((creep) => canShackle(creep) && (!taunted || creep.id === tower.tauntBy))
-      .slice(0, SHACKLE_TARGETS);
+      .filter((creep) => canRoot(creep) && (!taunted || creep.id === tower.tauntBy))
+      .slice(0, ROOT_TARGETS);
     if (caught.length === 0) {
       tower.fireTick = TOWER_ACQUIRE_TICKS;
       return;
@@ -9437,11 +9437,11 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     countShot(tower.report);
     const towerId = tower.building.id;
     for (const creep of caught) {
-      const share = creep.champion ? SHACKLE_CHAMPION_SHARE : 1;
-      creep.rootUntil = tick + ticks(SHACKLE_HOLD_SECONDS * share);
+      const share = creep.champion ? ROOT_CHAMPION_SHARE : 1;
+      creep.rootUntil = tick + ticks(ROOT_HOLD_SECONDS * share);
       creep.rootBy = towerId;
       const { ix, iy } = creep;
-      visual.push({ kind: "shackle", tick, towerId, creepId: creep.id, ix, iy });
+      visual.push({ kind: "root", tick, towerId, creepId: creep.id, ix, iy });
     }
   };
 
@@ -11001,7 +11001,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       ...(creep.shield > 0 && creep.shieldUntil > tick ? { shield: creep.shield } : {}),
       ...(creep.markedUntil > tick ? { marked: true } : {}),
       ...(creep.scales > 0 && creep.scalesUntil > tick ? { scales: creep.scales } : {}),
-      ...(shackled(creep) ? { shackledBy: creep.rootBy } : {}),
+      ...(rooted(creep) ? { rootedBy: creep.rootBy } : {}),
       ...(inMist(creep) ? { misted: true } : {}),
     }));
 

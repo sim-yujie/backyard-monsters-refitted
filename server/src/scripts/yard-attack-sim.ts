@@ -2,7 +2,7 @@
  * Event yard attack check (beta 12, brukkarg-play): fights real armies
  * against the Brukkarg War yards, offline, with the server's attack replay
  * (`replayAttack`), and prints how many attacks each army needs to bring
- * the Town Hall down, the yard's damage carried from one attack to the next
+ * the yard to 90% damage (`yardWon`; Brukkarg War, beta 13), the yard's damage carried from one attack to the next
  * as the event keeps it for a day (`yardStore.ts`).
  *
  *   bun src/scripts/yard-attack-sim.ts <armies.jsonl> [--yards 901,902] [--attacks 6]

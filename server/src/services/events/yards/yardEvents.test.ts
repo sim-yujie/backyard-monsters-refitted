@@ -3,8 +3,9 @@ import { describe, expect, test } from "bun:test";
 import { BLACK_SPURTZ_TYPE, GOLD_SPURTZ_TYPE, SPURTZ_TYPE, spurtzAllowed } from "../../../config/SpurtzConfig.js";
 import { BRUKWAR_GLIMMERS, CARNAGE_GLIMMERS, yardEventByKey } from "../../../game-data/events/yardEvents.js";
 import { Reward } from "../../../enums/Rewards.js";
-import { townHallDown } from "./eventYardLanding.js";
-import { copyOfOwnYard, COPY_YARD_LOOT, eventYardViews, playerLockOf } from "./yardEventGate.js";
+import { townHallDown, yardWon } from "./eventYardLanding.js";
+import { copyOfOwnYard, COPY_YARD_LOOT } from "./ownYardCopy.js";
+import { eventYardViews, playerLockOf } from "./yardEventGate.js";
 import { liveYardEventRun, yardEventRuns, yardRunIdAt } from "./yardEventRun.js";
 import { readRuns, startWaveRun, stopWaveRun, type WaveRun } from "../waves/waveRuns.js";
 import { waveEventByKey } from "../waves/waveEvents.js";
@@ -177,7 +178,18 @@ describe("damage and repair", () => {
     expect(landedState(null, after, 300).firstAttackedAt).toBe(300);
   });
 
-  test("the win is the Town Hall down", () => {
+  test("Brukkarg War is won at 90% alone; Creature Carnage at 90% or with the Town Hall down", () => {
+    const buildings = { 0: { t: 14, id: 7 }, 1: { t: 21, id: 8 } };
+    const [standing, down] = [{ 8: 0 }, { 7: 0 }];
+    expect(yardWon(brukwar, 89.9, buildings, down)).toBe(false);
+    expect(yardWon(brukwar, 90, buildings, standing)).toBe(true);
+    expect(yardWon(brukwar, 100, buildings, down)).toBe(true);
+    expect(yardWon(carnage, 20, buildings, down)).toBe(true);
+    expect(yardWon(carnage, 89.9, buildings, standing)).toBe(false);
+    expect(yardWon(carnage, 90, buildings, standing)).toBe(true);
+  });
+
+  test("the Town Hall is down at 0 health", () => {
     const buildings = { 0: { t: 14, id: 7 }, 1: { t: 21, id: 8 } };
     expect(townHallDown(buildings, { 8: 0 })).toBe(false);
     expect(townHallDown(buildings, { 7: 0 })).toBe(true);
@@ -202,6 +214,40 @@ describe("the copy of the player's own yard", () => {
     expect(copy.academy).toEqual({ C5: { level: 4 } });
     expect(copy.champion).toEqual([{ t: 2, l: 5 }]);
     expect((copy.resources as Record<string, number>).r1).toBe(COPY_YARD_LOOT.r1);
+  });
+});
+
+describe("Brukkarg's catapult in the waves (owner, 23 Dec 2026, beta 13)", () => {
+  const war = waveEventByKey("brukwar")!;
+  const shots = (wave: number, townHall?: number) =>
+    planWave({ event: war, wave, quarter: 0, ...(townHall ? { townHall } : {}) })!.events.filter((one) => one.shot).map((one) => one.shot);
+
+  test("none to wave 10, twigs to 15, pebbles too to 20, goo too to 25, by the Town Hall", () => {
+    const kinds = (wave: number) => shots(wave, 8).map((id) => id!.slice(0, 2)).join(" ");
+    for (let wave = 1; wave <= 25; wave += 1) {
+      expect(kinds(wave)).toBe(wave <= 10 ? "" : wave <= 15 ? "tw" : wave <= 20 ? "tw pb" : "tw pb gj");
+    }
+    expect(shots(25, 1)).toEqual(["tw0", "pb0", "gj0"]);
+    expect(shots(25, 5)).toEqual(["tw1", "pb1", "gj1"]);
+    expect(shots(25, 7)).toEqual(["tw2", "pb2", "gj2"]);
+    expect(shots(25, 10)).toEqual(["tw2", "pb3", "gj3"]);
+  });
+
+  test("the shots come 10 s apart, and the wave stays open until the last lands", () => {
+    const plan = planWave({ event: war, wave: 21, quarter: 0, townHall: 6 })!;
+    expect(plan.events.filter((one) => one.shot).map((one) => one.t / 80)).toEqual([5, 15, 25]);
+    expect(plan.lastSpawnTick).toBeGreaterThanOrEqual(28 * 80);
+    expect(plan.army).toEqual(planWave({ event: war, wave: 21, quarter: 0 })!.army);
+  });
+
+  test("no other event's waves fire", () => {
+    for (const key of ["wmi1", "wmi2"]) {
+      const event = waveEventByKey(key)!;
+      expect(event.catapult).toBeUndefined();
+      for (let wave = 1; wave <= event.waves.length; wave += 1) {
+        expect(planWave({ event, wave, quarter: 0, townHall: 10 })!.events.some((one) => one.shot)).toBe(false);
+      }
+    }
   });
 });
 
