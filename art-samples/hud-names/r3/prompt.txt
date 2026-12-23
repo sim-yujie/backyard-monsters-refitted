@@ -1,0 +1,10 @@
+Generate an image using your image generation tool (one image only, 1536x1024).
+
+The first attached picture shows six small painted round buttons of a monster game (a worn rusty steel rim round a smooth slate-blue plate). The second shows the game's older buttons: the Build and Attack buttons there have a burnt ORANGE plate and a brighter orange rusty rim.
+
+Paint TWO BLANK buttons side by side, each exactly the same size, large, each centred in its half of the picture, on a perfectly flat solid magenta background (#FF00FF):
+Left: the slate-blue button of the first picture, completely EMPTY: the same thin worn rusty brown and steel rim, the same smooth slate-blue plate, a little lighter at the top. Blue like the second picture's plates (soft grey-blue, not violet).
+Right: the same button with the burnt orange plate and the bright orange rusty rim of the Build button in the second picture, completely EMPTY.
+
+A complete circle seen straight on. No icon, no yellow band, no rivets, no text, no shadow on the background, nothing else.
+Save the final PNG as sheet.png in the current working directory.

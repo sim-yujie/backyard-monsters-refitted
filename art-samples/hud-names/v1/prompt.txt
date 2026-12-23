@@ -1,0 +1,17 @@
+Generate an image using your image generation tool (one image only, 1536x1024).
+
+The attached picture shows the painted round buttons of a monster game's screen. Paint SIX new small round buttons that belong to exactly this set, in a grid of 3 columns by 2 rows, evenly spaced, each centred in its cell, all exactly the same size, on a perfectly flat solid magenta background (#FF00FF).
+
+Every button: a complete circle seen straight on, with the same thin worn, rusty brown and steel rim and the same smooth slate-blue plate, a little lighter at the top. IMPORTANT: no yellow band at the bottom and no rivets. The blue plate fills the whole circle inside the rim. One painted icon in the middle, large (about 62 percent of the button's width), in the same style as the icons in the reference: chunky, simple shapes, a dark outline, soft painted light from the upper left, worn metal and warm gold. It must be readable at 40 pixels.
+
+Row 1, left to right:
+1. Zoom in: a magnifying glass, steel ring, wooden handle to the lower right, pale glass with a thick golden PLUS sign in it.
+2. Zoom out: the very same magnifying glass, with a thick golden MINUS sign in it.
+3. Sound on: a chunky golden brass loudspeaker facing right, with two thick curved golden sound waves.
+Row 2, left to right:
+4. Sound off: the very same loudspeaker, dull grey steel, without waves, with a thick red X at its right.
+5. Full screen: four thick golden corner arrows pointing OUTWARD to the four corners.
+6. Leave full screen: four thick golden corner arrows pointing INWARD to the centre.
+
+No text, no letters, no shadows on the background, nothing else in the picture.
+Save the final PNG as sheet.png in the current working directory.

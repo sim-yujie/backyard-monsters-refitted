@@ -1,7 +1,7 @@
 /*
  * The dock's painted buttons (`ui/yard/dockArt.ts`; owner, 15 Dec 2026): a
  * painted disc with its icon, and the button's word on a small straight plate
- * over the yellow band at the disc's foot (owner, 20 Dec 2026: the words bent
+ * over the disc's foot (owner, 20 Dec 2026: the words bent
  * into the rim were 5 to 7 px tall on a phone). The pictures are made at 3x
  * the phone's disc sizes (art-samples/hud-names/make.py `DISC_CSS`).
  */
@@ -59,7 +59,7 @@
   height: var(--dock-disc-big);
 }
 
-/* The word on its plate: straight, dark on the band's yellow, over the foot of
+/* The word on its plate: straight, dark on yellow, over the foot of
    the disc. A word wider than its disc reaches past it on both sides. */
 :root .yard-dock__disc--painted > .yard-dock__word {
   position: absolute;
@@ -132,7 +132,7 @@
   inset: var(--dock-collect-ring);
   justify-content: flex-start;
   /* Under the painted arrow, above the plate. */
-  padding-top: 33%;
+  padding-top: 42%;
   box-sizing: border-box;
 }
 
