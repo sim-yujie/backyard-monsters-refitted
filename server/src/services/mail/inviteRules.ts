@@ -12,6 +12,8 @@ import {
   inviteMovePrice,
   movePriceReason,
   movePriceText,
+  storageBelowPrice,
+  storageBelowText,
 } from "../../game-rules/maproom/movePrice.js";
 import { chargeMove } from "../maproom/v2/relocateRules.js";
 import type { JsonObject } from "../../types/JsonObject.js";
@@ -358,13 +360,19 @@ export const invitePriceChanged = (
   price,
 });
 
-/** The soft refusal when a player cannot pay their share. */
-export const inviteTooDear = (price: number): InviteSoftRefusal => ({
-  error: 1,
-  message: `You need ${movePriceText(price)} for your share of the move.`,
-  reason: "notEnoughResources",
-  price,
-});
+/** The soft refusal when a player cannot pay their share: with what they can store, when that is below it. */
+export const inviteTooDear = (price: number, held: JsonObject | null | undefined): InviteSoftRefusal => {
+  const storage = storageBelowPrice(held, price);
+  return {
+    error: 1,
+    message:
+      storage === null
+        ? `You need ${movePriceText(price)} for your share of the move.`
+        : storageBelowText("Your share", price, storage),
+    reason: "notEnoughResources",
+    price,
+  };
+};
 
 /** The invited player's share before outposts. */
 export const invitedBase = ({ hostpayment }: InviteTerms): number => (hostpayment ? INVITE_BASE : LEGACY_INVITE_BASE);

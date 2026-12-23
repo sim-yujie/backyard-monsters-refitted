@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { invitedMovePrice, inviteMovePrice, movePriceReason, movePriceText, ownMoveBase, ownMovePrice, priceWithOutposts } from "./movePrice";
+import {
+  OWN_MOVE_BASE,
+  invitedMovePrice,
+  inviteMovePrice,
+  movePriceReason,
+  movePriceText,
+  ownMovePrice,
+  priceWithOutposts,
+  storageBelowPrice,
+  storageBelowText,
+} from "./movePrice";
 
 describe("the price of moving a main yard (Beta 13)", () => {
   it.each([
@@ -38,6 +48,22 @@ describe("the price of moving a main yard (Beta 13)", () => {
 
   it("says the price and why", () => {
     expect(movePriceText(30_300_000)).toBe("30,300,000 of each resource");
-    expect(movePriceReason(ownMoveBase(3))).toBe("30M + 1% for each outpost you own");
+    expect(movePriceReason(OWN_MOVE_BASE)).toBe("30M + 1% for each outpost you own");
+  });
+
+  it("names the storage only when it is why the player cannot pay", () => {
+    const caps = { r1max: 23_050_000, r2max: 23_050_000, r3max: 23_050_000, r4max: 23_050_000 };
+    const held = { r1: 60_000_000, r2: 60_000_000, r3: 60_000_000, r4: 5, ...caps };
+    expect(storageBelowPrice(held, 30_300_000)).toBe(23_050_000);
+    // They hold enough already, over their storage.
+    expect(storageBelowPrice({ ...held, r4: 60_000_000 }, 30_300_000)).toBeNull();
+    // They only need to collect more.
+    expect(storageBelowPrice(held, 15_000_000)).toBeNull();
+    // Not known.
+    expect(storageBelowPrice({ r1: 1 }, 30_300_000)).toBeNull();
+    expect(storageBelowPrice(null, 30_300_000)).toBeNull();
+    expect(storageBelowText("The move", 30_300_000, 23_050_000)).toBe(
+      "The move costs 30,300,000 of each resource, but you can store only 23,050,000 of each.",
+    );
   });
 });

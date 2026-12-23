@@ -81,6 +81,13 @@ describe("RelocateDialog", () => {
     expect(buttonNamed("Pay 120M of each")).toBeDefined();
   });
 
+  it("says what the player can store when that is below the price", () => {
+    open({ held: () => ({ ...RICH, r2: 5, r1max: 23_050_000, r2max: 23_050_000, r3max: 23_050_000, r4max: 23_050_000 }) });
+    expect(host.querySelector(".takeover-dialog__short")?.textContent).toBe(
+      "Not enough Pebbles. The move costs 30,900,000 of each resource, but you can store only 23,050,000 of each.",
+    );
+  });
+
   it("marks each short resource, names them, and cannot be paid", () => {
     open({ held: () => ({ ...RICH, r2: 5, r4: 30_899_999 }) });
     const short = [...host.querySelectorAll(".relocate-dialog__tile--short")].map((tile) => tile.textContent);

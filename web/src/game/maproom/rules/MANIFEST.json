@@ -1,10 +1,10 @@
 {
   "files": {
     "autobank.ts": "67b88beac9a1e5502b43578ff1dbdbf2f42c22cd68fa9b4382ebfd861941a25b",
-    "movePrice.ts": "c43935b6a508da6ae83cc654b8d2e433178b339499d63b385229cd5944ce5262",
+    "movePrice.ts": "44640e7c9d7baf88ece6939f54e690ed17b15b51741d1ca5d202db52fb675ff3",
     "range.ts": "103bda3e0aa0f68f66fc36ff8cb0007d0bc511fd5cc42c7aa5bd0ae5aa34de8c",
     "sight.ts": "b8b1c4eeee079db96ff537a1a47f1e0480a6a7b585d2ed136de76a560b7be33a"
   },
   "count": 4,
-  "version": "7440ad25749ec85b"
+  "version": "c1ca92d06f0d7d24"
 }

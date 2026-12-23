@@ -19,11 +19,8 @@ export const INVITE_BASE = 15_000_000;
 /** An invitation sent before both sides paid: the invited player alone pays, on this base. */
 export const LEGACY_INVITE_BASE = 10_000_000;
 
-/**
- * The player's own move, before outposts, for a player with this many of
- * them. The same for everyone today; a lower base for a few outposts goes here.
- */
-export const ownMoveBase = (_outposts: number): number => 30_000_000;
+/** The player's own move, before outposts: the same for everyone, few outposts or many. */
+export const OWN_MOVE_BASE = 30_000_000;
 
 /** `base` of each resource, plus 1% of it for each outpost owned. */
 export const priceWithOutposts = (base: number, outposts: number): number =>
@@ -31,7 +28,7 @@ export const priceWithOutposts = (base: number, outposts: number): number =>
 
 /** Moving onto one's own outpost: this much of each resource. */
 export const ownMovePrice = (outposts: number): number =>
-  priceWithOutposts(ownMoveBase(outposts), outposts);
+  priceWithOutposts(OWN_MOVE_BASE, outposts);
 
 /** One side's share of an invitation to move, by its own outposts: this much of each resource. */
 export const inviteMovePrice = (outposts: number): number =>
@@ -48,3 +45,26 @@ export const movePriceText = (price: number): string =>
 /** Why it costs that: "30M + 1% for each outpost you own". */
 export const movePriceReason = (base: number): string =>
   `${base / 1_000_000}M + 1% for each outpost you own`;
+
+/**
+ * What the player can store, when that is why they cannot pay: the smallest
+ * storage among the resources they are short of, if it is below the price.
+ * Null when they can pay, or only need to collect more.
+ *
+ * @param held - Their pool: `r1`..`r4` and the most each may reach by collecting, `r1max`..`r4max`.
+ */
+export const storageBelowPrice = (
+  held: Readonly<Record<string, unknown>> | null | undefined,
+  price: number,
+): number | null => {
+  const caps = ["r1", "r2", "r3", "r4"]
+    .filter((key) => !(Number(held?.[key] ?? 0) >= price))
+    .map((key) => Number(held?.[`${key}max`] ?? 0))
+    .filter((cap) => cap > 0 && cap < price);
+  return caps.length > 0 ? Math.min(...caps) : null;
+};
+
+/** "The move costs 33,300,000 of each resource, but you can store only 23,050,000 of each." */
+export const storageBelowText = (what: string, price: number, storage: number): string =>
+  `${what} costs ${movePriceText(price)}, but you can store only ` +
+  `${storage.toLocaleString("en-US")} of each.`;

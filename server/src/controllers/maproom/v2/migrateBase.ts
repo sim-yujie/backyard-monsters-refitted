@@ -11,9 +11,9 @@ import { joinOrCreateWorld } from "../../../services/maproom/v2/joinOrCreateWorl
 import { leaveWorld } from "../../../services/maproom/v2/leaveWorld.js";
 import { invalidateSight } from "../../../services/maproom/sight/sightService.js";
 import { MapRoomCell, MapRoomVersion } from "../../../enums/MapRoom.js";
-import { movePriceChangedErr, relocateRefusedErr } from "../../../errors/errors.js";
+import { movePriceChangedErr, moveStorageErr, relocateRefusedErr } from "../../../errors/errors.js";
 import { MigrateBaseSchema } from "../../../schemas/MigrateBaseSchema.js";
-import { movePriceReason, ownMoveBase, ownMovePrice } from "../../../game-rules/maproom/movePrice.js";
+import { movePriceReason, OWN_MOVE_BASE, ownMovePrice, storageBelowPrice } from "../../../game-rules/maproom/movePrice.js";
 import { yardUnderAttack } from "../../../services/base/yardUnderAttack.js";
 import { voidOutpostInvites } from "../../../services/mail/inviteRules.js";
 import { readTakeoverGrant } from "../../../services/maproom/v2/takeoverGrantStore.js";
@@ -184,11 +184,14 @@ export const migrateBase: KoaController = async (ctx) => {
     const price = ownMovePrice(owned);
 
     if (costsMoreThanShown(price, shown, OLD_PAGE_MOVE_PRICE))
-      throw movePriceChangedErr(price, movePriceReason(ownMoveBase(owned)), shown === undefined);
+      throw movePriceChangedErr(price, movePriceReason(OWN_MOVE_BASE), shown === undefined);
 
     const charge = chargeMove(save.resources, price);
 
-    if (!charge.ok) throw relocateRefusedErr(charge.reason);
+    if (!charge.ok) {
+      const storage = storageBelowPrice(save.resources, price);
+      throw storage === null ? relocateRefusedErr(charge.reason) : moveStorageErr(price, storage);
+    }
 
     save.resources = charge.resources;
 

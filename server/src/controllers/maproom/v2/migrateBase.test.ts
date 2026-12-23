@@ -320,6 +320,14 @@ describe("migrateBase, type=outpost", () => {
     expect(resources().r1).toBe(40_000_000);
   });
 
+  test("storage that cannot hold the price is named in the refusal", async () => {
+    Object.assign(resources(), { r4: 5, r4max: 23_050_000 });
+    const result = await run({ baseid: MY_OUTPOST, price: String(COST) });
+    expect(result.reason).toBe("notEnoughResources");
+    expect(result.message).toContain("you can store only 23,050,000 of each. Nothing was charged.");
+    expect(removed).toEqual([]);
+  });
+
   test("an outpost with an attack running on it is refused", async () => {
     sessions.add(900);
     const result = await run({ baseid: MY_OUTPOST, price: String(COST) });

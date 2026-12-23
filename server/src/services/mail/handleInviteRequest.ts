@@ -101,7 +101,7 @@ export const handleInviteRequest = async (
   const price = inviteMovePrice(inviterMain!.outposts.length);
   if (costsMoreThanShown(price, offer.hostprice, OLD_HOST_SHARE.resources))
     return { refusal: invitePriceChanged(price, INVITE_BASE, "inviter", offer.hostprice === undefined) };
-  if (!chargeMove(inviterMain!.resources, price).ok) return { refusal: inviteTooDear(price) };
+  if (!chargeMove(inviterMain!.resources, price).ok) return { refusal: inviteTooDear(price, inviterMain!.resources) };
 
   if (await em.findOne(Message, { ...openInviteFilter(now), baseid: outpost!.baseid })) throw inviteExistsErr();
 

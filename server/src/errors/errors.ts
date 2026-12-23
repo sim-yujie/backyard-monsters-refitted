@@ -3,7 +3,7 @@ import { ClientSafeError } from "../middleware/clientSafeError.js";
 import type { EconomyViolation } from "../services/base/economy/auditEconomySave.js";
 import type { CombatViolation } from "../game-rules/combat/index.js";
 import type { RelocateRefusal } from "../services/maproom/v2/relocateRules.js";
-import { movePriceText } from "../game-rules/maproom/movePrice.js";
+import { movePriceText, storageBelowText } from "../game-rules/maproom/movePrice.js";
 import type { RandomMoveRefusal } from "../services/maproom/v2/randomMoveRules.js";
 import type { TakeoverRefusal } from "../services/maproom/v2/takeoverRules.js";
 
@@ -1175,6 +1175,15 @@ export const movePriceChangedErr = (price: number, reason: string, oldPage: bool
       (oldPage ? " Reload the game to pay it." : ""),
     status: Status.CONFLICT,
     data: { reason: "priceChanged", price },
+    isClientFriendly: false,
+  });
+
+/** The mover is short of a resource their storage could never hold enough of. */
+export const moveStorageErr = (price: number, storage: number) =>
+  new ClientSafeError({
+    message: `${storageBelowText("the move", price, storage)} Nothing was charged.`,
+    status: Status.CONFLICT,
+    data: { reason: "notEnoughResources", price },
     isClientFriendly: false,
   });
 

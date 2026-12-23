@@ -1,7 +1,14 @@
 import type { RelocateResponse } from "@/api/maproom";
 import { ApiError } from "@/api/http";
 import { RELOCATE_TEXT, cooldownText, countsList, shortOf, type MonsterCount } from "@/game/maproom/moveYards";
-import { movePriceReason, movePriceText, ownMoveBase, ownMovePrice } from "@/game/maproom/rules/movePrice";
+import {
+  OWN_MOVE_BASE,
+  movePriceReason,
+  movePriceText,
+  ownMovePrice,
+  storageBelowPrice,
+  storageBelowText,
+} from "@/game/maproom/rules/movePrice";
 import { monsterPortrait, showPortrait } from "@/game/portraits";
 import { monsterName } from "@/ui/attack/ArmyPanel";
 import { formatAmount, formatShort } from "@/ui/format";
@@ -16,7 +23,7 @@ import { RESOURCE_KEYS, RESOURCE_NAMES, resourceAmount } from "@/ui/resourceIcon
  * The price is 30,000,000 of each resource plus 1% for every outpost the
  * player owns, in resources only (Beta 13, `game/maproom/rules/movePrice.ts`).
  * Each resource shows the price and what the player holds, a short one in
- * red. Paying is followed by a confirm that names the price again, since the
+ * red; when their storage cannot hold the price, the note says so. Paying is followed by a confirm that names the price again, since the
  * move cannot be undone.
  *
  * The server decides: it may answer with the day's cooldown instead
@@ -80,11 +87,7 @@ export class RelocateDialog {
     this.cost = document.createElement("ul");
     this.cost.className = "takeover-dialog__cost";
     this.cost.setAttribute("aria-label", "Price, of each resource");
-    const reason = text(
-      "p",
-      "relocate-dialog__reason u-muted",
-      `Price: ${movePriceReason(ownMoveBase(options.outposts))}.`,
-    );
+    const reason = text("p", "relocate-dialog__reason u-muted", `Price: ${movePriceReason(OWN_MOVE_BASE)}.`);
 
     this.payButton = button("", "btn btn--primary relocate-dialog__pay");
     this.payButton.addEventListener("click", () => this.askConfirm());
@@ -141,7 +144,11 @@ export class RelocateDialog {
         return item;
       }),
     );
-    this.shortNote.textContent = held ? `Not enough ${namesOf(short.map((key) => RESOURCE_NAMES[key]))}.` : RELOCATE_TEXT.noPool;
+    const storage = storageBelowPrice(held, this.price);
+    this.shortNote.textContent = held
+      ? `Not enough ${namesOf(short.map((key) => RESOURCE_NAMES[key]))}.` +
+        (storage === null ? "" : ` ${storageBelowText("The move", this.price, storage)}`)
+      : RELOCATE_TEXT.noPool;
     this.shortNote.hidden = held !== null && short.length === 0;
     this.payButton.textContent = `Pay ${formatShort(this.price)} of each`;
     this.payButton.disabled = this.coolingDown || !this.shortNote.hidden;

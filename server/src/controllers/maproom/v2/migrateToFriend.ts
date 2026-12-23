@@ -153,7 +153,7 @@ export const migrateToFriend: KoaController = async (ctx) => {
       return { refusal: invitePriceChanged(price, base, "invitee", shown === undefined) };
 
     const charge = chargeMove(invitedMain.resources, price);
-    if (!charge.ok) return { refusal: inviteTooDear(price) };
+    if (!charge.ok) return { refusal: inviteTooDear(price, invitedMain.resources) };
 
     // The inviter's share: at most what they agreed to when sending.
     const share = hostShare(current, inviterMain.outposts.length);
