@@ -27,7 +27,7 @@ describe("FriendHopButtons", () => {
     const hop = new FriendHopButtons({ onHop: () => true });
     hop.setView({ prev: ann, next: cat, ahead: 2 });
     const { prev, next, badge } = parts(hop);
-    expect(prev.textContent).toBe("Prev");
+    expect(prev.querySelector(".yard-dock__label")!.textContent).toBe("Prev");
     expect(next.textContent).toContain("Next");
     expect(prev.title).toBe("Previous friend: Ann");
     expect(next.title).toBe("Next friend: Cat. 2 more friends can use your help");
@@ -85,7 +85,7 @@ describe("FriendHopButtons", () => {
       expect(button.classList.contains("yard-dock__button--painted")).toBe(true);
       const disc = button.querySelector<HTMLElement>(".yard-dock__disc")!;
       expect(disc.dataset["art"]).toBe(name);
-      expect(disc.style.getPropertyValue("--dock-art-modern")).toBe(`url("/ui/dock/modern/${name}.webp")`);
+      expect(disc.style.getPropertyValue("--dock-art")).toBe(`url("/ui/dock/plain/${name}.webp")`);
       // One interface (owner, 17 Dec 2026): no Classic picture.
       expect(disc.style.getPropertyValue("--dock-art-classic")).toBe("");
     }

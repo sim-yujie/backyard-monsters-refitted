@@ -379,7 +379,7 @@ describe("the bubbles' column (bubble-menu.css)", () => {
 
   it("stands straight up from More, not in an arc (owner, beta 6)", () => {
     const open = css.match(/\.bubble-menu--open \.bubble-menu__fan > \.yard-dock__button \{[^}]*\}/)?.[0] ?? "";
-    expect(open).toMatch(/transform: translateY\(calc\(\(var\(--bubble-start\) \+ \(var\(--bubble-k, 1\) - 1\) \* var\(--bubble-step\)\) \* -1\)\)/);
+    expect(open).toMatch(/transform: translateY\(calc\(\(calc\(var\(--bubble-start\) \* var\(--bubble-zoom, 1\)\) \+ \(var\(--bubble-k, 1\) - 1\) \* calc\(var\(--bubble-step\) \* var\(--bubble-zoom, 1\)\)\) \* -1\)\)/);
     expect(css).not.toMatch(/--bubble-curve/);
   });
 
@@ -401,7 +401,7 @@ describe("the bubbles' column (bubble-menu.css)", () => {
   });
 
   it("keeps the sideways phone's rows running right from More (owner, beta 6)", () => {
-    expect(css).toMatch(/\.bubble-menu--grid\.bubble-menu--open \.bubble-menu__fan > \.yard-dock__button \{\s*transform: translate\(\s*calc\(var\(--bubble-dx, var\(--bubble-col, 0\)\) \* var\(--bubble-pitch\)\),/);
+    expect(css).toMatch(/\.bubble-menu--grid\.bubble-menu--open \.bubble-menu__fan > \.yard-dock__button \{\s*transform: translate\(\s*calc\(var\(--bubble-dx, var\(--bubble-col, 0\)\) \* calc\(var\(--bubble-pitch\) \* var\(--bubble-zoom, 1\)\)\),/);
   });
 });
 

@@ -127,6 +127,20 @@ describe("BuildingWindow: one window, the job first and Upgrade second", () => {
     ]);
   });
 
+  it("the job opens in the middle, the Upgrade card and a plain building's card at the side", () => {
+    const locker = building(81, MonsterBuilding.LOCKER, "Monster Locker", 4);
+    const { window, element } = setup([locker]);
+    window.open(locker, fakeJob(MonstersTabId.UNLOCK, "Unlock").definition);
+    expect(element.dataset["side"]).toBeUndefined();
+    window.show("upgrade");
+    expect(element.dataset["side"]).toBe("right");
+    window.show("job");
+    expect(element.dataset["side"]).toBeUndefined();
+    window.close(true);
+    window.open(building(5, 20, "Cannon Tower", 1), null);
+    expect(element.dataset["side"]).toBe("right");
+  });
+
   it("numbers a hatchery when there are several, and stays on the one clicked (follow=clicked)", () => {
     const one = building(587, MonsterBuilding.HATCHERY, "Hatchery", 3);
     const two = building(591, MonsterBuilding.HATCHERY, "Hatchery", 2);

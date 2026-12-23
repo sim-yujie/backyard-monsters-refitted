@@ -96,7 +96,7 @@ describe("CollectAll", () => {
     expect(collect.element.hidden).toBe(false);
     expect(collect.state).toBe(CollectState.READY);
     expect(amount()).toBe("1.2K");
-    expect(button().textContent).toBe("1.2KCollect all");
+    expect(button().textContent).toBe("Collect1.2KCollect all");
     expect(button().title).toBe("Collect everything your harvesters hold:\nTwigs 720\nGoo 500");
     expect(button().getAttribute("aria-label")).toBe("Collect all: 1,220 waiting in your harvesters.");
     // The collect glyph (#198), decorative inside the named button.

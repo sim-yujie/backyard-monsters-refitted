@@ -441,7 +441,9 @@ export class BubbleMenu {
   /** The fan's sizes as bubble-menu.css sets them for this screen. */
   private sizes(): FanSizes {
     const style = typeof getComputedStyle === "undefined" ? null : getComputedStyle(this.element);
-    const px = (name: string): number => Number.parseFloat(style?.getPropertyValue(name) ?? "");
+    // Grown with the dock at a larger HUD size (hud-new.css multiplies them where it uses them).
+    const zoom = Number(style?.getPropertyValue("--bubble-zoom")) || 1;
+    const px = (name: string): number => zoom * Number.parseFloat(style?.getPropertyValue(name) ?? "");
     return {
       columnStart: px("--bubble-start"),
       columnStep: px("--bubble-step"),

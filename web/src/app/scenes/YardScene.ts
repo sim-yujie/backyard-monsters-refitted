@@ -2185,6 +2185,7 @@ export class YardScene implements Scene {
       binding: this.binding,
       onClose: () => this.select(null),
       openJob: (id, next) => this.openMonsters(id, next),
+      spotOf: (one) => this.spotOf(one),
     }).mount(context.overlay.content);
     this.panel.setHosted(true);
     if (this.panel.element.parentElement !== this.buildingWindow.upgradeSlot) {
@@ -2194,6 +2195,16 @@ export class YardScene implements Scene {
     this.buildingWindow.open(building, job, focus);
     if (job) this.renderer.setWindowBuilding(building.id);
     guideBus.emit("panel", { building: { id: building.id, type: building.type } });
+  }
+
+  /** Where a building stands on the page now, left to right in px (its small card opens at the side clear of it). */
+  private spotOf(building: YardBuilding): { readonly left: number; readonly right: number } | null {
+    const { camera, context } = this;
+    if (!camera || !context) return null;
+    const page = context.canvas.getBoundingClientRect();
+    const at = (x: number): number => page.left + camera.worldToScreen({ x, y: building.centreY }).x;
+    const half = Math.max(building.box.width / 2, 1);
+    return { left: at(building.centreX - half), right: at(building.centreX + half) };
   }
 
   /**
@@ -2324,7 +2335,13 @@ export class YardScene implements Scene {
     const shop = dockButton("shop", "Shop", resourceIcon("shiny", { decorative: true }), () => this.openShop());
     shop.element.title = "The Shiny shop";
     dock.element.append(settings.element, shop.element);
-    this.hudArranger = new HudArranger({ layer, dock: dock.element, hud: hud.element });
+    this.hudArranger = new HudArranger({
+      layer,
+      dock: dock.element,
+      hud: hud.element,
+      refit: () => hud.fit(),
+      onZoom: (direction) => this.zoomBy(Math.pow(ZOOM_STEP, direction)),
+    });
   }
 
   /** The new HUD's chat drawer for the yard switcher's list: World chat's My yards tab. */

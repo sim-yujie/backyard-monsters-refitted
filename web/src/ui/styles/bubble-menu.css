@@ -77,7 +77,7 @@
 
 .bubble-menu__fan {
   position: absolute;
-  top: var(--bubble-anchor);
+  top: calc(var(--bubble-anchor) * var(--bubble-zoom, 1));
   right: 50%;
   width: 0;
   height: 0;
@@ -90,13 +90,13 @@
 /* A bubble: hung by its disc's centre, folded into More while shut. */
 .bubble-menu__fan > .yard-dock__button {
   position: absolute;
-  right: calc(var(--bubble-disc) / -2);
-  bottom: calc(var(--bubble-disc) / -2);
+  right: calc(calc(var(--bubble-disc) * var(--bubble-zoom, 1)) / -2);
+  bottom: calc(calc(var(--bubble-disc) * var(--bubble-zoom, 1)) / -2);
   flex-direction: row-reverse;
   gap: var(--space-2);
   opacity: 0;
   transform: scale(0.2);
-  transform-origin: calc(100% - var(--bubble-disc) / 2) 50%;
+  transform-origin: calc(100% - calc(var(--bubble-disc) * var(--bubble-zoom, 1)) / 2) 50%;
   transition:
     transform 170ms cubic-bezier(0.4, 0, 1, 1),
     opacity 140ms linear;
@@ -106,7 +106,7 @@
 
 .bubble-menu--open .bubble-menu__fan > .yard-dock__button {
   opacity: 1;
-  transform: translateY(calc((var(--bubble-start) + (var(--bubble-k, 1) - 1) * var(--bubble-step)) * -1))
+  transform: translateY(calc((calc(var(--bubble-start) * var(--bubble-zoom, 1)) + (var(--bubble-k, 1) - 1) * calc(var(--bubble-step) * var(--bubble-zoom, 1))) * -1))
     scale(1);
   transition:
     transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1),
@@ -132,8 +132,8 @@
 }
 
 .bubble-menu__fan .yard-dock__disc {
-  width: var(--bubble-disc);
-  height: var(--bubble-disc);
+  width: calc(var(--bubble-disc) * var(--bubble-zoom, 1));
+  height: calc(var(--bubble-disc) * var(--bubble-zoom, 1));
 }
 
 /* ── The dock's places with the fan on ───────────────────────────────── */
@@ -238,12 +238,12 @@
 .bubble-menu--grid .bubble-menu__fan > .yard-dock__button {
   right: auto;
   bottom: auto;
-  left: calc(var(--bubble-pitch) / -2);
-  top: calc(var(--bubble-disc) / -2);
-  width: var(--bubble-pitch);
+  left: calc(calc(var(--bubble-pitch) * var(--bubble-zoom, 1)) / -2);
+  top: calc(calc(var(--bubble-disc) * var(--bubble-zoom, 1)) / -2);
+  width: calc(var(--bubble-pitch) * var(--bubble-zoom, 1));
   flex-direction: column;
   gap: 4px;
-  transform-origin: 50% calc(var(--bubble-disc) / 2);
+  transform-origin: 50% calc(calc(var(--bubble-disc) * var(--bubble-zoom, 1)) / 2);
 }
 
 /* Classic's ribbon ends are wider than Modern's: in a row the neighbours'
@@ -251,8 +251,8 @@
 
 .bubble-menu--grid.bubble-menu--open .bubble-menu__fan > .yard-dock__button {
   transform: translate(
-      calc(var(--bubble-dx, var(--bubble-col, 0)) * var(--bubble-pitch)),
-      calc((var(--bubble-grid-lift, var(--bubble-grid-start)) + var(--bubble-row, 0) * var(--bubble-grid-step)) * -1)
+      calc(var(--bubble-dx, var(--bubble-col, 0)) * calc(var(--bubble-pitch) * var(--bubble-zoom, 1))),
+      calc((var(--bubble-grid-lift, calc(var(--bubble-grid-start) * var(--bubble-zoom, 1))) + var(--bubble-row, 0) * calc(var(--bubble-grid-step) * var(--bubble-zoom, 1))) * -1)
     )
     scale(1);
 }
