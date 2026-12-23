@@ -1405,8 +1405,8 @@ describe("Repeat attack's putty fee (owner, 20 Nov 2026)", () => {
   });
 });
 
-describe("Repeat attack's cap: 100 in a rolling 24 hours (owner, desk repeat-cap2, beta 12)", () => {
-  const DAY = 24 * 60 * 60;
+describe("Repeat attack's cap: 100 in a rolling 23 hours (owner, desk repeat-cap2, beta 12)", () => {
+  const DAY = 23 * 60 * 60;
   /** `count` starts by the attacker, the oldest `oldest` seconds ago, the rest a minute apart after it. */
   const startsAgo = (count: number, oldest: number) => {
     const t = now();
@@ -1433,7 +1433,7 @@ describe("Repeat attack's cap: 100 in a rolling 24 hours (owner, desk repeat-cap
     expect(result.repeats.nextBackAt).toBe(repeatStarts[0]!.at + DAY);
   });
 
-  test("the 101st start in 24 hours is refused capReached, saying when the next comes back, nothing spent", async () => {
+  test("the 101st start in 23 hours is refused capReached, saying when the next comes back, nothing spent", async () => {
     startsAgo(100, DAY - 120);
     const refused = await refusal(runAutoAttack(user() as never, CAMP));
     expect(refused.reason).toBe("capReached");
@@ -1444,7 +1444,7 @@ describe("Repeat attack's cap: 100 in a rolling 24 hours (owner, desk repeat-cap
     expect((await autoAttackPlanFor(user() as never, CAMP)).repeats.left).toBe(0);
   });
 
-  test("a start 24 hours and 1 second old no longer counts, and is cleared as the next is written", async () => {
+  test("a start 23 hours and 1 second old no longer counts, and is cleared as the next is written", async () => {
     startsAgo(1, DAY + 1);
     startsAgo(99, 3_600);
     expect((await autoAttackPlanFor(user() as never, CAMP)).repeats.left).toBe(1);
@@ -1456,7 +1456,7 @@ describe("Repeat attack's cap: 100 in a rolling 24 hours (owner, desk repeat-cap
     expect((await refusal(runAutoAttack(user() as never, CAMP))).reason).toBe("capReached");
   });
 
-  test("a start exactly 24 hours old is back", async () => {
+  test("a start exactly 23 hours old is back", async () => {
     startsAgo(100, DAY);
     expect((await autoAttackPlanFor(user() as never, CAMP)).repeats.left).toBe(1);
   });

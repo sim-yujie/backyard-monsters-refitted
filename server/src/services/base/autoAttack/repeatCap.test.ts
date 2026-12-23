@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { allowanceOf, REPEAT_CAP, REPEAT_WINDOW_SECONDS } from "./repeatCap.js";
 
-/** Repeat attack's cap (beta 12): 100 starts in a rolling 24 hours. */
+/** Repeat attack's cap (beta 12): 100 starts in a rolling 23 hours. */
 
 const NOW = 2_000_000_000;
 const DAY = REPEAT_WINDOW_SECONDS;
@@ -13,17 +13,17 @@ describe("allowanceOf", () => {
   test("no starts: all 100 left, nothing coming back", () => {
     expect(allowanceOf([], NOW)).toEqual({ left: 100, cap: 100, nextBackAt: null });
     expect(REPEAT_CAP).toBe(100);
-    expect(DAY).toBe(86_400);
+    expect(DAY).toBe(82_800);
   });
 
-  test("each start counts for 24 hours and comes back one by one, oldest first", () => {
+  test("each start counts for 23 hours and comes back one by one, oldest first", () => {
     const starts = [NOW - 3_600, NOW - 60, NOW - 7_200];
     expect(allowanceOf(starts, NOW)).toEqual({ left: 97, cap: 100, nextBackAt: NOW - 7_200 + DAY });
     // Just after the oldest comes back, the next oldest is next.
     expect(allowanceOf(starts, NOW - 7_200 + DAY)).toEqual({ left: 98, cap: 100, nextBackAt: NOW - 3_600 + DAY });
   });
 
-  test("a start 24 hours old is back; 24 hours less a second still counts", () => {
+  test("a start 23 hours old is back; 23 hours less a second still counts", () => {
     expect(allowanceOf([NOW - DAY], NOW).left).toBe(100);
     expect(allowanceOf([NOW - DAY - 1], NOW).left).toBe(100);
     expect(allowanceOf([NOW - DAY + 1], NOW).left).toBe(99);
