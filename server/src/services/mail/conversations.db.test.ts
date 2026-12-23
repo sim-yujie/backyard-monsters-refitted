@@ -4,7 +4,7 @@ import { MikroORM } from "@mikro-orm/postgresql";
 import ormConfig from "../../mikro-orm.config.js";
 
 const postgres = { em: undefined as unknown };
-mock.module("../../server.js", () => ({ postgres, redis: {} }));
+mock.module("../../server.js", () => ({ postgres, redis: { mget: async (...keys: string[]) => keys.map(() => null) } }));
 const { listAttacks } = await import("./attackNotices.js");
 const { listConversations, readConversation, unreadInMessages } = await import("./conversations.js");
 const { readMailStatus } = await import("./mailStatus.js");
@@ -83,7 +83,7 @@ describe.skipIf(!dbName)("conversations on a real database", () => {
     await say(997401, FRIEND, ME, "one", 1);
     await say(997402, ME, FRIEND, "two", 2);
     await say(997401, FRIEND, ME, "three", 3);
-    const [row, ...others] = await listConversations(em(), ME, []);
+    const [row, ...others] = await listConversations(em(), ME, [], NOW);
     expect(others).toEqual([]);
     expect(row).toMatchObject({ userid: FRIEND, name: `convtest_${FRIEND}`, last: "three", mine: 0, unread: 2, thread: 0, deleted: 0 });
 
@@ -98,7 +98,7 @@ describe.skipIf(!dbName)("conversations on a real database", () => {
 
   test("a third player sees nothing of it, whatever they ask for", async () => {
     const id = await say(997401, FRIEND, ME, "secret", 1);
-    expect(await listConversations(em(), THIRD, [])).toEqual([]);
+    expect(await listConversations(em(), THIRD, [], NOW)).toEqual([]);
     expect(await unreadInMessages(em(), THIRD, [])).toBe(0);
     for (const other of [ME, FRIEND]) {
       const read = await readConversation(em(), THIRD, { userid: other, thread: 997401, before: undefined }, NOW);
@@ -116,7 +116,7 @@ describe.skipIf(!dbName)("conversations on a real database", () => {
     await say(997401, -1, ME, "about report 1", 1, { type: "team" });
     await say(997402, -1, ME, "about report 2", 2, { type: "team" });
     await say(997403, -1, THIRD, "for someone else", 3, { type: "team" });
-    const rows = await listConversations(em(), ME, []);
+    const rows = await listConversations(em(), ME, [], NOW);
     expect(rows.map((row) => [row.userid, row.thread, row.name])).toEqual([
       [-1, 997402, "The game team"],
       [-1, 997401, "The game team"],
@@ -132,7 +132,7 @@ describe.skipIf(!dbName)("conversations on a real database", () => {
     await say(997403, 0, THIRD, "not mine", 1, { type: "yardattacked", by: FRIEND });
     await say(997404, 0, ME, "It is gone.", 2, { type: "outposttaken", by: GONE });
     await say(997405, 0, ME, "Your invitation was accepted.", 3, { type: "inviteaccepted" });
-    const rows = await listConversations(em(), ME, []);
+    const rows = await listConversations(em(), ME, [], NOW);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ userid: 0, unread: 1, last: "Your invitation was accepted." });
     expect(await unreadInMessages(em(), ME, [])).toBe(1);
@@ -189,8 +189,16 @@ describe.skipIf(!dbName)("conversations on a real database", () => {
   test("a blocked player's conversation is neither listed nor counted", async () => {
     await say(997401, FRIEND, ME, "hello", 1);
     await say(997402, THIRD, ME, "hi", 2);
-    expect((await listConversations(em(), ME, [FRIEND])).map((row) => row.userid)).toEqual([THIRD]);
+    expect((await listConversations(em(), ME, [FRIEND], NOW)).map((row) => row.userid)).toEqual([THIRD]);
     expect(await unreadInMessages(em(), ME, [FRIEND])).toBe(1);
+  });
+
+  test("a player who hides being online is not shown as about", async () => {
+    await say(997401, FRIEND, ME, "hello", 1);
+    await sql(`UPDATE bym."user" SET last_seen_at = to_timestamp(?) WHERE userid = ?`, [NOW - 60, FRIEND]);
+    expect((await listConversations(em(), ME, [], NOW))[0]!.seen).toBe("today");
+    await sql(`UPDATE bym."user" SET hide_online = true WHERE userid = ?`, [FRIEND]);
+    expect((await listConversations(em(), ME, [], NOW))[0]!.seen).toBeNull();
   });
 
   test("older messages come a page at a time, each once", async () => {

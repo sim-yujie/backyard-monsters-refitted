@@ -41,7 +41,7 @@ export const getConversations: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
   const { em } = postgres;
   ctx.status = Status.OK;
-  ctx.body = { error: 0, conversations: await listConversations(em, user.userid, await hiddenFrom(em, user)) };
+  ctx.body = { error: 0, conversations: await listConversations(em, user.userid, await hiddenFrom(em, user), getCurrentDateTime()) };
 };
 
 export const getConversation: KoaController = async (ctx) => {

@@ -12,6 +12,8 @@ import { DELETED_PLAYER_NAME } from "../privacy/deleteAccount.js";
 import { findInviteOutposts, inviteFields } from "./inviteRules.js";
 import { previewText } from "./mailStatus.js";
 import { isGameTeamSender, moderatorsAmong } from "./modMail.js";
+import { onlinePlayers } from "../user/online.js";
+import { seenStepOf, type SeenStep } from "../user/seenStep.js";
 import { isServerSender, SUPPORT_SENDER, SUPPORT_SENDER_NAME, SYSTEM_SENDER, SYSTEM_SENDER_NAME } from "./systemSender.js";
 import { truceEndsAt } from "./truceTimes.js";
 
@@ -54,6 +56,8 @@ export interface ConversationWith {
   /** On the moderators list, or an admin (never both). */
   mod: 0 | 1;
   gm: 0 | 1;
+  /** How recently they were about, as the Friends list shows it; null when they hide it, or for the game's own. */
+  seen: SeenStep | null;
 }
 
 export interface ConversationRow extends ConversationWith {
@@ -73,21 +77,30 @@ const OTHER = "CASE WHEN m.userid = ? THEN m.targetid ELSE m.userid END";
 const UNREAD = "((m.userid = ? AND m.user_unread = 1) OR (m.targetid = ? AND m.target_unread = 1))";
 
 /** Names, faces and badges for `ids`, the game's own senders and deleted accounts included. */
-const describe = async (em: EntityManager, ids: readonly number[]): Promise<Map<number, Omit<ConversationWith, "thread">>> => {
+const describe = async (em: EntityManager, ids: readonly number[], now: number): Promise<Map<number, Omit<ConversationWith, "thread">>> => {
   const players = [...new Set(ids.filter((id) => !isServerSender(id)))];
   const found = new Map<number, Omit<ConversationWith, "thread">>();
-  const nobody = { pic: null, photo: null, level: null, deleted: 0, mod: 0, gm: 0 } as const;
+  const nobody = { pic: null, photo: null, level: null, deleted: 0, mod: 0, gm: 0, seen: null } as const;
   found.set(SYSTEM_SENDER, { userid: SYSTEM_SENDER, name: SYSTEM_SENDER_NAME, ...nobody });
   found.set(SUPPORT_SENDER, { userid: SUPPORT_SENDER, name: SUPPORT_SENDER_NAME, ...nobody });
   if (players.length === 0) return found;
-  const [rows, mods] = await Promise.all([
-    em.execute<CardRow[]>(`SELECT ${CARD_COLUMNS} FROM ${CARD_JOIN} WHERE u.userid IN (${placeholders(players)})`, players),
+  const [rows, mods, online] = await Promise.all([
+    em.execute<(CardRow & { hide_online: boolean; last_seen_at: Date | string | null })[]>(`SELECT ${CARD_COLUMNS}, u.hide_online, u.last_seen_at FROM ${CARD_JOIN} WHERE u.userid IN (${placeholders(players)})`, players),
     moderatorsAmong(em, players),
+    onlinePlayers(players, now),
   ]);
   for (const row of rows) {
     const { username, ...card } = cardOf(row);
     const gm = isGameTeamSender(card.userid);
-    found.set(card.userid, { ...card, name: username, deleted: 0, mod: mods.has(card.userid) && !gm ? 1 : 0, gm: gm ? 1 : 0 });
+    const lastSeen = row.last_seen_at ? Math.floor(new Date(row.last_seen_at).getTime() / 1000) : null;
+    found.set(card.userid, {
+      ...card,
+      name: username,
+      deleted: 0,
+      mod: mods.has(card.userid) && !gm ? 1 : 0,
+      gm: gm ? 1 : 0,
+      seen: seenStepOf(!!row.hide_online, online.has(card.userid), lastSeen, now),
+    });
   }
   for (const id of players) {
     if (!found.has(id)) found.set(id, { userid: id, name: DELETED_PLAYER_NAME, ...nobody, deleted: 1 });
@@ -100,6 +113,7 @@ export const listConversations = async (
   em: EntityManager,
   me: number,
   blocked: readonly number[],
+  now: number,
 ): Promise<ConversationRow[]> => {
   const rows = await em.execute<
     {
@@ -131,7 +145,7 @@ export const listConversations = async (
       LIMIT ${CONVERSATION_LIMIT}`,
     [me, me, me, me, me, ...attackTypes, ...blocked],
   );
-  const people = await describe(em, rows.map((row) => Number(row.other)));
+  const people = await describe(em, rows.map((row) => Number(row.other)), now);
   return rows.map((row) => ({
     ...people.get(Number(row.other))!,
     thread: Number(row.thread),
@@ -212,7 +226,7 @@ export const readConversation = async (
       LIMIT ${CONVERSATION_PAGE + 1}`,
     [...bound, ...(key.before ? [key.before] : [])],
   );
-  const person = (await describe(em, [key.userid])).get(key.userid)!;
+  const person = (await describe(em, [key.userid], now)).get(key.userid)!;
   if (found.length === 0 && (person.deleted || isServerSender(key.userid))) return null;
 
   if (!key.before) {
