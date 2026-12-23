@@ -161,12 +161,24 @@
   }
 }
 
+/* At the side of an upright iPad (centreWindow.ts) the card gives a little
+   width back to the yard. */
+@media (min-width: 620.02px) and (max-width: 900px) and (min-height: 500.02px) {
+  .building-window[data-tab="upgrade"] {
+    width: 400px;
+  }
+
+  .building-window[data-tab="upgrade"] .building-window__tab {
+    width: 122px;
+  }
+}
+
 /* ── A building with no job: the card alone (owner, 17 Dec 2026) ──────── */
 
 /* Every other building (a Goo Factory, a tower, a wall, the Town Hall, a
    decoration; any building still on its first build; any building of
-   someone else's yard) opens in the same window as the Upgrade tab, centred
-   and fitted to its card (`data-plain`, BuildingWindow.ts). No tab plates:
+   someone else's yard) opens in the same window as the Upgrade tab, at the
+   side and fitted to its card (`data-plain`, BuildingWindow.ts). No tab plates:
    only the "?" in the title row, at its right end, where the side panel had it. */
 .building-window > .panel__titlebar > .building-window__tabs[hidden] {
   display: none;

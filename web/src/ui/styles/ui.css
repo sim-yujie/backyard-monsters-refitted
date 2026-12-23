@@ -511,6 +511,22 @@ select option {
   .overlay__layer:has(> .panel--centre:not([hidden])) > .yard-notices {
     top: var(--centre-notice-top, calc(var(--notice-top-inset) + var(--space-3)));
   }
+
+  /* A small building card at the side (owner, 22 Dec 2026, centreWindow.ts):
+     from the top of the band down, beside the button column (`--side-inset`,
+     measured), the yard's notices in the middle of the yard left free. */
+  .overlay__layer > .panel.panel--centre[data-side="right"] {
+    margin: 0 var(--side-inset, var(--space-4)) auto auto;
+  }
+
+  .overlay__layer > .panel.panel--centre[data-side="left"] {
+    margin: 0 auto auto var(--side-inset, var(--space-4));
+  }
+
+  :root .overlay__layer:has(> .panel--centre[data-side]:not([hidden])) > .yard-notices {
+    left: var(--side-notice-x, 50%);
+    width: min(92vw, 460px, var(--side-notice-room, 460px));
+  }
 }
 
 /* ── Resource icons (#93) ──────────────────────────────────────────────────
