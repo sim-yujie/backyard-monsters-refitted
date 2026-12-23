@@ -3,6 +3,8 @@ import {
   openAchievements,
   openSettings,
   openYourCard,
+  openFullCard,
+  openShowcaseProfile,
   openBaiterPreview,
   openBrukwarBoard,
   openBrukwarIntro,
@@ -364,14 +366,34 @@ export const WINDOWS: readonly WindowCase[] = [
   },
   {
     // Player cards (beta 12): "Your card" over Settings, the card and the
-    // Titles | Banners tabs on top, only the list scrolls. A new account shows
-    // No title (always there), a few locked titles and More; Banners the backyard.
+    // Titles | Banners | Showcase tabs on top (beside it on a short, wide screen),
+    // only the list scrolls. A new account shows No title (always there), a few
+    // locked titles and More; Banners the backyard; Showcase its empty places.
     id: "your-card",
     label: "Your card",
     panel: ".ycard-popup",
     items: ".title-picker__pick",
     tabs: true,
     open: openYourCard,
+  },
+  {
+    // The same at its fullest (beta 13): thirty banners, every achievement
+    // earned, a winner title, three medals and the longest names.
+    id: "your-card-full",
+    label: "Your card, full",
+    panel: ".ycard-popup",
+    items: ".title-picker__pick",
+    tabs: true,
+    open: openFullCard,
+  },
+  {
+    // A player's profile with three pinned medals, as a visitor sees it.
+    id: "profile-showcase",
+    label: "Profile with a showcase",
+    panel: ".profile-popup",
+    items: ".sc-cell",
+    tabs: false,
+    open: openShowcaseProfile,
   },
   {
     id: "alliance",

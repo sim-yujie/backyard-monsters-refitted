@@ -74,6 +74,26 @@ describe("the player card", () => {
     expect(gold.querySelector(".pcard-win, .pcard-title__crown")).toBeNull();
   });
 
+  it("the pearl edge: under a winner title, or on a winners' card whatever the title, and only one", () => {
+    const winners = BANNER_ART.filter((art) => art.winner);
+    expect(winners).toHaveLength(4);
+    const winnerTitle = { id: "last-bastion", name: "Last Bastion", rarity: "winner" as const, win: { place: 1, event: "Wild Monster Invasion" } };
+    for (const size of ["full", "large", "strip"] as const) {
+      for (const { id, winner } of BANNER_ART) {
+        for (const title of [null, player.title, winnerTitle]) {
+          const card = playerCard({ ...player, title, banner: id }, { size });
+          expect({ id, title: title?.id, pearl: card.classList.contains("pcard--pearl") }).toEqual({
+            id,
+            title: title?.id,
+            pearl: winner === true || title === winnerTitle,
+          });
+          // The words' third line is the winner title's alone.
+          expect(card.classList.contains("pcard--winner")).toBe(title === winnerTitle);
+        }
+      }
+    }
+  });
+
   it("the own card is a button with a key, and says Pick a title without one", () => {
     const onOpen = vi.fn();
     const card = playerCard({ ...player, title: null }, { size: "full", own: true, onOpen });

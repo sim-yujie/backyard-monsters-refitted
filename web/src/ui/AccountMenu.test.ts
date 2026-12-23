@@ -208,6 +208,10 @@ describe("AccountMenu", () => {
       expect(title.textContent).toBe("Overtime");
       expect(title.classList.contains("pcard-title--legendary")).toBe(true);
       expect(built.element.querySelector(".account-menu__who-title .pcard-title")?.textContent).toBe("Overtime");
+      expect(built.element.classList.contains("account-menu--pearl")).toBe(false);
+      // A winners' card glows with any title, or none.
+      built.setCard({ title: null, banner: "warchief" });
+      expect(built.element.classList.contains("account-menu--pearl")).toBe(true);
       // A change replaces, never stacks.
       built.setCard({ title: null, banner: "backyard" });
       expect(built.element.querySelectorAll(".account-menu__banner")).toHaveLength(2);

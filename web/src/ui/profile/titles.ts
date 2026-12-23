@@ -1,6 +1,6 @@
 import { fetchProfile, type Profile } from "@/api/profile";
 import * as titlesApi from "@/api/titles";
-import type { ShownTitle, TitleEntry, TitleList } from "@/api/titles";
+import type { ShownTitle, TitleEntry, TitleList, TitleRarity } from "@/api/titles";
 import { artUrl } from "@/artUrl";
 import { badgeArtUrl } from "@/ui/achievements/badge";
 import { cardTitleLine, rarityOf, RARITY_WORD, winLine } from "@/ui/card/playerCard";
@@ -30,6 +30,7 @@ export const TITLE_TEXT = {
   equipped: "Equipped",
   toEarn: "To earn",
   toWin: "For event winners",
+  collected: (earned: number, all: number) => `${earned} / ${all} collected`,
   more: (count: number) => `More (${count})`,
   failed: "Could not change your title. Try again in a moment.",
   loadFailed: "Could not load your titles. Try again in a moment.",
@@ -38,6 +39,9 @@ export const TITLE_TEXT = {
 
 /** Locked titles shown before "More". */
 export const LOCKED_SHOWN = 4;
+
+/** The order of the earned titles. */
+const RANK: Readonly<Record<TitleRarity, number>> = { winner: 0, staff: 1, legendary: 2, rare: 3, common: 4 };
 
 type TitleArt = { readonly icon: GameIconName } | { readonly src: string } | { readonly star: true };
 
@@ -198,14 +202,18 @@ export class TitleChooser {
   private draw(): void {
     const list = this.list;
     if (!list) return;
-    const earned = list.titles.filter((title) => title.earned);
+    // The winner titles first, then the rarest: about forty titles need their best on top.
+    const earned = list.titles.filter((title) => title.earned).sort((a, b) => RANK[rarityOf(a)] - RANK[rarityOf(b)]);
     const toWin = list.titles.filter((title) => !title.earned && rarityOf(title) === "winner");
     const locked = list.titles.filter((title) => !title.earned && rarityOf(title) !== "winner");
 
     const mine = el("ul", "title-picker__list");
-    for (const title of earned) mine.append(this.choice(title, title.id === list.shown));
+    // "No title" after the winner titles, not below twenty others.
+    const winners = earned.filter((title) => rarityOf(title) === "winner");
+    for (const title of winners) mine.append(this.choice(title, title.id === list.shown));
     mine.append(this.choice(null, list.shown === null));
-    const parts: HTMLElement[] = [mine, this.note];
+    for (const title of earned.slice(winners.length)) mine.append(this.choice(title, title.id === list.shown));
+    const parts: HTMLElement[] = [el("p", "title-picker__count", TITLE_TEXT.collected(earned.length, list.titles.length)), mine, this.note];
 
     if (locked.length > 0) {
       parts.push(el("h4", "title-picker__head kit-sign", TITLE_TEXT.toEarn));

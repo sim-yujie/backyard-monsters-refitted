@@ -286,21 +286,28 @@
   background:
     linear-gradient(90deg, rgb(8 9 11 / 92%) 0%, rgb(8 9 11 / 82%) 50%, rgb(8 9 11 / 46%) 74%, transparent 94%),
     linear-gradient(0deg, rgb(0 0 0 / 35%) 0%, transparent 40%);
-  /* A dark lip inside the pearl rim, as the game's metal frames have. */
+}
+
+/* Under a winner title the words may run nearly the card's whole width, so the
+   title and its event show whole. */
+.pcard--winner {
+  --pcard-words-end: 96cqw;
+}
+
+/* The pearl edge (`pearlEdge`: a winner title, or a card only winners own): its
+   colours for the rim, a dark lip inside it as the game's metal frames have,
+   and a glow around it. */
+.pcard--pearl .pcard__shade {
   box-shadow: inset 0 0 0 5.5px rgb(18 11 28 / 82%);
 }
 
-/* A winner's card: the pearl colours for its rim, and a glow around it. Its words
-   may run nearly the card's whole width, so the title and its event show whole. */
-.pcard--winner {
-  --pcard-words-end: 96cqw;
-
+.pcard--pearl {
   box-shadow:
     0 0 0 2px #0d0a07,
     0 0 14px 3px rgb(167 123 255 / 75%);
 }
 
-.pcard--winner::after {
+.pcard--pearl::after {
   padding: 4px;
   border-image: none;
   /* Lit from above and dark at the foot, as the game's metal rims are. */
@@ -316,7 +323,7 @@
 @media (prefers-reduced-motion: reduce) {
   .pcard-title--legendary,
   .pcard-title__words,
-  .pcard--winner::after {
+  .pcard--pearl::after {
     animation: none;
   }
 }
@@ -328,6 +335,21 @@
   text-transform: uppercase;
   color: #cfc6ba;
   text-shadow: var(--kit-stroke-text);
+}
+
+button.pcard__title--none {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+button.pcard__title--none::before {
+  content: "";
+  position: absolute;
+  inset: -12px -10px;
 }
 
 /* Level and alliance. */
@@ -560,7 +582,7 @@
   line-height: 1;
 }
 
-.pcard--strip.pcard--winner .pcard__shade {
+.pcard--strip.pcard--pearl .pcard__shade {
   box-shadow: inset 0 0 0 4.5px rgb(18 11 28 / 82%);
 }
 
@@ -599,7 +621,7 @@
   }
 }
 
-.pcard--strip.pcard--winner::after {
+.pcard--strip.pcard--pearl::after {
   padding: 3px;
 }
 
@@ -627,6 +649,12 @@
   .pcard .pcard__portrait {
     width: 64px;
     height: 64px;
+  }
+
+  /* Off the level plate, which is nearer here. */
+  .pcard .pcard__key--portrait {
+    right: -3px;
+    bottom: -5px;
   }
 
   .pcard .pcard__name {

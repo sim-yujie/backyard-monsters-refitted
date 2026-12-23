@@ -121,9 +121,10 @@ describe("the title list (Your card > Titles)", () => {
     await openChooser(titlesApi());
     const picks = all(".title-picker__pick");
     expect(picks.map((pick) => pick.querySelector(".title-picker__name")?.textContent)).toEqual([
+      // After the winner titles (none here), so it is never below twenty others.
+      TITLE_TEXT.none,
       "Wave Breaker",
       "Fireproof",
-      TITLE_TEXT.none,
     ]);
     const on = q(".title-picker__pick--on");
     expect(on?.dataset["title"]).toBe("deep-diver");

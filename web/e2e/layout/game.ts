@@ -6,6 +6,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { settings } from "./settings";
+import { emptyCard, fillCard } from "./yourCard";
 import type { Profile } from "./profiles";
 import { capFrames, plainEdges } from "./frameCap";
 import { SMOOTH_GUARD_KEY, YARD_QUIET, quietYard } from "./quietYard";
@@ -367,6 +368,12 @@ export const closeAll = async (page: Page): Promise<void> => {
     await result.press("Enter", { timeout: 3000 }).catch(() => undefined);
     await page.waitForTimeout(250);
   }
+  // "Your card" and a profile open over Settings: each Escape closes the top one.
+  const stacked = page.locator(".popup-backdrop > :is(.ycard-popup, .profile-popup, .account-settings-popup)");
+  for (let round = 0; round < 3 && (await stacked.count()) > 0; round += 1) {
+    await page.keyboard.press("Escape").catch(() => undefined);
+    await page.waitForTimeout(100);
+  }
   for (let round = 0; round < 4; round += 1) {
     const close = openWindows(page)
       .locator('button[aria-label^="Close"]')
@@ -523,6 +530,34 @@ export const openYourCard = async (page: Page): Promise<boolean> => {
   await card.click();
   await page.locator(".ycard-popup .title-picker__pick").first().waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT });
   return true;
+};
+
+/** "Your card" at its fullest (`yourCard.ts`): thirty banners, every achievement, three medals, the longest names. */
+export const openFullCard = async (page: Page): Promise<boolean> => {
+  await fillCard(page);
+  try {
+    const opened = await openYourCard(page);
+    // The lists of the other tabs load as the window opens.
+    await page.locator(".ycard-popup .ycard-banner--locked").first().waitFor({ state: "attached", timeout: BUSY_PAGE_TIMEOUT });
+    await page.locator(".ycard-popup .sc-pick").first().waitFor({ state: "attached", timeout: BUSY_PAGE_TIMEOUT });
+    return opened;
+  } finally {
+    await emptyCard(page);
+  }
+};
+
+/** That player's profile as others see it, the pinned medals under the card: Settings' "Preview". */
+export const openShowcaseProfile = async (page: Page): Promise<boolean> => {
+  await fillCard(page);
+  try {
+    if (!(await openSettings(page))) return false;
+    await page.locator("#account-settings-tab-account").click();
+    await page.locator(".own-profile__preview").click();
+    await page.locator(".profile-popup .sc-plate").waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT });
+    return true;
+  } finally {
+    await emptyCard(page);
+  }
 };
 
 export const openSettings = async (page: Page): Promise<boolean> => {

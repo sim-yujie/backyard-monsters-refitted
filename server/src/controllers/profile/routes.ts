@@ -15,6 +15,7 @@ import { readTitleList, showTitle } from "../../services/titles/titles.js";
 import { isFameReason } from "../../game-data/fame.js";
 import { giveFame, type FameRefusal } from "../../services/fame/fame.js";
 import { equipBanner, readBannerList } from "../../services/banners/banners.js";
+import { parseShowcase, saveShowcase, type ShowcaseRefusal } from "../../services/showcase/showcase.js";
 import { logger } from "../../utils/logger.js";
 
 /**
@@ -33,6 +34,7 @@ import { logger } from "../../utils/logger.js";
  *   POST /api/:apiVersion/bm/titles/show             { title }: an earned title's id to show, or null for none
  *   GET  /api/:apiVersion/bm/banners                 the player's own card banners, owned or not, and the equipped one (beta 12)
  *   POST /api/:apiVersion/bm/banners/equip           { banner }: an owned banner's id to show on their card
+ *   POST /api/:apiVersion/bm/showcase                { achievements }: up to three earned achievements' numbers to pin; [] for none
  *
  * The dashboard's, behind the owner-only check like every `/admin` route:
  *
@@ -55,6 +57,7 @@ export interface ProfileRouteDeps {
     readonly upload: Middleware;
     readonly report: Middleware;
     readonly image: Middleware;
+    readonly showcase: Middleware;
   };
   readonly filter: () => WordFilter;
   /** Says a brand-new account's photo upload on Telegram; tests pass a recorder. */
@@ -86,6 +89,15 @@ export const BANNER_REFUSAL_WORDS = {
   notOwned: "You do not own that banner yet.",
 } as const;
 
+/** A showcase the player cannot pin: 400. */
+export const SHOWCASE_REFUSAL_WORDS: Readonly<Record<ShowcaseRefusal, string>> = {
+  badRequest: "Pick up to 3 achievements.",
+  tooMany: "Pick up to 3 achievements.",
+  repeated: "Pick each achievement once.",
+  unknown: "That achievement does not exist.",
+  notEarned: "You have not earned that achievement yet.",
+};
+
 /** Why fame was not given: 409 (404 for no such player). A block is never named. */
 export const FAME_REFUSAL_WORDS: Readonly<Record<FameRefusal | "badReason", string>> = {
   self: "You can't give fame to yourself.",
@@ -102,6 +114,12 @@ const refuseBanner = (ctx: Context, reason: keyof typeof BANNER_REFUSAL_WORDS): 
   ctx.status = Status.BAD_REQUEST;
   ctx.set("Cache-Control", "no-store");
   ctx.body = { error: BANNER_REFUSAL_WORDS[reason], reason };
+};
+
+const refuseShowcase = (ctx: Context, reason: ShowcaseRefusal): void => {
+  ctx.status = Status.BAD_REQUEST;
+  ctx.set("Cache-Control", "no-store");
+  ctx.body = { error: SHOWCASE_REFUSAL_WORDS[reason], reason };
 };
 
 const refuseTitle = (ctx: Context, reason: keyof typeof TITLE_REFUSAL_WORDS): void => {
@@ -245,6 +263,15 @@ export const mountProfileRoutes = (router: Router, deps: ProfileRouteDeps): void
     const done = await equipBanner(deps.em(), ctx.authUser.userid, raw);
     if (done.outcome !== "equipped") return refuseBanner(ctx, done.outcome);
     ok(ctx, { equipped: done.equipped });
+  });
+
+  // The achievement showcase (beta 13, `services/showcase/showcase.ts`): what is pinned comes with the profile.
+  router.post(`${api}/bm/showcase`, apiVersion, ...deps.signedIn, limiters.showcase, async (ctx) => {
+    const parsed = parseShowcase((ctx.request.body as { achievements?: unknown } | undefined)?.achievements);
+    if (!parsed.ok) return refuseShowcase(ctx, parsed.reason);
+    const done = await saveShowcase(deps.em(), ctx.authUser.userid, parsed.ids, now());
+    if (done.outcome !== "saved") return refuseShowcase(ctx, done.reason);
+    ok(ctx, { showcase: done.showcase });
   });
 
   const admin = `${api}/admin`;

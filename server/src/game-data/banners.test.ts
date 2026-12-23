@@ -19,8 +19,10 @@ describe("banners and their paintings", () => {
 
   test("the page's list has the same banners, names and words, in the same order", () => {
     const page = readFileSync(new URL("../../../web/src/game/banners.ts", import.meta.url), "utf8");
-    const rows = [...page.matchAll(/\{ id: "([^"]+)", name: "([^"]+)", how: "([^"]+)", focus: "\d+% \d+%" \}/g)];
-    expect(rows.map(([, id, name, how]) => ({ id, name, how }))).toEqual(ALL_BANNERS.map(({ id, name, how }) => ({ id, name, how })));
+    const rows = [...page.matchAll(/\{ id: "([^"]+)", name: "([^"]+)", how: "([^"]+)", focus: "\d+% \d+%"(, winner: true)? \}/g)];
+    expect(rows.map(([, id, name, how, winner]) => ({ id, name, how, winner: winner !== undefined }))).toEqual(
+      ALL_BANNERS.map(({ id, name, how, obtain }) => ({ id, name, how, winner: obtain.kind === "winner" })),
+    );
   });
 
   test("the fame banner is in the game", () => {

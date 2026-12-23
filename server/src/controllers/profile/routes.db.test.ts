@@ -9,6 +9,7 @@ import jpeg from "jpeg-js";
 import { BANNERS } from "../../game-data/banners.js";
 import { WINNER_TITLES } from "../../game-data/winnerTitles.js";
 import ormConfig from "../../mikro-orm.config.js";
+import { achievementConfig } from "../../config/AchievementConfig.js";
 import { getGameVersion } from "../../config/VersionManifestConfig.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { jsonBodyCompat } from "../../middleware/jsonBody.js";
@@ -132,7 +133,7 @@ describe.skipIf(!dbName)("the profile routes on a real database", () => {
       em: () => orm.em.fork(),
       signedIn: [fakeSignIn],
       adminOnly: makeAdminGuard(fakeSignIn, (userid) => userid === OWNER),
-      limiters: { read: pass, write: pass, upload: pass, report: pass, image: pass },
+      limiters: { read: pass, write: pass, upload: pass, report: pass, image: pass, showcase: pass },
       filter: () => filter,
       now: () => now,
     });
@@ -404,5 +405,53 @@ describe.skipIf(!dbName)("the profile routes on a real database", () => {
     expect(equipped.status).toBe(200);
     expect(equipped.body.equipped).toBe("backyard");
     expect((await call("GET", "/api/v/bm/banners", null)).status).toBe(401);
+  });
+
+  test("showcase: up to three earned achievements, changed and emptied at any time, on the profile for everyone", async () => {
+    // Unlocks count as earned only while they are paid; the tests' preload turns that off.
+    achievementConfig.rewards = true;
+    // Town Hall 5: Moving Up (1) and Town Planner (2) are earned, Backyard Boss (3) is not.
+    await sql(`UPDATE bym.save SET buildingdata = '{"0":{"id":0,"t":14,"l":5,"X":0,"Y":0}}' WHERE userid = ?`, [PLAYER]);
+    expect((await profileOf(PLAYER, R1)).showcase).toEqual([]);
+
+    const save = (achievements: unknown, as: number | null = PLAYER) => call("POST", "/api/v/bm/showcase", as, { achievements });
+    const pinned = await save([2, 1]);
+    expect(pinned.status).toBe(200);
+    expect(pinned.cache).toBe("no-store");
+    const both = [
+      { id: 2, name: "Town Planner", shiny: 10, description: "Upgrade your Town Hall to level 5." },
+      { id: 1, name: "Moving Up", shiny: 5, description: "Upgrade your Town Hall to level 2." },
+    ];
+    expect(pinned.body.showcase).toEqual(both);
+    expect((await profileOf(PLAYER, R1)).showcase).toEqual(both);
+    expect((await profileOf(PLAYER, PLAYER)).showcase).toEqual(both);
+
+    // A refusal keeps what was pinned.
+    for (const [achievements, reason] of [
+      [[2, 3], "notEarned"],
+      [[1, 1], "repeated"],
+      [[1, 2, 3, 4], "tooMany"],
+      [[999], "unknown"],
+      ["1", "badRequest"],
+      [undefined, "badRequest"],
+    ] as const) {
+      const refused = await save(achievements);
+      expect(refused.status).toBe(400);
+      expect(refused.body.reason).toBe(reason);
+    }
+    expect((await profileOf(PLAYER, R1)).showcase).toEqual(both);
+
+    // Other profile writes leave it alone; a stored pin that is not earned never shows.
+    await call("POST", "/api/v/bm/profile/bio", PLAYER, { bio: "Hi" });
+    expect((await profileOf(PLAYER, R1)).showcase).toEqual(both);
+    await sql(`UPDATE bym.player_profile SET showcase = '{3,1}' WHERE userid = ?`, [PLAYER]);
+    expect((await profileOf(PLAYER, R1)).showcase).toEqual([both[1]]);
+
+    expect((await save([])).body.showcase).toEqual([]);
+    expect((await profileOf(PLAYER, R1)).showcase).toEqual([]);
+    const [row] = await sql(`SELECT showcase FROM bym.player_profile WHERE userid = ?`, [PLAYER]);
+    expect(row!.showcase).toBeNull();
+    expect((await save([1], null)).status).toBe(401);
+    achievementConfig.rewards = false;
   });
 });
