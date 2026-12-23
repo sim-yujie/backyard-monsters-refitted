@@ -724,10 +724,20 @@ export class MessagesPane {
   private priceChoice(line: Line, conversation: Conversation, deal: InviteDeal = line.invite!, changed = ""): HTMLElement {
     const node = requestCard({
       title: "Invitation to move",
-      state: changed ? "New price" : "Your price",
+      state: changed ? "New price" : "Confirm",
       tone: "info",
       detail: (changed ? `${changed} ` : "") + invitePayDetail(deal, conversation.with.name, line.invite!.cell),
       actions: [
+        // First, where Accept was: a double tap on Accept must not pay and move.
+        {
+          label: "Back",
+          style: "outline",
+          run: async () => {
+            this.drawnKey = "";
+            this.drawLines();
+            return null;
+          },
+        },
         {
           label: INVITE_PAY_LABEL,
           style: "primary",
@@ -740,15 +750,6 @@ export class MessagesPane {
             }
             this.options.onInviteAccepted?.(result.coords);
             this.reload();
-            return null;
-          },
-        },
-        {
-          label: "Back",
-          style: "outline",
-          run: async () => {
-            this.drawnKey = "";
-            this.drawLines();
             return null;
           },
         },
@@ -933,7 +934,7 @@ export class MessagesPane {
     tick.type = "checkbox";
     const warning = make("label", "messages__warning");
     warning.append(tick, make("span", "", INVITE_WARNING));
-    this.drawForm(`Invite ${to.name} to move`, [onto.label, pay, storage, about, warning], INVITE_TEXT, "Send", async (text) => {
+    this.drawForm(`Invite ${to.name} to move`, [onto.label, pay, storage, warning, about], INVITE_TEXT, "Send", async (text) => {
       if (!tick.checked) return "Tick the box first: the outpost is replaced if they accept.";
       const result = await this.mail.send({
         threadid: 0,

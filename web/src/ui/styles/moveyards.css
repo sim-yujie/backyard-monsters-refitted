@@ -82,6 +82,7 @@
 .relocate-dialog .takeover-dialog__cost li {
   display: grid;
   gap: 2px;
+  background: rgb(12 16 22 / 70%);
 }
 
 .relocate-dialog__held {

@@ -58,6 +58,7 @@ export class RelocateDialog {
   readonly popup: Popup;
 
   private readonly options: RelocateDialogOptions;
+  private readonly lead: HTMLElement;
   private readonly reason: HTMLElement;
   private readonly cost: HTMLElement;
   private readonly choice: HTMLElement;
@@ -78,7 +79,7 @@ export class RelocateDialog {
     this.price = ownMovePrice(options.outposts);
     this.popup = new Popup({ title: RELOCATE_TEXT.title, className: "takeover-dialog relocate-dialog kit win-maproom" });
 
-    const lead = text("p", "takeover-dialog__lead", `Move your main yard to ${this.place}.`);
+    this.lead = text("p", "takeover-dialog__lead", `Move your main yard to ${this.place}.`);
     const warning = text("p", "relocate-dialog__warning", RELOCATE_TEXT.warning);
     warning.setAttribute("role", "note");
 
@@ -119,7 +120,7 @@ export class RelocateDialog {
     this.status.setAttribute("aria-live", "polite");
     this.status.hidden = true;
 
-    this.popup.setContent(lead, warning, lostBlock, this.reason, this.cost, this.choice, this.confirm, this.status);
+    this.popup.setContent(this.lead, warning, lostBlock, this.reason, this.cost, this.choice, this.confirm, this.status);
     this.setStep("choose");
   }
 
@@ -204,7 +205,8 @@ export class RelocateDialog {
     this.step = step;
     this.choice.hidden = step !== "choose";
     this.confirm.hidden = step === "choose";
-    // The question names the price again, so the tiles step aside for it.
+    // The question names the spot and the price again, so the rest steps aside for it.
+    this.lead.hidden = step !== "choose";
     this.reason.hidden = step !== "choose";
     this.cost.hidden = step !== "choose";
     this.confirmButton.disabled = step === "busy";
