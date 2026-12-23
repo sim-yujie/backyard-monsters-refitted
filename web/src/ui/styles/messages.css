@@ -356,6 +356,9 @@
   align-items: center;
   gap: 6px;
   min-height: 44px;
+  border-radius: 6px;
+  /* The painted sheet's seams ran through the small words. */
+  background: rgb(14 18 22 / 62%);
 }
 
 .messages__back {
@@ -452,6 +455,14 @@ button.messages__who {
   text-align: left;
   overflow-wrap: anywhere;
   cursor: pointer;
+}
+
+/* Apart from the rest, and red: it is not undone with a tap. */
+.messages__choice--block {
+  margin-top: 4px;
+  border-top: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 0 0 6px 6px;
+  color: #ff9d8c;
 }
 
 .messages__choice:hover {
@@ -802,7 +813,7 @@ button.messages__who {
 }
 
 /* A phone: Visit yard moves into the … menu, so the name has the room. */
-@media (max-width: 620px), (max-height: 500px) {
+@media (max-width: 620px) {
   .messages__visit {
     display: none;
   }

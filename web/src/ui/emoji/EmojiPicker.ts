@@ -62,6 +62,10 @@ export class EmojiPicker {
         picture.alt = "";
         tab.append(picture);
       }
+      const word = document.createElement("span");
+      word.className = "emoji-picker__word";
+      word.textContent = NAMES[id];
+      tab.append(word);
       tab.title = NAMES[id];
       tab.setAttribute("aria-label", NAMES[id]);
       tab.addEventListener("click", () => this.show(id));

@@ -424,10 +424,7 @@ export class MessagesPane {
     } else void this.countAgain();
     if (first) this.drawConversation(key, next);
     this.drawLines();
-    if (first) {
-      this.toEnd();
-      this.lines?.querySelector(".mail-request__actions")?.closest("li")?.scrollIntoView?.({ block: "nearest" });
-    }
+    if (first) this.toEnd();
   }
 
   /** A conversation opened straight from outside the list: the number on the chat bar still needs the rest. */
@@ -515,7 +512,7 @@ export class MessagesPane {
     };
     if (visit) menu.append(choice("Visit yard", "townhall", goThere, "messages__choice--visit"));
     menu.append(choice("Propose truce", "shield", () => this.proposeTruce(key, person)));
-    if (!conversation.blocked) menu.append(choice(`Block ${person.name}`, "mute", () => this.askBlock(person)));
+    if (!conversation.blocked) menu.append(choice(`Block ${person.name}`, "mute", () => this.askBlock(person), "messages__choice--block"));
     menu.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
       event.preventDefault();

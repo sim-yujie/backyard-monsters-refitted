@@ -1,7 +1,7 @@
 /* "See all attacks" (beta 13; `AttacksWindow.ts`): the shared popup, a row an attack. */
 
 .attacks-popup {
-  width: min(620px, calc(100vw - 2 * var(--space-4)));
+  width: min(700px, calc(100vw - 2 * var(--space-4)));
   max-height: calc(100vh - 2 * var(--space-4));
   max-height: calc(100dvh - 2 * var(--space-4));
 }
@@ -102,4 +102,20 @@ button.attacks__face:focus-visible {
   margin: 0;
   padding: var(--space-6, 32px) var(--space-4);
   text-align: center;
+}
+
+/* Where a row has the width, its buttons stand at its end, one over the other: every row is read alike. */
+@media (min-width: 621px) {
+  .attacks__row {
+    flex-wrap: nowrap;
+  }
+
+  .attacks__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .attacks__button {
+    justify-content: center;
+  }
 }

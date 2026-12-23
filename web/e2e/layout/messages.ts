@@ -122,11 +122,16 @@ export const openEmojiPicker = async (page: Page): Promise<boolean> => {
 /** "See all attacks" on the Notice Board's Alerts poster. */
 export const openAttacks = async (page: Page, openBoard: (page: Page) => Promise<boolean>): Promise<boolean> => {
   await fill(page);
+  // The step before may have left the chat's sheet open, over a phone's dock.
+  const chat = page.locator(".chat-box--open .chat-box__close").first();
+  if (await chat.isVisible().catch(() => false)) await chat.click();
   if (!(await openBoard(page))) return false;
   const all = page.getByRole("button", { name: /See all attacks/ }).first();
   await all.waitFor({ state: "attached", timeout: 10_000 });
-  // On a phone the poster may be a page further along the board.
+  const popup = page.locator(".attacks-popup").first();
   await all.click({ timeout: 10_000 });
-  await page.locator(".attacks-popup").first().waitFor({ timeout: 10_000 });
+  // On a phone the first tap on a poster peeking in at the edge only brings it in.
+  if (!(await popup.waitFor({ timeout: 2_000 }).then(() => true, () => false))) await all.click({ timeout: 10_000 });
+  await popup.waitFor({ timeout: 10_000 });
   return true;
 };
