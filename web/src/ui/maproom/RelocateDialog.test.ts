@@ -22,6 +22,7 @@ const open = (overrides: Partial<RelocateDialogOptions> = {}) => {
   document.body.append(host);
   const options: RelocateDialogOptions = {
     lost: { C1: 40, C12: 2 },
+    cell: { col: 240, row: 208 },
     outposts: 3,
     held: () => RICH,
     move: vi.fn(async () => ({ error: 0, coords: [241, 208] as [number, number] })),
@@ -61,7 +62,7 @@ describe("RelocateDialog", () => {
     expect(lost[1]).toContain("× 2");
     expect(host.querySelectorAll(".takeover-dialog__cost li")).toHaveLength(4);
     expect(host.querySelector(".takeover-dialog__cost")?.textContent).toContain("30,900,000");
-    expect(host.querySelector(".relocate-dialog__reason")?.textContent).toBe("Price: 30M + 1% for each outpost you own.");
+    expect(host.querySelector(".relocate-dialog__reason")?.textContent).toBe("Price: 30M + 1% for each of your 3 outposts.");
     expect(host.textContent).toContain("Have 500,000,000");
     expect(host.textContent).not.toContain("Shiny");
     expect(buttonNamed("Pay 30.9M of each").disabled).toBe(false);
@@ -75,6 +76,17 @@ describe("RelocateDialog", () => {
     expect(host.querySelector(".relocate-dialog__lost-list")).toBeNull();
   });
 
+  it("asks again with the spot and the price, the price tiles put away", () => {
+    open();
+    buttonNamed("Pay 30.9M of each").click();
+    expect(host.querySelector(".takeover-dialog__confirm-text")?.textContent).toContain(
+      "Move your main yard to (240, 208) for 30,900,000 of each resource?",
+    );
+    expect(host.querySelector<HTMLElement>(".takeover-dialog__cost")?.hidden).toBe(true);
+    buttonNamed("Back").click();
+    expect(host.querySelector<HTMLElement>(".takeover-dialog__cost")?.hidden).toBe(false);
+  });
+
   it("300 outposts: 120M of each", () => {
     open({ outposts: 300 });
     expect(host.querySelector(".takeover-dialog__cost")?.textContent).toContain("120,000,000");
@@ -84,7 +96,7 @@ describe("RelocateDialog", () => {
   it("says what the player can store when that is below the price", () => {
     open({ held: () => ({ ...RICH, r2: 5, r1max: 23_050_000, r2max: 23_050_000, r3max: 23_050_000, r4max: 23_050_000 }) });
     expect(host.querySelector(".takeover-dialog__short")?.textContent).toBe(
-      "Not enough Pebbles. The move costs 30,900,000 of each resource, but you can store only 23,050,000 of each.",
+      "The move costs 30,900,000 of each resource, but you can store only 23,050,000 of each.",
     );
   });
 
@@ -115,7 +127,7 @@ describe("RelocateDialog", () => {
       .mockResolvedValueOnce({ error: 0, coords: [241, 208] });
     const { options } = open({ move });
     buttonNamed("Pay 30.9M of each").click();
-    buttonNamed("Move main yard here").click();
+    buttonNamed("Move here").click();
     await flush();
     expect(options.onMoved).not.toHaveBeenCalled();
     expect(host.querySelector(".takeover-dialog__status")?.textContent).toContain("the price is now 31,200,000");
@@ -123,7 +135,7 @@ describe("RelocateDialog", () => {
 
     buttonNamed("Pay 31.2M of each").click();
     expect(host.querySelector(".takeover-dialog__confirm-text")?.textContent).toContain("31,200,000 of each resource");
-    buttonNamed("Move main yard here").click();
+    buttonNamed("Move here").click();
     await flush();
     expect(move.mock.calls).toEqual([[30_900_000], [31_200_000]]);
     expect(options.onMoved).toHaveBeenCalledWith([241, 208]);
@@ -140,7 +152,7 @@ describe("RelocateDialog", () => {
     expect(host.querySelector(".takeover-dialog__confirm-text")?.textContent).toContain(
       "its 42 monsters are lost",
     );
-    buttonNamed("Move main yard here").click();
+    buttonNamed("Move here").click();
     await flush();
     expect(options.move).toHaveBeenCalledWith(30_900_000);
     expect(options.onMoved).toHaveBeenCalledWith([241, 208]);
@@ -168,7 +180,7 @@ describe("RelocateDialog", () => {
       move: vi.fn(async () => ({ error: 0, cantMoveTill: 10_000 + 7_260, currenttime: 10_000 })),
     });
     buttonNamed("Pay 30.9M of each").click();
-    buttonNamed("Move main yard here").click();
+    buttonNamed("Move here").click();
     await flush();
     expect(options.onMoved).not.toHaveBeenCalled();
     expect(dialog.currentStep).toBe("choose");
@@ -184,7 +196,7 @@ describe("RelocateDialog", () => {
     });
     const { dialog, options } = open({ move: vi.fn(async () => Promise.reject(refusal)) });
     buttonNamed("Pay 30.9M of each").click();
-    buttonNamed("Move main yard here").click();
+    buttonNamed("Move here").click();
     await flush();
     expect(options.onMoved).not.toHaveBeenCalled();
     expect(dialog.currentStep).toBe("choose");

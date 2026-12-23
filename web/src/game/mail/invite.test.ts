@@ -68,7 +68,7 @@ describe("the invitation's card", () => {
     expect(card).toMatchObject({ label: "Waiting", tone: "info", canAnswer: true, canWithdraw: false });
     expect(card.detail).toContain("Bramblefoot invites you to move your main yard onto their outpost at (241, 208)");
     expect(card.detail).toContain(
-      "for 15,450,000 of each resource (15M + 1% for each outpost you own). Bramblefoot pays their own share.",
+      "for 15,450,000 of each resource (15M + 1% for each of your 3 outposts). Bramblefoot pays their own share.",
     );
     expect(card.detail).toContain("Your outposts stay yours");
     expect(card.detail).toContain("(6 days left)");
@@ -76,7 +76,7 @@ describe("the invitation's card", () => {
 
   it("one sent before both paid shows the old price, the invited player's alone", () => {
     const card = inviteCard("pending", NOW + 6 * DAY, false, "Bramblefoot", CELL, NOW, { ...DEAL, shared: false, price: 10_300_000 });
-    expect(card.detail).toContain("for 10,300,000 of each resource (10M + 1% for each outpost you own). Your outposts stay yours");
+    expect(card.detail).toContain("for 10,300,000 of each resource (10M + 1% for each of your 3 outposts). Your outposts stay yours");
     expect(card.detail).not.toContain("pays their own share");
   });
 
@@ -111,10 +111,10 @@ describe("the invitation's card", () => {
 
   it("the price step: what happens, the price and why it costs that", () => {
     expect(invitePayDetail(DEAL, "Bramblefoot", CELL)).toBe(
-      "Your main yard moves to (241, 208) at once, for 15,450,000 of each resource (15M + 1% for each outpost you own). " +
+      "Your main yard moves to (241, 208) at once, for 15,450,000 of each resource (15M + 1% for each of your 3 outposts). " +
         "Bramblefoot pays their own share. Your outposts stay yours, and wild monsters claim your old spot. It cannot be undone.",
     );
-    expect(inviteSharePays(15_150_000)).toBe("15,150,000 of each resource (15M + 1% for each outpost you own)");
+    expect(inviteSharePays(15_150_000)).toBe("15,150,000 of each resource (15M + 1% for your 1 outpost)");
   });
 
   it("shows the base until the server has said the price", () => {

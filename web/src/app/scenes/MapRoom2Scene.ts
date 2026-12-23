@@ -2108,6 +2108,7 @@ export class MapRoom2Scene implements Scene {
     this.ui?.openDialog(
       new RelocateDialog({
         lost: housedOf(payload),
+        cell,
         outposts: this.outpostCount(),
         held: () => this.resources,
         move: (price) => moveMainYard(payload.bid, price),

@@ -184,7 +184,7 @@ export const migrateBase: KoaController = async (ctx) => {
     const price = ownMovePrice(owned);
 
     if (costsMoreThanShown(price, shown, OLD_PAGE_MOVE_PRICE))
-      throw movePriceChangedErr(price, movePriceReason(OWN_MOVE_BASE), shown === undefined);
+      throw movePriceChangedErr(price, movePriceReason(OWN_MOVE_BASE, price), shown === undefined);
 
     const charge = chargeMove(save.resources, price);
 

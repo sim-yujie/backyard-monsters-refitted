@@ -15,9 +15,8 @@ import { RESOURCE_KEYS, type ResourceKey } from "@/ui/resourceIcon";
 
 /** Flash's words (`english.json`), kept as the owner decided (2026-09-28). */
 export const RELOCATE_TEXT = {
-  button: "Move main yard here",
+  button: "Move here",
   title: "Move Main Yard Here",
-  lead: "Relocate your main yard to this location.",
   warning:
     "Relocating your yard to this outpost will destroy the outpost and all buildings on it. " +
     "Wild Monsters will claim your old main yard location.",

@@ -1,4 +1,5 @@
 import type { RelocateResponse } from "@/api/maproom";
+import type { OffsetCell } from "@/game/HexGrid";
 import { ApiError } from "@/api/http";
 import { RELOCATE_TEXT, cooldownText, countsList, shortOf, type MonsterCount } from "@/game/maproom/moveYards";
 import {
@@ -35,6 +36,8 @@ import { RESOURCE_KEYS, RESOURCE_NAMES, resourceAmount } from "@/ui/resourceIcon
 export interface RelocateDialogOptions {
   /** The outpost's monsters, lost with it. */
   readonly lost: Readonly<Record<string, number>>;
+  /** The outpost's cell, which becomes the main yard's. */
+  readonly cell: OffsetCell;
   /** How many outposts the player owns, this one included. */
   readonly outposts: number;
   /** What the player holds now; null when it is not known. */
@@ -53,6 +56,7 @@ export class RelocateDialog {
   readonly popup: Popup;
 
   private readonly options: RelocateDialogOptions;
+  private readonly reason: HTMLElement;
   private readonly cost: HTMLElement;
   private readonly choice: HTMLElement;
   private readonly confirm: HTMLElement;
@@ -72,7 +76,7 @@ export class RelocateDialog {
     this.price = ownMovePrice(options.outposts);
     this.popup = new Popup({ title: RELOCATE_TEXT.title, className: "takeover-dialog relocate-dialog kit win-maproom" });
 
-    const lead = text("p", "takeover-dialog__lead", RELOCATE_TEXT.lead);
+    const lead = text("p", "takeover-dialog__lead", `Move your main yard to ${this.place}.`);
     const warning = text("p", "relocate-dialog__warning", RELOCATE_TEXT.warning);
     warning.setAttribute("role", "note");
 
@@ -87,7 +91,7 @@ export class RelocateDialog {
     this.cost = document.createElement("ul");
     this.cost.className = "takeover-dialog__cost";
     this.cost.setAttribute("aria-label", "Price, of each resource");
-    const reason = text("p", "relocate-dialog__reason u-muted", `Price: ${movePriceReason(OWN_MOVE_BASE)}.`);
+    this.reason = text("p", "relocate-dialog__reason", "");
 
     this.payButton = button("", "btn btn--primary relocate-dialog__pay");
     this.payButton.addEventListener("click", () => this.askConfirm());
@@ -113,7 +117,7 @@ export class RelocateDialog {
     this.status.setAttribute("aria-live", "polite");
     this.status.hidden = true;
 
-    this.popup.setContent(lead, warning, lostBlock, this.cost, reason, this.choice, this.confirm, this.status);
+    this.popup.setContent(lead, warning, lostBlock, this.reason, this.cost, this.choice, this.confirm, this.status);
     this.setStep("choose");
   }
 
@@ -131,10 +135,17 @@ export class RelocateDialog {
     return this.step;
   }
 
+  /** "(240, 208)". */
+  private get place(): string {
+    const { col, row } = this.options.cell;
+    return `(${col}, ${row})`;
+  }
+
   /** The price against what the player holds now, and whether they can pay it. */
   private drawPrice(): void {
     const held = this.options.held();
     const short = held ? shortOf(held, this.price) : [];
+    this.reason.textContent = `Price: ${movePriceReason(OWN_MOVE_BASE, this.price)}.`;
     this.cost.replaceChildren(
       ...RESOURCE_KEYS.map((key) => {
         const item = document.createElement("li");
@@ -145,10 +156,9 @@ export class RelocateDialog {
       }),
     );
     const storage = storageBelowPrice(held, this.price);
-    this.shortNote.textContent = held
-      ? `Not enough ${namesOf(short.map((key) => RESOURCE_NAMES[key]))}.` +
-        (storage === null ? "" : ` ${storageBelowText("The move", this.price, storage)}`)
-      : RELOCATE_TEXT.noPool;
+    if (!held) this.shortNote.textContent = RELOCATE_TEXT.noPool;
+    else if (storage !== null) this.shortNote.textContent = storageBelowText("The move", this.price, storage);
+    else this.shortNote.textContent = `Not enough ${namesOf(short.map((key) => RESOURCE_NAMES[key]))}.`;
     this.shortNote.hidden = held !== null && short.length === 0;
     this.payButton.textContent = `Pay ${formatShort(this.price)} of each`;
     this.payButton.disabled = this.coolingDown || !this.shortNote.hidden;
@@ -157,7 +167,7 @@ export class RelocateDialog {
   private askConfirm(): void {
     const lost = countsList(this.options.lost).reduce((sum, row) => sum + row.count, 0);
     this.confirmText.textContent =
-      `Move your main yard here for ${movePriceText(this.price)}? This outpost and its buildings are destroyed` +
+      `Move your main yard to ${this.place} for ${movePriceText(this.price)}? This outpost and its buildings are destroyed` +
       (lost > 0 ? `, and its ${lost} monsters are lost.` : ".");
     this.status.hidden = true;
     this.setStep("confirm");
@@ -192,6 +202,9 @@ export class RelocateDialog {
     this.step = step;
     this.choice.hidden = step !== "choose";
     this.confirm.hidden = step === "choose";
+    // The question names the price again, so the tiles step aside for it.
+    this.reason.hidden = step !== "choose";
+    this.cost.hidden = step !== "choose";
     this.confirmButton.disabled = step === "busy";
     this.backButton.disabled = step === "busy";
     if (step === "choose") this.drawPrice();

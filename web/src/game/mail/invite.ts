@@ -116,12 +116,12 @@ export const INVITE_PAY_LABEL = "Pay and move";
 /** Accept's second step: what happens, the price and why it is that. */
 export const invitePayDetail = (deal: InviteDeal, otherName: string, cell: OffsetCell | null): string =>
   `Your main yard moves${cell ? ` to (${cell.col}, ${cell.row})` : ""} at once, for ` +
-  `${movePriceText(invitedPays(deal))} (${movePriceReason(baseOf(deal))}). ` +
+  `${movePriceText(invitedPays(deal))} (${movePriceReason(baseOf(deal), invitedPays(deal))}). ` +
   (deal.shared ? `${otherName} pays their own share. ` : "") +
   "Your outposts stay yours, and wild monsters claim your old spot. It cannot be undone.";
 
 /** The form that sends an invitation: "You pay", the sender's own share. */
-export const inviteSharePays = (price: number): string => `${movePriceText(price)} (${movePriceReason(INVITE_BASE)})`;
+export const inviteSharePays = (price: number): string => `${movePriceText(price)} (${movePriceReason(INVITE_BASE, price)})`;
 
 /** The form that sends an invitation: what it does, under the price. */
 export const INVITE_ABOUT =
@@ -157,7 +157,7 @@ export const inviteCard = (
           `replaced by their yard${hostPays(deal)}.` +
           `${until === null ? "" : ` It lapses on${when}.`}`
         : `${otherName} invites you to move your main yard onto their outpost${at(cell)}, for ` +
-          `${movePriceText(invitedPays(deal))} (${movePriceReason(baseOf(deal))})` +
+          `${movePriceText(invitedPays(deal))} (${movePriceReason(baseOf(deal), invitedPays(deal))})` +
           `${deal.shared ? `. ${otherName} pays their own share` : ""}. Your outposts stay yours, and wild ` +
           `monsters claim your old spot.${until === null ? "" : ` Answer by${when}.`}`;
       break;

@@ -701,7 +701,7 @@ describe("invitations to move in the mailbox (#205)", () => {
     expect(rows(host)[0]?.querySelector(".mail-row__truce")?.textContent).toBe("Move invitation");
     await openFirst(host);
     expect(stateOf(host)).toBe("Waiting");
-    expect(card(host)?.textContent).toContain("for 15,300,000 of each resource (15M + 1% for each outpost you own)");
+    expect(card(host)?.textContent).toContain("for 15,300,000 of each resource (15M + 1% for each of your 2 outposts)");
     expect(labels(host)).toEqual(["Accept", "Decline", "View on map"]);
     expect(host.querySelector(".mail-message__label")).toBeNull();
 
@@ -842,7 +842,7 @@ describe("invitations to move in the mailbox (#205)", () => {
 
     expect(host.querySelector(".mail-compose__fixed")?.textContent).toBe("Onto your outpost at (241, 208)");
     expect(host.querySelector(".mail-invite__share")?.textContent).toBe(
-      "You pay 15,300,000 of each resource (15M + 1% for each outpost you own)",
+      "You pay 15,300,000 of each resource (15M + 1% for each of your 2 outposts)",
     );
     expect(host.querySelector(".mail-compose")?.textContent).not.toContain("Shiny");
     const words = "Move your main yard next to mine and we can work together to dominate the world map!";

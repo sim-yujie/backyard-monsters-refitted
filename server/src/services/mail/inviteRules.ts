@@ -353,7 +353,7 @@ export const invitePriceChanged = (
 ): InviteSoftRefusal => ({
   error: 1,
   message:
-    `Your share is now ${movePriceText(price)} (${movePriceReason(base)}). ` +
+    `Your share is now ${movePriceText(price)} (${movePriceReason(base, price)}). ` +
     `Nothing was ${side === "inviter" ? "sent" : "charged"}.` +
     (oldPage ? " Reload the game to go on." : ""),
   reason: "priceChanged",

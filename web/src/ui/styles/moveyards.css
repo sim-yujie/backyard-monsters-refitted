@@ -24,7 +24,8 @@
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--colour-danger);
   border-radius: var(--radius-md);
-  background: var(--colour-danger-soft);
+  /* Dark behind the red words: the frame's seams ran through them. */
+  background: rgb(22 10 12 / 72%);
   color: var(--colour-danger);
   font-size: var(--text-sm);
   line-height: var(--leading-normal);
@@ -112,6 +113,17 @@
   min-height: 46px;
 }
 
+/* Back and the move side by side, never one above the other. */
+.relocate-dialog .takeover-dialog__actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.relocate-dialog .takeover-dialog__actions > .btn {
+  min-height: 46px;
+}
+
 /* An upright phone: "120,000,000" beside its icon keeps inside the tile. */
 @media (max-width: 620px) {
   .relocate-dialog .takeover-dialog__cost .res-amount {
@@ -119,8 +131,14 @@
   }
 }
 
+@media (max-width: 380px) {
+  .relocate-dialog__held {
+    white-space: normal;
+  }
+}
+
 /* A phone on its side: wider, the four resources in one row, and without the
-   line that repeats the title, so the price and the button show unscrolled. */
+   line under the title, so the price and the button show unscrolled. */
 @media (max-height: 500px) and (min-width: 621px) {
   .takeover-dialog.relocate-dialog {
     width: min(100%, 800px);

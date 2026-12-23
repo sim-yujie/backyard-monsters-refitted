@@ -42,9 +42,20 @@ export const invitedMovePrice = (bothPay: boolean, outposts: number): number =>
 export const movePriceText = (price: number): string =>
   `${price.toLocaleString("en-US")} of each resource`;
 
-/** Why it costs that: "30M + 1% for each outpost you own". */
-export const movePriceReason = (base: number): string =>
-  `${base / 1_000_000}M + 1% for each outpost you own`;
+/**
+ * Why a price on this base is what it is, naming the outposts counted in it:
+ * "30M + 1% for each of your 11 outposts".
+ */
+export const movePriceReason = (base: number, price: number): string => {
+  const outposts = Math.round((price - base) / (base / 100));
+  const each =
+    outposts < 1
+      ? "each outpost you own"
+      : outposts === 1
+        ? "your 1 outpost"
+        : `each of your ${outposts.toLocaleString("en-US")} outposts`;
+  return `${base / 1_000_000}M + 1% for ${each}`;
+};
 
 /**
  * What the player can store, when that is why they cannot pay: the smallest

@@ -244,7 +244,7 @@ describe("migrateBase, type=outpost", () => {
     const result = await run({ baseid: MY_OUTPOST, price: String(COST) });
     expect(result).toMatchObject({ ok: false, reason: "priceChanged", price: 30_900_000 });
     expect(result.message).toBe(
-      "the price is now 30,900,000 of each resource (30M + 1% for each outpost you own). Nothing was charged."
+      "the price is now 30,900,000 of each resource (30M + 1% for each of your 3 outposts). Nothing was charged."
     );
     untouched(400_000_000);
     // Asked again at the new price, it goes through.

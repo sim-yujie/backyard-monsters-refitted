@@ -48,7 +48,10 @@ describe("the price of moving a main yard (Beta 13)", () => {
 
   it("says the price and why", () => {
     expect(movePriceText(30_300_000)).toBe("30,300,000 of each resource");
-    expect(movePriceReason(OWN_MOVE_BASE)).toBe("30M + 1% for each outpost you own");
+    const reason = (outposts: number) => movePriceReason(OWN_MOVE_BASE, ownMovePrice(outposts));
+    expect(reason(0)).toBe("30M + 1% for each outpost you own");
+    expect(reason(1)).toBe("30M + 1% for your 1 outpost");
+    expect(reason(1_259)).toBe("30M + 1% for each of your 1,259 outposts");
   });
 
   it("names the storage only when it is why the player cannot pay", () => {

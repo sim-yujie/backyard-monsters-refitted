@@ -170,12 +170,12 @@ describe("the price (Beta 13)", () => {
   test("the words name the new price and why; an old page is told to reload", () => {
     expect(invitePriceChanged(15_450_000, 15_000_000, "invitee", false)).toEqual({
       error: 1,
-      message: "Your share is now 15,450,000 of each resource (15M + 1% for each outpost you own). Nothing was charged.",
+      message: "Your share is now 15,450,000 of each resource (15M + 1% for each of your 3 outposts). Nothing was charged.",
       reason: "priceChanged",
       price: 15_450_000,
     });
     expect(invitePriceChanged(15_450_000, 15_000_000, "inviter", true).message).toBe(
-      "Your share is now 15,450,000 of each resource (15M + 1% for each outpost you own). Nothing was sent. Reload the game to go on."
+      "Your share is now 15,450,000 of each resource (15M + 1% for each of your 3 outposts). Nothing was sent. Reload the game to go on."
     );
     expect(inviteTooDear(15_450_000, { r1: 1, r1max: 23_050_000 }).message).toBe(
       "You need 15,450,000 of each resource for your share of the move."
