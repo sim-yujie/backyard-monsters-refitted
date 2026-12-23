@@ -1,3 +1,4 @@
+import { topics } from "./data/topics";
 import { defineCollection, z } from "astro:content";
 import { glob } from "astro/loaders";
 
@@ -25,6 +26,7 @@ const guides = defineCollection({
     title: z.string(),
     /** One sentence, shown on the guides list and in search results. */
     description: z.string(),
+    topic: z.string().refine((value) => topics.some((t) => t.title === value)),
     /** Position on the guides list, lowest first. */
     order: z.number(),
     /** A monster portrait from /images/ to show on the guide's card. */

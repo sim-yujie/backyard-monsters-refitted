@@ -1,75 +1,64 @@
 ---
 title: Attacking and the Map Room
-description: Find a target, fling your monsters in and bring home the loot.
-order: 5
+description: "Try a wild tribe in Map Room 1 first. You can take home loot and keep your shield."
+topic: Raids and the map
+order: 14
 icon: /images/monsters/C7.webp
-updated: 2026-12-12
+updated: 2026-12-23
 ---
 
 ## What you need
 
-- A **Map Room**, to find targets.
-- A **Flinger**, to fling your monsters into the enemy's yard. Upgrade it to carry a bigger army.
-- Some monsters in your Housing.
+Use the **Map Room** to find a camp. The **Flinger** sends monsters from **Housing** into battle. Upgrade it to carry more at once.
+
+<div class="lineup">
+  <figure><img src="/images/yard/maproom.webp" alt="" loading="lazy"><figcaption>Map Room</figcaption></figure>
+  <figure><img src="/images/yard/flinger.webp" alt="" loading="lazy"><figcaption>Flinger</figcaption></figure>
+  <figure><img src="/images/yard/monsterhousing.webp" alt="" loading="lazy"><figcaption>Monster Housing</figcaption></figure>
+</div>
 
 ## Pick a target
 
-Tap **Map** to open your Map Room. In Map Room 1 you'll find two kinds of target:
+<img class="illustration" src="/images/yard/map.webp" alt="" loading="lazy">
 
-- **Wild monster tribes.** The Legionnaires, Kozu, Abunakki and Dreadnauts are always there to raid. A flattened tribe is back in 10 minutes.
-- **Neighbours.** The yards on your neighbour list. Anyone who attacks you joins it. Protected yards can't be attacked, and you can't attack players more than 7 levels below you.
-
-![Map Room 1: neighbours and wild tribe camps on a painted map](/images/shots/map.webp)
-
-Tap a target to see it, then tap **Attack**.
-
-> Remember: attacking another player ends your own protection. Raiding wild tribes in Map Room 1 does not.
+Tap **Map**. In Map Room 1, pick a tribe camp and tap **Attack**. If you pick a neighbour instead, attacking ends your protection. You can cancel at the shield warning.
 
 ## Fling your army
 
-1. **Pick your army** from the panel. **Fill all** loads as many monsters as your Flinger can carry.
-2. **Tap open ground** to drop them in. A red ring means you're too close to a building.
-3. Watch them go! Your monsters head for their favourite targets on their own.
-4. Use **2x** to speed the battle up.
+<img class="illustration" src="/images/yard/attack.webp" alt="" loading="lazy">
 
-Switching to another browser tab no longer pauses your attack: it keeps running.
+1. Open **Army**. Pick the monsters you want or tap **Fill all** to load as many as will fit.
+2. Tap open ground near the buildings you want to hit. If you’re too close to a building, try farther out.
+3. Watch where the first group goes before sending the next. Your monsters choose their own targets.
 
-The battle ends by itself when the yard is flattened, your monsters are all gone, or time runs out. **Retreat** ends it early and keeps whatever you've looted so far.
-
-![An attack in progress on a Kozu Tribe camp, with the army panel open](/images/shots/attack.webp)
+<span id="tips-for-your-first-raids"></span>
 
 ## Loot
 
-Your monsters carry off resources from the buildings they wreck. Harvesters and Silos are where the loot is, so monsters that go for them (like Bolt) pay off.
+To bring back resources, look for Harvesters and Storage Silos. Bolt goes for these and the Town Hall. If there’s a tower in the way, send in Octo-oozes first. They head for towers and can take the hits.
+
+![A raid under way near a yard’s outer wall](/images/yard/raid.webp)
 
 ## Map Room 2: the world map
 
-Once your Town Hall reaches **level 6**, you can upgrade your Map Room to **Map Room 2**. This moves your yard onto a big shared world map. In **Modern** it is one painted landscape with hills, forests, rivers and beaches, seen at a tilt.
+At **Town Hall level 6**, you can upgrade to **Map Room 2** and join the shared map. Destroy at least **90%** of a wild camp or a player’s outpost and use **Take over** to make it your own. Check the price on the yard’s card first.
 
-- The blue area around you is your Flinger's reach. Attacking further away costs resources.
-- Forests, rocks and marsh change a cell's defence and income. A cell next to your own cells defends a little better.
-- Tap a tribe camp or another player's yard to open its **base window**: a health bar, your Repeat plan's army and the **Take over** price.
-- Beat a wild camp or a player's outpost and you can **take it over** as your own outpost. From **90%** destroyed, **Take over** is the main button.
-- **Find** jumps to your yard, your outposts or any spot on the map.
-- **Repeat attack** on a wild camp repeats your last attack played yourself on a camp of the same tribe and level, for a Putty fee.
-- Move monsters between your yards on the map: see [Move monsters between your yards](/guides/move-monsters/).
-- On your own outpost, the **Outpost bonus** panel shows what its land, height and neighbours give it (for example Rocks: health +10%, tower damage +10%, Pebbles +25%). Tap a row for the details, or fold the panel: it stays folded on every outpost.
+![Map Room 2 in Modern, with camps on both sides of the water](/images/guides/new6-map.webp)
+
+Attacking a camp here can end your protection too. Only yards that send monsters lose their shields.
+
+[Move monsters between your yards](/guides/move-monsters/)
+
+## Repeat attack
+
+Play an attack yourself to save a plan for wild camps of that tribe and level. **Repeat attack** uses the plan for a Putty fee.
+
+You can start **100 Repeats in 23 hours**. Each one comes back 23 hours after you start it. Attacks you play by hand don’t count.
 
 ## Filter the map and find idle workers
 
-Tap **Filter** on Map Room 2.
+Open **Filter**. Under **Your outposts**, choose **Only idle workers**. Tap **Next idle** to visit the nearest outpost with a free worker, then tap again for the next one.
 
-- **Your outposts:** by Starter Kit (No kit, Regular, Mega, Ultra), or **Only idle workers**.
-- **Next idle** centres the map on the nearest outpost with a free worker, then the next one, with a count ("3 of 47"). With 12 or fewer idle, each also gets its own button.
-- **Monster camps:** **Not destroyed** or **Destroyed** (by any player; a camp regrows 12 hours later), and one or more **tribes**.
-- Cells that don't match are dimmed. **Clear all** shows the whole map again.
+<img class="narrow" src="/images/guides/map-filter.webp" alt="Map filters for outposts and monster camps" loading="lazy">
 
-**Only idle workers** and a Next idle run stay on until you turn them off, even after a reload. The other filters start empty each time you open the map.
-
-<img class="narrow" src="/images/guides/map-filter.webp" alt="The Map Room 2 filter: Only idle workers on, Next idle at 2 of 11, a button per idle outpost, Starter Kit and camp status" width="720" height="1008" loading="lazy">
-
-## Tips for your first raids
-
-- Start with wild tribes: they're always there, and attacking them in Map Room 1 keeps your protection.
-- Octo-oozes soak up tower fire, so send them in first to cover the rest of your army.
-- Test a new army on your own yard first with the **Wild Monster Baiter**. Nothing is lost.
+To find a fresh target, choose a tribe under **Monster camps** and select **Not destroyed**. **Clear all** removes the filters.

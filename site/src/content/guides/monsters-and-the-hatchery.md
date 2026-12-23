@@ -1,67 +1,54 @@
 ---
 title: Monsters and the Hatchery
-description: How to unlock, hatch, house and train the monsters in your army.
-order: 3
+description: "Pokeys are already unlocked. To make more, you need Goo and room in Monster Housing."
+topic: Monsters and champions
+order: 9
 icon: /images/monsters/C1.webp
-updated: 2026-12-19
+updated: 2026-12-23
 ---
 
-## Your first monster: the Pokey
-
-Every yard starts with the **Pokey** unlocked. Pokeys are slow and small, but what they lack in strength they make up for in numbers. Bob gives you 15 of them during the guided start.
-
-## Every monster building has its own window
-
-Tap a monster building on your yard. Its window opens on the building's job, with **Upgrade** as the second tab, as in the original game: the Locker opens on **Unlock**, a Hatchery on **Hatch**, the Housing on **Housing**, the Juicer on **Juice**, the Academy on **Train**, the Lab on **Lab** and the Champion Cage on **Champion**.
-
-## Unlock new monsters in the Monster Locker
-
-The **Monster Locker** is where you unlock new kinds of monster. Each unlock takes putty and some time, and you can unlock one at a time. Stronger monsters need a higher-level Locker.
+<span id="your-first-monster-the-pokey"></span><span id="every-monster-building-has-its-own-window"></span>
 
 ## Hatch them in the Hatchery
 
-A **Hatchery** turns goo into monsters.
+Tap the **Hatchery** itself. On **Hatch**, pick a Pokey and choose how many to add to the queue. Check your Goo if you can’t add more.
 
-- Pick a monster and how many you want. You can queue several and come back later.
-- Each monster costs goo, so keep your Goo Factories busy.
-- More Hatcheries let you hatch more at once.
-- A **Hatchery Control Centre** runs them all from one queue: see [Hatchery Control Centre levels 2 and 3](/guides/hatchery-control-centre/).
+<div class="lineup">
+  <figure><img src="/images/yard/monsterlocker.webp" alt="" loading="lazy"><figcaption>Monster Locker</figcaption></figure>
+  <figure><img src="/images/yard/hatchery.webp" alt="" loading="lazy"><figcaption>Hatchery</figcaption></figure>
+  <figure><img src="/images/yard/monsterhousing.webp" alt="" loading="lazy"><figcaption>Monster Housing</figcaption></figure>
+</div>
 
-![The Hatchery window: five Hatcheries busy with D.A.V.E.s, the queue in the wooden rack, and every monster to pick from](/images/shots/hatchery.webp)
+Each Hatchery has its own queue until you build a **Hatchery Control Centre**. Then you can run them together and save an army as a preset.
+
+**Clear all** refunds the Goo for monsters still waiting. The one hatching keeps going.
+
+[How to save and send a preset](/guides/hatchery-control-centre/)
 
 ## Give them somewhere to live
 
-Hatched monsters move into **Monster Housing**. When your Housing is full, hatching waits until there is room, so build and upgrade Housing as your army grows.
+If hatching stops with monsters still in the queue, check **Monster Housing**. Build more or upgrade it to make room. The **Monster Juicer** turns spare monsters back into Goo.
 
-![The Housing window: one bar for all your Housing, numbered 1 to 4, and your army as cards](/images/shots/pens.webp)
+## Unlock new monsters in the Monster Locker
 
-Need space? The **Monster Juicer** turns monsters you no longer want back into goo. Tap the Juicer itself to open it.
-
-## Make them stronger
-
-- The **Monster Academy** trains a monster type to a higher level: more health and more damage.
-- The **Monster Lab** researches a special ability for one monster type at a time.
-
-## Champions
-
-Build a **Champion Cage** to raise a champion: one big, powerful monster that fights alongside your army. It is ready at once. Feed your champion every day to keep it growing.
-
-When it attacks, you choose what it goes for: see [Champion Modes](/guides/champion-modes/).
-
-In the Champion Cage, switch **Stats** to **Story** to read your champion's story.
-
-![The Champion Cage with Story picked: Fomor's story](/images/guides/champion-story.webp)
-
-Gorgo, Drull, Fomor and Korath each learn **3 abilities**, unlocked with champion crystals from events: see [Champion abilities and crystals](/guides/champion-abilities/).
+Spend Putty in the **Monster Locker** to unlock one type at a time. If you can’t unlock the one you want, check the Locker level it needs.
 
 ## A few early monsters
 
-Each monster has a favourite target. Mix them so every part of an enemy yard gets hit.
+Pokeys go for anything. Send Octo-oozes after towers and Bolts after resources.
 
-| Monster | Good at | Favourite target |
-| --- | --- | --- |
-| Pokey | Swarming in big numbers | Anything |
-| Octo-ooze | Soaking up tower fire so others can get through | Defensive towers |
-| Bolt | Running ahead of the pack | Harvesters, Town Halls and Silos |
-| Eye-ra | Blowing up next to walls | Walls |
-| Ichi | Shrugging off damage from towers and traps | Defensive towers |
+![Pokey through Eye-ra in Modern and Classic, with the Goo cost for each](/images/guides/new-classic.webp)
+
+## Make them stronger
+
+Open the **Monster Academy** to train a type of monster. To give it a special ability, open the **Monster Lab** and pick a research project. For example, **Swarm** lets Pokeys attack faster when five or more hit the same target.
+
+## Champions
+
+Build a **Champion Cage** and choose a champion to raise. Raising one is free. You can feed it in the Cage to help it grow. Switch from **Stats** to **Story** to read about it.
+
+![The Story view in the Champion Cage](/images/guides/champion-story.webp)
+
+[Choose a champion’s targets](/guides/champion-modes/)
+
+[See the champions in 3D and learn their abilities](/guides/champion-abilities/)

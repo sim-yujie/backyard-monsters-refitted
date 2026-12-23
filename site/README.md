@@ -16,7 +16,7 @@ The homepage fetches the weekly player count from the game API when it renders. 
 ## Adding content
 
 - **Changelog entry:** add `src/content/changelog/<yyyy-mm-dd>-<short-name>.md` with `title` and `date` in the front matter, then plain Markdown. Newest entries show first; the home page lists the latest two.
-- **Guide:** add `src/content/guides/<address>.md` with `title`, `description`, `order` (position on the list), `updated` (the day you last changed it, `yyyy-mm-dd`; it feeds the sitemap and search data) and optionally `icon` (an image under `public/images/`). The file name becomes `/guides/<address>/`.
+- **Guide:** add `src/content/guides/<address>.md` with `title`, `description`, `topic` (one of the names in `src/data/topics.ts`), `order` (reading order across all topics), `updated` (the day you last changed it, `yyyy-mm-dd`; it feeds the sitemap and search data) and optionally `icon` (legacy image metadata). The file name becomes `/guides/<address>/`.
 - Either kind can carry `draft: true` to keep it off the built site.
 
 ## Search engines
@@ -29,8 +29,21 @@ Every page carries structured data (JSON-LD, built from `src/data/schema.ts`) de
 
 ## Images
 
-All images are pre-sized WebP files in `public/images/` (screenshots 1280x720 in `shots/`). A `<Shot name="...">` on the home page shows `public/images/shots/<name>.webp`, or a "Screenshot coming soon" box until that file exists. `public/og.jpg` is the 1200x630 share picture.
+The shared header uses the yard and two other game views in `public/images/yard/`. Only the selected large image loads. The other views start as thumbnails. The story is at `/three-months/`. The 1200x630 share picture is `public/og.jpg`.
 
-## Font
+## Turnable models
 
-Headings and buttons use Titan One by Rodrigo Fuenzalida, the same file as the game (`public/fonts/titan-one/`), under the SIL Open Font License 1.1 (`OFL.txt` beside it), which allows web use and self-hosting. Body text uses the reader's system font.
+Each model under `public/models/` has a square WebP poster and a matching binary file. Keep the poster angle in `src/components/Models.astro` in sync. The first tap, horizontal drag or keyboard turn imports `turn.ts` and fetches just that model. The canvas draws only on input. The poster also works without JavaScript or WebGL.
+
+The binary format is little-endian. Two uint32 values give the vertex count and index count. Each vertex is 18 bytes, in this order.
+
+- Three signed normalized int16 coordinates, Z up and centred in the unit sphere.
+- Three signed normalized int8 normals and a padding byte.
+- Four uint8 colour bytes. Alpha selects vertex colour (0) or texture (255).
+- Two unsigned normalized uint16 texture coordinates.
+
+Next come uint16 triangle indices and, for textured models, the WebP atlas filling the rest of the file. The towers use vertex colours only.
+
+## Fonts
+
+Headings and buttons use Titan One. Body text uses Nunito. Both are self-hosted with their SIL Open Font License notices in `public/fonts/`.

@@ -1,0 +1,40 @@
+---
+interface Props {
+  subject: string;
+  before: string;
+  after: string;
+}
+const { subject, before, after } = Astro.props;
+---
+
+<div class="pair">
+  {["then", "now"].map((tag, i) => (
+    <figure>
+      <img
+        src={"/images/yard/" + subject + "-" + tag + ".webp"}
+        alt={i ? after : before}
+        width="882"
+        height="382"
+        loading="lazy"
+      />
+    </figure>
+  ))}
+</div>
+<style>
+  .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 30px 0;
+  }
+  .pair figure img {
+    width: 100%;
+    margin: 0 !important;
+    border: 3px solid #473421;
+  }
+  @media (max-width: 650px) {
+    .pair {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

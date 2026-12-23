@@ -1,45 +1,50 @@
 ---
 title: Getting started
-description: Make an account, follow Bob through your first few minutes, and learn what to do next.
+description: "Bob will help you build a tower and send your first 15 Pokeys into battle."
+topic: Start here
 order: 1
 icon: /images/bob.webp
-updated: 2026-10-11
+updated: 2026-12-23
 ---
 
 ## Make an account
 
-Go to [play.bymrevamped.com](https://play.bymrevamped.com) and choose **Create account**. You need a username, an email address and a password. That's it: the game runs in your browser, so there is nothing to download.
+<img class="illustration" src="/images/yard/bob.webp" alt="" loading="lazy">
 
-> **Open beta:** the game is still being built and things may break. We plan to keep your progress after the beta. A serious exploit or lost data could force a rollback to an earlier save; if that ever happens, we will announce it.
+Open [play.bymrevamped.com](https://play.bymrevamped.com) and choose **Create account**. Pick a username other players can see. Enter your email address and a password. You can play in the browser on your phone or computer.
 
 ## The guided start with Bob
 
-The first time you play, Bob, a friendly green monster, takes you through the basics. It takes about eight minutes. Bob points at each button with his hand, and the game pays for everything along the way. Here's what you'll do:
+Follow Bob’s hand. If you skip the guide, you miss his free army and gifts.
 
-![Bob, the green guide monster, asking you to tap Collect all while his hand points at it](/images/shots/guided-start.webp)
+1. Tap **Collect all** to pick up the Twigs. Harvesters stop when they fill up.
+2. Open **Build**. Place a **Sniper Tower** and finish it for free. Watch what happens when the Legionnaires get close.
+3. Build **Monster Housing** for the Pokeys Bob gives you. Then build a **Map Room** to find the Legionnaires and a **Flinger** to send your army over.
 
-1. **Collect** the twigs your Twig Snapper has made.
-2. **Build a Sniper Tower**, then finish it for free.
-3. **Watch a wild tribe attack.** Some Legionnaire scouts raid your yard, and your new tower sees them off.
-4. **Build Monster Housing.** Bob gives you 15 free Pokeys to move in.
-5. **Build a Map Room and a Flinger**, so you can find your enemies and fling monsters at them.
-6. **Lead your first raid** on a practice Legionnaire camp that only you can see. If it goes wrong, Bob gives you a fresh squad to try again.
-7. **Claim your Goals.** You finish several along the way, and they pay out big rewards.
+<div class="lineup">
+  <figure><img src="/images/yard/monsterhousing.webp" alt="" loading="lazy"><figcaption>Monster Housing</figcaption></figure>
+  <figure><img src="/images/yard/maproom.webp" alt="" loading="lazy"><figcaption>Map Room</figcaption></figure>
+  <figure><img src="/images/yard/flinger.webp" alt="" loading="lazy"><figcaption>Flinger</figcaption></figure>
+</div>
 
-You can skip the guided start, but you'll miss Bob's free army and the gifts.
+## Your first attack
+
+<img class="illustration" src="/images/yard/map.webp" alt="" loading="lazy">
+
+Tap **Map**. Pick the glowing Legionnaire camp, then **Attack**. It’s a practice camp just for you.
+
+On a phone, tap **Army** if you can’t see your Pokeys. Tap **Fill all**. Now tap **inside the glowing box** in the camp. Your Pokeys take it from there.
+
+Lost the fight? Tap **Try again** for 15 fresh Pokeys. When you win, tap **Return Home** and collect your rewards under **More**, then **Goals**.
 
 ## Your first week is protected
 
-New yards are protected for **7 days**. Other players can't attack you while it lasts, so use the time to build up your defences and your army.
-
-Be careful: **attacking another player ends your protection early.** Raiding wild tribes from your Map Room does not.
+Other players can’t attack your new yard for **7 days**. Attacking a player ends that protection early. You can raid wild tribes in **Map Room 1** and keep your shield.
 
 ## What to do next
 
-- **Open Goals.** The Goals button always shows what to do next, and every goal pays a reward.
-- **Collect often.** Harvesters fill up and then stop, so empty them whenever you visit.
-- **Keep your workers busy.** Every building or upgrade needs a free worker. Short jobs with 5 minutes or less to go finish for free.
-- **Grow your Town Hall.** Upgrading it unlocks more buildings and lets you build more of each.
-- **Tap the ? button** on any screen to see its tips again.
+<img class="illustration" src="/images/yard/board.webp" alt="" loading="lazy">
 
-Next, read about [resources and buildings](/guides/resources-and-buildings/).
+Tap **Board** and open **Today** to claim your daily Shiny. If your next building costs more than you can hold, build a Storage Silo.
+
+[How to gather and store resources](/guides/resources-and-buildings/)

@@ -1,9 +1,10 @@
 ---
 title: Upgrade many walls at once
 description: Press Upgrade walls, pick the walls you want, and raise them all in one go, with no waiting.
-order: 7
+topic: Your yard
+order: 6
 icon: /images/guides/walls-card.webp
-updated: 2026-11-27
+updated: 2026-12-23
 ---
 
 ## 1. Press Upgrade walls
@@ -15,7 +16,7 @@ Two ways in:
 - **Click any wall** on your yard, then **Upgrade walls** in its pop-up. That wall is already picked.
 - Or tap **Layout** (or press the **P** key), then **Upgrade walls** in the planner's bottom bar. On a phone it is under **More**.
 
-![The Layout button on the yard, next to Build](/images/guides/walls-layout.webp)
+<img class="illustration" src="/images/yard/layout.webp" alt="Layout" loading="lazy">
 
 ## 2. Pick a level, then your walls
 

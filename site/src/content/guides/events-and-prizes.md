@@ -1,21 +1,24 @@
 ---
 title: Events and the event prize
-description: "Four events coming in the weeks ahead. Clear one and pick a Spurtz Cannon or a champion crystal."
-order: 12
+description: How to win a Spurtz Cannon or a champion crystal.
+topic: Events and extras
+order: 18
 icon: /images/guides/events-card.webp
-updated: 2026-12-19
+updated: 2026-12-23
 ---
 
-Four events come in the weeks ahead, **one at a time**. Once an event is scheduled, the **Events** tab of the **Notice Board** (the **BOARD** button) shows when it starts.
+Open **Board** and tap **Events** to see what’s running. Check **Coming up** for start times. These four events let you choose a prize when you clear them.
 
 ## The four events
 
 | Event | Goal to clear | Length |
 | --- | --- | --- |
-| **Wild Monster Invasion** | Hold off 30 waves (+ 2 bonus waves) | 7 days |
-| **Wild Monster Invasion 2** | Hold off 30 Inferno waves (+ 2 bonus waves) | 7 days |
+| **Wild Monster Invasion** | Hold off 30 waves | 7 days |
+| **Wild Monster Invasion 2** | Hold off 30 Inferno waves | 7 days |
 | **Brukkarg War** | Hold off 25 waves, then beat the 5th Brukkarg yard | 5 days |
 | **Monster Madness** | Score 100M takeover points on Map Room 2 | 7 days |
+
+Both Invasions have two bonus waves. You earn your choice of prize at wave 30.
 
 ## Start each wave yourself
 
@@ -34,12 +37,12 @@ Open the **Notice Board**'s **Events** tab and tap **Start wave N** on the event
 
 ## Choose your prize
 
-Each clear gives **one pick**:
+Each clear gives **one pick**.
 
 <ul class="cards">
   <li>
     <h3>Spurtz Cannon</h3>
-    <p>A new cannon, free. Up to <strong>two</strong> in your main yard.</p>
+    <p>A free cannon. Up to <strong>two</strong> in your main yard.</p>
   </li>
   <li>
     <h3>Tier up</h3>

@@ -1,56 +1,44 @@
 ---
 title: Defending your yard
-description: Towers, walls, traps and protection, and how to test your defences before anyone else does.
-order: 4
+description: "Wild tribes and other players can take your resources. Make them walk past your towers to get to the loot."
+topic: Your yard
+order: 5
 icon: /images/monsters/C10.webp
-updated: 2026-12-12
+updated: 2026-12-23
 ---
-
-## Why defence matters
-
-Wild monster tribes and other players can raid your yard and carry off your resources. Good defences make them pay for every step.
-
-Wild raids grow stronger each time you hold one off well: see [Threat raids](/guides/threat-raids/). Your Inferno yard gets raids from Moloch: see [Moloch's raids on your Inferno yard](/guides/moloch-raids/).
-
-## Towers
-
-Towers fire at any monster that comes into range. Find them on the **Defensive** tab of the Build menu.
-
-- **Sniper Tower:** your first tower, and the one Bob helps you build.
-- **Cannon Tower**, **Tesla Tower**, **Laser Tower**, **Railgun** and the **Aerial Defense Tower** unlock as your Town Hall grows.
-- **Spurtz Cannons** are won as an event prize, up to two in your main yard: see [Events and the event prize](/guides/events-and-prizes/).
-
-Upgrade towers to make them stronger.
 
 ## Walls and traps
 
-- **Blocks** are walls. Use them to slow attackers down and steer them past your towers.
-- **Booby Traps** and **Heavy Traps** hide in the grass and go off when monsters walk over them.
+<img class="illustration" src="/images/yard/block.webp" alt="" loading="lazy">
 
-Walls and traps don't need a worker: they finish as soon as you place them.
+Walls and traps go up at once without a worker. Use **Blocks** to slow monsters down. Leave a gap in range of your towers and put a **Booby Trap** on the way in. Watch where the monsters go before you spend more on walls.
 
-To raise a whole wall at once, see [Upgrade many walls at once](/guides/upgrade-many-walls/).
+[Upgrade a whole wall at once](/guides/upgrade-many-walls/)
 
 ## The Monster Bunker
 
-A **Monster Bunker** holds some of your monsters as defenders. Move monsters in from Housing, and they will help fight off attackers.
+<img class="illustration" src="/images/yard/bunker.webp" alt="" loading="lazy">
 
-## Protection
-
-When your yard is **protected**, other players can't attack it.
-
-- New yards start with **7 days** of protection.
-- You can buy more protection in the shop. It stacks on top of what you have.
-- **Attacking another player ends your protection.** Raiding wild tribes in Map Room 1 does not.
+Move monsters from Housing into a **Monster Bunker**. They come out to fight when your yard is attacked.
 
 ## Test your defences with the Baiter
 
-The **Wild Monster Baiter** lets you make up any army and send it at your own yard, so you can see how your defences hold. Nothing is lost, so try as many times as you like.
+Pick an army in the **Wild Monster Baiter** and send it at your own yard. It’s a test, so you lose nothing. Move a wall and try the same army again.
 
-In the Baiter's **Invite** tab you can also invite **friends and alliance mates** to test your yard for 24 hours, with a free army. Their replays and reports show in **Results**.
+Use **Invite** to let friends or alliance mates try for 24 hours with a free army. Look in **Results** for their replays.
+
+## Protection
+
+Your new yard has **7 days** of protection from other players. Attacking a player ends it early. Raids on wild tribes in **Map Room 1** keep your shield. Watch for the shield warning when you move to **Map Room 2**.
 
 ## After an attack
 
-You'll get an attack report in your mail. Damaged buildings stop working until you repair them: when you next visit the yard, the **Call the repairman!** window has a **Repair now** button (free, done within 1 hour). To finish at once, use Shiny in the Shop. You can also tap a building to repair it.
+<img class="illustration" src="/images/yard/board.webp" alt="" loading="lazy">
 
-Tip: in a player's mail thread you can propose a **truce**. While it lasts, neither of you can attack the other.
+Open the **Notice Board** and choose **See all attacks** for attack reports. Look for the side where monsters got through. Try moving a tower closer before your next test.
+
+In **Call the repairman!**, choose **Repair now**. Repairs are free and take up to an hour. The Shop charges Shiny to finish right away.
+
+[How Threat changes wild raids](/guides/threat-raids/)
+
+[How Moloch attacks in the Inferno](/guides/moloch-raids/)

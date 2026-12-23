@@ -23,6 +23,7 @@ export const GET: APIRoute = async () => {
     { path: "/support/" },
     { path: "/support/thanks/" },
     { path: "/credits/" },
+    { path: "/three-months/", lastmod: "2026-12-23" },
     ...guides.map((g) => ({ path: `/guides/${g.id}/`, lastmod: day(g.data.updated) })),
   ];
   const body =

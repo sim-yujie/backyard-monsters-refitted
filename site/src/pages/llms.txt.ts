@@ -36,6 +36,7 @@ export const GET: APIRoute = async () => {
     "## More",
     "",
     `- [Home page](${abs("/")}): what the game is, screenshots, a gameplay clip and these questions.`,
+    `- [Three months in](${abs("/three-months/")}): what making the game taught its creator.`,
     `- [Changelog](${abs("/changelog/")}): every update, in plain language.`,
     `- [Support us](${abs("/support/")}): what running the game costs and how to help.`,
     `- [Thank you](${abs("/support/thanks/")}): the supporters who help keep the game online.`,

@@ -1,14 +1,15 @@
 ---
 title: Champion Modes
 description: "Offensive, Hybrid or Defensive: choose what your champion goes for when it attacks."
-order: 8
+topic: Monsters and champions
+order: 11
 icon: /images/guides/champion-modes-card.webp
-updated: 2026-12-04
+updated: 2026-12-23
 ---
 
 ## Pick a Mode before you attack
 
-In the attack screen, every champion in your army list has a **Mode** box. Pick one. Your champion keeps it for the next attack.
+In the attack screen, look for the **Mode** box in your champion’s row. Krallen has no Mode. Your champion keeps it for the next attack.
 
 <img class="narrow" src="/images/guides/champion-modes-pick.webp" alt="The army list in the attack screen: Fomor and Drull, each with a Mode box set to Hybrid" width="519" height="280" loading="lazy">
 
@@ -18,17 +19,17 @@ In the attack screen, every champion in your army list has a **Mode** box. Pick 
   <li>
     <img class="icon" src="/images/guides/icon-swords.webp" alt="" width="56" height="56">
     <h3>Offensive</h3>
-    <p>Goes for <strong>towers</strong> first. Finishes off hurt buildings. Ignores danger.</p>
+    <p>Favours <strong>towers</strong> and hurt buildings.</p>
   </li>
   <li>
     <img class="icon" src="/images/guides/icon-swords.webp" alt="" width="56" height="56"><img class="icon" src="/images/guides/icon-shield.webp" alt="" width="56" height="56">
     <h3>Hybrid</h3>
-    <p>Hits the <strong>nearest</strong> target, like champions always have. Every champion starts here.</p>
+    <p>Usually hits the <strong>nearest</strong> target. Every champion starts here.</p>
   </li>
   <li>
     <img class="icon" src="/images/guides/icon-shield.webp" alt="" width="56" height="56">
     <h3>Defensive</h3>
-    <p>Stays <strong>out of tower fire</strong>, sticks with its monsters, skips towers it can't beat.</p>
+    <p>Tries to stay <strong>out of tower fire</strong> and near its monsters.</p>
   </li>
 </ul>
 
