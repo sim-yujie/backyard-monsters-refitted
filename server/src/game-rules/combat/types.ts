@@ -633,6 +633,14 @@ export interface RaidEvent {
    * reads only waves that land something).
    */
   readonly retreat?: true;
+  /**
+   * Brukkarg's catapult (Brukkarg War, beta 13, `brukkarg.ts`): the `BOMBS` id
+   * he fires at the yard. On this tick the engine picks the spot, the biggest
+   * group of towers still standing; the shot leaves
+   * {@link CATAPULT_WARN_SECONDS} later, whatever has fallen by then. With no
+   * tower standing he holds his fire. Set on a wave of no monsters.
+   */
+  readonly shot?: string;
 }
 
 /** A wild champion in a raid wave ({@link RaidEvent.champion}). */

@@ -1,6 +1,7 @@
 {
   "files": {
     "brain.ts": "d2c7886a4178074e20e26fbb3c5a51cb2096d2a932402e3da0d440e346865061",
+    "brukkarg.ts": "0b17389cd99f30751e217018c41919b6a201d05b797d9be4051d7410a6f89de4",
     "championAbilities.ts": "85ea1b247904cad64b304997fabce516bb348d6bd054a546accff6745e92a54b",
     "champions.ts": "09a37f4c851edbb83351dfe44ac6097cce0ae40e86066155d82e9ac57ea2edb7",
     "combatStatsData.ts": "f69407989f2efd148017a6f3a8746daf5fa1831220a8a489ec21f22ef28140ee",
@@ -10,31 +11,31 @@
     "descentBurn.ts": "2ac69175de2f35de659649071858dc26a4b552c909df70a0c0bea900fe2e4a5c",
     "digest.ts": "5b989c2765d079953fa20f07589fa378c11af5ab28885e2cfa7fba6e63e5b752",
     "dropZone.ts": "149570c396a34d3b6ce40100e9750fb98ff0e7f2834acf2cd5eedebf0d2ba907",
-    "engine.ts": "6fe5cd50ebcf5cae90645812f019ec26596168d34c358e627a1454a1f7b75988",
+    "engine.ts": "ea7035b272a4bc20896ea874d44daa86486371af0108743d001d179f4acc6a8f",
     "frost.ts": "317661cf69ad395dadb72d8b9b4c9542e3983a22f6493fe55ba88165606b60c0",
     "frostmaw.ts": "3346bf73238e6ad753d8c84a9327a66acce29b101d4b3c41d43f06dc9a73602e",
     "grid.ts": "6fc90bca8b8720eec27ab285c44363c1df9277a4426ffd91f081f75eee3a8c5e",
     "habits.ts": "06c7902fc8bd8faca5e6e3edaed6333281af61a9ade2059d7a222dcded0c177a",
-    "index.ts": "80709795679549e422abbaff7f8eb45aba6245fc613983b1fddc69e8f71ee977",
+    "index.ts": "59b84fd4153914c02a5db1c4091aac74d05021a2d622bfc840de346e8b9490bd",
     "jars.ts": "5875814fae684686f94e840183c1c9b360f143affcedabb84eaf20ff65f2b26c",
     "landFeatures.ts": "5773a36a15c46545adbd6b46edc22def670046eeb06e0b172b00edbfb62966ef",
     "potential.ts": "a2639f6232018129fae302c9414b82e3c9e2ddc73e8d88de43dba3cb20b8d378",
     "reach.ts": "d91da0c6bdb027c845b86daeca9b714d5d227393f24b762b0e7f15471651b22b",
-    "replay.ts": "5b95bfea9206eac890d1b21884404d0d0073bd074e72b60f9e7754f0e30294fd",
+    "replay.ts": "2b92c946fa17e69e2d320df1551a53986c8d41bd3ed9504d2ad119c35d01dd9b",
     "report.ts": "222123b7867e1dda507c28e9e79033db5c2fbb4d6aba9f902d10bf9fa18fdecd",
     "rng.ts": "f9e813c674fd46b30904fca04d9a77005e0b3ed8286f91b8732aaa405d641f1d",
-    "rulesCompat.ts": "e01ba4a9551f62598d922e238f3ed42ea3fd0f5350cd459003ffd9fef55f6ea4",
+    "rulesCompat.ts": "50c99ac08f6de72c0cd5ff5bab2def0a6b711e0c27d71b40686d438bff024fee",
     "sessionEnd.ts": "220d0bd7f233e6bb99ee1fc5d779b51901add47001c62b2b112ec3babbaa37a9",
     "siege.ts": "37711bb07325f33bf0c0007205931668fdc5c9bad6d162ed0f7acff958c0521d",
     "specialMoves.ts": "feae0fe43e4544c5126856e6e8086473d8129eef85f4a8b70b68010ac28135c3",
     "stance.ts": "dfd5d648a7936cb63e767845359f1c592ce36bdb88b9e85d7e974f31a804facd",
-    "stats.ts": "981347eb4bf9349cdedcd56c6888fbda07a9e0e1fda3b3d89b81da08def1857e",
+    "stats.ts": "ba855a9eb67633cbb1d6c11095984f338471325ecc6aa4d8ba6961a482302822",
     "targeting.ts": "958db00651c30d2867c63b33a48a72e26adda02e18f6256efc9b1555761f8b77",
-    "types.ts": "5a03a35de37ace8ca055f3f98be4a64b6708ab86b2ffbe9cca951e976145e5f4",
+    "types.ts": "caa65b0911698269049d50d3031b0948d4574fe8afb10838fe7c5d725376e2db",
     "vacuum.ts": "4009567f942acbfbb4ed22f9934e3c2b38dc69a9fa2a9cfcb8145d43193be999",
     "wildChampions.ts": "4fa129d581f2b2e39f48918b54b7fe0910215e2714605dc4eb5cea9431af9d3c",
-    "yard.ts": "8eac2451bf5a316b8f8abb87f0d42e5756d19f61753a7c98ae838742cf7d0745"
+    "yard.ts": "f98eba5cd9e0c02f52a184b90eb59c747c02c4e111e400e780f4f7c3c99106e2"
   },
-  "count": 34,
-  "version": "6911a2cd02932ea0"
+  "count": 35,
+  "version": "16c4ea7e255cd1c8"
 }

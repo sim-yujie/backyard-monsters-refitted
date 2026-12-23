@@ -15,6 +15,7 @@ import {
   overlappingBuildings,
   toCombatYard,
   type Battle,
+  type BrukkargPowers,
   type BuildingHealthMap,
   type CombatYard,
   type EngineYard,
@@ -112,6 +113,11 @@ export interface AbandonedInput {
    * (the Ice Throne's Krampus). Absent anywhere else.
    */
   frostmaw?: boolean;
+  /**
+   * What the ordinary towers of a Brukkarg War yard can do
+   * (`BattleOptions.brukkarg`). Absent anywhere else.
+   */
+  brukkarg?: BrukkargPowers;
   /**
    * Events, by their index in the log once in tick order, before which the
    * battle's flattened buildings are noted ({@link AbandonedOutcome.fallenBefore}):
@@ -448,6 +454,7 @@ export const replayAbandonedAttack = (
       ...battleDefence(input.defence),
       ...(input.descentYard !== undefined && { descentYard: input.descentYard }),
       ...(input.frostmaw === true && { frostmaw: true }),
+      ...(input.brukkarg && { brukkarg: input.brukkarg }),
       ...(input.flashKrallen === false && { flashKrallen: false }),
       ...(input.wholeHealth === false && { wholeHealth: false }),
       ...(input.wholeZombieHealth === false && { wholeZombieHealth: false }),

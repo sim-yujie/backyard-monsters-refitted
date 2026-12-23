@@ -333,8 +333,9 @@ const FOMOR_AERIAL_FIRST_RULES: readonly string[] = ["e44cabcd987c9e9c", "70195a
  * with the abilities his Monster Madness crystals unlocked (owner, 20 Dec
  * 2026, patch 12.4; `BattleOptions.krampusCrystals`): 12.4's own,
  * `360e219400be7aa3`, which bug #103's fix replaced, and beta 12.5's and
- * 12.6's, `9a8915907a969c6d`, which the Goo Jam (beta 13) replaced. An attack started under these rules or one listed here fights
- * him by his crystal count; one started under any older rules (12.3's
+ * 12.6's, `9a8915907a969c6d`, which the Goo Jam (beta 13) replaced, and
+ * the Goo Jam's, `6911a2cd02932ea0`, which Brukkarg War's powers (beta 13)
+ * replaced. An attack started under these rules or one listed here fights him by his crystal count; one started under any older rules (12.3's
  * `9f05c4c5b956e6fd` among them, though it is listed as compatible,
  * `rulesCompat.ts`) fights him by his level, as it was fought.
  *
@@ -343,27 +344,29 @@ const FOMOR_AERIAL_FIRST_RULES: readonly string[] = ["e44cabcd987c9e9c", "70195a
  * gate would let its attacks fight him by crystals. When a later change moves
  * the version again, list the one it replaces here.
  */
-const KRAMPUS_CRYSTALS_RULES: readonly string[] = ["360e219400be7aa3", "9a8915907a969c6d"];
+const KRAMPUS_CRYSTALS_RULES: readonly string[] = ["360e219400be7aa3", "9a8915907a969c6d", "6911a2cd02932ea0"];
 
 /**
  * The older rules versions under which a Housing Bunker's defender that walks
  * back in already keeps its health (bug #103, `BattleOptions.housedWounds`).
  * Beta 12.5's and 12.6's, `9a8915907a969c6d`, the first, which the Goo Jam
- * (beta 13) replaced. An attack started under any older rules heals it there, as it was fought; like the list above, the gate does not
+ * (beta 13) replaced, and the Goo Jam's, `6911a2cd02932ea0`, which Brukkarg
+ * War's powers replaced. An attack started under any older rules heals it there, as it was fought; like the list above, the gate does not
  * read "or a compatible one", since 12.3's and 12.4's stay compatible. When a
  * later change moves the version again, list the one it replaces here.
  */
-const HOUSED_WOUNDS_RULES: readonly string[] = ["9a8915907a969c6d"];
+const HOUSED_WOUNDS_RULES: readonly string[] = ["9a8915907a969c6d", "6911a2cd02932ea0"];
 
 /**
  * The older rules versions under which an outpost already gives only what its
  * owner's bank holds (owner, 22 Dec 2026, `BattleOptions.outpostBank`).
  * Beta 12.5's and 12.6's, `9a8915907a969c6d`, the first, released with bug
- * #103's fix, which the Goo Jam (beta 13) replaced. An attack
+ * #103's fix, which the Goo Jam (beta 13) replaced, and the Goo Jam's,
+ * `6911a2cd02932ea0`, which Brukkarg War's powers replaced. An attack
  * started under any older rules pays out as it was fought. When a later
  * change moves the version again, list the one it replaces here.
  */
-const OUTPOST_BANK_RULES: readonly string[] = ["9a8915907a969c6d"];
+const OUTPOST_BANK_RULES: readonly string[] = ["9a8915907a969c6d", "6911a2cd02932ea0"];
 
 /**
  * The older rules versions that already fight Krallen by patch 8.6's rules
@@ -403,6 +406,7 @@ export const battleReplayInput = ({
   left,
   descentYard,
   frostmaw,
+  brukkarg,
   fightOn,
   serverPlan,
 }: {
@@ -416,6 +420,8 @@ export const battleReplayInput = ({
   descentYard?: number;
   /** A Frozen Wasteland yard (`AbandonedInput.frostmaw`): fought under the Frostmaw rules. */
   frostmaw?: boolean;
+  /** What a Brukkarg War yard's towers can do (`AbandonedInput.brukkarg`). */
+  brukkarg?: AbandonedInput["brukkarg"];
   /** A Repeat attack fights on past `tick` (`AbandonedInput.fightOn`, bug #77). */
   fightOn?: boolean;
   /**
@@ -501,6 +507,7 @@ export const battleReplayInput = ({
     ...(session?.defenderForces && { defence: session.defenderForces }),
     ...(descentYard !== undefined && { descentYard }),
     ...(frostmaw === true && { frostmaw: true }),
+    ...(brukkarg && { brukkarg }),
     ...(fightOn === true && { fightOn: true }),
     // Krallen keeps her route and turns only on a defender that reaches or
     // hits her (patch 8.6) only in an attack started under these rules.
