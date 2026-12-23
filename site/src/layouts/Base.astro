@@ -114,15 +114,11 @@ const view = scenes.find(({ id }) => id === scene)!;
       )}
       <header>
         <div class="inner">
-          <a class="brand" href="/" aria-label={(home ? "BYM Revamped" : SITE.name) + ", home"}>
+          <a class="brand" href="/" aria-label={SITE.name + ", home"}>
             <img src="/images/yard/pokey.webp" width="68" height="60" alt="" />
-            {home ? (
-              "BYM Revamped"
-            ) : (
-              <span>
-                Backyard Monsters <b>Revamped</b>
-              </span>
-            )}
+            <span>
+              Backyard Monsters <b>Revamped</b>
+            </span>
           </a>
           <nav aria-label="Main">
             {nav.map(

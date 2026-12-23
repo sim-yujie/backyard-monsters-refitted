@@ -1,34 +1,174 @@
 ---
 import Base from "../../layouts/Base.astro";
 import { getCollection, render } from "astro:content";
+import updates from "../../data/updates.json";
 
+// The picture cards are the game's own "What's new" cards, by entry id.
+const cardsOf = (id: string) => (updates as Record<string, { image: string; title: string; text: string }[]>)[id] ?? [];
 const entries = (await getCollection("changelog", ({ data }) => !data.draft)).sort(
   (a, b) => b.data.date.getTime() - a.data.date.getTime(),
 );
-const rendered = await Promise.all(entries.map(async (entry) => ({ entry, ...(await render(entry)) })));
+const rendered = await Promise.all(
+  entries.map(async (entry) => {
+    const [name, ...rest] = entry.data.title.split(": ");
+    return {
+      entry,
+      name,
+      about: rest.join(": "),
+      cards: cardsOf(entry.id),
+      ...(await render(entry)),
+    };
+  }),
+);
 const fmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 ---
 
 <Base
-  title="Changelog"
-  description="What's new in Backyard Monsters Revamped: every update, in plain language."
+  title="Updates"
+  description="What's new in Backyard Monsters Revamped: every update, in pictures and plain language."
   current="changelog"
 >
-  <div class="inner page-body">
-    <ol class="log">
-      {rendered.map(({ entry, Content }) => (
-        <li class="log__entry" id={entry.id}>
-          <div class="log__when">
-            <time datetime={entry.data.date.toISOString().slice(0, 10)}>{fmt.format(entry.data.date)}</time>
-          </div>
-          <article class="log__card prose">
-            <h2>
-              <a href={`#${entry.id}`}>{entry.data.title}</a>
-            </h2>
+  <div class="inner page-body updates">
+    <nav class="jump" aria-label="Jump to an update">
+      {rendered
+        .filter(({ cards }) => cards.length)
+        .map(({ entry, name }) => (
+          <a href={"#" + entry.id}>{name}</a>
+        ))}
+    </nav>
+    {rendered.map(({ entry, name, about, cards, Content }, i) => (
+      <section class="release" id={entry.id}>
+        <time datetime={entry.data.date.toISOString().slice(0, 10)}>{fmt.format(entry.data.date)}</time>
+        <h2>{cards.length ? name : entry.data.title}</h2>
+        {cards.length > 0 && about && <p class="about">{about[0].toUpperCase() + about.slice(1)}</p>}
+        {cards.length > 0 && (
+          <ul class="cards">
+            {cards.map(({ image, title, text }, k) => (
+              <li>
+                <img src={image} alt="" width="960" height="540" loading={i || k > 2 ? "lazy" : "eager"} />
+                <div>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {cards.length > 0 ? (
+          <details>
+            <summary>Every change in {name}</summary>
+            <div class="prose">
+              <Content />
+            </div>
+          </details>
+        ) : (
+          <div class="prose">
             <Content />
-          </article>
-        </li>
-      ))}
-    </ol>
+          </div>
+        )}
+      </section>
+    ))}
   </div>
 </Base>
+<style>
+  .updates {
+    max-width: none;
+  }
+  .jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 26px;
+    font: 400 19px Titan, sans-serif;
+  }
+  .release {
+    scroll-margin-top: 16px;
+  }
+  .updates .release {
+    margin-top: 44px;
+    padding-top: 36px;
+    border-top: 3px solid #52441755;
+  }
+  .updates h2 {
+    margin: 2px 0 0;
+    font-size: clamp(32px, 4vw, 52px);
+  }
+  .about {
+    font-size: 20px;
+    font-weight: 800;
+    margin: 4px 0 0;
+  }
+  .cards {
+    list-style: none;
+    margin: 24px 0 18px;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 30px 24px;
+  }
+  .cards li {
+    grid-column: span 2;
+  }
+  /* Two large pictures lead each update. */
+  .cards li:nth-child(-n + 2) {
+    grid-column: span 3;
+  }
+  .cards img {
+    display: block;
+    width: 100%;
+    height: auto;
+    outline: 3px solid #522e12;
+    box-shadow: 0 5px 10px #3c1c0d42;
+  }
+  .cards h3 {
+    font: 400 21px/1.15 Titan, sans-serif;
+    margin: 14px 0 4px;
+  }
+  .cards li:nth-child(-n + 2) h3 {
+    font-size: 27px;
+  }
+  .cards p {
+    margin: 0;
+    font-size: 17px;
+    line-height: 1.45;
+  }
+  .release > .prose,
+  details .prose {
+    max-width: 70ch;
+  }
+  .release > .prose {
+    margin-top: 14px;
+  }
+  details {
+    border-bottom: 0;
+  }
+  summary {
+    color: var(--link);
+  }
+  @media (max-width: 850px) {
+    .cards li,
+    .cards li:nth-child(-n + 2) {
+      grid-column: span 3;
+    }
+  }
+  @media (max-width: 580px) {
+    .cards {
+      gap: 20px;
+    }
+    .cards li:nth-child(n) {
+      grid-column: 1 / -1;
+    }
+    .cards li:nth-child(n + 2) {
+      display: grid;
+      grid-template-columns: 42% 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+    .cards li:nth-child(n + 2) h3 {
+      font-size: 19px;
+      margin-top: 0;
+    }
+    .cards p {
+      font-size: 16px;
+    }
+  }
+</style>

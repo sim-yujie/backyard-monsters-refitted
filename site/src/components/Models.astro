@@ -6,7 +6,7 @@ interface Props {
 }
 const { towers = false, featured } = Astro.props;
 const models = towers
-  ? [1, 4, 7].map((level) => ({ name: "sniper" + level, label: "Level " + level, angle: 225 }))
+  ? [1, 4, 7].map((level) => ({ name: "sniper" + level, label: "Level " + level, angle: 0 }))
   : (featured ? [featured] : champions).map(({ slug, name, angle }) => ({ name: slug, label: name, angle }));
 ---
 
@@ -19,8 +19,8 @@ const models = towers
           <img
             src={"/models/" + name + ".webp"}
             alt={label}
-            width="640"
-            height="640"
+            width={towers ? 440 : 640}
+            height={towers ? 800 : 640}
             loading="lazy"
             draggable="false"
           />
@@ -48,10 +48,12 @@ const models = towers
     const [surface, left, right] = figure.querySelectorAll("button");
     const status = figure.querySelector("small")!;
     const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 640;
+    const pictures = !!figure.closest(".towers");
+    canvas.width = pictures ? 440 : 640;
+    canvas.height = pictures ? 800 : 640;
     const start = Number(figure.dataset.angle);
     let angle = start;
-    let draw: ((angle: number) => void) | undefined;
+    let draw: ((angle: number) => void | Promise<void>) | undefined;
     let loading = false;
     const fallback = () => {
       canvas.remove();
@@ -67,11 +69,12 @@ const models = towers
       loading = true;
       status.textContent = "Loading 3D…";
       try {
-        const { turntable } = await import("./turn");
+        const { turntable } = pictures ? await import("./frames") : await import("./turn");
         draw = await turntable(canvas, figure.dataset.model!);
         if (surface.disabled) return;
+        // The poster stays until the first turn is drawn.
+        await draw(angle);
         surface.append(canvas);
-        draw(angle);
         status.textContent = "";
       } catch {
         fallback();
@@ -187,29 +190,14 @@ const models = towers
   .towers figure {
     width: 32%;
   }
+  /* One scale for all three, so a higher level stands taller. */
   .towers .model {
+    width: min(100%, 240px);
     margin-inline: auto;
-  }
-  .towers figure:first-child .model {
-    width: 65%;
-  }
-  .towers figure:nth-child(2) .model {
-    width: 82%;
   }
   .towers figcaption {
     font-size: 17px;
     flex-wrap: wrap;
-  }
-  .towers .model {
-    aspect-ratio: 1 / 1.5;
-    overflow: clip;
-  }
-  .towers .model img,
-  .towers .model :global(canvas) {
-    position: absolute;
-    inset: 0 auto auto -25%;
-    width: 150%;
-    max-width: none;
   }
   :global(article) .models {
     flex-wrap: wrap;

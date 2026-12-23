@@ -15,7 +15,7 @@ The homepage fetches the weekly player count from the game API when it renders. 
 
 ## Adding content
 
-- **Changelog entry:** add `src/content/changelog/<yyyy-mm-dd>-<short-name>.md` with `title` and `date` in the front matter, then plain Markdown. Newest entries show first; the home page lists the latest two.
+- **Changelog entry:** add `src/content/changelog/<yyyy-mm-dd>-<short-name>.md` with `title` and `date` in the front matter, then plain Markdown. Newest entries show first; the home page lists the latest two. Give a big update pictures: add its "What's new" cards (`web/src/data/changelog/`) to `src/data/updates.json` under the same file name, with the pictures in `public/images/updates/`. The full text then folds away under them.
 - **Guide:** add `src/content/guides/<address>.md` with `title`, `description`, `topic` (one of the names in `src/data/topics.ts`), `order` (reading order across all topics), `updated` (the day you last changed it, `yyyy-mm-dd`; it feeds the sitemap and search data) and optionally `icon` (legacy image metadata). The file name becomes `/guides/<address>/`.
 - Either kind can carry `draft: true` to keep it off the built site.
 
@@ -42,7 +42,9 @@ The binary format is little-endian. Two uint32 values give the vertex count and 
 - Four uint8 colour bytes. Alpha selects vertex colour (0) or texture (255).
 - Two unsigned normalized uint16 texture coordinates.
 
-Next come uint16 triangle indices and, for textured models, the WebP atlas filling the rest of the file. The towers use vertex colours only.
+Next come uint16 triangle indices and, for textured models, the WebP atlas filling the rest of the file.
+
+The three Sniper Towers are pictures instead, so they match the game exactly: 48 steps rendered from the game's own Blender scene (`art-samples/sniper-3d/sniper3d.py`), turned by `frames.ts`. Their `.bin` is a little-endian uint32 count, the byte length of each WebP, then the WebPs (440 by 800).
 
 ## Fonts
 

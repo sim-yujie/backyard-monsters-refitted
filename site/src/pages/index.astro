@@ -6,6 +6,7 @@ import Looks from "../components/Looks.astro";
 import { SITE } from "../config";
 import { getCollection } from "astro:content";
 import { faq } from "../data/faq";
+import updates from "../data/updates.json";
 import { faqPage, raidVideo, videoGame } from "../data/schema";
 
 import { getWeeklyPlayerCount } from "../data/playerCount";
@@ -23,6 +24,7 @@ Astro.response.headers.set(
 
 const changelog = entries.sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
 const latest = changelog.slice(0, 2);
+const pictureOf = (id: string) => (updates as Record<string, { image: string }[]>)[id]?.[0].image;
 const fmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 const gameHost = new URL(SITE.gameUrl).host;
@@ -144,8 +146,19 @@ const schema = [videoGame, ...(SITE.showcaseVideo.src ? [raidVideo] : []), faqPa
         <h2>Updates</h2>
         {latest.map((entry) => (
           <a class="update" href={"/changelog/#" + entry.id}>
-            <time>{fmt.format(entry.data.date)}</time>
-            {entry.data.title}
+            {pictureOf(entry.id) && (
+              <img
+                src={pictureOf(entry.id)}
+                alt=""
+                width="960"
+                height="540"
+                loading="lazy"
+              />
+            )}
+            <span>
+              <time>{fmt.format(entry.data.date)}</time>
+              {entry.data.title}
+            </span>
           </a>
         ))}
         <a class="more" href="/changelog/">

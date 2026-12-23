@@ -712,10 +712,23 @@ video {
   margin: 0 0 12px 18px;
 }
 .update {
-  display: block;
+  display: flex;
+  gap: 16px;
+  align-items: center;
   text-decoration: none;
   padding-block: 10px;
   font-weight: 850;
+}
+.update img {
+  flex: none;
+  width: 132px;
+  height: auto;
+  outline: 2px solid #522e12;
+}
+@media (max-width: 580px) {
+  .stamp:has(~ .update) {
+    display: none;
+  }
 }
 .update:hover {
   text-decoration: underline;
