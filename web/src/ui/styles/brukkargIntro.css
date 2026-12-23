@@ -1,5 +1,5 @@
 /* ── Brukkarg War's arrival (beta 12, astra's direction 1: "Meet Brukkarg") ──
-   The boss's full body on the left, four short lines on the right, one
+   The boss's full body on the left, three short lines on the right, one
    button under both. A phone upright stacks them in a bottom sheet
    (`.wave-sheet`); a phone on its side keeps two small columns. */
 
@@ -29,8 +29,6 @@
   flex-direction: column;
   gap: 12px;
   min-width: 0;
-  /* The last line keeps clear of the button's plank. */
-  padding-bottom: 14px;
 }
 
 .bruk-intro__line {

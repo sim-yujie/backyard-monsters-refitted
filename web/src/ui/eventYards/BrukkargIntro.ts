@@ -19,10 +19,9 @@ import "@/ui/styles/kit-modes.css";
  * waves first).
  */
 export const BRUKKARG_INTRO_LINES: readonly string[] = [
-  "Hold off 25 waves of Brukkarg's monsters at your yard.",
-  "From wave 11 his catapult joins in. A red circle shows where each shot lands.",
+  "Hold off 25 waves. From wave 11 his catapult joins in: watch for the red circle!",
   "Every 5 waves won opens one of his 5 yards. Deal 90% damage to beat it.",
-  "His yards hide new towers and poison mist. The last one is a twisted copy of yours!",
+  "His yards hide new towers and poison mist. The last is a twisted copy of yours!",
 ];
 
 export const BRUKKARG_INTRO_BUTTON = "View event";
