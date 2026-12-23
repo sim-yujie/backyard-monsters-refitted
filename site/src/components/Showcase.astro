@@ -41,7 +41,6 @@ const Title = champion ? "h1" : "h3";
   </div>
   {(champion ? [champion] : champions).map((hero) => {
     const { slug, name, story, role, get, skills } = hero;
-    const end = story.indexOf(". ") + 1;
     return (
       <div data-hero={slug} hidden={first.slug !== slug}>
         <div class="inner performance">
@@ -66,11 +65,7 @@ const Title = champion ? "h1" : "h3";
           <div class="bio">
             <Title class="hero-name">{name}</Title>
             <p class="role">{role}</p>
-            <p>{story.slice(0, end)}</p>
-            <details>
-              <summary>Read his story</summary>
-              <p>{story.slice(end + 1)}</p>
-            </details>
+            <p>{story}</p>
             <ul class="skills" aria-label={name + "’s skills"}>
               {skills.map(({ id, name: skill, line }) => {
                 const file = slug + "-" + id;
