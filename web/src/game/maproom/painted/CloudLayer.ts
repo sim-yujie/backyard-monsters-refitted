@@ -1,7 +1,8 @@
-import { Assets, BufferImageSource, CanvasSource, Geometry, GlProgram, Mesh, Shader, type TextureSource } from "pixi.js";
+import { Assets, BufferImageSource, CanvasSource, type Geometry, GlProgram, Mesh, Shader, type TextureSource } from "pixi.js";
 import { WORLD_HEIGHT, WORLD_WIDTH } from "@/config";
 import { onQualityChange, quality, sheetAtQuality, type Quality } from "@/game/quality";
 import { timeArt } from "../openMarks";
+import { LapQuad } from "./lapQuad";
 import type { CellRange } from "../zones";
 import { cellCentre, paintedCellShape, textureAspect, type CellShape } from "./cellShape";
 import { CLOUD_FRAGMENT, CLOUD_VERTEX } from "./cloudShader";
@@ -39,6 +40,7 @@ interface CloudUniforms {
  */
 export class CloudLayer {
   readonly mesh: Mesh<Geometry, Shader>;
+  private readonly quad: LapQuad;
   private readonly shader: Shader;
   private readonly standIn: CanvasSource;
   private deck: TextureSource | null = null;
@@ -85,19 +87,14 @@ export class CloudLayer {
       },
     });
 
-    // The world and half its size again round it: past the world's edge the cloud runs on (cells there
-    // read as deep fog), so a view zoomed right out without the tilt, which can see past the edge,
-    // shows cloud to the screen's sides rather than bare backdrop.
+    // The world and half its size again round it.
     const far = cellCentre(shape, WORLD_WIDTH, WORLD_HEIGHT);
     const x0 = -far.x * 0.5;
     const y0 = -far.y * 0.5;
     const x1 = far.x * 1.5;
     const y1 = far.y * 1.5;
-    const geometry = new Geometry({
-      attributes: { aPosition: [x0, y0, x1, y0, x1, y1, x0, y1] },
-      indexBuffer: [0, 1, 2, 0, 2, 3],
-    });
-    this.mesh = new Mesh({ geometry, shader: this.shader });
+    this.quad = new LapQuad(x0, y0, x1, y1);
+    this.mesh = new Mesh({ geometry: this.quad.geometry, shader: this.shader });
     this.mesh.label = "mr2-painted-clouds";
 
     this.stopQuality = onQualityChange((level) => {
@@ -108,6 +105,11 @@ export class CloudLayer {
 
   private get uniforms(): CloudUniforms {
     return (this.shader.resources.cloudUniforms as { uniforms: CloudUniforms }).uniforms;
+  }
+
+  /** Covers the view, on whichever side of the world's edge it lies (`lapQuad.ts`). */
+  cover(range: CellRange): void {
+    this.quad.cover(range);
   }
 
   /**

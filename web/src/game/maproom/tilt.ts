@@ -1,5 +1,6 @@
 import type { Point } from "@/game/HexGrid";
 import type { Quality } from "@/game/quality";
+import { wrapMinZoom } from "./wrap";
 
 /**
  * The tilted camera for Modern Map Room 2 (owner, 3 Nov 2026: "like Civ V",
@@ -196,13 +197,13 @@ export const decideTilt = (options: {
 
 /**
  * The furthest the tilted map may zoom out: the whole flat area the tilted
- * screen shows (wider than the screen at the top) must still fit inside the
- * world, so the top of the screen and its corners never show empty space
- * beyond the map. Never below the flat map's own floor.
+ * screen shows (wider than the screen at the top) must stay smaller than the
+ * world, so no cell is seen twice (`wrap.ts`). Never below the flat map's own
+ * floor.
  */
-export const tiltMinZoom = (tilt: Tilt, world: { width: number; height: number }, floor: number): number => {
+export const tiltMinZoom = (tilt: Tilt, floor: number): number => {
   const seen = tilt.flatBounds();
-  return Math.max(floor, (seen.right - seen.left) / world.width, (seen.bottom - seen.top) / world.height);
+  return wrapMinZoom({ width: seen.right - seen.left, height: seen.bottom - seen.top }, floor);
 };
 
 /** Quality Low draws the tilted picture at half resolution (owner, question 2); High and Medium in full. */

@@ -141,6 +141,14 @@ describe.each(SHAPES)("painted fog (%s hexes)", (_name, shape) => {
     }
   }, 20_000);
 
+  it("runs on across the world's edge", () => {
+    const data = world(40, 40, [[0, 20]]);
+    const out = new Uint8Array(40 * 40);
+    fogDistances(shape, data, out);
+    expect(out[20 * 40 + 39]).toBe(1);
+    expect(out[20 * 40 + 37]).toBe(3);
+  });
+
   it("smooths the distance: about a half on the edge, rising into the fog", () => {
     const seen: [number, number][] = [];
     for (let col = 0; col < 10; col++) for (let row = 0; row < 30; row++) seen.push([col, row]);
@@ -158,16 +166,16 @@ describe.each(SHAPES)("painted fog (%s hexes)", (_name, shape) => {
 });
 
 describe("painted fog helpers", () => {
-  it("finds fog in a range, and counts a view past the world's edge as fog", () => {
+  it("finds fog in a range, and looks past the world's edge at the other side", () => {
     const allSeen: [number, number][] = [];
     for (let col = 0; col < 20; col++) for (let row = 0; row < 20; row++) allSeen.push([col, row]);
     const clear = world(20, 20, allSeen);
     expect(fogInRange(clear, { minCol: 2, maxCol: 10, minRow: 2, maxRow: 10 })).toBe(false);
-    expect(fogInRange(clear, { minCol: -1, maxCol: 10, minRow: 2, maxRow: 10 })).toBe(true);
-    expect(fogInRange(clear, { minCol: 2, maxCol: 20, minRow: 2, maxRow: 10 })).toBe(true);
+    expect(fogInRange(clear, { minCol: -1, maxCol: 10, minRow: 2, maxRow: 10 })).toBe(false);
     const oneFog = world(20, 20, allSeen.filter(([c, r]) => !(c === 7 && r === 8)));
     expect(fogInRange(oneFog, { minCol: 2, maxCol: 10, minRow: 2, maxRow: 10 })).toBe(true);
     expect(fogInRange(oneFog, { minCol: 11, maxCol: 19, minRow: 2, maxRow: 10 })).toBe(false);
+    expect(fogInRange(oneFog, { minCol: 26, maxCol: 28, minRow: 2, maxRow: 10 })).toBe(true);
   });
 
   it("steps the clouds' clock by Quality and stills it on Low", () => {

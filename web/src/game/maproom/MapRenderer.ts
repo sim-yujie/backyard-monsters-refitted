@@ -1,5 +1,5 @@
 import { AlphaFilter, Container, Graphics, type Renderer } from "pixi.js";
-import { AREA_ZONE_SIZE, MAX_TEXT_OBJECTS, WATER_MAX_HEIGHT, WORLD_HEIGHT, WORLD_WIDTH } from "@/config";
+import { AREA_ZONE_SIZE, MAX_TEXT_OBJECTS, WATER_MAX_HEIGHT } from "@/config";
 import { mapRoomGrid, type OffsetCell } from "@/game/HexGrid";
 import { HOVER_COLOUR, SELECT_COLOUR, type CellFriend, type MapViewerContext } from "./cellVisuals";
 import { NO_FILTER, sameFilter, type MapFilter } from "./mapFilter";
@@ -39,7 +39,9 @@ import { onQualityChange, ownQuality, quality, setMapQualityCap, type Quality } 
 import { FOG_COLOUR, setFogUnderCloud } from "./cellVisuals";
 import { isFogCell, type FogCell, type MapCell, type PlayerCell } from "@/api/types";
 import type { ZoneRecord, ZoneStore } from "./ZoneStore";
-import { zoneFor, type CellRange } from "./zones";
+import { LapCopies } from "./lapCopies";
+import { lapOffset, lapsIn } from "./wrap";
+import { zoneAcross, type CellRange } from "./zones";
 import { setRegionRenderer } from "./regionUpload";
 import type { GroundData } from "./painted/GroundData";
 import type * as PaintedLookNamespace from "./painted/paintedLook";
@@ -116,6 +118,10 @@ export class MapRenderer {
   private readonly highlight = new Graphics();
   /** The live map's growing rings on cells that just changed (beta 9), over the selection outline. */
   readonly rings = new CellRings((col, row) => this.liftAt(col, row));
+  /** The outlines and the rings on every lap in view (`wrap.ts`). */
+  private readonly outlineLaps = [this.highlight, this.rings.graphics].map(
+    (layer) => new LapCopies((index) => (index === 0 ? layer : new Graphics(layer.context))),
+  );
   /**
    * The upright marker layer for the tilted map (`markerPins.ts`): while the
    * tilt is on, `world` and `worldTop` leave `root` (so they are not drawn
@@ -284,16 +290,16 @@ export class MapRenderer {
     // The raster stays under the chunks at every tier, so a chunk that has not
     // been built yet shows the world at one texel per cell instead of nothing.
     this.root.addChild(
-      this.raster.sprite,
+      this.raster.laps.container,
       this.ground,
       this.world,
       this.range.container,
       this.worldTop,
       this.live.overlay,
-      this.highlight,
+      this.outlineLaps[0]!.container,
       // Over the selection's outline (neon r1: under it the ring vanished), and last, so the tilt's
       // marker swap (`setMarkerProjector`) still puts every layer back in its order.
-      this.rings.graphics,
+      this.outlineLaps[1]!.container,
     );
     this.friendsKey = friendMarksKey();
     this.stopFriends = friendsStore.subscribe(() => {
@@ -404,13 +410,13 @@ export class MapRenderer {
   private placeMarkers(): void {
     if (!this.projector) {
       // Chunks that stood on the tilted screen go back, once; the rest are untouched.
-      for (const chunk of this.chunks.values()) if (chunk.pins.tilted) chunk.pins.place(null, "");
+      for (const chunk of this.chunks.values()) if (chunk.pins.tilted) chunk.stand(null, "");
       return;
     }
     for (const id of this.visibleIds) {
       const chunk = this.chunks.get(id);
       chunk?.applyFilter(this.markerFilter);
-      chunk?.pins.place(this.projector, this.projectorKey);
+      chunk?.stand(this.projector, this.projectorKey);
     }
   }
 
@@ -574,10 +580,7 @@ export class MapRenderer {
       this.live.zoneArrived(zone.id);
       for (let dx = -1; dx <= 1; dx++) {
         for (let dy = -1; dy <= 1; dy++) {
-          const x = zone.originX + dx * AREA_ZONE_SIZE;
-          const y = zone.originY + dy * AREA_ZONE_SIZE;
-          if (x < 0 || y < 0 || x >= WORLD_WIDTH || y >= WORLD_HEIGHT) continue;
-          const id = zoneFor(x, y).id;
+          const id = zoneAcross(zone.originX + dx * AREA_ZONE_SIZE, zone.originY + dy * AREA_ZONE_SIZE).id;
           if (this.chunks.has(id)) this.dirty.add(id);
         }
       }
@@ -659,11 +662,13 @@ export class MapRenderer {
   }
 
   /**
-   * Brings the chunk set in line with the viewport. Returns true when it did
+   * Brings the chunk set in line with the viewport: `range` in view cells, which past the world's
+   * edge go on below 0 or over 799 (`wrap.ts`). Returns true when it did
    * work, which the scene uses for its frame-time readout. The animations step at their full rate
    * whether or not the map moves (owner, 25 Nov: gulls and cloud shadows stay smooth on a still map).
    */
   draw(range: CellRange, zoom: number): boolean {
+    this.coverLaps(range);
     // New pixels in a texture Pixi's change lists do not see (the far raster, the ground's data).
     const texelsWritten = this.raster.flush();
     const groundWritten = this.painted?.flush() ?? false;
@@ -754,6 +759,17 @@ export class MapRenderer {
     return true;
   }
 
+  /** The map-wide layers cover the view, on whichever side of the world's edge it lies (`wrap.ts`). */
+  private coverLaps(range: CellRange): void {
+    const laps = lapsIn(range);
+    this.raster.laps.show(laps);
+    this.range.showLaps(laps);
+    for (const layer of this.outlineLaps) layer.show(laps);
+    this.painted?.cover(range);
+    this.borders?.cover(range);
+    this.clouds?.cover(range);
+  }
+
   /**
    * Turns Map Room 2's painted look on or off (`painted/paintedSwitch.ts` decides). On, the painted
    * ground replaces the tiles, the raster and the hex outline sprites, and cells stop rising to
@@ -792,7 +808,7 @@ export class MapRenderer {
     const painted = this.painted !== null;
     setFlatGround(painted);
     this.live.setPaintedWater(painted);
-    this.raster.sprite.visible = !painted;
+    this.raster.laps.container.visible = !painted;
     if (this.lastTier !== null && this.lastTier !== LodTier.RASTER) this.ground.visible = !painted;
     this.range.invalidate();
     this.drawHighlight();
@@ -1184,7 +1200,7 @@ export class MapRenderer {
   private buildPainted(look: PaintedLookModule, programs: PaintedPrograms): void {
     const painted = new look.PaintedGround(undefined, programs.warmer);
     this.painted = painted;
-    this.root.addChildAt(painted.mesh, this.root.getChildIndex(this.raster.sprite) + 1);
+    this.root.addChildAt(painted.mesh, this.root.getChildIndex(this.raster.laps.container) + 1);
     for (const zone of this.store.loadedZoneRefs()) painted.applyZone(zone);
     const loads: Promise<unknown>[] = [painted.load()];
     this.borders = new look.BorderLayer();
@@ -1314,6 +1330,9 @@ export class MapRenderer {
         chunk.ensureText(wanted);
       }
       chunk.applyView(view);
+      const lap = lapOffset(ref.lap);
+      chunk.setLap(lap);
+      this.live.moveTo(ref.id, lap);
       chunk.visible = true;
       this.live.show(ref.id, true);
     }

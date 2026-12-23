@@ -1,4 +1,5 @@
-import { HexGrid, type OffsetCell } from "@/game/HexGrid";
+import { hexShape, type OffsetCell } from "@/game/HexGrid";
+import { hexDistance } from "./rules/range";
 
 /**
  * "Next idle" on the map's filter (owner, 9 Dec 2026: "what if there are 300 outposts?"): each
@@ -12,8 +13,7 @@ import { HexGrid, type OffsetCell } from "@/game/HexGrid";
  *
  * The idle set is the map's own and changes under a run: an outpost whose worker got busy leaves
  * the run (and the count), one whose worker came free joins the ones still to show. The distance
- * is the plain hex distance, not wrapped round the world's edge, because the map's camera does
- * not wrap either.
+ * is the short way round, across the world's edge too, as the map's camera goes there (`wrap.ts`).
  *
  * The run outlasts the map (owner, 9 Dec 2026, Review Desk: "remember it until I turn it off"):
  * leaving for an outpost and coming back goes on from the same "3 of N" ({@link rememberIdleRun}).
@@ -42,12 +42,15 @@ export interface IdleRun {
 
 const keyOf = (cell: OffsetCell): string => `${cell.col},${cell.row}`;
 
+const distanceTo = (from: OffsetCell, to: OffsetCell): number =>
+  hexDistance({ x: from.col, y: from.row }, { x: to.col, y: to.row }, hexShape());
+
 /** The stop nearest `from`; a tie goes to the name, then the cell, so the order never wobbles. */
 const nearest = (stops: readonly IdleStop[], from: OffsetCell): IdleStop => {
   let best = stops[0]!;
-  let bestDistance = HexGrid.distance(from, best.cell);
+  let bestDistance = distanceTo(from, best.cell);
   for (const stop of stops.slice(1)) {
-    const distance = HexGrid.distance(from, stop.cell);
+    const distance = distanceTo(from, stop.cell);
     if (distance < bestDistance || (distance === bestDistance && compareStops(stop, best) < 0)) {
       best = stop;
       bestDistance = distance;

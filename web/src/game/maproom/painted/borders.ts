@@ -6,6 +6,7 @@ import { HexGrid } from "@/game/HexGrid";
 import { relationOf, type CellFriend, type PlayerRelation } from "../cellVisuals";
 import { RELATION_LOOK } from "../relationLook";
 import type { ZoneRecord } from "../ZoneStore";
+import { someCell, wrapInto } from "../wrap";
 import type { CellRange } from "../zones";
 import { cellCentre, locateCell, type CellShape, type CellShapeKind } from "./cellShape";
 
@@ -156,22 +157,22 @@ export class BorderData {
     });
   }
 
-  private inside(col: number, row: number): boolean {
-    return col >= 0 && col < this.width && row >= 0 && row < this.height;
+  /** A cell's place in the arrays; past the world's edge, the cell on the other side (`wrap.ts`). */
+  private indexOf(col: number, row: number): number {
+    return wrapInto(row, this.height) * this.width + wrapInto(col, this.width);
   }
 
-  /** The owner's user id at a cell, 0 for none or outside the world. */
-  readonly ownerAt = (col: number, row: number): number =>
-    this.inside(col, row) ? this.owners[row * this.width + col]! : 0;
+  /** The owner's user id at a cell, 0 for none. */
+  readonly ownerAt = (col: number, row: number): number => this.owners[this.indexOf(col, row)]!;
 
   /** The relation code at a cell. */
   relationAt(col: number, row: number): BorderRelation {
-    return this.inside(col, row) ? (this.bytes[(row * this.width + col) * 4] as BorderRelation) : 0;
+    return this.bytes[this.indexOf(col, row) * 4] as BorderRelation;
   }
 
   /** The border sides at a cell (bit k = side towards `HexGrid.neighbours`[k]). */
   sidesAt(col: number, row: number): number {
-    return this.inside(col, row) ? this.bytes[(row * this.width + col) * 4 + 1]! : 0;
+    return this.bytes[this.indexOf(col, row) * 4 + 1]!;
   }
 
   /** Writes one area response, then refreshes the sides of its cells and the ring round them. */
@@ -207,14 +208,15 @@ export class BorderData {
     this.refreshSides(col, row);
     this.refreshGroup(col, row);
     for (const next of HexGrid.neighbours(col, row, this.kind)) {
-      this.refreshSides(next.col, next.row);
-      this.refreshGroup(next.col, next.row);
+      const nextCol = wrapInto(next.col, this.width);
+      const nextRow = wrapInto(next.row, this.height);
+      this.refreshSides(nextCol, nextRow);
+      this.refreshGroup(nextCol, nextRow);
     }
   }
 
   /** The group sides of a cell (B bits 0-5), kept beside its quiet bit. */
   private refreshGroup(col: number, row: number): void {
-    if (!this.inside(col, row)) return;
     const at = (row * this.width + col) * 4 + 2;
     const sides = groupSidesOf(col, row, this.kind, (c, r) => this.relationAt(c, r));
     const value = (this.bytes[at]! & QUIET_BIT) | sides;
@@ -224,7 +226,6 @@ export class BorderData {
   }
 
   private refreshSides(col: number, row: number): void {
-    if (!this.inside(col, row)) return;
     const at = (row * this.width + col) * 4 + 1;
     const sides = borderSides(col, row, this.kind, this.ownerAt);
     if (this.bytes[at] === sides) return;
@@ -237,18 +238,7 @@ export class BorderData {
    * on a sparser grid, which can miss a lone far cell; that only stills its pulse.
    */
   hasBorder(range: CellRange): boolean {
-    const x0 = Math.max(0, Math.floor(range.minCol));
-    const x1 = Math.min(this.width - 1, Math.ceil(range.maxCol));
-    const y0 = Math.max(0, Math.floor(range.minRow));
-    const y1 = Math.min(this.height - 1, Math.ceil(range.maxRow));
-    if (x1 < x0 || y1 < y0) return false;
-    const stride = Math.max(1, Math.ceil(Math.sqrt(((x1 - x0 + 1) * (y1 - y0 + 1)) / 4096)));
-    for (let y = y0; y <= y1; y += stride) {
-      for (let x = x0; x <= x1; x += stride) {
-        if (this.bytes[(y * this.width + x) * 4 + 1]! !== 0) return true;
-      }
-    }
-    return false;
+    return someCell(range, this.width, this.height, 4096, (x, y) => this.bytes[(y * this.width + x) * 4 + 1]! !== 0);
   }
 
   private quietKeys: number[] = [];

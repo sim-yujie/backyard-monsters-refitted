@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { compute2DProjection } from "pixi.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_ZOOM, MIN_ZOOM, WORLD_HEIGHT, WORLD_WIDTH } from "@/config";
+import { WORLD_HEIGHT, WORLD_WIDTH } from "@/config";
 import { Camera } from "@/game/Camera";
 import { mapRoomGrid } from "@/game/HexGrid";
 import { pickCell } from "./ground";
@@ -14,7 +14,6 @@ import {
   readTiltOverride,
   Tilt,
   tiltFor,
-  tiltMinZoom,
   tiltTextureResolution,
   tiltViewQuad,
   type TiltStrength,
@@ -230,58 +229,10 @@ describe("which tilt the map opens at (opt-out, owner 3 Nov 2026)", () => {
   });
 });
 
-describe("the tilted camera's edge limits and zoom floor", () => {
+describe("the camera's edge limits (yards)", () => {
   const world = mapRoomGrid.worldBounds(WORLD_WIDTH, WORLD_HEIGHT);
-  const tilt = tiltFor("medium", W, H)!;
 
-  /** A camera set up the way the scene sets it for the tilt. */
-  const tiltedCamera = (zoom: number): Camera => {
-    const camera = new Camera({ bounds: world, zoom });
-    camera.resize(W, H);
-    camera.setMinZoom(tiltMinZoom(tilt, world, MIN_ZOOM));
-    camera.setViewExtent(tilt.flatBounds());
-    return camera;
-  };
-
-  /** The world point seen at a real screen point. */
-  const seenAt = (camera: Camera, x: number, y: number) => camera.screenToWorld(tilt.toFlat({ x, y }));
-
-  const insideWorld = (point: { x: number; y: number }): boolean =>
-    point.x >= -0.01 && point.y >= -0.01 && point.x <= world.width + 0.01 && point.y <= world.height + 0.01;
-
-  it("shows no empty space above the world's top edge", () => {
-    const camera = tiltedCamera(0.6);
-    camera.setPosition(5000, -10_000);
-    // Flat, the top of the screen would sit on the world's top edge; tilted
-    // it sees further, so the camera stops lower.
-    expect(seenAt(camera, W / 2, 0).y).toBeCloseTo(0, 6);
-    for (const [x, y] of [[0, 0], [W, 0], [W / 2, 0]] as const) {
-      expect(insideWorld(seenAt(camera, x, y))).toBe(true);
-    }
-  });
-
-  it("keeps all four screen corners on the map at every world edge", () => {
-    const camera = tiltedCamera(0.6);
-    for (const [px, py] of [[-1e6, -1e6], [1e6, -1e6], [1e6, 1e6], [-1e6, 1e6]] as const) {
-      camera.setPosition(px, py);
-      for (const [x, y] of [[0, 0], [W, 0], [W, H], [0, H]] as const) {
-        expect(insideWorld(seenAt(camera, x, y))).toBe(true);
-      }
-    }
-  });
-
-  it("stops zooming out before the far edge would leave the world (no empty band at the top)", () => {
-    const floor = tiltMinZoom(tilt, world, MIN_ZOOM);
-    expect(floor).toBeGreaterThan(MIN_ZOOM);
-    const camera = tiltedCamera(DEFAULT_ZOOM);
-    camera.zoomAt(MIN_ZOOM, { x: W / 2, y: H / 2 });
-    expect(camera.zoom).toBeCloseTo(floor, 9);
-    for (const [x, y] of [[0, 0], [W, 0], [W, H], [0, H]] as const) {
-      expect(insideWorld(seenAt(camera, x, y))).toBe(true);
-    }
-  });
-
-  it("leaves the flat camera's limits as they were", () => {
+  it("follow what is really on show", () => {
     const camera = new Camera({ bounds: world, zoom: 0.6 });
     camera.resize(W, H);
     camera.setPosition(-500, -500);

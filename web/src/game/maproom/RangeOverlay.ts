@@ -10,6 +10,8 @@ import {
 } from "./attackRange";
 import { RANGE_COLOUR } from "./cellVisuals";
 import { liftCorners } from "./ground";
+import { LapCopies } from "./lapCopies";
+import { LAP_ZERO, lapSize, type Lap } from "./wrap";
 
 /**
  * The player's attack range drawn over the map (issue #177): a line round
@@ -40,6 +42,11 @@ export class RangeOverlay {
   private readonly hole = new Graphics();
   private readonly inside = new Graphics();
   private readonly line = new Graphics();
+  /** The three above on every lap in view: the range goes on across the world's edge (`wrap.ts`). */
+  private readonly copies = [this.hole, this.inside, this.line].map(
+    (layer) => new LapCopies((index) => (index === 0 ? layer : new Graphics(layer.context))),
+  );
+  private laps: readonly Lap[] = [LAP_ZERO];
 
   private edges: RangeEdge[] = [];
   private zoom = 1;
@@ -62,22 +69,40 @@ export class RangeOverlay {
     this.container.visible = false;
 
     this.fitGrid();
-    this.dim.setMask({ mask: this.hole, inverse: true });
+    const [hole, inside, line] = this.copies;
+    this.dim.setMask({ mask: hole!.container, inverse: true });
 
-    this.container.addChild(this.hole, this.dim, this.inside, this.line);
+    this.container.addChild(hole!.container, this.dim, inside!.container, line!.container);
   }
 
   /**
    * Sizes the dim to the world grid, again once the map knows the world's hex
    * shape (`setHexShape`): a cell's width of margin all round, so the dim
-   * reaches past the art.
+   * reaches past the art. Near the world's edge it covers every lap in view.
    */
   fitGrid(): void {
     const bounds = mapRoomGrid.worldBounds(WORLD_WIDTH, WORLD_HEIGHT);
+    const size = lapSize();
+    const first = this.laps[0] ?? LAP_ZERO;
+    const last = this.laps[this.laps.length - 1] ?? LAP_ZERO;
     this.dim
       .clear()
-      .rect(-mapRoomGrid.cellWidth, -mapRoomGrid.cellHeight, bounds.width * 1.1, bounds.height * 1.1)
+      .rect(
+        first.col * size.width - mapRoomGrid.cellWidth,
+        first.row * size.height - mapRoomGrid.cellHeight,
+        (last.col - first.col) * size.width + bounds.width * 1.1,
+        (last.row - first.row) * size.height + bounds.height * 1.1,
+      )
       .fill({ color: DIM_COLOUR, alpha: DIM_ALPHA });
+  }
+
+  /** Stands the range on the laps in view. Cheap to call every frame. */
+  showLaps(laps: readonly Lap[]): void {
+    let changed = false;
+    for (const copies of this.copies) changed = copies.show(laps) || changed;
+    if (!changed) return;
+    this.laps = laps;
+    this.fitGrid();
   }
 
   /** Shows the range of these flingers, or hides the overlay for null. */
