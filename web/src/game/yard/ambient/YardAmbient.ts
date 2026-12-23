@@ -343,6 +343,10 @@ export class YardAmbient {
   private detail: AmbientDetail = "full";
   /** What the yard is laid out for: the yard, the detail and the screen. */
   private laidFor = "";
+  /** What of the yard the pieces on the ground depend on: its size and its buildings ({@link setYard}). */
+  private yardKey = "";
+  /** What the clouds, butterflies and fireflies were made for; the same means they fly on over a new layout. */
+  private skyFor = "";
   private screenFor = "";
 
   private readonly tint: Sprite;
@@ -540,10 +544,16 @@ export class YardAmbient {
     this.sinceWeather = WEATHER_CHECK;
   }
 
-  /** The yard on show changed (shown again after a build, a move): the tufts, puddles and lights are laid again. */
+  /**
+   * The yard on show changed (every save shows it again): the tufts, puddles
+   * and lights are laid again only if a building came, went, moved or changed
+   * level. A picked mushroom or present leaves everything as it is.
+   */
   setYard(yard: Yard | null): void {
     this.yard = yard;
-    this.laidFor = "";
+    this.yardKey = yard
+      ? `${yard.bounds.width}x${yard.bounds.height}:${yard.buildings.map((one) => `${one.type},${one.x},${one.y},${one.level}`).join(";")}`
+      : "";
   }
 
   /**
@@ -584,11 +594,17 @@ export class YardAmbient {
 
     const detail = ambientDetail(this.situation.quality(), this.situation.reducedMotion(), this.situation.reduceEffects());
     const snowy = this.groundSnowed();
-    const layoutKey = `${yard.savedAt}:${yard.buildings.length}:${detail}:${snowy}:${this.situation.groundIsGrassy()}`;
+    const layoutKey = `${this.yardKey}:${detail}:${snowy}:${this.situation.groundIsGrassy()}`;
     if (layoutKey !== this.laidFor) {
+      const skyKey = `${yard.bounds.width}x${yard.bounds.height}:${detail}`;
+      // "" is a new look, take or ground: everything goes. Else a building changed, and the sky flies on.
+      const keepSky = this.laidFor !== "" && this.skyFor === skyKey;
       this.laidFor = layoutKey;
+      this.skyFor = skyKey;
       this.detail = detail;
-      this.layYard(art, yard);
+      if (keepSky) this.clearGround();
+      else this.clearAll();
+      this.layYard(art, yard, !keepSky);
     }
     const screenKey = `${Math.round(screenWidth)}x${Math.round(screenHeight)}:${detail}`;
     if (screenKey !== this.screenFor) {
@@ -717,9 +733,18 @@ export class YardAmbient {
     this.screenFor = "";
   }
 
-  /** The world-space pieces: tufts, puddles, the ripple, clouds, lights, butterflies, fireflies. */
-  private layYard(art: TakeTextures, yard: Yard): void {
-    this.clearAll();
+  /** Takes away what lies on the ground and the buildings' lights; the clouds, the bugs and the rain stay. */
+  private clearGround(): void {
+    for (const child of this.ground.removeChildren()) child.destroy({ children: true });
+    for (const light of this.lights) light.sprite.destroy();
+    this.tufts = [];
+    this.puddles = [];
+    this.ripples = [];
+    this.lights = [];
+  }
+
+  /** The world-space pieces: tufts, puddles, the ripple, lights and, with `sky`, clouds, butterflies, fireflies. */
+  private layYard(art: TakeTextures, yard: Yard, sky: boolean): void {
     const take = this.take;
     const detail = this.detail;
     const { bounds } = yard;
@@ -787,6 +812,8 @@ export class YardAmbient {
           this.tufts.push({ sprite, phase: at.x * 0.006 + at.y * 0.011, lean: 0.7 + at.random() * 0.6 });
         }
       }
+    }
+    if (detail !== "still" && sky) {
       // Cloud shadows, over the whole yard.
       const clouds = Math.min(MAX_CLOUDS, countAt((take.clouds.count * bounds.width * bounds.height) / CLOUD_AREA, detail));
       for (let index = 0; index < clouds; index++) {
