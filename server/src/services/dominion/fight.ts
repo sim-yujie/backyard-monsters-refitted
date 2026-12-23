@@ -17,6 +17,7 @@ import { attackSources, bestFlinger, loseHousing, rosterOf, spendArmy, type Atta
 import { housingLossLine, lostCount } from "../base/combat/housingLoss.js";
 import { emptyProducers, landLoot } from "./landedLoot.js";
 import { recordPlan } from "./repeatPlans.js";
+import { countArmy } from "./armyCounts.js";
 import type { CatapultShot, Drop, LiveFlingEvent, PracticeView, PracticeYard, Stock } from "./practiceTypes.js";
 import { HOUR, spendDominionAction } from "./rules.js";
 import { buildings, campStock, capOf, combatantBusy, groundAt, inspectYard, isCurrentSite, isHuman, reachOf, refuse, saveBattleSite, tell, alertPlayer, coord, waitFor, wildAcademyOf, yardUnderAttack, type FiredTrap, type Seat, type Site, type World } from "./world.js";
@@ -184,6 +185,7 @@ export function settleBattle(
   saveBattleSite(w, site);
   if (attackerYard && !repeated) recordPlan(w, slot, site, site.health, outcome);
 
+  countArmy(w, slot, site, outcome, damage, repeated);
   spendArmy(w, slot, sources, outcome.flung);
   // The battle was fought on the health it opened with, which repairs may have moved since.
   const housingLoss = owner ? loseHousing(w, site, attackerYard?.buildinghealthdata ?? site.health, outcome.buildinghealthdata) : null;

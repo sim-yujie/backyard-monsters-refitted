@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { MikroORM } from "@mikro-orm/postgresql";
 
 import { Migration20270110_CreateDominion } from "../../database/migrations/20270110_CreateDominion.js";
@@ -11,10 +11,15 @@ import type { PracticeAction } from "./practiceTypes.js";
 import { DAY, dominionEndsAt } from "./rules.js";
 import { prepare } from "./preparation.js";
 import { registerDominion, dominionView } from "./roster.js";
-import { playShared, SharedStale, tickWorlds } from "./shared.js";
 import type { World } from "./world.js";
 
 const dbName = process.env.EVENTS_TEST_DB;
+
+// The army counts are written on the server's own connection.
+let orm: MikroORM;
+mock.module("../../server.js", () => ({ postgres: { get em() { return orm.em; } } }));
+const { playShared, SharedStale, tickWorlds } = await import("./shared.js");
+
 const START = 1_901_923_200;
 const A = 998_930;
 const B = 998_931;
@@ -25,7 +30,6 @@ const SECOND_ALIAS = "Basalt Gate";
 const OTHER_ALIAS = "Cinder Field";
 
 describe.skipIf(!dbName)("Monster Dominion shared worlds on PostgreSQL", () => {
-  let orm: MikroORM;
   const em = () => orm.em.fork();
   const request = (userid: number, revision: number, action: PracticeAction, now = START) =>
     playShared(em(), userid, START, now, revision, action);
@@ -59,6 +63,7 @@ describe.skipIf(!dbName)("Monster Dominion shared worlds on PostgreSQL", () => {
 
   beforeEach(async () => {
     await em().execute("DELETE FROM bym.dominion_world WHERE starts_at = ?", [START]);
+    await em().execute("DELETE FROM bym.monster_usage WHERE attacker_userid BETWEEN ? AND ?", [A, UNREGISTERED]);
   });
 
   afterAll(async () => {
@@ -233,6 +238,13 @@ describe.skipIf(!dbName)("Monster Dominion shared worlds on PostgreSQL", () => {
     expect(battle.attacksLeft).toBe(99);
     expect(battle.army.housed.C1).toBe(1);
     expect(retried.army.housed.C1).toBe(1);
+    // Finished twice, counted once, with both players' accounts.
+    expect(await em().execute(`
+      SELECT attacker_userid, defender_userid, arena, mode, base_type, repeat, monsters -> 'C1' -> 'f' AS flung
+      FROM bym.monster_usage WHERE attacker_userid BETWEEN ? AND ?
+    `, [A, UNREGISTERED])).toEqual([
+      { attacker_userid: B, defender_userid: A, arena: "dominion", mode: "player", base_type: "main", repeat: false, flung: 1 },
+    ]);
     expect(battle.lastBattle?.cell).toBe(defender.home);
     expect(battle.yard?.mine).toBe(false);
     const evidence = await request(A, 0, { kind: "scout", cell: defender.home }, dayTwo);

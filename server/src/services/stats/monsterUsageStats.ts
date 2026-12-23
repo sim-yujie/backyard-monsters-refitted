@@ -26,6 +26,9 @@ import { realPlayerSql } from "./realPlayers.js";
  *   out everywhere and only counted, for the note under the list.
  * - Camps: attacks and players per tribe and camp level. Repeat attacks are
  *   on camps, so they count there.
+ * - Monster Dominion lends every player the same top-level army, which says
+ *   nothing about what players train: its attacks are only in the camp list,
+ *   and those on rivals only in the table.
  * - Days are UTC days, as every other dashboard number. Counting began the
  *   day the table did; `since` is its first day.
  *
@@ -85,10 +88,10 @@ export interface CampLevelCount {
 }
 
 export interface TribeCount {
-  /** `mr2:kozu`, `mr1:legionnaire`, `inferno:moloch`, `descent:descent`, `event:brukwar`, `frostmaw:frostmaw`. */
+  /** `mr2:kozu`, `mr1:legionnaire`, `inferno:moloch`, `descent:descent`, `event:brukwar`, `frostmaw:frostmaw`, `dominion:kozu`. */
   readonly key: string;
   readonly name: string;
-  readonly where: "Map Room 1" | "Map Room 2" | "Inferno" | "Descent" | "Event";
+  readonly where: "Map Room 1" | "Map Room 2" | "Inferno" | "Descent" | "Event" | "Dominion";
   readonly attacks: number;
   readonly players: number;
   /** The levels its camps can really have, lowest and highest. */
@@ -178,6 +181,16 @@ export const CAMP_KINDS: readonly Omit<TribeCount, "attacks" | "players" | "leve
   { key: "event:carnage", name: "Creature Carnage", where: "Event" as const, range: [1, eventYardOrder("carnage").length] as const },
   { key: "frostmaw:frostmaw", name: "Frostmaw's Wasteland", where: "Event" as const, range: [1, WASTELAND_RINGS] as const },
   { key: "inferno:pit", name: "The Pit", where: "Event" as const, range: [1, PIT_FLOORS_OPEN] as const },
+  // Dominion's map has the Map Room 2 camps, and level 25 training camps.
+  ...MR1_ORDER.map((tribe, index) => {
+    const levels = tribeLevels(TRIBE_IDS[index]!);
+    return {
+      key: `dominion:${tribe}`,
+      name: MR2_NAMES[tribe]!,
+      where: "Dominion" as const,
+      range: [tribe === "legionnaire" ? Math.min(25, levels[0]!) : levels[0]!, levels[levels.length - 1]!] as const,
+    };
+  }),
 ];
 
 const n = (value: unknown): number => Number(value) || 0;
@@ -201,6 +214,9 @@ const period = (lateral = "") => `
     JOIN bym."user" u ON u.userid = r.attacker_userid
    WHERE r.day BETWEEN ?::date AND ?::date AND ${realPlayerSql("u")}`;
 
+/** Attacks with an army of the player's own. */
+const OWN_ARMY = `AND NOT r.assumed AND r.arena <> 'dominion'`;
+
 /** Each row's monsters, as `m`. */
 const MONSTERS = `CROSS JOIN LATERAL jsonb_each(r.monsters) m`;
 
@@ -214,19 +230,19 @@ const readRows = async (em: EntityManager, from: string, to: string): Promise<Ro
   const levels = await em.execute<Rows["levels"]>(
     `SELECT r.mode, m.key AS id, (m.value->>'l')::int AS level,
             sum((m.value->>'f')::int) AS flung, count(*) AS attacks, count(DISTINCT r.attacker_userid) AS players
-       ${period(MONSTERS)} AND NOT r.assumed AND m.key = ANY(?::text[])
+       ${period(MONSTERS)} ${OWN_ARMY} AND m.key = ANY(?::text[])
       GROUP BY GROUPING SETS ((r.mode, m.key, (m.value->>'l')::int), (r.mode, m.key))`,
     [from, to, shown]
   );
   const daily = await em.execute<Rows["daily"]>(
     `SELECT r.mode, r.day::text AS day, m.key AS id, sum((m.value->>'f')::int) AS flung
-       ${period(MONSTERS)} AND NOT r.assumed AND m.key = ANY(?::text[])
+       ${period(MONSTERS)} ${OWN_ARMY} AND m.key = ANY(?::text[])
       GROUP BY 1, 2, 3`,
     [from, to, shown]
   );
   const sides = await em.execute<Rows["sides"]>(
     `SELECT r.mode, r.day::text AS day, count(*) AS attacks, count(DISTINCT r.attacker_userid) AS players
-       ${period()} AND NOT r.assumed
+       ${period()} ${OWN_ARMY}
       GROUP BY GROUPING SETS ((r.mode), (r.mode, r.day))`,
     [from, to]
   );

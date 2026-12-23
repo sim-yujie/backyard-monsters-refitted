@@ -202,6 +202,19 @@ describe.skipIf(!dbName)("monster counts on a real database", () => {
     expect(all.players.monsters.find((monster) => monster.id === "C1")!.flung).toBe(1055);
   });
 
+  test("Dominion's lent armies are in the camp list only", async () => {
+    await land(ANN, 0, { C1: [3, 40] });
+    await land(ANN, 0, { C1: [6, 500] }, { arena: "dominion", baseType: "main" });
+    await land(BEN, 0, { C12: [6, 90] }, { arena: "dominion", mode: "camp", tribe: "kozu", campLevel: 38 });
+    const stats = await monsterStatsFor(orm.em.fork(), "7", NOW);
+    expect(stats.players).toMatchObject({ attacks: 1, players: 1, flung: 40 });
+    expect(stats.camps).toMatchObject({ attacks: 0, players: 0, flung: 0 });
+    expect(stats.camps.tribes.find((tribe) => tribe.key === "dominion:kozu")).toMatchObject({
+      name: "Kozu", where: "Dominion", attacks: 1, players: 1, levels: [{ level: 38, attacks: 1, players: 1 }],
+    });
+    expect(stats.camps.tribes.find((tribe) => tribe.key === "mr2:kozu")).toMatchObject({ attacks: 0 });
+  });
+
   test("champions owned: by type, the players with none, active or every account", async () => {
     // The copy has other players: compare with ours taken away.
     const before = await championOwnership(orm.em.fork(), NOW);

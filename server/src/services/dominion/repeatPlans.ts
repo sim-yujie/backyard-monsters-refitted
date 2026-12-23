@@ -33,7 +33,7 @@ export interface StoredRepeatPlan {
 const keyText = ({ wmid, level }: CampKey): string => `${wmid}:${level}`;
 
 /** Training camps are Legionnaire camps of level 25, and share that plan. */
-const campKeyAt = (site: Site): CampKey | null => {
+export const campKeyAt = (site: Site): CampKey | null => {
   if (site.kind !== "wild") return null;
   const { seed, level } = campProfile(site);
   return { wmid: (seed === 0 ? 0 : (seed - 1) % 4) * 10 + 1, level };

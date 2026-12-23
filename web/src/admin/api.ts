@@ -436,7 +436,7 @@ export interface MonsterSide {
 export interface TribeCount {
   key: string;
   name: string;
-  where: "Map Room 1" | "Map Room 2" | "Inferno" | "Descent" | "Event";
+  where: "Map Room 1" | "Map Room 2" | "Inferno" | "Descent" | "Event" | "Dominion";
   attacks: number;
   players: number;
   /** The levels its camps can really have, or null (the practice camp). */

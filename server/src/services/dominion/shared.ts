@@ -7,6 +7,7 @@ import { awardDominionChampions } from "./rewards.js";
 import { dominionEndsAt, dominionPhase, FINALE_HOURS } from "./rules.js";
 import { alertPlayer, isHuman, newWorld, PracticeRefusal, takeAlerts, yardUnderAttack, type Preparation, type World } from "./world.js";
 import { deliverAlerts } from "./alerts.js";
+import { recordArmyCounts, takeArmyCounts } from "./armyCounts.js";
 import { rankDominionFinale } from "./scoring.js";
 
 interface Membership {
@@ -177,13 +178,17 @@ export const playShared = async (
     if (!row.state || mutation || changed) await save();
     return { ...view, revision: state.world.revision };
   });
-  if (played) await notifyWorld(em, startsAt, played.number, played.world);
+  if (played) await afterSave(em, startsAt, played.number, played.world);
   if (result === null) throw new SharedStale();
   return result;
 };
 
-const notifyWorld = (em: EntityManager, startsAt: number, number: number, world: World) =>
-  deliverAlerts(em, startsAt, number, world.seats.map(({ alias }) => alias), takeAlerts(world));
+/** What follows a saved world: the players' notifications and the dashboard's army counts. */
+const afterSave = async (em: EntityManager, startsAt: number, number: number, world: World) => {
+  const aliases = world.seats.map(({ alias }) => alias);
+  await deliverAlerts(em, startsAt, number, aliases, takeAlerts(world));
+  await recordArmyCounts(em, startsAt, number, aliases, takeArmyCounts(world));
+};
 
 async function advanceStored(tx: EntityManager, number: number, state: StoredWorld, now: number) {
   if (state.finalized) return false;
@@ -251,7 +256,7 @@ async function tickWorld(em: EntityManager, startsAt: number, world: number, now
     `, [JSON.stringify(row.state), startsAt, world]);
     ticked = row.state.world;
   });
-  if (ticked) await notifyWorld(em, startsAt, world, ticked);
+  if (ticked) await afterSave(em, startsAt, world, ticked);
 }
 
 /** Serialize the results with the last command. False when the world never ran. */
@@ -270,6 +275,6 @@ export async function finalizeWorld(em: EntityManager, startsAt: number, number:
     }
     return true;
   });
-  if (settled) await notifyWorld(em, startsAt, number, settled);
+  if (settled) await afterSave(em, startsAt, number, settled);
   return ran;
 }

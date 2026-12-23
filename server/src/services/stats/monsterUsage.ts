@@ -24,7 +24,8 @@ import { MapRoomVersion } from "../../enums/MapRoom.js";
  * - the big events' yards (owner, 23 Dec 2026): Brukkarg War and Creature
  *   Carnage (`eventYardLanding.ts`), the Pit (`pitLanding.ts`) and Frostmaw's
  *   Wasteland (`wastelandLanding.ts`). An event yard the player attacks with
- *   an army must record it here, so a new one does too.
+ *   an army must record it here, so a new one does too;
+ * - Monster Dominion (`services/dominion/armyCounts.ts`), once its world is saved.
  *
  * Everything in a row is the server's own: the replay the landing already ran
  * (its `attackers`: each type's level, flung and lost), or, where a landing
@@ -38,7 +39,7 @@ import { MapRoomVersion } from "../../enums/MapRoom.js";
  */
 
 /** Where the attack was fought. */
-export type UsageArena = "mr1" | "mr2" | "inferno" | "descent" | "event" | "frostmaw";
+export type UsageArena = "mr1" | "mr2" | "inferno" | "descent" | "event" | "frostmaw" | "dominion";
 
 /** Whose yard: another player's (main or outpost) or a wild monster camp (tribes, the Descent). */
 export type UsageMode = "player" | "camp";

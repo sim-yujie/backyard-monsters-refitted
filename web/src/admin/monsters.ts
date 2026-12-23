@@ -171,6 +171,7 @@ const SHORT_WHERE: Readonly<Record<TribeCount["where"], string>> = {
   Inferno: "Inferno",
   Descent: "Inferno",
   Event: "Event",
+  Dominion: "Dominion",
 };
 
 export class MonstersView {

@@ -5,6 +5,7 @@ import { OUTPOST_PROTECTION_SECONDS, TAKEOVER_GRANT_SECONDS } from "../maproom/v
 import { tribeLayoutFor } from "../maproom/v2/tribeLayouts.js";
 import { DOMINION_BATTLE_TICK_LIMIT, liveFlingLog, replayDominionLive } from "./battle.js";
 import { createEconomy } from "./economy.js";
+import { takeArmyCounts } from "./armyCounts.js";
 import { fight } from "./fight.js";
 import { practiceDropPoints } from "./layout.js";
 import { advanceLiveAttack, beginLiveAttack, closeExpiredAttacks } from "./liveAttack.js";
@@ -304,6 +305,37 @@ describe("Monster Dominion practice attack settlement", () => {
     expect(attacker!.log?.[0]?.message).toContain("You attacked Silver Mite");
     expect(owner!.log?.[0]?.message).toContain("Amber Beetle attacked your yard");
   }, 10_000);
+
+  test("a player's army is counted, a bot's or a practice one is not", async () => {
+    const { w, camp, rival } = makeWorld();
+    await fight(w, 0, camp, army);
+    expect(takeArmyCounts(w)).toEqual([]);
+
+    const shared = makeWorld();
+    shared.w.shared = true;
+    shared.w.seats.forEach((seat, slot) => { seat.bot = slot === 1; });
+    await fight(shared.w, 1, shared.w.sites[HOME]!, army);
+    expect(takeArmyCounts(shared.w)).toEqual([]);
+
+    const other = makeWorld();
+    other.w.shared = true;
+    other.w.seats.forEach((seat) => { seat.bot = false; });
+    await fight(other.w, 0, other.camp, army);
+    const [onCamp, ...more] = takeArmyCounts(other.w);
+    expect(more).toEqual([]);
+    expect(onCamp).toMatchObject({
+      slot: 0, target: null, mode: "camp", baseType: "tribe", tribe: "legionnaire", campLevel: 25, repeat: false,
+      damageBefore: 0, damageAfter: other.camp.damage, now: other.w.now, battle: { flung: { C12: 12 } },
+    });
+    expect(onCamp!.battle!.attackers!.find((row) => row.monsterId === "C12")).toMatchObject({ sent: 12, level: maxTrainingLevel("C12") });
+    expect(takeArmyCounts(other.w)).toEqual([]);
+
+    const versus = makeWorld();
+    versus.w.shared = true;
+    versus.w.seats.forEach((seat) => { seat.bot = false; });
+    await fight(versus.w, 0, versus.w.sites[rival.id]!, army);
+    expect(takeArmyCounts(versus.w)).toMatchObject([{ slot: 0, target: 1, mode: "player", baseType: "main", tribe: null, campLevel: null }]);
+  }, 20_000);
 
   test("a scout never sees foreign traps or bunker contents, but the committed battle uses them", async () => {
     const { w, rival } = makeWorld();
