@@ -8,6 +8,7 @@ import { appearanceOf, type MapViewerContext } from "../cellVisuals";
 import { hexZoom } from "../lod";
 import type { MarkerFilter } from "../markerPins";
 import type { ZoneRecord } from "../ZoneStore";
+import { inWorld } from "../zones";
 import { clusterArtUrl } from "./clusterArt";
 import { ClusterLayout, tokenSize, type Project, type ScreenRect, type ScreenToken } from "./clusterLayout";
 import {
@@ -383,6 +384,8 @@ export class ClusterLayer {
         const col = Number(xs);
         for (const ys in column) {
           const row = Number(ys);
+          // An answer's 11th column or row may lie past the world's edge; the other side's zone has it.
+          if (!inWorld(col, row)) continue;
           const key = cellKey(col, row);
           if (this.seen[key] === 1) continue;
           this.seen[key] = 1;
@@ -522,7 +525,7 @@ export class ClusterLayer {
   }
 
   private pulseCells: number[] = [];
-  private readonly pulsePoint = { x: 0, y: 0 };
+  private readonly pulsePoint = { x: 0, y: 0, lapX: 0, lapY: 0 };
 
   /**
    * Outlines on the tapped token's hexes, following the map while they glow (neon r1: a yellow

@@ -2,6 +2,7 @@ import { CanvasSource, Sprite, Texture } from "pixi.js";
 import { WORLD_HEIGHT, WORLD_WIDTH } from "@/config";
 import { mapRoomGrid } from "@/game/HexGrid";
 import { fogColour, rasterColour } from "./cellVisuals";
+import { LapCopies } from "./lapCopies";
 import type { ZoneRecord } from "./ZoneStore";
 
 /**
@@ -24,6 +25,8 @@ import type { ZoneRecord } from "./ZoneStore";
  */
 export class TerrainRaster {
   readonly sprite: Sprite;
+  /** The raster on every lap in view (`wrap.ts`), all of the one texture. */
+  readonly laps: LapCopies;
 
   private readonly canvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D;
@@ -49,6 +52,13 @@ export class TerrainRaster {
     this.sprite = new Sprite(new Texture({ source: this.source }));
 
     this.fitGrid();
+    this.laps = new LapCopies((index) => {
+      if (index === 0) return this.sprite;
+      const copy = new Sprite(this.sprite.texture);
+      copy.position.copyFrom(this.sprite.position);
+      copy.scale.copyFrom(this.sprite.scale);
+      return copy;
+    });
   }
 
   /**
@@ -98,7 +108,7 @@ export class TerrainRaster {
   }
 
   destroy(): void {
-    this.sprite.destroy();
+    this.laps.container.destroy({ children: true });
     this.source.destroy();
   }
 

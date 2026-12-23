@@ -1,5 +1,6 @@
 import { steppedSeconds } from "../animationClock";
 import type { Quality } from "@/game/quality";
+import { someCell, wrapInto } from "../wrap";
 import type { CellRange } from "../zones";
 import { locateCell, type CellShape } from "./cellShape";
 import type { GroundData } from "./GroundData";
@@ -65,7 +66,7 @@ const hexCentre = (shape: CellShape, q: number, r: number): [number, number] =>
 
 /**
  * The fog's share round world point (x, y): 1 deep in the fog, 0 deep in sight. `isFog` says which
- * cells are fog (the shader treats cells outside the world as fog too). `from` is for the tests: the
+ * cells are fog. `from` is for the tests: the
  * cell the sum starts from (the shader always starts from the point's own cell).
  */
 export const fogShare = (
@@ -93,21 +94,9 @@ export const fogInRange = (
   data: Pick<GroundData, "bytes" | "width" | "height">,
   range: CellRange,
 ): boolean => {
-  const x0 = Math.max(0, Math.floor(range.minCol));
-  const x1 = Math.min(data.width - 1, Math.ceil(range.maxCol));
-  const y0 = Math.max(0, Math.floor(range.minRow));
-  const y1 = Math.min(data.height - 1, Math.ceil(range.maxRow));
-  // A view reaching past the world's edge sees the cloud that runs on beyond it.
-  if (range.minCol < 0 || range.minRow < 0 || range.maxCol >= data.width || range.maxRow >= data.height) return true;
-  if (x1 < x0 || y1 < y0) return false;
-  const cells = (x1 - x0 + 1) * (y1 - y0 + 1);
-  const stride = Math.max(1, Math.ceil(Math.sqrt(cells / FOG_PROBES)));
-  for (let y = y0; y <= y1; y += stride) {
-    for (let x = x0; x <= x1; x += stride) {
-      if ((data.bytes[(y * data.width + x) * 4 + 3]! & 15) === Ground.FOG) return true;
-    }
-  }
-  return false;
+  return someCell(range, data.width, data.height, FOG_PROBES, (x, y) =>
+    (data.bytes[(y * data.width + x) * 4 + 3]! & 15) === Ground.FOG,
+  );
 };
 
 /** The furthest distance into the fog (cells) the clouds' distance picture holds; deeper reads as this. */
@@ -150,8 +139,8 @@ export const fogDistances = (
     for (let k = 1; k < NEIGHBOURS.length; k++) {
       const [dq, dr] = NEIGHBOURS[k]!;
       const [c, w] = offsetOfAxial(shape as CellShape, q + dq, r + dr);
-      if (c < 0 || w < 0 || c >= width || w >= height) continue;
-      const at = w * width + c;
+      // Across the world's edge the fog goes on on the other side (`wrap.ts`).
+      const at = wrapInto(w, height) * width + wrapInto(c, width);
       if (out[at]! <= next) continue;
       out[at] = next;
       if (tail === queue.length) {
@@ -183,14 +172,16 @@ export const fogDistancesIn = (
   const { bytes, width, height } = data;
   const cap = FOG_DISTANCE_CAP;
   // The walk's box (two caps round the change) and the box written (one cap round it).
-  const wx0 = Math.max(0, changed.x0 - 2 * cap);
-  const wy0 = Math.max(0, changed.y0 - 2 * cap);
-  const wx1 = Math.min(width - 1, changed.x1 + 2 * cap);
-  const wy1 = Math.min(height - 1, changed.y1 + 2 * cap);
-  const ix0 = Math.max(0, changed.x0 - cap);
-  const iy0 = Math.max(0, changed.y0 - cap);
-  const ix1 = Math.min(width - 1, changed.x1 + cap);
-  const iy1 = Math.min(height - 1, changed.y1 + cap);
+  // Both may run past the world's edge, where their cells are the other side's (`wrap.ts`); a box
+  // wider than the world then holds a cell twice, each time with its own surroundings, so both agree.
+  const wx0 = changed.x0 - 2 * cap;
+  const wy0 = changed.y0 - 2 * cap;
+  const wx1 = changed.x1 + 2 * cap;
+  const wy1 = changed.y1 + 2 * cap;
+  const ix0 = changed.x0 - cap;
+  const iy0 = changed.y0 - cap;
+  const ix1 = changed.x1 + cap;
+  const iy1 = changed.y1 + cap;
   const w = wx1 - wx0 + 1;
   const h = wy1 - wy0 + 1;
   if (w <= 0 || h <= 0) return null;
@@ -198,8 +189,9 @@ export const fogDistancesIn = (
   const queue = new Int32Array(w * h);
   let tail = 0;
   for (let row = wy0; row <= wy1; row++) {
+    const line = wrapInto(row, height) * width;
     for (let col = wx0; col <= wx1; col++) {
-      if ((bytes[(row * width + col) * 4 + 3]! & 15) === Ground.FOG) continue;
+      if ((bytes[(line + wrapInto(col, width)) * 4 + 3]! & 15) === Ground.FOG) continue;
       const at = (row - wy0) * w + (col - wx0);
       local[at] = 0;
       queue[tail++] = at;
@@ -227,9 +219,11 @@ export const fogDistancesIn = (
   let cy0 = Infinity;
   let cx1 = -Infinity;
   let cy1 = -Infinity;
-  for (let row = iy0; row <= iy1; row++) {
-    for (let col = ix0; col <= ix1; col++) {
-      const value = local[(row - wy0) * w + (col - wx0)]!;
+  for (let viewRow = iy0; viewRow <= iy1; viewRow++) {
+    const row = wrapInto(viewRow, height);
+    for (let viewCol = ix0; viewCol <= ix1; viewCol++) {
+      const col = wrapInto(viewCol, width);
+      const value = local[(viewRow - wy0) * w + (viewCol - wx0)]!;
       const index = row * width + col;
       if (out[index] === value) continue;
       out[index] = value;

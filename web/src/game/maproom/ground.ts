@@ -1,3 +1,4 @@
+import type { Container } from "pixi.js";
 import { isFogCell, type MapCell } from "@/api/types";
 import { mapRoomGrid, type OffsetCell } from "@/game/HexGrid";
 import { WATER_MAX_HEIGHT } from "@/config";
@@ -64,6 +65,12 @@ export const liftCorners = (corners: number[], lift: number): number[] => {
 export const paintOrder = (col: number, row: number): number => {
   const centre = mapRoomGrid.cellToPixel(col, row);
   return centre.y * 100_000 + centre.x;
+};
+
+/** Moves something in the shared ground layer to another lap (`wrap.ts`), its paint order with it. */
+export const moveGround = (object: Container, dx: number, dy: number): void => {
+  object.position.set(object.position.x + dx, object.position.y + dy);
+  object.zIndex += dy * 100_000 + dx;
 };
 
 /**

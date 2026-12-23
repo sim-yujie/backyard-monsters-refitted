@@ -246,3 +246,24 @@ describe("groupSidesOf (map pin clustering: one outline round joined tiles)", ()
     expect(groupSidesOf(5, 5, "pointy", () => BorderRelation.YOU)).toBe(0);
   });
 });
+
+describe("borders across the world's edge", () => {
+  it.each(SHAPES)("join one player's cells on both sides and divide two players' (%s)", (_name, shape) => {
+    const data = new BorderData(shape.kind);
+    data.applyZone(zone([[799, 100, player(5)]]), null);
+    const alone = data.sidesAt(799, 100);
+    expect(alone).toBe(63);
+    // The same owner just across the edge, arriving later: the shared side goes on both.
+    const across = HexGrid.neighbours(799, 100, shape.kind).filter(({ col }) => col === 800);
+    expect(across.length).toBeGreaterThan(0);
+    const next = { col: 0, row: across[0]!.row };
+    data.applyZone(zone([[next.col, next.row, player(5)]]), null);
+    const bits = (mask: number): number => mask.toString(2).replaceAll("0", "").length;
+    expect(bits(data.sidesAt(799, 100))).toBe(5);
+    expect(bits(data.sidesAt(next.col, next.row))).toBe(5);
+    data.applyZone(zone([[next.col, next.row, player(6)]]), null);
+    expect(data.sidesAt(799, 100)).toBe(63);
+    expect(data.hasBorder({ minCol: -2, maxCol: -1, minRow: 99, maxRow: 101 })).toBe(true);
+    data.destroy();
+  });
+});

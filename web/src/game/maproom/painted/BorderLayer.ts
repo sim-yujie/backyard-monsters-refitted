@@ -1,8 +1,9 @@
 import { steppedSeconds } from "../animationClock";
-import { Geometry, GlProgram, Mesh, Shader } from "pixi.js";
+import { type Geometry, GlProgram, Mesh, Shader } from "pixi.js";
 import { WORLD_HEIGHT, WORLD_WIDTH } from "@/config";
 import { onQualityChange, quality, type Quality } from "@/game/quality";
 import type { ZoneRecord } from "../ZoneStore";
+import { LapQuad } from "./lapQuad";
 import type { CellRange } from "../zones";
 import { BORDER_FRAGMENT } from "./borderShader";
 import { BORDER_COLOURS, BorderData, BorderRelation, type BorderViewer } from "./borders";
@@ -50,6 +51,7 @@ interface BorderUniforms {
  */
 export class BorderLayer {
   readonly mesh: Mesh<Geometry, Shader>;
+  private readonly quad: LapQuad;
   private readonly data: BorderData;
   private readonly shader: Shader;
   private readonly startMs = performance.now();
@@ -91,11 +93,8 @@ export class BorderLayer {
     const y0 = -shape.cellHeight;
     const x1 = far.x + shape.cellWidth;
     const y1 = far.y + shape.cellHeight;
-    const geometry = new Geometry({
-      attributes: { aPosition: [x0, y0, x1, y0, x1, y1, x0, y1] },
-      indexBuffer: [0, 1, 2, 0, 2, 3],
-    });
-    this.mesh = new Mesh({ geometry, shader: this.shader });
+    this.quad = new LapQuad(x0, y0, x1, y1);
+    this.mesh = new Mesh({ geometry: this.quad.geometry, shader: this.shader });
     this.mesh.label = "mr2-painted-borders";
 
     this.stopQuality = onQualityChange((level) => {
@@ -110,6 +109,11 @@ export class BorderLayer {
 
   private get uniforms(): BorderUniforms {
     return (this.shader.resources.borderUniforms as { uniforms: BorderUniforms }).uniforms;
+  }
+
+  /** Covers the view, on whichever side of the world's edge it lies (`lapQuad.ts`). */
+  cover(range: CellRange): void {
+    this.quad.cover(range);
   }
 
   applyZone(zone: ZoneRecord): void {

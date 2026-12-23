@@ -92,7 +92,8 @@ void main() {
   vec2 h = vWorld / uUnit;
   vec2 qr = roundAxial(axialOf(h));
   ivec2 cell = toOffset(qr);
-  if (cell.x < 0 || cell.y < 0 || float(cell.x) >= uWorldCells.x || float(cell.y) >= uWorldCells.y) discard;
+  // Past the world's edge, the other side's cells (wrap.ts).
+  cell -= ivec2(uWorldCells) * ivec2(floor(vec2(cell) / uWorldCells));
   vec4 data = texelFetch(uData, cell, 0);
   int relation = int(data.r * 255.0 + 0.5);
   int mask = int(data.g * 255.0 + 0.5);

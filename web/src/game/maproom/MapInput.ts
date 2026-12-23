@@ -2,7 +2,7 @@ import type { Camera } from "@/game/Camera";
 import type { OffsetCell } from "@/game/HexGrid";
 import { TapClickGuard, touchEndsOn } from "@/game/TapClickGuard";
 import { pickCell } from "./ground";
-import { inWorld } from "./zones";
+import { realCell } from "./wrap";
 
 /**
  * Pointer and keyboard input for the map, on top of what Camera already does.
@@ -92,14 +92,14 @@ export class MapInput {
   }
 
   /** The cell under a pointer event, or null when it is off the world. */
-  cellAt(event: { clientX: number; clientY: number }): OffsetCell | null {
+  cellAt(event: { clientX: number; clientY: number }): OffsetCell {
     const rect = this.options.canvas.getBoundingClientRect();
     const local = { x: event.clientX - rect.left, y: event.clientY - rect.top };
     const toFlat = this.options.screenToFlat?.() ?? null;
     // Two steps, kept apart: undo the tilt, then today's hex rule on the world point.
     const world = this.options.camera.screenToWorld(toFlat ? toFlat(local) : local);
-    const cell = pickCell(world.x, world.y, this.options.liftOf ?? flat);
-    return inWorld(cell.col, cell.row) ? cell : null;
+    // The view may lie past the world's edge: everything that hears of the cell gets its real one.
+    return realCell(pickCell(world.x, world.y, this.options.liftOf ?? flat));
   }
 
   private readonly onPointerDown = (event: PointerEvent): void => {
@@ -126,7 +126,6 @@ export class MapInput {
     }
 
     const cell = this.cellAt(event);
-    if (!cell) return;
     this.tapClick.opened(event);
     this.options.onSelect(cell);
   };
@@ -142,7 +141,7 @@ export class MapInput {
 
   private readonly onDoubleClick = (event: MouseEvent): void => {
     const cell = this.cellAt(event);
-    if (cell) this.options.onZoomToCell(cell);
+    this.options.onZoomToCell(cell);
   };
 
   /**

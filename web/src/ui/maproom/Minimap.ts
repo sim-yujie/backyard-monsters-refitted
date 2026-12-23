@@ -1,6 +1,7 @@
 import { WORLD_HEIGHT, WORLD_WIDTH } from "@/config";
 import type { OffsetCell } from "@/game/HexGrid";
 import { RELATION_ALLIANCE_COLOUR, RELATION_ATTACKER_COLOUR } from "@/game/maproom/cellVisuals";
+import { lapsIn, wrapCol, wrapRow } from "@/game/maproom/wrap";
 import type { CellRange } from "@/game/maproom/zones";
 import type { SightSource } from "@/api/types";
 
@@ -187,13 +188,17 @@ export class Minimap {
       context.strokeStyle = palette.text;
       context.lineWidth = 1.5;
       context.beginPath();
-      this.viewShape.forEach((corner, index) => {
-        const x = clampTo(corner.col * this.scale, SIZE);
-        const y = clampTo(corner.row * this.scale, SIZE);
-        if (index === 0) context.moveTo(x, y);
-        else context.lineTo(x, y);
-      });
-      context.closePath();
+      // Near the world's edge the box shows in two parts, at a corner in four: the same shape once
+      // for each lap it reaches, cut off by the square's sides.
+      for (const lap of lapsIn(boxOf(this.viewShape))) {
+        this.viewShape.forEach((corner, index) => {
+          const x = (corner.col - lap.col * WORLD_WIDTH) * this.scale;
+          const y = (corner.row - lap.row * WORLD_HEIGHT) * this.scale;
+          if (index === 0) context.moveTo(x, y);
+          else context.lineTo(x, y);
+        });
+        context.closePath();
+      }
       context.stroke();
     } else if (this.viewport) {
       const left = this.viewport.minCol * this.scale;
@@ -203,7 +208,7 @@ export class Minimap {
 
       context.strokeStyle = palette.text;
       context.lineWidth = 1.5;
-      context.strokeRect(left, top, width, height);
+      for (const lap of lapsIn(this.viewport)) context.strokeRect(left - lap.col * SIZE, top - lap.row * SIZE, width, height);
     }
   }
 
@@ -235,8 +240,8 @@ export class Minimap {
   private moveCursor(dx: number, dy: number, step: number): void {
     const from = this.cursor ?? this.viewportCentre();
     this.cursor = {
-      col: clampInt(from.col + dx * step, WORLD_WIDTH),
-      row: clampInt(from.row + dy * step, WORLD_HEIGHT),
+      col: wrapCol(from.col + dx * step),
+      row: wrapRow(from.row + dy * step),
     };
     this.element.setAttribute("aria-label", `${LABEL} Marker at ${this.cursor.col}, ${this.cursor.row}.`);
     this.dirty = true;
@@ -248,8 +253,8 @@ export class Minimap {
     const view = this.viewport;
     if (!view) return { col: Math.floor(WORLD_WIDTH / 2), row: Math.floor(WORLD_HEIGHT / 2) };
     return {
-      col: Math.floor((view.minCol + view.maxCol) / 2),
-      row: Math.floor((view.minRow + view.maxRow) / 2),
+      col: wrapCol(Math.floor((view.minCol + view.maxCol) / 2)),
+      row: wrapRow(Math.floor((view.minRow + view.maxRow) / 2)),
     };
   }
 
@@ -262,16 +267,20 @@ export class Minimap {
 
   /** One sight circle (#331): cell-space treated as square, same simplification the old "loaded zones" patches used. */
   private circle(source: SightSource, colour: string): void {
-    this.context.beginPath();
-    this.context.arc(
-      source.x * this.scale,
-      source.y * this.scale,
-      Math.max(source.reach * this.scale, 1),
-      0,
-      Math.PI * 2,
-    );
+    const { x, y, reach } = source;
     this.context.fillStyle = colour;
-    this.context.fill();
+    // Sight goes on across the world's edge, so a circle cut off there shows its rest on the other side.
+    for (const lap of lapsIn({ minCol: x - reach, maxCol: x + reach, minRow: y - reach, maxRow: y + reach })) {
+      this.context.beginPath();
+      this.context.arc(
+        (x - lap.col * WORLD_WIDTH) * this.scale,
+        (y - lap.row * WORLD_HEIGHT) * this.scale,
+        Math.max(reach * this.scale, 1),
+        0,
+        Math.PI * 2,
+      );
+      this.context.fill();
+    }
   }
 
   /** Current token values, so a theme switch is picked up on the next repaint. */
@@ -310,8 +319,13 @@ const LABEL =
 const clampInt = (value: number, size: number): number =>
   Math.min(Math.max(Math.floor(value), 0), size - 1);
 
-/** Keeps a view box corner on the minimap, half a line inside its edge. */
-const clampTo = (at: number, size: number): number => Math.min(size - 0.75, Math.max(0.75, at));
+/** The cells a view shape spans. */
+const boxOf = (corners: readonly { col: number; row: number }[]): CellRange => ({
+  minCol: Math.min(...corners.map(({ col }) => col)),
+  maxCol: Math.max(...corners.map(({ col }) => col)),
+  minRow: Math.min(...corners.map(({ row }) => row)),
+  maxRow: Math.max(...corners.map(({ row }) => row)),
+});
 
 const sameCorners = (
   a: readonly { col: number; row: number }[] | null,

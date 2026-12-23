@@ -318,13 +318,9 @@ vec3 barycentric(vec2 p, vec2 b, vec2 c) {
   return vec3(1.0 - v - w, v, w);
 }
 
-// A cell's texel; outside the world, "not loaded".
+// A view cell's texel: past the world's edge, the other side's (wrap.ts).
 vec4 cellAt(ivec2 cell) {
-  ivec2 size = ivec2(uWorldCells);
-  if (cell.x < 0 || cell.y < 0 || cell.x >= size.x || cell.y >= size.y) {
-    return vec4(0.0, 0.0, 0.0, float(${Ground.UNLOADED}) / 255.0);
-  }
-  return texelFetch(uData, cell, 0);
+  return texelFetch(uData, cell - ivec2(uWorldCells) * ivec2(floor(vec2(cell) / uWorldCells)), 0);
 }
 
 int groundOf(vec4 texel) { return int(texel.a * 255.0 + 0.5) & 15; }

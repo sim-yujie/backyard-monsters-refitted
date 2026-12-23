@@ -1,7 +1,7 @@
 import { Container, Graphics, NineSliceSprite, Sprite, Texture } from "pixi.js";
 import { isFogCell } from "@/api/types";
 import { CELL_HEIGHT, CELL_WIDTH, WATER_MAX_HEIGHT } from "@/config";
-import { hexShape, mapRoomGrid } from "@/game/HexGrid";
+import { hexShape, mapRoomGrid, type Point } from "@/game/HexGrid";
 import { chunkCells, type ChunkRef } from "./chunks";
 import {
   CellMarker,
@@ -37,13 +37,13 @@ import {
 import { BuildingKind, type BuildingAvatars } from "./buildingAvatars";
 import type { TribeAvatars } from "./tribeAvatars";
 import type { ZoneStore } from "./ZoneStore";
-import { cellLift, isFlatGround, paintOrder } from "./ground";
+import { cellLift, isFlatGround, moveGround, paintOrder } from "./ground";
 import { tagStyle, type TagStyle } from "./painted/markerStyle";
 import { winterMap } from "./painted/winterLook";
 import { GROUND_ANCHOR_X, groundAnchorY, type GroundArt } from "./groundArt";
 import type { MapPicture } from "./mapPicture";
 import type { MapShields } from "./mapAlliances";
-import { MarkerPins, type Foot, type MarkerFilter } from "./markerPins";
+import { MarkerPins, type Foot, type MarkerFilter, type Projector } from "./markerPins";
 import { cellKey } from "./cluster/clusterRules";
 import { NEIGHBOUR_EDGES } from "./attackRange";
 import { borderRelationOf, groupSidesOf } from "./painted/borders";
@@ -295,6 +295,37 @@ export class MapChunk {
     this.showGround();
   }
 
+  /** Where the chunk is seen: its lap's distance from lap 0 (`wrap.ts`), map pixels. */
+  private lapX = 0;
+  private lapY = 0;
+
+  /**
+   * Moves the built chunk to the lap it is seen on, so crossing the world's edge never builds one
+   * twice. On the tilted screen the markers follow at the next {@link stand}.
+   */
+  setLap(at: Point): void {
+    const dx = at.x - this.lapX;
+    const dy = at.y - this.lapY;
+    if (dx === 0 && dy === 0) return;
+    this.lapX = at.x;
+    this.lapY = at.y;
+    for (const sprite of this.groundSprites) moveGround(sprite, dx, dy);
+    this.pins.setLap(at.x, at.y);
+    if (!this.pins.tilted) this.placeLayers();
+  }
+
+  /** Stands the markers upright on the tilted screen, or back on the flat map (`MarkerPins.place`). */
+  stand(project: Projector | null, key: string): void {
+    this.pins.place(project, key);
+    this.placeLayers();
+  }
+
+  /** On the flat map the layers carry the lap; upright markers stand in screen pixels, lap included. */
+  private placeLayers(): void {
+    const { tilted } = this.pins;
+    for (const layer of [this.container, this.top]) layer.position.set(tilted ? 0 : this.lapX, tilted ? 0 : this.lapY);
+  }
+
   /** How much text this chunk is carrying, for the renderer's budget. */
   get textLevel(): TextLevel {
     return this.text;
@@ -390,6 +421,7 @@ export class MapChunk {
 
   private addGround(sprite: Sprite, order: number): void {
     sprite.zIndex = order;
+    if (this.lapX !== 0 || this.lapY !== 0) moveGround(sprite, this.lapX, this.lapY);
     this.groundSprites.push(sprite);
     this.ground.addChild(sprite);
   }

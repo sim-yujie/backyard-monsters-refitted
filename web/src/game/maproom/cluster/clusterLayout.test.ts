@@ -39,6 +39,21 @@ describe("ClusterLayout", () => {
     );
   });
 
+  it("merges plaques across the world's edge into one small box, not one a world wide", () => {
+    const layout = new ClusterLayout();
+    // Column 0's side is seen one lap (10 000 px here) further on.
+    const across: Project = (wx, wy, out) => {
+      out.lapX = wx < 5000 ? 10_000 : 0;
+      out.lapY = 0;
+      out.x = wx + out.lapX - 9600;
+      out.y = wy;
+      return true;
+    };
+    const shown = layout.layOut([token("plaque", "other", 9990, 300, 5), token("plaque", "other", 10, 300, 4)], across, view());
+    expect(shown).toHaveLength(1);
+    expect(shown[0]).toMatchObject({ count: 9, minX: 9990, maxX: 10_010 });
+  });
+
   it("drops tokens cut by the screen edge or under the HUD", () => {
     const layout = new ClusterLayout();
     const hud = { left: 0, top: 0, right: 800, bottom: 60 };
