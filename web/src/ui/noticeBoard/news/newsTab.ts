@@ -3,7 +3,7 @@ import { fetchServerFund, type ServerFund } from "@/api/serverFund";
 import { markShownOnThisPage } from "@/game/announcements/announcementQueue";
 import { latestRelease, localSeen, markSeen } from "@/game/events/whatsNew";
 import { CHANGELOG, type ChangelogRelease } from "@/data/changelog";
-import { announcementContent, announcementText } from "@/ui/announcements/announcementContent";
+import { announcementContent, paragraphsOf } from "@/ui/announcements/announcementContent";
 import { announcementGift, onGiftClaimed } from "@/ui/announcements/announcementGift";
 import { el } from "@/ui/dom";
 import { releaseBody } from "@/ui/events/WhatsNewDialog";
@@ -24,8 +24,10 @@ import { artUrl } from "@/artUrl";
  *   picture as the front page and the next three small; tapping it opens every
  *   card big. Showing it marks the release seen, as the pop-up did.
  * - **Announcements**: one poster each, newest first, with its own picture or
- *   a template (a gift box for a gift, a sealed letter otherwise), its first
- *   lines and its gift's Claim; Read opens it whole. Showing them does what the
+ *   a template (a gift box for a gift, a sealed letter otherwise), its first two
+ *   lines and its gift's Claim in one row; a tap anywhere else opens it whole,
+ *   and "Read more" shows only when the words are cut off (owner, 20 Dec 2026).
+ *   Showing them does what the
  *   Account menu's News did: each the player had not dismissed is dismissed.
  * - **Server fund** (owner, 15 Dec 2026), right after What's new: this
  *   month's donations against the server's monthly cost, both typed by the
@@ -312,6 +314,20 @@ const noticeArt = (item: Announcement): HTMLElement => {
   return art;
 };
 
+/** The words for the card, all in one run so two lines are two lines; the links work in the big view. */
+const cardWords = (body: string): string => paragraphsOf(body).map((lines) => lines.join(" ")).join(" ");
+
+/** Shows `more` only while `text` really is cut off: measured, and again whenever its size changes. */
+const showWhenCut = (text: HTMLElement, more: HTMLElement): void => {
+  const measure = (): void => {
+    more.hidden = text.scrollHeight <= text.clientHeight + 1;
+  };
+  if (typeof ResizeObserver === "undefined") requestAnimationFrame(measure);
+  else new ResizeObserver(measure).observe(text);
+  // The game's letters may come after the card, and wrap differently in the same box.
+  void document.fonts?.ready.then(measure);
+};
+
 const announcementPoster = (item: Announcement, index: number): PosterSpec => {
   const gift = giftOf(item);
   const picture = item.imageIds[0];
@@ -324,15 +340,25 @@ const announcementPoster = (item: Announcement, index: number): PosterSpec => {
     build: (ctx) => {
       noteSeen(item);
       const body = posterBody(`nb-notice${picture !== undefined ? " nb-notice--picture" : ""}`);
-      const open = (): void => openAnnouncementBig(ctx, item.id);
+      // The whole card opens it, but for Claim.
+      body.addEventListener("click", (event) => {
+        if (event.target instanceof Element && event.target.closest(".announcement-gift__claim")) return;
+        openAnnouncementBig(ctx, item.id);
+      });
+      const head = posterHead(item.title, "From the team");
+      // The title is a button too, for a keyboard: its press is the card's.
+      const title = el("button", "nb-notice__open", item.title);
+      title.type = "button";
+      head.querySelector(".nb-poster__title")?.replaceChildren(title);
       const art = picture !== undefined ? posterPicture(announcementImageUrl(picture), "nb-notice__photo") : noticeArt(item);
-      art.addEventListener("click", open);
-      const text = el("div", "nb-notice__text");
-      text.append(announcementText(item.body));
-      body.append(posterHead(item.title, "From the team"), art, text);
+      const text = el("p", "nb-notice__text", cardWords(item.body));
+      const more = el("button", "nb-notice__more", "Read more");
+      more.type = "button";
+      more.hidden = true;
+      showWhenCut(text, more);
+      body.append(head, art, text, more);
       const row = giftRow(ctx, item);
       if (row) body.append(row);
-      body.append(posterButton("Read", open, "ghost"));
       return body;
     },
   };
