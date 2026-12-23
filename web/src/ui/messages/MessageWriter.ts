@@ -49,6 +49,9 @@ export class MessageWriter {
       input: this.box,
       host: () => ({ parent: this.element.parentElement ?? this.element, before: this.element }),
       cut: (text) => (text.length <= MESSAGE_LIMIT ? text : text.slice(0, MESSAGE_LIMIT)),
+      onOpen: (open) => {
+        if (open) options.onTyping?.();
+      },
     });
     const field = document.createElement("div");
     field.className = "messages__field-box";

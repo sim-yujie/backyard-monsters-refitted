@@ -126,7 +126,7 @@ export const openAttacks = async (page: Page, openBoard: (page: Page) => Promise
   const all = page.getByRole("button", { name: /See all attacks/ }).first();
   await all.waitFor({ state: "attached", timeout: 10_000 });
   // On a phone the poster may be a page further along the board.
-  await all.dispatchEvent("click");
+  await all.click({ timeout: 10_000 });
   await page.locator(".attacks-popup").first().waitFor({ timeout: 10_000 });
   return true;
 };

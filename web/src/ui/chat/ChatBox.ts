@@ -581,7 +581,11 @@ export class ChatBox {
       input: this.input,
       host: () => ({ parent: this.element, before: this.form }),
       cut: cutLine,
-      onOpen: (open) => this.element.classList.toggle("chat-box--picking", open),
+      onOpen: (open) => {
+        this.element.classList.toggle("chat-box--picking", open);
+        // A phone's half sheet shows two rows of them: full height, as for typing.
+        if (open) this.typing();
+      },
     });
     const field = document.createElement("span");
     field.className = "chat-box__field";
