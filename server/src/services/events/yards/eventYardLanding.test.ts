@@ -71,6 +71,14 @@ mock.module("../../../server.js", () => ({
   },
 }));
 
+/** The dashboard's monster count rows written (`monsterUsage.ts`). */
+let usageRows: Record<string, any>[] = [];
+mock.module("../../stats/monsterUsageStore.js", () => ({
+  insertUsageRow: async (row: Record<string, any>) => {
+    usageRows.push(row);
+  },
+}));
+
 mock.module("../../../utils/logger.js", () => ({
   logger: { warn: mock(() => {}), error: mock(() => {}), info: mock(() => {}), debug: mock(() => {}) },
 }));
@@ -256,6 +264,27 @@ describe("an event yard's landing", () => {
     expect(again.body).toMatchObject({ alreadysaved: 1, eventyard: ctx.body.eventyard });
     expect(coins.balances.get(ATTACKER)).toBe(CARNAGE_GLIMMERS[0]);
     expect(transactions).toBe(1);
+  });
+
+  test("counts the army sent, once, with the event, the yard and its damage", async () => {
+    usageRows = [];
+    startSession("907");
+    canned = { buildinghealthdata: { "28": 0 }, damage: 30, flung: { C1: 5 }, destroyed: 0 };
+    expect(await run(finalSave("907"))).toBeNull();
+    expect(await run(finalSave("907"))).toBeNull();
+    expect(usageRows).toHaveLength(1);
+    expect(usageRows[0]).toMatchObject({
+      attackerUserid: ATTACKER,
+      attackId: ATTACK_ID,
+      arena: "event",
+      mode: "camp",
+      tribe: "carnage",
+      campLevel: 2,
+      damageBefore: 0,
+      damageAfter: 30,
+      replayed: true,
+    });
+    expect(usageRows[0]!.monsters.C1).toMatchObject({ f: 5 });
   });
 
   test("90% wrecked with the Town Hall standing is a win too (the end panel's Victory)", async () => {

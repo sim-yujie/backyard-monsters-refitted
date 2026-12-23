@@ -57,7 +57,6 @@ import "@/ui/styles/inferno-raid.css";
 import "@/ui/styles/kit-modes.css";
 import "@/ui/styles/kit-notices.css";
 import "@/ui/styles/kit-bars.css";
-import { classicLook } from "@/game/classicLook";
 import { buildPictureUrl } from "@/game/yard/buildButtonArt";
 import { ArtState, resolveArt } from "@/game/yard/buildingArt";
 import {
@@ -387,10 +386,10 @@ export class RaidAlert {
       picture.alt = "";
       if (frost) {
         // An open frost raid: each monster's card in the look in use, in its frost look where it has one.
-        showPortrait(picture, monsterPortrait(monster.id, "icon", hasSkin(monster.id, "frost") ? "frost" : undefined));
+        showPortrait(picture, monsterPortrait(monster.id, "card", hasSkin(monster.id, "frost") ? "frost" : undefined));
       } else if (inferno) {
         // Moloch's monsters in the look in use: the painted card on Modern, Flash's portrait on Classic (neon r1).
-        showPortrait(picture, monsterPortrait(monster.id, classicLook() ? "card" : "icon"));
+        showPortrait(picture, monsterPortrait(monster.id, "card"));
       } else {
         picture.src = monster.picture;
         picture.addEventListener("error", () => (picture.src = monster.fallback), { once: true });

@@ -149,12 +149,15 @@ const pie = (slices: readonly { name: string; count: number }[], size = 168): SV
   return root;
 };
 
-/** The levels a camp chart shows: a Map Room 2 tribe's real ones, the Descent's 13, else the attacked span. */
+/** Whether its camps are numbered yards, not levels: the Descent and the big events. */
+const byYard = (tribe: TribeCount): boolean => tribe.where === "Descent" || tribe.where === "Event";
+
+/** The levels a camp chart shows: a Map Room 2 tribe's real ones, every yard of the Descent or an event, else the attacked span. */
 export const campLevels = (tribe: TribeCount): number[] => {
   if (tribe.only?.length) return tribe.only;
   if (!tribe.range) return [];
   const [low, high] = tribe.range;
-  if (tribe.where === "Descent") return Array.from({ length: high - low + 1 }, (_, i) => low + i);
+  if (byYard(tribe)) return Array.from({ length: high - low + 1 }, (_, i) => low + i);
   const hit = tribe.levels.map((level) => level.level).filter((level) => level >= low && level <= high);
   if (!hit.length) return [];
   const from = Math.min(...hit);
@@ -167,6 +170,7 @@ const SHORT_WHERE: Readonly<Record<TribeCount["where"], string>> = {
   "Map Room 2": "MR2",
   Inferno: "Inferno",
   Descent: "Inferno",
+  Event: "Event",
 };
 
 export class MonstersView {
@@ -544,7 +548,7 @@ export class MonstersView {
       `Not counted: attacks before ${stats.since ? dayLabel(stats.since) : "update 8.3"}, test accounts, and Map Room 3 (switched off). Champions are below; bombs are not monsters.`,
     ];
     if (this.mode === "camps") {
-      lines.push(h("br"), "Camps are Map Room 1 and 2 wild monsters, Moloch tribes and the Descent's 13 yards; Repeat attacks included.");
+      lines.push(h("br"), "Camps are Map Room 1 and 2 wild monsters, Moloch tribes, the Descent's 13 yards and the big events' yards (the Wasteland by ring, the Pit by floor); Repeat attacks included.");
     }
     if (this.mode === "players" && stats.assumed > 0) {
       lines.push(h("br"), `${plural(stats.assumed, "Inferno attack")} counted as whole army, not shown.`);
@@ -637,16 +641,16 @@ export class MonstersView {
     const range = tribe.only?.length
       ? `Camps at levels ${tribe.only.join(", ")} only`
       : tribe.range
-        ? `Camp levels ${tribe.range[0]}–${tribe.range[1]}${levels.length && tribe.where !== "Descent" ? `; ${levels[0]}–${levels[levels.length - 1]} shown` : ""}`
+        ? `${byYard(tribe) ? "Yards" : "Camp levels"} ${tribe.range[0]}–${tribe.range[1]}${levels.length && !byYard(tribe) ? `; ${levels[0]}–${levels[levels.length - 1]} shown` : ""}`
         : "The practice camp has no level";
-    const label = tribe.where === "Descent" ? "Yard" : "Level";
+    const label = byYard(tribe) ? "Yard" : "Level";
     return h(
       "article",
       { class: "chart-card trend-card" },
       h(
         "header",
         { class: "chart-head" },
-        h("h3", {}, `${tribe.name} (${tribe.where}) by ${tribe.where === "Descent" ? "yard" : "camp level"}`),
+        h("h3", {}, `${tribe.name} (${tribe.where}) by ${byYard(tribe) ? "yard" : "camp level"}`),
         h("p", { class: "chart-summary" }, `${plural(tribe.attacks, "attack")} by ${plural(tribe.players, "player")} ${words}`),
       ),
       tribe.attacks && points.length
@@ -655,7 +659,7 @@ export class MonstersView {
             unit: "attacks",
             start: peak,
             barMax: 40,
-            axis: (point) => `${tribe.where === "Descent" ? "Yard" : "Lv"} ${point.day}`,
+            axis: (point) => `${byYard(tribe) ? "Yard" : "Lv"} ${point.day}`,
             when: (point) => `${label} ${point.day}`,
             say: (point) => `${plural(point.value ?? 0, "attack")} · ${plural(players(point), "player")}`,
           })

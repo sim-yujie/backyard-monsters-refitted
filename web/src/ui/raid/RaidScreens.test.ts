@@ -333,7 +333,7 @@ describe("a frost raid's screens", () => {
     expect(alert.querySelector(".raid-alert__silhouette")).toBeNull();
     // The frost look of a monster that has one.
     const pictures = [...alert.querySelectorAll<HTMLImageElement>("img.raid-alert__portrait")].map((one) => one.src);
-    expect(pictures.some((src) => src.includes("/portraits/frost/C6-icon.webp"))).toBe(true);
+    expect(pictures.some((src) => src.includes("/portraits/frost/C6.webp"))).toBe(true);
     t.view.destroy();
   });
 

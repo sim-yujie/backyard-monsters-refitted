@@ -72,6 +72,14 @@ mock.module("../../server.js", () => ({
   },
 }));
 
+/** The dashboard's monster count rows written (`monsterUsage.ts`). */
+let usageRows: Record<string, any>[] = [];
+mock.module("../stats/monsterUsageStore.js", () => ({
+  insertUsageRow: async (row: Record<string, any>) => {
+    usageRows.push(row);
+  },
+}));
+
 mock.module("../../utils/logger.js", () => ({
   logger: { warn: mock(() => {}), error: mock(() => {}), info: mock(() => {}), debug: mock(() => {}) },
 }));
@@ -584,6 +592,34 @@ describe("the landing", () => {
     expect(again.body).toMatchObject({ alreadysaved: 1, wasteland: ctx.body.wasteland });
     expect(landCalls).toHaveLength(1);
     expect(userSave.resources.r1).toBe(5000);
+  });
+
+  test("counts the army sent, once, by ring; a friend's help counts for the helper", async () => {
+    usageRows = [];
+    const { attackid } = await start(LEAF);
+    canned = { damage: 55, flung: { C1: 5 }, destroyed: 0 };
+    expect(await run(finalSave(LEAF, attackid))).toBeNull();
+    expect(await run(finalSave(LEAF, attackid))).toBeNull();
+    expect(usageRows).toHaveLength(1);
+    expect(usageRows[0]).toMatchObject({
+      attackerUserid: ATTACKER,
+      attackId: attackid,
+      arena: "frostmaw",
+      mode: "camp",
+      tribe: "frostmaw",
+      campLevel: 1,
+      damageBefore: 0,
+      damageAfter: 55,
+      defenderUserid: null,
+      replayed: true,
+    });
+    expect(usageRows[0]!.monsters.C1).toMatchObject({ f: 5 });
+
+    // The fight itself won (95%); the yard is held at 89% for its owner.
+    const help = await start(THRONE_BASEID, FRIEND);
+    canned = { damage: 95 };
+    expect(await run(finalSave(THRONE_BASEID, help.attackid))).toBeNull();
+    expect(usageRows[1]).toMatchObject({ attackerUserid: ATTACKER, campLevel: 5, damageAfter: 89, flattened: true });
   });
 
   test("replays under the Frostmaw rules on the yard as served, as a tribe", async () => {
