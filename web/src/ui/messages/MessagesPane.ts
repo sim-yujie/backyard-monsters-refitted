@@ -181,7 +181,8 @@ export class MessagesPane {
     this.resize =
       typeof ResizeObserver === "function"
         ? new ResizeObserver(() => {
-            if (this.atEnd) this.toEnd();
+            if (this.picked) this.toPicked();
+            else if (this.atEnd) this.toEnd();
           })
         : null;
   }
@@ -569,7 +570,8 @@ export class MessagesPane {
     if (all.length === 0) nodes.push(make("li", "messages__empty", `Say hello to ${conversation.with.name}.`));
     const fromEnd = lines.scrollHeight - lines.scrollTop;
     lines.replaceChildren(...nodes);
-    if (this.atEnd) this.toEnd();
+    if (this.picked) this.toPicked();
+    else if (this.atEnd) this.toEnd();
     else lines.scrollTop = lines.scrollHeight - fromEnd;
   }
 
@@ -641,6 +643,11 @@ export class MessagesPane {
     if (this.writer) this.writer.element.hidden = next !== null;
     if (next === null || !person) return;
     this.element.append(reportStrip({ person, report: () => this.api.report(next), onClose: () => this.pick(null) }));
+    this.toPicked();
+  }
+
+  /** The strip changes height with its step: the message it is about stays in sight. */
+  private toPicked(): void {
     this.lines?.querySelector(".messages__line--picked")?.scrollIntoView?.({ block: "nearest" });
   }
 

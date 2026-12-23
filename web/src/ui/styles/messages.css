@@ -559,6 +559,12 @@ button.messages__who {
   text-decoration: underline;
 }
 
+@media (pointer: coarse) {
+  :root section.chat-box.chat-box--ticker .messages__strip :is(.chat-box__action, .chat-box__player-name) {
+    min-height: 44px;
+  }
+}
+
 /* The message a report is about. */
 .messages__line--picked {
   background: rgb(255 138 42 / 16%);
