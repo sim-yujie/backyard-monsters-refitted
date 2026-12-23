@@ -321,7 +321,7 @@ export interface PlanAnswer {
    */
   readonly overRoom: PlanOverRoom | null;
   /**
-   * The player's Repeat attacks left in the rolling 24 hours (`repeatCap.ts`,
+   * The player's Repeat attacks left in the rolling 23 hours (`repeatCap.ts`,
    * beta 12): at 0 a Repeat is refused `capReached`.
    */
   readonly repeats: RepeatAllowance;
@@ -507,7 +507,7 @@ export const runAutoAttack = async (
     if (playerMapVersion(userSave) !== MapRoomVersion.V2) throw autoAttackRefusedErr("notMapRoom2");
 
     const now = getCurrentDateTime();
-    // The cap (beta 12): 100 Repeat attacks started in the last 24 hours, and no more.
+    // The cap (beta 12): 100 Repeat attacks started in the last 23 hours, and no more.
     const allowance = await repeatAllowanceFor(postgres.em, userid, now);
     if (allowance.left <= 0) throw autoAttackRefusedErr("capReached", { repeats: allowance });
     const camp = await campOf(userSave, baseid, now);

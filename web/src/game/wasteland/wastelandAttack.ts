@@ -10,6 +10,7 @@ import { mainYardRoster } from "@/game/attack/attackEntry";
 import type { AttackTarget } from "@/game/attack/attackTarget";
 import { attackBlocker } from "@/game/eventYards/eventYardAttack";
 import { flingerState } from "@/game/maproom1/mr1Model";
+import { frostPrizeName } from "@/game/raid/frostRaid";
 import { heldWords } from "./helperCap";
 
 /**
@@ -144,7 +145,7 @@ export const wastelandLandedWords = (value: WastelandLanded, ownerName?: string 
   value.capped
     ? `${heldWords(value.damage, ownerName)}${value.helperShiny > 0 ? ` +${value.helperShiny} Shiny for helping.` : ""}`
     : value.throneCleared
-    ? `The Ice Throne has fallen!${prizeWords(value.prize)}`
+    ? `The Ice Throne has fallen!${prizeWords(value.prize)}${value.decoration !== undefined ? ` +1 ${frostPrizeName(value.decoration)} (Build → Decorations).` : ""}`
     : value.cleared
       ? value.helperShiny > 0
         ? `Yard cleared! +${value.helperShiny} Shiny for helping.`

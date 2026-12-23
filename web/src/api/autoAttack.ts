@@ -115,13 +115,13 @@ export interface AutoAttackPlanResponse extends ApiEnvelope {
    */
   readonly overRoom?: { readonly biggest: number; readonly room: number } | null;
   /**
-   * The player's Repeat attacks left in the rolling 24 hours (beta 12, server
+   * The player's Repeat attacks left in the rolling 23 hours (beta 12, server
    * `repeatCap.ts`); absent from an older server. At 0 a Repeat is refused.
    */
   readonly repeats?: RepeatAllowance;
 }
 
-/** Repeat attack's cap (owner, beta 12): 100 in any rolling 24 hours, each back 24 hours after it was used. */
+/** Repeat attack's cap (owner, beta 12): 100 in any rolling 23 hours, each back 23 hours after it was used. */
 export interface RepeatAllowance {
   /** Repeat attacks the player may still start now. */
   readonly left: number;

@@ -48,7 +48,8 @@ export const FROST_AFTER_CHAIN_PERCENT = 50;
 export const FROST_CHAMPION_LEVEL = 6;
 
 /**
- * The winter trophy beating step 5 (90%+) pays, once per player: the
+ * The winter trophy, once per player, for beating step 5 or a later frost
+ * raid (90%+) or clearing the Ice Throne (owner, 22 Dec 2026): the
  * Krampus Skull Shrine (owner's pick, 8 Dec 2026, desk card frost-trophy),
  * this project's own decoration 237 (`revampDecorations.ts`), never sold.
  */

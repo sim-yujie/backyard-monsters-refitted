@@ -100,6 +100,8 @@ const db = {
   row: null as Row | null,
   /** The player's `inferno_progress` row, or none. */
   inferno: null as Row | null,
+  /** The player has a Frostmaw chain and has not had its trophy. */
+  trophyOpen: false,
   tail: Promise.resolve() as Promise<void>,
   /** Unlocked reads of the whole row (no `fields`), and locked reads. */
   fullReads: 0,
@@ -155,6 +157,11 @@ const em = {
         // Params: the landing time (unix seconds), the user, the stage.
         if (/SET emergence_pending = NULL/.test(sql) && db.inferno?.emergence_pending === params[2]) {
           db.inferno = { ...db.inferno, emergence_pending: null, emergence_last_at: params[0] };
+        }
+        // Frostmaw's trophy, once ever (`markFrostPrize`).
+        if (/SET prize_at = /.test(sql) && db.trophyOpen) {
+          db.trophyOpen = false;
+          return [{ userid: params[1] }];
         }
         return [];
       },
@@ -737,6 +744,43 @@ describe("the finish", () => {
       expect(result.damaged).toEqual(damaged.map((damage) => damage.id));
     },
     FIGHT_TIMEOUT_MS
+  );
+});
+
+describe("the Krampus Skull Shrine from a frost raid (patch 12.6)", () => {
+  /** A raid the sandbox holds, landed as the frost tribe's: after the chain, or its step `chainStep`. */
+  const land = async (chainStep?: number) => {
+    redis.clear();
+    at(NOW);
+    db.row = rowOf({ researchdata: { b12: 2 } });
+    const { id, finishFrom } = await toFight();
+    const open = (await readOpenRaid(USER))!;
+    const plan = { ...(open.plan as object), tribe: "Frost", ...(chainStep !== undefined && { chainStep, chainRun: NOW - DAY }) };
+    await updateOpenRaid(USER, { ...open, plan: plan as never, tribe: "Frost" }, NOW, "fighting");
+    return finishOnTime(id, finishFrom);
+  };
+
+  test(
+    "a 90% hold after the chain pays it, and only once",
+    async () => {
+      db.trophyOpen = true;
+      expect(await land()).toMatchObject({ tribe: "Frost", defended: true, decoration: 237 });
+      expect(db.row!.researchdata).toEqual({ b12: 2, b237: 1 });
+      expect((await land()).decoration).toBeUndefined();
+      expect(db.row!.researchdata).toEqual({ b12: 2 });
+    },
+    FIGHT_TIMEOUT_MS * 2
+  );
+
+  test(
+    "step 5 pays it; steps 3 and 4 do not",
+    async () => {
+      db.trophyOpen = true;
+      expect((await land(4)).decoration).toBeUndefined();
+      expect(db.trophyOpen).toBe(true);
+      expect((await land(5)).decoration).toBe(237);
+    },
+    FIGHT_TIMEOUT_MS * 2
   );
 });
 
