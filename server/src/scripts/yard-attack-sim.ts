@@ -71,7 +71,13 @@ const dropSpots = (yard: SaveData): { x: number; y: number }[] => {
   });
 };
 
-/** The fling log: the army in Flinger-sized loads, a second apart, then the champion. */
+/** One ordinary champion (an owned Krampus is one, G7) and Krallen (G5) on top, as the game lets go (`AttackSession.championBlock`). */
+const championsSent = (army: ArmyLine): { c: string; l: number }[] => {
+  const all = army.champions ?? [];
+  return [all.find((one) => /^G[1-47]$/.test(one.c)), all.find((one) => one.c === "G5")].filter((one) => one !== undefined);
+};
+
+/** The fling log: the army in Flinger-sized loads, a second apart, then the champions. */
 const flingLog = (army: ArmyLine, at: { x: number; y: number }, load: number) => {
   const events: FlingEvent[] = [];
   let t = 0;
@@ -85,8 +91,10 @@ const flingLog = (army: ArmyLine, at: { x: number; y: number }, load: number) =>
       t += TICKS_PER_SECOND;
     }
   }
-  const champ = army.champions?.find((one) => /^G[1-4]$/.test(one.c));
-  if (champ) events.push({ kind: "fling", t, x: at.x, y: at.y, r: 100, monsters: {}, champion: { t: Number(champ.c.slice(1)), l: champ.l } });
+  for (const champ of championsSent(army)) {
+    events.push({ kind: "fling", t, x: at.x, y: at.y, r: 100, monsters: {}, champion: { t: Number(champ.c.slice(1)), l: champ.l } });
+    t += TICKS_PER_SECOND;
+  }
   return { v: 1 as const, seed: 4242, events };
 };
 
