@@ -138,6 +138,26 @@
   object-fit: cover;
 }
 
+/* A card only an event's winners own: the pearl edge it has on the player card. */
+.ycard-banner--pearl .ycard-banner__picture {
+  box-shadow:
+    0 0 0 2px #0d0a07,
+    0 0 10px 3px rgb(167 123 255 / 65%);
+}
+
+.ycard-banner--pearl .ycard-banner__picture::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 3px;
+  border-radius: inherit;
+  background: linear-gradient(95deg, var(--rar-pearl)) 0 0 / 140% 100%;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
 .ycard-banner__words {
   display: flex;
   align-items: center;

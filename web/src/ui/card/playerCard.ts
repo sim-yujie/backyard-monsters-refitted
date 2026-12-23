@@ -82,6 +82,10 @@ export const RARITY_WORD: Readonly<Record<TitleRarity, string>> = {
 /** A title's rarity; an older server sends none: common. */
 export const rarityOf = (title: { readonly rarity?: TitleRarity | undefined }): TitleRarity => title.rarity ?? "common";
 
+/** Whether a card has the glowing pearl edge: under a winner title, or on a card only an event's winners own. */
+export const pearlEdge = (title: ShownTitle | null, banner: string | null | undefined): boolean =>
+  (title !== null && rarityOf(title) === "winner") || bannerArt(banner).winner === true;
+
 /** What a card shows of a profile. */
 export const cardPlayerOf = (profile: Profile, title: ShownTitle | null = profile.title ?? null, banner?: string): CardPlayer => ({
   userid: profile.userid,
@@ -177,7 +181,8 @@ export const playerCard = (player: CardPlayer, options: CardOptions): HTMLElemen
   const own = options.own === true;
   const card = options.onOpen ? el("button", `pcard pcard--${options.size} pcard--button`) : el("div", `pcard pcard--${options.size}`);
   if (own) card.classList.add("pcard--own");
-  // An event winner's card has the glowing pearl edge.
+  card.classList.toggle("pcard--pearl", pearlEdge(player.title, player.banner));
+  // A winner title has a third line: its place and event.
   if (player.title && rarityOf(player.title) === "winner") card.classList.add("pcard--winner");
   if (card instanceof HTMLButtonElement) {
     card.type = "button";

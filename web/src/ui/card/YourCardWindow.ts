@@ -11,7 +11,7 @@ import { Popup } from "@/ui/Popup";
 import { btn, messageOf } from "@/ui/profile/OwnProfileControls";
 import { pictureFrame } from "@/ui/profile/pictureFrame";
 import { forgetCardProfile, TitleChooser, type TitlesApi } from "@/ui/profile/titles";
-import { cardBanner, cardPlayerOf, playerCard } from "./playerCard";
+import { cardBanner, cardPlayerOf, pearlEdge, playerCard } from "./playerCard";
 import { medalRow, SHOWCASE_TEXT, ShowcaseChooser, type ShowcaseApi } from "./showcase";
 import "@/ui/profile/titles.css";
 import "./yourCard.css";
@@ -122,6 +122,7 @@ export class BannerChooser {
   private lockedTile(banner: BannerEntry): HTMLElement {
     const item = el("li", "ycard-banners__item");
     const tile = el("div", "ycard-banner ycard-banner--locked kit-slot");
+    tile.classList.toggle("ycard-banner--pearl", pearlEdge(null, banner.id));
     tile.dataset["banner"] = banner.id;
     const picture = el("span", "ycard-banner__picture");
     picture.append(cardBanner(banner.id, "ycard-banner__image"), el("span", "ycard-banner__lock", YOUR_CARD_TEXT.locked));
@@ -136,6 +137,7 @@ export class BannerChooser {
     const item = el("li", "ycard-banners__item");
     const pick = el("button", `ycard-banner kit-slot${on ? " kit-slot--on ycard-banner--on" : ""}`);
     pick.type = "button";
+    pick.classList.toggle("ycard-banner--pearl", pearlEdge(null, banner.id));
     pick.dataset["banner"] = banner.id;
     pick.setAttribute("aria-pressed", String(on));
     const picture = el("span", "ycard-banner__picture");

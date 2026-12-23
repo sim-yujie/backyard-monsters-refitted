@@ -56,7 +56,7 @@
 
 import { setText } from "@/ui/setText";
 import type { OwnCard } from "@/api/ownPhoto";
-import { cardBanner, cardTitleLine, rarityOf } from "@/ui/card/playerCard";
+import { cardBanner, cardTitleLine, pearlEdge } from "@/ui/card/playerCard";
 import { DISCORD_URL } from "@/config";
 import { avatarUrl, type AvatarId } from "@/game/avatars";
 import { waitingText } from "@/game/friends/friendText";
@@ -576,7 +576,7 @@ export class AccountMenu {
     this.element.classList.toggle("account-menu--carded", card !== null);
     const title = card?.title ?? null;
     this.element.classList.toggle("account-menu--titled", title !== null);
-    this.element.classList.toggle("account-menu--winner", title !== null && rarityOf(title) === "winner");
+    this.element.classList.toggle("account-menu--pearl", card !== null && pearlEdge(title, card.banner));
     for (const line of [this.pillTitle, this.whoTitle]) {
       if (!line) continue;
       line.replaceChildren(...(title ? [cardTitleLine(title, "account-menu__title")] : []));

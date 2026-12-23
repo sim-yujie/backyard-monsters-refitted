@@ -20,6 +20,8 @@ export interface BannerArt {
   readonly how: string;
   /** Where the crop centres in thin places (the chat strip, the HUD chip): `object-position`. */
   readonly focus: string;
+  /** Only an event's winners own it (the server's `obtain.kind` "winner"): its edge always glows pearl (owner, 23 Dec 2026). */
+  readonly winner?: true;
 }
 
 export const DEFAULT_BANNER = "backyard";
@@ -44,10 +46,10 @@ export const BANNER_ART: readonly BannerArt[] = [
   { id: "golden-mushroom", name: "Golden Mushroom", how: "Pick 100 golden mushrooms", focus: "82% 45%" },
   { id: "good-neighbours", name: "Good Neighbours", how: "Help friends 1,000 times", focus: "80% 35%" },
   { id: "backyard-hero", name: "Backyard Hero", how: "Get 100 fame from other players", focus: "76% 32%" },
-  { id: "madness-king", name: "Madness King", how: "Finish top 5 in Monster Madness", focus: "82% 35%" },
-  { id: "warchief", name: "Warchief", how: "Finish top 5 in Brukkarg War", focus: "82% 10%" },
-  { id: "last-bastion", name: "Last Bastion", how: "Finish top 5 in Wild Monster Invasion", focus: "82% 35%" },
-  { id: "frostlord", name: "Frostlord", how: "Be one of the first 5 to clear Frostmaw's throne", focus: "78% 14%" },
+  { id: "madness-king", name: "Madness King", how: "Finish top 5 in Monster Madness", focus: "82% 35%", winner: true },
+  { id: "warchief", name: "Warchief", how: "Finish top 5 in Brukkarg War", focus: "82% 10%", winner: true },
+  { id: "last-bastion", name: "Last Bastion", how: "Finish top 5 in Wild Monster Invasion", focus: "82% 35%", winner: true },
+  { id: "frostlord", name: "Frostlord", how: "Be one of the first 5 to clear Frostmaw's throne", focus: "78% 14%", winner: true },
 ];
 
 /** A banner's art; an unknown id (a newer server's) wears the default's. */

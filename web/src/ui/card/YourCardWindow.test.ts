@@ -120,6 +120,19 @@ describe("Your card", () => {
     expect(ownCard()?.title?.id).toBe("overtimer");
   });
 
+  it("a winners' card has its pearl edge in the list too, owned or still to win", async () => {
+    const list: BannerList = {
+      equipped: "backyard",
+      banners: [
+        BANNERS.banners[0]!,
+        { id: "warchief", name: "Warchief", how: "Finish top 5 in Brukkarg War", owned: true },
+        { id: "frostlord", name: "Frostlord", how: "Be one of the first 5", owned: false },
+      ],
+    };
+    await open({ tab: "banners", bannersApi: bannersApi({ fetchBanners: vi.fn(() => Promise.resolve(list)) }) });
+    expect([...container.querySelectorAll<HTMLElement>(".ycard-banner--pearl")].map((tile) => tile.dataset["banner"])).toEqual(["warchief", "frostlord"]);
+  });
+
   it("Banners shows the owned banners to equip, then the ones to earn with how, not buttons", async () => {
     await open({ tab: "banners" });
     const tiles = [...container.querySelectorAll<HTMLElement>("button.ycard-banner")];
