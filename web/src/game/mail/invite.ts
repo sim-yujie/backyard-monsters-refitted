@@ -111,7 +111,7 @@ const baseOf = (deal: Pick<InviteDeal, "shared">): number => (deal.shared ? INVI
 export const invitedPays = (deal: InviteDeal): number => deal.price ?? baseOf(deal);
 
 /** Accept's second step: its button. The price is in the words above it. */
-export const INVITE_PAY_LABEL = "Move now";
+export const INVITE_PAY_LABEL = "Move";
 
 /** Accept's second step: what happens, the price and why it is that. */
 export const invitePayDetail = (deal: InviteDeal, otherName: string, cell: OffsetCell | null): string =>
