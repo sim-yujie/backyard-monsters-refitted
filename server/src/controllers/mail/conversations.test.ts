@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 import * as conversations from "../../services/mail/conversations.js";
+import * as messageReports from "../../services/mail/messageReports.js";
 import * as modMail from "../../services/mail/modMail.js";
 import * as teamThreads from "../../services/mail/teamThreads.js";
 
 mock.module("../../server.js", () => ({ postgres: { em: {} } }));
-const { getConversation, getConversations } = await import("./conversations.js");
+const { getConversation, getConversations, reportPlayerMessage } = await import("./conversations.js");
 
 /** Whose messages a request reads: always the signed-in player's, whatever ids its body carries. */
 
@@ -59,6 +60,22 @@ describe("the conversation routes", () => {
   test("a body that is not a conversation is refused", async () => {
     for (const body of [{}, { with: "x" }, { with: -5 }, { with: 7, before: "" }]) {
       await expect(getConversation(context(body), undefined as never)).rejects.toThrow();
+    }
+  });
+
+  test("a report is the signed-in player's, by the message's id alone; what they may not report is a 404", async () => {
+    const report = spyOn(messageReports, "reportMessage").mockResolvedValue({
+      stored: false, verified: true, reported: 7, channel: "mail:5-7", text: "rude",
+    });
+    const ctx = context({ message: "m1", userid: 9, reported: 8 });
+    await reportPlayerMessage(ctx, undefined as never);
+    expect(report.mock.calls[0]!.slice(1)).toEqual([5, "m1"]);
+    expect(ctx.body).toEqual({ error: 0, stored: false });
+    report.mockResolvedValue(null);
+    for (const body of [{ message: "m2" }, {}, { message: "" }]) {
+      const refused = context(body);
+      await reportPlayerMessage(refused, undefined as never);
+      expect(refused.status).toBe(404);
     }
   });
 });

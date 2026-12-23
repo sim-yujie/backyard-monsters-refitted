@@ -137,6 +137,9 @@ export const logWords = (action: ModLogEntry["action"]): string =>
 /** "Slur" or "Swearing", as the dashboard says the word filter's catches; "" for the chat filter's own flags. */
 export const severityWords = (severity: FlagSeverity): string => (severity === "slur" ? "Slur" : severity === "filter" ? "" : "Swearing");
 
+/** A report of a private message, not of a chat line: nothing to take out of chat. */
+export const isPrivateMessage = (channel: string): boolean => channel.startsWith("mail:");
+
 /** The room a line was said in: "Map Room 2", "Inferno", a country, "Alliance". */
 export const roomLabel = (channel: string): string => {
   const mapRoom = /^chat:mr(\d)-global$/.exec(channel);
@@ -144,6 +147,7 @@ export const roomLabel = (channel: string): string => {
   if (channel === "chat:inferno-global") return "Inferno";
   if (channel.startsWith("chat:country:")) return countryName(channel.slice("chat:country:".length));
   if (channel.startsWith("chat:alliance:")) return "Alliance";
+  if (isPrivateMessage(channel)) return "Private message";
   return channel.replace(/^chat:/, "");
 };
 
