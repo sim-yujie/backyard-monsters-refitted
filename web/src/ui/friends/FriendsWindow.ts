@@ -116,7 +116,7 @@ export const friendsSections = (groups: FriendGroups, focus: keyof FriendGroups 
 export interface FriendsWindowOptions {
   /** Takes the player to this friend's yard (help mode). Without it a row has no Visit. */
   readonly onVisit?: (friend: Friend) => void;
-  /** Opens the mailbox on a new message to this friend. Without it a row has no Message. */
+  /** Opens the conversation with this friend in the chat. Without it a row has no Message. */
   readonly onMessage?: (friend: Friend) => void;
   /** Sends this friend a gift; the gift picker (#375) by default. */
   readonly onGift?: (friend: Friend) => void;

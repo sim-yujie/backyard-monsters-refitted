@@ -80,7 +80,7 @@ export class FriendsDoor {
       ...(api && { api }),
       ...(onVisit && { onVisit }),
       ...(onGift && { onGift }),
-      // The mailbox docks where this screen does: it makes way.
+      // The chat opens where this screen does: it makes way.
       ...(onMessage && {
         onMessage: (friend: Friend) => {
           this.close();

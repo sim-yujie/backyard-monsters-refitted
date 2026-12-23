@@ -85,10 +85,6 @@
   order: 1;
 }
 
-.yard-menu__grid > [data-dock="mail"] {
-  order: 2;
-}
-
 .yard-menu__grid > [data-dock="monsters"] {
   order: 3;
 }

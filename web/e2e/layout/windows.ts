@@ -43,6 +43,8 @@ import {
   pressDock,
 } from "./game";
 
+import { openAttacks, openConversation, openEmojiPicker, openMessagesList } from "./messages";
+
 /**
  * Every window the layout check opens on the own yard.
  *
@@ -51,7 +53,7 @@ import {
  * window that opens but breaks a rule fails. `items` names the list's items
  * when a sandbox yard always has some (checked as the window opens, not on
  * every tab, since a tab may be empty);
- * windows that may be empty on a fresh account (Mail, Friends, Alerts,
+ * windows that may be empty on a fresh account (Friends, Alerts,
  * Defences, Quests) only need something drawn, an empty-state line counts.
  */
 export interface WindowCase {
@@ -216,13 +218,45 @@ export const WINDOWS: readonly WindowCase[] = [
     tabs: true,
     open: openShop,
   },
+  // Messages (beta 13): a tab of the chat, in Mail's place; its list, a conversation, the emoji picker over it.
   {
-    id: "mail",
-    label: "Mail",
-    panel: ".mail-screen",
-    items: null,
-    tabs: true,
-    open: dock("mail"),
+    id: "messages",
+    label: "Messages",
+    panel: ".chat-box--open",
+    items: ".messages__item",
+    tabs: false,
+    list: ".messages__plate",
+    listReachable: true,
+    inSight: '.chat-box__room[data-room="messages"]',
+    open: openMessagesList,
+  },
+  {
+    id: "conversation",
+    label: "A conversation",
+    panel: ".chat-box--open",
+    items: ".messages__line",
+    tabs: false,
+    list: ".messages__plate",
+    inSight: ".messages__back, .messages__more, .emoji-button",
+    open: openConversation,
+  },
+  {
+    id: "emoji-picker",
+    label: "Emoji picker",
+    panel: ".chat-box--open",
+    items: ".emoji-picker__emoji",
+    tabs: false,
+    list: ".emoji-picker__body",
+    inSight: ".emoji-picker__search, .emoji-picker__close, .emoji-button",
+    open: openEmojiPicker,
+  },
+  {
+    id: "attacks",
+    label: "Attacks on you",
+    panel: ".attacks-popup",
+    items: ".attacks__row",
+    tabs: false,
+    open: (page) => openAttacks(page, dock("board")),
   },
   // The monster buildings' own windows (owner, 15 Dec 2026: the Monsters
   // button and its six-tab screen are gone): each building's job first,

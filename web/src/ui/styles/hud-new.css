@@ -10,7 +10,6 @@
  *   profile chip | resources, Shiny, Glimmers, builders | shield, boosts
  *   switcher ? hourglass (bonus)                          Notice Board
  *                                                         Settings
- *                                                         Mail
  *                                                         Shop
  *                                                         Layout
  *
@@ -751,7 +750,7 @@ html[data-hud="new"]:not(#_) .chat-box__page > .yard-switcher__list::before {
    is room for a good few lines, else over it. */
 @media (max-width: 620px) {
   html[data-hud="new"]:not(#_) {
-    --hn-col-bottom: calc(var(--hud-height) + var(--space-3) + var(--hn-board-disc) + 4 * var(--hn-col-disc) + 4 * var(--hn-col-gap));
+    --hn-col-bottom: calc(var(--hud-height) + var(--space-3) + var(--hn-board-disc) + 3 * var(--hn-col-disc) + 3 * var(--hn-col-gap));
   }
 
   html[data-hud="new"]:not(#_) .overlay__layer > section.chat-box.chat-box--ticker.chat-box--open:not([data-sheet="full"], .chat-box--dragging) {
@@ -767,7 +766,7 @@ html[data-hud="new"]:not(#_) .chat-box__page > .yard-switcher__list::before {
 
 /* A short upright phone (under 792 px tall: Safari's bars, a small phone):
    the half-open chat has no room under the column for its lines, so it
-   rises beside the column rather than over it, and Mail, Shop and Layout
+   rises beside the column rather than over it, and Shop and Layout
    stay in reach (layout check, 390x664). */
 @media (max-width: 620px) and (max-height: 791.98px) {
   html[data-hud="new"]:not(#_) .overlay__layer > section.chat-box.chat-box--ticker.chat-box--open:not([data-sheet="full"], .chat-box--dragging) {
