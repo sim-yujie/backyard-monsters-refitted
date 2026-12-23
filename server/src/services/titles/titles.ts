@@ -160,19 +160,24 @@ export const ruleSql = (rule: TitleRule, events: readonly EventDefinition[] = EV
   return { sql: `EXISTS (SELECT 1 FROM ${source.table} WHERE userid = ? AND ${source.where})`, params: source.params };
 };
 
-/** Title ids whose achievement the player has earned, as the Achievements window counts them. */
-const achievementTitles = async (em: EntityManager, userid: number, titles: readonly TitleDef[], now: Date): Promise<string[]> => {
-  const wanted = titles.filter((title) => title.rule.kind === "achievement");
-  if (wanted.length === 0) return [];
+/** The achievements the player has earned, as the Achievements window counts them; none when they cannot be read. */
+export const earnedAchievements = async (em: EntityManager, userid: number, now: Date = new Date()): Promise<ReadonlySet<number>> => {
   try {
     const answer = await playerAchievementsAnswer(em, { userid }, Math.floor(now.getTime() / 1000));
     const list = (answer.body as { achievements?: { id: number; status: string }[] }).achievements ?? [];
-    const earned = new Set(list.filter((entry) => entry.status === "earned").map((entry) => entry.id));
-    return wanted.filter((title) => title.rule.kind === "achievement" && earned.has(title.rule.id)).map((title) => title.id);
+    return new Set(list.filter((entry) => entry.status === "earned").map((entry) => entry.id));
   } catch (error) {
     logger.warn(`Titles: achievements of ${userid} could not be read: ${String(error)}`);
-    return [];
+    return new Set();
   }
+};
+
+/** Title ids whose achievement the player has earned. */
+const achievementTitles = async (em: EntityManager, userid: number, titles: readonly TitleDef[], now: Date): Promise<string[]> => {
+  const wanted = titles.filter((title) => title.rule.kind === "achievement");
+  if (wanted.length === 0) return [];
+  const earned = await earnedAchievements(em, userid, now);
+  return wanted.filter((title) => title.rule.kind === "achievement" && earned.has(title.rule.id)).map((title) => title.id);
 };
 
 /**
