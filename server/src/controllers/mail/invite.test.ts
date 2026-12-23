@@ -313,7 +313,7 @@ describe("sending an invitation", () => {
       error: 1,
       reason: "notEnoughResources",
       price: ALICE_PRICE,
-      message: "You need 15,300,000 of each resource for your share of the move.",
+      message: "Your share costs 15,300,000 of each resource, but you can store only 4,010,000 of each.",
     });
     expect(invites()).toEqual([]);
   });

@@ -13,7 +13,8 @@ import { invalidateSight } from "../../../services/maproom/sight/sightService.js
 import { MapRoomCell, MapRoomVersion } from "../../../enums/MapRoom.js";
 import { movePriceChangedErr, moveStorageErr, relocateRefusedErr } from "../../../errors/errors.js";
 import { MigrateBaseSchema } from "../../../schemas/MigrateBaseSchema.js";
-import { movePriceReason, OWN_MOVE_BASE, ownMovePrice, storageBelowPrice } from "../../../game-rules/maproom/movePrice.js";
+import { storageCap } from "../../../services/base/economy/resourceBudget.js";
+import { movePriceReason, OWN_MOVE_BASE, ownMovePrice, storageTooSmall } from "../../../game-rules/maproom/movePrice.js";
 import { yardUnderAttack } from "../../../services/base/yardUnderAttack.js";
 import { voidOutpostInvites } from "../../../services/mail/inviteRules.js";
 import { readTakeoverGrant } from "../../../services/maproom/v2/takeoverGrantStore.js";
@@ -189,8 +190,10 @@ export const migrateBase: KoaController = async (ctx) => {
     const charge = chargeMove(save.resources, price);
 
     if (!charge.ok) {
-      const storage = storageBelowPrice(save.resources, price);
-      throw storage === null ? relocateRefusedErr(charge.reason) : moveStorageErr(price, storage);
+      const storage = storageCap(save);
+      throw storageTooSmall(save.resources, price, storage)
+        ? moveStorageErr(price, storage)
+        : relocateRefusedErr(charge.reason);
     }
 
     save.resources = charge.resources;

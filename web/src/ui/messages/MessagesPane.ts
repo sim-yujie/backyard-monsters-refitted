@@ -21,7 +21,7 @@ import {
   inviteState,
   type InviteDeal,
 } from "@/game/mail/invite";
-import { storageBelowPrice, storageBelowText } from "@/game/maproom/rules/movePrice";
+import { storageBelowText, storageTooSmall } from "@/game/maproom/rules/movePrice";
 import { NO_SUBJECT, SUPPORT_SENDER, type MailAllianceInvite, type MailContact } from "@/game/mail/mailbox";
 import {
   canPropose,
@@ -78,8 +78,10 @@ export interface InviteTarget {
   readonly outposts: readonly OwnOutpost[];
   /** The player's share, of each resource, by all the outposts they own (`inviteMovePrice`). */
   readonly share: number;
-  /** What the player holds and can store; null when it is not known. */
+  /** What the player holds; null when it is not known. */
   readonly held: Readonly<Record<string, number | undefined>> | null;
+  /** The most of each resource they can store; 0 when it is not known. */
+  readonly storage: number;
 }
 
 export interface MessagesPaneOptions {
@@ -922,9 +924,8 @@ export class MessagesPane {
     const storage = make("p", "messages__about messages__storage");
     const showShare = (): void => {
       amount.textContent = inviteSharePays(share);
-      const most = storageBelowPrice(target.held, share);
-      storage.textContent = most === null ? "" : storageBelowText("Your share", share, most);
-      storage.hidden = most === null;
+      storage.hidden = !storageTooSmall(target.held, share, target.storage);
+      storage.textContent = storage.hidden ? "" : storageBelowText("Your share", share, target.storage);
     };
     showShare();
     const about = make("p", "messages__about", INVITE_ABOUT);

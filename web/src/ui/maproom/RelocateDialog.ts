@@ -7,8 +7,8 @@ import {
   movePriceReason,
   movePriceText,
   ownMovePrice,
-  storageBelowPrice,
   storageBelowText,
+  storageTooSmall,
 } from "@/game/maproom/rules/movePrice";
 import { monsterPortrait, showPortrait } from "@/game/portraits";
 import { monsterName } from "@/ui/attack/ArmyPanel";
@@ -42,6 +42,8 @@ export interface RelocateDialogOptions {
   readonly outposts: number;
   /** What the player holds now; null when it is not known. */
   readonly held: () => Readonly<Record<string, number | undefined>> | null;
+  /** The most of each resource the player can store; 0 when it is not known. */
+  readonly storage: () => number;
   /** Moves the main yard here at the price shown, of each resource; rejects with the server's refusal. */
   readonly move: (price: number) => Promise<RelocateResponse>;
   /** The main yard is here now. The dialog has closed itself by then. */
@@ -155,9 +157,9 @@ export class RelocateDialog {
         return item;
       }),
     );
-    const storage = storageBelowPrice(held, this.price);
+    const storage = this.options.storage();
     if (!held) this.shortNote.textContent = RELOCATE_TEXT.noPool;
-    else if (storage !== null) this.shortNote.textContent = storageBelowText("The move", this.price, storage);
+    else if (storageTooSmall(held, this.price, storage)) this.shortNote.textContent = storageBelowText("The move", this.price, storage);
     else this.shortNote.textContent = `Not enough ${namesOf(short.map((key) => RESOURCE_NAMES[key]))}.`;
     this.shortNote.hidden = held !== null && short.length === 0;
     this.payButton.textContent = `Pay ${formatShort(this.price)} of each`;

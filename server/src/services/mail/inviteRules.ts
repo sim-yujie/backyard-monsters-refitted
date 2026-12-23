@@ -12,9 +12,10 @@ import {
   inviteMovePrice,
   movePriceReason,
   movePriceText,
-  storageBelowPrice,
   storageBelowText,
+  storageTooSmall,
 } from "../../game-rules/maproom/movePrice.js";
+import { storageCap, type StorageCapSave } from "../base/economy/resourceBudget.js";
 import { chargeMove } from "../maproom/v2/relocateRules.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 
@@ -361,14 +362,17 @@ export const invitePriceChanged = (
 });
 
 /** The soft refusal when a player cannot pay their share: with what they can store, when that is below it. */
-export const inviteTooDear = (price: number, held: JsonObject | null | undefined): InviteSoftRefusal => {
-  const storage = storageBelowPrice(held, price);
+export const inviteTooDear = (
+  price: number,
+  payer: StorageCapSave & { resources?: JsonObject | null }
+): InviteSoftRefusal => {
+  const storage = storageCap(payer);
   return {
     error: 1,
     message:
-      storage === null
-        ? `You need ${movePriceText(price)} for your share of the move.`
-        : storageBelowText("Your share", price, storage),
+      storageTooSmall(payer.resources, price, storage)
+        ? storageBelowText("Your share", price, storage)
+        : `You need ${movePriceText(price)} for your share of the move.`,
     reason: "notEnoughResources",
     price,
   };

@@ -2089,8 +2089,13 @@ export class MapRoom2Scene implements Scene {
   }
 
   /** The player's side of an invitation to move: their share, and what they hold to pay it with. */
-  private inviteShare(): { share: number; held: Resources | null } {
-    return { share: inviteMovePrice(this.outpostCount()), held: this.resources };
+  private inviteShare(): { share: number; held: Resources | null; storage: number } {
+    return { share: inviteMovePrice(this.outpostCount()), held: this.resources, storage: this.storage() };
+  }
+
+  /** The most of each resource the player can store; 0 before their yard has loaded. */
+  private storage(): number {
+    return this.ownSave ? storageCapOf(this.ownSave) : 0;
   }
 
   /**
@@ -2106,6 +2111,7 @@ export class MapRoom2Scene implements Scene {
         cell,
         outposts: this.outpostCount(),
         held: () => this.resources,
+        storage: () => this.storage(),
         move: (price) => moveMainYard(payload.bid, price),
         onMoved: () => {
           if (oldHome) this.store.invalidateCell(oldHome.col, oldHome.row);

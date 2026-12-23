@@ -7,7 +7,7 @@ import {
   movePriceText,
   ownMovePrice,
   priceWithOutposts,
-  storageBelowPrice,
+  storageTooSmall,
   storageBelowText,
 } from "./movePrice";
 
@@ -55,16 +55,14 @@ describe("the price of moving a main yard (Beta 13)", () => {
   });
 
   it("names the storage only when it is why the player cannot pay", () => {
-    const caps = { r1max: 23_050_000, r2max: 23_050_000, r3max: 23_050_000, r4max: 23_050_000 };
-    const held = { r1: 60_000_000, r2: 60_000_000, r3: 60_000_000, r4: 5, ...caps };
-    expect(storageBelowPrice(held, 30_300_000)).toBe(23_050_000);
+    const held = { r1: 60_000_000, r2: 60_000_000, r3: 60_000_000, r4: 5 };
+    expect(storageTooSmall(held, 30_300_000, 23_050_000)).toBe(true);
     // They hold enough already, over their storage.
-    expect(storageBelowPrice({ ...held, r4: 60_000_000 }, 30_300_000)).toBeNull();
+    expect(storageTooSmall({ ...held, r4: 60_000_000 }, 30_300_000, 23_050_000)).toBe(false);
     // They only need to collect more.
-    expect(storageBelowPrice(held, 15_000_000)).toBeNull();
+    expect(storageTooSmall(held, 15_000_000, 23_050_000)).toBe(false);
     // Not known.
-    expect(storageBelowPrice({ r1: 1 }, 30_300_000)).toBeNull();
-    expect(storageBelowPrice(null, 30_300_000)).toBeNull();
+    expect(storageTooSmall(held, 30_300_000, 0)).toBe(false);
     expect(storageBelowText("The move", 30_300_000, 23_050_000)).toBe(
       "The move costs 30,300,000 of each resource, but you can store only 23,050,000 of each.",
     );

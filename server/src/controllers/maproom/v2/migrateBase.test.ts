@@ -321,10 +321,11 @@ describe("migrateBase, type=outpost", () => {
   });
 
   test("storage that cannot hold the price is named in the refusal", async () => {
-    Object.assign(resources(), { r4: 5, r4max: 23_050_000 });
+    // No silo and one outpost; the saved `r4max` is out of date and not read.
+    Object.assign(resources(), { r4: 5, r4max: 60_000_000 });
     const result = await run({ baseid: MY_OUTPOST, price: String(COST) });
     expect(result.reason).toBe("notEnoughResources");
-    expect(result.message).toContain("you can store only 23,050,000 of each. Nothing was charged.");
+    expect(result.message).toContain("you can store only 2,010,000 of each. Nothing was charged.");
     expect(removed).toEqual([]);
   });
 

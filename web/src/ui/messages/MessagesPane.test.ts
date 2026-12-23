@@ -217,7 +217,7 @@ describe("from the maps", () => {
   it("sends an invitation to move only once its box is ticked", async () => {
     const { mail } = setup([], conversation([]));
     pane.setShown(true);
-    pane.openInvite({ to: { userid: 7, name: "Bram" }, outposts: [{ baseid: "88", cell: { col: 1, row: 2 } }], share: 15_300_000, held: { r1: 1, r1max: 23_050_000 } });
+    pane.openInvite({ to: { userid: 7, name: "Bram" }, outposts: [{ baseid: "88", cell: { col: 1, row: 2 } }], share: 15_300_000, held: { r1: 1 }, storage: 23_050_000 });
     expect($(".messages__share").textContent).toBe("You pay15,300,000 of each resource (15M + 1% for each of your 2 outposts)");
     expect($(".messages__storage").hidden).toBe(true);
     $("form").dispatchEvent(new Event("submit", { cancelable: true }));
@@ -233,7 +233,7 @@ describe("from the maps", () => {
     const { mail } = setup([], conversation([]));
     pane.setShown(true);
     pane.openInvite({
-      to: { userid: 7, name: "Bram" }, outposts: [{ baseid: "88", cell: { col: 1, row: 2 } }], share: 15_300_000, held: { r1: 1, r1max: 10_570_000 },
+      to: { userid: 7, name: "Bram" }, outposts: [{ baseid: "88", cell: { col: 1, row: 2 } }], share: 15_300_000, held: { r1: 1 }, storage: 10_570_000,
     });
     expect($(".messages__storage").textContent).toBe("Your share costs 15,300,000 of each resource, but you can store only 10,570,000 of each.");
     vi.mocked(mail.send).mockResolvedValueOnce({ ok: false, reason: "Your share went up.", price: 15_450_000 } as never);

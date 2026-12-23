@@ -58,22 +58,21 @@ export const movePriceReason = (base: number, price: number): string => {
 };
 
 /**
- * What the player can store, when that is why they cannot pay: the smallest
- * storage among the resources they are short of, if it is below the price.
- * Null when they can pay, or only need to collect more.
+ * Whether the player's storage is why they cannot pay: they are short of a
+ * resource, and collecting more could never reach the price.
  *
- * @param held - Their pool: `r1`..`r4` and the most each may reach by collecting, `r1max`..`r4max`.
+ * @param held - Their pool, `r1`..`r4`.
+ * @param storage - The most of each they can store, worked out from their silos and outposts
+ *   (`storageCap`, `storageCapOf`; the `r1max` in a save can be out of date). 0 when not known.
  */
-export const storageBelowPrice = (
+export const storageTooSmall = (
   held: Readonly<Record<string, unknown>> | null | undefined,
   price: number,
-): number | null => {
-  const caps = ["r1", "r2", "r3", "r4"]
-    .filter((key) => !(Number(held?.[key] ?? 0) >= price))
-    .map((key) => Number(held?.[`${key}max`] ?? 0))
-    .filter((cap) => cap > 0 && cap < price);
-  return caps.length > 0 ? Math.min(...caps) : null;
-};
+  storage: number,
+): boolean =>
+  storage > 0 &&
+  storage < price &&
+  ["r1", "r2", "r3", "r4"].some((key) => !(Number(held?.[key] ?? 0) >= price));
 
 /** "The move costs 33,300,000 of each resource, but you can store only 23,050,000 of each." */
 export const storageBelowText = (what: string, price: number, storage: number): string =>
