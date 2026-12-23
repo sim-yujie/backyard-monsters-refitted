@@ -1,0 +1,16 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+The attached images:
+- sheet.png: the EDIT TARGET. Use ONLY the tree tower in its left half.
+- ref-towers.png: the REAL towers of our game: camera, light, finish.
+
+Job: redraw that one tower. Keep its design, its POSE and its open silhouette exactly: two raised root arms, one on each side of the trunk with clear empty space between arm and trunk, each ending in a big open hand of hooked wooden claws; four arched stilt legs with clear space under them; stake crown, rope with bone charms, glowing green wound and glowing cracks in arms and legs, banner scrap, mud puddles. Change only the proportions and small things:
+- TALLER and NARROWER: the trunk about a third longer, the arms rise more steeply and closer in, the legs stand a little closer together. Total width about 65% of the total height.
+- The claws fatter and longer, the left hand a little lower and reaching toward the viewer, the right hand a little higher, so the two sides are not mirror images.
+- The body turned about 25 degrees toward the lower left, with the right side of trunk and crown in shade.
+- Bark greyer, wetter, more swampy, less orange, with longer hanging moss from the arms and the crown's rim; still light enough to stand out from dark olive ground.
+
+Style: clean, modern stylised 3D RENDER exactly like the references, chunky, crisp bevel highlights, warm sun from the upper left, camera from about 35-40 degrees above. No chains, no ink outline, no text, no grass, no soil plate, no cast shadow.
+
+Canvas 1024x1536, portrait, the tower centred, about 880 px wide and 1350 px tall, whole object visible with margins on all sides. Flat solid magenta (#FF00FF) background that also shows through all gaps; no pink light on the object, no glow haze on the background, no frame.
+Save the final PNG as sheet.png in the current working directory (r2-c4), do not overwrite the input.

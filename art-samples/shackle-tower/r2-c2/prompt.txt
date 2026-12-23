@@ -1,0 +1,23 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+The attached images:
+- sheet.png: three designs of the ROOT TOWER, a living swamp tree tower of the Brukkarg tribe. Use ONLY the MIDDLE one (the mangrove on stilt roots) for item 1; the bark, moss and light of all three set the style for items 2 and 3.
+- ref-towers.png: the REAL towers of our game: camera, light, finish.
+- ref-monster-fang.png: a real monster of the game, only to show you what items 2 and 3 will be laid around later. Do NOT draw the monster.
+
+Make a SHEET with three separate objects:
+
+1. LEFT HALF (768x1024), MANGROVE STALKER, redrawn with a stronger idea. Keep: the dead mangrove on high arched stilt roots like a giant spider, sharpened-stake lookout crown lashed with rope, bone charms on a rope at the waist, wet grey-brown bark, a little moss, small tight mud puddles at the feet, turned about 30 degrees toward the lower left. Change:
+ - Four stilt roots carry it (thick, arched, clear space under the arches). TWO EXTRA front roots are RAISED in the air in front and to the sides, like a praying mantis, each ending in a big open grabbing hand of three hooked wooden claws. They clearly do not touch the ground: they are about to seize a monster.
+ - The crack in the trunk is much bigger: a wide jagged vertical wound shaped a little like a slit eye, full of brilliant glowing green sap, the brightest thing on the tower, with a few drips running down; glowing cracks also in the raised claws.
+ - The banner is smaller and hangs against the trunk side, below the crown, not on a tall pole: ragged olive cloth with three pale claw scratches. Nothing sticks up higher than the stakes.
+ - Whole object about 560 px wide and 830 px tall.
+
+2. RIGHT HALF, UPPER part (x 800-1500, y 40-480), ROOTS BEHIND: three thick swamp roots bursting straight up out of cracked wet mud and curling inward at the top like closing fingers, spread over a low wide arc about 560 px wide, the middle one tallest at about 340 px. This piece will stand BEHIND a monster.
+
+3. RIGHT HALF, LOWER part (x 800-1500, y 560-1000), ROOTS IN FRONT: a low, wide piece about 600 px wide and 260 px tall that will lie IN FRONT of the monster's feet: from cracked, thrown-up clods of wet mud at the left and right ends two fat roots burst out, bend over toward each other and wind round one another across the middle like a knot tightening round two ankles, a third thinner root curling up at one side; thin glowing green sap lines in the bark. Its lower edge is mud clods, its upper edge open.
+
+Style for all: clean, modern stylised 3D RENDER exactly like sheet.png and ref-towers.png, chunky, few big parts, crisp bevel highlights, one warm sun from the upper left, weathered mid grey-brown to tan bark that stands out from a dark olive ground, camera from about 35-40 degrees above. No chains. No ink outline, no text, no grass, no soil plate, no cast shadow.
+
+Canvas 1536x1024, landscape. The three objects are fully visible, well apart from each other and from the edges. The whole sheet on a flat solid magenta (#FF00FF) background that also shows through all gaps between roots; no pink light on the objects, no glow haze on the background, no labels, no frame.
+Save the final PNG as sheet.png in the current working directory (r2-c2), do not overwrite the input.

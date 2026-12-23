@@ -14,3 +14,4 @@ tow([f"{t}/top.t2@2x.webp" for t in("cannontower","snipertower","lightningtower"
 p=Image.open(R+"/web/public/tribes/brukkarg-modern.webp").convert("RGBA"); b=Image.open(R+"/web/public/events/brukwar-banner.jpg")
 s=Image.new("RGB",(1200,920),(128,128,128)); s.paste(b,(0,0)); s.paste(p,(0,310),p)
 q=Image.open(R+"/web/public/tribes/brukkarg-classic.webp").convert("RGBA").resize((560,570)); s.paste(q,(620,330),q); s.save(H+"/refs/ref-brukkarg.png")
+tow([f"decorations/plants/{t}.modern@2x.webp" for t in("oak-tree","mango-tree")]+["decorations/autumn/autumn-maple.modern@2x.webp","mushrooms/modern-1@2x.webp"],"ref-not-these.png",4)

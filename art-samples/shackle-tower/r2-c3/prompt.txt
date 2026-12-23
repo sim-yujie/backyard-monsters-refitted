@@ -1,0 +1,16 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+The attached images:
+- sheet.png: the EDIT TARGET. Use ONLY the tree tower in its left half (the mangrove with raised claw arms).
+- ref-towers.png: the REAL towers of our game: camera, light, finish, compact solid stance.
+
+Job: redraw that one tower, same design and same parts (four arched stilt legs, sharpened-stake lookout crown lashed with rope, bone charms on a rope, banner with three pale claw scratches on the trunk side, glowing green wound in the trunk, moss, small mud puddles), with these changes only:
+- COMPACT and slimmer, because its tile in the game is narrow: total width clearly under two thirds of the total height. The raised arms stay close to the trunk: elbows near the body, the forearms going up, the hands beside and in front of the trunk at the height of the wound and just below the crown, not spread wide. The legs stand closer together under the trunk, still arched with clear space under them.
+- Hands even bigger and fatter, each with three clear hooked wooden claws, open and reaching forward toward the lower left as if about to grab a monster. They must read as gnarled ROOTS turned into claws.
+- TURNED about 30 degrees toward the lower left like the Sniper tower: the wound sits left of centre, the right side of the trunk is seen in shade, the two arms are not mirror images: the left one lower and reaching further forward, the right one raised higher.
+- Bark a little greyer, wetter and more swampy, less orange, but still light enough to stand out from dark olive ground.
+
+Style: clean, modern stylised 3D RENDER exactly like ref-towers.png and sheet.png, chunky, crisp bevel highlights, warm sun from the upper left, camera from about 35-40 degrees above. No chains, no ink outline, no text, no grass, no soil plate, no cast shadow.
+
+Canvas 1024x1536, portrait, the tower centred, about 840 px wide and 1330 px tall, whole object visible with margins on all sides. Flat solid magenta (#FF00FF) background that also shows through all gaps between roots, arms and trunk; no pink light on the object, no glow haze on the background, no frame.
+Save the final PNG as sheet.png in the current working directory (r2-c3), do not overwrite the input.
