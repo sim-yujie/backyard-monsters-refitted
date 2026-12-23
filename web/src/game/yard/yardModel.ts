@@ -224,7 +224,21 @@ export interface Yard {
   readonly buildTime: number;
   /** Unix seconds the save was taken at; countdowns are measured from it. */
   readonly savedAt: number;
+  /** What the yard's scenery is scattered by ({@link scenerySeed}): the base's own, the same after every save. */
+  readonly seed: number;
 }
+
+/**
+ * A yard's own number for scattering its scenery (the grass, the season's
+ * props), from its base id: never 0, and the same on every save and visit. It
+ * was the time of the last save, so each pick of a mushroom or present stood
+ * the Christmas trees somewhere else (owner, 23 Dec 2026).
+ */
+export const scenerySeed = (baseid: string | number | undefined): number => {
+  let hash = 2166136261;
+  for (const char of String(baseid ?? "")) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  return (hash >>> 1) || 1;
+};
 
 /**
  * Whether a yard is a Frostmaw yard of the Frozen Wasteland ({@link Yard.artKind}
@@ -533,6 +547,7 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
     // seconds left on one and not the other is the server's call to make.
     buildTime: sharperToolsMultiplier(response.storedata, response.currenttime ?? savedAt),
     savedAt,
+    seed: scenerySeed(response.baseid),
   };
 };
 

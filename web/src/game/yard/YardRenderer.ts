@@ -909,7 +909,7 @@ export class YardRenderer {
       : null;
     const keepClear =
       set && yard ? yard.buildings.map((one) => yardToWorld(yard.bounds, one.x + one.footprint[0] / 2, one.y + one.footprint[1] / 2)) : [];
-    void this.dressUp.layout(set ? yard!.bounds : null, yard?.savedAt || 1, set, classicLook(), keepClear);
+    void this.dressUp.layout(set ? yard!.bounds : null, yard?.seed || 1, set, classicLook(), keepClear);
   }
 
   /** Buildings still waiting on, or missing, their picture. */
@@ -949,7 +949,7 @@ export class YardRenderer {
     // An Inferno yard stands on lava (`BASE.as:1493-1495`).
     // The tribe yard editor's yard is foreign but shows its edge (`Yard.plotEdge`).
     const ground = yard.foreign && !yard.plotEdge ? "open" : "plot";
-    this.groundLaid = [yard.bounds, yard.savedAt || 1, ground, yard.kind === "inferno" ? "lava" : "grass"];
+    this.groundLaid = [yard.bounds, yard.seed || 1, ground, yard.kind === "inferno" ? "lava" : "grass"];
     // A Frostmaw yard of the Frozen Wasteland stands on snow (owner, 9 Dec 2026), attacked or in the editor.
     this.ground.setFrostYard(isFrostYard(yard));
     this.ground.layout(...this.groundLaid);
