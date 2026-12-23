@@ -1,4 +1,7 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { BANNER_ART, bannerArt, bannerSrc, DEFAULT_BANNER } from "@/game/banners";
 import { CARD_TEXT, cardTitleLine, playerCard, rarityOf } from "./playerCard";
@@ -93,9 +96,13 @@ describe("the player card", () => {
 });
 
 describe("the banner catalogue", () => {
-  it("ships the backyard, the default", () => {
-    expect(BANNER_ART.map((banner) => banner.id)).toEqual(["backyard"]);
+  it("starts with the backyard, the default, and has a painting for every banner", () => {
     expect(DEFAULT_BANNER).toBe("backyard");
+    expect(BANNER_ART[0]?.id).toBe(DEFAULT_BANNER);
+    for (const { id } of BANNER_ART) {
+      const file = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), `../../../public/ui/cards/banners/${id}.webp`));
+      expect(file.subarray(8, 12).toString("latin1")).toBe("WEBP");
+    }
   });
 
   it("an unknown banner (a newer server's) wears the default's picture", () => {

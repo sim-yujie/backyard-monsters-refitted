@@ -1,23 +1,56 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 
-import { ALL_BANNERS, BANNERS, bannerById } from "./banners.js";
+import { ACHIEVEMENTS } from "./achievements.js";
+import { ALL_BANNERS, BANNER_ID_MAX, BANNERS, bannerById } from "./banners.js";
 import { FAME_BANNER } from "./fame.js";
+import { titleById } from "./titles.js";
+import { winnerTitleById } from "./winnerTitles.js";
 
 const painting = (id: string): string => new URL(`../../../web/public/ui/cards/banners/${id}.webp`, import.meta.url).pathname;
 
 describe("banners and their paintings", () => {
-  test("a banner is in the game exactly when its painting is", () => {
+  test("a banner waits for its painting exactly while there is none", () => {
     for (const banner of ALL_BANNERS) {
       // Painting added? Take `artPending` off the banner. No painting yet? Leave it on.
-      expect({ id: banner.id, shown: !banner.artPending }).toEqual({ id: banner.id, shown: existsSync(painting(banner.id)) });
+      expect({ id: banner.id, painted: !banner.artPending }).toEqual({ id: banner.id, painted: existsSync(painting(banner.id)) });
     }
   });
 
-  test("the fame banner is known, and hidden while it waits for its painting", () => {
-    const fame = ALL_BANNERS.find((banner) => banner.id === FAME_BANNER);
-    expect(fame?.obtain).toEqual({ kind: "granted", source: "reward" });
-    expect(BANNERS.includes(fame!)).toBe(!fame!.artPending);
-    expect(bannerById(FAME_BANNER) === undefined).toBe(fame!.artPending === true);
+  test("the page's list has the same banners, names and words, in the same order", () => {
+    const page = readFileSync(new URL("../../../web/src/game/banners.ts", import.meta.url), "utf8");
+    const rows = [...page.matchAll(/\{ id: "([^"]+)", name: "([^"]+)", how: "([^"]+)", focus: "\d+% \d+%" \}/g)];
+    expect(rows.map(([, id, name, how]) => ({ id, name, how }))).toEqual(ALL_BANNERS.map(({ id, name, how }) => ({ id, name, how })));
+  });
+
+  test("the fame banner is in the game", () => {
+    expect(bannerById(FAME_BANNER)?.obtain).toEqual({ kind: "granted", source: "reward" });
+  });
+});
+
+describe("how banners are obtained", () => {
+  test("ids are unique and fit their column", () => {
+    expect(new Set(ALL_BANNERS.map((banner) => banner.id)).size).toBe(ALL_BANNERS.length);
+    for (const banner of ALL_BANNERS) expect(banner.id.length).toBeLessThanOrEqual(BANNER_ID_MAX);
+  });
+
+  test("each title, winner title and achievement a banner goes with exists", () => {
+    for (const { id, obtain } of ALL_BANNERS) {
+      const known =
+        obtain.kind === "title"
+          ? titleById(obtain.title) !== undefined
+          : obtain.kind === "winner"
+            ? winnerTitleById(obtain.title) !== undefined
+            : obtain.kind === "achievement"
+              ? ACHIEVEMENTS.some((one) => one.id === obtain.id)
+              : true;
+      expect({ id, known }).toEqual({ id, known: true });
+    }
+  });
+
+  test("only Dominion waits for its rule, and stays out of the game", () => {
+    expect(ALL_BANNERS.filter((banner) => banner.rulePending).map((banner) => banner.id)).toEqual(["dominion"]);
+    expect(bannerById("dominion")).toBeUndefined();
+    expect(BANNERS.length).toBe(ALL_BANNERS.length - 1);
   });
 });

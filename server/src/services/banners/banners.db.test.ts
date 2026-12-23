@@ -4,12 +4,14 @@ import { MikroORM } from "@mikro-orm/postgresql";
 import ormConfig from "../../mikro-orm.config.js";
 import type { BannerDef } from "../../game-data/banners.js";
 import { readProfile } from "../profile/profiles.js";
+import { recordWinners } from "../titles/winners/winnerStore.js";
 import { equipBanner, grantBanner, ownsBanner, readBannerList } from "./banners.js";
 
 /**
  * Player card banners against a real Postgres (beta 12): everyone owns the
  * starter without a row, only an owned banner can be equipped, a granted
- * banner is stored once, and profiles carry the equipped one.
+ * banner is stored once, a banner that goes with a title or a win is owned
+ * with it, and profiles carry the equipped one.
  *
  * Opt-in: runs only when DASHBOARD_TEST_DB names a throwaway database with
  * every migration applied (never `bym`). Players are `bannertest_*`, account
@@ -22,6 +24,8 @@ const ME = 996331;
 const OTHER = 996332;
 const ALL = [ME, OTHER];
 const LIST = ALL.join(",");
+/** A settled event run of this test's own. */
+const RUN = "bannertest-1";
 
 /** The real starter and a beta-13-like event banner. */
 const CATALOGUE: readonly BannerDef[] = [
@@ -35,7 +39,9 @@ describe.skipIf(!dbName)("player card banners on a real database", () => {
   const sql = <R = Record<string, any>>(query: string, params: unknown[] = []) => em().execute<R[]>(query, params);
 
   const clean = async () => {
-    for (const table of ["player_banner", "player_profile"]) await sql(`DELETE FROM bym.${table} WHERE userid IN (${LIST})`);
+    for (const table of ["event_winner", "player_title", "player_banner", "player_profile"])
+      await sql(`DELETE FROM bym.${table} WHERE userid IN (${LIST})`);
+    await sql(`DELETE FROM bym.event_settled WHERE run_id = ?`, [RUN]);
   };
 
   beforeAll(async () => {
@@ -95,5 +101,33 @@ describe.skipIf(!dbName)("player card banners on a real database", () => {
     await equipBanner(em(), ME, "backyard", CATALOGUE);
     const [row] = await sql(`SELECT bio, banner FROM bym.player_profile WHERE userid = ?`, [ME]);
     expect(row).toEqual({ bio: "hello", banner: "backyard" });
+  });
+
+  test("a banner that goes with a title is owned once the title is, without a row", async () => {
+    expect(await ownsBanner(em(), ME, "heap-kings-hall")).toBe(false);
+    expect(await equipBanner(em(), ME, "heap-kings-hall")).toEqual({ outcome: "notOwned" });
+    const at = new Date("2026-12-20T12:00:00Z");
+    await sql(`INSERT INTO bym.player_title (userid, title_id, earned_at) VALUES (?, 'top-of-the-heap', ?)`, [ME, at]);
+    const entry = (await readBannerList(em(), ME)).banners.find((banner) => banner.id === "heap-kings-hall");
+    expect(entry).toMatchObject({ owned: true, obtainedAt: at.getTime() / 1000 });
+    expect(await equipBanner(em(), ME, "heap-kings-hall")).toEqual({ outcome: "equipped", equipped: "heap-kings-hall" });
+    expect((await readProfile(em(), OTHER, ME))?.banner).toBe("heap-kings-hall");
+    expect((await sql(`SELECT 1 FROM bym.player_banner WHERE userid = ?`, [ME])).length).toBe(0);
+  });
+
+  test("a winner's banner belongs to the event's winners only", async () => {
+    await recordWinners(em(), { id: RUN, titleId: "warchief", label: "Brukkarg War", endedAt: 1_765_000_000 }, async () => [
+      { userid: ME, place: 3, score: 10, reachedAt: null, proven: true },
+    ]);
+    const entry = (await readBannerList(em(), ME)).banners.find((banner) => banner.id === "warchief");
+    expect(entry).toMatchObject({ owned: true, obtainedAt: 1_765_000_000 });
+    expect(await ownsBanner(em(), ME, "madness-king")).toBe(false);
+    expect(await ownsBanner(em(), OTHER, "warchief")).toBe(false);
+  });
+
+  test("the free banners are everyone's; one still waiting for its rule cannot be equipped", async () => {
+    const owned = (await readBannerList(em(), OTHER)).banners.filter((banner) => banner.owned).map((banner) => banner.id);
+    expect(owned).toEqual(["backyard", "moonlit-yard", "pokey-stampede"]);
+    expect(await equipBanner(em(), OTHER, "dominion")).toEqual({ outcome: "unknown" });
   });
 });
