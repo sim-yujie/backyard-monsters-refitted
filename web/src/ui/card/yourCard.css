@@ -1,12 +1,13 @@
 /*
  * "Your card" (YourCardWindow.ts; beta 12, owner 18 Dec 2026): the card large
- * on top and the Titles | Banners tabs stay put (the window's head); only the
- * list under them scrolls (layout-rules). Junkyard kit, root `win-yourcard`.
+ * on top and the Titles | Banners | Showcase tabs stay put (the window's
+ * head); only the list under them scrolls (layout-rules). On a short, wide
+ * screen the card stands on the left instead. Junkyard kit, root `win-yourcard`.
  */
 
 .ycard-popup {
-  width: min(600px, calc(100vw - 16px));
-  max-width: min(92vw, 600px);
+  width: min(680px, calc(100vw - 16px));
+  max-width: min(92vw, 680px);
   max-height: calc(100vh - 2 * var(--space-4));
   max-height: calc(100dvh - 2 * var(--space-4));
 }
@@ -43,7 +44,7 @@
 }
 
 .ycard__card > .pcard {
-  max-width: 560px;
+  max-width: 600px;
 }
 
 .ycard__tabs {
@@ -54,7 +55,7 @@
   display: none;
 }
 
-/* ── Banners: one tile per owned banner, the painting and its name ── */
+/* ── Banners: a tile each, the painting and its name; the ones to earn dark, with how ── */
 .ycard-banners {
   display: flex;
   flex-direction: column;
@@ -68,7 +69,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: 12px 10px;
 }
 
@@ -105,7 +106,7 @@
 }
 
 @media (hover: hover) {
-  .ycard-banner:hover {
+  button.ycard-banner:hover {
     filter: brightness(1.1);
   }
 }
@@ -147,6 +148,53 @@
   text-shadow: var(--kit-stroke-text);
 }
 
+.ycard-banners__count {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* The words may take two lines each, and a row's tiles end together. */
+.ycard-banner--locked {
+  box-sizing: border-box;
+  height: 100%;
+  cursor: default;
+}
+
+.ycard-banner--locked .ycard-banner__image {
+  filter: grayscale(0.8) brightness(0.5);
+}
+
+.ycard-banner__lock {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e3dccf;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.ycard-banner--locked .ycard-banner__words {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.ycard-banner--locked .ycard-banner__name {
+  max-width: 100%;
+  color: #ded6c9;
+}
+
+.ycard-banner__how {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #e9dcc4;
+}
+
 .ycard-banner__on {
   flex: none;
   padding: 1px 8px 0;
@@ -161,16 +209,69 @@
   letter-spacing: 0.04em;
 }
 
-/* Phones: one banner a row. */
+/* Phones: two banners a row, the name on its own line. */
 @media (max-width: 620px) {
   .ycard-banners__grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 8px;
+  }
+
+  .ycard-banner__name {
+    font-size: 14px;
+    letter-spacing: 0.02em;
+  }
+
+  .ycard-banner__on {
+    position: absolute;
+    top: 0;
+    right: 6px;
   }
 }
 
-/* A short screen (a phone on its side, a small tablet or zoomed page at
-   980x551): a thinner card, so the list under it keeps its rows. */
-@media (max-height: 640px) {
+/* A short, wide screen (a phone on its side, a small tablet or zoomed page at
+   980x551): the card on the left, the tabs and the list beside it. */
+@media (max-height: 640px) and (min-width: 700px) {
+  .ycard-popup {
+    display: grid;
+    grid-template: auto auto minmax(0, 1fr) / minmax(270px, 5fr) 7fr;
+    width: min(860px, calc(100vw - 16px));
+    max-width: calc(100vw - 16px);
+    height: calc(100vh - 16px);
+    height: calc(100dvh - 16px);
+  }
+
+  .ycard-popup > .panel__titlebar {
+    grid-column: 1 / -1;
+  }
+
+  .ycard-popup > .panel__head:has(> .ycard__card) {
+    display: contents;
+  }
+
+  .ycard-popup .ycard__card {
+    grid-area: 2 / 1 / 4 / 2;
+    align-self: start;
+    padding: 14px 0 0 14px;
+  }
+
+  .ycard-popup .ycard__tabs {
+    grid-area: 2 / 2;
+    margin: 12px 14px 0 12px;
+  }
+
+  .ycard-popup > .panel__body {
+    grid-area: 3 / 2;
+    padding-left: 12px;
+  }
+
+  /* Loading, or a failure: no card yet, so the words have the whole window. */
+  .ycard-popup:not(:has(.ycard__card)) > .panel__body {
+    grid-area: 2 / 1 / 4 / -1;
+  }
+}
+
+/* Short and narrow: a thinner card, so the list under it keeps its rows. */
+@media (max-height: 640px) and (max-width: 699.98px) {
   .ycard-popup .pcard--large {
     --pcard-lead: 98px;
 
@@ -188,24 +289,5 @@
 
   .ycard-popup .panel__head {
     gap: 6px;
-  }
-
-  /* A banner tile short enough to show whole, name and Equipped included, under the head. */
-  .ycard-banners__grid {
-    grid-template-columns: repeat(auto-fill, minmax(180px, 240px));
-  }
-
-  .ycard-banner {
-    padding: 6px 6px 7px;
-    gap: 4px;
-  }
-
-  .ycard-banner__picture {
-    aspect-ratio: auto;
-    height: 48px;
-  }
-
-  .ycard-banners {
-    padding-top: 4px;
   }
 }

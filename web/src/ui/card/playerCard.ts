@@ -58,6 +58,8 @@ export interface CardOptions {
    * and with no title it says "Pick a title" in the title's place.
    */
   readonly own?: boolean;
+  /** Their pinned medals (`showcase.ts` `medalRow`), in the lower right corner; `large` only. */
+  readonly medals?: HTMLElement | null;
 }
 
 export const CARD_TEXT = {
@@ -222,6 +224,10 @@ export const playerCard = (player: CardPlayer, options: CardOptions): HTMLElemen
     if (tags.childElementCount > 0) words.append(tags);
   }
   card.append(words);
+  if (options.medals) {
+    card.classList.add("pcard--medals");
+    card.append(options.medals);
+  }
 
   if (own && options.onOpen) {
     const key = el("span", "pcard__key");

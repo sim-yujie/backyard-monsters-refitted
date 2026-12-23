@@ -1,5 +1,6 @@
 import { apiUrl, get, post, postJson } from "./http";
 import type { FameGive } from "./fame";
+import type { ShowcaseMedal } from "./showcase";
 import type { ShownTitle } from "./titles";
 import type { ApiEnvelope } from "./types";
 
@@ -71,6 +72,8 @@ export interface Profile {
   readonly title?: ShownTitle | null;
   /** The banner behind their player card (beta 12, `api/banners.ts`); absent from an older server: the default. */
   readonly banner?: string;
+  /** The earned achievements they pinned, at most three (beta 13, `api/showcase.ts`); absent from an older server. */
+  readonly showcase?: readonly ShowcaseMedal[];
   /** Whether the player can give them fame now, and why not (beta 13); null on their own, absent from an older server. */
   readonly giveFame?: FameGive | null;
 }
