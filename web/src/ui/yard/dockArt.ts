@@ -3,14 +3,15 @@ import "@/ui/styles/dock-art.css";
 
 /**
  * The dock's painted buttons (owner, 15 Dec 2026, Notice Board follow-up 4):
- * each round button is a painted disc with its icon and a yellow band along
- * the bottom of its rim, and its word on a small straight plate over the band.
+ * each round button is a painted disc with its icon, and its word on a small
+ * straight plate over the disc's foot.
  *
- * The word was painted into the band at first, bent along the rim; on a phone
+ * The word was first painted into a yellow band along the rim, bent; on a phone
  * its letters were 5 to 7 px tall, and players could not read them (owner, 20
- * Dec 2026, desk hudfb1: clear, straight labels for everyone). Now the discs
- * are painted without a word (`art-samples/hud-names/make.py --plain`) and
- * {@link paintDisc} writes it ({@link DOCK_WORDS}, dock-art.css).
+ * Dec 2026, desk hudfb1: clear, straight labels for everyone). Now
+ * {@link paintDisc} writes it, and the empty band is gone too, which leaves
+ * room for larger icons (owner, 23 Dec 2026; `art-samples/hud-names/make.py
+ * --bare`) ({@link DOCK_WORDS}, dock-art.css).
  *
  * That plate is for the eye only: the button's own word stays as hidden text
  * (`.yard-dock__label`), so its name is still what a screen reader says;
@@ -74,8 +75,8 @@ export const DOCK_WORDS: Readonly<Record<DockArtName, string>> = {
 export const isDockArt = (name: string): name is DockArtName =>
   (DOCK_ART as readonly string[]).includes(name);
 
-/** Where a button's picture is: `web/public/ui/dock/plain/<name>.webp`. */
-export const dockArtPath = (name: DockArtName): string => `/ui/dock/plain/${name}.webp`; // art path, not fetched (dockArtUrl asks for it)
+/** Where a button's picture is: `web/public/ui/dock/bare/<name>.webp`. */
+export const dockArtPath = (name: DockArtName): string => `/ui/dock/bare/${name}.webp`; // art path, not fetched (dockArtUrl asks for it)
 
 /** The address to ask for (`artUrl`, as all game art). */
 export const dockArtUrl = (name: DockArtName): string => artUrl(dockArtPath(name));

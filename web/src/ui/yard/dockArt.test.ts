@@ -55,7 +55,7 @@ describe("the dock's painted buttons (owner, 15 Dec 2026; straight words, 20 Dec
     paintDockButton(button, disc, "board");
     expect(button.classList.contains("yard-dock__button--painted")).toBe(true);
     expect(disc.classList.contains("yard-dock__disc--painted")).toBe(true);
-    expect(disc.style.getPropertyValue("--dock-art")).toBe('url("/ui/dock/plain/board.webp")');
+    expect(disc.style.getPropertyValue("--dock-art")).toBe('url("/ui/dock/bare/board.webp")');
     const word = disc.querySelector<HTMLElement>(".yard-dock__word")!;
     expect(word.textContent).toBe("Board");
     // The plate is for the eye: the hidden text is the button's name, and a badge is over the plate.
@@ -70,7 +70,7 @@ describe("the dock's painted buttons (owner, 15 Dec 2026; straight words, 20 Dec
     paintDisc(disc, "stop");
     expect(disc.dataset["art"]).toBe("stop");
     expect([...disc.querySelectorAll(".yard-dock__word")].map((one) => one.textContent)).toEqual(["Stop"]);
-    expect(disc.style.getPropertyValue("--dock-art")).toBe('url("/ui/dock/plain/stop.webp")');
+    expect(disc.style.getPropertyValue("--dock-art")).toBe('url("/ui/dock/bare/stop.webp")');
   });
 
   it("shows the words straight at 11 px on a phone and 13 px elsewhere", () => {
