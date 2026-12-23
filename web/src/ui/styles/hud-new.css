@@ -1006,7 +1006,7 @@ html[data-hud="new"]:not(#_) .view-buttons {
 
 /* Clear of the column's words, which reach into the yard. */
 html[data-hud="new"]:not(#_) .view-buttons--beside {
-  right: calc(var(--hn-board-disc) + 24px + env(safe-area-inset-right, 0px));
+  right: calc(var(--hn-board-disc) + 28px * var(--hud-column-zoom, 1) + env(safe-area-inset-right, 0px));
 }
 
 html[data-hud="new"]:not(#_) .view-buttons__button {

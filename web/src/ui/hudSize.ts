@@ -98,7 +98,7 @@ export const hudZooms = (zoom: number, width: number, height: number): { top: nu
   if (zoom <= 1) return { top: 1, dock: 1 };
   if (width <= 620) return { top: 1, dock: zoom };
   const short = height <= 500;
-  const narrowest = width >= 1120 ? 1120 : width >= 901 ? 901 : !short ? 768 : width >= 740 ? 740 : 621;
+  const narrowest = short ? (width >= 740 ? 740 : 667) : width >= 1120 ? 1120 : width >= 901 ? 901 : 768;
   // The cluster's own width at 100 %: with Collect all in the row on a short screen.
   const cluster = short ? 380 : height < 700 ? 512 : 386;
   return {

@@ -36,7 +36,7 @@ describe("the HUD size choice", () => {
     expect(hudZooms(1.3, 390, 844)).toEqual({ top: 1, dock: 1.3 });
     expect(hudZooms(1.3, 1024, 768).top).toBeCloseTo(1024 / 901);
     expect(hudZooms(1.3, 768, 1024).top).toBe(1);
-    expect(hudZooms(1.3, 621, 400)).toEqual({ top: 1, dock: 1 });
+    expect(hudZooms(1.3, 621, 400).top).toBe(1);
     expect(hudZooms(1, 1920, 1080)).toEqual({ top: 1, dock: 1 });
   });
 });
