@@ -1,3 +1,4 @@
+import type * as EmojiNodesModule from "./emojiNodes";
 import { pepeOn } from "./pepeSwitch";
 
 /**
@@ -24,7 +25,7 @@ const MAYBE = new RegExp(EMOJI.source, "u");
 export const LINE_LENGTH = 200;
 export const LINE_STORED = 250;
 
-type EmojiNodes = typeof import("./emojiNodes");
+type EmojiNodes = typeof EmojiNodesModule;
 let drawn: EmojiNodes | null = null;
 let loading: Promise<EmojiNodes> | null = null;
 

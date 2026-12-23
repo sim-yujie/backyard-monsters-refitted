@@ -1,3 +1,4 @@
+import type * as EmojiDataModule from "@/game/emoji/emojiData";
 import type { Emoji } from "@/game/emoji/emojiData";
 import { pepeOn } from "@/game/emoji/pepeSwitch";
 import type { EmojiPicker } from "./EmojiPicker";
@@ -27,7 +28,7 @@ const TYPED = /:[a-z0-9_+-]{2,}:$/i;
 const coarsePointer = (): boolean => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 
 type Parts = {
-  readonly data: typeof import("@/game/emoji/emojiData");
+  readonly data: typeof EmojiDataModule;
   readonly Picker: typeof EmojiPicker;
   readonly Suggestions: typeof EmojiSuggestions;
 };
