@@ -712,10 +712,10 @@ export const profileReadLimiter = RateLimit.middleware({
   handler: profileRefusal("Too many requests. Please slow down."),
 });
 
-/** Bio saves and photo removals: 20 every 15 minutes per user. */
+/** Card changes (title, banner, bio, a Fame star) and photo removals, counted together: 40 every 15 minutes per user. */
 export const profileWriteLimiter = RateLimit.middleware({
   interval: { min: 15 },
-  max: 20,
+  max: 40,
   prefixKey: "profile-write",
   keyGenerator: byUser("profile-write"),
   handler: profileRefusal("You have changed your profile a lot. Please wait a few minutes."),
