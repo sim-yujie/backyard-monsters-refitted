@@ -254,6 +254,23 @@ export interface TierAnim {
    * wherever it is (`startFrame`, `BFOUNDATION.as:1136`).
    */
   readonly home?: boolean;
+  /** A film played once in place of `strip`, for a tower that does not turn (the Strangler Vine's throw). */
+  readonly strike?: TierStrike;
+  /** Stands still on cell 0 with reduced motion or a low Quality. */
+  readonly calm?: boolean;
+}
+
+/**
+ * The film a tower without a turret plays once as it strikes, over the same
+ * body and in place of its idle cells; then the idle strip runs again from
+ * cell 0 (`RootsFx`).
+ */
+export interface TierStrike {
+  readonly strip: ArtAnim;
+  /** Ticks each cell shows, of the yard's 40 a second (`YARD_TICK_HZ`). */
+  readonly ticks: readonly number[];
+  /** The cell the blow lands on. */
+  readonly hitCell: number;
 }
 
 /** A 3D building's damaged or destroyed look: one still and its shadow (none where it casts none). */

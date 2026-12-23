@@ -1373,8 +1373,14 @@ export class AttackBattleLayer {
           if (!view) return null;
           return { x: view.lastX, y: view.lastY, half: view.body.width * 0.34, depth: view.body.zIndex };
         },
+        strike: (id, cell) => {
+          // Layer 0 is its idle sway, layer 1 the throw (`TierAnim.strike`).
+          this.host.showAnim?.(id, 0, cell === null);
+          this.host.showAnim?.(id, 1, cell !== null);
+          this.host.setAnimFrame(id, cell === null ? 0 : 1, cell ?? 0);
+        },
       },
-      this.reducedMotion,
+      this.reducedMotion || this.effectsLow || yardLookQuality() === "low",
     );
     if (options.yard.brukkarg?.mist) {
       this.mist = new SwampMist(options.yard.bounds, this.reducedMotion || this.effectsLow || yardLookQuality() === "low");

@@ -11,7 +11,7 @@ const onDisk = (url: string): boolean => existsSync(resolve(__dirname, "../../..
 
 afterEach(() => setClassicLook(false));
 
-describe("the Root Tower's pictures", () => {
+describe("the Strangler Vine's pictures", () => {
   it.each([false, true])("has every state on disk (classic %s)", (classic) => {
     setClassicLook(classic);
     expect(buildingName(ROOT_TOWER_TYPE)).toBe(ROOT_TOWER_NAME);
@@ -20,6 +20,9 @@ describe("the Root Tower's pictures", () => {
         const art = resolveArt(ROOT_TOWER_TYPE, level, state)!;
         expect(onDisk(art.top.url), art.top.url).toBe(true);
         expect(onDisk(art.shadow!.url), art.shadow!.url).toBe(true);
+        for (const anim of art.anims) expect(onDisk(anim.url), anim.url).toBe(true);
+        // Idle, then the throw, kept hidden until a battle plays it.
+        expect(art.anims.map((anim) => anim.hidden === true)).toEqual(state === ArtState.DEFAULT ? [false, true] : []);
       }
     }
   });

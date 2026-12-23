@@ -3,7 +3,7 @@ import { Container, Texture } from "pixi.js";
 import { describe, expect, it } from "vitest";
 import type { CreepSnapshot } from "@/game/combat/rules";
 import { yardBounds } from "@/game/yard/YardGrid";
-import { CatapultWarning, MIST_PUFFS, MIST_PUFFS_LOW, ROOT_DOWN_TICKS, RootsFx, SwampMist, WARN_FADE_TICKS, type RootedPlace } from "./brukkargFx";
+import { CatapultWarning, MIST_PUFFS, MIST_PUFFS_LOW, type HoldArt, holdCell, ROOT_DOWN_TICKS, RootsFx, strikeCell, VINE_HIT_TICKS, SwampMist, WARN_FADE_TICKS, type RootedPlace } from "./brukkargFx";
 import { mistWords } from "./plugins/brukkargMist";
 import { statusesOf } from "./statusIcons";
 
@@ -31,8 +31,10 @@ describe("the catapult's red circle", () => {
 describe("the roots", () => {
   const set = (reducedMotion = false) => {
     const among = new Container();
+    const strikes: [number, number | null][] = [];
+    const art = { cell: () => Texture.WHITE, destroy: () => undefined } as unknown as HoldArt;
     const places = new Map<number, RootedPlace>([[7, { x: 10, y: 20, half: 14, depth: 5 }]]);
-    return { among, places, fx: new RootsFx({ among: () => among, placeOf: (id) => places.get(id) ?? null }, reducedMotion) };
+    return { among, places, strikes, fx: new RootsFx({ among: () => among, placeOf: (id) => places.get(id) ?? null, strike: (id, cell) => void strikes.push([id, cell]) }, reducedMotion, () => art) };
   };
 
   it("hold a rooted monster in front and behind, then sink back", () => {
@@ -47,9 +49,30 @@ describe("the roots", () => {
     expect(among.children).toHaveLength(0);
   });
 
-  it("go at once with reduced motion", () => {
-    const { fx } = set(true);
+  it("break the ground as the tower's throw hits, and the tower sways again after it", () => {
+    const { among, fx, strikes } = set();
     fx.update([creep(7, 3)], 100);
+    expect(among.children.some((child) => child.visible)).toBe(false);
+    fx.update([creep(7, 3)], 100 + VINE_HIT_TICKS);
+    expect(among.children.every((child) => child.visible)).toBe(true);
+    expect(strikes).toEqual([[3, 0], [3, 3]]);
+    fx.update([creep(7, 3)], 140);
+    fx.update([creep(7, 3)], 141);
+    expect(strikes.slice(2)).toEqual([[3, null]]);
+    expect([strikeCell(-1), strikeCell(39), strikeCell(40)]).toEqual([null, 7, null]);
+  });
+
+  it("grow in, loop and sink", () => {
+    expect([-1, 0, 23, 24, 36, 72].map((up) => holdCell(up, null, false))).toEqual([null, 0, 5, 6, 7, 6]);
+    expect([0, 20, 24].map((down) => holdCell(200, down, false))).toEqual([5, 0, null]);
+    expect([holdCell(-14, null, true), holdCell(200, 0, true)]).toEqual([6, null]);
+  });
+
+  it("go at once with reduced motion", () => {
+    const { among, fx, strikes } = set(true);
+    fx.update([creep(7, 3)], 100);
+    expect(among.children.every((child) => child.visible)).toBe(true);
+    expect(strikes).toEqual([]);
     fx.update([], 101);
     fx.update([], 102);
     expect(fx.shown).toEqual([]);

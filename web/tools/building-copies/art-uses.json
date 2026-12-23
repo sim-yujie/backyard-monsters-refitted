@@ -3984,21 +3984,6 @@
   "frames": [],
   "strips": []
  },
- "assets/buildings/roottower/top.t1.damaged@2x.webp": {
-  "whole": true,
-  "frames": [],
-  "strips": []
- },
- "assets/buildings/roottower/top.t1.destroyed@2x.webp": {
-  "whole": true,
-  "frames": [],
-  "strips": []
- },
- "assets/buildings/roottower/top.t1@2x.webp": {
-  "whole": true,
-  "frames": [],
-  "strips": []
- },
  "assets/buildings/siegefactory/anim.3d1@2x.webp": {
   "whole": false,
   "frames": [],
@@ -4428,6 +4413,50 @@
   "strips": []
  },
  "assets/buildings/storagesilo/top.frost@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/stranglervine/anim.t1@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 70,
+    "h": 64,
+    "frames": 24,
+    "columns": null
+   }
+  ]
+ },
+ "assets/buildings/stranglervine/body.t1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/stranglervine/fire.t1@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 84,
+    "h": 88,
+    "frames": 8,
+    "columns": null
+   }
+  ]
+ },
+ "assets/buildings/stranglervine/top.t1.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/stranglervine/top.t1.destroyed@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/stranglervine/top.t1@2x.webp": {
   "whole": true,
   "frames": [],
   "strips": []

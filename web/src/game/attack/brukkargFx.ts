@@ -1,6 +1,10 @@
-import type { Texture } from "pixi.js";
-import { Assets, Container, Graphics, Sprite } from "pixi.js";
+import { Assets, Container, Graphics, Rectangle, Sprite, Texture } from "pixi.js";
+import { classicLook } from "@/game/classicLook";
 import type { CatapultAim, CreepSnapshot } from "@/game/combat/rules";
+import { TICKS_PER_SECOND } from "@/game/combat/rules/stats";
+import { yardLookQuality } from "@/game/smooth/yardLook";
+import { VINE_STRIKE } from "@/game/yard/rootTowerArt";
+import { YARD_TICK_HZ } from "@/game/yard/yardAnim";
 import type { Point, YardBounds } from "@/game/yard/YardGrid";
 import { artUrl } from "../../artUrl";
 
@@ -66,12 +70,95 @@ export class CatapultWarning {
 
 /* ── The Strangler Vine's vines (`ROOT_TOWER_TYPE`) ────────────────────────────────────────────── */
 
-/** Ticks the roots take to burst up and curl round, and to sink back. */
-export const ROOT_UP_TICKS = 14;
-export const ROOT_DOWN_TICKS = 24;
-const VINE_GREEN = 0x5f9a2c;
-const VINE_DARK = 0x1d2f10;
-const THORN = 0xd9e29a;
+/** Battle ticks to one of the yard's, in which the painted films are timed. */
+const PER_YARD_TICK = TICKS_PER_SECOND / YARD_TICK_HZ;
+const STRIKE_TICKS = VINE_STRIKE.ticks.map((ticks) => ticks * PER_YARD_TICK);
+/**
+ * Ticks from the hold, which is when the throw starts to show, until the
+ * vines break the ground: the strike's hit. The rules hold the monster from
+ * the first tick; only the picture waits.
+ */
+export const VINE_HIT_TICKS = STRIKE_TICKS.slice(0, VINE_STRIKE.hitCell).reduce((sum, ticks) => sum + ticks, 0);
+
+/** The throw's cell `age` ticks in, or null before and after it. */
+export const strikeCell = (age: number): number | null => {
+  if (age < 0) return null;
+  let left = age;
+  const cell = STRIKE_TICKS.findIndex((ticks) => (left -= ticks) < 0);
+  return cell < 0 ? null : cell;
+};
+
+/** The hold's cells: 0 to 5 grow in, 6 to 9 loop, and 5 to 0 sink back. */
+const HOLD_CELLS = 10;
+const GROW_CELLS = 6;
+const GROW_TICKS = 2 * PER_YARD_TICK;
+const LOOP_TICKS = 6 * PER_YARD_TICK;
+/** Ticks the vines take to sink back. */
+export const ROOT_DOWN_TICKS = GROW_CELLS * GROW_TICKS;
+
+/** The hold's cell: `up` ticks since it broke the ground, `down` since it let go (null while it holds). */
+export const holdCell = (up: number, down: number | null, still: boolean): number | null => {
+  if (down !== null) {
+    const cell = GROW_CELLS - 1 - Math.floor(down / GROW_TICKS);
+    return still || cell < 0 ? null : Math.min(cell, Math.floor(up / GROW_TICKS));
+  }
+  if (still) return GROW_CELLS;
+  if (up < 0) return null;
+  const grown = Math.floor(up / GROW_TICKS);
+  if (grown < GROW_CELLS) return grown;
+  return GROW_CELLS + (Math.floor((up - ROOT_DOWN_TICKS) / LOOP_TICKS) % (HOLD_CELLS - GROW_CELLS));
+};
+
+/**
+ * The two painted sheets, each behind or in front of the monster: a cell's
+ * size, the point of it that sits on the ground and how far under the
+ * monster's feet that is, all at scale 1 (`tools/root-tower/README.md`).
+ */
+const HOLD_SHEETS = {
+  back: { width: 112, height: 78, anchorY: 72 / 78, drop: 11 },
+  front: { width: 112, height: 30, anchorY: 24 / 30, drop: 28 },
+} as const;
+type HoldSheet = keyof typeof HOLD_SHEETS;
+/** World px the vines are wide at scale 1, and how much wider than the monster they stand. */
+const HOLD_WIDTH = 105;
+const HOLD_SPREAD = 1.35;
+const HOLD_SCALE_MIN = 0.28;
+const HOLD_SCALE_MAX = 1;
+
+/** The hold's cells, cut from the sheets of the look and Quality in use. */
+export class HoldArt {
+  private readonly cells: Partial<Record<HoldSheet, readonly Texture[]>> = {};
+  private destroyed = false;
+
+  constructor(load: (url: string) => Promise<Texture> = (url) => Assets.load<Texture>(url)) {
+    const quality = yardLookQuality();
+    const copy = quality === "high" ? "@2x" : quality === "medium" ? "@1.5x" : "@1x";
+    for (const sheet of ["back", "front"] as const) {
+      load(artUrl(`/assets/fx/stranglervine/hold-${sheet}.${classicLook() ? "classic" : "modern"}${copy}.webp`))
+        .then((texture) => {
+          if (!this.destroyed) this.cells[sheet] = this.cut(texture, sheet);
+        })
+        .catch((caught: unknown) => console.warn("The Strangler Vine's vines did not load.", caught));
+    }
+  }
+
+  cell(sheet: HoldSheet, index: number): Texture | null {
+    return this.cells[sheet]?.[index] ?? null;
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    for (const cells of Object.values(this.cells)) for (const cell of cells) cell.destroy(false);
+  }
+
+  private cut(texture: Texture, sheet: HoldSheet): Texture[] {
+    const { width, height } = HOLD_SHEETS[sheet];
+    return Array.from(
+      { length: HOLD_CELLS },
+      (_, index) => new Texture({ source: texture.source, frame: new Rectangle(index * width, 0, width, height) }),
+    );
+  }
+}
 
 /** Where a held monster stands and how it is drawn, or null once it is off the field. */
 export interface RootedPlace {
@@ -79,33 +166,44 @@ export interface RootedPlace {
   readonly y: number;
   /** Half the width of its body, world px. */
   readonly half: number;
-  /** Its body's depth key: the roots behind it go just under, those in front just over. */
+  /** Its body's depth key: the vines behind it go just under, those in front just over. */
   readonly depth: number;
 }
 
 interface Hold {
-  readonly behind: Graphics;
-  readonly front: Graphics;
+  readonly back: Sprite;
+  readonly front: Sprite;
   readonly from: number;
   place: RootedPlace;
   goneAt: number | null;
-  drawn: string;
+}
+
+export interface RootsHost {
+  among(): Container;
+  placeOf(id: number): RootedPlace | null;
+  /** Puts a Strangler Vine on a cell of its throw, or back to swaying (null). */
+  strike(towerId: number, cell: number | null): void;
 }
 
 /**
- * Three thorny green vines a monster: they break the ground round its feet, curl over it
- * and hold, then sink. Placeholder drawing, one place to swap for painted
- * ones ({@link RootsFx.paint}).
+ * The Strangler Vine at work: it whips its tendrils down, and thorny vines
+ * break the ground round each monster it took hold of, curl round it and
+ * sink back as it gets loose. `still` (reduced motion or a low Quality) keeps
+ * the tower still and shows the vines at once.
  */
 export class RootsFx {
   private readonly holds = new Map<number, Hold>();
+  /** The tick each tower's throw began, while it shows. */
+  private readonly strikes = new Map<number, number>();
+  private art: HoldArt | null = null;
 
   constructor(
-    private readonly host: { among(): Container; placeOf(id: number): RootedPlace | null },
-    private readonly reducedMotion: boolean,
+    private readonly host: RootsHost,
+    private readonly still: boolean,
+    private readonly makeArt: () => HoldArt = () => new HoldArt(),
   ) {}
 
-  /** The monsters with roots on them, those still sinking too. */
+  /** The monsters with vines on them, those still sinking too. */
   get shown(): readonly number[] {
     return [...this.holds.keys()].sort((one, other) => one - other);
   }
@@ -120,92 +218,63 @@ export class RootsFx {
       if (hold) this.drop(creep.id, hold);
       const place = this.host.placeOf(creep.id);
       if (!place) continue;
-      const [behind, front] = [new Graphics(), new Graphics()];
-      for (const graphic of [behind, front]) graphic.eventMode = "none";
-      this.host.among().addChild(behind, front);
-      this.holds.set(creep.id, { behind, front, from: tick, place, goneAt: null, drawn: "" });
+      this.holds.set(creep.id, { back: this.vine("back"), front: this.vine("front"), from: tick, place, goneAt: null });
+      if (!this.still) this.strikes.set(creep.rootedBy, tick);
     }
+    this.playStrikes(tick);
     for (const [id, hold] of this.holds) {
       if (!held.has(id)) hold.goneAt ??= tick;
-      const sunk = hold.goneAt === null ? 0 : (tick - hold.goneAt) / ROOT_DOWN_TICKS;
-      if (sunk >= 1 || (sunk > 0 && this.reducedMotion)) {
+      const up = tick - hold.from - VINE_HIT_TICKS;
+      const cell = holdCell(up, hold.goneAt === null ? null : tick - hold.goneAt, this.still);
+      if (cell === null && hold.goneAt !== null) {
         this.drop(id, hold);
         continue;
       }
       hold.place = this.host.placeOf(id) ?? hold.place;
-      const up = this.reducedMotion ? 1 : Math.min(1, (tick - hold.from + 1) / ROOT_UP_TICKS);
-      this.paint(id, hold, Math.min(up, 1 - sunk));
+      this.lay("back", hold.back, hold.place, cell);
+      this.lay("front", hold.front, hold.place, cell);
     }
   }
 
   destroy(): void {
     for (const [id, hold] of this.holds) this.drop(id, hold);
+    this.art?.destroy();
+    this.art = null;
+  }
+
+  private playStrikes(tick: number): void {
+    for (const [towerId, from] of this.strikes) {
+      const cell = strikeCell(tick - from);
+      this.host.strike(towerId, cell);
+      if (cell === null) this.strikes.delete(towerId);
+    }
+  }
+
+  private vine(sheet: HoldSheet): Sprite {
+    this.art ??= this.makeArt();
+    const sprite = new Sprite(Texture.EMPTY);
+    sprite.eventMode = "none";
+    sprite.visible = false;
+    sprite.anchor.set(0.5, HOLD_SHEETS[sheet].anchorY);
+    this.host.among().addChild(sprite);
+    return sprite;
+  }
+
+  private lay(sheet: HoldSheet, sprite: Sprite, place: RootedPlace, cell: number | null): void {
+    const texture = cell === null ? null : (this.art?.cell(sheet, cell) ?? null);
+    sprite.visible = texture !== null;
+    if (texture) sprite.texture = texture;
+    const wanted = (place.half * 2 * HOLD_SPREAD) / HOLD_WIDTH;
+    const scale = Math.min(HOLD_SCALE_MAX, Math.max(HOLD_SCALE_MIN, wanted));
+    sprite.scale.set(scale);
+    sprite.position.set(place.x, place.y + HOLD_SHEETS[sheet].drop * scale);
+    sprite.zIndex = place.depth + (sheet === "back" ? -0.3 : 0.6);
   }
 
   private drop(id: number, hold: Hold): void {
-    hold.behind.destroy();
+    hold.back.destroy();
     hold.front.destroy();
     this.holds.delete(id);
-  }
-
-  /** `grown` 0-1: how far the roots are out of the ground. Drawn again only when they grew or sank. */
-  private paint(id: number, hold: Hold, grown: number): void {
-    const { place } = hold;
-    for (const graphic of [hold.behind, hold.front]) graphic.position.set(place.x, place.y);
-    hold.behind.zIndex = place.depth - 0.3;
-    hold.front.zIndex = place.depth + 0.6;
-    const half = Math.max(8, Math.min(34, place.half));
-    const key = `${grown.toFixed(2)}:${half}`;
-    if (key === hold.drawn) return;
-    hold.drawn = key;
-    hold.behind.clear();
-    hold.front.clear();
-    // The torn earth, under it all.
-    hold.behind.ellipse(0, 1, half * 1.25, half * 0.6).fill({ color: 0x241a0e, alpha: 0.55 * Math.min(1, grown * 2) });
-    const turn = (id % 5) * 0.12;
-    this.root(hold.behind, half, grown, -1, -0.35 - turn, 0.85);
-    this.root(hold.front, half, grown, 1, 0.3 + turn, 0.65);
-    this.root(hold.front, half, grown, -1, 0.5, 0.45);
-  }
-
-  /** One root: up from beside the feet at `depth` (-1 far side to 1 near), over the body and down the other side. */
-  private root(graphic: Graphics, half: number, grown: number, side: number, depth: number, height: number): void {
-    const foot = { x: -side * half * 1.15, y: depth * half * 0.6 };
-    const steps = 14;
-    const points: { x: number; y: number }[] = [];
-    for (let step = 0; step <= steps * grown; step += 1) {
-      const along = step / steps;
-      const bend = along * Math.PI * 1.12;
-      points.push({
-        x: foot.x + side * half * 1.15 * (1 - Math.cos(bend)),
-        y: foot.y - Math.sin(bend) * half * 1.15 * height + along * 3,
-      });
-    }
-    const width = Math.max(2.5, half * 0.3);
-    for (const [wide, colour] of [[2, VINE_DARK], [0, VINE_GREEN]] as const) {
-      points.forEach((point, index) => {
-        graphic.circle(point.x, point.y, ((width * (1 - (index / steps) * 0.65)) + wide) / 2).fill({ color: colour });
-      });
-      for (let index = 1; index < points.length; index += 1) {
-        const [from, to] = [points[index - 1]!, points[index]!];
-        graphic
-          .moveTo(from.x, from.y)
-          .lineTo(to.x, to.y)
-          .stroke({ width: width * (1 - (index / steps) * 0.65) + wide, color: colour });
-      }
-    }
-    for (const index of [3, 6, 9]) {
-      const at = points[index];
-      const before = points[index - 1];
-      if (!at || !before) continue;
-      const along = Math.hypot(at.x - before.x, at.y - before.y) || 1;
-      const [dx, dy] = [(at.x - before.x) / along, (at.y - before.y) / along];
-      const out = side * width * 1.15;
-      graphic
-        .poly([at.x - dx * 2, at.y - dy * 2, at.x + dx * 2, at.y + dy * 2, at.x + dy * out, at.y - dx * out])
-        .fill({ color: THORN })
-        .stroke({ width: 0.8, color: VINE_DARK });
-    }
   }
 }
 

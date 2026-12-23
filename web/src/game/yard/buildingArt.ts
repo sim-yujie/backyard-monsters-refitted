@@ -231,6 +231,8 @@ export interface ResolvedAnim {
    * (`TierFire`), which stands in for the turret strip while it fires.
    */
   readonly hidden?: boolean;
+  /** Stands still on cell 0 with reduced motion or a low Quality (`TierAnim.calm`). */
+  readonly calm?: boolean;
 }
 
 /**
@@ -324,12 +326,13 @@ interface AnimLayout {
   readonly rest?: number | undefined;
   readonly home?: boolean | undefined;
   readonly hidden?: boolean | undefined;
+  readonly calm?: boolean | undefined;
 }
 
 const animOf = (
   folder: string,
   entry: ArtAnim,
-  { columns, grid, rest, home, hidden }: AnimLayout = {},
+  { columns, grid, rest, home, hidden, calm }: AnimLayout = {},
 ): ResolvedAnim => ({
   url: `${ASSET_ROOT}${folder}${entry[0]}`,
   x: entry[1],
@@ -342,6 +345,7 @@ const animOf = (
   ...(rest ? { rest } : {}),
   ...(home ? { home } : {}),
   ...(hidden ? { hidden } : {}),
+  ...(calm ? { calm } : {}),
 });
 
 /** Cells a row of every {@link GRID_REPACKS} file. */
@@ -450,7 +454,7 @@ export const resolveArt = (
           ? [turret.strip, fire.strip]
           : [turret.strip]
       : anim
-        ? [anim.strip, ...(anim.more ?? [])]
+        ? [anim.strip, ...(anim.more ?? []), ...(anim.strike ? [anim.strike.strip] : [])]
         : [];
     const columnsOf = (layer: ArtAnim): number | undefined =>
       layer === turret?.strip
@@ -484,7 +488,8 @@ export const resolveArt = (
             grid:
               (layer === turret?.strip && turret.columns === undefined && turret.grid !== undefined) ||
               layer === fire?.strip,
-            hidden: layer === fire?.strip,
+            hidden: layer === fire?.strip || (!turret && layer === anim?.strike?.strip),
+            calm: layer === anim?.strip ? anim.calm : undefined,
             rest: layer === anim?.strip ? anim.rest : undefined,
             home: layer === anim?.strip ? anim.home : undefined,
           }),
