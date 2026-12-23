@@ -199,6 +199,7 @@ export class Minimap {
         });
         context.closePath();
       }
+      this.tint(palette.text, () => context.fill());
       context.stroke();
     } else if (this.viewport) {
       const left = this.viewport.minCol * this.scale;
@@ -208,8 +209,21 @@ export class Minimap {
 
       context.strokeStyle = palette.text;
       context.lineWidth = 1.5;
-      for (const lap of lapsIn(this.viewport)) context.strokeRect(left - lap.col * SIZE, top - lap.row * SIZE, width, height);
+      for (const lap of lapsIn(this.viewport)) {
+        const x = left - lap.col * SIZE;
+        const y = top - lap.row * SIZE;
+        this.tint(palette.text, () => context.fillRect(x, y, width, height));
+        context.strokeRect(x, y, width, height);
+      }
     }
+  }
+
+  /** The view box's faint fill: in four corners the outlines alone read as a frame round the middle. */
+  private tint(colour: string, fill: () => void): void {
+    this.context.fillStyle = colour;
+    this.context.globalAlpha = 0.16;
+    fill();
+    this.context.globalAlpha = 1;
   }
 
   mount(container: HTMLElement): this {
