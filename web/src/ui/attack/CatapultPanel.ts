@@ -95,17 +95,15 @@ const shortCost = (value: number): string => {
  * A bomb's effect as painted icons and numbers (owner, desk 18 Dec 2026:
  * "Replace text with graphic where possible"): "[fist] 7K" for a damage
  * bomb, "[speed] x1.4 [shield] 40% [clock] 15s" for putty; the words on
- * hover and for a screen reader. A Goo Jam: "[time] Stops towers 20s", for how
- * long it holds on a yard of `kind`.
+ * hover and for a screen reader. A Goo Jam: "Goo Jam [time] 20s", for how long it
+ * holds on a yard of `kind`; the hint says what to tap once it is armed.
  */
 export const bombEffect = (bomb: BombStats, kind: CombatTargetKind = "wild"): HTMLElement[] => {
   if (bomb.jam !== undefined) {
     const seconds = jamSecondsOn(bomb, kind);
-    const words = document.createElement("span");
-    words.className = "attack-catapult__jam";
-    words.setAttribute("aria-hidden", "true");
-    words.textContent = "Jams towers";
-    return [iconAmount("time", `${seconds}s`, { label: jamText(bomb, kind), size: 24 }), words];
+    const name = document.createElement("span");
+    name.textContent = "Goo Jam";
+    return [name, iconAmount("time", `${seconds}s`, { label: jamText(bomb, kind), size: 24 })];
   }
   if (bomb.damage > 0) {
     const words = `${shortCost(bomb.damage)} damage per building`;
@@ -124,6 +122,9 @@ export const puttyText = (bomb: BombStats): string =>
   `Enrages your monsters: speed x${bomb.speed ?? 1}, armour ${Math.round(
     (bomb.damageMult ?? 0) * 100,
   )}%, ${bomb.speedlength ?? 0} s`;
+
+/** The one hint, at the panel's foot. */
+const LEAD = "Pick a size, arm it, then tap the yard.";
 
 /** A Goo Jam's effect in words. */
 export const jamText = (bomb: BombStats, kind: CombatTargetKind = "wild"): string =>
@@ -194,6 +195,7 @@ const poolOf = (view: CatapultView, resource: number): number | null => {
 export class CatapultPanel {
   readonly panel: Panel;
   private readonly rows: Row[] = [];
+  private readonly lead = document.createElement("p");
   private readonly note: HTMLElement;
   private readonly options: CatapultPanelOptions;
   private view: CatapultView = { pool: null, used: new Set(), creepsAlive: 0, live: true, armed: null };
@@ -225,10 +227,9 @@ export class CatapultPanel {
     }
     // The one hint, at the foot as the Army tab's "Pick monsters, then tap
     // ground", so the rows start where the Army tab's do.
-    const lead = document.createElement("p");
-    lead.className = "attack-picker__lead";
-    lead.textContent = "Pick a size, arm it, then tap the yard.";
-    body.append(this.note, lead);
+    this.lead.className = "attack-picker__lead";
+    this.lead.textContent = LEAD;
+    body.append(this.note, this.lead);
   }
 
   get element(): HTMLElement {
@@ -366,6 +367,8 @@ export class CatapultPanel {
 
   private refresh(): void {
     const { armed } = this.view;
+    const jam = BOMBS.find((bomb) => bomb.id === armed && bomb.jam !== undefined);
+    this.lead.textContent = jam ? `Tap towers to jam them for ${jamSecondsOn(jam, this.kind)} s.` : LEAD;
     for (const row of this.rows) {
       const have = poolOf(this.view, row.resource);
       const why = this.blocked(row);
@@ -396,7 +399,8 @@ export class CatapultPanel {
                   ? bombName(segment.bomb.id)
                   : `${bombName(segment.bomb.id)}. ${effectText(segment.bomb, this.kind)}`
                 : `${bombName(segment.bomb.id)}: costs ${formatAmount(segment.bomb.cost)}`;
-        const on = segment.bomb.id === bomb.id;
+        // A locked row has nothing chosen: every size is greyed alike.
+        const on = unlocked && segment.bomb.id === bomb.id;
         segment.button.setAttribute("aria-pressed", String(on));
       }
 

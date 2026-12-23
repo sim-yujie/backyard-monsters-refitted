@@ -27,12 +27,12 @@ export const jamSheetUrl = (classic: boolean): string =>
 
 /** What the goo needs from the battle layer. */
 export interface JamFxHost {
-  /** Above the buildings, where the caps go. */
-  air(): Container;
+  /** The depth-sorted building container: a cap sits on its tower, and a monster in front covers both. */
+  among(): Container;
   /** On the ground, under the buildings, where the puddles lie. */
   ground(): Container;
-  /** The world box a building's picture fills now, or null while it has none. */
-  pictureOf(id: number): Rect | null;
+  /** The world box a building's picture fills now and the depth key just over it, or null while it has none. */
+  pictureOf(id: number): { readonly box: Rect; readonly depth: number } | null;
 }
 
 interface Stuck {
@@ -138,15 +138,16 @@ export class JamFx {
   }
 
   private stick(id: number, tick: number): void {
-    const box = this.host.pictureOf(id);
+    const spot = this.host.pictureOf(id);
     const cells = this.cells;
-    if (!box || !cells) return;
+    if (!spot || !cells) return;
     const cap = new Sprite(cells[id % JAM_CAPS]);
     const puddle = new Sprite(cells[JAM_CAPS]);
     for (const sprite of [cap, puddle]) sprite.eventMode = "none";
-    this.host.air().addChild(cap);
+    cap.zIndex = spot.depth;
+    this.host.among().addChild(cap);
     this.host.ground().addChild(puddle);
-    this.stuck.set(id, { cap, puddle, box, from: tick, goneAt: null });
+    this.stuck.set(id, { cap, puddle, box: spot.box, from: tick, goneAt: null });
   }
 
   /** On: it runs down from the top. Off: it slides down and fades. */

@@ -765,8 +765,8 @@ export interface BattleYardHost {
   showAnim?(id: number, layer: number, on: boolean): void;
   /** Draws a tower frozen solid (icy tint) or puts it back (beta 10); a host without one shows none. */
   frostBuilding?(id: number, on: boolean): void;
-  /** The world box a building's picture fills, for the Goo Jam's goo (beta 13); a host without one shows none. */
-  pictureBox?(id: number): Rect | null;
+  /** Where a building's picture stands, for the Goo Jam's goo (beta 13); a host without one shows none. */
+  pictureSpot?(id: number): { readonly box: Rect; readonly depth: number } | null;
   /** Switches a building's hit flash on or off (#63); a host without one shows no flash. */
   flashBuilding?(id: number, on: boolean): void;
   /** The camera's zoom, so damage numbers keep their size on screen (#68); 1 when absent. */
@@ -1353,9 +1353,9 @@ export class AttackBattleLayer {
     );
     this.jamFx = new JamFx(
       {
-        air: () => this.airLayer(),
+        among: () => this.depth,
         ground: () => this.debrisLayer(),
-        pictureOf: (id) => this.host.pictureBox?.(id) ?? null,
+        pictureOf: (id) => this.host.pictureSpot?.(id) ?? null,
       },
       { classic: this.classic, reducedMotion: this.reducedMotion },
     );

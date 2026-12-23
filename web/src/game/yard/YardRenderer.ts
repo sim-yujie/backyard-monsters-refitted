@@ -2254,9 +2254,9 @@ export class YardRenderer {
     this.buildings.setFrozen(id, on);
   }
 
-  /** The world box a building's picture fills, for the Goo Jam's goo; see `YardBuildings.pictureBox`. */
-  pictureBox(id: number): Rect | null {
-    return this.buildings.pictureBox(id);
+  /** Where a building's picture stands, for the Goo Jam's goo; see `YardBuildings.pictureSpot`. */
+  pictureSpot(id: number): { readonly box: Rect; readonly depth: number } | null {
+    return this.buildings.pictureSpot(id);
   }
 
   /**

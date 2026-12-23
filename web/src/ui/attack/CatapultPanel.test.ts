@@ -141,6 +141,18 @@ describe("CatapultPanel", () => {
       panel.destroy();
     });
 
+    it("says what to tap once it is armed", () => {
+      const panel = new CatapultPanel({ catapultLevel: 4, onPick: () => {} }).mount(document.body);
+      const hint = (): string | null => panel.element.querySelector(".attack-picker__lead")!.textContent;
+      panel.update(view({ pool: rich }));
+      expect(hint()).toBe("Pick a size, arm it, then tap the yard.");
+      panel.update(view({ pool: rich, armed: "gj3" }));
+      expect(hint()).toBe("Tap towers to jam them for 20 s.");
+      panel.update(view({ pool: rich, armed: "tw0" }));
+      expect(hint()).toBe("Pick a size, arm it, then tap the yard.");
+      panel.destroy();
+    });
+
     it("says how long it holds: in full on wild monsters, half as long on a player", () => {
       const detail = (targetKind: "wild" | "main"): HTMLElement => {
         const panel = new CatapultPanel({ catapultLevel: 4, targetKind, onPick: () => {} }).mount(document.body);

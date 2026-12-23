@@ -11,7 +11,7 @@ const rig = async (reducedMotion = false) => {
   const ground = new Container();
   const asked: string[] = [];
   const fx = new JamFx(
-    { air: () => air, ground: () => ground, pictureOf: (id) => (id === 99 ? null : BOX) },
+    { among: () => air, ground: () => ground, pictureOf: (id) => (id === 99 ? null : { box: BOX, depth: 12 }) },
     { classic: false, reducedMotion, load: async (url) => (asked.push(url), Texture.WHITE) },
   );
   fx.prepare();
@@ -39,6 +39,7 @@ describe("JamFx", () => {
     const cap = air.children[0]!;
     expect({ x: cap.x, y: cap.y }).toEqual({ x: capBox(BOX).x, y: capBox(BOX).y });
     expect(cap.alpha).toBe(1);
+    expect(cap.zIndex).toBe(12);
     expect(ground.children[0]!.x).toBeCloseTo(puddleBox(BOX).x);
   });
 
