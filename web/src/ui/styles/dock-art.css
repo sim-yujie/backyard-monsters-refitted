@@ -1,10 +1,9 @@
 /*
- * The dock's painted buttons (`ui/yard/dockArt.ts`; owner, 15 Dec 2026): the
- * name is stamped into the bottom of each button's rim (style B), so the
- * signs under the buttons are gone and the discs are a little larger. One
- * letter height on every button of a screen: the pictures are made for these
- * sizes (art-samples/hud-names/make.py `DISC_CSS`, `CAP_CSS`), so the two
- * sizes move together. The Notice Board is a normal button: its word is BOARD.
+ * The dock's painted buttons (`ui/yard/dockArt.ts`; owner, 15 Dec 2026): a
+ * painted disc with its icon, and the button's word on a small straight plate
+ * over the yellow band at the disc's foot (owner, 20 Dec 2026: the words bent
+ * into the rim were 5 to 7 px tall on a phone). The pictures are made at 3x
+ * the phone's disc sizes (art-samples/hud-names/make.py `DISC_CSS`).
  */
 
 :root {
@@ -16,6 +15,8 @@
   --dock-gap: 16px;
   /* Collect all's fill ring around its face. */
   --dock-collect-ring: 6px;
+  /* The letters on the plates. */
+  --dock-word: 13px;
 }
 
 /* A phone, upright or on its side. Four buttons in the bottom row of a 360px
@@ -25,6 +26,7 @@
     --dock-disc: 72px;
     --dock-disc-big: 88px;
     --dock-edge: 12px;
+    --dock-word: 11px;
     --dock-gap: min(16px, calc((100vw - 2 * var(--dock-edge) - 3 * var(--dock-disc) - var(--dock-disc-big)) / 3));
   }
 }
@@ -41,7 +43,7 @@
 :root .yard-collect .yard-collect__core.yard-dock__disc--painted {
   border: 0;
   border-radius: 50%;
-  background: var(--dock-art-modern) center / 100% 100% no-repeat;
+  background: var(--dock-art) center / 100% 100% no-repeat;
   box-shadow: 0 3px 6px rgb(0 0 0 / 45%);
 }
 
@@ -55,7 +57,33 @@
   height: var(--dock-disc-big);
 }
 
-/* The word is in the picture: the sign goes, the word stays for screen readers. */
+/* The word on its plate: straight, dark on the band's yellow, over the foot of
+   the disc. A word wider than its disc reaches past it on both sides. */
+:root .yard-dock__disc--painted > .yard-dock__word {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  z-index: 1;
+  box-sizing: border-box;
+  padding: 0.1em 0.42em 0;
+  border: 1.5px solid #3b2205;
+  border-radius: 5px;
+  background: linear-gradient(#ffd34d, #ec9d10);
+  box-shadow: 0 2px 3px rgb(0 0 0 / 55%), inset 0 1px 0 rgb(255 255 255 / 45%);
+  color: #2c1a04;
+  font-family: var(--font-display);
+  font-size: var(--dock-word);
+  font-weight: var(--display-weight, 400);
+  line-height: 1.18;
+  letter-spacing: 0.02em;
+  text-shadow: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* The plate says the word: the sign goes, its text stays for screen readers. */
 :root .yard-dock__button--painted .yard-dock__label,
 :root .yard-collect--painted .yard-collect__label {
   position: absolute;
@@ -87,7 +115,7 @@
    the painted disc greys and darkens, still opaque (friend-hop.css, astra
    19 Nov 2026), its picture kept. */
 :root .friend-hop .friend-hop__button:disabled .yard-dock__disc.yard-dock__disc--painted {
-  background: var(--dock-art-modern) center / 100% 100% no-repeat;
+  background: var(--dock-art) center / 100% 100% no-repeat;
   filter: grayscale(1) brightness(0.8);
 }
 

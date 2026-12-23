@@ -14,6 +14,9 @@ shares one rim, one band, one lettering; only the icon and the word change.
 
     python3 make.py            # all buttons, both looks -> out/<look>/<name>.png + game files
     python3 make.py --sheet    # also the side-by-side rows (sheets/row-<look>.png)
+    python3 make.py --plain    # the set the game shows since beta 13 (owner, 20 Dec 2026): Modern with the
+                               # band left blank, as the game writes the word itself, straight and larger
+                               # (dockArt.ts) -> web/public/ui/dock/plain/<name>.webp
 
 Game files: web/public/ui/dock/<look>/<name>.webp at 3x the phone's CSS size of that button's disc
 (DISC_CSS), i.e. at least 2x of the desktop's.
@@ -279,7 +282,7 @@ def word_layer(word, look, side, cy, R):
     return out
 
 
-def build_button(name, spec, look, kit, icon_set, shapes):
+def build_button(name, spec, look, kit, icon_set, shapes, worded=True):
     word, icon_name, base_kind, size = spec
     icon_name = icon_name.format(look=look)
     side = DISC_CSS[size] * SCALE
@@ -309,6 +312,8 @@ def build_button(name, spec, look, kit, icon_set, shapes):
         else:
             cy_icon = (0.07 * side + band_y) / 2 + 0.015 * side
         out.alpha_composite(ic, (round(side / 2 - ic.width / 2), round(cy_icon - ic.height / 2)))
+    if not worded:
+        return out, 0
     w = word_layer(word, look, side, cy, R)
     # The word stays inside the band: every inked px on the allowed area, eroded by MARGIN.
     room = allowed(side, top, look, base)
@@ -333,6 +338,14 @@ def main():
         print(f"{key[0]:8s} {key[1]:6s} band top {top[len(top) // 2]:.3f}")
     made = {}
     only = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if "--plain" in sys.argv:
+        os.makedirs(os.path.join(OUT_GAME, "plain"), exist_ok=True)
+        for name, spec in {**BUTTONS, **EXTRA}.items():
+            if only and name not in only:
+                continue
+            im, _ = build_button(name, spec, "modern", kit, icon_set, shapes, worded=False)
+            im.save(os.path.join(OUT_GAME, "plain", f"{name}.webp"), "WEBP", quality=90, method=6)
+        return
     for look in ("modern", "classic"):
         os.makedirs(os.path.join(HERE, "out", look), exist_ok=True)
         os.makedirs(os.path.join(OUT_GAME, look), exist_ok=True)

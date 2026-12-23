@@ -919,17 +919,18 @@ select option {
   color: var(--colour-warning);
 }
 
-/* The main yard's income an hour (#280): "+12,400/h" in a quiet voice under
-   the amount, dimmed while the silo is full, as that income is lost. */
+/* The main yard's income an hour (#280): "+12,400/h" under the amount, a
+   little dimmer while the silo is full, as that income is lost. Near white
+   and 13 px (owner, 20 Dec 2026: players could not read it, 11 px in grey). */
 .hud__rate {
-  color: var(--colour-text-muted);
-  font-size: var(--text-xs);
+  color: #eef3f8;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
 .hud__rate--full {
-  opacity: 0.6;
+  opacity: 0.85;
 }
 
 /* A full silo's painted "storage full" mark (the text cut, 28 Oct); the

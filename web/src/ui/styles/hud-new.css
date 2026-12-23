@@ -282,6 +282,13 @@ html[data-hud="new"]:not(#_) .hud-new__column > .yard-dock__button--board .yard-
   height: var(--hn-board-disc);
 }
 
+/* The column stands on the screen's edge: its words end there too, the long ones reaching into the yard. */
+html[data-hud="new"]:not(#_) .hud-new__column .yard-dock__disc--painted > .yard-dock__word {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
 /* ── The bottom-right cluster ──────────────────────────────────────────
 
    Build in the corner, Collect all (Kits on an outpost) over it, Map,
