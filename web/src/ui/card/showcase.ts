@@ -46,9 +46,9 @@ export const medal = (entry: ShowcaseMedal, size: MedalSize): HTMLElement => {
   return holder;
 };
 
-/** An empty place: a dashed ring with a plus. */
-const emptyMedal = (size: MedalSize): HTMLElement => {
-  const ring = el("span", `sc-medal sc-medal--${size} sc-medal--empty`, "+");
+/** An empty place: a dashed ring, with a plus where a tap opens the picker. */
+const emptyMedal = (size: MedalSize, plus = true): HTMLElement => {
+  const ring = el("span", `sc-medal sc-medal--${size} sc-medal--empty`, plus ? "+" : "");
   ring.setAttribute("aria-hidden", "true");
   return ring;
 };
@@ -222,7 +222,7 @@ export class ShowcaseChooser {
   private slot(place: ShowcaseMedal | null, index: number): HTMLElement {
     if (!place) {
       const empty = el("span", "sc-slot sc-slot--empty");
-      empty.append(emptyMedal("l"), el("span", "sc-slot__name", SHOWCASE_TEXT.pinHere));
+      empty.append(emptyMedal("l", false), el("span", "sc-slot__name", SHOWCASE_TEXT.pinHere));
       return empty;
     }
     const slot = el("button", "sc-slot");

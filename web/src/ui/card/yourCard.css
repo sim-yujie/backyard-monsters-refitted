@@ -79,6 +79,8 @@
 
 .ycard-banner {
   position: relative;
+  box-sizing: border-box;
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -138,12 +140,11 @@
 
 .ycard-banner__name {
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
   font-family: var(--font-display);
-  font-size: 16px;
-  letter-spacing: 0.04em;
+  font-size: 15px;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
   color: #fff;
   text-shadow: var(--kit-stroke-text);
 }
@@ -154,10 +155,7 @@
   font-weight: 700;
 }
 
-/* The words may take two lines each, and a row's tiles end together. */
 .ycard-banner--locked {
-  box-sizing: border-box;
-  height: 100%;
   cursor: default;
 }
 
@@ -195,8 +193,11 @@
   color: #e9dcc4;
 }
 
+/* On the tile's top rim, as a title's, so the name keeps the whole width. */
 .ycard-banner__on {
-  flex: none;
+  position: absolute;
+  top: -7px;
+  right: 8px;
   padding: 1px 8px 0;
   line-height: 1.4;
   font-size: 11px;
@@ -218,13 +219,6 @@
 
   .ycard-banner__name {
     font-size: 14px;
-    letter-spacing: 0.02em;
-  }
-
-  .ycard-banner__on {
-    position: absolute;
-    top: 0;
-    right: 6px;
   }
 }
 
