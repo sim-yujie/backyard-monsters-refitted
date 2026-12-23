@@ -110,7 +110,7 @@ const PHONE_CHAT = 100;
 /** One step back for a top bar whose readouts do not fit at a larger HUD size. */
 const TOP_STEP = 0.03;
 /** Kept between the column's foot and the cluster under it. */
-const COLUMN_GAP = 8;
+const COLUMN_GAP = 12;
 
 export class HudArranger {
   /** The three boxes, by name. */
@@ -288,7 +288,8 @@ export class HudArranger {
     if (!view) return;
     view.classList.remove("view-buttons--beside");
     const column = this.boxes.column.getBoundingClientRect();
-    const chat = this.media?.matches === true ? PHONE_CHAT * shownHudZoom() : 0;
+    // At a larger size Collect all stands beside the chat, over Build: the cluster's top is above it already.
+    const chat = this.media?.matches === true && shownHudZoom() === 1 ? PHONE_CHAT : 0;
     const foot = this.boxes.corner.getBoundingClientRect().top - chat - COLUMN_GAP;
     const beside = column.bottom + COLUMN_GAP + view.getBoundingClientRect().height > foot;
     view.classList.toggle("view-buttons--beside", beside);

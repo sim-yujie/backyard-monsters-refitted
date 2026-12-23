@@ -805,7 +805,13 @@
   border-image: var(--kit-rack) var(--kit-rack-slice) fill / 18px stretch;
 }
 
-/* Settings: the drop-downs one width, their right edges in line. */
+/* Settings: the drop-downs one width, their right edges in line (on a phone the short "100%" as wide as its neighbours). */
+@media (max-width: 620px) {
+  :root[data-skin] .win-settings select#settings-hud-size {
+    min-width: 140px;
+  }
+}
+
 @media (min-width: 621px) {
   :root[data-skin] .win-settings select.account-settings__select {
     width: 230px;

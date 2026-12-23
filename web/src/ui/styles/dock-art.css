@@ -17,6 +17,8 @@
   --dock-collect-ring: 6px;
   /* The letters on the plates. */
   --dock-word: 13px;
+  /* Collect all's amount. */
+  --dock-amount: 18px;
 }
 
 /* A phone, upright or on its side. Four buttons in the bottom row of a 360px
@@ -140,7 +142,7 @@
 
 :root .yard-collect--painted .yard-collect__amount {
   color: #fff6dc;
-  font-size: 18px;
+  font-size: var(--dock-amount);
   text-shadow:
     0 1px 0 rgb(0 0 0 / 80%),
     0 0 4px rgb(0 0 0 / 60%);

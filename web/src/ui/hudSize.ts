@@ -101,8 +101,10 @@ export const hudZooms = (zoom: number, width: number, height: number): { top: nu
   const narrowest = short ? (width >= 740 ? 740 : 667) : width >= 1120 ? 1120 : width >= 901 ? 901 : 768;
   // The cluster's own width at 100 %: with Collect all in the row on a short screen.
   const cluster = short ? 380 : height < 700 ? 512 : 386;
+  // On a phone on its side the row's badges and rings would touch any bigger.
+  const most = short ? Math.min(zoom, 1.15) : zoom;
   return {
     top: Math.max(1, Math.min(zoom, width / narrowest)),
-    dock: Math.max(1, Math.min(zoom, (width - CHAT_MIN) / cluster)),
+    dock: Math.max(1, Math.min(most, (width - CHAT_MIN) / cluster)),
   };
 };
