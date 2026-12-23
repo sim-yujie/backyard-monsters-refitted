@@ -338,6 +338,63 @@ describe("Repeat attack in the window", () => {
   });
 });
 
+describe("a camp on a wide screen (owner, 21 Dec 2026, layout A)", () => {
+  /** A screen `width` by `height`: answers the window's own queries, and can be turned. */
+  const screen = (wide: boolean) => {
+    const heard = new Set<() => void>();
+    const state = { wide };
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      get matches() {
+        return query.includes("min-height: 500.02px") ? state.wide : false;
+      },
+      media: query,
+      addEventListener: (_: string, fn: () => void) => heard.add(fn),
+      removeEventListener: (_: string, fn: () => void) => heard.delete(fn),
+    }));
+    return {
+      turn(to: boolean) {
+        state.wide = to;
+        for (const fn of [...heard]) fn();
+      },
+      heard,
+    };
+  };
+  const short = plan({ canRepeat: false, missing: [{ kind: "monster", id: "C12", need: 6, have: 2 }] } as Partial<AutoAttackPlanResponse>);
+  const columnOf = (root: HTMLElement, selector: string) =>
+    root.querySelector(selector)?.closest(".base-window__about, .base-window__side")?.classList.contains("base-window__about") ? "camp" : "plan";
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("health and what is missing under the camp's name; the army and Repeats left with the plan", async () => {
+    screen(true);
+    const { root } = await show(camp(45), { answer: short });
+    expect(columnOf(root, ".base-window__bar")).toBe("camp");
+    expect(columnOf(root, ".base-window__bar-caption")).toBe("camp");
+    expect(columnOf(root, ".base-window__side-note")).toBe("camp");
+    expect(columnOf(root, ".base-window__army")).toBe("plan");
+    expect(columnOf(root, ".auto-attack-meter")).toBe("plan");
+  });
+
+  it("a phone keeps them in the plan's column, in the old order, and a turn moves them both ways", async () => {
+    const page = screen(false);
+    const { root, base } = await show(camp(45), { answer: short });
+    const order = () => [...root.querySelector(".base-window__side")!.children].map((one) => one.className.split(" ").find((name) => /bar$|caption|side-body|side-note|meter$/.test(name))).filter(Boolean);
+    const before = order();
+    expect(before[0]).toBe("yard-card__bar");
+    page.turn(true);
+    expect(columnOf(root, ".base-window__bar")).toBe("camp");
+    page.turn(false);
+    expect(order()).toEqual(before);
+    base.close();
+    expect(page.heard.size).toBe(0);
+  });
+
+  it("another player's yard and a destroyed camp stay as they were", async () => {
+    screen(true);
+    expect(columnOf((await show(camp(95))).root, ".base-window__bar")).toBe("plan");
+  });
+});
+
 describe("Repeats left in the window (beta 12, spot A)", () => {
   const capped = { left: 0, cap: 100, nextBackAt: Math.floor(Date.now() / 1000) + 2 * 3_600 + 600 };
   const meter = (root: HTMLElement) => root.querySelector<HTMLElement>(".auto-attack-meter")!;
