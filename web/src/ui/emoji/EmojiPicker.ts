@@ -1,3 +1,4 @@
+import { scrollFade } from "@/ui/scrollFade";
 import { CATS, PEPES, STANDARD, emojiOf, findEmojis, type Emoji } from "@/game/emoji/emojiData";
 import { recentEmojis } from "@/game/emoji/recentEmojis";
 import { pictureOf } from "./emojiPlace";
@@ -100,6 +101,7 @@ export class EmojiPicker {
       const emoji = button && this.emojis.get(button);
       if (emoji) options.onPick(emoji);
     });
+    scrollFade(this.body);
     this.body.addEventListener("scroll", () => this.mark(), { passive: true });
     this.element.append(head, this.jumps, this.body);
     this.element.addEventListener("keydown", (event) => this.onKey(event));
@@ -192,6 +194,7 @@ export class EmojiPicker {
       this.body.replaceChildren(none);
     } else this.body.replaceChildren(...drawn);
     this.body.scrollTop = 0;
+    this.body.dispatchEvent(new Event("scroll"));
     this.mark();
   }
 

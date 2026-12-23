@@ -645,7 +645,7 @@ export class MessagesPane {
       return reason;
     };
     return requestCard({
-      title: "Truce request",
+      title: state === "active" ? "Truce" : "Truce request",
       state: card.label,
       tone: card.tone,
       detail: card.detail,

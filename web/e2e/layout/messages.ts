@@ -94,11 +94,12 @@ const fill = async (page: Page): Promise<void> => {
 export const openMessagesList = async (page: Page): Promise<boolean> => {
   await fill(page);
   if ((await page.locator(".chat-box--open").count()) === 0) await page.locator(".chat-box__tab").first().click();
+  // An earlier step may have left a conversation open; on a phone on its side it hides the rooms.
+  const back = page.locator(".messages__back");
+  if (await back.isVisible().catch(() => false)) await back.click();
   const tab = page.locator('.chat-box__room[data-room="messages"]');
   if ((await tab.count()) === 0) return false;
   await tab.click();
-  // An earlier step may have left a conversation open.
-  const back = page.locator(".messages__back");
   if (await back.isVisible().catch(() => false)) await back.click();
   await page.locator(".messages__item").first().waitFor({ timeout: 10_000 });
   return true;

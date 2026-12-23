@@ -145,6 +145,11 @@
   scrollbar-color: rgb(255 255 255 / 28%) transparent;
 }
 
+.emoji-picker__body.scroll-fade {
+  --scroll-fade-below: 26px;
+  --scroll-fade-above: 10px;
+}
+
 /* A group out of sight is not laid out: the ordinary set has nearly two thousand. */
 .emoji-picker__group {
   content-visibility: auto;
@@ -246,7 +251,8 @@
   }
 
   .emoji-picker__jump {
-    flex: 1 0 44px;
+    /* Not a whole number to a phone's width: the last in sight is cut, so it reads as a row that slides. */
+    flex: 1 0 51px;
     height: 44px;
   }
 
@@ -305,12 +311,16 @@
 @media (min-width: 621px) and (max-height: 500px) {
   .emoji-picker {
     display: grid;
-    grid-template: auto minmax(0, 1fr) / auto minmax(90px, 200px) minmax(0, 1fr) auto;
+    grid-template: auto minmax(0, 1fr) / auto minmax(90px, 130px) minmax(0, 1fr) auto;
     gap: 3px 6px;
   }
 
   .emoji-picker__head {
     display: contents;
+  }
+
+  .emoji-picker__jump {
+    flex-basis: 40px;
   }
 
   .emoji-picker__jumps {

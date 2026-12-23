@@ -60,6 +60,11 @@
   right: -6px;
 }
 
+/* The number stands clear of the word. */
+:root section.chat-box.chat-box--ticker .chat-box__rooms > .chat-box__room--messages:has(> .chat-box__room-count:not([hidden])) {
+  padding-right: 11px;
+}
+
 :root section.chat-box.chat-box--ticker .chat-box__mail {
   display: inline-flex;
   flex: none;
@@ -859,6 +864,19 @@ button.messages__who {
   .messages__box {
     max-height: 64px;
   }
+
+  /* A phone on its side: a conversation takes the rooms' row too, or a request and its message do not fit. Back brings it back. */
+  :root section.chat-box.chat-box--ticker.chat-box--open.chat-box--messages:not([data-page="yards"]) > .chat-box__rooms:has(~ .messages > .messages__head) {
+    display: none;
+  }
+
+  .messages .mail-request__action {
+    flex: 0 1 200px;
+  }
+}
+
+.messages__send:disabled {
+  opacity: 0.6;
 }
 
 /* ── New mail, live (owner, beta 7) ─────────────────────────────────────── */
