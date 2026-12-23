@@ -1,0 +1,16 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+The attached images:
+- sheet.png: a sheet of three designs for a new defence tower, the EDIT TARGET.
+- ref-towers.png: the REAL towers of our game, for camera, light and finish.
+- ref-brukkarg.png: the Brukkarg swamp tribe that builds the new tower.
+
+Job: EDIT sheet.png. Keep the three designs, their positions, sizes, silhouettes and camera the same, and fix only this:
+
+1. Right tower (collar totem): the front centre chain ends in a bare link. Make that chain shorter and end it in a big open iron claw shackle exactly like the two at the sides, facing the viewer, hanging in front of the pole at the height of the steel collar. All three shackles must be complete.
+2. Left tower (harpoon winch): the three harpoons droop downward as if falling out. Make them loaded and ready to fire: each harpoon lies firmly along its trough, pointing outward toward the viewer in a fan and almost level (left one to the lower left, centre one straight to the viewer, right one to the lower right), barbed steel heads a little bigger and clearly beyond the trough's end, and not covering the stump's iron band. The left harpoon must be as firmly seated as the others.
+3. All three: the wood looks too clean and new. Make it older swamp bark like the ogre in ref-brukkarg.png: deeper grey-brown to mid brown, gnarled with a few big bark ridges, with darker creases and deeper (still readable) right sides. Moss a deeper olive swamp green, a little longer and hanging. Iron darker and more rusted. Keep the chains and harpoon heads bright steel so they stand out strongly.
+4. The premium 3D-render finish of ref-towers.png: warm sun from the upper left, crisp bevel highlights, no outlines, no ink lines.
+
+Same canvas 1536x1024, three equal columns, nothing crossing into the next column, whole objects visible, wide margins. Flat solid magenta (#FF00FF) background, also showing through the gaps between chains and inside the open shackles. No ground, no cast shadow, no text, no frame.
+Save the final PNG as sheet.png in the current working directory (c2), do not overwrite the input.

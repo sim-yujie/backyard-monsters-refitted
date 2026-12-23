@@ -1,0 +1,12 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+The attached images:
+- sheet.png: three designs for a new defence tower. Use ONLY the middle one (iron maw) and the right one (collar totem) as the designs to redraw.
+- ref-towers.png: the REAL towers of our game. Compare their stance: every one is stocky, with a base as wide as or wider than its top.
+
+Job: redraw the middle and right designs with STOCKIER proportions, so they stand as solidly as the real towers. Same parts, same materials, same colours, same camera, same light and premium 3D-render finish as in sheet.png. Changes:
+- IRON MAW (left half of the new canvas): much thicker twisted trunk (about twice as thick), shorter, and a wide spread of fat roots at the foot that reaches wider than the jaw and the hanging cuffs. The jaw stays just as big. The three chains from the mouth stay, with fewer and even fatter links and bigger cuffs, hanging against the front of the trunk. Whole tower about 1.6 times as tall as its root base is wide.
+- COLLAR TOTEM (right half): much thicker pole, shorter, with four big collars instead of five (rusty iron, brass-gold, chipped red and white stripes, rusty iron), and a wide stone and root foot that is as wide as the drum on top. The three chains with claw shackles stay, with fewer and even fatter links and bigger shackles, all three complete, the side ones hanging close to the pole and not reaching beyond the foot. Whole tower about 1.6 times as tall as its foot is wide.
+
+Canvas 1536x1024, landscape, two equal halves of 768x1024, one tower centred in each half, whole object visible, about 880 px tall and at most 600 px wide, wide margins, nothing crossing the middle. Flat solid magenta (#FF00FF) background, also through the gaps between chains and inside the open shackles. No ground, no cast shadow, no outline, no text, no frame.
+Save the final PNG as sheet.png in the current working directory (c3), do not overwrite the input.

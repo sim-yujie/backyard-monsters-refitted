@@ -1,0 +1,23 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+The attached images:
+- ref-towers.png: six REAL defence towers of our game (Backyard Monsters Revamped): Cannon, Sniper, Tesla, Laser, Spurtz Cannon, Inferno Cannon. These set the CAMERA, LIGHT, RENDER STYLE, chunkiness and size. Study them closely.
+- ref-brukkarg.png: the BRUKKARG tribe: a hulking swamp ogre made of bark, roots and hanging moss, carrying a log club hammered full of huge rusty nails. This sets who BUILT the new tower: gnarled bark and roots, hanging moss, lily pads, thick rope, enormous rusty nails, crude black iron.
+
+Job: a SHEET of THREE different designs for one new defence tower, the SHACKLE TOWER, which only the Brukkarg tribe has. It shoots heavy chains that grab up to three monsters and hold them in place. Each design must (1) read at once as a yard defence tower standing beside the six real ones, (2) say "chains that grab you" even when only 100 pixels tall, so the chain links are HUGE and few, bright steel against dark parts, and the iron cuffs are big, (3) look built by Brukkarg. They are three different ideas with three clearly different silhouettes.
+
+- Column 1, HARPOON WINCH: a low, wide, sturdy tower. A squat tree-stump base on four thick root feet, bound with iron bands and giant rusty nails. On top a heavy timber cradle holds a big horizontal winch drum wound with fat bright steel chain, with a chunky toothed cog wheel on its side. From the front of the cradle three large barbed iron harpoons point outward in a fan toward the viewer (left, centre, right), each loaded in its own short wooden launching trough, a fat chain running from the tail of each harpoon back to the drum. A little moss.
+- Column 2, IRON MAW: a tall narrow tower. A thick twisted tree trunk on spreading roots, and clamped on its top a gigantic black-iron bear-trap jaw, open wide toward the viewer, its teeth made of huge pale iron spikes, a dark red-glowing throat. Three fat bright steel chains pour out of the mouth like tongues and hang down the front of the trunk, each ending in a big open iron cuff. Iron hinges and bolts at the jaw's corners. No eyes, no face: it is a machine, a trap.
+- Column 3, COLLAR TOTEM: a tall tower shaped like a maypole. A straight carved log pole on a round stone and root base; threaded on the pole like rings on a stick are several big stolen iron collars and shackles of different metals (rusty iron, steel, one brass-gold, one painted with chipped red and white stripes stolen from a player's tower). On top a wide round spinning drum wheel, like a carousel, made of wood with an iron rim and wound with fat steel chain; three chains hang from its rim at even spacing and swing outward, each ending in a big open claw-like shackle. A tuft of moss and two huge nails on top.
+
+Render style (follow every point):
+1. Clean, modern, stylised 3D RENDER exactly like ref-towers.png, not a painting, not a cartoon with ink lines. Chunky, a little toy-like, few big readable parts, crisp silhouettes, small bevels that catch the light as thin bright lines. Premium finish: rich believable bark, iron, rust and steel. Little surface noise.
+2. Camera: exactly the towers' camera: isometric-like, seen from the front and from about 35-40 degrees above, so the top surfaces show as clear ellipses; vertical lines stay vertical, no perspective.
+3. No outline of any kind.
+4. Light: one warm sun lamp from the upper left front, dim fill; left and top faces bright, right faces in deeper but readable shade. Strong specular highlights on steel.
+5. Colour: warm mid-brown bark lighter than the ogre's so it does not turn into a dark blob, bright blue-white steel chains, dark iron, orange-brown rust, moss green only as a small accent. Not neon.
+6. Footprint: the base of each tower is about as wide as the Cannon's or Sniper's base in relation to its height: column 1 about as tall as it is wide or a little taller, columns 2 and 3 about 1.7 times as tall as wide.
+7. No ground, no grass, no soil plate, no cast shadow, no monsters, no letters or symbols.
+
+Canvas 1536x1024, landscape, three equal columns of 512x1024. One tower centred in each column, whole object visible, at most 430 px wide and 860 px tall, wide empty margins, nothing touching or crossing into the next column. The whole sheet on a flat solid magenta (#FF00FF) background that also shows through gaps between chains, no grid lines, no text, no labels, no frame.
+Save the final PNG as sheet.png in the current working directory.
