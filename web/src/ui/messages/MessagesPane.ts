@@ -28,6 +28,7 @@ import {
   truceCard,
   truceState,
 } from "@/game/mail/truce";
+import { reportStrip } from "@/ui/messages/ReportStrip";
 import { scrollFade } from "@/ui/scrollFade";
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
 import { clockText, dayLabel, isPlayer, lastLine, linesOf, shortTime, type Line } from "@/game/messages/messageText";
@@ -149,6 +150,8 @@ export class MessagesPane {
   private destroyed = false;
   /** Bumped when another view is asked for, so a late answer for the last one is dropped. */
   private turn = 0;
+  /** The message whose strip is open. */
+  private picked: string | null = null;
 
   /* The open conversation. */
   private conversation: Conversation | null = null;
@@ -594,7 +597,13 @@ export class MessagesPane {
     if (line.mine) item.append(this.picture(this.myId(), conversation.me.pic, conversation.me.photo));
     else if (isPlayer(person)) item.append(this.picture(person.userid, person.pic, person.photo));
     else item.append(this.face(person));
-    const by = make("span", "messages__by", line.mine ? "You" : person.name);
+    // The other player's name opens the strip with Report, as a name in the world chat does. An invite's set words are not theirs.
+    const reportable = !line.mine && isPlayer(person) && !person.deleted && Boolean(line.text) && !line.allianceInvite;
+    const by = reportable
+      ? buttonOf("messages__by messages__by--pick", person.name, () => this.pick(line.id, person))
+      : make("span", "messages__by", line.mine ? "You" : person.name);
+    if (reportable) by.title = `${person.name}: report this message`;
+    item.classList.toggle("messages__line--picked", line.id === this.picked);
     const time = make("time", "messages__at", clockText(line.time));
     time.dateTime = new Date(line.time * 1000).toISOString();
     item.append(by, time);
@@ -618,6 +627,21 @@ export class MessagesPane {
       item.append(buttonOf("btn messages__map", "Show on map", () => onShowOnMap(cell)));
     }
     return item;
+  }
+
+  /** A message's strip in the typing box's place; the same name again, or null, puts it away. */
+  private pick(id: string | null, person?: Person): void {
+    const next = id === this.picked ? null : id;
+    this.picked = next;
+    this.element.querySelector(".messages__strip")?.remove();
+    for (const line of this.lines?.children ?? []) {
+      line.classList.toggle("messages__line--picked", next !== null && (line as HTMLElement).dataset["message"] === next);
+    }
+    this.writer?.closeEmojis();
+    if (this.writer) this.writer.element.hidden = next !== null;
+    if (next === null || !person) return;
+    this.element.append(reportStrip({ person, report: () => this.api.report(next), onClose: () => this.pick(null) }));
+    this.lines?.querySelector(".messages__line--picked")?.scrollIntoView?.({ block: "nearest" });
   }
 
   /* ── Requests ───────────────────────────────────────────────────────── */
@@ -952,6 +976,7 @@ export class MessagesPane {
     this.older = [];
     this.moreOlder = false;
     this.atEnd = true;
+    this.picked = null;
     this.lines = null;
     this.resize?.disconnect();
     this.writer?.destroy();

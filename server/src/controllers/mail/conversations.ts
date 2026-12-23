@@ -4,9 +4,11 @@ import z from "zod";
 import type { User } from "../../database/models/user.model.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { postgres } from "../../server.js";
+import { tellChatReport } from "../../services/alerts/alertFacts.js";
 import { listAttacks } from "../../services/mail/attackNotices.js";
 import { listConversations, readConversation } from "../../services/mail/conversations.js";
 import { countUnreadMessage } from "../../services/mail/countUnreadMessage.js";
+import { reportMessage } from "../../services/mail/messageReports.js";
 import { blocksIgnoringStaff } from "../../services/mail/modMail.js";
 import { mayAnswerTeam } from "../../services/mail/teamThreads.js";
 import { SUPPORT_SENDER, SYSTEM_SENDER } from "../../services/mail/systemSender.js";
@@ -22,9 +24,11 @@ import type { KoaController } from "../../utils/KoaController.js";
  * - `GET  /player/conversations` → `{ error: 0, conversations }`
  * - `POST /player/conversation { with, thread?, before? }` → `{ error: 0, conversation }`;
  *   the first page marks it read. 404 when there is nobody there.
+ * - `POST /player/reportmessage { message }` → `{ error: 0, stored }`: reports one
+ *   message the other player wrote to them (`services/mail/messageReports.ts`), 404 for any other
  * - `GET  /player/attacks` → `{ error: 0, attacks }`, the last 14 days
  *
- * Sending, truces, invitations, blocking and reporting are the mail routes
+ * Sending, truces, invitations and blocking are the mail routes
  * there already were (`sendMessage.ts` and the rest).
  */
 
@@ -72,6 +76,24 @@ export const getConversation: KoaController = async (ctx) => {
       : key.with !== SYSTEM_SENDER && !conversation.with.deleted && !blocked;
   ctx.status = Status.OK;
   ctx.body = { error: 0, conversation: { ...conversation, blocked: blocked ? 1 : 0, answerable: answerable ? 1 : 0 } };
+};
+
+const ReportSchema = z.object({ message: z.string().min(1).max(64) });
+
+export const reportPlayerMessage: KoaController = async (ctx) => {
+  const user: User = ctx.authUser;
+  const { em } = postgres;
+  const parsed = ReportSchema.safeParse(ctx.request.body ?? {});
+  const report = parsed.success ? await reportMessage(em, user.userid, parsed.data.message) : null;
+  if (!report) {
+    ctx.status = Status.NOT_FOUND;
+    ctx.body = { error: "That message could not be reported.", reason: "notFound" };
+    return;
+  }
+  const { reported, channel, text, stored, verified } = report;
+  if (stored) void tellChatReport(em, { reporter: user.userid, reported, channel, text, verified });
+  ctx.status = Status.OK;
+  ctx.body = { error: 0, stored };
 };
 
 export const getAttacks: KoaController = async (ctx) => {

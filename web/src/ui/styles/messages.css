@@ -531,6 +531,46 @@ button.messages__who {
   font-weight: 800;
 }
 
+.messages__by--pick {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The picture beside it is part of it; for a finger it is 44 px tall. */
+.messages__by--pick::before {
+  content: "";
+  position: absolute;
+  inset: -4px -6px -4px -42px;
+}
+
+@media (pointer: coarse) {
+  .messages__by--pick::before {
+    inset: -7px -10px -18px -46px;
+  }
+}
+
+.messages__by--pick:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+
+/* The message a report is about. */
+.messages__line--picked {
+  background: rgb(255 138 42 / 16%);
+  box-shadow: inset 3px 0 #ff8a2a;
+}
+
+.messages__writer[hidden],
+.messages__strip ~ .messages__note,
+.messages__note:has(~ .messages__strip) {
+  display: none;
+}
+
 .messages__line--own .messages__by {
   color: #9fd3ff;
 }

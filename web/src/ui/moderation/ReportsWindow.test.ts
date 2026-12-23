@@ -349,6 +349,14 @@ describe("ReportsWindow: the chat filter's lines", () => {
     expect(lines[2]!.textContent).toContain("Removed by Mod A");
   });
 
+  it("names a reported private message, and has no Remove for it", async () => {
+    const [line] = spammer().lines;
+    const mail = { ...line!, channel: "mail:7-610", message: "rude words", filter: null, copies: [], report: { reporters: ["Bram"], verified: true, around: [{ userid: 610, name: "Spam Kid", text: "rude words", at: line!.ts, reported: true as const }] } };
+    await open(spamApi({ player: vi.fn(() => Promise.resolve(spammer({ lines: [mail as never] }))) }));
+    expect(q(".mod-reports__line").textContent).toContain("Private message");
+    expect(document.querySelector(".mod-reports__remove")).toBeNull();
+  });
+
   it("Remove takes two taps and removes the line with its repeats", async () => {
     const api = spamApi();
     await open(api);

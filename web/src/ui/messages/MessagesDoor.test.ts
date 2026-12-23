@@ -16,7 +16,7 @@ const status = (extra: Partial<MailStatus> = {}): MailStatus => ({ unread: 9, me
 let door: MessagesDoor;
 const setup = (answers: MailStatus[]) => {
   const box = { setUnreadMessages: vi.fn(), showMessages: vi.fn(), showsMessages: false, current: null };
-  const api = { list: vi.fn(async () => []), open: vi.fn(async () => Promise.reject(new Error("off"))), attacks: vi.fn() };
+  const api = { list: vi.fn(async () => []), open: vi.fn(async () => Promise.reject(new Error("off"))), attacks: vi.fn(), report: vi.fn() };
   const onOpenAttacks = vi.fn();
   door = new MessagesDoor({
     container: document.body,

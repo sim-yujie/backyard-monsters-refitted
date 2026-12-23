@@ -102,6 +102,7 @@ describe("words", () => {
     expect(roomLabel("chat:inferno-global")).toBe("Inferno");
     expect(roomLabel("chat:country:PH")).toBe("Philippines");
     expect(roomLabel("chat:alliance:12")).toBe("Alliance");
+    expect(roomLabel("mail:7-12")).toBe("Private message");
   });
 
   it("says how long a ban lasts", () => {

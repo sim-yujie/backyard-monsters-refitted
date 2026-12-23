@@ -355,6 +355,7 @@ export const NOT_REAL_ACTION_ROUTES: readonly string[] = [
   "POST /api/:apiVersion/bm/notifications/readall",
   // Reports.
   "POST /api/:apiVersion/bm/chat/report",
+  "POST /api/:apiVersion/player/reportmessage",
   "POST /api/:apiVersion/player/reportmessagethread",
   "POST /api/:apiVersion/bugreport",
   "POST /api/:apiVersion/bugreport/guest",

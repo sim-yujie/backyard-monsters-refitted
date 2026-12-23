@@ -23,7 +23,7 @@ const conversation = (messages: ConversationMessage[], extra: Partial<Conversati
 
 let pane: MessagesPane;
 const setup = (rows: ConversationRow[], one: Conversation, options: MessagesPaneOptions = {}) => {
-  const api = { list: vi.fn(async () => rows), open: vi.fn(async () => one), attacks: vi.fn() };
+  const api = { list: vi.fn(async () => rows), open: vi.fn(async () => one), attacks: vi.fn(), report: vi.fn(async (_id: string) => undefined) };
   const mail = {
     send: vi.fn(async () => ({ ok: true, threadid: 40 })),
     requestTruce: vi.fn(async () => ({ ok: true, threadid: 41 })),
@@ -216,5 +216,49 @@ describe("from the maps", () => {
     $("form").dispatchEvent(new Event("submit", { cancelable: true }));
     await settle();
     expect(mail.send).toHaveBeenCalledWith(expect.objectContaining({ type: "migraterequest", baseid: "88", targetid: 7, hostpayment: "resources" }));
+  });
+});
+
+describe("reporting a message", () => {
+  const open = async (messages: ConversationMessage[], extra: Partial<Conversation> = {}) => {
+    const made = setup([row()], conversation(messages, extra));
+    await pane.open({ userid: 7, name: "Bram" });
+    await settle();
+    return made;
+  };
+
+  it("goes from the other player's name through the question to the thanks, by the message's id", async () => {
+    const { api } = await open([message("a"), message("b")]);
+    [...pane.element.querySelectorAll<HTMLButtonElement>("button.messages__by")][1]!.click();
+    expect($(".messages__line--picked").dataset["message"]).toBe("b");
+    expect($(".messages__writer").hidden).toBe(true);
+    press("Report");
+    expect(api.report).not.toHaveBeenCalled();
+    expect($(".chat-box__note").textContent).toContain("Report this message from Bram?");
+    press("Report");
+    await settle();
+    expect(api.report.mock.calls).toEqual([["b"]]);
+    expect($(".chat-box__note").textContent).toBe("Thanks. The moderators will take a look.");
+    press("OK");
+    expect(pane.element.querySelector(".messages__strip")).toBeNull();
+    expect($(".messages__writer").hidden).toBe(false);
+  });
+
+  it("is not offered on the player's own messages, an alliance invite or the game's", async () => {
+    await open([message("mine", { userid: ME, targetid: 7 }), message("invite", { messagetype: "allianceinvite", allianceinvite: { id: 3, name: "Iron", state: "pending" } } as never)]);
+    expect(pane.element.querySelector("button.messages__by")).toBeNull();
+    pane.destroy();
+    await open([message("game")], { with: person({ userid: -1, thread: 40, name: "The game team" }) });
+    expect(pane.element.querySelector("button.messages__by")).toBeNull();
+  });
+
+  it("says why when the report did not go", async () => {
+    const { api } = await open([message("a")]);
+    api.report.mockRejectedValueOnce(new Error("offline"));
+    $<HTMLButtonElement>("button.messages__by").click();
+    press("Report");
+    press("Report");
+    await settle();
+    expect($(".chat-box__note").textContent).toBe("That report could not be sent. Try again in a moment.");
   });
 });

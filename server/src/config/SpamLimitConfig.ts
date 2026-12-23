@@ -11,8 +11,8 @@ export interface SpamLimit {
 }
 
 export const SPAM_LIMITS = {
-  /** Mail sent or replied to (`sendmessage`), a truce request apart. */
-  playerMail: { max: 30, minutes: 60 },
+  /** Private messages sent (`sendmessage`), a truce request apart. 30 until they moved into the chat (owner, beta 13). */
+  playerMail: { max: 120, minutes: 60 },
   /** Truces proposed, from a yard (`requesttruce`) or in a thread (`sendmessage` "trucerequest"). */
   truceRequest: { max: 20, minutes: 60 },
   /** Mail threads reported (`reportmessagethread`), which also blocks the player. */

@@ -11,6 +11,7 @@ import type { ApiEnvelope } from "./types";
 
 const LIST_PATH = "/api/:apiVersion/player/conversations";
 const ONE_PATH = "/api/:apiVersion/player/conversation";
+const REPORT_PATH = "/api/:apiVersion/player/reportmessage";
 const ATTACKS_PATH = "/api/:apiVersion/player/attacks";
 
 /** Who a conversation is with: 0 the game's notices, -1 the game team (one conversation per `thread`). */
@@ -104,6 +105,8 @@ export interface MessagesApi {
   list(): Promise<ConversationRow[]>;
   /** The newest messages, which marks the conversation read; or the ones before `before`. Null: nobody there. */
   open(userid: number, thread: number, before?: string): Promise<Conversation>;
+  /** Reports one message the other player wrote, by its id; the server reads the rest. */
+  report(id: string): Promise<void>;
   attacks(): Promise<AttackRow[]>;
 }
 
@@ -137,6 +140,9 @@ export const messagesApi: MessagesApi = {
       blocked: Number(conversation["blocked"]) === 1,
       answerable: Number(conversation["answerable"]) === 1,
     };
+  },
+  report: async (id) => {
+    await post<ApiEnvelope>(REPORT_PATH, { message: id });
   },
   attacks: async () => (await get<ApiEnvelope & { attacks?: AttackRow[] }>(ATTACKS_PATH)).attacks ?? [],
 };
