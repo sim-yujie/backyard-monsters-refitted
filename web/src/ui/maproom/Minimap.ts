@@ -221,7 +221,7 @@ export class Minimap {
   /** The view box's faint fill: in four corners the outlines alone read as a frame round the middle. */
   private tint(colour: string, fill: () => void): void {
     this.context.fillStyle = colour;
-    this.context.globalAlpha = 0.16;
+    this.context.globalAlpha = 0.3;
     fill();
     this.context.globalAlpha = 1;
   }
