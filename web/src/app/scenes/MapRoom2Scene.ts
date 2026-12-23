@@ -237,8 +237,7 @@ const RANGE_ON_KEY = "bymr.map.showRange";
 const FILTER_JUMP_MARGIN = 48;
 
 export class MapRoom2Scene implements Scene {
-  private readonly camera = new Camera({
-  });
+  private readonly camera = new Camera();
 
   /**
    * The fog of war sight (#331, `docs/design/fog-of-war.md` §6): drawing-only

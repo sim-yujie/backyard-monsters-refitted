@@ -85,10 +85,6 @@ export const wrapGap = (a: number, b: number, size: number): number => {
   return Math.min(gap, size - gap);
 };
 
-/** Whether a view range reaches past lap 0's edge. */
-export const leavesWorld = (range: CellRange): boolean =>
-  range.minCol < 0 || range.minRow < 0 || range.maxCol >= WORLD_WIDTH || range.maxRow >= WORLD_HEIGHT;
-
 /** Every lap a view range touches: one away from the edge, two at an edge, four at a corner. */
 export const lapsIn = (range: CellRange): Lap[] => {
   const first = lapOfCell({ col: range.minCol, row: range.minRow });
