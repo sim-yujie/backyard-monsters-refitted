@@ -730,6 +730,18 @@ describe("AccountSettings", () => {
     expect(localStorage.getItem("bymr.hudSize")).toBeNull();
   });
 
+  it("has the yard's view buttons off until switched on (owner, 20 Dec 2026)", async () => {
+    localStorage.clear();
+    await open({});
+    const box = document.querySelector<HTMLInputElement>("#settings-view-buttons")!;
+    expect(box.closest("label")!.textContent).toContain("View buttons");
+    expect(box.checked).toBe(false);
+    box.click();
+    expect(localStorage.getItem("bymr.viewButtons")).toBe("on");
+    box.click();
+    expect(localStorage.getItem("bymr.viewButtons")).toBeNull();
+  });
+
   it("shows the saved Font choice when the dialog opens, even when the account fails to load", async () => {
     localStorage.clear();
     localStorage.setItem("bymr.font", "clear");

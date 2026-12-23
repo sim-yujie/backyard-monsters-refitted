@@ -70,6 +70,7 @@ import { isTouchDevice } from "@/game/touchDevice";
 import { noteShinyLock } from "@/game/shinyLock";
 import { savedFontChoice, setFontChoice, type FontChoice } from "@/ui/fontChoice";
 import { HUD_SIZES, savedHudSize, setHudSize, type HudSize } from "@/ui/hudSize";
+import { setViewButtons, viewButtonsOn } from "@/ui/yard/ViewButtons";
 import { Popup } from "@/ui/Popup";
 import { reportLook } from "@/app/lookReport";
 import { applyByReload, RELOAD_TEXT } from "@/app/settingsReload";
@@ -148,6 +149,8 @@ export const SETTINGS_TEXT = {
   musicFlash: "Original Flash",
   musicHint: "The yard tune, whatever the Style.",
   lookFailed: "Could not save this in your browser. Check that site data is allowed.",
+  viewButtonsLabel: "View buttons",
+  viewButtonsHint: "Zoom in, zoom out, sound and full screen as small buttons on the right of your yard.",
   hudSizeLabel: "HUD size",
   hudSizeHint: "How big your yard's buttons, resources and folded chat are. Windows stay the same. A small screen grows them as far as they fit.",
   fontLabel: "Font",
@@ -1083,7 +1086,7 @@ const lookSection = (): HTMLElement => {
 
   // The volume sliders, as in the account menu (owner, 4 Nov 2026); saved with the account.
   const sound = new SoundSliders("account-settings__sound");
-  section.append(heading, row, hint, ground, ...fontRows(), ...hudSizeRows(), ...musicRows(), sound.element);
+  section.append(heading, row, hint, ground, ...fontRows(), ...hudSizeRows(), ...viewButtonRows(), ...musicRows(), sound.element);
   return section;
 };
 
@@ -1162,6 +1165,31 @@ const hudSizeRows = (): HTMLElement[] => {
   size.addEventListener("change", () => {
     const saved = setHudSize(Number(size.value) as HudSize);
     hint.textContent = saved ? SETTINGS_TEXT.hudSizeHint : SETTINGS_TEXT.lookFailed;
+    hint.classList.toggle("field__hint--error", !saved);
+  });
+  return [row, hint];
+};
+
+/** The yard's view buttons (owner, 20 Dec 2026): off until turned on, shown at once (`ui/yard/ViewButtons.ts`). */
+const viewButtonRows = (): HTMLElement[] => {
+  const row = document.createElement("label");
+  row.className = "account-settings__toggle";
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.id = "settings-view-buttons";
+  box.checked = viewButtonsOn();
+  const words = document.createElement("span");
+  words.textContent = SETTINGS_TEXT.viewButtonsLabel;
+  row.append(box, words);
+  const hint = document.createElement("p");
+  hint.className = "field__hint";
+  hint.id = "settings-view-buttons-hint";
+  hint.setAttribute("aria-live", "polite");
+  hint.textContent = SETTINGS_TEXT.viewButtonsHint;
+  box.setAttribute("aria-describedby", hint.id);
+  box.addEventListener("change", () => {
+    const saved = setViewButtons(box.checked);
+    hint.textContent = saved ? SETTINGS_TEXT.viewButtonsHint : SETTINGS_TEXT.lookFailed;
     hint.classList.toggle("field__hint--error", !saved);
   });
   return [row, hint];

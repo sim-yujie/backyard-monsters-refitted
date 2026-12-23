@@ -1,5 +1,6 @@
 import "@/ui/styles/hud-new.css";
 import "@/ui/styles/hud-new-surface.css";
+import { ViewButtons, onViewButtons, viewButtonsOn } from "./ViewButtons";
 import { HUD_ZOOMS, hudZooms, onHudSize, shownHudZoom } from "@/ui/hudSize";
 
 /**
@@ -98,8 +99,14 @@ export interface HudArrangerOptions {
   readonly hud: HTMLElement;
   /** Fits the top bar's readouts again: the HUD size changes the room they have. */
   readonly refit?: () => void;
+  /** One zoom step, for the view buttons (`ViewButtons.ts`); none without it. */
+  readonly onZoom?: (direction: 1 | -1) => void;
 }
 
+/** Where the view buttons start, from the top of the screen (hud-new.css). */
+const VIEW_TOP = "--hn-view-top";
+/** The folded chat over an upright phone's bottom row, as tall as it gets. */
+const PHONE_CHAT = 100;
 /** One step back for a top bar whose readouts do not fit at a larger HUD size. */
 const TOP_STEP = 0.03;
 /** Kept between the column's foot and the cluster under it. */
@@ -121,6 +128,9 @@ export class HudArranger {
   private purse: readonly HTMLElement[] = [];
   private arranging = false;
   private readonly stopSize: () => void;
+  private readonly stopView: () => void;
+  /** Zoom, sound and full screen, while the player has them on (Settings). */
+  private view: ViewButtons | null = null;
 
   constructor(options: HudArrangerOptions) {
     this.options = options;
@@ -154,8 +164,10 @@ export class HudArranger {
     this.sizes?.observe(this.boxes.row);
     this.stopSize = onHudSize(this.resize);
     window.addEventListener("resize", this.resize);
+    this.stopView = onViewButtons((on) => this.showView(on));
     this.resize();
     this.arrange();
+    this.showView(viewButtonsOn());
   }
 
   /** Gathers every button into its box, in the box's order; nothing moves when all are in place. */
@@ -195,8 +207,10 @@ export class HudArranger {
     this.watch?.disconnect();
     this.sizes?.disconnect();
     this.stopSize();
+    this.stopView();
+    this.view?.destroy();
     window.removeEventListener("resize", this.resize);
-    for (const name of [...BOX_SIZES, ...Object.values(HUD_ZOOMS)]) document.documentElement.style.removeProperty(name);
+    for (const name of [...BOX_SIZES, ...Object.values(HUD_ZOOMS), VIEW_TOP]) document.documentElement.style.removeProperty(name);
     this.media?.removeEventListener?.("change", this.onMediaChange);
     this.side?.removeEventListener?.("change", this.onSideChange);
     for (const box of Object.values(this.boxes)) box.remove();
@@ -225,7 +239,10 @@ export class HudArranger {
     if (zoom === 1) {
       const grown = style.getPropertyValue(HUD_ZOOMS.top) !== "";
       for (const name of Object.values(HUD_ZOOMS)) style.removeProperty(name);
-      if (!grown) return;
+      if (!grown) {
+        this.placeView();
+        return;
+      }
     } else {
       const { top, dock } = hudZooms(zoom, window.innerWidth, window.innerHeight);
       style.setProperty(HUD_ZOOMS.top, top.toFixed(3));
@@ -252,8 +269,41 @@ export class HudArranger {
     }
   }
 
-  /** The column grows only as far as the cluster under it allows. */
+  private showView(on: boolean): void {
+    const { onZoom, dock } = this.options;
+    if (!on || !onZoom) {
+      this.view?.destroy();
+      this.view = null;
+      return;
+    }
+    if (this.view) return;
+    this.view = new ViewButtons({ onZoom });
+    dock.append(this.view.element);
+    this.placeView();
+  }
+
+  /** The view buttons under the column where the screen has room for them there, else beside it. */
+  private placeView(): void {
+    const view = this.view?.element;
+    if (!view) return;
+    view.classList.remove("view-buttons--beside");
+    const column = this.boxes.column.getBoundingClientRect();
+    const chat = this.media?.matches === true ? PHONE_CHAT * shownHudZoom() : 0;
+    const foot = this.boxes.corner.getBoundingClientRect().top - chat - COLUMN_GAP;
+    const beside = column.bottom + COLUMN_GAP + view.getBoundingClientRect().height > foot;
+    view.classList.toggle("view-buttons--beside", beside);
+    // On an upright phone the row under the chip reaches that far across: they start under it.
+    const top = this.media?.matches === true ? Math.max(column.top, this.boxes.row.getBoundingClientRect().bottom + COLUMN_GAP) : column.top;
+    document.documentElement.style.setProperty(VIEW_TOP, `${Math.round(beside ? top : column.bottom + COLUMN_GAP)}px`);
+  }
+
+  /** The column grows only as far as the cluster under it allows; the view buttons follow it. */
   private fitColumn(): void {
+    this.growColumn();
+    this.placeView();
+  }
+
+  private growColumn(): void {
     const zoom = shownHudZoom();
     if (zoom === 1) return;
     const style = document.documentElement.style;
