@@ -2254,6 +2254,11 @@ export class YardRenderer {
     this.buildings.setFrozen(id, on);
   }
 
+  /** The world box a building's picture fills, for the Goo Jam's goo; see `YardBuildings.pictureBox`. */
+  pictureBox(id: number): Rect | null {
+    return this.buildings.pictureBox(id);
+  }
+
   /**
    * Lights a building up, or puts it back, for the drop an armed bomb or the
    * bucket would make (#88); see `YardBuildings.setHighlight`. The isometric

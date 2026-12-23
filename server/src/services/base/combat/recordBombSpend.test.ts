@@ -64,7 +64,7 @@ describe("recordBombSpend", () => {
       const save = attackerSave({ r1: 50_000, r2: 1, r3: 2, r4: 3 });
       const spend = recordBombSpend(ctx, user, save, defender, logOf("tw0"), mode);
 
-      expect(spend?.spend).toEqual({ r1: 10_000, r2: 0, r3: 0 });
+      expect(spend?.spend).toEqual({ r1: 10_000, r2: 0, r3: 0, r4: 0 });
       expect(chargeBombSpend(spend!.spend, save.resources)).toEqual({ r1: 40_000, r2: 1, r3: 2, r4: 3 });
     }
     expect(warn).not.toHaveBeenCalled();

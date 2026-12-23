@@ -646,6 +646,26 @@ describe("AttackInput preview", () => {
     input.detach();
   });
 
+  it("drops a Goo Jam only where it reaches a tower or bunker, and lights just those (beta 13)", () => {
+    const { input, session, camera, canvas, previews, refusals } = rig();
+    const jam = BOMBS.find((bomb) => bomb.id === "gj0")!;
+    input.setTool({ kind: "bomb", bomb: jam });
+    const hover = (x: number, y: number): { legal: boolean; highlight: readonly number[] } => {
+      const at = camera.worldToScreen({ x, y });
+      canvas.dispatchEvent(pointerEvent("pointermove", { clientX: at.x, clientY: at.y, pointerType: "mouse" }));
+      return previews.at(-1) as { legal: boolean; highlight: readonly number[] };
+    };
+    expect(hover(10, 5)).toMatchObject({ legal: true, highlight: [1] });
+    // On the Twig Snapper alone there is nothing to jam.
+    expect(hover(310, 310)).toMatchObject({ legal: false, highlight: [] });
+    expect(input.tapAt({ x: 310, y: 310 })).toBe(true);
+    expect(refusals).toEqual(["Goo Jam has to land on a tower or bunker."]);
+    expect(session.flingLog().events).toEqual([]);
+    expect(input.tapAt({ x: 10, y: 5 })).toBe(true);
+    expect(session.flingLog().events).toMatchObject([{ kind: "bomb", id: "gj0" }]);
+    input.detach();
+  });
+
   it("lights the buildings that block a fling, as the Flash drop zone did", () => {
     const { input, bucket, camera, canvas, previews } = rig();
     bucket.setCount("C1", 2);
@@ -676,18 +696,19 @@ describe("AttackInput preview", () => {
 describe("tool accounting", () => {
   const base: ToolInventory = {
     catapultLevel: 3,
-    pool: { r1: 1_000_000, r2: 1_000_000, r3: 1_000_000 },
+    pool: { r1: 1_000_000, r2: 1_000_000, r3: 1_000_000, r4: 1_000_000 },
     bombsUsed: new Set(),
     creepsAlive: 0,
     siege: [],
     siegeUsed: {},
   };
 
-  it("counts one bomb per resource still fireable, putty only with a field, plus siege left", () => {
+  it("counts one bomb per resource still fireable, putty and goo only with a field, plus siege left", () => {
     expect(unusedToolCount(base)).toBe(2);
-    expect(unusedToolCount({ ...base, creepsAlive: 1 })).toBe(3);
+    // Putty and the Goo Jam only help monsters on the field.
+    expect(unusedToolCount({ ...base, creepsAlive: 1 })).toBe(4);
     expect(unusedToolCount({ ...base, bombsUsed: new Set([1]) })).toBe(1);
-    expect(unusedToolCount({ ...base, pool: { r1: 5000, r2: 0, r3: 0 } })).toBe(0);
+    expect(unusedToolCount({ ...base, pool: { r1: 5000, r2: 0, r3: 0, r4: 0 } })).toBe(0);
     expect(unusedToolCount({ ...base, pool: null })).toBe(0);
     expect(unusedToolCount({ ...base, catapultLevel: 0 })).toBe(0);
     expect(

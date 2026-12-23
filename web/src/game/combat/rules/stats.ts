@@ -1496,9 +1496,9 @@ export const storageFallLoot = (
 /** One entry of `ResourceBombs._bombs`. */
 export interface BombStats {
   readonly id: string;
-  /** 1 twigs, 2 pebbles, 3 putty. There is no goo bomb. */
+  /** 1 twigs, 2 pebbles, 3 putty, 4 goo (the Goo Jam, which Flash never had). */
   readonly resource: number;
-  /** Flat damage at the centre; 0 for a putty bomb, which enrages instead. */
+  /** Flat damage at the centre; 0 for a putty bomb, which enrages, and a Goo Jam. */
   readonly damage: number;
   /**
    * Putty only: the share of each hit an enraged creep shrugs off. Flash names
@@ -1509,6 +1509,12 @@ export interface BombStats {
   readonly speed?: number;
   /** Putty only: how long the boost lasts, in seconds (`speedlength`). */
   readonly speedlength?: number;
+  /**
+   * Goo Jam only: how many seconds it stops a tower or bunker in a wild
+   * monster yard. Another player's gets {@link JAM_PLAYER_SHARE} of it
+   * ({@link jamSecondsOn}).
+   */
+  readonly jam?: number;
   /**
    * `_size` of the blast. Flash read it as the blast's full width in
    * isometric pixels, not a radius; the blast is now the ground circle of the
@@ -1579,7 +1585,25 @@ export const BOMBS: readonly BombStats[] = [
   { id: "pu3", resource: 3, damage: 0, radius: 500, particles: 50,
     cost: 10_000_000, catapultLevel: 3, damageMult: 0.9,
     speed: 2.0, speedlength: 40 },
+  // Goo Jams (owner, 22 Dec 2026, beta 13; not Flash's): no damage, they stop
+  // the towers and bunkers they reach for `jam` seconds. One tier a Catapult
+  // level. `radius` reads as a twig or pebble bomb's ({@link bombReach}).
+  { id: "gj0", resource: 4, damage: 0, radius: 250, particles: 30,
+    cost: 10_000, catapultLevel: 1, jam: 6 },
+  { id: "gj1", resource: 4, damage: 0, radius: 350, particles: 40,
+    cost: 100_000, catapultLevel: 2, jam: 10 },
+  { id: "gj2", resource: 4, damage: 0, radius: 475, particles: 50,
+    cost: 5_000_000, catapultLevel: 3, jam: 15 },
+  { id: "gj3", resource: 4, damage: 0, radius: 600, particles: 60,
+    cost: 25_000_000, catapultLevel: 4, jam: 20 },
 ];
+
+/** The share of a Goo Jam's time that holds in another player's yard (owner, 22 Dec 2026). */
+export const JAM_PLAYER_SHARE = 0.5;
+
+/** How many seconds a bomb jams a tower or bunker on a yard of `kind`; 0 for any but a Goo Jam. */
+export const jamSecondsOn = (bomb: BombStats, kind: CombatTargetKind): number =>
+  (bomb.jam ?? 0) * (isWildMonsterAttack(kind) ? 1 : JAM_PLAYER_SHARE);
 
 /** The bombs a catapult at `catapultLevel` can fire. */
 export const bombsFor = (catapultLevel: number): readonly BombStats[] =>
@@ -1607,7 +1631,7 @@ export const maxBombDamage = (catapultLevel: number): number => {
  * The most one resource can be spent on bombs in one attack.
  *
  * The largest tier of that resource the catapult unlocks, and 0 for a resource
- * it has no bomb for — which is every catapult level for goo.
+ * it has no bomb for, or before a Catapult.
  */
 export const maxBombSpend = (resource: number, catapultLevel: number): number =>
   bombsFor(catapultLevel)

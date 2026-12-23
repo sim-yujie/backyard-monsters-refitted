@@ -27,7 +27,9 @@ import type { Yard } from "@/game/yard/yardModel";
 import type { YardInputOptions } from "@/game/yard/YardInput";
 import type { YardRenderer } from "@/game/yard/YardRenderer";
 import type { AttackSession } from "./AttackSession";
-import { bombCandidatesOf, bombHits, type BombCandidate } from "./bombTargets";
+import { combatKind } from "./AttackSession";
+import { heldOf, type AttackerPool } from "./attackerPool";
+import { bombCandidatesOf, bombHits, jamHits, type BombCandidate } from "./bombTargets";
 import type { Bucket } from "./bucket";
 
 /**
@@ -222,7 +224,7 @@ export type DropTool =
 /** The drop zone a tool raises: its Flash `_size`, what it must satisfy, and its ring. */
 export interface DropZone {
   readonly size: number;
-  readonly target: "ground" | "buildings" | "monsters" | "clear-special" | "tower";
+  readonly target: "ground" | "buildings" | "monsters" | "clear-special" | "tower" | "defences";
   /** The ellipse the attack screen draws, semi-axes in world (isometric) pixels. */
   readonly ring: Ellipse;
 }
@@ -255,7 +257,7 @@ export const dropZoneOf = (tool: DropTool, bucketRadius: number): DropZone => {
     case "bomb":
       return {
         size: tool.bomb.radius,
-        target: tool.bomb.resource === 3 ? "monsters" : "buildings",
+        target: tool.bomb.jam !== undefined ? "defences" : tool.bomb.resource === 3 ? "monsters" : "buildings",
         ring: bombRing(tool.bomb),
       };
     case "siege":
@@ -354,6 +356,11 @@ export const judgeDrop = (
         ? { legal: true, reason: "", touching }
         : { legal: false, reason: "A bomb has to land on a building.", touching };
     }
+    case "defences":
+      // A Goo Jam: `obstacles` are exactly those it would stop (`AttackInput.judgeAt`).
+      return obstacles.length > 0
+        ? { legal: true, reason: "", touching: [...obstacles] }
+        : { legal: false, reason: "Goo Jam has to land on a tower or bunker.", touching: [] };
     case "tower": {
       // Jars cap only the defences (`JAR_TOWER_TYPES`, owner), so a drop
       // touching none is refused and the jar kept.
@@ -384,7 +391,7 @@ export const judgeDrop = (
 export interface ToolInventory {
   readonly catapultLevel: number;
   /** The attacker's pool, or null when it could not be read (then no bomb is buyable). */
-  readonly pool: { readonly r1: number; readonly r2: number; readonly r3: number } | null;
+  readonly pool: AttackerPool | null;
   /** Resources whose bomb was already fired this attack (one per resource). */
   readonly bombsUsed: ReadonlySet<number>;
   readonly creepsAlive: number;
@@ -392,16 +399,15 @@ export interface ToolInventory {
   readonly siegeUsed: Readonly<Partial<Record<SiegeWeaponId, number>>>;
 }
 
-/** The bombs the attacker could fire now: unlocked, unfired, affordable, and for putty, with a target. */
+/** The bombs the attacker could fire now: unlocked, unfired, affordable, and for putty and goo, with monsters it helps. */
 export const usableBombs = (inventory: ToolInventory): BombStats[] => {
   const pool = inventory.pool;
   if (!pool) return [];
   return BOMBS.filter((bomb) => {
     if (bomb.catapultLevel > inventory.catapultLevel) return false;
     if (inventory.bombsUsed.has(bomb.resource)) return false;
-    if (bomb.resource === 3 && inventory.creepsAlive <= 0) return false;
-    const have = bomb.resource === 1 ? pool.r1 : bomb.resource === 2 ? pool.r2 : pool.r3;
-    return have >= bomb.cost;
+    if (bomb.damage <= 0 && inventory.creepsAlive <= 0) return false;
+    return heldOf(pool, bomb.resource) >= bomb.cost;
   });
 };
 
@@ -416,8 +422,8 @@ export const siegeLeft = (inventory: ToolInventory): Record<SiegeWeaponId, numbe
 
 /**
  * What `AttackSession.setUnusedTools` should hear: one per resource whose bomb
- * could still be fired, plus every siege weapon left. A putty bomb counts only
- * while something is on the field to buff, so an empty field with nothing
+ * could still be fired, plus every siege weapon left. A putty bomb and a Goo
+ * Jam count only while a monster is on the field to help, so an empty field with nothing
  * left to send still ends the attack (§F6).
  */
 export const unusedToolCount = (inventory: ToolInventory): number => {
@@ -595,6 +601,11 @@ export class AttackInput {
       if (reason) return { legal: false, reason, touching: [] };
     }
     const zone = this.zone();
+    if (zone.target === "defences" && tool.kind === "bomb") {
+      this.candidates ??= bombCandidatesOf(this.options.session.attackLoad());
+      const stops = new Set(jamHits(tool.bomb, point, this.candidates, combatKind(this.options.session.target), destroyed));
+      return judgeDrop(zone, point, this.obstacles.filter((one) => stops.has(one.id)), []);
+    }
     return judgeDrop(zone, point, this.obstacles, zone.target === "monsters" ? this.liveCreeps() : []);
   }
 
@@ -612,7 +623,7 @@ export class AttackInput {
     destroyed: readonly number[],
   ): number[] {
     const tool = this.tool();
-    if (tool.kind !== "bomb") return verdict.touching.map((obstacle) => obstacle.id);
+    if (tool.kind !== "bomb" || tool.bomb.jam !== undefined) return verdict.touching.map((obstacle) => obstacle.id);
     if (!verdict.legal) return [];
     this.candidates ??= bombCandidatesOf(this.options.session.attackLoad());
     return bombHits(tool.bomb, point, this.candidates, destroyed).map((hit) => hit.id);

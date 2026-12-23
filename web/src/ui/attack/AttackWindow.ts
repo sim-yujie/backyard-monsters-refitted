@@ -1,3 +1,4 @@
+import { TIER_LABELS } from "./bombSize";
 import type { ChampionSaveEntry } from "@/api/types";
 import { isHealthyChampion } from "@/game/attack/attackEntry";
 import { availableSiege, parseSiegeStock, siegeWeapon, type SiegeWeaponId } from "@/game/attack/AttackInput";
@@ -39,23 +40,9 @@ import { artUrl } from "../../artUrl";
 
 /* ── What it shows ──────────────────────────────────────────────────────── */
 
-/** The sizes a bomb comes in, smallest first (the Catapult panel's words). */
-const TIER_LABELS = ["Small", "Big", "Huge", "Massive"] as const;
-
-/**
- * A bomb's size word, "Small" to "Massive": its place among its resource's
- * bombs (Repeat attack's sheet names a bomb by its pile and this word).
- */
-export const bombSize = (id: string): string => {
-  const bomb = BOMBS.find((one) => one.id === id);
-  if (!bomb) return "";
-  const index = BOMBS.filter((one) => one.resource === bomb.resource).indexOf(bomb);
-  return TIER_LABELS[index] ?? "";
-};
-
 /** One bomb slot: Flash's `CATAPULTITEM`, one per resource. */
 export interface BombSlot {
-  /** 1 twigs, 2 pebbles, 3 putty. */
+  /** 1 twigs, 2 pebbles, 3 putty, 4 goo. */
   readonly resource: number;
   /** The tier shown: the biggest the player can pay for, else the smallest. */
   readonly id: string;
@@ -63,7 +50,7 @@ export interface BombSlot {
   readonly size: string;
   /** `ready` to fire; `locked` below its Catapult level; `poor` when not even the smallest is paid for. */
   readonly state: "ready" | "locked" | "poor";
-  /** The Catapult level this resource's bombs need. */
+  /** The Catapult level this resource's smallest bomb needs. */
   readonly needs: number;
 }
 
@@ -106,14 +93,15 @@ export interface AttackWindowModel {
  * they cannot pay for; else the smallest, greyed.
  */
 export const bombSlots = (catapultLevel: number, resources: AttackRoster["resources"]): BombSlot[] =>
-  [1, 2, 3].map((resource) => {
+  [1, 2, 3, 4].map((resource) => {
     const tiers = BOMBS.filter((bomb) => bomb.resource === resource);
     const needs = tiers[0]?.catapultLevel ?? resource;
-    const held = Number(resources?.[resourceKeyOf(resource) as "r1" | "r2" | "r3"] ?? 0) || 0;
+    const held = Number(resources?.[resourceKeyOf(resource) as "r1" | "r2" | "r3" | "r4"] ?? 0) || 0;
     let best = -1;
     if (catapultLevel >= needs) {
       for (const [index, bomb] of tiers.entries()) {
-        if (held < bomb.cost) break;
+        // The Goo Jam's sizes come one a Catapult level.
+        if (held < bomb.cost || bomb.catapultLevel > catapultLevel) break;
         best = index;
       }
     }
@@ -211,7 +199,9 @@ export const ATTACK_WINDOW_TEXT = {
       : `${formatAmount(total)} monsters, plus ${champions === 1 ? "the champion" : `${champions} champions`}`,
   bombTip: (slot: BombSlot): string =>
     slot.state === "locked"
-      ? `${resourceName(resourceKeyOf(slot.resource), "surface")} bombs: need a level ${slot.needs} Catapult`
+      ? slot.resource === 4
+        ? `Goo Jam: needs a level ${slot.needs} Catapult`
+        : `${resourceName(resourceKeyOf(slot.resource), "surface")} bombs: need a level ${slot.needs} Catapult`
       : slot.state === "poor"
         ? `${bombName(slot.id)}: not enough ${resourceName(resourceKeyOf(slot.resource), "surface")}`
         : bombName(slot.id),

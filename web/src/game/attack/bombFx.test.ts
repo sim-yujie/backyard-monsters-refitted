@@ -79,6 +79,19 @@ describe("planBombRain", () => {
     }
   });
 
+  it("drops a Goo Jam as putty's blobs in goo green, over the whole ring (beta 13)", () => {
+    const spec = bomb("gj3");
+    const plans = planBombRain(spec, { x: 0, y: 0 }, seeded(3));
+    expect(plans).toHaveLength(60);
+    expect(new Set(plans.map((plan) => plan.delay))).toEqual(new Set([TICKS_PER_SECOND]));
+    const ring = bombBlast(spec);
+    const out = plans.map((plan) => Math.hypot(plan.x / ring.rx, plan.y / ring.ry));
+    expect(Math.max(...out)).toBeLessThanOrEqual(1 + 1e-9);
+    expect(Math.max(...out)).toBeGreaterThan(0.8);
+    expect(landedCell(4, plans[0]!, 0).sheet).toBe("goo");
+    expect(landedCell(3, plans[0]!, 0).sheet).toBe("putty");
+  });
+
   it("gives pebbles one of 18 shapes and one of four dust rows", () => {
     const plans = planBombRain(bomb("pb0"), { x: 0, y: 0 }, seeded(5));
     expect(plans.every((plan) => plan.shape < 18 && plan.variation < 4)).toBe(true);

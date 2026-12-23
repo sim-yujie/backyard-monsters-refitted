@@ -253,11 +253,11 @@ export class AttackSounds {
     if (heavy) this.play("trapheavy");
   }
 
-  /** A resource bomb was thrown: `resource` 1 twigs, 2 pebbles, 3 putty. */
+  /** A resource bomb was thrown: `resource` 1 twigs, 2 pebbles, 3 putty, 4 goo (putty's wet sound). */
   onBomb(resource: number): void {
     if (resource === 1) this.play("twigbomb");
     else if (resource === 2) this.play("pebblebomb");
-    else if (resource === 3) this.play("puttybomb");
+    else this.play("puttybomb");
   }
 
   /** A Wormzer went under (true) or came up (false). */

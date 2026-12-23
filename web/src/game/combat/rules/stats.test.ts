@@ -432,13 +432,14 @@ describe("storageFallLoot (`BSTORAGE.Destroyed`, issue #167)", () => {
 });
 
 describe("bombs", () => {
-  it("transcribes all eleven tiers (`ResourceBombs.as:48-226`)", () => {
-    expect(BOMBS).toHaveLength(11);
+  it("transcribes all eleven tiers (`ResourceBombs.as:48-226`), and our four Goo Jams", () => {
+    expect(BOMBS).toHaveLength(15);
     expect(BOMBS.filter((one) => one.resource === 1)).toHaveLength(3);
     expect(BOMBS.filter((one) => one.resource === 2)).toHaveLength(4);
     expect(BOMBS.filter((one) => one.resource === 3)).toHaveLength(4);
-    // There is no goo bomb.
-    expect(BOMBS.some((one) => one.resource === 4)).toBe(false);
+    // Flash had no goo bomb; ours is the Goo Jam (owner, 22 Dec 2026).
+    expect(BOMBS.filter((one) => one.resource === 4).every((one) => one.jam !== undefined)).toBe(true);
+    expect(BOMBS.filter((one) => one.resource !== 4).some((one) => one.jam !== undefined)).toBe(false);
   });
 
   it("adds 125,000 at catapult 2 and nothing at 0", () => {
@@ -447,6 +448,8 @@ describe("bombs", () => {
     expect(maxBombDamage(1)).toBe(50_000);
     expect(maxBombDamage(2)).toBe(125_000);
     expect(maxBombDamage(3)).toBe(125_000);
+    // Nor does a Goo Jam, so level 4 adds nothing.
+    expect(maxBombDamage(4)).toBe(125_000);
   });
 
   it("caps a resource's spend at its largest unlocked tier", () => {
@@ -455,8 +458,8 @@ describe("bombs", () => {
     expect(maxBombSpend(2, 1)).toBe(0);
     expect(maxBombSpend(2, 2)).toBe(10_000_000);
     expect(maxBombSpend(3, 3)).toBe(10_000_000);
-    // Goo has no bomb at any catapult level.
-    expect(maxBombSpend(4, 3)).toBe(0);
+    // The Goo Jam: one size a catapult level.
+    expect([0, 1, 2, 3, 4].map((level) => maxBombSpend(4, level))).toEqual([0, 10_000, 100_000, 5_000_000, 25_000_000]);
   });
 });
 
@@ -487,7 +490,7 @@ describe("the bomb blast (#75)", () => {
   });
 
   it("carries the particle counts the damage is split over", () => {
-    for (const bomb of BOMBS.filter((one) => one.resource !== 3)) {
+    for (const bomb of BOMBS.filter((one) => one.damage > 0)) {
       expect(bomb.particles).toBe(200);
     }
     expect(BOMBS.filter((one) => one.resource === 3).map((one) => one.particles)).toEqual([

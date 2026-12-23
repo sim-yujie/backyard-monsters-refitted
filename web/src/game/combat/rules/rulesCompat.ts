@@ -366,10 +366,19 @@
  * defence replay is kept of one, so the two versions below stay. An attack a
  * page on either started before the release replays with the outpost's loot as
  * it was fought (`battle.ts`, `OUTPOST_BANK_RULES`).
+ *
+ * The Goo Jam (owner, 22 Dec 2026, beta 13): a fourth Catapult shot, paid in
+ * goo (`stats.ts`, `gj0` to `gj3`), that stops towers and bunkers for some
+ * seconds. No older log can hold one, and a battle without one plays tick for
+ * tick as before, so beta 12.5's and 12.6's 9a8915907a969c6d is listed and the
+ * two before it stay. A page on it need not reload to attack: it only lacks
+ * the goo row. It cannot Watch a battle fought on these rules, whose stamp is
+ * not on its own list, so it never draws a jam it does not know.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [
   "9f05c4c5b956e6fd",
   "360e219400be7aa3",
+  "9a8915907a969c6d",
 ];
 
 /**

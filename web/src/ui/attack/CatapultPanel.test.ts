@@ -14,7 +14,7 @@ const visible = (buttons: HTMLButtonElement[]): string[] =>
 
 describe("CatapultPanel", () => {
   const view = (overrides: Partial<Parameters<CatapultPanel["update"]>[0]> = {}) => ({
-    pool: { r1: 200_000, r2: 200_000, r3: 200_000 },
+    pool: { r1: 200_000, r2: 200_000, r3: 200_000, r4: 200_000 },
     used: new Set<number>(),
     creepsAlive: 0,
     live: true,
@@ -37,12 +37,13 @@ describe("CatapultPanel", () => {
     const panel = new CatapultPanel({ catapultLevel: 3, onPick: () => {} }).mount(document.body);
     panel.update(view());
     const rows = [...panel.element.querySelectorAll<HTMLElement>(".attack-catapult__row")];
-    expect(rows.map((one) => one.dataset["resource"])).toEqual(["1", "2", "3"]);
+    expect(rows.map((one) => one.dataset["resource"])).toEqual(["1", "2", "3", "4"]);
     expect(visible(tiles(panel, "bomb"))).toEqual([
       "tw0", "tw1", "tw2", "pb0", "pb1", "pb2", "pb3", "pu0", "pu1", "pu2", "pu3",
+      "gj0", "gj1", "gj2", "gj3",
     ]);
-    // Three Arm buttons, one per row, and the cost on each segment.
-    expect(panel.element.querySelectorAll("[data-arm]")).toHaveLength(3);
+    // Four Arm buttons, one per row, and the cost on each segment.
+    expect(panel.element.querySelectorAll("[data-arm]")).toHaveLength(4);
     expect(tier(panel, "pb3").textContent).toBe("Massive10M");
     expect(tier(panel, "tw1").textContent).toBe("Big100K");
     // The putty row tells the truth about what putty does: speed, armour, time.
@@ -98,7 +99,7 @@ describe("CatapultPanel", () => {
     expect(defaultTier(of(1), null).id).toBe("tw0");
 
     const panel = new CatapultPanel({ catapultLevel: 2, onPick: () => {} }).mount(document.body);
-    panel.update(view({ pool: { r1: 50_000, r2: 3_000_000, r3: 0 } }));
+    panel.update(view({ pool: { r1: 50_000, r2: 3_000_000, r3: 0, r4: 0 } }));
     expect(selected(panel, 1)).toEqual(["tw0"]);
     expect(selected(panel, 2)).toEqual(["pb1"]);
     panel.destroy();
@@ -118,9 +119,47 @@ describe("CatapultPanel", () => {
     panel.destroy();
   });
 
+  describe("the Goo Jam's row (beta 13)", () => {
+    const rich = { r1: 0, r2: 0, r3: 0, r4: 100_000_000 };
+
+    it("unlocks one size a Catapult level and shows the level a later one needs", () => {
+      const panel = new CatapultPanel({ catapultLevel: 2, onPick: () => {} }).mount(document.body);
+      panel.update(view({ pool: rich }));
+      expect(arm(panel, 4).disabled).toBe(false);
+      expect(["gj0", "gj1", "gj2", "gj3"].map((id) => tier(panel, id).disabled)).toEqual([false, false, true, true]);
+      expect(tier(panel, "gj1").textContent).toBe("Big100K");
+      expect(tier(panel, "gj2").textContent).toBe("HugeLv 3");
+      expect(tier(panel, "gj2").title).toBe("Huge Goo Jam: needs a level 3 Catapult");
+      expect(selected(panel, 4)).toEqual(["gj1"]);
+      panel.destroy();
+    });
+
+    it("opens on a size the Catapult has at level 1", () => {
+      const panel = new CatapultPanel({ catapultLevel: 1, onPick: () => {} }).mount(document.body);
+      panel.update(view({ pool: rich }));
+      expect(selected(panel, 4)).toEqual(["gj0"]);
+      panel.destroy();
+    });
+
+    it("says how long it holds: in full on wild monsters, half as long on a player", () => {
+      const detail = (targetKind: "wild" | "main"): HTMLElement => {
+        const panel = new CatapultPanel({ catapultLevel: 4, targetKind, onPick: () => {} }).mount(document.body);
+        panel.update(view({ pool: rich }));
+        tier(panel, "gj2").click();
+        const line = row(panel, 4).querySelector<HTMLElement>(".attack-catapult__detail")!;
+        panel.destroy();
+        return line;
+      };
+      expect(detail("wild").textContent).toContain("15s");
+      expect(detail("wild").title).toBe("Jams towers and bunkers for 15 seconds");
+      expect(detail("main").textContent).toContain("7.5s");
+      expect(detail("main").title).toBe("Jams towers and bunkers for 7.5 seconds");
+    });
+  });
+
   it("greys what cannot be paid for or was already fired, and says why", () => {
     const panel = new CatapultPanel({ catapultLevel: 2, onPick: () => {} }).mount(document.body);
-    panel.update(view({ pool: { r1: 50_000, r2: 0, r3: 0 }, used: new Set([2]) }));
+    panel.update(view({ pool: { r1: 50_000, r2: 0, r3: 0, r4: 0 }, used: new Set([2]) }));
     expect(tier(panel, "tw0").disabled).toBe(false);
     expect(tier(panel, "tw1").disabled).toBe(true);
     expect(tier(panel, "tw1").title).toContain("costs");
@@ -135,7 +174,7 @@ describe("CatapultPanel", () => {
     expect(arm(panel, 2).dataset["why"]).toBe("Already fired this attack.");
     expect(arm(panel, 2).parentElement!.classList.contains("why-wrap")).toBe(true);
     expect(row(panel, 2).querySelector<HTMLElement>(".attack-catapult__detail")!.title).toMatch(/damage per building/);
-    panel.update(view({ pool: { r1: 5_000, r2: 0, r3: 0 } }));
+    panel.update(view({ pool: { r1: 5_000, r2: 0, r3: 0, r4: 0 } }));
     expect(arm(panel, 1).disabled).toBe(true);
     expect(row(panel, 1).textContent).toContain("Not enough");
     panel.update(view({ pool: null }));

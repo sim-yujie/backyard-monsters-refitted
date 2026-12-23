@@ -1329,6 +1329,16 @@ export class YardBuildings {
     view.top.tint = on ? 0xffffff : this.tintOf(view);
   }
 
+  /**
+   * The world box a building's picture and its moving parts fill now, or null
+   * while its picture is on the way: where the Goo Jam's goo sticks.
+   */
+  pictureBox(id: number): Rect | null {
+    const view = this.byId.get(id);
+    if (!view || !view.resolved) return null;
+    return unionRect([view.top, ...view.anims.map((layer) => layer.sprite)].map(spriteBox));
+  }
+
   /* ── Frozen, for a live battle (beta 10) ──────────────────────────── */
 
   /**
