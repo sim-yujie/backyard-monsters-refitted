@@ -142,6 +142,7 @@ mock.module("./wastelandFight.js", () => ({
       mapCleared: false,
       helperShiny: help && facts.damage >= 20 ? 3 : 0,
       prize: { glimmers: 0, shiny: 0 },
+      decoration: null,
     };
   },
   releaseWastelandYard: async (...args: Parameters<typeof realFight.releaseWastelandYard>) => {

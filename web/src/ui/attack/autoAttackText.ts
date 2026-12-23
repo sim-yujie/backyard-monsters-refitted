@@ -115,7 +115,7 @@ export const repeatRefusal = (answer: AutoAttackPlanResponse, context: "sheet" |
   return null;
 };
 
-/* ── Repeat attack's cap (owner, beta 12): 100 in any rolling 24 hours ─── */
+/* ── Repeat attack's cap (owner, beta 12): 100 in any rolling 23 hours ─── */
 
 /** The meter's label in the camp window. */
 export const REPEATS_LEFT_LABEL = "Repeats left";
@@ -250,7 +250,7 @@ export const autoAttackErrorText = (caught: unknown): { message: string; missing
       const repeats = (data as { repeats?: RepeatAllowance }).repeats;
       const cap = repeats?.cap ?? 100;
       const back = repeats?.nextBackAt ? ` Next one back in ${waitText(repeats.nextBackAt - Date.now() / 1000)}.` : "";
-      return { message: `All ${cap} Repeats used in the last 24 hours.${back}`, missing };
+      return { message: `All ${cap} Repeats used in the last 23 hours.${back}`, missing };
     }
     return { message: caught.message || "The auto-attack was refused.", missing };
   }

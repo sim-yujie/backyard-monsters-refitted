@@ -6,6 +6,7 @@ import Koa, { type Context, type Next } from "koa";
 import bodyParser from "koa-bodyparser";
 import jpeg from "jpeg-js";
 
+import { BANNERS } from "../../game-data/banners.js";
 import { WINNER_TITLES } from "../../game-data/winnerTitles.js";
 import ormConfig from "../../mikro-orm.config.js";
 import { achievementConfig } from "../../config/AchievementConfig.js";
@@ -391,7 +392,8 @@ describe.skipIf(!dbName)("the profile routes on a real database", () => {
     const list = await call("GET", "/api/v/bm/banners", PLAYER);
     expect(list.status).toBe(200);
     expect(list.body.equipped).toBe("backyard");
-    expect(list.body.banners).toEqual([{ id: "backyard", name: "The Backyard", how: "Every player's first banner", owned: true }]);
+    expect(list.body.banners[0]).toEqual({ id: "backyard", name: "The Backyard", how: "Every player's first banner", owned: true });
+    expect(list.body.banners.length).toBe(BANNERS.length);
     expect((await profileOf(PLAYER, R1)).banner).toBe("backyard");
 
     for (const banner of [7, "", null, "gm", "x".repeat(40)]) {
