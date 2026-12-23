@@ -674,6 +674,7 @@ export class MapRoom2Scene implements Scene {
       api: chatApi,
       container: context.overlay.content,
       messages: this.messages.tab,
+      onMap: true,
       onViewYard: (userId) => this.visitPlayer(userId),
       onShowOnMap: (cell) => this.jumpTo({ col: cell.x, row: cell.y }, undefined, true, "mail"),
     });

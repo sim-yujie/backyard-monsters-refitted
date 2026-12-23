@@ -244,7 +244,7 @@ const WINDOW_CLASSES = [
   ".clear-pick",
   ".defences-screen",
   ".shop-screen",
-  ".mail-screen",
+  ".attacks-popup",
   ".monsters-screen",
   ".friends-window",
   ".friends-screen",

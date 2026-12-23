@@ -121,6 +121,7 @@ export class MapRoom1Scene implements Scene {
       api: chatApi,
       container: context.overlay.content,
       messages: this.messages.tab,
+      onMap: true,
       onViewYard: (userId) => this.visitPlayer(userId),
     });
     this.messages.attach(this.chat);

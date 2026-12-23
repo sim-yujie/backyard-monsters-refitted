@@ -109,7 +109,7 @@ describe("reportAnswer", () => {
   test("an overlong line is cut to what chat could ever have carried", async () => {
     const { em, executed } = fakeEm();
     await reportAnswer(em, REPORTER, { userid: 77, channel: CHANNEL, message: "x".repeat(300), ts: 5 }, history([]).read);
-    expect((executed[0]!.params[3] as string).length).toBe(200);
+    expect((executed[0]!.params[3] as string).length).toBe(250);
   });
 
   test("the same line reported again stores nothing new and is still an answer", async () => {

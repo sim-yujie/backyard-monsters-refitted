@@ -52,8 +52,3 @@
 .mr1-card__friend .add-friend {
   display: flex;
 }
-
-/* An attack notice in the mailbox (`MailboxScreen`). */
-.mail-message__friend {
-  margin-top: var(--space-2);
-}

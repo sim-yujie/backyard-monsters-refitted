@@ -94,6 +94,8 @@ export interface ChatBoxOptions {
   readonly messages?: ChatMessages;
   /** World chat is switched off: the box holds the Messages tab alone. */
   readonly messagesOnly?: boolean;
+  /** On a map: no dock and no yard switcher to keep clear of, the map's own tools instead. */
+  readonly onMap?: boolean;
 }
 
 /** What the Messages tab shows, kept by its maker (`ui/messages/MessagesDoor.ts`) while the box comes and goes. */
@@ -423,6 +425,7 @@ export class ChatBox {
 
     if (this.ticker) {
       this.element.classList.add("chat-box--ticker");
+      this.element.classList.toggle("chat-box--map", !!options.onMap);
       // The folded ticker: the painted speech bubble with its marks, then the two newest lines.
       const mark = document.createElement("span");
       mark.className = "chat-box__mark";

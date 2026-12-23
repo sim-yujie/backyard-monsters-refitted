@@ -328,6 +328,7 @@ export const NOT_REAL_ACTION_ROUTES: readonly string[] = [
   "POST /api/:apiVersion/bm/presence/turnstile/status",
   "POST /api/:apiVersion/bm/presence/turnstile",
   "POST /api/:apiVersion/player/getmessagethread",
+  "POST /api/:apiVersion/player/conversation",
   // A moderator looking up a player to mail (beta 7).
   "POST /api/:apiVersion/player/mail/findplayer",
   "POST /alliance/searchalliances",

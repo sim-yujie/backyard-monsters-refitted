@@ -6,13 +6,13 @@ import { menuBadgeLabel, menuBadgeText } from "./YardMenu";
 /**
  * The bubble menu (the owner's idea, beta 6 desk sample): one round "More"
  * button on the yard's bottom row whose hover (a mouse) or tap fans Layout,
- * Goals, Alerts, Defences and Mail out of it as bubbles, so the bottom row is
+ * Goals, Alerts and Defences out of it as bubbles, so the bottom row is
  * just More, Monsters and Build. More's badge adds up the badges inside it.
  *
  * The buttons themselves move into the fan, not copies, as the phone's Menu
  * does (`YardMenu`), so each keeps its own badge, its press and Bob's
  * pointer name; a pointer at one while the fan is shut points at More. A
- * button another file puts in the dock later (Mail, the bell, Goals,
+ * button another file puts in the dock later (the bell, Goals,
  * Defences) is gathered as it arrives.
  *
  * The fan replaces the phone's Menu (`YardMenu`): with it on, Map, Monsters
@@ -25,7 +25,7 @@ import { menuBadgeLabel, menuBadgeText } from "./YardMenu";
  * Wherever it opens, the fan first measures its room (`planFan`): from More
  * up to the top bar's foot, and to the screen's sides. A column that would
  * run up under the top bar (a 390x664 phone with Safari's bars, eight
- * bubbles: Mail, Alliance and Reports could not be pressed) stands in rows
+ * bubbles: Alliance and Reports could not be pressed) stands in rows
  * instead, growing left from More, which sits on the right; rows that would
  * reach the top bar (a phone on its side) get wider so there are fewer of
  * them (old-layout fix, beta 9).
@@ -240,8 +240,8 @@ export class BubbleMenu {
     this.button.className = "yard-dock__button yard-dock__button--more";
     this.button.dataset["dock"] = "more";
     tutTarget(this.button, TutTarget.DOCK_MORE);
-    // The new HUD (its own list, `options.items`) keeps Layout and Mail out of the fan.
-    this.button.title = options.items ? "Goals, Defences and more" : "Layout, Goals, Alerts, Defences and Mail";
+    // The new HUD (its own list, `options.items`) keeps Layout out of the fan.
+    this.button.title = options.items ? "Goals, Defences and more" : "Layout, Goals, Defences and more";
     this.button.setAttribute("aria-expanded", "false");
     const disc = document.createElement("span");
     disc.className = "yard-dock__disc";
