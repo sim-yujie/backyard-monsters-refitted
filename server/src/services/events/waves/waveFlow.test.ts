@@ -42,6 +42,7 @@ const { readSchedule } = await import("../../raids/raidSchedule.js");
 const { readOpenRaid, recordRaidScreen, FIGHT_GRACE_SECONDS } = await import("../../raids/raidStore.js");
 const { lastActionKey, lastSeenKey } = await import("../../user/online.js");
 const { memoryCoinStore, useCoinStore } = await import("../eventCoins.js");
+const { RULES_VERSION } = await import("../../defences/rulesVersion.js");
 const { startNextWave, surrenderWave, readWaveStatus } = await import("./waveFight.js");
 const { memoryWaveProgressStore, useWaveProgressStore } = await import("./waveProgress.js");
 const { setWaveRuns, runId } = await import("./waveRuns.js");
@@ -185,6 +186,7 @@ beforeEach(async () => {
   strings.clear();
   db.row = rowOf();
   db.inferno = null;
+  db.locks = 0;
   coins = memoryCoinStore();
   progress = memoryWaveProgressStore();
   const before = [useCoinStore(coins), useWaveProgressStore(progress)] as const;
@@ -244,6 +246,24 @@ describe("a wave through the raid machinery", () => {
     setWaveRuns([RUN]);
     await startNextWave(em, user, NOW);
     await expect(startNextWave(em, user, NOW)).rejects.toMatchObject({ data: { reason: "raidOpen" } });
+  }, FIGHT_TIMEOUT_MS);
+
+  test("Brukkarg War's next wave is refused to a page that does not know his catapult, and nothing is used up", async () => {
+    setWaveRuns([{ ...RUN, event: "brukwar" }]);
+    const run = runId({ ...RUN, event: "brukwar" });
+    progress.rows.set(`${USER}:${run}`, { beaten: 10, lost: 0 });
+    const row = structuredClone(db.row);
+    for (const stamp of [undefined, "360e219400be7aa3", 7]) {
+      await expect(startNextWave(em, user, NOW, stamp)).rejects.toMatchObject({ data: { reason: "newVersion" } });
+    }
+    expect(db.row).toEqual(row);
+    expect(db.locks).toBe(0);
+    expect(await readOpenRaid(USER)).toBeNull();
+    expect(await progress.read(em, USER, run)).toMatchObject({ beaten: 10, lost: 0 });
+    // This page's own rules start wave 11, with its shot.
+    const start = await startNextWave(em, user, NOW, RULES_VERSION);
+    expect(start.wave.next).toBe(11);
+    expect(start.fight.events.some((event) => "shot" in event)).toBe(true);
   }, FIGHT_TIMEOUT_MS);
 
   test(

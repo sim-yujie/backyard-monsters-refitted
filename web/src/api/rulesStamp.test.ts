@@ -4,6 +4,7 @@ import { runAutoAttack } from "./autoAttack";
 import { baiterTestsApi } from "./baiterTests";
 import { ApiError } from "./http";
 import { startDescentAttack, startPlayerAttack, startTribeAttack } from "./inferno";
+import { startWave } from "@/game/yard/plugins/waves";
 import { isNewVersionRefusal, onNewVersionRefusal, RULES_STAMP, startStamped } from "./rulesStamp";
 
 /**
@@ -71,6 +72,23 @@ describe("the stamp", () => {
 });
 
 describe("the server's New version refusal", () => {
+  it("of a wave shows the card, with the page's rules sent (Brukkarg War's catapult)", async () => {
+    const bodies: unknown[] = [];
+    const answer = { error: "New version", errorDetails: { status: 409, message: "New version", data: { reason: "newVersion" } } };
+    vi.stubGlobal("fetch", vi.fn((_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return Promise.resolve(new Response(JSON.stringify(answer), { status: 409, headers: { "Content-Type": "application/json" } }));
+    }));
+    const card = vi.fn();
+    const off = onNewVersionRefusal(card);
+    const notices = { show: vi.fn() };
+    expect(await startWave({ notices } as unknown as Parameters<typeof startWave>[0])).toBe(false);
+    off();
+    expect(bodies).toEqual([{ rules: RULES_STAMP }]);
+    expect(card).toHaveBeenCalledTimes(1);
+    expect(notices.show).not.toHaveBeenCalled();
+  });
+
   it("is told apart from every other refusal", () => {
     expect(isNewVersionRefusal(refusal("newVersion"))).toBe(true);
     expect(isNewVersionRefusal(refusal("outOfRange"))).toBe(false);

@@ -1,6 +1,7 @@
 import type { RaidFight, RaidResult, RaidView } from "./raid";
 import { get, postJson } from "./http";
 import type { ApiEnvelope } from "./types";
+import { RULES_STAMP, startStamped } from "./rulesStamp";
 
 /**
  * The wave event on now (beta 10: Wild Monster Invasion, later Blitzkrieg,
@@ -73,7 +74,8 @@ export interface WaveNextResponse extends ApiEnvelope {
 
 export const getWaveStatus = (): Promise<WaveStatusResponse> => get<WaveStatusResponse>("/api/:apiVersion/bm/events/wave");
 
-export const nextWave = (): Promise<WaveNextResponse> => postJson<WaveNextResponse>("/api/:apiVersion/bm/events/wave/next");
+/** Stamped like an attack start: an old page cannot call Brukkarg War's waves, whose catapult it would not show. */
+export const nextWave = (): Promise<WaveNextResponse> => startStamped(postJson<WaveNextResponse>("/api/:apiVersion/bm/events/wave/next", { rules: RULES_STAMP }));
 
 /** The calls the wave HUD makes, as one object a test can replace. */
 export interface WaveApi {

@@ -2,6 +2,7 @@ import type { User } from "../../database/models/user.model.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { postgres } from "../../server.js";
 import { readWaveStatus, startNextWave, surrenderWave } from "../../services/events/waves/waveFight.js";
+import { stampOf } from "../../services/base/combat/rulesStamp.js";
 import type { KoaController } from "../../utils/KoaController.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 
@@ -10,7 +11,7 @@ import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
  * `services/events/waves/`):
  * - `GET /api/:apiVersion/bm/events/wave`: `{ wave }`, the event on now and
  *   the player's place in it (`WaveStatus`), or `{ wave: null }` with none on.
- * - `POST /api/:apiVersion/bm/events/wave/next`: "Next wave", fought by the
+ * - `POST /api/:apiVersion/bm/events/wave/next { rules }`: "Next wave", fought by the
  *   server and answered as `/raid/start` is (`{ raid, fight }`) plus `wave`,
  *   the status it was called from. It lands through `/raid/finish` like any
  *   raid; the result carries `wave` (`WaveResult`).
@@ -27,7 +28,7 @@ export const waveStatusController: KoaController = async (ctx) => {
 
 export const waveNextController: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
-  const start = await startNextWave(postgres.em, user, getCurrentDateTime());
+  const start = await startNextWave(postgres.em, user, getCurrentDateTime(), stampOf(ctx.request.body));
   ctx.status = Status.OK;
   ctx.body = { error: 0, ...start };
 };

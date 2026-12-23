@@ -156,6 +156,26 @@ export const requirePageRules = (
 };
 
 /**
+ * Refuses "Next wave" of Brukkarg War from a page that does not know his
+ * catapult: the server would land shots the page neither warns of nor shows.
+ * Every other wave event plays on any page, stamped or not.
+ *
+ * @throws {ClientSafeError} `newVersionErr`, before the wave is frozen.
+ */
+export const requireWaveRules = (user: Pick<User, "userid" | "username">, stamp: unknown, eventKey: string): void => {
+  if (eventKey !== "brukwar" || knowsBrukkargPowers(stamp)) return;
+  logger.info("Wave refused for {username}: the page plays older battle rules ({sent})", {
+    event: "attack-start-old-page",
+    route: `wave:${eventKey}`,
+    userid: user.userid,
+    username: user.username,
+    sent: stampForLog(stamp),
+    ours: RULES_VERSION,
+  });
+  throw newVersionErr();
+};
+
+/**
  * Whether an attack whose save disagrees with the server's replay was started
  * on an old page: its session holds no rules (minted before stamps existed)
  * or rules these no longer play. Such a save is landed from the replay as

@@ -14,6 +14,7 @@ import { logger } from "../../../utils/logger.js";
 import type { JsonObject } from "../../../types/JsonObject.js";
 import { catchUpLockedRow } from "../../../controllers/yard/yardAction.js";
 import { countAfterCommit } from "../../alliance/allianceProgress.js";
+import { requireWaveRules } from "../../base/combat/rulesStamp.js";
 import { isAttackActive } from "../../base/isAttackActive.js";
 import {
   AUTO_ATTACK_SLOT_WAIT_MS,
@@ -239,11 +240,18 @@ const freezeWave = async (
  * with no event on (`noEvent`), the guided start not done (`notReady`), every
  * wave beaten (`allBeaten`), a raid already open or fighting (`raidOpen`), a
  * player attacking the yard (`underAttack`), the game not open on the yard
- * (`offline`), or no fight slot free (`503 busy`).
+ * (`offline`), or no fight slot free (`503 busy`). `stamp` is the page's battle
+ * rules: Brukkarg War refuses one that does not know his catapult (`newVersion`).
  */
-export const startNextWave = async (em: EntityManager, user: User, now: number): Promise<RaidStart & { wave: WaveStatus }> => {
+export const startNextWave = async (
+  em: EntityManager,
+  user: User,
+  now: number,
+  stamp?: unknown
+): Promise<RaidStart & { wave: WaveStatus }> => {
   const live = liveWaveEvent(now);
   if (!live || live.event.waves.length === 0) throw waveRefusedErr("noEvent");
+  requireWaveRules(user, stamp, live.event.key);
   const progress = await waveProgressStore().read(em, user.userid, runId(live.run));
   const status = waveStatusOf(live.event, live.run, progress.beaten, progress.lost);
   if (status.next === null) throw waveRefusedErr("allBeaten");

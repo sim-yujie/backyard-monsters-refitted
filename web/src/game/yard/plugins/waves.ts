@@ -1,5 +1,6 @@
 import { presence } from "@/game/presence/presencePing";
 import { raidRefusal } from "@/api/raid";
+import { isNewVersionRefusal } from "@/api/rulesStamp";
 import { waveApi, type WaveApi, type WaveStatus } from "@/api/waves";
 import { setRaidRun } from "@/game/raid/raidSession";
 import { rememberWaveArmy } from "@/game/waves/waveText";
@@ -71,6 +72,8 @@ export const startWave = async (
     mounts.scene.openRaid();
     return true;
   } catch (caught) {
+    // The "New version" card is up (`onNewVersionRefusal`): it says it all.
+    if (isNewVersionRefusal(caught)) return false;
     const refused = raidRefusal(caught) !== null && caught instanceof Error && caught.message !== "";
     mounts.notices.show("wave", refused ? caught.message : WAVE_START_FAILED, { level: "info", timeoutMs: 6_000 });
     return false;
