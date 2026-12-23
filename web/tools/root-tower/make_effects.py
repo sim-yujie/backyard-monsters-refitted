@@ -39,21 +39,19 @@ def flag(kind):
 
 
 def mist():
+    """Wisps: soft noise drawn out sideways, thinned to nothing at the edges."""
     size = 256
     rng = random.Random(901)
-    img = Image.new("L", (size, size), 0)
-    for _ in range(26):
-        spot = Image.new("L", (size, size), 0)
-        r = rng.randint(26, 54)
-        x, y = 128 + rng.randint(-58, 58), 128 + rng.randint(-58, 58)
-        ImageDraw.Draw(spot).ellipse([x - r, y - r, x + r, y + r], fill=rng.randint(28, 58))
-        img = ImageChops.add(img, spot.filter(ImageFilter.GaussianBlur(16)))
-    # Nothing left at the picture's edge, so no puff shows a square.
-    edge = Image.new("L", (size, size), 0)
-    ImageDraw.Draw(edge).ellipse([26, 26, 230, 230], fill=255)
-    img = ImageChops.multiply(img, edge.filter(ImageFilter.GaussianBlur(20)))
+    noise = Image.new("L", (size, size), 0)
+    for cells, share in ((4, 0.45), (8, 0.3), (16, 0.17), (32, 0.08)):
+        w, h = cells // 2 + 2, cells + 2
+        grid = Image.frombytes("L", (w, h), rng.randbytes(w * h)).resize((size, size), Image.BICUBIC)
+        noise = ImageChops.add(noise, grid.point(lambda v, share=share: int(v * share)))
+    wisps = noise.point(lambda v: max(0, min(255, int((v - 86) * 2.9))))
+    fall = Image.radial_gradient("L").point(lambda v: int(255 * (1 - min(1, v / 178)) ** 1.1))
+    alpha = ImageChops.multiply(wisps, fall).filter(ImageFilter.GaussianBlur(3))
     out = Image.new("RGBA", (size, size), (255, 255, 255, 0))
-    out.putalpha(img)
+    out.putalpha(alpha)
     return out
 
 

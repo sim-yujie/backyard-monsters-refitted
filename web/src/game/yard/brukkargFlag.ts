@@ -20,7 +20,9 @@ const TESLA = 25;
 const LASER = 23;
 
 /** Where the flag's pole stands, from the footprint's top corner: on the tower's left. */
-export const FLAG_SPOT = { x: -20, y: 22 } as const;
+export const FLAG_SPOT = { x: -27, y: 18 } as const;
+/** How much bigger than its picture it is drawn, before the camera's own growth. */
+export const FLAG_SCALE = 1.4;
 
 const image = (file: string): ResolvedImage => ({ url: artUrl(`/assets/buildings/brukkarg/${file}`), x: 0, y: 0, frame: null });
 
@@ -28,8 +30,8 @@ const scaled = (tint: number, share: number): number =>
   [16, 8, 0].reduce((sum, shift) => sum + (Math.round(((tint >> shift) & 0xff) * share) << shift), 0);
 const tints = (tint: number): readonly number[] => [1, 0.86, 0.72, 0.58].map((share) => scaled(tint, share));
 
-const TWIN = tints(0xb8ff9a);
-const BURN = tints(0xffa066);
+const TWIN = tints(0xd0ffba);
+const BURN = tints(0xffb488);
 
 /** A building's flag in a yard with `powers`, or null for one that is as anywhere else. */
 export const brukkargFlagOf = (type: number, powers: BrukkargPowers | undefined): BrukkargFlag | null => {

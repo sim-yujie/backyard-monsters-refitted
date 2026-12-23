@@ -29,7 +29,7 @@ import { artFor, BuildingCondition, type Yard, type YardBuilding } from "./yardM
 import { snowContactSprite } from "./snowContact";
 import { runeArtFor, runePulse, type RuneArt } from "./runeArt";
 import { USED_MARK_LIFT, usedMarkImage, usedMarkScale, usedMarkSize } from "./usedTrapMark";
-import { brukkargFlagOf, FLAG_SPOT, type BrukkargFlag } from "./brukkargFlag";
+import { brukkargFlagOf, FLAG_SCALE, FLAG_SPOT, type BrukkargFlag } from "./brukkargFlag";
 import { classicTowerTier, tierPlateImage, tierPlateScale, tierPlateSpot } from "./classicTierPlates";
 import { bakeHelpGlow, glowAlpha, helpLook, liftAlpha, litTint, type BakedGlow, type GlowSource } from "./helpGlow";
 
@@ -1332,7 +1332,8 @@ export class YardBuildings {
       on && texture !== null && texture !== undefined && view.damageStep < 4 && building.condition !== BuildingCondition.DESTROYED;
     if (!flag.sprite.visible) return;
     flag.sprite.position.set(building.worldX + FLAG_SPOT.x + view.offsetX, building.worldY + FLAG_SPOT.y + view.offsetY);
-    flag.sprite.scale.set(this.plateScale);
+    // Flown away from the tower, so its cloth never lies over the picture.
+    flag.sprite.scale.set(-FLAG_SCALE * this.plateScale, FLAG_SCALE * this.plateScale);
   }
 
   /* ── Hit flash, for a live battle (#63) ─────────────────────────────── */

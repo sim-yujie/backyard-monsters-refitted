@@ -162,9 +162,9 @@ export class RootsFx {
     // The torn earth, under it all.
     hold.behind.ellipse(0, 1, half * 1.25, half * 0.6).fill({ color: 0x241a0e, alpha: 0.55 * Math.min(1, grown * 2) });
     const turn = (id % 5) * 0.12;
-    this.root(hold.behind, half, grown, -1, -0.35 - turn, 1.25);
-    this.root(hold.front, half, grown, 1, 0.3 + turn, 1.05);
-    this.root(hold.front, half, grown, -1, 0.5, 0.75);
+    this.root(hold.behind, half, grown, -1, -0.35 - turn, 0.85);
+    this.root(hold.front, half, grown, 1, 0.3 + turn, 0.65);
+    this.root(hold.front, half, grown, -1, 0.5, 0.45);
   }
 
   /** One root: up from beside the feet at `depth` (-1 far side to 1 near), over the body and down the other side. */
@@ -211,10 +211,12 @@ export class RootsFx {
 /* ── The poison mist ───────────────────────────────────────────────────── */
 
 export const MIST_URL = artUrl("/assets/effects/swamp-mist.webp");
-const MIST_GREEN = 0x9fdc58;
+const MIST_GREEN = 0xbfe08a;
 /** Puffs over the plot, and with "low" effects or reduced motion. */
-export const MIST_PUFFS = 34;
+export const MIST_PUFFS = 60;
 export const MIST_PUFFS_LOW = 12;
+
+const MIST_ALPHA = 0.42;
 
 interface Puff {
   readonly sprite: Sprite;
@@ -257,7 +259,7 @@ export class SwampMist {
     for (const puff of this.puffs) {
       const turn = seconds * 0.16 + puff.phase;
       puff.sprite.position.set(puff.x + Math.sin(turn) * puff.width * 0.16, puff.y + Math.cos(turn * 0.7) * puff.width * 0.05);
-      puff.sprite.alpha = 0.62 + 0.2 * Math.sin(turn * 1.7);
+      puff.sprite.alpha = MIST_ALPHA * (1 + 0.35 * Math.sin(turn * 1.7));
     }
   }
 
@@ -273,13 +275,13 @@ export class SwampMist {
       // Spread evenly, the same in every fight: the plane-filling pair of the golden ratio's cousins.
       const across = (0.5 + index * 0.7548777) % 1;
       const down = (0.5 + index * 0.5698403) % 1;
-      const width = 560 + ((index * 97) % 5) * 90;
+      const width = 640 + ((index * 97) % 5) * 130;
       const sprite = new Sprite(texture);
       sprite.anchor.set(0.5);
       sprite.eventMode = "none";
       sprite.tint = MIST_GREEN;
       sprite.setSize(width, width * 0.5);
-      sprite.alpha = 0.6;
+      sprite.alpha = MIST_ALPHA;
       const [x, y] = [across * bounds.width, down * bounds.height];
       sprite.position.set(x, y);
       this.root.addChild(sprite);
