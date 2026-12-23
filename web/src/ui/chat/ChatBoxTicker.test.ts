@@ -103,14 +103,18 @@ describe("chatTicker helpers", () => {
 });
 
 describe("the folded ticker", () => {
-  it("shows the room's two newest lines, names without their level", () => {
+  it("shows the room's two newest messages, the level in a chip before the name", () => {
     mount([wire(5, "one", 1, "[20] Ann"), wire(6, "two", 2, "[21] Bea"), wire(7, "three", 3, "[22] Cal")]);
     expect(box.element.classList.contains("chat-box--ticker")).toBe(true);
     expect(tab().getAttribute("aria-expanded")).toBe("false");
     expect(tab().getAttribute("aria-label")).toBe(CHAT_TICKER_TEXT.open);
-    expect(ticks()).toEqual(["Beatwo", "Calthree"]);
+    expect(ticks()).toEqual(["21Beatwo", "22Calthree"]);
     say(wire(8, "four", 4, "[23] Dee"));
-    expect(ticks()).toEqual(["Calthree", "Deefour"]);
+    expect(ticks()).toEqual(["22Calthree", "23Deefour"]);
+    expect(box.element.querySelector(".chat-box__tick .chat-box__tick-lv")?.getAttribute("title")).toBe("Level 22");
+    // A name the server sent without a level has no chip.
+    say(wire(9, "five", 5, "Eve"));
+    expect(ticks()).toEqual(["23Deefour", "Evefive"]);
   });
 
   it("counts lines that come in while folded, not the history nor the player's own", () => {
@@ -144,7 +148,7 @@ describe("the folded ticker", () => {
     say({ ...wire(9, "Server restart soon", 3, "[80] Gorgon"), gm: true });
     const tick = box.element.querySelector(".chat-box__tick--gm")!;
     expect(tick.querySelector(".chat-box__tick-gm")?.textContent).toBe("GM");
-    expect(tick.textContent).toBe("GMGorgonServer restart soon");
+    expect(tick.textContent).toBe("GM80GorgonServer restart soon");
   });
 });
 
@@ -279,7 +283,7 @@ describe("a line coming in (bug report 113: chat lag on a phone)", () => {
     say(wire(7, "newer", 3));
     await nextFrame();
     expect(layout.reads()).toBe(0);
-    expect(ticks()).toEqual(["p6new", "p7newer"]);
+    expect(ticks()).toEqual(["12p6new", "12p7newer"]);
   });
 
   it("open and at the newest line, scrolls to it once in the next frame, not while the message is handled", async () => {

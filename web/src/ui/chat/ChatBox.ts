@@ -1381,7 +1381,7 @@ export class ChatBox {
     lines.replaceChildren(...last.map((entry) => this.tick(entry, me)));
   }
 
-  /** One of the folded ticker's lines: the speaker's name and their words on one row, cut with "…". */
+  /** One of the folded ticker's messages: the speaker's level and name and their words, on two rows at most (chat-ticker.css). */
   private tick(entry: ChatEntry, me: string | null): HTMLElement {
     const row = document.createElement("span");
     row.className = "chat-box__tick";
@@ -1396,6 +1396,14 @@ export class ChatBox {
       badge.textContent = entry.gm ? "GM" : "Mod";
       row.append(badge);
       row.classList.add(entry.gm ? "chat-box__tick--gm" : "chat-box__tick--mod");
+    }
+    const level = levelOf(entry.name);
+    if (level !== null) {
+      const chip = document.createElement("span");
+      chip.className = "chat-box__tick-lv";
+      chip.textContent = level;
+      chip.title = `Level ${level}`;
+      row.append(chip);
     }
     if (entry.own) row.classList.add("chat-box__tick--own");
     else if (mentions(entry.body, me)) row.classList.add("chat-box__tick--mention");
