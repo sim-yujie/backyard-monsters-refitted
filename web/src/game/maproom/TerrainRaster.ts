@@ -28,6 +28,8 @@ export class TerrainRaster {
   /** The raster on every lap in view (`wrap.ts`), all of the one texture. */
   readonly laps: LapCopies;
 
+  /** The raster's sprites, one a lap; `sprite` is the first. */
+  private readonly sprites: Sprite[] = [];
   private readonly canvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D;
   private readonly image: ImageData;
@@ -51,13 +53,11 @@ export class TerrainRaster {
     this.source = new CanvasSource({ resource: this.canvas, scaleMode: "nearest" });
     this.sprite = new Sprite(new Texture({ source: this.source }));
 
-    this.fitGrid();
     this.laps = new LapCopies((index) => {
-      if (index === 0) return this.sprite;
-      const copy = new Sprite(this.sprite.texture);
-      copy.position.copyFrom(this.sprite.position);
-      copy.scale.copyFrom(this.sprite.scale);
-      return copy;
+      const sprite = index === 0 ? this.sprite : new Sprite(this.sprite.texture);
+      this.sprites.push(sprite);
+      this.fitGrid();
+      return sprite;
     });
   }
 
@@ -69,8 +69,10 @@ export class TerrainRaster {
    * either way, being well under a pixel at the zooms this layer shows.
    */
   fitGrid(): void {
-    this.sprite.position.set(-mapRoomGrid.colStep / 2, -mapRoomGrid.rowStep / 2);
-    this.sprite.scale.set(mapRoomGrid.colStep, mapRoomGrid.rowStep);
+    for (const sprite of this.sprites) {
+      sprite.position.set(-mapRoomGrid.colStep / 2, -mapRoomGrid.rowStep / 2);
+      sprite.scale.set(mapRoomGrid.colStep, mapRoomGrid.rowStep);
+    }
   }
 
   /** Writes one area response into the texture. */

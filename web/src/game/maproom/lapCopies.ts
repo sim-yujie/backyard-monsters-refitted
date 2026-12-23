@@ -1,5 +1,5 @@
 import { Container } from "pixi.js";
-import { LAP_ZERO, lapOffset, type Lap } from "./wrap";
+import { LAP_ZERO, lapOffset, lapSize, type Lap } from "./wrap";
 
 /**
  * One map-wide layer (the far raster, the attack range, the outlines) seen on every lap in view
@@ -19,7 +19,9 @@ export class LapCopies {
 
   /** Stands the layer on these laps. Cheap to call every frame; true when they changed. */
   show(laps: readonly Lap[]): boolean {
-    const key = laps.map((lap) => `${lap.col},${lap.row}`).join(";");
+    // The lap's size too: it changes once the map knows the world's hex shape.
+    const size = lapSize();
+    const key = `${size.width}x${size.height}:${laps.map((lap) => `${lap.col},${lap.row}`).join(";")}`;
     if (key === this.key) return false;
     this.key = key;
     while (this.copies.length < laps.length) {

@@ -1,5 +1,8 @@
+// @vitest-environment jsdom
 import { Container, Graphics } from "pixi.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { mapRoomGrid, setHexShape } from "@/game/HexGrid";
+import { TerrainRaster } from "./TerrainRaster";
 import { LapCopies } from "./lapCopies";
 import { LiveChunk, type LiveSource } from "./live/LiveChunk";
 import { paintOrder } from "./ground";
@@ -41,5 +44,28 @@ describe("LiveChunk on another lap", () => {
     chunk.moveTo({ x: 0, y: 0 });
     expect(early.position.x).toBe(0);
     expect(early.zIndex).toBeCloseTo(paintOrder(2, 3) + 0.6, 3);
+  });
+});
+
+describe("the far raster across the edge", () => {
+  it("has every copy the world's size, also ones made before the map knew its hex shape", () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      createImageData: (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
+      putImageData: () => undefined,
+    } as never);
+    setHexShape("flat");
+    const raster = new TerrainRaster();
+    const corner = lapsIn({ minCol: -5, maxCol: 5, minRow: -5, maxRow: 5 });
+    raster.laps.show(corner);
+    setHexShape("pointy");
+    raster.fitGrid();
+    raster.laps.show(corner);
+    const size = lapSize();
+    const stands = raster.laps.container.children;
+    expect(stands.map((stand) => [stand.position.x, stand.position.y])).toEqual([[-size.width, -size.height], [-size.width, 0], [0, -size.height], [0, 0]]);
+    for (const stand of stands) expect([stand.children[0]!.scale.x, stand.children[0]!.scale.y]).toEqual([mapRoomGrid.colStep, mapRoomGrid.rowStep]);
+    raster.destroy();
+    setHexShape("flat");
+    vi.restoreAllMocks();
   });
 });
