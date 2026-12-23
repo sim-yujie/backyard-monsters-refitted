@@ -50,7 +50,7 @@ export const setViewButtons = (on: boolean, store: Storage | null = storage()): 
   }
 };
 
-/** The painted buttons (owner, 23 Dec 2026), the dock's disc without its yellow band: `web/public/ui/view/<name>.webp`. */
+/** The painted buttons (owner, 23 Dec 2026), on the dock's disc, no word: `web/public/ui/view/<name>.webp`. */
 export const VIEW_ART = ["zoom-in", "zoom-out", "sound", "sound-off", "fullscreen", "fullscreen-off"] as const;
 export type ViewArtName = (typeof VIEW_ART)[number];
 

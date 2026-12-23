@@ -14,9 +14,11 @@ shares one rim, one band, one lettering; only the icon and the word change.
 
     python3 make.py            # all buttons, both looks -> out/<look>/<name>.png + game files
     python3 make.py --sheet    # also the side-by-side rows (sheets/row-<look>.png)
-    python3 make.py --plain    # the set the game shows since beta 13 (owner, 20 Dec 2026): Modern with the
-                               # band left blank, as the game writes the word itself, straight and larger
-                               # (dockArt.ts) -> web/public/ui/dock/plain/<name>.webp
+    python3 make.py --bare     # the set the game shows since beta 13 (owner, 23 Dec 2026): no band at all, as
+                               # the game writes the word itself on its own plate (dockArt.ts), so the icon
+                               # is larger; blank discs r3/sheet.png -> web/public/ui/dock/bare/<name>.webp
+    python3 make.py --view     # the small view buttons (zoom, sound, full screen), painted whole in
+                               # v1/sheet.png -> web/public/ui/view/<name>.webp
 
 Game files: web/public/ui/dock/<look>/<name>.webp at 3x the phone's CSS size of that button's disc
 (DISC_CSS), i.e. at least 2x of the desktop's.
@@ -282,7 +284,7 @@ def word_layer(word, look, side, cy, R):
     return out
 
 
-def build_button(name, spec, look, kit, icon_set, shapes, worded=True):
+def build_button(name, spec, look, kit, icon_set, shapes):
     word, icon_name, base_kind, size = spec
     icon_name = icon_name.format(look=look)
     side = DISC_CSS[size] * SCALE
@@ -312,8 +314,6 @@ def build_button(name, spec, look, kit, icon_set, shapes, worded=True):
         else:
             cy_icon = (0.07 * side + band_y) / 2 + 0.015 * side
         out.alpha_composite(ic, (round(side / 2 - ic.width / 2), round(cy_icon - ic.height / 2)))
-    if not worded:
-        return out, 0
     w = word_layer(word, look, side, cy, R)
     # The word stays inside the band: every inked px on the allowed area, eroded by MARGIN.
     room = allowed(side, top, look, base)
@@ -328,7 +328,73 @@ def build_button(name, spec, look, kit, icon_set, shapes, worded=True):
     return out, (span[2] - span[0]) / side
 
 
+# The word's plate (dock-art.css) covers the disc's foot from about here down.
+PLATE_TOP = 0.80
+# The right-hand column's discs are small and the plate is not, so there it covers more of the disc: icons higher.
+COLUMN = {"board", "settings", "mail", "shop", "layout"}
+
+
+def softer(p):
+    """The blank slate came out a little violet: towards the grey-blue the other buttons had."""
+    r, g, b = p[:3]
+    if b > r + 18 and g < 135 and b < 190:
+        return (round(r * 1.16), round(g * 1.12), round(b * 0.93))
+    return (r, g, b)
+
+
+def round_cut(cell, radius):
+    """A disc centred in its cell, cut with a smooth circle (no magenta left on its rim)."""
+    w, h = cell.size
+    im = cell.convert("RGB")
+    im.putdata([softer(p) for p in im.getdata()])
+    mask = Image.new("L", (w * 4, h * 4), 0)
+    box = [(w / 2 - radius) * 4, (h / 2 - radius) * 4, (w / 2 + radius) * 4, (h / 2 + radius) * 4]
+    ImageDraw.Draw(mask).ellipse(box, fill=255)
+    im.putalpha(mask.resize((w, h), Image.LANCZOS))
+    r = math.ceil(radius)
+    return im.crop((w // 2 - r, h // 2 - r, w // 2 + r, h // 2 + r))
+
+
+def bare():
+    sheet = Image.open(os.path.join(HERE, "r3/sheet.png")).convert("RGB")
+    discs = {"plain": round_cut(sheet.crop((0, 0, 768, 1024)), 349), "build": round_cut(sheet.crop((768, 0, 1536, 1024)), 349)}
+    icon_set = icons()
+    out_dir = os.path.join(OUT_GAME, "bare")
+    os.makedirs(out_dir, exist_ok=True)
+    for name, (_, icon_name, kind, size) in {**BUTTONS, **EXTRA}.items():
+        icon_name = icon_name.format(look="modern")
+        side = DISC_CSS[size] * SCALE
+        out = discs[kind].resize((side, side), Image.LANCZOS)
+        icon = game_icon(icon_name.removeprefix("game:"), "modern") if ":" in icon_name else icon_set[icon_name]
+        fit = ICON_FIT.get(icon_name, 1.0)
+        bw, bh = 0.66 * side * fit, (0.53 if name in COLUMN else 0.60) * side * fit
+        k = min(bw / icon.width, bh / icon.height)
+        area = icon.getchannel("A").point(lambda v: 1 if v > 127 else 0).histogram()[1] * k * k
+        k *= min(1.0, (0.58 * bw * bh / max(area, 1)) ** 0.5)
+        ic = icon.resize((round(icon.width * k), round(icon.height * k)), Image.LANCZOS)
+        # In the middle of what the plate leaves free; Collect's arrow high, its amount stands under it.
+        mid = 0.24 if icon_name == "collect" else 0.365 if name in COLUMN else (0.05 + PLATE_TOP) / 2 + 0.01
+        out.alpha_composite(ic, (round(side / 2 - ic.width / 2), round(mid * side - ic.height / 2)))
+        out.save(os.path.join(out_dir, f"{name}.webp"), "WEBP", quality=90, method=6)
+
+
+def view():
+    sheet = Image.open(os.path.join(HERE, "v1/sheet.png")).convert("RGB")
+    out_dir = os.path.join(OUT_GAME, "..", "view")
+    os.makedirs(out_dir, exist_ok=True)
+    for i, name in enumerate(["zoom-in", "zoom-out", "sound", "sound-off", "fullscreen", "fullscreen-off"]):
+        x, y = 512 * (i % 3), 512 * (i // 3)
+        im = round_cut(sheet.crop((x, y, x + 512, y + 512)), 221.5).resize((144, 144), Image.LANCZOS)
+        im.save(os.path.join(out_dir, f"{name}.webp"), "WEBP", quality=90, method=6)
+
+
 def main():
+    if "--bare" in sys.argv or "--view" in sys.argv:
+        if "--bare" in sys.argv:
+            bare()
+        if "--view" in sys.argv:
+            view()
+        return
     kit = bases()
     icon_set = icons()
     shapes = {}
@@ -338,14 +404,6 @@ def main():
         print(f"{key[0]:8s} {key[1]:6s} band top {top[len(top) // 2]:.3f}")
     made = {}
     only = [a for a in sys.argv[1:] if not a.startswith("--")]
-    if "--plain" in sys.argv:
-        os.makedirs(os.path.join(OUT_GAME, "plain"), exist_ok=True)
-        for name, spec in {**BUTTONS, **EXTRA}.items():
-            if only and name not in only:
-                continue
-            im, _ = build_button(name, spec, "modern", kit, icon_set, shapes, worded=False)
-            im.save(os.path.join(OUT_GAME, "plain", f"{name}.webp"), "WEBP", quality=90, method=6)
-        return
     for look in ("modern", "classic"):
         os.makedirs(os.path.join(HERE, "out", look), exist_ok=True)
         os.makedirs(os.path.join(OUT_GAME, look), exist_ok=True)
