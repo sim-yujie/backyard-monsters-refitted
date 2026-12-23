@@ -96,7 +96,7 @@ export class RelocateDialog {
     this.confirmText = text("p", "takeover-dialog__confirm-text", "");
     this.backButton = button("Back", "btn btn--ghost takeover-dialog__back");
     this.backButton.addEventListener("click", () => this.setStep("choose"));
-    this.confirmButton = button(RELOCATE_TEXT.button, "btn btn--danger takeover-dialog__go");
+    this.confirmButton = button(RELOCATE_TEXT.button, "btn btn--primary takeover-dialog__go");
     this.confirmButton.addEventListener("click", () => void this.go());
     const actions = document.createElement("div");
     actions.className = "takeover-dialog__actions";
@@ -137,7 +137,7 @@ export class RelocateDialog {
         const item = document.createElement("li");
         item.classList.toggle("relocate-dialog__tile--short", short.includes(key));
         item.append(resourceAmount(key, this.price));
-        if (held) item.append(text("span", "relocate-dialog__held", `You have ${formatAmount(Number(held[key] ?? 0))}`));
+        if (held) item.append(text("span", "relocate-dialog__held", `Have ${formatAmount(Number(held[key] ?? 0))}`));
         return item;
       }),
     );

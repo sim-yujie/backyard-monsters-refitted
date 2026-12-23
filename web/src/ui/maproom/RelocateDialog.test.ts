@@ -62,7 +62,7 @@ describe("RelocateDialog", () => {
     expect(host.querySelectorAll(".takeover-dialog__cost li")).toHaveLength(4);
     expect(host.querySelector(".takeover-dialog__cost")?.textContent).toContain("30,900,000");
     expect(host.querySelector(".relocate-dialog__reason")?.textContent).toBe("Price: 30M + 1% for each outpost you own.");
-    expect(host.textContent).toContain("You have 500,000,000");
+    expect(host.textContent).toContain("Have 500,000,000");
     expect(host.textContent).not.toContain("Shiny");
     expect(buttonNamed("Pay 30.9M of each").disabled).toBe(false);
   });
@@ -85,8 +85,8 @@ describe("RelocateDialog", () => {
     open({ held: () => ({ ...RICH, r2: 5, r4: 30_899_999 }) });
     const short = [...host.querySelectorAll(".relocate-dialog__tile--short")].map((tile) => tile.textContent);
     expect(short).toHaveLength(2);
-    expect(short[0]).toContain("You have 5");
-    expect(short[1]).toContain("You have 30,899,999");
+    expect(short[0]).toContain("Have 5");
+    expect(short[1]).toContain("Have 30,899,999");
     expect(host.querySelector(".takeover-dialog__short")?.textContent).toBe("Not enough Pebbles and Goo.");
     expect(buttonNamed("Pay 30.9M of each").disabled).toBe(true);
   });
@@ -94,7 +94,7 @@ describe("RelocateDialog", () => {
   it("cannot be paid while the player's resources are not known", () => {
     open({ held: () => null });
     expect(buttonNamed("Pay 30.9M of each").disabled).toBe(true);
-    expect(host.textContent).not.toContain("You have");
+    expect(host.textContent).not.toContain("Have ");
   });
 
   it("a price that went up meanwhile: nothing moves, the new price shows and is what is paid next", async () => {

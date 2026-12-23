@@ -110,13 +110,13 @@ const baseOf = (deal: Pick<InviteDeal, "shared">): number => (deal.shared ? INVI
  */
 export const invitedPays = (deal: InviteDeal): number => deal.price ?? baseOf(deal);
 
-/** Accept's second step: its button, "Pay 15,450,000 of each resource". */
-export const invitePayLabel = (deal: InviteDeal): string => `Pay ${movePriceText(invitedPays(deal))}`;
+/** Accept's second step: its button. The price is in the words above it. */
+export const INVITE_PAY_LABEL = "Pay and move";
 
-/** Accept's second step: what happens and why it costs that. */
+/** Accept's second step: what happens, the price and why it is that. */
 export const invitePayDetail = (deal: InviteDeal, otherName: string, cell: OffsetCell | null): string =>
-  `Your main yard moves${cell ? ` to (${cell.col}, ${cell.row})` : ""} at once. ` +
-  `The price is ${movePriceReason(baseOf(deal))}. ` +
+  `Your main yard moves${cell ? ` to (${cell.col}, ${cell.row})` : ""} at once, for ` +
+  `${movePriceText(invitedPays(deal))} (${movePriceReason(baseOf(deal))}). ` +
   (deal.shared ? `${otherName} pays their own share. ` : "") +
   "Your outposts stay yours, and wild monsters claim your old spot. It cannot be undone.";
 

@@ -721,7 +721,8 @@ describe("invitations to move in the mailbox (#205)", () => {
     click(actions(host)[0]);
     await settle();
     expect(stateOf(host)).toBe("Your price");
-    expect(labels(host)).toEqual(["Pay 15,300,000 of each resource", "Back"]);
+    expect(card(host)?.textContent).toContain("for 15,300,000 of each resource");
+    expect(labels(host)).toEqual(["Pay and move", "Back"]);
     expect(api.answered).toEqual([]);
 
     click(actions(host)[0]);
@@ -769,7 +770,8 @@ describe("invitations to move in the mailbox (#205)", () => {
 
     expect(stateOf(host)).toBe("New price");
     expect(card(host)?.textContent).toContain("Your share is now 15,450,000");
-    expect(labels(host)).toEqual(["Pay 15,450,000 of each resource", "Back"]);
+    expect(card(host)?.textContent).toContain("for 15,450,000 of each resource");
+    expect(labels(host)).toEqual(["Pay and move", "Back"]);
     click(actions(host)[0]);
     await settle();
     expect(api.answered).toEqual([

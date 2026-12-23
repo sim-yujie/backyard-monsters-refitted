@@ -4,7 +4,6 @@ import {
   inviteCard,
   inviteIndex,
   invitePayDetail,
-  invitePayLabel,
   inviteSharePays,
   inviteState,
   inviteTag,
@@ -110,10 +109,9 @@ describe("the invitation's card", () => {
     expect(detail({ shared: false, price: null, hostShiny: false })).toContain("replaced by their yard. It lapses");
   });
 
-  it("the price step: the button, what happens and why it costs that", () => {
-    expect(invitePayLabel(DEAL)).toBe("Pay 15,450,000 of each resource");
+  it("the price step: what happens, the price and why it costs that", () => {
     expect(invitePayDetail(DEAL, "Bramblefoot", CELL)).toBe(
-      "Your main yard moves to (241, 208) at once. The price is 15M + 1% for each outpost you own. " +
+      "Your main yard moves to (241, 208) at once, for 15,450,000 of each resource (15M + 1% for each outpost you own). " +
         "Bramblefoot pays their own share. Your outposts stay yours, and wild monsters claim your old spot. It cannot be undone.",
     );
     expect(inviteSharePays(15_150_000)).toBe("15,150,000 of each resource (15M + 1% for each outpost you own)");

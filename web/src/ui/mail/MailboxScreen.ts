@@ -37,6 +37,7 @@ import {
 } from "@/game/mail/truce";
 import {
   INVITE_ABOUT,
+  INVITE_PAY_LABEL,
   INVITE_SUBJECT,
   INVITE_TEXT,
   INVITE_WARNING,
@@ -45,7 +46,6 @@ import {
   invitedPays,
   inviteIndex,
   invitePayDetail,
-  invitePayLabel,
   inviteSharePays,
   inviteState,
   inviteTag,
@@ -911,7 +911,7 @@ export class MailboxScreen {
       detail: `${changed}${changed && " "}${invitePayDetail(deal, thread.otherName, cell)}`,
       actions: [
         {
-          label: invitePayLabel(deal),
+          label: INVITE_PAY_LABEL,
           style: "primary",
           run: async () => {
             const result = await this.acceptInvite(thread, invitedPays(deal));
