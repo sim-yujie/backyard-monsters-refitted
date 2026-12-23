@@ -24,7 +24,8 @@
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--colour-danger);
   border-radius: var(--radius-md);
-  background: var(--colour-danger-soft);
+  /* Dark behind the red words: the frame's seams ran through them. */
+  background: rgb(22 10 12 / 72%);
   color: var(--colour-danger);
   font-size: var(--text-sm);
   line-height: var(--leading-normal);
@@ -75,6 +76,103 @@
 
 .relocate-dialog__lost-count {
   font-weight: 700;
+}
+
+/* Each resource: the price, and under it what the player holds, red when short. */
+.relocate-dialog .takeover-dialog__cost li {
+  display: grid;
+  gap: 2px;
+  background: rgb(12 16 22 / 70%);
+}
+
+.relocate-dialog__held {
+  color: var(--colour-text-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.relocate-dialog .takeover-dialog__cost .relocate-dialog__tile--short {
+  border-color: var(--colour-danger);
+}
+
+.relocate-dialog__tile--short .relocate-dialog__held {
+  color: var(--colour-danger);
+  font-weight: 700;
+}
+
+.relocate-dialog__reason {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.relocate-dialog__choice {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.relocate-dialog__pay {
+  min-height: 46px;
+}
+
+/* Back and the move side by side, never one above the other. */
+.relocate-dialog .takeover-dialog__actions {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.relocate-dialog .takeover-dialog__actions > .btn {
+  min-height: 46px;
+}
+
+/* An upright phone: "120,000,000" beside its icon keeps inside the tile. */
+@media (max-width: 620px) {
+  .relocate-dialog .takeover-dialog__cost .res-amount {
+    font-size: var(--text-sm);
+  }
+}
+
+@media (max-width: 380px) {
+  .relocate-dialog__held {
+    white-space: normal;
+  }
+}
+
+/* A phone on its side: wider, the four resources in one row, and without the
+   line under the title, so the price and the button show unscrolled. */
+@media (max-height: 500px) and (min-width: 621px) {
+  .takeover-dialog.relocate-dialog {
+    width: min(100%, 800px);
+    max-width: 800px;
+  }
+
+  .relocate-dialog .takeover-dialog__lead {
+    display: none;
+  }
+
+  .relocate-dialog .panel__body {
+    gap: var(--space-2);
+  }
+
+  .relocate-dialog .takeover-dialog__cost .res-amount {
+    font-size: var(--text-sm);
+  }
+}
+
+/* Four across only where "120,000,000" fits its tile; narrower keeps two by two. */
+@media (max-height: 500px) and (min-width: 660px) {
+  .relocate-dialog .takeover-dialog__cost {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .relocate-dialog .takeover-dialog__cost li {
+    padding-inline: var(--space-1);
+  }
+
+  .relocate-dialog .takeover-dialog__cost .res-amount img {
+    width: 20px;
+    height: 20px;
+  }
 }
 
 /* ── Move to a random spot (#366) ───────────────────────────────────────── */

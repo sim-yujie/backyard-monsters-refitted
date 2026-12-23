@@ -20,8 +20,9 @@ import type { ApiEnvelope } from "./types";
  *   truce to a base's owner, from the map, in a new thread (#203).
  * - `POST /api/:apiVersion/player/reportmessagethread { threadid, reason }`: blocks
  *   the thread's other player; their threads disappear from the list.
- * - `POST /base/migratetofriend { threadid, shiny }`: accepts the thread's
- *   invitation to move, at the server's price; `shiny` "1" pays in Shiny (#205).
+ * - `POST /base/migratetofriend { threadid, price }`: accepts the thread's
+ *   invitation to move (#205), at the server's price; `price` is the one the
+ *   player was shown, and a higher one is refused.
  * - `POST /base/rejectmigratetofriend { threadid }`: declines it (#205).
  * - `GET  /api/:apiVersion/player/mailstatus`: the unread count and the newest
  *   unread message, for the live mail pop-up (owner, beta 7), and whether the
@@ -74,10 +75,16 @@ export interface MailMessage {
    */
   readonly migratestate?: string | null;
   /**
-   * An invitation to move: how the one who invited pays their share, "shiny"
-   * or "resources" (beta 7, both players pay). Null on one sent before.
+   * An invitation to move: how the one who invited pays their share,
+   * "resources", or "shiny" on one sent before Beta 13. Null on one sent
+   * before both players paid.
    */
   readonly hostpayment?: string | null;
+  /**
+   * What the reader pays if it is accepted now (Beta 13): of each resource, or
+   * in Shiny for the sender of a "shiny" one. Null when they pay nothing.
+   */
+  readonly moveprice?: number | null;
   /** When that invitation lapses unanswered, unix seconds (#205). */
   readonly migrateexpire?: number | null;
   /**
@@ -241,7 +248,7 @@ interface SendResponse extends ApiEnvelope {
 /** What a send gives back: the thread it went into, or why it did not go. */
 export type SendResult =
   | { readonly ok: true; readonly threadid: number }
-  | { readonly ok: false; readonly reason: string };
+  | { readonly ok: false; readonly reason: string; readonly price?: number };
 
 /**
  * What a send is: a message, a truce proposed or answered in a thread (#203),
@@ -267,17 +274,14 @@ export interface Outgoing {
   readonly type?: MailSendType;
   /** An invitation's outpost (#205). */
   readonly baseid?: string;
-  /** An invitation: how the one inviting pays their share (beta 7). */
-  readonly hostpayment?: InvitePayment;
+  /** An invitation: the share of each resource the one inviting was shown (Beta 13). */
+  readonly hostprice?: number;
 }
 
-/** How a share of an invitation to move is paid: 15,000,000 of each resource, or 750 Shiny (#205, beta 7). */
-export type InvitePayment = "resources" | "shiny";
-
-/** An invitation's answer: the main yard's new cell once accepted, or why it did not go. */
+/** An invitation's answer: the main yard's new cell once accepted, or why it did not go, with the new price if it changed. */
 export type InviteAnswer =
   | { readonly ok: true; readonly coords: readonly [number, number] | null }
-  | { readonly ok: false; readonly reason: string };
+  | { readonly ok: false; readonly reason: string; readonly price?: number };
 
 interface AcceptInviteResponse extends ApiEnvelope {
   coords?: [number, number];
@@ -292,8 +296,8 @@ export interface MailApi {
   /** Proposes a truce to a base's owner, in a new thread (#203). */
   requestTruce(baseid: string, message: string): Promise<SendResult>;
   block(threadid: number): Promise<void>;
-  /** Accepts the thread's invitation to move: the main yard moves onto the outpost (#205). */
-  acceptInvite(threadid: number, payment: InvitePayment): Promise<InviteAnswer>;
+  /** Accepts the thread's invitation to move, at the price shown: the main yard moves onto the outpost (#205). */
+  acceptInvite(threadid: number, price: number): Promise<InviteAnswer>;
   /** Declines the thread's invitation to move (#205). */
   declineInvite(threadid: number): Promise<InviteAnswer>;
   /** The unread count, the newest unread message and whether the player is a moderator. Absent in older test fakes. */
@@ -323,6 +327,12 @@ export const sendRefusal = (caught: unknown): string => {
     return "The message was not sent. That player cannot be written to.";
   }
   return "The message was not sent.";
+};
+
+/** The new price a soft refusal carries (`{ error: 1, price }`), to spread into its answer. */
+const newPrice = (caught: unknown): { price?: number } => {
+  const price = caught instanceof ApiError ? (caught.body as { price?: unknown } | undefined)?.price : undefined;
+  return typeof price === "number" ? { price } : {};
 };
 
 /** Why a block did not go: the server's words (too many reports, #323), else a plain one. */
@@ -389,13 +399,13 @@ export const mailApi: MailApi = {
         message: outgoing.message,
         type: outgoing.type ?? "message",
         ...(outgoing.baseid !== undefined && { baseid: outgoing.baseid }),
-        ...(outgoing.hostpayment !== undefined && { hostpayment: outgoing.hostpayment }),
+        ...(outgoing.hostprice !== undefined && { hostprice: String(outgoing.hostprice) }),
         // Required by the route's schema and never read (`docs/server-api.md`).
         targetbaseid: "0",
       });
       return { ok: true, threadid: Number(response.threadid ?? outgoing.threadid) };
     } catch (caught) {
-      return { ok: false, reason: sendRefusal(caught) };
+      return { ok: false, reason: sendRefusal(caught), ...newPrice(caught) };
     }
   },
   requestTruce: async (baseid, message) => {
@@ -410,17 +420,17 @@ export const mailApi: MailApi = {
     // The route requires a reason and stores none; Flash sent "block".
     await post(BLOCK_PATH, { threadid: String(threadid), reason: "block" });
   },
-  acceptInvite: async (threadid, payment) => {
+  acceptInvite: async (threadid, price) => {
     try {
       const response = await post<AcceptInviteResponse>(ACCEPT_INVITE_PATH, {
         threadid: String(threadid),
-        // Only which button was pressed: the price is the server's.
-        shiny: payment === "shiny" ? "1" : "0",
+        // What the player was shown: the server charges its own price, and refuses if that is higher.
+        price: String(price),
       });
       const [x, y] = response.coords ?? [];
       return { ok: true, coords: Number.isInteger(x) && Number.isInteger(y) ? [x!, y!] : null };
     } catch (caught) {
-      return { ok: false, reason: answerRefusal(caught) };
+      return { ok: false, reason: answerRefusal(caught), ...newPrice(caught) };
     }
   },
   declineInvite: async (threadid) => {

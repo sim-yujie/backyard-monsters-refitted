@@ -9,7 +9,7 @@ import { allianceInviteFields } from "../alliance/inviteMail.js";
 import { cardOf, CARD_COLUMNS, CARD_JOIN, placeholders, type CardRow } from "../friends/friendViews.js";
 import { ATTACK_NOTICE_TYPES } from "../maproom/v2/outpostNotices.js";
 import { DELETED_PLAYER_NAME } from "../privacy/deleteAccount.js";
-import { findInviteOutposts, inviteFields } from "./inviteRules.js";
+import { findInviteOutposts, inviteFields, inviteViewer } from "./inviteRules.js";
 import { previewText } from "./mailStatus.js";
 import { isGameTeamSender, moderatorsAmong } from "./modMail.js";
 import { onlinePlayers } from "../user/online.js";
@@ -292,10 +292,11 @@ const messagesOf = async (
   const byId = new Map(rows.map((row) => [row.id, row]));
   const threadsById = new Map(threads.map((thread) => [thread.threadid, thread]));
   const truceIds = threads.flatMap((thread) => (thread.truce_id ? [thread.truce_id] : []));
-  const [truces, outposts, alliances] = await Promise.all([
+  const [truces, outposts, alliances, viewer] = await Promise.all([
     truceIds.length ? em.find(Truce, { id: { $in: truceIds } }) : [],
     findInviteOutposts(em, rows.filter((row) => row.messagetype === MessageType.MIGRATE_REQUEST).map((row) => row.baseid)),
     allianceInviteFields(em, rows.map((row) => row.allianceinviteid)),
+    inviteViewer(em, me),
   ]);
   const trucesById = new Map(truces.map((truce) => [truce.id, truce]));
 
@@ -317,7 +318,7 @@ const messagesOf = async (
           trucestate: current ? (thread?.trucestate ?? null) : null,
           truceexpire: current && truce ? truceEndsAt(truce) : null,
         }),
-        ...(message.messagetype === MessageType.MIGRATE_REQUEST && inviteFields(message, outposts, now)),
+        ...(message.messagetype === MessageType.MIGRATE_REQUEST && inviteFields(message, outposts, now, viewer)),
         ...(message.allianceinviteid != null && alliances.get(message.allianceinviteid)),
       },
     ];

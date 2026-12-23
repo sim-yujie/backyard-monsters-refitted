@@ -5,14 +5,15 @@ import { User } from "../../database/models/user.model.js";
 import { WorldMapCell } from "../../database/models/worldmapcell.model.js";
 import { postgres } from "../../server.js";
 import { inviteExistsErr } from "../../errors/errors.js";
-import { chargeRelocation, relocateTargetRefusal } from "../maproom/v2/relocateRules.js";
-import { isShinyLocked } from "../user/shinyLock.js";
+import { INVITE_BASE, inviteMovePrice } from "../../game-rules/maproom/movePrice.js";
+import { chargeMove, costsMoreThanShown, relocateTargetRefusal } from "../maproom/v2/relocateRules.js";
 import {
-  INVITE_PRICE,
   InviteState,
-  type HostPayment,
+  OLD_HOST_SHARE,
+  invitePriceChanged,
   inviteRefusal,
   inviteSendRefusal,
+  inviteTooDear,
   openInviteFilter,
   type InviteSoftRefusal,
 } from "./inviteRules.js";
@@ -23,7 +24,8 @@ export interface InviteMessageFields {
   worldid: string;
   coords: number[];
   migratestate: InviteState.REQUESTED;
-  hostpayment: HostPayment;
+  hostpayment: "resources";
+  hostprice: number;
 }
 
 /**
@@ -34,16 +36,18 @@ export interface InviteMessageFields {
  *   would need to move onto it themselves (`relocateTargetRefusal`).
  * - The invited player is someone else, on Map Room 2, in the outpost's
  *   world. Being in an alliance no longer matters (design v5 §12).
- * - The inviter can pay their share ({@link INVITE_PRICE}) the way they chose
- *   right now; it is charged only when the invitation is accepted, and
- *   checked again then.
+ * - The inviter's share (`inviteMovePrice`, by their own outposts) is not more
+ *   than they were shown, and they can pay it right now. It is charged only
+ *   when the invitation is accepted, checked again then, and never more than
+ *   the price kept here as `hostprice`.
  * - The outpost has no invitation still waiting: `inviteExistsErr`.
  *
  * @param inviterId - The authenticated user's ID
  * @param invitedId - The message's recipient
  * @param baseid - The outpost, as the client names it
  * @param now - Unix seconds
- * @param hostpayment - How the inviter pays their share
+ * @param offer - What the page posted: the share it showed (`hostprice`), or,
+ *   from before Beta 13, how it would pay (`hostpayment`)
  * @returns The soft refusal to send, or the fields the message carries
  */
 export const handleInviteRequest = async (
@@ -51,7 +55,7 @@ export const handleInviteRequest = async (
   invitedId: number,
   baseid: string | undefined,
   now: number,
-  hostpayment: HostPayment = "resources"
+  offer: { hostpayment?: "shiny" | "resources"; hostprice?: number } = {}
 ): Promise<{ refusal: InviteSoftRefusal } | { fields: InviteMessageFields }> => {
   const em = postgres.em;
 
@@ -92,12 +96,12 @@ export const handleInviteRequest = async (
 
   if (refusal) return { refusal: inviteRefusal(refusal, "inviter") };
 
-  if (hostpayment === "shiny") {
-    const inviter = await em.findOne(User, { userid: inviterId }, { fields: ["shiny_locked"] });
-    if (inviter && isShinyLocked(inviter as User)) return { refusal: inviteRefusal("hostShinyLocked", "inviter") };
-  }
-  const share = chargeRelocation({ credits: inviterMain!.credits, resources: inviterMain!.resources }, hostpayment, INVITE_PRICE);
-  if (!share.ok) return { refusal: inviteRefusal(share.reason, "inviter") };
+  if (offer.hostpayment === "shiny") return { refusal: inviteRefusal("shinyGone", "inviter") };
+
+  const price = inviteMovePrice(inviterMain!.outposts.length);
+  if (costsMoreThanShown(price, offer.hostprice, OLD_HOST_SHARE.resources))
+    return { refusal: invitePriceChanged(price, INVITE_BASE, "inviter", offer.hostprice === undefined) };
+  if (!chargeMove(inviterMain!.resources, price).ok) return { refusal: inviteTooDear(price, inviterMain!) };
 
   if (await em.findOne(Message, { ...openInviteFilter(now), baseid: outpost!.baseid })) throw inviteExistsErr();
 
@@ -107,7 +111,8 @@ export const handleInviteRequest = async (
       worldid: cell!.world.uuid,
       coords: [cell!.x, cell!.y],
       migratestate: InviteState.REQUESTED,
-      hostpayment,
+      hostpayment: "resources",
+      hostprice: price,
     },
   };
 };

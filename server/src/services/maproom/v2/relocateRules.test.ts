@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
-  RELOCATE_RESOURCE_COST,
-  RELOCATE_SHINY_COST,
-  chargeRelocation,
+  OLD_PAGE_MOVE_PRICE,
+  chargeMove,
+  costsMoreThanShown,
   mainYardHealth,
   randomRelocateRefusal,
   relocateTargetRefusal,
@@ -155,38 +155,32 @@ describe("relocateTargetRefusal", () => {
   });
 });
 
-describe("chargeRelocation", () => {
-  const rich = { r1: 40_000_000, r2: 40_000_000, r3: 40_000_000, r4: 40_000_000, r1max: 99 };
+describe("chargeMove", () => {
+  const rich = { r1: 130_000_000, r2: 130_000_000, r3: 130_000_000, r4: 130_000_000, r1max: 99 };
 
-  test("resources: 30,000,000 of each of r1..r4, the caps left alone", () => {
-    const charge = chargeRelocation({ credits: 10, resources: rich }, "resources");
-    expect(charge).toEqual({
+  test("the price of each of r1..r4, the caps left alone", () => {
+    expect(chargeMove(rich, 120_000_000)).toEqual({
       ok: true,
-      credits: 10,
       resources: { r1: 10_000_000, r2: 10_000_000, r3: 10_000_000, r4: 10_000_000, r1max: 99 },
     });
-    expect(rich.r1).toBe(40_000_000);
+    expect(rich.r1).toBe(130_000_000);
   });
 
-  test("resources: one short resource refuses the lot", () => {
-    expect(
-      chargeRelocation({ credits: 0, resources: { ...rich, r3: RELOCATE_RESOURCE_COST - 1 } }, "resources")
-    ).toEqual({ ok: false, reason: "notEnoughResources" });
-    expect(chargeRelocation({ credits: 0, resources: null }, "resources")).toEqual({
-      ok: false,
-      reason: "notEnoughResources",
-    });
+  test("one short resource refuses the lot", () => {
+    expect(chargeMove({ ...rich, r3: 119_999_999 }, 120_000_000)).toEqual({ ok: false, reason: "notEnoughResources" });
+    expect(chargeMove(null, 1)).toEqual({ ok: false, reason: "notEnoughResources" });
+  });
+});
+
+describe("costsMoreThanShown", () => {
+  test("only a price above the one shown is refused; a lower one is charged", () => {
+    expect(costsMoreThanShown(30_600_000, 30_300_000, OLD_PAGE_MOVE_PRICE)).toBe(true);
+    expect(costsMoreThanShown(30_300_000, 30_300_000, OLD_PAGE_MOVE_PRICE)).toBe(false);
+    expect(costsMoreThanShown(30_000_000, 30_300_000, OLD_PAGE_MOVE_PRICE)).toBe(false);
   });
 
-  test("shiny: 1,500, refused when the balance is short", () => {
-    expect(chargeRelocation({ credits: 2000, resources: rich }, "shiny")).toEqual({
-      ok: true,
-      credits: 2000 - RELOCATE_SHINY_COST,
-      resources: rich,
-    });
-    expect(chargeRelocation({ credits: RELOCATE_SHINY_COST - 1, resources: rich }, "shiny")).toEqual({
-      ok: false,
-      reason: "notEnoughShiny",
-    });
+  test("a page that names no price showed 30M", () => {
+    expect(costsMoreThanShown(30_300_000, undefined, OLD_PAGE_MOVE_PRICE)).toBe(true);
+    expect(costsMoreThanShown(30_000_000, undefined, OLD_PAGE_MOVE_PRICE)).toBe(false);
   });
 });

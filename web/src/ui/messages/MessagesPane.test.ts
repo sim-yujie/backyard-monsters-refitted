@@ -128,10 +128,10 @@ describe("a conversation", () => {
     expect($(".mail-request__actions")).toBeNull();
   });
 
-  it("asks how to pay before a move is accepted", async () => {
+  it("names the price before a move is accepted, and asks again when it went up", async () => {
     const onInviteAccepted = vi.fn();
     const invite = message("i", {
-      threadid: 50, messagetype: "migraterequest", migratestate: "requested", migrateexpire: NOW + 90_000, coords: [3, 4], hostpayment: "shiny", current: 1,
+      threadid: 50, messagetype: "migraterequest", migratestate: "requested", migrateexpire: NOW + 90_000, coords: [3, 4], hostpayment: "resources", moveprice: 15_300_000, current: 1,
     });
     const { mail } = setup([], conversation([invite]), { onInviteAccepted });
     pane.setShown(true);
@@ -139,9 +139,18 @@ describe("a conversation", () => {
     press("Accept");
     await settle();
     expect(mail.acceptInvite).not.toHaveBeenCalled();
-    [...pane.element.querySelectorAll("button")].find((one) => /^Pay .*Shiny$/.test(one.textContent ?? ""))!.click();
+    expect(pane.element.textContent).toContain("for 15,300,000 of each resource (15M + 1% for each of your 2 outposts)");
+    expect(pane.element.textContent).not.toContain("Shiny");
+    vi.mocked(mail.acceptInvite).mockResolvedValueOnce({ ok: false, reason: "Your share went up.", price: 15_450_000 } as never);
+    press("Move");
     await settle();
-    expect(mail.acceptInvite).toHaveBeenCalledWith(50, "shiny");
+    expect(mail.acceptInvite).toHaveBeenCalledWith(50, 15_300_000);
+    expect(onInviteAccepted).not.toHaveBeenCalled();
+    expect($(".mail-request").textContent).toContain("New price");
+    expect($(".mail-request").textContent).toContain("Your share went up. Your main yard moves to (3, 4) at once, for 15,450,000");
+    press("Move");
+    await settle();
+    expect(mail.acceptInvite).toHaveBeenLastCalledWith(50, 15_450_000);
     expect(onInviteAccepted).toHaveBeenCalledWith([3, 4]);
   });
 
@@ -208,14 +217,30 @@ describe("from the maps", () => {
   it("sends an invitation to move only once its box is ticked", async () => {
     const { mail } = setup([], conversation([]));
     pane.setShown(true);
-    pane.openInvite({ to: { userid: 7, name: "Bram" }, outposts: [{ baseid: "88", cell: { col: 1, row: 2 } }] });
+    pane.openInvite({ to: { userid: 7, name: "Bram" }, outposts: [{ baseid: "88", cell: { col: 1, row: 2 } }], share: 15_300_000, held: { r1: 1 }, storage: 23_050_000 });
+    expect($(".messages__share").textContent).toBe("You pay15,300,000 of each resource (15M + 1% for each of your 2 outposts)");
+    expect($(".messages__storage").hidden).toBe(true);
     $("form").dispatchEvent(new Event("submit", { cancelable: true }));
     await settle();
     expect(mail.send).not.toHaveBeenCalled();
     $<HTMLInputElement>(".messages__tick").checked = true;
     $("form").dispatchEvent(new Event("submit", { cancelable: true }));
     await settle();
-    expect(mail.send).toHaveBeenCalledWith(expect.objectContaining({ type: "migraterequest", baseid: "88", targetid: 7, hostpayment: "resources" }));
+    expect(mail.send).toHaveBeenCalledWith(expect.objectContaining({ type: "migraterequest", baseid: "88", targetid: 7, hostprice: 15_300_000 }));
+  });
+
+  it("says before sending when the player's storage cannot hold their share, and shows a share that went up", async () => {
+    const { mail } = setup([], conversation([]));
+    pane.setShown(true);
+    pane.openInvite({
+      to: { userid: 7, name: "Bram" }, outposts: [{ baseid: "88", cell: { col: 1, row: 2 } }], share: 15_300_000, held: { r1: 1 }, storage: 10_570_000,
+    });
+    expect($(".messages__storage").textContent).toBe("Your share costs 15,300,000 of each resource, but you can store only 10,570,000 of each.");
+    vi.mocked(mail.send).mockResolvedValueOnce({ ok: false, reason: "Your share went up.", price: 15_450_000 } as never);
+    $<HTMLInputElement>(".messages__tick").checked = true;
+    $("form").dispatchEvent(new Event("submit", { cancelable: true }));
+    await settle();
+    expect($(".messages__share").textContent).toContain("15,450,000");
   });
 });
 

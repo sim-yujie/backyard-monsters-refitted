@@ -176,7 +176,7 @@ export const sendMessage: KoaController = async (ctx) => {
           messageTargetId,
           message.baseid,
           getCurrentDateTime(),
-          message.hostpayment ?? "resources"
+          { hostpayment: message.hostpayment, hostprice: message.hostprice }
         );
         if ("refusal" in outcome) {
           ctx.status = Status.OK;

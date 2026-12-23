@@ -527,8 +527,8 @@ zone cache, closes the map, and loads the new outpost in build mode.
 | | |
 | --- | --- |
 | Who | Owner, from `PopupInfoMine` on one of their own outposts (`_base == 3` only) |
-| Request | `POST /base/migrate` with `type=outpost`, `baseid`, and `resources` or `shiny` |
-| Cost | 30,000,000 of each resource, or 1500 shiny (`PopupRelocateMe.as:65-66`) |
+| Request | `POST /base/migrate` with `type=outpost`, `baseid`, and `resources` or `shiny` (Flash); `price` since Beta 13 |
+| Cost | Flash: 30,000,000 of each resource, or 1500 shiny (`PopupRelocateMe.as:65-66`). Since Beta 13: 30,000,000 of each resource plus 1% for every outpost owned, no Shiny (`server/src/game-rules/maproom/movePrice.ts`) |
 
 Server (`server/src/controllers/maproom/v2/migrateBase.ts`):
 
@@ -571,7 +571,8 @@ resource panel, shows a Yes/No prompt on the invite cell, and adds `worldid` to 
 (`MapRoom.as:140-165`, `MapRoomPopup.as:177-190`, `MapRoomCell.as:643-650`, `MapRoom.as:620-622`).
 
 Accepting posts to `/base/migratetofriend` with `baseid` and `threadid`, costing 1200 shiny or
-10,000,000 of each resource (`MapRoom.as:263-290`). Rejecting posts to
+10,000,000 of each resource (`MapRoom.as:263-290`); since Beta 13 each side pays 15,000,000 of each
+resource plus 1% for every outpost it owns, no Shiny. Rejecting posts to
 `/base/rejectmigratetofriend` (`MapRoom.as:337-338`). Both are blocked while the player is in an
 alliance (`MapRoom.as:220-223`).
 

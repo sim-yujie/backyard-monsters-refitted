@@ -1,48 +1,31 @@
 import { isPlayerCell, type MapCell } from "@/api/types";
 import { formatCountdown } from "@/ui/format";
+import { RESOURCE_KEYS, type ResourceKey } from "@/ui/resourceIcon";
 
 /**
  * Moving between the player's own yards on Map Room 2 (outposts WP7, #186):
  * "Move main yard here" on an own outpost, and reading an own cell's monsters
  * (the yard card, the relocate warning). Moving monsters between yards is the
  * map's move mode since beta 9 (`transferPlan.ts`, `ui/maproom/TransferMode.ts`).
- * Pure: the texts, the prices and the monster sums. The server checks all of
- * it again (`migrateBase.ts`, `transferBatch.ts` and `transferRules.ts`).
+ * Pure: the texts and the monster sums. The price is the rule both sides share
+ * (`rules/movePrice.ts`); the server checks all of it again (`migrateBase.ts`, `transferBatch.ts` and `transferRules.ts`).
  */
 
 /* ── Move main yard here (`PopupRelocateMe.as`) ───────────────────────── */
 
-/**
- * The price, charged by the server whatever the client sends
- * (`server/src/services/maproom/v2/relocateRules.ts`, `PopupRelocateMe.as:65-66`):
- * 30,000,000 of each resource or 1,500 Shiny, then a day before the next move.
- */
-export const RELOCATE_PRICE = {
-  resources: 30_000_000,
-  shiny: 1_500,
-  cooldownSeconds: 24 * 60 * 60,
-} as const;
-
 /** Flash's words (`english.json`), kept as the owner decided (2026-09-28). */
 export const RELOCATE_TEXT = {
-  button: "Move main yard here",
+  button: "Move here",
   title: "Move Main Yard Here",
-  lead: "Relocate your main yard to this location.",
   warning:
     "Relocating your yard to this outpost will destroy the outpost and all buildings on it. " +
     "Wild Monsters will claim your old main yard location.",
   lost: "The monsters living here are lost with the outpost:",
   noneLost: "No monsters live here, so none are lost.",
-  instant: "Keep your resources and relocate instantly!",
-  useResources: "Use Resources",
-  notEnoughResources: "You don't have enough resources to relocate.",
-  notEnoughShiny: "You do not have enough Shiny.",
+  noPool: "Your resources could not be read. Close this and try again.",
   busy: "Relocating Main Yard...",
   problem: "There was a problem relocating your yard: ",
 } as const;
-
-/** "Use 1,500 Shiny" (`btn_useshiny`). */
-export const useShinyText = (shiny: number): string => `Use ${shiny.toLocaleString("en-GB")} Shiny`;
 
 /** Flash's `movebase_warning`: "You have already moved your main yard. Try again in 5h 3m". */
 export const cooldownText = (cantMoveTill: number, now: number): string =>
@@ -86,14 +69,8 @@ const rosterOrder = (id: string): number => {
   return match ? Number(match[1]) : 1_000;
 };
 
-/** Whether the player's purse covers the move either way. */
-export const relocateAffordable = (
-  resources: Readonly<Record<string, number | undefined>> | null | undefined,
-  credits: number | undefined,
-): { resources: boolean; shiny: boolean } => ({
-  resources: ["r1", "r2", "r3", "r4"].every(
-    (key) => Number(resources?.[key] ?? 0) >= RELOCATE_PRICE.resources,
-  ),
-  shiny: Number(credits ?? 0) >= RELOCATE_PRICE.shiny,
-});
-
+/** The resources the player holds less of than the price, in the bar's order. */
+export const shortOf = (
+  held: Readonly<Record<string, number | undefined>> | null | undefined,
+  price: number,
+): ResourceKey[] => RESOURCE_KEYS.filter((key) => !(Number(held?.[key] ?? 0) >= price));

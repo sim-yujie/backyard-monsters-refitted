@@ -818,6 +818,20 @@ button.messages__who {
   gap: 4px;
 }
 
+.messages__share {
+  margin-block: 0;
+}
+
+.messages__amount {
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+/* The player's storage cannot hold their share of the move. */
+.messages__storage {
+  color: #ff9385;
+}
+
 .messages__caption {
   color: var(--tk-muted);
   font-size: 13px;

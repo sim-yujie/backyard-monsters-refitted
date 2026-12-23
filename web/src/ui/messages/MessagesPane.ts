@@ -1,6 +1,6 @@
 import { allianceApi, type AllianceApi } from "@/api/alliance";
 import { getSession } from "@/api/auth";
-import { mailApi, type InvitePayment, type MailApi, type Outgoing } from "@/api/mail";
+import { mailApi, type MailApi, type Outgoing } from "@/api/mail";
 import { messagesApi, type Conversation, type ConversationRow, type MessagesApi, type Person } from "@/api/messages";
 import { blockPlayer } from "@/api/privacy";
 import type { OffsetCell } from "@/game/HexGrid";
@@ -8,15 +8,20 @@ import { shieldUrl } from "@/game/alliance/allianceRules";
 import { emojiNodes } from "@/game/emoji/emojiText";
 import { onlineText, seenTitle } from "@/game/friends/friendText";
 import {
-  INVITE_DAYS,
   INVITE_SUBJECT,
   INVITE_TEXT,
   INVITE_WARNING,
   INVITE_WITHDRAW_TEXT,
+  INVITE_ABOUT,
+  INVITE_PAY_LABEL,
   inviteCard,
-  invitePriceText,
+  invitedPays,
+  invitePayDetail,
+  inviteSharePays,
   inviteState,
+  type InviteDeal,
 } from "@/game/mail/invite";
+import { storageBelowText, storageTooSmall } from "@/game/maproom/rules/movePrice";
 import { NO_SUBJECT, SUPPORT_SENDER, type MailAllianceInvite, type MailContact } from "@/game/mail/mailbox";
 import {
   canPropose,
@@ -72,6 +77,12 @@ export interface TruceTarget extends MessageTarget {
 export interface InviteTarget {
   readonly to: MessageTarget | null;
   readonly outposts: readonly OwnOutpost[];
+  /** The player's share, of each resource, by all the outposts they own (`inviteMovePrice`). */
+  readonly share: number;
+  /** What the player holds; null when it is not known. */
+  readonly held: Readonly<Record<string, number | undefined>> | null;
+  /** The most of each resource they can store; 0 when it is not known. */
+  readonly storage: number;
 }
 
 export interface MessagesPaneOptions {
@@ -694,7 +705,7 @@ export class MessagesPane {
     const state = inviteState(invite, now);
     if (!state) return null;
     const name = conversation.with.name;
-    const card = inviteCard(state, invite.until, line.mine, name, invite.cell, now, invite.shared);
+    const card = inviteCard(state, invite.until, line.mine, name, invite.cell, now, invite);
     const { cell } = invite;
     const { onShowOnMap } = this.options;
     const actions: RequestAction[] = [];
@@ -735,31 +746,20 @@ export class MessagesPane {
     return node;
   }
 
-  /** Accept's second step: how to pay. One press pays and moves (the owner's rule); Back shows the invitation again. */
-  private priceChoice(line: Line, conversation: Conversation): HTMLElement {
-    const { cell, shared } = line.invite!;
-    const pay = (payment: InvitePayment): RequestAction => ({
-      label: `Pay ${invitePriceText(payment, shared)}`,
-      style: "primary",
-      run: async () => {
-        const result = await this.mail.acceptInvite(line.threadid, payment);
-        if (!result.ok) return result.reason;
-        this.options.onInviteAccepted?.(result.coords);
-        this.reload();
-        return null;
-      },
-    });
-    return requestCard({
+  /**
+   * Accept's second step: the price, and one press that pays it and moves (the
+   * owner's rule); Back shows the invitation again. When the price went up
+   * meanwhile nothing was charged, and the plate asks again with the new one:
+   * `changed` is the server's words for that.
+   */
+  private priceChoice(line: Line, conversation: Conversation, deal: InviteDeal = line.invite!, changed = ""): HTMLElement {
+    const node = requestCard({
       title: "Invitation to move",
-      state: "Choose how to pay",
+      state: changed ? "New price" : "Confirm",
       tone: "info",
-      detail:
-        `Your main yard moves${cell ? ` to (${cell.col}, ${cell.row})` : ""} at once. ` +
-        (shared ? `${conversation.with.name} pays the same. ` : "") +
-        "Your outposts stay yours, and wild monsters claim your old spot. It cannot be undone.",
+      detail: (changed ? `${changed} ` : "") + invitePayDetail(deal, conversation.with.name, line.invite!.cell),
       actions: [
-        pay("resources"),
-        pay("shiny"),
+        // First, where Accept was: a double tap on Accept must not pay and move.
         {
           label: "Back",
           style: "outline",
@@ -769,8 +769,24 @@ export class MessagesPane {
             return null;
           },
         },
+        {
+          label: INVITE_PAY_LABEL,
+          style: "primary",
+          run: async () => {
+            const result = await this.mail.acceptInvite(line.threadid, invitedPays(deal));
+            if (!result.ok) {
+              if (result.price === undefined || result.price === invitedPays(deal)) return result.reason;
+              node.replaceWith(this.priceChoice(line, conversation, { ...deal, price: result.price }, result.reason));
+              return null;
+            }
+            this.options.onInviteAccepted?.(result.coords);
+            this.reload();
+            return null;
+          },
+        },
       ],
     });
+    return node;
   }
 
   private alliancePlate(line: Line, invite: MailAllianceInvite, conversation: Conversation): HTMLElement {
@@ -932,17 +948,24 @@ export class MessagesPane {
       return { label, value: () => select.value };
     };
     const onto = pick("Onto", outposts.map((one) => [one.baseid, `Outpost at (${one.cell.col}, ${one.cell.row})`]));
-    const pay = pick("You pay", (["resources", "shiny"] as const).map((one) => [one, invitePriceText(one)]));
-    const about = make(
-      "p",
-      "messages__about",
-      `If they accept, their main yard moves onto the outpost and you each pay. They have ${INVITE_DAYS} days to answer, and you can withdraw it until then.`,
-    );
+    let { share } = target;
+    const pay = make("p", "messages__field messages__share");
+    const amount = make("span", "messages__amount");
+    pay.append(make("span", "messages__caption", "You pay"), amount);
+    // Said before they send it: accepting would fail while their storage cannot hold their share.
+    const storage = make("p", "messages__about messages__storage");
+    const showShare = (): void => {
+      amount.textContent = inviteSharePays(share);
+      storage.hidden = !storageTooSmall(target.held, share, target.storage);
+      storage.textContent = storage.hidden ? "" : storageBelowText("Your share", share, target.storage);
+    };
+    showShare();
+    const about = make("p", "messages__about", INVITE_ABOUT);
     const tick = make("input", "messages__tick");
     tick.type = "checkbox";
     const warning = make("label", "messages__warning");
     warning.append(tick, make("span", "", INVITE_WARNING));
-    this.drawForm(`Invite ${to.name} to move`, [onto.label, pay.label, about, warning], INVITE_TEXT, "Send", async (text) => {
+    this.drawForm(`Invite ${to.name} to move`, [onto.label, pay, storage, warning, about], INVITE_TEXT, "Send", async (text) => {
       if (!tick.checked) return "Tick the box first: the outpost is replaced if they accept.";
       const result = await this.mail.send({
         threadid: 0,
@@ -951,9 +974,14 @@ export class MessagesPane {
         message: text,
         type: "migraterequest",
         baseid: onto.value(),
-        hostpayment: pay.value() === "shiny" ? "shiny" : "resources",
+        hostprice: share,
       });
-      if (!result.ok) return result.reason;
+      if (!result.ok) {
+        // More outposts since the map was loaded: the form shows the new share, to send again.
+        share = result.price ?? share;
+        showShare();
+        return result.reason;
+      }
       this.options.onInviteChanged?.();
       void this.open(to);
       return null;
