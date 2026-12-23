@@ -1253,7 +1253,7 @@ const AUTO_ATTACK_REFUSAL_MESSAGES: Record<AutoAttackRefusal, string> = {
   smartMoveOff: "Smart moving is off in Settings.",
   flingRoom: "This plan flings more than your Flinger holds. Attack a fresh camp once by hand to record a new plan.",
   shielded: "Only your shielded outposts could fling this army, and Repeat never ends their shield. Attack by hand to use them.",
-  capReached: "You have used all your Repeat attacks for the last 24 hours. Attack by hand, or wait for the next one to come back.",
+  capReached: "You have used all your Repeat attacks for the last 23 hours. Attack by hand, or wait for the next one to come back.",
 };
 
 /**
@@ -1276,7 +1276,7 @@ const AUTO_ATTACK_REFUSAL_MESSAGES: Record<AutoAttackRefusal, string> = {
  * Flinger in range holds now (`autoAttack/planFlingRoom.ts`; carries
  * `biggest` and `room`); refused before the fee, never trimmed.
  * `capReached` (beta 12, `autoAttack/repeatCap.ts`): 100 Repeat attacks
- * started in the last 24 hours; carries `repeats` (`left`, `cap`,
+ * started in the last 23 hours; carries `repeats` (`left`, `cap`,
  * `nextBackAt`) so the window can say when the next one comes back.
  *
  * @param {AutoAttackRefusal} reason - Which rule refused it.

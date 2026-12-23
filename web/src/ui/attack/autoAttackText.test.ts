@@ -167,10 +167,10 @@ describe("Repeat attack's cap (beta 12)", () => {
   });
 
   it("the server's capReached refusal says when the next one comes back", () => {
-    const refused = new ApiError("You have used all your Repeat attacks for the last 24 hours.", {
+    const refused = new ApiError("You have used all your Repeat attacks for the last 23 hours.", {
       status: 409,
       details: { data: { reason: "capReached", repeats: { left: 0, cap: 100, nextBackAt: Date.now() / 1000 + 600 } } },
     });
-    expect(autoAttackErrorText(refused).message).toBe("All 100 Repeats used in the last 24 hours. Next one back in 10m.");
+    expect(autoAttackErrorText(refused).message).toBe("All 100 Repeats used in the last 23 hours. Next one back in 10m.");
   });
 });

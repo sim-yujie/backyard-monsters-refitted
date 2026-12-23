@@ -501,7 +501,7 @@ export class WastelandRoomHud {
     facts.append(el("dt", "wl-facts__quiet", "Danger"), danger);
     if (yard.frostTowers) fact("Frost", frostTowerWords(yard.frostTowers));
     const loot = el("dd", "wl-loot");
-    if (yard.kind === "throne") loot.append(el("strong", "wl-loot__prize", "Your own Krampus"));
+    if (yard.kind === "throne") loot.append(el("strong", "wl-loot__prize", "Your own Krampus + Krampus Skull Shrine"));
     // What beating it flat pays (owner, 9 Dec 2026): the ring's payout from the run's numbers.
     for (const [key, amount] of lootAmounts(state.rings.find((ring) => ring.ring === yard.ring)?.loot)) {
       loot.append(resourceAmount(key, amount, { className: "wl-loot__amount" }));

@@ -100,7 +100,10 @@ export class YardDressUp {
     classic: boolean,
     keepClear: readonly Point[] = [],
   ): Promise<void> {
-    const want = bounds && set ? `${set.id}:${classic ? "c" : "m"}:${seed}:${bounds.corners.map((p) => `${p.x},${p.y}`).join(";")}` : "";
+    // A building that stands past the plot's edge (a Trojan Horse, say) keeps its ground: no prop under it.
+    const spots = bounds && set ? clearOf(propSpots(set, bounds.corners, seed), keepClear) : [];
+    // By the spots themselves: the seed stays the same over a move, which may cover or free one.
+    const want = bounds && set ? `${set.id}:${classic ? "c" : "m"}:${spots.map((spot) => `${spot.prop}@${spot.x},${spot.y}`).join(";")}` : "";
     if (want === this.laidFor) {
       // The yard redrew and emptied the building layer: stand them back.
       for (const { sprite } of this.placed) this.stage.addGuest(sprite);
@@ -111,8 +114,6 @@ export class YardDressUp {
     this.laidFor = want;
     if (!bounds || !set) return;
 
-    // A building that stands past the plot's edge (a Trojan Horse, say) keeps its ground: no prop under it.
-    const spots = clearOf(propSpots(set, bounds.corners, seed), keepClear);
     if (spots.length === 0) return;
     const pieces = set.pieces(classic);
     await this.load([...new Set(spots.flatMap((spot) => pieces[spot.prop]!.map((one) => one.url)))]);

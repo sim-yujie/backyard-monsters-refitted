@@ -23,7 +23,7 @@ import { coinStore } from "../events/eventCoins.js";
 import { gameSchedule } from "../events/eventSchedule/scheduleCache.js";
 import type { FrostWindow } from "../events/eventSchedule/scheduleGame.js";
 import { mayVisit } from "../friends/friendFlags.js";
-import { readFrostChain } from "../raids/frostChainStore.js";
+import { payFrostPrize, readFrostChain } from "../raids/frostChainStore.js";
 import { frostWindowAt } from "../raids/frostRaid.js";
 import {
   HELPER_MAX_DAMAGE,
@@ -217,6 +217,8 @@ export interface WastelandLandingReport {
    * Shiny to the main yard. Nothing for a helping friend.
    */
   readonly prize: WastelandClearPrize;
+  /** The winter trophy the fallen Throne paid (already paid here), or null: no Throne, or had before. */
+  readonly decoration: number | null;
 }
 
 const NO_PRIZE: WastelandClearPrize = { glimmers: 0, shiny: 0 };
@@ -311,6 +313,7 @@ export const landWastelandYard = async (
   }
   // The owner clearing their own yard: the ring's prize (a clear is written once, under the record's lock).
   const prize = attackerId === ownerId && landing.cleared ? await payWastelandClearPrize(em, ownerId, runStart, baseid) : NO_PRIZE;
+  const decoration = attackerId === ownerId && landing.throneCleared ? await payFrostPrize(em, ownerId, now) : null;
   await releaseWastelandYard(ownerId, baseid, attackerId);
   const fought = Math.max(0, Math.min(100, Math.floor(args.damage)));
   const capped = help && fought > HELPER_MAX_DAMAGE;
@@ -322,5 +325,6 @@ export const landWastelandYard = async (
     mapCleared: landing.mapCleared,
     helperShiny,
     prize,
+    decoration,
   };
 };

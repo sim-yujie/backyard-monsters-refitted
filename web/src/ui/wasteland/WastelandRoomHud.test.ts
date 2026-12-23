@@ -394,7 +394,7 @@ describe("the map room's HTML", () => {
     hud.select("343");
     const card = document.querySelector(".wl-room__card")!;
     expect(card.textContent).toContain("Ice Throne");
-    expect(card.textContent).toContain("Your own Krampus");
+    expect(card.textContent).toContain("Your own Krampus + Krampus Skull Shrine");
     expect(card.querySelector(".wl-chip")!.textContent).toContain("Opens in");
     hud.destroy();
   });

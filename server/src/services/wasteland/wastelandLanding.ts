@@ -106,6 +106,8 @@ export interface WastelandLanded {
   readonly helperShiny: number;
   /** The clear's prize, paid to the map's owner clearing their own yard (`WASTELAND_CLEAR_PRIZES`). */
   readonly prize?: { readonly glimmers: number; readonly shiny: number };
+  /** The winter trophy the fallen Throne paid, its building type. Sent only when paid. */
+  readonly decoration?: number;
   /** The yard was angry (`frostmawAnswer.ts`): its towers stood a level higher and its loot paid 25% more. Sent only when true. */
   readonly angry?: true;
   /** The attack this landed, for the player's answer to Frostmaw after it (`POST /bm/wasteland/answer`). */
@@ -331,6 +333,7 @@ const writeWastelandLanding = async (
         ...(report.mapCleared && { mapCleared: true as const }),
         helperShiny: report.helperShiny,
         ...((report.prize.glimmers > 0 || report.prize.shiny > 0) && { prize: report.prize }),
+        ...(report.decoration !== null && { decoration: report.decoration }),
         ...(facts.angry && { angry: true as const }),
         attackid: session.attackid,
       };

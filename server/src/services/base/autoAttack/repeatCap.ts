@@ -3,8 +3,9 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 /**
  * Repeat attack's cap (owner, desk cards repeat-cap1-3, 15-16 Dec 2026, beta 12):
  * at most {@link REPEAT_CAP} Repeat attacks in any {@link REPEAT_WINDOW_SECONDS}
- * (a rolling 24 hours). Each start counts from the moment it started and
- * comes back 24 hours later, one by one; there is no daily reset.
+ * (a rolling 23 hours; 24 until patch 12.6, owner 23 Dec 2026, so a player who
+ * plays at the same time each day finds them all back). Each start counts from the moment it started and
+ * comes back 23 hours later, one by one; there is no daily reset.
  *
  * A Repeat counts when it STARTS: once its attack is committed (the fee
  * burned, the camp under attack), win or lose. A refused Repeat, and one that
@@ -20,7 +21,7 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 /** Repeat attacks a player may start in any rolling {@link REPEAT_WINDOW_SECONDS}. */
 export const REPEAT_CAP = 100;
 /** The rolling window: a start comes back this long after it was made. */
-export const REPEAT_WINDOW_SECONDS = 24 * 60 * 60;
+export const REPEAT_WINDOW_SECONDS = 23 * 60 * 60;
 
 /** Where a player's Repeat attacks stand, as the plan answer and a refusal carry it. */
 export interface RepeatAllowance {

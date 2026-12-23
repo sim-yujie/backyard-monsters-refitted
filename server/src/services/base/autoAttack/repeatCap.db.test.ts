@@ -6,7 +6,7 @@ import { forgetRepeatStart, recordRepeatStart, repeatAllowanceFor, repeatStartsI
 
 /**
  * Repeat attack's cap on a real Postgres (beta 12): starts written and read
- * back through `bym.repeat_start`, 100 in 24 hours leaving none, a start 24
+ * back through `bym.repeat_start`, 100 in 23 hours leaving none, a start 24
  * hours and 1 second old no longer counted and cleared as the next is
  * written, a start taken back, and a deleted account's starts gone with it.
  *
@@ -53,17 +53,17 @@ describe.skipIf(!dbName)("Repeat attack's cap on a real database", () => {
     await orm.close(true);
   });
 
-  test("100 starts in 24 hours leave none; the oldest comes back 24 hours after it", async () => {
+  test("100 starts in 23 hours leave none; the oldest comes back 23 hours after it", async () => {
     const em = orm.em.fork();
     for (let i = 0; i < 100; i += 1) await recordRepeatStart(em, PLAYER, NOW - 80_000 + i * 60);
     expect(await repeatAllowanceFor(em, PLAYER, NOW)).toEqual({ left: 0, cap: 100, nextBackAt: NOW - 80_000 + DAY });
     // Another player is untouched.
     expect((await repeatAllowanceFor(em, OTHER, NOW)).left).toBe(100);
-    // Once the oldest is 24 hours old, one is back.
+    // Once the oldest is 23 hours old, one is back.
     expect((await repeatAllowanceFor(em, PLAYER, NOW - 80_000 + DAY)).left).toBe(1);
   });
 
-  test("a start 24 hours and 1 second old no longer counts, and is cleared as the next is written", async () => {
+  test("a start 23 hours and 1 second old no longer counts, and is cleared as the next is written", async () => {
     const em = orm.em.fork();
     await sql(`DELETE FROM bym.repeat_start WHERE userid = ?`, [PLAYER]);
     await recordRepeatStart(em, PLAYER, NOW - DAY - 1);

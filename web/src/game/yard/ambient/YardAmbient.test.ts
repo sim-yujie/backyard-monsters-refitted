@@ -298,6 +298,43 @@ describe("YardAmbient", () => {
     }
   });
 
+  describe("a save shows the yard again (owner, 23 Dec 2026: clouds jumped on every pick)", () => {
+    type Pieces = { tufts: { sprite: Sprite }[]; clouds: { sprite: Sprite; x: number }[]; butterflies: { sprite: Sprite }[]; drops: { sprite: Sprite }[] };
+    const pieces = (ambient: YardAmbient) => {
+      const { tufts, clouds, butterflies, drops } = ambient as unknown as Pieces;
+      return { tufts: [...tufts], clouds: [...clouds], butterflies: [...butterflies], drops: [...drops] };
+    };
+
+    it("leaves everything as it is when only a mushroom went", async () => {
+      const { ambient } = ambientAt("high", { weather: "rain" });
+      await run(ambient);
+      const before = pieces(ambient);
+      expect(before.clouds.length).toBeGreaterThan(0);
+      ambient.setYard({ ...yard(), savedAt: 9999 });
+      ambient.update(VIEW, 1280, 720, 1 / 60);
+      const after = pieces(ambient);
+      for (const key of ["tufts", "clouds", "butterflies", "drops"] as const) {
+        expect(after[key].length, key).toBe(before[key].length);
+        expect(after[key].every((one, index) => one === before[key][index]), key).toBe(true);
+      }
+    });
+
+    it("lays the ground again round a moved building, and the clouds, bugs and rain go on", async () => {
+      const { ambient } = ambientAt("high", { weather: "rain" });
+      await run(ambient);
+      const before = pieces(ambient);
+      const moved = yard();
+      ambient.setYard({ ...moved, buildings: [...moved.buildings, building(9, 1, 0, 200)] });
+      ambient.update(VIEW, 1280, 720, 1 / 60);
+      const after = pieces(ambient);
+      expect(after.tufts[0]).not.toBe(before.tufts[0]);
+      for (const key of ["clouds", "butterflies", "drops"] as const) {
+        expect(after[key].every((one, index) => one === before[key][index]), key).toBe(true);
+        expect(after[key].every((one) => !one.sprite.destroyed), key).toBe(true);
+      }
+    });
+  });
+
   describe("the weathers (owner, 5 Dec 2026)", () => {
     const shown = (sprites: readonly { visible: boolean }[]): number => sprites.filter((one) => one.visible).length;
     /** Runs the yard on for `seconds` of frames. */
