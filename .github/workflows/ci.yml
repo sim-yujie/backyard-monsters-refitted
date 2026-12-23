@@ -626,7 +626,7 @@ jobs:
           bun --bun x mikro-orm migration:up
       - name: Install the test browsers
         working-directory: web
-        run: npx playwright install --with-deps webkit ${{ matrix.android && 'chromium' || '' }}
+        run: ../.github/scripts/install-browsers.sh webkit ${{ matrix.android && 'chromium' || '' }}
       # The same check takes 1.5x longer on some runners than on others (16 Dec 2026):
       # the processor in the log tells a slow runner from a slow change.
       - name: Runner processor
@@ -776,7 +776,7 @@ jobs:
           bun --bun x mikro-orm migration:up
       - name: Install the test browsers (${{ matrix.browsers }})
         working-directory: web
-        run: npx playwright install --with-deps ${{ matrix.browsers }}
+        run: ../.github/scripts/install-browsers.sh ${{ matrix.browsers }}
       - name: Tutorial walk (${{ matrix.screens }})
         working-directory: web
         env:
