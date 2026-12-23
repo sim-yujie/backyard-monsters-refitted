@@ -37,13 +37,6 @@ const ICONS = {
   eyeOff: ["M3 3l18 18", "M10 6.2c.6-.1 1.3-.2 2-.2 6.5 0 10 6 10 6a16 16 0 0 1-3 3.3", "M6 7.8A17 17 0 0 0 2 12s3.5 6 10 6c1.7 0 3.2-.4 4.5-1"],
   plus: ["M12 5v14", "M5 12h14"],
   minus: ["M5 12h14"],
-  /** The yard's view buttons (`ui/yard/ViewButtons.ts`). */
-  zoomIn: [{ circle: [10, 10, 6.5] }, "M15 15l5.5 5.5", "M7 10h6", "M10 7v6"],
-  zoomOut: [{ circle: [10, 10, 6.5] }, "M15 15l5.5 5.5", "M7 10h6"],
-  sound: ["M4 9h4l5-4v14l-5-4H4z", "M16 8.5a5 5 0 0 1 0 7", "M18.5 6a8.5 8.5 0 0 1 0 12"],
-  soundOff: ["M4 9h4l5-4v14l-5-4H4z", "M16 9l5 6", "M21 9l-5 6"],
-  fullscreen: ["M4 9V4h5", "M15 4h5v5", "M20 15v5h-5", "M9 20H4v-5"],
-  fullscreenOff: ["M9 4v5H4", "M20 9h-5V4", "M15 20v-5h5", "M4 15h5v5"],
   warning: ["M12 4l9 16H3z", "M12 10v4.5", "M12 17.5h.01"],
   drop: ["M12 3c-4 0-7 6-7 11a7 7 0 0 0 14 0c0-5-3-11-7-11z"],
   paw: [

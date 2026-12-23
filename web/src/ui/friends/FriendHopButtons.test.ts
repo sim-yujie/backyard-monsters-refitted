@@ -85,7 +85,7 @@ describe("FriendHopButtons", () => {
       expect(button.classList.contains("yard-dock__button--painted")).toBe(true);
       const disc = button.querySelector<HTMLElement>(".yard-dock__disc")!;
       expect(disc.dataset["art"]).toBe(name);
-      expect(disc.style.getPropertyValue("--dock-art")).toBe(`url("/ui/dock/plain/${name}.webp")`);
+      expect(disc.style.getPropertyValue("--dock-art")).toBe(`url("/ui/dock/bare/${name}.webp")`);
       // One interface (owner, 17 Dec 2026): no Classic picture.
       expect(disc.style.getPropertyValue("--dock-art-classic")).toBe("");
     }
