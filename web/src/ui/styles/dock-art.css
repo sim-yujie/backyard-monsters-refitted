@@ -242,7 +242,8 @@
 /* ── The More fan: bubbles as big as the dock's buttons, no words beside them ──
 
    Plain px, not calc() of the sizes above: BubbleMenu.ts reads them to plan
-   the fan (`planFan`), and a custom property keeps a calc() as text. */
+   the fan (`planFan`), and a custom property keeps a calc() as text. A larger HUD size grows them by
+   --bubble-zoom (hud-new.css). */
 
 :root .yard-dock .bubble-menu {
   --bubble-anchor: 40px;
@@ -267,8 +268,8 @@
 }
 
 :root .yard-dock .bubble-menu__fan .yard-dock__disc.yard-dock__disc--painted {
-  width: var(--bubble-disc);
-  height: var(--bubble-disc);
+  width: calc(var(--bubble-disc) * var(--bubble-zoom, 1));
+  height: calc(var(--bubble-disc) * var(--bubble-zoom, 1));
 }
 
 /* The chat ticker beside (or over) the painted buttons: chat-ticker.css

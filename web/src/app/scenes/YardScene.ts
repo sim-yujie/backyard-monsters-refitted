@@ -2335,7 +2335,7 @@ export class YardScene implements Scene {
     const shop = dockButton("shop", "Shop", resourceIcon("shiny", { decorative: true }), () => this.openShop());
     shop.element.title = "The Shiny shop";
     dock.element.append(settings.element, shop.element);
-    this.hudArranger = new HudArranger({ layer, dock: dock.element, hud: hud.element });
+    this.hudArranger = new HudArranger({ layer, dock: dock.element, hud: hud.element, refit: () => hud.fit() });
   }
 
   /** The new HUD's chat drawer for the yard switcher's list: World chat's My yards tab. */

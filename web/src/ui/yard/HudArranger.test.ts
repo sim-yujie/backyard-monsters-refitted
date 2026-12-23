@@ -7,6 +7,7 @@ import { TUT_FOLD_ATTRIBUTE } from "@/game/guide/targets";
 import { BUBBLE_ITEMS } from "./BubbleMenu";
 import { CHIP_MEASURING_CLASS, HUD_NEW_BUBBLES, HUD_SLOTS, HudArranger, PHONE_SIDE } from "./HudArranger";
 import { YardDock } from "./YardDock";
+import { setHudSize } from "@/ui/hudSize";
 
 /**
  * The new HUD's arrangement (owner's grilling, 16 Dec 2026): the yard's own
@@ -247,5 +248,41 @@ describe("hud-new.css", () => {
 
   it("uses old-iPad media queries (no range syntax)", () => {
     expect(rules).not.toMatch(/@media[^{]*[<>]=?/);
+  });
+});
+
+describe("the HUD size (owner, 20 Dec 2026)", () => {
+  const rootStyle = () => document.documentElement.style;
+  afterEach(() => setHudSize(100));
+
+  it("grows the pieces at once, and back at 100% leaves nothing behind", () => {
+    const { layer, hud, dock } = scene();
+    const refit = vi.fn();
+    arranger = new HudArranger({ layer, dock: dock.element, hud, refit });
+    expect(rootStyle().getPropertyValue("--hud-top-zoom")).toBe("");
+    vi.stubGlobal("innerWidth", 1920);
+    vi.stubGlobal("innerHeight", 1080);
+    setHudSize(130);
+    expect(rootStyle().getPropertyValue("--hud-top-zoom")).toBe("1.300");
+    expect(rootStyle().getPropertyValue("--hud-dock-zoom")).toBe("1.300");
+    expect(refit).toHaveBeenCalled();
+    setHudSize(100);
+    expect(rootStyle().getPropertyValue("--hud-top-zoom")).toBe("");
+    expect(rootStyle().getPropertyValue("--hud-column-zoom")).toBe("");
+  });
+
+  it("steps the top bar back until every readout fits", () => {
+    const { layer, hud, dock } = scene();
+    vi.stubGlobal("innerWidth", 1920);
+    vi.stubGlobal("innerHeight", 1080);
+    arranger = new HudArranger({ layer, dock: dock.element, hud });
+    const list = el("ul", "hud__resources");
+    hud.append(list);
+    const zoom = () => Number(rootStyle().getPropertyValue("--hud-top-zoom")) || 1;
+    Object.defineProperty(list, "clientWidth", { get: () => 1300 / zoom() });
+    Object.defineProperty(list, "scrollWidth", { get: () => 1100 });
+    setHudSize(130);
+    expect(zoom()).toBeGreaterThan(1.12);
+    expect(zoom()).toBeLessThan(1.19);
   });
 });

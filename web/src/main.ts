@@ -43,6 +43,7 @@ import { onNewVersionRefusal } from "@/api/rulesStamp";
 import { requestsHeld } from "@/api/http";
 import { applySkin } from "@/ui/skin";
 import { applyFontChoice } from "@/ui/fontChoice";
+import { applyHudSize } from "@/ui/hudSize";
 import { installGameUiSounds } from "@/game/sound/sound";
 import { takeQualityParam } from "@/game/qualityParam";
 import { bootSafeMode } from "@/game/safeMode";
@@ -69,6 +70,7 @@ bootSafeMode();
 applySkin();
 // The player's Font choice (Account Settings): the game font, Clear or Extra readable.
 applyFontChoice();
+applyHudSize();
 // Flash's click on every button and tab, and its close on close buttons.
 installGameUiSounds();
 // Whether the mouse moved before each press, riding on the next requests (`api/pointerSignal.ts`).
