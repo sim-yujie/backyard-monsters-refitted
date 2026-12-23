@@ -9,7 +9,7 @@ import type { User } from "../../../database/models/user.model.js";
 import { attackNotBoundErr, attackResultPendingErr, baseGoneErr } from "../../../errors/errors.js";
 import type { ClientSafeError } from "../../../middleware/clientSafeError.js";
 import { yardEventByKey, type YardEventDefinition } from "../../../game-data/events/yardEvents.js";
-import { EVENT_OF_YARD } from "../../../game-data/tribes/events/index.js";
+import { EVENT_OF_YARD, eventYardOrder } from "../../../game-data/tribes/events/index.js";
 import { RESOURCE_KEYS, derivedDestroyed, type FlingLog, type ResourceAmounts } from "../../../game-rules/combat/index.js";
 import { BaseSaveSchema } from "../../../schemas/BaseSaveSchema.js";
 import { postgres } from "../../../server.js";
@@ -36,6 +36,7 @@ import { isLateRefusal, lateRowlessAnswer, recordLandedResult, submittedAttackId
 import { storedDamage } from "../../base/storedDamage.js";
 import { creditableMR1Loot, mr1TribePool } from "../../maproom/v1/mr1TribeRules.js";
 import { recordQuestEvents } from "../../quests/record.js";
+import { flungInLog, recordMonsterUsage } from "../../stats/monsterUsage.js";
 import { acquireEventYardFinalLock, readEventYardSession, releaseEventYardFinalLock } from "./eventYardSession.js";
 import { fightTemplateOf } from "./yardEventGate.js";
 import { yardEventForRun, yardRunIdAt } from "./yardEventRun.js";
@@ -62,9 +63,8 @@ type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
  *
  * What it does NOT do, on purpose (lead to confirm): the event loot counts
  * for no other event (no Krallen Hunt ladder, `countAttackLoot`), takes no
- * Tribe Plunder or wild-tribe Goo bonus, earns no loot points, no tribe goals
- * and no monster usage row (that table's `arena` has no event value). The
- * Brukkarg yards hold 4-14 million of each resource; any of those would make
+ * Tribe Plunder or wild-tribe Goo bonus, earns no loot points and no tribe
+ * goals. The Brukkarg yards hold 4-14 million of each resource; any of those would make
  * them the best farm in the game.
  *
  * The yard is beaten when its Town Hall falls (Flash, upstream
@@ -340,6 +340,23 @@ const writeYardLanding = async (
   if (landed.won && !wasDestroyed) {
     logger.info("Event yard beaten", { event: "event-yard-beaten", userid: user.userid, baseid, run: runId, beaten: landed.beaten });
   }
+
+  // The army sent, for balancing the event (owner, 23 Dec 2026).
+  void recordMonsterUsage({
+    session,
+    arena: "event",
+    mode: "camp",
+    baseType: "event-yard",
+    tribe: event.key,
+    campLevel: eventYardOrder(event.key).indexOf(baseid) + 1,
+    battle,
+    flung: flungInLog(attacker.flinglog),
+    log: attacker.flinglog,
+    // A yard repaired since its last attack stands whole again.
+    damageBefore: Object.keys(served.health).length > 0 ? (state?.damage ?? 0) : 0,
+    damageAfter: landed.damage,
+    now,
+  });
 
   await endRowlessAttack(ref, session.attackid);
   return { save: yardAsStored(served, health), credited, landed };
