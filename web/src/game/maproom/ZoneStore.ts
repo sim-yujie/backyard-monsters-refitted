@@ -10,6 +10,7 @@ import { getAreas } from "@/api/maproom";
 import { ApiError, NetworkError } from "@/api/http";
 import { isPlayerCell, type AreaCellGrid, type GetAreaResponse, type MapCell, type PlayerCell, type Resources } from "@/api/types";
 import { TokenBucket } from "./TokenBucket";
+import { wrapCol, wrapRow } from "./wrap";
 import { parseAllianceRoster, type MapAlliance } from "./mapAlliances";
 import {
   ZONE_COLUMNS,
@@ -318,10 +319,15 @@ export class ZoneStore {
 
   /* ── Reads ──────────────────────────────────────────────────────────── */
 
-  /** The cell at a coordinate, or undefined while its zone is unloaded. */
+  /**
+   * The cell at a coordinate, or undefined while its zone is unloaded. A view cell past the world's
+   * edge (a neighbour across the seam) is the cell on the other side (`wrap.ts`).
+   */
   getCell(x: number, y: number): MapCell | undefined {
-    const zone = this.zones.get(zoneFor(x, y).id);
-    return zone?.data[String(x)]?.[String(y)];
+    const col = wrapCol(x);
+    const row = wrapRow(y);
+    const zone = this.zones.get(zoneFor(col, row).id);
+    return zone?.data[String(col)]?.[String(row)];
   }
 
   /** The cached record for a zone, for staleness displays. */

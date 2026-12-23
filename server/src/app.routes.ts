@@ -52,6 +52,7 @@ import {
   blueprintCreateLimiter,
   blueprintWriteLimiter,
   blueprintReadLimiter,
+  conversationLimiter,
   mailStatusLimiter,
   modReportsLimiter,
   mailFindPlayerLimiter,
@@ -133,6 +134,7 @@ import { saveBookmarks } from "./controllers/maproom/v2/saveBookmarks.js";
 import { getMessageTargets } from "./controllers/mail/getMessageTargets.js";
 import { getMessageThreads } from "./controllers/mail/getMessageThreads.js";
 import { getMessageThread } from "./controllers/mail/getMessageThread.js";
+import { getAttacks, getConversation, getConversations, reportPlayerMessage } from "./controllers/mail/conversations.js";
 import { sendMessage } from "./controllers/mail/sendMessage.js";
 import { requestTruce } from "./controllers/mail/requestTruce.js";
 import { reportMessageThread } from "./controllers/mail/reportMessageThread.js";
@@ -391,10 +393,15 @@ router.get("/api/:apiVersion/player/getmessagethreads", apiVersion, verifyUserAu
 router.post("/api/:apiVersion/player/getmessagethread", apiVersion, verifyUserAuth, logRequest, getMessageThread);
 router.post("/api/:apiVersion/player/sendmessage", apiVersion, verifyUserAuth, playerMailLimiter, mailTruceRequestLimiter, logRequest, sendMessage);
 router.post("/api/:apiVersion/player/requesttruce", apiVersion, verifyUserAuth, truceRequestLimiter, logRequest, requestTruce);
+router.post("/api/:apiVersion/player/reportmessage", apiVersion, verifyUserAuth, chatReportLimiter, logRequest, reportPlayerMessage);
 router.post("/api/:apiVersion/player/reportmessagethread", apiVersion, verifyUserAuth, threadReportLimiter, logRequest, reportMessageThread);
 // Live mail (owner, beta 7): the game's check on a chat nudge or every so
 // often (not logged: it is frequent), and a moderator's find-any-player.
 router.get("/api/:apiVersion/player/mailstatus", apiVersion, verifyUserAuth, mailStatusLimiter, getMailStatus);
+// The chat's Messages tab and the Notice Board's "See all attacks" (beta 13, `controllers/mail/conversations.ts`).
+router.get("/api/:apiVersion/player/conversations", apiVersion, verifyUserAuth, conversationLimiter, getConversations);
+router.post("/api/:apiVersion/player/conversation", apiVersion, verifyUserAuth, conversationLimiter, getConversation);
+router.get("/api/:apiVersion/player/attacks", apiVersion, verifyUserAuth, conversationLimiter, getAttacks);
 router.post("/api/:apiVersion/player/mail/findplayer", apiVersion, verifyUserAuth, mailFindPlayerLimiter, logRequest, findMailPlayer);
 
 /**  ────────────────────────────────────────────────

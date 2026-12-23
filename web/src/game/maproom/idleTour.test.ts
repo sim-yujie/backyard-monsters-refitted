@@ -35,6 +35,13 @@ describe("IdleTour", () => {
     expect(walk(tour, 100, 5)).toEqual(["101:1/5", "90:2/5", "60:3/5", "130:4/5", "150:5/5"]);
   });
 
+  it("goes the short way round the world, across its edge", () => {
+    const tour = new IdleTour();
+    tour.setIdle([at(30), at(790), at(400)]);
+    // From 5: 790 is 15 away over the edge, 30 is 25; from 790: 30 is 40 on, back over the edge.
+    expect(walk(tour, 5, 3)).toEqual(["790:1/3", "30:2/3", "400:3/3"]);
+  });
+
   it("measures from where the player is looking now, after a pan", () => {
     const tour = new IdleTour();
     tour.setIdle([at(10), at(20), at(200), at(210)]);

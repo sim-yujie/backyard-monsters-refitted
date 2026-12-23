@@ -1,6 +1,7 @@
 import { Filter as BadWords } from "bad-words";
 
-import { WordMatcher, type WordScan } from "./wordMatch.js";
+import { emojiReadings } from "./emojiText.js";
+import { WordMatcher, type WordHit, type WordScan } from "./wordMatch.js";
 
 /**
  * Filipino (Tagalog) swear words the word filter masks on top of the
@@ -122,6 +123,34 @@ export interface WordFilter {
 }
 
 /**
+ * A line with emojis in it, read twice (beta 13): with them as spaces, so a
+ * picture code is never taken for a word nor masked, and with them taken out,
+ * so a word split by one ("sh😂it", "sh:cathappy:it") is still caught. Only
+ * the letters are masked; the emojis stay.
+ */
+const scanWithEmojis = (matcher: WordMatcher, text: string): WordScan => {
+  const readings = emojiReadings(text);
+  if (!readings) return matcher.scan(text);
+  const { spaced, joined, from, spans } = readings;
+  const split: WordHit[] = matcher
+    .hits(joined)
+    .filter((hit) => readings.crosses(hit.start, hit.end))
+    .map((hit) => ({ word: hit.word, start: from[hit.start]!, end: from[hit.end - 1]! + 1, disguised: true }));
+  const whole = matcher.hits(spaced).filter((hit) => !split.some((one) => hit.start < one.end && one.start < hit.end));
+  const hits = [...whole, ...split].sort((a, b) => a.start - b.start);
+  if (hits.length === 0) return { shown: text, hits };
+  const inEmoji = (at: number): boolean => spans.some((span) => at >= span.start && at < span.end);
+  let shown = "";
+  let at = 0;
+  for (const ch of text) {
+    const masked = hits.some((hit) => at >= hit.start && at < hit.end) && !inEmoji(at) && /\S/u.test(ch);
+    shown += masked ? "*" : ch;
+    at += ch.length;
+  }
+  return { shown, hits };
+};
+
+/**
  * The game's word filter (chat, mail, alliance text, player and champion
  * names): the library's English list, the Filipino list, the slurs and the
  * extra words, matched whole and also when disguised (`wordMatch.ts`:
@@ -132,9 +161,9 @@ export const makeWordFilter = (env: Record<string, string | undefined> = process
     allowed: UNMASKED_WORDS,
   });
   return {
-    clean: (text) => matcher.scan(text).shown,
-    isProfane: (text) => matcher.hits(text).length > 0,
-    scan: (text) => matcher.scan(text),
+    clean: (text) => scanWithEmojis(matcher, text).shown,
+    isProfane: (text) => scanWithEmojis(matcher, text).hits.length > 0,
+    scan: (text) => scanWithEmojis(matcher, text),
   };
 };
 

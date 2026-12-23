@@ -257,6 +257,15 @@ export class InfernoMapScreen {
     this.renderPlayers();
   }
 
+  /** Brings up one player's row, if they face the player's yard: Revenge from the attack list. */
+  pickPlayer(baseid: string): void {
+    this.setTab("players");
+    const row = this.playersBox.querySelector<HTMLElement>(`[data-player="${CSS.escape(baseid)}"]`);
+    row?.scrollIntoView?.({ block: "center" });
+    row?.classList.add("inferno-player--picked");
+    row?.querySelector<HTMLElement>("[data-attack]")?.focus();
+  }
+
   /** Shows "Loading…" or a failure in place of the players, or clears it. */
   setPlayersStatus(text: string | null): void {
     this.playersStatus.textContent = text ?? "";

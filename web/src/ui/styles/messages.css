@@ -1,0 +1,1099 @@
+/*
+ * The chat's Messages tab (owner, beta 13; `ui/messages/`): the list of
+ * people, a conversation, its request plates, its box, and the pop-up for a
+ * new message. It lies inside the chat (chat-ticker.css) in both looks and
+ * uses the chat's own inks (`--tk-*`).
+ */
+
+.messages {
+  display: none;
+  position: relative;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  color: var(--tk-text);
+  font-family: var(--tk-body);
+  font-weight: var(--tk-body-weight);
+  text-shadow: none;
+}
+
+:root section.chat-box.chat-box--open.chat-box--messages > :is(.chat-box__rule, .chat-box__lines, .chat-box__status, .chat-box__player, .chat-box__form) {
+  display: none;
+}
+
+.chat-box--open.chat-box--messages:not([data-page="yards"]) > .messages {
+  display: flex;
+}
+
+/* ── The tab and the folded chat's number ──────────────────────────── */
+
+/* Four tabs in the chat's width: narrower painted ends, and the country's name
+   only where there is room for it (the owner's picture: its flag alone). */
+:root[data-skin] section.chat-box.chat-box--ticker.chat-box--open > .chat-box__rooms:has(> .chat-box__room--messages) {
+  --skin-tab-cap: 8px;
+}
+
+:root section.chat-box.chat-box--ticker .chat-box__rooms:has(> .chat-box__room--messages) > .chat-box__room {
+  flex-grow: 1;
+  padding-inline: 1px;
+}
+
+@container (max-width: 410px) {
+  :root section.chat-box.chat-box--ticker .chat-box__rooms:has(> .chat-box__room--messages) .chat-box__room--country .chat-box__room-name {
+    display: none;
+  }
+}
+
+:root section.chat-box.chat-box--ticker.chat-box--open > .chat-box__rooms:has(> .chat-box__room--messages) {
+  padding-right: 9px;
+}
+
+:root[data-skin] section.chat-box.chat-box--ticker.chat-box--open > .chat-box__rooms > .chat-box__room--messages {
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+:root section.chat-box.chat-box--ticker .chat-box__room-count {
+  position: absolute;
+  top: 0;
+  right: -6px;
+}
+
+/* The number stands clear of the word. */
+:root section.chat-box.chat-box--ticker .chat-box__rooms > .chat-box__room--messages:has(> .chat-box__room-count:not([hidden])) {
+  padding-right: 11px;
+}
+
+:root section.chat-box.chat-box--ticker .chat-box__mail {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  min-height: 30px;
+  padding: 0 7px 0 4px;
+}
+
+:root section.chat-box.chat-box--ticker :is(.chat-box__room-count, .chat-box__mail),
+.messages__count {
+  border: 2px solid var(--tk-unread-ring);
+  border-radius: 999px;
+  background: var(--tk-unread);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 1;
+  text-shadow: none;
+}
+
+:root section.chat-box.chat-box--ticker .chat-box__room-count,
+.messages__count {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+}
+
+:root section.chat-box.chat-box--ticker :is(.chat-box__room-count, .chat-box__mail)[hidden] {
+  display: none;
+}
+
+/* On a map there is no dock: the bar stands over the map's own tools at the
+   bottom left (Find), and at the very bottom where a phone has none there. */
+:root section.chat-box.chat-box--ticker.chat-box--map {
+  --map-chat-bottom: 84px;
+}
+
+@media (min-width: 621px) and (min-height: 501px) {
+  :root section.chat-box.chat-box--ticker.chat-box--map:not(.chat-box--open) {
+    bottom: calc(var(--map-chat-bottom) + env(safe-area-inset-bottom, 0px));
+    left: calc(16px + env(safe-area-inset-left, 0px));
+    width: min(420px, calc(100% - 32px));
+  }
+
+  :root section.chat-box.chat-box--ticker.chat-box--map.chat-box--open {
+    top: max(calc(var(--hud-height) + 56px + var(--tk-sign-room)), calc(100% - var(--map-chat-bottom) - 660px));
+    bottom: calc(var(--map-chat-bottom) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: 620px) {
+  :root section.chat-box.chat-box--ticker.chat-box--map:not(.chat-box--open) {
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  :root section.chat-box.chat-box--ticker.chat-box--map.chat-box--open:not([data-sheet="full"]) {
+    bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (min-width: 621px) and (max-height: 500px) {
+  :root section.chat-box.chat-box--ticker.chat-box--map:not(.chat-box--open) {
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    left: calc(12px + env(safe-area-inset-left, 0px));
+    width: min(390px, calc(100% - 460px));
+  }
+}
+
+/* Map Room 1 is a window: it ends above the folded bar. On a phone on its side
+   it keeps its height, and the bar stands in its head beside the title. */
+@media (min-height: 501px) {
+  :root .overlay__layer:has(> .chat-box--map) .mr1.kit {
+    bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+  }
+
+  :root .overlay__layer:has(.mr1) > section.chat-box.chat-box--ticker.chat-box--map {
+    --map-chat-bottom: 10px;
+  }
+}
+
+@media (min-width: 621px) and (max-height: 500px) {
+  :root .overlay__layer:has(.mr1) > section.chat-box.chat-box--ticker.chat-box--map:not(.chat-box--open) {
+    top: calc(var(--hud-height) + 16px);
+    bottom: auto;
+    left: 50%;
+    width: min(290px, calc(100% - 520px));
+    transform: translateX(-50%);
+  }
+}
+
+/* The plain buttons are the kit's silver plate, as on a picked player's strip. */
+:root[data-skin] section.chat-box.chat-box--ticker .messages .btn:not(.btn--primary, .btn--danger) {
+  border: 0 solid transparent;
+  border-image: var(--kit-btn2) var(--kit-btn2-slice) fill / 12px stretch;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  text-shadow: 0 1px 0 var(--kit-stroke), 1px 0 0 var(--kit-stroke), -1px 0 0 var(--kit-stroke), 0 -1px 0 var(--kit-stroke), 0 2px 1px rgb(0 0 0 / 60%);
+}
+
+/* ── The plate everything lies on ──────────────────────────────────── */
+
+.messages__plate {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--tk-well-edge);
+  border-radius: 6px;
+  background: var(--tk-well);
+  scrollbar-width: thin;
+  scrollbar-color: var(--tk-scroll) transparent;
+}
+
+:root[data-skin] .messages__plate {
+  border: 7px solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) / 13px stretch;
+  background: linear-gradient(#2b2d2e, #222526) padding-box;
+}
+
+/* More people under the last row: a shade over the plate's foot, its frame left whole. */
+.messages__plate.scroll-fade {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.messages__plate.scroll-fade--more-below::after {
+  content: "";
+  position: sticky;
+  bottom: 0;
+  display: block;
+  height: 40px;
+  margin-top: -40px;
+  background: linear-gradient(transparent, #1d2022);
+  pointer-events: none;
+}
+
+/* Bob's "?" has its place on the yard and the map, not over the Back arrow. */
+.messages > .guide-help {
+  display: none;
+}
+
+.messages__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-6, 32px) var(--space-4);
+  color: var(--tk-muted);
+  font-size: 15px;
+  list-style: none;
+  text-align: center;
+}
+
+.messages__empty[hidden] {
+  display: none;
+}
+
+/* ── The people ────────────────────────────────────────────────────── */
+
+.messages__people {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.messages__item + .messages__item {
+  border-top: 1px solid var(--tk-line-rule);
+}
+
+.messages__person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 58px;
+  padding: 7px 10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.messages__person--pick {
+  min-height: 48px;
+}
+
+.messages__person:hover {
+  background: var(--tk-hover);
+}
+
+.messages :is(.messages__person, .messages__back, .messages__who, .messages__choice, .messages__say-ok):focus-visible {
+  outline: 2px solid var(--tk-input-focus);
+  outline-offset: -2px;
+}
+
+.messages__face {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+.messages__face--game {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tk-pic-ground);
+}
+
+.messages__pic {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 2px solid var(--tk-lv-bg);
+  border-radius: 50%;
+  background: var(--tk-pic-ground);
+  object-fit: cover;
+}
+
+.messages__dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #222526;
+  border-radius: 50%;
+  background: #8d979f;
+}
+
+.messages__dot--on {
+  background: #5fd35f;
+}
+
+.messages__words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.messages :is(.messages__name, .messages__last, .messages__title, .messages__sub) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.messages__name {
+  color: var(--tk-name);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.messages__last {
+  color: var(--tk-muted);
+  font-size: 14px;
+}
+
+.messages__person--unread .messages__last {
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.messages__side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  align-self: stretch;
+  gap: 4px;
+  padding-top: 3px;
+}
+
+.messages :is(.messages__time, .messages__at, .messages__sub) {
+  color: var(--tk-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.messages__new {
+  flex: none;
+  align-self: stretch;
+  min-height: 44px;
+}
+
+.messages__find {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  font-family: var(--tk-body);
+  font-size: 16px;
+}
+
+/* ── A conversation ────────────────────────────────────────────────── */
+
+.messages__head {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  border-radius: 6px;
+  /* The painted sheet's seams ran through the small words. */
+  background: rgb(14 18 22 / 62%);
+}
+
+.messages__back {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-left: -4px;
+  padding: 0 0 5px;
+  border: 0;
+  background: none;
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 34px;
+  line-height: 1;
+  text-shadow: 0 2px 2px rgb(0 0 0 / 70%);
+  cursor: pointer;
+}
+
+.messages__who {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.messages__who {
+  cursor: pointer;
+}
+
+.messages__title {
+  min-width: 0;
+  margin: 0;
+  color: var(--tk-name);
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 17px;
+  line-height: 1.2;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
+}
+
+.messages__sub {
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 90%);
+}
+
+.messages :is(.messages__visit, .messages__more) {
+  flex: none;
+  min-height: 44px;
+}
+
+.messages__more {
+  min-width: 44px;
+}
+
+.messages__menu {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 0;
+  z-index: 3;
+  min-width: 190px;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid rgb(0 0 0 / 60%);
+  border-radius: 8px;
+  background: #2b3640;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 55%);
+}
+
+.messages__menu[hidden] {
+  display: none;
+}
+
+.messages__choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--tk-text);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* Apart from the rest, and red: it is not undone with a tap. */
+.messages__choice--block {
+  margin-top: 4px;
+  border-top: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 0 0 6px 6px;
+  color: #ff9d8c;
+}
+
+.messages__choice:hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+/* The head has its own Visit yard where there is room. */
+.messages__choice--visit {
+  display: none;
+}
+
+.messages__lines {
+  list-style: none;
+}
+
+.messages__line {
+  position: relative;
+  padding: 6px 10px 7px 46px;
+  border-bottom: 1px solid var(--tk-line-rule);
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.messages__line:last-child {
+  border-bottom: 0;
+}
+
+.messages__line > :is(.messages__pic, .messages__face) {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  width: 30px;
+  height: 30px;
+}
+
+.messages__by {
+  margin-right: 7px;
+  color: var(--tk-name);
+  font-weight: 800;
+}
+
+.messages__by--pick {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The picture beside it is part of it; for a finger it is 44 px tall. */
+.messages__by--pick::before {
+  content: "";
+  position: absolute;
+  inset: -4px -6px -4px -42px;
+}
+
+@media (pointer: coarse) {
+  .messages__by--pick::before {
+    inset: -7px -10px -18px -46px;
+  }
+}
+
+.messages__by--pick:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+
+@media (pointer: coarse) {
+  :root section.chat-box.chat-box--ticker .messages__strip :is(.chat-box__action, .chat-box__player-name) {
+    min-height: 44px;
+  }
+}
+
+/* The message a report is about. */
+.messages__line--picked {
+  background: rgb(255 138 42 / 16%);
+  box-shadow: inset 3px 0 #ff8a2a;
+}
+
+.messages__writer[hidden],
+.messages__strip ~ .messages__note,
+.messages__note:has(~ .messages__strip) {
+  display: none;
+}
+
+.messages__line--own .messages__by {
+  color: #9fd3ff;
+}
+
+.messages__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.messages :is(.messages__subject, .messages__tag) {
+  display: block;
+  color: var(--tk-muted);
+  font-size: 13px;
+}
+
+.messages__day {
+  padding: 5px 0 4px;
+  color: var(--tk-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.messages__older {
+  padding: 8px;
+  text-align: center;
+}
+
+.messages__map {
+  min-height: 40px;
+  margin-top: 6px;
+}
+
+.messages__note {
+  flex: none;
+  margin: 0;
+  padding: 10px;
+  border-radius: 6px;
+  background: rgb(10 12 14 / 58%);
+  color: var(--tk-helper);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* ── A request's plate ─────────────────────────────────────────────── */
+
+.messages .mail-request {
+  --request-tone: #6db3ea;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 5px 0 3px;
+  padding: 9px 11px;
+  border-left: 4px solid var(--request-tone);
+  border-radius: 4px;
+  background: rgb(0 0 0 / 38%);
+}
+
+.messages .mail-request--good {
+  --request-tone: #7fd98a;
+}
+
+.messages .mail-request--bad {
+  --request-tone: #ff9385;
+}
+
+.messages .mail-request--muted {
+  --request-tone: #a4afb9;
+}
+
+.messages .mail-request__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+}
+
+.messages .mail-request__title {
+  color: #ffffff;
+  font-size: 15px;
+}
+
+.messages .mail-request__shield {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+
+.messages .mail-request__state {
+  color: var(--request-tone);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.messages :is(.mail-request__detail, .mail-request__refusal) {
+  margin: 0;
+  color: var(--tk-muted);
+  font-size: 14px;
+}
+
+.messages .mail-request__detail:empty {
+  display: none;
+}
+
+.messages .mail-request__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.messages .mail-request__action {
+  flex: 1 1 96px;
+  min-height: 44px;
+}
+
+.messages :is(.mail-request__refusal, .messages__refusal) {
+  color: #ffb3a8;
+}
+
+.messages .mail-request__refusal[hidden] {
+  display: none;
+}
+
+/* ── The box ───────────────────────────────────────────────────────── */
+
+.messages__writer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+  margin: 0;
+}
+
+.messages__refusal {
+  flex: 1 0 100%;
+  margin: 0;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: rgb(10 12 14 / 70%);
+  font-size: 14px;
+}
+
+.messages :is(.messages__refusal, .messages__counter)[hidden] {
+  display: none;
+}
+
+.messages__field-box {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.messages :is(.messages__box, .messages__find, .messages__select) {
+  border: 1.5px solid var(--tk-input-border);
+  border-radius: 8px;
+  background: var(--tk-input-bg);
+  color: var(--tk-input-text);
+  text-shadow: none;
+}
+
+.messages__box {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  /* About four lines, then it scrolls. */
+  max-height: 104px;
+  margin: 0;
+  padding: 10px 44px 9px 12px;
+  font-family: var(--tk-body);
+  font-size: 16px;
+  line-height: 1.3;
+  resize: none;
+}
+
+.messages :is(.messages__box, .messages__find)::placeholder {
+  color: var(--tk-placeholder);
+  opacity: 1;
+}
+
+.messages :is(.messages__box, .messages__find, .messages__select):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--tk-input-focus);
+}
+
+:root[data-skin] .messages :is(.messages__box, .messages__find) {
+  border-color: transparent;
+  border-image: var(--kit-slot) var(--kit-slot-slice) fill / 10px stretch;
+  background: none;
+}
+
+.messages__counter {
+  position: absolute;
+  right: 12px;
+  bottom: 100%;
+  padding: 1px 7px;
+  border-radius: 6px 6px 0 0;
+  background: rgb(10 12 14 / 80%);
+  color: var(--tk-muted);
+  font-size: 12px;
+}
+
+.messages__send {
+  flex: none;
+  min-width: 80px;
+  min-height: 44px;
+}
+
+/* ── The forms, a question, and a word of the game's own ───────────── */
+
+.messages__form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.messages__form > * {
+  margin-inline: 12px;
+}
+
+.messages__form > :first-child {
+  margin-top: 12px;
+}
+
+.messages__form > :last-child {
+  margin-bottom: 12px;
+}
+
+.messages__about {
+  margin-block: 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.messages__field {
+  display: grid;
+  gap: 4px;
+}
+
+.messages__caption {
+  color: var(--tk-muted);
+  font-size: 13px;
+}
+
+.messages__select {
+  min-height: 44px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 16px;
+}
+
+.messages__warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border-left: 4px solid #ff9385;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 38%);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.messages__tick {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: #ff8a2a;
+}
+
+.messages :is(.messages__ask, .messages__say) {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: rgb(10 12 14 / 82%);
+  font-size: 14px;
+}
+
+.messages__ask-words {
+  flex: 1 0 100%;
+  margin: 0;
+}
+
+.messages__ask > .btn {
+  flex: 1 1 100px;
+  min-height: 44px;
+}
+
+.messages__say-ok {
+  min-width: 44px;
+  min-height: 44px;
+  margin: -8px -8px -8px auto;
+  border: 0;
+  background: none;
+  color: var(--tk-name);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* A phone: Visit yard moves into the … menu, so the name has the room. */
+@media (max-width: 620px) {
+  .messages__visit {
+    display: none;
+  }
+
+  .messages__choice--visit {
+    display: flex;
+  }
+}
+
+/* A phone on its side: every row a little lower, so the lines keep theirs. */
+@media (max-height: 500px) {
+  .messages {
+    gap: 3px;
+  }
+
+  .messages__person {
+    min-height: 48px;
+    padding-block: 3px;
+  }
+
+  .messages__box {
+    max-height: 64px;
+  }
+
+  /* A phone on its side: a conversation takes the rooms' row too, or a request and its message do not fit. Back brings it back. */
+  :root section.chat-box.chat-box--ticker.chat-box--open.chat-box--messages:not([data-page="yards"]) > .chat-box__rooms:has(~ .messages > .messages__head) {
+    display: none;
+  }
+
+  .messages .mail-request__action {
+    flex: 0 1 200px;
+  }
+}
+
+.messages__send:disabled {
+  opacity: 0.6;
+}
+
+/* ── New mail, live (owner, beta 7) ─────────────────────────────────────── */
+
+/* The pop-up under the HUD, top centre: the envelope, who and the first
+   words. Above the HUD, under every popup. */
+.mail-toast {
+  position: absolute;
+  top: calc(var(--hud-height) + var(--space-3));
+  left: 50%;
+  z-index: calc(var(--z-hud) + 5);
+  display: flex;
+  align-items: stretch;
+  width: min(360px, calc(100% - 2 * var(--space-4)));
+  transform: translateX(-50%);
+  border: 1px solid var(--colour-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--colour-surface-raised);
+  -webkit-backdrop-filter: var(--blur-panel);
+  backdrop-filter: var(--blur-panel);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+  color: var(--colour-text);
+  animation: mail-toast-in 220ms ease-out;
+}
+
+.mail-toast[hidden] {
+  display: none;
+}
+
+/* A moderator's message: a blue edge, as their chat lines have. */
+.mail-toast--mod {
+  border-left: 4px solid var(--colour-info);
+}
+
+/* The game team's message (an admin): a green edge, as their chat lines have. */
+.mail-toast--gm {
+  border-left: 4px solid var(--colour-success);
+}
+
+.mail-toast__open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mail-toast__open:focus-visible,
+.mail-toast__close:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-md);
+}
+
+.mail-toast__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-pill);
+  background: var(--colour-accent);
+  color: var(--colour-accent-text);
+}
+
+.mail-toast__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mail-toast__who,
+.mail-toast__text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mail-toast__who {
+  font-weight: 700;
+  color: var(--colour-text-strong);
+}
+
+.mail-toast__text {
+  font-size: var(--text-sm);
+  color: var(--colour-text-secondary);
+}
+
+.mail-toast__close {
+  flex: none;
+  width: 36px;
+  border: 0;
+  border-left: 1px solid var(--colour-border-subtle);
+  background: none;
+  color: var(--colour-text-muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.mail-toast__close:hover {
+  color: var(--colour-text-strong);
+}
+
+@keyframes mail-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mail-toast {
+    animation: none;
+  }
+}
+
+/* ── The Mod and GM badges: a moderator or the game team (an admin), in the
+   list, the thread and the pop-up ── */
+
+/* Chat's Mod badge: the theme's light blue with dark words. Chat's GM badge
+   is the same shape in the theme's green. */
+.mail-mod,
+.mail-gm {
+  display: inline-block;
+  flex: none;
+  margin-right: 0.35em;
+  padding: 0 0.35em;
+  border-radius: 3px;
+  background: var(--colour-info);
+  color: #0b1a3a;
+  font-size: 0.75em;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  text-shadow: none;
+  vertical-align: 0.1em;
+}
+
+.mail-gm {
+  background: var(--colour-success);
+  color: #0d2416;
+}
+
+/* On a light card (the light theme, Classic's parchment) the blue and green
+   are dark ones: the words go white. */
+:root[data-theme="light"]:not([data-skin]) .mail-mod,
+:root[data-theme="light"] .mail-toast .mail-mod {
+  background: #2a55c4;
+  color: #ffffff;
+}
+
+/* The dark green is set here too: the pop-up sits outside Classic's panels,
+   where the theme's green is still the pale one (white on pale mint was
+   unreadable, 8 Nov). */
+:root[data-theme="light"]:not([data-skin]) .mail-gm,
+:root[data-theme="light"] .mail-toast .mail-gm {
+  background: #1f7a3a;
+  color: #ffffff;
+}
+
+@media (max-width: 620px) {
+  .mail-toast {
+    top: calc(var(--hud-height) + var(--space-2));
+  }
+}

@@ -35,11 +35,10 @@ export const TutTarget = {
   DOCK_LAYOUT: "dock-layout",
   /** Package (a) tags the Goals button it adds to the dock. */
   DOCK_GOALS: "dock-goals",
-  DOCK_MAIL: "dock-mail",
   DOCK_YARDS: "dock-yards",
-  /** The phone's Menu button, which holds Map, Mail and the rest (#381). */
+  /** The phone's Menu button, which holds Map and the rest (#381). */
   DOCK_MENU: "dock-menu",
-  /** The bubble menu's More button, which fans out Layout, Goals, Alerts, Defences and Mail (beta 6). */
+  /** The bubble menu's More button, which fans out Layout, Goals, Alerts and Defences (beta 6). */
   DOCK_MORE: "dock-more",
   BUILD_TAB: "build-tab:",
   BUILD_CARD: "build-card:",
@@ -60,8 +59,6 @@ export const TutTarget = {
   HUD_SHINY: "hud-shiny",
   SHOP_WORKERS: "shop-workers",
   SHOP_PROTECTION: "shop-protection",
-  MAIL_THREADS: "mail-threads",
-  MAIL_NEW: "mail-new",
   /** A monster building's window's plates: `monsters-tab:hatch` (its job), `monsters-tab:upgrade`. */
   MONSTERS_TAB: "monsters-tab:",
   MR1_TRIBES: "mr1-tribes",

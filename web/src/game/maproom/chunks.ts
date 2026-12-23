@@ -1,5 +1,5 @@
 import { AREA_ZONE_SIZE, MAX_HEX_CELLS } from "@/config";
-import { zonesForRange, type CellRange, type ZoneRef } from "./zones";
+import { zoneImagesForRange, type CellRange, type ZoneImage, type ZoneRef } from "./zones";
 
 /**
  * Chunk bookkeeping for the map renderer.
@@ -21,13 +21,14 @@ export const CHUNK_SIZE = AREA_ZONE_SIZE;
 export type ChunkRef = ZoneRef;
 
 /**
- * Every chunk touching a cell range, clamped to the world.
+ * Every chunk touching a range of view cells, each with the lap it is seen on
+ * (past the world's edge the map goes on with the other side, `wrap.ts`).
  *
  * This is the renderer's visibility test. It is deliberately the same function
  * the zone fetcher uses, so a chunk is never drawn for a zone that was never
  * asked for and vice versa.
  */
-export const chunksForRange = (range: CellRange): ChunkRef[] => zonesForRange(range);
+export const chunksForRange = (range: CellRange): ZoneImage[] => zoneImagesForRange(range);
 
 /** The inclusive cell rectangle a chunk covers. */
 export const chunkCells = (chunk: ChunkRef): CellRange => ({

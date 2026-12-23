@@ -91,12 +91,7 @@ describe("a tap that opens a cell's panel", () => {
 });
 
 describe("a tap that opens nothing", () => {
-  it("keeps its click off the world's edge and after a drag", () => {
-    const off = mount({ x: -10_000, y: -10_000 });
-    expect(tap(off.canvas, "touch", off.panel)).toBe(false);
-    expect(off.onSelect).not.toHaveBeenCalled();
-    input?.detach();
-
+  it("keeps its click after a drag", () => {
     const { canvas, panel, onSelect } = mount(inside);
     expect(tap(canvas, "touch", panel, 40)).toBe(false);
     expect(onSelect).not.toHaveBeenCalled();

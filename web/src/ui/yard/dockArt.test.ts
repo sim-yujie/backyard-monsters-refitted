@@ -30,12 +30,12 @@ describe("the dock's painted buttons (owner, 15 Dec 2026; straight words, 20 Dec
     }
   });
 
-  it("holds the 13 the owner named, plus Stop and the other yards' buttons", () => {
+  it("holds the 12 left of those the owner named (Mail went with beta 13), plus Stop and the other yards' buttons", () => {
     for (const name of ["map", "friends", "build", "more", "collect", "board"])
       expect(isDockArt(name), name).toBe(true);
     // The Monsters button left the dock (owner, 15 Dec 2026): no picture for it.
     expect(isDockArt("monsters")).toBe(false);
-    for (const name of ["layout", "goals", "defences", "mail", "alliance", "reports", "daydream"])
+    for (const name of ["layout", "goals", "defences", "alliance", "reports", "daydream"])
       expect(isDockArt(name), name).toBe(true);
     // A friend's yard's Prev and Next have their words on the rim too.
     expect(isDockArt("friend-prev")).toBe(true);

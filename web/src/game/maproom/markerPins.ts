@@ -267,6 +267,18 @@ export class MarkerPins {
   private filter: MarkerFilter | null = null;
   private filterVersion = -1;
 
+  /** How far the whole chunk stands from its place on lap 0 (`wrap.ts`), map pixels. */
+  private lapX = 0;
+  private lapY = 0;
+
+  /** The chunk is seen on another lap: its feet stand there from the next `place` on. */
+  setLap(x: number, y: number): void {
+    if (x === this.lapX && y === this.lapY) return;
+    this.lapX = x;
+    this.lapY = y;
+    this.changed = true;
+  }
+
   /** How many markers are pinned, for tests and the speed readout. */
   get size(): number {
     return this.pins.body.length + this.pins.text.length;
@@ -369,7 +381,12 @@ export class MarkerPins {
     if (key === this.placedKey && !this.changed) return;
     this.placedKey = key;
     // A chunk wholly off the screen: its markers are hidden once, then skipped while it stays off.
-    if (project.boxShown && this.size > 0 && !project.boxShown(this.footX0, this.footY0, this.footX1, this.footY1)) {
+    const { lapX, lapY } = this;
+    if (
+      project.boxShown &&
+      this.size > 0 &&
+      !project.boxShown(this.footX0 + lapX, this.footY0 + lapY, this.footX1 + lapX, this.footY1 + lapY)
+    ) {
       if (!this.culled || this.changed) for (const pin of this.all()) pin.item.visible = false;
       this.culled = true;
       this.changed = false;
@@ -391,7 +408,7 @@ export class MarkerPins {
       if (pin.footX !== lastX || pin.footY !== lastY) {
         lastX = pin.footX;
         lastY = pin.footY;
-        at = project(pin.footX, pin.footY);
+        at = project(pin.footX + lapX, pin.footY + lapY);
       }
       if (!at) {
         pin.item.visible = false;

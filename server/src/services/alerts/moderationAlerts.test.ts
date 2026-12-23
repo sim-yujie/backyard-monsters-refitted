@@ -55,6 +55,7 @@ describe("words", () => {
   test("rooms and lengths read as players say them", () => {
     expect(roomWords(GLOBAL_CHAT_CHANNEL)).toBe("Global");
     expect(roomWords("chat:country:ph")).toBe("country room PH");
+    expect(roomWords("mail:7-9")).toBe("a private message");
     expect(hoursWords(1)).toBe("1 hour");
     expect(hoursWords(24)).toBe("1 day");
     expect(hoursWords(168)).toBe("7 days");

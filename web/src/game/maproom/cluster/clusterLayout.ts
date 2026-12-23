@@ -29,8 +29,19 @@ export interface LayoutView {
   avoid?: readonly ScreenRect[] | undefined;
 }
 
-/** Projects a map point to the canvas into `out`; false when it is behind the camera. */
-export type Project = (wx: number, wy: number, out: { x: number; y: number }) => boolean;
+/**
+ * A map point on the canvas, and the lap it was seen on: how far from the point given the place
+ * shown lies, map pixels (whole worlds, `../wrap.ts`; 0 away from the world's edge).
+ */
+export interface Projected {
+  x: number;
+  y: number;
+  lapX: number;
+  lapY: number;
+}
+
+/** Projects a map point (its image nearest the view) to the canvas into `out`; false when it is behind the camera. */
+export type Project = (wx: number, wy: number, out: Projected) => boolean;
 
 /** One token as placed on the screen. */
 export interface ScreenToken {
@@ -103,7 +114,7 @@ export class ClusterLayout {
   private used = 0;
   /** The tokens on screen after the last `layOut`, most important first. */
   readonly shown: ScreenToken[] = [];
-  private readonly point = { x: 0, y: 0 };
+  private readonly point: Projected = { x: 0, y: 0, lapX: 0, lapY: 0 };
   private readonly placedGrid = new Grid();
   private readonly mergeGrid = new Grid();
   private readonly keptGrid = new Grid();
@@ -121,6 +132,11 @@ export class ClusterLayout {
       if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
       if (x < -margin || y < -margin || x > view.width + margin || y > view.height + margin) continue;
       const s = this.take(token);
+      // The box goes with the token, so one merged across the world's edge is not a world wide.
+      s.minX += this.point.lapX;
+      s.maxX += this.point.lapX;
+      s.minY += this.point.lapY;
+      s.maxY += this.point.lapY;
       s.x = x;
       s.y = y;
       this.size(s, view);

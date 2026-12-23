@@ -625,10 +625,13 @@ const alertsPoster = (): PosterSpec => ({
       }
       return body;
     }
+    // Every attack of the last 14 days, with Replay and Revenge (owner, beta 13: they were in the mail).
+    const attacks = posterButton("See all attacks", () => ctx.mounts.scene.openAttacks(), "ghost");
+    attacks.classList.add("nb-alerts__attacks");
     if (list.length === 0) {
       const quiet = el("div", "nb-alerts__quiet");
       quiet.append(posterIcon("shield", 32), el("span", "", "All quiet in your yard"));
-      body.append(quiet);
+      body.append(quiet, attacks);
       return body;
     }
     const rows = el("ul", "nb-alerts");
@@ -640,7 +643,9 @@ const alertsPoster = (): PosterSpec => ({
     const all = posterButton("Mark all read", () => void ctx.alerts.markRead("all"), "ghost");
     all.classList.add("nb-alerts__all");
     all.disabled = !list.some((alert) => !alert.read);
-    body.append(all, rows);
+    const head = el("div", "nb-alerts__buttons");
+    head.append(all, attacks);
+    body.append(head, rows);
     return body;
   },
 });

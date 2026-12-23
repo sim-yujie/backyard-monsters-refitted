@@ -4,7 +4,9 @@ import { cellKey } from "@/game/maproom/cluster/clusterRules";
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
 import { logout } from "@/api/auth";
 import { loadOwnYard } from "@/api/base";
-import { MailDoor } from "@/ui/mail/MailDoor";
+import { MessagesDoor } from "@/ui/messages/MessagesDoor";
+import { WorldChatBox } from "@/ui/chat/WorldChatBox";
+import { openAttacks } from "@/ui/attacks/AttacksWindow";
 import { worldChat } from "@/game/chat/chatSession";
 import { mailApi } from "@/api/mail";
 import { INVITE_SUBJECT, INVITE_WITHDRAW_TEXT } from "@/game/mail/invite";
@@ -22,14 +24,12 @@ import { takePrimedOwnYard } from "@/game/maproom/mapRoute";
 import { mateAllianceOf } from "@/game/maproom/mapAlliances";
 import { WorkerFinishWatch, hatchFinishOf } from "@/game/maproom/workerFinish";
 import { DOWN_REFRESH_SECONDS, LiveUpdates, ringTier } from "@/game/maproom/live/liveUpdates";
-import { chatSocketUrl } from "@/api/chat";
+import { chatApi, chatSocketUrl } from "@/api/chat";
 import { getAuthToken } from "@/api/http";
 import { getAutoAttackPlan, type AutoAttackPlanResponse } from "@/api/autoAttack";
 import { repeatPlanMemory } from "@/game/autoAttack/repeatPlanMemory";
 import { runsFromWindow } from "@/ui/maproom/AutoAttackControl";
 import { setWatchRun } from "@/game/autoAttack/watchRun";
-import { openDefence } from "@/game/defences/openDefence";
-import { setYardIntent } from "@/game/yard/yardIntent";
 import { AutoAttackFlow } from "@/ui/attack/AutoAttackFlow";
 import { ApiError, NetworkError } from "@/api/http";
 import {
@@ -64,7 +64,7 @@ import { smartMoveBeforeAttack } from "@/ui/attack/smartMoveFlow";
 import { smartMovingOn } from "@/game/attack/smartMoveSetting";
 import { storageCapOf } from "@/game/attack/attackerStorage";
 import { Camera } from "@/game/Camera";
-import { mapRoomGrid, setHexShape, type OffsetCell } from "@/game/HexGrid";
+import { mapRoomGrid, setHexShape, type OffsetCell, type Point } from "@/game/HexGrid";
 import { loadHexShape } from "@/game/maproom/hexShapeSetting";
 import {
   MR2_CENTRE_ZONES,
@@ -137,6 +137,7 @@ import { markerFit, uprightProjector } from "@/game/maproom/markerPins";
 import { Sight } from "@/game/maproom/Sight";
 import { ZoneStore, type ZoneError } from "@/game/maproom/ZoneStore";
 import { inWorld, zonesForRange, type CellRange, type ZoneRef } from "@/game/maproom/zones";
+import { lapHome, lapShift, lapSize, nearestImage, realCell, realPoint, wrapMinZoom } from "@/game/maproom/wrap";
 import { IncomePrediction, overdriveEndOf } from "@/game/yard/outpostIncome";
 import { seedOutpostLabels } from "@/game/yard/outpostLabels";
 import {
@@ -221,8 +222,8 @@ const TILT_SAVE_FAILED = "Could not save the tilted map setting. It will reset n
  * from the grid's own steps: the minimap is drawn in cells, not map pixels.
  */
 const worldToCellSpace = (world: { x: number; y: number }): { col: number; row: number } => ({
-  col: (world.x / worldBounds().width) * WORLD_WIDTH,
-  row: (world.y / worldBounds().height) * WORLD_HEIGHT,
+  col: world.x / mapRoomGrid.colStep,
+  row: world.y / mapRoomGrid.rowStep,
 });
 
 /** How often countdowns, the status line and the open cell panel are refreshed. */
@@ -236,9 +237,7 @@ const RANGE_ON_KEY = "bymr.map.showRange";
 const FILTER_JUMP_MARGIN = 48;
 
 export class MapRoom2Scene implements Scene {
-  private readonly camera = new Camera({
-    bounds: worldBounds(),
-  });
+  private readonly camera = new Camera();
 
   /**
    * The fog of war sight (#331, `docs/design/fog-of-war.md` §6): drawing-only
@@ -352,8 +351,9 @@ export class MapRoom2Scene implements Scene {
    * the catapult (`game/attack/attackEntry.ts`, `rosterInRange`).
    */
   private ownSave: BaseLoadResponse | null = null;
-  /** The Mail button and the mailbox behind it (#193). */
-  private mail: MailDoor | null = null;
+  /** The chat and its Messages tab (beta 13; it was the mailbox). */
+  private messages: MessagesDoor | null = null;
+  private chat: WorldChatBox | null = null;
   /** The pool the HUD shows, so a takeover can take its price off at once. */
   private resources: Resources | null = null;
   private credits: number | undefined;
@@ -484,7 +484,6 @@ export class MapRoom2Scene implements Scene {
     const shape = await timeSpan("account-hexshape", () => loadHexShape());
     if (this.context !== context) return;
     setHexShape(shape, classicLook());
-    this.camera.setBounds(worldBounds());
     this.camera.setMinZoom(mapMinZoom());
     this.pendingFocus = consumeMapFocus();
     this.viewportWidth = context.width;
@@ -514,9 +513,8 @@ export class MapRoom2Scene implements Scene {
           logout();
           context.goTo(SceneName.LOGIN);
         },
-        // The achievements screen docks where the mailbox and the cell panel do.
+        // The achievements screen docks where the cell panel does.
         onAchievementsOpen: () => {
-          this.mail?.close();
           this.clearSelection();
         },
         // The Friends list's Visit (#372): the friend's main yard, wherever it is.
@@ -528,7 +526,7 @@ export class MapRoom2Scene implements Scene {
           context.goTo(SceneName.YARD);
         },
         // The Friends list's Message: a new message to them.
-        onMessageFriend: (friend) => void this.mail?.openCompose({ userid: friend.userid, name: friend.username }),
+        onMessageFriend: (friend) => this.messages?.openWith({ userid: friend.userid, name: friend.username }),
         onHome: () => this.goHome(),
         onRefresh: () => this.refreshNow(),
         onJump: (cell, source) => this.jumpTo(cell, undefined, true, source),
@@ -613,13 +611,13 @@ export class MapRoom2Scene implements Scene {
           onBringMonsters: (_cell, payload) => this.startMove(payload.bid, "in"),
         },
         onRelocate: (cell, payload) => this.openRelocate(cell, payload),
-        onMessage: (payload) => void this.mail?.openCompose({ userid: payload.uid, name: payload.n }),
-        onTruce: (payload) => void this.mail?.openTruce({ userid: payload.uid, name: payload.n, baseid: payload.bid }),
+        onMessage: (payload) => this.messages?.openWith({ userid: payload.uid, name: payload.n }),
+        onTruce: (payload) => this.messages?.openTruce({ userid: payload.uid, name: payload.n, baseid: payload.bid }),
         // Invitations to move (#205): from the player's own outpost, or to another player's yard.
-        onInvite: (cell, payload) => void this.mail?.openInvite({ to: null, outposts: [{ baseid: payload.bid, cell }] }),
+        onInvite: (cell, payload) => this.messages?.openInvite({ to: null, outposts: [{ baseid: payload.bid, cell }] }),
         onWithdrawInvite: (cell, payload) => void this.withdrawInvite(cell, payload.pi),
         onInviteToOutpost: (payload) =>
-          void this.mail?.openInvite({
+          this.messages?.openInvite({
             to: { userid: payload.uid, name: payload.n },
             outposts: this.ownSave ? outpostsOf(this.ownSave) : [],
           }),
@@ -652,40 +650,33 @@ export class MapRoom2Scene implements Scene {
     snowFor(currentSeason());
     this.unwatchSnowSeason = onSeasonChange(snowFor);
 
-    // Mail (#193): the tool row's first button, and the mailbox behind it.
-    this.mail = new MailDoor({
-      style: "tool",
+    // The chat, with the player's messages (beta 13): Message, Truce and Invite on a cell open there.
+    this.messages = new MessagesDoor({
       container: context.overlay.content,
-      // New mail shows at once (owner, beta 7): pushed over world chat, else asked every 45 s.
       live: { chat: worldChat },
-      // The mailbox docks where the cell panel and the achievements screen do.
       onOpen: () => {
         this.ui?.achievements?.close();
         this.clearSelection();
       },
-      onShowOnMap: (cell) => {
-        this.mail?.close();
-        this.jumpTo(cell, undefined, true, "mail");
-      },
-      // A truce accepted in the mailbox: its mark and its Attack block come with fresh zones (#203).
+      onOpenAttacks: () => openAttacks({ goTo: (id) => this.context?.goTo(id) }),
+      onVisit: (userId) => this.visitPlayer(userId),
+      onShowOnMap: (cell) => this.jumpTo(cell, undefined, true, "mail"),
+      // A truce accepted: its mark and its Attack block come with fresh zones (#203).
       onTruceAccepted: () => this.store.refreshVisible(),
       // An invitation sent or withdrawn: the outpost's pending mark comes with fresh zones (#205).
       onInviteChanged: () => this.store.refreshVisible(),
       onInviteAccepted: (coords) => this.movedByInvite(coords),
-      // An attack notice's Watch plays its replay; its Defences opens the list, in the yard (#363).
-      onWatchDefence: async (id) => {
-        const opening = await openDefence(id);
-        if ("refusal" in opening) return opening.refusal;
-        setWatchRun(opening.run);
-        this.context?.goTo(SceneName.WATCH);
-        return null;
-      },
-      onOpenDefences: () => {
-        setYardIntent({ kind: "defences" });
-        this.context?.goTo(SceneName.YARD);
-      },
     });
-    this.ui.placeTool(this.mail.button.element);
+    this.chat = new WorldChatBox({
+      session: worldChat,
+      api: chatApi,
+      container: context.overlay.content,
+      messages: this.messages.tab,
+      onMap: true,
+      onViewYard: (userId) => this.visitPlayer(userId),
+      onShowOnMap: (cell) => this.jumpTo({ col: cell.x, row: cell.y }, undefined, true, "mail"),
+    });
+    this.messages.attach(this.chat);
 
     this.ui.setBookmarks(this.bookmarks.all);
     this.updateBookmarkTarget();
@@ -797,7 +788,7 @@ export class MapRoom2Scene implements Scene {
       const view = this.camera.visibleWorldRect();
       rememberMapView({
         yard: this.ownSave.baseid,
-        centre: { x: (view.left + view.right) / 2, y: (view.top + view.bottom) / 2 },
+        centre: realPoint({ x: (view.left + view.right) / 2, y: (view.top + view.bottom) / 2 }),
         zoom: this.camera.zoom,
       });
       // The Next idle run, for the next visit (owner, 9 Dec 2026, Review Desk). One not yet taken up
@@ -831,8 +822,10 @@ export class MapRoom2Scene implements Scene {
 
     this.transfer?.destroy();
     this.transfer = null;
-    this.mail?.destroy();
-    this.mail = null;
+    this.chat?.destroy();
+    this.chat = null;
+    this.messages?.destroy();
+    this.messages = null;
     this.ui?.destroy();
     this.ui = null;
     this.unwatchSnowSeason?.();
@@ -854,6 +847,13 @@ export class MapRoom2Scene implements Scene {
     this.cluster?.hudChanged();
     this.camera.resize(width, height);
     if (this.tilt) this.setTilt(this.tiltStrength);
+    else this.setFlatFloor();
+  }
+
+  /** The flat map's zoom floor: no cell may be seen twice, whatever the screen's size (`wrap.ts`). */
+  private setFlatFloor(): void {
+    this.camera.setMinZoom(wrapMinZoom({ width: this.viewportWidth, height: this.viewportHeight }, mapMinZoom()));
+    this.ui?.setMinZoom(this.camera.minZoom);
   }
 
   /**
@@ -879,11 +879,9 @@ export class MapRoom2Scene implements Scene {
         context.stage.addChildAt(this.renderer.markers, context.stage.getChildIndex(this.tiltView.mesh) + 1);
       }
       this.camera.setPointerMap((point) => tilt.toFlat(point));
-      // Edge limits and the zoom floor for what the tilted screen really sees,
-      // which is more than the screen at the top: no empty space beyond the
-      // world's edge, at the edge or zoomed right out.
-      this.camera.setMinZoom(tiltMinZoom(tilt, worldBounds(), mapMinZoom()));
-      this.camera.setViewExtent(tilt.flatBounds());
+      // The zoom floor for what the tilted screen really sees, which is more
+      // than the screen at the top: no cell twice there either.
+      this.camera.setMinZoom(tiltMinZoom(tilt, mapMinZoom()));
       this.tiltView.invalidate();
       this.standMarkers();
     } else {
@@ -894,8 +892,7 @@ export class MapRoom2Scene implements Scene {
       this.tiltView = null;
       if (!this.renderer.root.parent) context.stage.addChildAt(this.renderer.root, 0);
       this.camera.setPointerMap(null);
-      this.camera.setViewExtent(null);
-      this.camera.setMinZoom(mapMinZoom());
+      this.setFlatFloor();
       // The root was moved for the tilt texture; put it back for the flat camera.
       this.applyCamera();
     }
@@ -1007,14 +1004,20 @@ export class MapRoom2Scene implements Scene {
       },
       projectionKey: () => this.tilt,
       project: (wx, wy, out) => {
-        const fx = (wx - camera.position.x) * camera.zoom;
-        const fy = (wy - camera.position.y) * camera.zoom;
+        // Each cell where the view shows it: across the world's edge, on the next lap (`wrap.ts`).
+        const { centre, lap } = this.seen;
+        out.lapX = lapShift(wx, centre.x, lap.width);
+        out.lapY = lapShift(wy, centre.y, lap.height);
+        const fx = (wx + out.lapX - camera.position.x) * camera.zoom;
+        const fy = (wy + out.lapY - camera.position.y) * camera.zoom;
         if (this.tilt) return this.tilt.toScreenInto(fx, fy, out);
         out.x = fx;
         out.y = fy;
         return true;
       },
       viewport: () => {
+        // Asked first each frame, so every projection after it measures from this frame's view.
+        this.seen = { centre: this.viewCentre(), lap: lapSize() };
         view.width = this.viewportWidth;
         view.height = this.viewportHeight;
         return view;
@@ -1096,6 +1099,7 @@ export class MapRoom2Scene implements Scene {
     const started = performance.now();
 
     if (this.camera.dirty) {
+      this.comeHome();
       this.camera.dirty = false;
       this.movedAt = started;
       this.stageMustDraw = true;
@@ -1205,7 +1209,6 @@ export class MapRoom2Scene implements Scene {
       this.income = new IncomePrediction(base.buildingresources, base.resources);
       this.incomeCap = storageCapOf(base);
       this.clockOffset = base.currenttime - Date.now() / 1000;
-      this.mail?.setSaveUnread(base.unreadmessages);
 
       const home = base.homebase;
       if (home) {
@@ -1329,6 +1332,7 @@ export class MapRoom2Scene implements Scene {
   private restoreView(view: MapView): void {
     this.camera.zoom = view.zoom;
     this.camera.centreOn(view.centre);
+    this.jumpedFar = true;
     this.camera.dirty = true;
     this.clearSelection();
   }
@@ -1429,7 +1433,32 @@ export class MapRoom2Scene implements Scene {
     this.renderer.root.position.set(-position.x * zoom, -position.y * zoom);
   }
 
-  /** The inclusive cell range covering the viewport, with a small margin. */
+  /** The middle of everything on show (the tilted screen sees more at the top), in view pixels. */
+  private viewCentre(): Point {
+    const view = this.tiltedWorldRect() ?? this.camera.visibleWorldRect();
+    return { x: (view.left + view.right) / 2, y: (view.top + view.bottom) / 2 };
+  }
+
+  /** The view's middle and one lap's size when the clusters were last projected. */
+  private seen: { centre: Point; lap: { width: number; height: number } } = {
+    centre: { x: 0, y: 0 },
+    lap: { width: 1, height: 1 },
+  };
+
+  /** The last jump left nothing of the picture before it on the screen. */
+  private jumpedFar = true;
+
+  /** Brings the camera back to lap 0 when nobody can see it happen (`wrap.ts` lapHome). */
+  private comeHome(): void {
+    const shift = lapHome(this.viewCentre(), this.jumpedFar);
+    this.jumpedFar = false;
+    if (shift) this.camera.shiftWorld(shift.x, shift.y);
+  }
+
+  /**
+   * The view cells covering the viewport, inclusive, with a small margin. Past the world's edge they
+   * go on below 0 or over 799 (`wrap.ts`); the store and the renderer turn them into real cells.
+   */
   private visibleRange(): CellRange {
     const view = this.tiltedWorldRect() ?? this.camera.visibleWorldRect();
     const topLeft = mapRoomGrid.pixelToCell(view.left, view.top);
@@ -1442,10 +1471,10 @@ export class MapRoom2Scene implements Scene {
     const colMargin = pointy ? 2 : 1;
     const rowMargin = pointy ? 1 : 2;
     return {
-      minCol: clamp(topLeft.col - colMargin, WORLD_WIDTH),
-      maxCol: clamp(bottomRight.col + colMargin, WORLD_WIDTH),
-      minRow: clamp(topLeft.row - rowMargin, WORLD_HEIGHT),
-      maxRow: clamp(bottomRight.row + rowMargin, WORLD_HEIGHT),
+      minCol: topLeft.col - colMargin,
+      maxCol: bottomRight.col + colMargin,
+      minRow: topLeft.row - rowMargin,
+      maxRow: bottomRight.row + rowMargin,
     };
   }
 
@@ -1470,9 +1499,12 @@ export class MapRoom2Scene implements Scene {
     this.camera.zoomAt(zoom, { x: this.viewportWidth / 2, y: this.viewportHeight / 2 });
   }
 
-  /** Where a cell is drawn: its spot on the grid, raised or sunk to its height (`ground.ts`). */
+  /**
+   * Where a cell is drawn: its spot on the grid, raised or sunk to its height (`ground.ts`), on the
+   * lap nearest the view, so every jump and card goes the short way, across the world's edge too.
+   */
   private cellPoint(cell: OffsetCell): { x: number; y: number } {
-    const spot = mapRoomGrid.cellToPixel(cell.col, cell.row);
+    const spot = nearestImage(mapRoomGrid.cellToPixel(cell.col, cell.row), this.viewCentre());
     return { x: spot.x, y: spot.y + this.renderer.liftAt(cell.col, cell.row) };
   }
 
@@ -1486,8 +1518,11 @@ export class MapRoom2Scene implements Scene {
   /** `source`: what asked, when the card opens (the no-press log, `api/pointerSignal.ts` noteCellOpen). */
   private jumpTo(cell: OffsetCell, zoom?: number, select = true, source?: CellOpenSource): void {
     if (!inWorld(cell.col, cell.row)) return;
+    const to = this.cellPoint(cell);
+    const before = this.camera.visibleWorldRect();
+    this.jumpedFar ||= to.x < before.left || to.x > before.right || to.y < before.top || to.y > before.bottom;
     if (zoom !== undefined) this.camera.zoom = zoom;
-    this.camera.centreOn(this.cellPoint(cell));
+    this.camera.centreOn(to);
     this.camera.dirty = true;
     if (select) this.selectCell(cell, source);
   }
@@ -1542,16 +1577,18 @@ export class MapRoom2Scene implements Scene {
 
   /**
    * "Next idle": the nearest idle outpost not yet shown this lap, from the middle of the map
-   * (`idleTour.ts`). Right after a press the middle is the outpost it showed, even where the camera
-   * stopped short of it at the world's edge or the map is tilted.
+   * (`idleTour.ts`). Right after a press the middle is the outpost it showed, even where the map is
+   * tilted.
    */
   private nextIdle(): void {
     this.refreshFilterInfo();
     this.takeUpKeptRun(true);
     const centre = this.camera.screenToWorld({ x: this.viewportWidth / 2, y: this.viewportHeight / 2 });
     const stop = this.tourStop;
-    const stayed = stop !== null && Math.hypot(centre.x - stop.x, centre.y - stop.y) < 2;
-    const from = stayed ? stop.cell : mapRoomGrid.pixelToCell(centre.x, centre.y);
+    // The camera may have come back a lap since (`comeHome`): the same place all the same.
+    const then = stop && nearestImage(stop, centre);
+    const stayed = stop !== null && then !== null && Math.hypot(centre.x - then.x, centre.y - then.y) < 2;
+    const from = stayed ? stop.cell : realCell(mapRoomGrid.pixelToCell(centre.x, centre.y));
     const step = this.idleTour.next(from);
     if (step) this.showIdle(step.stop.cell);
   }
@@ -1647,8 +1684,7 @@ export class MapRoom2Scene implements Scene {
   private addBookmark(name: string, cell: OffsetCell | null = this.selected): void {
     if (!cell) {
       const view = this.camera.visibleWorldRect();
-      cell = mapRoomGrid.pixelToCell((view.left + view.right) / 2, (view.top + view.bottom) / 2);
-      if (!inWorld(cell.col, cell.row)) return;
+      cell = realCell(mapRoomGrid.pixelToCell((view.left + view.right) / 2, (view.top + view.bottom) / 2));
     }
     const refused = this.bookmarks.add(cell.col, cell.row, name);
     if (refused) {
@@ -2109,6 +2145,22 @@ export class MapRoom2Scene implements Scene {
     );
   }
 
+  /** A chat's or a conversation's Visit yard: the player's main yard, to look at. */
+  private async visitPlayer(userId: number): Promise<void> {
+    const yard = await chatApi.yardOf(userId);
+    if (!yard) throw new Error("No yard");
+    const save = this.ownSave;
+    setViewTarget({
+      baseid: yard.baseid,
+      kind: "main",
+      name: yard.name,
+      attack: null,
+      refusal: null,
+      own: save ? { resources: save.resources ?? null, credits: save.credits } : undefined,
+    });
+    this.context?.goTo(SceneName.YARD);
+  }
+
   /**
    * Withdraws the invitation waiting on one of the player's outposts (#205),
    * from its cell panel: `sendmessage` "migraterevoke" into its thread, which
@@ -2241,9 +2293,6 @@ export class MapRoom2Scene implements Scene {
     );
   }
 }
-
-const clamp = (value: number, size: number): number =>
-  Math.min(Math.max(value, 0), size - 1);
 
 /** Whether "My range" was on when the player last left the map. Off at first. */
 const readRangeOn = (): boolean => {

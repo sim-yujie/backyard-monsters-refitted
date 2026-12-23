@@ -15,10 +15,13 @@ import { fileChatReport } from "../admin/chatCases.js";
  * and the row is `verified`, so a report cannot put words in anyone's mouth.
  * A line that has already rolled out of the history keeps the client's words,
  * unverified, rather than being refused.
+ *
+ * A private message is reported the same way (`services/mail/messageReports.ts`),
+ * its "history" the few lines around it.
  */
 
-/** The longest line the chat server accepts (`chatRooms.ts` `MAX_MSG_LEN`). */
-export const CHAT_REPORT_MAX_TEXT = 200;
+/** The longest line the chat server stores, picture codes written out (`chatRooms.ts` `MAX_STORED_LEN`). */
+export const CHAT_REPORT_MAX_TEXT = 250;
 
 export interface ChatReportInput {
   reporter: number;
@@ -51,16 +54,18 @@ export const findReportedLine = (
  * @param {EntityManager} em - Any entity manager; the insert is raw SQL and flushes nothing.
  * @param {ChatReportInput} input - Who reported which line.
  * @param {readonly HistoryEntry[]} history - The channel's current history, oldest first.
+ * @param {number} maxText - The most of its words kept; a private message is longer than a chat line.
  * @returns {Promise<ChatReportResult>} Whether a row was written, and whether the words were the server's.
  */
 export const recordChatReport = async (
   em: EntityManager,
   input: ChatReportInput,
   history: readonly HistoryEntry[],
+  maxText = CHAT_REPORT_MAX_TEXT,
 ): Promise<ChatReportResult> => {
   const line = findReportedLine(history, input.reported, input.ts);
   const verified = line !== null;
-  const message = (line ? line.body : input.message).slice(0, CHAT_REPORT_MAX_TEXT);
+  const message = (line ? line.body : input.message).slice(0, maxText);
 
   const rows = await em.execute<{ id: number }[]>(
     `INSERT INTO bym.chat_report (reporter_id, reported_id, channel, message, message_ts, verified, created_at)

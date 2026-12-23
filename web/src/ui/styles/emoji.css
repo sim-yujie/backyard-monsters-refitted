@@ -1,0 +1,358 @@
+/* Emojis as pictures (beta 13; `game/emoji/emojiNodes.ts`), the picker and the
+   suggestions. Fetched with the first emoji, never with the game itself. */
+
+.emoji {
+  display: inline-block;
+  width: 1.45em;
+  height: 1.45em;
+  margin: 0 0.06em;
+  object-fit: contain;
+  vertical-align: -0.35em;
+}
+
+.emoji--flag {
+  width: 1.5em;
+  height: 1.1em;
+  vertical-align: -0.18em;
+}
+
+/* ── The picker ────────────────────────────────────────────────────── */
+
+.emoji-picker {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 5px;
+  box-sizing: border-box;
+  height: clamp(256px, 50%, 330px);
+  padding: 7px;
+  border: 1px solid rgb(0 0 0 / 60%);
+  border-radius: 8px;
+  background: #262e36;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%), 0 4px 14px rgb(0 0 0 / 45%);
+  color: #f6f9fc;
+  font-family: "Nunito", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 700;
+  text-shadow: none;
+}
+
+.emoji-picker__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.emoji-picker__tabs {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.emoji-picker__tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  min-height: 40px;
+  padding: 0 8px 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: #c8d3df;
+  font: inherit;
+  font-size: 19px;
+  cursor: pointer;
+}
+
+/* The set's name beside its picture: two smileys one over the other said nothing. */
+.emoji-picker__word {
+  font-size: 13px;
+}
+
+.emoji-picker__tab[aria-selected="true"] {
+  background: #ff9a2e;
+  color: #2a1606;
+}
+
+.emoji-picker__close {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: #ffffff;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.emoji-picker__search {
+  flex: 1 1 0;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid rgb(255 255 255 / 24%);
+  border-radius: 7px;
+  background: #171d23;
+  color: #ffffff;
+  font: inherit;
+  font-size: 16px;
+}
+
+.emoji-picker__search::placeholder {
+  color: #b4c2cf;
+  opacity: 1;
+}
+
+.emoji-picker__jumps {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+}
+
+.emoji-picker__jumps[hidden] {
+  display: none;
+}
+
+.emoji-picker__jump {
+  display: grid;
+  flex: 1 1 0;
+  place-items: center;
+  min-width: 0;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: 15px;
+  opacity: 0.8;
+  cursor: pointer;
+}
+
+.emoji-picker__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 28%) transparent;
+}
+
+.emoji-picker__body.scroll-fade {
+  --scroll-fade-below: 26px;
+  --scroll-fade-above: 10px;
+}
+
+/* A group out of sight is not laid out: the ordinary set has nearly two thousand. */
+.emoji-picker__group {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 600px;
+}
+
+.emoji-picker__label {
+  margin: 4px 4px 2px;
+  color: #c8d3df;
+  font: inherit;
+  font-size: 12px;
+}
+
+.emoji-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+}
+
+.emoji-picker__emoji {
+  display: grid;
+  place-items: center;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.emoji-picker :is(.emoji-picker__emoji, .emoji-picker__jump, .emoji-picker__close):hover {
+  background: rgb(255 255 255 / 14%);
+  opacity: 1;
+}
+
+.emoji-picker :is(button, input):focus-visible,
+.emoji-suggest__row:focus-visible {
+  outline: 2px solid #ff8a2a;
+  outline-offset: -2px;
+}
+
+.emoji-picker__none {
+  margin: 0;
+  padding: 24px 8px;
+  color: #c8d3df;
+  font-size: 14px;
+  text-align: center;
+}
+
+/* ── Suggestions while a :code: is typed ───────────────────────────── */
+
+.emoji-suggest {
+  flex: none;
+  padding: 4px;
+  border: 1px solid rgb(0 0 0 / 60%);
+  border-radius: 8px;
+  background: #262e36;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 45%);
+}
+
+.emoji-suggest[hidden] {
+  display: none;
+}
+
+.emoji-suggest__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #f6f9fc;
+  font-family: "Nunito", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  text-align: left;
+  text-shadow: none;
+  cursor: pointer;
+}
+
+.emoji-suggest__row:is(:hover, [aria-selected="true"]) {
+  background: rgb(255 255 255 / 14%);
+}
+
+.emoji-picker__jump[aria-current="true"] {
+  box-shadow: inset 0 -3px #ff8a2a;
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .emoji-picker__jumps {
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .emoji-picker__jump {
+    /* Not a whole number to a phone's width: the last in sight is cut, so it reads as a row that slides. */
+    flex: 1 0 51px;
+    height: 44px;
+  }
+
+  .emoji-picker :is(.emoji-picker__tab, .emoji-picker__close, .emoji-picker__search) {
+    min-height: 44px;
+  }
+
+  .emoji-picker__close {
+    width: 44px;
+  }
+
+  .emoji-picker__grid {
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  }
+
+  .emoji-picker__emoji {
+    height: 44px;
+  }
+
+  .emoji-suggest__row {
+    min-height: 44px;
+  }
+}
+
+/* The looks' windows: the picker wears the frame its chat's lines wear. */
+:root[data-skin] section.chat-box .emoji-picker {
+  border: 7px solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) / 13px stretch;
+  background: linear-gradient(#2b2d2e, #222526) padding-box;
+  box-shadow: none;
+  padding: 4px;
+}
+
+/* A short screen has no room for lines and picker both (a strip of frame with
+   half a line in it was left): the picker takes the lines' place until closed. */
+@media (max-height: 700px), (min-width: 621px) and (max-width: 720px), (min-width: 621px) and (max-height: 767px) {
+  .emoji-picker {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+  }
+
+  :root section.chat-box.chat-box--ticker :is(.chat-box__lines, .messages__plate):has(~ .emoji-picker) {
+    flex: 0 0 0;
+    height: 0;
+    min-height: 0;
+    margin: 0;
+    padding-block: 0;
+    border: 0;
+    visibility: hidden;
+  }
+}
+
+/* A phone on its side: the sets, the search and the groups in one row. */
+@media (min-width: 621px) and (max-height: 500px) {
+  .emoji-picker {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / auto minmax(90px, 130px) minmax(0, 1fr) auto;
+    gap: 3px 6px;
+  }
+
+  .emoji-picker__head {
+    display: contents;
+  }
+
+  .emoji-picker__jump {
+    flex-basis: 40px;
+  }
+
+  .emoji-picker__jumps {
+    grid-area: 1 / 3;
+  }
+
+  .emoji-picker__close {
+    grid-area: 1 / 4;
+  }
+
+  .emoji-picker__body {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+}
+
+/* A low window that is no phone's sheet: whom it is to is in the box's own
+   words meanwhile, and under that height the groups go without too. */
+@media (min-width: 621px) and (max-height: 700px), (min-width: 621px) and (max-width: 720px) {
+  .messages__head:has(~ .emoji-picker) {
+    display: none;
+  }
+}
+
+@media (min-width: 621px) and (min-height: 501px) and (max-height: 620px) {
+  .emoji-picker__jumps {
+    display: none;
+  }
+}
+
+/* An upright iPad has the height: the chat grows upward by it, lines and picker both in sight. */
+@media (min-width: 721px) and (max-width: 900px) and (min-height: 900px) {
+  html[data-hud="new"]:not(#_) .overlay__layer > section.chat-box.chat-box--ticker.chat-box--open:has(.emoji-picker) {
+    top: calc(var(--corner-list-top) + var(--tk-sign-room));
+  }
+}
