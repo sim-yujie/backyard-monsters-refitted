@@ -1,9 +1,10 @@
 ---
 title: Hatchery Control Centre levels 2 and 3
 description: A longer queue, presets you send with one tap, and at level 3, your outposts' hatcheries run from home.
-order: 9
+topic: Monsters and champions
+order: 10
 icon: /images/guides/hcc-card.webp
-updated: 2026-12-19
+updated: 2026-12-23
 ---
 
 The **Hatchery Control Centre** (HCC) runs all your Hatcheries from one queue. It now goes up to **level 3**.
@@ -20,8 +21,8 @@ Tap your HCC on the yard, then **Upgrade**. The cost is the same amount of Twigs
 
 | Level | Queue | Presets | Outposts |
 | --- | --- | --- | --- |
-| 1 | 7 stacks of 20 | 2 | — |
-| 2 | 10 stacks of 20 | 4 | — |
+| 1 | 7 stacks of 20 | 2 | None |
+| 2 | 10 stacks of 20 | 4 | None |
 | 3 | 10 stacks of 30 | 6 | Runs them from home |
 
 ## 2. Save a preset

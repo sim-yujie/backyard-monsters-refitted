@@ -1,3 +1,4 @@
+import { champions } from "../data/champions";
 import type { APIRoute } from "astro";
 import { getCollection } from "astro:content";
 import { SITE } from "../config";
@@ -26,6 +27,11 @@ export const GET: APIRoute = async () => {
     "",
     `- [Play ${SITE.name}](${SITE.gameUrl}): sign up with a username, email and password and play in your browser.`,
     "",
+    "## Champions",
+    "",
+    `- [All champions](${abs("/champions/")})`,
+    ...champions.map(({ name, slug, role }) => `- [${name}](${abs(`/champions/${slug}/`)}): ${role}`),
+    "",
     "## Guides",
     "",
     ...guides.map((g) => `- [${g.data.title}](${abs(`/guides/${g.id}/`)}): ${g.data.description}`),
@@ -36,6 +42,7 @@ export const GET: APIRoute = async () => {
     "## More",
     "",
     `- [Home page](${abs("/")}): what the game is, screenshots, a gameplay clip and these questions.`,
+    `- [Three months in](${abs("/three-months/")}): what making the game taught its creator.`,
     `- [Changelog](${abs("/changelog/")}): every update, in plain language.`,
     `- [Support us](${abs("/support/")}): what running the game costs and how to help.`,
     `- [Thank you](${abs("/support/thanks/")}): the supporters who help keep the game online.`,

@@ -1,9 +1,10 @@
 ---
 title: Share a layout
 description: Turn your yard layout into a code in the Yard Planner, and paste a friend's code to see their layout over your own yard.
-order: 18
+topic: Your yard
+order: 7
 icon: /images/guides/blueprints-card.webp
-updated: 2026-12-19
+updated: 2026-12-23
 ---
 
 > **Needs a built Yard Planner** in that yard, both to share and to paste.
@@ -14,7 +15,7 @@ updated: 2026-12-19
 2. Set up the layout you want to share. The code is a copy of what the planner shows when you tap Share.
 3. Tap **Blueprints** in the bottom bar, then the **Share** tab.
 4. Give it a short name. Tick **Include traps** if the traps should go with it. Building levels are never shared.
-5. Tap **Share**. You get a code like **BP-7KQ2X**. Tap **Copy** and send it anywhere: chat, Discord, a message.
+5. Tap **Share**. Tap **Copy** and send the code to your friend in chat.
 
 <img class="narrow" src="/images/guides/blueprints-share.webp" alt="The Blueprints window, Share tab: the name Spiral fortress, Include traps, the Share button and the code BP-DCMJ8 with Copy" width="720" height="552" loading="lazy">
 

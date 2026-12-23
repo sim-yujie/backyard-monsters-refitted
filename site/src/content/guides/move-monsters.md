@@ -1,9 +1,10 @@
 ---
 title: Move monsters between your yards
 description: Move monsters between your main yard and your outposts on Map Room 2. Free and instant.
-order: 10
+topic: Raids and the map
+order: 15
 icon: /images/guides/move-card.webp
-updated: 2026-11-27
+updated: 2026-12-23
 ---
 
 Moving monsters now happens on **Map Room 2** itself. It replaces the old Move Monsters window.
@@ -24,7 +25,7 @@ Each of your yards shows a **label** with its biggest monster groups and its fre
 
 ## 3. Pick the monsters
 
-The tray at the bottom has one box per monster type. Tap a box, then **−**, **+** or **Max**. **All** fills the free room with every type in turn. Then tap the orange **Bring** or **Move** button.
+The tray at the bottom has one box per monster type. Tap a box, then **−**, **+** or **Max**. **All** fills the free room with every type in turn. Then tap the **Bring** or **Move** button.
 
 ![Bring to Goo Spring: three yards send monsters, the target shows Full, and the tray has 19 monsters picked](/images/guides/move-map.webp)
 
@@ -32,4 +33,4 @@ The tray at the bottom has one box per monster type. Tap a box, then **−**, **
 
 - Moves are **free** and **instant**.
 - A yard **under attack** can't send or receive monsters until the attack ends.
-- **Smart moving:** attack a Map Room 2 wild camp yourself while you have a saved Repeat attack plan for it, and the game offers **Bring saved army?**. It moves the plan's monsters into Flinger range, then starts the attack. **Skip** moves nothing. Turn it off in **Settings ▸ Attacks ▸ Smart moving**.
+- **Smart moving:** attack a Map Room 2 wild camp yourself while you have a saved Repeat attack plan for it, and the game can offer **Bring saved army?**. **Move & attack** moves the plan's monsters into Flinger range, then starts the attack. **Skip** moves nothing. Turn it off in **Settings ▸ Account ▸ Attacks ▸ Smart moving**.

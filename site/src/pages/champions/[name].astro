@@ -1,0 +1,19 @@
+---
+import Base from "../../layouts/Base.astro";
+import Showcase from "../../components/Showcase.astro";
+import { champions } from "../../data/champions";
+
+export function getStaticPaths() {
+  return champions.map((champion) => ({ params: { name: champion.slug }, props: { champion } }));
+}
+const { champion } = Astro.props;
+---
+
+<Base
+  current="champions"
+  title={champion.name}
+  ogImage={{ path: `/models/${champion.slug}.webp`, width: 640, height: 640, alt: champion.name + " at level 6" }}
+  description={champion.role + " Read his story and see how to unlock his skills."}
+>
+  <Showcase champion={champion} />
+</Base>

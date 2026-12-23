@@ -1,7 +1,8 @@
 ---
 title: Player cards, titles and fame
-description: Your card shows your name, level, alliance and a title you earned, on a painted banner. Here is how to pick your title, and how to give fame to a player who helped you.
-order: 17
+description: Change your banner or thank a player who helped you.
+topic: Events and extras
+order: 19
 icon: /images/guides/cards-card.webp
 updated: 2026-12-23
 ---
@@ -28,14 +29,15 @@ Every player has a card: a painted banner with their picture, name, title, level
 ## Earning titles
 
 - Titles come from event clears, seasonal ladders, the Inferno Descent and rare achievements.
-- Titles you earned before this update are there already.
 - Three titles come from fame: **Helping Hand** (5), **Backyard Friend** (25) and **Backyard Hero** (100).
 - Under **To earn**, each title you do not have yet says how to get it. **More** shows the rest.
 - A title's colour shows how many players hold it: **steel** (100 or more), **brass** (10 to 99), **gold** (fewer than 10). The counts are updated every day.
 
 ## Banners
 
-Beta 12 has one banner, **The Backyard**. Every player has it.
+Open **Banners** on your card. Everyone starts with **The Backyard**, **Moonlit Yard** and **Pokey Stampede**. Other banners tell you how to earn them. For example, **Backyard Hero** takes 100 fame.
+
+![Moonlit Yard, one of the starting banners](/images/yard/moonlit-yard.webp)
 
 ## Fame
 
@@ -48,6 +50,7 @@ Did someone really help you? Give them fame.
 - You can give 1 fame a week. A new week starts on Monday, 00:00 UTC. Fame you do not give is not saved up.
 - You need level 20 to give fame. Anyone can get it.
 - You can give the same player fame again after 4 weeks.
+- Neither player can have blocked the other.
 - You can't give fame to someone who plays from the same place as you, such as a brother or sister at home.
 - Only the player who gets it sees who gave it and why, in their Alerts.
 - Fame is for looks: it gives no resources, Shiny or power.

@@ -1,14 +1,15 @@
 ---
 title: The Infernal Lab
 description: Research one ability for each Inferno monster, paid in Sulfur.
-order: 11
+topic: Monsters and champions
+order: 13
 icon: /images/guides/lab-card.webp
-updated: 2026-12-19
+updated: 2026-12-23
 ---
 
 The **Infernal Lab** is the Inferno's Monster Lab. It researches **one ability for each of the 8 Inferno monsters**.
 
-> **Changed for monsters you already have:** without research, **Balthazar** does normal damage to monsters (it did 3x), and **King Wormzer** no longer splashes (it did 4x). Research brings both back. Moloch's raiders keep their 3x and 4x.
+Research **Monster Hunter** for Balthazar’s extra damage to monsters and **Quake Splash** for King Wormzer’s splash damage.
 
 ## 1. Build it
 
@@ -16,9 +17,9 @@ Build it in the **Inferno** from **Under Hall 5**, one per Inferno.
 
 | Level | Cost | Needs |
 | --- | --- | --- |
-| 1 | 100,000 Bone and 100,000 Coal | Under Hall 5 |
-| 2 | 300,000 each | Under Hall 6 |
-| 3 | 600,000 each | Under Hall 6 |
+| 1 | 100,000 Bone and 100,000 Coal | Under Hall 5, Strongbox 3 and Inferno Academy 2 |
+| 2 | 300,000 each | Under Hall 6, Strongbox 4 and Inferno Academy 3 |
+| 3 | 600,000 each | Under Hall 6, Strongbox 4 and Inferno Academy 4 |
 
 ## 2. Research an ability
 

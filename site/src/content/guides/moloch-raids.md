@@ -1,17 +1,18 @@
 ---
 title: Moloch's raids on your Inferno yard
-description: Moloch raids your Inferno yard with his Inferno monsters. When raids come, how big they get, and what is at stake.
-order: 15
+description: When to expect Moloch and how his army grows with your Inferno level.
+topic: Raids and the map
+order: 17
 icon: /images/guides/moloch-card.webp
-updated: 2026-12-12
+updated: 2026-12-23
 ---
 
 Wild tribes raid your main yard. Down in the Inferno, **Moloch** raids your **Inferno yard** with his Inferno monsters. Every Inferno yard gets these raids.
 
 ## When a raid comes
 
-- As often as you chose for your main yard's raids: every **2**, **3** or **4** days. The Inferno keeps its own clock, apart from your main yard's.
-- Only while you are playing on your **Inferno yard**, with your buildings repaired.
+- Your choice of **2**, **3** or **4** days applies to both yards. The Inferno keeps its own clock. You also need to visit it at least **4 times** after the last raid.
+- You must be in your **Inferno yard**, with the planner closed and your buildings repaired. Bought protection holds off the raid.
 - Never while a raid on your main yard is open.
 
 ## The alert

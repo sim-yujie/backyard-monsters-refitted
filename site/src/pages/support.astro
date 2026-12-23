@@ -1,409 +1,106 @@
 ---
 import Base from "../layouts/Base.astro";
 import { SITE } from "../config";
-
 import { tiers } from "../data/patreon";
-// Supporter names are edited in src/data/supporters.ts.
 import { allSupporters } from "../data/supporters";
-
-// The "Thank you" section previews the first few names; the rest are on /support/thanks/.
-const preview = allSupporters.slice(0, 8);
-const more = allSupporters.length - preview.length;
-
-const costs = [
-  {
-    title: "The game server",
-    text: "The machine that runs the game, stores every yard and replays every battle, online all day, every day.",
-  },
-  {
-    title: "This website",
-    text: "Hosting for the game's web pages and this site, so they load fast wherever you are.",
-  },
-  {
-    title: "Email",
-    text: "The mail service that sends your account emails, such as password resets.",
-  },
-];
 ---
 
 <Base
   title="Support us"
-  description="Help keep Backyard Monsters Revamped online. Support goes to the server, website and email. The game stays free, with no in-game advantage."
+  heading="Help keep the game online"
   current="support"
+  description="Help pay for the game server, the website and account emails."
+  intro="One fan runs Backyard Monsters Revamped. Everyone plays for free. Giving money won’t buy you anything in the game."
 >
-  <header class="page-head">
-    <div class="wrap">
-      <span class="eyebrow">Support us</span>
-      <h1>Help keep the yard running</h1>
+  <div class="inner page-body">
+    <section>
+      <img class="illustration" src="/images/yard/heart.webp" width="256" height="256" alt="" />
+      <h2>Where the money goes</h2>
       <p>
-        Backyard Monsters Revamped is free and run by one fan. If you enjoy it, you can chip in towards the
-        running costs on Patreon.
+        Gifts pay for the server that stores your yard and runs battles. They also cover this website and account
+        emails like password resets.
       </p>
-    </div>
-  </header>
-
-  <div class="wrap page-body">
-    <section class="patreon" aria-labelledby="patreon-title">
-      <div class="patreon__copy">
-        <h2 id="patreon-title">Support us on Patreon</h2>
-        <p>
-          Every bit helps pay the monthly bills that keep the game online. Supporting is entirely optional, and you can
-          stop at any time on Patreon.
-        </p>
-        <div class="btn-row">
-          <a class="btn btn--patreon btn--big" href={SITE.patreonUrl} rel="noopener noreferrer">Support on Patreon</a>
-          {
-            SITE.kofiUrl && (
-              <a class="btn btn--kofi btn--big" href={SITE.kofiUrl} rel="noopener noreferrer">
-                One-time gift on Ko-fi
-              </a>
-            )
-          }
-        </div>
+      <div class="btn-row">
+        <a class="play" href={SITE.patreonUrl}>
+          Support on Patreon
+        </a>
+        {SITE.kofiUrl && <a href={SITE.kofiUrl}>Give once on Ko-fi</a>}
       </div>
-      <ul class="promises">
-        <li>
-          <strong>The game stays free.</strong>
-          Everyone can play everything, whether they support or not.
-        </li>
-        <li>
-          <strong>No in-game advantage.</strong>
-          Supporting does not buy you anything inside the game.
-        </li>
-      </ul>
     </section>
-
-    <section class="costs" aria-labelledby="costs-title">
-      <h2 id="costs-title">What the money pays for</h2>
-      <ul class="costs__list">
-        {
-          costs.map((c) => (
-            <li class="cost">
-              <h3>{c.title}</h3>
-              <p>{c.text}</p>
-            </li>
-          ))
-        }
-      </ul>
-    </section>
-
-    <section class="tiers-block" aria-labelledby="tiers-title">
-      <h2 id="tiers-title">{SITE.kofiUrl ? "Ways to support" : "Patreon tiers"}</h2>
-      <p class="tiers-block__lead">
-        {
-          SITE.kofiUrl
-            ? "Both Patreon tiers get a say in what we build next, and a one-time gift is just as welcome. None of them give anything inside the game."
-            : "Both tiers get a say in what we build next. Neither gives anything inside the game."
-        }
-      </p>
-      <ul class:list={["tiers", { "tiers--three": SITE.kofiUrl }]}>
-        {
-          tiers.map((t) => (
-            <li class="tier">
-              <h3>
-                {t.name} <span class="tier__price">{t.price}<small>/month</small></span>
-              </h3>
-              <p>{t.blurb}</p>
-              <ul class="tier__perks">
-                {t.perks.map((perk) => (
-                  <li>{perk}</li>
-                ))}
-              </ul>
-            </li>
-          ))
-        }
-        {
-          SITE.kofiUrl && (
-            <li class="tier tier--kofi">
-              <h3>
-                One-time gift <span class="tier__price">Any amount</span>
-              </h3>
-              <p>Rather give once than every month? Every gift goes to the same bills.</p>
-              <ul class="tier__perks">
-                <li>Your name on the Thank-you page, if you'd like</li>
-                <li>No poll votes: those come with the monthly tiers</li>
-              </ul>
-              <a class="btn btn--kofi" href={SITE.kofiUrl} rel="noopener noreferrer">
-                Give on Ko-fi
-              </a>
-            </li>
-          )
-        }
-      </ul>
-    </section>
-
-    <section class="thanks" aria-labelledby="thanks-title">
-      <h2 id="thanks-title">Thank you</h2>
-      {
-        preview.length > 0 ? (
-          <>
-            <p>A big thank you to everyone who helps keep the lab running, including:</p>
-            <ul class="thanks__list">
-              {preview.map((name) => (
-                <li>{name}</li>
+    <section>
+      <h2>Monthly support</h2>
+      <p>Patreon members get a say in what I build next. You can stop at any time.</p>
+      {tiers.map((t) => (
+        <div class="tier">
+          <h3>{t.name}</h3>
+          <div>
+            <strong>{t.price} a month</strong>
+            <ul>
+              {t.perks.map((perk) => (
+                <li>{perk}</li>
               ))}
-              {more > 0 && <li class="thanks__more">and {more} more</li>}
             </ul>
-          </>
-        ) : (
-          <p>Supporters who say yes to being listed get their name on our Thank-you page.</p>
-        )
-      }
-      <a class="btn btn--ghost" href="/support/thanks/">
-        {preview.length > 0 ? "See everyone" : "Visit the Thank-you page"}
+          </div>
+        </div>
+      ))}
+      {SITE.kofiUrl && (
+        <p>
+          On <a href={SITE.kofiUrl}>Ko-fi</a> you can give any amount once. You can be listed on the thank-you
+          page. Only Patreon members vote in the poll.
+        </p>
+      )}
+    </section>
+    <section>
+      <h2>Thank you</h2>
+      <p>Only supporters who ask to be listed appear here. You can use a nickname.</p>
+      {allSupporters.length > 0 && (
+        <p>
+          <strong>{allSupporters.slice(0, 8).join(", ")}</strong>
+        </p>
+      )}
+      <a class="more" href="/support/thanks/">
+        See all supporters
       </a>
     </section>
-
-    <section class="other" aria-labelledby="other-title">
-      <h2 id="other-title">Other ways to help</h2>
-      <ul class="prose">
-        <li>Play, and tell your friends about the game.</li>
-        {
-          SITE.discordUrl && (
-            <li>
-              Remember it is a beta: when something looks wrong, report it on
-              <a href={SITE.discordUrl} rel="noopener noreferrer">our Discord</a>. Say what you were doing and what went wrong.
-            </li>
-          )
-        }
-        {SITE.discordUrl && <li>Join the community on Discord.</li>}
-        {SITE.facebookUrl && <li>Follow the game on Facebook for news.</li>}
-      </ul>
-      <div class="btn-row">
-        {
-          SITE.discordUrl && (
-            <a class="btn btn--discord" href={SITE.discordUrl} rel="noopener noreferrer">
-              Join the Discord
-            </a>
-          )
-        }
-        {
-          SITE.facebookUrl && (
-            <a class="btn btn--facebook" href={SITE.facebookUrl} rel="noopener noreferrer">
-              Follow on Facebook
-            </a>
-          )
-        }
-      </div>
-    </section>
-
-    <section class="credits-teaser" aria-labelledby="credits-title">
-      <h2 id="credits-title">Credits</h2>
+    <section>
+      <h2>Other ways to help</h2>
       <p>
-        The game server is based on <a href={SITE.refittedUrl} rel="noopener noreferrer">Backyard Monsters Refitted</a>,
-        whose team restored the original game and wrote its server. Backyard Monsters was created by Kixeye; this is an
-        unofficial fan project and is not affiliated with Kixeye.
+        Tell a friend about the game. If you find a bug, let me know what you were doing when it happened. A
+        picture helps.
       </p>
-      <a href="/credits/">Full credits and licences</a>
+      <div class="btn-row">
+        {SITE.discordUrl && <a href={SITE.discordUrl}>Join Discord</a>}
+        {SITE.facebookUrl && <a href={SITE.facebookUrl}>Follow on Facebook</a>}
+        <a href="/credits/">Credits and licences</a>
+      </div>
     </section>
   </div>
 </Base>
-
 <style>
-  .page-body > section + section {
-    margin-top: clamp(40px, 6vw, 64px);
-  }
-
-  .patreon {
-    display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    gap: 32px;
-    align-items: center;
-    padding: clamp(24px, 4vw, 40px);
-    border-radius: var(--radius-lg);
-    background:
-      radial-gradient(500px 260px at 0% 0%, rgb(255 95 74 / 16%), transparent 70%),
-      var(--panel);
-    border: 1px solid rgb(255 95 74 / 30%);
-  }
-
-  .patreon__copy p {
-    color: var(--text-secondary);
-    font-size: 1.1rem;
-    margin-bottom: 26px;
-  }
-
-  .promises {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 14px;
-  }
-
-  .promises li {
-    padding: 16px 18px 16px 52px;
-    position: relative;
-    border-radius: var(--radius-md);
-    background: rgb(159 224 176 / 8%);
-    border: 1px solid rgb(159 224 176 / 30%);
-    color: var(--text-secondary);
-  }
-
-  .promises li::before {
-    content: "";
-    position: absolute;
-    left: 18px;
-    top: 19px;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: #9fe0b0
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3 3 7-7' stroke='%230f141c' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-      center / 100% no-repeat;
-  }
-
-  .promises strong {
-    display: block;
-    font-family: var(--font-display);
-    font-weight: 400;
-    color: var(--text-strong);
-    font-size: 1.1rem;
-    margin-bottom: 2px;
-  }
-
-  .costs__list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 18px;
-  }
-
-  .cost {
-    padding: 20px 22px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-  }
-
-  .cost p {
-    margin: 0;
-    color: var(--text-secondary);
-  }
-
-  .tiers-block__lead {
-    color: var(--text-secondary);
-  }
-
-  .tiers {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px;
-  }
-
   .tier {
-    padding: 22px 24px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
+    display: grid;
+    grid-template-columns: 1fr 1.4fr;
+    gap: 16px;
+    margin: 24px 0;
+    padding-top: 20px;
+    border-top: 1px solid #52441755;
   }
-
-  .tier h3 {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 4px 12px;
-  }
-
-  .tier__price {
-    color: #ff8a73;
-  }
-
-  .tier__price small {
-    font-size: 0.75em;
-    color: var(--text-secondary);
-  }
-
-  .tier p {
-    color: var(--text-secondary);
-  }
-
-  .tier__perks {
+  h3 {
+    font:
+      400 24px Titan,
+      sans-serif;
     margin: 0;
-    padding-left: 1.2em;
   }
-
-  .tiers--three {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  ul {
+    padding-left: 20px;
+    margin: 8px 0 0;
   }
-
-  .tier--kofi {
-    display: flex;
-    flex-direction: column;
-    border-color: rgb(114 164 242 / 40%);
-  }
-
-  .tier--kofi .tier__price {
-    color: #8db6f5;
-  }
-
-  .tier--kofi .btn {
-    align-self: flex-start;
-    margin-top: auto;
-  }
-
-  .tier--kofi .tier__perks {
-    margin-bottom: 22px;
-  }
-
-  .thanks p {
-    color: var(--text-secondary);
-  }
-
-  .thanks__list {
-    list-style: none;
-    margin: 0 0 22px;
-    padding: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  .thanks__list li {
-    padding: 6px 14px;
-    border-radius: var(--radius-pill);
-    background: var(--wash);
-    border: 1px solid var(--border);
-    overflow-wrap: anywhere;
-  }
-
-  .thanks__list .thanks__more {
-    background: none;
-    border-style: dashed;
-    color: var(--text-secondary);
-  }
-
-  .other .btn {
-    margin-top: 6px;
-  }
-
-  .credits-teaser {
-    max-width: 720px;
-    padding-top: 32px;
-    border-top: 1px solid var(--border);
-  }
-
-  .credits-teaser p {
-    color: var(--text-secondary);
-  }
-
-  @media (max-width: 1060px) {
-    .tiers--three {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+  @media (max-width: 590px) {
+    .tier {
+      display: block;
     }
-  }
-
-  @media (max-width: 860px) {
-    .patreon,
-    .costs__list,
-    .tiers {
-      grid-template-columns: 1fr;
+    h3 {
+      margin-bottom: 10px;
     }
   }
 </style>

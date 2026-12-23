@@ -1,0 +1,93 @@
+---
+import Base from "../layouts/Base.astro";
+import ThenNow from "../components/ThenNow.astro";
+import { guideArticle } from "../data/schema";
+
+const title = "What 3 months of making this game taught me";
+const description =
+  "A look back at the first three months of Backyard Monsters Revamped, from the first towers to Bob’s practice attack.";
+const schema = [guideArticle({ title, description, path: "/three-months/", updated: new Date("2026-12-23") })];
+---
+
+<Base title={title} description={description} schema={schema}>
+  <article class="inner page-body prose">
+    <time datetime="2026-12-23">23 December 2026</time>
+    <p>
+      I started this little hobby project known as BYMRevamped on 23 September 2026. The open beta opened on 10
+      October, and 3,428 of you have signed up since.
+    </p>
+    <p>I used to think game development was purely about developing the game. You build it, people play it.</p>
+    <ThenNow subject="towers" before="Before, the old defence towers" after="Now, the towers in 3D" />
+    <p>
+      Our first 3D buildings looked nothing like the originals, and they weren’t polished either. I could have left
+      them in and moved on, with players already waiting for the next update. Instead the Bone Cruncher was thrown
+      away and rebuilt from nothing.
+    </p>
+    <p>Towers and most buildings are in 3D now, and if you miss the old art, Classic is still one switch away.</p>
+    <p>
+      I also had to learn when to leave things alone. I changed how the Flinger worked, then put it back the way
+      Flash had it. We moved all the monster buildings behind one Monsters button, ended up with too many tabs, and
+      went back to tapping the building.
+    </p>
+    <ThenNow
+      subject="windows"
+      before="Before, the Monsters window with tabs"
+      after="Now, the Hatchery has its own window"
+    />
+    <h2>The practice attack</h2>
+    <p>
+      On 14 December I found out that 48 of 53 new phone players had got stuck at the practice attack. Nothing had
+      crashed, and nobody had told us.
+    </p>
+    <p>
+      I had been busy adding things for the people already playing, while new players couldn’t get through the
+      door. It’s fixed, and the tutorial now comes before everything else.
+    </p>
+    <h2>Working with AI</h2>
+    <p>
+      I build this game with AI, and a game this size in 3 months wouldn’t have happened without it. It writes the
+      code and makes the new art.
+    </p>
+    <p>
+      It’s fast, but it isn’t picky. It will tell me something is finished when it isn’t, so I have to be the one
+      who decides what’s good enough. And it can’t tell me if something is fun. I find that out by playing, and
+      from you.
+    </p>
+    <ThenNow
+      subject="map"
+      before="Before, the flat tiles of Map Room 2"
+      after="Now, the painted coast and hills of Map Room 2"
+    />
+    <h2>The work ahead</h2>
+    <p>
+      Making the game turned out to be one part of the job. The rest is balancing it, looking after players,
+      moderating, and keeping the servers and the network running.
+    </p>
+    <p>
+      In September I thought the job was to make a game. By next September I want to be good at running one too.
+    </p>
+    <h2>Thank you</h2>
+    <p>
+      To everyone who plays and sends bug reports, to our mods, and to the Backyard Monsters Refitted team, whose
+      server this game started from. And thank you to our patrons for paying for the servers, the website and the
+      email.
+    </p>
+    <a class="more" href="/">
+      Back to the yard
+    </a>
+  </article>
+</Base>
+<style>
+  article {
+    max-width: 860px;
+  }
+  article p,
+  article h2,
+  time {
+    max-width: 680px;
+    margin-inline: auto;
+  }
+  time {
+    margin-bottom: 18px;
+  }
+</style>
