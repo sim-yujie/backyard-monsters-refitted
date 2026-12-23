@@ -9,6 +9,7 @@ import { fortifyActions, FortifyKey } from "@/api/yardFortify";
 import { topUpPrice } from "@/game/yard/resourcePacks";
 import { recycleAction, recycleKey, type RecycleReport } from "@/api/yardRecycle";
 import { repairActions } from "@/api/yardRepair";
+import { ARM_TRAPS_KEY, armTrapsAction } from "@/api/yardTraps";
 import type { BaiterRun } from "@/game/baiter/baiterSession";
 import type { RecordedTest } from "@/game/baiter/testHistory";
 import type { TestReport } from "@/game/baiter/testReport";
@@ -21,6 +22,7 @@ import { monsterEntry } from "@/game/monsters/monsterCatalogue";
 import { SITE_NAME, siteOfType } from "@/game/siege/siege";
 import { harvesterNow, isHarvester } from "@/game/yard/harvest";
 import type { RecycleOffer } from "@/game/yard/recycle";
+import { armOffer } from "@/game/yard/usedTraps";
 import { NEED_MORE_PODS, NEED_MORE_SILOS } from "@/game/yard/storage";
 import { progressFraction } from "@/game/yard/jobs";
 import { repairOffer, type RepairOffer } from "@/game/yard/repair";
@@ -50,6 +52,7 @@ import {
 import { isSurfaceInferno, purseFunds } from "@/game/yard/surfaceInferno";
 import { RUNE_JOB, RUNE_NAME, runeEffect, runeLevelText, runesIn } from "@/game/yard/brimstoneRunes";
 import { runeAuraRadius, runeHealthPercent, runeSlowPercent } from "@/game/combat/rules";
+import { armAllButton } from "./armAll";
 import { costFactChips } from "./costFactChips";
 import {
   jobOffer,
@@ -431,9 +434,11 @@ export class BuildingPanel {
       this.housing = null;
       // A Spurtz Cannon has no levels, only its tier (owner, 30 Nov 2026).
       this.panel.setTitle(
-        building.level > 0 && this.inspectedYard && !isSpurtzCannonType(building.type)
-          ? `${building.name} · Level ${building.level}`
-          : building.name,
+        building.used
+          ? `${building.name} · Used`
+          : building.level > 0 && this.inspectedYard && !isSpurtzCannonType(building.type)
+            ? `${building.name} · Level ${building.level}`
+            : building.name,
       );
     }
     this.render();
@@ -688,7 +693,12 @@ export class BuildingPanel {
       yard.scene.previewUpgrade?.(building, wallStep ? null : (model.upgrade?.to ?? null));
       const repair = repairOffer(building.id, yard.store.save, yard.store.credits, yard.store.now());
       // Hurt: the repair plate is the health block; whole: the bar alone.
-      health = repair ? this.repairBlock(building, repair, used) : this.healthBlock(building);
+      health = building.used
+        ? null
+        : repair
+          ? this.repairBlock(building, repair, used)
+          : this.healthBlock(building);
+      if (building.used) blocks.push(this.usedBlock(building));
       if (model.job) blocks.push(this.jobBlock(building, model.job, used));
       if (model.upgrade) blocks.push(this.upgradeBlock(building, model.upgrade, used, yard.store.resources));
       // Fully fortified is the bar's "F4" mark (owner pick "bar"): no plate, no
@@ -723,8 +733,6 @@ export class BuildingPanel {
             button.title = "Open the layout planner and pick more walls to raise together";
             blocks.push(button);
           }
-        } else {
-          blocks.push(note("Traps are re-armed in the layout planner."));
         }
       }
       const open = housing ? null : this.openButton(model);
@@ -916,7 +924,49 @@ export class BuildingPanel {
       buildingHealthLabel(building.type),
     );
     this.repairView = view;
+    const armAll = this.armAll();
+    if (armAll) view.element.append(armAll);
     return view.element;
+  }
+
+  /**
+   * A used trap (owner, 22 Dec 2026): what it is, its price and **Arm**, and
+   * under them the one button for every used trap when there are more.
+   */
+  private usedBlock(building: YardBuilding): HTMLElement {
+    const block = document.createElement("section");
+    block.className = "building-panel__block building-used";
+    block.setAttribute("aria-label", "Used trap");
+    const words = document.createElement("p");
+    words.className = "building-used__words";
+    words.textContent = "This trap went off. It does nothing until you arm it again.";
+    block.append(words);
+    const store = this.yard?.store;
+    const offer = store ? armOffer(store, [building.id]) : null;
+    if (!store || !offer) return block;
+
+    block.append(this.costFactsLine(offer.cost, store.resources));
+    const row = document.createElement("div");
+    row.className = "map-row building-panel__buttons building-used__buttons";
+    const arm = actionButton("Arm", () => void this.runArm(building.id, offer.ids), "btn--primary");
+    arm.disabled = offer.short;
+    if (offer.short) arm.title = "Not enough resources to arm this trap.";
+    this.pendingButtons.push({ key: ARM_TRAPS_KEY, button: arm });
+    row.append(whyWrap(arm, "building-used__arm"));
+    block.append(row);
+    const all = this.armAll(2);
+    if (all) block.append(all);
+    return block;
+  }
+
+  /** Arm all traps, when at least `least` are used; null otherwise. */
+  private armAll(least = 1): HTMLElement | null {
+    const store = this.yard?.store;
+    const offer = store ? armOffer(store) : null;
+    if (!offer || offer.ids.length < least) return null;
+    const button = armAllButton(offer, () => void this.runArm(this.building?.id ?? 0, offer.ids));
+    this.pendingButtons.push({ key: ARM_TRAPS_KEY, button });
+    return whyWrap(button, "arm-all-wrap");
   }
 
   /**
@@ -1608,6 +1658,18 @@ export class BuildingPanel {
     this.report(id, result, (report) => {
       const refund = costAmounts(report.refund, undefined, reportIcons(report));
       return refund ? ["Upgrade cancelled. Got back ", refund, "."] : ["Upgrade cancelled."];
+    });
+  }
+
+  private async runArm(id: number, ids: readonly number[]): Promise<void> {
+    const store = this.yard?.store;
+    if (!store) return;
+    const result = await armTrapsAction(store, ids);
+    // Another device armed it: the redraw already shows it armed.
+    if (!result.ok && result.refusal.local && result.refusal.reason === "notUsed") return;
+    this.report(id, result, (report) => {
+      const count = report.armed.length;
+      return [count === 1 ? "Trap armed." : `${count} traps armed.`];
     });
   }
 

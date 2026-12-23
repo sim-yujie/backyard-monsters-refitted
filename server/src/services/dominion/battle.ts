@@ -145,7 +145,7 @@ interface PlannedAction {
   readonly event: FlingEvent;
   /** Index into the submitted list for this action's kind. */
   readonly index: number;
-  /** Damage bombs clear the way first. Putty goes after newly flung attackers. */
+  /** Damage bombs clear the way and a Goo Jam stops the defences first. Putty goes after newly flung attackers. */
   readonly order: number;
 }
 
@@ -184,7 +184,7 @@ const prepareBattle = ({
   if (deployments.length + bombs.length === 0 || deployments.length + bombs.length > MAX_CHECKPOINT_EVENTS) {
     throw new RangeError("Invalid attack plan length.");
   }
-  if (bombs.length > 3) throw new RangeError("At most three Catapult shots are allowed per attack.");
+  if (bombs.length > 4) throw new RangeError("At most four Catapult shots are allowed per attack.");
 
   const championsSent = new Set<number>();
   const actions: PlannedAction[] = deployments.map((deployment, index) => {

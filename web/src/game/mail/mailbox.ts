@@ -4,8 +4,8 @@ import { attackNoticeRealm, attackNoticeStatsOf, type AttackNoticeStats } from "
 import type { ResourceRealm } from "@/ui/resourceIcon";
 
 /**
- * What the mailbox screen shows (#193), worked out from what the mail routes
- * send. Pure: `ui/mail/MailboxScreen.ts` draws it.
+ * What a message says (#193), worked out from what the mail routes
+ * send. Pure: `ui/messages/MessagesPane.ts` draws it.
  *
  * The game's own notices (outpost attacked, outpost taken, #187) come from
  * `userid` 0, which no player has: they read as notices, with no reply and no
@@ -97,6 +97,10 @@ export interface MessageInvite extends ThreadTruce {
   readonly cell: OffsetCell | null;
   /** Both players pay a share (beta 7); false on one sent before, which the invited player alone pays. */
   readonly shared: boolean;
+  /** What the reader pays if it is accepted now, or null for nothing. */
+  readonly price: number | null;
+  /** The one who invited pays theirs in Shiny: only on one sent before Beta 13. */
+  readonly hostShiny: boolean;
 }
 
 /** One message of an open thread. */
@@ -225,12 +229,14 @@ export const allianceInviteOf = (
 
 /** A message's invitation to move, as the server gives it (#205). */
 const inviteOf = (
-  message: Pick<MailMessage, "migratestate" | "migrateexpire" | "coords" | "hostpayment">,
+  message: Pick<MailMessage, "migratestate" | "migrateexpire" | "coords" | "hostpayment" | "moveprice">,
 ): MessageInvite => ({
   status: message.migratestate ?? "requested",
   until: Number(message.migrateexpire) > 0 ? Number(message.migrateexpire) : null,
   cell: noticeCell(message),
   shared: !!message.hostpayment,
+  price: typeof message.moveprice === "number" ? message.moveprice : null,
+  hostShiny: message.hostpayment === "shiny",
 });
 
 /** A notice's cell from its `coords`, or null. */

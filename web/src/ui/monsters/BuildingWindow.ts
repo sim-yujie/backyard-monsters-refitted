@@ -2,7 +2,7 @@ import { guideBus, GuideScreen } from "@/game/guide/guideBus";
 import { tutTarget, TutTarget } from "@/game/guide/targets";
 import { YardChangeReason, type YardChange, type YardUiBinding } from "@/game/yard/YardStore";
 import type { Yard, YardBuilding } from "@/game/yard/yardModel";
-import { centreWindow, type CentreWindow } from "@/ui/centreWindow";
+import { centreWindow, clearSide, standAtSide, type CentreWindow } from "@/ui/centreWindow";
 import { buildPicture } from "@/game/yard/buildButtonArt";
 import { gameIcon } from "@/ui/gameIcon";
 import { isSpurtzCannonType } from "@/game/yard/spurtzReward";
@@ -29,6 +29,10 @@ import { jobFor } from "./tabs";
  * The frame fits its tab (the owner's look B, desk mon-panels1): the job tab
  * at its own width (the Hatch tab its 1160px), Upgrade shrunk to the
  * building card (`monster-window.css`). A phone shows it as a full-screen sheet.
+ *
+ * On a computer and an iPad the card alone (Upgrade, or a building with no
+ * job) stands at the side, the building it is about in sight; the jobs open
+ * in the middle (owner, 22 Dec 2026, `centreWindow.ts` `standAtSide`).
  *
  * The window stays its building's: on a Hatchery's Hatch tab the player can
  * pick another hatchery to fill, but the title and the Upgrade tab stay on
@@ -105,6 +109,8 @@ export interface BuildingWindowOptions {
    * some"): the scene opens the window of the building that does it.
    */
   readonly openJob: (id: MonstersTabId, focus?: MonstersFocus) => void;
+  /** Where a building stands on the page now, left to right in px, so its card opens beside it; null off the screen. */
+  readonly spotOf?: (building: YardBuilding) => { readonly left: number; readonly right: number } | null;
 }
 
 export class BuildingWindow {
@@ -117,6 +123,7 @@ export class BuildingWindow {
   private readonly inspectionYard: Yard | undefined;
   private readonly onClose: () => void;
   private readonly openJob: BuildingWindowOptions["openJob"];
+  private readonly spotOf: BuildingWindowOptions["spotOf"];
   private readonly panel: Panel;
   private readonly centre: CentreWindow;
   private readonly jobButton: HTMLButtonElement;
@@ -136,6 +143,8 @@ export class BuildingWindow {
   /** The building the window belongs to: the one clicked. */
   private building: YardBuilding | null = null;
   private tab: BuildingWindowTab = "job";
+  /** The building whose card is showing, for the side it stands at. */
+  private cardOf: number | null = null;
   private opened = false;
   private destroyed = false;
 
@@ -145,6 +154,7 @@ export class BuildingWindow {
     this.inspectionJob = options.inspectionJob;
     this.onClose = options.onClose;
     this.openJob = options.openJob;
+    this.spotOf = options.spotOf;
     this.panel = new Panel({ title: "", className: "monsters-screen building-window", closable: false });
     this.element = this.panel.element;
     this.element.hidden = true;
@@ -309,6 +319,12 @@ export class BuildingWindow {
     this.upgradeButton.tabIndex = tab === "upgrade" ? 0 : -1;
     this.jobSlot.hidden = tab !== "job";
     this.upgradeSlot.hidden = tab !== "upgrade";
+    if (tab === "job") clearSide(this.element);
+    else if (switched || this.cardOf !== this.building?.id) {
+      // The small card stands beside its building (owner, 22 Dec 2026); it keeps its side while it is open.
+      standAtSide(this.element, (this.building && this.spotOf?.(this.building)) ?? null);
+    }
+    this.cardOf = tab === "upgrade" ? (this.building?.id ?? null) : null;
     if (switched) this.centre.opened();
     if (tab === "job" && job) {
       const binding = this.binding;
@@ -341,6 +357,7 @@ export class BuildingWindow {
     if (!this.opened) return;
     this.opened = false;
     this.element.hidden = true;
+    this.cardOf = null;
     this.centre.closed();
     this.hideVisible();
     if (!silent) this.onClose();
@@ -408,7 +425,7 @@ export class BuildingWindow {
     // someone else's yard, nor on a Spurtz Cannon, which has only its tier.
     const levelled = building.level > 0 && (this.binding !== null || this.inspectionYard !== undefined) &&
       !isSpurtzCannonType(building.type);
-    this.panel.setTitle(levelled ? `${name} · Level ${building.level}` : name);
+    this.panel.setTitle(building.used ? `${name} · Used` : levelled ? `${name} · Level ${building.level}` : name);
     this.closeButton.setAttribute("aria-label", `Close ${name}`);
   }
 

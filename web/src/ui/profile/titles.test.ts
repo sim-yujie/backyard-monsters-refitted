@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Profile } from "@/api/profile";
 import type { TitleEntry, TitleList } from "@/api/titles";
 import { ApiError } from "@/api/http";
+import { ownCard } from "@/api/ownPhoto";
 import { openProfile, type ProfileApi } from "./ProfileDialog";
 import { LOCKED_SHOWN, TITLE_ART, TITLE_TEXT, TitleChooser, type TitlesApi } from "./titles";
 
@@ -73,6 +74,10 @@ describe("title art", () => {
       "deep-diver",
       "pit-boss",
       "monster-mentor",
+      "madness-king",
+      "warchief",
+      "last-bastion",
+      "frostlord",
       "beastmaster",
       "juice-master",
       "top-of-the-heap",
@@ -80,6 +85,23 @@ describe("title art", () => {
       "big-bang",
       "party-monster",
       "landlord",
+      "night-watch",
+      "warpath",
+      "raider",
+      "warlord",
+      "veteran",
+      "gold-cap",
+      "moneybags",
+      "zookeeper",
+      "mad-scientist",
+      "yard-saint",
+      "gift-machine",
+      "always-on",
+      "nosy",
+      "kozus-bane",
+      "founder",
+      "architect",
+      "warden",
     ]) {
       expect(TITLE_ART[id], id).toBeDefined();
     }
@@ -99,9 +121,10 @@ describe("the title list (Your card > Titles)", () => {
     await openChooser(titlesApi());
     const picks = all(".title-picker__pick");
     expect(picks.map((pick) => pick.querySelector(".title-picker__name")?.textContent)).toEqual([
+      // After the winner titles (none here), so it is never below twenty others.
+      TITLE_TEXT.none,
       "Wave Breaker",
       "Fireproof",
-      TITLE_TEXT.none,
     ]);
     const on = q(".title-picker__pick--on");
     expect(on?.dataset["title"]).toBe("deep-diver");
@@ -121,6 +144,13 @@ describe("the title list (Your card > Titles)", () => {
     const common = q('.title-picker__pick[data-title="deep-diver"]')!;
     expect(common.querySelector(".title-picker__name")?.classList.contains("pcard-title--common")).toBe(true);
     expect(common.querySelector(".title-picker__rarity")?.textContent).toBe("Common");
+  });
+
+  it("a staff title wears magma red and says Staff", async () => {
+    await openChooser(titlesApi({ shown: null, titles: [{ ...entry("warden", "Warden", true, "staff"), group: "staff" }, ...LIST.titles] }));
+    const staff = q('.title-picker__pick[data-title="warden"]')!;
+    expect(staff.querySelector(".title-picker__name")?.classList.contains("pcard-title--staff")).toBe(true);
+    expect(staff.querySelector(".title-picker__rarity")?.textContent).toBe("Staff");
   });
 
   it("More shows the rest of the locked titles", async () => {
@@ -248,5 +278,52 @@ describe("titles in the profile window", () => {
     await flush();
     expect(q("button.pcard")).toBeNull();
     expect(q(".pcard__title--none")).toBeNull();
+  });
+
+  it("a title picked in Your card reaches the HUD chip's card and stays there", async () => {
+    const own = profileOf({ own: true, title: null });
+    openProfile({ container, userid: 2503, api: profileApi(own), titlesApi: titlesApi() });
+    await flush();
+    q<HTMLButtonElement>(".profile button.pcard--own")!.click();
+    await flush();
+    q<HTMLButtonElement>('.title-picker__pick[data-title="wave-breaker"]')!.click();
+    await flush();
+    expect(ownCard()?.title?.id).toBe("wave-breaker");
+  });
+});
+
+describe("winner titles in the list", () => {
+  const winner = (id: string, name: string, win?: TitleEntry["win"]): TitleEntry => ({
+    ...entry(id, name, win !== undefined, "winner"),
+    ...(win && { win }),
+  });
+  const list: TitleList = {
+    shown: null,
+    titles: [winner("warchief", "Warchief"), winner("last-bastion", "Last Bastion", { place: 2, event: "Wild Monster Invasion" }), ...LIST.titles],
+  };
+
+  it("a won one comes first with its place and event; wearing it hands the win on", async () => {
+    const onChanged = vi.fn();
+    const chooser = new TitleChooser({ api: titlesApi(list), onChanged });
+    container.append(chooser.element);
+    await chooser.load();
+    const pick = all(".title-picker__pick")[0]!;
+    expect(pick.dataset["title"]).toBe("last-bastion");
+    expect(pick.classList.contains("title-picker__pick--winner")).toBe(true);
+    expect(pick.querySelector(".pcard-win")?.textContent).toBe("#2 Wild Monster Invasion");
+    pick.click();
+    await flush();
+    expect(onChanged).toHaveBeenCalledWith({ id: "last-bastion", name: "Last Bastion", rarity: "winner", win: { place: 2, event: "Wild Monster Invasion" } });
+  });
+
+  it("those still to win have their own part, apart from the titles to earn", async () => {
+    const chooser = new TitleChooser({ api: titlesApi(list) });
+    container.append(chooser.element);
+    await chooser.load();
+    expect(all(".title-picker__head").map((head) => head.textContent)).toEqual([TITLE_TEXT.toEarn, TITLE_TEXT.toWin]);
+    const toWin = all(".title-picker__item--to-win");
+    expect(toWin.map((row) => row.dataset["title"])).toEqual(["warchief"]);
+    expect(toWin[0]!.textContent).toContain("How to earn Warchief");
+    expect(all(".title-picker__item--locked")).toHaveLength(LOCKED_SHOWN + 1);
   });
 });

@@ -58,6 +58,10 @@ export interface DailyTracks {
   visitDay?: number;
   /** Other players' yards visited on `visitDay`, by `baseid`, each once. */
   visits?: string[];
+  /** The UTC day `raided` belongs to (Raider and Warlord, `events.ts`). */
+  raidDay?: number;
+  /** The players attacked on `raidDay`, by account number, each once. */
+  raided?: number[];
 }
 
 /** The whole column, version 1. */
@@ -70,7 +74,16 @@ export interface Achievements {
   backfilledAt?: number;
   /** The daily trackers (#392); absent until the first one runs. */
   d?: DailyTracks;
+  /**
+   * The {@link ACHIEVEMENTS_REV} this record was last caught up to: below it,
+   * the next evaluation first counts what the game recorded before the newer
+   * entries existed (`past.ts`).
+   */
+  rev?: number;
 }
+
+/** Raised when a release adds entries that count the past: 13 is beta 13's twenty (28 to 47). */
+export const ACHIEVEMENTS_REV = 13;
 
 /** The slice of a save the achievements helpers read. */
 export interface AchievementsSave {
@@ -134,6 +147,11 @@ const readDaily = (raw: unknown): DailyTracks | undefined => {
   if (Array.isArray(raw.visits)) {
     daily.visits = [...new Set(raw.visits.filter((id): id is string => typeof id === "string" && id !== ""))];
   }
+  const raidDay = num(raw.raidDay);
+  if (raidDay !== undefined) daily.raidDay = Math.floor(raidDay);
+  if (Array.isArray(raw.raided)) {
+    daily.raided = [...new Set(raw.raided.filter((id): id is number => Number.isInteger(id) && id > 0))];
+  }
   return Object.keys(daily).length > 0 ? daily : undefined;
 };
 
@@ -152,6 +170,7 @@ export const readAchievements = (save: AchievementsSave): Achievements => {
   if (backfilledAt !== undefined) record.backfilledAt = backfilledAt;
   const daily = readDaily(raw.d);
   if (daily) record.d = daily;
+  if (count(raw.rev) > 0) record.rev = count(raw.rev);
   return record;
 };
 
@@ -171,6 +190,9 @@ export const updateAchievements = (
 
 /** Whether the first read's backfill (§8) has still to run. */
 export const needsBackfill = (record: Achievements): boolean => record.backfilledAt === undefined;
+
+/** Whether the newer entries' past (`past.ts`) has still to be counted. */
+export const needsPast = (record: Achievements): boolean => (record.rev ?? 0) < ACHIEVEMENTS_REV;
 
 /** Whether achievement `id` is unlocked (and so paid, or owed once). */
 export const isEarned = (record: Achievements, id: number): boolean => record.c[String(id)] !== undefined;

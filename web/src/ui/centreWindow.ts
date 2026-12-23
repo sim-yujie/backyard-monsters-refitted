@@ -35,15 +35,26 @@
  * - **The building panel makes way.** {@link onCentreWindowOpen} tells the
  *   yard, which closes its building panel, as the Build menu always did.
  *
- * Only a few things stay at the side on purpose: the Yard Planner's tools,
- * world chat, the attack screen's tools and a friend's building's help panel.
- * None of them uses this. Every building's own window is a middle window
- * (owner, 17 Dec 2026; it was a side panel so the building clicked stayed in
- * view).
+ * - **Small building cards stand at the side** (owner, 22 Dec 2026, beta 13:
+ *   the card in the middle hid the building it was about). A window that
+ *   sets {@link SIDE_ATTRIBUTE} (`BuildingWindow`: the Upgrade card and every
+ *   building with no job) is a middle window in every other way, one at a
+ *   time and clear of the HUD and the dock, but stands against the right
+ *   side, beside the button column, or against the left where the right
+ *   would cover its building ({@link pickSide}). The yard's notices hang in
+ *   the yard left free beside it. The monster jobs stay in the middle.
+ *
+ * Besides those, only a few things stay at the side on purpose: the Yard
+ * Planner's tools, world chat, the attack screen's tools and a friend's
+ * building's help panel. None of them uses this.
  */
 
 /** The class ui.css centres a window by. */
 export const CENTRE_WINDOW_CLASS = "panel--centre";
+
+/** On a middle window that stands at a side: which one (ui.css places it). A phone's sheets ignore it. */
+export const SIDE_ATTRIBUTE = "data-side";
+export type WindowSide = "left" | "right";
 
 /** A middle window's link to the shared piece. */
 export interface CentreWindow {
@@ -121,19 +132,29 @@ export const fitCentreWindow = (
   buttons: readonly Box[],
   limits: CentreLimits = {},
 ): CentreFit => {
-  let side = 0;
-  const row: Box[] = [];
-  for (const box of buttons) {
-    const middleX = (box.left + box.right) / 2;
-    if ((box.top + box.bottom) / 2 >= layer.height / 2) row.push(box);
-    else if (middleX > (layer.width * 3) / 4) side = Math.max(side, layer.width - box.left);
-    else if (middleX < layer.width / 4) side = Math.max(side, box.right);
-  }
+  const { row, leftColumn, rightColumn } = sortButtons(layer, buttons);
+  const side = Math.max(leftColumn, rightColumn);
   const clear = side > 0 ? Math.max(0, Math.floor(layer.width - 2 * (side + CENTRE_SIDE_GAP))) : Infinity;
   const floor = Math.min(width, limits.minWidth ?? 0);
   const kept = Math.min(width, Math.max(clear, floor));
   const left = (layer.width - kept) / 2;
   const right = left + kept;
+  const { edge, over } = bottomEdge(layer, left, right, row, limits);
+  return {
+    maxWidth: kept < width ? kept : null,
+    bottom: Math.ceil(layer.height - edge),
+    over: kept > clear || over,
+  };
+};
+
+/** The lowest a window from `left` to `right` may reach, and whether it covers a dock button there. */
+const bottomEdge = (
+  layer: { readonly height: number },
+  left: number,
+  right: number,
+  row: readonly Box[],
+  limits: CentreLimits,
+): { readonly edge: number; readonly over: boolean } => {
   // Each dock button under the window: the lowest its bottom edge may come to stay clear of it.
   const lines = row
     .filter((box) => box.right > left - OVERLAP_SLACK && box.left < right + OVERLAP_SLACK)
@@ -141,11 +162,71 @@ export const fitCentreWindow = (
   const lowest = limits.top !== undefined && limits.minHeight ? limits.top + limits.minHeight : -Infinity;
   let edge = layer.height - CENTRE_MIN_BOTTOM;
   for (const line of lines) if (line >= lowest) edge = Math.min(edge, line);
-  return {
-    maxWidth: kept < width ? kept : null,
-    bottom: Math.ceil(layer.height - edge),
-    over: kept > clear || lines.some((line) => line < edge),
-  };
+  return { edge, over: lines.some((line) => line < edge) };
+};
+
+/** Where a window at the side may go, as {@link fitSideWindow} works it out. */
+export interface SideFit {
+  /** The px kept free between the window and its side of the layer: past the button column, if any. */
+  readonly inset: number;
+  /** As {@link CentreFit.bottom}. */
+  readonly bottom: number;
+}
+
+/** Between a window at the side and that edge of the screen when no button column stands there: the close X hangs ~16px out. */
+export const SIDE_EDGE_GAP = 20;
+
+const sideInset = (column: number): number => (column > 0 ? Math.ceil(column) + CENTRE_SIDE_GAP : SIDE_EDGE_GAP);
+
+/**
+ * Where a window `width` px wide goes against `side` of a `layer` holding the
+ * dock's `buttons`: beside the button column there, its bottom clear of the
+ * dock row as {@link fitCentreWindow} keeps it.
+ */
+export const fitSideWindow = (
+  layer: { readonly width: number; readonly height: number },
+  width: number,
+  buttons: readonly Box[],
+  side: WindowSide,
+  limits: CentreLimits = {},
+): SideFit => {
+  const { row, leftColumn, rightColumn } = sortButtons(layer, buttons);
+  const inset = sideInset(side === "right" ? rightColumn : leftColumn);
+  const left = side === "right" ? layer.width - inset - width : inset;
+  return { inset, bottom: Math.ceil(layer.height - bottomEdge(layer, left, left + width, row, limits).edge) };
+};
+
+/**
+ * The side for a window `width` px wide about something on the yard from
+ * `about.left` to `about.right`: the right, unless it would cover that there
+ * and covers less of it on the left.
+ */
+export const pickSide = (
+  layerWidth: number,
+  width: number,
+  insets: { readonly left: number; readonly right: number },
+  about: { readonly left: number; readonly right: number },
+): WindowSide => {
+  const covered = (from: number): number =>
+    Math.max(0, Math.min(about.right, from + width) - Math.max(about.left, from));
+  return covered(insets.left) < covered(layerWidth - insets.right - width) ? "left" : "right";
+};
+
+/** The dock's buttons by where they stand: the row at the foot, and how far each side's column reaches in. */
+const sortButtons = (
+  layer: { readonly width: number; readonly height: number },
+  buttons: readonly Box[],
+): { readonly row: readonly Box[]; readonly leftColumn: number; readonly rightColumn: number } => {
+  const row: Box[] = [];
+  let leftColumn = 0;
+  let rightColumn = 0;
+  for (const box of buttons) {
+    const middleX = (box.left + box.right) / 2;
+    if ((box.top + box.bottom) / 2 >= layer.height / 2) row.push(box);
+    else if (middleX > (layer.width * 3) / 4) rightColumn = Math.max(rightColumn, layer.width - box.left);
+    else if (middleX < layer.width / 4) leftColumn = Math.max(leftColumn, box.right);
+  }
+  return { row, leftColumn, rightColumn };
 };
 
 /**
@@ -240,8 +321,8 @@ const lengthOf = (element: HTMLElement, name: string): number => {
   return Number.isFinite(value) && value > 0 ? value : 0;
 };
 
-/** The boxes a middle window's content scrolls in: its body, or a tab's own scroll box inside it. */
-const SCROLL_BOXES = ".panel__body, .tab-scroll";
+/** The boxes a middle window's content scrolls in: its body, a tab's own scroll box inside it, or the building card's. */
+const SCROLL_BOXES = ".panel__body, .tab-scroll, .building-window__upgrade";
 
 const scrolls = (box: Element): boolean => /^(auto|scroll)$/.test(getComputedStyle(box).overflowY);
 
@@ -286,6 +367,94 @@ const contentParts = (element: HTMLElement): Element[] =>
     ? [...element.querySelectorAll(SCROLL_BOXES)].flatMap((box) => [...box.children])
     : [];
 
+/** Hangs the yard's notices under the window's title bar, not on it. */
+const hangNotices = (element: HTMLElement, layer: HTMLElement, origin: DOMRect): void => {
+  const bar = element.querySelector(":scope > .panel__titlebar");
+  const head = (bar ?? element).getBoundingClientRect();
+  const under = bar ? head.bottom : head.top + 48;
+  layer.style.setProperty("--centre-notice-top", `${Math.round(under - origin.top + 8)}px`);
+};
+
+/** The narrowest a notice beside a window at the side is still easy to read in. */
+const SIDE_NOTICE_MIN = 260;
+
+/** Where the yard's notices hang beside a window at the side (ui.css): the middle of the yard left free, and its width. */
+const SIDE_NOTICES = ["--side-notice-x", "--side-notice-room"] as const;
+
+const sideOf = (element: HTMLElement): WindowSide | null => {
+  const side = element.getAttribute(SIDE_ATTRIBUTE);
+  return side === "left" || side === "right" ? side : null;
+};
+
+/** The box under the profile chip (the yard switcher, "?", the hourglass) a window on the left stands under when it fits. */
+const TOP_LEFT_BOX = ":scope > .yard-dock > .hud-new__row";
+/** What the box's painted frame stands out below its buttons (hud-new.css `--hn-box-pad`). */
+const TOP_LEFT_FRAME = 12;
+
+/**
+ * Places a window at the side: under the HUD, beside the button column on
+ * that side and clear of the dock as far as its minimum height lets it. On
+ * the left it starts under the yard switcher where all of it fits there.
+ */
+const layoutSideWindow = (element: HTMLElement, layer: HTMLElement, origin: DOMRect, side: WindowSide): void => {
+  const style = element.style;
+  const buttons = dockBoxes(layer, origin, true);
+  const minHeight = lengthOf(element, "--centre-min-height");
+  let top = centreTop(element, origin);
+  if (side === "left" && top !== undefined) {
+    const box = layer.querySelector(TOP_LEFT_BOX);
+    const row = box ? visibleBox(box) : null;
+    const hud = document.querySelector(HUD);
+    if (row && hud) {
+      const under = top + Math.max(0, Math.ceil(row.bottom + TOP_LEFT_FRAME - hud.getBoundingClientRect().bottom));
+      if (under + contentHeight(element) + CENTRE_MIN_BOTTOM <= origin.height) top = under;
+    }
+  }
+  if (top === undefined) style.removeProperty("--centre-top");
+  else style.setProperty("--centre-top", `${top}px`);
+  const width = element.offsetWidth;
+  const fit = fitSideWindow(origin, width, buttons, side, { top, minHeight });
+  style.setProperty("--centre-bottom", `${fit.bottom}px`);
+  style.setProperty("--side-inset", `${fit.inset}px`);
+  // The notices: in the middle of what the window (and the open chat) leaves of the yard, or
+  // under its title bar where that is too narrow to read them in.
+  const chat = layer.querySelector(":scope > .chat-box--open");
+  const chatRight = chat ? (visibleBox(chat)?.right ?? origin.left) - origin.left : 0;
+  const from = side === "right" ? chatRight : fit.inset + width;
+  const to = side === "right" ? origin.width - fit.inset - width : origin.width - sideInset(sortButtons(origin, buttons).rightColumn);
+  const room = Math.round(to - from) - 2 * SIDE_EDGE_GAP;
+  if (room < SIDE_NOTICE_MIN) {
+    hangNotices(element, layer, origin);
+    return;
+  }
+  layer.style.setProperty("--side-notice-x", `${Math.round((from + to) / 2)}px`);
+  layer.style.setProperty("--side-notice-room", `${room}px`);
+  layer.style.removeProperty("--centre-notice-top");
+};
+
+/**
+ * Stands `element` (on the page, at its own width) at the side that keeps in
+ * sight what it is about, `about` in px from the page's left edge; the right with nothing to go by, or while the open World chat has the
+ * left. Call before `opened()`; {@link clearSide} puts it back in the middle.
+ */
+export const standAtSide = (element: HTMLElement, about: { readonly left: number; readonly right: number } | null): void => {
+  const layer = element.parentElement;
+  let side: WindowSide = "right";
+  if (about && layer && centredLayout() && layer.querySelector(":scope > .chat-box--open") === null) {
+    const origin = layer.getBoundingClientRect();
+    const { leftColumn, rightColumn } = sortButtons(origin, dockBoxes(layer, origin, true));
+    side = pickSide(
+      origin.width,
+      element.offsetWidth,
+      { left: sideInset(leftColumn), right: sideInset(rightColumn) },
+      { left: about.left - origin.left, right: about.right - origin.left },
+    );
+  }
+  element.setAttribute(SIDE_ATTRIBUTE, side);
+};
+
+export const clearSide = (element: HTMLElement): void => element.removeAttribute(SIDE_ATTRIBUTE);
+
 /**
  * Places the open middle window clear of the HUD, the dock and the Events
  * column as far as its minimum size lets it (`--centre-top`, `max-width`
@@ -299,6 +468,8 @@ const layoutCentreWindow = (element: HTMLElement): void => {
   if (!layer || !shown(element)) return;
   const style = element.style;
   style.removeProperty("max-width");
+  style.removeProperty("--side-inset");
+  for (const name of SIDE_NOTICES) layer.style.removeProperty(name);
   if (!centredLayout() || layer.querySelector(":scope > .yard-dock") === null) {
     style.removeProperty("--centre-top");
     style.removeProperty("--centre-bottom");
@@ -307,6 +478,11 @@ const layoutCentreWindow = (element: HTMLElement): void => {
   }
   const origin = layer.getBoundingClientRect();
   if (origin.width <= 0 || origin.height <= 0) return;
+  const side = sideOf(element);
+  if (side) {
+    layoutSideWindow(element, layer, origin, side);
+    return;
+  }
   const top = centreTop(element, origin);
   if (top === undefined) style.removeProperty("--centre-top");
   else style.setProperty("--centre-top", `${top}px`);
@@ -318,10 +494,7 @@ const layoutCentreWindow = (element: HTMLElement): void => {
   });
   if (fit.maxWidth !== null) style.maxWidth = `${fit.maxWidth}px`;
   style.setProperty("--centre-bottom", `${fit.bottom}px`);
-  const bar = element.querySelector(":scope > .panel__titlebar");
-  const head = (bar ?? element).getBoundingClientRect();
-  const under = bar ? head.bottom : head.top + 48;
-  layer.style.setProperty("--centre-notice-top", `${Math.round(under - origin.top + 8)}px`);
+  hangNotices(element, layer, origin);
 };
 
 /* The open window is laid out again as it or the screen changes size (a tab

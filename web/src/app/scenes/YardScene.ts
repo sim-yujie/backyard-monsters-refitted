@@ -26,7 +26,6 @@ import {
   BaseMode,
   type BaseLoadResponse,
   type BuildingDataMap,
-  type MushroomSave,
   type Resources,
 } from "@/api/types";
 import { bankActions } from "@/api/yardBank";
@@ -198,7 +197,8 @@ import { BuildingWindow, jobTabFor } from "@/ui/monsters/BuildingWindow";
 import { SiegeScreen } from "@/ui/siege/SiegeScreen";
 import type { SiegeSite } from "@/game/siege/siege";
 import { ShopScreen } from "@/ui/yard/ShopScreen";
-import { MailDoor } from "@/ui/mail/MailDoor";
+import { MessagesDoor } from "@/ui/messages/MessagesDoor";
+import { openAttacks } from "@/ui/attacks/AttacksWindow";
 import { DefencesDoor } from "@/ui/defences/DefencesDoor";
 import { AllianceDoor } from "@/ui/alliance/AllianceDoor";
 import { ReportsDoor } from "@/ui/moderation/ReportsDoor";
@@ -261,7 +261,7 @@ import { afterGuide } from "@/game/announcements/announcementQueue";
 import { boardHoldsScreen, whenScreenFree } from "@/game/noticeBoard/startupGate";
 import { isPopupOver } from "@/ui/Popup";
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
-import { registerCanvasTarget, tutTarget, TutTarget, type TargetRect } from "@/game/guide/targets";
+import { registerCanvasTarget, TutTarget, type TargetRect } from "@/game/guide/targets";
 import { footprintBox } from "@/game/yard/YardGrid";
 import { OBSERVATORY_TYPE } from "@/game/yard/recycle";
 import { mountYardPlugins, type YardSceneControls } from "@/game/yard/yardPlugins";
@@ -543,8 +543,8 @@ export class YardScene implements Scene {
   private siege: SiegeScreen | null = null;
   /** The Shop (§8.2), made on first open; own yard only. */
   private shop: ShopScreen | null = null;
-  /** The Mail button and the mailbox behind it (#193): the player's own yards only. */
-  private mail: MailDoor | null = null;
+  /** The chat's Messages tab (beta 13): wherever the chat is. */
+  private messages: MessagesDoor | null = null;
   /** The Defences button and screen (#363): the own yard of a Map Room 2 player. */
   private defences: DefencesDoor | null = null;
   /** The Alliance button in the More fan and its window (beta 7): the own yard of a Map Room 2 player. */
@@ -820,21 +820,17 @@ export class YardScene implements Scene {
       scenes: [],
       layout: "corner",
       onSceneSelect: (id) => context.goTo(id),
-      // The achievements screen docks where the mailbox does.
-      onAchievementsOpen: () => {
-        this.mail?.close();
-        this.makeRoomForMail();
-      },
+      onAchievementsOpen: () => this.clearRightSide(),
       onSignOut: () => {
         logout();
         context.goTo(SceneName.LOGIN);
       },
       // The Friends list's Visit (#372).
       onVisitFriend: (friend) => this.visitFriendYard(friend),
-      // The Friends list's Message: a new message to them. Only the own yard has the mailbox.
+      // The Friends list's Message: the conversation with them.
       ...(!this.target && {
         onMessageFriend: (friend: Friend) =>
-          void this.mail?.openCompose({ userid: friend.userid, name: friend.username }),
+          this.messages?.openWith({ userid: friend.userid, name: friend.username }),
       }),
     });
     this.hud.setActiveScene(SceneName.YARD);
@@ -843,8 +839,27 @@ export class YardScene implements Scene {
     this.hud.setReadoutsHidden(this.target?.kind === "friend");
 
     // Not over a look at another player's yard or a camp (bug report 111): see chatOnYard.
+    if (chatOnYard(this.target)) {
+      this.messages = new MessagesDoor({
+        container: context.overlay.content,
+        // A new message shows at once (owner, beta 7): pushed over world chat, else asked every 45 s.
+        live: { chat: worldChat },
+        onOpen: () => this.clearRightSide(),
+        onOpenAttacks: () => this.showAttacks(),
+        onVisit: (userId) => this.viewChatPlayer(userId),
+        onShowOnMap: (cell) => {
+          setMapFocus({ cell, open: true });
+          context.goTo(sceneForMap(MapRoomChoice.MAP_ROOM_2));
+        },
+        // An invitation to move accepted here (#205): its price left the pool, which the server now holds.
+        onInviteAccepted: () => void this.store?.refresh(),
+        // An alliance invite accepted here (beta 7): the yard's load carries the alliance.
+        onAllianceJoined: () => void this.store?.refresh(),
+      });
+    }
     this.chat = chatOnYard(this.target)
       ? new WorldChatBox({
+          ...(this.messages && { messages: this.messages.tab }),
           session: worldChat,
           api: chatApi,
           container: context.overlay.content,
@@ -858,6 +873,7 @@ export class YardScene implements Scene {
           },
         })
       : null;
+    this.messages?.attach(this.chat);
 
     this.notices.mount(context.overlay.content);
     this.notices.element.classList.add("yard-notices");
@@ -901,7 +917,7 @@ export class YardScene implements Scene {
             kits: () => this.openKits(),
             attack: () => void this.startAttack(),
           }),
-          // The new HUD: Mail and Layout have their own buttons; the yards list is the chat's My yards tab.
+          // The new HUD: Layout has its own button; the yards list is the chat's My yards tab.
           ...(hudNew && { bubbleItems: HUD_NEW_BUBBLES, yardsDrawer: this.yardsDrawer() }),
         }).mount(context.overlay.content);
     this.dock = dock;
@@ -919,35 +935,13 @@ export class YardScene implements Scene {
       this.friendsButton = new FriendsButton({
         modal: context.overlay.modal,
         onVisit: (friend) => this.visitFriendYard(friend),
-        onMessage: (friend) => void this.mail?.openCompose({ userid: friend.userid, name: friend.username }),
+        onMessage: (friend) => this.messages?.openWith({ userid: friend.userid, name: friend.username }),
       }).mount(context.overlay.content);
       // A collected gift lands in this pool; the Gifts tab warns against its caps.
       this.clearPlayerPool = setPlayerPool({
         read: () => (this.store ? { resources: this.store.resources, caps: this.store.caps } : null),
         refresh: () => void this.store?.refresh(),
       });
-      this.mail = new MailDoor({
-        style: "dock",
-        container: context.overlay.content,
-        // New mail shows at once (owner, beta 7): pushed over world chat, else asked every 45 s.
-        live: { chat: worldChat },
-        onOpen: () => this.makeRoomForMail(),
-        onShowOnMap: (cell) => {
-          setMapFocus({ cell, open: true });
-          context.goTo(sceneForMap(MapRoomChoice.MAP_ROOM_2));
-        },
-        // An invitation to move accepted here (#205): its price left the pool, which the server now holds.
-        onInviteAccepted: () => void this.store?.refresh(),
-        // A Map Room 2 attack notice's Watch and Defences (#363).
-        onWatchDefence: (id) => this.defences?.watch(id) ?? Promise.resolve(null),
-        onOpenDefences: () => {
-          this.mail?.close();
-          void this.defences?.open();
-        },
-        // An alliance invite accepted in the mail (beta 7): the yard's load carries the alliance.
-        onAllianceJoined: () => void this.store?.refresh(),
-      });
-      this.dock?.placeInRow(tutTarget(this.mail.button.element, TutTarget.DOCK_MAIL));
       // A friend-test notice opens the Baiter window's tab (beta 9 #4).
       // Its own undo: the canvas targets' list is cleared whenever the camera is set up again.
       this.clearBaiterOpener?.();
@@ -955,24 +949,20 @@ export class YardScene implements Scene {
         if (this.store?.kind === "main" || view === "invitedMe") this.openBaiterView(view);
         else this.notices.show("baiter-friend", "Tests of your yard are in your main yard's Baiter.", { level: "info", timeoutMs: 6_000 });
       });
-      // Defences (#363, owner §12.1): beside Mail, shown once the load says Map Room 2.
+      // Defences (#363, owner §12.1): shown once the load says Map Room 2.
       this.defences = new DefencesDoor({
         container: context.overlay.content,
-        onOpen: () => {
-          this.mail?.close();
-          this.makeRoomForMail();
-        },
+        onOpen: () => this.clearRightSide(),
         onWatch: (run) => {
           setWatchRun(run);
           context.goTo(SceneName.WATCH);
         },
       });
-      this.mail.button.element.after(this.defences.button.element);
+      this.dock?.placeInRow(this.defences.button.element);
       // Alliances (beta 7): in the More fan beside Defences, shown on Map Room 2; the Observatory's panel opens it too.
       this.alliance = new AllianceDoor({
         container: context.overlay.modal,
         onOpen: () => {
-          this.mail?.close();
           this.defences?.close();
         },
         onBuildObservatory: () => this.openBuildMenu(OBSERVATORY_TYPE),
@@ -989,7 +979,6 @@ export class YardScene implements Scene {
         role: mailRoleForSession(),
         container: context.overlay.modal,
         onOpen: () => {
-          this.mail?.close();
           this.defences?.close();
           this.alliance?.close();
         },
@@ -1161,8 +1150,8 @@ export class YardScene implements Scene {
     this.endCompare();
     this.planner?.destroy();
     this.planner = null;
-    this.mail?.destroy();
-    this.mail = null;
+    this.messages?.destroy();
+    this.messages = null;
     this.defences?.destroy();
     this.defences = null;
     this.alliance?.destroy();
@@ -2186,6 +2175,7 @@ export class YardScene implements Scene {
       binding: this.binding,
       onClose: () => this.select(null),
       openJob: (id, next) => this.openMonsters(id, next),
+      spotOf: (one) => this.spotOf(one),
     }).mount(context.overlay.content);
     this.panel.setHosted(true);
     if (this.panel.element.parentElement !== this.buildingWindow.upgradeSlot) {
@@ -2195,6 +2185,16 @@ export class YardScene implements Scene {
     this.buildingWindow.open(building, job, focus);
     if (job) this.renderer.setWindowBuilding(building.id);
     guideBus.emit("panel", { building: { id: building.id, type: building.type } });
+  }
+
+  /** Where a building stands on the page now, left to right in px (its small card opens at the side clear of it). */
+  private spotOf(building: YardBuilding): { readonly left: number; readonly right: number } | null {
+    const { camera, context } = this;
+    if (!camera || !context) return null;
+    const page = context.canvas.getBoundingClientRect();
+    const at = (x: number): number => page.left + camera.worldToScreen({ x, y: building.centreY }).x;
+    const half = Math.max(building.box.width / 2, 1);
+    return { left: at(building.centreX - half), right: at(building.centreX + half) };
   }
 
   /**
@@ -2239,7 +2239,6 @@ export class YardScene implements Scene {
     }
     this.buildMenu?.close();
     this.shop?.close();
-    this.mail?.close();
     this.defences?.close();
     this.hud?.achievements?.close();
     this.siege?.close();
@@ -2258,7 +2257,6 @@ export class YardScene implements Scene {
     if (!binding || !context || this.planner || binding.store.kind === "outpost") return;
     this.buildMenu?.close();
     this.shop?.close();
-    this.mail?.close();
     this.defences?.close();
     this.hud?.achievements?.close();
     this.buildingWindow?.close();
@@ -2289,11 +2287,10 @@ export class YardScene implements Scene {
   }
 
   /**
-   * The mailbox docks where the Monsters screen, the Shop and the building
-   * panel do (#193), so they make way as it opens, as they do for each other.
-   * The planner hides the dock, and with it the Mail button.
+   * Closes the Monsters screen, the Shop, the building panel and the rest: for
+   * a window that docks where they do, or a conversation opened in the chat.
    */
-  private makeRoomForMail(): void {
+  private clearRightSide(): void {
     this.defences?.close();
     this.hud?.achievements?.close();
     this.endPlacement();
@@ -2307,9 +2304,7 @@ export class YardScene implements Scene {
   /**
    * Opens the Shop (§8.2): the HUD's Shiny counter and the General Store's
    * Open Shop button come here. It docks where the Monsters screen does, so
-   * that one closes. Own yard only, and not over the planner. With
-   * "repairs" it opens on its Repairs card: "Repair Now" in the damaged
-   * buildings window (`plugins/damageWindow.ts`).
+   * that one closes. Own yard only, and not over the planner.
    */
   /**
    * The new HUD's own buttons (owner, 16 Dec 2026): Settings, out of the
@@ -2327,7 +2322,13 @@ export class YardScene implements Scene {
     const shop = dockButton("shop", "Shop", resourceIcon("shiny", { decorative: true }), () => this.openShop());
     shop.element.title = "The Shiny shop";
     dock.element.append(settings.element, shop.element);
-    this.hudArranger = new HudArranger({ layer, dock: dock.element, hud: hud.element });
+    this.hudArranger = new HudArranger({
+      layer,
+      dock: dock.element,
+      hud: hud.element,
+      refit: () => hud.fit(),
+      onZoom: (direction) => this.zoomBy(Math.pow(ZOOM_STEP, direction)),
+    });
   }
 
   /** The new HUD's chat drawer for the yard switcher's list: World chat's My yards tab. */
@@ -2341,7 +2342,7 @@ export class YardScene implements Scene {
     };
   }
 
-  private openShop(section?: "repairs"): void {
+  private openShop(): void {
     const binding = this.binding;
     const context = this.context;
     if (!binding || !context || this.planner) return;
@@ -2349,11 +2350,10 @@ export class YardScene implements Scene {
     this.buildMenu?.close();
     this.buildingWindow?.close();
     this.siege?.close();
-    this.mail?.close();
     this.defences?.close();
     this.hud?.achievements?.close();
     this.shop ??= new ShopScreen({ binding }).mount(context.overlay.content);
-    this.shop.open(section);
+    this.shop.open();
   }
 
   /* ── Build ──────────────────────────────────────────────────────────── */
@@ -2396,7 +2396,6 @@ export class YardScene implements Scene {
     this.buildingWindow?.close();
     this.siege?.close();
     this.shop?.close();
-    this.mail?.close();
     this.defences?.close();
     this.hud?.achievements?.close();
     this.buildMenu ??= new BuildMenu({
@@ -2895,6 +2894,10 @@ export class YardScene implements Scene {
    * are on the map, so the visit has no cell and no Attack button. Throws
    * when the yard cannot be found, for the box to say so.
    */
+  private showAttacks(): void {
+    openAttacks({ goTo: (id) => this.context?.goTo(id) });
+  }
+
   private async viewChatPlayer(userId: number): Promise<void> {
     const context = this.context;
     const yard = await chatApi.yardOf(userId);
@@ -3298,7 +3301,6 @@ export class YardScene implements Scene {
     this.buildingWindow?.close();
     this.siege?.close();
     this.shop?.close();
-    this.mail?.close();
     this.defences?.close();
     this.hud?.achievements?.close();
     this.endPlacement();
@@ -3328,14 +3330,12 @@ export class YardScene implements Scene {
       // first and the many-walls upgrade need one too (owner, beta 8). The
       // tribe editor (LOCAL only) designs camp yards and keeps every tool.
       toolsBlocked: this.tribe ? null : plannerToolBlock(yard),
-      ...(this.save?.firedtraps ? { firedtraps: this.save.firedtraps } : {}),
       // An outpost's Apply and batch actions act on it (outposts WP3).
       ...(this.store?.baseid !== undefined ? { baseid: this.store.baseid } : {}),
       // The unsaved plan, kept on this device per player and yard (owner, 20 Dec 2026).
       ...(this.plannerDraftKey() ? { draftKey: this.plannerDraftKey()! } : {}),
       onApplied: (buildingdata, _moved, resources, storage) => this.onApplied(buildingdata, resources, storage),
-      onYardChanged: (buildingdata, resources, mushrooms) =>
-        this.onYardChanged(buildingdata, resources, mushrooms),
+      onYardChanged: (buildingdata, resources) => this.onYardChanged(buildingdata, resources),
       onView: (view) => this.setView(view),
       onInset: (inset) => this.setInset(inset),
       // The plan moved something. The session stays ignorant of the DOM and
@@ -3459,7 +3459,7 @@ export class YardScene implements Scene {
     const store = this.store;
     if (!store || store.kind !== "main") return this.yard;
     const save = withStoredDecorations(store.save);
-    return save === store.save ? store.yard : readYard(save, this.tribe ? { wild: true, plotEdge: true } : {});
+    return save === store.save ? store.yard : readYard(save, this.tribe ? { wild: true, plotEdge: true } : { usedTraps: true });
   }
 
   /* ── Compare (#9) ───────────────────────────────────────────────────── */
@@ -3594,6 +3594,8 @@ export class YardScene implements Scene {
       ...(storage.buildinghealthdata ? { buildinghealthdata: storage.buildinghealthdata } : {}),
       // Mushrooms a building landed on have popped up elsewhere (#263).
       ...(storage.mushrooms ? { mushrooms: storage.mushrooms } : {}),
+      // Used traps move with the layout too.
+      ...(storage.firedtraps ? { firedtraps: storage.firedtraps } : {}),
     });
 
     // Raised here rather than by the planner because the planner has just been
@@ -3608,7 +3610,7 @@ export class YardScene implements Scene {
    * Rebuilds the yard after a batch action, with the planner left open.
    *
    * This is the other half of `onApplied` and it differs in exactly one way
-   * that matters: the planner stays up. A wall upgrade or a trap re-arm is
+   * that matters: the planner stays up. A wall upgrade is
    * something a player does *during* a layout, so closing the planner would
    * throw away the arrangement in progress and the undo stack with it. The
    * plan is brought up to date instead, through `rebase`.
@@ -3621,10 +3623,9 @@ export class YardScene implements Scene {
   private onYardChanged(
     buildingdata: BuildingDataMap,
     resources: Resources,
-    mushrooms?: MushroomSave,
   ): void {
     // The store's change does the rebuild and the `rebase` (`onStoreChange`).
-    this.store?.mergeWrite({ buildingdata, resources, ...(mushrooms ? { mushrooms } : {}) });
+    this.store?.mergeWrite({ buildingdata, resources });
   }
 
   /* ── Map Room 2, ahead ──────────────────────────────────────────────── */
@@ -3804,7 +3805,6 @@ export class YardScene implements Scene {
     };
     this.hud?.bindYard(this.binding);
     this.dock?.bind(this.binding);
-    this.mail?.setSaveUnread(store.save.unreadmessages);
     this.showDefences(store);
     // Mushrooms are picked in the main yard only (the route refuses an outpost).
     this.mushroomPicker =
@@ -3851,11 +3851,13 @@ export class YardScene implements Scene {
       },
       // The Champion Cage and Chamber open their own windows (owner, 15 Dec 2026).
       focusBuilding: (id) => this.focusBuilding(id),
+      openUpgrade: (id) => this.focusBuilding(id, true),
       closePanel: () => this.select(null),
       selectedBuilding: () => this.selected?.id ?? null,
       openMap: () => this.openMap(),
+      openAttacks: () => this.showAttacks(),
       openMonsters: (tab, focus) => this.openMonsters(tab, focus),
-      openShop: (section) => this.openShop(section),
+      openShop: () => this.openShop(),
       centreOn: (x, y) => {
         const camera = this.camera;
         if (!camera) return;
@@ -4283,7 +4285,6 @@ export class YardScene implements Scene {
     this.yard = yard;
     this.save = store.save;
     this.tribeBar?.refresh();
-    this.mail?.setSaveUnread(store.save.unreadmessages);
     this.showDefences(store);
     // While the planner is open its drawer's stored decorations are drawn too.
     const shown = (this.planner && this.plannerYard()) || yard;
@@ -4330,8 +4331,11 @@ export class YardScene implements Scene {
     this.minimap?.markDirty();
   }
 
-  /** Pans the camera to a building and opens its panel (the binding's `selectBuilding`). */
-  private focusBuilding(id: number): void {
+  /**
+   * Pans the camera to a building and opens its panel (the binding's
+   * `selectBuilding`); `upgrade`: on its Upgrade tab, not its job's.
+   */
+  private focusBuilding(id: number, upgrade = false): void {
     const camera = this.camera;
     const building = this.yard?.buildings.find((one) => one.id === id) ?? null;
     if (!camera || !building || this.planner) return;
@@ -4339,9 +4343,9 @@ export class YardScene implements Scene {
     camera.dirty = true;
     // From inside a monster building's window (the Hatch tab's locked slot
     // "Upgrade"): that building's window opens on its Upgrade tab.
-    const fromWindow = this.buildingWindow?.isOpen === true;
+    const onUpgrade = upgrade || this.buildingWindow?.isOpen === true;
     this.select(building);
-    if (fromWindow && this.buildingWindow?.isOpen) this.buildingWindow.show("upgrade");
+    if (onUpgrade && this.buildingWindow?.isOpen) this.buildingWindow.show("upgrade");
   }
 
   /**

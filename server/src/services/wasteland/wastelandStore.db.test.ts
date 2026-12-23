@@ -26,6 +26,7 @@ mock.module("../../server.js", () => ({
 }));
 
 const { Migration20261221_CreateFrostmawWasteland } = await import("../../database/migrations/20261221_CreateFrostmawWasteland.js");
+const { THRONE_BASEID } = await import("../../game-data/events/wastelandMap.js");
 const { default: ormConfig } = await import("../../mikro-orm.config.js");
 const { landWastelandYard, wastelandAttackGate, wastelandViewGate, wastelandYardLockKey } = await import("./wastelandFight.js");
 const { viewWastelandYard } = await import("../../controllers/wasteland/wastelandAttack.js");
@@ -44,7 +45,8 @@ const {
 } = await import("./wastelandStore.js");
 const { Migration20261231_AddWastelandHelpDamage } = await import("../../database/migrations/20261231_AddWastelandHelpDamage.js");
 const { Migration20270101_AddWastelandHelpTotals } = await import("../../database/migrations/20270101_AddWastelandHelpTotals.js");
-const { markFrostStep, setFrostChainForTest } = await import("../raids/frostChainStore.js");
+const { Migration20270121_PayThroneTrophy } = await import("../../database/migrations/20270121_PayThroneTrophy.js");
+const { markFrostPrize, markFrostStep, readFrostChain, setFrostChainForTest } = await import("../raids/frostChainStore.js");
 
 const OWNER = 996_201;
 const FRIEND = 996_202;
@@ -148,18 +150,58 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
       em().transactional((tx) =>
         landWastelandYard(tx, { attackerId: OWNER, ownerId: OWNER, runStart: RUN, baseid: "301", damage, health, loot: { ...NO_LOOT, r1: 10 }, now: NOW })
       );
-    expect(await land(50, { "3": 100 })).toEqual({ damage: 50, capped: false, cleared: false, throneCleared: false, mapCleared: false, helperShiny: 0, prize: { glimmers: 0, shiny: 0 } });
+    expect(await land(50, { "3": 100 })).toEqual({ damage: 50, capped: false, cleared: false, throneCleared: false, mapCleared: false, helperShiny: 0, prize: { glimmers: 0, shiny: 0 }, decoration: null });
     const again = await wastelandAttackGate(em(), { attackerId: OWNER, ownerId: OWNER, baseid: "301", now: NOW, window: WINDOW });
     expect(again.kept).toEqual({ health: { "3": 100 }, looted: { r1: 10, r2: 0, r3: 0, r4: 0 }, damage: 50 });
     // The owner's own clear of a Drift yard pays its 10 Glimmers, once (owner, 11 Dec 2026).
-    expect(await land(95, {})).toEqual({ damage: 95, capped: false, cleared: true, throneCleared: false, mapCleared: false, helperShiny: 0, prize: { glimmers: 10, shiny: 0 } });
-    expect(await land(95, {})).toEqual({ damage: 95, capped: false, cleared: false, throneCleared: false, mapCleared: false, helperShiny: 0, prize: { glimmers: 0, shiny: 0 } });
+    expect(await land(95, {})).toEqual({ damage: 95, capped: false, cleared: true, throneCleared: false, mapCleared: false, helperShiny: 0, prize: { glimmers: 10, shiny: 0 }, decoration: null });
+    expect(await land(95, {})).toEqual({ damage: 95, capped: false, cleared: false, throneCleared: false, mapCleared: false, helperShiny: 0, prize: { glimmers: 0, shiny: 0 }, decoration: null });
     const coins = await sql<{ amount: number; award_key: string }>(`SELECT amount, award_key FROM bym.event_coin_log WHERE userid = ?`, [OWNER]);
     expect(coins).toEqual([{ amount: 10, award_key: `wasteland:${RUN}:301` }]);
     expect((await readWasteland(em(), OWNER)).cleared["301"]).toBe(NOW);
     await expect(wastelandAttackGate(em(), { attackerId: OWNER, ownerId: OWNER, baseid: "301", now: NOW, window: WINDOW })).rejects.toMatchObject({
       data: { reason: "cleared" },
     });
+  });
+
+  const trophies = async (id: number) =>
+    Number((await sql<{ n: number }>(`SELECT COALESCE((researchdata->>'b237')::int, 0) AS n FROM bym.save WHERE userid = ?`, [id]))[0]!.n);
+  const fellThrone = () =>
+    em().transactional((tx) =>
+      landWastelandYard(tx, { attackerId: OWNER, ownerId: OWNER, runStart: RUN, baseid: THRONE_BASEID, damage: 95, health: {}, loot: NO_LOOT, now: NOW })
+    );
+
+  test("the fallen Throne pays the Krampus Skull Shrine once (patch 12.6)", async () => {
+    await sql(`UPDATE bym.save SET researchdata = '{"b12": 3}' WHERE userid = ?`, [OWNER]);
+    expect(await fellThrone()).toMatchObject({ throneCleared: true, decoration: 237 });
+    expect(await fellThrone()).toMatchObject({ throneCleared: false, decoration: null });
+    expect(await trophies(OWNER)).toBe(1);
+    expect((await sql(`SELECT researchdata FROM bym.save WHERE userid = ?`, [OWNER]))[0]).toEqual({ researchdata: { b12: 3, b237: 1 } });
+    expect((await readFrostChain(em(), OWNER)).prizeAt).toBe(NOW);
+  });
+
+  test("a player who won the shrine in Krampus's raid gets no second from the Throne", async () => {
+    await markFrostPrize(em(), OWNER, NOW - 10);
+    expect(await fellThrone()).toMatchObject({ throneCleared: true, decoration: null });
+    expect(await trophies(OWNER)).toBe(0);
+  });
+
+  test("the 12.6 migration pays past Throne winners without one, once, and nobody else", async () => {
+    const migrate = async () => {
+      const migration = new Migration20270121_PayThroneTrophy(orm.em.getDriver(), orm.config);
+      await migration.up();
+      for (const query of migration.getQueries()) await sql(String(query));
+    };
+    const throne = (id: number, at: number | null) =>
+      em().transactional(async (tx) => writeWasteland(tx, id, { ...(await lockWasteland(tx, id, RUN)), throneClearedAt: at }));
+    for (const id of [FRIEND, STRANGER]) await setFrostChainForTest(em(), id, RUN, 5, RUN, false);
+    await throne(OWNER, NOW);
+    await throne(FRIEND, NOW);
+    await markFrostPrize(em(), FRIEND, NOW);
+    await throne(STRANGER, null);
+    await migrate();
+    await migrate();
+    expect([await trophies(OWNER), await trophies(FRIEND), await trophies(STRANGER)]).toEqual([1, 0, 0]);
   });
 
   test("one attack at a time on one yard", async () => {
@@ -190,7 +232,7 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
       landWastelandYard(tx, { attackerId: FRIEND, ownerId: OWNER, runStart: RUN, baseid: "304", damage: 92, health: {}, loot: NO_LOOT, now: NOW })
     );
     // The helper's Shiny only (owner, 13 Dec 2026): the yard is held at 89%, nothing is cleared, no prize yet.
-    expect(report).toEqual({ damage: 89, capped: true, cleared: false, throneCleared: false, mapCleared: false, helperShiny: 5, prize: { glimmers: 0, shiny: 0 } });
+    expect(report).toEqual({ damage: 89, capped: true, cleared: false, throneCleared: false, mapCleared: false, helperShiny: 5, prize: { glimmers: 0, shiny: 0 }, decoration: null });
     expect(await sql(`SELECT 1 FROM bym.event_coin_log WHERE userid IN (${list})`)).toEqual([]);
     expect(await credits(FRIEND)).toBe(before + 5);
     const held = await readWasteland(em(), OWNER);
@@ -266,7 +308,7 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
     expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([]);
     expect(await markHelpsSeen(em(), OWNER, RUN, NOW, 20)).toBe(0);
     expect((await help("304", 46, NOW)).helperShiny).toBe(5);
-    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([{ username: `wl${FRIEND}`, baseid: "304", damage: 46, at: NOW, seen: false }]);
+    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([{ username: `wl${FRIEND}`, userid: FRIEND, baseid: "304", damage: 46, at: NOW, seen: false }]);
     expect(await paidHelps(em(), FRIEND, RUN, 20)).toEqual([]);
     expect(await paidHelps(em(), OWNER, RUN + 365 * DAY, 20)).toEqual([]);
 
@@ -274,7 +316,7 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
     expect(await markHelpsSeen(em(), OWNER, RUN, NOW - 1, 20)).toBe(0);
     expect(await markHelpsSeen(em(), OWNER, RUN, NOW, 20)).toBe(1);
     expect(await markHelpsSeen(em(), OWNER, RUN, NOW, 20)).toBe(0);
-    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([{ username: `wl${FRIEND}`, baseid: "304", damage: 46, at: NOW, seen: true }]);
+    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([{ username: `wl${FRIEND}`, userid: FRIEND, baseid: "304", damage: 46, at: NOW, seen: true }]);
     // The pre-patch help stays unmarked and unshown.
     expect(await sql(`SELECT seen_at FROM bym.frostmaw_wasteland_help WHERE helper_userid = ?`, [STRANGER])).toEqual([{ seen_at: null }]);
 
@@ -285,8 +327,8 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
     });
     expect((await help("302", 100, NOW + 60)).helperShiny).toBe(5);
     expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([
-      { username: `wl${FRIEND}`, baseid: "302", damage: 100, at: NOW + 60, seen: false },
-      { username: `wl${FRIEND}`, baseid: "304", damage: 46, at: NOW, seen: true },
+      { username: `wl${FRIEND}`, userid: FRIEND, baseid: "302", damage: 100, at: NOW + 60, seen: false },
+      { username: `wl${FRIEND}`, userid: FRIEND, baseid: "304", damage: 46, at: NOW, seen: true },
     ]);
     // The pre-patch help is never thanked either; FRIEND's two are, newest first.
     expect(await helperThanks(em(), STRANGER, RUN, 20)).toEqual([]);
@@ -327,7 +369,7 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
     // +12 more: 27 in all, still unpaid (the day is full), and now named and thanked, the same as a paid help.
     expect((await help(12, NOW + 30)).helperShiny).toBe(0);
     expect(await credits(FRIEND)).toBe(start);
-    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([{ username: `wl${FRIEND}`, baseid: "304", damage: 27, at: NOW + 30, seen: false }]);
+    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([{ username: `wl${FRIEND}`, userid: FRIEND, baseid: "304", damage: 27, at: NOW + 30, seen: false }]);
     expect(await helperThanks(em(), FRIEND, RUN, 20)).toEqual([{ username: `wl${OWNER}`, baseid: "304", damage: 27, at: NOW + 30, seen: false }]);
     expect(await sql(`SELECT shiny, damage FROM bym.frostmaw_wasteland_help WHERE helper_userid = ? AND owner_userid = ?`, [FRIEND, OWNER])).toEqual([
       { shiny: 0, damage: 27 },
@@ -357,7 +399,7 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
     expect((await help(25, nextDay + 60)).helperShiny).toBe(0);
     expect(await credits(FRIEND)).toBe(start + 5);
     expect(await helperPaidFacts(em(), FRIEND, OWNER, RUN, "304", nextDay + 60)).toEqual({ paidForYard: true, paidToday: 1 });
-    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([{ username: `wl${FRIEND}`, baseid: "304", damage: 72, at: nextDay + 60, seen: false }]);
+    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([{ username: `wl${FRIEND}`, userid: FRIEND, baseid: "304", damage: 72, at: nextDay + 60, seen: false }]);
     // The paid help keeps when it was paid.
     expect(
       await sql(`SELECT extract(epoch FROM at)::int AS at FROM bym.frostmaw_wasteland_help WHERE helper_userid = ? AND owner_userid = ?`, [FRIEND, OWNER])

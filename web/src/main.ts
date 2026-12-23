@@ -43,6 +43,7 @@ import { onNewVersionRefusal } from "@/api/rulesStamp";
 import { requestsHeld } from "@/api/http";
 import { applySkin } from "@/ui/skin";
 import { applyFontChoice } from "@/ui/fontChoice";
+import { applyHudSize } from "@/ui/hudSize";
 import { installGameUiSounds } from "@/game/sound/sound";
 import { takeQualityParam } from "@/game/qualityParam";
 import { bootSafeMode } from "@/game/safeMode";
@@ -69,6 +70,7 @@ bootSafeMode();
 applySkin();
 // The player's Font choice (Account Settings): the game font, Clear or Extra readable.
 applyFontChoice();
+applyHudSize();
 // Flash's click on every button and tab, and its close on close buttons.
 installGameUiSounds();
 // Whether the mouse moved before each press, riding on the next requests (`api/pointerSignal.ts`).
@@ -244,7 +246,8 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
   });
   // The pop-ups that open on their own, at their busiest (window roll-out
   // batch 8): `__levelUp()`, `__whatsNew()`, `__announcement()`,
-  // `__weekendPopup()`, `__workersBusy()`, `__starterKits()`.
+  // `__weekendPopup()`, `__workersBusy()`, `__starterKits()`; and the login
+  // tip (beta 13): `__loginTip()`, `__loginUpgrade()`.
   void import("@/ui/popupPreviews").then((previews) => {
     const hooks: Record<string, (modal: HTMLElement) => (() => void) | null> = {
       __levelUp: (modal) => previews.previewLevelUp(modal),
@@ -253,6 +256,23 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       __weekendPopup: (modal) => previews.previewWeekend(modal),
       __workersBusy: (modal) => previews.previewWorkersBusy(modal),
       __starterKits: (modal) => previews.previewStarterKits(modal),
+      __loginTip: (modal) => previews.previewLoginTip(modal),
+      __loginUpgrade: (modal) => previews.previewLoginTip(modal, true),
+    };
+    for (const [name, open] of Object.entries(hooks)) {
+      (globalThis as Record<string, unknown>)[name] = () => {
+        const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+        return modal ? open(modal) : null;
+      };
+    }
+  });
+  // Fame's windows at their busiest (beta 13).
+  void import("@/ui/fame/famePreviews").then((previews) => {
+    const hooks: Record<string, (modal: HTMLElement) => () => void> = {
+      __giveFame: (modal) => previews.previewGiveFame(modal),
+      __giveFameSure: (modal) => previews.previewGiveFame(modal, "sure"),
+      __fameProfile: (modal) => previews.previewFameProfile(modal),
+      __fameBoard: (modal) => previews.previewFameBoard(modal),
     };
     for (const [name, open] of Object.entries(hooks)) {
       (globalThis as Record<string, unknown>)[name] = () => {

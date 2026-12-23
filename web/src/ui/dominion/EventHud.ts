@@ -29,6 +29,8 @@ export interface EventHudOptions {
   readonly onTime?: () => void;
   readonly onAttack?: () => void;
   readonly zoom?: ZoomControlOptions;
+  /** One zoom step, for the view buttons (Settings). */
+  readonly onZoom?: (direction: 1 | -1) => void;
   /** Event time, which keeps counting between two snapshots. */
   readonly now?: () => number;
 }
@@ -99,7 +101,6 @@ export class EventHud {
     this.tools = [
       this.nativeButton("board", "Notice Board", "event"),
       this.nativeButton("settings", "Settings", "tools", () => this.hud.openSettings()),
-      this.nativeButton("mail", "Mail", "mail"),
       this.nativeButton("shop", "Shop", "resourcebomb"),
     ];
     const extras = [
@@ -141,7 +142,12 @@ export class EventHud {
       container.append(this.viewTools);
     }
     if (this.modernLayout) {
-      this.arranger = new HudArranger({ layer: container, dock: this.dock.element, hud: this.hud.element });
+      const { onZoom } = this.options;
+      this.arranger = new HudArranger({
+        layer: container, dock: this.dock.element, hud: this.hud.element,
+        refit: () => this.hud.fit(),
+        ...(onZoom && { onZoom }),
+      });
     }
     return this;
   }

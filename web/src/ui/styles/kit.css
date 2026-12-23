@@ -506,7 +506,7 @@
   --kit-bg-tall: var(--kit-bg-b-tall);
 }
 
-.panel:is(.map-panel, .xfer-tray, .friends-screen, .help-panel, .mail-screen, .alliance-window, .star-editor, .win-maproom, .win-friends, .win-mail, .win-alliance) {
+.panel:is(.map-panel, .xfer-tray, .friends-screen, .help-panel, .alliance-window, .star-editor, .win-maproom, .win-friends, .win-alliance) {
   /* c: social: Map Room, Friends, Mail, Alliance */
   --kit-bg: var(--kit-bg-c);
   --kit-bg-tall: var(--kit-bg-c-tall);

@@ -2,7 +2,7 @@ import type { AutoAttackPlanResponse, PlanShortfall, PlanSummary, RepeatAllowanc
 import { ApiError, NetworkError } from "@/api/http";
 import { championName, monsterName } from "@/ui/attack/ArmyPanel";
 import { BOMBS } from "@/game/combat/rules";
-import { bombSize } from "./AttackWindow";
+import { bombSize } from "./bombSize";
 import { formatShort } from "@/ui/format";
 
 /**
@@ -38,8 +38,8 @@ export const planSourceText = (plan: PlanSummary, baseid: string, nowSeconds: nu
   return `Repeats your attack on ${where}, ${agoText(nowSeconds - plan.recordedAt)}`;
 };
 
-/** The resources a catapult flings. */
-const RESOURCE_WORDS: Readonly<Record<number, string>> = { 1: "twigs", 2: "pebbles", 3: "putty" };
+/** What a catapult flings, by resource: goo is the Goo Jam (beta 13). */
+const RESOURCE_WORDS: Readonly<Record<number, string>> = { 1: "twigs", 2: "pebbles", 3: "putty", 4: "goo jam" };
 
 /**
  * "Catapult, big twigs": one of the Catapult's shots in words (screen
@@ -115,7 +115,7 @@ export const repeatRefusal = (answer: AutoAttackPlanResponse, context: "sheet" |
   return null;
 };
 
-/* ── Repeat attack's cap (owner, beta 12): 100 in any rolling 24 hours ─── */
+/* ── Repeat attack's cap (owner, beta 12): 100 in any rolling 23 hours ─── */
 
 /** The meter's label in the camp window. */
 export const REPEATS_LEFT_LABEL = "Repeats left";
@@ -254,7 +254,7 @@ export const autoAttackErrorText = (caught: unknown): { message: string; missing
       const repeats = (data as { repeats?: RepeatAllowance }).repeats;
       const cap = repeats?.cap ?? 100;
       const back = repeats?.nextBackAt ? ` Next one back in ${waitText(repeats.nextBackAt - Date.now() / 1000)}.` : "";
-      return { message: `All ${cap} Repeats used in the last 24 hours.${back}`, missing };
+      return { message: `All ${cap} Repeats used in the last 23 hours.${back}`, missing };
     }
     return { message: caught.message || "The auto-attack was refused.", missing };
   }

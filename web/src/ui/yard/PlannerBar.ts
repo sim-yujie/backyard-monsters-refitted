@@ -28,7 +28,7 @@ import { setControlLocked } from "./plannerLock";
  * walls window, the coverage in the dead-zones panel, and Apply's blockers in
  * the Checklist. Mirror, Align and Distribute went the same day. The tools
  * that remain and are pressed often (Undo, Redo, Select, Box, Find, Upgrade
- * walls, Re-arm traps) are square icon buttons whose words live in the
+ * walls) are square icon buttons whose words live in the
  * tooltip and the accessible name; `plannerIcons.ts` holds their faces.
  *
  * ## Touch
@@ -51,7 +51,7 @@ import { setControlLocked } from "./plannerLock";
  * and Redo went up top because seven 44 px buttons do not fit 375 px: Apply
  * was laid over More (lead, 2026-11-04). Sideways: all of that in one bar
  * along the bottom.
- * Everything else (Find, Checklist, Layouts, Re-arm traps, Clear yard, the
+ * Everything else (Find, Checklist, Layouts, Clear yard, the
  * View switches and Help) moves into the More sheet, and the scene's
  * selection row (Select all of a type) sits at the top of More
  * (`setSelectionTools`). The controls are moved, not copied, so every state
@@ -98,7 +98,6 @@ export interface PlannerBarActions {
   onBlueprints?: () => void;
   onChecklist: () => void;
   onUpgradeWalls: () => void;
-  onRearmTraps: () => void;
   onApply: () => void;
   /**
    * Puts a carried selection back where it came from (F14).
@@ -492,8 +491,6 @@ export class PlannerBar {
   private readonly checklist: HTMLButtonElement;
   private readonly upgradeWalls: HTMLButtonElement;
   private readonly positionOnly: boolean;
-  private readonly rearm: HTMLButtonElement;
-  private readonly rearmBadge: HTMLElement;
   private readonly putBack: HTMLButtonElement;
   /* The wall line's controls (owner, 16 Nov 2026), shown only while one is drawn. */
   private readonly line: HTMLElement;
@@ -528,7 +525,7 @@ export class PlannerBar {
   /** The yard picture's button, or null where there is none (read-only, or no handler). */
   private readonly snapshot: HTMLButtonElement | null;
   private readonly exit: HTMLButtonElement;
-  /** Upgrade walls, re-arm, Checklist, Layouts and Apply. Null when read-only. */
+  /** Upgrade walls, Checklist, Layouts and Apply. Null when read-only. */
   private readonly actionRow: HTMLElement | null;
   /** One button for the two views, which a phone has no room to show side by side. */
   private readonly viewSwitch: HTMLButtonElement;
@@ -672,8 +669,7 @@ export class PlannerBar {
     ]);
 
     // The label and the badge are separate children so the count can be
-    // rewritten without the label being rebuilt around it, as the re-arm
-    // button does.
+    // rewritten without the label being rebuilt around it.
     this.inventory = button("", "Nothing is stored", "btn btn--ghost planner-bar__inventory");
     const inventoryLabel = document.createElement("span");
     inventoryLabel.textContent = "Stored";
@@ -836,17 +832,6 @@ export class PlannerBar {
     this.upgradeWalls.setAttribute("aria-pressed", "false");
     this.upgradeWalls.addEventListener("click", actions.onUpgradeWalls);
 
-    // The label and the badge are separate children so the count can be
-    // rewritten without the label being rebuilt around it.
-    this.rearm = iconButton("rearm", "No fired traps to put back");
-    this.rearm.classList.add("planner-bar__rearm");
-    this.rearmBadge = document.createElement("span");
-    this.rearmBadge.className = "planner-bar__badge";
-    this.rearmBadge.hidden = true;
-    this.rearm.append(this.rearmBadge);
-    this.rearm.disabled = true;
-    this.rearm.addEventListener("click", actions.onRearmTraps);
-
     this.apply = button("Apply", "Write this layout to your yard", "btn btn--primary");
     this.apply.addEventListener("click", actions.onApply);
 
@@ -857,7 +842,6 @@ export class PlannerBar {
       // Nothing can be picked up either, so the put-back chip goes with them.
       for (const control of [
         this.upgradeWalls,
-        this.rearm,
         this.checklist,
         layouts,
         this.apply,
@@ -881,7 +865,6 @@ export class PlannerBar {
       actionRow.className = "planner-bar__actions";
       actionRow.append(
         this.upgradeWalls,
-        this.rearm,
         this.checklist,
         layouts,
         ...(this.blueprintsButton ? [this.blueprintsButton] : []),
@@ -901,7 +884,7 @@ export class PlannerBar {
       actions.onView(this.view === YardView.ISO ? YardView.BLUEPRINT : YardView.ISO),
     );
 
-    this.moreButton = button("⋯", "More: Find, Checklist, Layouts, Blueprints, Re-arm traps, the View switches and Help");
+    this.moreButton = button("⋯", "More: Find, Checklist, Layouts, Blueprints, the View switches and Help");
     this.moreButton.setAttribute("aria-label", "More");
     this.moreButton.classList.add("planner-bar__more");
     this.moreButton.setAttribute("aria-haspopup", "true");
@@ -1087,7 +1070,7 @@ export class PlannerBar {
     this.places.move(this.viewMenu.element, this.moreView);
     this.viewMenu.setInline(true);
     this.places.move(this.find, this.morePlan);
-    for (const control of [this.checklist, this.layoutsButton, this.blueprintsButton, this.rearm]) {
+    for (const control of [this.checklist, this.layoutsButton, this.blueprintsButton]) {
       if (control) this.places.move(control, this.morePlan);
     }
     this.places.move(this.yardMenu.element, this.morePlan);
@@ -1364,24 +1347,6 @@ export class PlannerBar {
     this.upgradeWalls.disabled = count === 0;
     this.upgradeWalls.title =
       count === 0 ? "No walls in this yard" : "Upgrade walls: pick walls on the yard and raise them a level";
-  }
-
-  /** How many fired traps are waiting to be put back. Zero disables the button. */
-  setRearmCount(count: number): void {
-    if (this.readOnly) return;
-    if (this.positionOnly) {
-      this.rearm.setAttribute("aria-label", "Re-arm traps");
-      this.rearm.title = "Trap re-arming is unavailable in the event planner.";
-      return;
-    }
-    this.rearmBadge.hidden = count === 0;
-    this.rearmBadge.textContent = String(count);
-    this.rearm.disabled = count === 0;
-    this.rearm.title =
-      count === 0
-        ? "No fired traps to put back"
-        : `Re-arm traps: put ${count} fired ${count === 1 ? "trap" : "traps"} back where ${count === 1 ? "it" : "they"} stood`;
-    this.rearm.setAttribute("aria-label", count === 0 ? "Re-arm traps" : `Re-arm traps, ${count} fired`);
   }
 
   destroy(): void {

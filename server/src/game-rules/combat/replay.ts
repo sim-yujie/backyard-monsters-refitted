@@ -159,6 +159,16 @@ export interface ReplayInput {
    * patch 12.4 did (`BattleOptions.krampusCrystals`).
    */
   readonly krampusCrystals?: boolean;
+  /**
+   * False heals a Housing Bunker's defender that walks back in, as the rules
+   * before bug #103's fix did (`BattleOptions.housedWounds`).
+   */
+  readonly housedWounds?: boolean;
+  /**
+   * False pays an outpost's producers' stock out whatever its owner's bank
+   * holds, as the rules before 22 Dec 2026 did (`BattleOptions.outpostBank`).
+   */
+  readonly outpostBank?: boolean;
 }
 
 /**
@@ -319,6 +329,8 @@ export const replayAttack = (input: ReplayInput): ReplayOutcome => {
     ...(input.footprintCells === false ? { footprintCells: false } : {}),
     ...(input.fomorAerialFirst === false ? { fomorAerialFirst: false } : {}),
     ...(input.krampusCrystals === false ? { krampusCrystals: false } : {}),
+    ...(input.housedWounds === false ? { housedWounds: false } : {}),
+    ...(input.outpostBank === false ? { outpostBank: false } : {}),
   };
 
   const battle = createBattle(yard, options);

@@ -1,3 +1,4 @@
+import { withLootExtras } from "./lootExtras";
 import { isPracticeCamp } from "@/game/guide/practiceBox";
 import { tribeOutcome, underHallFallen } from "@/game/inferno/tribeMap";
 import { pitOutcome } from "@/game/inferno/pitText";
@@ -397,8 +398,10 @@ export interface AttackSummary {
    * Inferno fight's goes to the Inferno purse in full, so it is all of it.
    */
   readonly loot: ResourceAmounts;
-  /** What the battle took from the defender, before the attacker's storage cap. */
+  /** What the attack brings home before the attacker's storage cap, the server's extras counted. */
   readonly lootTaken: ResourceAmounts;
+  /** Tribe Plunder is part of the loot: the panel shows its chip. */
+  readonly plundered?: boolean;
   /**
    * The fight was on an Inferno yard (a Descent yard, Inferno WP 1.13): its
    * loot is Bone, Coal, Sulfur and Magma, as Flash's `_resourceNames` were
@@ -508,6 +511,8 @@ export const summariseAttack = (session: AttackSession): AttackSummary => {
   const state = session.state();
   const { kind, name, roster } = session.target;
   const inferno = combatKind(session.target) === "inferno";
+  // As the server lands it, its extras counted (`lootExtras.ts`).
+  const loot = withLootExtras(state.loot, load.lootextras);
   const infernoTribe = session.target.infernoTribe === true;
   // A tribe is won on its Under Hall, not the damage (WP 2.10); the landing has the last word.
   const pitFloor = session.target.pitFloor;
@@ -536,9 +541,10 @@ export const summariseAttack = (session: AttackSession): AttackSummary => {
     buildingsTotal: countedBuildings(Object.values(load.buildingdata ?? {}).map((entry) => entry.t)),
     // The main yard's storage does not hold an Inferno fight's take.
     loot: inferno
-      ? { ...state.loot }
-      : keptLoot(state.loot, roster.resources, roster.storageCap ?? null, session.flingLog(), roster.champions),
-    lootTaken: { ...state.loot },
+      ? { ...loot }
+      : keptLoot(loot, roster.resources, roster.storageCap ?? null, session.flingLog(), roster.champions),
+    lootTaken: { ...loot },
+    plundered: (load.lootextras?.plunder ?? 0) > 0,
     inferno,
     monstersSent: sum("sent"),
     monstersBorn: sum("spawned"),

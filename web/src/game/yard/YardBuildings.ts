@@ -28,6 +28,7 @@ import { spriteBox, unionRect } from "./yardSnapshot";
 import { artFor, BuildingCondition, type Yard, type YardBuilding } from "./yardModel";
 import { snowContactSprite } from "./snowContact";
 import { runeArtFor, runePulse, type RuneArt } from "./runeArt";
+import { USED_MARK_LIFT, usedMarkImage, usedMarkScale, usedMarkSize } from "./usedTrapMark";
 import { classicTowerTier, tierPlateImage, tierPlateScale, tierPlateSpot } from "./classicTierPlates";
 import { bakeHelpGlow, glowAlpha, helpLook, liftAlpha, litTint, type BakedGlow, type GlowSource } from "./helpGlow";
 
@@ -173,7 +174,8 @@ interface BuildingView {
   readonly fort: FortOverlay | null;
   /**
    * The Classic look's tier plate (`classicTierPlates.ts`), in `markers`, and
-   * the tier it shows; null and 0 for a building that has none.
+   * the tier it shows; null and 0 for a building that has none. A used trap's
+   * "arm me" mark (`usedTrapMark.ts`, both looks) is one too, tier 0.
    */
   readonly plate: Sprite | null;
   readonly plateTier: number;
@@ -334,6 +336,7 @@ export class YardBuildings {
   private readonly guests = new Set<Container>();
   /** The tier plates' scale at the camera's zoom (`setZoom`). */
   private plateScale = 1;
+  private markScale = usedMarkScale(1);
   /** How lit each building a visitor can speed up is drawn, by id (`setHelpLit`). */
   private readonly helpLit = new Map<number, number>();
   /** Towers Krampus froze solid, drawn icy blue (`setFrozen`). */
@@ -481,7 +484,7 @@ export class YardBuildings {
       // The Classic look's tier plate, over the buildings and under the job bars.
       const plateTier = classicTowerTier(building.type, building.level, yard.kind);
       let plate: Sprite | null = null;
-      if (plateTier > 0) {
+      if (plateTier > 0 || building.used) {
         plate = new Sprite(Texture.EMPTY);
         plate.visible = false;
         this.markers.addChild(plate);
@@ -671,7 +674,33 @@ export class YardBuildings {
     return rises;
   }
 
+  /**
+   * The used trap whose mark is under a world point, the nearest where two
+   * overlap. The mark stands over the trap's tile, often in front of the wall
+   * behind it, and is what a player taps to arm it.
+   */
+  private pickUsedMark(worldX: number, worldY: number): YardBuilding | null {
+    const size = usedMarkSize(this.markScale);
+    let best: YardBuilding | null = null;
+    let nearest = Infinity;
+    for (const view of this.views) {
+      if (view.hidden || !view.building.used) continue;
+      const dx = worldX - (view.building.centreX + view.offsetX);
+      const dy = worldY - (view.building.centreY + view.offsetY - USED_MARK_LIFT - size / 2);
+      if (Math.abs(dx) > size / 2 || Math.abs(dy) > size / 2) continue;
+      const distance = Math.hypot(dx, dy);
+      if (distance < nearest) {
+        nearest = distance;
+        best = view.building;
+      }
+    }
+    return best;
+  }
+
   pick(worldX: number, worldY: number): YardBuilding | null {
+    const marked = this.pickUsedMark(worldX, worldY);
+    if (marked) return marked;
+
     for (let i = this.views.length - 1; i >= 0; i--) {
       const view = this.views[i];
       if (!view || view.hidden) continue;
@@ -1241,11 +1270,12 @@ export class YardBuildings {
   /** Tells the tier plates the camera zoom (`YardRenderer.setZoom`): they grow when it zooms out. */
   setZoom(zoom: number): void {
     this.plateScale = tierPlateScale(zoom);
+    this.markScale = usedMarkScale(zoom);
   }
 
   /** Puts a building's tier plate on, once its picture is in. */
   private resolvePlate(view: BuildingView): void {
-    const image = tierPlateImage(view.plateTier);
+    const image = view.building.used ? usedMarkImage() : tierPlateImage(view.plateTier);
     if (!view.plate || !image) {
       view.plateResolved = true;
       return;
@@ -1266,6 +1296,13 @@ export class YardBuildings {
    */
   private placePlate(view: BuildingView, plate: Sprite, on: boolean): void {
     const building = view.building;
+    if (building.used) {
+      plate.visible = on && plate.texture !== Texture.EMPTY;
+      plate.anchor.set(0.5, 1);
+      plate.position.set(building.centreX + view.offsetX, building.centreY - USED_MARK_LIFT + view.offsetY);
+      plate.scale.set(this.markScale);
+      return;
+    }
     plate.visible =
       on &&
       plate.texture !== Texture.EMPTY &&
@@ -1290,6 +1327,19 @@ export class YardBuildings {
     if (!view || !view.resolved) return;
     view.top.blendMode = on ? "add" : "normal";
     view.top.tint = on ? 0xffffff : this.tintOf(view);
+  }
+
+  /**
+   * The world box a building's picture and its moving parts fill now, and the
+   * depth key just in front of them, or null while its picture is on the way:
+   * where the Goo Jam's goo sticks.
+   */
+  pictureSpot(id: number): { readonly box: Rect; readonly depth: number } | null {
+    const view = this.byId.get(id);
+    if (!view || !view.resolved) return null;
+    const box = unionRect([view.top, ...view.anims.map((layer) => layer.sprite)].map(spriteBox));
+    // Over a fortification's front (+4), inside the building's own eight keys.
+    return box ? { box, depth: view.top.zIndex + 4.5 } : null;
   }
 
   /* ── Frozen, for a live battle (beta 10) ──────────────────────────── */

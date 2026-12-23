@@ -104,10 +104,39 @@ export class Sight {
     await this.refresh();
   }
 
-  /** Whether a cell is inside this sight: own and alliance circles, or an always-visible reveal. */
+  /**
+   * Whether a cell is inside this sight: own and alliance circles, or an always-visible reveal.
+   *
+   * A lookup in the cells the sight lights (`cellLookup`), worked out once per sight (bug #120):
+   * building one chunk of fog asks this 700 times, and the rule walks every circle, so a player
+   * with hundreds of outposts waited on each chunk the map brought in.
+   */
   isCellVisible(x: number, y: number): boolean {
+    const inWorld = Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < WORLD_WIDTH && y < WORLD_HEIGHT;
+    const lookup = inWorld ? this.cellLookup() : null;
+    if (lookup === null) return this.isCellVisibleByRule(x, y);
+    return lookup[y * WORLD_WIDTH + x] === 1;
+  }
+
+  /** The shared rule itself: the answer where the lookup has none, and what it is tested against. */
+  isCellVisibleByRule(x: number, y: number): boolean {
     return isVisible({ x, y }, this.snapshot.sources, this.snapshot.revealed, hexShape());
   }
+
+  /** One flag per world cell, 1 when lit; built at the first question after the sight or hex shape changes. */
+  private cellLookup(): Uint8Array | null {
+    const shape = hexShape();
+    if (this.cellsFor !== this.snapshot || this.cellsShape !== shape) {
+      this.cells = buildCellLookup(this.snapshot.sources, this.snapshot.revealed, shape);
+      this.cellsFor = this.snapshot;
+      this.cellsShape = shape;
+    }
+    return this.cells;
+  }
+
+  private cells: Uint8Array | null = null;
+  private cellsFor: SightResponse | null = null;
+  private cellsShape: HexShape | null = null;
 
   /**
    * Whether every cell a zone's `getarea` response would cover is outside
@@ -254,6 +283,49 @@ const gridZoneIndex = (zone: ZoneRef): number => {
   if (!Number.isInteger(zx) || !Number.isInteger(zy)) return -1;
   if (zx < 0 || zy < 0 || zx >= ZONE_COLUMNS || zy >= ZONE_ROWS) return -1;
   return zx * ZONE_ROWS + zy;
+};
+
+/** A coordinate brought back into a world of `size` cells. */
+const wrapTo = (value: number, size: number): number => ((value % size) + size) % size;
+
+/**
+ * Every world cell a sight lights, giving exactly `isVisible`'s answers for the world's cells
+ * (`Sight.test.ts` compares the two): a source lights the cells within `reach` steps, across the
+ * world's edges, and a revealed cell lights itself. Null, leaving the rule to answer, for a source
+ * the walk cannot cover exactly (as `buildZoneLookup`).
+ */
+const buildCellLookup = (
+  sources: readonly SightSource[],
+  revealed: readonly RevealedSightCell[],
+  shape: HexShape,
+): Uint8Array | null => {
+  const lit = new Uint8Array(WORLD_WIDTH * WORLD_HEIGHT);
+  for (const { x, y } of revealed) {
+    if (Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < WORLD_WIDTH && y < WORLD_HEIGHT) {
+      lit[y * WORLD_WIDTH + x] = 1;
+    }
+  }
+  for (const source of sources) {
+    if (!(source.reach > 0)) continue; // `inReach`: no reach lights nothing
+    if (!Number.isInteger(source.x) || !Number.isInteger(source.y)) return null;
+    if (!Number.isFinite(source.reach) || source.reach > MAX_INDEXED_REACH) return null;
+
+    const reach = Math.floor(source.reach);
+    const q0 = axialQ(source.x, source.y, shape);
+    const r0 = axialR(source.x, source.y, shape);
+    for (let dq = -reach; dq <= reach; dq++) {
+      const from = Math.max(-reach, -dq - reach);
+      const to = Math.min(reach, -dq + reach);
+      for (let dr = from; dr <= to; dr++) {
+        const q = q0 + dq;
+        const r = r0 + dr;
+        const x = shape === "pointy" ? q + (r - (r & 1)) / 2 : q;
+        const y = shape === "pointy" ? r : r + (q - (q & 1)) / 2;
+        lit[wrapTo(y, WORLD_HEIGHT) * WORLD_WIDTH + wrapTo(x, WORLD_WIDTH)] = 1;
+      }
+    }
+  }
+  return lit;
 };
 
 /** Marks every grid zone whose `x..x+10`, `y..y+10` cover takes in this cell. */

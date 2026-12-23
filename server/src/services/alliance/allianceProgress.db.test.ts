@@ -259,7 +259,7 @@ describe.skipIf(!enabled)("alliance progress", () => {
     expect(schedule.current).toBeGreaterThan(before);
   });
 
-  test("the Leader or an Officer removes any unfinished goal; its slot frees but its kind stays used this week", async () => {
+  test("the Leader or an Officer removes any unfinished goal; its slot frees and its kind can be set again from zero", async () => {
     await progress.setGoal(em(), LEADER, "tribeDestroy", "easy", NOW);
     await progress.setGoal(em(), LEADER, "loot", "easy", NOW);
     await progress.setGoal(em(), LEADER, "hold", "easy", NOW);
@@ -284,11 +284,18 @@ describe.skipIf(!enabled)("alliance progress", () => {
     // A removed goal gains nothing.
     await progress.addGoalProgress(em(), MEMBER, { tribeDestroy: 500 }, NOW);
     expect(Number((await alliance()).points)).toBe(0);
-    // Its kind is used for the week, and the menu greys it; its slot is free.
-    await expect(progress.setGoal(em(), LEADER, "tribeDestroy", "hard", NOW)).rejects.toThrow("used this week");
-    await expect(progress.setGoal(em(), LEADER, "hold", "easy", NOW)).rejects.toThrow("used this week");
-    const menu = (await progress.progressView(em(), ALLIANCE, AllianceType.MIDAS, NOW)).goal_menu;
-    expect(menu.filter((g) => g.used).map((g) => g.kind).sort()).toEqual(["hold", "loot", "tribeDestroy"]);
+    // Its kind is free again on the menu, and starts from zero under a new id.
+    const used = async () =>
+      (await progress.progressView(em(), ALLIANCE, AllianceType.MIDAS, NOW)).goal_menu.filter((g) => g.used).map((g) => g.kind).sort();
+    expect(await used()).toEqual(["loot"]);
+    await progress.setGoal(em(), LEADER, "tribeDestroy", "medium", NOW);
+    const again = (await goals()).find((g) => g.kind === "tribeDestroy")!;
+    expect(again).toMatchObject({ tier: "medium", progress: 0, done: false });
+    expect(again.id).not.toBe(tribes);
+    expect(await used()).toEqual(["loot", "tribeDestroy"]);
+    // One that is set cannot be set twice.
+    await expect(progress.setGoal(em(), LEADER, "tribeDestroy", "easy", NOW)).rejects.toThrow("already set this week");
+    await progress.removeGoal(em(), LEADER, again.id, NOW);
     for (const kind of ["takeover", "attackWin", "defenceWin", "upgrade"]) await progress.setGoal(em(), LEADER, kind, "easy", NOW);
     expect(await goals()).toHaveLength(5);
     await expect(progress.setGoal(em(), LEADER, "catapultHit", "easy", NOW)).rejects.toThrow("Up to 5");
@@ -297,6 +304,8 @@ describe.skipIf(!enabled)("alliance progress", () => {
     const loot = (await goals()).find((g) => g.kind === "loot")!;
     expect(loot).toMatchObject({ done: true, removable: false });
     await expect(progress.removeGoal(em(), LEADER, loot.id, NOW)).rejects.toThrow("finished goal stays");
+    // And is never paid twice in a week.
+    await expect(progress.setGoal(em(), LEADER, "loot", "easy", NOW)).rejects.toThrow("already set this week");
     // Next week every kind is free again.
     const nextWeek = NOW + 7 * 86_400;
     await progress.setGoal(em(), LEADER, "tribeDestroy", "easy", nextWeek);

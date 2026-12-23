@@ -24,13 +24,10 @@ enum Building {
  * triggered traps (types 24 and 117). We detect which traps were triggered
  * by checking which trap keys are absent from the client's submission.
  *
- * This is also the one moment the server knows where a trap was standing when
- * it fired. Nothing else records it: the trap is about to leave buildingdata
- * and only a zero in buildinghealthdata will be left behind, so the position
- * would be lost for good. Each dropped trap is therefore appended to
- * `save.firedtraps` as `{ t, X, Y, at }`, newest last and capped at
- * {@link FIRED_TRAP_MAX}, which is what the Yard Planner's re-arm route offers
- * the player back (`docs/design/yard-planner-phase1-remainder.md` §2.5).
+ * A triggered trap is not lost: it moves to `save.firedtraps` as
+ * `{ t, X, Y, at, id }` and stands there as "used" until the player arms it
+ * again (`services/yardplanner/firedTraps.ts`), newest last and capped at
+ * {@link FIRED_TRAP_MAX}.
  *
  * @param {Record<string, any> | null} buildingData - The building data submitted by the attacker
  * @param {Save} save - The defender's save record
@@ -51,7 +48,15 @@ export const buildingDataHandler = (buildingData: Record<string, any> | null, sa
       // Keep the trap only if the client still reports it as present.
       // Absent = triggered during the attack, so we drop it.
       if (buildingData[key]) result[key] = building;
-      else fired.push({ t: Number(building.t), X: Number(building.X), Y: Number(building.Y), at });
+      else {
+        fired.push({
+          t: Number(building.t),
+          X: Number(building.X),
+          Y: Number(building.Y),
+          at,
+          id: Number(building.id ?? key),
+        });
+      }
     } else {
       // Non-trap buildings are never modified by attacks - always keep DB value.
       result[key] = building;
@@ -62,12 +67,13 @@ export const buildingDataHandler = (buildingData: Record<string, any> | null, sa
 
   if (fired.length > 0) {
     const kept = Array.isArray(save.firedtraps) ? save.firedtraps : [];
-    // Older entries the yard has since answered go (`liveFiredTraps`): a trap
-    // the player rebuilt by hand on that spot and that has now fired again is
-    // one trap to put back, not two (player report 2026-11-12, 24 + 17 = 41).
+    // Older entries the yard has no place for go (`liveFiredTraps`): a trap
+    // rebuilt by hand on an old one's spot that has now fired again is one
+    // used trap, not two (player report 2026-11-12, 24 + 17 = 41).
     save.firedtraps = liveFiredTraps({
       type: save.type,
       buildingdata: result,
+      buildinghealthdata: save.buildinghealthdata,
       firedtraps: [...kept, ...fired],
     }).slice(-FIRED_TRAP_MAX);
   }

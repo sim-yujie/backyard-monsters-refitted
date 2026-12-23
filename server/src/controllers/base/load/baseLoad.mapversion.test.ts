@@ -6,6 +6,8 @@ import { World } from "../../../database/models/world.model.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { Maproom } from "../../../database/models/maproom.model.js";
 import { User } from "../../../database/models/user.model.js";
+import { AllianceType } from "../../../enums/Alliance.js";
+import { bonusesFor } from "../../../services/alliance/allianceBonuses.js";
 import { MR1_TRIBES } from "../../../enums/Tribes.js";
 import { currentMR1Tribes } from "../../../services/maproom/v1/mr1TribeRules.js";
 import { generateBaseId } from "../../../utils/generateBaseId.js";
@@ -31,6 +33,10 @@ let created: Row[];
 let flushes: number;
 let reports: string[];
 let sessionKeys: string[];
+/** The attacker's alliance, as `allianceBonusesOfUser` reads it; none by default. */
+let alliance: Row | null;
+/** The last load's answer. */
+let answered: Row;
 
 const matches = (row: Row, where: Row) =>
   Object.entries(where).every(([key, value]) =>
@@ -40,6 +46,8 @@ const matches = (row: Row, where: Row) =>
   );
 
 const em = {
+  execute: async (sql: string, params: unknown[]) =>
+    alliance && sql.includes("JOIN bym.alliance a") && params[0] === ATTACKER ? [alliance] : [],
   findOne: async (entity: unknown, where: Row) =>
     (tables.get(entity) ?? []).find((row) => matches(row, where)) ?? null,
   find: async (entity: unknown, where: Row) => (tables.get(entity) ?? []).filter((row) => matches(row, where)),
@@ -173,6 +181,7 @@ const load = async (baseid: string, mapversion?: number, extra: Row = {}): Promi
   } as unknown as Context;
   try {
     await baseLoad(ctx, async () => {});
+    answered = (ctx as unknown as { body: Row }).body;
     return null;
   } catch (caught) {
     return caught;
@@ -185,6 +194,8 @@ beforeEach(() => {
   flushes = 0;
   reports = [];
   sessionKeys = [];
+  alliance = null;
+  answered = {};
   tables = new Map<unknown, Row[]>([
     [Save, [attackerRow()]],
     [World, [{ uuid: WORLD, map_version: 2 }, { uuid: OTHER_WORLD, map_version: 3 }]],
@@ -322,6 +333,25 @@ describe("an attack load with smart moves", () => {
     expect(() => BaseLoadSchema.parse({ ...body, smartmoves: "" })).toThrow();
     expect(() => BaseLoadSchema.parse({ ...body, smartmoves: "x".repeat(4_001) })).toThrow();
   });
+});
+
+describe("what the landing adds to the loot, served for the battle's counter", () => {
+  const NEAR_CAMP = campId(243, 209);
+
+  test("a Map Room 2 camp's extra, without an alliance", async () => {
+    expect(await load(NEAR_CAMP, 2)).toBeNull();
+    expect(answered.lootextras).toEqual({ camp: 15 });
+  });
+
+  for (const type of [AllianceType.MIDAS, AllianceType.CONQUEST]) {
+    test(`a ${type} member's alliance change with it`, async () => {
+      alliance = { type, stars: {} };
+      const { loot } = bonusesFor(type, {});
+      expect(loot).not.toBe(0);
+      expect(await load(NEAR_CAMP, 2)).toBeNull();
+      expect(answered.lootextras).toEqual({ alliance: loot, camp: 15 });
+    });
+  }
 });
 
 describe("a Map Room 1 account on a world keeps Map Room 1 (#165)", () => {

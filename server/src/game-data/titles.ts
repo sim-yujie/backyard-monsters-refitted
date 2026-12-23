@@ -43,10 +43,22 @@ export type TitleRule =
   /** Frostmaw's throne yard cleared in a Wasteland run (`bym.frostmaw_wasteland.throne_cleared_at`). */
   | { readonly kind: "frostmawThrone" }
   /** Achievement `id` earned (`save.achievements`, as the Achievements window counts it). */
-  | { readonly kind: "achievement"; readonly id: number };
+  | { readonly kind: "achievement"; readonly id: number }
+  /** `need` fame received in all (`bym.fame`, beta 13). */
+  | { readonly kind: "fame"; readonly need: number }
+  /** Joined before version 1.0 ({@link FOUNDER_JOINED_BEFORE}). */
+  | { readonly kind: "founder" };
+
+/**
+ * FOUNDER'S CUT-OFF: the moment version 1.0 came out, as an ISO time
+ * ("2027-06-01T00:00:00Z"). A player whose main yard was made before it is a
+ * Founder. Null while 1.0 is not out: everybody is. Set it in the 1.0
+ * release itself, not later, because a title once seen is stored for good.
+ */
+export const FOUNDER_JOINED_BEFORE: string | null = null;
 
 /** Where a title comes from, for the picker's order and art. */
-export type TitleGroup = "event" | "season" | "inferno" | "feat";
+export type TitleGroup = "event" | "season" | "inferno" | "feat" | "staff";
 
 export interface TitleDef {
   /** Stored in `player_profile.title` and `player_title.title_id`: never change one once live. */
@@ -92,7 +104,52 @@ export const TITLES: readonly TitleDef[] = [
   { id: "big-bang", name: "Kaboom", how: "Fire the biggest Putty catapult bomb", group: "feat", rule: { kind: "achievement", id: 9 } },
   { id: "party-monster", name: "Party Monster", how: "Have 80 friends", group: "feat", rule: { kind: "achievement", id: 25 } },
   { id: "landlord", name: "Emperor", how: "Hold 100 outposts at once", group: "feat", rule: { kind: "achievement", id: 27 } },
+  // Beta 13 (owner, 22 Dec 2026).
+  { id: "night-watch", name: "Night Watch", how: "Survive 10 wild raids", group: "feat", rule: { kind: "achievement", id: 28 } },
+  { id: "warpath", name: "Warpath", how: "Destroy 500 wild monster tribes", group: "feat", rule: { kind: "achievement", id: 31 } },
+  { id: "raider", name: "Raider", how: "Attack other players 50 times", group: "feat", rule: { kind: "achievement", id: 32 } },
+  { id: "warlord", name: "Warlord", how: "Attack other players 200 times", group: "feat", rule: { kind: "achievement", id: 33 } },
+  { id: "veteran", name: "Veteran", how: "Reach level 40", group: "feat", rule: { kind: "achievement", id: 35 } },
+  { id: "gold-cap", name: "Gold Cap", how: "Pick 100 golden mushrooms", group: "feat", rule: { kind: "achievement", id: 37 } },
+  { id: "moneybags", name: "Moneybags", how: "Bank 5,000,000 in one tap", group: "feat", rule: { kind: "achievement", id: 38 } },
+  { id: "zookeeper", name: "Zookeeper", how: "Own five different champions", group: "feat", rule: { kind: "achievement", id: 40 } },
+  { id: "mad-scientist", name: "Mad Scientist", how: "Finish 100 Monster Baiter runs", group: "feat", rule: { kind: "achievement", id: 41 } },
+  { id: "yard-saint", name: "Yard Saint", how: "Help friends 5,000 times", group: "feat", rule: { kind: "achievement", id: 43 } },
+  { id: "gift-machine", name: "Gift Machine", how: "Send friends 1,000 gifts", group: "feat", rule: { kind: "achievement", id: 44 } },
+  { id: "always-on", name: "Always On", how: "Play 60 days in a row", group: "feat", rule: { kind: "achievement", id: 47 } },
+  { id: "nosy", name: "Nosy", how: "Visit 30 yards in one day", group: "feat", rule: { kind: "achievement", id: 23 } },
+  { id: "kozus-bane", name: "Kozu's Bane", how: "Attack Kozu camps 100 times", group: "feat", rule: { kind: "achievement", id: 26 } },
+  // Fame from other players (owner, 22 Dec 2026).
+  { id: "helping-hand", name: "Helping Hand", how: "Get 5 fame from other players", group: "feat", rule: { kind: "fame", need: 5 } },
+  { id: "backyard-friend", name: "Backyard Friend", how: "Get 25 fame from other players", group: "feat", rule: { kind: "fame", need: 25 } },
+  { id: "backyard-hero", name: "Backyard Hero", how: "Get 100 fame from other players", group: "feat", rule: { kind: "fame", need: 100 } },
+  { id: "founder", name: "Founder", how: "Join before version 1.0", group: "feat", rule: { kind: "founder" } },
 ];
+
+/** Who a staff title belongs to: the owner's account, or a player on the moderators list. */
+export type StaffRole = "owner" | "moderator";
+
+/**
+ * Staff titles (owner, 19 Dec 2026): given by role and gone when the role
+ * goes. Never earned, never stored in `bym.player_title`, never listed for a
+ * player without the role, and always in their own colour (magma red), not a
+ * rarity's. Who holds one: `services/titles/staffTitles.ts`. The GM and Mod
+ * chips are apart from these and stay.
+ */
+export interface StaffTitleDef {
+  readonly id: string;
+  readonly name: string;
+  readonly how: string;
+  readonly group: "staff";
+  readonly role: StaffRole;
+}
+
+export const STAFF_TITLES: readonly StaffTitleDef[] = [
+  { id: "architect", name: "The Architect", how: "Made this game", group: "staff", role: "owner" },
+  { id: "warden", name: "Warden", how: "Moderator", group: "staff", role: "moderator" },
+];
+
+export const staffTitleById = (id: string): StaffTitleDef | undefined => STAFF_TITLES.find((title) => title.id === id);
 
 export const titleById = (id: string): TitleDef | undefined => TITLES.find((title) => title.id === id);
 

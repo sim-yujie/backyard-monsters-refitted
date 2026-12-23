@@ -724,13 +724,22 @@ export const profileReadLimiter = RateLimit.middleware({
   handler: profileRefusal("Too many requests. Please slow down."),
 });
 
-/** Bio saves and photo removals: 20 every 15 minutes per user. */
+/** Card changes (title, banner, bio, a Fame star) and photo removals, counted together: 40 every 15 minutes per user. */
 export const profileWriteLimiter = RateLimit.middleware({
   interval: { min: 15 },
-  max: 20,
+  max: 40,
   prefixKey: "profile-write",
   keyGenerator: byUser("profile-write"),
   handler: profileRefusal("You have changed your profile a lot. Please wait a few minutes."),
+});
+
+/** Pinning achievements to the showcase (beta 13): each tap saves, so it has its own count, apart from the bio's. */
+export const showcaseLimiter = RateLimit.middleware({
+  interval: { min: 15 },
+  max: 40,
+  prefixKey: "showcase",
+  keyGenerator: byUser("showcase"),
+  handler: profileRefusal("You have changed your showcase a lot. Please wait a few minutes."),
 });
 
 /**
@@ -785,6 +794,23 @@ export const wallLineLimiter = RateLimit.middleware({
   handler: async (ctx: Context) => {
     ctx.status = Status.TOO_MANY_REQUESTS;
     ctx.body = { error: "Too many wall lines at once. Please slow down.", reason: "rateLimited" };
+  },
+});
+
+/**
+ * The Messages tab and "See all attacks" (beta 13): the list, a conversation
+ * and its older pages, counted together. Opening the tab asks once or twice
+ * and each message that arrives while it is open once, so 90 a minute is far
+ * above use.
+ */
+export const conversationLimiter = RateLimit.middleware({
+  interval: { min: 1 },
+  max: 90,
+  prefixKey: "conversations",
+  keyGenerator: byUser("conversations"),
+  handler: async (ctx: Context) => {
+    ctx.status = Status.TOO_MANY_REQUESTS;
+    ctx.body = { error: "Too many requests. Please slow down.", reason: "rateLimited" };
   },
 });
 
@@ -925,6 +951,18 @@ export const frostSeenLimiter = RateLimit.middleware({
   max: 10,
   prefixKey: "frost-seen",
   keyGenerator: byUser("frost-seen"),
+  handler: async (ctx: Context) => {
+    ctx.status = Status.TOO_MANY_REQUESTS;
+    ctx.body = { error: "Too many requests. Please slow down.", data: { reason: "rateLimited" } };
+  },
+});
+
+/** `POST /bm/login-tip/claim` and `/shown` (beta 13), each sent about once a login. */
+export const loginTipLimiter = RateLimit.middleware({
+  interval: { min: 1 },
+  max: 10,
+  prefixKey: "login-tip",
+  keyGenerator: byUser("login-tip"),
   handler: async (ctx: Context) => {
     ctx.status = Status.TOO_MANY_REQUESTS;
     ctx.body = { error: "Too many requests. Please slow down.", data: { reason: "rateLimited" } };

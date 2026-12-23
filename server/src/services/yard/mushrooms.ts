@@ -1,5 +1,5 @@
 import { MUSHROOM_TYPE } from "../../game-data/buildingFootprints.js";
-import type { BuildingData, BuildingDataMap } from "../../types/BuildingData.js";
+import type { BuildingData, BuildingDataMap, FiredTrap } from "../../types/BuildingData.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import {
   currentExpansion,
@@ -8,6 +8,7 @@ import {
   yardSize,
   type FootprintRect,
 } from "../yardplanner/layoutGeometry.js";
+import { withUsedTraps } from "../yardplanner/firedTraps.js";
 import { busyWorkers, workerCount } from "../yardplanner/workers.js";
 import { yardBadRequestErr, yardRefusedErr } from "./yardErrors.js";
 
@@ -133,6 +134,9 @@ export interface MushroomYardSave {
   buildingdata?: BuildingDataMap | null;
   storedata?: JsonObject | null;
   mushrooms?: JsonObject | null;
+  /** The used traps: a mushroom keeps off them too. */
+  firedtraps?: FiredTrap[] | null;
+  type?: string;
 }
 
 const finite = (raw: unknown): number | null => {
@@ -277,7 +281,7 @@ export const spawnMushrooms = (
 ): MushroomEntry[] => {
   const list = [...existing];
   const obstacles: Obstacles = {
-    buildings: buildingRects(save.buildingdata),
+    buildings: buildingRects(withUsedTraps(save)),
     mushrooms: list.map(mushroomRect),
   };
   const expansion = currentExpansion(save.storedata);
@@ -326,7 +330,7 @@ export const moveMushroomsOffBuildings = (
   const { l, s } = readMushrooms(save.mushrooms);
   if (l.length === 0) return 0;
 
-  const buildings = buildingRects(save.buildingdata);
+  const buildings = buildingRects(withUsedTraps(save));
   const expansion = currentExpansion(save.storedata);
   const rects = l.map(mushroomRect);
   const covered = rects.map((rect) => buildings.some((building) => overlaps(rect, building)));

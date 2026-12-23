@@ -125,6 +125,22 @@ describe("a beta 10, patch 10.1 or patch 10.2 page after Korath's Breath of Fire
     expect(stampPlays(KEPT, RULES_VERSION, [KEPT])).toBe(true);
   });
 
+  test("the Goo Jam (beta 13): 12.6's battles still play and its page may go on attacking, without the goo row", () => {
+    const BETA_12_6 = "9a8915907a969c6d";
+    expect(RULES_VERSION).not.toBe(BETA_12_6);
+    expect(stampPlays(BETA_12_6)).toBe(true);
+    expect(startedOnOldPage(BETA_12_6)).toBe(false);
+    expect(pageMayAttack(BETA_12_6)).toBe(true);
+  });
+
+  test("bug #103 (a hurt defender keeps its health at home): 12.4's battles still play, its page reloads before an attack", () => {
+    const PATCH_12_4 = "360e219400be7aa3";
+    expect(RULES_VERSION).not.toBe(PATCH_12_4);
+    expect(stampPlays(PATCH_12_4)).toBe(true);
+    expect(startedOnOldPage(PATCH_12_4)).toBe(false);
+    expect(pageMayAttack(PATCH_12_4)).toBe(false);
+  });
+
   test("patch 12.4 (Krampus's crystals + the raid timer): 12.3's battles still play, its page reloads before an attack", () => {
     const PATCH_12_3 = "9f05c4c5b956e6fd";
     expect(RULES_VERSION).not.toBe(PATCH_12_3);

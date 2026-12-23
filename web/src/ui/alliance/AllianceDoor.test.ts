@@ -26,7 +26,7 @@ describe("AllianceDoor", () => {
     expect(door.button.hidden).toBe(true);
     const disc = door.button.querySelector<HTMLElement>(".yard-dock__disc--painted")!;
     expect(disc.dataset["art"]).toBe("alliance");
-    expect(disc.style.getPropertyValue("--dock-art-modern")).toContain("/ui/dock/modern/alliance.webp");
+    expect(disc.style.getPropertyValue("--dock-art")).toContain("/ui/dock/bare/alliance.webp");
     expect(door.button.querySelector(".yard-dock__label")!.textContent).toBe("Alliance");
     door.setAvailable(true);
     expect(door.button.hidden).toBe(false);

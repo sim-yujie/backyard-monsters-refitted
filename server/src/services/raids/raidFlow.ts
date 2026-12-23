@@ -34,7 +34,7 @@ import { fightSecondsOf, type RaidFightInput, type RaidFightOutcome } from "./ra
 import { landRaid, landedResult, type RaidResult } from "./raidLanding.js";
 import { raidFighting, readFightLock } from "./raidLock.js";
 import { planRaid, type RaidPlan } from "./raidPlan.js";
-import { frostChanceAt, frostRollFor } from "./frostRaid.js";
+import { FROST_TRIBE, frostChanceAt, frostRollFor } from "./frostRaid.js";
 import { chainStepThreat, KRAMPUS_STEP } from "./frostChain.js";
 import { frostChainForRaids, markFrostPrize, markFrostStep } from "./frostChainStore.js";
 import { FROST_PRIZE_DECORATION } from "../../game-data/events/frostRaids.js";
@@ -1171,20 +1171,22 @@ const settleRaid = async (
         recordQuests(locked, now, { defenceWin: 1 });
       }
       // Frostmaw's chain: its raid step counts once its raid lands, win or
-      // lose, and the next step's gap counts from now; step 5 opens the rift,
-      // and beating it (90%+) pays the winter decoration once (owner, 8 Dec 2026).
+      // lose, and the next step's gap counts from now; step 5 opens the rift.
       const plan = planOf(raid) as Partial<RaidPlan>;
       if (typeof plan.chainStep === "number" && typeof plan.chainRun === "number") {
         const last = plan.chainStep >= KRAMPUS_STEP;
         await markFrostStep(tx, user.userid, plan.chainRun, plan.chainStep, now, last);
-        if (last && landed.defended && (await markFrostPrize(tx, user.userid, now))) {
-          const prize = FROST_PRIZE_DECORATION;
-          const research = { ...((locked.researchdata ?? {}) as JsonObject) };
-          const key = `b${prize}`;
-          research[key] = Math.max(0, Math.floor(Number(research[key]) || 0)) + 1;
-          locked.researchdata = research;
-          landed = { ...landed, decoration: prize };
-        }
+      }
+      // Beating step 5 or any frost raid after the chain (90%+) pays the
+      // winter decoration, once ever (owner, 8 and 22 Dec 2026).
+      const paysTrophy = raid.tribe === FROST_TRIBE && (plan.chainStep === undefined || plan.chainStep >= KRAMPUS_STEP);
+      if (paysTrophy && landed.defended && (await markFrostPrize(tx, user.userid, now))) {
+        const prize = FROST_PRIZE_DECORATION;
+        const research = { ...((locked.researchdata ?? {}) as JsonObject) };
+        const key = `b${prize}`;
+        research[key] = Math.max(0, Math.floor(Number(research[key]) || 0)) + 1;
+        locked.researchdata = research;
+        landed = { ...landed, decoration: prize };
       }
       // Moloch's stage is played once its raid lands: the next load stops
       // playing it again, and the next rise's 23 hours count from now

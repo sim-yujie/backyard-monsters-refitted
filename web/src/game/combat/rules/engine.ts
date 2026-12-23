@@ -146,6 +146,7 @@ import {
   jarFrame,
   jarShot,
   jarsPlan,
+  JAR_SHOT_MULTIPLIER,
 } from "./jars.js";
 import {
   VACUUM_FRAME_TICKS,
@@ -196,6 +197,7 @@ import {
   type BombStats,
   bombParticleDamage,
   bombReaches,
+  jamSecondsOn,
   puttyReach,
   TICKS_PER_SECOND,
   DECLARE_WAR_COUNTDOWN_SECONDS,
@@ -322,6 +324,7 @@ import {
   findBuildingTarget,
   findChampionTarget,
   unlootedForKrallen,
+  canJam,
   isBunker,
   isFlyingMovement,
   oldStyleTargets,
@@ -1002,6 +1005,33 @@ export interface BattleOptions {
    * fights by his level under both.
    */
   readonly krampusCrystals?: boolean;
+  /**
+   * Whether a Housing Bunker's defender that walks back in keeps the health it
+   * has, and comes out again with it (bug #103, patch 12.5). In Flash it is
+   * the same monster throughout: an Inferno creature home again stays on the
+   * field (`CreepBase.tickBBunker`, `CreepBase.as:1448`), and nothing heals
+   * it. Before, it went back as a bare count and the next one out was whole,
+   * so a King Wormzer could be worn down over and over and never die. A
+   * Monster Bunker's still come out whole, as Flash spawned them anew
+   * (`BUILDING22.as:414`). Absent or true, the health is kept; false is the
+   * rule before, for an attack started under older rules (the server's replay
+   * of its session), which plays as it was fought.
+   */
+  readonly housedWounds?: boolean;
+  /**
+   * Whether an attack on a player's outpost takes only what the owner's bank
+   * holds (owner, 22 Dec 2026). An outpost's producers are given a stock to be
+   * robbed of ({@link outpostHarvesterStock}) that the owner never banked;
+   * Flash paid it out whatever the bank held. Now it only says how much one
+   * producer can give: the resources themselves come from the bank, as a
+   * storage hit's do, and stop when it is empty. And a storage hit takes from
+   * the owner just what it pays the attacker, without the tenth that Flash
+   * took and gave to nobody. So on an outpost the attacker's gain, before the
+   * low-level bonus, is the owner's loss. No other yard reads it. Absent or
+   * true, that rule; false is the one before, for an attack started under
+   * older rules, which plays as it was fought.
+   */
+  readonly outpostBank?: boolean;
 }
 
 /**
@@ -1789,13 +1819,14 @@ export interface Battle {
    */
   weakenedTowers(): readonly number[];
   /**
-   * The towers Gorgo's Ground Slam holds and the buildings a Fomor's Acid
-   * Spit marks right now, ascending building id (`championAbilities.ts`).
-   * Drawing only.
+   * The towers Gorgo's Ground Slam holds, the buildings a Fomor's Acid Spit
+   * marks and the towers and bunkers stuck in a Goo Jam right now, ascending
+   * building id (`championAbilities.ts`, `tickJams`). Drawing only.
    */
   abilityMarks?(): {
     readonly stunned: readonly number[];
     readonly marked: readonly number[];
+    readonly jammed?: readonly number[];
     /** Towers a Chest Pound holds: the tower's building id, its Gorgo's creep id. */
     readonly taunted?: readonly { readonly tower: number; readonly by: number }[];
   };
@@ -2360,6 +2391,8 @@ interface Tower {
   weakShare: number;
   /** Stunned by Gorgo's Ground Slam until this tick: it holds its fire. */
   stunUntil: number;
+  /** Stuck in a Goo Jam until this tick: it holds its fire (`tickJams`). */
+  jamUntil: number;
   /** Gorgo's Chest Pound on it: the Gorgo it shoots only, by creep id, or -1, and till when. */
   tauntBy: number;
   tauntUntil: number;
@@ -2554,6 +2587,11 @@ interface Bunker {
   readonly building: EngineBuilding;
   /** What is left to send out. */
   pool: Map<string, number>;
+  /**
+   * The health of each hurt monster in {@link pool}, by id, in the order they
+   * went back in (`BattleOptions.housedWounds`); the rest of the pool is whole.
+   */
+  wounded: Map<string, number[]>;
   dispatched: number;
   tickNumber: number;
   /** Whether its door is open, for the drawing ({@link BattleVisualEvent} `bunkerDoor`). */
@@ -2563,6 +2601,8 @@ interface Bunker {
    * {@link BUNKER_DOOR_FRAMES} fully open. It sends nothing out until then.
    */
   door: number;
+  /** Stuck in a Goo Jam until this tick: its door shuts and nobody comes out (`tickJams`). */
+  jamUntil: number;
 }
 
 /**
@@ -3071,6 +3111,10 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const fomorAerialFirstRules = options.fomorAerialFirst !== false;
   /** A player's own Krampus fights with his crystal abilities (`BattleOptions.krampusCrystals`). */
   const krampusCrystalsRules = options.krampusCrystals !== false;
+  /** A Housing Bunker's defender keeps its wounds at home (`BattleOptions.housedWounds`). */
+  const housedWoundsRules = options.housedWounds !== false;
+  /** An outpost gives only what its owner's bank holds (`BattleOptions.outpostBank`). */
+  const outpostBankRules = options.outpostBank !== false && yard.kind === "outpost";
   /**
    * A champion's reach to `foe` when `foe` is a flyer it shoots (Breath of
    * Fire, Ice Shards; `champions.ts` {@link flyerReachOf}, owner 1 Dec 2026),
@@ -3166,7 +3210,16 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
           if (count > 0) pool.set(id, count);
         }
       }
-      bunkers.push({ building, pool, dispatched: 0, tickNumber: 0, doorOpen: false, door: 0 });
+      bunkers.push({
+        building,
+        pool,
+        wounded: new Map(),
+        dispatched: 0,
+        tickNumber: 0,
+        doorOpen: false,
+        door: 0,
+        jamUntil: 0,
+      });
       bunkerReports.set(building.id, {
         id: building.id,
         level: building.level,
@@ -3218,6 +3271,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       weakUntil: 0,
       weakShare: 0,
       stunUntil: 0,
+      jamUntil: 0,
       tauntBy: -1,
       tauntUntil: 0,
       tauntPrev: [],
@@ -3355,23 +3409,29 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       const picked = pickStored();
       if (picked === null) return;
       const key = `r${picked}` as keyof ResourceAmounts;
-      const wanted = Math.trunc(amount * multiplier);
+      const drawn = Math.trunc(amount * multiplier);
+      // An outpost's owner loses what the attacker gets, so the scalar comes first.
+      const wanted = outpostBankRules ? Math.trunc(drawn * storageHitScalar) : drawn;
       const taken = Math.trunc(Math.min(yard.resources[key], wanted));
       if (taken <= 0) return;
       yard.resources[key] -= taken;
       defenderLoss[key] += taken;
-      let credited = Math.trunc(taken * storageHitScalar);
+      let credited = outpostBankRules ? taken : Math.trunc(taken * storageHitScalar);
       if (wildMonsterAttack) credited = Math.trunc(credited / WILD_MONSTER_LOOT_DIVISOR);
       showLoot(building.id, picked, creditLoot(picked, credited));
       return;
     }
     // A harvester: its own buffer, its own resource, no scalar.
     const wanted = Math.trunc(amount * multiplier);
-    const taken = Math.min(building.stored, wanted);
-    if (taken <= 0) return;
-    building.stored -= taken;
+    const given = Math.min(building.stored, wanted);
+    if (given <= 0) return;
+    building.stored -= given;
     if (building.stored <= 0) building.looted = true;
     const key = `r${building.type}` as keyof ResourceAmounts;
+    // The buffer runs down either way, so the attackers' targets do not turn
+    // on what the owner's bank holds.
+    const taken = outpostBankRules ? Math.trunc(Math.min(given, yard.resources[key])) : given;
+    if (taken <= 0) return;
     // An outpost's buffer is given, not banked, so what it hands over comes
     // out of the owner's pool too (`BRESOURCE.as:104-118`), before any later
     // storage hit or fall reads it.
@@ -4612,7 +4672,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    * changes when a building falls but not how much it takes.
    *
    * Putty bombs carry no damage; they enrage the attacker's own creeps (see
-   * {@link puttyBomb}).
+   * {@link puttyBomb}). A Goo Jam carries none either; it stops towers and
+   * bunkers for a while (see {@link tickJams}).
    */
   /** Ticks from drop to the first blob landing: 1 s fall delay plus the shortest flight. */
   const PUTTY_LAND_TICKS = Math.round(1.3 * TICKS_PER_SECOND);
@@ -4662,9 +4723,51 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     }
   };
 
+  /** Goo Jams on their way down: they land with the first blob, as putty does. */
+  const jamPending: { at: number; spec: BombStats; drop: Cart }[] = [];
+
+  /**
+   * Lands the Goo Jams that are due (owner, 22 Dec 2026, beta 13): every
+   * standing tower and bunker the ring reaches ({@link canJam}, the same reach
+   * test as a damage bomb's) is stuck for {@link jamSecondsOn}, half as long in
+   * another player's yard. It takes the later end, so jams never add up, and
+   * it runs beside a slam's stun and a Candy Jar rather than after them.
+   */
+  const tickJams = (): void => {
+    for (let at = 0; at < jamPending.length; at += 1) {
+      const { at: landsAt, spec, drop } = jamPending[at] as (typeof jamPending)[number];
+      if (landsAt > tick) continue;
+      jamPending.splice(at, 1);
+      at -= 1;
+      const until = tick + Math.round(jamSecondsOn(spec, yard.kind) * TICKS_PER_SECOND);
+      for (const stopped of [...towers, ...bunkers]) {
+        const building = stopped.building;
+        if (building.hp <= 0 || !canJam(building, yard.kind)) continue;
+        const spot = screenOf(building.x, building.y);
+        const dx = spot.x - drop.x;
+        const dy = spot.y + building.middle - drop.y;
+        if (!bombReaches(spec, dx, dy, propsSizeOf(building.type))) continue;
+        stopped.jamUntil = Math.max(stopped.jamUntil, until);
+      }
+    }
+  };
+
+  /**
+   * Whether a Goo Jam stops this tower's turn. Under a landed Candy Jar its
+   * shots only wear the jar down, so it goes on: were it to stop, the jar would
+   * last the jam longer and the two would add up.
+   */
+  const jamHolds = (tower: Tower): boolean =>
+    tower.jamUntil > tick &&
+    !(JAR_SHOT_MULTIPLIER[tower.building.type] !== undefined && jarOn(tower.building));
+
   const bomb = (event: BombDrop): void => {
     const spec = BOMBS.find((one) => one.id === event.id);
     if (!spec) return;
+    if (spec.jam !== undefined) {
+      jamPending.push({ at: tick + PUTTY_LAND_TICKS, spec, drop: screenOf(event.x, event.y) });
+      return;
+    }
     if (spec.damage <= 0) {
       puttyBomb(event, spec);
       return;
@@ -4834,7 +4937,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       const building = bunker.building;
       if (building.hp <= 0 || building.type === HOUSING_BUNKER_TYPE) continue;
       // Only through a door that is fully up (`_animTick >= 15`, `:204`).
-      if (bunker.door < BUNKER_DOOR_FRAMES) continue;
+      if (bunker.door < BUNKER_DOOR_FRAMES || bunker.jamUntil > tick) continue;
       const at = screenOf(building.x, building.y);
       const dx = at.x - drop.x;
       const dy = at.y + building.middle - drop.y;
@@ -4975,7 +5078,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       if (building.type === HOUSING_BUNKER_TYPE) continue;
       if (doorStuck(building)) continue;
       let open = false;
-      if (building.hp > 0) {
+      // A Goo Jam shuts it, whoever is in range or outside.
+      if (building.hp > 0 && bunker.jamUntil <= tick) {
         if (!out) {
           out = new Map();
           for (const creep of creeps) {
@@ -7377,6 +7481,15 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       const bunker = creep.homeBunker >= 0 ? bunkerById.get(creep.homeBunker) : undefined;
       if (bunker && bunker.building.hp > 0) {
         bunker.pool.set(creep.monsterId, (bunker.pool.get(creep.monsterId) ?? 0) + 1);
+        if (
+          housedWoundsRules &&
+          bunker.building.type === HOUSING_BUNKER_TYPE &&
+          creep.hp < creep.maxHp
+        ) {
+          const hurt = bunker.wounded.get(creep.monsterId) ?? [];
+          hurt.push(creep.hp);
+          bunker.wounded.set(creep.monsterId, hurt);
+        }
         creep.gone = true;
       }
       return;
@@ -8975,7 +9088,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     }
     if (building.hp <= 0) return;
     // Stunned by Gorgo's Ground Slam: it holds its fire, its clock standing still.
-    if (tower.stunUntil > tick) return;
+    if (tower.stunUntil > tick || jamHolds(tower)) return;
     const stats = towerStats(building.type, building.level, yard.kind);
     const base = stats?.damage;
     if (stats?.range === undefined || base === undefined) return;
@@ -9478,6 +9591,12 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     // Stunned by Gorgo's Ground Slam: as every tower, it holds its fire, its
     // reload, its barrel and its jar standing still (B10-15).
     if (tower.stunUntil > tick) return;
+    if (jamHolds(tower)) {
+      // Its breaking jar still finishes its strip, which this loop alone runs.
+      const jar = jars.size > 0 ? jars.get(building.id) : undefined;
+      if (jar) tickJar(jar);
+      return;
+    }
     const stats = towerStats(building.type, building.level, yard.kind);
     const base = stats?.damage;
     if (stats?.range === undefined || base === undefined) return;
@@ -9535,7 +9654,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       // A landed jar takes it, and the burst does not count it (`shootJar`, `:173-201`).
       const jar = jarOn(building);
       if (jar) hitJar(tower, jar, damage);
-      else shootSpurtz(tower, gun, gun.target, damage, stats.speed ?? 0);
+      else if (tower.jamUntil <= tick)
+        shootSpurtz(tower, gun, gun.target, damage, stats.speed ?? 0);
     }
   };
 
@@ -10022,7 +10142,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
 
   const tickBunker = (bunker: Bunker): void => {
     const building = bunker.building;
-    if (building.hp <= 0) return;
+    if (building.hp <= 0 || bunker.jamUntil > tick) return;
     bunker.tickNumber += 1;
     // Only through a door that is fully up (`_animTick >= 15`, `BUILDING22.as:344`).
     if (bunker.tickNumber % 30 !== 0 || bunker.door < BUNKER_DOOR_FRAMES) return;
@@ -10089,7 +10209,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    */
   const tickHousingBunker = (bunker: Bunker): void => {
     const building = bunker.building;
-    if (building.hp <= 0) return;
+    if (building.hp <= 0 || bunker.jamUntil > tick) return;
     bunker.tickNumber += 1;
     if (bunker.tickNumber % 30 !== 0 || building.busy) return;
     if (![...bunker.pool.values()].some((count) => count > 0)) return;
@@ -10136,7 +10256,11 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     scan: Cart,
   ): Creep => {
     const building = bunker.building;
-    bunker.pool.set(monsterId, (bunker.pool.get(monsterId) ?? 0) - 1);
+    const held = bunker.pool.get(monsterId) ?? 0;
+    // The whole ones go first, then the hurt ones as they came in.
+    const hurt = bunker.wounded.get(monsterId);
+    const health = hurt && hurt.length >= held ? hurt.shift() : undefined;
+    bunker.pool.set(monsterId, held - 1);
     bunker.dispatched += 1;
     const sentBy = bunkerReports.get(building.id);
     if (sentBy) sentBy.sent += 1;
@@ -10152,6 +10276,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       1,
       rankOf(options.defenderRanks, monsterId),
     );
+    if (health !== undefined) defender.hp = health;
     defender.targetCreep = foe.id;
     defender.home = {
       ix: building.x,
@@ -10174,6 +10299,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       for (let lost = 0; lost < count; lost += 1) addBunkerLoss(bunkerLosses, id, monsterId);
     }
     bunker.pool.clear();
+    bunker.wounded.clear();
     for (const creep of creeps) {
       if (creep.homeBunker === id && !creep.gone && creep.hp > 0) creep.hp = 0;
     }
@@ -10481,6 +10607,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       for (const creep of creeps) if (creep.friendly && creep.hp > 0) defendersOut += 1;
     }
     tickPutty();
+    tickJams();
     tickDecoy();
     tickBunkerDoors();
     tickVacuum();
@@ -10644,6 +10771,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const abilityMarks = (): {
     stunned: number[];
     marked: number[];
+    jammed: number[];
     taunted: { tower: number; by: number }[];
   } => ({
     stunned: towers
@@ -10653,6 +10781,10 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     marked: [...buildingMarks.entries()]
       .filter(([id, mark]) => mark.until > tick && (buildingOf(id)?.hp ?? 0) > 0)
       .map(([id]) => id)
+      .sort((one, other) => one - other),
+    jammed: [...towers, ...bunkers]
+      .filter((stopped) => stopped.jamUntil > tick && stopped.building.hp > 0)
+      .map((stopped) => stopped.building.id)
       .sort((one, other) => one - other),
     // Only a live Gorgo's holds: a tower lets go of a dead one at its next
     // rearm, and a stunned tower may not rearm before the hold's time is up.
@@ -10862,6 +10994,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
         for (const [monsterId, count] of [...bunker.pool.entries()].sort()) {
           values.push(monsterId.length, count);
         }
+        // Only a bunker with a hurt monster in it folds more than it always did.
+        for (const [, hurt] of [...bunker.wounded.entries()].sort()) values.push(...hurt);
       }
       // Each caged champion's health, or -1 for none: one folds as it always did (issue #310).
       if (cageSlots.length === 0) values.push(-1);

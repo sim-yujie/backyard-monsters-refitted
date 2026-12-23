@@ -50,7 +50,7 @@ describe("achievementsState and publicAchievements", () => {
   test("the player's own: earned, Shiny earned, and the paid unlocks not yet shown", () => {
     const state = achievementsState(save, false);
 
-    expect(state).toMatchObject({ earned: 2, total: 22, shinyEarned: 15 });
+    expect(state).toMatchObject({ earned: 2, total: 42, shinyEarned: 15 });
     expect(state.fresh).toEqual([{ id: 2, name: entry(2).name, shiny: 10 }]);
     expect(state.achievements.find((view) => view.id === 6)).toMatchObject({ status: "locked" });
     expect(state.achievements.some((view) => view.id === 14)).toBe(false);

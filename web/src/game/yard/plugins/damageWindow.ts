@@ -1,7 +1,9 @@
 import { repairActions, type RepairActions } from "@/api/yardRepair";
+import { ARM_TRAPS_KEY, armTrapsAction } from "@/api/yardTraps";
 import { quietLogin } from "@/game/quietLogin";
 import { playEffect } from "@/game/sound/sound";
 import { unrepairedCount } from "@/game/yard/repair";
+import { armOffer } from "@/game/yard/usedTraps";
 import { devShowDamageWindow, openDamageWindow, type DamageWindow } from "@/ui/yard/DamageWindow";
 import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
 import { screenBusy } from "./announcements";
@@ -29,10 +31,11 @@ import { screenBusy } from "./announcements";
  * it shut like the other pop-ups that open by themselves (`quietLogin.ts`),
  * except with the dev switch `?damageWindow=1`, for pictures.
  *
- * **Start the repairs** is Repair all (`POST /bm/yard/repair` `all=1`), with
- * Flash's `repair1` sound. **Repair Now** starts the same repairs and opens
- * the Shop on its Repairs card (Flash's `STORE.ShowB(3, 1, ["FIX"])`), where
- * Repair everything now (`FIX`) is priced as the building panel prices it.
+ * **Repair now** is Repair all (`POST /bm/yard/repair` `all=1`), free, with
+ * Flash's `repair1` sound. Flash's paid answer is gone (owner, 22 Dec 2026).
+ *
+ * Used traps alone never open it (owner, 22 Dec 2026: no pop-up for them);
+ * when damage does, its Arm all button arms them (`usedTraps.ts`).
  */
 
 /** When it first looks, after the yard mounts. */
@@ -44,6 +47,7 @@ export const DAMAGE_NOTICE = "yard-damage";
 
 export interface DamageWindowDeps {
   readonly actions?: RepairActions;
+  readonly arm?: typeof armTrapsAction;
   readonly open?: typeof openDamageWindow;
   readonly busy?: () => boolean;
   readonly sound?: () => void;
@@ -61,6 +65,7 @@ export const damageWindowPlugin =
     const allowed = deps.allowed ?? (() => !quietLogin() || devShowDamageWindow());
     if (!allowed()) return;
     const actions = deps.actions ?? repairActions(store);
+    const arm = deps.arm ?? armTrapsAction;
     const open = deps.open ?? openDamageWindow;
     const busy = deps.busy ?? (() => screenBusy(mounts));
     const sound = deps.sound ?? repairSound;
@@ -79,6 +84,14 @@ export const damageWindowPlugin =
     const repairAll = async (): Promise<void> => {
       const result = await actions.all();
       if (result.ok || (result.refusal.local && result.refusal.reason === "notDamaged")) return;
+      notices.show(DAMAGE_NOTICE, result.refusal.message, { level: "error", timeoutMs: 6_000 });
+    };
+
+    const armAll = async (): Promise<void> => {
+      const offer = armOffer(store);
+      if (!offer) return;
+      const result = await arm(store, offer.ids);
+      if (result.ok || (result.refusal.local && result.refusal.reason === "notUsed")) return;
       notices.show(DAMAGE_NOTICE, result.refusal.message, { level: "error", timeoutMs: 6_000 });
     };
 
@@ -106,11 +119,12 @@ export const damageWindowPlugin =
       view = open({
         container: mounts.overlay.modal,
         count: count(),
+        arm: armOffer(store),
+        onArm: () => void armAll(),
         onStart: () =>
           answered(() => {
             sound();
           }),
-        onRepairNow: () => answered(() => mounts.scene.openShop("repairs")),
       });
       // The count follows the store while it is open; it goes by itself once
       // nothing is left to start (another device repaired them).
@@ -119,6 +133,7 @@ export const damageWindowPlugin =
         const now = count();
         if (now > 0) {
           view.setCount(now);
+          view.setArm(armOffer(store), store.isRunning(ARM_TRAPS_KEY));
           return;
         }
         view.close();

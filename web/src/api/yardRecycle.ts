@@ -58,6 +58,8 @@ export const recycleAction = (
     key: recycleKey(id),
     check: (reader) => {
       const building = reader.save.buildingdata?.[String(id)];
+      // A used trap has no job or guest to wait for.
+      if (!building && reader.building(id)?.used) return null;
       if (!building) {
         return { reason: "badRequest", message: "That building is not in your yard.", detail: {}, local: true };
       }

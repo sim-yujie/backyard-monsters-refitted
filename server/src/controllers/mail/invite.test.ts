@@ -22,8 +22,9 @@ const OUTPOST = "2000241208";
 const SECOND_OUTPOST = "2000242208";
 const BOB_OUTPOST = "2000246210";
 const CAMP = "2000240208";
-/** Each player's share of the move (design v5 §12). */
-const PRICE = 15_000_000;
+/** Alice's share of the move, with her two outposts, and Bob's, with his one (Beta 13). */
+const ALICE_PRICE = 15_300_000;
+const BOB_PRICE = 15_150_000;
 
 type Row = Record<string, unknown>;
 type Entity = { name: string; new (): object };
@@ -155,14 +156,21 @@ const send = (from: number, body: Row) =>
   });
 
 /** Alice invites a player to her outpost, in a new thread. */
-const invite = (to = BOB, baseid = OUTPOST, from = ALICE, hostpayment?: "shiny" | "resources") =>
-  send(from, { type: "migraterequest", targetid: String(to), baseid, ...(hostpayment && { hostpayment }) });
+const invite = (to = BOB, baseid = OUTPOST, from = ALICE, offer: Row = { hostprice: String(ALICE_PRICE) }) =>
+  send(from, { type: "migraterequest", targetid: String(to), baseid, ...offer });
+
+/** An invitation as sent before Beta 13: no price on it, and how Alice chose to pay (null before both paid). */
+const oldInvite = async (hostpayment: "shiny" | "resources" | null) => {
+  const threadid = (await invite()).threadid as number;
+  Object.assign(invites().at(-1)!, { hostpayment, hostprice: null });
+  return threadid;
+};
 
 const revoke = (from: number, threadid: number) =>
   send(from, { type: "migraterevoke", threadid: String(threadid), message: "Never mind." });
 
-const accept = (from: number, threadid: number, shiny?: string) =>
-  run(migrateToFriend, from, { threadid: String(threadid), ...(shiny && { shiny }) });
+const accept = (from: number, threadid: number, posted: Row = { price: String(BOB_PRICE) }) =>
+  run(migrateToFriend, from, { threadid: String(threadid), ...posted });
 
 const decline = (from: number, threadid: number) => run(rejectMigrateToFriend, from, { threadid: String(threadid) });
 
@@ -283,6 +291,7 @@ describe("sending an invitation", () => {
         coords: [241, 208],
         migratestate: "requested",
         hostpayment: "resources",
+        hostprice: ALICE_PRICE,
       },
     ]);
     expect(mainOf(BOB).unreadmessages).toBe(1);
@@ -298,23 +307,39 @@ describe("sending an invitation", () => {
     expect(await accept(BOB, threadid)).toMatchObject({ error: 0 });
   });
 
-  test("refused softly, nothing written, when the inviter cannot pay their share the way they chose", async () => {
-    (mainOf(ALICE).resources as Row).r2 = PRICE - 1;
-    expect(await invite()).toMatchObject({ error: 1, reason: "notEnoughResources" });
+  test("refused softly, nothing written, when the inviter cannot pay their share", async () => {
+    (mainOf(ALICE).resources as Row).r2 = ALICE_PRICE - 1;
+    expect(await invite()).toMatchObject({
+      error: 1,
+      reason: "notEnoughResources",
+      price: ALICE_PRICE,
+      message: "Your share costs 15,300,000 of each resource, but you can store only 4,010,000 of each.",
+    });
+    expect(invites()).toEqual([]);
+  });
 
-    mainOf(ALICE).credits = 749;
-    expect(await invite(BOB, OUTPOST, ALICE, "shiny")).toMatchObject({ error: 1, reason: "notEnoughShiny" });
+  test("refused softly with the new price when it is above the one shown", async () => {
+    expect(await invite(BOB, OUTPOST, ALICE, { hostprice: "15150000" })).toMatchObject({
+      error: 1,
+      reason: "priceChanged",
+      price: ALICE_PRICE,
+    });
+    expect(invites()).toEqual([]);
+  });
 
-    mainOf(ALICE).credits = 2_000;
-    user(ALICE).shiny_locked = true;
-    expect(await invite(BOB, OUTPOST, ALICE, "shiny")).toMatchObject({ error: 1, reason: "hostShinyLocked" });
-
+  test("from a page from before Beta 13: Shiny, and the flat 15M, are refused in plain words", async () => {
+    const shiny = await invite(BOB, OUTPOST, ALICE, { hostpayment: "shiny" });
+    expect(shiny).toMatchObject({ error: 1, reason: "shinyGone" });
+    expect(shiny.message).toContain("Nothing was sent. Reload the game");
+    const flat = await invite(BOB, OUTPOST, ALICE, { hostpayment: "resources" });
+    expect(flat).toMatchObject({ error: 1, reason: "priceChanged", price: ALICE_PRICE });
+    expect(flat.message).toContain("Reload the game");
     expect(invites()).toEqual([]);
   });
 
   test("into a thread the pair already has", async () => {
     const threadid = (await send(ALICE, { type: "message", targetid: String(BOB) })).threadid as number;
-    await send(ALICE, { type: "migraterequest", threadid: String(threadid), baseid: OUTPOST });
+    await send(ALICE, { type: "migraterequest", threadid: String(threadid), baseid: OUTPOST, hostprice: String(ALICE_PRICE) });
 
     expect(invites()).toMatchObject([{ threadid, targetid: BOB }]);
   });
@@ -386,10 +411,10 @@ describe("accepting an invitation", () => {
 
     expect(await accept(BOB, threadid)).toEqual({ error: 0, coords: [241, 208] });
 
-    expect(mainOf(BOB).resources).toEqual({ r1: 10_000_000, r2: 10_000_000, r3: 10_000_000, r4: 10_000_000 });
+    expect(mainOf(BOB).resources).toEqual({ r1: 9_850_000, r2: 9_850_000, r3: 9_850_000, r4: 9_850_000 });
     expect(mainOf(BOB).credits).toBe(2_000);
-    // Alice pays her share too.
-    expect(mainOf(ALICE).resources).toEqual({ r1: 10_000_000, r2: 10_000_000, r3: 10_000_000, r4: 10_000_000 });
+    // Alice pays her own share too, by her own outposts.
+    expect(mainOf(ALICE).resources).toEqual({ r1: 9_700_000, r2: 9_700_000, r3: 9_700_000, r4: 9_700_000 });
     expect(mainOf(ALICE).credits).toBe(2_000);
     expect(home).toMatchObject({ x: 241, y: 208, terrainHeight: 341 });
     expect(mainOf(BOB).homebase).toEqual(["241", "208"]);
@@ -408,50 +433,97 @@ describe("accepting an invitation", () => {
     ]);
   });
 
-  test("paid in Shiny: 750 each, whatever was posted, each choosing their own way", async () => {
-    const threadid = (await invite(BOB, OUTPOST, ALICE, "shiny")).threadid as number;
-
-    expect(await accept(BOB, threadid, "5")).toMatchObject({ error: 0 });
-    expect(mainOf(BOB).credits).toBe(1_250);
-    expect((mainOf(BOB).resources as Row).r1).toBe(25_000_000);
-    expect(mainOf(ALICE).credits).toBe(1_250);
-    expect((mainOf(ALICE).resources as Row).r1).toBe(25_000_000);
-  });
-
-  test("Bob pays in Shiny while Alice pays in resources", async () => {
+  test("Alice wins outposts while it waits: she pays no more than she was shown", async () => {
     const threadid = (await invite()).threadid as number;
-
-    expect(await accept(BOB, threadid, "1")).toMatchObject({ error: 0 });
-    expect(mainOf(BOB).credits).toBe(1_250);
-    expect((mainOf(ALICE).resources as Row).r3).toBe(10_000_000);
-    expect(mainOf(ALICE).credits).toBe(2_000);
-  });
-
-  test("an invitation sent before both paid keeps the old deal: Bob alone, 10M or 1,200 Shiny", async () => {
-    const threadid = (await invite()).threadid as number;
-    invites()[0]!.hostpayment = null;
+    (mainOf(ALICE).outposts as unknown[]).push([1, 1, "a"], [2, 2, "b"]);
 
     expect(await accept(BOB, threadid)).toMatchObject({ error: 0 });
-    expect((mainOf(BOB).resources as Row).r1).toBe(15_000_000);
+    expect((mainOf(ALICE).resources as Row).r1).toBe(25_000_000 - ALICE_PRICE);
+  });
+
+  test("Alice loses an outpost while it waits: she pays the lower price", async () => {
+    const threadid = (await invite()).threadid as number;
+    (mainOf(ALICE).outposts as unknown[]).pop();
+
+    expect(await accept(BOB, threadid)).toMatchObject({ error: 0 });
+    expect((mainOf(ALICE).resources as Row).r1).toBe(25_000_000 - 15_150_000);
+  });
+
+  test("Bob wins outposts after reading it: refused with his new price, nobody charged", async () => {
+    const threadid = (await invite()).threadid as number;
+    (mainOf(BOB).outposts as unknown[]).push([1, 1, "a"]);
+
+    expect(await accept(BOB, threadid)).toMatchObject({ error: 1, reason: "priceChanged", price: 15_300_000 });
+    expect((mainOf(BOB).resources as Row).r1).toBe(25_000_000);
     expect((mainOf(ALICE).resources as Row).r1).toBe(25_000_000);
+    expect(await accept(BOB, threadid, { price: "15300000" })).toMatchObject({ error: 0 });
+  });
+
+  test("a page from before Beta 13: Shiny, and the flat 15M, are refused and nobody is charged", async () => {
+    const threadid = (await invite()).threadid as number;
+
+    const shiny = await accept(BOB, threadid, { shiny: "1" });
+    expect(shiny).toMatchObject({ error: 1, reason: "shinyGone" });
+    expect(shiny.message).toContain("Nothing was charged. Reload the game");
+    expect(await accept(BOB, threadid, { shiny: "0" })).toMatchObject({ error: 1, reason: "priceChanged", price: BOB_PRICE });
+
+    for (const who of [ALICE, BOB]) {
+      expect(mainOf(who).credits).toBe(2_000);
+      expect((mainOf(who).resources as Row).r1).toBe(25_000_000);
+    }
+    expect(invites()[0]).toMatchObject({ migratestate: "requested" });
+  });
+
+  describe("sent before Beta 13, still waiting", () => {
+    test("Alice chose Shiny: she pays the 750 Shiny she agreed to, Bob his share in resources", async () => {
+      const threadid = await oldInvite("shiny");
+
+      expect(await accept(BOB, threadid)).toMatchObject({ error: 0 });
+      expect(mainOf(ALICE).credits).toBe(1_250);
+      expect((mainOf(ALICE).resources as Row).r1).toBe(25_000_000);
+      expect(mainOf(BOB).credits).toBe(2_000);
+      expect((mainOf(BOB).resources as Row).r1).toBe(25_000_000 - BOB_PRICE);
+    });
+
+    test("Alice chose resources: she pays the flat 15M she agreed to", async () => {
+      const threadid = await oldInvite("resources");
+
+      expect(await accept(BOB, threadid)).toMatchObject({ error: 0 });
+      expect((mainOf(ALICE).resources as Row).r1).toBe(10_000_000);
+      expect((mainOf(BOB).resources as Row).r1).toBe(25_000_000 - BOB_PRICE);
+    });
+
+    test("older still, before both paid: Bob alone, 10M plus 1% for his outpost", async () => {
+      const threadid = await oldInvite(null);
+
+      expect(await accept(BOB, threadid, { price: "10100000" })).toMatchObject({ error: 0 });
+      expect((mainOf(BOB).resources as Row).r1).toBe(14_900_000);
+      expect((mainOf(ALICE).resources as Row).r1).toBe(25_000_000);
+      expect(mainOf(ALICE).credits).toBe(2_000);
+    });
+
+    test("Alice's Shiny is short or locked by now: refused softly, nothing charged, still open", async () => {
+      const threadid = await oldInvite("shiny");
+      mainOf(ALICE).credits = 749;
+      expect(await accept(BOB, threadid)).toMatchObject({ error: 1, reason: "hostCantPay" });
+      mainOf(ALICE).credits = 2_000;
+      user(ALICE).shiny_locked = true;
+      expect(await accept(BOB, threadid)).toMatchObject({ error: 1, reason: "hostCantPay" });
+
+      expect((mainOf(BOB).resources as Row).r1).toBe(25_000_000);
+      expect(mainOf(ALICE).credits).toBe(2_000);
+      expect(invites()[0]).toMatchObject({ migratestate: "requested" });
+    });
   });
 
   test("refused softly when Alice can no longer pay her share: nothing charged, still open", async () => {
-    const threadid = (await invite(BOB, OUTPOST, ALICE, "shiny")).threadid as number;
-    mainOf(ALICE).credits = 100;
+    const threadid = (await invite()).threadid as number;
+    (mainOf(ALICE).resources as Row).r3 = 100;
 
     expect(await accept(BOB, threadid)).toMatchObject({ error: 1, reason: "hostCantPay" });
     expect((mainOf(BOB).resources as Row).r1).toBe(25_000_000);
-    expect(mainOf(ALICE).credits).toBe(100);
+    expect((mainOf(ALICE).resources as Row).r1).toBe(25_000_000);
     expect(invites()[0]).toMatchObject({ migratestate: "requested" });
-
-    mainOf(ALICE).credits = 2_000;
-    user(ALICE).shiny_locked = true;
-    expect(await accept(BOB, threadid)).toMatchObject({ error: 1, reason: "hostCantPay" });
-    user(ALICE).shiny_locked = false;
-
-    expect(await accept(BOB, threadid)).toMatchObject({ error: 0 });
-    expect(mainOf(ALICE).credits).toBe(1_250);
   });
 
   test("refused softly, with nothing charged or moved and the invitation still open", async () => {
@@ -478,11 +550,7 @@ describe("accepting an invitation", () => {
     expect(await accept(BOB, threadid)).toMatchObject({ error: 1, reason: "underAttack" });
     sessions.clear();
 
-    mainOf(BOB).credits = 749;
-    expect(await accept(BOB, threadid, "1")).toMatchObject({ error: 1, reason: "notEnoughShiny" });
-    mainOf(BOB).credits = 2_000;
-
-    (mainOf(BOB).resources as Row).r4 = PRICE - 1;
+    (mainOf(BOB).resources as Row).r4 = BOB_PRICE - 1;
     expect(await accept(BOB, threadid)).toMatchObject({ error: 1, reason: "notEnoughResources" });
     (mainOf(BOB).resources as Row).r4 = 25_000_000;
 
@@ -492,12 +560,9 @@ describe("accepting an invitation", () => {
     expect(await accept(BOB, threadid)).toMatchObject({ error: 0 });
   });
 
-  test("only the one invited may accept, and not with Shiny turned off", async () => {
+  test("only the one invited may accept", async () => {
     const threadid = (await invite()).threadid as number;
     await expect(accept(ALICE, threadid)).rejects.toMatchObject({ status: 403 });
-
-    user(BOB).shiny_locked = true;
-    await expect(accept(BOB, threadid, "1")).rejects.toMatchObject({ status: 403 });
   });
 
   test("closed once accepted, declined, withdrawn, lapsed or void", async () => {
@@ -600,6 +665,14 @@ describe("what the mailbox and the map are told", () => {
         { messagetype: "migraterequest", migratestate: "requested", migrateexpire: lapses, coords: [241, 208] },
       ]);
     }
+
+    // Each side is told their own price, never the other's.
+    expect((await threadList(ALICE))[threadid]).toMatchObject({ moveprice: ALICE_PRICE });
+    expect((await threadList(BOB))[threadid]).toMatchObject({ moveprice: BOB_PRICE });
+    expect((await threadMessages(ALICE, threadid))[0]).toMatchObject({ moveprice: ALICE_PRICE });
+    const [toBob] = await threadMessages(BOB, threadid);
+    expect(toBob).toMatchObject({ moveprice: BOB_PRICE });
+    expect(toBob).not.toHaveProperty("hostprice");
 
     // A reply after it: the list still speaks of the invitation.
     await send(BOB, { type: "message", threadid: String(threadid), message: "Thinking about it." });

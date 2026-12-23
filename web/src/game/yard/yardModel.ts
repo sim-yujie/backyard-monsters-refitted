@@ -20,6 +20,7 @@ import {
   type Rect,
   type YardBounds,
 } from "./YardGrid";
+import { usedTrapRecords } from "./usedTraps";
 import { busyWorkers, sharperToolsMultiplier, workerCount } from "./workers";
 
 /**
@@ -76,6 +77,8 @@ export interface YardBuilding {
   readonly countdown: YardCountdown | null;
   /** The raw record, so the inspector can show fields this does not model. */
   readonly raw: BuildingData;
+  /** A used trap: sprung, waiting to be armed again (`usedTraps.ts`). Only ever on the player's own yard. */
+  readonly used?: true;
 }
 
 export interface YardCountdown {
@@ -357,6 +360,11 @@ export interface ReadYardOptions {
    * though its load reads as an Inferno yard.
    */
   readonly wild?: boolean;
+  /**
+   * Adds the save's used traps (`usedTraps.ts`), for the player's own yard and
+   * planner only. Off by default, so no battle ever reads one.
+   */
+  readonly usedTraps?: boolean;
   /** Draw the plot edge even on a foreign yard: the tribe yard editor's (see `Yard.plotEdge`). */
   readonly plotEdge?: boolean;
 }
@@ -430,8 +438,14 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
   const health = response.buildinghealthdata ?? {};
   const buildings: YardBuilding[] = [];
 
-  for (const [key, raw] of Object.entries(response.buildingdata ?? {})) {
+  const used = new Set<BuildingData>(options.usedTraps && !foreign ? usedTrapRecords(response) : []);
+  const records: [string, BuildingData][] = [
+    ...Object.entries(response.buildingdata ?? {}),
+    ...[...used].map((raw): [string, BuildingData] => [String(raw.id), raw]),
+  ];
+  for (const [key, raw] of records) {
     if (!raw || typeof raw.t !== "number") continue;
+    const isUsed = used.has(raw);
 
     const id = typeof raw.id === "number" ? raw.id : Number(key);
     const x = Number(raw.X) || 0;
@@ -441,11 +455,13 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
     const stored = typeof raw.l === "number" ? raw.l : 1;
     const level = typeof raw.cB === "number" && raw.cB > 0 ? 0 : stored;
 
-    const hp = raw.hp ?? health[String(id)] ?? null;
+    // A used trap is not damaged: the 0 it went off with is not its health.
+    const hp = isUsed ? null : (raw.hp ?? health[String(id)] ?? null);
     // Full health at the level the battle and repairs read (`repair.ts`
     // `healthLevelOf`): a Starter Kit building under its build has its kit level (#79).
     const maxHp = maxHealthOn(kind, raw.t, typeof raw.l === "number" && raw.l > 0 ? raw.l : level);
-    const condition = conditionOf(hp, maxHp);
+    // Its picture is the sprung one.
+    const condition = isUsed ? BuildingCondition.DESTROYED : conditionOf(hp, maxHp);
 
     const world = yardToWorld(bounds, x, y);
     const centre = footprintCentre(bounds, raw.t, x, y, kind);
@@ -471,6 +487,7 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
       maxHp,
       countdown: countdownOf(raw, savedAt, response.buildinghealthdata),
       raw,
+      ...(isUsed && { used: true as const }),
     });
   }
 

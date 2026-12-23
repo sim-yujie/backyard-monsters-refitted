@@ -1,0 +1,30 @@
+---
+import Base from "../../layouts/Base.astro";
+import { champions } from "../../data/champions";
+import "../../styles/champions.css";
+---
+
+<Base
+  current="champions"
+  title="Champions"
+  description="Pick a champion to turn him in 3D, read his story and see his skills."
+>
+  <div class="inner roster">
+    <h1>Champions</h1>
+    <p>Pick a champion to turn him in 3D and see what he can do.</p>
+  </div>
+  <nav aria-label="Champions">
+    {champions.map(({ slug, name, role }) => (
+      <a href={`/champions/${slug}/`} class:list={["entry", slug]}>
+        <div class="inner">
+          <img src={`/models/${slug}.webp`} width="640" height="640" alt="" />
+          <div>
+            <h2 class="hero-name">{name}</h2>
+            <p>{role}</p>
+          </div>
+          <span class="more">Story and skills</span>
+        </div>
+      </a>
+    ))}
+  </nav>
+</Base>

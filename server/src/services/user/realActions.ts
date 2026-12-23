@@ -82,6 +82,7 @@ export const REAL_ACTION_YARD_PATHS: readonly string[] = [
   "repair",
   "repair/instant",
   "recycle",
+  "traps/arm",
   "juice",
   "bunker/fill",
   "bunker/remove",
@@ -327,6 +328,7 @@ export const NOT_REAL_ACTION_ROUTES: readonly string[] = [
   "POST /api/:apiVersion/bm/presence/turnstile/status",
   "POST /api/:apiVersion/bm/presence/turnstile",
   "POST /api/:apiVersion/player/getmessagethread",
+  "POST /api/:apiVersion/player/conversation",
   // A moderator looking up a player to mail (beta 7).
   "POST /api/:apiVersion/player/mail/findplayer",
   "POST /alliance/searchalliances",
@@ -344,6 +346,8 @@ export const NOT_REAL_ACTION_ROUTES: readonly string[] = [
   // Marked seen.
   "POST /api/:apiVersion/bm/inferno/korath/seen",
   "POST /api/:apiVersion/bm/wasteland/krampus/seen",
+  "POST /api/:apiVersion/bm/login-tip/claim",
+  "POST /api/:apiVersion/bm/login-tip/shown",
   "POST /api/:apiVersion/bm/raid/frostchain/seen",
   "POST /api/:apiVersion/bm/wasteland/helped/seen",
   "POST /api/:apiVersion/bm/wasteland/thanks/seen",
@@ -351,6 +355,7 @@ export const NOT_REAL_ACTION_ROUTES: readonly string[] = [
   "POST /api/:apiVersion/bm/notifications/readall",
   // Reports.
   "POST /api/:apiVersion/bm/chat/report",
+  "POST /api/:apiVersion/player/reportmessage",
   "POST /api/:apiVersion/player/reportmessagethread",
   "POST /api/:apiVersion/bugreport",
   "POST /api/:apiVersion/bugreport/guest",

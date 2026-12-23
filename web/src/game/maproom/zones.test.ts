@@ -73,9 +73,21 @@ describe("zonesForRange", () => {
     expect(zones.length).toBe(6 * 6);
   });
 
-  it("clamps to the world rather than asking for cells that do not exist", () => {
-    const zones = zonesForRange({ minCol: -40, maxCol: 5, minRow: 795, maxRow: 900 });
-    expect(zones).toEqual([{ id: zoneId(0, 790), originX: 0, originY: 790 }]);
+  it("asks for the other side's zones past the world's edge, never for cells that do not exist", () => {
+    const zones = zonesForRange({ minCol: -4, maxCol: 5, minRow: 795, maxRow: 801 });
+    expect(zones).toEqual([
+      { id: zoneId(790, 790), originX: 790, originY: 790 },
+      { id: zoneId(790, 0), originX: 790, originY: 0 },
+      { id: zoneId(0, 790), originX: 0, originY: 790 },
+      { id: zoneId(0, 0), originX: 0, originY: 0 },
+    ]);
+  });
+
+  it("asks for as many zones at the edge as the same view does anywhere else", () => {
+    const at = (col: number, row: number) =>
+      zonesForRange({ minCol: col - 12, maxCol: col + 14, minRow: row - 8, maxRow: row + 9 }).map((zone) => zone.id);
+    expect(at(0, 0)).toHaveLength(at(400, 400).length);
+    expect(new Set(at(0, 0)).size).toBe(at(0, 0).length);
   });
 
   it("is empty when the range is inverted", () => {
@@ -84,6 +96,11 @@ describe("zonesForRange", () => {
 });
 
 describe("priority", () => {
+  it("counts a zone just across the world's edge as near", () => {
+    const centre = { x: 1, y: 400 };
+    expect(zonePriority(zoneFor(795, 400), centre)).toBeLessThan(zonePriority(zoneFor(25, 400), centre));
+  });
+
   it("orders zones by distance from the viewport centre", () => {
     const range = { minCol: 700, maxCol: 739, minRow: 340, maxRow: 379 };
     const centre = rangeCentre(range);

@@ -127,7 +127,9 @@ export const moveBuilding = (
     buildingdata: buildings,
   };
   const { slices } = planMove(save, { id, x, y });
-  return { ...slices.buildingdata, [String(id)]: { ...slices.buildingdata[String(id)]!, x, y } };
+  // Only a used trap of the normal game moves without `buildingdata`; an event yard keeps its fired traps itself.
+  const moved = slices.buildingdata ?? buildings;
+  return { ...moved, [String(id)]: { ...moved[String(id)]!, x, y } };
 };
 
 /** Suggested drop centres, from east, south, west and north if space permits. */

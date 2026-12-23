@@ -8,7 +8,8 @@ import { el } from "@/ui/dom";
 import { CrystalAbilities, crystalIcon } from "@/ui/monsters/CrystalAbilities";
 import { MonstersTabId, type MonstersTab } from "@/ui/monsters/monstersTab";
 import { Popup } from "@/ui/Popup";
-import { aboutBlock, cagePicture, frost, healthLabel, statsBlock, type AboutView } from "@/ui/yard/ChampionPanel";
+import type { AboutView } from "@/ui/yard/aboutSwitch";
+import { aboutBlock, cagePicture, frost, healthLabel, statsBlock } from "@/ui/yard/ChampionPanel";
 import { chamberActionButton, chamberArrow, chamberFrame, chamberKeyStats } from "@/ui/yard/ChamberPanel";
 import { HealthBar } from "@/ui/yard/healthBar";
 import "@/ui/styles/housing.css";
@@ -266,7 +267,7 @@ class ChampionJob implements MonstersTab {
     const button = el("button", "chamber-card__open");
     button.type = "button";
     button.setAttribute("aria-label", `${champion.entry.name}, level ${champion.level}, ${champion.active ? "active" : "in chamber"}. Details`);
-    button.append(this.frame(champion), el("strong", "chamber-card__name", champion.entry.name), chamberKeyStats(eventStats(champion).stats));
+    button.append(this.frame(champion), el("strong", "chamber-card__name", champion.entry.name), chamberKeyStats(champion.entry.id, eventStats(champion).stats));
     button.addEventListener("click", () => this.showDetail(champion));
     item.append(button);
     if (!champion.active && champion.entry.kind !== "special") item.append(this.selectButton(champion));

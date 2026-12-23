@@ -8,7 +8,7 @@ import { postgres, redis } from "../../server.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
 import { buildingDataHandler } from "../../controllers/base/save/handlers/buildingDataHandler.js";
-import { defenderLootHandler } from "../../controllers/base/save/handlers/defenderLootHandler.js";
+import { heldToOwnersBank, landDefenderLoss } from "./combat/defenderLoss.js";
 import { protectAfterAttack } from "../maproom/v2/damageProtection.js";
 import { gaveAny, isShieldUp, spendOrder } from "../maproom/v2/shieldedYards.js";
 import { takeoverOffer, type TakeoverOffer } from "../maproom/v2/takeoverOffer.js";
@@ -440,7 +440,7 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   // is also the rule's bound: it fought only the fightable log, over the
   // served pool at the served level, and stopped no later than the longest
   // end, so running the battle again to that end could only give as much.
-  const loot = attackLootOf({
+  const fought = attackLootOf({
     sent: outcome.attackloot,
     reported: outcome.defenderDelta,
     flinglog: checkpoint.flinglog,
@@ -478,6 +478,9 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
     });
     return { status: "stale" };
   }
+
+  // An outpost's loot, no more than its owner's bank holds now.
+  const loot = heldToOwnersBank(defender, outpostOwnerSave, fought, session.attackerlevel);
 
   // The attacker: what was flung leaves its cells for good, and the rest of
   // the attacker's keys land as the save would land them (`baseSave.ts`).
@@ -561,9 +564,8 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
     housingLoss
   );
 
-  const lootTarget = outpostOwnerSave ?? defender;
-  defenderLootHandler(loot.defenderDelta, lootTarget);
-  postgres.em.persist(lootTarget);
+  // A main yard's or a camp's producers pay for what they were robbed of, its bank for the rest.
+  postgres.em.persist(landDefenderLoss(defender, outpostOwnerSave, loot.defenderDelta, outcome.harvesterLoss));
 
   const isProtectable = defender.type === BaseType.MAIN || defender.type === BaseType.OUTPOST;
   // A destroyed player outpost gives the attacker their one chance at it even
@@ -715,6 +717,8 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
     after: outcome.buildinghealthdata,
     bombs: bombs.charges,
     damage: outcome.damage,
+    damageBefore,
+    damageAfter: landedDamage,
   });
 
   logger.info("Finalised {username}'s abandoned attack on base {baseid} at tick {tick}", {

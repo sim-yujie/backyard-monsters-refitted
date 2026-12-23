@@ -119,7 +119,7 @@ export class SearchPanel {
    * Hands the panel the plan's buildings.
    *
    * Called on open and again after anything that changes the yard under it, so
-   * a re-armed trap shows up in the trap chip's count without the panel being
+   * a new trap shows up in the trap chip's count without the panel being
    * reopened.
    */
   setNodes(nodes: Iterable<PlanNode>): void {

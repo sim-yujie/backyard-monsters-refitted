@@ -1,7 +1,8 @@
 import type { Profile } from "@/api/profile";
-import type { ShownTitle, TitleRarity } from "@/api/titles";
+import type { ShownTitle, TitleRarity, TitleWin } from "@/api/titles";
 import { bannerArt, bannerSrc } from "@/game/banners";
 import { el } from "@/ui/dom";
+import { fameCount } from "@/ui/fame/fameStar";
 import { gameIcon } from "@/ui/gameIcon";
 import "./playerCard.css";
 
@@ -38,6 +39,8 @@ export interface CardPlayer {
   /** Absent: no level tag. */
   readonly level?: number | null;
   readonly alliance?: string | null;
+  /** Their all-time fame (beta 13), a gold star and a number beside the level; absent: none. Never on a strip. */
+  readonly fame?: number | null;
 }
 
 export interface CardOptions {
@@ -55,6 +58,10 @@ export interface CardOptions {
    * and with no title it says "Pick a title" in the title's place.
    */
   readonly own?: boolean;
+  /** With `own` and no title: makes "Pick a title" a button of its own (on a card that is not one). */
+  readonly onPickTitle?: () => void;
+  /** Their pinned medals (`showcase.ts` `medalRow`), in the lower right corner; `large` only. */
+  readonly medals?: HTMLElement | null;
 }
 
 export const CARD_TEXT = {
@@ -68,10 +75,16 @@ export const RARITY_WORD: Readonly<Record<TitleRarity, string>> = {
   common: "Common",
   rare: "Rare",
   legendary: "Legendary",
+  winner: "Winner",
+  staff: "Staff",
 };
 
 /** A title's rarity; an older server sends none: common. */
 export const rarityOf = (title: { readonly rarity?: TitleRarity | undefined }): TitleRarity => title.rarity ?? "common";
+
+/** Whether a card has the glowing pearl edge: under a winner title, or on a card only an event's winners own. */
+export const pearlEdge = (title: ShownTitle | null, banner: string | null | undefined): boolean =>
+  (title !== null && rarityOf(title) === "winner") || bannerArt(banner).winner === true;
 
 /** What a card shows of a profile. */
 export const cardPlayerOf = (profile: Profile, title: ShownTitle | null = profile.title ?? null, banner?: string): CardPlayer => ({
@@ -81,6 +94,7 @@ export const cardPlayerOf = (profile: Profile, title: ShownTitle | null = profil
   banner: banner ?? profile.banner ?? null,
   level: profile.stats.level,
   alliance: profile.stats.alliance,
+  fame: profile.stats.fame ?? null,
 });
 
 /** The banner painting, decorative, cropped to the card by CSS. */
@@ -97,16 +111,50 @@ export const cardBanner = (id: string | null | undefined, className = "pcard__ba
   return image;
 };
 
+const SVG = "http://www.w3.org/2000/svg";
+
+/** The small crown before a winner title. */
+const crown = (): SVGSVGElement => {
+  const picture = document.createElementNS(SVG, "svg");
+  picture.setAttribute("class", "pcard-title__crown");
+  picture.setAttribute("viewBox", "0 0 24 20");
+  picture.setAttribute("aria-hidden", "true");
+  const shape = document.createElementNS(SVG, "path");
+  shape.setAttribute("d", "M2 5l5 5 5-8 5 8 5-5-2 10H4zM4 16.5h16v2.8H4z");
+  picture.append(shape);
+  return picture;
+};
+
+/** A winner title's name longer than this is drawn a little smaller, to fit a phone's card. */
+const LONG_WINNER_NAME = 14;
+/** Any other title longer than this ("Backyard Friend") likewise. */
+const LONG_NAME = 12;
+
+/** A win in words: "#1 Wild Monster Invasion". */
+export const winWords = (win: TitleWin): string => `#${win.place} ${win.event}`;
+
+/** The small line under a winner title: its place and event. */
+export const winLine = (win: TitleWin): HTMLElement => el("span", "pcard-win", winWords(win));
+
 /**
  * The title as its caps line, coloured by rarity: steel (common), brass
- * (rare), gold with a shine (legendary). The rarity's word is its tooltip.
+ * (rare), gold with a shine (legendary), and for an event's winners a crown
+ * and moving pearl colours; a staff title magma red. The rarity's word (or
+ * the win) is its tooltip.
  */
 export const cardTitleLine = (title: ShownTitle, className = "pcard__title"): HTMLElement => {
   const rarity = rarityOf(title);
-  const line = el("span", `${className} pcard-title pcard-title--${rarity}`, title.name);
+  const line = el("span", `${className} pcard-title pcard-title--${rarity}`);
+  if (rarity === "winner") {
+    line.append(crown(), el("span", "pcard-title__words", title.name));
+    line.classList.toggle("pcard-title--long", title.name.length > LONG_WINNER_NAME);
+  } else {
+    line.textContent = title.name;
+    line.classList.toggle("pcard-title--long", title.name.length > LONG_NAME);
+  }
   line.dataset["title"] = title.id;
   line.dataset["rarity"] = rarity;
-  line.title = `${title.name} (${RARITY_WORD[rarity]})`;
+  line.title = `${title.name} (${title.win ? winWords(title.win) : RARITY_WORD[rarity]})`;
   return line;
 };
 
@@ -133,6 +181,9 @@ export const playerCard = (player: CardPlayer, options: CardOptions): HTMLElemen
   const own = options.own === true;
   const card = options.onOpen ? el("button", `pcard pcard--${options.size} pcard--button`) : el("div", `pcard pcard--${options.size}`);
   if (own) card.classList.add("pcard--own");
+  card.classList.toggle("pcard--pearl", pearlEdge(player.title, player.banner));
+  // A winner title has a third line: its place and event.
+  if (player.title && rarityOf(player.title) === "winner") card.classList.add("pcard--winner");
   if (card instanceof HTMLButtonElement) {
     card.type = "button";
     const label = options.openLabel ?? (own ? CARD_TEXT.open : player.name);
@@ -161,16 +212,36 @@ export const playerCard = (player: CardPlayer, options: CardOptions): HTMLElemen
   }
   name.append(el("span", "pcard__name-text", player.name));
   words.append(name);
-  if (player.title) words.append(cardTitleLine(player.title));
-  else if (own) words.append(el("span", "pcard__title pcard__title--none", CARD_TEXT.pickTitle));
+  if (player.title) {
+    words.append(cardTitleLine(player.title));
+    if (player.title.win) words.append(winLine(player.title.win));
+  } else if (own) {
+    const pick = el(options.onPickTitle ? "button" : "span", "pcard__title pcard__title--none", CARD_TEXT.pickTitle);
+    if (pick instanceof HTMLButtonElement) {
+      pick.type = "button";
+      pick.addEventListener("click", () => options.onPickTitle?.());
+    }
+    words.append(pick);
+  }
 
   if (options.size !== "strip") {
     const tags = el("span", "pcard__tags");
-    if (typeof player.level === "number") tags.append(levelTag(player.level));
+    const numbers = el("span", "pcard__numbers");
+    if (typeof player.level === "number") numbers.append(levelTag(player.level));
+    if (typeof player.fame === "number") {
+      const fame = fameCount(player.fame, "pcard__fame");
+      fame.classList.toggle("pcard__fame--none", player.fame === 0);
+      numbers.append(fame);
+    }
+    if (numbers.childElementCount > 0) tags.append(numbers);
     if (player.alliance) tags.append(allianceTag(player.alliance));
     if (tags.childElementCount > 0) words.append(tags);
   }
   card.append(words);
+  if (options.medals) {
+    card.classList.add("pcard--medals");
+    card.append(options.medals);
+  }
 
   if (own && options.onOpen) {
     const key = el("span", "pcard__key");

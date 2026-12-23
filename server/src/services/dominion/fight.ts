@@ -141,7 +141,7 @@ async function resolveFight(
     throw error;
   });
   if (outcome.replay.events.length === 0) {
-    if (shots.length > 0) return refuse("No orders landed. Aim damage shots at buildings and putty at your live troops.");
+    if (shots.length > 0) return refuse("No orders landed. Aim damage shots at buildings, Goo Jam at towers or bunkers and putty at your live troops.");
     return refuse("The drop zone overlaps a standing building. Try open ground.");
   }
   if (w.now !== now || !isCurrentSite(w, site)) return refuse("The yard changed while the battle was running. Scout it again.");

@@ -21,6 +21,7 @@ import { typeName } from "@/game/yard/planner/summary";
 import { maxHealthOn, type YardBuilding } from "@/game/yard/yardModel";
 import { CHAMPION_CAGE_TYPE } from "@/game/yard/championModel";
 import { HCC_TYPE, hccLimits } from "@/game/monsters/hatchPlan";
+import { bombSize } from "@/ui/attack/bombSize";
 import { resourceKeyOf, type ResourceKey } from "@/ui/resourceIcon";
 
 /**
@@ -322,6 +323,16 @@ export const bombResources = (catapultLevel: number): ResourceKey[] => {
   return keys;
 };
 
+/**
+ * The biggest Goo Jam a catapult at this level fires, and how long it holds a
+ * wild monster yard (half that on a player's): "Huge, 15 s". One size a level,
+ * so every upgrade has something to show, level 4 too.
+ */
+export const jamSize = (catapultLevel: number): string => {
+  const best = BOMBS.filter((bomb) => bomb.jam !== undefined && bomb.catapultLevel <= catapultLevel).at(-1);
+  return best ? `${bombSize(best.id)}, ${best.jam} s` : "None";
+};
+
 const catapultRows = (building: YardBuilding, kind: YardKind): InfoRow[] => {
   const level = shownLevel(building);
   const nextLevel = nextLevelOf(building, kind);
@@ -331,6 +342,7 @@ const catapultRows = (building: YardBuilding, kind: YardKind): InfoRow[] => {
       { resources: bombResources(level) },
       nextLevel !== null ? { resources: bombResources(nextLevel) } : null,
     ),
+    row("Goo Jam", text(jamSize(level)), nextLevel !== null ? text(jamSize(nextLevel)) : null),
   ];
 };
 

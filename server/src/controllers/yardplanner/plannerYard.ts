@@ -15,7 +15,7 @@ import { flingerClockOf, type FlingerClock } from "../../services/yard/derivedLe
 import { notInOutpostErr, notYourYardErr } from "../../services/yard/yardErrors.js";
 import { yardKindOf, type YardKind } from "../../services/yardplanner/costs.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
-import { lockInfernoRow, lockOwnYard } from "../yard/yardAction.js";
+import { catchUpLockedRow, lockInfernoRow, lockOwnYard } from "../yard/yardAction.js";
 import { countAfterCommit } from "../../services/alliance/allianceProgress.js";
 import { pruneFiredTraps } from "../../services/yardplanner/firedTraps.js";
 
@@ -73,17 +73,21 @@ const targetOf = (user: User, raw: unknown): string | undefined => {
  * @param user - The caller (`ctx.authUser`).
  * @param raw - The request body, which may carry `baseid`.
  * @param run - The route's work, given the yard and the request's `now`.
+ * @param options.lockMain - Run the main yard under its row lock and caught up,
+ *   refused while it is attacked or raided, as an outpost always is: for a
+ *   route that charges for what a yard action also sells (`rearmTraps.ts`).
  * @returns What `run` returned.
  */
 export const onPlannerYard = async <T>(
   user: User,
   raw: unknown,
-  run: (save: Save, now: number) => T
+  run: (save: Save, now: number) => T,
+  options: { lockMain?: boolean } = {}
 ): Promise<T> => {
   await postgres.em.populate(user, ["save"]);
   const baseid = targetOf(user, raw);
 
-  if (baseid === undefined) {
+  if (baseid === undefined && !options.lockMain) {
     const save = user.save!;
     // Compared once `run` and the flush are done, so a layout or upgrade
     // batch that moves the Flinger's level invalidates the Map Room 2 fog
@@ -103,9 +107,13 @@ export const onPlannerYard = async <T>(
     const yard = await lockOwnYard(tx, user, baseid);
     const now = getCurrentDateTime();
     const flingerBefore = flingerClockOf(yard.save, now);
-    const completed = catchUpYard(yard.save, now);
-    // Hatches the catch-up finished count for quests, as a yard action's do.
-    if (!yard.inferno) recordQuests(yard.main, now, jobQuestEvents(completed));
+    if (yard.save === yard.main) {
+      await catchUpLockedRow(tx, yard.main, now);
+    } else {
+      const completed = catchUpYard(yard.save, now);
+      // Hatches the catch-up finished count for quests, as a yard action's do.
+      if (!yard.inferno) recordQuests(yard.main, now, jobQuestEvents(completed));
+    }
     const batchResult = run(yard.save, now);
     pruneFiredTraps(yard.save);
     // A Resource Pod an Apply finishes moves the Inferno caps, as a yard
@@ -115,6 +123,7 @@ export const onPlannerYard = async <T>(
     return { batchResult, flingerBefore, flingerAfter: flingerClockOf(yard.save, now), flingerYard: yard.save.baseid };
   }));
 
+  if (baseid === undefined) emitLevelChange(user.userid, user.username, playerLevelOf(user.save!));
   await invalidateSightIfFlingerClockChanged(user, result.flingerBefore, result.flingerAfter, result.flingerYard);
   return result.batchResult;
 };

@@ -65,6 +65,7 @@ const BOMB_RESOURCE: Readonly<Record<string, string>> = {
 const bombName = (id: string): string => {
   const resource = BOMB_RESOURCE[id.slice(0, 2)];
   const tier = Number(id.slice(2));
+  if (id.startsWith("gj") && Number.isInteger(tier)) return `Goo Jam (tier ${tier + 1})`;
   if (!resource || !Number.isInteger(tier)) return `${id} bomb`;
   return `${resource} bomb (tier ${tier + 1})`;
 };

@@ -304,3 +304,71 @@ describe("greyed buttons say why on a tap", () => {
   });
 });
 });
+
+describe("fame on a profile (beta 13)", () => {
+  const stats = { ...profileOf().stats, fame: 27 };
+
+  it("shows the total on the card and Give fame at the foot, with Report beside it", async () => {
+    await open(apiWith(profileOf({ stats, giveFame: { can: true }, photoVersion: 2 })));
+    expect(q(".pcard__fame")?.getAttribute("aria-label")).toBe("Fame 27");
+    expect([...container.querySelectorAll(".profile__foot .btn")].map((one) => one.textContent)).toEqual(["⚑ Report", "Give fame"]);
+    expect(container.querySelectorAll(".profile__report")).toHaveLength(1);
+  });
+
+  it("counts it on the card and greys the button once given", async () => {
+    const giveFame = vi.fn(() => Promise.resolve({ fame: 28, giveFame: { can: false, reason: "lowLevel" } as const }));
+    openProfile({ container, userid: 2503, api: apiWith(profileOf({ stats, giveFame: { can: true } })), giveFame });
+    await flush();
+    q<HTMLButtonElement>(".fame-button")?.click();
+    q<HTMLButtonElement>('[data-reason="trade"]')?.click();
+    q<HTMLButtonElement>(".fame-give__yes")?.click();
+    await flush();
+    expect(giveFame).toHaveBeenCalledWith(2503, "trade");
+    expect(q(".pcard__fame")?.getAttribute("aria-label")).toBe("Fame 28");
+    expect(q<HTMLButtonElement>(".fame-button")?.disabled).toBe(true);
+  });
+
+  it.each([null, { can: false, reason: "unavailable" } as const])("has no foot when it never can be given (%o)", async (giveFame) => {
+    await open(apiWith(profileOf({ stats, giveFame, photoVersion: 2 })));
+    expect(q(".profile__foot")?.hidden).toBe(true);
+    expect(q(".profile .profile__report")).not.toBeNull();
+  });
+});
+
+describe("the showcase on a profile (beta 13)", () => {
+  const showcase = [
+    { id: 22, name: "Top of the Heap", shiny: 25, description: "Reach the top." },
+    { id: 23, name: "Neighbourly", shiny: 15 },
+  ];
+
+  it("a visitor sees the pinned medals with their names, and nothing at all when there are none", async () => {
+    await open(apiWith(profileOf({ showcase })));
+    const plate = q(".sc-plate")!;
+    expect(plate.tagName).toBe("DIV");
+    const [heap, secret] = plate.querySelectorAll<HTMLButtonElement>(".sc-cell");
+    const about = plate.querySelector<HTMLElement>(".sc-plate__about")!;
+    expect(about.hidden).toBe(true);
+    heap!.click();
+    expect(about.textContent).toBe("Top of the Heap: Reach the top.");
+    // A hidden achievement keeps how it is earned to itself.
+    secret!.click();
+    expect(about.textContent).toBe("Neighbourly");
+    secret!.click();
+    expect(about.hidden).toBe(true);
+    container.replaceChildren();
+    await open(apiWith(profileOf({ showcase: [] })));
+    expect(q(".profile .pcard")).not.toBeNull();
+    expect(q(".sc-plate")).toBeNull();
+  });
+
+  it("the own plate invites to pin; the preview shows what others see", async () => {
+    const own = profileOf({ own: true, photoState: ownState, showcase: [] });
+    await open(apiWith(own));
+    expect(q("button.sc-plate--empty")).not.toBeNull();
+    container.replaceChildren();
+    openProfile({ container, userid: 2503, api: apiWith(own), asOthers: true });
+    await flush();
+    expect(q(".profile .pcard")).not.toBeNull();
+    expect(q(".sc-plate")).toBeNull();
+  });
+});

@@ -65,6 +65,7 @@ const targetOf = (attack: LiveDominionAttack, storageCap: number): AttackTarget 
   cell: { col: attack.yard.x, row: attack.yard.y },
   load: {
     ...loadOf(attack.yard, attack.resources, attack.startedAt, attack.defence),
+    ...(attack.lootextras && { lootextras: attack.lootextras }),
     attackerhealth: Object.fromEntries(attack.attackerChampions.map(({ t, hp }) => [t, hp])),
   },
   roster: {

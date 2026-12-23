@@ -3,6 +3,8 @@ import {
   openAchievements,
   openSettings,
   openYourCard,
+  openFullCard,
+  openShowcaseProfile,
   openBaiterPreview,
   openBrukwarBoard,
   openBrukwarIntro,
@@ -25,6 +27,7 @@ import {
   openFrostReveal,
   openFrostmawDialogue,
   openGraphicsStopped,
+  openLockerStory,
   openLongTitle,
   openMapFilter,
   openMoveTray,
@@ -41,6 +44,8 @@ import {
   pressDock,
 } from "./game";
 
+import { openAttacks, openConversation, openEmojiPicker, openMessagesList } from "./messages";
+
 /**
  * Every window the layout check opens on the own yard.
  *
@@ -49,7 +54,7 @@ import {
  * window that opens but breaks a rule fails. `items` names the list's items
  * when a sandbox yard always has some (checked as the window opens, not on
  * every tab, since a tab may be empty);
- * windows that may be empty on a fresh account (Mail, Friends, Alerts,
+ * windows that may be empty on a fresh account (Friends, Alerts,
  * Defences, Quests) only need something drawn, an empty-state line counts.
  */
 export interface WindowCase {
@@ -216,13 +221,45 @@ export const WINDOWS: readonly WindowCase[] = [
     tabs: true,
     open: openShop,
   },
+  // Messages (beta 13): a tab of the chat, in Mail's place; its list, a conversation, the emoji picker over it.
   {
-    id: "mail",
-    label: "Mail",
-    panel: ".mail-screen",
-    items: null,
-    tabs: true,
-    open: dock("mail"),
+    id: "messages",
+    label: "Messages",
+    panel: ".chat-box--open",
+    items: ".messages__item",
+    tabs: false,
+    list: ".messages__plate",
+    listReachable: true,
+    inSight: '.chat-box__room[data-room="messages"]',
+    open: openMessagesList,
+  },
+  {
+    id: "conversation",
+    label: "A conversation",
+    panel: ".chat-box--open",
+    items: ".messages__line",
+    tabs: false,
+    list: ".messages__plate",
+    inSight: ".messages__back, .messages__more, .emoji-button",
+    open: openConversation,
+  },
+  {
+    id: "emoji-picker",
+    label: "Emoji picker",
+    panel: ".chat-box--open",
+    items: ".emoji-picker__emoji",
+    tabs: false,
+    list: ".emoji-picker__body",
+    inSight: ".emoji-picker__search, .emoji-picker__close, .emoji-button",
+    open: openEmojiPicker,
+  },
+  {
+    id: "attacks",
+    label: "Attacks on you",
+    panel: ".attacks-popup",
+    items: ".attacks__row",
+    tabs: false,
+    open: (page) => openAttacks(page, dock("board")),
   },
   // The monster buildings' own windows (owner, 15 Dec 2026: the Monsters
   // button and its six-tab screen are gone): each building's job first,
@@ -259,6 +296,18 @@ export const WINDOWS: readonly WindowCase[] = [
       open: (page) => openBuildingWindow(page, type),
     }),
   ),
+  {
+    // The Monster Locker's Story (owner, 22 Dec 2026, beta 13): the switch, the
+    // longest of the unlocked monsters' stories and Hatch in sight without
+    // scrolling at every size.
+    id: "locker-story",
+    label: "Monster Locker story",
+    panel: ".building-window",
+    items: ".locker-card",
+    tabs: false,
+    inSight: ".locker .champion__about-tabs, .locker .champion__story, .locker-detail__hatch",
+    open: openLockerStory,
+  },
   {
     // The Champion Cage window's Abilities view (Monster Madness crystals, 27
     // Nov 2026): four champion rows and Unlock, the first row's Unlock in sight.
@@ -354,14 +403,34 @@ export const WINDOWS: readonly WindowCase[] = [
   },
   {
     // Player cards (beta 12): "Your card" over Settings, the card and the
-    // Titles | Banners tabs on top, only the list scrolls. A new account shows
-    // No title (always there), a few locked titles and More; Banners the backyard.
+    // Titles | Banners | Showcase tabs on top (beside it on a short, wide screen),
+    // only the list scrolls. A new account shows No title (always there), a few
+    // locked titles and More; Banners the backyard; Showcase its empty places.
     id: "your-card",
     label: "Your card",
     panel: ".ycard-popup",
     items: ".title-picker__pick",
     tabs: true,
     open: openYourCard,
+  },
+  {
+    // The same at its fullest (beta 13): thirty banners, every achievement
+    // earned, a winner title, three medals and the longest names.
+    id: "your-card-full",
+    label: "Your card, full",
+    panel: ".ycard-popup",
+    items: ".title-picker__pick",
+    tabs: true,
+    open: openFullCard,
+  },
+  {
+    // A player's profile with three pinned medals, as a visitor sees it.
+    id: "profile-showcase",
+    label: "Profile with a showcase",
+    panel: ".profile-popup",
+    items: ".sc-cell",
+    tabs: false,
+    open: openShowcaseProfile,
   },
   {
     id: "alliance",
@@ -631,14 +700,14 @@ export const WINDOWS: readonly WindowCase[] = [
   {
     // "Call the repairman!" (owner, 9 Dec 2026) at a three-figure count: the
     // monster, both lines of words and both answers in sight at every size.
-    // No close button, as Flash's: Start the repairs is its way out.
+    // No close button, as Flash's: Repair now is its way out.
     id: "damage-window",
     label: "Call the repairman!, 137 damaged buildings",
     panel: ".damage-window",
     items: null,
     tabs: false,
     closeButton: ".damage-window__start",
-    inSight: ".damage-window__picture, .damage-window__words, .damage-window__actions > .btn",
+    inSight: ".damage-window__picture, .damage-window__words, .damage-window .arm-all, .damage-window__actions > .btn",
     open: openDamageWindow,
   },
   // The pop-ups that open on their own (window roll-out batch 8, owner 18 Dec
@@ -688,6 +757,26 @@ export const WINDOWS: readonly WindowCase[] = [
     inSight: ".workers-busy__crew, .workers-busy__buttons > .btn",
     open: (page) => openPopupPreview(page, "__workersBusy", ".workers-busy"),
   },
+  // The login tip (beta 13): picture, question and button in sight without a scroll, with a long
+  // monster name and, for an upgrade, a long building name and its levels.
+  {
+    id: "login-tip",
+    label: "Login tip: an empty Hatchery",
+    panel: ".login-prompt",
+    items: null,
+    tabs: false,
+    inSight: ".login-prompt__art, .login-prompt__ask, .login-prompt__go",
+    open: (page) => openPopupPreview(page, "__loginTip", ".login-prompt"),
+  },
+  {
+    id: "login-tip-upgrade",
+    label: "Login tip: a building to upgrade",
+    panel: ".login-prompt",
+    items: null,
+    tabs: false,
+    inSight: ".login-prompt__art, .login-prompt__ask, .login-prompt__levels, .login-prompt__go",
+    open: (page) => openPopupPreview(page, "__loginUpgrade", ".login-prompt"),
+  },
   {
     id: "starter-kits",
     label: "Outpost Starter Kits, three kits",
@@ -706,6 +795,47 @@ export const WINDOWS: readonly WindowCase[] = [
     items: null,
     tabs: false,
     open: openLongTitle,
+  },
+  {
+    // Fame (beta 13): the four reasons, all in sight.
+    id: "give-fame",
+    label: "Give fame, the reasons",
+    panel: ".fame-popup",
+    items: ".fame-give__reason",
+    tabs: false,
+    inSight: ".fame-popup .panel__title, .fame-give__name, .fame-give__reason",
+    open: (page) => openPopupPreview(page, "__giveFame", ".fame-popup"),
+  },
+  {
+    // ...and its "are you sure", with Back and Give fame.
+    id: "give-fame-sure",
+    label: "Give fame, are you sure",
+    panel: ".fame-popup",
+    items: null,
+    tabs: false,
+    inSight: ".fame-popup .panel__title, .fame-give__plate, .fame-give__note, .fame-give__actions .btn",
+    open: (page) => openPopupPreview(page, "__giveFameSure", ".fame-popup"),
+  },
+  {
+    // Another player's profile at its busiest: the card and "Give fame" beside Report stay, the rest scrolls.
+    id: "fame-profile",
+    label: "Profile with Give fame",
+    panel: ".profile-popup",
+    items: null,
+    tabs: false,
+    inSight: ".profile-popup .panel__title, .profile-popup .pcard__fame, .profile__foot .btn",
+    open: (page) => openPopupPreview(page, "__fameProfile", ".profile-popup .pcard"),
+  },
+  {
+    // The Leaderboard's "Most helpful" tab: a full top 100 and the player's own row under it.
+    id: "fame-board",
+    label: "Leaderboard, Most helpful",
+    panel: ".leaderboard-popup",
+    items: ".leaderboard__row",
+    tabs: false,
+    allTabs: true,
+    inSight: ".leaderboard-popup .panel__title, .leaderboard__tabs .tabs__tab",
+    open: (page) => openPopupPreview(page, "__fameBoard", ".leaderboard-popup .leaderboard__row"),
   },
   {
     // Brukkarg War's leaderboard (beta 12): a full top 100 with long names
@@ -927,7 +1057,7 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".wl-helped-note",
     items: null,
     tabs: false,
-    inSight: ".wl-helped-note .panel__title, .wl-helped-note__line, .wl-helped-note__ok",
+    inSight: ".wl-helped-note .panel__title, .wl-helped-note__line, .wl-helped-note .fame-button, .wl-helped-note__ok",
     open: (page) => openWastelandRoom(page, "modern", true),
   },
   {
@@ -936,7 +1066,7 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".wl-helped-note",
     items: null,
     tabs: false,
-    inSight: ".wl-helped-note .panel__title, .wl-helped-note__line, .wl-helped-note__ok",
+    inSight: ".wl-helped-note .panel__title, .wl-helped-note__line, .wl-helped-note .fame-button, .wl-helped-note__ok",
     open: (page) => openWastelandRoom(page, "classic", true),
   },
   {

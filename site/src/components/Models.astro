@@ -1,0 +1,259 @@
+---
+import { champions, type Champion } from "../data/champions";
+interface Props {
+  towers?: boolean;
+  featured?: Champion;
+}
+const { towers = false, featured } = Astro.props;
+const models = towers
+  ? [1, 4, 7].map((level) => ({ name: "sniper" + level, label: "Level " + level, angle: 0 }))
+  : (featured ? [featured] : champions).map(({ slug, name, angle }) => ({ name: slug, label: name, angle }));
+---
+
+<div class:list={["exhibit", { towers, featured: !!featured }]}>
+  {!featured && <p hidden>Drag sideways or use the arrows to turn a {towers ? "tower" : "champion"}.</p>}
+  <div class="models">
+    {models.map(({ name, label, angle }) => (
+      <figure data-model={name} data-angle={angle}>
+        <button class="model" aria-label={"Turn " + label + " in 3D"} disabled>
+          <img
+            src={"/models/" + name + ".webp"}
+            alt={label}
+            width={towers ? 440 : 640}
+            height={towers ? 800 : 640}
+            loading="lazy"
+            draggable="false"
+          />
+        </button>
+        <figcaption>
+          <button hidden aria-label={"Turn " + label + " left"}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M16 4 7 12l9 8" />
+            </svg>
+          </button>
+          <span>{featured ? "Drag to turn" : label}</span>
+          <button hidden aria-label={"Turn " + label + " right"}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 4l9 8-9 8" />
+            </svg>
+          </button>
+        </figcaption>
+        <small role="status"></small>
+      </figure>
+    ))}
+  </div>
+</div>
+<script>
+  for (const figure of document.querySelectorAll<HTMLElement>("[data-model]")) {
+    const [surface, left, right] = figure.querySelectorAll("button");
+    const status = figure.querySelector("small")!;
+    const canvas = document.createElement("canvas");
+    const pictures = !!figure.closest(".towers");
+    canvas.width = pictures ? 440 : 640;
+    canvas.height = pictures ? 800 : 640;
+    const start = Number(figure.dataset.angle);
+    let angle = start;
+    let draw: ((angle: number) => void | Promise<void>) | undefined;
+    let loading = false;
+    const fallback = () => {
+      canvas.remove();
+      surface.disabled = true;
+      right.hidden = left.hidden = true;
+      status.textContent = "3D unavailable";
+    };
+    canvas.addEventListener("webglcontextlost", fallback);
+    const turn = async (delta: number) => {
+      angle += delta;
+      if (draw) return draw(angle);
+      if (loading || surface.disabled) return;
+      loading = true;
+      status.textContent = "Loading 3D…";
+      try {
+        const { turntable } = pictures ? await import("./frames") : await import("./turn");
+        draw = await turntable(canvas, figure.dataset.model!);
+        if (surface.disabled) return;
+        // The poster stays until the first turn is drawn.
+        await draw(angle);
+        surface.append(canvas);
+        status.textContent = "";
+      } catch {
+        fallback();
+      }
+    };
+    const hint = figure.closest(".exhibit")!.querySelector("p");
+    if (hint) hint.hidden = false;
+    surface.disabled = left.hidden = right.hidden = false;
+    left.onclick = () => turn(-30);
+    right.onclick = () => turn(30);
+    let origin = 0,
+      last = 0,
+      dragging = false;
+    surface.onpointerdown = (e) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      surface.setPointerCapture(e.pointerId);
+      origin = last = e.clientX;
+      dragging = false;
+    };
+    surface.onpointermove = (e) => {
+      if (!surface.hasPointerCapture(e.pointerId)) return;
+      if (!dragging && Math.abs(e.clientX - origin) < 8) return;
+      dragging = true;
+      turn(((e.clientX - last) * 240) / surface.clientWidth);
+      last = e.clientX;
+    };
+    surface.onclick = (e) => {
+      if (!dragging || !e.detail) turn(30);
+    };
+    figure.onkeydown = (e) => {
+      if (e.key === "ArrowRight") turn(30);
+      else if (e.key === "ArrowLeft") turn(-30);
+      else if (e.key === "Home") turn(start - angle);
+      else return;
+      e.preventDefault();
+    };
+  }
+</script>
+<style>
+  .exhibit p {
+    margin: 12px auto 0;
+    text-align: center;
+  }
+  .models {
+    display: flex;
+    align-items: end;
+    justify-content: center;
+    gap: 1%;
+    margin: 12px auto 18px;
+  }
+  figure {
+    width: 24%;
+    position: relative;
+  }
+  .model {
+    display: block;
+    width: 100%;
+    position: relative;
+    cursor: grab;
+    touch-action: pan-y pinch-zoom;
+    user-select: none;
+    -webkit-touch-callout: none;
+    filter: drop-shadow(0 9px 6px #10090042);
+  }
+  .model:active {
+    cursor: grabbing;
+  }
+  .model:disabled {
+    cursor: default;
+  }
+  .model img {
+    pointer-events: none;
+    width: 100%;
+  }
+  .model:has(canvas) img {
+    visibility: hidden;
+  }
+  .model :global(canvas) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+  }
+  figcaption {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font:
+      400 clamp(17px, 2vw, 24px) Titan,
+      sans-serif;
+  }
+  figcaption button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    color: var(--link);
+  }
+  figcaption button:hover {
+    background: #95732940;
+    border-radius: 50%;
+  }
+  svg {
+    width: 21px;
+    stroke: currentColor;
+    stroke-width: 3;
+    fill: none;
+  }
+  small {
+    display: block;
+    text-align: center;
+  }
+  .towers figure {
+    width: 32%;
+  }
+  /* One scale for all three, so a higher level stands taller. */
+  .towers .model {
+    width: min(100%, 240px);
+    margin-inline: auto;
+  }
+  .towers figcaption {
+    font-size: 17px;
+    flex-wrap: wrap;
+  }
+  :global(article) .models {
+    flex-wrap: wrap;
+  }
+  :global(article) .exhibit:not(.towers) figure {
+    width: 46%;
+  }
+  @media (max-width: 850px) {
+    .models {
+      flex-wrap: wrap;
+    }
+    figure {
+      width: 49%;
+    }
+  }
+  @media (max-width: 620px) {
+    .towers figcaption {
+      font: 900 16px Nunito;
+    }
+    .towers figcaption button {
+      order: 1;
+      width: 50%;
+    }
+  }
+  @media (max-width: 365px) {
+    figcaption {
+      font: 900 15px Nunito;
+    }
+  }
+  .featured .models {
+    margin: 0;
+  }
+  .featured figure {
+    width: 100%;
+  }
+  .featured figcaption {
+    font:
+      900 17px Nunito,
+      sans-serif;
+    gap: 10px;
+    margin: 0;
+    text-shadow: 0 2px 5px #090612;
+  }
+  .featured figcaption:has(button[hidden]) {
+    display: none;
+  }
+  .featured figcaption button {
+    background: #100a1359;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+  }
+  .featured figcaption button:hover {
+    background: var(--link);
+    color: #150f09;
+  }
+  .featured small:not(:empty) {
+    margin-top: 8px;
+  }
+</style>

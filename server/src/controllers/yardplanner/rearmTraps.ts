@@ -23,9 +23,11 @@ import type { KoaController } from "../../utils/KoaController.js";
  * traps answer are struck off as they are rebuilt, so the planner's "Re-arm
  * traps" count goes down rather than offering the same spot twice.
  *
- * Old `buildinghealthdata` zeros for the ids the fired traps used are left
- * where they are: the Flash client keys health by the buildings it holds and
- * ignores the rest (decision Q9).
+ * Only pages from before Beta 13 call it: a used trap is armed by
+ * `POST /bm/yard/traps/arm` now. A position that names a used trap arms that
+ * one here too (`services/yardplanner/trapRearm.ts`). It takes the main row's
+ * lock, as the new route does, so the two together never charge twice, and
+ * neither runs during an attack.
  *
  * A trap may go where a mushroom stands: the mushroom pops up on free ground
  * (#263) and the answer carries `mushrooms`.
@@ -43,7 +45,7 @@ export const rearmTraps: KoaController = async (ctx) => {
   const traps = parseTrapPlacements(body.traps);
 
   const answer = await onPlannerYard(user, ctx.request.body, (save, now) =>
-    rearmTrapsOn(save, traps, now)
+    rearmTrapsOn(save, traps, now), { lockMain: true }
   );
 
   ctx.status = Status.OK;
@@ -62,6 +64,7 @@ const rearmTrapsOn = (save: Save, traps: readonly TrapPlacement[], now: number) 
   const plan = planTrapRearm(save, traps);
 
   save.buildingdata = plan.buildingdata;
+  save.buildinghealthdata = plan.buildinghealthdata;
   save.firedtraps = plan.firedtraps;
   save.resources = updateResources(
     debitOf(plan.cost),

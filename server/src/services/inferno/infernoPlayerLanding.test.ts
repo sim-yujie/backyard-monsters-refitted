@@ -578,6 +578,159 @@ const checkpoint = async (tick = 900, log = SCRATCH) => {
   return ctx.body;
 };
 
+/**
+ * What a Magma producer holds is its own, not yet in the bank. An attacker who
+ * empties it is paid for it, and it leaves the producer (bug #119: the battle
+ * showed 31K Magma looted from producers over an empty bank, none was paid,
+ * and the producers stayed full).
+ */
+describe("loot out of the producers (bug #119)", () => {
+  const FULL = { "60": 5_670, "61": 5_670, "62": 2_160, "63": 2_160 };
+  const ALL = 15_660;
+  const none = { r1: 0, r2: 0, r3: 0, r4: 0 };
+
+  /** Four full Magma producers on the defender's yard, and what the bank holds. */
+  const producers = (bank: Partial<typeof none> = {}) => {
+    Object.entries(FULL).forEach(([id, st], at) => {
+      target.buildingdata[id] = { t: 4, id: Number(id), l: st === 5_670 ? 3 : 2, X: -200 + at * 100, Y: 400, st, pr: 0 };
+    });
+    defenderMain.iresources = { ...none, ...bank };
+    startSession({ ...none, ...bank });
+  };
+  const held = () => Object.keys(FULL).map((id) => target.buildingdata[id].st);
+  const land = async (magma: number, lost = magma) => {
+    const ctx = finalSave({ attackloot: JSON.stringify({ r4: magma }), resources: JSON.stringify({ r4: -lost }) });
+    expect(await run(ctx)).toBeNull();
+    return ctx.body.player!;
+  };
+  const taken = (extra: Partial<AbandonedOutcome> = {}): Partial<AbandonedOutcome> => ({
+    damage: 100,
+    attackloot: { ...none, r4: ALL },
+    defenderDelta: { ...none, r4: -ALL },
+    harvesterLoss: { ...FULL },
+    ...extra,
+  });
+
+  test("the bank is empty: the attacker is paid out of the producers, which are left empty", async () => {
+    producers();
+    canned = taken();
+    const player = await land(ALL);
+    expect(player.loot.r4).toBe(ALL);
+    expect(player.lootcredited.r4).toBe(ALL);
+    expect(userSave.iresources.r4).toBe(ALL);
+    expect(inferno.points).toBe(String(ALL));
+    expect(held()).toEqual([0, 0, 0, 0]);
+    expect(defenderMain.iresources.r4).toBe(0);
+    expect(notices[0]!.message).toContain("15,660 Magma");
+  });
+
+  test("the bank pays its own part only, never the producers' again", async () => {
+    producers({ r4: 9_000 });
+    canned = taken({ attackloot: { ...none, r4: ALL + 1_000 }, defenderDelta: { ...none, r4: -(ALL + 1_000) } });
+    const player = await land(ALL + 1_000);
+    expect(player.lootcredited.r4).toBe(ALL + 1_000);
+    expect(defenderMain.iresources.r4).toBe(8_000);
+    expect(held()).toEqual([0, 0, 0, 0]);
+  });
+
+  test("the attacker's Sulfur is full: only Sulfur is lost, Magma is paid", async () => {
+    producers({ r3: 3_000 });
+    const cap = infernoStorageCap(inferno as never);
+    userSave.iresources.r3 = cap;
+    canned = taken({ attackloot: { ...none, r3: 500, r4: ALL }, defenderDelta: { ...none, r3: -500, r4: -ALL } });
+    const ctx = finalSave({
+      attackloot: JSON.stringify({ r3: 500, r4: ALL }),
+      resources: JSON.stringify({ r3: -500, r4: -ALL }),
+    });
+    expect(await run(ctx)).toBeNull();
+    expect(ctx.body.player!.loot).toEqual({ ...none, r3: 500, r4: ALL });
+    expect(ctx.body.player!.lootcredited).toEqual({ ...none, r4: ALL });
+    expect(defenderMain.iresources.r3).toBe(2_500);
+  });
+
+  test("a low-level attacker keeps the bonus on producer loot; the defender pays without it", async () => {
+    producers();
+    const stored = JSON.parse(store.get(infernoPlayerSessionKey(TARGET_SAVEID))!);
+    stored.session = JSON.stringify({ ...JSON.parse(stored.session), attackerlevel: 10 });
+    store.set(infernoPlayerSessionKey(TARGET_SAVEID), JSON.stringify(stored));
+    canned = taken({ attackloot: { ...none, r4: 20_358 } });
+    const player = await land(20_358, ALL);
+    expect(player.loot.r4).toBe(ALL);
+    expect(player.lootcredited.r4).toBe(20_358); // 15,660 and 30% more
+    expect(held()).toEqual([0, 0, 0, 0]);
+  });
+
+  test("a battle that ended earlier on the page takes only what the page took", async () => {
+    producers();
+    canned = taken();
+    const player = await land(6_000);
+    expect(player.lootcredited.r4).toBe(6_000);
+    expect(held()).toEqual([0, 5_340, 2_160, 2_160]);
+  });
+
+  test("a producer gives up no more than it holds at the landing", async () => {
+    producers();
+    canned = taken();
+    target.buildingdata["60"].st = 100;
+    const player = await land(ALL);
+    expect(player.lootcredited.r4).toBe(ALL - 5_570);
+    expect(held()).toEqual([0, 0, 0, 0]);
+  });
+
+  test("with the defender's main row gone, the producers still pay for what they gave", async () => {
+    producers();
+    defenderMain = null as never;
+    canned = taken();
+    expect((await land(ALL)).lootcredited.r4).toBe(ALL);
+    expect(held()).toEqual([0, 0, 0, 0]);
+  });
+
+  /** For the real battle: ten monsters dropped beside the first Magma producer. */
+  const NEAR = { v: 1, seed: 7, events: [{ kind: "fling", t: 40, x: -200, y: 480, r: 100, monsters: { IC1: 10 } }] };
+
+  test("the server's own battle says what each producer gave; a second attack finds it gone", async () => {
+    producers();
+    const claim = {
+      flinglog: JSON.stringify(NEAR),
+      attackloot: JSON.stringify({ r4: 99_999 }),
+      resources: JSON.stringify({ r4: 0 }),
+    };
+    const before = held().reduce((sum: number, st: number) => sum + st, 0);
+    const first = finalSave(claim);
+    expect(await run(first)).toBeNull();
+    const paid = first.body.player!.lootcredited.r4;
+    expect(paid).toBeGreaterThan(0);
+    const left = held().reduce((sum: number, st: number) => sum + st, 0);
+    expect(before - left).toBe(paid);
+
+    // Again and again: all of it together is never more than was there.
+    let total = paid;
+    for (let attack = 0; attack < 3; attack++) {
+      inferno.monsters = { housed: { ...ARMY } };
+      target.buildinghealthdata = {};
+      startSession(none);
+      const next = finalSave(claim);
+      expect(await run(next)).toBeNull();
+      total += next.body.player!.lootcredited.r4;
+    }
+    expect(total).toBe(before - held().reduce((sum: number, st: number) => sum + st, 0));
+    expect(total).toBeLessThanOrEqual(ALL);
+  });
+
+  test("an attack left without its final save pays the same way", async () => {
+    producers();
+    canned = taken();
+    await checkpoint(900);
+    expect(await closeInfernoPlayerAttack(TARGET_SAVEID, "test")).toBe("landed");
+    expect(userSave.iresources.r4).toBe(ALL);
+    expect(inferno.points).toBe(String(ALL));
+    expect(held()).toEqual([0, 0, 0, 0]);
+    // The late save of the same attack lands nothing more.
+    expect((await land(ALL)).lootcredited.r4).toBe(ALL);
+    expect(userSave.iresources.r4).toBe(ALL);
+  });
+});
+
 describe("an attack left without its final save (owner, 27 Oct)", () => {
   test("its checkpoints are kept under the Inferno key, never the surface finaliser's", async () => {
     startSession();

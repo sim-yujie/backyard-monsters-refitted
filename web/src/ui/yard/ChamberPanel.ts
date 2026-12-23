@@ -23,7 +23,7 @@ import type { YardStore } from "@/game/yard/YardStore";
 import { formatAmount, formatCountdown } from "@/ui/format";
 import { gameIcon } from "@/ui/gameIcon";
 import "@/ui/styles/champion.css";
-import { FREEZE_SHORT, actHint, actTile, frost } from "./ChampionPanel";
+import { FREEZE_SHORT, actHint, actTile, buffWord, frost } from "./ChampionPanel";
 import { refusalText } from "@/ui/dom";
 
 /**
@@ -214,7 +214,7 @@ export class ChamberPanel {
     const title = document.createElement("strong");
     title.className = "chamber-card__name";
     title.textContent = name;
-    open.append(frame(entry, level, caged ? "caged" : "frozen"), title, keyStats(stats));
+    open.append(frame(entry, level, caged ? "caged" : "frozen"), title, keyStats(entry.id, stats));
     item.append(open, this.actButton(card, view, "compact"));
     return item;
   }
@@ -404,7 +404,7 @@ export class ChamberPanel {
     }
     const words = document.createElement("div");
     words.className = "chamber-detail__words";
-    words.append(level, statChips(one.stats, health, max), fed);
+    words.append(level, statChips(one.entry.id, one.stats, health, max), fed);
     const hint = actHint();
     const act = this.actButton(card, view, "tile", hint);
     const acts = document.createElement("div");
@@ -487,14 +487,14 @@ const frame = (entry: ChampionEntry, level: number, state: "caged" | "frozen", e
 };
 
 /** The card's two numbers: health, then damage, or the buff for a champion that buffs (Fomor). */
-const keyStats = (stats: ChampionStats): HTMLElement => {
+const keyStats = (id: string, stats: ChampionStats): HTMLElement => {
   const list = document.createElement("ul");
   list.className = "champion__stats chamber-card__stats";
   list.setAttribute("aria-label", "Stats");
   list.append(
     chip("health", `Health ${formatAmount(stats.health)}`, gameIcon("health", { size: 16, label: "Health", tooltip: false }), short(stats.health)),
     stats.buff > 0
-      ? chip("buff", `Buff ${stats.buff}%`, "Buff ", `${stats.buff}%`)
+      ? chip("buff", `${buffWord(id)} ${stats.buff}%`, `${buffWord(id)} `, `${stats.buff}%`)
       : chip("damage", `Damage ${formatAmount(stats.damage)}`, gameIcon("damage", { size: 16, label: "Damage", tooltip: false }), short(stats.damage)),
   );
   return list;
@@ -573,7 +573,7 @@ const arrow = (side: "prev" | "next", label: string, onPress: () => void): HTMLB
 export { arrow as chamberArrow, compactAct as chamberActionButton, frame as chamberFrame, keyStats as chamberKeyStats };
 
 /** Health, damage and speed as painted-icon chips; Buff (no icon yet) by its word, when it has one. */
-const statChips = (stats: ChampionStats, health: number, maxHealth: number): HTMLElement => {
+const statChips = (id: string, stats: ChampionStats, health: number, maxHealth: number): HTMLElement => {
   const list = document.createElement("ul");
   list.className = "champion__stats chamber-card__stats";
   list.setAttribute("aria-label", "Stats");
@@ -594,7 +594,7 @@ const statChips = (stats: ChampionStats, health: number, maxHealth: number): HTM
     ),
     chip("speed", `Speed ${speed}`, gameIcon("speed", { size: 16, label: "Speed", tooltip: false }), speed),
   );
-  if (stats.buff > 0) list.append(chip("buff", `Buff ${stats.buff}%`, "Buff ", `${stats.buff}%`));
+  if (stats.buff > 0) list.append(chip("buff", `${buffWord(id)} ${stats.buff}%`, `${buffWord(id)} `, `${stats.buff}%`));
   return list;
 };
 

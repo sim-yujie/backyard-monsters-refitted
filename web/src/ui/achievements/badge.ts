@@ -3,11 +3,10 @@ import { artUrl } from "@/artUrl";
 
 /**
  * Every achievement has a painted badge (#298): seventeen from beta.4, Huge Rage (9) added then, and in
- * beta 7 the Inferno five, Better Together and the five hidden ones (14, 18-21, 23-27).
+ * beta 7 the Inferno five, Better Together and the five hidden ones (14, 18-21, 23-27), and beta 13's
+ * twenty (28-47). A new achievement without one gets the CSS medal with a cup.
  */
-export const PAINTED: ReadonlySet<number> = new Set([
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
-]);
+export const PAINTED: ReadonlySet<number> = new Set(Array.from({ length: 47 }, (_, index) => index + 1));
 
 /**
  * The painted badge for an achievement: its symbol on a round medal whose rim
@@ -24,8 +23,8 @@ const cup = (): HTMLElement => {
 
 /**
  * An achievement's badge: the painted medal when there is one, else the CSS
- * medal (also its fallback should the picture fail to load). Bronze, silver
- * or gold by reward; grey while not earned.
+ * medal with a cup (also the fallback should the picture fail to load).
+ * Bronze, silver or gold by reward; grey while not earned.
  */
 export const achievementBadge = (id: number, tier: BadgeTier, earned: boolean): HTMLElement => {
   const badge = document.createElement("span");
@@ -37,8 +36,8 @@ export const achievementBadge = (id: number, tier: BadgeTier, earned: boolean): 
     badge.append(cup());
     return badge;
   }
-  badge.classList.add("ach-badge--art");
   const art = document.createElement("img");
+  badge.classList.add("ach-badge--art");
   art.className = "ach-badge__art";
   art.src = badgeArtUrl(id);
   art.alt = "";

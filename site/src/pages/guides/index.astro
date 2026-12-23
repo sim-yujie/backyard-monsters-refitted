@@ -1,116 +1,78 @@
 ---
 import Base from "../../layouts/Base.astro";
 import { getCollection } from "astro:content";
+import { topics } from "../../data/topics";
 
-const guides = (await getCollection("guides", ({ data }) => !data.draft)).sort((a, b) => a.data.order - b.data.order);
+const guides = (await getCollection("guides", ({ data }) => !data.draft)).sort(
+  (a, b) => a.data.order - b.data.order,
+);
 ---
 
 <Base
   title="Guides"
-  description="How to play Backyard Monsters Revamped: short guides to building, monsters, defence and raiding."
+  heading="How to play"
+  description="Guides to Backyard Monsters Revamped, from your first raid with Bob to the Inferno."
   current="guides"
 >
-  <header class="page-head">
-    <div class="wrap">
-      <span class="eyebrow">Guides</span>
-      <h1>How to play</h1>
-      <p>Short guides to take you from your first Twig Snapper to your first big raid.</p>
+  <div class="inner reading">
+    <nav class="contents" aria-label="Guide topics">
+      {topics.map(({ title, icon }) => (
+        <a href={"#" + icon}>{title}</a>
+      ))}
+    </nav>
+    <div>
+      {topics.map(({ title, icon }) => (
+        <section id={icon}>
+          <h2>
+            <img src={"/images/yard/" + icon + ".webp"} width="60" height="60" alt="" />
+            {title}
+          </h2>
+          {guides
+            .filter((g) => g.data.topic === title)
+            .map(({ id, data }) => (
+              <a class="entry" href={"/guides/" + id + "/"}>
+                <div>
+                  <strong>{data.title}</strong>
+                  <p>{data.description}</p>
+                </div>
+                <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m8 4 9 8-9 8" fill="none" stroke="currentColor" stroke-width="3" />
+                </svg>
+              </a>
+            ))}
+        </section>
+      ))}
     </div>
-  </header>
-
-  <div class="wrap page-body">
-    <ol class="guide-list">
-      {
-        guides.map((guide, i) => (
-          <li>
-            <a class="guide-card" href={`/guides/${guide.id}/`}>
-              {guide.data.icon && <img src={guide.data.icon} alt="" width="360" height="240" loading="lazy" />}
-              <div class="guide-card__body">
-                <span class="guide-card__step">Guide {i + 1}</span>
-                <h2>{guide.data.title}</h2>
-                <p>{guide.data.description}</p>
-              </div>
-            </a>
-          </li>
-        ))
-      }
-    </ol>
   </div>
 </Base>
-
 <style>
-  .guide-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    gap: 20px;
+  section + section {
+    margin-top: 56px;
   }
-
-  .guide-card {
+  h2,
+  .entry {
     display: flex;
-    flex-direction: column;
-    height: 100%;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    overflow: hidden;
+    align-items: center;
+    gap: 16px;
+  }
+  h2 {
+    font-size: clamp(26px, 3vw, 38px);
+    margin-bottom: 6px;
+  }
+  .entry {
+    padding: 18px 0;
+    border-bottom: 1px solid #52441755;
+    justify-content: space-between;
     text-decoration: none;
-    color: var(--text);
-    transition:
-      transform 0.15s ease,
-      border-color 0.15s ease;
   }
-
-  .guide-card:hover {
-    transform: translateY(-3px);
-    border-color: var(--accent-line);
-    color: var(--text);
+  .entry strong {
+    color: var(--link);
+    font-size: 1.22em;
   }
-
-  .guide-card img {
-    width: 100%;
-    aspect-ratio: 2 / 1;
-    object-fit: cover;
+  .entry:hover strong {
+    text-decoration: underline;
   }
-
-  .guide-card__body {
-    padding: 18px 22px 22px;
-  }
-
-  .guide-card__step {
-    font-family: var(--font-display);
-    color: var(--accent);
-    font-size: 0.9rem;
-  }
-
-  .guide-card h2 {
-    font-size: 1.4rem;
-    margin: 4px 0 8px;
-  }
-
-  .guide-card p {
-    margin: 0;
-    color: var(--text-secondary);
-    font-size: 1rem;
-  }
-
-  @media (max-width: 560px) {
-    .guide-list {
-      grid-template-columns: 1fr;
-    }
-
-    .guide-card__body {
-      padding: 14px 16px;
-    }
-
-    .guide-card h2 {
-      font-size: 1.15rem;
-    }
-
-    .guide-card p {
-      font-size: 0.93rem;
-    }
+  svg {
+    flex: none;
   }
 </style>

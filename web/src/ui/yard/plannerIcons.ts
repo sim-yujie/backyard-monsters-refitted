@@ -3,7 +3,7 @@ import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 /**
  * The faces of the planner's icon buttons (owner, 2026-11-04: "Undo redo can
  * be converted to icon buttons. Same for select, box and find", and Upgrade
- * walls and Re-arm traps as symbols).
+ * walls as symbols).
  *
  * Each button shows its painted icon from `GAME_ICONS`; the words are its
  * accessible name and tooltip, and a label beside the icon only in a phone's
@@ -12,7 +12,7 @@ import { gameIcon, type GameIconName } from "@/ui/gameIcon";
  */
 
 /** The icon buttons, by the name their painted icon will have. */
-export type PlannerIcon = "undo" | "redo" | "select" | "box" | "find" | "wallupgrade" | "rearm" | "snapshot";
+export type PlannerIcon = "undo" | "redo" | "select" | "box" | "find" | "wallupgrade" | "snapshot";
 
 interface Words {
   /** The button's name: its face until it is painted, and its label always. */
@@ -28,7 +28,6 @@ export const PLANNER_ICON_WORDS: Readonly<Record<PlannerIcon, Words>> = {
   box: { words: "Box" },
   find: { words: "Find" },
   wallupgrade: { words: "Upgrade walls" },
-  rearm: { words: "Re-arm traps" },
   // The yard picture (owner, 2026-11-11), a painted camera since 12 Nov.
   snapshot: { words: "Yard picture", short: "Picture" },
 };
@@ -41,7 +40,7 @@ export const painted =
 
 /**
  * Each button's painted icon (art/planner-icons, 4 Nov). The owner picked
- * the second look for select, box and re-arm (`select2`, `box2`, `rearm2`).
+ * the second look for select and box (`select2`, `box2`).
  * A button left out of this map shows its words instead.
  */
 const PAINTED: Partial<Record<PlannerIcon, () => HTMLElement>> = {
@@ -51,7 +50,6 @@ const PAINTED: Partial<Record<PlannerIcon, () => HTMLElement>> = {
   box: painted("box2"),
   find: painted("find"),
   wallupgrade: painted("wallupgrade"),
-  rearm: painted("rearm2"),
   // Owner 12 Nov: "change 'yard picture' function in planner to a photo icon".
   snapshot: painted("camera"),
 };

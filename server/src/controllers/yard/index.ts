@@ -50,6 +50,7 @@ import {
 } from "./locker.js";
 import { yardMushroomPickAction } from "./mushrooms.js";
 import { yardRecycleAction } from "./recycle.js";
+import { yardArmTrapsAction } from "./armTraps.js";
 import { yardMoveAction } from "./move.js";
 import { yardRepairAction, yardRepairInstantAction } from "./repair.js";
 import { yardShopBuyAction } from "./shopBuy.js";
@@ -163,6 +164,8 @@ export const yardRoutes: YardRouteEntry[] = [
   ...noticeBoardRoutes,
   // One building moved (the Inferno's WP 1.15; the main yard and outposts too).
   { path: "move", controller: yardRoute(yardMoveAction) },
+  // Used traps armed again on their spot (Beta 13).
+  { path: "traps/arm", controller: yardRoute(yardArmTrapsAction) },
   // The Siege Lab and Siege Factory (Inferno WP 6.3, `siege.ts`).
   { path: "siege/lab/start", controller: yardRoute(yardSiegeLabStartAction) },
   { path: "siege/lab/cancel", controller: yardRoute(yardSiegeLabCancelAction) },

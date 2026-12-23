@@ -6,6 +6,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { settings } from "./settings";
+import { emptyCard, fillCard } from "./yourCard";
 import type { Profile } from "./profiles";
 import { capFrames, plainEdges } from "./frameCap";
 import { SMOOTH_GUARD_KEY, YARD_QUIET, quietYard } from "./quietYard";
@@ -243,7 +244,9 @@ const WINDOW_CLASSES = [
   ".clear-pick",
   ".defences-screen",
   ".shop-screen",
-  ".mail-screen",
+  ".attacks-popup",
+  // The chat on its Messages tab (messages.ts opens it as a window; a phone's sheet covers the dock).
+  ".chat-box--open.chat-box--messages",
   ".monsters-screen",
   ".friends-window",
   ".friends-screen",
@@ -377,6 +380,12 @@ export const closeAll = async (page: Page): Promise<void> => {
     if (size) await page.mouse.move(Math.round(size.width / 2), Math.round(size.height * 0.3));
     await result.press("Enter", { timeout: 3000 }).catch(() => undefined);
     await page.waitForTimeout(250);
+  }
+  // "Your card" and a profile open over Settings: each Escape closes the top one.
+  const stacked = page.locator(".popup-backdrop > :is(.ycard-popup, .profile-popup, .account-settings-popup)");
+  for (let round = 0; round < 3 && (await stacked.count()) > 0; round += 1) {
+    await page.keyboard.press("Escape").catch(() => undefined);
+    await page.waitForTimeout(100);
   }
   for (let round = 0; round < 4; round += 1) {
     const close = openWindows(page)
@@ -534,6 +543,34 @@ export const openYourCard = async (page: Page): Promise<boolean> => {
   await card.click();
   await page.locator(".ycard-popup .title-picker__pick").first().waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT });
   return true;
+};
+
+/** "Your card" at its fullest (`yourCard.ts`): thirty banners, every achievement, three medals, the longest names. */
+export const openFullCard = async (page: Page): Promise<boolean> => {
+  await fillCard(page);
+  try {
+    const opened = await openYourCard(page);
+    // The lists of the other tabs load as the window opens.
+    await page.locator(".ycard-popup .ycard-banner--locked").first().waitFor({ state: "attached", timeout: BUSY_PAGE_TIMEOUT });
+    await page.locator(".ycard-popup .sc-pick").first().waitFor({ state: "attached", timeout: BUSY_PAGE_TIMEOUT });
+    return opened;
+  } finally {
+    await emptyCard(page);
+  }
+};
+
+/** That player's profile as others see it, the pinned medals under the card: Settings' "Preview". */
+export const openShowcaseProfile = async (page: Page): Promise<boolean> => {
+  await fillCard(page);
+  try {
+    if (!(await openSettings(page))) return false;
+    await page.locator("#account-settings-tab-account").click();
+    await page.locator(".own-profile__preview").click();
+    await page.locator(".profile-popup .sc-plate").waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT });
+    return true;
+  } finally {
+    await emptyCard(page);
+  }
 };
 
 export const openSettings = async (page: Page): Promise<boolean> => {
@@ -795,7 +832,7 @@ export const openRaidAlert = async (page: Page): Promise<boolean> => {
 /**
  * "Call the repairman!" (owner, 9 Dec 2026) at its busiest count, from the
  * build's preview (`__damageWindow(137)`): the real window, its answers doing
- * nothing. Closed by `closeAll` the way it opened, or by Start the repairs.
+ * nothing. Closed by `closeAll` the way it opened, or by Repair now.
  */
 export const openDamageWindow = async (page: Page): Promise<boolean> => {
   const opened = await page.evaluate(() => {
@@ -1054,6 +1091,28 @@ export const openBuildingWindow = async (page: Page, type: number): Promise<bool
     .waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT })
     .then(() => true)
     .catch(() => false);
+};
+
+const MONSTER_LOCKER = 8;
+
+/**
+ * The Monster Locker's Story view (owner, 22 Dec 2026, beta 13) on the longest
+ * story the account may read, whichever that is: the owner edits the texts.
+ */
+export const openLockerStory = async (page: Page): Promise<boolean> => {
+  if (!(await openBuildingWindow(page, MONSTER_LOCKER))) return false;
+  await page.locator('.locker [role="tab"][data-about="story"]').click();
+  return page.evaluate(() => {
+    const pick = (id: string): number => {
+      document.querySelector<HTMLElement>(`.locker-card[data-monster="${id}"]`)?.click();
+      return document.querySelector(".locker .champion__story")?.textContent?.length ?? 0;
+    };
+    const longest = [...document.querySelectorAll<HTMLElement>(".locker-card--unlocked")]
+      .map((card) => card.dataset["monster"] ?? "")
+      .map((id) => ({ id, length: pick(id) }))
+      .sort((a, b) => b.length - a.length)[0];
+    return longest !== undefined && pick(longest.id) > 0;
+  });
 };
 
 const CHAMPION_CAGE = 114;

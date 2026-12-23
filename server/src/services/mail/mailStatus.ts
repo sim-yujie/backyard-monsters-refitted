@@ -1,5 +1,7 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
+import { cutText } from "../chat/emojiText.js";
+import { ATTACK_NOTICE_TYPES } from "../maproom/v2/outpostNotices.js";
 import { DELETED_PLAYER_NAME } from "../privacy/deleteAccount.js";
 import { isGameTeamSender, isMailStaff, moderatorsAmong } from "./modMail.js";
 import { SUPPORT_SENDER, SUPPORT_SENDER_NAME, SYSTEM_SENDER, SYSTEM_SENDER_NAME } from "./systemSender.js";
@@ -34,9 +36,12 @@ export interface LatestMail {
   gm: 0 | 1;
   /** 1 for the game's own notice (an attack, a takeover). */
   notice: 0 | 1;
+  /** 1 for an attack notice, which the game shows on the Notice Board (beta 13). */
+  attack: 0 | 1;
 }
 
 export interface MailStatus {
+  /** Everything unread, attack notices too: an older page's Mail badge. */
   unread: number;
   latest: LatestMail | null;
   /** 1 when the player is a moderator or an admin: their mailbox may write to anyone (patch 6.11). */
@@ -48,7 +53,7 @@ export interface MailStatus {
 /** A message's first line, cut for the pop-up. */
 export const previewText = (text: string | null | undefined): string => {
   const line = (text ?? "").split(/\r?\n/).find((one) => one.trim() !== "")?.trim() ?? "";
-  return line.length > PREVIEW_LENGTH ? `${line.slice(0, PREVIEW_LENGTH - 1)}…` : line;
+  return line.length > PREVIEW_LENGTH ? `${cutText(line, PREVIEW_LENGTH - 1)}…` : line;
 };
 
 /** Whose name a sender goes under. */
@@ -76,13 +81,14 @@ export const readMailStatus = async (
         id: string;
         threadid: number | string;
         userid: number | string;
+        messagetype: string;
         username: string | null;
         subject: string | null;
         message: string | null;
         updatetime: number | string;
       }[]
     >(
-      `SELECT m.id, m.threadid, m.userid, u.username, m.subject, m.message, m.updatetime
+      `SELECT m.id, m.threadid, m.userid, m.messagetype, u.username, m.subject, m.message, m.updatetime
          FROM bym.message m
          LEFT JOIN bym."user" u ON u.userid = m.userid
         WHERE m.targetid = ? AND m.target_unread = 1 ${notBlocked}
@@ -107,6 +113,7 @@ export const readMailStatus = async (
       mod: mods.has(from) ? 1 : 0,
       gm: isGameTeamSender(from) ? 1 : 0,
       notice: from === SYSTEM_SENDER ? 1 : 0,
+      attack: from === SYSTEM_SENDER && ATTACK_NOTICE_TYPES.has(last.messagetype) ? 1 : 0,
     };
   }
   return {

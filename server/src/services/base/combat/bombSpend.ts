@@ -38,8 +38,8 @@ import type { JsonObject } from "../../../types/JsonObject.js";
  * below zero.
  */
 
-/** The resource keys a bomb can spend: 1 twigs, 2 pebbles, 3 putty. */
-const BOMB_RESOURCE_KEYS = ["r1", "r2", "r3"] as const;
+/** The resource keys a bomb can spend: 1 twigs, 2 pebbles, 3 putty, 4 goo (Goo Jam, beta 13). */
+const BOMB_RESOURCE_KEYS = ["r1", "r2", "r3", "r4"] as const;
 type BombResourceKey = (typeof BOMB_RESOURCE_KEYS)[number];
 
 /** `buildingdata.t` of the Catapult (`client/scripts/BUILDING51.as`). */
@@ -56,7 +56,7 @@ export interface BombCharge {
 
 /** The attacker as a bomb reads them. */
 export interface BombAttacker {
-  /** The attacker's stored pool; only `r1`..`r3` are read. */
+  /** The attacker's stored pool; only `r1`..`r4` are read. */
   readonly resources: JsonObject | null | undefined;
   readonly catapultLevel: number;
 }
@@ -114,7 +114,7 @@ const bombEventsOf = (log: unknown): { id: string; t: number }[] | null => {
  * @returns The charges, the total per resource and anything Flash would not have fired.
  */
 export const bombSpendOf = (log: unknown, attacker: BombAttacker): BombSpend => {
-  const spend: Record<BombResourceKey, number> = { r1: 0, r2: 0, r3: 0 };
+  const spend: Record<BombResourceKey, number> = { r1: 0, r2: 0, r3: 0, r4: 0 };
   const charges: BombCharge[] = [];
   const violations: CombatViolation[] = [];
 

@@ -15,8 +15,12 @@ import {
   closeCentreWindow,
   contentHeight,
   fitCentreWindow,
+  fitSideWindow,
   onCentreWindowOpen,
   openCentreWindow,
+  pickSide,
+  SIDE_EDGE_GAP,
+  standAtSide,
 } from "./centreWindow";
 
 /**
@@ -135,7 +139,6 @@ describe("Middle windows: which windows", () => {
     "monsters/BuildingWindow.ts", // every monster building: its job and Upgrade
     "siege/SiegeScreen.ts",
     "yard/ShopScreen.ts",
-    "mail/MailboxScreen.ts",
     "friends/FriendsScreen.ts",
     "achievements/AchievementsScreen.ts",
     "defences/DefencesScreen.ts",
@@ -586,5 +589,57 @@ describe("Middle windows: never smaller than their minimum (tester-41, 9 Nov)", 
     const css = read("styles/hatch.css");
     expect(css).toMatch(/\.hatch-line__slots,\n\.hatch-line__now \{\n {2}display: flex;\n {2}flex-wrap: wrap;/);
     expect(css).not.toMatch(/\.hatch-line__slots,\n\.hatch-line__now \{[^}]*overflow-x: auto;/);
+  });
+});
+
+describe("Small building cards at the side (owner, 22 Dec 2026)", () => {
+  const screen = { width: 1366, height: 768 };
+  const board = { left: 1294, top: 90, right: 1366, bottom: 160 };
+  const map = { left: 980, top: 688, right: 1060, bottom: 768 };
+
+  it("stands beside the button column, close X clear of it, and at the edge where there is none", () => {
+    expect(fitSideWindow(screen, 448, [board, map], "right", { top: 90 }).inset).toBe(72 + CENTRE_SIDE_GAP);
+    expect(fitSideWindow(screen, 448, [board, map], "left", { top: 90 }).inset).toBe(SIDE_EDGE_GAP);
+  });
+
+  it("stays above the dock buttons under it, not those beside it, unless that is under its minimum", () => {
+    expect(fitSideWindow(screen, 448, [board, map], "right", { top: 90, minHeight: 300 }).bottom).toBe(768 - 688 + CENTRE_DOCK_GAP);
+    expect(fitSideWindow(screen, 448, [board, map], "left", { top: 90, minHeight: 300 }).bottom).toBe(CENTRE_MIN_BOTTOM);
+    expect(fitSideWindow(screen, 448, [board, map], "right", { top: 90, minHeight: 600 }).bottom).toBe(CENTRE_MIN_BOTTOM);
+  });
+
+  it("the right, unless that covers the building and the left covers less of it", () => {
+    const insets = { left: 20, right: 100 };
+    expect(pickSide(1366, 448, insets, { left: 300, right: 420 })).toBe("right");
+    expect(pickSide(1366, 448, insets, { left: 700, right: 800 })).toBe("right");
+    expect(pickSide(1366, 448, insets, { left: 900, right: 1000 })).toBe("left");
+    // A narrow iPad, where both cover some of it: the side that covers less; a tie stays right.
+    expect(pickSide(768, 400, insets, { left: 380, right: 480 })).toBe("left");
+    expect(pickSide(768, 400, insets, { left: 300, right: 400 })).toBe("right");
+  });
+
+  it("the open World chat keeps the left, and with nothing to go by it is the right", () => {
+    const layer = document.createElement("div");
+    layer.getBoundingClientRect = () => new DOMRect(0, 0, 1366, 768);
+    const element = document.createElement("section");
+    Object.defineProperty(element, "offsetWidth", { value: 448 });
+    layer.append(element);
+    document.body.append(layer);
+    standAtSide(element, null);
+    expect(element.dataset["side"]).toBe("right");
+    standAtSide(element, { left: 1100, right: 1200 });
+    expect(element.dataset["side"]).toBe("left");
+    const chat = document.createElement("section");
+    chat.className = "chat-box chat-box--open";
+    layer.append(chat);
+    standAtSide(element, { left: 1100, right: 1200 });
+    expect(element.dataset["side"]).toBe("right");
+  });
+
+  it("the CSS stands it at that side on the centred layout only", () => {
+    const css = read("styles/ui.css");
+    const from = css.indexOf('.panel--centre[data-side="right"]');
+    expect(from).toBeGreaterThan(0);
+    expect(css.lastIndexOf("@media", from)).toBe(css.lastIndexOf(`@media ${CENTRED_LAYOUT_QUERY}`, from));
   });
 });

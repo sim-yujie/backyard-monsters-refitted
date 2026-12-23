@@ -49,7 +49,7 @@ describe("bombSpendOf and chargeBombSpend", () => {
     const spend = bombSpendOf(log, attacker());
 
     expect(spend.violations).toEqual([]);
-    expect(spend.spend).toEqual({ r1: cost("tw1"), r2: cost("pb2"), r3: cost("pu0") });
+    expect(spend.spend).toEqual({ r1: cost("tw1"), r2: cost("pb2"), r3: cost("pu0"), r4: 0 });
     expect(spend.charges.map((charge) => charge.id)).toEqual(["tw1", "pb2", "pu0"]);
     expect(chargeBombSpend(spend.spend, { ...rich })).toEqual({
       r1: rich.r1 - 100_000,
@@ -98,12 +98,28 @@ describe("bombSpendOf and chargeBombSpend", () => {
     ]);
   });
 
+  test("a Goo Jam is paid in goo, by the server's own price (beta 13)", () => {
+    expect(["gj0", "gj1", "gj2", "gj3"].map(cost)).toEqual([10_000, 100_000, 5_000_000, 25_000_000]);
+    const pool = { r1: 1, r2: 2, r3: 3, r4: 30_000_000 };
+    expect(after(logOf(fling, bomb("gj3")), pool, 4)).toEqual({ ...pool, r4: 5_000_000 });
+    expect(bombSpendOf(logOf(fling, bomb("gj3")), attacker(pool, 4)).violations).toEqual([]);
+  });
+
+  test("a faked Goo Jam is reported: a size too big, a second one, or goo not held", () => {
+    const reasons = (events: object[], goo: number, level: number) =>
+      bombSpendOf(logOf(...events), attacker({ r4: goo }, level)).violations.map((one) => one.detail?.reason);
+    expect(reasons([bomb("gj3")], 99_000_000, 3)).toEqual(["catapultLevel"]);
+    expect(reasons([bomb("gj0"), bomb("gj1")], 99_000_000, 4)).toEqual(["secondBomb"]);
+    expect(reasons([bomb("gj1")], 99_999, 4)).toEqual(["unaffordable"]);
+    expect(reasons([bomb("gj4")], 99_000_000, 4)).toEqual(["unknownBomb"]);
+  });
+
   test("an id the bomb table lacks is reported and costs nothing", () => {
     const spend = bombSpendOf(logOf(bomb("gg9")), attacker());
 
     expect(spend.violations.map((one) => one.detail?.reason)).toEqual(["unknownBomb"]);
     expect(spend.charges).toEqual([]);
-    expect(spend.spend).toEqual({ r1: 0, r2: 0, r3: 0 });
+    expect(spend.spend).toEqual({ r1: 0, r2: 0, r3: 0, r4: 0 });
   });
 
   test("a log that is not a log is malformed and charges nothing", () => {
@@ -115,8 +131,8 @@ describe("bombSpendOf and chargeBombSpend", () => {
   });
 
   test("a missing or non-numeric stored resource counts as zero", () => {
-    expect(chargeBombSpend({ r1: 10_000, r2: 0, r3: 0 }, { r1: "junk" })).toEqual({ r1: 0 });
-    expect(chargeBombSpend({ r1: 10_000, r2: 0, r3: 0 }, null)).toEqual({ r1: 0 });
+    expect(chargeBombSpend({ r1: 10_000, r2: 0, r3: 0, r4: 0 }, { r1: "junk" })).toEqual({ r1: 0 });
+    expect(chargeBombSpend({ r1: 10_000, r2: 0, r3: 0, r4: 0 }, null)).toEqual({ r1: 0 });
   });
 });
 

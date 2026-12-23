@@ -44,12 +44,15 @@ import { createMR1Tribes } from "../../../services/maproom/v1/createMR1Tribes.js
 import { MR1_TRIBES } from "../../../enums/Tribes.js";
 import { MR1_TRIBE_IDS } from "../../../game-data/tribes/v1/index.js";
 import { isEventYardId } from "../../../game-data/tribes/events/index.js";
+import { attackLootPercent } from "../../../services/alliance/allianceBonuses.js";
+import { lootExtrasOf } from "../../../services/base/lootExtras.js";
 import { calculateBaseLevel, playerLevelOf, playerPointsOf } from "../../../services/base/calculateBaseLevel.js";
 import { RESOURCE_KEYS } from "../../../services/base/updateResources.js";
 import { mapSaveData } from "../../../services/base/mapSaveData.js";
 import { outpostLabelsOnLoad } from "../../../services/outposts/outpostLabels.js";
 import { onboardingSummary } from "../../../services/onboarding/summary.js";
 import { unseenAchievements } from "../../../services/achievements/record.js";
+import { loginTipKinds } from "../../../services/loginTip/loginTip.js";
 import { recordLogin, recordVisit } from "../../../services/achievements/daily.js";
 import { clearExpiredStoreItems } from "../../../services/base/clearExpiredStoreItems.js";
 import { syncDerivedLevels } from "../../../services/yard/derivedLevels.js";
@@ -278,6 +281,13 @@ export const baseLoad: KoaController = async (ctx) => {
   const isOwner = user.userid === baseSave.userid;
   const isInferno = baseSave.type === BaseType.INFERNO;
   const isAttack = ATTACK_MODES.has(type);
+  // What the landing will add to the loot, for the battle's counter.
+  const yardOwner = baseSave.saveuserid;
+  const lootExtras = attacking
+    ? await lootExtrasOf({ baseid, type: baseSave.type }, userSave.mapversion, getCurrentDateTime(), () =>
+        attackLootPercent(postgres.em, user.userid, yardOwner)
+      )
+    : undefined;
 
   // Read before any catch-up below might finish a Flinger upgrade or heal
   // historic drift (issue #94); compared against the post-sync value near
@@ -657,6 +667,13 @@ export const baseLoad: KoaController = async (ctx) => {
   // open by themselves on login shut. Never on a production server.
   const quietLogin = isOwner && type === BaseMode.BUILD && quietLoginOn();
 
+  // The kinds of login tip that may show now (beta 13, `services/loginTip/loginTip.ts`),
+  // on the own main yard: read off the row already loaded.
+  const loginTips =
+    isOwner && type === BaseMode.BUILD && baseSave.type === BaseType.MAIN && !quietLogin
+      ? loginTipKinds(userSave, getCurrentDateTime())
+      : [];
+
   const response: Record<string, unknown> = {
     ...filteredSave,
     relationship,
@@ -692,6 +709,7 @@ export const baseLoad: KoaController = async (ctx) => {
     chatservers: [process.env.CHAT_WS_HOST!],
     ...(type === BaseMode.HELP && { help: await helpBlockFor(user.userid, baseSave) }),
     ...(attackerLevel !== undefined && { attackerlevel: attackerLevel }),
+    ...(lootExtras && { lootextras: lootExtras }),
     // Smart moving (beta 9): what moved, and what each yard in range houses
     // now, as the attack session recorded it, so the battle's army counts
     // the monsters that just moved in.
@@ -713,6 +731,7 @@ export const baseLoad: KoaController = async (ctx) => {
     // The column itself is server-only and never sent.
     ...(isOwner && !isInferno && type === BaseMode.BUILD && { onboarding: onboardingSummary(user.save!) }),
     ...(achievements.length > 0 && { achievements }),
+    ...(loginTips.length > 0 && { logintip: loginTips }),
     ...(cellHeight !== undefined && { cellheight: cellHeight }),
     ...(landFeature !== 0 && { landfeature: landFeature }),
     ...(cellNeighbours !== undefined && { cellneighbours: cellNeighbours }),

@@ -1,3 +1,4 @@
+import type { LootExtras } from "../base/lootExtras.js";
 import type { AutoAttackResult, PlanAnswer } from "../base/autoAttack/autoAttack.js";
 import type { SmartMoveAnswer } from "../base/autoAttack/smartMove.js";
 import type { DefenderForces, LandFeatureId } from "../../game-rules/combat/index.js";
@@ -153,6 +154,8 @@ export interface LiveDominionAttack {
   events: readonly LiveFlingEvent[];
   yard: PracticeYard;
   resources: Stock;
+  /** What landing adds to a camp's loot, in percent, so the battle's counter shows it. */
+  lootextras?: LootExtras;
   defence: DefenderForces;
   /** What the yards in reach housed when the attack opened. */
   housed: Record<string, number>;

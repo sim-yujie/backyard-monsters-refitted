@@ -146,6 +146,62 @@ describe("the News tab's posters", () => {
   });
 });
 
+describe("the announcement's small card (owner, 20 Dec 2026)", () => {
+  const LONG = "First words.\n\nMore of them.\n\nThe very last words.";
+  /** A page where the card's words need `lines` lines of 20 px and the card shows two. */
+  const card = async (lines: number, over: Partial<Announcement> = {}) => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private readonly run: () => void) {}
+        observe(target: HTMLElement): void {
+          Object.defineProperty(target, "scrollHeight", { value: lines * 20 });
+          Object.defineProperty(target, "clientHeight", { value: Math.min(2, lines) * 20 });
+          this.run();
+        }
+        disconnect(): void {}
+      },
+    );
+    api.list = [announcement({ id: 21, title: "3 months!", body: LONG, ...over })];
+    const ctx = ctxOf();
+    newsTab.posters(ctx);
+    await vi.waitFor(() => expect(newsTab.posters(ctx).some((one) => one.id === "news-21")).toBe(true));
+    const body = newsTab.posters(ctx).find((one) => one.id === "news-21")!.build(ctx);
+    const board = document.createElement("div");
+    board.className = "nb__board";
+    const frame = document.createElement("div");
+    frame.className = "nb";
+    frame.append(board);
+    board.append(body);
+    ctx.mounts.overlay.modal.append(frame);
+    return { body, more: body.querySelector<HTMLButtonElement>(".nb-notice__more")! };
+  };
+  const big = (): HTMLElement | null => document.querySelector(".nb-notice-big");
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("has Read more when the words are cut off, and it opens them in full", async () => {
+    const { more } = await card(5);
+    expect(more.hidden).toBe(false);
+    expect(big()).toBeNull();
+    more.click();
+    expect(document.querySelectorAll(".nb-notice-big")).toHaveLength(1);
+    expect(big()!.textContent).toContain("The very last words.");
+  });
+
+  it("has no button when the words fit", async () => {
+    const { more } = await card(2);
+    expect(more.hidden).toBe(true);
+  });
+
+  it("opens from anywhere on it, but not from Claim", async () => {
+    const { body } = await card(1, { shiny: 200 });
+    body.querySelector<HTMLButtonElement>(".announcement-gift__claim")!.click();
+    expect(big()).toBeNull();
+    body.querySelector<HTMLElement>(".nb-notice__text")!.click();
+    expect(big()).not.toBeNull();
+  });
+});
+
 describe("the past updates (owner, 15 Dec 2026)", () => {
   const releases = Array.from({ length: 9 }, (_, i) => release(String(12 - i)));
 

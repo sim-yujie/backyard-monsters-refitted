@@ -1,5 +1,6 @@
 import { makeWordFilter } from "../services/chat/badWords.js";
 import { checkLine } from "../services/chat/chatFlags.js";
+import { cutText } from "../services/chat/emojiText.js";
 
 import { User } from "../database/models/user.model.js";
 import { postgres } from "../server.js";
@@ -52,7 +53,10 @@ interface ResolvedChannel {
 const filter = makeWordFilter();
 
 const RATE_LIMIT_MS = 500;
+/** The longest line, an emoji or picture code counting as two characters (`emojiText.ts`). */
 const MAX_MSG_LEN = 200;
+/** The most characters a line is stored as, its codes written out (`alliance_message.body` holds 255). */
+export const MAX_STORED_LEN = 250;
 
 /**
  * Resolves the channel a client is asking to join into a real channel key.
@@ -229,7 +233,7 @@ export const postMessage = async (client: ChatClient, channel: string, body: str
 
   if (refuseIfMuted(client, now)) return null;
 
-  const said = body.slice(0, MAX_MSG_LEN).trim();
+  const said = cutText(body, MAX_MSG_LEN, MAX_STORED_LEN).trim();
   // Players see the masked line; the dashboard keeps the player's own words (`chatWatch.ts`).
   const check = checkLine(filter, said);
   const ownBody = check.shown;

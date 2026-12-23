@@ -31,14 +31,3 @@
   align-items: center;
 }
 
-/* The mailbox: the numbers under the notice's subject, and in its list row. */
-.mail-message__text--attack {
-  white-space: normal;
-}
-
-.mail-row__preview--attack .attack-stats {
-  flex-wrap: nowrap;
-  overflow: hidden;
-  margin-top: 0;
-  font-weight: 400;
-}

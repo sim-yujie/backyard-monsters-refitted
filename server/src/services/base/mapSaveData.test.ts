@@ -69,11 +69,11 @@ describe("buildSaveData savetemplate", () => {
 });
 
 /**
- * Who sees where a yard's traps fired (`firedtraps`): only its owner, whose
- * planner offers to put them back. Anyone else would learn where traps stood.
+ * Who sees a yard's used traps (`firedtraps`): only its owner, whose yard draws
+ * them to be armed again. Anyone else would learn where traps stood.
  */
 describe("buildSaveData firedtraps", () => {
-  const FIRED = [{ t: 24, X: -85, Y: 210, at: 1_700_000_000 }];
+  const FIRED = [{ t: 24, X: -85, Y: 210, at: 1_700_000_000, id: 7 }];
 
   const firedYard = (type: BaseType) => Object.assign(yardOf(type), { firedtraps: FIRED });
 
@@ -87,6 +87,22 @@ describe("buildSaveData firedtraps", () => {
       const yard = firedYard(type);
       expect(buildSaveData(yard, userOf(VIEWER, new Save()), null).firedtraps).toEqual([]);
       expect(yard.firedtraps).toEqual(FIRED);
+    }
+  });
+
+  test("an attacker's committed battle load names no used trap, its id or its spot", () => {
+    for (const type of [BaseType.MAIN, BaseType.OUTPOST, BaseType.INFERNO]) {
+      const yard = Object.assign(firedYard(type), {
+        buildingdata: { "0": { id: 0, t: type === BaseType.OUTPOST ? 112 : 14, X: 0, Y: 0, l: 10 } },
+        buildinghealthdata: { "0": 500, "7": 0 },
+      });
+      for (const options of [{}, { attack: true }]) {
+        const sent = JSON.stringify(buildSaveData(yard, userOf(VIEWER, new Save()), null, options));
+        expect(sent).not.toContain("210");
+        expect(sent).not.toContain("1700000000");
+        expect(JSON.parse(sent).buildinghealthdata).not.toHaveProperty("7");
+        expect(JSON.parse(sent).buildinghealthdata).toHaveProperty("0");
+      }
     }
   });
 });

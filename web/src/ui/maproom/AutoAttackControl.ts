@@ -42,7 +42,7 @@ import "@/ui/styles/autoattack.css";
  * run, runs; anything else opens the sheet. Only events ask (the window
  * opening, the camp's damage changing); nothing polls.
  *
- * The cap (owner, beta 12): 100 Repeat attacks in any rolling 24 hours, kept
+ * The cap (owner, beta 12): 100 Repeat attacks in any rolling 23 hours, kept
  * by the server, which sends what is left with every answer. {@link meter}
  * shows it above the button ("Repeats left", "73 / 100", a smooth bar, green
  * then yellow then orange as it drains, and "Next one back in 2h 10m"); at 0 the button greys and says when the next is

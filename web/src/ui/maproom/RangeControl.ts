@@ -26,6 +26,9 @@ export class RangeControl {
   private readonly sources: HTMLElement;
   private readonly note: HTMLElement;
   private on = false;
+  /** The flingers to list, and the ones listed now: rows are made only while the legend is open. */
+  private flingers: readonly RangeSource[] = [];
+  private listed: readonly RangeSource[] | null = null;
 
   constructor(private readonly options: RangeControlOptions) {
     this.legend = el("section", "mr2-float mr2-range-legend kit win-maproom");
@@ -65,8 +68,20 @@ export class RangeControl {
     this.render();
   }
 
-  /** The flingers the range is drawn from. */
+  /**
+   * The flingers the range is drawn from. Told every second by the scene; the rows are made again
+   * only when they changed and the legend is open. A late player's hundreds of outposts were a
+   * thousand new elements a second behind a closed legend (bug #120).
+   */
   setSources(sources: readonly RangeSource[]): void {
+    this.flingers = sources;
+    this.list();
+  }
+
+  private list(): void {
+    const sources = this.flingers;
+    if (!this.on || (this.listed && sameSources(sources, this.listed))) return;
+    this.listed = sources;
     this.sources.replaceChildren(
       ...sources.map((source) => {
         const row = el("div", "mr2-range-legend__source");
@@ -97,8 +112,23 @@ export class RangeControl {
   private render(): void {
     this.toggle.setAttribute("aria-checked", String(this.on));
     this.legend.hidden = !this.on;
+    this.list();
   }
 }
+
+const sameSources = (a: readonly RangeSource[], b: readonly RangeSource[]): boolean =>
+  a === b ||
+  (a.length === b.length &&
+    a.every((one, i) => {
+      const other = b[i]!;
+      return (
+        one.col === other.col &&
+        one.row === other.row &&
+        one.kind === other.kind &&
+        one.flinger === other.flinger &&
+        one.reach === other.reach
+      );
+    }));
 
 const keyRow = (swatchClass: string, text: string, quiet = false): HTMLElement => {
   const row = el("div", "mr2-range-legend__row");

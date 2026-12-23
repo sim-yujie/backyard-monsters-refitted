@@ -5,9 +5,10 @@ import { BaseType } from "../../enums/Base.js";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
 import { raidRefusedErr } from "../../errors/errors.js";
 import { footprintOf, TROJAN_HORSE_TYPE } from "../../game-data/buildingFootprints.js";
-import type { BuildingData, BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
+import type { BuildingData, BuildingDataMap, BuildingHealthData, FiredTrap } from "../../types/BuildingData.js";
 import { calculateEmpirePoints } from "../base/calculateEmpirePoints.js";
 import { nextBuildingId, type BuildSave } from "../yard/build.js";
+import { withUsedTraps } from "../yardplanner/firedTraps.js";
 import { overlaps, rectOf } from "../yardplanner/layoutGeometry.js";
 import { RAIDED_MAP_ROOMS, readSchedule, scheduleColumn } from "./raidSchedule.js";
 
@@ -60,7 +61,7 @@ const freeSpot = (buildingdata: BuildingDataMap): { x: number; y: number } => {
 const placeHorse = (
   save: BuildSave
 ): { id: number; x: number; y: number; buildingdata: BuildingDataMap } => {
-  const spot = freeSpot(save.buildingdata ?? {});
+  const spot = freeSpot(withUsedTraps(save));
   const id = nextBuildingId(save);
   const building = { id, t: TROJAN_HORSE_TYPE, X: spot.x, Y: spot.y } as unknown as BuildingData;
   return { id, x: spot.x, y: spot.y, buildingdata: { ...(save.buildingdata ?? {}), [String(id)]: building } };
@@ -75,6 +76,7 @@ export interface TrojanHorseSave {
   aiattacks?: unknown;
   buildingdata?: BuildingDataMap | null;
   buildinghealthdata?: BuildingHealthData | null;
+  firedtraps?: FiredTrap[] | null;
 }
 
 /**

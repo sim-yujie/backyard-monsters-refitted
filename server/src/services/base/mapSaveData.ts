@@ -121,6 +121,12 @@ export const buildSaveData = (
   if (save.userid !== user.userid) {
     filteredSave.firedtraps = [];
     filteredSave.credits = 0;
+    // A trap that just went off leaves its id at zero health: only what the yard lists is sent.
+    const { buildinghealthdata: health, buildingdata: listed } = filteredSave;
+    if (health && listed) {
+      const ids = new Set(Object.entries(listed).map(([key, building]) => String(building?.id ?? key)));
+      filteredSave.buildinghealthdata = Object.fromEntries(Object.entries(health).filter(([id]) => ids.has(id)));
+    }
   }
 
   // Someone only looking at a player's yard gets no traps and no levels

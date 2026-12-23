@@ -182,21 +182,6 @@
   flex: none;
 }
 
-/* ── A notice's Watch and Defences, in the mailbox ─────────────────────── */
-
-.mail-message__defence {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-}
-
-.mail-message__defence-note {
-  color: var(--colour-text-muted);
-  font-size: var(--text-xs);
-}
-
 /* ── A phone: a bottom sheet, the button beside Mail ───────────────────── */
 
 @media (max-width: 620px) {

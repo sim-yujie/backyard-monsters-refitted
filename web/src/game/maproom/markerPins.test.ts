@@ -346,3 +346,26 @@ describe("MarkerFilter (map pin clustering)", () => {
     expect(late.visible).toBe(false);
   });
 });
+
+describe("a chunk seen on another lap (wrap.ts)", () => {
+  it("stands its markers there without building them again, and comes back", () => {
+    const pins = new MarkerPins();
+    const item = new Container();
+    item.position.set(105, 48);
+    pins.add({ x: 100, y: 50 }, item);
+    const seen: [number, number][] = [];
+    const project = (x: number, y: number) => {
+      seen.push([x, y]);
+      return { x, y, scale: 1 };
+    };
+    pins.place(project, "a");
+    pins.setLap(-90_000, 60_000);
+    // The same view, but the chunk moved: placed again.
+    pins.place(project, "a");
+    expect(seen).toEqual([[100, 50], [-89_900, 60_050]]);
+    expect(item.position.x).toBe(-89_895);
+    pins.setLap(0, 0);
+    pins.place(project, "a");
+    expect(item.position.x).toBe(105);
+  });
+});

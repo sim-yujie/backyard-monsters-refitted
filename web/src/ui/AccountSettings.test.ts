@@ -714,6 +714,34 @@ describe("AccountSettings", () => {
     expect(localStorage.getItem("bymr.font")).toBeNull();
   });
 
+  it("offers a HUD size that shows at once and is kept in this browser (owner, 20 Dec 2026)", async () => {
+    localStorage.clear();
+    await open({});
+    const size = document.querySelector<HTMLSelectElement>("#settings-hud-size")!;
+    expect([...size.options].map((option) => option.textContent)).toEqual(["100%", "115%", "130%"]);
+    expect(size.value).toBe("100");
+    size.value = "130";
+    size.dispatchEvent(new Event("change"));
+    expect(document.documentElement.getAttribute("data-hud-size")).toBe("130");
+    expect(localStorage.getItem("bymr.hudSize")).toBe("130");
+    size.value = "100";
+    size.dispatchEvent(new Event("change"));
+    expect(document.documentElement.hasAttribute("data-hud-size")).toBe(false);
+    expect(localStorage.getItem("bymr.hudSize")).toBeNull();
+  });
+
+  it("has the yard's view buttons off until switched on (owner, 20 Dec 2026)", async () => {
+    localStorage.clear();
+    await open({});
+    const box = document.querySelector<HTMLInputElement>("#settings-view-buttons")!;
+    expect(box.closest("label")!.textContent).toContain("View buttons");
+    expect(box.checked).toBe(false);
+    box.click();
+    expect(localStorage.getItem("bymr.viewButtons")).toBe("on");
+    box.click();
+    expect(localStorage.getItem("bymr.viewButtons")).toBeNull();
+  });
+
   it("shows the saved Font choice when the dialog opens, even when the account fails to load", async () => {
     localStorage.clear();
     localStorage.setItem("bymr.font", "clear");

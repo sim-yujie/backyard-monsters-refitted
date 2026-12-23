@@ -100,6 +100,15 @@ export const COUNTER_MAX = 2_147_483_647;
 /** A whole amount to add, 0 to {@link COUNTER_MAX}. */
 const addable = (amount: number): number => Math.min(COUNTER_MAX, Math.max(0, Math.floor(amount)) || 0);
 
+/**
+ * `counter_at`, when the counter last went up: it decides a tie for a winner
+ * title (`services/titles/winners/standings.ts`), which `updated_at` cannot,
+ * as claims move that too. {@link COUNTER_AT_FIRST} takes the amount,
+ * {@link COUNTER_AT_RAISED} the {@link COUNTER_MAX}.
+ */
+const COUNTER_AT_FIRST = `CASE WHEN ?::int > 0 THEN now() END`;
+const COUNTER_AT_RAISED = `counter_at = CASE WHEN EXCLUDED.counter > 0 AND p.counter < ? THEN now() ELSE p.counter_at END`;
+
 interface ProgressRow {
   event_id: string;
   calendar_days: number | string;
@@ -177,12 +186,12 @@ export const sqlProgressStore: EventProgressStore = {
   async addToCounter(em, userid, eventId, amount) {
     const add = addable(amount);
     const rows = await sql(em).execute<{ counter: number | string }[]>(
-      `INSERT INTO bym.event_progress AS p (userid, event_id, counter)
-       VALUES (?, ?, ?)
+      `INSERT INTO bym.event_progress AS p (userid, event_id, counter, counter_at)
+       VALUES (?, ?, ?, ${COUNTER_AT_FIRST})
        ON CONFLICT (userid, event_id) DO UPDATE
-          SET counter = LEAST(p.counter::bigint + EXCLUDED.counter, ?)::integer, updated_at = now()
+          SET counter = LEAST(p.counter::bigint + EXCLUDED.counter, ?)::integer, updated_at = now(), ${COUNTER_AT_RAISED}
        RETURNING counter`,
-      [userid, eventId, add, COUNTER_MAX]
+      [userid, eventId, add, add, COUNTER_MAX, COUNTER_MAX]
     );
     if (add > 0) noteEventPlayer(eventId, userid);
     return Number(rows[0]?.counter) || 0;
@@ -192,15 +201,15 @@ export const sqlProgressStore: EventProgressStore = {
     const add = addable(amount);
     const one = JSON.stringify([String(baseid)]);
     const rows = await sql(em).execute<{ counter: number | string }[]>(
-      `INSERT INTO bym.event_progress AS p (userid, event_id, counter, data)
-       VALUES (?, ?, ?, jsonb_build_object('taken', ?::jsonb))
+      `INSERT INTO bym.event_progress AS p (userid, event_id, counter, counter_at, data)
+       VALUES (?, ?, ?, ${COUNTER_AT_FIRST}, jsonb_build_object('taken', ?::jsonb))
        ON CONFLICT (userid, event_id) DO UPDATE
           SET counter = LEAST(p.counter::bigint + EXCLUDED.counter, ?)::integer,
               data = jsonb_set(p.data, '{taken}', COALESCE(p.data->'taken', '[]'::jsonb) || (EXCLUDED.data->'taken')),
-              updated_at = now()
+              updated_at = now(), ${COUNTER_AT_RAISED}
         WHERE NOT (COALESCE(p.data->'taken', '[]'::jsonb) @> (EXCLUDED.data->'taken'))
        RETURNING counter`,
-      [userid, eventId, add, one, COUNTER_MAX]
+      [userid, eventId, add, add, one, COUNTER_MAX, COUNTER_MAX]
     );
     if (rows.length === 0) return null;
     noteEventPlayer(eventId, userid);

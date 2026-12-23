@@ -3,7 +3,7 @@ import {
   Assets,
   BufferImageSource,
   CanvasSource,
-  Geometry,
+  type Geometry,
   GlProgram,
   Mesh,
   Shader,
@@ -14,6 +14,7 @@ import { WORLD_HEIGHT, WORLD_WIDTH } from "@/config";
 import { onQualityChange, quality, sheetAtQuality, type Quality } from "@/game/quality";
 import { FOG_COLOUR, LOADING_COLOUR } from "../cellVisuals";
 import type { ZoneRecord } from "../ZoneStore";
+import { LapQuad } from "./lapQuad";
 import type { CellRange } from "../zones";
 import { cellCentre, paintedCellShape, textureAspect, type CellShape } from "./cellShape";
 import { SPRITE_ROWS, SPRITE_SHEET_ROWS } from "./canopy";
@@ -163,6 +164,7 @@ const solidSource = (css: string): CanvasSource => {
  */
 export class PaintedGround {
   readonly mesh: Mesh<Geometry, Shader>;
+  private readonly quad: LapQuad;
   private readonly data: GroundData;
   private readonly shader: Shader;
   private readonly standIns: CanvasSource[];
@@ -247,11 +249,8 @@ export class PaintedGround {
     const y0 = -shape.cellHeight;
     const x1 = far.x + shape.cellWidth;
     const y1 = far.y + shape.cellHeight;
-    const geometry = new Geometry({
-      attributes: { aPosition: [x0, y0, x1, y0, x1, y1, x0, y1] },
-      indexBuffer: [0, 1, 2, 0, 2, 3],
-    });
-    this.mesh = new Mesh({ geometry, shader: this.shader });
+    this.quad = new LapQuad(x0, y0, x1, y1);
+    this.mesh = new Mesh({ geometry: this.quad.geometry, shader: this.shader });
     this.mesh.label = "mr2-painted-ground";
 
     this.stopQuality = onQualityChange((level) => {
@@ -290,6 +289,11 @@ export class PaintedGround {
     uniforms.uRiverOn = on ? 1 : 0;
     uniforms.uRiverRect.set(rect);
     return true;
+  }
+
+  /** Covers the view, on whichever side of the world's edge it lies (`lapQuad.ts`). */
+  cover(range: CellRange): void {
+    this.quad.cover(range);
   }
 
   /** The cells' data texture, which the painted fog (`CloudLayer`) reads too. */

@@ -1,16 +1,19 @@
 ---
 title: The Notice Board and the new main screen
-description: Your daily Shiny, quests, alerts, events and news in one place, and where every button went in beta 12.
-order: 2
+description: Where to find attack reports and claim your daily Shiny.
+topic: Start here
+order: 3
 icon: /images/guides/noticeboard-card.webp
-updated: 2026-12-19
+updated: 2026-12-23
 ---
 
 ## Open the Notice Board
 
-Tap **BOARD**, the top button on the right of the screen.
+<img class="illustration" src="/images/yard/board.webp" alt="" loading="lazy">
 
-- It opens by itself on your first visit of each day (UTC).
+Tap **Board** on the right of the screen. Choose **See all attacks** for attack reports. Private messages are in **chat**.
+
+- It opens by itself on your first visit of each day after Bob’s guided start (UTC).
 - Something new later that day makes the button glow, and its poster gets a **NEW** stamp. The board does not open again by itself.
 - A number on the button counts your unread alerts.
 - It is there on your main yard, your outposts and in the Inferno. Its rewards always go to your main yard.
@@ -36,17 +39,13 @@ Every event is a poster: the ones running now, with a button to take part, and a
 
 ## Where the buttons went
 
-![The main screen in beta 12: profile top left, resources along the top, Board, Settings, Mail, Shop and Layout on the right, Map, Friends, More, Collect all and Build at the bottom right](/images/guides/new-main-screen.webp)
-
-| Was | Now |
+| Looking for | Where to go |
 | --- | --- |
-| Events button | **BOARD**, Events tab |
-| More ▸ Quests | **BOARD**, Today tab |
-| The alerts bell | **BOARD**, Today tab, Alerts |
-| Monsters button | Tap the monster building itself: its job opens first, **Upgrade** second |
-| More ▸ Mail, More ▸ Layout | **Mail** and **Layout** on the right |
-| Zoom buttons | Mouse wheel, pinch, or the keys |
-| Music button | Tap your picture (top left): Music and Sound effects |
-| The chat box's big view | The chat opens upwards from the bottom left, with a **My yards** tab |
-
-**More** keeps Goals, Defences, Alliance, Reports and Daydream.
+| Attack reports | **Board**, then **See all attacks** |
+| Private messages | Open **chat** |
+| Quests and alerts | **Board**, then **Today** |
+| Events | **Board**, then **Events** |
+| Monster buildings | Tap the building to open its own window |
+| Yard Planner | **Layout** |
+| Music and sound effects | Tap your picture at the top left |
+| Goals | **More**, then **Goals** |

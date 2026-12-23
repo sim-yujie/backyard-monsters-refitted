@@ -5,6 +5,8 @@ import { ATTACK_COUNTDOWN_SECONDS, flingRoomAt, RETREAT_GRACE_SECONDS, ticks } f
 import type { ChampionData } from "../../schemas/ChampionSchema.js";
 import { autoAttackRefusedErr } from "../../errors/errors.js";
 import { TAKEOVER_DAMAGE } from "../maproom/v2/takeoverRules.js";
+import { CAMP_LOOT_BONUS_PERCENT } from "../base/campLootBonus.js";
+import { tribeGooBonusPercent } from "../base/tribeGooBonus.js";
 import { catapultLevelOf, type BombAttacker } from "../base/combat/bombSpend.js";
 import {
   DOMINION_BATTLE_TICK_LIMIT, dominionDefenderForces, liveFlingLog, replayDominionLive, type DominionBattleDefender,
@@ -83,6 +85,8 @@ function snapshot(w: World, slot: number, site: Site, shields?: "keep"): StoredD
     view: {
       id: randomUUID(),
       ...target,
+      // As settleBattle lands them, in the same order.
+      ...(site.kind === "wild" && { lootextras: { goo: tribeGooBonusPercent(w.now), camp: CAMP_LOOT_BONUS_PERCENT } }),
       seed: randomInt(0x1_0000_0000),
       startedAt: w.now,
       endsAt: Math.min(w.now + RESERVATION_SECONDS, dominionEndsAt(w.startsAt)),

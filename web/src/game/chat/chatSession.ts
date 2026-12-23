@@ -1,3 +1,4 @@
+import { cutLine } from "@/game/emoji/emojiText";
 import type { ChatAlliance, ChatConfig, ChatLineWire, ChatServerMessage } from "@/api/chat";
 import { photoVersionOf } from "@/game/playerPicture";
 import { onWorldChatChange, worldChatOn } from "./worldChatSetting";
@@ -520,7 +521,7 @@ export class ChatSession {
    * empty or the room is not joined.
    */
   say(text: string): boolean {
-    const body = text.trim().slice(0, MAX_LINE_LENGTH);
+    const body = cutLine(text.trim());
     const channel = this.state.channel;
     if (!body || !channel || this.state.status !== ChatStatus.ONLINE || !this.joined.has(channel)) {
       return false;

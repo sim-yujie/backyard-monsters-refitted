@@ -547,6 +547,15 @@ export class BlueprintLayer {
       .rect(1, 1, width - 2, height - 2)
       .fill({ color: colours.fill })
       .stroke({ width: 2, color: colours.edge, alignment: 1 });
+    // A used trap is crossed out: it stands there but does nothing.
+    if (building.used) {
+      shape
+        .moveTo(5, 5)
+        .lineTo(width - 5, height - 5)
+        .moveTo(width - 5, 5)
+        .lineTo(5, height - 5)
+        .stroke({ width: 2, color: colours.edge });
+    }
     root.addChild(shape);
 
     // Walls and traps stay flat colour; everything wide enough asks the shared

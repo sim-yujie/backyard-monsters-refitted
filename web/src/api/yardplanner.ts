@@ -6,8 +6,6 @@ import type {
   LayoutPayload,
   LayoutsResponse,
   SaveLayoutResponse,
-  TrapPlacement,
-  TrapRearmResponse,
   WallUpgradeResponse,
 } from "./types";
 
@@ -22,7 +20,6 @@ import type {
  *   DELETE /api/:apiVersion/bm/yardplanner/layouts/:slot
  *   POST   /api/:apiVersion/bm/yardplanner/apply           data
  *   POST   /api/:apiVersion/bm/yardplanner/walls/upgrade   ids, level
- *   POST   /api/:apiVersion/bm/yardplanner/traps/rearm     traps
  *
  * `data` is a JSON *string* in a single form field, the same convention every
  * other structured field on this server uses (see `http.ts`, `encodeForm`).
@@ -33,7 +30,6 @@ import type {
 const LAYOUTS_PATH = "/api/:apiVersion/bm/yardplanner/layouts";
 const APPLY_PATH = "/api/:apiVersion/bm/yardplanner/apply";
 const WALLS_UPGRADE_PATH = "/api/:apiVersion/bm/yardplanner/walls/upgrade";
-const TRAPS_REARM_PATH = "/api/:apiVersion/bm/yardplanner/traps/rearm";
 
 /** Names are trimmed and cut to this length before being sent. */
 export const MAX_LAYOUT_NAME_LENGTH = 20;
@@ -45,7 +41,7 @@ export const normaliseLayoutName = (name: string): string =>
 /*
  * Every call below takes the yard it acts on last, as the `yard*.ts` calls do
  * (`yardBody`): an outpost's or the Inferno yard's `baseid`, or nothing for
- * the main yard. Apply, the wall upgrade and the trap re-arm then act on that
+ * the main yard. Apply, the wall upgrade then act on that
  * yard. The layout slots are the Inferno yard's own there, and refused in an
  * outpost (`409 notInOutpost`, `plannerYard.ts`), as Flash's planner could not
  * save or load layouts in an outpost.
@@ -119,19 +115,6 @@ export const upgradeWalls = (
     WALLS_UPGRADE_PATH,
     yardBody({ ids: JSON.stringify(ids), level }, baseid),
   );
-
-/**
- * Builds a trap at each position, which is what re-arming a fired trap is.
- *
- * A trap that fires is deleted from the save, so there is nothing to revive:
- * the server allocates fresh ids and charges the build cost, and the 5-second
- * countdown completes on the spot under the free-finish rule.
- */
-export const rearmTraps = (
-  traps: readonly TrapPlacement[],
-  baseid?: string,
-): Promise<TrapRearmResponse> =>
-  post<TrapRearmResponse>(TRAPS_REARM_PATH, yardBody({ traps: JSON.stringify(traps) }, baseid));
 
 /**
  * Building ids the server named as the reason a call failed.

@@ -12,7 +12,7 @@ import { truceEndsAt } from "../../services/mail/truceRules.js";
 import { blocksIgnoringStaff } from "../../services/mail/modMail.js";
 import { Message } from "../../database/models/message.model.js";
 import { MessageType } from "../../enums/MessageType.js";
-import { findInviteOutposts, inviteFields } from "../../services/mail/inviteRules.js";
+import { findInviteOutposts, inviteFields, inviteViewer } from "../../services/mail/inviteRules.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { allianceInviteFields } from "../../services/alliance/inviteMail.js";
 
@@ -65,6 +65,7 @@ export const getMessageThreads: KoaController = async (ctx) => {
         )
       : [];
     const inviteOutposts = await findInviteOutposts(postgres.em, invites.map((invite) => invite.baseid));
+    const viewer = invites.length ? await inviteViewer(postgres.em, user.userid) : { userid: user.userid, outposts: 0 };
     const now = getCurrentDateTime();
     // Each thread's alliance invite (owner, 10 Nov 2026), and where it stands now.
     const allianceInviteMessages = threadIds.length
@@ -86,7 +87,7 @@ export const getMessageThreads: KoaController = async (ctx) => {
     );
     // Read before the last messages' `userid` is rewritten below: an invitation may be one of them.
     const inviteByThread = new Map(
-      invites.map((invite) => [invite.threadid, inviteFields(invite, inviteOutposts, now)])
+      invites.map((invite) => [invite.threadid, inviteFields(invite, inviteOutposts, now, viewer)])
     );
 
     const threadMessages = filteredThreads.flatMap((thread, index) => {

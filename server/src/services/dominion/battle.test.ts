@@ -142,10 +142,43 @@ describe("Monster Dominion battle", () => {
     });
     expect(result.buildinghealthdata["3"]).toBe(0);
     expect(result.flung).toEqual({ C12: 12 });
-    expect(result.bombSpend).toEqual({ r1: 5_000_000, r2: 0, r3: 10_000_000 });
+    expect(result.bombSpend).toEqual({ r1: 5_000_000, r2: 0, r3: 10_000_000, r4: 0 });
     expect(result.acceptedDrops).toEqual([0]);
     expect(result.acceptedBombs).toEqual([1, 0]);
     expect(result.replay.events.map(({ kind, t }) => [kind, t])).toEqual([["bomb", 320], ["fling", 640], ["bomb", 640]]);
+  });
+
+  test("Goo Jam is charged in goo, goes off before same-time troops and must reach a tower or bunker", () => {
+    const defender = {
+      ...clearYard,
+      buildingdata: { ...clearYard.buildingdata, 3: { id: 3, t: 20, l: 10, X: -170, Y: 0 } },
+    };
+    const jam = { id: "gj1", x: -170, y: 0, at: 8 };
+    const result = simulateDominionBattle({ ...attack, defender, catapult, deployments: [{ ...daves, at: 8 }], bombs: [jam] });
+    expect(result.refusedBombs).toEqual([]);
+    expect(result.bombSpend).toEqual({ r1: 0, r2: 0, r3: 0, r4: 100_000 });
+    expect(result.replay.events.map(({ kind }) => kind)).toEqual(["bomb", "fling"]);
+
+    // On open ground, or on a Town Hall alone, it stops nothing: neither fought nor paid.
+    const missed = simulateDominionBattle({ ...attack, catapult, bombs: [{ ...jam, id: "gj0", x: 50, y: 50, at: 1 }] });
+    expect(missed.refusedBombs).toEqual([expect.objectContaining({ index: 0, id: "gj0" })]);
+    expect(missed.bombSpend.r4).toBe(0);
+  });
+
+  test("a Goo Jam holds a camp's towers twice as long as a player's", () => {
+    const buildings = { 1: { id: 1, t: 14, l: 4, X: 0, Y: 0 }, 3: { id: 3, t: 20, l: 10, X: -170, Y: 0 } };
+    const heldFor = (kind: "wild" | "main" | "outpost") => {
+      const battle = createBattle(buildEngineYard({ buildingdata: buildings, kind }), { seed: 5, levels: {} });
+      battle.apply({ kind: "bomb", id: "gj1", x: -170, y: 0, t: 0 });
+      let held = 0;
+      for (let t = 1; t <= 1_200; t++) {
+        battle.runTo(t);
+        if (battle.abilityMarks?.().jammed?.includes(3)) held++;
+      }
+      return held;
+    };
+    expect(heldFor("wild") / heldFor("main")).toBeCloseTo(2, 1);
+    expect(heldFor("outpost")).toBe(heldFor("main"));
   });
 
   test("a missed shot and a targetless putty bomb never appear in replay or spend", () => {
@@ -154,7 +187,7 @@ describe("Monster Dominion battle", () => {
       bombs: [{ id: "tw0", x: 900, y: -900, at: 3 }, { id: "pu0", x: -400, y: -350, at: 4 }],
     });
     expect(result.refusedBombs).toHaveLength(2);
-    expect(result.bombSpend).toEqual({ r1: 0, r2: 0, r3: 0 });
+    expect(result.bombSpend).toEqual({ r1: 0, r2: 0, r3: 0, r4: 0 });
     expect(result.replay.events).toHaveLength(1);
     expect(result.replay.events[0]).toMatchObject({ kind: "fling", t: 960 });
   });
@@ -167,7 +200,7 @@ describe("Monster Dominion battle", () => {
       bombs: [{ id: "tw2", x: 50, y: 50 }, { id: "pb0", x: 50, y: 50, at: 12 }],
     });
     expect(result.damage).toBe(100);
-    expect(result.bombSpend).toEqual({ r1: 5_000_000, r2: 0, r3: 0 });
+    expect(result.bombSpend).toEqual({ r1: 5_000_000, r2: 0, r3: 0, r4: 0 });
     expect(result.acceptedDrops).toEqual([]);
     expect(result.acceptedBombs).toEqual([0]);
     expect(result.replay.events).toHaveLength(1);

@@ -37,7 +37,7 @@ import { roomOpening, takeRoomEntry } from "@/game/wasteland/roomEntry";
 import { wastelandAttacker } from "@/game/wasteland/wastelandAttack";
 import { calledYard, lookTarget, ownPoolOf } from "@/game/wasteland/wastelandLook";
 import { SNOWFLAKE_LAYOUTS } from "@/game/wasteland/wastelandMap";
-import { helpedNoteLines, newestAt, newHelps, newThanks, thanksNoteLines } from "@/game/wasteland/helped";
+import { helpedNoteFame, helpedNoteLines, newestAt, newHelps, newThanks, thanksNoteLines } from "@/game/wasteland/helped";
 import { helpedNote } from "@/ui/wasteland/HelpedNote";
 import { WastelandRoomHud } from "@/ui/wasteland/WastelandRoomHud";
 import type { Scene, SceneContext } from "../SceneManager";
@@ -507,10 +507,16 @@ export class WastelandScene implements Scene {
     this.helpedNoted = upTo;
     // The player's own thank-you, if any, after this one: one note at a time.
     this.noteUp = true;
-    helpedNote(context.overlay.modal, helpedNoteLines(state, fresh), () => {
-      this.noteUp = false;
-      this.noteThanks(state);
-    });
+    helpedNote(
+      context.overlay.modal,
+      helpedNoteLines(state, fresh),
+      () => {
+        this.noteUp = false;
+        this.noteThanks(state);
+      },
+      "helped",
+      helpedNoteFame(state, fresh)
+    );
     if (!this.preview) void markHelpedSeen(upTo).catch(() => undefined);
   }
 

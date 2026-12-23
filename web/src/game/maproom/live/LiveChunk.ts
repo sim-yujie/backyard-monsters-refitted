@@ -1,9 +1,9 @@
 import { Container } from "pixi.js";
 import { isFogCell, type MapCell } from "@/api/types";
-import { mapRoomGrid } from "@/game/HexGrid";
+import { mapRoomGrid, type Point } from "@/game/HexGrid";
 import { appearanceOf, type CellAppearance, type MapViewerContext } from "../cellVisuals";
 import { chunkCells, type ChunkRef } from "../chunks";
-import { cellLift, paintOrder } from "../ground";
+import { cellLift, moveGround, paintOrder } from "../ground";
 import type { ZoneStore } from "../ZoneStore";
 
 /** What the renderer hands the living map when it has built a chunk. */
@@ -87,8 +87,21 @@ export class LiveChunk {
   addGround(object: Container, order: number): void {
     object.zIndex = order;
     object.visible = this.shown;
+    if (this.lap.x !== 0 || this.lap.y !== 0) moveGround(object, this.lap.x, this.lap.y);
     this.groundSprites.push(object);
     this.ground.addChild(object);
+  }
+
+  /** The lap the chunk is seen on (`wrap.ts`), as its distance from lap 0 in map pixels. */
+  lap: Point = { x: 0, y: 0 };
+
+  moveTo(lap: Point): void {
+    const dx = lap.x - this.lap.x;
+    const dy = lap.y - this.lap.y;
+    if (dx === 0 && dy === 0) return;
+    this.lap = lap;
+    this.overlay.position.set(lap.x, lap.y);
+    for (const object of this.groundSprites) moveGround(object, dx, dy);
   }
 
   show(visible: boolean): void {

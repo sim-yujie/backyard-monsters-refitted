@@ -10,6 +10,7 @@ import {
 } from "@/game/combat/rules";
 import {
   bombResources,
+  jamSize,
   buildingInfo,
   burstDamage,
   damagePerSecond,
@@ -225,17 +226,23 @@ describe("Flinger", () => {
 
 describe("Catapult", () => {
   it("unlocks twig bombs at 1, pebble at 2, putty at 3", () => {
-    expect(bombResources(1)).toEqual(["r1"]);
-    expect(bombResources(2)).toEqual(["r1", "r2"]);
-    expect(bombResources(3)).toEqual(["r1", "r2", "r3"]);
+    expect(bombResources(1)).toEqual(["r1", "r4"]);
+    expect(bombResources(2)).toEqual(["r1", "r2", "r4"]);
+    expect(bombResources(3)).toEqual(["r1", "r2", "r3", "r4"]);
     expect(row({ t: 51, l: 1 }, "Bombs")).toMatchObject({
-      now: { resources: ["r1"] },
-      next: { resources: ["r1", "r2"] },
+      now: { resources: ["r1", "r4"] },
+      next: { resources: ["r1", "r2", "r4"] },
     });
   });
 
   it("level 3 to 4 adds no bomb, so no next value", () => {
     expect(row({ t: 51, l: 3 }, "Bombs")?.next).toBeUndefined();
+  });
+
+  it("unlocks a bigger Goo Jam at every level, 4 too (beta 13)", () => {
+    expect([0, 1, 2, 3, 4].map(jamSize)).toEqual(["None", "Small, 6 s", "Big, 10 s", "Huge, 15 s", "Massive, 20 s"]);
+    expect(row({ t: 51, l: 3 }, "Goo Jam")).toMatchObject({ now: { text: "Huge, 15 s" }, next: { text: "Massive, 20 s" } });
+    expect(row({ t: 51, l: 4 }, "Goo Jam")?.next).toBeUndefined();
   });
 });
 

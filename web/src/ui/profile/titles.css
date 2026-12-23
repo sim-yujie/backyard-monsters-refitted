@@ -30,6 +30,12 @@
   color: var(--kit-ink);
 }
 
+.title-picker__count {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
 .title-picker__status {
   margin: 0;
   font-size: var(--text-sm);
@@ -122,6 +128,39 @@
   letter-spacing: 0.1em;
 }
 
+/* ── Winner titles: Prism, the whole width, above every other title ── */
+.title-picker__item--winner {
+  grid-column: 1 / -1;
+}
+
+.title-picker__pick--winner {
+  min-height: 60px;
+  border-radius: 6px;
+  box-shadow: 0 0 12px 3px rgb(167 123 255 / 65%);
+}
+
+/* Not worn: a pearl line round it too (worn, its orange plate is the line). */
+.title-picker__pick--winner:not(.title-picker__pick--on) {
+  box-shadow:
+    0 0 0 2px #c9b2ff,
+    0 0 12px 2px rgb(167 123 255 / 55%);
+}
+
+.title-picker__name.pcard-title--winner {
+  font-size: 19px;
+}
+
+/* Still to win: the colours held still and dimmed. */
+.title-picker__item--to-win .title-picker__name.pcard-title--winner {
+  font-size: 14px;
+  opacity: 0.85;
+  filter: saturate(0.45) brightness(0.95) drop-shadow(0 1px 0 var(--rar-pearl-ink));
+}
+
+.title-picker__item--to-win .pcard-title__words {
+  -webkit-text-stroke-width: 0.5px;
+  animation: none;
+}
 
 .title-picker__namebox {
   flex: 1;
@@ -147,6 +186,10 @@
 
 .title-picker__rarity--legendary {
   color: var(--rar-legend-deep);
+}
+
+.title-picker__rarity--staff {
+  color: var(--rar-staff);
 }
 
 /* "Equipped": a small orange tin tag riveted on the slot's top rim, so the

@@ -26,7 +26,6 @@ const actions = (): PlannerBarActions => ({
   onLayouts: vi.fn(),
   onChecklist: vi.fn(),
   onUpgradeWalls: vi.fn(),
-  onRearmTraps: vi.fn(),
   onApply: vi.fn(),
   onPutBack: vi.fn(),
   onStore: vi.fn(),
@@ -183,7 +182,6 @@ describe("the read-only bar", () => {
 
     // The counts a selection would normally use to light these up.
     bar.setWallCount(12);
-    bar.setRearmCount(4);
     bar.setBlocking(0);
 
     expect(labels(bar)).not.toContain("Upgrade walls");
@@ -650,7 +648,6 @@ describe("the phone layout (#45)", () => {
       "Find",
       "Checklist",
       "Layouts",
-      "Re-arm traps",
       "Help",
     ]);
     // The View switches and Clear yard, shown as their rows.

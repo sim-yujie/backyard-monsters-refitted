@@ -58,8 +58,8 @@ import { artUrl } from "@/artUrl";
  * mouse pointer), a hazard-striped frame with a pointer for box select
  * (`box2` is gold corner brackets round stone blocks), a gold magnifier for
  * find, a stone wall with the level up arrow for upgrade walls, and a set bear
- * trap inside a yellow reload arrow for re-arm traps (`rearm2` is a spiked
- * mine in the same arrow).
+ * trap inside a yellow reload arrow (`rearm`) and a spiked mine in the same arrow
+ * (`rearm2`): arming used traps (`game/yard/usedTraps.ts`).
  *
  * The profile window's stats (`ui/profile/ProfileDialog.ts`,
  * `art-samples/profile-icons`, painted 7 Nov in place of line icons): the
@@ -180,8 +180,8 @@ export const GAME_ICONS = {
   box2: "Box select",
   find: "Find",
   wallupgrade: "Upgrade walls",
-  rearm: "Re-arm traps",
-  rearm2: "Re-arm traps",
+  rearm: "Arm traps",
+  rearm2: "Arm traps",
   townhall: "Town Hall",
   empire: "Empire points",
   friends: "Friends",

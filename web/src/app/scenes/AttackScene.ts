@@ -26,6 +26,7 @@ import {
 } from "@/game/attack/AttackSession";
 import { consumeAttackTarget, fromInfernoYard, type AttackTarget } from "@/game/attack/attackTarget";
 import { targetLabel } from "@/game/attack/attackSave";
+import { withLootExtras } from "@/game/attack/lootExtras";
 import {
   BattleWallClock,
   FRAME_BUDGET_MS,
@@ -1259,7 +1260,12 @@ export class AttackScene implements Scene {
           state.defenderLoss,
           state.phase === "ended" && this.session?.endedBy !== "left",
         )
-      : { damage: Math.floor(damageShown), loot: this.isolated?.defending ? state.defenderLoss : state.loot };
+      : {
+          damage: Math.floor(damageShown),
+          loot: this.isolated?.defending
+            ? state.defenderLoss
+            : withLootExtras(state.loot, this.session?.attackLoad()?.lootextras),
+        };
     if (this.damage) {
       this.damage.textContent = `${readout.damage}%`;
     }

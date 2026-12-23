@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { MapCell, PlayerCell } from "@/api/types";
 import {
-  RELOCATE_PRICE,
   cooldownText,
   countsList,
   housedOf,
-  relocateAffordable,
+  shortOf,
   spaceOf,
 } from "./moveYards";
 
@@ -41,18 +40,11 @@ describe("reading an own cell", () => {
 });
 
 describe("the relocate price and cooldown", () => {
-  it("keeps Flash's price", () => {
-    expect(RELOCATE_PRICE).toEqual({ resources: 30_000_000, shiny: 1_500, cooldownSeconds: 86_400 });
-  });
-
-  it("covers either price only with enough of all four resources, or the Shiny", () => {
-    const rich = { r1: 30_000_000, r2: 30_000_000, r3: 30_000_000, r4: 30_000_000 };
-    expect(relocateAffordable(rich, 1_500)).toEqual({ resources: true, shiny: true });
-    expect(relocateAffordable({ ...rich, r4: 29_999_999 }, 1_499)).toEqual({
-      resources: false,
-      shiny: false,
-    });
-    expect(relocateAffordable(null, undefined)).toEqual({ resources: false, shiny: false });
+  it("names each resource the player is short of", () => {
+    const rich = { r1: 30_300_000, r2: 30_300_000, r3: 30_300_000, r4: 30_300_000 };
+    expect(shortOf(rich, 30_300_000)).toEqual([]);
+    expect(shortOf({ ...rich, r2: 0, r4: 30_299_999 }, 30_300_000)).toEqual(["r2", "r4"]);
+    expect(shortOf(null, 1)).toEqual(["r1", "r2", "r3", "r4"]);
   });
 
   it("says Flash's movebase_warning with the time left", () => {

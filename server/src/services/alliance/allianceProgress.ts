@@ -440,19 +440,17 @@ export const setGoal = async (em: EntityManager, userid: number, kind: string, t
     const rules = goalMenuFor(alliance.type).find((g) => g.kind === kind);
     if (!rules || !GOAL_TIERS.includes(tier)) throw progressRefusedErr("noSuchGoal", "That goal is not on your menu.");
     const week = weekOf(now);
-    // A stored goal of a kind off the menu (an old "hatch") takes no slot; a
-    // removed one frees its slot, but its kind stays used for the week.
+    // A stored goal of a kind off the menu (an old "hatch") takes no slot, and
+    // neither does a removed one: its kind can be set again (owner, 22 Dec 2026).
     const menuKinds = GOAL_MENU.map((g) => g.kind);
-    const [count] = await sql(tx).execute<{ n: number; same: number; removed: number }[]>(
+    const [count] = await sql(tx).execute<{ n: number; same: number }[]>(
       `SELECT count(*) FILTER (WHERE removed_at IS NULL)::int AS n,
-              count(*) FILTER (WHERE kind = ? AND removed_at IS NULL)::int AS same,
-              count(*) FILTER (WHERE kind = ? AND removed_at IS NOT NULL)::int AS removed
+              count(*) FILTER (WHERE kind = ? AND removed_at IS NULL)::int AS same
          FROM bym.alliance_goal
         WHERE alliance_id = ? AND week = ?::date AND kind IN (${menuKinds.map(() => "?").join(", ")})`,
-      [kind, kind, alliance.id, week, ...menuKinds]
+      [kind, alliance.id, week, ...menuKinds]
     );
     if (Number(count?.same) > 0) throw progressRefusedErr("goalTaken", "That goal is already set this week.");
-    if (Number(count?.removed) > 0) throw progressRefusedErr("goalUsed", "That goal was used this week. Try again next week.");
     if (Number(count?.n) >= GOALS_PER_WEEK) {
       throw progressRefusedErr("goalsFull", `Up to ${GOALS_PER_WEEK} goals a week.`);
     }
@@ -465,6 +463,11 @@ export const setGoal = async (em: EntityManager, userid: number, kind: string, t
         throw progressRefusedErr("holdMet", `Your alliance already holds ${held} outposts. Pick a bigger target.`);
       }
     }
+    // One row per kind and week: a removed one makes way, so the goal starts from zero.
+    await sql(tx).execute(
+      `DELETE FROM bym.alliance_goal WHERE alliance_id = ? AND week = ?::date AND kind = ? AND removed_at IS NOT NULL`,
+      [alliance.id, week, kind]
+    );
     await sql(tx).execute(
       `INSERT INTO bym.alliance_goal (alliance_id, week, kind, tier, target, points, set_by) VALUES (?, ?::date, ?, ?, ?, ?, ?)`,
       [alliance.id, week, kind, tier, target, goalPoints(alliance.type, tier), userid]
@@ -478,9 +481,8 @@ export const setGoal = async (em: EntityManager, userid: number, kind: string, t
 /**
  * Removes an unfinished goal of this week (Leader and Officers; owner, 15 Nov
  * 2026). Its progress is lost (Hold's comes from the territory tally, so
- * nothing of it is). The row stays, marked removed: it frees its weekly slot,
- * but its kind cannot be set again this week (`setGoal`). A finished goal
- * stays.
+ * nothing of it is). The row stays, marked removed, until its kind is set
+ * again (`setGoal`), from zero. A finished goal stays.
  */
 export const removeGoal = async (em: EntityManager, userid: number, goalId: number, now: number) =>
   em.transactional(async (tx) => {
@@ -732,9 +734,8 @@ export const progressView = async (em: EntityManager, allianceId: number, type: 
       WHERE alliance_id = ? AND week = ?::date ORDER BY id`,
     [allianceId, week]
   ).then((rows) => rows.filter((g) => isGoalOnMenu(g.kind)));
-  // Kinds set this week, live or removed: none can be set again this week.
-  const usedKinds = new Set(goals.map((g) => g.kind));
   const live = goals.filter((g) => !g.removed_at);
+  const setKinds = new Set(live.map((g) => g.kind));
   let held: number | null = null;
   if (live.some((g) => g.kind === "hold")) {
     const [row] = await sql(em).execute<{ n: number }[]>(
@@ -783,8 +784,8 @@ export const progressView = async (em: EntityManager, allianceId: number, type: 
       kind: g.kind,
       name: g.name,
       only: g.only ?? null,
-      // Set this week (live or removed): cannot be set again until next week.
-      used: usedKinds.has(g.kind),
+      // One of this week's goals, done or not: a kind counts once a week.
+      used: setKinds.has(g.kind),
       tiers: GOAL_TIERS.map((tier) => ({
         tier,
         target: goalTarget(type, g, tier),

@@ -63,6 +63,7 @@ test("the shared event accepts live checkpoints and rejects private controls or 
     events: [
       { kind: "fling" as const, monsters: { C12: 1 }, x: 460, y: 10, r: 100, t: 17 },
       { kind: "bomb" as const, id: "tw0", x: 20, y: 30, t: 55 },
+      { kind: "bomb" as const, id: "gj3", x: 20, y: 30, t: 55 },
       { kind: "retreat" as const, t: 101 },
     ],
     finish: true,

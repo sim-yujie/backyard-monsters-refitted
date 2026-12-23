@@ -1,9 +1,9 @@
 import { Container, type Renderer } from "pixi.js";
 import { AREA_ZONE_SIZE } from "@/config";
 import { classicLook } from "@/game/classicLook";
-import { mapRoomGrid } from "@/game/HexGrid";
+import { mapRoomGrid, type Point } from "@/game/HexGrid";
 import { onQualityChange, quality, type Quality } from "@/game/quality";
-import { inWorld, zoneFor, zoneFromId, type CellRange } from "../zones";
+import { zoneAcross, zoneFromId, type CellRange } from "../zones";
 import type { ChunkRef } from "../chunks";
 import { hexZoom } from "../lod";
 import { stepAt, TICKS_PER_SECOND } from "../animationClock";
@@ -112,6 +112,11 @@ export class LiveMap {
     this.chunks.get(id)?.show(visible);
   }
 
+  /** The chunk is seen on this lap (`wrap.ts`): what lives on it goes there. */
+  moveTo(id: number, lap: Point): void {
+    this.chunks.get(id)?.moveTo(lap);
+  }
+
   /** The renderer threw this chunk away. */
   drop(id: number): void {
     const chunk = this.chunks.get(id);
@@ -132,10 +137,8 @@ export class LiveMap {
     const zone = zoneFromId(id);
     for (let dx = -1; dx <= 1; dx++) {
       for (let dy = -1; dy <= 1; dy++) {
-        const x = zone.originX + dx * AREA_ZONE_SIZE;
-        const y = zone.originY + dy * AREA_ZONE_SIZE;
-        if ((dx === 0 && dy === 0) || !inWorld(x, y)) continue;
-        const neighbour = zoneFor(x, y).id;
+        if (dx === 0 && dy === 0) continue;
+        const neighbour = zoneAcross(zone.originX + dx * AREA_ZONE_SIZE, zone.originY + dy * AREA_ZONE_SIZE).id;
         if (this.chunks.has(neighbour)) this.stale.add(neighbour);
       }
     }
@@ -257,8 +260,9 @@ export class LiveMap {
       this.stale.delete(id);
       const chunk = this.chunks.get(id);
       if (!chunk) continue;
-      const visible = chunk.visible;
+      const { visible, lap } = chunk;
       this.chunkBuilt(chunk.ref, chunk.source);
+      this.moveTo(id, lap);
       this.show(id, visible);
     }
   }

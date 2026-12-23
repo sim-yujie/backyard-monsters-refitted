@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setClassicLook } from "@/game/classicLook";
 import type { BoardRow, EmpireBoard } from "@/api/leaderboard";
-import { EMPTY, LOAD_FAILED, openLeaderboard, outpostIcon, outpostText, splitText } from "./LeaderboardDialog";
+import type { FameBoard, FameBoardRow } from "@/api/fame";
+import { EMPTY, FAME_EMPTY, LOAD_FAILED, openLeaderboard, outpostIcon, outpostText, splitText } from "./LeaderboardDialog";
 
 /**
  * The leaderboard popup, driven through its DOM with the request stubbed:
@@ -217,5 +218,49 @@ describe("outpostText", () => {
     expect(outpostText(1)).toBe("1 outpost");
     expect(outpostText(0)).toBe("0 outposts");
     expect(outpostText(12)).toBe("12 outposts");
+  });
+});
+
+describe("the \"Most helpful\" tab (beta 13)", () => {
+  const fameRowOf = (rank: number, fame: number): FameBoardRow => ({ rank, userId: 1000 + rank, name: `player${rank}`, pic: null, photo: null, fame });
+  const fameOf = (top: FameBoardRow[], you: FameBoardRow | null = null): FameBoard => ({
+    error: 0,
+    startsAt: Date.UTC(2026, 11, 1) / 1000,
+    endsAt: Date.UTC(2027, 0, 1) / 1000,
+    top,
+    you,
+  });
+  const press = async () => {
+    container.querySelector<HTMLButtonElement>('[data-tab="fame"]')!.click();
+    await flush();
+  };
+
+  it("opens on empire points, and asks for each list once", async () => {
+    const loadFame = vi.fn(() => Promise.resolve(fameOf([fameRowOf(1, 9), fameRowOf(2, 4)])));
+    const load = vi.fn(() => Promise.resolve(boardOf(3, null)));
+    openLeaderboard({ container, userId: 1002, load, loadFame });
+    await flush();
+    expect(rows()).toHaveLength(3);
+    expect(loadFame).not.toHaveBeenCalled();
+    await press();
+    expect(container.querySelector(".leaderboard__intro")!.textContent).toBe(" fame in December · new list 1 Jan");
+    expect(rows().map((one) => one.textContent)).toEqual(["#1player19", "#2player24"]);
+    expect(rows()[1]!.classList.contains("leaderboard__row--you")).toBe(true);
+    container.querySelector<HTMLButtonElement>('[data-tab="empire"]')!.click();
+    await press();
+    expect([load, loadFame].map((one) => one.mock.calls.length)).toEqual([1, 1]);
+  });
+
+  it("shows the player below the list, an empty month, and asks again after a failure", async () => {
+    const answers = [Promise.reject(new Error("down")), Promise.resolve(fameOf([]))];
+    openLeaderboard({ container, userId: 5, load: () => Promise.resolve(boardOf(1, null)), loadFame: () => answers.shift()! });
+    await press();
+    expect(container.textContent).toContain(LOAD_FAILED);
+    await press();
+    expect(container.textContent).toContain(FAME_EMPTY);
+    container.replaceChildren();
+    openLeaderboard({ container, userId: 5, tab: "fame", loadFame: () => Promise.resolve(fameOf([fameRowOf(1, 9)], { ...fameRowOf(142, 1), userId: 5 })) });
+    await flush();
+    expect(container.querySelector(".leaderboard__you-label")!.textContent).toBe("You: #142");
   });
 });

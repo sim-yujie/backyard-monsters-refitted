@@ -27,7 +27,8 @@ const fixture = (prep: boolean, kind: "main" | "outpost" = "main", mine = true) 
   command.mockResolvedValue(state);
   menu = new BuildingMenu({
     now: () => state.now,
-    context: { overlay: { content, modal } },
+    context: { overlay: { content, modal }, canvas: document.createElement("canvas") },
+    camera: { worldToScreen: (at: { x: number; y: number }) => at },
     renderer: { setSelected },
     yard: { kind, buildings: [building(13), building(20)] },
     notices: { show },
@@ -43,7 +44,7 @@ afterEach(() => {
 
 const yardOf = (of: BuildingMenu) => (of as unknown as { options: { yard: { buildings: YardBuilding[] } } }).options.yard;
 const building = (type: number): YardBuilding => ({
-  id: 1, name: "Building", type, level: 3, maxHp: 100, hp: null, fortification: 0, raw: { t: type },
+  id: 1, name: "Building", type, level: 3, maxHp: 100, hp: null, fortification: 0, raw: { t: type }, box: { width: 100 }, centreX: 0, centreY: 0,
 } as YardBuilding);
 
 it("opens a tower in the native window with level, health, fortification and combat stats", () => {

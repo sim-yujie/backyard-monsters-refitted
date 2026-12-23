@@ -6,6 +6,7 @@ import { Save } from "../../database/models/save.model.js";
 import type { User } from "../../database/models/user.model.js";
 import { BaseType } from "../../enums/Base.js";
 import { friendRefusedErr } from "../../errors/errors.js";
+import { helpsCounted, helpsToFriendToday } from "../../services/achievements/friendCounts.js";
 import { builtEvents, recordAchievements } from "../../services/achievements/record.js";
 import { storageCap } from "../../services/base/economy/resourceBudget.js";
 import { isAttackActive } from "../../services/base/isAttackActive.js";
@@ -235,6 +236,22 @@ export const giveOneHelp = async (
   return { buildingId, kind, secondsSaved, reward, building: maskBuilding(theirs.buildingdata![key]!, "main") };
 };
 
+/**
+ * Counts `landed` helps towards Good Neighbour and Yard Saint, on the
+ * helper's locked main row, before their `friend_help` rows are written.
+ */
+export const countHelps = async (
+  tx: EntityManager,
+  visit: HelpVisit,
+  helper: number,
+  owner: number,
+  landed: number,
+  now: number
+): Promise<void> => {
+  const helps = helpsCounted(await helpsToFriendToday(tx, helper, owner, now), landed);
+  if (helps > 0) await recordAchievements(tx, visit.mine, now, { helps });
+};
+
 /** The `friend_help` row of a help that went through. */
 export const helpRecordOf = (visit: HelpVisit, helper: number, owner: number, landed: LandedHelp, now: number): HelpRecord => ({
   helper,
@@ -288,6 +305,7 @@ export const helpAnswer = async (em: EntityManager, user: User, body: unknown, n
     const repairsHere = async () => (await repairsToday(tx, helper, [owner], now)).get(owner) ?? 0;
     const landed = await giveOneHelp(visit, helper, buildingId, kind, visit.helpsBefore, repairsHere, now);
     if (isRefusal(landed)) throw friendRefusedErr(landed.reason);
+    await countHelps(tx, visit, helper, owner, 1, now);
     await recordHelps(tx, [helpRecordOf(visit, helper, owner, landed, now)]);
     await tx.flush();
     return {

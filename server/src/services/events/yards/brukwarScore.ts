@@ -50,7 +50,7 @@ interface BoardSqlRow {
   pic_square: string | null;
   waves: number | string;
   yards: number | string;
-  /** When the player's progress last moved (unix s): the earlier one ranks first on a tie. */
+  /** When the player's score last went up (unix s; for progress older than `counter_at`, when it last moved): the earlier one ranks first on a tie. */
   at: number | string | null;
 }
 
@@ -60,7 +60,7 @@ interface BoardSqlRow {
  */
 export const BOARD_SQL = `
   WITH waves AS (
-    SELECT userid, counter AS waves, updated_at FROM bym.event_progress WHERE event_id = ?
+    SELECT userid, counter AS waves, COALESCE(counter_at, updated_at) AS updated_at FROM bym.event_progress WHERE event_id = ?
   ), yards AS (
     SELECT userid, count(*) FILTER (WHERE destroyed) AS yards, max(updated_at) FILTER (WHERE destroyed) AS updated_at
       FROM bym.event_yard WHERE run_id = ? GROUP BY userid

@@ -16,7 +16,7 @@ const point = { x: z.number().min(-1300).max(1300), y: z.number().min(-1300).max
 const at = z.number().int().min(0).max(299).optional();
 const tick = z.number().int().min(0).max((ATTACK_COUNTDOWN_SECONDS + RETREAT_GRACE_SECONDS) * TICKS_PER_SECOND);
 const championType = z.number().int().min(1).max(7);
-const bombId = z.string().regex(/^(tw[0-2]|p[bu][0-3])$/);
+const bombId = z.string().regex(/^(tw[0-2]|(pb|pu|gj)[0-3])$/);
 const combatEvent = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("fling"), t: tick, ...point, r: z.number(), monsters: z.record(
     z.string().regex(/^I?C[1-9][0-9]?$/), z.number().int().min(0).max(1000),
@@ -66,7 +66,7 @@ const command = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("attack"), cell, shields,
     drops: z.array(z.strictObject({ id, count, ...point, at })).max(128),
-    bombs: z.array(z.strictObject({ id: bombId, ...point, at })).max(3).optional(),
+    bombs: z.array(z.strictObject({ id: bombId, ...point, at })).max(4).optional(),
   }).refine(a => !!(a.drops.length || a.bombs?.length)),
 ]);
 

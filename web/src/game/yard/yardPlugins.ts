@@ -35,6 +35,8 @@ export interface YardSceneControls {
   closeBuildMenu(): void;
   /** Pans to a building and opens its panel (a monster building's own window). */
   focusBuilding(id: number): void;
+  /** Pans to a building and opens it on its Upgrade tab, a monster building too. */
+  openUpgrade(id: number): void;
   /** Closes the building panel. */
   closePanel(): void;
   /** The building whose panel is open, or null. */
@@ -43,8 +45,10 @@ export interface YardSceneControls {
   openMap(): void;
   /** Opens the window of the building that does a job (`YardSceneHooks.openMonsters`). */
   openMonsters(tab: MonstersTabId, focus?: MonstersFocus): void;
-  /** Opens the Shop; with "repairs", scrolled to its Repairs card (Flash's `STORE.ShowB(3, 1, ["FIX"])`). */
-  openShop(section?: "repairs"): void;
+  /** Opens the list of attacks on the player (`ui/attacks/AttacksWindow.ts`). */
+  openAttacks(): void;
+  /** Opens the Shop. */
+  openShop(): void;
   /** Centres the camera on a yard point (`buildingdata` X/Y units). */
   centreOn(x: number, y: number): void;
   /** Whether the Yard Planner is open (the guide waits; tips do not show over it). */

@@ -27,7 +27,7 @@ import {
   type PlayerModeration,
 } from "./api";
 import { lootWords, resultWords, yardWord } from "./attacks";
-import { AWARD_MAIL, defaultAward, nameOf, snapshotLine } from "./cases";
+import { AWARD_MAIL, defaultAward, nameOf, PRIVATE_WORDS, snapshotLine } from "./cases";
 import { h, replace, type Child } from "./dom";
 import {
   closesWords,
@@ -44,7 +44,7 @@ import {
 } from "./evidence";
 import { ago, count, dateTime, plural } from "./format";
 import { icon } from "./icons";
-import { BAN_LENGTHS, DEFAULT_WARNING, NO_COPY_TITLE, disguisedChip, entryRow, filterTagChips, markWords, roomLabel, severityChip } from "./moderation";
+import { BAN_LENGTHS, DEFAULT_WARNING, NO_COPY_TITLE, disguisedChip, entryRow, filterTagChips, isPrivateMessage, markWords, roomLabel, severityChip } from "./moderation";
 import { errorWords } from "./shiny";
 import type { ViewParams } from "./views";
 
@@ -740,6 +740,7 @@ export class QueueView {
       ),
       line.reported ? h("p", { class: "reporter-line" }, reportedByWords(line.reported.reporters)) : null,
       context,
+      isPrivateMessage(line.channel) ? h("p", { class: "note" }, PRIVATE_WORDS) : null,
     );
   }
 

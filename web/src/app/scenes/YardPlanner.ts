@@ -8,19 +8,15 @@ import type {
   LayoutPayload,
   MushroomSave,
   Resources,
-  TrapPlacement,
 } from "@/api/types";
 import { ApiError, NetworkError } from "@/api/http";
 import {
   applyConflictIds,
   applyLayout,
-  rearmTraps as postTrapRearm,
   upgradeWalls as postWallUpgrade,
 } from "@/api/yardplanner";
 import type { Camera } from "@/game/Camera";
-import { TRAP_TYPES } from "@/game/yard/buildingCosts";
 import { hasLayoutSlots } from "@/game/yard/planner/access";
-import { blueprintToWorld } from "@/game/yard/planner/blueprint";
 import type { Checklist } from "@/game/yard/planner/checklist";
 import type { LoadMiss, LoadResult } from "@/game/yard/planner/layout";
 import type { PlanNode } from "@/game/yard/planner/placement";
@@ -37,7 +33,6 @@ import { DeadZoneLayer } from "@/game/yard/planner/DeadZoneLayer";
 import { sameTypeIds } from "@/game/yard/planner/selectType";
 import { isPickableWall } from "@/game/yard/planner/wallPick";
 import { typeName } from "@/game/yard/planner/summary";
-import { footprintCentre, footprintOf } from "@/game/yard/YardGrid";
 import type { Yard } from "@/game/yard/yardModel";
 import { YardView, type YardRenderer } from "@/game/yard/YardRenderer";
 import type { Notices } from "@/ui/maproom/Notices";
@@ -68,7 +63,6 @@ import {
   confirmPanel,
   describeLoadProblems,
   didNotFitPanel,
-  rearmPanel,
   type BannerAction,
 } from "@/ui/yard/PlannerDialogs";
 import {
@@ -118,6 +112,8 @@ export interface AppliedStorage {
   readonly buildinghealthdata?: BuildingHealthData;
   /** The mushrooms where the server put them: one a building landed on has moved (#263). */
   readonly mushrooms?: MushroomSave;
+  /** The used traps where the layout put them. */
+  readonly firedtraps?: FiredTrap[];
 }
 
 /** The slot pane's highlights while comparing (#9). */
@@ -161,13 +157,6 @@ export interface YardPlannerOptions {
    */
   readOnly?: boolean;
   /**
-   * Traps the attack save recorded as fired, from the load response.
-   *
-   * One of the two sources the re-arm button counts; the other is whatever a
-   * loaded layout named that this yard no longer has (plan §3.4).
-   */
-  firedtraps?: readonly FiredTrap[];
-  /**
    * Called after a successful apply, with the yard the server wrote.
    *
    * `resources` is the pool as the server now holds it, and the scene raises
@@ -190,10 +179,9 @@ export interface YardPlannerOptions {
    * Unlike `onApplied` this does **not** close the planner: the player is in
    * the middle of a layout and a wall upgrade is not the end of it. The scene
    * rebuilds its yard and must then call `rebase` so the plan keeps its
-   * positions and its undo stack over the new levels. `mushrooms` comes with
-   * a trap re-arm, which may have moved one (#263).
+   * positions and its undo stack over the new levels.
    */
-  onYardChanged: (buildingdata: BuildingDataMap, resources: Resources, mushrooms?: MushroomSave) => void;
+  onYardChanged: (buildingdata: BuildingDataMap, resources: Resources) => void;
   /** Switches the renderer's view and re-bounds the camera to match. */
   onView: (view: YardView) => void;
   /**
@@ -249,7 +237,7 @@ export interface YardPlannerOptions {
   toolsBlocked?: string | null;
   /**
    * The outpost or Inferno yard this planner is over (outposts WP5): Apply,
-   * the wall upgrade and the trap re-arm act on it, an outpost's charged to
+   * the wall upgrade act on it, an outpost's charged to
    * the main pool and the Inferno's to the Inferno purse; the Inferno's
    * layout slots are its own. Undefined on the main yard.
    */
@@ -326,10 +314,6 @@ export class YardPlanner {
 
   /** The yard as the server last told us it is. Replaced by `rebase`. */
   private yard: Yard;
-  /** Fired traps from the load response, struck off as they are put back. */
-  private fired: readonly FiredTrap[];
-  /** Trap positions a loaded layout named that this yard has no building for. */
-  private missingTraps: readonly TrapPlacement[] = [];
 
   /** True when nothing in this session may change the yard (§8, Q5). */
   private readonly readOnly: boolean;
@@ -382,7 +366,6 @@ export class YardPlanner {
   constructor(options: YardPlannerOptions) {
     this.options = options;
     this.yard = options.yard;
-    this.fired = options.firedtraps ?? [];
     this.readOnly = options.readOnly ?? false;
 
     this.dock = document.createElement("div");
@@ -521,7 +504,6 @@ export class YardPlanner {
         : {}),
       onChecklist: () => this.showChecklist(),
       onUpgradeWalls: () => this.toggleWallPick(),
-      onRearmTraps: () => this.showRearm(),
       onApply: () => this.apply(),
       onPutBack: () => this.session.putBack(),
       onLineUndo: () => this.session.undoCorner(),
@@ -601,7 +583,6 @@ export class YardPlanner {
     this.bar.setToolsLocked(this.toolsBlocked);
     options.canvas.addEventListener("pointermove", this.onHoverMove, { passive: true });
     this.refreshBar();
-    this.bar.setRearmCount(this.rearmTargets().length);
 
     // First opening only. The flag is per browser rather than per account: it
     // is about whether this person has seen the card, and the client has no
@@ -1097,14 +1078,6 @@ export class YardPlanner {
       return;
     }
 
-    // A saved node with no building is the second source of fired-trap
-    // positions: a trap that exploded is deleted from the save, so a layout
-    // that still names it is the only record of where it stood.
-    this.missingTraps = result.missing
-      .filter((entry) => TRAP_TYPES.includes(entry.t))
-      .map((entry) => ({ t: entry.t, x: entry.x, y: entry.y }));
-    this.bar.setRearmCount(this.rearmTargets().length);
-
     // What the load put in the drawer has to be placed before Apply. A desktop
     // lists it straight away, as Store and Clear yard do; a phone shows one
     // sheet at a time and the drawer would hide this banner, so the banner
@@ -1224,6 +1197,7 @@ export class YardPlanner {
           ...(response.researchdata ? { researchdata: response.researchdata } : {}),
           ...(response.buildinghealthdata ? { buildinghealthdata: response.buildinghealthdata } : {}),
           ...(response.mushrooms ? { mushrooms: response.mushrooms } : {}),
+          ...(response.firedtraps ? { firedtraps: response.firedtraps } : {}),
         },
       );
     } catch (caught) {
@@ -1329,75 +1303,6 @@ export class YardPlanner {
       this.options.onYardChanged(response.buildingdata, response.resources);
     } catch (caught) {
       this.reportBatchFailure(caught, "The server refused the upgrade.");
-    } finally {
-      this.batching = false;
-    }
-  }
-
-  /* ── Trap re-arm ────────────────────────────────────────────────────── */
-
-  /**
-   * Every fired trap the planner knows a position for.
-   *
-   * The two sources — the save's own `firedtraps` and whatever a loaded layout
-   * named that this yard has lost — can report the same spot, so they are
-   * de-duplicated by type and position. A trap that fired twice at one spot is
-   * still one trap to put back.
-   */
-  private rearmTargets(): TrapPlacement[] {
-    const seen = new Set<string>();
-    const targets: TrapPlacement[] = [];
-
-    const consider = (trap: TrapPlacement): void => {
-      if (!TRAP_TYPES.includes(trap.t)) return;
-      const key = `${trap.t}:${trap.x}:${trap.y}`;
-      if (seen.has(key)) return;
-      seen.add(key);
-      targets.push(trap);
-    };
-
-    for (const entry of this.fired) consider({ t: entry.t, x: entry.X, y: entry.Y });
-    for (const entry of this.missingTraps) consider(entry);
-    return targets;
-  }
-
-  private showRearm(): void {
-    if (this.options.positionEdits) return;
-    const traps = this.rearmTargets();
-    this.openDialog(
-      rearmPanel({
-        traps,
-        yard: this.yard,
-        canPlace: (type, x, y) => this.session.plan.canPlace(type, x, y),
-        onShow: (trap) => this.frameSpot(trap),
-        onConfirm: (chosen) => {
-          this.closeDialog();
-          void this.runRearm(chosen);
-        },
-        onClose: () => this.closeDialog(),
-      }),
-    );
-  }
-
-  private async runRearm(traps: TrapPlacement[]): Promise<void> {
-    if (this.readOnly || this.batching || this.options.positionEdits) return;
-    this.batching = true;
-    try {
-      const response = await postTrapRearm(traps, this.options.baseid);
-
-      // The server's list is authoritative for what is still outstanding; the
-      // layout-derived half is local, so the placed spots are struck off here.
-      this.fired = response.firedtraps ?? [];
-      const placed = new Set(traps.map((trap) => `${trap.t}:${trap.x}:${trap.y}`));
-      this.missingTraps = this.missingTraps.filter(
-        (trap) => !placed.has(`${trap.t}:${trap.x}:${trap.y}`),
-      );
-
-      // The traps come back and the cost floats on the top bar: no notice (owner, 13 Nov 2026).
-      this.options.onYardChanged(response.buildingdata, response.resources, response.mushrooms);
-      this.bar.setRearmCount(this.rearmTargets().length);
-    } catch (caught) {
-      this.reportBatchFailure(caught, "The server refused the re-arm.");
     } finally {
       this.batching = false;
     }
@@ -1530,23 +1435,6 @@ export class YardPlanner {
     const panel = this.coveragePanel;
     this.coveragePanel = null;
     panel?.close();
-  }
-
-  /**
-   * Puts the camera on a bare spot, which is what "show me" means for a trap
-   * that is not there any more.
-   *
-   * `renderer.centreOf` only answers for a building that exists, so the point
-   * is worked out from the position itself, in whichever projection is showing.
-   */
-  private frameSpot(trap: TrapPlacement): void {
-    const [width, height] = footprintOf(trap.t);
-    const centre =
-      this.session.state().view === YardView.BLUEPRINT
-        ? blueprintToWorld(trap.x + width / 2, trap.y + height / 2)
-        : footprintCentre(this.yard.bounds, trap.t, trap.x, trap.y);
-    this.options.camera.centreOn(centre);
-    this.options.camera.dirty = true;
   }
 
   /** Reports how far the planner's own top and bottom bars cut into the canvas. */

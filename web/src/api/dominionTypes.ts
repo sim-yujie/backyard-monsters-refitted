@@ -1,6 +1,7 @@
 import type { HccPresetSendReport, HccPresetStack, HatcheryAddReport, HatcheryClearReport, HatcheryRemoveReport } from "./yardHatchery";
 import type { AutoAttackPlanResponse, AutoAttackResponse } from "./autoAttack";
 import type { SmartMoveResponse } from "./smartMove";
+import type { LootExtras } from "./types";
 import type { LandFeatureId } from "@/game/combat/rules/landFeatures";
 
 /** Monster Dominion protocol. Event time in Unix seconds. No account identifiers. */
@@ -151,6 +152,8 @@ export interface LiveDominionAttack {
   events: readonly LiveFlingEvent[];
   yard: PracticeYard;
   resources: Stock;
+  /** What landing adds to a camp's loot, in percent, so the battle's counter shows it. */
+  lootextras?: LootExtras;
   defence: unknown;
   /** What the yards in reach housed when the attack opened. */
   housed: Record<string, number>;

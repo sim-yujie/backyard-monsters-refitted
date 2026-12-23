@@ -14,10 +14,12 @@ import {
 } from "./OwnProfileControls";
 import { friendMarkOf } from "@/game/friends/friendMarks";
 import { friendBadge } from "@/ui/friends/friendBadge";
-import type { ShownTitle } from "@/api/titles";
 import { cardPlayerOf, playerCard } from "@/ui/card/playerCard";
-import { openYourCard, type BannersApi } from "@/ui/card/YourCardWindow";
+import { openYourCard, type BannersApi, type CardChange, type YourCardTab } from "@/ui/card/YourCardWindow";
+import { giveFame, type FameGiven } from "@/api/fame";
+import { giveFameButton } from "@/ui/fame/GiveFameWindow";
 import { pictureFrame } from "./pictureFrame";
+import { showcasePlate } from "@/ui/card/showcase";
 import type { TitlesApi } from "./titles";
 import "./profile.css";
 import "./profile-kit.css";
@@ -45,6 +47,13 @@ import "./profile-kit.css";
  * alliance. On the player's own profile the card is a button that opens
  * "Your card" (title and banner). The window wears the junkyard kit
  * (`win-profile`, profile-kit.css).
+ *
+ * Beta 13 (owner 22 Dec 2026): someone else's profile has "Give fame" on the
+ * wooden board at its foot (`ui/fame/GiveFameWindow.ts`), greyed with the
+ * reason on it when it cannot be given now; the card shows their total.
+ *
+ * Under the card the medals they pinned (`ui/card/showcase.ts`): nothing for a
+ * visitor when there are none, an invitation on the player's own.
  */
 
 export const LOAD_FAILED = "Could not load this profile. Try again in a moment.";
@@ -63,6 +72,8 @@ export interface ProfileOptions {
   /** "Your card"'s server calls; the real ones by default. */
   readonly titlesApi?: TitlesApi;
   readonly bannersApi?: BannersApi;
+  /** The Give fame call; the server's by default. */
+  readonly giveFame?: typeof giveFame;
 }
 
 /** "Mar 2026". */
@@ -115,10 +126,13 @@ export class ProfileDialog {
   private readonly container: HTMLElement;
   private readonly titlesApi: TitlesApi | undefined;
   private readonly bannersApi: BannersApi | undefined;
-  /** The title and banner picked in "Your card" from this window, over the profile's (a bio save redraws). */
-  private picked: { title: ShownTitle | null; banner: string } | null = null;
+  /** The title, banner and showcase picked in "Your card" from this window, over the profile's (a bio save redraws). */
+  private picked: CardChange | null = null;
   /** The photo buttons and bio box on the player's own profile. */
   private readonly own: OwnProfileControls;
+  private readonly giveFame: typeof giveFame;
+  /** The board under the body with "Give fame"; empty on the player's own profile. */
+  private readonly foot = el("div", "profile__foot");
   /** A report on its way: one at a time. */
   private busy = false;
 
@@ -129,6 +143,7 @@ export class ProfileDialog {
     this.container = options.container;
     this.titlesApi = options.titlesApi;
     this.bannersApi = options.bannersApi;
+    this.giveFame = options.giveFame ?? giveFame;
     this.own = new OwnProfileControls({
       api: this.api,
       host: { show: (profile) => this.show(profile), showCrop: (step) => this.popup.setContent(step) },
@@ -139,6 +154,8 @@ export class ProfileDialog {
       ...(options.onClose && { onClose: options.onClose }),
     });
     this.popup.setContent(el("p", "profile__status", "Loading…")).mount(options.container);
+    this.foot.hidden = true;
+    this.popup.element.append(this.foot);
   }
 
   async load(): Promise<void> {
@@ -151,12 +168,12 @@ export class ProfileDialog {
 
   /** Draws `profile` as the window's content. */
   show(profile: Profile): void {
-    // The account badge shows the player's own photo; tell it what this one is.
-    if (profile.own) recordOwnProfile(profile);
+    const shown = this.picked ? { ...profile, ...this.picked } : profile;
+    // The account badge shows the player's own photo and card; tell it what these are now.
+    if (profile.own) recordOwnProfile(shown);
     const body = el("div", "profile");
     body.dataset["userid"] = String(profile.userid);
     const editing = profile.own && !this.asOthers;
-    const shown = this.picked ? { ...profile, title: this.picked.title, banner: this.picked.banner } : profile;
     // A friend's profile wears the friend marker before the name (beta 7).
     const badge = profile.own ? null : friendBadge(friendMarkOf(profile.userid), 24, "profile__friend");
     const card = playerCard(cardPlayerOf(shown), {
@@ -166,16 +183,18 @@ export class ProfileDialog {
       own: editing,
       ...(editing && { onOpen: () => this.openCard(shown) }),
     });
-    body.append(card, statsList(profile, true));
+    const plate = showcasePlate(shown.showcase ?? [], editing ? () => this.openCard(shown, "showcase") : undefined);
+    body.append(card, ...(plate ? [plate] : []), statsList(profile, true));
     this.finish(body, profile);
   }
 
   /** "Your card", from the player's own card; a change redraws this window's card. */
-  private openCard(profile: Profile): void {
+  private openCard(profile: Profile, tab?: YourCardTab): void {
     openYourCard({
       container: this.container,
       userid: profile.userid,
       profile,
+      ...(tab && { tab }),
       ...(this.titlesApi && { titlesApi: this.titlesApi }),
       ...(this.bannersApi && { bannersApi: this.bannersApi }),
       onChanged: (change) => {
@@ -195,9 +214,34 @@ export class ProfileDialog {
       if (profile.bio) body.append(el("p", "profile__bio", profile.bio));
       else body.append(el("p", "profile__bio profile__bio--empty", NO_BIO));
       // Nobody reports their own photo, even in the preview.
-      if (!profile.own && profile.photoVersion !== null) body.append(this.reportRow(profile));
+      // Beside "Give fame" on the board when there is one, else under the bio.
+      if (reportable(profile) && !hasFoot(profile)) body.append(this.reportRow(profile));
     }
     this.popup.setContent(body);
+    this.drawFoot(profile);
+  }
+
+  private drawFoot(profile: Profile): void {
+    this.foot.hidden = !hasFoot(profile);
+    if (!profile.giveFame || this.foot.hidden) return this.foot.replaceChildren();
+    const give = profile.giveFame;
+    this.foot.replaceChildren(
+      ...(reportable(profile) ? [this.reportRow(profile)] : []),
+      giveFameButton({
+        container: this.container,
+        to: { userid: profile.userid, username: profile.username },
+        give,
+        send: this.giveFame,
+        onGiven: (done) => this.famed(profile, done),
+        onRefused: (now) => this.show({ ...profile, giveFame: now }),
+      }),
+    );
+  }
+
+  /** The new total on the card, and why it cannot be given again yet on the button. */
+  private famed(profile: Profile, done: FameGiven): void {
+    this.show({ ...profile, stats: { ...profile.stats, fame: done.fame }, giveFame: done.giveFame });
+    this.popup.element.querySelector(".pcard__fame")?.classList.add("pcard__fame--new");
   }
 
   private reportRow(profile: Profile): HTMLElement {
@@ -245,6 +289,15 @@ export class ProfileDialog {
     return row;
   }
 }
+
+/** Someone else's own photo can be reported. */
+const reportable = (profile: Profile): boolean => !profile.own && profile.photoVersion !== null;
+
+/** "Give fame", or why not now; not for someone who can never get it (a block, a gone account). */
+const hasFoot = (profile: Profile): boolean => {
+  const give = profile.own ? null : (profile.giveFame ?? null);
+  return give !== null && (give.can || !["self", "notFound", "unavailable"].includes(give.reason));
+};
 
 /** Opens `userid`'s profile in `container` (the modal layer). */
 export const openProfile = (options: ProfileOptions): ProfileDialog => {

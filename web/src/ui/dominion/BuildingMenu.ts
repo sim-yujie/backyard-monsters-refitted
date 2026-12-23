@@ -212,6 +212,7 @@ export class BuildingMenu {
       ...(owned && { inspectionYard: yard }),
       onClose: () => this.closeBuilding(),
       openJob: this.openJob,
+      spotOf: one => this.spotOf(one),
       ...(job?.id === MonstersTabId.HATCH && { onHelp: this.hatchHelp }),
       ...(job && { inspectionJob: () => this.createJob(job.id, building) }),
     }).mount(context.overlay.content);
@@ -227,6 +228,15 @@ export class BuildingMenu {
     window.upgradeSlot.append(this.panel.element);
     this.panel.show(building);
     window.open(building, job, focus);
+  }
+
+  /** Where a building stands on the page, so its small card opens clear of it, as in the normal yard (YardScene). */
+  private spotOf(building: YardBuilding): { readonly left: number; readonly right: number } {
+    const { camera, context } = this.options;
+    const page = context.canvas.getBoundingClientRect();
+    const at = (x: number): number => page.left + camera.worldToScreen({ x, y: building.centreY }).x;
+    const half = Math.max(building.box.width / 2, 1);
+    return { left: at(building.centreX - half), right: at(building.centreX + half) };
   }
 
   private buildingActions(building: YardBuilding, tile: PracticeYard): HTMLElement[] {

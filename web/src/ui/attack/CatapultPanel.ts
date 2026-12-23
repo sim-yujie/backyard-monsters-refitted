@@ -1,4 +1,5 @@
-import { BOMBS, type BombStats } from "@/game/combat/rules";
+import { heldOf, type AttackerPool } from "@/game/attack/attackerPool";
+import { BOMBS, jamSecondsOn, type BombStats, type CombatTargetKind } from "@/game/combat/rules";
 import { formatAmount } from "@/ui/format";
 import { iconAmount } from "@/ui/gameIcon";
 import { Panel } from "@/ui/Panel";
@@ -21,8 +22,8 @@ import { whyWrap } from "@/ui/yard/whyBubble";
  * The first cut listed every tier as a tall tile, eleven of them at catapult
  * level 3, and the panel scrolled on an ordinary desktop. A bomb is really two
  * choices, which resource and how big, and only one bomb per resource can go
- * out (`ResourceBombs.as:301-315`), so the panel is three compact rows —
- * twigs, pebbles, putty — each with its tiers as a pill switch, in the idiom
+ * out (`ResourceBombs.as:301-315`), so the panel is four compact rows,
+ * twigs, pebbles, putty and goo, each with its tiers as a pill switch, in the idiom
  * of the attack screen's 1x/2x speed switch (#89), and one Arm button. The row says what the attacker has; each tier shows its
  * cost; a tier the pool cannot pay for is greyed; a row the catapult has not
  * unlocked yet stays visible, locked, with the level it needs. A blocked row
@@ -34,6 +35,12 @@ import { whyWrap } from "@/ui/yard/whyBubble";
  * spends millions by accident, and bigger tiers are one tap away. Choosing a
  * tier while that row's bomb is armed re-arms the new size.
  *
+ * ## The Goo Jam (owner, 22 Dec 2026, beta 13)
+ *
+ * The goo row stops towers and bunkers for a few seconds. Its sizes come one a
+ * Catapult level, so a size still to come shows "Lv 3" where its price goes.
+ * The seconds shown are the ones this target gets: half on a player's yard.
+ *
  * Arming raises the bomb's ring; the next tap on the yard fires it. A bomb
  * costs its `cost` out of the attacker's own pool and marks every bomb of that
  * resource used for the rest of the attack. Putty bombs buff the attacker's
@@ -42,8 +49,8 @@ import { whyWrap } from "@/ui/yard/whyBubble";
  * (`engine.ts` fidelity note 8), which the row says.
  */
 
-/** Twigs, pebbles, putty: the resources bombs are made of, in tier order. */
-const RESOURCE_NAMES: Readonly<Record<number, string>> = { 1: "Twigs", 2: "Pebbles", 3: "Putty" };
+/** Twigs, pebbles, putty, goo: the resources bombs are made of, in tier order. */
+const RESOURCE_NAMES: Readonly<Record<number, string>> = { 1: "Twigs", 2: "Pebbles", 3: "Putty", 4: "Goo" };
 
 /** Tier names by id, from the tooltips' own wording. */
 const BOMB_NAMES: Readonly<Record<string, string>> = {
@@ -58,6 +65,10 @@ const BOMB_NAMES: Readonly<Record<string, string>> = {
   pu1: "Big putty bomb",
   pu2: "Huge putty bomb",
   pu3: "Massive putty bomb",
+  gj0: "Goo Jam",
+  gj1: "Big Goo Jam",
+  gj2: "Huge Goo Jam",
+  gj3: "Massive Goo Jam",
 };
 
 /** The size word each tier's segment shows, in tier order. */
@@ -84,9 +95,16 @@ const shortCost = (value: number): string => {
  * A bomb's effect as painted icons and numbers (owner, desk 18 Dec 2026:
  * "Replace text with graphic where possible"): "[fist] 7K" for a damage
  * bomb, "[speed] x1.4 [shield] 40% [clock] 15s" for putty; the words on
- * hover and for a screen reader.
+ * hover and for a screen reader. A Goo Jam: "Goo Jam [time] 20s", for how long it
+ * holds on a yard of `kind`; the hint says what to tap once it is armed.
  */
-export const bombEffect = (bomb: BombStats): HTMLElement[] => {
+export const bombEffect = (bomb: BombStats, kind: CombatTargetKind = "wild"): HTMLElement[] => {
+  if (bomb.jam !== undefined) {
+    const seconds = jamSecondsOn(bomb, kind);
+    const name = document.createElement("span");
+    name.textContent = "Goo Jam";
+    return [name, iconAmount("time", `${seconds}s`, { label: jamText(bomb, kind), size: 24 })];
+  }
   if (bomb.damage > 0) {
     const words = `${shortCost(bomb.damage)} damage per building`;
     return [iconAmount("damage", shortCost(bomb.damage), { label: words, size: 24 })];
@@ -105,10 +123,26 @@ export const puttyText = (bomb: BombStats): string =>
     (bomb.damageMult ?? 0) * 100,
   )}%, ${bomb.speedlength ?? 0} s`;
 
+/** The one hint, at the panel's foot. */
+const LEAD = "Pick a size, arm it, then tap the yard.";
+/** The hint while a Goo Jam is armed. */
+const JAM_LEAD = "Tap towers or bunkers to jam them.";
+
+/** A Goo Jam's effect in words. */
+export const jamText = (bomb: BombStats, kind: CombatTargetKind = "wild"): string =>
+  `Jams towers and bunkers for ${jamSecondsOn(bomb, kind)} seconds`;
+
+const effectText = (bomb: BombStats, kind: CombatTargetKind): string =>
+  bomb.damage > 0
+    ? `${shortCost(bomb.damage)} damage per building`
+    : bomb.jam !== undefined
+      ? jamText(bomb, kind)
+      : puttyText(bomb);
+
 /** What the panel needs to know to light or grey each row. */
 export interface CatapultView {
   /** The attacker's pool by resource, or null while unknown. */
-  readonly pool: { readonly r1: number; readonly r2: number; readonly r3: number } | null;
+  readonly pool: AttackerPool | null;
   /** Resources whose bomb already went out this attack. */
   readonly used: ReadonlySet<number>;
   readonly creepsAlive: number;
@@ -120,6 +154,8 @@ export interface CatapultView {
 
 export interface CatapultPanelOptions {
   readonly catapultLevel: number;
+  /** The kind of yard under attack: a Goo Jam holds half as long on a player's. */
+  readonly targetKind?: CombatTargetKind;
   /** A bomb was armed, or un-armed with null. */
   readonly onPick: (bomb: BombStats | null) => void;
   readonly onClose?: () => void;
@@ -155,14 +191,13 @@ interface Row {
 }
 
 const poolOf = (view: CatapultView, resource: number): number | null => {
-  const pool = view.pool;
-  if (!pool) return null;
-  return resource === 1 ? pool.r1 : resource === 2 ? pool.r2 : pool.r3;
+  return view.pool ? heldOf(view.pool, resource) : null;
 };
 
 export class CatapultPanel {
   readonly panel: Panel;
   private readonly rows: Row[] = [];
+  private readonly lead = document.createElement("p");
   private readonly note: HTMLElement;
   private readonly options: CatapultPanelOptions;
   private view: CatapultView = { pool: null, used: new Set(), creepsAlive: 0, live: true, armed: null };
@@ -188,16 +223,15 @@ export class CatapultPanel {
       return;
     }
 
-    for (const resource of [1, 2, 3]) {
+    for (const resource of [1, 2, 3, 4]) {
       const tiers = BOMBS.filter((bomb) => bomb.resource === resource);
       if (tiers.length > 0) body.append(this.buildRow(resource, tiers));
     }
     // The one hint, at the foot as the Army tab's "Pick monsters, then tap
     // ground", so the rows start where the Army tab's do.
-    const lead = document.createElement("p");
-    lead.className = "attack-picker__lead";
-    lead.textContent = "Pick a size, arm it, then tap the yard.";
-    body.append(this.note, lead);
+    this.lead.className = "attack-picker__lead";
+    this.lead.textContent = LEAD;
+    body.append(this.note, this.lead);
   }
 
   get element(): HTMLElement {
@@ -229,7 +263,7 @@ export class CatapultPanel {
     const element = document.createElement("section");
     element.className = "attack-catapult__row";
     element.dataset["resource"] = String(resource);
-    element.setAttribute("aria-label", `${name} bombs`);
+    element.setAttribute("aria-label", resource === 4 ? "Goo Jam" : `${name} bombs`);
 
     const head = document.createElement("div");
     head.className = "attack-catapult__head";
@@ -246,7 +280,7 @@ export class CatapultPanel {
     const group = document.createElement("div");
     group.className = "attack-catapult__tiers";
     group.setAttribute("role", "group");
-    group.setAttribute("aria-label", `${name} bomb size`);
+    group.setAttribute("aria-label", resource === 4 ? "Goo Jam size" : `${name} bomb size`);
     const segments: Segment[] = tiers.map((bomb, index) => {
       const button = document.createElement("button");
       button.type = "button";
@@ -258,7 +292,7 @@ export class CatapultPanel {
       label.textContent = TIER_LABELS[index] ?? bombName(bomb.id);
       const cost = document.createElement("span");
       cost.className = "attack-catapult__tier-cost";
-      cost.textContent = shortCost(bomb.cost);
+      cost.textContent = this.unlocked(bomb) ? shortCost(bomb.cost) : `Lv ${bomb.catapultLevel}`;
       button.append(label, cost);
       button.addEventListener("click", () => this.choose(row, bomb));
       group.append(button);
@@ -293,7 +327,16 @@ export class CatapultPanel {
     const armed = row.tiers.find((bomb) => bomb.id === this.view.armed);
     if (armed) return armed;
     const chosen = row.tiers.find((bomb) => bomb.id === row.chosen);
-    return chosen ?? defaultTier(row.tiers, poolOf(this.view, row.resource));
+    const open = row.tiers.filter((bomb) => this.unlocked(bomb));
+    return chosen ?? defaultTier(open.length > 0 ? open : row.tiers, poolOf(this.view, row.resource));
+  }
+
+  private unlocked(bomb: BombStats): boolean {
+    return this.options.catapultLevel >= bomb.catapultLevel;
+  }
+
+  private get kind(): CombatTargetKind {
+    return this.options.targetKind ?? "wild";
   }
 
   /** Why nothing in the row can be armed right now, or "". */
@@ -326,6 +369,8 @@ export class CatapultPanel {
 
   private refresh(): void {
     const { armed } = this.view;
+    const jam = BOMBS.some((bomb) => bomb.id === armed && bomb.jam !== undefined);
+    this.lead.textContent = jam ? JAM_LEAD : LEAD;
     for (const row of this.rows) {
       const have = poolOf(this.view, row.resource);
       const why = this.blocked(row);
@@ -344,16 +389,20 @@ export class CatapultPanel {
 
       for (const segment of row.segments) {
         const affordable = have !== null && have >= segment.bomb.cost;
-        segment.button.disabled = why !== "" || !affordable;
+        const open = this.unlocked(segment.bomb);
+        segment.button.disabled = why !== "" || !affordable || !open;
         segment.button.title =
           why !== ""
             ? why
-            : affordable
-              ? segment.bomb.damage > 0
-                ? bombName(segment.bomb.id)
-                : `${bombName(segment.bomb.id)}. ${puttyText(segment.bomb)}`
-              : `${bombName(segment.bomb.id)}: costs ${formatAmount(segment.bomb.cost)}`;
-        const on = segment.bomb.id === bomb.id;
+            : !open
+              ? `${bombName(segment.bomb.id)}: needs a level ${segment.bomb.catapultLevel} Catapult`
+              : affordable
+                ? segment.bomb.damage > 0
+                  ? bombName(segment.bomb.id)
+                  : `${bombName(segment.bomb.id)}. ${effectText(segment.bomb, this.kind)}`
+                : `${bombName(segment.bomb.id)}: costs ${formatAmount(segment.bomb.cost)}`;
+        // A locked row has nothing chosen: every size is greyed alike.
+        const on = unlocked && segment.bomb.id === bomb.id;
         segment.button.setAttribute("aria-pressed", String(on));
       }
 
@@ -363,8 +412,8 @@ export class CatapultPanel {
         why !== "" ? why : payable ? "" : `Not enough: you have ${formatAmount(have ?? 0)}.`;
       if (row.detail.dataset["bomb"] !== bomb.id) {
         row.detail.dataset["bomb"] = bomb.id;
-        row.detail.replaceChildren(...bombEffect(bomb));
-        row.detail.title = bomb.damage > 0 ? `${shortCost(bomb.damage)} damage per building` : puttyText(bomb);
+        row.detail.replaceChildren(...bombEffect(bomb, this.kind));
+        row.detail.title = effectText(bomb, this.kind);
       }
       row.why.textContent = block;
       if (block !== "") row.arm.dataset["why"] = block;

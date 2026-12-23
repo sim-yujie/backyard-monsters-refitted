@@ -7,7 +7,9 @@ import {
   battleDefence,
   blastTouching,
   bombBlast,
+  bombReaches,
   buildEngineYard,
+  canJam,
   championByType,
   createBattle,
   damagePercent,
@@ -16,7 +18,9 @@ import {
   felledCount,
   flingZoneSize,
   overlappingBuildings,
+  propsSizeOf,
   puttyReach,
+  screenOf,
   toCombatYard,
   type Battle,
   type BuildingHealthMap,
@@ -177,6 +181,20 @@ export interface AbandonedInput {
    * his level as it was fought. Absent is true.
    */
   krampusCrystals?: boolean;
+  /**
+   * Whether a Housing Bunker's defender that walks back in keeps its health
+   * (bug #103, `BattleOptions.housedWounds`): false for an attack whose
+   * session was minted under older rules, which heals it there as it was
+   * fought. Absent is true.
+   */
+  housedWounds?: boolean;
+  /**
+   * Whether an attack on an outpost takes only what its owner's bank holds
+   * (owner, 22 Dec 2026, `BattleOptions.outpostBank`): false for an attack
+   * whose session was minted under older rules, which pays its producers'
+   * stock out whatever the bank held, as it was fought. Absent is true.
+   */
+  outpostBank?: boolean;
   /**
    * Whether the battle fights on to where a hand-played attack would have
    * ended, instead of stopping at {@link tick} (bug #77, owner's pick A,
@@ -414,9 +432,16 @@ const bombCanLand = (
   event: Extract<FlingEvent, { kind: "bomb" }>,
   standing: readonly DropObstacle[],
   battle: Battle,
+  yard: EngineYard,
 ): boolean => {
   const spec = BOMBS.find((bomb) => bomb.id === event.id);
   if (!spec) return false;
+  if (spec.jam !== undefined) {
+    // A Goo Jam has to stop a standing tower or bunker: the engine's own test, as the attack screen's `jamHits`.
+    const centre = screenOf(event.x, event.y);
+    return yard.buildings.some((building) => building.hp > 0 && canJam(building, yard.kind) &&
+      bombReaches(spec, building.sx - centre.x, building.sy + building.middle - centre.y, propsSizeOf(building.type)));
+  }
   if (spec.resource === 3) {
     return battle.creeps().some((creep) => !creep.friendly && creep.hp > 0 &&
       Math.hypot(creep.ix - event.x, creep.iy - event.y) <= puttyReach(spec));
@@ -478,6 +503,8 @@ export const replayAbandonedAttack = (
       ...(input.footprintCells === false && { footprintCells: false }),
       ...(input.fomorAerialFirst === false && { fomorAerialFirst: false }),
       ...(input.krampusCrystals === false && { krampusCrystals: false }),
+      ...(input.housedWounds === false && { housedWounds: false }),
+      ...(input.outpostBank === false && { outpostBank: false }),
       // Each attacking champion's lesson for its brain (issue #219); reads only.
       learn: true,
     }
@@ -532,7 +559,7 @@ export const replayAbandonedAttack = (
         continue;
       }
     }
-    if (checkBombs && event.kind === "bomb" && !bombCanLand(event, standing, battle)) {
+    if (checkBombs && event.kind === "bomb" && !bombCanLand(event, standing, battle, engineYard)) {
       refusedBombs.push({ index: logIndex.get(event) ?? -1, id: event.id, t: event.t });
       continue;
     }

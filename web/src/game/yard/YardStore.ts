@@ -574,7 +574,7 @@ export class YardStore implements YardStoreReader, YardStoreActions {
   get yard(): Yard {
     // A tribe camp in the editor stands on the plot a camp grows to (`readYard`),
     // with its edge drawn so the owner sees where building stops.
-    this.cachedYard ??= readYard(this.current, isTribeEditing() ? { wild: true, plotEdge: true } : {});
+    this.cachedYard ??= readYard(this.current, isTribeEditing() ? { wild: true, plotEdge: true } : { usedTraps: true });
     return this.cachedYard;
   }
 
@@ -1140,7 +1140,7 @@ const upgradeRefusal = (
   // On every yard, the Inferno's too (owner decision 2026-10-29). A wall
   // upgrades here one at a time like any building (owner, beta 8).
   if (TRAP_TYPES.includes(building.type)) {
-    return refuse("useBatchRoute", "Traps are re-armed from the layout planner.");
+    return refuse("useBatchRoute", "Traps have one level.");
   }
   const wall = WALL_TYPES.includes(building.type);
   if (options.instant && building.type === MAP_ROOM_TYPE) {

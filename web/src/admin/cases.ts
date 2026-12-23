@@ -15,7 +15,7 @@ import {
 import { h, replace, type Child } from "./dom";
 import { ago, count, dateTime, plural } from "./format";
 import { icon, type IconName } from "./icons";
-import { DEFAULT_WARNING, NO_COPY_TITLE, roomLabel, severityChip } from "./moderation";
+import { DEFAULT_WARNING, NO_COPY_TITLE, isPrivateMessage, roomLabel, severityChip } from "./moderation";
 import { errorWords } from "./shiny";
 
 /**
@@ -130,6 +130,9 @@ const SOURCE_WORDS: Record<CaseMessage["snapshot"]["source"], string> = {
   none: "No copy of the room was found.",
 };
 
+/** Under a reported private message: what the staff see of it. */
+export const PRIVATE_WORDS = "A private message: it and the few lines around it when it was reported. The rest of the conversation is not shown.";
+
 /** One reported line and the room around it. */
 export const messageBlock = (message: CaseMessage, offender: number): HTMLElement => {
   const lines = message.snapshot.lines;
@@ -163,7 +166,11 @@ export const messageBlock = (message: CaseMessage, offender: number): HTMLElemen
     lines.length
       ? h("ol", { class: "snap", attrs: { "aria-label": "The room around the line" } }, ...lines.map((l) => snapshotLine(l, offender)))
       : null,
-    h("p", { class: "note" }, SOURCE_WORDS[lines.length ? message.snapshot.source : "none"]),
+    h(
+      "p",
+      { class: "note" },
+      isPrivateMessage(message.channel) ? PRIVATE_WORDS : SOURCE_WORDS[lines.length ? message.snapshot.source : "none"],
+    ),
   );
 };
 

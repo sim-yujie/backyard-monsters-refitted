@@ -37,7 +37,7 @@ it("offers the repairs of a damaged own yard, without the Shop's answer, and sta
   expect(shown()).toBeNull();
   vi.advanceTimersByTime(FIRST_LOOK_MS);
   expect(document.querySelector(".damage-window__number")?.textContent).toBe("2");
-  const answers = [...document.querySelectorAll(".damage-window__answer")];
+  const answers = [...document.querySelectorAll(".damage-window__actions button")];
   expect(answers.map((one) => one.textContent)).toEqual(["Repair now"]);
   press();
   expect(start).toHaveBeenCalledOnce();

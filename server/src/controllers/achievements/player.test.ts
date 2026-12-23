@@ -109,7 +109,7 @@ describe("playerAchievementsAnswer (another player's achievements; the profile r
     const answer = await ask();
 
     expect(answer.status).toBe(200);
-    expect(answer.body).toMatchObject({ error: 0, userid: 3001, name: "Bot Bertie", earned: 3, total: 22 });
+    expect(answer.body).toMatchObject({ error: 0, userid: 3001, name: "Bot Bertie", earned: 3, total: 42 });
     const earned = (answer.body.achievements as Row[]).filter((view) => view.status === "earned");
     expect(earned).toEqual([
       { id: 1, name: "Moving Up", description: expect.any(String), status: "earned", at: NOW },

@@ -25,6 +25,7 @@ import { SuspiciousSection } from "./suspicious";
 import { WatchView } from "./watch";
 import { BugsView } from "./bugs";
 import { ChatPanel } from "./chat";
+import { PepeEmojisView } from "./pepeEmojis";
 import { TelegramBridgeView } from "./telegramBridge";
 import { h, replace, type Child } from "./dom";
 import { ErrorsView } from "./errors";
@@ -289,6 +290,8 @@ class Dashboard {
   });
   /** The global chat's Telegram bridge switch, under the chat on the Chat page (`telegramBridge.ts`). */
   private readonly telegramBridge = new TelegramBridgeView({ say: (message) => this.say(message) });
+  /** The Pepe emojis' switch, last on the Chat page (`pepeEmojis.ts`). */
+  private readonly pepeEmojis = new PepeEmojisView({ say: (message) => this.say(message) });
   /** The service account: its switch, what waits for the owner and its log (`serviceAccount.ts`). */
   private readonly service = new ServiceAccountView({
     say: (message) => this.say(message),
@@ -512,7 +515,7 @@ class Dashboard {
     replace(this.sections.moderators.body, this.moderators.element, this.modSteps.element);
     replace(this.sections.chatfilter.body, this.chatFilter.element);
     replace(this.sections.modmail.body, this.modMail.element);
-    replace(this.sections.chat.body, this.chat.element, this.telegramBridge.element);
+    replace(this.sections.chat.body, this.chat.element, this.telegramBridge.element, this.pepeEmojis.element);
     replace(this.sections.shiny.body, this.shiny.element);
     replace(this.sections.service.body, this.service.element);
     replace(this.sections.announcements.body, this.announcements.element);
@@ -649,6 +652,7 @@ class Dashboard {
       this.chatFilter.refresh(),
       this.modMail.refresh(),
       this.telegramBridge.refresh(),
+      this.pepeEmojis.refresh(),
       this.shiny.refresh(),
       this.announcements.refresh(),
       this.serverFund.refresh(),
@@ -787,6 +791,7 @@ class Dashboard {
       this.chatFilter.refresh(),
       this.modMail.refresh(),
       this.telegramBridge.refresh(),
+      this.pepeEmojis.refresh(),
       this.shiny.refresh(),
       this.serverFund.refresh(),
       this.photos.refresh(),

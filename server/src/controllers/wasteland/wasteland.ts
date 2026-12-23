@@ -4,6 +4,7 @@ import type { User } from "../../database/models/user.model.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { OWNED_KRAMPUS_READY } from "../../game-data/events/wastelandNumbers.js";
 import { postgres } from "../../server.js";
+import { fameGives } from "../../services/fame/fame.js";
 import { mayVisit } from "../../services/friends/friendFlags.js";
 import { readFrostChain } from "../../services/raids/frostChainStore.js";
 import { frostWindowAt } from "../../services/raids/frostRaid.js";
@@ -80,8 +81,14 @@ export const wastelandState: KoaController = async (ctx) => {
         owner ? [] : helperThanks(em, user.userid, window.startsAt, window.helperMinDamage),
       ])
     : [[], [], []];
+  // The "who helped" note offers fame for a friend who can get it now (beta 13).
+  const unseen = helped.flatMap((help) => (help.seen || help.userid === undefined ? [] : [help.userid]));
+  const gives = await fameGives(em, user.userid, unseen, new Date(now * 1000));
+  const offered = helped.map((help) =>
+    !help.seen && help.userid !== undefined && gives.get(help.userid)?.can === true ? { ...help, fame: true } : help
+  );
   ctx.status = Status.OK;
-  const view = wastelandView({ window, now, chain, record, owner, friendCalls: calls, helped, thanks });
+  const view = wastelandView({ window, now, chain, record, owner, friendCalls: calls, helped: offered, thanks });
   // A friend's: their called yard alone (owner, 16 Dec 2026).
   ctx.body = { error: 0, ...(owner ? friendCallView(view) : view) };
 };

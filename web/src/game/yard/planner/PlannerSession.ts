@@ -954,7 +954,7 @@ export class PlannerSession {
   /**
    * Re-reads a yard a batch action has changed under the plan.
    *
-   * A wall upgrade or a trap re-arm is a server-side write that lands while the
+   * A wall upgrade is a server-side write that lands while the
    * planner is open, and the planner is not closed for it: the player is in the
    * middle of a layout and expects to carry on. So the plan absorbs the new
    * levels, the new traps and anything that has gone (`Plan.absorb`), the

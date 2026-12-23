@@ -13,6 +13,7 @@ import type {
   BuildingData,
   BuildingDataMap,
   BuildingHealthData,
+  FiredTrap,
 } from "../../types/BuildingData.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import {
@@ -32,6 +33,7 @@ import {
   yardKindOf,
   type ResourceAmounts,
 } from "../yardplanner/costs.js";
+import { withUsedTraps } from "../yardplanner/firedTraps.js";
 import { currentExpansion, overlaps, rectOf, withinBounds } from "../yardplanner/layoutGeometry.js";
 import { busyWorkers, sharperToolsMultiplier, workerCount } from "../yardplanner/workers.js";
 import { buildingOrThrow, finishBuildingJob } from "./buildingJobs.js";
@@ -202,6 +204,8 @@ export interface BuildSave extends StorageCapSave, SurfaceInfernoSave {
   mushrooms?: JsonObject | null;
   /** Event rewards: a Spurtz reward lets the main yard build Spurtz Cannons (`config/SpurtzConfig.ts`). */
   rewards?: JsonObject | null;
+  /** The used traps: they hold their place in the limit and their ground (`firedTraps.ts`). */
+  firedtraps?: FiredTrap[] | null;
 }
 
 /** Where the new building goes: its type and footprint origin in yard units. */
@@ -266,10 +270,10 @@ const nextHallAllowing = (quantity: readonly number[], hall: number, allowed: nu
   return null;
 };
 
-/** One above every id the save uses, in `buildingdata` or in `buildinghealthdata`. */
+/** One above every id the save uses: a building's, a used trap's, or one in `buildinghealthdata`. */
 export const nextBuildingId = (save: BuildSave): number => {
   let top = 0;
-  for (const [key, building] of Object.entries(save.buildingdata ?? {})) {
+  for (const [key, building] of Object.entries(withUsedTraps(save))) {
     top = Math.max(top, Number(building?.id ?? key) || 0, Number(key) || 0);
   }
   // A health entry left behind by a building that is gone must not become the
@@ -315,8 +319,17 @@ export const buildGates =(save: BuildSave, request: BuildRequest): CostStep => {
     );
   }
 
-  const have = countOfType(buildings, type);
+  // A used trap keeps its place: it is armed again, never bought again.
+  const have = countOfType(withUsedTraps(save), type);
   if (have >= allowed) {
+    const used = have - countOfType(buildings, type);
+    if (used > 0) {
+      throw yardRefusedErr(
+        "limit",
+        `You already have ${have}, and ${used} of them ${used === 1 ? "is" : "are"} used. Tap a used trap to arm it.`,
+        { limit: { have, allowed, next: kind === "outpost" ? null : nextHallAllowing(row.quantity, hall, allowed) } }
+      );
+    }
     // The core never leaves level 1, so an outpost has no bigger hall to wait for.
     const next = kind === "outpost" || spurtz > 0 ? null : nextHallAllowing(row.quantity, hall, allowed);
     throw yardRefusedErr(
@@ -350,7 +363,7 @@ export type PlacementProblem = { placement: "outOfBounds" } | { placement: "over
 
 /**
  * Gate 6's rule, without the refusal: inside the plot, clear of every
- * building. Null when the spot is free. Mushrooms are not looked at: they
+ * building and used trap. Null when the spot is free. Mushrooms are not looked at: they
  * move out of the way (#263). The Map Room migration checks the spot it picks
  * with it too (`mapRoom.ts`). Footprints are the yard's own kind's (the
  * Inferno's Under Hall and Academy differ, `buildingFootprints.ts`).
@@ -368,7 +381,7 @@ export const placementProblem = (
 
   if (!withinBounds(rect, currentExpansion(save.storedata, kind))) return { placement: "outOfBounds" };
 
-  for (const [key, building] of Object.entries(save.buildingdata ?? {})) {
+  for (const [key, building] of Object.entries(withUsedTraps(save))) {
     const id = Number(building.id ?? key);
     if (except !== undefined && id === except) continue;
     const other = rectOf(Number(building.t), Number(building.X), Number(building.Y), kind);
@@ -385,7 +398,14 @@ const PLACEMENT_MESSAGES: Readonly<Record<PlacementProblem["placement"], string>
 /** Gate 6: inside the plot, clear of every building (but `except`). */
 export const placementGate = (save: BuildSave, request: BuildRequest, except?: number): void => {
   const problem = placementProblem(save, request, except);
-  if (problem) throw yardRefusedErr("placement", PLACEMENT_MESSAGES[problem.placement], problem);
+  if (!problem) return;
+  // A page from before Beta 13 does not draw used traps, so say what is there.
+  const used = problem.placement === "overlap" && !save.buildingdata?.[String(problem.with)];
+  throw yardRefusedErr(
+    "placement",
+    used ? "A used trap stands there. Arm it, move it or recycle it first." : PLACEMENT_MESSAGES[problem.placement],
+    problem
+  );
 };
 
 /** The new building, still to be built: `cB` and `cL` set, no `l` (see the file comment). */

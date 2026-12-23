@@ -1,6 +1,8 @@
 import { startDominionClock } from "./services/dominion/clock.js";
 import { startDominionRefresh } from "./services/dominion/season.js";
+import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
 import { startTitleRarity } from "./services/titles/rarity.js";
+import { settleWinnersOnRefresh } from "./services/titles/winners/settleWinners.js";
 import { startScheduleRefresh } from "./services/events/eventSchedule/scheduleCache.js";
 import { freezeIfDue, syncCatalogue } from "./services/events/eventSchedule/scheduleSave.js";
 import { startMaintenanceRefresh } from "./services/admin/maintenance.js";
@@ -211,7 +213,15 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // the owner's Events page changes it.
   // On start it also adds events newly built in code; every refresh copies
   // runs that have started for good ("copied at start", `scheduleSave.ts`).
-  startScheduleRefresh(() => postgres.em.fork(), { onStart: syncCatalogue, afterLoad: freezeIfDue });
+  // Then the winner titles of any run that is over are settled, once
+  // (`services/titles/winners/settleWinners.ts`).
+  startScheduleRefresh(() => postgres.em.fork(), {
+    onStart: syncCatalogue,
+    afterLoad: async (em, now) => {
+      await freezeIfDue(em, now);
+      await settleWinnersOnRefresh(em as SqlEntityManager, now);
+    },
+  });
 
   // "New to Map Room 2": players already on Map Room 2 get their 10 days from
   // the first start of a server with this feature (`services/events/mr2Welcome.ts`).

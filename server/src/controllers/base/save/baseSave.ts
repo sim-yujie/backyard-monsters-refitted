@@ -24,7 +24,6 @@ import { combatConfig } from "../../../config/CombatConfig.js";
 import { chargeBombSpend } from "../../../services/base/combat/bombSpend.js";
 import { recordBombSpend } from "../../../services/base/combat/recordBombSpend.js";
 import { requireFlingsInRoom } from "../../../services/base/combat/recordFlingRoom.js";
-import { defenderLootHandler } from "./handlers/defenderLootHandler.js";
 import { monsterUpdateHandler, monsterUpdateMode } from "./handlers/monsterUpdateHandler.js";
 import { validateSave } from "../../../scripts/anticheat/anticheat.js";
 import { getHousingOwner, getOutpostOwnerSave } from "../../../services/base/getOutpostOwnerSave.js";
@@ -102,6 +101,7 @@ import {
   reportWithHousingLoss,
   type HousingLoss,
 } from "../../../services/base/combat/housingLoss.js";
+import { heldToOwnersBank, landDefenderLoss } from "../../../services/base/combat/defenderLoss.js";
 import { championsAfterDefence } from "../../../services/base/combat/defenderChampion.js";
 import { healChampions } from "../../../services/yard/catchUpChampions.js";
 import { championsAfterLessons } from "../../../services/base/combat/championBrain.js";
@@ -475,7 +475,7 @@ const saveBase = async (
     );
   }
 
-  const loot = lootArgs
+  let loot = lootArgs
     ? attackLootOf({
         ...lootArgs,
         sent: saveData.attackloot,
@@ -525,6 +525,8 @@ const saveBase = async (
     // Under the lock, the row must still be this attack's: one another landing
     // has closed since lands nothing of this one.
     if (Number(baseSave.attackid) !== session!.attackid) throw attackNotBoundErr("superseded");
+    // An outpost's loot, no more than its owner's bank holds now.
+    if (loot) loot = heldToOwnersBank(baseSave, outpostOwnerSave, loot, session?.attackerlevel);
   }
 
   const storedHealthData = baseSave.buildinghealthdata;
@@ -761,14 +763,12 @@ const saveBase = async (
     const defenderDelta = loot?.defenderDelta;
 
     if (defenderDelta) {
-      const lootTarget = outpostOwnerSave ?? baseSave;
-
       if (baseSave.type === BaseType.OUTPOST && !outpostOwnerSave) {
         logger.error(`Outpost ${baseSave.baseid} has no owner main save - loot applied to a dead column`);
       }
 
-      defenderLootHandler(defenderDelta, lootTarget);
-      postgres.em.persist(lootTarget);
+      // A main yard's or a camp's producers pay for what they were robbed of, its bank for the rest.
+      postgres.em.persist(landDefenderLoss(baseSave, outpostOwnerSave, defenderDelta, battle?.harvesterLoss));
     }
 
     // A bunker that fell takes its garrison with it, as Flash's Export leaves
@@ -997,6 +997,8 @@ const saveBase = async (
       after: battle?.buildinghealthdata,
       bombs: bombs?.charges,
       damage: battle?.damage,
+      damageBefore,
+      damageAfter: battle ? Number(baseSave.damage) || 0 : damageBefore,
     });
   }
 

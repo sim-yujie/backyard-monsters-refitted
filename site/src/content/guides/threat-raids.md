@@ -1,9 +1,10 @@
 ---
 title: Threat raids
 description: Wild monster raids grow stronger the better you defend. What each Threat level brings.
-order: 14
+topic: Raids and the map
+order: 16
 icon: /images/guides/threat-card.webp
-updated: 2026-12-04
+updated: 2026-12-23
 ---
 
 Wild monster raids have a **Threat** level, from **0** to **20**. The better you defend, the harder the next raids hit.
@@ -13,7 +14,7 @@ Wild monster raids have a **Threat** level, from **0** to **20**. The better you
 - Your yard holds **90% or more**: Threat **+1**.
 - Your yard holds **under 90%**: Threat **−1**.
 - Holding 90% or more still pays **10 Shiny**, at any Threat.
-- New yards start at Threat 0. Yards from before beta 10 start from their recent 90%+ defences, at most **6**.
+- New yards start at Threat 0.
 
 The raid alert shows a **Threat N** badge and the sides the raid comes from. Tap the badge for a reminder of the rule.
 

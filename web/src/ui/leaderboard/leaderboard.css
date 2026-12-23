@@ -331,3 +331,75 @@
     padding: 3px 5px;
   }
 }
+
+/* ── The tabs and "Most helpful" (beta 13) ── */
+.leaderboard__tabs .tabs__tab {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+:root[data-skin] .panel.kit .leaderboard__tabs .tabs__tab {
+  min-height: 44px;
+}
+
+.leaderboard__tabs .game-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.leaderboard__fame {
+  display: inline-flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 5px;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.leaderboard__fame-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.kit .leaderboard__intro > .fame-star {
+  margin-right: 3px;
+}
+
+/* No outposts line under the name here: one line on a phone too. */
+@media (max-width: 480px) {
+  .leaderboard__row--fame {
+    grid-template-areas: "rank face name points";
+  }
+
+  .leaderboard__fame {
+    grid-area: points;
+  }
+}
+
+/* Off a phone, never taller than the screen under the top bar. */
+@media (min-width: 621px) and (min-height: 501px) {
+  .leaderboard-popup.win-leaderboard {
+    max-height: calc(100vh - var(--hud-height) - var(--space-4));
+    max-height: calc(100dvh - var(--hud-height) - var(--space-4));
+  }
+}
+
+/* A phone on its side: less air round the tabs, for one more row. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .leaderboard-popup.win-leaderboard > .panel__head {
+    padding-top: 6px;
+  }
+
+  .leaderboard-popup.win-leaderboard > .panel__body {
+    padding-top: 6px;
+  }
+
+  .win-leaderboard .leaderboard {
+    gap: 6px;
+  }
+}

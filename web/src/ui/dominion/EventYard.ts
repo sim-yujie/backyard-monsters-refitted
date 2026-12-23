@@ -70,7 +70,7 @@ export class EventYard implements Scene {
       onSelect: b => { if (!this.planner && !game.busy && !this.menu?.busy) this.menu?.select(b); },
       onCancel: () => { if (!this.planner) this.menu?.select(null); },
       onZoomReset: () => this.fit(true),
-      onZoomStep: d => this.camera.zoomBy(1.2 ** d, { x: this.size.width / 2, y: this.size.height / 2 }),
+      onZoomStep: this.zoomStep,
     });
     this.input.attach();
     this.hud = new EventHud({
@@ -81,6 +81,7 @@ export class EventYard implements Scene {
       onActivity: game.showActivity, onTime: () => game.panels.show("clock"),
       onAttack: () => game.attack(game.state.yard!.id),
       now: () => this.now(),
+      onZoom: this.zoomStep,
     }).mount(ctx.overlay.content);
     this.mounted = true;
     // The layout check opens a building's window by its id, as in the normal yard (YardScene).
@@ -155,6 +156,9 @@ export class EventYard implements Scene {
     this.nextRefresh = state.preparing || state.now >= state.endsAt ? Infinity :
       performance.now() + Math.max(0, Math.min(state.now + 15, state.endsAt, ...due) - this.now()) * 1000;
   }
+
+  private zoomStep = (direction: number) =>
+    this.camera.zoomBy(1.2 ** direction, { x: this.size.width / 2, y: this.size.height / 2 });
 
   private refresh = () => this.game.run({ kind: "refresh", inspect: this.game.state.yard!.id });
 

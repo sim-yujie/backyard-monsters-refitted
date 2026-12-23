@@ -346,8 +346,40 @@
  * raid the same as the server fought it. The two never-live versions between
  * (8d67dcd4da17c6e6, Krampus's crystals alone; 3700061713e4ef94, the raid
  * timer alone) stamped no live battle and are not listed.
+ *
+ * A Housing Bunker's hurt defender keeps its health at home (bug #103, 22 Dec
+ * 2026, `BattleOptions.housedWounds`): it used to come out again whole. That
+ * moves only a battle in a yard with a Housing Bunker (type 128), which stands
+ * on Inferno, Descent, Moloch and Pit yards alone. A defence replay is kept
+ * only of an attack on a Map Room 2 main yard
+ * (`docs/design/defence-replays.md`), which has none, so every stored replay
+ * plays as before: 12.4's 360e219400be7aa3 is listed, and 12.3's
+ * 9f05c4c5b956e6fd stays. A page on either must reload before it starts an
+ * attack (`rulesStamp.ts`, `RELOAD_PAGE_RULES_VERSIONS`), and an attack it
+ * started before the release replays with the monster healed at home
+ * (`battle.ts`, `HOUSED_WOUNDS_RULES`).
+ *
+ * An outpost gives only what its owner's bank holds (owner, 22 Dec 2026,
+ * `BattleOptions.outpostBank`), released together with bug #103's fix: the
+ * version that had the fix alone (85f5ee31f3b8a7a3) was never live and is not
+ * listed. It moves only the loot of an attack on a player's outpost, and no
+ * defence replay is kept of one, so the two versions below stay. An attack a
+ * page on either started before the release replays with the outpost's loot as
+ * it was fought (`battle.ts`, `OUTPOST_BANK_RULES`).
+ *
+ * The Goo Jam (owner, 22 Dec 2026, beta 13): a fourth Catapult shot, paid in
+ * goo (`stats.ts`, `gj0` to `gj3`), that stops towers and bunkers for some
+ * seconds. No older log can hold one, and a battle without one plays tick for
+ * tick as before, so beta 12.5's and 12.6's 9a8915907a969c6d is listed and the
+ * two before it stay. A page on it need not reload to attack: it only lacks
+ * the goo row. It cannot Watch a battle fought on these rules, whose stamp is
+ * not on its own list, so it never draws a jam it does not know.
  */
-export const COMPATIBLE_RULES_VERSIONS: readonly string[] = ["9f05c4c5b956e6fd"];
+export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [
+  "9f05c4c5b956e6fd",
+  "360e219400be7aa3",
+  "9a8915907a969c6d",
+];
 
 /**
  * The compatible versions ({@link COMPATIBLE_RULES_VERSIONS}) whose battles

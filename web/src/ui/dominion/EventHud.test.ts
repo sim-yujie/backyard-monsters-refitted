@@ -53,7 +53,9 @@ afterEach(() => {
 });
 
 function named(label: string): HTMLButtonElement {
-  const button = [...document.querySelectorAll("button")].find(node => node.textContent?.trim() === label || node.getAttribute("aria-label") === label);
+  const button = [...document.querySelectorAll("button")].find(node =>
+    // A dock button shows a short word on its picture; its full name is the hidden label.
+    (node.querySelector(".yard-dock__label") ?? node).textContent?.trim() === label || node.getAttribute("aria-label") === label);
   expect(button).toBeDefined();
   return button!;
 }
@@ -83,7 +85,7 @@ test("preparation keeps the real account chip and disabled native dock controls"
   expect(account.textContent).toContain("My Actual Account");
   expect(account.querySelector("img")?.getAttribute("src")).toBe("/profile-photo.png");
   expect(hud.hud.amountOf("r4")).toBe(23_050_000);
-  for (const label of ["Map", "Friends", "Notice Board", "Mail", "Shop", "Build"]) {
+  for (const label of ["Map", "Friends", "Notice Board", "Shop", "Build"]) {
     const button = named(label);
     // Still tappable: a tap says why it is greyed out.
     expect(button.getAttribute("aria-disabled")).toBe("true");

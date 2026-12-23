@@ -236,3 +236,69 @@ describe("a yard's housed monsters in its Housing Bunkers (`HOUSING.as:201-235`)
     expect(forces.defenderLevels).toEqual({ IC5: 4 });
   });
 });
+
+/**
+ * Bug #103: a King Wormzer that walked back into its Housing Bunker came out
+ * again as a new one at full health, so an army could wear off its health over
+ * and over and never kill it. Flash kept the very monster: an Inferno creature
+ * that gets home is not taken off the field (`CreepBase.tickBBunker`,
+ * `:1448`), and nothing heals it there.
+ */
+describe("a wounded defender that goes home (bug #103)", () => {
+  const wounded = (options: Partial<BattleOptions> = {}, garrison: Record<string, number> = { IC8: 1 }) => {
+    const battle = battleOf(garrison, [{ x: 300, y: 300, monsters: { C1: 3 } }], options);
+    const seen = new Map<number, number>();
+    const step = (): void => {
+      battle.step();
+      for (const creep of defenders(battle)) seen.set(creep.id, creep.hp);
+    };
+    // The Pokeys bite it, fall, and it goes back in.
+    for (let at = 0; at < 6000 && !(seen.size > 0 && defenders(battle).length === 0); at += 1) step();
+    expect(defenders(battle)).toHaveLength(0);
+    return { battle, seen };
+  };
+  const comesOut = (battle: Battle): ReturnType<typeof defenders> => {
+    battle.apply({ kind: "fling", t: battle.tick, x: 300, y: 300, r: 0, monsters: { C1: 1 } });
+    for (let at = 0; at < 60 && defenders(battle).length === 0; at += 1) battle.step();
+    return defenders(battle);
+  };
+
+  it("comes out again with the health it went in with", () => {
+    const { battle, seen } = wounded();
+    const [left] = [...seen.values()];
+    expect(battle.bunkerPools()).toEqual({ 1: { IC8: 1 } });
+    const [again] = comesOut(battle);
+    expect(again!.monsterId).toBe("IC8");
+    expect(left).toBeLessThan(again!.maxHp);
+    expect(again!.hp).toBe(left);
+  });
+
+  it("leaves the ones that were not hurt whole", () => {
+    const { battle, seen } = wounded({}, { IC8: 3 });
+    const before = [...seen.values()].sort((one, other) => one - other);
+    expect(before[0]).toBeLessThan(before[2]!);
+    const after = comesOut(battle).map((creep) => creep.hp).sort((one, other) => one - other);
+    expect(after).toEqual(before);
+  });
+
+  it("heals at home under the rules before (housedWounds false), as an older attack was fought", () => {
+    const { battle, seen } = wounded({ housedWounds: false });
+    const [again] = comesOut(battle);
+    expect([...seen.values()][0]).toBeLessThan(again!.maxHp);
+    expect(again!.hp).toBe(again!.maxHp);
+  });
+
+  it("still comes out whole from a Monster Bunker, as Flash spawned it anew (`BUILDING22.as:414`)", () => {
+    const monsterBunker: CombatBuildingDataMap = { ...bunkerYard, "1": { id: 1, t: 22, l: 1, X: 0, Y: 0 } };
+    const battle = battleOf({ C12: 1 }, [{ x: 200, y: 200, monsters: { C1: 2 } }], {}, monsterBunker);
+    let last: { hp: number; maxHp: number } | undefined;
+    for (let at = 0; at < 6000 && !(last && defenders(battle).length === 0); at += 1) {
+      battle.step();
+      last = defenders(battle)[0] ?? last;
+    }
+    expect(last!.hp).toBeLessThan(last!.maxHp);
+    battle.apply({ kind: "fling", t: battle.tick, x: 200, y: 200, r: 0, monsters: { C1: 1 } });
+    for (let at = 0; at < 120 && defenders(battle).length === 0; at += 1) battle.step();
+    expect(defenders(battle)[0]!.hp).toBe(last!.maxHp);
+  });
+});

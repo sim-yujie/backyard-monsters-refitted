@@ -1,24 +1,24 @@
 ---
 title: Champion abilities and crystals
-description: Spend champion crystals to unlock 3 abilities each for Gorgo, Drull, Fomor and Korath.
-order: 13
+description: Which champions can use crystals and what each ability does.
+topic: Monsters and champions
+order: 12
 icon: /images/guides/abilities-card.webp
-updated: 2026-12-19
+updated: 2026-12-23
 ---
 
-Gorgo, Drull, Fomor and Korath each have **3 abilities**. A **champion crystal** unlocks the next one.
+Gorgo, Drull, Fomor, Korath and your own Krampus each have **3 abilities**. A **champion crystal** unlocks the next one.
 
 ## 1. Win a crystal
 
-Crystals come only from the **event prize** of four events coming in the weeks ahead: clear Wild Monster Invasion, Wild Monster Invasion 2, Brukkarg War or Monster Madness and pick **1 champion crystal**. See [Events and the event prize](/guides/events-and-prizes/).
+Clear Wild Monster Invasion, Wild Monster Invasion 2, Brukkarg War or Monster Madness. Pick a **champion crystal** as your event prize. You can save it until your champion is ready.
 
-The first crystals come with the first of these events. Spare crystals are kept, with no end date.
+[How to earn an event prize](/guides/events-and-prizes/)
 
 ## 2. Spend it
 
 Tap your **Champion Cage** on the yard. Its **Champion** tab opens first: tap **Abilities**. Tap **Unlock** on a champion's row to spend a crystal.
 
-![The Abilities view of the Champion tab: 3 crystals, each champion's three abilities with the level they need, and an Unlock button per champion](/images/guides/abilities-window.webp)
 
 - Abilities unlock **in order**: 1, then 2, then 3.
 - Ability 1 needs the champion at **level 3**, ability 2 at **level 4**, ability 3 at **level 5**.
@@ -39,7 +39,7 @@ Where a number is a range, it grows with the champion's level.
 
 1. **Bloodthirst** (level 3): heals from the damage he deals.
 2. **Twin Bite** (level 4): every 3rd blow, his second head bites too.
-3. **Obsidian Hide** (level 5): takes up to 15% less damage, and can't be burned.
+3. **Obsidian Hide** (level 5): takes up to 15% less damage, and resists Burn, chill and frostbite.
 
 ### Fomor
 
@@ -50,12 +50,18 @@ Where a number is a range, it grows with the champion's level.
 ### Korath
 
 1. **Burn** (level 3): sets foes on fire.
-2. **Breath of Fire** (level 4): breathes fire at flyers about every 1.6 seconds. In Modern it is a 3D plume of fire.
+2. **Breath of Fire** (level 4): shoots fire at flying monsters.
 3. **Fists of Doom** (level 5): every few swings, a quake hits all around him.
+
+### Krampus
+
+1. **Frostbite** (level 3) can freeze a tower.
+2. **Ice Shards** (level 4) chills flyers.
+3. **Blizzard Stomp** (level 5) hits and slows nearby towers.
 
 ## Good to know
 
 - Abilities work on **attack** and on **defence**: a caged champion defends with every ability it has unlocked.
 - **Korath's** abilities come only from crystals.
 - When an effect (such as Burn) fails on a champion, an **immune** mark shows by its health bar.
-- In the **Wild Monster Baiter**, you can set a test Gorgo, Drull or Fomor to **0 to 3** unlocked abilities for free.
+- In the **Wild Monster Baiter**, you can try abilities for free. The champion’s level limits how many you can try.

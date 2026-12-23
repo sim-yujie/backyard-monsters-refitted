@@ -1,6 +1,7 @@
 import { WORLD_HEIGHT, WORLD_WIDTH } from "@/config";
 import type { OffsetCell } from "@/game/HexGrid";
 import { RELATION_ALLIANCE_COLOUR, RELATION_ATTACKER_COLOUR } from "@/game/maproom/cellVisuals";
+import { lapsIn, wrapInto } from "@/game/maproom/wrap";
 import type { CellRange } from "@/game/maproom/zones";
 import type { SightSource } from "@/api/types";
 
@@ -44,7 +45,8 @@ export class Minimap {
   private readonly width: number;
   private readonly height: number;
   private readonly keyStep: number;
-  private readonly wraps: boolean;
+  /** Dominion's small world: the view may cover all of it. */
+  private readonly small: boolean;
 
   private home: OffsetCell | null = null;
   private selected: OffsetCell | null = null;
@@ -71,7 +73,7 @@ export class Minimap {
     this.height = options.worldSize ?? WORLD_HEIGHT;
     this.scale = SIZE / this.width;
     this.keyStep = options.worldSize === undefined ? KEY_STEP : 1;
-    this.wraps = options.worldSize !== undefined;
+    this.small = options.worldSize !== undefined;
     this.element = document.createElement("canvas");
     this.element.className = "minimap";
     this.element.width = SIZE;
@@ -212,28 +214,53 @@ export class Minimap {
       context.strokeStyle = palette.text;
       context.lineWidth = 1.5;
       context.beginPath();
-      this.viewShape.forEach((corner, index) => {
-        const x = clampTo(corner.col * this.scale, SIZE);
-        const y = clampTo(corner.row * this.scale, SIZE);
-        if (index === 0) context.moveTo(x, y);
-        else context.lineTo(x, y);
-      });
-      context.closePath();
+      // Near the world's edge the box shows in two parts, at a corner in four: the same shape once
+      // for each lap it reaches, cut off by the square's sides.
+      for (const lap of lapsIn(boxOf(this.viewShape))) {
+        this.viewShape.forEach((corner, index) => {
+          const x = (corner.col - lap.col * WORLD_WIDTH) * this.scale;
+          const y = (corner.row - lap.row * WORLD_HEIGHT) * this.scale;
+          if (index === 0) context.moveTo(x, y);
+          else context.lineTo(x, y);
+        });
+        context.closePath();
+      }
+      this.tint(palette.text, () => context.fill());
       context.stroke();
     } else if (this.viewport) {
       context.strokeStyle = palette.text;
       context.lineWidth = 1.5;
-      const { minCol, maxCol, minRow, maxRow } = this.viewport;
-      const cols: [number, number][] = this.wraps ? wrappedSpan(minCol, maxCol, this.width) : [[minCol, maxCol + 1]];
-      const rows: [number, number][] = this.wraps ? wrappedSpan(minRow, maxRow, this.height) : [[minRow, maxRow + 1]];
-      for (const [left, right] of cols) {
-        for (const [top, bottom] of rows) {
-          const width = Math.max((right - left) * this.scale, 3);
-          const height = Math.max((bottom - top) * this.scale, 3);
-          context.strokeRect(left * this.scale, top * this.scale, width, height);
-        }
+      for (const box of this.viewBoxes(this.viewport)) {
+        const width = Math.max(box.width * this.scale, 3);
+        const height = Math.max(box.height * this.scale, 3);
+        this.tint(palette.text, () => context.fillRect(box.col * this.scale, box.row * this.scale, width, height));
+        context.strokeRect(box.col * this.scale, box.row * this.scale, width, height);
       }
     }
+  }
+
+  /** The view's rectangle in cells, in parts where it crosses the world's edge (the canvas cuts off a lap's rest). */
+  private viewBoxes(view: CellRange): { col: number; row: number; width: number; height: number }[] {
+    if (this.small) {
+      const rows = wrappedSpan(view.minRow, view.maxRow, this.height);
+      return wrappedSpan(view.minCol, view.maxCol, this.width).flatMap(([left, right]) =>
+        rows.map(([top, bottom]) => ({ col: left, row: top, width: right - left, height: bottom - top })),
+      );
+    }
+    return lapsIn(view).map((lap) => ({
+      col: view.minCol - lap.col * this.width,
+      row: view.minRow - lap.row * this.height,
+      width: view.maxCol - view.minCol + 1,
+      height: view.maxRow - view.minRow + 1,
+    }));
+  }
+
+  /** The view box's faint fill: in four corners the outlines alone read as a frame round the middle. */
+  private tint(colour: string, fill: () => void): void {
+    this.context.fillStyle = colour;
+    this.context.globalAlpha = 0.3;
+    fill();
+    this.context.globalAlpha = 1;
   }
 
   mount(container: HTMLElement): this {
@@ -263,10 +290,9 @@ export class Minimap {
 
   private moveCursor(dx: number, dy: number, step: number): void {
     const from = this.cursor ?? this.viewportCentre();
-    const edge = this.wraps ? wrapInt : clampInt;
     this.cursor = {
-      col: edge(from.col + dx * step, this.width),
-      row: edge(from.row + dy * step, this.height),
+      col: wrapInt(from.col + dx * step, this.width),
+      row: wrapInt(from.row + dy * step, this.height),
     };
     this.element.setAttribute("aria-label", `${LABEL} Marker at ${this.cursor.col}, ${this.cursor.row}.`);
     this.dirty = true;
@@ -277,10 +303,9 @@ export class Minimap {
   private viewportCentre(): OffsetCell {
     const view = this.viewport;
     if (!view) return { col: Math.floor(this.width / 2), row: Math.floor(this.height / 2) };
-    const edge = this.wraps ? wrapInt : clampInt;
     return {
-      col: edge((view.minCol + view.maxCol) / 2, this.width),
-      row: edge((view.minRow + view.maxRow) / 2, this.height),
+      col: wrapInt((view.minCol + view.maxCol) / 2, this.width),
+      row: wrapInt((view.minRow + view.maxRow) / 2, this.height),
     };
   }
 
@@ -293,16 +318,20 @@ export class Minimap {
 
   /** One sight circle (#331): cell-space treated as square, same simplification the old "loaded zones" patches used. */
   private circle(source: SightSource, colour: string): void {
-    this.context.beginPath();
-    this.context.arc(
-      source.x * this.scale,
-      source.y * this.scale,
-      Math.max(source.reach * this.scale, 1),
-      0,
-      Math.PI * 2,
-    );
+    const { x, y, reach } = source;
     this.context.fillStyle = colour;
-    this.context.fill();
+    // Sight goes on across the world's edge, so a circle cut off there shows its rest on the other side.
+    for (const lap of lapsIn({ minCol: x - reach, maxCol: x + reach, minRow: y - reach, maxRow: y + reach })) {
+      this.context.beginPath();
+      this.context.arc(
+        (x - lap.col * WORLD_WIDTH) * this.scale,
+        (y - lap.row * WORLD_HEIGHT) * this.scale,
+        Math.max(reach * this.scale, 1),
+        0,
+        Math.PI * 2,
+      );
+      this.context.fill();
+    }
   }
 
   /** Current token values, so a theme switch is picked up on the next repaint. */
@@ -341,8 +370,7 @@ const LABEL =
 const clampInt = (value: number, size: number): number =>
   Math.min(Math.max(Math.floor(value), 0), size - 1);
 
-const wrapInt = (value: number, size: number): number =>
-  ((Math.floor(value) % size) + size) % size;
+const wrapInt = (value: number, size: number): number => wrapInto(Math.floor(value), size);
 
 const wrappedSpan = (min: number, max: number, size: number): [number, number][] => {
   const width = max - min + 1;
@@ -352,8 +380,13 @@ const wrappedSpan = (min: number, max: number, size: number): [number, number][]
   return end <= size ? [[start, end]] : [[start, size], [0, end - size]];
 };
 
-/** Keeps a view box corner on the minimap, half a line inside its edge. */
-const clampTo = (at: number, size: number): number => Math.min(size - 0.75, Math.max(0.75, at));
+/** The cells a view shape spans. */
+const boxOf = (corners: readonly { col: number; row: number }[]): CellRange => ({
+  minCol: Math.min(...corners.map(({ col }) => col)),
+  maxCol: Math.max(...corners.map(({ col }) => col)),
+  minRow: Math.min(...corners.map(({ row }) => row)),
+  maxRow: Math.max(...corners.map(({ row }) => row)),
+});
 
 const sameCorners = (
   a: readonly { col: number; row: number }[] | null,

@@ -62,12 +62,12 @@ describe("Minimap from the keyboard (#153)", () => {
     minimap.destroy();
   });
 
-  it("keeps the marker inside the world", () => {
+  it("goes round the world's edge with the marker", () => {
     const { element, onJump, minimap } = make();
     element.focus();
-    for (let step = 0; step < 10; step++) press(element, "ArrowLeft", true);
+    for (let step = 0; step < 5; step++) press(element, "ArrowLeft", true);
     press(element, "Enter");
-    expect(onJump).toHaveBeenCalledWith({ col: 0, row: 207 });
+    expect(onJump).toHaveBeenCalledWith({ col: 790, row: 207 });
     minimap.destroy();
   });
 
@@ -157,19 +157,37 @@ describe("Minimap view box with the tilted map (MR2 look plan step 4)", () => {
     minimap.destroy();
   });
 
-  it("keeps a corner beyond the world on the minimap's edge", () => {
+  it("shows the box in two parts at an edge and four at a corner, tilted or flat", () => {
     const calls = recording();
     const minimap = new Minimap({ onJump: () => {} }).mount(document.body);
+    const frame = "strokeRect(0.5,0.5,175,175)";
+    const draw = (): string[] => {
+      calls.length = 0;
+      minimap.draw();
+      return calls.filter((call) => call !== frame);
+    };
+    minimap.setViewport({ minCol: -100, maxCol: 99, minRow: 300, maxRow: 399 });
+    expect(draw()).toEqual(["strokeRect(154,66,44,22)", "strokeRect(-22,66,44,22)"]);
+    minimap.setViewport({ minCol: 700, maxCol: 899, minRow: 750, maxRow: 849 });
+    expect(draw()).toHaveLength(4);
+
     minimap.setViewShape([
-      { col: -40, row: -10 },
-      { col: 900, row: -10 },
-      { col: 500, row: 100 },
-      { col: 300, row: 100 },
+      { col: -100, row: -50 },
+      { col: 100, row: -50 },
+      { col: 50, row: 50 },
+      { col: -50, row: 50 },
     ]);
-    calls.length = 0;
-    minimap.draw();
-    expect(calls).toContain("moveTo(0.8,0.8)");
-    expect(calls).toContain("lineTo(175.3,0.8)");
+    const starts = draw().filter((call) => call.startsWith("moveTo"));
+    expect(starts).toEqual(["moveTo(154,165)", "moveTo(154,-11)", "moveTo(-22,165)", "moveTo(-22,-11)"]);
+    minimap.destroy();
+  });
+
+  it("jumps to the real cell in the middle of a view across the edge", () => {
+    const { element, onJump, minimap } = make();
+    minimap.setViewport({ minCol: -21, maxCol: 9, minRow: 790, maxRow: 820 });
+    element.focus();
+    press(element, "Enter");
+    expect(onJump).toHaveBeenCalledWith({ col: 794, row: 5 });
     minimap.destroy();
   });
 });
