@@ -53,9 +53,13 @@ const championPage = current === "champions";
 const home = current === "home";
 const scenes = [
   { id: "yard", title: "The yard", alt: "A Town Hall surrounded by walls and towers in the sun" },
-  { id: "raid", title: "A raid", alt: "A tower fires as monsters break through a fence" },
+  { id: "raid", title: "A raid", alt: "Towers fire on an army of monsters inside a ring of flame" },
   { id: "defence", title: "Under fire", alt: "Towers firing on monsters around a fortified Town Hall" },
 ];
+// The picture fills the width, or the height on narrow screens (see .scene in global.css).
+const sceneSizes = "(max-width: 850px) 623px, max(100vw, 1270px)";
+const sceneSet = (id: string) =>
+  `/images/yard/${id}-1280.webp 1280w, /images/yard/${id}.webp 1920w, /images/yard/${id}-3200.webp 3200w`;
 const view = scenes.find(({ id }) => id === scene)!;
 ---
 
@@ -98,11 +102,14 @@ const view = scenes.find(({ id }) => id === scene)!;
       {!championPage && (
         <img
           class="scene"
+          data-scene={view.id}
+          sizes={sceneSizes}
+          srcset={sceneSet(view.id)}
           src={"/images/yard/" + view.id + ".webp"}
           alt={view.alt}
           fetchpriority="high"
-          width="1600"
-          height="900"
+          width="1920"
+          height="1080"
         />
       )}
       <header>
@@ -154,7 +161,8 @@ const view = scenes.find(({ id }) => id === scene)!;
               {scenes.map(({ id, title, alt }, i) => (
                 <button
                   aria-pressed={i === 0 ? "true" : "false"}
-                  data-image={"/images/yard/" + id + ".webp"}
+                  data-scene={id}
+                  data-set={sceneSet(id)}
                   data-alt={alt}
                 >
                   <img src={"/images/yard/" + id + "-small.webp"} width="185" height="104" alt="" />
@@ -204,7 +212,8 @@ const view = scenes.find(({ id }) => id === scene)!;
         for (const button of buttons)
           button.onclick = () => {
             for (const other of buttons) other.setAttribute("aria-pressed", String(other === button));
-            scene.src = button.dataset.image!;
+            scene.dataset.scene = button.dataset.scene!;
+            scene.srcset = button.dataset.set!;
             scene.alt = button.dataset.alt!;
           };
       }

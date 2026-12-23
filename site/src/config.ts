@@ -33,9 +33,9 @@ export const SITE = {
     poster: "/video/trailer-beta11-poster.webp",
   },
   showcaseVideo: {
-    src: "/video/raid-loop.mp4",
-    poster: "/video/raid-loop-poster.webp",
-    uploaded: "2026-10-11",
+    src: "/video/raid-kozu.mp4",
+    poster: "/video/raid-kozu-poster.webp",
+    uploaded: "2026-12-23",
     seconds: 14,
   },
 } as const;

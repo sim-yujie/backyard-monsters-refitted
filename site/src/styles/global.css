@@ -322,7 +322,10 @@ header nav {
   object-fit: cover;
 }
 .scene {
-  object-position: 25% center;
+  object-position: 60% 40%;
+}
+.scene[data-scene="raid"] {
+  object-position: 60% 92%;
 }
 
 .vista:before {
@@ -476,7 +479,7 @@ header nav {
   .vista .scene {
     height: 350px;
     top: 52px;
-    object-position: 50% 50%;
+    object-position: 80% 50%;
   }
   .vista:before {
     background: linear-gradient(transparent 200px, #151d08 393px);
