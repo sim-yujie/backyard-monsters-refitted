@@ -91,6 +91,8 @@ export interface MessagesPaneOptions {
   readonly onInviteAccepted?: (coords: readonly [number, number] | null) => void;
   readonly onInviteChanged?: () => void;
   readonly onAllianceJoined?: () => void;
+  /** A conversation is on show. */
+  readonly onConversation?: () => void;
   /** The typing box took the focus (a phone's sheet goes full height). */
   readonly onTyping?: () => void;
 }
@@ -422,7 +424,10 @@ export class MessagesPane {
       this.rows = this.rows.map((row) => (row.userid === key.userid && row.thread === key.thread ? { ...row, unread: 0 } : row));
       this.options.onUnread?.(this.rows.reduce((sum, row) => sum + row.unread, 0));
     } else void this.countAgain();
-    if (first) this.drawConversation(key, next);
+    if (first) {
+      this.drawConversation(key, next);
+      this.options.onConversation?.();
+    }
     this.drawLines();
     if (first) this.toEnd();
   }

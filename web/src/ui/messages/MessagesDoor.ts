@@ -20,7 +20,10 @@ import { MessageToast } from "./MessageToast";
  * server as the signed-in player. The number is the server's own count.
  */
 
-export interface MessagesDoorOptions extends Omit<MessagesPaneOptions, "onUnread" | "mail" | "onTyping"> {
+/** Under this many px of screen a phone's half sheet is too low for a conversation (Safari's bars on an iPhone: 664). */
+const SHORT_PHONE = 760;
+
+export interface MessagesDoorOptions extends Omit<MessagesPaneOptions, "onUnread" | "mail" | "onTyping" | "onConversation"> {
   /** Where the pop-up goes: the scene's overlay content. */
   readonly container: HTMLElement;
   /** Before the chat opens for it: the scene closes what is in the way. */
@@ -60,6 +63,10 @@ export class MessagesDoor {
       ...pane,
       onUnread: (count) => this.show(count),
       onTyping: () => this.box?.current?.typing(),
+      // Its head and its box leave a short phone's half sheet two lines: full height at once.
+      onConversation: () => {
+        if (window.innerHeight < SHORT_PHONE) this.box?.current?.typing();
+      },
     });
     this.tab = this.pane;
     container.append(this.toast.element);
