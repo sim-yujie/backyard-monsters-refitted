@@ -101,7 +101,7 @@ jobs:
           bun --bun x mikro-orm migration:up
       - name: Install WebKit
         working-directory: web
-        run: npx playwright install --with-deps webkit
+        run: ../.github/scripts/install-browsers.sh webkit
       - name: Runner processor
         run: |
           echo "$(nproc) processors, $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"

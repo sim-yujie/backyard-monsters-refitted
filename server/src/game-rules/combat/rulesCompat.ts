@@ -374,11 +374,21 @@
  * two before it stay. A page on it need not reload to attack: it only lacks
  * the goo row. It cannot Watch a battle fought on these rules, whose stamp is
  * not on its own list, so it never draws a jam it does not know.
+ *
+ * Brukkarg War's powers (owner, 23 Dec 2026, also beta 13; `brukkarg.ts`): the
+ * Root Tower, Twin Teslas and Burning Lasers of his event yards, and the
+ * catapult of the event's waves. The tower is a type no other yard holds, the
+ * two powers and the poison mist come only with {@link BattleOptions.brukkarg}, and the catapult
+ * only with a raid wave's `shot`, so every other battle plays tick for tick as
+ * before (`brukkarg.test.ts`, and the replay fixtures' digests). The event had
+ * never run when this was made. The versions above stay, and the Goo Jam's
+ * own, 6911a2cd02932ea0, is listed with them.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [
   "9f05c4c5b956e6fd",
   "360e219400be7aa3",
   "9a8915907a969c6d",
+  "6911a2cd02932ea0",
 ];
 
 /**

@@ -7,6 +7,8 @@
  * `waveEvents.ts` for how to add one.
  */
 
+import type { CatapultShot } from "../../../game-rules/combat/index.js";
+
 /** A group of wild monsters, Flash's `{type: CREEP, wave: [[id, "bounce", count, spread, bearing]], level, powerup, rage}`. */
 export interface WaveCreepGroup {
   readonly kind: "creep";
@@ -72,6 +74,19 @@ export const champ = (at: number, guardian: number, level: number, bearing: numb
   foodbonus,
 });
 
+/**
+ * The catapult an event's enemy fires at the player's yard (Brukkarg War;
+ * owner, 23 Dec 2026, beta 13): from wave `from` to wave `to`, these shots, each
+ * aimed `at` seconds after the wave starts and landing
+ * `CATAPULT_WARN_SECONDS` later. Which bomb of its kind is thrown goes by the
+ * Town Hall it is fired at (`catapultBomb`).
+ */
+export interface WaveCatapult {
+  readonly from: number;
+  readonly to: number;
+  readonly shots: readonly { readonly at: number; readonly shot: CatapultShot }[];
+}
+
 /** A prize for a wave beaten: Glimmers (event coins) and the totem's level after it. */
 export interface WavePrize {
   readonly glimmers: number;
@@ -97,6 +112,8 @@ export interface WaveEventDefinition {
    * event has no wave card in Events, and "Next wave" refuses it (`noEvent`).
    */
   readonly waves: WaveTable;
+  /** The catapult shots of its waves; absent: none (every event but Brukkarg War). */
+  readonly catapult?: readonly WaveCatapult[];
   /** One prize per wave, the same length as {@link waves}. */
   readonly prizes: readonly WavePrize[];
   /** The decoration the event's totem is (WMI1 121, WMI2 131), kept at its level in storage (`decor.ts`). */

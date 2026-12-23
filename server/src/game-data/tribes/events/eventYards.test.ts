@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { ROOT_TOWER_TYPE, brukkargPowersOf } from "../../../game-rules/combat/brukkarg.js";
 import { defenderForcesOf } from "../../../game-rules/combat/defence.js";
 import { replayAttack } from "../../../game-rules/combat/replay.js";
 import { ticks } from "../../../game-rules/combat/stats.js";
@@ -65,12 +66,26 @@ describe("the Brukkarg fortresses (beta 12, scripts/brukkarg-yard-design.ts)", (
       const counts = new Map<number, number>();
       for (const b of buildingsOf(yard)) counts.set(b.t, (counts.get(b.t) ?? 0) + 1);
       for (const [type, count] of counts) {
-        if (type === 136) continue; // the Brukkargs' own Spurtz Cannons: a prize, not bought
+        if (type === 136 || type === ROOT_TOWER_TYPE) continue; // the Brukkargs' own Spurtz Cannons (a prize, not bought) and Root Towers
         expect({ type, count }).toEqual({ type, count: Math.min(count, COSTS[type]!.quantity[hall]!) });
       }
       // Putty and Goo where the Town Hall allows them (903 had none).
       expect(counts.get(3)).toBeGreaterThan(0);
       expect(counts.get(4)).toBeGreaterThan(0);
+    }
+  });
+
+  test("each yard has the towers its powers are about, and Root Towers stand in 903 and 904 alone (owner, 23 Dec 2026)", () => {
+    const count = (yard: (typeof ALL)[number], type: number) => buildingsOf(yard).filter((b) => b.t === type).length;
+    expect(brukkargBases.map((yard) => count(yard, ROOT_TOWER_TYPE))).toEqual([0, 0, 2, 3]);
+    for (const yard of brukkargBases) {
+      const powers = brukkargPowersOf(yard.baseid);
+      if (powers?.twinTesla) expect(count(yard, 25)).toBeGreaterThan(0);
+      if (powers?.burningLaser) expect(count(yard, 23)).toBeGreaterThan(0);
+    }
+    for (const yard of creatureCarnageBases) {
+      expect(count(yard, ROOT_TOWER_TYPE)).toBe(0);
+      expect(brukkargPowersOf(yard.baseid)).toBeUndefined();
     }
   });
 

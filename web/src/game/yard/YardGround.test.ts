@@ -220,4 +220,45 @@ describe("YardGround", () => {
       setClassicLook(false);
     }
   });
+
+  it("lays the swamp under Brukkarg's event yards in both looks, whatever the season or the pick", async () => {
+    const read = (baseid: string) => readYard({ error: 0, baseid, buildingdata: {}, storedata: {} } as unknown as BaseLoadResponse);
+    expect(["901", "905", "906", "915"].map((id) => read(id).swamp)).toEqual([true, true, true, true]);
+    expect([read("900").swamp, read("916").swamp, read("12345").swamp]).toEqual([undefined, undefined, undefined]);
+    expect(read("904").brukkarg?.twinTesla).toBe(true);
+    expect(read("906").brukkarg).toBeUndefined();
+
+    const urls: string[] = [];
+    const load = vi.spyOn(Assets, "load").mockImplementation(((url: string) => {
+      urls.push(url);
+      return Promise.reject(new Error("offline"));
+    }) as never);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      for (const classic of [false, true]) {
+        setClassicLook(classic);
+        for (const season of ["normal", "christmas", "halloween", "thanksgiving"] as const) {
+          urls.length = 0;
+          const ground = new YardGround("original");
+          ground.setSeason(season);
+          ground.setSwampYard(true);
+          ground.layout(bounds, 1, "open");
+          await ground.loadTiles();
+          expect(urls).toEqual([1, 2, 3, 4].map((n) => `/assets/yardbg/swamp/layer${n}@2x.webp`));
+          expect(ground.seasonSnow).toBe(false);
+          // Home again: the player's own ground.
+          urls.length = 0;
+          ground.setSwampYard(false);
+          ground.layout(bounds, 1, "plot");
+          await ground.loadTiles();
+          expect(urls[0]).not.toContain("swamp");
+          ground.destroy();
+        }
+      }
+    } finally {
+      setClassicLook(false);
+      load.mockRestore();
+      warn.mockRestore();
+    }
+  });
 });

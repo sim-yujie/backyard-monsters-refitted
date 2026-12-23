@@ -10,7 +10,7 @@ import { attackNotBoundErr, attackResultPendingErr, baseGoneErr } from "../../..
 import type { ClientSafeError } from "../../../middleware/clientSafeError.js";
 import { yardEventByKey, type YardEventDefinition } from "../../../game-data/events/yardEvents.js";
 import { EVENT_OF_YARD, eventYardOrder } from "../../../game-data/tribes/events/index.js";
-import { RESOURCE_KEYS, derivedDestroyed, type FlingLog, type ResourceAmounts } from "../../../game-rules/combat/index.js";
+import { RESOURCE_KEYS, brukkargPowersOf, derivedDestroyed, type FlingLog, type ResourceAmounts } from "../../../game-rules/combat/index.js";
 import { BaseSaveSchema } from "../../../schemas/BaseSaveSchema.js";
 import { postgres } from "../../../server.js";
 import type { JsonObject } from "../../../types/JsonObject.js";
@@ -67,10 +67,11 @@ type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
  * goals. The Brukkarg yards hold 4-14 million of each resource; any of those would make
  * them the best farm in the game.
  *
- * The yard is beaten when its Town Hall falls (Flash, upstream
- * `getBaseDestroyed`), or when the attack wrecks it as the end panel counts
- * a camp defeated (`derivedDestroyed`, 90%): so the panel's "Victory!" always
- * means the yard is beaten. Then it stays wrecked for the run, the next yard opens
+ * The yard is beaten when the attack wrecks it as the end panel counts a
+ * camp defeated (`derivedDestroyed`, 90%): so the panel's "Victory!" always
+ * means the yard is beaten. In Creature Carnage it is beaten too when its Town
+ * Hall falls (Flash, upstream `getBaseDestroyed`; `townHallWins`); in Brukkarg
+ * War only the 90% counts (owner, 23 Dec 2026). Then it stays wrecked for the run, the next yard opens
  * and the prizes for that many yards are paid in the same landing
  * (`yardPrizes.ts`). Otherwise it keeps its damage until 24 hours after its
  * first hit.
@@ -83,7 +84,7 @@ type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
 export interface EventYardLanded {
   readonly event: string;
   readonly baseid: string;
-  /** The Town Hall fell. */
+  /** The yard is beaten ({@link yardWon}). */
   readonly won: boolean;
   readonly damage: number;
   /** Yards of the event beaten now. */
@@ -226,7 +227,7 @@ const saveYardAttack = async (ctx: Context, user: User, saveData: BaseSaveData, 
 /**
  * The server's battle for an event yard attack: `destroyed` is the client's
  * own figure for a wild yard (`derivedDestroyed`, the camp threshold), which
- * the save is checked against; `won` is the event's rule, the Town Hall down.
+ * the save is checked against; `won` is the event's rule ({@link yardWon}).
  */
 type YardBattle = AbandonedOutcome & { destroyed: number; won: boolean; log: FlingLog };
 
@@ -237,13 +238,24 @@ interface YardAttackerSide {
   readonly bombs: BombSpend | null;
 }
 
-/** The Town Hall is down in `health` (0 health): the attack is won. */
+/** The Town Hall is down in `health` (0 health). */
 export const townHallDown = (buildingdata: unknown, health: JsonObject): boolean => {
   const hall = extractTownHall((buildingdata ?? {}) as JsonObject);
   if (!hall) return false;
   const left = health[String(hall.id)];
   return left !== undefined && Number(left) <= 0;
 };
+
+/**
+ * Whether an attack that left the yard so beat it: 90% damage, or in an event
+ * whose Town Halls win (Creature Carnage) the Town Hall down.
+ */
+export const yardWon = (
+  event: Pick<YardEventDefinition, "townHallWins">,
+  damage: number,
+  buildingdata: unknown,
+  health: JsonObject
+): boolean => derivedDestroyed(damage, "wild") === 1 || (event.townHallWins === true && townHallDown(buildingdata, health));
 
 /** Every resource the yard gives up now added to what it gave before. */
 const addLooted = (looted: Partial<ResourceAmounts>, credit: ResourceAmounts): Partial<ResourceAmounts> => {
@@ -391,15 +403,16 @@ const yardReplayInput = async (
     attacker: user.save!,
     tick,
     left,
+    // Brukkarg War's Twin Teslas, Burning Lasers and mist: the yard's, by its id.
+    brukkarg: brukkargPowersOf(served.baseid),
     ...(fightOn && { fightOn }),
   });
 
 const yardBattleOf = (fought: AbandonedOutcome, log: FlingLog, served: ServedYard): YardBattle => {
-  const destroyed = derivedDestroyed(fought.damage, "wild") ?? 0;
   return {
     ...fought,
-    destroyed,
-    won: destroyed === 1 || townHallDown(served.template.buildingdata, fought.buildinghealthdata as JsonObject),
+    destroyed: derivedDestroyed(fought.damage, "wild") ?? 0,
+    won: yardWon(served.event, fought.damage, served.template.buildingdata, fought.buildinghealthdata as JsonObject),
     log,
   };
 };

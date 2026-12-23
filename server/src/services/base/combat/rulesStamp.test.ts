@@ -133,6 +133,19 @@ describe("a beta 10, patch 10.1 or patch 10.2 page after Korath's Breath of Fire
     expect(pageMayAttack(BETA_12_6)).toBe(true);
   });
 
+  test("Brukkarg War's powers (beta 13): the older pages may attack everything but his yards", () => {
+    const ctx = { ip: "127.0.0.1" } as never;
+    const user = { userid: 1, username: "raider" };
+    for (const old of ["6911a2cd02932ea0", "9a8915907a969c6d"]) {
+      expect(stampPlays(old)).toBe(true);
+      expect(startedOnOldPage(old)).toBe(false);
+      expect(pageMayAttack(old)).toBe(true);
+      for (const other of ["906", "1234", undefined]) expect(() => requirePageRules(ctx, user, old, "base/load", other)).not.toThrow();
+      expect(() => requirePageRules(ctx, user, old, "base/load", "903")).toThrow();
+    }
+    expect(() => requirePageRules(ctx, user, RULES_VERSION, "base/load", "903")).not.toThrow();
+  });
+
   test("bug #103 (a hurt defender keeps its health at home): 12.4's battles still play, its page reloads before an attack", () => {
     const PATCH_12_4 = "360e219400be7aa3";
     expect(RULES_VERSION).not.toBe(PATCH_12_4);

@@ -14,13 +14,14 @@ import "@/ui/styles/kit-modes.css";
  */
 
 /**
- * The two lines. Not "Then wreck his 5 yards": the yards open while the
+ * The lines. Not "Then wreck his 5 yards": the yards open while the
  * waves go on, every 5th wave one (astra, 13 Dec: "Then" read as all 25
  * waves first).
  */
 export const BRUKKARG_INTRO_LINES: readonly string[] = [
-  "Hold off 25 waves of Brukkarg's monsters at your yard.",
-  "Every 5 waves won opens one of his 5 yards to wreck.",
+  "Hold off 25 waves. From wave 11 his catapult joins in: watch for the red circle!",
+  "Every 5 waves won opens one of his 5 yards. Deal 90% damage to beat it.",
+  "His yards hide new towers and poison mist. The last is a twisted copy of yours!",
 ];
 
 export const BRUKKARG_INTRO_BUTTON = "View event";

@@ -42,6 +42,8 @@ import {
   trapStats,
   type Battle,
   type BattleVisualEvent,
+  type BombStats,
+  type CatapultAim,
   type CreepSnapshot,
   type FrostArea,
 } from "@/game/combat/rules";
@@ -140,6 +142,9 @@ import { copyCell, gpuTextureLimit, reportCutFailed } from "@/game/textureLimit"
 import { MONSTER_SPRITES, type MonsterAnimation, type MonsterSheet } from "./monsterSpriteData";
 import { ShotLedger, swingsFirst, type Released, type WoundLike } from "./shotLedger";
 import { ImmunePops } from "./immunePop";
+import { bombRing } from "./AttackInput";
+import { CatapultWarning, RootsFx, SwampMist, type CatapultMark } from "./brukkargFx";
+import { yardLookQuality } from "@/game/smooth/yardLook";
 import { StatusIconRow, TowerStatusIcons, statusesOf } from "./statusIcons";
 import { aimLift, BODY_HEIGHT, TowerFx, towersOf } from "./towerFx";
 import { LootFx } from "./lootFx";
@@ -298,6 +303,9 @@ export const RAID_QUIET_MAX_MS = 3_000;
  * raids) sounds as if at 2x, as there is no voice limiter (owner, 15 Dec 2026).
  */
 export const MAX_SOUND_PACE = 2;
+
+/** The still second at the head of a bomb's rain (`planBombRain`'s shortest delay), left out of Brukkarg's shots. */
+const RAIN_LEAD_TICKS = TICKS_PER_SECOND;
 
 /** The walking hop of a single-pose creep, in px, and its period in ticks. */
 const HOP_HEIGHT = 2;
@@ -1204,6 +1212,12 @@ export class AttackBattleLayer {
   private endedAt: { tick: number; ms: number } | null = null;
   private readonly now: () => number;
   private damageDirty = true;
+  /** Brukkarg's catapult shots whose rain has begun ({@link noticeShots}). */
+  private shotsSeen = 0;
+  private readonly rootsFx: RootsFx;
+  /** Made at the first shot: only a wave of Brukkarg War has any. */
+  private catapultFx: CatapultWarning | null = null;
+  private readonly mist: SwampMist | null = null;
   private limitRead = false;
   /** The session's script whose monsters' sheets were last asked for ({@link preloadScript}). */
   private scriptSeen = 0;
@@ -1351,6 +1365,27 @@ export class AttackBattleLayer {
         ...(options.random ? { random: options.random } : {}),
       },
     );
+    this.rootsFx = new RootsFx(
+      {
+        among: () => this.depth,
+        placeOf: (id) => {
+          const view = this.views.get(id);
+          if (!view) return null;
+          return { x: view.lastX, y: view.lastY, half: view.body.width * 0.34, depth: view.body.zIndex };
+        },
+        strike: (id, cell) => {
+          // Layer 0 is its idle sway, layer 1 the throw (`TierAnim.strike`).
+          this.host.showAnim?.(id, 0, cell === null);
+          this.host.showAnim?.(id, 1, cell !== null);
+          this.host.setAnimFrame(id, cell === null ? 0 : 1, cell ?? 0);
+        },
+      },
+      this.reducedMotion || this.effectsLow || yardLookQuality() === "low",
+    );
+    if (options.yard.brukkarg?.mist) {
+      this.mist = new SwampMist(options.yard.bounds, this.reducedMotion || this.effectsLow || yardLookQuality() === "low");
+      this.debrisLayer().addChildAt(this.mist.root, 0);
+    }
     this.jamFx = new JamFx(
       {
         among: () => this.depth,
@@ -1711,6 +1746,9 @@ export class AttackBattleLayer {
       marked: marks?.marked ?? [],
     });
     this.syncFrozenTowers(frozen);
+    this.rootsFx.update(this.settled || this.session.ended ? [] : battle.creeps(), shown);
+    this.mist?.update(this.now() / 1000);
+    this.drawCatapult(battle, shown);
     this.jamFx.update(marks?.jammed ?? [], shown, (id) => !this.lastDestroyed.includes(id));
     if (this.frostBake) {
       for (const view of this.views.values()) {
@@ -1738,11 +1776,13 @@ export class AttackBattleLayer {
       this.pendingShakes.splice(index, 1);
     }
 
+    if (this.shotsDue(battle, shown).length > 0) this.damageDirty = true;
     if (this.damageDirty) {
       this.damageDirty = false;
       const state = battle.state();
       // Before the health is shown, so a new bomb's damage is held from its first frame.
       this.noticeBombs(state.health, shown);
+      this.noticeShots(battle, state.health, shown);
       this.lastHealth = state.health;
       this.lastDestroyed = state.destroyedIds;
       this.revealTraps(state.firedTraps, tick);
@@ -1893,6 +1933,7 @@ export class AttackBattleLayer {
     this.lastJump.clear();
     this.fx.dropProjectiles();
     this.eventsSeen = this.session.flingLog().events.length;
+    this.shotsSeen += this.shotsDue(battle, battle.tick).length;
     this.lastEventTick = battle.tick;
     this.quietTraps(battle);
     this.smokePrimed = false;
@@ -1906,6 +1947,7 @@ export class AttackBattleLayer {
 
   private restAfterSkip(battle: Battle): void {
     this.eventsSeen = this.session.flingLog().events.length;
+    this.shotsSeen += this.shotsDue(battle, battle.tick).length;
     this.lastEventTick = battle.tick;
     this.heldBombHp.clear();
     this.rains.clear();
@@ -2146,6 +2188,9 @@ export class AttackBattleLayer {
     this.immunePops.root.destroy({ children: true });
     this.bombFx.destroy();
     this.jamFx.destroy();
+    this.rootsFx.destroy();
+    this.catapultFx?.destroy();
+    this.mist?.destroy();
     this.siegeFx.destroy();
     this.lootFx.destroy();
     this.heldBombHp.clear();
@@ -3789,26 +3834,75 @@ export class AttackBattleLayer {
       if (event?.kind !== "bomb") continue;
       const bomb = BOMBS.find((one) => one.id === event.id);
       if (!bomb) continue;
-      this.bombCandidates ??= bombCandidatesOf(this.session.attackLoad());
-      const owed = new Map<number, number>();
-      for (const hit of bombHits(bomb, event, this.bombCandidates, this.lastDestroyed)) {
-        const id = String(hit.id);
-        const before = this.lastHealth[id] ?? hit.maxHp;
-        // A building the last pass saw standing that fell before the bomb
-        // landed took nothing from it: its health did not move.
-        if (health[id] === undefined || health[id] === before) continue;
-        const taken = Math.min(hit.damage, Math.max(0, before));
-        if (taken <= 0) continue;
-        owed.set(hit.id, taken);
-        this.heldBombHp.set(hit.id, (this.heldBombHp.get(hit.id) ?? 0) + taken);
-      }
-      const key = this.eventsSeen;
-      this.rains.set(key, { left: Math.trunc(bomb.particles), owed });
-      const at = groundWorld(event.x, event.y, this.origin);
-      this.bombFx.drop(key, bomb, at, Math.min(event.t, tick), this.host.zoom ?? 1);
-      if (bomb.jam !== undefined) this.jamFx.prepare();
-      this.sounds.onBomb(bomb.resource);
+      this.rainBomb(this.eventsSeen, bomb, event, event.t, health, tick);
     }
+  }
+
+  /** One bomb's rain, `key` its own: what it took is held back until its particles land. */
+  private rainBomb(
+    key: number,
+    bomb: BombStats,
+    spot: Point,
+    firedAt: number,
+    health: Readonly<Record<string, number>>,
+    tick: number,
+  ): void {
+    this.bombCandidates ??= bombCandidatesOf(this.session.attackLoad());
+    const owed = new Map<number, number>();
+    for (const hit of bombHits(bomb, spot, this.bombCandidates, this.lastDestroyed)) {
+      const id = String(hit.id);
+      const before = this.lastHealth[id] ?? hit.maxHp;
+      // A building the last pass saw standing that fell before the bomb
+      // landed took nothing from it: its health did not move.
+      if (health[id] === undefined || health[id] === before) continue;
+      const taken = Math.min(hit.damage, Math.max(0, before));
+      if (taken <= 0) continue;
+      owed.set(hit.id, taken);
+      this.heldBombHp.set(hit.id, (this.heldBombHp.get(hit.id) ?? 0) + taken);
+    }
+    this.rains.set(key, { left: Math.trunc(bomb.particles), owed });
+    const at = groundWorld(spot.x, spot.y, this.origin);
+    this.bombFx.drop(key, bomb, at, Math.min(firedAt, tick), this.host.zoom ?? 1);
+    if (bomb.jam !== undefined) this.jamFx.prepare();
+    this.sounds.onBomb(bomb.resource);
+  }
+
+  /* ── Brukkarg's catapult (`rules/brukkarg.ts`) ──────────────────────── */
+
+  /** His shots fired by `tick` whose rain has not begun. A stand-in battle (tests) may have none. */
+  private shotsDue(battle: Battle, tick: number): readonly CatapultAim[] {
+    const shots = battle.catapultShots?.() ?? [];
+    return shots.slice(this.shotsSeen).filter((shot) => shot.firesAt <= tick);
+  }
+
+  /**
+   * Starts the rain of each shot fired since the last pass, as {@link noticeBombs} does a player's bomb, but
+   * without the second a player's waits: the circle has warned for three.
+   */
+  private noticeShots(battle: Battle, health: Readonly<Record<string, number>>, tick: number): void {
+    for (const shot of this.shotsDue(battle, tick)) {
+      this.shotsSeen += 1;
+      const bomb = BOMBS.find((one) => one.id === shot.id);
+      // Keys below zero: the player's own bombs count up from it.
+      if (bomb) this.rainBomb(-this.shotsSeen, bomb, shot, shot.firesAt - RAIN_LEAD_TICKS, health, tick);
+    }
+  }
+
+  /** The red circle of each shot on its way, of the blast's own size. */
+  private drawCatapult(battle: Battle, tick: number): void {
+    const shots = battle.catapultShots?.() ?? [];
+    if (shots.length === 0) return;
+    if (!this.catapultFx) {
+      this.catapultFx = new CatapultWarning(this.reducedMotion);
+      this.debrisLayer().addChild(this.catapultFx.ground);
+      this.overlay.addChildAt(this.catapultFx.rim, this.overlay.getChildIndex(this.effects));
+    }
+    const marks: CatapultMark[] = [];
+    for (const shot of shots) {
+      const bomb = BOMBS.find((one) => one.id === shot.id);
+      if (bomb) marks.push({ shot, at: groundWorld(shot.x, shot.y, this.origin), ...bombRing(bomb) });
+    }
+    this.catapultFx.draw(marks, tick);
   }
 
   /**

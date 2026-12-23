@@ -20,6 +20,7 @@ import {
   dropRadius,
   felledCount,
   battleDefence,
+  brukkargPowersOf,
   flingCost,
   flungMind,
   flungStance,
@@ -668,6 +669,7 @@ export class AttackSession {
     // server's replay reads the same save (Inferno WP 6.8). None against an
     // Inferno yard, the Descent's included (`UI_TOP.as:289`).
     const siege = kind === "inferno" ? {} : siegeLevelsOf(this.target.roster.siege);
+    const brukkarg = brukkargPowersOf(this.target.baseid);
     // Each attacker's departure kept for the drawing (bug #110, `attackerDepartures.ts`).
     this.battle_ = keepDepartures(createBattle(yard, {
       seed: this.seed,
@@ -684,6 +686,8 @@ export class AttackSession {
       ...defence,
       // A Frostmaw yard (`frostmaw.ts`): the server's target says so; a dev practice may too.
       ...(this.target.frostmaw === true || this.devFrostmaw ? { frostmaw: true } : {}),
+      // Brukkarg War's yards: their Twin Teslas, Burning Lasers and poison mist, as the server's replay has them.
+      ...(brukkarg ? { brukkarg } : {}),
       // A Frostmaw yard's only champion is the Throne's: a dev practice without it has none.
       ...(this.devFrostmaw ? { defenderChampions: this.devFrostmaw.throne ? [devThroneKrampus()] : [] } : {}),
       // A Frostmaw yard's bunker monsters are frost (the server's defence says so; a dev practice copies it).

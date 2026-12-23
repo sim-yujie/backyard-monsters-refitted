@@ -13,13 +13,15 @@
  * middle with the Champion Cage and the Monster Bunkers beside it, the
  * towers in a band around them, wall rings (one to three, by yard) and the
  * harvesters, silos and the rest outside. The bunkers hold Brukkarg monsters
- * and the cage a champion. Deterministic: the same specs give the same yard.
+ * and the cage a champion. Yards 903 and 904 have Root Towers, Brukkarg's
+ * own; which yard's Teslas are Twin and Lasers Burning, and how strong its mist
+ * is, stands in the combat rules (`BRUKKARG_YARD_POWERS`). Deterministic: the same specs give the same yard.
  */
 import { writeFileSync } from "node:fs";
 
 import { COSTS } from "../game-data/buildingCosts.js";
 import { footprintOf } from "../game-data/buildingFootprints.js";
-import { capacity, championByType, championStat } from "../game-rules/combat/index.js";
+import { ROOT_TOWER_TYPE, capacity, championByType, championStat } from "../game-rules/combat/index.js";
 import { MONSTER_PROPS } from "../game-rules/combat/combatStatsData.js";
 
 /** One yard's design. */
@@ -39,6 +41,12 @@ export interface YardSpec {
   readonly caps?: Readonly<Record<number, number>>;
   /** Per-type counts under the Town Hall's own (type → count). */
   readonly counts?: Readonly<Record<number, number>>;
+  /**
+   * Brukkarg's Root Towers (owner, 23 Dec 2026, beta 13): how many, at which
+   * level. Placed last on ground left free in the towers' band, so nothing
+   * else in the yard moves.
+   */
+  readonly rootTowers?: { readonly count: number; readonly level: number };
   /** The wall blocks' level. */
   readonly wallLevel: number;
   /** Each bunker's monsters, by share of its room: the first bunkers get the first mixes. */
@@ -234,6 +242,16 @@ export const designYard = (spec: YardSpec) => {
     plot.put(type, level, at[0], at[1]);
   });
 
+  // The Root Towers: evenly round the middle of the towers' band, off the axes.
+  const roots = spec.rootTowers;
+  for (let index = 0; roots && index < roots.count; index += 1) {
+    const angle = (index / roots.count) * Math.PI * 2 + Math.PI / 4;
+    const radius = (bandIn + bandOut) / 2;
+    const at = plot.near(ROOT_TOWER_TYPE, Math.cos(angle) * radius, Math.sin(angle) * radius, spec.towerBand, 0);
+    if (!at) throw new Error(`no room for a Root Tower in ${spec.baseid}`);
+    plot.put(ROOT_TOWER_TYPE, roots.level, at[0], at[1]);
+  }
+
   const champ = championByType(spec.champion.t)!;
   const champion = [
     { t: spec.champion.t, l: spec.champion.l, pl: spec.champion.pl, fb: 0, hp: championStat(champ, "health", spec.champion.l), status: 0 },
@@ -291,6 +309,7 @@ export const YARDS: readonly YardSpec[] = [
     towerBand: [260, 470],
     caps: { 20: 4, 21: 4, 23: 2, 25: 2, 115: 2, 118: 1, 129: 2, 132: 2, 22: 2, [SPURTZ_TYPE]: 1 },
     counts: { 20: 4, 21: 4, 129: 2, [SPURTZ_TYPE]: 1 },
+    rootTowers: { count: 2, level: 2 },
     wallLevel: 2,
     bunkers: [{ C5: 1 }, { C12: 0.5, C4: 0.5 }, { C5: 1 }, { C9: 1 }],
     academy: { C4: [5, 1], C5: [5, 2], C9: [4, 1], C12: [3, 1] },
@@ -306,6 +325,7 @@ export const YARDS: readonly YardSpec[] = [
     towerBand: [250, 540],
     caps: { 20: 5, 21: 5, 23: 3, 25: 3, 115: 3, 118: 1, 129: 2, 132: 2, 22: 2, [SPURTZ_TYPE]: 1 },
     counts: { 20: 6, 21: 6, 115: 2, 118: 2, 129: 4, 132: 2, [SPURTZ_TYPE]: 1 },
+    rootTowers: { count: 3, level: 3 },
     wallLevel: 3,
     bunkers: [{ C12: 1 }, { C5: 0.5, C14: 0.5 }, { C12: 1 }, { C9: 0.5, C4: 0.5 }],
     academy: { C4: [6, 2], C5: [6, 2], C9: [5, 2], C12: [6, 3], C14: [4, 1] },

@@ -1,3 +1,4 @@
+import type { YardEventKey } from "@/api/eventYards";
 import { withLootExtras } from "./lootExtras";
 import { isPracticeCamp } from "@/game/guide/practiceBox";
 import { tribeOutcome, underHallFallen } from "@/game/inferno/tribeMap";
@@ -470,13 +471,23 @@ export const describeOutcome = (
 };
 
 /**
- * The outcome line for a Brukkarg event yard (beta 12): won when its Town
- * Hall falls, whatever the damage (`services/events/yards/`), so not a camp's
- * "90% wins", which read wrong on the first live-like playtest.
+ * The outcome line for a Brukkarg event yard. Brukkarg War's is won at 90%
+ * damage and nothing else (owner, 23 Dec 2026), the win mark on the bar.
+ * Creature Carnage's is won as it always was, when the Town Hall falls
+ * (`services/events/yards/`). `won` is the server's word, or the screen's
+ *.
  */
-export const eventYardOutcome = (name: string, hallDown: boolean, _damagePercent: number): { outcome: string; tone: OutcomeTone } =>
+export const eventYardOutcome = (
+  event: YardEventKey,
+  name: string,
+  won: boolean,
+): { outcome: string; tone: OutcomeTone; winAt?: number } =>
   // The damage is the end window's bar (owner, desk 18 Dec 2026), so not said here.
-  hallDown
+  event === "brukwar"
+    ? won
+      ? { outcome: `Victory! ${possessive(name)} yard is destroyed.`, tone: "win", winAt: VICTORY_THRESHOLD }
+      : { outcome: `${possessive(name)} yard still stands. Deal ${VICTORY_THRESHOLD}% damage to win.`, tone: "lose", winAt: VICTORY_THRESHOLD }
+    : won
     ? { outcome: `Victory! ${possessive(name)} Town Hall is down.`, tone: "win" }
     : { outcome: `${possessive(name)} Town Hall still stands. Bring it down to win.`, tone: "lose" };
 
@@ -521,7 +532,13 @@ export const summariseAttack = (session: AttackSession): AttackSummary => {
     : infernoTribe
     ? tribeOutcome(underHallFallen(load.buildingdata, session.battle()?.state().health ?? {}))
     : session.target.eventYard
-      ? eventYardOutcome(name, underHallFallen(load.buildingdata, session.battle()?.state().health ?? {}), state.damagePercent)
+      ? eventYardOutcome(
+          session.target.eventYard.event,
+          name,
+          session.target.eventYard.event === "brukwar"
+            ? state.damagePercent >= VICTORY_THRESHOLD
+            : underHallFallen(load.buildingdata, session.battle()?.state().health ?? {}),
+        )
       : describeOutcome(kind, name, state.damagePercent, isPracticeCamp(session.target), session.target.infernoPlayer);
   // The report's monster rows, without the champions' (#22): the engine's
   // own kill count takes in a champion at no health, which was never flung

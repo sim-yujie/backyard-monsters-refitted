@@ -3,6 +3,8 @@ import type { ResolvedAnim, ResolvedArt } from "./buildingArt";
 import { animPolicy, startFrame, YARD_TICK_HZ, type AnimPolicy } from "./yardAnim";
 import type { YardBuilding } from "./yardModel";
 import type { YardTextures } from "./YardTextures";
+import { yardLookQuality } from "@/game/smooth/yardLook";
+import { prefersReducedMotion } from "@/ui/reducedMotion";
 
 /**
  * The animation layers of one building: making them, feeding them art and
@@ -68,6 +70,7 @@ export const buildAnimLayers = (building: YardBuilding, art: ResolvedArt): AnimL
     chosen.pauseWhileBusy && building.countdown ? { ...chosen, ticksPerFrame: null } : chosen;
 
   return art.anims.map((anim) => {
+    const still = anim.calm === true && (prefersReducedMotion() || yardLookQuality() === "low");
     const sprite = new AnimatedSprite([Texture.EMPTY]);
     sprite.autoUpdate = false;
     sprite.anchor.set(0, 0);
@@ -76,11 +79,11 @@ export const buildAnimLayers = (building: YardBuilding, art: ResolvedArt): AnimL
     return {
       anim,
       sprite,
-      policy,
+      policy: still ? { ...policy, ticksPerFrame: null } : policy,
       // A strip of several rows (the 3D Laser's tilts) starts in its first, the head nearest level;
       // one only wrapped into rows to stay within 4096 px (`grid`) on any of its cells.
       // A strip whose rest is cell 0 (the Inferno's 3D Strongbox) starts there, not on a cell of its own.
-      progress: anim.home ? 0 : startFrame(policy, anim.grid ? anim.frames : (anim.columns ?? anim.frames), building.id),
+      progress: anim.home || still ? 0 : startFrame(policy, anim.grid ? anim.frames : (anim.columns ?? anim.frames), building.id),
       resolved: false,
       ...(anim.hidden ? { hidden: true } : {}),
     };

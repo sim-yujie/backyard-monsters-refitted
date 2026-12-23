@@ -735,6 +735,8 @@ interface TowerState {
   wound: boolean;
   /** The charge the Tesla's last zap belonged to, so the first of each is told (new look). */
   zapCharge: number;
+  /** The tick of its last big zap. */
+  bigZapTick: number;
   /** The gun's kick after a shot (new look): when, and how far back at most, world px. */
   recoil: { readonly tick: number; readonly dx: number; readonly dy: number } | null;
   /** The last tick the coil crackled (new look). */
@@ -864,6 +866,7 @@ export class TowerFx {
         wound: false,
         chargePending: false,
         zapCharge: Number.NaN,
+        bigZapTick: Number.NaN,
         recoil: null,
         crackle: Number.NEGATIVE_INFINITY,
         heading: null,
@@ -1030,7 +1033,9 @@ export class TowerFx {
     if (type === 25) {
       // `BUILDING25.as:150`: the bolt leaves from 50 px above the origin.
       const coil = { x: tower.info.worldX, y: tower.info.worldY - tower.info.lift - COIL_HEIGHT };
-      const big = tower.zapCharge !== tower.chargeTick;
+      // A Twin Tesla's second bolt of the same tick is as big as its first.
+      const big = tower.zapCharge !== tower.chargeTick || tower.bigZapTick === event.tick;
+      if (big) tower.bigZapTick = event.tick;
       tower.zapCharge = tower.chargeTick;
       this.bolts.push({ from: coil, to: aim, tick: event.tick, big });
       if (this.painted) this.zapFx(event.tick, coil, aim, big);

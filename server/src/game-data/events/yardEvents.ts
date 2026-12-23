@@ -76,6 +76,11 @@ export interface YardEventDefinition {
   readonly townHall?: { readonly min: number; readonly max: number };
   /** Waves to beat before each yard opens; absent: no waves. */
   readonly wavesPerYard?: number;
+  /**
+   * The Town Hall down beats a yard, whatever else stands (Creature Carnage,
+   * as Flash). Absent: only 90% damage does (Brukkarg War; owner, 23 Dec 2026).
+   */
+  readonly townHallWins?: true;
   /** The prizes, by yards beaten. */
   readonly prizes: readonly YardPrize[];
   readonly banner: { readonly modern: string; readonly classic: string };
@@ -106,13 +111,14 @@ export const YARD_EVENTS: readonly YardEventDefinition[] = [
     text: "The Brukkarg tribe has built 10 yards. Wreck them one by one to win Glimmers and the Carnage trophy.",
     days: 7,
     townHall: { min: 2, max: 4 },
+    townHallWins: true,
     prizes: carnagePrizes(),
     banner: { modern: "/events/carnage-banner.jpg", classic: "/events/carnage-banner-classic.jpg" },
   },
   {
     key: "brukwar",
     title: "Brukkarg War",
-    text: "Hold off the Brukkarg waves, then hit back at their yards. Beat all 5: a Spurtz Cannon, a better cannon (Gold, then Black) or a crystal.",
+    text: "Hold off the Brukkarg waves; from wave 11 his catapult joins in. Then deal 90% damage to each of his yards. Beat all 5: a Spurtz Cannon, a better cannon (Gold, then Black) or a crystal.",
     days: 5,
     wavesPerYard: BRUKWAR_WAVES_PER_YARD,
     prizes: brukwarPrizes(),

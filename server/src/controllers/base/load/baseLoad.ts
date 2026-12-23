@@ -152,7 +152,7 @@ export const baseLoad: KoaController = async (ctx) => {
   // below runs (owner's fix 1, 23 Nov 2026, `rulesStamp.ts`).
   const attacking = type === BaseMode.ATTACK || type === BaseMode.WMATTACK;
   if (attacking) {
-    requirePageRules(ctx, user, stampOf(ctx.request.body), `base/load:${type}`);
+    requirePageRules(ctx, user, stampOf(ctx.request.body), `base/load:${type}`, baseid);
     // And one whose monster and champion stats are another release's, the
     // training and hatching ladders the rules leave out above all (beta 10).
     requirePageStats(ctx, user, statsStampOf(ctx.request.body), `base/load:${type}`);
