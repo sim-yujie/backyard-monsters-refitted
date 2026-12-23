@@ -1,6 +1,7 @@
 ---
 import Base from "../layouts/Base.astro";
-import Models from "../components/Models.astro";
+import Showcase from "../components/Showcase.astro";
+import Looks from "../components/Looks.astro";
 
 import { SITE } from "../config";
 import { getCollection } from "astro:content";
@@ -81,22 +82,11 @@ const schema = [videoGame, ...(SITE.showcaseVideo.src ? [raidVideo] : []), faqPa
       </div>
     </div>
   </section>
-  <section class="dark">
-    <div class="inner">
-      <h2>Meet the champions</h2>
-      <Models />
-      <a class="more" href="/guides/champion-abilities/">
-        What each champion can do
-      </a>
-    </div>
-  </section>
+  <Showcase />
+  <Looks />
   <section id="trailer" class="inner split">
     <div>
       <h2>Watch the trailer</h2>
-      <p>
-        Remember the Flash game? You can still use the old art. Open <strong>Look and sound</strong> in Settings
-        and choose <strong>Classic</strong>.
-      </p>
       <a class="more" href="/guides/whats-new-in-revamped/">
         What’s new in Revamped
       </a>

@@ -157,7 +157,7 @@ footer a {
 }
 header nav {
   margin-left: auto;
-  gap: clamp(16px, 2.6vw, 42px);
+  gap: clamp(12px, 1.85vw, 36px);
   font-size: 17px;
   font-weight: 900;
 }
@@ -539,7 +539,7 @@ header nav {
       linear-gradient(#162006e8, transparent 30%, transparent 67%, #121604d9);
   }
 }
-@media (min-width: 851px) and (max-width: 970px) {
+@media (min-width: 851px) and (max-width: 1060px) {
   .guide header .inner {
     gap: 12px;
     width: 93%;
@@ -554,6 +554,19 @@ header nav {
 @media (max-width: 850px) {
   .home header .inner {
     width: 91%;
+  }
+}
+@media (max-width: 445px) {
+  header nav {
+    font-size: clamp(12px, 3.5vw, 15px);
+  }
+}
+@media (max-width: 350px) {
+  header nav {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 16px;
+    font-size: 15px;
   }
 }
 /* Inner pages keep the yard in view while making room for the article. */

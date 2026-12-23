@@ -1,0 +1,460 @@
+.gorgo {
+  --night: #071f29;
+  --sky: #227585;
+  --sun: #ffe48b;
+  --link: #91f5eb;
+}
+.drull {
+  --night: #2b0b1a;
+  --sky: #9b1f35;
+  --sun: #ffab82;
+  --link: #ffcf91;
+}
+.fomor {
+  --night: #191336;
+  --sky: #6751a2;
+  --sun: #e7baff;
+  --link: #acede8;
+}
+.korath {
+  --night: #271210;
+  --sky: #b4390e;
+  --sun: #ffbb52;
+  --link: #ffdc89;
+}
+.krampus {
+  --night: #091933;
+  --sky: #206890;
+  --sun: #a3edff;
+  --link: #bcecff;
+}
+.entry,
+.showcase {
+  background: var(--night);
+  color: #fffaec;
+}
+.showcase {
+  overflow: clip;
+}
+.cast,
+.cast nav,
+.cast nav a,
+.film-head,
+.entry .inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.cast {
+  isolation: isolate;
+  padding-block: 20px 10px;
+  gap: 20px;
+  position: relative;
+  z-index: 1;
+}
+.cast h2 {
+  font-size: clamp(28px, 3vw, 42px);
+}
+.cast nav {
+  gap: clamp(12px, 2vw, 32px);
+}
+.cast nav a {
+  flex-direction: column;
+  text-decoration: none;
+  font:
+    400 18px/1.6 Titan,
+    sans-serif;
+  border-bottom: 4px solid transparent;
+  min-width: 80px;
+  text-shadow: 0 2px 5px #0f111d;
+}
+.cast img {
+  height: 68px;
+  width: auto;
+}
+.cast a:hover,
+.cast a[aria-current] {
+  color: #ffd45e;
+  border-color: currentColor;
+}
+.cast a[aria-current] img {
+  filter: drop-shadow(0 2px 7px #ffd45e85);
+}
+.performance {
+  display: grid;
+  grid-template-columns: 50% 47%;
+  gap: 3%;
+  align-items: center;
+  padding-block: 18px 42px;
+}
+.arena {
+  position: relative;
+  isolation: isolate;
+  align-self: start;
+}
+.terrain {
+  position: absolute;
+  z-index: -1;
+  inset: -16% -15% -5% -48%;
+  background: radial-gradient(ellipse at 60% 55%, var(--sky) 10%, transparent 68%);
+  mask-image: radial-gradient(ellipse closest-side, black 55%, transparent);
+  overflow: hidden;
+}
+.horizon,
+.ground {
+  position: absolute;
+  inset: 0;
+}
+.gorgo .horizon,
+.fomor .horizon {
+  background:
+    radial-gradient(circle at 43% 35%, #fffdea 0 9%, #f7ebff5e 9.3%, transparent 27%),
+    url(/images/champions/clouds.webp) center / cover;
+  opacity: 0.75;
+  mix-blend-mode: screen;
+}
+.gorgo .horizon {
+  opacity: 0.45;
+}
+.gorgo .ground,
+.fomor .ground {
+  background:
+    url(/images/champions/islet.webp) 40% 60% / 29% auto no-repeat,
+    url(/images/champions/stack.webp) 15% 100% / 31% auto no-repeat,
+    url(/images/champions/stack.webp) 87% 45% / 14% auto no-repeat,
+    linear-gradient(transparent 29%, #68d6d2 30%, #144767 71%, var(--night));
+  top: 43%;
+}
+.fomor .ground {
+  opacity: 0.45;
+  filter: hue-rotate(42deg) saturate(0.55);
+  mask-image: linear-gradient(transparent, black 27%, transparent 80%);
+}
+.fomor .horizon {
+  background:
+    radial-gradient(circle at 44% 35%, #fffdef 0 10%, #eadcff5e 10.2%, transparent 35%),
+    linear-gradient(transparent 47%, #d4d0f068 72%, transparent 85%);
+}
+.fomor .terrain:after {
+  content: "";
+  position: absolute;
+  inset: 58% 0 5%;
+  background: url(/images/champions/clouds.webp) center / 70% 100%;
+  opacity: 0.6;
+  mask-image: linear-gradient(transparent, black 65%, transparent);
+}
+.drull .horizon,
+.korath .horizon {
+  background: url(/images/champions/pit.webp) bottom center / 100% auto;
+  opacity: 0.84;
+  mix-blend-mode: screen;
+}
+.drull .horizon {
+  filter: hue-rotate(-28deg);
+  opacity: 0.5;
+}
+.drull .ground,
+.drull .ground:after {
+  background: repeating-conic-gradient(
+    at 67% 15%,
+    #41071d,
+    #a5203a 17deg,
+    #230e19 18deg,
+    #140c13 30deg,
+    #ff4353 32deg
+  );
+  clip-path: polygon(0 40%, 24% 14%, 35% 66%, 39% 49%, 51% 100%, 87% 9%, 89% 62%, 100% 40%, 100% 100%, 0 100%);
+  top: 30%;
+}
+.drull .ground:after {
+  content: "";
+  position: absolute;
+  inset: 30% 0 0;
+  transform: scaleX(-1);
+}
+.krampus .horizon {
+  background: url(/images/champions/wasteland.webp) center 72% / cover;
+  opacity: 0.63;
+}
+.krampus .ground {
+  background:
+    radial-gradient(circle, #d8f8ff 1px, transparent 2px) 0 0/67px 89px,
+    radial-gradient(circle, #d8f8ff 1px, transparent 3px) 4% 45%/103px 125px;
+  transform: rotate(-16deg);
+  opacity: 0.68;
+}
+.chains > div {
+  position: absolute;
+  left: 29%;
+  top: -12%;
+  transform: rotate(21deg);
+}
+.chains > div + div {
+  left: 87%;
+  top: -25%;
+  transform: rotate(-34deg);
+}
+.chains i {
+  display: block;
+  width: 30px;
+  height: 55px;
+  margin-top: -12px;
+  border-radius: 20px;
+  border: 7px solid #243951;
+  box-shadow:
+    inset 2px 2px 3px #91bbcf,
+    1px 3px 4px #0b1927;
+}
+.chains i:nth-child(even) {
+  width: 12px;
+  margin-inline: auto;
+  border-width: 5px;
+  border-left-color: #54778b;
+}
+.bio {
+  position: relative;
+  line-height: 1.42;
+}
+.hero-name {
+  font:
+    400 clamp(56px, 6.5vw, 88px)/1 Titan,
+    sans-serif;
+  color: var(--sun);
+  text-shadow:
+    -0.03em -0.025em 0 #180c0b,
+    0.03em -0.025em 0 #180c0b,
+    -0.03em 0.045em 0 #180c0b,
+    0.03em 0.045em 0 #180c0b,
+    0 0.055em 0 #180c0b,
+    0 0.08em 0.12em #0b0706;
+  margin: 0;
+}
+.role {
+  font-size: clamp(19px, 1.6vw, 23px);
+  font-weight: 900;
+  margin-top: 12px;
+}
+.bio details,
+.skills li {
+  border-bottom: 1px solid #fffaec42;
+}
+.bio summary,
+.skills svg,
+.film-head button {
+  color: var(--link);
+}
+.skills {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.skills li > * {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-block: 13px;
+  font-size: 17px;
+  text-decoration: none;
+}
+.skills img {
+  width: 60px;
+}
+.skills strong {
+  display: block;
+  font:
+    400 21px/1.3 Titan,
+    sans-serif;
+  color: var(--sun);
+}
+.skills svg {
+  width: 38px;
+  flex: none;
+  margin-left: auto;
+}
+.skills a:hover strong,
+.entry:hover .more {
+  text-decoration: underline;
+}
+.showcase dialog {
+  width: min(960px, 96%, max(340px, (100dvh - 200px) * 16 / 9));
+  padding: 0;
+  background: var(--night);
+  color: inherit;
+  border: 2px solid var(--link);
+}
+.showcase dialog::backdrop {
+  background: #09070ae8;
+}
+.film-head,
+.showcase dialog p {
+  padding: 10px 18px;
+  max-width: none;
+}
+.playback {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 18px 0;
+}
+.playback input {
+  flex: 1;
+  min-width: 44px;
+  height: 44px;
+  accent-color: var(--sun);
+  cursor: pointer;
+}
+.playback button {
+  width: 64px;
+  text-align: left;
+  color: var(--link);
+}
+.showcase dialog button {
+  min-width: 44px;
+  min-height: 44px;
+  font-weight: 900;
+}
+.training {
+  color: var(--ink);
+  --link: #325e16;
+  background: var(--paper) url(/images/yard/paper.webp) center/600px;
+  border-top: 10px solid #512d16;
+  border-image: url(/images/yard/wood.webp) 20 repeat;
+}
+.training .inner {
+  display: grid;
+  gap: 6%;
+  grid-template-columns: 42% 52%;
+  padding-block: 40px 30px;
+}
+.training .inner > div + div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: start;
+}
+.training img {
+  grid-row: span 3;
+  width: clamp(64px, 7vw, 88px);
+  margin: 0 16px 6px 0;
+}
+.training .more {
+  justify-self: start;
+}
+.training h2 {
+  font-size: clamp(26px, 2.3vw, 35px);
+}
+.training p {
+  margin-top: 10px;
+}
+.roster {
+  padding-block: 40px;
+}
+.entry {
+  display: block;
+  text-decoration: none;
+  background: radial-gradient(ellipse 34% 160% at 24% 50%, var(--sky), transparent), var(--night);
+}
+.entry .inner {
+  gap: 5%;
+  justify-content: start;
+  padding-block: 12px;
+}
+.entry .hero-name {
+  font-size: clamp(37px, 4vw, 60px);
+}
+.entry img {
+  width: 20%;
+  filter: drop-shadow(0 8px 6px #0c05097a);
+}
+.entry .more {
+  flex: none;
+  margin-left: auto;
+}
+.entry p {
+  margin-top: 12px;
+  max-width: 44ch;
+}
+@media (max-width: 1000px) {
+  .cast nav {
+    gap: 8px;
+  }
+  .cast nav a {
+    font-size: 16px;
+    min-width: 68px;
+  }
+  .skills li > * {
+    gap: 10px;
+    font-size: 16px;
+  }
+  .skills img {
+    width: 50px;
+  }
+  .performance {
+    grid-template-columns: 45% 52%;
+  }
+  .arena {
+    align-self: center;
+  }
+  .entry .inner {
+    gap: 3%;
+  }
+}
+@media (max-width: 760px) {
+  .performance,
+  .training .inner {
+    display: block;
+    max-width: 560px;
+  }
+  .cast {
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 12px;
+  }
+  .cast nav {
+    width: min(540px, 100%);
+    gap: 2px;
+  }
+  .cast nav a {
+    min-width: 0;
+    width: 20%;
+    font-size: clamp(12px, 3.45vw, 17px);
+  }
+  .cast img {
+    width: min(86%, 65px);
+    height: auto;
+  }
+  .arena {
+    max-width: 400px;
+    margin: 0 auto 22px;
+  }
+  .terrain {
+    inset: -12% -22% -8% -43%;
+  }
+  .performance {
+    padding-block: 0 24px;
+  }
+  .training .inner {
+    padding-block: 28px 20px;
+  }
+  .training .inner > div + div {
+    margin-top: 28px;
+    display: block;
+  }
+  .training img {
+    float: left;
+  }
+  .entry .inner {
+    display: grid;
+    grid-template-columns: 33% 64%;
+    padding-block: 22px;
+  }
+  .entry img {
+    width: 100%;
+    grid-row: span 2;
+  }
+  .entry .more {
+    margin: 0;
+  }
+  .entry p {
+    font-size: 16px;
+  }
+}

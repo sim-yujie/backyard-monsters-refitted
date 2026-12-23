@@ -1,3 +1,4 @@
+import { champions } from "../data/champions";
 import type { APIRoute } from "astro";
 import { getCollection } from "astro:content";
 import { SITE } from "../config";
@@ -25,6 +26,11 @@ export const GET: APIRoute = async () => {
     "## Play",
     "",
     `- [Play ${SITE.name}](${SITE.gameUrl}): sign up with a username, email and password and play in your browser.`,
+    "",
+    "## Champions",
+    "",
+    `- [All champions](${abs("/champions/")})`,
+    ...champions.map(({ name, slug, role }) => `- [${name}](${abs(`/champions/${slug}/`)}): ${role}`),
     "",
     "## Guides",
     "",

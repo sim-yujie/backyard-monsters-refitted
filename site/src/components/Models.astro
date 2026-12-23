@@ -1,19 +1,17 @@
 ---
+import { champions, type Champion } from "../data/champions";
 interface Props {
   towers?: boolean;
+  featured?: Champion;
 }
-const { towers = false } = Astro.props;
+const { towers = false, featured } = Astro.props;
 const models = towers
   ? [1, 4, 7].map((level) => ({ name: "sniper" + level, label: "Level " + level, angle: 225 }))
-  : ["Drull", "Gorgo", "Fomor", "Korath"].map((label, i) => ({
-      name: label.toLowerCase(),
-      label,
-      angle: i % 2 ? 315 : 45,
-    }));
+  : (featured ? [featured] : champions).map(({ slug, name, angle }) => ({ name: slug, label: name, angle }));
 ---
 
-<div class:list={["exhibit", { towers }]}>
-  <p hidden>Drag sideways or use the arrows to turn a {towers ? "tower" : "champion"}.</p>
+<div class:list={["exhibit", { towers, featured: !!featured }]}>
+  {!featured && <p hidden>Drag sideways or use the arrows to turn a {towers ? "tower" : "champion"}.</p>}
   <div class="models">
     {models.map(({ name, label, angle }) => (
       <figure data-model={name} data-angle={angle}>
@@ -33,7 +31,7 @@ const models = towers
               <path d="M16 4 7 12l9 8" />
             </svg>
           </button>
-          {label}
+          <span>{featured ? "Drag to turn" : label}</span>
           <button hidden aria-label={"Turn " + label + " right"}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M8 4l9 8-9 8" />
@@ -79,7 +77,8 @@ const models = towers
         fallback();
       }
     };
-    figure.closest(".exhibit")!.querySelector("p")!.hidden = false;
+    const hint = figure.closest(".exhibit")!.querySelector("p");
+    if (hint) hint.hidden = false;
     surface.disabled = left.hidden = right.hidden = false;
     left.onclick = () => turn(-30);
     right.onclick = () => turn(30);
@@ -239,5 +238,34 @@ const models = towers
     figcaption {
       font: 900 15px Nunito;
     }
+  }
+  .featured .models {
+    margin: 0;
+  }
+  .featured figure {
+    width: 100%;
+  }
+  .featured figcaption {
+    font:
+      900 17px Nunito,
+      sans-serif;
+    gap: 10px;
+    margin: 0;
+    text-shadow: 0 2px 5px #090612;
+  }
+  .featured figcaption:has(button[hidden]) {
+    display: none;
+  }
+  .featured figcaption button {
+    background: #100a1359;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+  }
+  .featured figcaption button:hover {
+    background: var(--link);
+    color: #150f09;
+  }
+  .featured small:not(:empty) {
+    margin-top: 8px;
   }
 </style>

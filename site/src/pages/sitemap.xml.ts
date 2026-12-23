@@ -1,3 +1,4 @@
+import { champions } from "../data/champions";
 import type { APIRoute } from "astro";
 import { getCollection } from "astro:content";
 import { SITE } from "../config";
@@ -18,6 +19,8 @@ export const GET: APIRoute = async () => {
   const latestGuide = guides.length ? day(newest(guides.map((g) => g.data.updated))) : undefined;
   const pages: { path: string; lastmod?: string }[] = [
     { path: "/", lastmod: latestNews },
+    { path: "/champions/" },
+    ...champions.map(({ slug }) => ({ path: `/champions/${slug}/` })),
     { path: "/guides/", lastmod: latestGuide },
     { path: "/changelog/", lastmod: latestNews },
     { path: "/support/" },

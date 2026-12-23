@@ -33,7 +33,7 @@ The shared header uses the yard and two other game views in `public/images/yard/
 
 ## Turnable models
 
-Each model under `public/models/` has a square WebP poster and a matching binary file. Keep the poster angle in `src/components/Models.astro` in sync. The first tap, horizontal drag or keyboard turn imports `turn.ts` and fetches just that model. The canvas draws only on input. The poster also works without JavaScript or WebGL.
+Each model under `public/models/` has a square WebP poster and a matching binary file. Keep the poster angle in sync with the viewer. The first tap, horizontal drag or keyboard turn imports `turn.ts` and fetches just that model. The canvas draws only on input. The poster also works without JavaScript or WebGL.
 
 The binary format is little-endian. Two uint32 values give the vertex count and index count. Each vertex is 18 bytes, in this order.
 
@@ -47,3 +47,9 @@ Next come uint16 triangle indices and, for textured models, the WebP atlas filli
 ## Fonts
 
 Headings and buttons use Titan One. Body text uses Nunito. Both are self-hosted with their SIL Open Font License notices in `public/fonts/`.
+
+## Champions and the two looks
+
+The home showcase and `/champions/<name>/` use the same component. Without JavaScript the portraits link to the five pages and film links open directly. The list, sitemap and llms.txt share the roster in `src/data/champions.ts`. Keep the story and skill strings verbatim from `web/src/game/yard/championStories.ts` and `CHAMPION_ABILITIES` in `web/src/game/events/crystals.ts`. Krampus uses G7 for skills and story, G6 for art. The poster angles for champions live with this data.
+
+Add recordings and stills in `public/film/` before building. Use `<slug>-<skill-id>.mp4` and the matching `.webp` poster. Without a recording the row stays plain text with its game icon. The comparison uses `look-yard-classic.webp` and `look-yard-modern.webp`, plus the matching `look-fight-*` pair when present. Only complete pairs appear. The optional 960 × 540 copies ending in `-small.webp` serve smaller screens and browsers with scripting disabled. Media availability is resolved at build time for both static pages and the home function.
