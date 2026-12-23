@@ -58,6 +58,19 @@ function named(label: string): HTMLButtonElement {
   return button!;
 }
 
+test("the home yard shows what each resource makes an hour, other yards and the preparation do not", () => {
+  hud = new EventHud({ mode: "practice", onReturn: vi.fn(), onSignOut: vi.fn(), onLayout: vi.fn() }).mount(document.body);
+  const rates = () => [...document.querySelectorAll<HTMLElement>(".hud__rate")].filter(node => !node.hidden).map(node => node.textContent);
+  const income = { r1: 12_400, r2: 12_400, r3: 12_400, r4: 6_200 };
+  hud.update({ ...view, income });
+  expect(rates()).toHaveLength(4);
+  expect(rates()[0]).toMatch(/^\+12.4.*\/h$/);
+  hud.update({ ...view, income, yard: { ...view.yard!, kind: "outpost" } });
+  expect(rates()).toEqual([]);
+  hud.update({ ...view, income, preparing: true });
+  expect(rates()).toEqual([]);
+});
+
 test("preparation keeps the real account chip and disabled native dock controls", () => {
   const onReturn = vi.fn();
   const onMap = vi.fn();

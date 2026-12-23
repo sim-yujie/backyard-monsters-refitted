@@ -3,7 +3,7 @@ import { AUTOBANK_TICK, OUTPOST_INCOME_WINDOW, autobankTicks } from "../../game-
 import type { BuildingData } from "../../types/BuildingData.js";
 import { canProduce, harvesterRates, isHarvester, runHarvester } from "../base/economy/production.js";
 import { noAmounts, RESOURCE_KEYS, type ResourceKey } from "../base/economy/resourceBudget.js";
-import { incomeHeight, outpostTimeline } from "../maproom/v2/autobank.js";
+import { incomeHeight, outpostIncome, outpostTimeline } from "../maproom/v2/autobank.js";
 import { counting, harvesterHealth } from "../yard/catchUpHarvesters.js";
 import { damageOf, type RepairSave } from "../yard/repair.js";
 import { levelOf } from "../yardplanner/costs.js";
@@ -80,6 +80,32 @@ const mainHarvester = (
     now - at,
   );
   return { produced: buffer.stored, remaining: buffer.countdown ?? undefined };
+};
+
+const HOUR = 3600;
+
+/**
+ * What the yards make in an hour as they stand at `now`, before the event
+ * multiplier: for the resource bar, never for paying. A harvester being built
+ * or too damaged makes nothing.
+ */
+export const eventHourlyIncome = (sources: EventIncomeSources): Stock => {
+  const hour = noAmounts();
+  for (const [key, building] of Object.entries(sources.main.buildingdata ?? {})) {
+    if (!isHarvester(building.t) || counting(building)) continue;
+    const type = Number(building.t);
+    const level = levelOf(building);
+    const max = maxHp(type, level);
+    const health = harvesterHealth(sources.main, key, building);
+    if (!canProduce(health, max)) continue;
+    const rate = harvesterRates(type, level, health, max)!;
+    hour[`r${type}` as ResourceKey] += rate.produce * HOUR / rate.cycle;
+  }
+  for (const post of sources.outposts) {
+    const rate = outpostIncome(post, incomeHeight(post.height), terrainOf(post.land));
+    for (const key of RESOURCE_KEYS) hour[key] += rate[key] * HOUR / AUTOBANK_TICK;
+  }
+  return hour;
 };
 
 /** Base production owed by source, before the event multiplier and stockpile cap. */

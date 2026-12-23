@@ -185,6 +185,8 @@ export interface PracticeView {
   alias: string;
   resources: Stock;
   cap: number;
+  /** Made in an hour by all the viewer's yards. */
+  income?: Stock;
   army: ArmyView;
   /** Every yard the viewer owns, the home yard first. */
   armies: YardArmy[];

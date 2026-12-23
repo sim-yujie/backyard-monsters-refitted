@@ -230,6 +230,8 @@ export class EventHud {
       this.practice.disabled = !usable || !run;
     }
     this.hud.setStorageCaps({ r1: view.cap, r2: view.cap, r3: view.cap, r4: view.cap });
+    // On the home yard, as the normal game: what all the player's yards make.
+    this.hud.setIncome(active && ownYard && !outpost ? view.income ?? null : null);
     this.hud.setResources(view.resources, undefined, { float: !preparing });
     this.updateFacts(view, active);
   }

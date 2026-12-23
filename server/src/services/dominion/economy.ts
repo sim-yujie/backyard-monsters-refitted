@@ -11,7 +11,7 @@ import type { ChampionData } from "../../schemas/ChampionSchema.js";
 import type { BuildingDataMap } from "../../types/BuildingData.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import type { ArmyView, Stock } from "./practiceTypes.js";
-import { eventIncome, type EventIncomeSources } from "./income.js";
+import { eventHourlyIncome, eventIncome, type EventIncomeSources } from "./income.js";
 import { dominionEndsAt } from "./rules.js";
 import {
   advanceDominionChampionHealth, DOMINION_PRODUCTION_FACTOR, dominionRoster, dominionStartingResources, dominionStorageCap,
@@ -81,6 +81,13 @@ const applyIncome = (e: Economy, produced: Stock, cap: number): number => {
   for (const key of RESOURCE_KEYS) amounts[key] = produced[key] * DOMINION_PRODUCTION_FACTOR;
   const { credited } = creditResources(e, amounts, cap);
   return Object.values(credited).reduce((total, amount) => total + amount, 0);
+};
+
+/** Resources made in an hour by all the seat's yards, for the resource bar. */
+export const hourlyIncome = (sources: EventIncomeSources): Stock => {
+  const hour = eventHourlyIncome(withPristineMain(sources));
+  for (const key of RESOURCE_KEYS) hour[key] = Math.round(hour[key] * DOMINION_PRODUCTION_FACTOR);
+  return hour;
 };
 
 /**

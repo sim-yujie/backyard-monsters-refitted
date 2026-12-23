@@ -625,6 +625,19 @@ export class Hud {
     this.fit();
   }
 
+  /** Income an hour for a scene with its own economy, as {@link setStorageCaps}; null hides the line. */
+  setIncome(perHour: ResourceCaps | null): void {
+    for (const key of RESOURCE_KEYS) {
+      const readout = this.readouts.get(key);
+      if (!readout || readout.perHour === perHour?.[key]) continue;
+      readout.perHour = perHour?.[key];
+      this.render(readout);
+      this.label(readout);
+      if (this.bubbleFor === key) this.fillExact(readout);
+    }
+    this.fit();
+  }
+
   /**
    * Updates the resource readouts. Missing keys are left as they were.
    *

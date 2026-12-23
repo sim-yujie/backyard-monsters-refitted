@@ -7,7 +7,7 @@ import { harvesterRates } from "../base/economy/production.js";
 import { catchUpRepairs } from "../yard/catchUpRepairs.js";
 import { repairRate } from "../yard/repair.js";
 import { kitBuildings, starterKit } from "../yard/starterKit.js";
-import { armyView, createEconomy, hatch, orderAtHome, settle, switchChampion } from "./economy.js";
+import { armyView, createEconomy, hatch, hourlyIncome, orderAtHome, settle, switchChampion } from "./economy.js";
 import type { Economy } from "./economy.js";
 import type { Preset } from "../yard/hccPresets.js";
 
@@ -46,6 +46,36 @@ describe("Monster Dominion practice economy", () => {
     settle(e, START + DAVE_SECONDS * 2);
     expect(e.housed).toEqual({ C12: 7 });
     expect(armyView(e).queue).toEqual([]);
+  });
+
+  test("the hourly income shown is what an hour pays, main yard and outposts together", () => {
+    const outpost = { buildingdata: { 1: building(1, 1, 5), 2: building(2, 4, 3) }, height: 125 };
+    const half = Math.floor(maxHp(2, 10) * 0.7);
+    for (const sources of [
+      { main: {}, outposts: [] },
+      { main: {}, outposts: [outpost] },
+      { main: { buildingdata: { 1: building(1, 1, 10), 2: building(2, 2, 10) }, buildinghealthdata: { 2: half } }, outposts: [outpost] },
+    ]) {
+      const e = createEconomy(START);
+      e.resources = empty();
+      const shown = hourlyIncome(sources);
+      settle(e, START + 3_600, sources);
+      expect(shown.r1).toBeGreaterThan(0);
+      for (const key of ["r1", "r2", "r3", "r4"] as const) {
+        // A main harvester pays whole cycles, so an hour can be one short.
+        expect(e.resources[key]).toBeLessThanOrEqual(shown[key] + 1);
+        expect(e.resources[key]).toBeGreaterThanOrEqual(shown[key] * 0.97 - 1);
+      }
+    }
+  });
+
+  test("a harvester under half health or still being built shows no income", () => {
+    const main = (one: BuildingData, health?: number) => hourlyIncome({
+      main: { buildingdata: { 1: one }, ...(health !== undefined && { buildinghealthdata: { 1: health } }) }, outposts: [],
+    });
+    expect(main(building(1, 1, 10)).r1).toBeGreaterThan(0);
+    expect(main(building(1, 1, 10), Math.floor(maxHp(1, 10) * 0.4))).toEqual(empty());
+    expect(main({ ...building(1, 1, 10), cB: 60 } as BuildingData)).toEqual(empty());
   });
 
   test("refuses to hatch Inferno monsters, alone or in a preset", () => {

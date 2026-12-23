@@ -21,7 +21,7 @@ import { planRepair } from "../yard/repair.js";
 import { armiesView, flingerOf, flingRange, hatchInOutposts, ownYards, yardsReaching, type PooledArmies } from "./armies.js";
 import { startBotHours } from "./botHours.js";
 import { drawWorlds } from "./draw.js";
-import { armyView, createEconomy, hatch, settle, switchChampion, type Economy } from "./economy.js";
+import { armyView, createEconomy, hatch, hourlyIncome, settle, switchChampion, type Economy } from "./economy.js";
 import { DOMINION_HOME_SEED, practiceCamp, practiceCampSave, practiceHome } from "./layout.js";
 import type { ActivityEntry, LiveFlingEvent, PracticeCell, PracticeView, PracticeYard, Stock } from "./practiceTypes.js";
 import type { StoredDominionAttack } from "./liveAttack.js";
@@ -449,7 +449,7 @@ export function viewWorld(w: World, yard: Site | undefined, message: string, vie
   return {
     revision: w.revision, now: w.now, startsAt: w.startsAt, endsAt: dominionEndsAt(w.startsAt),
     day: budget?.day ?? 14, attacksLeft: budget?.attacksLeft ?? 0, switchesLeft: budget?.championSwitchesLeft ?? 0,
-    alias: p.alias, resources: p.economy.resources, cap: capOf(w, viewer), army: armyView(p.economy, economySources(w, viewer)), armies: armiesView(w, viewer),
+    alias: p.alias, resources: p.economy.resources, cap: capOf(w, viewer), income: hourlyIncome(economySources(w, viewer)), army: armyView(p.economy, economySources(w, viewer)), armies: armiesView(w, viewer),
     size: SIZE, home: p.home, ground, cells,
     // From any of the player's own yards, not only the one that was hit.
     ...(yard?.owner === viewer && p.defence && { lastBattle: p.defence }),
