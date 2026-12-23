@@ -19,6 +19,8 @@ export interface ShowcaseMedal {
   readonly name: string;
   /** What it paid: the medal's bronze, silver or gold. */
   readonly shiny: number;
+  /** What it was for; absent for a hidden one. */
+  readonly description?: string;
 }
 
 /** Pins `ids` in place of what was pinned; resolves to the showcase as saved. */

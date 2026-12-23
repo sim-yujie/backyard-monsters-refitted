@@ -208,8 +208,11 @@ export class TitleChooser {
     const locked = list.titles.filter((title) => !title.earned && rarityOf(title) !== "winner");
 
     const mine = el("ul", "title-picker__list");
-    for (const title of earned) mine.append(this.choice(title, title.id === list.shown));
+    // "No title" after the winner titles, not below twenty others.
+    const winners = earned.filter((title) => rarityOf(title) === "winner");
+    for (const title of winners) mine.append(this.choice(title, title.id === list.shown));
     mine.append(this.choice(null, list.shown === null));
+    for (const title of earned.slice(winners.length)) mine.append(this.choice(title, title.id === list.shown));
     const parts: HTMLElement[] = [el("p", "title-picker__count", TITLE_TEXT.collected(earned.length, list.titles.length)), mine, this.note];
 
     if (locked.length > 0) {

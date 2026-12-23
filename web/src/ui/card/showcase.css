@@ -46,6 +46,13 @@
   text-shadow: none;
 }
 
+/* The picker's own: no tap there, so a quiet well instead of a dashed ring. */
+.sc-slot--empty .sc-medal--empty {
+  border: 2px solid rgb(0 0 0 / 55%);
+  background: rgb(0 0 0 / 45%);
+  box-shadow: inset 0 3px 6px rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 14%);
+}
+
 .sc-label {
   margin: 0;
   font-family: var(--font-display);
@@ -96,10 +103,10 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 4px 12px;
+  gap: 4px 8px;
   width: 100%;
   margin: 0;
-  padding: 10px 16px;
+  padding: 10px 12px;
   border: 0 solid transparent;
   border-image: var(--kit-plate) var(--kit-plate-slice) fill / var(--kit-plate-width) stretch;
   background: none;
@@ -111,7 +118,7 @@
 .sc-plate__medals {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  gap: 2px;
 }
 
 .sc-cell {
@@ -120,6 +127,12 @@
   align-items: center;
   gap: 4px;
   min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
 }
 
 .sc-cell__name,
@@ -140,6 +153,30 @@
   gap: 10px;
 }
 
+.sc-plate__about {
+  grid-column: 1 / -1;
+  font-weight: 700;
+  font-size: 13.5px;
+  line-height: 1.3;
+  color: #f1e3c8;
+}
+
+.sc-plate__about[hidden] {
+  display: none;
+}
+
+/* The own plate's key, as on the card's portrait: a tap changes it. */
+.sc-plate--edit {
+  position: relative;
+}
+
+.sc-plate__key {
+  top: -6px;
+  right: -4px;
+  width: 28px;
+  height: 28px;
+}
+
 .sc-plate__invite {
   grid-column: 1 / -1;
   font-weight: 700;
@@ -150,11 +187,12 @@
 
 .sc-plate--edit,
 .sc-pick,
+button.sc-cell,
 button.sc-slot {
   cursor: pointer;
 }
 
-:is(.sc-plate--edit, .sc-row--edit, .sc-pick, button.sc-slot):focus-visible {
+:is(.sc-plate--edit, .sc-row--edit, .sc-pick, button.sc-cell, button.sc-slot):focus-visible {
   outline: 3px solid #ffd36b;
   outline-offset: 2px;
 }
@@ -190,7 +228,7 @@ button.sc-slot {
   gap: 5px;
   min-width: 0;
   /* Two lines of name, so the row keeps its height as medals come and go. */
-  min-height: 98px;
+  min-height: 94px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -265,9 +303,9 @@ button.sc-slot {
   font: inherit;
 }
 
-/* All three places taken: the rest wait, dimmed but readable. */
+/* All three places taken: the rest wait, a shade darker. */
 .sc-pick--full .sc-medal {
-  opacity: 0.6;
+  opacity: 0.85;
 }
 
 .sc-pick--full .sc-pick__name {
@@ -284,17 +322,17 @@ button.sc-slot {
 
 @media (max-width: 620px), (max-height: 640px) {
   .sc-medal--l {
-    --sc-scale: 0.85;
+    --sc-scale: 0.8;
   }
 
   .sc-slot {
-    min-height: 88px;
+    min-height: 82px;
   }
 }
 
 @media (max-width: 620px), (max-height: 500px) {
   .sc-medal--s {
-    --sc-scale: 0.42;
+    --sc-scale: 0.48;
   }
 
   .sc-row {
@@ -310,8 +348,13 @@ button.sc-slot {
 
   /* A narrow card grows a row for the medals, so the alliance keeps its whole name. */
   .pcard.pcard--medals:not(.pcard--strip) {
-    height: 168px;
-    padding-bottom: 28px;
+    height: 170px;
+    padding-bottom: 30px;
+  }
+
+  /* The portrait stays in the whole card's middle. */
+  .pcard--medals .pcard__portrait {
+    top: 14px;
   }
 
   .pcard--medals .pcard__ally {
@@ -347,5 +390,26 @@ button.sc-slot {
   .sc-plate__medals,
   .sc-slots {
     gap: 4px;
+  }
+}
+
+/* A phone on its side: smaller places, so the medals to pick show under them. */
+@media (max-height: 500px) {
+  .sc-picker {
+    gap: 5px;
+    padding-top: 0;
+  }
+
+  .sc-slots {
+    padding-block: 7px 4px;
+  }
+
+  .sc-medal--l {
+    --sc-scale: 0.62;
+  }
+
+  .sc-slot {
+    gap: 3px;
+    min-height: 66px;
   }
 }

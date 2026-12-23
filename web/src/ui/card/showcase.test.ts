@@ -25,8 +25,8 @@ const LIST = [
   entry(28, "Night Watch", 10),
 ];
 const of = (id: number): ShowcaseMedal => {
-  const { name, shiny } = LIST.find((one) => one.id === id)!;
-  return { id, name, shiny };
+  const { name, shiny, description } = LIST.find((one) => one.id === id)!;
+  return { id, name, shiny, description };
 };
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));

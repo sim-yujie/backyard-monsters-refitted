@@ -280,6 +280,7 @@ export class YourCardWindow {
         size: "large",
         portrait: pictureFrame(profile),
         own: true,
+        onPickTitle: () => this.show("titles"),
         medals: medalRow(this.showcase, () => this.show("showcase")),
       }),
     );

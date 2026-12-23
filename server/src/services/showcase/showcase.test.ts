@@ -3,14 +3,15 @@ import { describe, expect, test } from "bun:test";
 import type { PublicAchievementView } from "../achievements/view.js";
 import { parseShowcase, shownShowcase } from "./showcase.js";
 
-const entry = (id: number, name: string, status: "earned" | "locked"): PublicAchievementView => ({ id, name, description: "", status });
+const entry = (id: number, name: string, status: "earned" | "locked"): PublicAchievementView => ({ id, name, description: `About ${name}`, status });
 
 describe("the achievement showcase", () => {
   test("shows the pins that are earned, in the order pinned, with what they paid", () => {
-    const list = [entry(1, "Moving Up", "earned"), entry(2, "Town Planner", "locked"), entry(22, "Top of the Heap", "earned")];
-    expect(shownShowcase([22, 2, 1], list)).toEqual([
-      { id: 22, name: "Top of the Heap", shiny: 25 },
-      { id: 1, name: "Moving Up", shiny: 5 },
+    const list = [entry(1, "Moving Up", "earned"), entry(2, "Town Planner", "locked"), entry(22, "Top of the Heap", "earned"), { ...entry(23, "Neighbourly", "earned"), hidden: true as const }];
+    expect(shownShowcase([22, 2, 23], list)).toEqual([
+      { id: 22, name: "Top of the Heap", shiny: 25, description: "About Top of the Heap" },
+      // A hidden one keeps how it is earned to itself.
+      { id: 23, name: "Neighbourly", shiny: 15 },
     ]);
     expect(shownShowcase(null, list)).toEqual([]);
     // The list could not be read: nothing shows rather than an unchecked pin.

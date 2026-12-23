@@ -111,3 +111,42 @@
     0 0 0 6px #6f7b86,
     0 0 0 8px #0d0a07;
 }
+
+/* A phone on its side: the card and the showcase left, the rest right, so
+   nothing hides below the fold. */
+@media (max-height: 500px) and (min-width: 700px) {
+  .profile-popup.win-profile:has(.profile > .pcard) {
+    width: min(800px, calc(100vw - 16px));
+    max-width: calc(100vw - 16px);
+  }
+
+  .win-profile .profile:has(> .pcard) {
+    display: flow-root;
+  }
+
+  .win-profile .profile > :is(.pcard, .sc-plate) {
+    float: left;
+    clear: left;
+    width: calc(50% - 7px);
+    margin-bottom: 8px;
+  }
+
+  .win-profile .profile > :not(.pcard, .sc-plate) {
+    margin: 0 0 10px calc(50% + 7px);
+  }
+
+  .win-profile .profile__bio-input {
+    height: 50px;
+  }
+}
+
+/* A laptop's height: the own bio's Save stays in view. */
+@media (min-height: 500.02px) and (max-height: 800px) and (min-width: 700px) {
+  .win-profile .profile:has(> .pcard) {
+    gap: 7px;
+  }
+
+  .win-profile .profile__bio-input {
+    height: 62px;
+  }
+}

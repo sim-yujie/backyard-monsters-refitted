@@ -368,6 +368,12 @@ export const closeAll = async (page: Page): Promise<void> => {
     await result.press("Enter", { timeout: 3000 }).catch(() => undefined);
     await page.waitForTimeout(250);
   }
+  // "Your card" and a profile open over Settings: each Escape closes the top one.
+  const stacked = page.locator(".popup-backdrop > :is(.ycard-popup, .profile-popup, .account-settings-popup)");
+  for (let round = 0; round < 3 && (await stacked.count()) > 0; round += 1) {
+    await page.keyboard.press("Escape").catch(() => undefined);
+    await page.waitForTimeout(100);
+  }
   for (let round = 0; round < 4; round += 1) {
     const close = openWindows(page)
       .locator('button[aria-label^="Close"]')

@@ -32,10 +32,19 @@
   padding-bottom: 4px;
 }
 
+/* The list fades out at its foot: there is more below. Its end clears the fade. */
 .ycard-popup .panel__body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  padding-bottom: 24px;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 22px), transparent);
+}
+
+/* A finger's height for the tabs not open too (the skin's are 38 to 42 px). */
+:root[data-skin] .ycard-popup .ycard__tabs > .ycard__tab {
+  min-height: 44px;
 }
 
 .ycard__card {
@@ -155,7 +164,9 @@
   font-weight: 700;
 }
 
+/* Flat, as a title to earn, so it does not look like one to tap. */
 .ycard-banner--locked {
+  border-image: var(--kit-pill) var(--kit-pill-slice) fill / 7px 12px stretch;
   cursor: default;
 }
 
@@ -178,19 +189,19 @@
 .ycard-banner--locked .ycard-banner__words {
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
+  gap: 4px;
 }
 
 .ycard-banner--locked .ycard-banner__name {
   max-width: 100%;
-  color: #ded6c9;
+  color: #f1ebe0;
 }
 
 .ycard-banner__how {
   font-size: 13px;
   font-weight: 600;
   line-height: 1.25;
-  color: #e9dcc4;
+  color: #c9bfb0;
 }
 
 /* On the tile's top rim, as a title's, so the name keeps the whole width. */

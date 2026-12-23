@@ -330,6 +330,21 @@
   text-shadow: var(--kit-stroke-text);
 }
 
+button.pcard__title--none {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+button.pcard__title--none::before {
+  content: "";
+  position: absolute;
+  inset: -12px -10px;
+}
+
 /* Level and alliance. */
 /* Level over alliance, each as wide as its words: compact on the left. */
 .pcard__tags {
@@ -627,6 +642,12 @@
   .pcard .pcard__portrait {
     width: 64px;
     height: 64px;
+  }
+
+  /* Off the level plate, which is nearer here. */
+  .pcard .pcard__key--portrait {
+    right: -3px;
+    bottom: -5px;
   }
 
   .pcard .pcard__name {

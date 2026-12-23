@@ -417,8 +417,8 @@ describe.skipIf(!dbName)("the profile routes on a real database", () => {
     expect(pinned.status).toBe(200);
     expect(pinned.cache).toBe("no-store");
     const both = [
-      { id: 2, name: "Town Planner", shiny: 10 },
-      { id: 1, name: "Moving Up", shiny: 5 },
+      { id: 2, name: "Town Planner", shiny: 10, description: "Upgrade your Town Hall to level 5." },
+      { id: 1, name: "Moving Up", shiny: 5, description: "Upgrade your Town Hall to level 2." },
     ];
     expect(pinned.body.showcase).toEqual(both);
     expect((await profileOf(PLAYER, R1)).showcase).toEqual(both);

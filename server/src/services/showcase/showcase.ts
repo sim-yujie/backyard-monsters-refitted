@@ -27,6 +27,8 @@ export interface ShowcaseMedal {
   name: string;
   /** What it paid, which the page turns into bronze, silver or gold. */
   shiny: number;
+  /** What it was for; left out for a hidden one, whose rule others have still to find. */
+  description?: string;
 }
 
 /** The stored pins as they show: those still on the player's earned list, in order. */
@@ -34,10 +36,12 @@ export const shownShowcase = (
   stored: readonly number[] | null | undefined,
   achievements: readonly PublicAchievementView[],
 ): ShowcaseMedal[] => {
-  const earned = new Map(achievements.filter((entry) => entry.status === "earned").map((entry) => [entry.id, entry.name]));
+  const earned = new Map(achievements.filter((entry) => entry.status === "earned").map((entry) => [entry.id, entry]));
   return (stored ?? []).flatMap((id) => {
-    const name = earned.get(id);
-    return name === undefined ? [] : [{ id, name, shiny: achievementById(id)?.shiny ?? 0 }];
+    const entry = earned.get(id);
+    if (!entry) return [];
+    const { name, description, hidden } = entry;
+    return [{ id, name, shiny: achievementById(id)?.shiny ?? 0, ...(!hidden && { description }) }];
   });
 };
 

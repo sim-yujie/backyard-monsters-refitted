@@ -58,6 +58,8 @@ export interface CardOptions {
    * and with no title it says "Pick a title" in the title's place.
    */
   readonly own?: boolean;
+  /** With `own` and no title: makes "Pick a title" a button of its own (on a card that is not one). */
+  readonly onPickTitle?: () => void;
   /** Their pinned medals (`showcase.ts` `medalRow`), in the lower right corner; `large` only. */
   readonly medals?: HTMLElement | null;
 }
@@ -208,7 +210,14 @@ export const playerCard = (player: CardPlayer, options: CardOptions): HTMLElemen
   if (player.title) {
     words.append(cardTitleLine(player.title));
     if (player.title.win) words.append(winLine(player.title.win));
-  } else if (own) words.append(el("span", "pcard__title pcard__title--none", CARD_TEXT.pickTitle));
+  } else if (own) {
+    const pick = el(options.onPickTitle ? "button" : "span", "pcard__title pcard__title--none", CARD_TEXT.pickTitle);
+    if (pick instanceof HTMLButtonElement) {
+      pick.type = "button";
+      pick.addEventListener("click", () => options.onPickTitle?.());
+    }
+    words.append(pick);
+  }
 
   if (options.size !== "strip") {
     const tags = el("span", "pcard__tags");

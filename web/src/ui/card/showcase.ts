@@ -3,6 +3,7 @@ import { saveShowcase, SHOWCASE_MAX, type ShowcaseMedal } from "@/api/showcase";
 import { badgeTier } from "@/game/achievements/achievements";
 import { achievementBadge } from "@/ui/achievements/badge";
 import { el } from "@/ui/dom";
+import { gameIcon } from "@/ui/gameIcon";
 import { messageOf } from "@/ui/profile/OwnProfileControls";
 import "@/ui/achievements/achievements.css";
 import "./showcase.css";
@@ -27,9 +28,9 @@ export const SHOWCASE_TEXT = {
   change: "Change your showcase",
   pinHere: "Empty",
   pick: "Tap a medal below to pin it.",
-  full: "All 3 pinned. Tap one to take it off.",
+  full: "3 / 3 pinned. Tap a pinned medal to take it off.",
   fullFirst: "Take one off first, then pick another.",
-  earned: (count: number) => `${count} earned`,
+  earned: (count: number, all: number) => `${count} / ${all} earned`,
   none: "No achievements yet. Earn one, then pin it here for everyone to see.",
   loading: "Loading…",
   loadFailed: "Could not load your achievements. Try again in a moment.",
@@ -38,10 +39,13 @@ export const SHOWCASE_TEXT = {
 
 export type MedalSize = "s" | "m" | "l";
 
-/** One medal; its name is its tooltip. */
+/** "Night Watch: Survive 10 wild raids.", or the name alone for a hidden one. */
+const aboutOf = (entry: ShowcaseMedal): string => (entry.description ? `${entry.name}: ${entry.description}` : entry.name);
+
+/** One medal; its name and what it was for are its tooltip. */
 export const medal = (entry: ShowcaseMedal, size: MedalSize): HTMLElement => {
   const holder = el("span", `sc-medal sc-medal--${size}`);
-  holder.title = entry.name;
+  holder.title = aboutOf(entry);
   holder.append(achievementBadge(entry.id, badgeTier(entry.shiny), true));
   return holder;
 };
@@ -78,21 +82,38 @@ export const medalRow = (medals: readonly ShowcaseMedal[], onEdit?: () => void):
 };
 
 /**
- * The profile's plate: each medal with its name. `onEdit` on the player's own
- * profile makes it a button to the Showcase tab, inviting them while it is
- * empty; for a visitor an empty showcase is null.
+ * The profile's plate: each medal with its name; a visitor's tap on one says
+ * what it was for on a line below. `onEdit` on the player's own profile makes
+ * the plate a button to the Showcase tab (the key in its corner says so),
+ * inviting them while it is empty; for a visitor an empty showcase is null.
  */
 export const showcasePlate = (medals: readonly ShowcaseMedal[], onEdit?: () => void): HTMLElement | null => {
   if (medals.length === 0 && !onEdit) return null;
   const plate = onEdit ? el("button", "sc-plate sc-plate--edit") : el("div", "sc-plate");
   plate.append(el("span", "sc-label", SHOWCASE_TEXT.name));
   const cells = el("span", "sc-plate__medals");
+  const about = el("span", "sc-plate__about");
+  about.setAttribute("role", "status");
+  about.hidden = true;
   for (const entry of medals) {
-    const cell = el("span", "sc-cell");
+    const cell = onEdit ? el("span", "sc-cell") : el("button", "sc-cell");
     cell.append(medal(entry, "m"), el("span", "sc-cell__name", entry.name));
+    if (cell instanceof HTMLButtonElement) {
+      cell.type = "button";
+      cell.addEventListener("click", () => {
+        const same = !about.hidden && about.textContent === aboutOf(entry);
+        about.textContent = aboutOf(entry);
+        about.hidden = same;
+        if (!same) about.scrollIntoView?.({ block: "nearest" });
+      });
+    }
     cells.append(cell);
   }
   if (plate instanceof HTMLButtonElement) {
+    const key = el("span", "pcard__key sc-plate__key");
+    key.setAttribute("aria-hidden", "true");
+    key.append(gameIcon("tools", { size: 16, decorative: true }));
+    plate.append(key);
     plate.type = "button";
     if (medals.length === 0) {
       plate.classList.add("sc-plate--empty");
@@ -102,6 +123,7 @@ export const showcasePlate = (medals: readonly ShowcaseMedal[], onEdit?: () => v
     plate.addEventListener("click", () => onEdit?.());
   }
   plate.append(cells);
+  if (!onEdit) plate.append(about);
   if (medals.length === 0) plate.append(el("span", "sc-plate__invite", SHOWCASE_TEXT.invite));
   return plate;
 };
@@ -126,6 +148,7 @@ const pinnedIn = (places: Places): ShowcaseMedal[] => places.filter((place) => p
 export class ShowcaseChooser {
   readonly element = el("div", "sc-picker");
   private earned: readonly AchievementView[] | null = null;
+  private total = 0;
   private places: Places;
   /** The showcase as the server last had it. */
   private saved: readonly ShowcaseMedal[];
@@ -146,6 +169,7 @@ export class ShowcaseChooser {
   async load(): Promise<void> {
     try {
       const { achievements } = await this.api.state();
+      this.total = achievements.length;
       this.earned = achievements.filter((entry) => entry.status === "earned").sort((a, b) => b.shiny - a.shiny || a.id - b.id);
       this.draw();
     } catch (caught) {
@@ -160,8 +184,8 @@ export class ShowcaseChooser {
       this.say(SHOWCASE_TEXT.fullFirst, true);
       return;
     }
-    const { id, name, shiny } = entry;
-    this.places = this.places.map((place, index) => (index !== to ? place : at >= 0 ? null : { id, name, shiny }));
+    const { id, name, shiny, description } = entry;
+    this.places = this.places.map((place, index) => (index !== to ? place : at >= 0 ? null : { id, name, shiny, ...(description && { description }) }));
     this.changed();
     void this.save();
   }
@@ -207,10 +231,9 @@ export class ShowcaseChooser {
 
     const slots = el("div", "sc-slots");
     slots.append(...this.places.map((place, index) => this.slot(place, index)));
-    const parts: HTMLElement[] = [slots, this.note];
+    const parts: HTMLElement[] = [el("p", "title-picker__count", SHOWCASE_TEXT.earned(earned.length, this.total)), slots, this.note];
     if (earned.length === 0) parts.push(el("p", "sc-picker__none", SHOWCASE_TEXT.none));
     else {
-      parts.push(el("h4", "sc-label sc-picker__count", SHOWCASE_TEXT.earned(earned.length)));
       const grid = el("ul", "sc-grid");
       grid.append(...earned.map((entry) => this.pick(entry, pinned >= SHOWCASE_MAX)));
       parts.push(grid);
