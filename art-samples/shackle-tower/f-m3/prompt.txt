@@ -1,0 +1,21 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+The attached images:
+- sheet.png: the STRANGLER VINE tower of our game (its stump, wrapped by a thick green thorny vine). The new effect must be clearly the same vine: same green, same pale thorns, same glossy render, same light.
+- roots-layout.png: an older brown version of the same effect, a BACK piece and a FRONT piece between which a monster stands. Use it only for the idea, NOT its brown bark or its size.
+
+Job: an EFFECT SHEET for monsters held on the spot by the tower: green thorny VINES that burst out of the swamp mud and curl tight round a monster's feet. No monster is drawn. Grid of 3 columns x 2 rows, three growth stages from left to right; the same vines keep their places in every stage and only grow:
+
+- Row 1, BACK piece (stands behind the monster): 
+ column 1, SPROUT: a wide flat ellipse arc of cracked wet mud clods with three short pointed green shoots just breaking out.
+ column 2, HALF: the three vines half grown, rising and starting to bend inward.
+ column 3, FULL: three thick thorny vines, up to 210 px tall, the left and right ones curling inward like closing fingers, the middle one shorter; the same mud clods at their feet.
+- Row 2, FRONT piece (lies in front of the monster's feet, so it must be very LOW and wide):
+ column 1, SPROUT: a small heap of cracked wet mud at the left end and one at the right end, a short green shoot out of each, open empty space between them.
+ column 2, HALF: the two vines creep along the ground toward each other.
+ column 3, FULL: the two thorny vines cross and wind round each other once in the middle, lying low like a tight rope round two ankles, 420 px wide and NOT taller than 120 px anywhere, with a few pale thorns and two small curled tips. A gentle yellow-green sap shine in two or three cracks.
+
+Style: clean, modern stylised 3D RENDER exactly like sheet.png, chunky and few parts so that it still reads when 40 pixels wide: bright fresh vine green with lit edges, brighter than the vine on the stump, pale thorns, glossy brown mud. Camera from about 35-40 degrees above, warm sun from the upper left. No brown roots, no bark, no ink outline, no text, no grass, no cast shadow, no glow haze.
+
+Canvas 1536x1024, landscape, six equal cells of 512x512, each piece centred left-right in its cell, about 420 px wide, standing on the same line 90 px above the bottom of its cell in all stages, all at the same scale. Nothing touches a cell edge. Flat solid magenta (#FF00FF) background, also through all gaps, no labels, no grid lines, no frame.
+Save the final PNG as sheet.png in the current working directory (f-m3), do not overwrite the inputs.

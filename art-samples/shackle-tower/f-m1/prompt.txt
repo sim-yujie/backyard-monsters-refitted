@@ -1,0 +1,16 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+The attached images:
+- ref-strangler.png: the CHOSEN design, the STRANGLER VINE tower: a hollow broken stump with white and red warpaint, a rusty nailed iron band, violet shelf fungi, gripped by a thorny green vine, with three tendrils (two hooked, one bulb) coming out of its hollow top.
+- ref-towers.png: the REAL towers of our game: camera, light, finish, stocky stance.
+
+Job: a SHEET with three states of the STUMP of this tower for the game. The tendrils that come out of the hollow top will be separate layers, so state 1 has NO tendrils and NO bulb. Same stump design, same bark, warpaint chevrons, iron band with square nails, two violet fungi on the right, thick green thorny vine spiralling round it, small wet mud puddles at the root feet, same camera and light as ref-strangler.png. One change to all: the stump is STOCKIER, about a quarter wider and a little taller than in the reference, a strong fat trunk on broad root feet, bolder and heavier.
+
+- Column 1, WHOLE, EMPTY: the stump alone, complete, with its ring of broken wooden splinters at the top and the dark round hollow clearly seen from above inside the ring (an ellipse, near black at its centre, no plant in it). Vine around the trunk as in the reference.
+- Column 2, DAMAGED: the same stump at the same size, position and angle, badly hurt but standing: long cracks and splintered holes, the iron band broken and hanging, warpaint scratched, one fungus broken off, scorch marks, the vine around it torn in one place with a sap wound; from the hollow top one hooked thorny tendril still rises but droops, one tendril is a torn stub, and the bulb hangs limp over the front rim, half closed and only dimly glowing.
+- Column 3, DESTROYED: a low heap, not taller than 45 percent of the whole stump and a little wider than it: the broken root foot with jagged splinters, split trunk pieces lying about it, the bent iron band, cut brown-green dead vine pieces with thorns, the burst bulb leaking a small dull yellow-green puddle. No fire.
+
+Style: clean, modern stylised 3D RENDER exactly like the references, chunky, crisp bevel highlights, warm sun from the upper left, right side in deeper readable shade, camera from about 35-40 degrees above, no perspective. No ink outline, no text, no grass, no soil plate, no cast shadow, no smoke.
+
+Canvas 1536x1024, landscape, three equal columns of 512x1024, one object centred in each, all three with their foot on the same line about 60 px above the bottom edge. The whole stump about 420 px wide and 520 px tall, the same scale in all columns. Nothing crosses into the next column. Flat solid magenta (#FF00FF) background, no pink light on the objects, no glow haze, no labels, no frame.
+Save the final PNG as sheet.png in the current working directory (f-m1), do not overwrite the input.

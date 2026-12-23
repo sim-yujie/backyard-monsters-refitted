@@ -1,0 +1,18 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+The attached images:
+- sheet.png: the EDIT TARGET, the TENDRILS of our Strangler Vine tower in six animation poses (rest, rest 2, wind-up, whip, strike, recover), in the clean MODERN look of our game.
+- ref-flash-towers.png and ref-flash-all.png: the REAL art of the 2009 Flash game Backyard Monsters, enlarged from its tiny in-game size: its towers (also damaged and destroyed ones) and its yard decorations. They set the CLASSIC look.
+
+Job: redraw EVERY object of sheet.png in the CLASSIC look, so they look made by the artists of the 2009 game with their old 3D software. Each must be the SAME object in the SAME place of the sheet at the SAME size with the SAME outline, bottom line, facing and parts: three tendrils per cell: left hooked, right hooked, middle stalk with the bulb; each cell keeps EXACTLY its own pose, its bulb opening and the exact place of its stem base in the cell, since these are animation frames laid over each other. Only the rendering changes.
+
+The Classic look (follow every point):
+1. Small pre-rendered 3D models of the late 2000s (like an old 3ds Max render), not cartoon art and not a glossy mobile game. Real-looking, grainy, dusty materials: worn rough bark with grain, dull rust, matt vegetable skin with fine fibres and speckles, wet earth.
+2. No outline. No bright bevel lines on edges: edges are soft and simply end.
+3. One soft lamp from the upper left; lit faces only moderately bright, right and lower sides fall into DEEP shadow, the darkest parts near-black. Soft small highlights only on wet things.
+4. Muted, natural, rather DARK palette: vine deep olive and forest green, wood grey-brown, thorns dirty bone, mud dark umber, fungi dusky purple, warpaint faded and dirty. The only strong colour is the bulb's core: a yellow-green glow, dimmer than in the modern sheet but still clearly the brightest spot.
+5. Average brightness clearly lower than in sheet.png (about two thirds of it), but the vine must still be readable on dark olive-brown swamp ground.
+6. No ground, no grass, no cast shadow, no text, no glow haze.
+
+Canvas 1536x1024, landscape, the same grid as sheet.png. Flat solid magenta (#FF00FF) background, also through all gaps, no pink light on the objects, no labels, no grid lines, no frame.
+Save the final PNG as sheet.png in the current working directory (f-c2), do not overwrite the input.

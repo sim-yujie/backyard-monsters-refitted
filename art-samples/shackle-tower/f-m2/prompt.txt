@@ -1,0 +1,18 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+The attached images:
+- ref-strangler.png: the STRANGLER VINE tower: three tendrils come out of its hollow top, LEFT one hooked with pale thorns, RIGHT one hooked with pale thorns, and between and behind them the MIDDLE stalk carrying a big half-open swamp bulb with a glowing yellow-green core.
+- sheet.png: the finished stump of the tower (left column) whose hollow top these tendrils will grow out of. Same vine green, same thorns, same light, same camera.
+
+Job: an ANIMATION SHEET of ONLY the three tendrils, WITHOUT the stump: six key poses of the same plant, in a grid of 3 columns x 2 rows. In every pose the three stems rise from the same tight spot, close together at the bottom centre of the cell (as if from inside a hollow about 190 px wide), with the same thickness, the same thorns, the same bulb with the same petals, at the same scale. Only the pose changes:
+- Row 1, column 1, REST: as in ref-strangler.png: left tendril curls up and out to the left with its hooked tip, right one mirrored but a bit higher, bulb upright on its stalk in the middle, highest, half open, glowing.
+- Row 1, column 2, REST 2: the same, gently swayed: both hooks a little more closed and leaning right, bulb leaning a little left.
+- Row 1, column 3, WIND-UP: both hooked tendrils pulled back and up, coiled tight and tall like cobras about to strike, tips high near the bulb; the bulb drawn down lower and squeezed almost shut.
+- Row 2, column 1, WHIP: both tendrils shoot outward and forward in long arcs, left one to the left, right one to the right, tips out at the sides at stem height and heading down; the bulb rises and bursts open.
+- Row 2, column 2, STRIKE: both tendrils bent over and slammed DOWN in front and to the sides like whips: each makes a high arch from the base and its long hooked tip ends well BELOW the base line, left tip at lower left, right tip at lower right, clear of the centre; the bulb in the middle is high, wide open like a flower, petals spread, its core at its brightest, blazing yellow-green.
+- Row 2, column 3, RECOVER: both tendrils on their way back up, half raised and loosely curled, bulb half closing.
+
+Style: clean, modern stylised 3D RENDER exactly like the references, chunky thick tendrils, glossy, crisp bevel highlights, warm sun from the upper left, camera from about 35-40 degrees above. No ink outline, no text, no stump, no wood, no ground, no shadow, no motion lines, no glow haze.
+
+Canvas 1536x1024, landscape, six equal cells of 512x512. The rest pose is about 380 px wide and 330 px tall. In row 1 the stems' base is about 60 px above the bottom of the cell; in row 2 the base is about 190 px above the bottom of the cell so that the tips can hang below it. Nothing may touch or cross into another cell: leave at least 25 px on every side. Flat solid magenta (#FF00FF) background, also through all gaps, no pink light on the plant, no labels, no grid lines, no frame.
+Save the final PNG as sheet.png in the current working directory (f-m2), do not overwrite the inputs.

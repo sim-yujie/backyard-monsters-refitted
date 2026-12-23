@@ -1,0 +1,181 @@
+{
+ "shadow.t1.jpg": [
+  "shadow.t1.jpg",
+  -40,
+  12
+ ],
+ "shadow.t1.jpg size": [
+  109,
+  49
+ ],
+ "shadow.t1.damaged.jpg": [
+  "shadow.t1.damaged.jpg",
+  -40,
+  20
+ ],
+ "shadow.t1.damaged.jpg size": [
+  95,
+  41
+ ],
+ "shadow.t1.destroyed.jpg": [
+  "shadow.t1.destroyed.jpg",
+  -41,
+  38
+ ],
+ "shadow.t1.destroyed.jpg size": [
+  87,
+  23
+ ],
+ "t1": {
+  "look": "modern",
+  "top": [
+   "top.t1@2x.webp",
+   -41,
+   -81
+  ],
+  "top_size": [
+   82,
+   138
+  ],
+  "body": [
+   "body.t1@2x.webp",
+   -41,
+   -81
+  ],
+  "body_size": [
+   82,
+   138
+  ],
+  "anim": [
+   "anim.t1@2x.webp",
+   -31,
+   -83,
+   70,
+   64,
+   24
+  ],
+  "fire": [
+   "fire.t1@2x.webp",
+   -41,
+   -84,
+   84,
+   88,
+   8
+  ],
+  "damaged": [
+   "top.t1.damaged@2x.webp",
+   -41,
+   -55
+  ],
+  "damaged_size": [
+   84,
+   112
+  ],
+  "destroyed": [
+   "top.t1.destroyed@2x.webp",
+   -42,
+   7
+  ],
+  "destroyed_size": [
+   84,
+   50
+  ],
+  "icon": [
+   "icon.t1.webp",
+   128,
+   128
+  ],
+  "hold-back": [
+   "hold-back.modern@2x.webp",
+   -56,
+   -72,
+   112,
+   78,
+   10
+  ],
+  "hold-front": [
+   "hold-front.modern@2x.webp",
+   -56,
+   -24,
+   112,
+   30,
+   10
+  ]
+ },
+ "c1": {
+  "look": "classic",
+  "top": [
+   "top.c1@2x.webp",
+   -41,
+   -80
+  ],
+  "top_size": [
+   84,
+   138
+  ],
+  "body": [
+   "body.c1@2x.webp",
+   -41,
+   -80
+  ],
+  "body_size": [
+   84,
+   138
+  ],
+  "anim": [
+   "anim.c1@2x.webp",
+   -31,
+   -83,
+   70,
+   64,
+   24
+  ],
+  "fire": [
+   "fire.c1@2x.webp",
+   -40,
+   -85,
+   84,
+   90,
+   8
+  ],
+  "damaged": [
+   "top.c1.damaged@2x.webp",
+   -41,
+   -54
+  ],
+  "damaged_size": [
+   84,
+   112
+  ],
+  "destroyed": [
+   "top.c1.destroyed@2x.webp",
+   -42,
+   7
+  ],
+  "destroyed_size": [
+   84,
+   50
+  ],
+  "icon": [
+   "icon.c1.webp",
+   128,
+   128
+  ],
+  "hold-back": [
+   "hold-back.classic@2x.webp",
+   -56,
+   -72,
+   112,
+   78,
+   10
+  ],
+  "hold-front": [
+   "hold-front.classic@2x.webp",
+   -56,
+   -24,
+   112,
+   30,
+   10
+  ]
+ }
+}
