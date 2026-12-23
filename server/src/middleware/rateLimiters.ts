@@ -721,6 +721,15 @@ export const profileWriteLimiter = RateLimit.middleware({
   handler: profileRefusal("You have changed your profile a lot. Please wait a few minutes."),
 });
 
+/** Pinning achievements to the showcase (beta 13): each tap saves, so it has its own count, apart from the bio's. */
+export const showcaseLimiter = RateLimit.middleware({
+  interval: { min: 15 },
+  max: 40,
+  prefixKey: "showcase",
+  keyGenerator: byUser("showcase"),
+  handler: profileRefusal("You have changed your showcase a lot. Please wait a few minutes."),
+});
+
 /**
  * Photo uploads: 10 an hour per user. Only one a day is stored; this caps
  * how often a refused or broken upload makes the server decode a picture.

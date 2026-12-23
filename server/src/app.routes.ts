@@ -44,6 +44,7 @@ import {
   announcementImageLimiter,
   profileReadLimiter,
   profileWriteLimiter,
+  showcaseLimiter,
   photoUploadLimiter,
   photoReportLimiter,
   profilePhotoLimiter,
@@ -601,6 +602,7 @@ mountProfileRoutes(router, {
     upload: photoUploadLimiter,
     report: photoReportLimiter,
     image: profilePhotoLimiter,
+    showcase: showcaseLimiter,
   },
   filter: sharedWordFilter,
 });

@@ -17,6 +17,8 @@ import { markUsers } from "../maproom/live/liveMarks.js";
 import { profileTitleOf, type ShownTitle } from "../titles/titles.js";
 import { shownWinSql, type TitleWin } from "../titles/winners/winnerStore.js";
 import { shownBannerOf } from "../banners/banners.js";
+import type { PublicAchievementView } from "../achievements/view.js";
+import { shownShowcase, type ShowcaseMedal } from "../showcase/showcase.js";
 
 /**
  * Player profiles (beta 7, owner 6 Nov 2026, grill Q27-28): what a profile
@@ -82,6 +84,8 @@ export interface ProfileView {
   title: ShownTitle | null;
   /** The banner behind their player card (beta 12, `services/banners/banners.ts`); the default when none was picked. */
   banner: string;
+  /** The earned achievements they pinned, at most three (beta 13, `services/showcase/showcase.ts`); empty for none. */
+  showcase: ShowcaseMedal[];
   /** Whether the viewer can give them fame now, and why not (beta 13); null on the player's own profile. */
   giveFame: FameGive | null;
 }
@@ -108,20 +112,27 @@ interface ProfileRow {
   title: string | null;
   title_win: TitleWin | null;
   banner: string | null;
+  showcase: number[] | null;
 }
 
 const asDate = (value: Date | string | null): Date | null => (value === null ? null : new Date(value));
 
 export { playerLevel };
 
-const achievementsOf = async (em: EntityManager, userid: number, now: Date): Promise<ProfileStats["achievements"]> => {
+/** Their earned and total counts, and the list the showcase is drawn from. */
+const achievementsOf = async (
+  em: EntityManager,
+  userid: number,
+  now: Date,
+): Promise<{ counts: ProfileStats["achievements"]; list: PublicAchievementView[] }> => {
   try {
     const answer = await playerAchievementsAnswer(em, { userid }, Math.floor(now.getTime() / 1000));
-    const { earned, total } = answer.body as { earned?: unknown; total?: unknown };
-    return typeof earned === "number" && typeof total === "number" ? { earned, total } : null;
+    const { earned, total, achievements } = answer.body as { earned?: unknown; total?: unknown; achievements?: PublicAchievementView[] };
+    const counts = typeof earned === "number" && typeof total === "number" ? { earned, total } : null;
+    return { counts, list: achievements ?? [] };
   } catch (error) {
     logger.warn(`Profiles: achievements of ${userid} could not be read: ${String(error)}`);
-    return null;
+    return { counts: null, list: [] };
   }
 };
 
@@ -141,7 +152,7 @@ export const readProfile = async (
             a.name AS alliance,
             (SELECT count(*) FROM bym.friend f WHERE f.userid = u.userid) AS friends,
             (SELECT count(*) FROM bym.fame g WHERE g.receiver_userid = u.userid) AS fame,
-            p.bio, p.photo_version, (p.photo IS NOT NULL) AS has_photo, p.photo_hidden, p.photo_at, p.upload_blocked, p.title, p.banner,
+            p.bio, p.photo_version, (p.photo IS NOT NULL) AS has_photo, p.photo_hidden, p.photo_at, p.upload_blocked, p.title, p.banner, p.showcase,
             ${shownWinSql("p.userid", "p.title")} AS title_win
        FROM bym."user" u
        LEFT JOIN bym.save s ON s.basesaveid = u.save_basesaveid
@@ -191,6 +202,8 @@ export const readProfile = async (
   // Stored per outpost (patch 11.10), so a player with a thousand outposts costs one small sum.
   const held = await outpostTallyOf(em, Number(row.userid));
 
+  const achievements = await achievementsOf(em, userid, now);
+
   const joined = asDate(row.joined);
   return {
     userid: Number(row.userid),
@@ -203,7 +216,7 @@ export const readProfile = async (
       townHall: Number(row.thlevel ?? 0),
       empirePoints: Number(row.empirepoints ?? 0),
       outpostPoints: held?.points ?? 0,
-      achievements: await achievementsOf(em, userid, now),
+      achievements: achievements.counts,
       friends: Number(row.friends),
       joined: joined && !Number.isNaN(joined.getTime()) ? joined.toISOString() : null,
       alliance: row.alliance ?? null,
@@ -214,6 +227,7 @@ export const readProfile = async (
     photoState,
     title: await profileTitleOf(em, Number(row.userid), row.title, row.title_win),
     banner: shownBannerOf(row.banner),
+    showcase: shownShowcase(row.showcase, achievements.list),
     giveFame: own ? null : await fameGive(em, viewer, userid, now),
   };
 };

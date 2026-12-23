@@ -114,7 +114,7 @@ describe.skipIf(!dbName)("fame on a real database", () => {
         },
       ],
       adminOnly: pass,
-      limiters: { read: pass, write: pass, upload: pass, report: pass, image: pass },
+      limiters: { read: pass, write: pass, upload: pass, report: pass, image: pass, showcase: pass },
       filter: () => makeWordFilter({}),
       now: () => now,
     });
