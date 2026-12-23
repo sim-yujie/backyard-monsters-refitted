@@ -7,7 +7,7 @@ import { monsterUpdateHandler } from "../../controllers/base/save/handlers/monst
 import { Save } from "../../database/models/save.model.js";
 import type { User } from "../../database/models/user.model.js";
 import { attackNotBoundErr, attackResultPendingErr, baseGoneErr } from "../../errors/errors.js";
-import { derivedDestroyed, THRONE_KRAMPUS, type FlingLog, type ResourceAmounts } from "../../game-rules/combat/index.js";
+import { damagePercent, derivedDestroyed, THRONE_KRAMPUS, toCombatYard, type FlingLog, type ResourceAmounts } from "../../game-rules/combat/index.js";
 import type { ClientSafeError } from "../../middleware/clientSafeError.js";
 import { BaseSaveSchema } from "../../schemas/BaseSaveSchema.js";
 import { postgres } from "../../server.js";
@@ -37,6 +37,7 @@ import {
 import { storedDamage } from "../base/storedDamage.js";
 import { creditableMR1Loot, mr1TribePool } from "../maproom/v1/mr1TribeRules.js";
 import { recordQuestEvents } from "../quests/record.js";
+import { flungInLog, recordMonsterUsage, safely } from "../stats/monsterUsage.js";
 import { wastelandSlotOf } from "../../game-data/events/wastelandMap.js";
 import { angryLoot } from "./frostmawAnswer.js";
 import { landWastelandYard, releaseWastelandYard } from "./wastelandFight.js";
@@ -76,7 +77,7 @@ type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
  *   same transaction. It also lets the yard's lock go.
  *
  * Like the event yards, the loot counts for no other event, earns no loot
- * points, tribe goals or monster usage rows.
+ * points or tribe goals. The army sent is counted (`monsterUsage.ts`).
  *
  * An attack left without its final save lands from its last checkpoint
  * through {@link landWastelandFromCheckpoint} (`finaliseRowlessAttack.ts`).
@@ -359,9 +360,32 @@ const writeWastelandLanding = async (
     });
   }
 
+  // The army sent, for balancing the event (owner, 23 Dec 2026): by ring, 1 (Drift) to 5 (the Ice Throne).
+  void recordMonsterUsage({
+    session,
+    arena: "frostmaw",
+    mode: "camp",
+    baseType: "wasteland",
+    tribe: "frostmaw",
+    campLevel: landed.ring === undefined ? null : landed.ring + 1,
+    battle,
+    flung: flungInLog(attacker.flinglog),
+    log: attacker.flinglog,
+    damageBefore: safely(() => servedDamage(facts), null),
+    damageAfter: battle ? landed.damage : null,
+    now,
+  });
+
   await endRowlessAttack(ref, session.attackid);
   await settleWastelandFacts(user.userid, baseid, session.attackid);
   return { save: yardAsStored(facts, health), credited, landed };
+};
+
+/** The yard's damage as the start served it, 0-100, with what earlier attacks left. */
+const servedDamage = (facts: WastelandAttackFacts): number | null => {
+  const health = (facts.served.buildinghealthdata ?? {}) as Record<string, number>;
+  const buildingdata = (facts.served.buildingdata ?? {}) as Parameters<typeof helperCappedHealth>[0] & object;
+  return storedDamage(damagePercent(toCombatYard({ kind: "tribe", buildingdata, buildinghealthdata: health }), health)) ?? null;
 };
 
 /** The attacker's main row, locked and read afresh. */
