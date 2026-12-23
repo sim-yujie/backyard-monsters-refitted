@@ -1,5 +1,6 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
+import { cutText } from "../chat/emojiText.js";
 import { DELETED_PLAYER_NAME } from "../privacy/deleteAccount.js";
 import { isGameTeamSender, isMailStaff, moderatorsAmong } from "./modMail.js";
 import { SUPPORT_SENDER, SUPPORT_SENDER_NAME, SYSTEM_SENDER, SYSTEM_SENDER_NAME } from "./systemSender.js";
@@ -48,7 +49,7 @@ export interface MailStatus {
 /** A message's first line, cut for the pop-up. */
 export const previewText = (text: string | null | undefined): string => {
   const line = (text ?? "").split(/\r?\n/).find((one) => one.trim() !== "")?.trim() ?? "";
-  return line.length > PREVIEW_LENGTH ? `${line.slice(0, PREVIEW_LENGTH - 1)}…` : line;
+  return line.length > PREVIEW_LENGTH ? `${cutText(line, PREVIEW_LENGTH - 1)}…` : line;
 };
 
 /** Whose name a sender goes under. */
