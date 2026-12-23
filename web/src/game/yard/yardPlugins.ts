@@ -45,6 +45,8 @@ export interface YardSceneControls {
   openMap(): void;
   /** Opens the window of the building that does a job (`YardSceneHooks.openMonsters`). */
   openMonsters(tab: MonstersTabId, focus?: MonstersFocus): void;
+  /** Opens the list of attacks on the player (`ui/attacks/AttacksWindow.ts`). */
+  openAttacks(): void;
   /** Opens the Shop. */
   openShop(): void;
   /** Centres the camera on a yard point (`buildingdata` X/Y units). */

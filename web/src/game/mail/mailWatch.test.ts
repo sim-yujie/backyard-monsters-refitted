@@ -18,10 +18,11 @@ const latest = (id: string, time: number, extra: Partial<LatestMail> = {}): Late
   mod: false,
   gm: false,
   notice: false,
+  attack: false,
   ...extra,
 });
 
-const status = (mail: LatestMail | null, unread = mail ? 1 : 0): MailStatus => ({ unread, latest: mail, mod: false });
+const status = (mail: LatestMail | null, unread = mail ? 1 : 0): MailStatus => ({ unread, latest: mail, messages: 0, pepe: false, mod: false });
 
 describe("mailAlert", () => {
   it("does not pop up mail already waiting at the first answer", () => {

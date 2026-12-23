@@ -1,0 +1,44 @@
+/* The smiley at the right end of a chat box's typing field (beta 13; `ui/emoji/emojiField.ts`). */
+
+.emoji-button {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: center / 25px no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a1008' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10' fill='%23ffd35a'/%3E%3Cpath d='M8.6 9v1M15.4 9v1' stroke-width='2.6'/%3E%3Cpath d='M7.3 14c2 3.6 7.4 3.6 9.4 0'/%3E%3C/svg%3E");
+  cursor: pointer;
+}
+
+.emoji-button:is(:hover, [aria-expanded="true"]) {
+  background-color: rgb(255 255 255 / 14%);
+}
+
+.emoji-button:focus-visible {
+  outline: 2px solid #ff8a2a;
+  outline-offset: -2px;
+}
+
+.chat-box__field {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+:root section.chat-box .chat-box__field > .chat-box__input {
+  padding-right: 44px;
+}
+
+@media (pointer: coarse) {
+  .emoji-button {
+    right: 1px;
+    bottom: 1px;
+    width: 44px;
+    height: 44px;
+  }
+}

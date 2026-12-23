@@ -146,5 +146,6 @@ export const truceCard = (
           : `${otherName} rejected the truce.`;
       break;
   }
-  return { state, ...LABELS[state], detail, canAnswer: state === "pending" && !mine };
+  const waiting = state === "pending" && { label: mine ? "Waiting for them" : "Waiting for you" };
+  return { state, ...LABELS[state], ...waiting, detail, canAnswer: state === "pending" && !mine };
 };

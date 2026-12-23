@@ -7,7 +7,7 @@ import type { Profile } from "./profiles";
  * every button it can hold shown (a sandbox yard hides Defences, Alliance and
  * Reports, so the check shows them), opened, and each bubble, its disc and its
  * sign, wholly on the screen below the top bar and pressable at its middle.
- * On a 390x664 phone the column ran up under the top bar and Mail, Alliance
+ * On a 390x664 phone the column ran up under the top bar and Alliance
  * and Reports could not be pressed; on a phone on its side the top row sat
  * half under it (old-layout fix, beta 9).
  */

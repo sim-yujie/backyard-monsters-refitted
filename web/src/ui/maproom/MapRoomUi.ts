@@ -469,7 +469,8 @@ export class MapRoomUi {
   /* ── Cell inspector ─────────────────────────────────────────────────── */
 
   get shownCell(): OffsetCell | null {
-    return this.cellPanel?.shownCell ?? this.yardCard?.cell ?? null;
+    // A picked cell still loading counts: the scene asks for it until it is there, and its window opens then.
+    return this.cellPanel?.shownCell ?? this.yardCard?.cell ?? this.pendingBase;
   }
 
   showCell(cell: OffsetCell, payload: MapCell | undefined): void {

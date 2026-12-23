@@ -96,7 +96,7 @@
 # to web/src/artFolders.ts). The certificate is renewed over port 80 (HTTP-01),
 # which Cloudflare passes through as long as its "Always Use HTTPS" is off.
 {$CDN_DOMAIN} {
-	@art path /assets/* /gamestage/* /templates/* /achievements/* /avatars/* /events/* /flags/* /friends/* /guide/* /maproom/* /noticeboard/* /popups/* /portraits/* /quests/* /status-icons/* /tribes/* /ui/* /whats-new/*
+	@art path /assets/* /gamestage/* /templates/* /achievements/* /avatars/* /emoji/* /events/* /flags/* /friends/* /guide/* /maproom/* /noticeboard/* /popups/* /portraits/* /quests/* /status-icons/* /tribes/* /ui/* /whats-new/*
 	handle @art {
 		encode zstd gzip
 		reverse_proxy web:3001 {

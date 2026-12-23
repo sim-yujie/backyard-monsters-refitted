@@ -1,3 +1,5 @@
+import { emojiReadings } from "./emojiText.js";
+
 /**
  * The moderator chat filter (owner, 24 Nov 2026, "chat-filter-grilling"):
  * private-server advertisers keep joining with new accounts and posting
@@ -314,7 +316,11 @@ export const filterLine = (text: string, speaker: FilterSpeaker, list: WatchList
     at = link.end;
   }
   outsideLinks += text.slice(at);
-  const watched = findWatched(outsideLinks, list);
+  // A watched word split by an emoji still counts; a picture code never does (`emojiText.ts`).
+  const readings = emojiReadings(outsideLinks);
+  const watched = readings
+    ? [...new Set([...findWatched(readings.spaced, list), ...findWatched(readings.joined, list)])]
+    : findWatched(outsideLinks, list);
   if (cutLinks.length === 0 && watched.length === 0) return { ...CLEAN, shown: text };
 
   let shown = "";

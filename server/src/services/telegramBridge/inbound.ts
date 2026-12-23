@@ -1,3 +1,4 @@
+import { fairLength } from "../chat/emojiText.js";
 import type { TgMessage, TgUpdate } from "./botApi.js";
 import { formatLine, type ForwardLine } from "./outbox.js";
 
@@ -132,8 +133,10 @@ export const handleUpdate = async (update: TgUpdate, deps: InboundDeps): Promise
 
   const speaker = deps.speakerFor(message);
   const line = `${speaker ? `@${speaker} ` : ""}${text.replace(/\s+/g, " ")}`;
-  if (line.length > MAX_CHAT_LINE) {
-    await deps.reply(`Not posted: ${line.length} characters; a chat line is at most ${MAX_CHAT_LINE}.`, id);
+  // Counted as chat itself counts: an emoji is two characters.
+  const length = fairLength(line);
+  if (length > MAX_CHAT_LINE) {
+    await deps.reply(`Not posted: ${length} characters; a chat line is at most ${MAX_CHAT_LINE}.`, id);
     return "too-long";
   }
 

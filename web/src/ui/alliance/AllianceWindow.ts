@@ -216,7 +216,7 @@ export const ALLIANCE_TEXT = {
   inviteTitle: "Invite a player",
   invitePlaceholder: "Player name",
   invited: "Invited",
-  inviteSent: (name: string): string => `Invite sent to ${name} by mail.`,
+  inviteSent: (name: string): string => `Invite sent to ${name} in Messages.`,
   suggested: "Players without an alliance",
   requests: "Asking to join",
   action: {

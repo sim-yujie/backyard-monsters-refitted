@@ -52,7 +52,6 @@ describe("kit backgrounds", () => {
     expect(family(".building-window")).toBe("a");
     expect(family(".shop-screen")).toBe("b");
     expect(family(".build-menu")).toBe("b");
-    expect(family(".mail-screen")).toBe("c");
     expect(family(".friends-screen")).toBe("c");
     expect(family(".goals-panel")).toBe("d");
     expect(family(".ach-screen")).toBe("d");

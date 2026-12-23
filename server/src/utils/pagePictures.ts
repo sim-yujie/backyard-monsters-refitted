@@ -21,7 +21,7 @@ import { join } from "path";
  * page). A web test holds this list to `PAGE_ART_FOLDERS` (`web/src/artFolders.ts`),
  * and the Caddyfile's art matcher.
  */
-export const PAGE_PICTURE_FOLDERS = ["achievements", "avatars", "events", "flags", "friends", "guide", "maproom", "noticeboard", "popups", "portraits", "quests", "status-icons", "tribes", "ui", "whats-new"] as const;
+export const PAGE_PICTURE_FOLDERS = ["achievements", "avatars", "emoji", "events", "flags", "friends", "guide", "maproom", "noticeboard", "popups", "portraits", "quests", "status-icons", "tribes", "ui", "whats-new"] as const;
 
 /**
  * Folders whose pictures are changed in place under the same name (the UI's

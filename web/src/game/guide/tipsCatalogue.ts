@@ -96,16 +96,15 @@ export const TIPS: Readonly<Partial<Record<GuideScreen, readonly Tip[]>>> = {
   ],
   [GuideScreen.MAIL]: [
     {
-      // The first thread (or "No messages yet"), pointed at from below: from
-      // above, the hand would sit on New message, the next tip's control.
-      text: "Attack reports, notices and messages from other players land here.",
-      target: [{ selector: ".mail-list__rows > li" }, TutTarget.MAIL_THREADS],
+      // The first conversation (or "No messages yet"), pointed at from below.
+      text: "Messages from other players and from the game land here. Attacks on you are on the Notice Board.",
+      target: [{ selector: ".messages__item" }, { selector: ".messages__plate" }],
       side: "below",
     },
-    { text: "Write to any player you've met.", target: TutTarget.MAIL_NEW },
+    { text: "Write to any player you've met.", target: { selector: ".messages__new" } },
     {
-      text: "In a player's thread you can propose a truce: neither of you can attack the other while it lasts.",
-      target: { selector: ".mail-pane__truce" },
+      text: "Here you can propose a truce to a player: neither of you can attack the other while it lasts.",
+      target: { selector: ".messages__more" },
     },
   ],
   [GuideScreen.MONSTERS_UNLOCK]: [

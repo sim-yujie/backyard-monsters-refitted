@@ -13,7 +13,7 @@ import { HUD_ZOOMS, hudZooms, onHudSize, shownHudZoom } from "@/ui/hudSize";
  * - **Top left**, under the profile chip (the account pill, which `hud-new.css`
  *   moves to the top bar's left end): the yard switcher, Bob's "?", the reset
  *   clock's hourglass and, on an outpost, its bonus.
- * - **Right**, a column under the top bar: the Notice Board, Settings, Mail,
+ * - **Right**, a column under the top bar: the Notice Board, Settings,
  *   Shop and Layout.
  * - **Bottom right**: Build in the corner, Collect all (Kits on an outpost)
  *   over it, Map, Friends and More in a row left of it. On an upright phone
@@ -23,7 +23,7 @@ import { HUD_ZOOMS, hudZooms, onHudSize, shownHudZoom } from "@/ui/hudSize";
  * the readouts elsewhere) end the row: the phone's top bar has no room.
  *
  * The buttons come from several files and some arrive late (Bob's "?", the
- * Notice Board, Mail, the outpost bonus): the arranger watches the yard's
+ * Notice Board, the outpost bonus): the arranger watches the yard's
  * layer, the dock and the top bar and gathers each as it arrives, in its
  * box's order, as the More fan gathers its bubbles (`BubbleMenu`).
  */
@@ -69,7 +69,6 @@ export const HUD_SLOTS: readonly Slot[] = [
     selectors: [
       ".yard-dock__button--board",
       '.yard-dock__button[data-dock="settings"]',
-      '.yard-dock__button[data-dock="mail"]',
       '.yard-dock__button[data-dock="shop"]',
       '.yard-dock__button[data-dock="layout"]',
     ],
@@ -87,7 +86,7 @@ export const HUD_SLOTS: readonly Slot[] = [
   },
 ];
 
-/** The More fan's bubbles in the new arrangement: Mail and Layout have their own buttons in the column. */
+/** The More fan's bubbles in the new arrangement: Layout has its own button in the column. */
 export const HUD_NEW_BUBBLES: readonly string[] = ["goals", "defences", "alliance", "reports", "daydream"];
 
 export interface HudArrangerOptions {

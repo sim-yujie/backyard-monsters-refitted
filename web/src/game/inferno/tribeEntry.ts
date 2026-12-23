@@ -1,3 +1,4 @@
+import { takeYardFocus } from "@/game/maproom/yardFocus";
 import {
   infernoRefusalOf,
   loadInfernoMap,
@@ -235,6 +236,8 @@ export const openInfernoMap = async (deps: TribeEntryDeps): Promise<InfernoMapSc
     try {
       const answer = await api.neighbours();
       screen.setPlayers(playerRows(answer));
+      const revenge = takeYardFocus();
+      if (revenge) screen.pickPlayer(revenge);
     } catch (caught) {
       screen.setPlayersStatus(caught instanceof NetworkError ? PLAYERS_OFFLINE : PLAYERS_FAILED);
     } finally {

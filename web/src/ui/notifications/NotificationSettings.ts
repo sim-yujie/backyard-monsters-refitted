@@ -37,7 +37,7 @@ export const NOTIFICATION_SETTINGS_TEXT = {
 export const CATEGORY_TEXT: Readonly<Record<NotificationCategoryId, CategoryText>> = {
   attacks: {
     label: "Attacks on me",
-    hint: "Your yard, Inferno or outposts attacked. Always kept in your mail too.",
+    hint: "Your yard, Inferno or outposts attacked. Always listed on the Notice Board too.",
     icon: "swords",
   },
   buildings: { label: "Buildings", hint: "Builds, upgrades, fortifications and repairs finished.", icon: "levelup" },
