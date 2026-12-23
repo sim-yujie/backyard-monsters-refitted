@@ -100,6 +100,7 @@ export class EmojiPicker {
       const emoji = button && this.emojis.get(button);
       if (emoji) options.onPick(emoji);
     });
+    this.body.addEventListener("scroll", () => this.mark(), { passive: true });
     this.element.append(head, this.jumps, this.body);
     this.element.addEventListener("keydown", (event) => this.onKey(event));
 
@@ -191,6 +192,23 @@ export class EmojiPicker {
       this.body.replaceChildren(none);
     } else this.body.replaceChildren(...drawn);
     this.body.scrollTop = 0;
+    this.mark();
+  }
+
+  /** Lights the group at the top of the grid, its sign brought into a phone's sliding row. */
+  private mark(): void {
+    const groups = [...this.body.querySelectorAll<HTMLElement>(".emoji-picker__group")];
+    const top = this.body.scrollTop + this.body.offsetTop + 8;
+    // At the top nothing need be laid out yet to know: the first.
+    const at = this.body.scrollTop === 0 ? 0 : groups.filter((group) => group.offsetTop <= top).length - 1;
+    [...this.jumps.children].forEach((jump, index) => {
+      const here = index === Math.max(at, 0);
+      if (here === (jump.getAttribute("aria-current") === "true")) return;
+      jump.setAttribute("aria-current", String(here));
+      if (here && jump instanceof HTMLElement) {
+        this.jumps.scrollLeft = jump.offsetLeft - this.jumps.offsetLeft - this.jumps.clientWidth / 2 + 22;
+      }
+    });
   }
 
   private button(emoji: Emoji): HTMLButtonElement {

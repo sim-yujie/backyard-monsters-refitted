@@ -189,6 +189,28 @@
   background: linear-gradient(#2b2d2e, #222526) padding-box;
 }
 
+/* More people under the last row: a shade over the plate's foot, its frame left whole. */
+.messages__plate.scroll-fade {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.messages__plate.scroll-fade--more-below::after {
+  content: "";
+  position: sticky;
+  bottom: 0;
+  display: block;
+  height: 40px;
+  margin-top: -40px;
+  background: linear-gradient(transparent, #1d2022);
+  pointer-events: none;
+}
+
+/* Bob's "?" has its place on the yard and the map, not over the Back arrow. */
+.messages > .guide-help {
+  display: none;
+}
+
 .messages__empty {
   display: flex;
   flex-direction: column;

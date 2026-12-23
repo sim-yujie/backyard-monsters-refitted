@@ -28,6 +28,7 @@ import {
   truceCard,
   truceState,
 } from "@/game/mail/truce";
+import { scrollFade } from "@/ui/scrollFade";
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
 import { clockText, dayLabel, isPlayer, lastLine, linesOf, shortTime, type Line } from "@/game/messages/messageText";
 import { playerPicture, showPlayerPicture } from "@/game/playerPicture";
@@ -252,6 +253,7 @@ export class MessagesPane {
     const plate = this.plate(rows.length ? list : this.emptyNote("No messages yet"));
     this.draw(plate, write);
     plate.scrollTop = old;
+    if (rows.length) scrollFade(plate, list);
   }
 
   private personRow(row: ConversationRow, now: number): HTMLLIElement {

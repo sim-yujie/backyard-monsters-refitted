@@ -14,6 +14,7 @@ import { attackStatsRow } from "@/ui/attackNotice";
 import { el } from "@/ui/dom";
 import { modalLayer } from "@/ui/events/WhatsNewDialog";
 import { gameIcon } from "@/ui/gameIcon";
+import { scrollFade } from "@/ui/scrollFade";
 import { Popup } from "@/ui/Popup";
 import { openProfile } from "@/ui/profile/ProfileDialog";
 import "./attacks.css";
@@ -136,6 +137,8 @@ export const openAttacks = (options: AttacksOptions): Popup => {
       const list = el("ul", "attacks__list");
       list.append(...attacks.map(row));
       body.replaceChildren(list);
+      const scroller = body.closest<HTMLElement>(".panel__body");
+      if (scroller) scrollFade(scroller, list);
     } catch {
       const failed = el("div", "attacks__empty");
       const again = el("button", "btn btn--primary", "Try again");
