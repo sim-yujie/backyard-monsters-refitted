@@ -142,13 +142,13 @@ describe("a conversation", () => {
     expect(pane.element.textContent).toContain("for 15,300,000 of each resource (15M + 1% for each of your 2 outposts)");
     expect(pane.element.textContent).not.toContain("Shiny");
     vi.mocked(mail.acceptInvite).mockResolvedValueOnce({ ok: false, reason: "Your share went up.", price: 15_450_000 } as never);
-    press("Pay and move");
+    press("Move now");
     await settle();
     expect(mail.acceptInvite).toHaveBeenCalledWith(50, 15_300_000);
     expect(onInviteAccepted).not.toHaveBeenCalled();
     expect($(".mail-request").textContent).toContain("New price");
     expect($(".mail-request").textContent).toContain("Your share went up. Your main yard moves to (3, 4) at once, for 15,450,000");
-    press("Pay and move");
+    press("Move now");
     await settle();
     expect(mail.acceptInvite).toHaveBeenLastCalledWith(50, 15_450_000);
     expect(onInviteAccepted).toHaveBeenCalledWith([3, 4]);

@@ -111,7 +111,7 @@ const baseOf = (deal: Pick<InviteDeal, "shared">): number => (deal.shared ? INVI
 export const invitedPays = (deal: InviteDeal): number => deal.price ?? baseOf(deal);
 
 /** Accept's second step: its button. The price is in the words above it. */
-export const INVITE_PAY_LABEL = "Pay and move";
+export const INVITE_PAY_LABEL = "Move now";
 
 /** Accept's second step: what happens, the price and why it is that. */
 export const invitePayDetail = (deal: InviteDeal, otherName: string, cell: OffsetCell | null): string =>
@@ -125,7 +125,7 @@ export const inviteSharePays = (price: number): string => `${movePriceText(price
 
 /** The form that sends an invitation: what it does, under the price. */
 export const INVITE_ABOUT =
-  "If they accept, their main yard moves onto the outpost and you each pay your own share, charged then. " +
+  "You each pay your own share, and only when they accept. " +
   `They have ${INVITE_DAYS} days to answer, and you can withdraw it until then.`;
 
 /** What the one who invited pays, as a clause of their card; "" when nothing. */
