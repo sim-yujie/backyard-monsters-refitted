@@ -195,8 +195,11 @@ button.raid-alert__threat {
 }
 
 .raid-alert__monsters {
+  /* As many columns as the raid has cards, in the middle: a short raid never leans left (owner, 23 Dec 2026). */
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 8.5rem);
+  grid-auto-flow: column;
+  justify-content: center;
   gap: var(--space-2);
   margin: 0;
   padding: 0;
@@ -215,10 +218,6 @@ button.raid-alert__threat {
 }
 
 /* A champion leads the card row, framed in gold (beta 10). */
-.raid-alert__monsters--champion {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
 .raid-alert__champion {
   border: 2px solid var(--colour-medal-gold);
   box-shadow: inset 0 0 0.5rem var(--colour-medal-gold);
@@ -259,22 +258,22 @@ button.raid-alert__threat {
   width: min(92vw, 34rem);
 }
 
+/* The monsters' 3:2 card pictures fill the card's window, edge to edge: a small
+   square with a ground of its own read as pasted on (owner, 23 Dec 2026). */
 .raid-alert__portrait {
-  width: 3.5rem;
-  height: 3.5rem;
-  border-radius: var(--radius-sm);
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border-radius: 3px;
   object-fit: cover;
 }
 
-/* The champion's portrait, cropped to its creature (`championCrop`) on a
-   soft gold glow, so it reads as a card like the monsters' painted ones. */
+/* The champion's portrait, cropped to its creature (`championCrop`), stands
+   straight in the window: its picture has no ground, so it needs no box. The
+   crop is square, in the middle of the 3:2 window. */
 .raid-alert__art {
   position: relative;
   display: block;
   overflow: hidden;
-  border: 1px solid rgba(245, 206, 98, 0.6);
-  background: radial-gradient(circle at 50% 50%, #c9ad66 0%, #8c733c 70%, #5f4c26 100%);
-  box-shadow: inset 0 0 0.5rem rgba(255, 224, 130, 0.3);
 }
 
 /* Room under the CHAMPION tag on every card of the row, so the tag never
@@ -285,9 +284,9 @@ button.raid-alert__threat {
 
 .raid-alert__art-picture {
   position: absolute;
-  left: var(--crop-x, 0%);
+  left: calc(100% / 6 + var(--crop-x, 0%) * 2 / 3);
   top: var(--crop-y, 0%);
-  width: var(--crop-size, 100%);
+  width: calc(var(--crop-size, 100%) * 2 / 3);
   max-width: none;
   height: auto;
   aspect-ratio: 1;
@@ -569,10 +568,25 @@ button.raid-alert__threat {
    becomes a banner across the top of the three monster cards (neon). */
 @media (max-width: 620px) and (min-height: 500.02px) {
   .raid-alert__monsters--champion {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-flow: row;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    justify-content: stretch;
   }
 
-  .raid-alert__champion {
+  .raid-alert__monsters--champion > .raid-alert__monster {
+    grid-column: span 2;
+  }
+
+  /* One or two kinds of monster: in the middle under the champion. */
+  .raid-alert__champion + .raid-alert__monster:last-child {
+    grid-column: 3 / span 2;
+  }
+
+  .raid-alert__champion + .raid-alert__monster:nth-last-child(2) {
+    grid-column: 2 / span 2;
+  }
+
+  .raid-alert__monsters--champion > .raid-alert__champion {
     grid-column: 1 / -1;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
@@ -582,8 +596,7 @@ button.raid-alert__threat {
   }
 
   .raid-alert__champion .raid-alert__portrait {
-    width: 3.5rem;
-    height: 3.5rem;
+    width: 5.25rem;
   }
 
   .raid-alert__champion .raid-alert__name {
@@ -696,9 +709,8 @@ button.raid-alert__threat {
     padding-top: calc(var(--space-1) + 0.5rem);
   }
 
-  .raid-alert__portrait {
-    width: 2.5rem;
-    height: 2.5rem;
+  .raid-alert__monsters {
+    grid-auto-columns: minmax(0, 5.1rem);
   }
 
 }
