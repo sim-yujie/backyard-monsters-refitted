@@ -77,6 +77,40 @@
   font-weight: 700;
 }
 
+/* Each resource: the price, and under it what the player holds, red when short. */
+.relocate-dialog .takeover-dialog__cost li {
+  display: grid;
+  gap: 2px;
+}
+
+.relocate-dialog__held {
+  color: var(--colour-text-muted);
+  font-size: var(--text-sm);
+}
+
+.relocate-dialog .takeover-dialog__cost .relocate-dialog__tile--short {
+  border-color: var(--colour-danger);
+}
+
+.relocate-dialog__tile--short .relocate-dialog__held {
+  color: var(--colour-danger);
+  font-weight: 700;
+}
+
+.relocate-dialog__reason {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.relocate-dialog__choice {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.relocate-dialog__pay {
+  min-height: 46px;
+}
+
 /* ── Move to a random spot (#366) ───────────────────────────────────────── */
 
 .random-move-dialog__warning {

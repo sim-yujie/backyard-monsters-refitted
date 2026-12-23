@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { InviteAnswer, InvitePayment, MailApi, MailMessage, MailTarget, Outgoing, SendResult } from "@/api/mail";
+import type { InviteAnswer, MailApi, MailMessage, MailTarget, Outgoing, SendResult } from "@/api/mail";
 import { MailboxScreen, type MailboxScreenOptions } from "./MailboxScreen";
 import { ApiError } from "@/api/http";
 import { spokenText } from "@/ui/resourceIcon";
@@ -31,8 +31,8 @@ interface FakeApi extends MailApi {
   sent: Outgoing[];
   blocked: number[];
   proposed: { baseid: string; message: string }[];
-  /** Invitations answered (#205): accepted with a payment, or declined. */
-  answered: { threadid: number; payment: InvitePayment | "declined" }[];
+  /** Invitations answered (#205): accepted at a price, or declined. */
+  answered: { threadid: number; price: number | "declined" }[];
   sendResult: SendResult;
   answerResult: InviteAnswer;
   lists: MailMessage[][];
@@ -66,12 +66,12 @@ const fakeApi = (
     block: vi.fn(async (threadid: number) => {
       api.blocked.push(threadid);
     }),
-    acceptInvite: vi.fn(async (threadid: number, payment: InvitePayment) => {
-      api.answered.push({ threadid, payment });
+    acceptInvite: vi.fn(async (threadid: number, price: number) => {
+      api.answered.push({ threadid, price });
       return api.answerResult;
     }),
     declineInvite: vi.fn(async (threadid: number) => {
-      api.answered.push({ threadid, payment: "declined" });
+      api.answered.push({ threadid, price: "declined" });
       return api.answerResult;
     }),
   };
@@ -680,6 +680,8 @@ describe("invitations to move in the mailbox (#205)", () => {
       baseid: "2000241208",
       migratestate: "requested",
       migrateexpire: NOW + 6 * DAY,
+      hostpayment: "resources",
+      moveprice: 15_300_000,
       ...overrides,
     });
   const card = (host: HTMLElement) => host.querySelector<HTMLElement>(".mail-request");
@@ -699,7 +701,7 @@ describe("invitations to move in the mailbox (#205)", () => {
     expect(rows(host)[0]?.querySelector(".mail-row__truce")?.textContent).toBe("Move invitation");
     await openFirst(host);
     expect(stateOf(host)).toBe("Waiting");
-    expect(card(host)?.textContent).toContain("10,000,000 of each resource or 1,200 Shiny");
+    expect(card(host)?.textContent).toContain("for 15,300,000 of each resource (15M + 1% for each outpost you own)");
     expect(labels(host)).toEqual(["Accept", "Decline", "View on map"]);
     expect(host.querySelector(".mail-message__label")).toBeNull();
 
@@ -708,7 +710,7 @@ describe("invitations to move in the mailbox (#205)", () => {
     expect(onShowOnMap).toHaveBeenCalledWith({ col: 241, row: 208 });
   });
 
-  it("Accept asks how to pay; paying moves the yard, tells the map, and the card says it is done", async () => {
+  it("Accept shows the price; paying moves the yard, tells the map, and the card says it is done", async () => {
     const onInviteAccepted = vi.fn();
     const byThread = { 1: [invitation()] };
     const api = fakeApi([[invitation()], [invitation({ migratestate: "accepted" })]], byThread);
@@ -718,15 +720,15 @@ describe("invitations to move in the mailbox (#205)", () => {
 
     click(actions(host)[0]);
     await settle();
-    expect(stateOf(host)).toBe("Choose how to pay");
-    expect(labels(host)).toEqual(["Pay 10,000,000 of each resource", "Pay 1,200 Shiny", "Back"]);
+    expect(stateOf(host)).toBe("Your price");
+    expect(labels(host)).toEqual(["Pay 15,300,000 of each resource", "Back"]);
     expect(api.answered).toEqual([]);
 
-    click(actions(host)[1]);
+    click(actions(host)[0]);
     await settle();
     await settle();
 
-    expect(api.answered).toEqual([{ threadid: 1, payment: "shiny" }]);
+    expect(api.answered).toEqual([{ threadid: 1, price: 15_300_000 }]);
     expect(onInviteAccepted).toHaveBeenCalledWith([241, 208]);
     expect(stateOf(host)).toBe("Accepted");
     expect(actions(host)).toHaveLength(0);
@@ -744,15 +746,36 @@ describe("invitations to move in the mailbox (#205)", () => {
     click(actions(host)[0]);
     await settle();
 
-    expect(api.answered).toEqual([{ threadid: 1, payment: "resources" }]);
+    expect(api.answered).toEqual([{ threadid: 1, price: 15_300_000 }]);
     expect(host.querySelector(".mail-request__refusal")?.textContent).toBe(
       "You must first leave your Alliance to accept this invitation.",
     );
     expect(actions(host).every((one) => !one.disabled)).toBe(true);
 
-    click(actions(host)[2]);
+    click(actions(host)[1]);
     await settle();
     expect(labels(host)).toEqual(["Accept", "Decline"]);
+  });
+
+  it("a price that went up meanwhile: the choice shows the new one, which is paid next", async () => {
+    const api = fakeApi([[invitation()]], { 1: [invitation()] });
+    api.answerResult = { ok: false, reason: "Your share is now 15,450,000 of each resource.", price: 15_450_000 };
+    const { host } = await openScreen(api);
+    await openFirst(host);
+    click(actions(host)[0]);
+    await settle();
+    click(actions(host)[0]);
+    await settle();
+
+    expect(stateOf(host)).toBe("New price");
+    expect(card(host)?.textContent).toContain("Your share is now 15,450,000");
+    expect(labels(host)).toEqual(["Pay 15,450,000 of each resource", "Back"]);
+    click(actions(host)[0]);
+    await settle();
+    expect(api.answered).toEqual([
+      { threadid: 1, price: 15_300_000 },
+      { threadid: 1, price: 15_450_000 },
+    ]);
   });
 
   it("Decline declines, and the card then says so", async () => {
@@ -766,7 +789,7 @@ describe("invitations to move in the mailbox (#205)", () => {
     await settle();
     await settle();
 
-    expect(api.answered).toEqual([{ threadid: 1, payment: "declined" }]);
+    expect(api.answered).toEqual([{ threadid: 1, price: "declined" }]);
     expect(stateOf(host)).toBe("Declined");
     expect(host.querySelector(".mail-status")?.textContent).toBe("You declined Bramblefoot's invitation.");
   });
@@ -809,9 +832,17 @@ describe("invitations to move in the mailbox (#205)", () => {
     const api = fakeApi([[message()]], {});
     api.sendResult = { ok: true, threadid: 9 };
     const { screen, host } = await openScreen(api, { onInviteChanged });
-    await screen.openInvite({ to: null, outposts: [{ baseid: "2000241208", cell: { col: 241, row: 208 } }] });
+    await screen.openInvite({
+      to: null,
+      outposts: [{ baseid: "2000241208", cell: { col: 241, row: 208 } }],
+      share: 15_300_000,
+    });
 
     expect(host.querySelector(".mail-compose__fixed")?.textContent).toBe("Onto your outpost at (241, 208)");
+    expect(host.querySelector(".mail-invite__share")?.textContent).toBe(
+      "You pay 15,300,000 of each resource (15M + 1% for each outpost you own)",
+    );
+    expect(host.querySelector(".mail-compose")?.textContent).not.toContain("Shiny");
     const words = "Move your main yard next to mine and we can work together to dominate the world map!";
     expect(host.querySelector<HTMLTextAreaElement>(".mail-writer__text")?.value).toBe(words);
     host.querySelector<HTMLSelectElement>(".mail-compose__to")!.value = "88";
@@ -834,7 +865,7 @@ describe("invitations to move in the mailbox (#205)", () => {
         message: words,
         type: "migraterequest",
         baseid: "2000241208",
-        hostpayment: "resources",
+        hostprice: 15_300_000,
       },
     ]);
     expect(onInviteChanged).toHaveBeenCalledTimes(1);
@@ -851,6 +882,7 @@ describe("invitations to move in the mailbox (#205)", () => {
         { baseid: "2000241208", cell: { col: 241, row: 208 } },
         { baseid: "2000242208", cell: { col: 242, row: 208 } },
       ],
+      share: 15_300_000,
     });
 
     expect(host.querySelector(".mail-pane__name")?.textContent).toBe("Invite Bramblefoot to move");
@@ -863,6 +895,27 @@ describe("invitations to move in the mailbox (#205)", () => {
     expect(host.querySelector(".mail-writer__refusal")?.textContent).toBe(
       "They are in another world, so they cannot move to your outpost.",
     );
+  });
+});
+
+describe("an invitation whose price went up while its form was open (Beta 13)", () => {
+  it("shows the new share and sends that next", async () => {
+    const api = fakeApi([[message()]], {});
+    api.sendResult = { ok: false, reason: "Your share is now 15,450,000 of each resource.", price: 15_450_000 };
+    const { screen, host } = await openScreen(api);
+    await screen.openInvite({
+      to: { userid: 77, name: "Bramblefoot" },
+      outposts: [{ baseid: "2000241208", cell: { col: 241, row: 208 } }],
+      share: 15_300_000,
+    });
+    click(host.querySelector(".mail-invite__confirm"));
+    click(host.querySelector(".mail-writer__send"));
+    await settle();
+    expect(host.querySelector(".mail-writer__refusal")?.textContent).toContain("15,450,000");
+    expect(host.querySelector(".mail-invite__share")?.textContent).toContain("You pay 15,450,000 of each resource");
+    click(host.querySelector(".mail-writer__send"));
+    await settle();
+    expect(api.sent.map((one) => one.hostprice)).toEqual([15_300_000, 15_450_000]);
   });
 });
 

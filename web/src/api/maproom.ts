@@ -156,9 +156,6 @@ export const declineTakeover = (
 
 /* ── Move between own yards (outposts WP7, #186) ───────────────────────── */
 
-/** How a move of the main yard is paid: Flash's "Use Resources" or "Use 1,500 Shiny". */
-export type RelocatePayment = "resources" | "shiny";
-
 /**
  * `POST /base/migrate`'s answer: the new home cell, or, inside the day after
  * the last move, when the next one may be made (and nothing was charged).
@@ -171,16 +168,17 @@ export interface RelocateResponse extends ApiEnvelope {
 
 /**
  * Moves the main yard onto one of the player's own outposts, destroying the
- * outpost (`PopupRelocateMe.as`). The server charges its own price; a
- * positive `shiny` only says the Shiny button was pressed (issue #181). A
- * refusal is an {@link ApiError} whose message is the reason, for Flash's
+ * outpost (`PopupRelocateMe.as`). The server charges its own price; `price`,
+ * of each resource, is the one the player was shown, and the move is refused
+ * when it costs more by now (`details.data.price` is the new one). A refusal
+ * is an {@link ApiError} whose message is the reason, for Flash's
  * `msg_err_relocate` prefix.
  */
-export const moveMainYard = (baseid: string, payment: RelocatePayment): Promise<RelocateResponse> =>
+export const moveMainYard = (baseid: string, price: number): Promise<RelocateResponse> =>
   post<RelocateResponse>("/base/migrate", {
     type: "outpost",
     baseid,
-    shiny: payment === "shiny" ? "1" : "0",
+    price: String(price),
   });
 
 /**

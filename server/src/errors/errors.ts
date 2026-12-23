@@ -3,6 +3,7 @@ import { ClientSafeError } from "../middleware/clientSafeError.js";
 import type { EconomyViolation } from "../services/base/economy/auditEconomySave.js";
 import type { CombatViolation } from "../game-rules/combat/index.js";
 import type { RelocateRefusal } from "../services/maproom/v2/relocateRules.js";
+import { movePriceText } from "../game-rules/maproom/movePrice.js";
 import type { RandomMoveRefusal } from "../services/maproom/v2/randomMoveRules.js";
 import type { TakeoverRefusal } from "../services/maproom/v2/takeoverRules.js";
 
@@ -1135,7 +1136,7 @@ const RELOCATE_REFUSAL_MESSAGES: Record<RelocateRefusal, string> = {
   notYours: "that outpost is not yours.",
   underAttack: "that yard is under attack. Try again when the attack is over.",
   takeoverOpen: "the player who destroyed that outpost can still take it over. Try again in a few minutes.",
-  notEnoughShiny: "you do not have enough Shiny.",
+  shinyGone: "moves can no longer be paid with Shiny, only with resources. Nothing was charged. Reload the game to see the new price.",
   notEnoughResources: "you do not have enough resources.",
 };
 
@@ -1156,6 +1157,24 @@ export const relocateRefusedErr = (reason: RelocateRefusal) =>
     message: RELOCATE_REFUSAL_MESSAGES[reason],
     status: Status.CONFLICT,
     data: { reason },
+    isClientFriendly: false,
+  });
+
+/**
+ * A move that costs more now than the player was shown (Beta 13): nothing is
+ * charged, and `data.price` is the new price of each resource.
+ *
+ * @param price - Of each resource, now.
+ * @param reason - Why it costs that ("30M + 1% for each outpost you own").
+ * @param oldPage - The page named no price: it is from before Beta 13 and cannot show the new one.
+ */
+export const movePriceChangedErr = (price: number, reason: string, oldPage: boolean) =>
+  new ClientSafeError({
+    message:
+      `the price is now ${movePriceText(price)} (${reason}). Nothing was charged.` +
+      (oldPage ? " Reload the game to pay it." : ""),
+    status: Status.CONFLICT,
+    data: { reason: "priceChanged", price },
     isClientFriendly: false,
   });
 

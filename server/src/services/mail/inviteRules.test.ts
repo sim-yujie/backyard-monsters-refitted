@@ -4,16 +4,18 @@ mock.module("../../server.js", () => ({ postgres: { em: {} }, redis: {} }));
 
 const {
   INVITE_LIFETIME,
-  INVITE_PRICE,
-  LEGACY_INVITE_PRICE,
+  chargeHost,
+  hostShare,
+  invitePriceChanged,
+  inviteTooDear,
   invitedPrice,
+  viewerPrice,
   InviteState,
   inviteAcceptRefusal,
   inviteRefusal,
   inviteSendRefusal,
   inviteState,
 } = await import("./inviteRules.js");
-const { chargeRelocation } = await import("../maproom/v2/relocateRules.js");
 
 /** The pure rules of an invitation to move (#205). */
 
@@ -105,12 +107,13 @@ describe("whether the invited player may move now", () => {
 
 describe("the refusals' words", () => {
   test("each side reads its own", () => {
-    expect(inviteRefusal("notEnoughShiny", "inviter")).toEqual({
+    expect(inviteRefusal("shinyGone", "inviter")).toEqual({
       error: 1,
-      message: "You need 750 Shiny for your share of the move.",
-      reason: "notEnoughShiny",
+      message:
+        "Moves can no longer be paid with Shiny, only with resources. Nothing was sent. Reload the game to see the new price.",
+      reason: "shinyGone",
     });
-    expect(inviteRefusal("notEnoughShiny", "invitee").message).toBe("You do not have enough Shiny.");
+    expect(inviteRefusal("shinyGone", "invitee").message).toContain("Nothing was charged.");
     expect(inviteRefusal("hostCantPay", "invitee").message).toBe(
       "They can't pay their share right now, so nothing was charged. Try again later."
     );
@@ -126,26 +129,54 @@ describe("the refusals' words", () => {
   });
 });
 
-describe("the price", () => {
-  const purse = { credits: 1_500, resources: { r1: 17_000_000, r2: 17_000_000, r3: 17_000_000, r4: 17_000_000 } };
+describe("the price (Beta 13)", () => {
+  test("the invited player: 15M plus 1% for each of their outposts; 10M where only they pay", () => {
+    expect(invitedPrice({ hostpayment: "resources" }, 0)).toBe(15_000_000);
+    expect(invitedPrice({ hostpayment: "resources" }, 300)).toBe(60_000_000);
+    expect(invitedPrice({ hostpayment: "shiny" }, 1)).toBe(15_150_000);
+    expect(invitedPrice({ hostpayment: null }, 10)).toBe(11_000_000);
+  });
 
-  test("each player's share: 15,000,000 of each resource, or 750 Shiny (design v5 §12)", () => {
-    expect(chargeRelocation(purse, "resources", INVITE_PRICE)).toEqual({
-      ok: true,
-      credits: 1_500,
-      resources: { r1: 2_000_000, r2: 2_000_000, r3: 2_000_000, r4: 2_000_000 },
+  test("the inviter: by the outposts they own now, at most the price they were shown when sending", () => {
+    const invite = { hostpayment: "resources", hostprice: 15_450_000 };
+    expect(hostShare(invite, 3)).toEqual({ resources: 15_450_000 });
+    expect(hostShare(invite, 200)).toEqual({ resources: 15_450_000 });
+    expect(hostShare(invite, 1)).toEqual({ resources: 15_150_000 });
+  });
+
+  test("the inviter of an invitation from before Beta 13 pays what they agreed to, whatever they own", () => {
+    expect(hostShare({ hostpayment: "resources", hostprice: null }, 300)).toEqual({ resources: 15_000_000 });
+    expect(hostShare({ hostpayment: "shiny", hostprice: null }, 300)).toEqual({ shiny: 750 });
+    expect(hostShare({ hostpayment: null }, 300)).toBeNull();
+  });
+
+  test("charging the inviter: all of it or nothing, and no Shiny from a locked account", () => {
+    const purse = { credits: 800, resources: { r1: 17, r2: 17, r3: 17, r4: 17 } };
+    expect(chargeHost(purse, { resources: 15 }, false)).toEqual({ credits: 800, resources: { r1: 2, r2: 2, r3: 2, r4: 2 } });
+    expect(chargeHost(purse, { resources: 18 }, false)).toBeNull();
+    expect(chargeHost(purse, { shiny: 750 }, false)).toEqual({ credits: 50, resources: purse.resources });
+    expect(chargeHost(purse, { shiny: 750 }, true)).toBeNull();
+    expect(chargeHost({ ...purse, credits: 749 }, { shiny: 750 }, false)).toBeNull();
+  });
+
+  test("each reader is told their own side only", () => {
+    const invite = { targetid: 77, hostpayment: "resources", hostprice: 18_000_000 };
+    expect(viewerPrice(invite, { userid: 77, outposts: 100 })).toBe(30_000_000);
+    expect(viewerPrice(invite, { userid: 2505, outposts: 20 })).toBe(18_000_000);
+    expect(viewerPrice({ ...invite, hostpayment: "shiny" }, { userid: 2505, outposts: 20 })).toBe(750);
+    expect(viewerPrice({ ...invite, hostpayment: null }, { userid: 2505, outposts: 20 })).toBeNull();
+  });
+
+  test("the words name the new price and why; an old page is told to reload", () => {
+    expect(invitePriceChanged(15_450_000, 15_000_000, "invitee", false)).toEqual({
+      error: 1,
+      message: "Your share is now 15,450,000 of each resource (15M + 1% for each outpost you own). Nothing was charged.",
+      reason: "priceChanged",
+      price: 15_450_000,
     });
-    expect(chargeRelocation(purse, "shiny", INVITE_PRICE)).toMatchObject({ ok: true, credits: 750 });
-  });
-
-  test("an invitation without the inviter's choice keeps Flash's deal: the invited player alone, 10M or 1,200", () => {
-    expect(invitedPrice({ hostpayment: null })).toEqual(LEGACY_INVITE_PRICE);
-    expect(LEGACY_INVITE_PRICE).toEqual({ shiny: 1_200, resources: 10_000_000 });
-    expect(invitedPrice({ hostpayment: "shiny" })).toEqual(INVITE_PRICE);
-  });
-
-  test("the relocation's own price is unchanged when none is given", () => {
-    expect(chargeRelocation(purse, "resources")).toEqual({ ok: false, reason: "notEnoughResources" });
-    expect(chargeRelocation(purse, "shiny")).toMatchObject({ ok: true, credits: 0 });
+    expect(invitePriceChanged(15_450_000, 15_000_000, "inviter", true).message).toBe(
+      "Your share is now 15,450,000 of each resource (15M + 1% for each outpost you own). Nothing was sent. Reload the game to go on."
+    );
+    expect(inviteTooDear(15_450_000).message).toBe("You need 15,450,000 of each resource for your share of the move.");
   });
 });

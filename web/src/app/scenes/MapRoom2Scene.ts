@@ -103,7 +103,8 @@ import {
   type MapFocus,
   type MapView,
 } from "@/game/maproom/mapFocus";
-import { housedOf, relocateAffordable } from "@/game/maproom/moveYards";
+import { housedOf } from "@/game/maproom/moveYards";
+import { inviteMovePrice } from "@/game/maproom/rules/movePrice";
 import type { ArmyYard } from "@/game/maproom/transferPlan";
 import { academyLevel } from "@/game/monsters/housing";
 import { housingSpace } from "@/game/monsters/monsterCatalogue";
@@ -616,12 +617,18 @@ export class MapRoom2Scene implements Scene {
         onMessage: (payload) => void this.mail?.openCompose({ userid: payload.uid, name: payload.n }),
         onTruce: (payload) => void this.mail?.openTruce({ userid: payload.uid, name: payload.n, baseid: payload.bid }),
         // Invitations to move (#205): from the player's own outpost, or to another player's yard.
-        onInvite: (cell, payload) => void this.mail?.openInvite({ to: null, outposts: [{ baseid: payload.bid, cell }] }),
+        onInvite: (cell, payload) =>
+          void this.mail?.openInvite({
+            to: null,
+            outposts: [{ baseid: payload.bid, cell }],
+            share: inviteMovePrice(this.outpostCount()),
+          }),
         onWithdrawInvite: (cell, payload) => void this.withdrawInvite(cell, payload.pi),
         onInviteToOutpost: (payload) =>
           void this.mail?.openInvite({
             to: { userid: payload.uid, name: payload.n },
             outposts: this.ownSave ? outpostsOf(this.ownSave) : [],
+            share: inviteMovePrice(this.outpostCount()),
           }),
         // An outpost is needed to offer. Alliance mates may be invited too (beta 7: the rule is gone).
         canInviteToOutpost: () => this.ownSave !== null && outpostsOf(this.ownSave).length > 0,
@@ -2086,6 +2093,11 @@ export class MapRoom2Scene implements Scene {
     return { x: point.x, y: point.y, hexWidth };
   }
 
+  /** How many outposts the player owns: a move's price grows with them. */
+  private outpostCount(): number {
+    return this.ownSave ? outpostsOf(this.ownSave).length : 0;
+  }
+
   /**
    * "Move main yard here" on an own outpost. On success the map reloads the
    * player's own yard, which moves home and drops the outpost from the list,
@@ -2096,8 +2108,9 @@ export class MapRoom2Scene implements Scene {
     this.ui?.openDialog(
       new RelocateDialog({
         lost: housedOf(payload),
-        affordable: relocateAffordable(this.resources, this.credits),
-        move: (payment) => moveMainYard(payload.bid, payment),
+        outposts: this.outpostCount(),
+        held: () => this.resources,
+        move: (price) => moveMainYard(payload.bid, price),
         onMoved: () => {
           if (oldHome) this.store.invalidateCell(oldHome.col, oldHome.row);
           this.store.invalidateCell(cell.col, cell.row);

@@ -3,7 +3,7 @@ import { guideBus, GuideScreen } from "@/game/guide/guideBus";
 import { getSession } from "@/api/auth";
 import { allianceApi, type AllianceApi } from "@/api/alliance";
 import { shieldUrl } from "@/game/alliance/allianceRules";
-import { blockRefusal, mailApi, type InvitePayment, type MailApi, type MailTarget } from "@/api/mail";
+import { blockRefusal, mailApi, type MailApi, type MailTarget } from "@/api/mail";
 import type { OffsetCell } from "@/game/HexGrid";
 import {
   contactsOf,
@@ -36,16 +36,20 @@ import {
   type TruceTone,
 } from "@/game/mail/truce";
 import {
-  INVITE_DAYS,
+  INVITE_ABOUT,
   INVITE_SUBJECT,
   INVITE_TEXT,
   INVITE_WARNING,
   INVITE_WITHDRAW_TEXT,
   inviteCard,
+  invitedPays,
   inviteIndex,
-  invitePriceText,
+  invitePayDetail,
+  invitePayLabel,
+  inviteSharePays,
   inviteState,
   inviteTag,
+  type InviteDeal,
 } from "@/game/mail/invite";
 import type { OwnOutpost } from "@/game/yard/ownYards";
 import { centreWindow, type CentreWindow } from "@/ui/centreWindow";
@@ -155,6 +159,8 @@ export interface TruceTarget extends ComposeTarget {
 export interface InviteTarget {
   readonly to: ComposeTarget | null;
   readonly outposts: readonly OwnOutpost[];
+  /** The player's share, of each resource, by all the outposts they own (`inviteMovePrice`). */
+  readonly share: number;
 }
 
 type View =
@@ -848,8 +854,7 @@ export class MailboxScreen {
     const invite = item.invite;
     const state = inviteState(invite, now);
     if (!invite || !state) return null;
-    const shared = "shared" in invite ? invite.shared : true;
-    const card = inviteCard(state, invite.until, item.mine, thread.otherName, invite.cell, now, shared);
+    const card = inviteCard(state, invite.until, item.mine, thread.otherName, invite.cell, now, invite);
     const cell = invite.cell;
     const onShowOnMap = this.options.onShowOnMap;
     const view: RequestAction[] =
@@ -872,7 +877,7 @@ export class MailboxScreen {
           label: "Accept",
           style: "primary",
           run: async () => {
-            node.replaceWith(this.priceChoice(thread, cell, shared));
+            node.replaceWith(this.priceChoice(thread, cell, invite));
             return null;
           },
         },
@@ -893,27 +898,28 @@ export class MailboxScreen {
   }
 
   /**
-   * Accept's second step: how to pay. One press pays and moves; there is no
+   * Accept's second step: the price. One press pays and moves; there is no
    * further confirm (the owner's rule). Back draws the thread again, with the
-   * invitation's own card.
+   * invitation's own card. A price that went up meanwhile redraws this with
+   * the new one, `changed` the server's words for it.
    */
-  private priceChoice(thread: MailThread, cell: OffsetCell | null, shared: boolean): HTMLElement {
-    const pay = (payment: InvitePayment): RequestAction => ({
-      label: `Pay ${invitePriceText(payment, shared)}`,
-      style: "primary",
-      run: () => this.acceptInvite(thread, payment),
-    });
+  private priceChoice(thread: MailThread, cell: OffsetCell | null, deal: InviteDeal, changed = ""): HTMLElement {
     const choice = requestCard({
       title: "Invitation to move",
-      state: "Choose how to pay",
+      state: changed ? "New price" : "Your price",
       tone: "info",
-      detail:
-        `Your main yard moves${cell ? ` to (${cell.col}, ${cell.row})` : ""} at once. ` +
-        (shared ? `${thread.otherName} pays the same. ` : "") +
-        "Your outposts stay yours, and wild monsters claim your old spot. It cannot be undone.",
+      detail: `${changed}${changed && " "}${invitePayDetail(deal, thread.otherName, cell)}`,
       actions: [
-        pay("resources"),
-        pay("shiny"),
+        {
+          label: invitePayLabel(deal),
+          style: "primary",
+          run: async () => {
+            const result = await this.acceptInvite(thread, invitedPays(deal));
+            if (result === null || result.price === undefined || result.price === deal.price) return result?.reason ?? null;
+            choice.replaceWith(this.priceChoice(thread, cell, { ...deal, price: result.price }, result.reason));
+            return null;
+          },
+        },
         {
           label: "Back",
           style: "outline",
@@ -928,9 +934,10 @@ export class MailboxScreen {
     return choice;
   }
 
-  private async acceptInvite(thread: MailThread, payment: InvitePayment): Promise<string | null> {
-    const result = await this.api.acceptInvite(thread.threadid, payment);
-    if (!result.ok) return result.reason;
+  /** Null once the main yard has moved, else why not. */
+  private async acceptInvite(thread: MailThread, price: number): Promise<{ reason: string; price?: number } | null> {
+    const result = await this.api.acceptInvite(thread.threadid, price);
+    if (!result.ok) return result;
     if (this.destroyed) return null;
     this.options.onInviteAccepted?.(result.coords);
     await this.reopen(thread);
@@ -1092,28 +1099,10 @@ export class MailboxScreen {
       outpost = () => target.outposts.find((one) => one.baseid === select.value) ?? null;
     }
 
-    // Each pays a share (beta 7): the inviter picks theirs here, charged only when it is accepted.
-    const paySelect = make("select", "mail-invite__payment");
-    paySelect.setAttribute("aria-label", "You pay");
-    for (const payment of ["resources", "shiny"] as const) {
-      const option = document.createElement("option");
-      option.value = payment;
-      option.textContent = invitePriceText(payment);
-      paySelect.append(option);
-    }
-    const payLabel = make("label", "mail-compose__field");
-    payLabel.append(make("span", "mail-compose__caption", "You pay"), paySelect);
-    form.append(payLabel);
-
-    form.append(
-      make(
-        "p",
-        "mail-truce__about",
-        `If they accept, their main yard moves onto the outpost. You each pay ${invitePriceText("resources")} ` +
-          `or ${invitePriceText("shiny")}, charged then. ` +
-          `They have ${INVITE_DAYS} days to answer, and you can withdraw it until then.`,
-      ),
-    );
+    // Each pays a share, by their own outposts (Beta 13), charged only when it is accepted.
+    let share = target.share;
+    const pays = make("p", "mail-compose__fixed mail-invite__share", `You pay ${inviteSharePays(share)}`);
+    form.append(pays, make("p", "mail-truce__about", INVITE_ABOUT));
 
     const confirm = make("input", "mail-invite__confirm");
     confirm.type = "checkbox";
@@ -1138,9 +1127,16 @@ export class MailboxScreen {
             message: text,
             type: "migraterequest",
             baseid: where.baseid,
-            hostpayment: paySelect.value === "shiny" ? "shiny" : "resources",
+            hostprice: share,
           });
-          if (!result.ok) return result.reason;
+          if (!result.ok) {
+            // The price went up meanwhile: show the new one, to be sent again.
+            if (result.price !== undefined) {
+              share = result.price;
+              pays.textContent = `You pay ${inviteSharePays(share)}`;
+            }
+            return result.reason;
+          }
           this.options.onInviteChanged?.();
           await this.refresh();
           const sent = this.threads.find((one) => one.threadid === result.threadid);

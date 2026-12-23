@@ -1128,7 +1128,7 @@
   display: inline;
 }
 
-.kit.mail-screen :is(.mail-writer__text, .mail-compose__to, .mail-compose__subject, .mail-invite__outpost, .mail-invite__payment) {
+.kit.mail-screen :is(.mail-writer__text, .mail-compose__to, .mail-compose__subject, .mail-invite__outpost) {
   min-height: 48px;
   border: 0 solid transparent;
   border-radius: 0;
