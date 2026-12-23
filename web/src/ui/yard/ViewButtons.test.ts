@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetSoundSwitchesForTest, setSoundSwitch, soundSwitches, type SoundSwitches } from "@/game/sound/soundSwitches";
 import { HudArranger } from "./HudArranger";
-import { VIEW_BUTTONS_KEY, ViewButtons, setViewButtons, viewButtonsOn } from "./ViewButtons";
+import { VIEW_ART, VIEW_BUTTONS_KEY, ViewButtons, setViewButtons, viewArtPath, viewButtonsOn } from "./ViewButtons";
 
 let stored: SoundSwitches;
 let failing = false;
@@ -40,6 +42,15 @@ describe("the view buttons (owner, 20 Dec 2026)", () => {
     press(view, "zoom-out");
     expect(onZoom.mock.calls).toEqual([[1], [-1]]);
     expect(view.element.querySelector<HTMLButtonElement>('[data-view="fullscreen"]')!.hidden).toBe(true);
+    view.destroy();
+  });
+
+  it("are painted, each state with a picture that is there", () => {
+    for (const name of VIEW_ART) expect(existsSync(join(process.cwd(), "public", viewArtPath(name))), name).toBe(true);
+    const view = new ViewButtons({ onZoom: vi.fn() });
+    const zoom = view.element.querySelector<HTMLButtonElement>('[data-view="zoom-in"]')!;
+    expect(zoom.style.getPropertyValue("--view-art")).toContain("/ui/view/zoom-in.webp");
+    expect(view.element.querySelector("svg")).toBeNull();
     view.destroy();
   });
 

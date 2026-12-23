@@ -1038,11 +1038,10 @@ html[data-hud="new"]:not(#_) .view-buttons__button {
   height: clamp(40px, calc(var(--hn-col-disc) * 0.75), 48px);
   box-sizing: border-box;
   padding: 0;
-  border: 3px solid #8a4b1c;
+  border: 0;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, #4b6172, #24323d 70%);
-  box-shadow: 0 3px 6px rgb(0 0 0 / 45%), inset 0 0 0 2px rgb(0 0 0 / 35%);
-  color: #f3f6f9;
+  background: var(--view-art) center / 100% 100% no-repeat;
+  box-shadow: 0 3px 6px rgb(0 0 0 / 45%);
   cursor: pointer;
   pointer-events: auto;
   touch-action: manipulation;
