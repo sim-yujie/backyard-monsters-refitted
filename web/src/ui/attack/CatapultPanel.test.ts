@@ -147,7 +147,7 @@ describe("CatapultPanel", () => {
       panel.update(view({ pool: rich }));
       expect(hint()).toBe("Pick a size, arm it, then tap the yard.");
       panel.update(view({ pool: rich, armed: "gj3" }));
-      expect(hint()).toBe("Tap towers to jam them for 20 s.");
+      expect(hint()).toBe("Tap towers or bunkers to jam them.");
       panel.update(view({ pool: rich, armed: "tw0" }));
       expect(hint()).toBe("Pick a size, arm it, then tap the yard.");
       panel.destroy();

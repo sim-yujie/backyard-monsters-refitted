@@ -125,6 +125,8 @@ export const puttyText = (bomb: BombStats): string =>
 
 /** The one hint, at the panel's foot. */
 const LEAD = "Pick a size, arm it, then tap the yard.";
+/** The hint while a Goo Jam is armed. */
+const JAM_LEAD = "Tap towers or bunkers to jam them.";
 
 /** A Goo Jam's effect in words. */
 export const jamText = (bomb: BombStats, kind: CombatTargetKind = "wild"): string =>
@@ -367,8 +369,8 @@ export class CatapultPanel {
 
   private refresh(): void {
     const { armed } = this.view;
-    const jam = BOMBS.find((bomb) => bomb.id === armed && bomb.jam !== undefined);
-    this.lead.textContent = jam ? `Tap towers to jam them for ${jamSecondsOn(jam, this.kind)} s.` : LEAD;
+    const jam = BOMBS.some((bomb) => bomb.id === armed && bomb.jam !== undefined);
+    this.lead.textContent = jam ? JAM_LEAD : LEAD;
     for (const row of this.rows) {
       const have = poolOf(this.view, row.resource);
       const why = this.blocked(row);

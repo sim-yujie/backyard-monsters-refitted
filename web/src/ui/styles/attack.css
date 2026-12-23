@@ -2777,15 +2777,27 @@
   text-align: center;
 }
 
+/* "Armed" between the button's rivets. */
+:root[data-skin] .panel.kit .attack-catapult__arm--armed {
+  font-size: 10.5px;
+  letter-spacing: -0.02em;
+}
+
+/* A disabled Arm still reads. */
+:root[data-skin] .panel.kit .attack-catapult__arm:disabled {
+  color: #b5b5b5;
+}
+
 /* "Massive" inside its plate. */
 .kit .attack-catapult__tier-name {
-  font-size: 12px;
-  letter-spacing: -0.01em;
+  font-size: 11.5px;
+  letter-spacing: -0.02em;
 }
 
 /* The chosen row's rim follows the plate's round corners. */
 .kit .attack-catapult__row--armed {
   border-radius: 10px;
+  box-shadow: 0 0 0 1.5px #ff9a2e, 0 0 6px rgb(255 140 40 / 45%);
 }
 
 /* A locked row's own fade is enough: its greyed parts stay readable. */
@@ -2834,7 +2846,7 @@
   }
 
   .kit .attack-catapult__tier-name {
-    font-size: 11px;
+    font-size: 10px;
   }
 
   .kit .attack-catapult__detail {

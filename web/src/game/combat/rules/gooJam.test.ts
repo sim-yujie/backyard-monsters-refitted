@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { powerForAbilities } from "./championAbilities.js";
 import { createBattle, type AttackEvent, type Battle } from "./engine.js";
 import { BOMBS, JAM_PLAYER_SHARE, TICKS_PER_SECOND, jamSecondsOn } from "./stats.js";
 import { canJam, STRONGHOLD_TYPE } from "./targeting.js";
@@ -154,6 +155,33 @@ describe("a jammed tower", () => {
     const alone = heldFor(one);
     // 5 s into the 20 s one, a 6 s one changes nothing.
     expect(Math.abs(both("gj3", "gj0", 5 * TICKS_PER_SECOND) - alone)).toBeLessThanOrEqual(1);
+  });
+
+  it("never adds up with Gorgo's Ground Slam: slams inside the jam change nothing", () => {
+    const heldTo = (gorgo: boolean): { readonly end: number; readonly slammed: number } => {
+      // A Spurtz Cannon by a strong Town Hall that keeps Gorgo swinging beside it.
+      const battle = battleOf({
+        "1": { id: 1, t: 137, l: 1, X: 300, Y: 400 },
+        "2": { id: 2, t: 14, l: 10, X: 400, Y: 400 },
+      });
+      if (gorgo) {
+        const champion = { t: 1, l: 6, pl: powerForAbilities("G1", 3) };
+        battle.apply({ kind: "fling", t: 0, x: 250, y: 250, r: 60, monsters: {}, champion });
+      }
+      battle.apply(jam("gj2", 320, 420));
+      let end = 0;
+      let slammed = 0;
+      run(battle, 30 * TICKS_PER_SECOND, () => {
+        if (!jammed(battle).includes(1)) return;
+        end = battle.tick;
+        if (battle.abilityMarks?.().stunned.includes(1)) slammed += 1;
+      });
+      return { end, slammed };
+    };
+    const alone = heldTo(false);
+    const both = heldTo(true);
+    expect(both.slammed).toBeGreaterThan(0);
+    expect(both.end).toBe(alone.end);
   });
 
   it("goes on wearing its Candy Jar down, so jar and jam do not add up", () => {
