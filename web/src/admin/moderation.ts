@@ -101,10 +101,10 @@ const countryName = (code: string): string => {
   }
 };
 
-/** A chat room's key in words: "Map Room 2", "Inferno", "Philippines". */
 /** A report of a private message (`services/mail/messageReports.ts`), not of a chat line. */
 export const isPrivateMessage = (channel: string): boolean => channel.startsWith("mail:");
 
+/** A chat room's key in words: "Map Room 2", "Inferno", "Philippines". */
 export const roomLabel = (channel: string): string => {
   const mapRoom = /^chat:mr(\d)-global$/.exec(channel);
   if (mapRoom) return `Map Room ${mapRoom[1]}`;
