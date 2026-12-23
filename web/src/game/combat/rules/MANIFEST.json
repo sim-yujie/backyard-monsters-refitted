@@ -1,7 +1,7 @@
 {
   "files": {
     "brain.ts": "d2c7886a4178074e20e26fbb3c5a51cb2096d2a932402e3da0d440e346865061",
-    "brukkarg.ts": "c4a125805bb057a6b13df397af545565827529a2292a19f5f5b9c9d858e5d1ad",
+    "brukkarg.ts": "26004481b166d6c8e10a8f385a8f981f510e364de91a6aff7f60c069446183a4",
     "championAbilities.ts": "85ea1b247904cad64b304997fabce516bb348d6bd054a546accff6745e92a54b",
     "champions.ts": "09a37f4c851edbb83351dfe44ac6097cce0ae40e86066155d82e9ac57ea2edb7",
     "combatStatsData.ts": "f69407989f2efd148017a6f3a8746daf5fa1831220a8a489ec21f22ef28140ee",
@@ -37,5 +37,5 @@
     "yard.ts": "a5bae29467260bdcd7804755f6d5a8e6a99c97602e21503a1bb7f95c4806961e"
   },
   "count": 35,
-  "version": "ac35b0902f90c2b8"
+  "version": "7c8b3b4d4bdeffc1"
 }

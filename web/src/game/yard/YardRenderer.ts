@@ -174,8 +174,8 @@ export class YardRenderer {
     quality: () => yardLookQuality(),
     reducedMotion: prefersReducedMotion,
     reduceEffects: () => reduceEffects(),
-    groundIsSnow: () => currentGround() === "snow" || (this.yard !== null && isFrostYard(this.yard)),
-    groundIsGrassy: () => grassyGround(currentGround()) && !(this.yard !== null && isFrostYard(this.yard)),
+    groundIsSnow: () => (currentGround() === "snow" && this.yard?.swamp !== true) || (this.yard !== null && isFrostYard(this.yard)),
+    groundIsGrassy: () => grassyGround(currentGround()) && this.yard?.swamp !== true && !(this.yard !== null && isFrostYard(this.yard)),
     sound: (take, scene) => ambientSound().set(take.sounds, scene),
     silence: () => ambientSound().silence(),
   });
@@ -851,6 +851,7 @@ export class YardRenderer {
         : this.season === "christmas" || this.frostOn || this.frostFx?.kind === "thaw") &&
       this.yard !== null &&
       this.yard.kind !== "inferno" &&
+      this.yard.swamp !== true &&
       !prefersReducedMotion() &&
       !snowSwitchedOff();
     // A Snowstorm (living yard) lays more flakes and blows them (`YardSnowfall.blow`); Frostmaw's storm always.
@@ -901,7 +902,7 @@ export class YardRenderer {
   /** Lays (or takes away) the season's props round the plot (Thanksgiving, Christmas), for the yard on screen. */
   private dressYard(): void {
     const yard = this.yard;
-    const surface = yard !== null && yard.kind !== "inferno";
+    const surface = yard !== null && yard.kind !== "inferno" && yard.swamp !== true;
     const set =
       !surface ? null
       : this.season === "thanksgiving" ? thanksgivingDressUp(thanksgivingSkin())
@@ -952,6 +953,8 @@ export class YardRenderer {
     this.groundLaid = [yard.bounds, yard.seed || 1, ground, yard.kind === "inferno" ? "lava" : "grass"];
     // A Frostmaw yard of the Frozen Wasteland stands on snow (owner, 9 Dec 2026), attacked or in the editor.
     this.ground.setFrostYard(isFrostYard(yard));
+    // Brukkarg's event yards stand on the swamp (owner, 23 Dec 2026).
+    this.ground.setSwampYard(yard.swamp === true);
     this.ground.layout(...this.groundLaid);
     void this.ground.loadTiles();
     this.layVeil();

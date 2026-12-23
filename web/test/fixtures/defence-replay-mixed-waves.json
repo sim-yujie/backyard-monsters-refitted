@@ -18,7 +18,7 @@
     },
     "housedLost": 0,
     "left": false,
-    "rulesVersion": "ac35b0902f90c2b8",
+    "rulesVersion": "7c8b3b4d4bdeffc1",
     "hasReplay": true,
     "playable": true
   },
@@ -3805,7 +3805,7 @@
       },
       "housedLost": 0,
       "left": true,
-      "rulesVersion": "ac35b0902f90c2b8",
+      "rulesVersion": "7c8b3b4d4bdeffc1",
       "hasReplay": true,
       "playable": true
     },

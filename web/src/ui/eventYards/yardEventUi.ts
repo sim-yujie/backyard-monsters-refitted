@@ -1,4 +1,4 @@
-import type { EventYardLanded, EventYards, EventYardView, YardPrizeView } from "@/api/eventYards";
+import type { EventYardLanded, EventYards, EventYardView, YardEventKey, YardPrizeView } from "@/api/eventYards";
 import { artUrl } from "@/artUrl";
 import { classicLook } from "@/game/classicLook";
 import { buildPicture, buttonUrl } from "@/game/yard/buildButtonArt";
@@ -8,6 +8,7 @@ import { coinAmount, coinWords } from "@/ui/events/coinUi";
 import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
+import { brukkargPowersOf, MIST_SECONDS, ROOT_TOWER_NAME } from "@/game/combat/rules/brukkarg";
 import "@/ui/styles/eventYards.css";
 import "@/ui/styles/kit-modes.css";
 
@@ -122,6 +123,10 @@ export interface YardCardOptions {
   readonly scoreInBody?: boolean;
 }
 
+/** A yard's poison mist in a few words. */
+const mistNote = (baseid: string): string =>
+  `Mist: ${Math.round((brukkargPowersOf(baseid)?.mist ?? 0) * 100)}% health lost every ${MIST_SECONDS} seconds.`;
+
 /** Brukkarg War's top score: 25 waves and 5 yards (Flash's 5,025). */
 export const BRUKWAR_MAX_SCORE = 5_025;
 
@@ -160,6 +165,15 @@ export const scoreLine = (score: number, onBoard?: () => void, yardsWrecked?: nu
   return line;
 };
 
+/** What is new in each of Brukkarg War's yards, on its card before the attack (the rules: `rules/brukkarg.ts`). */
+export const BRUKWAR_YARD_NOTES: readonly string[] = [
+  "Twin Teslas hit 2 monsters at once.",
+  `Burning Lasers set monsters on fire. ${mistNote("902")}`,
+  `${ROOT_TOWER_NAME}s hold your monsters still. ${mistNote("903")}`,
+  `All 3 special towers. ${mistNote("904")}`,
+  `Your own yard, scrambled and a level up! ${mistNote("905")}`,
+];
+
 /** The Events card's body for a Brukkarg attack event. */
 export const yardCardBody = ({ yards, now, onAttack, onBoard, scoreInBody = true }: YardCardOptions): HTMLElement => {
   const body = el("div", "yard-card");
@@ -191,6 +205,8 @@ export const yardCardBody = ({ yards, now, onAttack, onBoard, scoreInBody = true
     hurt.append(damaged, repairs);
     info.append(hurt);
   }
+  const special = yards.event === "brukwar" ? BRUKWAR_YARD_NOTES[next.index - 1] : undefined;
+  if (special) info.append(el("p", "yard-next__note", special));
   const prize = nextPrize(yards);
   if (prize) {
     const line = el("div", "yard-next__prize");
@@ -223,11 +239,11 @@ export const yardCardBody = ({ yards, now, onAttack, onBoard, scoreInBody = true
 };
 
 /** The box under an attack's result: the yard wrecked or not, the event's count and the prize won. */
-export const eventYardResult = (landed: EventYardLanded): HTMLElement => {
+export const eventYardResult = (landed: EventYardLanded, event: YardEventKey): HTMLElement => {
   const box = el("div", `yard-result yard-result--${landed.won ? "won" : "standing"}`);
   const head = el("p", "yard-result__head");
   if (landed.won) head.append(el("span", "yard-track__check", "✓"), ` ${landed.beaten} of ${landed.total} yards wrecked!`);
-  else head.append(gameIcon("townhall", { size: 24, decorative: true }), " Town Hall still standing.");
+  else head.append(gameIcon("townhall", { size: 24, decorative: true }), event === "brukwar" ? " Deal 90% damage to win." : " Town Hall still standing.");
   box.append(head);
   if (!landed.won) box.append(el("p", "yard-result__hint", "Its damage stays for a day. Attack again!"));
   for (const prize of landed.prizes) {

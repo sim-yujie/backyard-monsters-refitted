@@ -29,6 +29,7 @@ import { artFor, BuildingCondition, type Yard, type YardBuilding } from "./yardM
 import { snowContactSprite } from "./snowContact";
 import { runeArtFor, runePulse, type RuneArt } from "./runeArt";
 import { USED_MARK_LIFT, usedMarkImage, usedMarkScale, usedMarkSize } from "./usedTrapMark";
+import { brukkargFlagOf, FLAG_SPOT, type BrukkargFlag } from "./brukkargFlag";
 import { classicTowerTier, tierPlateImage, tierPlateScale, tierPlateSpot } from "./classicTierPlates";
 import { bakeHelpGlow, glowAlpha, helpLook, liftAlpha, litTint, type BakedGlow, type GlowSource } from "./helpGlow";
 
@@ -179,6 +180,8 @@ interface BuildingView {
    */
   readonly plate: Sprite | null;
   readonly plateTier: number;
+  /** Brukkarg War's flag on a Twin Tesla or a Burning Laser (`brukkargFlag.ts`), in `markers`; null for any other. */
+  readonly flag: BrukkargFlag | null;
   /** True once the plate's picture is on it, or known never to come. */
   plateResolved: boolean;
   /** True once the real picture is on the sprite. */
@@ -490,6 +493,9 @@ export class YardBuildings {
         this.markers.addChild(plate);
       }
 
+      const flag = brukkargFlagOf(building.type, yard.brukkarg);
+      if (flag) this.markers.addChild(flag.sprite);
+
       const view: BuildingView = {
         building,
         art,
@@ -501,6 +507,7 @@ export class YardBuildings {
         fort,
         plate,
         plateTier,
+        flag,
         plateResolved: plate === null,
         // A building with no art row at all is named at once: nothing is coming.
         label: art ? null : this.addLabel(building),
@@ -627,6 +634,7 @@ export class YardBuildings {
         view.fort.front.visible = shown && view.fort.frontResolved;
       }
       if (view.plate) this.placePlate(view, view.plate, on);
+      if (view.flag) this.placeFlag(view, view.flag, on);
       if (view.helpGlow) view.helpGlow.visible = on;
       if (view.helpLift) view.helpLift.visible = on;
 
@@ -778,6 +786,7 @@ export class YardBuildings {
     if (!hidden) return;
     view.top.visible = false;
     if (view.plate) view.plate.visible = false;
+    if (view.flag) view.flag.sprite.visible = false;
     if (view.shadow) view.shadow.visible = false;
     if (view.contact) view.contact.visible = false;
     if (view.rune) view.rune.sprite.visible = false;
@@ -1314,6 +1323,18 @@ export class YardBuildings {
     plate.scale.set(this.plateScale);
   }
 
+  /** Stands Brukkarg's flag on a special tower, wherever it is and at the plate's size; gone once it is rubble. */
+  private placeFlag(view: BuildingView, flag: BrukkargFlag, on: boolean): void {
+    const texture = this.textures.get(flag.image);
+    if (texture && flag.sprite.texture !== texture) flag.sprite.texture = texture;
+    const building = view.building;
+    flag.sprite.visible =
+      on && texture !== null && texture !== undefined && view.damageStep < 4 && building.condition !== BuildingCondition.DESTROYED;
+    if (!flag.sprite.visible) return;
+    flag.sprite.position.set(building.worldX + FLAG_SPOT.x + view.offsetX, building.worldY + FLAG_SPOT.y + view.offsetY);
+    flag.sprite.scale.set(this.plateScale);
+  }
+
   /* ── Hit flash, for a live battle (#63) ─────────────────────────────── */
 
   /**
@@ -1410,7 +1431,8 @@ export class YardBuildings {
 
   /** The tint a building is drawn with: its damage step's, warmed while a visitor can help it. */
   private tintOf(view: BuildingView): number {
-    return litTint(DAMAGE_TINTS[view.damageStep] ?? 0xffffff, this.helpLit.get(view.building.id) ?? 0);
+    const own = view.flag && view.damageStep < 4 ? view.flag.tints[view.damageStep] : undefined;
+    return litTint(own ?? DAMAGE_TINTS[view.damageStep] ?? 0xffffff, this.helpLit.get(view.building.id) ?? 0);
   }
 
   /** Puts a building's help light on its sprites: the tint, and the glow's strength or its going. */

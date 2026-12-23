@@ -590,11 +590,18 @@ describe("the defence in the save (#195, #310)", () => {
 });
 
 describe("a Brukkarg event yard's outcome line (beta 12)", () => {
-  it("is won on its Town Hall, not on 90% damage", () => {
-    expect(eventYardOutcome("Brukkarg", true, 31)).toEqual({ outcome: "Victory! Brukkarg's Town Hall is down.", tone: "win" });
-    const standing = eventYardOutcome("Brukkarg", false, 95.6);
-    expect(standing.tone).toBe("lose");
-    expect(standing.outcome).toBe("Brukkarg's Town Hall still stands. Bring it down to win.");
-    expect(standing.outcome).not.toContain("90%");
+  it("Brukkarg War's is won on 90% damage, with the mark on the bar", () => {
+    expect(eventYardOutcome("brukwar", "Brukkarg", true)).toEqual({ outcome: "Victory! Brukkarg's yard is destroyed.", tone: "win", winAt: 90 });
+    expect(eventYardOutcome("brukwar", "Brukkarg", false)).toEqual({
+      outcome: "Brukkarg's yard still stands. Deal 90% damage to win.",
+      tone: "lose",
+      winAt: 90,
+    });
+  });
+
+  it("Creature Carnage's stays won on its Town Hall, with no word of 90%", () => {
+    expect(eventYardOutcome("carnage", "Brukkarg", true)).toEqual({ outcome: "Victory! Brukkarg's Town Hall is down.", tone: "win" });
+    const standing = eventYardOutcome("carnage", "Brukkarg", false);
+    expect(standing).toEqual({ outcome: "Brukkarg's Town Hall still stands. Bring it down to win.", tone: "lose" });
   });
 });

@@ -84,11 +84,14 @@ describe("after the attack", () => {
   });
 
   it("the end panel's box says the yard is wrecked and what it paid", () => {
-    const box = eventYardResult(landed);
+    const box = eventYardResult(landed, "brukwar");
     expect(box.textContent).toContain("3 of 5 yards wrecked!");
     expect(box.textContent).toContain("+25");
-    expect(eventYardResult(cleared).textContent).toContain("Cannon or crystal");
-    expect(eventYardResult({ ...landed, won: false, prizes: [] }).textContent).toContain("Town Hall still standing.");
+    expect(eventYardResult(cleared, "brukwar").textContent).toContain("Cannon or crystal");
+    const standing = { ...landed, won: false, prizes: [] };
+    expect(eventYardResult(standing, "brukwar").textContent).toContain("Deal 90% damage to win.");
+    expect(eventYardResult(standing, "brukwar").textContent).not.toContain("Town Hall");
+    expect(eventYardResult(standing, "carnage").textContent).toContain("Town Hall still standing.");
   });
 
   it("only the trophy earns the prize pop-up; the 5th yard's clear asks for the pick instead", () => {

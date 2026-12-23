@@ -118,7 +118,7 @@ export const YARD_EVENTS: readonly YardEventDefinition[] = [
   {
     key: "brukwar",
     title: "Brukkarg War",
-    text: "Hold off the Brukkarg waves, then hit back at their yards. Beat all 5: a Spurtz Cannon, a better cannon (Gold, then Black) or a crystal.",
+    text: "Hold off the Brukkarg waves; from wave 11 his catapult joins in. Then deal 90% damage to each of his yards. Beat all 5: a Spurtz Cannon, a better cannon (Gold, then Black) or a crystal.",
     days: 5,
     wavesPerYard: BRUKWAR_WAVES_PER_YARD,
     prizes: brukwarPrizes(),

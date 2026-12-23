@@ -604,7 +604,7 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
       if (target.eventYard) {
         yardLanded = eventYardLandedOf(response);
         noteEventYardLanded(yardLanded);
-        if (yardLanded) eventExtra = eventYardResult(yardLanded);
+        if (yardLanded) eventExtra = eventYardResult(yardLanded, target.eventYard.event);
       }
       let held: SavedInfo["result"] = null;
       if (target.wasteland) {
@@ -649,8 +649,8 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
           : {}),
         // A camp attack that did not become the Repeat attack plan (patch 8.2, 8.3).
         ...(missed ? { warn: missed } : {}),
-        ...(yardLanded
-          ? { result: { ...eventYardOutcome(target.name, yardLanded.won, yardLanded.damage), damage: yardLanded.damage } }
+        ...(yardLanded && target.eventYard
+          ? { result: { ...eventYardOutcome(target.eventYard.event, target.name, yardLanded.won), damage: yardLanded.damage } }
           : {}),
         ...(held ? { result: held } : {}),
         // A Descent fight the server's battle overruled: its outcome, not the screen's.

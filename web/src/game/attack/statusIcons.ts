@@ -58,7 +58,8 @@ export interface StatusEffect<T = CreepSnapshot> extends StatusIcon {
 
 /** Every effect with an icon, in the order the row shows them left to right. */
 export const STATUS_EFFECTS: readonly StatusEffect[] = [
-  { id: "poisoned", label: "Poisoned", stacks: (c) => c.poisonStacks ?? 0 },
+  // Fang's venom, or the poison mist of Brukkarg War's yards (`rules/brukkarg.ts`).
+  { id: "poisoned", label: "Poisoned", stacks: (c) => (c.poisonStacks ?? 0) || (c.misted ? 1 : 0) },
   { id: "burning", label: "Burning", stacks: (c) => (c.burning ? 1 : 0) },
   { id: "enraged", label: "Enraged", stacks: (c) => (c.enraged ? 1 : 0) },
   { id: "puttied", label: "Putty boost", stacks: (c) => (c.puttied ? 1 : 0) },

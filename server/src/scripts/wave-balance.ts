@@ -9,6 +9,7 @@
  *
  * `yards.jsonl`: one JSON object per line with `userid`, `th`, `buildingdata`,
  * `academy`, `champion`, `storedata`, `resources` (a main yard as saved).
+ * `--waves 10,15,25`: only these waves, each on its own, lost ones before them or not.
  * `--no-catapult`: Brukkarg War's waves without his catapult, for before/after.
  * Touches no database: a tuning aid only.
  */
@@ -40,11 +41,12 @@ const arg = (name: string, fallback: string): string => {
 const CATAPULT = !process.argv.includes("--no-catapult");
 
 /** How far one yard gets: waves beaten in a row, and the share of tries won on each wave fought. */
-export const runYard = (event: WaveEventDefinition, yard: YardLine, tries: number, now: number) => {
+export const runYard = (event: WaveEventDefinition, yard: YardLine, tries: number, now: number, only: readonly number[] = []) => {
   const defence = defenderForcesOf({ buildingdata: yard.buildingdata, academy: yard.academy, champion: yard.champion, storedata: yard.storedata, now });
   const wins: number[] = [];
   let beaten = 0;
   for (let wave = 1; wave <= event.waves.length; wave += 1) {
+    if (only.length > 0 && !only.includes(wave)) continue;
     let won = 0;
     for (let attempt = 0; attempt < tries; attempt += 1) {
       const plan = planWave({ event, wave, quarter: attempt % 4, ...(CATAPULT ? { townHall: yard.th } : {}) });
@@ -60,8 +62,8 @@ export const runYard = (event: WaveEventDefinition, yard: YardLine, tries: numbe
       if (waveBeaten(outcome)) won += 1;
     }
     wins.push(won / tries);
-    if (won === 0) break;
-    beaten = wave;
+    if (won === 0 && only.length === 0) break;
+    if (won > 0) beaten = wave;
   }
   return { beaten, wins };
 };
@@ -137,6 +139,7 @@ if (import.meta.main && process.argv.includes("--probe")) {
   const event = known && process.argv.includes("--flash") ? { ...known, waves: BRUKWAR_FLASH_WAVES } : known;
   if (!file || !event) throw new Error("usage: wave-balance.ts <yards.jsonl> --event <key>");
   const tries = Number(arg("tries", "4"));
+  const only = arg("waves", "").split(",").filter(Boolean).map(Number);
   const [shard, shards] = arg("shard", "0/1").split("/").map(Number);
   const now = Math.floor(Date.now() / 1000);
   const lines = readFileSync(file, "utf8").split("\n").filter(Boolean);
@@ -145,7 +148,7 @@ if (import.meta.main && process.argv.includes("--probe")) {
     if (index % shards !== shard) return;
     const yard = JSON.parse(line) as YardLine;
     const started = Date.now();
-    const { beaten, wins } = runYard(event, yard, tries, now);
+    const { beaten, wins } = runYard(event, yard, tries, now, only);
     const row = { userid: yard.userid, th: yard.th, real: yard.wmi1 ?? null, beaten, wins, ms: Date.now() - started };
     results.push(row);
     console.log(JSON.stringify(row));

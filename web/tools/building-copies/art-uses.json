@@ -3984,6 +3984,21 @@
   "frames": [],
   "strips": []
  },
+ "assets/buildings/roottower/top.t1.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/roottower/top.t1.destroyed@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/roottower/top.t1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
  "assets/buildings/siegefactory/anim.3d1@2x.webp": {
   "whole": false,
   "frames": [],

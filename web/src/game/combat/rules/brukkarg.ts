@@ -22,7 +22,7 @@
 
 /** Free in the props table, past the Frostmaw set (160-166). No player builds it. */
 export const ROOT_TOWER_TYPE = 170;
-export const ROOT_TOWER_NAME = "Root Tower";
+export const ROOT_TOWER_NAME = "Strangler Vine";
 export const ROOT_LEVELS = 5;
 
 /**

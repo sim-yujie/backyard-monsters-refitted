@@ -190,6 +190,12 @@ export class YardGround {
    * the tribe editor's Wasteland mode, whatever the season.
    */
   private frostYard = false;
+  /**
+   * One of Brukkarg's event yards (`Yard.swamp`, owner 23 Dec 2026): the
+   * painted swamp in both looks, whatever the season or the player's pick,
+   * which is never changed.
+   */
+  private swampYard = false;
   private terrain: Terrain = "grass";
   private ground: GroundId;
 
@@ -210,6 +216,7 @@ export class YardGround {
    */
   private spec(): GroundSpec {
     if (this.terrain === "lava") return LAVA;
+    if (this.swampYard) return GROUNDS.swamp;
     // A frost raid (or a Frostmaw yard) turns every ground to the Christmas snow, the player's pick or not.
     if (this.snowed) return classicLook() ? CLASSIC_SNOW : GROUNDS.snow;
     const picked = GROUNDS[this.ground];
@@ -220,7 +227,7 @@ export class YardGround {
 
   /** Christmas's darker outside and crisper edge: only where the snow is the season's (a grass ground under it). */
   private winterEdge(): boolean {
-    if (this.terrain !== "grass") return false;
+    if (this.terrain !== "grass" || this.swampYard) return false;
     return this.snowed || (this.season === "christmas" && GROUNDS[this.ground].grass === true);
   }
 
@@ -231,7 +238,7 @@ export class YardGround {
 
   /** Thanksgiving's leaves and recolour, on a grass ground only. */
   private autumn(): boolean {
-    return !this.snowed && this.season === "thanksgiving" && this.terrain === "grass" && GROUNDS[this.ground].grass === true;
+    return !this.snowed && !this.swampYard && this.season === "thanksgiving" && this.terrain === "grass" && GROUNDS[this.ground].grass === true;
   }
 
   /** The flat colour under the tiles. */
@@ -312,7 +319,7 @@ export class YardGround {
   async loadTiles(): Promise<boolean> {
     const bounds = this.bounds;
     if (!bounds || this.tiles) return this.tiles !== null;
-    const [season, terrain, ground, frost] = [this.season, this.terrain, this.ground, this.snowed];
+    const [season, terrain, ground, frost, swamp] = [this.season, this.terrain, this.ground, this.snowed, this.swampYard];
     const block = this.block();
 
     // Thanksgiving's fallen leaves come from the props picture; a ground
@@ -331,7 +338,7 @@ export class YardGround {
 
     // The season, the terrain or the ground changed while these were in
     // flight: the newer load lays its own.
-    if (season !== this.season || terrain !== this.terrain || ground !== this.ground || frost !== this.snowed || this.tiles) {
+    if (season !== this.season || terrain !== this.terrain || ground !== this.ground || frost !== this.snowed || swamp !== this.swampYard || this.tiles) {
       return this.tiles !== null;
     }
     // The yard was left (e.g. for the map) while these were in flight: there
@@ -388,6 +395,13 @@ export class YardGround {
   setFrostYard(on: boolean): void {
     if (on === this.frostYard) return;
     this.frostYard = on;
+    this.dropTiles();
+  }
+
+  /** One of Brukkarg's event yards, on the swamp or off it; set just before {@link layout}, as {@link setFrostYard}. */
+  setSwampYard(on: boolean): void {
+    if (on === this.swampYard) return;
+    this.swampYard = on;
     this.dropTiles();
   }
 

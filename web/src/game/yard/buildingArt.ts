@@ -4,6 +4,7 @@ import { hasInfernoTiers, tierArtFor, type TierArt } from "./buildingArtTiers";
 import type { ArtYardKind } from "./buildingCostData";
 import { FROSTMAW_BUILDING_ROWS } from "./frostmawArt";
 import { REVAMP_BUILDING_ROWS } from "./revampBuildings";
+import { ROOT_TOWER_ROWS } from "./rootTowerArt";
 import { REVAMP_DECORATION_ROWS } from "./revampDecorations";
 import { artUrl } from "../../artUrl";
 
@@ -88,6 +89,7 @@ const ROWS = indexOf([
   ...REVAMP_BUILDING_ROWS,
   ...REVAMP_DECORATION_ROWS,
   ...FROSTMAW_BUILDING_ROWS,
+  ...ROOT_TOWER_ROWS,
 ]);
 
 /**

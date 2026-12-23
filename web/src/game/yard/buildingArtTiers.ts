@@ -103,6 +103,7 @@ import type { TurretAim } from "./turretAim";
 import { TURRET_AIM } from "./turretAimData";
 import { CLASSIC_OWN_ART, OBSERVATORY_MODERN_ART } from "./revampBuildings";
 import { FROSTMAW_ART, FROSTMAW_CLASSIC_ART } from "./frostmawArt";
+import { ROOT_TOWER_ART, ROOT_TOWER_CLASSIC_ART } from "./rootTowerArt";
 
 /**
  * The towers whose new art players see with the Modern look: the 3D Cannon
@@ -1082,6 +1083,7 @@ const NEW_ART: Readonly<Record<number, readonly TierArt[]>> = {
   ...REVAMP_DECORATION_MODERN_ART,
   127: CAVERN_ART,
   ...FROSTMAW_ART,
+  ...ROOT_TOWER_ART,
 };
 
 /**
@@ -1184,7 +1186,7 @@ export const tierArtFor = (type: number, level: number, kind: ArtYardKind = "mai
   if (!newTowerArt()) {
     if (kind === "inferno") return pickTier(INFERNO_CLASSIC_OWN_ART[type], level);
     if (kind === "frost" && type in FROST_YARD_CLASSIC_ART) return pickTier(FROST_YARD_CLASSIC_ART[type], level);
-    return pickTier(CLASSIC_OWN_ART[type] ?? FROSTMAW_CLASSIC_ART[type], level);
+    return pickTier(CLASSIC_OWN_ART[type] ?? FROSTMAW_CLASSIC_ART[type] ?? ROOT_TOWER_CLASSIC_ART[type], level);
   }
   let looks: readonly TierArt[] | undefined;
   if (kind === "frost" && type in FROST_YARD_ART) {
