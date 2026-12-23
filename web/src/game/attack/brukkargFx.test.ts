@@ -3,7 +3,7 @@ import { Container, Texture } from "pixi.js";
 import { describe, expect, it } from "vitest";
 import type { CreepSnapshot } from "@/game/combat/rules";
 import { yardBounds } from "@/game/yard/YardGrid";
-import { CatapultWarning, MIST_PUFFS, MIST_PUFFS_LOW, ROOT_DOWN_TICKS, RootsFx, SwampMist, type RootedPlace } from "./brukkargFx";
+import { CatapultWarning, MIST_PUFFS, MIST_PUFFS_LOW, ROOT_DOWN_TICKS, RootsFx, SwampMist, WARN_FADE_TICKS, type RootedPlace } from "./brukkargFx";
 import { mistWords } from "./plugins/brukkargMist";
 import { statusesOf } from "./statusIcons";
 
@@ -23,7 +23,7 @@ describe("the catapult's red circle", () => {
       expect(warning.ground.bounds.width).toBeCloseTo(180, 0);
       expect(warning.ground.bounds.height).toBeCloseTo(90, 0);
     }
-    warning.draw([mark], 500);
+    warning.draw([mark], 340 + WARN_FADE_TICKS + 1);
     expect(empty(warning.ground)).toBe(true);
   });
 });

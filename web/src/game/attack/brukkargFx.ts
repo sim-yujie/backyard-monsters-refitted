@@ -14,8 +14,8 @@ import { artUrl } from "../../artUrl";
 /* ── The catapult's red circle ─────────────────────────────────────────── */
 
 const WARN_RED = 0xff2a1a;
-/** Ticks the circle takes to fade once the shot has landed. */
-const WARN_FADE_TICKS = 60;
+/** Ticks the circle takes to fade once the shot is fired: as long as its twigs or pebbles rain down (`planBombRain`). */
+export const WARN_FADE_TICKS = 380;
 const PULSE_TICKS = 40;
 
 export interface CatapultMark {
@@ -44,9 +44,10 @@ export class CatapultWarning {
     this.rim.clear();
     for (const { shot, at, rx, ry } of marks) {
       if (tick < shot.aimedAt || tick > shot.firesAt + WARN_FADE_TICKS) continue;
-      const fade = tick <= shot.firesAt ? 1 : 1 - (tick - shot.firesAt) / WARN_FADE_TICKS;
+      const fade = tick <= shot.firesAt ? 1 : 0.8 * (1 - (tick - shot.firesAt) / WARN_FADE_TICKS);
       const wave = this.reducedMotion ? 1 : 0.75 + 0.25 * Math.cos(((tick - shot.aimedAt) / PULSE_TICKS) * Math.PI * 2);
       this.ground.ellipse(at.x, at.y, rx, ry).fill({ color: WARN_RED, alpha: 0.26 * wave * fade });
+      this.rim.ellipse(at.x, at.y, rx, ry).fill({ color: WARN_RED, alpha: 0.13 * wave * fade });
       this.rim.ellipse(at.x, at.y, rx, ry).stroke({ width: 7, color: 0x3a0000, alpha: 0.45 * fade });
       this.rim.ellipse(at.x, at.y, rx, ry).stroke({ width: 4, color: WARN_RED, alpha: (0.6 + 0.4 * wave) * fade });
       const left = Math.max(0, (shot.firesAt - tick) / Math.max(1, shot.firesAt - shot.aimedAt));

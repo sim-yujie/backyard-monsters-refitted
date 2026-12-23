@@ -304,6 +304,9 @@ export const RAID_QUIET_MAX_MS = 3_000;
  */
 export const MAX_SOUND_PACE = 2;
 
+/** The still second at the head of a bomb's rain (`planBombRain`'s shortest delay), left out of Brukkarg's shots. */
+const RAIN_LEAD_TICKS = TICKS_PER_SECOND;
+
 /** The walking hop of a single-pose creep, in px, and its period in ticks. */
 const HOP_HEIGHT = 2;
 const HOP_PERIOD_TICKS = 12;
@@ -3866,13 +3869,16 @@ export class AttackBattleLayer {
     return shots.slice(this.shotsSeen).filter((shot) => shot.firesAt <= tick);
   }
 
-  /** Starts the rain of each shot fired since the last pass, as {@link noticeBombs} does a player's bomb. */
+  /**
+   * Starts the rain of each shot fired since the last pass, as {@link noticeBombs} does a player's bomb, but
+   * without the second a player's waits: the circle has warned for three.
+   */
   private noticeShots(battle: Battle, health: Readonly<Record<string, number>>, tick: number): void {
     for (const shot of this.shotsDue(battle, tick)) {
       this.shotsSeen += 1;
       const bomb = BOMBS.find((one) => one.id === shot.id);
       // Keys below zero: the player's own bombs count up from it.
-      if (bomb) this.rainBomb(-this.shotsSeen, bomb, shot, shot.firesAt, health, tick);
+      if (bomb) this.rainBomb(-this.shotsSeen, bomb, shot, shot.firesAt - RAIN_LEAD_TICKS, health, tick);
     }
   }
 
