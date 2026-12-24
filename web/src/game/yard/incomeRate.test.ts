@@ -88,6 +88,14 @@ describe("incomePerHour", () => {
     expect(incomePerHour(save, T0, "inferno")).toEqual({ r1: 720, r2: 1_440, r3: 0, r4: 0 });
   });
 
+  it("counts the outposts at the alliance's production factor, as the server pays them", () => {
+    const save = saveOf([], {
+      buildingresources: { t: T0, b1: { r1: 100, r2: 0, r3: 0, r4: 0 } },
+      alliancedata: { bonuses: { production: -5 } },
+    });
+    expect(incomePerHour(save, T0).r1).toBe(34_200);
+  });
+
   it("counts no outposts the server pays nothing for yet: no `t` on record", () => {
     const save = saveOf([], { buildingresources: { b1234: { r1: 10, r2: 4, r3: 0, r4: 1 } } });
     expect(incomePerHour(save, T0)).toEqual({ r1: 0, r2: 0, r3: 0, r4: 0 });

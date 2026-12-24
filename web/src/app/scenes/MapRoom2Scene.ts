@@ -90,7 +90,7 @@ import {
   type RangeSource,
 } from "@/game/maproom/attackRange";
 import { mainYardRange, outpostRange, withExtraReach } from "@/game/maproom/rules/range";
-import { currentAllianceBonuses, setCurrentAllianceBonuses } from "@/game/alliance/allianceBonuses";
+import { currentAllianceBonuses, productionFactorOf, setCurrentAllianceBonuses } from "@/game/alliance/allianceBonuses";
 import { countMatches, openingFilter, sameFilter, writeIdleOnly, type FilterCount, type MapFilter } from "@/game/maproom/mapFilter";
 import { IdleTour, recallIdleRun, rememberIdleRun, type KeptIdleRun } from "@/game/maproom/idleTour";
 import { isPhoneLayout } from "@/ui/phoneLayout";
@@ -1209,7 +1209,7 @@ export class MapRoom2Scene implements Scene {
       const painted = wanted && !plainMapHere();
       this.renderer.setPaintedMap(painted);
       noteInfo("painted", painted);
-      this.income = new IncomePrediction(base.buildingresources, base.resources);
+      this.income = new IncomePrediction(base.buildingresources, base.resources, productionFactorOf(base.alliancedata));
       this.incomeCap = storageCapOf(base);
       this.clockOffset = base.currenttime - Date.now() / 1000;
 
@@ -2028,7 +2028,7 @@ export class MapRoom2Scene implements Scene {
       if (!this.context) return;
       this.ownSave = base;
       setCurrentAllianceBonuses(base.alliancedata);
-      this.income = new IncomePrediction(base.buildingresources, base.resources);
+      this.income = new IncomePrediction(base.buildingresources, base.resources, productionFactorOf(base.alliancedata));
       this.incomeCap = storageCapOf(base);
       this.clockOffset = base.currenttime - Date.now() / 1000;
       this.showResources(base.resources ?? {}, base.credits);
