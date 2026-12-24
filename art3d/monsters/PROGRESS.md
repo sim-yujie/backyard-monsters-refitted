@@ -1,6 +1,6 @@
 # Normal monsters in 3D: progress (newest at the bottom)
 
-Weekly amount of astra left at 04:35: 16% (no new monster below 10%). Still to do: every monster on the list has a 3D sheet. Running: Balthazar round 2, Rezghul round 3 (back).
+Weekly amount of astra left at 04:52: 16% (no new monster below 10%). Still to do: nothing: all 28 sheets are done.
 
 Better or worse is judged against today's painting at real battle size. Pictures: `<monster>/review/` (compare-1x.png = battle size, painting above
 3D, all headings; compare-4x-all-rows.jpg; portrait-vs-3d.jpg; films painting left, 3D right).
@@ -36,3 +36,32 @@ Better or worse is judged against today's painting at real battle size. Pictures
 | 03:49 | Zagnoid IC2 | 12 min | 1 | About equal: fringe, white fangs, red arms and the ball crown read at once; the cut-off block shadow of the painting is gone | neck curve and a deeper lunge added by hand at 04:01, still less long than painted because the cell ends there; from behind the fringe looks like a mop; more ochre than yellow, and less wet shine since the white streak was taken out | zagnoid/review |
 | 04:35 | King Wormzer IC8 | 10 min | 1 | Better: cyan eyes, open maw with red tongue, green screen and steel drills read at every front and side heading; outline 80 to 88% the same as painted | from behind plainer, with stripes instead of muscles; drills are grey steel with dark red stains now (portrait), so less red at battle size than painted; drills reach less far in the strike | king-wormzer/review |
 | 04:47 | Rezghul C19 | 36 min | 3 | About equal: maw and white fangs read more clearly from the front and sides; ghost body with its vortex as painted; a clear row of pale spikes down the back now. From behind the painting is still a little better | the back still has feather-like tufts and less muscle than painted; a pale brown where the painting is fiery orange; the arms reach less far in the strike | rezghul/review |
+
+## Checked in the test game (25 Dec, about 05:00)
+
+- One of each monster (27; gold D.A.V.E. is not drawn by the game) in one battle: all 27 sheets load, all land and fight. The only error was a missing
+  small icon for Slimeattikus's mini, which the test itself had put in the army list. A mixed army of 18 kinds, painted and 3D: no errors in either.
+- Seen in the game: walking and fighting. Idle seen in the game only for D.A.V.E. in the pen; for the others from the kit's idle films.
+- Steadiness, measured on the sheets: the body moves less from frame to frame than painted for 22 of 28 sheets (more for Pokey, Eye-ra, Project X,
+  the mini, Teratorn and Zafreeti, by at most 0.8 px). But the lowest foot rises 2 to 3 px in the walk of Malphus, Bandito, Crabatron,
+  Sabnox and Fink, where the painting always keeps a foot down. Foot sliding against the walking speed is not measured.
+- `battle-inferno/` has no Spurtz in it (the test battle leaves Inferno monsters out); `battle-inferno-2/` has Spurtz and Zagnoid.
+
+## Size (28 sheets each)
+
+| Quality | 3D | Painted |
+|---|---|---|
+| High (4x) | 110.3 MB | 76.0 MB |
+| Medium (2x) | 35.4 MB | 23.0 MB |
+| Low (1x) | 11.0 MB | 6.8 MB |
+
+A 3D sheet also takes about two thirds more graphics memory, because of the 8 idle rows (twice as much for Teratorn and Vorg).
+
+## A merge would still need
+
+- Turning the development switch into the normal Modern look (`monsters3dTrial.ts`), or a player setting.
+- Frost copies for Pokey, Eye-ra, Ichi, Fang, Brain, Crabatron, Teratorn and Vorg: without them a frost fight must keep the paintings.
+- No art version number: the files have new names. After the first release a changed sheet needs a new name or a version.
+- The sheets go out with the game server's `/assets` and reach the cdn address from there; no separate upload found in the docs.
+- The credits page (`site/src/pages/credits.astro`) speaks of painted monsters; it needs a line on the 3D ones. `web/credits.html` still fits.
+- The painted sheets must stay as long as the frost fights use them.

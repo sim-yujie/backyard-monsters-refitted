@@ -19,6 +19,7 @@ const ARMY = JSON.parse(process.env.ARMY ?? '{"C1":10,"C12":3,"C14":4}');
 const { browser, card } = await launchOnGpu(chromium, { args: ["--mute-audio"] });
 console.log("card", card);
 const sheets = new Set();
+const problems = [];
 let video;
 try {
   const context = await browser.newContext({ viewport: { width: W, height: H }, recordVideo: { dir: out, size: { width: W, height: H } } });
@@ -26,7 +27,10 @@ try {
   const page = await context.newPage();
   video = page.video();
   const t0 = Date.now();
-  page.on("response", (r) => { if (/(pokey|dave|teratorn)-/.test(r.url())) sheets.add(`${r.status()} ${r.url().replace(/^.*\/assets\//, "")}`); });
+  page.on("response", (r) => { if (/monsters\/.*-(3d|anim)(@|\.)/.test(r.url())) sheets.add(`${r.status()} ${r.url().replace(/^.*\/assets\//, "")}`); });
+  page.on("console", (m) => { if (m.type() === "error") problems.push(`console: ${m.text().slice(0, 200)}`); });
+  page.on("pageerror", (e) => problems.push(`page: ${String(e).slice(0, 200)}`));
+  page.on("response", (r) => { if (r.status() >= 400) problems.push(`${r.status()} ${r.url().slice(0, 160)}`); });
   const shot = (k) => page.screenshot({ path: `${out}${which}-${k}.png` });
   try {
     await page.goto(`http://localhost:5511/${which === "3d" ? "?monsters3d=1" : ""}`);
@@ -59,3 +63,5 @@ try {
 }
 if (video) renameSync(await video.path(), `${out}${which}.webm`);
 console.log([...sheets].join("\n"));
+console.log(`problems: ${problems.length}`);
+for (const p of new Set(problems)) console.log(`PROBLEM ${p}`);
