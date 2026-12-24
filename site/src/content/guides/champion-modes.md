@@ -2,7 +2,7 @@
 title: Champion Modes
 description: "Offensive, Hybrid or Defensive: choose what your champion goes for when it attacks."
 topic: Monsters and champions
-order: 11
+order: 12
 icon: /images/guides/champion-modes-card.webp
 updated: 2026-12-23
 ---

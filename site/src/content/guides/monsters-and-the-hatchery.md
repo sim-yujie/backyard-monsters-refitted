@@ -2,9 +2,9 @@
 title: Monsters and the Hatchery
 description: "Pokeys are already unlocked. To make more, you need Goo and room in Monster Housing."
 topic: Monsters and champions
-order: 9
+order: 10
 icon: /images/monsters/C1.webp
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 <span id="your-first-monster-the-pokey"></span><span id="every-monster-building-has-its-own-window"></span>
@@ -21,6 +21,8 @@ Tap the **Hatchery** itself. On **Hatch**, pick a Pokey and choose how many to a
 
 Each Hatchery has its own queue until you build a **Hatchery Control Centre**. Then you can run them together and save an army as a preset.
 
+![A queue in the Hatchery Control Centre: four D.A.V.E. and an Eye-ra hatching, more waiting](/images/guides/hatchery-queue.webp)
+
 **Clear all** refunds the Goo for monsters still waiting. The one hatching keeps going.
 
 [How to save and send a preset](/guides/hatchery-control-centre/)
@@ -32,6 +34,10 @@ If hatching stops with monsters still in the queue, check **Monster Housing**. B
 ## Unlock new monsters in the Monster Locker
 
 Spend Putty in the **Monster Locker** to unlock one type at a time. If you can’t unlock the one you want, check the Locker level it needs.
+
+Once you have unlocked a monster, pick it and switch from **Stats** to **Story** to read about it.
+
+![The story of D.A.V.E. in the Monster Locker](/images/guides/monster-story.webp)
 
 ## A few early monsters
 

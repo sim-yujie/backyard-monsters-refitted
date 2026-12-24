@@ -2,7 +2,7 @@
 title: Moloch's raids on your Inferno yard
 description: When to expect Moloch and how his army grows with your Inferno level.
 topic: Raids and the map
-order: 17
+order: 19
 icon: /images/guides/moloch-card.webp
 updated: 2026-12-23
 ---
