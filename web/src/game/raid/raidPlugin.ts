@@ -1,4 +1,5 @@
 import { raidApi, type RaidApi } from "@/api/raid";
+import { classicLook } from "@/game/classicLook";
 import type { AttackPlugin } from "@/game/attack/attackPlugins";
 import { battlePlugin } from "@/game/attack/plugins/battle";
 import { raidSheetQueue } from "@/game/attack/sheetQueue";
@@ -6,6 +7,7 @@ import { MOLOCH_RAID_GONE } from "@/game/inferno/emergenceText";
 import { isMolochRaid } from "@/game/inferno/molochRaid";
 import { CHRISTMAS_GIFT_TYPE, GIFT_BANNER, GIFT_BANNER_MS } from "@/game/gift/christmasGift";
 import { followGiant } from "@/game/gift/followGiant";
+import { warmGiantPokey } from "@/game/gift/giantPokey";
 import { TROJAN_HORSE_TYPE } from "@/game/trojan/trojanHorse";
 import { TRAP_BANNER, TRAP_BANNER_MS } from "@/game/trojan/trojanText";
 import { waveStripLine } from "@/game/waves/waveText";
@@ -171,6 +173,7 @@ export const createRaidPlugin =
       // The Christmas present (beta 13): torn open under its own banner, the
       // view on it, then on the giant all the way to the yard.
       banner.textContent = GIFT_BANNER;
+      warmGiantPokey(classicLook());
       // The giant lands a second into the fight: the clock waits for the banner.
       session.hold(true);
       const present = Object.values(run.fight.yard.buildingdata).find((building) => building.t === CHRISTMAS_GIFT_TYPE);

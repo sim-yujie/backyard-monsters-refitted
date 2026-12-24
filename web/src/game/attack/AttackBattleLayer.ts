@@ -135,6 +135,7 @@ import { jumpLift } from "./jumpFx";
 import { RaiseFx, riseDrop, saturationMatrix, zombieSaturation, type ZombieAt } from "./raiseFx";
 import { classicLook } from "@/game/classicLook";
 import { deviceTextureLimit, sheetResolution } from "@/game/quality";
+import { GiantPokeyTextures } from "@/game/gift/giantPokey";
 import { errorWords, pictureName, reportGraphicsProblem } from "@/game/graphicsLog";
 import { copyCell, gpuTextureLimit, reportCutFailed } from "@/game/textureLimit";
 import { MONSTER_SPRITES, type MonsterAnimation, type MonsterSheet } from "./monsterSpriteData";
@@ -1090,6 +1091,8 @@ export class AttackBattleLayer {
   private readonly splats: Splat[] = [];
   /** Each raid's giant seen this battle and its drawn size, for its burst, which comes when its view may be gone. */
   private readonly giants = new Map<number, number>();
+  /** A giant's own pictures, made with the first giant. */
+  private giantTextures: GiantPokeyTextures | null = null;
   private readonly gibPool: Sprite[] = [];
   private readonly ringFx = new RingFx(this.effects);
   private readonly damageApplied = new Map<number, number>();
@@ -2181,6 +2184,7 @@ export class AttackBattleLayer {
       layer.destroy({ children: true });
     }
     this.textures.destroy();
+    this.giantTextures?.destroy();
     // The fight is gone: what its sheets still had waiting is not fetched.
     this.sheetQueue?.dropWaiting();
   }
@@ -3040,7 +3044,9 @@ export class AttackBattleLayer {
         reducedMotion: this.reducedMotion,
         classic: this.classic,
       });
-      const cell = this.textures.frame(sheet, layout.column, layout.row, true);
+      const cell =
+        (creep.giantSize !== undefined ? this.giantFrame(creep, layout) : null) ??
+        this.textures.frame(sheet, layout.column, layout.row, true);
       if (cell) {
         if ((view.cellKey !== layout.key || body.texture !== cell) && !held) {
           view.cellKey = layout.key;
@@ -3084,6 +3090,13 @@ export class AttackBattleLayer {
     const barY = Math.round(top - bar.gap);
     view.barBack.position.set(barX, barY);
     view.barFront.position.set(barX, barY);
+  }
+
+  /** The giant Pokey's own sharper cell, once it is in; null draws the ordinary one. */
+  private giantFrame(creep: Pick<CreepSnapshot, "monsterId">, layout: CreepLayout): Texture | null {
+    if (creep.monsterId !== "C1") return null;
+    this.giantTextures ??= new GiantPokeyTextures(this.sheetQueue?.loader ?? loadSheet);
+    return this.giantTextures.frame(this.classic, layout.column, layout.row);
   }
 
   /** Creep `id` as this frame's engine list has it, else as its view last saw it; null for none (-1). */
