@@ -1,0 +1,51 @@
+/* Cats as pictures in a typing box (beta 13; `ui/emoji/catPictures.ts`).
+   Fetched with the first cat, never with the game itself. */
+
+/* 256 blank characters, one and a half letters wide (tools/emoji/cat-font.py). */
+@font-face {
+  font-family: "BYM Emoji Cats";
+  src: url("/fonts/emoji-cats/emoji-cats.woff2") format("woff2");
+  unicode-range: U+EE00-EEFF;
+}
+
+/* Over the box, as large as its words' room. */
+.emoji-cats {
+  position: absolute;
+  overflow: hidden;
+  color: transparent;
+  text-shadow: none;
+  pointer-events: none;
+}
+
+:disabled + .emoji-cats {
+  opacity: 0.5;
+}
+
+.emoji-cats__words {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+/* One line, in the middle of the box's height, as an input keeps it. */
+.emoji-cats--line {
+  display: flex;
+  align-items: center;
+}
+
+.emoji-cats--line > .emoji-cats__words {
+  flex: none;
+  min-width: 100%;
+  white-space: pre;
+}
+
+.emoji-cats--lines > .emoji-cats__words {
+  width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+/* The padding makes room for the picture and leaves the line as it is. */
+.emoji-cats__cat {
+  padding-block: 0.3em;
+  background: center / 1.4em 1.4em no-repeat;
+}
