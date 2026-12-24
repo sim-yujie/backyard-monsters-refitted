@@ -37,6 +37,9 @@ def build():
             tree.links.new(bump.outputs["Normal"], shader.inputs["Normal"])
         return m
     gold = wash("Honey", "57240a","965f0c","edc133",.31)
+    # Rough enough that the cool rim light does not mirror as a white streak on the flank.
+    gold.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = .52
+    gold.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = .16
     red = wash("Coral", "410b19","83101d","dc655c")
     straw = wash("Straw", "562009","a46915","f2cc64",.24)
     lamp = wash("Lantern", "e76c13","ffcc30","fffdbc",.76,.25)
