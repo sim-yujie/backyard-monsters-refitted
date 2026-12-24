@@ -61,7 +61,13 @@ try {
     await page.getByRole("button", { name: "Play", exact: true }).click();
     await page.getByRole("button", { name: "Map", exact: true }).waitFor({ timeout: 90000 });
     await page.waitForTimeout(5000);
-    if (process.env.STOP === "yard") { await shot("yard"); }
+    if (process.env.STOP === "yard") {
+      // The pen at home, zoomed in on PEN_X, PEN_Y; the film shows its monsters idle.
+      const x = Number(process.env.PEN_X ?? 420), y = Number(process.env.PEN_Y ?? 330);
+      for (let i = 0; i < Number(process.env.CLOSE ?? 0); i++) { await page.mouse.move(x, y); await page.mouse.wheel(0, -240); await page.waitForTimeout(250); }
+      for (let i = 0; i < 4; i++) { await page.waitForTimeout(700); await shot(`yard${i}`); }
+      await page.waitForTimeout(SECONDS * 1000);
+    }
     else {
       await page.evaluate((army) => globalThis.__attackDock("baiter", army), ARMY);
       await page.waitForTimeout(9000);
@@ -71,6 +77,8 @@ try {
         for (let i = 0; i < Math.abs(ZOOM); i++) { await page.mouse.move(800, 420); await page.mouse.wheel(0, ZOOM > 0 ? -240 : 240); await page.waitForTimeout(250); }
         const steps = (await import("./steps.mjs")).default;
         await steps(page, shot);
+        // CLOSE=n: zoom in on the landing spot once the army is down.
+        for (let i = 0; i < Number(process.env.CLOSE ?? 0); i++) { await page.mouse.move(Number(process.env.DROP_X ?? 420) + 40, Number(process.env.DROP_Y ?? 470)); await page.mouse.wheel(0, -240); await page.waitForTimeout(150); }
         writeFileSync(`${out}${which}.drop`, String(Date.now() - t0));
         for (let i = 1; i <= SECONDS; i++) { await page.waitForTimeout(1000); if (i % 2 === 0) await shot(`t${String(i).padStart(2, "0")}`); }
       }

@@ -1,6 +1,6 @@
 # Normal monsters in 3D: progress (newest at the bottom)
 
-Stopped at 05:42 with 11% of the weekly astra amount left (stop line 10%). All 28 sheets are done; seven had one more round after 04:54, six more were corrected by hand.
+Finished 05:52. Astra stopped at 05:42 with 11% of the weekly astra amount left (stop line 10%). All 28 sheets are done; six had one more round after 04:54, others were corrected by hand (times in the table).
 
 Better or worse is judged against today's painting at real battle size. Pictures: `<monster>/review/` (compare-1x.png = battle size, painting above
 3D, all headings; compare-4x-all-rows.jpg; portrait-vs-3d.jpg; films painting left, 3D right).
@@ -35,7 +35,7 @@ Better or worse is judged against today's painting at real battle size. Pictures
 | 03:55 | Malphus IC3 | 15 min | 1 | Better: red eyes, sabre tusks and orange belly read at every front and side heading where the painting is dark and crowded; the painting's cut-off block shadow is gone | step lengthened as far as the picture cell allows at 05:46; further round: head shows over a lower mane from behind, muscled back below it at 05:15; walk turned the right way round (feet slid forward) and stride lengthened at 05:08; torso shorter and stockier than the portrait's; no drool; in the strike the arms are hidden from the front | malphus/review |
 | 04:23 | Valgos IC4 | 10 min | 1 | Better: the big red mouth, ivory tusks and orange eye balls read at every front and side heading; the painting's broken-off shadow pieces are gone | steps twice as long at 05:46; from behind the back spikes look like flat blue leaves; the lunge reaches less far than painted | valgos/review |
 | 02:50 | Brain C9 | 43 min | 3 + 1 | Better: burning face and green claws read at every front and side heading; long winding coils with a middle groove; the painted sheet has see-through holes in the brain on many headings, ours has none. From behind about equal | steps twice as long at 05:46; front hands now paw the right way round at 05:09; coils re-coloured to the painted magenta at 03:46 (the colour step still calls the average hue 18 degrees too pink; by eye the coils match); the coils are smoother than the portrait's lumpy ones; feet sit in a different place than painted, so outlines overlap only about 55% (height and mass match) | brain/review |
-| 03:00 | Vorg C16 | 21 min | 2 | Better: white eyes and tusks read more clearly; legs and wings are whole at every heading (the painted sheet has torn-off legs and wings at several) | clearer light and dark on the spines, rounder rump by hand at 05:46; light and dark on the spines is softer than painted, so it looks a little matt; from straight behind the body is boxy | vorg/review |
+| 03:00 | Vorg C16 | 21 min | 2 | Better: white eyes and tusks read more clearly; legs and wings are whole at every heading (the painted sheet has torn-off legs and wings at several) | clearer light and dark on the spines, rounder rump by hand at 05:46; the painted spines are still a little glossier; the back row of gold plates reads as a yellow stripe from straight behind | vorg/review |
 
 ## Checked in the test game (25 Dec, 05:00 to 05:30)
 
@@ -49,15 +49,15 @@ Better or worse is judged against today's painting at real battle size. Pictures
   measured on the picture, where a foot moves down as it steps towards the viewer. On the models a foot stays on the ground. The real fault was that Malphus,
   Crabatron and Fink stepped BACKWARDS (and Brain's hands pawed backwards); corrected.
 - Sliding: how far a standing foot moves back per picture, against how far the monster moves at level 1 (1x pixels): Bandito 2.6 of 2.0, Octo-ooze 2.2 of 2.8,
-  Malphus 2.1 of 6.4, Crabatron 1.5 of 2.0, Fink 1.3 of 2.6, Fang 1.1 of 2.2, Valgos 1.0 of 4.0, Ichi 0.9 of 2.4, Brain 0.7 of 4.0, Project X 0.7 of 1.8;
-  D.A.V.E.'s tracks 3.6 of 1.6. So all slide a little and Malphus, Valgos and Brain the most. Bolt, Sabnox, Grokus, Eye-ra and the worms creep and have no step to
+  Malphus 2.4 of 6.4, Crabatron 1.5 of 2.0, Fink 1.3 of 2.6, Fang 1.1 of 2.2, Valgos 2.1 of 4.0, Ichi 0.9 of 2.4, Brain 1.5 of 4.0, Project X 0.7 of 1.8;
+  D.A.V.E.'s tracks 3.6 of 1.6. So all slide a little and Malphus and Brain the most. Malphus cannot step further: his feet reach the edge of the picture cell. Bolt, Sabnox, Grokus, Eye-ra and the worms creep and have no step to
   match. The paintings were not measured.
 
 ## Size (28 sheets each)
 
 | Quality | 3D | Painted |
 |---|---|---|
-| High (4x) | 110.1 MB | 76.0 MB |
+| High (4x) | 110.8 MB | 76.0 MB |
 | Medium (2x) | 35.4 MB | 23.0 MB |
 | Low (1x) | 11.0 MB | 6.8 MB |
 
@@ -71,6 +71,8 @@ Better or worse is judged against today's painting at real battle size. Pictures
   painting. Tried on Zafreeti, the biggest: `zafreeti-3d-battle*.png`, switch `?monsters3d=lean`: 4864 x 2112 instead of 4864 x 3520 at 2x (55 MB instead
   of 91), same pictures in walk and strike, no errors. In a battle a monster that stands and waits is then still, as the paintings are today.
   Price: about 60% more monster picture files on the server; a player downloads the full file only for the monsters in their own pen.
+  All of them in one command (not done; about 95 MB of files, 110 with the frost copies): `art3d/monsters/kit/work/venv/bin/python art3d/monsters/kit/battle.py`
+  (names after it make only those, `--dry` only prints sizes). It covers the frost copies too. All 28 sheets together at 2x: 999 MB with idle rows, 594 without.
   The trial uses the battle file at home as well; a real version must ask for the full file there. Other choice: 4 idle rows instead of 8, +33% memory, choppier idle.
 
 ## A merge would still need
