@@ -356,11 +356,11 @@ describe("the swamp mist", () => {
 });
 
 describe("the table of yards", () => {
-  it("gives each power to the yards that teach it (owner)", () => {
+  it("keeps each power from the yard that first shows it (owner)", () => {
     expect(BRUKKARG_YARD_POWERS).toEqual({
       "901": { twinTesla: true },
-      "902": { burningLaser: true, mist: 0.02 },
-      "903": { mist: 0.03 },
+      "902": { twinTesla: true, burningLaser: true, mist: 0.02 },
+      "903": { twinTesla: true, burningLaser: true, mist: 0.03 },
       "904": { twinTesla: true, burningLaser: true, mist: 0.04 },
       "905": { twinTesla: true, burningLaser: true, mist: 0.025 },
       // The bonus yards (owner, 24 Dec 2026): exactly as the fifth.

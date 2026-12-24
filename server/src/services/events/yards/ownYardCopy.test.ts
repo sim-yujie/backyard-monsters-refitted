@@ -103,11 +103,11 @@ describe("the scramble", () => {
 });
 
 describe("its Root Towers", () => {
-  test("two on free ground among the towers, at the copy's Town Hall, the same every time", () => {
+  test("four on free ground among the towers, at the copy's Town Hall, the same every time", () => {
     const before = JSON.stringify(SANDBOX.buildingdata);
     const yard = buildingsOf(SANDBOX);
     const roots = rootsOf(yard);
-    expect(roots).toHaveLength(2);
+    expect(roots).toHaveLength(4);
     const hall = Object.values(yard).find((one) => one.t === 14)!.l!;
     for (const one of roots) {
       expect(one.l).toBe(rootTowerLevelFor(hall));
@@ -123,7 +123,7 @@ describe("its Root Towers", () => {
     for (const list of [[at(14, 1, -65, -65), at(21, 1, 200, 0)], [at(14, 1, -65, -65)], []]) {
       const yard = buildingsOf({ buildingdata: yardOf(list) });
       const roots = rootsOf(yard);
-      expect(roots).toHaveLength(2);
+      expect(roots).toHaveLength(4);
       for (const one of roots) {
         expect(one.l).toBe(1);
         expect(inPlot(one, 0)).toBe(true);
@@ -149,7 +149,7 @@ describe("its Root Towers", () => {
     for (const type of [24, 28, 17]) {
       const save = { buildingdata: yardOf([hall, ...clear(fill(type, 20))]) };
       const yard = buildingsOf(save);
-      expect(rootsOf(yard)).toHaveLength(2);
+      expect(rootsOf(yard)).toHaveLength(4);
       expect(overlapsOf(yard, rootsOf(yard))).toEqual([]);
       expect(Object.values(yard).some((one) => one.t === 14)).toBe(true);
     }

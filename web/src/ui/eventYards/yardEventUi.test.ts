@@ -91,7 +91,7 @@ describe("the Events card's yard block", () => {
     const body = yardCardBody({ yards: beaten(5), now: NOW, onAttack });
     expect(body.querySelector(".yard-card__done")!.textContent).toBe("✓ All 5 yards wrecked!");
     expect(body.querySelector(".yard-next__kicker")!.textContent).toBe("Bonus 1");
-    expect(body.querySelector(".yard-next__note")!.textContent).toContain("another player's yard. Towers 1 level up.");
+    expect(body.querySelector(".yard-next__note")!.textContent).toContain("another player's yard. Towers 1 level up, 5 Strangler Vines.");
     expect(body.querySelector(".yard-next__prize")!.textContent).toBe("Prize:+40");
     (body.querySelector(".yard-next__attack") as HTMLButtonElement).click();
     expect(onAttack).toHaveBeenCalledWith(expect.objectContaining({ baseid: "916" }));

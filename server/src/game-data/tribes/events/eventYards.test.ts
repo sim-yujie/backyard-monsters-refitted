@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { ROOT_TOWER_TYPE, brukkargPowersOf } from "../../../game-rules/combat/brukkarg.js";
+import { COPY_ROOT_TOWERS, ROOT_TOWER_TYPE, brukkargPowersOf } from "../../../game-rules/combat/brukkarg.js";
 import { defenderForcesOf } from "../../../game-rules/combat/defence.js";
 import { replayAttack } from "../../../game-rules/combat/replay.js";
 import { ticks } from "../../../game-rules/combat/stats.js";
@@ -83,6 +83,11 @@ describe("the Brukkarg fortresses (beta 12, scripts/brukkarg-yard-design.ts)", (
       if (powers?.twinTesla) expect(count(yard, 25)).toBeGreaterThan(0);
       if (powers?.burningLaser) expect(count(yard, 23)).toBeGreaterThan(0);
     }
+    // A power stays once it has shown, and every yard has one Root Tower more (owner, 24 Dec 2026).
+    const run = ["901", "902", "903", "904", "905", "916", "917", "918"];
+    expect(run.map((id) => brukkargPowersOf(id)?.twinTesla === true)).toEqual(run.map(() => true));
+    expect(run.map((id) => brukkargPowersOf(id)?.burningLaser === true)).toEqual(run.map((id) => id !== "901"));
+    expect(run.slice(4).map((id) => COPY_ROOT_TOWERS[id])).toEqual([4, 5, 6, 7]);
     for (const yard of creatureCarnageBases) {
       expect(count(yard, ROOT_TOWER_TYPE)).toBe(0);
       expect(brukkargPowersOf(yard.baseid)).toBeUndefined();

@@ -190,7 +190,7 @@ if (import.meta.main) {
       const own = JSON.parse(line) as { userid: number; buildingdata: Record<string, Record<string, unknown>>; academy: unknown; champion: unknown };
       const plain = Object.fromEntries(Object.entries(own.buildingdata).map(([id, b]) => [id, { ...b, st: undefined }]));
       const save = { buildingdata: plain, academy: own.academy, champion: own.champion, resources: {} } as unknown as SaveData;
-      const copy = structuredClone(rules === "before" ? save : copyOfOwnYard({} as SaveData, save as never)) as SaveData;
+      const copy = structuredClone(rules === "before" ? save : copyOfOwnYard({ baseid: "905" } as SaveData, save as never)) as SaveData;
       if (arg("towers", "") === "same") {
         for (const [id, b] of Object.entries(copy.buildingdata as Record<string, { t: number; l?: number }>)) {
           const was = own.buildingdata[id];

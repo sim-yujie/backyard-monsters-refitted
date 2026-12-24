@@ -71,7 +71,7 @@ describe("what of it", () => {
       expect(out["3"]!.l).toBe(99);
       expect(out["4"]!.l).toBe(COSTS[21]!.costs.length);
       expect([out["0"]!.l, out["5"]!.l, out["6"]!.l]).toEqual([7, 2, 4]);
-      expect(Object.values(out).filter((one) => one.t === ROOT_TOWER_TYPE)).toHaveLength(2);
+      expect(Object.values(out).filter((one) => one.t === ROOT_TOWER_TYPE)).toHaveLength(4 + bonus);
     }
   });
 
