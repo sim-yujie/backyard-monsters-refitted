@@ -1,7 +1,7 @@
 """IC5. Dimensions are in battle pixels, with the origin under the feet.
 
 The kit turns the root after posing each row. Drivers use the resulting angle
-to ease between three wing sweeps and to reproduce the painted foreshortening.
+to ease between wing sweeps and to reproduce the painted foreshortening.
 The pose table controls the full stroke independently of that viewing angle.
 """
 
@@ -98,8 +98,52 @@ def tube(parent, mat, path, sub=1):
 batch = None
 
 
-def wing(view, lift, sweep, perched):
-    # Rest, facing camera, facing away. Keep the same topology across views.
+# Each entry gives the wrist, trailing edge, tip and claw for front near,
+# front far, rear near and rear far. The two fans open independently.
+SPREAD = [
+    ((-4, 9, 25), (-6, 13.8, 13.7), (-3, 18.6, 12.2), (-2, 19.5, 6)),
+    ((-4, 11, 24.5), (-3.8, 14, 16), (-2, 19.7, 11), (-1, 20, 5.6)),
+    ((-3, 10, 21), (-3.5, 12, 14), (-1, 21, 14), (0, 22, 9)),
+    ((-5, 7.4, 23.5), (-5.8, 12.5, 16), (-6, 18.8, 15), (-5, 19, 11)),
+]
+UPSTROKE = [
+    ((-5, 9, 35), (-4, 12, 25), (-3, 18, 32), (-1, 19, 28)),
+    ((-3, 11, 27), (-2, 14, 24), (-1, 19, 25), (0, 21, 22)),
+    ((-4, 10, 35), (-4, 12, 30), (-3, 20, 40), (-2, 22, 39)),
+    ((-3, 5.8, 32.2), (-4, 9, 23), (-5, 16, 29), (-4.5, 17, 27)),
+]
+STRIKE = [
+    ((-8, 10, 22), (-8, 14, 15), (-9, 18, 12), (-8, 20, 7)),
+    ((-7, 12, 19), (-5, 15, 11), (-5, 20, 9), (-4, 22, 6)),
+    ((-6, 9, 22), (-6, 14, 12.5), (-6, 21.5, 15), (-4, 23, 12)),
+    ((-4, 7, 17), (-6, 10, 5), (-8, 12, 4), (-9, 13, 1)),
+]
+
+
+def oblique_fan(index, lift, sweep):
+    if lift > 6:
+        profile, bow = UPSTROKE, (-1.2, 1, 2.2)
+    elif sweep < -4:
+        profile, bow = STRIKE, (-1.8, 1.4, 1.7)
+    else:
+        profile, bow = SPREAD, (-1.8, 2.1, 1.8)
+    arm, edge, tip, nail = map(Vector, profile[index])
+    if profile is SPREAD:
+        if lift < 0:
+            # Cup the fan in the downstroke.
+            for p in (edge, tip, nail):
+                p.y += 0.74 * lift
+                p.z -= 0.78 * lift
+        for p, weight in [(arm, 0.6), (edge, 0.85), (tip, 1), (nail, 1.2)]:
+            p.z += lift * weight * (1.8 if index in (0, 2) else 1.25)
+            p.x += sweep * weight
+    return arm, edge, tip, nail, arm.lerp(tip, 0.5) + Vector(bow)
+
+
+def fan(view, lift, sweep, perched):
+    if view >= 4:
+        return oblique_fan(view - 4, lift, sweep)
+
     def point(profile, travel=(0, 0, 0)):
         x, y, z = profile[view]
         a, b, c = travel
@@ -108,12 +152,15 @@ def wing(view, lift, sweep, perched):
     recovery = view == 3
     if recovery:
         view = 0
-    lift *= (0.46, 1.55, 1.58)[view]
-    arm = point([(-8.2, 7.5, 26.8), (-7.1, 8.6, 24), (-7.4, 8, 26.7)], (0, 0, lift * 0.64))
-    shoulder = Vector((-5, 2, 15))
-    tip = point([(-17.55, 14, 22), (-6, 18.52, 8), (-7, 18, 17.1)], (sweep, -abs(lift) * 0.15, lift))
-    nail = point([(-18.52, 14, 16.6), (-4, 18, 2), (-5, 18, 11)], (sweep * 1.4, -abs(lift) * 0.2, lift * 1.15))
-    edge = point([(-10.5, 10, 21), (-8, 13, 13.3), (-6, 13, 20.36)], (sweep * 0.55, -abs(lift) * 0.12, lift * 0.8))
+    lift *= (0.46, 1.27, 1.92)[view]
+    arm = point([(-6.3, 7.5, 26), (-7.1, 8.6, 24), (-6, 7.6, 26.6)], (0, 0, lift * 0.64))
+    tip = point([(-17.55, 13, 22), (-6, 18.52, 9.4), (-7, 18.5, 15.95)], (sweep, -abs(lift) * 0.15, lift))
+    nail = point([(-18.52, 14, 16.6), (-4, 18, 4), (-6, 18.5, 10.4)], (sweep * 1.4, -abs(lift) * 0.2, lift * 1.15))
+    edge = point([(-10.5, 10, 21.4), (-8, 13, 13.3), (-6, 12, 18.6)], (sweep * 0.55, -abs(lift) * 0.12, lift * 0.8))
+    if view == 2 and lift > 6:
+        edge.z -= 3
+        arm.z += 0.9
+        tip.z -= 1.5
     if perched:
         arm = Vector((-7, 10.22, 23.82 + lift * 0.7))
         tip = Vector((3.33, 10.3 + lift, 7.4 + lift))
@@ -144,16 +191,27 @@ def wing(view, lift, sweep, perched):
         arc = Vector((4.76, 12.45, 36.61))
     elif sweep < -4:
         # The membranes trail horizontally behind the bite.
-        arm += Vector((0, 0, [-2.6, -1.4, -4.3][view]))
-        tip += Vector((0, 1.1, [-3.6, 1.8, -5.2][view]))
-        edge += Vector((0, 0.5, [-3, 0.4, -4.8][view]))
-        nail += Vector((1, 1, [-1, 4, -4.65][view]))
+        arm += Vector((0, 0, [-2.6, -4.25, -7.5][view]))
+        tip += Vector((0, 1.1, [-7.1, -5.2, -9.5][view]))
+        edge += Vector((0, 0.5, [-4.1, -5, -9][view]))
+        nail += Vector((1, 1, [-2.9, -0.3, -8.4][view]))
+        if view == 0:
+            arm.y = 6.3
+            tip.y = nail.y = 6.6
+            edge.y = 7.7
+            nail.z = tip.z - 2
         arc = arm.lerp(tip, 0.5) + Vector((-1.68, 1.4, 2.1))
+    return arm, edge, tip, nail, arc
+
+
+def wing(view, lift, sweep, perched):
+    arm, edge, tip, nail, arc = fan(view, lift, sweep, perched)
+    shoulder = Vector((-5, 2.5, 18.5))
     # A radial fan. All fingers and the membrane share the same bent rays.
     elbow = shoulder.lerp(arm, 0.48) + Vector((-1.36, 0.53, -0.62))
     outer = edge.lerp(tip, 0.54) + Vector((-0.76, 0.67, 0.22))
     inner = shoulder.lerp(edge, 0.63) + Vector((-0.35, 0.56, -0.48))
-    if recovery and lift > 0:
+    if view == 3 and lift > 0:
         inner += Vector((-3.8, -0.2, 0.5))
     ends = [shoulder, inner, edge, outer, tip]
     bows = [
@@ -183,7 +241,7 @@ def wing(view, lift, sweep, perched):
         r = [1.06, 0.46, 0.52, 0.46, 0.83][i]
         path = [(*ray(i, j / 10), r * (1 - 0.38 * j / 10 + 0.13 * cos(j * pi / 3))) for j in range(11)]
         if i == 0:
-            path += [(-8.65, 0.12, 13.25, 1.24)]
+            path += [(-6.12, 0.12, 16, 1.24)]
         tube(body, red, path)
         if i > 0:
             nail_end = nail if i == 4 else ends[i] + (nail - tip) * (0.39 if i == 3 else 0.18)
@@ -202,7 +260,7 @@ def wing(view, lift, sweep, perched):
 def make_wings(lift, sweep, perched):
     global batch
     sets = []
-    for view in range(1 if perched else 4 if lift > 6 or lift < 0 else 3):
+    for view in range(1 if perched else 8):
         batch = []
         wing(view, lift, sweep, perched)
         sets.append(batch)
@@ -222,46 +280,19 @@ def make_wings(lift, sweep, perched):
             if perched:
                 continue
             obj.shape_key_add(name="Sweep")
-            for j, expr in [(1, "min(0,sin(a))**2"), (2, "max(0,sin(a))**2")]:
-                key = obj.shape_key_add(name=("Front" if j == 1 else "Back"))
-                key.data.foreach_set("co", [v for p in mirror(sets[j][i][1]) for v in p])
+            def sweep_key(name, index, expr):
+                key = obj.shape_key_add(name=name)
+                key.data.foreach_set("co", [v for p in mirror(sets[index][i][1]) for v in p])
                 bind(key.driver_add("value").driver, expr)
-            key = obj.shape_key_add(name="Reach")
 
-            def reach(x, y, z):
-                t = min(1, max(0, (y - 7) / 7))
-                return (
-                    x + (11.7 + max(0, -sweep) + max(0, lift - 5) * 1.15) * t,
-                    y,
-                    z + (max(0, lift - 5) * 1.76 - 5) * t,
-                )
-
-            key.data.foreach_set("co", [v for p in mirror([reach(*p) for p in verts]) for v in p])
-            bind(
-                key.driver_add("value").driver,
-                f"max(0,{-side}*sin(2*a))**(1.5+1.32*max(0,cos(2*a)))*(1-{0.9 if sweep < -4 else 0}*max(0,sin(a)))",
-            )
-            # Bring the near wrist forward through the recovery stroke.
-            if lift > 6:
-                key = obj.shape_key_add(name="Recovery")
-                key.data.foreach_set("co", [v for p in mirror(sets[3][i][1]) for v in p])
-                bind(
-                    key.driver_add("value").driver,
-                    f"max(0,{-side}*cos(a))**(10+max(0,-188*sin(a))) + max(0,{side}*cos(a))**11*min(1,max(0,-6.35*sin(a)-.36))",
-                )
-                key = obj.shape_key_add(name="Wrist")
-
-                def raise_wrist(x, y, z):
-                    t = min(1, max(0, (y - 3) / 5))
-                    return (x - 1.61 * t, y, z + 7 * t)
-
-                key.data.foreach_set("co", [v for p in mirror([raise_wrist(*p) for p in verts]) for v in p])
-                bind(key.driver_add("value").driver, f"max(0,{side}*sin(2*a))**2*min(1,max(0,-2*sin(a)))")
-            elif lift < 0:
-                key = obj.shape_key_add(name="Cup")
-
-                key.data.foreach_set("co", [v for p in mirror(sets[3][i][1]) for v in p])
-                bind(key.driver_add("value").driver, f"max(0,{-side}*cos(a))**4")
+            # Interpolate between the side, three-quarter and axial fans.
+            sweep_key("Front", 1, "min(0,sin(a))**2*cos(2*a)**2")
+            sweep_key("Back", 2, "max(0,sin(a))**2*cos(2*a)**2")
+            for sign, label, index in [(-1, "Near", 4), (1, "Far", 5)]:
+                sweep_key("Forward " + label, index, f"max(0,{-sign*side}*sin(2*a))**2*(sin(a)<0)")
+                sweep_key("Rear " + label, index + 2, f"max(0,{sign*side}*sin(2*a))**2*(sin(a)>0)")
+            if lift > 6 or lift < 0:
+                sweep_key("Recovery", 3, f"max(0,{-side}*cos(a))**4*cos(2*a)**2")
 
 
 def sections(parent, mat, profile):
@@ -279,40 +310,48 @@ def skull():
         head,
         tan,
         [
-            (15.4, 4, 1.5, 3.9),
-            (16, 2, 6.1, 5.3),
-            (18, -0.1, 7, 6.3),
-            (21, -0.5, 7.6, 6.3),
-            (23.7, -0.2, 5.9, 5.6),
-            (25.6, 0.2, 3, 3),
-            (26, 0.5, 0.4, 0.3),
+            (15.5, 4, 1.6, 3.5),
+            (16, 3, 4.8, 4.4),
+            (19, 2.2, 5.4, 4.6),
+            (22.2, 2, 4.9, 4.4),
+            (23.1, 1.8, 4.6, 3.9),
+            (23.35, 1.7, 3.4, 2.8),
         ],
     )
-    # Fluted muzzle and paired nasal cavities.
+    # Broad, shallow nose pad. The folds fan down the snout to the upper lip.
     sections(
         head,
         tan,
-        [(15.8, 7.6, 1.7, 4), (16.4, 7.1, 2.7, 4.9), (17.7, 7, 2.1, 3.5), (19.7, 6, 2, 1.6), (22.3, 5, 1.6, 2.4)],
+        [
+            (15.75, 8.15, 2.17, 3.85),
+            (16.5, 7.5, 3.22, 4.86),
+            (17.4, 7, 2.72, 3.45),
+            (19.5, 6.3, 2, 1.56),
+            (21, 5, 2.26, 1.91),
+        ],
     )
-    tube(head, edge, [(9.6, 0, 16.5, 0.28), (8.85, 0, 18, 0.3), (7.9, 0, 20, 0.24), (7.1, 0, 22, 0.56)])
+    oval(head, tan, (7.82, 0, 19.16), (0.87, 1.52, 0.76))
+    for x, z, w in [(8.43, 19.72, 1.29), (8.81, 19.22, 1.48)]:
+        tube(head, tan, [
+            (x - 0.75 * t*t, w * t, z - 0.31 * abs(t) + 0.14 * sin(abs(t)*tau), 0.33 - 0.26 * t*t)
+            for t in [i / 6 for i in range(-6, 7)]
+        ])
     for s in (-1, 1):
-        nostril = oval(head, deep, (0, 0, 0), (0.47, 0.42, 1.26))
-        nostril.location = (8.28, s * 0.68, 19.24)
-        nostril.rotation_euler.y = -0.46
-        tube(
-            head,
-            edge,
-            [
-                (7.1, 1.55 * s, 21, 0.47),
-                (7.94, 1.35 * s, 19.3, 0.36),
-                (8.6, 1.7 * s, 18, 0.3),
-                (9.2, 2.7 * s, 16.55, 0.54),
-            ],
-        )
+        tube(head, umber, [
+            (9.16, 0.34*s, 18.62, 0.04), (9.09, 0.68*s, 18.73, 0.19),
+            (8.96, 1.02*s, 18.71, 0.22), (8.68, 1.32*s, 18.4, 0.04),
+        ])
+        for i in range(2):
+            tube(head, tan, [
+                (8.6 - 0.4*i, (0.33 + i)*s, 19.2, 0.21),
+                (9.12 - 0.29*i, (0.33 + 1.13*i)*s, 18.23, 0.33),
+                (9.91 - 0.43*i, (0.48 + 1.36*i)*s, 17.35, 0.25),
+                (10.48 - 0.76*i, (0.64 + 1.63*i)*s, 16.47, 0.38),
+            ])
         # Eyes sit on angled planes to show the near orbit in profile.
-        orbit = joint("Orbit", head, (5.9, s * 3.19, 20.95))
+        orbit = joint("Orbit", head, (5.6, s * 3.17, 20.15))
         orbit.rotation_euler = (0, -0.12, s * 0.53)
-        oval(orbit, umber, (-0.55, 0, 0), (1.84, 2.92, 2.98))
+        oval(orbit, umber, (-0.55, 0, 0), (1.84, 2.82, 2.65))
         globe = joint("Lid", orbit, (0.49, 0, 0))
         eyes.append(globe)
         oval(globe, black, (0, 0, 0), (1.83, 1.99, 2.04))
@@ -322,7 +361,7 @@ def skull():
             [
                 (0.25, -s * 2.44, 1.37, 0.65),
                 (0.8, -s * 1.6, 2, 0.58),
-                (0.62, s * 0.16, 2.74, 0.8),
+                (0.62, s * 0.16, 2.48, 0.76),
                 (0.25, s * 2, 2.16, 0.69),
                 (-0.08, s * 2.85, 0.4, 0.67),
                 (0.03, s * 2.64, -1.63, 0.7),
@@ -337,8 +376,8 @@ def skull():
             edge,
             [
                 (0.75, -s * 2.54, 1.07, 0.14),
-                (1.26, -s * 1.7, 1.92, 0.34),
-                (1.3, -s * 0.24, 2.5, 0.32),
+                (1.26, -s * 1.7, 1.77, 0.34),
+                (1.3, -s * 0.24, 2.28, 0.32),
                 (0.98, s * 1.1, 2.45, 0.15),
                 (0.29, s * 2.2, 2, 0.04),
             ],
@@ -348,10 +387,10 @@ def skull():
             tan,
             [
                 (6.7, 0, 22, 0.76),
-                (5, 1.1 * s, 24, 1.1),
-                (2.5, 3.6 * s, 24.1, 0.76),
+                (5, 1.1 * s, 22.85, 0.83),
+                (2.5, 3.6 * s, 22.95, 0.76),
                 (-1.4, 5.3 * s, 22.3, 0.6),
-                (-4, 4.25 * s, 19, 0.45),
+                (0, 4.25 * s, 19, 0.45),
             ],
         )
         tube(
@@ -359,6 +398,7 @@ def skull():
         )
         # Three shorter incisors on each side, then the corner sabre.
         for i, (x, y, length) in enumerate([(9.1, 0.75, 2.7), (8.96, 2.1, 2.1), (8.38, 3.35, 1.95), (7.36, 4.45, 5)]):
+            x += 1.04 - 0.1 * i
             z = 16.25 - 0.15 * i
             oval(head, tan, (x - 0.39, y * s, z + 0.36), (0.94, 0.92, 0.84))
             r = 0.7 if i < 3 else 0.84
@@ -407,38 +447,17 @@ def skull():
             [
                 (1.83, 4.88 * s, 21, 1.47),
                 (0.63, 5.35 * s, 23.39, 1.07),
-                (-0.33, 4.5 * s, 24.32, 0.87),
-                (-1.41, 2.84 * s, 25, 0.88),
-                (-2, 0, 25.42, 1.22),
+                (-0.33, 4.5 * s, 23.4, 0.87),
+                (-1.41, 2.84 * s, 23.5, 0.88),
+                (-2, 0, 23.55, 1.22),
             ],
         )
-    # Tapered rows spread out along the back of the skull.
-    plates = []
-    for level in range(4):
-        # A shallow chevron in each occipital scute, separated by sutures.
-        for dz, bump in [(0, -0.2), (0.17, 0.43), (0.72, 0.7), (1.45, 0.65), (1.83, 0.18)]:
-            ring = []
-            for j in range(33):
-                t = (j - 16) * pi / 32
-                z = 17.8 + level * 1.88 + dz - 1.48 * abs(sin(t))
-                scale = max(0.14, 1 - ((z - 20.6) / 5.44) ** 2) ** 0.5
-                d = bump - (0.53 if j == 16 else 0)
-                ring.append((-0.3 - (7.32 * scale + d) * cos(t), (6 * scale + d) * sin(t), z))
-            plates.append(ring)
-    plate = mesh(
-        head,
-        tan,
-        [v for ring in plates for v in ring],
-        [(i, i + 33, i + 34, i + 1) for i in range((len(plates) - 1) * 33) if i % 33 != 32],
-        2,
-    )
-    plate.modifiers.new("Scutes", "SOLIDIFY").thickness = 0.46
     for x, y, z, h, r in [
-        (0.75, 0, 25, 6.25, 1.04),
-        (-2.4, 0, 25.2, 3.55, 0.84),
-        (-4.5, 0, 24.46, 2.65, 0.66),
-        (-1.28, 2.85, 24.3, 2.43, 0.68),
-        (-1.28, -2.85, 24.3, 2.43, 0.68),
+        (0.75, 0, 23.4, 6.9, 1.04),
+        (-2.4, 0, 23.3, 3.55, 0.84),
+        (-4.5, 0, 22.62, 2.65, 0.66),
+        (-1.28, 2.85, 22.8, 2.43, 0.68),
+        (-1.28, -2.85, 22.8, 2.43, 0.68),
     ]:
         oval(head, horn, (x, y, z), (r * 1.73, r * 1.8, r * 1.31))
         tube(
@@ -458,10 +477,10 @@ def mouth():
     # Inside of the scream. The side walls roll forward at both corners.
     rings = []
     for z, x, w, d in [
-        (-9, 5, 2.5, 1),
-        (-8, 3.85, 2.75, 2.2),
-        (-6, 2.35, 3.16, 3.31),
-        (-2, 1.75, 4.23, 4.14),
+        (-9, 4.5, 2.5, 1),
+        (-8, 3.6, 2.75, 1.96),
+        (-6, 2.65, 3.16, 2.75),
+        (-2, 2.76, 4.23, 3.25),
         (-0.4, 3, 4.54, 3.87),
         (1, 5, 4.52, 2.32),
     ]:
@@ -473,8 +492,14 @@ def mouth():
     faces = [(i, i + 1, i + 26, i + 25) for i in range(125) if i % 25 != 24]
     inside = mesh(jaw, throat, [v for ring in rings for v in ring], faces, 2)
     inside.modifiers.new("Lip", "SOLIDIFY").thickness = 0.47
-    oval(jaw, deep, (1.43, 0, -2.53), (1.65, 3.22, 3.97))
-    oval(jaw, gum, (4.44, 0, -7.74), (2.46, 2.47, 1.04))
+    # A continuous cheek membrane closes the gap to the neck in profile.
+    sections(jaw, throat, [
+        (-8.88, 2.9, 2.05, 2.25), (-7, 2.4, 2.1, 3.03),
+        (-4, 2.33, 1.74, 3.67), (-1, 2, 2.12, 4.46), (0, 2, 2.68, 4.6),
+    ])
+    oval(jaw, throat, (1.43, 0, -5.53), (2.4, 2.75, 3.22))
+    oval(jaw, deep, (2.83, 0, -2.55), (1.53, 2.96, 3.64))
+    oval(jaw, gum, (4.36, 0, -7.97), (1.93, 2.47, 0.84))
     oval(chin, tan, (4.5, 0, 0), (2.84, 3.2, 1.19))
     for s in (-1, 1):
         tube(
@@ -485,7 +510,7 @@ def mouth():
                 (5.62, 4.44 * s, 0.03, 1.02),
                 (5.08, 3.38 * s, -3.72, 0.66),
                 (4.93, 3.1 * s, -7.38, 0.84),
-                (5.97, 2 * s, -9, 0.97),
+                (5.45, 2 * s, -9, 0.97),
             ],
             2,
         )
@@ -496,7 +521,7 @@ def mouth():
                 (6.35, 4.49 * s, 0.8, 0.48),
                 (5.61, 3.96 * s, -2, 0.44),
                 (5.45, 3.11 * s, -5, 0.38),
-                (6.39, 2.27 * s, -8.62, 0.6),
+                (5.76, 2.27 * s, -8.62, 0.6),
             ],
         )
         for k in range(2):
@@ -521,7 +546,7 @@ def mouth():
             ],
         )
         for y, h in [(2.23, 1.78), (0.97, 0.92), (0.29, 0.66)]:
-            x = 6.32 if y > 2 else 6.85
+            x = 6.66 if y > 2 else 6.85
             r = 0.66 if y > 2 else 0.38
             tube(
                 chin,
@@ -538,41 +563,36 @@ def mouth():
 def trunk():
     global legs
     legs = []
-    sections(
-        body,
-        red,
-        [
-            (5.7, 0.25, 1.27, 1.58),
-            (7.2, 0.35, 3.12, 2.6),
-            (11, -1, 4.03, 3.65),
-            (15, -2, 6.58, 5.1),
-            (19, -2.42, 6.04, 5.39),
-            (22, -2.23, 4.1, 3.14),
-        ],
-    )
+    # Roll each fold up from the spine towards the cheeks. The recessed
+    # front leaves clearance behind the throat as the jaw stretches.
+    rings = []
+    for z, back, front, width in [
+        (5.4, 0.45, 2.7, 1.5), (6, -1.3, 3, 2),
+        (7.7, -2.1, 2.86, 2.54), (10.3, -2.45, 1.64, 3.12),
+        (13.3, -4.07, 1.54, 3.9), (16.25, -6.5, 1.73, 4.65),
+        (19.3, -7.49, 3.7, 5.01), (21.8, -6.24, 3.74, 4.1),
+        (23.4, -5.8, 2.99, 3.89), (24.3, -3.6, 2.09, 2.72),
+        (24.5, -2, 0.85, 1.4),
+    ]:
+        folds = [(0, 0)] if z < 7 or z > 21 else [(-0.69, 0.28), (-0.2, -0.38), (0.15, -0.29), (0.66, 0.54)]
+        for dz, swell in folds:
+            ring = []
+            for i in range(40):
+                t = tau*i/40
+                u, v = cos(t), sin(t)
+                ridge = swell * (1 - max(0, u)**2) + 0.18 * cos(8*t)
+                x = (front+back)/2 + u*((front-back)/2 + ridge)
+                rise = (1.4*abs(v) - 0.34*cos(4*t)) * min(1, (z-5)/6, (25-z)/5)
+                ring.append((x, (width+ridge)*v, z+dz+rise))
+            rings.append(ring)
+    loft(body, red, rings, 2)
+    oval(body, tan, (-2.62, 0, 23.3), (3.37, 3.33, 1.14))
     for s in (-1, 1):
-        for j in range(3):
-            x, z = -2.68 - 1.96 * j, 6.3 + 3.34 * j
-            tube(
-                body,
-                red,
-                [
-                    (x, 0, z + 0.42, 1.12),
-                    (x - 0.27, 2.16 * s, z + 1.65, 1.65),
-                    (x + 1.42, (3.04 + j * 0.46) * s, z + 2.35, 1.56),
-                    (x + 5, 3.14 * s, z + 3.2, 0.94),
-                ],
-            )
-        tube(
-            body,
-            red,
-            [
-                (-4.23, 0.31 * s, 9, 1.35),
-                (-8.44, 1.32 * s, 14.5, 1.86),
-                (-7.2, 2.88 * s, 16.32, 1.62),
-                (-5, 4.15 * s, 18, 1.46),
-            ],
-        )
+        tube(body, red, [
+            (-2.95, 0, 10.5, 0.24), (-5, 0.51*s, 14, 0.91),
+            (-7.53, 1.16*s, 17.86, 1.04), (-6.9, 2.7*s, 19.55, 1.18),
+            (-5.12, 3.83*s, 21, 0.76), (-2.73, 4.26*s, 22, 0.26),
+        ])
         leg = joint("Ankle", body, (0, 1.76 * s, 7.1))
         legs.append(leg)
         tube(
@@ -609,9 +629,9 @@ def build():
     root.scale = (0.05,) * 3
     body = joint("Trunk", root)
     head = joint("Skull", body)
-    head.scale = (0.98, 0.96, 1)
-    jaw = joint("Gape", head, (0, 0, 16))
-    chin = joint("Chin", head, (0, 0, 7))
+    head.scale.y = 0.91
+    jaw = joint("Gape", head, (-0.7, 0, 16))
+    chin = joint("Chin", head, (-1.53, 0, 7))
     wings = []
     red = wash("Hide", "c87855", "722317", "2a0d07")
     web = wash("Leather", "be5f46", "7e2d20", "421109")
@@ -661,7 +681,7 @@ FLIGHT = [
 BITE = [
     (3, 1, 1.47, -1, -7, 0.59, -0.35),
     (10, 0, 1.83, -0.8, -10, 1.07, -0.3),
-    (3.25, -5.6, -0.72, 2.35, 11, 1.11, -0.11),
+    (2.2, -6, -0.15, 1.85, 20, 1.13, -0.46),
     (1.1, -5.3, -1.41, 3.5, 16, 0.47, -0.32),
     (1.6, 0, 0, 0.33, 3, 0.94, -0.12),
 ]
@@ -694,32 +714,60 @@ def pose(name, phase):
     else:
         lift, sweep, rise, advance, pitch, gape, ankle = 0, 0, 0, 0, 0, 1, -0.15
 
-    # Preserve the broad dome and the hanging feet under foreshortening.
+    # Keep the hanging feet under the bite through the turn.
     pitch = radians(pitch)
     body.rotation_euler.y = pitch
     dive = sweep < -4
-    driver(body, "scale", 2, "1-.09*sin(a)**2-.25*max(0,sin(a))**2" if dive else "1-.151*sin(a)**2")
-    driver(head, "rotation_euler", 2, f"{turn}-.185*cos(a)+.58*cos(a)*max(0,sin(a))**2")
-    driver(body, "location", 0, "0" if perched else f"{advance - 15 * sin(pitch)}-.4*sin(a)**2")
-    altitude = "-3.25*sin(a)**2+5.7*max(0,sin(a))**2" if dive else "-2*sin(a)**2+1.27*max(0,sin(a))**2"
-    driver(
-        body,
-        "location",
-        2,
-        str(rise) if perched else f"{rise + 15 * (1 - cos(pitch))}{altitude}",
-    )
-    driver(body, "location", 1, str(lean) if perched else f"{lean}-(3.2-8.9*max(0,sin(a)))*sin(2*a)*sin(a)+.5*sin(a)**2")
+    if dive:
+        height = "1-.065*sin(a)**2-.2*max(0,sin(a))**2-.17*sin(2*a)**2*(sin(a)>0)"
+        altitude = "-3.25*sin(a)**2+2.3*max(0,sin(a))**2+6.65*sin(2*a)**2*(sin(a)>0)"
+    else:
+        height = "1-.12*sin(a)**2-.07*max(0,sin(a))**2"
+        altitude = "-2*sin(a)**2+1.27*max(0,sin(a))**2"
+        if lift < 6:
+            altitude += "-1.5*sin(2*a)**2*(sin(a)>0)"
+        else:
+            altitude += "+.8*max(0,sin(a))**2"
+            if pitch < -0.1:
+                height += "+.085*sin(2*a)**2*(sin(a)>0)"
+                altitude += "-3.6*sin(2*a)**2*(sin(a)>0)"
+    driver(body, "scale", 2, height)
+    yaw = f"{turn}-.09*cos(a)-.2*cos(a)*min(0,sin(a))**2"
+    tuck = 1.19 if dive or lift > 6 else 0.53
+    driver(head, "rotation_euler", 2, yaw + f"+{tuck}*cos(a)*max(0,sin(a))**2")
+    driver(head, "scale", 0, ".86+.105*sin(a)**2")
+
+    # Move the flight path across the cell in the diagonal views. Ease
+    # the lateral travel through the front and rear to keep turns smooth.
+    front = 3.6 if dive else 2.25
+    rear = -1.95 if dive else 0.1 if pitch < -0.1 else 0.9
+    offset = f"({front}*min(0,sin(a))+{rear}*max(0,sin(a))+3.05*sin(2*a)**2*sin(a))*sin(2*a)"
+    x = f"{advance - 15 * sin(pitch) - 0.5}-{offset}*cos(a)"
+    y = f"-(3.2-8.9*max(0,sin(a)))*sin(2*a)*sin(a)+.5*sin(a)**2+{offset}*sin(a)"
+    z = f"{rise + 15 * (1 - cos(pitch))}{altitude}"
+    if dive:
+        z += "+.58*cos(a)**3"
+        x += "-1.2*cos(a)**4"
+    driver(body, "location", 0, "0" if perched else x)
+    driver(body, "location", 1, str(lean) if perched else y)
+    driver(body, "location", 2, str(rise) if perched else z)
+    ankle_pitch = f"{ankle}+.52*max(0,sin(a))**2"
+    if lift > 6 or dive:
+        ankle_pitch += "+.38*sin(2*a)**2*(sin(a)>0)"
     for side, leg in zip((-1, 1), legs):
-        leg.rotation_euler.x = side * (0.31 if gape > 1.09 else 0.02)
+        leg.rotation_euler.x = side * (0.24 if gape > 1.09 else 0.02)
         leg.parent = root if perched else body
-        driver(leg, "rotation_euler", 1, str(ankle) if perched else f"{ankle}+.52*max(0,sin(a))**2")
-        leg.location.z = 7.02 if perched else 6.12 if gape > 1.09 else 6.6
+        driver(leg, "rotation_euler", 1, str(ankle) if perched else ankle_pitch)
+        leg.location.z = 7.02 if perched else 6.6
+        driver(leg, "scale", 2, "1+.56*min(0,sin(a))**4" if gape > 1.09 else "1")
+    gape *= 1.13
     jaw.scale.z = gape
-    chin.location.z = 16 - 9 * gape
+    chin.location.z = 16 - 8.92 * gape
     # Tilt the upper skull back at impact so the open bite clears the chin.
-    head.rotation_euler.y = -pitch * 0.77
-    head.location.x = pitch * 15
-    head.location.z = -pitch * 2
+    head.rotation_euler.y = -0.12 - pitch * (0.22 if dive else 0.47)
+    reach = 2.36 + pitch * (4.8 if dive else 9)
+    driver(head, "location", 0, f"{reach}-{1.4 if dive or lift > 6 else 0}*sin(2*a)**2*(sin(a)>0)")
+    head.location.z = 0.86 - pitch * 1.45
     for eye in eyes:
         eye.scale.z = blink
 
