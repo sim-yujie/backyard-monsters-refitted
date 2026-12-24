@@ -231,7 +231,8 @@ describe("the copy of the player's own yard", () => {
     expect((copy.buildingdata as Record<string, Record<string, unknown>>)["1"]!.st).toBeUndefined();
     expect((copy.buildingdata as Record<string, Record<string, unknown>>)["2"]!.m).toEqual({ C5: 4 });
     expect(copy.academy).toEqual({ C5: { level: 4 } });
-    expect(copy.champion).toEqual([{ t: 2, l: 5 }]);
+    // At full health, whatever it had (`ownYardCopy.test.ts`).
+    expect(copy.champion).toEqual([{ t: 2, l: 5, hp: 52_000 }]);
     expect((copy.resources as Record<string, number>).r1).toBe(COPY_YARD_LOOT.r1);
   });
 });
