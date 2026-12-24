@@ -3,6 +3,7 @@ import { countryFlagUrl } from "@/game/account/countries";
 import { UNICODE_EMOJI } from "./emojiText";
 import { NEOCAT } from "./neocat";
 import { PEPE } from "./pepe";
+import { prefersReducedMotion } from "@/ui/reducedMotion";
 import "@/ui/styles/emoji.css";
 
 /**
@@ -23,6 +24,8 @@ export interface EmojiSet {
   readonly folder: string;
   /** Each code, without its colons, and more words that find it. */
   readonly codes: Readonly<Record<string, string>>;
+  /** Those that move: a player who asked for less motion gets `<code>-still.webp`. */
+  readonly moving?: ReadonlySet<string>;
 }
 
 export const PICTURE_SETS: readonly EmojiSet[] = [NEOCAT, PEPE];
@@ -33,7 +36,8 @@ const setOf = new Map(PICTURE_SETS.flatMap((set) => Object.keys(set.codes).map((
 export const codeUrl = (code: string, pepe: boolean): string | null => {
   const set = setOf.get(code);
   if (!set || (set.id === "pepe" && !pepe)) return null;
-  return artUrl(`/emoji/${set.folder}/${code}.webp`);
+  const still = set.moving?.has(code) && prefersReducedMotion() ? "-still" : "";
+  return artUrl(`/emoji/${set.folder}/${code}${still}.webp`);
 };
 
 const REGIONAL_A = 0x1f1e6;
