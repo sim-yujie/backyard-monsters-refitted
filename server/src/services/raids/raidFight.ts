@@ -107,6 +107,12 @@ export interface RaidFightOutcome {
   readonly health: BuildingHealthMap;
   /** The damage percentage an attack would store. */
   readonly damage: number;
+  /**
+   * What the yard is left with when Brukkarg's catapult hit it: its damage is
+   * repaired as the wave ends, the monsters' is not (owner, 24 Dec 2026).
+   * `health`, `damage` and `healthShare` stay the fight's own, and those decide the wave.
+   */
+  readonly leftWith?: { readonly health: BuildingHealthMap; readonly damage: number };
   readonly firedTraps: readonly number[];
   readonly destroyedIds: readonly number[];
   /** Everything the raiders took: the bank's part and the harvesters' together. */
@@ -192,11 +198,13 @@ export const fightRaid = (input: RaidFightInput): RaidFightOutcome => {
     if (building.kind === "resource" && gave > 0) harvesterLoss[String(building.id)] = Math.trunc(gave);
   }
   const damage = damagePercent(combatYard, state.health, fired);
+  const mended = battle.catapultShots?.().length ? battle.healthWithoutCatapult?.() : undefined;
 
   return {
     ticks: state.tick,
     health: state.health,
     damage,
+    ...(mended ? { leftWith: { health: mended, damage: damagePercent(combatYard, mended, fired) } } : {}),
     firedTraps: [...state.firedTraps],
     destroyedIds: [...state.destroyedIds],
     defenderLoss: { ...state.defenderLoss },

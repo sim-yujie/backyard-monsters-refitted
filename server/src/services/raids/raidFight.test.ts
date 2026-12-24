@@ -313,3 +313,26 @@ describe("fightRaid: the raid timer", () => {
     expect(outcome.healthShare).toBe(1);
   });
 });
+
+describe("Brukkarg's catapult in a wave", () => {
+  const brukwar = waveEventByKey("brukwar")!;
+  const waveOf = (wave: number) => {
+    const plan = planWave({ event: brukwar, wave, quarter: 0, townHall: 8 })!;
+    return fightRaid({ buildingdata: SANDBOX.buildingdata, resources: SANDBOX.resources, log: { v: 1, seed: 5, events: plan.events }, raidSpawnsUntil: plan.lastSpawnTick });
+  };
+
+  test("the yard is left with the monsters' damage only, and the wave is judged on all of it", () => {
+    expect(waveOf(10).leftWith).toBeUndefined();
+    const { health, damage, healthShare, leftWith } = waveOf(21);
+    expect(leftWith!.damage).toBeLessThan(damage);
+    expect(healthShare).toBeCloseTo(1 - damage / 100, 1);
+    let spared = 0;
+    for (const [id, hp] of Object.entries(health)) {
+      const left = leftWith!.health[id];
+      if (left !== undefined) expect(left).toBeGreaterThanOrEqual(hp);
+      if (left !== hp) spared += 1;
+    }
+    expect(spared).toBeGreaterThan(0);
+    for (const id of Object.keys(leftWith!.health)) expect(health[id]).toBeDefined();
+  });
+});

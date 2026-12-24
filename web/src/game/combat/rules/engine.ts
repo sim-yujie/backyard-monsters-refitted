@@ -1882,6 +1882,11 @@ export interface Battle {
    */
   catapultShots?(): readonly CatapultAim[];
   /**
+   * `state().health` with what Brukkarg's catapult took given back: the damage
+   * the raiders themselves did. A yard is left with this after a wave.
+   */
+  healthWithoutCatapult?(): Record<string, number>;
+  /**
    * Ids of the towers frost is slowing now, ascending (beta 10): a frost
    * Eye-ra's area, a frostball, Krampus's Blizzard Stomp.
    */
@@ -4852,6 +4857,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const catapultAims: CatapultAim[] = [];
   /** How many of {@link catapultAims}, from the first, have been fired. */
   let catapultFired = 0;
+  /** The health its shots took off each building. */
+  const catapultTook = new Map<EngineBuilding, number>();
 
   /**
    * The spot a shot does most from: the biggest group of standing towers
@@ -4902,7 +4909,12 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     for (; catapultFired < catapultAims.length; catapultFired += 1) {
       const shot = catapultAims[catapultFired] as CatapultAim;
       if (shot.firesAt > tick) return;
+      const before = yard.buildings.map((building) => building.hp);
       bomb({ kind: "bomb", t: tick, x: shot.x, y: shot.y, id: shot.id });
+      yard.buildings.forEach((building, at) => {
+        const took = (before[at] as number) - building.hp;
+        if (took > 0) catapultTook.set(building, (catapultTook.get(building) ?? 0) + took);
+      });
     }
   };
 
@@ -10945,16 +10957,15 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     }
   };
 
-  const healthMap = (): Record<string, number> => {
+  const healthMap = (givenBack?: ReadonlyMap<EngineBuilding, number>): Record<string, number> => {
     const map: Record<string, number> = {};
     for (const building of yard.buildings) {
       if (building.fired) {
         map[String(building.id)] = 0;
         continue;
       }
-      if (building.hp < building.maxHp) {
-        map[String(building.id)] = Math.max(0, Math.trunc(building.hp));
-      }
+      const hp = building.hp + (givenBack?.get(building) ?? 0);
+      if (hp < building.maxHp) map[String(building.id)] = Math.max(0, Math.trunc(hp));
     }
     return map;
   };
@@ -11270,6 +11281,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     chilledTowers,
     frozenTowers,
     blindedTowers,
+    healthWithoutCatapult: () => healthMap(catapultTook),
     catapultShots: () => catapultAims.map((shot) => ({ ...shot })),
     towerSights: () =>
       towers

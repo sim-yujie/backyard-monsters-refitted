@@ -362,7 +362,7 @@ describe("the table of yards", () => {
       "902": { burningLaser: true, mist: 0.02 },
       "903": { mist: 0.03 },
       "904": { twinTesla: true, burningLaser: true, mist: 0.04 },
-      "905": { twinTesla: true, burningLaser: true, mist: 0.05 },
+      "905": { twinTesla: true, burningLaser: true, mist: 0.025 },
     });
     expect(brukkargPowersOf(904)?.mist).toBe(0.04);
     // Creature Carnage, a player's yard, nothing at all.
@@ -418,6 +418,31 @@ describe("Brukkarg's catapult", () => {
     // 9,000 in 200 pieces of 45, a tower taking nine tenths of each: 40.
     for (const id of [3, 4, 5]) expect(battle.state().health[id]).toBe(maxHp(20, 10) - 8_000);
     for (const id of [1, 2]) expect(battle.state().health[id]).toBeUndefined();
+  });
+
+  it("gives back its own damage after the wave, never the monsters'", () => {
+    const alone = raid(YARD);
+    alone.apply(pokey);
+    alone.apply(shot("pb1"));
+    run(alone, CATAPULT_WARN_TICKS);
+    expect(Object.keys(alone.state().health)).toEqual(["3", "4", "5"]);
+    expect(alone.healthWithoutCatapult!()).toEqual({});
+
+    const battle = raid(YARD);
+    battle.apply({ ...pokey, x: 420, y: 60, monsters: { C12: 6 } });
+    let ran = 0;
+    while (!battle.state().health[5] && ran < 3_000) ran += (run(battle, 1), 1);
+    run(battle, 40);
+    const byMonsters = battle.state().health;
+    expect(byMonsters[5]).toBeLessThan(maxHp(20, 10));
+    expect(battle.healthWithoutCatapult!()).toEqual(byMonsters);
+    battle.apply(shot("pb1"));
+    run(battle, CATAPULT_WARN_TICKS);
+    const { health } = battle.state();
+    const left = battle.healthWithoutCatapult!();
+    expect(left[5]).toBeLessThanOrEqual(byMonsters[5]!);
+    expect(left[5]! - health[5]!).toBe(8_000);
+    expect(health[4]).toBeLessThan(maxHp(20, 10));
   });
 
   it("aims a second shot at the biggest group still standing then", () => {
