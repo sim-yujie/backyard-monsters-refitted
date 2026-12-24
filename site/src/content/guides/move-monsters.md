@@ -2,7 +2,7 @@
 title: Move monsters between your yards
 description: Move monsters between your main yard and your outposts on Map Room 2. Free and instant.
 topic: Raids and the map
-order: 15
+order: 17
 icon: /images/guides/move-card.webp
 updated: 2026-12-23
 ---

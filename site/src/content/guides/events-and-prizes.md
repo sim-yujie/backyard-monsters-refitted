@@ -2,7 +2,7 @@
 title: Events and the event prize
 description: How to win a Spurtz Cannon or a champion crystal.
 topic: Events and extras
-order: 18
+order: 20
 icon: /images/guides/events-card.webp
 updated: 2026-12-23
 ---
