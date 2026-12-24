@@ -143,7 +143,7 @@ def main():
     start = time.monotonic()
     rendered = 0
     for row in rows:
-        if final and row == m.rows:
+        if final and row == m.rows and not m.perched_idle:
             continue  # pack copies stand exactly
         model.pose(*m.pose(row))
         for col in cols:

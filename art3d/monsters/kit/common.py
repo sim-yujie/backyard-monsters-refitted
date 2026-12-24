@@ -21,6 +21,7 @@ class Monster:
         self.w, self.h = layout["cellW"], layout["cellH"]
         self.cols, self.dirs = layout["columns"], layout["directions"]
         self.rows = layout["rows"]
+        self.perched_idle = cfg.get("perchedIdle", False)
         self.output = cfg["output"]
         self.work = self.folder / "work" / self.output
         self.work.mkdir(parents=True, exist_ok=True)
@@ -33,6 +34,8 @@ class Monster:
             raise ValueError("Expected 15..30 elevation, 0..25 bias and positive ppu")
 
     def pose(self, row):
+        if self.perched_idle and row >= self.rows:
+            return "perch", (row - self.rows) / IDLES
         if row in (0, self.rows):
             return "idle", 0
         if row > self.rows:

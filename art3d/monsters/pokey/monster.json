@@ -7,5 +7,6 @@
   "heroWidth": 3.58,
   "elevation": 15,
   "bias": 16,
+  "actionShadow": [16.5, 25.0, 9.4, 3.0, 165],
   "lights": {"key": 1.21, "fill": 0.60, "rim": 0.57}
 }

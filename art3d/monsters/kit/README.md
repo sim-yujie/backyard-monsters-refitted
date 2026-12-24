@@ -45,6 +45,8 @@ Use `paint.paint` with linear RGB base and blotch colours, `streak` for vertical
 marks and `wear` for edge light. `paint.rust` and `paint.rivet` supply metal details.
 
 - Required keys are `id`, `output` (basename) and `ppu` (1x pixels per world unit).
+  Optional `actionShadow` `[cx, cy, rx, ry, peak]` (1x pixels, alpha 0-255) replaces the
+  stand's shadow in walk and attack rows, where a painting has a stronger one (Pokey's hop).
   Optional `poses` maps original action rows to name and phase, e.g. `{"9":["strike",0.4]}`.
   `lights` accepts `key`, `fill`, `rim` multipliers. `heroWidth` defaults to 3 world units.
 - `elevation` is 15–30°, default 16°. D.A.V.E.'s outer wheel hubs span about
