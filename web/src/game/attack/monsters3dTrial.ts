@@ -29,36 +29,36 @@ const WALKER: Readonly<Partial<Record<MonsterAnimation, RowCycle>>> = {
   attack: { first: 7, count: 5, ticksPerFrame: 4 },
 };
 
-/** By the original (Flash) file, as `REPAINTED_SHEETS`. */
-export const MONSTERS_3D: Readonly<Record<string, Trial>> = {
-  // Pokey (C1)
-  "monsters/sprite.1.v1.png": {
-    sheet: "monsters/pokey-3d@4x.png",
-    layout: { frameWidth: 36, frameHeight: 29, anchorX: 14, anchorY: 22, rows: 20, strikeFrame: 2, animations: WALKER },
-  },
-  // D.A.V.E. (C12)
-  "monsters/sprite.12.v2.png": {
-    sheet: "monsters/dave-3d@4x.png",
-    layout: { frameWidth: 77, frameHeight: 60, anchorX: 33, anchorY: 41, rows: 20, strikeFrame: 2, animations: WALKER },
-  },
-  // Teratorn (C14): flaps in the air; the added rows are the bird perched in its pen.
-  "monsters/14.v1.png": {
-    sheet: "monsters/teratorn-3d@4x.png",
-    layout: {
-      frameWidth: 40,
-      frameHeight: 44,
-      anchorX: 21,
-      anchorY: 24,
-      rows: 16,
-      strikeFrame: 2,
-      animations: {
-        idle: { first: 8, count: IDLE_FRAMES, ticksPerFrame: IDLE_TICKS },
-        walk: { first: 0, count: 3, ticksPerFrame: 3 },
-        landed: { first: 8, count: 1, ticksPerFrame: 8 },
-        attack: { first: 3, count: 5, ticksPerFrame: 4 },
-      },
+/** A monster with today's twelve rows: its painting's 1x cell and anchor, plus the idle rows. */
+const walker = (sheet: string, frameWidth: number, frameHeight: number, anchorX: number, anchorY: number): Trial => ({
+  sheet: `monsters/${sheet}-3d@4x.png`,
+  layout: { frameWidth, frameHeight, anchorX, anchorY, rows: 20, strikeFrame: 2, animations: WALKER },
+});
+
+/** A flyer with today's eight rows (wing beat, attack); the added rows are the monster standing in its pen. */
+const flapper = (sheet: string, frameWidth: number, frameHeight: number, anchorX: number, anchorY: number): Trial => ({
+  sheet: `monsters/${sheet}-3d@4x.png`,
+  layout: {
+    frameWidth,
+    frameHeight,
+    anchorX,
+    anchorY,
+    rows: 16,
+    strikeFrame: 2,
+    animations: {
+      idle: { first: 8, count: IDLE_FRAMES, ticksPerFrame: IDLE_TICKS },
+      walk: { first: 0, count: 3, ticksPerFrame: 3 },
+      landed: { first: 8, count: 1, ticksPerFrame: 8 },
+      attack: { first: 3, count: 5, ticksPerFrame: 4 },
     },
   },
+});
+
+/** By the original (Flash) file, as `REPAINTED_SHEETS`. */
+export const MONSTERS_3D: Readonly<Record<string, Trial>> = {
+  "monsters/sprite.1.v1.png": walker("pokey", 36, 29, 14, 22), // C1
+  "monsters/sprite.12.v2.png": walker("dave", 77, 60, 33, 41), // C12
+  "monsters/14.v1.png": flapper("teratorn", 40, 44, 21, 24), // C14
 };
 
 /** The same table as layouts by file, the shape `applyLayout` takes. */
