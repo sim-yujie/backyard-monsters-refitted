@@ -55,5 +55,5 @@ A local game can place one on the caller's yard: `POST /api/:apiVersion/bm/raid/
 The ordinary Pokey sheet is a blur at twelve times its size, so the giant has the same frames at 16x
 (`web/src/game/gift/giantPokey.ts`, made by `web/tools/giant-pokey-kit`). Modern is the painted sheet
 enlarged, one file per heading (about 160 KB); Classic is Flash's own cells redrawn from their pixels, one
-file. They are fetched when the present is unwrapped and dropped after the fight. Until one is in, the
+file. They are fetched when the present is unwrapped, eight are held at once, and all go after the fight. Until one is in, the
 ordinary picture is drawn.
