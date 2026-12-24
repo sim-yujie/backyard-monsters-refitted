@@ -1,6 +1,6 @@
 # Normal monsters in 3D: progress (newest at the bottom)
 
-Weekly amount of astra left at 04:23: 18% (no new monster below 10%). Still to do: Balthazar second round and King Wormzer (running), gold D.A.V.E. (not drawn by the game).
+Weekly amount of astra left at 04:35: 16% (no new monster below 10%). Still to do: every monster on the list has a 3D sheet. Running: Balthazar round 2, Rezghul round 3 (back).
 
 Better or worse is judged against today's painting at real battle size. Pictures: `<monster>/review/` (compare-1x.png = battle size, painting above
 3D, all headings; compare-4x-all-rows.jpg; portrait-vs-3d.jpg; films painting left, 3D right).
