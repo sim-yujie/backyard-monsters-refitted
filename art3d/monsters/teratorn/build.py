@@ -514,5 +514,5 @@ def pose(name, phase):
             wing.rotation_mode = 'XYZ'
             wing.parent["base"] = elevation
             wing.rotation_euler.z = s*(pi/2+azimuth)
-            wing.scale = (.882 if perched else 1-.046*lunge,1,1)
+            wing.scale = (.882 if perched else 1.015-.046*lunge,1.13,1)
     bind_heading()
