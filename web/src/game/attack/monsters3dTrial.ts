@@ -54,6 +54,9 @@ const flapper = (sheet: string, frameWidth: number, frameHeight: number, anchorX
   },
 });
 
+/** For a sheet with more columns than the Flash one it replaces (the painting's `columns`). */
+const withColumns = (trial: Trial, columns: number): Trial => ({ ...trial, layout: { ...trial.layout, columns } });
+
 /** By the original (Flash) file, as `REPAINTED_SHEETS`. */
 export const MONSTERS_3D: Readonly<Record<string, Trial>> = {
   "monsters/sprite.1.v1.png": walker("pokey", 36, 29, 14, 22), // C1
@@ -75,7 +78,7 @@ export const MONSTERS_3D: Readonly<Record<string, Trial>> = {
   "monsters/zafreeti.v2.png": walker("zafreeti", 76, 88, 38, 47), // C15
   "monsters/rezghul.png": walker("rezghul", 64, 56, 34, 49), // C19
   "monsters/13.png": walker("wormzer", 56, 41, 27, 31), // C13
-  "monsters/spurtz.png": walker("spurtz", 36, 42, 18, 26), // IC1
+  "monsters/spurtz.png": withColumns(walker("spurtz", 36, 42, 18, 26), 32), // IC1
 };
 
 /** The same table as layouts by file, the shape `applyLayout` takes. */
