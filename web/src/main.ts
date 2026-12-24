@@ -244,9 +244,11 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
   // batch 8): `__levelUp()`, `__whatsNew()`, `__announcement()`,
   // `__weekendPopup()`, `__workersBusy()`, `__starterKits()`; and the login
   // tip (beta 13): `__loginTip()`, `__loginUpgrade()`; the Christmas
-  // present's letter (beta 13): `__giftLetter()`.
+  // present's letter (beta 13): `__giftLetter()`, and a trap's closing
+  // letter: `__trapLetter(held?, horse?)`.
   void import("@/ui/popupPreviews").then((previews) => {
-    const hooks: Record<string, (modal: HTMLElement) => (() => void) | null> = {
+    const hooks: Record<string, (modal: HTMLElement, ...asked: boolean[]) => (() => void) | null> = {
+      __trapLetter: (modal, held, horse) => previews.previewTrapLetter(modal, held, horse),
       __levelUp: (modal) => previews.previewLevelUp(modal),
       __whatsNew: (modal) => previews.previewWhatsNew(modal),
       __giftLetter: (modal) => previews.previewGiftLetter(modal),
@@ -258,9 +260,9 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       __loginUpgrade: (modal) => previews.previewLoginTip(modal, true),
     };
     for (const [name, open] of Object.entries(hooks)) {
-      (globalThis as Record<string, unknown>)[name] = () => {
+      (globalThis as Record<string, unknown>)[name] = (...asked: boolean[]) => {
         const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
-        return modal ? open(modal) : null;
+        return modal ? open(modal, ...asked) : null;
       };
     }
   });

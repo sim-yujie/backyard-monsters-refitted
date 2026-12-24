@@ -115,7 +115,17 @@ export const raidYardPlugin: YardPlugin = (mounts) => {
   else if (!behind && frostSnowOn()) setFrostSnow(false);
   if (result) {
     void runRaidAftermath(
-      { api: raidApi, view: raidAftermathView(overlay.modal, () => repairOffer(mounts), notice, callNextWave, (type) => mounts.scene.openBuildMenu(type)) },
+      {
+        api: raidApi,
+        view: raidAftermathView(
+          overlay.modal,
+          () => repairOffer(mounts),
+          notice,
+          callNextWave,
+          (type) => mounts.scene.openBuildMenu(type),
+          store.save.name ?? "",
+        ),
+      },
       result,
     );
   }

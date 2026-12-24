@@ -40,6 +40,7 @@ import {
   silhouetteArt,
   type FrostAware,
 } from "@/game/raid/frostRaid";
+import { isTrapResult, trapLetter } from "@/game/raid/trapLetters";
 import { hasSkin } from "@/game/attack/monsterSkins";
 import { setFrostSnow } from "@/game/raid/frostSnow";
 import { GIFT_TRIBE } from "@/game/gift/christmasGift";
@@ -53,6 +54,8 @@ import { formatAmount } from "@/ui/format";
 import { Popup } from "@/ui/Popup";
 import { RESOURCE_KEYS, resourceAmount } from "@/ui/resourceIcon";
 import "@/ui/styles/raid.css";
+import "@/ui/trojan/trojanLetter.css";
+import "@/ui/styles/trap-letter.css";
 import "@/ui/styles/frost-raid.css";
 import "@/ui/styles/inferno-raid.css";
 import "@/ui/styles/kit-modes.css";
@@ -648,8 +651,18 @@ const prizeBanner = (type: number): HTMLElement => {
  * The result (`ATTACK.as:1006-1090`): "well defended" with the +10 Shiny it
  * paid, or the poor defence's lines with what the raiders took and Repair
  * now. Every damaged building is repairing already (D3).
+ *
+ * After a Trojan Horse's or a Christmas present's fight it is the sender's
+ * closing letter (`trapLetters.ts`, beta 13), in the opening letters' window,
+ * with the same facts under its words.
  */
-export const raidResultPopup = (result: RaidResult, repair: RaidRepairOffer | null, onClose: () => void): Popup => {
+export const raidResultPopup = (
+  result: RaidResult,
+  repair: RaidRepairOffer | null,
+  onClose: () => void,
+  playerName = "",
+): Popup => {
+  const letter = isTrapResult(result) ? trapLetter(result, playerName) : null;
   // Moloch's raid on the Inferno yard (beta 11): his words and the Inferno's resources.
   const inferno = isInfernoRaid(result);
   // The Christmas chain's steps 3 and 4 keep Frostmaw hidden, as their alerts did (owner, 10 Dec 2026).
@@ -658,14 +671,20 @@ export const raidResultPopup = (result: RaidResult, repair: RaidRepairOffer | nu
   // Moloch's pit raid (beta 12): whether his pit opened, and nothing stolen.
   const pit = result.pit;
   const popup = new Popup({
-    title: pit ? (pit.won ? PIT_RAID_WON.title : PIT_RAID_LOST.title) : result.defended ? "Yard defended!" : poor.title,
-    className: `raid-result kit win-raid raid-result--${result.defended ? "good" : "poor"}${inferno ? " raid-result--inferno" : ""}${mystery ? " raid-result--mystery" : ""}`,
+    title: letter ? letter.title : pit ? (pit.won ? PIT_RAID_WON.title : PIT_RAID_LOST.title) : result.defended ? "Yard defended!" : poor.title,
+    className: `raid-result kit ${letter ? "trojan-letter trap-letter win-trojan" : "win-raid"} raid-result--${result.defended ? "good" : "poor"}${inferno ? " raid-result--inferno" : ""}${mystery ? " raid-result--mystery" : ""}`,
     onClose,
   });
 
   const head = element("div", "raid-result__head");
   const words = element("div", "raid-result__words");
-  if (pit) {
+  if (letter) {
+    words.append(
+      element("p", "trap-letter__dear", letter.dear),
+      element("p", "trap-letter__lines", letter.lines),
+      element("p", "trap-letter__signed", letter.signed),
+    );
+  } else if (pit) {
     words.append(element("p", "raid-result__lead", pit.won ? PIT_RAID_WON.line : PIT_RAID_LOST.line));
   } else if (result.defended) {
     words.append(
@@ -688,9 +707,14 @@ export const raidResultPopup = (result: RaidResult, repair: RaidRepairOffer | nu
     words.append(lead);
   }
   // The yard's health as the kit's bar with its number on it, not a sentence (window layout rule 9).
-  words.append(healthBar(result.health));
+  if (!letter) words.append(healthBar(result.health));
   head.append(mystery ? shamanSilhouette("raid-result__splash") : resultPicture(result.tribe, "raid-result__splash"), words);
   const parts: HTMLElement[] = [head];
+  if (letter) {
+    const verdict = element("div", "trap-letter__verdict");
+    verdict.append(element("p", "trap-letter__verdict-line", letter.verdict), healthBar(result.health));
+    parts.push(verdict);
+  }
 
   // Beating the Christmas chain's step 5: the winter decoration, once ever (owner, 8 Dec 2026).
   if (result.decoration !== undefined) parts.push(prizeBanner(result.decoration));
@@ -870,6 +894,8 @@ export const raidAftermathView = (
   nextWave?: () => void,
   /** A totem won into storage: Build opens on it ("Place now"). */
   placeTotem?: (type: number) => void,
+  /** The player's name, for a trap's closing letter. */
+  playerName = "",
 ): RaidAftermathView => ({
   reveal: () =>
     new Promise<void>((resolve) => {
@@ -878,7 +904,7 @@ export const raidAftermathView = (
   thaw: () => setFrostSnow(false),
   result: (result) =>
     new Promise<void>((resolve) => {
-      raidResultPopup(result, repair(), resolve).mount(host);
+      raidResultPopup(result, repair(), resolve, playerName).mount(host);
     }),
   wave: (result) => showWaveResult(host, result, { onNext: nextWave ?? null, onPlaceTotem: placeTotem ?? null }),
   frequency: (tribe, defended, mystery, taunt) =>

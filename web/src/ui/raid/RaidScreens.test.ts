@@ -233,12 +233,32 @@ describe("raid result popup", () => {
     expect(src).not.toContain("anim");
   });
 
-  it("after the Christmas present's fight: the Pokey and its own line, no reward (beta 13)", () => {
+  it("ends the Christmas present's fight with the sender's letter, the result on it, one pop-up (beta 13)", () => {
     const { modal } = layers();
-    raidResultPopup({ ...result(true), tribe: "gift", shiny: 0 }, null, () => {}).mount(modal);
-    expect(modal.querySelector<HTMLImageElement>(".raid-result__splash")!.getAttribute("src")).toContain("C1-150.png");
-    expect(modal.textContent).toContain("defended your yard from the giant Pokey in your Christmas present");
-    expect(modal.querySelector(".raid-result__reward")).toBeNull();
+    raidResultPopup({ ...result(true), tribe: "gift", shiny: 0, from: "Abunakki" }, null, () => {}, "Bob").mount(modal);
+    const popup = modal.querySelector(".trap-letter")!;
+    expect(modal.querySelectorAll(".panel")).toHaveLength(1);
+    expect(popup.querySelector(".panel__title")!.textContent).toBe("A Christmas Present");
+    expect(popup.querySelector<HTMLImageElement>(".raid-result__splash")!.getAttribute("src")).toContain("C1-150.png");
+    for (const words of ["Dear Bob,", "You broke our giant Pokey!", "Merry Christmas from the Abunakki tribe", "Yard defended!", "95%"])
+      expect(popup.textContent).toContain(words);
+    expect(popup.querySelector(".raid-result__reward")).toBeNull();
+    expect(popup.querySelectorAll(".raid-result__actions button")).toHaveLength(1);
+  });
+
+  it("the horse's letter after a yard that did not hold: the loot, the repairs and Repair now", () => {
+    const { modal } = layers();
+    raidResultPopup({ ...result(false), tribe: "wild" }, { price: 50, blocked: null, buy: vi.fn() }, () => {}, "Bob").mount(modal);
+    const popup = modal.querySelector(".trap-letter.raid-result--poor")!;
+    for (const words of ["Never open a gift horse. Thank you for the loot.", "The wild monsters", "Yard damaged", "−1,200", "2 repairing", "Repair now"])
+      expect(popup.textContent).toContain(words);
+  });
+
+  it("a tribe's raid keeps the plain result", () => {
+    const { modal } = layers();
+    raidResultPopup(result(true), null, () => {}, "Bob").mount(modal);
+    expect(modal.querySelector(".trap-letter")).toBeNull();
+    expect(modal.textContent).not.toContain("Dear");
   });
 
   it("pictures a tribe's raid with the tribe's own splash", () => {

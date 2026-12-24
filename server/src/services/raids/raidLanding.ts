@@ -15,10 +15,12 @@ import { MOLOCH_TRIBE } from "../inferno/emergenceRaid.js";
 import { FROST_TRIBE } from "./frostRaid.js";
 import { FROST_KRAMPUS_STEP as KRAMPUS_STEP } from "../../game-data/events/frostRaids.js";
 import { INFERNO_RAID_TRIBE } from "./infernoRaid.js";
+import { senderName } from "./christmasGiftList.js";
 import { isWaveTribe, type WaveResult } from "../events/waves/waveTribe.js";
 import type { RaidFightOutcome } from "./raidFight.js";
 import {
   readSchedule,
+  type RaidSchedule,
   GIFT_TRIBE,
   isTrapTribe,
   recordEmergenceFinished,
@@ -132,6 +134,8 @@ export interface RaidResult {
   /** The threat this raid came at, and the next raid's (beta 10); wild raids only. */
   readonly threat?: number;
   readonly nextThreat?: number;
+  /** The Christmas present's sender by name (beta 13), for its closing letter; a present only. */
+  readonly from?: string;
   /**
    * The player's first frost raid (beta 10, `frostRaid.ts`): Frostmaw is
    * revealed before the result. Set on every answer for that raid, a late
@@ -340,9 +344,14 @@ export const landRaid = (save: RaidLandingSave, raid: RaidLandingInput, now: num
     housedLost: housing ? lostCount(housing) : 0,
     ...(wild ? { threat: raid.threat ?? schedule.threat, nextThreat: next.threat } : {}),
     ...(reveal ? { reveal: true as const } : {}),
+    ...giftSender(raid.tribe, schedule),
     ...(raid.chainStep !== undefined ? { chainStep: raid.chainStep } : {}),
   };
 };
+
+/** A landed present's sender by name, for its closing letter; nothing for any other raid. */
+const giftSender = (tribe: string, schedule: RaidSchedule): { readonly from?: string } =>
+  tribe === GIFT_TRIBE && schedule.gift ? { from: senderName(schedule.gift.tribe) } : {};
 
 /** A raid already landed, as `recent` kept it, for a finish sent twice. */
 export const landedResult = (aiattacks: unknown, raidId: string): RaidResult | null => {
@@ -361,6 +370,7 @@ export const landedResult = (aiattacks: unknown, raidId: string): RaidResult | n
     housedLost: 0,
     // The frost raid that showed Frostmaw still reveals him to a late finish.
     ...(schedule.frostmaw?.raidId === raidId ? { reveal: true as const } : {}),
+    ...giftSender(record.tribe, schedule),
     // The chain's step, so steps 3 and 4 still hide Frostmaw on a late finish (owner, 10 Dec 2026).
     ...(record.chainStep !== undefined ? { chainStep: record.chainStep } : {}),
     // An Inferno raid's record is kept on the Inferno row (`infernoRaidLanding.ts`).

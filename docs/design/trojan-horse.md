@@ -117,6 +117,10 @@ Other players who view or attack the yard see the horse as a prop; it cannot be 
 
 ## 6. After the fight
 
+- **The end (beta 13, owner 24 Dec 2026):** the view glides to the horse, which falls apart in dust, then a
+  closing letter from the wild monsters carries the result, in place of the plain result pop-up. Drawing only:
+  the finish goes out first (`web/src/game/raid/trapEnding.ts`, `trapLetters.ts`).
+
 - Theft and damage land as a raid's do (`landRaid()`), damaged buildings auto-repair. **[Flash, item 9]**
 - **No reward:** no Shiny (even at 90%+ health, unlike a raid's 10), no resources, no achievement,
   no quest. It does not count for the "survive a tribe attack" goal. **[Flash, item 10]**

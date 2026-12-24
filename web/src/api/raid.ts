@@ -105,6 +105,8 @@ export interface RaidResult {
   readonly decoration?: number;
   /** Moloch's raid on the Inferno yard (beta 11): its losses are Bone, Coal, Sulfur and Magma. */
   readonly inferno?: true;
+  /** The Christmas present's sender by name (beta 13), for its closing letter (`trapLetters.ts`). */
+  readonly from?: string;
   /** Moloch's pit raid (beta 12): `won` opened the pit. */
   readonly pit?: { readonly won: boolean };
 }

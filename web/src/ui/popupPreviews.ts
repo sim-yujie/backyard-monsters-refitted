@@ -1,11 +1,13 @@
 import type { StarterKitActions } from "@/api/yardStarterKit";
+import { TROJAN_TRIBE } from "@/game/trojan/trojanHorse";
+import { raidResultPopup } from "@/ui/raid/RaidScreens";
 import { artUrl } from "@/artUrl";
 import { currentWeekend, setWeekendCheckin, weekendCheckin, weekendNow, type WeekendRun } from "@/game/weekend";
 import { monsterEntry } from "@/game/monsters/monsterCatalogue";
 import type { LoginTip } from "@/game/loginPrompt/loginTips";
 import type { YardUiBinding } from "@/game/yard/YardStore";
 import { ArtState, resolveArt } from "@/game/yard/buildingArt";
-import { CHRISTMAS_GIFT_TYPE } from "@/game/gift/christmasGift";
+import { CHRISTMAS_GIFT_TYPE, GIFT_TRIBE } from "@/game/gift/christmasGift";
 import { GiftLetter } from "@/ui/gift/GiftLetter";
 import { openAnnouncement } from "@/ui/announcements/AnnouncementDialog";
 import { openWhatsNew } from "@/ui/events/WhatsNewDialog";
@@ -41,6 +43,31 @@ export const previewGiftLetter = (modal: HTMLElement): Close => {
     onClose: () => undefined,
   }).mount(modal);
   return () => letter.close();
+};
+
+/**
+ * A trap's closing letter (beta 13) at its busiest, after a yard that did not
+ * hold, or `held`; the present's, or the `horse`'s: `__trapLetter(held?, horse?)`.
+ */
+export const previewTrapLetter = (modal: HTMLElement, held = false, horse = false): Close => {
+  const popup = raidResultPopup(
+    {
+      id: "r_preview",
+      tribe: horse ? TROJAN_TRIBE : GIFT_TRIBE,
+      at: 0,
+      defended: held,
+      health: held ? 0.96 : 0.42,
+      stolen: held ? { r1: 0, r2: 0, r3: 0, r4: 0 } : { r1: 12_345_678, r2: 9_876_543, r3: 8_765_432, r4: 7_654_321 },
+      shiny: 0,
+      damaged: held ? [1, 2] : Array.from({ length: 48 }, (_, id) => id),
+      housedLost: held ? 0 : 120,
+      ...(horse ? {} : { from: "Legionnaire" }),
+    },
+    held ? null : { price: 1_250, blocked: null, buy: async () => null },
+    () => undefined,
+    "WWWWWWWWWWWW",
+  ).mount(modal);
+  return () => popup.close();
 };
 
 /** The real What's new cards (the shipped changelog): `__whatsNew()`. */
