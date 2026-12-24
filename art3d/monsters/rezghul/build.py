@@ -96,7 +96,7 @@ def skin(name, light, mid, shade, crease=0.76):
         if node.type == "AMBIENT_OCCLUSION":
             node.inputs["Distance"].default_value = 0.32
         if node.type == "MAP_RANGE" and abs(node.inputs["From Min"].default_value - 0.48) < 0.001:
-            node.inputs["From Min"].default_value = {"Copper": .81, "Back": .71}.get(name, .76)
+            node.inputs["From Min"].default_value = {"Copper": .81, "Back": .63}.get(name, .76)
             node.inputs["From Max"].default_value = 1.1 if name == "Copper" else 1.02
     # A narrow warm plane on the shaded side breaks up the larger masses.
     if name in ("Copper", "Fold", "Horn", "Back"):
@@ -107,7 +107,8 @@ def skin(name, light, mid, shade, crease=0.76):
         normal = node("NewGeometry", {}, "Normal")
         reflected = node("VectorMath", {0: normal, 1: (0.81, 0.29, 0.51)}, "Value", operation="DOT_PRODUCT")
         edge = node("MapRange", {"Value": reflected, "From Min": 0.71, "From Max": 1})
-        tree.links.new(mix(color, (0.16, 0.079, 0.036, 1), edge, "ADD"), shader.inputs["Emission Color"])
+        warm = (.29, .095, .036, 1) if name == "Back" else (.16, .079, .036, 1)
+        tree.links.new(mix(color, warm, edge, "ADD"), shader.inputs["Emission Color"])
     return mat
 
 
@@ -177,20 +178,26 @@ def empty(name, parent=None):
 def build():
     pieces.clear()
     global root, mount, skull, hide, rust, ivory, horn, gums, pit, eye, green, web, dusk, bead, glint
-    global arms, wrists, back, bone, spur
+    global arms, wrists, back, bone, spur, dorsal
     root = mount = empty("Float")
     arms = {s: empty("Reach", root) for s in [-1, 1]}
     wrists = {s: empty("Wrist", arms[s]) for s in arms}
     root.scale = (0.1,) * 3
     skull = empty("Bite", root)
+    dorsal = empty("Dorsal", root)
     hide = skin("Copper", "fb813b", "642514", "240610")
-    back = skin("Back", "ff7b44", "942608", "340515", .88)
+    back = skin("Back", "ff884f", "af3408", "480416", .94)
     tree = back.node_tree
     node, mix = paint._brushes(tree)
     fringe = node("Attribute", {}, "Fac", attribute_name="fringe")
     emission = tree.nodes["Principled BSDF"].inputs["Emission Color"]
+    # Broken highlights on the convex skin planes.
+    normal = node("NewGeometry", {}, "Normal")
+    sheen = node("VectorMath", {0: normal, 1: (-.29, -.84, .46)}, "Value", operation="DOT_PRODUCT")
+    gloss = node("MapRange", {"Value": sheen, "From Min": .955, "From Max": 1})
+    lit = mix(emission.links[0].from_socket, (.48, .18, .09, 1), gloss, "ADD")
     tint = mix((0.002, 0.038, 0.032, 1), (0.03, 1.16, 0.65, 1), fringe)
-    tree.links.new(mix(emission.links[0].from_socket, tint, fringe), emission)
+    tree.links.new(mix(lit, tint, fringe), emission)
     spur = skin("Spur", "fffae1", "f4d8a0", "9b6440", .62)
     bone = skin("Spine", "fff5c9", "cc925b", "683220", 0.41)
     rust = skin("Fold", "952f19", "3a0e11", "1c0510")
@@ -351,89 +358,90 @@ def face(opening, blink):
 
 def spine(body):
     def ridge(name, path, mat):
-        data = tube(name, [(*body(*p[:3]), p[3]) for p in path], mat, 16).data
+        origin = body(*path[0][:3])
+        obj = tube(name, [(*body(*p[:3]) - origin, p[3]) for p in path], mat, 16)
+        obj.location = origin
+        data = obj.data
         if mat == spur and "crease" not in data.attributes:
             depth = [max(0, 1 - (v.index // 16) / 7) for v in data.vertices]
             data.attributes.new("crease", "FLOAT", "POINT").data.foreach_set("value", depth)
 
     def marked(name, rings, crease, fringe=None):
-        data = mesh(name, rings, back).data
+        data = mesh(name, rings, back, closed=fringe is None).data
         if "crease" not in data.attributes:
             data.attributes.new("crease", "FLOAT", "POINT").data.foreach_set("value", crease)
             if fringe:
                 data.attributes.new("fringe", "FLOAT", "POINT").data.foreach_set("value", fringe)
 
-    # Cross sections from the trailing point of the hide to the neck.
-    # Two raised blades fan out from the spine. Cut diagonally across
-    # each to separate the neck muscles above and the flank below.
+    # Loft the whole back from the narrow waist into the nape. The
+    # blades wrap the rib cage, outside the two long spinal muscles.
     rings, crease = [], []
     for x, width, bottom, top in spline([
-        (-14.7, .15, 17.8, 18),
-        (-13, 1.85, 19.2, 21.4),
-        (-10, 3.65, 20.7, 24.8),
-        (-7, 5.65, 21.6, 27.9),
-        (-4, 7.4, 22, 30.1),
-        (-1, 7.65, 21.9, 31.4),
+        (-13.8, .2, 18.8, 19.2),
+        (-12, 2.35, 19.65, 22),
+        (-9, 4.25, 20.7, 25.7),
+        (-6, 6.15, 21.6, 28.4),
+        (-3, 7.25, 22, 30.1),
+        (0, 7.25, 21.9, 31.25),
         (2, 6.4, 21.7, 31.1),
         (5, 4, 23, 29.6),
         (6, 1, 25, 27),
-    ], 9):
+    ], 12):
         ring = []
-        for a in angles(96):
+        for a in angles(128):
             u, v = cos(a), sin(a)
             y = width * u
-            channel = max(0, v) ** 28
-            neck = x + 4.1 - .87 * abs(y)
-            flank = x + 10.4 - .87 * abs(y)
-            cut = exp(-2 * neck**2) + exp(-2.7 * flank**2)
-            cut += .58 * exp(-3 * (flank + 1.45)**2)
-            shoulder = exp(-((neck + 3.1) / 2.25)**2)
-            arch = 1.16 * max(0, v) ** .66 - .36 * channel
-            z = bottom + (top - bottom) * (.53 + .47 * (arch + min(v, 0)))
-            taper = min(1, width / 4) * (1 - channel) * max(0, min(1, v + .65))
-            relief = taper * (1.3 * shoulder - .85 * cut)
-            ring.append(body(x, y + u * relief, z + v * relief))
-            shadow = max(0, min(.64, (-x - 5.5) * .09))
-            crease.append(.88 * channel + taper * cut * .66 + shadow)
+            d = abs(y)
+            upper = max(0, v)
+            z = bottom + (top - bottom) * (.53 + .47 * (1.12 * upper**.7 + min(v, 0)))
+            taper = min(1, width / 3.8) * min(1, max(0, v + .65))
+            # The cords converge towards the waist. Sink a crease outside
+            # each cord and roll the scapula into the oblique below it.
+            channel = exp(-(d / .9)**2)
+            axis = min(2.12, .41 * width)
+            cord = exp(-((d - axis) / 1.03)**2)
+            valley = exp(-((d - axis - 1.23) / .45)**2) * upper
+            sweep = x + 5.5 - .55*d
+            blade = exp(-(sweep / 3.17)**2 - ((d - 5.25) / 2.71)**2)
+            flank = exp(-((sweep + 4.45) / 1.61)**2 - ((d - 4.4) / 2.4)**2)
+            fold = exp(-((sweep + 2.84) / .58)**2) + .65 * exp(-((sweep - 2.95) / .5)**2)
+            fold *= min(1, max(0, d - axis))
+            # Short, irregular compression lines die out on the high planes.
+            wrinkle = sin(5.95 * sweep + .8 * sin(1.9*d + .3*x) + .35*y)
+            pinch = (fold + valley + .34 * cord + .45 * blade) * max(0, wrinkle)**2
+            relief = 2.23 * blade + 1.06 * flank + upper * (.98 * cord - .86 * channel)
+            relief -= .48 * valley + .62 * fold + .21 * pinch
+            ring.append(body(x, y + u * taper * relief, z + v * taper * relief))
+            shadow = min(.73, max(0, (-x - 5) * .09))
+            crease.append(shadow + taper * (channel + .74*valley + .68*fold + .6*pinch))
         rings.append(ring)
     marked("Back", rings, crease)
 
-    def flap(name, base, tip, width, normal, torn):
-        # Flattened folds of hide with a broken edge. Curl the tips back
-        # to show the light caught on the underside, nearest the belly.
-        base, tip = V(base), V(tip)
-        along = tip - base
-        across = V(normal).cross(along).normalized()
-        out = along.cross(across).normalized()
-        folds, crease, fringe = [], [], []
-        for t, radius in ((0, .76), (.32, 1), (.58, .8), (.76, .68), (.9, .46), (1, .015)):
-            ring = []
-            for a in angles(24):
-                u, v = cos(a), sin(a)
-                split = max(0, 1 - abs(u - .48) * 3.2)
-                rip = (.18 * u - .39 * split) * t**2 * min(1, 3 * radius)
-                curl = (.52 * sin(pi * t) + .34 * v * radius) * width
-                point = base + (t + rip) * along + width * radius * u * across + curl * out
-                ring.append(body(*point))
-                crease.append(.39 + .4 * abs(u)**5)
-                fringe.append(t**2.3 * (.76 + .24 * max(0, -v)) if torn else 0)
-            folds.append(ring)
-        marked(name, folds, crease, fringe)
-
-    flap("Hem point", (-12.4, 0, 20.3), (-16.4, -.2, 15.4), .85, (-1, 0, 1), True)
+    # The hide turns under in one strip. Each tear has an offset lip
+    # and a short return, with green reflected up from inside the hem.
+    edge = [
+        (-1, 6.9, 24, .1), (-3.1, 7.1, 24, 2.9), (-4, 6.9, 23.7, 2.4),
+        (-4.8, 6.5, 23.5, .6), (-5.4, 6.4, 23.3, 3.6), (-6.6, 6, 23, 4.2),
+        (-7.4, 5.4, 22.8, 1.1), (-8, 5, 22.6, 2.9), (-9, 4.3, 22.3, 2.45),
+        (-10, 3.4, 21.8, 1), (-10.8, 1.95, 21.55, 2.4), (-11.7, 1, 21.3, 3.6),
+    ]
+    edge.append((-12, 0, 20.8, 3.1))
+    edge += [(x, -y, z, h) for x, y, z, h in edge[-2::-1]]
+    strips, crease, fringe = [], [], []
+    for t, curl, light in [(0, -1, 0), (.36, -.21, 0), (.77, .23, .22), (1, .13, .76),
+                            (.95, -.12, .97), (.7, -.34, .85), (0, -1.4, .47)]:
+        strip = []
+        for x, y, z, h in reversed(edge):
+            drop = h * (1 + .16*sin(2.7*y))
+            roll = curl + .15 * sin(2*y)
+            strip.append(body(x - t * (drop + .9) - roll, y * (1 + .13*roll), z + 1.3*(1-t) - t * drop))
+            crease.append(.55 + .43*t + .24*(h < 1.5))
+            fringe.append(light)
+        strips.append(strip)
+    marked("Hem", strips, crease, fringe)
     for s in (-1, 1):
-        for i, (x, y, z, length) in enumerate([
-            (-3, 6, 25.3, 4.65), (-5.9, 4.8, 24.5, 5.8), (-8.9, 2.95, 22.9, 4.85),
-        ]):
-            flap(f"Hem {s} {i}", (x, s*y, z), (x-5.35, s*(y-.85), z-length),
-                 1.47, (-.95, .55*s, .22), True)
-        for i, (x, y, z) in enumerate([(-2, 6.8, 27.8), (-4, 6.75, 26.4), (-5.6, 6.05, 25.3)]):
-            flap(f"Edge {s} {i}", (x, s*y, z), (x-3.4, s*(y+.7), z-1.85),
-                 .69, (-.5, s, .6), False)
-
-        # Short outward hooks sit low on the two neck ridges.
         for i, (x, y, z, r) in enumerate([
-            (1.7, 3.15, 30.95, .46), (-2.25, 3.2, 31.6, .53), (-6.35, 4, 28.35, .6),
+            (.6, 3.95, 31.18, .61), (-3.4, 5.45, 30.59, .7),
         ]):
             ridge(f"Barb {s} {i}", [
                 (x + .4, s*y, z - 1.6, r),
@@ -442,9 +450,9 @@ def spine(body):
                 (x - 2*r, s*(y + 2.8*r), z + 2.1*r, .01),
             ], spur)
     for i, (x, z, r) in enumerate([
-        (1.5, 30.4, .54), (-2, 30.8, 1.02), (-5.7, 28.2, 1.03),
+        (2, 30.8, .82), (-1.4, 30.85, 1.03), (-5.3, 28.4, 1.03),
         (-8.5, 25.6, .88), (-10.7, 23.2, .76), (-12.7, 20.9, .56),
-        (-14.2, 18.9, .36),
+        (-13.9, 19.7, .46),
     ]):
         ridge(f"Root {i}", [
             (x + .6, 0, z - 1.6*r, 1.4*r), (x, 0, z, 1.32*r), (x - .4*r, 0, z + .69*r, .8*r)
@@ -452,9 +460,14 @@ def spine(body):
         ridge(f"Spur {i}", [
             (x, 0, z, 1.1*r),
             (x - .42*r, 0, z + .94*r, .86*r),
-            (x - 1.32*r, 0, z + 2*r, .46*r),
-            (x - 3.15*r, 0, z + 2.38*r, .01),
+            (x - 1.44*r, 0, z + 1.92*r, .39*r),
+            (x - 2.95*r, 0, z + 2.56*r, .01),
         ], spur)
+
+    # Raise the main spur clear of the horns as the neck turns away.
+    crown = pieces["Spur 0"]
+    if not crown.animation_data:
+        turn_driver(crown, "scale", 2, "1+2.14*min(1,(1.44-.57*strike)*max(0,sin(turn)))", "strike")
 
 
 def limb(s, a, b, c, rear, grip):
@@ -737,6 +750,16 @@ def pose(row_name, phase):
     surge.default_value = 2.45 if hit else 1.05
     mount = root
     tail(body, wave)
+
+    # Let the waist trail with the lateral swing of the tail. Foreshorten
+    # it as the arm comes across it in the opposite three-quarter view.
+    # Keep its full depth in the wind-up to cover the rearing belly.
+    mount = dorsal
+    if not mount.animation_data:
+        turn_driver(
+            mount, "scale", 0,
+            "1+max(0,sin(turn))*max(-flex,sin(2*turn))*(.4+.25*cos(turn))", "flex",
+        )
     spine(body)
     mount = skull
     skull.location = body(8, 0, 26.85 if hit else 26)

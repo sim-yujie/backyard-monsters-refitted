@@ -1,7 +1,8 @@
 # Rezghul
 
-- Broad orange-brown shoulder blades rise on either side of a maroon furrow. Small scales line the outer edges.
-- One row of ivory spurs follows the spine, with two shorter rows on the shoulders. Seven torn flaps catch green light underneath.
+- A thick neck, rounded shoulder blades and two long cords rise from one continuous orange-brown hide. Small wrinkles break up the maroon grooves.
+- Seven ivory spurs follow the spine, with two shorter ones on each shoulder. The neck spur rises into view on the rear turn as the waist follows the tail.
+- Seven torn flaps share one lower edge with green light on the inside.
 - One immense gaping mouth with a recessed throat and two combs of curved ivory teeth
 - Two angry eyes tucked under a pinched brow, two crown horns and pointed ears
 - Two long muscular arms, bent out at the elbows, three hooked digits on each hand
