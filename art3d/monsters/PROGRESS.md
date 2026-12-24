@@ -1,6 +1,6 @@
 # Normal monsters in 3D: progress (newest at the bottom)
 
-Weekly amount of astra left at 03:56: 22% (no new monster below 10%). Still to do: Balthazar and Grokus (running), Sabnox, Valgos, King Wormzer, gold D.A.V.E. (not drawn by the game). Open if there is room: a second round for Zagnoid (neck curve, longer lunge) and Rezghul (back).
+Weekly amount of astra left at 04:13: 20% (no new monster below 10%). Still to do: Sabnox and Valgos (running), Balthazar second round, King Wormzer, gold D.A.V.E. (not drawn by the game).
 
 Better or worse is judged against today's painting at real battle size. Pictures: `<monster>/review/` (compare-1x.png = battle size, painting above
 3D, all headings; compare-4x-all-rows.jpg; portrait-vs-3d.jpg; films painting left, 3D right).
