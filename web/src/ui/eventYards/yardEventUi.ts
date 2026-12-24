@@ -291,8 +291,9 @@ export const eventYardResult = (landed: EventYardLanded, event: YardEventKey): H
   if (landed.won) {
     head.append(el("span", "yard-track__check", "✓"), landed.bonus ? ` Bonus ${landed.bonus} wrecked!` : ` ${landed.beaten} of ${landed.total} yards wrecked!`);
   }
-  else head.append(gameIcon("townhall", { size: 24, decorative: true }), event === "brukwar" ? " Deal 90% damage to win." : " Town Hall still standing.");
-  box.append(head);
+  else head.append(gameIcon("townhall", { size: 24, decorative: true }), " Town Hall still standing.");
+  // Brukkarg War's 90% is the panel's own first line: not said twice.
+  if (landed.won || event !== "brukwar") box.append(head);
   if (!landed.won) box.append(el("p", "yard-result__hint", "Its damage stays for a day. Attack again!"));
   for (const prize of landed.prizes) {
     const line = el("div", "yard-result__prize");
