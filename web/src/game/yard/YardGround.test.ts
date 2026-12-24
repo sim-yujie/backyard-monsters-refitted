@@ -223,8 +223,8 @@ describe("YardGround", () => {
 
   it("lays the swamp under Brukkarg's event yards in both looks, whatever the season or the pick", async () => {
     const read = (baseid: string) => readYard({ error: 0, baseid, buildingdata: {}, storedata: {} } as unknown as BaseLoadResponse);
-    expect(["901", "905", "906", "915"].map((id) => read(id).swamp)).toEqual([true, true, true, true]);
-    expect([read("900").swamp, read("916").swamp, read("12345").swamp]).toEqual([undefined, undefined, undefined]);
+    expect(["901", "905", "906", "915", "916", "918"].map((id) => read(id).swamp)).toEqual([true, true, true, true, true, true]);
+    expect([read("900").swamp, read("919").swamp, read("12345").swamp]).toEqual([undefined, undefined, undefined]);
     expect(read("904").brukkarg?.twinTesla).toBe(true);
     expect(read("906").brukkarg).toBeUndefined();
 
