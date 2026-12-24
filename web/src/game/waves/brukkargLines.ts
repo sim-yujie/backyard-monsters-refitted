@@ -7,7 +7,9 @@ import type { WaveResult } from "@/api/waves";
  * server (`services/events/waves/waveTalk.ts`): after waves 5, 10, 15 and 20
  * are beaten, and after a harder wave is lost. The trash talk makes the waves
  * until his next talk harder and pays nothing extra, so no line may promise a
- * reward.
+ * reward. No hint line under his words, as Frostmaw has none (owner, 13 Dec
+ * 2026): the red answer with its warning sign, then "Harder until wave N" on
+ * the result, say it.
  */
 
 /** What he says, and the player's two answers: `trash` for harder waves, `polite` for normal ones. */
@@ -38,13 +40,6 @@ export const BRUKKARG_LOST = "Squashed! Want another go?";
 /** After the last wave: his goodbye, one button. */
 export const BRUKKARG_GOODBYE = { line: "All of them? You'd make a fine swamp monster.", reply: "Good fight, Brukkarg." } as const;
 
-/** Kept on one line: a phone broke it after "No". */
-const NO_PRIZE = "No\u00a0extra\u00a0prize.";
-/** Under his words: what the red answer does. */
-export const beatenNote = (wave: number): string => `Trash talk: waves ${wave + 1} to ${wave + TALK_EVERY} get harder. ${NO_PRIZE}`;
-export const lostNote = (wave: number): string => `“Bring it on!”: ${lower(harderUntil(wave))}. ${NO_PRIZE}`;
-const lower = (words: string): string => words.charAt(0).toLowerCase() + words.slice(1);
-
 /** He talks after every this many waves. */
 export const TALK_EVERY = 5;
 
@@ -59,11 +54,10 @@ export const ANSWER_FAILED = "Brukkarg did not hear you. The waves stay normal."
 export const BRUKKARG_EVENT = "brukwar";
 
 /** The talk that waits for an answer after this wave, or null. */
-export const talkOf = (wave: Pick<WaveResult, "event" | "wave" | "talk">): (BrukkargTalk & { readonly note: string }) | null => {
+export const talkOf = (wave: Pick<WaveResult, "event" | "wave" | "talk">): BrukkargTalk | null => {
   if (wave.event !== BRUKKARG_EVENT || !wave.talk) return null;
-  if (wave.talk === "lost") return { ...BRUKKARG_LOST_HARDER, note: lostNote(wave.wave) };
-  const talk = BRUKKARG_BEATEN[wave.wave];
-  return talk ? { ...talk, note: beatenNote(wave.wave) } : null;
+  if (wave.talk === "lost") return BRUKKARG_LOST_HARDER;
+  return BRUKKARG_BEATEN[wave.wave] ?? null;
 };
 
 /** The last wave is beaten: he says goodbye. */

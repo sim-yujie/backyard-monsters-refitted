@@ -42,7 +42,6 @@ export const brukkargTalks = async (host: HTMLElement, wave: WaveResult, deps: B
         name: NAME,
         portrait: brukkargPicture(),
         words: [talk.line],
-        note: talk.note,
         reply: talkAnswers(talk, (answer) => (pick = answer)),
         className: CLASS,
       },
