@@ -283,8 +283,10 @@ export const linearAreaDamage = (
  * Building types `getBuildingsInRange` skips: the ones whose props are
  * `isUntargetable` (`BFOUNDATION.as:695-697`, `GameObject.as:98-100`). Every
  * other building the quake reaches takes it, walls, traps and scenery too.
+ * 170 is this project's Christmas present (Beta 13), a prop as the Trojan
+ * Horse (27) is.
  */
-export const UNTARGETABLE_TYPES: readonly number[] = [27, 127, 139];
+export const UNTARGETABLE_TYPES: readonly number[] = [27, 127, 139, 170];
 
 /* ── Fomor (G3) ───────────────────────────────────────────────────────────── */
 
