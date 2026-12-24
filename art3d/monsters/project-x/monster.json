@@ -1,0 +1,12 @@
+{
+    "id": "C11",
+    "output": "project-x-3d",
+    "ppu": 16,
+    "groundX": 32.1,
+    "groundY": 41,
+    "shadow": [31.88, 40.5, 17.22, 6.3, 96],
+    "elevation": 19,
+    "bias": 7,
+    "heroWidth": 2.88,
+    "portraitCol": 7
+}
