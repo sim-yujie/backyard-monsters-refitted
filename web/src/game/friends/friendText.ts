@@ -123,6 +123,9 @@ export const friendNoticeText = (notice: FriendNotice): string => {
     // Friend tests of a yard (beta 9 #4).
     case "baiterInvite":
       return `${name} invited you to test their yard (24 h).`;
+    // Fame (beta 13): "Ark gave you fame: Helped me in battle", told to its receiver alone.
+    case "fame":
+      return typeof notice.reason === "string" && notice.reason !== "" ? `${name} gave you fame: ${notice.reason}` : `${name} gave you fame`;
     case "baiterTest": {
       const damage = Math.max(0, Math.floor(Number(notice.damage) || 0));
       return `${name} tested your yard: ${damage}% damage. Watch it in your Baiter.`;
@@ -150,3 +153,7 @@ export const friendLineBaiter = (jobs: readonly unknown[]): BaiterView | null =>
 
 export const friendLineTab = (jobs: readonly unknown[]): FriendsOpenTab | null =>
   jobs.some((job) => typeof job === "object" && job !== null && (job as FriendNotice).event === "gift") ? "gifts" : null;
+
+/** Whether a "friend" line is all fame (beta 13): it wears the star, not the friends' faces. */
+export const isFameLine = (jobs: readonly unknown[]): boolean =>
+  jobs.length > 0 && jobs.every((job) => typeof job === "object" && job !== null && (job as FriendNotice).event === "fame");

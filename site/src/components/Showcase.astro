@@ -1,0 +1,207 @@
+---
+import Models from "./Models.astro";
+import { champions, type Champion } from "../data/champions";
+import { media } from "../data/film";
+import "../styles/champions.css";
+
+interface Props {
+  champion?: Champion;
+}
+const { champion } = Astro.props;
+const first = champion ?? champions.find(({ slug }) => slug === "krampus")!;
+const Title = champion ? "h1" : "h3";
+---
+
+<section
+  id="champions"
+  data-home={!champion || undefined}
+  class:list={["showcase", first.slug]}
+  aria-label="Champions"
+>
+  <div class="inner cast">
+    {champion ? (
+      <a href="/champions/" class="back">
+        All champions
+      </a>
+    ) : (
+      <h2>Meet the champions</h2>
+    )}
+    <nav aria-label="Pick a champion">
+      {champions.map(({ slug, name }) => (
+        <a
+          href={`/champions/${slug}/`}
+          data-pick={slug}
+          aria-current={first.slug === slug ? (champion ? "page" : "true") : undefined}
+        >
+          <img src={`/images/champions/${slug}.webp`} width="72" height="72" alt="" />
+          {name}
+        </a>
+      ))}
+    </nav>
+  </div>
+  {(champion ? [champion] : champions).map((hero) => {
+    const { slug, name, story, role, get, skills } = hero;
+    return (
+      <div data-hero={slug} hidden={first.slug !== slug}>
+        <div class="inner performance">
+          <div class="arena">
+            <div class="terrain" aria-hidden="true">
+              <div class="horizon"></div>
+              <div class="ground"></div>
+              {slug === "krampus" && (
+                <div class="chains">
+                  {[0, 1].map(() => (
+                    <div>
+                      {Array.from({ length: 17 }, () => (
+                        <i></i>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <Models featured={hero} />
+          </div>
+          <div class="bio">
+            <Title class="hero-name">{name}</Title>
+            <p class="role">{role}</p>
+            <p>{story}</p>
+            <ul class="skills" aria-label={name + "’s skills"}>
+              {skills.map(({ id, name: skill, line }) => {
+                const file = slug + "-" + id;
+                const src = media(file + ".mp4");
+                const Row = src ? "a" : "div";
+                return (
+                  <li>
+                    <Row
+                      href={src}
+                      data-poster={src && media(file + ".webp")}
+                      aria-haspopup={src ? "dialog" : undefined}
+                    >
+                      <img src={`/images/champions/${id}.webp`} alt="" width="112" height="112" loading="lazy" />
+                      <span>
+                        <strong>{skill}</strong>
+                        <span>{line}</span>
+                      </span>
+                      {src && (
+                        <svg viewBox="0 0 44 44" role="img" aria-label="Play">
+                          <circle cx="22" cy="22" r="20" fill="currentColor" />
+                          <path fill="#211505" d="M17 12l15 10-15 10z" />
+                        </svg>
+                      )}
+                    </Row>
+                  </li>
+                );
+              })}
+            </ul>
+            {!champion && (
+              <a class="more" href={`/champions/${slug}/`}>
+                {name}’s page
+              </a>
+            )}
+          </div>
+        </div>
+        <div class="training">
+          <div class="inner">
+            <div>
+              <h2>How to get {name}</h2>
+              <p>{get}</p>
+            </div>
+            <div>
+              <img src={`/images/champions/${slug}-crystal.webp`} alt="" width="128" height="128" loading="lazy" />
+              <h2>Unlock his skills</h2>
+              <p>
+                Clear a battle event like Wild Monster Invasion and pick a champion crystal as your prize. Spend
+                one crystal per skill, in order, at champion levels 3, 4 and 5.
+              </p>
+              <a class="more" href="/guides/champion-abilities/">
+                How to spend crystals
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  })}
+  <dialog aria-labelledby="film-title">
+    <div class="film-head">
+      <strong id="film-title"></strong>
+      <form method="dialog">
+        <button>Close</button>
+      </form>
+    </div>
+    <video muted playsinline preload="none"></video>
+    <div class="playback">
+      <button type="button">Play</button>
+      <input type="range" aria-label="Film position in seconds" min="0" value="0" step="0.1" disabled />
+    </div>
+    <p></p>
+  </dialog>
+</section>
+<script>
+  const stage = document.querySelector<HTMLElement>(".showcase")!;
+  if (stage.hasAttribute("data-home")) {
+    const picks = stage.querySelectorAll<HTMLAnchorElement>("[data-pick]");
+    const heroes = stage.querySelectorAll<HTMLElement>("[data-hero]");
+    for (const pick of picks) {
+      pick.onclick = (event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        for (const other of picks) {
+          if (other === pick) other.setAttribute("aria-current", "true");
+          else other.removeAttribute("aria-current");
+        }
+        for (const panel of heroes) {
+          const slug = panel.dataset.hero!;
+          panel.hidden = slug !== pick.dataset.pick;
+          stage.classList.toggle(slug, !panel.hidden);
+        }
+      };
+    }
+  }
+  const dialog = stage.querySelector("dialog")!;
+  const film = dialog.querySelector("video")!;
+  // Keep controls below the fight. The native overlay covers the action on small screens.
+  const toggle = dialog.querySelector<HTMLButtonElement>(".playback button")!;
+  const seek = dialog.querySelector("input")!;
+  const play = () =>
+    film.play().catch(() => {
+      toggle.textContent = "Play";
+    });
+  toggle.onclick = () => (film.paused ? play() : film.pause());
+  film.onplay = () => (toggle.textContent = "Pause");
+  film.onpause = () => (toggle.textContent = film.ended ? "Replay" : "Play");
+  film.onended = () => (toggle.textContent = "Replay");
+  film.onloadedmetadata = () => {
+    seek.max = String(film.duration);
+    seek.disabled = false;
+  };
+  film.ontimeupdate = () => (seek.valueAsNumber = film.currentTime);
+  seek.oninput = () => (film.currentTime = seek.valueAsNumber);
+  film.onerror = () => {
+    if (!dialog.open) return;
+    dialog.querySelector("p")!.textContent = "The film couldn’t load. Close it and try again.";
+  };
+  dialog.onclose = () => {
+    seek.disabled = true;
+    seek.value = "0";
+    film.pause();
+    film.removeAttribute("src");
+    film.removeAttribute("poster");
+    film.load();
+  };
+  for (const link of stage.querySelectorAll<HTMLAnchorElement>(".skills a")) {
+    link.onclick = (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !dialog.showModal) return;
+      event.preventDefault();
+      const title = link.querySelector("strong")!.textContent!;
+      dialog.querySelector("strong")!.textContent = title;
+      dialog.querySelector("p")!.textContent = link.querySelector("span span")!.textContent;
+      film.setAttribute("aria-label", title);
+      if (link.dataset.poster) film.poster = link.dataset.poster;
+      film.src = link.href;
+      dialog.showModal();
+      play();
+    };
+  }
+</script>

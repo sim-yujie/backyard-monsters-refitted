@@ -83,10 +83,12 @@ export const previewState = (now = Math.floor(Date.now() / 1000), helpedNew = fa
     call: { baseid: "307", at: now - 600 },
     owner: null,
     friendCalls: [{ userid: 2, username: "agenttester", baseid: "313", at: now - 300 }],
-    // Who helped (patch 11.9): two friends paid on the called yard; `helpedNew` for the note (once).
+    // Who helped (patch 11.9): two friends paid on the called yard, two on others; `helpedNew` for the note (once).
     helped: [
-      { username: "FriendTest1", baseid: "307", damage: 34, at: now - 240, seen: !helpedNew },
-      { username: "agenttester", baseid: "307", damage: 21, at: now - 900, seen: !helpedNew },
+      { username: "FriendTest1", userid: 1, fame: helpedNew, baseid: "307", damage: 34, at: now - 240, seen: !helpedNew },
+      { username: "agenttester", userid: 2, fame: helpedNew, baseid: "307", damage: 21, at: now - 900, seen: !helpedNew },
+      { username: "CaptainSprocketTheThird", userid: 3, fame: helpedNew, baseid: "301", damage: 48, at: now - 1200, seen: !helpedNew },
+      { username: "Pebblewick", userid: 4, fame: helpedNew, baseid: "302", damage: 26, at: now - 1500, seen: !helpedNew },
     ],
     // The player's own helps, thanked once (patch 11.10), on the own map.
     thanks: thanksNew

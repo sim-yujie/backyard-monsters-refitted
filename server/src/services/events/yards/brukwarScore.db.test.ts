@@ -38,7 +38,7 @@ describe.skipIf(!dbName)("Brukkarg War's board on a real database", () => {
     }
     await sql(`UPDATE bym."user" SET banned = (userid = ?) WHERE userid = ANY(?::int[])`, [IDS[3], `{${IDS.join(",")}}`]);
     await clear();
-    // 201: 12 waves, 2 yards; 202: 25 waves, 5 yards; 203: 3 waves; 204 banned; another run's row for 203.
+    // 201: 12 waves, 2 yards; 202: 25 waves, all 8 yards; 203: 3 waves; 204 banned; another run's row for 203.
     for (const [id, waves] of [[IDS[0], 12], [IDS[1], 25], [IDS[2], 3], [IDS[3], 25]] as const) {
       await sql(`INSERT INTO bym.event_progress (userid, event_id, counter, data) VALUES (?, ?, ?, '{}')`, [id, RUN, waves]);
     }
@@ -51,7 +51,7 @@ describe.skipIf(!dbName)("Brukkarg War's board on a real database", () => {
     await wreck(IDS[0], "901");
     await wreck(IDS[0], "902");
     await wreck(IDS[0], "903", false);
-    for (const baseid of ["901", "902", "903", "904", "905"]) await wreck(IDS[1], baseid);
+    for (const baseid of ["901", "902", "903", "904", "905", "916", "917", "918"]) await wreck(IDS[1], baseid);
   });
 
   afterAll(async () => {
@@ -67,7 +67,7 @@ describe.skipIf(!dbName)("Brukkarg War's board on a real database", () => {
     const board = await brukwarBoard(em(), IDS[2], RUN, 25, 1_000);
     const ours = board.top.filter((row) => IDS.includes(row.userId));
     expect(ours.map((row) => [row.userId, row.score, row.waves, row.yards])).toEqual([
-      [IDS[1], 5_025, 25, 5],
+      [IDS[1], 8_025, 25, 8],
       [IDS[0], 2_012, 12, 2],
       [IDS[2], 3, 3, 0],
     ]);

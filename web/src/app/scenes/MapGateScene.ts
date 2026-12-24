@@ -37,7 +37,7 @@ export class MapGateScene implements Scene {
     this.context = context;
     // The map's door (batch 9): the painted map over a running bar.
     this.window = bootWindow({ title: "Map", words: OPENING_MAP, family: "win-mapgate",
-      picture: dockArtUrl("modern", "map"),
+      picture: dockArtUrl("map"),
     });
     context.overlay.content.append(this.window.wrapper);
 

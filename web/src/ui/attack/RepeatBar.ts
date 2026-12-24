@@ -17,6 +17,7 @@ import {
 } from "./repeatBarTiming";
 import { QUEUE_ICON, QUEUE_NOTE, queueWords } from "./repeatQueue";
 import "@/ui/styles/repeat-bar.css";
+import { prefersReducedMotion } from "@/ui/reducedMotion";
 
 /**
  * Repeat attack's working window while the server fights the battle: the
@@ -87,9 +88,6 @@ export const marchersOf = (plan: Pick<PlanSummary, "monsters" | "champions"> | n
   });
   return [...kinds, ...champions];
 };
-
-const prefersReducedMotion = (): boolean =>
-  typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const part = (className: string, tag = "div"): HTMLElement => {
   const node = document.createElement(tag);

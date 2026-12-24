@@ -4,7 +4,8 @@ import type { QuestPeriod, QuestSetView, QuestView, QuestsView } from "@/api/que
 import { achievementLineText } from "@/game/achievements/unlockText";
 import { shortAmount } from "@/game/events/eventsModel";
 import { baiterOpener } from "@/game/baiter/baiterOpener";
-import { friendLineBaiter, friendLineTab, friendLineText } from "@/game/friends/friendText";
+import { fameStar } from "@/ui/fame/fameStar";
+import { friendLineBaiter, friendLineTab, friendLineText, isFameLine } from "@/game/friends/friendText";
 import { friendsOpener } from "@/game/friends/friendsView";
 import { sentText } from "@/game/mail/mailbox";
 import { starterChecklistFeed } from "@/game/noticeBoard/boardLinks";
@@ -560,7 +561,7 @@ const alertRow = (ctx: BoardContext, alert: GameNotification): HTMLElement => {
   const line = digestLine(alert, yard, select, redraw) ?? el("span", "", words);
   line.classList.add("nb-alert__text");
   const badge = el("span", "nb-alert__icon");
-  badge.append(posterIcon(alertIcon(alert), 24));
+  badge.append(alert.kind === "friend" && isFameLine(alert.jobs) ? fameStar("nb-alert__fame") : posterIcon(alertIcon(alert), 24));
   if (!alert.read) badge.append(el("span", "nb-alert__dot"));
   const what = el("span", "nb-alert__what");
   const meta = el("span", "nb-alert__meta", [sentText(alert.at, ctx.now()), ...alertYard(alert, here)].join(" · "));
@@ -624,10 +625,13 @@ const alertsPoster = (): PosterSpec => ({
       }
       return body;
     }
+    // Every attack of the last 14 days, with Replay and Revenge (owner, beta 13: they were in the mail).
+    const attacks = posterButton("See all attacks", () => ctx.mounts.scene.openAttacks(), "ghost");
+    attacks.classList.add("nb-alerts__attacks");
     if (list.length === 0) {
       const quiet = el("div", "nb-alerts__quiet");
       quiet.append(posterIcon("shield", 32), el("span", "", "All quiet in your yard"));
-      body.append(quiet);
+      body.append(quiet, attacks);
       return body;
     }
     const rows = el("ul", "nb-alerts");
@@ -639,7 +643,9 @@ const alertsPoster = (): PosterSpec => ({
     const all = posterButton("Mark all read", () => void ctx.alerts.markRead("all"), "ghost");
     all.classList.add("nb-alerts__all");
     all.disabled = !list.some((alert) => !alert.read);
-    body.append(all, rows);
+    const head = el("div", "nb-alerts__buttons");
+    head.append(all, attacks);
+    body.append(head, rows);
     return body;
   },
 });

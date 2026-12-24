@@ -27,28 +27,15 @@ export const SITE = {
    * (e.g. "https://ko-fi.com/yourname") once it exists.
    */
   kofiUrl: "https://ko-fi.com/themonsterlab",
-  /**
-   * The muted, looping gameplay clip on the home page (files under public/).
-   * To swap in another clip, drop the MP4 (H.264, about 1280x720, a few MB)
-   * and a still from it into public/video/ and change these two paths.
-   * Set `src` to "" to show only the still. `uploaded` and `seconds` describe
-   * the clip to search engines: update them with the clip.
-   */
-  /**
-   * The trailer at the top of the home page. It plays muted on a loop, with a
-   * "Play with sound" button, and only loads once the page has settled. Drop
-   * the finished trailer (MP4, H.264 + AAC, 1280x720 or 1920x1080, ideally
-   * under 15 MB) in at `src`. Until that file exists, or if it fails to load,
-   * visitors simply see the poster still and no buttons.
-   */
+  // Self-hosted clips. Both wait for the visitor to press play.
   trailer: {
     src: "/video/trailer-beta11.mp4",
     poster: "/video/trailer-beta11-poster.webp",
   },
   showcaseVideo: {
-    src: "/video/raid-loop.mp4",
-    poster: "/video/raid-loop-poster.webp",
-    uploaded: "2026-10-11",
+    src: "/video/raid-kozu.mp4",
+    poster: "/video/raid-kozu-poster.webp",
+    uploaded: "2026-12-23",
     seconds: 14,
   },
 } as const;

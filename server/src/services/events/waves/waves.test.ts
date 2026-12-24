@@ -352,6 +352,30 @@ describe("a wave's landing", () => {
     const result = await landWave(em, save as never, 7, { wave: { event: "wmi1", run: RUN, wave: 32 } }, outcome(0.6));
     expect(result).toMatchObject({ beaten: true, next: null, glimmers: WAVE_GLIMMERS.bonus2, totem: { level: 6, placed: true } });
   });
+
+  test("Brukkarg War: a talk opens on the landing that beats wave 5, 10, 15 or 20, not on others nor on a wave landed twice", async () => {
+    const run = "brukwar-1899999000";
+    const land = (wave: number, extra: object = {}, share = 0.5) => landWave({ execute: async () => [] } as never, yard() as never, 1, { wave: { event: "brukwar", run, wave, ...extra } }, outcome(share));
+    progress.rows.set(`1:${run}`, { beaten: 3, lost: 0 });
+    expect((await land(4))?.talk).toBeUndefined();
+    expect(await land(5)).toMatchObject({ beaten: true, talk: "beaten", next: 6 });
+    expect((await land(5))?.talk).toBeUndefined();
+    progress.rows.set(`1:${run}`, { beaten: 5, lost: 0, talk: { at: 5, harder: true } });
+    // Harder waves beaten in a row stay harder until his next talk.
+    expect(await land(6, { harder: true })).toMatchObject({ next: 7, nextHarder: true });
+    progress.rows.set(`1:${run}`, { beaten: 9, lost: 0, talk: { at: 5, harder: true } });
+    const tenth = await land(10, { harder: true });
+    expect(tenth).toMatchObject({ talk: "beaten" });
+    expect(tenth?.nextHarder).toBeUndefined();
+    // Prizes are the wave's own, harder or not.
+    expect(tenth?.glimmers).toBe(waveEventByKey("brukwar")!.prizes[9]!.glimmers);
+    // The last wave: nothing to answer.
+    progress.rows.set(`1:${run}`, { beaten: 24, lost: 0, talk: { at: 20, harder: true } });
+    const last = await land(25, { harder: true });
+    expect(last).toMatchObject({ beaten: true, next: null });
+    expect(last?.talk).toBeUndefined();
+    expect(last?.nextHarder).toBeUndefined();
+  });
 });
 
 describe("surrender's cut-off fight (RaidFightInput.stopAt)", () => {
@@ -459,6 +483,7 @@ test("only the status GET drops request logging", () => {
   const line = (route: string) => routes.split("\n").find((one) => one.startsWith(route));
   expect(line('router.get("/api/:apiVersion/bm/events/wave"')).not.toContain("logRequest");
   expect(line('router.post("/api/:apiVersion/bm/events/wave/next"')).toContain("logRequest");
+  expect(line('router.post("/api/:apiVersion/bm/events/wave/answer"')).toContain("logRequest");
   expect(line('router.post("/api/:apiVersion/bm/events/wave/surrender"')).toContain("logRequest");
 });
 

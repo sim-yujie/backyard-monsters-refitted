@@ -3,6 +3,7 @@ import { isStorageId } from "../decorStorage";
 import { holdsWorker } from "../workers";
 import { nearbyArea } from "../nearbyFootprints";
 import { footprintOf, wildYardSize } from "../YardGrid";
+import { CHRISTMAS_GIFT_TYPE } from "@/game/gift/christmasGift";
 import { TROJAN_HORSE_TYPE } from "@/game/trojan/trojanHorse";
 import type { Yard } from "../yardModel";
 import type { MoveEntry, StoreEntry } from "./commands";
@@ -419,14 +420,14 @@ export class Plan {
   /**
    * Brings the plan up to date with a yard the server has changed under it.
    *
-   * A batch wall upgrade or a trap re-arm rewrites `buildingdata` while the
+   * A batch wall upgrade rewrites `buildingdata` while the
    * planner is open. Rebuilding the plan from the new yard would be simpler and
    * would throw away every drag the player has made, so instead the plan keeps
    * its positions, its origins and its undo stack, and only the facts the
    * server owns are taken from the yard:
    *
    * - **levels and fortification** are copied onto the nodes that already exist;
-   * - **buildings the yard has gained** — the re-armed traps, with fresh ids —
+   * - **buildings the yard has gained** — a building put up on another device —
    *   are added where the yard puts them, which becomes their origin, so they
    *   do not immediately read as moved;
    * - **buildings the yard has lost** are removed and their cells freed.
@@ -490,10 +491,7 @@ export class Plan {
   /**
    * Whether a building of `type` could stand at `(x, y)`, and what stops it.
    *
-   * Read-only: nothing is stamped, nothing is added, and the caller is expected
-   * to be a panel rather than a drag — the re-arm confirmation asks this of
-   * every fired trap's old spot so the player is told which ones are now under
-   * a wall *before* the server refuses the whole batch (plan §3.4).
+   * Read-only: nothing is stamped, nothing is added.
    *
    * It is the same pair of tests `planLoad` runs (`layout.ts:125-134`), against
    * the plan's live grid rather than a scratch one, so it answers for the yard
@@ -569,10 +567,10 @@ const nodeOf = (building: Yard["buildings"][number]): PlanNode => {
     decoration,
     ...(decoration && !fromStorage ? { home: { x: building.x, y: building.y } } : {}),
     ...(fromStorage ? { fromStorage: true as const } : {}),
-    // The Trojan Horse is not selectable or movable here (issue #327, design
+    // The Trojan Horse (or the Christmas present) is not selectable or movable here (issue #327, design
     // §3): an obstacle for everything else to plan around, never a node a
     // move, a clear or Apply's layout may touch.
-    fixed: building.type === TROJAN_HORSE_TYPE,
+    fixed: building.type === TROJAN_HORSE_TYPE || building.type === CHRISTMAS_GIFT_TYPE,
     stored: fromStorage,
     busy: holdsWorker(building),
     damaged: building.hp !== null,

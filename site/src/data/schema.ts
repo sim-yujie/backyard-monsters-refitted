@@ -63,8 +63,8 @@ export const videoGame: Thing = {
 /** The looping raid clip on the home page. */
 export const raidVideo: Thing = {
   "@type": "VideoObject",
-  name: "Backyard Monsters Revamped gameplay: Teratorns raid a wild tribe camp",
-  description: "Teratorns tear into a Kozu Tribe camp in Backyard Monsters Revamped. Every raid plays out live in your browser.",
+  name: "Backyard Monsters Revamped gameplay: a raid on a Kozu camp",
+  description: "Teratorns, Fangs and the champion Korath raid a Kozu Tribe camp in Backyard Monsters Revamped. Every raid plays out live in your browser.",
   thumbnailUrl: abs(SITE.showcaseVideo.poster),
   contentUrl: abs(SITE.showcaseVideo.src),
   uploadDate: SITE.showcaseVideo.uploaded,

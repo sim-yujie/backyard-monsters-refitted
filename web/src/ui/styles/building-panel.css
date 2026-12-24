@@ -295,8 +295,12 @@
 
 /* A speed-up with lines under it, or a free one ("Free (5 left)", too long
    for half a 300px dock), takes the whole row, so it fits a phone; its
-   partner then does too, so neither sits beside an empty cell. */
-.building-job .building-panel__buttons:has(> :is(.shiny-button--noted, .shiny-button--free)) > * {
+   partner then does too, so neither sits beside an empty cell. (The button
+   itself, those before it and those after it: no :has() over the whole row,
+   hasRestyle.css.test.ts.) */
+.building-job .building-panel__buttons > :has(~ :is(.shiny-button--noted, .shiny-button--free)),
+.building-job .building-panel__buttons > :is(.shiny-button--noted, .shiny-button--free),
+.building-job .building-panel__buttons > :is(.shiny-button--noted, .shiny-button--free) ~ * {
   grid-column: 1 / -1;
 }
 
@@ -750,6 +754,103 @@
 .building-repair .building-panel__buttons > * {
   flex: 1 1 0;
   min-width: 0;
+}
+
+/* A used trap: what it is, its price and Arm (usedTraps.ts). */
+.building-used {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.building-used__words {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+/* A trap costs three resources: one row, so Arm all stays in sight on a short screen. */
+.building-used .building-panel__cost {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  grid-auto-flow: column;
+  gap: 6px;
+}
+
+.building-used .build-info__fact {
+  justify-content: center;
+  min-width: 0;
+  padding-inline: 2px;
+  font-size: 13px;
+}
+
+.building-used .build-info__fact .res-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.building-used__buttons {
+  display: flex;
+}
+
+.building-used__arm {
+  flex: 1 1 auto;
+}
+
+/* Arm all traps (armAll.ts): the icon, the count, and the price beside it or
+   under it when there is no room. */
+.arm-all-wrap {
+  width: 100%;
+}
+
+.building-repair > .arm-all-wrap {
+  margin-top: var(--space-2);
+}
+
+.btn.arm-all {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px var(--space-2);
+  height: auto;
+  min-height: 48px;
+  padding: var(--space-1) var(--space-1) 10px;
+  line-height: var(--leading-tight);
+  white-space: normal;
+}
+
+.arm-all__label {
+  white-space: nowrap;
+}
+
+/* Three six-figure prices stay on one row on a phone. */
+.arm-all__price {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 4px;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.arm-all .arm-all__price .res-amount ~ .res-amount {
+  margin-left: 0;
+}
+
+.arm-all__price .res-amount {
+  gap: 2px;
+}
+
+.arm-all__price .res-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.arm-all[disabled] .arm-all__icon {
+  filter: grayscale(1);
+  opacity: 0.6;
 }
 
 /* The upgrade plate's buttons: Upgrade about two thirds, Instant (or Top up)

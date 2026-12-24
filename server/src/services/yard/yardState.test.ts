@@ -51,6 +51,7 @@ const FROZEN_KEYS = [
   "champion",
   "mushrooms",
   "researchdata",
+  "firedtraps",
   "onboarding",
 ];
 

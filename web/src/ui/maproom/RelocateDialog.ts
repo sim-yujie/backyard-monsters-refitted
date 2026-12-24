@@ -1,38 +1,51 @@
-import type { RelocatePayment, RelocateResponse } from "@/api/maproom";
+import type { RelocateResponse } from "@/api/maproom";
+import type { OffsetCell } from "@/game/HexGrid";
+import { ApiError } from "@/api/http";
+import { RELOCATE_TEXT, cooldownText, countsList, shortOf, type MonsterCount } from "@/game/maproom/moveYards";
 import {
-  RELOCATE_PRICE,
-  RELOCATE_TEXT,
-  cooldownText,
-  countsList,
-  useShinyText,
-  type MonsterCount,
-} from "@/game/maproom/moveYards";
+  OWN_MOVE_BASE,
+  movePriceReason,
+  movePriceText,
+  ownMovePrice,
+  storageBelowText,
+  storageTooSmall,
+} from "@/game/maproom/rules/movePrice";
 import { monsterPortrait, showPortrait } from "@/game/portraits";
 import { monsterName } from "@/ui/attack/ArmyPanel";
-import { formatAmount } from "@/ui/format";
+import { formatAmount, formatShort } from "@/ui/format";
 import { Popup } from "@/ui/Popup";
-import { RESOURCE_KEYS, resourceAmount } from "@/ui/resourceIcon";
+import { RESOURCE_KEYS, RESOURCE_NAMES, resourceAmount } from "@/ui/resourceIcon";
 
 /**
  * "Move Main Yard Here" (outposts WP7, #186): Flash's `PopupRelocateMe` on
- * one of the player's own outposts, with its warning, its price (30,000,000
- * of each resource or 1,500 Shiny) and, as the owner decided, the list of
- * this outpost's monsters, which are lost with it. As with Take over, a
- * choice of payment is followed by a confirm that names the price again,
- * since the move cannot be undone.
+ * one of the player's own outposts, with its warning, its price and, as the
+ * owner decided, the list of this outpost's monsters, which are lost with it.
+ *
+ * The price is 30,000,000 of each resource plus 1% for every outpost the
+ * player owns, in resources only (Beta 13, `game/maproom/rules/movePrice.ts`).
+ * Each resource shows the price and what the player holds, a short one in
+ * red; when their storage cannot hold the price, the note says so. Paying is followed by a confirm that names the price again, since the
+ * move cannot be undone.
  *
  * The server decides: it may answer with the day's cooldown instead
- * (`movebase_warning`), or refuse, which is shown in Flash's
- * `msg_err_relocate` wording and the choice is offered again.
+ * (`movebase_warning`), refuse with a new price when it went up meanwhile
+ * (nothing charged; the dialog then shows that one), or refuse for another
+ * reason, shown in Flash's `msg_err_relocate` wording.
  */
 
 export interface RelocateDialogOptions {
   /** The outpost's monsters, lost with it. */
   readonly lost: Readonly<Record<string, number>>;
-  /** Whether the purse covers each price; both are offered when unknown. */
-  readonly affordable?: { readonly resources: boolean; readonly shiny: boolean };
-  /** Moves the main yard here; rejects with the server's refusal. */
-  readonly move: (payment: RelocatePayment) => Promise<RelocateResponse>;
+  /** The outpost's cell, which becomes the main yard's. */
+  readonly cell: OffsetCell;
+  /** How many outposts the player owns, this one included. */
+  readonly outposts: number;
+  /** What the player holds now; null when it is not known. */
+  readonly held: () => Readonly<Record<string, number | undefined>> | null;
+  /** The most of each resource the player can store; 0 when it is not known. */
+  readonly storage: () => number;
+  /** Moves the main yard here at the price shown, of each resource; rejects with the server's refusal. */
+  readonly move: (price: number) => Promise<RelocateResponse>;
   /** The main yard is here now. The dialog has closed itself by then. */
   readonly onMoved: (coords: readonly [number, number] | null) => void;
   /** Local unix seconds, for the cooldown. */
@@ -45,24 +58,28 @@ export class RelocateDialog {
   readonly popup: Popup;
 
   private readonly options: RelocateDialogOptions;
+  private readonly lead: HTMLElement;
+  private readonly reason: HTMLElement;
+  private readonly cost: HTMLElement;
   private readonly choice: HTMLElement;
   private readonly confirm: HTMLElement;
   private readonly confirmText: HTMLElement;
   private readonly confirmButton: HTMLButtonElement;
   private readonly backButton: HTMLButtonElement;
-  private readonly resourcesButton: HTMLButtonElement;
-  private readonly shinyButton: HTMLButtonElement;
+  private readonly payButton: HTMLButtonElement;
+  private readonly shortNote: HTMLElement;
   private readonly status: HTMLElement;
-  private payment: RelocatePayment = "resources";
+  private price: number;
   private step: Step = "choose";
   /** Set once the server has said the day's cooldown runs: no button moves until then. */
   private coolingDown = false;
 
   constructor(options: RelocateDialogOptions) {
     this.options = options;
+    this.price = ownMovePrice(options.outposts);
     this.popup = new Popup({ title: RELOCATE_TEXT.title, className: "takeover-dialog relocate-dialog kit win-maproom" });
 
-    const lead = text("p", "takeover-dialog__lead", RELOCATE_TEXT.lead);
+    this.lead = text("p", "takeover-dialog__lead", `Move your main yard to ${this.place}.`);
     const warning = text("p", "relocate-dialog__warning", RELOCATE_TEXT.warning);
     warning.setAttribute("role", "note");
 
@@ -74,46 +91,22 @@ export class RelocateDialog {
     );
     if (lost.length > 0) lostBlock.append(lostList(lost));
 
-    const cost = document.createElement("ul");
-    cost.className = "takeover-dialog__cost";
-    cost.setAttribute("aria-label", "Price, of each resource");
-    for (const key of RESOURCE_KEYS) {
-      const item = document.createElement("li");
-      item.append(resourceAmount(key, RELOCATE_PRICE.resources));
-      cost.append(item);
-    }
+    this.cost = document.createElement("ul");
+    this.cost.className = "takeover-dialog__cost";
+    this.cost.setAttribute("aria-label", "Price, of each resource");
+    this.reason = text("p", "relocate-dialog__reason", "");
 
-    const resourcesShort = options.affordable ? !options.affordable.resources : false;
-    const shinyShort = options.affordable ? !options.affordable.shiny : false;
-
-    this.resourcesButton = button(RELOCATE_TEXT.useResources, "btn btn--primary relocate-dialog__resources");
-    this.resourcesButton.disabled = resourcesShort;
-    this.resourcesButton.addEventListener("click", () => this.choose("resources"));
-    this.shinyButton = button(useShinyText(RELOCATE_PRICE.shiny), "btn relocate-dialog__shiny");
-    this.shinyButton.disabled = shinyShort;
-    this.shinyButton.addEventListener("click", () => this.choose("shiny"));
-
+    this.payButton = button("", "btn btn--primary relocate-dialog__pay");
+    this.payButton.addEventListener("click", () => this.askConfirm());
+    this.shortNote = text("p", "takeover-dialog__note takeover-dialog__short", "");
     this.choice = document.createElement("div");
-    this.choice.className = "takeover-dialog__choice";
-    this.choice.append(
-      option(
-        this.resourcesButton,
-        resourcesShort
-          ? note(RELOCATE_TEXT.notEnoughResources, "takeover-dialog__short")
-          : note(`${formatAmount(RELOCATE_PRICE.resources)} of each resource.`, "u-muted"),
-      ),
-      option(
-        this.shinyButton,
-        shinyShort
-          ? note(RELOCATE_TEXT.notEnoughShiny, "takeover-dialog__short")
-          : note(RELOCATE_TEXT.instant, "u-muted"),
-      ),
-    );
+    this.choice.className = "relocate-dialog__choice";
+    this.choice.append(this.shortNote, this.payButton);
 
     this.confirmText = text("p", "takeover-dialog__confirm-text", "");
     this.backButton = button("Back", "btn btn--ghost takeover-dialog__back");
     this.backButton.addEventListener("click", () => this.setStep("choose"));
-    this.confirmButton = button(RELOCATE_TEXT.button, "btn btn--danger takeover-dialog__go");
+    this.confirmButton = button(RELOCATE_TEXT.button, "btn btn--primary takeover-dialog__go");
     this.confirmButton.addEventListener("click", () => void this.go());
     const actions = document.createElement("div");
     actions.className = "takeover-dialog__actions";
@@ -127,7 +120,7 @@ export class RelocateDialog {
     this.status.setAttribute("aria-live", "polite");
     this.status.hidden = true;
 
-    this.popup.setContent(lead, warning, lostBlock, cost, this.choice, this.confirm, this.status);
+    this.popup.setContent(this.lead, warning, lostBlock, this.reason, this.cost, this.choice, this.confirm, this.status);
     this.setStep("choose");
   }
 
@@ -145,15 +138,39 @@ export class RelocateDialog {
     return this.step;
   }
 
-  private choose(payment: RelocatePayment): void {
-    this.payment = payment;
+  /** "(240, 208)". */
+  private get place(): string {
+    const { col, row } = this.options.cell;
+    return `(${col}, ${row})`;
+  }
+
+  /** The price against what the player holds now, and whether they can pay it. */
+  private drawPrice(): void {
+    const held = this.options.held();
+    const short = held ? shortOf(held, this.price) : [];
+    this.reason.textContent = `Price: ${movePriceReason(OWN_MOVE_BASE, this.price)}.`;
+    this.cost.replaceChildren(
+      ...RESOURCE_KEYS.map((key) => {
+        const item = document.createElement("li");
+        item.classList.toggle("relocate-dialog__tile--short", short.includes(key));
+        item.append(resourceAmount(key, this.price));
+        if (held) item.append(text("span", "relocate-dialog__held", `Have ${formatAmount(Number(held[key] ?? 0))}`));
+        return item;
+      }),
+    );
+    const storage = this.options.storage();
+    if (!held) this.shortNote.textContent = RELOCATE_TEXT.noPool;
+    else if (storageTooSmall(held, this.price, storage)) this.shortNote.textContent = storageBelowText("The move", this.price, storage);
+    else this.shortNote.textContent = `Not enough ${namesOf(short.map((key) => RESOURCE_NAMES[key]))}.`;
+    this.shortNote.hidden = held !== null && short.length === 0;
+    this.payButton.textContent = `Pay ${formatShort(this.price)} of each`;
+    this.payButton.disabled = this.coolingDown || !this.shortNote.hidden;
+  }
+
+  private askConfirm(): void {
     const lost = countsList(this.options.lost).reduce((sum, row) => sum + row.count, 0);
-    const price =
-      payment === "shiny"
-        ? `${formatAmount(RELOCATE_PRICE.shiny)} Shiny`
-        : `${formatAmount(RELOCATE_PRICE.resources)} of each resource`;
     this.confirmText.textContent =
-      `Move your main yard here for ${price}? This outpost and its buildings are destroyed` +
+      `Move your main yard to ${this.place} for ${movePriceText(this.price)}? This outpost and its buildings are destroyed` +
       (lost > 0 ? `, and its ${lost} monsters are lost.` : ".");
     this.status.hidden = true;
     this.setStep("confirm");
@@ -165,8 +182,9 @@ export class RelocateDialog {
     this.showStatus(RELOCATE_TEXT.busy, false);
     let answer: RelocateResponse;
     try {
-      answer = await this.options.move(this.payment);
+      answer = await this.options.move(this.price);
     } catch (caught) {
+      this.price = newPriceOf(caught) ?? this.price;
       this.showStatus(failureText(caught), true);
       this.setStep("choose");
       return;
@@ -187,17 +205,15 @@ export class RelocateDialog {
     this.step = step;
     this.choice.hidden = step !== "choose";
     this.confirm.hidden = step === "choose";
+    // The question names the spot and the price again, so the rest steps aside for it.
+    this.lead.hidden = step !== "choose";
+    this.reason.hidden = step !== "choose";
+    this.cost.hidden = step !== "choose";
     this.confirmButton.disabled = step === "busy";
     this.backButton.disabled = step === "busy";
-    if (this.coolingDown) {
-      this.resourcesButton.disabled = true;
-      this.shinyButton.disabled = true;
-    }
-    const focus =
-      step === "confirm"
-        ? this.backButton
-        : [this.resourcesButton, this.shinyButton].find((one) => !one.disabled);
-    if (step !== "busy") focus?.focus();
+    if (step === "choose") this.drawPrice();
+    if (step === "confirm") this.backButton.focus();
+    else if (step === "choose" && !this.payButton.disabled) this.payButton.focus();
   }
 
   private showStatus(message: string, failed: boolean): void {
@@ -210,6 +226,16 @@ export class RelocateDialog {
     return (this.options.now ?? (() => Date.now() / 1000))();
   }
 }
+
+/** The new price in the server's refusal, when that is why it refused. */
+const newPriceOf = (caught: unknown): number | undefined => {
+  const price = caught instanceof ApiError ? (caught.details?.data as { price?: unknown } | undefined)?.price : undefined;
+  return typeof price === "number" ? price : undefined;
+};
+
+/** "Twigs", "Twigs and Goo", "Twigs, Putty and Goo". */
+const namesOf = (names: readonly string[]): string =>
+  names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
 /** Flash's `msg_err_relocate` and why. */
 const failureText = (caught: unknown): string => {
@@ -254,15 +280,5 @@ const button = (label: string, className: string): HTMLButtonElement => {
   element.type = "button";
   element.className = className;
   element.textContent = label;
-  return element;
-};
-
-const note = (content: string, className: string): HTMLElement =>
-  text("p", `takeover-dialog__note ${className}`, content);
-
-const option = (action: HTMLButtonElement, caption: HTMLElement): HTMLElement => {
-  const element = document.createElement("div");
-  element.className = "takeover-dialog__option";
-  element.append(action, caption);
   return element;
 };

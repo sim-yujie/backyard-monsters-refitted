@@ -4,6 +4,9 @@ import { Save } from "../../database/models/save.model.js";
 import { BaseType } from "../../enums/Base.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
+import { MR2_WELCOME_EVENT_ID } from "../events/mr2Welcome.js";
+import { ROOKIE_PASS_EVENT_ID } from "../events/rookiePass.js";
+import { CHECKLIST_EVENT_ID } from "../events/starterChecklist.js";
 import type { AchievementEvents } from "./evaluate.js";
 import { recordAchievementEvents } from "./events.js";
 import { recordAchievements } from "./record.js";
@@ -23,6 +26,10 @@ import { isEarned, readAchievements, type AchievementsSave, type DailyTracks } f
  * - **Popular** (25), `friends`: the most friends held at once, counted in
  *   `bym.friend` whenever a friendship starts and on each day's first load
  *   (which also covers friends made before this counter existed).
+ * - **Party Season** (45), `eventsjoined`, and **Big Spender** (46),
+ *   `coinsspent` (beta 13): the events taken part in and the Glimmers spent,
+ *   read with the friends on each day's first load. A purchase counts at once
+ *   too (`controllers/yard/yardAction.ts`).
  *
  * Each runs in a short transaction that locks the player's main row, as
  * every achievement write does, after a cheap check on the row already
@@ -101,6 +108,36 @@ export const friendCount = async (em: EntityManager, userid: number): Promise<nu
   return Number(row?.n ?? 0);
 };
 
+/** `event_progress` rows that are no event: the daily passes and the starter checklist. */
+const NOT_EVENTS = [CHECKLIST_EVENT_ID, ROOKIE_PASS_EVENT_ID, MR2_WELCOME_EVENT_ID] as const;
+
+/**
+ * The totals other tables keep, read once a day: friends held, events taken
+ * part in (a run of a repeating event is its own row; the Frozen Wasteland
+ * keeps only its latest run, so it counts once) and Glimmers spent. One query
+ * of index lookups on the player's own few rows.
+ */
+export const dailyTotals = async (
+  em: EntityManager,
+  userid: number
+): Promise<{ friends: number; eventsjoined: number; coinsspent: number }> => {
+  const [row] = await (em as SqlEntityManager).execute<Record<string, number | string | null>[]>(
+    `SELECT (SELECT count(*) FROM bym.friend WHERE userid = ?) AS friends,
+            (SELECT count(*) FROM bym.event_progress
+              WHERE userid = ? AND event_id NOT IN (${NOT_EVENTS.map(() => "?").join(", ")})
+                AND (counter > 0 OR calendar_days > 0 OR (data - 'krallenPenalty') <> '{}'::jsonb))
+            + (SELECT count(*) FROM bym.frostmaw_wasteland
+                WHERE userid = ? AND (cleared <> '{}'::jsonb OR yards <> '{}'::jsonb)) AS eventsjoined,
+            (SELECT spent FROM bym.event_coins WHERE userid = ?) AS coinsspent`,
+    [userid, userid, ...NOT_EVENTS, userid, userid]
+  );
+  return {
+    friends: Number(row?.friends ?? 0),
+    eventsjoined: Number(row?.eventsjoined ?? 0),
+    coinsspent: Number(row?.coinsspent ?? 0),
+  };
+};
+
 /**
  * Locks main save `basesaveid`, lets `step` change its daily trackers, and
  * evaluates with the events it returns. Nothing is written when `step`
@@ -127,7 +164,7 @@ const recordDaily = async (
 
 /**
  * Today's first load of the player's own main yard: one more day on the
- * login run (Regular) and the friends held now (Popular).
+ * login run (Regular, Always On) and the day's {@link dailyTotals}.
  *
  * @param main - The player's main save as loaded (its record decides whether there is anything to do).
  */
@@ -138,10 +175,10 @@ export const recordLogin = async (
 ): Promise<boolean> => {
   if (!loginPending(main, now)) return false;
   try {
-    const friends = await friendCount(em, main.userid);
+    const totals = await dailyTotals(em, main.userid);
     return await recordDaily(em, main.basesaveid, now, (daily) => {
       const login = loginStep(daily, now);
-      return login && { daily: login.daily, events: { loginstreak: login.streak, ...(friends > 0 && { friends }) } };
+      return login && { daily: login.daily, events: { loginstreak: login.streak, ...totals } };
     });
   } catch (err) {
     logger.error(`Recording the daily login for main save ${main.basesaveid} failed: ${err}`);

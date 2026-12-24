@@ -266,6 +266,12 @@ export class MapRoom1Ui {
     );
   }
 
+  /** Picks the player whose yard it is, if they are on this map: Revenge from the attack list. */
+  pickYard(baseid: string): void {
+    const target = this.world?.neighbours.find((one) => one.baseid === baseid);
+    if (target) this.select(target.key, true);
+  }
+
   private select(key: string | null, fromList = false): void {
     this.selected = key;
     this.renderSelection();

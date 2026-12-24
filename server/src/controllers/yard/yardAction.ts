@@ -120,8 +120,8 @@ import { pruneFiredTraps } from "../../services/yardplanner/firedTraps.js";
  * pool, caps, Shiny and points, so every charge, credit and point lands on the
  * main row. The catch-up is the outpost's (`catchUpOutpost`), Map Room 2 is
  * never joined from one, and a route refuses unless its `outposts` says
- * `"allow"` (Flash's list: recycle, cancelling a construction, banking and the
- * player-level buildings are refused).
+ * `"allow"` (Flash's list: recycle, banking and the player-level buildings
+ * are refused; cancelling a construction is allowed since 21 Dec 2026).
  *
  * ## The Inferno yard (`docs/design/inferno.md` §5, WP 1.15)
  *
@@ -834,9 +834,11 @@ export const runYardAction = async <Schema extends z.ZodType, Report>(
       // Quests: the account's, on the main row; nothing in the Inferno counts.
       // Before the achievements so `reportAfterAchievements` sees them.
       if (!yard.inferno) recordQuests(yard.main, now, addQuestEvents(jobQuestEvents(completed), outcome.questEvents));
-      const events = yard.inferno
+      const events: AchievementEvents = yard.inferno
         ? { underhall: townHallLevel(save.buildingdata, "inferno") }
         : addEvents(builtEvents(completed), outcome.achievementEvents);
+      // Big Spender (beta 13): the running total, read only when this action spent some.
+      if (amount(outcome.coins?.amount) > 0) events.coinsspent = await coinStore().spent(tx, user.userid);
       await recordAchievements(tx, yard.main, now, events, yard.outpost);
       const report = action.reportAfterAchievements
         ? action.reportAfterAchievements(save, outcome.report)

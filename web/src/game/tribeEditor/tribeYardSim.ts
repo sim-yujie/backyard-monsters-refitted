@@ -6,7 +6,6 @@ import {
   type BuildingData,
   type BuildingDataMap,
   type LayoutPayload,
-  type TrapPlacement,
   type YardResponse,
 } from "@/api/types";
 import { FROSTMAW_LEVELS, FROSTMAW_NAMES, isFrostmawTower, isFrostmawType } from "@/game/combat/rules/frostmaw";
@@ -248,8 +247,6 @@ export class TribeYardSim {
         return this.apply(body);
       case "yardplanner/walls/upgrade":
         return this.upgradeWalls(body);
-      case "yardplanner/traps/rearm":
-        return this.rearm(body);
       case "yardplanner/layouts":
         if (method === "GET") return { error: 0, slots: 0, layouts: [] } as ApiEnvelope;
         throw refuse("Layout slots are the player's own: not in the tribe editor.");
@@ -414,26 +411,6 @@ export class TribeYardSim {
       cost: { ...ZERO_COST },
       resources: state.resources,
       buildingdata: state.buildingdata,
-    } as ApiEnvelope;
-  }
-
-  private rearm(body: Record<string, unknown>): ApiEnvelope {
-    const traps = parsed<TrapPlacement[]>(body.traps) ?? [];
-    const ids: number[] = [];
-    for (const trap of traps) {
-      const id = this.nextId();
-      this.buildings()[String(id)] = { X: num(trap.x), Y: num(trap.y), t: num(trap.t), id };
-      ids.push(id);
-    }
-    const state = this.state(null);
-    return {
-      error: 0,
-      placed: ids.length,
-      ids,
-      cost: { ...ZERO_COST },
-      resources: state.resources,
-      buildingdata: state.buildingdata,
-      firedtraps: [],
     } as ApiEnvelope;
   }
 }

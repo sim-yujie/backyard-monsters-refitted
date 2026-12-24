@@ -308,7 +308,7 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
     expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([]);
     expect(await markHelpsSeen(em(), OWNER, RUN, NOW, 20)).toBe(0);
     expect((await help("304", 46, NOW)).helperShiny).toBe(5);
-    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([{ username: `wl${FRIEND}`, baseid: "304", damage: 46, at: NOW, seen: false }]);
+    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([{ username: `wl${FRIEND}`, userid: FRIEND, baseid: "304", damage: 46, at: NOW, seen: false }]);
     expect(await paidHelps(em(), FRIEND, RUN, 20)).toEqual([]);
     expect(await paidHelps(em(), OWNER, RUN + 365 * DAY, 20)).toEqual([]);
 
@@ -316,7 +316,7 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
     expect(await markHelpsSeen(em(), OWNER, RUN, NOW - 1, 20)).toBe(0);
     expect(await markHelpsSeen(em(), OWNER, RUN, NOW, 20)).toBe(1);
     expect(await markHelpsSeen(em(), OWNER, RUN, NOW, 20)).toBe(0);
-    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([{ username: `wl${FRIEND}`, baseid: "304", damage: 46, at: NOW, seen: true }]);
+    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([{ username: `wl${FRIEND}`, userid: FRIEND, baseid: "304", damage: 46, at: NOW, seen: true }]);
     // The pre-patch help stays unmarked and unshown.
     expect(await sql(`SELECT seen_at FROM bym.frostmaw_wasteland_help WHERE helper_userid = ?`, [STRANGER])).toEqual([{ seen_at: null }]);
 
@@ -327,8 +327,8 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
     });
     expect((await help("302", 100, NOW + 60)).helperShiny).toBe(5);
     expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([
-      { username: `wl${FRIEND}`, baseid: "302", damage: 100, at: NOW + 60, seen: false },
-      { username: `wl${FRIEND}`, baseid: "304", damage: 46, at: NOW, seen: true },
+      { username: `wl${FRIEND}`, userid: FRIEND, baseid: "302", damage: 100, at: NOW + 60, seen: false },
+      { username: `wl${FRIEND}`, userid: FRIEND, baseid: "304", damage: 46, at: NOW, seen: true },
     ]);
     // The pre-patch help is never thanked either; FRIEND's two are, newest first.
     expect(await helperThanks(em(), STRANGER, RUN, 20)).toEqual([]);
@@ -369,7 +369,7 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
     // +12 more: 27 in all, still unpaid (the day is full), and now named and thanked, the same as a paid help.
     expect((await help(12, NOW + 30)).helperShiny).toBe(0);
     expect(await credits(FRIEND)).toBe(start);
-    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([{ username: `wl${FRIEND}`, baseid: "304", damage: 27, at: NOW + 30, seen: false }]);
+    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([{ username: `wl${FRIEND}`, userid: FRIEND, baseid: "304", damage: 27, at: NOW + 30, seen: false }]);
     expect(await helperThanks(em(), FRIEND, RUN, 20)).toEqual([{ username: `wl${OWNER}`, baseid: "304", damage: 27, at: NOW + 30, seen: false }]);
     expect(await sql(`SELECT shiny, damage FROM bym.frostmaw_wasteland_help WHERE helper_userid = ? AND owner_userid = ?`, [FRIEND, OWNER])).toEqual([
       { shiny: 0, damage: 27 },
@@ -399,7 +399,7 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
     expect((await help(25, nextDay + 60)).helperShiny).toBe(0);
     expect(await credits(FRIEND)).toBe(start + 5);
     expect(await helperPaidFacts(em(), FRIEND, OWNER, RUN, "304", nextDay + 60)).toEqual({ paidForYard: true, paidToday: 1 });
-    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([{ username: `wl${FRIEND}`, baseid: "304", damage: 72, at: nextDay + 60, seen: false }]);
+    expect(await paidHelps(em(), OWNER, RUN, 20)).toEqual([{ username: `wl${FRIEND}`, userid: FRIEND, baseid: "304", damage: 72, at: nextDay + 60, seen: false }]);
     // The paid help keeps when it was paid.
     expect(
       await sql(`SELECT extract(epoch FROM at)::int AS at FROM bym.frostmaw_wasteland_help WHERE helper_userid = ? AND owner_userid = ?`, [FRIEND, OWNER])

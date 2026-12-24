@@ -7,11 +7,11 @@ import { PAINTED, achievementBadge, badgeArtUrl } from "./badge";
 
 /** The badge: the painted medal for every achievement, the CSS medal otherwise or when the picture fails (#298). */
 
-const ALL = Array.from({ length: 27 }, (_, i) => i + 1);
+const ALL = Array.from({ length: 47 }, (_, i) => i + 1);
 const PUBLIC = resolve(dirname(fileURLToPath(import.meta.url)), "../../../public");
 
 describe("achievementBadge", () => {
-  it("shows the painted medal for each of the 27 achievements, hidden ones included", () => {
+  it("shows the painted medal for each of the 47 achievements, hidden ones included", () => {
     for (const id of ALL) {
       const badge = achievementBadge(id, "silver", true);
       const art = badge.querySelector<HTMLImageElement>("img.ach-badge__art");

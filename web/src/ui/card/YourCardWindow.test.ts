@@ -6,10 +6,12 @@ import type { Profile } from "@/api/profile";
 import type { TitleList } from "@/api/titles";
 import { ApiError } from "@/api/http";
 import { openYourCard, YOUR_CARD_TEXT, type BannersApi } from "./YourCardWindow";
+import type { ShowcaseApi } from "./showcase";
 import type { TitlesApi } from "@/ui/profile/titles";
 
 /**
- * "Your card" (beta 12): the card large on top, Titles and Banners tabs; a
+ * "Your card" (beta 12): the card large on top, Titles, Banners and (beta 13)
+ * Showcase tabs; a
  * change redraws the card, tells the HUD's chip and the opener.
  */
 
@@ -58,6 +60,19 @@ const bannersApi = (extra: Partial<BannersApi> = {}): BannersApi => ({
   ...extra,
 });
 
+const showcaseApi = (): ShowcaseApi => ({
+  state: vi.fn(() =>
+    Promise.resolve({
+      achievements: [{ id: 22, name: "Top of the Heap", description: "", shiny: 25, status: "earned" as const, progress: { value: 1, target: 1 } }],
+      earned: 1,
+      total: 1,
+      shinyEarned: 25,
+      fresh: [],
+    }),
+  ),
+  save: vi.fn(() => Promise.resolve([])),
+});
+
 beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
@@ -69,20 +84,20 @@ afterEach(() => {
 });
 
 const open = async (options: Partial<Parameters<typeof openYourCard>[0]> = {}) => {
-  const window = openYourCard({ container, userid: 2503, profile: PROFILE, titlesApi: titlesApi(), bannersApi: bannersApi(), ...options });
+  const window = openYourCard({ container, userid: 2503, profile: PROFILE, titlesApi: titlesApi(), bannersApi: bannersApi(), showcaseApi: showcaseApi(), ...options });
   await window.load();
   await flush();
   return window;
 };
 
 describe("Your card", () => {
-  it("the card large on top (not a button), then Titles and Banners, Titles first", async () => {
+  it("the card large on top (not a button), then Titles, Banners and Showcase, Titles first", async () => {
     await open();
     const card = q(".ycard__card .pcard--large")!;
     expect(card.tagName).toBe("DIV");
     expect(card.querySelector(".pcard-title")?.textContent).toBe("Fireproof");
     const tabs = [...container.querySelectorAll<HTMLElement>(".ycard__tabs [role=tab]")];
-    expect(tabs.map((tab) => tab.textContent)).toEqual([YOUR_CARD_TEXT.titles, YOUR_CARD_TEXT.banners]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual([YOUR_CARD_TEXT.titles, YOUR_CARD_TEXT.banners, YOUR_CARD_TEXT.showcase]);
     expect(tabs[0]!.getAttribute("aria-selected")).toBe("true");
     expect(q<HTMLElement>("#ycard-pane-titles")!.hidden).toBe(false);
     expect(q<HTMLElement>("#ycard-pane-banners")!.hidden).toBe(true);
@@ -101,18 +116,47 @@ describe("Your card", () => {
     const title = q(".ycard__card .pcard-title")!;
     expect(title.textContent).toBe("Overtime");
     expect(title.classList.contains("pcard-title--legendary")).toBe(true);
-    expect(changed).toHaveBeenCalledWith({ title: { id: "overtimer", name: "Overtime", rarity: "legendary" }, banner: "backyard" });
+    expect(changed).toHaveBeenCalledWith({ title: { id: "overtimer", name: "Overtime", rarity: "legendary" }, banner: "backyard", showcase: [] });
     expect(ownCard()?.title?.id).toBe("overtimer");
   });
 
-  it("Banners shows only the owned banners, the backyard Equipped, and no word of banners to come", async () => {
+  it("a winners' card has its pearl edge in the list too, owned or still to win", async () => {
+    const list: BannerList = {
+      equipped: "backyard",
+      banners: [
+        BANNERS.banners[0]!,
+        { id: "warchief", name: "Warchief", how: "Finish top 5 in Brukkarg War", owned: true },
+        { id: "frostlord", name: "Frostlord", how: "Be one of the first 5", owned: false },
+      ],
+    };
+    await open({ tab: "banners", bannersApi: bannersApi({ fetchBanners: vi.fn(() => Promise.resolve(list)) }) });
+    expect([...container.querySelectorAll<HTMLElement>(".ycard-banner--pearl")].map((tile) => tile.dataset["banner"])).toEqual(["warchief", "frostlord"]);
+  });
+
+  it("Banners shows the owned banners to equip, then the ones to earn with how, not buttons", async () => {
     await open({ tab: "banners" });
-    const tiles = [...container.querySelectorAll<HTMLElement>(".ycard-banner")];
+    const tiles = [...container.querySelectorAll<HTMLElement>("button.ycard-banner")];
     expect(tiles.map((tile) => tile.dataset["banner"])).toEqual(["backyard"]);
     expect(tiles[0]!.getAttribute("aria-pressed")).toBe("true");
     expect(tiles[0]!.textContent).toContain(YOUR_CARD_TEXT.equipped);
-    expect(tiles[0]!.querySelector(".ycard-banner__name")?.textContent).toBe("The Backyard");
-    expect(q("#ycard-pane-banners")!.textContent).not.toMatch(/soon|coming|more banners/i);
+    const locked = [...container.querySelectorAll<HTMLElement>(".ycard-banner--locked")];
+    expect(locked.map((tile) => [tile.tagName, tile.dataset["banner"]])).toEqual([["DIV", "frost-throne"]]);
+    expect(locked[0]!.textContent).toContain("Clear Frostmaw's throne");
+    expect(q(".ycard-banners__count")?.textContent).toBe("1 / 2 collected");
+  });
+
+  it("the showcase: the card invites to pin, its medals open the tab, and a pin shows on the card and to the opener", async () => {
+    const changed = vi.fn();
+    const window = await open({ showcaseApi: showcaseApi(), onChanged: changed });
+    expect(container.querySelectorAll(".ycard__card .sc-medal--empty")).toHaveLength(3);
+    q<HTMLButtonElement>(".ycard__card .sc-row--edit")!.click();
+    expect(q<HTMLElement>("#ycard-pane-showcase")!.hidden).toBe(false);
+    q<HTMLButtonElement>('.sc-pick[data-achievement="22"]')!.click();
+    await flush();
+    const pinned = [{ id: 22, name: "Top of the Heap", shiny: 25 }];
+    expect(changed).toHaveBeenLastCalledWith(expect.objectContaining({ showcase: pinned }));
+    expect(container.querySelectorAll(".ycard__card .sc-medal")).toHaveLength(1);
+    window.popup.close();
   });
 
   it("equipping a banner sends it, redraws the card, and a refusal says the server's words", async () => {
@@ -140,7 +184,7 @@ describe("Your card", () => {
 
   it("reads the profile when the opener has none", async () => {
     const fetchProfile = vi.fn(() => Promise.resolve(PROFILE));
-    const window = openYourCard({ container, userid: 2503, titlesApi: titlesApi(), bannersApi: bannersApi(), profileApi: { fetchProfile } });
+    const window = openYourCard({ container, userid: 2503, titlesApi: titlesApi(), bannersApi: bannersApi(), showcaseApi: showcaseApi(), profileApi: { fetchProfile } });
     await window.load();
     expect(fetchProfile).toHaveBeenCalledWith(2503);
     expect(q(".pcard__name-text")?.textContent).toBe("yardtester");

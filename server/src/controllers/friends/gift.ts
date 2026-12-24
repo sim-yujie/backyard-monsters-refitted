@@ -149,6 +149,8 @@ export const sendGiftAnswer = async (em: EntityManager, user: User, body: unknow
     if (!gift) throw friendRefusedErr("giftSentToday");
     save.resources = { ...(save.resources ?? {}), [resource]: held - amount };
     save.savetime = now;
+    // Gift Machine (beta 13); a friend takes one gift a UTC day, so no pair can farm it.
+    await recordAchievements(tx, save, now, { gifts: 1 });
     await tx.flush();
     return {
       gift,

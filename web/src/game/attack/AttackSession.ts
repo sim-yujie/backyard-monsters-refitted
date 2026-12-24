@@ -20,6 +20,7 @@ import {
   dropRadius,
   felledCount,
   battleDefence,
+  brukkargPowersOf,
   flingCost,
   flungMind,
   flungStance,
@@ -559,6 +560,8 @@ export class AttackSession {
   private script: AttackEvent[] | null = null;
   private scriptEnd = 0;
   private scriptStamp_ = 0;
+  /** {@link hold} keeps the clock still. */
+  private held_ = false;
   /** {@link skipToEnd} is running the rest of a playback, slice by slice. */
   private skipping_ = false;
   /** The playback ended by skipping to it: nothing of its end was drawn. */
@@ -658,6 +661,8 @@ export class AttackSession {
         seed: this.seed,
         ...defence,
         raid: true,
+        // Only a wave's ranked Pokeys (`raidRanks`), as the server fought it.
+        ranks: this.target.roster.ranks ?? {},
         ...(this.raidSpawnsUntil > 0 ? { raidSpawnsUntil: this.raidSpawnsUntil } : {}),
       }));
       this.phase = "loaded";
@@ -668,6 +673,7 @@ export class AttackSession {
     // server's replay reads the same save (Inferno WP 6.8). None against an
     // Inferno yard, the Descent's included (`UI_TOP.as:289`).
     const siege = kind === "inferno" ? {} : siegeLevelsOf(this.target.roster.siege);
+    const brukkarg = brukkargPowersOf(this.target.baseid);
     // Each attacker's departure kept for the drawing (bug #110, `attackerDepartures.ts`).
     this.battle_ = keepDepartures(createBattle(yard, {
       seed: this.seed,
@@ -684,6 +690,8 @@ export class AttackSession {
       ...defence,
       // A Frostmaw yard (`frostmaw.ts`): the server's target says so; a dev practice may too.
       ...(this.target.frostmaw === true || this.devFrostmaw ? { frostmaw: true } : {}),
+      // Brukkarg War's yards: their Twin Teslas, Burning Lasers and poison mist, as the server's replay has them.
+      ...(brukkarg ? { brukkarg } : {}),
       // A Frostmaw yard's only champion is the Throne's: a dev practice without it has none.
       ...(this.devFrostmaw ? { defenderChampions: this.devFrostmaw.throne ? [devThroneKrampus()] : [] } : {}),
       // A Frostmaw yard's bunker monsters are frost (the server's defence says so; a dev practice copies it).
@@ -705,6 +713,16 @@ export class AttackSession {
   }
 
   /**
+   * Holds the battle's clock while something plays before the fight (the
+   * Trojan Horse's banner, or the Christmas present's): time handed over
+   * meanwhile is let go, so the first wave still lands on its own tick, as the
+   * server fought it.
+   */
+  hold(on: boolean): void {
+    this.held_ = on;
+  }
+
+  /**
    * Advances the battle by a frame's worth of real time at the current speed.
    *
    * A battle the player fights spends at most `budgetMs` of engine time on
@@ -717,7 +735,7 @@ export class AttackSession {
    */
   advance(deltaSeconds: number, budgetMs = Number.POSITIVE_INFINITY): void {
     const battle = this.battle_;
-    if (this.phase !== "running" || !battle) return;
+    if (this.phase !== "running" || !battle || this.held_) return;
 
     if (this.skipping_) {
       this.skipSlices(battle);

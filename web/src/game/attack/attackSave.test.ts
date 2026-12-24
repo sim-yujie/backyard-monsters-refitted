@@ -6,6 +6,7 @@ import { TICKS_PER_SECOND } from "@/game/combat/rules";
 import { AttackSession } from "./AttackSession";
 import {
   eventYardOutcome,
+  attackLootOf,
   attackReportOf,
   buildAttackSave,
   defenderChampionsAfter,
@@ -533,6 +534,18 @@ describe("the pieces", () => {
     expect(surface.loot).toEqual({ r1: 0, r2: 0, r3: 0, r4: 0 });
     expect(surface.lootTaken).toEqual(taken);
   });
+
+  it("counts the server's loot extras in the summary, never in the save", () => {
+    const session = new AttackSession({ target: targetOf({ load: { ...towerLoad(), lootextras: { alliance: 10, plunder: 30 } } }), seed: 7 });
+    session.start();
+    session.appendFling({ x: -600, y: 120, monsters: { C1: 1 } });
+    play(session, 1);
+    session.retreat();
+    const state = session.state();
+    vi.spyOn(session, "state").mockReturnValue({ ...state, loot: { r1: 5_000, r2: 0, r3: 0, r4: 0 } });
+    expect(summariseAttack(session)).toMatchObject({ lootTaken: { r1: 7_150, r2: 0, r3: 0, r4: 0 }, plundered: true });
+    expect(buildAttackSave(session).attackloot).toEqual(attackLootOf(session.battle()!.state()));
+  });
 });
 
 describe("the defence in the save (#195, #310)", () => {
@@ -577,11 +590,18 @@ describe("the defence in the save (#195, #310)", () => {
 });
 
 describe("a Brukkarg event yard's outcome line (beta 12)", () => {
-  it("is won on its Town Hall, not on 90% damage", () => {
-    expect(eventYardOutcome("Brukkarg", true, 31)).toEqual({ outcome: "Victory! Brukkarg's Town Hall is down.", tone: "win" });
-    const standing = eventYardOutcome("Brukkarg", false, 95.6);
-    expect(standing.tone).toBe("lose");
-    expect(standing.outcome).toBe("Brukkarg's Town Hall still stands. Bring it down to win.");
-    expect(standing.outcome).not.toContain("90%");
+  it("Brukkarg War's is won on 90% damage, with the mark on the bar", () => {
+    expect(eventYardOutcome("brukwar", "Brukkarg", true)).toEqual({ outcome: "Victory! Brukkarg's yard is destroyed.", tone: "win", winAt: 90 });
+    expect(eventYardOutcome("brukwar", "Brukkarg", false)).toEqual({
+      outcome: "Brukkarg's yard still stands. Deal 90% damage to win.",
+      tone: "lose",
+      winAt: 90,
+    });
+  });
+
+  it("Creature Carnage's stays won on its Town Hall, with no word of 90%", () => {
+    expect(eventYardOutcome("carnage", "Brukkarg", true)).toEqual({ outcome: "Victory! Brukkarg's Town Hall is down.", tone: "win" });
+    const standing = eventYardOutcome("carnage", "Brukkarg", false);
+    expect(standing).toEqual({ outcome: "Brukkarg's Town Hall still stands. Bring it down to win.", tone: "lose" });
   });
 });

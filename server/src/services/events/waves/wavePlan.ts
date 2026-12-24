@@ -1,6 +1,7 @@
-import { RAID_MAX_SECONDS, ticks, type RaidEvent, type Roster } from "../../../game-rules/combat/index.js";
+import { CATAPULT_WARN_TICKS, RAID_MAX_SECONDS, catapultBomb, ticks, type RaidEvent, type Roster } from "../../../game-rules/combat/index.js";
 import { RAID_MAP_WIDTH } from "../../raids/raidArmy.js";
 import { raidLanding } from "../../raids/raidPlan.js";
+import { harderGroup } from "./waveTalk.js";
 import type { WaveChampionGroup, WaveEventDefinition } from "./waveTypes.js";
 
 /**
@@ -51,6 +52,13 @@ export interface WavePlanInput {
   /** The wave's quarter turn, 0-3 (Flash's `_randomDirection / 90`). */
   readonly quarter: number;
   readonly champions?: ChampionSpawner;
+  /**
+   * The Town Hall level of the yard attacked, which sizes the event's catapult
+   * shots (`WaveEventDefinition.catapult`). Absent: the wave comes without them.
+   */
+  readonly townHall?: number;
+  /** The player trash talked the boss: every group one step stronger (`waveTalk.ts`). */
+  readonly harder?: boolean;
 }
 
 export interface WavePlan {
@@ -59,7 +67,7 @@ export interface WavePlan {
   readonly army: Roster;
   /** The degrees the wave was turned by. */
   readonly turn: number;
-  /** The last spawn's tick: the fight does not end before it (`BattleOptions.raidSpawnsUntil`). */
+  /** The last spawn's tick, or the last catapult shot's landing if later: the fight does not end before it (`BattleOptions.raidSpawnsUntil`). */
   readonly lastSpawnTick: number;
   /** Champion groups the seam could not spawn yet. */
   readonly championsSkipped: number;
@@ -67,8 +75,9 @@ export interface WavePlan {
 
 /** The plan of wave `wave`, or null for a wave the event does not have. */
 export const planWave = (input: WavePlanInput): WavePlan | null => {
-  const groups = input.event.waves[input.wave - 1];
-  if (!groups) return null;
+  const table = input.event.waves[input.wave - 1];
+  if (!table) return null;
+  const groups = input.harder ? table.map(harderGroup) : table;
   const turn = (((Math.trunc(input.quarter) % 4) + 4) % 4) * 90;
   const champions = input.champions ?? championRaidEvent;
   const events: RaidEvent[] = [];
@@ -102,6 +111,18 @@ export const planWave = (input: WavePlanInput): WavePlan | null => {
       });
     }
     lastSpawnTick = Math.max(lastSpawnTick, t);
+  }
+  // The catapult: aimed by the rules when each circle appears, at the biggest
+  // group of towers standing then, so a shot here is only its time and bomb.
+  if (input.townHall !== undefined) {
+    for (const row of input.event.catapult ?? []) {
+      if (input.wave < row.from || input.wave > row.to) continue;
+      for (const { at, shot } of row.shots) {
+        const t = ticks(at);
+        events.push({ kind: "raid", t, x: 0, y: 0, r: 0, monsters: {}, shot: catapultBomb(shot, input.townHall) });
+        lastSpawnTick = Math.max(lastSpawnTick, t + CATAPULT_WARN_TICKS);
+      }
+    }
   }
   return { events, army, turn, lastSpawnTick, championsSkipped };
 };

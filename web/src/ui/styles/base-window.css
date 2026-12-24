@@ -853,3 +853,15 @@
 .base-window__note-row .auto-attack-meter:has(~ .base-window__foot-note:not([hidden])) .auto-attack-meter__next {
   display: none;
 }
+
+/* A PC: the shortages stand close, so five fit under the camp's health without scrolling (neon, 23 Dec 2026). */
+.base-window--state-left .auto-attack-action__missing .auto-attack__missing-monster {
+  min-height: 0;
+  margin-top: 1px;
+  line-height: 1.2;
+}
+
+.base-window--state-left .auto-attack-action__missing .auto-attack__portrait {
+  width: 20px;
+  height: 20px;
+}

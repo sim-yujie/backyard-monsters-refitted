@@ -611,15 +611,16 @@ describe("the loot bounds", () => {
 
   it("refuses a spend past the largest bomb that resource has", () => {
     // Twigs top out at 5,000,000 and pebbles at 10,000,000
-    // (`ResourceBombs.as:79`, `:139`); goo has no bomb at any level.
+    // (`ResourceBombs.as:79`, `:139`); goo pays the Goo Jam, up to
+    // 5,000,000 at catapult 3 (beta 13).
     expect(maxBombSpend(1, 3)).toBe(5_000_000);
     expect(maxBombSpend(2, 3)).toBe(10_000_000);
-    expect(maxBombSpend(4, 3)).toBe(0);
+    expect(maxBombSpend(4, 3)).toBe(5_000_000);
 
     const context = contextOf({ catapultLevel: 3 });
     const audit = auditLoot({
       context,
-      attackloot: { r1: -6_000_000, r4: -1 },
+      attackloot: { r1: -6_000_000, r4: -5_000_001 },
       defenderDelta: {},
       defenderPool: noAmounts(),
       lootableDrop: 0,
@@ -627,7 +628,7 @@ describe("the loot bounds", () => {
     const spend = audit.violations.filter((one) => one.rule === "bombSpend");
     expect(spend).toHaveLength(2);
     expect(spend[0]).toMatchObject({ detail: { resource: "r1", max: 5_000_000 } });
-    expect(spend[1]).toMatchObject({ detail: { resource: "r4", max: 0 } });
+    expect(spend[1]).toMatchObject({ detail: { resource: "r4", max: 5_000_000 } });
   });
 
   it("refuses any spend at all without a catapult", () => {

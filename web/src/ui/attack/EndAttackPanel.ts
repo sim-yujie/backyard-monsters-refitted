@@ -540,7 +540,7 @@ export class EndAttackPanel {
    */
   private showLoot(kept: ResourceAmounts, takenByServer: ResourceAmounts | null = null): void {
     const whole = (value: number): string => Math.floor(value).toLocaleString("en-US");
-    const { loot: estimate, lootTaken, inferno } = this.options.summary;
+    const { loot: estimate, lootTaken, inferno, plundered } = this.options.summary;
     const realm: ResourceRealm = inferno ? "inferno" : "surface";
     // The Inferno path keeps its own rule: the purse's caps, by the server's `taken`.
     const storageCapped = (key: (typeof RESOURCE_KEYS)[number]): boolean =>
@@ -561,9 +561,11 @@ export class EndAttackPanel {
       if (lost) spilled.push(name);
       this.loot.append(item);
     }
-    // Tribe Plunder: the server banked more than the battle took (a wild
-    // tribe's loot, `withPlunderBonus`); the chip says why.
+    // Tribe Plunder: the chip says why a wild tribe gave more. The battle's
+    // own figures count it (`plundered`); an Inferno tribe's do not, so there
+    // the server banked more than the battle took.
     const bonus = RESOURCE_KEYS.some((key) => {
+      if (plundered && kept[key] >= 1) return true;
       const taken = inferno ? (takenByServer?.[key] ?? kept[key]) : lootTaken[key];
       return Math.floor(kept[key]) > Math.floor(taken);
     });

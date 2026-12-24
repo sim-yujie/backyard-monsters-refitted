@@ -4,10 +4,11 @@ import type { User } from "../../database/models/user.model.js";
 import { BaseType } from "../../enums/Base.js";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
 import { raidRefusedErr } from "../../errors/errors.js";
-import { footprintOf, TROJAN_HORSE_TYPE } from "../../game-data/buildingFootprints.js";
-import type { BuildingData, BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
+import { footprintOf, SERVER_PROP_TYPES, TROJAN_HORSE_TYPE } from "../../game-data/buildingFootprints.js";
+import type { BuildingData, BuildingDataMap, BuildingHealthData, FiredTrap } from "../../types/BuildingData.js";
 import { calculateEmpirePoints } from "../base/calculateEmpirePoints.js";
 import { nextBuildingId, type BuildSave } from "../yard/build.js";
+import { withUsedTraps } from "../yardplanner/firedTraps.js";
 import { overlaps, rectOf } from "../yardplanner/layoutGeometry.js";
 import { RAIDED_MAP_ROOMS, readSchedule, scheduleColumn } from "./raidSchedule.js";
 
@@ -28,6 +29,15 @@ export const TROJAN_SCORE_THRESHOLD = 2_000_000;
  */
 export const TROJAN_HORSE_SPOT = { x: -70, y: -800 } as const;
 
+/** A prop the server places outside the plot, and where: its usual spot, and the axis its row runs along. */
+export interface ServerProp {
+  readonly type: number;
+  readonly spot: { readonly x: number; readonly y: number };
+  readonly along: "x" | "y";
+}
+
+const HORSE: ServerProp = { type: TROJAN_HORSE_TYPE, spot: TROJAN_HORSE_SPOT, along: "x" };
+
 /** How many footprint-widths either side of the usual spot the search below looks. */
 const SEARCH_STEPS = 20;
 
@@ -38,31 +48,32 @@ const isClear = (buildingdata: BuildingDataMap, rect: ReturnType<typeof rectOf>)
   );
 
 /**
- * The horse's usual spot, or the nearest free one along the same north-edge
- * row (design §2: "If the revamp yard cannot hold a building there, the
+ * A prop's usual spot, or the nearest free one along the same edge of the
+ * yard: `along` "x" for the horse's north row (design §2: "If the revamp yard cannot hold a building there, the
  * nearest legal spot on the north edge is used."). In practice this is never
  * found occupied — nothing else is placed this far outside the plot — but the
  * search runs all the same.
  */
-const freeSpot = (buildingdata: BuildingDataMap): { x: number; y: number } => {
-  const { x, y } = TROJAN_HORSE_SPOT;
-  const step = footprintOf(TROJAN_HORSE_TYPE).w;
-  if (isClear(buildingdata, rectOf(TROJAN_HORSE_TYPE, x, y))) return { x, y };
-  for (let i = 1; i <= SEARCH_STEPS; i++) {
-    for (const candidate of [x - i * step, x + i * step]) {
-      if (isClear(buildingdata, rectOf(TROJAN_HORSE_TYPE, candidate, y))) return { x: candidate, y };
+const freeSpot = (buildingdata: BuildingDataMap, prop: ServerProp): { x: number; y: number } => {
+  const { type, spot, along } = prop;
+  const step = footprintOf(type).w;
+  for (let i = 0; i <= SEARCH_STEPS; i++) {
+    for (const off of i === 0 ? [0] : [-i * step, i * step]) {
+      const at = along === "x" ? { x: spot.x + off, y: spot.y } : { x: spot.x, y: spot.y + off };
+      if (isClear(buildingdata, rectOf(type, at.x, at.y))) return at;
     }
   }
-  return { x, y };
+  return { x: spot.x, y: spot.y };
 };
 
-/** Adds the horse to `buildingdata` at a free spot, unconditionally. */
-const placeHorse = (
-  save: BuildSave
+/** Adds a prop to `buildingdata` at a free spot, unconditionally. */
+export const placeServerProp = (
+  save: BuildSave,
+  prop: ServerProp
 ): { id: number; x: number; y: number; buildingdata: BuildingDataMap } => {
-  const spot = freeSpot(save.buildingdata ?? {});
+  const spot = freeSpot(withUsedTraps(save), prop);
   const id = nextBuildingId(save);
-  const building = { id, t: TROJAN_HORSE_TYPE, X: spot.x, Y: spot.y } as unknown as BuildingData;
+  const building = { id, t: prop.type, X: spot.x, Y: spot.y } as unknown as BuildingData;
   return { id, x: spot.x, y: spot.y, buildingdata: { ...(save.buildingdata ?? {}), [String(id)]: building } };
 };
 
@@ -75,6 +86,7 @@ export interface TrojanHorseSave {
   aiattacks?: unknown;
   buildingdata?: BuildingDataMap | null;
   buildinghealthdata?: BuildingHealthData | null;
+  firedtraps?: FiredTrap[] | null;
 }
 
 /**
@@ -102,14 +114,14 @@ export const placeTrojanHorse = (locked: TrojanHorseSave, now: number): boolean 
   const empire = calculateEmpirePoints(locked.points ?? "0", locked.basevalue ?? "0");
   if (empire <= TROJAN_SCORE_THRESHOLD) return false;
 
-  const { buildingdata } = placeHorse(locked);
+  const { buildingdata } = placeServerProp(locked, HORSE);
   locked.buildingdata = buildingdata;
   locked.aiattacks = scheduleColumn({ ...schedule, trojan: { placedAt: now } });
   return true;
 };
 
 /** The caller's main yard, locked (as `services/raids/raidFlow.ts`'s own `lockMain` does it). */
-const lockMainYard = async (tx: EntityManager, user: User): Promise<Save> => {
+export const lockMainYard = async (tx: EntityManager, user: User): Promise<Save> => {
   const basesaveid = user.save?.basesaveid;
   if (basesaveid == null) throw raidRefusedErr("notMainYard");
   const locked = await tx.findOne(Save, { basesaveid }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
@@ -139,7 +151,7 @@ export const devPlaceTrojanHorse = (
       return { placed: false, id: Number(building.id ?? key), x: Number(building.X), y: Number(building.Y) };
     }
 
-    const { id, x, y, buildingdata } = placeHorse(locked);
+    const { id, x, y, buildingdata } = placeServerProp(locked, HORSE);
     locked.buildingdata = buildingdata;
     const schedule = readSchedule(locked.aiattacks);
     locked.aiattacks = scheduleColumn({ ...schedule, trojan: { placedAt: now } });
@@ -149,25 +161,24 @@ export const devPlaceTrojanHorse = (
 
 /**
  * `buildingdata` a client save may never touch (design §7 "Save protection"):
- * every stored horse kept exactly as it was, and anything the submitted data
- * adds, moves or drops in its place discarded. Nothing legitimate sends a
- * building 27 at all — the server places and removes it — so this only
+ * every stored horse, and beta 13's Christmas present, kept exactly as it
+ * was, and anything the submitted data adds, moves or drops in its place
+ * discarded. Nothing legitimate sends one at all — the server places and
+ * removes them (`SERVER_PROP_TYPES`) — so this only
  * matters against a forged request (`controllers/base/save/baseSave.ts`).
  */
-export const protectTrojanHorse = (
+export const protectServerProps = (
   stored: BuildingDataMap | null | undefined,
   submitted: BuildingDataMap
 ): BuildingDataMap => {
-  const storedHorses = Object.entries(stored ?? {}).filter(
-    ([, building]) => Number(building?.t) === TROJAN_HORSE_TYPE
-  );
-  const submittedHasHorse = Object.values(submitted).some((building) => Number(building?.t) === TROJAN_HORSE_TYPE);
-  if (storedHorses.length === 0 && !submittedHasHorse) return submitted;
+  const isProp = (building: BuildingData | undefined): boolean => SERVER_PROP_TYPES.has(Number(building?.t));
+  const storedProps = Object.entries(stored ?? {}).filter(([, building]) => isProp(building));
+  if (storedProps.length === 0 && !Object.values(submitted).some(isProp)) return submitted;
 
   const next: BuildingDataMap = {};
   for (const [key, building] of Object.entries(submitted)) {
-    if (Number(building?.t) !== TROJAN_HORSE_TYPE) next[key] = building;
+    if (!isProp(building)) next[key] = building;
   }
-  for (const [key, building] of storedHorses) next[key] = building;
+  for (const [key, building] of storedProps) next[key] = building;
   return next;
 };

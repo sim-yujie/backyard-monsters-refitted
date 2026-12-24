@@ -1,7 +1,14 @@
 import { damagePercent, derivedDestroyed } from "./damagePercent.js";
 import { createDigest } from "./digest.js";
+import type { BrukkargPowers } from "./brukkarg.js";
 import { createBattle } from "./engine.js";
-import { ATTACK_MAX_SECONDS, RAID_MAX_SECONDS, ticks, type SpurtzHatchRule } from "./stats.js";
+import {
+  ATTACK_MAX_SECONDS,
+  CATAPULT_WARN_TICKS,
+  RAID_MAX_SECONDS,
+  ticks,
+  type SpurtzHatchRule,
+} from "./stats.js";
 import { toCombatYard } from "./types.js";
 import { buildEngineYard } from "./yard.js";
 import type {
@@ -169,6 +176,11 @@ export interface ReplayInput {
    * holds, as the rules before 22 Dec 2026 did (`BattleOptions.outpostBank`).
    */
   readonly outpostBank?: boolean;
+  /**
+   * The powers of a Brukkarg yard's towers (`BattleOptions.brukkarg`): set
+   * from the event yard the server handed out, never the page's.
+   */
+  readonly brukkarg?: BrukkargPowers;
 }
 
 /**
@@ -184,6 +196,7 @@ export const raidSpawnsUntilOf = (
     readonly t: number;
     readonly monsters?: Readonly<Record<string, number>>;
     readonly champion?: unknown;
+    readonly shot?: unknown;
   }[],
 ): number => {
   let last = 0;
@@ -193,6 +206,8 @@ export const raidSpawnsUntilOf = (
     const lands = event.champion !== undefined
       || Object.values(event.monsters ?? {}).some((count) => count > 0);
     if (lands) last = Math.max(last, Math.floor(event.t));
+    // Brukkarg's catapult holds the raid open till its shot is fired (`brukkarg.ts`).
+    if (event.shot !== undefined) last = Math.max(last, Math.floor(event.t) + CATAPULT_WARN_TICKS);
   }
   return last;
 };
@@ -331,6 +346,7 @@ export const replayAttack = (input: ReplayInput): ReplayOutcome => {
     ...(input.krampusCrystals === false ? { krampusCrystals: false } : {}),
     ...(input.housedWounds === false ? { housedWounds: false } : {}),
     ...(input.outpostBank === false ? { outpostBank: false } : {}),
+    ...(input.brukkarg ? { brukkarg: input.brukkarg } : {}),
   };
 
   const battle = createBattle(yard, options);

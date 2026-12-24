@@ -5,6 +5,7 @@ import {
   ICE_SPIKE_TRAP_TYPE,
   RIME_WALL_TYPE,
 } from "./frostmaw.js";
+import { ROOT_FOOTPRINT, ROOT_TOWER_TYPE } from "./brukkarg.js";
 import {
   HARVESTER_TYPES,
   hpLadder,
@@ -158,6 +159,8 @@ const FROSTMAW_CLASS: Readonly<Record<number, BuildingClass>> = (() => {
   for (const type of FROSTMAW_TOWER_TYPES) table[type] = "tower";
   table[RIME_WALL_TYPE] = "wall";
   table[ICE_SPIKE_TRAP_TYPE] = "trap";
+  // Brukkarg's Root Tower (`brukkarg.ts`) has no row there either.
+  table[ROOT_TOWER_TYPE] = "tower";
   return table;
 })();
 
@@ -247,6 +250,8 @@ const FOOTPRINTS: Readonly<Record<number, Footprint>> = {
   25: { w: 70, h: 70 },
   26: { w: 100, h: 100 },
   27: { w: 140, h: 140 },
+  // The Christmas present (beta 13), this project's own, sized as the Trojan Horse.
+  171: { w: 140, h: 140 },
   51: { w: 90, h: 90 },
   52: { w: 40, h: 40 },
   53: { w: 10, h: 10 },
@@ -300,6 +305,7 @@ export const footprintOf = (type: number, kind: CombatTargetKind = "main"): Foot
   if (known) return known;
   const frost = FROSTMAW_FOOTPRINT[type];
   if (frost) return { w: frost, h: frost };
+  if (type === ROOT_TOWER_TYPE) return { w: ROOT_FOOTPRINT, h: ROOT_FOOTPRINT };
   const rect = GRID_COST[type]?.[0];
   if (rect) return { w: rect[2], h: rect[3] };
   return DEFAULT_FOOTPRINT;

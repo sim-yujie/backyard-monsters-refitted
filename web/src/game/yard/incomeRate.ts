@@ -1,4 +1,5 @@
 import type { BaseLoadResponse } from "@/api/types";
+import { productionFactorOf } from "@/game/alliance/allianceBonuses";
 import { noAmounts, RESOURCE_KEYS, type ResourceAmounts } from "@/game/combat/rules";
 import { AUTOBANK_OVERDRIVE, AUTOBANK_TICK } from "@/game/maproom/rules/autobank";
 import type { YardKind } from "./buildingCostData";
@@ -19,6 +20,7 @@ import { outpostIncomeOf, overdriveEndOf } from "./outpostIncome";
  *   every 10 s tick (#185): the per-tick rates it wrote into
  *   `buildingresources` (`outpostIncomeOf`), 360 ticks an hour.
  *
+ * The alliance's production bonus changes both, as the server pays them.
  * Production Overdrive doubles both while it runs at `now`. The figure is
  * what is made, not what fits: a full silo loses it, which the HUD shows.
  *
@@ -37,7 +39,7 @@ const TICKS_PER_HOUR = 3600 / AUTOBANK_TICK;
  * @param kind - "inferno" for the Inferno yard's save; the main yard's otherwise.
  */
 export const incomePerHour = (
-  save: Pick<BaseLoadResponse, "buildingdata" | "buildinghealthdata" | "storedata" | "buildingresources">,
+  save: Pick<BaseLoadResponse, "buildingdata" | "buildinghealthdata" | "storedata" | "buildingresources" | "alliancedata">,
   now: number,
   kind: Exclude<YardKind, "outpost"> = "main",
 ): ResourceAmounts => {
@@ -50,7 +52,7 @@ export const incomePerHour = (
   const outposts = kind === "main" ? outpostIncomeOf(save.buildingresources) : null;
   if (outposts) {
     const podEnd = overdriveEndOf(save);
-    const power = podEnd !== undefined && now < podEnd ? AUTOBANK_OVERDRIVE : 1;
+    const power = (podEnd !== undefined && now < podEnd ? AUTOBANK_OVERDRIVE : 1) * productionFactorOf(save.alliancedata);
     for (const key of RESOURCE_KEYS) rate[key] += outposts.rate[key] * TICKS_PER_HOUR * power;
   }
 

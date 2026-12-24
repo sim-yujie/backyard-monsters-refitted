@@ -5,8 +5,10 @@ import { RESOURCE_KEYS, resourceIcon } from "@/ui/resourceIcon";
 /**
  * The cost rows both batch panels show.
  *
- * One `dt`/`dd` pair per resource the action actually costs, with the shortfall
- * spelled out in words as well as in colour (§4.3: never colour alone). A
+ * One `dt`/`dd` pair per resource the action actually costs. A row the player
+ * cannot afford reads "N — you hold H" instead of "N of H", so it differs in
+ * words as well as in colour (§4.3: never colour alone). No separate shortfall
+ * figure: "you hold 3,104, 896 short" read as one number (owner, 21 Dec). A
  * resource costing nothing gets no row, because a wall upgrade that wants no
  * goo should not have a goo row reading zero. Each row is headed by the
  * resource's icon, which still carries the name for a screen reader (#93).
@@ -35,7 +37,7 @@ export const costRows = (
     if (short > 0) value.classList.add("planner-cost__row--short");
     value.textContent =
       short > 0
-        ? `${formatAmount(needed)} — you hold ${formatAmount(held[key])}, ${formatAmount(short)} short`
+        ? `${formatAmount(needed)} — you hold ${formatAmount(held[key])}`
         : `${formatAmount(needed)} of ${formatAmount(held[key])}`;
 
     rows.push(term, value);

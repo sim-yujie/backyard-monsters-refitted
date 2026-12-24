@@ -24,6 +24,7 @@ export const SERVER_ART_FOLDERS = ["assets", "gamestage", "templates"] as const;
 export const PAGE_ART_FOLDERS = [
   "achievements",
   "avatars",
+  "emoji",
   "events",
   "flags",
   "friends",

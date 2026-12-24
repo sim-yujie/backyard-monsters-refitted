@@ -87,7 +87,7 @@ describe.skipIf(!dbName)("title rarity counts on a real database", () => {
     expect(delta("monster-mentor")).toBe(1);
     expect(delta("wave-breaker")).toBe(1);
     expect(delta("beastmaster")).toBe(0);
-    expect(after.size).toBe(20);
+    expect(after.size).toBe(38);
   });
 
   test("with INFERNO_NEXT off the Pit's title is not counted", async () => {
@@ -98,7 +98,7 @@ describe.skipIf(!dbName)("title rarity counts on a real database", () => {
     try {
       const off = await countTitleHolders(em());
       expect(off.has("pit-boss")).toBe(false);
-      expect(off.size).toBe(19);
+      expect(off.size).toBe(37);
     } finally {
       process.env.INFERNO_NEXT = before;
     }
@@ -109,6 +109,6 @@ describe.skipIf(!dbName)("title rarity counts on a real database", () => {
     await recountTitleRarity(em(), at);
     const { holders, countedAt } = titleHolders();
     expect(countedAt).toEqual(at);
-    expect(holders.size).toBe(20);
+    expect(holders.size).toBe(38);
   });
 });

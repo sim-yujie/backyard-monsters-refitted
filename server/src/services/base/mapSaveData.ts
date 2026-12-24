@@ -5,6 +5,8 @@ import { FilterFrontendKeys } from "../../utils/FrontendKey.js";
 import { getOutpostOwnerSave } from "./getOutpostOwnerSave.js";
 import { isShinyLocked, visibleCredits } from "../user/shinyLock.js";
 import { maskYardForViewer, masksFor } from "./viewMask.js";
+import { withoutStaleGift } from "../raids/giftFlag.js";
+import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { liveFiredTraps } from "../yardplanner/firedTraps.js";
 import { withAccountFreeSpeedups } from "../yard/freeSpeedups.js";
 
@@ -86,6 +88,13 @@ export const buildSaveData = (
 ): Partial<Save> => {
   const filteredSave = FilterFrontendKeys(save);
 
+  // A Christmas present whose week is over (beta 13) stays on the row until its
+  // owner next loads, but nobody sees it any more (`raids/giftFlag.ts`). Not an
+  // attack's yard: the page and the server's replay must fight the same list.
+  if (!options.attack && "buildingdata" in filteredSave) {
+    filteredSave.buildingdata = withoutStaleGift(filteredSave.buildingdata, save.aiattacks, getCurrentDateTime());
+  }
+
   // The owner's re-arm list, less what the yard has since answered: a trap
   // rebuilt by hand on the spot, or a yard back at its cap (`liveFiredTraps`).
   if (save.userid === user.userid && "firedtraps" in filteredSave) {
@@ -121,6 +130,12 @@ export const buildSaveData = (
   if (save.userid !== user.userid) {
     filteredSave.firedtraps = [];
     filteredSave.credits = 0;
+    // A trap that just went off leaves its id at zero health: only what the yard lists is sent.
+    const { buildinghealthdata: health, buildingdata: listed } = filteredSave;
+    if (health && listed) {
+      const ids = new Set(Object.entries(listed).map(([key, building]) => String(building?.id ?? key)));
+      filteredSave.buildinghealthdata = Object.fromEntries(Object.entries(health).filter(([id]) => ids.has(id)));
+    }
   }
 
   // Someone only looking at a player's yard gets no traps and no levels

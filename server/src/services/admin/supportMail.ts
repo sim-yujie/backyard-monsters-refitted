@@ -176,9 +176,10 @@ interface ThreadRow {
 /**
  * A report's thread, oldest first, and marks the player's answers in it read
  * (the dashboard is the team's only way to read them). Each answer read for
- * the first time comes back `unread`.
+ * the first time comes back `unread`. `markRead` false only looks (the service
+ * account), so an answer the owner has not seen stays unread.
  */
-export const readSupportThread = async (em: EntityManager, threadid: number): Promise<SupportMessage[]> => {
+export const readSupportThread = async (em: EntityManager, threadid: number, markRead = true): Promise<SupportMessage[]> => {
   const rows = await em.execute<ThreadRow[]>(
     `SELECT id, userid, message, updatetime, target_unread FROM bym.message
       WHERE threadid = ? ORDER BY updatetime, created_at`,
@@ -194,7 +195,7 @@ export const readSupportThread = async (em: EntityManager, threadid: number): Pr
       unread: !team && Number(row.target_unread) === 1,
     };
   });
-  if (messages.some((message) => message.unread)) {
+  if (markRead && messages.some((message) => message.unread)) {
     await em.execute(
       `UPDATE bym.message SET target_unread = 0 WHERE threadid = ? AND targetid = ? AND target_unread = 1`,
       [threadid, SUPPORT_SENDER]

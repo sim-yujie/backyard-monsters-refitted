@@ -2,12 +2,14 @@ import type { EntityManager } from "@mikro-orm/core";
 import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
 
 import { noteEventPlayer } from "../../stats/activity.js";
+import { readTalk, type WaveTalk } from "./waveTalk.js";
 
 /**
  * A player's place in a wave event run, on `bym.event_progress` (the events'
  * own table, keyed by the run's id, `waveRuns.ts` `runId`): `counter` is the
  * waves beaten, so the next wave is `counter + 1`; `data.lost` counts lost
- * waves (retries and surrenders). Flash kept the same in its `wmi_wave` stat.
+ * waves (retries and surrenders); `data.talk` is the boss's last talk
+ * (`waveTalk.ts`). Flash kept the same in its `wmi_wave` stat.
  */
 
 export interface WaveProgress {
@@ -15,6 +17,8 @@ export interface WaveProgress {
   readonly beaten: number;
   /** Waves lost or surrendered. */
   readonly lost: number;
+  /** The boss's last talk and whether it made the waves harder; absent before the first. */
+  readonly talk?: WaveTalk;
 }
 
 export const NO_WAVE_PROGRESS: WaveProgress = { beaten: 0, lost: 0 };
@@ -28,6 +32,8 @@ export interface WaveProgressStore {
   beat(em: EntityManager, userid: number, runId: string, wave: number): Promise<boolean>;
   /** Records a lost wave. */
   lose(em: EntityManager, userid: number, runId: string): Promise<void>;
+  /** Keeps the boss's talk. The caller holds the player's main yard row locked. */
+  setTalk(em: EntityManager, userid: number, runId: string, talk: WaveTalk): Promise<void>;
 }
 
 const sql = (em: EntityManager): SqlEntityManager => em as SqlEntityManager;
@@ -44,19 +50,20 @@ export const sqlWaveProgressStore: WaveProgressStore = {
       [userid, runId]
     );
     if (!row) return NO_WAVE_PROGRESS;
-    const data = (typeof row.data === "string" ? JSON.parse(row.data) : row.data) as { lost?: unknown } | null;
-    return { beaten: count(row.counter), lost: count(data?.lost) };
+    const data = (typeof row.data === "string" ? JSON.parse(row.data) : row.data) as { lost?: unknown; talk?: unknown } | null;
+    const talk = readTalk(data?.talk);
+    return { beaten: count(row.counter), lost: count(data?.lost), ...(talk ? { talk } : {}) };
   },
 
   async beat(em, userid, runId, wave) {
     if (!Number.isInteger(wave) || wave < 1) return false;
     const rows = await sql(em).execute<{ counter: number }[]>(
       wave === 1
-        ? `INSERT INTO bym.event_progress AS p (userid, event_id, counter) VALUES (?, ?, 1)
-           ON CONFLICT (userid, event_id) DO UPDATE SET counter = 1, updated_at = now()
+        ? `INSERT INTO bym.event_progress AS p (userid, event_id, counter, counter_at) VALUES (?, ?, 1, now())
+           ON CONFLICT (userid, event_id) DO UPDATE SET counter = 1, updated_at = now(), counter_at = now()
             WHERE p.counter = 0
            RETURNING counter`
-        : `UPDATE bym.event_progress SET counter = ?, updated_at = now()
+        : `UPDATE bym.event_progress SET counter = ?, updated_at = now(), counter_at = now()
             WHERE userid = ? AND event_id = ? AND counter = ?
            RETURNING counter`,
       wave === 1 ? [userid, runId] : [wave, userid, runId, wave - 1]
@@ -73,6 +80,15 @@ export const sqlWaveProgressStore: WaveProgressStore = {
       [userid, runId]
     );
     noteEventPlayer(runId, userid);
+  },
+
+  // A merge: the row's other data (lost waves, the yards' prizes) stays.
+  async setTalk(em, userid, runId, talk) {
+    await sql(em).execute(
+      `UPDATE bym.event_progress SET data = data || jsonb_build_object('talk', ?::jsonb), updated_at = now()
+        WHERE userid = ? AND event_id = ?`,
+      [JSON.stringify(talk), userid, runId]
+    );
   },
 };
 
@@ -94,6 +110,10 @@ export const memoryWaveProgressStore = (): WaveProgressStore & { rows: Map<strin
     async lose(_em, userid, runId) {
       const now = rows.get(key(userid, runId)) ?? NO_WAVE_PROGRESS;
       rows.set(key(userid, runId), { ...now, lost: now.lost + 1 });
+    },
+    async setTalk(_em, userid, runId, talk) {
+      const now = rows.get(key(userid, runId));
+      if (now) rows.set(key(userid, runId), { ...now, talk });
     },
   };
 };

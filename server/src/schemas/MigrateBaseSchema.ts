@@ -21,17 +21,24 @@ export const MigrateBaseSchema = z.object({
   baseid: z.string(),
 
   /**
-   * The resources the client offers for the migration. Ignored: without a positive `shiny` the server charges its own resource price (issue #181).
+   * The resources the client offers for the migration. Ignored: the server charges its own price (issue #181).
    * @type {object | undefined}
    */
   resources: optionalJsonField("resources"),
 
   /**
-   * The Shiny the client offers for the migration. A positive value picks the Shiny price; the amount is the server's (issue #181).
+   * A positive value is a page from before Beta 13 paying in Shiny, which is refused.
    * @type {number | undefined}
    */
   shiny: z
     .string()
     .transform((shiny) => parseInt(shiny))
     .optional(),
+
+  /**
+   * The price of each resource the player was shown. The server charges its
+   * own, and refuses when that is higher. Left out by a page from before Beta 13.
+   * @type {number | undefined}
+   */
+  price: z.coerce.number().nonnegative().optional(),
 });

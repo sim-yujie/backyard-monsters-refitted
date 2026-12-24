@@ -44,12 +44,15 @@ import { createMR1Tribes } from "../../../services/maproom/v1/createMR1Tribes.js
 import { MR1_TRIBES } from "../../../enums/Tribes.js";
 import { MR1_TRIBE_IDS } from "../../../game-data/tribes/v1/index.js";
 import { isEventYardId } from "../../../game-data/tribes/events/index.js";
+import { attackLootPercent } from "../../../services/alliance/allianceBonuses.js";
+import { lootExtrasOf } from "../../../services/base/lootExtras.js";
 import { calculateBaseLevel, playerLevelOf, playerPointsOf } from "../../../services/base/calculateBaseLevel.js";
 import { RESOURCE_KEYS } from "../../../services/base/updateResources.js";
 import { mapSaveData } from "../../../services/base/mapSaveData.js";
 import { outpostLabelsOnLoad } from "../../../services/outposts/outpostLabels.js";
 import { onboardingSummary } from "../../../services/onboarding/summary.js";
 import { unseenAchievements } from "../../../services/achievements/record.js";
+import { loginTipKinds } from "../../../services/loginTip/loginTip.js";
 import { recordLogin, recordVisit } from "../../../services/achievements/daily.js";
 import { clearExpiredStoreItems } from "../../../services/base/clearExpiredStoreItems.js";
 import { syncDerivedLevels } from "../../../services/yard/derivedLevels.js";
@@ -86,6 +89,7 @@ import { cancelRaidOnYardLoad, presenceLapsed } from "../../../services/raids/ra
 import { settleRaidOnYardLoad } from "../../../services/raids/raidFlow.js";
 import type { RaidResult } from "../../../services/raids/raidLanding.js";
 import { readSchedule } from "../../../services/raids/raidSchedule.js";
+import { giftView } from "../../../services/raids/christmasGift.js";
 import { startWithSmartMoves, type SmartMoved } from "../../../services/base/autoAttack/smartMove.js";
 import { readAttackSession } from "../../../services/base/attackSessionStore.js";
 import { activeEventKinds } from "../../../services/yard/season.js";
@@ -149,7 +153,7 @@ export const baseLoad: KoaController = async (ctx) => {
   // below runs (owner's fix 1, 23 Nov 2026, `rulesStamp.ts`).
   const attacking = type === BaseMode.ATTACK || type === BaseMode.WMATTACK;
   if (attacking) {
-    requirePageRules(ctx, user, stampOf(ctx.request.body), `base/load:${type}`);
+    requirePageRules(ctx, user, stampOf(ctx.request.body), `base/load:${type}`, baseid);
     // And one whose monster and champion stats are another release's, the
     // training and hatching ladders the rules leave out above all (beta 10).
     requirePageStats(ctx, user, statsStampOf(ctx.request.body), `base/load:${type}`);
@@ -278,6 +282,14 @@ export const baseLoad: KoaController = async (ctx) => {
   const isOwner = user.userid === baseSave.userid;
   const isInferno = baseSave.type === BaseType.INFERNO;
   const isAttack = ATTACK_MODES.has(type);
+  // What the landing will add to the loot, for the battle's counter.
+  const yardOwner = baseSave.saveuserid;
+  const lootExtras = attacking
+    ? await lootExtrasOf({ baseid, type: baseSave.type }, userSave.mapversion, getCurrentDateTime(), () =>
+        attackLootPercent(postgres.em, user.userid, yardOwner),
+        attackerLevel
+      )
+    : undefined;
 
   // Read before any catch-up below might finish a Flinger upgrade or heal
   // historic drift (issue #94); compared against the post-sync value near
@@ -314,6 +326,8 @@ export const baseLoad: KoaController = async (ctx) => {
   let completed: (CompletedJob | OutpostNoticeJob)[] | undefined;
   let notifications: number | undefined;
   let trojanNew = false;
+  /** A listed player's Christmas present was just placed (beta 13): the camera pans to it once. */
+  let giftNew = false;
   let krallenPenalties: KrallenPenaltyNotice[] = [];
   let emergence: EmergenceOnLoad | undefined;
   let frostChain: FrostChainOnLoad | undefined;
@@ -343,7 +357,7 @@ export const baseLoad: KoaController = async (ctx) => {
     // and places the Trojan Horse the moment the player qualifies for one
     // (issue #324); `trojanNew` tells the client to pan the camera to it once.
     let jobs: CompletedJob[];
-    ({ save: baseSave, completed: jobs, trojanPlaced: trojanNew, krallenPenalties = [] } = await catchUpOwnerYard(baseSave, raidKept));
+    ({ save: baseSave, completed: jobs, trojanPlaced: trojanNew, giftPlaced: giftNew, krallenPenalties = [] } = await catchUpOwnerYard(baseSave, raidKept));
     // Outpost attacks and takeovers since the player last looked, told once
     // in the same notice and kept in the mailbox (outposts WP8, #187).
     completed = [...jobs, ...(await takeOutpostNotices(postgres.em, user.userid))];
@@ -441,6 +455,9 @@ export const baseLoad: KoaController = async (ctx) => {
 
   // An attack load is committed by now (`baseModeAttack`):
   // its attacker gets the whole yard; a view, a visit or a help gets it masked.
+  // The Christmas present on the player's own yard (beta 13): read off the row, no query.
+  const christmasGift =
+    type === BaseMode.BUILD && isOwner && baseSave.type === BaseType.MAIN ? giftView(baseSave, getCurrentDateTime()) : null;
   const filteredSave = await mapSaveData(baseSave, user, { attack: isAttack });
   const isTutorialEnabled = devConfig.skipTutorial ? 205 : filteredSave.tutorialstage;
 
@@ -657,6 +674,13 @@ export const baseLoad: KoaController = async (ctx) => {
   // open by themselves on login shut. Never on a production server.
   const quietLogin = isOwner && type === BaseMode.BUILD && quietLoginOn();
 
+  // The kinds of login tip that may show now (beta 13, `services/loginTip/loginTip.ts`),
+  // on the own main yard: read off the row already loaded.
+  const loginTips =
+    isOwner && type === BaseMode.BUILD && baseSave.type === BaseType.MAIN && !quietLogin
+      ? loginTipKinds(userSave, getCurrentDateTime())
+      : [];
+
   const response: Record<string, unknown> = {
     ...filteredSave,
     relationship,
@@ -692,6 +716,7 @@ export const baseLoad: KoaController = async (ctx) => {
     chatservers: [process.env.CHAT_WS_HOST!],
     ...(type === BaseMode.HELP && { help: await helpBlockFor(user.userid, baseSave) }),
     ...(attackerLevel !== undefined && { attackerlevel: attackerLevel }),
+    ...(lootExtras && { lootextras: lootExtras }),
     // Smart moving (beta 9): what moved, and what each yard in range houses
     // now, as the attack session recorded it, so the battle's army counts
     // the monsters that just moved in.
@@ -713,6 +738,7 @@ export const baseLoad: KoaController = async (ctx) => {
     // The column itself is server-only and never sent.
     ...(isOwner && !isInferno && type === BaseMode.BUILD && { onboarding: onboardingSummary(user.save!) }),
     ...(achievements.length > 0 && { achievements }),
+    ...(loginTips.length > 0 && { logintip: loginTips }),
     ...(cellHeight !== undefined && { cellheight: cellHeight }),
     ...(landFeature !== 0 && { landfeature: landFeature }),
     ...(cellNeighbours !== undefined && { cellneighbours: cellNeighbours }),
@@ -732,6 +758,8 @@ export const baseLoad: KoaController = async (ctx) => {
     // The Trojan Horse was just placed on this load (issue #324): the
     // client's one-time camera pan (design §3.1).
     ...(trojanNew && { trojanNew: true }),
+    // The Christmas present waiting on the own yard (beta 13): who sent it and until when.
+    ...(christmasGift && { christmasgift: { ...christmasGift, ...(giftNew && { new: true }) } }),
     // The Krallen Hunt's penalties not told yet: the yard's one-time notice.
     ...(krallenPenalties.length > 0 && { krallenpenalty: krallenPenalties.map(({ from, to }) => ({ from, to })) }),
     // Monster Madness clears paid on this load: the yard's "Crystal earned" pop-up.

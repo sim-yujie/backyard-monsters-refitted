@@ -1,23 +1,26 @@
 import type { EntityManager } from "@mikro-orm/core";
 
-import type { YardEventDefinition } from "../../../game-data/events/yardEvents.js";
+import { yardEventByKey, type YardEventDefinition } from "../../../game-data/events/yardEvents.js";
 import {
+  bonusNumberOf,
   EVENT_COPY_YARDS,
   EVENT_OF_YARD,
   EVENT_YARDS,
   EVENT_YARDS_MAP,
   eventYardOrder,
   isCopyYardId,
+  mainYardCount,
 } from "../../../game-data/tribes/events/index.js";
 import { Env } from "../../../enums/Env.js";
 import { eventYardRefusedErr } from "../../../errors/errors.js";
-import type { JsonObject } from "../../../types/JsonObject.js";
 import type { SaveData } from "../../../types/EntityData.js";
 import { eventPlayerOf, type EventPlayerSave } from "../eventPlayer.js";
 import { waveProgressStore } from "../waves/waveProgress.js";
 import { brukwarScore } from "./brukwarScore.js";
+import { ensureBonusCopy } from "./bonusYardCopy.js";
+import { copyOfOwnYard } from "./ownYardCopy.js";
 import { liveYardEventRun } from "./yardEventRun.js";
-import { readYardCopy, readYardStates, repairsAt, standingHealth, writeYardCopyOnce, type YardState } from "./yardStore.js";
+import { readBonusCopy, readYardCopy, readYardStates, repairsAt, standingChampions, standingHealth, writeYardCopyOnce, yardStanding, type YardState } from "./yardStore.js";
 
 /**
  * Who may attack which Brukkarg event yard, and the event's yards as the
@@ -28,17 +31,12 @@ import { readYardCopy, readYardStates, repairsAt, standingHealth, writeYardCopyO
  * - The yards fall in order: only the first one not yet wrecked can be
  *   attacked (Flash attacks the lowest yard not destroyed).
  * - Brukkarg War: yard k (1-based) opens once 5k waves are beaten (Flash
- *   `readyToAttackNextYard`); the fifth is a copy of the player's own yard,
- *   made once per run the first time it opens ({@link ensureYardCopy}).
+ *   `readyToAttackNextYard`); the fifth is a scrambled copy of the player's own
+ *   yard (`ownYardCopy.ts`), made once per run the first time it opens
+ *   ({@link ensureYardCopy}). Three optional bonus yards follow it one by
+ *   one, with no more waves: copies of other players' yards
+ *   (`bonusYardCopy.ts`), also made at the first attack.
  */
-
-/**
- * The copy yard's loot (beta 12, brukkarg-play's proposal, owner to approve):
- * never the player's own resources, which would mint them. The next step on
- * the four Brukkarg yards' ladder (4/4/3/2M, 6/6/5/4M, 8/8/7/6M, 12/12/10/8M,
- * `scripts/brukkarg-yard-design.ts`); the old placeholder was 4/4/3/2M.
- */
-export const COPY_YARD_LOOT = { r1: 15_000_000, r2: 15_000_000, r3: 12_000_000, r4: 10_000_000 } as const;
 
 /**
  * Waves beaten in the Brukkarg War run, as the wave events keep them
@@ -78,6 +76,8 @@ export interface EventYardView {
   readonly wavesNeeded: number;
   /** The copy of the player's own yard. */
   readonly copy: boolean;
+  /** An optional yard after the event's last: 1, 2 or 3; absent on the event's own yards. */
+  readonly bonus?: number;
 }
 
 export interface EventYardsAnswer {
@@ -85,6 +85,7 @@ export interface EventYardsAnswer {
   readonly runId: string;
   readonly endsAt: number;
   readonly yards: readonly EventYardView[];
+  /** Yards wrecked, the bonus ones too. */
   readonly beaten: number;
   /** Why the player cannot take part, or null. */
   readonly locked: string | null;
@@ -119,7 +120,8 @@ export const eventYardViews = (
   return order.map((baseid, index) => {
     const state = states.get(baseid);
     const health = standingHealth(state, now);
-    const need = event.wavesPerYard ? event.wavesPerYard * (index + 1) : 0;
+    const bonus = bonusNumberOf(baseid);
+    const need = event.wavesPerYard && !bonus ? event.wavesPerYard * (index + 1) : 0;
     return {
       baseid,
       index: index + 1,
@@ -129,6 +131,7 @@ export const eventYardViews = (
       next: index === nextIndex,
       wavesNeeded: Math.max(0, need - waves),
       copy: isCopyYardId(baseid),
+      ...(bonus ? { bonus } : {}),
     };
   });
 };
@@ -159,7 +162,7 @@ export const eventYardsAnswer = async (
     beaten,
     locked: lock ? LOCK_WORDS[lock] : null,
     ...(live.event.wavesPerYard
-      ? { waves, score: brukwarScore(scored, beaten, live.event.wavesPerYard * yards.length) }
+      ? { waves, score: brukwarScore(scored, beaten, live.event.wavesPerYard * mainYardCount(live.event.key)) }
       : {}),
     prizes: live.event.prizes,
   };
@@ -201,48 +204,20 @@ export const requireAttackableEventYard = async (
   if (!view.next) throw eventYardRefusedErr("notNext", { next: next?.baseid ?? null });
   if (view.wavesNeeded > 0) throw eventYardRefusedErr("waves", { waves: view.wavesNeeded });
 
-  const template = view.copy ? await ensureYardCopy(em, userid, live.id, live.event.key, save as Record<string, unknown> | null | undefined) : EVENT_YARDS_MAP.get(baseid)!;
+  const own = save as Record<string, unknown> | null | undefined;
+  const template = view.bonus
+    ? await ensureBonusCopy(em, userid, live.id, baseid, own)
+    : view.copy
+      ? await ensureYardCopy(em, userid, live.id, live.event.key, own)
+      : EVENT_YARDS_MAP.get(baseid)!;
   const state = states.get(baseid) ?? null;
   return {
     event: live.event,
     runId: live.id,
     baseid,
-    yard: { ...structuredClone(template), baseid, buildinghealthdata: { ...standingHealth(state, now) } },
+    yard: yardStanding(template, baseid, standingHealth(state, now), standingChampions(state, now)),
     state,
   };
-};
-
-/**
- * The player's own yard copied as the event's last yard, made once per run
- * (Flash `copybase`): its buildings at full health, its bunkers' monsters,
- * its academy and its champions, at its level. Its loot is
- * {@link COPY_YARD_LOOT}, not the player's own.
- */
-export const copyOfOwnYard = (template: SaveData, save: Record<string, unknown> | null | undefined): JsonObject => {
-  const loot = COPY_YARD_LOOT;
-  return {
-    ...(structuredClone(template) as JsonObject),
-    level: Number(save?.level) || 1,
-    buildingdata: withoutStoredHarvest((save?.buildingdata ?? {}) as JsonObject),
-    academy: structuredClone((save?.academy ?? {}) as JsonObject),
-    champion: structuredClone((save?.champion ?? []) as JsonObject[]) as unknown as JsonObject,
-    resources: { ...loot, r1max: loot.r1, r2max: loot.r2, r3max: loot.r3, r4max: loot.r4 },
-  } as JsonObject;
-};
-
-/**
- * The buildings without what their harvesters hold (`st`): the copy's loot is
- * {@link COPY_YARD_LOOT} alone, never the player's own stores.
- */
-const withoutStoredHarvest = (buildingdata: JsonObject): JsonObject => {
-  const out: JsonObject = {};
-  for (const [id, building] of Object.entries(structuredClone(buildingdata))) {
-    if (building && typeof building === "object" && !Array.isArray(building)) {
-      const { st: _stored, ...rest } = building as JsonObject;
-      out[id] = rest;
-    } else out[id] = building;
-  }
-  return out;
 };
 
 /** The run's copy of the player's yard: the one stored, or one made now from `save` and stored. */
@@ -259,8 +234,31 @@ export const ensureYardCopy = async (
   return (await writeYardCopyOnce(em, userid, runId, copyOfOwnYard(template, save))) as SaveData;
 };
 
+/**
+ * A wave just won, in its landing's transaction: the one that opens the run's
+ * copy yard (Brukkarg War's 25th) takes the copy there and then, of the very
+ * yard that held (owner, 24 Dec 2026), so nobody can strip the yard first and
+ * then attack an easy copy. A player past that wave with no copy still gets
+ * one as the yard opens ({@link ensureYardCopy}).
+ */
+export const copyYardAfterWave = async (
+  tx: EntityManager,
+  userid: number,
+  runId: string,
+  eventKey: string,
+  wave: number,
+  save: Record<string, unknown>
+): Promise<boolean> => {
+  const event = yardEventByKey(eventKey);
+  if (!event?.wavesPerYard || !EVENT_COPY_YARDS[event.key]) return false;
+  if (wave !== event.wavesPerYard * mainYardCount(event.key)) return false;
+  await ensureYardCopy(tx, userid, runId, event.key, save);
+  return true;
+};
+
 /** The yard a landing replays over: the template, or the stored copy. */
 export const fightTemplateOf = async (em: EntityManager, userid: number, runId: string, baseid: string): Promise<SaveData | null> => {
+  if (bonusNumberOf(baseid)) return (await readBonusCopy(em, userid, runId, baseid)) as SaveData | null;
   if (!isCopyYardId(baseid)) return EVENT_YARDS_MAP.get(baseid) ?? null;
   return (await readYardCopy(em, userid, runId)) as SaveData | null;
 };
@@ -276,5 +274,6 @@ export const viewEventYard = async (em: EntityManager, userid: number, baseid: s
   const template = await fightTemplateOf(em, userid, live.id, baseid);
   if (!template) return null;
   const states = await readYardStates(em, userid, live.id);
-  return { ...structuredClone(template), baseid, buildinghealthdata: { ...standingHealth(states.get(baseid), now) } };
+  const state = states.get(baseid);
+  return yardStanding(template, baseid, standingHealth(state, now), standingChampions(state, now));
 };

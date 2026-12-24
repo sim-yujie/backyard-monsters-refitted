@@ -87,9 +87,11 @@ const measureHud = ({ tolerance, minTap, touch }: { tolerance: number; minTap: n
     const box = element.matches(".bubble-menu") ? element.querySelector(".yard-dock__button--more") : element;
     add(`corner: ${label(element)}`, box);
   }
+  // Off by default (Settings, View buttons): measured where a run turns them on.
+  for (const element of document.querySelectorAll(".view-buttons > *")) add(`view: ${(element as HTMLElement).dataset["view"]}`, element);
   add("the folded chat", document.querySelector(".chat-box:not(.chat-box--open) .chat-box__tab"), false);
 
-  const expected = ["the profile chip", "column: board", "column: settings", "column: mail", "column: shop", "column: layout", "corner: map", "corner: friends", "corner: bubble-menu", "corner: build"];
+  const expected = ["the profile chip", "column: board", "column: settings", "column: shop", "column: layout", "corner: map", "corner: friends", "corner: bubble-menu", "corner: build"];
   for (const name of expected) {
     // The Notice Board hides during the guided start only; Layout is the own yard's.
     if (!pieces.some((piece) => piece.name === name)) problems.push(`${name.replace("bubble-menu", "more")} is missing`);

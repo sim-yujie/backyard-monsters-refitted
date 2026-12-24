@@ -1,10 +1,11 @@
 import { presence } from "@/game/presence/presencePing";
 import { raidRefusal } from "@/api/raid";
+import { isNewVersionRefusal } from "@/api/rulesStamp";
 import { waveApi, type WaveApi, type WaveStatus } from "@/api/waves";
 import { setRaidRun } from "@/game/raid/raidSession";
 import { rememberWaveArmy } from "@/game/waves/waveText";
 import { raidWatch } from "@/game/raid/raidWatch";
-import { requestWaveCard, setWaveFeed } from "@/game/waves/waveFeed";
+import { onWaveStatus, requestWaveCard, setWaveFeed } from "@/game/waves/waveFeed";
 import { brukkargIntroPopup } from "@/ui/eventYards/BrukkargIntro";
 import { waveIntroPopup } from "@/ui/waves/WaveScreens";
 import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
@@ -71,6 +72,8 @@ export const startWave = async (
     mounts.scene.openRaid();
     return true;
   } catch (caught) {
+    // The "New version" card is up (`onNewVersionRefusal`): it says it all.
+    if (isNewVersionRefusal(caught)) return false;
     const refused = raidRefusal(caught) !== null && caught instanceof Error && caught.message !== "";
     mounts.notices.show("wave", refused ? caught.message : WAVE_START_FAILED, { level: "info", timeoutMs: 6_000 });
     return false;
@@ -203,6 +206,11 @@ export const wavesYardPlugin: YardPlugin = (mounts) => {
   } else void refresh();
   // A wild raid open or fighting: the card's Start waits (the server would refuse the wave).
   const stopWatch = raidWatch.subscribe(publish);
+  const stopNotes = onWaveStatus((fresh) => {
+    if (!status || fresh.run !== status.run) return;
+    status = fresh;
+    publish();
+  });
 
   return () => {
     gone = true;
@@ -212,6 +220,7 @@ export const wavesYardPlugin: YardPlugin = (mounts) => {
     stopPresence();
     document.removeEventListener("visibilitychange", visibility);
     stopWatch();
+    stopNotes();
     setWaveFeed(null);
   };
 };

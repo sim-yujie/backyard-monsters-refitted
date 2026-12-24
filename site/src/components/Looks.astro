@@ -1,0 +1,275 @@
+---
+import { media } from "../data/film";
+
+const scenes = [
+  { id: "yard", name: "The yard" },
+  { id: "fight", name: "A fight" },
+].flatMap(({ id, name }) => {
+  const classic = media(`look-${id}-classic.webp`);
+  const modern = media(`look-${id}-modern.webp`);
+  const classicSmall = media(`look-${id}-classic-small.webp`) ?? classic;
+  const modernSmall = media(`look-${id}-modern-small.webp`) ?? modern;
+  return classic && modern ? [{ name, classic, modern, classicSmall, modernSmall }] : [];
+});
+---
+
+<section class="looks inner" id="looks">
+  <div class="choice">
+    <div>
+      <h2>OG or Modern?</h2>
+      <p>
+        Play with either look. In <strong>Settings</strong>, open <strong>Look and sound</strong>. Change{" "}
+        <strong>Style</strong> to <strong>Classic (original Flash)</strong> or <strong>Modern</strong>
+        whenever you like. The game reloads when you switch.
+      </p>
+    </div>
+    {scenes.length > 1 && (
+      <div class="switch" role="group" aria-label="Compare looks" hidden>
+        {scenes.map(({ name, classic, modern, classicSmall, modernSmall }, i) => (
+          <button
+            data-classic={classic}
+            data-modern={modern}
+            data-classic-small={classicSmall}
+            data-modern-small={modernSmall}
+            aria-pressed={i === 0 ? "true" : "false"}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+    )}
+  </div>
+  {scenes.map(({ name, classic, modern, classicSmall, modernSmall }, i) => {
+    // The interactive comparison reuses its images, loading the fight only on request.
+    const Wrapper = i ? "noscript" : "div";
+    return (
+      <Wrapper>
+        <div class="comparison">
+          {[
+            { src: classic, small: classicSmall, label: "OG" },
+            { src: modern, small: modernSmall, label: "Modern" },
+          ].map(({ src, small, label }) => (
+            <figure>
+              <picture>
+                <source media="(scripting: none), (max-width: 960px)" srcset={small} />
+                <img
+                  src={src}
+                  alt={name + " in " + label}
+                  width="1920"
+                  height="1080"
+                  loading="lazy"
+                  draggable="false"
+                />
+              </picture>
+              <figcaption>{label}</figcaption>
+            </figure>
+          ))}
+          <input
+            aria-label={name + " in OG and Modern. Amount of OG shown"}
+            type="range"
+            value="50"
+            min="0"
+            max="100"
+            hidden
+          />
+          <div class="divider" hidden>
+            <svg viewBox="0 0 48 48" aria-hidden="true">
+              <path
+                d="M19 16L11 24 19 32M29 16L37 24 29 32"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </div>
+        </div>
+      </Wrapper>
+    );
+  })}
+</section>
+<script>
+  const scene = document.querySelector<HTMLElement>(".comparison");
+  if (scene) {
+    const range = scene.querySelector("input")!;
+    const handle = scene.querySelector<HTMLElement>(".divider")!;
+    range.hidden = handle.hidden = false;
+    scene.classList.add("ready");
+    const update = () => {
+      scene.style.setProperty("--split", range.value + "%");
+      range.setAttribute("aria-valuetext", range.value + "% OG, " + (100 - range.valueAsNumber) + "% Modern");
+    };
+    range.oninput = update;
+    update();
+    const switcher = document.querySelector<HTMLElement>(".looks .switch");
+    if (switcher) {
+      const [classic, modern] = scene.querySelectorAll("img");
+      const [classicSmall, modernSmall] = scene.querySelectorAll("source");
+      const buttons = switcher.querySelectorAll("button");
+      for (const button of buttons) {
+        button.onclick = () => {
+          buttons.forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
+          const name = button.textContent!.trim();
+          classicSmall.srcset = button.dataset.classicSmall!;
+          modernSmall.srcset = button.dataset.modernSmall!;
+          classic.src = button.dataset.classic!;
+          classic.alt = name + " in OG";
+          modern.src = button.dataset.modern!;
+          modern.alt = name + " in Modern";
+          range.setAttribute("aria-label", name + " in OG and Modern. Amount of OG shown");
+          range.value = "50";
+          update();
+        };
+      }
+      switcher.hidden = false;
+    }
+    const position = (x: number) => {
+      const bounds = scene.getBoundingClientRect();
+      range.valueAsNumber = Math.round((100 * (x - bounds.left)) / bounds.width);
+      update();
+    };
+    let start = 0,
+      dragging = false;
+    scene.onpointerdown = (e) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      scene.setPointerCapture(e.pointerId);
+      range.focus({ preventScroll: true });
+      start = e.clientX;
+      dragging = e.pointerType === "mouse";
+      if (dragging) position(start);
+    };
+    scene.onpointermove = (e) => {
+      if (!scene.hasPointerCapture(e.pointerId)) return;
+      if (!dragging && Math.abs(e.clientX - start) < 8) return;
+      dragging = true;
+      position(e.clientX);
+    };
+    scene.onpointerup = (e) => {
+      if (scene.hasPointerCapture(e.pointerId)) position(e.clientX);
+    };
+  }
+</script>
+<style>
+  .looks {
+    border-block: 2px solid #73552b4d;
+    padding-block: 40px;
+  }
+  .choice,
+  .switch {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 24px;
+  }
+  .choice p {
+    max-width: 74ch;
+  }
+  .switch {
+    flex: none;
+  }
+  .switch button {
+    min-height: 48px;
+    font:
+      400 20px Titan,
+      sans-serif;
+    border-bottom: 4px solid transparent;
+  }
+  .switch [aria-pressed="true"] {
+    color: var(--link);
+    border-color: currentColor;
+  }
+  .comparison {
+    margin-top: 24px;
+    box-shadow: 0 6px 12px #3c1c0d42;
+    outline: 4px solid #522e12;
+  }
+  figure {
+    margin: 0;
+  }
+  figure,
+  .ready {
+    position: relative;
+  }
+  figcaption {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    font:
+      400 clamp(17px, 2vw, 26px) Titan,
+      sans-serif;
+    background: #1b230fe8;
+    color: #fff6d7;
+    padding: 6px 12px;
+    margin: 0;
+  }
+  figure + figure figcaption {
+    left: auto;
+    right: 12px;
+  }
+  .ready {
+    touch-action: pan-y pinch-zoom;
+    cursor: ew-resize;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .ready > * {
+    pointer-events: none;
+  }
+  .ready figure + figure,
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+  }
+  .ready figure + figure {
+    clip-path: inset(0 0 0 var(--split));
+  }
+  .ready figure:first-child {
+    clip-path: inset(0 calc(100% - var(--split)) 0 0);
+  }
+  input {
+    opacity: 0;
+  }
+  .divider {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to right,
+      transparent calc(var(--split) - 2px),
+      #fff7dc 0 calc(var(--split) + 2px),
+      transparent 0
+    );
+    filter: drop-shadow(0 2px 4px #170d01);
+  }
+  svg {
+    position: absolute;
+    width: 50px;
+    top: 50%;
+    left: clamp(25px, var(--split), 100% - 25px);
+    transform: translate(-50%, -50%);
+    border: 3px solid #fff6da;
+    border-radius: 50%;
+    color: #351e08;
+    background: #ffc13f;
+  }
+  input:focus-visible + .divider svg {
+    outline: 4px solid #1264da;
+    box-shadow: 0 0 0 7px white;
+  }
+  @media (max-width: 800px) {
+    .choice {
+      display: block;
+    }
+    .switch {
+      justify-content: start;
+      margin-top: 10px;
+    }
+    figcaption {
+      font-size: 16px;
+      padding: 4px 8px;
+    }
+  }
+</style>

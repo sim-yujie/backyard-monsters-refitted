@@ -215,6 +215,7 @@ export const giftAllAnswer = async (
       if (gifts.length > 0) {
         save.resources = { ...(save.resources ?? {}), ...spent };
         save.savetime = now;
+        await recordAchievements(tx, save, now, { gifts: gifts.length });
       }
       await tx.flush();
       return { ...base, gifts, skipped, cost, resources: left };

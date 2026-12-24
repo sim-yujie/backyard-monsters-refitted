@@ -49,6 +49,21 @@ export const onWaveFeed = (listener: () => void): (() => void) => {
   };
 };
 
+const statusNotes = new Set<(status: WaveStatus) => void>();
+
+/** A fresher status than the yard's last read (the answer to Brukkarg's talk): the waves plugin takes it. */
+export const noteWaveStatus = (status: WaveStatus): void => {
+  for (const listener of statusNotes) listener(status);
+};
+
+/** Follows {@link noteWaveStatus}; returns the stop. */
+export const onWaveStatus = (listener: (status: WaveStatus) => void): (() => void) => {
+  statusNotes.add(listener);
+  return () => {
+    statusNotes.delete(listener);
+  };
+};
+
 const SNOOZE_KEY = "bymr.waveMarkSnooze";
 
 /** The server's day (UTC) of `now` (seconds), so a snooze ends at the daily reset. */
@@ -106,4 +121,5 @@ export const resetWaveFeed = (): void => {
   key = "";
   listeners.clear();
   cardRequests.clear();
+  statusNotes.clear();
 };

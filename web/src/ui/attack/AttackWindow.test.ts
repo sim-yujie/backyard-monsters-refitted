@@ -47,11 +47,13 @@ afterEach(() => {
 
 describe("bombSlots", () => {
   it("shows the biggest bomb the resources pay for, as Flash did", () => {
-    const slots = bombSlots(3, { r1: 150_000, r2: 2_500_000, r3: 20_000_000 });
+    const slots = bombSlots(3, { r1: 150_000, r2: 2_500_000, r3: 20_000_000, r4: 30_000_000 });
     expect(slots.map((slot) => [slot.id, slot.size, slot.state])).toEqual([
       ["tw1", "Big", "ready"],
       ["pb2", "Huge", "ready"],
       ["pu3", "Massive", "ready"],
+      // The massive Goo Jam needs a level 4 Catapult, whatever the pool holds.
+      ["gj2", "Huge", "ready"],
     ]);
   });
 
@@ -61,6 +63,7 @@ describe("bombSlots", () => {
       ["tw0", "ready", 1],
       ["pb0", "locked", 2],
       ["pu0", "locked", 3],
+      ["gj0", "poor", 1],
     ]);
   });
 
@@ -168,6 +171,7 @@ describe("confirmAttackWindow", () => {
       ["tw1", "ready"],
       ["pb0", "ready"],
       ["pu0", "locked"],
+      ["gj0", "poor"],
     ]);
     expect(bombs[2]?.classList.contains("attack-window__tile--off")).toBe(true);
     expect(bombs[2]?.textContent).toBe("Lv 3");

@@ -315,12 +315,14 @@ const FOOTPRINT_GROUPS: readonly (readonly [size: number, types: readonly number
   [40, [52]],
   // Harvesters, the general store and the small towers.
   // And the Frostmaw towers (160-164, `frostmaw.ts`); their Rime Wall and Ice Spike Trap are 20 above.
-  [70, [1, 2, 3, 4, 12, 20, 21, 23, 25, 115, 118, 129, 130, 132, 136, 137, 151, 160, 161, 162, 163, 164]],
+  // And Brukkarg's Root Tower (170, `brukkarg.ts`).
+  [70, [1, 2, 3, 4, 12, 20, 21, 23, 25, 115, 118, 129, 130, 132, 136, 137, 151, 160, 161, 162, 163, 164, 170]],
   [80, [6, 9, 19, 113]],
   [90, [5, 11, 22, 51]],
   [100, [8, 10, 13, 16, 26, 116, 119, 133, 134, 150]],
   [130, [14, 112, 138, 139, 140]],
-  [140, [27]],
+  // The Trojan Horse, and beta 13's Christmas present (171).
+  [140, [27, 171]],
   [160, [15, 114, 128]],
 ];
 

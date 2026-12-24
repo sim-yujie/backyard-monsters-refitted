@@ -159,7 +159,7 @@ describe("YardDock", () => {
 
     dock.bind(fakeBinding(OUTPOST, vi.fn()).binding);
     expect(button("kits").hidden).toBe(false);
-    expect(button("kits").textContent).toBe("Kits");
+    expect(button("kits").querySelector(".yard-dock__label")!.textContent).toBe("Kits");
     button("kits").click();
     expect(onKits).toHaveBeenCalledTimes(1);
 
@@ -283,7 +283,7 @@ describe("YardDock", () => {
       expect(button(name).classList.contains("yard-dock__button--painted"), name).toBe(true);
       expect(disc.dataset["art"], name).toBe(name);
       // No line icon or loose picture left in the disc: only the badge may be.
-      expect([...disc.children].every((child) => child.classList.contains("yard-dock__badge")), name).toBe(true);
+      expect([...disc.children].every((child) => child.classList.contains("yard-dock__badge") || child.classList.contains("yard-dock__word")), name).toBe(true);
       expect(button(name).querySelector(".yard-dock__label")!.textContent, name).not.toBe("");
     }
     const core = collect().querySelector<HTMLElement>(".yard-collect__core")!;

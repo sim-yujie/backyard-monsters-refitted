@@ -1,3 +1,4 @@
+import type { TipKind } from "@/game/loginPrompt/loginTips";
 import type { ModerationNotice } from "./moderation";
 /**
  * Wire types for the routes this client calls.
@@ -705,6 +706,20 @@ export interface MushroomSave {
  */
 export type OutpostEntry = [x: number, y: number, baseid: string];
 
+/** What a landing adds to an attack's loot, in percent (server `services/base/lootExtras.ts`). */
+export interface LootExtras {
+  /** The attacker's alliance loot and the defender's raiders-carry; can be below 0. */
+  readonly alliance?: number;
+  /** The wild tribes' Goo bonus, on Goo alone. */
+  readonly goo?: number;
+  /** A Map Room 2 camp's extra. */
+  readonly camp?: number;
+  /** Tribe Plunder's, on a weekend. */
+  readonly plunder?: number;
+  /** The most of one resource a player's outpost pays, before the percents. An amount, not a percent. */
+  readonly most?: number;
+}
+
 /**
  * The /base/load envelope. The server spreads every @FrontendKey field of the
  * Save entity into the top level, so this lists the handful the client needs
@@ -796,13 +811,7 @@ export interface BaseLoadResponse extends ApiEnvelope {
   level?: number;
   tutorialstage?: unknown;
   flags?: Record<string, unknown>;
-  /**
-   * Traps that fired and were dropped from `buildingdata`, newest last.
-   *
-   * Written by the attack save and never by the client — it is not one of the
-   * save's writable keys — so this is the only record of where a fired trap
-   * stood. The planner's re-arm button counts it.
-   */
+  /** The yard's used traps, newest last: the owner's own load only (`game/yard/usedTraps.ts`). */
   firedtraps?: FiredTrap[];
   /** `main`, `outpost` or `tribe` (`server/src/enums/Base.ts`, BaseType). */
   type?: string;
@@ -856,6 +865,11 @@ export interface BaseLoadResponse extends ApiEnvelope {
    * server's loot replay runs at the same level (issue #167).
    */
   attackerlevel?: number;
+  /**
+   * Attack modes only: what the landing will add to the loot, in percent, for
+   * the battle's counter (`game/attack/lootExtras.ts`). Absent when nothing.
+   */
+  lootextras?: LootExtras;
   /**
    * Attack modes only: the attacker's champions' learned brains, by type, as
    * the server froze them into this attack at launch (issue #219). Each flung
@@ -948,6 +962,13 @@ export interface BaseLoadResponse extends ApiEnvelope {
   countryask?: number;
   /** The owner's build-mode loads on a local test server started with `QUIET_LOGIN=1` (`game/quietLogin.ts`). */
   quietlogin?: number;
+  /**
+   * Only on the owner's build-mode load of their own main yard: the kinds of
+   * login tip that may show now, by the server's memory and clock
+   * (`game/yard/plugins/loginPrompt.ts`). Absent when none may: one came
+   * within the day, below level 10, or in the guided start.
+   */
+  logintip?: readonly TipKind[];
   /**
    * Map Room 2 attack loads only: the target cell's height, `i`, which
    * stretches an outpost's tower range (`BTOWER.as:80-85`). The server's loot
@@ -1066,6 +1087,13 @@ export interface BaseLoadResponse extends ApiEnvelope {
    * finds the horse unsprung.
    */
   trojanNew?: true;
+  /**
+   * The Christmas present waiting on the own main yard (beta 13,
+   * `docs/design/christmas-present.md`): the name of the tribe that sent it,
+   * and when an unopened one goes (unix seconds). `new` on the load that
+   * placed it, for the one-time camera pan.
+   */
+  christmasgift?: { readonly from: string; readonly until: number; readonly new?: true };
   /**
    * The Krallen Hunt's penalties this load is the first to tell (server
    * `services/events/krallenPenalty.ts`, owner 13 Nov 2026), oldest first:
@@ -1428,6 +1456,8 @@ export interface ApplyLayoutResponse extends ApiEnvelope {
    * up on free ground. Absent from a server that predates it.
    */
   mushrooms?: MushroomSave;
+  /** The used traps where the layout put them (Beta 13). */
+  firedtraps?: FiredTrap[];
 }
 
 /** Twigs, pebbles, putty and goo. */
@@ -1495,44 +1525,17 @@ export interface WallUpgradeResponse extends ApiEnvelope {
 }
 
 /**
- * One trap to re-arm: a type and a position in yard units.
- *
- * Lower case `x` and `y`, like a `LayoutNode` and unlike a `buildingdata` row,
- * because this is a request field rather than a save row.
- */
-export interface TrapPlacement {
-  t: number;
-  x: number;
-  y: number;
-}
-
-/**
- * A trap that fired, recorded by the attack save so it can be put back.
- *
- * Upper case `X` and `Y`: this one *is* lifted straight off the save row the
- * attacker's client stopped reporting. `at` is unix seconds.
+ * A used trap: one that went off and waits on its spot to be armed again
+ * (`game/yard/usedTraps.ts`). Upper case `X` and `Y`, as a `buildingdata` row.
+ * `at` is the unix second it went off; `id` is the building id it had and gets
+ * back when armed (absent only from a server before Beta 13).
  */
 export interface FiredTrap {
   t: number;
   X: number;
   Y: number;
   at: number;
-}
-
-/** `POST /bm/yardplanner/traps/rearm`. */
-export interface TrapRearmResponse extends ApiEnvelope {
-  error: number;
-  /** How many traps were built. */
-  placed: number;
-  /** The ids they were given, continuing from the highest id in the yard. */
-  ids: number[];
-  cost: BatchCost;
-  resources: Resources;
-  buildingdata: BuildingDataMap;
-  /** What is left of the fired list once the placed traps are struck off. */
-  firedtraps: FiredTrap[];
-  /** The mushrooms after the re-arm: one a trap landed on has moved (#263). */
-  mushrooms?: MushroomSave;
+  id?: number;
 }
 
 /* ── Yard actions ───────────────────────────────────────────────────────── */
@@ -1567,6 +1570,8 @@ export interface YardState {
   champion: ChampionSaveEntry[];
   mushrooms: MushroomSave;
   researchdata: Record<string, unknown>;
+  /** The used traps (Beta 13). */
+  firedtraps?: FiredTrap[];
   /** The account's new-player tutorial summary (issue #227); the main yard's on an outpost too. */
   onboarding: Onboarding;
 }
@@ -1625,6 +1630,7 @@ export const YARD_STATE_KEYS = [
   "champion",
   "mushrooms",
   "researchdata",
+  "firedtraps",
   "onboarding",
 ] as const satisfies readonly (keyof YardState)[];
 

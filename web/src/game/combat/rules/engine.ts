@@ -95,6 +95,19 @@ import {
   spireSlow,
   warmMultiplier,
 } from "./frostmaw.js";
+import {
+  LASER_BURN_SECONDS,
+  LASER_BURN_SHARE,
+  ROOT_CHAMPION_SHARE,
+  ROOT_HOLD_SECONDS,
+  ROOT_IMMUNE_SECONDS,
+  ROOT_TARGETS,
+  ROOT_TOWER_TYPE,
+  MIST_SECONDS,
+  TWIN_TESLA_PERCENT,
+  mistPoisons,
+  type BrukkargPowers,
+} from "./brukkarg.js";
 import { brainBase } from "./brain.js";
 import {
   ACID_SPIT_EVERY,
@@ -146,6 +159,7 @@ import {
   jarFrame,
   jarShot,
   jarsPlan,
+  JAR_SHOT_MULTIPLIER,
 } from "./jars.js";
 import {
   VACUUM_FRAME_TICKS,
@@ -196,6 +210,8 @@ import {
   type BombStats,
   bombParticleDamage,
   bombReaches,
+  jamSecondsOn,
+  CATAPULT_WARN_TICKS,
   puttyReach,
   TICKS_PER_SECOND,
   DECLARE_WAR_COUNTDOWN_SECONDS,
@@ -322,6 +338,7 @@ import {
   findBuildingTarget,
   findChampionTarget,
   unlootedForKrallen,
+  canJam,
   isBunker,
   isFlyingMovement,
   oldStyleTargets,
@@ -361,6 +378,7 @@ import type {
   CombatBuildingDataMap,
   FlingEvent,
   RaidEvent,
+  RaidGiant,
   MonsterLevels,
   MonsterRanks,
   ResourceAmounts,
@@ -435,6 +453,12 @@ import {
 
 /** Half the grid, the cell of yard 0 (`PATHING`). */
 const GRID_HALF = GRID_WIDTH >> 1;
+
+/**
+ * How far a giant's crowd lands from where it fell, in screen pixels for each
+ * size it was drawn, across; half that up and down ({@link RaidEvent.giant}).
+ */
+const GIANT_BURST_SPREAD = 14;
 
 /**
  * The yard middle of the grid cell nearest `value` along one axis, kept
@@ -1029,6 +1053,13 @@ export interface BattleOptions {
    * older rules, which plays as it was fought.
    */
   readonly outpostBank?: boolean;
+  /**
+   * What a Brukkarg War yard has beyond a player's (`brukkarg.ts`, beta 13):
+   * Twin Teslas, Burning Lasers, the poison mist. The Root Tower is a type
+   * of its own and needs nothing here. The server sets it from the event yard
+   * it handed out, never from the page; absent, a yard fights as a player's.
+   */
+  readonly brukkarg?: BrukkargPowers;
 }
 
 /**
@@ -1363,6 +1394,8 @@ export interface CreepSnapshot {
   readonly weakened?: boolean;
   /** A copy a ranked Slimeattikus left as it died (Lab "Split"): drawn small, split-marked. */
   readonly splitCopy?: boolean;
+  /** A raid's giant (`RaidEvent.giant`): drawn this many times its usual size. */
+  readonly giantSize?: number;
   /** Raised by a Rezghul (`Zombiefy.as:26-34`): drawn grey, with green sparks. */
   readonly zombie?: boolean;
   /** Gorgo under his Stone Skin (`championAbilities.ts`). */
@@ -1375,6 +1408,22 @@ export interface CreepSnapshot {
   readonly marked?: boolean;
   /** Drull's Obsidian Hide: the scale layers he wears, 1 to 5. */
   readonly scales?: number;
+  /** Held to the spot by the roots of a Root Tower, this building id (`brukkarg.ts`). */
+  readonly rootedBy?: number;
+  /** In a Brukkarg yard's poison mist, which it feels. */
+  readonly misted?: boolean;
+}
+
+/** A shot of Brukkarg's catapult ({@link Battle.catapultShots}), drawing only. */
+export interface CatapultAim {
+  /** Its `BOMBS` id. */
+  readonly id: string;
+  /** The middle of the blast, yard units. */
+  readonly x: number;
+  readonly y: number;
+  /** The tick the red ring went down, and the tick the shot is fired. */
+  readonly aimedAt: number;
+  readonly firesAt: number;
 }
 
 /**
@@ -1439,6 +1488,15 @@ export type BattleVisualEvent =
        */
       readonly kind: "hushed";
       readonly tick: number;
+      readonly creepId: number;
+      readonly ix: number;
+      readonly iy: number;
+    }
+  | {
+      /** A Root Tower's roots caught this monster (`brukkarg.ts`). Drawing only. */
+      readonly kind: "root";
+      readonly tick: number;
+      readonly towerId: number;
       readonly creepId: number;
       readonly ix: number;
       readonly iy: number;
@@ -1816,16 +1874,27 @@ export interface Battle {
    */
   weakenedTowers(): readonly number[];
   /**
-   * The towers Gorgo's Ground Slam holds and the buildings a Fomor's Acid
-   * Spit marks right now, ascending building id (`championAbilities.ts`).
-   * Drawing only.
+   * The towers Gorgo's Ground Slam holds, the buildings a Fomor's Acid Spit
+   * marks and the towers and bunkers stuck in a Goo Jam right now, ascending
+   * building id (`championAbilities.ts`, `tickJams`). Drawing only.
    */
   abilityMarks?(): {
     readonly stunned: readonly number[];
     readonly marked: readonly number[];
+    readonly jammed?: readonly number[];
     /** Towers a Chest Pound holds: the tower's building id, its Gorgo's creep id. */
     readonly taunted?: readonly { readonly tower: number; readonly by: number }[];
   };
+  /**
+   * Every shot of Brukkarg's catapult so far, oldest first (`RaidEvent.shot`):
+   * from the red ring to the shot and on. Drawing only. A fresh copy per call.
+   */
+  catapultShots?(): readonly CatapultAim[];
+  /**
+   * `state().health` with what Brukkarg's catapult took given back: the damage
+   * the raiders themselves did. A yard is left with this after a wave.
+   */
+  healthWithoutCatapult?(): Record<string, number>;
   /**
    * Ids of the towers frost is slowing now, ascending (beta 10): a frost
    * Eye-ra's area, a frostball, Krampus's Blizzard Stomp.
@@ -2115,6 +2184,8 @@ interface Creep {
   weakShare: number;
   /** A copy a ranked Slimeattikus left as it died (Lab "Split"); it never splits again. */
   splitCopy: boolean;
+  /** A raid's giant ({@link RaidEvent.giant}); null for every other creep. */
+  giant: RaidGiant | null;
   /**
    * An attacking champion: the defending champion on the ground that has been
    * at it, or -1. It fights that one, from where it stands, until it falls or
@@ -2148,6 +2219,9 @@ interface Creep {
   scalesUntil: number;
   /** Stunned by Gorgo's Ground Slam until this tick: it neither moves nor swings. */
   stunUntil: number;
+  /** Held by the roots of Root Tower `rootBy` until this tick: it does not walk (`rooted`). */
+  rootUntil: number;
+  rootBy: number;
   /** A Fomor's Bubble on it: the damage it still soaks up, and the tick it pops. */
   shield: number;
   shieldUntil: number;
@@ -2279,6 +2353,7 @@ const NO_ABILITIES = {
   weakUntil: 0,
   weakShare: 0,
   splitCopy: false,
+  giant: null,
   heldBy: -1,
   abilities: 0,
   blows: 0,
@@ -2295,6 +2370,8 @@ const NO_ABILITIES = {
   scales: 0,
   scalesUntil: 0,
   stunUntil: 0,
+  rootUntil: 0,
+  rootBy: -1,
   shield: 0,
   shieldUntil: 0,
   markedUntil: 0,
@@ -2387,6 +2464,8 @@ interface Tower {
   weakShare: number;
   /** Stunned by Gorgo's Ground Slam until this tick: it holds its fire. */
   stunUntil: number;
+  /** Stuck in a Goo Jam until this tick: it holds its fire (`tickJams`). */
+  jamUntil: number;
   /** Gorgo's Chest Pound on it: the Gorgo it shoots only, by creep id, or -1, and till when. */
   tauntBy: number;
   tauntUntil: number;
@@ -2570,6 +2649,8 @@ interface LaserBeam {
   duration: number;
   /** `_frameNumber`, which times its pulses. */
   frame: number;
+  /** What a Burning Laser's beam has done so far, by creep id (`scorch`). */
+  readonly scorched: Map<number, number>;
 }
 
 interface Trap {
@@ -2595,6 +2676,8 @@ interface Bunker {
    * {@link BUNKER_DOOR_FRAMES} fully open. It sends nothing out until then.
    */
   door: number;
+  /** Stuck in a Goo Jam until this tick: its door shuts and nobody comes out (`tickJams`). */
+  jamUntil: number;
 }
 
 /**
@@ -2971,12 +3054,14 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const bunkerLosses: BunkerLossTally = new Map();
   /**
    * Dead Slimeattikus whose Minis (issue #129) and, for a ranked one, copies
-   * (Lab "Split") are born at the end of the step.
+   * (Lab "Split") are born at the end of the step, and a dead giant's crowd
+   * ({@link RaidEvent.giant}).
    */
   const pendingSplits: Array<{
     readonly parent: Creep;
     readonly count: number;
     readonly copies: number;
+    readonly burst: number;
   }> = [];
   /** Where the dead lie, for Rezghul to raise (`Targeting._deadCreepCells`). */
   const corpses: Corpse[] = [];
@@ -3210,6 +3295,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
         tickNumber: 0,
         doorOpen: false,
         door: 0,
+        jamUntil: 0,
       });
       bunkerReports.set(building.id, {
         id: building.id,
@@ -3262,6 +3348,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       weakUntil: 0,
       weakShare: 0,
       stunUntil: 0,
+      jamUntil: 0,
       tauntBy: -1,
       tauntUntil: 0,
       tauntPrev: [],
@@ -3854,8 +3941,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       : Math.floor(monsterStat(creep.monsterId, "splits", creep.level));
     const copies =
       creep.monsterId === SLIMEATTIKUS_ID && !creep.splitCopy ? splitCopyCount(creep.rank) : 0;
-    if ((splits > 0 || copies > 0) && !creep.champion) {
-      pendingSplits.push({ parent: creep, count: splits, copies });
+    const burst = creep.giant ? Math.max(0, Math.floor(creep.giant.burst)) : 0;
+    if ((splits > 0 || copies > 0 || burst > 0) && !creep.champion) {
+      pendingSplits.push({ parent: creep, count: splits, copies, burst });
     }
     if (creep.rank > 0 && creep.monsterId === PROJECT_X_ID) projectXBlast(creep);
   };
@@ -3920,12 +4008,43 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     }
   };
 
-  /** Splits waiting for the end of the step (issue #129, Lab "Split"). */
+  /**
+   * A raid's giant bursts (Beta 13, {@link RaidEvent.giant}): ordinary
+   * monsters of its kind at its level, each at its own random point within
+   * the body that fell ({@link GIANT_BURST_SPREAD} screen pixels a size,
+   * either way), which attack at once. Spawned, not flung, and disposable, as
+   * a Mini is. The only draws a giant adds, so a battle without one draws as
+   * before.
+   */
+  const burstOnDeath = (parent: Creep, count: number): void => {
+    const giant = parent.giant;
+    if (!giant || count <= 0) return;
+    const reach = GIANT_BURST_SPREAD * Math.max(1, giant.size);
+    for (let child = 0; child < count; child += 1) {
+      const screenX = (rng.float() * 2 - 1) * reach;
+      const screenY = ((rng.float() * 2 - 1) * reach) / 2;
+      const at = { x: parent.ix + screenY + screenX / 2, y: parent.iy + screenY - screenX / 2 };
+      const small = spawnCreep(
+        parent.monsterId,
+        parent.level,
+        at,
+        parent.friendly,
+        parent.friendly ? "defend" : "attack",
+        -1,
+        giant.burstStrength ?? 1,
+      );
+      small.disposable = true;
+      joinRow(small, false);
+    }
+  };
+
+  /** Splits waiting for the end of the step (issue #129, Lab "Split"), and giants' bursts. */
   const bornAtStepEnd = (): void => {
     const waiting = pendingSplits.splice(0);
-    for (const { parent, count, copies } of waiting) {
+    for (const { parent, count, copies, burst } of waiting) {
       splitOnDeath(parent, count);
       copyOnDeath(parent, copies);
+      burstOnDeath(parent, burst);
     }
     const risen = pendingZombies.splice(0);
     for (const { corpse, raiser } of risen) raise(corpse, raiser);
@@ -4584,6 +4703,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (event.champion !== undefined || Object.values(event.monsters).some((count) => count > 0)) {
       raidLastWaveAt = tick;
     }
+    if (event.shot !== undefined) aimCatapult(event.shot);
     const radius = Math.max(0, event.r);
     const strength = event.strength ?? 1;
     const rage = Math.max(0, Math.round((event.rage ?? 0) * TICKS_PER_SECOND));
@@ -4603,6 +4723,14 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       for (let spawned = 0; spawned < count; spawned += 1) {
         const creep = spawnCreep(monsterId, level, at(), false, "attack", -1, strength, rank);
         if (event.frost === true) creep.frost = true;
+        if (event.giant) {
+          creep.giant = event.giant;
+          creep.maxHp = Math.max(1, Math.trunc(creep.maxHp * event.giant.health));
+          creep.hp = creep.maxHp;
+          creep.damage = Math.trunc(creep.damage * event.giant.damage);
+          const { fuse } = event.giant;
+          if (fuse !== undefined && fuse > 0) giantFuses.push({ creep, at: tick + ticks(fuse) });
+        }
         creepsFlung += 1;
         if (rage > 0) {
           // Flash's `Enrage(2, 0)` on a timer, as a putty boost lands one.
@@ -4637,6 +4765,23 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     }
   };
 
+  /** Giants that burst by themselves at a tick (`RaidGiant.fuse`). */
+  const giantFuses: { readonly creep: Creep; readonly at: number }[] = [];
+
+  /** A giant whose fuse has run out bursts, as a killed one does. */
+  const tickGiantFuses = (): void => {
+    for (const { creep, at } of giantFuses) {
+      if (tick < at || creep.gone || creep.hp <= 0) continue;
+      stir();
+      creep.hp = 0;
+      creep.gone = true;
+      creepsKilled += 1;
+      countLost(creep);
+      recordDeath(creep);
+      onDeath(creep);
+    }
+  };
+
   /** Wild champions that leave at a tick (`RaidChampion.leave`). */
   const wildChampionsLeave: { readonly creep: Creep; readonly at: number }[] = [];
 
@@ -4662,7 +4807,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    * changes when a building falls but not how much it takes.
    *
    * Putty bombs carry no damage; they enrage the attacker's own creeps (see
-   * {@link puttyBomb}).
+   * {@link puttyBomb}). A Goo Jam carries none either; it stops towers and
+   * bunkers for a while (see {@link tickJams}).
    */
   /** Ticks from drop to the first blob landing: 1 s fall delay plus the shortest flight. */
   const PUTTY_LAND_TICKS = Math.round(1.3 * TICKS_PER_SECOND);
@@ -4712,9 +4858,51 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     }
   };
 
+  /** Goo Jams on their way down: they land with the first blob, as putty does. */
+  const jamPending: { at: number; spec: BombStats; drop: Cart }[] = [];
+
+  /**
+   * Lands the Goo Jams that are due (owner, 22 Dec 2026, beta 13): every
+   * standing tower and bunker the ring reaches ({@link canJam}, the same reach
+   * test as a damage bomb's) is stuck for {@link jamSecondsOn}, half as long in
+   * another player's yard. It takes the later end, so jams never add up, and
+   * it runs beside a slam's stun and a Candy Jar rather than after them.
+   */
+  const tickJams = (): void => {
+    for (let at = 0; at < jamPending.length; at += 1) {
+      const { at: landsAt, spec, drop } = jamPending[at] as (typeof jamPending)[number];
+      if (landsAt > tick) continue;
+      jamPending.splice(at, 1);
+      at -= 1;
+      const until = tick + Math.round(jamSecondsOn(spec, yard.kind) * TICKS_PER_SECOND);
+      for (const stopped of [...towers, ...bunkers]) {
+        const building = stopped.building;
+        if (building.hp <= 0 || !canJam(building, yard.kind)) continue;
+        const spot = screenOf(building.x, building.y);
+        const dx = spot.x - drop.x;
+        const dy = spot.y + building.middle - drop.y;
+        if (!bombReaches(spec, dx, dy, propsSizeOf(building.type))) continue;
+        stopped.jamUntil = Math.max(stopped.jamUntil, until);
+      }
+    }
+  };
+
+  /**
+   * Whether a Goo Jam stops this tower's turn. Under a landed Candy Jar its
+   * shots only wear the jar down, so it goes on: were it to stop, the jar would
+   * last the jam longer and the two would add up.
+   */
+  const jamHolds = (tower: Tower): boolean =>
+    tower.jamUntil > tick &&
+    !(JAR_SHOT_MULTIPLIER[tower.building.type] !== undefined && jarOn(tower.building));
+
   const bomb = (event: BombDrop): void => {
     const spec = BOMBS.find((one) => one.id === event.id);
     if (!spec) return;
+    if (spec.jam !== undefined) {
+      jamPending.push({ at: tick + PUTTY_LAND_TICKS, spec, drop: screenOf(event.x, event.y) });
+      return;
+    }
     if (spec.damage <= 0) {
       puttyBomb(event, spec);
       return;
@@ -4732,6 +4920,72 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       if (!bombReaches(spec, dx, dy, propsSizeOf(building.type))) continue;
       const share = bombParticleDamage(spec, building);
       if (share > 0) damageBuilding(building, share * spec.particles, null);
+    }
+  };
+
+  /* ── Brukkarg's catapult (`brukkarg.ts`) ───────────────────────────────── */
+
+  const catapultAims: CatapultAim[] = [];
+  /** How many of {@link catapultAims}, from the first, have been fired. */
+  let catapultFired = 0;
+  /** The health its shots took off each building. */
+  const catapultTook = new Map<EngineBuilding, number>();
+
+  /**
+   * The spot a shot does most from: the biggest group of standing towers
+   * (bunkers too) its blast reaches, or that it can jam for a Goo Jam. It
+   * tries each tower's middle and the middle of the group round it, in
+   * building id order, and keeps the first of equals. Null with no tower left.
+   */
+  const biggestTowerGroup = (spec: BombStats): Cart | null => {
+    const marks = yard.buildings
+      .filter((building) => building.kind === "tower" && building.hp > 0)
+      .filter((building) => spec.jam === undefined || canJam(building, yard.kind))
+      .sort((one, other) => one.id - other.id)
+      .map((building) => {
+        const at = screenOf(building.x, building.y);
+        return { x: at.x, y: at.y + building.middle, size: propsSizeOf(building.type) };
+      });
+    const reachedFrom = (spot: Cart): typeof marks =>
+      marks.filter((mark) => bombReaches(spec, mark.x - spot.x, mark.y - spot.y, mark.size));
+    let best: Cart | null = null;
+    let most = 0;
+    for (const mark of marks) {
+      const group = reachedFrom(mark);
+      const centre = {
+        x: group.reduce((sum, at) => sum + at.x, 0) / group.length,
+        y: group.reduce((sum, at) => sum + at.y, 0) / group.length,
+      };
+      for (const spot of [mark, centre]) {
+        const size = reachedFrom(spot).length;
+        if (size <= most) continue;
+        most = size;
+        best = spot;
+      }
+    }
+    return best;
+  };
+
+  /** The red ring goes down (`RaidEvent.shot`); the spot is fixed from here on. */
+  const aimCatapult = (id: string): void => {
+    const spec = BOMBS.find((one) => one.id === id);
+    const spot = spec && biggestTowerGroup(spec);
+    if (!spot) return;
+    const { x, y } = fromIso(spot.x, spot.y);
+    catapultAims.push({ id, x, y, aimedAt: tick, firesAt: tick + CATAPULT_WARN_TICKS });
+  };
+
+  /** Fires every shot whose warning is over, as an attacker's Catapult does ({@link bomb}). */
+  const tickCatapult = (): void => {
+    for (; catapultFired < catapultAims.length; catapultFired += 1) {
+      const shot = catapultAims[catapultFired] as CatapultAim;
+      if (shot.firesAt > tick) return;
+      const before = yard.buildings.map((building) => building.hp);
+      bomb({ kind: "bomb", t: tick, x: shot.x, y: shot.y, id: shot.id });
+      yard.buildings.forEach((building, at) => {
+        const took = (before[at] as number) - building.hp;
+        if (took > 0) catapultTook.set(building, (catapultTook.get(building) ?? 0) + took);
+      });
     }
   };
 
@@ -4884,7 +5138,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       const building = bunker.building;
       if (building.hp <= 0 || building.type === HOUSING_BUNKER_TYPE) continue;
       // Only through a door that is fully up (`_animTick >= 15`, `:204`).
-      if (bunker.door < BUNKER_DOOR_FRAMES) continue;
+      if (bunker.door < BUNKER_DOOR_FRAMES || bunker.jamUntil > tick) continue;
       const at = screenOf(building.x, building.y);
       const dx = at.x - drop.x;
       const dy = at.y + building.middle - drop.y;
@@ -5025,7 +5279,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       if (building.type === HOUSING_BUNKER_TYPE) continue;
       if (doorStuck(building)) continue;
       let open = false;
-      if (building.hp > 0) {
+      // A Goo Jam shuts it, whoever is in range or outside.
+      if (building.hp > 0 && bunker.jamUntil <= tick) {
         if (!out) {
           out = new Map();
           for (const creep of creeps) {
@@ -6224,6 +6479,25 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     return creep.hp <= 0;
   };
 
+  const mistShare = options.brukkarg?.mist ?? 0;
+  const mistEvery = ticks(MIST_SECONDS);
+
+  /** Whether a Brukkarg yard's mist poisons this creep: any attacker it may (`mistPoisons`). */
+  const inMist = (creep: Creep): boolean =>
+    mistShare > 0 && !creep.friendly && mistPoisons(creep.monsterId);
+
+  /**
+   * The mist's bite (`brukkarg.ts`), as {@link tickDescentBurn}: every
+   * {@link MIST_SECONDS} the creep has been on the field it loses its share of
+   * full health, through its armour, from no one. True when it killed.
+   */
+  const tickMist = (creep: Creep): boolean => {
+    const age = tick - creep.born;
+    if (age <= 0 || age % mistEvery !== 0) return false;
+    damageCreep(creep, creep.maxHp * mistShare, null, null, "dot");
+    return creep.hp <= 0;
+  };
+
   /**
    * A ranked Sabnox's burn on a creep (Lab "Burn", beta 9): once a second,
    * on the burn's own beat, its damage, through the creep's armour, a tick
@@ -7127,6 +7401,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       if (into >= HOP_TICKS) creep.hopStart = -1;
       else speed *= into < HOP_UP_TICKS ? HOP_UP_SPEED : HOP_DOWN_SPEED;
     }
+    // In a Root Tower's roots it gets nowhere, but it still finds that it
+    // has arrived where it already stands, and so swings (`brukkarg.ts`).
+    if (rooted(creep)) speed = 0;
     if (creep.attacking) return;
     if (creep.waypointIndex >= creep.waypoints.length) return;
 
@@ -7155,7 +7432,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
         return;
       }
       waypoint = creep.waypoints[creep.waypointIndex] as Cart;
-      if (creep.hopStart < 0 && hopsOver(creep, waypoint)) creep.hopStart = tick;
+      if (speed > 0 && creep.hopStart < 0 && hopsOver(creep, waypoint)) creep.hopStart = tick;
     }
 
     // Flash walks `_tmpPoint` `speed` screen px towards the waypoint
@@ -8787,6 +9064,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     const last = creep.waypoints[creep.waypoints.length - 1];
     const left = creep.waypoints.length - creep.waypointIndex;
     const within =
+      !rooted(creep) &&
       !creep.atTarget &&
       !!last &&
       left > 0 &&
@@ -8839,6 +9117,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     // frame counts up in `tickState` before its behaviour reads it (issue #222).
     if (creep.burnDps > 0 && tickBurn(creep)) return;
     if (inDescentFire(creep) && tickDescentBurn(creep)) return;
+    if (inMist(creep) && tickMist(creep)) return;
     if (creep.venomStacks > 0 && tickVenom(creep)) return;
     if (creep.sabnoxLeft > 0 && tickSabnoxBurn(creep)) return;
     if (creep.frostbiteLeft > 0 && tickFrostbite(creep)) return;
@@ -9034,7 +9313,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     }
     if (building.hp <= 0) return;
     // Stunned by Gorgo's Ground Slam: it holds its fire, its clock standing still.
-    if (tower.stunUntil > tick) return;
+    if (tower.stunUntil > tick || jamHolds(tower)) return;
     const stats = towerStats(building.type, building.level, yard.kind);
     const base = stats?.damage;
     if (stats?.range === undefined || base === undefined) return;
@@ -9056,6 +9335,10 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       return;
     }
     if (building.type === HUSH_TOTEM_TYPE) return;
+    if (building.type === ROOT_TOWER_TYPE) {
+      tickRootTower(tower, stats.rate ?? 0);
+      return;
+    }
     // A Quake Tower winding up does nothing else, its fire tick standing still.
     if (building.type === QUAKE_TOWER_TYPE && tower.stage === 1) {
       windQuake(tower, damage);
@@ -9194,6 +9477,55 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     creep.stunUntil = Math.max(creep.stunUntil, tick + hold);
     creep.iceUntil = Math.max(creep.iceUntil, tick + hold);
     creep.attacking = false;
+  };
+
+  /** Whether a Root Tower's roots hold this creep now; they let go if the tower falls. */
+  const rooted = (creep: Creep): boolean =>
+    creep.rootUntil > tick && (buildingOf(creep.rootBy)?.hp ?? 0) > 0;
+
+  /**
+   * Whether a Root Tower may hold this creep: on foot, not Krampus, not
+   * mid-hop, and long enough free of the last roots.
+   */
+  const canRoot = (creep: Creep): boolean =>
+    creep.hp > 0 &&
+    !creep.gone &&
+    creep.targetable &&
+    !creep.flying &&
+    !isKrampus(creep.monsterId) &&
+    creep.hopStart < 0 &&
+    (creep.rootBy < 0 || tick >= creep.rootUntil + ticks(ROOT_IMMUNE_SECONDS));
+
+  /**
+   * A Root Tower's throw (`brukkarg.ts`): the nearest
+   * {@link ROOT_TARGETS} it may hold are rooted to the spot; a Gorgo whose
+   * Chest Pound holds the tower takes the throw alone. With nobody to hold it
+   * looks again soon, its throw kept.
+   */
+  const tickRootTower = (tower: Tower, rate: number): void => {
+    tower.fireTick -= 1;
+    if (tower.fireTick > 0) return;
+    const scan = scanOf(tower);
+    const taunted = tower.tauntBy >= 0 && tower.tauntUntil > tick;
+    const caught = index
+      .inRange(sightOf(tower), scan.x, scan.y, scan.flags)
+      .map((hit) => hit.creep)
+      .filter((creep) => canRoot(creep) && (!taunted || creep.id === tower.tauntBy))
+      .slice(0, ROOT_TARGETS);
+    if (caught.length === 0) {
+      tower.fireTick = TOWER_ACQUIRE_TICKS;
+      return;
+    }
+    tower.fireTick = rate * TOWER_REARM_MULTIPLIER;
+    countShot(tower.report);
+    const towerId = tower.building.id;
+    for (const creep of caught) {
+      const share = creep.champion ? ROOT_CHAMPION_SHARE : 1;
+      creep.rootUntil = tick + ticks(ROOT_HOLD_SECONDS * share);
+      creep.rootBy = towerId;
+      const { ix, iy } = creep;
+      visual.push({ kind: "root", tick, towerId, creepId: creep.id, ix, iy });
+    }
   };
 
   /**
@@ -9537,6 +9869,12 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     // Stunned by Gorgo's Ground Slam: as every tower, it holds its fire, its
     // reload, its barrel and its jar standing still (B10-15).
     if (tower.stunUntil > tick) return;
+    if (jamHolds(tower)) {
+      // Its breaking jar still finishes its strip, which this loop alone runs.
+      const jar = jars.size > 0 ? jars.get(building.id) : undefined;
+      if (jar) tickJar(jar);
+      return;
+    }
     const stats = towerStats(building.type, building.level, yard.kind);
     const base = stats?.damage;
     if (stats?.range === undefined || base === undefined) return;
@@ -9594,7 +9932,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       // A landed jar takes it, and the burst does not count it (`shootJar`, `:173-201`).
       const jar = jarOn(building);
       if (jar) hitJar(tower, jar, damage);
-      else shootSpurtz(tower, gun, gun.target, damage, stats.speed ?? 0);
+      else if (tower.jamUntil <= tick)
+        shootSpurtz(tower, gun, gun.target, damage, stats.speed ?? 0);
     }
   };
 
@@ -9840,6 +10179,19 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     });
   };
 
+  /**
+   * A Twin Tesla's second monster (`brukkarg.ts`): the nearest other one it
+   * may shoot, or null. Under a Chest Pound it has eyes for its Gorgo only.
+   */
+  const twinTargetOf = (tower: Tower, first: Creep): Creep | null => {
+    if (tower.tauntBy >= 0 && tower.tauntUntil > tick) return null;
+    const scan = scanOf(tower);
+    for (const { creep } of index.inRange(sightOf(tower), scan.x, scan.y, scan.flags)) {
+      if (creep.id !== first.id && creep.hp > 0 && !creep.gone && creep.targetable) return creep;
+    }
+    return null;
+  };
+
   /** The Tesla's `TickFast`, once a frame: charge, zaps, wind-down (`BUILDING25.as:98-203`). */
   const tickZaps = (tower: Tower, damage: number, rate: number): void => {
     if (tower.frame % TESLA_TICKS_PER_FRAME !== 0) return;
@@ -9876,20 +10228,22 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       hitJar(tower, jar, damage);
     } else if ((tower.targets.length > 0 || tower.onHose) && target && target.hp > 0) {
       countShot(tower.report);
-      visual.push({
-        kind: "shot",
-        tick,
-        towerId: building.id,
-        creepId: target.id,
-        ix: target.ix,
-        iy: target.iy,
-      });
-      tower.report.damageDealt += towerHurt(
-        tower.report,
-        target,
-        towerShotDamage(damage, building.hp, building.maxHp),
-      );
-      if (target.hp <= 0) tower.report.kills += 1;
+      const twin = options.brukkarg?.twinTesla === true ? twinTargetOf(tower, target) : null;
+      const whole = towerShotDamage(damage, building.hp, building.maxHp);
+      const zap = twin ? Math.trunc((whole * TWIN_TESLA_PERCENT) / 100) : whole;
+      for (const zapped of twin ? [target, twin] : [target]) {
+        if (zapped.hp <= 0) continue;
+        visual.push({
+          kind: "shot",
+          tick,
+          towerId: building.id,
+          creepId: zapped.id,
+          ix: zapped.ix,
+          iy: zapped.iy,
+        });
+        tower.report.damageDealt += towerHurt(tower.report, zapped, zap);
+        if (zapped.hp <= 0) tower.report.kills += 1;
+      }
     } else if (zapsHose && vacuum) {
       countShot(tower.report);
       vacuum.health -= towerShotDamage(damage, building.hp, building.maxHp);
@@ -9999,7 +10353,33 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       splash,
       duration: 0,
       frame: 0,
+      scorched: new Map(),
     });
+  };
+
+  /**
+   * A Burning Laser's burn (`brukkarg.ts`) on a monster its beam just pulsed:
+   * {@link LASER_BURN_SHARE} of all this beam has done to it so far, over
+   * {@link LASER_BURN_SECONDS}, on Sabnox's burn ({@link ignite}): one burn
+   * per monster, never added up. A new hit sets the seconds back; the
+   * stronger of the two burns holds, so a new beam's first pulse does not
+   * damp the last one's fire.
+   */
+  const scorch = (beam: LaserBeam, creep: Creep, pulsed: number): void => {
+    if (pulsed <= 0) return;
+    const met = beam.scorched.get(creep.id);
+    const done = (met ?? 0) + pulsed;
+    beam.scorched.set(creep.id, done);
+    if (creep.hp <= 0 || creep.gone) return;
+    // Obsidian Hide says so once a beam, not at each of its pulses.
+    if (met === undefined ? shrugsOff(creep, "burn") : immuneTo("burn", creep)) return;
+    if (creep.sabnoxLeft <= 0) {
+      creep.sabnoxTick = 0;
+      creep.sabnoxDps = 0;
+    }
+    creep.sabnoxDps = Math.max(creep.sabnoxDps, (done * LASER_BURN_SHARE) / LASER_BURN_SECONDS);
+    creep.sabnoxLeft = LASER_BURN_SECONDS;
+    creep.sabnoxBy = null;
   };
 
   /**
@@ -10025,12 +10405,10 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       const report = beam.tower.report;
       for (const hit of index.inRange(beam.splash, at.x, at.y, TRAP_TARGETS)) {
         const before = hit.creep.hp;
-        report.damageDealt += towerHurt(
-          report,
-          hit.creep,
-          laserPulse(beam.damage, beam.splash, hit.dist),
-        );
+        const pulsed = laserPulse(beam.damage, beam.splash, hit.dist);
+        report.damageDealt += towerHurt(report, hit.creep, pulsed);
         if (before > 0 && hit.creep.hp <= 0) report.kills += 1;
+        if (options.brukkarg?.burningLaser === true) scorch(beam, hit.creep, pulsed);
       }
     }
     laserBeams.length = write;
@@ -10081,7 +10459,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
 
   const tickBunker = (bunker: Bunker): void => {
     const building = bunker.building;
-    if (building.hp <= 0) return;
+    if (building.hp <= 0 || bunker.jamUntil > tick) return;
     bunker.tickNumber += 1;
     // Only through a door that is fully up (`_animTick >= 15`, `BUILDING22.as:344`).
     if (bunker.tickNumber % 30 !== 0 || bunker.door < BUNKER_DOOR_FRAMES) return;
@@ -10148,7 +10526,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    */
   const tickHousingBunker = (bunker: Bunker): void => {
     const building = bunker.building;
-    if (building.hp <= 0) return;
+    if (building.hp <= 0 || bunker.jamUntil > tick) return;
     bunker.tickNumber += 1;
     if (bunker.tickNumber % 30 !== 0 || building.busy) return;
     if (![...bunker.pool.values()].some((count) => count > 0)) return;
@@ -10546,6 +10924,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       for (const creep of creeps) if (creep.friendly && creep.hp > 0) defendersOut += 1;
     }
     tickPutty();
+    tickCatapult();
+    tickJams();
     tickDecoy();
     tickBunkerDoors();
     tickVacuum();
@@ -10562,6 +10942,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     landFlyerShots();
     tickTowerShells();
     if (wildChampionsLeave.length > 0) tickWildChampions();
+    if (giantFuses.length > 0) tickGiantFuses();
 
     end.facts.attackers = 0;
     if (creeps.length > 0) {
@@ -10648,16 +11029,15 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     }
   };
 
-  const healthMap = (): Record<string, number> => {
+  const healthMap = (givenBack?: ReadonlyMap<EngineBuilding, number>): Record<string, number> => {
     const map: Record<string, number> = {};
     for (const building of yard.buildings) {
       if (building.fired) {
         map[String(building.id)] = 0;
         continue;
       }
-      if (building.hp < building.maxHp) {
-        map[String(building.id)] = Math.max(0, Math.trunc(building.hp));
-      }
+      const hp = building.hp + (givenBack?.get(building) ?? 0);
+      if (hp < building.maxHp) map[String(building.id)] = Math.max(0, Math.trunc(hp));
     }
     return map;
   };
@@ -10697,6 +11077,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       ...(creep.swarming ? { swarming: true } : {}),
       ...(creep.weakUntil > tick ? { weakened: true } : {}),
       ...(creep.splitCopy ? { splitCopy: true } : {}),
+      ...(creep.giant ? { giantSize: creep.giant.size } : {}),
       ...(creep.zombie ? { zombie: true } : {}),
       ...(creep.stoneUntil > tick ? { stone: true } : {}),
       // Frozen solid by a Frost Spire is drawn iced, not dazed (`iced` below).
@@ -10704,11 +11085,14 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       ...(creep.shield > 0 && creep.shieldUntil > tick ? { shield: creep.shield } : {}),
       ...(creep.markedUntil > tick ? { marked: true } : {}),
       ...(creep.scales > 0 && creep.scalesUntil > tick ? { scales: creep.scales } : {}),
+      ...(rooted(creep) ? { rootedBy: creep.rootBy } : {}),
+      ...(inMist(creep) ? { misted: true } : {}),
     }));
 
   const abilityMarks = (): {
     stunned: number[];
     marked: number[];
+    jammed: number[];
     taunted: { tower: number; by: number }[];
   } => ({
     stunned: towers
@@ -10718,6 +11102,10 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     marked: [...buildingMarks.entries()]
       .filter(([id, mark]) => mark.until > tick && (buildingOf(id)?.hp ?? 0) > 0)
       .map(([id]) => id)
+      .sort((one, other) => one - other),
+    jammed: [...towers, ...bunkers]
+      .filter((stopped) => stopped.jamUntil > tick && stopped.building.hp > 0)
+      .map((stopped) => stopped.building.id)
       .sort((one, other) => one - other),
     // Only a live Gorgo's holds: a tower lets go of a dead one at its next
     // rearm, and a stunned tower may not rearm before the hold's time is up.
@@ -10966,6 +11354,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     chilledTowers,
     frozenTowers,
     blindedTowers,
+    healthWithoutCatapult: () => healthMap(catapultTook),
+    catapultShots: () => catapultAims.map((shot) => ({ ...shot })),
     towerSights: () =>
       towers
         .filter((tower) => tower.building.hp > 0)

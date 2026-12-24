@@ -846,3 +846,21 @@ describe("AttackSession Monster Lab ranks (#352)", () => {
     expect(servedRanks([2])).toEqual({});
   });
 });
+
+describe("a held clock (the Christmas present's banner, beta 13)", () => {
+  it("lets the time go by, so the script's first wave lands on its own tick", () => {
+    const session = new AttackSession({ target: targetOf(), seed: 1, raid: true });
+    session.load(towerYard());
+    session.start();
+    session.hold(true);
+    session.advance(3);
+    expect(session.state().tick).toBe(0);
+    session.playScript([{ kind: "raid", t: 80, x: 300, y: 0, r: 0, monsters: { C1: 1 } } as never], 400);
+    session.hold(false);
+    session.advance(0.5);
+    expect(session.battle()!.creeps()).toHaveLength(0);
+    session.advance(0.5);
+    expect(session.state().tick).toBe(80);
+    expect(session.battle()!.creeps()).toHaveLength(1);
+  });
+});

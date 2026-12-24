@@ -1,9 +1,10 @@
 import { fetchProfile, type Profile } from "@/api/profile";
 import * as titlesApi from "@/api/titles";
-import type { ShownTitle, TitleEntry, TitleList } from "@/api/titles";
+import type { ShownTitle, TitleEntry, TitleList, TitleRarity } from "@/api/titles";
 import { artUrl } from "@/artUrl";
 import { badgeArtUrl } from "@/ui/achievements/badge";
-import { rarityOf, RARITY_WORD } from "@/ui/card/playerCard";
+import { cardTitleLine, rarityOf, RARITY_WORD, winLine } from "@/ui/card/playerCard";
+import { fameStar } from "@/ui/fame/fameStar";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { btn, el, messageOf } from "./OwnProfileControls";
 import "./titles.css";
@@ -17,7 +18,8 @@ import "./titles.css";
  * The player picks it in "Your card" (`ui/card/YourCardWindow.ts`), whose
  * Titles tab is {@link TitleChooser}: the earned titles as big rows (the
  * worn one says "Equipped"), "No title", then a few locked titles greyed
- * with how to earn them, and "More" for the rest.
+ * with how to earn them, and "More" for the rest. The winner titles still to
+ * win (an event's best only) have their own part under those.
  *
  * Art: each title wears existing painted art (achievement medals, champion
  * and monster portraits, event pieces) in the list; see {@link TITLE_ART}.
@@ -27,6 +29,8 @@ export const TITLE_TEXT = {
   none: "No title",
   equipped: "Equipped",
   toEarn: "To earn",
+  toWin: "For event winners",
+  collected: (earned: number, all: number) => `${earned} / ${all} collected`,
   more: (count: number) => `More (${count})`,
   failed: "Could not change your title. Try again in a moment.",
   loadFailed: "Could not load your titles. Try again in a moment.",
@@ -36,7 +40,10 @@ export const TITLE_TEXT = {
 /** Locked titles shown before "More". */
 export const LOCKED_SHOWN = 4;
 
-type TitleArt = { readonly icon: GameIconName } | { readonly src: string };
+/** The order of the earned titles. */
+const RANK: Readonly<Record<TitleRarity, number>> = { winner: 0, staff: 1, legendary: 2, rare: 3, common: 4 };
+
+type TitleArt = { readonly icon: GameIconName } | { readonly src: string } | { readonly star: true };
 
 const achievement = (id: number): TitleArt => ({ src: badgeArtUrl(id) });
 /** Art the page itself ships (`web/public/<path>`). */
@@ -64,6 +71,33 @@ export const TITLE_ART: Readonly<Record<string, TitleArt>> = {
   "big-bang": achievement(9),
   "party-monster": achievement(25),
   landlord: achievement(27),
+  // The winner titles, each its event's picture.
+  "madness-king": { icon: "event" },
+  warchief: { icon: "fist" },
+  "last-bastion": { icon: "swords" },
+  frostlord: picture("portraits/frost/C1-icon.webp"),
+  // Beta 13.
+  "night-watch": achievement(28),
+  warpath: achievement(31),
+  raider: achievement(32),
+  warlord: achievement(33),
+  veteran: achievement(35),
+  "gold-cap": achievement(37),
+  moneybags: achievement(38),
+  zookeeper: achievement(40),
+  "mad-scientist": achievement(41),
+  "yard-saint": achievement(43),
+  "gift-machine": achievement(44),
+  "always-on": achievement(47),
+  nosy: achievement(23),
+  "kozus-bane": achievement(26),
+  // Fame (beta 13): the star beside every fame number.
+  "helping-hand": { star: true },
+  "backyard-friend": { star: true },
+  "backyard-hero": { star: true },
+  founder: { icon: "townhall" },
+  architect: { icon: "tools" },
+  warden: { icon: "alliance" },
 };
 
 /** A title's art, `size` px, decorative (the name beside it says it). */
@@ -73,6 +107,12 @@ export const titleArt = (id: string, size: 24 | 32): HTMLElement => {
   box.setAttribute("aria-hidden", "true");
   if ("icon" in art) {
     box.append(gameIcon(art.icon, { size, decorative: true }));
+    return box;
+  }
+  if ("star" in art) {
+    const star = fameStar();
+    star.style.width = star.style.height = `${size}px`;
+    box.append(star);
     return box;
   }
   const image = el("img", "title-art__image");
@@ -124,6 +164,7 @@ export const shownOf = (entry: TitleEntry): ShownTitle => ({
   id: entry.id,
   name: entry.name,
   ...(entry.rarity && { rarity: entry.rarity }),
+  ...(entry.win && { win: entry.win }),
 });
 
 /**
@@ -161,13 +202,18 @@ export class TitleChooser {
   private draw(): void {
     const list = this.list;
     if (!list) return;
-    const earned = list.titles.filter((title) => title.earned);
-    const locked = list.titles.filter((title) => !title.earned);
+    // The winner titles first, then the rarest: about forty titles need their best on top.
+    const earned = list.titles.filter((title) => title.earned).sort((a, b) => RANK[rarityOf(a)] - RANK[rarityOf(b)]);
+    const toWin = list.titles.filter((title) => !title.earned && rarityOf(title) === "winner");
+    const locked = list.titles.filter((title) => !title.earned && rarityOf(title) !== "winner");
 
     const mine = el("ul", "title-picker__list");
-    for (const title of earned) mine.append(this.choice(title, title.id === list.shown));
+    // "No title" after the winner titles, not below twenty others.
+    const winners = earned.filter((title) => rarityOf(title) === "winner");
+    for (const title of winners) mine.append(this.choice(title, title.id === list.shown));
     mine.append(this.choice(null, list.shown === null));
-    const parts: HTMLElement[] = [mine, this.note];
+    for (const title of earned.slice(winners.length)) mine.append(this.choice(title, title.id === list.shown));
+    const parts: HTMLElement[] = [el("p", "title-picker__count", TITLE_TEXT.collected(earned.length, list.titles.length)), mine, this.note];
 
     if (locked.length > 0) {
       parts.push(el("h4", "title-picker__head kit-sign", TITLE_TEXT.toEarn));
@@ -184,6 +230,12 @@ export class TitleChooser {
         );
       }
     }
+    if (toWin.length > 0) {
+      parts.push(el("h4", "title-picker__head kit-sign", TITLE_TEXT.toWin));
+      const rest = el("ul", "title-picker__list title-picker__list--locked");
+      for (const title of toWin) rest.append(this.lockedRow(title));
+      parts.push(rest);
+    }
     this.element.replaceChildren(...parts);
   }
 
@@ -198,10 +250,9 @@ export class TitleChooser {
       pick.dataset["title"] = title.id;
       pick.classList.add(`title-picker__pick--${rarity}`);
       const words = el("span", "title-picker__namebox");
-      words.append(
-        el("span", `title-picker__name pcard-title pcard-title--${rarity}`, title.name),
-        el("span", `title-picker__rarity title-picker__rarity--${rarity}`, RARITY_WORD[rarity]),
-      );
+      const name = cardTitleLine(shownOf(title), "title-picker__name");
+      words.append(name, title.win ? winLine(title.win) : el("span", `title-picker__rarity title-picker__rarity--${rarity}`, RARITY_WORD[rarity]));
+      if (rarity === "winner") item.classList.add("title-picker__item--winner");
       pick.append(titleArt(title.id, 32), words);
     } else {
       pick.classList.add("title-picker__pick--none");
@@ -217,7 +268,8 @@ export class TitleChooser {
     const item = el("li", "title-picker__item title-picker__item--locked");
     item.dataset["title"] = title.id;
     const words = el("span", "title-picker__words");
-    words.append(el("span", "title-picker__name", title.name), el("span", "title-picker__how", title.how));
+    if (rarityOf(title) === "winner") item.classList.add("title-picker__item--to-win");
+    words.append(rarityOf(title) === "winner" ? cardTitleLine(shownOf(title), "title-picker__name") : el("span", "title-picker__name", title.name), el("span", "title-picker__how", title.how));
     item.append(titleArt(title.id, 32), words);
     return item;
   }

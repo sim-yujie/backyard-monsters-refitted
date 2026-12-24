@@ -33,7 +33,7 @@ on:
   # The full check by hand, every job and every layout shard whatever
   # changed (release prep runs it on the commit to release and waits for
   # green; scripts/release.sh wants a run with every layout shard):
-  #   gh workflow run ci.yml --ref revamp
+  #   python3 tools/dev/ci_guard.py candidate --branch revamp --request-full
   # Without the layout shards: gh workflow run ci.yml --ref revamp -f full=false
   workflow_dispatch:
     inputs:
@@ -59,10 +59,17 @@ concurrency:
 jobs:
   # The web client's checks: when web/ or server/ changed (web tests import
   # server code). After a change to web/ alone, the server shards are skipped
-  # and this job runs the server tests that read web files instead (catalogue
-  # and fixture copies, ~1-2 minutes) so a web change cannot break them unseen.
-  web:
+  # and server-from-web checks their web dependencies alongside this job.
+  web-shard:
+    name: web shard ${{ matrix.shard }}
     needs: changes
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    outputs:
+      files-1: ${{ steps.tests.outputs.files-1 }}
+      files-2: ${{ steps.tests.outputs.files-2 }}
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -77,6 +84,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Test CI routing and release checks
+        if: matrix.shard == 1 && needs.changes.outputs.tooling == 'true'
+        working-directory: .
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ci-tools"
+          "$RUNNER_TEMP/ci-tools/bin/python" -m pip install PyYAML==6.0.3
+          "$RUNNER_TEMP/ci-tools/bin/python" -m unittest discover -s tools/dev
       - name: Install
         run: bun install --frozen-lockfile
       # Some web tests import server code (e.g. yard error rules), which needs
@@ -85,35 +99,98 @@ jobs:
         working-directory: server
         run: bun install --frozen-lockfile
       - name: Typecheck
+        if: matrix.shard == 1
         run: npm run typecheck
       - name: Lint
+        if: matrix.shard == 2
         run: npm run lint
-      - name: Tests
-        run: npx vitest run
       - name: Combat-rules copies in the server match the web originals
+        if: matrix.shard == 2
         run: node tools/sync-combat-rules.mjs --check
-      # Only when the server shards are skipped (web/ changed, server/ did
-      # not). Every server test file that names web/ (no database ones).
+      - name: Vitest
+        id: tests
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          npx vitest run --shard="$SHARD/2" --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/web.json"
+          python3 - <<'PYTHON'
+          import json, os
+          from pathlib import Path
+          results = json.loads((Path(os.environ["RUNNER_TEMP"]) / "web.json").read_text())
+          files = [str(Path(t["name"]).relative_to(Path.cwd())) for t in results["testResults"]]
+          print(f"Ran {len(files)} web test files")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("files-" + os.environ["SHARD"] + "=" + json.dumps(files), file=out)
+          PYTHON
+
+  # Keep the required web check and verify the actual test paths, including
+  # duplicate or missing files, against the tracked Vitest inputs.
+  web:
+    needs: [changes, web-shard]
+    if: always() && (needs.changes.outputs.web == 'true' || needs.changes.result != 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+      - name: Both web shards passed and ran every test file once
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          SHARDS: ${{ needs.web-shard.result }}
+          FILES_1: ${{ needs.web-shard.outputs.files-1 }}
+          FILES_2: ${{ needs.web-shard.outputs.files-2 }}
+        run: |
+          test "$CHANGES" = success
+          test "$SHARDS" = success
+          python3 - <<'PYTHON'
+          import json, os, subprocess
+          tracked = subprocess.check_output(["git", "ls-tree", "-rz", "--name-only", "HEAD:web", "--", "src"])
+          expected = sorted(p for p in tracked.decode().split("\0") if p.endswith(".test.ts"))
+          first, second = (json.loads(os.environ[key]) for key in ("FILES_1", "FILES_2"))
+          if not first or not second or sorted(first + second) != expected:
+              raise SystemExit("Web shards must cover each tracked src/**/*.test.ts file exactly once")
+          print(f"Verified all {len(expected)} web test files ({len(first)} + {len(second)})")
+          PYTHON
+
+  # Web-only changes still need the server tests consuming web catalogues and
+  # fixtures. Run them alongside Vitest and require their result in server.
+  server-from-web:
+    needs: changes
+    if: needs.changes.outputs.server-from-web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install web packages
+        working-directory: web
+        run: bun install --frozen-lockfile
+      - name: Install server packages
+        working-directory: server
+        run: bun install --frozen-lockfile
       - name: Server tests that read web files
-        if: needs.changes.outputs.server-from-web == 'true'
         working-directory: server
         env:
           SECRET_KEY: ci-only-test-key
-        run: |
-          mapfile -t files < <(git grep -lE "\.\./web/|['\"]web['\"]|web/" -- '*.test.ts' ':!*.db.test.ts' | sed 's#^#./#')
-          echo "${#files[@]} server test files read web files"
-          bun test --isolate "${files[@]}"
+          UI_ONLY: ${{ needs.changes.outputs.ui-only }}
+        run: bash ../.github/scripts/server-from-web.sh
 
   # The server's typecheck, lint and tests (owner, 17 Dec 2026: faster CI).
   # One after another on one runner the tests took 11-14 minutes, so they
-  # are split over two runners at once: bun test --shard, balanced by each
-  # file's seconds in server/test-timings.json (the median of five CI runs,
-  # 17 Dec 2026; a file not in it still runs, in one shard or the other). Each shard runs
+  # are split over three runners at once: bun test --shard, balanced by each
+  # file's seconds in server/test-timings.json (median of three CI runs,
+  # 21 Dec 2026; new files still run). Each shard runs
   # its files exactly as before (one at a time, --isolate) against its own
   # Postgres and Redis. Not --parallel on one runner: four files at once
   # slowed each test ~10% and pushed one that takes 3.3-4.6 s alone past
   # bun's 5 s limit (run 50072220673). The `server` job after the shards
-  # passes only when both passed and together ran every server test file.
+  # passes only when all passed and together ran every server test file.
   #
   # The shards run only when server/ (or ci.yml) changed (the `changes` job).
   server-shard:
@@ -125,10 +202,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     outputs:
       files-1: ${{ steps.tests.outputs.files-1 }}
       files-2: ${{ steps.tests.outputs.files-2 }}
+      files-3: ${{ steps.tests.outputs.files-3 }}
     defaults:
       run:
         working-directory: server
@@ -172,6 +250,7 @@ jobs:
       EVENTS_TEST_DB: bym_ci
       FRIENDS_TEST_DB: bym_ci
       FROST_CHAIN_TEST_DB: bym_ci
+      GIFT_TEST_DB: bym_ci
       HEALTH_TEST_DB: bym_ci
       INFERNO_TEST_DB: bym_ci
       LIVE_MAP_TEST_DB: bym_ci
@@ -210,20 +289,30 @@ jobs:
       # Bun runs files in the order the disk lists them, which differs between
       # GitHub's Azure and AWS runners; without it the leaks failed CI at
       # random (18 Nov 2026, RECURRING-PROBLEMS.md).
-      - name: Tests (shard ${{ matrix.shard }} of 2)
+      - name: Tests (shard ${{ matrix.shard }} of 3)
         id: tests
         shell: bash
         run: |
-          bun test --isolate --shard=${{ matrix.shard }}/2 --timings=test-timings.json 2>&1 | tee "$RUNNER_TEMP/tests.log"
-          files=$(grep -oE 'Ran [0-9]+ tests? across [0-9]+ files?' "$RUNNER_TEMP/tests.log" | tail -1 | grep -oE '[0-9]+ files?' | grep -oE '[0-9]+')
-          echo "files-${{ matrix.shard }}=$files" >> "$GITHUB_OUTPUT"
+          bun test --isolate --shard=${{ matrix.shard }}/3 --timings=test-timings.json 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          python3 - <<'PYTHON'
+          import json, os, re
+          from pathlib import Path
+          log = (Path(os.environ["RUNNER_TEMP"]) / "tests.log").read_text()
+          files = re.findall(r"^::group::(.+):$", log, re.M)
+          totals = re.findall(r"^Ran [0-9]+ tests? across ([0-9]+) files?\.", log, re.M)
+          if not files or totals != [str(len(files))]:
+              raise SystemExit("Bun test groups disagree with the file count")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("files-${{ matrix.shard }}=" + json.dumps(files), file=out)
+          PYTHON
 
-  # The server check passed: both shards above passed, and between them they
+  # The server check passed: all shards above passed, and between them they
   # ran every test file under server/ (a file left out by the split would
-  # otherwise never run), or server/ did not change and they were skipped.
+  # otherwise never run), or server/ did not change and any required
+  # web compatibility tests passed.
   # The one name for merge and release checks to read.
   server:
-    needs: [changes, server-shard]
+    needs: [changes, server-shard, server-from-web]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -233,24 +322,67 @@ jobs:
         if: needs.changes.outputs.server == 'true'
         with:
           sparse-checkout: .github
-      - name: Both shards passed and ran every test file
+      - name: Verify server coverage for this change
         env:
           CHANGES: ${{ needs.changes.result }}
           NEEDED: ${{ needs.changes.outputs.server }}
+          CROSS_NEEDED: ${{ needs.changes.outputs.server-from-web }}
+          CROSS_RESULT: ${{ needs.server-from-web.result }}
           SHARDS: ${{ needs.server-shard.result }}
           FILES_1: ${{ needs.server-shard.outputs.files-1 }}
           FILES_2: ${{ needs.server-shard.outputs.files-2 }}
+          FILES_3: ${{ needs.server-shard.outputs.files-3 }}
         run: |
           test "$CHANGES" = success
+          case "$NEEDED/$CROSS_NEEDED" in
+            false/true) test "$CROSS_RESULT" = success ;;
+            false/false|true/false) test "$CROSS_RESULT" = skipped ;;
+            *) echo "Invalid server test plan" >&2; exit 1 ;;
+          esac
           if [ "$NEEDED" != true ]; then
             echo "No change to server/: the server shards were skipped ($SHARDS)."
             test "$SHARDS" = skipped
             exit 0
           fi
-          total=$(git ls-tree -r --name-only HEAD -- server | grep -cE '/[^/]*[._](test|spec)\.[^/]*$')
-          echo "server shards: $SHARDS; test files: $total; shard 1 ran $FILES_1, shard 2 ran $FILES_2"
           test "$SHARDS" = success
-          test "$((FILES_1 + FILES_2))" -eq "$total"
+          python3 - <<'PYTHON'
+          import json, os, re, subprocess
+          tracked = subprocess.check_output(["git", "ls-tree", "-rz", "--name-only", "HEAD:server"])
+          expected = sorted(p for p in tracked.decode().split("\0") if re.search(r"(^|/)[^/]*[._](test|spec)\.[^/]*$", p))
+          groups = [json.loads(os.environ[f"FILES_{i}"]) for i in (1, 2, 3)]
+          if not all(groups) or sorted(p for group in groups for p in group) != expected:
+              raise SystemExit("Server shards must cover every tracked test file exactly once")
+          print(f"Verified all {len(expected)} server test files across {list(map(len, groups))}")
+          PYTHON
+
+  production:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Production game build
+        if: needs.changes.outputs.web == 'true'
+        working-directory: web
+        env:
+          VITE_SERVER_URL: https://api.bymrevamped.com
+        run: |
+          bun install --frozen-lockfile
+          npm run build
+      - name: Production website build
+        working-directory: site
+        env:
+          ASTRO_TELEMETRY_DISABLED: "1"
+        run: |
+          bun install --frozen-lockfile
+          npm run build
 
   # The layout check (web/e2e/layout, owner 15 Nov 2026): every window opened
   # in Safari's engine (Playwright WebKit) on phone, iPad and desktop sizes,
@@ -260,26 +392,10 @@ jobs:
   # built as the server job builds it; every run uploads the report, with a
   # picture of each broken window. Rules: .claude/skills/layout-rules.
   #
-  # Split over five runners at once (owner, 17 Dec 2026: four, then five on
-  # 18 Dec): on one runner the 12 screens took 27-40 minutes and ran out of
-  # time on a slow one (an AMD EPYC 7763 is ~1.5x slower than an Intel Xeon
-  # 6975P-C). Each shard runs on two workers, its screens grouped by their
-  # mean minutes with two workers a runner (21 shard runs, 16-17 Dec;
-  # desktop-large 8.3, ipad-side-bars and ipad-upright 6.7, desktop 6.3,
-  # ipad-pro-side 5.6, ipad-small-upright and odd-980 5.4, ipad-split 5.1,
-  # ipad-side-short 3.9, the three phones 3.0-3.1): two middling screens side
-  # by side, or a long screen on one worker and two short ones after each
-  # other on the other, ~6-8 minutes of checks a shard. Two short screens
-  # after each other take longer than their sum says (a second game boot,
-  # and slower beside desktop-large: ipad-side-short + phone-side outran
-  # desktop-large in runs 50186564037 and 50186568082), so desktop-large
-  # gets the two shortest phones and desktop the longer pair. The long screen must
-  # be the first in Playwright's order (desktops, ipads-other, ipads-side,
-  # phones spec files) so it starts at once. The screens are picked with
-  # LAYOUT_PROFILES (not Playwright's --shard, which splits by count and
-  # would put the two desktops together). Shard 5 also runs the Android
-  # Chrome yard-card file (seconds). The `layout` job after them passes only
-  # when every shard passed: the one name to rely on.
+  # Six pairs of screens, each checked in two parts. Both workers boot
+  # their own account and run one screen each. Pair big and small surfaces
+  # to limit CPU contention in software WebGL. The second part includes
+  # chat, HUD and attack checks. One phone pair also runs Android Chrome.
   #
   # The layout shards run only when the change touches the game page (the
   # `changes` job below), and a push to revamp that only merges branches whose
@@ -289,12 +405,16 @@ jobs:
   #
   # The `changes` job (owner, 17-18 Dec 2026: fewer jobs in GitHub's queue)
   # decides which parts run, from the files the push or pull request changed
-  # (since the merge base; *.md files never count):
+  # (since the merge base, including old paths for renames):
   #   ci.yml, or the files unknown (300+, a new branch, the API failing): everything
   #   web/:    web, layout, tutorial (and the server tests that read web files)
   #   server/: web, server shards; on a push to revamp/main also the tutorial
   #   server/package.json or bun.lock: also layout and tutorial (they install them)
-  #   anything else (docs, site, tools, notes, art, other workflows): nothing
+  #   client/scripts/: web and server tests read the Flash catalogues
+  #   docs/releases/: web tests check the newest release against GAME_VERSION
+  #   tools/dev/: web job including CI helper tests
+  #   site/: production build (also runs with the full matrix)
+  #   anything else (docs, other tools, notes, art, other workflows): nothing
   #     but this job and the summary jobs (seconds each)
   # A push to revamp whose commits are all merges (`Merge <branch>`, as
   # merge-approved.sh makes them) of branch tips that already have a green CI
@@ -309,12 +429,21 @@ jobs:
       contents: read
       actions: read
     outputs:
+      tooling: ${{ steps.plan.outputs.tooling }}
+      build: ${{ steps.plan.outputs.build }}
+      ui-only: ${{ steps.plan.outputs.ui-only }}
       web: ${{ steps.plan.outputs.web }}
       server: ${{ steps.plan.outputs.server }}
       server-from-web: ${{ steps.plan.outputs.server-from-web }}
       layout: ${{ steps.plan.outputs.layout }}
       tutorial: ${{ steps.plan.outputs.tutorial }}
     steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          sparse-checkout: tools/dev
+          fetch-depth: 2
+          persist-credentials: false
       - name: What does this change touch?
         id: plan
         env:
@@ -325,10 +454,16 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          web=false; server=false; layout=false; tutorial=false
-          everything() { web=true; server=true; layout=true; tutorial=true; }
+          web=false; server=false; layout=false; tutorial=false; web_files=false; tooling=false; build=false; ui_only=false
+          everything() { tooling=true; web=true; server=true; layout=true; tutorial=true; }
           api() { gh api "repos/$GITHUB_REPOSITORY/$1" --jq "$2"; }
-          if [ "$EVENT" = schedule ]; then
+          if [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; then
+            if evidence=$(python3 tools/dev/reuse_ci.py "$GITHUB_REPOSITORY" "$BASE" "$HEAD") && [[ "$evidence" =~ ^[0-9]+$ ]]; then
+              why="identical release tree verified in https://github.com/$GITHUB_REPOSITORY/actions/runs/$evidence"
+            else
+              everything; why="no verified release tree for main"
+            fi
+          elif [ "$EVENT" = schedule ]; then
             everything; why="the night's full check"
           elif [ "$EVENT" = workflow_dispatch ]; then
             everything; why="the full check by hand"
@@ -337,33 +472,40 @@ jobs:
             listed=false
             # A new branch has no "before": run everything. GitHub lists at
             # most 300 files; with 300, or when the API fails, run everything.
-            if [ -n "$BASE" ] && [ "${BASE//0/}" != "" ] && files=$(api "compare/$BASE...$HEAD" '.files[].filename'); then
+            if [ -n "$BASE" ] && [ "${BASE//0/}" != "" ] && files=$(api "compare/$BASE...$HEAD" '.files[] | .filename, (.previous_filename // empty)'); then
               count=$(printf '%s' "$files" | grep -c . || true)
               echo "$count files changed since ${BASE:0:9}"
               [ "$count" -lt 300 ] && listed=true
             fi
             code=$(printf '%s\n' "${files:-}" | grep -vE '\.md$' || true)
-            has() { printf '%s\n' "$code" | grep -qE "$1"; }
+            has() { grep -qE "$1" <<< "$code"; }
             if [ $listed = false ]; then
               everything; why="the changed files are unknown"
-            elif has '^\.github/workflows/ci\.yml$'; then
-              everything; why="ci.yml changed"
+            elif has '^\.github/(workflows/ci\.yml|scripts/server-from-web\.sh)$'; then
+              everything; why="CI workflow or compatibility script changed"
             else
               why="changed:"
-              if has '^web/'; then web=true; layout=true; tutorial=true; why="$why web/"; fi
+              if grep -q '^site/' <<< "$files"; then build=true; why="$why site/"; fi
+              # Only known UI paths, including both names of every rename.
+              # Unknown inputs, shared code and fixtures keep the entire selection.
+              if ! grep -qvE '^web/src/ui/[A-Za-z0-9_./-]+\.(css|tsx?)$' <<< "$files"; then ui_only=true; fi
+              if has '^tools/dev/'; then web=true; tooling=true; why="$why CI tools"; fi
+              if has '^web/'; then web_files=true; web=true; layout=true; tutorial=true; why="$why web/"; fi
               if has '^server/'; then
                 web=true; server=true; why="$why server/"
                 [ "$EVENT" = push ] && tutorial=true
               fi
               if has '^server/(package\.json|bun\.lock)$'; then layout=true; tutorial=true; why="$why server packages"; fi
-              [ "$why" = "changed:" ] && why="no web/ or server/ change"
+              if has '^client/scripts/'; then web=true; server=true; why="$why catalogue sources"; fi
+              if grep -qE '^docs/releases/' <<< "$files"; then web=true; why="$why release notes"; fi
+              [ "$why" = "changed:" ] && why="no game inputs changed"
             fi
             # A push to revamp that only merges branches with a green CI run
             # of their own (owner, 18 Dec 2026): no layout shards. Walks the
             # first parents from the new head back to the old one; every one
             # must be a merge whose second parent (the branch tip) has a
             # successful ci.yml run.
-            if [ $listed = true ] && [ $layout = true ] && [ "$EVENT" = push ] && [ "$REF" = refs/heads/revamp ]; then
+            if [ $listed = true ] && [ $tooling = false ] && [ $layout = true ] && [ "$EVENT" = push ] && [ "$REF" = refs/heads/revamp ]; then
               commits=$(api "compare/$BASE...$HEAD" '.commits[] | ([.sha] + [.parents[].sha]) | join(" ")' || true)
               cur=$HEAD; merged=""; light=true; steps=0
               while [ "$cur" != "$BASE" ]; do
@@ -384,18 +526,22 @@ jobs:
               fi
             fi
           fi
+          if [ "$server/$web/$layout/$tutorial" = true/true/true/true ]; then build=true; fi
           from_web=false
-          [ $web = true ] && [ $server = false ] && from_web=true
+          # Only web files can affect the server compatibility suite. A
+          # release-note-only change still needs the web version test.
+          [ $web_files = true ] && [ $server = false ] && from_web=true
           echo "$EVENT: $why"
           echo "web=$web server=$server (server tests from web: $from_web) layout=$layout tutorial=$tutorial"
           {
             echo "web=$web"; echo "server=$server"; echo "server-from-web=$from_web"
-            echo "layout=$layout"; echo "tutorial=$tutorial"
+            echo "build=$build"; echo "ui-only=$ui_only"
+            echo "tooling=$tooling"; echo "layout=$layout"; echo "tutorial=$tutorial"
           } >> "$GITHUB_OUTPUT"
           echo "**Jobs:** web $web, server shards $server, layout shards $layout, tutorial $tutorial ($EVENT: $why)" >> "$GITHUB_STEP_SUMMARY"
 
   layout-shard:
-    name: layout shard ${{ matrix.shard }} (${{ matrix.profiles }})
+    name: layout shard ${{ matrix.part }} (${{ matrix.profiles }})
     needs: changes
     if: needs.changes.outputs.layout == 'true'
     runs-on: ubuntu-latest
@@ -407,27 +553,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        part: [windows, yard]
+        profiles:
+          - desktop-large,phone-upright-bars
+          - desktop,phone-side
+          - ipad-pro-side,phone-upright
+          - ipad-upright,ipad-side-short
+          - ipad-side-bars,odd-980
+          - ipad-small-upright,ipad-split
         include:
-          - shard: 1
-            profiles: desktop-large,phone-upright,phone-upright-bars
-            projects: --project webkit
-            browsers: webkit
-          - shard: 2
-            profiles: desktop,ipad-side-short,phone-side
-            projects: --project webkit
-            browsers: webkit
-          - shard: 3
-            profiles: ipad-upright,ipad-side-bars
-            projects: --project webkit
-            browsers: webkit
-          - shard: 4
-            profiles: ipad-small-upright,ipad-pro-side
-            projects: --project webkit
-            browsers: webkit
-          - shard: 5
-            profiles: ipad-split,odd-980
-            projects: ""
-            browsers: webkit chromium
+          - part: windows
+            profiles: ipad-pro-side,phone-upright
+            android: true
     services:
       postgres:
         image: postgres:18.1
@@ -462,6 +599,7 @@ jobs:
       # The game server's log in the job's output, for a sign-in or boot failure.
       LAYOUT_SERVER_LOG: "1"
       LAYOUT_PROFILES: ${{ matrix.profiles }}
+      LAYOUT_PART: ${{ matrix.part }}
       # Two workers (and their friend: three sign-ups, inside the server's
       # three a minute) on the runner's 4 processors; three slowed each screen.
       LAYOUT_WORKERS: "2"
@@ -487,10 +625,9 @@ jobs:
         run: |
           bun --bun x mikro-orm schema:create -r
           bun --bun x mikro-orm migration:up
-      # Chromium only for android.spec.ts (shard 5): the yard card's buttons under Android Chrome's taps.
-      - name: Install the test browsers (${{ matrix.browsers }})
+      - name: Install the test browsers
         working-directory: web
-        run: npx playwright install --with-deps ${{ matrix.browsers }}
+        run: ../.github/scripts/install-browsers.sh webkit ${{ matrix.android && 'chromium' || '' }}
       # The same check takes 1.5x longer on some runners than on others (16 Dec 2026):
       # the processor in the log tells a slow runner from a slow change.
       - name: Runner processor
@@ -498,12 +635,12 @@ jobs:
           echo "$(nproc) processors, $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"
       - name: Layout check (WebKit, and Chromium for the yard card)
         working-directory: web
-        run: npm run test:layout -- ${{ matrix.projects }}
+        run: npm run test:layout -- ${{ !matrix.android && '--project webkit' || '' }}
       - name: Upload the layout report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: layout-report-${{ matrix.shard }}
+          name: layout-report-${{ matrix.part }}-${{ matrix.profiles }}
           path: |
             web/e2e/layout/report
             web/e2e/layout/results
@@ -526,16 +663,14 @@ jobs:
             .github/workflows/ci.yml
             web/e2e/layout/profiles.ts
           sparse-checkout-cone-mode: false
-      # A screen added to profiles.ts but to no shard would never be checked;
-      # one in two shards would be checked twice.
-      - name: Every screen is in exactly one shard
+      - name: Every screen is in one pair and both parts run
         run: |
           want=$(grep -oP '^\s*profile\("\K[^"]+' web/e2e/layout/profiles.ts | sort)
-          have=$(grep -oP '^\s*profiles: \K\S+' .github/workflows/ci.yml | tr ',' '\n' | sort)
-          echo "screens: $(echo $want)"
+          matrix=$(sed -n '/^  layout-shard:/,/^    services:/p' .github/workflows/ci.yml)
+          have=$(grep -oP '^          - \K[a-z0-9-]+,[a-z0-9-]+$' <<< "$matrix" | tr ',' '\n' | sort)
           diff <(echo "$want") <(echo "$have")
-          # android.spec.ts (the Android Chrome yard card) runs in the one shard with every project.
-          test "$(grep -cP '^\s*projects: ""$' .github/workflows/ci.yml)" = 1
+          grep -Fxq '        part: [windows, yard]' <<< "$matrix"
+          test "$(grep -c 'android: true' <<< "$matrix")" = 1
       - name: Every layout shard passed
         env:
           CHANGES: ${{ needs.changes.result }}
@@ -642,7 +777,7 @@ jobs:
           bun --bun x mikro-orm migration:up
       - name: Install the test browsers (${{ matrix.browsers }})
         working-directory: web
-        run: npx playwright install --with-deps ${{ matrix.browsers }}
+        run: ../.github/scripts/install-browsers.sh ${{ matrix.browsers }}
       - name: Tutorial walk (${{ matrix.screens }})
         working-directory: web
         env:

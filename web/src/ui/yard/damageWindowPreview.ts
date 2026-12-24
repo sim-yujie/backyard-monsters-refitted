@@ -11,6 +11,13 @@ import { openDamageWindow } from "./DamageWindow";
 /** A big yard after a bad night: every building but the walls. */
 export const BUSY_COUNT = 137;
 
+/** 75 Booby and 18 Heavy Traps. */
+const BUSY_ARM = {
+  ids: Array.from({ length: 93 }, (_, index) => index + 1),
+  cost: { r1: 975_000, r2: 975_000, r3: 975_000, r4: 0 },
+  short: false,
+};
+
 export const previewDamageWindow = (
   modal: HTMLElement,
   count: number = BUSY_COUNT,
@@ -18,8 +25,9 @@ export const previewDamageWindow = (
   const view = openDamageWindow({
     container: modal,
     count,
+    // A full yard's traps, all used: the longest Arm all.
+    arm: BUSY_ARM,
     onStart: () => undefined,
-    onRepairNow: () => undefined,
   });
   return () => view.close();
 };

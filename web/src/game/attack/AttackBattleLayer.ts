@@ -42,12 +42,14 @@ import {
   trapStats,
   type Battle,
   type BattleVisualEvent,
+  type BombStats,
+  type CatapultAim,
   type CreepSnapshot,
   type FrostArea,
 } from "@/game/combat/rules";
 import { playEffect, preloadEffects } from "@/game/sound/sound";
 import { damageStep } from "@/game/yard/YardBuildings";
-import { depthKey, type Point } from "@/game/yard/YardGrid";
+import { depthKey, type Point, type Rect } from "@/game/yard/YardGrid";
 import type { Yard, YardBuilding } from "@/game/yard/yardModel";
 import { combatKind, type AttackSession } from "./AttackSession";
 import { departuresOf, type AttackerDeath, type AttackerDepartures } from "./attackerDepartures";
@@ -61,6 +63,7 @@ import {
   type PlaySound,
 } from "./attackSounds";
 import { BombFx, type BombArt } from "./bombFx";
+import { JamFx } from "./jamFx";
 import { bombCandidatesOf, bombHits, type BombCandidate } from "./bombTargets";
 import { BAR_OFFSET, BAR_WIDTH, BuildingBars } from "./buildingBars";
 import {
@@ -134,11 +137,15 @@ import { jumpLift } from "./jumpFx";
 import { RaiseFx, riseDrop, saturationMatrix, zombieSaturation, type ZombieAt } from "./raiseFx";
 import { classicLook } from "@/game/classicLook";
 import { deviceTextureLimit, sheetResolution } from "@/game/quality";
+import { GiantPokeyTextures } from "@/game/gift/giantPokey";
 import { errorWords, pictureName, reportGraphicsProblem } from "@/game/graphicsLog";
 import { copyCell, gpuTextureLimit, reportCutFailed } from "@/game/textureLimit";
 import { MONSTER_SPRITES, type MonsterAnimation, type MonsterSheet } from "./monsterSpriteData";
 import { ShotLedger, swingsFirst, type Released, type WoundLike } from "./shotLedger";
 import { ImmunePops } from "./immunePop";
+import { bombRing } from "./AttackInput";
+import { CatapultWarning, RootsFx, SwampMist, type CatapultMark } from "./brukkargFx";
+import { yardLookQuality } from "@/game/smooth/yardLook";
 import { StatusIconRow, TowerStatusIcons, statusesOf } from "./statusIcons";
 import { aimLift, BODY_HEIGHT, TowerFx, towersOf } from "./towerFx";
 import { LootFx } from "./lootFx";
@@ -189,6 +196,7 @@ import {
   type EffectsQuality,
   type JuiceLevel,
 } from "./juice";
+import { prefersReducedMotion } from "@/ui/reducedMotion";
 
 /** Kept here too: the yard life layer and older callers import it from the battle layer. */
 export { gpuTextureLimit };
@@ -297,6 +305,9 @@ export const RAID_QUIET_MAX_MS = 3_000;
  */
 export const MAX_SOUND_PACE = 2;
 
+/** The still second at the head of a bomb's rain (`planBombRain`'s shortest delay), left out of Brukkarg's shots. */
+const RAIN_LEAD_TICKS = TICKS_PER_SECOND;
+
 /** The walking hop of a single-pose creep, in px, and its period in ticks. */
 const HOP_HEIGHT = 2;
 const HOP_PERIOD_TICKS = 12;
@@ -319,6 +330,25 @@ const ROCKET_SHEET: MonsterSheet = MONSTER_SPRITES["rocket"]!;
 /** Health bar sizes: creeps and the champion. */
 const BAR = { width: 18, height: 3, gap: 5 } as const;
 const CHAMPION_BAR = { width: 40, height: 5, gap: 8 } as const;
+/** A raid's giant (`RaidEvent.giant`, beta 13): a bar to go with its size. */
+const GIANT_BAR = { width: 96, height: 9, gap: 10 } as const;
+
+/** The share of a giant's cell that is empty above it (Pokey's Modern sheet: 37 of 84 px). */
+const GIANT_HEADROOM = 0.42;
+
+/** The health bar over a creep. */
+const barOf = (creep: Pick<CreepSnapshot, "champion" | "giantSize"> | null | undefined) =>
+  creep?.giantSize !== undefined ? GIANT_BAR : creep?.champion ? CHAMPION_BAR : BAR;
+
+/** How big a creep is drawn, times its sheet: a raid's giant, a Slimeattikus's Lab "Split" copy, or as it is. */
+const drawnSize = (creep: Pick<CreepSnapshot, "splitCopy" | "giantSize">): number =>
+  creep.giantSize ?? (creep.splitCopy ? SPLIT_COPY_SCALE : 1);
+
+/** How wide the dust of a trap's prop falling apart rolls, world px. */
+const CRUMBLE_RADIUS = 110;
+
+/** How hard, and for how many ticks, a giant's burst shakes the yard ("Screen shake" on). */
+const GIANT_BURST_JOLT = { amp: 7, life: 36 } as const;
 
 /** The GPU texture limit assumed until the renderer says otherwise. */
 export const DEFAULT_MAX_TEXTURE_SIZE = 4096;
@@ -763,6 +793,8 @@ export interface BattleYardHost {
   showAnim?(id: number, layer: number, on: boolean): void;
   /** Draws a tower frozen solid (icy tint) or puts it back (beta 10); a host without one shows none. */
   frostBuilding?(id: number, on: boolean): void;
+  /** Where a building's picture stands, for the Goo Jam's goo (beta 13); a host without one shows none. */
+  pictureSpot?(id: number): { readonly box: Rect; readonly depth: number } | null;
   /** Switches a building's hit flash on or off (#63); a host without one shows no flash. */
   flashBuilding?(id: number, on: boolean): void;
   /** The camera's zoom, so damage numbers keep their size on screen (#68); 1 when absent. */
@@ -1006,9 +1038,8 @@ export const BURST_TICKS = 14;
 const HEAVY_TRAP = 117;
 const SCORCH_COLOUR = 0x1c1410;
 
-/** Whether the viewer asked for less motion. */
-export const prefersReducedMotion = (): boolean =>
-  typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Whether the viewer asked for less motion (kept, not asked every frame: ui/reducedMotion.ts). */
+export { prefersReducedMotion };
 
 export class AttackBattleLayer {
   private readonly session: AttackSession;
@@ -1069,6 +1100,10 @@ export class AttackBattleLayer {
   /** Whether the attackers left standing at the end have been sent walking. */
   private endWalked = false;
   private readonly splats: Splat[] = [];
+  /** Each raid's giant seen this battle and its drawn size, for its burst, which comes when its view may be gone. */
+  private readonly giants = new Map<number, number>();
+  /** A giant's own pictures, made with the first giant. */
+  private giantTextures: GiantPokeyTextures | null = null;
   private readonly gibPool: Sprite[] = [];
   private readonly ringFx = new RingFx(this.effects);
   private readonly damageApplied = new Map<number, number>();
@@ -1134,6 +1169,8 @@ export class AttackBattleLayer {
 
   /* Resource bombs (#87): the rain, and the health its particles still carry. */
   private readonly bombFx: BombFx;
+  /** The goo stuck on what a Goo Jam holds (beta 13). */
+  private readonly jamFx: JamFx;
   /** The Decoy, the Vacuum's hose and the Jars (Inferno WP 6.8), in the bombs' air layer. */
   private readonly siegeFx: SiegeFx;
   /** Flash's attack sounds, chosen from what is drawn (`attackSounds.ts`). */
@@ -1199,6 +1236,12 @@ export class AttackBattleLayer {
   private endedAt: { tick: number; ms: number } | null = null;
   private readonly now: () => number;
   private damageDirty = true;
+  /** Brukkarg's catapult shots whose rain has begun ({@link noticeShots}). */
+  private shotsSeen = 0;
+  private readonly rootsFx: RootsFx;
+  /** Made at the first shot: only a wave of Brukkarg War has any. */
+  private catapultFx: CatapultWarning | null = null;
+  private readonly mist: SwampMist | null = null;
   private limitRead = false;
   /** The session's script whose monsters' sheets were last asked for ({@link preloadScript}). */
   private scriptSeen = 0;
@@ -1345,6 +1388,35 @@ export class AttackBattleLayer {
         ...(options.bombArt ? { art: options.bombArt } : {}),
         ...(options.random ? { random: options.random } : {}),
       },
+    );
+    this.rootsFx = new RootsFx(
+      {
+        among: () => this.depth,
+        placeOf: (id) => {
+          const view = this.views.get(id);
+          if (!view) return null;
+          return { x: view.lastX, y: view.lastY, half: view.body.width * 0.34, depth: view.body.zIndex };
+        },
+        strike: (id, cell) => {
+          // Layer 0 is its idle sway, layer 1 the throw (`TierAnim.strike`).
+          this.host.showAnim?.(id, 0, cell === null);
+          this.host.showAnim?.(id, 1, cell !== null);
+          this.host.setAnimFrame(id, cell === null ? 0 : 1, cell ?? 0);
+        },
+      },
+      this.reducedMotion || this.effectsLow || yardLookQuality() === "low",
+    );
+    if (options.yard.brukkarg?.mist) {
+      this.mist = new SwampMist(options.yard.bounds, this.reducedMotion || this.effectsLow || yardLookQuality() === "low");
+      this.debrisLayer().addChildAt(this.mist.root, 0);
+    }
+    this.jamFx = new JamFx(
+      {
+        among: () => this.depth,
+        ground: () => this.debrisLayer(),
+        pictureOf: (id) => this.host.pictureSpot?.(id) ?? null,
+      },
+      { classic: this.classic, reducedMotion: this.reducedMotion },
     );
     const buildingOf = new Map(options.yard.buildings.map((building) => [building.id, building]));
     this.siegeFx = new SiegeFx(
@@ -1698,6 +1770,10 @@ export class AttackBattleLayer {
       marked: marks?.marked ?? [],
     });
     this.syncFrozenTowers(frozen);
+    this.rootsFx.update(this.settled || this.session.ended ? [] : battle.creeps(), shown);
+    this.mist?.update(this.now() / 1000);
+    this.drawCatapult(battle, shown);
+    this.jamFx.update(marks?.jammed ?? [], shown, (id) => !this.lastDestroyed.includes(id));
     if (this.frostBake) {
       for (const view of this.views.values()) {
         if (isKrampus(view.monsterId) && view.quakeTick !== Number.NEGATIVE_INFINITY) {
@@ -1724,11 +1800,13 @@ export class AttackBattleLayer {
       this.pendingShakes.splice(index, 1);
     }
 
+    if (this.shotsDue(battle, shown).length > 0) this.damageDirty = true;
     if (this.damageDirty) {
       this.damageDirty = false;
       const state = battle.state();
       // Before the health is shown, so a new bomb's damage is held from its first frame.
       this.noticeBombs(state.health, shown);
+      this.noticeShots(battle, state.health, shown);
       this.lastHealth = state.health;
       this.lastDestroyed = state.destroyedIds;
       this.revealTraps(state.firedTraps, tick);
@@ -1879,6 +1957,7 @@ export class AttackBattleLayer {
     this.lastJump.clear();
     this.fx.dropProjectiles();
     this.eventsSeen = this.session.flingLog().events.length;
+    this.shotsSeen += this.shotsDue(battle, battle.tick).length;
     this.lastEventTick = battle.tick;
     this.quietTraps(battle);
     this.smokePrimed = false;
@@ -1892,6 +1971,7 @@ export class AttackBattleLayer {
 
   private restAfterSkip(battle: Battle): void {
     this.eventsSeen = this.session.flingLog().events.length;
+    this.shotsSeen += this.shotsDue(battle, battle.tick).length;
     this.lastEventTick = battle.tick;
     this.heldBombHp.clear();
     this.rains.clear();
@@ -2131,6 +2211,10 @@ export class AttackBattleLayer {
     this.overlay.removeChild(this.immunePops.root);
     this.immunePops.root.destroy({ children: true });
     this.bombFx.destroy();
+    this.jamFx.destroy();
+    this.rootsFx.destroy();
+    this.catapultFx?.destroy();
+    this.mist?.destroy();
     this.siegeFx.destroy();
     this.lootFx.destroy();
     this.heldBombHp.clear();
@@ -2148,6 +2232,7 @@ export class AttackBattleLayer {
       layer.destroy({ children: true });
     }
     this.textures.destroy();
+    this.giantTextures?.destroy();
     // The fight is gone: what its sheets still had waiting is not fetched.
     this.sheetQueue?.dropWaiting();
   }
@@ -2437,7 +2522,7 @@ export class AttackBattleLayer {
         if (stone) stones.push({ id: view.id, x: view.lastX, y: view.lastY, top: view.top });
       }
       this.paintStone(view, stone);
-      const bar = view.snapshot?.champion ? CHAMPION_BAR : BAR;
+      const bar = barOf(view.snapshot);
       view.barFront.width = Math.max(0, bar.width * this.shownFraction(view));
       view.body.tint =
         tick - view.hurtTick < HURT_TICKS
@@ -2757,7 +2842,7 @@ export class AttackBattleLayer {
     view.body.visible = true;
     view.barBack.visible = true;
     view.barFront.visible = true;
-    const bar = creep.champion ? CHAMPION_BAR : BAR;
+    const bar = barOf(creep);
     view.barBack.width = bar.width;
     view.barBack.height = bar.height;
     view.barFront.height = bar.height;
@@ -3007,14 +3092,17 @@ export class AttackBattleLayer {
         reducedMotion: this.reducedMotion,
         classic: this.classic,
       });
-      const cell = this.textures.frame(sheet, layout.column, layout.row, true);
+      const cell =
+        (creep.giantSize !== undefined ? this.giantFrame(creep, layout) : null) ??
+        this.textures.frame(sheet, layout.column, layout.row, true);
       if (cell) {
         if ((view.cellKey !== layout.key || body.texture !== cell) && !held) {
           view.cellKey = layout.key;
           body.texture = cell;
         }
-        // A Slimeattikus's Lab "Split" copy is drawn smaller, about its feet.
-        const shrink = creep.splitCopy ? SPLIT_COPY_SCALE : 1;
+        // A Slimeattikus's Lab "Split" copy is drawn smaller, a raid's giant huge, about its feet.
+        const shrink = drawnSize(creep);
+        if (creep.giantSize !== undefined) this.giants.set(creep.id, creep.giantSize);
         const pulse = this.bodyPulses.size > 0 ? this.pulseOn(creep.id, tick) : { x: 1, y: 1 };
         const baked = this.frostBake?.bodyAt(view.id, tick);
         const scaleX = squash.x * flat.x * shrink * pulse.x * (baked?.x ?? 1);
@@ -3029,6 +3117,8 @@ export class AttackBattleLayer {
           Math.round(layout.groundY + (layout.y - layout.groundY) * scaleY + lunge * view.lungeY + knock * view.struckY - hop),
         );
         top = layout.groundY + (layout.y - layout.groundY) * shrink - hop;
+        // The Modern sheet's cells are empty above the body, which only shows this large: the bar goes on the body.
+        if (creep.giantSize !== undefined && !this.classic) top += (layout.groundY - layout.y) * shrink * GIANT_HEADROOM;
       } else {
         view.baseTint = this.placeMarker(body, ground, creep);
         top = body.y;
@@ -3043,11 +3133,18 @@ export class AttackBattleLayer {
     }
     view.top = top;
 
-    const bar = creep.champion ? CHAMPION_BAR : BAR;
+    const bar = barOf(creep);
     const barX = Math.round(ground.x - bar.width / 2);
     const barY = Math.round(top - bar.gap);
     view.barBack.position.set(barX, barY);
     view.barFront.position.set(barX, barY);
+  }
+
+  /** The giant Pokey's own sharper cell, once it is in; null draws the ordinary one. */
+  private giantFrame(creep: Pick<CreepSnapshot, "monsterId">, layout: CreepLayout): Texture | null {
+    if (creep.monsterId !== "C1") return null;
+    this.giantTextures ??= new GiantPokeyTextures(this.sheetQueue?.loader ?? loadSheet);
+    return this.giantTextures.frame(this.classic, layout.column, layout.row);
   }
 
   /** Creep `id` as this frame's engine list has it, else as its view last saw it; null for none (-1). */
@@ -3652,7 +3749,7 @@ export class AttackBattleLayer {
       const at = view
         ? { x: view.lastX, y: view.lastY }
         : groundWorld(death.ix, death.iy, this.origin);
-      this.spawnSplat(tick, at, death.champion ? 22 : 12);
+      this.splatOf(tick, at, death);
       this.sounds.onDeath(death);
       // The engine let go of this creep a flight ago; its ghost goes with the splat.
       if (view && !this.ledger.holds(death.creepId)) {
@@ -3774,25 +3871,75 @@ export class AttackBattleLayer {
       if (event?.kind !== "bomb") continue;
       const bomb = BOMBS.find((one) => one.id === event.id);
       if (!bomb) continue;
-      this.bombCandidates ??= bombCandidatesOf(this.session.attackLoad());
-      const owed = new Map<number, number>();
-      for (const hit of bombHits(bomb, event, this.bombCandidates, this.lastDestroyed)) {
-        const id = String(hit.id);
-        const before = this.lastHealth[id] ?? hit.maxHp;
-        // A building the last pass saw standing that fell before the bomb
-        // landed took nothing from it: its health did not move.
-        if (health[id] === undefined || health[id] === before) continue;
-        const taken = Math.min(hit.damage, Math.max(0, before));
-        if (taken <= 0) continue;
-        owed.set(hit.id, taken);
-        this.heldBombHp.set(hit.id, (this.heldBombHp.get(hit.id) ?? 0) + taken);
-      }
-      const key = this.eventsSeen;
-      this.rains.set(key, { left: Math.trunc(bomb.particles), owed });
-      const at = groundWorld(event.x, event.y, this.origin);
-      this.bombFx.drop(key, bomb, at, Math.min(event.t, tick), this.host.zoom ?? 1);
-      this.sounds.onBomb(bomb.resource);
+      this.rainBomb(this.eventsSeen, bomb, event, event.t, health, tick);
     }
+  }
+
+  /** One bomb's rain, `key` its own: what it took is held back until its particles land. */
+  private rainBomb(
+    key: number,
+    bomb: BombStats,
+    spot: Point,
+    firedAt: number,
+    health: Readonly<Record<string, number>>,
+    tick: number,
+  ): void {
+    this.bombCandidates ??= bombCandidatesOf(this.session.attackLoad());
+    const owed = new Map<number, number>();
+    for (const hit of bombHits(bomb, spot, this.bombCandidates, this.lastDestroyed)) {
+      const id = String(hit.id);
+      const before = this.lastHealth[id] ?? hit.maxHp;
+      // A building the last pass saw standing that fell before the bomb
+      // landed took nothing from it: its health did not move.
+      if (health[id] === undefined || health[id] === before) continue;
+      const taken = Math.min(hit.damage, Math.max(0, before));
+      if (taken <= 0) continue;
+      owed.set(hit.id, taken);
+      this.heldBombHp.set(hit.id, (this.heldBombHp.get(hit.id) ?? 0) + taken);
+    }
+    this.rains.set(key, { left: Math.trunc(bomb.particles), owed });
+    const at = groundWorld(spot.x, spot.y, this.origin);
+    this.bombFx.drop(key, bomb, at, Math.min(firedAt, tick), this.host.zoom ?? 1);
+    if (bomb.jam !== undefined) this.jamFx.prepare();
+    this.sounds.onBomb(bomb.resource);
+  }
+
+  /* ── Brukkarg's catapult (`rules/brukkarg.ts`) ──────────────────────── */
+
+  /** His shots fired by `tick` whose rain has not begun. A stand-in battle (tests) may have none. */
+  private shotsDue(battle: Battle, tick: number): readonly CatapultAim[] {
+    const shots = battle.catapultShots?.() ?? [];
+    return shots.slice(this.shotsSeen).filter((shot) => shot.firesAt <= tick);
+  }
+
+  /**
+   * Starts the rain of each shot fired since the last pass, as {@link noticeBombs} does a player's bomb, but
+   * without the second a player's waits: the circle has warned for three.
+   */
+  private noticeShots(battle: Battle, health: Readonly<Record<string, number>>, tick: number): void {
+    for (const shot of this.shotsDue(battle, tick)) {
+      this.shotsSeen += 1;
+      const bomb = BOMBS.find((one) => one.id === shot.id);
+      // Keys below zero: the player's own bombs count up from it.
+      if (bomb) this.rainBomb(-this.shotsSeen, bomb, shot, shot.firesAt - RAIN_LEAD_TICKS, health, tick);
+    }
+  }
+
+  /** The red circle of each shot on its way, of the blast's own size. */
+  private drawCatapult(battle: Battle, tick: number): void {
+    const shots = battle.catapultShots?.() ?? [];
+    if (shots.length === 0) return;
+    if (!this.catapultFx) {
+      this.catapultFx = new CatapultWarning(this.reducedMotion);
+      this.debrisLayer().addChild(this.catapultFx.ground);
+      this.overlay.addChildAt(this.catapultFx.rim, this.overlay.getChildIndex(this.effects));
+    }
+    const marks: CatapultMark[] = [];
+    for (const shot of shots) {
+      const bomb = BOMBS.find((one) => one.id === shot.id);
+      if (bomb) marks.push({ shot, at: groundWorld(shot.x, shot.y, this.origin), ...bombRing(bomb) });
+    }
+    this.catapultFx.draw(marks, tick);
   }
 
   /**
@@ -3876,6 +4023,20 @@ export class AttackBattleLayer {
     if (this.juice !== "full" || this.reducedMotion) return;
     if (!small) this.hitStop(HIT_STOP_DESTROY_MS);
     if (this.session.ended && this.endedAt && tick - this.endedAt.tick <= 8) this.slowEnd = true;
+  }
+
+  /**
+   * The Trojan Horse or the Christmas present falling apart once its fight is
+   * over (`trapEnding.ts`): the sound of a building falling and a puff of
+   * dust, in both looks (Flash had no such scene). Drawing only.
+   */
+  crumble(id: number): void {
+    const battle = this.session.battle();
+    const centre = this.host.centreOf(id);
+    if (this.destroyed || !battle || !centre) return;
+    const tick = this.shownTick(battle.tick);
+    this.sounds.onBuilding(id, "destroyed");
+    this.blastFx.crumble(tick, centre, CRUMBLE_RADIUS, this.session.speed);
   }
 
   /**
@@ -4031,7 +4192,7 @@ export class AttackBattleLayer {
     // A death a held bullet dealt waits for it to land; the rest splat now.
     if (this.ledger.death(event)) return;
     const at = groundWorld(event.ix, event.iy, this.origin);
-    this.spawnSplat(event.tick, at, event.champion ? 22 : 12);
+    this.splatOf(event.tick, at, event);
     this.sounds.onDeath(event);
   }
 
@@ -4041,7 +4202,7 @@ export class AttackBattleLayer {
    * time, on this frame's clock so the splat is not half faded already.
    */
   private showUnseenDeath(death: AttackerDeath, tick: number): void {
-    this.spawnSplat(tick, groundWorld(death.ix, death.iy, this.origin), death.champion ? 22 : 12);
+    this.splatOf(tick, groundWorld(death.ix, death.iy, this.origin), death);
     this.sounds.onDeath(death);
   }
 
@@ -4081,6 +4242,16 @@ export class AttackBattleLayer {
     const at = groundWorld(event.ix, event.iy, this.origin);
     const below = { x: at.x, y: at.y + RISE_DIG_BELOW };
     this.raiseFx.rise(event.tick, below, at);
+  }
+
+  /**
+   * A death's splat: a champion's is wider than a monster's, and a raid's
+   * giant bursts to its size, with a shake.
+   */
+  private splatOf(tick: number, at: Point, death: { readonly creepId: number; readonly champion: boolean }): void {
+    const size = this.giants.get(death.creepId);
+    this.spawnSplat(tick, at, (death.champion ? 22 : 12) * (size ?? 1));
+    if (size !== undefined && !this.classic) this.blastFx.jolt(tick, GIANT_BURST_JOLT.amp, GIANT_BURST_JOLT.life);
   }
 
   /**
@@ -4146,7 +4317,7 @@ export class AttackBattleLayer {
 
     const gibs: Gib[] = [];
     if (!this.reducedMotion) {
-      const count = radius > 16 ? 10 : 6;
+      const count = radius > 40 ? 26 : radius > 16 ? 10 : 6;
       for (let index = 0; index < count; index += 1) {
         const sprite = this.gibPool.pop() ?? this.makeGib();
         sprite.visible = true;
@@ -4154,7 +4325,8 @@ export class AttackBattleLayer {
         sprite.tint = GIB_COLOURS[index % GIB_COLOURS.length] ?? SPLAT_COLOUR;
         // Deterministic spread: the battle is replayable, the gibs may as well be.
         const angle = ((index + 0.5) / count) * Math.PI * 2 + tick * 0.37;
-        const speed = 1.6 + ((index * 7 + tick) % 5) * 0.4;
+        // A giant's burst throws its gibs further.
+        const speed = (1.6 + ((index * 7 + tick) % 5) * 0.4) * (radius > 40 ? 2.2 : 1);
         gibs.push({
           sprite,
           x: at.x,

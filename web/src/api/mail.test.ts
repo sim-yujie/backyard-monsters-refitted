@@ -88,22 +88,22 @@ describe("mailApi", () => {
 
   it("sends an invitation to move with its outpost (#205)", async () => {
     stubFetch({ error: 0, messageid: 0, threadid: 8 });
-    await mailApi.send({ threadid: 0, targetid: 77, subject: "s", message: "m", type: "migraterequest", baseid: "2000241208" });
-    expect(Object.fromEntries(calls[0]!.body)).toMatchObject({ type: "migraterequest", baseid: "2000241208" });
+    await mailApi.send({ threadid: 0, targetid: 77, subject: "s", message: "m", type: "migraterequest", baseid: "2000241208", hostprice: 15_300_000 });
+    expect(Object.fromEntries(calls[0]!.body)).toMatchObject({ type: "migraterequest", baseid: "2000241208", hostprice: "15300000" });
   });
 
-  it("accepts an invitation with the price button pressed, and answers the new cell (#205)", async () => {
+  it("accepts an invitation at the price shown, and answers the new cell (#205)", async () => {
     stubFetch({ error: 0, coords: [241, 208] });
-    expect(await mailApi.acceptInvite(8, "shiny")).toEqual({ ok: true, coords: [241, 208] });
+    expect(await mailApi.acceptInvite(8, 15_150_000)).toEqual({ ok: true, coords: [241, 208] });
     expect(calls[0]?.url).toMatch(/\/base\/migratetofriend$/);
-    expect(Object.fromEntries(calls[0]!.body)).toEqual({ threadid: "8", shiny: "1" });
+    expect(Object.fromEntries(calls[0]!.body)).toEqual({ threadid: "8", price: "15150000" });
 
-    stubFetch({ error: 1, message: "You don't have enough resources to relocate.", reason: "notEnoughResources" });
-    expect(await mailApi.acceptInvite(8, "resources")).toEqual({
+    stubFetch({ error: 1, message: "Your share is now 15,300,000 of each resource.", reason: "priceChanged", price: 15_300_000 });
+    expect(await mailApi.acceptInvite(8, 15_150_000)).toEqual({
       ok: false,
-      reason: "You don't have enough resources to relocate.",
+      reason: "Your share is now 15,300,000 of each resource.",
+      price: 15_300_000,
     });
-    expect(calls[1]?.body.get("shiny")).toBe("0");
   });
 
   it("declines an invitation, and reads a refusal the server words (#205)", async () => {

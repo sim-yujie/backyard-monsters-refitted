@@ -3,6 +3,7 @@ import type { FlingLog } from "../../../game-rules/combat/index.js";
 import { MAX_CHECKPOINT_TICK } from "../attackCheckpoint.js";
 import {
   campKeyOf,
+  championHealthNow,
   parseStoredPlan,
   planFromFought,
   planLog,
@@ -127,6 +128,15 @@ describe("planNeeds and planShortfall", () => {
       { kind: "bomb", id: "tw1", reason: "cost" },
     ]);
   });
+
+  test("a Goo Jam is paid again each time: missing without the goo or the Catapult level (beta 13)", () => {
+    const jammed = { ...needs, bombs: ["gj2"] };
+    const goo = (r4: number, catapultLevel: number) =>
+      planShortfall(jammed, supply({ catapultLevel, resources: { r4 } }));
+    expect(goo(5_000_000, 3)).toEqual([]);
+    expect(goo(4_999_999, 3)).toEqual([{ kind: "bomb", id: "gj2", reason: "cost" }]);
+    expect(goo(5_000_000, 2)).toEqual([{ kind: "bomb", id: "gj2", reason: "catapult" }]);
+  });
 });
 
 describe("planLog", () => {
@@ -164,5 +174,18 @@ describe("planLog", () => {
     const log = planLog(plan, 1, [{ t: 3, l: 2, hp: 100 }]);
     expect(log.events[0]).toMatchObject({ champion: { t: 3, l: 2 } });
     expect((log.events[0] as { champion: { pl?: number } }).champion.pl).toBeUndefined();
+  });
+});
+
+describe("championHealthNow: the health a Repeat plan's tile shows", () => {
+  test("now and at full, the food bonus counted, never over full", () => {
+    const full = championHealthNow({ t: 3, l: 5, fb: 0, hp: 1e9 });
+    expect(full.hp).toBe(full.max!);
+    expect(championHealthNow({ t: 3, l: 5, fb: 0, hp: 4000.2 })).toEqual({ hp: 4001, max: full.max! });
+    expect(championHealthNow({ t: 3, l: 6, fb: 3, hp: 0 }).max).toBeGreaterThan(championHealthNow({ t: 3, l: 6, fb: 0, hp: 0 }).max!);
+  });
+
+  test("nothing for a champion the player does not have", () => {
+    expect(championHealthNow(undefined)).toEqual({});
   });
 });

@@ -217,7 +217,7 @@ export const createDropPlugin = (flavour: TestFlavour = {}): AttackPlugin => (mo
     return phase === "loaded" || phase === "running";
   };
 
-  /** The HUD's copy of the pool: goo and the rest as read, bombs spent. */
+  /** The HUD's copy of the pool: the caps as read, bombs spent. */
   const showPool = (): void => {
     if (held && pool) mounts.showResources(hudResources(held, pool));
   };
@@ -257,6 +257,7 @@ export const createDropPlugin = (flavour: TestFlavour = {}): AttackPlugin => (mo
     if (catapult) return;
     catapult = new CatapultPanel({
       catapultLevel,
+      targetKind: combatKind(target),
       onPick: (bomb) => input.setTool(bomb ? { kind: "bomb", bomb } : null),
     }).mount(dock);
     tabs.claim("catapult", catapult.element);

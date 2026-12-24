@@ -98,7 +98,7 @@ export const RESOURCE_NAMES: Readonly<Record<ResourceKey, string>> = Object.defi
   ),
 ) as Readonly<Record<ResourceKey, string>>;
 
-/** The key a bomb's numeric `resource` (1 twigs, 2 pebbles, 3 putty) names. */
+/** The key a bomb's numeric `resource` (1 twigs, 2 pebbles, 3 putty, 4 goo) names. */
 export const resourceKeyOf = (resource: number): ResourceKey =>
   resource === 1 ? "r1" : resource === 2 ? "r2" : resource === 3 ? "r3" : "r4";
 

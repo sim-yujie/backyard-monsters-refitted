@@ -1052,6 +1052,9 @@ export const gateSentence = (gate: BuildGate, kind: YardKind = "main", inferno =
     case "townHall":
       return gate.have <= 0 ? `Build a ${hall} first.` : `Needs ${hall} ${gate.need}.`;
     case "limit":
+      if (gate.used) {
+        return `You have all ${gate.allowed}, and ${gate.used} of them ${gate.used === 1 ? "is" : "are"} used. Tap a used trap to arm it.`;
+      }
       return gate.next === null
         ? `You have the most a yard can hold (${gate.allowed}).`
         : `You have all ${gate.allowed} your ${hall} allows. ${hall} ${gate.next} allows more.`;
@@ -1101,6 +1104,9 @@ export const spotSentence = (check: SpotCheck, nameOf: (id: number) => string | 
       return "";
   }
 };
+
+/** On the placing bar's layer while the bar is in it (the dock steps aside, yard-hud.css, hud-new.css). */
+export const PLACING_LAYER_CLASS = "overlay__layer--placing";
 
 export interface PlacementBarOptions {
   readonly type: number;
@@ -1459,6 +1465,10 @@ export class PlacementBar {
 
   mount(container: HTMLElement): this {
     container.append(this.element);
+    // Its layer says so with a class, not a CSS :has(> .build-placing): that
+    // made any element put in under the HUD restyle the whole page
+    // (hasRestyle.css.test.ts).
+    container.classList.add(PLACING_LAYER_CLASS);
     return this;
   }
 
@@ -1515,6 +1525,8 @@ export class PlacementBar {
     if (this.messageTimer !== null) clearTimeout(this.messageTimer);
     this.tipTimer = null;
     this.messageTimer = null;
+    const layer = this.element.parentElement;
     this.element.remove();
+    if (layer && !layer.querySelector(":scope > .build-placing")) layer.classList.remove(PLACING_LAYER_CLASS);
   }
 }

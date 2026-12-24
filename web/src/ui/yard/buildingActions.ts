@@ -231,8 +231,8 @@ export interface JobOffer {
   readonly minusOne: SpeedupOffer | null;
   readonly minusTwo: SpeedupOffer | null;
   /**
-   * Upgrades and builds: the refund Cancel would give, capped as the server
-   * caps it. Null on an outpost's build, which cannot be stopped.
+   * Upgrades, fortifies and builds (on an outpost too): the refund Cancel
+   * would give, capped as the server caps it. Null for any other job.
    */
   readonly cancel: CancelOffer | null;
 }
@@ -593,11 +593,12 @@ export const jobOffer = (building: YardBuilding, context: PanelContext): JobOffe
       ? speedup("SP3", remaining, countdown.paused, credits, freeSpeedupsHeld(context.save.storedata, "SP3"))
       : null,
     // A build still running is at level 0, so this is `costs[0]`: the build's
-    // full price, which `build/cancel` gives back (§5.3).
+    // full price, which `build/cancel` gives back (§5.3). An outpost's build
+    // can be cancelled too (owner, 21 Dec 2026), though Flash refused it
+    // (`msg_stopconstructionoutpostbuilding`): its price comes back to the
+    // main pool, as an outpost upgrade's does.
     cancel:
-      countdown.kind === "upgrade" ||
-      countdown.kind === "fortify" ||
-      (countdown.kind === "build" && context.yard.kind !== "outpost")
+      countdown.kind === "upgrade" || countdown.kind === "fortify" || countdown.kind === "build"
         ? cancelOffer(building, context)
         : null,
   };
@@ -759,5 +760,5 @@ const TOWN_HALL_TYPE = 14;
 const recycleOfferFor = (building: YardBuilding, context: PanelContext): RecycleOffer => {
   // A main-yard Inferno building's refund goes to the Inferno purse (WP 6.1).
   const funds = fundsFor(building.type, context);
-  return recycleOffer({ ...building.raw, id: building.id }, context.save, funds.resources, funds.caps, context.now());
+  return recycleOffer({ ...building.raw, id: building.id }, context.save, funds.resources, funds.caps, context.now(), building.used);
 };

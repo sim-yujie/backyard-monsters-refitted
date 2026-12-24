@@ -4,6 +4,7 @@ import type { BuildingData, BuildingDataMap } from "../../types/BuildingData.js"
 import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import { stepAmounts } from "../base/economy/resourceBudget.js";
 import { isShort, pointsForBuild, shortfall, yardKindOf, type ResourceAmounts } from "../yardplanner/costs.js";
+import { withUsedTraps } from "../yardplanner/firedTraps.js";
 import { buildGates, nextBuildingId, placementProblem, type BuildSave, type PlacementProblem } from "./build.js";
 import { yardBadRequestErr, yardRefusedErr } from "./yardErrors.js";
 
@@ -129,7 +130,8 @@ export const planBuildWalls = (save: BuildSave, request: BuildWallsRequest) => {
   }
 
   const buildingdata: BuildingDataMap = { ...(save.buildingdata ?? {}) };
-  const working: BuildSave = { ...save, buildingdata };
+  // The used traps' ground is added once, not worked out again for every Block.
+  const working: BuildSave = { ...save, buildingdata: { ...withUsedTraps(save) }, firedtraps: [] };
   const built: BuiltWall[] = [];
   const refused: RefusedWall[] = [];
   let spent = ZERO;
@@ -180,7 +182,9 @@ export const planBuildWalls = (save: BuildSave, request: BuildWallsRequest) => {
     }
 
     const id = nextBuildingId(working);
-    buildingdata[String(id)] = { id, t: type, X: x, Y: y } as unknown as BuildingData;
+    const block = { id, t: type, X: x, Y: y } as unknown as BuildingData;
+    buildingdata[String(id)] = block;
+    working.buildingdata![String(id)] = block;
     spent = add(spent, cost);
     points += pointsForBuild(step);
     built.push({ id, x, y });

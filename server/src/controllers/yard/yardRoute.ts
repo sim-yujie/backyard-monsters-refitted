@@ -9,6 +9,8 @@ import { settleMonsterMadnessClears } from "../../services/events/monsterMadness
 import { sqlProgressStore, type KrallenPenaltyNotice } from "../../services/events/progressStore.js";
 import { notifyAndCount } from "../../services/notifications/notifications.js";
 import { countRaidSession } from "../../services/raids/raidSchedule.js";
+import { settleChristmasGift } from "../../services/raids/christmasGift.js";
+import { listedGift } from "../../services/raids/christmasGiftList.js";
 import { placeTrojanHorse } from "../../services/raids/trojanHorse.js";
 import type { CompletedJob } from "../../services/yard/catchUp.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
@@ -59,7 +61,8 @@ export const yardRoute =
  * The load is one more session towards the next wild monster raid, counted
  * in the same flush (`countRaidSession`, #226); the same lock also places the
  * Trojan Horse the moment the player qualifies for one (`placeTrojanHorse`,
- * issue #324), so two loads at once still place exactly one. `keepFight`:
+ * issue #324) and a listed player's Christmas present (`settleChristmasGift`,
+ * beta 13), so two loads at once still place exactly one. `keepFight`:
  * a wild raid's fight this load could not land, whose yard lock stays until
  * its finish lands it (patch 7.5, `settleRaidOnYardLoad`).
  */
@@ -70,6 +73,8 @@ export const catchUpOwnerYard = async (
   save: Save;
   completed: CompletedJob[];
   trojanPlaced: boolean;
+  /** A listed player's Christmas present was placed just now (beta 13). */
+  giftPlaced: boolean;
   krallenPenalties: KrallenPenaltyNotice[];
 }> => {
   // An alliance trade request that ran out, or whose alliance the player
@@ -79,10 +84,12 @@ export const catchUpOwnerYard = async (
   const { refundStaleRequests } = await import("../../services/alliance/trade.js");
   await refundStaleRequests(postgres.em, save.userid, getCurrentDateTime());
   let trojanPlaced = false;
+  let giftPlaced = false;
   let krallenPenalties: KrallenPenaltyNotice[] = [];
   return catchUpLockedYard(postgres.em, save, async (locked, now, tx) => {
     countRaidSession(locked, now, keepFight);
     trojanPlaced = placeTrojanHorse(locked, now);
+    giftPlaced = settleChristmasGift(locked, now, listedGift(save.userid, now));
     // The Krallen Hunt's penalty for hunts over since the last load, and the
     // one-time notice of any not yet told (`krallenPenalty.ts`).
     krallenPenalties = await settleKrallenHunts(tx, sqlProgressStore, locked, now, {
@@ -92,7 +99,7 @@ export const catchUpOwnerYard = async (
     // claims closed: recorded now, its prize waiting for the pick, never lost
     // (owner, 29 + 30 Nov 2026; `monsterMadnessClears.ts`).
     await settleMonsterMadnessClears(tx, sqlProgressStore, locked, now);
-  }).then((result) => ({ ...result, trojanPlaced, krallenPenalties }));
+  }).then((result) => ({ ...result, trojanPlaced, giftPlaced, krallenPenalties }));
 };
 
 /**

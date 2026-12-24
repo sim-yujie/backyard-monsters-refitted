@@ -8,7 +8,6 @@ import type { ChatApi } from "@/api/chat";
 import {
   ALLIANCE_ROOM,
   ChatStatus,
-  MAX_LINE_LENGTH,
   visibleEntries,
   type ChatEntry,
   type ChatLine,
@@ -32,6 +31,8 @@ import type { FriendRelations } from "@/game/friends/friendRelations";
 import "@/ui/styles/chat.css";
 import "@/ui/styles/chat-ticker.css";
 import { isPhoneLayout } from "@/ui/phoneLayout";
+import { EmojiField } from "@/ui/emoji/emojiField";
+import { cutLine, LINE_STORED, withEmojis } from "@/game/emoji/emojiText";
 import {
   CHAT_TICKER,
   CHAT_TICKER_TEXT,
@@ -89,7 +90,27 @@ export interface ChatBoxOptions {
    * part of the screen puts there. Chat is the tab shown on opening.
    */
   readonly page?: ChatPage;
+  /** The Messages tab, last in the rooms' row (owner, beta 13): a player's conversations. */
+  readonly messages?: ChatMessages;
+  /** World chat is switched off: the box holds the Messages tab alone. */
+  readonly messagesOnly?: boolean;
+  /** On a map: no dock and no yard switcher to keep clear of, the map's own tools instead. */
+  readonly onMap?: boolean;
 }
+
+/** What the Messages tab shows, kept by its maker (`ui/messages/MessagesDoor.ts`) while the box comes and goes. */
+export interface ChatMessages {
+  readonly element: HTMLElement;
+  /** The tab came up, or went (another room, the chat folded). */
+  setShown(shown: boolean): void;
+  focus(): void;
+}
+
+/** The Messages tab's words. */
+export const MESSAGES_TEXT = {
+  tab: "Messages",
+  unread: (count: number): string => (count === 1 ? "1 unread message" : `${count} unread messages`),
+} as const;
 
 /** The open chat's second tab: its id and its word. */
 export interface ChatPage {
@@ -212,6 +233,22 @@ const allianceLabelNodes = (room: ChatRoom): Node[] => {
   return [shield, document.createTextNode(ALLIANCE_ROOM_TEXT.tab)];
 };
 
+const MESSAGES_TAB = "messages";
+
+/** The Messages tab, its unread number at its corner. */
+const messagesTab = (): HTMLButtonElement => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "chat-box__room chat-box__room--messages";
+  button.setAttribute("role", "tab");
+  button.dataset["room"] = MESSAGES_TAB;
+  const count = document.createElement("span");
+  count.className = "chat-box__room-count";
+  count.hidden = true;
+  button.append(MESSAGES_TEXT.tab, count);
+  return button;
+};
+
 /** The line at the top of Global: English there, and the country room for the player's own language. */
 export const globalRuleText = (hasCountryRoom: boolean): string =>
   hasCountryRoom
@@ -321,6 +358,14 @@ export class ChatBox {
 
   private state: ChatState;
   private open = false;
+  /** The Messages tab is the one up, rather than a room. */
+  private onMessages: boolean;
+  private unreadMessages = 0;
+  /** Ticker Dock: unread messages, on the folded chat's right end; pressed, it opens them. */
+  private readonly mailCount: HTMLElement | null = null;
+  /** The press on the folded chat began on that number (a drag's pointer capture hides it from the click). */
+  private pressedMail = false;
+  private readonly emojis: EmojiField;
   /** The Chat / second-page tabs, with a {@link ChatBoxOptions.page}. */
   private readonly pageTabs: HTMLElement | null = null;
   /** The second tab's page: the part of the screen that asked for it fills it. */
@@ -348,6 +393,7 @@ export class ChatBox {
   constructor(private readonly options: ChatBoxOptions) {
     this.state = options.session.current;
     this.ticker = options.ticker ?? CHAT_TICKER;
+    this.onMessages = !!options.messagesOnly;
 
     this.element = document.createElement("section");
     this.element.className = "chat-box";
@@ -363,9 +409,15 @@ export class ChatBox {
     this.tabLabel.textContent = "World chat";
     const close = icon("close", 14, "chat-box__close-icon");
     this.tab.append(this.dot, this.tabLabel, close);
-    this.tab.addEventListener("click", () => {
+    this.tab.addEventListener("click", (event) => {
       if (this.dragged) {
         this.dragged = false;
+        return;
+      }
+      const onMail = this.pressedMail || (event.target instanceof Element && event.target.closest(".chat-box__mail"));
+      this.pressedMail = false;
+      if (onMail) {
+        this.showMessages();
         return;
       }
       this.setOpen(!this.open);
@@ -373,6 +425,7 @@ export class ChatBox {
 
     if (this.ticker) {
       this.element.classList.add("chat-box--ticker");
+      this.element.classList.toggle("chat-box--map", !!options.onMap);
       // The folded ticker: the painted speech bubble with its marks, then the two newest lines.
       const mark = document.createElement("span");
       mark.className = "chat-box__mark";
@@ -388,8 +441,14 @@ export class ChatBox {
       this.tickerLines = document.createElement("span");
       this.tickerLines.className = "chat-box__ticker";
       this.tab.prepend(mark);
-      this.tab.append(this.tickerLines);
-      this.tab.addEventListener("pointerdown", (event) => this.startDrag(event, "tab"));
+      this.mailCount = document.createElement("span");
+      this.mailCount.className = "chat-box__mail";
+      this.mailCount.hidden = true;
+      this.tab.append(this.tickerLines, this.mailCount);
+      this.tab.addEventListener("pointerdown", (event) => {
+        this.pressedMail = event.target instanceof Element && event.target.closest(".chat-box__mail") !== null;
+        this.startDrag(event, "tab");
+      });
 
       // Open, the chat is a game window (owner, beta 12): the window's sign on
       // its top edge and the painted close disc, which folds it back to the
@@ -428,7 +487,13 @@ export class ChatBox {
       const channel = button?.dataset["room"];
       if (!channel) return;
       this.pick(null);
+      if (channel === MESSAGES_TAB) {
+        this.showMessages();
+        return;
+      }
+      this.setOnMessages(false);
       options.session.showRoom(channel);
+      this.scrollToEnd();
     });
 
     this.rule = document.createElement("p");
@@ -499,7 +564,8 @@ export class ChatBox {
     this.input = document.createElement("input");
     this.input.type = "text";
     this.input.className = "chat-box__input";
-    this.input.maxLength = MAX_LINE_LENGTH;
+    // Room for codes, which count as two each; the emoji field keeps the line itself to its length (cutLine).
+    this.input.maxLength = LINE_STORED;
     this.input.placeholder = "Say something to the world…";
     this.input.setAttribute("aria-label", "Message to world chat");
     this.input.autocomplete = "off";
@@ -507,21 +573,38 @@ export class ChatBox {
     this.send.type = "submit";
     this.send.className = "btn btn--primary chat-box__send";
     this.send.textContent = "Send";
-    this.form.append(this.input, this.send);
+    this.emojis = new EmojiField({
+      input: this.input,
+      host: () => ({ parent: this.element, before: this.form }),
+      cut: cutLine,
+      onOpen: (open) => {
+        this.element.classList.toggle("chat-box--picking", open);
+        // A phone's half sheet shows two rows of them: full height, as for typing.
+        if (open) this.typing();
+      },
+    });
+    const field = document.createElement("span");
+    field.className = "chat-box__field";
+    field.append(this.input, this.emojis.button);
+    this.form.append(field, this.send);
     this.form.addEventListener("submit", (event) => {
       event.preventDefault();
-      if (options.session.say(this.input.value)) this.input.value = "";
+      if (options.session.say(this.emojis.toSend())) this.emojis.text = "";
     });
     this.input.addEventListener("keydown", (event) => {
       if (event.key === "Escape") this.setOpen(false);
     });
     // A phone's sheet goes full height while typing, its input kept over the keyboard.
-    if (this.ticker) this.input.addEventListener("focus", () => {
-      if (this.open && isPhoneLayout()) this.setSheet("full");
-    });
+    if (this.ticker) this.input.addEventListener("focus", () => this.typing());
 
     this.element.append(this.tab, this.rooms, this.rule, this.lines, this.status, this.player, this.form);
     if (this.head) this.tab.after(this.head);
+    if (options.messages) {
+      this.element.append(options.messages.element);
+      this.element.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && this.onMessages && !event.defaultPrevented) this.setOpen(false);
+      });
+    }
     if (options.page) {
       // Chat | My yards (owner, 16 Dec 2026): under the sign, over the rooms.
       this.pageTabs = document.createElement("div");
@@ -576,14 +659,76 @@ export class ChatBox {
       if (!open || !this.element.dataset["sheet"]) this.setSheet(halfSheetFits() ? "half" : "full");
       this.followKeyboard(open);
     }
-    if (!open) this.pick(null);
+    if (!open) {
+      this.pick(null);
+      this.emojis.close();
+    }
     this.render(this.state);
+    this.tellMessages();
     if (open) {
       this.scrollToEnd();
       // Not on a touch screen: opening to read should not throw the keyboard up.
-      if (!coarsePointer() && this.shownPage === CHAT_PAGE) this.input.focus({ preventScroll: true });
+      if (!coarsePointer() && this.shownPage === CHAT_PAGE) {
+        if (this.onMessages) this.options.messages?.focus();
+        else this.input.focus({ preventScroll: true });
+      }
     }
     this.tellPage();
+  }
+
+  /** Opens the chat on the Messages tab. */
+  showMessages(): void {
+    if (!this.options.messages) return;
+    this.pick(null);
+    this.setOnMessages(true);
+    if (!this.open) this.setOpen(true);
+    else if (this.shownPage !== CHAT_PAGE) this.showPage(CHAT_PAGE);
+  }
+
+  /** A box in it is typed in: a phone's sheet goes full height, the box kept over the keyboard. */
+  typing(): void {
+    if (this.open && isPhoneLayout()) this.setSheet("full");
+  }
+
+  /** Whether the open chat shows the Messages tab. */
+  get showsMessages(): boolean {
+    return this.open && this.onMessages && this.shownPage === CHAT_PAGE;
+  }
+
+  /** The unread number on the Messages tab and the folded chat. */
+  setUnreadMessages(count: number): void {
+    if (count === this.unreadMessages) return;
+    this.unreadMessages = count;
+    this.renderUnread();
+  }
+
+  private setOnMessages(on: boolean): void {
+    if (this.onMessages === on || (!on && this.options.messagesOnly)) return;
+    this.onMessages = on;
+    this.emojis.close();
+    this.render(this.state);
+    this.tellMessages();
+  }
+
+  private tellMessages(): void {
+    this.element.classList.toggle("chat-box--messages", this.onMessages);
+    this.options.messages?.setShown(this.showsMessages);
+  }
+
+  private renderUnread(): void {
+    const count = this.unreadMessages;
+    const text = count > 99 ? "99+" : String(count);
+    if (this.mailCount) {
+      this.mailCount.hidden = count === 0;
+      this.mailCount.title = MESSAGES_TEXT.unread(count);
+      this.mailCount.replaceChildren(gameIcon("mail", { size: 24, decorative: true }), text);
+    }
+    this.element.dataset["mail"] = count > 0 ? "true" : "false";
+    const mark = this.rooms.querySelector<HTMLElement>(".chat-box__room-count");
+    if (!mark) return;
+    mark.hidden = count === 0;
+    mark.textContent = text;
+    mark.setAttribute("aria-label", MESSAGES_TEXT.unread(count));
   }
 
   /** The tab the open chat shows, or null while it is folded. */
@@ -596,6 +741,7 @@ export class ChatBox {
     if (!this.pageElement || page === this.shownPage) return;
     this.setShownPage(page);
     if (page === CHAT_PAGE && this.open) this.scrollToEnd();
+    this.tellMessages();
     this.tellPage();
   }
 
@@ -660,6 +806,9 @@ export class ChatBox {
     this.followKeyboard(false);
     this.resizeWatch?.disconnect();
     this.unsubscribe();
+    this.emojis.destroy();
+    this.options.messages?.setShown(false);
+    this.options.messages?.element.remove();
     this.element.remove();
     if (this.lastToldPage !== null) {
       this.lastToldPage = null;
@@ -783,7 +932,7 @@ export class ChatBox {
 
     this.input.disabled = !online;
     this.send.disabled = !online;
-    if (bounced && !this.input.value) this.input.value = bounced;
+    if (bounced && !this.input.value) this.emojis.text = bounced;
 
     if (this.picked && !online) this.pick(null);
     else this.renderPlayer();
@@ -818,14 +967,16 @@ export class ChatBox {
     this.element.dataset["unread"] = state.unread.size > 0 ? "true" : "false";
 
     // The Ticker Dock's room tabs are its header: there even with Global alone.
-    const two = state.rooms.length > 1 || (this.ticker && state.rooms.length === 1);
+    const rooms = this.options.messagesOnly ? [] : state.rooms;
+    const { messages } = this.options;
+    const two = rooms.length > 1 || (this.ticker && rooms.length === 1) || !!messages;
     this.rooms.hidden = !two || !this.open;
     if (two) {
-      const key = state.rooms.map((room) => `${room.channel}|${room.country}|${room.alliance?.image ?? ""}`).join(",");
+      const key = rooms.map((room) => `${room.channel}|${room.country}|${room.alliance?.image ?? ""}`).join(",");
       if (this.rooms.dataset["key"] !== key) {
         this.rooms.dataset["key"] = key;
         this.rooms.replaceChildren(
-          ...state.rooms.map((room) => {
+          ...rooms.map((room) => {
             const button = document.createElement("button");
             button.type = "button";
             button.className = "chat-box__room";
@@ -851,11 +1002,13 @@ export class ChatBox {
             } else button.textContent = this.ticker ? TICKER_GLOBAL_LABEL : roomLabel(room);
             return button;
           }),
+          ...(messages ? [messagesTab()] : []),
         );
+        this.renderUnread();
       }
       for (const button of this.rooms.querySelectorAll<HTMLElement>("[data-room]")) {
         const channel = button.dataset["room"] ?? "";
-        const selected = channel === state.channel;
+        const selected = channel === MESSAGES_TAB ? this.onMessages : !this.onMessages && channel === state.channel;
         button.setAttribute("aria-selected", String(selected));
         button.classList.toggle("chat-box__room--on", selected);
         button.classList.toggle("chat-box__room--unread", state.unread.has(channel));
@@ -968,9 +1121,9 @@ export class ChatBox {
     body.className = "chat-line__body";
     if (this.ticker) {
       const me = this.me(this.state);
-      body.append(...bodyNodes(entry.body).flatMap((node) => (node instanceof Text ? atNodes(node.data, me) : [node])));
+      body.append(...withEmojis(bodyNodes(entry.body).flatMap((node) => (node instanceof Text ? atNodes(node.data, me) : [node]))));
       if (!entry.own && mentions(entry.body, me)) item.classList.add("chat-line--mention");
-    } else body.append(...bodyNodes(entry.body));
+    } else body.append(...withEmojis(bodyNodes(entry.body)));
 
     if (entry.gm) {
       const badge = document.createElement("span");
@@ -1366,7 +1519,11 @@ export class ChatBox {
     ping.hidden = !named;
     this.element.dataset["mention"] = named ? "true" : "false";
 
-    const words = state.status === ChatStatus.ONLINE ? null : statusText(state.status);
+    const words = this.options.messagesOnly
+      ? MESSAGES_TEXT.tab
+      : state.status === ChatStatus.ONLINE
+        ? null
+        : statusText(state.status);
     const last = shown.slice(-2);
     const key = words ?? last.map((entry) => entry.id).join(",") + `|${me ?? ""}`;
     if (key === this.tickerKey) return;
@@ -1381,7 +1538,7 @@ export class ChatBox {
     lines.replaceChildren(...last.map((entry) => this.tick(entry, me)));
   }
 
-  /** One of the folded ticker's lines: the speaker's name and their words on one row, cut with "…". */
+  /** One of the folded ticker's messages: the speaker's level and name and their words, on two rows at most (chat-ticker.css). */
   private tick(entry: ChatEntry, me: string | null): HTMLElement {
     const row = document.createElement("span");
     row.className = "chat-box__tick";
@@ -1397,6 +1554,14 @@ export class ChatBox {
       row.append(badge);
       row.classList.add(entry.gm ? "chat-box__tick--gm" : "chat-box__tick--mod");
     }
+    const level = levelOf(entry.name);
+    if (level !== null) {
+      const chip = document.createElement("span");
+      chip.className = "chat-box__tick-lv";
+      chip.textContent = level;
+      chip.title = `Level ${level}`;
+      row.append(chip);
+    }
     if (entry.own) row.classList.add("chat-box__tick--own");
     else if (mentions(entry.body, me)) row.classList.add("chat-box__tick--mention");
     const name = document.createElement("span");
@@ -1404,7 +1569,7 @@ export class ChatBox {
     name.textContent = nameOnly(entry.name);
     const words = document.createElement("span");
     words.className = "chat-box__tick-body";
-    words.append(...bodyNodes(entry.body).flatMap((node) => (node instanceof Text ? atNodes(node.data, me) : [node])));
+    words.append(...withEmojis(bodyNodes(entry.body).flatMap((node) => (node instanceof Text ? atNodes(node.data, me) : [node]))));
     row.append(name, words);
     return row;
   }

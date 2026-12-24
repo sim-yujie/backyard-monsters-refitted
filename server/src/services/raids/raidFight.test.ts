@@ -8,7 +8,7 @@ import { RAID_AFTER_LAST_WAVE_SECONDS, RAID_MAX_SECONDS, RAID_QUIET_SECONDS, tic
 import { raidSpawnsUntilOf } from "../../game-rules/combat/replay.js";
 import { WAVE_WIN_HEALTH, planWave, waveBeaten } from "../events/waves/wavePlan.js";
 import { waveEventByKey } from "../events/waves/waveEvents.js";
-import { fightRaid, fightSecondsOf } from "./raidFight.js";
+import { fightRaid, fightSecondsOf, raidRanks } from "./raidFight.js";
 import { planRaid } from "./raidPlan.js";
 import { TROJAN_LAST_SPAWN_TICK, trojanArmy, trojanDoorPoint } from "./trojanArmy.js";
 
@@ -311,5 +311,37 @@ describe("fightRaid: the raid timer", () => {
     expect(outcome.ticks).toBe(ticks(RAID_QUIET_SECONDS));
     expect(outcome.raidersLeft).toBe(1);
     expect(outcome.healthShare).toBe(1);
+  });
+});
+
+describe("Brukkarg's catapult in a wave", () => {
+  const brukwar = waveEventByKey("brukwar")!;
+  const waveOf = (wave: number) => {
+    const plan = planWave({ event: brukwar, wave, quarter: 0, townHall: 8 })!;
+    return fightRaid({ buildingdata: SANDBOX.buildingdata, resources: SANDBOX.resources, log: { v: 1, seed: 5, events: plan.events }, raidSpawnsUntil: plan.lastSpawnTick });
+  };
+
+  test("the yard is left with the monsters' damage only, and the wave is judged on all of it", () => {
+    expect(waveOf(10).leftWith).toBeUndefined();
+    const { health, damage, healthShare, leftWith } = waveOf(21);
+    expect(leftWith!.damage).toBeLessThan(damage);
+    expect(healthShare).toBeCloseTo(1 - damage / 100, 1);
+    let spared = 0;
+    for (const [id, hp] of Object.entries(health)) {
+      const left = leftWith!.health[id];
+      if (left !== undefined) expect(left).toBeGreaterThanOrEqual(hp);
+      if (left !== hp) spared += 1;
+    }
+    expect(spared).toBeGreaterThan(0);
+    for (const id of Object.keys(leftWith!.health)) expect(health[id]).toBeDefined();
+  });
+});
+
+describe("a wave's ranked Pokeys (Brukkarg War's harder waves)", () => {
+  const pokeys = (rank?: number): RaidEvent => ({ kind: "raid", t: 0, x: 0, y: 0, r: 0, monsters: { C1: 5 }, level: 3, ...(rank ? { rank } : {}) });
+  test("their rank reaches the battle, so they can swarm; no other raid names a rank", () => {
+    expect(raidRanks([pokeys(1), pokeys()])).toEqual({ C1: 1 });
+    expect(raidRanks([pokeys()])).toEqual({});
+    expect(raidRanks([{ ...pokeys(2), monsters: { C2: 5 } }])).toEqual({});
   });
 });

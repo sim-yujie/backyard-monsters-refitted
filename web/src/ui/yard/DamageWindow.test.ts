@@ -12,10 +12,9 @@ import {
 
 let view: DamageWindow | null;
 let onStart: ReturnType<typeof vi.fn>;
-let onRepairNow: ReturnType<typeof vi.fn>;
 
 const open = (count = 48): DamageWindow =>
-  (view = openDamageWindow({ container: document.body, count, onStart, onRepairNow }));
+  (view = openDamageWindow({ container: document.body, count, onStart }));
 
 const press = (key: string, target: EventTarget = document.activeElement ?? document.body): void => {
   target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
@@ -24,7 +23,6 @@ const press = (key: string, target: EventTarget = document.activeElement ?? docu
 beforeEach(() => {
   document.body.replaceChildren();
   onStart = vi.fn();
-  onRepairNow = vi.fn();
   view = null;
 });
 
@@ -34,7 +32,7 @@ afterEach(() => {
 });
 
 describe("openDamageWindow", () => {
-  it("has Flash's title, words and two answers", () => {
+  it("has Flash's title, words and one answer", () => {
     open(48);
     expect(document.querySelector(".panel__title")?.textContent).toBe("Call the repairman!");
     // The count as a big number and two words; the sentence is its words for a screen reader.
@@ -45,14 +43,9 @@ describe("openDamageWindow", () => {
     expect(document.querySelector(".damage-window__reason")?.textContent).toBe(
       "Damaged buildings have reduced productivity or just don't work.",
     );
-    const labels = [...document.querySelectorAll(".damage-window__label")].map((one) => one.textContent);
-    expect(labels).toEqual(["Start the repairs", "Repair Now"]);
-    // The hints say the free one is free and that Repair Now goes to the Shop for Shiny: a clock and the coin for words.
-    const hints = [...document.querySelectorAll<HTMLElement>(".damage-window__hint")];
-    expect(hints.map((one) => one.textContent)).toEqual(["Free · 1 hr", "Shop"]);
-    expect(hints.map((one) => one.title)).toEqual(["Free · up to 1 hr", "Shop · uses Shiny"]);
-    expect(hints[1]!.querySelector(".res-icon--shiny")).not.toBeNull();
-    expect(document.querySelector(".damage-window__now")?.classList.contains("btn--primary")).toBe(true);
+    // One free answer, nothing about paying (owner, 22 Dec 2026).
+    const answers = [...document.querySelectorAll(".damage-window__actions button")];
+    expect(answers.map((one) => one.textContent)).toEqual(["Repair now"]);
   });
 
   it("says one building in the singular", () => {
@@ -68,25 +61,18 @@ describe("openDamageWindow", () => {
     backdrop.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     expect(document.querySelector(".damage-window")).not.toBeNull();
     expect(onStart).not.toHaveBeenCalled();
-    expect(onRepairNow).not.toHaveBeenCalled();
   });
 
-  it("focuses the free answer, so Enter never opens the Shop by surprise", () => {
+  it("focuses the answer", () => {
     open();
     expect(document.activeElement?.classList.contains("damage-window__start")).toBe(true);
   });
 
-  it("each answer closes it and runs once", () => {
+  it("the answer closes it and runs once", () => {
     open();
     const start = document.querySelector<HTMLButtonElement>(".damage-window__start")!;
     start.click();
     start.click();
-    expect(onStart).toHaveBeenCalledTimes(1);
-    expect(document.querySelector(".damage-window")).toBeNull();
-
-    open();
-    document.querySelector<HTMLButtonElement>(".damage-window__now")!.click();
-    expect(onRepairNow).toHaveBeenCalledTimes(1);
     expect(onStart).toHaveBeenCalledTimes(1);
     expect(document.querySelector(".damage-window")).toBeNull();
   });

@@ -174,8 +174,8 @@ export class YardRenderer {
     quality: () => yardLookQuality(),
     reducedMotion: prefersReducedMotion,
     reduceEffects: () => reduceEffects(),
-    groundIsSnow: () => currentGround() === "snow" || (this.yard !== null && isFrostYard(this.yard)),
-    groundIsGrassy: () => grassyGround(currentGround()) && !(this.yard !== null && isFrostYard(this.yard)),
+    groundIsSnow: () => (currentGround() === "snow" && this.yard?.swamp !== true) || (this.yard !== null && isFrostYard(this.yard)),
+    groundIsGrassy: () => grassyGround(currentGround()) && this.yard?.swamp !== true && !(this.yard !== null && isFrostYard(this.yard)),
     sound: (take, scene) => ambientSound().set(take.sounds, scene),
     silence: () => ambientSound().silence(),
   });
@@ -851,6 +851,7 @@ export class YardRenderer {
         : this.season === "christmas" || this.frostOn || this.frostFx?.kind === "thaw") &&
       this.yard !== null &&
       this.yard.kind !== "inferno" &&
+      this.yard.swamp !== true &&
       !prefersReducedMotion() &&
       !snowSwitchedOff();
     // A Snowstorm (living yard) lays more flakes and blows them (`YardSnowfall.blow`); Frostmaw's storm always.
@@ -901,7 +902,7 @@ export class YardRenderer {
   /** Lays (or takes away) the season's props round the plot (Thanksgiving, Christmas), for the yard on screen. */
   private dressYard(): void {
     const yard = this.yard;
-    const surface = yard !== null && yard.kind !== "inferno";
+    const surface = yard !== null && yard.kind !== "inferno" && yard.swamp !== true;
     const set =
       !surface ? null
       : this.season === "thanksgiving" ? thanksgivingDressUp(thanksgivingSkin())
@@ -952,6 +953,8 @@ export class YardRenderer {
     this.groundLaid = [yard.bounds, yard.seed || 1, ground, yard.kind === "inferno" ? "lava" : "grass"];
     // A Frostmaw yard of the Frozen Wasteland stands on snow (owner, 9 Dec 2026), attacked or in the editor.
     this.ground.setFrostYard(isFrostYard(yard));
+    // Brukkarg's event yards stand on the swamp (owner, 23 Dec 2026).
+    this.ground.setSwampYard(yard.swamp === true);
     this.ground.layout(...this.groundLaid);
     void this.ground.loadTiles();
     this.layVeil();
@@ -1858,6 +1861,16 @@ export class YardRenderer {
     this.buildings.nudgeAnim(id, layerIndex, dx, dy);
   }
 
+  /** Copies of a building's pictures as drawn now; see `YardBuildings.picturesOf`. */
+  picturesOf(id: number): Sprite[] {
+    return this.buildings.picturesOf(id);
+  }
+
+  /** Draws a building this many world px from its place; 0, 0 puts it back. Drawing only. */
+  nudgeBuilding(id: number, dx: number, dy: number): void {
+    this.buildings.offsetBuilding(id, dx, dy);
+  }
+
   /** Puts every building back where the save had it, in both views. */
   resetPlacements(): void {
     for (const id of this.byId.keys()) this.buildings.offsetBuilding(id, 0, 0);
@@ -2252,6 +2265,11 @@ export class YardRenderer {
   /** Draws a tower frozen solid by Krampus (beta 10), or puts it back; see `YardBuildings.setFrozen`. */
   frostBuilding(id: number, on: boolean): void {
     this.buildings.setFrozen(id, on);
+  }
+
+  /** Where a building's picture stands, for the Goo Jam's goo; see `YardBuildings.pictureSpot`. */
+  pictureSpot(id: number): { readonly box: Rect; readonly depth: number } | null {
+    return this.buildings.pictureSpot(id);
   }
 
   /**

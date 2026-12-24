@@ -401,6 +401,29 @@ describe("an attack started under older rules replays exactly as it was fought",
     }
   });
 
+  test("an attack started on 12.5 or 12.6 and landed after the Goo Jam (beta 13) keeps every rule it was fought with", () => {
+    const now = inputOf(sent, sessionOf(RULES_VERSION));
+    const before = inputOf(sent, sessionOf("9a8915907a969c6d"));
+    for (const rule of ["krampusCrystals", "housedWounds", "outpostBank", "fomorAerialFirst", "footprintCells", "wallStopsChase", "wholeZombieHealth", "wholeHealth", "flashKrallen"] as const) {
+      expect(before[rule]).toBe(true);
+      expect(now[rule]).toBe(true);
+    }
+    expect(before.powerlessKorath).toBe(now.powerlessKorath);
+  });
+
+  test("an attack started on the Goo Jam's rules (beta 13) and landed after Brukkarg War's powers keeps every rule it was fought with, and gets none of the powers", () => {
+    const powers = { twinTesla: true, mist: 0.05 };
+    const at = (rules: string | undefined) => battleReplayInput({ flinglog: sent, session: sessionOf(rules), defender, attacker, tick: 1_800, brukkarg: powers })!;
+    const now = at(RULES_VERSION);
+    const before = at("6911a2cd02932ea0");
+    for (const rule of ["krampusCrystals", "housedWounds", "outpostBank", "fomorAerialFirst", "footprintCells", "wallStopsChase", "wholeZombieHealth", "wholeHealth", "flashKrallen"] as const) {
+      expect(before[rule]).toBe(true);
+      expect(now[rule]).toBe(true);
+    }
+    expect(now.brukkarg).toEqual(powers);
+    for (const old of ["6911a2cd02932ea0", "9a8915907a969c6d", undefined]) expect(at(old).brukkarg).toBeUndefined();
+  });
+
   test("an attack started on Gobbard's first rules (e402ea236443c957), before his range cut, keeps all of them but Fomor's real Aerial Defense first", () => {
     const input = inputOf(sent, sessionOf("e402ea236443c957"));
     expect(input.flashKrallen).toBe(true);

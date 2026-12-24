@@ -1,3 +1,4 @@
+import { CHRISTMAS_GIFT_TYPE } from "@/game/gift/christmasGift";
 import { ColorMatrixFilter, Container, Sprite, Text, Texture, type Renderer } from "pixi.js";
 import { ArtState, resolveArt, type ResolvedArt, type ResolvedImage } from "./buildingArt";
 import { fortArtFor, type FortArt } from "./fortArt";
@@ -28,6 +29,8 @@ import { spriteBox, unionRect } from "./yardSnapshot";
 import { artFor, BuildingCondition, type Yard, type YardBuilding } from "./yardModel";
 import { snowContactSprite } from "./snowContact";
 import { runeArtFor, runePulse, type RuneArt } from "./runeArt";
+import { USED_MARK_LIFT, usedMarkImage, usedMarkScale, usedMarkSize } from "./usedTrapMark";
+import { brukkargFlagOf, FLAG_SCALE, FLAG_SPOT, type BrukkargFlag } from "./brukkargFlag";
 import { classicTowerTier, tierPlateImage, tierPlateScale, tierPlateSpot } from "./classicTierPlates";
 import { bakeHelpGlow, glowAlpha, helpLook, liftAlpha, litTint, type BakedGlow, type GlowSource } from "./helpGlow";
 
@@ -173,10 +176,13 @@ interface BuildingView {
   readonly fort: FortOverlay | null;
   /**
    * The Classic look's tier plate (`classicTierPlates.ts`), in `markers`, and
-   * the tier it shows; null and 0 for a building that has none.
+   * the tier it shows; null and 0 for a building that has none. A used trap's
+   * "arm me" mark (`usedTrapMark.ts`, both looks) is one too, tier 0.
    */
   readonly plate: Sprite | null;
   readonly plateTier: number;
+  /** Brukkarg War's flag on a Twin Tesla or a Burning Laser (`brukkargFlag.ts`), in `markers`; null for any other. */
+  readonly flag: BrukkargFlag | null;
   /** True once the plate's picture is on it, or known never to come. */
   plateResolved: boolean;
   /** True once the real picture is on the sprite. */
@@ -334,6 +340,7 @@ export class YardBuildings {
   private readonly guests = new Set<Container>();
   /** The tier plates' scale at the camera's zoom (`setZoom`). */
   private plateScale = 1;
+  private markScale = usedMarkScale(1);
   /** How lit each building a visitor can speed up is drawn, by id (`setHelpLit`). */
   private readonly helpLit = new Map<number, number>();
   /** Towers Krampus froze solid, drawn icy blue (`setFrozen`). */
@@ -481,11 +488,14 @@ export class YardBuildings {
       // The Classic look's tier plate, over the buildings and under the job bars.
       const plateTier = classicTowerTier(building.type, building.level, yard.kind);
       let plate: Sprite | null = null;
-      if (plateTier > 0) {
+      if (plateTier > 0 || building.used) {
         plate = new Sprite(Texture.EMPTY);
         plate.visible = false;
         this.markers.addChild(plate);
       }
+
+      const flag = brukkargFlagOf(building.type, yard.brukkarg);
+      if (flag) this.markers.addChild(flag.sprite);
 
       const view: BuildingView = {
         building,
@@ -498,6 +508,7 @@ export class YardBuildings {
         fort,
         plate,
         plateTier,
+        flag,
         plateResolved: plate === null,
         // A building with no art row at all is named at once: nothing is coming.
         label: art ? null : this.addLabel(building),
@@ -624,6 +635,7 @@ export class YardBuildings {
         view.fort.front.visible = shown && view.fort.frontResolved;
       }
       if (view.plate) this.placePlate(view, view.plate, on);
+      if (view.flag) this.placeFlag(view, view.flag, on);
       if (view.helpGlow) view.helpGlow.visible = on;
       if (view.helpLift) view.helpLift.visible = on;
 
@@ -671,7 +683,33 @@ export class YardBuildings {
     return rises;
   }
 
+  /**
+   * The used trap whose mark is under a world point, the nearest where two
+   * overlap. The mark stands over the trap's tile, often in front of the wall
+   * behind it, and is what a player taps to arm it.
+   */
+  private pickUsedMark(worldX: number, worldY: number): YardBuilding | null {
+    const size = usedMarkSize(this.markScale);
+    let best: YardBuilding | null = null;
+    let nearest = Infinity;
+    for (const view of this.views) {
+      if (view.hidden || !view.building.used) continue;
+      const dx = worldX - (view.building.centreX + view.offsetX);
+      const dy = worldY - (view.building.centreY + view.offsetY - USED_MARK_LIFT - size / 2);
+      if (Math.abs(dx) > size / 2 || Math.abs(dy) > size / 2) continue;
+      const distance = Math.hypot(dx, dy);
+      if (distance < nearest) {
+        nearest = distance;
+        best = view.building;
+      }
+    }
+    return best;
+  }
+
   pick(worldX: number, worldY: number): YardBuilding | null {
+    const marked = this.pickUsedMark(worldX, worldY);
+    if (marked) return marked;
+
     for (let i = this.views.length - 1; i >= 0; i--) {
       const view = this.views[i];
       if (!view || view.hidden) continue;
@@ -749,6 +787,7 @@ export class YardBuildings {
     if (!hidden) return;
     view.top.visible = false;
     if (view.plate) view.plate.visible = false;
+    if (view.flag) view.flag.sprite.visible = false;
     if (view.shadow) view.shadow.visible = false;
     if (view.contact) view.contact.visible = false;
     if (view.rune) view.rune.sprite.visible = false;
@@ -782,6 +821,27 @@ export class YardBuildings {
       if (union) boxes.push(union);
     }
     return boxes;
+  }
+
+  /**
+   * Copies of the pictures a building is drawn with now, back to front,
+   * without its shadow: for a trap's prop to fall apart in pieces
+   * (`game/raid/trapEnding.ts`). The caller owns the sprites. Empty while
+   * its picture is still on its way.
+   */
+  picturesOf(id: number): Sprite[] {
+    const view = this.byId.get(id);
+    if (!view || view.hidden || !view.resolved) return [];
+    return [view.top, ...view.anims.filter((layer) => layer.resolved && layer.sprite.visible).map((layer) => layer.sprite)].map(
+      (from) => {
+        const copy = new Sprite(from.texture);
+        copy.anchor.copyFrom(from.anchor);
+        copy.scale.copyFrom(from.scale);
+        copy.position.copyFrom(from.position);
+        copy.tint = from.tint;
+        return copy;
+      },
+    );
   }
 
   /** Puts every hidden building back. What leaving the planner does. */
@@ -1241,11 +1301,12 @@ export class YardBuildings {
   /** Tells the tier plates the camera zoom (`YardRenderer.setZoom`): they grow when it zooms out. */
   setZoom(zoom: number): void {
     this.plateScale = tierPlateScale(zoom);
+    this.markScale = usedMarkScale(zoom);
   }
 
   /** Puts a building's tier plate on, once its picture is in. */
   private resolvePlate(view: BuildingView): void {
-    const image = tierPlateImage(view.plateTier);
+    const image = view.building.used ? usedMarkImage() : tierPlateImage(view.plateTier);
     if (!view.plate || !image) {
       view.plateResolved = true;
       return;
@@ -1266,6 +1327,13 @@ export class YardBuildings {
    */
   private placePlate(view: BuildingView, plate: Sprite, on: boolean): void {
     const building = view.building;
+    if (building.used) {
+      plate.visible = on && plate.texture !== Texture.EMPTY;
+      plate.anchor.set(0.5, 1);
+      plate.position.set(building.centreX + view.offsetX, building.centreY - USED_MARK_LIFT + view.offsetY);
+      plate.scale.set(this.markScale);
+      return;
+    }
     plate.visible =
       on &&
       plate.texture !== Texture.EMPTY &&
@@ -1275,6 +1343,19 @@ export class YardBuildings {
     const [left, top] = tierPlateSpot(building.type, this.kind);
     plate.position.set(building.worldX + left + view.offsetX, building.worldY + top + view.offsetY);
     plate.scale.set(this.plateScale);
+  }
+
+  /** Stands Brukkarg's flag on a special tower, wherever it is and at the plate's size; gone once it is rubble. */
+  private placeFlag(view: BuildingView, flag: BrukkargFlag, on: boolean): void {
+    const texture = this.textures.get(flag.image);
+    if (texture && flag.sprite.texture !== texture) flag.sprite.texture = texture;
+    const building = view.building;
+    flag.sprite.visible =
+      on && texture !== null && texture !== undefined && view.damageStep < 4 && building.condition !== BuildingCondition.DESTROYED;
+    if (!flag.sprite.visible) return;
+    flag.sprite.position.set(building.worldX + FLAG_SPOT.x + view.offsetX, building.worldY + FLAG_SPOT.y + view.offsetY);
+    // Flown away from the tower, so its cloth never lies over the picture.
+    flag.sprite.scale.set(-FLAG_SCALE * this.plateScale, FLAG_SCALE * this.plateScale);
   }
 
   /* ── Hit flash, for a live battle (#63) ─────────────────────────────── */
@@ -1290,6 +1371,19 @@ export class YardBuildings {
     if (!view || !view.resolved) return;
     view.top.blendMode = on ? "add" : "normal";
     view.top.tint = on ? 0xffffff : this.tintOf(view);
+  }
+
+  /**
+   * The world box a building's picture and its moving parts fill now, and the
+   * depth key just in front of them, or null while its picture is on the way:
+   * where the Goo Jam's goo sticks.
+   */
+  pictureSpot(id: number): { readonly box: Rect; readonly depth: number } | null {
+    const view = this.byId.get(id);
+    if (!view || !view.resolved) return null;
+    const box = unionRect([view.top, ...view.anims.map((layer) => layer.sprite)].map(spriteBox));
+    // Over a fortification's front (+4), inside the building's own eight keys.
+    return box ? { box, depth: view.top.zIndex + 4.5 } : null;
   }
 
   /* ── Frozen, for a live battle (beta 10) ──────────────────────────── */
@@ -1360,7 +1454,10 @@ export class YardBuildings {
 
   /** The tint a building is drawn with: its damage step's, warmed while a visitor can help it. */
   private tintOf(view: BuildingView): number {
-    return litTint(DAMAGE_TINTS[view.damageStep] ?? 0xffffff, this.helpLit.get(view.building.id) ?? 0);
+    // The Christmas present's "ruin" is only the box torn open (beta 13): no battle dirt on it.
+    const step = view.building.type === CHRISTMAS_GIFT_TYPE ? 0 : view.damageStep;
+    const own = view.flag && step < 4 ? view.flag.tints[step] : undefined;
+    return litTint(own ?? DAMAGE_TINTS[step] ?? 0xffffff, this.helpLit.get(view.building.id) ?? 0);
   }
 
   /** Puts a building's help light on its sprites: the tint, and the glow's strength or its going. */

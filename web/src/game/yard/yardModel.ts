@@ -1,4 +1,7 @@
+import { isEventYardId } from "@/api/eventYards";
+import { giftYardMargin, holdsChristmasGift } from "@/game/gift/christmasGift";
 import type { BaseLoadResponse, BuildingData, Resources } from "@/api/types";
+import { brukkargPowersOf, type BrukkargPowers } from "@/game/combat/rules/brukkarg";
 import { MUSHROOM_TYPE } from "@/game/combat/rules/damagePercent";
 import { landFeatureEffect, landFeatureOf, type LandFeatureId } from "@/game/combat/rules/landFeatures";
 import { caveState, caveYardMargin } from "@/game/inferno/cave";
@@ -20,6 +23,7 @@ import {
   type Rect,
   type YardBounds,
 } from "./YardGrid";
+import { usedTrapRecords } from "./usedTraps";
 import { busyWorkers, sharperToolsMultiplier, workerCount } from "./workers";
 
 /**
@@ -76,6 +80,8 @@ export interface YardBuilding {
   readonly countdown: YardCountdown | null;
   /** The raw record, so the inspector can show fields this does not model. */
   readonly raw: BuildingData;
+  /** A used trap: sprung, waiting to be armed again (`usedTraps.ts`). Only ever on the player's own yard. */
+  readonly used?: true;
 }
 
 export interface YardCountdown {
@@ -223,6 +229,10 @@ export interface Yard {
   readonly savedAt: number;
   /** What the yard's scenery is scattered by ({@link scenerySeed}): the base's own, the same after every save. */
   readonly seed: number;
+  /** One of Brukkarg's event yards (901 to 915): it stands on the swamp ground, for whoever looks. */
+  readonly swamp?: boolean;
+  /** What Brukkarg War's yard gives its own Teslas and Lasers (`rules/brukkarg.ts`); absent everywhere else. */
+  readonly brukkarg?: BrukkargPowers;
 }
 
 /**
@@ -357,6 +367,11 @@ export interface ReadYardOptions {
    * though its load reads as an Inferno yard.
    */
   readonly wild?: boolean;
+  /**
+   * Adds the save's used traps (`usedTraps.ts`), for the player's own yard and
+   * planner only. Off by default, so no battle ever reads one.
+   */
+  readonly usedTraps?: boolean;
   /** Draw the plot edge even on a foreign yard: the tribe yard editor's (see `Yard.plotEdge`). */
   readonly plotEdge?: boolean;
 }
@@ -410,6 +425,8 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
     kind === "main" ? frostWatchMargin(frostChainOf(response)) : 0,
     // The Frostmaw portal stands far out north of the plot (`game/wasteland/FrozenRift.ts`).
     kind === "main" && frostChainOf(response)?.rift === true ? riftYardMargin(expansionLevel) : 0,
+    // The Christmas present stands east of the plot (beta 13, `game/gift/christmasGift.ts`).
+    kind === "main" && holdsChristmasGift(response.buildingdata) ? giftYardMargin(expansionLevel) : 0,
     // Moloch's Pit stands north of the Inferno yard's plot (beta 12, `game/inferno/pitText.ts`).
     // Only when the load carries the pit: the Inferno load leaves it out while the server's `INFERNO_NEXT` is off.
     inferno && !foreign && (response as { pit?: unknown }).pit != null ? pitYardMargin(expansionLevel) : 0,
@@ -430,8 +447,14 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
   const health = response.buildinghealthdata ?? {};
   const buildings: YardBuilding[] = [];
 
-  for (const [key, raw] of Object.entries(response.buildingdata ?? {})) {
+  const used = new Set<BuildingData>(options.usedTraps && !foreign ? usedTrapRecords(response) : []);
+  const records: [string, BuildingData][] = [
+    ...Object.entries(response.buildingdata ?? {}),
+    ...[...used].map((raw): [string, BuildingData] => [String(raw.id), raw]),
+  ];
+  for (const [key, raw] of records) {
     if (!raw || typeof raw.t !== "number") continue;
+    const isUsed = used.has(raw);
 
     const id = typeof raw.id === "number" ? raw.id : Number(key);
     const x = Number(raw.X) || 0;
@@ -441,11 +464,13 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
     const stored = typeof raw.l === "number" ? raw.l : 1;
     const level = typeof raw.cB === "number" && raw.cB > 0 ? 0 : stored;
 
-    const hp = raw.hp ?? health[String(id)] ?? null;
+    // A used trap is not damaged: the 0 it went off with is not its health.
+    const hp = isUsed ? null : (raw.hp ?? health[String(id)] ?? null);
     // Full health at the level the battle and repairs read (`repair.ts`
     // `healthLevelOf`): a Starter Kit building under its build has its kit level (#79).
     const maxHp = maxHealthOn(kind, raw.t, typeof raw.l === "number" && raw.l > 0 ? raw.l : level);
-    const condition = conditionOf(hp, maxHp);
+    // Its picture is the sprung one.
+    const condition = isUsed ? BuildingCondition.DESTROYED : conditionOf(hp, maxHp);
 
     const world = yardToWorld(bounds, x, y);
     const centre = footprintCentre(bounds, raw.t, x, y, kind);
@@ -471,6 +496,7 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
       maxHp,
       countdown: countdownOf(raw, savedAt, response.buildinghealthdata),
       raw,
+      ...(isUsed && { used: true as const }),
     });
   }
 
@@ -497,6 +523,7 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
     };
   });
 
+  const powers = brukkargPowersOf(response.baseid);
   return {
     bounds,
     expansionLevel,
@@ -531,6 +558,8 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
     buildTime: sharperToolsMultiplier(response.storedata, response.currenttime ?? savedAt),
     savedAt,
     seed: scenerySeed(response.baseid),
+    ...(isEventYardId(response.baseid) && { swamp: true }),
+    ...(powers && { brukkarg: powers }),
   };
 };
 

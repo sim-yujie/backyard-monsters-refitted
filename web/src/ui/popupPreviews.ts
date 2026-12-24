@@ -1,10 +1,18 @@
 import type { StarterKitActions } from "@/api/yardStarterKit";
+import { TROJAN_TRIBE } from "@/game/trojan/trojanHorse";
+import { raidResultPopup } from "@/ui/raid/RaidScreens";
 import { artUrl } from "@/artUrl";
 import { currentWeekend, setWeekendCheckin, weekendCheckin, weekendNow, type WeekendRun } from "@/game/weekend";
+import { monsterEntry } from "@/game/monsters/monsterCatalogue";
+import type { LoginTip } from "@/game/loginPrompt/loginTips";
 import type { YardUiBinding } from "@/game/yard/YardStore";
+import { ArtState, resolveArt } from "@/game/yard/buildingArt";
+import { CHRISTMAS_GIFT_TYPE, GIFT_TRIBE } from "@/game/gift/christmasGift";
+import { GiftLetter } from "@/ui/gift/GiftLetter";
 import { openAnnouncement } from "@/ui/announcements/AnnouncementDialog";
 import { openWhatsNew } from "@/ui/events/WhatsNewDialog";
 import { openWeekendPopup } from "@/ui/events/weekendUi";
+import { openLoginPrompt } from "@/ui/loginPrompt/LoginPrompt";
 import { openLevelUp } from "@/ui/yard/HudStatus";
 import { StarterKitPicker } from "@/ui/yard/StarterKitPicker";
 import { openWorkersBusyBox, type WorkersBusyModel } from "@/ui/yard/WorkersBusyBox";
@@ -24,6 +32,41 @@ type Close = () => void;
 /** "Level up!" (or the Inferno's) at a two-figure level: `__levelUp(level?, inferno?)`. */
 export const previewLevelUp = (modal: HTMLElement, level = 24, inferno = false): Close => {
   const popup = openLevelUp(modal, level, inferno);
+  return () => popup.close();
+};
+
+/** The Christmas present's letter (beta 13) to the longest name from the longest tribe: `__giftLetter()`. */
+export const previewGiftLetter = (modal: HTMLElement): Close => {
+  const picture = resolveArt(CHRISTMAS_GIFT_TYPE, 1, ArtState.DEFAULT)?.top.url ?? "";
+  const letter = new GiftLetter("WWWWWWWWWWWW", "Legionnaire", artUrl(picture), {
+    onUnwrap: () => undefined,
+    onClose: () => undefined,
+  }).mount(modal);
+  return () => letter.close();
+};
+
+/**
+ * A trap's closing letter (beta 13) at its busiest, after a yard that did not
+ * hold, or `held`; the present's, or the `horse`'s: `__trapLetter(held?, horse?)`.
+ */
+export const previewTrapLetter = (modal: HTMLElement, held = false, horse = false): Close => {
+  const popup = raidResultPopup(
+    {
+      id: "r_preview",
+      tribe: horse ? TROJAN_TRIBE : GIFT_TRIBE,
+      at: 0,
+      defended: held,
+      health: held ? 0.96 : 0.42,
+      stolen: held ? { r1: 0, r2: 0, r3: 0, r4: 0 } : { r1: 12_345_678, r2: 9_876_543, r3: 8_765_432, r4: 7_654_321 },
+      shiny: 0,
+      damaged: held ? [1, 2] : Array.from({ length: 48 }, (_, id) => id),
+      housedLost: held ? 0 : 120,
+      ...(horse ? {} : { from: "Legionnaire" }),
+    },
+    held ? null : { price: 1_250, blocked: null, buy: async () => null },
+    () => undefined,
+    "WWWWWWWWWWWW",
+  ).mount(modal);
   return () => popup.close();
 };
 
@@ -52,6 +95,20 @@ export const previewAnnouncement = (modal: HTMLElement): Close => {
     claim: () => new Promise(() => undefined),
     openShop: () => undefined,
   });
+  return () => popup.close();
+};
+
+/**
+ * The login tip (beta 13): `__loginTip()`, a monster with a long name and its
+ * building; `__loginUpgrade()`, a building with a long name and its levels.
+ */
+export const previewLoginTip = (modal: HTMLElement, upgrade = false): Close => {
+  const tip = (
+    upgrade
+      ? { kind: "upgrade", building: { id: 1, type: 115, level: 5 }, monster: null, from: 5, to: 6 }
+      : { kind: "hatchery", building: { id: 1, type: 13, level: 3 }, monster: monsterEntry("C17") }
+  ) as unknown as LoginTip;
+  const popup = openLoginPrompt(modal, { tip, onGo: () => undefined, onClose: () => undefined });
   return () => popup.close();
 };
 

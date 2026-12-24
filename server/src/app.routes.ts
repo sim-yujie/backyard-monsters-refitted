@@ -44,6 +44,7 @@ import {
   announcementImageLimiter,
   profileReadLimiter,
   profileWriteLimiter,
+  showcaseLimiter,
   photoUploadLimiter,
   photoReportLimiter,
   profilePhotoLimiter,
@@ -51,13 +52,17 @@ import {
   blueprintCreateLimiter,
   blueprintWriteLimiter,
   blueprintReadLimiter,
+  conversationLimiter,
   mailStatusLimiter,
   modReportsLimiter,
   mailFindPlayerLimiter,
   waveReadLimiter,
   waveNextLimiter,
   waveSurrenderLimiter,
+  waveAnswerLimiter,
   frostSeenLimiter,
+  loginTipLimiter,
+  serviceKeyLimiter,
 } from "./middleware/rateLimiters.js";
 import { Status } from "./enums/StatusCodes.js";
 
@@ -98,14 +103,15 @@ import { infernoView } from "./controllers/inferno/infernoView.js";
 import { infernoPit } from "./controllers/inferno/pitState.js";
 import { wastelandDevAttack, wastelandHelp, wastelandHelpedSeen, wastelandState, wastelandThanksSeen } from "./controllers/wasteland/wasteland.js";
 import { wastelandAnswer, wastelandAttackStart, wastelandYardView } from "./controllers/wasteland/wastelandAttack.js";
+import { loginTipClaim, loginTipQuiet, loginTipShown } from "./controllers/loginTip/loginTip.js";
 import { krampusNoticeSeen } from "./controllers/wasteland/krampusNotice.js";
 import { yardRoute } from "./controllers/yard/yardRoute.js";
 import { hccPeek } from "./controllers/yard/hccPeek.js";
 import { getNeighbours } from "./controllers/maproom/getNeighbours.js";
 import { getMapRoom1 } from "./controllers/maproom/getMapRoom1.js";
 import { presence, stayProtected } from "./controllers/maproom/presence.js";
-import { waveNextController, waveStatusController, waveSurrenderController } from "./controllers/events/waveEvents.js";
-import { raidDevDue, raidDevFrostChain, raidDevTrojan, raidEngage, raidFinish, raidFrequency, raidPrepare, raidStart, raidTrojan } from "./controllers/raid/raid.js";
+import { waveAnswerController, waveNextController, waveStatusController, waveSurrenderController } from "./controllers/events/waveEvents.js";
+import { raidDevDue, raidDevFrostChain, raidDevGift, raidDevTrojan, raidEngage, raidFinish, raidFrequency, raidGift, raidPrepare, raidStart, raidTrojan } from "./controllers/raid/raid.js";
 import { raidFrostChainSeen } from "./controllers/raid/frostChainSeen.js";
 import { botCheck, botCheckAnswer, botCheckForce, devCheckEnabled } from "./controllers/maproom/botCheck.js";
 import { turnstileReport, turnstileStatus } from "./controllers/maproom/turnstileCheck.js";
@@ -129,6 +135,7 @@ import { saveBookmarks } from "./controllers/maproom/v2/saveBookmarks.js";
 import { getMessageTargets } from "./controllers/mail/getMessageTargets.js";
 import { getMessageThreads } from "./controllers/mail/getMessageThreads.js";
 import { getMessageThread } from "./controllers/mail/getMessageThread.js";
+import { getAttacks, getConversation, getConversations, reportPlayerMessage } from "./controllers/mail/conversations.js";
 import { sendMessage } from "./controllers/mail/sendMessage.js";
 import { requestTruce } from "./controllers/mail/requestTruce.js";
 import { reportMessageThread } from "./controllers/mail/reportMessageThread.js";
@@ -159,6 +166,7 @@ import { mountBaiterRoutes } from "./controllers/baiter/routes.js";
 import { mountEventsRoutes } from "./controllers/events/routes.js";
 import { mountSupportRoutes } from "./controllers/support/routes.js";
 import { adminOnly, moderationEffects, mountAdminRoutes } from "./controllers/admin/routes.js";
+import { mountServiceRoutes } from "./controllers/service/routes.js";
 import { mountModReportsRoutes } from "./controllers/moderator/routes.js";
 import { removeChatLine, removeRecentChatLines } from "./services/chat/removeChatLines.js";
 import { mountAnnouncementRoutes } from "./controllers/announcements/routes.js";
@@ -175,6 +183,7 @@ import { clientTiming } from "./controllers/maproom/clientTiming.js";
 import { getAvailableWorlds } from "./controllers/leaderboards/getAvailableWorlds.js";
 import { getLeaderboards } from "./controllers/leaderboards/getLeaderboards.js";
 import { getEmpireBoard } from "./controllers/leaderboards/getEmpireBoard.js";
+import { getFameBoard } from "./controllers/leaderboards/getFameBoard.js";
 import { getAttackLogs } from "./controllers/attacklogs/getAttackLogs.js";
 
 
@@ -270,6 +279,10 @@ router.get("/api/:apiVersion/bm/inferno/state", apiVersion, verifyUserAuth, veri
 router.post("/api/:apiVersion/bm/inferno/korath/seen", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, korathSeen);
 // "Krampus unlocked" shown (patch 11.10, the Ice Throne's prize): the main yard's load stops asking for it.
 router.post("/api/:apiVersion/bm/wasteland/krampus/seen", apiVersion, verifyUserAuth, frostSeenLimiter, logRequest, krampusNoticeSeen);
+// The login tip (beta 13): about to open, and on the screen.
+router.post("/api/:apiVersion/bm/login-tip/claim", apiVersion, verifyUserAuth, loginTipLimiter, logRequest, loginTipClaim);
+router.post("/api/:apiVersion/bm/login-tip/shown", apiVersion, verifyUserAuth, loginTipLimiter, logRequest, loginTipShown);
+router.post("/api/:apiVersion/bm/login-tip/quiet", apiVersion, verifyUserAuth, loginTipLimiter, logRequest, loginTipQuiet);
 router.post("/api/:apiVersion/bm/inferno/attack/start", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, infernoAttackStart);
 router.get("/api/:apiVersion/bm/inferno/map", apiVersion, verifyUserAuth, verifyAccountStatus, infernoMap);
 router.get("/api/:apiVersion/bm/inferno/neighbours", apiVersion, verifyUserAuth, verifyAccountStatus, infernoNeighbours);
@@ -299,11 +312,14 @@ router.post("/api/:apiVersion/bm/raid/prepare", apiVersion, verifyUserAuth, logR
 router.post("/api/:apiVersion/bm/raid/start", apiVersion, verifyUserAuth, logRequest, raidStart);
 // The Trojan Horse's spring (#306 WP3): no warning, opens the fight at once; its own fight lands through `finish` above.
 router.post("/api/:apiVersion/bm/raid/trojan", apiVersion, verifyUserAuth, logRequest, raidTrojan);
+// The Christmas present (beta 13): unwrapped as the horse is sprung.
+router.post("/api/:apiVersion/bm/raid/gift", apiVersion, verifyUserAuth, logRequest, raidGift);
 router.post("/api/:apiVersion/bm/raid/finish", apiVersion, verifyUserAuth, logRequest, raidFinish);
 // Wave events (beta 10, Wild Monster Invasion): the event on now, and "Next wave"; a wave lands through `finish` above.
 router.get("/api/:apiVersion/bm/events/wave", apiVersion, verifyUserAuth, waveReadLimiter, waveStatusController);
 router.post("/api/:apiVersion/bm/events/wave/next", apiVersion, verifyUserAuth, waveNextLimiter, logRequest, waveNextController);
 router.post("/api/:apiVersion/bm/events/wave/surrender", apiVersion, verifyUserAuth, waveSurrenderLimiter, logRequest, waveSurrenderController);
+router.post("/api/:apiVersion/bm/events/wave/answer", apiVersion, verifyUserAuth, waveAnswerLimiter, logRequest, waveAnswerController);
 router.post("/api/:apiVersion/bm/raid/frequency", apiVersion, verifyUserAuth, logRequest, raidFrequency);
 // Frostmaw's scene seen (patch 11.1): its watchers faded in, so it does not come back on any device.
 router.post("/api/:apiVersion/bm/raid/frostchain/seen", apiVersion, verifyUserAuth, frostSeenLimiter, logRequest, raidFrostChainSeen);
@@ -335,6 +351,10 @@ if (devCheckEnabled()) {
 // DEV only, never mounted in production: a Trojan Horse now (#324).
 if (devCheckEnabled()) {
   router.post("/api/:apiVersion/bm/raid/dev/trojan", apiVersion, verifyUserAuth, logRequest, raidDevTrojan);
+}
+// DEV only, never mounted in production: a Christmas present now (beta 13).
+if (devCheckEnabled()) {
+  router.post("/api/:apiVersion/bm/raid/dev/gift", apiVersion, verifyUserAuth, logRequest, raidDevGift);
 }
 
 /**  ────────────────────────────────────────────────
@@ -382,10 +402,15 @@ router.get("/api/:apiVersion/player/getmessagethreads", apiVersion, verifyUserAu
 router.post("/api/:apiVersion/player/getmessagethread", apiVersion, verifyUserAuth, logRequest, getMessageThread);
 router.post("/api/:apiVersion/player/sendmessage", apiVersion, verifyUserAuth, playerMailLimiter, mailTruceRequestLimiter, logRequest, sendMessage);
 router.post("/api/:apiVersion/player/requesttruce", apiVersion, verifyUserAuth, truceRequestLimiter, logRequest, requestTruce);
+router.post("/api/:apiVersion/player/reportmessage", apiVersion, verifyUserAuth, chatReportLimiter, logRequest, reportPlayerMessage);
 router.post("/api/:apiVersion/player/reportmessagethread", apiVersion, verifyUserAuth, threadReportLimiter, logRequest, reportMessageThread);
 // Live mail (owner, beta 7): the game's check on a chat nudge or every so
 // often (not logged: it is frequent), and a moderator's find-any-player.
 router.get("/api/:apiVersion/player/mailstatus", apiVersion, verifyUserAuth, mailStatusLimiter, getMailStatus);
+// The chat's Messages tab and the Notice Board's "See all attacks" (beta 13, `controllers/mail/conversations.ts`).
+router.get("/api/:apiVersion/player/conversations", apiVersion, verifyUserAuth, conversationLimiter, getConversations);
+router.post("/api/:apiVersion/player/conversation", apiVersion, verifyUserAuth, conversationLimiter, getConversation);
+router.get("/api/:apiVersion/player/attacks", apiVersion, verifyUserAuth, conversationLimiter, getAttacks);
 router.post("/api/:apiVersion/player/mail/findplayer", apiVersion, verifyUserAuth, mailFindPlayerLimiter, logRequest, findMailPlayer);
 
 /**  ────────────────────────────────────────────────
@@ -469,6 +494,8 @@ router.get("/api/:apiVersion/worlds", publicReadLimiter, getAvailableWorlds);
 router.get("/api/:apiVersion/leaderboards", publicReadLimiter, getLeaderboards);
 // The leaderboard by empire points (beta.4, `services/leaderboard/empireBoard.ts`): the top 100 and the caller's own row.
 router.get("/api/:apiVersion/leaderboards/empire", apiVersion, verifyUserAuth, verifyAccountStatus, leaderboardLimiter, getEmpireBoard);
+// The monthly "Most helpful" list (beta 13, `services/fame/fameBoard.ts`): fame received this month.
+router.get("/api/:apiVersion/leaderboards/fame", apiVersion, verifyUserAuth, verifyAccountStatus, leaderboardLimiter, getFameBoard);
 router.get("/api/:apiVersion/attacklogs", verifyUserAuth, attackLogsLimiter, getAttackLogs);
 
 /**  ────────────────────────────────────────────────
@@ -540,6 +567,12 @@ router.post("/api/:apiVersion/clienttiming", apiVersion, verifyUserAuth, clientT
 mountAdminRoutes(router);
 
 /**  ────────────────────────────────────────────────
+* 📦 The service account's limited key (`controllers/service/routes.ts`): bug report tickets,
+* approved replies and maintenance, and nothing else. 404 to anyone without the key.
+* ──────────────────────────────────────────────── */
+mountServiceRoutes(router, { em: () => postgres.em.fork(), limiter: serviceKeyLimiter });
+
+/**  ────────────────────────────────────────────────
 * 📦 The game's Reports window for moderators (`controllers/moderator/routes.ts`):
 * the dashboard's moderation inbox, narrowed: Close, Warn, Mute up to 7 days.
 * ──────────────────────────────────────────────── */
@@ -585,6 +618,7 @@ mountProfileRoutes(router, {
     upload: photoUploadLimiter,
     report: photoReportLimiter,
     image: profilePhotoLimiter,
+    showcase: showcaseLimiter,
   },
   filter: sharedWordFilter,
 });

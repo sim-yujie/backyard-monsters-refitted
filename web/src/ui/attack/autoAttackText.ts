@@ -2,7 +2,7 @@ import type { AutoAttackPlanResponse, PlanShortfall, PlanSummary, RepeatAllowanc
 import { ApiError, NetworkError } from "@/api/http";
 import { championName, monsterName } from "@/ui/attack/ArmyPanel";
 import { BOMBS } from "@/game/combat/rules";
-import { bombSize } from "./AttackWindow";
+import { bombSize } from "./bombSize";
 import { formatShort } from "@/ui/format";
 
 /**
@@ -38,8 +38,8 @@ export const planSourceText = (plan: PlanSummary, baseid: string, nowSeconds: nu
   return `Repeats your attack on ${where}, ${agoText(nowSeconds - plan.recordedAt)}`;
 };
 
-/** The resources a catapult flings. */
-const RESOURCE_WORDS: Readonly<Record<number, string>> = { 1: "twigs", 2: "pebbles", 3: "putty" };
+/** What a catapult flings, by resource: goo is the Goo Jam (beta 13). */
+const RESOURCE_WORDS: Readonly<Record<number, string>> = { 1: "twigs", 2: "pebbles", 3: "putty", 4: "goo jam" };
 
 /**
  * "Catapult, big twigs": one of the Catapult's shots in words (screen

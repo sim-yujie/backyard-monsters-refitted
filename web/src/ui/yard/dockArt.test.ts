@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DOCK_ART, DOCK_ART_LOOKS, dockArtPath, isDockArt, paintDisc, paintDockButton } from "./dockArt";
+import { DOCK_ART, DOCK_WORDS, dockArtPath, isDockArt, paintDisc, paintDockButton } from "./dockArt";
 
 /** A WebP's width and height from its header (VP8, VP8L or VP8X). */
 const webpSize = (file: string): [number, number] => {
@@ -21,23 +21,21 @@ const webpSize = (file: string): [number, number] => {
 const BIG = new Set(["build", "stop", "attack", "collect"]);
 const sideFor = (name: string): number => (BIG.has(name) ? 88 : 72) * 3;
 
-describe("the dock's painted buttons (owner, 15 Dec 2026: names stamped into the rim, no signs)", () => {
-  it("ships every button in the one look, square, at 3x the phone's disc", () => {
-    for (const look of DOCK_ART_LOOKS) {
-      for (const name of DOCK_ART) {
-        const file = `${process.cwd()}/public${dockArtPath(look, name)}`;
-        const [width, height] = webpSize(file);
-        expect([width, height], `${look}/${name}`).toEqual([sideFor(name), sideFor(name)]);
-      }
+describe("the dock's painted buttons (owner, 15 Dec 2026; straight words, 20 Dec 2026)", () => {
+  it("ships every button, square, at 3x the phone's disc, each with one short word", () => {
+    for (const name of DOCK_ART) {
+      const [width, height] = webpSize(`${process.cwd()}/public${dockArtPath(name)}`);
+      expect([width, height], name).toEqual([sideFor(name), sideFor(name)]);
+      expect(DOCK_WORDS[name], name).toMatch(/^[A-Z][a-z]{2,8}$/);
     }
   });
 
-  it("holds the 13 the owner named, plus Stop and the other yards' buttons", () => {
+  it("holds the 12 left of those the owner named (Mail went with beta 13), plus Stop and the other yards' buttons", () => {
     for (const name of ["map", "friends", "build", "more", "collect", "board"])
       expect(isDockArt(name), name).toBe(true);
     // The Monsters button left the dock (owner, 15 Dec 2026): no picture for it.
     expect(isDockArt("monsters")).toBe(false);
-    for (const name of ["layout", "goals", "defences", "mail", "alliance", "reports", "daydream"])
+    for (const name of ["layout", "goals", "defences", "alliance", "reports", "daydream"])
       expect(isDockArt(name), name).toBe(true);
     // A friend's yard's Prev and Next have their words on the rim too.
     expect(isDockArt("friend-prev")).toBe(true);
@@ -45,29 +43,40 @@ describe("the dock's painted buttons (owner, 15 Dec 2026: names stamped into the
     expect(isDockArt("events")).toBe(false);
   });
 
-  it("puts the Modern picture on the disc in both looks and hides the sign, not the word", () => {
+  it("puts the picture and its word on the disc, the button's own name unchanged", () => {
     const button = document.createElement("button");
     const disc = document.createElement("span");
+    const badge = document.createElement("span");
     const label = document.createElement("span");
     label.className = "yard-dock__label";
-    label.textContent = "Mail";
+    label.textContent = "Notice Board";
+    disc.append(badge);
     button.append(disc, label);
-    paintDockButton(button, disc, "mail");
+    paintDockButton(button, disc, "board");
     expect(button.classList.contains("yard-dock__button--painted")).toBe(true);
     expect(disc.classList.contains("yard-dock__disc--painted")).toBe(true);
-    expect(disc.style.getPropertyValue("--dock-art-modern")).toBe('url("/ui/dock/modern/mail.webp")');
-    // One interface (owner, 17 Dec 2026): no Classic picture.
-    expect(disc.style.getPropertyValue("--dock-art-classic")).toBe("");
-    // The word is still the button's text: its accessible name.
-    expect(button.textContent).toBe("Mail");
-    paintDisc(disc, "stop");
-    expect(disc.dataset["art"]).toBe("stop");
-    expect(disc.style.getPropertyValue("--dock-art-modern")).toBe('url("/ui/dock/modern/stop.webp")');
+    expect(disc.style.getPropertyValue("--dock-art")).toBe('url("/ui/dock/bare/board.webp")');
+    const word = disc.querySelector<HTMLElement>(".yard-dock__word")!;
+    expect(word.textContent).toBe("Board");
+    // The plate is for the eye: the hidden text is the button's name, and a badge is over the plate.
+    expect(word.getAttribute("aria-hidden")).toBe("true");
+    expect(label.textContent).toBe("Notice Board");
+    expect(disc.lastElementChild).toBe(badge);
   });
 
-  it("shows the Modern picture under every skin (owner, 17 Dec 2026: one interface)", () => {
+  it("a button that changes what it does changes its one word (Build, Stop)", () => {
+    const disc = document.createElement("span");
+    paintDisc(disc, "build");
+    paintDisc(disc, "stop");
+    expect(disc.dataset["art"]).toBe("stop");
+    expect([...disc.querySelectorAll(".yard-dock__word")].map((one) => one.textContent)).toEqual(["Stop"]);
+    expect(disc.style.getPropertyValue("--dock-art")).toBe('url("/ui/dock/bare/stop.webp")');
+  });
+
+  it("shows the words straight at 11 px on a phone and 13 px elsewhere", () => {
     const css = readFileSync(`${process.cwd()}/src/ui/styles/dock-art.css`, "utf8");
-    expect(css).not.toMatch(/data-skin="flash"|--dock-art-classic/);
-    expect(css).toMatch(/yard-dock__disc--painted[^{]*\{[^}]*background: var\(--dock-art-modern\)/);
+    expect(css).not.toMatch(/data-skin="flash"/);
+    expect([...css.matchAll(/--dock-word: (\d+)px/g)].map((one) => one[1])).toEqual(["13", "11"]);
+    expect(css).toMatch(/yard-dock__disc--painted[^{]*\{[^}]*background: var\(--dock-art\)/);
   });
 });

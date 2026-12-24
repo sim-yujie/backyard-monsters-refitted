@@ -35,6 +35,14 @@ const txEm = {
     return row;
   },
   flush: async () => {},
+  // The main row's own catch-up (the trap re-arm) also reads the database: nothing there.
+  tryFlush: async () => {},
+  find: async () => [],
+  execute: async () => [],
+  createQueryBuilder: () => {
+    const query = { select: () => query, where: () => query, execute: async () => [] };
+    return query;
+  },
 };
 
 mock.module("../../server.js", () => ({
@@ -434,6 +442,81 @@ describe("Apply, the trap re-arm and mushrooms (#263)", () => {
     expect(answer.body.placed).toBe(1);
     expect(clear(saved()[0]!)).toBe(true);
     expect(answer.body.mushrooms).toEqual(mainSave.mushrooms);
+  });
+});
+
+/** Used traps (owner, 22 Dec 2026) in layouts, and a page open since before Beta 13. */
+describe("used traps and layouts", () => {
+  const USED = { t: 24, X: 300, Y: 300, at: 5, id: 8 };
+  const HALL = { id: 0, t: 14, x: 0, y: 0 };
+
+  test("Apply moves a used trap with the layout and it stays used", async () => {
+    mainSave.firedtraps = [USED];
+    const answer = await run(applyLayout, { data: layout([HALL, { id: 8, t: 24, x: 200, y: 300 }]) });
+    expect(answer.status).toBe(200);
+    expect(answer.body.moved).toBe(1);
+    expect(mainSave.firedtraps).toEqual([{ ...USED, X: 200 }]);
+    expect(answer.body.firedtraps).toEqual([{ ...USED, X: 200 }]);
+    expect(mainSave.buildingdata).not.toHaveProperty("8");
+  });
+
+  test("the same in an outpost", async () => {
+    outpostSave.firedtraps = [USED];
+    const data = layout([
+      { id: 1, t: 112, x: 0, y: -50 },
+      { id: 2, t: 20, x: 150, y: 150 },
+      { id: 3, t: 17, x: -200, y: 200 },
+      { id: 8, t: 24, x: 200, y: 300 },
+    ]);
+    const answer = await run(applyLayout, { data, baseid: OUTPOST_BASEID });
+    expect(answer.status).toBe(200);
+    expect(outpostSave.firedtraps).toEqual([{ ...USED, X: 200 }]);
+  });
+
+  test("a layout saved while the trap was armed still saves and applies once it is used, and back", async () => {
+    mainSave.firedtraps = [USED];
+    const data = layout([HALL, { id: 8, t: 24, x: 300, y: 300 }]);
+    expect((await run(saveLayout, { name: "x", data }, { slot: "0" })).status).toBe(200);
+    expect((await run(applyLayout, { data })).status).toBe(200);
+    mainSave.firedtraps = [];
+    (mainSave.buildingdata as Row)["8"] = { id: 8, t: 24, X: 200, Y: 200 };
+    expect((await run(applyLayout, { data })).status).toBe(200);
+    expect((mainSave.buildingdata as Record<string, Row>)["8"]).toMatchObject({ X: 300, Y: 300 });
+  });
+
+  test("an old page's Apply leaves out a used trap: it stays, and nothing may cover it", async () => {
+    mainSave.firedtraps = [USED];
+    expect((await run(applyLayout, { data: layout([{ ...HALL, x: 50, y: 50 }]) })).status).toBe(200);
+    expect(mainSave.firedtraps).toEqual([USED]);
+    const covered = await run(applyLayout, { data: layout([{ ...HALL, x: 220, y: 220 }]) });
+    expect(covered.status).toBe(400);
+    expect(String(covered.body.error)).toContain("Refresh the page");
+    expect(mainSave.firedtraps).toEqual([USED]);
+  });
+
+  test("an old page's Re-arm arms the used trap itself, once, under the main row's lock", async () => {
+    mainSave.firedtraps = [USED];
+    mainSave.buildinghealthdata = { "8": 0 };
+    const traps = JSON.stringify([{ t: 24, x: 300, y: 300 }]);
+    const answer = await run(rearmTraps, { traps });
+    expect(answer.status).toBe(200);
+    expect(answer.body.ids).toEqual([8]);
+    expect(locked).toEqual([7]);
+    expect(mainSave.firedtraps).toEqual([]);
+    expect((mainSave.buildingdata as Row)["8"]).toEqual({ id: 8, t: 24, X: 300, Y: 300 });
+    expect(mainSave.buildinghealthdata).toEqual({});
+    const pool = structuredClone(mainSave.resources);
+    expect((await run(rearmTraps, { traps })).status).toBeGreaterThanOrEqual(400);
+    expect(mainSave.resources).toEqual(pool);
+  });
+
+  test("an old page's Re-arm is refused while the yard is attacked", async () => {
+    mainSave.firedtraps = [USED];
+    mainSave.attackid = 42;
+    mainSave.attacks = [{ starttime: now() - 30 }];
+    const answer = await run(rearmTraps, { traps: JSON.stringify([{ t: 24, x: 300, y: 300 }]) });
+    expect(answer.status).toBe(409);
+    expect(mainSave.firedtraps).toEqual([USED]);
   });
 });
 

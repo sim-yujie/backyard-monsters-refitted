@@ -6,7 +6,7 @@ import { ApplyLayoutSchema } from "../../schemas/YardPlannerSchemas.js";
 import { currentExpansion } from "../../services/yardplanner/layoutGeometry.js";
 import { syncBaseValue, syncDerivedLevels } from "../../services/yard/derivedLevels.js";
 import { nextBuildingId } from "../../services/yard/build.js";
-import { TROJAN_HORSE_TYPE } from "../../game-data/buildingFootprints.js";
+import { SERVER_PROP_TYPES } from "../../game-data/buildingFootprints.js";
 import { moveMushroomsOffBuildings } from "../../services/yard/mushrooms.js";
 import {
   isDecoration,
@@ -20,6 +20,7 @@ import {
   checkNodesOwned,
   checkNodePlacement,
   checkStoragePlacements,
+  checkUsedTrapsClear,
   parsePayload,
   unplacedBuildings,
 } from "../../services/yardplanner/validateLayout.js";
@@ -28,6 +29,7 @@ import type { JsonObject } from "../../types/JsonObject.js";
 import type { Save } from "../../database/models/save.model.js";
 import type { User } from "../../database/models/user.model.js";
 import type { KoaController } from "../../utils/KoaController.js";
+import { liveFiredTraps, withUsedTraps } from "../../services/yardplanner/firedTraps.js";
 import { onPlannerYard } from "./plannerYard.js";
 
 /**
@@ -78,6 +80,10 @@ import { onPlannerYard } from "./plannerYard.js";
  * decorations, inside the plot. The storing happens first, so one Apply can
  * lift a flag into the drawer and put a stored flag down elsewhere.
  *
+ * Used traps (Beta 13, `services/yardplanner/firedTraps.ts`) move as buildings
+ * do and stay used. A page from before Beta 13 does not list them: they then
+ * stay where they are, and a layout that puts something on one is refused.
+ *
  * With a `baseid` naming one of the caller's Map Room 2 outposts it applies
  * the layout to that outpost, charging the main pool (`plannerYard.ts`); with
  * the caller's Inferno `baseid`, to the Inferno yard. Moves are all or
@@ -102,7 +108,9 @@ const applyTo = (save: Save, raw: unknown, now: number) => {
   const body = ApplyLayoutSchema.parse(raw ?? {});
   const payload = parsePayload(body.data);
 
-  checkNodesOwned(payload.nodes, save.buildingdata);
+  // Used traps are part of the layout like any building (Beta 13).
+  const standing = withUsedTraps(save);
+  checkNodesOwned(payload.nodes, standing);
 
   const unplaced = unplacedBuildings(payload.nodes, save.buildingdata);
   if (unplaced.length > 0) throw layoutUnplacedErr(unplaced);
@@ -111,7 +119,9 @@ const applyTo = (save: Save, raw: unknown, now: number) => {
   // Academy 80).
   const kind = yardKindOf(save);
   const expansion = currentExpansion(save.storedata, kind);
-  checkNodePlacement(payload.nodes, expansion, save.buildingdata, kind);
+  checkNodePlacement(payload.nodes, expansion, standing, kind);
+  const used = liveFiredTraps(save);
+  checkUsedTrapsClear(used, payload.nodes, payload.fromStorage ?? [], kind);
 
   // Decoration storage is the main yard's alone: an outpost or the Inferno
   // takes nothing out of it.
@@ -135,10 +145,18 @@ const applyTo = (save: Save, raw: unknown, now: number) => {
 
   for (const node of payload.nodes) {
     const building = buildingdata[String(node.id)] as BuildingData | undefined;
-    if (!building) continue;
-    // The Trojan Horse never moves through Apply, even if a forged layout
+    if (!building) {
+      const trap = used.find((one) => one.id === node.id);
+      if (trap && (trap.X !== node.x || trap.Y !== node.y)) {
+        trap.X = node.x;
+        trap.Y = node.y;
+        moved++;
+      }
+      continue;
+    }
+    // The Trojan Horse (or the Christmas present) never moves through Apply, even if a forged layout
     // lists it (`docs/design/trojan-horse.md` §7, issue #324).
-    if (Number(building.t) === TROJAN_HORSE_TYPE) continue;
+    if (SERVER_PROP_TYPES.has(Number(building.t))) continue;
     if (Number(building.X) === node.x && Number(building.Y) === node.y) continue;
 
     buildingdata[String(node.id)] = { ...building, X: node.x, Y: node.y };
@@ -146,6 +164,7 @@ const applyTo = (save: Save, raw: unknown, now: number) => {
   }
 
   save.buildingdata = buildingdata;
+  if (used.length > 0) save.firedtraps = used;
   save.buildinghealthdata = storage.buildinghealthdata;
   save.researchdata = storage.researchdata;
   moveMushroomsOffBuildings(save);
@@ -161,6 +180,7 @@ const applyTo = (save: Save, raw: unknown, now: number) => {
     stored: storage.stored,
     placed: storage.placed,
     buildingdata,
+    firedtraps: used,
     buildinghealthdata: storage.buildinghealthdata,
     researchdata: storage.researchdata,
     resources: save.resources,

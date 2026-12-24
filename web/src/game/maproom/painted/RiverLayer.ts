@@ -1,4 +1,5 @@
 import { BufferImageSource } from "pixi.js";
+import { WORLD_HEIGHT, WORLD_WIDTH } from "@/config";
 import { mapRoomGrid } from "@/game/HexGrid";
 import { quality, type Quality } from "@/game/quality";
 import type { CellRange } from "../zones";
@@ -199,9 +200,17 @@ const inside = (range: CellRange, outer: CellRange, margin: number): boolean =>
   range.minRow - margin >= outer.minRow &&
   range.maxRow + margin <= outer.maxRow;
 
-const overlaps = (area: CellRange, other: CellRange | null): boolean =>
-  other !== null &&
-  !(area.maxCol < other.minCol || area.minCol > other.maxCol || area.maxRow < other.minRow || area.minRow > other.maxRow);
+/** Whether real cells `area` lie in a range of view cells, on any lap it touches (`wrap.ts`). */
+const overlaps = (area: CellRange, other: CellRange | null): boolean => {
+  if (other === null) return false;
+  // `area` may itself reach a few cells past the world's edge, so the laps next to the view's count too.
+  const across = spanMeets(area.minCol, area.maxCol, other.minCol, other.maxCol, WORLD_WIDTH);
+  return across && spanMeets(area.minRow, area.maxRow, other.minRow, other.maxRow, WORLD_HEIGHT);
+};
+
+/** Whether min..max, repeated every `size`, meets low..high. */
+const spanMeets = (min: number, max: number, low: number, high: number, size: number): boolean =>
+  min + Math.ceil((low - max) / size) * size <= high;
 
 /** The world rectangle round a range of cells (a cell's width and height past its outer centres). */
 export const worldRectOf = (range: CellRange): WorldRect => {

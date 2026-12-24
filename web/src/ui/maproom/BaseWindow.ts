@@ -7,6 +7,7 @@ import { championPortrait, monsterPortrait, showPortrait, type Portrait } from "
 import { agoText, catapultLabel, feeLabel, movesLineText, puttyAmount } from "@/ui/attack/autoAttackText";
 import { icon as lineIcon } from "@/ui/maproom1/icons";
 import { championName } from "@/ui/attack/ArmyPanel";
+import { championHealthBar, championHealthWords } from "@/ui/attack/championHealthBar";
 import { formatAmount, formatCompact } from "@/ui/format";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
@@ -60,6 +61,8 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, 
 
 /** A phone on its side: the base window's columns scroll on their own (base-window.css). */
 const PHONE_SIDEWAYS_QUERY = "(min-width: 620.02px) and (max-height: 500px)";
+/** A computer or a tablet: the base's column and the plan's side by side, both tall. */
+const WIDE_QUERY = "(min-width: 620.02px) and (min-height: 500.02px)";
 
 /** The smallest a long name is drawn before its longest word may break after all. */
 export const NAME_MIN_PX = 12;
@@ -205,6 +208,10 @@ export class BaseWindow {
   private readonly side: HTMLElement;
   /** A phone on its side (the layout whose columns scroll), or null without matchMedia. */
   private readonly sideways: MediaQueryList | null;
+  /** The base's column (left). */
+  private readonly about: HTMLElement;
+  /** A computer or a tablet (the two columns side by side), or null without matchMedia. */
+  private readonly wide: MediaQueryList | null;
 
   constructor(options: BaseWindowOptions) {
     this.options = options;
@@ -221,6 +228,7 @@ export class BaseWindow {
       className: "yard-card base-window kit win-maproom",
       onClose: () => {
         this.sideways?.removeEventListener("change", this.onSidewaysChange);
+        this.wide?.removeEventListener("change", this.onSidewaysChange);
         this.observer?.disconnect();
         this.nameWidth?.disconnect();
         this.stopHints();
@@ -239,6 +247,7 @@ export class BaseWindow {
     this.chips = make("div", "yard-card__chips base-window__chips");
 
     const about = make("section", "yard-card__about base-window__about");
+    this.about = about;
     about.append(this.head, this.chips, parts.flinger, parts.attackNote, parts.more);
 
     // ── Right: the plan, the price or the status ──
@@ -287,6 +296,8 @@ export class BaseWindow {
     // scrolls, one line over the plates so it never scrolls out of sight.
     this.sideways = typeof window.matchMedia === "function" ? window.matchMedia(PHONE_SIDEWAYS_QUERY) : null;
     this.sideways?.addEventListener("change", this.onSidewaysChange);
+    this.wide = typeof window.matchMedia === "function" ? window.matchMedia(WIDE_QUERY) : null;
+    this.wide?.addEventListener("change", this.onSidewaysChange);
     this.placeMeter();
 
     // The plates' own classes, so the phone layout can tell them apart.
@@ -540,8 +551,28 @@ export class BaseWindow {
     this.chips.hidden = this.chips.childElementCount === 0;
 
     this.arrangeSide(kind, payload);
+    this.placeState(kind);
     this.arrangeFoot(kind);
     this.observer?.takeRecords();
+  }
+
+  /**
+   * A tribe camp on a computer or a tablet (owner, 21 Dec 2026, layout A):
+   * the camp's health and what the plan is short of stand in the camp's own
+   * column under its name, which was mostly empty; the plan's column keeps
+   * the plan, its army and Repeats left. A phone keeps them over the army.
+   */
+  private placeState(kind: BaseKind): void {
+    const left = kind === "camp" && (this.wide?.matches ?? false);
+    this.popup.element.classList.toggle("base-window--state-left", left);
+    if (left) {
+      if (this.bar.parentElement !== this.about) this.about.append(this.bar, this.barCaption, this.sideNote);
+    } else if (this.bar.parentElement !== this.side) {
+      this.side.prepend(this.bar, this.barCaption);
+      const meter = this.repeat?.meter;
+      if (meter && meter.parentElement === this.side) meter.before(this.sideNote);
+      else this.side.append(this.sideNote);
+    }
   }
 
   private arrangeSide(kind: BaseKind, payload: MapCell | undefined): void {
@@ -645,7 +676,13 @@ export class BaseWindow {
     grid.setAttribute("aria-label", "The army Repeat attack sends");
     for (const champion of plan.champions) {
       const picture = championPortrait(championByType(champion.t) ?? `G${champion.t}`, champion.l, "icon");
-      grid.append(this.tile(picture, championName(champion.t), `Lv ${champion.l}`, "base-window__tile--champion"));
+      const tile = this.tile(picture, championName(champion.t), `Lv ${champion.l}`, "base-window__tile--champion");
+      const health = championHealthBar(champion);
+      if (health) {
+        tile.append(health);
+        tile.title += `, ${championHealthWords(champion)}`;
+      }
+      grid.append(tile);
     }
     const monsters = Object.entries(plan.monsters).filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1]);
     for (const [id, count] of monsters) {
@@ -664,7 +701,7 @@ export class BaseWindow {
       tile.append(resourceIcon(resourceKeyOf(bomb?.resource ?? 1), { decorative: true, realm: "surface" }));
       const caption = make("span", "yard-card__caption");
       // "Big twigs", not "Big" alone (neon r2: a bare size read as a price).
-      caption.append(make("span", "yard-card__count", catapultLabel(id).replace(/^Catapult, /, "").replace(/^./, (c) => c.toUpperCase())));
+      caption.append(make("span", "yard-card__count", catapultLabel(id).replace(/^Catapult, | jam$/g, "").replace(/^./, (c) => c.toUpperCase())));
       tile.append(caption);
       tile.title = catapultLabel(id);
       grid.append(tile);

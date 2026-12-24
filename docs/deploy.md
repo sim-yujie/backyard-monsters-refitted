@@ -9,7 +9,8 @@ time; after that, an update takes about five minutes.
 There are two halves:
 
 - **The game page** (what players open in their browser) lives on **Vercel**.
-  Vercel rebuilds it by itself every time new code is pushed to GitHub.
+  The GitHub-connected example below rebuilds on push. For bymrevamped.com,
+  use the manual process in [Releases](release.md).
 - **The game server** (accounts, yards, attacks, chat, and the game art) lives
   on **one rented Linux server** (a "VPS"). On that server, Docker runs five
   small programs side by side:
@@ -224,6 +225,13 @@ For the owner's dashboard at `/admin`: `ADMIN_USER_IDS` is your own account
 number (several separated by commas). Left empty, the dashboard does not open
 for anyone (see `docs/design/admin-dashboard-api.md`).
 
+For the title "The Architect": `ARCHITECT_USER_ID` is the owner's own account
+number (one only). Left empty, nobody has it.
+
+For titles given to players by hand (`game-data/titles.ts` GIVEN_TITLES):
+`GIVEN_TITLES` holds `title-id:account number` pairs, several separated by
+commas (`winters-wrath:123`). Taking a pair out takes the title away.
+
 Save with Ctrl+O, Enter, then leave with Ctrl+X.
 
 Keep a copy of `production.env` somewhere safe off the server (a password
@@ -269,7 +277,7 @@ The game is live. It is a beta: tell players so wherever you announce it.
 
 When new code is on GitHub:
 
-- **The game page** updates by itself: Vercel rebuilds whenever the
+- **The GitHub-connected game page** updates by itself: Vercel rebuilds whenever the
   production branch changes. (Not so for bymrevamped.com: it is updated by
   hand, see below, and only at a release, see `docs/release.md`.)
 - **The game server** needs three commands on the VPS:
@@ -308,26 +316,15 @@ is restarted, so that restart is already held.
 
 ### Updating without GitHub (how bymrevamped.com is run now)
 
-The live game was first put online straight from a computer, not from
-GitHub: the server's `/opt/bymr` is a plain copy of the code (no `git`
-inside), and the Vercel project `bymrevamped` is not connected to a
-repository. To update, from Git Bash on your computer, in the main
-`backyard-monsters-refitted` folder, on the `main` branch (called `release` until 2 Nov 2026) at the new version tag, never `revamp`
-(see `docs/release.md`; put in your server's IP address and your ssh key's file name):
-
-```
-ssh -i ~/.ssh/<your-key> root@<server-ip> 'cd /opt/bymr/server && deploy/prod.sh exec -T backup bash /backup.sh'
-git archive --format=tar release | ssh -i ~/.ssh/<your-key> root@<server-ip> 'tar -x -C /opt/bymr'
-ssh -i ~/.ssh/<your-key> root@<server-ip> 'cd /opt/bymr/server && deploy/prod.sh up -d --build'
-ssh -i ~/.ssh/<your-key> root@<server-ip> 'cd /opt/bymr/server && deploy/prune-build-cache.sh'
-cd web && vercel link --yes --project bymrevamped --scope sim-yujies-projects && vercel deploy --prod --scope sim-yujies-projects
-```
-
-The first line takes a backup; the second copies the code over the old copy
-(`production.env`, the backups and the logs are not in the code, so they are
-kept); the third restarts the game server; the fourth clears Docker's build
-cache once the new server is healthy; the last rebuilds the game page.
-A file deleted from the code stays behind on the server; that is harmless.
+The live server uses a plain copy in `/opt/bymr`. Both Vercel projects
+are deployed manually. Follow [Releases](release.md) from the approved
+tag in the linked `main` checkout. The release script backs up the database,
+exports `server/` with `git archive` to stamp the version and exports
+`web/public/` into `server/page-pictures/`. Preserve `production.env`,
+backups and logs. Check deleted paths explicitly because overlaying a tar
+archive leaves old files in place. Apply the reviewed environment changes,
+rebuild and verify migrations and service health before pruning the build
+cache. Deploy the game page and info site from the same tagged checkout.
 
 If you later connect GitHub instead, set the Vercel project's **Root
 Directory** to `web` (it is empty now, because the page was sent from inside

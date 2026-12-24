@@ -32,6 +32,7 @@ import {
   muteLength,
   outcomeWords,
   plural,
+  isPrivateMessage,
   roomLabel,
   rowWords,
   lastSeenWords,
@@ -566,7 +567,7 @@ export class ReportsWindow {
       top.append(gone);
     } else if (line.filter?.hidden) {
       top.append(make("span", "mod-reports__removed", T.notInChat));
-    } else {
+    } else if (!isPrivateMessage(line.channel)) {
       top.append(this.removeButton(line, player));
     }
     const quote = make("blockquote", "");

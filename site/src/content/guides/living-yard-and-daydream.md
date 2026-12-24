@@ -1,9 +1,10 @@
 ---
 title: Your living yard and Daydream
-description: Weather, 4 looks and weather sounds for your main yard in Modern, and Daydream, to leave your yard on screen.
-order: 16
+description: Pick a look and weather for your yard or watch it at night.
+topic: Your yard
+order: 9
 icon: /images/guides/living-card.webp
-updated: 2026-12-19
+updated: 2026-12-23
 ---
 
 In the **Modern** look, your own main yard is alive: grass and flowers sway in the wind, butterflies and birds fly over, leaves blow past and rain leaves puddles. It is for looks only: the weather changes no fight, harvester or timer.
@@ -12,7 +13,7 @@ Only your own main yard in Modern. Classic, outposts, the Inferno and other play
 
 ## 1. Open Settings
 
-Tap your **account button** (top right), then **Settings ▸ Look and sound**. Scroll down to **Your yard**.
+Open **Settings**, then **Look and sound**. Scroll down to **Your yard**.
 
 <img class="narrow" src="/images/guides/living-settings.webp" alt="Settings, Look and sound tab: the Your yard rows Look, Daydream time, Weather and Weather sounds" width="720" height="557" loading="lazy">
 
@@ -38,13 +39,14 @@ Soft rain, wind, birds by day and insects by night. They play at the **sound eff
 
 ## Daydream
 
+<img class="illustration" src="/images/yard/daydream.webp" alt="" loading="lazy">
+
 Daydream keeps your yard on screen with no buttons, to leave on while you work or study.
 
 - Tap **More**, then **Daydream** (the moon). It is there in Modern, on your main yard.
 - Or wait: after 10 minutes without a tap, the **Still there?** warning offers **Switch to Daydream**.
 - Or do nothing: when the **Still there?** or **Stay protected?** countdown runs out on your main yard, the game goes into Daydream by itself instead of the away screen. Any tap, click or key brings you back.
 
-<img class="narrow" src="/images/guides/living-more.webp" alt="The More menu open, with the Daydream button (a moon) top left" width="720" height="856" loading="lazy">
 
 In Daydream:
 

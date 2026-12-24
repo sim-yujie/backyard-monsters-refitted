@@ -36,7 +36,9 @@ import { mountAdminWeekendRoutes } from "./weekend.js";
 import { mountAdminFrostRaidRoutes } from "./frostRaid.js";
 import { mountAdminInfernoRaidRoutes } from "./infernoRaid.js";
 import { mountAdminMaintenanceRoutes } from "./maintenance.js";
+import { mountAdminServiceAccountRoutes } from "./serviceAccount.js";
 import { mountAdminBotCheckSwitchRoutes } from "./botCheckSwitches.js";
+import { mountAdminPepeEmojiRoutes } from "./pepeEmojis.js";
 import { mountAdminTelegramBridgeRoutes } from "./telegramBridge.js";
 import { mountAdminBanWaveRoutes } from "./banWave.js";
 import { mountAdminStarFigureRoutes } from "./starFigures.js";
@@ -239,11 +241,14 @@ export const mountAdminRoutes = (router: Router): void => {
 
   // Maintenance switch: only the owner signs in, countdown for the rest (`maintenance.ts`).
   mountAdminMaintenanceRoutes(router, admin, adminOnly, () => postgres.em.fork());
+  // The service account's switch, spend and log (owner, 22 Dec 2026, `serviceAccount.ts`).
+  mountAdminServiceAccountRoutes(router, admin, adminOnly, () => postgres.em.fork());
 
   // The bot checks' on/off switches, on the Suspicious play tab (`botCheckSwitches.ts`).
   mountAdminBotCheckSwitchRoutes(router, admin, adminOnly, () => postgres.em.fork());
   // The global chat's Telegram bridge switch and state, on the Chat page (`telegramBridge.ts`).
   mountAdminTelegramBridgeRoutes(router, admin, adminOnly, () => postgres.em.fork());
+  mountAdminPepeEmojiRoutes(router, admin, adminOnly, () => postgres.em.fork());
 
   // The picture checks' cursor replays (beta 12, `botCheckReplays.ts`).
   mountAdminBotCheckReplayRoutes(router, admin, adminOnly, () => postgres.em.fork());

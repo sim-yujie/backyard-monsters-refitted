@@ -27,7 +27,6 @@ const WINDOWS: Record<string, readonly string[]> = {
   "monsters/BuildingWindow.ts": ["styles/monsters.css", "styles/monster-window.css"],
   "siege/SiegeScreen.ts": ["styles/monsters.css", "styles/siege.css"],
   "yard/ShopScreen.ts": ["styles/shop.css"],
-  "mail/MailboxScreen.ts": ["styles/mail.css"],
   "friends/FriendsScreen.ts": ["friends/friends.css"],
   "achievements/AchievementsScreen.ts": ["achievements/achievements.css"],
   "defences/DefencesScreen.ts": ["styles/defences.css"],

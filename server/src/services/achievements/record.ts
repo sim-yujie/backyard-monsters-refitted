@@ -8,7 +8,8 @@ import type { BuildingDataMap } from "../../types/BuildingData.js";
 import { tribeOfBase } from "../goals/counters.js";
 import { recordNotifications } from "../notifications/notifications.js";
 import { evaluateAchievements, type AchievementEvents, type AchievementView } from "./evaluate.js";
-import { needsBackfill, readAchievements, type Achievements, type AchievementsSave } from "./state.js";
+import { readPast } from "./past.js";
+import { needsBackfill, needsPast, readAchievements, type Achievements, type AchievementsSave } from "./state.js";
 
 /**
  * Achievements in the yard (`docs/design/achievements.md` §7.2, §7.3, §9.3,
@@ -209,6 +210,8 @@ export const VIEW_SAVE_FIELDS = [
   "outposts",
   "onboarding",
   "wmstatus",
+  "points",
+  "basevalue",
 ] as const satisfies readonly (keyof Save)[];
 
 /** The main save as {@link readView} reads it. */
@@ -216,7 +219,8 @@ export type ViewSave = Pick<Save, (typeof VIEW_SAVE_FIELDS)[number]>;
 
 /**
  * The evaluator's view of the main save (`evaluate.ts`), with the backfill's
- * reads of other rows only while the record still needs its backfill. Only
+ * reads of other rows only while the record still needs its backfill, and the
+ * counts from before beta 13 (`past.ts`) only until they are in it. Only
  * reads; the public view (`view.ts`) uses it for a record never worked out.
  */
 export const readView = async (
@@ -233,6 +237,9 @@ export const readView = async (
     mapversion: main.mapversion,
     outposts: main.outposts,
     onboarding: main.onboarding,
+    points: main.points,
+    basevalue: main.basevalue,
+    ...(needsPast(record) && { past: await readPast(em, main.userid) }),
   };
   if (!needsBackfill(record)) return view;
   return {

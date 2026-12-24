@@ -8,7 +8,7 @@
  * the daily login card, "Slow internet?", the owner's announcements, the
  * weekend pop-up, the support reminder, the achievement cards the load
  * brought, Korath unlocked, a team notice, "Call the repairman!" (dev:
- * `?damageWindow=1` still opens it), Bob's one-time tips and the Notice
+ * `?damageWindow=1` still opens it), Bob's one-time tips, the login tip and the Notice
  * Board's daily opening (its button still opens it). Nothing is
  * written as seen, here or on the server, and each still opens by hand (the
  * Events page, the Notice Board, News, Achievements, Settings' Quality, a "?" button).

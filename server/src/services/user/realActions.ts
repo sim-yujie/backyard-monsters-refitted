@@ -82,6 +82,7 @@ export const REAL_ACTION_YARD_PATHS: readonly string[] = [
   "repair",
   "repair/instant",
   "recycle",
+  "traps/arm",
   "juice",
   "bunker/fill",
   "bunker/remove",
@@ -227,9 +228,11 @@ export const REAL_ACTION_ROUTES: readonly RealActionRoute[] = [
   { method: "POST", path: "/api/:apiVersion/bm/raid/start" },
   // The Trojan Horse's spring (#306 WP3, issue #326): a click, same as the raid routes above.
   { method: "POST", path: "/api/:apiVersion/bm/raid/trojan" },
+  { method: "POST", path: "/api/:apiVersion/bm/raid/gift" },
   { method: "POST", path: "/api/:apiVersion/bm/raid/finish" },
   // A wave event's "Next wave" (beta 10): a click, same as the raid routes above.
   { method: "POST", path: "/api/:apiVersion/bm/events/wave/next" },
+  { method: "POST", path: "/api/:apiVersion/bm/events/wave/answer" },
   { method: "POST", path: "/api/:apiVersion/bm/events/wave/surrender" },
   { method: "POST", path: "/api/:apiVersion/bm/raid/frequency" },
   // The Frozen Wasteland's Call for help: a click that asks friends in.
@@ -327,6 +330,7 @@ export const NOT_REAL_ACTION_ROUTES: readonly string[] = [
   "POST /api/:apiVersion/bm/presence/turnstile/status",
   "POST /api/:apiVersion/bm/presence/turnstile",
   "POST /api/:apiVersion/player/getmessagethread",
+  "POST /api/:apiVersion/player/conversation",
   // A moderator looking up a player to mail (beta 7).
   "POST /api/:apiVersion/player/mail/findplayer",
   "POST /alliance/searchalliances",
@@ -344,6 +348,9 @@ export const NOT_REAL_ACTION_ROUTES: readonly string[] = [
   // Marked seen.
   "POST /api/:apiVersion/bm/inferno/korath/seen",
   "POST /api/:apiVersion/bm/wasteland/krampus/seen",
+  "POST /api/:apiVersion/bm/login-tip/claim",
+  "POST /api/:apiVersion/bm/login-tip/shown",
+  "POST /api/:apiVersion/bm/login-tip/quiet",
   "POST /api/:apiVersion/bm/raid/frostchain/seen",
   "POST /api/:apiVersion/bm/wasteland/helped/seen",
   "POST /api/:apiVersion/bm/wasteland/thanks/seen",
@@ -351,6 +358,7 @@ export const NOT_REAL_ACTION_ROUTES: readonly string[] = [
   "POST /api/:apiVersion/bm/notifications/readall",
   // Reports.
   "POST /api/:apiVersion/bm/chat/report",
+  "POST /api/:apiVersion/player/reportmessage",
   "POST /api/:apiVersion/player/reportmessagethread",
   "POST /api/:apiVersion/bugreport",
   "POST /api/:apiVersion/bugreport/guest",
@@ -361,6 +369,7 @@ export const NOT_REAL_ACTION_ROUTES: readonly string[] = [
   "POST /api/:apiVersion/bm/presence/check/dev",
   "POST /api/:apiVersion/bm/raid/dev/due",
   "POST /api/:apiVersion/bm/raid/dev/trojan",
+  "POST /api/:apiVersion/bm/raid/dev/gift",
   "POST /api/:apiVersion/bm/raid/dev/frostchain",
   "POST /api/:apiVersion/bm/wasteland/dev/attack",
 ];

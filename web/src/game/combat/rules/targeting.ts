@@ -1,6 +1,7 @@
-import { STORAGE_TYPES, TARGET_GROUP, flyerMode, isLootable } from "./stats.js";
+import { STORAGE_TYPES, TARGET_GROUP, flyerMode, isLootable, towerStats } from "./stats.js";
+import type { CombatTargetKind } from "./types.js";
 import { distanceSquared, isMainTarget } from "./yard.js";
-import type { EngineBuilding, EngineYard } from "./yard.js";
+import type { BuildingClass, EngineBuilding, EngineYard } from "./yard.js";
 
 /**
  * Who may shoot whom, and what a creep walks towards.
@@ -271,6 +272,29 @@ export const BUNKER_TYPES: readonly number[] = [22, 128];
 
 /** `MONSTERBUNKER.isBunkerBuilding` (`client/scripts/MONSTERBUNKER.as`). */
 export const isBunker = (type: number): boolean => BUNKER_TYPES.includes(type);
+
+/** The Stronghold (`GuardTower`), which fights on in a Goo Jam as in the Jars (owner). */
+export const STRONGHOLD_TYPE = 138;
+
+/**
+ * Whether a Goo Jam sticks to a building: every tower that fights, Inferno
+ * towers and Spurtz Cannons too, and both bunkers; never the Stronghold. A
+ * tower being built or upgraded is silent already and has nothing to stop.
+ */
+export const canJam = (
+  building: {
+    readonly type: number;
+    readonly level: number;
+    readonly kind: BuildingClass;
+    readonly busy: boolean;
+  },
+  yardKind: CombatTargetKind,
+): boolean => {
+  if (building.kind !== "tower" || building.type === STRONGHOLD_TYPE) return false;
+  if (isBunker(building.type)) return true;
+  if (building.busy) return false;
+  return towerStats(building.type, building.level, yardKind)?.damage !== undefined;
+};
 
 /** What a caller must tell the rules about state the yard does not carry. */
 export interface TargetContext {

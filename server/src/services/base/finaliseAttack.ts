@@ -717,6 +717,8 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
     after: outcome.buildinghealthdata,
     bombs: bombs.charges,
     damage: outcome.damage,
+    damageBefore,
+    damageAfter: landedDamage,
   });
 
   logger.info("Finalised {username}'s abandoned attack on base {baseid} at tick {tick}", {

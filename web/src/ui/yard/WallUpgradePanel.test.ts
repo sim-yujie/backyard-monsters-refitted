@@ -153,7 +153,9 @@ describe("wallUpgradePanel", () => {
     levelButton(harness, 5).click();
 
     const short = harness.root.querySelector(".planner-cost__row--short");
-    expect(short?.textContent).toContain("short");
+    expect(short?.textContent).toContain("needed — you hold 40,000");
+    // No separate shortfall figure: "40,000, 960,000 short" read as one number (owner, 21 Dec).
+    expect(short?.textContent).not.toContain("short");
     expect(harness.confirm.disabled).toBe(true);
     expect(harness.confirm.title).toContain("cannot afford");
     harness.confirm.click();
@@ -411,7 +413,7 @@ describe("wallUpgradePanel picking", () => {
     expect(chip.querySelector(".planner-walls__cost-value")?.textContent).toBe("30K");
     expect(chip.classList.contains("planner-walls__cost--short")).toBe(true);
     expect(chip.title).toContain("30,000");
-    expect(chip.title).toContain("5,000 short");
+    expect(chip.title).toBe("30,000 pebbles needed — you hold 25,000");
     // No "Instant" time chip: a wall batch always finishes on payment (owner, 18 Dec).
     expect(harness.container.querySelector(".planner-walls__cost--time")).toBeNull();
   });

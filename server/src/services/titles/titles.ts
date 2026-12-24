@@ -3,9 +3,12 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { infernoConfig } from "../../config/InfernoConfig.js";
 import { playerAchievementsAnswer } from "../../controllers/achievements/player.js";
 import { EVENTS, type EventDefinition } from "../../game-data/events/events.js";
-import { TITLES, titleById, titlesInPlay, type TitleDef, type TitleGroup, type TitleRule } from "../../game-data/titles.js";
+import { FOUNDER_JOINED_BEFORE, TITLES, titleById, titlesInPlay, type TitleDef, type TitleGroup, type TitleRule } from "../../game-data/titles.js";
+import { WINNER_TITLES, winnerTitleById } from "../../game-data/winnerTitles.js";
 import { logger } from "../../utils/logger.js";
 import { titleRarity, type TitleRarity } from "./rarity.js";
+import { givenTitlesOf, heldStaffTitle, staffTitlesOf } from "./staffTitles.js";
+import { winsOf, type TitleWin } from "./winners/winnerStore.js";
 
 /**
  * Player titles (beta 12, `game-data/titles.ts`): which a player has earned,
@@ -22,6 +25,13 @@ import { titleRarity, type TitleRarity } from "./rarity.js";
  *
  * SHOWN = `bym.player_profile.title`, set only to a title the player earned
  * ({@link showTitle}); another player's profile shows it as stored.
+ *
+ * WINNER TITLES (`game-data/winnerTitles.ts`) are apart: only a settled
+ * event's stored places prove one (`winners/`), read here and never worked out.
+ *
+ * Staff titles (The Architect, Warden) are neither earned nor stored: the
+ * role is asked each time (`staffTitles.ts`). Titles given by hand (Winter's
+ * Wrath) work the same way, from the server's `GIVEN_TITLES` setting.
  *
  * LOAD: the title list is read only when the player opens their own title
  * picker or sets a title: one query of index lookups on primary keys that
@@ -43,6 +53,8 @@ export interface TitleView {
   earned: boolean;
   /** Unix seconds it was first seen earned; earned only. */
   earnedAt?: number;
+  /** A winner title's place and event, once won. */
+  win?: TitleWin;
 }
 
 /** The shown title as profiles carry it. */
@@ -51,6 +63,8 @@ export interface ShownTitle {
   name: string;
   /** How many players hold it, as a colour (`rarity.ts`): the client only colours. */
   rarity: TitleRarity;
+  /** A winner title's place and event, the line under it. */
+  win?: TitleWin;
 }
 
 export interface TitleList {
@@ -67,6 +81,16 @@ export const ladderTops = (prefix: string, events: readonly EventDefinition[] = 
 
 /** `LIKE` patterns for wave event runs (`wmi1-<start>`). */
 const runPatterns = (events: readonly string[]): string[] => events.map((event) => `${event.replace(/[%_\\]/g, "")}-%`);
+
+/** Founder: players whose main yard was made before `cutOff`; everybody while it is null. */
+export const founderSource = (cutOff: string | null): { table: string; where: string; params: unknown[] } =>
+  cutOff === null
+    ? { table: `bym."user"`, where: `true`, params: [] }
+    : {
+        table: `(SELECT u.userid, s.created_at AS joined FROM bym."user" u JOIN bym.save s ON s.basesaveid = u.save_basesaveid) AS main`,
+        where: `main.joined < ?::timestamptz`,
+        params: [cutOff],
+      };
 
 /**
  * Where a rule's proof lives: one table and the test on its rows, the
@@ -118,6 +142,14 @@ export const ruleSource = (
         where: `(main.achievements->'c'->(?::text)) IS NOT NULL`,
         params: [String(rule.id)],
       };
+    case "fame":
+      return {
+        table: `(SELECT receiver_userid AS userid, count(*) AS fame FROM bym.fame GROUP BY receiver_userid) AS famed`,
+        where: `famed.fame >= ?`,
+        params: [rule.need],
+      };
+    case "founder":
+      return founderSource(FOUNDER_JOINED_BEFORE);
   }
 };
 
@@ -129,19 +161,24 @@ export const ruleSql = (rule: TitleRule, events: readonly EventDefinition[] = EV
   return { sql: `EXISTS (SELECT 1 FROM ${source.table} WHERE userid = ? AND ${source.where})`, params: source.params };
 };
 
-/** Title ids whose achievement the player has earned, as the Achievements window counts them. */
-const achievementTitles = async (em: EntityManager, userid: number, titles: readonly TitleDef[], now: Date): Promise<string[]> => {
-  const wanted = titles.filter((title) => title.rule.kind === "achievement");
-  if (wanted.length === 0) return [];
+/** The achievements the player has earned, as the Achievements window counts them; none when they cannot be read. */
+export const earnedAchievements = async (em: EntityManager, userid: number, now: Date = new Date()): Promise<ReadonlySet<number>> => {
   try {
     const answer = await playerAchievementsAnswer(em, { userid }, Math.floor(now.getTime() / 1000));
     const list = (answer.body as { achievements?: { id: number; status: string }[] }).achievements ?? [];
-    const earned = new Set(list.filter((entry) => entry.status === "earned").map((entry) => entry.id));
-    return wanted.filter((title) => title.rule.kind === "achievement" && earned.has(title.rule.id)).map((title) => title.id);
+    return new Set(list.filter((entry) => entry.status === "earned").map((entry) => entry.id));
   } catch (error) {
     logger.warn(`Titles: achievements of ${userid} could not be read: ${String(error)}`);
-    return [];
+    return new Set();
   }
+};
+
+/** Title ids whose achievement the player has earned. */
+const achievementTitles = async (em: EntityManager, userid: number, titles: readonly TitleDef[], now: Date): Promise<string[]> => {
+  const wanted = titles.filter((title) => title.rule.kind === "achievement");
+  if (wanted.length === 0) return [];
+  const earned = await earnedAchievements(em, userid, now);
+  return wanted.filter((title) => title.rule.kind === "achievement" && earned.has(title.rule.id)).map((title) => title.id);
 };
 
 /**
@@ -212,28 +249,55 @@ const shownTitleId = async (em: EntityManager, userid: number): Promise<string |
   return row?.title ?? null;
 };
 
+/** The winner titles, won ones marked, as the list's first entries. */
+const winnerViews = (wins: Awaited<ReturnType<typeof winsOf>>): TitleView[] =>
+  WINNER_TITLES.map(({ id, name, how }) => {
+    const win = wins.get(id);
+    return {
+      id,
+      name,
+      how,
+      group: "event",
+      rarity: "winner",
+      earned: win !== undefined,
+      ...(win && { earnedAt: win.endedAt, win: { place: win.place, event: win.event } }),
+    };
+  });
+
 /**
- * The player's own title list: every title in play in the catalogue's order,
+ * The player's own title list: the winner titles, then every title in play in the catalogue's order,
  * earned or not, and the shown one. A title out of play (`INFERNO_NEXT` off)
- * is listed only for a player who already holds it.
+ * is listed only for a player who already holds it. Staff titles and given
+ * ones come first, and only for who holds them: nobody else learns of them here.
  */
 export const readTitleList = async (em: EntityManager, userid: number, now: Date = new Date()): Promise<TitleList> => {
-  const [earned, shown] = await Promise.all([earnedTitles(em, userid, now), shownTitleId(em, userid)]);
+  const [earned, shown, staff, wins] = await Promise.all([
+    earnedTitles(em, userid, now),
+    shownTitleId(em, userid),
+    staffTitlesOf(em, userid),
+    winsOf(em, userid),
+  ]);
+  const given = givenTitlesOf(userid);
   const inPlay = new Set(titlesInPlay(infernoConfig.next).map((title) => title.id));
   return {
-    titles: TITLES.filter((title) => inPlay.has(title.id) || earned.has(title.id)).map((title) => {
-      const at = earned.get(title.id);
-      return {
-        id: title.id,
-        name: title.name,
-        how: title.how,
-        group: title.group,
-        rarity: titleRarity(title.id),
-        earned: at !== undefined,
-        ...(at !== undefined && { earnedAt: at }),
-      };
-    }),
-    shown: shown && earned.has(shown) ? shown : null,
+    titles: [
+      ...staff.map(({ id, name, how, group }): TitleView => ({ id, name, how, group, rarity: "staff", earned: true })),
+      ...given.map(({ id, name, how, group }): TitleView => ({ id, name, how, group, rarity: "legendary", earned: true })),
+      ...winnerViews(wins),
+      ...TITLES.filter((title) => inPlay.has(title.id) || earned.has(title.id)).map((title): TitleView => {
+        const at = earned.get(title.id);
+        return {
+          id: title.id,
+          name: title.name,
+          how: title.how,
+          group: title.group,
+          rarity: titleRarity(title.id),
+          earned: at !== undefined,
+          ...(at !== undefined && { earnedAt: at }),
+        };
+      }),
+    ],
+    shown: shown && (earned.has(shown) || wins.has(shown) || [...staff, ...given].some((title) => title.id === shown)) ? shown : null,
   };
 };
 
@@ -246,10 +310,12 @@ export const showTitle = async (
   titleId: string | null,
   now: Date = new Date(),
 ): Promise<ShowTitleResult> => {
-  if (titleId !== null) {
-    if (!titleById(titleId)) return { outcome: "unknown" };
-    const earned = await earnedTitles(em, userid, now);
-    if (!earned.has(titleId)) return { outcome: "notEarned" };
+  // A staff or given title nobody but its holder knows of is "unknown" to everyone else.
+  if (titleId !== null && !givenTitlesOf(userid).some((title) => title.id === titleId) && !(await heldStaffTitle(em, userid, titleId))) {
+    const winner = winnerTitleById(titleId) !== undefined;
+    if (!winner && !titleById(titleId)) return { outcome: "unknown" };
+    const held = winner ? await winsOf(em, userid) : await earnedTitles(em, userid, now);
+    if (!held.has(titleId)) return { outcome: "notEarned" };
   }
   await em.execute(
     `INSERT INTO bym.player_profile (userid, bio, photo_version, photo_hidden, upload_blocked, updated_at, title)
@@ -260,10 +326,30 @@ export const showTitle = async (
   return { outcome: "shown", shown: titleId };
 };
 
-/** A stored shown title as a profile carries it; null for none or one no longer in the catalogue. */
-export const shownTitleOf = (stored: string | null | undefined): ShownTitle | null => {
+/**
+ * A stored shown title as a profile carries it; null for none or one no
+ * longer in the catalogue. `win`: the player's win of it (`shownWinSql`);
+ * without one a winner title is not shown.
+ */
+export const shownTitleOf = (stored: string | null | undefined, win: TitleWin | null = null): ShownTitle | null => {
+  const winner = stored ? winnerTitleById(stored) : undefined;
+  if (winner) return win && { id: winner.id, name: winner.name, rarity: "winner", win };
   const title = stored ? titleById(stored) : undefined;
   return title ? { id: title.id, name: title.name, rarity: titleRarity(title.id) } : null;
+};
+
+/** The title `userid`'s profile shows: {@link shownTitleOf}, or a staff or given title while they hold it. */
+export const profileTitleOf = async (
+  em: EntityManager,
+  userid: number,
+  stored: string | null | undefined,
+  win: TitleWin | null = null,
+): Promise<ShownTitle | null> => {
+  if (!stored) return null;
+  const given = givenTitlesOf(userid).find((title) => title.id === stored);
+  if (given) return { id: given.id, name: given.name, rarity: "legendary" };
+  const staff = await heldStaffTitle(em, userid, stored);
+  return staff ? { id: staff.id, name: staff.name, rarity: "staff" } : shownTitleOf(stored, win);
 };
 
 /**

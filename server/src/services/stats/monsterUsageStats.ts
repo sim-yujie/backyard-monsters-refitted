@@ -1,6 +1,9 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
+import { PIT_FLOORS_OPEN } from "../../config/PitConfig.js";
 import { monsterStats } from "../../game-data/stats/monsterStats.js";
+import { WASTELAND_RINGS } from "../../game-data/events/wastelandNumbers.js";
+import { eventYardOrder } from "../../game-data/tribes/events/index.js";
 import { experiencePoints } from "../../game-data/stats/experiencePoints.js";
 import { MONSTER_NAMES } from "../../game-rules/combat/report.js";
 import { INFERNO_TRIBE_LEVEL_OFFSETS } from "../inferno/infernoTribes.js";
@@ -82,10 +85,10 @@ export interface CampLevelCount {
 }
 
 export interface TribeCount {
-  /** `mr2:kozu`, `mr1:legionnaire`, `inferno:moloch`, `descent:descent`. */
+  /** `mr2:kozu`, `mr1:legionnaire`, `inferno:moloch`, `descent:descent`, `event:brukwar`, `frostmaw:frostmaw`. */
   readonly key: string;
   readonly name: string;
-  readonly where: "Map Room 1" | "Map Room 2" | "Inferno" | "Descent";
+  readonly where: "Map Room 1" | "Map Room 2" | "Inferno" | "Descent" | "Event";
   readonly attacks: number;
   readonly players: number;
   /** The levels its camps can really have, lowest and highest. */
@@ -170,6 +173,11 @@ export const CAMP_KINDS: readonly Omit<TribeCount, "attacks" | "players" | "leve
     ] as const,
   },
   { key: "descent:descent", name: "Descent", where: "Descent" as const, range: [1, 13] as const },
+  // The big events' yards (owner, 23 Dec 2026), by yard, floor or ring.
+  { key: "event:brukwar", name: "Brukkarg War", where: "Event" as const, range: [1, eventYardOrder("brukwar").length] as const },
+  { key: "event:carnage", name: "Creature Carnage", where: "Event" as const, range: [1, eventYardOrder("carnage").length] as const },
+  { key: "frostmaw:frostmaw", name: "Frostmaw's Wasteland", where: "Event" as const, range: [1, WASTELAND_RINGS] as const },
+  { key: "inferno:pit", name: "The Pit", where: "Event" as const, range: [1, PIT_FLOORS_OPEN] as const },
 ];
 
 const n = (value: unknown): number => Number(value) || 0;

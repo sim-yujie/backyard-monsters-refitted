@@ -47,7 +47,7 @@ describe.skipIf(!dbName)("event yard store on a real database", () => {
   });
 
   test("a yard's state is written, then replaced by the next landing", async () => {
-    const first = { health: { 3: 10 }, destroyed: false, damage: 12, firstAttackedAt: 1_000, looted: { r1: 5 } };
+    const first = { health: { 3: 10 }, champions: { 3: 0, 5: 1200 }, destroyed: false, damage: 12, firstAttackedAt: 1_000, looted: { r1: 5 } };
     await writeYardState(em(), A, RUN, "901", first);
     expect(await readYardState(em(), A, RUN, "901")).toEqual(first);
     await writeYardState(em(), A, RUN, "901", { ...first, destroyed: true, damage: 100, looted: { r1: 9 } });

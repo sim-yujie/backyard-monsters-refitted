@@ -10,7 +10,8 @@ import { readOnboarding } from "../onboarding/state.js";
 import { STARTER_MONSTER } from "../yard/locker.js";
 import { MAP_ROOM_MAX_LEVEL, mapRoomLevel } from "../yard/mapRoom.js";
 import { levelOf, townHallLevel } from "../yardplanner/costs.js";
-import { needsBackfill, readAchievements, type Achievements, type AchievementStats } from "./state.js";
+import { playerLevelOf } from "../base/calculateBaseLevel.js";
+import { ACHIEVEMENTS_REV, needsBackfill, needsPast, readAchievements, type Achievements, type AchievementStats } from "./state.js";
 
 /**
  * Counting and unlocking achievements (`docs/design/achievements.md` §7, §8,
@@ -44,6 +45,18 @@ const CHAMPION_STATS: readonly [AchievementStat, number][] = [
   ["upgrade_champ3", 3],
 ];
 
+/** Full Cage (beta 13): the five champions a cage can hold, by save type (`championCatalogue.ts`). */
+const OWNED_STATS: readonly [AchievementStat, number][] = [
+  ["own_champ1", 1],
+  ["own_champ2", 2],
+  ["own_champ3", 3],
+  ["own_champ4", 4],
+  ["own_champ5", 5],
+];
+
+/** The first of beta 13's entries: the ones whose past is caught up (`past.ts`). */
+const FIRST_PAST_ID = 28;
+
 /** A fully evolved champion (`CHAMPIONCAGE.as:597`, `:807`, `:852`). */
 const CHAMPION_TOP_LEVEL = 6;
 
@@ -65,6 +78,11 @@ export interface AchievementView {
   outposts?: unknown[] | null;
   /** Read for its server-side counters only. */
   onboarding?: unknown;
+  /** The player's level is worked out from these two. */
+  points?: string | null;
+  basevalue?: string | null;
+  /** Only while the record's past is uncounted: what the game recorded before beta 13 (`past.ts`). */
+  past?: Partial<AchievementStats> | null;
   /** Backfill only: the `buildingdata` of each outpost the player owns. */
   outpostBuildings?: readonly (BuildingDataMap | null | undefined)[];
   /** Backfill only: any of the player's Map Room 1 Kozu tribes still marked destroyed. */
@@ -156,7 +174,15 @@ export const deriveStats = (view: AchievementView): Partial<AchievementStats> =>
     // only the server writes (a takeover adds one, losing one takes it off;
     // owner saves are refused, `config/OwnerSaveConfig.ts`).
     outposts: Array.isArray(view.outposts) ? view.outposts.length : 0,
+    // Beta 13: the level, and the counters Goals has kept since the tutorial.
+    level: playerLevelOf(view),
+    wildraids: counters.raidsSurvived,
+    mushrooms: counters.mushrooms,
+    goldmushrooms: counters.goldMushrooms,
+    bestbank: counters.bestBank,
+    baiterruns: counters.baiterRuns,
   };
+  for (const [stat, type] of OWNED_STATS) stats[stat] = championLevel(view.champion, type) > 0 ? 1 : 0;
   for (const [stat, type] of CHAMPION_STATS) {
     stats[stat] = championLevel(view.champion, type) >= CHAMPION_TOP_LEVEL ? 1 : 0;
   }
@@ -195,6 +221,9 @@ const LEVEL_STATS: readonly AchievementStat[] = [
   "loginstreak",
   "friends",
   "outposts",
+  // Beta 13: the running totals their own tables keep (`daily.ts`, `yardAction.ts`).
+  "eventsjoined",
+  "coinsspent",
 ];
 
 /** Raises each stat to `stats`' value where that is higher. */
@@ -210,10 +239,17 @@ export const achievementMet = (entry: AchievementDef, stats: AchievementStats): 
   return entry.mode === "any" ? entry.rules.some(met) : entry.rules.every(met);
 };
 
-/** Unlocks every available entry now met and not yet in `c`. */
-const unlockMet = (record: Achievements, now: number, backfill: boolean): AchievementUnlock[] => {
+/** `tribes` is Map Room 1's tribes, which `onboarding` counts, and the Map Room 2 camps counted here. */
+const countTribes = (stats: AchievementStats, view: AchievementView): void => {
+  const mr1 = Object.values(readOnboarding({ onboarding: view.onboarding }).counters.tribes).reduce((a, b) => a + b, 0);
+  raise(stats, { tribes: mr1 + stats.camps });
+};
+
+/** Unlocks every available entry (from number `from`) now met and not yet in `c`. */
+const unlockMet = (record: Achievements, now: number, backfill: boolean, from = 1): AchievementUnlock[] => {
   const unlocked: AchievementUnlock[] = [];
   for (const entry of availableAchievements()) {
+    if (entry.id < from) continue;
     const key = String(entry.id);
     if (record.c[key] !== undefined || !achievementMet(entry, record.s)) continue;
     record.c[key] = backfill ? { at: now, shiny: entry.shiny, backfill: 1 } : { at: now, shiny: entry.shiny };
@@ -234,6 +270,10 @@ const unlockMet = (record: Achievements, now: number, backfill: boolean): Achiev
  * rather than adds, so it is not counted twice. Unlocks only `events` bring
  * about are ordinary ones.
  *
+ * A record from before beta 13 (`rev`, `state.ts`) is caught up the same way,
+ * once: `view.past` and what the save shows unlock beta 13's entries marked
+ * `backfill`, so a player who did it all long ago gets one summary pop-up.
+ *
  * @param record - As read by `readAchievements`; not mutated.
  * @param view - The player's main save and, for the backfill, the extra reads.
  * @param now - Unix seconds.
@@ -248,13 +288,19 @@ export const evaluateAchievements = (
   const next = structuredClone(record);
   const unlocked: AchievementUnlock[] = [];
   raise(next.s, deriveStats(view));
+  const catchingUp = needsPast(next);
+  if (catchingUp) raise(next.s, view.past ?? {});
+  countTribes(next.s, view);
 
   const backfilling = needsBackfill(next);
   if (backfilling) {
     raise(next.s, backfillStats(view));
     unlocked.push(...unlockMet(next, now, true));
     next.backfilledAt = now;
+  } else if (catchingUp) {
+    unlocked.push(...unlockMet(next, now, true, FIRST_PAST_ID));
   }
+  if (catchingUp) next.rev = ACHIEVEMENTS_REV;
 
   for (const [stat, delta] of Object.entries(events) as [AchievementStat, number | undefined][]) {
     if (delta === undefined || !Number.isFinite(delta) || delta <= 0) continue;
@@ -264,6 +310,7 @@ export const evaluateAchievements = (
     }
     else next.s[stat] += add;
   }
+  countTribes(next.s, view);
   unlocked.push(...unlockMet(next, now, false));
 
   return {

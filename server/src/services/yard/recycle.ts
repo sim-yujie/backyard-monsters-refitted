@@ -1,6 +1,6 @@
 import { costOf, type YardKind } from "../../game-data/buildingCosts.js";
-import { TROJAN_HORSE_TYPE } from "../../game-data/buildingFootprints.js";
-import type { BuildingData, BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
+import { SERVER_PROP_TYPES } from "../../game-data/buildingFootprints.js";
+import type { BuildingData, BuildingDataMap, BuildingHealthData, FiredTrap } from "../../types/BuildingData.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import { pricingType, refundOf, type StorageCapSave } from "../base/economy/resourceBudget.js";
 import {
@@ -10,6 +10,7 @@ import {
   housingUsed,
 } from "../monsters/transferRules.js";
 import { hallName, TOWN_HALL_TYPE, yardKindOf, type ResourceAmounts } from "../yardplanner/costs.js";
+import { liveFiredTraps } from "../yardplanner/firedTraps.js";
 import { MAP_ROOM_TYPE, OBSERVATORY_TYPE } from "./buildingJobs.js";
 import { fundPurse, isSurfaceInferno, purseReport } from "./surfaceInferno.js";
 import { academyLevels, isMapRoom3Monsters } from "./catchUpMonsters.js";
@@ -36,6 +37,7 @@ import { siegeHold, siegeRecycleMessage } from "./siege.js";
  *   `researchdata["b<type>"]` (`InventoryManager.buildingStorageAdd`,
  *   `client/scripts/com/monsters/inventory/InventoryManager.as:13-21`); the
  *   two Wild Monster totems also keep their level in `"bl<type>"`;
+ * - a used trap: nothing ({@link recycleUsedTrap});
  * - a taunt or gift sign: nothing (`Recycle` → `RecycleC`, `:2521-2524`).
  *   No building type in the Map Room 2 props table is `rewarded`
  *   (`client/scripts/YARD_PROPS.as:7156` is the only mention, `false`), so the
@@ -48,7 +50,7 @@ import { siegeHold, siegeRecycleMessage } from "./siege.js";
  * - `mapRoom`: the Map Room, whose level is the map version (D16) — recycling
  *   it in the original left Map Room 2 (`client/scripts/BUILDING11.as:190-212`);
  * - `observatory`: the Observatory (150), the pass into an alliance;
- * - `trojanHorse`: the Trojan Horse (building 27) — the server places it and
+ * - `trojanHorse`: the Trojan Horse (building 27), or beta 13's Christmas present — the server places it and
  *   takes it away once it is sprung (`docs/design/trojan-horse.md` §7, #324);
  * - `busy`: a build, upgrade or fortify running (a build is cancelled, not
  *   recycled: WP3.3's `build/cancel`);
@@ -110,6 +112,8 @@ export interface RecycleSave extends StorageCapSave {
   /** The siege weapons: a Siege Factory holding one may not be recycled. */
   siege?: JsonObject | null;
   mapversion?: number;
+  /** The used traps, recycled for nothing back. */
+  firedtraps?: FiredTrap[] | null;
 }
 
 /** `report` of `POST /bm/yard/recycle`. */
@@ -184,7 +188,7 @@ const refuse = (save: RecycleSave, building: BuildingData, id: number, now: numb
   }
   // The server placed it and the server takes it away once it is sprung
   // (design §7 "Save protection", issue #324).
-  if (type === TROJAN_HORSE_TYPE) throw refused("trojanHorse", "That cannot be recycled.");
+  if (SERVER_PROP_TYPES.has(type)) throw refused("trojanHorse", "That cannot be recycled.");
   if (Boolean(building.cB) || Boolean(building.cU) || Boolean(building.cF)) {
     throw refused("busy", "Finish or cancel this building's job first.");
   }
@@ -277,6 +281,33 @@ export const cullAfterRemoving = (
   return { capacity, housed, culled };
 };
 
+/** What a recycle writes on the save. */
+interface RecycleSlices {
+  buildingdata: BuildingDataMap;
+  buildinghealthdata: BuildingHealthData;
+  firedtraps?: FiredTrap[];
+  researchdata?: JsonObject;
+  monsters?: JsonObject;
+  iresources?: JsonObject;
+}
+
+/**
+ * Recycles a used trap: nothing back (owner, 22 Dec 2026). With the usual half,
+ * recycling it and building a new one would cost half of arming it.
+ */
+const recycleUsedTrap = (save: RecycleSave, id: number) => {
+  const used = liveFiredTraps(save);
+  const { t } = used.find((trap) => trap.id === id)!;
+  const fit = fitCredit(save, {});
+  const report: RecycleReport = { id, t, refund: fit.credited, lost: fit.overflow, stored: null, culled: {} };
+  const slices: RecycleSlices = {
+    buildingdata: save.buildingdata ?? {},
+    buildinghealthdata: save.buildinghealthdata ?? {},
+    firedtraps: used.filter((trap) => trap.id !== id),
+  };
+  return { report, slices, credit: undefined };
+};
+
 /**
  * Recycles one building.
  *
@@ -288,6 +319,7 @@ export const cullAfterRemoving = (
 export const planRecycle = (save: RecycleSave, id: number, now: number) => {
   const key = String(id);
   const building = save.buildingdata?.[key];
+  if (!building && liveFiredTraps(save).some((trap) => trap.id === id)) return recycleUsedTrap(save, id);
   if (!building) throw yardBadRequestErr("That building is not in your yard.", { id });
   refuse(save, building, id, now);
 
@@ -321,7 +353,7 @@ export const planRecycle = (save: RecycleSave, id: number, now: number) => {
     }
   }
 
-  const slices = {
+  const slices: RecycleSlices = {
     buildingdata,
     buildinghealthdata,
     ...(researchdata && { researchdata }),

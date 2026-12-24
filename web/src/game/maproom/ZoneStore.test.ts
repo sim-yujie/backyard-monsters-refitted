@@ -54,6 +54,29 @@ const drain = async (store: ZoneStore, rounds = 40): Promise<void> => {
   }
 };
 
+describe("ZoneStore across the world's edge", () => {
+  it("asks for each zone once in real cells while the view goes over the edge and back, and reads them from both sides", async () => {
+    const time = clock();
+    const fetcher = okFetcher();
+    const store = new ZoneStore({ fetcher, now: time.now, random: () => 0.5 });
+    for (const col of [10, 0, -10, -25, -10, 0, 10, 790, 805]) {
+      store.ensureVisible({ minCol: col - 9, maxCol: col + 9, minRow: -5, maxRow: 5 });
+      for (let round = 0; round < 6; round++) {
+        time.advanceSeconds(1);
+        await drain(store);
+      }
+    }
+    const asked = fetcher.calls.map(([x, y]) => `${x},${y}`);
+    expect(new Set(asked).size).toBe(asked.length);
+    expect(fetcher.calls.every(([x, y]) => x >= 0 && x < 800 && y >= 0 && y < 800)).toBe(true);
+    expect(asked).toEqual(expect.arrayContaining(["0,0", "790,0", "0,790", "790,790"]));
+    expect(store.getCell(-1, -2)).toBe(store.getCell(799, 798));
+    expect(store.getCell(-1, -2)).toBeDefined();
+    expect(store.getCell(803, 1)).toBe(store.getCell(3, 1));
+    store.stop();
+  });
+});
+
 describe("ZoneStore", () => {
   let time: ReturnType<typeof clock>;
 

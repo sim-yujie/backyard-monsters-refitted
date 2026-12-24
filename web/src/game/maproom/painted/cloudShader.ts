@@ -154,11 +154,9 @@ ivec2 toOffset(vec2 qr) {
 const vec2 NEIGHBOURS[7] = vec2[7](vec2(0.0, 0.0),
   vec2(1.0, 0.0), vec2(1.0, -1.0), vec2(0.0, -1.0), vec2(-1.0, 0.0), vec2(-1.0, 1.0), vec2(0.0, 1.0));
 
-// A cell's distance into the fog; outside the world, as deep as it goes (the cloud runs on past it).
+// A view cell's distance into the fog: past the world's edge, the other side's (wrap.ts).
 float distanceOf(ivec2 cell) {
-  ivec2 size = ivec2(uWorldCells);
-  if (cell.x < 0 || cell.y < 0 || cell.x >= size.x || cell.y >= size.y) return DISTANCE_CAP;
-  return texelFetch(uFogDistance, cell, 0).r * 255.0;
+  return texelFetch(uFogDistance, cell - ivec2(uWorldCells) * ivec2(floor(vec2(cell) / uWorldCells)), 0).r * 255.0;
 }
 
 // The smoothed distance into the fog round the point h (hex units), in cells: its cell and the six

@@ -285,6 +285,17 @@ describe("a camp's plates by its damage (owner, 1 Dec 2026)", () => {
 });
 
 describe("Repeat attack in the window", () => {
+  it("each champion's tile shows its health as a bar with the percent, and nothing without figures", async () => {
+    const base = plan();
+    const withHealth = (champions: NonNullable<AutoAttackPlanResponse["plan"]>["champions"]) =>
+      plan({ plan: { ...base.plan!, champions } });
+    await show(camp(0), { answer: withHealth([{ t: 3, l: 6, hp: 21_000, max: 60_000 }, { t: 5, l: 2 }]) });
+    const tiles = [...document.querySelectorAll<HTMLElement>(".base-window__tile--champion")];
+    expect(tiles[0]!.querySelector(".champion-health")!.textContent).toBe("35%");
+    expect(tiles[0]!.title).toContain("21,000 / 60,000 health");
+    expect(tiles[1]!.querySelector(".champion-health")).toBeNull();
+  });
+
   it("no plan: no Repeat attack, the column says how to get one", async () => {
     const { plates, side } = await show(camp(0), { answer: plan({ plan: null, damage: 0 }) });
     expect(plates().map((one) => one.words)).toEqual(["Attack", "Look inside"]);
@@ -335,6 +346,63 @@ describe("Repeat attack in the window", () => {
   it("a camp scratched below 1% reads under full health, not 100%", async () => {
     const { root } = await show(camp(0), { answer: plan({ damage: 0, fresh: false }) });
     expect(root.querySelector(".base-window__bar-caption")?.textContent).toBe("<100%·Take over at 10%");
+  });
+});
+
+describe("a camp on a wide screen (owner, 21 Dec 2026, layout A)", () => {
+  /** A screen `width` by `height`: answers the window's own queries, and can be turned. */
+  const screen = (wide: boolean) => {
+    const heard = new Set<() => void>();
+    const state = { wide };
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      get matches() {
+        return query.includes("min-height: 500.02px") ? state.wide : false;
+      },
+      media: query,
+      addEventListener: (_: string, fn: () => void) => heard.add(fn),
+      removeEventListener: (_: string, fn: () => void) => heard.delete(fn),
+    }));
+    return {
+      turn(to: boolean) {
+        state.wide = to;
+        for (const fn of [...heard]) fn();
+      },
+      heard,
+    };
+  };
+  const short = plan({ canRepeat: false, missing: [{ kind: "monster", id: "C12", need: 6, have: 2 }] } as Partial<AutoAttackPlanResponse>);
+  const columnOf = (root: HTMLElement, selector: string) =>
+    root.querySelector(selector)?.closest(".base-window__about, .base-window__side")?.classList.contains("base-window__about") ? "camp" : "plan";
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("health and what is missing under the camp's name; the army and Repeats left with the plan", async () => {
+    screen(true);
+    const { root } = await show(camp(45), { answer: short });
+    expect(columnOf(root, ".base-window__bar")).toBe("camp");
+    expect(columnOf(root, ".base-window__bar-caption")).toBe("camp");
+    expect(columnOf(root, ".base-window__side-note")).toBe("camp");
+    expect(columnOf(root, ".base-window__army")).toBe("plan");
+    expect(columnOf(root, ".auto-attack-meter")).toBe("plan");
+  });
+
+  it("a phone keeps them in the plan's column, in the old order, and a turn moves them both ways", async () => {
+    const page = screen(false);
+    const { root, base } = await show(camp(45), { answer: short });
+    const order = () => [...root.querySelector(".base-window__side")!.children].map((one) => one.className.split(" ").find((name) => /bar$|caption|side-body|side-note|meter$/.test(name))).filter(Boolean);
+    const before = order();
+    expect(before[0]).toBe("yard-card__bar");
+    page.turn(true);
+    expect(columnOf(root, ".base-window__bar")).toBe("camp");
+    page.turn(false);
+    expect(order()).toEqual(before);
+    base.close();
+    expect(page.heard.size).toBe(0);
+  });
+
+  it("another player's yard and a destroyed camp stay as they were", async () => {
+    screen(true);
+    expect(columnOf((await show(camp(95))).root, ".base-window__bar")).toBe("plan");
   });
 });
 

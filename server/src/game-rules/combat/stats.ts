@@ -24,6 +24,12 @@ import {
   ICE_SPIKE_TRAP_TYPE,
   RIME_WALL_TYPE,
 } from "./frostmaw.js";
+import {
+  CATAPULT_WARN_SECONDS,
+  ROOT_HP,
+  ROOT_STATS,
+  ROOT_TOWER_TYPE,
+} from "./brukkarg.js";
 import { WILD_CHAMPION_PROPS } from "./wildChampions.js";
 import type {
   ChampionCombatProps,
@@ -79,6 +85,9 @@ export const TICKS_PER_SECOND = 80;
 
 /** Seconds to fast ticks, floored — every stored duration is an integer tick. */
 export const ticks = (seconds: number): number => Math.floor(seconds * TICKS_PER_SECOND);
+
+/** Ticks from the red ring to the shot of Brukkarg's catapult (`brukkarg.ts`). */
+export const CATAPULT_WARN_TICKS = ticks(CATAPULT_WARN_SECONDS);
 
 /**
  * How long an attack runs before it ends itself, in seconds.
@@ -461,6 +470,7 @@ export const maxHp = (type: number, level: number, kind: CombatTargetKind = "mai
 /** The whole health ladder of a type in a yard of `kind`, or an empty array. */
 export const hpLadder = (type: number, kind: CombatTargetKind = "main"): readonly number[] =>
   FROSTMAW_HP[type] ??
+  (type === ROOT_TOWER_TYPE ? ROOT_HP : undefined) ??
   overrideFor(kind, OUTPOST_BUILDING_HP, INFERNO_BUILDING_HP)?.[type] ??
   BUILDING_HP[type] ??
   [];
@@ -477,9 +487,11 @@ export const towerStats = (
   level: number,
   kind: CombatTargetKind = "main",
 ): TowerLevelStats | undefined => {
-  // A Frostmaw defence (`frostmaw.ts`) reads its own table in any yard.
-  const levels =
+  // A Frostmaw defence (`frostmaw.ts`) reads its own table in any yard, and
+  // so does Brukkarg's Root Tower (`brukkarg.ts`).
+  const levels: readonly TowerLevelStats[] | undefined =
     FROSTMAW_TOWER_STATS[type] ??
+    (type === ROOT_TOWER_TYPE ? ROOT_STATS : undefined) ??
     overrideFor(kind, OUTPOST_TOWER_STATS, INFERNO_TOWER_STATS)?.[type] ??
     TOWER_STATS[type];
   if (!levels || levels.length === 0) return undefined;
@@ -540,7 +552,9 @@ export const towerRange = (
 
 /** Whether a type carries a stats block at all. */
 export const isTower = (type: number): boolean =>
-  TOWER_STATS[type] !== undefined || FROSTMAW_TOWER_STATS[type] !== undefined;
+  TOWER_STATS[type] !== undefined ||
+  FROSTMAW_TOWER_STATS[type] !== undefined ||
+  type === ROOT_TOWER_TYPE;
 
 /**
  * A tower waits `rate * 2` fast ticks between shots.
@@ -601,8 +615,9 @@ export const gridCost = (
 ): readonly GridCostRect[] => {
   // A Rime Wall stamps a Block's rectangles, priced as a level 5 Block (the Black Diamond).
   if (type === RIME_WALL_TYPE) return gridCost(17, 5, kind);
-  // A Frostmaw tower stamps a Cannon Tower's: the same 70 footprint.
-  if (FROSTMAW_TOWER_STATS[type] !== undefined) return gridCost(20, 1, kind);
+  // A Frostmaw tower or a Root Tower stamps a Cannon Tower's: the same 70 footprint.
+  if (FROSTMAW_TOWER_STATS[type] !== undefined || type === ROOT_TOWER_TYPE)
+    return gridCost(20, 1, kind);
   const rects = (readsInfernoProps(kind) ? INFERNO_GRID_COST[type] : undefined) ?? GRID_COST[type];
   if (!rects) return [];
   const formula = GRID_COST_FORMULA[type];
@@ -1496,9 +1511,9 @@ export const storageFallLoot = (
 /** One entry of `ResourceBombs._bombs`. */
 export interface BombStats {
   readonly id: string;
-  /** 1 twigs, 2 pebbles, 3 putty. There is no goo bomb. */
+  /** 1 twigs, 2 pebbles, 3 putty, 4 goo (the Goo Jam, which Flash never had). */
   readonly resource: number;
-  /** Flat damage at the centre; 0 for a putty bomb, which enrages instead. */
+  /** Flat damage at the centre; 0 for a putty bomb, which enrages, and a Goo Jam. */
   readonly damage: number;
   /**
    * Putty only: the share of each hit an enraged creep shrugs off. Flash names
@@ -1509,6 +1524,12 @@ export interface BombStats {
   readonly speed?: number;
   /** Putty only: how long the boost lasts, in seconds (`speedlength`). */
   readonly speedlength?: number;
+  /**
+   * Goo Jam only: how many seconds it stops a tower or bunker in a wild
+   * monster yard. Another player's gets {@link JAM_PLAYER_SHARE} of it
+   * ({@link jamSecondsOn}).
+   */
+  readonly jam?: number;
   /**
    * `_size` of the blast. Flash read it as the blast's full width in
    * isometric pixels, not a radius; the blast is now the ground circle of the
@@ -1579,7 +1600,25 @@ export const BOMBS: readonly BombStats[] = [
   { id: "pu3", resource: 3, damage: 0, radius: 500, particles: 50,
     cost: 10_000_000, catapultLevel: 3, damageMult: 0.9,
     speed: 2.0, speedlength: 40 },
+  // Goo Jams (owner, 22 Dec 2026, beta 13; not Flash's): no damage, they stop
+  // the towers and bunkers they reach for `jam` seconds. One tier a Catapult
+  // level. `radius` reads as a twig or pebble bomb's ({@link bombReach}).
+  { id: "gj0", resource: 4, damage: 0, radius: 250, particles: 30,
+    cost: 10_000, catapultLevel: 1, jam: 6 },
+  { id: "gj1", resource: 4, damage: 0, radius: 350, particles: 40,
+    cost: 100_000, catapultLevel: 2, jam: 10 },
+  { id: "gj2", resource: 4, damage: 0, radius: 475, particles: 50,
+    cost: 5_000_000, catapultLevel: 3, jam: 15 },
+  { id: "gj3", resource: 4, damage: 0, radius: 600, particles: 60,
+    cost: 25_000_000, catapultLevel: 4, jam: 20 },
 ];
+
+/** The share of a Goo Jam's time that holds in another player's yard (owner, 22 Dec 2026). */
+export const JAM_PLAYER_SHARE = 0.5;
+
+/** How many seconds a bomb jams a tower or bunker on a yard of `kind`; 0 for any but a Goo Jam. */
+export const jamSecondsOn = (bomb: BombStats, kind: CombatTargetKind): number =>
+  (bomb.jam ?? 0) * (isWildMonsterAttack(kind) ? 1 : JAM_PLAYER_SHARE);
 
 /** The bombs a catapult at `catapultLevel` can fire. */
 export const bombsFor = (catapultLevel: number): readonly BombStats[] =>
@@ -1607,7 +1646,7 @@ export const maxBombDamage = (catapultLevel: number): number => {
  * The most one resource can be spent on bombs in one attack.
  *
  * The largest tier of that resource the catapult unlocks, and 0 for a resource
- * it has no bomb for — which is every catapult level for goo.
+ * it has no bomb for, or before a Catapult.
  */
 export const maxBombSpend = (resource: number, catapultLevel: number): number =>
   bombsFor(catapultLevel)

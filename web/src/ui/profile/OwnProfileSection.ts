@@ -8,10 +8,9 @@ import { Popup } from "@/ui/Popup";
 import { btn, el, messageOf, NEW_PHOTO, OwnProfileControls, type ProfileApi } from "./OwnProfileControls";
 import { LOAD_FAILED, openProfile } from "./ProfileDialog";
 import { pictureFrame } from "./pictureFrame";
-import type { ShownTitle } from "@/api/titles";
 import type { TitlesApi } from "./titles";
 import { cardPlayerOf, playerCard } from "@/ui/card/playerCard";
-import { openYourCard, type BannersApi } from "@/ui/card/YourCardWindow";
+import { openYourCard, type BannersApi, type CardChange } from "@/ui/card/YourCardWindow";
 import "./profile.css";
 import "./profile-kit.css";
 
@@ -67,8 +66,8 @@ export class OwnProfileSection {
   private readonly bio: HTMLElement;
   /** "Your card" and the card's strip (beta 12). */
   private readonly title: HTMLElement;
-  /** The title and banner picked from here, over the profile's (a photo change redraws). */
-  private picked: { title: ShownTitle | null; banner: string } | null = null;
+  /** The title, banner and showcase picked from here, over the profile's (a photo change redraws). */
+  private picked: CardChange | null = null;
   private profile: Profile | null = null;
   /** The crop step's window while it is open. */
   private crop: Popup | null = null;
@@ -121,8 +120,9 @@ export class OwnProfileSection {
   show(profile: Profile): void {
     this.profile = profile;
     this.crop?.close();
-    // The account badge shows the player's own photo; tell it what this one is.
-    if (profile.own) recordOwnProfile(profile);
+    const shown = this.picked ? { ...profile, ...this.picked } : profile;
+    // The account badge shows the player's own photo and card; tell it what these are now.
+    if (profile.own) recordOwnProfile(shown);
     const { photo, bio } = this.controls.parts(profile);
     this.photo.replaceChildren(pictureFrame(profile), photo);
     const label = el("label", "account-settings__heading own-profile__bio-label", OWN_PROFILE_TEXT.bio);
@@ -133,7 +133,6 @@ export class OwnProfileSection {
     }
     this.bio.replaceChildren(label, bio);
     this.bio.hidden = false;
-    const shown = this.picked ? { ...profile, title: this.picked.title, banner: this.picked.banner } : profile;
     this.title.replaceChildren(
       el("h3", "account-settings__heading", OWN_PROFILE_TEXT.title),
       playerCard(cardPlayerOf(shown), { size: "strip", own: true, onOpen: () => this.openCard(shown) }),

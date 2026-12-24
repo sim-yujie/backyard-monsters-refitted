@@ -1,7 +1,7 @@
 import type { EntityManager } from "@mikro-orm/core";
 import type { User } from "../../database/models/user.model.js";
 import { raidRefusedErr } from "../../errors/errors.js";
-import { TROJAN_HORSE_TYPE } from "../../game-data/buildingFootprints.js";
+import { CHRISTMAS_GIFT_TYPE, TROJAN_HORSE_TYPE } from "../../game-data/buildingFootprints.js";
 import { defenderForcesOf, type RaidEvent, type Roster } from "../../game-rules/combat/index.js";
 import { infernoAcademyOf, withInfernoDefence } from "../inferno/surfaceLevels.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
@@ -23,10 +23,13 @@ import {
   type RaidStart,
 } from "./raidFlow.js";
 import { raidFighting } from "./raidLock.js";
-import { readSchedule, scheduleColumn, withFightLock, TROJAN_TRIBE } from "./raidSchedule.js";
+import { GIFT_TRIBE, readSchedule, scheduleColumn, withFightLock, TROJAN_TRIBE, type RaidSchedule } from "./raidSchedule.js";
+import { giftWaits } from "./giftFlag.js";
+import { GIFT_LAST_SPAWN_TICK, giftArmy } from "./giftArmy.js";
 import { newRaidId, openFightingRaid, readOpenRaid, type OpenRaid } from "./raidStore.js";
 import { TROJAN_LAST_SPAWN_TICK, trojanArmy } from "./trojanArmy.js";
 import { countAfterCommit } from "../alliance/allianceProgress.js";
+import { extractTownHall } from "../../utils/extractTownHall.js";
 
 /**
  * Springing the Trojan Horse (#306 WP3, `docs/design/trojan-horse.md` §5-§7,
@@ -50,6 +53,49 @@ import { countAfterCommit } from "../alliance/allianceProgress.js";
  * second blocks on the same yard row and finds the first's provisional lock
  * already there.
  */
+
+/**
+ * A prop on the yard a fight is sprung from: the Trojan Horse, or beta 13's
+ * Christmas present (`docs/design/christmas-present.md`), which fights, lands
+ * and cancels by the same steps with its own building, flag, army and tribe
+ * marker.
+ */
+interface YardTrap {
+  readonly name: string;
+  readonly kind: "trojan" | "gift";
+  /** The marker its raid carries, which `landRaid` lands it by. */
+  readonly tribe: string;
+  readonly type: number;
+  /** Why it cannot be sprung when it is not there or its time is over. */
+  readonly refusal: "noHorse" | "noGift";
+  readonly waits: (schedule: RaidSchedule, now: number) => boolean;
+  readonly army: (x: number, y: number, yard: { readonly empirePoints: number; readonly townHall: number }) => readonly RaidEvent[];
+  /** The tick its last spawn lands on (`RaidFightInput.raidSpawnsUntil`). */
+  readonly spawnsUntil: number;
+}
+
+/* Functions, not constants: this module is part of an import circle, so another's value may not be there yet as it loads. */
+const horseTrap = (): YardTrap => ({
+  name: "Trojan Horse",
+  kind: "trojan",
+  tribe: TROJAN_TRIBE,
+  type: TROJAN_HORSE_TYPE,
+  refusal: "noHorse",
+  waits: ({ trojan }) => trojan !== undefined && trojan.doneAt === undefined,
+  army: (horseX, horseY, { empirePoints }) => trojanArmy({ horseX, horseY, empirePoints }),
+  spawnsUntil: TROJAN_LAST_SPAWN_TICK,
+});
+
+const presentTrap = (): YardTrap => ({
+  name: "Christmas present",
+  kind: "gift",
+  tribe: GIFT_TRIBE,
+  type: CHRISTMAS_GIFT_TYPE,
+  refusal: "noGift",
+  waits: ({ gift }, now) => giftWaits(gift, now),
+  army: (x, y, { townHall }) => giftArmy(x, y, townHall),
+  spawnsUntil: GIFT_LAST_SPAWN_TICK,
+});
 
 /** The yard as the fight found it, and its defence; what the start hands the client. */
 type FrozenYard = RaidStart["fight"]["yard"];
@@ -78,7 +124,7 @@ const rosterOf = (events: readonly RaidEvent[]): Roster => {
  * `freezeYard` does for an already-warned raid, but with no prior raid to
  * resume and its own eligibility gates instead.
  */
-const freezeTrojan = async (em: EntityManager, user: User, now: number): Promise<TrojanFrozen> => {
+const freezeTrap = async (em: EntityManager, user: User, now: number, trap: YardTrap): Promise<TrojanFrozen> => {
   let completed: Awaited<ReturnType<typeof catchUpLockedRow>> = [];
   const frozen = await countAfterCommit(() => em.transactional(async (tx) => {
     const locked = await lockMain(tx, user);
@@ -86,13 +132,13 @@ const freezeTrojan = async (em: EntityManager, user: User, now: number): Promise
     if (raidFighting(locked, now)) throw raidRefusedErr("raidOpen");
 
     const schedule = readSchedule(locked.aiattacks);
-    if (!schedule.trojan || schedule.trojan.doneAt !== undefined) throw raidRefusedErr("noHorse");
+    if (!trap.waits(schedule, now)) throw raidRefusedErr(trap.refusal);
 
     completed = await catchUpLockedRow(tx, locked, now);
 
     const buildingdata = locked.buildingdata ?? {};
-    const horse = Object.values(buildingdata).find((building) => Number(building?.t) === TROJAN_HORSE_TYPE);
-    if (!horse) throw raidRefusedErr("noHorse");
+    const prop = Object.values(buildingdata).find((building) => Number(building?.t) === trap.type);
+    if (!prop) throw raidRefusedErr(trap.refusal);
 
     const yard: FrozenYard = structuredClone({
       buildingdata,
@@ -111,7 +157,10 @@ const freezeTrojan = async (em: EntityManager, user: User, now: number): Promise
       await infernoAcademyOf(locked, tx)
     );
     const empirePoints = calculateEmpirePoints(locked.points ?? "0", locked.basevalue ?? "0");
-    const events = trojanArmy({ horseX: Number(horse.X), horseY: Number(horse.Y), empirePoints });
+    const events = trap.army(Number(prop.X), Number(prop.Y), {
+      empirePoints,
+      townHall: Number(extractTownHall(buildingdata)?.l) || 1,
+    });
     const raidId = newRaidId();
 
     locked.aiattacks = scheduleColumn(withFightLock(schedule, { id: raidId, until: now + START_LOCK_SECONDS }));
@@ -123,7 +172,7 @@ const freezeTrojan = async (em: EntityManager, user: User, now: number): Promise
 };
 
 /**
- * The spring (§5, §7): the yard frozen and held (`freezeTrojan`), the fight
+ * The spring (§5, §7): the yard frozen and held (`freezeTrap`), the fight
  * run once in a worker, then claimed in Redis with no prior warning to update
  * (`openFightingRaid`, via `lockForFight`'s `claim`). The client is handed
  * what it needs to play the same fight, exactly as `raid/start` would.
@@ -133,18 +182,18 @@ const freezeTrojan = async (em: EntityManager, user: User, now: number): Promise
  * (`noHorse`). With no replay slot free, or a fight the worker could not
  * finish in time, it is `503 busy` and nothing is kept.
  */
-export const springTrojanHorse = async (em: EntityManager, user: User, now: number): Promise<RaidStart> => {
+const springTrap = async (em: EntityManager, user: User, now: number, trap: YardTrap): Promise<RaidStart> => {
   if (await readOpenRaid(user.userid)) throw raidRefusedErr("raidOpen");
   // The tap on the horse is the player's action, so only presence is asked: a game open on
   // the yard and no in-game check waiting (owner, 15 Nov: a fresh login that taps it first).
   const marks = await readPresenceMarks(user.userid, now);
   if (!isPresent(marks, now, ATTACK_ONLINE_SECONDS)) throw raidRefusedErr("offline");
 
-  const release = await reserveReplaySlot(AUTO_ATTACK_SLOT_WAIT_MS, { kind: "trojan" });
+  const release = await reserveReplaySlot(AUTO_ATTACK_SLOT_WAIT_MS, { kind: trap.kind });
   if (!release) throw raidRefusedErr("busy");
   let start: RaidStart;
   try {
-    const { raidId, seed, events, yard, defence } = await freezeTrojan(em, user, now);
+    const { raidId, seed, events, yard, defence } = await freezeTrap(em, user, now, trap);
     let outcome: RaidFightOutcome;
     try {
       outcome = await fightRaidInWorker({
@@ -153,11 +202,11 @@ export const springTrojanHorse = async (em: EntityManager, user: User, now: numb
         resources: yard.resources as RaidFightInput["resources"],
         log: { v: 1, seed, events },
         defence,
-        raidSpawnsUntil: TROJAN_LAST_SPAWN_TICK,
+        raidSpawnsUntil: trap.spawnsUntil,
       });
     } catch (err) {
       await unlockYard(em, user, raidId).catch((unlockErr: unknown) =>
-        logger.warn(`Trojan Horse fight ${raidId} could not unlock its yard: ${(unlockErr as Error).message}`)
+        logger.warn(`${trap.name} fight ${raidId} could not unlock its yard: ${(unlockErr as Error).message}`)
       );
       if (err instanceof ReplayTimeoutError) throw raidRefusedErr("busy");
       throw err;
@@ -169,7 +218,7 @@ export const springTrojanHorse = async (em: EntityManager, user: User, now: numb
     const fighting: OpenRaid = {
       id: raidId,
       phase: "fighting",
-      tribe: TROJAN_TRIBE,
+      tribe: trap.tribe,
       plan: { army: rosterOf(events) },
       seed,
       attackAt: now,
@@ -194,11 +243,19 @@ export const springTrojanHorse = async (em: EntityManager, user: User, now: numb
   } finally {
     release();
   }
-  logger.info("Trojan Horse {id} sprung for userid {userid}", {
-    event: "trojan-horse-sprung",
+  logger.info(`${trap.name} {id} sprung for userid {userid}`, {
+    event: trap.kind === "gift" ? "christmas-present-unwrapped" : "trojan-horse-sprung",
     userid: user.userid,
     id: start.raid.id,
     tick: start.fight.tick,
   });
   return start;
 };
+
+/** Springs the Trojan Horse ({@link springTrap}). */
+export const springTrojanHorse = (em: EntityManager, user: User, now: number): Promise<RaidStart> =>
+  springTrap(em, user, now, horseTrap());
+
+/** Unwraps the Christmas present: the same steps, and the giant Pokey (`giftArmy.ts`). */
+export const unwrapChristmasGift = (em: EntityManager, user: User, now: number): Promise<RaidStart> =>
+  springTrap(em, user, now, presentTrap());

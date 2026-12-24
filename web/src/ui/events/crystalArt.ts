@@ -8,6 +8,7 @@ import {
 } from "@/game/events/crystals";
 import { quality } from "@/game/quality";
 import "@/ui/styles/crystal-art.css";
+import { prefersReducedMotion as reducedMotion } from "@/ui/reducedMotion";
 
 /**
  * The champion crystal as the windows draw it (owner's pick B "smoky glass",
@@ -27,10 +28,6 @@ import "@/ui/styles/crystal-art.css";
 
 /** The address of one of the page's own pictures (`/events/...`), through {@link artUrl}. */
 const address = (path: string): string => artUrl(`${import.meta.env.BASE_URL}${path.replace(/^\//, "")}`);
-
-/** Whether the device asks for less motion. */
-const reducedMotion = (): boolean =>
-  typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Whether the crystal stands still here: Low graphics Quality, or the device asks for less motion. */
 export const crystalStill = (): boolean => quality() === "low" || reducedMotion();

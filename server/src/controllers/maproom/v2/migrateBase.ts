@@ -11,19 +11,21 @@ import { joinOrCreateWorld } from "../../../services/maproom/v2/joinOrCreateWorl
 import { leaveWorld } from "../../../services/maproom/v2/leaveWorld.js";
 import { invalidateSight } from "../../../services/maproom/sight/sightService.js";
 import { MapRoomCell, MapRoomVersion } from "../../../enums/MapRoom.js";
-import { relocateRefusedErr, shinyLockedErr } from "../../../errors/errors.js";
+import { movePriceChangedErr, moveStorageErr, relocateRefusedErr } from "../../../errors/errors.js";
 import { MigrateBaseSchema } from "../../../schemas/MigrateBaseSchema.js";
-import { isShinyLocked } from "../../../services/user/shinyLock.js";
+import { storageCap } from "../../../services/base/economy/resourceBudget.js";
+import { movePriceReason, OWN_MOVE_BASE, ownMovePrice, storageTooSmall } from "../../../game-rules/maproom/movePrice.js";
 import { yardUnderAttack } from "../../../services/base/yardUnderAttack.js";
 import { voidOutpostInvites } from "../../../services/mail/inviteRules.js";
 import { readTakeoverGrant } from "../../../services/maproom/v2/takeoverGrantStore.js";
 import {
+  OLD_PAGE_MOVE_PRICE,
   RELOCATE_COOLDOWN,
-  chargeRelocation,
+  chargeMove,
+  costsMoreThanShown,
   mainYardHealth,
   randomRelocateRefusal,
   relocateTargetRefusal,
-  type RelocatePayment,
 } from "../../../services/maproom/v2/relocateRules.js";
 import { catchUpLockedYard } from "../../yard/yardAction.js";
 
@@ -37,11 +39,16 @@ import { catchUpLockedYard } from "../../yard/yardAction.js";
  * a load would, below 10% of its health. Only a Map Room 2 player may take it.
  *
  * `type=outpost` moves the main yard onto one of the player's own Map Room 2
- * outposts (`PopupRelocateMe.as`), destroying the outpost. Everything the
- * client posts past the target `baseid` and which button was pressed is
- * ignored (issue #181): the server checks the outpost is the caller's, in the
- * caller's world, and that neither it nor the main yard is under attack (WP7),
- * then charges its own price (`relocateRules.ts`). Every write lands in one
+ * outposts (`PopupRelocateMe.as`), destroying the outpost. The server checks
+ * the outpost is the caller's, in the caller's world, and that neither it nor
+ * the main yard is under attack (WP7), then charges its own price (Beta 13,
+ * `game-rules/maproom/movePrice.ts`): resources only, by the outposts on the
+ * locked main yard row, the one moved onto included. The posted `price` is
+ * only what the player was shown: when the move costs more by now it is
+ * refused with the new price (`movePriceChangedErr`) and nothing is charged.
+ * A page from before Beta 13 names no price, and its Shiny button is refused
+ * (`shinyGone`). The outposts' income is paid up to now first, so the player
+ * can spend what the map shows them. Every write lands in one
  * transaction, under locks on the main yard row and then the outpost's, so a
  * second copy of the request waits and then meets the cooldown the first one
  * set.
@@ -57,7 +64,7 @@ import { catchUpLockedYard } from "../../yard/yardAction.js";
  */
 
 export const migrateBase: KoaController = async (ctx) => {
-  const { baseid, shiny, type } = MigrateBaseSchema.parse(ctx.request.body);
+  const { baseid, shiny, type, price: shown } = MigrateBaseSchema.parse(ctx.request.body);
 
   const currentUser: User = ctx.authUser;
 
@@ -102,11 +109,10 @@ export const migrateBase: KoaController = async (ctx) => {
     return;
   }
 
-  // The posted `shiny`/`resources` only say which of the popup's two buttons was
-  // pressed (`PopupRelocateMe.as:176-197`); the amounts are the server's.
-  const payment: RelocatePayment = (shiny ?? 0) > 0 ? "shiny" : "resources";
+  // A page from before Beta 13, still open: its Shiny button.
+  if ((shiny ?? 0) > 0) throw relocateRefusedErr("shinyGone");
 
-  if (payment === "shiny" && isShinyLocked(currentUser)) throw shinyLockedErr();
+  await catchUpLockedYard(postgres.em, userSave);
 
   const outcome = await postgres.em.transactional(async (em) => {
     const save = await em.findOne(
@@ -175,11 +181,21 @@ export const migrateBase: KoaController = async (ctx) => {
 
     if (refusal || !outpostCell || !outpostSave) throw relocateRefusedErr(refusal ?? "notFound");
 
-    const charge = chargeRelocation({ credits: save.credits, resources: save.resources }, payment);
+    const owned = save.outposts.length;
+    const price = ownMovePrice(owned);
 
-    if (!charge.ok) throw relocateRefusedErr(charge.reason);
+    if (costsMoreThanShown(price, shown, OLD_PAGE_MOVE_PRICE))
+      throw movePriceChangedErr(price, movePriceReason(OWN_MOVE_BASE, price), shown === undefined);
 
-    save.credits = charge.credits;
+    const charge = chargeMove(save.resources, price);
+
+    if (!charge.ok) {
+      const storage = storageCap(save);
+      throw storageTooSmall(save.resources, price, storage)
+        ? moveStorageErr(price, storage)
+        : relocateRefusedErr(charge.reason);
+    }
+
     save.resources = charge.resources;
 
     const [outpostX, outpostY] = [outpostCell.x, outpostCell.y];

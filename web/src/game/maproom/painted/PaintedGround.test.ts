@@ -47,7 +47,9 @@ describe("painted water clock", () => {
     data.applyZone({ id: 0, data: { "7": { "2": { i: 60 } } }, fetchedAt: 0 } as unknown as ZoneRecord);
     expect(data.hasWater(range)).toBe(true);
     expect(data.hasWater({ minCol: 20, maxCol: 30, minRow: 20, maxRow: 30 })).toBe(false);
-    expect(data.hasWater({ minCol: -50, maxCol: -10, minRow: 0, maxRow: 5 })).toBe(false);
+    // Past the edge the other side's cells are in sight: column -38 is column 2.
+    expect(data.hasWater({ minCol: -39, maxCol: -37, minRow: 0, maxRow: 9 })).toBe(false);
+    expect(data.hasWater({ minCol: -34, maxCol: -32, minRow: 0, maxRow: 5 })).toBe(true);
     data.destroy();
   });
 });

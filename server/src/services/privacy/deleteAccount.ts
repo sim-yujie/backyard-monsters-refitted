@@ -45,6 +45,9 @@ import {
  * is old enough. Kept as they are: chat reports, which hold a user id but no
  * name and go with the daily clean-up after `CHAT_REPORT_RETENTION_DAYS`.
  *
+ * Fame they gave (beta 13) stays with the players they gave it to, with
+ * nothing left that says who gave it; fame they received goes.
+ *
  * An alliance they lead passes to another member (the longest-standing by
  * user id); one they are alone in is disbanded.
  *
@@ -214,13 +217,17 @@ const deleteSteps = (u: number): DeleteStep[] => [
   { label: "event progress (calendars, collections)", table: "event_progress", where: `userid = ?`, params: [u] },
   { label: "event coins (balance)", table: "event_coins", where: `userid = ?`, params: [u] },
   { label: "event coins (history)", table: "event_coin_log", where: `userid = ?`, params: [u] },
+  { label: "Brukkarg War bonus yards", table: "event_yard_bonus", where: `userid = ?`, params: [u] },
   { label: "Inferno progress", table: "inferno_progress", where: `userid = ?`, params: [u] },
   { label: "Shiny the game team gave them", table: "shiny_award", where: `userid = ?`, params: [u] },
   { label: "bug reports they sent", table: "bug_report", where: `userid = ?`, params: [u] },
   { label: "the dashboard's error senders (name and address)", table: "app_error_reporter", where: `userid = ?`, params: [u] },
   { label: "announcements they pressed \"Got it\" on", table: "announcement_dismissal", where: `userid = ?`, params: [u] },
   { label: "announcement gifts they claimed", table: "announcement_claim", where: `userid = ?`, params: [u] },
+  { label: "achievement counts from before beta 13", table: "achievement_past", where: `userid = ?`, params: [u] },
   { label: "titles earned", table: "player_title", where: `userid = ?`, params: [u] },
+  { label: "event wins (winner titles)", table: "event_winner", where: `userid = ?`, params: [u] },
+  { label: "fame received", table: "fame", where: `receiver_userid = ?`, params: [u] },
   { label: "banners owned", table: "player_banner", where: `userid = ?`, params: [u] },
   { label: "profile (bio and photo)", table: "player_profile", where: `userid = ?`, params: [u] },
   { label: "outpost names and pins", table: "outpost_label", where: `userid = ?`, params: [u] },
@@ -238,6 +245,23 @@ const deleteSteps = (u: number): DeleteStep[] => [
  * their friends' `friendcount` drops by them (it always equals the real count).
  */
 const beforeDeleteSteps = (u: number): UpdateStep[] => [
+  {
+    label: "other players' notices of fame they gave (name replaced)",
+    table: "notification",
+    set: `jobs = jsonb_set(jsonb_set(jobs, '{0,username}', to_jsonb(?::text)), '{0,userid}', '0')`,
+    setParams: [DELETED_PLAYER_NAME],
+    where: `kind = 'friend' AND userid IN (SELECT receiver_userid FROM bym.fame WHERE giver_userid = ?)
+      AND jobs->0->>'event' = 'fame' AND jobs->0->>'userid' = (?::int)::text`,
+    params: [u, u],
+  },
+  {
+    label: "fame they gave (kept for the other player, giver removed)",
+    table: "fame",
+    set: `giver_userid = NULL`,
+    setParams: [],
+    where: `giver_userid = ?`,
+    params: [u],
+  },
   {
     label: "their friends' friend counts (lowered)",
     table: `"user"`,

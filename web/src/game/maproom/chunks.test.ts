@@ -34,26 +34,22 @@ describe("chunksForRange", () => {
     }
   });
 
-  it("clamps to the world rather than returning chunks outside it", () => {
-    const chunks = chunksForRange({
-      minCol: -30,
-      maxCol: 5,
-      minRow: WORLD_HEIGHT - 4,
-      maxRow: WORLD_HEIGHT + 40,
-    });
-    expect(chunks).toHaveLength(1);
-    expect(chunks[0]).toMatchObject({ originX: 0, originY: WORLD_HEIGHT - CHUNK_SIZE });
+  it("goes on past the world's edge with the other side's chunks, each with its lap", () => {
+    const chunks = chunksForRange({ minCol: -3, maxCol: 5, minRow: WORLD_HEIGHT - 4, maxRow: WORLD_HEIGHT + 2 });
+    expect(chunks).toEqual([
+      { id: 79 * 10_000 + 79, originX: 790, originY: WORLD_HEIGHT - CHUNK_SIZE, lap: { col: -1, row: 0 } },
+      { id: 79 * 10_000, originX: 790, originY: 0, lap: { col: -1, row: 1 } },
+      { id: 79, originX: 0, originY: WORLD_HEIGHT - CHUNK_SIZE, lap: { col: 0, row: 0 } },
+      { id: 0, originX: 0, originY: 0, lap: { col: 0, row: 1 } },
+    ]);
   });
 
-  it("clamps a range beyond the far edge onto the last chunk, not past it", () => {
-    const chunks = chunksForRange({
-      minCol: WORLD_WIDTH + 5,
-      maxCol: WORLD_WIDTH + 9,
-      minRow: 0,
-      maxRow: 4,
-    });
-    expect(chunks).toHaveLength(1);
-    expect(chunks[0]).toMatchObject({ originX: WORLD_WIDTH - CHUNK_SIZE, originY: 0 });
+  it("never gives a chunk twice, however large the range", () => {
+    const chunks = chunksForRange({ minCol: -300, maxCol: WORLD_WIDTH + 300, minRow: 0, maxRow: 9 });
+    expect(chunks).toHaveLength(WORLD_WIDTH / CHUNK_SIZE);
+    expect(new Set(chunks.map((chunk) => chunk.id)).size).toBe(chunks.length);
+    // The images nearest the range's middle.
+    expect(chunks.every((chunk) => chunk.lap.col === 0)).toBe(true);
   });
 
   it("reports the cells a chunk owns", () => {

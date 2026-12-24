@@ -1,6 +1,6 @@
 import { layoutInvalidErr } from "../../errors/errors.js";
 import type { YardKind } from "../../game-data/buildingCosts.js";
-import { footprintOf, MUSHROOM_TYPE, TROJAN_HORSE_TYPE } from "../../game-data/buildingFootprints.js";
+import { footprintOf, MUSHROOM_TYPE, SERVER_PROP_TYPES } from "../../game-data/buildingFootprints.js";
 import {
   LAYOUT_NAME_MAX,
   LAYOUT_NODE_MAX,
@@ -11,6 +11,7 @@ import {
   type StoragePlacement,
 } from "../../schemas/YardPlannerSchemas.js";
 import type { BuildingData, BuildingDataMap } from "../../types/BuildingData.js";
+import type { UsedTrap } from "./firedTraps.js";
 import {
   overlaps,
   rectOf,
@@ -251,6 +252,31 @@ export const checkStoragePlacements = (
 };
 
 /**
+ * Refuses a layout that leaves a used trap out and puts something on its spot,
+ * so no used trap is lost (a page from before Beta 13 does not know them).
+ */
+export const checkUsedTrapsClear = (
+  used: readonly UsedTrap[],
+  nodes: readonly LayoutNode[],
+  fromStorage: readonly StoragePlacement[],
+  kind: YardKind = "main"
+): void => {
+  const listed = new Set(nodes.map((node) => node.id));
+  const left = used.filter((trap) => !listed.has(trap.id));
+  if (left.length === 0) return;
+  const rects = [...nodes, ...fromStorage].map((one) => rectOf(one.t, one.x, one.y, kind));
+  const covered = left.filter((trap) => {
+    const rect = rectOf(trap.t, trap.X, trap.Y, kind);
+    return rects.some((other) => overlaps(rect, other));
+  });
+  if (covered.length === 0) return;
+  throw layoutInvalidErr(
+    `${covered.length === 1 ? "A used trap stands" : `${covered.length} used traps stand`} where this layout puts something else. Refresh the page to see ${covered.length === 1 ? "it" : "them"}, then try again.`,
+    { overlapping: covered.slice(0, MAX_LISTED).map((trap) => trap.id) }
+  );
+};
+
+/**
  * Buildings in the yard that the layout does not place.
  *
  * Decorations are exempt, because the Flash planner recycled unplaced
@@ -270,7 +296,7 @@ export const unplacedBuildings = (
 
   for (const [key, building] of Object.entries(buildingdata ?? {})) {
     const type = Number((building as BuildingData).t);
-    if (type === MUSHROOM_TYPE || type === TROJAN_HORSE_TYPE || footprintOf(type).decoration) continue;
+    if (type === MUSHROOM_TYPE || SERVER_PROP_TYPES.has(type) || footprintOf(type).decoration) continue;
 
     const id = Number((building as BuildingData).id ?? key);
     if (!placed.has(id)) unplaced.push(id);

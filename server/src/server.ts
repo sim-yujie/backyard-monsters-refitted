@@ -1,4 +1,6 @@
+import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
 import { startTitleRarity } from "./services/titles/rarity.js";
+import { settleWinnersOnRefresh } from "./services/titles/winners/settleWinners.js";
 import { startScheduleRefresh } from "./services/events/eventSchedule/scheduleCache.js";
 import { freezeIfDue, syncCatalogue } from "./services/events/eventSchedule/scheduleSave.js";
 import { startMaintenanceRefresh } from "./services/admin/maintenance.js";
@@ -57,6 +59,8 @@ import { setWatchFeedDeps } from "./services/watch/watchFeed.js";
 import { startWatchState } from "./services/watch/watchState.js";
 import { startAllianceProgress } from "./services/alliance/progressFeed.js";
 import { setQuestFactsReader, sqlQuestFacts } from "./services/quests/facts.js";
+import { startGiftList } from "./services/raids/christmasGiftList.js";
+import { startServiceAccount } from "./services/serviceAccount/triageJob.js";
 import { startAlertSweep } from "./services/alerts/alertSweep.js";
 import { startTelegramBridge } from "./services/telegramBridge/bridge.js";
 import { loadBridgeSwitch } from "./services/telegramBridge/bridgeSwitch.js";
@@ -206,12 +210,24 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // the owner's Events page changes it.
   // On start it also adds events newly built in code; every refresh copies
   // runs that have started for good ("copied at start", `scheduleSave.ts`).
-  startScheduleRefresh(() => postgres.em.fork(), { onStart: syncCatalogue, afterLoad: freezeIfDue });
+  // Then the winner titles of any run that is over are settled, once
+  // (`services/titles/winners/settleWinners.ts`).
+  startScheduleRefresh(() => postgres.em.fork(), {
+    onStart: syncCatalogue,
+    afterLoad: async (em, now) => {
+      await freezeIfDue(em, now);
+      await settleWinnersOnRefresh(em as SqlEntityManager, now);
+    },
+  });
 
   // "New to Map Room 2": players already on Map Room 2 get their 10 days from
   // the first start of a server with this feature (`services/events/mr2Welcome.ts`).
   void ensureWelcomeLaunch(postgres.em.fork(), getCurrentDateTime());
   void ensureRookieLaunch(postgres.em.fork(), getCurrentDateTime());
+
+  // The Christmas present (beta 13): its players saved once, on the first start
+  // with this release, then only read (`services/raids/christmasGiftList.ts`).
+  const stopGiftList = startGiftList(() => postgres.em.fork(), getCurrentDateTime);
 
   // This start, for the Flagged list: entries in the 3 hours after a start
   // (a release or any restart) come from pages opened before it and are
@@ -231,7 +247,7 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // the same database, such as a second development server.
   // The background sweeps' stops, run first when a release stops the server
   // (`gracefulShutdown.ts`), so none starts new database work meanwhile.
-  const sweeps: (readonly [string, () => unknown])[] = [];
+  const sweeps: (readonly [string, () => unknown])[] = [["Christmas present list", stopGiftList]];
   if (process.env.ATTACK_FINALISER_SWEEP !== "off") {
     sweeps.push(["attack finaliser", startAttackFinaliser()]);
     // Inferno player attacks left without a save (`infernoPlayerFinalise.ts`).
@@ -325,6 +341,9 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // TELEGRAM_CHAT_ID are set.
   const stopAlerts = startAlertSweep({ redis, sql: (query) => postgres.em.fork().execute(query) });
   if (stopAlerts) sweeps.push(["alert sweep", stopAlerts]);
+  // The service account's 3-hourly bug report check (docs/design/service-account.md):
+  // never runs without ANTHROPIC_API_KEY or while the owner's dashboard switch is off.
+  sweeps.push(["service account", startServiceAccount(() => postgres.em.fork())]);
   // Global chat <-> the owner's Telegram (owner 12 Dec 2026, beta 12; `services/telegramBridge/`).
   // Off unless TELEGRAM_CHAT_BRIDGE_TOKEN and TELEGRAM_CHAT_BRIDGE_CHAT_ID are set.
   await loadBridgeSwitch(postgres.em.fork());

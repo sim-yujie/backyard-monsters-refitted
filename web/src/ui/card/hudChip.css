@@ -63,6 +63,36 @@
 }
 
 
+/* The chip and top row of a card with the pearl edge (`pearlEdge`). */
+.account-menu--pearl.account-menu--carded :is(.account-menu__button--pill, .account-menu__who) {
+  box-shadow:
+    0 0 0 2px #0d0a07,
+    0 0 10px 3px rgb(167 123 255 / 70%);
+}
+
+/* The new HUD takes every shadow off the pill (hud-new.css): its glow comes back here. */
+html[data-hud="new"]:not(#_) .hud--corner:not(.hud--nameless) .account-menu--pearl.account-menu--carded .account-menu__button--pill {
+  box-shadow: 0 0 9px 2px rgb(167 123 255 / 75%);
+}
+
+/* The rim itself, inside the painting's edge, so nothing clips it. */
+.account-menu--pearl .account-menu__banner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 2.5px;
+  border-radius: inherit;
+  background: linear-gradient(95deg, var(--rar-pearl)) 0 0 / 140% 100%;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+.account-menu__title.pcard-title--winner {
+  display: flex;
+}
+
 /* A title takes the level line's place; the level rides the critter. */
 .account-menu--titled .account-menu__pill-level {
   display: none;

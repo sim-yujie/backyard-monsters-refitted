@@ -19,7 +19,7 @@ import { checkOutpostBonus, checkOutpostBonusBesidePanel } from "./outpostBonus"
 import { checkLongAlerts, checkTodayBoard } from "./todayBoard";
 import { checkTopBar } from "./topBar";
 import { checkWeatherLock } from "./weatherLock";
-import { checkFriendMenu, leaveFriendYard, openFriendYard } from "./friendYard";
+import { checkFriendChat, checkFriendMenu, leaveFriendYard, openFriendYard } from "./friendYard";
 import { knownFailure } from "./knownFailures";
 import { retryOnlyBrowserCrashes } from "./crashRetry";
 import { checkWindow, pageFacts, type CheckArgs, type CheckReport } from "./measure";
@@ -29,7 +29,7 @@ import { CHAT_WINDOWS, MAX_TABS, WINDOWS, type WindowCase } from "./windows";
 
 /**
  * The layout check's tests: for each screen in a spec file's group, one test
- * that boots the game once and checks every window in turn (see
+ * per selected part that boots the game and checks its windows in turn (see
  * defineLayoutSuite below). The measuring itself is in measure.ts.
  */
 
@@ -217,15 +217,36 @@ const windowStep = async (
 const CHAT_MIN_LINES = 3;
 
 /**
- * One test per screen, one step per window: the game boots once per screen
+ * One test per screen and part, one step per window. Each test boots once
  * (a failed test would make Playwright start a new worker and boot again), and
  * soft checks let every window report, not just the first that breaks. A
  * known failure (knownFailures.ts) skips its step and is listed as "fixme".
  */
 export const defineLayoutSuite = (profileIds: readonly string[]): void => {
+  // Timed on the iPad: the move tray finishes about halfway through the
+  // run. Keep both tray cases together and all yard transitions in part two.
+  // Local runs default to the complete sequence on a single page.
+  const part = process.env["LAYOUT_PART"] ?? "all";
+  const split = WINDOWS.findIndex((win) => win.id === "raid-alert");
+  if (split <= 0 || !["windows", "yard", "all"].includes(part)) {
+    throw new Error(`Invalid layout partition: ${part} at index ${split}`);
+  }
+  const partition = part === "windows" ? WINDOWS.slice(0, split) : part === "yard" ? WINDOWS.slice(split) : WINDOWS;
+  const focus = process.env["LAYOUT_WINDOWS"];
+  const wanted = focus?.split(",").map((id) => id.trim());
+  if (wanted) {
+    if (process.env["CI"]) throw new Error("LAYOUT_WINDOWS is only for local checks");
+    for (const id of wanted) {
+      if (!partition.some((win) => win.id === id)) {
+        throw new Error(`Unknown window "${id}" in layout part ${part}`);
+      }
+    }
+  }
+  const cases = wanted ? partition.filter((win) => wanted.includes(win.id)) : partition;
+  const label = wanted ? cases.map((win) => win.id).join(", ") : part === "all" ? "every window" : part;
   retryOnlyBrowserCrashes();
   for (const profile of selectedProfiles().filter((item) => profileIds.includes(item.id))) {
-    test(`${profile.id} ${profile.width}x${profile.height}: every window`, async ({
+    test(`${profile.id} ${profile.width}x${profile.height}: ${label}`, async ({
       browser,
     }) => {
       test.setTimeout(settings.bootTimeout + 12 * 60_000);
@@ -253,7 +274,7 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
             .toBe(profile.touch);
         });
 
-        for (const win of WINDOWS) {
+        for (const win of cases) {
           await windowStep(page, profile, win, win.id, tally, async () => {
             if (!(await win.open(page))) return "no way in on this screen";
             await expectWindow(page, profile, win, "as opened");
@@ -261,6 +282,8 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
             return null;
           });
         }
+
+        if (wanted || part === "windows") return;
 
         for (const id of CHAT_WINDOWS) {
           const win = WINDOWS.find((item) => item.id === id);
@@ -274,7 +297,16 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
             }
             // A phone on its side opens World chat as a full sheet over the
             // dock (beta 12): there is no window to open beside it.
-            if (await page.locator('.chat-box--open[data-sheet="full"]').isVisible().catch(() => false)) {
+            const fullSheet = page.locator('.chat-box--open[data-sheet="full"]');
+            const full = await fullSheet.isVisible();
+            if (full && profile.height > 500) {
+              // A fresh worker may have to type all six lines. Focusing the
+              // input expands chat. Reopen it for reading so Build is tested
+              // whether or not the other worker already filled the room.
+              await fullSheet.locator(".chat-box__close").click();
+              await page.locator(".chat-box__tab").first().click();
+              await expect(page.locator('.chat-box--open[data-sheet="half"]')).toBeVisible();
+            } else if (full) {
               const why = "World chat is a full sheet on this screen";
               tally.skipped.push(`${win.id}+chat (${why})`);
               test.info().annotations.push({ type: "skipped", description: `${win.id}+chat: ${why}` });
@@ -442,6 +474,7 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
             return noWayIn;
           }
           try {
+            await checkFriendChat(page, profile);
             await checkFriendMenu(page, profile);
           } finally {
             await leaveFriendYard(page);

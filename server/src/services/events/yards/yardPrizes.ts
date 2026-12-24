@@ -37,10 +37,6 @@ export interface PrizeSave {
 export const prizesDue = (event: YardEventDefinition, beaten: number): YardPrize[] =>
   event.prizes.filter((prize) => prize.yards <= beaten);
 
-/** The most yards an event's prizes count to: its last prize's, or its clear's. */
-export const prizeYards = (event: YardEventDefinition): number =>
-  event.prizes.reduce((top, prize) => Math.max(top, prize.yards), 0);
-
 /**
  * Pays every prize due at `beaten` that is not paid yet for this run. The
  * caller holds the landing's transaction (`em`), after the main yard's row

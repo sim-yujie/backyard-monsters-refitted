@@ -10,7 +10,7 @@ import { findUserMessages } from "../../services/mail/findUserMessages.js";
 import { Message } from "../../database/models/message.model.js";
 import { FilterFrontendKeys } from "../../utils/FrontendKey.js";
 import { MessageType } from "../../enums/MessageType.js";
-import { findInviteOutposts, inviteFields } from "../../services/mail/inviteRules.js";
+import { findInviteOutposts, inviteFields, inviteViewer } from "../../services/mail/inviteRules.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { allianceInviteFields } from "../../services/alliance/inviteMail.js";
 
@@ -59,6 +59,7 @@ export const getMessageThread: KoaController = async (ctx) => {
 
     const invites = messages.filter((message) => message.messagetype === MessageType.MIGRATE_REQUEST);
     const inviteOutposts = await findInviteOutposts(postgres.em, invites.map((invite) => invite.baseid));
+    const viewer = invites.length ? await inviteViewer(postgres.em, user.userid) : { userid: user.userid, outposts: 0 };
     const now = getCurrentDateTime();
     const allianceInvites = await allianceInviteFields(
       postgres.em,
@@ -70,7 +71,7 @@ export const getMessageThread: KoaController = async (ctx) => {
         message.messageid,
         {
           ...FilterFrontendKeys(message),
-          ...(message.messagetype === MessageType.MIGRATE_REQUEST && inviteFields(message, inviteOutposts, now)),
+          ...(message.messagetype === MessageType.MIGRATE_REQUEST && inviteFields(message, inviteOutposts, now, viewer)),
           ...(message.allianceinviteid != null && allianceInvites.get(message.allianceinviteid)),
         },
       ])

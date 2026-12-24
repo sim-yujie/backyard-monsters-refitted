@@ -44,6 +44,8 @@ export interface CoinGain {
 export interface EventCoinStore {
   /** The player's balance, 0 for a player with no row. */
   balance(em: EntityManager, userid: number): Promise<number>;
+  /** All the coins the player ever spent (Big Spender, `services/achievements/`). */
+  spent(em: EntityManager, userid: number): Promise<number>;
   /**
    * Adds `amount` (a whole number above 0) and returns the new balance, or
    * null when `awardKey` was paid to this player already (nothing changes).
@@ -101,6 +103,14 @@ export const sqlCoinStore: EventCoinStore = {
       [userid]
     );
     return Number(rows[0]?.balance) || 0;
+  },
+
+  async spent(em, userid) {
+    const rows = await sql(em).execute<{ spent: number | string }[]>(
+      `SELECT spent FROM bym.event_coins WHERE userid = ?`,
+      [userid]
+    );
+    return Number(rows[0]?.spent) || 0;
   },
 
   async grant(em, userid, raw, reason, awardKey) {
@@ -180,6 +190,9 @@ export const memoryCoinStore = (): EventCoinStore & {
     log,
     async balance(_em, userid) {
       return balances.get(userid) ?? 0;
+    },
+    async spent(_em, userid) {
+      return log.reduce((sum, row) => (row.userid === userid && row.amount < 0 ? sum - row.amount : sum), 0);
     },
     async grant(em, userid, raw, reason, awardKey) {
       const amount = coinAmount(raw);

@@ -195,6 +195,22 @@ export const checkFriendMenu = async (page: Page, profile: Profile): Promise<voi
   await page.keyboard.press("Escape").catch(() => undefined);
 };
 
+/** The phone layout, as the stylesheets write it (`PHONE_LAYOUT_QUERY`, src/ui/phoneLayout.ts). */
+const isPhone = (profile: Profile): boolean => profile.width <= 620 || profile.height <= 500;
+
+/**
+ * No folded chat over a friend's yard on a phone (owner, 24 Dec 2026), and
+ * still there on every larger screen (so the check cannot pass on a page
+ * whose chat never came).
+ */
+export const checkFriendChat = async (page: Page, profile: Profile): Promise<void> => {
+  const chat = page.locator("section.chat-box:not(.chat-box--open)");
+  await expect.soft(chat, "one folded chat on the page in a friend's yard").toHaveCount(1, { timeout: BUSY_PAGE_TIMEOUT });
+  const where = `The folded chat in a friend's yard on ${profile.label} (${profile.width}x${profile.height})`;
+  if (isPhone(profile)) await expect.soft(chat, where).toBeHidden();
+  else await expect.soft(chat, where).toBeVisible();
+};
+
 /** Parts from the friend again, and back to the own yard: a reload opens the player's own yard. */
 export const leaveFriendYard = async (page: Page): Promise<void> => {
   if (pair) {

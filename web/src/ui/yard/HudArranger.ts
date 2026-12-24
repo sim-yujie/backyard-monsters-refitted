@@ -1,5 +1,7 @@
 import "@/ui/styles/hud-new.css";
 import "@/ui/styles/hud-new-surface.css";
+import { ViewButtons, onViewButtons, viewButtonsOn } from "./ViewButtons";
+import { HUD_ZOOMS, hudZooms, onHudSize, shownHudZoom } from "@/ui/hudSize";
 
 /**
  * The own yard's new HUD arrangement (owner's grilling, 16 Dec 2026; the
@@ -11,7 +13,7 @@ import "@/ui/styles/hud-new-surface.css";
  * - **Top left**, under the profile chip (the account pill, which `hud-new.css`
  *   moves to the top bar's left end): the yard switcher, Bob's "?", the reset
  *   clock's hourglass and, on an outpost, its bonus.
- * - **Right**, a column under the top bar: the Notice Board, Settings, Mail,
+ * - **Right**, a column under the top bar: the Notice Board, Settings,
  *   Shop and Layout.
  * - **Bottom right**: Build in the corner, Collect all (Kits on an outpost)
  *   over it, Map, Friends and More in a row left of it. On an upright phone
@@ -21,7 +23,7 @@ import "@/ui/styles/hud-new-surface.css";
  * the readouts elsewhere) end the row: the phone's top bar has no room.
  *
  * The buttons come from several files and some arrive late (Bob's "?", the
- * Notice Board, Mail, the outpost bonus): the arranger watches the yard's
+ * Notice Board, the outpost bonus): the arranger watches the yard's
  * layer, the dock and the top bar and gathers each as it arrives, in its
  * box's order, as the More fan gathers its bubbles (`BubbleMenu`).
  */
@@ -67,7 +69,6 @@ export const HUD_SLOTS: readonly Slot[] = [
     selectors: [
       ".yard-dock__button--board",
       '.yard-dock__button[data-dock="settings"]',
-      '.yard-dock__button[data-dock="mail"]',
       '.yard-dock__button[data-dock="shop"]',
       '.yard-dock__button[data-dock="layout"]',
     ],
@@ -85,7 +86,7 @@ export const HUD_SLOTS: readonly Slot[] = [
   },
 ];
 
-/** The More fan's bubbles in the new arrangement: Mail and Layout have their own buttons in the column. */
+/** The More fan's bubbles in the new arrangement: Layout has its own button in the column. */
 export const HUD_NEW_BUBBLES: readonly string[] = ["goals", "defences", "alliance", "reports", "daydream"];
 
 export interface HudArrangerOptions {
@@ -95,7 +96,20 @@ export interface HudArrangerOptions {
   readonly dock: HTMLElement;
   /** The top bar (`Hud`): the outpost bonus is its child. */
   readonly hud: HTMLElement;
+  /** Fits the top bar's readouts again: the HUD size changes the room they have. */
+  readonly refit?: () => void;
+  /** One zoom step, for the view buttons (`ViewButtons.ts`); none without it. */
+  readonly onZoom?: (direction: 1 | -1) => void;
 }
+
+/** Where the view buttons start, from the top of the screen (hud-new.css). */
+const VIEW_TOP = "--hn-view-top";
+/** The folded chat over an upright phone's bottom row, as tall as it gets. */
+const PHONE_CHAT = 100;
+/** One step back for a top bar whose readouts do not fit at a larger HUD size. */
+const TOP_STEP = 0.03;
+/** Kept between the column's foot and the cluster under it. */
+const COLUMN_GAP = 12;
 
 export class HudArranger {
   /** The three boxes, by name. */
@@ -112,6 +126,10 @@ export class HudArranger {
   /** Workers, Shiny and the Glimmers, measured on a phone on its side. */
   private purse: readonly HTMLElement[] = [];
   private arranging = false;
+  private readonly stopSize: () => void;
+  private readonly stopView: () => void;
+  /** Zoom, sound and full screen, while the player has them on (Settings). */
+  private view: ViewButtons | null = null;
 
   constructor(options: HudArrangerOptions) {
     this.options = options;
@@ -137,9 +155,18 @@ export class HudArranger {
     this.media?.addEventListener?.("change", this.onMediaChange);
     this.side = typeof window === "undefined" ? null : (window.matchMedia?.(PHONE_SIDE) ?? null);
     this.side?.addEventListener?.("change", this.onSideChange);
-    this.sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => this.measureBox());
+    this.sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      this.measureBox();
+      // The amounts come after the yard, and grow.
+      this.fitTop();
+    });
     this.sizes?.observe(this.boxes.row);
+    this.stopSize = onHudSize(this.resize);
+    window.addEventListener("resize", this.resize);
+    this.stopView = onViewButtons((on) => this.showView(on));
+    this.resize();
     this.arrange();
+    this.showView(viewButtonsOn());
   }
 
   /** Gathers every button into its box, in the box's order; nothing moves when all are in place. */
@@ -167,6 +194,7 @@ export class HudArranger {
           if (element.parentElement !== box) this.release(element);
         }
         box.append(...wanted);
+        if (slot.name === "column") this.fitColumn();
       }
       this.watchChip();
     } finally {
@@ -177,7 +205,11 @@ export class HudArranger {
   destroy(): void {
     this.watch?.disconnect();
     this.sizes?.disconnect();
-    for (const name of BOX_SIZES) document.documentElement.style.removeProperty(name);
+    this.stopSize();
+    this.stopView();
+    this.view?.destroy();
+    window.removeEventListener("resize", this.resize);
+    for (const name of [...BOX_SIZES, ...Object.values(HUD_ZOOMS), VIEW_TOP]) document.documentElement.style.removeProperty(name);
     this.media?.removeEventListener?.("change", this.onMediaChange);
     this.side?.removeEventListener?.("change", this.onSideChange);
     for (const box of Object.values(this.boxes)) box.remove();
@@ -199,6 +231,89 @@ export class HudArranger {
     return null;
   }
 
+  /** The player's HUD size (`hudSize.ts`), as far as this screen has room for it. */
+  private readonly resize = (): void => {
+    const zoom = shownHudZoom();
+    const style = document.documentElement.style;
+    if (zoom === 1) {
+      const grown = style.getPropertyValue(HUD_ZOOMS.top) !== "";
+      for (const name of Object.values(HUD_ZOOMS)) style.removeProperty(name);
+      if (!grown) {
+        this.placeView();
+        return;
+      }
+    } else {
+      const { top, dock } = hudZooms(zoom, window.innerWidth, window.innerHeight);
+      style.setProperty(HUD_ZOOMS.top, top.toFixed(3));
+      style.setProperty(HUD_ZOOMS.dock, dock.toFixed(3));
+      style.setProperty(HUD_ZOOMS.text, String(zoom));
+    }
+    this.options.refit?.();
+    this.measureBox();
+    this.fitTop();
+  };
+
+  /** Never a readout cut off, or the name dropped, for the sake of size: the top bar steps back until all of it shows. */
+  private fitTop(): void {
+    const hud = this.options.hud;
+    const list = hud.querySelector<HTMLElement>(".hud__resources");
+    const cut = (): boolean => list !== null && (list.scrollWidth > list.clientWidth + 1 || hud.classList.contains("hud--nameless"));
+    const style = document.documentElement.style;
+    let top = Number(style.getPropertyValue(HUD_ZOOMS.top)) || 1;
+    while (top > 1 && cut()) {
+      top = Math.max(1, top - TOP_STEP);
+      style.setProperty(HUD_ZOOMS.top, top.toFixed(3));
+      this.options.refit?.();
+      this.measureBox();
+    }
+  }
+
+  private showView(on: boolean): void {
+    const { onZoom, dock } = this.options;
+    if (!on || !onZoom) {
+      this.view?.destroy();
+      this.view = null;
+      return;
+    }
+    if (this.view) return;
+    this.view = new ViewButtons({ onZoom });
+    dock.append(this.view.element);
+    this.placeView();
+  }
+
+  /** The view buttons under the column where the screen has room for them there, else beside it. */
+  private placeView(): void {
+    const view = this.view?.element;
+    if (!view) return;
+    view.classList.remove("view-buttons--beside");
+    const column = this.boxes.column.getBoundingClientRect();
+    // At a larger size Collect all stands beside the chat, over Build: the cluster's top is above it already.
+    const chat = this.media?.matches === true && shownHudZoom() === 1 ? PHONE_CHAT : 0;
+    const foot = this.boxes.corner.getBoundingClientRect().top - chat - COLUMN_GAP;
+    const beside = column.bottom + COLUMN_GAP + view.getBoundingClientRect().height > foot;
+    view.classList.toggle("view-buttons--beside", beside);
+    // On an upright phone the row under the chip reaches that far across: they start under it.
+    const top = this.media?.matches === true ? Math.max(column.top, this.boxes.row.getBoundingClientRect().bottom + COLUMN_GAP) : column.top;
+    document.documentElement.style.setProperty(VIEW_TOP, `${Math.round(beside ? top : column.bottom + COLUMN_GAP)}px`);
+  }
+
+  /** The column grows only as far as the cluster under it allows; the view buttons follow it. */
+  private fitColumn(): void {
+    this.growColumn();
+    this.placeView();
+  }
+
+  private growColumn(): void {
+    const zoom = shownHudZoom();
+    if (zoom === 1) return;
+    const style = document.documentElement.style;
+    style.setProperty(HUD_ZOOMS.column, "1");
+    const column = this.boxes.column.getBoundingClientRect();
+    const room = this.boxes.corner.getBoundingClientRect().top - column.top - COLUMN_GAP;
+    const fits = column.height > 0 ? Math.max(1, Math.min(zoom, room / column.height)) : zoom;
+    style.setProperty(HUD_ZOOMS.column, fits.toFixed(3));
+  }
+
   private readonly onMediaChange = (): void => this.arrange();
   private readonly onSideChange = (): void => this.measureBox();
 
@@ -211,10 +326,13 @@ export class HudArranger {
     if (chip === this.chip && bar === this.bar && same) return;
     for (const old of [this.chip, this.bar, ...this.purse]) if (old) this.sizes?.unobserve(old);
     this.chip = chip;
+    const late = this.bar !== bar;
     this.bar = bar;
     this.purse = purse;
     for (const element of [chip, bar, ...purse]) if (element) this.sizes?.observe(element);
     this.measureBox();
+    // The readouts came after the size was set.
+    if (late && shownHudZoom() !== 1) this.resize();
   }
 
   /**
@@ -232,8 +350,10 @@ export class HudArranger {
     if (!this.sizes) return;
     const style = document.documentElement.style;
     const hud = this.options.hud;
+    // The chip and the row are drawn grown (a transform): their own sizes are what the page shows, less that.
+    const zoom = Number(style.getPropertyValue(HUD_ZOOMS.top)) || 1;
     hud.classList.add(CHIP_MEASURING_CLASS);
-    let chip = this.chip?.getBoundingClientRect().width ?? 0;
+    let chip = (this.chip?.getBoundingClientRect().width ?? 0) / zoom;
     hud.classList.remove(CHIP_MEASURING_CLASS);
     // On a phone on its side the three stand beside the critter: the frame goes round them too.
     if (this.side?.matches === true) {
@@ -242,16 +362,17 @@ export class HudArranger {
         this.chip?.getBoundingClientRect().right ?? left,
         ...this.purse.filter((element) => element.getClientRects().length > 0).map((element) => element.getBoundingClientRect().right),
       );
-      style.setProperty("--hn-purse-right", `${Math.ceil(right - left)}px`);
-      chip = right - left + parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hn-box-pad") || "0");
+      style.setProperty("--hn-purse-right", `${Math.ceil((right - left) / zoom)}px`);
+      chip = (right - left) / zoom + parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hn-box-pad") || "0");
     } else {
       style.removeProperty("--hn-purse-right");
     }
     style.setProperty("--hn-chip-width", `${Math.ceil(chip)}px`);
-    style.setProperty("--hn-row-width", `${Math.ceil(this.boxes.row.getBoundingClientRect().width)}px`);
+    style.setProperty("--hn-row-width", `${Math.ceil(this.boxes.row.getBoundingClientRect().width / zoom)}px`);
     // Beside the box on a narrow screen the readouts may take a third line: the column stays under them.
     // (On a phone on its side the bar has no box of its own: its readouts' foot, and the rail's padding.)
     style.setProperty("--hn-bar-bottom", `${Math.ceil(this.barBottom())}px`);
+    this.fitColumn();
   }
 
   /** The foot of the readouts' bar, or of the rail behind them where the bar has no box (a phone on its side). */

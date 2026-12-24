@@ -28,7 +28,7 @@ export interface UnderAttackLockOptions {
  * banner naming the attacker: the server refuses every yard action until the
  * attack ends, so nothing is offered that would only be refused. The map
  * stays open to the player. When the attack ends the scene takes this down
- * and reloads the yard, damage and all; the report arrives in Mail.
+ * and reloads the yard, damage and all; the report is on the Notice Board.
  */
 export class UnderAttackLock {
   readonly element: HTMLElement;
@@ -58,7 +58,7 @@ export class UnderAttackLock {
     this.countdown = document.createElement("span");
     this.countdown.className = "yard-attack-lock__countdown";
     clock.append(gameIcon("time", { size: 24, decorative: true }), this.countdown);
-    // One short hint (layout rules): the reload and the Mail report need no words.
+    // One short hint (layout rules): the reload and the report need no words.
     const text = document.createElement("p");
     text.className = "yard-attack-lock__hint";
     text.textContent = "Yard actions are paused until the attack ends.";

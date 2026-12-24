@@ -5,14 +5,14 @@ import "@/ui/styles/yard-menu.css";
 /**
  * The phone's one menu button (#381, direction 1): on a phone the yard keeps
  * only Build, Collect all, Friends and this Menu button along the bottom;
- * every other round button (Map, Mail, Monsters, Alerts, Goals, Defences,
+ * every other round button (Map, Monsters, Alerts, Goals, Defences,
  * Layout, the yard switcher, an outpost's Kits) moves into a grid on a sheet
  * that slides up from the bottom when Menu is pressed. A desktop keeps them
  * all where they were.
  *
  * The buttons themselves move, not copies, so each keeps its own badge, its
  * press and Bob's pointer name. A button another file puts in the dock later
- * (Mail, the bell, Goals) is moved too as it arrives. Menu's badge adds up
+ * (the bell, Goals) is moved too as it arrives. Menu's badge adds up
  * the counts on the buttons inside it, so nothing waiting is missed.
  */
 
@@ -89,7 +89,7 @@ export class YardMenu {
     tutTarget(this.button, TutTarget.DOCK_MENU);
     this.button.setAttribute("aria-expanded", "false");
     this.button.setAttribute("aria-haspopup", "true");
-    this.button.title = "Map, Mail, Monsters and the rest";
+    this.button.title = "Map, Monsters and the rest";
     this.button.hidden = true;
     const disc = document.createElement("span");
     disc.className = "yard-dock__disc";
@@ -238,7 +238,7 @@ export class YardMenu {
     for (const child of [...this.grid.children]) {
       const mark = this.marks.get(child);
       if (mark?.isConnected) mark.replaceWith(child);
-      // Put in while folded (the bell beside Mail): the right-hand buttons' box.
+      // Put in while folded (the bell): the right-hand buttons' box.
       else this.options.sources.at(-1)?.append(child);
     }
     for (const mark of this.marks.values()) mark.remove();

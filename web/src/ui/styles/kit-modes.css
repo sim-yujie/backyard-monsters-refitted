@@ -339,11 +339,16 @@
 }
 
 .kit.raid-alert .raid-alert__monsters--champion > .raid-alert__monster {
-  padding-top: 16px;
+  padding-top: 12px;
 }
 
 .kit.raid-alert .raid-alert__portrait {
   margin-bottom: 4px;
+}
+
+/* The champion's picture has no ground: the window's own cream behind him, down to the name board. */
+.kit.raid-alert .raid-alert__art:not(.raid-alert__silhouette) {
+  background: linear-gradient(#a9a08f, #a99f8b);
 }
 
 .kit.raid-alert .raid-alert__name {
@@ -486,6 +491,7 @@
 }
 
 .kit.wave-sheet .wave-intro__text,
+.kit.wave-sheet .wave-result__gloat,
 .kit.wave-sheet .wave-result__lead {
   color: var(--kit-ink);
 }
@@ -1015,6 +1021,10 @@
 
   .kit.raid-alert .raid-alert__portrait {
     margin-bottom: 0;
+  }
+
+  .kit.raid-alert .raid-alert__art:not(.raid-alert__silhouette) {
+    background: none;
   }
 }
 

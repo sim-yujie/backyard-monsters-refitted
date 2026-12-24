@@ -1,0 +1,59 @@
+/* The smiley at the right end of a chat box's typing field (beta 13; `ui/emoji/emojiField.ts`). */
+
+/* As tall as a one-line box, whatever that is here (40 to 48px), so the face
+   sits on the words' own line; in a taller box, by the last line. */
+.emoji-button {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: min(100%, 48px);
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+
+/* The picker's own face (Twemoji). Pointed at or open, it is the face that answers: no plate behind it. */
+.emoji-button::before {
+  width: 24px;
+  height: 24px;
+  background: url("/emoji/twemoji/1f604.svg") center / contain no-repeat;
+  content: "";
+  opacity: 0.82;
+  transition: transform 120ms ease-out, opacity 120ms ease-out;
+}
+
+.emoji-button:is(:hover, :focus-visible, [aria-expanded="true"])::before {
+  opacity: 1;
+  transform: scale(1.17);
+}
+
+.emoji-button:active::before {
+  transform: scale(0.96);
+}
+
+.emoji-button:focus-visible {
+  outline: 2px solid #ff8a2a;
+  outline-offset: -4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .emoji-button::before {
+    transition: none;
+  }
+}
+
+.chat-box__field {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+:root section.chat-box .chat-box__field > .chat-box__input {
+  padding-right: 44px;
+}

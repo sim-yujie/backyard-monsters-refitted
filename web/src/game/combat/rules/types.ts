@@ -633,6 +633,45 @@ export interface RaidEvent {
    * reads only waves that land something).
    */
   readonly retreat?: true;
+  /**
+   * Brukkarg's catapult (Brukkarg War, beta 13, `brukkarg.ts`): the `BOMBS` id
+   * he fires at the yard. On this tick the engine picks the spot, the biggest
+   * group of towers still standing; the shot leaves
+   * {@link CATAPULT_WARN_SECONDS} later, whatever has fallen by then. With no
+   * tower standing he holds his fire. Set on a wave of no monsters.
+   */
+  readonly shot?: string;
+  /**
+   * The wave's monsters are giants (Beta 13's Christmas present,
+   * `docs/design/christmas-present.md`): each is one of its kind drawn huge,
+   * with its own health and damage, that bursts into a crowd of ordinary ones
+   * where it falls. Absent, they are themselves.
+   */
+  readonly giant?: RaidGiant;
+}
+
+/**
+ * How a giant differs from an ordinary monster of its kind
+ * ({@link RaidEvent.giant}). It walks, reaches, is aimed at and is splashed
+ * as an ordinary one, from the one point it stands on: only {@link size} is
+ * for show.
+ */
+export interface RaidGiant {
+  /** How many times its usual size it is drawn, about its feet. */
+  readonly size: number;
+  /** Its health, times an ordinary one's (on top of {@link RaidEvent.strength}). */
+  readonly health: number;
+  /** Its damage a blow, times an ordinary one's (on top of the strength). */
+  readonly damage: number;
+  /** Ordinary monsters of its kind and level it leaves as it dies, which go on attacking. */
+  readonly burst: number;
+  /** The health and damage multiplier of those; absent 1. */
+  readonly burstStrength?: number;
+  /**
+   * Seconds after which it bursts by itself where it stands, for a yard whose
+   * towers never reach it; absent, only a kill bursts it.
+   */
+  readonly fuse?: number;
 }
 
 /** A wild champion in a raid wave ({@link RaidEvent.champion}). */

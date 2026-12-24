@@ -9,7 +9,7 @@ import "./add-friend.css";
 /**
  * "Add friend" where players meet (`docs/design/friends.md` §3.1, issue
  * #378): the Map Room 2 yard popup, the Map Room 1 neighbour card and an
- * attack notice in the mailbox. It shows how the player stands to the other:
+ * attack in the list of attacks. It shows how the player stands to the other:
  * **Add friend**, **Accept** when they asked first (asking back accepts
  * theirs), or a plain "Friends" or "Request sent". A refusal says the Friends
  * screen's words under it.

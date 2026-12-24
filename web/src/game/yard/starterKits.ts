@@ -70,7 +70,7 @@ export const kitOffer = (
 
 /** Whether the kit would replace buildings: the yard holds more than its core. */
 export const kitReplacesBuildings = (yard: Pick<Yard, "buildings">): boolean =>
-  yard.buildings.some((building) => building.type !== OUTPOST_CORE_TYPE);
+  yard.buildings.some((building) => building.type !== OUTPOST_CORE_TYPE && !building.used);
 
 /** A kit by id, 1 to 3. */
 export const kitSummary = (id: number): StarterKitSummary | null =>

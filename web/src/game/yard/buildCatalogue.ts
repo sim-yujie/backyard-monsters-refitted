@@ -203,6 +203,8 @@ export type BuildGate =
       readonly allowed: number;
       /** The hall level that allows more, or null when none does. */
       readonly next: number | null;
+      /** Used traps among those the yard has (`usedTraps.ts`); absent for none. */
+      readonly used?: number;
     }
   | { readonly reason: "requirements"; readonly requirements: readonly CostRequirement[] }
   | {
@@ -464,7 +466,14 @@ export const buildOffer = (type: number, context: BuildContext): BuildOffer | nu
       need: hall <= 0 ? 1 : (nextHallAllowing(quantity, hall, 0) ?? hall + 1),
     };
   } else if (owned >= allowed) {
-    common = { reason: "limit", have: owned, allowed, next: spurtz > 0 ? null : nextHallAllowing(quantity, hall, allowed) };
+    const used = yard.buildings.reduce((count, one) => count + (one.type === type && one.used ? 1 : 0), 0);
+    common = {
+      reason: "limit",
+      have: owned,
+      allowed,
+      next: spurtz > 0 ? null : nextHallAllowing(quantity, hall, allowed),
+      ...(used > 0 && { used }),
+    };
   } else if (!requirementsMet(step[5], yard, underHall)) {
     const unmet = step[5].filter((entry) => !requirementsMet([entry], yard, underHall));
     const townHall = unmet.find(([required]) => isHall(required));

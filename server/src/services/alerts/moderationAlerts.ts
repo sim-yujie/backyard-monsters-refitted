@@ -69,6 +69,7 @@ export const roomWords = (channel: string): string => {
   if (channel === INFERNO_CHAT_CHANNEL) return "Inferno";
   if (channel === LEGACY_MR1_CHAT_CHANNEL) return "Map Room 1 (old room)";
   if (channel.startsWith(COUNTRY_CHANNEL_PREFIX)) return `country room ${channel.slice(COUNTRY_CHANNEL_PREFIX.length).toUpperCase()}`;
+  if (channel.startsWith("mail:")) return "a private message";
   return channel;
 };
 

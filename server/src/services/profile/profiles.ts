@@ -1,7 +1,7 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { playerAchievementsAnswer } from "../../controllers/achievements/player.js";
-import { calculateBaseLevel } from "../base/calculateBaseLevel.js";
+import { fameGive, type FameGive } from "../fame/fame.js";
 import { outpostTallyOf } from "../maproom/v2/outpostPointsStore.js";
 import { logger } from "../../utils/logger.js";
 import {
@@ -12,9 +12,13 @@ import {
   type UploadRefusal,
 } from "./profileRules.js";
 import { visiblePhotoVersion, visiblePhotoWhere } from "./visiblePhoto.js";
+import { levelOf, playerLevel } from "./playerLevel.js";
 import { markUsers } from "../maproom/live/liveMarks.js";
-import { shownTitleOf, type ShownTitle } from "../titles/titles.js";
+import { profileTitleOf, type ShownTitle } from "../titles/titles.js";
+import { shownWinSql, type TitleWin } from "../titles/winners/winnerStore.js";
 import { shownBannerOf } from "../banners/banners.js";
+import type { PublicAchievementView } from "../achievements/view.js";
+import { shownShowcase, type ShowcaseMedal } from "../showcase/showcase.js";
 
 /**
  * Player profiles (beta 7, owner 6 Nov 2026, grill Q27-28): what a profile
@@ -45,6 +49,8 @@ export interface ProfileStats {
   /** When their main yard was made (ISO); null when unknown. */
   joined: string | null;
   alliance: string | null;
+  /** All the fame they were ever given (beta 13, `services/fame/fame.ts`). */
+  fame: number;
 }
 
 /** What the player themself sees about their photo. */
@@ -78,6 +84,10 @@ export interface ProfileView {
   title: ShownTitle | null;
   /** The banner behind their player card (beta 12, `services/banners/banners.ts`); the default when none was picked. */
   banner: string;
+  /** The earned achievements they pinned, at most three (beta 13, `services/showcase/showcase.ts`); empty for none. */
+  showcase: ShowcaseMedal[];
+  /** Whether the viewer can give them fame now, and why not (beta 13); null on the player's own profile. */
+  giveFame: FameGive | null;
 }
 
 interface ProfileRow {
@@ -92,6 +102,7 @@ interface ProfileRow {
   joined: Date | string | null;
   alliance: string | null;
   friends: number | string;
+  fame: number | string;
   bio: string | null;
   photo_version: number | null;
   has_photo: boolean | null;
@@ -99,31 +110,29 @@ interface ProfileRow {
   photo_at: Date | string | null;
   upload_blocked: boolean | null;
   title: string | null;
+  title_win: TitleWin | null;
   banner: string | null;
+  showcase: number[] | null;
 }
 
 const asDate = (value: Date | string | null): Date | null => (value === null ? null : new Date(value));
 
-const levelOf = (row: { points: string | null; basevalue: string | null }): number =>
-  row.points === null && row.basevalue === null ? 1 : calculateBaseLevel(row.points ?? "0", row.basevalue ?? "0");
+export { playerLevel };
 
-/** A player's level, from their main yard; null for no such player. */
-export const playerLevel = async (em: EntityManager, userid: number): Promise<number | null> => {
-  const [row] = await em.execute<{ points: string | null; basevalue: string | null }[]>(
-    `SELECT s.points, s.basevalue FROM bym."user" u LEFT JOIN bym.save s ON s.basesaveid = u.save_basesaveid WHERE u.userid = ?`,
-    [userid],
-  );
-  return row ? levelOf(row) : null;
-};
-
-const achievementsOf = async (em: EntityManager, userid: number, now: Date): Promise<ProfileStats["achievements"]> => {
+/** Their earned and total counts, and the list the showcase is drawn from. */
+const achievementsOf = async (
+  em: EntityManager,
+  userid: number,
+  now: Date,
+): Promise<{ counts: ProfileStats["achievements"]; list: PublicAchievementView[] }> => {
   try {
     const answer = await playerAchievementsAnswer(em, { userid }, Math.floor(now.getTime() / 1000));
-    const { earned, total } = answer.body as { earned?: unknown; total?: unknown };
-    return typeof earned === "number" && typeof total === "number" ? { earned, total } : null;
+    const { earned, total, achievements } = answer.body as { earned?: unknown; total?: unknown; achievements?: PublicAchievementView[] };
+    const counts = typeof earned === "number" && typeof total === "number" ? { earned, total } : null;
+    return { counts, list: achievements ?? [] };
   } catch (error) {
     logger.warn(`Profiles: achievements of ${userid} could not be read: ${String(error)}`);
-    return null;
+    return { counts: null, list: [] };
   }
 };
 
@@ -142,7 +151,9 @@ export const readProfile = async (
             s.points, s.basevalue, s.thlevel, s.empirepoints, s.created_at AS joined,
             a.name AS alliance,
             (SELECT count(*) FROM bym.friend f WHERE f.userid = u.userid) AS friends,
-            p.bio, p.photo_version, (p.photo IS NOT NULL) AS has_photo, p.photo_hidden, p.photo_at, p.upload_blocked, p.title, p.banner
+            (SELECT count(*) FROM bym.fame g WHERE g.receiver_userid = u.userid) AS fame,
+            p.bio, p.photo_version, (p.photo IS NOT NULL) AS has_photo, p.photo_hidden, p.photo_at, p.upload_blocked, p.title, p.banner, p.showcase,
+            ${shownWinSql("p.userid", "p.title")} AS title_win
        FROM bym."user" u
        LEFT JOIN bym.save s ON s.basesaveid = u.save_basesaveid
        LEFT JOIN bym.alliance a ON a.id = u.alliance_id
@@ -191,6 +202,8 @@ export const readProfile = async (
   // Stored per outpost (patch 11.10), so a player with a thousand outposts costs one small sum.
   const held = await outpostTallyOf(em, Number(row.userid));
 
+  const achievements = await achievementsOf(em, userid, now);
+
   const joined = asDate(row.joined);
   return {
     userid: Number(row.userid),
@@ -203,16 +216,19 @@ export const readProfile = async (
       townHall: Number(row.thlevel ?? 0),
       empirePoints: Number(row.empirepoints ?? 0),
       outpostPoints: held?.points ?? 0,
-      achievements: await achievementsOf(em, userid, now),
+      achievements: achievements.counts,
       friends: Number(row.friends),
       joined: joined && !Number.isNaN(joined.getTime()) ? joined.toISOString() : null,
       alliance: row.alliance ?? null,
+      fame: Number(row.fame),
     },
     own,
     reported,
     photoState,
-    title: shownTitleOf(row.title),
+    title: await profileTitleOf(em, Number(row.userid), row.title, row.title_win),
     banner: shownBannerOf(row.banner),
+    showcase: shownShowcase(row.showcase, achievements.list),
+    giveFame: own ? null : await fameGive(em, viewer, userid, now),
   };
 };
 

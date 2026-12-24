@@ -43,6 +43,7 @@ import { onNewVersionRefusal } from "@/api/rulesStamp";
 import { requestsHeld } from "@/api/http";
 import { applySkin } from "@/ui/skin";
 import { applyFontChoice } from "@/ui/fontChoice";
+import { applyHudSize } from "@/ui/hudSize";
 import { installGameUiSounds } from "@/game/sound/sound";
 import { takeQualityParam } from "@/game/qualityParam";
 import { bootSafeMode } from "@/game/safeMode";
@@ -69,6 +70,7 @@ bootSafeMode();
 applySkin();
 // The player's Font choice (Account Settings): the game font, Clear or Extra readable.
 applyFontChoice();
+applyHudSize();
 // Flash's click on every button and tab, and its close on close buttons.
 installGameUiSounds();
 // Whether the mouse moved before each press, riding on the next requests (`api/pointerSignal.ts`).
@@ -240,15 +242,37 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
   });
   // The pop-ups that open on their own, at their busiest (window roll-out
   // batch 8): `__levelUp()`, `__whatsNew()`, `__announcement()`,
-  // `__weekendPopup()`, `__workersBusy()`, `__starterKits()`.
+  // `__weekendPopup()`, `__workersBusy()`, `__starterKits()`; and the login
+  // tip (beta 13): `__loginTip()`, `__loginUpgrade()`; the Christmas
+  // present's letter (beta 13): `__giftLetter()`, and a trap's closing
+  // letter: `__trapLetter(held?, horse?)`.
   void import("@/ui/popupPreviews").then((previews) => {
-    const hooks: Record<string, (modal: HTMLElement) => (() => void) | null> = {
+    const hooks: Record<string, (modal: HTMLElement, ...asked: boolean[]) => (() => void) | null> = {
+      __trapLetter: (modal, held, horse) => previews.previewTrapLetter(modal, held, horse),
       __levelUp: (modal) => previews.previewLevelUp(modal),
       __whatsNew: (modal) => previews.previewWhatsNew(modal),
+      __giftLetter: (modal) => previews.previewGiftLetter(modal),
       __announcement: (modal) => previews.previewAnnouncement(modal),
       __weekendPopup: (modal) => previews.previewWeekend(modal),
       __workersBusy: (modal) => previews.previewWorkersBusy(modal),
       __starterKits: (modal) => previews.previewStarterKits(modal),
+      __loginTip: (modal) => previews.previewLoginTip(modal),
+      __loginUpgrade: (modal) => previews.previewLoginTip(modal, true),
+    };
+    for (const [name, open] of Object.entries(hooks)) {
+      (globalThis as Record<string, unknown>)[name] = (...asked: boolean[]) => {
+        const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+        return modal ? open(modal, ...asked) : null;
+      };
+    }
+  });
+  // Fame's windows at their busiest (beta 13).
+  void import("@/ui/fame/famePreviews").then((previews) => {
+    const hooks: Record<string, (modal: HTMLElement) => () => void> = {
+      __giveFame: (modal) => previews.previewGiveFame(modal),
+      __giveFameSure: (modal) => previews.previewGiveFame(modal, "sure"),
+      __fameProfile: (modal) => previews.previewFameProfile(modal),
+      __fameBoard: (modal) => previews.previewFameBoard(modal),
     };
     for (const [name, open] of Object.entries(hooks)) {
       (globalThis as Record<string, unknown>)[name] = () => {
@@ -307,6 +331,13 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       } as Parameters<typeof waveResultPopup>[0];
       const popup = waveResultPopup(result, { onNext: () => undefined, onViewYards: () => requestWaveCard("yard") }, () => undefined).mount(modal);
       return () => popup.close();
+    };
+  });
+  // Brukkarg's talk after a wave (24 Dec 2026): `__brukkargTalk(10)`, `__brukkargTalk(7, "lost")`, `(7, "gloat")`, `(25)`; nothing is sent.
+  void import("@/ui/waves/brukkargTalkPreview").then(({ previewBrukkargTalk }) => {
+    (globalThis as Record<string, unknown>)["__brukkargTalk"] = (...args: [number?, ("beaten" | "lost" | "gloat")?, ("modern" | "classic")?]) => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewBrukkargTalk(modal, ...args) : null;
     };
   });
   // The map's filter panel at its busiest (owner, 9 Dec 2026): `__mapFilterPreview("few" | "many" | "nav")`.

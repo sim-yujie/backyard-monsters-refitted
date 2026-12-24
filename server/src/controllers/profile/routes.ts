@@ -12,7 +12,10 @@ import { processPhoto } from "../../services/profile/photo.js";
 import { checkBio, PROFILE_REFUSAL_WORDS, type ProfileRefusal } from "../../services/profile/profileRules.js";
 import { readPhoto, readProfile, removeOwnPhoto, reportPhoto, saveBio, savePhoto } from "../../services/profile/profiles.js";
 import { readTitleList, showTitle } from "../../services/titles/titles.js";
+import { isFameReason } from "../../game-data/fame.js";
+import { giveFame, type FameRefusal } from "../../services/fame/fame.js";
 import { equipBanner, readBannerList } from "../../services/banners/banners.js";
+import { parseShowcase, saveShowcase, type ShowcaseRefusal } from "../../services/showcase/showcase.js";
 import { logger } from "../../utils/logger.js";
 
 /**
@@ -25,11 +28,13 @@ import { logger } from "../../utils/logger.js";
  *   POST /api/:apiVersion/bm/profile/photo           { photo }: a JPEG data URL; stored re-encoded at 128x128
  *   POST /api/:apiVersion/bm/profile/photo/remove    takes the own photo down
  *   POST /api/:apiVersion/bm/profile/:userid/report  "Report inappropriate image"
+ *   POST /api/:apiVersion/bm/profile/:userid/fame    { reason }: this week's fame, for good (beta 13, `services/fame/`)
  *   GET  /api/:apiVersion/profile/photos/:userid     the photo (an `<img>` sends no sign-in); `?v=` is the upload number
  *   GET  /api/:apiVersion/bm/titles                  the player's own titles, earned or not, and the shown one (beta 12)
  *   POST /api/:apiVersion/bm/titles/show             { title }: an earned title's id to show, or null for none
  *   GET  /api/:apiVersion/bm/banners                 the player's own card banners, owned or not, and the equipped one (beta 12)
  *   POST /api/:apiVersion/bm/banners/equip           { banner }: an owned banner's id to show on their card
+ *   POST /api/:apiVersion/bm/showcase                { achievements }: up to three earned achievements' numbers to pin; [] for none
  *
  * The dashboard's, behind the owner-only check like every `/admin` route:
  *
@@ -52,6 +57,7 @@ export interface ProfileRouteDeps {
     readonly upload: Middleware;
     readonly report: Middleware;
     readonly image: Middleware;
+    readonly showcase: Middleware;
   };
   readonly filter: () => WordFilter;
   /** Says a brand-new account's photo upload on Telegram; tests pass a recorder. */
@@ -83,10 +89,37 @@ export const BANNER_REFUSAL_WORDS = {
   notOwned: "You do not own that banner yet.",
 } as const;
 
+/** A showcase the player cannot pin: 400. */
+export const SHOWCASE_REFUSAL_WORDS: Readonly<Record<ShowcaseRefusal, string>> = {
+  badRequest: "Pick up to 3 achievements.",
+  tooMany: "Pick up to 3 achievements.",
+  repeated: "Pick each achievement once.",
+  unknown: "That achievement does not exist.",
+  notEarned: "You have not earned that achievement yet.",
+};
+
+/** Why fame was not given: 409 (404 for no such player). A block is never named. */
+export const FAME_REFUSAL_WORDS: Readonly<Record<FameRefusal | "badReason", string>> = {
+  self: "You can't give fame to yourself.",
+  notFound: "That player was not found.",
+  unavailable: "You can't give fame to this player.",
+  lowLevel: "You need level 20 to give fame.",
+  samePlace: "You play from the same place as this player.",
+  recently: "You gave this player fame in the last 4 weeks.",
+  usedThisWeek: "You already gave your fame this week.",
+  badReason: "Pick a reason.",
+};
+
 const refuseBanner = (ctx: Context, reason: keyof typeof BANNER_REFUSAL_WORDS): void => {
   ctx.status = Status.BAD_REQUEST;
   ctx.set("Cache-Control", "no-store");
   ctx.body = { error: BANNER_REFUSAL_WORDS[reason], reason };
+};
+
+const refuseShowcase = (ctx: Context, reason: ShowcaseRefusal): void => {
+  ctx.status = Status.BAD_REQUEST;
+  ctx.set("Cache-Control", "no-store");
+  ctx.body = { error: SHOWCASE_REFUSAL_WORDS[reason], reason };
 };
 
 const refuseTitle = (ctx: Context, reason: keyof typeof TITLE_REFUSAL_WORDS): void => {
@@ -165,6 +198,28 @@ export const mountProfileRoutes = (router: Router, deps: ProfileRouteDeps): void
     ok(ctx, { reported: true, already: done.outcome === "already" });
   });
 
+  // Fame (beta 13). The answer is the receiver's total and what the giver can
+  // do next; only the receiver's own bell says who gave it and why.
+  router.post(`${api}/bm/profile/:userid/fame`, apiVersion, ...deps.signedIn, limiters.write, async (ctx) => {
+    const userid = useridOf(ctx);
+    if (userid === null) return;
+    ctx.set("Cache-Control", "no-store");
+    const reason = (ctx.request.body as { reason?: unknown } | undefined)?.reason;
+    if (!isFameReason(reason)) {
+      ctx.status = Status.BAD_REQUEST;
+      ctx.body = { error: FAME_REFUSAL_WORDS.badReason, reason: "badReason" };
+      return;
+    }
+    const done = await giveFame(deps.em(), ctx.authUser.userid, userid, reason, now());
+    if (done.outcome === "refused") {
+      const why = done.give.reason;
+      ctx.status = why === "notFound" ? Status.NOT_FOUND : Status.CONFLICT;
+      ctx.body = { error: FAME_REFUSAL_WORDS[why], reason: why, giveFame: done.give };
+      return;
+    }
+    ok(ctx, { fame: done.total, giveFame: done.give });
+  });
+
   router.get(`${api}/profile/photos/:userid`, apiVersion, limiters.image, async (ctx) => {
     const userid = useridOf(ctx);
     if (userid === null) return;
@@ -208,6 +263,15 @@ export const mountProfileRoutes = (router: Router, deps: ProfileRouteDeps): void
     const done = await equipBanner(deps.em(), ctx.authUser.userid, raw);
     if (done.outcome !== "equipped") return refuseBanner(ctx, done.outcome);
     ok(ctx, { equipped: done.equipped });
+  });
+
+  // The achievement showcase (beta 13, `services/showcase/showcase.ts`): what is pinned comes with the profile.
+  router.post(`${api}/bm/showcase`, apiVersion, ...deps.signedIn, limiters.showcase, async (ctx) => {
+    const parsed = parseShowcase((ctx.request.body as { achievements?: unknown } | undefined)?.achievements);
+    if (!parsed.ok) return refuseShowcase(ctx, parsed.reason);
+    const done = await saveShowcase(deps.em(), ctx.authUser.userid, parsed.ids, now());
+    if (done.outcome !== "saved") return refuseShowcase(ctx, done.reason);
+    ok(ctx, { showcase: done.showcase });
   });
 
   const admin = `${api}/admin`;

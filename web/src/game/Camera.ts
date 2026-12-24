@@ -158,6 +158,16 @@ export class Camera {
     this.dirty = true;
   }
 
+  /**
+   * Moves the camera's numbers without moving the picture: for a world that repeats (Map Room 2,
+   * `maproom/wrap.ts`), where the same view lies a whole world further on. A drag in progress holds
+   * the same spot, so it goes on as if nothing happened.
+   */
+  shiftWorld(dx: number, dy: number): void {
+    if (this.anchorWorld) this.anchorWorld = { x: this.anchorWorld.x + dx, y: this.anchorWorld.y + dy };
+    this.setPosition(this.position.x + dx, this.position.y + dy);
+  }
+
   /** Centres the viewport on a world point. */
   centreOn(world: Point): void {
     this.setPosition(

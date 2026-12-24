@@ -3,12 +3,14 @@ import {
   bombParticleDamage,
   bombReaches,
   buildEngineYard,
+  canJam,
   fortifiedDamage,
   propsSizeOf,
   runedDamage,
   screenOf,
   type BombStats,
   type BuildingClass,
+  type CombatTargetKind,
   type EngineBuilding,
 } from "@/game/combat/rules";
 import type { Point } from "@/game/yard/YardGrid";
@@ -41,7 +43,7 @@ const SPARED: ReadonlySet<BuildingClass> = new Set<BuildingClass>([
 /** A building a bomb could reach, as the engine's hit test reads it. */
 export type BombCandidate = Pick<
   EngineBuilding,
-  "id" | "type" | "level" | "kind" | "sx" | "sy" | "middle" | "fortification" | "rune" | "hp" | "maxHp"
+  "id" | "type" | "level" | "kind" | "sx" | "sy" | "middle" | "fortification" | "rune" | "hp" | "maxHp" | "busy"
 >;
 
 /**
@@ -74,7 +76,7 @@ export interface BombHit {
  * Every building a damage bomb landing at `point` (yard units) hits, in id
  * order. `destroyed` is the battle's `destroyedIds`: a building flattened
  * since the attack opened is passed over, as one that opened flat is.
- * A putty bomb hits no building.
+ * A putty bomb and a Goo Jam hurt no building ({@link jamHits}).
  */
 export const bombHits = (
   bomb: BombStats,
@@ -100,4 +102,30 @@ export const bombHits = (
     });
   }
   return hits;
+};
+
+/**
+ * The ids of the towers and bunkers a Goo Jam landing at `point` (yard units)
+ * would stop, in id order: the engine's own test (`engine.ts` `tickJams`).
+ */
+export const jamHits = (
+  bomb: BombStats,
+  point: Point,
+  candidates: readonly BombCandidate[],
+  kind: CombatTargetKind,
+  destroyed: Iterable<number> = [],
+): number[] => {
+  const down = new Set(destroyed);
+  const centre = screenOf(point.x, point.y);
+  return candidates
+    .filter((building) => building.hp > 0 && !down.has(building.id) && canJam(building, kind))
+    .filter((building) =>
+      bombReaches(
+        bomb,
+        building.sx - centre.x,
+        building.sy + building.middle - centre.y,
+        propsSizeOf(building.type),
+      ),
+    )
+    .map((building) => building.id);
 };

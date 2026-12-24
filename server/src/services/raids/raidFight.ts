@@ -17,7 +17,9 @@ import {
   type DefenderForces,
   type RaidLog,
   type ResourceAmounts,
+  type RaidEvent,
 } from "../../game-rules/combat/index.js";
+import { POKEY_ID } from "../../game-rules/combat/specialMoves.js";
 
 /**
  * The share of the yard's health still standing, 0 to 1, over the buildings
@@ -67,6 +69,19 @@ export const healthShareOf = (yard: CombatYard, health: BuildingHealthMap, dropp
  * champion; no hit limit (owner decision, 2026-10-06).
  */
 
+/**
+ * The battle's `ranks` for a raid whose Pokeys come ranked (Brukkarg War's
+ * harder waves, `waveTalk.ts`): the engine only looks for their Swarm when a
+ * side's own ranks name Pokey, which a raid has none of; every other power
+ * reads the raider's rank itself. Nothing for any other raid. The page's
+ * copy is `raidRanks` in `web/src/game/raid/raidSession.ts`: both must agree,
+ * or the page shows another fight than the one that lands.
+ */
+export const raidRanks = (events: readonly RaidEvent[]): Record<string, number> => {
+  const rank = Math.max(0, ...events.filter((event) => (event.monsters[POKEY_ID] ?? 0) > 0).map((event) => event.rank ?? 0));
+  return rank > 0 ? { [POKEY_ID]: rank } : {};
+};
+
 /** What the fight is handed: the yard frozen at the fight's start, and the plan. */
 export interface RaidFightInput {
   readonly buildingdata: CombatBuildingDataMap;
@@ -107,6 +122,12 @@ export interface RaidFightOutcome {
   readonly health: BuildingHealthMap;
   /** The damage percentage an attack would store. */
   readonly damage: number;
+  /**
+   * What the yard is left with when Brukkarg's catapult hit it: its damage is
+   * repaired as the wave ends, the monsters' is not (owner, 24 Dec 2026).
+   * `health`, `damage` and `healthShare` stay the fight's own, and those decide the wave.
+   */
+  readonly leftWith?: { readonly health: BuildingHealthMap; readonly damage: number };
   readonly firedTraps: readonly number[];
   readonly destroyedIds: readonly number[];
   /** Everything the raiders took: the bank's part and the harvesters' together. */
@@ -153,6 +174,7 @@ export const fightRaid = (input: RaidFightInput): RaidFightOutcome => {
     seed: input.log.seed,
     ...battleDefence(input.defence),
     raid: true,
+    ranks: raidRanks(input.log.events),
     // Every wave must land before the raid can end: the log's last wave's
     // tick unless the caller says (beta 10's timed drops; the replay and the
     // client read the same, `raidSpawnsUntilOf`).
@@ -192,11 +214,13 @@ export const fightRaid = (input: RaidFightInput): RaidFightOutcome => {
     if (building.kind === "resource" && gave > 0) harvesterLoss[String(building.id)] = Math.trunc(gave);
   }
   const damage = damagePercent(combatYard, state.health, fired);
+  const mended = battle.catapultShots?.().length ? battle.healthWithoutCatapult?.() : undefined;
 
   return {
     ticks: state.tick,
     health: state.health,
     damage,
+    ...(mended ? { leftWith: { health: mended, damage: damagePercent(combatYard, mended, fired) } } : {}),
     firedTraps: [...state.firedTraps],
     destroyedIds: [...state.destroyedIds],
     defenderLoss: { ...state.defenderLoss },
