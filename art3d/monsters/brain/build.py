@@ -1,6 +1,6 @@
 """C9. Dimensions are in nominal battle pixels before scaling the root."""
 
-from math import cos, sin, pi, tau, radians
+from math import cos, sin, pi, tau, radians, sqrt
 import bpy
 from mathutils import Vector as V
 import paint
@@ -88,18 +88,20 @@ def wash(name, colors):
         bounce = node('MapRange', {'Value': rear, 'From Min': .22, 'From Max': .88})
         socket = tree.nodes['Principled BSDF'].inputs['Emission Color']
         tree.links.new(mix(socket.links[0].from_socket, (.52, .093, .006, 1), bounce, 'ADD'), socket)
-    if name in ('Cortex', 'Shell', 'Moss', 'Talon'):
+    if name in ('Cortex', 'Folds', 'Shell', 'Moss', 'Talon'):
         # A broken stroke of pale pigment on the ridges facing the key.
         tree = mat.node_tree
         node, mix = paint._brushes(tree)
         normal = node('NewGeometry', {}, 'Normal')
-        key = (-.42, -.61, .673) if name == 'Cortex' else (-.42, -.77, .48)
+        key = (-.42, -.61, .673) if name in ('Cortex', 'Folds') else (-.42, -.77, .48)
         light = node('VectorMath', {0: normal, 1: key}, 'Value', operation='DOT_PRODUCT')
         stroke = node('MapRange', {'Value': light, 'From Min': .959, 'From Max': 1.0},
                     interpolation_type='SMOOTHSTEP')
         socket = tree.nodes['Principled BSDF'].inputs['Emission Color']
         pigment = socket.links[0].from_socket
-        if name == 'Cortex':
+        if name == 'Folds':
+            highlight = (.36, .12, .49, 1)
+        elif name == 'Cortex':
             dorsal = node('VectorMath', {0: normal, 1: (-.18, -.21, .96)}, 'Value', operation='DOT_PRODUCT')
             ao = node('AmbientOcclusion', {'Distance': .15}, 'AO', samples=4)
             stroke = node('Math', {0: stroke, 1: ao}, operation='MULTIPLY')
@@ -113,69 +115,99 @@ def wash(name, colors):
     return mat
 
 
-# The ridge map is drawn flat, looking down at one hemisphere.
-# Distance from the centre follows the meridian down past the equator.
+# Unroll each half from the forehead (+u) over the crown to the nape (-u).
+# v runs out from the central fissure and around the temple.
 GYRI = [
-    [(11.8, 1.83), (8.45, 1.98), (6.2, 2.71), (4.28, 3.42), (2.87, 1.85),
-     (.3, 1.84), (-2.65, 2.23), (-5.7, 1.74), (-7.54, 2.64), (-7.23, 5.43)],
-    [(11.75, 6.28), (8.69, 5.41), (6.26, 6.91), (3.64, 7.46), (.97, 6.16),
-     (-1.16, 5.42), (-3.92, 6.64), (-4.36, 9.62), (-1.94, 11.28), (.48, 10.03)],
-    [(-11.54, 1.85), (-11.13, 5.31), (-9.04, 8.48), (-7.58, 10.5),
-     (-4.52, 13.87), (.67, 14.03), (4.35, 12.36), (8.16, 12.64),
-     (11.87, 10.05), (14.2, 6.46), (15.47, 2.59)]
+    [(12.4, 1.6), (9.3, 1.42), (6, 1.91), (3.6, 1.51), (1.7, 1.78),
+     (-1.1, 1.51), (-3.5, 1.94), (-6.7, 1.47), (-9.6, 1.44), (-11, 1.94),
+     (-11.42, 3.29), (-10.38, 4.24), (-8, 4.06), (-6.6, 3.83)],
+    [(13, 4.1), (10, 4.07), (7, 4.54), (4.3, 3.96), (2.6, 4.36),
+     (1.15, 4.16), (.31, 5.1), (1.1, 6.48), (3.2, 6.86), (5.3, 6.24)],
+    [(-4.32, 4.36), (-2.6, 4.14), (-2, 5.12), (-3.1, 6.29),
+     (-6.4, 6.61), (-8.5, 6.17), (-10.65, 6.55), (-13, 6.31)]
+]
+
+# Across the temple use (x, z) instead, where the meridians converge.
+TEMPORAL = [
+    [(3.88, -2.2), (4.49, -.83), (4.65, .45), (3.65, .89),
+     (2.67, .14), (1.4, -.72), (-.2, -.56), (-1.9, -.98), (-3.71, -.23)],
+    [(-5.03, -1.8), (-3.73, -2.56), (-1.74, -2.91), (.2, -2.49), (1.91, -2.67)]
 ]
 
 
+def dome_point(x, y, z):
+    # Taper toward the forehead. The cleft and both banks bend together.
+    p = V((7.62*x, 7.05*y*(1-.07*x), (4.76-.42*x)*z))
+    p.y += .26*sin(.92*p.x+.38*p.z)
+    return p
+
+
+def project(u, v, s, temple):
+    if temple:
+        x, z = u/7.62, v/4.76
+        y = sqrt(1-x*x-z*z)
+    else:
+        a = u*(.123+.0034*abs(u))
+        b = v*(.132+.0026*abs(v))
+        x, y, z = sin(a)*cos(b), sin(b), cos(a)*cos(b)
+    y *= s
+    normal = V((x/7.62, y/7.05, z/4.76)).normalized()
+    return dome_point(x, y, z), normal
+
+
 def cortex(parent, mat):
-    from math import hypot
     crown = link(parent, 'Hemispheres', (-.65, 0, 0))
     crown.rotation_euler.y = radians(7)
-    cleft = wash('Plum', '743678 4d1759 270933')
-    oval(crown, cleft, (0, 0, 0), (8.01, 7.32, 3.84))
+    cleft = wash('Plum', '772c82 481351 23072e')
+    # Sink the bed of the central groove below both banks.
+    verts = []
+    for i in range(41):
+        b = pi*(i/40-.5)
+        depth = 1-.2*max(0, 1-abs(sin(b))*6)**2
+        for j in range(64):
+            a = tau*j/64
+            x, z = depth*cos(b)*sin(a), depth*cos(b)*cos(a)
+            verts.append(dome_point(x, sin(b), z))
+    surface(crown, cleft, verts, rings(64, 41))
     for s in (-1, 1):
-        for k, keys in enumerate(GYRI):
+        for k, keys in enumerate(GYRI+TEMPORAL):
             path = []
             length = 0
-            for p in interpolate(keys, 16):
-                u, v = p.x, s*p.y
-                r = hypot(u, v)
-                a = r/6.7
-                x, y = sin(a)*u/r, sin(a)*v/r
-                normal = V((.5*x, .54*y, cos(a))).normalized()
-                center = V((6.55*x, 5.95*y*(1-.1*x), (2.89-.55*x)*cos(a)))
-                center += normal*(1.15+.34*sin(.9*u+.65*v)-.62*max(0, r-11)/4)
-                if path:
-                    length += (center-path[-1][0]).length
-                bead = cos(2.55*length+k+.26*s)
-                groove = (.5-.5*bead)**4
-                radius = 1.94+.19*bead-.12*groove+.16*sin(1.1*length+.5*k)
-                path.append((center, radius, groove))
+            previous = None
+            for u, v in interpolate(keys, 10):
+                center, normal = project(u, v, s, k >= len(GYRI))
+                if previous is not None:
+                    length += (center-previous).length
+                previous = center
+                wave = .96*length+1.8*k+.4*s
+                center = center+normal*(.12+.19*sin(wave))
+                radius = 1.23+.12*cos(1.4*wave)+.046*sin(2.67*wave)
+                path.append((center, radius, normal))
             coil(crown, mat, path)
 
 
 def coil(parent, mat, path):
-    # Round both ends so the curls can tuck back into the clefts.
-    n = 24
+    # Follow the dome normal so the plum wash stays on the buried flanks.
+    n = 20
     verts, shadows = [], []
-    axis = None
-    for i, (p, radius, groove) in enumerate(path):
-        # Average the tangent across a bend so the inner rings don't bunch up.
-        d = (path[min(i+12, len(path)-1)][0]-path[max(i-12, 0)][0]).normalized()
-        side = d.cross(axis if axis is not None else d.orthogonal()).normalized()
+    for i, (p, radius, normal) in enumerate(path):
+        # Average the tangent through the hairpins.
+        d = (path[min(i+6, len(path)-1)][0]-path[max(i-6, 0)][0]).normalized()
+        side = d.cross(normal).normalized()
         axis = side.cross(d)
-        start = -7 if i == 0 else 0
-        end = 7 if i == len(path)-1 else 0
+        start = -6 if i == 0 else 0
+        end = 6 if i == len(path)-1 else 0
         for j in range(start, end+1):
-            a = pi*j/14
+            a = pi*j/12
             center = p+radius*sin(a)*d
             for q in range(n):
                 b = tau*q/n
                 radial = cos(b)*axis+sin(b)*side
                 verts.append(center+radius*cos(a)*radial)
-                shadows.append(.79*groove*(.75+.25*cos(b+i*.05)))
+                shadows.append(max(0, .66-cos(a)*cos(b)))
     ob = surface(parent, mat, verts, rings(n, len(verts)//n), shadows)
     soften = ob.modifiers.new('Round the turns', 'SMOOTH')
-    soften.factor = .6
+    soften.factor = .55
     soften.iterations = 3
 
 
@@ -232,7 +264,7 @@ def build():
     fire.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 2.4
     dark = wash('Void', '501123 27040a 150309')
     bone = wash('Fangs', 'fffcc0 ffd170 9e431c')
-    cortex(dome, purple)
+    cortex(dome, wash('Folds', 'ac26c1 6c0f89 350a43'))
     global ink, tip, legs, arms, fringe, belly
     belly = link(body, 'Underside')
     ink = wash('Indigo', '796bb3 32275a 130e28')
@@ -296,8 +328,8 @@ def leg(s):
         strand(foot, ink, [(q*1.4, s*1, -.66, .53), (q*1.96, s*1.27, -1.07, .57),
                          (q*2.41, s*1.68, -1.76, .36), (q*2.54, s*1.98, -2.66, .005)])
         strand(foot, blue, [(q, s*.68, -.72, .46), (q*1.21, s*.64, .21, .005)])
-    thigh[0].scale = (1, .79, .79)
-    shin[0].scale = (1, .91, .91)
+    thigh[0].scale = (1, .69, .69)
+    shin[0].scale = (1, .80, .80)
     stance = link(root, 'Stance')
     for part in (thigh[0], shin[0], foot):
         part.parent = stance
@@ -341,14 +373,18 @@ ATTACK = [
 
 
 def pose(row, phase):
-    def heading_driver(target, prop, axis, expression):
+    def heading_driver(target, prop, axis, expression, rearing=False):
         driver = target.driver_add(prop, axis).driver
         angle = driver.variables.new()
         angle.name = 'a'
         angle.targets[0].id = root.parent
         angle.targets[0].data_path = 'rotation_euler[2]'
+        if rearing:
+            up = driver.variables.new()
+            up.name = 'up'
+            up.targets[0].id = root
+            up.targets[0].data_path = '["rearing"]'
         driver.expression = expression
-        return driver
 
     if not neck.animation_data:
         # Bias the profiles toward the visible cheek, then ease out across the back.
@@ -358,26 +394,29 @@ def pose(row, phase):
         # The painting shows more crown from head-on than in profile.
         # Ease the foreshortening of the high rake in three-quarter views.
         root['rearing'] = 0.0
-        height = heading_driver(root, 'scale', 2,
+        heading_driver(root, 'scale', 2,
             '.087*(.974+.06*min(0,sin(a))**2-.045*max(0,sin(a))**2'
-            '-up*(.135+.105*sin(a))*sin(2*a)**2)')
-        up = height.variables.new()
-        up.name = 'up'
-        up.targets[0].id = root
-        up.targets[0].data_path = '["rearing"]'
+            '-up*(.135+.105*sin(a))*sin(2*a)**2)', rearing=True)
+        heading_driver(dome, 'delta_scale', 2,
+            '1+(.21+.23*up)*max(0,-sin(a))**4', rearing=True)
         # Foreshorten the far stride around the hip, keeping all toes on the floor.
         for (s, f), (_, _, _, stance) in legs.items():
             side = f'max(0.0, {s}*cos(a))'
             near = f'max(0.0, {-s}*cos(a))'
+            front = 'max(0,-sin(a))'
             if f > 0:
-                amount = f'(.37*{side}**2+.29*max(0,-sin(a))**4+.07*{near}**2)'
+                # Let the far foreleg show beside the cheek in three-quarter views.
+                amount = (f'(.19*{side}**4+.29*{front}**6+.12*{near}**2'
+                          f'-.85*{side}**2*{front}**2)')
+                heading_driver(stance, 'scale', 2, f'1-.21*{side}**2')
+                heading_driver(stance, 'location', 0, f'(11-9*up)*{side}**2*{front}', rearing=True)
             else:
-                amount = f'(.3*max(0,sin(a))**2+.44*{near}**2)'
+                amount = f'(.43*max(0,sin(a))**3+.29*{near}**2+.18*{side}**2)'
+                heading_driver(stance, 'scale', 2,
+                    f'1+.075*{near}**2-.32*{side}**2-.13*{front}**2-.18*{side}*{front}')
+                heading_driver(stance, 'location', 0, f'.84*{near}**3-.8*{side}**3')
             heading_driver(stance, 'scale', 1, f'1-{amount}')
             heading_driver(stance, 'location', 1, f'{s*3.2}*{amount}')
-            if f < 0:
-                heading_driver(stance, 'scale', 2, f'1-.32*{side}**2-.18*max(0,-sin(a))**2')
-                heading_driver(stance, 'location', 0, f'1.26*{near}**3')
     t = tau*phase
     walking = row == 'walk'
     idle = row == 'idle'
@@ -415,7 +454,7 @@ def pose(row, phase):
     body.rotation_euler = (radians(roll), radians(pitch), 0)
     dome.scale = (1.13*(1-.33*(squash-1)), 1.12*(1-.4*(squash-1)), .85*squash)
     dome.rotation_euler = (radians(-roll*.48), radians(3*lag), 0)
-    dome.location = (-.22*lag-.48, -.34*sway, .25*lag-.23)
+    dome.location = (-.22*lag-.48, -.34*sway, .25*lag-.78)
     if slam:
         # Keep the crown over the shoulders as the skull drives down.
         dome.rotation_euler.y -= radians(21)
@@ -425,7 +464,7 @@ def pose(row, phase):
     if raised:
         dome.scale.x *= .86
         dome.scale.z *= 1.25
-        dome.scale.y *= 1.07
+        dome.scale.y *= 1.12
         knee_lift += 1.15
     # Let the underside settle with the crown while the face pitches into the rake.
     belly.rotation_euler.y = radians(-.85*pitch if slam else 0)
@@ -445,7 +484,7 @@ def pose(row, phase):
         return body.location + body.rotation_euler.to_matrix() @ V((x, y, z))
 
     for (s, f), (thigh, shin, foot, _) in legs.items():
-        x = -3.4+f*3.36
+        x = -3.42+f*3.87
         hip = mount(-2.15+f*3.19, s*4.63, -4.16)
         step = height = 0
         if walking:
@@ -457,9 +496,9 @@ def pose(row, phase):
                 u = (beat-.66)/.34
                 step = -1.7*cos(pi*u)
                 height = 2.15*sin(pi*u)
-        knee = V((x-.27+.35*step+.4*surge, s*(11.53+.64*f)+sway,
-                12.19-.74*f+knee_lift+.54*height+.05*s*roll))
-        foot.location = (x-1.08+step, s*(12.57+1.13*f+.24*height), 2.66+height)
+        knee = V((x-.27+.35*step+.4*surge, s*(11.86-.48*f)+sway,
+                12.34-1.14*f+knee_lift+.54*height+.05*s*roll))
+        foot.location = (x-1.08+step, s*(13.36-.34*f+.24*height), 2.66+height)
         if slam:
             # Extend the back pair and brace the front pair off the shoulder.
             foot.location.x -= 1.88 if f < 0 else 1.35
@@ -470,7 +509,7 @@ def pose(row, phase):
             foot.location.y *= .92
             knee.y *= .92
         else:
-            foot.scale = (.89, 1.58, 1)
+            foot.scale = (.89, 1.25, 1)
         if raised and f > 0:
             foot.location.x += 3.81
             knee.x += 1.58
