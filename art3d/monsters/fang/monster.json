@@ -1,0 +1,12 @@
+{
+  "id": "C8",
+  "output": "fang-3d",
+  "ppu": 1,
+  "groundY": 31.05,
+  "heroWidth": 45,
+  "portraitCol": 10,
+  "elevation": 16,
+  "shadow": [22.9, 32.2, 9.4, 6.3, 83],
+  "actionShadow": [23, 32.2, 9.2, 6.3, 85],
+  "bias": 24
+}
