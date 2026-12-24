@@ -346,7 +346,7 @@ def vortex():
     # A second bloom follows the viewing angle on the spherical surface.
     bloom = tree.nodes.new("ShaderNodeMixRGB")
     bloom.blend_type = "MIX"
-    bloom.inputs[1].default_value = (0.012, 0.42, 0.40, 1)
+    bloom.inputs[1].default_value = (0.0, 0.10, 0.10, 1)
     tree.links.new(edge.outputs[0], bloom.inputs[2])
     blend = tree.nodes.new("ShaderNodeMapRange")
     blend.inputs["To Min"].default_value = 0.7
@@ -394,14 +394,14 @@ def lens(s, orb):
                 + 0.054 * sin(19 * x + 2 * sin(z * 11)) * cos(14 * z) * v
             )
             colors.append(
-                (0.004 + 0.043 * v + light * 0.32, 0.024 + 0.78 * v + light, 0.11 + 1.05 * v + light, 1)
+                (0.001 + 0.02 * v * v + light * 0.3, 0.02 + 0.34 * v + 0.5 * v * v + light * 1.6, 0.03 + 0.31 * v + 0.36 * v * v + light * 1.35, 1)
             )
         rings.append(ring)
     o = loft("Healing light", rings, orb, frame)
     attr = o.data.color_attributes.new(name="eddy", domain="POINT", type="FLOAT_COLOR")
     attr.data.foreach_set("color", [c for color in colors for c in color])
     rng = Random(37)
-    for j in range(56):
+    for j in range(34):
         p = spot(rng.uniform(0.18, 1.21), rng.random() * tau)
         r = rng.uniform(0.055, 0.215)
         bulb(frame, p, (r, r, 1.25 * r), pearl, "Spark")
