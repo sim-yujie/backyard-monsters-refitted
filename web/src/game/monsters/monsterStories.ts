@@ -33,16 +33,16 @@ export const MONSTER_STORIES: Readonly<Record<string, string>> = {
   C6: "Climbers on Mount Fuji once found a figure sitting at the peak, buried in snow to the shoulders. They thought it was a statue until it opened its eyes. Ichi had sat through a hundred winters of ice and lightning to learn one lesson: pain can be given back. Towers have fired on it all day and fallen before it did. It came down the mountain only because the storms no longer hurt.",
 
   // Bandito
-  C7: "No one has ever seen a Bandito arrive. Guards only find the empty post, the broken lock, and a single clean hole through whatever stood in the way. Its shell has turned back swords, arrows and one very surprised cannonball, and it never wastes a strike it does not need. Bounty hunters in the badlands say it once took a contract on a whole town, and finished before breakfast.",
+  C7: "No one has ever seen a Bandito arrive. Guards only find the empty post, the broken lock, and a single clean hole through whatever stood in the way. Its shell has turned back swords, arrows and one very surprised cannonball, and it never wastes a strike it does not need. Bounty hunters in the badlands say it once went on a rampage on a whole town, and finished before mid-day.",
 
   // Fang
-  C8: "A Fang bites once, and then it waits. The wound is small, and brave men have laughed at it. By nightfall the laughing stops, because the venom has turned everything it touched to liquid, and it is still spreading. Healers in the marshes keep no cure for it, only a bucket. They say a Fang never chases what it has bitten. It simply follows, slowly, until its dinner lies down.",
+  C8: "A Fang bites once, and then it waits. The wound is small, and brave men have laughed at it. By nightfall the laughing stops, because the venom has turned everything it touched to liquid, and it is still spreading. Healers in the marshes have tried every herb they know, and none has ever worked. They say a Fang never chases what it has bitten. It simply follows, slowly, until its dinner lies down.",
 
   // Brain
   C9: "Every vault has a weakness, and Brain has usually worked it out before the door is built. He does not roar and he does not rush. He sits in the dark above a town, counting its silos, while his great bare mind throbs like a second heart. When the guards wake, the locks are still shut and the gold is gone. The only thing he ever leaves behind is the feeling of being watched.",
 
   // Crabatron
-  C10: "A rich town once built nine towers along its beach to keep monsters away. Crabatron came out of the sea on the first night. It closed one claw around the nearest tower, snapped it like a twig, and moved on to the next. By sunrise all nine were lying in the sand. The town behind them had not lost a single window. Crabatron had only come for the towers.",
+  C10: "Crabatron's shell is as hard as an anvil, and its pincers are harder. A rich town once built nine towers along its beach to keep it out. On the first night it walked up out of the sea. The towers fired until they glowed, and the shots bounced off its shell like rain. Crabatron closed one pincer around the first tower and squeezed until it snapped. By sunrise it had done the same to all nine.",
 
   // Project X
   C11: "The army wanted a monster that hated towers, so its scientists made one in a secret laboratory. Project X learned quickly. The trouble was that the laboratory had guard towers too. It pulled down all four of them on its first night, then walked off into the desert. The army still says the experiment never happened. It has also stopped putting towers around its laboratories.",
@@ -51,7 +51,7 @@ export const MONSTER_STORIES: Readonly<Record<string, string>> = {
   C12: "D.A.V.E. does exactly what its master says, and nothing else. Its first master pointed at an enemy base and said, \"Destroy that.\" D.A.V.E. destroyed the towers, then the walls, then the houses. Nobody had told it when to stop, so it kept going until there was only a flat black field. Then it walked home, stood in the yard, and waited for its next order.",
 
   // Wormzer
-  C13: "A king who feared monsters built the highest wall in the world and slept soundly behind it. Wormzer never even saw the wall. He dug straight under it, followed the sound of snoring, and came up through the bedroom floor. The king got away in his nightshirt, but his castle did not. The wall is still standing today. There is just nothing left behind it.",
+  C13: "You do not see a Wormzer coming. You feel it. First the cups rattle on the shelf, then the dog runs away, and then the floor starts to rise. Wormzer swims through soil the way a fish swims through water, so walls and gates mean nothing to him. One captain spent ten years building the strongest fort on the coast. Wormzer came up in the middle of it, and everything near the hole flew into the air.",
 
   // Teratorn
   C14: "The people of the canyon built their village at the top of a cliff, where no monster could climb. They forgot that some monsters fly. Teratorn circled the village once, took a deep breath, and set every roof on fire in a single pass. By the time the archers had found their arrows, it was gone. The new village has stone roofs, and somebody is always looking up.",
@@ -60,10 +60,10 @@ export const MONSTER_STORIES: Readonly<Record<string, string>> = {
   C15: "An army once lay beaten in the Sahara, too badly hurt to march another step. That night a Zafreeti rose out of the sand and floated from one soldier to the next. Every wound it passed closed up. In the morning the enemy came back to count the dead, and found the whole army standing there, waiting for them. Zafreeti has been welcome in every army since.",
 
   // Vorg
-  C16: "Vorg hatch in giant hives inside the asteroid belt, where there is nobody to play tricks on. So they flew to Earth. In their first battle they saw soldiers cheering over a monster that was about to fall. One Vorg flew down and healed it, just to see their faces. It was the funniest thing the Vorg had ever seen. They have done it in every battle since.",
+  C16: "Vorg come from giant hives deep inside the asteroid belt, and they love a prank. Their favorite one is simple. A tower fires at a monster all day, until one more shot will finish it. Then a Vorg flies down and heals it, and the gunners have to start all over again. The Vorg thinks this is very funny. The gunners do not. Monsters who march with a Vorg live a long time, so nobody has asked it to stop.",
 
   // Slimeattikus
-  C17: "A hunter in the Bangweulu Swamps once met a Slimeattikus and cut it in two with his sword. That was his first mistake, because now there were several small ones, and all of them were angry. Then he saw that the slime had melted his sword. He ran all the way home. He still gives young hunters the same advice: hitting a Slimeattikus only gets you more Slimeattikus.",
+  C17: "A hunter in the Bangweulu Swamps once met a Slimeattikus and cut it in two with his sword. That was his first mistake, because now there were several small ones, and all of them were angry. Then he saw that the slime had melted his sword. He threw away the handle and ran for his life. By the time he reached his village, he had no boots left either.",
 
   // Rezghul
   C19: "A general won a great battle and held a feast that same evening. While his soldiers ate, Rezghul walked alone across the battlefield and stopped beside each fallen monster. One by one, they got up. The general heard a noise, looked out of his tent, and saw the army he had just beaten coming back for more. He had won the first battle. Nobody had told him there would be two.",
