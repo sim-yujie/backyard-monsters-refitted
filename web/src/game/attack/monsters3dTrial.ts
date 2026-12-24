@@ -94,20 +94,47 @@ export const MONSTERS_3D_LAYOUTS: Readonly<Record<string, SheetLayoutOverride>> 
   Object.entries(MONSTERS_3D).map(([file, trial]) => [file, trial.layout]),
 );
 
-const pageSearch = (): string => (typeof location === "undefined" ? "" : location.search);
-let asked: { search: string; on: boolean } = { search: "", on: false };
-
-/** Whether the 3D monsters are drawn: a development build whose address says `?monsters3d=1`. */
-export const monsters3dOn = (search: string = pageSearch()): boolean => {
-  if (!import.meta.env?.DEV) return false;
-  if (search !== asked.search) asked = { search, on: new URLSearchParams(search).get("monsters3d") === "1" };
-  return asked.on;
+/**
+ * A trial to save graphics memory (`?monsters3d=lean`): Zafreeti, the biggest sheet, from a battle file without the
+ * eight idle rows, so as big as its painting. It stands still as the painting does; its pen would ask for the full file.
+ */
+const LEAN: Readonly<Record<string, Trial>> = {
+  "monsters/zafreeti.v2.png": {
+    sheet: "monsters/zafreeti-3d-battle@4x.png",
+    layout: { ...walker("zafreeti", 76, 88, 38, 47).layout, rows: 12, animations: { ...WALKER, idle: { first: 0, count: 1, ticksPerFrame: 8 } } },
+  },
+};
+const LEAN_LAYOUTS: Readonly<Record<string, SheetLayoutOverride>> = {
+  ...MONSTERS_3D_LAYOUTS,
+  ...Object.fromEntries(Object.entries(LEAN).map(([file, trial]) => [file, trial.layout])),
 };
 
+type Mode = "off" | "on" | "lean";
+const pageSearch = (): string => (typeof location === "undefined" ? "" : location.search);
+let asked: { search: string; mode: Mode } = { search: "", mode: "off" };
+
+const mode = (search: string): Mode => {
+  if (!import.meta.env?.DEV) return "off";
+  if (search !== asked.search) {
+    const value = new URLSearchParams(search).get("monsters3d");
+    asked = { search, mode: value === "1" ? "on" : value === "lean" ? "lean" : "off" };
+  }
+  return asked.mode;
+};
+
+/** Whether the 3D monsters are drawn: a development build whose address says `?monsters3d=1` (or `lean`). */
+export const monsters3dOn = (search: string = pageSearch()): boolean => mode(search) !== "off";
+
 /** A monster's 3D sheet for its original file when the switch is on; else undefined. */
-export const monsters3dSheet = (file: string, search?: string): string | undefined =>
-  monsters3dOn(search) ? MONSTERS_3D[file]?.sheet : undefined;
+export const monsters3dSheet = (file: string, search: string = pageSearch()): string | undefined => {
+  const now = mode(search);
+  if (now === "off") return undefined;
+  return ((now === "lean" ? LEAN[file] : undefined) ?? MONSTERS_3D[file])?.sheet;
+};
 
 /** The 3D sheets' layouts when the switch is on and this file has one; else undefined. */
-export const monsters3dLayouts = (file: string): Readonly<Record<string, SheetLayoutOverride>> | undefined =>
-  monsters3dOn() && MONSTERS_3D[file] ? MONSTERS_3D_LAYOUTS : undefined;
+export const monsters3dLayouts = (file: string): Readonly<Record<string, SheetLayoutOverride>> | undefined => {
+  const now = mode(pageSearch());
+  if (now === "off" || !MONSTERS_3D[file]) return undefined;
+  return now === "lean" ? LEAN_LAYOUTS : MONSTERS_3D_LAYOUTS;
+};
