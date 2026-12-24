@@ -127,12 +127,13 @@ class Sculpt:
                     a1 = cos(angle*scales + pi*(i/3))
                     a2 = cos(angle*scales - pi*(i/3))
                     border = (.5+.5*max(a1,a2))**5
-                    if not belly or sin(angle) > -.82:
-                        d *= 1.009-.018*border
-                        groove += 1.25*border
+                    # Roll the ventral plates up onto the visible lip.
+                    if not belly or sin(angle) > -.4:
+                        d *= 1.016-.037*border
+                        groove += 3.6*border
                     else:
-                        d *= 1.06-.06*cos(tau*i/10)
-                        groove += (.5+.5*cos(tau*i/10))**4*3
+                        d *= 1.025-.031*cos(tau*i/8)
+                        groove += (.5+.5*cos(tau*i/8))**4*3
                 elif top is not None:
                     plane = .72*top[i]+.52*d.normalized().z
                 self.plane.append(plane)
@@ -148,7 +149,8 @@ class Sculpt:
                     k = start+i*n+j
                     l = start+i*n+(j+1)%n
                     self.f.append((k-n, l-n, l, k))
-                    self.m.append(list(mats).index('rib') if belly and sin(angle+pi/n) < -.82-.18*max(0,(32-i)/23) and i > 9 else slot)
+                    plate = belly and sin(angle+pi/n) < -.36-.64*max(0,(27-i)/18)
+                    self.m.append(list(mats).index('rib') if plate else slot)
         end = len(self.v)
         self.f.extend((tuple(reversed(range(start,start+n))), tuple(range(end-n,end))))
         self.m.extend((slot,slot))
@@ -257,26 +259,35 @@ def spine(b, chest, face, hip, wag, rake):
     def knot(p,r):
         return V((*p,r))
 
-    # A hook in the sagittal plane. The point leans inward, never
-    # straight down the view vector. Fan the whole hook from the hips.
+    # Sweep down out of the hips and flatten into a long ground curve.
+    # Only the last few joints turn back up and in.
     sweep = Sculpt()
-    span = 8.01 if rake else 9.54
+    span = 7.25 if rake else 9.32
     path = [knot(V((hip.x-span*x, y+.33*wag*w, z+wag*.58*w)),r)
             for x,y,z,w,r in [
-                (.76,-1.29,14.27,1,.018),(.94,-.81,12.17,.94,.86),
-                (1,-.52,9.39,.79,1.38),(.94,-.32,6.86,.6,1.88),
-                (.78,-.12,5.16,.4,2.28),(.54,0,4.71,.19,2.66),
-                (.26,0,5.14,0,2.97)]]
-    path += [knot(hip,3.28),knot(hip.lerp(chest,.4),3.81),
-             knot(chest,4.93),knot(chest.lerp(face,.44),4.26),knot(face,2)]
+                (.78,-.92,11.92,1,.018),(.96,-.64,9.94,.94,.85),
+                (1,-.38,7.38,.79,1.36),(.91,-.16,5.06,.6,1.85),
+                (.75,-.02,3.9,.4,2.24),(.52,0,3.59,.19,2.49),
+                (.26,0,4.09,0,2.65)]]
+    path += [knot(hip,2.82),knot(hip.lerp(chest,.5),3.7),
+             knot(chest,4.47),knot(chest.lerp(face,.44),3.88),knot(face,2)]
     rings = []
     for i in range(111):
         p = smooth(path,i/10)
         rings.append((p.xyz,p.w,p.w))
-    # Parallel sections on the rising trunk; switch reference near the haunch.
+    # Overlap the two sweeps at the mobile hip joint.
     sweep.sweep('tail',rings[:71],Y,n=96,scales=17,lobes=4,depth=.065,belly=True)
-    b.sweep('back',rings[68:],Y,n=128,scales=23,lobes=4,depth=.087)
-    for f,w in [(.92,.28),(1.66,.39),(2.57,.51),(3.56,.59),(4.54,.67),
+    b.sweep('back',rings[68:],Y,n=128,scales=23,depth=.055)
+    # Shingled back muscles framing the crest, tapered into the haunches.
+    for f, width in [(7.28,.87),(7.93,1.04),(8.54,1.18),(9.08,1.12)]:
+        p = smooth(path,f)
+        t = (smooth(path,f+.1)-smooth(path,f-.1)).xyz.normalized()
+        up = t.cross(Y).normalized()
+        for s in (-1,1):
+            normal = up*.72+s*Y*.69
+            centre = p.xyz+normal*(p.w-.56)
+            b.oval('scute',centre,(width,.88,1.73),t+normal*.21,t.cross(normal),n=24)
+    for f,w in [(.74,.32),(1.54,.46),(2.4,.54),(3.36,.56),(4.44,.64),
                 (5.51,.75),(6.43,.83),(7.21,.94),(7.98,1.08),(8.58,1.1),
                 (9.18,1.18),(9.89,.97)]:
         p = smooth(path,f)
@@ -286,8 +297,8 @@ def spine(b, chest, face, hip, wag, rake):
         q = p.xyz+normal*p.w
         side = t.cross(normal)
         skin.oval('fold', q-.22*normal*w,(.85*w,.53*w,1.34*w),t,side)
-        skin.hook('fin',q-normal*.58*w,q+normal*1.48*w,
-               q+(normal*2.22-t*1.34)*w, .61*w,1.12*w,side,n=30,lobes=6,depth=.132)
+        skin.hook('fin',q-normal*.58*w,q+(normal*1.27-t*.19)*w,
+               q+(normal*2.02-t*1.6)*w, .65*w,.94*w,side,n=30,lobes=6,depth=.132)
         if f>5:
             for s in (-1,1):
                 skin.oval('hide', q+side*(1.04*w*s)-normal*.42,(.51*w,.56*w,.96*w),t,side)
@@ -374,6 +385,82 @@ def follow_turn(driver):
     angle.targets[0].transform_type = "ROT_Z"
 
 
+# The painted turn dips low on the right and rises on the left.
+# Bend from the haunches, keeping the mask and the planted toes rigid.
+ARCH = "max(0,cos(turn-2.62))**4"
+DIP = "max(0,cos(turn-.52))**3"
+LIFT = "max(0,cos(turn+2.22))**10"
+
+
+def bend(obj, walk):
+    if not obj.data.shape_keys:
+        obj.shape_key_add(name="Rest")
+    key = obj.shape_key_add(name="Arch")
+    key.slider_min = -1
+    for point in key.data:
+        x,y,z = point.co
+        w = min(1,max(0,(z-.52)/.93))*min(1,max(0,(x+.58)/.62))
+        point.co.z += .22*w
+        # Tuck the hind legs under the belly as the torso lowers.
+        if not walk:
+            point.co.x -= .083*min(1,max(0,-x*5))*min(1,max(0,(.51-z)/.27))
+    drive = key.driver_add("value").driver
+    follow_turn(drive)
+    drive.expression = f".67*{ARCH}+.68*{LIFT}-.98*{DIP}-.40*max(0,cos(turn+1.16))**32"
+
+
+def plant(parts, rotation, step):
+    """Keep the nearest sole on the same scanline as the feet trade places.
+
+    Project the low vertices through the 15 degree camera at intervals around
+    the turn. The support changes with heading. Ease the correction out above
+    the wrists and ankles so the shoulders can still bob independently.
+    """
+    soles = []
+    for obj in parts:
+        keys = obj.data.shape_keys.key_blocks
+        front = keys.get("Front", keys[0])
+        for base, spread in zip(keys[0].data, front.data):
+            if base.co.z < .18:
+                soles.append((*base.co, spread.co.y-base.co.y))
+
+    slope = sin(pi/12)
+    vertical = cos(pi/12)*root.scale.z
+    samples = []
+    for i in range(-120,61):
+        angle = i*pi/60
+        # The arms flare outward over the last few degrees of the front view.
+        flare = max(0,-sin(angle))**6
+        dx, dy = slope*sin(angle), slope*cos(angle)
+        floor = min(x*dx+(y+flare*spread)*dy+z*vertical for x,y,z,spread in soles)
+        # Project the forward shift as well. Keep contact just inside
+        # the 37th pixel after the sheets are filtered down to 1x.
+        # Broad heels filter more strongly than a single claw tip.
+        contact = .294-.018*max(0,sin(angle))+.024*max(0,cos(angle-.16))**10
+        contact += .011*max(0,-sin(angle))**4 + .009*max(0,cos(angle+.55))**12
+        if step in (1,2):  # near wrist off the ground on the left turn
+            contact += .026*max(0,cos(angle+2.2))**20
+        if step == 5:
+            contact -= .018*max(0,cos(angle-2.55))**14
+        samples.append((angle, (contact+.077*dx+floor)/vertical))
+
+    for obj in parts:
+        key = obj.shape_key_add(name="Plant")
+        key.slider_min = -1
+        for point in key.data:
+            point.co.z -= min(1,max(0,(.66-point.co.z)/.36))
+        curve = key.driver_add("value")
+        follow_turn(curve.driver)
+        curve.driver.expression = f"turn+({rotation})"
+        for modifier in list(curve.modifiers):
+            curve.modifiers.remove(modifier)
+        curve.keyframe_points.add(len(samples))
+        for point, sample in zip(curve.keyframe_points,samples):
+            point.co = sample
+            point.interpolation = 'LINEAR'
+        curve.update()
+
+
 def pose(row_name, phase):
     if not head.animation_data:
         driver = head.driver_add("rotation_euler", 2).driver
@@ -385,10 +472,13 @@ def pose(row_name, phase):
             size.expression = "1+.092*max(0,-sin(turn))**6"
         fan = tail.driver_add("rotation_euler", 2).driver
         follow_turn(fan)
-        fan.expression = "-.95*sin(2*turn+.02)*(1+2.94*max(0,sin(turn))**24)"
-    chest = V((1.86,0,12.46))
-    face = V((6.97,0,15.13))
-    hip = V((-4.04,0,5.93))
+        fan.expression = "-.76*sin(2*turn)*(1+5.5*max(0,sin(turn))**24)"
+        length = tail.driver_add("scale", 0).driver
+        follow_turn(length)
+        length.expression = f"1+.235*{ARCH}+.11*max(0,sin(turn))**6-.108*{DIP}-.15*max(0,cos(turn+.22))**10"
+    chest = V((1.86,0,11.45))
+    face = V((6.13,0,13.68))
+    hip = V((-3.78,0,5.75))
     attack = row_name == 'attack'
     walk = row_name == 'walk'
     step = round(phase*(5 if attack else 6 if walk else 8))
@@ -398,7 +488,7 @@ def pose(row_name, phase):
         # pull the claws across and recover.
         chest,face,hip = map(V,[
             ((2.4,0,9.05),(7,0,10.76),(-4.1,0,5.29)),
-            ((-1.6,0,15.68),(2.74,0,17.6),(-3.59,0,6.65)),
+            ((-.42,0,14.67),(4.17,0,16.54),(-3.59,0,6.65)),
             ((5.86,0,12.45),(9.09,0,15.15),(-3.12,0,6.31)),
             ((6.26,0,11.58),(9.3,0,13.75),(-3.31,0,6.08)),
             ((2.72,0,11.58),(7.24,0,13.71),(-3.89,0,6.08)),
@@ -427,19 +517,32 @@ def pose(row_name, phase):
     thrust = root.driver_add("location", 0).driver
     if not thrust.variables:
         follow_turn(thrust)
-    thrust.expression = "-.29+.154*max(0,cos(turn))" if rake else ".077"
+    if attack and step == 2:
+        thrust.expression = "-.185-.23*max(0,-cos(turn))-.184*max(0,-sin(2*turn))**2-.074*max(0,sin(2*turn))**2"
+    else:
+        thrust.expression = "-.29+.154*max(0,cos(turn))" if rake else ".077"
     root.location.y = 0
+    angle = root.driver_add("rotation_euler", 2).driver
+    if not angle.variables:
+        follow_turn(angle)
+    angle.expression = "0" if attack else (
+        "-.29*max(0,cos(turn-.80))**8+.14*max(0,-cos(turn))**6"
+        "+.15*max(0,cos(turn+1.22))**20")
     # The painted feet track the same shadow even as the near foot changes.
     # Compensate for foreshortening at the back and on hind-leg poses.
     pitch = root.driver_add("location", 2).driver
     if not pitch.variables:
         follow_turn(pitch)
-    if rake:
-        pitch.expression = "-.106*max(0,-sin(turn))**4"
+    if walk:
+        pitch.expression = "0"
+    elif rake:
+        pitch.expression = "-.106*max(0,-sin(turn))**4+.034*max(0,sin(turn))**2"
     elif attack and step == 1:
         pitch.expression = "-.16*max(0,-sin(turn))**3"
     else:
-        pitch.expression = "-.03*max(0,sin(turn))**3" if walk or attack else "-.086*max(0,sin(turn))**3"
+        pitch.expression = ".018" if attack else (
+            "-.014-.164*max(0,sin(turn))**3+.022*max(0,cos(turn-1.3))**24-.079*max(0,cos(turn-.44))**8"
+            "+.041*max(0,cos(turn+2.76))**12-.047*max(0,cos(turn-2.72))**10")
     yaw = head.animation_data.drivers.find("rotation_euler", index=2).driver
     yaw.expression = "-.78*cos(turn)*(1+.35*sin(turn))" if rake else "-.55*cos(turn)*(1+.57*sin(turn))"
     head.location.x = face.x*.1
@@ -450,33 +553,40 @@ def pose(row_name, phase):
     rise = head.driver_add("location", 2).driver
     if not rise.variables:
         follow_turn(rise)
-    rise.expression = f"{face.z*.1}+.174*max(0,-sin(turn))**6"
+    if attack:
+        rise.expression = f"{face.z*.1}+.174*max(0,-sin(turn))**6"
+    else:
+        rise.expression = (
+            f"{face.z*.1}+.282*max(0,-sin(turn))**6+.047*max(0,cos(turn+.66))**8"
+            f"+.07*max(0,sin(turn))**6+.125*{ARCH}+.138*{LIFT}-.224*{DIP}"
+            "-.076*max(0,cos(turn+1.18))**28+.041*max(0,cos(turn))**14")
     head.rotation_euler.y = -roll
     head.rotation_euler.x = .15*glance if not (attack or walk) else 0
     b = Sculpt()
     spine(b,chest,face,hip,wag,rake)
+    limbs = []
     for s in (-1,1):
         knee = V((-1.85,3.72*s,4.23))
-        heel = V((-5.38,4.56*s,1.11))
+        heel = V((-4.45,4.15*s,1.11))
         cap = chest+V((.23,5.03*s,.73))
-        elbow = V((-1.03,8.31*s,8.25))
-        wrist = V((3.4,6.02*s,1.89))
+        elbow = V((-.45,7.85*s,7.48))
+        wrist = V((3.65,6.02*s,1.89))
         aim, lift = s*.18, 0
         if walk:
             k = (step+(3 if s>0 else 0))%6
-            dx,z = [(4.92,1.79),(2.27,1.34),(-.36,0),(-3.32,0),(-2.08,2.81),(2.16,5.01)][k]
+            dx,z = [(4.92,0),(2.27,0),(-.36,0),(-3.32,0),(-2.08,3.15),(2.16,5.01)][k]
             wrist += V((dx,0,z))
             elbow += V((dx*.68+z*.51,0,[.54,-.52,.71,-.58,-1.14,1.03][k]))
             cap += X*(dx*.34)
-            lift = -.21 if z else 0
-            dx,z = [(2.8,0),(.33,0),(-1.94,0),(-3.12,0),(-3.24,1.1),(.37,2.47)][k]
+            lift = -.21 if z else .14
+            dx,z = [(2.8,0),(.33,0),(-1.94,0),(-3.12,0),(-3.24,1.1),(.37,2.47)][(k+3)%6]
             heel += V((dx,0,z))
             knee += V((dx*.61,0,z*.47))
         elif attack:
             ex,ey,ez,wx,wy,wz,aim,lift = [
                 (-1.15,7.31,5.2,4.18,6.58,2.07,.18,0),
-                (-4.95,8.21,16.97,-4.12,9.59,21.79,-.25,1.06),
-                (9.19,7.69,9.29,13.14,4.87,8.42,-.16,-.2),
+                (-3.42,8.61,15.69,-.69,9.59,20.47,-.25,.93),
+                (10.1,7.36,10.64,14.92,5.24,9.23,-.16,-.18),
                 (9.6,7.89,8.43,13.36,4.61,9.21,-.39,.006),
                 (.32,6.67,7.62,5.19,6.6,2.32,.12,-.02),
             ][step]
@@ -494,7 +604,7 @@ def pose(row_name, phase):
                knee-thigh,n=24,lobes=4,depth=.11)
         b.oval('thigh',(heel+knee)*.5,(1.38,1.33,(heel-knee).length*.5+.81),
                knee-heel,n=24,lobes=3,depth=.13)
-        digits(b,heel,.76,s*.64,0)
+        digits(b,heel,.76,s*.64,.12 if walk else 0)
         arms = Sculpt()
         if rake:
             # The two endpoint poses share topology. Cross-fade the reach
@@ -516,6 +626,8 @@ def pose(row_name, phase):
             drive = key.driver_add("value").driver
             follow_turn(drive)
             drive.expression = "max(0,-sin(turn))**6"
+            bend(obj, walk)
+            limbs.append(obj)
         if rake:
             strike = Sculpt()
             arm(strike,cap,elbow,wrist,s,aim,lift,True)
@@ -525,7 +637,11 @@ def pose(row_name, phase):
             drive = key.driver_add("value").driver
             follow_turn(drive)
             drive.expression = f"min(1,max(0,.5-({s})*1.11*cos(turn-.47)))"
-    b.finish(root, "Hide")
+    hide = b.finish(root, "Hide")
+    if not attack:
+        bend(hide, walk)
+    if walk:
+        plant([hide, *limbs], angle.expression, step)
     b = Sculpt()
     mask(b,blink,gape)
     b.finish(head, "Mask")
