@@ -38,6 +38,15 @@ def skin(name, light, mid, dark):
     rim = stroke((.81,.06,.58),.92)
     color = mix(base, (.66,.45,.38,1), light, 'ADD')
     color = mix(color, (.19,.13,.23,1), rim, 'ADD')
+    if name == 'Sponge':
+        # Keep the wet flecks on raised edges and out of the dark pits.
+        ridge = node('Attribute', {}, 'Fac', attribute_name='ridge')
+        basin = node('Attribute', {}, 'Fac', attribute_name='crease')
+        wear = node('Math', {0:ridge, 1:grain}, operation='MULTIPLY')
+        color = mix(color, (.63,.34,.14,1), wear, 'ADD')
+        glint = node('Math', {0:stroke((-.45,-.54,.71),1.035), 1:ridge}, operation='MULTIPLY')
+        color = mix(color, (1.3,1.17,.98,1), glint, 'ADD')
+        color = mix(color, (.038,.006,.003,1), basin)
     tree.links.new(color,slot)
     return mat
 
@@ -101,16 +110,19 @@ def sweep(parent, mat, knots, normal=(0,0,1), flat=1, n=14):
 def carapace(mat):
     # Displace the crown in shell coordinates. Each pit has a steep wall,
     # a dark basin and a low raised lip catching the key.
-    pits = [(4.55,0,1.32), (1.6,-.35,.5),(-4.9,0,.94),(-2,.1,.6)]
+    pits = [(4.55,0,1.32), (1.6,-.35,.56),(-4.9,0,1.06),(-2,.1,.72),
+            (2.74,.25,.31),(-.36,.36,.33),(-3.42,-.49,.36),(6.35,-.27,.29)]
     for s in [-1,1]:
         pits += [(x,s*y,r) for x,y,r in [
-            (3.55,3,.96),(2.55,1.66,.38),(5.6,1.6,.29),(.6,4.35,.68),
-            (-1.28,3.65,.39),(-2.82,2.49,.88),(-4.59,1.93,.37),
-            (-.95,1.46,.3),(1.85,3.85,.22),(-2.86,3.87,.24)]]
-    verts, crease = [], []
-    n = 224
-    for i in range(88):
-        a = -.44 + 2*i/87
+            (3.65,3,1.05),(2.55,1.66,.44),(5.6,1.6,.41),(.6,4.35,.81),
+            (-1.28,3.65,.51),(-2.82,2.49,.96),(-4.59,1.93,.49),
+            (-1.13,1.46,.34),(1.85,3.85,.32),(-2.86,3.87,.34),
+            (1.56,2.88,.42),(3.05,4.42,.34),(4.3,4.31,.27),(5.39,3.03,.31),
+            (-.34,3.12,.35),(-1.55,4.79,.31),(-4.26,3.14,.35),(-5.78,1.29,.3)]]
+    verts, crease, ridges = [], [], []
+    n = 288
+    for i in range(112):
+        a = -.44 + 2*i/111
         r = cos(a)
         for j in range(n):
             b = j*tau/n
@@ -127,16 +139,29 @@ def carapace(mat):
                 x -= max(0, 1.3-z)*.23*(x-4)
                 z += edge*(.3-.95*exp(-y*y*1.5))
             ink = max(0, -sin(a))
+            ridge = 0
             if a > 0:
+                pock = sin(4*x+sin(3*y))*cos(4*y+.6*x) + .53*sin(6*y-3*x)
+                z += .105*pock
+                ridge = .32*max(0,pock)
                 for px,py,size in pits:
                     d = ((x-px)**2+(y-py)**2)/size**2
                     if d < 2.5:
-                        well = 1/(1+(d/.66)**4)
-                        z += size*(.24*exp(-10*(d-1.08)**2)-1.05*well)
-                        ink = max(ink, well*1.04)
+                        d *= 1+.11*pock
+                        well = 1/(1+(d/.72)**5)
+                        rim = exp(-8*(d-1.14)**2)
+                        z += size*(.35*rim-1.15*well)
+                        ink = max(ink, well)
+                        ridge = max(ridge, rim*(.63+.21*pock))
+            # Carry the front of the shield up behind the raised brow.
+            arch = max(0,(x-4.2)/3.35)**2
+            x += 1.02*arch
+            z += 1.6*arch
             verts.append((x,y,z))
             crease.append(ink)
-    rings(shell,mat,verts,n,crease)
+            ridges.append(ridge)
+    crown = rings(shell,mat,verts,n,crease)
+    crown.data.attributes.new('ridge','FLOAT','POINT').data.foreach_set('value',ridges)
     for j in range(3,22):
         b = j*tau/24
         x,y = 6.72*cos(b),5.55*sin(b)*(1+.23*cos(b))
@@ -174,9 +199,10 @@ def eye_material():
     return mat
 
 
-def face(half, s):
-    sweep(half,clay,[(6.55,.69,-3.47,.08),(6.1,1.32,-2.72,.98),
-                          (5.8,1.98,-1.8,1.82),(5.42,2.28,-.64,1.95),
+def face(side, s):
+    half = obj('Muzzle',side,(1.12,0,1.68))
+    sweep(half,clay,[(7.52,.91,-3.85,.17),(7.19,1.41,-2.85,1.19),
+                          (6.29,1.88,-1.8,1.89),(5.42,2.28,-.64,1.95),
                           (5.13,2.17,.6,1.49),(4.7,2,1.3,.24)],(1,0,0),.91)
     # Cant the orbit around the side and pinch the inside corner under the brow.
     orbit = obj('Scowl',half,(6.7,2.33,-.27))
@@ -185,17 +211,21 @@ def face(half, s):
     eye = oval(orbit,blue,(.28,0,0),(1.33,1.97,1.23))
     for v in eye.data.vertices:
         v.co.z *= 1+.18*v.co.y
+    # Blend the V into the crown, including the outer corner in profile.
+    sweep(half,orange,[(7.16,0,.59,.56),(6.83,1.07,.99,.81),
+                       (6.19,2.32,1.31,1.02),(5.52,3.47,1.15,.87),
+                       (4.15,4.51,1.08,.48)],(1,0,0),1.18)
     sweep(half,orange,[(7.62,0,.11,.28),(7.62,.65,.59,.59),(7.18,2,1.55,.74),
                        (6.11,3.55,1.76,.65),(4.23,4.74,1.44,.26)])
-    sweep(half,clay,[(7.39,.51,-1.47,.18),(7.32,1.55,-1.77,.27),
-                     (6.75,3.09,-1.48,.24),(5.95,3.76,-.85,.1)])
-    tuft = obj('Whiskers',half,(4,0,-1.6))
+    sweep(half,clay,[(7.6,.42,-1.28,.16),(7.89,1.55,-1.58,.22),
+                     (7.5,2.78,-1.39,.22),(6.13,3.76,-.65,.1)])
+    tuft = obj('Whiskers',half,(4.88,0,-2.1))
     for i in range(3):
         y = .56+i*1.13
         sweep(tuft,red,[(.35,y,0,.35),(.73,y,-1.69,.23),(1.48,y+.11,-3.1+i*.29,.22),
                         (2.22,y,-3.7+i*.41,.35),(2.68,y-.12,-3.47+i*.44,.26),
                         (2.87,y-.18,-2.81+i*.43,.016)],(0,1,0))
-    stalk = obj('Lookout',half,(.16,1.94,3.45))
+    stalk = obj('Lookout',side,(.16,1.94,3.45))
     sweep(stalk,orange,[(0,0,-.25,.91),(0,0,.59,.79),(-.19,.11,1.43,.42),
                         (-.32,.15,2.37,.35),(-.54,.1,2.7,.49),(-.89,.02,3.04,.31),
                         (-1.49,-.14,3.82,.24),(-1.48,-.32,4.59,.23),(-.76,-.46,5.7,.44)],(0,1,0))
@@ -291,6 +321,10 @@ def build():
     blue = eye_material()
     carapace(orange)
     oval(shell,clay,(0,0,-.76),(6.91,5.37,2.8))
+    # Recess the dark mouth between the two halves of the jaw.
+    mouth = paint.skin('Gullet',(.044,.011,.006),(.02,.003,.003),(.006,.001,.002))
+    sweep(shell,mouth,[(8.07,0,-1.92,.78),(8.14,0,-1.3,.85),
+                       (8.36,0,-.67,.52),(8.49,0,.06,.14)],(1,0,0),.48)
     legs, arms, stalks = {}, {}, {}
     for s in [-1,1]:
         side = obj('Side', root)
@@ -308,9 +342,9 @@ def build():
 STAND = (1.6,7.25,-5,  9.6,8.55,4.3, -7,-10,2,50,22)
 ATTACK = [
     (.8,6.35,-12,   8.3,7.55,3.89, -13,-6,2,52,27),
-    (1.6,8.25,12,    8.9,11.8,11.4,  0,83,-20,68,40),
-    (4.1,6.55,-6, 14.65,4.72,5.6, -5,-4,9,14,29),
-    (3.8,6.45,-7, 14.3,4.72,5.45, -5,-4,9,14,32),
+    (1.6,7.25,-2,    7.5,11.4,12.3,  0,84,0,55,40),
+    (4.1,6.55,-6, 14.3,4.38,5.4,  -3,-8,0,13,29),
+    (3.8,6.45,-7, 14,4.38,5.25,  -3,-8,0,13,32),
     (1.94,7.3,-5,   9.3,7.24,4.2, -13,-7,-3,49,10),
 ]
 
@@ -337,7 +371,8 @@ def pose(row_name, phase):
         # Ease the faster quarter turn as the open claw comes around the rim.
         yaw_bias += ' - .205*sin(heading)*(.5+.5*cos(heading))'
         if hit == 1:
-            yaw_bias += ' + .13*cos(heading)'
+            # Slow the broad windup through the receding view.
+            yaw_bias += ' + cos(heading)*(.13 + .27*max(0,sin(heading))**3)'
         follow_turn(root, 'rotation_euler', 2, radians(-5), yaw_bias)
         shift = '-.07*cos(heading)**2 - .10*max(0,-cos(heading))**2'
         if strike:
@@ -352,7 +387,11 @@ def pose(row_name, phase):
             rise += ' + .26*max(0,sin(heading))*cos(heading)**2 - .08*max(0,-sin(heading))**2 + .06*cos(heading)**2'
         follow_turn(root, 'location', 2, 0, rise)
         crouch = '-.96*sin(heading) - 1.51*max(0,-cos(heading))**4'
-        follow_turn(shell, 'location', 2, z, crouch)
+        if hit == 1:
+            crouch += ' - 1.45*max(0,-sin(heading))**2'
+        # Let the face clear the striking forearms in profile.
+        lift_face = ' + (.99+.4*cos(heading))*cos(heading)**6' if strike else ''
+        follow_turn(shell, 'location', 2, z, crouch + lift_face)
         follow_turn(shell, 'rotation_euler', 1, radians(-pitch), '.04 - .155*sin(heading)**2 - .07*sin(heading)')
 
     def mount(a,b,c):
@@ -406,7 +445,10 @@ def pose(row_name, phase):
         hand.location = V(wrist) - shoulder.location
         span(arm,(0,0,0),hand.location)
         straight.value = float(strike)
-        hand.scale = (1.16,1.27,1.26) if hit in (1,2,3) else (1.12,1.17,1.18)
+        hand.scale = (1.16,1.27,1.26) if strike else (1.12,1.17,1.18)
+        if hit == 1:
+            hand.scale = (1.28,1.44,1.43)
+        finger.scale.x = 1.32 if strike else 1
         angles = radians(roll),radians(-lift-9*beckon),radians(yaw+s*wave*6)
         hand.rotation_euler = angles
         pinch = radians(-gape + 20*s*wave + 24*beckon + 5*breathe)
@@ -418,19 +460,32 @@ def pose(row_name, phase):
         rear = 'max(0,(sin(heading)+.35)/1.35)'
         near = f'({-s}*cos(heading))'
         follow_turn(shoulder,'location',2,shoulder.location.z,crouch)
-        reach = f'-.51*{rear}*(.38+{near}) + {s}*.12*{rear}**3' if strike else f'-.21*{rear}'
+        reach = f'-.60*{rear}*(.62+{near})' if strike else f'-.21*{rear}'
+        front = 'max(0,-sin(heading))'
+        if strike:
+            # Lift the wrists head-on, then curl the tips down into the hit.
+            reach += f' + .35*max(0,cos(heading))**3 - .09*{front}**5'
+            # Keep the hooked tips above the ground through both profiles.
+            reach += f' - .16*min(0,{near})*max(0,-cos(heading))**4 - .25*cos(heading)**6'
+        if hit == 1:
+            reach = f'-.43*{near}*(1-{rear}) - .24*{front} + .25*{rear} + .34*max(0,-cos(heading))**4'
         follow_turn(shoulder,'rotation_euler',1,0,reach)
-        spread = f'(.16+.15*{near})*{rear}' if strike else f'-.38*{rear}'
+        spread = f'(.08+.12*{near})*{rear}' if strike else f'-.38*{rear}'
         if strike:
             # Lead with one arm in the directly receding view.
-            spread += f' - {s}*.18*{rear}**3'
+            spread += f' - {s}*.18*{rear}**3 + .16*{front}*cos(heading)**2'
         follow_turn(shoulder,'rotation_euler',2,0,spread)
         if hit == 1:
-            turn = f'-.56*{near}', f'-.56*{near}', '0'
+            # Roll the open jaws towards the viewer on either quarter.
+            tilt = f'.55*max(0,-{near}) - .08*{front} - .5*max(0,-cos(heading))**4*{near}'
+            turn = f'(1.48-1.1*{rear})*{near}', tilt, '0'
         elif strike:
-            turn = f'-.18*{near}-.56*{rear}', f'.12*{rear}', f'.5*{rear}'
+            turn = (f'.55*{near}*{front}-.56*{rear}', f'.12*{rear} + .26*{front}**6',
+                    f'.38*{rear}+.32*{front}*cos(heading)**2')
         else:
             turn = f'-.22*{near}-.82*{rear}', f'.14*{rear}', f'.81*{rear}'
         for i,angle in enumerate(angles):
             follow_turn(hand,'rotation_euler',i,angle,turn[i])
-        follow_turn(finger,'rotation_euler',2,pinch,f'-.8*{rear}' if strike else '0')
+        # Foreshorten the raised hands where they recede behind the shell.
+        for i,size in enumerate(tuple(hand.scale)):
+            follow_turn(hand,'scale',i,size,f'-.16*{rear}' if strike or hit == 1 else '0')
