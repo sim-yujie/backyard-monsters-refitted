@@ -1,0 +1,11 @@
+{
+  "id": "IC7",
+  "output": "sabnox-3d",
+  "ppu": 10,
+  "elevation": 21,
+  "groundX": 27.82,
+  "groundY": 39.18,
+  "bias": 2,
+  "heroWidth": 4.8,
+  "portraitCol": 11
+}
