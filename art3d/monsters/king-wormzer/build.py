@@ -100,7 +100,7 @@ def tones(name, light, mid, dark, variation=.085):
 
 
 def palette():
-    global hide, muscle, belly, lip, bone, thorn, throat, flesh, silver, red, iron, gold, eye, green, soot
+    global hide, muscle, belly, lip, bone, thorn, throat, flesh, silver, red, stained, iron, gold, eye, green, soot
     hide = tones("Russet", "cb824e","6b2b14","2a0a07")
     muscle = tones("Sienna", "f3a969","783a1a","3e1109")
     belly = tones("Ochre", "d59b5b","7e451e","34150a")
@@ -112,11 +112,39 @@ def palette():
     silver = paint.paint("Silver",rgb("a59c98"),rgb("54454a"),scale=6,
                          streak=2, wear=.45, metal=.42, roughness=.39)
     red = tones("Vermilion", "b0241c","640a0c","3a040a")
+    stained = smeared(silver)
     iron = paint.paint("Hematite",rgb("49434a"),rgb("302324"),wear=.12,metal=.55)
     gold = paint.rust()
     soot = tones("Recess", "251b21","10090c","07060a")
     eye = glow("Ice","39fffc",1.19)
     green = glow("Trace","54ff36",1.1)
+
+
+def smeared(steel):
+    """The drills' steel with irregular dark red stains instead of a clean stripe."""
+    mat = steel.copy()
+    mat.name = "Stained steel"
+    tree = mat.node_tree
+    base = tree.nodes["Principled BSDF"].inputs["Base Color"]
+    place = tree.nodes.new("ShaderNodeTexCoord")
+    noise = tree.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = .34
+    noise.inputs["Detail"].default_value = 5
+    noise.inputs["Distortion"].default_value = 1.3
+    edge = tree.nodes.new("ShaderNodeMapRange")
+    edge.inputs["From Min"].default_value, edge.inputs["From Max"].default_value = .49, .55
+    edge.inputs["To Max"].default_value = .92
+    mix = tree.nodes.new("ShaderNodeMixRGB")
+    mix.inputs[2].default_value = (.19, .008, .006, 1)
+    tree.links.new(place.outputs["Object"], noise.inputs["Vector"])
+    tree.links.new(noise.outputs["Fac"], edge.inputs["Value"])
+    tree.links.new(edge.outputs[0], mix.inputs[0])
+    if base.links:
+        tree.links.new(base.links[0].from_socket, mix.inputs[1])
+    else:
+        mix.inputs[1].default_value = base.default_value
+    tree.links.new(mix.outputs[0], base)
+    return mat
 
 
 def glow(name, color, strength):
@@ -175,10 +203,10 @@ def auger(parent, start, end, radius, turns, tip=False):
                 k = i*n+j
                 l = i*n+(j+1)%n
                 faces.append((k-n,l-n,l,k))
-                bands.append(int(.04<h<(.65 if tip else .394) or u>.95))
+                bands.append(int(.04<h<.2))
     faces.extend([tuple(reversed(range(n))),tuple(range(n*m,n*(m+1)))])
-    blade = mesh(bit,"Flute",silver,verts,faces)
-    blade.data.materials.append(red)
+    blade = mesh(bit,"Flute",stained,verts,faces)
+    blade.data.materials.append(iron)
     blade.data.polygons.foreach_set("material_index",bands+[0,1])
     return bit
 
