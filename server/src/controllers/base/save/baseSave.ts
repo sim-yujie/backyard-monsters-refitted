@@ -32,7 +32,7 @@ import { invalidateSightAfterLanding } from "../../../services/maproom/sight/sig
 import { syncAttackedYardLevels } from "../../../services/yard/derivedLevels.js";
 import { championHandler } from "./handlers/championHandler.js";
 import { buildingDataHandler } from "./handlers/buildingDataHandler.js";
-import { protectTrojanHorse } from "../../../services/raids/trojanHorse.js";
+import { protectServerProps } from "../../../services/raids/trojanHorse.js";
 import { takeoverCellMR3, type TakeoverData } from "../../../services/maproom/v3/takeoverCellMR3.js";
 import { protectAfterAttack } from "../../../services/maproom/v2/damageProtection.js";
 import { noticeOutpostAttack } from "../../../services/maproom/v2/outpostNotices.js";
@@ -587,7 +587,7 @@ const saveBase = async (
           // §7 "Save protection", issue #324).
           baseSave[SaveKeys.BUILDINGDATA] =
             baseSave.type === BaseType.MAIN
-              ? protectTrojanHorse(baseSave.buildingdata, saveData.buildingdata)
+              ? protectServerProps(baseSave.buildingdata, saveData.buildingdata)
               : saveData.buildingdata;
         }
         break;

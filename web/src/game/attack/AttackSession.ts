@@ -708,8 +708,9 @@ export class AttackSession {
 
   /**
    * Holds the battle's clock while something plays before the fight (the
-   * Trojan Horse's banner): time handed over meanwhile is let go, so the first
-   * wave still lands on its own tick, as the server fought it.
+   * Trojan Horse's banner, or the Christmas present's): time handed over
+   * meanwhile is let go, so the first wave still lands on its own tick, as the
+   * server fought it.
    */
   hold(on: boolean): void {
     this.held_ = on;

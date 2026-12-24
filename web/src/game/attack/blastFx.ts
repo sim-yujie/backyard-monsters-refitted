@@ -472,6 +472,30 @@ export class BlastFx {
   }
 
   /**
+   * Something wooden falling apart by itself, no fire: a thick puff of pale
+   * dust that rolls out along the ground and rises, and a small shake (the
+   * Trojan Horse and the Christmas present, `game/raid/trapEnding.ts`).
+   * `speed` is the ticks' pace, so that it hangs as long at 2x as at 1x.
+   */
+  crumble(tick: number, at: Point, radius: number, speed = 1): void {
+    const { scale, many } = this.begin(radius);
+    const puffs = many(30);
+    for (let index = 0; index < puffs; index += 1) {
+      const angle = ((index + blastNoise(tick, index + 700)) / puffs) * Math.PI * 2;
+      const roll = ((0.8 + blastNoise(tick, index + 720) * 3) * scale) / speed;
+      this.add(tick, {
+        look: "soft", at, delay: index % 3 === 0 ? 5 * speed : 0,
+        life: Math.round((75 + blastNoise(tick, index + 740) * 50) * speed),
+        vx: Math.cos(angle) * roll, vy: Math.sin(angle) * roll * 0.5, drag: 0.05 / speed,
+        z: 6 + blastNoise(tick, index + 760) * 60, vz: (0.2 + blastNoise(tick, index + 780) * 0.4) / speed,
+        size0: radius * 0.45, size1: radius * 1.05, fadeIn: 5 * speed, peak: 0.6, hold: 0.35,
+        colours: [0xe0d2b4, 0xc4b498, 0xa39783],
+      });
+    }
+    if (!this.reducedMotion && !this.fewer) this.startShake({ born: tick, life: 18 * speed, amp: 4 });
+  }
+
+  /**
    * A shake on its own, for a tower's big hit (beta.5 tower attack effects):
    * capped at {@link MAX_SHAKE}, and never on top of a harder one.
    */

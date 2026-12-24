@@ -91,6 +91,8 @@ const plugin: AttackPlugin = (mounts) => {
   const releaseDamage = mounts.presentation.showDamageWith(() => layer.shownDamage());
   // Only the Baiter's report asks for this (#308); a real attack never does.
   const releaseSettle = mounts.presentation.settleWith(() => layer.settle());
+  // Only a trap's closing scene asks for this (`trapEnding.ts`).
+  const releaseCrumble = mounts.presentation.crumbleWith((id) => layer.crumble(id));
 
   let hooked = false;
   if (import.meta.env.DEV) {
@@ -118,6 +120,7 @@ const plugin: AttackPlugin = (mounts) => {
     releaseFinish();
     releaseDamage();
     releaseSettle();
+    releaseCrumble();
     layer.destroy();
     if (hooked) delete (window as unknown as { __attackBattle?: DevHook }).__attackBattle;
   };

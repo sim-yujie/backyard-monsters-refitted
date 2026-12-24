@@ -102,6 +102,7 @@ import type { ArtYardKind } from "./buildingCostData";
 import type { TurretAim } from "./turretAim";
 import { TURRET_AIM } from "./turretAimData";
 import { CLASSIC_OWN_ART, OBSERVATORY_MODERN_ART } from "./revampBuildings";
+import { CHRISTMAS_GIFT_MODERN_ART } from "./christmasGiftArt";
 import { FROSTMAW_ART, FROSTMAW_CLASSIC_ART } from "./frostmawArt";
 
 /**
@@ -1081,6 +1082,7 @@ const NEW_ART: Readonly<Record<number, readonly TierArt[]>> = {
   ...DECORATION_MODERN_ART,
   ...REVAMP_DECORATION_MODERN_ART,
   127: CAVERN_ART,
+  171: CHRISTMAS_GIFT_MODERN_ART,
   ...FROSTMAW_ART,
 };
 

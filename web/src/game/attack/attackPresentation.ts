@@ -20,6 +20,7 @@ export class AttackPresentation {
   private damageView: ((state: AttackSessionState) => number) | null = null;
   private readonly settlers = new Set<() => void>();
   private readonly finishes = new Set<() => boolean>();
+  private crumbler: ((id: number) => void) | null = null;
 
   /**
    * Registers something still playing out while `playing` answers true. The
@@ -85,6 +86,22 @@ export class AttackPresentation {
    */
   settle(): void {
     for (const settle of this.settlers) settle();
+  }
+
+  /**
+   * Registers what draws a building going down in dust (the battle layer's
+   * {@link AttackBattleLayer.crumble}). Returns the release.
+   */
+  crumbleWith(crumble: (id: number) => void): () => void {
+    this.crumbler = crumble;
+    return () => {
+      if (this.crumbler === crumble) this.crumbler = null;
+    };
+  }
+
+  /** Dust, smoke and the fall's sound at a building: the Trojan Horse or the present falling apart (`trapEnding.ts`). */
+  crumble(id: number): void {
+    this.crumbler?.(id);
   }
 
   /**

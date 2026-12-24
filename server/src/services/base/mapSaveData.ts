@@ -5,6 +5,8 @@ import { FilterFrontendKeys } from "../../utils/FrontendKey.js";
 import { getOutpostOwnerSave } from "./getOutpostOwnerSave.js";
 import { isShinyLocked, visibleCredits } from "../user/shinyLock.js";
 import { maskYardForViewer, masksFor } from "./viewMask.js";
+import { withoutStaleGift } from "../raids/giftFlag.js";
+import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { liveFiredTraps } from "../yardplanner/firedTraps.js";
 import { withAccountFreeSpeedups } from "../yard/freeSpeedups.js";
 
@@ -85,6 +87,13 @@ export const buildSaveData = (
   options: SaveDataOptions = {}
 ): Partial<Save> => {
   const filteredSave = FilterFrontendKeys(save);
+
+  // A Christmas present whose week is over (beta 13) stays on the row until its
+  // owner next loads, but nobody sees it any more (`raids/giftFlag.ts`). Not an
+  // attack's yard: the page and the server's replay must fight the same list.
+  if (!options.attack && "buildingdata" in filteredSave) {
+    filteredSave.buildingdata = withoutStaleGift(filteredSave.buildingdata, save.aiattacks, getCurrentDateTime());
+  }
 
   // The owner's re-arm list, less what the yard has since answered: a trap
   // rebuilt by hand on the spot, or a yard back at its cap (`liveFiredTraps`).

@@ -1,9 +1,13 @@
 import { raidApi, type RaidApi } from "@/api/raid";
+import { classicLook } from "@/game/classicLook";
 import type { AttackPlugin } from "@/game/attack/attackPlugins";
 import { battlePlugin } from "@/game/attack/plugins/battle";
 import { raidSheetQueue } from "@/game/attack/sheetQueue";
 import { MOLOCH_RAID_GONE } from "@/game/inferno/emergenceText";
 import { isMolochRaid } from "@/game/inferno/molochRaid";
+import { CHRISTMAS_GIFT_TYPE, GIFT_BANNER, GIFT_BANNER_MS } from "@/game/gift/christmasGift";
+import { followGiant } from "@/game/gift/followGiant";
+import { warmGiantPokey } from "@/game/gift/giantPokey";
 import { TROJAN_HORSE_TYPE } from "@/game/trojan/trojanHorse";
 import { TRAP_BANNER, TRAP_BANNER_MS } from "@/game/trojan/trojanText";
 import { waveStripLine } from "@/game/waves/waveText";
@@ -11,11 +15,13 @@ import { surrenderWave, waveName, type WaveSurrenderResponse } from "@/api/waves
 import { confirmSurrender } from "@/ui/waves/WaveScreens";
 import { scriptMonsters, WaveFightHud, yardHealth } from "@/ui/waves/WaveFight";
 import { gameIcon } from "@/ui/gameIcon";
+import { prefersReducedMotion } from "@/ui/reducedMotion";
 import "@/ui/styles/raid.css";
 import { finishRaidFight, type RaidFinish } from "./raidFinish";
 import { raidEvents, setRaidNote, setRaidResult } from "./raidSession";
 import { DONT_PANIC } from "./raidText";
 import { raidWatch } from "./raidWatch";
+import { playTrapEnding, type TrapEnding } from "./trapEnding";
 
 /**
  * The raid scene's own package (issue #226 WP4, `docs/design/wild-raids.md`
@@ -32,7 +38,9 @@ import { raidWatch } from "./raidWatch";
  * A Trojan Horse's fight is a `RaidRun` too (`trojan: true`, issue #327,
  * `docs/design/trojan-horse.md` §5), reusing every bit of this: only the
  * trap banner ahead of "Don't Panic!" (§3.4) and the belly door opening on
- * each spawn (§3.5) are its own.
+ * each spawn (§3.5) are its own. So is the Christmas present's (`gift: true`,
+ * beta 13), with its own banner and the present torn open. Both end with a
+ * short scene of the horse or the box falling apart (`trapEnding.ts`).
  */
 
 export interface RaidPluginDeps {
@@ -142,27 +150,59 @@ export const createRaidPlugin =
       banner.hidden = true;
       mounts.hudSlot.closest(".attack-strip")?.classList.add("attack-strip--wave");
     }
+    const lookAt = (x: number, y: number): void => {
+      if (!mounts.camera) return;
+      mounts.camera.centreOn(mounts.renderer.yardToWorld(x, y));
+      mounts.camera.dirty = true;
+    };
     const startFight = (): void => {
       started = true;
       banner.textContent = waveLine ?? DONT_PANIC;
       fightHud?.slam();
       session.playScript(waves, run.fight.tick);
-      if (run.trojan) session.hold(false);
+      if (run.trojan || run.gift) session.hold(false);
       // The view turns to meet the first wave, as the Baiter's does: halfway
       // between it and the yard.
       const first = waves[0];
-      if (first && mounts.camera) {
-        mounts.camera.centreOn(mounts.renderer.yardToWorld(first.x / 2, first.y / 2));
-        mounts.camera.dirty = true;
-      }
+      if (first && !run.gift) lookAt(first.x / 2, first.y / 2);
     };
 
     let trapTimer: ReturnType<typeof setTimeout> | null = null;
+    let stopFollowing: (() => void) | null = null;
     if (run.trojan) {
       banner.textContent = TRAP_BANNER;
       // The horse's first monster lands in the fight's first tenth of a second: the clock waits for the banner.
       session.hold(true);
       trapTimer = setTimeout(startFight, TRAP_BANNER_MS);
+    } else if (run.gift) {
+      // The Christmas present (beta 13): torn open under its own banner, the
+      // view on it, then on the giant all the way to the yard.
+      banner.textContent = GIFT_BANNER;
+      warmGiantPokey(classicLook());
+      // The giant lands a second into the fight: the clock waits for the banner.
+      session.hold(true);
+      const present = Object.values(run.fight.yard.buildingdata).find((building) => building.t === CHRISTMAS_GIFT_TYPE);
+      if (present?.id !== undefined) mounts.renderer.setBuildingDamage(present.id, 0);
+      const landing = waves[0];
+      if (landing && mounts.camera) {
+        const from = mounts.renderer.yardToWorld(landing.x, landing.y);
+        lookAt(landing.x, landing.y);
+        stopFollowing = followGiant(
+          {
+            at: () => {
+              const giant = session.battle()?.creeps().find((creep) => creep.giantSize !== undefined && creep.hp > 0);
+              return giant ? mounts.renderer.yardToWorld(giant.ix, giant.iy) : null;
+            },
+            centreOn: (point) => {
+              mounts.camera.centreOn(point);
+              mounts.camera.dirty = true;
+            },
+            canvas: mounts.canvas,
+          },
+          from,
+        );
+      }
+      trapTimer = setTimeout(startFight, GIFT_BANNER_MS);
     } else {
       startFight();
     }
@@ -204,10 +244,41 @@ export const createRaidPlugin =
       offerTimer = null;
       mounts.notices.clear(LEAVE_NOTICE);
     };
+    /** The horse or the present falling apart, once the fight is over (`trapEnding.ts`). */
+    let ending: TrapEnding | null = null;
+    const playEnding = (): void => {
+      const type = run.trojan ? TROJAN_HORSE_TYPE : run.gift ? CHRISTMAS_GIFT_TYPE : null;
+      const id = Object.values(run.fight.yard.buildingdata).find((building) => building.t === type)?.id;
+      if (type === null || id === undefined || !mounts.camera) return;
+      const { camera, renderer, presentation } = mounts;
+      ending = playTrapEnding({
+        id,
+        yard: renderer,
+        layer: mounts.battleLayer,
+        viewAt: () => {
+          const view = camera.visibleWorldRect();
+          return { x: (view.left + view.right) / 2, y: (view.top + view.bottom) / 2 };
+        },
+        centreOn: (point) => {
+          camera.centreOn(point);
+          camera.dirty = true;
+        },
+        crumble: (building) => presentation.crumble(building),
+        playing: () => presentation.playing(),
+        onStart: () => stopFollowing?.(),
+        still: prefersReducedMotion() || session.skipped,
+      });
+    };
     const leave = (): void => {
       if (gone || left) return;
       left = true;
       stopOffer();
+      // A trap's closing scene has waited for the walk-off itself; the player's own way back cuts it short.
+      if (ending) {
+        ending.stop();
+        mounts.goToYard?.();
+        return;
+      }
       // The raiders left walk off first, rather than vanishing as the yard opens.
       const since = Date.now();
       const go = (): void => {
@@ -243,7 +314,7 @@ export const createRaidPlugin =
       startOffer();
       release = deps.holdSheets?.() ?? null;
       try {
-        const outcome = await finishRaidFight({
+        const landing = finishRaidFight({
           api: deps.api,
           id: run.raid.id,
           serverNow: deps.serverNow,
@@ -258,6 +329,13 @@ export const createRaidPlugin =
             }
           },
         }).finally(() => release?.());
+        // The request is on its way: a trap's closing scene plays meanwhile and never holds it up.
+        try {
+          playEnding();
+        } catch (caught) {
+          console.warn("The closing scene could not play", caught);
+        }
+        const outcome = await landing;
         // The watch first, so a yard the result opens afresh does not find the
         // fight still going (its lock). The result is kept for the yard even
         // when this screen has gone meanwhile; an open yard is told, and shows
@@ -271,6 +349,8 @@ export const createRaidPlugin =
         // Dropped if the yard's load landed this raid meanwhile (patch 7.5).
         if (notice) setRaidNote(notice, run.raid.id);
       } finally {
+        // The scene always ends by itself (`trapEnding.ts`), or at a tap.
+        await ending?.done;
         // Whatever went wrong above, the player is never left on this screen.
         leave();
       }
@@ -351,10 +431,12 @@ export const createRaidPlugin =
     return () => {
       stopOffer();
       gone = true;
+      ending?.stop();
       release?.();
       if (trapTimer !== null) clearTimeout(trapTimer);
       for (const timer of doorTimers) clearTimeout(timer);
       unsubscribe();
+      stopFollowing?.();
       banner.remove();
       surrenderButton?.remove();
       fightHud?.remove();

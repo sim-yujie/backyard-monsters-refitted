@@ -374,11 +374,19 @@
  * two before it stay. A page on it need not reload to attack: it only lacks
  * the goo row. It cannot Watch a battle fought on these rules, whose stamp is
  * not on its own list, so it never draws a jam it does not know.
+ *
+ * Giants (owner, 24 Dec 2026, beta 13's Christmas present): a raid wave may
+ * bring one huge monster that bursts into ordinary ones (`RaidEvent.giant`).
+ * Only the server writes one, for a raid on the player's own yard, which no
+ * defence replay is kept of; a battle without one plays and draws exactly as
+ * before (`raidGiant.test.ts`), so the version before it, beta 13's
+ * 6911a2cd02932ea0, is listed too and the three before it stay.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [
   "9f05c4c5b956e6fd",
   "360e219400be7aa3",
   "9a8915907a969c6d",
+  "6911a2cd02932ea0",
 ];
 
 /**

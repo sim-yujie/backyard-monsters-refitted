@@ -125,6 +125,12 @@ export interface RaidSchedule {
    */
   readonly trojan?: TrojanFlag;
   /**
+   * The Christmas present (beta 13, `christmasGift.ts`). Absent: never had
+   * one. Set: placed, never placed again; `doneAt` set too: unwrapped and
+   * landed. Past `expiresAt` an unopened one is gone.
+   */
+  readonly gift?: GiftFlag;
+  /**
    * The next wild raid's threat (beta 10, `raidThreat.ts`): one up for each
    * 90%+ defence, one down for each loss. Always set once read: a schedule
    * from before beta 10 starts at its 90%+ wild defences in `recent`.
@@ -153,6 +159,15 @@ export interface FrostmawFlag {
 /** The Trojan Horse's once-per-account flag, as `aiattacks.trojan` stores it. */
 export interface TrojanFlag {
   readonly placedAt: number;
+  readonly doneAt?: number;
+}
+
+/** The Christmas present's once-per-account flag, as `aiattacks.gift` stores it. */
+export interface GiftFlag {
+  /** The sending tribe's key (`christmasGiftList.ts` `GIFT_SENDERS`). */
+  readonly tribe: string;
+  readonly placedAt: number;
+  readonly expiresAt: number;
   readonly doneAt?: number;
 }
 
@@ -197,6 +212,16 @@ const readTrojan = (value: unknown): TrojanFlag | undefined => {
   return { placedAt, ...(doneAt !== undefined ? { doneAt } : {}) };
 };
 
+/** The present's flag, from whatever is at `aiattacks.gift`; undefined for anything else. */
+const readGift = (value: unknown): GiftFlag | undefined => {
+  if (!isObject(value) || typeof value.tribe !== "string") return undefined;
+  const placedAt = whole(value.placedAt);
+  const expiresAt = whole(value.expiresAt);
+  if (placedAt === undefined || expiresAt === undefined) return undefined;
+  const doneAt = whole(value.doneAt);
+  return { tribe: value.tribe, placedAt, expiresAt, ...(doneAt !== undefined ? { doneAt } : {}) };
+};
+
 /** The Frostmaw flag, from whatever is at `aiattacks.frostmaw`; undefined for anything else. */
 const readFrostmaw = (value: unknown): FrostmawFlag | undefined => {
   if (!isObject(value) || typeof value.raidId !== "string") return undefined;
@@ -219,6 +244,7 @@ export const readSchedule = (raw: unknown): RaidSchedule => {
     ? stored.recent.flatMap((entry) => readRecord(entry) ?? []).slice(0, RECENT_RAIDS_KEPT)
     : [];
   const trojan = readTrojan(stored.trojan);
+  const gift = readGift(stored.gift);
   const lastOpenedAt = whole(stored.lastOpenedAt);
   const threat = whole(stored.threat);
   const frostmaw = readFrostmaw(stored.frostmaw);
@@ -235,6 +261,7 @@ export const readSchedule = (raw: unknown): RaidSchedule => {
     ...(fight ? { fight } : {}),
     ...("s1" in stored ? { s1: stored.s1 } : {}),
     ...(trojan ? { trojan } : {}),
+    ...(gift ? { gift } : {}),
     // Beta 10's launch: a schedule with no threat starts at its good defences.
     threat: threat !== undefined ? clampThreat(threat) : startThreat(recent),
     ...(frostmaw ? { frostmaw } : {}),
@@ -322,6 +349,12 @@ export const recordRaidFinished = (schedule: RaidSchedule, record: RaidRecord): 
 /** `aiattacks.recent`'s tribe for a landed Trojan Horse fight (`docs/design/trojan-horse.md` §6, §7). */
 export const TROJAN_TRIBE = "wild";
 
+/** The same for a landed Christmas present (beta 13): never a tribe's name, whoever sent it. */
+export const GIFT_TRIBE = "gift";
+
+/** Whether a landed fight was sprung from a prop on the yard: no prize, no goal credit, no threat. */
+export const isTrapTribe = (tribe: string): boolean => tribe === TROJAN_TRIBE || tribe === GIFT_TRIBE;
+
 /**
  * A landed Trojan Horse fight (design §6, Flash's `WMATTACK.as:964-972`):
  * unlike {@link recordRaidFinished}, `lastattack` is untouched and any
@@ -330,14 +363,24 @@ export const TROJAN_TRIBE = "wild";
  * flag is marked done. A cancelled spring never comes here, so the horse
  * stays and can be sprung again (owner, §5).
  */
-export const recordTrojanFinished = (schedule: RaidSchedule, record: RaidRecord, now: number): RaidSchedule => {
+export const recordTrojanFinished = (schedule: RaidSchedule, record: RaidRecord, now: number): RaidSchedule => ({
+  ...recordTrapFinished(schedule, record),
+  ...(schedule.trojan ? { trojan: { ...schedule.trojan, doneAt: now } } : {}),
+});
+
+/** A landed Christmas present (beta 13): the schedule as the horse leaves it, and its own flag marked done. */
+export const recordGiftFinished = (schedule: RaidSchedule, record: RaidRecord, now: number): RaidSchedule => ({
+  ...recordTrapFinished(schedule, record),
+  ...(schedule.gift ? { gift: { ...schedule.gift, doneAt: now } } : {}),
+});
+
+const recordTrapFinished = (schedule: RaidSchedule, record: RaidRecord): RaidSchedule => {
   const { nextAttack: _nextAttack, ...withoutNext } = withoutFightLock(schedule);
   return {
     ...withoutNext,
     sessionsSinceLastAttack: 0,
     lastRaidId: record.id,
     recent: [record, ...schedule.recent].slice(0, RECENT_RAIDS_KEPT),
-    ...(schedule.trojan ? { trojan: { ...schedule.trojan, doneAt: now } } : {}),
   };
 };
 

@@ -1858,6 +1858,16 @@ export class YardRenderer {
     this.buildings.nudgeAnim(id, layerIndex, dx, dy);
   }
 
+  /** Copies of a building's pictures as drawn now; see `YardBuildings.picturesOf`. */
+  picturesOf(id: number): Sprite[] {
+    return this.buildings.picturesOf(id);
+  }
+
+  /** Draws a building this many world px from its place; 0, 0 puts it back. Drawing only. */
+  nudgeBuilding(id: number, dx: number, dy: number): void {
+    this.buildings.offsetBuilding(id, dx, dy);
+  }
+
   /** Puts every building back where the save had it, in both views. */
   resetPlacements(): void {
     for (const id of this.byId.keys()) this.buildings.offsetBuilding(id, 0, 0);

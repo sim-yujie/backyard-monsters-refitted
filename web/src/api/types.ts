@@ -1088,6 +1088,13 @@ export interface BaseLoadResponse extends ApiEnvelope {
    */
   trojanNew?: true;
   /**
+   * The Christmas present waiting on the own main yard (beta 13,
+   * `docs/design/christmas-present.md`): the name of the tribe that sent it,
+   * and when an unopened one goes (unix seconds). `new` on the load that
+   * placed it, for the one-time camera pan.
+   */
+  christmasgift?: { readonly from: string; readonly until: number; readonly new?: true };
+  /**
    * The Krallen Hunt's penalties this load is the first to tell (server
    * `services/events/krallenPenalty.ts`, owner 13 Nov 2026), oldest first:
    * her level before and after, 0 for lost. Own main yard only; absent when

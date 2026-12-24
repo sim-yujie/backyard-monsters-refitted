@@ -247,6 +247,8 @@ const FOOTPRINTS: Readonly<Record<number, Footprint>> = {
   25: { w: 70, h: 70 },
   26: { w: 100, h: 100 },
   27: { w: 140, h: 140 },
+  // The Christmas present (beta 13), this project's own, sized as the Trojan Horse.
+  171: { w: 140, h: 140 },
   51: { w: 90, h: 90 },
   52: { w: 40, h: 40 },
   53: { w: 10, h: 10 },

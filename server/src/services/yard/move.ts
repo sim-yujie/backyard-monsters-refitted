@@ -1,4 +1,4 @@
-import { TROJAN_HORSE_TYPE } from "../../game-data/buildingFootprints.js";
+import { SERVER_PROP_TYPES } from "../../game-data/buildingFootprints.js";
 import type { BuildingData } from "../../types/BuildingData.js";
 import { liveFiredTraps } from "../yardplanner/firedTraps.js";
 import { placementGate, type BuildSave } from "./build.js";
@@ -26,7 +26,7 @@ import { yardBadRequestErr, yardRefusedErr } from "./yardErrors.js";
  */
 
 /** Building types Flash never lets move (the file comment). */
-export const IMMOBILE_TYPES: ReadonlySet<number> = new Set([TROJAN_HORSE_TYPE, 127, 138, 139, 140]);
+export const IMMOBILE_TYPES: ReadonlySet<number> = new Set([...SERVER_PROP_TYPES, 127, 138, 139, 140]);
 
 /** What a move answers with. */
 export interface MoveReport {

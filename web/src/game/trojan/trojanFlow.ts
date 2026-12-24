@@ -17,6 +17,8 @@ export interface TrojanFlowDeps {
   readonly fight: (response: TrojanSpringResponse) => void;
   /** The server refused it, or could not be reached: a short line for the yard. */
   readonly notice: (message: string) => void;
+  /** The line for a call that got no answer; {@link TROJAN_SPRING_FAILED} when left out. */
+  readonly failed?: string;
 }
 
 /** Shown while the server is asked, and once it has answered either way. */
@@ -50,7 +52,7 @@ export class TrojanFlow {
       // A refusal says why in the server's own words ("You need to be at your
       // yard for this."); anything else gets the general line.
       const refused = raidRefusal(caught) !== null && caught instanceof Error && caught.message !== "";
-      this.deps.notice(refused ? caught.message : TROJAN_SPRING_FAILED);
+      this.deps.notice(refused ? caught.message : (this.deps.failed ?? TROJAN_SPRING_FAILED));
     }
   }
 }
