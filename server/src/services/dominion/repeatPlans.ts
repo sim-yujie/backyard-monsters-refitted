@@ -1,7 +1,7 @@
 import { autoAttackRefusedErr } from "../../errors/errors.js";
 import { flingRoomAt } from "../../game-rules/combat/index.js";
 import {
-  parseStoredPlan, planFromFought, planLog, planNeeds, planShortfall, TRIBE_NAMES,
+  championHealthNow, parseStoredPlan, planFromFought, planLog, planNeeds, planShortfall, TRIBE_NAMES,
   type AttackPlan, type CampKey, type PlanShortfall,
 } from "../base/autoAttack/attackPlan.js";
 import type { PlanSummary } from "../base/autoAttack/autoAttack.js";
@@ -70,7 +70,7 @@ const summaryOf = (key: CampKey, { plan, cell, at }: StoredRepeatPlan, seat: Sea
     monsters: needs.monsters, bombs: needs.bombs, siege: needs.siege,
     champions: needs.champions.map((t) => {
       const owned = seat.economy.champion.find((champion) => champion.t === t);
-      return { t, l: owned?.l ?? 0, ...(owned?.pl && { pl: owned.pl }) };
+      return { t, l: owned?.l ?? 0, ...(owned?.pl && { pl: owned.pl }), ...championHealthNow(owned) };
     }),
   };
 };
