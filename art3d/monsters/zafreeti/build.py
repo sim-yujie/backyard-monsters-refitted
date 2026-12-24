@@ -132,7 +132,10 @@ def glow(name, h, strength=1):
 
 def palette():
     global brown, bronze, copper, ivory, purple, plum, beet, cord, amber, fire, ice, pearl
+    global horn, leather
     brown = wash("Burnt shell", "290f1c 622622 c95b37")
+    leather = wash("Carapace plates", "280f19 722b25 dc7047")
+    horn = wash("Ivory spine", "5e3030 d99f7b ffe4bf")
     bronze = wash("Growth lip", "371225 84352d f1925a")
     copper = wash("Belly", "200e22 51222c 954831")
     ivory = wash("Horn", "4a2532 a37564 ffd5ac")
@@ -202,33 +205,66 @@ def gem(parent, start, end, width, normal, depth, name="Scale", point=False):
     return o
 
 
-def mount(parent, p, n, r, length):
+def mount(parent, p, n, back, r, length):
+    # A recurved tip and a raised lip around the darker root.
     t = n.normalized()
 
-    def node(h, w):
-        return (*(p + t * h), r * w)
+    def node(h, w, sweep=0):
+        return (*(p + t * h + back * (length * sweep)), r * w)
 
     tube(
         parent,
-        [node(-0.7, 0.9), node(0.1, 1.25), node(0.52, 1.06), node(0.65, 0.75)],
-        bronze,
-        "Socket",
-        16,
-        3,
+        [node(-0.9, 0.9), node(0.24, 1.29), node(0.84, 1.13), node(0.92, 0.82)],
+        bronze, "Socket", 16, 3,
     )
     tube(
         parent,
         [
-            node(0.25, 0.94),
-            node(length * 0.4, 0.68),
-            node(length * 0.72, 0.36),
-            (*(p + t * length + V((-0.19 * length, 0, 0))), 0.035),
+            node(0.44, 0.99),
+            node(length * 0.38, 0.84, 0.04),
+            node(length * 0.71, 0.46, 0.23),
+            node(length * 0.91, 0.018, 0.59),
         ],
-        ivory,
-        "Spine",
-        16,
-        4,
+        horn, "Spine", 16, 4,
     )
+
+
+def plates(s):
+    # Each strip tucks under its neighbour and curls back at the free edge.
+    v = V((0, s, 0))
+    # Fraction across the plate, relief, crease strength.
+    steps = [
+        (0, -0.22, 0.86),
+        (0.24, 0.36, 0.48),
+        (0.61, 0.79, 0.02),
+        (0.90, 1.22, 0),
+        (1, 1.05, 0.11),
+        (1.03, 0.46, 0.61),
+        (1, -0.15, 0.9),
+    ]
+    n = len(steps)
+    for band in range(3):
+        verts, faces, lip, creases = [], [], [], []
+        for i in range(3, 40):
+            p, u, w, h = section(i)
+            k = min(1, (i - 3) / 4, (39 - i) / 8)
+            a = 0.29 + 0.54 * band + 0.13 * cos(0.26 * i) + 0.07 * sin(0.68 * i + band) + 0.016 * sin(1.89 * i)
+            for j, (f, depth, shadow) in enumerate(steps):
+                theta = a + 0.63 * f
+                relief = k * depth * (1 + 0.16 * cos(i + band)) - 0.48 * (1 - k)
+                point = p + u * ((h + relief) * cos(theta)) + v * ((w + relief) * sin(theta))
+                idx = len(verts)
+                if i > 3 and j:
+                    quad = (idx - n - 1, idx - n, idx, idx - 1)
+                    faces.append(quad if s > 0 else quad[::-1])
+                verts.append(point)
+                creases.append(shadow)
+                if j == 3:
+                    lip.append((*point, 0.31 * k + 0.025))
+        o = mesh("Mantle", verts, faces, leather, body)
+        crease = o.data.attributes.new("crease", "FLOAT", "POINT")
+        crease.data.foreach_set("value", creases)
+        tube(body, lip, bronze, "Rolled edge", 10, 2)
 
 
 def shell():
@@ -264,57 +300,25 @@ def shell():
             body, a.lerp(b, -0.16), b.lerp(a, -0.07), size, u, min(3.04, size * (0.47 if i >= 31 else 0.88))
         )
     for s in (-1, 1):
+        plates(s)
+        v = V((0, s, 0))
         for i, length in [
-            (6, 3.9),
-            (10, 6),
-            (14, 5.5),
-            (18, 5.7),
-            (22, 5.1),
-            (26, 4.5),
-            (30, 3.1),
-            (34, 2.2),
+            (5, 4.6), (8, 6.5), (11, 6.5), (14, 7.6), (17, 6.8),
+            (20, 6.7), (23, 6), (26, 5), (29, 4.2), (32, 3.1), (35, 2.3),
         ]:
             p, u, w, h = section(i)
-            a = min(1.02, 8 / w)
-            v = V((0, s, 0))
-            mount(
-                body, p + u * (h * cos(a)) + v * (w * sin(a)), u * 0.82 + v * 0.63, length * 0.386, length
-            )
-        for i, a in [
-            (7, 0.88),
-            (9, 0.68),
-            (11, 1.1),
-            (14, 0.85),
-            (15, 0.7),
-            (19, 1.12),
-            (20, 1.03),
-            (22, 0.72),
-            (24, 1.26),
-            (26, 1.48),
+            a = min(1.01, 8.45 / w)
+            back = V((-u.z, 0, u.x))
+            base = p + u * (h * cos(a)) + v * (w * sin(a))
+            mount(body, base + 0.6 * u, u + v * 0.53, back, length * 0.254, length)
+        # Stagger a smaller outer rank above and behind the orb.
+        for i, a, length in [
+            (6, 1.1, 4.3), (10, 0.99, 5.7), (14, 1.08, 4.6),
+            (18, 1.14, 5.3), (22, 1.28, 4.1), (26, 1.45, 3.1),
         ]:
             p, u, w, h = section(i)
-            v = V((0, s, 0))
-            p = p + u * (h * cos(a)) + v * (w * sin(a))
-            r = 0.58 + 0.37 * sin(i * 1.7)
-            bulb(body, p, (1.4 * r, r, 0.86 * r), bronze, "Nodule")
-        for k in range(3):
-            nodes = []
-            for i in range(6, 24):
-                p, u, w, h = section(i)
-                a = 0.53 + 0.29 * k + 0.27 * cos(0.27 * i) + 0.07 * sin(0.75 * i + k)
-                r = 0.08 + 0.93 * sin((i - 6) / 17 * pi)
-                nodes.append((*(p + u * (h * cos(a)) + V((0, s * w * sin(a), 0))), r))
-            tube(body, nodes, copper, "Pleat")
-            tube(body, [(x, y + s * 0.3, z + 0.5 * r, 0.52 * r) for x, y, z, r in nodes], bronze, "Glaze")
-        # Raised seams follow the arch back around the curl.
-        for j, theta in enumerate([0.43, 1.32, 1.68, 2.4]):
-            nodes = []
-            for i in range(6 + 2 * j, 43):
-                p, u, w, h = section(i)
-                a = theta + (0.062 * sin(0.51 * i + j)) + 0.18 * cos(0.35 * i)
-                r = min(0.76 if j == 1 else 0.49, w * 0.11, (i - 3 - 2 * j) * 0.14, (43 - i) * 0.09)
-                nodes.append((*(p + u * (h * cos(a)) + V((0, s * w * sin(a), 0))), r))
-            tube(body, nodes, bronze if j < 3 else copper, "Seam", 10, 2)
+            base = p + u * (h * cos(a)) + v * (w * sin(a))
+            mount(body, base + 0.63 * v, 0.66 * u + v, V((-u.z, 0, u.x)), length * 0.266, length)
         for i in range(22, 43, 4):
             nodes = []
             for j in range(9):
@@ -552,13 +556,13 @@ def tail_key():
     profile = path(
         spine[:5]
         + [
-            (-13, 4, 11, 8),
-            (-17, 1, 8, 6),
-            (-20, -2, 6, 4.5),
-            (-22, -5, 4.8, 3.8),
-            (-24, -8, 4.4, 3.4),
-            (-26, -11, 3.9, 3),
-            (-28, -13, 3, 2.6),
+            (-13, 3.5, 12, 8.7),
+            (-18, 0.8, 10, 7.4),
+            (-22, -2, 8.2, 6.1),
+            (-25, -4.5, 7, 5.1),
+            (-28, -6.7, 5.8, 4.2),
+            (-31, -8.8, 4.6, 3.5),
+            (-34, -11, 3, 2.6),
         ]
     )
     shell()
@@ -702,19 +706,33 @@ def pose(row_name, phase):
             radians(s * curl * (18 + 8 * i)),
         )
     if not body.animation_data:
-        # Camera cheats follow the continuous turn angle, including wrap.
-        bend = "(e*min(1,max(0,1.63*sin(a)+.095)))"
+        # Unroll the shell as it turns away. Follow its tip with the blade.
+        bend = "(e*min(1,max(0,1.50*sin(a)+.20)))"
+        dive = "(d*max(0,sin(a)))"
+        rear = f"pow({dive},6)"
+        quarter = f"(e*{dive}*sin(2*a)**2)"
+        weights = []
+        for c, s, i in cords:
+            # Stagger the trailing weights so they separate in the dive.
+            trail = f"{0.61 - 0.22 * i}*{bend}-.81*e*{dive}**5+{1.14 - 0.39 * i}*(1-e)*{dive}"
+            weights.extend([
+                (c, "delta_rotation_euler", 1, trail),
+                (c, "delta_rotation_euler", 0, f"{-s * (0.13 + 0.17 * i)}*{dive}-({s}*.09)*e*{rear}"),
+                (c, "delta_rotation_euler", 2, f"{s * (1.05 - 0.16 * i)}*{quarter}"),
+            ])
         for obj, prop, axis, expression in [
             *[(key, "value", -1, bend) for key in flex],
-            (blade, "location", 0, "-28*" + bend),
-            (blade, "location", 2, "-18+5*" + bend),
-            (blade, "rotation_euler", 1, ".64*" + bend),
-            (blade, "scale", 2, "1-.24*" + bend),
-            *[(c, "delta_rotation_euler", 1, ".22*" + bend) for c, s, i in cords],
-            (body, "delta_rotation_euler", 1, ".13*" + bend),
-            (body, "delta_location", 0, "3.4*" + bend),
-            (body, "scale", 2, "1-.095*f*max(0,sin(a))-.045*f*abs(cos(a))"),
-            (body, "scale", 0, ".916+.14*max(0,-sin(a))-.074*f+.10*f*max(0,-sin(a))**2"),
+            (blade, "location", 0, f"-34*{bend}"),
+            (blade, "location", 2, f"-18+7*{bend}"),
+            (blade, "rotation_euler", 1, f".79*{bend}+1.82*(1-e)*{dive}+.1*e*{rear}"),
+            (blade, "scale", 2, f"1-.20*{bend}+.20*{quarter}"),
+            *weights,
+            (body, "delta_rotation_euler", 1, f".11*{bend}+.24*e*{rear}-(.1-.1*cos(a))*{quarter}"),
+            (body, "delta_rotation_euler", 2, f"(.42+e*(.11-.21*cos(a)))*cos(a)*{dive}"),
+            (body, "delta_location", 0, f"3.4*{bend}-1.25*d+3.3*e*{dive}-4*cos(a)*{quarter}"),
+            (body, "delta_location", 2, f"(1.1+1.5*e)*{rear}-2.7*{quarter}"),
+            (body, "scale", 2, f"1-.095*f*max(0,sin(a))-.045*f*abs(cos(a))-.04*{rear}"),
+            (body, "scale", 0, f".916+.14*max(0,-sin(a))-.074*f+.10*f*max(0,-sin(a))**2-.1*(1-e)*{dive}"),
             (face, "rotation_euler", 2, "-.41*cos(a)"),
             (face, "scale", 1, "1+.08*abs(cos(a))"),
             (blade, "rotation_euler", 0, ".16*f*cos(a)"),
@@ -723,6 +741,7 @@ def pose(row_name, phase):
             for name, target, key in [
                 ("a", root.parent, "rotation_euler[2]"),
                 ("f", root, '["flare"]'),
+                ("d", root, '["dive"]'),
                 ("e", root, '["extend"]'),
             ]:
                 var = d.variables.new()
@@ -732,6 +751,7 @@ def pose(row_name, phase):
                 var.targets[0].data_path = key
             d.expression = expression
     orb_shader.inputs["Emission Strength"].default_value = pulse
+    root["dive"] = int(row_name == "attack" and round(5 * phase) in (1, 2))
     root["extend"] = extend
     root["flare"] = flare
     root.update_tag()
