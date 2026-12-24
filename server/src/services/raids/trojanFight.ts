@@ -29,6 +29,7 @@ import { GIFT_LAST_SPAWN_TICK, giftArmy } from "./giftArmy.js";
 import { newRaidId, openFightingRaid, readOpenRaid, type OpenRaid } from "./raidStore.js";
 import { TROJAN_LAST_SPAWN_TICK, trojanArmy } from "./trojanArmy.js";
 import { countAfterCommit } from "../alliance/allianceProgress.js";
+import { extractTownHall } from "../../utils/extractTownHall.js";
 
 /**
  * Springing the Trojan Horse (#306 WP3, `docs/design/trojan-horse.md` §5-§7,
@@ -68,7 +69,7 @@ interface YardTrap {
   /** Why it cannot be sprung when it is not there or its time is over. */
   readonly refusal: "noHorse" | "noGift";
   readonly waits: (schedule: RaidSchedule, now: number) => boolean;
-  readonly army: (x: number, y: number, empirePoints: number) => readonly RaidEvent[];
+  readonly army: (x: number, y: number, yard: { readonly empirePoints: number; readonly townHall: number }) => readonly RaidEvent[];
   /** The tick its last spawn lands on (`RaidFightInput.raidSpawnsUntil`). */
   readonly spawnsUntil: number;
 }
@@ -81,7 +82,7 @@ const horseTrap = (): YardTrap => ({
   type: TROJAN_HORSE_TYPE,
   refusal: "noHorse",
   waits: ({ trojan }) => trojan !== undefined && trojan.doneAt === undefined,
-  army: (horseX, horseY, empirePoints) => trojanArmy({ horseX, horseY, empirePoints }),
+  army: (horseX, horseY, { empirePoints }) => trojanArmy({ horseX, horseY, empirePoints }),
   spawnsUntil: TROJAN_LAST_SPAWN_TICK,
 });
 
@@ -92,7 +93,7 @@ const presentTrap = (): YardTrap => ({
   type: CHRISTMAS_GIFT_TYPE,
   refusal: "noGift",
   waits: ({ gift }, now) => giftWaits(gift, now),
-  army: giftArmy,
+  army: (x, y, { townHall }) => giftArmy(x, y, townHall),
   spawnsUntil: GIFT_LAST_SPAWN_TICK,
 });
 
@@ -156,7 +157,10 @@ const freezeTrap = async (em: EntityManager, user: User, now: number, trap: Yard
       await infernoAcademyOf(locked, tx)
     );
     const empirePoints = calculateEmpirePoints(locked.points ?? "0", locked.basevalue ?? "0");
-    const events = trap.army(Number(prop.X), Number(prop.Y), empirePoints);
+    const events = trap.army(Number(prop.X), Number(prop.Y), {
+      empirePoints,
+      townHall: Number(extractTownHall(buildingdata)?.l) || 1,
+    });
     const raidId = newRaidId();
 
     locked.aiattacks = scheduleColumn(withFightLock(schedule, { id: raidId, until: now + START_LOCK_SECONDS }));

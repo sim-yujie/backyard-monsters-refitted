@@ -225,7 +225,7 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   void ensureWelcomeLaunch(postgres.em.fork(), getCurrentDateTime());
   void ensureRookieLaunch(postgres.em.fork(), getCurrentDateTime());
 
-  // The Christmas present (beta 13): the top 100 saved once, on the first start
+  // The Christmas present (beta 13): its players saved once, on the first start
   // with this release, then only read (`services/raids/christmasGiftList.ts`).
   const stopGiftList = startGiftList(() => postgres.em.fork(), getCurrentDateTime);
 
