@@ -491,12 +491,12 @@ def pose(row, phase):
             # Diagonal pairs lift in succession, stagger the rear contacts.
             beat = (phase+(.5 if s*f < 0 else 0)+(.125 if f < 0 else 0))%1
             if beat < .66:
-                step = 1.7-3.4*beat/.66
+                step = 3.5-7.0*beat/.66
             else:
                 u = (beat-.66)/.34
-                step = -1.7*cos(pi*u)
+                step = -3.5*cos(pi*u)
                 height = 2.15*sin(pi*u)
-        knee = V((x-.27+.35*step+.4*surge, s*(11.86-.48*f)+sway,
+        knee = V((x-.27+.45*step+.4*surge, s*(11.86-.48*f)+sway,
                 12.34-1.14*f+knee_lift+.54*height+.05*s*roll))
         foot.location = (x-1.08+step, s*(13.36-.34*f+.24*height), 2.66+height)
         if slam:
