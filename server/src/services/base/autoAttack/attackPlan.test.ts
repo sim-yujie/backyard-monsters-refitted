@@ -3,6 +3,7 @@ import type { FlingLog } from "../../../game-rules/combat/index.js";
 import { MAX_CHECKPOINT_TICK } from "../attackCheckpoint.js";
 import {
   campKeyOf,
+  championHealthNow,
   parseStoredPlan,
   planFromFought,
   planLog,
@@ -173,5 +174,18 @@ describe("planLog", () => {
     const log = planLog(plan, 1, [{ t: 3, l: 2, hp: 100 }]);
     expect(log.events[0]).toMatchObject({ champion: { t: 3, l: 2 } });
     expect((log.events[0] as { champion: { pl?: number } }).champion.pl).toBeUndefined();
+  });
+});
+
+describe("championHealthNow: the health a Repeat plan's tile shows", () => {
+  test("now and at full, the food bonus counted, never over full", () => {
+    const full = championHealthNow({ t: 3, l: 5, fb: 0, hp: 1e9 });
+    expect(full.hp).toBe(full.max!);
+    expect(championHealthNow({ t: 3, l: 5, fb: 0, hp: 4000.2 })).toEqual({ hp: 4001, max: full.max! });
+    expect(championHealthNow({ t: 3, l: 6, fb: 3, hp: 0 }).max).toBeGreaterThan(championHealthNow({ t: 3, l: 6, fb: 0, hp: 0 }).max!);
+  });
+
+  test("nothing for a champion the player does not have", () => {
+    expect(championHealthNow(undefined)).toEqual({});
   });
 });

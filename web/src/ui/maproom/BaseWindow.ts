@@ -7,6 +7,7 @@ import { championPortrait, monsterPortrait, showPortrait, type Portrait } from "
 import { agoText, catapultLabel, feeLabel, movesLineText, puttyAmount } from "@/ui/attack/autoAttackText";
 import { icon as lineIcon } from "@/ui/maproom1/icons";
 import { championName } from "@/ui/attack/ArmyPanel";
+import { championHealthBar, championHealthWords } from "@/ui/attack/championHealthBar";
 import { formatAmount, formatCompact } from "@/ui/format";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
@@ -675,7 +676,13 @@ export class BaseWindow {
     grid.setAttribute("aria-label", "The army Repeat attack sends");
     for (const champion of plan.champions) {
       const picture = championPortrait(championByType(champion.t) ?? `G${champion.t}`, champion.l, "icon");
-      grid.append(this.tile(picture, championName(champion.t), `Lv ${champion.l}`, "base-window__tile--champion"));
+      const tile = this.tile(picture, championName(champion.t), `Lv ${champion.l}`, "base-window__tile--champion");
+      const health = championHealthBar(champion);
+      if (health) {
+        tile.append(health);
+        tile.title += `, ${championHealthWords(champion)}`;
+      }
+      grid.append(tile);
     }
     const monsters = Object.entries(plan.monsters).filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1]);
     for (const [id, count] of monsters) {

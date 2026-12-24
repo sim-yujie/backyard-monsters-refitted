@@ -716,6 +716,8 @@ export interface LootExtras {
   readonly camp?: number;
   /** Tribe Plunder's, on a weekend. */
   readonly plunder?: number;
+  /** The most of one resource a player's outpost pays, before the percents. An amount, not a percent. */
+  readonly most?: number;
 }
 
 /**

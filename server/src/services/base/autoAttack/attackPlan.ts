@@ -1,3 +1,4 @@
+import { MAX_FOOD_BONUS, championEntry, championMaxHealth } from "../../../game-data/championCatalogue.js";
 import { BOMBS, type BombStats, type FlingEvent, type FlingLog } from "../../../game-rules/combat/index.js";
 import type { EntryHoused } from "../../yard/attackRoster.js";
 import { MAX_CHECKPOINT_TICK, parseFlingLog } from "../attackCheckpoint.js";
@@ -155,6 +156,17 @@ export interface OwnedChampion {
   readonly hp?: number;
   readonly status?: number;
 }
+
+/**
+ * A champion's health now and at full, for the Repeat plan's tile (owner, 24
+ * Dec 2026). Empty for a champion the player does not have.
+ */
+export const championHealthNow = (owned: OwnedChampion | undefined): { hp: number; max: number } | Record<string, never> => {
+  const entry = owned && championEntry(Number(owned.t));
+  if (!entry) return {};
+  const max = championMaxHealth(entry, Number(owned.l), Math.min(Math.max(Math.trunc(Number(owned.fb)) || 0, 0), MAX_FOOD_BONUS));
+  return { hp: Math.min(Math.max(Math.ceil(Number(owned.hp)) || 0, 0), max), max };
+};
 
 /** What the attacker has for a plan right now. */
 export interface PlanSupply {

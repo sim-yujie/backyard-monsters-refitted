@@ -38,6 +38,7 @@ import {
 import {
   TRIBE_NAMES,
   campKeyOf,
+  championHealthNow,
   planLog,
   planNeeds,
   planShortfall,
@@ -250,8 +251,17 @@ export interface PlanSummary {
   readonly recordedOn: { readonly baseid: string; readonly x: number; readonly y: number };
   readonly recordedAt: number;
   readonly monsters: Readonly<Record<string, number>>;
-  /** Each champion flung, at the level and power level it would fight at now. */
-  readonly champions: readonly { readonly t: number; readonly l: number; readonly pl?: number }[];
+  /**
+   * Each champion flung, at the level and power level it would fight at now,
+   * with its health now and at full; no health for one the player no longer has.
+   */
+  readonly champions: readonly {
+    readonly t: number;
+    readonly l: number;
+    readonly pl?: number;
+    readonly hp?: number;
+    readonly max?: number;
+  }[];
   readonly bombs: readonly string[];
   /** The attack used siege weapons, which are not repeated. */
   readonly siege: boolean;
@@ -269,7 +279,7 @@ const summaryOf = (key: CampKey, stored: StoredPlan, champions: readonly OwnedCh
     champions: needs.champions.map((t) => {
       const owned = (champions ?? []).find((champion) => champion?.t === t);
       const pl = Number(owned?.pl);
-      return { t, l: owned?.l ?? 0, ...(Number.isInteger(pl) && pl > 0 && { pl }) };
+      return { t, l: owned?.l ?? 0, ...(Number.isInteger(pl) && pl > 0 && { pl }), ...championHealthNow(owned) };
     }),
     bombs: needs.bombs,
     siege: needs.siege,

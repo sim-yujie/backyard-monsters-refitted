@@ -1,0 +1,45 @@
+/* A champion's health at the foot of its Repeat plan tile (`championHealthBar.ts`). */
+.kit-meter.champion-health {
+  z-index: 1;
+  flex: none;
+  align-self: stretch;
+  box-sizing: border-box;
+  height: 16px;
+  margin: 0 4px 4px;
+  border-width: 1px;
+}
+
+.champion-health .kit-meter__words {
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.champion-health--high .kit-meter__fill {
+  background: linear-gradient(#9cec62, #46b42a 55%, #2b8a1b);
+}
+
+.champion-health--low .kit-meter__fill {
+  background: linear-gradient(#ff8a70, #d9361e 55%, #9c1d0c);
+}
+
+/* The bar sits right under the name: the caption's own foot goes. */
+.yard-card__monster--painted:has(> .champion-health) .yard-card__caption {
+  padding-bottom: 2px;
+}
+
+.yard-card__monster--painted > .champion-health {
+  margin: 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+
+/* The Repeat sheet's tiles are 44 px wide on a phone: the percent keeps the whole bar. */
+.repeat-prompt__champion > .champion-health {
+  margin: 0 0 2px;
+}
+
+.repeat-prompt__champion > .champion-health .kit-meter__words {
+  padding: 0;
+  text-overflow: clip;
+}

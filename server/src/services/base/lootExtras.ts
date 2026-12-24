@@ -1,6 +1,8 @@
 import { isEventYardId } from "../../game-data/tribes/events/index.js";
 import { MR1_TRIBE_IDS } from "../../game-data/tribes/v1/index.js";
 import { BaseType } from "../../enums/Base.js";
+import { MAX_LOOT_PER_RESOURCE } from "../../controllers/base/save/handlers/defenderLootHandler.js";
+import { LOW_LEVEL_LOOT_CEILING, lowLevelLootBonus } from "../../game-rules/combat/index.js";
 import { plunderPercent } from "../events/weekendBoosts.js";
 import { CAMP_LOOT_BONUS_PERCENT, isMR2Camp } from "./campLootBonus.js";
 import { tribeGooBonusPercent } from "./tribeGooBonus.js";
@@ -21,6 +23,8 @@ export interface LootExtras {
   readonly camp?: number;
   /** Tribe Plunder's, on a weekend. */
   readonly plunder?: number;
+  /** The most of one resource a player's outpost pays, before the percents (`heldToOwnersBank`). An amount. */
+  readonly most?: number;
 }
 
 /**
@@ -34,7 +38,8 @@ export const lootExtrasOf = async (
   target: { readonly baseid: string; readonly type?: string | null },
   attackerMapVersion: number | undefined,
   now: number,
-  alliancePercent: () => Promise<number>
+  alliancePercent: () => Promise<number>,
+  attackerLevel?: number
 ): Promise<LootExtras | undefined> => {
   if (isEventYardId(target.baseid)) return undefined;
   const mr1Tribe = MR1_TRIBE_IDS.has(target.baseid);
@@ -44,7 +49,11 @@ export const lootExtrasOf = async (
     goo: tribe ? tribeGooBonusPercent(now) : 0,
     camp: !mr1Tribe && isMR2Camp(target.type ?? undefined, attackerMapVersion) ? CAMP_LOOT_BONUS_PERCENT : 0,
     plunder: plunderPercent(tribe, now),
+    most:
+      target.type === BaseType.OUTPOST
+        ? Math.floor(MAX_LOOT_PER_RESOURCE * lowLevelLootBonus(attackerLevel ?? LOW_LEVEL_LOOT_CEILING))
+        : 0,
   };
-  const some = Object.entries(all).filter(([, percent]) => percent !== 0);
+  const some = Object.entries(all).filter(([, value]) => value !== 0);
   return some.length > 0 ? Object.fromEntries(some) : undefined;
 };

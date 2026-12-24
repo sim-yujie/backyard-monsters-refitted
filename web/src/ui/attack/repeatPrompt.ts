@@ -3,6 +3,7 @@ import { classicLook } from "@/game/classicLook";
 import { BOMBS, championByType, monsterName } from "@/game/combat/rules";
 import { championPortrait, monsterPortrait } from "@/game/portraits";
 import { championName } from "@/ui/attack/ArmyPanel";
+import { championHealthBar, championHealthWords } from "@/ui/attack/championHealthBar";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { resourceIcon, resourceKeyOf } from "@/ui/resourceIcon";
 import { bombSize } from "./bombSize";
@@ -106,6 +107,12 @@ const championTile = (champion: PlanSummary["champions"][number]): HTMLElement =
     "attack-window__tile--champion repeat-prompt__champion",
   );
   paintedCard(element, picture, "cut-out");
+  const health = championHealthBar(champion);
+  if (health) {
+    element.append(health);
+    element.title += `, ${championHealthWords(champion)}`;
+    element.setAttribute("aria-label", element.title);
+  }
   return element;
 };
 
