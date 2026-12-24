@@ -11,11 +11,12 @@ from PIL import Image, ImageFilter, PngImagePlugin
 from common import Monster, IDLES, signature
 
 
-def shadow(m, scale):
+def shadow(m, scale, moving=False):
+    """The stand's shadow; `actionShadow` in monster.json replaces it in walk and attack rows."""
     img = Image.new("RGBA", (m.w*scale, m.h*scale))
     if m.layout["movement"] == "fly":
         return img
-    cx, cy, rx, ry, peak = m.registration["shadow"]
+    cx, cy, rx, ry, peak = (moving and m.config.get("actionShadow")) or m.registration["shadow"]
     y, x = (np.indices((img.height, img.width)) + .5) / scale
     radius = np.hypot((x-cx)/rx, (y-cy)/ry)
     t = np.clip((1-radius)/.59, 0, 1)
@@ -41,9 +42,9 @@ def pack(m, sharpen):
     backgrounds = {}
     for s in (4, 2, 1):
         sheets[s] = Image.new("RGBA", (m.cols*m.w*s, (m.rows+IDLES)*m.h*s))
-        backgrounds[s] = shadow(m, s)
+        backgrounds[s] = (shadow(m, s), shadow(m, s, True))
     for r in range(m.rows+IDLES):
-        if r == m.rows:
+        if r == m.rows and not m.perched_idle:
             continue
         for c in range(m.cols):
             path = m.cell(r, c % m.dirs)
@@ -52,19 +53,20 @@ def pack(m, sharpen):
                     raise ValueError(f"Bad source {path}")
                 for s, sheet in sheets.items():
                     # Pillow resamples RGBA via premultiplied RGBa.
-                    body = im.resize(backgrounds[s].size, Image.Resampling.LANCZOS)
+                    body = im.resize(backgrounds[s][0].size, Image.Resampling.LANCZOS)
                     if sharpen:
                         # Avoid pulling transparent black into the silhouette.
                         sharp = body.convert("RGB").filter(ImageFilter.UnsharpMask(
                             radius=.85, percent={4: 24, 2: 31, 1: 38}[s], threshold=4))
                         body.paste(sharp, mask=body.getchannel("A").point(lambda a: 255 if a == 255 else 0))
-                    cell = Image.alpha_composite(backgrounds[s], body)
+                    cell = Image.alpha_composite(backgrounds[s][0 < r < m.rows], body)
                     sheet.paste(cell, (c*m.w*s, r*m.h*s))
     m.sheet(4).parent.mkdir(exist_ok=True)
     for s, sheet in sheets.items():
         indexed = palette(sheet)
         # Copy after dithering so all channels match, even at the seam.
-        indexed.paste(indexed.crop((0, 0, sheet.width, m.h*s)), (0, m.rows*m.h*s))
+        if not m.perched_idle:
+            indexed.paste(indexed.crop((0, 0, sheet.width, m.h*s)), (0, m.rows*m.h*s))
         meta = PngImagePlugin.PngInfo()
         meta.add_text("layout", json.dumps({k: m.layout[k] for k in
                                             ("id", "cellW", "cellH", "anchorX", "anchorY")}))

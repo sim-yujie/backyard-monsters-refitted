@@ -63,7 +63,11 @@ def verify(m, report):
         test(old.size == (m.cols*w, m.rows*h), f"{s}x painted grid {old.size}, packed {sheet.size}")
         stand = sheet.crop((0, 0, sheet.width, h))
         idle = sheet.crop((0, m.rows*h, sheet.width, (m.rows+1)*h))
-        test(stand.tobytes() == idle.tobytes(), f"{s}x stand = first idle (RGBA)")
+        if m.perched_idle:
+            test(all(motion([m.crop(sheet, s, r, c) for r in (0, m.rows)])[0] > .005
+                     for c in range(m.dirs)), f"{s}x perched idle distinct from flight at all headings")
+        else:
+            test(stand.tobytes() == idle.tobytes(), f"{s}x stand = first idle (RGBA)")
         margin = (float("inf"),)
         for r in range(m.rows+IDLES):
             for c in range(m.cols):
