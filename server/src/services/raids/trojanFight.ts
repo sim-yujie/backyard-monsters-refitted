@@ -25,7 +25,7 @@ import {
 import { raidFighting } from "./raidLock.js";
 import { GIFT_TRIBE, readSchedule, scheduleColumn, withFightLock, TROJAN_TRIBE, type RaidSchedule } from "./raidSchedule.js";
 import { giftWaits } from "./giftFlag.js";
-import { GIFT_SPAWN_TICK, giftArmy } from "./giftArmy.js";
+import { GIFT_LAST_SPAWN_TICK, giftArmy } from "./giftArmy.js";
 import { newRaidId, openFightingRaid, readOpenRaid, type OpenRaid } from "./raidStore.js";
 import { TROJAN_LAST_SPAWN_TICK, trojanArmy } from "./trojanArmy.js";
 import { countAfterCommit } from "../alliance/allianceProgress.js";
@@ -93,7 +93,7 @@ const presentTrap = (): YardTrap => ({
   refusal: "noGift",
   waits: ({ gift }, now) => giftWaits(gift, now),
   army: giftArmy,
-  spawnsUntil: GIFT_SPAWN_TICK,
+  spawnsUntil: GIFT_LAST_SPAWN_TICK,
 });
 
 /** The yard as the fight found it, and its defence; what the start hands the client. */

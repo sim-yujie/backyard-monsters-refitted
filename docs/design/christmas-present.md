@@ -12,8 +12,8 @@ same placing, spring, fight and landing, with the parts below its own.
 2. **The present.** On a listed player's next load of their main yard, building **171** is placed at
    `1020, -70`: outside the east edge of the widest plot (`x` 890), level with the middle. The camera pans to it once.
 3. **The letter.** A tap opens it: one button, "Unwrap now". The X closes it and nothing starts.
-4. **The fight.** The box opens and one giant Pokey comes out. When it dies it bursts into 25 ordinary
-   Pokeys. Damage and theft are real and repair as after any raid. No prize, no Shiny, no goal credit.
+4. **The fight.** The box opens and one giant Pokey comes out with a horde of 120 ordinary ones, 20 every
+   3 seconds. When the giant dies it bursts into 50 more. Damage and theft are real and repair as after any raid. No prize, no Shiny, no goal credit.
 5. **The end.** A finished fight removes the present for good. A quit fight changes nothing. An unopened
    present goes one week after the list was saved.
 

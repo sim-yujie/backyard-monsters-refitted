@@ -5,9 +5,10 @@ import { raidLanding } from "./raidPlan.js";
 
 /**
  * What jumps out of the Christmas present (beta 13, owner 24 Dec 2026): one
- * giant Pokey that bursts into a crowd of ordinary ones as it dies. "Mostly a
- * joke" for the top 100's yards: frightening to look at, soon dead, little
- * damage (tuned on real strong yards, `docs/design/christmas-present.md`).
+ * giant Pokey with a horde of ordinary ones pouring out around it, that bursts
+ * into a crowd more as it dies. "Mostly a joke" for the top 100's yards:
+ * frightening to look at, soon dead, little damage (tuned on real strong
+ * yards, `docs/design/christmas-present.md`).
  *
  * Pure, as `trojanArmy.ts`.
  */
@@ -18,11 +19,17 @@ const GIANT_MONSTER = "C1";
 /** Every giant and its crowd at Pokey's top level, whatever the player's academy says, so every yard meets the same. */
 const GIANT_LEVEL = 6;
 
+/** 60,000 health and 680 a blow. */
+export const GIFT_GIANT: RaidGiant = { size: 12, health: 200, damage: 8, burst: 50, fuse: 60 };
+
 /**
- * 60,000 health and 680 a blow. On ten level 40 yards of the local database it
- * lives 8 to 60 seconds, costs under 2% of the yard and steals nothing.
+ * The horde around the giant (owner, 24 Dec 2026: the giant alone felt
+ * lackluster): 120 Pokeys, 20 at a time every 3 seconds, the first with the
+ * giant. On 22 strong Town Hall 10 yards of the local database the whole fight
+ * lasts about a minute, costs most of them 4 to 9% of the yard and at most two
+ * buildings, and steals nothing the giant alone did not; at 200 most lose two.
  */
-export const GIFT_GIANT: RaidGiant = { size: 12, health: 200, damage: 8, burst: 25, fuse: 60 };
+export const GIFT_HORDE = { batches: 6, each: 20, everySeconds: 3, spread: 120 } as const;
 
 /**
  * Seconds the whole surprise may last: any Pokey still nibbling at a building
@@ -33,6 +40,10 @@ export const GIFT_MAX_SECONDS = 90;
 /** The tick it lands on: a second in, once the wrapping is off. */
 export const GIFT_SPAWN_TICK = TICKS_PER_SECOND;
 
+/** The tick the horde's last batch lands on (`RaidFightInput.raidSpawnsUntil`). */
+export const GIFT_LAST_SPAWN_TICK =
+  GIFT_SPAWN_TICK + (GIFT_HORDE.batches - 1) * GIFT_HORDE.everySeconds * TICKS_PER_SECOND;
+
 /** The present's middle, pulled onto the pathing grid as the horse's door is (`trojanDoorPoint`). */
 export const giftLandingPoint = (giftX: number, giftY: number): { readonly x: number; readonly y: number } => {
   const { w, h } = footprintOf(CHRISTMAS_GIFT_TYPE);
@@ -42,7 +53,7 @@ export const giftLandingPoint = (giftX: number, giftY: number): { readonly x: nu
   return { x: landing.x, y: landing.y };
 };
 
-/** The present's whole army: the giant, alone, and the call home. */
+/** The present's whole army: the giant (first, as the view follows it), the horde, and the call home. */
 export const giftArmy = (giftX: number, giftY: number): readonly RaidEvent[] => {
   const at = giftLandingPoint(giftX, giftY);
   return [
@@ -55,6 +66,14 @@ export const giftArmy = (giftX: number, giftY: number): readonly RaidEvent[] => 
       level: GIANT_LEVEL,
       giant: GIFT_GIANT,
     },
+    ...Array.from({ length: GIFT_HORDE.batches }, (_, batch): RaidEvent => ({
+      kind: "raid",
+      t: GIFT_SPAWN_TICK + batch * GIFT_HORDE.everySeconds * TICKS_PER_SECOND,
+      ...at,
+      r: GIFT_HORDE.spread,
+      monsters: { [GIANT_MONSTER]: GIFT_HORDE.each },
+      level: GIANT_LEVEL,
+    })),
     { kind: "raid", t: GIFT_SPAWN_TICK + GIFT_MAX_SECONDS * TICKS_PER_SECOND, ...at, r: 0, monsters: {}, retreat: true },
   ];
 };
