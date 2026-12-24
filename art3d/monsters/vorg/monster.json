@@ -1,0 +1,11 @@
+{
+  "id": "C16",
+  "output": "vorg-3d",
+  "ppu": 9.35,
+  "heroWidth": 5.35,
+  "portraitCol": 10,
+  "groundY": 42.85,
+  "elevation": 16.5,
+  "bias": 24,
+  "perchedIdle": true
+}
