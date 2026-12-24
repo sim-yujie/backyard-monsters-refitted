@@ -6,6 +6,7 @@ import { FOOTPRINTS, footprintOf } from "../../../game-data/buildingFootprints.j
 import { EVENT_COPY_YARDS } from "../../../game-data/tribes/events/index.js";
 import { defenderForcesOf, ROOT_TOWER_TYPE, replayAttack, rootTowerLevelFor } from "../../../game-rules/combat/index.js";
 import { BUILDABLE_TYPES, INFERNO_YARD_BUILDABLE_TYPES, OUTPOST_BUILDABLE_TYPES } from "../../yard/build.js";
+import { entryOf, maxHealthOf } from "../../yard/champion.js";
 import { yardSize } from "../../yardplanner/layoutGeometry.js";
 import { COPY_YARD_LOOT, SCRAMBLED, copyOfOwnYard } from "./ownYardCopy.js";
 
@@ -102,6 +103,21 @@ describe("the scramble", () => {
   });
 });
 
+describe("what the copy does not take over", () => {
+  test("a champion's wounds: hurt or beaten, it stands in the copy at full health", () => {
+    const champion = [{ t: 1, l: 6, hp: 100, fb: 0, status: 0 }, { t: 3, l: 2, hp: 0, fb: 1, status: 0 }];
+    const champs = copy({ buildingdata: yardOf([at(14, 6, -65, -65)]), champion }).champion as { t: number; hp: number }[];
+    expect(champs.map((one) => one.hp)).toEqual(champion.map((one) => maxHealthOf(one as never, entryOf(one as never)!)));
+    expect(champs.every((one) => one.hp > 10_000)).toBe(true);
+    expect(champion[0]!.hp).toBe(100);
+  });
+
+  test("the Trojan Horse and the Christmas present", () => {
+    const yard = buildingsOf({ buildingdata: yardOf([at(14, 6, -65, -65), at(27, 1, 300, 0), at(171, 1, -300, 0)]) });
+    expect(Object.values(yard).some((one) => one.t === 27 || one.t === 171)).toBe(false);
+  });
+});
+
 describe("its Root Towers", () => {
   test("four on free ground among the towers, at the copy's Town Hall, the same every time", () => {
     const before = JSON.stringify(SANDBOX.buildingdata);
@@ -117,6 +133,15 @@ describe("its Root Towers", () => {
     expect(buildingsOf(SANDBOX)).toEqual(yard);
     // The player's own yard is read, never written.
     expect(JSON.stringify(SANDBOX.buildingdata)).toBe(before);
+  });
+
+  test("apart from each other, a second round of them too", () => {
+    const yard = buildingsOf({ buildingdata: yardOf([at(14, 6, -65, -65), at(21, 6, 200, 0), at(20, 6, -250, 0)]) });
+    const roots = rootsOf(yard);
+    expect(roots).toHaveLength(4);
+    for (const a of roots) {
+      for (const b of roots) if (a !== b) expect(Math.max(Math.abs(a.X - b.X), Math.abs(a.Y - b.Y))).toBeGreaterThanOrEqual(140);
+    }
   });
 
   test("in a Town Hall 1 yard with one tower, or none, or nothing at all", () => {

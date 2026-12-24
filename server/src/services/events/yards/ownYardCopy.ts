@@ -3,6 +3,7 @@ import { footprintOf, isDecoration } from "../../../game-data/buildingFootprints
 import { COPY_ROOT_TOWERS, ROOT_TOWER_TYPE, rootTowerLevelFor, towerStats } from "../../../game-rules/combat/index.js";
 import type { SaveData } from "../../../types/EntityData.js";
 import type { JsonObject } from "../../../types/JsonObject.js";
+import { entryOf, maxHealthOf, readChampions } from "../../yard/champion.js";
 import { currentExpansion, yardSize } from "../../yardplanner/layoutGeometry.js";
 
 /**
@@ -46,6 +47,8 @@ const SHOOTERS: ReadonlySet<number> = new Set([...LEVELLED].filter((type) => typ
 const TOWN_HALL = 14;
 const WALL = 17;
 const STONE_WALL = 18;
+/** What the events themselves stand on a yard: the Trojan Horse and the Christmas present. Not the player's, so in no copy. */
+const EVENT_GUESTS: ReadonlySet<number> = new Set([27, 171]);
 const TRAPS: ReadonlySet<number> = new Set([24, 117]);
 
 /**
@@ -136,13 +139,15 @@ const isBuilding = (value: unknown): value is Building =>
  * one with the most shooting towers in its reach that no Root Tower covers
  * yet, then the nearest to the middle of the towers (or of the Town Hall), then
  * the first by row and column. The same yard always gives the same spot.
+ * `apart`: how far it keeps from the Root Towers already standing.
  */
 const rootSpot = (
   yard: Readonly<Record<string, unknown>>,
   expansion: number,
   reach: number,
   covered: ReadonlySet<Building>,
-  blocks: (type: number) => boolean
+  blocks: (type: number) => boolean,
+  apart: number
 ): { X: number; Y: number } | null => {
   const [width, height] = yardSize(expansion);
   const cols = Math.floor(width / CELL);
@@ -156,7 +161,8 @@ const rootSpot = (
     const { w, h } = footprintOf(Number(one.t));
     const x = Number(one.X) - left;
     const y = Number(one.Y) - top;
-    ground.take(Math.floor(x / CELL), Math.floor(y / CELL), Math.ceil((x + w) / CELL), Math.ceil((y + h) / CELL));
+    const gap = Number(one.t) === ROOT_TOWER_TYPE ? apart : 0;
+    ground.take(Math.floor((x - gap) / CELL), Math.floor((y - gap) / CELL), Math.ceil((x + w + gap) / CELL), Math.ceil((y + h + gap) / CELL));
   }
   ground.sum();
 
@@ -189,10 +195,15 @@ const rootSpot = (
   return best && { X: best.X, Y: best.Y };
 };
 
+/** The ground left between two Root Towers: their own width. */
+const APART = SIDE;
+
 /**
  * Puts the Root Towers among the towers. On free ground first; in a yard with
  * none left, over decorations and traps, then over walls, which the copy then
- * goes without. A yard with no room even so gets fewer.
+ * goes without. A yard with no room even so gets fewer. Each keeps
+ * {@link APART} from the others while the ground allows it: walls never fall
+ * for the sake of the gap.
  */
 const withRootTowers = (yard: Record<string, unknown>, expansion: number, count: number): Record<string, unknown> => {
   const out = { ...yard };
@@ -201,7 +212,17 @@ const withRootTowers = (yard: Record<string, unknown>, expansion: number, count:
   const reach = towerStats(ROOT_TOWER_TYPE, level)?.range ?? 0;
   const light = (type: number): boolean => isDecoration(type) || TRAPS.has(type);
   const wall = (type: number): boolean => type === WALL || type === STONE_WALL;
-  const grounds: ((type: number) => boolean)[] = [() => true, (type) => !light(type), (type) => !light(type) && !wall(type)];
+  const free = (): boolean => true;
+  const overLight = (type: number): boolean => !light(type);
+  const overWalls = (type: number): boolean => !light(type) && !wall(type);
+  const grounds: (readonly [blocks: (type: number) => boolean, apart: number])[] = [
+    [free, APART],
+    [overLight, APART],
+    [free, 0],
+    [overLight, 0],
+    [overWalls, APART],
+    [overWalls, 0],
+  ];
   let id = Object.entries(out).reduce(
     (top, [key, one]) => Math.max(top, Number(key) || 0, Number((one as JsonObject | null)?.id) || 0),
     0
@@ -211,8 +232,8 @@ const withRootTowers = (yard: Record<string, unknown>, expansion: number, count:
     // Every tower has its Root Tower: the next ones start a second round, not a heap in the middle.
     if (Object.values(out).filter(isBuilding).every((one) => !SHOOTERS.has(Number(one.t)) || covered.has(one))) covered.clear();
     let spot: { X: number; Y: number } | null = null;
-    for (const blocks of grounds) {
-      spot = rootSpot(out, expansion, reach, covered, blocks);
+    for (const [blocks, apart] of grounds) {
+      spot = rootSpot(out, expansion, reach, covered, blocks, apart);
       if (spot) break;
     }
     if (!spot) break;
@@ -231,6 +252,17 @@ const withRootTowers = (yard: Record<string, unknown>, expansion: number, count:
   }
   return out;
 };
+
+/**
+ * The champions of a copy, each at full health: a copy is whole, and one hurt
+ * or beaten in the last wave (or sent out to be) would otherwise stay so in
+ * the copy for good (24 Dec 2026).
+ */
+const whole = (stored: unknown): JsonObject[] =>
+  readChampions(structuredClone(stored)).map((one) => {
+    const entry = entryOf(one);
+    return (entry ? { ...one, hp: maxHealthOf(one, entry) } : one) as JsonObject;
+  });
 
 /**
  * The player's own yard copied as the event's last yard, made once per run
@@ -253,6 +285,7 @@ export const scrambledCopy = (
 ): JsonObject => {
   const buildings: Record<string, unknown> = {};
   for (const [id, one] of Object.entries(structuredClone((save?.buildingdata ?? {}) as JsonObject))) {
+    if (isBuilding(one) && EVENT_GUESTS.has(Number(one.t))) continue;
     buildings[id] = isBuilding(one) ? scrambled(one, up) : one;
   }
   return {
@@ -260,7 +293,7 @@ export const scrambledCopy = (
     level: Number(save?.level) || 1,
     buildingdata: withRootTowers(buildings, currentExpansion(save?.storedata as JsonObject | undefined), COPY_ROOT_TOWERS[String(template.baseid)] ?? 0) as JsonObject,
     academy: structuredClone((save?.academy ?? {}) as JsonObject),
-    champion: structuredClone((save?.champion ?? []) as JsonObject[]) as unknown as JsonObject,
+    champion: whole(save?.champion) as unknown as JsonObject,
     resources: { ...loot, r1max: loot.r1, r2max: loot.r2, r3max: loot.r3, r4max: loot.r4 },
   } as JsonObject;
 };
