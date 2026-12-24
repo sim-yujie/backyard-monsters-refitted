@@ -17,10 +17,6 @@
   pointer-events: none;
 }
 
-:disabled + .emoji-cats {
-  opacity: 0.5;
-}
-
 .emoji-cats__words {
   box-sizing: border-box;
   margin: 0;
