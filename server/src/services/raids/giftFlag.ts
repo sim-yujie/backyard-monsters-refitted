@@ -4,7 +4,7 @@ import { readSchedule, type GiftFlag } from "./raidSchedule.js";
 
 /**
  * Reading the Christmas present off a yard's own row (`aiattacks.gift`,
- * building 170), with no query: what the load, the landing and a visitor's
+ * building 171), with no query: what the load, the landing and a visitor's
  * view share (`christmasGift.ts`).
  */
 

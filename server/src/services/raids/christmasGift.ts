@@ -12,7 +12,7 @@ import { lockMainYard, placeServerProp, type ServerProp, type TrojanHorseSave } 
 
 /**
  * The Christmas present on a listed player's main yard (beta 13, owner 24 Dec
- * 2026, `docs/design/christmas-present.md`): building 170, placed once on
+ * 2026, `docs/design/christmas-present.md`): building 171, placed once on
  * their own load, as the Trojan Horse is, and gone when unwrapped or when the
  * list's week is over. The fight is `unwrapChristmasGift` (`trojanFight.ts`).
  *

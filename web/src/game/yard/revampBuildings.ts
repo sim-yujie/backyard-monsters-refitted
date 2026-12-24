@@ -40,8 +40,8 @@ export const REVAMP_BUILDING_ROWS: readonly ArtRow[] = [
       ["normal_damaged_shadow.jpg", -31, 10], ["normal_damaged_shadow.jpg", -38, 16], null,
       [["top-normal-anim.v2.png", -27, -57, 54, 42, 31]], [["top-damaged-anim.v2.png", -27, -57, 54, 42, 31]]],
   ], [63000], 64],
-  // 170 = the Christmas present (beta 13); destroyed = unwrapped
-  [170, "Christmas Present", CHRISTMAS_GIFT_FOLDER, CHRISTMAS_GIFT_LEVELS, [1], 100],
+  // 171 = the Christmas present (beta 13); destroyed = unwrapped
+  [171, "Christmas Present", CHRISTMAS_GIFT_FOLDER, CHRISTMAS_GIFT_LEVELS, [1], 100],
 ];
 
 /** The Observatory's Modern look (`rows.json` "modern" on art/observatory-3d). */

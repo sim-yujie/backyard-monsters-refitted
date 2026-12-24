@@ -320,8 +320,8 @@ const FOOTPRINT_GROUPS: readonly (readonly [size: number, types: readonly number
   [90, [5, 11, 22, 51]],
   [100, [8, 10, 13, 16, 26, 116, 119, 133, 134, 150]],
   [130, [14, 112, 138, 139, 140]],
-  // The Trojan Horse, and beta 13's Christmas present (170).
-  [140, [27, 170]],
+  // The Trojan Horse, and beta 13's Christmas present (171).
+  [140, [27, 171]],
   [160, [15, 114, 128]],
 ];
 

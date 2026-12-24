@@ -743,7 +743,7 @@ describe("Plan nearby", () => {
 describe("the Christmas present in the plan (beta 13)", () => {
   it("neither blocks Apply from outside the plot nor is written to a layout", () => {
     const response = fixture as unknown as BaseLoadResponse;
-    const present = { id: 9_001, t: 170, X: 1_020, Y: -70 };
+    const present = { id: 9_001, t: 171, X: 1_020, Y: -70 };
     const plan = Plan.fromYard(
       readYard({ ...response, buildingdata: { ...response.buildingdata, "9001": present } }),
     );

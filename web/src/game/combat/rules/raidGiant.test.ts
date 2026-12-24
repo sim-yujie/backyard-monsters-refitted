@@ -16,7 +16,7 @@ const TOWERS: CombatBuildingDataMap = {
   "1": { id: 1, t: 14, l: 5, X: 0, Y: 0 },
   "2": { id: 2, t: 20, l: 5, X: 150, Y: 0 },
   "3": { id: 3, t: 21, l: 5, X: 150, Y: 100 },
-  "4": { id: 4, t: 170, X: 700, Y: -70 },
+  "4": { id: 4, t: 171, X: 700, Y: -70 },
 };
 const NO_RESOURCES = { r1: 0, r2: 0, r3: 0, r4: 0 };
 const yard = (buildingdata: CombatBuildingDataMap = TOWERS) =>
@@ -103,7 +103,7 @@ describe("a raid's giant", () => {
   });
 
   it("never touches the present it came out of, whose type is no target", () => {
-    const only = createBattle(yard({ "4": { id: 4, t: 170, X: 380, Y: -70 } }), { seed: 1, raid: true });
+    const only = createBattle(yard({ "4": { id: 4, t: 171, X: 380, Y: -70 } }), { seed: 1, raid: true });
     only.apply(wave({ giant: GIANT }));
     for (let step = 0; step < 20 * TICKS_PER_SECOND && !only.over(); step += 1) only.step();
     expect(only.creeps().every((creep) => creep.targetBuilding === -1)).toBe(true);

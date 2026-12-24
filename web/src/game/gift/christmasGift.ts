@@ -2,7 +2,7 @@ import { YARD_MARGIN, yardSize } from "@/game/yard/YardGrid";
 import type { YardBuilding } from "@/game/yard/yardModel";
 
 /**
- * The Christmas present, building **170** (beta 13, one time only,
+ * The Christmas present, building **171** (beta 13, one time only,
  * `docs/design/christmas-present.md`): waits east of a listed player's main
  * yard with a letter from the tribe they attacked most, and lets a giant
  * Pokey out when it is unwrapped. The server places it, fights the fight and
@@ -11,7 +11,7 @@ import type { YardBuilding } from "@/game/yard/yardModel";
  *
  * Mirrors `server/src/game-data/buildingFootprints.ts`'s `CHRISTMAS_GIFT_TYPE`.
  */
-export const CHRISTMAS_GIFT_TYPE = 170;
+export const CHRISTMAS_GIFT_TYPE = 171;
 
 /** The marker a landed present's fight carries in place of a tribe (`raidSchedule.ts` `GIFT_TRIBE`). */
 export const GIFT_TRIBE = "gift";

@@ -9,7 +9,7 @@ same placing, spring, fight and landing, with the parts below its own.
    (main yard and outpost points; no bots, no banned players) with each player's sender: the tribe they
    attacked most in `bym.monster_usage` (Moloch counts; practice and the Descent do not; the last
    attacked wins a tie; Kozu for none).
-2. **The present.** On a listed player's next load of their main yard, building **170** is placed at
+2. **The present.** On a listed player's next load of their main yard, building **171** is placed at
    `1020, -70`: outside the east edge of the widest plot (`x` 890), level with the middle. The camera pans to it once.
 3. **The letter.** A tap opens it: one button, "Unwrap now". The X closes it and nothing starts.
 4. **The fight.** The box opens and one giant Pokey comes out. When it dies it bursts into 25 ordinary
