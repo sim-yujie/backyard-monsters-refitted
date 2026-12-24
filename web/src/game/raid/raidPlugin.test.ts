@@ -62,6 +62,7 @@ const fakeSession = () => {
   const state = () => ({ phase, tick }) as AttackSessionState;
   return {
     playScript: vi.fn(),
+    hold: vi.fn(),
     state,
     subscribe: (listener: (state: AttackSessionState) => void) => {
       listeners.add(listener);
