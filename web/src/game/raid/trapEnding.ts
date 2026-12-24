@@ -26,7 +26,7 @@ export const WALK_OFF_MAX_MS = 4_000;
 /** How far above the middle of its ground the view rests: the prop stands tall, and the strip covers the top. */
 const LIFT_PX = 55;
 const FRAME_MS = 16;
-const CREAK_PX = 3;
+const CREAK_PX = 6;
 /** The pictures are cut into this many pieces. */
 const COLUMNS = 5;
 const ROWS = 4;

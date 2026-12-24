@@ -488,7 +488,7 @@ export class BlastFx {
         life: Math.round((75 + blastNoise(tick, index + 740) * 50) * speed),
         vx: Math.cos(angle) * roll, vy: Math.sin(angle) * roll * 0.5, drag: 0.05 / speed,
         z: 6 + blastNoise(tick, index + 760) * 60, vz: (0.2 + blastNoise(tick, index + 780) * 0.4) / speed,
-        size0: radius * 0.45, size1: radius * 1.05, fadeIn: 5 * speed, peak: 0.75, hold: 0.35,
+        size0: radius * 0.45, size1: radius * 1.05, fadeIn: 5 * speed, peak: 0.6, hold: 0.35,
         colours: [0xe0d2b4, 0xc4b498, 0xa39783],
       });
     }

@@ -90,11 +90,33 @@
   .trap-letter :is(.raid-result__status, .raid-result__actions) {
     grid-column: 1 / -1;
   }
+
+  .panel.kit.trap-letter .raid-result__actions.kit-foot {
+    justify-content: center;
+  }
 }
 
-/* A short phone held upright: the busiest letter without a scroll. */
+/* A phone held upright: a smaller picture and a tighter plate, so the busiest letter needs no scroll. */
 @media (max-width: 480px) {
-  .trap-letter .panel__body {
+  .panel.trap-letter .panel__body {
     gap: var(--space-2);
+  }
+
+  .trap-letter .raid-result__head {
+    grid-template-columns: 3.75rem minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .kit.trap-letter .raid-result__words {
+    gap: var(--space-1);
+    padding: 10px 12px;
+  }
+
+  .trap-letter__lines {
+    line-height: 1.3;
+  }
+
+  .trap-letter__verdict {
+    gap: 0;
   }
 }

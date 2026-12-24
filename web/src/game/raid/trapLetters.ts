@@ -27,7 +27,7 @@ const NO_SENDER = "Kozu";
 const NO_NAME = "Monster Tamer";
 
 const HELD = "Yard defended!";
-const NOT_HELD = "Yard damaged";
+const NOT_HELD = "Defence failed";
 
 /** Whether a landed fight was sprung from the horse or the present, and ends with a letter. */
 export const isTrapResult = (result: Pick<RaidResult, "tribe">): boolean =>

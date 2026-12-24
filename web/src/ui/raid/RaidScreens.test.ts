@@ -250,7 +250,7 @@ describe("raid result popup", () => {
     const { modal } = layers();
     raidResultPopup({ ...result(false), tribe: "wild" }, { price: 50, blocked: null, buy: vi.fn() }, () => {}, "Bob").mount(modal);
     const popup = modal.querySelector(".trap-letter.raid-result--poor")!;
-    for (const words of ["Never open a gift horse. Thank you for the loot.", "The wild monsters", "Yard damaged", "−1,200", "2 repairing", "Repair now"])
+    for (const words of ["Never open a gift horse. Thank you for the loot.", "The wild monsters", "Defence failed", "−1,200", "2 repairing", "Repair now"])
       expect(popup.textContent).toContain(words);
   });
 

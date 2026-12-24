@@ -6,6 +6,7 @@ import { isFrostRaid } from "@/game/raid/frostRaid";
 import { frostSnowOn, setFrostSnow } from "@/game/raid/frostSnow";
 import { preloadSnowGround } from "../YardGround";
 import {
+  adoptKeptTrapResult,
   adoptLoadedRaidResult,
   consumeRaidNote,
   consumeRaidResult,
@@ -107,6 +108,8 @@ export const raidYardPlugin: YardPlugin = (mounts) => {
   // while it loaded, sol's second review) is not shown on it: the yard opens
   // afresh first, below, and the new yard shows it.
   adoptLoadedRaidResult(store.save.raidresult);
+  // Or the page was reloaded during a trap's closing scene.
+  if (yard === "main") adoptKeptTrapResult(store.save);
   const behind = raidResultAheadOfYard(store.save, ours);
   const result = behind ? null : consumeRaidResult((landed) => !isMolochRaid(landed) && ours(landed));
   // A frost raid's yard stays snowed over through its pop-ups (beta 10); a

@@ -43,7 +43,7 @@ import {
 import { isTrapResult, trapLetter } from "@/game/raid/trapLetters";
 import { hasSkin } from "@/game/attack/monsterSkins";
 import { setFrostSnow } from "@/game/raid/frostSnow";
-import { GIFT_TRIBE } from "@/game/gift/christmasGift";
+import { CHRISTMAS_GIFT_TYPE, GIFT_TRIBE } from "@/game/gift/christmasGift";
 import { TROJAN_TRIBE } from "@/game/trojan/trojanHorse";
 import { versionedArt } from "@/game/yard/retryLoad";
 import { championNameOfType } from "@/game/combat/rules";
@@ -136,12 +136,14 @@ export const horsePicture = (): string => versionedArt(HORSE_PICTURE);
  * `docs/design/trojan-horse.md` §6), which names "the wild monsters", never
  * a tribe.
  */
-const resultPicture = (tribe: string, className: string): HTMLImageElement => {
+const resultPicture = ({ tribe, defended }: RaidResult, className: string): HTMLImageElement => {
   if (tribe !== TROJAN_TRIBE && tribe !== GIFT_TRIBE) return splash(tribe, className);
   const image = element("img", className);
-  // The Christmas present (beta 13) shows who was in it.
-  image.src = tribe === GIFT_TRIBE ? artUrl("/assets/monsters/C1-150.png") : horsePicture();
-  image.alt = tribe === GIFT_TRIBE ? "Pokey" : "The wild monsters";
+  // The Christmas present (beta 13) shows who was in it, or itself torn open to a yard that did not like it.
+  const torn = defended ? undefined : resolveArt(CHRISTMAS_GIFT_TYPE, 1, ArtState.DESTROYED)?.top.url;
+  const present = artUrl(torn ?? "/assets/monsters/C1-150.png");
+  image.src = tribe === GIFT_TRIBE ? versionedArt(present) : horsePicture();
+  image.alt = tribe !== GIFT_TRIBE ? "The wild monsters" : torn ? "The present, torn open" : "Pokey";
   image.decoding = "async";
   return image;
 };
@@ -677,7 +679,8 @@ export const raidResultPopup = (
   });
 
   const head = element("div", "raid-result__head");
-  const words = element("div", "raid-result__words");
+  // The sender's words on the dark plate the opening letters have (neon).
+  const words = element("div", `raid-result__words${letter ? " trojan-letter__body" : ""}`);
   if (letter) {
     words.append(
       element("p", "trap-letter__dear", letter.dear),
@@ -708,7 +711,7 @@ export const raidResultPopup = (
   }
   // The yard's health as the kit's bar with its number on it, not a sentence (window layout rule 9).
   if (!letter) words.append(healthBar(result.health));
-  head.append(mystery ? shamanSilhouette("raid-result__splash") : resultPicture(result.tribe, "raid-result__splash"), words);
+  head.append(mystery ? shamanSilhouette("raid-result__splash") : resultPicture(result, "raid-result__splash"), words);
   const parts: HTMLElement[] = [head];
   if (letter) {
     const verdict = element("div", "trap-letter__verdict");
