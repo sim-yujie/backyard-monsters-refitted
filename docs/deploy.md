@@ -228,6 +228,10 @@ for anyone (see `docs/design/admin-dashboard-api.md`).
 For the title "The Architect": `ARCHITECT_USER_ID` is the owner's own account
 number (one only). Left empty, nobody has it.
 
+For titles given to players by hand (`game-data/titles.ts` GIVEN_TITLES):
+`GIVEN_TITLES` holds `title-id:account number` pairs, several separated by
+commas (`winters-wrath:123`). Taking a pair out takes the title away.
+
 Save with Ctrl+O, Enter, then leave with Ctrl+X.
 
 Keep a copy of `production.env` somewhere safe off the server (a password
