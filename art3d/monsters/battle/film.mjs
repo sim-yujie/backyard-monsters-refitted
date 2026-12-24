@@ -5,7 +5,7 @@
 // Needs the worktree's own test game (vite on 5511). Env: STOP=field (one still, then out), ZOOM, SECONDS, ARMY.
 import { chromium } from "../../../web/node_modules/playwright/index.mjs";
 import { launchOnGpu } from "../../../web/e2e/support/gpuLaunch.ts";
-import { mkdirSync, renameSync } from "node:fs";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const which = process.argv[2] ?? "today";
@@ -45,7 +45,7 @@ try {
         for (let i = 0; i < Math.abs(ZOOM); i++) { await page.mouse.move(800, 420); await page.mouse.wheel(0, ZOOM > 0 ? -240 : 240); await page.waitForTimeout(250); }
         const steps = (await import("./steps.mjs")).default;
         await steps(page, shot);
-        console.log("drop at ms", Date.now() - t0);
+        writeFileSync(`${out}${which}.drop`, String(Date.now() - t0));
         for (let i = 1; i <= SECONDS; i++) { await page.waitForTimeout(1000); if (i % 2 === 0) await shot(`t${String(i).padStart(2, "0")}`); }
       }
     }

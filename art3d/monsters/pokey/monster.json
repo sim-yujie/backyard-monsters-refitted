@@ -1,0 +1,11 @@
+{
+  "id": "C1",
+  "output": "pokey-3d",
+  "ppu": 5.05,
+  "groundY": 21.63,
+  "portraitCol": 8,
+  "heroWidth": 3.58,
+  "elevation": 15,
+  "bias": 16,
+  "lights": {"key": 1.21, "fill": 0.60, "rim": 0.57}
+}
