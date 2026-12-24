@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { Texture, TextureSource } from "pixi.js";
 import { describe, expect, it, vi } from "vitest";
 import { spriteFor } from "@/game/attack/monsterSprites";
-import { GiantPokeyTextures, giantCell, warmGiantPokey } from "./giantPokey";
+import { GIANT_FILES_HELD, GiantPokeyTextures, giantCell, warmGiantPokey } from "./giantPokey";
 
 const flush = () => new Promise((done) => setTimeout(done));
 const sheet = (width: number, height: number) =>
@@ -52,6 +52,27 @@ describe("the giant Pokey's own pictures", () => {
     giant.destroy();
     await flush();
     expect(unload.mock.calls.map(([url]) => url)).toEqual([giantCell(false, 17, 0).url, giantCell(false, 18, 0).url]);
+  });
+
+  it("holds only the headings shown last, so a spinning giant does not fill a phone", async () => {
+    const unload = vi.fn();
+    const giant = new GiantPokeyTextures(async () => sheet(96, 75), unload);
+    for (let column = 0; column < GIANT_FILES_HELD; column++) giant.frame(false, column, 1);
+    await flush();
+    const first = giant.frame(false, 0, 1);
+    giant.frame(false, 20, 1);
+    await flush();
+    // Heading 0 was just shown again: heading 1 is the one to go.
+    expect(unload.mock.calls.map(([url]) => url)).toEqual([giantCell(false, 1, 0).url]);
+    expect(giant.frame(false, 0, 1)).toBe(first);
+    expect(giant.frame(false, 1, 1)).toBeNull();
+  });
+
+  it("gives back what was fetched ahead and never shown", () => {
+    const unload = vi.fn();
+    const urls = warmGiantPokey(false, async () => sheet(96, 75));
+    new GiantPokeyTextures(async () => sheet(96, 75), unload).destroy();
+    expect(unload.mock.calls.map(([url]) => url)).toEqual(urls);
   });
 
   it("warms the usual headings, and Classic's one file once", () => {

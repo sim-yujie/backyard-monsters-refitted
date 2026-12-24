@@ -45,12 +45,25 @@ export const giantCell = (classic: boolean, column: number, row: number): GiantF
 /** The headings it walks in on most yards: west along the road, then up or down to the first building. */
 const USUAL_HEADINGS = [17, 18, 22, 23, 21, 19, 15];
 
+/**
+ * How many files are held at once, each about 10 MB of graphics memory: the
+ * giant spins through most headings when defenders crowd it, and the one it
+ * showed longest ago makes room (the browser still has it if it turns back).
+ */
+export const GIANT_FILES_HELD = 8;
+
+/** What {@link warmGiantPokey} asked for and no fight has given back yet. */
+const warmed = new Set<string>();
+
 const queued: SheetLoader = (url, want) => raidSheetQueue.load(url, want);
 
 /** Starts fetching the giant's usual pictures; called when the present is unwrapped, never before. */
 export const warmGiantPokey = (classic: boolean, load: SheetLoader = queued): string[] => {
   const urls = [...new Set(USUAL_HEADINGS.map((column) => giantCell(classic, column, 0).url))];
-  for (const url of urls) load(url).catch(() => {});
+  for (const url of urls) {
+    warmed.add(url);
+    load(url).catch(() => {});
+  }
   return urls;
 };
 
@@ -73,9 +86,9 @@ export class GiantPokeyTextures {
   frame(classic: boolean, column: number, row: number): Texture | null {
     const { url, across, index, cell, kept } = giantCell(classic, column, row);
     const key = `${url}:${index}`;
+    const source = this.source(url);
     const made = this.cells.get(key);
     if (made) return made;
-    const source = this.source(url);
     if (!source) return null;
     const texture = new Texture({
       source: source.source,
@@ -95,26 +108,54 @@ export class GiantPokeyTextures {
   /** Gives the graphics memory back: the pictures are not wanted again. */
   destroy(): void {
     this.destroyed = true;
-    for (const cell of this.cells.values()) cell.destroy(false);
-    this.cells.clear();
-    for (const [url, source] of this.sources) if (source) this.drop(url);
+    for (const [url, source] of this.sources) {
+      if (source) this.drop(url);
+      warmed.delete(url);
+    }
     this.sources.clear();
+    // Fetched ahead, and the giant never turned that way.
+    for (const url of warmed) this.drop(url);
+    warmed.clear();
   }
 
   private source(url: string): Texture | null {
     const known = this.sources.get(url);
-    if (known !== undefined) return known;
+    if (known !== undefined) {
+      // The latest shown goes last, so the first is the one to let go.
+      this.sources.delete(url);
+      this.sources.set(url, known);
+      return known;
+    }
     this.sources.set(url, null);
     this.load(url)
       .then((texture) => {
         if (this.destroyed) this.drop(url);
-        else this.sources.set(url, texture);
+        else {
+          this.sources.set(url, texture);
+          this.makeRoom();
+        }
       })
       .catch(() => {});
     return null;
   }
 
+  /** Lets go of the files shown longest ago, past {@link GIANT_FILES_HELD}. */
+  private makeRoom(): void {
+    const held = [...this.sources].filter(([, source]) => source !== null).map(([url]) => url);
+    for (const url of held.slice(0, Math.max(0, held.length - GIANT_FILES_HELD))) {
+      this.sources.delete(url);
+      warmed.delete(url);
+      this.drop(url);
+    }
+  }
+
+  /** Destroys the file's cells and unloads it. */
   private drop(url: string): void {
+    for (const [key, cell] of this.cells) {
+      if (!key.startsWith(`${url}:`)) continue;
+      cell.destroy(false);
+      this.cells.delete(key);
+    }
     void Promise.resolve(this.unload(url)).catch(() => {});
   }
 }
