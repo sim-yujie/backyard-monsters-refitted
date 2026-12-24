@@ -171,6 +171,8 @@ describe("every event yard fights", () => {
       });
       expect(out.damage).toBeGreaterThanOrEqual(0);
       expect(out.damage).toBeLessThanOrEqual(100);
+      // Its champion took the field: a caged one with no Champion Cage in the yard never does.
+      expect(out.defenderChampions.map((one) => one.t)).toEqual(forces.defenderChampions.map((one) => one.t));
     }
   });
 });
