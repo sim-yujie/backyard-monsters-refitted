@@ -46,6 +46,8 @@ const { RULES_VERSION } = await import("../../defences/rulesVersion.js");
 const { answerWaveTalk, startNextWave, surrenderWave, readWaveStatus } = await import("./waveFight.js");
 const { memoryWaveProgressStore, useWaveProgressStore } = await import("./waveProgress.js");
 const { setWaveRuns, runId } = await import("./waveRuns.js");
+const { landWave } = await import("./waveLanding.js");
+const { ensureYardCopy } = await import("../yards/yardEventGate.js");
 
 type Row = Record<string, unknown>;
 
@@ -325,6 +327,35 @@ describe("Brukkarg's talk between his waves (owner, 24 Dec 2026)", () => {
   };
 
   beforeEach(() => setWaveRuns([WAR]));
+
+  test("winning wave 25 copies the yard that held it, once; no other wave does, nor a lost 25th", async () => {
+    const copies: string[] = [];
+    const tx = {
+      async execute(sql: string, params: unknown[]) {
+        if (/INSERT INTO bym.event_yard_copy/.test(sql) && copies.length === 0) copies.push(params[2] as string);
+        return /SELECT yard FROM bym.event_yard_copy/.test(sql) ? copies.map((yard) => ({ yard })) : [];
+      },
+    } as unknown as EntityManager;
+    const yard = (sniper: number) => ({
+      buildingdata: { 0: { t: 14, l: 6, X: -65, Y: -65, id: 0 }, 1: { t: 21, l: sniper, X: 200, Y: 0, id: 1 } },
+    });
+    const land = (wave: number, save: object, surrendered = false) =>
+      landWave(tx, save as never, USER, { wave: { event: "brukwar", run, wave, surrendered } }, { ticks: 100, healthShare: 100, raidersLeft: 0 });
+    progress.rows.set(key, { beaten: 23, lost: 0 });
+    expect((await land(24, yard(3)))?.beaten).toBe(true);
+    expect((await land(25, yard(3), true))?.beaten).toBe(false);
+    expect(copies).toEqual([]);
+    const save = yard(3);
+    expect((await land(25, save))?.beaten).toBe(true);
+    // The Sniper stands as a Cannon a level up; the save itself is only read.
+    const copy = JSON.parse(copies[0]!) as { buildingdata: Record<string, { t: number; l: number }> };
+    expect(copy.buildingdata["1"]).toMatchObject({ t: 20, l: 4 });
+    expect(Object.values(copy.buildingdata).filter((one) => one.t === 170)).toHaveLength(4);
+    expect(save).toEqual(yard(3));
+    // Stripped afterwards: attacking yard 5 meets the copy already taken.
+    const served = await ensureYardCopy(tx, USER, run, "brukwar", { buildingdata: {} });
+    expect((served.buildingdata as unknown as Record<string, { t: number }>)["1"]!.t).toBe(20);
+  });
 
   test("the trash talk makes wave 6 harder; nothing sent in the fight changes it; a loss asks again", async () => {
     progress.rows.set(key, { beaten: 5, lost: 0 });

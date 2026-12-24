@@ -355,7 +355,7 @@ describe("a wave's landing", () => {
 
   test("Brukkarg War: a talk opens on the landing that beats wave 5, 10, 15 or 20, not on others nor on a wave landed twice", async () => {
     const run = "brukwar-1899999000";
-    const land = (wave: number, extra: object = {}, share = 0.5) => landWave({} as never, yard() as never, 1, { wave: { event: "brukwar", run, wave, ...extra } }, outcome(share));
+    const land = (wave: number, extra: object = {}, share = 0.5) => landWave({ execute: async () => [] } as never, yard() as never, 1, { wave: { event: "brukwar", run, wave, ...extra } }, outcome(share));
     progress.rows.set(`1:${run}`, { beaten: 3, lost: 0 });
     expect((await land(4))?.talk).toBeUndefined();
     expect(await land(5)).toMatchObject({ beaten: true, talk: "beaten", next: 6 });

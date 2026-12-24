@@ -209,7 +209,7 @@ export const BRUKWAR_YARD_NOTES: readonly string[] = [
   `Burning Lasers set monsters on fire, and the Twin Teslas are back. ${mistNote("902")}`,
   `2 ${ROOT_TOWER_NAME}s hold your monsters still, beside Twin Teslas and Burning Lasers. ${mistNote("903")}`,
   `All 3 special towers, with 3 ${ROOT_TOWER_NAME}s. ${mistNote("904")}`,
-  `Your own yard, scrambled and a level up, with ${COPY_ROOT_TOWERS["905"]} ${ROOT_TOWER_NAME}s! ${mistNote("905")}`,
+  `Your own yard as it held wave 25, scrambled and a level up, with ${COPY_ROOT_TOWERS["905"]} ${ROOT_TOWER_NAME}s! ${mistNote("905")}`,
   bonusNote(1, "916"),
   bonusNote(2, "917"),
   bonusNote(3, "918"),
