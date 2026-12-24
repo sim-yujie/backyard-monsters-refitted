@@ -1,0 +1,11 @@
+{
+  "id": "IC6",
+  "output": "grokus-3d",
+  "ppu": 10,
+  "groundX": 30.6,
+  "groundY": 39.85,
+  "bias": 16,
+  "elevation": 15,
+  "heroWidth": 5.1,
+  "portraitCol": 5
+}
