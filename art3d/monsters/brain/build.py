@@ -522,7 +522,7 @@ def pose(row, phase):
         paw = wave = curl = 0
         if walking:
             paw = 1.28*cos(t)*s
-            wave = .56+.69*sin(t)*s
+            wave = .56-.69*sin(t)*s
             curl = 7*sin(t)*s
         elif idle:
             wave = .32*sin(t)+max(0, -sin(t))**3*(1.77 if s == 1 else .27)
