@@ -30,6 +30,3 @@ export const TRAP_BANNER = "It was a trap! Who didn't see that coming?";
 
 /** How long the trap banner shows before the fight's own "Don't Panic!" (design §3.4). */
 export const TRAP_BANNER_MS = 3_000;
-
-/** The result popup's headline on a well-defended Trojan Horse fight (design §6: "the wild monsters"). */
-export const TROJAN_GOOD_DEFENCE = "You successfully defended your yard from an attack by the wild monsters";

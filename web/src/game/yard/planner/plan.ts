@@ -3,6 +3,7 @@ import { isStorageId } from "../decorStorage";
 import { holdsWorker } from "../workers";
 import { nearbyArea } from "../nearbyFootprints";
 import { footprintOf, wildYardSize } from "../YardGrid";
+import { CHRISTMAS_GIFT_TYPE } from "@/game/gift/christmasGift";
 import { TROJAN_HORSE_TYPE } from "@/game/trojan/trojanHorse";
 import type { Yard } from "../yardModel";
 import type { MoveEntry, StoreEntry } from "./commands";
@@ -566,10 +567,10 @@ const nodeOf = (building: Yard["buildings"][number]): PlanNode => {
     decoration,
     ...(decoration && !fromStorage ? { home: { x: building.x, y: building.y } } : {}),
     ...(fromStorage ? { fromStorage: true as const } : {}),
-    // The Trojan Horse is not selectable or movable here (issue #327, design
+    // The Trojan Horse (or the Christmas present) is not selectable or movable here (issue #327, design
     // §3): an obstacle for everything else to plan around, never a node a
     // move, a clear or Apply's layout may touch.
-    fixed: building.type === TROJAN_HORSE_TYPE,
+    fixed: building.type === TROJAN_HORSE_TYPE || building.type === CHRISTMAS_GIFT_TYPE,
     stored: fromStorage,
     busy: holdsWorker(building),
     damaged: building.hp !== null,

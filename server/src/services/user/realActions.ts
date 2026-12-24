@@ -228,6 +228,7 @@ export const REAL_ACTION_ROUTES: readonly RealActionRoute[] = [
   { method: "POST", path: "/api/:apiVersion/bm/raid/start" },
   // The Trojan Horse's spring (#306 WP3, issue #326): a click, same as the raid routes above.
   { method: "POST", path: "/api/:apiVersion/bm/raid/trojan" },
+  { method: "POST", path: "/api/:apiVersion/bm/raid/gift" },
   { method: "POST", path: "/api/:apiVersion/bm/raid/finish" },
   // A wave event's "Next wave" (beta 10): a click, same as the raid routes above.
   { method: "POST", path: "/api/:apiVersion/bm/events/wave/next" },
@@ -367,6 +368,7 @@ export const NOT_REAL_ACTION_ROUTES: readonly string[] = [
   "POST /api/:apiVersion/bm/presence/check/dev",
   "POST /api/:apiVersion/bm/raid/dev/due",
   "POST /api/:apiVersion/bm/raid/dev/trojan",
+  "POST /api/:apiVersion/bm/raid/dev/gift",
   "POST /api/:apiVersion/bm/raid/dev/frostchain",
   "POST /api/:apiVersion/bm/wasteland/dev/attack",
 ];

@@ -378,6 +378,7 @@ import type {
   CombatBuildingDataMap,
   FlingEvent,
   RaidEvent,
+  RaidGiant,
   MonsterLevels,
   MonsterRanks,
   ResourceAmounts,
@@ -452,6 +453,12 @@ import {
 
 /** Half the grid, the cell of yard 0 (`PATHING`). */
 const GRID_HALF = GRID_WIDTH >> 1;
+
+/**
+ * How far a giant's crowd lands from where it fell, in screen pixels for each
+ * size it was drawn, across; half that up and down ({@link RaidEvent.giant}).
+ */
+const GIANT_BURST_SPREAD = 14;
 
 /**
  * The yard middle of the grid cell nearest `value` along one axis, kept
@@ -1387,6 +1394,8 @@ export interface CreepSnapshot {
   readonly weakened?: boolean;
   /** A copy a ranked Slimeattikus left as it died (Lab "Split"): drawn small, split-marked. */
   readonly splitCopy?: boolean;
+  /** A raid's giant (`RaidEvent.giant`): drawn this many times its usual size. */
+  readonly giantSize?: number;
   /** Raised by a Rezghul (`Zombiefy.as:26-34`): drawn grey, with green sparks. */
   readonly zombie?: boolean;
   /** Gorgo under his Stone Skin (`championAbilities.ts`). */
@@ -2175,6 +2184,8 @@ interface Creep {
   weakShare: number;
   /** A copy a ranked Slimeattikus left as it died (Lab "Split"); it never splits again. */
   splitCopy: boolean;
+  /** A raid's giant ({@link RaidEvent.giant}); null for every other creep. */
+  giant: RaidGiant | null;
   /**
    * An attacking champion: the defending champion on the ground that has been
    * at it, or -1. It fights that one, from where it stands, until it falls or
@@ -2342,6 +2353,7 @@ const NO_ABILITIES = {
   weakUntil: 0,
   weakShare: 0,
   splitCopy: false,
+  giant: null,
   heldBy: -1,
   abilities: 0,
   blows: 0,
@@ -3042,12 +3054,14 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const bunkerLosses: BunkerLossTally = new Map();
   /**
    * Dead Slimeattikus whose Minis (issue #129) and, for a ranked one, copies
-   * (Lab "Split") are born at the end of the step.
+   * (Lab "Split") are born at the end of the step, and a dead giant's crowd
+   * ({@link RaidEvent.giant}).
    */
   const pendingSplits: Array<{
     readonly parent: Creep;
     readonly count: number;
     readonly copies: number;
+    readonly burst: number;
   }> = [];
   /** Where the dead lie, for Rezghul to raise (`Targeting._deadCreepCells`). */
   const corpses: Corpse[] = [];
@@ -3927,8 +3941,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       : Math.floor(monsterStat(creep.monsterId, "splits", creep.level));
     const copies =
       creep.monsterId === SLIMEATTIKUS_ID && !creep.splitCopy ? splitCopyCount(creep.rank) : 0;
-    if ((splits > 0 || copies > 0) && !creep.champion) {
-      pendingSplits.push({ parent: creep, count: splits, copies });
+    const burst = creep.giant ? Math.max(0, Math.floor(creep.giant.burst)) : 0;
+    if ((splits > 0 || copies > 0 || burst > 0) && !creep.champion) {
+      pendingSplits.push({ parent: creep, count: splits, copies, burst });
     }
     if (creep.rank > 0 && creep.monsterId === PROJECT_X_ID) projectXBlast(creep);
   };
@@ -3993,12 +4008,43 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     }
   };
 
-  /** Splits waiting for the end of the step (issue #129, Lab "Split"). */
+  /**
+   * A raid's giant bursts (Beta 13, {@link RaidEvent.giant}): ordinary
+   * monsters of its kind at its level, each at its own random point within
+   * the body that fell ({@link GIANT_BURST_SPREAD} screen pixels a size,
+   * either way), which attack at once. Spawned, not flung, and disposable, as
+   * a Mini is. The only draws a giant adds, so a battle without one draws as
+   * before.
+   */
+  const burstOnDeath = (parent: Creep, count: number): void => {
+    const giant = parent.giant;
+    if (!giant || count <= 0) return;
+    const reach = GIANT_BURST_SPREAD * Math.max(1, giant.size);
+    for (let child = 0; child < count; child += 1) {
+      const screenX = (rng.float() * 2 - 1) * reach;
+      const screenY = ((rng.float() * 2 - 1) * reach) / 2;
+      const at = { x: parent.ix + screenY + screenX / 2, y: parent.iy + screenY - screenX / 2 };
+      const small = spawnCreep(
+        parent.monsterId,
+        parent.level,
+        at,
+        parent.friendly,
+        parent.friendly ? "defend" : "attack",
+        -1,
+        giant.burstStrength ?? 1,
+      );
+      small.disposable = true;
+      joinRow(small, false);
+    }
+  };
+
+  /** Splits waiting for the end of the step (issue #129, Lab "Split"), and giants' bursts. */
   const bornAtStepEnd = (): void => {
     const waiting = pendingSplits.splice(0);
-    for (const { parent, count, copies } of waiting) {
+    for (const { parent, count, copies, burst } of waiting) {
       splitOnDeath(parent, count);
       copyOnDeath(parent, copies);
+      burstOnDeath(parent, burst);
     }
     const risen = pendingZombies.splice(0);
     for (const { corpse, raiser } of risen) raise(corpse, raiser);
@@ -4677,6 +4723,14 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       for (let spawned = 0; spawned < count; spawned += 1) {
         const creep = spawnCreep(monsterId, level, at(), false, "attack", -1, strength, rank);
         if (event.frost === true) creep.frost = true;
+        if (event.giant) {
+          creep.giant = event.giant;
+          creep.maxHp = Math.max(1, Math.trunc(creep.maxHp * event.giant.health));
+          creep.hp = creep.maxHp;
+          creep.damage = Math.trunc(creep.damage * event.giant.damage);
+          const { fuse } = event.giant;
+          if (fuse !== undefined && fuse > 0) giantFuses.push({ creep, at: tick + ticks(fuse) });
+        }
         creepsFlung += 1;
         if (rage > 0) {
           // Flash's `Enrage(2, 0)` on a timer, as a putty boost lands one.
@@ -4708,6 +4762,23 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
           wildChampionsLeave.push({ creep: champion, at: tick + Math.floor(leave) });
         }
       }
+    }
+  };
+
+  /** Giants that burst by themselves at a tick (`RaidGiant.fuse`). */
+  const giantFuses: { readonly creep: Creep; readonly at: number }[] = [];
+
+  /** A giant whose fuse has run out bursts, as a killed one does. */
+  const tickGiantFuses = (): void => {
+    for (const { creep, at } of giantFuses) {
+      if (tick < at || creep.gone || creep.hp <= 0) continue;
+      stir();
+      creep.hp = 0;
+      creep.gone = true;
+      creepsKilled += 1;
+      countLost(creep);
+      recordDeath(creep);
+      onDeath(creep);
     }
   };
 
@@ -10871,6 +10942,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     landFlyerShots();
     tickTowerShells();
     if (wildChampionsLeave.length > 0) tickWildChampions();
+    if (giantFuses.length > 0) tickGiantFuses();
 
     end.facts.attackers = 0;
     if (creeps.length > 0) {
@@ -11005,6 +11077,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       ...(creep.swarming ? { swarming: true } : {}),
       ...(creep.weakUntil > tick ? { weakened: true } : {}),
       ...(creep.splitCopy ? { splitCopy: true } : {}),
+      ...(creep.giant ? { giantSize: creep.giant.size } : {}),
       ...(creep.zombie ? { zombie: true } : {}),
       ...(creep.stoneUntil > tick ? { stone: true } : {}),
       // Frozen solid by a Frost Spire is drawn iced, not dazed (`iced` below).

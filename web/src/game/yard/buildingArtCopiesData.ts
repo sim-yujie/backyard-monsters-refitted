@@ -75,6 +75,8 @@ export const BUILDING_ART_COPIES: Readonly<Record<string, 1 | 2>> = {
   "champchamber/top.3d1.damaged@2x.webp": 2,
   "champchamber/top.3d1.destroyed@2x.webp": 2,
   "champchamber/top.3d1@2x.webp": 2,
+  "christmasgift/closed.modern@2x.webp": 2,
+  "christmasgift/open.modern@2x.webp": 2,
   "decorations/acorn/acorn.modern@2x.webp": 2,
   "decorations/autumn/apple-barrel.modern@2x.webp": 2,
   "decorations/autumn/autumn-maple.modern@2x.webp": 2,

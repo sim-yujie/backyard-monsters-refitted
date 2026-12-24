@@ -365,6 +365,8 @@ const HOUSED_WOUNDS_RULES: readonly string[] = ["9a8915907a969c6d", "6911a2cd029
  * `6911a2cd02932ea0`, which Brukkarg War's powers replaced. An attack
  * started under any older rules pays out as it was fought. When a later
  * change moves the version again, list the one it replaces here.
+ * `6911a2cd02932ea0`, in all three lists, is beta 13's before its Christmas
+ * present's giants (`RaidEvent.giant`).
  */
 const OUTPOST_BANK_RULES: readonly string[] = ["9a8915907a969c6d", "6911a2cd02932ea0"];
 

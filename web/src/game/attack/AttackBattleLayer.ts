@@ -137,6 +137,7 @@ import { jumpLift } from "./jumpFx";
 import { RaiseFx, riseDrop, saturationMatrix, zombieSaturation, type ZombieAt } from "./raiseFx";
 import { classicLook } from "@/game/classicLook";
 import { deviceTextureLimit, sheetResolution } from "@/game/quality";
+import { GiantPokeyTextures } from "@/game/gift/giantPokey";
 import { errorWords, pictureName, reportGraphicsProblem } from "@/game/graphicsLog";
 import { copyCell, gpuTextureLimit, reportCutFailed } from "@/game/textureLimit";
 import { MONSTER_SPRITES, type MonsterAnimation, type MonsterSheet } from "./monsterSpriteData";
@@ -329,6 +330,25 @@ const ROCKET_SHEET: MonsterSheet = MONSTER_SPRITES["rocket"]!;
 /** Health bar sizes: creeps and the champion. */
 const BAR = { width: 18, height: 3, gap: 5 } as const;
 const CHAMPION_BAR = { width: 40, height: 5, gap: 8 } as const;
+/** A raid's giant (`RaidEvent.giant`, beta 13): a bar to go with its size. */
+const GIANT_BAR = { width: 96, height: 9, gap: 10 } as const;
+
+/** The share of a giant's cell that is empty above it (Pokey's Modern sheet: 37 of 84 px). */
+const GIANT_HEADROOM = 0.42;
+
+/** The health bar over a creep. */
+const barOf = (creep: Pick<CreepSnapshot, "champion" | "giantSize"> | null | undefined) =>
+  creep?.giantSize !== undefined ? GIANT_BAR : creep?.champion ? CHAMPION_BAR : BAR;
+
+/** How big a creep is drawn, times its sheet: a raid's giant, a Slimeattikus's Lab "Split" copy, or as it is. */
+const drawnSize = (creep: Pick<CreepSnapshot, "splitCopy" | "giantSize">): number =>
+  creep.giantSize ?? (creep.splitCopy ? SPLIT_COPY_SCALE : 1);
+
+/** How wide the dust of a trap's prop falling apart rolls, world px. */
+const CRUMBLE_RADIUS = 110;
+
+/** How hard, and for how many ticks, a giant's burst shakes the yard ("Screen shake" on). */
+const GIANT_BURST_JOLT = { amp: 7, life: 36 } as const;
 
 /** The GPU texture limit assumed until the renderer says otherwise. */
 export const DEFAULT_MAX_TEXTURE_SIZE = 4096;
@@ -1080,6 +1100,10 @@ export class AttackBattleLayer {
   /** Whether the attackers left standing at the end have been sent walking. */
   private endWalked = false;
   private readonly splats: Splat[] = [];
+  /** Each raid's giant seen this battle and its drawn size, for its burst, which comes when its view may be gone. */
+  private readonly giants = new Map<number, number>();
+  /** A giant's own pictures, made with the first giant. */
+  private giantTextures: GiantPokeyTextures | null = null;
   private readonly gibPool: Sprite[] = [];
   private readonly ringFx = new RingFx(this.effects);
   private readonly damageApplied = new Map<number, number>();
@@ -2208,6 +2232,7 @@ export class AttackBattleLayer {
       layer.destroy({ children: true });
     }
     this.textures.destroy();
+    this.giantTextures?.destroy();
     // The fight is gone: what its sheets still had waiting is not fetched.
     this.sheetQueue?.dropWaiting();
   }
@@ -2497,7 +2522,7 @@ export class AttackBattleLayer {
         if (stone) stones.push({ id: view.id, x: view.lastX, y: view.lastY, top: view.top });
       }
       this.paintStone(view, stone);
-      const bar = view.snapshot?.champion ? CHAMPION_BAR : BAR;
+      const bar = barOf(view.snapshot);
       view.barFront.width = Math.max(0, bar.width * this.shownFraction(view));
       view.body.tint =
         tick - view.hurtTick < HURT_TICKS
@@ -2817,7 +2842,7 @@ export class AttackBattleLayer {
     view.body.visible = true;
     view.barBack.visible = true;
     view.barFront.visible = true;
-    const bar = creep.champion ? CHAMPION_BAR : BAR;
+    const bar = barOf(creep);
     view.barBack.width = bar.width;
     view.barBack.height = bar.height;
     view.barFront.height = bar.height;
@@ -3067,14 +3092,17 @@ export class AttackBattleLayer {
         reducedMotion: this.reducedMotion,
         classic: this.classic,
       });
-      const cell = this.textures.frame(sheet, layout.column, layout.row, true);
+      const cell =
+        (creep.giantSize !== undefined ? this.giantFrame(creep, layout) : null) ??
+        this.textures.frame(sheet, layout.column, layout.row, true);
       if (cell) {
         if ((view.cellKey !== layout.key || body.texture !== cell) && !held) {
           view.cellKey = layout.key;
           body.texture = cell;
         }
-        // A Slimeattikus's Lab "Split" copy is drawn smaller, about its feet.
-        const shrink = creep.splitCopy ? SPLIT_COPY_SCALE : 1;
+        // A Slimeattikus's Lab "Split" copy is drawn smaller, a raid's giant huge, about its feet.
+        const shrink = drawnSize(creep);
+        if (creep.giantSize !== undefined) this.giants.set(creep.id, creep.giantSize);
         const pulse = this.bodyPulses.size > 0 ? this.pulseOn(creep.id, tick) : { x: 1, y: 1 };
         const baked = this.frostBake?.bodyAt(view.id, tick);
         const scaleX = squash.x * flat.x * shrink * pulse.x * (baked?.x ?? 1);
@@ -3089,6 +3117,8 @@ export class AttackBattleLayer {
           Math.round(layout.groundY + (layout.y - layout.groundY) * scaleY + lunge * view.lungeY + knock * view.struckY - hop),
         );
         top = layout.groundY + (layout.y - layout.groundY) * shrink - hop;
+        // The Modern sheet's cells are empty above the body, which only shows this large: the bar goes on the body.
+        if (creep.giantSize !== undefined && !this.classic) top += (layout.groundY - layout.y) * shrink * GIANT_HEADROOM;
       } else {
         view.baseTint = this.placeMarker(body, ground, creep);
         top = body.y;
@@ -3103,11 +3133,18 @@ export class AttackBattleLayer {
     }
     view.top = top;
 
-    const bar = creep.champion ? CHAMPION_BAR : BAR;
+    const bar = barOf(creep);
     const barX = Math.round(ground.x - bar.width / 2);
     const barY = Math.round(top - bar.gap);
     view.barBack.position.set(barX, barY);
     view.barFront.position.set(barX, barY);
+  }
+
+  /** The giant Pokey's own sharper cell, once it is in; null draws the ordinary one. */
+  private giantFrame(creep: Pick<CreepSnapshot, "monsterId">, layout: CreepLayout): Texture | null {
+    if (creep.monsterId !== "C1") return null;
+    this.giantTextures ??= new GiantPokeyTextures(this.sheetQueue?.loader ?? loadSheet);
+    return this.giantTextures.frame(this.classic, layout.column, layout.row);
   }
 
   /** Creep `id` as this frame's engine list has it, else as its view last saw it; null for none (-1). */
@@ -3712,7 +3749,7 @@ export class AttackBattleLayer {
       const at = view
         ? { x: view.lastX, y: view.lastY }
         : groundWorld(death.ix, death.iy, this.origin);
-      this.spawnSplat(tick, at, death.champion ? 22 : 12);
+      this.splatOf(tick, at, death);
       this.sounds.onDeath(death);
       // The engine let go of this creep a flight ago; its ghost goes with the splat.
       if (view && !this.ledger.holds(death.creepId)) {
@@ -3989,6 +4026,20 @@ export class AttackBattleLayer {
   }
 
   /**
+   * The Trojan Horse or the Christmas present falling apart once its fight is
+   * over (`trapEnding.ts`): the sound of a building falling and a puff of
+   * dust, in both looks (Flash had no such scene). Drawing only.
+   */
+  crumble(id: number): void {
+    const battle = this.session.battle();
+    const centre = this.host.centreOf(id);
+    if (this.destroyed || !battle || !centre) return;
+    const tick = this.shownTick(battle.tick);
+    this.sounds.onBuilding(id, "destroyed");
+    this.blastFx.crumble(tick, centre, CRUMBLE_RADIUS, this.session.speed);
+  }
+
+  /**
    * Holds the picture still for `ms` of wall clock at 1x, the battle running
    * on; at 2x for half that, so a faster battle is not held still for more
    * of its time (2x is the 1x battle, only sooner).
@@ -4141,7 +4192,7 @@ export class AttackBattleLayer {
     // A death a held bullet dealt waits for it to land; the rest splat now.
     if (this.ledger.death(event)) return;
     const at = groundWorld(event.ix, event.iy, this.origin);
-    this.spawnSplat(event.tick, at, event.champion ? 22 : 12);
+    this.splatOf(event.tick, at, event);
     this.sounds.onDeath(event);
   }
 
@@ -4151,7 +4202,7 @@ export class AttackBattleLayer {
    * time, on this frame's clock so the splat is not half faded already.
    */
   private showUnseenDeath(death: AttackerDeath, tick: number): void {
-    this.spawnSplat(tick, groundWorld(death.ix, death.iy, this.origin), death.champion ? 22 : 12);
+    this.splatOf(tick, groundWorld(death.ix, death.iy, this.origin), death);
     this.sounds.onDeath(death);
   }
 
@@ -4191,6 +4242,16 @@ export class AttackBattleLayer {
     const at = groundWorld(event.ix, event.iy, this.origin);
     const below = { x: at.x, y: at.y + RISE_DIG_BELOW };
     this.raiseFx.rise(event.tick, below, at);
+  }
+
+  /**
+   * A death's splat: a champion's is wider than a monster's, and a raid's
+   * giant bursts to its size, with a shake.
+   */
+  private splatOf(tick: number, at: Point, death: { readonly creepId: number; readonly champion: boolean }): void {
+    const size = this.giants.get(death.creepId);
+    this.spawnSplat(tick, at, (death.champion ? 22 : 12) * (size ?? 1));
+    if (size !== undefined && !this.classic) this.blastFx.jolt(tick, GIANT_BURST_JOLT.amp, GIANT_BURST_JOLT.life);
   }
 
   /**
@@ -4256,7 +4317,7 @@ export class AttackBattleLayer {
 
     const gibs: Gib[] = [];
     if (!this.reducedMotion) {
-      const count = radius > 16 ? 10 : 6;
+      const count = radius > 40 ? 26 : radius > 16 ? 10 : 6;
       for (let index = 0; index < count; index += 1) {
         const sprite = this.gibPool.pop() ?? this.makeGib();
         sprite.visible = true;
@@ -4264,7 +4325,8 @@ export class AttackBattleLayer {
         sprite.tint = GIB_COLOURS[index % GIB_COLOURS.length] ?? SPLAT_COLOUR;
         // Deterministic spread: the battle is replayable, the gibs may as well be.
         const angle = ((index + 0.5) / count) * Math.PI * 2 + tick * 0.37;
-        const speed = 1.6 + ((index * 7 + tick) % 5) * 0.4;
+        // A giant's burst throws its gibs further.
+        const speed = (1.6 + ((index * 7 + tick) % 5) * 0.4) * (radius > 40 ? 2.2 : 1);
         gibs.push({
           sprite,
           x: at.x,

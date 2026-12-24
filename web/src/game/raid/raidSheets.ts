@@ -2,6 +2,7 @@ import type { RaidView } from "@/api/raid";
 import { sheetStandInUrl, sheetUrl, spriteFor } from "@/game/attack/monsterSprites";
 import { raidSheetQueue, type SheetLoader } from "@/game/attack/sheetQueue";
 import type { Roster } from "@/game/combat/rules";
+import { GIFT_ROSTER } from "@/game/gift/christmasGift";
 import { TROJAN_ROSTER } from "@/game/trojan/trojanHorse";
 import { hasSkin, skinnedSheet, type MonsterSkin } from "@/game/attack/monsterSkins";
 
@@ -91,8 +92,8 @@ export const warmRaidSheets = (
   skin?: MonsterSkin,
 ): string[] => fetchAll(raidSheetAsks(monsters, champion, skin), load);
 
-/** The Trojan Horse's army as a roster, kinds in the order they come out (Object keys keep it). */
-const trojanRoster = (): Roster => Object.fromEntries(TROJAN_ROSTER.map((id) => [id, 1]));
+/** A waiting prop's army as a roster, kinds in the order they come out (Object keys keep it). */
+const rosterOf = (kinds: readonly string[]): Roster => Object.fromEntries(kinds.map((id) => [id, 1]));
 
 /**
  * Starts fetching the Trojan Horse's sheets: with `full` false only the
@@ -100,8 +101,15 @@ const trojanRoster = (): Roster => Object.fromEntries(TROJAN_ROSTER.map((id) => 
  * small), with `full` the paintings too (its letter is open: the fight is a
  * click away). Asked twice, the queue and Pixi's cache fetch each once.
  */
-export const warmTrojanSheets = (full: boolean, load: SheetLoader = queued): string[] => {
-  const asks = raidSheetAsks(trojanRoster());
+export const warmTrojanSheets = (full: boolean, load: SheetLoader = queued): string[] =>
+  warmPropSheets(TROJAN_ROSTER, full, load);
+
+/** The Christmas present's (beta 13), the same way: Pokey alone. */
+export const warmGiftSheets = (full: boolean, load: SheetLoader = queued): string[] =>
+  warmPropSheets(GIFT_ROSTER, full, load);
+
+const warmPropSheets = (kinds: readonly string[], full: boolean, load: SheetLoader): string[] => {
+  const asks = raidSheetAsks(rosterOf(kinds));
   return fetchAll(full ? asks : asks.filter((ask) => ask.standIn), load);
 };
 

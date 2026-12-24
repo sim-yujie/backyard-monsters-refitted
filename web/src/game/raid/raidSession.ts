@@ -1,5 +1,7 @@
+import { GIFT_RAID_TITLE } from "@/game/gift/christmasGift";
 import type { BaseLoadResponse } from "@/api/types";
 import type { RaidFight, RaidResult, RaidView } from "@/api/raid";
+import { isTrapResult } from "./trapLetters";
 import type { AttackTarget } from "@/game/attack/attackTarget";
 import { raidSpawnsUntilOf, type RaidEvent } from "@/game/combat/rules";
 import type { WaveStatus } from "@/api/waves";
@@ -24,6 +26,12 @@ export interface RaidRun {
    * aftermath are worded for "the wild monsters", not a tribe (§6).
    */
   readonly trojan?: boolean;
+  /**
+   * Unwrapped from the Christmas present (beta 13, `game/gift/christmasGift.ts`):
+   * its own banner first, the present drawn torn open, and the view on the
+   * giant that comes out of it.
+   */
+  readonly gift?: boolean;
   /**
    * A wave event's wave (beta 10, Wild Monster Invasion): the raid scene
    * names the wave ahead of the fight and in its strip (`raidPlugin.ts`),
@@ -73,6 +81,7 @@ const tell = (): void => {
 export const setRaidResult = (result: RaidResult): void => {
   if (known(result.id)) return;
   pendingResult = result;
+  keepTrapResult(result);
   tell();
 };
 
@@ -84,6 +93,43 @@ export const setRaidResult = (result: RaidResult): void => {
 export const adoptLoadedRaidResult = (result: RaidResult | null | undefined): void => {
   if (!result || typeof result.id !== "string" || known(result.id)) return;
   pendingResult = result;
+};
+
+/** Where this tab keeps a trap's result until the yard has it. */
+const KEPT_TRAP_KEY = "bymr.trapResult";
+
+const tabStore = (): Storage | null => {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * A trap's result waits out its closing scene (`trapEnding.ts`) on the raid
+ * screen, so this tab keeps it too: a page reloaded meanwhile still gets the
+ * letter. The yard's load says which raid landed last, so nothing older, nor
+ * another player's, is ever shown.
+ */
+const keepTrapResult = (result: RaidResult | null): void => {
+  try {
+    if (result === null) tabStore()?.removeItem(KEPT_TRAP_KEY);
+    else if (isTrapResult(result)) tabStore()?.setItem(KEPT_TRAP_KEY, JSON.stringify(result));
+  } catch {
+    // Storage full or off: only a reload in those three seconds misses its letter.
+  }
+};
+
+/** Takes up the result a reload interrupted, if it is the raid this yard says landed last. */
+export const adoptKeptTrapResult = (load: { readonly lastraid?: unknown }): void => {
+  try {
+    const kept = JSON.parse(tabStore()?.getItem(KEPT_TRAP_KEY) ?? "null") as RaidResult | null;
+    if (kept && kept.id === load.lastraid) adoptLoadedRaidResult(kept);
+  } catch {
+    // Not ours to read: no letter.
+  }
+  if (pendingResult === null) keepTrapResult(null);
 };
 
 /** Whether a result is waiting for its taker. */
@@ -126,6 +172,7 @@ export const consumeRaidResult = (which: (result: RaidResult) => boolean = () =>
   const result = pendingResult;
   if (result === null || !which(result)) return null;
   pendingResult = null;
+  keepTrapResult(null);
   taken.push(result.id);
   if (taken.length > TAKEN_KEPT) taken.shift();
   return result;
@@ -166,6 +213,7 @@ export const resetRaidSession = (): void => {
   pendingRun = null;
   pendingResult = null;
   pendingNote = null;
+  keepTrapResult(null);
   taken.length = 0;
   refreshed.length = 0;
   listeners.clear();
@@ -214,7 +262,7 @@ export const raidTarget = (run: RaidRun): AttackTarget => ({
   kind: "main",
   // Moloch's raid on the Inferno yard (beta 11): fought on the Inferno's tables, in its realm.
   ...(run.raid.inferno ? { infernoRaid: true } : {}),
-  name: `${run.raid.tribe} raid`,
+  name: run.gift ? `${GIFT_RAID_TITLE} raid` : `${run.raid.tribe} raid`,
   load: {
     ...run.save,
     buildingdata: run.fight.yard.buildingdata,
