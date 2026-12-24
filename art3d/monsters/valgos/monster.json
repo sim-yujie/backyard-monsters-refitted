@@ -1,0 +1,12 @@
+{
+  "id": "IC4",
+  "output": "valgos-3d",
+  "ppu": 10,
+  "groundX": 36.5,
+  "groundY": 32,
+  "elevation": 17,
+  "bias": 12,
+  "shadow": [37.88, 34, 22.26, 8.75, 100],
+  "portraitCol": 12,
+  "heroWidth": 5.1
+}
