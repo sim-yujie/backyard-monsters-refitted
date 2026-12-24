@@ -1,11 +1,11 @@
 # Ichi
 
-- Low triangular wedge, from a pointed chin almost on the ground to a high, broad brow.
+- Tall wedge rising from the short, bearded jaw to a peak above the rump.
 - A leathery mask, furrowed into a sharp V between two embers in slanted sockets.
 - Pale hooked corner horns and a centre horn, with smaller spikes down the ridge.
 - Two big upswept tusks flanking a broken comb of ivory teeth.
 - Deep red gape, folded gums and a ragged tongue running down the chin.
 - Shaggy golden flanks and fetlocks, dark at the roots.
-- Pleated red-brown wings meeting like a roof over the rump.
-- Four bent, banded orange legs on wide, clawed bird feet.
-- Prowls with a swinging face. Coils low, rears open, then throws its weight forward.
+- Two ribbed dark red folds rise behind the horns and stay over the nape through the bite.
+- Four banded orange legs spread to the corners, with grey talons.
+- The front view stretches on the hit while the feet stay planted. The rear narrows to keep the pointed outline.

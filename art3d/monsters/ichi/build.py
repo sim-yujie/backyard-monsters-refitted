@@ -26,23 +26,23 @@ def pigment(name, shades):
 def palette():
     global hide, gold, foot, bone, nail, wing, red, tongue, socket, eye
     global caramel, dark, rim, gum, web, flare, rootfur
-    hide = pigment("Ochre", "a96a2b 622e0a 2c0c01")
-    gold = pigment("Mane", "c3802b 6d2f04 301203")
+    hide = pigment("Ochre", "a26740 613113 290f05")
+    gold = pigment("Mane", "bf8436 733c0b 361704")
     foot = pigment("Tarsus", "ffb043 bf5405 602001")
     bone = pigment("Ivory", "fff4cc dda960 703d14")
-    nail = pigment("Flint", "fff8eb 938577 4d382a")
-    wing = pigment("Fan", "c95a42 78231b 3d100a")
+    nail = pigment("Flint", "dad9d3 79787a 393337")
+    wing = pigment("Fan", "bb463b 771e1c 3d100c")
     red = pigment("Throat", "a6261a 711113 2e0809")
     tongue = pigment("Tongue", "f55545 ba1418 51070c")
     socket = pigment("Umber", "5e290d 321309 1c0906")
     eye = pigment("Amber", "ff9922 f95400 de1d00")
     eye.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 2.55
-    caramel = pigment("Honey", "df9036 874308 481a02")
+    caramel = pigment("Honey", "dc9d49 844612 491e05")
     dark = pigment("Leather", "a55e34 6e3519 391405")
     rim = pigment("Crest", "dba35f 834a19 361300")
     gum = pigment("Lip", "ee7858 a13321 550e09")
-    web = pigment("Pleat", "8c3e28 58221a 2f0f0e")
-    rootfur = pigment("Ruff", "9a571f 643009 291002")
+    web = pigment("Pleat", "8f3728 57191a 2f0f0e")
+    rootfur = pigment("Ruff", "a26429 61330c 301607")
     flare = pigment("Fire", "fffab5 ffbd40 ffa021")
     flare.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 4
 
@@ -119,7 +119,7 @@ def pelt():
             out = V((cos(t),sin(t),0))
             p = V((x+rx*out.x,ry*out.y,z+rng.uniform(-.45,.45)))
             tip = p+out*rng.uniform(.8,2.6)+V((2.1 if cos(t)>.05 else -.55,p.y*.03,-rng.uniform(4.2,6.7)))
-            tip.z=max(tip.z,1.25+3.06*abs(out.y))
+            tip.z=max(tip.z,1.25+4.55*abs(out.y))
             lock(body,rng.choice([caramel,gold,gold,rootfur]),p-out,tip,out*1.85,rng.uniform(1.28,1.86))
             lock(body,gold,p+out*.19,tip+out*1.4+V((-.48,rng.uniform(-1.4,1.4),.96)),out*1.4,.87)
 
@@ -139,18 +139,51 @@ def pelt():
 
 
 def fans(s):
-    # Pleated roof, with a light ridge bone at each seam.
-    for i in range(4):
-        f = i/3
-        p = V((-9.25,s*.35,25.45))
-        q = V((-14.1+4*f,s*(.36+4.65*f),24.1-2.1*f))
-        end = V((-17.65+5*f,s*(.6+8.9*f),19.75-4.1*f))
-        side = -(end-p).cross(V((-1,s,.85))).normalized()
-        depth = (end-p).normalized().cross(side)
-        sweep(body,wing if i%2==0 else web,[(*p,1.1,.7),(*q,1.68,.94),
-              (*q.lerp(end,.62),1.91,.96),(*end,.06,.05)],(side,depth))
-        sweep(body,rim,[(*p,.39),(*(q+depth*.85),.47),
-                         (*(q.lerp(end,.55)+depth*.87),.39),(*end,.1)])
+    # One pleated hide per side, sharing a ridge. Ribs radiate from
+    # the horn roots towards the scalloped edge over the haunch.
+    def panel(u,t):
+        arch = sin(u*tau/2)
+        return V((-7.5-11.6*u+5.4*t*u-.8*arch,
+                  s*t*(7.8+4.2*u+2.6*arch),
+                  30-8.1*u-8.7*t+1.6*arch+.42*cos(t*tau*4)))
+    rings = []
+    for i in range(17):
+        u = i/16
+        top = [panel(u,j/32) for j in range(33)]
+        rings.append(top+[p-.75*Z for p in reversed(top)])
+    mesh(mantle,wing,rings if s==1 else [r[::-1] for r in rings])
+    for j in range(5):
+        if j==0 and s<0:
+            continue
+        sweep(mantle,web,[(*panel(i/8,j/4),.48-.18*i/8) for i in range(9)])
+    sweep(mantle,web,[(*panel(0,j/32),.46) for j in range(33)],steps=1)
+    sweep(mantle,web,[(*panel(1,j/32),.38) for j in range(33)],steps=1)
+
+
+def hackles():
+    # Cover the moving shoulder right up to the wing hem. The lowest
+    # locks fall longest at the centre of the rump.
+    rng = Random(16)
+    for i in range(-4,5):
+        t = i*.22
+        p = V((-9-6.3*cos(t),7*sin(t),22-abs(i)*.72))
+        out = V((-cos(t),sin(t),0))
+        lock(mantle,gold if i%3 else caramel,p-out,p+2*out-Z*(6+.6*cos(i*5)),out*2,1.46)
+    for j,(z,rx,ry) in enumerate(((19.5,5.7,7.8),(17.5,7,9),(15,8.3,10),
+                                   (12,8.7,10.7),(9,8.4,11),(6,7.6,10))):
+        for i in range(-8,9):
+            t = (i+.45*(j%2)+rng.uniform(-.19,.19))*.208
+            out = V((-cos(t),sin(t),0))
+            p = V((-8-rx*cos(t),ry*sin(t),z+rng.uniform(-.6,.6)))
+            drop = rng.uniform(4.8,6.7)
+            tip = p+out*rng.uniform(.8,1.72)-drop*Z
+            tip.z = max(tip.z,1.4+abs(out.y)*5.6)
+            if tip.z>p.z-2:
+                continue
+            lock(mantle,rng.choice((gold,gold,caramel,rootfur)),
+                 p-out,tip,out*2,rng.uniform(1.28,1.68))
+            lock(mantle,caramel if i%3 else gold,p+out*.16,
+                 tip+out*.88+Z*.95+Y*rng.uniform(-1.3,1.3),out*1.66,.76)
 
 
 def nape():
@@ -266,9 +299,9 @@ def legs():
             for i in range(11):
                 t = i*tau/11
                 out = V((cos(t),sin(t),0))
-                lock(knee,caramel if i%3 else gold,out*1.86-Z*.6,
-                     out*(3.77+.5*sin(i*4))-Z*(3.62+.68*cos(i*5)),out*1.74,1.05)
-                lock(knee,gold,out*1.7-Z*.73,out*4.44-Z*2.32+X*.54,out*2.84,.64)
+                lock(knee,caramel if i%3 else gold,out*1.86-Z*1.25,
+                     out*(3.32+.5*sin(i*4))-Z*(4.21+.68*cos(i*5)),out*1.74,1.05)
+                lock(knee,gold,out*1.7-Z*1.4,out*3.8-Z*3.2+X*.54,out*2.84,.64)
             pod(paw,foot,(0,0,1.57),X*2.42,Y*2.22,Z*1.44)
             for angle in (-1.43,-.37,.73,2.17):
                 d = V((a*cos(angle+.63),s*sin(angle+.63),0))
@@ -282,7 +315,7 @@ def legs():
 
 
 def build():
-    global root, body, face, limbs, lids, swivel
+    global root, body, face, limbs, lids, swivel, mantle
     palette()
     limbs,lids = {},[]
     root = group("Prowl")
@@ -297,18 +330,15 @@ def build():
                 p = vertex.co
                 if p.x < 0:
                     p.x *= 1-min(.12,max(0,(p.z-6)*.01))
-                    p.y *= 1-min(.34,max(0,(p.z-6)*.024))
+                    p.y *= 1.13-min(.36,max(0,(p.z-6)*.021))
                 else:
-                    p.x *= 1.39
+                    p.x *= .85
+    mantle = group("Ridge",body)
     # The raised hackles stay between the wing roots and the moving skull.
-    sweep(body,rootfur,[(-8.7,0,15,6,7),(-9,0,20,5.45,6.65),
-                        (-9.6,0,23,4.25,4.4),(-9.3,0,25.6,1.4,1.2)],(X,Y))
+    sweep(mantle,rootfur,[(-7,0,9,8,11),(-8,0,16,8,10),(-9,0,21,6.5,7),
+                          (-9,0,24,4,4.2),(-9,0,28.8,.9,.6)],(X,Y))
+    hackles()
     for s in sides:
-        for i in range(8):
-            t = i/7
-            p = V((-8-4*t,s*(1.4+4*t),24.65-3.9*t))
-            lock(body,caramel if i%2 else gold,p-X*.5,
-                 p+V((4,3*s,-5+sin(i))),V((1,s,0))*2,1.8)
         fans(s)
     mask()
     nape()
@@ -316,7 +346,7 @@ def build():
     # oblique local frames of the eyelids so the blink stays seated.
     def rake(p):
         x,y,z = p
-        return V((x*1.09-.35*(min(z,23)-14)-1.2,y,z-.17*x-.065*(z-15)-.54))
+        return V((x-.27*(min(z,23)-14)+1,y,z-.17*x-.065*(z-15)-.54))
     for o in face.children:
         if o.type == "MESH":
             for vertex in o.data.vertices:
@@ -369,21 +399,38 @@ def pivot(part,centre,offset,scale,pitch,roll=0,yaw=0):
     part.location = V(centre)+V(offset)-part.rotation_euler.to_matrix() @ (V(scale)*V(centre))
 
 
-def pose(row_name,phase):
-    # The turn pivot exists only after build. Bias the haunch-mounted
-    # jaws toward the viewer at rear obliques without turning the feet.
-    if not swivel.animation_data:
-        d = swivel.driver_add("rotation_euler",2).driver
+def view_driver(channel,axis,expression,*properties):
+    d = swivel.driver_add(channel,axis).driver
+    sources = [("heading",root.parent,"rotation_euler[2]")]
+    sources.extend((key,root,f'["{key}"]') for key in properties)
+    for name,obj,path in sources:
         v = d.variables.new()
-        v.name = "heading"
+        v.name = name
         v.type = "SINGLE_PROP"
-        v.targets[0].id = root.parent
-        v.targets[0].data_path = "rotation_euler[2]"
-        d.expression = "-0.65*cos(heading)*max(0,sin(heading))*min(1,abs(cos(heading))*2.2)"
+        v.targets[0].id = obj
+        v.targets[0].data_path = path
+    d.expression = expression
+
+
+def pose(row_name,phase):
+    # The painting stretches the front view, especially on impact.
+    # Shape the torso around planted feet, keeping the ridge visible
+    # as the creature turns away. The turn pivot exists after build.
+    attack = round(phase*5) if row_name=="attack" else -1
+    wide = attack in (1,2)
+    root["lift"] = {1:.19,2:.45,3:.48}.get(attack,.16)
+    root["rear"] = {1:-.01,2:-.075}.get(attack,.17)
+    root["width"] = .16 if wide else .07
+    root.update_tag()
+    if not swivel.animation_data:
+        view_driver("rotation_euler",2,".42*cos(heading)*max(0,sin(heading))")
+        view_driver("scale",1,"1 + .10*max(0,-sin(heading))**3 - width*max(0,sin(heading))",
+                    "width")
+        view_driver("scale",2,".925 + lift*max(0,-sin(heading))**10 + rear*max(0,sin(heading))**2",
+                    "lift","rear")
     t = tau*phase
     dx = dy = dz = roll = pitch = yaw = spread = reach = 0
     jaw,stretch,height,blink = 8.7,1,1,1
-    attack = round(phase*5) if row_name=="attack" else -1
     walking = row_name=='walk'
     if walking:
         # Diagonal pairs swing forward off the ground and push back in stance.
@@ -398,9 +445,9 @@ def pose(row_name,phase):
         # Wind up, rear, drive through, compress, recover.
         dx,dz,height,pitch,jaw,stretch,spread,reach = [
             (-1.8,-1.68,.708,-7,5,1,1,0),
-            (1.8,4.1,1.08,30,42,1.08,-.45,.35),
-            (4.4,.13,.95,-3,50,1.11,1.2,3.5),
-            (2.5,-.85,.85,-6,20,1.1,1.1,2),
+            (-.6,2.7,1.01,6,32,1.04,-.45,.35),
+            (2,.3,.85,-2,35,1.06,.25,1.1),
+            (2.5,-.85,.85,-6,25,1.08,1.1,2),
             (.35,-.5,.91,-4.6,8,1,.4,.2)
         ][attack]
     else:
@@ -413,22 +460,23 @@ def pose(row_name,phase):
         height = .955+.048*sin(t)
         jaw += 1.4*sin(t)+sniff*7
         yaw = -sniff*6
-    length = {1:.92, 2:1.135, 3:1.04}.get(attack,.985)
-    pivot(body,(0,0,9),(dx-3.65,dy,dz+.72),(length,1,height),pitch,roll,yaw)
+    length = {1:.96, 2:1.06, 3:1.04}.get(attack,.985)
+    pivot(body,(0,0,9),(dx+1.8,dy,dz+.72),(length,1,height),pitch,roll,yaw)
     # Pitch the whole wedge first. The wide gape rotates about a high
     # hinge, giving the horns clearance to swing over the shoulders.
-    wide = attack in (1,2)
+    pivot(mantle,(-7,0,10),(0,0,0),(1,1,{1:1.25,2:1.13}.get(attack,1)),
+          {1:-11,2:-6}.get(attack,0))
     if wide:
-        pivot(face,(0,0,28),(4.55,0,3.7),(stretch,1,1),jaw)
+        pivot(face,(0,0,28),(-.55,0,4.35 if attack==1 else 1.35),(stretch,1,1),jaw)
     else:
-        pivot(face,(-3,0,17),((stretch-1)*23,0,0),(stretch,1,1),jaw)
+        pivot(face,(-3,0,17),((stretch-1)*23,0,1.15),(stretch,1,1),jaw)
     # Unfold the fangs beneath the gum when the palate faces the camera.
     for o in fangs:
         o.hide_render = wide
     for o in (*throat.children,*palate.children):
         o.hide_render = not wide
     for o in tongue_parts:
-        whip = {2:(1.155,14),3:(1.09,4)}.get(attack,(1,0))
+        whip = {2:(1.13,9),3:(1.09,4)}.get(attack,(1,0))
         pivot(o,(6,0,11),(0,0,0),(whip[0],1,1),whip[1])
     for lid in lids:
         lid.scale.y = blink
@@ -436,10 +484,10 @@ def pose(row_name,phase):
         hip = body.location + body.rotation_euler.to_matrix() @ V((6.45*a*length,7*s,9*height))
         step = a*s*cos(t) if walking else 0
         up = max(0,a*s*sin(t)) if walking else 0
-        paw.location = V(((6.8 if a>0 else -12.25)-4*step+reach*a,
-                          ((13.46 if a>0 else 10.65)+spread+up)*s,3.9*up))
+        paw.location = V(((9 if a>0 else -11.65)-4*step+reach*a,
+                          ((14.15 if a>0 else 12)+spread+up)*s,3.9*up))
         paw.rotation_euler.y = radians(14*up*a)
-        joint = paw.location.lerp(hip,.25)+V((a*1.8,1.1*s,3.77+dz*.27-up))
+        joint = paw.location.lerp(hip,.25)+V((a*1.9,1.8*s,6.25+dz*.27-up))
         if attack==1 and a>0:
             joint += V((2.45,0,2.2))
         knee.location = joint
