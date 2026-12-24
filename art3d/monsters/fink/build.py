@@ -340,8 +340,8 @@ def legs(walk, brace, yaw, attack):
     for s,i,shin,claw,cuffs in feet:
         x,y = [(7.9,10.54),(-2.55,15.14),(-12.25,8.47)][i]
         cycle = walk + pi*i + (pi if s<0 else 0) if walk is not None else 0
-        stride = 1.68*cos(cycle) if walk is not None else 0
-        up = 2.15*max(0,sin(cycle))
+        stride = 2.9*cos(cycle) if walk is not None else 0
+        up = 2.15*max(0,-sin(cycle)) if walk is not None else 0
         # Fan the far claws beyond the shell in profile.
         far = max(0,s*cos(yaw))**5
         near = max(0,-s*cos(yaw))**4
