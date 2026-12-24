@@ -1,0 +1,25 @@
+/* The Christmas present's letter (`GiftLetter.ts`), on the Trojan letter's window. */
+
+.gift-letter__picture {
+  display: block;
+  width: auto;
+  height: clamp(5.5rem, 26vh, 9.5rem);
+  margin: 0 auto var(--space-2);
+  object-fit: contain;
+}
+
+.gift-letter__body {
+  margin: 0;
+  font-size: 1.05em;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.gift-letter .trojan-letter__actions {
+  justify-content: center;
+}
+
+.gift-letter__unwrap {
+  min-width: 11rem;
+  min-height: 44px;
+}

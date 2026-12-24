@@ -4,6 +4,7 @@ import { battlePlugin } from "@/game/attack/plugins/battle";
 import { raidSheetQueue } from "@/game/attack/sheetQueue";
 import { MOLOCH_RAID_GONE } from "@/game/inferno/emergenceText";
 import { isMolochRaid } from "@/game/inferno/molochRaid";
+import { CHRISTMAS_GIFT_TYPE, GIFT_BANNER, GIFT_BANNER_MS } from "@/game/gift/christmasGift";
 import { TROJAN_HORSE_TYPE } from "@/game/trojan/trojanHorse";
 import { TRAP_BANNER, TRAP_BANNER_MS } from "@/game/trojan/trojanText";
 import { waveStripLine } from "@/game/waves/waveText";
@@ -32,7 +33,8 @@ import { raidWatch } from "./raidWatch";
  * A Trojan Horse's fight is a `RaidRun` too (`trojan: true`, issue #327,
  * `docs/design/trojan-horse.md` §5), reusing every bit of this: only the
  * trap banner ahead of "Don't Panic!" (§3.4) and the belly door opening on
- * each spawn (§3.5) are its own.
+ * each spawn (§3.5) are its own. So is the Christmas present's (`gift: true`,
+ * beta 13), with its own banner and the present torn open.
  */
 
 export interface RaidPluginDeps {
@@ -65,6 +67,9 @@ export const DOOR_OPEN_MS = 450;
 const DOOR_CLOSED_FRAME = 0;
 const DOOR_OPEN_FRAME = 1;
 const DOOR_LAYER = 0;
+
+/** How far out the view rests while the present's giant is about: this share of the way from the yard's middle to the present. */
+const GIFT_VIEW_SHARE = 0.85;
 
 /**
  * What the yard says when the fight did not land. Moloch's raid called off
@@ -142,6 +147,11 @@ export const createRaidPlugin =
       banner.hidden = true;
       mounts.hudSlot.closest(".attack-strip")?.classList.add("attack-strip--wave");
     }
+    const lookAt = (x: number, y: number): void => {
+      if (!mounts.camera) return;
+      mounts.camera.centreOn(mounts.renderer.yardToWorld(x, y));
+      mounts.camera.dirty = true;
+    };
     const startFight = (): void => {
       started = true;
       banner.textContent = waveLine ?? DONT_PANIC;
@@ -150,16 +160,22 @@ export const createRaidPlugin =
       // The view turns to meet the first wave, as the Baiter's does: halfway
       // between it and the yard.
       const first = waves[0];
-      if (first && mounts.camera) {
-        mounts.camera.centreOn(mounts.renderer.yardToWorld(first.x / 2, first.y / 2));
-        mounts.camera.dirty = true;
-      }
+      if (first && !run.gift) lookAt(first.x / 2, first.y / 2);
     };
 
     let trapTimer: ReturnType<typeof setTimeout> | null = null;
     if (run.trojan) {
       banner.textContent = TRAP_BANNER;
       trapTimer = setTimeout(startFight, TRAP_BANNER_MS);
+    } else if (run.gift) {
+      // The Christmas present (beta 13): torn open under its own banner, the
+      // view on the ground between it and the yard, where the giant walks.
+      banner.textContent = GIFT_BANNER;
+      const present = Object.values(run.fight.yard.buildingdata).find((building) => building.t === CHRISTMAS_GIFT_TYPE);
+      if (present?.id !== undefined) mounts.renderer.setBuildingDamage(present.id, 0);
+      const landing = waves[0];
+      if (landing) lookAt(landing.x * GIFT_VIEW_SHARE, landing.y * GIFT_VIEW_SHARE);
+      trapTimer = setTimeout(startFight, GIFT_BANNER_MS);
     } else {
       startFight();
     }

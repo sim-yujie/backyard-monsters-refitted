@@ -25,6 +25,12 @@ export interface RaidRun {
    */
   readonly trojan?: boolean;
   /**
+   * Unwrapped from the Christmas present (beta 13, `game/gift/christmasGift.ts`):
+   * its own banner first, the present drawn torn open, and the view on the
+   * giant that comes out of it.
+   */
+  readonly gift?: boolean;
+  /**
    * A wave event's wave (beta 10, Wild Monster Invasion): the raid scene
    * names the wave ahead of the fight and in its strip (`raidPlugin.ts`),
    * and the result is the wave's (`raidAftermath.ts`).

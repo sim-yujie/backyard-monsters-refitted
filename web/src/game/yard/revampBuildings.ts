@@ -33,6 +33,10 @@ export const REVAMP_BUILDING_ROWS: readonly ArtRow[] = [
     [1, ["top.c1@2x.webp", -52, -84], ["top.c1.damaged@2x.webp", -57, -55], ["top.c1.destroyed@2x.webp", -66, 1],
       ["shadow.c1.jpg", -51, 13], ["shadow.c1.damaged.jpg", -57, 12], ["shadow.c1.destroyed.jpg", -66, 19]],
   ], [10000], 120],
+  // 170 = CHRISTMAS_GIFT_TYPE: a placeholder, the Trojan Horse's picture, until its art lands (art/christmas-gift).
+  [170, "Christmas Present", "buildings/trojanhorse/", [
+    [1, ["whole.1.png", -91, -65], null, null, ["shadow.1.jpg", -72, 11], null, null],
+  ], [1], 100],
   // 151 = GOLD_SPURTZ_TYPE
   [151, "Gold Spurtz Cannon", "buildings/goldspurtztower/", [
     [1, ["normal_base.png", -39, -35], ["damaged_base.png", -39, -35], ["destroyed_base.png", -39, -13],

@@ -1,4 +1,5 @@
 import type { RaidApi, RaidPreference, RaidResult } from "@/api/raid";
+import { GIFT_TRIBE } from "@/game/gift/christmasGift";
 import { TROJAN_TRIBE } from "@/game/trojan/trojanHorse";
 import { hidesFrostmaw, isFrostRaid, showsReveal } from "./frostRaid";
 import { raidTaunt } from "./frostmawVoice";
@@ -19,7 +20,7 @@ import { raidTaunt } from "./frostmawVoice";
  * A landed Trojan Horse fight (`tribe: "wild"`, issue #327,
  * `docs/design/trojan-horse.md` §6) skips the frequency popup entirely:
  * Flash never asked after it (`_isAI` false), and it is not a recurring raid
- * to tune.
+ * to tune. Nor is the Christmas present's (`tribe: "gift"`, beta 13).
  */
 
 export interface RaidAftermathView {
@@ -65,7 +66,7 @@ export const runRaidAftermath = async (options: RaidAftermathOptions, result: Ra
   try {
     if (showsReveal(result)) await view.reveal?.(result);
     await view.result(result);
-    if (result.tribe === TROJAN_TRIBE) return;
+    if (result.tribe === TROJAN_TRIBE || result.tribe === GIFT_TRIBE) return;
     // Moloch's pit raid (beta 12) is no recurring raid to tune: its result alone.
     if (result.pit) return;
     const taunt = frost ? raidTaunt(result.chainStep) : null;

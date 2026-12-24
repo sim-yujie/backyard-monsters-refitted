@@ -243,14 +243,19 @@ import { sceneForMap } from "./MapGateScene";
 import type { Scene, SceneContext } from "../SceneManager";
 import { SceneName } from "../sceneName";
 import { BAITER_TYPE, setBaiterRun } from "@/game/baiter/baiterSession";
+import { artUrl } from "@/artUrl";
+import { ArtState, resolveArt } from "@/game/yard/buildingArt";
+import { giftApi } from "@/api/gift";
 import { trojanApi } from "@/api/trojan";
 import { sceneLocked } from "@/game/raid/frostChain";
 import { setRaidRun } from "@/game/raid/raidSession";
-import { warmTrojanSheets } from "@/game/raid/raidSheets";
+import { CHRISTMAS_GIFT_TYPE, GIFT_UNWRAP_FAILED, findChristmasGift } from "@/game/gift/christmasGift";
+import { warmGiftSheets, warmTrojanSheets } from "@/game/raid/raidSheets";
 import { raidSheetQueue } from "@/game/attack/sheetQueue";
 import { freeAttackArt, UNUSED_MS, type TextureCollector } from "@/game/attack/attackArt";
 import { TROJAN_HORSE_TYPE, findTrojanHorse } from "@/game/trojan/trojanHorse";
 import { TrojanFlow } from "@/game/trojan/trojanFlow";
+import { GiftLetter } from "@/ui/gift/GiftLetter";
 import { TrojanLetter } from "@/ui/trojan/TrojanLetter";
 import { replayOf } from "@/game/baiter/testHistory";
 import type { BaiterRun } from "@/game/baiter/baiterSession";
@@ -644,6 +649,8 @@ export class YardScene implements Scene {
   private buildMenu: BuildMenu | null = null;
   /** The Trojan Horse's letter popup, open between a click on the horse and an answer (#327). */
   private trojanLetter: TrojanLetter | null = null;
+  /** The Christmas present's letter (beta 13), open between a tap on it and its button or its X. */
+  private giftLetter: GiftLetter | null = null;
   /** A new building in hand, and the bar that says what it is; null otherwise. */
   private placement: BuildPlacement | null = null;
   private placementBar: PlacementBar | null = null;
@@ -1212,6 +1219,7 @@ export class YardScene implements Scene {
     this.panelDock?.remove();
     this.panelDock = null;
     this.closeTrojanLetter();
+    this.closeGiftLetter();
     this.status?.remove();
     this.status = null;
 
@@ -1527,14 +1535,16 @@ export class YardScene implements Scene {
       // A horse on the own main yard: its army's small sheets start now, as
       // its fight has no warning to fetch them in (`raidSheets.ts`).
       if (store?.kind === "main" && findTrojanHorse(yard.buildings)) warmTrojanSheets(false);
+      if (store?.kind === "main" && findChristmasGift(yard.buildings)) warmGiftSheets(false);
       // The Krallen Hunt took a level, or Krallen, since the last load
       // (owner, 13 Nov 2026): told once, the server marks it told.
       const krallenPenalty = store?.kind === "main" ? krallenPenaltyNotice(response.krallenpenalty ?? []) : null;
       if (krallenPenalty) this.notices.show("krallen-penalty", krallenPenalty, { level: "warning", timeoutMs: 10_000 });
-      if (store?.kind === "main" && response.trojanNew) {
-        const horse = findTrojanHorse(yard.buildings);
-        if (horse && this.camera) {
-          this.camera.centreOn({ x: horse.centreX, y: horse.centreY });
+      // So does the Christmas present (beta 13), whose own load says so.
+      if (store?.kind === "main" && (response.trojanNew || response.christmasgift?.new)) {
+        const prop = response.christmasgift?.new ? findChristmasGift(yard.buildings) : findTrojanHorse(yard.buildings);
+        if (prop && this.camera) {
+          this.camera.centreOn({ x: prop.centreX, y: prop.centreY });
           this.camera.dirty = true;
         }
       }
@@ -2007,6 +2017,11 @@ export class YardScene implements Scene {
       if (this.binding && !this.planner) this.openTrojanLetter();
       return;
     }
+    if (building?.type === CHRISTMAS_GIFT_TYPE) {
+      // As the horse: the own yard in build mode opens its letter, anywhere else it is scenery.
+      if (this.binding && !this.planner) this.openGiftLetter();
+      return;
+    }
     this.select(building);
     const store = this.store;
     const binding = this.binding;
@@ -2058,6 +2073,43 @@ export class YardScene implements Scene {
     this.trojanLetter = new TrojanLetter(store.save.name ?? "", {
       onAnswer: () => void flow.spring(),
     }).mount(context.overlay.modal);
+  }
+
+  /**
+   * The Christmas present's letter (beta 13, `docs/design/christmas-present.md`):
+   * a tap on the present opens it, "Unwrap now" lets the giant Pokey out (the
+   * horse's flow on its own route), the X leaves it for later.
+   */
+  private openGiftLetter(): void {
+    const store = this.store;
+    const context = this.context;
+    if (!store || !context || this.giftLetter) return;
+    warmGiftSheets(true);
+    const flow = new TrojanFlow({
+      api: giftApi,
+      failed: GIFT_UNWRAP_FAILED,
+      fight: (response) => {
+        setRaidRun({ raid: response.raid, fight: response.fight, save: store.save, gift: true });
+        this.closeGiftLetter();
+        context.goTo(SceneName.RAID);
+      },
+      notice: (message) => {
+        this.closeGiftLetter();
+        this.notices.show("gift", message, { level: "info", timeoutMs: 6_000 });
+      },
+    });
+    const picture = resolveArt(CHRISTMAS_GIFT_TYPE, 1, ArtState.DEFAULT)?.top.url ?? "";
+    this.giftLetter = new GiftLetter(store.save.name ?? "", store.save.christmasgift?.from ?? "Kozu", artUrl(picture), {
+      onUnwrap: () => void flow.spring(),
+      onClose: () => {
+        this.giftLetter = null;
+      },
+    }).mount(context.overlay.modal);
+  }
+
+  private closeGiftLetter(): void {
+    this.giftLetter?.close();
+    this.giftLetter = null;
   }
 
   private closeTrojanLetter(): void {
