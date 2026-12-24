@@ -15,8 +15,18 @@ import { BRUKWAR_FLASH_WAVES, BRUKWAR_STRENGTH } from "../waves/data/brukwarWave
 import { creep } from "../waves/waveTypes.js";
 import { BRUKWAR_BONUS_GLIMMERS, BRUKWAR_TOTAL_WAVES, BRUKWAR_WAVES_PER_YARD } from "../../../game-data/events/yardEvents.js";
 import { prizesDue } from "./yardPrizes.js";
-import { landedState, repairsAt, standingHealth, YARD_REPAIR_SECONDS, type YardState } from "./yardStore.js";
-import { EVENT_COPY_YARDS, mainYardCount } from "../../../game-data/tribes/events/index.js";
+import {
+  championsLeftAfter,
+  landedState,
+  repairsAt,
+  standingChampions,
+  standingHealth,
+  YARD_REPAIR_SECONDS,
+  yardStanding,
+  type YardState,
+} from "./yardStore.js";
+import { Save } from "../../../database/models/save.model.js";
+import { EVENT_COPY_YARDS, EVENT_YARDS_MAP, mainYardCount } from "../../../game-data/tribes/events/index.js";
 import type { EventPlayerSave } from "../eventPlayer.js";
 
 const DAY = 24 * 60 * 60;
@@ -25,6 +35,7 @@ const brukwar = yardEventByKey("brukwar")!;
 
 const state = (over: Partial<YardState> = {}): YardState => ({
   health: {},
+  champions: {},
   destroyed: false,
   damage: 0,
   firstAttackedAt: 1_000,
@@ -188,8 +199,37 @@ describe("damage and repair", () => {
     expect(repairsAt(hit, 200)).toBe(100 + YARD_REPAIR_SECONDS);
   });
 
+  test("a champion keeps its wounds until the yard is whole again (owner, 24 Dec 2026)", () => {
+    const hit = state({ champions: { 3: 0, 5: 700 }, firstAttackedAt: 100 });
+    expect(standingChampions(hit, 200)).toEqual({ 3: 0, 5: 700 });
+    expect(standingChampions(hit, 100 + YARD_REPAIR_SECONDS)).toEqual({});
+    expect(standingChampions(null, 200)).toEqual({});
+    // One beaten before did not fight and stays down; no battle gives health back.
+    expect(championsLeftAfter({ 3: 0, 5: 700 }, [{ t: 5, hp: 650.9 }])).toEqual({ 3: 0, 5: 650 });
+    expect(championsLeftAfter({ 5: 700 }, [{ t: 5, hp: 900 }])).toEqual({ 5: 700 });
+    expect(championsLeftAfter({}, [{ t: 2, hp: 0 }])).toEqual({ 2: 0 });
+  });
+
+  test("every yard with a champion: beaten it stays in the cage, hurt it comes out as it was left, the template untouched", async () => {
+    const { servedDefenderForces } = await import("../../base/combat/defenderForces.js");
+    const served = async (yard: unknown) =>
+      (await servedDefenderForces(Object.assign(new Save(), yard as Save), null, 1_798_000_000)).defenderChampions;
+    let seen = 0;
+    for (const [baseid, template] of EVENT_YARDS_MAP) {
+      const [first] = await served(yardStanding(template, baseid, {}, {}));
+      if (!first) continue;
+      seen += 1;
+      const before = structuredClone(template.champion);
+      expect(first.hp).toBeGreaterThan(500);
+      expect((await served(yardStanding(template, baseid, {}, { [first.t]: 500 })))[0]).toEqual({ ...first, hp: 500 });
+      expect((await served(yardStanding(template, baseid, {}, { [first.t]: 0 }))).some((one) => one.t === first.t)).toBe(false);
+      expect(template.champion).toEqual(before);
+    }
+    expect(seen).toBeGreaterThanOrEqual(2);
+  });
+
   test("a landing keeps the first hit's time while damaged, restarts it once repaired", () => {
-    const after = { health: { 1: 5 }, destroyed: false, damage: 10, looted: { r1: 5 } };
+    const after = { health: { 1: 5 }, champions: {}, destroyed: false, damage: 10, looted: { r1: 5 } };
     expect(landedState(state({ firstAttackedAt: 100 }), after, 200).firstAttackedAt).toBe(100);
     expect(landedState(state({ firstAttackedAt: 100 }), after, 100 + YARD_REPAIR_SECONDS).firstAttackedAt).toBe(
       100 + YARD_REPAIR_SECONDS

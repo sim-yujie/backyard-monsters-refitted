@@ -314,6 +314,23 @@ describe("an event yard's landing", () => {
     expect(won.body.eventyard).toMatchObject({ won: true, beaten: 1 });
   });
 
+  test("Brukkarg's champion keeps its wounds from one attack to the next", async () => {
+    setYardEventRuns([{ event: "brukwar", startsAt: RUN_START, endsAt: RUN_START + 7 * 86_400 }]);
+    for (const [hp, left] of [[900, 900], [0, 0]] as const) {
+      store.clear();
+      startSession("903");
+      canned = { damage: 20, buildinghealthdata: { "28": 0 }, defenderChampions: [{ t: 3, hp }] };
+      expect(await run(finalSave("903"))).toBeNull();
+      expect(yards.get("903")).toMatchObject({ destroyed: false, champions: { 3: left } });
+    }
+    // Beaten, it sits the next attack out: nothing of it to report, and it stays down.
+    store.clear();
+    startSession("903");
+    canned = { damage: 30, buildinghealthdata: { "28": 0 } };
+    expect(await run(finalSave("903"))).toBeNull();
+    expect(yards.get("903")!.champions).toEqual({ 3: 0 });
+  });
+
   test("a Brukkarg War yard is replayed with its powers, an attack from before them without", async () => {
     setYardEventRuns([{ event: "brukwar", startsAt: RUN_START, endsAt: RUN_START + 7 * 86_400 }]);
     for (const [rules, powers] of [
@@ -336,7 +353,7 @@ describe("an event yard's landing", () => {
 
   test("the fifth Brukkarg yard beaten opens Bonus 1; a bonus yard pays its own and opens the next", async () => {
     setYardEventRuns([{ event: "brukwar", startsAt: RUN_START, endsAt: RUN_START + 7 * 86_400 }]);
-    const down = { health: {}, destroyed: true, damage: 95, firstAttackedAt: 1, looted: {} };
+    const down = { health: {}, champions: {}, destroyed: true, damage: 95, firstAttackedAt: 1, looted: {} };
     for (const id of ["901", "902", "903", "905"]) yards.set(id, down);
     for (let count = 1; count <= 4; count += 1) prizes.add(count);
     const land = async (baseid: string) => {
