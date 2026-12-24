@@ -3,8 +3,7 @@ from math import sin, cos, pi, tau, sqrt, exp
 import bpy
 import paint
 
-# Puddle radius, crown, eye radius and spacing, mouth angle and half-width.
-POOL, HEIGHT = 19, 17
+# Eye radius and spacing, mouth angle and half-width.
 EYE, SPACING = 3.25, 4.45
 YAW, HALF = .56, .482
 
@@ -15,7 +14,9 @@ def rgb(code):
 
 def palette():
     def wash(tag, shadow, mid, sun, shine=0):
-        mat = paint.skin(tag, rgb(sun), rgb(mid), rgb(shadow), mottling=.12, crease=.96)
+        joint = rgb("344b0f") if tag in ("Olive", "Lip", "Thin slime") else None
+        mat = paint.skin(tag, rgb(sun), rgb(mid), rgb(shadow), mottling=.12,
+                         crease=.96, crease_color=joint)
         shader = mat.node_tree.nodes["Principled BSDF"]
         if shine:
             shader.inputs["Roughness"].default_value = .235
@@ -31,7 +32,7 @@ def palette():
             for channel in ("Emission Color","Base Color"):
                 plug = shader.inputs[channel]
                 old = plug.links[0].from_socket
-                mat.node_tree.links.new(mix(old, (.009,.02,.001,1), weight),plug)
+                mat.node_tree.links.new(mix(old, (*rgb("304607"),1), weight),plug)
             # Short, bright wet planes over deep contact shadows.
             for part in mat.node_tree.nodes:
                 if part.type == "AMBIENT_OCCLUSION":
@@ -50,9 +51,9 @@ def palette():
             mat.node_tree.links.new(surface, mat.node_tree.nodes["Material Output"].inputs["Surface"])
         return mat
     return dict(
-        flank=wash("Olive", "12270b", "56781e", "cafd3d", .27),
+        flank=wash("Olive", "314708", "53741d", "cafd3d", .27),
         pool=wash("Thin slime", "334604", "668c13", "c8ef43", .22),
-        lip=wash("Lip", "0c2006", "415b12", "acce57", .18),
+        lip=wash("Lip", "263906", "415b12", "acce57", .18),
         gum=wash("Gum", "5d2929", "702e32", "c9776e"),
         ivory=wash("Fang", "724330", "caa677", "fff1d0"),
         pit=wash("Gullet", "120706", "1d0b08", "31120c"),
@@ -119,39 +120,43 @@ def drip(x,y,z,length,width=.16,normal=(1,0)):
 
 
 def mound():
-    # Bottom to crown. The lobes feed long folds up into the waist.
-    profile = [(.01,10,0),(.05,16.2,.85),(.67,17.23,1),(1.32,16.93,1),
-               (1.77,15.2,.61),(2.35,13.55,.48),(4,12.38,.4),
-               (8,10.16,.30),(12,7.8,.15),(15,5.85,.1),(16.6,3,0),(17,.001,0)]
+    # Round shoulders taper into low, spreading puddle tongues.
+    profile = [(.01,10,0),(.09,14.6,.85),(.79,15.5,1),(1.46,15.14,1),
+               (1.94,14.05,.71),(2.65,12.97,.48),(4,12.14,.28),
+               (8,10.78,.13),(12,9.12,.06),(15,6.65,0),(16.8,3.9,0),(17.4,1.9,0),(17.5,.001,0)]
     def point(t,z,r,lobes):
-        wave = cos(7*t+.66*sin(3*t)+.34*sin(5*t)+.39)
-        radius = r + lobes*((POOL-17)*(2.56*sqrt(.503+.5*wave)-1.46)+.86*cos(3*t)+.39*sin(5*t))
-        swell = min(1,z*.42,max(0,(17-z)*.5))
-        radius += swell*(.31*cos(t*5-z*.6)+.19*sin(t*9+z*.32)+.16*sin(t*14-z*.5))
-        x = -.65 + z*.135 + radius*cos(t)
+        wave = cos(7*t+.52*sin(3*t)+.31*sin(5*t)+.39)
+        radius = r + lobes*(1.5*(2.56*sqrt(.503+.5*wave)-1.46)+.62*cos(3*t)+.34*sin(5*t))
+        swell = min(1,z*.42,max(0,(17.5-z)*.5))
+        radius += swell*(.22*cos(t*5-z*.35)+.12*sin(t*9+z*.32))
+        x = -.47 + z*.082 + radius*cos(t)
         x -= max(0,cos(t))**3 * min(z*1.42, 4.25, r*.52)
-        return x, radius*sin(t), (z+.16*swell*sin(t*7-z))*HEIGHT/17
-    # Sagging boils around the mantle, in azimuth, height and girth.
+        return x, radius*sin(t), z+.12*swell*sin(t*7-z)
+    # Overlapping tiers of boils, in azimuth, height and girth.
     bubbles = [
-            (1.39,7.5,3.57),(1.75,12,1.44),(2.14,5.5,2.1),(2.6,10,1.18),
-            (3,6,3.74),(3.44,11,1.6),(3.97,7.3,3.86),(4.48,10,1.83),(4.89,6,2.88),
-            (1.13,4,1.53),(1.68,3,1.16),(1.91,9,1.21),(2.53,3,1.51),
-            (2.25,13,1.52),(2.05,4,.73),(3.38,4,1.28),(3.1,13,1.18),
-            (3.68,7,1.43),(4.25,13,1.4),(4.45,5,1.13),(4.95,11,1.35),
-            (4.73,3,.87),(5.1,3.9,1.22),(1.33,11.6,.84),(2.74,6.7,.92),
-            (3.92,4,.85),(4.28,8,.81),(2.41,11.8,.73),
-            (2.7,12.5,.72),(2.36,8,.84),(1.72,6,.87),(1.58,13.7,.66),
-            (3.23,10,.7),(3.65,3,.86),(4.66,8.8,.77),(4.64,12.6,1.04),
-            (4.22,4.4,.56),(2.82,9.44,.65),(3.76,12.3,.8)]
+            (1.64,7.48,3.86),(1.62,12.12,2.82),(2.28,5.1,2.74),(2.44,10,3.48),
+            (2.99,6.1,3.8),(3.21,12,3.15),(3.77,7.9,3.86),(4.28,11.6,3.08),(4.82,6.8,3.22),
+            (1.5,3.56,1.95),(1.97,3.4,1.24),(2.06,9.7,1.56),(2.6,3.2,1.38),
+            (2.29,14,2.56),(2.11,5.9,1.23),(3.48,4.3,2.1),(2.82,15.8,1.74),
+            (3.56,11.2,1.52),(3.82,14.1,2.66),(4.31,5.6,2.45),(5.01,11.4,2.35),
+            (4.7,3.2,1.16),(5.14,3.9,1.65),(1.35,12.6,1.62),(2.63,6.1,1.32),
+            (3.96,3.8,1.37),(4.26,8.6,1.38),(2.08,11.8,1.05),
+            (2.89,10.4,1.24),(2.18,7.9,1.13),(1.96,6.3,1.1),(1.78,15.2,1.56),
+            (3.32,8.7,1.27),(3.71,3,1.03),(4.6,9.7,1.48),(4.59,13.7,1.54),
+            (4.46,3.9,1.06),(2.78,8.8,.92),(3.44,15.4,1.41)]
     def skin_point(t,z,r,lobes):
         # Paint a narrow shadow into the body just under each bubble.
         depth = .92*max(0,1-z/.93)
+        skirt = 0
         for angle,h,size in bubbles:
             if abs(h-z) > 1.6*size or abs(angle-t)*r > 1.65*size:
                 continue
             dist = sqrt(((angle-t)*r)**2 + ((z-h)*1.08)**2)/size
             depth = max(depth,.66*exp(-((dist-.91)/.26)**2))
-        return (*point(t,z,r,lobes),depth)
+            # Broad roots carry the weight of the low boils into the foot.
+            if size > 2 and h < 8:
+                skirt = max(skirt, size*.38*exp(-1.7*dist**2))
+        return (*point(t,z,r+skirt,lobes),depth)
     rings = [[skin_point(t,*v) for t in angles(192)] for v in interpolate(profile,6)]
     loft('flank', rings)
     for i,(t,z,r) in enumerate(bubbles):
@@ -161,12 +166,12 @@ def mound():
         f = (z-low[0])/(high[0]-low[0])
         x,y,_ = point(t,z,low[1]*(1-f)+high[1]*f,low[2]*(1-f)+high[2]*f)
         def wart(u,v,w):
-            d = u-.49*w-.18*r
+            d = u-.19*w-.24*r
             return x+a*d-b*v, y+b*d+a*v, z+w
         def boil(u,v,w):
             # Paint down into the curved joint and the sagging lower face.
-            return (*wart(u,v,w), .91*max(0,min(1,1.34-1.82*u/r-.34*w/r)))
-        oval('flank',(0,0,0),(r,r*.95,r*(1+.19*sin(i))),boil,n=32 if r>2 else 18)
+            return (*wart(u,v,w), .91*max(0,min(1,1.29-1.82*u/r-.90*w/r)))
+        oval('flank',(0,0,0),(r,r*.95,r*(1+.09*sin(i))),boil,n=32 if r>2 else 18)
         if i in (0,2,6,8):
             drip(*wart(.96*r,0,-.3*r),r*.91,.18,(a,b))
         if i in (0,1,2,4,5,6,7,8,13,18,20,23):
@@ -177,10 +182,18 @@ def mound():
     hair(6.6,.1,16.8,.44,.39,1.26)
 
 
-def mouth(s, gape):
-    mid = 8.34-.18*s
-    height = (4.81-.3*s)*gape
+def mouth(s, gape, side=False):
+    mid = 8.05 if side else 8.34-.18*s
+    height = (4.38 if side else 4.81-.3*s)*gape
+
     def local(u,v,depth):
+        if side:
+            # A slit curling around the left cheek. The outer fang leans
+            # out over the lip, the lower fang slides behind it on closing.
+            z = v*height
+            d = depth-.43*u*u
+            return (4.42-2.3*u+.58*d-.26*z,
+                    11.96+1.60*u+.81*d-.20*z, mid+z)
         a = s*YAW+HALF*u
         return (.96+(11+depth)*cos(a)-.30*v*height,
                 (11+depth*.47)*sin(a), mid+height*v)
@@ -196,23 +209,32 @@ def mouth(s, gape):
     loft('lip',[ring(*p) for p in interpolate([(.963,.17),(1.03,.67),(1.115,.72),
                                                (1.183,.18),(1.22,-1.42),(1.18,-5.4)])],True)
     for direction in (-1,1):
-        for i,u in enumerate((-.62,-.21,.21,.62)):
+        positions = (-.62,-.21,.21,.62)
+        if side:
+            positions = (-.38,.34) if direction>0 else (.02,)
+        for i,u in enumerate(positions):
             v = sqrt(.85**2-u*u)*direction
-            length = (.58+.105*sin(i*4.8+s*3+direction))*(1 if direction>0 else .88)
-            # The corner fangs meet sooner on the narrow part of the jaw.
-            if i in (0,3):
-                length *= .852
-            oval('gum',(u,v,.25),(.237,.215,.62),local,n=16)
+            if side:
+                length = (.61,.80)[i] if direction>0 else .7
+                width = .335 if direction>0 else .39
+            else:
+                width = .197
+                length = (.58+.105*sin(i*4.8+s*3+direction))*(1 if direction>0 else .88)
+                # The corner fangs meet sooner on the narrow part of the jaw.
+                if i in (0,3):
+                    length *= .852
+            oval('gum',(u,v,.25),(width*1.2,.215,.62),local,n=16)
             def tooth(t,h):
                 r = (1-h**1.65)**.84 if h>0 else sqrt(max(0,1-(h/.26)**2))
-                return local(u*(1-.25*h*h)+.197*cos(t)*r+.076*h*sin(i*5+s),
-                             v-direction*(h*length/gape-.015),.38+.81*r*sin(t)+2.37*h-1.46*h*h)
+                return local(u*(1-.25*h*h)+width*cos(t)*r+.076*h*sin(i*5+s),
+                             v-direction*(h*length/gape-.015),.38+.81*r*sin(t)+2.37*h-1.46*h*h
+                             + (direction*.65*h if side else 0))
             loft('ivory', ([tooth(t,h) for t in angles(20)]
                            for h in (-.26,-.20,-.105,0,.15,.3,.5,.72,.94,1)),direction<0)
-    for u in (-.37,.43):
+    for u in ((-.32,) if side else (-.37,.43)):
         strand('ivory',[local(u,v,d)+(r,) for v,d,r in
                         [(.84,.41,.112),(.56,.39,.054),(-.58,.31,.037),(-.85,.37,.094)]])
-    for u in (-.38,.26):
+    for u in ((.34,) if side else (-.38,.26)):
         x,y,z = local(u,-sqrt(1.09**2-u*u),.71)
         drip(x,y,z,.73+(s*u+.4)*1.6,.127)
 
@@ -263,34 +285,51 @@ def build():
 
 def pose(row_name, phase):
     global verts, faces, indices, creases
-    # The painting holds the left cheek through c22 before turning away.
-    # Follow the turn with a smooth asymmetric yaw, including at the wrap.
+    attack = round(phase*5) if row_name == "attack" else None
+    root["dive"] = .21 if attack == 2 else 0.
+    root["landing"] = .19 if attack == 3 else 0.
     if root.parent and not root.animation_data:
-        driver = root.driver_add("rotation_euler",2).driver
-        yaw = driver.variables.new()
-        yaw.name = "heading"
-        yaw.type = "SINGLE_PROP"
-        yaw.targets[0].id = root.parent
-        yaw.targets[0].data_path = "rotation_euler[2]"
-        driver.expression = "0.96*((1+cos(heading+4.11))*0.5)**3"
+        # The painting holds the left cheek through c22 before turning away.
+        # Foreshorten the dive as the face goes over the far edge.
+        yaw = root.driver_add("rotation_euler",2).driver
+        squash = root.driver_add("scale",2).driver
+        for driver in (yaw,squash):
+            angle = driver.variables.new()
+            angle.name = "heading"
+            angle.type = "SINGLE_PROP"
+            angle.targets[0].id = root.parent
+            angle.targets[0].data_path = "rotation_euler[2]"
+        for name in ("dive","landing"):
+            amount = squash.variables.new()
+            amount.name = name
+            amount.type = "SINGLE_PROP"
+            amount.targets[0].id = root
+            amount.targets[0].data_path = f'["{name}"]'
+        yaw.expression = "1.09*((1+cos(heading+4.24))*.5)**3"
+        # The painted landing spreads lower at the rear, holding up the left cheek.
+        squash.expression = ("1-dive*((1+cos(heading+5.13))*.5)**4"
+                             "-landing*((1+cos(heading+5.37))*.5)**6"
+                             "+landing*((1+cos(heading+3.1))*.5)**8")
     verts, faces, indices, creases = [], [], [], []
     # Deform in rest space so the crest can overtake the spreading foot.
     twist = sway = blink = chew = shift = 0
     if row_name == "attack":
+        side_gape = (.78,.96,1.12,.74,.91)[attack]
         length,width,lift,lean,gape,shift = [
             (1.145,1.096,.622,-.056,.85,-.45),
-            (1.01,.94,1.30,-.188,1.083,.34),
-            (1.09,.995,.97,.427,.99,.86),
-            (1.22,1.115,.564,.096,.88,.53),
-            (1.05,1.015,1.034,-.022,1,.15),
-        ][round(phase*5)]
+            (1.01,.94,1.275,-.103,1.083,1.12),
+            (1.135,1.025,.96,.283,.99,.70),
+            (1.23,1.115,.564,.107,.88,.82),
+            (1.025,1.01,.962,-.022,1,.15),
+        ][attack]
     elif row_name == "walk":
         length,width,lift,lean,gape = [
-            (1.105,1.115,.802,.03,.94),
+            (1.105,1.115,.79,.03,.94),
             (.986,.99,1.035,.095,1),
             (.899,.885,1.151,-.05,1.04),
         ][round(phase*6)%3]
-        sway = .72*cos(tau*phase)
+        side_gape = .91+.19*sin(tau*phase+1.17)
+        sway = .72*cos(tau*phase) - .88*max(0,cos(2*tau*phase))
         twist = .075*sin(tau*phase+.46)
         shift = -.42*sin(2*tau*phase)
     else:
@@ -303,7 +342,9 @@ def pose(row_name, phase):
         chew = .13*sin(2*tau*phase)+.035*breath
         gape = 1-.28*abs(chew)
         blink = (0,0,0,.13,1,.16,0,0)[round(phase*8)%8]
+        side_gape = .9+.22*cos(tau*phase-.5)
     mound()
+    mouth(1,side_gape,side=True)
     for s in (-1,1):
         mouth(s,gape+s*chew)
         eye(s,blink)
@@ -312,10 +353,10 @@ def pose(row_name, phase):
         weight = min(1,z/13)
         angle = twist*weight
         u,v = x*cos(angle)-y*sin(angle), x*sin(angle)+y*cos(angle)
-        if row_name == "attack" and round(phase*5)==1:
+        if attack == 1:
             # Draw the front up off the puddle without pulling up the back.
             z += min(1,max(0,(z-1.5)*.9))*max(0,min(1,(x-3)*.14))*max(0,1.98-.129*z)
-        return ((length*u+shift+z*lean)*.1, (width*v+sway*weight)*.1, .088*z*lift)
+        return ((length*u+shift+z*lean-.74)*.1, (width*v+sway*weight+.71)*.1, .094*z*lift)
     points = [flow(*p) for p in verts]
     if not mesh.vertices:
         mesh.from_pydata(points,[],faces)

@@ -1,13 +1,14 @@
 # Slimeattikus
 
-- Low, broad mound with a sloping back and a high forehead.
+- Rounded heap with overlapping tiers of large and small bubbles sagging into the puddle.
 - Separate puddle tongues spreading from the folds at ground level.
 - Yellow-green thin edges, olive recesses, wet glints on raised planes.
-- A few great sagging boils, scattered bubbles and little black bristles.
+- Light bubble tops, deep olive joins and little black bristles.
 - Two uneven eye turrets, hooded diagonally over amber and vertical black slits.
 - Two huge dark mouths turned out round the cheeks, one taller than the other.
 - Scalloped lips, pink gums, crooked cream fangs and dangling slime threads.
-- Concertina crawl, high double gape, diving snap and pancake landing.
+- A narrow third mouth wraps around the left cheek. Two upper fangs close over one lower fang on a separate beat.
+- Concertina crawl, high double gape, diving snap with extra squash on the far turn, then a pancake landing.
 
 Portrait samples in shade / midtone / light order (sRGB)
 
