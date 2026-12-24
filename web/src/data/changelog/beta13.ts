@@ -29,6 +29,11 @@ export const BETA_13: ChangelogRelease = {
       text: "A fourth Catapult shot, paid in Goo. Towers and Monster Bunkers it hits stop working for 6 to 20 seconds, half as long on another player's yard. No damage.",
     },
     {
+      image: artUrl("/whats-new/beta13-brukkarg.webp"),
+      title: "Brukkarg War",
+      text: "New rules for his next war: beat a yard at 90% damage. He fires a Catapult from wave 11, his swamp mist hurts your monsters, and Strangler Vines hold them in place.",
+    },
+    {
       image: artUrl("/whats-new/beta13-map.webp"),
       title: "Map Room 2 has no edge",
       text: "Scroll past any side and you come out on the other side. No yard was moved and coordinates stay the same.",
