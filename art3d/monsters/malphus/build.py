@@ -66,7 +66,7 @@ def surface(parent, mat, rings):
     indices.extend([slots.index(mat)]*(len(faces)-len(indices)))
 
 
-def finish():
+def finish(plates, hackles):
     for parent, (verts, faces, slots, indices) in parts.items():
         mesh = bpy.data.meshes.new(parent.name)
         mesh.from_pydata(verts, [], faces, shade_flat=False)
@@ -76,6 +76,55 @@ def finish():
         obj = bpy.data.objects.new(parent.name, mesh)
         bpy.context.scene.collection.objects.link(obj)
         obj.parent = parent
+        if parent == torso:
+            rear_shape(obj, plates, hackles)
+
+
+def rear_shape(obj, plates, hackles):
+    """Part the mane over the spine without changing the profile or front."""
+    global rear, tip_lights
+    obj.shape_key_add(name="Basis")
+    rear = obj.shape_key_add(name="Rear shoulders")
+    # Pinch the waist and build up the muscles on either side of the spine.
+    for v in rear.data[plates]:
+        x, y, z = v.co
+        back = max(0, min(1, (-x-1.7)/2.5))
+        v.co.y *= 1 - back*.13*max(0, 1-abs(z-4)/5)
+        v.co.z += back*(.34-.33*abs(y))
+        v.co.x -= back*.62*max(0, 1-abs(abs(y)-1.6)/1.6)
+        v.co.x += max(0, -x-5.3)*.32
+
+    tips = obj.data.attributes.new("tips", "FLOAT", "POINT")
+    for index, (section, sides) in enumerate(hackles):
+        rings = (section.stop-section.start)//sides if sides else 0
+        # Each swept ring travels further out from the part as it falls.
+        for i, v in enumerate(rear.data[section]):
+            x, y, z = v.co
+            t = (i//sides)/(rings-1) if rings else 0
+            side = abs(y)/8
+            nape = max(0, min(1, (-x-3)/4))
+            v.co.x += nape*(.35 + .97*side + .72*t*t)
+            # Keep the underlying shoulder inside the locks.
+            if not rings:
+                v.co.y *= .85
+                v.co.x += .5*nape
+            v.co.y *= .96 - .035*max(0, z-14) + t*t*nape*(.19 - .38*side)
+            v.co.z += 1.4*nape*max(0, 1-abs(y)/4) - 1.1*side**2 - .35
+            v.co.z += t*t*(.78*sin(4.1*index) - .46 + 1.35*side**4)
+            # Let the central points hang clear of the raised chevrons.
+            v.co.x -= nape*max(0, 1-abs(y)/3)*t*t*1.35
+            tips.data[section.start+i].value = t**2
+
+    tip_lights = []
+    for mat in (fur, plum):
+        tree = mat.node_tree
+        node, mix = paint._brushes(tree)
+        color = tree.nodes["Principled BSDF"].inputs["Emission Color"]
+        tip = node("Attribute", {}, "Fac", attribute_name="tips")
+        fade = node("Math", {0: tip, 1: 0}, operation="MULTIPLY")
+        tip_lights.append(fade.node.inputs[1])
+        light = mix(color.links[0].from_socket, (2.6, 2.5, 2.85, 1), fade, "MULTIPLY")
+        tree.links.new(light, color)
 
 
 def oval(parent, mat, p, r, rot=(0, 0, 0), n=16):
@@ -103,7 +152,7 @@ def build():
     head = joint('Head', torso, (3.95, 0, 13.56))
     stance = joint("Stance", root)
     head.scale = (.93,)*3
-    trunk()
+    plates, hackles = trunk()
     face()
     arms, legs = {}, {}
     for s in (-1, 1):
@@ -119,7 +168,7 @@ def build():
             legs[s, d] = thigh, shin, foot, joint('Web', stance)
             leg(thigh, shin, foot)
     pose('idle', 0)
-    finish()
+    finish(plates, hackles)
     return root
 
 
@@ -139,6 +188,12 @@ def pose(row_name, phase):
     if root.parent and not head.animation_data:
         turn_with_view(head, "-.41*sin(2*angle)*max(0,sin(angle))")
         turn_with_view(stance, ".134*sin(2*angle)")
+        # With the five-degree bias only columns 19–26 clear .54.
+        weight = "min(1,max(0,5*(sin(angle)-.54)))"
+        view_driver(rear.driver_add("value").driver, weight)
+        for light in tip_lights:
+            view_driver(light.driver_add("default_value").driver, weight)
+        view_driver(head.driver_add("location", 2).driver, f"{head.location.z}+.85*{weight}")
 
     pitch = lift = raise_arm = breath = glance = 0
     if walk:
@@ -314,6 +369,8 @@ def trunk():
                        (4, -.98, 3.88, 4.11), (6, -1.23, 4.25, 4.41),
                        (9, -1.56, 4.67, 5.52), (11.6, -1.31, 4.31, 6.41),
                        (13, -.86, 3.79, 5.41), (14, -.5, 2.76, 3.65)])
+    vertices = parts[torso][0]
+    start = len(vertices)
     # Raised chevrons across the spine.
     for j, w in enumerate([3.63, 4.05, 4.24, 4.52, 4.83, 5.31, 5.8]):
         z = -.63+j*1.78
@@ -321,23 +378,37 @@ def trunk():
         shell(torso, olive, [(z+h, x, r*w, r*w*1.025) for h, r in [
             (-.55, .76), (-.12, .97), (0, 1), (.45, 1.02), (1.28, .975), (2, .89), (2.5, .74)]],
               lambda a: 1.34*(1-abs(sin(a))**.79)-.57*cos(a))
+    plates = slice(start, len(vertices))
+    hackles = []
+
+    def tuft(mat, path, flutes):
+        start = len(vertices)
+        sides = 15
+        sweep(torso, mat, path, sides, flutes)
+        hackles.append((slice(start, len(vertices)), sides))
+
+    def cushion(center, radii):
+        start = len(vertices)
+        oval(torso, fur, center, radii)
+        hackles.append((slice(start, len(vertices)), 0))
+
     # Hackles overlap at the nape, breaking up the central parting.
-    oval(torso, fur, (-6.05, 0, 13.68), (1.58, 3.55, 2.87))
+    cushion((-6.05, 0, 13.68), (1.58, 3.55, 2.87))
     for i in range(-2, 3):
         y = .95*i
-        sweep(torso, plum if i%2 else fur, [(-5.45, y, 15.17, .62), (-7, y, 14.35, .91),
-              (-7.67, y*1.41, 13.02, 1), (-8.01, y*1.77, 11.46-abs(y)*.94, .02)], 15, .135)
+        tuft(plum if i%2 else fur, [(-5.45, y, 15.17, .62), (-7, y, 14.35, .91),
+              (-7.67, y*1.41, 13.02, 1), (-8.01, y*1.77, 11.46-abs(y)*.94, .02)], .135)
     for i in range(-3, 4):
         y = i*1.04
-        sweep(torso, fur if i%2 else plum, [(-3, y, 15.01, .87), (-5.13, y, 15.79, 1.06),
+        tuft(fur if i%2 else plum, [(-3, y, 15.01, .87), (-5.13, y, 15.79, 1.06),
                (-6.7, y, 14.27, 1.35), (-7.3, y*1.6, 13.84+.53*cos(i*4), .94),
-               (-7.88, y*1.86, 12.79-abs(y)*.91+.62*sin(5*i), .025)], 15, .12)
+               (-7.88, y*1.86, 12.79-abs(y)*.91+.62*sin(5*i), .025)], .12)
     for s in (-1, 1):
         oval(torso, olive, (1.5, s*2.87, 9.23), (2.68, 3.13, 2.83), (s*18, 0, s*17))
         for j in range(3):
             oval(torso, olive, (2.16, s*1.96, 4.36+1.55*j), (1.38, 2.5, 1.01),
                  (s*19, 0, -s*17))
-        oval(torso, fur, (-2.24, 3.5*s, 12.26), (4.66, 4.25, 3.89))
+        cushion((-2.24, 3.5*s, 12.26), (4.66, 4.25, 3.89))
         for layer in range(3):
             for i in range(10):
                 a = -.44+i*.41+layer*.17
@@ -346,12 +417,12 @@ def trunk():
                 dx, dy = cos(a), s*sin(a)
                 r = [1.98, 3.03, 3.37][layer]
                 length = 2.26+.77*cos(i*13.75+layer*3)
-                sweep(torso, plum if (i+layer)%4 == 1 else fur, [
+                tuft(plum if (i+layer)%4 == 1 else fur, [
                     (x+dx*(r-1), y+dy*(r-1), z-.33, .68),
                     (x+dx*r, y+dy*r, z, .99),
                     (x+dx*(r+.92)-.22, y+dy*(r+.86), z-.89, 1.05),
                     (x+dx*(r+1.37)-.65, y+dy*(r+1.33), z-length*.75, .62),
-                    (x+dx*(r+1.88)-1, y+dy*(r+1.8), z-length-.6, .019)], 15, .13)
+                    (x+dx*(r+1.88)-1, y+dy*(r+1.8), z-length-.6, .019)], .13)
         for j in range(4):
             y = s*(3-j*.7)
             z = 11.37-j*.91
@@ -359,6 +430,7 @@ def trunk():
                   (4.43, y*.81, z-2, .86), (4.49, y*.66, z-3.67, .02)], 15, .12)
     sweep(torso, plum, [(3.45, 0, 10, 1.67), (4.98, 0, 9, 1.24), (4.84, 0, 6.8, .76),
                        (5.04, 0, 4, .01)], 15, .11)
+    return plates, hackles
 
 
 def arm(s, upper, fore, hand):
@@ -406,15 +478,19 @@ def leg(thigh, shin, foot):
 
 def turn_with_view(part, expression):
     driver = part.driver_add("rotation_euler", 2).driver
+    view_driver(driver, "bias*"+expression)
+    factor = driver.variables.new()
+    factor.name = "bias"
+    factor.type = "SINGLE_PROP"
+    factor.targets[0].id = hips
+    factor.targets[0].data_path = '["bias"]'
+
+
+def view_driver(driver, expression):
     var = driver.variables.new()
     var.name = "angle"
     var.type = "SINGLE_PROP"
     target = var.targets[0]
     target.id = root.parent
     target.data_path = "rotation_euler[2]"
-    factor = driver.variables.new()
-    factor.name = "bias"
-    factor.type = "SINGLE_PROP"
-    factor.targets[0].id = hips
-    factor.targets[0].data_path = '["bias"]'
-    driver.expression = "bias*"+expression
+    driver.expression = expression
