@@ -41,7 +41,7 @@ def stack(images):
 
 
 def portrait(m):
-    path = KIT.parent / "refs" / m.layout["id"] / "portrait.png"
+    path = KIT.parent / "refs" / m.config.get("portraitId", m.layout["id"]) / "portrait.png"
     if path.exists():
         design = Image.open(path).convert("RGB")
     else:
