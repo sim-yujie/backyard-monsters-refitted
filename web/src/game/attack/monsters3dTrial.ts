@@ -84,6 +84,7 @@ export const MONSTERS_3D: Readonly<Record<string, Trial>> = {
   "monsters/grokus.v2.png": walker("grokus", 68, 51, 33, 30), // IC6
   "monsters/balthazar.png": walker("balthazar", 68, 65, 34, 38.5), // IC5
   "monsters/sabnox.png": walker("sabnox", 58, 48, 29, 29), // IC7
+  "monsters/valgos.png": walker("valgos", 67, 44, 17, 25), // IC4
 };
 
 /** The same table as layouts by file, the shape `applyLayout` takes. */
