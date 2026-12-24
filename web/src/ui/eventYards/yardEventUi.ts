@@ -7,6 +7,7 @@ import { formatAmount, formatCountdown } from "@/ui/format";
 import { coinAmount, coinWords } from "@/ui/events/coinUi";
 import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
+import { lockArt } from "@/ui/lockArt";
 import { Popup } from "@/ui/Popup";
 import { mistPercent } from "@/game/attack/mistText";
 import { brukkargPowersOf, MIST_SECONDS, ROOT_TOWER_NAME } from "@/game/combat/rules/brukkarg";
@@ -107,7 +108,7 @@ const track = (yards: EventYards): HTMLElement => {
     if (yard.destroyed) item.append(el("span", "yard-track__check", "✓"));
     // "5 · Final": the copy of your own yard is the last of the 5 (astra r1: "Copy" read as a copy button; r2:
     // "5 · Copy" still read as an instruction). The Next box names it "copy of your yard".
-    item.append(el("span", "yard-track__number", yard.copy ? `${yard.index} · Final` : String(yard.index)));
+    item.append(el("span", "yard-track__number", yard.copy && !yard.destroyed ? `${yard.index} · Final` : String(yard.index)));
     const prize = yards.prizes.find((one) => one.yards === yard.index);
     if (prize && !yard.destroyed && (prize.clear || prize.decoration)) {
       item.append(gameIcon("gift", { size: 16, decorative: true, className: "yard-track__gift" }));
@@ -127,13 +128,14 @@ const bonusTrack = (yards: EventYards): HTMLElement[] => {
   if (bonus.length === 0) return [];
   const open = ownYards(yards).every((yard) => yard.destroyed);
   const head = el("p", "yard-track__head", open ? "Bonus yards · optional" : "Bonus yards · optional, open after yard 5");
-  const list = el("ol", `yard-track yard-track--bonus${open ? " yard-track--bonus-open" : ""}`);
+  const list = el("ol", "yard-track yard-track--bonus");
   list.setAttribute("aria-label", `Bonus yards: ${bonus.filter((yard) => yard.destroyed).length} of ${bonus.length} wrecked`);
   for (const yard of bonus) {
     const state = yard.destroyed ? "won" : yard.next ? "next" : "ahead";
     const item = el("li", `yard-track__yard yard-track__yard--${state}`);
     item.title = `${yardName(yard, bonus.length)}${yard.destroyed ? ": wrecked" : yard.next ? "" : ": locked"}`;
     if (yard.destroyed) item.append(el("span", "yard-track__check", "✓"));
+    else if (!yard.next) item.append(lockArt(14, "yard-track__lock"));
     item.append(el("span", "yard-track__number", yardName(yard, bonus.length)));
     const prize = yards.prizes.find((one) => one.yards === yard.index);
     if (prize && !yard.destroyed) item.append(prizeChips(prize, 16));
@@ -157,8 +159,10 @@ export interface YardCardOptions {
 const mistNote = (baseid: string): string =>
   `Mist: ${mistPercent(brukkargPowersOf(baseid)?.mist ?? 0)}% health lost every ${MIST_SECONDS} seconds.`;
 
-/** Brukkarg War's top score: 25 waves and 5 yards (Flash's 5,025), and the 3 bonus yards. */
-export const BRUKWAR_MAX_SCORE = 8_025;
+/** Brukkarg War's top score: 25 waves and 5 yards (Flash's 5,025). */
+export const BRUKWAR_MAX_SCORE = 5_025;
+/** The top with the 3 bonus yards: shown only once one is wrecked, so 5 of 5 never looks unfinished (neon r1). */
+export const BRUKWAR_BONUS_MAX_SCORE = 8_025;
 
 /** "25 waves × 1 + 3 yards × 1,000": the score taken apart (Flash's 1 a wave, 1,000 a yard). */
 export const scoreSum = (score: number, yardsWrecked: number): string => {
@@ -178,7 +182,7 @@ export const scoreLine = (score: number, onBoard?: () => void, yardsWrecked?: nu
   points.append(
     el("span", "yard-score__label", "Score"),
     el("strong", "yard-score__value", formatAmount(score)),
-    el("span", "yard-score__max", `/ ${formatAmount(BRUKWAR_MAX_SCORE)}`),
+    el("span", "yard-score__max", `/ ${formatAmount(score > BRUKWAR_MAX_SCORE ? BRUKWAR_BONUS_MAX_SCORE : BRUKWAR_MAX_SCORE)}`),
   );
   what.append(points);
   // What the points are made of, in sight (astra r1: the score alone read like a bar to a prize).
@@ -230,7 +234,8 @@ export const yardCardBody = ({ yards, now, onAttack, onBoard, scoreInBody = true
   if (!next || next.bonus) body.append(el("p", "yard-card__done", `✓ All ${total} yards wrecked!`));
   if (!next || next.bonus) body.append(...bonus);
   if (!next) {
-    if (bonus.length > 0) body.append(el("p", "yard-card__done", `✓ All ${bonus.length} bonus yards wrecked!`));
+    const extra = yards.yards.length - total;
+    if (extra > 0) body.append(el("p", "yard-card__done", `✓ All ${extra} bonus yards wrecked!`));
     return body;
   }
 
@@ -294,8 +299,6 @@ export const eventYardResult = (landed: EventYardLanded, event: YardEventKey): H
     line.append(el("span", "yard-next__label", "Prize won:"), prizeChips(prize));
     box.append(line);
   }
-  // The fifth yard's win opens the first bonus yard, and each of those the next.
-  if (landed.bonusOpen) box.append(el("p", "yard-result__open", `Bonus ${landed.bonusOpen} is open!`));
   return box;
 };
 

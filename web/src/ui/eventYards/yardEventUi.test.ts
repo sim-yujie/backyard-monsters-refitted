@@ -10,6 +10,7 @@ import {
   spurtzCannonsOf,
   spurtzTypesFor,
 } from "@/game/yard/spurtzReward";
+import { eventYardOutcome } from "@/game/attack/attackSave";
 import { clearedRun, eventYardResult, openYardPrizePopup, prizeName, wantsPrizePopup, yardCardBody } from "./yardEventUi";
 
 const NOW = 1_800_000_000;
@@ -131,13 +132,12 @@ describe("after the attack", () => {
   });
 
   it("says which bonus yard a win opened, and which one it wrecked", () => {
-    const fifth = eventYardResult({ ...cleared, bonusOpen: 1 }, "brukwar").textContent;
-    expect(fifth).toContain("5 of 5 yards wrecked!");
-    expect(fifth).toContain("Bonus 1 is open!");
+    expect(eventYardResult({ ...cleared, bonusOpen: 1 }, "brukwar").textContent).toContain("5 of 5 yards wrecked!");
+    expect(eventYardOutcome("brukwar", "Brukkarg", true, 1).outcome).toBe("Victory! Bonus 1 is open.");
+    expect(eventYardOutcome("brukwar", "Brukkarg", true).outcome).toBe("Victory! Brukkarg's yard is destroyed.");
     const first = eventYardResult({ ...cleared, baseid: "916", bonus: 1, bonusOpen: 2, prizes: [{ yards: 6, glimmers: 40 }] }, "brukwar").textContent;
     expect(first).toContain("Bonus 1 wrecked!");
     expect(first).toContain("+40");
-    expect(first).toContain("Bonus 2 is open!");
   });
 
   it("only the trophy earns the prize pop-up; the 5th yard's clear asks for the pick instead", () => {
