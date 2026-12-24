@@ -822,7 +822,8 @@ export const MIRRORED_HEADINGS: ReadonlySet<string> = new Set([
  */
 export function sheetColumn(sheet: MonsterSheet, angleRadians: number): number {
   const column = directionColumn(angleRadians, sheet.directions, sheet.directionOffset);
-  if (classicLook() || !MIRRORED_HEADINGS.has(sheet.file)) return column;
+  // A 3D monster (`monsters3dTrial.ts`) faces true, whatever its painting does.
+  if (classicLook() || !MIRRORED_HEADINGS.has(sheet.file) || monsters3dSheet(sheet.file)) return column;
   return (sheet.directions / 2 - column + sheet.directions) % sheet.directions;
 }
 

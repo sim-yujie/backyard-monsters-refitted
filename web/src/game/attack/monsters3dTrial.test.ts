@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setClassicLook } from "@/game/classicLook";
 import { setQuality, sheetCopies } from "@/game/quality";
 import { MONSTERS_3D, monsters3dOn } from "./monsters3dTrial";
+import { MONSTER_SPRITES } from "./monsterSpriteData";
 import { REPAINTED_SHEETS, REPAINT_LAYOUTS, modernSheet, spriteFor } from "./monsterSprites";
 
 const ASSETS = fileURLToPath(new URL("../../../../server/public/assets/", import.meta.url));
@@ -15,7 +16,8 @@ const pngSize = (file: string): [number, number] => {
   const head = readFileSync(`${ASSETS}${file}`).subarray(16, 24);
   return [head.readUInt32BE(0), head.readUInt32BE(4)];
 };
-const IDS = ["C1", "C12", "C14"] as const;
+/** The sprite ids of every monster in the table. */
+const IDS = Object.keys(MONSTER_SPRITES).filter((id) => MONSTERS_3D[spriteFor(id)?.file ?? ""]);
 
 beforeEach(() => {
   setClassicLook(false);
