@@ -29,6 +29,20 @@ Open the **Notice Board**'s **Events** tab and tap **Start wave N** on the event
 - **Wild Monster Invasion:** your **Victory Totem** grows at waves 1, 10, 20, 30, 31 and 32. **Wild Monster Invasion 2** gives the **Inferno Totem**.
 - **Brukkarg War:** every 5 waves held opens the next **Brukkarg yard**, with an **Attack** button on the event card. Yards 1 to 4 pay Glimmers; yard 5 clears the event.
 
+## Brukkarg War: what to watch for
+
+- **His catapult** joins the waves from wave 11. A **red circle** shows where each shot lands, 3 seconds before it does. It aims at your biggest group of towers, so spread them out.
+  - Waves 11 to 15: twigs. Waves 16 to 20: twigs and pebbles. Waves 21 to 25: twigs, pebbles and a Goo Jam that stops your towers for a short time.
+  - Town Hall 1 to 6 faces small shots. From Town Hall 7 they are big enough to destroy towers.
+  - What his catapult breaks is **repaired for free** the moment the wave ends. Damage from his monsters repairs as usual.
+- **Beat a yard with 90% damage.** Taking down the Town Hall alone is not enough. Damage stays for a day, so you can attack again.
+- **Special towers**, only in his yards. The first two fly Brukkarg's flag:
+  - **Twin Tesla:** hits 2 monsters at once, for 60% damage each.
+  - **Burning Laser:** sets monsters on fire for 4 seconds.
+  - **Strangler Vine:** holds up to 3 ground monsters still for 3 seconds. Flying monsters are safe, and a Goo Jam stops it.
+- **Poison mist** covers yards 2 to 5. Every 10 seconds your monsters lose 2% of their health in yard 2, 3% in yard 3, 4% in yard 4 and 2.5% in yard 5. **Slimeattikus** is immune.
+- **Yard 5 is your own yard**, scrambled: towers swap places, your Town Hall and towers are one level higher, and Strangler Vines join in.
+
 ## Monster Madness
 
 - Needs **Map Room 2**.

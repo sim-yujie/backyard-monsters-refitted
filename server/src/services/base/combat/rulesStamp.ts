@@ -2,6 +2,7 @@ import type { Context } from "koa";
 import type { User } from "../../../database/models/user.model.js";
 import { newVersionErr } from "../../../errors/errors.js";
 import { COMPATIBLE_RULES_VERSIONS } from "../../../game-rules/combat/rulesCompat.js";
+import { EVENT_OF_YARD } from "../../../game-data/tribes/events/index.js";
 import { logger } from "../../../utils/logger.js";
 import { RULES_VERSION } from "../../defences/rulesVersion.js";
 import { ATTACK_STATS_VERSION } from "../../../game-data/stats/attackStatsVersion.js";
@@ -106,21 +107,43 @@ export const pageMayAttack = (
 ): boolean => stampPlays(stamp, ours, compatible) && (stamp === ours || !reload.includes(stamp as string));
 
 /**
+ * The older rules versions under which Brukkarg War's yards already fight with
+ * Brukkarg's powers (owner, 23 Dec 2026, beta 13; `BattleOptions.brukkarg`).
+ * None: a page from before the bonus yards (24 Dec 2026) knows no powers for
+ * 916-918 and no version with the powers has been live. When a later change
+ * moves the version again, list the one it replaces here.
+ */
+const BRUKKARG_POWERS_RULES: readonly string[] = [];
+
+/**
+ * Whether a page or a session stamped `stamp` fights Brukkarg War's yards with
+ * his powers. An attack started under older rules lands with ordinary towers
+ * and no mist, as its page showed (`battle.ts`); an older page may start no new
+ * one, though its rules play every other fight ({@link requirePageRules}).
+ */
+export const knowsBrukkargPowers = (stamp: unknown): boolean =>
+  typeof stamp === "string" && (stamp === RULES_VERSION || BRUKKARG_POWERS_RULES.includes(stamp));
+
+/**
  * Refuses an attack start from a page whose battle rules are not the
  * server's. Call it first on every attack-start route, before anything is
  * read for the attack or written: the refusal costs the player nothing.
  *
  * @param route - Which start, for the log line ("base/load", "inferno:descent"...).
- * @throws {ClientSafeError} `newVersionErr` when the stamp does not play, or
- *   is one a page must reload from ({@link RELOAD_PAGE_RULES_VERSIONS}).
+ * @param baseid - The yard attacked, when it may be an event's.
+ * @throws {ClientSafeError} `newVersionErr` when the stamp does not play, is
+ *   one a page must reload from ({@link RELOAD_PAGE_RULES_VERSIONS}), or knows
+ *   nothing of the Brukkarg War yard attacked ({@link knowsBrukkargPowers}).
  */
 export const requirePageRules = (
   ctx: Context,
   user: Pick<User, "userid" | "username">,
   stamp: unknown,
-  route: string
+  route: string,
+  baseid?: unknown
 ): void => {
-  if (pageMayAttack(stamp)) return;
+  const brukkargYard = EVENT_OF_YARD.get(String(baseid)) === "brukwar";
+  if (pageMayAttack(stamp) && (!brukkargYard || knowsBrukkargPowers(stamp))) return;
   logger.info("Attack start refused for {username}: the page plays older battle rules ({sent})", {
     event: "attack-start-old-page",
     route,
@@ -129,6 +152,26 @@ export const requirePageRules = (
     sent: stampForLog(stamp),
     ours: RULES_VERSION,
     ip: ctx.ip,
+  });
+  throw newVersionErr();
+};
+
+/**
+ * Refuses "Next wave" of Brukkarg War from a page that does not know his
+ * catapult: the server would land shots the page neither warns of nor shows.
+ * Every other wave event plays on any page, stamped or not.
+ *
+ * @throws {ClientSafeError} `newVersionErr`, before the wave is frozen.
+ */
+export const requireWaveRules = (user: Pick<User, "userid" | "username">, stamp: unknown, eventKey: string): void => {
+  if (eventKey !== "brukwar" || knowsBrukkargPowers(stamp)) return;
+  logger.info("Wave refused for {username}: the page plays older battle rules ({sent})", {
+    event: "attack-start-old-page",
+    route: `wave:${eventKey}`,
+    userid: user.userid,
+    username: user.username,
+    sent: stampForLog(stamp),
+    ours: RULES_VERSION,
   });
   throw newVersionErr();
 };

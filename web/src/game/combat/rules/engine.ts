@@ -95,6 +95,19 @@ import {
   spireSlow,
   warmMultiplier,
 } from "./frostmaw.js";
+import {
+  LASER_BURN_SECONDS,
+  LASER_BURN_SHARE,
+  ROOT_CHAMPION_SHARE,
+  ROOT_HOLD_SECONDS,
+  ROOT_IMMUNE_SECONDS,
+  ROOT_TARGETS,
+  ROOT_TOWER_TYPE,
+  MIST_SECONDS,
+  TWIN_TESLA_PERCENT,
+  mistPoisons,
+  type BrukkargPowers,
+} from "./brukkarg.js";
 import { brainBase } from "./brain.js";
 import {
   ACID_SPIT_EVERY,
@@ -198,6 +211,7 @@ import {
   bombParticleDamage,
   bombReaches,
   jamSecondsOn,
+  CATAPULT_WARN_TICKS,
   puttyReach,
   TICKS_PER_SECOND,
   DECLARE_WAR_COUNTDOWN_SECONDS,
@@ -1039,6 +1053,13 @@ export interface BattleOptions {
    * older rules, which plays as it was fought.
    */
   readonly outpostBank?: boolean;
+  /**
+   * What a Brukkarg War yard has beyond a player's (`brukkarg.ts`, beta 13):
+   * Twin Teslas, Burning Lasers, the poison mist. The Root Tower is a type
+   * of its own and needs nothing here. The server sets it from the event yard
+   * it handed out, never from the page; absent, a yard fights as a player's.
+   */
+  readonly brukkarg?: BrukkargPowers;
 }
 
 /**
@@ -1387,6 +1408,22 @@ export interface CreepSnapshot {
   readonly marked?: boolean;
   /** Drull's Obsidian Hide: the scale layers he wears, 1 to 5. */
   readonly scales?: number;
+  /** Held to the spot by the roots of a Root Tower, this building id (`brukkarg.ts`). */
+  readonly rootedBy?: number;
+  /** In a Brukkarg yard's poison mist, which it feels. */
+  readonly misted?: boolean;
+}
+
+/** A shot of Brukkarg's catapult ({@link Battle.catapultShots}), drawing only. */
+export interface CatapultAim {
+  /** Its `BOMBS` id. */
+  readonly id: string;
+  /** The middle of the blast, yard units. */
+  readonly x: number;
+  readonly y: number;
+  /** The tick the red ring went down, and the tick the shot is fired. */
+  readonly aimedAt: number;
+  readonly firesAt: number;
 }
 
 /**
@@ -1451,6 +1488,15 @@ export type BattleVisualEvent =
        */
       readonly kind: "hushed";
       readonly tick: number;
+      readonly creepId: number;
+      readonly ix: number;
+      readonly iy: number;
+    }
+  | {
+      /** A Root Tower's roots caught this monster (`brukkarg.ts`). Drawing only. */
+      readonly kind: "root";
+      readonly tick: number;
+      readonly towerId: number;
       readonly creepId: number;
       readonly ix: number;
       readonly iy: number;
@@ -1840,6 +1886,16 @@ export interface Battle {
     readonly taunted?: readonly { readonly tower: number; readonly by: number }[];
   };
   /**
+   * Every shot of Brukkarg's catapult so far, oldest first (`RaidEvent.shot`):
+   * from the red ring to the shot and on. Drawing only. A fresh copy per call.
+   */
+  catapultShots?(): readonly CatapultAim[];
+  /**
+   * `state().health` with what Brukkarg's catapult took given back: the damage
+   * the raiders themselves did. A yard is left with this after a wave.
+   */
+  healthWithoutCatapult?(): Record<string, number>;
+  /**
    * Ids of the towers frost is slowing now, ascending (beta 10): a frost
    * Eye-ra's area, a frostball, Krampus's Blizzard Stomp.
    */
@@ -2163,6 +2219,9 @@ interface Creep {
   scalesUntil: number;
   /** Stunned by Gorgo's Ground Slam until this tick: it neither moves nor swings. */
   stunUntil: number;
+  /** Held by the roots of Root Tower `rootBy` until this tick: it does not walk (`rooted`). */
+  rootUntil: number;
+  rootBy: number;
   /** A Fomor's Bubble on it: the damage it still soaks up, and the tick it pops. */
   shield: number;
   shieldUntil: number;
@@ -2311,6 +2370,8 @@ const NO_ABILITIES = {
   scales: 0,
   scalesUntil: 0,
   stunUntil: 0,
+  rootUntil: 0,
+  rootBy: -1,
   shield: 0,
   shieldUntil: 0,
   markedUntil: 0,
@@ -2588,6 +2649,8 @@ interface LaserBeam {
   duration: number;
   /** `_frameNumber`, which times its pulses. */
   frame: number;
+  /** What a Burning Laser's beam has done so far, by creep id (`scorch`). */
+  readonly scorched: Map<number, number>;
 }
 
 interface Trap {
@@ -4640,6 +4703,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (event.champion !== undefined || Object.values(event.monsters).some((count) => count > 0)) {
       raidLastWaveAt = tick;
     }
+    if (event.shot !== undefined) aimCatapult(event.shot);
     const radius = Math.max(0, event.r);
     const strength = event.strength ?? 1;
     const rage = Math.max(0, Math.round((event.rage ?? 0) * TICKS_PER_SECOND));
@@ -4856,6 +4920,72 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       if (!bombReaches(spec, dx, dy, propsSizeOf(building.type))) continue;
       const share = bombParticleDamage(spec, building);
       if (share > 0) damageBuilding(building, share * spec.particles, null);
+    }
+  };
+
+  /* ── Brukkarg's catapult (`brukkarg.ts`) ───────────────────────────────── */
+
+  const catapultAims: CatapultAim[] = [];
+  /** How many of {@link catapultAims}, from the first, have been fired. */
+  let catapultFired = 0;
+  /** The health its shots took off each building. */
+  const catapultTook = new Map<EngineBuilding, number>();
+
+  /**
+   * The spot a shot does most from: the biggest group of standing towers
+   * (bunkers too) its blast reaches, or that it can jam for a Goo Jam. It
+   * tries each tower's middle and the middle of the group round it, in
+   * building id order, and keeps the first of equals. Null with no tower left.
+   */
+  const biggestTowerGroup = (spec: BombStats): Cart | null => {
+    const marks = yard.buildings
+      .filter((building) => building.kind === "tower" && building.hp > 0)
+      .filter((building) => spec.jam === undefined || canJam(building, yard.kind))
+      .sort((one, other) => one.id - other.id)
+      .map((building) => {
+        const at = screenOf(building.x, building.y);
+        return { x: at.x, y: at.y + building.middle, size: propsSizeOf(building.type) };
+      });
+    const reachedFrom = (spot: Cart): typeof marks =>
+      marks.filter((mark) => bombReaches(spec, mark.x - spot.x, mark.y - spot.y, mark.size));
+    let best: Cart | null = null;
+    let most = 0;
+    for (const mark of marks) {
+      const group = reachedFrom(mark);
+      const centre = {
+        x: group.reduce((sum, at) => sum + at.x, 0) / group.length,
+        y: group.reduce((sum, at) => sum + at.y, 0) / group.length,
+      };
+      for (const spot of [mark, centre]) {
+        const size = reachedFrom(spot).length;
+        if (size <= most) continue;
+        most = size;
+        best = spot;
+      }
+    }
+    return best;
+  };
+
+  /** The red ring goes down (`RaidEvent.shot`); the spot is fixed from here on. */
+  const aimCatapult = (id: string): void => {
+    const spec = BOMBS.find((one) => one.id === id);
+    const spot = spec && biggestTowerGroup(spec);
+    if (!spot) return;
+    const { x, y } = fromIso(spot.x, spot.y);
+    catapultAims.push({ id, x, y, aimedAt: tick, firesAt: tick + CATAPULT_WARN_TICKS });
+  };
+
+  /** Fires every shot whose warning is over, as an attacker's Catapult does ({@link bomb}). */
+  const tickCatapult = (): void => {
+    for (; catapultFired < catapultAims.length; catapultFired += 1) {
+      const shot = catapultAims[catapultFired] as CatapultAim;
+      if (shot.firesAt > tick) return;
+      const before = yard.buildings.map((building) => building.hp);
+      bomb({ kind: "bomb", t: tick, x: shot.x, y: shot.y, id: shot.id });
+      yard.buildings.forEach((building, at) => {
+        const took = (before[at] as number) - building.hp;
+        if (took > 0) catapultTook.set(building, (catapultTook.get(building) ?? 0) + took);
+      });
     }
   };
 
@@ -6349,6 +6479,25 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     return creep.hp <= 0;
   };
 
+  const mistShare = options.brukkarg?.mist ?? 0;
+  const mistEvery = ticks(MIST_SECONDS);
+
+  /** Whether a Brukkarg yard's mist poisons this creep: any attacker it may (`mistPoisons`). */
+  const inMist = (creep: Creep): boolean =>
+    mistShare > 0 && !creep.friendly && mistPoisons(creep.monsterId);
+
+  /**
+   * The mist's bite (`brukkarg.ts`), as {@link tickDescentBurn}: every
+   * {@link MIST_SECONDS} the creep has been on the field it loses its share of
+   * full health, through its armour, from no one. True when it killed.
+   */
+  const tickMist = (creep: Creep): boolean => {
+    const age = tick - creep.born;
+    if (age <= 0 || age % mistEvery !== 0) return false;
+    damageCreep(creep, creep.maxHp * mistShare, null, null, "dot");
+    return creep.hp <= 0;
+  };
+
   /**
    * A ranked Sabnox's burn on a creep (Lab "Burn", beta 9): once a second,
    * on the burn's own beat, its damage, through the creep's armour, a tick
@@ -7252,6 +7401,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       if (into >= HOP_TICKS) creep.hopStart = -1;
       else speed *= into < HOP_UP_TICKS ? HOP_UP_SPEED : HOP_DOWN_SPEED;
     }
+    // In a Root Tower's roots it gets nowhere, but it still finds that it
+    // has arrived where it already stands, and so swings (`brukkarg.ts`).
+    if (rooted(creep)) speed = 0;
     if (creep.attacking) return;
     if (creep.waypointIndex >= creep.waypoints.length) return;
 
@@ -7280,7 +7432,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
         return;
       }
       waypoint = creep.waypoints[creep.waypointIndex] as Cart;
-      if (creep.hopStart < 0 && hopsOver(creep, waypoint)) creep.hopStart = tick;
+      if (speed > 0 && creep.hopStart < 0 && hopsOver(creep, waypoint)) creep.hopStart = tick;
     }
 
     // Flash walks `_tmpPoint` `speed` screen px towards the waypoint
@@ -8912,6 +9064,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     const last = creep.waypoints[creep.waypoints.length - 1];
     const left = creep.waypoints.length - creep.waypointIndex;
     const within =
+      !rooted(creep) &&
       !creep.atTarget &&
       !!last &&
       left > 0 &&
@@ -8964,6 +9117,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     // frame counts up in `tickState` before its behaviour reads it (issue #222).
     if (creep.burnDps > 0 && tickBurn(creep)) return;
     if (inDescentFire(creep) && tickDescentBurn(creep)) return;
+    if (inMist(creep) && tickMist(creep)) return;
     if (creep.venomStacks > 0 && tickVenom(creep)) return;
     if (creep.sabnoxLeft > 0 && tickSabnoxBurn(creep)) return;
     if (creep.frostbiteLeft > 0 && tickFrostbite(creep)) return;
@@ -9181,6 +9335,10 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       return;
     }
     if (building.type === HUSH_TOTEM_TYPE) return;
+    if (building.type === ROOT_TOWER_TYPE) {
+      tickRootTower(tower, stats.rate ?? 0);
+      return;
+    }
     // A Quake Tower winding up does nothing else, its fire tick standing still.
     if (building.type === QUAKE_TOWER_TYPE && tower.stage === 1) {
       windQuake(tower, damage);
@@ -9319,6 +9477,55 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     creep.stunUntil = Math.max(creep.stunUntil, tick + hold);
     creep.iceUntil = Math.max(creep.iceUntil, tick + hold);
     creep.attacking = false;
+  };
+
+  /** Whether a Root Tower's roots hold this creep now; they let go if the tower falls. */
+  const rooted = (creep: Creep): boolean =>
+    creep.rootUntil > tick && (buildingOf(creep.rootBy)?.hp ?? 0) > 0;
+
+  /**
+   * Whether a Root Tower may hold this creep: on foot, not Krampus, not
+   * mid-hop, and long enough free of the last roots.
+   */
+  const canRoot = (creep: Creep): boolean =>
+    creep.hp > 0 &&
+    !creep.gone &&
+    creep.targetable &&
+    !creep.flying &&
+    !isKrampus(creep.monsterId) &&
+    creep.hopStart < 0 &&
+    (creep.rootBy < 0 || tick >= creep.rootUntil + ticks(ROOT_IMMUNE_SECONDS));
+
+  /**
+   * A Root Tower's throw (`brukkarg.ts`): the nearest
+   * {@link ROOT_TARGETS} it may hold are rooted to the spot; a Gorgo whose
+   * Chest Pound holds the tower takes the throw alone. With nobody to hold it
+   * looks again soon, its throw kept.
+   */
+  const tickRootTower = (tower: Tower, rate: number): void => {
+    tower.fireTick -= 1;
+    if (tower.fireTick > 0) return;
+    const scan = scanOf(tower);
+    const taunted = tower.tauntBy >= 0 && tower.tauntUntil > tick;
+    const caught = index
+      .inRange(sightOf(tower), scan.x, scan.y, scan.flags)
+      .map((hit) => hit.creep)
+      .filter((creep) => canRoot(creep) && (!taunted || creep.id === tower.tauntBy))
+      .slice(0, ROOT_TARGETS);
+    if (caught.length === 0) {
+      tower.fireTick = TOWER_ACQUIRE_TICKS;
+      return;
+    }
+    tower.fireTick = rate * TOWER_REARM_MULTIPLIER;
+    countShot(tower.report);
+    const towerId = tower.building.id;
+    for (const creep of caught) {
+      const share = creep.champion ? ROOT_CHAMPION_SHARE : 1;
+      creep.rootUntil = tick + ticks(ROOT_HOLD_SECONDS * share);
+      creep.rootBy = towerId;
+      const { ix, iy } = creep;
+      visual.push({ kind: "root", tick, towerId, creepId: creep.id, ix, iy });
+    }
   };
 
   /**
@@ -9972,6 +10179,19 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     });
   };
 
+  /**
+   * A Twin Tesla's second monster (`brukkarg.ts`): the nearest other one it
+   * may shoot, or null. Under a Chest Pound it has eyes for its Gorgo only.
+   */
+  const twinTargetOf = (tower: Tower, first: Creep): Creep | null => {
+    if (tower.tauntBy >= 0 && tower.tauntUntil > tick) return null;
+    const scan = scanOf(tower);
+    for (const { creep } of index.inRange(sightOf(tower), scan.x, scan.y, scan.flags)) {
+      if (creep.id !== first.id && creep.hp > 0 && !creep.gone && creep.targetable) return creep;
+    }
+    return null;
+  };
+
   /** The Tesla's `TickFast`, once a frame: charge, zaps, wind-down (`BUILDING25.as:98-203`). */
   const tickZaps = (tower: Tower, damage: number, rate: number): void => {
     if (tower.frame % TESLA_TICKS_PER_FRAME !== 0) return;
@@ -10008,20 +10228,22 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       hitJar(tower, jar, damage);
     } else if ((tower.targets.length > 0 || tower.onHose) && target && target.hp > 0) {
       countShot(tower.report);
-      visual.push({
-        kind: "shot",
-        tick,
-        towerId: building.id,
-        creepId: target.id,
-        ix: target.ix,
-        iy: target.iy,
-      });
-      tower.report.damageDealt += towerHurt(
-        tower.report,
-        target,
-        towerShotDamage(damage, building.hp, building.maxHp),
-      );
-      if (target.hp <= 0) tower.report.kills += 1;
+      const twin = options.brukkarg?.twinTesla === true ? twinTargetOf(tower, target) : null;
+      const whole = towerShotDamage(damage, building.hp, building.maxHp);
+      const zap = twin ? Math.trunc((whole * TWIN_TESLA_PERCENT) / 100) : whole;
+      for (const zapped of twin ? [target, twin] : [target]) {
+        if (zapped.hp <= 0) continue;
+        visual.push({
+          kind: "shot",
+          tick,
+          towerId: building.id,
+          creepId: zapped.id,
+          ix: zapped.ix,
+          iy: zapped.iy,
+        });
+        tower.report.damageDealt += towerHurt(tower.report, zapped, zap);
+        if (zapped.hp <= 0) tower.report.kills += 1;
+      }
     } else if (zapsHose && vacuum) {
       countShot(tower.report);
       vacuum.health -= towerShotDamage(damage, building.hp, building.maxHp);
@@ -10131,7 +10353,33 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       splash,
       duration: 0,
       frame: 0,
+      scorched: new Map(),
     });
+  };
+
+  /**
+   * A Burning Laser's burn (`brukkarg.ts`) on a monster its beam just pulsed:
+   * {@link LASER_BURN_SHARE} of all this beam has done to it so far, over
+   * {@link LASER_BURN_SECONDS}, on Sabnox's burn ({@link ignite}): one burn
+   * per monster, never added up. A new hit sets the seconds back; the
+   * stronger of the two burns holds, so a new beam's first pulse does not
+   * damp the last one's fire.
+   */
+  const scorch = (beam: LaserBeam, creep: Creep, pulsed: number): void => {
+    if (pulsed <= 0) return;
+    const met = beam.scorched.get(creep.id);
+    const done = (met ?? 0) + pulsed;
+    beam.scorched.set(creep.id, done);
+    if (creep.hp <= 0 || creep.gone) return;
+    // Obsidian Hide says so once a beam, not at each of its pulses.
+    if (met === undefined ? shrugsOff(creep, "burn") : immuneTo("burn", creep)) return;
+    if (creep.sabnoxLeft <= 0) {
+      creep.sabnoxTick = 0;
+      creep.sabnoxDps = 0;
+    }
+    creep.sabnoxDps = Math.max(creep.sabnoxDps, (done * LASER_BURN_SHARE) / LASER_BURN_SECONDS);
+    creep.sabnoxLeft = LASER_BURN_SECONDS;
+    creep.sabnoxBy = null;
   };
 
   /**
@@ -10157,12 +10405,10 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       const report = beam.tower.report;
       for (const hit of index.inRange(beam.splash, at.x, at.y, TRAP_TARGETS)) {
         const before = hit.creep.hp;
-        report.damageDealt += towerHurt(
-          report,
-          hit.creep,
-          laserPulse(beam.damage, beam.splash, hit.dist),
-        );
+        const pulsed = laserPulse(beam.damage, beam.splash, hit.dist);
+        report.damageDealt += towerHurt(report, hit.creep, pulsed);
         if (before > 0 && hit.creep.hp <= 0) report.kills += 1;
+        if (options.brukkarg?.burningLaser === true) scorch(beam, hit.creep, pulsed);
       }
     }
     laserBeams.length = write;
@@ -10678,6 +10924,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       for (const creep of creeps) if (creep.friendly && creep.hp > 0) defendersOut += 1;
     }
     tickPutty();
+    tickCatapult();
     tickJams();
     tickDecoy();
     tickBunkerDoors();
@@ -10782,16 +11029,15 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     }
   };
 
-  const healthMap = (): Record<string, number> => {
+  const healthMap = (givenBack?: ReadonlyMap<EngineBuilding, number>): Record<string, number> => {
     const map: Record<string, number> = {};
     for (const building of yard.buildings) {
       if (building.fired) {
         map[String(building.id)] = 0;
         continue;
       }
-      if (building.hp < building.maxHp) {
-        map[String(building.id)] = Math.max(0, Math.trunc(building.hp));
-      }
+      const hp = building.hp + (givenBack?.get(building) ?? 0);
+      if (hp < building.maxHp) map[String(building.id)] = Math.max(0, Math.trunc(hp));
     }
     return map;
   };
@@ -10839,6 +11085,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       ...(creep.shield > 0 && creep.shieldUntil > tick ? { shield: creep.shield } : {}),
       ...(creep.markedUntil > tick ? { marked: true } : {}),
       ...(creep.scales > 0 && creep.scalesUntil > tick ? { scales: creep.scales } : {}),
+      ...(rooted(creep) ? { rootedBy: creep.rootBy } : {}),
+      ...(inMist(creep) ? { misted: true } : {}),
     }));
 
   const abilityMarks = (): {
@@ -11106,6 +11354,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     chilledTowers,
     frozenTowers,
     blindedTowers,
+    healthWithoutCatapult: () => healthMap(catapultTook),
+    catapultShots: () => catapultAims.map((shot) => ({ ...shot })),
     towerSights: () =>
       towers
         .filter((tower) => tower.building.hp > 0)

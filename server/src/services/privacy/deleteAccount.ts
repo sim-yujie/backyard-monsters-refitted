@@ -217,6 +217,7 @@ const deleteSteps = (u: number): DeleteStep[] => [
   { label: "event progress (calendars, collections)", table: "event_progress", where: `userid = ?`, params: [u] },
   { label: "event coins (balance)", table: "event_coins", where: `userid = ?`, params: [u] },
   { label: "event coins (history)", table: "event_coin_log", where: `userid = ?`, params: [u] },
+  { label: "Brukkarg War bonus yards", table: "event_yard_bonus", where: `userid = ?`, params: [u] },
   { label: "Inferno progress", table: "inferno_progress", where: `userid = ?`, params: [u] },
   { label: "Shiny the game team gave them", table: "shiny_award", where: `userid = ?`, params: [u] },
   { label: "bug reports they sent", table: "bug_report", where: `userid = ?`, params: [u] },

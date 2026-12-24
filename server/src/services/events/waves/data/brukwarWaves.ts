@@ -1,4 +1,4 @@
-import { champ, creep, type WaveDefinition, type WaveTable } from "../waveTypes.js";
+import { champ, creep, type WaveCatapult, type WaveDefinition, type WaveTable } from "../waveTypes.js";
 
 /**
  * Brukkarg War's 25 defence waves, Flash's own (`client/scripts/com/monsters/
@@ -17,6 +17,12 @@ import { champ, creep, type WaveDefinition, type WaveTable } from "../waveTypes.
  * Every 5 waves beaten opens the next Brukkarg yard
  * (`BRUKWAR_WAVES_PER_YARD`, `game-data/events/yardEvents.ts`).
  */
+
+/**
+ * The beaten waves after which Brukkarg talks to the player (owner, 24 Dec
+ * 2026; `waveTalk.ts`). After wave 25 he only says goodbye, which the page shows by itself.
+ */
+export const BRUKWAR_TALK_AFTER: readonly number[] = [5, 10, 15, 20];
 
 /** Flash's `int.MAX_VALUE`: the champion comes out at full health (capped). */
 const FULL = 2_147_483_647;
@@ -283,3 +289,21 @@ export const BRUKWAR_FLASH_WAVES: WaveTable = [
 
 /** Brukkarg War's 25 waves as they are fought: Flash's armies at each wave's {@link BRUKWAR_STRENGTH}. */
 export const BRUKWAR_WAVES: WaveTable = BRUKWAR_FLASH_WAVES.map(atStrength);
+
+/**
+ * Brukkarg's catapult (owner, 23 Dec 2026, beta 13): none in waves 1-10, twigs
+ * in 11-15, twigs and pebbles in 16-20, twigs, pebbles and goo in 21-25.
+ *
+ * The first circle shows 5 s in, when the first monsters are on their way to
+ * the towers, and the next every 10 s: 3 s of warning and up to 6 s of falling
+ * shot, so one is over before the next begins. Goo comes last: it jams the
+ * biggest group the other two left standing.
+ */
+const TWIG = { at: 5, shot: "twig" } as const;
+const PEBBLE = { at: 15, shot: "pebble" } as const;
+const GOO = { at: 25, shot: "goo" } as const;
+export const BRUKWAR_CATAPULT: readonly WaveCatapult[] = [
+  { from: 11, to: 15, shots: [TWIG] },
+  { from: 16, to: 20, shots: [TWIG, PEBBLE] },
+  { from: 21, to: 25, shots: [TWIG, PEBBLE, GOO] },
+];

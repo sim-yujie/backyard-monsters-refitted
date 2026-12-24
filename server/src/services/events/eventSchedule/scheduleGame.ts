@@ -175,7 +175,9 @@ export const waveEventWithNumbers = (event: WaveEventDefinition, numbers: EventN
 export const yardEventWithNumbers = (event: YardEventDefinition, numbers: EventNumbers | undefined): YardEventDefinition => {
   const glimmers = numbers ? row(numbers, "yardGlimmers") : null;
   if (!glimmers) return event;
-  return { ...event, prizes: event.key === "carnage" ? carnagePrizes(glimmers) : brukwarPrizes(glimmers) };
+  // A run stored before the bonus yards has no numbers for them: the code's stand.
+  const bonus = (numbers && row(numbers, "bonusYardGlimmers")) ?? undefined;
+  return { ...event, prizes: event.key === "carnage" ? carnagePrizes(glimmers) : brukwarPrizes(glimmers, bonus) };
 };
 
 /** A weekend run as the weekend code reads it. */

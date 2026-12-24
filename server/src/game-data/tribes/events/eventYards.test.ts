@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { COPY_ROOT_TOWERS, ROOT_TOWER_TYPE, brukkargPowersOf } from "../../../game-rules/combat/brukkarg.js";
 import { defenderForcesOf } from "../../../game-rules/combat/defence.js";
 import { replayAttack } from "../../../game-rules/combat/replay.js";
 import { ticks } from "../../../game-rules/combat/stats.js";
@@ -8,6 +9,7 @@ import { COSTS } from "../../buildingCosts.js";
 import { footprintOf } from "../../buildingFootprints.js";
 import { MR1_TRIBE_IDS } from "../v1/index.js";
 import { brukkargBases } from "./brukkarg.js";
+import { BRUKKARG_LAYOUTS } from "./brukkargLayouts.js";
 import { creatureCarnageBases } from "./creatureCarnage.js";
 import { EVENT_YARDS_MAP, EVENT_OF_YARD, eventYardOrder, isCopyYardId, isEventYardId } from "./index.js";
 
@@ -27,7 +29,7 @@ const ALL = [...creatureCarnageBases, ...brukkargBases];
 describe("event yard ids", () => {
   test("ten Carnage yards 906-915, four Brukkarg yards 901-904, the copy yard 905", () => {
     expect(eventYardOrder("carnage")).toEqual(["906", "907", "908", "909", "910", "911", "912", "913", "914", "915"]);
-    expect(eventYardOrder("brukwar")).toEqual(["901", "902", "903", "904", "905"]);
+    expect(eventYardOrder("brukwar")).toEqual(["901", "902", "903", "904", "905", "916", "917", "918"]);
     expect(isCopyYardId("905")).toBe(true);
     expect(isCopyYardId("904")).toBe(false);
     expect(EVENT_OF_YARD.get("910")).toBe("carnage");
@@ -57,20 +59,40 @@ describe("event yard ids", () => {
   });
 });
 
-describe("the Brukkarg fortresses (beta 12, scripts/brukkarg-yard-design.ts)", () => {
-  test("Town Halls 6, 7, 8 and 10, nothing over what the Town Hall allows", () => {
+describe("the Brukkarg fortresses (Refitted's layouts, `brukkargLayouts.ts`)", () => {
+  test("Town Halls 6, 7, 8 and 10, every building of the layout one this game has, at a level it has", () => {
     expect(brukkargBases.map((yard) => buildingsOf(yard).find((b) => b.t === 14)?.l)).toEqual([6, 7, 8, 10]);
     for (const yard of brukkargBases) {
-      const hall = buildingsOf(yard).find((b) => b.t === 14)!.l!;
-      const counts = new Map<number, number>();
-      for (const b of buildingsOf(yard)) counts.set(b.t, (counts.get(b.t) ?? 0) + 1);
-      for (const [type, count] of counts) {
-        if (type === 136) continue; // the Brukkargs' own Spurtz Cannons: a prize, not bought
-        expect({ type, count }).toEqual({ type, count: Math.min(count, COSTS[type]!.quantity[hall]!) });
+      const vines = buildingsOf(yard).filter((b) => b.t === ROOT_TOWER_TYPE).length;
+      const layout = BRUKKARG_LAYOUTS[yard.baseid as string]!;
+      // 903's layout has no Champion Cage, and a champion fights only from one.
+      const cage = layout.some(([type]) => type === 114) ? 0 : 1;
+      expect(buildingsOf(yard).filter((b) => b.t === 114)).toHaveLength(1);
+      expect(buildingsOf(yard).length - vines - cage).toBe(layout.length);
+      for (const b of buildingsOf(yard)) {
+        if (b.t === ROOT_TOWER_TYPE) continue;
+        expect({ t: b.t, known: Boolean(COSTS[b.t]) }).toEqual({ t: b.t, known: true });
+        expect(b.l!).toBeLessThanOrEqual(Math.max(1, COSTS[b.t]!.costs.length));
       }
-      // Putty and Goo where the Town Hall allows them (903 had none).
-      expect(counts.get(3)).toBeGreaterThan(0);
-      expect(counts.get(4)).toBeGreaterThan(0);
+    }
+  });
+
+  test("each yard has the towers its powers are about, and Root Towers stand in 903 and 904 alone (owner, 23 Dec 2026)", () => {
+    const count = (yard: (typeof ALL)[number], type: number) => buildingsOf(yard).filter((b) => b.t === type).length;
+    expect(brukkargBases.map((yard) => count(yard, ROOT_TOWER_TYPE))).toEqual([0, 0, 2, 3]);
+    for (const yard of brukkargBases) {
+      const powers = brukkargPowersOf(yard.baseid);
+      if (powers?.twinTesla) expect(count(yard, 25)).toBeGreaterThan(0);
+      if (powers?.burningLaser) expect(count(yard, 23)).toBeGreaterThan(0);
+    }
+    // A power stays once it has shown, and every yard has one Root Tower more (owner, 24 Dec 2026).
+    const run = ["901", "902", "903", "904", "905", "916", "917", "918"];
+    expect(run.map((id) => brukkargPowersOf(id)?.twinTesla === true)).toEqual(run.map(() => true));
+    expect(run.map((id) => brukkargPowersOf(id)?.burningLaser === true)).toEqual(run.map((id) => id !== "901"));
+    expect(run.slice(4).map((id) => COPY_ROOT_TOWERS[id])).toEqual([4, 5, 6, 7]);
+    for (const yard of creatureCarnageBases) {
+      expect(count(yard, ROOT_TOWER_TYPE)).toBe(0);
+      expect(brukkargPowersOf(yard.baseid)).toBeUndefined();
     }
   });
 
@@ -149,6 +171,8 @@ describe("every event yard fights", () => {
       });
       expect(out.damage).toBeGreaterThanOrEqual(0);
       expect(out.damage).toBeLessThanOrEqual(100);
+      // Its champion took the field: a caged one with no Champion Cage in the yard never does.
+      expect(out.defenderChampions.map((one) => one.t)).toEqual(forces.defenderChampions.map((one) => one.t));
     }
   });
 });

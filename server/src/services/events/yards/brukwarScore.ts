@@ -7,7 +7,7 @@ import { visiblePhotos } from "../../profile/visiblePhoto.js";
 /**
  * Brukkarg War's score, as Flash kept it (`BrukkargWarEvent.as`, beta 12,
  * owner 12 Dec 2026): 1 point per wave beaten and 1,000 per yard wrecked,
- * 5,025 at most (25 waves, 5 yards). Shown on the Events card, and ranked
+ * 5,025 at most (25 waves, 5 yards), 8,025 with the three bonus yards. Shown on the Events card, and ranked
  * for the run on the event's leaderboard ({@link brukwarBoard}), which
  * looks like the game's leaderboard (`ui/leaderboard`).
  */

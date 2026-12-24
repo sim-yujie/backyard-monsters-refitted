@@ -12,6 +12,10 @@ import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
 import "@/ui/styles/waves.css";
 import "@/ui/styles/kit-modes.css";
+import { BRUKKARG_LOST, gloats } from "@/game/waves/brukkargLines";
+import { brukkargPicture } from "@/game/maproom/tribeAvatars";
+import { brukkargTalks, type BrukkargTalkDeps } from "./brukkargTalk";
+import { harderMark } from "./harderMark";
 import { totemImage } from "./waveArt";
 import { artUrl } from "@/artUrl";
 
@@ -207,6 +211,21 @@ export const waveResultPopup = (result: RaidResult, actions: WaveResultActions, 
       ),
     );
   }
+  // Brukkarg on a lost normal wave: one line, no choice (after a harder one he has already talked).
+  if (gloats(wave)) {
+    const gloat = el("p", "wave-result__gloat");
+    const face = el("img", "wave-result__gloat-face");
+    face.src = brukkargPicture();
+    face.alt = "Brukkarg";
+    face.addEventListener("error", () => face.remove(), { once: true });
+    gloat.append(face, el("span", "wave-result__gloat-words", BRUKKARG_LOST));
+    parts.unshift(gloat);
+  }
+  if (wave.nextHarder && wave.next !== null) {
+    const line = el("p", "wave-result__harder");
+    line.append(harderMark(wave.next));
+    parts.push(line);
+  }
   const actionsRow = el("div", "wave-result__actions kit-foot");
   const later = laterButton("Later", "wave-result__later");
   later.addEventListener("click", () => popup.close());
@@ -308,8 +327,17 @@ export const confirmSurrender = (host: HTMLElement, wave: string): Promise<boole
     popup.mount(host);
   });
 
-/** The result, then the totem when it went up; resolves once both are closed. */
-export const showWaveResult = async (host: HTMLElement, result: RaidResult, actions: WaveResultActions): Promise<void> => {
+/**
+ * Brukkarg's talk if he has one (`brukkargTalk.ts`), the result, then the
+ * totem when it went up; resolves once all are closed.
+ */
+export const showWaveResult = async (host: HTMLElement, landed: RaidResult, actions: WaveResultActions, talk: BrukkargTalkDeps = {}): Promise<void> => {
+  let result = landed;
+  if (landed.wave) {
+    const { nextHarder: _was, ...wave } = landed.wave;
+    const harder = await brukkargTalks(host, landed.wave, talk);
+    result = { ...landed, wave: { ...wave, ...(harder ? { nextHarder: true as const } : {}) } };
+  }
   let next = false;
   let yards = false;
   await new Promise<void>((resolve) => {

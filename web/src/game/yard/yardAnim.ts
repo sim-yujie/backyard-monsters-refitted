@@ -218,6 +218,8 @@ const POLICIES = new Map<number, AnimPolicy>([
   [162, STATIC],
   [163, STATIC],
   [164, every(3)],
+  // Brukkarg's Strangler Vine sways (`rootTowerArt.ts`), and throws in a battle only (`RootsFx`).
+  [170, every(4)],
   // This project's new moving decorations (24 Nov 2026), played as Flash's flags and Tiki Torch are: the Cambodian
   // Flag's cloth, the Fire Pit's flames and the Garden Windmill's wheel.
   [207, every(2)],

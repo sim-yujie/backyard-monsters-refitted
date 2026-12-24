@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { BrukwarBoard, BrukwarBoardRow } from "@/api/brukwarBoard";
 import { brukwarBoardContent, EMPTY, madeOf, NO_RUN } from "./BrukwarBoardDialog";
 import { busyBrukwarBoard } from "./brukwarBoardPreview";
-import { BRUKWAR_MAX_SCORE, scoreLine } from "./yardEventUi";
+import { scoreLine } from "./yardEventUi";
 
 const row = (rank: number, score: number, waves: number, yards: number): BrukwarBoardRow => ({
   rank, userId: 100 + rank, name: `p${rank}`, pic: null, photo: null, score, waves, yards,
@@ -50,7 +50,10 @@ describe("the score strip on the Brukkarg War card", () => {
     let opened = 0;
     const line = scoreLine(3_018, () => (opened += 1));
     expect(line.querySelector(".yard-score__value")?.textContent).toBe("3,018");
-    expect(line.querySelector(".yard-score__max")?.textContent).toBe(`/ ${BRUKWAR_MAX_SCORE.toLocaleString("en-US")}`);
+    expect(line.querySelector(".yard-score__max")?.textContent).toBe("/ 5,025");
+    // The bonus yards' points join the top only once one is wrecked: 5 of 5 is a full score.
+    expect(scoreLine(5_025).querySelector(".yard-score__max")?.textContent).toBe("/ 5,025");
+    expect(scoreLine(6_025).querySelector(".yard-score__max")?.textContent).toBe("/ 8,025");
     line.querySelector<HTMLButtonElement>(".yard-score__board")!.click();
     expect(opened).toBe(1);
     expect(scoreLine(0).querySelector(".yard-score__board")).toBeNull();

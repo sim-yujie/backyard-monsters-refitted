@@ -375,18 +375,34 @@
  * the goo row. It cannot Watch a battle fought on these rules, whose stamp is
  * not on its own list, so it never draws a jam it does not know.
  *
+ * Brukkarg War's powers (owner, 23 Dec 2026, also beta 13; `brukkarg.ts`): the
+ * Root Tower, Twin Teslas and Burning Lasers of his event yards, and the
+ * catapult of the event's waves. The tower is a type no other yard holds, the
+ * two powers and the poison mist come only with {@link BattleOptions.brukkarg}, and the catapult
+ * only with a raid wave's `shot`, so every other battle plays tick for tick as
+ * before (`brukkarg.test.ts`, and the replay fixtures' digests). The event had
+ * never run when this was made. The versions above stay, and the Goo Jam's
+ * own, 6911a2cd02932ea0, is listed with them.
+ *
  * Giants (owner, 24 Dec 2026, beta 13's Christmas present): a raid wave may
  * bring one huge monster that bursts into ordinary ones (`RaidEvent.giant`).
  * Only the server writes one, for a raid on the player's own yard, which no
  * defence replay is kept of; a battle without one plays and draws exactly as
- * before (`raidGiant.test.ts`), so the version before it, beta 13's
- * 6911a2cd02932ea0, is listed too and the three before it stay.
+ * before (`raidGiant.test.ts`), so the versions before it stay, and
+ * Brukkarg War's own, 67961ef58a34fea3, is listed with them.
+ *
+ * Brukkarg War's bonus yards (owner, 24 Dec 2026, beta 13): 916-918 fight with
+ * the fifth yard's powers. Yards nobody had attacked before, so every other
+ * battle plays as it did, and the Giants' version, 74a85d5971b25e41, is
+ * listed too.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [
   "9f05c4c5b956e6fd",
   "360e219400be7aa3",
   "9a8915907a969c6d",
   "6911a2cd02932ea0",
+  "67961ef58a34fea3",
+  "74a85d5971b25e41",
 ];
 
 /**

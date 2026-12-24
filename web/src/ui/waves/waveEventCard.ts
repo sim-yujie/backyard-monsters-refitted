@@ -7,6 +7,7 @@ import { EVENT_EXTRAS } from "@/ui/events/EventsPanel";
 import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
 import "@/ui/styles/waves.css";
+import { harderMark } from "./harderMark";
 import { totemImage } from "./waveArt";
 import { waveTrack, YARD_GATE_EVERY } from "./WaveScreens";
 
@@ -63,7 +64,7 @@ export const waveCardBody = (feed: WaveFeedState & { status: WaveStatus }, onSta
   } else {
     start.append(gameIcon("swords", { size: 24, decorative: true, className: "wave-start-icon" }), ` ${words}`);
   }
-  start.setAttribute("aria-label", busy ? `${words}: starting` : words);
+  start.setAttribute("aria-label", busy ? `${words}: starting` : status.harder ? `${words}, harder` : words);
   if (blocked) start.title = "Finish the wild raid on your yard first";
   start.addEventListener("click", () => {
     if (start.disabled) return;
@@ -72,6 +73,7 @@ export const waveCardBody = (feed: WaveFeedState & { status: WaveStatus }, onSta
   });
   // Only "Win" and a prize: a wave that pays no Glimmers (and raises no totem) shows the button alone.
   if (prize.childElementCount > 1) row.append(prize);
+  if (status.harder) row.append(harderMark());
   row.append(start);
   body.append(row);
   return body;

@@ -634,6 +634,14 @@ export interface RaidEvent {
    */
   readonly retreat?: true;
   /**
+   * Brukkarg's catapult (Brukkarg War, beta 13, `brukkarg.ts`): the `BOMBS` id
+   * he fires at the yard. On this tick the engine picks the spot, the biggest
+   * group of towers still standing; the shot leaves
+   * {@link CATAPULT_WARN_SECONDS} later, whatever has fallen by then. With no
+   * tower standing he holds his fire. Set on a wave of no monsters.
+   */
+  readonly shot?: string;
+  /**
    * The wave's monsters are giants (Beta 13's Christmas present,
    * `docs/design/christmas-present.md`): each is one of its kind drawn huge,
    * with its own health and damage, that bursts into a crowd of ordinary ones

@@ -104,6 +104,7 @@ import { TURRET_AIM } from "./turretAimData";
 import { CLASSIC_OWN_ART, OBSERVATORY_MODERN_ART } from "./revampBuildings";
 import { CHRISTMAS_GIFT_MODERN_ART } from "./christmasGiftArt";
 import { FROSTMAW_ART, FROSTMAW_CLASSIC_ART } from "./frostmawArt";
+import { ROOT_TOWER_ART, ROOT_TOWER_CLASSIC_ART } from "./rootTowerArt";
 
 /**
  * The towers whose new art players see with the Modern look: the 3D Cannon
@@ -254,6 +255,23 @@ export interface TierAnim {
    * wherever it is (`startFrame`, `BFOUNDATION.as:1136`).
    */
   readonly home?: boolean;
+  /** A film played once in place of `strip`, for a tower that does not turn (the Strangler Vine's throw). */
+  readonly strike?: TierStrike;
+  /** Stands still on cell 0 with reduced motion or a low Quality. */
+  readonly calm?: boolean;
+}
+
+/**
+ * The film a tower without a turret plays once as it strikes, over the same
+ * body and in place of its idle cells; then the idle strip runs again from
+ * cell 0 (`RootsFx`).
+ */
+export interface TierStrike {
+  readonly strip: ArtAnim;
+  /** Ticks each cell shows, of the yard's 40 a second (`YARD_TICK_HZ`). */
+  readonly ticks: readonly number[];
+  /** The cell the blow lands on. */
+  readonly hitCell: number;
 }
 
 /** A 3D building's damaged or destroyed look: one still and its shadow (none where it casts none). */
@@ -1084,6 +1102,7 @@ const NEW_ART: Readonly<Record<number, readonly TierArt[]>> = {
   127: CAVERN_ART,
   171: CHRISTMAS_GIFT_MODERN_ART,
   ...FROSTMAW_ART,
+  ...ROOT_TOWER_ART,
 };
 
 /**
@@ -1186,7 +1205,7 @@ export const tierArtFor = (type: number, level: number, kind: ArtYardKind = "mai
   if (!newTowerArt()) {
     if (kind === "inferno") return pickTier(INFERNO_CLASSIC_OWN_ART[type], level);
     if (kind === "frost" && type in FROST_YARD_CLASSIC_ART) return pickTier(FROST_YARD_CLASSIC_ART[type], level);
-    return pickTier(CLASSIC_OWN_ART[type] ?? FROSTMAW_CLASSIC_ART[type], level);
+    return pickTier(CLASSIC_OWN_ART[type] ?? FROSTMAW_CLASSIC_ART[type] ?? ROOT_TOWER_CLASSIC_ART[type], level);
   }
   let looks: readonly TierArt[] | undefined;
   if (kind === "frost" && type in FROST_YARD_ART) {

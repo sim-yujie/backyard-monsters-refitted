@@ -1,5 +1,7 @@
+import { isEventYardId } from "@/api/eventYards";
 import { giftYardMargin, holdsChristmasGift } from "@/game/gift/christmasGift";
 import type { BaseLoadResponse, BuildingData, Resources } from "@/api/types";
+import { brukkargPowersOf, type BrukkargPowers } from "@/game/combat/rules/brukkarg";
 import { MUSHROOM_TYPE } from "@/game/combat/rules/damagePercent";
 import { landFeatureEffect, landFeatureOf, type LandFeatureId } from "@/game/combat/rules/landFeatures";
 import { caveState, caveYardMargin } from "@/game/inferno/cave";
@@ -227,6 +229,10 @@ export interface Yard {
   readonly savedAt: number;
   /** What the yard's scenery is scattered by ({@link scenerySeed}): the base's own, the same after every save. */
   readonly seed: number;
+  /** One of Brukkarg's event yards (901 to 915): it stands on the swamp ground, for whoever looks. */
+  readonly swamp?: boolean;
+  /** What Brukkarg War's yard gives its own Teslas and Lasers (`rules/brukkarg.ts`); absent everywhere else. */
+  readonly brukkarg?: BrukkargPowers;
 }
 
 /**
@@ -517,6 +523,7 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
     };
   });
 
+  const powers = brukkargPowersOf(response.baseid);
   return {
     bounds,
     expansionLevel,
@@ -551,6 +558,8 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
     buildTime: sharperToolsMultiplier(response.storedata, response.currenttime ?? savedAt),
     savedAt,
     seed: scenerySeed(response.baseid),
+    ...(isEventYardId(response.baseid) && { swamp: true }),
+    ...(powers && { brukkarg: powers }),
   };
 };
 

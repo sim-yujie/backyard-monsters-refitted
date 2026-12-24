@@ -333,6 +333,13 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return () => popup.close();
     };
   });
+  // Brukkarg's talk after a wave (24 Dec 2026): `__brukkargTalk(10)`, `__brukkargTalk(7, "lost")`, `(7, "gloat")`, `(25)`; nothing is sent.
+  void import("@/ui/waves/brukkargTalkPreview").then(({ previewBrukkargTalk }) => {
+    (globalThis as Record<string, unknown>)["__brukkargTalk"] = (...args: [number?, ("beaten" | "lost" | "gloat")?, ("modern" | "classic")?]) => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewBrukkargTalk(modal, ...args) : null;
+    };
+  });
   // The map's filter panel at its busiest (owner, 9 Dec 2026): `__mapFilterPreview("few" | "many" | "nav")`.
   void import("@/ui/maproom/mapFilterPreview").then(({ previewMapFilter }) => {
     (globalThis as Record<string, unknown>)["__mapFilterPreview"] = (kind?: Parameters<typeof previewMapFilter>[1]) => {

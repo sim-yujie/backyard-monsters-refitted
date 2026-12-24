@@ -116,6 +116,8 @@ mock.module("./yardStore.js", () => ({
     yards.set(baseid, state);
   },
   readYardCopy: async () => null,
+  // Any yard with buildings does for a stored bonus copy.
+  readBonusCopy: async () => EVENT_YARDS_MAP.get("904"),
   markPrizePaid: async (_em: unknown, _userid: number, _run: string, count: number) => {
     if (prizes.has(count)) return false;
     prizes.add(count);
@@ -135,6 +137,7 @@ const { CARNAGE_GLIMMERS } = await import("../../../game-data/events/yardEvents.
 const { attackCheckpoint } = await import("../../../controllers/base/attackCheckpoint.js");
 const { readRowlessCheckpoint } = await import("../../base/rowlessCheckpoint.js");
 const { landEventYardFromCheckpoint } = await import("./eventYardLanding.js");
+const { RULES_VERSION } = await import("../../defences/rulesVersion.js");
 const { MAX_CHECKPOINT_TICK } = await import("../../base/attackCheckpoint.js");
 const { replayAbandonedAttack } = await import("../../base/combat/abandonedAttack.js");
 
@@ -159,7 +162,7 @@ const outcome = (part: Partial<AbandonedOutcome>): AbandonedOutcome => ({
 
 const now = () => Math.floor(Date.now() / 1000);
 
-const startSession = (baseid: string) =>
+const startSession = (baseid: string, rules?: string) =>
   store.set(
     eventYardSessionKey(ATTACKER, baseid),
     serialiseAttackSession({
@@ -169,6 +172,7 @@ const startSession = (baseid: string) =>
       entryHoused: { [MAIN_BASEID]: { C1: 20 } },
       defenderForces: { bunkers: {}, defenderLevels: {}, defenderChampions: [] } as never,
       attackerAcademy: {},
+      ...(rules && { rules }),
     })
   );
 
@@ -291,6 +295,87 @@ describe("an event yard's landing", () => {
     const ctx = finalSave("906");
     expect(await run(ctx)).toBeNull();
     expect(ctx.body.eventyard).toMatchObject({ won: true, beaten: 1 });
+  });
+
+  test("Brukkarg War: the Town Hall down is not a win, 90% damage is (owner, 23 Dec 2026)", async () => {
+    setYardEventRuns([{ event: "brukwar", startsAt: RUN_START, endsAt: RUN_START + 7 * 86_400 }]);
+    startSession("902");
+    canned = { buildinghealthdata: { [hallOf("902")]: 0 }, damage: 60 };
+    const short = finalSave("902");
+    expect(await run(short)).toBeNull();
+    expect(short.body.eventyard).toMatchObject({ event: "brukwar", won: false, beaten: 0, prizes: [] });
+    // Its damage stays, for a day.
+    expect(yards.get("902")).toMatchObject({ destroyed: false, damage: 60 });
+
+    startSession("901");
+    canned = { buildinghealthdata: { "28": 0 }, damage: 90 };
+    const won = finalSave("901");
+    expect(await run(won)).toBeNull();
+    expect(won.body.eventyard).toMatchObject({ won: true, beaten: 1 });
+  });
+
+  test("Brukkarg's champion keeps its wounds from one attack to the next", async () => {
+    setYardEventRuns([{ event: "brukwar", startsAt: RUN_START, endsAt: RUN_START + 7 * 86_400 }]);
+    for (const [hp, left] of [[900, 900], [0, 0]] as const) {
+      store.clear();
+      startSession("903");
+      canned = { damage: 20, buildinghealthdata: { "28": 0 }, defenderChampions: [{ t: 3, hp }] };
+      expect(await run(finalSave("903"))).toBeNull();
+      expect(yards.get("903")).toMatchObject({ destroyed: false, champions: { 3: left } });
+    }
+    // Beaten, it sits the next attack out: nothing of it to report, and it stays down.
+    store.clear();
+    startSession("903");
+    canned = { damage: 30, buildinghealthdata: { "28": 0 } };
+    expect(await run(finalSave("903"))).toBeNull();
+    expect(yards.get("903")!.champions).toEqual({ 3: 0 });
+  });
+
+  test("a Brukkarg War yard is replayed with its powers, an attack from before them without", async () => {
+    setYardEventRuns([{ event: "brukwar", startsAt: RUN_START, endsAt: RUN_START + 7 * 86_400 }]);
+    for (const [rules, powers] of [
+      [RULES_VERSION, { twinTesla: true, burningLaser: true, mist: 0.02 }],
+      ["6911a2cd02932ea0", undefined],
+    ] as const) {
+      yards.clear();
+      inputs.length = 0;
+      startSession("902", rules);
+      canned = { damage: 5 };
+      expect(await run(finalSave("902"))).toBeNull();
+      expect(inputs.at(-1)!.brukkarg).toEqual(powers as never);
+    }
+    setYardEventRuns([{ event: "carnage", startsAt: RUN_START, endsAt: RUN_START + 7 * 86_400 }]);
+    startSession("906", RULES_VERSION);
+    canned = { damage: 5 };
+    expect(await run(finalSave("906"))).toBeNull();
+    expect(inputs.at(-1)!.brukkarg).toBeUndefined();
+  });
+
+  test("the fifth Brukkarg yard beaten opens Bonus 1; a bonus yard pays its own and opens the next", async () => {
+    setYardEventRuns([{ event: "brukwar", startsAt: RUN_START, endsAt: RUN_START + 7 * 86_400 }]);
+    const down = { health: {}, champions: {}, destroyed: true, damage: 95, firstAttackedAt: 1, looted: {} };
+    for (const id of ["901", "902", "903", "905"]) yards.set(id, down);
+    for (let count = 1; count <= 4; count += 1) prizes.add(count);
+    const land = async (baseid: string) => {
+      startSession(baseid, RULES_VERSION);
+      canned = { damage: 95 };
+      const ctx = finalSave(baseid);
+      expect(await run(ctx)).toBeNull();
+      return ctx.body.eventyard as { bonusOpen?: number; prizes: unknown };
+    };
+    prizes.add(5); // The clear itself is `yardPrizes.test.ts`'s.
+    expect(await land("904")).toMatchObject({ won: true, beaten: 5, total: 5, bonusOpen: 1 });
+    expect(coins.balances.get(ATTACKER) ?? 0).toBe(0);
+    const paid = [];
+    for (const [index, id] of ["916", "917", "918"].entries()) {
+      const landed = await land(id);
+      expect(landed).toMatchObject({ won: true, beaten: 5, total: 5, bonus: index + 1 });
+      expect(landed.bonusOpen).toBe(index < 2 ? index + 2 : undefined);
+      expect(inputs.at(-1)!.brukkarg).toEqual({ twinTesla: true, burningLaser: true, mist: 0.025 });
+      paid.push(landed.prizes);
+    }
+    expect(paid).toEqual([[{ yards: 6, glimmers: 40 }], [{ yards: 7, glimmers: 60 }], [{ yards: 8, glimmers: 80 }]]);
+    expect(coins.balances.get(ATTACKER)).toBe(180);
   });
 
   test("short of both: the yard keeps its damage for a day, no prize", async () => {

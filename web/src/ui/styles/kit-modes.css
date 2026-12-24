@@ -491,6 +491,7 @@
 }
 
 .kit.wave-sheet .wave-intro__text,
+.kit.wave-sheet .wave-result__gloat,
 .kit.wave-sheet .wave-result__lead {
   color: var(--kit-ink);
 }

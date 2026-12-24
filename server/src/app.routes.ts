@@ -59,6 +59,7 @@ import {
   waveReadLimiter,
   waveNextLimiter,
   waveSurrenderLimiter,
+  waveAnswerLimiter,
   frostSeenLimiter,
   loginTipLimiter,
   serviceKeyLimiter,
@@ -109,7 +110,7 @@ import { hccPeek } from "./controllers/yard/hccPeek.js";
 import { getNeighbours } from "./controllers/maproom/getNeighbours.js";
 import { getMapRoom1 } from "./controllers/maproom/getMapRoom1.js";
 import { presence, stayProtected } from "./controllers/maproom/presence.js";
-import { waveNextController, waveStatusController, waveSurrenderController } from "./controllers/events/waveEvents.js";
+import { waveAnswerController, waveNextController, waveStatusController, waveSurrenderController } from "./controllers/events/waveEvents.js";
 import { raidDevDue, raidDevFrostChain, raidDevGift, raidDevTrojan, raidEngage, raidFinish, raidFrequency, raidGift, raidPrepare, raidStart, raidTrojan } from "./controllers/raid/raid.js";
 import { raidFrostChainSeen } from "./controllers/raid/frostChainSeen.js";
 import { botCheck, botCheckAnswer, botCheckForce, devCheckEnabled } from "./controllers/maproom/botCheck.js";
@@ -317,6 +318,7 @@ router.post("/api/:apiVersion/bm/raid/finish", apiVersion, verifyUserAuth, logRe
 router.get("/api/:apiVersion/bm/events/wave", apiVersion, verifyUserAuth, waveReadLimiter, waveStatusController);
 router.post("/api/:apiVersion/bm/events/wave/next", apiVersion, verifyUserAuth, waveNextLimiter, logRequest, waveNextController);
 router.post("/api/:apiVersion/bm/events/wave/surrender", apiVersion, verifyUserAuth, waveSurrenderLimiter, logRequest, waveSurrenderController);
+router.post("/api/:apiVersion/bm/events/wave/answer", apiVersion, verifyUserAuth, waveAnswerLimiter, logRequest, waveAnswerController);
 router.post("/api/:apiVersion/bm/raid/frequency", apiVersion, verifyUserAuth, logRequest, raidFrequency);
 // Frostmaw's scene seen (patch 11.1): its watchers faded in, so it does not come back on any device.
 router.post("/api/:apiVersion/bm/raid/frostchain/seen", apiVersion, verifyUserAuth, frostSeenLimiter, logRequest, raidFrostChainSeen);

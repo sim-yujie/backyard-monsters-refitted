@@ -9,7 +9,7 @@ import {
 } from "@/game/eventYards/eventYardAttack";
 import { EVENT_EXTRAS } from "@/ui/events/EventsPanel";
 import { el } from "@/ui/dom";
-import { clearedRun, openYardPrizePopup, scoreLine, wantsPrizePopup, yardCardBody } from "@/ui/eventYards/yardEventUi";
+import { clearedRun, openYardPrizePopup, ownYards, scoreLine, wantsPrizePopup, yardCardBody } from "@/ui/eventYards/yardEventUi";
 import { requestClearPick } from "@/game/events/clearPicks";
 import { waveCardPart } from "@/ui/waves/waveEventCard";
 import { openBrukwarBoard } from "@/ui/eventYards/BrukwarBoardDialog";
@@ -56,7 +56,7 @@ export const yardsExtra = (
           yards,
           now,
           onAttack: (yard) =>
-            startEventYardAttack(yard.baseid, { event: yards.event, index: yard.index, total: yards.yards.length }),
+            startEventYardAttack(yard.baseid, { event: yards.event, index: yard.index, total: ownYards(yards).length }),
           ...(onBoard ? { onBoard } : {}),
         }),
       );

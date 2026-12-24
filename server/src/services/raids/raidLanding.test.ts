@@ -83,6 +83,17 @@ describe("landRaid", () => {
     expect(save.credits).toBe(110);
   });
 
+  test("a wave leaves only the monsters' damage: the catapult's is repaired as it lands, and the fight's own result stands", () => {
+    const fought = outcomeOf({ health: { "0": 0, "2": 10, "4": 5 }, damage: 60, healthShare: 0.4, leftWith: { health: { "2": 30, "4": 100 }, damage: 8 } });
+    const save = saveOf();
+    const result = landRaid(save, { id: "r_wave", tribe: "wave", startedAt: STARTED, outcome: fought }, NOW);
+    expect(save.buildinghealthdata).toEqual({ "2": 30, "4": 100 });
+    expect(save.damage).toBe(8);
+    expect(result.damaged).toEqual([2, 4]);
+    expect(save.buildingdata!["0"]!.rE).toBeUndefined();
+    expect(result.health).toBe(0.4);
+  });
+
   test("a poor defence pays nothing", () => {
     const save = saveOf();
     const result = land(save, outcomeOf({ healthShare: 0.8999 }));

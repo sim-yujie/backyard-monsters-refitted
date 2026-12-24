@@ -6,6 +6,7 @@ import {
   openFullCard,
   openShowcaseProfile,
   openBaiterPreview,
+  openBrukkargTalk,
   openBrukwarBoard,
   openBrukwarIntro,
   openBaseWindow,
@@ -872,6 +873,35 @@ export const WINDOWS: readonly WindowCase[] = [
     tabs: false,
     inSight: ".bruk-intro__portrait, .bruk-intro__line, .bruk-intro__view",
     open: openBrukwarIntro,
+  },
+  // Brukkarg's talk between his waves (owner, 24 Dec 2026): his longest line and answers, in both looks; the
+  // lost harder wave's; and a lost normal wave's result with his line on it.
+  ...(["modern", "classic"] as const).map((look) => ({
+    id: `brukkarg-talk${look === "classic" ? "-classic" : ""}`,
+    label: `Brukkarg after wave 15, two answers, ${look}`,
+    panel: ".inferno-popup--brukkarg",
+    items: null,
+    tabs: false,
+    inSight: ".inferno-says__portrait, .inferno-says__line, .inferno-says__note, .frostmaw-answer--trash, .frostmaw-answer--polite",
+    open: (page: Page) => openBrukkargTalk(page, 15, "beaten", look),
+  })),
+  {
+    id: "brukkarg-lost",
+    label: "Brukkarg after a lost harder wave",
+    panel: ".inferno-popup--brukkarg",
+    items: null,
+    tabs: false,
+    inSight: ".inferno-says__portrait, .inferno-says__line, .inferno-says__note, .frostmaw-answer--trash, .frostmaw-answer--polite",
+    open: (page) => openBrukkargTalk(page, 7, "lost", "modern"),
+  },
+  {
+    id: "brukkarg-gloat",
+    label: "Brukkarg's line on a lost wave's result",
+    panel: ".wave-result",
+    items: null,
+    tabs: false,
+    inSight: ".wave-result__gloat, .wave-result__left, .wave-result__next, .wave-result__later",
+    open: (page) => openBrukkargTalk(page, 7, "gloat", "modern"),
   },
   {
     // A battle event clear's prize (beta 10, owner 30 Nov 2026): 2 waiting,

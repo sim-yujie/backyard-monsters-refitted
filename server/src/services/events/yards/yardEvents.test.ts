@@ -3,8 +3,9 @@ import { describe, expect, test } from "bun:test";
 import { BLACK_SPURTZ_TYPE, GOLD_SPURTZ_TYPE, SPURTZ_TYPE, spurtzAllowed } from "../../../config/SpurtzConfig.js";
 import { BRUKWAR_GLIMMERS, CARNAGE_GLIMMERS, yardEventByKey } from "../../../game-data/events/yardEvents.js";
 import { Reward } from "../../../enums/Rewards.js";
-import { townHallDown } from "./eventYardLanding.js";
-import { copyOfOwnYard, COPY_YARD_LOOT, eventYardViews, playerLockOf } from "./yardEventGate.js";
+import { townHallDown, yardWon } from "./eventYardLanding.js";
+import { copyOfOwnYard, COPY_YARD_LOOT } from "./ownYardCopy.js";
+import { eventYardViews, playerLockOf } from "./yardEventGate.js";
 import { liveYardEventRun, yardEventRuns, yardRunIdAt } from "./yardEventRun.js";
 import { readRuns, startWaveRun, stopWaveRun, type WaveRun } from "../waves/waveRuns.js";
 import { waveEventByKey } from "../waves/waveEvents.js";
@@ -12,10 +13,20 @@ import { waveRunEvents } from "../waves/waveRunEvents.js";
 import { planWave } from "../waves/wavePlan.js";
 import { BRUKWAR_FLASH_WAVES, BRUKWAR_STRENGTH } from "../waves/data/brukwarWaves.js";
 import { creep } from "../waves/waveTypes.js";
-import { BRUKWAR_WAVES_PER_YARD } from "../../../game-data/events/yardEvents.js";
-import { prizesDue, prizeYards } from "./yardPrizes.js";
-import { landedState, repairsAt, standingHealth, YARD_REPAIR_SECONDS, type YardState } from "./yardStore.js";
-import { EVENT_COPY_YARDS } from "../../../game-data/tribes/events/index.js";
+import { BRUKWAR_BONUS_GLIMMERS, BRUKWAR_TOTAL_WAVES, BRUKWAR_WAVES_PER_YARD } from "../../../game-data/events/yardEvents.js";
+import { prizesDue } from "./yardPrizes.js";
+import {
+  championsLeftAfter,
+  landedState,
+  repairsAt,
+  standingChampions,
+  standingHealth,
+  YARD_REPAIR_SECONDS,
+  yardStanding,
+  type YardState,
+} from "./yardStore.js";
+import { Save } from "../../../database/models/save.model.js";
+import { EVENT_COPY_YARDS, EVENT_YARDS_MAP, mainYardCount } from "../../../game-data/tribes/events/index.js";
 import type { EventPlayerSave } from "../eventPlayer.js";
 
 const DAY = 24 * 60 * 60;
@@ -24,6 +35,7 @@ const brukwar = yardEventByKey("brukwar")!;
 
 const state = (over: Partial<YardState> = {}): YardState => ({
   health: {},
+  champions: {},
   destroyed: false,
   damage: 0,
   firstAttackedAt: 1_000,
@@ -103,6 +115,8 @@ describe("yard event runs (the dashboard's event control)", () => {
     expect(war.waves).toHaveLength(25);
     expect(war.prizes).toHaveLength(25);
     expect(war.waves.length).toBe(BRUKWAR_WAVES_PER_YARD * 5);
+    // The bonus yards add no waves.
+    expect(BRUKWAR_TOTAL_WAVES).toBe(25);
     expect(war.firstBonusWave).toBe(26);
     expect(war.totemType).toBeUndefined();
     // Flash wave 1: 50 Octo-oozes and 50 Banditos, at half strength since beta 12 (BRUKWAR_STRENGTH);
@@ -155,8 +169,25 @@ describe("who attacks which yard", () => {
 
   test("Brukkarg yard k waits for 5k waves; the fifth is the copy", () => {
     const views = eventYardViews(brukwar, new Map(), 7, 0);
-    expect(views.map((one) => one.wavesNeeded)).toEqual([0, 3, 8, 13, 18]);
-    expect(views.map((one) => one.copy)).toEqual([false, false, false, false, true]);
+    expect(views.slice(0, 5).map((one) => one.wavesNeeded)).toEqual([0, 3, 8, 13, 18]);
+    expect(views.map((one) => one.copy)).toEqual([false, false, false, false, true, false, false, false]);
+  });
+
+  test("the three bonus yards open one by one once the fifth falls, with no more waves", () => {
+    const down = (count: number) =>
+      new Map(["901", "902", "903", "904", "905", "916", "917", "918"].slice(0, count).map((id) => [id, state({ destroyed: true })]));
+    const before = eventYardViews(brukwar, down(4), 25, 0);
+    expect(before.slice(5).map((one) => [one.baseid, one.bonus, one.next, one.wavesNeeded])).toEqual([
+      ["916", 1, false, 0],
+      ["917", 2, false, 0],
+      ["918", 3, false, 0],
+    ]);
+    expect(before.slice(0, 5).every((one) => one.bonus === undefined)).toBe(true);
+    for (const count of [5, 6, 7]) {
+      const views = eventYardViews(brukwar, down(count), 25, 0);
+      expect(views.filter((one) => one.next).map((one) => one.bonus)).toEqual([count - 4]);
+    }
+    expect(eventYardViews(brukwar, down(8), 25, 0).some((one) => one.next)).toBe(false);
   });
 });
 
@@ -168,8 +199,37 @@ describe("damage and repair", () => {
     expect(repairsAt(hit, 200)).toBe(100 + YARD_REPAIR_SECONDS);
   });
 
+  test("a champion keeps its wounds until the yard is whole again (owner, 24 Dec 2026)", () => {
+    const hit = state({ champions: { 3: 0, 5: 700 }, firstAttackedAt: 100 });
+    expect(standingChampions(hit, 200)).toEqual({ 3: 0, 5: 700 });
+    expect(standingChampions(hit, 100 + YARD_REPAIR_SECONDS)).toEqual({});
+    expect(standingChampions(null, 200)).toEqual({});
+    // One beaten before did not fight and stays down; no battle gives health back.
+    expect(championsLeftAfter({ 3: 0, 5: 700 }, [{ t: 5, hp: 650.9 }])).toEqual({ 3: 0, 5: 650 });
+    expect(championsLeftAfter({ 5: 700 }, [{ t: 5, hp: 900 }])).toEqual({ 5: 700 });
+    expect(championsLeftAfter({}, [{ t: 2, hp: 0 }])).toEqual({ 2: 0 });
+  });
+
+  test("every yard with a champion: beaten it stays in the cage, hurt it comes out as it was left, the template untouched", async () => {
+    const { servedDefenderForces } = await import("../../base/combat/defenderForces.js");
+    const served = async (yard: unknown) =>
+      (await servedDefenderForces(Object.assign(new Save(), yard as Save), null, 1_798_000_000)).defenderChampions;
+    let seen = 0;
+    for (const [baseid, template] of EVENT_YARDS_MAP) {
+      const [first] = await served(yardStanding(template, baseid, {}, {}));
+      if (!first) continue;
+      seen += 1;
+      const before = structuredClone(template.champion);
+      expect(first.hp).toBeGreaterThan(500);
+      expect((await served(yardStanding(template, baseid, {}, { [first.t]: 500 })))[0]).toEqual({ ...first, hp: 500 });
+      expect((await served(yardStanding(template, baseid, {}, { [first.t]: 0 }))).some((one) => one.t === first.t)).toBe(false);
+      expect(template.champion).toEqual(before);
+    }
+    expect(seen).toBeGreaterThanOrEqual(2);
+  });
+
   test("a landing keeps the first hit's time while damaged, restarts it once repaired", () => {
-    const after = { health: { 1: 5 }, destroyed: false, damage: 10, looted: { r1: 5 } };
+    const after = { health: { 1: 5 }, champions: {}, destroyed: false, damage: 10, looted: { r1: 5 } };
     expect(landedState(state({ firstAttackedAt: 100 }), after, 200).firstAttackedAt).toBe(100);
     expect(landedState(state({ firstAttackedAt: 100 }), after, 100 + YARD_REPAIR_SECONDS).firstAttackedAt).toBe(
       100 + YARD_REPAIR_SECONDS
@@ -177,7 +237,18 @@ describe("damage and repair", () => {
     expect(landedState(null, after, 300).firstAttackedAt).toBe(300);
   });
 
-  test("the win is the Town Hall down", () => {
+  test("Brukkarg War is won at 90% alone; Creature Carnage at 90% or with the Town Hall down", () => {
+    const buildings = { 0: { t: 14, id: 7 }, 1: { t: 21, id: 8 } };
+    const [standing, down] = [{ 8: 0 }, { 7: 0 }];
+    expect(yardWon(brukwar, 89.9, buildings, down)).toBe(false);
+    expect(yardWon(brukwar, 90, buildings, standing)).toBe(true);
+    expect(yardWon(brukwar, 100, buildings, down)).toBe(true);
+    expect(yardWon(carnage, 20, buildings, down)).toBe(true);
+    expect(yardWon(carnage, 89.9, buildings, standing)).toBe(false);
+    expect(yardWon(carnage, 90, buildings, standing)).toBe(true);
+  });
+
+  test("the Town Hall is down at 0 health", () => {
     const buildings = { 0: { t: 14, id: 7 }, 1: { t: 21, id: 8 } };
     expect(townHallDown(buildings, { 8: 0 })).toBe(false);
     expect(townHallDown(buildings, { 7: 0 })).toBe(true);
@@ -200,8 +271,43 @@ describe("the copy of the player's own yard", () => {
     expect((copy.buildingdata as Record<string, Record<string, unknown>>)["1"]!.st).toBeUndefined();
     expect((copy.buildingdata as Record<string, Record<string, unknown>>)["2"]!.m).toEqual({ C5: 4 });
     expect(copy.academy).toEqual({ C5: { level: 4 } });
-    expect(copy.champion).toEqual([{ t: 2, l: 5 }]);
+    // At full health, whatever it had (`ownYardCopy.test.ts`).
+    expect(copy.champion).toEqual([{ t: 2, l: 5, hp: 52_000 }]);
     expect((copy.resources as Record<string, number>).r1).toBe(COPY_YARD_LOOT.r1);
+  });
+});
+
+describe("Brukkarg's catapult in the waves (owner, 23 Dec 2026, beta 13)", () => {
+  const war = waveEventByKey("brukwar")!;
+  const shots = (wave: number, townHall?: number) =>
+    planWave({ event: war, wave, quarter: 0, ...(townHall ? { townHall } : {}) })!.events.filter((one) => one.shot).map((one) => one.shot);
+
+  test("none to wave 10, twigs to 15, pebbles too to 20, goo too to 25, by the Town Hall", () => {
+    const kinds = (wave: number) => shots(wave, 8).map((id) => id!.slice(0, 2)).join(" ");
+    for (let wave = 1; wave <= 25; wave += 1) {
+      expect(kinds(wave)).toBe(wave <= 10 ? "" : wave <= 15 ? "tw" : wave <= 20 ? "tw pb" : "tw pb gj");
+    }
+    expect(shots(25, 1)).toEqual(["tw0", "pb0", "gj0"]);
+    expect(shots(25, 5)).toEqual(["tw1", "pb1", "gj1"]);
+    expect(shots(25, 7)).toEqual(["tw2", "pb2", "gj2"]);
+    expect(shots(25, 10)).toEqual(["tw2", "pb3", "gj3"]);
+  });
+
+  test("the shots come 10 s apart, and the wave stays open until the last lands", () => {
+    const plan = planWave({ event: war, wave: 21, quarter: 0, townHall: 6 })!;
+    expect(plan.events.filter((one) => one.shot).map((one) => one.t / 80)).toEqual([5, 15, 25]);
+    expect(plan.lastSpawnTick).toBeGreaterThanOrEqual(28 * 80);
+    expect(plan.army).toEqual(planWave({ event: war, wave: 21, quarter: 0 })!.army);
+  });
+
+  test("no other event's waves fire", () => {
+    for (const key of ["wmi1", "wmi2"]) {
+      const event = waveEventByKey(key)!;
+      expect(event.catapult).toBeUndefined();
+      for (let wave = 1; wave <= event.waves.length; wave += 1) {
+        expect(planWave({ event, wave, quarter: 0, townHall: 10 })!.events.some((one) => one.shot)).toBe(false);
+      }
+    }
   });
 });
 
@@ -216,9 +322,13 @@ describe("prizes", () => {
     expect(prizesDue(brukwar, 4).map((prize) => prize.glimmers)).toEqual([...BRUKWAR_GLIMMERS]);
     expect(prizesDue(brukwar, 4).some((prize) => prize.clear)).toBe(false);
     expect(prizesDue(brukwar, 5).at(-1)).toEqual({ yards: 5, clear: true });
+    // The bonus yards pay Glimmers alone: the clear stays the fifth's.
+    expect(BRUKWAR_BONUS_GLIMMERS).toEqual([40, 60, 80]);
+    expect(brukwar.prizes.slice(5)).toEqual([{ yards: 6, glimmers: 40 }, { yards: 7, glimmers: 60 }, { yards: 8, glimmers: 80 }]);
     expect(brukwar.prizes.some((prize) => "spurtz" in prize)).toBe(false);
-    // The page's "n of 5 yards" counts to the clear, not to the last Glimmers.
-    expect(prizeYards(brukwar)).toBe(5);
+    // The page's "n of 5 yards" leaves the bonus yards out.
+    expect(mainYardCount("brukwar")).toBe(5);
+    expect(mainYardCount("carnage")).toBe(10);
     // Creature Carnage never clears (owner, 30 Nov 2026).
     expect(carnage.prizes.some((prize) => prize.clear)).toBe(false);
   });

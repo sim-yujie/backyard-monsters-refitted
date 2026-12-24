@@ -918,6 +918,15 @@ export const waveNextLimiter = RateLimit.middleware({
   handler: waveTooMany,
 });
 
+/** The answer to Brukkarg's talk: one write, pressed once per talk. */
+export const waveAnswerLimiter = RateLimit.middleware({
+  interval: { min: 1 },
+  max: 20,
+  prefixKey: "wave-answer",
+  keyGenerator: byUser("wave-answer"),
+  handler: waveTooMany,
+});
+
 export const waveSurrenderLimiter = RateLimit.middleware({
   interval: { min: 1 },
   max: 10,
