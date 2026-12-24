@@ -13,11 +13,20 @@ def empty(name, parent=None):
 
 
 def build():
-    global root, head, parts, gold, red, lamp, straw, mouth
+    global root, head, locks, parts, gold, red, lamp, straw, mouth
     parts = {}
     root = empty("Foot")
     root.scale = (.1,)*3
     head = empty("Skull", root)
+    # The fringe at the nape rests on the neck as the face turns.
+    locks = [empty("Parting", root) for _ in range(2)]
+    for lock, follow in zip(locks, (.49, .1)):
+        driver = lock.driver_add("rotation_euler",2).driver
+        var = driver.variables.new()
+        var.name = "yaw"
+        var.targets[0].id = head
+        var.targets[0].data_path = "rotation_euler[2]"
+        driver.expression = f"yaw*{follow}"
     global ivory, spit, claw, gum, tongue
     # Swatches in display RGB, converted before mixing the three washes.
     def wash(name, shade, mid, lit, wet=0, crease=.82):
@@ -36,10 +45,24 @@ def build():
             tree.links.new(tree.nodes["Noise Texture"].outputs["Fac"], bump.inputs["Height"])
             tree.links.new(bump.outputs["Normal"], shader.inputs["Normal"])
         return m
-    gold = wash("Honey", "57240a","965f0c","edc133",.31)
-    # Rough enough that the cool rim light does not mirror as a white streak on the flank.
-    gold.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = .52
-    gold.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = .16
+    gold = wash("Honey", "602005","956809","ecd432",.13)
+    gold.node_tree.nodes["Principled BSDF"].inputs["Specular Tint"].default_value = (1, .80, .22, 1)
+    # Only small patches of slime reflect the rim sharply.
+    tree = gold.node_tree
+    grain = tree.nodes["Noise Texture.001"].outputs["Fac"]
+    bump = tree.nodes["Bump"]
+    bump.inputs["Strength"].default_value = .43
+    bump.inputs["Distance"].default_value = .023
+    tree.links.new(grain, bump.inputs["Height"])
+    shader = tree.nodes["Principled BSDF"]
+    gloss = tree.nodes.new("ShaderNodeMapRange")
+    gloss.interpolation_type = 'SMOOTHSTEP'
+    gloss.inputs["From Min"].default_value = .51
+    gloss.inputs["From Max"].default_value = .61
+    gloss.inputs["To Min"].default_value = .58
+    gloss.inputs["To Max"].default_value = .38
+    tree.links.new(grain, gloss.inputs["Value"])
+    tree.links.new(gloss.outputs[0], shader.inputs["Roughness"])
     red = wash("Coral", "410b19","83101d","dc655c")
     straw = wash("Straw", "562009","a46915","f2cc64",.24)
     lamp = wash("Lantern", "e76c13","ffcc30","fffdbc",.76,.25)
@@ -157,11 +180,15 @@ def pose(row_name, phase):
             var.targets[0].id = obj
             var.targets[0].data_path = path
         driver.expression = "0.1*(1-0.099*reach*sin(turn))"
-    hx = 10.6-10.2*rear+4.3*thrust-.58*lift+.62*twitch
-    hz = 23.3+2.6*rear-4.2*thrust+lift
+    hx = 8.3-7.9*rear+6.6*thrust-.58*lift+.62*twitch
+    hz = 22.85+3.05*rear-3.75*thrust+lift
     head.location = hx,pulse*.8,hz
     head.rotation_euler.y = -.17-.24*rear+.06*thrust+.055*twitch
     head.rotation_euler.x = .072*pulse-.12*twitch
+    for lock in locks:
+        lock.location = head.location
+        lock.rotation_euler.x = head.rotation_euler.x
+        lock.rotation_euler.y = head.rotation_euler.y
     shoulder = 2.2-1.2*rear+2.6*thrust
     mantle(hx, hz, shoulder, rear, thrust, wave, walk, pulse, breathe)
     face(rear, thrust, twitch, sway, pulse)
@@ -170,19 +197,28 @@ def pose(row_name, phase):
 
 def mantle(hx, hz, shoulder, rear, thrust, wave, walk, pulse, breathe):
     # The five section coordinates are centre X and Z, radii and forward tilt.
-    mid = 1.7-4.2*rear+6.1*thrust
+    # Pull back above the shoulders, then roll forward under the skull.
+    # Straighten the arch as the head darts out.
+    bend = .65-3.15*rear+7.15*thrust
     sections = [
         (0,0,9,8,0), (0,.65,11.6,10.1,0), (0,2.9,11.85,10,0),
         (-.4,5.6,11,9.3,0), (-1,8,9.55,7.6,0),
-        (1,10,7,6,0), (shoulder,12.4,4.9,4.9,.1),
-        (mid,16+rear*2-thrust,3.85,4.15,.43*thrust),
-        (hx-3,hz-3.3,3.95,4.25,.4),
-        (hx-1.6,hz-.3,4.4,4.9,.6), (hx,hz+.6,3,3,.6)]
+        (1,10,7,6,0), (shoulder+.34,11.9,4.06,4.65,-.09+.39*thrust),
+        (bend,16+rear*2-2*thrust,3.19,3.82,.16+.7*thrust),
+        (bend+.25*(hx-bend),hz-3.12,3.02,3.52,.62+.23*thrust),
+        (hx-2.4,hz-.48,2.94,3.35,1.02),
+        (hx,hz+.22,2.88,3.28,1.32)]
     # Displace successive rings across the grain of the foot. The ripples
     # turn up around the arms and narrow to a chevron across the throat.
     skin = []
     folds = []
-    for i,(x,z,rx,ry,t) in enumerate(spline(sections,10)):
+    profile = list(spline(sections,10))
+    for i,(x,z,rx,ry,t) in enumerate(profile):
+        # Round the bend without softening the folds at the base.
+        radius = min(6, i-50, len(profile)-1-i)
+        if radius > 0:
+            window = profile[i-radius:i+radius+1]
+            x,z,rx,ry,t = (sum(values)/len(window) for values in zip(*window))
         ring = []
         for a in angles(112):
             f = min(1,i/9)
@@ -190,7 +226,7 @@ def mantle(hx, hz, shoulder, rear, thrust, wave, walk, pulse, breathe):
             flutes = .58*cos(7*a+.45*sin(a*3))+.29*sin(4*a+i*.1)
             beat = i*.39+(wave if walk else .38*pulse)-1.05*flutes+.38*sin(i*.3+a*3)
             ripple = (.55*sin(beat)+.10*sin(2*beat)+.17*cos(4*a))*f
-            throat = .34*sin(i*.65+1.2*cos(a*2))+.12*sin(7*a+i*.23)
+            throat = .12*sin(i*.65+1.2*cos(a*2))+.09*sin(7*a+i*.23)
             r = (1-q)*ripple+q*throat+.48*breathe*f
             valley = (1-q)*max(0,-sin(beat+.1)) + q*max(0,-sin(i*.65+1.2*cos(a*2)))
             folds.append(.46*max(0,1-i/17)+.31*valley**2)
@@ -201,7 +237,7 @@ def mantle(hx, hz, shoulder, rear, thrust, wave, walk, pulse, breathe):
     for s in (-1,1):
         for k,(i,j,size) in enumerate([(29,34,.69),(33,32,.4),(44,19,.48),(60,26,.56),(63,24,.29)]):
             oval(f"Blister{s}{k}",gold,skin[i][s*j],(size,size,size*1.13))
-    for j,i in enumerate([54,62,70,78]):
+    for j,i in enumerate([62,70,76,82]):
         p = V(skin[i][56])
         tangent = V(skin[i+4][56])-V(skin[i-4][56])
         out = V((-1,0,.4*tangent.x/max(1,tangent.z)+.42*thrust)).normalized()
@@ -225,7 +261,7 @@ def face(rear, thrust, twitch, sway, pulse):
         var.targets[0].id = root.parent
         var.targets[0].data_path = "rotation_euler[2]"
         driver.expression = "-cos(turn)*(.37+.63*max(0,sin(turn)))"
-    oval("Crown",straw,(0,0,1.6),(5.38,5.52,3.8),head)
+    oval("Crown",gold,(.5,0,1.6),(4.88,5.27,3.8),head)
     oval("Chin",gold,(2.1,0,-3.38),(2.85,3.9,1.32),head)
     oval("Gape",mouth,(2.85,0,-1.28),(2.6,4.85,3.1),head)
     oval("Tongue",tongue,(4.37,0,-3.13),(1.34,2.55,.74),head)
@@ -246,15 +282,26 @@ def face(rear, thrust, twitch, sway, pulse):
             x,y,z = 5.15-.65*j,s*(2.64+j*.98),-3.55+j*.63
             tube(f"Needle{s}{j}",ivory,[(x-.4,y,z-.32,.52),(x,y,z,.55),
                                        (x+.48,y*.94,z+1.57-.32*j,.04)],head)
-        for i,a in enumerate([.13,.41,.71,1.04,1.38,1.76,2.13,2.5,2.91]):
+        for i,a in enumerate([.13,.41,.71,1.04,1.38]):
             # Paired, swept locks, short at the part, long over the cheeks.
-            length = [4.0,4.84,6.12,7.8,8.6,7.8,6.6,5.8,5.4][i]
+            length = [4.0,4.84,6.12,7.8,8.6][i]
             length += 1.18*twitch*max(0,1-i*.26)+.28*thrust
             def lock(d,b,z,r):
                 return (d*cos(b),s*d*sin(b),z,r)
             tube(f"Lock{s}{i}",straw,[lock(1.7,a*.87,4.75,.68),lock(3.8,a-.12,3.89,1.24),
                  lock(5.26,a-.06,2.88-.22*(length-4),1.25),lock(5.92+.19*cos(i*5),a+.13,5-length*.76,1.01),
                  lock(6.72+.45*sin(i*5),a+.19,5-length+.39*sin(i*2),.04)],head,n=16)
+        # Sweep the side locks down the neck, leaving the spine exposed.
+        # Stagger both tips and partings so the two sides break differently.
+        for i, path in enumerate([
+            [(-.6,1.8,4.74,.75),(-1,3.8,3.85,1.23),(-1.27,5.17,1.72,1.13),
+             (-1.68,5.79,-.31,.88),(-1.42,6.1,-1.86+.32*s,.04)],
+            [(-1.32,1.43,4.6,.73),(-2.36,2.89,3.81,1.24),(-3.18,4.1,1.31,1.17),
+             (-4.64,4.65,-1.34+.23*s,.86),(-5.54,4.31,-4.03+.61*s,.04)],
+            [(-1.77,.51,4.56,.67),(-3.38,1.33,3.89,1.04),(-4.71,2.24,2.36,1.12),
+             (-5.57,2.61,1.09+.29*s,.72),(-6.6,2.8,-.48+.59*s,.04)]
+        ]):
+            tube(f"LockBack{s}{i}",straw,[(x,s*y,z,r) for x,y,z,r in path],head if i == 0 else locks[i-1])
     for i,(x,y,z,length) in enumerate([(4.85,-2.72,-3.55,7.6),(5.1,1.53,-3.23,5.5),(5.99,-1.34,-1.84,3.95)]):
         length *= 1+.15*pulse-.28*rear
         tube(f"Drip{i}",spit,[(x,y,z,.22),(x+.1,y,z-.9,.18),(x+.14,y,z-length*.68,.098),
