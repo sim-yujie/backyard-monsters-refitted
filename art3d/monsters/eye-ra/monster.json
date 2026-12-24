@@ -1,0 +1,12 @@
+{
+  "id": "C5",
+  "output": "eye-ra-3d",
+  "ppu": 1,
+  "elevation": 19,
+  "bias": 25,
+  "groundX": 17.86,
+  "groundY": 23.97,
+  "portraitCol": 5,
+  "lights": {"rim": 0.42, "key": 0.87},
+  "heroWidth": 25
+}
