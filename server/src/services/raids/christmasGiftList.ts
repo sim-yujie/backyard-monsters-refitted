@@ -1,22 +1,21 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { logger } from "../../utils/logger.js";
-import { BOARD_SQL, rankRows, TOP_SIZE } from "../leaderboard/empireBoard.js";
-import { outpostTallies } from "../maproom/v2/outpostPointsStore.js";
 
 /**
  * Who gets the Christmas present (beta 13, owner 24 Dec 2026,
- * `docs/design/christmas-present.md`): the top {@link TOP_SIZE} of the
- * leaderboard, saved once, when the server first starts with this release.
+ * `docs/design/christmas-present.md`): every player from Town Hall
+ * {@link GIFT_TOWN_HALL} up, saved once, when the server first starts with
+ * this release. One who gets there later that week has none.
  *
  * - **Once.** `bym.christmas_gift_list` can hold one row. The first server to
  *   insert it writes the players in the same transaction; another starting at
  *   the same moment waits on that row and then finds it taken, and so does
  *   every later start. Nothing about it is in Redis, so a cleared cache
- *   changes nothing. A board with nobody on it saves nothing (a fresh
+ *   changes nothing. With no such player it saves nothing (a fresh
  *   database): the next start tries again.
- * - **The board itself.** The leaderboard's own query and order, read fresh:
- *   main yard and outpost points, no bots, no banned players.
+ * - **The order** is the leaderboard's by main yard points: no bots, no banned
+ *   players. `rank` is only a record; everyone's present is the same.
  * - **The sender** is the tribe the player attacked most
  *   (`bym.monster_usage`), the one attacked last on a tie; {@link DEFAULT_SENDER}
  *   when they have none counted.
@@ -24,6 +23,24 @@ import { outpostTallies } from "../maproom/v2/outpostPointsStore.js";
  * The list never changes once saved, so each process keeps it in memory: a
  * yard load asks no query for it.
  */
+
+/** The lowest Town Hall that gets a present (owner, 24 Dec 2026; it was the leaderboard's top 100). */
+export const GIFT_TOWN_HALL = 4;
+
+/** Every player who gets one, most main yard points first. */
+export const LISTED_SQL = `
+  SELECT u.userid
+  FROM bym.save s
+  JOIN bym."user" u ON u.save_basesaveid = s.basesaveid
+  WHERE s.type = 'main'
+    AND s.thlevel >= ?
+    AND u.banned = false
+    AND NOT EXISTS (SELECT 1 FROM bym.bot b WHERE b.userid = u.userid)
+  ORDER BY s.empirepoints DESC, s.empirepointsat ASC, s.userid ASC
+`;
+
+/** Players written per statement. */
+const LIST_CHUNK = 1_000;
 
 /** An unopened present goes this long after the list was saved (owner: one week). */
 export const GIFT_SECONDS = 7 * 24 * 60 * 60;
@@ -78,17 +95,16 @@ export const readSenders = async (em: EntityManager, userids: readonly number[])
  * Saves the list unless there is one.
  *
  * @returns How many players it holds when this call saved it; null when one
- *   was there already, or the board is empty.
+ *   was there already, or nobody is on it.
  */
 export const saveGiftList = async (em: EntityManager, now: number): Promise<number | null> => {
   const there = await em.execute<unknown[]>(`SELECT id FROM bym.christmas_gift_list WHERE id = 1`);
   if (there.length > 0) return null;
-  // Worked out before the transaction, which then only writes: the board may
-  // have outposts to fill in first (`outpostPointsStore.ts`).
-  const players = await em.execute<Parameters<typeof rankRows>[0][number][]>(BOARD_SQL);
-  const top = rankRows(players, await outpostTallies(em)).slice(0, TOP_SIZE);
-  if (top.length === 0) return null;
-  const senders = await readSenders(em, top.map((row) => row.userId));
+  // Worked out before the transaction, which then only writes.
+  const players = await em.execute<{ userid: number | string }[]>(LISTED_SQL, [GIFT_TOWN_HALL]);
+  const listed = players.map((row, index) => ({ userid: Number(row.userid), rank: index + 1 }));
+  if (listed.length === 0) return null;
+  const senders = await readSenders(em, listed.map((row) => row.userid));
   return em.transactional(async (tx) => {
     const mine = await tx.execute<unknown[]>(
       `INSERT INTO bym.christmas_gift_list (id, saved_at, expires_at) VALUES (1, ?, ?)
@@ -96,11 +112,14 @@ export const saveGiftList = async (em: EntityManager, now: number): Promise<numb
       [now, now + GIFT_SECONDS]
     );
     if (mine.length === 0) return null;
-    await tx.execute(
-      `INSERT INTO bym.christmas_gift (userid, rank, tribe) VALUES ${top.map(() => "(?, ?, ?)").join(", ")}`,
-      top.flatMap((row) => [row.userId, row.rank, senders.get(row.userId) ?? DEFAULT_SENDER])
-    );
-    return top.length;
+    for (let start = 0; start < listed.length; start += LIST_CHUNK) {
+      const some = listed.slice(start, start + LIST_CHUNK);
+      await tx.execute(
+        `INSERT INTO bym.christmas_gift (userid, rank, tribe) VALUES ${some.map(() => "(?, ?, ?)").join(", ")}`,
+        some.flatMap((row) => [row.userid, row.rank, senders.get(row.userid) ?? DEFAULT_SENDER])
+      );
+    }
+    return listed.length;
   });
 };
 
@@ -138,7 +157,7 @@ export const startGiftList = (em: () => EntityManager, now: () => number): (() =
   const run = async (): Promise<void> => {
     try {
       const saved = await saveGiftList(em(), now());
-      if (saved !== null) logger.info(`Christmas presents: the top ${saved} players are saved`);
+      if (saved !== null) logger.info(`Christmas presents: ${saved} players are saved`);
       kept = await readGiftList(em());
     } catch (err) {
       logger.warn(`Christmas presents: the list could not be read: ${(err as Error).message}`);

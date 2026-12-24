@@ -2,8 +2,8 @@ import { Migration } from "@mikro-orm/migrations";
 
 /**
  * The Christmas present (beta 13, owner 24 Dec 2026;
- * `services/raids/christmasGiftList.ts`): the top 100 players of the
- * leaderboard on the day beta 13 goes live, each with the tribe their present
+ * `services/raids/christmasGiftList.ts`): the players from Town
+ * Hall 4 up on the day beta 13 goes live, each with the tribe their present
  * comes from.
  *
  * - `christmas_gift_list` holds one row at most (`id` is always 1): when the

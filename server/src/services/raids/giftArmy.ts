@@ -6,7 +6,7 @@ import { raidLanding } from "./raidPlan.js";
 /**
  * What jumps out of the Christmas present (beta 13, owner 24 Dec 2026): one
  * giant Pokey with a horde of ordinary ones pouring out around it, that bursts
- * into a crowd more as it dies. "Mostly a joke" for the top 100's yards:
+ * into a crowd more as it dies. "Mostly a joke":
  * frightening to look at, soon dead, little damage (tuned on real strong
  * yards, `docs/design/christmas-present.md`).
  *
@@ -34,6 +34,17 @@ export const GIFT_GIANT: RaidGiant = { size: 12, health: 200, damage: 8, burst: 
 export const GIFT_HORDE = { batches: 6, each: 20, everySeconds: 1, spread: 200 } as const;
 
 /**
+ * The lowest Town Hall that meets it at full strength (owner, 24 Dec 2026):
+ * below it the giant, its horde and its burst are {@link GIFT_SMALL_SHARE} of
+ * it, as big to look at. On 98 yards of active players, 14 for each Town Hall
+ * from 4 to 10, the full one cost a Town Hall 4 yard 15% (the worst 57% and a
+ * third of its resources), half of it 6% (the worst 17%), and Town Halls 6 to
+ * 10 1 to 5% (the worst 14%).
+ */
+export const GIFT_FULL_TOWN_HALL = 6;
+const GIFT_SMALL_SHARE = 0.5;
+
+/**
  * Seconds the whole surprise may last: any Pokey still nibbling at a building
  * no tower reaches goes home then, rather than at the raid timer's 3 minutes.
  */
@@ -55,9 +66,16 @@ export const giftLandingPoint = (giftX: number, giftY: number): { readonly x: nu
   return { x: landing.x, y: landing.y };
 };
 
-/** The present's whole army: the giant (first, as the view follows it), the horde, and the call home. */
-export const giftArmy = (giftX: number, giftY: number): readonly RaidEvent[] => {
+/** The present's whole army: the giant (first, as the view follows it), the horde, and the call home; weaker for a Town Hall under {@link GIFT_FULL_TOWN_HALL}. */
+export const giftArmy = (giftX: number, giftY: number, townHall: number): readonly RaidEvent[] => {
   const at = giftLandingPoint(giftX, giftY);
+  const share = townHall < GIFT_FULL_TOWN_HALL ? GIFT_SMALL_SHARE : 1;
+  const giant: RaidGiant = {
+    ...GIFT_GIANT,
+    health: GIFT_GIANT.health * share,
+    damage: GIFT_GIANT.damage * share,
+    burst: GIFT_GIANT.burst * share,
+  };
   return [
     {
       kind: "raid",
@@ -66,14 +84,14 @@ export const giftArmy = (giftX: number, giftY: number): readonly RaidEvent[] => 
       r: 0,
       monsters: { [GIANT_MONSTER]: 1 },
       level: GIANT_LEVEL,
-      giant: GIFT_GIANT,
+      giant,
     },
     ...Array.from({ length: GIFT_HORDE.batches }, (_, batch): RaidEvent => ({
       kind: "raid",
       t: GIFT_SPAWN_TICK + batch * GIFT_HORDE.everySeconds * TICKS_PER_SECOND,
       ...at,
       r: GIFT_HORDE.spread,
-      monsters: { [GIANT_MONSTER]: GIFT_HORDE.each },
+      monsters: { [GIANT_MONSTER]: GIFT_HORDE.each * share },
       level: GIANT_LEVEL,
     })),
     { kind: "raid", t: GIFT_SPAWN_TICK + GIFT_MAX_SECONDS * TICKS_PER_SECOND, ...at, r: 0, monsters: {}, retreat: true },

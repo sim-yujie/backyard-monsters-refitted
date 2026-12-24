@@ -7,12 +7,12 @@ import { memoryRedis } from "../../testing/memoryRedis.js";
 /**
  * The Christmas presents' list against a real Postgres (beta 13,
  * `docs/design/christmas-present.md`): saved once whatever starts at once,
- * exactly the board's first 100 without bots and banned players, each with
+ * every player from Town Hall 4 up without bots and banned players, each with
  * the tribe they attacked most.
  *
  * Opt-in: runs only when GIFT_TEST_DB names a throwaway database with every
- * migration applied, and refuses the shared `bym`. Its players are `zz_gift_*`,
- * user ids 995_000 and up, with more points than anyone.
+ * migration applied and no other Town Hall 4 player, and refuses the shared
+ * `bym`. Its players are `zz_gift_*`, user ids 995_000 and up.
  */
 const dbName = process.env.GIFT_TEST_DB;
 
@@ -25,6 +25,8 @@ const FIRST = 995_000;
 const COUNT = 105;
 const BANNED = FIRST;
 const BOT = FIRST + 1;
+/** Town Hall 3 as the list is saved; everyone else is at 4 or more. */
+const SMALL = FIRST + 104;
 const NOW = 1_800_000_000;
 const ids = Array.from({ length: COUNT }, (_, index) => FIRST + index);
 
@@ -69,9 +71,9 @@ describe.skipIf(!dbName)("the Christmas presents' list on a real database", () =
       );
       const [row] = await sql<{ basesaveid: number }>(
         `INSERT INTO bym.save (userid, saveuserid, baseid, type, points, basevalue, createtime, name, credits, attacks,
-                               takeover_date, created_at, lastupdate_at, mapversion, empirepoints, empirepointsat)
-         VALUES (?, ?, ?, 'main', 0, '0', 0, 'main', 0, '[]', now(), now(), now(), 1, ?, 0) RETURNING basesaveid`,
-        [userid, userid, String(userid), 9_000_000_000_000 - index]
+                               takeover_date, created_at, lastupdate_at, mapversion, empirepoints, empirepointsat, thlevel)
+         VALUES (?, ?, ?, 'main', 0, '0', 0, 'main', 0, '[]', now(), now(), now(), 1, ?, 0, ?) RETURNING basesaveid`,
+        [userid, userid, String(userid), 9_000_000_000_000 - index, userid === SMALL ? 3 : 4 + (index % 7)]
       );
       await sql(`UPDATE bym."user" SET save_basesaveid = ? WHERE userid = ?`, [row!.basesaveid, userid]);
     }
@@ -86,24 +88,24 @@ describe.skipIf(!dbName)("the Christmas presents' list on a real database", () =
     await orm.close();
   });
 
-  test("two servers starting at once save one list: the board's first 100, no bot, nobody banned", async () => {
+  test("two servers starting at once save one list: everyone from Town Hall 4 up, no bot, nobody banned", async () => {
     const saved = await Promise.all([saveGiftList(em(), NOW), saveGiftList(em(), NOW + 1), saveGiftList(em(), NOW + 2)]);
-    expect(saved.filter((count) => count !== null)).toEqual([100]);
+    expect(saved.filter((count) => count !== null)).toEqual([102]);
 
     const rows = await sql<{ userid: number; rank: number }>(`SELECT userid, rank FROM bym.christmas_gift ORDER BY rank`);
-    expect(rows.map((row) => row.userid)).toEqual(ids.slice(2, 102));
-    expect(rows.map((row) => row.rank)).toEqual(Array.from({ length: 100 }, (_, index) => index + 1));
+    expect(rows.map((row) => row.userid)).toEqual(ids.slice(2, 104));
+    expect(rows.map((row) => row.rank)).toEqual(Array.from({ length: 102 }, (_, index) => index + 1));
   });
 
-  test("a later start keeps the first list, even with the board changed", async () => {
+  test("a later start keeps the first list, also for a player who reaches Town Hall 4 since", async () => {
     await saveGiftList(em(), NOW);
-    await sql(`UPDATE bym.save SET empirepoints = 9500000000000 WHERE userid = ?`, [FIRST + 104]);
+    await sql(`UPDATE bym.save SET thlevel = 4 WHERE userid = ?`, [SMALL]);
     expect(await saveGiftList(em(), NOW + 86_400)).toBeNull();
     const list = (await readGiftList(em()))!;
     expect(list).toMatchObject({ savedAt: NOW, expiresAt: NOW + GIFT_SECONDS });
-    expect(list.senders.size).toBe(100);
-    expect(list.senders.has(FIRST + 104)).toBe(false);
-    await sql(`UPDATE bym.save SET empirepoints = ? WHERE userid = ?`, [9_000_000_000_000 - 104, FIRST + 104]);
+    expect(list.senders.size).toBe(102);
+    expect(list.senders.has(SMALL)).toBe(false);
+    await sql(`UPDATE bym.save SET thlevel = 3 WHERE userid = ?`, [SMALL]);
   });
 
   test("the sender: most attacked; the last one on a tie; practice and Descent left out; Kozu for none", async () => {

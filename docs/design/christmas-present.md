@@ -5,8 +5,8 @@ same placing, spring, fight and landing, with the parts below its own.
 
 ## What happens
 
-1. **The list.** The first server that starts with this release saves the top 100 of the leaderboard
-   (main yard and outpost points; no bots, no banned players) with each player's sender: the tribe they
+1. **The list.** The first server that starts with this release saves every player from Town Hall 4 up
+   (owner, 24 Dec 2026, it was the top 100; no bots, no banned players) with each player's sender: the tribe they
    attacked most in `bym.monster_usage` (Moloch counts; practice and the Descent do not; the last
    attacked wins a tie; Kozu for none).
 2. **The present.** On a listed player's next load of their main yard, building **171** is placed at
@@ -40,7 +40,8 @@ drawn 12 times its size. **The size is drawing only**: towers, splash and walkin
 ordinary Pokey standing at its feet. It bursts by itself after 60 seconds, and Pokeys still about 90
 seconds after it lands go home, so a yard whose towers do not reach them is not kept waiting.
 
-The numbers are in `server/src/services/raids/giftArmy.ts`.
+**Town Hall 4 and 5 meet half of it** (giant, horde and burst; drawn as big): the full one took up to 57%
+of such a yard. The numbers are in `server/src/services/raids/giftArmy.ts`.
 
 ## Edge cases
 
