@@ -151,6 +151,24 @@ export const STAFF_TITLES: readonly StaffTitleDef[] = [
 
 export const staffTitleById = (id: string): StaffTitleDef | undefined => STAFF_TITLES.find((title) => title.id === id);
 
+/**
+ * Titles given to players by hand (owner, 24 Dec 2026), as thanks. Held by the
+ * accounts the server's `GIVEN_TITLES` setting names (`config/StaffTitleConfig.ts`)
+ * and asked each time, as a staff title is: never earned, never stored in
+ * `bym.player_title`, and listed only for who holds one. Shown in Legendary's
+ * gold, as titles this few players hold are.
+ */
+export interface GivenTitleDef {
+  readonly id: string;
+  readonly name: string;
+  readonly how: string;
+  readonly group: "event";
+}
+
+export const GIVEN_TITLES: readonly GivenTitleDef[] = [
+  { id: "winters-wrath", name: "Winter's Wrath", how: "Destroy many of Frostmaw's yards and help others", group: "event" },
+];
+
 export const titleById = (id: string): TitleDef | undefined => TITLES.find((title) => title.id === id);
 
 /**

@@ -4,6 +4,7 @@ import { AVAILABLE_ACHIEVEMENTS } from "./achievements.js";
 import {
   DOMINION_CHAMPION_TITLE_ID,
   FOUNDER_JOINED_BEFORE,
+  GIVEN_TITLES,
   STAFF_TITLES,
   TITLE_ID_MAX,
   TITLES,
@@ -119,6 +120,14 @@ describe("titles", () => {
     expect(STAFF_TITLES.map((title) => `${title.name}: ${title.role}`)).toEqual(["The Architect: owner", "Warden: moderator"]);
     for (const title of STAFF_TITLES) {
       expect(titleById(title.id)).toBeUndefined();
+      expect(title.id.length).toBeLessThanOrEqual(TITLE_ID_MAX);
+    }
+  });
+
+  test("given titles are apart too, with ids of their own", () => {
+    for (const title of GIVEN_TITLES) {
+      expect(titleById(title.id)).toBeUndefined();
+      expect(STAFF_TITLES.some((staff) => staff.id === title.id)).toBe(false);
       expect(title.id.length).toBeLessThanOrEqual(TITLE_ID_MAX);
     }
   });

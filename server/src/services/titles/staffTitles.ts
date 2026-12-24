@@ -1,7 +1,7 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
-import { architectUserId } from "../../config/StaffTitleConfig.js";
-import { STAFF_TITLES, staffTitleById, type StaffRole, type StaffTitleDef } from "../../game-data/titles.js";
+import { architectUserId, givenTitleIdsOf } from "../../config/StaffTitleConfig.js";
+import { GIVEN_TITLES, STAFF_TITLES, staffTitleById, type GivenTitleDef, type StaffRole, type StaffTitleDef } from "../../game-data/titles.js";
 import { isMailModerator } from "../mail/modMail.js";
 
 /**
@@ -25,4 +25,10 @@ export const staffTitlesOf = async (em: EntityManager, userid: number): Promise<
 export const heldStaffTitle = async (em: EntityManager, userid: number, id: string): Promise<StaffTitleDef | null> => {
   const title = staffTitleById(id);
   return title && (await holdsRole(em, userid, title.role)) ? title : null;
+};
+
+/** The titles given to `userid` by hand (`GIVEN_TITLES`); no query. */
+export const givenTitlesOf = (userid: number): GivenTitleDef[] => {
+  const held = givenTitleIdsOf(userid);
+  return GIVEN_TITLES.filter((title) => held.has(title.id));
 };
