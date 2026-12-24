@@ -30,7 +30,7 @@ const type = (text: string): void => {
 const picker = (): HTMLElement | null => document.querySelector(".emoji-picker");
 const suggested = (): string[] => [...document.querySelectorAll(".emoji-suggest__row")].map((row) => row.textContent ?? "");
 
-describe("EmojiField", () => {
+describe("EmojiField without the cats' font (jsdom has none)", () => {
   it("opens the picker with a tab per set, no Pepe, and puts the pick where the caret is", async () => {
     type("gg wp");
     input.setSelectionRange(2, 2);

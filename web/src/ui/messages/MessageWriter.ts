@@ -40,7 +40,6 @@ export class MessageWriter {
     this.box.enterKeyHint = "send";
     this.box.placeholder = cutPreview(options.placeholder, 28);
     this.box.setAttribute("aria-label", options.name);
-    this.box.value = options.initial ?? "";
     this.counter.className = "messages__counter";
     this.button.type = "submit";
     this.button.className = "btn btn--primary messages__send";
@@ -53,6 +52,7 @@ export class MessageWriter {
         if (open) options.onTyping?.();
       },
     });
+    this.emojis.text = options.initial ?? "";
     const field = document.createElement("div");
     field.className = "messages__field-box";
     field.append(this.box, this.counter, this.emojis.button);
@@ -76,11 +76,11 @@ export class MessageWriter {
 
   /** What is typed, ready to send; null for nothing. */
   get text(): string | null {
-    return sendable(this.emojis.toSend(this.box.value));
+    return sendable(this.emojis.toSend());
   }
 
   clear(): void {
-    this.box.value = "";
+    this.emojis.text = "";
     this.sync();
   }
 
@@ -100,8 +100,9 @@ export class MessageWriter {
 
   private sync(): void {
     this.button.disabled = this.sending || this.text === null;
-    this.counter.hidden = this.box.value.length < MESSAGE_LIMIT * 0.8;
-    this.counter.textContent = counterText(this.box.value);
+    const { text } = this.emojis;
+    this.counter.hidden = text.length < MESSAGE_LIMIT * 0.8;
+    this.counter.textContent = counterText(text);
     this.box.style.height = "auto";
     if (this.box.scrollHeight > 0) this.box.style.height = `${this.box.scrollHeight}px`;
   }
@@ -118,7 +119,7 @@ export class MessageWriter {
     this.sending = false;
     this.box.readOnly = false;
     if (reason === null) {
-      this.box.value = "";
+      this.emojis.text = "";
       this.emojis.close();
     } else {
       this.refusal.textContent = reason;
