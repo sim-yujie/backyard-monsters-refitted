@@ -8,6 +8,7 @@ import { coinAmount, coinWords } from "@/ui/events/coinUi";
 import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
+import { mistPercent } from "@/game/attack/mistText";
 import { brukkargPowersOf, MIST_SECONDS, ROOT_TOWER_NAME } from "@/game/combat/rules/brukkarg";
 import "@/ui/styles/eventYards.css";
 import "@/ui/styles/kit-modes.css";
@@ -125,7 +126,7 @@ export interface YardCardOptions {
 
 /** A yard's poison mist in a few words. */
 const mistNote = (baseid: string): string =>
-  `Mist: ${Math.round((brukkargPowersOf(baseid)?.mist ?? 0) * 100)}% health lost every ${MIST_SECONDS} seconds.`;
+  `Mist: ${mistPercent(brukkargPowersOf(baseid)?.mist ?? 0)}% health lost every ${MIST_SECONDS} seconds.`;
 
 /** Brukkarg War's top score: 25 waves and 5 yards (Flash's 5,025). */
 export const BRUKWAR_MAX_SCORE = 5_025;

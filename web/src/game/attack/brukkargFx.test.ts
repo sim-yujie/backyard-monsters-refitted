@@ -98,6 +98,7 @@ describe("the poison mist", () => {
 
   it("says its yard's own number, and marks who it poisons", () => {
     expect(mistWords(0.03)).toBe("Swamp mist: your monsters lose 3% health every 10 seconds. Slimeattikus is immune.");
+    expect(mistWords(0.025)).toContain("lose 2.5% health");
     expect(statusesOf({ misted: true } as CreepSnapshot).map((one) => one.effect.id)).toEqual(["poisoned"]);
     expect(statusesOf({} as CreepSnapshot)).toEqual([]);
   });

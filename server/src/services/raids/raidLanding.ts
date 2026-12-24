@@ -234,7 +234,9 @@ export const landRaid = (save: RaidLandingSave, raid: RaidLandingInput, now: num
   // monster is lost with a fallen Housing.
   const firedTraps = isWave ? [] : outcome.firedTraps;
   buildingDataHandler(buildingDataWithout(save.buildingdata as JsonObject, firedTraps), save as Save);
-  const health: BuildingHealthData = { ...outcome.health };
+  // A wave's catapult damage is repaired at once, for nothing (owner, 24 Dec 2026).
+  const left = (isWave ? outcome.leftWith : undefined) ?? outcome;
+  const health: BuildingHealthData = { ...left.health };
   if (isWave) for (const id of outcome.firedTraps) delete health[String(id)];
   save.buildingdata = withHealth(
     isWave
@@ -244,7 +246,7 @@ export const landRaid = (save: RaidLandingSave, raid: RaidLandingInput, now: num
   );
   save.buildinghealthdata = health;
   if (!isWave) save.champion = championsAfterDefence(save.champion, outcome.defenderChampions) ?? save.champion;
-  save.damage = storedDamage(outcome.damage) ?? save.damage;
+  save.damage = storedDamage(left.damage) ?? save.damage;
   const housing = isWave ? null : landHousingLoss(save, { before: healthBefore, after: health }, save, now);
 
   const buildingdata: BuildingDataMap = { ...save.buildingdata };

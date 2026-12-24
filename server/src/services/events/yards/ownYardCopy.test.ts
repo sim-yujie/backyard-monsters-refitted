@@ -174,7 +174,7 @@ describe("its Root Towers", () => {
       bunkers: forces.bunkers,
       defenderLevels: forces.defenderLevels,
       defenderChampions: forces.defenderChampions,
-      brukkarg: { twinTesla: true, burningLaser: true, mist: 0.05 },
+      brukkarg: { twinTesla: true, burningLaser: true, mist: 0.025 },
       log: { v: 1, seed: 7, events: [{ kind: "fling", t: 0, x: 700, y: 0, r: 100, monsters: { C5: 40 } }] },
     });
     expect(out.ticks).toBeGreaterThan(0);

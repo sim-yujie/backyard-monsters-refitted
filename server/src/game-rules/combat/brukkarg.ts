@@ -90,7 +90,7 @@ export const BRUKKARG_YARD_POWERS: Readonly<Record<string, BrukkargPowers>> = {
   "902": { burningLaser: true, mist: 0.02 },
   "903": { mist: 0.03 },
   "904": { twinTesla: true, burningLaser: true, mist: 0.04 },
-  "905": { twinTesla: true, burningLaser: true, mist: 0.05 },
+  "905": { twinTesla: true, burningLaser: true, mist: 0.025 },
 };
 
 /** The powers of yard `baseid`; undefined for any but Brukkarg War's. */

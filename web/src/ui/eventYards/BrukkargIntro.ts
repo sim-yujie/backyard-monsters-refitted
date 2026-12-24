@@ -19,7 +19,7 @@ import "@/ui/styles/kit-modes.css";
  * waves first).
  */
 export const BRUKKARG_INTRO_LINES: readonly string[] = [
-  "Hold off 25 waves. From wave 11 his catapult joins in: watch for the red circle!",
+  "Hold off 25 waves. From wave 11 his catapult joins in: watch for the red circle! Its damage is repaired after each wave.",
   "Every 5 waves won opens one of his 5 yards. Deal 90% damage to beat it.",
   "His yards hide new towers and poison mist. The last is a twisted copy of yours!",
 ];
