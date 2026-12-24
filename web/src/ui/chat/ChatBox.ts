@@ -564,12 +564,8 @@ export class ChatBox {
     this.input = document.createElement("input");
     this.input.type = "text";
     this.input.className = "chat-box__input";
-    // Room for codes, which count as two each; cutLine keeps the line itself to its length.
+    // Room for codes, which count as two each; the emoji field keeps the line itself to its length (cutLine).
     this.input.maxLength = LINE_STORED;
-    this.input.addEventListener("input", () => {
-      const cut = cutLine(this.input.value);
-      if (cut !== this.input.value) this.input.value = cut;
-    });
     this.input.placeholder = "Say something to the world…";
     this.input.setAttribute("aria-label", "Message to world chat");
     this.input.autocomplete = "off";
@@ -593,7 +589,7 @@ export class ChatBox {
     this.form.append(field, this.send);
     this.form.addEventListener("submit", (event) => {
       event.preventDefault();
-      if (options.session.say(this.emojis.toSend(this.input.value))) this.input.value = "";
+      if (options.session.say(this.emojis.toSend())) this.emojis.text = "";
     });
     this.input.addEventListener("keydown", (event) => {
       if (event.key === "Escape") this.setOpen(false);
@@ -936,7 +932,7 @@ export class ChatBox {
 
     this.input.disabled = !online;
     this.send.disabled = !online;
-    if (bounced && !this.input.value) this.input.value = bounced;
+    if (bounced && !this.input.value) this.emojis.text = bounced;
 
     if (this.picked && !online) this.pick(null);
     else this.renderPlayer();
