@@ -1,6 +1,6 @@
 import type { EntityManager } from "@mikro-orm/core";
 
-import type { YardEventDefinition } from "../../../game-data/events/yardEvents.js";
+import { yardEventByKey, type YardEventDefinition } from "../../../game-data/events/yardEvents.js";
 import {
   bonusNumberOf,
   EVENT_COPY_YARDS,
@@ -232,6 +232,28 @@ export const ensureYardCopy = async (
   const stored = await readYardCopy(em, userid, runId);
   if (stored) return stored as SaveData;
   return (await writeYardCopyOnce(em, userid, runId, copyOfOwnYard(template, save))) as SaveData;
+};
+
+/**
+ * A wave just won, in its landing's transaction: the one that opens the run's
+ * copy yard (Brukkarg War's 25th) takes the copy there and then, of the very
+ * yard that held (owner, 24 Dec 2026), so nobody can strip the yard first and
+ * then attack an easy copy. A player past that wave with no copy still gets
+ * one as the yard opens ({@link ensureYardCopy}).
+ */
+export const copyYardAfterWave = async (
+  tx: EntityManager,
+  userid: number,
+  runId: string,
+  eventKey: string,
+  wave: number,
+  save: Record<string, unknown>
+): Promise<boolean> => {
+  const event = yardEventByKey(eventKey);
+  if (!event?.wavesPerYard || !EVENT_COPY_YARDS[event.key]) return false;
+  if (wave !== event.wavesPerYard * mainYardCount(event.key)) return false;
+  await ensureYardCopy(tx, userid, runId, event.key, save);
+  return true;
 };
 
 /** The yard a landing replays over: the template, or the stored copy. */

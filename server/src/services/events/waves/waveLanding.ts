@@ -9,6 +9,7 @@ import { coinStore } from "../eventCoins.js";
 import { recordClear } from "../eventClears.js";
 import { storedCount } from "../../yard/decor.js";
 import type { RaidFightOutcome } from "../../raids/raidFight.js";
+import { copyYardAfterWave } from "../yards/yardEventGate.js";
 import { waveEventForRun } from "./waveRuns.js";
 import { waveBeaten } from "./wavePlan.js";
 import { waveProgressStore } from "./waveProgress.js";
@@ -116,6 +117,7 @@ export const landWave = async (
         if (given.raised) totem = { type: event.totemType, level: given.level, placed: given.placed };
       }
     }
+    if (counted) await copyYardAfterWave(tx, userid, record.run, record.event, record.wave, save as unknown as Record<string, unknown>);
     // The clear wave (WMI's 30): the run is cleared, its prize waits for the
     // player's pick. `beat` counts a wave once; the clear's key is the second guard.
     if (counted && event.clearWave === record.wave) {
