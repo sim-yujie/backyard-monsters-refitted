@@ -23,7 +23,29 @@ const problems = [];
 let video;
 try {
   const context = await browser.newContext({ viewport: { width: W, height: H }, recordVideo: { dir: out, size: { width: W, height: H } } });
-  await context.addInitScript(() => { try { localStorage.removeItem("bymr.look"); localStorage.setItem("bymr.quality", "high"); } catch {} });
+  await context.addInitScript(() => { try { localStorage.removeItem("bymr.look"); localStorage.setItem("bymr.quality", new URLSearchParams(location.search).get("q") ?? "high"); } catch {} });
+  // GPU=1: count what really goes to the graphics card (RGBA bytes, mipmaps noted).
+  if (process.env.GPU) await context.addInitScript(() => {
+    const seen = (globalThis.__uploads = []);
+    const size = (x) => [x?.naturalWidth || x?.videoWidth || x?.width || 0, x?.naturalHeight || x?.videoHeight || x?.height || 0];
+    for (const C of [globalThis.WebGL2RenderingContext, globalThis.WebGLRenderingContext]) {
+      if (!C) continue;
+      for (const name of ["texImage2D", "texStorage2D", "texSubImage2D"]) {
+        const old = C.prototype[name];
+        if (!old) continue;
+        C.prototype[name] = function (...a) {
+          let w, h;
+          if (name === "texStorage2D") [w, h] = [a[3], a[4]];
+          else if (a.length <= 7) [w, h] = size(a.at(-1));
+          else [w, h] = name === "texImage2D" ? [a[3], a[4]] : [a[4], a[5]];
+          seen.push([name, w, h]);
+          return old.apply(this, a);
+        };
+      }
+      const mip = C.prototype.generateMipmap;
+      C.prototype.generateMipmap = function (...a) { seen.push(["mip", 0, 0]); return mip.apply(this, a); };
+    }
+  });
   const page = await context.newPage();
   video = page.video();
   const t0 = Date.now();
@@ -33,7 +55,7 @@ try {
   page.on("response", (r) => { if (r.status() >= 400) problems.push(`${r.status()} ${r.url().slice(0, 160)}`); });
   const shot = (k) => page.screenshot({ path: `${out}${which}-${k}.png` });
   try {
-    await page.goto(`http://localhost:5511/${which === "3d" ? "?monsters3d=1" : ""}`);
+    await page.goto(`http://localhost:5511/?q=${process.env.QUALITY ?? "high"}${which === "3d" ? `&monsters3d=${process.env.TRIAL ?? "1"}` : ""}${process.env.EXTRA ?? ""}`);
     await page.getByRole("textbox", { name: "Email" }).fill("yardtester@test.com");
     await page.getByRole("textbox", { name: "Password" }).fill("Dev12345!");
     await page.getByRole("button", { name: "Play", exact: true }).click();
@@ -53,6 +75,7 @@ try {
         for (let i = 1; i <= SECONDS; i++) { await page.waitForTimeout(1000); if (i % 2 === 0) await shot(`t${String(i).padStart(2, "0")}`); }
       }
     }
+    if (process.env.GPU) writeFileSync(`${out}${which}-uploads.json`, JSON.stringify(await page.evaluate(() => globalThis.__uploads)));
   } catch (e) {
     console.error("FAILED", String(e).slice(0, 700));
     await shot("error").catch(() => {});
