@@ -240,7 +240,7 @@ describe("raid result popup", () => {
     expect(modal.querySelectorAll(".panel")).toHaveLength(1);
     expect(popup.querySelector(".panel__title")!.textContent).toBe("A Christmas Present");
     expect(popup.querySelector<HTMLImageElement>(".raid-result__splash")!.getAttribute("src")).toContain("C1-150.png");
-    for (const words of ["Dear Bob,", "You broke our giant Pokey!", "Merry Christmas from the Abunakki tribe", "Yard defended!", "95%"])
+    for (const words of ["Dear Bob,", "Noooo. Not our giant Pokey! We've worked on it all year long.", "Merry Christmas from the Abunakki tribe", "Yard defended!", "95%"])
       expect(popup.textContent).toContain(words);
     expect(popup.querySelector(".raid-result__reward")).toBeNull();
     expect(popup.querySelectorAll(".raid-result__actions button")).toHaveLength(1);
@@ -250,7 +250,7 @@ describe("raid result popup", () => {
     const { modal } = layers();
     raidResultPopup({ ...result(false), tribe: "wild" }, { price: 50, blocked: null, buy: vi.fn() }, () => {}, "Bob").mount(modal);
     const popup = modal.querySelector(".trap-letter.raid-result--poor")!;
-    for (const words of ["Never open a gift horse. Thank you for the loot.", "The wild monsters", "Defence failed", "−1,200", "2 repairing", "Repair now"])
+    for (const words of ["Never attack us again. We hope you learnt your lesson.", "The wild monsters", "Defence failed", "−1,200", "2 repairing", "Repair now"])
       expect(popup.textContent).toContain(words);
   });
 

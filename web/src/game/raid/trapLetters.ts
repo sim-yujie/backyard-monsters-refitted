@@ -7,7 +7,7 @@ import { TROJAN_TITLE } from "@/game/trojan/trojanText";
  * The closing letters of the two traps (beta 13, owner 24 Dec 2026: "feels a
  * bit abrupt after it ends"): every word of them, in one place. They take the
  * plain result's place after a Trojan Horse's or a Christmas present's fight
- * (`raidResultPopup`), with the same facts under them.
+ * (`raidResultPopup`), with the same facts under them. The four letters' lines are the owner's own.
  *
  * The horse's sender is always "the wild monsters", never a tribe
  * (`docs/design/trojan-horse.md` §6); the present's is the tribe it came from.
@@ -34,7 +34,7 @@ export const isTrapResult = (result: Pick<RaidResult, "tribe">): boolean =>
   result.tribe === TROJAN_TRIBE || result.tribe === GIFT_TRIBE;
 
 export const trapLetter = (
-  result: Pick<RaidResult, "tribe" | "defended" | "stolen" | "from">,
+  result: Pick<RaidResult, "tribe" | "defended" | "from">,
   playerName: string,
 ): TrapLetter => {
   const { defended } = result;
@@ -44,19 +44,17 @@ export const trapLetter = (
       ...words,
       title: GIFT_TITLE,
       lines: defended
-        ? "You broke our giant Pokey! We worked on it all year."
-        : "We hope you liked our present. Your yard did not.",
+        ? "Noooo. Not our giant Pokey! We've worked on it all year long."
+        : "We hope you liked our present. Your yard certainly did not.",
       signed: `Merry Christmas from the ${result.from ?? NO_SENDER} tribe`,
     };
   }
-  // Thanked for loot only when some was taken.
-  const looted = Object.values(result.stolen).some((amount) => amount > 0);
   return {
     ...words,
     title: TROJAN_TITLE,
     lines: defended
-      ? "That was supposed to work. We want our horse back."
-      : `Never open a gift horse.${looted ? " Thank you for the loot." : ""}`,
+      ? "Noooo. That was supposed to work. This won't be the last you hear from us."
+      : "Never attack us again. We hope you learnt your lesson.",
     signed: "The wild monsters",
   };
 };
