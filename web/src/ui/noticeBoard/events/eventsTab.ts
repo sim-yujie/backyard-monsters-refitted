@@ -19,6 +19,7 @@ import { ROOKIE_CLAIM_KEY, ROOKIE_TITLE, rookieNextText, rookiePassCard } from "
 import { WEEKEND_ICON, weekendAmount, weekendCheckinBlock } from "@/ui/events/weekendUi";
 import { eventsArt } from "@/ui/events/eventsArt";
 import { gameIcon } from "@/ui/gameIcon";
+import { harderMark } from "@/ui/waves/harderMark";
 import { YARD_GATE_EVERY } from "@/ui/waves/WaveScreens";
 import { closeBigView, openBig, openBigView, type BigView } from "../bigView";
 import { registerBoardTab, type BoardContext, type BoardTab, type PosterSpec } from "../contract";
@@ -248,6 +249,7 @@ const wavePoster = (ctx: BoardContext, source: EventsSource, event: EventView, v
         const won = Math.min(status.beaten, status.firstBonusWave - 1 || status.waves);
         const of = status.firstBonusWave - 1 || status.waves;
         waves.append(posterIcon("swords", 16), el("span", "nb-wave__count", `${won}/${of}`), progressBar(won, of));
+        if (status.harder) waves.append(harderMark());
         foot.append(waves);
       }
       const row = el("div", "nb-painted__row");

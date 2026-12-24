@@ -1,6 +1,7 @@
 import { HARDER_MARK, harderUntil } from "@/game/waves/brukkargLines";
 import { el } from "@/ui/dom";
 import { icon } from "@/ui/icons";
+import "@/ui/styles/waves.css";
 
 /**
  * The quiet mark beside the next wave's Start while the waves are harder (the

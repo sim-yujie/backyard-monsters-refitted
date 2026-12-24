@@ -89,7 +89,7 @@ describe("Brukkarg's talk", () => {
 
   it("a normal wave lost, or surrendered: one line on the result, no choice", async () => {
     for (const surrendered of [false, true]) {
-      show({ ...result(), wave: { ...result().wave!, wave: 7, beaten: false, surrendered, next: 7, talk: undefined } as WaveResult });
+      show({ ...result(), wave: { ...result().wave!, wave: 7, beaten: false, surrendered, next: 7, talk: undefined } as unknown as WaveResult });
       await flush();
       expect(talk()).toBeNull();
       expect(document.body.querySelector(".wave-result__gloat")?.textContent).toBe(BRUKKARG_LOST);
@@ -99,7 +99,7 @@ describe("Brukkarg's talk", () => {
   });
 
   it("after wave 25 a goodbye with one button, and nothing sent", async () => {
-    const { answer } = show({ ...result(), wave: { ...result().wave!, wave: 25, next: null, talk: undefined } as WaveResult });
+    const { answer } = show({ ...result(), wave: { ...result().wave!, wave: 25, next: null, talk: undefined } as unknown as WaveResult });
     expect(talk()?.textContent).toContain(BRUKKARG_GOODBYE.line);
     expect(talk()?.querySelectorAll(".inferno-popup__actions .btn")).toHaveLength(1);
     button(BRUKKARG_GOODBYE.reply).click();

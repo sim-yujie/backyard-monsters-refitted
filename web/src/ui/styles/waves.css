@@ -618,7 +618,7 @@
 .wave-result__harder {
   display: flex;
   justify-content: center;
-  margin: 10px 0 0;
+  margin: 8px 0;
 }
 
 /* Brukkarg's one line on a lost normal wave. */
