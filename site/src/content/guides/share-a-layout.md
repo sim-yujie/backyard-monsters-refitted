@@ -2,7 +2,7 @@
 title: Share a layout
 description: Turn your yard layout into a code in the Yard Planner, and paste a friend's code to see their layout over your own yard.
 topic: Your yard
-order: 7
+order: 8
 icon: /images/guides/blueprints-card.webp
 updated: 2026-12-23
 ---

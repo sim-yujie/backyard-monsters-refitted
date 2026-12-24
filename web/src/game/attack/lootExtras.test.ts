@@ -16,6 +16,11 @@ describe("the server's loot extras on shown loot", () => {
     expect(withLootExtras(loot, { goo: 25 })).toEqual({ r1: 5_000, r2: 33, r3: 0, r4: 126 });
   });
 
+  it("stops at the most an outpost pays, before the alliance's change", () => {
+    const big = { r1: 10_200_000, r2: 5_214_763, r3: 0, r4: 0 };
+    expect(withLootExtras(big, { alliance: -26.75, most: 10_000_000 })).toEqual({ r1: 7_325_000, r2: 3_819_814, r3: 0, r4: 0 });
+  });
+
   it("changes nothing without extras", () => {
     expect(withLootExtras(loot, undefined)).toBe(loot);
   });

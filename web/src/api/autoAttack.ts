@@ -29,8 +29,18 @@ export interface PlanSummary {
   /** Unix seconds. */
   readonly recordedAt: number;
   readonly monsters: Readonly<Record<string, number>>;
-  /** Each champion it flings, at the level and power level it fights at now. */
-  readonly champions: readonly { readonly t: number; readonly l: number; readonly pl?: number }[];
+  /**
+   * Each champion it flings, at the level and power level it fights at now,
+   * with its health now and at full. Health is absent from an older server and
+   * for a champion the player no longer has.
+   */
+  readonly champions: readonly {
+    readonly t: number;
+    readonly l: number;
+    readonly pl?: number;
+    readonly hp?: number;
+    readonly max?: number;
+  }[];
   /** Bomb ids, in order. */
   readonly bombs: readonly string[];
   /** It used siege weapons, which are not repeated. */

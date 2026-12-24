@@ -102,7 +102,17 @@ export class IncomePrediction {
   private base: Resources;
   private shown = Number.NaN;
 
-  constructor(buildingresources: BuildingResources | null | undefined, resources: Resources | undefined) {
+  /**
+   * @param factor - The alliance's production factor (`productionFactorOf`):
+   *   the server pays each interval times this, rounded down (`payAutobank`).
+   *   Left out, a Fortress player's pool climbed 5% too fast and dropped back
+   *   at every answer (owner, 24 Dec 2026).
+   */
+  constructor(
+    buildingresources: BuildingResources | null | undefined,
+    resources: Resources | undefined,
+    private readonly factor = 1,
+  ) {
     this.income = outpostIncomeOf(buildingresources);
     this.base = resources ?? {};
   }
@@ -152,6 +162,7 @@ export class IncomePrediction {
     const { owed, ticks } = autobankTicks(this.income.rate, this.income.t, now, overdriveUntil);
     if (ticks === this.shown) return null;
     this.shown = ticks;
+    if (this.factor !== 1) for (const key of RESOURCE_KEYS) owed[key] = Math.max(0, Math.floor(owed[key] * this.factor));
     return creditUpTo(this.base, owed, cap);
   }
 }

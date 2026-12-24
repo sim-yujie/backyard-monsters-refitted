@@ -4,14 +4,14 @@ description: Where to find attack reports and claim your daily Shiny.
 topic: Start here
 order: 3
 icon: /images/guides/noticeboard-card.webp
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 ## Open the Notice Board
 
 <img class="illustration" src="/images/yard/board.webp" alt="" loading="lazy">
 
-Tap **Board** on the right of the screen. Choose **See all attacks** for attack reports. Private messages are in **chat**.
+Tap **Board** on the right of the screen. Choose **See all attacks** for attack reports. Private messages are in [chat](/guides/messages/).
 
 - It opens by itself on your first visit of each day after Bob’s guided start (UTC).
 - Something new later that day makes the button glow, and its poster gets a **NEW** stamp. The board does not open again by itself.
@@ -26,6 +26,12 @@ Tap **Board** on the right of the screen. Choose **See all attacks** for attack 
 - **Daily quests:** tap a quest to swap it for another. You get one free swap a day. A finished quest glows: tap it to claim its reward. Finish them all for the bonus.
 - **Weekly quests:** 3 a week, with a chest for all 3. They reset on Monday at 00:00 UTC; daily quests at 00:00 UTC each day.
 - **Alerts:** your last 20 alerts (attacks on your yards, finished builds, unlocks, hatches, training and research). Each is a short headline with small pictures of the buildings or monsters and a count (x3); tap a picture to open that building. Alerts of the same kind on one yard within an hour join into one. Classic shows the same pictures as Modern. **Mark all read** clears the dots.
+
+## See all attacks
+
+On **Today**, tap **See all attacks** for every attack on your yards in the last 14 days, with the damage and what was taken. **Replay** shows the fight. **Revenge** starts an attack on that player. You only see the buttons you can use.
+
+<img class="narrow" src="/images/guides/attacks-on-you.webp" alt="The Attacks on you window with Replay and Revenge buttons" width="720" height="759" loading="lazy">
 
 ## Events
 
@@ -42,10 +48,12 @@ Every event is a poster: the ones running now, with a button to take part, and a
 | Looking for | Where to go |
 | --- | --- |
 | Attack reports | **Board**, then **See all attacks** |
-| Private messages | Open **chat** |
+| Private messages | Open **chat**, then **Messages** |
 | Quests and alerts | **Board**, then **Today** |
 | Events | **Board**, then **Events** |
 | Monster buildings | Tap the building to open its own window |
 | Yard Planner | **Layout** |
 | Music and sound effects | Tap your picture at the top left |
+| Larger buttons | **Settings**, **Look and sound**, then **HUD size** (115% or 130%) |
+| Zoom, sound and full screen buttons | **Settings**, **Look and sound**, then **View buttons** |
 | Goals | **More**, then **Goals** |

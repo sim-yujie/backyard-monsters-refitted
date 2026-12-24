@@ -1432,7 +1432,7 @@ html[data-hud="new"][data-skin]:not(#_) section.chat-box.chat-box--ticker.chat-b
    tabs beside it on the head's row (short of the close disc), and Global's
    English line only on a phone's full sheet (the input still says where
    the words go). */
-@media (min-width: 621px) and (max-height: 700px), (max-width: 620px) and (max-height: 719px) {
+@media (min-width: 621px) and (max-height: 700px), (max-width: 620px) and (max-height: 791.98px) {
   :root[data-skin="scrap"] section.chat-box.chat-box--ticker.chat-box--open {
     --skin-frame-width: 32px;
     --skin-edge: 15px;
@@ -1536,7 +1536,7 @@ html[data-hud="new"][data-skin]:not(#_) section.chat-box.chat-box--ticker.chat-b
 
 /* An upright phone under Safari's bars: the tabs need the head's whole row,
    so the sign steps aside (the tabs and the grip say what the sheet is). */
-@media (max-width: 620px) and (max-height: 719px) {
+@media (max-width: 620px) and (max-height: 791.98px) {
   :root section.chat-box.chat-box--ticker.chat-box--open .chat-box__title {
     display: none;
   }

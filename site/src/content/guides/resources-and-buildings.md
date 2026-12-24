@@ -2,9 +2,9 @@
 title: Resources and buildings
 description: "If your workers are free but you still can’t build, check your storage and Town Hall."
 topic: Your yard
-order: 4
+order: 5
 icon: /images/monsters/C12.webp
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 ## The four resources
@@ -25,7 +25,7 @@ Each harvester stops when it’s full. Tap **Collect all** to empty them before 
 | Twigs | Twig Snapper | Buildings and upgrades |
 | Pebbles | Pebble Shiner | Buildings and upgrades |
 | Putty | Putty Squisher | Unlocking monsters in the Locker |
-| Goo | Goo Factory | Hatching monsters |
+| Goo | Goo Factory | Hatching monsters and [Goo Jam](/guides/goo-jam/) |
 
 ## Storage
 

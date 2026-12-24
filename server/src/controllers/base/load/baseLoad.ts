@@ -285,7 +285,8 @@ export const baseLoad: KoaController = async (ctx) => {
   const yardOwner = baseSave.saveuserid;
   const lootExtras = attacking
     ? await lootExtrasOf({ baseid, type: baseSave.type }, userSave.mapversion, getCurrentDateTime(), () =>
-        attackLootPercent(postgres.em, user.userid, yardOwner)
+        attackLootPercent(postgres.em, user.userid, yardOwner),
+        attackerLevel
       )
     : undefined;
 
