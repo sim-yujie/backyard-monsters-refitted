@@ -50,9 +50,8 @@ def crop_even(two):
     return two.crop((2 * x0, 2 * y0, 2 * (x0 + w), 2 * (y0 + h))), x0 - 160, y0 - 160
 
 
-def shadow(design, state):
+def shadow(pts, reach):
     """Soft shadow on white, falling to the right and a little down, as the horse's and the Town Hall's do."""
-    pts, reach = GROUND[design][state]
     N, S = 400, 4
     pts = [(p[0] + 200, p[1] + FOOT + 160) for p in pts]
 
@@ -79,7 +78,7 @@ if __name__ == "__main__":
     rows = {}
     for d in "abc":
         for st in ("closed", "open"):
-            sh, sx, sy = shadow(d, st)
+            sh, sx, sy = shadow(*GROUND[d][st])
             sh.save(OUT / f"{d}-{st}-shadow.jpg", quality=95, subsampling=0)
             for look in SHEET:
                 two, x, y = crop_even(picture(d, st, look, 2))

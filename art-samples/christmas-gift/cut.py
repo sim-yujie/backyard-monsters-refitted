@@ -35,12 +35,13 @@ def key(rgb):
     return np.dstack([out, a * 255]).round().astype(np.uint8)
 
 
-(HERE / "cut").mkdir(exist_ok=True)
-for name in sys.argv[1:]:
-    sheet = np.array(Image.open(HERE / name / "sheet.png").convert("RGB"))
-    assert sheet.shape == (1024, 1536, 3), sheet.shape
-    for r, state in enumerate(("closed", "open")):
-        for c, design in enumerate("abc"):
-            im = Image.fromarray(key(sheet[r * 512:r * 512 + 512, c * 512:c * 512 + 512]), "RGBA")
-            im.save(HERE / "cut" / f"{name}-{design}-{state}.png")
-            print(name, design, state, im.getchannel("A").point(lambda v: 255 * (v > 40)).getbbox())
+if __name__ == "__main__":
+    (HERE / "cut").mkdir(exist_ok=True)
+    for name in sys.argv[1:]:
+        sheet = np.array(Image.open(HERE / name / "sheet.png").convert("RGB"))
+        assert sheet.shape == (1024, 1536, 3), sheet.shape
+        for r, state in enumerate(("closed", "open")):
+            for c, design in enumerate("abc"):
+                im = Image.fromarray(key(sheet[r * 512:r * 512 + 512, c * 512:c * 512 + 512]), "RGBA")
+                im.save(HERE / "cut" / f"{name}-{design}-{state}.png")
+                print(name, design, state, im.getchannel("A").point(lambda v: 255 * (v > 40)).getbbox())
