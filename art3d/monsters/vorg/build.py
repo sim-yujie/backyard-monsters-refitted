@@ -82,9 +82,9 @@ def plumage():
 
 def palette():
     global gold, steel, scale, ivory, shell, black, wing, eye, patina, socket, ridge
-    gold = wash("Crown", "efef74", "aa9d27", "4f4014")
+    gold = wash("Crown", "fdf987", "b09f22", "33260a")
     scale = wash("Scutes", "c4b84c", "79702d", "372916")
-    steel = wash("Quill", "b1ccdc", "394963", "1a1a2e")
+    steel = wash("Quill", "d6eef9", "3a4b70", "0c0b18")
     shell = wash("Mask", "75949d", "26303d", "172329")
     ridge = wash("Boss", "c6e3e1", "6a8184", "283139")
     black = wash("Tarsus", "404052", "111124", "11101c")
@@ -107,7 +107,7 @@ def palette():
         node, mix = paint._brushes(tree)
         v = node("SeparateXYZ", {0:node("TexCoord", {}, "Generated")}, "Z")
         edge = node("MapRange", {"Value":v, "From Min":.68, "From Max":.96,
-                                 "To Max":.60}, interpolation_type="SMOOTHSTEP")
+                                 "To Max":.88}, interpolation_type="SMOOTHSTEP")
         tint = rgb("f8e955" if mat == gold else "afd5f2")
         slot = tree.nodes["Principled BSDF"].inputs["Emission Color"]
         tree.links.new(mix(slot.links[0].from_socket, (*tint, 1), edge), slot)
@@ -171,14 +171,14 @@ def follow_turn(obj, prop, axis, expression):
 
 
 def armour():
-    sweep(body, scale, [(-10, 0, -1.6, 1), (-8, 0, -1, 4.2), (-4, 0, 0, 6, 5),
+    sweep(body, scale, [(-10, 0, -1.6, 1), (-8, 0, -.8, 5.3, 4.9), (-4, 0, 0, 6.5, 5.8),
                       (2, 0, 1, 6.5, 6.6), (7, 0, .6, 5, 5), (10, 0, 0, 2)], smooth=2)
     # Imbricated rows wrapping the abdomen, terminating in a pointed tail.
     for j in range(5):
         x = 6-3.12*j
         for i in range(-4, 5):
             t = i*.53
-            r = 1-.057*(j-2)**2
+            r = 1-(.057 if j < 2 else .018)*(j-2)**2
             plate = link("Flank", body, (x+.55*(i%2), 5.92*r*sin(t), 5.55*r*cos(t)+1-.5*j))
             plate.rotation_euler.x = -t
             sweep(plate, scale,
@@ -188,9 +188,9 @@ def armour():
     for j in range(3):
         for i in range(-1, 2):
             y = i*(2.55-.4*j)
-            z = 2-2.25*j-.77*abs(i)
+            z = 2.3-2.3*j-1.05*abs(i)
             sweep(body, gold if j == 0 or i == 0 else scale,
-                  [(-7, y, z, 1.54), (-8.6, y, z, 2, 1.76), (-9.5, y, z-.27, 1.55, 1.4),
+                  [(-7, y, z, 1.7), (-8.9+.8*abs(i), y, z, 2.15, 1.9), (-10+1.1*abs(i), y, z-.27, 1.65, 1.5),
                    (-10.6+.72*abs(i)+.32*j, y, z-1.24, .12)], smooth=1, grooves=.11)
     # Shoulder to rump. Each station carries one median plate and a fan of quills.
     for j, (x, z, reach, top) in enumerate([
