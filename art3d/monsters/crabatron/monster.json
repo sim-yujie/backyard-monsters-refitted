@@ -1,0 +1,6 @@
+{
+  "id": "C10", "output": "crabatron-3d", "ppu": 9.15,
+  "groundX": 28.1, "groundY": 30.15, "elevation": 25, "bias": 15,
+  "lights": {"key": 0.67, "fill": 0.72, "rim": 0.90},
+  "portraitCol": 10, "heroWidth": 4.15
+}
