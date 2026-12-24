@@ -36,7 +36,7 @@ export const BETA_13: ChangelogRelease = {
     {
       image: artUrl("/whats-new/beta13-move.webp"),
       title: "Moving your main yard",
-      text: "It costs 30M of each resource, plus 1% for each outpost you own. With an invitation, both players pay 15M plus 1% for each of their own outposts.",
+      text: "It costs 30M of each resource, plus 1% for each outpost you own. With an invitation, each player pays 15M of each, plus 1% for each of their own outposts.",
     },
     {
       image: artUrl("/whats-new/beta13-traps.webp"),
@@ -71,7 +71,7 @@ export const BETA_13: ChangelogRelease = {
     {
       image: artUrl("/whats-new/beta13-hud.webp"),
       title: "A main screen that is easier to read",
-      text: "Button names are larger and no longer slanted. In Settings, HUD size makes everything up to 130% as large, and View buttons adds zoom, sound and full screen.",
+      text: "Button names are larger and no longer slanted. In Settings, HUD size makes the buttons, resources and chat larger, and View buttons adds zoom, sound and full screen.",
     },
   ],
 };
