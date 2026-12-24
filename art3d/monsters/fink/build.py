@@ -2,6 +2,7 @@
 from math import cos, sin, pi, tau, radians
 import bpy
 from mathutils import Vector as V
+from mathutils.kdtree import KDTree
 import paint
 
 
@@ -31,7 +32,7 @@ def skin(name, bright, mid, low):
 
 def palette():
     global gold, amber, rose, wine, violet, green, mint, bone, blue, cyan
-    gold = skin('Honey', 'f0c548', 'a57014', '4c260a')
+    gold = skin('Honey', 'ffc14c', 'aa5e1a', '532009')
     amber = skin('Underfold', 'daa13e', '753617', '300e20')
     rose = skin('Gill', 'ffb2be', 'f05f82', '811436')
     wine = skin('Throat', '511532', '260c20', '130719')
@@ -40,7 +41,8 @@ def palette():
     mint = skin('Cuff', 'b6df94', '38723d', '104134')
     bone = skin('Horn', 'f1e6b5', 'a4965f', '4c491d')
     blue = skin('Deep sea', '2789a2', '053453', '030e24')
-    cyan = skin('Edge', '78e7ed', '047291', '03223c')
+    cyan = skin('Edge', '39c5e4', '056f8f', '061e41')
+    wash(cyan, 'glaze', '88ffff')
 
 
 def surface(parent, name, mat, rings, n, closed=False, caps=True):
@@ -141,56 +143,106 @@ def pigment(obj, name, values):
     attr.data.foreach_set('value', values)
 
 
+def furrows():
+    # Winding channels in a flattened map of the dome. Short branches end
+    # inside longer hairpins so the intervening folds wrap around each other.
+    lines = [
+        [(-1,-1),(0,-2),(1,-1),(0,1),(1,2)],
+        [(-11,0),(-8,1),(-7,3),(-5,3),(-4,1),(-2,1),(-1,3),(1,4),(0,6),(-2,6)],
+        [(-10,-2),(-7,-1),(-6,1),(-5,-1),(-3,-1),(-2,-3),(0,-4),(0,-6),(-3,-6),(-4,-8)],
+        [(-9,5),(-7,6),(-6,5),(-3,5),(-3,3)],
+        [(-6,9),(-5,7),(-2,8),(1,8),(3,6),(3,4),(5,4),(6,6),(5,8)],
+        [(0,11),(4,10),(7,8),(8,5),(7,3),(8,2),(11,2)],
+        [(-9,-5),(-7,-3),(-5,-4),(-4,-3)],
+        [(-7,-8),(-6,-6),(-5,-6)],
+        [(-3,-10),(-1,-8),(2,-8),(2,-4),(4,-4),(5,-6)],
+        [(2,-11),(5,-9),(7,-6),(6,-4),(7,-3),(10,-4)],
+        [(10,0),(9,-1),(11,-2)],
+    ]
+    points = [p for line in lines for p in spline([(x,y,0) for x,y in line],24)]
+    tree = KDTree(len(points))
+    for i,p in enumerate(points):
+        tree.insert(p,i)
+    tree.balance()
+    return tree
+
+
 def carapace():
     # An annulus lofted from a recessed opening to a scalloped edge.
     n, m = 256, 108
     def ring(t, f, height):
         bump = .33*sin(10*t+.75)+.22*sin(19*t)
-        x = 2.25-3.36*f + (2.51+f*(6.02+bump))*cos(t)
-        y = (2.64+f*(5.88+bump))*sin(t)
+        x = 3.2-4.7*f + (3.08+f*(6.15+bump))*cos(t)
+        y = (3.49+f*(5.89+bump))*sin(t)
         z = height + f*(.29*sin(10*t)+.16*cos(19*t))
         return V((x,y,z))
 
-    shell = skin('Ochre', 'dcae38', '8a6114', '55300c')
-    wash(shell, 'ridge', 'ffdf62')
-    wash(shell, 'valley', '6b3a10')
+    channels = furrows()
+    shell = skin('Ochre', 'e69c32', '914914', '502009')
+    wash(shell, 'ridge', 'ffd25c')
+    wash(shell, 'valley', '55200b')
     mantle = surface(body,'Labyrinth',shell,m+1,n,caps=False)
     pts, dark, pale = [], [], []
     for j in range(m+1):
         f = 1-j/m
         for i in range(n):
             t = tau*i/n
-            # Fluid channels curve around the sockets of the rim spines.
-            g = f + .061*sin(6*t+f*5) + .022*cos(15*t-7*f)
-            a = tau*(g*(4.54-1.48*cos(t))+.15*sin(4*t+9*f))
-            trough = (.5+.5*cos(a))**2
-            crest = (.5-.5*cos(a))**2
             p = ring(t,f,0)
-            radius = ((p.x+1.1)**2 + p.y**2)/76
-            crown = 4.46-3.61*radius
-            p.z += crown - .48*trough
+            # Follow the scallops at the skirt and flatten the front socket.
+            x,y = p.x+1.5,p.y
+            rim = ring(t,1,0)
+            radius2 = (x*x+y*y)/((rim.x+1.5)**2+rim.y**2)
+            lift = max(0,1-radius2)**.61
+            scale = 1.23-.24*lift
+            distance = channels.find((scale*x,scale*y,0))[2]
+            fold = 1 - max(0,1-distance/1.38)**2
+            shoulder = min(1,f*(4.6-1.7*cos(t)))
+            shoulder = shoulder**2*(3-2*shoulder)
+            blend = shoulder*min(1,(1-f)*25)
+            crown = .78 + 6.77*lift + blend*(.89*fold-.45)
+            p.z += (4.48-1.21*cos(t))*(1-shoulder) + shoulder*crown
             pts.append(p)
-            dark.append(.84*trough)
-            pale.append(.7*crest*(1-.78*radius))
+            dark.append(.93*blend*(1-fold))
+            pale.append(.61*blend*fold**4*(.54+.46*lift))
     pigment(fill(mantle, pts),'valley',dark)
     pigment(mantle,'ridge',pale)
 
     for name,mat,profile in [
-        ('Lip',gold,[(.9,.52),(.945,.95),(1.02,.91),(1.04,.66),(1.02,.32),(.91,.12)]),
+        ('Lip',gold,[(.9,.52),(.967,1.38),(1.02,1.29),(1.055,.84),(1.02,.23),(.91,.12)]),
         ('Skirt',amber,[(.97,.95),(1,.1),(.95,-1.27),(.75,-2.25),(.35,-2.75),(-.12,-2.62)]),
-        ('Well',wine,[(-.22,.27),(.03,1.6),(.03,3),(.01,3.22),(-.025,3.16),(-.18,2.42)]),
-        ('Collar',amber,[(.055,2.72),(.07,3.21),(.032,3.7),(-.025,3.7),(-.062,3.34),(-.04,2.95)])]:
-        profile = list(reversed(profile)) if name in ('Lip','Skirt') else profile
+        ('Well',wine,[(.37,-.47),(.97,1.6),(.98,3.8),(.86,4.43),(.76,3.96),(.59,2.42)]),
+        ('Collar',gold,[(1,3.98),(1.11,4.47),(1,4.96),(.87,4.97),(.8,4.55),(.87,4.15)])]:
+        socket = name in ('Well','Collar')
+        if not socket:
+            profile = list(reversed(profile))
         obj = surface(body,name,mat,len(profile),n,closed=name != "Skirt")
-        fill(obj,[ring(tau*i/n,f,z+.13*sin(7*tau*i/n)) for f,z in profile for i in range(n)])
-    for i in range(23):
-        t = tau*i/23
-        h = (1.03-.28*cos(t))*(1 if i%2 else .71)
+        pts = []
+        for f,z in profile:
+            for i in range(n):
+                t = tau*i/n
+                height = z+.13*sin(7*t)
+                if socket:
+                    pts.append((3.2+3.08*f*cos(t),3.49*f*sin(t),height-1.21*f*cos(t)))
+                else:
+                    pts.append(ring(t,f,height))
+        fill(obj,pts)
+    for i in range(18):
+        t = tau*i/18
+        h = (1.36-.51*cos(t))*(1 if i%2 else .72)
         d = V((cos(t),sin(t),0))
-        p = ring(t,.94,.79)
+        p = ring(t,.995,.9)
         sweep(body,gold,[(*p,.54*h),(*(p+V((0,0,.39*h))),.43*h),
                          (*(p+d*.19*h+V((0,0,.94*h))),.2*h),
-                         (*(p+d*.43*h+V((0,0,1.42*h))),.015)],name='Thorn')
+                         (*(p+d*.69*h+V((0,0,1.42*h))),.015)],name='Thorn')
+    # Shorter row along the high back edge, clear of the legs.
+    for i in range(7):
+        t = pi+(i-3)*.38
+        h = 1.78+.39*cos(3*i)
+        d = V((cos(t),sin(t),0))
+        p = V((-1.5,0,5.3))+d*6.09
+        sweep(body,gold,[(*p,.84),(*(p+V((0,0,.42*h))),.64),
+                         (*(p+d*.33+V((0,0,.81*h))),.31),
+                         (*(p+d*.56+V((0,0,1.25*h))),.014)],name='Spine')
     pod(body,amber,(-1,0,-1.2),(7.6,8,2.41),flutes=12)
 
 
@@ -273,7 +325,7 @@ def build():
                          [segment(mint,5,'Cuff') for _ in range(3)]))
         for i in range(2):
             blades.append((s,i,tube(root,blue,7,'Arm',n=24,ribs=3),
-                           tube(root,cyan,6,'Sickle',flat=.87,n=24),
+                           tube(root,cyan,6,'Sickle',axis=(0,0,1),flat=.87,n=24),
                            [tube(root,blue,3,'Barb') for _ in range(3)],
                            tube(root,blue,5,'Knuckle',n=24),
                            pod(root,blue,(0,0,0),(.96,.99,.99),'Hinge')))
@@ -293,7 +345,7 @@ def legs(walk, brace, yaw, attack):
         # Fan the far claws beyond the shell in profile.
         far = max(0,s*cos(yaw))**5
         near = max(0,-s*cos(yaw))**4
-        dx = [8.32*far,0,-4.64*far+3.52*near][i]
+        dx = [4.2*far,0,-3.46*far+1.54*near][i]
         if i == 0:
             dx -= .98*far*max(0,stride)
         if i == 2:
@@ -335,52 +387,66 @@ def arms(bob, swing, attack, yaw):
         return V((x*cos(yaw)+depth*sin(yaw), depth*cos(yaw)-x*sin(yaw), z))
 
     for s,i,arm,blade,barbs,knuckle,hinge in blades:
-        y = s*(1.58+3.1*i)
-        anchor = mount((5.24,y*.968,-.37))
-        elbow = V((9.12,y,3.18+bob*.31))
-        joint = V((9.68-i*1.24+swing,y+s*(.98-.61*i),12.36-i*1.28+bob+s*swing))
-        points = [V((11.1-i*1.4+swing,y*(1.32 if i else 1.15),11.9-i*1.4+bob)),
-                  V((13.1-i*1.1+swing,y*(1.45 if i else .97),8.3-i+bob)),
-                  V((13.9-i+swing,y*(1.18 if i else 1.16),4.48-i+bob)),
-                  V((13.56-i+swing,y*(.86 if i else 1.67),2.85-i+bob))]
+        y = s*(2.16+3.66*i)
+        anchor = mount((5.24,y*.88,-.37))
+        elbow = V((10.7-i*1.65,s*(3.65+4.72*i),4.25+bob*.31))
+        joint = V((10.3-i*1.65+swing,s*(2.42+3.73*i),12.62-i*1.02+bob+s*swing))
+        points = [V((x+swing,s*lat,z+bob)) for x,lat,z in (
+            [(11.7,3.55,12.23),(14.45,4.68,8.8),(15.88,4.66,3.9),(15.58,3.32,.55)] if not i else
+            [(9.78,7.55,11.31),(11.84,9.73,7.96),(13.04,10.17,3.24),(12.94,9,.54)])]
+        # Let the far outer sickle reach past its partner in three-quarter views.
+        if attack not in (1,2,3):
+            fan = max(0,s*cos(yaw))*max(0,-sin(yaw))*(.82 if i else -.93)
+            joint.x += 1.46*fan
+            elbow.x += 1.46*fan
+            for j,point in enumerate(points):
+                point.x += (1.82+.55*j)*fan
+                point.y += s*.62*fan
         if attack == 1 and i:
-            anchor = raised(s*5.68-1.4*cos(yaw), 1.34-1.4*sin(yaw), 10.38+1.15*s*cos(yaw))
-            elbow = raised(s*9.84, 1.5, 15.04)
-            joint = raised(s*9.06, 1.1, 19.66)
+            anchor = raised(s*5.68-1.4*cos(yaw), 1.34-1.4*sin(yaw), 8.78+1.15*s*cos(yaw))
+            elbow = raised(s*8.61, .4, 10.48)
+            joint = raised(s*9.52, .1, 16.36)
             points = [raised(s*x, depth, z) for x,depth,z in
-                      [(10.52,.38,19.78),(12.62,-.53,18.5),(14.22,-1.48,16.18),(14.94,-1.64,13.16)]]
+                      [(11.12,-.38,16.51),(13.42,-.93,15.5),(15.32,-1.48,13.18),(16.64,-1.64,10.16)]]
+            front = max(0,-sin(yaw))
+            joint.z -= 2*front
+            for point in points:
+                point.z -= 2*front
         elif attack == 1:
-            joint = V((9.8,2.4*s,11.56))
+            elbow = V((8.8,y,3.18+bob*.31))
+            joint = V((9.8,3.92*s,12.56))
             points = [V((x,s*lat,z)) for x,lat,z in
-                      [(11.18,3.47,11.12),(12.62,4.18,8.32),(13.2,3.77,5.9),(13.02,2.48,3.14)]]
+                      [(11.18,5.47,12.12),(12.62,6.18,9.32),(13.2,5.77,5.9),(13.02,3.48,2.14)]]
         elif attack in (2,3):
             reach = attack-2
             elbow = V((7.38-i*.9,y+s*i*.28,2.52))
-            joint = V((8.02+.79*reach-i*.65,s*(4.96+i*1.9),8.55-2.84*i-.55*reach))
+            joint = V((8.02+.79*reach-i*.65,s*(4.96+i*1.9),9.45-2.84*i-.55*reach))
             points = [joint+V((x,s*lat,z)) for x,lat,z in
-                      [(1.71,.34,-.07),(4.17,.12,-.86),(6.12,-.67,-2.76),(7.36,-2.32,-5.73)]]
+                      [(1.71,.34,-.07),(4.17,.12,-.86),(6.92,-.67,-3.1),(8.58,-2.32,-7.74)]]
             if i:
-                points[-1].z += 1.69
+                points[-1].z += 1.99
+        points[-1].z = max(.32,points[-1].z)
         hinge.location = joint
         direction = (points[0]-joint).normalized()
         v = (joint-elbow).normalized()
         bicep = anchor.lerp(elbow,.6)
         if attack == 1 and i:
             bicep += raised(s*.34,0,.22)
-        arm([(*anchor,1.21),(*bicep,1.24),(*elbow,1.29),
-             (*(elbow+v*1.24),1.12),(*elbow.lerp(joint,.55),.94),
-             (*(joint-direction*.58-v*.64),.92),(*joint,.79)])
-        knuckle([(*(elbow+v*z),r) for z,r in [(.25,1.05),(.61,1.37),(.87,1.42),(1.1,1.29),(1.32,.98)]])
+        arm([(*anchor,1.08),(*bicep,1.05),(*elbow,1.11),
+             (*(elbow+v*1.24),.89),(*elbow.lerp(joint,.55),.72),
+             (*(joint-direction*.58-v*.64),.77),(*joint,.79)])
+        knuckle([(*(elbow+v*z),r*.79) for z,r in [(.25,1.05),(.61,1.37),(.87,1.42),(1.1,1.29),(1.32,.98)]])
         path = [(*(joint-direction*.56),.76),(*joint,.94)] + [
-            (*p,r) for p,r in zip(points,[1.04,.94,.52,.018])]
+            (*p,r) for p,r in zip(points,[1,.88,.54,.018])]
         surface_obj = blade(path)
         if 'crease' not in surface_obj.data.attributes:
-            shade(surface_obj,[.84*(.5+.5*cos(tau*k/8+.7))**1.85 for k in range(21*24)])
+            shade(surface_obj,[.66*(.5-.5*cos(tau*k/24))**2 for k in range(21*24)])
+            pigment(surface_obj,'glaze',[.8*max(0,cos(tau*k/24))**18 for k in range(21*24)])
         line = spline(path,4)
         for j,barb in zip((9,12,15),barbs):
             p = line[j].xyz
             tangent = (line[j+1]-line[j-1]).xyz.normalized()
-            inward = V((tangent.z,.58*s,-tangent.x))
+            inward = V((tangent.z,-.87*s,-tangent.x))
             if attack == 1 and i:
                 local = tangent.x*cos(yaw)-tangent.y*sin(yaw)
                 inward = raised(tangent.z*s,-.38,-s*local)
@@ -397,15 +463,19 @@ def set_view(scene):
     row_name, phase = current
     yaw = root.parent.rotation_euler.z if root.parent else 0
     # Ease the sweeping arc through the rear headings on the two extended poses.
-    offset = 0
+    offset = .11*max(0,sin(yaw))**2
     if row_name == 'attack' and round(phase*5) in (2,3):
-        offset = .105*sin(2*yaw)*max(0,sin(yaw))
+        offset = .19*max(0,sin(yaw))**2 + .105*sin(2*yaw)*max(0,sin(yaw))
     root.rotation_euler.z = offset
     yaw += offset
     # Keep a clear profile, then turn the cheek toward the rear approaches.
     head.rotation_euler.z = -.03*cos(yaw) - .73*sin(2*yaw)*max(0,sin(yaw))**2
-    head.scale = (1.15,1,1.04)
+    head.scale = (.92,.84,.91)
 
+    # The painting lets the face lead the turn into and out of the back view.
+    rear = max(0,sin(yaw))
+    lean = 3.3*rear*cos(yaw)**2
+    look = 2.1*rear**3
     wave = tau*phase
     walk, attack = None, None
     rise = drift = brace = blink = roll = 0
@@ -416,7 +486,7 @@ def set_view(scene):
         drift = .48*sin(wave)
         rise = .43*cos(2*wave)
         bob, swing = .76*cos(2*wave+.5), .55*cos(wave)
-        target = (2.77+1.26*cos(wave),1.38*sin(wave),21.3+rise+.49*sin(wave))
+        target = (5.14+lean+1.26*cos(wave),1.38*sin(wave)+look,20.77-1.24*sin(yaw)+rise+.49*sin(wave))
         roll = 6*sin(wave)
         nod += 4*cos(2*wave)
     elif row_name == 'attack':
@@ -424,11 +494,13 @@ def set_view(scene):
         # Torso travel and pitch, independent neck reach, jaw angle, blades and stance.
         torso,rise,tilt,x,z,nod,bob,swing,brace = [
             (-.45,-1.1,17,4.36,16.99,2,-1.1,.15,0),
-            (-1,.78,-9,.08,24.5,-33,1.7,.18,-.58),
-            (-1.74,-1.21,16,12.64,14.1,-3,0,0,.28),
+            (-1,.78,-9,-.94,23.3,-27,1.7,.18,-.58),
+            (-1.74,-1.21,16,11.25,14.64,-3,0,0,.28),
             (-1.31,-1.44,17,13.72,13.1,-3,0,0,.66),
             (.28,-.26,14,3.89,19.64,-3,-.6,.28,.14)
         ][attack]
+        if attack == 1:
+            z += 1.35*rear-.64*max(0,-sin(yaw))
         if attack in (2,3):
             # Lead the stroke with the muzzle. Keep a little room for the tongue curl.
             head.scale = (.89,1,.91)
@@ -436,28 +508,29 @@ def set_view(scene):
             x += .86*sin(yaw)**2 - .44*max(0,-cos(yaw))**4
         target = (x,0,z)
         if attack in (2,3):
-            target = (x, -2.78*sin(2*yaw), z-.74*sin(yaw))
+            lift = (3.84 if attack == 2 else .74)*max(0,-sin(yaw))**5
+            target = (x, -2.78*sin(2*yaw)+look, z-1.24*sin(yaw)+lift)
     else:
         # Inhale, tilt to listen, blink, and taste the air.
         rise = .5*sin(wave)
         drift = .43*(1-cos(wave))
         perk = max(0,-sin(wave))**3
         bob, swing = .62*sin(wave)+.58*perk, .43*sin(wave)
-        target = (2.7+.82*sin(wave),1.43*drift-1.16*perk,21.35+rise*2.06+.56*perk)
+        target = (4.94+lean+.82*sin(wave),1.43*drift-1.16*perk+look,20.46-1.44*sin(yaw)+rise*2.06+.56*perk)
         roll = 9*drift-12*perk
         nod -= 9*perk
         blink = max(0,cos(wave-pi))**12
-    body.location = (torso,drift,6.8+rise)
+    body.location = (torso,drift,5.42+rise+.32*max(0,-sin(yaw)))
     body.rotation_euler = (radians(-drift*4+5*cos(yaw)),radians(tilt+5*sin(yaw)),0)
     head.location = target
     head.rotation_euler.x = radians(roll)
     head.rotation_euler.y = radians(nod)
     for eye in eyes:
         eye.scale.z = 1-.96*blink
-    base = mount((2.25,0,1.41))
-    stem = mount((2.25,0,4.18))
+    base = mount((3.2,0,1.41))
+    stem = mount((3.2,0,4.88))
     top = V(target)
-    curve = V((-.62,0,.15))
+    curve = V((-1.11,0,.15))
     if attack in (0,2,3):
         curve = V((-.48,0,2.26))
     elif attack == 1:
@@ -466,8 +539,8 @@ def set_view(scene):
     bend = stem.lerp(top,.74)+curve*.62
     if attack in (2,3):
         stem += V((.76,0,.59))
-        shoulder = V((stem.x+2.58,0,top.z+.52))
-        bend = V((top.x-3.62,top.y*.66,top.z+.83))
+        shoulder = V((stem.x+1.68,top.y*.29,top.z-1.26))
+        bend = V((top.x-3.19,top.y*.7,top.z+.56))
     neck([(*base,2.2),(*stem,1.84),(*shoulder,1.27),(*bend,1.41),(*top,1.92)])
     for s,tongue,fork in tongues:
         flick = .88*sin(wave*2+s*.45)

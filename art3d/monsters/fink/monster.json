@@ -1,5 +1,5 @@
 {
-  "id": "C4", "output": "fink-3d", "ppu": 0.965,
-  "groundX": 22.15, "groundY": 32.4, "elevation": 23, "bias": 12,
+  "id": "C4", "output": "fink-3d", "ppu": 0.925,
+  "groundX": 20.95, "groundY": 33.66, "elevation": 20, "bias": 6,
   "portraitCol": 11, "heroWidth": 38
 }
