@@ -95,7 +95,7 @@ describe("the Trojan Horse's banner and the battle clock", () => {
       save: {},
       trojan: true,
     } as unknown as RaidRun;
-    const teardown = createRaidPlugin({ api: { finish: vi.fn(() => new Promise(() => {})) as never }, serverNow: () => 1_000, clearRaid: () => {} })({
+    const teardown = createRaidPlugin({ api: { finish: vi.fn(() => new Promise(() => {})) as never }, serverNow: () => 1_000, clearRaid: () => {}, wait: async () => {} })({
       session,
       hudSlot: document.createElement("span"),
       renderer: { setAnimFrame: vi.fn(), yardToWorld: vi.fn() },
