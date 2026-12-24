@@ -1,0 +1,5 @@
+{
+  "id": "C1", "output": "standin-c1", "ppu": 5.9,
+  "groundY": 21.4, "elevation": 16, "bias": 21, "portraitCol": 8,
+  "poses": {}, "lights": {"key": 1, "fill": 1, "rim": 1}
+}

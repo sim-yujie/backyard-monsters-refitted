@@ -7,3 +7,4 @@ frames/
 __pycache__/
 refs/*/portrait.png
 refs/*/painting-*.png
+kit/standin/sheets/
