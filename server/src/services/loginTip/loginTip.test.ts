@@ -7,16 +7,16 @@ import {
   claimLoginTip,
   loginTipKinds,
   loginTipLeaseKey,
+  QUIET_S,
   readLoginTip,
   restedKinds,
-  SAME_TIP_EVERY_S,
   TIP_EVERY_S,
   TIP_KINDS,
   type LeaseStore,
   type LoginTipSave,
 } from "./loginTip.js";
 
-/** The login tip's memory: who gets one, once a day, five days a kind, one device at a time. */
+/** The login tip's memory: who gets one, whose turn it is, none after "not again today", one device at a time. */
 
 const NOW = 1_800_000_000;
 
@@ -57,27 +57,32 @@ describe("who gets a login tip", () => {
 });
 
 describe("how often", () => {
-  test("one in 24 hours, whatever the UTC day", () => {
-    const last = NOW;
-    const at = (now: number) => restedKinds({ last, kinds: { locker: last } }, now);
+  test("again at the next login, but not within half an hour", () => {
+    const at = (now: number) => restedKinds({ last: NOW, kinds: { locker: NOW }, quiet: null }, now);
     expect(at(NOW + TIP_EVERY_S - 1)).toEqual([]);
-    expect(at(NOW + TIP_EVERY_S)).toEqual(["academy", "lab", "hatchery", "upgrade"]);
+    expect(at(NOW + TIP_EVERY_S)).toEqual(["academy", "lab", "hatchery", "upgrade", "locker"]);
   });
 
-  test("the same kind once in five days", () => {
-    const record = { last: NOW - TIP_EVERY_S, kinds: { locker: NOW - SAME_TIP_EVERY_S + 1, academy: NOW - SAME_TIP_EVERY_S } };
-    expect(restedKinds(record, NOW)).toEqual(["academy", "lab", "hatchery", "upgrade"]);
+  test("they take turns: the kind shown longest ago comes first", () => {
+    const kinds = { locker: NOW - 5_000, academy: NOW - 9_000, lab: NOW - 7_000, hatchery: NOW - 8_000, upgrade: NOW - 6_000 };
+    expect(restedKinds({ last: NOW - 5_000, kinds, quiet: null }, NOW)).toEqual(["academy", "hatchery", "lab", "upgrade", "locker"]);
+  });
+
+  test("none for 24 hours after \"Don't remind me again today\"", () => {
+    const at = (now: number) => restedKinds({ last: NOW, kinds: {}, quiet: NOW }, now);
+    expect(at(NOW + QUIET_S - 1)).toEqual([]);
+    expect(at(NOW + QUIET_S)).toHaveLength(5);
   });
 
   test("a clock set back shows none early", () => {
-    expect(restedKinds({ last: NOW + 60, kinds: {} }, NOW)).toEqual([]);
+    expect(restedKinds({ last: NOW + 60, kinds: {}, quiet: null }, NOW)).toEqual([]);
   });
 
   test("an unreadable column counts as never shown", () => {
     for (const raw of [null, undefined, 3, "x", [], { last: "soon", kinds: 7 }]) {
-      expect(readLoginTip(raw)).toEqual({ last: null, kinds: {} });
+      expect(readLoginTip(raw)).toEqual({ last: null, kinds: {}, quiet: null });
     }
-    expect(readLoginTip({ last: 5, kinds: { lab: 5, laser: 5 } })).toEqual({ last: 5, kinds: { lab: 5 } });
+    expect(readLoginTip({ last: 5, kinds: { lab: 5, laser: 5 }, quiet: 4 })).toEqual({ last: 5, kinds: { lab: 5 }, quiet: 4 });
   });
 });
 

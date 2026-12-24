@@ -350,6 +350,7 @@ export const NOT_REAL_ACTION_ROUTES: readonly string[] = [
   "POST /api/:apiVersion/bm/wasteland/krampus/seen",
   "POST /api/:apiVersion/bm/login-tip/claim",
   "POST /api/:apiVersion/bm/login-tip/shown",
+  "POST /api/:apiVersion/bm/login-tip/quiet",
   "POST /api/:apiVersion/bm/raid/frostchain/seen",
   "POST /api/:apiVersion/bm/wasteland/helped/seen",
   "POST /api/:apiVersion/bm/wasteland/thanks/seen",

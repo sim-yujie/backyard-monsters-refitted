@@ -35,7 +35,7 @@ const mount = (setup: Setup = {}) => {
   const modal = overlay.appendChild(document.createElement("div"));
   const ready = setup.ready ?? new Set<TipKind>(["locker", "upgrade"]);
   const kinds = setup.kinds ?? ["locker", "academy", "lab", "hatchery", "upgrade"];
-  const api = { claim: vi.fn(setup.claim ?? (async () => kinds)), shown: vi.fn((_kind: TipKind) => Promise.resolve() as Promise<unknown>) };
+  const api = { claim: vi.fn(setup.claim ?? (async () => kinds)), shown: vi.fn((_kind: TipKind) => Promise.resolve() as Promise<unknown>), quiet: vi.fn(() => Promise.resolve() as Promise<unknown>) };
   const scene = { plannerOpen: () => false, carrying: vi.fn(() => false), openMonsters: vi.fn(), openUpgrade: vi.fn() };
   const mounts = {
     store: {
@@ -80,7 +80,7 @@ describe("the login tip", () => {
     expect(api.shown.mock.calls).toEqual([["locker"]]);
   });
 
-  it("does nothing when the load names no kind: shown today, level 9, or the guided start", async () => {
+  it("does nothing when the load names no kind: not again today, level 9, or the guided start", async () => {
     const { api } = mount({ kinds: [] });
     await wait(60_000);
     expect(prompt()).toBeNull();
@@ -243,6 +243,19 @@ describe("the login tip", () => {
       await wait(10_000);
       expect(prompt()).toBeNull();
       expect(scene.openMonsters).not.toHaveBeenCalled();
+      stop?.();
+    }
+  });
+
+  it("tells the server \"not again today\" only when the box is ticked, however it closes", async () => {
+    for (const [tick, how] of [[false, "[aria-label^='Close']"], [true, "[aria-label^='Close']"], [true, ".login-prompt__go"]] as const) {
+      resetLoginPrompt();
+      const { api, stop } = mount();
+      await wait();
+      if (tick) prompt()!.querySelector<HTMLInputElement>(".login-prompt__quiet input")!.click();
+      expect(api.quiet).not.toHaveBeenCalled();
+      prompt()!.querySelector<HTMLElement>(how)!.click();
+      expect(api.quiet).toHaveBeenCalledTimes(tick ? 1 : 0);
       stop?.();
     }
   });

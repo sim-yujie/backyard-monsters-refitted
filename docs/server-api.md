@@ -862,14 +862,18 @@ Under Hall 3+ as before), and `GET /bm/inferno/pit` and a `kind: "pit"` attack s
 **The login tip** (beta 13, `services/loginTip/loginTip.ts`): now and then, after login, a small
 window suggests one useful thing. The owner's build-mode load of their own main yard carries
 `logintip`, the kinds that may show now (`locker`, `academy`, `lab`, `hatchery`, `upgrade`); left
-out when none may: one was on the screen in the last 24 hours, below level 10, in the guided start,
-or on a quiet login. A kind rests five days. Both routes take verifyUserAuth and 10 calls a minute:
+out when none may: one was on the screen in the last 30 minutes, the player ticked "Don't remind me again today" in
+the last 24 hours, below level 10, in the guided start,
+or on a quiet login. The kind shown longest ago comes first, and the client takes the first
+it has something to suggest for. The routes take verifyUserAuth and share 10 calls a minute:
 
 - `POST /bm/login-tip/claim { page }` → `{ error: 0, kinds }`: the page (a random name it gave
   itself) is about to open one. Checks again on a fresh read and holds the player's lease for 60
   seconds, so of two devices at once one gets kinds and the other `[]`. Saves nothing.
 - `POST /bm/login-tip/shown { kind }` → `{ error: 0, marked }`: it has been drawn. Writes
-  `save.logintip` by the server's clock, once in 24 hours; `marked` false when it already had.
+  `save.logintip` by the server's clock, once in 30 minutes; `marked` false when it already had.
+- `POST /bm/login-tip/quiet` → `{ error: 0 }`: closed with "Don't remind me again today" ticked. No
+  tip for 24 hours, on any device (`save.logintip.quiet`).
 
 **Inferno player attacks** (Inferno S3, `docs/design/inferno.md` §2.7). `attack/start` with
 `{ kind: "player", baseid }` starts one on another player's Inferno yard (`playerAttack.ts`) and

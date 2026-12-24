@@ -4,7 +4,7 @@ import type { ApiEnvelope } from "./types";
 
 /**
  * The login tip's server side (beta 13, server `services/loginTip/loginTip.ts`).
- * The yard's load says which kinds may show (`logintip`); these two go out
+ * The yard's load says which kinds may show (`logintip`); these go out
  * only when one is about to.
  */
 
@@ -18,9 +18,12 @@ export interface LoginTipApi {
   claim(): Promise<readonly TipKind[]>;
   /** A tip of `kind` has been drawn on the screen: the server remembers it. */
   shown(kind: TipKind): Promise<unknown>;
+  /** "Don't remind me again today" was ticked: no tip for 24 hours. */
+  quiet(): Promise<unknown>;
 }
 
 export const loginTipApi: LoginTipApi = {
   claim: async () => (await postJson<ApiEnvelope & { readonly kinds: readonly TipKind[] }>(`${PATH}/claim`, { page: PAGE })).kinds,
   shown: (kind) => postJson<ApiEnvelope>(`${PATH}/shown`, { kind }, { keepalive: true }),
+  quiet: () => postJson<ApiEnvelope>(`${PATH}/quiet`, {}, { keepalive: true }),
 };

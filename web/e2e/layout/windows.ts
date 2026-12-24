@@ -781,7 +781,7 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".login-prompt",
     items: null,
     tabs: false,
-    inSight: ".login-prompt__art, .login-prompt__ask, .login-prompt__go",
+    inSight: ".login-prompt__art, .login-prompt__ask, .login-prompt__go, .login-prompt__quiet",
     open: (page) => openPopupPreview(page, "__loginTip", ".login-prompt"),
   },
   {
@@ -790,7 +790,7 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".login-prompt",
     items: null,
     tabs: false,
-    inSight: ".login-prompt__art, .login-prompt__ask, .login-prompt__levels, .login-prompt__go",
+    inSight: ".login-prompt__art, .login-prompt__ask, .login-prompt__levels, .login-prompt__go, .login-prompt__quiet",
     open: (page) => openPopupPreview(page, "__loginUpgrade", ".login-prompt"),
   },
   {
