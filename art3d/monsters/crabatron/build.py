@@ -376,9 +376,9 @@ def pose(row_name, phase):
             foot = V(((2.7,-4.85,-12.1)[i],(12.78,11.7,5.45)[i],0))
             if walk:
                 step = t + i*pi + (pi if s<0 else 0)
-                foot.x += 2.12*cos(step)
-                foot.z = 2.65*max(0,sin(step))
-                knee.x += 1.35*cos(step)
+                foot.x += 3.3*cos(step)
+                foot.z = 2.65*max(0,-sin(step))
+                knee.x += 1.9*cos(step)
                 knee.z += .59*foot.z
             if hit == 1:
                 if i == 0:
