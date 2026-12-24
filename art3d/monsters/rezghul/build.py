@@ -1,0 +1,698 @@
+"""Rezghul. Dimensions in battle pixels, +X toward the bite."""
+
+from itertools import pairwise
+from math import acos, cos, pi, radians, sin, tau
+
+import bpy
+import paint
+from mathutils import Vector as V
+
+pieces = {}
+
+
+def mesh(name, rings, mat, closed=True, caps=True):
+    n = len(rings[0])
+    points = [p for ring in rings for p in ring]
+    if name in pieces:
+        obj = pieces[name]
+        obj.data.vertices.foreach_set("co", [a for p in points for a in p])
+        obj.data.update()
+        return obj
+    faces = []
+    for i in range(len(rings) - 1):
+        for j in range(n if closed else n - 1):
+            a, b = i * n + j, i * n + (j + 1) % n
+            faces.append((a, b, b + n, a + n))
+    if closed and caps:
+        faces.extend([tuple(reversed(range(n))), tuple(range(len(points) - n, len(points)))])
+    data = bpy.data.meshes.new(name)
+    data.from_pydata(points, [], faces)
+    data.materials.append(mat)
+    data.polygons.foreach_set("use_smooth", [True] * len(faces))
+    obj = bpy.data.objects.new(name, data)
+    bpy.context.scene.collection.objects.link(obj)
+    obj.parent = mount
+    pieces[name] = obj
+    return obj
+
+
+def angles(n):
+    return [tau * i / n for i in range(n)]
+
+
+def tube(name, path, mat, n=18, steps=4):
+    path = spline(path, steps)
+    rings = []
+    pts = [V(p[:3]) for p in path]
+    up = V((0, 1, 0))
+    for i, p in enumerate(pts):
+        d = (pts[min(i + 1, len(pts) - 1)] - pts[max(0, i - 1)]).normalized()
+        if abs(d.dot(up)) > 0.99:
+            up = V((1, 0, 0)) if abs(d.x) < 0.9 else V((0, 0, 1))
+        v = d.cross(up).normalized()
+        up = v.cross(d)
+        r = max(0.008, path[i][3])
+        rings.append([p + r * (cos(a) * up + sin(a) * v) for a in angles(n)])
+    return mesh(name, rings, mat)
+
+
+def oval(name, p, r, mat):
+    return mesh(
+        name,
+        [
+            [
+                (p[0] + r[0] * cos(t) * cos(a), p[1] + r[1] * cos(t) * sin(a), p[2] + r[2] * sin(t))
+                for a in angles(24)
+            ]
+            for t in [(i / 12 - 0.5) * 3.13 for i in range(13)]
+        ],
+        mat,
+    )
+
+
+def spline(path, steps):
+    # Cardinal spline through centres and radii together.
+    points = [V(p) for p in path]
+    out = []
+    for i, (a, b) in enumerate(pairwise(points)):
+        m = (b - points[max(i - 1, 0)]) * 0.5
+        n = (points[min(i + 2, len(points) - 1)] - a) * 0.5
+        for j in range(steps):
+            t = j / steps
+            out.append(a.lerp(b, t * t * (3 - 2 * t)) + t * (1 - t) * ((1 - t) * m - t * n))
+    return out + [points[-1]]
+
+
+def rgb(code):
+    return tuple((v / 255) ** 2.2 for v in bytes.fromhex(code))
+
+
+def skin(name, light, mid, shade, crease=0.76):
+    mat = paint.skin(name, rgb(light), rgb(mid), rgb(shade), mottling=0.11, crease=crease)
+    for node in mat.node_tree.nodes:
+        if node.type == "AMBIENT_OCCLUSION":
+            node.inputs["Distance"].default_value = 0.32
+        if node.type == "MAP_RANGE" and abs(node.inputs["From Min"].default_value - 0.48) < 0.001:
+            node.inputs["From Min"].default_value = 0.76
+            node.inputs["From Max"].default_value = 1.02
+    # A narrow warm plane on the shaded side breaks up the larger masses.
+    if name in ("Copper", "Fold", "Horn"):
+        tree = mat.node_tree
+        node, mix = paint._brushes(tree)
+        shader = tree.nodes["Principled BSDF"]
+        color = shader.inputs["Emission Color"].links[0].from_socket
+        normal = node("NewGeometry", {}, "Normal")
+        reflected = node("VectorMath", {0: normal, 1: (0.81, 0.29, 0.51)}, "Value", operation="DOT_PRODUCT")
+        edge = node("MapRange", {"Value": reflected, "From Min": 0.71, "From Max": 1})
+        tree.links.new(mix(color, (0.16, 0.079, 0.036, 1), edge, "ADD"), shader.inputs["Emission Color"])
+    return mat
+
+
+def magic(mat, whirlpool):
+    """Paint the vortex onto the solid belly. As in the sheet, it turns to face
+    the observer. Crackle is in object space and reaches out onto the webs."""
+    global center, spin, surge
+    tree = mat.node_tree
+    node, mix = paint._brushes(tree)
+    shader = tree.nodes["Principled BSDF"]
+    color = shader.inputs["Emission Color"].links[0].from_socket
+
+    def math(op, a, b=0):
+        return node("Math", {0: a, 1: b}, operation=op)
+
+    def add(a, b):
+        return math("ADD", a, b)
+
+    def mul(a, b):
+        return math("MULTIPLY", a, b)
+
+    def ramp(x, a, b):
+        return node("MapRange", {"Value": x, "From Min": a, "From Max": b}, interpolation_type="SMOOTHSTEP")
+
+    pos = node("TexCoord", {}, "Object")
+    noise = node("TexNoise", {"Vector": pos, "Scale": 0.83, "Detail": 3})
+    offset = node("VectorMath", {0: noise.node.outputs["Color"], 1: (1.6,) * 3}, operation="MULTIPLY")
+    cracked = node("VectorMath", {0: pos, 1: offset}, operation="ADD")
+    forks = node("TexVoronoi", {"Vector": cracked, "Scale": 0.145}, feature="DISTANCE_TO_EDGE")
+    bolt = mul(ramp(forks, 0.047, 0.002), ramp(noise, 0.38, 0.64))
+    glow = (0.085, 1.97, 0.90, 1)
+    if whirlpool:
+        rel = node("VectorMath", {0: pos}, operation="SUBTRACT")
+        center = rel.node.inputs[1]
+        view = node(
+            "VectorTransform", {0: rel}, vector_type="VECTOR", convert_from="OBJECT", convert_to="CAMERA"
+        )
+        x = node("SeparateXYZ", {0: view}, "X")
+        y = x.node.outputs["Y"]
+        r = mul(10, math("SQRT", add(mul(x, x), mul(y, y))))
+        theta = math("ARCTAN2", y, x)
+        phase = add(theta, 0)
+        spin = phase.node.inputs[1]
+        whirl = add(mul(phase, 3), mul(r, 2.94))
+        ridge = math("SINE", add(whirl, mul(noise, 4.2)))
+        eddy = add(r, add(mul(ridge, 0.51), mul(noise, 1.38)))
+        band = mul(ramp(eddy, 2.7, 4.6), ramp(eddy, 6.72, 4.54))
+        band = mul(band, add(0.52, mul(0.48, math("SINE", add(mul(whirl, 2), mul(noise, 6.2))))))
+        power = add(band, mul(bolt, 0.88))
+        intensity = mul(power, 1)
+        surge = intensity.node.inputs[1]
+        color = mix(color, glow, intensity, "ADD")
+        color = mix((0.0005, 0.003, 0.003, 1), color, ramp(eddy, 2.47, 4.18))
+    else:
+        color = mix(color, glow, mul(bolt, 0.63), "ADD")
+    tree.links.new(color, shader.inputs["Emission Color"])
+    tree.links.new(mix(color, (0.2, 0.2, 0.2, 1), 1, "MULTIPLY"), shader.inputs["Base Color"])
+
+
+def empty(name, parent=None):
+    obj = bpy.data.objects.new(name, None)
+    bpy.context.scene.collection.objects.link(obj)
+    obj.parent = parent
+    return obj
+
+
+def build():
+    pieces.clear()
+    global root, mount, skull, hide, rust, ivory, horn, gums, pit, eye, green, web, dusk, bead, glint
+    global arms, wrists
+    root = mount = empty("Float")
+    arms = {s: empty("Reach", root) for s in [-1, 1]}
+    wrists = {s: empty("Wrist", arms[s]) for s in arms}
+    root.scale = (0.1,) * 3
+    skull = empty("Bite", root)
+    hide = skin("Copper", "ee7f44", "662817", "21090c")
+    rust = skin("Fold", "a03b20", "42130e", "1c090f")
+    ivory = skin("Ivory", "fff7cf", "e6c18b", "886342", 0.36)
+    horn = skin("Horn", "f1bf83", "945832", "532519", 0.54)
+    gums = skin("Palate", "983932", "541115", "180408")
+    pit = skin("Throat", "2a0b11", "120407", "060304")
+    eye = skin("Eye", "492416", "1c0807", "060305")
+    glint = skin("Glint", "ffffdd", "ffe592", "fc822c", 0.1)
+    green = skin("Apparition", "38efab", "059e69", "012623", 0.55)
+    web = skin("Membrane", "31ab85", "046551", "051a21")
+    dusk = skin("Abyss", "278478", "103541", "0c0c24")
+    bead = skin("Obsidian", "615078", "211632", "080616")
+    magic(green, True)
+    magic(web, False)
+    return root
+
+
+def face(opening, blink):
+    # Loft the skull into the turned lip and fold it back inside the mouth.
+    # Curving the corners back around the cheeks exposes both combs in profile.
+    def rim(a):
+        u, v = cos(a), sin(a)
+        y = abs(u) ** 0.69 * (1 if u > 0 else -1)
+        z = abs(v) ** 0.69 * (1 if v > 0 else -1)
+        return V(
+            (6.4 - 5.05 * y * y + 0.56 * z, 5.6 * y, -0.5 + z * (3.54 + 0.4 * sin(pi * y) ** 2) * opening)
+        )
+
+    arc = [rim(a) for a in angles(80)]
+
+    def loop(f, depth=0, flatten=1, lift=0):
+        return [(x * flatten + depth, y * f, z * f + lift) for x, y, z in arc]
+
+    cheeks = [
+        loop(0.22, -5, 0, 1),
+        loop(0.78, -3.8, 0.04, 0.7),
+        loop(1, -2, 0.07, 0.45),
+        loop(1.07, -1, 0.56, 0.18),
+        loop(1.05, -0.47, 0.88),
+        loop(1.035, 0.08),
+        loop(0.99, 0.26),
+        loop(0.937, 0.03),
+        loop(0.91, -0.44),
+    ]
+    mesh("Jowls", cheeks, hide, caps=False)
+    mesh(
+        "Mouth",
+        [
+            cheeks[-1],
+            loop(0.88, -0.47, 0.89),
+            loop(0.83, -0.34, 0.74),
+            loop(0.77, -0.42, 0.65),
+            loop(0.69, -0.2, 0.51),
+        ],
+        gums,
+        caps=False,
+    )
+    mesh(
+        "Gullet",
+        [
+            loop(0.69, -0.2, 0.51),
+            loop(0.57, -0.29, 0.41),
+            loop(0.5, -0.12, 0.33),
+            loop(0.35, -0.23, 0.22),
+            loop(0.001, 0.34, 0),
+        ],
+        pit,
+        caps=False,
+    )
+    # Gum line to inward-curved needle tip.
+    for side in [-1, 1]:
+        for j in range(10):
+            y = (j - 4.5) * 0.202
+            a = side * acos(abs(y) ** (1 / 0.69) * (1 if y > 0 else -1))
+            x, w, h = rim(a)
+            h *= 0.91
+            x -= 0.58
+            w *= 0.924
+            length = (
+                (2.04 + 1.07 * abs(y) + 0.37 * cos(5 * j) - 1.34 * (abs(y) > 0.9))
+                * (1 if side > 0 else 0.84)
+                * min(1, opening)
+            )
+            shape = [
+                (-0.038, -0.16, 0.275),
+                (0.08, 0, 0.405),
+                (0.4, 0.16, 0.335),
+                (0.74, 0.12, 0.195),
+                (1, -0.08, 0.01),
+            ]
+            tube(
+                f"Fang {side} {j}",
+                [(x + bow, w * (1 - 0.025 * t), h - side * length * t, r) for t, bow, r in shape],
+                ivory,
+            )
+    high = 3.42 * opening - 0.5
+    oval("Crown", (1, 0, high + 1.02), (4.77, 4.68, 2.33), hide)
+    for s in (-1, 1):
+
+        def feature(label, points, mat, s=s):
+            tube(label + str(s), [(x, s * y, z + high, r) for x, y, z, r in points], mat)
+
+        def dot(label, x, y, z, r, mat, s=s):
+            oval(label + str(s), (x, y * s, z + high), r, mat)
+
+        feature(
+            "Ear",
+            [
+                (0, 3.2, 0.3, 1.54),
+                (-0.12, 4.95, 0.6, 1.32),
+                (-1.5, 6.8, 1.42, 0.62),
+                (-2.44, 7.58, 2.16, 0.02),
+            ],
+            rust,
+        )
+        feature("Ear fold", [(1, 3.7, 0.32, 0.63), (0.78, 5.36, 0.91, 0.52), (-1.45, 6.94, 1.65, 0.06)], hide)
+        feature("Horn root", [(-0.7, 2, 1.44, 1.5), (-1.4, 2.66, 2.44, 1.26), (-2, 2.82, 2.91, 0.84)], rust)
+        feature(
+            "Horn",
+            [
+                (-1.48, 2.63, 2.51, 1),
+                (-2.36, 2.99, 3.43, 0.85),
+                (-3.74, 3.44, 4.68, 0.48),
+                (-5.38, 3.86, 5.39, 0.02),
+            ],
+            horn,
+        )
+        dot("Socket", 4.52, 2.13, 0.96, (1.14, 1.48, 1.26), rust)
+        dot("Eye", 5.11, 2.26, 1.18, (0.94, 1.17, 0.97 * blink), eye)
+        dot("Iris", 5.86, 2.49, 1.1, (0.36, 0.52, 0.47 * blink), glint)
+        dot("Pupil", 6.18, 2.58, 1.09, (0.12, 0.17, 0.34 * blink), eye)
+        feature(
+            "Brow",
+            [
+                (5.88, 0.24, 0.48, 0.39),
+                (5.78, 1.14, 1.09, 0.66),
+                (4.99, 2.71, 2.04, 0.64),
+                (3.8, 3.88, 1.68, 0.46),
+                (2.54, 4.23, 0.75, 0.25),
+            ],
+            hide,
+        )
+        feature("Sneer", [(6.01, 0.24, 0.49, 0.25), (5.92, 0.74, 0.88, 0.26), (5.64, 1.1, 0.76, 0.12)], rust)
+        for i in range(3):
+            dot("Scale" + str(i), 3.46 - i * 1.11, 1.22 + 0.18 * i, 2.54 + 0.28 * i, (0.45,) * 3, rust)
+    tube(
+        "Crest",
+        [
+            (5.56, 0, high + 0.4, 0.3),
+            (4, 0, high + 2.35, 0.8),
+            (1.8, 0, high + 3, 0.71),
+            (-1, 0, high + 3.85, 0.02),
+        ],
+        hide,
+    )
+
+
+def spine(body):
+    def ridge(name, path, mat=hide):
+        tube(name, [(*body(*p[:3]), p[3]) for p in path], mat, 16)
+
+    ridge(
+        "Mantle",
+        [
+            (-13, 0, 19, 0.04),
+            (-10, 0, 22, 2.9),
+            (-6, 0, 24, 4.28),
+            (-2, 0, 26, 5.76),
+            (2, 0, 26, 5.8),
+            (5, 0, 26, 4),
+            (6, 0, 26, 1),
+        ],
+        rust,
+    )
+    for s in [-1, 1]:
+        for i in range(3):
+            ridge(
+                f"Ridged muscle {s} {i}",
+                [
+                    (-12 + 2 * i, 0, 19 + i * 2, 0.02),
+                    (-10 + 2 * i, s * 2.3, 21.5 + i * 2.5, 1.59),
+                    (-6 + 1.51 * i, s * 4.45, 24 + i * 2.23, 1.89),
+                    (-2 + i, s * 5.3, 24.5 + i * 2.16, 1.87),
+                    (2 + i, s * 4, 25 + i, 1.45),
+                ],
+                hide,
+            )
+        ridge(
+            "Trapezius" + str(s),
+            [(-6, 0, 26, 0.5), (-3, 2 * s, 28.9, 2.4), (2, 4 * s, 28, 2.85), (4, 6 * s, 26, 1.25)],
+        )
+        for i in range(4):
+            x = -3.1 - 2.12 * i
+            z = 31.19 - i * 1.86
+            ridge(
+                f"Scutes {i} {s}",
+                [
+                    (x + 0.75, s * 1.9, z - 1.9, 0.85),
+                    (x, s * 1.9, z - 0.5, 0.68),
+                    (x - 1.28, s * 2.4, z + 0.51, 0.03),
+                ],
+                hide,
+            )
+    for i, (x, z, r) in enumerate(
+        [
+            (2, 31, 1.1),
+            (-1.5, 32, 1.19),
+            (-4.8, 30.3, 1.28),
+            (-7.8, 27.7, 1.1),
+            (-10, 25, 0.9),
+            (-12, 22.1, 0.7),
+        ]
+    ):
+        ridge(
+            "Boss" + str(i),
+            [(x + 1, 0, z - 2, 1.56 * r), (x, 0, z - 0.28, 1.55 * r), (x - 0.36, 0, z + 0.48 * r, 1.14 * r)],
+        )
+        ridge(
+            "Spur" + str(i),
+            [
+                (x, 0, z, 1.06 * r),
+                (x - r, 0, z + 1.18 * r, 0.77 * r),
+                (x - 2.23 * r, 0, z + 1.95 * r, 0.37 * r),
+                (x - 3.25 * r, 0, z + 2.23 * r, 0.01),
+            ],
+            horn,
+        )
+
+
+def limb(s, a, b, c, rear, grip):
+    global mount
+
+    def stroke(name, path, mat=hide):
+        tube(name + str(s), [(*p, r) for p, r in path], mat)
+
+    out = V((0, s, 0))
+    up = V((0, 0, 1))
+    stroke("Upper", [(a, 2.37), (a.lerp(b, 0.22), 3.15), (a.lerp(b, 0.61), 2.24), (b, 1.84)])
+    stroke("Biceps", [(a, 1), (a.lerp(b, 0.48) + V((1.62, 0, -0.65)), 1.94), (b, 1.16)])
+    stroke(
+        "Deltoid",
+        [
+            (a - out * 2, 1.95),
+            (a + 1.14 * up, 3.09),
+            (a.lerp(b, 0.34) + 1.43 * up, 2.36),
+            (a.lerp(b, 0.68), 0.62),
+        ],
+    )
+    stroke("Forearm", [(b, 1.87), (b.lerp(c, 0.27), 2.17), (b.lerp(c, 0.75), 1.41), (c, 1.13)])
+    for i in (-1, 1):
+        stroke(
+            "Sinew" + str(i),
+            [
+                (b, 0.68),
+                (b.lerp(c, 0.31) + out * 1.69 + i * 0.65 * up, 0.81),
+                (b.lerp(c, 0.65) + out * 1.38 + i * 0.42 * up, 0.58),
+                (c, 0.43),
+            ],
+        )
+    oval("Joint" + str(s), b, (2.07, 2.04, 1.98), hide)
+    stroke("Elbow", [(b, 1.56), (b + out * 1.47, 1), (b + out * 2.5 + V((-1, 0, 0.36)), 0.05)], rust)
+    stroke(
+        "Triceps",
+        [(a - out, 1), (a.lerp(b, 0.44) + V((-1.72, 0, 0.22)), 1.61), (b - up * 0.46, 1.25), (b - up, 0.5)],
+    )
+    for k, (distance, offset, size) in enumerate(
+        ((0.26, 1.14, 0.57), (0.36, 0.68, 0.35), (0.26, 0.28, 0.44))
+    ):
+        p = a.lerp(b, distance) + out * offset + up * 3.04 + V((1.45, 0, 0.01))
+        oval(f"Knob {s} {k}", p, (size,) * 3, rust)
+    # Fan the claws up in rear views so the forearm doesn't hide the hand.
+    mount = wrists[s]
+    mount.location = c
+    if not mount.animation_data:
+        for axis, expr in [
+            (1, f"(-1.03*max(0,sin(turn))+.36*max(0,{s}*cos(turn))**6)*flex"),
+            (2, f"{s * 0.49}*max(0,sin(turn))*flex"),
+        ]:
+            driver = turn_driver(mount, "rotation_euler", axis, expr)
+            var = driver.variables.new()
+            var.name = "flex"
+            var.targets[0].id = root
+            var.targets[0].data_path = '["flex"]'
+    c = V()
+    forward = V((s * 0.48, 0, 1) if rear else (1, -s * 0.21, 0.03)).normalized()
+    spread = V((0, s, 0.0) if rear else (0, s * 0.94, 0.78))
+    stroke(
+        "Palm", [(c - forward * 2, 1.33), (c, 2.04), (c + forward * 1.2, 1.74), (c + forward * 1.88, 0.44)]
+    )
+    for i in [-1, 0, 1]:
+        v = i * spread
+        bend = V((-s, 0, 0)) if rear else V((0, 0, -1))
+        angle = forward * (1 if i == 0 else 0.76)
+        knuckle = c + angle * 1.78 + v * 1.84
+        mid = c + angle * (3.32 - 0.7 * grip) + v * (3.42 - 0.86 * grip) - bend * (1.02 - grip)
+        tip = c + angle * (4.53 - grip) + v * (4.23 - 1.4 * grip) + bend * (0.16 + grip)
+        stroke("Finger" + str(i), [(c, 1.11), (knuckle, 1.08), (mid, 0.81), (tip, 0.69)], hide)
+        stroke("Nail bed" + str(i), [(mid.lerp(tip, 0.62), 0.79), (tip, 0.68)], rust)
+        stroke(
+            "Talon" + str(i),
+            [
+                (tip - 0.21 * angle, 0.55),
+                (tip + angle * 0.82 + bend * 0.39, 0.55),
+                (tip + angle * (1.84 - grip) + bend * 1.56 - out * 0.46, 0.34),
+                (tip + angle * (1.77 - 2 * grip) + bend * 3.08 - out * (1.11 if not rear else 0.65), 0.01),
+            ],
+            ivory,
+        )
+
+    mount = arms[s]
+
+
+def drape(s, rib, a, b, c, rear):
+    cloth = []
+    for j in range(10):
+        v = j / 9
+        strip = []
+        for i in range(57):
+            t = i / 56
+            attach = a.lerp(b, t * 2) if t < 0.5 else b.lerp(c, (t - 0.5) * 2)
+            drop = sin(t * pi)
+            fray = 0.85 * sin(44 * t) + 0.44 * sin(94 * t) + 1.5 * max(0, sin(31 * t)) ** 9
+            trail = 0 if rear else -6.28
+            edge = rib.lerp(c, t) + V((trail * drop, 1.96 * s * drop, -drop * (0.66 + fray + 4.6 * t**2)))
+            strip.append(
+                attach.lerp(edge, v)
+                + V((0.6 * sin(t * 22) * v, -s * 0.4 * sin(24 * t + v), 0.4 * sin(17 * t) * v))
+            )
+        cloth.append(strip)
+    obj = mesh("Tatters" + str(s), cloth, web, False)
+    if not obj.modifiers:
+        thick = obj.modifiers.new("Hem", "SOLIDIFY")
+        thick.thickness = 0.19
+
+
+def tail(body, wave):
+    # The strong bands diminish where the tail joins the belly.
+    path = [
+        (-18, 0, 5.35, 1.35),
+        (-15, 0, 5.1, 2),
+        (-12, 0, 5.4, 2.8),
+        (-9, 0, 6.8, 3.52),
+        (-6, 0, 10, 4.43),
+        (-4, 0, 13, 5.4),
+        (-2, 0, 16, 6.4),
+        (0, 0, 19, 7.1),
+        (0, 0, 22, 7.27),
+        (0, 0, 24, 6.66),
+        (0, 0, 26, 5.35),
+        (0, 0, 28, 0.51),
+    ]
+    parts = []
+    for x, y, z, r in path:
+        y = wave(x)
+        p = V((x, y, z)).lerp(body(x, y, z), min(1, max(0, (z - 7) / 13)))
+        parts.append((*p, r))
+    rings = []
+    for i, (x, y, z, r) in enumerate(spline(parts, 10)):
+        band = max(0, 1 - i / 89)
+        r *= 1 + band * (0.092 * sin(i * 0.94) - 0.111 * max(0, cos(i * 0.94)) ** 4)
+        rings.append((x, y, z, r))
+    surface = []
+    for i, (x, y, z, r) in enumerate(rings):
+        tilt = max(0, min(1, (i - 14) / 52)) * pi * 0.5
+        slope = wave(x - 0.5) - wave(x + 0.5)
+        course = V((cos(tilt), -slope * cos(tilt), sin(tilt))).normalized()
+        v = course.cross(V((0, 1, 0))).normalized()
+        u = v.cross(course)
+        loop = []
+        for a in angles(52):
+            roll = 0.13 * sin(a * 3 + i * 0.67) + 0.09 * sin(a * 7 - i * 0.34)
+            edge = 1 + 0.02 * sin(a * 5 + 0.32 * i) + 0.011 * cos(11 * a - i * 0.22)
+            loop.append(V((x, y, z)) + (cos(a) * u + sin(a) * v) * (r * edge) + roll * course)
+        surface.append(loop)
+    # Fold the last few coils up when they turn into the foreground.
+    obj = mesh("Tail", surface, green)
+    if not obj.data.shape_keys:
+        obj.shape_key_add(name="Basis")
+        curl = obj.shape_key_add(name="Flip")
+        turn_driver(curl, "value", -1, "max(0,min(1,(sin(turn)+.4*cos(turn)-.27)*1.33))")
+    basis, curl = obj.data.shape_keys.key_blocks
+    for i, ring in enumerate(surface):
+        amount = max(0, 1 - i / 63) ** 1.35
+        for j, p in enumerate(ring):
+            index = i * len(ring) + j
+            basis.data[index].co = p + V((0, 0, -1.36 * amount))
+            curl.data[index].co = p + V((0, -5.2 * amount, 1.56 * amount))
+    base = V(parts[0][:3])
+    oval("Bead", base, (1.9,) * 3, bead)
+    curl = [
+        (0, 0, 0, 1),
+        (-1.2, -0.66, 2, 0.93),
+        (-1, -0.9, 4.98, 0.85),
+        (0.85, 0.0, 6, 0.74),
+        (2.51, 1, 4.85, 0.65),
+        (2.21, 0.83, 3.6, 0.57),
+        (1.32, 0.36, 3.58, 0.44),
+        (1, 0.2, 4.45, 0.06),
+    ]
+    tube("Curl", [(*(base + V((x, y, z))), r) for x, y, z, r in curl], dusk)
+
+    for key in ["Bead", "Curl"]:
+        part = pieces[key]
+        if not part.animation_data:
+            amount = "max(0,min(1,(sin(turn)+.4*cos(turn)-.27)*1.33))"
+            turn_driver(part, "location", 1, "-5.2*" + amount)
+            turn_driver(part, "location", 2, "-1.36+2.92*" + amount)
+
+
+def turn_driver(obj, prop, axis, expression):
+    driver = obj.driver_add(prop, axis).driver
+    turn = driver.variables.new()
+    turn.name = "turn"
+    turn.targets[0].id = root.parent
+    turn.targets[0].data_path = "rotation_euler[2]"
+    driver.expression = expression
+    return driver
+
+
+def pose(row_name, phase):
+    global mount
+    walk = row_name == "walk"
+    idle = row_name == "idle"
+    t = tau * phase
+    breath = sin(t) if idle else 0
+    sweep = sin(t) if walk else 0
+    frame = round(phase * 5) if row_name == "attack" else -1
+    rear = frame == 1
+    hit = frame == 2
+    root["flex"] = 0.0 if rear else 1.0
+    root.update_tag()
+    angle = radians([7, -32, 9, 12, 3][frame] if frame >= 0 else 3 * sweep - 2.5 * breath)
+    if frame >= 0:
+        shift = V([(-1, 0, -1), (-1, 0, 0), (3, 0, 1.3), (2, 0, 0.32), (0.5, 0, -0.32)][frame])
+    else:
+        shift = V(
+            (0.32 * breath, 0.43 * breath + 0.73 * sweep, 0.79 * breath + (0.78 * cos(2 * t) if walk else 0))
+        )
+
+    def body(x, y, z):
+        return shift + V(
+            (x * cos(angle) + (z - 20) * sin(angle), y, 20 + (z - 20) * cos(angle) - x * sin(angle))
+        )
+
+    # Increase clearance as the tail comes toward the camera. Side and
+    # front headings hang lower, following the original screen footprint.
+    if not root.animation_data:
+        turn_driver(root, "location", 2, "-.12+.12*sin(turn)-.055*max(0,sin(turn))**4")
+        turn_driver(root, "location", 0, "-.18*max(0,sin(turn))**2*cos(turn)")
+        turn_driver(root, "location", 1, ".18*max(0,sin(turn))**3")
+
+    def wave(x):
+        amount = min(1, max(0, (-x - 2) / 16))
+        ripple = 3.6 * sin(t - 2.8 * amount) if walk else 1.9 * breath if idle else [1, 3, 1, -1, 0][frame]
+        return (-6 + ripple) * amount
+
+    center.default_value = body(-2.16, 0, 14.27)
+    spin.default_value = phase * tau
+    surge.default_value = 2.45 if hit else 1.05
+    mount = root
+    tail(body, wave)
+    spine(body)
+    mount = skull
+    skull.location = body(8, 0, 26)
+    skull.rotation_euler.y = angle * 0.35 - radians(10)
+    if not skull.animation_data:
+        turn_driver(skull, "rotation_euler", 2, "-.41*cos(turn)")
+    gape = [0.77, 1.17, 1.21, 0.91, 0.94][frame] if frame >= 0 else 1 + 0.06 * breath + 0.056 * sweep
+    face(gape, 0.105 if idle and phase == 0.5 else 1)
+    mount = root
+    for s in [-1, 1]:
+        shoulder = body(2, 6 * s, 26)
+        elbow = body(-2, 11.5 * s, 22.25)
+        hand = body(9, 14.35 * s, 19.62)
+        grip = 0
+        if walk:
+            paw = cos(t) * s
+            elbow += V((paw, 0, s * sweep))
+            hand += V((2.35 * paw, -1.55 * s * paw, 3.98 * s * sweep - 0.44))
+            grip = 0.25 + 0.24 * paw
+        elif idle:
+            beckon = max(0, -breath) ** 2 if s == -1 else 0
+            hand += V((0.8 * breath, -0.62 * s * breath, 0.81 * s * breath + 3.33 * beckon))
+            grip = beckon * 0.85
+        elif frame == 0:
+            elbow = body(1, 10.2 * s, 20)
+            hand = body(9, 8 * s, 21)
+            grip = 1.32
+        elif rear:
+            elbow = V((-10 if s < 0 else 2, 11 * s, 22))
+            hand = V((-14 if s < 0 else 12, 15 * s, 29))
+        elif hit:
+            elbow = V((11, 11 * s, 22))
+            hand = V((18.2, 12 * s, 22.75))
+        elif frame == 3:
+            elbow = body(5, 11 * s, 22)
+            hand = body(13, 9 * s, 17)
+            grip = 0.44
+        mount = arms[s]
+        if not mount.animation_data:
+            # Broader stance from behind. Pivot at the shoulder, keeping
+            # the wrist, web and elbow in the same local frame.
+            turn_driver(mount, "scale", 1, "1+.16*max(0,sin(turn))**2")
+            turn_driver(mount, "location", 1, f"{-0.8 * s}*max(0,sin(turn))**2")
+            # Fan the raised arms out when looking down the line between
+            # the hands. Roll around the two shoulder sockets.
+            fan = "max(0,sin(2*turn))**2*(1-flex)"
+            yaw = f"{0.74 if s == 1 else 0.46}*{fan}"
+            driver = turn_driver(mount, "rotation_euler", 2, yaw)
+            for d in (driver, turn_driver(mount, "location", 0, f"{6 * s}*sin({yaw})")):
+                var = d.variables.new()
+                var.name = "flex"
+                var.targets[0].id = root
+                var.targets[0].data_path = '["flex"]'
+        limb(s, shoulder, elbow, hand, rear, grip)
+        drape(s, body(-4, 4 * s, 18.7), shoulder, elbow, hand, rear)

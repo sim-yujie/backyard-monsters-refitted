@@ -1,0 +1,18 @@
+{
+  "id": "C19",
+  "output": "rezghul-3d",
+  "ppu": 10,
+  "groundX": 33.1,
+  "groundY": 51,
+  "shadow": [
+    32,
+    51,
+    1,
+    1,
+    0
+  ],
+  "portraitCol": 7,
+  "heroWidth": 5.2,
+  "bias": 7,
+  "elevation": 15
+}

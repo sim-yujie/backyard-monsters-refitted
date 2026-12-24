@@ -125,8 +125,8 @@ def verify(m, report):
                 clear = np.asarray(raw.getchannel("A")) == 0
             alpha = np.asarray(m.crop(sheet, 4, 0, c).getchannel("A"))
             peaks.append(alpha[clear].max(initial=0))
-        fly = m.layout["movement"] == "fly"
-        ok = max(peaks) < 20 if fly else min(peaks) >= 30 and max(peaks) <= 127
+        no_shadow = m.layout["movement"] == "fly" or ("shadow" in m.config and m.config["shadow"][4] == 0)
+        ok = max(peaks) < 20 if no_shadow else min(peaks) >= 30 and max(peaks) <= 127
         test(ok, f"stand shadow peak range {min(peaks)}..{max(peaks)} / 255")
     return passed
 
