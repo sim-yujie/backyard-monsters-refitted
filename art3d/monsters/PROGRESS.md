@@ -42,7 +42,7 @@ Better or worse is judged against today's painting at real battle size. Pictures
 - One of each monster (27; gold D.A.V.E. is not drawn by the game) in one battle: all 27 sheets load, all land and fight. The only error was a missing
   small icon for Slimeattikus's mini, which the test itself had put in the army list. A mixed army of 18 kinds, painted and 3D: no errors in either.
 - Seen in the game: walking and fighting. Idle seen in the game only for D.A.V.E. in the pen; for the others from the kit's idle films.
-- Steadiness, measured on the sheets: the body moves less from frame to frame than painted for 22 of 28 sheets (more for Pokey, Eye-ra, Project X,
+- Steadiness, measured on the sheets: the body moves less from frame to frame than painted for 21 of 28 sheets, the same for Wormzer (more for Pokey, Eye-ra, Project X,
   the mini, Teratorn and Zafreeti, by at most 0.8 px). But the lowest foot rises 2 to 3 px in the walk of Malphus, Bandito, Crabatron,
   Sabnox and Fink, where the painting always keeps a foot down. Foot sliding against the walking speed is not measured.
 - `battle-inferno/` has no Spurtz in it (the test battle leaves Inferno monsters out); `battle-inferno-2/` has Spurtz and Zagnoid.
