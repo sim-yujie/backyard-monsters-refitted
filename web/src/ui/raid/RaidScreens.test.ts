@@ -233,6 +233,14 @@ describe("raid result popup", () => {
     expect(src).not.toContain("anim");
   });
 
+  it("after the Christmas present's fight: the Pokey and its own line, no reward (beta 13)", () => {
+    const { modal } = layers();
+    raidResultPopup({ ...result(true), tribe: "gift", shiny: 0 }, null, () => {}).mount(modal);
+    expect(modal.querySelector<HTMLImageElement>(".raid-result__splash")!.getAttribute("src")).toContain("C1-150.png");
+    expect(modal.textContent).toContain("defended your yard from the giant Pokey in your Christmas present");
+    expect(modal.querySelector(".raid-result__reward")).toBeNull();
+  });
+
   it("pictures a tribe's raid with the tribe's own splash", () => {
     const { modal } = layers();
     raidResultPopup(result(true), null, () => {}).mount(modal);

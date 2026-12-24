@@ -740,6 +740,19 @@ describe("Plan nearby", () => {
   });
 });
 
+describe("the Christmas present in the plan (beta 13)", () => {
+  it("neither blocks Apply from outside the plot nor is written to a layout", () => {
+    const response = fixture as unknown as BaseLoadResponse;
+    const present = { id: 9_001, t: 170, X: 1_020, Y: -70 };
+    const plan = Plan.fromYard(
+      readYard({ ...response, buildingdata: { ...response.buildingdata, "9001": present } }),
+    );
+    expect(plan.get(9_001)?.fixed).toBe(true);
+    expect(plan.validate().issues.filter((issue) => issue.id === 9_001)).toEqual([]);
+    expect(payloadFor(plan).nodes.some((node) => node.id === 9_001)).toBe(false);
+  });
+});
+
 describe("the Trojan Horse in the plan", () => {
   // Where the server puts it: outside the plot, on the far north edge
   // (`server/src/services/raids/trojanHorse.ts`'s `TROJAN_HORSE_SPOT`).

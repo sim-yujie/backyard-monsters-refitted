@@ -4,6 +4,9 @@ import { currentWeekend, setWeekendCheckin, weekendCheckin, weekendNow, type Wee
 import { monsterEntry } from "@/game/monsters/monsterCatalogue";
 import type { LoginTip } from "@/game/loginPrompt/loginTips";
 import type { YardUiBinding } from "@/game/yard/YardStore";
+import { ArtState, resolveArt } from "@/game/yard/buildingArt";
+import { CHRISTMAS_GIFT_TYPE } from "@/game/gift/christmasGift";
+import { GiftLetter } from "@/ui/gift/GiftLetter";
 import { openAnnouncement } from "@/ui/announcements/AnnouncementDialog";
 import { openWhatsNew } from "@/ui/events/WhatsNewDialog";
 import { openWeekendPopup } from "@/ui/events/weekendUi";
@@ -28,6 +31,16 @@ type Close = () => void;
 export const previewLevelUp = (modal: HTMLElement, level = 24, inferno = false): Close => {
   const popup = openLevelUp(modal, level, inferno);
   return () => popup.close();
+};
+
+/** The Christmas present's letter (beta 13) to the longest name from the longest tribe: `__giftLetter()`. */
+export const previewGiftLetter = (modal: HTMLElement): Close => {
+  const picture = resolveArt(CHRISTMAS_GIFT_TYPE, 1, ArtState.DEFAULT)?.top.url ?? "";
+  const letter = new GiftLetter("WWWWWWWWWWWW", "Legionnaire", artUrl(picture), {
+    onUnwrap: () => undefined,
+    onClose: () => undefined,
+  }).mount(modal);
+  return () => letter.close();
 };
 
 /** The real What's new cards (the shipped changelog): `__whatsNew()`. */
