@@ -89,6 +89,7 @@ import { cancelRaidOnYardLoad, presenceLapsed } from "../../../services/raids/ra
 import { settleRaidOnYardLoad } from "../../../services/raids/raidFlow.js";
 import type { RaidResult } from "../../../services/raids/raidLanding.js";
 import { readSchedule } from "../../../services/raids/raidSchedule.js";
+import { giftView } from "../../../services/raids/christmasGift.js";
 import { startWithSmartMoves, type SmartMoved } from "../../../services/base/autoAttack/smartMove.js";
 import { readAttackSession } from "../../../services/base/attackSessionStore.js";
 import { activeEventKinds } from "../../../services/yard/season.js";
@@ -325,6 +326,8 @@ export const baseLoad: KoaController = async (ctx) => {
   let completed: (CompletedJob | OutpostNoticeJob)[] | undefined;
   let notifications: number | undefined;
   let trojanNew = false;
+  /** A listed player's Christmas present was just placed (beta 13): the camera pans to it once. */
+  let giftNew = false;
   let krallenPenalties: KrallenPenaltyNotice[] = [];
   let emergence: EmergenceOnLoad | undefined;
   let frostChain: FrostChainOnLoad | undefined;
@@ -354,7 +357,7 @@ export const baseLoad: KoaController = async (ctx) => {
     // and places the Trojan Horse the moment the player qualifies for one
     // (issue #324); `trojanNew` tells the client to pan the camera to it once.
     let jobs: CompletedJob[];
-    ({ save: baseSave, completed: jobs, trojanPlaced: trojanNew, krallenPenalties = [] } = await catchUpOwnerYard(baseSave, raidKept));
+    ({ save: baseSave, completed: jobs, trojanPlaced: trojanNew, giftPlaced: giftNew, krallenPenalties = [] } = await catchUpOwnerYard(baseSave, raidKept));
     // Outpost attacks and takeovers since the player last looked, told once
     // in the same notice and kept in the mailbox (outposts WP8, #187).
     completed = [...jobs, ...(await takeOutpostNotices(postgres.em, user.userid))];
@@ -452,6 +455,9 @@ export const baseLoad: KoaController = async (ctx) => {
 
   // An attack load is committed by now (`baseModeAttack`):
   // its attacker gets the whole yard; a view, a visit or a help gets it masked.
+  // The Christmas present on the player's own yard (beta 13): read off the row, no query.
+  const christmasGift =
+    type === BaseMode.BUILD && isOwner && baseSave.type === BaseType.MAIN ? giftView(baseSave, getCurrentDateTime()) : null;
   const filteredSave = await mapSaveData(baseSave, user, { attack: isAttack });
   const isTutorialEnabled = devConfig.skipTutorial ? 205 : filteredSave.tutorialstage;
 
@@ -752,6 +758,8 @@ export const baseLoad: KoaController = async (ctx) => {
     // The Trojan Horse was just placed on this load (issue #324): the
     // client's one-time camera pan (design §3.1).
     ...(trojanNew && { trojanNew: true }),
+    // The Christmas present waiting on the own yard (beta 13): who sent it and until when.
+    ...(christmasGift && { christmasgift: { ...christmasGift, ...(giftNew && { new: true }) } }),
     // The Krallen Hunt's penalties not told yet: the yard's one-time notice.
     ...(krallenPenalties.length > 0 && { krallenpenalty: krallenPenalties.map(({ from, to }) => ({ from, to })) }),
     // Monster Madness clears paid on this load: the yard's "Crystal earned" pop-up.

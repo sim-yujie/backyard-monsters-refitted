@@ -17,7 +17,7 @@ import type { TrojanHorseSave } from "./trojanHorse.js";
 // `raidSchedule.test.ts` does, so the file under test can load for real.
 mock.module("../../server.js", () => ({ postgres: { em: {} }, redis: memoryRedis() }));
 
-const { placeTrojanHorse, protectTrojanHorse, TROJAN_SCORE_THRESHOLD } = await import("./trojanHorse.js");
+const { placeTrojanHorse, protectServerProps, TROJAN_SCORE_THRESHOLD } = await import("./trojanHorse.js");
 
 /**
  * The Trojan Horse's placement gate, its save protection, and the "once per
@@ -102,7 +102,7 @@ describe("placeTrojanHorse", () => {
 const buildingAt = (t: number, x: number, y: number, id: number): BuildingData =>
   ({ id, t, X: x, Y: y }) as unknown as BuildingData;
 
-describe("protectTrojanHorse", () => {
+describe("protectServerProps", () => {
   test("keeps the stored horse when the submitted save omits it", () => {
     const stored: BuildingDataMap = {
       "1": buildingAt(14, 0, 0, 1),
@@ -110,7 +110,7 @@ describe("protectTrojanHorse", () => {
     };
     const submitted: BuildingDataMap = { "1": buildingAt(14, 0, 0, 1) };
 
-    const result = protectTrojanHorse(stored, submitted);
+    const result = protectServerProps(stored, submitted);
 
     expect(result["9"]).toEqual(stored["9"]);
     expect(result["1"]).toEqual(submitted["1"]);
@@ -120,7 +120,7 @@ describe("protectTrojanHorse", () => {
     const stored: BuildingDataMap = { "9": buildingAt(TROJAN_HORSE_TYPE, -70, -800, 9) };
     const submitted: BuildingDataMap = { "9": buildingAt(TROJAN_HORSE_TYPE, 100, 100, 9) };
 
-    const result = protectTrojanHorse(stored, submitted);
+    const result = protectServerProps(stored, submitted);
 
     expect(result["9"]).toEqual(stored["9"]);
   });
@@ -132,7 +132,7 @@ describe("protectTrojanHorse", () => {
       "9": buildingAt(TROJAN_HORSE_TYPE, 0, 0, 9),
     };
 
-    const result = protectTrojanHorse(stored, submitted);
+    const result = protectServerProps(stored, submitted);
 
     expect(result["9"]).toBeUndefined();
     expect(Object.keys(result)).toEqual(["1"]);
@@ -141,8 +141,8 @@ describe("protectTrojanHorse", () => {
   test("returns the submitted save unchanged when no horse is involved on either side", () => {
     const submitted: BuildingDataMap = { "1": buildingAt(14, 0, 0, 1) };
 
-    expect(protectTrojanHorse(undefined, submitted)).toBe(submitted);
-    expect(protectTrojanHorse({}, submitted)).toBe(submitted);
+    expect(protectServerProps(undefined, submitted)).toBe(submitted);
+    expect(protectServerProps({}, submitted)).toBe(submitted);
   });
 });
 

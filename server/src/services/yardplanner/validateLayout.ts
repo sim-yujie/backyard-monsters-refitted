@@ -1,6 +1,6 @@
 import { layoutInvalidErr } from "../../errors/errors.js";
 import type { YardKind } from "../../game-data/buildingCosts.js";
-import { footprintOf, MUSHROOM_TYPE, TROJAN_HORSE_TYPE } from "../../game-data/buildingFootprints.js";
+import { footprintOf, MUSHROOM_TYPE, SERVER_PROP_TYPES } from "../../game-data/buildingFootprints.js";
 import {
   LAYOUT_NAME_MAX,
   LAYOUT_NODE_MAX,
@@ -296,7 +296,7 @@ export const unplacedBuildings = (
 
   for (const [key, building] of Object.entries(buildingdata ?? {})) {
     const type = Number((building as BuildingData).t);
-    if (type === MUSHROOM_TYPE || type === TROJAN_HORSE_TYPE || footprintOf(type).decoration) continue;
+    if (type === MUSHROOM_TYPE || SERVER_PROP_TYPES.has(type) || footprintOf(type).decoration) continue;
 
     const id = Number((building as BuildingData).id ?? key);
     if (!placed.has(id)) unplaced.push(id);

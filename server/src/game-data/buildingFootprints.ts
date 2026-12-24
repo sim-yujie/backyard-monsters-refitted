@@ -177,6 +177,7 @@ export const FOOTPRINTS: Record<number, Footprint> = {
   138: { w: 130, h: 130, decoration: false }, // b_stronghold (tower)
   139: { w: 130, h: 130, decoration: false }, // b_resourceop (cage)
   140: { w: 130, h: 130, decoration: false }, // b_opdefender (special)
+  170: { w: 140, h: 140, decoration: false }, // Christmas present: this project's (beta 13), the Trojan Horse's size
   150: { w: 100, h: 100, decoration: false }, // Observatory (special): this project's alliance pass, HCC-sized
   151: { w: 70, h: 70, decoration: false }, // Gold Spurtz Cannon (tower): this project's, the plain cannon's size (beta 10)
   // 201 and up: this project's own decorations (`revampDecorations.ts`).
@@ -204,6 +205,19 @@ export const MUSHROOM_TYPE = 7;
  * add, move, recycle or drop one (`services/raids/trojanHorse.ts`).
  */
 export const TROJAN_HORSE_TYPE = 27;
+
+/**
+ * The Christmas present, building 170 (beta 13,
+ * `docs/design/christmas-present.md`): the server's own, as the horse is
+ * (`services/raids/christmasGift.ts`).
+ */
+export const CHRISTMAS_GIFT_TYPE = 170;
+
+/**
+ * The props the server alone places and takes away: a client save, a move, a
+ * recycle or a Yard Planner layout never touches one.
+ */
+export const SERVER_PROP_TYPES: ReadonlySet<number> = new Set([TROJAN_HORSE_TYPE, CHRISTMAS_GIFT_TYPE]);
 
 /**
  * The two classes whose footprint changes in the Inferno yard

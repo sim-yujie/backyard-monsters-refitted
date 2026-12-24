@@ -53,7 +53,7 @@ import {
   withRaidOpened,
   withoutFightLock,
   yardDamaged,
-  TROJAN_TRIBE,
+  isTrapTribe,
   type RaidPreference,
 } from "./raidSchedule.js";
 import { mr1RaidCamps, type RaidCamp } from "./raidTribe.js";
@@ -1165,9 +1165,9 @@ const settleRaid = async (
       // A wave event's wave: counted, and its prizes paid, with the landing (`events/waves/waveLanding.ts`).
       if (isWaveTribe(raid.tribe)) landed = { ...landed, wave: await landWave(tx, locked, user.userid, raid.plan, outcome) };
       // Quests: a wild monster raid held off (the raid's own good defence, the
-      // one that pays Shiny; not the Trojan Horse or Moloch) is a held defence
+      // one that pays Shiny; not the Trojan Horse, the Christmas present or Moloch) is a held defence
       // for the weekly Fighting quest, on the locked main row.
-      if (landed.defended && raid.tribe !== TROJAN_TRIBE && raid.tribe !== MOLOCH_TRIBE && !isWaveTribe(raid.tribe)) {
+      if (landed.defended && !isTrapTribe(raid.tribe) && raid.tribe !== MOLOCH_TRIBE && !isWaveTribe(raid.tribe)) {
         recordQuests(locked, now, { defenceWin: 1 });
       }
       // Frostmaw's chain: its raid step counts once its raid lands, win or

@@ -4664,6 +4664,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
           creep.maxHp = Math.max(1, Math.trunc(creep.maxHp * event.giant.health));
           creep.hp = creep.maxHp;
           creep.damage = Math.trunc(creep.damage * event.giant.damage);
+          const { fuse } = event.giant;
+          if (fuse !== undefined && fuse > 0) giantFuses.push({ creep, at: tick + ticks(fuse) });
         }
         creepsFlung += 1;
         if (rage > 0) {
@@ -4696,6 +4698,23 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
           wildChampionsLeave.push({ creep: champion, at: tick + Math.floor(leave) });
         }
       }
+    }
+  };
+
+  /** Giants that burst by themselves at a tick (`RaidGiant.fuse`). */
+  const giantFuses: { readonly creep: Creep; readonly at: number }[] = [];
+
+  /** A giant whose fuse has run out bursts, as a killed one does. */
+  const tickGiantFuses = (): void => {
+    for (const { creep, at } of giantFuses) {
+      if (tick < at || creep.gone || creep.hp <= 0) continue;
+      stir();
+      creep.hp = 0;
+      creep.gone = true;
+      creepsKilled += 1;
+      countLost(creep);
+      recordDeath(creep);
+      onDeath(creep);
     }
   };
 
@@ -10676,6 +10695,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     landFlyerShots();
     tickTowerShells();
     if (wildChampionsLeave.length > 0) tickWildChampions();
+    if (giantFuses.length > 0) tickGiantFuses();
 
     end.facts.attackers = 0;
     if (creeps.length > 0) {

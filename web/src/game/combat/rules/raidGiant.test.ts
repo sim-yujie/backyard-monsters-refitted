@@ -92,6 +92,16 @@ describe("a raid's giant", () => {
     }
   });
 
+  it("bursts by itself where it stands once its fuse runs out, for a yard that cannot reach it", () => {
+    const battle = createBattle(yard({ "1": { id: 1, t: 14, l: 5, X: 0, Y: 0 } }), { seed: 1, raid: true });
+    battle.apply(wave({ giant: { ...GIANT, damage: 0, fuse: 30 } }));
+    battle.runTo(29 * TICKS_PER_SECOND);
+    expect(battle.creeps().map((creep) => creep.giantSize)).toEqual([8]);
+    battle.runTo(31 * TICKS_PER_SECOND);
+    expect(battle.creeps().map((creep) => creep.giantSize)).toEqual(Array.from({ length: 12 }, () => undefined));
+    expect(battle.state().creepsKilled).toBe(1);
+  });
+
   it("never touches the present it came out of, whose type is no target", () => {
     const only = createBattle(yard({ "4": { id: 4, t: 170, X: 380, Y: -70 } }), { seed: 1, raid: true });
     only.apply(wave({ giant: GIANT }));

@@ -659,6 +659,11 @@ export interface RaidGiant {
   readonly burst: number;
   /** The health and damage multiplier of those; absent 1. */
   readonly burstStrength?: number;
+  /**
+   * Seconds after which it bursts by itself where it stands, for a yard whose
+   * towers never reach it; absent, only a kill bursts it.
+   */
+  readonly fuse?: number;
 }
 
 /** A wild champion in a raid wave ({@link RaidEvent.champion}). */
