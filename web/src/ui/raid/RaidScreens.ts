@@ -141,7 +141,7 @@ const resultPicture = ({ tribe, defended }: RaidResult, className: string): HTML
   const image = element("img", className);
   // The Christmas present (beta 13) shows who was in it, or itself torn open to a yard that did not like it.
   const torn = defended ? undefined : resolveArt(CHRISTMAS_GIFT_TYPE, 1, ArtState.DESTROYED)?.top.url;
-  const present = artUrl(torn ?? "/assets/monsters/C1-150.png");
+  const present = torn ? artUrl(torn) : artUrl("/assets/monsters/C1-150.png");
   image.src = tribe === GIFT_TRIBE ? versionedArt(present) : horsePicture();
   image.alt = tribe !== GIFT_TRIBE ? "The wild monsters" : torn ? "The present, torn open" : "Pokey";
   image.decoding = "async";

@@ -3934,7 +3934,7 @@ export class AttackBattleLayer {
   /**
    * The Trojan Horse or the Christmas present falling apart once its fight is
    * over (`trapEnding.ts`): the sound of a building falling and a puff of
-   * dust, or in the Classic look Flash's own smoke. Drawing only.
+   * dust, in both looks (Flash had no such scene). Drawing only.
    */
   crumble(id: number): void {
     const battle = this.session.battle();
@@ -3942,8 +3942,7 @@ export class AttackBattleLayer {
     if (this.destroyed || !battle || !centre) return;
     const tick = this.shownTick(battle.tick);
     this.sounds.onBuilding(id, "destroyed");
-    if (this.classic) this.fx.poof(tick, centre, true);
-    else this.blastFx.crumble(tick, centre, CRUMBLE_RADIUS, this.session.speed);
+    this.blastFx.crumble(tick, centre, CRUMBLE_RADIUS, this.session.speed);
   }
 
   /**
