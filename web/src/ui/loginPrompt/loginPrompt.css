@@ -132,6 +132,8 @@
   height: 24px;
   margin: 0;
   accent-color: #e8871e;
+  /* A light box: the dark one drowns in the metal. */
+  color-scheme: light;
   cursor: pointer;
 }
 
