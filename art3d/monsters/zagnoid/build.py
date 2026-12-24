@@ -154,12 +154,12 @@ def pose(row_name, phase):
             var.targets[0].id = obj
             var.targets[0].data_path = path
         driver.expression = "0.1*(1-0.099*reach*sin(turn))"
-    hx = 9.5-8.85*rear+5.35*thrust-.58*lift+.62*twitch
-    hz = 23.5+2.6*rear-2.5*thrust+lift
+    hx = 10.6-10.2*rear+4.3*thrust-.58*lift+.62*twitch
+    hz = 23.3+2.6*rear-4.2*thrust+lift
     head.location = hx,pulse*.8,hz
     head.rotation_euler.y = -.17-.24*rear+.06*thrust+.055*twitch
     head.rotation_euler.x = .072*pulse-.12*twitch
-    shoulder = 4-2*rear+1.1*thrust
+    shoulder = 2.2-1.2*rear+2.6*thrust
     mantle(hx, hz, shoulder, rear, thrust, wave, walk, pulse, breathe)
     face(rear, thrust, twitch, sway, pulse)
     limbs(shoulder, rear, thrust, wave, walk, idle, pulse, twitch)
@@ -167,7 +167,7 @@ def pose(row_name, phase):
 
 def mantle(hx, hz, shoulder, rear, thrust, wave, walk, pulse, breathe):
     # The five section coordinates are centre X and Z, radii and forward tilt.
-    mid = 3.9-5*rear+3.7*thrust
+    mid = 1.7-4.2*rear+6.1*thrust
     sections = [
         (0,0,9,8,0), (0,.65,11.6,10.1,0), (0,2.9,11.85,10,0),
         (-.4,5.6,11,9.3,0), (-1,8,9.55,7.6,0),
@@ -273,7 +273,7 @@ def face(rear, thrust, twitch, sway, pulse):
 def limbs(shoulder, rear, thrust, wave, walk, idle, pulse, twitch):
     rake = max(0,thrust-.81)*5
     for s in [-1,1]:
-        px = 13.06-(9.38-5.26*s)*rear+2.07*thrust-.43*rake
+        px = 13.06-(9.38-5.26*s)*rear+2.1*thrust-.43*rake
         py = 9.08+1.5*rear+.25*thrust-2.74*rake
         pz = 11.98+7.85*rear-2.23*thrust+.18*rake
         if walk:
