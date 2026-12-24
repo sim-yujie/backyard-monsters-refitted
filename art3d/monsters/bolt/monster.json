@@ -1,0 +1,11 @@
+{
+  "id": "C3",
+  "output": "bolt-3d",
+  "ppu": 10,
+  "elevation": 18,
+  "bias": 21,
+  "groundX": 18.05,
+  "groundY": 32.15,
+  "portraitCol": 12,
+  "heroWidth": 3.35
+}
