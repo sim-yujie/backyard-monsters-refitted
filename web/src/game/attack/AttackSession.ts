@@ -560,6 +560,8 @@ export class AttackSession {
   private script: AttackEvent[] | null = null;
   private scriptEnd = 0;
   private scriptStamp_ = 0;
+  /** {@link hold} keeps the clock still. */
+  private held_ = false;
   /** {@link skipToEnd} is running the rest of a playback, slice by slice. */
   private skipping_ = false;
   /** The playback ended by skipping to it: nothing of its end was drawn. */
@@ -709,6 +711,15 @@ export class AttackSession {
   }
 
   /**
+   * Holds the battle's clock while something plays before the fight (the
+   * Christmas present's banner, beta 13): time handed over meanwhile is let
+   * go, so the first wave still lands on its own tick, as the server fought it.
+   */
+  hold(on: boolean): void {
+    this.held_ = on;
+  }
+
+  /**
    * Advances the battle by a frame's worth of real time at the current speed.
    *
    * A battle the player fights spends at most `budgetMs` of engine time on
@@ -721,7 +732,7 @@ export class AttackSession {
    */
   advance(deltaSeconds: number, budgetMs = Number.POSITIVE_INFINITY): void {
     const battle = this.battle_;
-    if (this.phase !== "running" || !battle) return;
+    if (this.phase !== "running" || !battle || this.held_) return;
 
     if (this.skipping_) {
       this.skipSlices(battle);

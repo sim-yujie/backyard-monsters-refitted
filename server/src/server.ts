@@ -61,6 +61,7 @@ import { setWatchFeedDeps } from "./services/watch/watchFeed.js";
 import { startWatchState } from "./services/watch/watchState.js";
 import { startAllianceProgress } from "./services/alliance/progressFeed.js";
 import { setQuestFactsReader, sqlQuestFacts } from "./services/quests/facts.js";
+import { startGiftList } from "./services/raids/christmasGiftList.js";
 import { startServiceAccount } from "./services/serviceAccount/triageJob.js";
 import { startAlertSweep } from "./services/alerts/alertSweep.js";
 import { startTelegramBridge } from "./services/telegramBridge/bridge.js";
@@ -228,6 +229,10 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   void ensureWelcomeLaunch(postgres.em.fork(), getCurrentDateTime());
   void ensureRookieLaunch(postgres.em.fork(), getCurrentDateTime());
 
+  // The Christmas present (beta 13): the top 100 saved once, on the first start
+  // with this release, then only read (`services/raids/christmasGiftList.ts`).
+  const stopGiftList = startGiftList(() => postgres.em.fork(), getCurrentDateTime);
+
   // This start, for the Flagged list: entries in the 3 hours after a start
   // (a release or any restart) come from pages opened before it and are
   // marked "after an update" (`services/admin/serverStarts.ts`).
@@ -246,7 +251,7 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // the same database, such as a second development server.
   // The background sweeps' stops, run first when a release stops the server
   // (`gracefulShutdown.ts`), so none starts new database work meanwhile.
-  const sweeps: (readonly [string, () => unknown])[] = [];
+  const sweeps: (readonly [string, () => unknown])[] = [["Christmas present list", stopGiftList]];
   sweeps.push(["Monster Dominion", startDominionClock(() => postgres.em.fork(),
     error => logger.error(`Monster Dominion clock failed: ${error}`))]);
   if (process.env.ATTACK_FINALISER_SWEEP !== "off") {

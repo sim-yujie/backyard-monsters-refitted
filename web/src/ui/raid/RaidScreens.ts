@@ -42,6 +42,7 @@ import {
 } from "@/game/raid/frostRaid";
 import { hasSkin } from "@/game/attack/monsterSkins";
 import { setFrostSnow } from "@/game/raid/frostSnow";
+import { GIFT_TRIBE } from "@/game/gift/christmasGift";
 import { TROJAN_TRIBE } from "@/game/trojan/trojanHorse";
 import { versionedArt } from "@/game/yard/retryLoad";
 import { championNameOfType } from "@/game/combat/rules";
@@ -133,10 +134,11 @@ export const horsePicture = (): string => versionedArt(HORSE_PICTURE);
  * a tribe.
  */
 const resultPicture = (tribe: string, className: string): HTMLImageElement => {
-  if (tribe !== TROJAN_TRIBE) return splash(tribe, className);
+  if (tribe !== TROJAN_TRIBE && tribe !== GIFT_TRIBE) return splash(tribe, className);
   const image = element("img", className);
-  image.src = horsePicture();
-  image.alt = "The wild monsters";
+  // The Christmas present (beta 13) shows who was in it.
+  image.src = tribe === GIFT_TRIBE ? artUrl("/assets/monsters/C1-150.png") : horsePicture();
+  image.alt = tribe === GIFT_TRIBE ? "Pokey" : "The wild monsters";
   image.decoding = "async";
   return image;
 };

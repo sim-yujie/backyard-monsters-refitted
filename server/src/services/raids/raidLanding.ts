@@ -1,6 +1,6 @@
 import type { Save } from "../../database/models/save.model.js";
 import type { ResourceAmounts } from "../../game-rules/combat/index.js";
-import { TROJAN_HORSE_TYPE } from "../../game-data/buildingFootprints.js";
+import { CHRISTMAS_GIFT_TYPE, TROJAN_HORSE_TYPE } from "../../game-data/buildingFootprints.js";
 import type { BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import { buildingDataHandler } from "../../controllers/base/save/handlers/buildingDataHandler.js";
@@ -19,7 +19,10 @@ import { isWaveTribe, type WaveResult } from "../events/waves/waveTribe.js";
 import type { RaidFightOutcome } from "./raidFight.js";
 import {
   readSchedule,
+  GIFT_TRIBE,
+  isTrapTribe,
   recordEmergenceFinished,
+  recordGiftFinished,
   recordRaidFinished,
   recordTrojanFinished,
   scheduleColumn,
@@ -67,6 +70,10 @@ import {
  * afterwards either way; and the schedule's wait is not retimed
  * (`recordTrojanFinished`) — only the session count resets and the
  * once-per-account flag is marked done.
+ *
+ * Beta 13's Christmas present lands as the horse does (`tribe === "gift"`,
+ * {@link GIFT_TRIBE}, `docs/design/christmas-present.md`), its own prop gone and
+ * its own flag marked done (`recordGiftFinished`).
  *
  * Moloch's emergence raid lands the same way too (`tribe === "moloch"`,
  * {@link MOLOCH_TRIBE}, `docs/design/inferno.md` §2.3), with no reward of any
@@ -212,18 +219,19 @@ export const stealFromHarvesters = (
   return { buildingdata, stolen };
 };
 
-/** `buildingdata` with the horse (building 27) gone, once its fight has landed (design §6). */
-const withoutTrojanHorse = (buildingdata: BuildingDataMap): BuildingDataMap => {
+/** `buildingdata` with the prop a fight was sprung from gone, once it has landed (`trojan-horse.md` §6). */
+const withoutProp = (buildingdata: BuildingDataMap, type: number): BuildingDataMap => {
   const next: BuildingDataMap = {};
   for (const [key, building] of Object.entries(buildingdata)) {
-    if (Number(building?.t) !== TROJAN_HORSE_TYPE) next[key] = building;
+    if (Number(building?.t) !== type) next[key] = building;
   }
   return next;
 };
 
 export const landRaid = (save: RaidLandingSave, raid: RaidLandingInput, now: number): RaidResult => {
   const { outcome } = raid;
-  const isTrojan = raid.tribe === TROJAN_TRIBE;
+  // Sprung from a prop on the yard: the Trojan Horse, or beta 13's Christmas present.
+  const isTrap = isTrapTribe(raid.tribe);
   const isMoloch = raid.tribe === MOLOCH_TRIBE;
   // A wave event's wave lands as Moloch's does, and steals nothing (owner, 27 Nov 2026).
   const isWave = isWaveTribe(raid.tribe);
@@ -269,17 +277,20 @@ export const landRaid = (save: RaidLandingSave, raid: RaidLandingInput, now: num
     stolen[key] += taken;
   }
   save.resources = resources;
-  if (isTrojan) save.buildingdata = withoutTrojanHorse(save.buildingdata as BuildingDataMap);
+  if (isTrap) {
+    const prop = raid.tribe === GIFT_TRIBE ? CHRISTMAS_GIFT_TYPE : TROJAN_HORSE_TYPE;
+    save.buildingdata = withoutProp(save.buildingdata as BuildingDataMap, prop);
+  }
 
   const defended = outcome.healthShare >= GOOD_DEFENCE_SHARE;
-  const rewarded = defended && !isTrojan && !isMoloch && !isWave;
+  const rewarded = defended && !isTrap && !isMoloch && !isWave;
   const shiny = rewarded ? GOOD_DEFENCE_SHINY : 0;
   if (shiny > 0) save.credits = amount(save.credits) + shiny;
   if (rewarded) save.onboarding = countRaidSurvived(save);
   // Goal D1, "First Blood": one raider killed, as Flash's `kills: 1`
   // (`markRaidSeen`). Not for the Trojan Horse or Moloch, which earn no goal
   // credit (above).
-  if (!isTrojan && !isMoloch && !isWave && outcome.creepsKilled > 0) {
+  if (!isTrap && !isMoloch && !isWave && outcome.creepsKilled > 0) {
     const seen = markRaidSeen(save, now);
     if (seen) save.onboarding = seen;
   }
@@ -299,11 +310,14 @@ export const landRaid = (save: RaidLandingSave, raid: RaidLandingInput, now: num
     ...(raid.chainStep !== undefined ? { chainStep: raid.chainStep } : {}),
   };
   const schedule = readSchedule(save.aiattacks);
-  const finished = isTrojan
-    ? recordTrojanFinished(schedule, record, now)
-    : isMoloch || isWave
-      ? recordEmergenceFinished(schedule, record)
-      : recordRaidFinished(schedule, record);
+  const finished =
+    raid.tribe === GIFT_TRIBE
+      ? recordGiftFinished(schedule, record, now)
+      : raid.tribe === TROJAN_TRIBE
+        ? recordTrojanFinished(schedule, record, now)
+        : isMoloch || isWave
+          ? recordEmergenceFinished(schedule, record)
+          : recordRaidFinished(schedule, record);
   // A frost raid lands as a wild raid (its prize, its loss, no threat step).
   // The chain's step 5 reveals Frostmaw (owner, 8 Dec 2026), its steps 3 and
   // 4 never; a frost raid outside the chain (the test hook's) reveals him the
@@ -314,7 +328,7 @@ export const landRaid = (save: RaidLandingSave, raid: RaidLandingInput, now: num
   const next = reveal ? { ...finished, frostmaw: { at: now, raidId: raid.id } } : finished;
   save.aiattacks = scheduleColumn(next);
   // A wave event's wave is no wild raid: no threat on it.
-  const wild = !isTrojan && !isMoloch && !isWave;
+  const wild = !isTrap && !isMoloch && !isWave;
 
   return {
     id: raid.id,

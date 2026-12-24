@@ -1,9 +1,13 @@
 import { raidApi, type RaidApi } from "@/api/raid";
+import { classicLook } from "@/game/classicLook";
 import type { AttackPlugin } from "@/game/attack/attackPlugins";
 import { battlePlugin } from "@/game/attack/plugins/battle";
 import { raidSheetQueue } from "@/game/attack/sheetQueue";
 import { MOLOCH_RAID_GONE } from "@/game/inferno/emergenceText";
 import { isMolochRaid } from "@/game/inferno/molochRaid";
+import { CHRISTMAS_GIFT_TYPE, GIFT_BANNER, GIFT_BANNER_MS } from "@/game/gift/christmasGift";
+import { followGiant } from "@/game/gift/followGiant";
+import { warmGiantPokey } from "@/game/gift/giantPokey";
 import { TROJAN_HORSE_TYPE } from "@/game/trojan/trojanHorse";
 import { TRAP_BANNER, TRAP_BANNER_MS } from "@/game/trojan/trojanText";
 import { waveStripLine } from "@/game/waves/waveText";
@@ -32,7 +36,8 @@ import { raidWatch } from "./raidWatch";
  * A Trojan Horse's fight is a `RaidRun` too (`trojan: true`, issue #327,
  * `docs/design/trojan-horse.md` §5), reusing every bit of this: only the
  * trap banner ahead of "Don't Panic!" (§3.4) and the belly door opening on
- * each spawn (§3.5) are its own.
+ * each spawn (§3.5) are its own. So is the Christmas present's (`gift: true`,
+ * beta 13), with its own banner and the present torn open.
  */
 
 export interface RaidPluginDeps {
@@ -142,24 +147,57 @@ export const createRaidPlugin =
       banner.hidden = true;
       mounts.hudSlot.closest(".attack-strip")?.classList.add("attack-strip--wave");
     }
+    const lookAt = (x: number, y: number): void => {
+      if (!mounts.camera) return;
+      mounts.camera.centreOn(mounts.renderer.yardToWorld(x, y));
+      mounts.camera.dirty = true;
+    };
     const startFight = (): void => {
       started = true;
       banner.textContent = waveLine ?? DONT_PANIC;
       fightHud?.slam();
       session.playScript(waves, run.fight.tick);
+      if (run.gift) session.hold(false);
       // The view turns to meet the first wave, as the Baiter's does: halfway
       // between it and the yard.
       const first = waves[0];
-      if (first && mounts.camera) {
-        mounts.camera.centreOn(mounts.renderer.yardToWorld(first.x / 2, first.y / 2));
-        mounts.camera.dirty = true;
-      }
+      if (first && !run.gift) lookAt(first.x / 2, first.y / 2);
     };
 
     let trapTimer: ReturnType<typeof setTimeout> | null = null;
+    let stopFollowing: (() => void) | null = null;
     if (run.trojan) {
       banner.textContent = TRAP_BANNER;
       trapTimer = setTimeout(startFight, TRAP_BANNER_MS);
+    } else if (run.gift) {
+      // The Christmas present (beta 13): torn open under its own banner, the
+      // view on it, then on the giant all the way to the yard.
+      banner.textContent = GIFT_BANNER;
+      warmGiantPokey(classicLook());
+      // The giant lands a second into the fight: the clock waits for the banner.
+      session.hold(true);
+      const present = Object.values(run.fight.yard.buildingdata).find((building) => building.t === CHRISTMAS_GIFT_TYPE);
+      if (present?.id !== undefined) mounts.renderer.setBuildingDamage(present.id, 0);
+      const landing = waves[0];
+      if (landing && mounts.camera) {
+        const from = mounts.renderer.yardToWorld(landing.x, landing.y);
+        lookAt(landing.x, landing.y);
+        stopFollowing = followGiant(
+          {
+            at: () => {
+              const giant = session.battle()?.creeps().find((creep) => creep.giantSize !== undefined && creep.hp > 0);
+              return giant ? mounts.renderer.yardToWorld(giant.ix, giant.iy) : null;
+            },
+            centreOn: (point) => {
+              mounts.camera.centreOn(point);
+              mounts.camera.dirty = true;
+            },
+            canvas: mounts.canvas,
+          },
+          from,
+        );
+      }
+      trapTimer = setTimeout(startFight, GIFT_BANNER_MS);
     } else {
       startFight();
     }
@@ -352,6 +390,7 @@ export const createRaidPlugin =
       if (trapTimer !== null) clearTimeout(trapTimer);
       for (const timer of doorTimers) clearTimeout(timer);
       unsubscribe();
+      stopFollowing?.();
       banner.remove();
       surrenderButton?.remove();
       fightHud?.remove();

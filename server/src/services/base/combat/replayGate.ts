@@ -23,7 +23,7 @@
  *   (`log`), so live logs can count them.
  */
 
-export type GateKind = "repeat" | "raid" | "trojan" | "wave" | "baiter" | "test";
+export type GateKind = "repeat" | "raid" | "trojan" | "gift" | "wave" | "baiter" | "test";
 
 /** How a wait ended. */
 export type GateOutcome = "served" | "refused" | "gone";

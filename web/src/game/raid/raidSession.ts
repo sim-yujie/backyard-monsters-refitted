@@ -1,3 +1,4 @@
+import { GIFT_RAID_TITLE } from "@/game/gift/christmasGift";
 import type { BaseLoadResponse } from "@/api/types";
 import type { RaidFight, RaidResult, RaidView } from "@/api/raid";
 import type { AttackTarget } from "@/game/attack/attackTarget";
@@ -24,6 +25,12 @@ export interface RaidRun {
    * aftermath are worded for "the wild monsters", not a tribe (§6).
    */
   readonly trojan?: boolean;
+  /**
+   * Unwrapped from the Christmas present (beta 13, `game/gift/christmasGift.ts`):
+   * its own banner first, the present drawn torn open, and the view on the
+   * giant that comes out of it.
+   */
+  readonly gift?: boolean;
   /**
    * A wave event's wave (beta 10, Wild Monster Invasion): the raid scene
    * names the wave ahead of the fight and in its strip (`raidPlugin.ts`),
@@ -203,7 +210,7 @@ export const raidTarget = (run: RaidRun): AttackTarget => ({
   kind: "main",
   // Moloch's raid on the Inferno yard (beta 11): fought on the Inferno's tables, in its realm.
   ...(run.raid.inferno ? { infernoRaid: true } : {}),
-  name: `${run.raid.tribe} raid`,
+  name: run.gift ? `${GIFT_RAID_TITLE} raid` : `${run.raid.tribe} raid`,
   load: {
     ...run.save,
     buildingdata: run.fight.yard.buildingdata,

@@ -110,7 +110,7 @@ import { getNeighbours } from "./controllers/maproom/getNeighbours.js";
 import { getMapRoom1 } from "./controllers/maproom/getMapRoom1.js";
 import { presence, stayProtected } from "./controllers/maproom/presence.js";
 import { waveNextController, waveStatusController, waveSurrenderController } from "./controllers/events/waveEvents.js";
-import { raidDevDue, raidDevFrostChain, raidDevTrojan, raidEngage, raidFinish, raidFrequency, raidPrepare, raidStart, raidTrojan } from "./controllers/raid/raid.js";
+import { raidDevDue, raidDevFrostChain, raidDevGift, raidDevTrojan, raidEngage, raidFinish, raidFrequency, raidGift, raidPrepare, raidStart, raidTrojan } from "./controllers/raid/raid.js";
 import { raidFrostChainSeen } from "./controllers/raid/frostChainSeen.js";
 import { botCheck, botCheckAnswer, botCheckForce, devCheckEnabled } from "./controllers/maproom/botCheck.js";
 import { turnstileReport, turnstileStatus } from "./controllers/maproom/turnstileCheck.js";
@@ -310,6 +310,8 @@ router.post("/api/:apiVersion/bm/raid/prepare", apiVersion, verifyUserAuth, logR
 router.post("/api/:apiVersion/bm/raid/start", apiVersion, verifyUserAuth, logRequest, raidStart);
 // The Trojan Horse's spring (#306 WP3): no warning, opens the fight at once; its own fight lands through `finish` above.
 router.post("/api/:apiVersion/bm/raid/trojan", apiVersion, verifyUserAuth, logRequest, raidTrojan);
+// The Christmas present (beta 13): unwrapped as the horse is sprung.
+router.post("/api/:apiVersion/bm/raid/gift", apiVersion, verifyUserAuth, logRequest, raidGift);
 router.post("/api/:apiVersion/bm/raid/finish", apiVersion, verifyUserAuth, logRequest, raidFinish);
 // Wave events (beta 10, Wild Monster Invasion): the event on now, and "Next wave"; a wave lands through `finish` above.
 router.get("/api/:apiVersion/bm/events/wave", apiVersion, verifyUserAuth, waveReadLimiter, waveStatusController);
@@ -346,6 +348,10 @@ if (devCheckEnabled()) {
 // DEV only, never mounted in production: a Trojan Horse now (#324).
 if (devCheckEnabled()) {
   router.post("/api/:apiVersion/bm/raid/dev/trojan", apiVersion, verifyUserAuth, logRequest, raidDevTrojan);
+}
+// DEV only, never mounted in production: a Christmas present now (beta 13).
+if (devCheckEnabled()) {
+  router.post("/api/:apiVersion/bm/raid/dev/gift", apiVersion, verifyUserAuth, logRequest, raidDevGift);
 }
 
 /**  ────────────────────────────────────────────────

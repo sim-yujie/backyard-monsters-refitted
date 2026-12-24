@@ -5,6 +5,7 @@ import type { RaidResult } from "@/api/raid";
 import type { AttackMounts } from "@/game/attack/attackPlugins";
 import type { AttackSessionState } from "@/game/attack/AttackSession";
 import { battlePlugin } from "@/game/attack/plugins/battle";
+import { CHRISTMAS_GIFT_TYPE, GIFT_BANNER, GIFT_BANNER_MS } from "@/game/gift/christmasGift";
 import { TROJAN_HORSE_TYPE } from "@/game/trojan/trojanHorse";
 import { TRAP_BANNER, TRAP_BANNER_MS } from "@/game/trojan/trojanText";
 import { MOLOCH_RAID_GONE } from "@/game/inferno/emergenceText";
@@ -62,6 +63,7 @@ const fakeSession = () => {
   const state = () => ({ phase, tick }) as AttackSessionState;
   return {
     playScript: vi.fn(),
+    hold: vi.fn(),
     state,
     subscribe: (listener: (state: AttackSessionState) => void) => {
       listeners.add(listener);
@@ -366,6 +368,33 @@ describe("raidPlugin", () => {
       vi.advanceTimersByTime(TRAP_BANNER_MS);
 
       expect(t.session.playScript).toHaveBeenCalledTimes(1);
+      expect(t.hudSlot.textContent).toBe(DONT_PANIC);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a Christmas present: torn open under its own banner, the clock held until the fight starts (beta 13)", () => {
+    vi.useFakeTimers();
+    try {
+      const plain = trojanRunWithHorse() as unknown as Record<string, unknown>;
+      const { trojan: _trojan, ...rest } = plain;
+      const fight = rest["fight"] as { yard: object };
+      const theRun = {
+        ...rest,
+        fight: { ...fight, yard: { ...fight.yard, buildingdata: { 9: { X: 1_020, Y: -70, t: CHRISTMAS_GIFT_TYPE, id: 9 } } } },
+        gift: true,
+      } as unknown as RaidRun;
+      const setBuildingDamage = vi.fn();
+      const t = mount(async () => ({}), true, theRun, { setAnimFrame: vi.fn(), yardToWorld: vi.fn(), setBuildingDamage } as never);
+      expect(t.hudSlot.textContent).toBe(GIFT_BANNER);
+      expect(setBuildingDamage).toHaveBeenCalledWith(9, 0);
+      expect(t.session.hold).toHaveBeenLastCalledWith(true);
+      expect(t.session.playScript).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(GIFT_BANNER_MS);
+      expect(t.session.playScript).toHaveBeenCalledTimes(1);
+      expect(t.session.hold).toHaveBeenLastCalledWith(false);
       expect(t.hudSlot.textContent).toBe(DONT_PANIC);
     } finally {
       vi.useRealTimers();

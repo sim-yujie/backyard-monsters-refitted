@@ -1,5 +1,5 @@
 import { costOf, type YardKind } from "../../game-data/buildingCosts.js";
-import { TROJAN_HORSE_TYPE } from "../../game-data/buildingFootprints.js";
+import { SERVER_PROP_TYPES } from "../../game-data/buildingFootprints.js";
 import type { BuildingData, BuildingDataMap, BuildingHealthData, FiredTrap } from "../../types/BuildingData.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import { pricingType, refundOf, type StorageCapSave } from "../base/economy/resourceBudget.js";
@@ -50,7 +50,7 @@ import { siegeHold, siegeRecycleMessage } from "./siege.js";
  * - `mapRoom`: the Map Room, whose level is the map version (D16) — recycling
  *   it in the original left Map Room 2 (`client/scripts/BUILDING11.as:190-212`);
  * - `observatory`: the Observatory (150), the pass into an alliance;
- * - `trojanHorse`: the Trojan Horse (building 27) — the server places it and
+ * - `trojanHorse`: the Trojan Horse (building 27), or beta 13's Christmas present — the server places it and
  *   takes it away once it is sprung (`docs/design/trojan-horse.md` §7, #324);
  * - `busy`: a build, upgrade or fortify running (a build is cancelled, not
  *   recycled: WP3.3's `build/cancel`);
@@ -188,7 +188,7 @@ const refuse = (save: RecycleSave, building: BuildingData, id: number, now: numb
   }
   // The server placed it and the server takes it away once it is sprung
   // (design §7 "Save protection", issue #324).
-  if (type === TROJAN_HORSE_TYPE) throw refused("trojanHorse", "That cannot be recycled.");
+  if (SERVER_PROP_TYPES.has(type)) throw refused("trojanHorse", "That cannot be recycled.");
   if (Boolean(building.cB) || Boolean(building.cU) || Boolean(building.cF)) {
     throw refused("busy", "Finish or cancel this building's job first.");
   }

@@ -731,6 +731,15 @@ export const WINDOWS: readonly WindowCase[] = [
     open: (page) => openPopupPreview(page, "__whatsNew", ".whats-new-popup"),
   },
   {
+    id: "gift-letter",
+    label: "Christmas present's letter",
+    panel: ".gift-letter",
+    items: null,
+    tabs: false,
+    inSight: ".gift-letter .panel__title, .gift-letter__unwrap",
+    open: (page) => openPopupPreview(page, "__giftLetter", ".gift-letter"),
+  },
+  {
     id: "announcement",
     label: "Announcement with a picture and a gift, 1 of 2",
     panel: ".announcement-popup",

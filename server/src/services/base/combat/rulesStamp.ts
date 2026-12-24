@@ -109,10 +109,11 @@ export const pageMayAttack = (
 /**
  * The older rules versions under which Brukkarg War's yards already fight with
  * Brukkarg's powers (owner, 23 Dec 2026, beta 13; `BattleOptions.brukkarg`).
- * None yet: these rules are the first. When a later change moves the version
- * again, list the one it replaces here.
+ * The first, `67961ef58a34fea3`, which the Christmas present's giants (beta 13,
+ * `RaidEvent.giant`) replaced. When a later change moves the version again, list
+ * the one it replaces here.
  */
-const BRUKKARG_POWERS_RULES: readonly string[] = [];
+const BRUKKARG_POWERS_RULES: readonly string[] = ["67961ef58a34fea3"];
 
 /**
  * Whether a page or a session stamped `stamp` fights Brukkarg War's yards with

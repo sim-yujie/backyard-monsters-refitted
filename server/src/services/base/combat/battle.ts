@@ -344,7 +344,12 @@ const FOMOR_AERIAL_FIRST_RULES: readonly string[] = ["e44cabcd987c9e9c", "70195a
  * gate would let its attacks fight him by crystals. When a later change moves
  * the version again, list the one it replaces here.
  */
-const KRAMPUS_CRYSTALS_RULES: readonly string[] = ["360e219400be7aa3", "9a8915907a969c6d", "6911a2cd02932ea0"];
+const KRAMPUS_CRYSTALS_RULES: readonly string[] = [
+  "360e219400be7aa3",
+  "9a8915907a969c6d",
+  "6911a2cd02932ea0",
+  "67961ef58a34fea3",
+];
 
 /**
  * The older rules versions under which a Housing Bunker's defender that walks
@@ -355,7 +360,7 @@ const KRAMPUS_CRYSTALS_RULES: readonly string[] = ["360e219400be7aa3", "9a891590
  * read "or a compatible one", since 12.3's and 12.4's stay compatible. When a
  * later change moves the version again, list the one it replaces here.
  */
-const HOUSED_WOUNDS_RULES: readonly string[] = ["9a8915907a969c6d", "6911a2cd02932ea0"];
+const HOUSED_WOUNDS_RULES: readonly string[] = ["9a8915907a969c6d", "6911a2cd02932ea0", "67961ef58a34fea3"];
 
 /**
  * The older rules versions under which an outpost already gives only what its
@@ -365,8 +370,10 @@ const HOUSED_WOUNDS_RULES: readonly string[] = ["9a8915907a969c6d", "6911a2cd029
  * `6911a2cd02932ea0`, which Brukkarg War's powers replaced. An attack
  * started under any older rules pays out as it was fought. When a later
  * change moves the version again, list the one it replaces here.
+ * Brukkarg War's, `67961ef58a34fea3`, in all three lists, is beta 13's before
+ * its Christmas present's giants (`RaidEvent.giant`).
  */
-const OUTPOST_BANK_RULES: readonly string[] = ["9a8915907a969c6d", "6911a2cd02932ea0"];
+const OUTPOST_BANK_RULES: readonly string[] = ["9a8915907a969c6d", "6911a2cd02932ea0", "67961ef58a34fea3"];
 
 /**
  * The older rules versions that already fight Krallen by patch 8.6's rules

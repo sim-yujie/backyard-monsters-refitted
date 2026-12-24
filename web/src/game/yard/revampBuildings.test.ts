@@ -32,7 +32,7 @@ afterEach(() => setClassicLook(false));
 
 describe("the Observatory (150, alliances)", () => {
   it("is one row named Observatory, 100 x 100, one per main yard after Map Room 2", () => {
-    expect(REVAMP_BUILDING_ROWS.map((row) => row[0])).toEqual([150, 151]);
+    expect(REVAMP_BUILDING_ROWS.map((row) => row[0])).toEqual([150, 151, 171]);
     expect(buildingName(150)).toBe("Observatory");
     expect(footprintOf(150)).toEqual([100, 100]);
     const row = rowOf(150);

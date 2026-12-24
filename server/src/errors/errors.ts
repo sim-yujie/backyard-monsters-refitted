@@ -1337,6 +1337,7 @@ export type RaidRefusal =
   | "underAttack"
   | "raidOpen"
   | "noHorse"
+  | "noGift"
   | "offline"
   | "busy";
 
@@ -1352,6 +1353,7 @@ const RAID_REFUSAL_MESSAGES: Record<RaidRefusal, string> = {
   underAttack: "Your yard is under attack right now. The wild monsters will wait.",
   raidOpen: "A raid is already happening on your yard.",
   noHorse: "There is no Trojan Horse waiting to be sprung.",
+  noGift: "The Christmas present is gone.",
   offline: "You need to be at your yard for this.",
   busy: "The server is busy. Try again in a moment.",
 };

@@ -16,7 +16,8 @@ import { parseRaidPreference } from "../../services/raids/raidSchedule.js";
 import { chainGapSeconds, chainInRun } from "../../services/raids/frostChain.js";
 import { readFrostChain, setFrostChainForTest } from "../../services/raids/frostChainStore.js";
 import { frostWindowAt } from "../../services/raids/frostRaid.js";
-import { springTrojanHorse } from "../../services/raids/trojanFight.js";
+import { devPlaceChristmasGift } from "../../services/raids/christmasGift.js";
+import { springTrojanHorse, unwrapChristmasGift } from "../../services/raids/trojanFight.js";
 import { devPlaceTrojanHorse } from "../../services/raids/trojanHorse.js";
 import type { KoaController } from "../../utils/KoaController.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
@@ -40,11 +41,15 @@ import { devCheckEnabled } from "../maproom/botCheck.js";
  * - `trojan {}`: springs the Trojan Horse, no warning, no body (#306 WP3,
  *   `docs/design/trojan-horse.md` §5-§7, issue #326). Answers `{ raid, fight }`
  *   like `start`; its own fight lands through the same `finish`.
+ * - `gift {}`: unwraps the Christmas present (beta 13,
+ *   `docs/design/christmas-present.md`), exactly as `trojan` springs the horse.
  * - `dev/due` (local server only): the next raid is due now; with
  *   `{ frost: true }` it is one of Frostmaw's frost raids (beta 10), and
  *   `forget: true` makes it a mystery again.
  * - `dev/trojan` (local server only): a Trojan Horse now, score and the
  *   once-per-account flag both ignored (`docs/design/trojan-horse.md` §7).
+ * - `dev/gift { tribe? }` (local server only): a fresh Christmas present now,
+ *   for anyone, however many they have had. Answers `{ id, x, y, from }`.
  * - `dev/frostchain { step?, hoursAgo?, forget? }` (local server only):
  *   Frostmaw's Christmas chain fast-forwarded in the run on now. Sets the
  *   last step done to `step` (default: as it is) and its time `hoursAgo`
@@ -84,6 +89,13 @@ export const raidFinish: KoaController = async (ctx) => {
 export const raidTrojan: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
   const start = await springTrojanHorse(postgres.em, user, getCurrentDateTime());
+  ctx.status = Status.OK;
+  ctx.body = { error: 0, ...start };
+};
+
+export const raidGift: KoaController = async (ctx) => {
+  const user: User = ctx.authUser;
+  const start = await unwrapChristmasGift(postgres.em, user, getCurrentDateTime());
   ctx.status = Status.OK;
   ctx.body = { error: 0, ...start };
 };
@@ -138,6 +150,18 @@ export const raidDevTrojan: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
   ctx.status = Status.OK;
   ctx.body = { error: 0, ...(await devPlaceTrojanHorse(postgres.em, user, getCurrentDateTime())) };
+};
+
+/** DEV only: `app.routes.ts` mounts it on a local server alone, and it refuses anywhere else as well. */
+export const raidDevGift: KoaController = async (ctx) => {
+  if (!devCheckEnabled()) throw raidRefusedErr("badRequest");
+  const user: User = ctx.authUser;
+  const tribe = (ctx.request.body as { tribe?: unknown } | undefined)?.tribe;
+  ctx.status = Status.OK;
+  ctx.body = {
+    error: 0,
+    ...(await devPlaceChristmasGift(postgres.em, user, getCurrentDateTime(), typeof tribe === "string" ? tribe : undefined)),
+  };
 };
 
 /** DEV only: `app.routes.ts` mounts it on a local server alone, and it refuses anywhere else as well. */

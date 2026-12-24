@@ -1,0 +1,53 @@
+/* The Christmas present's letter (`GiftLetter.ts`), on the Trojan letter's window. */
+
+.gift-letter__picture {
+  display: block;
+  width: auto;
+  height: clamp(5.5rem, 26vh, 9.5rem);
+  height: clamp(5.5rem, 26dvh, 9.5rem);
+  margin: 0 auto var(--space-2);
+  object-fit: contain;
+  /* Off the dark metal: Classic's darker present sank into it (neon). */
+  filter: drop-shadow(0 8px 10px rgb(0 0 0 / 65%)) drop-shadow(0 0 18px rgb(255 210 120 / 28%));
+}
+
+.gift-letter__body {
+  margin: 0 0 var(--space-3);
+  text-wrap: balance;
+  font-size: 1.05em;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.gift-letter .trojan-letter__actions {
+  justify-content: center;
+}
+
+.gift-letter__unwrap {
+  min-width: 11rem;
+  font-size: var(--text-lg);
+}
+
+/* A phone on its side: the picture beside the words, so the whole letter shows above the button. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .gift-letter {
+    width: min(92vw, 36rem);
+  }
+
+  .gift-letter .panel__body {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-3);
+  }
+
+  .gift-letter__picture {
+    height: clamp(6.5rem, 34vh, 9rem);
+    height: clamp(6.5rem, 34dvh, 9rem);
+    margin: 0;
+  }
+
+  .gift-letter .trojan-letter__actions {
+    grid-column: 1 / -1;
+  }
+}

@@ -107,8 +107,8 @@ describe("footprints", () => {
   it("matches the server's table for every non-decoration type", () => {
     const server = serverFootprints();
     // The 51 Flash types and this project's Observatory, 150, Gold Spurtz Cannon, 151,
-    // and Brukkarg's Root Tower, 170.
-    expect(server.size).toBe(54);
+    // Brukkarg's Root Tower, 170, and Christmas present, 171.
+    expect(server.size).toBe(55);
     const disagreements: string[] = [];
     for (const [type, size] of server) {
       const held = footprintOf(type);

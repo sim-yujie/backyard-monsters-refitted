@@ -250,6 +250,7 @@ jobs:
       EVENTS_TEST_DB: bym_ci
       FRIENDS_TEST_DB: bym_ci
       FROST_CHAIN_TEST_DB: bym_ci
+      GIFT_TEST_DB: bym_ci
       HEALTH_TEST_DB: bym_ci
       INFERNO_TEST_DB: bym_ci
       LIVE_MAP_TEST_DB: bym_ci
