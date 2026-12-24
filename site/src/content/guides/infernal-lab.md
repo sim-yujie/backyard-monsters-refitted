@@ -2,7 +2,7 @@
 title: The Infernal Lab
 description: Research one ability for each Inferno monster, paid in Sulfur.
 topic: Monsters and champions
-order: 13
+order: 14
 icon: /images/guides/lab-card.webp
 updated: 2026-12-23
 ---

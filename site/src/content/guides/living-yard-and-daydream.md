@@ -2,7 +2,7 @@
 title: Your living yard and Daydream
 description: Pick a look and weather for your yard or watch it at night.
 topic: Your yard
-order: 8
+order: 9
 icon: /images/guides/living-card.webp
 updated: 2026-12-23
 ---

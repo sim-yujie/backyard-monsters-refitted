@@ -2,7 +2,7 @@
 title: Threat raids
 description: Wild monster raids grow stronger the better you defend. What each Threat level brings.
 topic: Raids and the map
-order: 16
+order: 18
 icon: /images/guides/threat-card.webp
 updated: 2026-12-23
 ---

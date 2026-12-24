@@ -2,9 +2,9 @@
 title: Attacking and the Map Room
 description: "Try a wild tribe in Map Room 1 first. You can take home loot and keep your shield."
 topic: Raids and the map
-order: 14
+order: 15
 icon: /images/monsters/C7.webp
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 ## What you need
@@ -31,6 +31,10 @@ Tap **Map**. In Map Room 1, pick a tribe camp and tap **Attack**. If you pick a 
 2. Tap open ground near the buildings you want to hit. If you’re too close to a building, try farther out.
 3. Watch where the first group goes before sending the next. Your monsters choose their own targets.
 
+With a **Catapult** you can also throw Twigs, Pebbles, Putty or Goo. A **Goo Jam** stops towers and Monster Bunkers for a while.
+
+[Goo Jam and the Catapult](/guides/goo-jam/)
+
 <span id="tips-for-your-first-raids"></span>
 
 ## Loot
@@ -47,11 +51,25 @@ At **Town Hall level 6**, you can upgrade to **Map Room 2** and join the shared 
 
 Attacking a camp here can end your protection too. Only yards that send monsters lose their shields.
 
+The map has no edge. Scroll past any side and you come out on the other side: after 799 comes 0. Distance and attack range count across the old edge too.
+
+![A main yard at 799, 648 with outposts on both sides of the old edge](/images/guides/map-no-edge.webp)
+
 [Move monsters between your yards](/guides/move-monsters/)
+
+## Move your main yard
+
+Tap one of your outposts on the map and choose **Move main yard here**. Your main yard takes the outpost's place. The outpost and its buildings are gone, and Wild Monsters take your old spot.
+
+- **Price:** 30M of each resource, plus 1% for each outpost you own. With 10 outposts that is 33M of each, with 100 it is 60M.
+- **Invitation to move:** if you accept another player's invitation, you both pay 15M of each resource, plus 1% for each of your own outposts.
+- You can move once in 24 hours. You can't pay with Shiny.
+
+<img class="narrow" src="/images/guides/move-main-yard.webp" alt="The Move Main Yard Here window: 33,300,000 of each resource with 11 outposts" width="720" height="541" loading="lazy">
 
 ## Repeat attack
 
-Play an attack yourself to save a plan for wild camps of that tribe and level. **Repeat attack** uses the plan for a Putty fee.
+Play an attack yourself to save a plan for wild camps of that tribe and level. **Repeat attack** uses the plan for a Putty fee. A plan with a Goo Jam pays its Goo each time too. The plan shows the health of each champion in it.
 
 You can start **100 Repeats in 23 hours**. Each one comes back 23 hours after you start it. Attacks you play by hand don’t count.
 

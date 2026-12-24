@@ -2,9 +2,9 @@
 title: Champion abilities and crystals
 description: Which champions can use crystals and what each ability does.
 topic: Monsters and champions
-order: 12
+order: 13
 icon: /images/guides/abilities-card.webp
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 Gorgo, Drull, Fomor, Korath and your own Krampus each have **3 abilities**. A **champion crystal** unlocks the next one.
@@ -24,6 +24,8 @@ Tap your **Champion Cage** on the yard. Its **Champion** tab opens first: tap **
 - Ability 1 needs the champion at **level 3**, ability 2 at **level 4**, ability 3 at **level 5**.
 - Works only on a champion you **own**, in its Champion Cage or frozen in the Champion Chamber.
 - A spent crystal **stays spent**. The ability is kept for good.
+
+![The Abilities tab in the Champion Cage, one row for each champion](/images/guides/abilities-tab.webp)
 
 ## The abilities
 
