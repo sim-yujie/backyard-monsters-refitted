@@ -177,11 +177,11 @@ def pose(row_name, phase):
         hand.rotation_euler.z = radians(s*(-8+28*up+17*down))
     for (s, d), (thigh, shin, foot, web) in legs.items():
         step = -s*d*cos(t) if walk else 0
-        hop = max(0, -s*d*sin(t)) if walk else 0
+        hop = max(0, s*d*sin(t)) if walk else 0
         size = 1 if d == 1 else .91
         hip = ((1.48*d-1.04), 2.1*s, h+.08)
-        knee = ((6.77-.57*down)*d+1.12*step, s*(7.04+2.36*down)*size, h+2.6+.66*hop-.72*down)
-        toe = (9.33*d+2.94*step, s*9.94*size, 3.3*hop)
+        knee = ((6.77-.57*down)*d+1.9*step, s*(7.04+2.36*down)*size, h+2.6+.66*hop-.72*down)
+        toe = (9.33*d+4.1*step, s*9.94*size, 3.3*hop)
         bone(thigh, hip, knee, 7.3, size)
         bone(shin, knee, V(toe)+V((0, 0, 2.45)), 8.1, size)
         foot.location = toe
