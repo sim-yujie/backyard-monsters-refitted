@@ -91,8 +91,8 @@ const plan = (): AutoAttackPlanResponse => ({
     recordedAt: NOW() - 90_000,
     monsters: { C3: 1_240, C5: 180, C14: 120, C10: 60, C12: 40, C1: 300, C8: 90, C6: 24 },
     champions: [
-      { t: 3, l: 6, pl: 1 },
-      { t: 5, l: 3 },
+      { t: 3, l: 6, pl: 1, hp: 21_000, max: 60_000 },
+      { t: 5, l: 3, hp: 45_802, max: 45_802 },
     ],
     bombs: ["tw1", "tw1", "pb1", "pu0"],
     siege: false,

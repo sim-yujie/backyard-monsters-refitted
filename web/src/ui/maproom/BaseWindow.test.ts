@@ -285,6 +285,17 @@ describe("a camp's plates by its damage (owner, 1 Dec 2026)", () => {
 });
 
 describe("Repeat attack in the window", () => {
+  it("each champion's tile shows its health as a bar with the percent, and nothing without figures", async () => {
+    const base = plan();
+    const withHealth = (champions: NonNullable<AutoAttackPlanResponse["plan"]>["champions"]) =>
+      plan({ plan: { ...base.plan!, champions } });
+    await show(camp(0), { answer: withHealth([{ t: 3, l: 6, hp: 21_000, max: 60_000 }, { t: 5, l: 2 }]) });
+    const tiles = [...document.querySelectorAll<HTMLElement>(".base-window__tile--champion")];
+    expect(tiles[0]!.querySelector(".champion-health")!.textContent).toBe("35%");
+    expect(tiles[0]!.title).toContain("21,000 / 60,000 health");
+    expect(tiles[1]!.querySelector(".champion-health")).toBeNull();
+  });
+
   it("no plan: no Repeat attack, the column says how to get one", async () => {
     const { plates, side } = await show(camp(0), { answer: plan({ plan: null, damage: 0 }) });
     expect(plates().map((one) => one.words)).toEqual(["Attack", "Look inside"]);
