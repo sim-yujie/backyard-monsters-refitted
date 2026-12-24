@@ -1,0 +1,12 @@
+{
+    "id": "IC3",
+    "output": "malphus-3d",
+    "ppu": 10,
+    "groundX": 22.1,
+    "groundY": 38.92,
+    "elevation": 16,
+    "bias": 5,
+    "portraitCol": 10,
+    "heroWidth": 5.05,
+    "shadow": [32, 39.3, 24, 6.4, 104]
+}

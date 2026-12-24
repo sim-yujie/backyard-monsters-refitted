@@ -10,8 +10,8 @@ from compare import GRASS
 from measure import contacts
 
 
-def body(cell):
-    y, x = np.where(np.asarray(cell.getchannel("A")) > 128)
+def body(cell, cutoff=128):
+    y, x = np.where(np.asarray(cell.getchannel("A")) > cutoff)
     if not len(x):
         raise ValueError("Missing body")
     return (len(x)/16, (np.ptp(x)+1)/4, (np.ptp(y)+1)/4,
@@ -102,7 +102,10 @@ def verify(m, report):
                  f"idle mean change {ends.mean():.3f}, worst seam {ends[:, -1].max():.3f}")
 
     # Final iteration left the native 4x sheets loaded.
-    painted = np.array([body(m.crop(old, 4, 0, c, True)) for c in range(m.dirs)])
+    # IC3's painted shadow reaches alpha 149. Use the outline threshold
+    # for that reference so the shadow doesn't extend the feet or body box.
+    painted_cutoff = 150 if m.layout["id"] == "IC3" else 128
+    painted = np.array([body(m.crop(old, 4, 0, c, True), painted_cutoff) for c in range(m.dirs)])
     actual = np.array([body(m.crop(sheet, 4, 0, c)) for c in range(m.dirs)])
     report.append("col    area old/new    width old/new   height old/new   box base delta x,y")
     for c, (a, b) in enumerate(zip(painted, actual)):
@@ -115,12 +118,12 @@ def verify(m, report):
     distance = np.linalg.norm(actual[:, 3:] - painted[:, 3:], axis=1).mean()
     test(distance <= limit, f"mean box base distance {distance:.2f}px (limit {limit:.2f})")
 
-    def footprint(im):
+    def footprint(im, cutoff=128):
         alpha = np.asarray(im.crop((0, 0, m.dirs*w, h)).getchannel("A"))
-        mask = alpha.reshape(h, m.dirs, w).transpose(1, 0, 2) > 128
+        mask = alpha.reshape(h, m.dirs, w).transpose(1, 0, 2) > cutoff
         return contacts(mask, 4).mean(axis=0) - m.ground
 
-    old_feet, feet = footprint(old), footprint(sheet)
+    old_feet, feet = footprint(old, painted_cutoff), footprint(sheet)
     test(np.linalg.norm(feet-old_feet) <= limit,
          f"footprint relative to origin, old {old_feet.round(2)}, new {feet.round(2)}")
     if m.cells.exists():
