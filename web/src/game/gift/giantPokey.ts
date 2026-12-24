@@ -1,4 +1,5 @@
 import { Assets, Rectangle, Texture } from "pixi.js";
+import { artUrl } from "@/artUrl";
 import { raidSheetQueue, type SheetLoader } from "@/game/attack/sheetQueue";
 
 /**
@@ -11,7 +12,7 @@ import { raidSheetQueue, type SheetLoader } from "@/game/attack/sheetQueue";
  * shows five or six of the thirty in a fight, and all of them at once would be
  * more than a phone can hold. Classic's thirty single poses fit in one.
  */
-const ROOT = "/assets/monsters/giant-pokey/";
+const ROOT = artUrl("/assets/monsters/giant-pokey/");
 
 /** One file: which cells of the Pokey's own sheet it holds, and how they lie in it, in that sheet's px. */
 interface GiantFile {
