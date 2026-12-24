@@ -3,11 +3,11 @@ import { MikroORM } from "@mikro-orm/postgresql";
 
 import { Migration20270116_AddLoginTipToSave } from "../../database/migrations/20270116_AddLoginTipToSave.js";
 import ormConfig from "../../mikro-orm.config.js";
-import { markLoginTipShown, readLoginTip, TIP_EVERY_S } from "./loginTip.js";
+import { markLoginTipShown, quietLoginTips, readLoginTip, TIP_EVERY_S } from "./loginTip.js";
 
 /**
  * The login tip's one write against a real Postgres: the migration (run
- * twice), one row written once a day however many devices say so at once, and
+ * twice), one row written once in half an hour however many devices say so at once, and
  * no other column or row touched.
  *
  * Opt-in: runs only when SAVE_TEST_DB names a throwaway database with every
@@ -74,12 +74,13 @@ describe.skipIf(!dbName)("the login tip's memory on a real database", () => {
     expect(Object.keys(readLoginTip(logintip).kinds)).toHaveLength(1);
   });
 
-  test("the next day's tip joins the first; nothing else changes", async () => {
+  test("the next tip joins the first and keeps the player's no for today; nothing else changes", async () => {
     expect(await show("locker", NOW)).toBe(true);
+    await quietLoginTips(orm.em.fork(), PLAYER, NOW + 5);
     expect(await show("academy", NOW + TIP_EVERY_S - 1)).toBe(false);
     expect(await show("academy", NOW + TIP_EVERY_S)).toBe(true);
     const main = await saveOf(PLAYER);
-    expect(readLoginTip(main.logintip)).toEqual({ last: NOW + TIP_EVERY_S, kinds: { locker: NOW, academy: NOW + TIP_EVERY_S } });
+    expect(readLoginTip(main.logintip)).toEqual({ last: NOW + TIP_EVERY_S, kinds: { locker: NOW, academy: NOW + TIP_EVERY_S }, quiet: NOW + 5 });
     expect([Number(main.credits), Number(main.savetime)]).toEqual([55, 77]);
     expect((await saveOf(PLAYER, "outpost")).logintip).toBeNull();
     expect((await saveOf(OTHER)).logintip).toBeNull();

@@ -4,7 +4,13 @@ import { Save } from "../../database/models/save.model.js";
 import { BaseType } from "../../enums/Base.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { postgres, redis } from "../../server.js";
-import { claimLoginTip, markLoginTipShown, TIP_KINDS, type LeaseStore } from "../../services/loginTip/loginTip.js";
+import {
+  claimLoginTip,
+  markLoginTipShown,
+  quietLoginTips,
+  TIP_KINDS,
+  type LeaseStore,
+} from "../../services/loginTip/loginTip.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import type { KoaController } from "../../utils/KoaController.js";
 
@@ -14,7 +20,7 @@ const ShownSchema = z.object({ kind: z.enum(TIP_KINDS) });
 /**
  * `POST /bm/login-tip/claim { page }`: the page is about to open a login tip
  * (`services/loginTip/loginTip.ts`). Answers `{ error: 0, kinds }`, the kinds
- * it may show now; empty: none. `page` is a random name the page gave itself.
+ * it may show now, whose turn it is first; empty: none. `page` is a random name the page gave itself.
  */
 export const loginTipClaim: KoaController = async (ctx) => {
   const { page } = ClaimSchema.parse(ctx.request.body);
@@ -33,11 +39,18 @@ export const loginTipClaim: KoaController = async (ctx) => {
 
 /**
  * `POST /bm/login-tip/shown { kind }`: the tip has been drawn on the player's
- * screen. Answers `{ error: 0, marked }`; again within the day changes nothing.
+ * screen. Answers `{ error: 0, marked }`; again within half an hour changes nothing.
  */
 export const loginTipShown: KoaController = async (ctx) => {
   const { kind } = ShownSchema.parse(ctx.request.body);
   const marked = await markLoginTipShown(postgres.em.fork(), ctx.authUser.userid, kind, getCurrentDateTime());
   ctx.status = Status.OK;
   ctx.body = { error: 0, marked };
+};
+
+/** `POST /bm/login-tip/quiet`: "Don't remind me again today" was ticked. Answers `{ error: 0 }`. */
+export const loginTipQuiet: KoaController = async (ctx) => {
+  await quietLoginTips(postgres.em.fork(), ctx.authUser.userid, getCurrentDateTime());
+  ctx.status = Status.OK;
+  ctx.body = { error: 0 };
 };

@@ -15,11 +15,12 @@ import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
 import { screenBusy } from "./announcements";
 
 /**
- * Own-yard plugin for the login tip (beta 13, owner 22 Dec 2026): now and
- * then, after login, a small window suggests one useful thing (`game/loginPrompt/`).
+ * Own-yard plugin for the login tip (beta 13, owner 22 and 24 Dec 2026):
+ * after each login, a small window suggests one useful thing (`game/loginPrompt/`).
  *
  * - **Whether.** The load's `logintip` names the kinds that may show; the
- *   server keeps the once a day and the five days a kind, and leaves it out
+ *   server puts them in turn (longest ago first), keeps the player's "Don't
+ *   remind me again today", and leaves it out
  *   below level 10 and in the guided start. Never on a quiet login, an outpost or
  *   the Inferno yard, and no plugin mounts on a visit or in a battle.
  * - **When.** Once nothing else has the screen for {@link SETTLE_MS} on end:
@@ -36,7 +37,7 @@ import { screenBusy } from "./announcements";
 const LOOK_MS = 400;
 /** The screen is free this long before the tip comes, so it does not land on the heels of the board. */
 export const SETTLE_MS = 1_200;
-/** A "shown" that did not reach the server is sent once more after this. */
+/** A "shown" or "quiet" that did not reach the server is sent once more after this. */
 export const SHOWN_RETRY_MS = 3_000;
 
 /** The login (its token) whose tip is decided. */
@@ -122,21 +123,27 @@ export const loginPromptPlugin =
       scene.carrying();
     const busy = (): boolean => document.visibilityState === "hidden" || screenBusy(mounts) || interrupted();
 
-    const tellShown = (kind: TipKind): void => {
-      void api.shown(kind).catch(() => {
-        window.setTimeout(() => void api.shown(kind).catch(() => undefined), SHOWN_RETRY_MS);
+    /** Sends it, and once more when it did not get through. */
+    const sendTwice = (send: () => Promise<unknown>): void => {
+      void send().catch(() => {
+        window.setTimeout(() => void send().catch(() => undefined), SHOWN_RETRY_MS);
       });
+    };
+
+    const closed = (quiet: boolean): void => {
+      stop();
+      if (quiet && !forced) sendTwice(() => api.quiet());
     };
 
     const open = (tip: LoginTip): void => {
       decided();
-      const opened = openLoginPrompt(overlay.modal, { tip, onGo: () => followTip(tip, scene), onClose: stop });
+      const opened = openLoginPrompt(overlay.modal, { tip, onGo: () => followTip(tip, scene), onClose: closed });
       popup = opened;
       if (forced) return;
       // The second frame starts once the first, with the window in it, is drawn.
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
-          if (opened.element.isConnected) tellShown(tip.kind);
+          if (opened.element.isConnected) sendTwice(() => api.shown(tip.kind));
         }),
       );
     };

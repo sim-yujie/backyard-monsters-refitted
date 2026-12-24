@@ -103,7 +103,7 @@ import { infernoView } from "./controllers/inferno/infernoView.js";
 import { infernoPit } from "./controllers/inferno/pitState.js";
 import { wastelandDevAttack, wastelandHelp, wastelandHelpedSeen, wastelandState, wastelandThanksSeen } from "./controllers/wasteland/wasteland.js";
 import { wastelandAnswer, wastelandAttackStart, wastelandYardView } from "./controllers/wasteland/wastelandAttack.js";
-import { loginTipClaim, loginTipShown } from "./controllers/loginTip/loginTip.js";
+import { loginTipClaim, loginTipQuiet, loginTipShown } from "./controllers/loginTip/loginTip.js";
 import { krampusNoticeSeen } from "./controllers/wasteland/krampusNotice.js";
 import { yardRoute } from "./controllers/yard/yardRoute.js";
 import { hccPeek } from "./controllers/yard/hccPeek.js";
@@ -282,6 +282,7 @@ router.post("/api/:apiVersion/bm/wasteland/krampus/seen", apiVersion, verifyUser
 // The login tip (beta 13): about to open, and on the screen.
 router.post("/api/:apiVersion/bm/login-tip/claim", apiVersion, verifyUserAuth, loginTipLimiter, logRequest, loginTipClaim);
 router.post("/api/:apiVersion/bm/login-tip/shown", apiVersion, verifyUserAuth, loginTipLimiter, logRequest, loginTipShown);
+router.post("/api/:apiVersion/bm/login-tip/quiet", apiVersion, verifyUserAuth, loginTipLimiter, logRequest, loginTipQuiet);
 router.post("/api/:apiVersion/bm/inferno/attack/start", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, infernoAttackStart);
 router.get("/api/:apiVersion/bm/inferno/map", apiVersion, verifyUserAuth, verifyAccountStatus, infernoMap);
 router.get("/api/:apiVersion/bm/inferno/neighbours", apiVersion, verifyUserAuth, verifyAccountStatus, infernoNeighbours);
