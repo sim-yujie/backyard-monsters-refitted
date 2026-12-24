@@ -4,7 +4,7 @@ description: "If you played on Flash, here’s where to find the old look and wh
 topic: Start here
 order: 2
 icon: /images/guides/new-card.webp
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 <span id="new-in-beta-5"></span><span id="account-menu-and-settings"></span><span id="sound-and-volume"></span><span id="easier-to-read"></span><span id="quality-for-slow-internet"></span><span id="shiny-lock"></span><span id="painted-windows"></span>
@@ -25,7 +25,7 @@ For smaller downloads, choose **Low** under **Quality**. To change the lettering
 
 <img class="illustration" src="/images/yard/board.webp" alt="" loading="lazy">
 
-Open **Board** for your daily Shiny and quests. Pick **See all attacks** on the **Notice Board** for attack reports. Private messages are in **chat**.
+Open **Board** for your daily Shiny and quests. Pick **See all attacks** on the **Notice Board** for attack reports. Private messages are in [chat](/guides/messages/).
 
 Tap a monster building to open its own window. For example, tap a Hatchery to start a queue. With a Hatchery Control Centre you can save a whole army as a preset.
 
@@ -61,7 +61,7 @@ In **Modern**, most buildings use new 3D art. You can choose the weather on your
 
 ## A new Map Room 2
 
-On the shared map, the ground affects what an outpost produces and how it defends. **Filter** helps you find idle workers. **Repeat attack** lets you reuse a plan against wild camps.
+On the shared map, the ground affects what an outpost produces and how it defends. **Filter** helps you find idle workers. **Repeat attack** lets you reuse a plan against wild camps. The map has no edge: scroll past one side and you come out on the other.
 
 [Attacking and the Map Room](/guides/attacking-and-the-map-room/)
 

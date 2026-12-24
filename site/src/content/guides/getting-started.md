@@ -4,7 +4,7 @@ description: "Bob will help you build a tower and send your first 15 Pokeys into
 topic: Start here
 order: 1
 icon: /images/bob.webp
-updated: 2026-12-23
+updated: 2026-12-25
 ---
 
 ## Make an account
@@ -34,6 +34,8 @@ Follow Bob’s hand. If you skip the guide, you miss his free army and gifts.
 Tap **Map**. Pick the glowing Legionnaire camp, then **Attack**. It’s a practice camp just for you.
 
 On a phone, tap **Army** if you can’t see your Pokeys. Tap **Fill all**. Now tap **inside the glowing box** in the camp. Your Pokeys take it from there.
+
+![On a phone: tap Army, then Fill all, then inside the glowing box](/images/guides/first-attack-phone.webp)
 
 Lost the fight? Tap **Try again** for 15 fresh Pokeys. When you win, tap **Return Home** and collect your rewards under **More**, then **Goals**.
 

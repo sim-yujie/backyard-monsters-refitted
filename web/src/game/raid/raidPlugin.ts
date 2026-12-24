@@ -157,7 +157,7 @@ export const createRaidPlugin =
       banner.textContent = waveLine ?? DONT_PANIC;
       fightHud?.slam();
       session.playScript(waves, run.fight.tick);
-      if (run.gift) session.hold(false);
+      if (run.trojan || run.gift) session.hold(false);
       // The view turns to meet the first wave, as the Baiter's does: halfway
       // between it and the yard.
       const first = waves[0];
@@ -168,6 +168,8 @@ export const createRaidPlugin =
     let stopFollowing: (() => void) | null = null;
     if (run.trojan) {
       banner.textContent = TRAP_BANNER;
+      // The horse's first monster lands in the fight's first tenth of a second: the clock waits for the banner.
+      session.hold(true);
       trapTimer = setTimeout(startFight, TRAP_BANNER_MS);
     } else if (run.gift) {
       // The Christmas present (beta 13): torn open under its own banner, the
