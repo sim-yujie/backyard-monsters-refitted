@@ -1,0 +1,7 @@
+*.blend
+*.blend1
+*.exr
+work/
+cells/
+frames/
+__pycache__/

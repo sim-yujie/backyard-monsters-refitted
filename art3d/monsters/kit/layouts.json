@@ -1,0 +1,1117 @@
+{
+ "C1": {
+  "id": "C1",
+  "name": "Pokey",
+  "baseFile": "monsters/sprite.1.v1.png",
+  "painting": "monsters/pokey-anim@4x.png",
+  "scale": 4,
+  "cellW": 36,
+  "cellH": 29,
+  "anchorX": 14,
+  "anchorY": 22,
+  "columns": 30,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "ground",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": true,
+  "range": 1,
+  "projectile": null
+ },
+ "C2": {
+  "id": "C2",
+  "name": "Octo-ooze",
+  "baseFile": "monsters/octoooze.png",
+  "painting": "monsters/octo-anim@4x.png",
+  "scale": 4,
+  "cellW": 55,
+  "cellH": 36,
+  "anchorX": 27,
+  "anchorY": 23,
+  "columns": 30,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "ground",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": false,
+  "range": 1,
+  "projectile": null
+ },
+ "C3": {
+  "id": "C3",
+  "name": "Bolt",
+  "baseFile": "monsters/sprite.3.v2.png",
+  "painting": "monsters/bolt-anim@4x.png",
+  "scale": 4,
+  "cellW": 42,
+  "cellH": 38,
+  "anchorX": 13,
+  "anchorY": 30,
+  "columns": 30,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "ground",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": false,
+  "range": 1,
+  "projectile": null
+ },
+ "C4": {
+  "id": "C4",
+  "name": "Fink",
+  "baseFile": "monsters/fink.png",
+  "painting": "monsters/fink-anim@4x.png",
+  "scale": 4,
+  "cellW": 46,
+  "cellH": 42,
+  "anchorX": 21,
+  "anchorY": 31,
+  "columns": 30,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "ground",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": false,
+  "range": 1,
+  "projectile": null
+ },
+ "C5": {
+  "id": "C5",
+  "name": "Eye-ra",
+  "baseFile": "monsters/eyera.png",
+  "painting": "monsters/eyera-anim@4x.png",
+  "scale": 4,
+  "cellW": 40,
+  "cellH": 32,
+  "anchorX": 18,
+  "anchorY": 24,
+  "columns": 30,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "ground",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": true,
+  "range": 1,
+  "projectile": null
+ },
+ "C6": {
+  "id": "C6",
+  "name": "Ichi",
+  "baseFile": "monsters/ichi.png",
+  "painting": "monsters/ichi-anim@4x.png",
+  "scale": 4,
+  "cellW": 47,
+  "cellH": 38,
+  "anchorX": 21,
+  "anchorY": 29,
+  "columns": 30,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": true,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "ground",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": true,
+  "range": 1,
+  "projectile": null
+ },
+ "C7": {
+  "id": "C7",
+  "name": "Bandito",
+  "baseFile": "monsters/bandito.png",
+  "painting": "monsters/bandito-anim@4x.png",
+  "scale": 4,
+  "cellW": 41,
+  "cellH": 40,
+  "anchorX": 17,
+  "anchorY": 29,
+  "columns": 30,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "ground",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": false,
+  "range": 1,
+  "projectile": null
+ },
+ "C8": {
+  "id": "C8",
+  "name": "Fang",
+  "baseFile": "monsters/fang.png",
+  "painting": "monsters/fang-anim@4x.png",
+  "scale": 4,
+  "cellW": 46,
+  "cellH": 42,
+  "anchorX": 22,
+  "anchorY": 30,
+  "columns": 30,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": true,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "ground",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": true,
+  "range": 1,
+  "projectile": null
+ },
+ "C9": {
+  "id": "C9",
+  "name": "Brain",
+  "baseFile": "monsters/brain.v2.png",
+  "painting": "monsters/brain-anim@4x.png",
+  "scale": 4,
+  "cellW": 46,
+  "cellH": 38,
+  "anchorX": 22,
+  "anchorY": 25,
+  "columns": 30,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "ground",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": true,
+  "range": 1,
+  "projectile": null
+ },
+ "C10": {
+  "id": "C10",
+  "name": "Crabatron",
+  "baseFile": "monsters/crabatron.png",
+  "painting": "monsters/crabatron-anim@4x.png",
+  "scale": 4,
+  "cellW": 57,
+  "cellH": 39,
+  "anchorX": 25,
+  "anchorY": 30,
+  "columns": 30,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "ground",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": true,
+  "range": 1,
+  "projectile": null
+ },
+ "C11": {
+  "id": "C11",
+  "name": "Project X",
+  "baseFile": "monsters/sprite.11.v2.png",
+  "painting": "monsters/projectx-anim@4x.png",
+  "scale": 4,
+  "cellW": 68,
+  "cellH": 47,
+  "anchorX": 34,
+  "anchorY": 34,
+  "columns": 30,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "ground",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": false,
+  "range": 1,
+  "projectile": null
+ },
+ "C12": {
+  "id": "C12",
+  "name": "D.A.V.E.",
+  "baseFile": "monsters/sprite.12.v2.png",
+  "painting": "monsters/dave-anim@4x.png",
+  "scale": 4,
+  "cellW": 77,
+  "cellH": 60,
+  "anchorX": 33,
+  "anchorY": 41,
+  "columns": 30,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "ground",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": false,
+  "range": 1,
+  "projectile": null
+ },
+ "C12Gold": {
+  "id": "C12Gold",
+  "name": "D.A.V.E. (gold, max level)",
+  "baseFile": "monsters/sprite.12.gold.png",
+  "painting": "monsters/dave-gold-anim@4x.png",
+  "scale": 4,
+  "cellW": 77,
+  "cellH": 60,
+  "anchorX": 33,
+  "anchorY": 41,
+  "columns": 30,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "ground",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": false,
+  "range": 1,
+  "projectile": null
+ },
+ "C13": {
+  "id": "C13",
+  "name": "Wormzer",
+  "baseFile": "monsters/13.png",
+  "painting": "monsters/wormzer-anim@4x.png",
+  "scale": 4,
+  "cellW": 56,
+  "cellH": 41,
+  "anchorX": 27,
+  "anchorY": 31,
+  "columns": 32,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "burrow",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": false,
+  "range": 1,
+  "projectile": null
+ },
+ "C14": {
+  "id": "C14",
+  "name": "Teratorn",
+  "baseFile": "monsters/14.v1.png",
+  "painting": "monsters/teratorn-anim@4x.png",
+  "scale": 4,
+  "cellW": 40,
+  "cellH": 44,
+  "anchorX": 21,
+  "anchorY": 24,
+  "columns": 32,
+  "directions": 32,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 8,
+  "animations": {
+   "walk": {
+    "first": 0,
+    "count": 3,
+    "ticksPerFrame": 3
+   },
+   "landed": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 3,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "fly",
+  "shadowSheet": "shadow",
+  "altitude": 144,
+  "frost": true,
+  "range": 150,
+  "projectile": "fireball"
+ },
+ "C15": {
+  "id": "C15",
+  "name": "Zafreeti",
+  "baseFile": "monsters/zafreeti.v2.png",
+  "painting": "monsters/zafreeti-anim@4x.png",
+  "scale": 4,
+  "cellW": 76,
+  "cellH": 88,
+  "anchorX": 38,
+  "anchorY": 47,
+  "columns": 32,
+  "directions": 32,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "fly",
+  "shadowSheet": "bigshadow",
+  "altitude": 144,
+  "frost": false,
+  "range": 150,
+  "projectile": "zafreeti"
+ },
+ "C16": {
+  "id": "C16",
+  "name": "Vorg",
+  "baseFile": "monsters/vorg_anim.png",
+  "painting": "monsters/vorg-anim@4x.png",
+  "scale": 4,
+  "cellW": 52,
+  "cellH": 56,
+  "anchorX": 32,
+  "anchorY": 46,
+  "columns": 32,
+  "directions": 32,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 8,
+  "animations": {
+   "walk": {
+    "first": 0,
+    "count": 3,
+    "ticksPerFrame": 3
+   },
+   "landed": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 3,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "fly",
+  "shadowSheet": "shadow",
+  "altitude": 144,
+  "frost": true,
+  "range": 150,
+  "projectile": "vorg"
+ },
+ "C17": {
+  "id": "C17",
+  "name": "Slimeattikus",
+  "baseFile": "monsters/slimeattikus_anim.png",
+  "painting": "monsters/slimeattikus-anim@4x.png",
+  "scale": 4,
+  "cellW": 64,
+  "cellH": 48,
+  "anchorX": 34,
+  "anchorY": 32,
+  "columns": 32,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "ground",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": false,
+  "range": 1,
+  "projectile": null
+ },
+ "C18": {
+  "id": "C18",
+  "name": "Slimeattikus (mini)",
+  "baseFile": "monsters/slimeattikusmini_anim.png",
+  "painting": "monsters/slimeattikusmini-anim@4x.png",
+  "scale": 4,
+  "cellW": 40,
+  "cellH": 32,
+  "anchorX": 20,
+  "anchorY": 22,
+  "columns": 32,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "ground",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": false,
+  "range": 1,
+  "projectile": null
+ },
+ "C19": {
+  "id": "C19",
+  "name": "Rezghul",
+  "baseFile": "monsters/rezghul.png",
+  "painting": "monsters/rezghul-anim@4x.png",
+  "scale": 4,
+  "cellW": 64,
+  "cellH": 56,
+  "anchorX": 34,
+  "anchorY": 49,
+  "columns": 32,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "ground",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": false,
+  "range": 200,
+  "projectile": "fireball"
+ },
+ "IC1": {
+  "id": "IC1",
+  "name": "Spurtz",
+  "baseFile": "monsters/spurtz.png",
+  "painting": "monsters/spurtz-anim@4x.png",
+  "scale": 4,
+  "cellW": 36,
+  "cellH": 42,
+  "anchorX": 18,
+  "anchorY": 26,
+  "columns": 32,
+  "directions": 32,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "ground",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": false,
+  "range": 1,
+  "projectile": null
+ },
+ "IC2": {
+  "id": "IC2",
+  "name": "Zagnoid",
+  "baseFile": "monsters/zagnoid.png",
+  "painting": "monsters/zagnoid-anim@4x.png",
+  "scale": 4,
+  "cellW": 76,
+  "cellH": 58,
+  "anchorX": 32,
+  "anchorY": 38,
+  "columns": 30,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "ground",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": false,
+  "range": 1,
+  "projectile": null
+ },
+ "IC3": {
+  "id": "IC3",
+  "name": "Malphus",
+  "baseFile": "monsters/malphus.png",
+  "painting": "monsters/malphus-anim@4x.png",
+  "scale": 4,
+  "cellW": 63,
+  "cellH": 47,
+  "anchorX": 31,
+  "anchorY": 27,
+  "columns": 30,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "jump",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": false,
+  "range": 1,
+  "projectile": null
+ },
+ "IC4": {
+  "id": "IC4",
+  "name": "Valgos",
+  "baseFile": "monsters/valgos.png",
+  "painting": "monsters/valgos-anim@4x.png",
+  "scale": 4,
+  "cellW": 67,
+  "cellH": 44,
+  "anchorX": 17,
+  "anchorY": 25,
+  "columns": 30,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "burrow",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": false,
+  "range": 1,
+  "projectile": null
+ },
+ "IC5": {
+  "id": "IC5",
+  "name": "Balthazar",
+  "baseFile": "monsters/balthazar.png",
+  "painting": "monsters/balthazar-anim@4x.png",
+  "scale": 4,
+  "cellW": 68,
+  "cellH": 65,
+  "anchorX": 34,
+  "anchorY": 38.5,
+  "columns": 30,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "fly",
+  "shadowSheet": "shadow",
+  "altitude": 108,
+  "frost": false,
+  "range": 1,
+  "projectile": null
+ },
+ "IC6": {
+  "id": "IC6",
+  "name": "Grokus",
+  "baseFile": "monsters/grokus.v2.png",
+  "painting": "monsters/grokus-anim@4x.png",
+  "scale": 4,
+  "cellW": 68,
+  "cellH": 51,
+  "anchorX": 33,
+  "anchorY": 30,
+  "columns": 30,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "ground",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": false,
+  "range": 1,
+  "projectile": null
+ },
+ "IC7": {
+  "id": "IC7",
+  "name": "Sabnox",
+  "baseFile": "monsters/sabnox.png",
+  "painting": "monsters/sabnox-anim@4x.png",
+  "scale": 4,
+  "cellW": 58,
+  "cellH": 48,
+  "anchorX": 29,
+  "anchorY": 29,
+  "columns": 30,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "ground",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": false,
+  "range": 240,
+  "projectile": "fireball"
+ },
+ "IC8": {
+  "id": "IC8",
+  "name": "King Wormzer",
+  "baseFile": "monsters/wormzer.png",
+  "painting": "monsters/kingwormzer-anim@4x.png",
+  "scale": 4,
+  "cellW": 68,
+  "cellH": 56,
+  "anchorX": 34,
+  "anchorY": 33,
+  "columns": 30,
+  "directions": 30,
+  "directionOffset": 0,
+  "mirroredHeadings": false,
+  "rows": 12,
+  "animations": {
+   "idle": {
+    "first": 0,
+    "count": 1,
+    "ticksPerFrame": 8
+   },
+   "walk": {
+    "first": 1,
+    "count": 6,
+    "ticksPerFrame": 8
+   },
+   "attack": {
+    "first": 7,
+    "count": 5,
+    "ticksPerFrame": 4
+   }
+  },
+  "strikeFrame": 2,
+  "movement": "burrow",
+  "shadowSheet": null,
+  "altitude": 0,
+  "frost": false,
+  "range": 1,
+  "projectile": null
+ }
+}
