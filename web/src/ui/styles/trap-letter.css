@@ -1,0 +1,122 @@
+/*
+ * The closing letter of the Trojan Horse and the Christmas present (beta 13,
+ * `raidResultPopup`, words in `game/raid/trapLetters.ts`): the opening
+ * letters' window with the raid result's facts under the words.
+ */
+
+.trap-letter__dear {
+  font-weight: 700;
+}
+
+.trap-letter__lines {
+  font-size: 1.05em;
+  line-height: 1.4;
+}
+
+.trap-letter .raid-result__words {
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.trap-letter__signed {
+  font-style: italic;
+  text-align: right;
+}
+
+.trap-letter__verdict {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.trap-letter__verdict-line {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-tracking);
+}
+
+.raid-result--good .trap-letter__verdict-line {
+  color: var(--colour-success);
+}
+
+.raid-result--poor .trap-letter__verdict-line {
+  color: #ffb4a0;
+}
+
+.panel.trap-letter {
+  width: min(92vw, 32rem);
+}
+
+.trap-letter__lines,
+.trap-letter__signed {
+  text-wrap: balance;
+}
+
+/* A phone on its side, or a short iPad or zoomed page (560 px): the letter beside its result, so all of it shows above the buttons. */
+@media (max-height: 620px) and (orientation: landscape) {
+  .panel.trap-letter {
+    width: min(94vw, 800px);
+    max-width: none;
+  }
+
+  .trap-letter .panel__body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    align-content: start;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  /* The words span what the result stacks beside them. */
+  .trap-letter .raid-result__head {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+  }
+
+  .trap-letter :is(.trap-letter__verdict, .raid-result__purse, .raid-result__facts) {
+    grid-column: 2;
+  }
+
+  .kit.trap-letter .raid-result__purse {
+    padding: 8px 12px;
+  }
+
+  .kit.trap-letter .raid-result__purse .res-list {
+    gap: 4px 12px;
+    font-size: var(--text-sm);
+  }
+
+  .trap-letter :is(.raid-result__status, .raid-result__actions) {
+    grid-column: 1 / -1;
+  }
+
+  .panel.kit.trap-letter .raid-result__actions.kit-foot {
+    justify-content: center;
+  }
+}
+
+/* A phone held upright: a smaller picture and a tighter plate, so the busiest letter needs no scroll. */
+@media (max-width: 480px) {
+  .panel.trap-letter .panel__body {
+    gap: var(--space-2);
+  }
+
+  .trap-letter .raid-result__head {
+    grid-template-columns: 3.75rem minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .kit.trap-letter .raid-result__words {
+    gap: var(--space-1);
+    padding: 10px 12px;
+  }
+
+  .trap-letter__lines {
+    line-height: 1.3;
+  }
+
+  .trap-letter__verdict {
+    gap: 0;
+  }
+}

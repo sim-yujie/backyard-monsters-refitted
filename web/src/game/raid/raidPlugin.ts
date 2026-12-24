@@ -15,11 +15,13 @@ import { surrenderWave, waveName, type WaveSurrenderResponse } from "@/api/waves
 import { confirmSurrender } from "@/ui/waves/WaveScreens";
 import { scriptMonsters, WaveFightHud, yardHealth } from "@/ui/waves/WaveFight";
 import { gameIcon } from "@/ui/gameIcon";
+import { prefersReducedMotion } from "@/ui/reducedMotion";
 import "@/ui/styles/raid.css";
 import { finishRaidFight, type RaidFinish } from "./raidFinish";
 import { raidEvents, setRaidNote, setRaidResult } from "./raidSession";
 import { DONT_PANIC } from "./raidText";
 import { raidWatch } from "./raidWatch";
+import { playTrapEnding, type TrapEnding } from "./trapEnding";
 
 /**
  * The raid scene's own package (issue #226 WP4, `docs/design/wild-raids.md`
@@ -37,7 +39,8 @@ import { raidWatch } from "./raidWatch";
  * `docs/design/trojan-horse.md` §5), reusing every bit of this: only the
  * trap banner ahead of "Don't Panic!" (§3.4) and the belly door opening on
  * each spawn (§3.5) are its own. So is the Christmas present's (`gift: true`,
- * beta 13), with its own banner and the present torn open.
+ * beta 13), with its own banner and the present torn open. Both end with a
+ * short scene of the horse or the box falling apart (`trapEnding.ts`).
  */
 
 export interface RaidPluginDeps {
@@ -241,10 +244,41 @@ export const createRaidPlugin =
       offerTimer = null;
       mounts.notices.clear(LEAVE_NOTICE);
     };
+    /** The horse or the present falling apart, once the fight is over (`trapEnding.ts`). */
+    let ending: TrapEnding | null = null;
+    const playEnding = (): void => {
+      const type = run.trojan ? TROJAN_HORSE_TYPE : run.gift ? CHRISTMAS_GIFT_TYPE : null;
+      const id = Object.values(run.fight.yard.buildingdata).find((building) => building.t === type)?.id;
+      if (type === null || id === undefined || !mounts.camera) return;
+      const { camera, renderer, presentation } = mounts;
+      ending = playTrapEnding({
+        id,
+        yard: renderer,
+        layer: mounts.battleLayer,
+        viewAt: () => {
+          const view = camera.visibleWorldRect();
+          return { x: (view.left + view.right) / 2, y: (view.top + view.bottom) / 2 };
+        },
+        centreOn: (point) => {
+          camera.centreOn(point);
+          camera.dirty = true;
+        },
+        crumble: (building) => presentation.crumble(building),
+        playing: () => presentation.playing(),
+        onStart: () => stopFollowing?.(),
+        still: prefersReducedMotion() || session.skipped,
+      });
+    };
     const leave = (): void => {
       if (gone || left) return;
       left = true;
       stopOffer();
+      // A trap's closing scene has waited for the walk-off itself; the player's own way back cuts it short.
+      if (ending) {
+        ending.stop();
+        mounts.goToYard?.();
+        return;
+      }
       // The raiders left walk off first, rather than vanishing as the yard opens.
       const since = Date.now();
       const go = (): void => {
@@ -280,7 +314,7 @@ export const createRaidPlugin =
       startOffer();
       release = deps.holdSheets?.() ?? null;
       try {
-        const outcome = await finishRaidFight({
+        const landing = finishRaidFight({
           api: deps.api,
           id: run.raid.id,
           serverNow: deps.serverNow,
@@ -295,6 +329,13 @@ export const createRaidPlugin =
             }
           },
         }).finally(() => release?.());
+        // The request is on its way: a trap's closing scene plays meanwhile and never holds it up.
+        try {
+          playEnding();
+        } catch (caught) {
+          console.warn("The closing scene could not play", caught);
+        }
+        const outcome = await landing;
         // The watch first, so a yard the result opens afresh does not find the
         // fight still going (its lock). The result is kept for the yard even
         // when this screen has gone meanwhile; an open yard is told, and shows
@@ -308,6 +349,8 @@ export const createRaidPlugin =
         // Dropped if the yard's load landed this raid meanwhile (patch 7.5).
         if (notice) setRaidNote(notice, run.raid.id);
       } finally {
+        // The scene always ends by itself (`trapEnding.ts`), or at a tap.
+        await ending?.done;
         // Whatever went wrong above, the player is never left on this screen.
         leave();
       }
@@ -388,6 +431,7 @@ export const createRaidPlugin =
     return () => {
       stopOffer();
       gone = true;
+      ending?.stop();
       release?.();
       if (trapTimer !== null) clearTimeout(trapTimer);
       for (const timer of doorTimers) clearTimeout(timer);

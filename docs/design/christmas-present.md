@@ -13,8 +13,11 @@ same placing, spring, fight and landing, with the parts below its own.
    `1020, -70`: outside the east edge of the widest plot (`x` 890), level with the middle. The camera pans to it once.
 3. **The letter.** A tap opens it: one button, "Unwrap now". The X closes it and nothing starts.
 4. **The fight.** The box opens and one giant Pokey comes out with a horde of 120 ordinary ones, 20 every
-   3 seconds. When the giant dies it bursts into 50 more. Damage and theft are real and repair as after any raid. No prize, no Shiny, no goal credit.
-5. **The end.** A finished fight removes the present for good. A quit fight changes nothing. An unopened
+   second, so they swarm round it as it sets off. When the giant dies it bursts into 50 more. Damage and theft are real and repair as after any raid. No prize, no Shiny, no goal credit.
+5. **The end.** When the last Pokey is gone, or the rest have gone home, the view glides to the box, which
+   falls apart in a puff of dust (about 3 seconds; a tap skips it, `game/raid/trapEnding.ts`). Then, on the
+   yard, a closing letter from the same tribe with the result on it, in place of the plain result
+   (`game/raid/trapLetters.ts` holds its words). The Trojan Horse ends the same way. A finished fight removes the present for good. A quit fight changes nothing. An unopened
    present goes one week after the list was saved.
 
 ## Where it is kept

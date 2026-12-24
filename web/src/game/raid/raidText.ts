@@ -1,9 +1,6 @@
 import type { RaidPreference, RaidResult } from "@/api/raid";
 import type { Roster } from "@/game/combat/rules";
 import { monsterName } from "@/game/combat/rules";
-import { GIFT_GOOD_DEFENCE, GIFT_TRIBE } from "@/game/gift/christmasGift";
-import { TROJAN_TRIBE } from "@/game/trojan/trojanHorse";
-import { TROJAN_GOOD_DEFENCE } from "@/game/trojan/trojanText";
 import { artUrl } from "../../artUrl";
 
 /**
@@ -110,18 +107,9 @@ export const alertMonsters = (monsters: Roster, most = 3): AlertMonster[] =>
 export const raiderCount = (monsters: Roster): number =>
   Object.values(monsters).reduce((sum, count) => sum + Math.max(0, count), 0);
 
-/**
- * The good defence's headline (`ai_gooddefense`). A Trojan Horse's landed
- * fight carries `tribe: "wild"` (issue #327, `docs/design/trojan-horse.md`
- * §6), never a real tribe, and names "the wild monsters" instead; a Christmas
- * present's `"gift"` (beta 13) names the giant Pokey.
- */
+/** The good defence's headline (`ai_gooddefense`); the traps' fights have a letter of their own (`trapLetters.ts`). */
 export const goodDefenceText = (tribe: string): string =>
-  tribe === TROJAN_TRIBE
-    ? TROJAN_GOOD_DEFENCE
-    : tribe === GIFT_TRIBE
-      ? GIFT_GOOD_DEFENCE
-      : `You successfully defended your yard from an attack by the ${raidTribe(tribe).name} Tribe`;
+  `You successfully defended your yard from an attack by the ${raidTribe(tribe).name} Tribe`;
 
 /** The poor defence's three lines (`ai_poordefense_ta`, `_tb`, `_tc`). */
 export const POOR_DEFENCE = {

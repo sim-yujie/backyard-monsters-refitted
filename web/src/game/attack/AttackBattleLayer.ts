@@ -344,6 +344,9 @@ const barOf = (creep: Pick<CreepSnapshot, "champion" | "giantSize"> | null | und
 const drawnSize = (creep: Pick<CreepSnapshot, "splitCopy" | "giantSize">): number =>
   creep.giantSize ?? (creep.splitCopy ? SPLIT_COPY_SCALE : 1);
 
+/** How wide the dust of a trap's prop falling apart rolls, world px. */
+const CRUMBLE_RADIUS = 110;
+
 /** How hard, and for how many ticks, a giant's burst shakes the yard ("Screen shake" on). */
 const GIANT_BURST_JOLT = { amp: 7, life: 36 } as const;
 
@@ -4020,6 +4023,20 @@ export class AttackBattleLayer {
     if (this.juice !== "full" || this.reducedMotion) return;
     if (!small) this.hitStop(HIT_STOP_DESTROY_MS);
     if (this.session.ended && this.endedAt && tick - this.endedAt.tick <= 8) this.slowEnd = true;
+  }
+
+  /**
+   * The Trojan Horse or the Christmas present falling apart once its fight is
+   * over (`trapEnding.ts`): the sound of a building falling and a puff of
+   * dust, in both looks (Flash had no such scene). Drawing only.
+   */
+  crumble(id: number): void {
+    const battle = this.session.battle();
+    const centre = this.host.centreOf(id);
+    if (this.destroyed || !battle || !centre) return;
+    const tick = this.shownTick(battle.tick);
+    this.sounds.onBuilding(id, "destroyed");
+    this.blastFx.crumble(tick, centre, CRUMBLE_RADIUS, this.session.speed);
   }
 
   /**

@@ -57,7 +57,4 @@ export const GIFT_RAID_TITLE = "Giant Pokey";
 export const GIFT_BANNER = "Surprise! It's a giant Pokey!";
 export const GIFT_BANNER_MS = 2_000;
 
-/** The result's headline when the yard held. */
-export const GIFT_GOOD_DEFENCE = "You successfully defended your yard from the giant Pokey in your Christmas present";
-
 export const GIFT_UNWRAP_FAILED = "Could not unwrap the present. Try again.";

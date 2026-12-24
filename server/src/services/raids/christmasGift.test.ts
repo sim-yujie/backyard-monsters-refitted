@@ -339,7 +339,7 @@ describe("unwrapping it", () => {
       await present(finishFrom);
 
       const result = await finishRaid(em, user, start.raid.id, finishFrom);
-      expect(result).toMatchObject({ shiny: 0, tribe: "gift" });
+      expect(result).toMatchObject({ shiny: 0, tribe: "gift", from: "Moloch" });
       expect(db.row!.credits).toBe(100);
       expect(presentsIn(db.row!.buildingdata)).toHaveLength(0);
 
@@ -351,7 +351,8 @@ describe("unwrapping it", () => {
       expect(await refusal(unwrapChristmasGift(em, user, finishFrom))).toMatchObject({ reason: "noGift" });
 
       const before = structuredClone(db.row!);
-      await finishRaid(em, user, start.raid.id, finishFrom + 5);
+      // A finish sent twice, or the yard load that landed it, still names the sender for the closing letter.
+      expect(await finishRaid(em, user, start.raid.id, finishFrom + 5)).toMatchObject({ from: "Moloch" });
       expect(db.row).toEqual(before);
     },
     FIGHT_TIMEOUT_MS

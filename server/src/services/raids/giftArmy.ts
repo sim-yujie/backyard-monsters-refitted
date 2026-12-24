@@ -24,12 +24,14 @@ export const GIFT_GIANT: RaidGiant = { size: 12, health: 200, damage: 8, burst: 
 
 /**
  * The horde around the giant (owner, 24 Dec 2026: the giant alone felt
- * lackluster): 120 Pokeys, 20 at a time every 3 seconds, the first with the
- * giant. On 22 strong Town Hall 10 yards of the local database the whole fight
+ * lackluster): 120 Pokeys, 20 at a time every second, the first with the
+ * giant, so that all of them swarm round it before it has walked far (at every
+ * 3 seconds they came out behind it and followed in single file; as hard on
+ * 22 strong yards either way). On 22 strong Town Hall 10 yards of the local database the whole fight
  * lasts about a minute, costs most of them 4 to 9% of the yard and at most two
  * buildings, and steals nothing the giant alone did not; at 200 most lose two.
  */
-export const GIFT_HORDE = { batches: 6, each: 20, everySeconds: 3, spread: 120 } as const;
+export const GIFT_HORDE = { batches: 6, each: 20, everySeconds: 1, spread: 200 } as const;
 
 /**
  * Seconds the whole surprise may last: any Pokey still nibbling at a building

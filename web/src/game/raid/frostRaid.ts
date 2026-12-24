@@ -1,4 +1,5 @@
 import { GIFT_RAID_TITLE, GIFT_TRIBE } from "@/game/gift/christmasGift";
+import { TROJAN_TRIBE } from "@/game/trojan/trojanHorse";
 import type { RaidResult, RaidView } from "@/api/raid";
 import { artUrl } from "../../artUrl";
 import { classicLook } from "@/game/classicLook";
@@ -47,7 +48,8 @@ export const isMystery = (raid: FrostAware): boolean => isFrostRaid(raid) && rai
 /**
  * The tribe's line on the alert, the lock and the fight's strip: "??? Tribe"
  * (neon: an unnamed tribe, not a missing word), "Frostmaw Tribe", or the
- * tribe's own ("Kozu Tribe"). The Christmas present's fight has no tribe: "Giant Pokey".
+ * tribe's own ("Kozu Tribe"). The Christmas present's fight has no tribe: "Giant Pokey"; nor has the
+ * Trojan Horse's: "Wild Monster" (its strip read "wild Tribe raid").
  */
 export const raidTribeTitle = (raid: FrostAware): string =>
   isInfernoRaid(raid)
@@ -58,6 +60,8 @@ export const raidTribeTitle = (raid: FrostAware): string =>
         ? `${FROSTMAW} Tribe`
         : raid.tribe === GIFT_TRIBE
           ? GIFT_RAID_TITLE
+          : raid.tribe === TROJAN_TRIBE
+            ? "Wild Monster"
           : tribeTitle(raid.tribe);
 
 /**
