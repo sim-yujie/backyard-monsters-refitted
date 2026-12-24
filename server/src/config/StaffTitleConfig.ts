@@ -13,3 +13,20 @@ export const architectUserId = (env: Record<string, string | undefined> = proces
   const id = /^\d+$/.test(raw) ? Number(raw) : 0;
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 };
+
+/**
+ * The ids of the given titles `userid` holds (`game-data/titles.ts` GIVEN_TITLES).
+ *
+ * - `GIVEN_TITLES`: `title-id:userid` pairs, several separated by commas
+ *   ("some-title:12,some-title:34"). A pair that is not one is skipped; unset
+ *   or empty, nobody holds any. In a setting rather than in the code, so no
+ *   player is named there.
+ */
+export const givenTitleIdsOf = (userid: number, env: Record<string, string | undefined> = process.env): ReadonlySet<string> => {
+  const held = new Set<string>();
+  for (const pair of (env.GIVEN_TITLES ?? "").split(",")) {
+    const match = /^\s*([a-z0-9-]+)\s*:\s*(\d+)\s*$/.exec(pair);
+    if (match && Number(match[2]) === userid) held.add(match[1]!);
+  }
+  return held;
+};

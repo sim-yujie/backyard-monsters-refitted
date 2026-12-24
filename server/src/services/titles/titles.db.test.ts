@@ -286,4 +286,25 @@ describe.skipIf(!dbName)("player titles on a real database", () => {
       else process.env.ARCHITECT_USER_ID = before;
     }
   });
+
+  test("Winter's Wrath: only who GIVEN_TITLES names hears of it, can show it, and keeps it while named", async () => {
+    const before = process.env.GIVEN_TITLES;
+    try {
+      delete process.env.GIVEN_TITLES;
+      expect(await showTitle(em(), NOBODY, "winters-wrath", NOW)).toEqual({ outcome: "unknown" });
+      process.env.GIVEN_TITLES = `winters-wrath:${NOBODY}`;
+      const mine = (await readTitleList(em(), NOBODY, NOW)).titles.find((title) => title.id === "winters-wrath");
+      expect(mine).toMatchObject({ name: "Winter's Wrath", rarity: "legendary", earned: true });
+      expect((await readTitleList(em(), ALL_IN, NOW)).titles.some((title) => title.id === "winters-wrath")).toBe(false);
+      expect(await showTitle(em(), ALL_IN, "winters-wrath", NOW)).toEqual({ outcome: "unknown" });
+      expect(await showTitle(em(), NOBODY, "winters-wrath", NOW)).toEqual({ outcome: "shown", shown: "winters-wrath" });
+      expect((await readTitleList(em(), NOBODY, NOW)).shown).toBe("winters-wrath");
+      expect((await readProfile(em(), ALL_IN, NOBODY, NOW))?.title).toEqual({ id: "winters-wrath", name: "Winter's Wrath", rarity: "legendary" });
+      delete process.env.GIVEN_TITLES;
+      expect((await readProfile(em(), ALL_IN, NOBODY, NOW))?.title).toBeNull();
+    } finally {
+      if (before === undefined) delete process.env.GIVEN_TITLES;
+      else process.env.GIVEN_TITLES = before;
+    }
+  });
 });

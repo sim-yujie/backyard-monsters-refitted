@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { AVAILABLE_ACHIEVEMENTS } from "./achievements.js";
-import { FOUNDER_JOINED_BEFORE, STAFF_TITLES, TITLE_ID_MAX, TITLES, titleById, titlesInPlay } from "./titles.js";
+import { FOUNDER_JOINED_BEFORE, GIVEN_TITLES, STAFF_TITLES, TITLE_ID_MAX, TITLES, titleById, titlesInPlay } from "./titles.js";
 import { founderSource, ladderTops, ruleSql } from "../services/titles/titles.js";
 
 /** The title catalogue (beta 12) and the SQL each rule asks. */
@@ -105,6 +105,14 @@ describe("titles", () => {
     expect(STAFF_TITLES.map((title) => `${title.name}: ${title.role}`)).toEqual(["The Architect: owner", "Warden: moderator"]);
     for (const title of STAFF_TITLES) {
       expect(titleById(title.id)).toBeUndefined();
+      expect(title.id.length).toBeLessThanOrEqual(TITLE_ID_MAX);
+    }
+  });
+
+  test("given titles are apart too, with ids of their own", () => {
+    for (const title of GIVEN_TITLES) {
+      expect(titleById(title.id)).toBeUndefined();
+      expect(STAFF_TITLES.some((staff) => staff.id === title.id)).toBe(false);
       expect(title.id.length).toBeLessThanOrEqual(TITLE_ID_MAX);
     }
   });
