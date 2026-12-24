@@ -5,6 +5,7 @@ import { raidSheetQueue } from "@/game/attack/sheetQueue";
 import { MOLOCH_RAID_GONE } from "@/game/inferno/emergenceText";
 import { isMolochRaid } from "@/game/inferno/molochRaid";
 import { CHRISTMAS_GIFT_TYPE, GIFT_BANNER, GIFT_BANNER_MS } from "@/game/gift/christmasGift";
+import { followGiant } from "@/game/gift/followGiant";
 import { TROJAN_HORSE_TYPE } from "@/game/trojan/trojanHorse";
 import { TRAP_BANNER, TRAP_BANNER_MS } from "@/game/trojan/trojanText";
 import { waveStripLine } from "@/game/waves/waveText";
@@ -67,9 +68,6 @@ export const DOOR_OPEN_MS = 450;
 const DOOR_CLOSED_FRAME = 0;
 const DOOR_OPEN_FRAME = 1;
 const DOOR_LAYER = 0;
-
-/** How far out the view rests while the present's giant is about: this share of the way from the yard's middle to the present. */
-const GIFT_VIEW_SHARE = 0.85;
 
 /**
  * What the yard says when the fight did not land. Moloch's raid called off
@@ -157,6 +155,7 @@ export const createRaidPlugin =
       banner.textContent = waveLine ?? DONT_PANIC;
       fightHud?.slam();
       session.playScript(waves, run.fight.tick);
+      if (run.gift) session.hold(false);
       // The view turns to meet the first wave, as the Baiter's does: halfway
       // between it and the yard.
       const first = waves[0];
@@ -164,17 +163,37 @@ export const createRaidPlugin =
     };
 
     let trapTimer: ReturnType<typeof setTimeout> | null = null;
+    let stopFollowing: (() => void) | null = null;
     if (run.trojan) {
       banner.textContent = TRAP_BANNER;
       trapTimer = setTimeout(startFight, TRAP_BANNER_MS);
     } else if (run.gift) {
       // The Christmas present (beta 13): torn open under its own banner, the
-      // view on the ground between it and the yard, where the giant walks.
+      // view on it, then on the giant all the way to the yard.
       banner.textContent = GIFT_BANNER;
+      // The giant lands a second into the fight: the clock waits for the banner.
+      session.hold(true);
       const present = Object.values(run.fight.yard.buildingdata).find((building) => building.t === CHRISTMAS_GIFT_TYPE);
       if (present?.id !== undefined) mounts.renderer.setBuildingDamage(present.id, 0);
       const landing = waves[0];
-      if (landing) lookAt(landing.x * GIFT_VIEW_SHARE, landing.y * GIFT_VIEW_SHARE);
+      if (landing && mounts.camera) {
+        const from = mounts.renderer.yardToWorld(landing.x, landing.y);
+        lookAt(landing.x, landing.y);
+        stopFollowing = followGiant(
+          {
+            at: () => {
+              const giant = session.battle()?.creeps().find((creep) => creep.giantSize !== undefined && creep.hp > 0);
+              return giant ? mounts.renderer.yardToWorld(giant.ix, giant.iy) : null;
+            },
+            centreOn: (point) => {
+              mounts.camera.centreOn(point);
+              mounts.camera.dirty = true;
+            },
+            canvas: mounts.canvas,
+          },
+          from,
+        );
+      }
       trapTimer = setTimeout(startFight, GIFT_BANNER_MS);
     } else {
       startFight();
@@ -368,6 +387,7 @@ export const createRaidPlugin =
       if (trapTimer !== null) clearTimeout(trapTimer);
       for (const timer of doorTimers) clearTimeout(timer);
       unsubscribe();
+      stopFollowing?.();
       banner.remove();
       surrenderButton?.remove();
       fightHud?.remove();
