@@ -1,0 +1,11 @@
+{
+  "id": "C14",
+  "output": "teratorn-3d",
+  "ppu": 8.19,
+  "bias": 19,
+  "groundX": 19.6,
+  "groundY": 33.4,
+  "heroWidth": 4.05,
+  "portraitCol": 11,
+  "perchedIdle": true
+}

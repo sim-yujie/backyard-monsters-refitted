@@ -1,0 +1,58 @@
+teratorn-3d  game anchor 21, 24  origin (19.6, 33.4)
+PASS  1x cell, anchor and registration
+PASS  1x copy stamp
+PASS  1x painted grid (1280, 352), packed (1280, 704)
+PASS  1x perched idle distinct from flight at all headings
+PASS  1x all bodies present, min margin 2.00px r1 c2
+1x stand         |luma-grass|   chroma gap   luma p95-p05
+painting                37.0         78.4        146.0
+3D                      44.4         77.1        155.8
+PASS  2x cell, anchor and registration
+PASS  2x copy stamp
+PASS  2x painted grid (2560, 704), packed (2560, 1408)
+PASS  2x perched idle distinct from flight at all headings
+PASS  2x all bodies present, min margin 3.00px r1 c3
+PASS  turn incl. wrap, worst change 0.358 r3 c25
+PASS  idle mean change 0.205, worst seam 0.174
+PASS  4x cell, anchor and registration
+PASS  4x painted grid (5120, 1408), packed (5120, 2816)
+PASS  4x perched idle distinct from flight at all headings
+PASS  4x all bodies present, min margin 3.75px r1 c4
+col    area old/new    width old/new   height old/new   box base delta x,y
+  0   262.4/284.5    21.0/ 21.5    22.2/ 25.5     +0.00 +1.50
+  1   227.9/274.0    19.2/ 21.5    21.8/ 25.5     -0.38 +2.00
+  2   249.8/264.1    19.8/ 21.2    22.8/ 25.5     -1.75 -0.50
+  3   248.0/257.8    21.2/ 20.8    24.0/ 25.2     -2.75 -0.75
+  4   219.5/252.2    18.8/ 20.8    22.8/ 25.2     -3.50 +0.75
+  5   230.0/244.9    20.2/ 22.0    23.0/ 25.2     -1.88 +0.50
+  6   251.0/239.9    20.5/ 23.0    22.5/ 24.8     -0.75 +0.00
+  7   244.8/235.9    21.2/ 23.2    22.5/ 24.8     +0.25 -0.25
+  8   249.8/235.6    22.2/ 23.5    21.8/ 24.5     -1.38 +1.00
+  9   244.8/236.8    21.2/ 23.2    22.5/ 24.5     +0.00 -0.25
+ 10   251.0/239.6    20.5/ 22.8    22.5/ 24.8     +0.88 +0.00
+ 11   230.0/243.4    20.2/ 22.0    23.0/ 24.8     +2.12 +0.25
+ 12   219.5/250.1    18.8/ 20.8    22.8/ 25.2     +3.75 +0.75
+ 13   248.0/255.2    21.2/ 21.0    24.0/ 25.2     +3.12 -0.75
+ 14   249.9/261.3    19.8/ 21.5    22.8/ 25.5     +2.12 -0.75
+ 15   227.9/271.4    19.2/ 21.8    21.8/ 25.5     +0.75 +1.75
+ 16   262.4/284.4    21.0/ 21.5    22.2/ 25.5     +0.25 +1.25
+ 17   292.8/263.2    22.8/ 21.0    22.8/ 24.5     -1.12 -1.25
+ 18   275.0/297.8    21.8/ 22.5    22.2/ 26.8     -0.38 +0.75
+ 19   273.0/307.0    21.2/ 23.5    22.2/ 27.0     -0.38 +0.25
+ 20   292.9/307.1    22.2/ 22.8    22.8/ 26.8     +0.00 -1.00
+ 21   261.7/299.4    21.0/ 22.5    23.5/ 26.2     -0.50 -1.25
+ 22   287.1/274.3    20.5/ 21.8    22.0/ 25.8     -0.12 +0.25
+ 23   238.0/255.2    21.2/ 19.5    22.2/ 24.8     +0.88 +0.50
+ 24   250.8/265.9    23.0/ 21.8    21.8/ 24.0     -1.12 +0.75
+ 25   238.0/253.9    21.2/ 20.0    22.2/ 25.2     -0.38 +0.50
+ 26   287.1/276.9    20.5/ 21.8    22.0/ 26.0     +0.38 +0.25
+ 27   261.7/299.5    21.0/ 22.5    23.5/ 26.5     +0.75 -1.00
+ 28   292.9/309.1    22.2/ 22.8    22.8/ 27.2     +0.25 -0.50
+ 29   273.0/307.2    21.2/ 23.5    22.2/ 27.8     +0.62 +1.00
+ 30   274.9/297.9    21.8/ 22.8    22.2/ 27.5     +0.50 +1.25
+ 31   292.7/263.7    22.8/ 21.0    22.8/ 25.2     +1.38 -0.75
+PASS  mean absolute error area 8.3%  width 7.2%  height 13.4%
+PASS  mean box base distance 1.47px (limit 1.80)
+PASS  footprint relative to origin, old [-0.05  0.59], new [-0.04  0.79]
+PASS  stand shadow peak range 5..11 / 255
+PASS
