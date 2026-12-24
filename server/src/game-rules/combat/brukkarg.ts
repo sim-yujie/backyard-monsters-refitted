@@ -81,21 +81,31 @@ export interface BrukkargPowers {
 }
 
 /**
- * Brukkarg War's yards by base id: the one table to tune. Each power first
- * shows on the yard that teaches it; the fifth is the player's own yard,
- * captured. Root Towers stand in 903, 904 and 905's own layouts. 916-918 are
+ * Brukkarg War's yards by base id: the one table to tune. A power stays once
+ * it has shown (owner, 24 Dec 2026): Twin Teslas from the first yard, Burning
+ * Lasers from the second, Root Towers from the third, one more in each yard
+ * (2 and 3 in the layouts of 903 and 904, then {@link COPY_ROOT_TOWERS}). The
+ * fifth is the player's own yard, captured. 916-918 are
  * the three bonus yards (owner, 24 Dec 2026), which fight as the fifth does;
  * 906-915 are Creature Carnage's.
  */
 export const BRUKKARG_YARD_POWERS: Readonly<Record<string, BrukkargPowers>> = {
   "901": { twinTesla: true },
-  "902": { burningLaser: true, mist: 0.02 },
-  "903": { mist: 0.03 },
+  "902": { twinTesla: true, burningLaser: true, mist: 0.02 },
+  "903": { twinTesla: true, burningLaser: true, mist: 0.03 },
   "904": { twinTesla: true, burningLaser: true, mist: 0.04 },
   "905": { twinTesla: true, burningLaser: true, mist: 0.025 },
   "916": { twinTesla: true, burningLaser: true, mist: 0.025 },
   "917": { twinTesla: true, burningLaser: true, mist: 0.025 },
   "918": { twinTesla: true, burningLaser: true, mist: 0.025 },
+};
+
+/** How many Root Towers the yards copied from a player's get (owner), on from 904's three. */
+export const COPY_ROOT_TOWERS: Readonly<Record<string, number>> = {
+  "905": 4,
+  "916": 5,
+  "917": 6,
+  "918": 7,
 };
 
 /** The powers of yard `baseid`; undefined for any but Brukkarg War's. */

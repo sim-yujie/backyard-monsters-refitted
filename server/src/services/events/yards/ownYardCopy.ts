@@ -1,6 +1,6 @@
 import { COSTS } from "../../../game-data/buildingCosts.js";
 import { footprintOf, isDecoration } from "../../../game-data/buildingFootprints.js";
-import { ROOT_TOWER_TYPE, rootTowerLevelFor, towerStats } from "../../../game-rules/combat/index.js";
+import { COPY_ROOT_TOWERS, ROOT_TOWER_TYPE, rootTowerLevelFor, towerStats } from "../../../game-rules/combat/index.js";
 import type { SaveData } from "../../../types/EntityData.js";
 import type { JsonObject } from "../../../types/JsonObject.js";
 import { currentExpansion, yardSize } from "../../yardplanner/layoutGeometry.js";
@@ -47,9 +47,6 @@ const TOWN_HALL = 14;
 const WALL = 17;
 const STONE_WALL = 18;
 const TRAPS: ReadonlySet<number> = new Set([24, 117]);
-
-/** How many Root Towers the copy gets (owner). */
-export const COPY_ROOT_TOWERS = 2;
 
 /**
  * What a building of the copy leaves behind: its countdowns and their lengths
@@ -197,7 +194,7 @@ const rootSpot = (
  * none left, over decorations and traps, then over walls, which the copy then
  * goes without. A yard with no room even so gets fewer.
  */
-const withRootTowers = (yard: Record<string, unknown>, expansion: number): Record<string, unknown> => {
+const withRootTowers = (yard: Record<string, unknown>, expansion: number, count: number): Record<string, unknown> => {
   const out = { ...yard };
   const hall = Object.values(out).filter(isBuilding).find((one) => Number(one.t) === TOWN_HALL);
   const level = rootTowerLevelFor(Number(hall?.l) || 1);
@@ -210,7 +207,9 @@ const withRootTowers = (yard: Record<string, unknown>, expansion: number): Recor
     0
   );
   const covered = new Set<Building>();
-  for (let placed = 0; placed < COPY_ROOT_TOWERS; placed += 1) {
+  for (let placed = 0; placed < count; placed += 1) {
+    // Every tower has its Root Tower: the next ones start a second round, not a heap in the middle.
+    if (Object.values(out).filter(isBuilding).every((one) => !SHOOTERS.has(Number(one.t)) || covered.has(one))) covered.clear();
     let spot: { X: number; Y: number } | null = null;
     for (const blocks of grounds) {
       spot = rootSpot(out, expansion, reach, covered, blocks);
@@ -237,8 +236,8 @@ const withRootTowers = (yard: Record<string, unknown>, expansion: number): Recor
  * The player's own yard copied as the event's last yard, made once per run
  * (Flash `copybase`): its buildings at full health with nothing under way,
  * its bunkers' monsters, its academy and its champions, at its level, then
- * scrambled ({@link SCRAMBLED}), its Town Hall and towers a level up, and two
- * Root Towers among them. Its loot is {@link COPY_YARD_LOOT}, not the
+ * scrambled ({@link SCRAMBLED}), its Town Hall and towers a level up, and Root
+ * Towers among them ({@link COPY_ROOT_TOWERS}). Its loot is {@link COPY_YARD_LOOT}, not the
  * player's own. Its Teslas and Lasers fight as Brukkarg's by the yard's id
  * (`brukkargPowersOf`).
  */
@@ -259,7 +258,7 @@ export const scrambledCopy = (
   return {
     ...(structuredClone(template) as JsonObject),
     level: Number(save?.level) || 1,
-    buildingdata: withRootTowers(buildings, currentExpansion(save?.storedata as JsonObject | undefined)) as JsonObject,
+    buildingdata: withRootTowers(buildings, currentExpansion(save?.storedata as JsonObject | undefined), COPY_ROOT_TOWERS[String(template.baseid)] ?? 0) as JsonObject,
     academy: structuredClone((save?.academy ?? {}) as JsonObject),
     champion: structuredClone((save?.champion ?? []) as JsonObject[]) as unknown as JsonObject,
     resources: { ...loot, r1max: loot.r1, r2max: loot.r2, r3max: loot.r3, r4max: loot.r4 },

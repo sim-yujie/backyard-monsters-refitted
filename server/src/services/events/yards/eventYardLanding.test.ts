@@ -317,7 +317,7 @@ describe("an event yard's landing", () => {
   test("a Brukkarg War yard is replayed with its powers, an attack from before them without", async () => {
     setYardEventRuns([{ event: "brukwar", startsAt: RUN_START, endsAt: RUN_START + 7 * 86_400 }]);
     for (const [rules, powers] of [
-      [RULES_VERSION, { burningLaser: true, mist: 0.02 }],
+      [RULES_VERSION, { twinTesla: true, burningLaser: true, mist: 0.02 }],
       ["6911a2cd02932ea0", undefined],
     ] as const) {
       yards.clear();

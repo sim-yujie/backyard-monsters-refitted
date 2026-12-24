@@ -10,7 +10,7 @@ import { gameIcon } from "@/ui/gameIcon";
 import { lockArt } from "@/ui/lockArt";
 import { Popup } from "@/ui/Popup";
 import { mistPercent } from "@/game/attack/mistText";
-import { brukkargPowersOf, MIST_SECONDS, ROOT_TOWER_NAME } from "@/game/combat/rules/brukkarg";
+import { brukkargPowersOf, COPY_ROOT_TOWERS, MIST_SECONDS, ROOT_TOWER_NAME } from "@/game/combat/rules/brukkarg";
 import "@/ui/styles/eventYards.css";
 import "@/ui/styles/kit-modes.css";
 
@@ -201,15 +201,15 @@ export const scoreLine = (score: number, onBoard?: () => void, yardsWrecked?: nu
 
 /** What a bonus yard is: another player's yard, never whose. */
 const bonusNote = (bonus: number, baseid: string): string =>
-  `A copy of another player's yard. Towers ${bonus} ${bonus === 1 ? "level" : "levels"} up. ${mistNote(baseid)}`;
+  `A copy of another player's yard. Towers ${bonus} ${bonus === 1 ? "level" : "levels"} up, ${COPY_ROOT_TOWERS[baseid]} ${ROOT_TOWER_NAME}s. ${mistNote(baseid)}`;
 
-/** What is new in each of Brukkarg War's yards, on its card before the attack (the rules: `rules/brukkarg.ts`). */
+/** What waits in each of Brukkarg War's yards, on its card before the attack (the rules: `rules/brukkarg.ts`). */
 export const BRUKWAR_YARD_NOTES: readonly string[] = [
   "Twin Teslas hit 2 monsters at once.",
-  `Burning Lasers set monsters on fire. ${mistNote("902")}`,
-  `${ROOT_TOWER_NAME}s hold your monsters still. ${mistNote("903")}`,
-  `All 3 special towers. ${mistNote("904")}`,
-  `Your own yard, scrambled and a level up! ${mistNote("905")}`,
+  `Burning Lasers set monsters on fire, and the Twin Teslas are back. ${mistNote("902")}`,
+  `2 ${ROOT_TOWER_NAME}s hold your monsters still, beside Twin Teslas and Burning Lasers. ${mistNote("903")}`,
+  `All 3 special towers, with 3 ${ROOT_TOWER_NAME}s. ${mistNote("904")}`,
+  `Your own yard, scrambled and a level up, with ${COPY_ROOT_TOWERS["905"]} ${ROOT_TOWER_NAME}s! ${mistNote("905")}`,
   bonusNote(1, "916"),
   bonusNote(2, "917"),
   bonusNote(3, "918"),
