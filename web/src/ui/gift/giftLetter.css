@@ -24,3 +24,21 @@
   min-width: 11rem;
   min-height: 44px;
 }
+
+/* A phone on its side: the picture beside the words, so the whole letter shows above the button. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .gift-letter .panel__body {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-3);
+  }
+
+  .gift-letter__picture {
+    margin: 0;
+  }
+
+  .gift-letter .trojan-letter__actions {
+    grid-column: 1 / -1;
+  }
+}
