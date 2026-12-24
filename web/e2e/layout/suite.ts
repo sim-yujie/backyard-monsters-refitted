@@ -19,7 +19,7 @@ import { checkOutpostBonus, checkOutpostBonusBesidePanel } from "./outpostBonus"
 import { checkLongAlerts, checkTodayBoard } from "./todayBoard";
 import { checkTopBar } from "./topBar";
 import { checkWeatherLock } from "./weatherLock";
-import { checkFriendMenu, leaveFriendYard, openFriendYard } from "./friendYard";
+import { checkFriendChat, checkFriendMenu, leaveFriendYard, openFriendYard } from "./friendYard";
 import { knownFailure } from "./knownFailures";
 import { retryOnlyBrowserCrashes } from "./crashRetry";
 import { checkWindow, pageFacts, type CheckArgs, type CheckReport } from "./measure";
@@ -475,6 +475,7 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
             return noWayIn;
           }
           try {
+            await checkFriendChat(page, profile);
             await checkFriendMenu(page, profile);
           } finally {
             await leaveFriendYard(page);

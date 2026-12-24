@@ -38,6 +38,8 @@ export interface WaveStatus {
   /** The next wave's monsters; empty for a bonus wave (a secret). */
   readonly preview: readonly WavePreviewGroup[];
   readonly size: number;
+  /** The next wave is a harder one: the player trash talked Brukkarg. Absent from an older server. */
+  readonly harder?: boolean;
   readonly prize: { readonly glimmers: number; readonly totemLevel?: number } | null;
   readonly totemType: number | null;
   readonly totemLevel: number;
@@ -60,6 +62,10 @@ export interface WaveResult {
   readonly totem?: { readonly type: number; readonly level: number; readonly placed: boolean };
   /** This wave cleared the run (WMI's wave 30): a prize to pick waits. */
   readonly cleared?: true;
+  /** Brukkarg talks and waits for an answer: after beating this wave, or losing it while it was harder. */
+  readonly talk?: "beaten" | "lost";
+  /** The next wave is a harder one. */
+  readonly nextHarder?: true;
 }
 
 export interface WaveStatusResponse extends ApiEnvelope {
@@ -76,6 +82,24 @@ export const getWaveStatus = (): Promise<WaveStatusResponse> => get<WaveStatusRe
 
 /** Stamped like an attack start: an old page cannot call Brukkarg War's waves, whose catapult it would not show. */
 export const nextWave = (): Promise<WaveNextResponse> => startStamped(postJson<WaveNextResponse>("/api/:apiVersion/bm/events/wave/next", { rules: RULES_STAMP }));
+
+export type WaveAnswer = "trash" | "polite";
+
+export interface WaveAnswerResponse extends ApiEnvelope {
+  /** False when no talk on that wave was open (a repeat, a wave already started): nothing changed. */
+  readonly taken: boolean;
+  readonly wave: WaveStatus;
+}
+
+/**
+ * The player's answer to Brukkarg after wave `wave` (owner, 24 Dec 2026):
+ *
+ *   POST /api/:apiVersion/bm/events/wave/answer  { run, wave, answer }
+ *
+ * The server decides and keeps it: `trash` makes the waves until his next talk harder.
+ */
+export const answerWaveTalk = (run: string, wave: number, answer: WaveAnswer): Promise<WaveAnswerResponse> =>
+  postJson<WaveAnswerResponse>("/api/:apiVersion/bm/events/wave/answer", { run, wave, answer });
 
 /** The calls the wave HUD makes, as one object a test can replace. */
 export interface WaveApi {

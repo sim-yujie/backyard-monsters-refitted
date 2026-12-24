@@ -18,6 +18,12 @@ import { champ, creep, type WaveCatapult, type WaveDefinition, type WaveTable } 
  * (`BRUKWAR_WAVES_PER_YARD`, `game-data/events/yardEvents.ts`).
  */
 
+/**
+ * The beaten waves after which Brukkarg talks to the player (owner, 24 Dec
+ * 2026; `waveTalk.ts`). After wave 25 he only says goodbye, which the page shows by itself.
+ */
+export const BRUKWAR_TALK_AFTER: readonly number[] = [5, 10, 15, 20];
+
 /** Flash's `int.MAX_VALUE`: the champion comes out at full health (capped). */
 const FULL = 2_147_483_647;
 

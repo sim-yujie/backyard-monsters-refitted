@@ -201,6 +201,17 @@ export const raidEvents = (run: RaidRun): RaidEvent[] =>
 export const raidSpawnsUntil = (run: RaidRun): number => raidSpawnsUntilOf(raidEvents(run));
 
 /**
+ * The battle's `ranks` for a raid whose Pokeys come ranked (Brukkarg War's
+ * harder waves): the engine only looks for their Swarm when a side's ranks
+ * name Pokey. The server's `raidRanks` (`raids/raidFight.ts`) line for line,
+ * so the page plays the fight that lands.
+ */
+export const raidRanks = (events: readonly RaidEvent[]): Record<string, number> => {
+  const rank = Math.max(0, ...events.filter((event) => (event.monsters["C1"] ?? 0) > 0).map((event) => event.rank ?? 0));
+  return rank > 0 ? { C1: rank } : {};
+};
+
+/**
  * The attack scene's target for a raid: the player's own main yard, as the
  * fight found it, with their defence. Nobody's army is housed here: the
  * raiders come in the fight's waves.
@@ -221,6 +232,7 @@ export const raidTarget = (run: RaidRun): AttackTarget => ({
   roster: {
     monsters: {},
     levels: {},
+    ranks: raidRanks(raidEvents(run)),
     champions: [],
     flingerLevel: 0,
     catapultLevel: 0,

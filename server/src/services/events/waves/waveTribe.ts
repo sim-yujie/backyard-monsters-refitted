@@ -39,4 +39,8 @@ export interface WaveResult {
    * that recorded the clear says so.
    */
   readonly cleared?: true;
+  /** The boss talks and waits for an answer (`waveTalk.ts`): after beating this wave, or after losing it while it was harder. */
+  readonly talk?: "beaten" | "lost";
+  /** The next wave is a harder one: the player's trash talk still holds. */
+  readonly nextHarder?: true;
 }

@@ -5,7 +5,7 @@ import { waveApi, type WaveApi, type WaveStatus } from "@/api/waves";
 import { setRaidRun } from "@/game/raid/raidSession";
 import { rememberWaveArmy } from "@/game/waves/waveText";
 import { raidWatch } from "@/game/raid/raidWatch";
-import { requestWaveCard, setWaveFeed } from "@/game/waves/waveFeed";
+import { onWaveStatus, requestWaveCard, setWaveFeed } from "@/game/waves/waveFeed";
 import { brukkargIntroPopup } from "@/ui/eventYards/BrukkargIntro";
 import { waveIntroPopup } from "@/ui/waves/WaveScreens";
 import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
@@ -206,6 +206,11 @@ export const wavesYardPlugin: YardPlugin = (mounts) => {
   } else void refresh();
   // A wild raid open or fighting: the card's Start waits (the server would refuse the wave).
   const stopWatch = raidWatch.subscribe(publish);
+  const stopNotes = onWaveStatus((fresh) => {
+    if (!status || fresh.run !== status.run) return;
+    status = fresh;
+    publish();
+  });
 
   return () => {
     gone = true;
@@ -215,6 +220,7 @@ export const wavesYardPlugin: YardPlugin = (mounts) => {
     stopPresence();
     document.removeEventListener("visibilitychange", visibility);
     stopWatch();
+    stopNotes();
     setWaveFeed(null);
   };
 };

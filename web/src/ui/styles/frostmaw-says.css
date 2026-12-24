@@ -204,14 +204,25 @@
   font-weight: 700;
 }
 
+/* Brukkarg's talk between his waves (`ui/waves/brukkargTalk.ts`): the same popup with a swamp-green edge. */
+.inferno-popup.inferno-popup--brukkarg {
+  border-color: rgb(150 200 80);
+  box-shadow: 0 0 28px rgb(130 190 60 / 40%);
+}
+
+/* The two answers apart, so a thumb never takes the wrong one. */
+.inferno-popup--brukkarg .inferno-popup__actions {
+  gap: 12px;
+}
+
 /* His two answers (after a clear) share the row, each on one line, and stack when the row is too narrow for both (a phone). */
-.inferno-popup--frostmaw .inferno-popup__actions > .frostmaw-answer {
+:is(.inferno-popup--frostmaw, .inferno-popup--brukkarg) .inferno-popup__actions > .frostmaw-answer {
   flex: 1 1 auto;
   white-space: nowrap;
 }
 
 /* The trash talk's warning sign before its words (owner, Patch 11.4 review: no hint line, a sign and a red glow). */
-.inferno-popup--frostmaw .frostmaw-answer--trash {
+:is(.inferno-popup--frostmaw, .inferno-popup--brukkarg) .frostmaw-answer--trash {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -260,13 +271,13 @@
 
 /* The trash talk's edge: a red rim and a red glow that breathes (owner, Patch 11.4 review).
    Modern: drop shadows after the red turn, so they stay red and follow the painted plate's shape. */
-:root[data-skin="scrap"] .inferno-popup--frostmaw .btn.frostmaw-answer--trash {
+:root[data-skin="scrap"] :is(.inferno-popup--frostmaw, .inferno-popup--brukkarg) .btn.frostmaw-answer--trash {
   --frostmaw-trash-turn: hue-rotate(-24deg) saturate(1.35) brightness(0.92);
   filter: var(--frostmaw-trash-turn) drop-shadow(0 0 1px #ff3b2b) drop-shadow(0 0 1px #ff3b2b) drop-shadow(0 0 8px rgb(255 48 32 / 80%));
   animation: frostmaw-trash-glow-modern 1.6s ease-in-out infinite;
 }
 
-:root[data-skin="scrap"] .inferno-popup--frostmaw .btn.frostmaw-answer--trash:hover:not(:disabled) {
+:root[data-skin="scrap"] :is(.inferno-popup--frostmaw, .inferno-popup--brukkarg) .btn.frostmaw-answer--trash:hover:not(:disabled) {
   --frostmaw-trash-turn: hue-rotate(-24deg) saturate(1.35) brightness(1);
 }
 
@@ -286,7 +297,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root[data-skin] .inferno-popup--frostmaw .btn.frostmaw-answer--trash {
+  :root[data-skin] :is(.inferno-popup--frostmaw, .inferno-popup--brukkarg) .btn.frostmaw-answer--trash {
     animation: none;
   }
 }
@@ -294,7 +305,7 @@
 /* A short screen (a phone on its side): a smaller face, so his words and both answers fit without
    scrolling (layout check, phone-side). */
 @media (max-height: 500px) {
-  .inferno-popup--frostmaw .inferno-says {
+  :is(.inferno-popup--frostmaw, .inferno-popup--brukkarg) .inferno-says {
     grid-template-columns: 5rem minmax(0, 1fr);
   }
 }

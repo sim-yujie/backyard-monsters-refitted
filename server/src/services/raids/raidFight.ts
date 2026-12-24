@@ -17,7 +17,9 @@ import {
   type DefenderForces,
   type RaidLog,
   type ResourceAmounts,
+  type RaidEvent,
 } from "../../game-rules/combat/index.js";
+import { POKEY_ID } from "../../game-rules/combat/specialMoves.js";
 
 /**
  * The share of the yard's health still standing, 0 to 1, over the buildings
@@ -66,6 +68,19 @@ export const healthShareOf = (yard: CombatYard, health: BuildingHealthMap, dropp
  * bunkers, academy levels (the raiders fight at them too, §5.4) and caged
  * champion; no hit limit (owner decision, 2026-10-06).
  */
+
+/**
+ * The battle's `ranks` for a raid whose Pokeys come ranked (Brukkarg War's
+ * harder waves, `waveTalk.ts`): the engine only looks for their Swarm when a
+ * side's own ranks name Pokey, which a raid has none of; every other power
+ * reads the raider's rank itself. Nothing for any other raid. The page's
+ * copy is `raidRanks` in `web/src/game/raid/raidSession.ts`: both must agree,
+ * or the page shows another fight than the one that lands.
+ */
+export const raidRanks = (events: readonly RaidEvent[]): Record<string, number> => {
+  const rank = Math.max(0, ...events.filter((event) => (event.monsters[POKEY_ID] ?? 0) > 0).map((event) => event.rank ?? 0));
+  return rank > 0 ? { [POKEY_ID]: rank } : {};
+};
 
 /** What the fight is handed: the yard frozen at the fight's start, and the plan. */
 export interface RaidFightInput {
@@ -159,6 +174,7 @@ export const fightRaid = (input: RaidFightInput): RaidFightOutcome => {
     seed: input.log.seed,
     ...battleDefence(input.defence),
     raid: true,
+    ranks: raidRanks(input.log.events),
     // Every wave must land before the raid can end: the log's last wave's
     // tick unless the caller says (beta 10's timed drops; the replay and the
     // client read the same, `raidSpawnsUntilOf`).

@@ -23,6 +23,15 @@
   justify-content: flex-end;
 }
 
+/* No folded chat over a friend's yard on a phone (owner, 24 Dec 2026): it
+   covered the yard the player came to help. A chat opened on purpose (a new
+   message's toast, Message on the friend) still shows, and goes when closed. */
+@media (max-width: 620px), (max-height: 500px) {
+  :root .overlay__layer:has(> .hud--no-readouts) > section.chat-box:not(.chat-box--open) {
+    display: none;
+  }
+}
+
 /* The holder top left; the bar is its own width. */
 .friend-visit {
   position: absolute;

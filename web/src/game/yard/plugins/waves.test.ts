@@ -15,7 +15,7 @@ vi.mock("@/game/presence/presencePing", () => ({ presence: { onAnswer: (fn: (ans
   mocks.answer = fn;
   return () => { mocks.answer = null; };
 } } }));
-vi.mock("@/game/waves/waveFeed", () => ({ setWaveFeed: mocks.feed }));
+vi.mock("@/game/waves/waveFeed", () => ({ setWaveFeed: mocks.feed, onWaveStatus: () => () => {} }));
 vi.mock("@/ui/waves/WaveScreens", () => ({ waveIntroPopup: () => ({ mount: () => { mocks.intro(); return { close() {} }; } }) }));
 vi.mock("./announcements", () => ({ screenBusy: mocks.busy }));
 const { wavesYardPlugin } = await import("./waves");

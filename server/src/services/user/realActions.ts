@@ -232,6 +232,7 @@ export const REAL_ACTION_ROUTES: readonly RealActionRoute[] = [
   { method: "POST", path: "/api/:apiVersion/bm/raid/finish" },
   // A wave event's "Next wave" (beta 10): a click, same as the raid routes above.
   { method: "POST", path: "/api/:apiVersion/bm/events/wave/next" },
+  { method: "POST", path: "/api/:apiVersion/bm/events/wave/answer" },
   { method: "POST", path: "/api/:apiVersion/bm/events/wave/surrender" },
   { method: "POST", path: "/api/:apiVersion/bm/raid/frequency" },
   // The Frozen Wasteland's Call for help: a click that asks friends in.

@@ -1,6 +1,6 @@
 import { yardEventByKey } from "../../../game-data/events/yardEvents.js";
 import type { YardEventKey } from "../../../game-data/tribes/events/index.js";
-import { BRUKWAR_CATAPULT, BRUKWAR_WAVES } from "./data/brukwarWaves.js";
+import { BRUKWAR_CATAPULT, BRUKWAR_TALK_AFTER, BRUKWAR_WAVES } from "./data/brukwarWaves.js";
 import { WMI1_WAVES } from "./data/wmi1Waves.js";
 import { WMI2_WAVES } from "./data/wmi2Waves.js";
 import { brukwarWavePrizes, flashWavePrizes } from "./waveRewards.js";
@@ -74,7 +74,7 @@ export const WAVE_EVENTS: readonly WaveEventDefinition[] = [
   // Creature Carnage: attack yards only, no waves ("Next wave" refuses it).
   yardEvent("carnage", [], []),
   // Brukkarg War: 25 waves; every 5 beaten opens the next yard.
-  { ...yardEvent("brukwar", BRUKWAR_WAVES, brukwarWavePrizes(BRUKWAR_WAVES.length)), catapult: BRUKWAR_CATAPULT },
+  { ...yardEvent("brukwar", BRUKWAR_WAVES, brukwarWavePrizes(BRUKWAR_WAVES.length)), catapult: BRUKWAR_CATAPULT, talkAfter: BRUKWAR_TALK_AFTER },
 ];
 
 /** The wave event with this key, or null. */

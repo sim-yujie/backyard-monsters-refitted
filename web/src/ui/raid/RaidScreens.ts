@@ -880,7 +880,7 @@ export const raidAftermathView = (
     new Promise<void>((resolve) => {
       raidResultPopup(result, repair(), resolve).mount(host);
     }),
-  wave: (result) => showWaveResult(host, result, { onNext: nextWave ?? null, onPlaceTotem: placeTotem ?? null }),
+  wave: (result) => showWaveResult(host, result, { onNext: nextWave ?? null, onPlaceTotem: placeTotem ?? null }, { notice }),
   frequency: (tribe, defended, mystery, taunt) =>
     new Promise<RaidPreference | null>((resolve) => {
       raidFrequencyPopup(tribe, defended, resolve, mystery, taunt).mount(host);

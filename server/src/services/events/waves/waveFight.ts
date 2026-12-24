@@ -43,6 +43,7 @@ import { eventPlayerOf } from "../eventPlayer.js";
 import type { WavePlanRecord } from "./waveLanding.js";
 import { planWave, waveSize } from "./wavePlan.js";
 import { waveProgressStore } from "./waveProgress.js";
+import { nextIsHarder, talkAnswered, talkAtStart, type WaveAnswer } from "./waveTalk.js";
 import { liveWaveEvent, runId, type WaveRun } from "./waveRuns.js";
 import { totemLevelFor } from "./waveRewards.js";
 import { WAVE_TRIBE, isWaveTribe } from "./waveTribe.js";
@@ -100,6 +101,8 @@ export interface WaveStatus {
   /** The next wave's monsters (none shown for a bonus wave, Flash's "??????") and their count. */
   readonly preview: readonly WavePreviewGroup[];
   readonly size: number;
+  /** The next wave is a harder one: the player trash talked the boss (`waveTalk.ts`). */
+  readonly harder: boolean;
   /** The next wave's prize. */
   readonly prize: { readonly glimmers: number; readonly totemLevel?: number } | null;
   readonly totemType: number | null;
@@ -109,7 +112,7 @@ export interface WaveStatus {
 }
 
 /** The status for `event`'s `run` with `beaten`/`lost`. Pure. */
-export const waveStatusOf = (event: WaveEventDefinition, run: WaveRun, beaten: number, lost: number): WaveStatus => {
+export const waveStatusOf = (event: WaveEventDefinition, run: WaveRun, beaten: number, lost: number, harder = false): WaveStatus => {
   const next = beaten >= event.waves.length ? null : beaten + 1;
   const preview: WavePreviewGroup[] = [];
   if (next !== null && next < event.firstBonusWave) {
@@ -134,6 +137,7 @@ export const waveStatusOf = (event: WaveEventDefinition, run: WaveRun, beaten: n
     next,
     preview,
     size: next === null ? 0 : waveSize(event, next),
+    harder: next !== null && harder,
     prize: next === null ? null : (event.prizes[next - 1] ?? null),
     totemType: event.totemType ?? null,
     totemLevel: totemLevelFor(beaten),
@@ -146,7 +150,7 @@ export const readWaveStatus = async (em: EntityManager, userid: number, now: num
   const live = liveWaveEvent(now);
   if (!live || live.event.waves.length === 0) return null;
   const progress = await waveProgressStore().read(em, userid, runId(live.run));
-  return waveStatusOf(live.event, live.run, progress.beaten, progress.lost);
+  return waveStatusOf(live.event, live.run, progress.beaten, progress.lost, nextIsHarder(live.event, progress));
 };
 
 type FrozenYard = RaidStart["fight"]["yard"];
@@ -209,7 +213,14 @@ const freezeWave = async (
         // Its Inferno monsters defend at their Inferno Academy level (beta 12) and Infernal Lab rank.
         await infernoAcademyOf(locked, tx)
       );
-      const plan = planWave({ event: live.event, wave, quarter: randomInt(0, 4), townHall: extractTownHall(yard.buildingdata as JsonObject)?.l ?? 1 });
+      // The boss's talk (`waveTalk.ts`): read under the row lock an answer takes too, so the
+      // strength is settled here for the whole fight, and a talk still open is shut.
+      const talkStore = waveProgressStore();
+      const talked = await talkStore.read(tx, user.userid, runId(live.run));
+      const harder = nextIsHarder(live.event, talked);
+      const shut = talkAtStart(live.event, talked);
+      if (shut) await talkStore.setTalk(tx, user.userid, runId(live.run), shut);
+      const plan = planWave({ event: live.event, wave, harder, quarter: randomInt(0, 4), townHall: extractTownHall(yard.buildingdata as JsonObject)?.l ?? 1 });
       if (!plan) throw waveRefusedErr("allBeaten");
       if (plan.championsSkipped > 0) {
         logger.info(`Wave ${wave} of ${live.event.key}: ${plan.championsSkipped} champion group(s) skipped`);
@@ -225,7 +236,7 @@ const freezeWave = async (
         army: plan.army,
         turn: plan.turn,
         lastSpawnTick: plan.lastSpawnTick,
-        record: { event: live.event.key, run: runId(live.run), wave },
+        record: { event: live.event.key, run: runId(live.run), wave, ...(harder ? { harder: true as const } : {}) },
         yard,
         defence,
       };
@@ -262,8 +273,10 @@ export const startNextWave = async (
   const release = await reserveReplaySlot(AUTO_ATTACK_SLOT_WAIT_MS, { kind: "wave" });
   if (!release) throw raidRefusedErr("busy");
   let start: RaidStart;
+  let harder = false;
   try {
     const frozen = await freezeWave(em, user, live, status.next, now);
+    harder = frozen.record.harder === true;
     let outcome: RaidFightOutcome;
     try {
       outcome = await fightRaidInWorker({
@@ -331,8 +344,44 @@ export const startNextWave = async (
     userid: user.userid,
     id: start.raid.id,
     tick: start.fight.tick,
+    harder,
   });
-  return { ...start, wave: status };
+  return { ...start, wave: { ...status, harder } };
+};
+
+/**
+ * The player's answer to the boss's talk (Brukkarg War, `waveTalk.ts`) after
+ * wave `wave` of run `run`. Taken once, while that talk is open: after the
+ * wave's landing and before the next wave starts. Anything else (a repeat, an
+ * old run, a wave with no talk, a fight already on) changes nothing and is
+ * answered `taken: false`, with the state as it stands.
+ */
+export const answerWaveTalk = async (
+  em: EntityManager,
+  user: User,
+  args: { readonly run: string; readonly wave: number; readonly answer: WaveAnswer },
+  now: number
+): Promise<{ taken: boolean; wave: WaveStatus }> => {
+  const live = liveWaveEvent(now);
+  if (!live?.event.talkAfter || runId(live.run) !== args.run) throw waveRefusedErr("noEvent");
+  const taken = await em.transactional(async (tx) => {
+    await lockMain(tx, user);
+    const store = waveProgressStore();
+    const talk = talkAnswered(live.event, await store.read(tx, user.userid, args.run), args.wave, args.answer);
+    if (talk) await store.setTalk(tx, user.userid, args.run, talk);
+    return talk !== null;
+  });
+  if (taken) {
+    logger.info("Wave talk after wave {wave} of {eventKey} answered {answer} by userid {userid}", {
+      event: "wave-event-talk",
+      eventKey: live.event.key,
+      wave: args.wave,
+      answer: args.answer,
+      userid: user.userid,
+    });
+  }
+  const progress = await waveProgressStore().read(em, user.userid, args.run);
+  return { taken, wave: waveStatusOf(live.event, live.run, progress.beaten, progress.lost, nextIsHarder(live.event, progress)) };
 };
 
 /**
