@@ -16,7 +16,7 @@ import { currentExpansion, yardSize } from "../../yardplanner/layoutGeometry.js"
  * The copy yard's loot (beta 12, brukkarg-play's proposal, owner to approve):
  * never the player's own resources, which would mint them. The next step on
  * the four Brukkarg yards' ladder (4/4/3/2M, 6/6/5/4M, 8/8/7/6M, 12/12/10/8M,
- * `scripts/brukkarg-yard-design.ts`); the old placeholder was 4/4/3/2M.
+ * `game-data/tribes/events/brukkarg.ts`); the old placeholder was 4/4/3/2M.
  */
 export const COPY_YARD_LOOT = { r1: 15_000_000, r2: 15_000_000, r3: 12_000_000, r4: 10_000_000 } as const;
 

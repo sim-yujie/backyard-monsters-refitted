@@ -9,6 +9,7 @@ import { COSTS } from "../../buildingCosts.js";
 import { footprintOf } from "../../buildingFootprints.js";
 import { MR1_TRIBE_IDS } from "../v1/index.js";
 import { brukkargBases } from "./brukkarg.js";
+import { BRUKKARG_LAYOUTS } from "./brukkargLayouts.js";
 import { creatureCarnageBases } from "./creatureCarnage.js";
 import { EVENT_YARDS_MAP, EVENT_OF_YARD, eventYardOrder, isCopyYardId, isEventYardId } from "./index.js";
 
@@ -58,20 +59,21 @@ describe("event yard ids", () => {
   });
 });
 
-describe("the Brukkarg fortresses (beta 12, scripts/brukkarg-yard-design.ts)", () => {
-  test("Town Halls 6, 7, 8 and 10, nothing over what the Town Hall allows", () => {
+describe("the Brukkarg fortresses (Refitted's layouts, `brukkargLayouts.ts`)", () => {
+  test("Town Halls 6, 7, 8 and 10, every building of the layout one this game has, at a level it has", () => {
     expect(brukkargBases.map((yard) => buildingsOf(yard).find((b) => b.t === 14)?.l)).toEqual([6, 7, 8, 10]);
     for (const yard of brukkargBases) {
-      const hall = buildingsOf(yard).find((b) => b.t === 14)!.l!;
-      const counts = new Map<number, number>();
-      for (const b of buildingsOf(yard)) counts.set(b.t, (counts.get(b.t) ?? 0) + 1);
-      for (const [type, count] of counts) {
-        if (type === 136 || type === ROOT_TOWER_TYPE) continue; // the Brukkargs' own Spurtz Cannons (a prize, not bought) and Root Towers
-        expect({ type, count }).toEqual({ type, count: Math.min(count, COSTS[type]!.quantity[hall]!) });
+      const vines = buildingsOf(yard).filter((b) => b.t === ROOT_TOWER_TYPE).length;
+      const layout = BRUKKARG_LAYOUTS[yard.baseid as string]!;
+      // 903's layout has no Champion Cage, and a champion fights only from one.
+      const cage = layout.some(([type]) => type === 114) ? 0 : 1;
+      expect(buildingsOf(yard).filter((b) => b.t === 114)).toHaveLength(1);
+      expect(buildingsOf(yard).length - vines - cage).toBe(layout.length);
+      for (const b of buildingsOf(yard)) {
+        if (b.t === ROOT_TOWER_TYPE) continue;
+        expect({ t: b.t, known: Boolean(COSTS[b.t]) }).toEqual({ t: b.t, known: true });
+        expect(b.l!).toBeLessThanOrEqual(Math.max(1, COSTS[b.t]!.costs.length));
       }
-      // Putty and Goo where the Town Hall allows them (903 had none).
-      expect(counts.get(3)).toBeGreaterThan(0);
-      expect(counts.get(4)).toBeGreaterThan(0);
     }
   });
 
@@ -169,6 +171,8 @@ describe("every event yard fights", () => {
       });
       expect(out.damage).toBeGreaterThanOrEqual(0);
       expect(out.damage).toBeLessThanOrEqual(100);
+      // Its champion took the field: a caged one with no Champion Cage in the yard never does.
+      expect(out.defenderChampions.map((one) => one.t)).toEqual(forces.defenderChampions.map((one) => one.t));
     }
   });
 });

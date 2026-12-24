@@ -126,8 +126,8 @@ describe("after the attack", () => {
     expect(box.textContent).toContain("+25");
     expect(eventYardResult(cleared, "brukwar").textContent).toContain("Cannon or crystal");
     const standing = { ...landed, won: false, prizes: [] };
-    expect(eventYardResult(standing, "brukwar").textContent).toContain("Deal 90% damage to win.");
-    expect(eventYardResult(standing, "brukwar").textContent).not.toContain("Town Hall");
+    // The panel's first line says "Deal 90% damage to win.": the box does not repeat it.
+    expect(eventYardResult(standing, "brukwar").textContent).toBe("Its damage stays for a day. Attack again!");
     expect(eventYardResult(standing, "carnage").textContent).toContain("Town Hall still standing.");
   });
 
