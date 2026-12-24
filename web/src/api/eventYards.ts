@@ -8,7 +8,7 @@ import type { ApiEnvelope } from "./types";
  *   GET /api/:apiVersion/bm/events/yards → { now, event: EventYards | null }
  *
  * The attack itself is an ordinary `wmattack` load of the yard's base id
- * (`"901"`-`"915"`) with `mapversion: 1`, fought as a Map Room 1 tribe; its
+ * (`"901"`-`"918"`) with `mapversion: 1`, fought as a Map Room 1 tribe; its
  * save answers {@link EventYardLanded} as `eventyard`.
  */
 
@@ -28,6 +28,8 @@ export interface EventYardView {
   readonly wavesNeeded: number;
   /** The copy of the player's own yard. */
   readonly copy: boolean;
+  /** An optional yard after the event's last (Brukkarg War): 1, 2 or 3; absent on the event's own yards. */
+  readonly bonus?: number;
 }
 
 export interface YardPrizeView {
@@ -43,6 +45,7 @@ export interface EventYards {
   readonly runId: string;
   readonly endsAt: number;
   readonly yards: readonly EventYardView[];
+  /** Yards wrecked, the bonus ones too. */
   readonly beaten: number;
   /** Why the player cannot take part ("For Town Hall 2 to 4."), or null. */
   readonly locked: string | null;
@@ -59,8 +62,13 @@ export interface EventYardLanded {
   /** The Town Hall fell. */
   readonly won: boolean;
   readonly damage: number;
+  /** Yards of the event beaten now, of `total`; its bonus yards not counted. */
   readonly beaten: number;
   readonly total: number;
+  /** Which bonus yard this was, 1 first. */
+  readonly bonus?: number;
+  /** The bonus yard this win opened. */
+  readonly bonusOpen?: number;
   readonly prizes: readonly YardPrizeView[];
 }
 
@@ -85,5 +93,5 @@ export const BRUKKARG = "Brukkarg";
 /** Whether a base id is a Brukkarg event yard. */
 export const isEventYardId = (baseid: unknown): boolean => {
   const id = Number(baseid);
-  return Number.isInteger(id) && id >= 901 && id <= 915;
+  return Number.isInteger(id) && id >= 901 && id <= 918;
 };

@@ -46,7 +46,7 @@ describe("Brukkarg War's leaderboard (beta 12)", () => {
 });
 
 describe("the score strip on the Brukkarg War card", () => {
-  it("shows the points out of 5,025 and opens the board from Ranks", () => {
+  it("shows the points out of 8,025 and opens the board from Ranks", () => {
     let opened = 0;
     const line = scoreLine(3_018, () => (opened += 1));
     expect(line.querySelector(".yard-score__value")?.textContent).toBe("3,018");

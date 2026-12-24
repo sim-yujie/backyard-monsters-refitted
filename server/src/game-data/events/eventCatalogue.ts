@@ -13,7 +13,7 @@ import {
   WASTELAND_RING_NAMES,
 } from "./wastelandNumbers.js";
 import { WEEKEND_CHECKIN_COINS } from "./weekendEvents.js";
-import { BRUKWAR_GLIMMERS, CARNAGE_GLIMMERS, YARD_EVENTS } from "./yardEvents.js";
+import { BRUKWAR_BONUS_GLIMMERS, BRUKWAR_GLIMMERS, CARNAGE_GLIMMERS, YARD_EVENTS } from "./yardEvents.js";
 
 /**
  * ═══════════════════════════════════════════════════════════════════════
@@ -201,11 +201,13 @@ export const EVENT_CATALOGUE: readonly CatalogueEntry[] = [
     defaultRepeat: "once",
     numbers: [
       { key: "yardGlimmers", label: "Glimmers for beating Yards 1 to 4 (beating Yard 5 gives the event prize: a Spurtz Cannon, a better cannon or a crystal)", ...GLIMMERS, parts: parts("Yard", BRUKWAR_GLIMMERS.length) },
+      { key: "bonusYardGlimmers", label: "Glimmers for the 3 bonus yards", ...GLIMMERS, parts: parts("Bonus", BRUKWAR_BONUS_GLIMMERS.length) },
       { key: "waveGlimmers", label: "Glimmers for each wave beaten", ...GLIMMERS, notFinal: true },
     ],
-    defaults: { yardGlimmers: BRUKWAR_GLIMMERS, waveGlimmers: BRUKWAR_WAVE_GLIMMERS },
+    defaults: { yardGlimmers: BRUKWAR_GLIMMERS, bonusYardGlimmers: BRUKWAR_BONUS_GLIMMERS, waveGlimmers: BRUKWAR_WAVE_GLIMMERS },
     facts: [
       { label: "Waves", text: "25 waves; every 5 beaten opens the next of 5 yards (set in code)" },
+      { label: "Bonus yards", text: "3 optional yards after the 5th, copies of other players' yards with stronger towers (set in code)" },
       { label: "Clear prize", text: "Beat the 5th yard: a Spurtz Cannon, a better cannon or a crystal" },
     ],
   },

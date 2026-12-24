@@ -27,9 +27,12 @@ const brukwar = (over: Partial<EventYards> = {}): EventYards => ({
     { yards: 3, glimmers: 25 },
     { yards: 4, glimmers: 30 },
     { yards: 5, clear: true },
+    { yards: 6, glimmers: 40 },
+    { yards: 7, glimmers: 60 },
+    { yards: 8, glimmers: 80 },
   ],
-  yards: [1, 2, 3, 4, 5].map((index) => ({
-    baseid: String(900 + index),
+  yards: [1, 2, 3, 4, 5, 6, 7, 8].map((index) => ({
+    baseid: String(index > 5 ? 910 + index : 900 + index),
     index,
     destroyed: index <= 3,
     damage: index === 4 ? 35 : 0,
@@ -37,9 +40,16 @@ const brukwar = (over: Partial<EventYards> = {}): EventYards => ({
     next: index === 4,
     wavesNeeded: 0,
     copy: index === 5,
+    ...(index > 5 ? { bonus: index - 5 } : {}),
   })),
   ...over,
 });
+
+/** The run with `count` yards wrecked, the bonus ones after the fifth. */
+const beaten = (count: number): EventYards => {
+  const run = brukwar({ beaten: count });
+  return { ...run, yards: run.yards.map((yard) => ({ ...yard, damage: 0, repairsAt: 0, destroyed: yard.index <= count, next: yard.index === count + 1 })) };
+};
 
 describe("the Events card's yard block", () => {
   it("shows the track, the next yard with its damage and prize, and Attack", () => {
@@ -65,6 +75,30 @@ describe("the Events card's yard block", () => {
     expect(hall.querySelector(".yard-next__locked")!.textContent).toBe("For Town Hall 2 to 4.");
   });
 
+  it("shows the 3 bonus yards apart, locked until the fifth falls", () => {
+    const body = yardCardBody({ yards: brukwar(), now: NOW, onAttack: () => null });
+    expect(body.querySelectorAll(".yard-track:not(.yard-track--bonus) .yard-track__yard")).toHaveLength(5);
+    const tiles = [...body.querySelectorAll(".yard-track--bonus .yard-track__yard")];
+    expect(tiles.map((tile) => tile.textContent)).toEqual(["Bonus 1+40", "Bonus 2+60", "Bonus 3+80"]);
+    expect(tiles.every((tile) => tile.classList.contains("yard-track__yard--ahead"))).toBe(true);
+    expect(body.textContent).toContain("open after yard 5");
+    expect(body.querySelector(".yard-card__done")).toBeNull();
+  });
+
+  it("calls the five done, then offers Bonus 1 with its own prize", () => {
+    const onAttack = vi.fn(() => null);
+    const body = yardCardBody({ yards: beaten(5), now: NOW, onAttack });
+    expect(body.querySelector(".yard-card__done")!.textContent).toBe("✓ All 5 yards wrecked!");
+    expect(body.querySelector(".yard-next__kicker")!.textContent).toBe("Bonus 1");
+    expect(body.querySelector(".yard-next__note")!.textContent).toContain("another player's yard. Towers 1 level up.");
+    expect(body.querySelector(".yard-next__prize")!.textContent).toBe("Prize:+40");
+    (body.querySelector(".yard-next__attack") as HTMLButtonElement).click();
+    expect(onAttack).toHaveBeenCalledWith(expect.objectContaining({ baseid: "916" }));
+    const all = yardCardBody({ yards: beaten(8), now: NOW, onAttack });
+    expect([...all.querySelectorAll(".yard-card__done")].map((one) => one.textContent)).toEqual(["✓ All 5 yards wrecked!", "✓ All 3 bonus yards wrecked!"]);
+    expect(all.querySelector(".yard-next")).toBeNull();
+  });
+
   it("shows a refusal from the starter under the box", () => {
     const body = yardCardBody({ yards: brukwar(), now: NOW, onAttack: () => "Build a Flinger to attack." });
     (body.querySelector(".yard-next__attack") as HTMLButtonElement).click();
@@ -80,6 +114,8 @@ describe("after the attack", () => {
     expect(eventYardLandedOf({ eventyard: landed })).toEqual(landed);
     expect(eventYardLandedOf({ error: 0 })).toBeNull();
     expect(isEventYardId("905")).toBe(true);
+    expect(isEventYardId("918")).toBe(true);
+    expect(isEventYardId("919")).toBe(false);
     expect(isEventYardId("214")).toBe(false);
   });
 
@@ -92,6 +128,16 @@ describe("after the attack", () => {
     expect(eventYardResult(standing, "brukwar").textContent).toContain("Deal 90% damage to win.");
     expect(eventYardResult(standing, "brukwar").textContent).not.toContain("Town Hall");
     expect(eventYardResult(standing, "carnage").textContent).toContain("Town Hall still standing.");
+  });
+
+  it("says which bonus yard a win opened, and which one it wrecked", () => {
+    const fifth = eventYardResult({ ...cleared, bonusOpen: 1 }, "brukwar").textContent;
+    expect(fifth).toContain("5 of 5 yards wrecked!");
+    expect(fifth).toContain("Bonus 1 is open!");
+    const first = eventYardResult({ ...cleared, baseid: "916", bonus: 1, bonusOpen: 2, prizes: [{ yards: 6, glimmers: 40 }] }, "brukwar").textContent;
+    expect(first).toContain("Bonus 1 wrecked!");
+    expect(first).toContain("+40");
+    expect(first).toContain("Bonus 2 is open!");
   });
 
   it("only the trophy earns the prize pop-up; the 5th yard's clear asks for the pick instead", () => {

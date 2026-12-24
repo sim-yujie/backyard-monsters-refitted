@@ -9,7 +9,7 @@ import type { User } from "../../../database/models/user.model.js";
 import { attackNotBoundErr, attackResultPendingErr, baseGoneErr } from "../../../errors/errors.js";
 import type { ClientSafeError } from "../../../middleware/clientSafeError.js";
 import { yardEventByKey, type YardEventDefinition } from "../../../game-data/events/yardEvents.js";
-import { EVENT_OF_YARD, eventYardOrder } from "../../../game-data/tribes/events/index.js";
+import { bonusNumberOf, EVENT_BONUS_YARDS, EVENT_OF_YARD, eventYardOrder, mainYardCount } from "../../../game-data/tribes/events/index.js";
 import { RESOURCE_KEYS, brukkargPowersOf, derivedDestroyed, type FlingLog, type ResourceAmounts } from "../../../game-rules/combat/index.js";
 import { BaseSaveSchema } from "../../../schemas/BaseSaveSchema.js";
 import { postgres } from "../../../server.js";
@@ -40,7 +40,7 @@ import { flungInLog, recordMonsterUsage } from "../../stats/monsterUsage.js";
 import { acquireEventYardFinalLock, readEventYardSession, releaseEventYardFinalLock } from "./eventYardSession.js";
 import { fightTemplateOf } from "./yardEventGate.js";
 import { yardEventForRun, yardRunIdAt } from "./yardEventRun.js";
-import { payYardPrizes, prizeYards, type PaidPrize } from "./yardPrizes.js";
+import { payYardPrizes, type PaidPrize } from "./yardPrizes.js";
 import { landedState, readYardState, readYardStates, standingHealth, writeYardState, type YardState } from "./yardStore.js";
 
 type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
@@ -87,9 +87,13 @@ export interface EventYardLanded {
   /** The yard is beaten ({@link yardWon}). */
   readonly won: boolean;
   readonly damage: number;
-  /** Yards of the event beaten now. */
+  /** Yards of the event beaten now, without its bonus yards. */
   readonly beaten: number;
   readonly total: number;
+  /** Which bonus yard this was, 1 first; absent for the event's own yards. */
+  readonly bonus?: number;
+  /** The bonus yard this win opened, if any. */
+  readonly bonusOpen?: number;
   readonly prizes: readonly PaidPrize[];
 }
 
@@ -327,14 +331,20 @@ const writeYardLanding = async (
 
       tx.persist(main);
       await tx.flush();
-      const total = event.prizes.length > 0 ? prizeYards(event) : states.size;
+      // The page's "n of 5 yards" leaves the optional ones out.
+      const own = mainYardCount(event.key);
+      const bonus = bonusNumberOf(baseid);
+      const opens = beaten - own + 1;
+      const bonusOpen = won && !wasDestroyed && opens >= 1 && opens <= (EVENT_BONUS_YARDS[event.key]?.length ?? 0) ? opens : 0;
       const landed: EventYardLanded = {
         event: event.key,
         baseid,
         won,
         damage: next.damage,
-        beaten,
-        total,
+        beaten: Math.min(beaten, own),
+        total: own,
+        ...(bonus ? { bonus } : {}),
+        ...(bonusOpen ? { bonusOpen } : {}),
         prizes,
       };
       return { credited, hatched, landed, health };

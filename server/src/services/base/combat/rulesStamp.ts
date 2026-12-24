@@ -109,8 +109,9 @@ export const pageMayAttack = (
 /**
  * The older rules versions under which Brukkarg War's yards already fight with
  * Brukkarg's powers (owner, 23 Dec 2026, beta 13; `BattleOptions.brukkarg`).
- * None yet: these rules are the first. When a later change moves the version
- * again, list the one it replaces here.
+ * None: a page from before the bonus yards (24 Dec 2026) knows no powers for
+ * 916-918 and no version with the powers has been live. When a later change
+ * moves the version again, list the one it replaces here.
  */
 const BRUKKARG_POWERS_RULES: readonly string[] = [];
 

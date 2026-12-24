@@ -18,6 +18,19 @@ export const brukkargCopyBase: SaveData = {
 };
 
 /**
+ * The three bonus yards (owner, 24 Dec 2026, beta 13), empty until a player
+ * first attacks one: each is then filled with a copy of another player's yard
+ * (`services/events/yards/bonusYardCopy.ts`). Not generated.
+ */
+export const brukkargBonusBases: SaveData[] = [916, 917, 918].map((id) => ({
+  ...baseDefaults,
+  baseid: String(id),
+  wmid: id,
+  level: 0,
+  buildingdata: {},
+}));
+
+/**
  * The Brukkarg War bases, in the order the player attacks them.
  *
  * The client treats any wild monster base whose `wmid` is at or above the first event base

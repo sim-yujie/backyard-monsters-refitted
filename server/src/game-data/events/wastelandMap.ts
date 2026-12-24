@@ -24,7 +24,7 @@ import { WASTELAND_RINGS } from "./wastelandNumbers.js";
  *
  * The base ids sit in the range the base id sequence leaves to the game, as
  * the Descent's (201-213), the Moloch tribes' (214-234) and the event yards'
- * (901-915) do; no player yard is below 1000. Every player fights their own
+ * (901-918) do; no player yard is below 1000. Every player fights their own
  * copy of the 43, so none has a row (`services/wasteland/`).
  *
  * Pure, and imports only numbers.

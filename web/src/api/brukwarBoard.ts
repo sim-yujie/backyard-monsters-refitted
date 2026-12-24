@@ -4,7 +4,7 @@ import type { ApiEnvelope } from "./types";
 /**
  * Brukkarg War's leaderboard (beta 12, server `services/events/yards/brukwarScore.ts`):
  * the run's players by score, 1 point per wave won and 1,000 per Brukkarg
- * yard wrecked (Flash's, 5,025 at most).
+ * yard wrecked (Flash's, 5,025 at most; 8,025 with the bonus yards).
  *
  *   GET /api/:apiVersion/bm/events/brukwar/board → { now, board: BrukwarBoard | null }
  */

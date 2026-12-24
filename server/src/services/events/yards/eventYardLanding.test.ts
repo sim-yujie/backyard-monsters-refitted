@@ -116,6 +116,8 @@ mock.module("./yardStore.js", () => ({
     yards.set(baseid, state);
   },
   readYardCopy: async () => null,
+  // Any yard with buildings does for a stored bonus copy.
+  readBonusCopy: async () => EVENT_YARDS_MAP.get("904"),
   markPrizePaid: async (_em: unknown, _userid: number, _run: string, count: number) => {
     if (prizes.has(count)) return false;
     prizes.add(count);
@@ -330,6 +332,33 @@ describe("an event yard's landing", () => {
     canned = { damage: 5 };
     expect(await run(finalSave("906"))).toBeNull();
     expect(inputs.at(-1)!.brukkarg).toBeUndefined();
+  });
+
+  test("the fifth Brukkarg yard beaten opens Bonus 1; a bonus yard pays its own and opens the next", async () => {
+    setYardEventRuns([{ event: "brukwar", startsAt: RUN_START, endsAt: RUN_START + 7 * 86_400 }]);
+    const down = { health: {}, destroyed: true, damage: 95, firstAttackedAt: 1, looted: {} };
+    for (const id of ["901", "902", "903", "905"]) yards.set(id, down);
+    for (let count = 1; count <= 4; count += 1) prizes.add(count);
+    const land = async (baseid: string) => {
+      startSession(baseid, RULES_VERSION);
+      canned = { damage: 95 };
+      const ctx = finalSave(baseid);
+      expect(await run(ctx)).toBeNull();
+      return ctx.body.eventyard as { bonusOpen?: number; prizes: unknown };
+    };
+    prizes.add(5); // The clear itself is `yardPrizes.test.ts`'s.
+    expect(await land("904")).toMatchObject({ won: true, beaten: 5, total: 5, bonusOpen: 1 });
+    expect(coins.balances.get(ATTACKER) ?? 0).toBe(0);
+    const paid = [];
+    for (const [index, id] of ["916", "917", "918"].entries()) {
+      const landed = await land(id);
+      expect(landed).toMatchObject({ won: true, beaten: 5, total: 5, bonus: index + 1 });
+      expect(landed.bonusOpen).toBe(index < 2 ? index + 2 : undefined);
+      expect(inputs.at(-1)!.brukkarg).toEqual({ twinTesla: true, burningLaser: true, mist: 0.025 });
+      paid.push(landed.prizes);
+    }
+    expect(paid).toEqual([[{ yards: 6, glimmers: 40 }], [{ yards: 7, glimmers: 60 }], [{ yards: 8, glimmers: 80 }]]);
+    expect(coins.balances.get(ATTACKER)).toBe(180);
   });
 
   test("short of both: the yard keeps its damage for a day, no prize", async () => {

@@ -13,10 +13,10 @@ import { waveRunEvents } from "../waves/waveRunEvents.js";
 import { planWave } from "../waves/wavePlan.js";
 import { BRUKWAR_FLASH_WAVES, BRUKWAR_STRENGTH } from "../waves/data/brukwarWaves.js";
 import { creep } from "../waves/waveTypes.js";
-import { BRUKWAR_WAVES_PER_YARD } from "../../../game-data/events/yardEvents.js";
-import { prizesDue, prizeYards } from "./yardPrizes.js";
+import { BRUKWAR_BONUS_GLIMMERS, BRUKWAR_TOTAL_WAVES, BRUKWAR_WAVES_PER_YARD } from "../../../game-data/events/yardEvents.js";
+import { prizesDue } from "./yardPrizes.js";
 import { landedState, repairsAt, standingHealth, YARD_REPAIR_SECONDS, type YardState } from "./yardStore.js";
-import { EVENT_COPY_YARDS } from "../../../game-data/tribes/events/index.js";
+import { EVENT_COPY_YARDS, mainYardCount } from "../../../game-data/tribes/events/index.js";
 import type { EventPlayerSave } from "../eventPlayer.js";
 
 const DAY = 24 * 60 * 60;
@@ -104,6 +104,8 @@ describe("yard event runs (the dashboard's event control)", () => {
     expect(war.waves).toHaveLength(25);
     expect(war.prizes).toHaveLength(25);
     expect(war.waves.length).toBe(BRUKWAR_WAVES_PER_YARD * 5);
+    // The bonus yards add no waves.
+    expect(BRUKWAR_TOTAL_WAVES).toBe(25);
     expect(war.firstBonusWave).toBe(26);
     expect(war.totemType).toBeUndefined();
     // Flash wave 1: 50 Octo-oozes and 50 Banditos, at half strength since beta 12 (BRUKWAR_STRENGTH);
@@ -156,8 +158,25 @@ describe("who attacks which yard", () => {
 
   test("Brukkarg yard k waits for 5k waves; the fifth is the copy", () => {
     const views = eventYardViews(brukwar, new Map(), 7, 0);
-    expect(views.map((one) => one.wavesNeeded)).toEqual([0, 3, 8, 13, 18]);
-    expect(views.map((one) => one.copy)).toEqual([false, false, false, false, true]);
+    expect(views.slice(0, 5).map((one) => one.wavesNeeded)).toEqual([0, 3, 8, 13, 18]);
+    expect(views.map((one) => one.copy)).toEqual([false, false, false, false, true, false, false, false]);
+  });
+
+  test("the three bonus yards open one by one once the fifth falls, with no more waves", () => {
+    const down = (count: number) =>
+      new Map(["901", "902", "903", "904", "905", "916", "917", "918"].slice(0, count).map((id) => [id, state({ destroyed: true })]));
+    const before = eventYardViews(brukwar, down(4), 25, 0);
+    expect(before.slice(5).map((one) => [one.baseid, one.bonus, one.next, one.wavesNeeded])).toEqual([
+      ["916", 1, false, 0],
+      ["917", 2, false, 0],
+      ["918", 3, false, 0],
+    ]);
+    expect(before.slice(0, 5).every((one) => one.bonus === undefined)).toBe(true);
+    for (const count of [5, 6, 7]) {
+      const views = eventYardViews(brukwar, down(count), 25, 0);
+      expect(views.filter((one) => one.next).map((one) => one.bonus)).toEqual([count - 4]);
+    }
+    expect(eventYardViews(brukwar, down(8), 25, 0).some((one) => one.next)).toBe(false);
   });
 });
 
@@ -262,9 +281,13 @@ describe("prizes", () => {
     expect(prizesDue(brukwar, 4).map((prize) => prize.glimmers)).toEqual([...BRUKWAR_GLIMMERS]);
     expect(prizesDue(brukwar, 4).some((prize) => prize.clear)).toBe(false);
     expect(prizesDue(brukwar, 5).at(-1)).toEqual({ yards: 5, clear: true });
+    // The bonus yards pay Glimmers alone: the clear stays the fifth's.
+    expect(BRUKWAR_BONUS_GLIMMERS).toEqual([40, 60, 80]);
+    expect(brukwar.prizes.slice(5)).toEqual([{ yards: 6, glimmers: 40 }, { yards: 7, glimmers: 60 }, { yards: 8, glimmers: 80 }]);
     expect(brukwar.prizes.some((prize) => "spurtz" in prize)).toBe(false);
-    // The page's "n of 5 yards" counts to the clear, not to the last Glimmers.
-    expect(prizeYards(brukwar)).toBe(5);
+    // The page's "n of 5 yards" leaves the bonus yards out.
+    expect(mainYardCount("brukwar")).toBe(5);
+    expect(mainYardCount("carnage")).toBe(10);
     // Creature Carnage never clears (owner, 30 Nov 2026).
     expect(carnage.prizes.some((prize) => prize.clear)).toBe(false);
   });

@@ -90,9 +90,10 @@ export const CATALOGUE: CatalogueEvent[] = [
     "Players fight through Brukkarg yards, wave by wave.",
     [
       g("yardGlimmers", "Glimmers for beating Yards 1 to 4 (beating Yard 5 gives the event prize: a Spurtz Cannon, a better cannon or a crystal)", { parts: ["Yard 1", "Yard 2", "Yard 3", "Yard 4"] }),
+      g("bonusYardGlimmers", "Glimmers for the 3 bonus yards", { parts: ["Bonus 1", "Bonus 2", "Bonus 3"] }),
       g("waveGlimmers", "Glimmers for each wave beaten", { notFinal: true }),
     ],
-    { yardGlimmers: [15, 20, 25, 30], waveGlimmers: 0 },
+    { yardGlimmers: [15, 20, 25, 30], bonusYardGlimmers: [40, 60, 80], waveGlimmers: 0 },
     [{ label: "Waves", text: "25 waves; every 5 beaten opens the next of 5 yards" }],
     120,
   ),

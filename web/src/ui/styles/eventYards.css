@@ -56,6 +56,36 @@
   color: var(--colour-success);
 }
 
+/* Brukkarg War's three bonus yards: their own row, quiet while locked, then
+   gold as the bonus waves' marks are (waves.css). */
+.yard-track--bonus {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-top: 0;
+}
+
+.yard-track--bonus .yard-track__yard {
+  flex-wrap: wrap;
+  column-gap: 6px;
+  row-gap: 0;
+  padding: 4px;
+}
+
+.yard-track--bonus .yard-track__yard--ahead {
+  border-style: dashed;
+}
+
+.yard-track--bonus:not(.yard-track--bonus-open) .yard-prize {
+  filter: grayscale(0.7);
+  opacity: 0.75;
+}
+
+.yard-track--bonus .yard-track__yard--next {
+  border-color: #d9a21c;
+  background: linear-gradient(#ffe27a, #d9a21c);
+  color: #2c1a04;
+  box-shadow: none;
+}
+
 .yard-track__check {
   font-weight: 900;
   color: var(--colour-success);
@@ -231,6 +261,10 @@
   color: var(--colour-success);
 }
 
+.yard-result__open {
+  font-weight: 800;
+}
+
 .yard-result__hint {
   font-size: var(--text-sm);
   color: var(--colour-text-secondary);
@@ -312,7 +346,7 @@
 
 /*
  * Brukkarg War's score line (beta 12): the run's points, Flash's 1 a wave and
- * 1,000 a yard, out of 5,025, and the button to its leaderboard
+ * 1,000 a yard, out of 8,025, and the button to its leaderboard
  * (`BrukwarBoardDialog.ts`). One row; it wraps on a narrow card.
  */
 .yard-score {

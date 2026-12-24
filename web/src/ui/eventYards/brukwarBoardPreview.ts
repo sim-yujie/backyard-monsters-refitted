@@ -9,7 +9,7 @@ import { openBrukwarBoard } from "./BrukwarBoardDialog";
 export const busyBrukwarBoard = (): BrukwarBoard => {
   const names = ["GooMaster_Supreme_2026", "Brukbuster", "zz_fortress", "Twiggy", "TheGoo", "PokeyQueen", "Kozu_Killer", "Dreadnaut99"];
   const row = (rank: number, userId: number): BrukwarBoardRow => {
-    const yards = Math.max(0, 5 - Math.floor(rank / 12));
+    const yards = Math.max(0, 8 - Math.floor(rank / 8));
     const waves = Math.max(1, 25 - Math.floor(rank / 6));
     return { rank, userId, name: `${names[rank % names.length]}${rank > 8 ? rank : ""}`, pic: null, photo: null, score: waves + yards * 1_000, waves, yards };
   };

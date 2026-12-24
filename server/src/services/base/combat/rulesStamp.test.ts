@@ -143,6 +143,11 @@ describe("a beta 10, patch 10.1 or patch 10.2 page after Korath's Breath of Fire
       for (const other of ["906", "1234", undefined]) expect(() => requirePageRules(ctx, user, old, "base/load", other)).not.toThrow();
       expect(() => requirePageRules(ctx, user, old, "base/load", "903")).toThrow();
     }
+    // The page before the bonus yards would fight them without his powers.
+    for (const bonus of ["916", "917", "918"]) {
+      expect(() => requirePageRules(ctx, user, "74a85d5971b25e41", "base/load", bonus)).toThrow();
+      expect(() => requirePageRules(ctx, user, RULES_VERSION, "base/load", bonus)).not.toThrow();
+    }
     expect(() => requirePageRules(ctx, user, RULES_VERSION, "base/load", "903")).not.toThrow();
   });
 
