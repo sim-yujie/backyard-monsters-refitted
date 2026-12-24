@@ -553,9 +553,9 @@ def pose(row_name, phase):
             if walk:
                 stride = t + (pi if (side == 1) == front else 0)
                 step = max(0, sin(stride + 0.51))
-                x -= weight * (3.16 if front else 1.77) * cos(stride + 0.51)
+                x -= weight * (5.6 if front else 3.7) * cos(stride + 0.51)
                 y += side * weight * step
-                z += (1.66 if front else 1.15) * weight * step
+                z += (2.0 if front else 1.5) * weight * step
             x += upper * dx * 0.46
             y += upper * sway * 0.7
             z += upper * (dz * 0.64 + roll * y)
