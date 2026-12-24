@@ -29,39 +29,55 @@ Better or worse is judged against today's painting at real battle size. Pictures
 | 04:35 | Balthazar IC5 | 35 min | 2 | Better: black eyes, long fangs and open red maw read from the front and sides; new idle rows perched in the pen | from behind the wings are a little smaller and darker than painted; the bone face is flatter from the side; the mouth is a neat box shape in the strike | balthazar/review |
 | 04:35 | King Wormzer IC8 | 10 min | 1 | Better: cyan eyes, open maw with red tongue, green screen and steel drills read at every front and side heading; outline 80 to 88% the same as painted | from behind plainer, with stripes instead of muscles; drills are grey steel with dark red stains now (portrait), so less red at battle size than painted; drills reach less far in the strike | king-wormzer/review |
 | 03:20 | Zafreeti C15 | 17 min | 1 | About equal: very close to the painting in shape; purple face with glowing eyes and the crystal stripe read as well or better | orbs re-coloured to the portrait's deep teal with a lit middle at 05:08; fewer and smaller thorns on the shell; the lunge is a little less stretched from behind | zafreeti/review |
-| 03:06 | Crabatron C10 | 25 min | 2 | About equal: stalk eyes, pincers and orange shell read at every heading; smoother and cleaner than the painting | walk turned the right way round (feet slid forward) and stride lengthened at 05:08; stalk eyes moved together and leaning in at 03:46; the scowling face is lower and partly hidden from the side; the shell has less sparkle than the painted pits; the lunge is shorter than painted at the front quarters | crabatron/review |
 | 02:13 | Fink C4 | 35 min | 3 + 1 | Better from the front: four eyes, long neck and four separate blue blades with grass between them. Sides and back about equal; domed shell, height and mass as painted | walk turned the right way round (feet slid forward) and stride lengthened at 05:08; the light on the shell is flatter than the painted highlights; the legs look a little short and thick from behind | fink/review |
 | 02:50 | Brain C9 | 43 min | 3 + 1 | Better: burning face and green claws read at every front and side heading; long winding coils with a middle groove; the painted sheet has see-through holes in the brain on many headings, ours has none. From behind about equal | front hands now paw the right way round at 05:09; coils re-coloured to the painted magenta at 03:46 (the colour step still calls the average hue 18 degrees too pink; by eye the coils match); the coils are smoother than the portrait's lumpy ones; feet sit in a different place than painted, so outlines overlap only about 55% (height and mass match) | brain/review |
 | 04:47 | Rezghul C19 | 52 min | 4 | About equal: maw and white fangs read more clearly from the front and sides; ghost body with its vortex as painted; a clear row of pale spikes down the back now. From behind it now holds up too | fourth round: back rebuilt as brown muscle with a clear spine row, no feathers, richer colour at 05:09; the arms reach less far in the strike | rezghul/review |
 | 00:26 | Bandito C7 | 26 min | 3 | Better: the eye, tusks, purple crest and arms stand off the grass more than in the painting, front and side | further round: body mass, round back and long S tail as painted, longer reach at 05:10; after the lead's note the skin is now a deeper forest green (re-rendered 00:32); skin is smoother, with fewer scales than painted;  | bandito/review |
 | 03:55 | Malphus IC3 | 15 min | 1 | Better: red eyes, sabre tusks and orange belly read at every front and side heading where the painting is dark and crowded; the painting's cut-off block shadow is gone | further round: head shows over a lower mane from behind, muscled back below it at 05:15; walk turned the right way round (feet slid forward) and stride lengthened at 05:08; torso shorter and stockier than the portrait's; no drool; in the strike the arms are hidden from the front | malphus/review |
 | 03:49 | Zagnoid IC2 | 19 min | 2 | Better: fringe, white fangs, red arms and the ball crown read at once; yellow as painted; the cut-off block shadow of the painting is gone | further round: strong yellow, S-curved neck, separate strands behind at 05:29; lunge still less long than painted because the cell ends there; less wet shine than painted (strong shine turned grey under the rim light) | zagnoid/review |
+| 03:06 | Crabatron C10 | 25 min | 2 | About equal: stalk eyes, pincers and orange shell read at every heading; smoother and cleaner than the painting | third round: scowl raised and visible from the sides, pitted weathered shell, longer lunge at 05:31; walk turned the right way round (feet slid forward) and stride lengthened at 05:08; stalk eyes moved together and leaning in at 03:46; the scowling face is lower and partly hidden from the side; the shell has less sparkle than the painted pits; the lunge is shorter than painted at the front quarters | crabatron/review |
 
-## Checked in the test game (25 Dec, about 05:00)
+## Checked in the test game (25 Dec, 05:00 to 05:30)
 
 - One of each monster (27; gold D.A.V.E. is not drawn by the game) in one battle: all 27 sheets load, all land and fight. The only error was a missing
   small icon for Slimeattikus's mini, which the test itself had put in the army list. A mixed army of 18 kinds, painted and 3D: no errors in either.
-- Seen in the game: walking and fighting. Idle seen in the game only for D.A.V.E. in the pen; for the others from the kit's idle films.
-- Steadiness, measured on the sheets: the body moves less from frame to frame than painted for 21 of 28 sheets, the same for Wormzer (more for Pokey, Eye-ra, Project X,
-  the mini, Teratorn and Zafreeti, by at most 0.8 px). But the lowest foot rises 2 to 3 px in the walk of Malphus, Bandito, Crabatron,
-  Sabnox and Fink, where the painting always keeps a foot down. Foot sliding against the walking speed is not measured.
-- `battle-inferno/` has no Spurtz in it (the test battle leaves Inferno monsters out); `battle-inferno-2/` has Spurtz and Zagnoid.
+- Walk and strike of 26 monsters (the mini not) in small groups on a yard without defences, looked at in still frames: they face where they go and what they hit,
+  the diggers show their earth mound, no missing or jumping pictures, no errors. The stills are 2 to 7 seconds apart; smoothness was judged from the kit's films.
+- Idle in the pen: the same 26 seen standing or strolling at home. No gaps, right height on the ground.
+- Frost: the eight frost sheets load and fight with `?monsters3d=1&monsterSkin=frost`, no errors.
+- Feet (`kit/ground.py`, `kit/stride.py`, measured on the models). An earlier note here said the lowest foot rises 2 to 3 px in five walks: that was wrong, it was
+  measured on the picture, where a foot moves down as it steps towards the viewer. On the models a foot stays on the ground. The real fault was that Malphus,
+  Crabatron and Fink stepped BACKWARDS (and Brain's hands pawed backwards); corrected.
+- Sliding: how far a standing foot moves back per picture, against how far the monster moves at level 1 (1x pixels): Bandito 2.6 of 2.0, Octo-ooze 2.2 of 2.8,
+  Malphus 2.1 of 6.4, Crabatron 1.5 of 2.0, Fink 1.3 of 2.6, Fang 1.1 of 2.2, Valgos 1.0 of 4.0, Ichi 0.9 of 2.4, Brain 0.7 of 4.0, Project X 0.7 of 1.8;
+  D.A.V.E.'s tracks 3.6 of 1.6. So all slide a little and Malphus, Valgos and Brain the most. Bolt, Sabnox, Grokus, Eye-ra and the worms creep and have no step to
+  match. The paintings were not measured.
 
 ## Size (28 sheets each)
 
 | Quality | 3D | Painted |
 |---|---|---|
-| High (4x) | 110.3 MB | 76.0 MB |
+| High (4x) | 110.1 MB | 76.0 MB |
 | Medium (2x) | 35.4 MB | 23.0 MB |
 | Low (1x) | 11.0 MB | 6.8 MB |
 
-A 3D sheet also takes about two thirds more graphics memory, because of the 8 idle rows (twice as much for Teratorn and Vorg).
+## Graphics memory
+
+- Why more: the headings and the size of a cell are the same as painted; walk and strike too (12 rows). The 3D sheets add 8 idle rows: 20 rows for 12
+  (Teratorn and Vorg 16 for 8). So +67%, and +100% for those two.
+- What a phone loads: phones and tablets start on Medium and always take the 2x monster sheets, also on High. Counted at the graphics card in a battle with 11 kinds
+  (Medium, desktop browser, not a real phone): 12 monster sheets take 254 MB painted, 427 MB in 3D, mipmaps included.
+- Cheapest reduction that keeps the look: battles do not need the idle rows, only the pen does. A second "battle" file without them is exactly as big on the card as the
+  painting. Tried on Zafreeti, the biggest: `zafreeti-3d-battle*.png`, switch `?monsters3d=lean`: 4864 x 2112 instead of 4864 x 3520 at 2x (55 MB instead
+  of 91), same pictures in walk and strike, no errors. In a battle a monster that stands and waits is then still, as the paintings are today.
+  Price: about 60% more monster picture files on the server; a player downloads the full file only for the monsters in their own pen.
+  The trial uses the battle file at home as well; a real version must ask for the full file there. Other choice: 4 idle rows instead of 8, +33% memory, choppier idle.
 
 ## A merge would still need
 
 - Turning the development switch into the normal Modern look (`monsters3dTrial.ts`), or a player setting.
-- Frost copies for Pokey, Eye-ra, Ichi, Fang, Brain, Crabatron, Teratorn and Vorg: without them a frost fight must keep the paintings.
+- A choice on the graphics memory (above), and a test on a real phone.
+- Frost copies are made (`kit/frost.py`, the same recolour as the painted ones). Run it again whenever one of the eight sheets changes.
 - No art version number: the files have new names. After the first release a changed sheet needs a new name or a version.
 - The sheets go out with the game server's `/assets` and reach the cdn address from there; no separate upload found in the docs.
 - The credits page (`site/src/pages/credits.astro`) speaks of painted monsters; it needs a line on the 3D ones. `web/credits.html` still fits.
-- The painted sheets must stay as long as the frost fights use them.
