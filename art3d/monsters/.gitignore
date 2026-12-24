@@ -5,3 +5,5 @@ work/
 cells/
 frames/
 __pycache__/
+refs/*/portrait.png
+refs/*/painting-*.png
