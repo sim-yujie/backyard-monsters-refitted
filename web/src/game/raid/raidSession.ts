@@ -1,3 +1,4 @@
+import { GIFT_RAID_TITLE } from "@/game/gift/christmasGift";
 import type { BaseLoadResponse } from "@/api/types";
 import type { RaidFight, RaidResult, RaidView } from "@/api/raid";
 import type { AttackTarget } from "@/game/attack/attackTarget";
@@ -209,7 +210,7 @@ export const raidTarget = (run: RaidRun): AttackTarget => ({
   kind: "main",
   // Moloch's raid on the Inferno yard (beta 11): fought on the Inferno's tables, in its realm.
   ...(run.raid.inferno ? { infernoRaid: true } : {}),
-  name: `${run.raid.tribe} raid`,
+  name: run.gift ? `${GIFT_RAID_TITLE} raid` : `${run.raid.tribe} raid`,
   load: {
     ...run.save,
     buildingdata: run.fight.yard.buildingdata,

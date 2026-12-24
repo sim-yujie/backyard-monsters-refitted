@@ -73,7 +73,8 @@ interface YardTrap {
   readonly spawnsUntil: number;
 }
 
-const HORSE: YardTrap = {
+/* Functions, not constants: this module is part of an import circle, so another's value may not be there yet as it loads. */
+const horseTrap = (): YardTrap => ({
   name: "Trojan Horse",
   kind: "trojan",
   tribe: TROJAN_TRIBE,
@@ -82,9 +83,9 @@ const HORSE: YardTrap = {
   waits: ({ trojan }) => trojan !== undefined && trojan.doneAt === undefined,
   army: (horseX, horseY, empirePoints) => trojanArmy({ horseX, horseY, empirePoints }),
   spawnsUntil: TROJAN_LAST_SPAWN_TICK,
-};
+});
 
-const PRESENT: YardTrap = {
+const presentTrap = (): YardTrap => ({
   name: "Christmas present",
   kind: "gift",
   tribe: GIFT_TRIBE,
@@ -93,7 +94,7 @@ const PRESENT: YardTrap = {
   waits: ({ gift }, now) => giftWaits(gift, now),
   army: giftArmy,
   spawnsUntil: GIFT_SPAWN_TICK,
-};
+});
 
 /** The yard as the fight found it, and its defence; what the start hands the client. */
 type FrozenYard = RaidStart["fight"]["yard"];
@@ -249,8 +250,8 @@ const springTrap = async (em: EntityManager, user: User, now: number, trap: Yard
 
 /** Springs the Trojan Horse ({@link springTrap}). */
 export const springTrojanHorse = (em: EntityManager, user: User, now: number): Promise<RaidStart> =>
-  springTrap(em, user, now, HORSE);
+  springTrap(em, user, now, horseTrap());
 
 /** Unwraps the Christmas present: the same steps, and the giant Pokey (`giftArmy.ts`). */
 export const unwrapChristmasGift = (em: EntityManager, user: User, now: number): Promise<RaidStart> =>
-  springTrap(em, user, now, PRESENT);
+  springTrap(em, user, now, presentTrap());

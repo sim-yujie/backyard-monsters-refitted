@@ -1,3 +1,4 @@
+import { YARD_MARGIN, yardSize } from "@/game/yard/YardGrid";
 import type { YardBuilding } from "@/game/yard/yardModel";
 
 /**
@@ -22,6 +23,23 @@ export const GIFT_ROSTER: readonly string[] = ["C1"];
 export const findChristmasGift = (buildings: readonly YardBuilding[]): YardBuilding | null =>
   buildings.find((building) => building.type === CHRISTMAS_GIFT_TYPE) ?? null;
 
+/** Whether a load's `buildingdata` holds the present. */
+export const holdsChristmasGift = (
+  buildingdata: Readonly<Record<string, { readonly t?: number | string } | null | undefined>> | null | undefined,
+): boolean => Object.values(buildingdata ?? {}).some((building) => Number(building?.t) === CHRISTMAS_GIFT_TYPE);
+
+/**
+ * How far right of the yard's middle the camera must reach, isometric px: the
+ * present stands about 1,090 out, and a wide screen can still centre it.
+ */
+const GIFT_REACH = 1_800;
+
+/** The grass a yard grows around its plot to hold the present: the smaller the plot, the more. */
+export const giftYardMargin = (expansionLevel: number): number => {
+  const [width, height] = yardSize(expansionLevel);
+  return Math.max(YARD_MARGIN, GIFT_REACH - (width + height) / 2);
+};
+
 /** The letter window's title. */
 export const GIFT_TITLE = "A Christmas Present";
 
@@ -31,6 +49,9 @@ export const giftLetterText = (playerName: string, tribe: string): string =>
 
 /** Its one button. */
 export const UNWRAP_NOW = "Unwrap now";
+
+/** What the fight's strip calls it, before its "raid". */
+export const GIFT_RAID_TITLE = "Giant Pokey";
 
 /** The banner while the wrapping comes off, before the fight's own "Don't Panic!". */
 export const GIFT_BANNER = "Surprise! It's a giant Pokey!";

@@ -21,12 +21,13 @@ import { lockMainYard, placeServerProp, type ServerProp, type TrojanHorseSave } 
  */
 
 /**
- * Its spot: just past the biggest plot's east edge as the Yard Planner draws
- * the yard (x up to 886), level with the middle. Clear of the horse
+ * Its spot: outside the biggest plot's east edge as the Yard Planner draws
+ * the yard (x up to 890): a clear strip of ground between them, level with
+ * the middle. Clear of the horse
  * (`-70, -800`) and the Frozen Rift (`-70, -1200`) in the north and of the
  * Inferno cave (`-1200, -150`) in the west.
  */
-export const CHRISTMAS_GIFT_SPOT = { x: 960, y: -70 } as const;
+export const CHRISTMAS_GIFT_SPOT = { x: 1020, y: -70 } as const;
 
 const PRESENT: ServerProp = { type: CHRISTMAS_GIFT_TYPE, spot: CHRISTMAS_GIFT_SPOT, along: "y" };
 

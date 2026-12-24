@@ -324,6 +324,9 @@ const CHAMPION_BAR = { width: 40, height: 5, gap: 8 } as const;
 /** A raid's giant (`RaidEvent.giant`, beta 13): a bar to go with its size. */
 const GIANT_BAR = { width: 96, height: 9, gap: 10 } as const;
 
+/** The share of a giant's cell that is empty above it (Pokey's sheet: 37 of 84 px). */
+const GIANT_HEADROOM = 0.42;
+
 /** The health bar over a creep. */
 const barOf = (creep: Pick<CreepSnapshot, "champion" | "giantSize"> | null | undefined) =>
   creep?.giantSize !== undefined ? GIANT_BAR : creep?.champion ? CHAMPION_BAR : BAR;
@@ -3060,6 +3063,8 @@ export class AttackBattleLayer {
           Math.round(layout.groundY + (layout.y - layout.groundY) * scaleY + lunge * view.lungeY + knock * view.struckY - hop),
         );
         top = layout.groundY + (layout.y - layout.groundY) * shrink - hop;
+        // Its sheet's cells are empty above the body, which only shows this large: the bar goes on the body.
+        if (creep.giantSize !== undefined) top += (layout.groundY - layout.y) * shrink * GIANT_HEADROOM;
       } else {
         view.baseTint = this.placeMarker(body, ground, creep);
         top = body.y;

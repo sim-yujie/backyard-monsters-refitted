@@ -1,3 +1,4 @@
+import { CHRISTMAS_GIFT_TYPE } from "@/game/gift/christmasGift";
 import { ColorMatrixFilter, Container, Sprite, Text, Texture, type Renderer } from "pixi.js";
 import { ArtState, resolveArt, type ResolvedArt, type ResolvedImage } from "./buildingArt";
 import { fortArtFor, type FortArt } from "./fortArt";
@@ -1410,7 +1411,9 @@ export class YardBuildings {
 
   /** The tint a building is drawn with: its damage step's, warmed while a visitor can help it. */
   private tintOf(view: BuildingView): number {
-    return litTint(DAMAGE_TINTS[view.damageStep] ?? 0xffffff, this.helpLit.get(view.building.id) ?? 0);
+    // The Christmas present's "ruin" is only the box torn open (beta 13): no battle dirt on it.
+    const step = view.building.type === CHRISTMAS_GIFT_TYPE ? 0 : view.damageStep;
+    return litTint(DAMAGE_TINTS[step] ?? 0xffffff, this.helpLit.get(view.building.id) ?? 0);
   }
 
   /** Puts a building's help light on its sprites: the tint, and the glow's strength or its going. */

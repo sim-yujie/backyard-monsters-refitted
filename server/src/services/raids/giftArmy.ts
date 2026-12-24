@@ -22,13 +22,13 @@ const GIANT_LEVEL = 6;
  * 60,000 health and 680 a blow. On ten level 40 yards of the local database it
  * lives 8 to 60 seconds, costs under 2% of the yard and steals nothing.
  */
-export const GIFT_GIANT: RaidGiant = { size: 7, health: 200, damage: 8, burst: 25, fuse: 60 };
+export const GIFT_GIANT: RaidGiant = { size: 12, health: 200, damage: 8, burst: 25, fuse: 60 };
 
 /**
  * Seconds the whole surprise may last: any Pokey still nibbling at a building
  * no tower reaches goes home then, rather than at the raid timer's 3 minutes.
  */
-export const GIFT_MAX_SECONDS = 120;
+export const GIFT_MAX_SECONDS = 90;
 
 /** The tick it lands on: a second in, once the wrapping is off. */
 export const GIFT_SPAWN_TICK = TICKS_PER_SECOND;
