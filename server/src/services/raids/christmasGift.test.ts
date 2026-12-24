@@ -45,11 +45,10 @@ const { listedGift, setGiftListForTest, senderName, GIFT_SECONDS } = await impor
 const { withoutStaleGift } = await import("./giftFlag.js");
 const { protectServerProps } = await import("./trojanHorse.js");
 const { GIFT_GIANT } = await import("./giftArmy.js");
-const { finishRaid, START_LOCK_SECONDS } = await import("./raidFlow.js");
+const { finishRaid } = await import("./raidFlow.js");
 const { raidFighting } = await import("./raidLock.js");
 const { readSchedule } = await import("./raidSchedule.js");
-const { readOpenRaid, openRaid, newRaidId, FIGHT_GRACE_SECONDS } = await import("./raidStore.js");
-const { challengeKey, lastActionKey, lastSeenKey } = await import("../user/online.js");
+const { lastActionKey, lastSeenKey } = await import("../user/online.js");
 
 type Row = Record<string, unknown>;
 
@@ -174,15 +173,6 @@ const refusal = async (call: Promise<unknown>): Promise<Record<string, unknown>>
   }
   throw new Error("the call was not refused");
 };
-
-const until = async (check: () => boolean) => {
-  for (let tries = 0; !check(); tries++) {
-    if (tries > 5_000) throw new Error("never happened");
-    await Bun.sleep(1);
-  }
-};
-
-const fightLock = () => readSchedule(db.row!.aiattacks).fight;
 
 beforeEach(() => {
   redis.clear();

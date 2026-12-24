@@ -59,7 +59,7 @@ describe.skipIf(!dbName)("the Christmas presents' list on a real database", () =
 
   beforeAll(async () => {
     if (dbName === "bym") throw new Error("GIFT_TEST_DB must not be the shared bym database");
-    orm = await MikroORM.init({ ...ormConfig, dbName, debug: false } as Parameters<typeof MikroORM.init>[0]);
+    orm = await MikroORM.init({ ...ormConfig, dbName, debug: false });
     postgres.em = orm.em;
     await clear();
     for (const [index, userid] of ids.entries()) {
