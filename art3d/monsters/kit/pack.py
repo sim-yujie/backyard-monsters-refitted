@@ -32,6 +32,11 @@ def palette(img):
                                             dithering_level=.6, max_quality=95)
     pal = Image.frombytes("P", img.size, indices)
     pal.putpalette(rgba, rawmode="RGBA")
+    # Dithering can turn empty pixels beside the shadow into alpha 1 or 2.
+    clear = pal.convert("RGBA").getchannel("A").tobytes().find(0)
+    if clear >= 0:
+        swatch = pal.getpixel((clear % pal.width, clear // pal.width))
+        pal.paste(swatch, mask=img.getchannel("A").point(lambda a: 255 if a == 0 else 0))
     return pal
 
 

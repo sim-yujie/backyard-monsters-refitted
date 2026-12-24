@@ -2,5 +2,5 @@
   "id": "C12", "output": "dave-3d", "ppu": 12.58,
   "groundX": 31.3, "groundY": 50.0, "elevation": 15, "bias": 18,
   "portraitCol": 11, "heroWidth": 3.92,
-  "lights": {"key": 1.12, "fill": 0.55, "rim": 0.43}
+  "lights": {"key": 1.04, "fill": 0.55, "rim": 0.43}
 }

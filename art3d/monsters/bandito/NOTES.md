@@ -13,6 +13,6 @@ Portrait crop medians run from #263110 through #526030 to #b8bf7c on the forearm
 The back of the curl is cooler and darker (#354623). Ivory reaches #ffebc7,
 belly #ecdaac and the iris #f6c76e. Push the sunlit greens and crest for grass.
 
-Use `python ../bandito/pack_bandito.py` from the kit directory after rendering.
+Packed with the standard packer.
 It runs the kit packer and preserves zero alpha where palette dithering would
 otherwise leave faint specks on the transparent background.

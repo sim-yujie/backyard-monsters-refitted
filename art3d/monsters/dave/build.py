@@ -162,21 +162,21 @@ def materials():
     plate = worn("Flaked steel", (.51,.36,.256), seams=True)
     jaw = {}
     for s in (-1, 1):
-        jaw[s] = worn("Scraped edges", (.78,.59,.455), metal=.35, wear=.47,
+        jaw[s] = worn("Scraped edges", (.66,.57,.51), metal=.35, wear=.47,
                       seams=True, foot=True, stains=[(.5+s*.275,.49,.13,.41), (.5+s*.275,.12,.1,.16)])
     tip = worn("Blued steel", (.082,.048,.037), metal=.73, rough=.29, wear=.19)
-    glint = worn("Scoured ridge", (.81,.6,.383), wear=.6, rough=.28)
-    rim = worn("Collar", (.435,.27,.164), metal=.58, wear=.46, rough=.35)
-    armour = worn("Salvaged iron", (.26,.125,.062), seams=True)
+    glint = worn("Scoured ridge", (.80,.66,.52), wear=.6, rough=.28)
+    rim = worn("Collar", (.37,.30,.26), metal=.58, wear=.46, rough=.35)
+    armour = worn("Salvaged iron", (.20,.108,.066), seams=True)
     shade = worn("Lower fold", (.21,.095,.048))
-    weld = worn("Weld", (.28,.075,.012), rough=.59)
-    shoe_metal = worn("Worn tracks", (.206,.132,.093), wear=.24, metal=.14, rough=.8)
-    oxide = worn("Oxide", (.595,.171,.031), seams=True, rough=.57, metal=.2)
+    weld = worn("Weld", (.21,.068,.02), rough=.59)
+    shoe_metal = worn("Worn tracks", (.105,.074,.064), wear=.24, metal=.14, rough=.8)
+    oxide = worn("Oxide", (.285,.098,.036), seams=True, rough=.57, metal=.2)
     dark = worn("Gunmetal", (.053,.025,.012), wear=.077)
-    belt = worn("Track shoes", (.119,.067,.032), wear=.21, rough=.6)
+    belt = worn("Track shoes", (.085,.052,.036), wear=.21, rough=.6)
     black = paint("Recess", (.0015,.00055,.0008), (.003,.001,.001), wear=0, roughness=1)
     black.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = .035
-    brass = worn("Rings", (.315,.113,.025), wear=.38, rough=.38)
+    brass = worn("Rings", (.235,.098,.036), wear=.38, rough=.38)
     gold = paint("Warning", (1,.60,.003), (.97,.37,.002), wear=.07)
     enamel = paint("Glass", (.34,.001,.001), (.15,0,0), wear=.006, roughness=.3)
     red = paint("Lens", (.48,.0004,.001), (.35,0,0), wear=.003)

@@ -82,3 +82,10 @@ Use `paint.skin(name, lit, middle, shade, mottling=.16, crease=.85, crease_color
   Check the native strip, hard 3x zoom, 4x turn, row pages and `portrait-vs-3d.png`.
   MP4s show painting left, new right, at doubled 1x and native 4x. Fixed shots
   face front-left. Circle uses the walk cycle. Each frame is one of 80 ticks/s.
+
+## Colour step
+
+`python colour.py ../<monster>` samples the portrait's shade, middle and light tones and compares the body's average at battle
+size with the portrait and today's painting. It must print `COLOUR OK`: hue near either, no more saturated than either, brightness about a third of
+the way from the painting to the portrait. Separate the body from the grass with light edges on the forms, not with a lighter body.
+`./rebuild.sh <monster>` runs hero, final, pack, check, compare, film and this step in one go.
