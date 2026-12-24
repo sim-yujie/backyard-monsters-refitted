@@ -16,7 +16,7 @@ def shadow(m, scale, moving=False):
     img = Image.new("RGBA", (m.w*scale, m.h*scale))
     if m.layout["movement"] == "fly":
         return img
-    cx, cy, rx, ry, peak = (moving and m.config.get("actionShadow")) or m.registration["shadow"]
+    cx, cy, rx, ry, peak = (moving and m.config.get("actionShadow")) or m.config.get("shadow") or m.registration["shadow"]
     y, x = (np.indices((img.height, img.width)) + .5) / scale
     radius = np.hypot((x-cx)/rx, (y-cy)/ry)
     t = np.clip((1-radius)/.59, 0, 1)

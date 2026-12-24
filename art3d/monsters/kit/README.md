@@ -47,7 +47,7 @@ Use `paint.skin(name, lit, middle, shade, mottling=.16, crease=.85, crease_color
 `mottling` varies the washes. `crease` tints contacts and an optional 0–1 point float `crease` toward `crease_color` (default black).
 
 - Required keys are `id`, `output` (basename) and `ppu` (1x pixels per world unit).
-  Optional `actionShadow` `[cx, cy, rx, ry, peak]` (1x pixels, alpha 0-255) replaces the
+  Optional `shadow`, same form, replaces the measured stand shadow. Optional `actionShadow` `[cx, cy, rx, ry, peak]` (1x pixels, alpha 0-255) replaces the
   stand's shadow in walk and attack rows, where a painting has a stronger one (Pokey's hop).
   Optional `poses` maps original action rows to name and phase, e.g. `{"9":["strike",0.4]}`.
   `lights` accepts `key`, `fill`, `rim` multipliers. `heroWidth` defaults to 3 world units.
