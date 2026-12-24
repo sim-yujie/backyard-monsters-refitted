@@ -54,6 +54,16 @@ describe("overdriveEndOf", () => {
 describe("IncomePrediction", () => {
   const load = { t: T - 3, b7: { r1: 10, r2: 0, r3: 0, r4: 0 } };
 
+  it("pays at the alliance's production factor, rounded down once over the interval, as the server does", () => {
+    // 180 outposts of a Fortress alliance: 12,345 a tick at 95%.
+    const prediction = new IncomePrediction({ t: T, b7: { r1: 12_345, r2: 0, r3: 0, r4: 0 } }, { r1: 1000 }, 0.95);
+    expect(prediction.next(T + 10, 1e9)).toEqual({ r1: 1000 + 11_727 });
+    expect(prediction.next(T + 30, 1e9)).toEqual({ r1: 1000 + 35_183 });
+    // The answer 30 s on holds the same pool: nothing drops.
+    prediction.settle({ r1: 1000 + 35_183 }, T + 30);
+    expect(prediction.next(T + 31, 1e9)).toBeNull();
+  });
+
   it("answers only when the tick count moves", () => {
     const prediction = new IncomePrediction(load, { r1: 1000 });
     expect(prediction.active).toBe(true);
