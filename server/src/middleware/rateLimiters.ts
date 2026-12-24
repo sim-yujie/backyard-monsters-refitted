@@ -966,7 +966,7 @@ export const frostSeenLimiter = RateLimit.middleware({
   },
 });
 
-/** `POST /bm/login-tip/claim` and `/shown` (beta 13), each sent about once a login. */
+/** `POST /bm/login-tip/claim`, `/shown` and `/quiet` (beta 13), each sent about once a login. */
 export const loginTipLimiter = RateLimit.middleware({
   interval: { min: 1 },
   max: 10,

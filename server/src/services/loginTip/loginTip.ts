@@ -13,13 +13,17 @@ import { guideHolds } from "../onboarding/state.js";
  * own clock, and remembers when one was on the screen, so a phone and a PC
  * share it.
  *
- * - **At most one a day, the same kind at most every five days.** A day is 24
- *   hours since the last one, not a UTC day: midnight UTC falls in the
- *   evening in America and at breakfast in Asia, where a UTC day would let
- *   two come minutes apart.
+ * - **Every login** (owner, 24 Dec 2026), until the player ticks "Don't remind
+ *   me again today" in the window: then none for {@link QUIET_S}. That is 24
+ *   hours, not a UTC day: midnight UTC falls in the evening in America and at
+ *   breakfast in Asia.
+ * - **Not again within {@link TIP_EVERY_S}**, so loading the page again is not
+ *   a new login.
+ * - **They take turns:** the kinds go out with the one shown longest ago
+ *   first, and the client takes the first the yard still has something for.
  * - **Who:** level {@link TIP_MIN_LEVEL} and up, with the guided start over.
  *
- * Three steps:
+ * The steps:
  *
  * 1. The own main yard's load carries `logintip`, the kinds that may show
  *    ({@link loginTipKinds}): worked out from the row the load already holds,
@@ -30,16 +34,16 @@ import { guideHolds } from "../onboarding/state.js";
  * 3. Once it has been drawn the client says so ({@link markLoginTipShown}): the
  *    one write, a single conditional UPDATE. A claim whose window never came
  *    (the tab closed, a raid came first) runs out and costs the player nothing.
+ * 4. Closed with the box ticked, the client says that too ({@link quietLoginTips}).
  */
 
 export const TIP_KINDS = ["locker", "academy", "lab", "hatchery", "upgrade"] as const;
 export type TipKind = (typeof TIP_KINDS)[number];
 
-const DAY_S = 24 * 60 * 60;
 /** At most one tip in this long. */
-export const TIP_EVERY_S = DAY_S;
-/** The same kind of tip at most once in this long. */
-export const SAME_TIP_EVERY_S = 5 * DAY_S;
+export const TIP_EVERY_S = 30 * 60;
+/** "Don't remind me again today" lasts this long. */
+export const QUIET_S = 24 * 60 * 60;
 /** Players below this level get none. */
 export const TIP_MIN_LEVEL = 10;
 /** How long a claim keeps the other devices out: the window's one drawing and its answer, with room to spare. */
@@ -51,6 +55,8 @@ export interface LoginTipRecord {
   last: number | null;
   /** When each kind was. */
   kinds: Partial<Record<TipKind, number>>;
+  /** When the player last asked for no more that day. */
+  quiet: number | null;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -61,7 +67,7 @@ const seconds = (value: unknown): number | null =>
 
 /** The column read leniently: anything unreadable counts as never shown. */
 export const readLoginTip = (raw: unknown): LoginTipRecord => {
-  if (!isRecord(raw)) return { last: null, kinds: {} };
+  if (!isRecord(raw)) return { last: null, kinds: {}, quiet: null };
   const kinds: LoginTipRecord["kinds"] = {};
   if (isRecord(raw.kinds)) {
     for (const kind of TIP_KINDS) {
@@ -69,14 +75,18 @@ export const readLoginTip = (raw: unknown): LoginTipRecord => {
       if (at !== null) kinds[kind] = at;
     }
   }
-  return { last: seconds(raw.last), kinds };
+  return { last: seconds(raw.last), kinds, quiet: seconds(raw.quiet) };
 };
 
-/** The kinds the memory lets show at `now`; none within a day of the last tip. */
+/**
+ * The kinds that may show at `now`, the one shown longest ago first (never
+ * shown before all, then {@link TIP_KINDS} order); none right after the last
+ * tip or while the player wants none.
+ */
 export const restedKinds = (record: LoginTipRecord, now: number): TipKind[] => {
-  const rested = (at: number | null | undefined, every: number): boolean => at == null || now - at >= every;
-  if (!rested(record.last, TIP_EVERY_S)) return [];
-  return TIP_KINDS.filter((kind) => rested(record.kinds[kind], SAME_TIP_EVERY_S));
+  const rested = (at: number | null, every: number): boolean => at === null || now - at >= every;
+  if (!rested(record.last, TIP_EVERY_S) || !rested(record.quiet, QUIET_S)) return [];
+  return [...TIP_KINDS].sort((a, b) => (record.kinds[a] ?? -1) - (record.kinds[b] ?? -1));
 };
 
 /** What the rule reads of a main save. */
@@ -128,7 +138,7 @@ export const claimLoginTip = async (
 
 /**
  * A tip of `kind` is on the player's screen: remembers it, unless one was
- * remembered within the day already (a repeated call, or a second device).
+ * remembered within {@link TIP_EVERY_S} already (a repeated call, or a second device).
  * One statement on the player's main row, touching no other column.
  *
  * @returns Whether this call wrote it.
@@ -141,7 +151,7 @@ export const markLoginTipShown = async (
 ): Promise<boolean> => {
   const rows = await (em as SqlEntityManager).execute<{ basesaveid: number }[]>(
     `UPDATE bym.save
-        SET logintip = jsonb_build_object(
+        SET logintip = COALESCE(logintip, '{}'::jsonb) || jsonb_build_object(
               'last', ?::bigint,
               'kinds', COALESCE(logintip->'kinds', '{}'::jsonb) || jsonb_build_object(?::text, ?::bigint))
       WHERE basesaveid = (SELECT save_basesaveid FROM bym."user" WHERE userid = ?)
@@ -151,4 +161,18 @@ export const markLoginTipShown = async (
     [now, kind, now, userid, now - TIP_EVERY_S]
   );
   return rows.length > 0;
+};
+
+/**
+ * The player ticked "Don't remind me again today": no tip for {@link QUIET_S}
+ * from `now`, on any device. One statement, touching no other column.
+ */
+export const quietLoginTips = async (em: EntityManager, userid: number, now: number): Promise<void> => {
+  await (em as SqlEntityManager).execute(
+    `UPDATE bym.save
+        SET logintip = COALESCE(logintip, '{}'::jsonb) || jsonb_build_object('quiet', ?::bigint)
+      WHERE basesaveid = (SELECT save_basesaveid FROM bym."user" WHERE userid = ?)
+        AND type = 'main'`,
+    [now, userid]
+  );
 };

@@ -94,9 +94,9 @@ describe("tipOf", () => {
 });
 
 describe("nextTip", () => {
-  it("takes the Locker first, then the next kind the server lets show", () => {
+  it("takes the first kind in the server's order that has something to suggest", () => {
     expect(nextTip(TIP_KINDS, contextOf())?.kind).toBe("locker");
-    expect(nextTip(["upgrade", "lab"], contextOf())?.kind).toBe("lab");
+    expect(nextTip(["lab", "locker"], contextOf())?.kind).toBe("lab");
     expect(nextTip([], contextOf())).toBeNull();
   });
 

@@ -64,19 +64,23 @@ export interface LoginPromptOptions {
   readonly tip: LoginTip;
   /** The button: opens the tip's window. The prompt has closed by then. */
   readonly onGo: () => void;
-  readonly onClose: () => void;
+  /** It has closed, any way; `quiet`: with "Don't remind me again today" ticked. */
+  readonly onClose: (quiet: boolean) => void;
 }
 
 /**
  * The login tip's window (beta 13, owner's pick "Scrap window", 22 Dec 2026;
  * `game/yard/plugins/loginPrompt.ts`): a small pop-up over the dimmed yard,
  * the monster's picture with its building on the corner (for an upgrade the
- * building alone, as it will look), the question and one button. The X,
+ * building alone, as it will look), the question, one button and a box to
+ * tick for no more tips today (owner, 24 Dec 2026). The X,
  * Escape and a tap outside close it, as every {@link Popup}.
  */
 export const openLoginPrompt = (container: HTMLElement, { tip, onGo, onClose }: LoginPromptOptions): Popup => {
   const words = tipWords(tip, nameOf(tip.building.type));
-  const popup = new Popup({ title: words.why, className: "login-prompt kit", onClose });
+  const quiet = el("input", "");
+  quiet.type = "checkbox";
+  const popup = new Popup({ title: words.why, className: "login-prompt kit", onClose: () => onClose(quiet.checked) });
 
   const monster = monsterPicture(tip);
   const art = el("div", "login-prompt__art");
@@ -96,7 +100,9 @@ export const openLoginPrompt = (container: HTMLElement, { tip, onGo, onClose }: 
     popup.close();
     onGo();
   });
-  text.append(go);
+  const quietRow = el("label", "login-prompt__quiet");
+  quietRow.append(quiet, el("span", "", "Don't remind me again today"));
+  text.append(go, quietRow);
 
   popup.setContent(art, text);
   return popup.mount(container);

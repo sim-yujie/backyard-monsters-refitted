@@ -96,10 +96,10 @@ export const tipOf = (kind: TipKind, context: TipContext, force = false): LoginT
   }
 };
 
-/** The first of `kinds` there is something to suggest for, in {@link TIP_KINDS} order, or null. */
+/** The first of `kinds` there is something to suggest for, or null. The server puts the kind shown longest ago first, so they take turns. */
 export const nextTip = (kinds: readonly TipKind[], context: TipContext): LoginTip | null => {
-  for (const kind of TIP_KINDS) {
-    const tip = kinds.includes(kind) ? tipOf(kind, context) : null;
+  for (const kind of kinds) {
+    const tip = tipOf(kind, context);
     if (tip) return tip;
   }
   return null;
