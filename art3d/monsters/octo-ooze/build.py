@@ -29,15 +29,14 @@ def mount(name, rings, mat, sub=1, bands=None, closed=False):
                 mesh.materials.append(other)
             indices[j*n+i] = slots[other]
         mesh.polygons.foreach_set("material_index", indices)
-    if name in ("Pleat", "Mantle", "Arm", "Brow", "Stalk", "Socket", "Pout", "Bead"):
+    if name in ("Pleat", "Mantle", "Arm", "Brow", "Socket", "Pout", "Bead"):
         # Darken the recess under the lip, the pools between the folds,
         # and the point where each arm emerges from its socket.
-        wash = {"Mantle": [0, .29, .4, .16, 0, .87, .43, 0, 0, .32, .41, .29, .1],
+        wash = {"Mantle": [0, .29, .4, .16, 0, .87, .43, 0, 0, .32, .41, .24, .11, .08, .12, .16, .22, .42],
                 "Arm": [.81, .62, .27, .08, 0, 0, 0, 0, 0, 0, 0],
                 "Pout": [.22]*len(rings),
                 "Bead": [.56*unit(1-j/8) for j in range(len(rings))],
                 "Socket": [.36]*len(rings),
-                "Stalk": [.28, .29, .16, .09, .11, .39, .38, .08, .24, .42],
                 "Brow": [.3, .15, .1, .12, .26],
                 "Pleat": [0, .67, .22, .025, .1, .32, 0]}[name]
         crease = mesh.attributes.new("crease", "FLOAT", "POINT")
@@ -48,8 +47,7 @@ def mount(name, rings, mat, sub=1, bands=None, closed=False):
     obj.parent = root
     if sub:
         obj.modifiers.new("Smooth", "SUBSURF").render_levels = sub
-    obj.hide_render = name == "Nodule"
-    motion.parts.append((obj, name, np.array(verts), np.array(rings).reshape((-1, 3)), n))
+    motion.parts.append((obj, name, np.array(verts)*10, n))
     return obj
 
 
@@ -80,13 +78,13 @@ def build():
     root = bpy.data.objects.new('Ooze', None)
     bpy.context.collection.objects.link(root)
     blue = skin("Lagoon", (.042, .831, .935), (.009, .098, .151), (.001, .014, .01), mottling=.09)
-    pink = skin("Pearl", (.895, .669, .606), (.235, .131, .149), (.048, .02, .037), mottling=.09)
+    pink = skin("Pearl", (.98, .674, .5), (.295, .132, .105), (.059, .024, .025), mottling=.09)
     white = skin("Sclera", (1.17, .965, .78), (.9, .52, .37), (.31, .124, .088), crease=.55)
     enamel = skin("Enamel", (1.5, 1.4, 1.25), (1, .94, .84), (.55, .31, .21))
     tongue = skin("Tongue", (.012, .252, .205), (.004, .092, .084), (.001, .004, .011))
     red = skin("Vermilion", (1, .07, .016), (.75, .019, .008), (.14, .002, .007))
     black = skin("Throat", (.005, .027, .028), (.001, .008, .009), (.001, .002, .002))
-    for mat, gloss, spec in [(blue, .33, .29), (white, .22, .43), (red, .25, .32), (pink, .61, .42)]:
+    for mat, gloss, spec in [(blue, .33, .29), (white, .22, .43), (red, .25, .32), (pink, .45, .4)]:
         tree = mat.node_tree
         shader = tree.nodes["Principled BSDF"]
         shader.inputs["Roughness"].default_value = gloss
@@ -105,6 +103,7 @@ def build():
                                          "To Min": .68, "To Max": 0})
                 color = mix(color, (.32, 1., 1., 1), mask)
         if mat == pink:
+            shader.inputs["Emission Strength"].default_value = .69
             # Fine folds and the nacre sheen on the thicker part.
             flex = node("TexNoise", {"Vector": xyz, "Scale": 12, "Detail": 2, "Distortion": .65})
             swell = node("MapRange", {"Value": flex, "From Min": .38, "From Max": .62,
@@ -138,11 +137,11 @@ class Motion:
         if self.strike >= 0:
             # Squeeze, open, throw the mass forward, collapse, recover.
             self.rise, self.lean, self.reach, self.gape, self.pitch = [
-                (-6.4, -10, .3, 0, .045), (4.28, -11.6, -2.3, 1.15, .13), (-1.04, 11.25, 7.64, 1.22, -.064),
-                (-7.7, 10.3, 6.73, 0, -.028), (.48, .68, .4, 0, .025)][self.strike]
+                (-6.4, -10, .3, 0, .045), (4.28, -8.8, -2.3, 1.15, .13), (-1.04, 8.35, 7.64, 1.22, -.064),
+                (-6.8, 8.85, 6.73, 0, -.028), (.48, .68, .4, 0, .025)][self.strike]
             self.sway = 0
         elif self.walk:
-            self.rise = .95*sin(2*t-.3)
+            self.rise = .48+.64*sin(2*t-.3)
             self.sway = 1.38*sin(t-.7)
             self.reach = .76*sin(t+.7)
             self.lean = 1.15*sin(t-.6)
@@ -156,15 +155,20 @@ class Motion:
             self.blink = round(phase*8) == 5
 
     @property
-    def head_advance(self):
-        return 4.55+self.lean
+    def crown(self):
+        return V((6.1+self.lean, self.sway, 23.15+self.rise))
 
     def deform(self, p, name, j):
+        if name.startswith("Eye"):
+            return self.crown+p
+        if name == "Mantle" and j >= 11:
+            # Carry the whole section with the bite, then bend toward the eyes.
+            t = (0, .21, .42, .62, .79, .91, 1)[j-11]
+            base = V((1.68+.53*self.reach, .58*self.sway, 14.8+.58*self.rise+1.52*self.gape))
+            return p+base.lerp(self.crown, t)-V((1.1*sin(pi*t), 0, 0))
         x, y, z = p
-        neck = name.startswith(("Stalk", "Eye"))
-        eye = name.startswith("Eye")
         arm = name in ("Arm", "Socket")
-        w = 1 if eye else unit((z-3)/15.5)
+        w = unit((z-3)/15.5)
         # Keep the roots embedded while letting tips bend independently.
         base = unit((14.8-sqrt(x*x+y*y))/4.2) if arm else 1
         if name == "Arm":
@@ -172,27 +176,21 @@ class Motion:
         if arm:
             w = min(.13, w)*base
         stretch = unit((z-1)/7)*base
-        if neck:
-            x += self.head_advance*w**1.32
-            z += (self.rise+1.76)*w
+        # Taper from the shoulders down to the trailing arm sockets.
+        tail = unit(-x/10)*base
+        z *= 1-.21*tail
+        y *= 1-.09*tail
+        x -= 1.95*tail
+        pitch = self.pitch*x*stretch
+        x += stretch*(2.32*unit(x/5)+1.54*w)
+        if self.strike in (2, 3):
+            weight = unit((z+2)/9) if not arm else .68
+            x += self.reach*base*(.32+.68*unit((x+9)/16))*weight
         else:
-            # Lengthen the skirt towards the tail and draw the nape up and
-            # forward. The upper jaw and chin project past the planted feet.
-            tail = unit(-x/10)*base
-            z *= 1-.37*tail
-            y *= 1-.14*tail
-            x -= 3.22*tail
-            pitch = self.pitch*x*stretch
-            x += stretch*(2.32*unit(x/5)+1.54*w)
-            if self.strike in (2, 3):
-                # Forward shear increases from the trailing skirt to the bite.
-                weight = unit((z+2)/9) if not arm else .68
-                x += self.reach*base*(.26+.74*unit((x+9)/16))*weight
-            else:
-                x += self.reach*stretch*(.68+.34*unit(x/7))
-            if self.strike in (0, 3):
-                w *= .68
-            z += (self.rise+1.25)*w + pitch
+            x += self.reach*stretch*(.68+.34*unit(x/7))
+        if self.strike in (0, 3):
+            w *= .68
+        z += (self.rise+1.25)*w + pitch
         y *= 1-.022*self.rise*min(1, w*2)*(1-w)
         if self.strike == 2:
             z += .45
@@ -207,29 +205,10 @@ def pose(row_name, phase):
         bpy.data.batch_remove(old+[obj.data for obj in old if obj.data])
     root.location.x = .082+{2: .097, 3: .085}.get(motion.strike, 0)
     body()
-    yaw = bpy.data.objects.new("Look", None)
-    bpy.context.collection.objects.link(yaw)
-    yaw.parent = root
-    yaw.location.x = .094*motion.head_advance
-    motion.yaw = yaw
-    # Keep both pupils legible in profile. Cosine is continuous at the turn seam.
-    driver = yaw.driver_add("rotation_euler", 2).driver
-    var = driver.variables.new()
-    var.name = "turn"
-    var.type = 'TRANSFORMS'
-    var.targets[0].id = root
-    var.targets[0].transform_type = 'ROT_Z'
-    driver.expression = "-.59*cos(turn)"
-    for s in [-1, 1]:
-        stalk(s)
-    for obj in root.children:
-        if obj.name.startswith(("Stalk", "Eye")):
-            obj.parent = yaw
-            obj.location.x = -yaw.location.x
+    for s in (-1, 1):
+        eye(V((0, 2.6*s, 0)), s)
     for i in range(8):
         arm(i)
-    motion.base_light = pink.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"]
-    motion.base_light.default_value = .74
 
 
 def lip(a, upper=False):
@@ -245,7 +224,7 @@ def lip(a, upper=False):
 def body():
     # Rings 6 to 9 fold inside the face to form the throat. On the back
     # the same rings fan out into the uninterrupted slope of the mantle.
-    rings = [[] for _ in range(13)]
+    rings = [[] for _ in range(18)]
     bands = []
     for i, a in enumerate(angles(80)):
         u = V((cos(a), sin(a), 0))
@@ -254,43 +233,48 @@ def body():
         line = [(4, 1), (7.9, 1.4), (9.1, 3.5), (9.15, 5.6), (8.8, 6.6)]
         pts = [V(((r+.6)*cos(a)-.42, .89*r*sin(a), z)) for r, z in line]
         pts += [lo-.75*u-V((0, 0, .9)), lo, lo-(.65+4*motion.gape)*front*u, hi-(.65+4*motion.gape)*front*u, hi,
-                V((6.5*cos(a)-.15, 5.9*sin(a), 10.7+(2.4+4.5*motion.gape)*front)),
-                V((4.4*cos(a)-.3, 4.3*sin(a), 13.5+motion.gape*2.88*front)), V((1.5*cos(a), 1.7*sin(a), 14.8))]
+                V((6.5*cos(a)-.15, 5.9*sin(a), 10.7+(2.4+4.5*motion.gape)*front))]
+        # A single continuous surface from the mantle through the neck.
+        # Only the two cups immediately under the eyes part at the top.
+        for rx, ry, z in [(6.35, 6.13, 0), (4.18, 4.65, 0), (3.23, 4.16, 0),
+                          (2.96, 4.08, 0), (2.82, 4.42, -.16), (2.55, 5, -.5), (1.9, 4.5, -.6)]:
+            pts.append(V((rx*cos(a), ry*sin(a), z-.46*cos(a))))
         blend = min(1, max(0, (cos(a)-.08)/.31))
         for j in range(5, 11):
-            r = [8.25, 7.95, 7.65, 7.3, 6.9, 6.2][j-5]
-            back = V((r*cos(a)-.64, .91*r*sin(a), 7.4+.85*(j-5)))
+            r = [8.5, 8.35, 8.1, 7.85, 7.4, 6.75][j-5]
+            back = V((r*cos(a)-.64, .96*r*sin(a), 7.4+1.12*(j-5)))
             pts[j] = back.lerp(pts[j], blend)
         for j, (ring, p) in enumerate(zip(rings, pts)):
             # Rounded rolls on the mantle, separated by narrow runnels.
             b = a+.12*sin(1.3*p.z+a)
             roll = (.5+.5*cos(7*b))**.35
             depth = (.85+.26*cos(3*b))*(roll-.3)+.16*cos(15*b+p.z)
-            p += u * depth * (1-.85*blend)*min(1, j/3)
+            p += u * depth * (1-.85*blend)*min(1, j/3)*unit((17-j)/6)
+            if j >= 11:
+                # Pinched channels wander up the shared trunk and fade under the lids.
+                b = a+.135*sin(1.53*j+3*a)
+                rib = (.5+.5*cos(12*b))**.5
+                p += u*(rib-.59)*(1.1+.24*cos(5*a))*unit((17-j)/2)
+                p.z += .18*sin(5*a+j)
             ring.append(p)
         if cos(a+pi/80) > .38:
             for j in [6, 7, 8]:
                 bands.append((j, i, black))
     mount("Mantle", rings, blue, 2, bands)
-    # Extra round bulges nest inside the flank until the back turns into view.
-    for x, y, z, radius in [(-5, -2, 10.8, 3.5), (-4.4, 3.2, 10.3, 3.12),
-                             (-7.7, 1.4, 7.4, 2.35), (-6.1, -4.7, 7.6, 2.12),
-                             (-1.8, -5.6, 9.4, 1.9), (-1.3, 5.9, 8.9, 2.15),
-                             (-4.1, 1.1, 13.2, 1.55), (-6.7, -3.8, 9.7, 1.23)]:
-        oval("Nodule", (x, y, z), (radius, radius, radius), blue, 18)
     for k in range(7):
-        a = pi+(k-3)*.574
+        a = pi+(k-3)*(.56-.048*motion.gape)
         path = []
-        for d, z, w in [(4, 9, .48), (8.47, 6.4, 1.46), (7.42, 8.4, 1.78), (6.14, 10.8, 2.18),
-                            (4.8, 12.6, 1.5), (3.2, 13.5, 1.13), (1, 13, .45)]:
+        for d, z, w in [(4, 9, .48), (8.47, 6.4, 1.46), (7.42, 8.4, 1.78), (6.36, 11.8, 2.38),
+                            (5.1, 13.6, 1.92), (3.2, 14.1, 1.24), (1, 13, .45)]:
             b = a+.13*sin(.93*z+k)
-            path.append(((d*cos(b)-.55, .89*d*sin(b), z-.6*cos(k*4)), w*(1+.21*cos(k*4))))
+            path.append(((d*cos(b)-.55, .89*d*sin(b), z-.6*cos(k*4)), w*(1+.16*cos(k*4))))
         tube("Pleat", path, blue, 16, (0, 1, 0))
     # Clusters of unequal blisters on the mantle and tail.
-    for a, z, d, r in [(3.55, 10.8, 7.24, 2.19), (2.74, 9.5, 7.88, 1.82),
-                       (3.21, 7.1, 9.22, 1.48), (1.96, 10.9, 6.92, 1.48),
-                       (4.42, 9.8, 7.31, 1.68), (3.83, 7.2, 8.6, 1.31)]:
-        for offset, dz, dr, size in [(0, 0, 0, 1), (.18, -.51, .81, .47), (-.14, .69, .74, .3)]:
+    for a, z, d, r in [(3.49, 11.65, 7.2, 2.7), (2.74, 10.4, 8.03, 2.28),
+                       (3.12, 7.8, 9.22, 1.55), (1.96, 11.4, 7.5, 1.99),
+                       (4.42, 10.8, 7.77, 1.82), (3.83, 7.7, 8.78, 1.55),
+                       (2.94, 13.42, 5.85, 1.82), (4.03, 13, 6.49, 1.45)]:
+        for offset, dz, dr, size in [(0, 0, 0, 1), (.25, -.53, 1.02, .53), (-.23, .89, 1.02, .34)]:
             b = a+offset
             p = ((d+dr)*cos(b)-.6, .9*(d+dr)*sin(b), z+dz)
             oval("Bead", p, (size*r, size*r, size*r), blue, 16)
@@ -301,11 +285,11 @@ def body():
                  (r, r, r*1.11), blue, 12)
     for side in (-1, 1):
         for i in range(3):
-            a = side*(.25+.34*i)
+            a = side*(.25+.29*i)
             p = lip(a, True)
-            tube("Brow", [((.5, side*1.64, 13), 1.2), ((2.4, side*(1.2+1.45*i), 14.3-i*.9+motion.gape*2.8), .91),
-                          ((5*cos(a), 5.47*sin(a), 13.86-.92*i+motion.gape*3.66), 1.02),
-                          (p-V((2.4*cos(a), sin(a), -.4)), .69), (p-V((.4, 0, 0)), .29)], blue)
+            tube("Brow", [((1.8, side*1.64, 14), 1.2), ((3.12, side*(1.13+1.25*i), 15.25-i*.9+motion.gape*2.8), 1.06),
+                          ((5.3*cos(a), 6.5*sin(a), 13.86-.75*i+motion.gape*3.66), 1.02),
+                          (p-V((2.1*cos(a), .56*sin(a), -.4)), .69), (p-V((.4, 0, 0)), .29)], blue)
     aa = [-1.22+i*.061 for i in range(41)]
     tube("Pout", [(lip(a), .71+.14*cos(16*a)) for a in aa], blue)
     for sign in (-1, 1):
@@ -327,33 +311,6 @@ def body():
         p = lip(a)
         mount("Fang", [[p+V((r*f*cos(t)+.65*b, r*f*sin(t)+.36*b*sin(a), b*h+.27))
                        for t in angles(12)] for b, f in [(0, 1), (.4, .91), (.8, .4), (1, .04)]], enamel)
-
-
-def stalk(s):
-    y = 2.71*s
-    path = [(-1, 9, 3.7), (-.72, 12.4, 3.3), (-.55, 13.8, 2.87), (-.48, 15.2, 2.29),
-            (.22, 16.8, 1.86), (.94, 18.05, 1.88), (1.64, 18.66, 2.38),
-            (2.14, 19.35, 2.58), (2.32, 19.73, 2.4), (2.32, 19.75, 1.91)]
-    rings = []
-    for j, (x, z, r) in enumerate(path):
-        ring = []
-        for a in angles(56):
-            flutes = .36*sin(7*a+.98*sin(z)+s)+.12*cos(12*a+.7*z)
-            d = r+flutes*(1 if j < 7 else .27)
-            ring.append((x+d*cos(a), y*min(1, .77+.055*(z-14))+d*sin(a),
-                         z-.51*cos(a)-.12*sin(4*a)))
-        rings.append(ring)
-    mount("Stalk", rings, blue)
-    for i in range(3):
-        a = s*(1.72+.61*i)
-        ridge = []
-        for j in range(1, 7):
-            x, z, d = path[j]
-            b = a+.23*sin(z*1.44+i)
-            ridge.append(((x+(d-.25)*cos(b), y*min(1, .77+.055*(z-14))+(d-.25)*sin(b),
-                           z-.49*cos(b)), [0, .65, .79, .52, .48, .31, .22][j]))
-        tube("Stalk fold", ridge, blue, 12, (1, 0, 0))
-    eye(V((2.5, y, 20.48)), s)
 
 
 def eye(p, s):
@@ -382,14 +339,17 @@ def eye(p, s):
             if 10 <= j<15:
                 bands.append((j, i, red if j<12 else black))
         rings.append(ring)
-    # Fleshy cup covering the back two thirds with a rolled wet rim.
+    # A rolled cup under each eye leaves the warm globe visible over the back.
+    up = V((.46, .036*s, 1)).normalized()
+    across = V((-up.y, up.x, 0)).normalized()
+    back = up.cross(across)
     lid = []
-    for angle, radius in [(.04, 2.46), (.47, 2.51), (.97, 2.55), (1.42, 2.55),
-                          (1.77, 2.49), (1.9, 2.63), (2.0, 2.58), (2.05, 2.29)]:
+    for angle, radius in [(.04, 2.59), (.43, 2.62), (.79, 2.61), (1.06, 2.59),
+                          (1.22, 2.56), (1.33, 2.74), (1.44, 2.68), (1.49, 2.31)]:
         ring = []
         for a in angles(40):
-            theta = angle-(.135+.39*sin(a))*unit(angle-.8)+.047*sin(5*a)
-            normal = (cos(a)*u+sin(a)*v)*sin(theta)-f*cos(theta)
+            theta = angle+.12*sin(a)*unit((angle-.6)*1.5)+.044*sin(5*a)
+            normal = (cos(a)*across+sin(a)*back)*sin(theta)-up*cos(theta)
             ring.append(p+1.035*radius*normal)
         lid.append(ring)
     mount("Eye hood", lid, blue)
@@ -403,11 +363,11 @@ def arm(i):
     u, v = V((cos(a), sin(a), 0)), V((-sin(a), cos(a), 0))
     # Long and short curls alternate around the foot. Distances are
     # measured along the radial axis, then offset across the arm.
-    path = [(6.1, 0, 4.36, 2.4), (9.1, 0, 4, 2.52), (10.8, -.3, 3.32, 2.27),
+    path = [(6.1, 0, 4.36, 2.4), (9.1, 0, 4, 2.65), (10.8, -.3, 3.32, 2.41),
             (12.13, -1.58, 2.2, 1.96), (13.64, -1.59, 1.8, 1.72),
             (14.66, .98, 1.55, 1.49), (15.7, 2.63, 1.31, 1.18),
-            (17.04, 2.32, 1.12, .95), (18.1, -.38, 1.06, .75),
-            (19.5, -1.66, .94, .47), (20.88, -.59, .56, .055)]
+            (17.04, 2.32, 1.12, .95), (18.1, -.38, 1.15, .8),
+            (19.45, -2.3, 1, .51), (20.61, -.25, .68, .09)]
     # Rolled socket around the base of each arm.
     path_rim = []
     d = 8.48+1.08*abs(cos(a))-.39*cos(a)
@@ -423,6 +383,7 @@ def arm(i):
         sweep = (-1, 1, 1, -1, 1, -1, -1, 1)[i]
         d += tip*(.84*sin(4*i)-.66*cos(i))
         k = k*sweep*(1+.15*sin(i*5)) + tip*1.24*sin(4.1*i)
+        d -= (1.15+1.16*abs(cos(a)))*tip
         p = d*u+k*v
         if motion.walk:
             # Leading edge lifts, extends, plants, then drags the body over it.
@@ -457,136 +418,53 @@ def arm(i):
         else:
             p += (sin(motion.t+2*a-.55*j)-sin(2*a-.55*j))*tip*1.18*v
             z += .74*tip*(1-cos(motion.t))
+        if motion.strike == 2 and i in (1, 6):
+            p.x += 7*tip
+            z += 10.8*tip
         if motion.strike == -1:
             z += max(0, p.length-20.2)*.29
+        if motion.strike != 1 or i not in (1, 6):
+            z += 1.48*sin(pi*tip)-.52*tip
         curl.append((p+V((0, 0, z)), radius))
     tube("Arm", curl, pink)
-
-
-def smooth(value):
-    t = unit(value)
-    return t*t*(3-2*t)
-
-
-def pivot_z(points, angle):
-    x, y = points[:, 0].copy(), points[:, 1].copy()
-    points[:, 0] = x*cos(angle)-y*sin(angle)
-    points[:, 1] = y*cos(angle)+x*sin(angle)
 
 
 def turn_pose(scene):
     """Repose from the authored mesh each time, including out-of-order renders."""
     heading = (-root.parent.rotation_euler.z) % tau
-    away = heading - 1.5*pi
-    side = 1 if away < 0 else -1
-    # The kit adds its heading bias before this callback. The visible range
-    # here begins past the last approved profile at 159 degrees.
-    arc = 110.9 - abs(away)*180/pi
-    rear = smooth(arc/49)
-    center = smooth((arc-61)/46)
-    look = smooth(arc/37)
-    if not rear and not getattr(motion, "reset", False):
-        return
-    motion.reset = bool(rear)
-    motion.base_light.default_value = .74+.25*rear
-    # Differential twist lets the eyes lead the mouth around the corner.
-    corner = .46+.58*smooth((arc-39)/39)
-    jaw = side*look*corner*(1-center**4)
-    if motion.gape:
-        jaw += side*.32*smooth((arc-57)/27)*(1-center**5)
-    aim = side*(.92+.86*smooth((arc-28)/58))*look*(1-.57*center**5)
-    old_yaw = -.59*cos(heading)
-    pivot = .94*motion.head_advance
-    for obj, name, rest, raw, n in motion.parts:
-        points = rest.copy()*10
+    front = sin(heading)
+    # Counter foreshortening as the head comes toward the camera.
+    lift = 2.1*front-1.18*front**2
+    if motion.strike == 1:
+        lift = -.4+.18*front
+    elif motion.strike in (2, 3):
+        lift = 4.2*front+(.9 if motion.strike == 3 else 5.4)*max(front, 0)**5
+    yaw = -.59*cos(heading)*max(-1, min(1, 4.3*front))
+    for obj, name, rest, n in motion.parts:
+        points = rest.copy()
         x, y, z = points.T
-        if name == "Nodule":
-            obj.hide_render = rear == 0
-            if not rear:
-                continue
-            # Grow out of the mass, never above it.
-            points *= .62+.38*rear
-            z += rear*.73
-        if name.startswith(("Stalk", "Eye")):
-            eye = name.startswith("Eye")
-            s = 1 if raw[:, 1].mean() > 0 else -1
-            upper = np.clip((raw[:, 2]-10)/8.5, 0, 1) if not eye else 1
-            # Rebuild the centreline independently from the fluted profile.
-            cx = (2.5+motion.head_advance if eye else
-                  np.interp(raw[:, 2], [9, 12.4, 13.8, 15.2, 16.8, 18.05, 19.75],
-                            [-1, -.72, -.55, -.48, .22, .94, 2.32]) +
-                  motion.head_advance*np.clip((raw[:, 2]-3)/15.5, 0, 1)**1.32)
-            cy = s*2.71+motion.sway
-            cz = 22.24+motion.rise+(.45 if motion.strike == 2 else 0)
-            # Bend about each socket instead of swinging one stalk through
-            # the other when the character looks back over its shoulder.
-            x -= cx
-            y -= cy
-            if eye:
-                z -= cz
-                tilt = .78*center**3
-                x[:], z[:] = x*cos(tilt)-z*sin(tilt), x*sin(tilt)+z*cos(tilt)
-                z += cz
-                pivot_z(points, aim-old_yaw*look)
+        if name == "Mantle" or name.startswith("Eye"):
+            # Twist about each section's centre, keeping the two eyes together.
+            if name == "Mantle":
+                neck = points.reshape(-1, n, 3)[11:]
+                a = yaw*np.linspace(0, 1, len(neck))[:, None]
+                axis = neck.mean(axis=1, keepdims=True)
             else:
-                slim = 1-rear*(.44-.39*np.clip((raw[:, 2]-17)/2.5, 0, 1))
-                x *= slim
-                y *= slim
-            # Counter the stock yaw where the pair would overlap in profile.
-            x += cx-pivot
-            y += cy
-            pivot_z(points, old_yaw)
-            x += pivot
-            axis = side*(-1.02+.96*center)
-            offset = -s*3.14
-            reach = 1.35+motion.lean*.25
+                neck = points
+                a = yaw
+                axis = np.array(motion.crown)
+            dx, dy, _ = np.moveaxis(neck-axis, -1, 0)
+            neck[..., 0] = axis[..., 0]+dx*np.cos(a)-dy*np.sin(a)
+            neck[..., 1] = axis[..., 1]+dx*np.sin(a)+dy*np.cos(a)
+        if name not in ("Arm", "Socket"):
+            z += lift*(1 if name.startswith("Eye") else
+                       np.clip((z-4)/(motion.crown.z-5), 0, 1))
+        # A little breadth across the cheeks, tapering back to the neck.
+        if not name.startswith("Eye"):
+            breadth = .05+.075*front
             if motion.strike == 2:
-                reach += 2.1*(1-center)
-            tx = reach*upper-offset*sin(axis)
-            ty = motion.sway+offset*cos(axis)
-            separate = smooth(arc/34)
-            if motion.strike in (2, 3):
-                separate *= .68+.32*rear
-            x += separate*(tx-(cx-pivot)*cos(old_yaw)+cy*sin(old_yaw)-pivot)
-            y += separate*(ty-(cx-pivot)*sin(old_yaw)-cy*cos(old_yaw))
-            drop = 1.06+1.16*center
-            if motion.strike in (0, 3):
-                drop *= .4
-            z -= rear*(drop*upper+2.7*(1-upper))
-            if motion.strike in (2, 3):
-                z += 1.35*(1-center)*look*upper
-            x -= pivot
-            pivot_z(points, -old_yaw)
-            x += pivot
-        elif name in ("Arm", "Socket"):
-            # Broaden the footprint and separate the two near arms.
-            y *= 1+.095*rear
-            if name == "Arm":
-                tip = np.repeat(np.linspace(0, 1, 11), n)
-                y += np.sign(raw[:, 1].mean())*rear*tip*np.clip(-x/8, 0, 1)*1.78
-                z += np.maximum(0, np.hypot(x, y)-20.7)*.32*rear
-        else:
-            if name == "Pleat":
-                # Retract the lengthwise ridges into the back.
-                x *= 1-.42*rear
-                y *= 1-.42*rear
-                z *= 1-.42*rear
-            y *= 1+.095*rear
-            # Drop the shoulders into a low dome, keeping the outer fangs.
-            shrink = .235+.084*center
-            if motion.strike == 1:
-                shrink -= .058
-            if motion.strike in (2, 3):
-                shrink += .16*(1-rear)
-            if motion.strike in (0, 3):
-                shrink *= .73
-            z -= rear*shrink*np.maximum(0, z-4)
-            # Preserve the socket belt. Compress depth only above the arm roots.
-            height = np.clip((raw[:, 2]-4)/4, 0, 1)
-            x *= 1-rear*(.135+.29*center)*height*np.clip((x+9)/8, .16, 1)
-            if name in ("Mantle", "Pout", "Brow", "Fang", "Snarl", "Tongue", "Canine"):
-                twist = jaw*np.clip((raw[:, 2]-4)/4, 0, 1)*np.clip((raw[:, 0]+1)/4, 0, 1)
-                a, b = np.cos(twist), np.sin(twist)
-                x[:], y[:] = a*x-b*y, b*x+a*y
+                breadth += .09*max(0, front)**5
+            y *= 1+breadth*np.clip((motion.crown.z+lift-z-3)/5, 0, 1)
+        x *= .92
         obj.data.vertices.foreach_set("co", (points*.1).astype(np.float32).ravel())
         obj.data.update()
