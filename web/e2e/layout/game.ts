@@ -1024,6 +1024,23 @@ export const openBrukwarIntro = async (page: Page): Promise<boolean> => {
   return true;
 };
 
+/** Brukkarg's talk after a wave, or the lost wave's result with his line (`brukkargTalkPreview.ts`). */
+export const openBrukkargTalk = async (page: Page, wave: number, kind: "beaten" | "lost" | "gloat", look: "modern" | "classic"): Promise<boolean> => {
+  const opened = await page.evaluate(
+    ([n, what, which]) => {
+      const open = (globalThis as Record<string, unknown>)["__brukkargTalk"];
+      if (typeof open !== "function") return false;
+      const shut = (open as (wave: number, kind: string, look: string) => unknown)(n, what, which);
+      (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+      return typeof shut === "function";
+    },
+    [wave, kind, look] as const,
+  );
+  if (!opened) return false;
+  await page.locator(kind === "gloat" ? ".wave-result__next" : ".inferno-popup--brukkarg .btn").first().waitFor({ timeout: 10_000 });
+  return true;
+};
+
 export const openBrukwarBoard = async (page: Page): Promise<boolean> => {
   const opened = await page.evaluate(() => {
     const open = (globalThis as Record<string, unknown>)["__brukwarBoardPreview"];

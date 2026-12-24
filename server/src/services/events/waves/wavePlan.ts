@@ -1,6 +1,7 @@
 import { CATAPULT_WARN_TICKS, RAID_MAX_SECONDS, catapultBomb, ticks, type RaidEvent, type Roster } from "../../../game-rules/combat/index.js";
 import { RAID_MAP_WIDTH } from "../../raids/raidArmy.js";
 import { raidLanding } from "../../raids/raidPlan.js";
+import { harderGroup } from "./waveTalk.js";
 import type { WaveChampionGroup, WaveEventDefinition } from "./waveTypes.js";
 
 /**
@@ -56,6 +57,8 @@ export interface WavePlanInput {
    * shots (`WaveEventDefinition.catapult`). Absent: the wave comes without them.
    */
   readonly townHall?: number;
+  /** The player trash talked the boss: every group one step stronger (`waveTalk.ts`). */
+  readonly harder?: boolean;
 }
 
 export interface WavePlan {
@@ -72,8 +75,9 @@ export interface WavePlan {
 
 /** The plan of wave `wave`, or null for a wave the event does not have. */
 export const planWave = (input: WavePlanInput): WavePlan | null => {
-  const groups = input.event.waves[input.wave - 1];
-  if (!groups) return null;
+  const table = input.event.waves[input.wave - 1];
+  if (!table) return null;
+  const groups = input.harder ? table.map(harderGroup) : table;
   const turn = (((Math.trunc(input.quarter) % 4) + 4) % 4) * 90;
   const champions = input.champions ?? championRaidEvent;
   const events: RaidEvent[] = [];

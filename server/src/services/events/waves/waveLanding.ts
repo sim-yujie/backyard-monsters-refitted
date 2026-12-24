@@ -12,6 +12,7 @@ import type { RaidFightOutcome } from "../../raids/raidFight.js";
 import { waveEventForRun } from "./waveRuns.js";
 import { waveBeaten } from "./wavePlan.js";
 import { waveProgressStore } from "./waveProgress.js";
+import { nextIsHarder, openTalk, talkAfterLoss } from "./waveTalk.js";
 import type { WaveResult } from "./waveTribe.js";
 
 /**
@@ -31,13 +32,15 @@ export interface WavePlanRecord {
   readonly run: string;
   readonly wave: number;
   readonly surrendered?: boolean;
+  /** Fought at the harder strength, decided as the wave started (`waveTalk.ts`). */
+  readonly harder?: true;
 }
 
 /** The wave a raid's plan is for, or null. */
 export const wavePlanOf = (plan: unknown): WavePlanRecord | null => {
   const wave = (plan as { wave?: Partial<WavePlanRecord> } | null | undefined)?.wave;
   if (!wave || typeof wave.event !== "string" || typeof wave.run !== "string" || !Number.isInteger(wave.wave)) return null;
-  return { event: wave.event, run: wave.run, wave: Number(wave.wave), surrendered: wave.surrendered === true };
+  return { event: wave.event, run: wave.run, wave: Number(wave.wave), surrendered: wave.surrendered === true, ...(wave.harder === true ? { harder: true as const } : {}) };
 };
 
 const levelOf = (building: { l?: unknown } | undefined): number => Math.max(1, Math.floor(Number(building?.l) || 1));
@@ -120,9 +123,15 @@ export const landWave = async (
     }
   } else {
     await store.lose(tx, userid, record.run);
+    // Lost while harder: the waves go back to normal unless the player says "Bring it on!".
+    const talk = record.harder ? talkAfterLoss(event, await store.read(tx, userid, record.run), record.wave) : null;
+    if (talk) await store.setTalk(tx, userid, record.run, talk);
   }
   const progress = await store.read(tx, userid, record.run);
   const next = progress.beaten >= event.waves.length ? null : progress.beaten + 1;
+  // A late landing of a wave already counted opens no talk of its own.
+  const open = openTalk(event, progress);
+  const talk = open?.wave === record.wave && (beaten ? counted : true) ? open.kind : undefined;
   logger.info("Wave {wave} of {eventKey} {how} for userid {userid}", {
     event: "wave-event-wave",
     wave: record.wave,
@@ -137,6 +146,7 @@ export const landWave = async (
     glimmers,
     totem: totem?.level ?? 0,
     cleared,
+    harder: record.harder === true,
   });
   return {
     event: record.event,
@@ -151,5 +161,7 @@ export const landWave = async (
     glimmers,
     ...(totem ? { totem } : {}),
     ...(cleared ? { cleared: true as const } : {}),
+    ...(talk ? { talk } : {}),
+    ...(next !== null && nextIsHarder(event, progress) ? { nextHarder: true as const } : {}),
   };
 };

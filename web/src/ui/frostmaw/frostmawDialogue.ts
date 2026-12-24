@@ -8,12 +8,31 @@ import {
   type WastelandEndMoment,
 } from "@/game/raid/frostmawLines";
 import type { FrostmawSaying } from "@/game/raid/frostmawVoice";
-import { speakerDialogue } from "@/ui/inferno/DescentScreens";
+import { speakerDialogue, type SpeakerAnswer } from "@/ui/inferno/DescentScreens";
 import type { Popup } from "@/ui/Popup";
 import { frostmawFace } from "./FrostmawSays";
 
 /** Which of the two answers the player picked after a Wasteland battle. */
 export type FrostmawAnswerPick = keyof FrostmawAnswers;
+
+/**
+ * The player's two answers as buttons: the trash talk red with its warning
+ * sign and glowing edge, then the polite one. Brukkarg's talk between his
+ * waves uses the same pair (`ui/waves/brukkargTalk.ts`).
+ */
+export const talkAnswers = (words: FrostmawAnswers, onAnswer: (pick: FrostmawAnswerPick) => void): readonly SpeakerAnswer[] => [
+  {
+    label: words.trash,
+    icon: "warning",
+    className: "btn--primary frostmaw-answer frostmaw-answer--trash",
+    onPick: () => onAnswer("trash"),
+  },
+  {
+    label: words.polite,
+    className: "btn--primary frostmaw-answer frostmaw-answer--polite",
+    onPick: () => onAnswer("polite"),
+  },
+];
 
 /**
  * Frostmaw's word after a Frozen Wasteland battle (owner, 12 Dec 2026: "after
@@ -35,21 +54,7 @@ export const frostmawDialogue = (
   onClose: () => void = () => {},
 ): Popup => {
   const moment = saying.moment;
-  const reply = isClearMoment(moment)
-    ? [
-        {
-          label: FROSTMAW_ANSWERS[moment].trash,
-          icon: "warning" as const,
-          className: "btn--primary frostmaw-answer frostmaw-answer--trash",
-          onPick: () => onAnswer("trash"),
-        },
-        {
-          label: FROSTMAW_ANSWERS[moment].polite,
-          className: "btn--primary frostmaw-answer frostmaw-answer--polite",
-          onPick: () => onAnswer("polite"),
-        },
-      ]
-    : FROSTMAW_LOST_REPLY;
+  const reply = isClearMoment(moment) ? talkAnswers(FROSTMAW_ANSWERS[moment], onAnswer) : FROSTMAW_LOST_REPLY;
   return speakerDialogue(
     host,
     { name: saying.speaker, portrait: frostmawFace(saying.hidden), words: saying.lines, reply, className: "inferno-popup--frostmaw" },

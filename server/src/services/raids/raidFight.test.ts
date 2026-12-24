@@ -8,7 +8,7 @@ import { RAID_AFTER_LAST_WAVE_SECONDS, RAID_MAX_SECONDS, RAID_QUIET_SECONDS, tic
 import { raidSpawnsUntilOf } from "../../game-rules/combat/replay.js";
 import { WAVE_WIN_HEALTH, planWave, waveBeaten } from "../events/waves/wavePlan.js";
 import { waveEventByKey } from "../events/waves/waveEvents.js";
-import { fightRaid, fightSecondsOf } from "./raidFight.js";
+import { fightRaid, fightSecondsOf, raidRanks } from "./raidFight.js";
 import { planRaid } from "./raidPlan.js";
 import { TROJAN_LAST_SPAWN_TICK, trojanArmy, trojanDoorPoint } from "./trojanArmy.js";
 
@@ -334,5 +334,14 @@ describe("Brukkarg's catapult in a wave", () => {
     }
     expect(spared).toBeGreaterThan(0);
     for (const id of Object.keys(leftWith!.health)) expect(health[id]).toBeDefined();
+  });
+});
+
+describe("a wave's ranked Pokeys (Brukkarg War's harder waves)", () => {
+  const pokeys = (rank?: number): RaidEvent => ({ kind: "raid", t: 0, x: 0, y: 0, r: 0, monsters: { C1: 5 }, level: 3, ...(rank ? { rank } : {}) });
+  test("their rank reaches the battle, so they can swarm; no other raid names a rank", () => {
+    expect(raidRanks([pokeys(1), pokeys()])).toEqual({ C1: 1 });
+    expect(raidRanks([pokeys()])).toEqual({});
+    expect(raidRanks([{ ...pokeys(2), monsters: { C2: 5 } }])).toEqual({});
   });
 });

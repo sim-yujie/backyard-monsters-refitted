@@ -661,6 +661,8 @@ export class AttackSession {
         seed: this.seed,
         ...defence,
         raid: true,
+        // Only a wave's ranked Pokeys (`raidRanks`), as the server fought it.
+        ranks: this.target.roster.ranks ?? {},
         ...(this.raidSpawnsUntil > 0 ? { raidSpawnsUntil: this.raidSpawnsUntil } : {}),
       }));
       this.phase = "loaded";

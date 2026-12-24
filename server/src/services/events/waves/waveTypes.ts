@@ -114,6 +114,12 @@ export interface WaveEventDefinition {
   readonly waves: WaveTable;
   /** The catapult shots of its waves; absent: none (every event but Brukkarg War). */
   readonly catapult?: readonly WaveCatapult[];
+  /**
+   * The beaten waves after which its boss talks and the player may trash talk
+   * him into harder waves (`waveTalk.ts`); absent: never (every event but
+   * Brukkarg War).
+   */
+  readonly talkAfter?: readonly number[];
   /** One prize per wave, the same length as {@link waves}. */
   readonly prizes: readonly WavePrize[];
   /** The decoration the event's totem is (WMI1 121, WMI2 131), kept at its level in storage (`decor.ts`). */

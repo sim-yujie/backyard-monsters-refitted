@@ -43,7 +43,7 @@ const { readOpenRaid, recordRaidScreen, FIGHT_GRACE_SECONDS } = await import("..
 const { lastActionKey, lastSeenKey } = await import("../../user/online.js");
 const { memoryCoinStore, useCoinStore } = await import("../eventCoins.js");
 const { RULES_VERSION } = await import("../../defences/rulesVersion.js");
-const { startNextWave, surrenderWave, readWaveStatus } = await import("./waveFight.js");
+const { answerWaveTalk, startNextWave, surrenderWave, readWaveStatus } = await import("./waveFight.js");
 const { memoryWaveProgressStore, useWaveProgressStore } = await import("./waveProgress.js");
 const { setWaveRuns, runId } = await import("./waveRuns.js");
 
@@ -306,4 +306,70 @@ describe("a wave through the raid machinery", () => {
     },
     FIGHT_TIMEOUT_MS
   );
+});
+
+describe("Brukkarg's talk between his waves (owner, 24 Dec 2026)", () => {
+  const WAR = { ...RUN, event: "brukwar" };
+  const run = runId(WAR);
+  const key = `${USER}:${run}`;
+  const answer = (wave: number, said: "trash" | "polite", now: number, id = run) => answerWaveTalk(em, user, { run: id, wave, answer: said }, now);
+  /** The first group's level and rank of a started wave. */
+  const strength = (start: Awaited<ReturnType<typeof startNextWave>>) => {
+    const group = start.fight.events.find((event) => Object.keys(event.monsters).length > 0)!;
+    return { level: group.level, rank: group.rank ?? 0 };
+  };
+  const giveUp = async (start: Awaited<ReturnType<typeof startNextWave>>, now: number) => {
+    at(now);
+    await present(now);
+    return (await surrenderWave(em, user, start.raid.id, 80, now)).wave!;
+  };
+
+  beforeEach(() => setWaveRuns([WAR]));
+
+  test("the trash talk makes wave 6 harder; nothing sent in the fight changes it; a loss asks again", async () => {
+    progress.rows.set(key, { beaten: 5, lost: 0 });
+    expect((await readWaveStatus(em, USER, NOW))?.harder).toBe(false);
+    expect(await answer(5, "trash", NOW)).toMatchObject({ taken: true, wave: { next: 6, harder: true } });
+    // A repeat, or a change of mind, is not taken.
+    expect(await answer(5, "polite", NOW)).toMatchObject({ taken: false, wave: { harder: true } });
+    const start = await startNextWave(em, user, NOW, RULES_VERSION);
+    expect(start.wave).toMatchObject({ next: 6, harder: true });
+    expect(strength(start)).toEqual({ level: 3, rank: 1 });
+    expect(await answer(6, "polite", NOW + 1)).toMatchObject({ taken: false });
+    // Lost while harder: his own talk, normal until answered.
+    const lost = await giveUp(start, NOW + 4);
+    expect(lost).toMatchObject({ beaten: false, talk: "lost", next: 6 });
+    expect(lost.nextHarder).toBeUndefined();
+    expect(await answer(6, "trash", NOW + 5)).toMatchObject({ taken: true, wave: { harder: true } });
+    const again = await startNextWave(em, user, NOW + 5, RULES_VERSION);
+    expect(strength(again)).toEqual({ level: 3, rank: 1 });
+    expect(await giveUp(again, NOW + 9)).toMatchObject({ talk: "lost" });
+    expect(await answer(6, "polite", NOW + 10)).toMatchObject({ taken: true, wave: { harder: false } });
+    const easy = await startNextWave(em, user, NOW + 10, RULES_VERSION);
+    expect(easy.wave.harder).toBe(false);
+    expect(strength(easy)).toEqual({ level: 2, rank: 0 });
+    // Lost on normal: he only gloats, no answer waits.
+    expect((await giveUp(easy, NOW + 14)).talk).toBeUndefined();
+    expect(await answer(6, "trash", NOW + 15)).toMatchObject({ taken: false });
+  }, FIGHT_TIMEOUT_MS);
+
+  test("never answered: the next wave is normal, and a late answer is not taken", async () => {
+    progress.rows.set(key, { beaten: 10, lost: 0, talk: { at: 5, harder: true } });
+    const start = await startNextWave(em, user, NOW, RULES_VERSION);
+    expect(start.wave).toMatchObject({ next: 11, harder: false });
+    expect(await answer(10, "trash", NOW + 1)).toMatchObject({ taken: false, wave: { harder: false } });
+  }, FIGHT_TIMEOUT_MS);
+
+  test("another run, another wave and another event's waves take no answer; a new run starts normal", async () => {
+    progress.rows.set(key, { beaten: 5, lost: 0 });
+    await expect(answer(5, "trash", NOW, "brukwar-1")).rejects.toMatchObject({ data: { reason: "noEvent" } });
+    expect(await answer(10, "trash", NOW)).toMatchObject({ taken: false });
+    await answer(5, "trash", NOW);
+    setWaveRuns([{ ...WAR, startsAt: NOW - 30 }]);
+    expect(await readWaveStatus(em, USER, NOW)).toMatchObject({ beaten: 0, harder: false });
+    setWaveRuns([RUN]);
+    progress.rows.set(`${USER}:${runId(RUN)}`, { beaten: 5, lost: 0, talk: { at: 5, harder: true } });
+    await expect(answer(5, "trash", NOW, runId(RUN))).rejects.toMatchObject({ data: { reason: "noEvent" } });
+    expect((await startNextWave(em, user, NOW)).wave.harder).toBe(false);
+  }, FIGHT_TIMEOUT_MS);
 });
