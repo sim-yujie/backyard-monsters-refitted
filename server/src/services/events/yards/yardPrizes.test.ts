@@ -57,6 +57,16 @@ describe("Brukkarg War's prizes", () => {
     expect((await clears.read(em, 7)).total).toBe(1);
   });
 
+  test("the bonus yards pay 40, 60 and 80, once each, and never a second clear", async () => {
+    for (let beaten = 1; beaten <= 5; beaten++) await payYardPrizes(em, 7, RUN, brukwar, beaten, {}, NOW);
+    const before = coins.balances.get(7)!;
+    const paid = [];
+    for (const beaten of [6, 7, 8, 8]) paid.push(await payYardPrizes(em, 7, RUN, brukwar, beaten, {}, NOW));
+    expect(paid).toEqual([[{ yards: 6, glimmers: 40 }], [{ yards: 7, glimmers: 60 }], [{ yards: 8, glimmers: 80 }], []]);
+    expect(coins.balances.get(7)! - before).toBe(180);
+    expect((await clears.read(em, 7)).total).toBe(1);
+  });
+
   test("a later run clears again; Creature Carnage never clears", async () => {
     await payYardPrizes(em, 7, RUN, brukwar, 5, {}, NOW);
     await payYardPrizes(em, 7, "brukwar-1900990000", brukwar, 5, {}, NOW + 1_000_000);

@@ -39,7 +39,7 @@ export const SCRAMBLED: Readonly<Record<number, number>> = {
 };
 
 /** The defensive towers, each a level up in the copy where it has one to go to. */
-const LEVELLED: ReadonlySet<number> = new Set([20, 21, 22, 23, 25, 115, 118, 129, 132, 136, 137, 151]);
+export const LEVELLED: ReadonlySet<number> = new Set([20, 21, 22, 23, 25, 115, 118, 129, 132, 136, 137, 151]);
 /** Those that shoot: what the Root Towers are put among. */
 const SHOOTERS: ReadonlySet<number> = new Set([...LEVELLED].filter((type) => type !== 22));
 
@@ -66,8 +66,14 @@ interface Building extends JsonObject {
 
 const topLevel = (type: number): number => COSTS[type]?.costs.length ?? 1;
 
-/** One building of the copy: whole, idle and scrambled; the Town Hall and the towers a level up. */
-const scrambled = (stored: JsonObject): JsonObject => {
+/** How many levels up a copy's buildings go. */
+interface LevelsUp {
+  readonly towers: number;
+  readonly townHall: number;
+}
+
+/** One building of the copy: whole, idle and scrambled; the Town Hall and the towers `up` levels, to their last. */
+const scrambled = (stored: JsonObject, up: LevelsUp): JsonObject => {
   const out = { ...stored };
   for (const field of LEFT_BEHIND) delete out[field];
   const was = Number(stored.t);
@@ -79,7 +85,7 @@ const scrambled = (stored: JsonObject): JsonObject => {
   const level = Math.max(0, Math.trunc(Number(stored.l ?? (building ? 0 : 1))) || 0);
   if (LEVELLED.has(type) || type === TOWN_HALL) {
     // Never down: a level past the table (an old yard's) stays as it is.
-    out.l = Math.max(1, level, Math.min(topLevel(type), level + 1));
+    out.l = Math.max(1, level, Math.min(topLevel(type), level + (type === TOWN_HALL ? up.townHall : up.towers)));
   } else if (stored.l !== undefined || building) out.l = Math.max(1, level);
   return out;
 };
@@ -236,11 +242,19 @@ const withRootTowers = (yard: Record<string, unknown>, expansion: number): Recor
  * player's own. Its Teslas and Lasers fight as Brukkarg's by the yard's id
  * (`brukkargPowersOf`).
  */
-export const copyOfOwnYard = (template: SaveData, save: Record<string, unknown> | null | undefined): JsonObject => {
-  const loot = COPY_YARD_LOOT;
+export const copyOfOwnYard = (template: SaveData, save: Record<string, unknown> | null | undefined): JsonObject =>
+  scrambledCopy(template, save, { towers: 1, townHall: 1 }, COPY_YARD_LOOT);
+
+/** The yard in `save` copied over `template` as Brukkarg War's copies are, `up` levels stronger, holding `loot`. */
+export const scrambledCopy = (
+  template: SaveData,
+  save: Record<string, unknown> | null | undefined,
+  up: LevelsUp,
+  loot: Readonly<Record<"r1" | "r2" | "r3" | "r4", number>>
+): JsonObject => {
   const buildings: Record<string, unknown> = {};
   for (const [id, one] of Object.entries(structuredClone((save?.buildingdata ?? {}) as JsonObject))) {
-    buildings[id] = isBuilding(one) ? scrambled(one) : one;
+    buildings[id] = isBuilding(one) ? scrambled(one, up) : one;
   }
   return {
     ...(structuredClone(template) as JsonObject),

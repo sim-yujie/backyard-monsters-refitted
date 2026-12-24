@@ -363,6 +363,10 @@ describe("the table of yards", () => {
       "903": { mist: 0.03 },
       "904": { twinTesla: true, burningLaser: true, mist: 0.04 },
       "905": { twinTesla: true, burningLaser: true, mist: 0.025 },
+      // The bonus yards (owner, 24 Dec 2026): exactly as the fifth.
+      "916": { twinTesla: true, burningLaser: true, mist: 0.025 },
+      "917": { twinTesla: true, burningLaser: true, mist: 0.025 },
+      "918": { twinTesla: true, burningLaser: true, mist: 0.025 },
     });
     expect(brukkargPowersOf(904)?.mist).toBe(0.04);
     // Creature Carnage, a player's yard, nothing at all.

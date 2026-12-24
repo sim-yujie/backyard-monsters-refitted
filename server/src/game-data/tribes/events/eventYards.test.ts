@@ -28,7 +28,7 @@ const ALL = [...creatureCarnageBases, ...brukkargBases];
 describe("event yard ids", () => {
   test("ten Carnage yards 906-915, four Brukkarg yards 901-904, the copy yard 905", () => {
     expect(eventYardOrder("carnage")).toEqual(["906", "907", "908", "909", "910", "911", "912", "913", "914", "915"]);
-    expect(eventYardOrder("brukwar")).toEqual(["901", "902", "903", "904", "905"]);
+    expect(eventYardOrder("brukwar")).toEqual(["901", "902", "903", "904", "905", "916", "917", "918"]);
     expect(isCopyYardId("905")).toBe(true);
     expect(isCopyYardId("904")).toBe(false);
     expect(EVENT_OF_YARD.get("910")).toBe("carnage");

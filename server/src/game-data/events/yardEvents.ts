@@ -1,5 +1,5 @@
 import { BLACK_SPURTZ_TYPE, GOLD_SPURTZ_TYPE, SPURTZ_TYPE } from "../../config/SpurtzConfig.js";
-import type { YardEventKey } from "../tribes/events/index.js";
+import { mainYardCount, type YardEventKey } from "../tribes/events/index.js";
 
 /**
  * The Brukkarg tribe's attack events (beta 10, bruk-port; owner, 27 Nov 2026):
@@ -24,6 +24,8 @@ import type { YardEventKey } from "../tribes/events/index.js";
  * the player picks a Spurtz Cannon, a cannon's next tier or a champion crystal
  * (`services/events/eventClears.ts`). Flash's Spurtz Cannon prizes for 3, 4
  * and 5 yards are gone; the cannon's tiers are `config/SpurtzConfig.ts`.
+ * Its three bonus yards after the 5th (owner, 24 Dec 2026) pay
+ * {@link BRUKWAR_BONUS_GLIMMERS}; the clear stays at 5 yards.
  * ═══════════════════════════════════════════════════════════════════════
  */
 
@@ -42,15 +44,22 @@ export const CARNAGE_TROPHY_RESERVED_TYPE = 240;
 /** Glimmers per Brukkarg War yard beaten, yards 1-4 (owner's pick b2, 30 Nov 2026); the 5th clears the run. */
 export const BRUKWAR_GLIMMERS: readonly number[] = [15, 20, 25, 30];
 
+/** Glimmers for Brukkarg War's bonus yards 1, 2 and 3 (owner, 24 Dec 2026). */
+export const BRUKWAR_BONUS_GLIMMERS: readonly number[] = [40, 60, 80];
+
 /**
  * Brukkarg War's score (Flash `BrukkargWarEvent.as`; owner, 12 Dec 2026): 1
- * point per wave beaten, 1,000 per yard wrecked, 5,025 at most. On the Events
+ * point per wave beaten, 1,000 per yard wrecked, 5,025 at most, and 8,025 with
+ * the three bonus yards. On the Events
  * card and the run's leaderboard (`services/events/yards/brukwarScore.ts`).
  */
 export const BRUKWAR_POINTS = { wave: 1, yard: 1_000 } as const;
 
 /** Brukkarg War: waves to beat before each yard opens (Flash `readyToAttackNextYard`). */
 export const BRUKWAR_WAVES_PER_YARD = 5;
+
+/** Brukkarg War's waves in all: the bonus yards need none, so they add none. */
+export const BRUKWAR_TOTAL_WAVES = BRUKWAR_WAVES_PER_YARD * mainYardCount("brukwar");
 
 /** A prize for beating a number of an event's yards. */
 export interface YardPrize {
@@ -98,10 +107,14 @@ export const carnagePrizes = (glimmers: readonly number[] = CARNAGE_GLIMMERS): Y
     ...(index === glimmers.length - 1 && CARNAGE_TROPHY_TYPE !== null ? { decoration: CARNAGE_TROPHY_TYPE } : {}),
   }));
 
-/** Brukkarg War's prizes: `glimmers` for yards 1-4, the 5th clears the run. */
-export const brukwarPrizes = (glimmers: readonly number[] = BRUKWAR_GLIMMERS): YardPrize[] => [
+/** Brukkarg War's prizes: `glimmers` for yards 1-4, the 5th clears the run, `bonus` for the bonus yards after it. */
+export const brukwarPrizes = (
+  glimmers: readonly number[] = BRUKWAR_GLIMMERS,
+  bonus: readonly number[] = BRUKWAR_BONUS_GLIMMERS
+): YardPrize[] => [
   ...glimmers.map((amount, index) => ({ yards: index + 1, glimmers: amount })),
   { yards: glimmers.length + 1, clear: true },
+  ...bonus.map((amount, index) => ({ yards: glimmers.length + 2 + index, glimmers: amount })),
 ];
 
 export const YARD_EVENTS: readonly YardEventDefinition[] = [

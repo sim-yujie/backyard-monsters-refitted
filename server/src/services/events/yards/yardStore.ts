@@ -7,7 +7,8 @@ import type { JsonObject } from "../../../types/JsonObject.js";
 /**
  * A player's state on each Brukkarg event yard (beta 10, bruk-port), in
  * `bym.event_yard` and `bym.event_yard_copy` (migration
- * `20261210_CreateEventYards.ts`), and the prizes paid, in the run's
+ * `20261210_CreateEventYards.ts`) and `bym.event_yard_bonus` (migration
+ * `20270201_CreateEventYardBonus.ts`), and the prizes paid, in the run's
  * `bym.event_progress` row (`data.yardPrizes`, a merge, never a rewrite: the
  * wave events keep `counter` and `data.lost` on the same row for Brukkarg War).
  *
@@ -160,6 +161,45 @@ export const writeYardCopyOnce = async (
     [userid, runId, JSON.stringify(yard)]
   );
   return (await readYardCopy(em, userid, runId)) ?? yard;
+};
+
+/** The player's bonus yard `baseid` for this run, or null when none was made. */
+export const readBonusCopy = async (em: EntityManager, userid: number, runId: string, baseid: string): Promise<JsonObject | null> => {
+  const [row] = await sql(em).execute<{ yard: unknown }[]>(
+    `SELECT yard FROM bym.event_yard_bonus WHERE userid = ? AND run_id = ? AND baseid = ?`,
+    [userid, runId, baseid]
+  );
+  return row ? json(row.yard) : null;
+};
+
+/** The players whose yards this run's bonus yards of `userid` already copy. Server only. */
+export const readBonusSources = async (em: EntityManager, userid: number, runId: string): Promise<number[]> => {
+  const rows = await sql(em).execute<{ source_userid: number | string | null }[]>(
+    `SELECT source_userid FROM bym.event_yard_bonus WHERE userid = ? AND run_id = ? AND source_userid IS NOT NULL`,
+    [userid, runId]
+  );
+  return rows.map((row) => Number(row.source_userid));
+};
+
+/**
+ * Stores a bonus yard unless one is stored already; returns the one kept.
+ * `source` is whose yard it copies (null for the player's own): kept beside
+ * the yard, never in it, so nothing served can carry it.
+ */
+export const writeBonusCopyOnce = async (
+  em: EntityManager,
+  userid: number,
+  runId: string,
+  baseid: string,
+  yard: JsonObject,
+  source: number | null
+): Promise<JsonObject> => {
+  await sql(em).execute(
+    `INSERT INTO bym.event_yard_bonus (userid, run_id, baseid, yard, source_userid) VALUES (?, ?, ?, ?::jsonb, ?)
+     ON CONFLICT (userid, run_id, baseid) DO NOTHING`,
+    [userid, runId, baseid, JSON.stringify(yard), source]
+  );
+  return (await readBonusCopy(em, userid, runId, baseid)) ?? yard;
 };
 
 /**

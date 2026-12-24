@@ -6,7 +6,7 @@ import { flingerState, readOwn } from "@/game/maproom1/mr1Model";
 
 /**
  * Attacking a Brukkarg event yard from its Events card (beta 10): the yard,
- * `"901"`-`"915"`, is loaded with `wmattack` and `mapversion: 1`, as a Map
+ * `"901"`-`"918"`, is loaded with `wmattack` and `mapversion: 1`, as a Map
  * Room 1 tribe is, and fought from the main yard's housing alone, whatever
  * the player's Map Room (server `services/events/yards/eventYardAttack.ts`).
  *

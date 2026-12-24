@@ -1,7 +1,6 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
-import { BRUKWAR_POINTS, BRUKWAR_WAVES_PER_YARD } from "../../../game-data/events/yardEvents.js";
-import { eventYardOrder } from "../../../game-data/tribes/events/index.js";
+import { BRUKWAR_POINTS, BRUKWAR_TOTAL_WAVES } from "../../../game-data/events/yardEvents.js";
 import type { WinnerRanking } from "../../../game-data/winnerTitles.js";
 
 /**
@@ -139,7 +138,6 @@ const counterStandings = async (em: EntityManager, run: RankedRun, places: numbe
 
 /** Brukkarg War: 1 a wave and 1,000 a yard, reached when the later of the last wave and the last yard fell. */
 const brukwarStandings = async (em: EntityManager, run: RankedRun, places: number): Promise<Standing[]> => {
-  const totalWaves = BRUKWAR_WAVES_PER_YARD * eventYardOrder("brukwar").length;
   const rows = await em.execute<CounterSqlRow[]>(
     `WITH yards AS (
        SELECT userid, count(*) AS yards, max(updated_at) AS yard_at
@@ -152,7 +150,7 @@ const brukwarStandings = async (em: EntityManager, run: RankedRun, places: numbe
         ORDER BY score DESC FETCH FIRST ${places} ROWS WITH TIES
      )
      SELECT t.userid, t.score, ${epoch("t.yard_at")} AS yard_at, ${COUNTER_FACTS} FROM t`,
-    [run.id, totalWaves, run.id, run.id],
+    [run.id, BRUKWAR_TOTAL_WAVES, run.id, run.id],
   );
   return rows.map((row) => {
     const facts = factsOf(row);

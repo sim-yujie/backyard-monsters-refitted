@@ -18,8 +18,7 @@ import { eventsAnswer, whatsNewSeenAnswer } from "./eventsState.js";
 import { eventYardsAnswer } from "../../services/events/yards/yardEventGate.js";
 import { brukwarBoard } from "../../services/events/yards/brukwarScore.js";
 import { yardEventRuns, yardRunId } from "../../services/events/yards/yardEventRun.js";
-import { BRUKWAR_WAVES_PER_YARD } from "../../game-data/events/yardEvents.js";
-import { eventYardOrder } from "../../game-data/tribes/events/index.js";
+import { BRUKWAR_TOTAL_WAVES } from "../../game-data/events/yardEvents.js";
 
 /**
  * Mounts the Events page's read, the weekend event's read and the "What's
@@ -89,8 +88,7 @@ export const mountEventsRoutes = (router: Router): void => {
       ctx.body = { error: 0, now, board: null };
       return;
     }
-    const totalWaves = BRUKWAR_WAVES_PER_YARD * eventYardOrder("brukwar").length;
-    const board = await brukwarBoard(postgres.em, ctx.authUser.userid, yardRunId(run), totalWaves, now);
+    const board = await brukwarBoard(postgres.em, ctx.authUser.userid, yardRunId(run), BRUKWAR_TOTAL_WAVES, now);
     ctx.body = { error: 0, now, board: { ...board, endsAt: run.endsAt, live: now < run.endsAt } };
   });
   router.post(`${api}/bm/whatsnew/seen`, apiVersion, verifyUserAuth, verifyAccountStatus, eventsLimiter, logRequest, async (ctx) => {

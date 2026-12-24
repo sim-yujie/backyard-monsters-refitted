@@ -481,11 +481,13 @@ export const eventYardOutcome = (
   event: YardEventKey,
   name: string,
   won: boolean,
+  /** The bonus yard the win opened (Brukkarg War): news for the window's first line, always in sight. */
+  bonusOpen?: number,
 ): { outcome: string; tone: OutcomeTone; winAt?: number } =>
   // The damage is the end window's bar (owner, desk 18 Dec 2026), so not said here.
   event === "brukwar"
     ? won
-      ? { outcome: `Victory! ${possessive(name)} yard is destroyed.`, tone: "win", winAt: VICTORY_THRESHOLD }
+      ? { outcome: bonusOpen ? `Victory! Bonus ${bonusOpen} is open.` : `Victory! ${possessive(name)} yard is destroyed.`, tone: "win", winAt: VICTORY_THRESHOLD }
       : { outcome: `${possessive(name)} yard still stands. Deal ${VICTORY_THRESHOLD}% damage to win.`, tone: "lose", winAt: VICTORY_THRESHOLD }
     : won
     ? { outcome: `Victory! ${possessive(name)} Town Hall is down.`, tone: "win" }

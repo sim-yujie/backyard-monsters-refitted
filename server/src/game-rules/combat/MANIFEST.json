@@ -1,7 +1,7 @@
 {
   "files": {
     "brain.ts": "d2c7886a4178074e20e26fbb3c5a51cb2096d2a932402e3da0d440e346865061",
-    "brukkarg.ts": "5be122f82e7ce5c5faeb7fff7efdc66aeb6f37a1b13ccd2912c7240b0eb2a0bb",
+    "brukkarg.ts": "ecfa3b4d9a9b5950459e8d216b80b7f19f824924f6610ead3d3bd963583664dc",
     "championAbilities.ts": "85ea1b247904cad64b304997fabce516bb348d6bd054a546accff6745e92a54b",
     "champions.ts": "e7778d94d21e42e67839d8ba07bd4de660ce4541ffff21843800808a4b7933c5",
     "combatStatsData.ts": "f69407989f2efd148017a6f3a8746daf5fa1831220a8a489ec21f22ef28140ee",
@@ -24,7 +24,7 @@
     "replay.ts": "2b92c946fa17e69e2d320df1551a53986c8d41bd3ed9504d2ad119c35d01dd9b",
     "report.ts": "222123b7867e1dda507c28e9e79033db5c2fbb4d6aba9f902d10bf9fa18fdecd",
     "rng.ts": "f9e813c674fd46b30904fca04d9a77005e0b3ed8286f91b8732aaa405d641f1d",
-    "rulesCompat.ts": "4780ca2e56346987f5a7f6c3f6d6a3e646298340ee28fd25ee7dade235b8d7f9",
+    "rulesCompat.ts": "0a2135c08b9447d818046f80eb850289fef72326fa4368df7e7e4cfa03a14cdc",
     "sessionEnd.ts": "220d0bd7f233e6bb99ee1fc5d779b51901add47001c62b2b112ec3babbaa37a9",
     "siege.ts": "37711bb07325f33bf0c0007205931668fdc5c9bad6d162ed0f7acff958c0521d",
     "specialMoves.ts": "feae0fe43e4544c5126856e6e8086473d8129eef85f4a8b70b68010ac28135c3",
@@ -37,5 +37,5 @@
     "yard.ts": "55b1a4045a7f78eb787c06f909c03fb63a40e24cfdd327b8b2214de7ae4110bc"
   },
   "count": 35,
-  "version": "74a85d5971b25e41"
+  "version": "33aaecff06131f10"
 }

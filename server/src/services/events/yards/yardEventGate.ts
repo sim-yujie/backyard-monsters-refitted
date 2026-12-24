@@ -2,12 +2,14 @@ import type { EntityManager } from "@mikro-orm/core";
 
 import type { YardEventDefinition } from "../../../game-data/events/yardEvents.js";
 import {
+  bonusNumberOf,
   EVENT_COPY_YARDS,
   EVENT_OF_YARD,
   EVENT_YARDS,
   EVENT_YARDS_MAP,
   eventYardOrder,
   isCopyYardId,
+  mainYardCount,
 } from "../../../game-data/tribes/events/index.js";
 import { Env } from "../../../enums/Env.js";
 import { eventYardRefusedErr } from "../../../errors/errors.js";
@@ -15,9 +17,10 @@ import type { SaveData } from "../../../types/EntityData.js";
 import { eventPlayerOf, type EventPlayerSave } from "../eventPlayer.js";
 import { waveProgressStore } from "../waves/waveProgress.js";
 import { brukwarScore } from "./brukwarScore.js";
+import { ensureBonusCopy } from "./bonusYardCopy.js";
 import { copyOfOwnYard } from "./ownYardCopy.js";
 import { liveYardEventRun } from "./yardEventRun.js";
-import { readYardCopy, readYardStates, repairsAt, standingHealth, writeYardCopyOnce, type YardState } from "./yardStore.js";
+import { readBonusCopy, readYardCopy, readYardStates, repairsAt, standingHealth, writeYardCopyOnce, type YardState } from "./yardStore.js";
 
 /**
  * Who may attack which Brukkarg event yard, and the event's yards as the
@@ -30,7 +33,9 @@ import { readYardCopy, readYardStates, repairsAt, standingHealth, writeYardCopyO
  * - Brukkarg War: yard k (1-based) opens once 5k waves are beaten (Flash
  *   `readyToAttackNextYard`); the fifth is a scrambled copy of the player's own
  *   yard (`ownYardCopy.ts`), made once per run the first time it opens
- *   ({@link ensureYardCopy}).
+ *   ({@link ensureYardCopy}). Three optional bonus yards follow it one by
+ *   one, with no more waves: copies of other players' yards
+ *   (`bonusYardCopy.ts`), also made at the first attack.
  */
 
 /**
@@ -71,6 +76,8 @@ export interface EventYardView {
   readonly wavesNeeded: number;
   /** The copy of the player's own yard. */
   readonly copy: boolean;
+  /** An optional yard after the event's last: 1, 2 or 3; absent on the event's own yards. */
+  readonly bonus?: number;
 }
 
 export interface EventYardsAnswer {
@@ -78,6 +85,7 @@ export interface EventYardsAnswer {
   readonly runId: string;
   readonly endsAt: number;
   readonly yards: readonly EventYardView[];
+  /** Yards wrecked, the bonus ones too. */
   readonly beaten: number;
   /** Why the player cannot take part, or null. */
   readonly locked: string | null;
@@ -112,7 +120,8 @@ export const eventYardViews = (
   return order.map((baseid, index) => {
     const state = states.get(baseid);
     const health = standingHealth(state, now);
-    const need = event.wavesPerYard ? event.wavesPerYard * (index + 1) : 0;
+    const bonus = bonusNumberOf(baseid);
+    const need = event.wavesPerYard && !bonus ? event.wavesPerYard * (index + 1) : 0;
     return {
       baseid,
       index: index + 1,
@@ -122,6 +131,7 @@ export const eventYardViews = (
       next: index === nextIndex,
       wavesNeeded: Math.max(0, need - waves),
       copy: isCopyYardId(baseid),
+      ...(bonus ? { bonus } : {}),
     };
   });
 };
@@ -152,7 +162,7 @@ export const eventYardsAnswer = async (
     beaten,
     locked: lock ? LOCK_WORDS[lock] : null,
     ...(live.event.wavesPerYard
-      ? { waves, score: brukwarScore(scored, beaten, live.event.wavesPerYard * yards.length) }
+      ? { waves, score: brukwarScore(scored, beaten, live.event.wavesPerYard * mainYardCount(live.event.key)) }
       : {}),
     prizes: live.event.prizes,
   };
@@ -194,7 +204,12 @@ export const requireAttackableEventYard = async (
   if (!view.next) throw eventYardRefusedErr("notNext", { next: next?.baseid ?? null });
   if (view.wavesNeeded > 0) throw eventYardRefusedErr("waves", { waves: view.wavesNeeded });
 
-  const template = view.copy ? await ensureYardCopy(em, userid, live.id, live.event.key, save as Record<string, unknown> | null | undefined) : EVENT_YARDS_MAP.get(baseid)!;
+  const own = save as Record<string, unknown> | null | undefined;
+  const template = view.bonus
+    ? await ensureBonusCopy(em, userid, live.id, baseid, own)
+    : view.copy
+      ? await ensureYardCopy(em, userid, live.id, live.event.key, own)
+      : EVENT_YARDS_MAP.get(baseid)!;
   const state = states.get(baseid) ?? null;
   return {
     event: live.event,
@@ -221,6 +236,7 @@ export const ensureYardCopy = async (
 
 /** The yard a landing replays over: the template, or the stored copy. */
 export const fightTemplateOf = async (em: EntityManager, userid: number, runId: string, baseid: string): Promise<SaveData | null> => {
+  if (bonusNumberOf(baseid)) return (await readBonusCopy(em, userid, runId, baseid)) as SaveData | null;
   if (!isCopyYardId(baseid)) return EVENT_YARDS_MAP.get(baseid) ?? null;
   return (await readYardCopy(em, userid, runId)) as SaveData | null;
 };
