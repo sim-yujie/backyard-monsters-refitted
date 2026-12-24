@@ -88,15 +88,16 @@ def rgb(code):
 
 
 def skin(name, light, mid, shade, crease=0.76):
-    mat = paint.skin(name, rgb(light), rgb(mid), rgb(shade), mottling=0.11, crease=crease)
+    mottling = 0.19 if name == "Hackle" else 0.11
+    mat = paint.skin(name, rgb(light), rgb(mid), rgb(shade), mottling=mottling, crease=crease)
     for node in mat.node_tree.nodes:
         if node.type == "AMBIENT_OCCLUSION":
             node.inputs["Distance"].default_value = 0.32
         if node.type == "MAP_RANGE" and abs(node.inputs["From Min"].default_value - 0.48) < 0.001:
-            node.inputs["From Min"].default_value = 0.76
-            node.inputs["From Max"].default_value = 1.02
+            node.inputs["From Min"].default_value = 0.81 if name in ("Copper", "Hackle") else 0.76
+            node.inputs["From Max"].default_value = 1.1 if name in ("Copper", "Hackle") else 1.02
     # A narrow warm plane on the shaded side breaks up the larger masses.
-    if name in ("Copper", "Fold", "Horn"):
+    if name in ("Copper", "Fold", "Horn", "Hackle"):
         tree = mat.node_tree
         node, mix = paint._brushes(tree)
         shader = tree.nodes["Principled BSDF"]
@@ -174,14 +175,22 @@ def empty(name, parent=None):
 def build():
     pieces.clear()
     global root, mount, skull, hide, rust, ivory, horn, gums, pit, eye, green, web, dusk, bead, glint
-    global arms, wrists
+    global arms, wrists, hackle, bone
     root = mount = empty("Float")
     arms = {s: empty("Reach", root) for s in [-1, 1]}
     wrists = {s: empty("Wrist", arms[s]) for s in arms}
     root.scale = (0.1,) * 3
     skull = empty("Bite", root)
-    hide = skin("Copper", "ee7f44", "662817", "21090c")
-    rust = skin("Fold", "a03b20", "42130e", "1c090f")
+    hide = skin("Copper", "fb813b", "642514", "240610")
+    hackle = skin("Hackle", "fa863c", "682117", "290513", 0.91)
+    tree = hackle.node_tree
+    node, mix = paint._brushes(tree)
+    fringe = node("Attribute", {}, "Fac", attribute_name="fringe")
+    emission = tree.nodes["Principled BSDF"].inputs["Emission Color"]
+    tint = mix((0.002, 0.038, 0.032, 1), (0.03, 1.16, 0.65, 1), fringe)
+    tree.links.new(mix(emission.links[0].from_socket, tint, fringe), emission)
+    bone = skin("Spine", "fff5c9", "cc925b", "683220", 0.41)
+    rust = skin("Fold", "952f19", "3a0e11", "1c0510")
     ivory = skin("Ivory", "fff7cf", "e6c18b", "886342", 0.36)
     horn = skin("Horn", "f1bf83", "945832", "532519", 0.54)
     gums = skin("Palate", "983932", "541115", "180408")
@@ -302,8 +311,8 @@ def face(opening, blink):
             [
                 (-1.48, 2.63, 2.51, 1),
                 (-2.36, 2.99, 3.43, 0.85),
-                (-3.74, 3.44, 4.68, 0.48),
-                (-5.38, 3.86, 5.39, 0.02),
+                (-3.59, 3.52, 5.26, 0.53),
+                (-5.15, 4.03, 6.53, 0.02),
             ],
             horn,
         )
@@ -341,12 +350,40 @@ def spine(body):
     def ridge(name, path, mat=hide):
         tube(name, [(*body(*p[:3]), p[3]) for p in path], mat, 16)
 
+    def tuft(name, start, peak, tip, width, normal, torn=False):
+        # A keeled fold of hide. The far lip splits away from the layer
+        # beneath it, with a thin green edge on the longest tatters.
+        start, peak, tip = map(V, (start, peak, tip))
+        across = V(normal).cross(tip - start).normalized()
+        height = (tip - start).cross(across).normalized()
+        rings = []
+        crease, fringe = [], []
+        for t, radius, light in (
+            (0, .42, 0), (.26, .92, 0), (.5, 1, 0),
+            (.72, .74, .12), (.87, .39, .52), (1, .012, 1),
+        ):
+            p = start.lerp(tip, t) + (peak - start.lerp(tip, .5)) * (4 * t * (1 - t))
+            ring = []
+            for a in angles(14):
+                u, v = cos(a), sin(a)
+                fold = .48 * v + .24 * max(0, v) ** 12
+                drag = .16 * u * sin(pi * t) * (tip - start)
+                point = p + drag + width * radius * (across * u + height * fold)
+                ring.append(body(*point))
+                crease.append(.54 * abs(u) ** 5 + .18 * (t < .3))
+                fringe.append(light if torn else 0)
+            rings.append(ring)
+        data = mesh(name, rings, hackle).data
+        if "crease" not in data.attributes:
+            for attr, values in (("crease", crease), ("fringe", fringe)):
+                data.attributes.new(attr, "FLOAT", "POINT").data.foreach_set("value", values)
+
     ridge(
         "Mantle",
         [
-            (-13, 0, 19, 0.04),
-            (-10, 0, 22, 2.9),
-            (-6, 0, 24, 4.28),
+            (-14.8, 0, 16.7, 0.04),
+            (-10, 0, 22, 2.55),
+            (-6, 0, 24, 3.94),
             (-2, 0, 26, 5.76),
             (2, 0, 26, 5.8),
             (5, 0, 26, 4),
@@ -355,33 +392,60 @@ def spine(body):
         rust,
     )
     for s in [-1, 1]:
-        for i in range(3):
-            ridge(
-                f"Ridged muscle {s} {i}",
-                [
-                    (-12 + 2 * i, 0, 19 + i * 2, 0.02),
-                    (-10 + 2 * i, s * 2.3, 21.5 + i * 2.5, 1.59),
-                    (-6 + 1.51 * i, s * 4.45, 24 + i * 2.23, 1.89),
-                    (-2 + i, s * 5.3, 24.5 + i * 2.16, 1.87),
-                    (2 + i, s * 4, 25 + i, 1.45),
-                ],
-                hide,
-            )
+        def side(p, s=s):
+            return p[0], p[1] * s, p[2]
+
         ridge(
-            "Trapezius" + str(s),
-            [(-6, 0, 26, 0.5), (-3, 2 * s, 28.9, 2.4), (2, 4 * s, 28, 2.85), (4, 6 * s, 26, 1.25)],
+            f"Shoulder blade {s}",
+            [(-10, 1*s, 22, .45), (-6, 4*s, 25, 2.1), (-2, 5*s, 27, 2.6), (2, 5*s, 26, 2.3)],
         )
-        for i in range(4):
-            x = -3.1 - 2.12 * i
-            z = 31.19 - i * 1.86
+        ridge(
+            f"Trapezius {s}",
+            [(-6, 0, 26, 0.5), (-3, 2*s, 28.9, 2.4), (2, 4*s, 28, 2.85), (4, 6*s, 26, 1.25)],
+        )
+        # Stagger the folds from the neck across each shoulder blade,
+        # then down the flank where the hide runs into the apparition.
+        for i, (start, peak, tip, width) in enumerate((
+            ((3, 2, 29), (.2, 3, 31), (-4.2, 3.6, 31.2), 1.28),
+            ((2, 4, 28), (-1, 5, 29.8), (-5.4, 5.6, 28.7), 1.6),
+            ((2, 6, 27), (-1.8, 7, 27.6), (-6.3, 7.5, 25.3), 1.65),
+            ((-1, 1, 30), (-4, 2.4, 30.1), (-7.8, 2.9, 28.6), 1.14),
+            ((-1, 4, 28), (-4.3, 4.8, 28.1), (-9.5, 3.7, 25.4), 1.48),
+            ((-1, 5, 26), (-5, 6.1, 25.5), (-10.2, 5.4, 22.6), 1.44),
+            ((-4, 1, 28), (-7, 2.1, 27.4), (-10.5, 2.7, 25), 1.17),
+            ((-5, 3, 26), (-8, 4.1, 25), (-12, 3.6, 21.6), 1.31),
+            ((-7, 1, 26), (-9.7, 2, 24.4), (-13.4, 2.6, 21.1), 1.13),
+            ((1, 5, 25), (-3, 6.7, 24.4), (-9, 7, 20.4), 1.38),
+            ((-1, 5, 24), (-5, 6.2, 22.7), (-9.7, 5.9, 18.6), 1.23),
+            ((-4, 4, 24), (-7.6, 5, 22.6), (-12.5, 5, 18.4), 1.45),
+            ((-6, 3, 23), (-9.6, 3.6, 21.9), (-13.2, 3.6, 17.5), 1.28),
+            ((-9, .8, 23), (-12, 1.6, 21.4), (-15.9, 1.2, 16.1), 1.04),
+        )):
+            tuft(f"Fold {s} {i}", side(start), side(peak), side(tip), width, (-1, s, .7), i >= 9)
+
+        # Shorter, split ends interrupt the long sweep of the outer locks.
+        for i, (x, y, z) in enumerate((
+            (-3, 3.9, 29.9), (-4.4, 6.4, 27), (-6.6, 5.6, 25.3),
+            (-8.5, 4.6, 23.5), (-11, 3, 21.7),
+        )):
+            tuft(
+                f"Split {s} {i}", side((x + 1.7, y - .8, z)), side((x, y, z)),
+                side((x - 2.7, y + .9, z - 1.8 + .5 * sin(2 * i))), .77, (-1, s, .8), i >= 3,
+            )
+
+        for i, (x, y, z, r) in enumerate((
+            (1, 4.2, 30, 1), (-2.7, 4.7, 29, .74), (-5.2, 4.6, 27.4, .58),
+            (-7.5, 3.6, 25.7, .68), (-10, 2.6, 23.4, .48),
+        )):
             ridge(
-                f"Scutes {i} {s}",
+                f"Barb {s} {i}",
                 [
-                    (x + 0.75, s * 1.9, z - 1.9, 0.85),
-                    (x, s * 1.9, z - 0.5, 0.68),
-                    (x - 1.28, s * 2.4, z + 0.51, 0.03),
+                    (x + .6, s*y, z - .8, r),
+                    (x, s*(y + .48*r), z + .8*r, .8*r),
+                    (x - .86*r, s*(y + 1.48*r), z + 1.93*r, .46*r),
+                    (x - 2*r, s*(y + 2.5*r), z + 2.62*r, .01),
                 ],
-                hide,
+                bone,
             )
     for i, (x, z, r) in enumerate(
         [
@@ -391,11 +455,18 @@ def spine(body):
             (-7.8, 27.7, 1.1),
             (-10, 25, 0.9),
             (-12, 22.1, 0.7),
+            (-13.6, 19.7, 0.53),
         ]
     ):
+        for s in (-1, 1):
+            tuft(
+                f"Nape {i} {s}", (x + 1, s*r, z - 1), (x - .9*r, s*1.18*r, z),
+                (x - 3.1*r, s*1.7*r, z - 1.85*r), .86*r, (-1, .4*s, 1), i == 6,
+            )
         ridge(
             "Boss" + str(i),
-            [(x + 1, 0, z - 2, 1.56 * r), (x, 0, z - 0.28, 1.55 * r), (x - 0.36, 0, z + 0.48 * r, 1.14 * r)],
+            [(x + 1, 0, z - 2, 1.56 * r), (x, 0, z - 0.28, 1.36 * r), (x - 0.36, 0, z + 0.36 * r, .97 * r)],
+            rust,
         )
         ridge(
             "Spur" + str(i),
@@ -403,9 +474,9 @@ def spine(body):
                 (x, 0, z, 1.06 * r),
                 (x - r, 0, z + 1.18 * r, 0.77 * r),
                 (x - 2.23 * r, 0, z + 1.95 * r, 0.37 * r),
-                (x - 3.25 * r, 0, z + 2.23 * r, 0.01),
+                (x - 3.18 * r, 0, z + 2.44 * r, 0.01),
             ],
-            horn,
+            bone,
         )
 
 
@@ -450,6 +521,20 @@ def limb(s, a, b, c, rear, grip):
     ):
         p = a.lerp(b, distance) + out * offset + up * 3.04 + V((1.45, 0, 0.01))
         oval(f"Knob {s} {k}", p, (size,) * 3, rust)
+    for i, (p, direction, size) in enumerate((
+        (a + 2.92 * up + out, up + .78 * out, .94),
+        (a.lerp(b, .34) + 2.7 * up + 1.32 * out, up + 1.42 * out, .64),
+        (b + 1.46 * out, .44 * up + out, .81),
+        (b.lerp(c, .27) + 1.57 * out + 1.15 * up, 1.4 * up + out, .72),
+        (b.lerp(c, .56) + 1.29 * out + .95 * up, 1.3 * up + out, .52),
+    )):
+        ray = direction.normalized() * size
+        hook = V((-size, 0, 0))
+        stroke(f"Burr {i}", [(p - .5*ray, size), (p + .64*ray, .85*size), (p + ray, .57*size)], rust)
+        stroke(f"Quill {i}", [
+            (p + .5*ray, .75*size), (p + 1.6*ray + .32*hook, .58*size),
+            (p + 2.45*ray + hook, .32*size), (p + 3*ray + 1.9*hook, .01),
+        ], bone)
     # Fan the claws up in rear views so the forearm doesn't hide the hand.
     mount = wrists[s]
     mount.location = c
@@ -458,11 +543,7 @@ def limb(s, a, b, c, rear, grip):
             (1, f"(-1.03*max(0,sin(turn))+.36*max(0,{s}*cos(turn))**6)*flex"),
             (2, f"{s * 0.49}*max(0,sin(turn))*flex"),
         ]:
-            driver = turn_driver(mount, "rotation_euler", axis, expr)
-            var = driver.variables.new()
-            var.name = "flex"
-            var.targets[0].id = root
-            var.targets[0].data_path = '["flex"]'
+            turn_driver(mount, "rotation_euler", axis, expr, "flex")
     c = V()
     forward = V((s * 0.48, 0, 1) if rear else (1, -s * 0.21, 0.03)).normalized()
     spread = V((0, s, 0.0) if rear else (0, s * 0.94, 0.78))
@@ -492,7 +573,7 @@ def limb(s, a, b, c, rear, grip):
     mount = arms[s]
 
 
-def drape(s, rib, a, b, c, rear):
+def drape(s, rib, a, b, c, rear, hit):
     cloth = []
     for j in range(10):
         v = j / 9
@@ -503,7 +584,11 @@ def drape(s, rib, a, b, c, rear):
             drop = sin(t * pi)
             fray = 0.85 * sin(44 * t) + 0.44 * sin(94 * t) + 1.5 * max(0, sin(31 * t)) ** 9
             trail = 0 if rear else -6.28
-            edge = rib.lerp(c, t) + V((trail * drop, 1.96 * s * drop, -drop * (0.66 + fray + 4.6 * t**2)))
+            if hit:
+                trail -= 2.8 * fray + 9 * (1 - t)
+                fray += 1.8 * max(0, sin(31 * t)) ** 6 - 1.65
+            flare = 4.7 if hit else 1.96
+            edge = rib.lerp(c, t) + V((trail * drop, flare * s * drop, -drop * (0.66 + fray + 4.6 * t**2)))
             strip.append(
                 attach.lerp(edge, v)
                 + V((0.6 * sin(t * 22) * v, -s * 0.4 * sin(24 * t + v), 0.4 * sin(17 * t) * v))
@@ -518,10 +603,10 @@ def drape(s, rib, a, b, c, rear):
 def tail(body, wave):
     # The strong bands diminish where the tail joins the belly.
     path = [
-        (-18, 0, 5.35, 1.35),
-        (-15, 0, 5.1, 2),
-        (-12, 0, 5.4, 2.8),
-        (-9, 0, 6.8, 3.52),
+        (-19, 0, 5.47, 1.35),
+        (-15.7, 0, 4.94, 2),
+        (-12, 0, 5.5, 2.8),
+        (-9, 0, 7.38, 3.52),
         (-6, 0, 10, 4.43),
         (-4, 0, 13, 5.4),
         (-2, 0, 16, 6.4),
@@ -534,6 +619,8 @@ def tail(body, wave):
     parts = []
     for x, y, z, r in path:
         y = wave(x)
+        # Lift the lowest coils with the lateral swing to clear the cell edge.
+        z += .28 * max(0, -6 - y)
         p = V((x, y, z)).lerp(body(x, y, z), min(1, max(0, (z - 7) / 13)))
         parts.append((*p, r))
     rings = []
@@ -554,21 +641,35 @@ def tail(body, wave):
             edge = 1 + 0.02 * sin(a * 5 + 0.32 * i) + 0.011 * cos(11 * a - i * 0.22)
             loop.append(V((x, y, z)) + (cos(a) * u + sin(a) * v) * (r * edge) + roll * course)
         surface.append(loop)
-    # Fold the last few coils up when they turn into the foreground.
+    # Swing the tip across the view on the rear turn. Bend the middle
+    # in the opposite direction so the coil clears the belly in projection.
+    lift = "max(0,min(1,(sin(turn)+.4*cos(turn)-.27)*1.33))"
+    swing = "max(0,min(1,(sin(turn)-.15)*2.05))*max(0,.27+1.05*cos(turn))"
+    offsets = (
+        ("Sweep", V((-2, -5.2, 3.33)), lift),
+        ("Across", V((16, 0, 0)), f"{swing}*cos(turn)"),
+        ("Around", V((0, -16, 0)), f"{swing}*sin(turn)"),
+    )
     obj = mesh("Tail", surface, green)
     if not obj.data.shape_keys:
         obj.shape_key_add(name="Basis")
-        curl = obj.shape_key_add(name="Flip")
-        turn_driver(curl, "value", -1, "max(0,min(1,(sin(turn)+.4*cos(turn)-.27)*1.33))")
-    basis, curl = obj.data.shape_keys.key_blocks
+        for name, _, expression in offsets:
+            key = obj.shape_key_add(name=name)
+            key.slider_min = -1
+            turn_driver(key, "value", -1, expression)
+    basis, *keys = obj.data.shape_keys.key_blocks
     for i, ring in enumerate(surface):
         amount = max(0, 1 - i / 63) ** 1.35
+        bend = max(0, 1 - i / 54)
+        sweep = bend ** 1.65 - .04 * sin(pi * bend) + .045 * sin(tau * bend)
         for j, p in enumerate(ring):
             index = i * len(ring) + j
-            basis.data[index].co = p + V((0, 0, -1.36 * amount))
-            curl.data[index].co = p + V((0, -5.2 * amount, 1.56 * amount))
+            point = p + V((0, 0, -1.36 * amount))
+            basis.data[index].co = point
+            for key, (_, offset, _), weight in zip(keys, offsets, (amount, sweep, sweep)):
+                key.data[index].co = point + offset * weight
     base = V(parts[0][:3])
-    oval("Bead", base, (1.9,) * 3, bead)
+    oval("Bead", V(), (1.9,) * 3, bead)
     curl = [
         (0, 0, 0, 1),
         (-1.2, -0.66, 2, 0.93),
@@ -579,24 +680,32 @@ def tail(body, wave):
         (1.32, 0.36, 3.58, 0.44),
         (1, 0.2, 4.45, 0.06),
     ]
-    tube("Curl", [(*(base + V((x, y, z))), r) for x, y, z, r in curl], dusk)
+    tube("Curl", curl, dusk)
 
     for key in ["Bead", "Curl"]:
         part = pieces[key]
+        part.delta_location = base
         if not part.animation_data:
-            amount = "max(0,min(1,(sin(turn)+.4*cos(turn)-.27)*1.33))"
-            turn_driver(part, "location", 1, "-5.2*" + amount)
-            turn_driver(part, "location", 2, "-1.36+2.92*" + amount)
+            turn_driver(part, "rotation_euler", 2, "1.65*max(0,sin(turn)+.45*cos(turn))")
+            for axis in range(3):
+                terms = [f"{v[axis]:g}*({expr})" for _, v, expr in offsets if v[axis]]
+                if axis == 2:
+                    terms.append("-1.36")
+                turn_driver(part, "location", axis, "+".join(terms))
 
 
-def turn_driver(obj, prop, axis, expression):
+def turn_driver(obj, prop, axis, expression, *controls):
     driver = obj.driver_add(prop, axis).driver
     turn = driver.variables.new()
     turn.name = "turn"
     turn.targets[0].id = root.parent
     turn.targets[0].data_path = "rotation_euler[2]"
+    for name in controls:
+        var = driver.variables.new()
+        var.name = name
+        var.targets[0].id = root
+        var.targets[0].data_path = f'["{name}"]'
     driver.expression = expression
-    return driver
 
 
 def pose(row_name, phase):
@@ -609,11 +718,12 @@ def pose(row_name, phase):
     frame = round(phase * 5) if row_name == "attack" else -1
     rear = frame == 1
     hit = frame == 2
+    root["strike"] = float(hit)
     root["flex"] = 0.0 if rear else 1.0
     root.update_tag()
-    angle = radians([7, -32, 9, 12, 3][frame] if frame >= 0 else 3 * sweep - 2.5 * breath)
+    angle = radians([7, -32, 16, 12, 3][frame] if frame >= 0 else 3 * sweep - 2.5 * breath)
     if frame >= 0:
-        shift = V([(-1, 0, -1), (-1, 0, 0), (3, 0, 1.3), (2, 0, 0.32), (0.5, 0, -0.32)][frame])
+        shift = V([(-1, 0, -1), (-1, 0, 0), (3, 0, 1.05), (2, 0, 0.32), (0.5, 0, -0.32)][frame])
     else:
         shift = V(
             (0.32 * breath, 0.43 * breath + 0.73 * sweep, 0.79 * breath + (0.78 * cos(2 * t) if walk else 0))
@@ -627,8 +737,16 @@ def pose(row_name, phase):
     # Increase clearance as the tail comes toward the camera. Side and
     # front headings hang lower, following the original screen footprint.
     if not root.animation_data:
+        turn_driver(root, "scale", 2, ".1+.004*max(0,sin(turn))**4-.005*max(0,cos(turn))**5")
+        # The left profile in the hit painting is foreshortened.
+        turn_driver(root, "scale", 0, ".1-.009*max(0,-cos(turn))**6*strike", "strike")
         turn_driver(root, "location", 2, "-.12+.12*sin(turn)-.055*max(0,sin(turn))**4")
-        turn_driver(root, "location", 0, "-.18*max(0,sin(turn))**2*cos(turn)")
+        # Give the extended claws clearance as the far hand swings right.
+        turn_driver(
+            root, "location", 0,
+            "-.18*max(0,sin(turn))**2*cos(turn)-.41*(sin(2*turn)**2)**.675*max(0,cos(turn))*strike",
+            "strike",
+        )
         turn_driver(root, "location", 1, ".18*max(0,sin(turn))**3")
 
     def wave(x):
@@ -643,7 +761,7 @@ def pose(row_name, phase):
     tail(body, wave)
     spine(body)
     mount = skull
-    skull.location = body(8, 0, 26)
+    skull.location = body(8, 0, 26.85 if hit else 26)
     skull.rotation_euler.y = angle * 0.35 - radians(10)
     if not skull.animation_data:
         turn_driver(skull, "rotation_euler", 2, "-.41*cos(turn)")
@@ -672,8 +790,8 @@ def pose(row_name, phase):
             elbow = V((-10 if s < 0 else 2, 11 * s, 22))
             hand = V((-14 if s < 0 else 12, 15 * s, 29))
         elif hit:
-            elbow = V((11, 11 * s, 22))
-            hand = V((18.2, 12 * s, 22.75))
+            elbow = V((12.3, 12.6 * s, 22.1))
+            hand = V((19.85, 13 * s, 22.25))
         elif frame == 3:
             elbow = body(5, 11 * s, 22)
             hand = body(13, 9 * s, 17)
@@ -684,15 +802,14 @@ def pose(row_name, phase):
             # the wrist, web and elbow in the same local frame.
             turn_driver(mount, "scale", 1, "1+.16*max(0,sin(turn))**2")
             turn_driver(mount, "location", 1, f"{-0.8 * s}*max(0,sin(turn))**2")
-            # Fan the raised arms out when looking down the line between
-            # the hands. Roll around the two shoulder sockets.
+            # Keep the hands up in the foreshortened front view of the strike.
+            pitch = "-.34*max(0,-sin(turn))**5*strike"
+            turn_driver(mount, "rotation_euler", 1, pitch, "strike")
+            turn_driver(mount, "location", 2, f"6*sin({pitch})", "strike")
+            # Fan the raised arms out when looking between the hands.
             fan = "max(0,sin(2*turn))**2*(1-flex)"
             yaw = f"{0.74 if s == 1 else 0.46}*{fan}"
-            driver = turn_driver(mount, "rotation_euler", 2, yaw)
-            for d in (driver, turn_driver(mount, "location", 0, f"{6 * s}*sin({yaw})")):
-                var = d.variables.new()
-                var.name = "flex"
-                var.targets[0].id = root
-                var.targets[0].data_path = '["flex"]'
+            turn_driver(mount, "rotation_euler", 2, yaw, "flex")
+            turn_driver(mount, "location", 0, f"{6 * s}*sin({yaw})-26*sin({pitch})", "flex", "strike")
         limb(s, shoulder, elbow, hand, rear, grip)
-        drape(s, body(-4, 4 * s, 18.7), shoulder, elbow, hand, rear)
+        drape(s, body(-8 if hit else -4, 4 * s, 20 if hit else 18.7), shoulder, elbow, hand, rear, hit)
