@@ -80,11 +80,42 @@ export const NEOCAT_CODES: Readonly<Record<string, string>> = {
 };
 
 /**
- * Pepe's codes: none until the files arrive. Add each here and in
- * `web/src/game/emoji/pepe.ts`; the dashboard's switch
- * (`services/chat/pepeSwitch.ts`) then shows or hides the whole set.
+ * Pepe's codes (the owner's files) and their stand-ins: the same list as
+ * `web/src/game/emoji/pepe.ts`. The dashboard's switch
+ * (`services/chat/pepeSwitch.ts`) shows or hides the whole set.
  */
-export const PEPE_CODES: Readonly<Record<string, string>> = {};
+export const PEPE_CODES: Readonly<Record<string, string>> = {
+  pepelove: "🥰",
+  pepehearts: "😍",
+  pepelaugh: "🤭",
+  pepeez: "😎",
+  pepesad: "😔",
+  pepehands: "😭",
+  peperain: "☔",
+  pepeheartbreak: "💔",
+  pepeangry: "😡",
+  pepewhy: "😱",
+  pepewtf: "🤨",
+  pepeew: "🤢",
+  pepeblush: "😊",
+  pepecute: "🥹",
+  pepebored: "🥱",
+  pepeevil: "😈",
+  pepeplusone: "👍",
+  pepetrue: "💯",
+  pepeclap: "👏",
+  pepedance: "🕺",
+  pepeparty: "🎉",
+  pepebunny: "🐰",
+  pepepopcorn: "🍿",
+  pepesip: "🧃",
+  pepewatch: "👀",
+  peperich: "🤑",
+  pepetank: "💥",
+  pepepat: "🫳",
+  pepesmash: "🔨",
+  pepebye: "👋",
+};
 
 /** Every known code, without its colons, and its stand-in. */
 export const EMOJI_CODES: ReadonlyMap<string, string> = new Map(

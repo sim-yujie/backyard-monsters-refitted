@@ -73,6 +73,11 @@
   font-size: 13px;
 }
 
+/* A third tab (Pepe) leaves no room for the search beside three words. */
+.emoji-picker__tabs:has([data-set="pepe"]) .emoji-picker__word {
+  display: none;
+}
+
 .emoji-picker__tab[aria-selected="true"] {
   background: #ff9a2e;
   color: #2a1606;

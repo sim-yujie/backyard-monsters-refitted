@@ -27,11 +27,24 @@ describe("the emoji lists", () => {
     expect(files).toEqual(served);
   });
 
-  it("keeps both licences beside the pictures, and no Pepe until the owner adds it", () => {
+  it("names the same Pepes on the server, in the picker and on disk, a still one for each that moves", () => {
+    const server = readFileSync(at("../../../../server/src/config/ChatEmojiConfig.ts"), "utf8");
+    const block = server.slice(server.indexOf("PEPE_CODES"), server.indexOf("};", server.indexOf("PEPE_CODES")));
+    const served = [...block.matchAll(/^ {2}(\w+):/gm)].map((match) => match[1]!).sort();
+    const folder = at("../../../public/emoji/pepe/");
+    const files = readdirSync(folder).filter((name) => name.endsWith(".webp")).map((name) => name.slice(0, -5));
+    const moves = files.filter((name) => readFileSync(folder + name + ".webp").includes("ANIM")).sort();
+    expect(Object.keys(PEPE.codes).sort()).toEqual(served);
+    expect(files.filter((name) => !name.endsWith("-still")).sort()).toEqual(served);
+    expect([...PEPE.moving!].sort()).toEqual(moves);
+    expect(files.filter((name) => name.endsWith("-still")).sort()).toEqual(moves.map((name) => `${name}-still`));
+    // What a typing box takes for a code (`catChars.ts`).
+    expect(served.filter((code) => !/^pepe[a-z0-9]+$/.test(code))).toEqual([]);
+  });
+
+  it("keeps both licences beside the pictures", () => {
     expect(readFileSync(at("../../../public/emoji/neocat/LICENSE"), "utf8")).toMatch(/NonCommercial-ShareAlike/i);
     expect(existsSync(at("../../../public/emoji/twemoji/LICENSE"))).toBe(true);
-    expect(Object.keys(PEPE.codes)).toEqual([]);
-    expect(existsSync(at("../../../public/emoji/pepe"))).toBe(false);
   });
 
   it("has a picture for every ordinary emoji it offers", () => {
@@ -65,8 +78,9 @@ describe("drawing", () => {
   });
 
   it("shows a Pepe's code as plain text while they are off", () => {
-    expect(codeUrl("pepehappy", false)).toBeNull();
-    expect(drawn("hi :pepehappy:")).toBe("hi :pepehappy:");
+    expect(codeUrl("pepelaugh", false)).toBeNull();
+    expect(drawn("hi :pepelaugh:")).toBe("hi :pepelaugh:");
+    expect(drawn("hi :pepelaugh:", true)).toBe("hi <:pepelaugh:>");
   });
 
   it("keeps the elements among the text (a name, a cut link)", async () => {
@@ -96,6 +110,8 @@ describe("finding", () => {
   it("finds by name and by other words, and no Pepe while off", () => {
     expect(findEmojis("catang", false).map((emoji) => emoji.code)).toContain(":catangry:");
     expect(findEmojis("joy", false).some((emoji) => emoji.insert === "😂")).toBe(true);
+    expect(findEmojis("pepe", false).filter((emoji) => emoji.set === "pepe")).toEqual([]);
+    expect(findEmojis("pepe", true).filter((emoji) => emoji.set === "pepe").length).toBeGreaterThan(0);
   });
 
   it("turns a typed code into the plain emoji, and leaves a cat's code", () => {
