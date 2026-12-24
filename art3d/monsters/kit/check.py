@@ -60,6 +60,13 @@ def verify(m, report):
                 raise ValueError(f"{path.name} wrong dimensions {im.size}")
             sheet = im.convert("RGBA")
         old = Image.open(m.sheet(s, True)).convert("RGBA")
+        if m.layout["id"] == "IC2":
+            # The painted cast shadow reaches alpha 161, above the body cutoff.
+            # Remove only its dark palette entries from the reference stand.
+            stand_pixels = np.array(old.crop((0, 0, old.width, h)))
+            shadow = (stand_pixels[..., :3].max(-1) < 32) & (stand_pixels[..., 3] <= 161)
+            stand_pixels[shadow, 3] = 0
+            old.paste(Image.fromarray(stand_pixels), (0, 0))
         test(old.size == (m.cols*w, m.rows*h), f"{s}x painted grid {old.size}, packed {sheet.size}")
         stand = sheet.crop((0, 0, sheet.width, h))
         idle = sheet.crop((0, m.rows*h, sheet.width, (m.rows+1)*h))

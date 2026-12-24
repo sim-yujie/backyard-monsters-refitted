@@ -100,7 +100,7 @@ def wash(name, colors):
         socket = tree.nodes['Principled BSDF'].inputs['Emission Color']
         pigment = socket.links[0].from_socket
         if name == 'Folds':
-            highlight = (.36, .12, .49, 1)
+            highlight = (.55, .16, .45, 1)
         elif name == 'Cortex':
             dorsal = node('VectorMath', {0: normal, 1: (-.18, -.21, .96)}, 'Value', operation='DOT_PRODUCT')
             ao = node('AmbientOcclusion', {'Distance': .15}, 'AO', samples=4)
@@ -264,7 +264,7 @@ def build():
     fire.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 2.4
     dark = wash('Void', '501123 27040a 150309')
     bone = wash('Fangs', 'fffcc0 ffd170 9e431c')
-    cortex(dome, wash('Folds', 'ac26c1 6c0f89 350a43'))
+    cortex(dome, wash('Folds', 'c832b4 821274 3a0a40'))
     global ink, tip, legs, arms, fringe, belly
     belly = link(body, 'Underside')
     ink = wash('Indigo', '796bb3 32275a 130e28')
