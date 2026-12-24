@@ -1,0 +1,13 @@
+{
+  "id": "IC2",
+  "output": "zagnoid-3d",
+  "ppu": 10,
+  "groundX": 26,
+  "groundY": 46.6,
+  "elevation": 15,
+  "bias": 5,
+  "heroWidth": 4.9,
+  "portraitCol": 3,
+  "lights": {"rim": 0.48, "fill": 0.91},
+  "shadow": [35, 46, 24, 7.8, 116]
+}
