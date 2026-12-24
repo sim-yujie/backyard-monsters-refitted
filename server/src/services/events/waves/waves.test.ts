@@ -483,6 +483,7 @@ test("only the status GET drops request logging", () => {
   const line = (route: string) => routes.split("\n").find((one) => one.startsWith(route));
   expect(line('router.get("/api/:apiVersion/bm/events/wave"')).not.toContain("logRequest");
   expect(line('router.post("/api/:apiVersion/bm/events/wave/next"')).toContain("logRequest");
+  expect(line('router.post("/api/:apiVersion/bm/events/wave/answer"')).toContain("logRequest");
   expect(line('router.post("/api/:apiVersion/bm/events/wave/surrender"')).toContain("logRequest");
 });
 

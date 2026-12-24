@@ -615,6 +615,15 @@
   stroke-width: 2.5;
 }
 
+/* On the Events card: with Start, not with the prize. */
+.wave-card__go > .wave-harder {
+  margin-inline-start: auto;
+}
+
+.wave-card__go > .wave-harder + .wave-card__start {
+  margin-inline-start: 0;
+}
+
 .wave-result__harder {
   display: flex;
   justify-content: center;
@@ -639,6 +648,18 @@
 
 .wave-result__gloat-words {
   font-weight: 700;
+}
+
+/* On one line on a phone, clear of the frame. */
+@media (max-width: 420px) {
+  .wave-result__gloat {
+    gap: 6px;
+  }
+
+  .wave-result__gloat-face {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 /* The lost wave's wrench chip: what is true now. */

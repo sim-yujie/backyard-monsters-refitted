@@ -210,6 +210,16 @@
   box-shadow: 0 0 28px rgb(130 190 60 / 40%);
 }
 
+/* What the red answer costs: a warning, not a hint; and the two answers apart, so a thumb never takes the wrong one. */
+.inferno-popup--brukkarg .inferno-says__note {
+  color: #ffc2b4;
+  font-weight: 700;
+}
+
+.inferno-popup--brukkarg .inferno-popup__actions {
+  gap: 12px;
+}
+
 /* His two answers (after a clear) share the row, each on one line, and stack when the row is too narrow for both (a phone). */
 :is(.inferno-popup--frostmaw, .inferno-popup--brukkarg) .inferno-popup__actions > .frostmaw-answer {
   flex: 1 1 auto;

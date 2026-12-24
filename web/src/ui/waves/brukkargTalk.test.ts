@@ -44,7 +44,7 @@ describe("Brukkarg's talk", () => {
     onWaveStatus(heard);
     const { answer } = show(result());
     expect(talk()?.textContent).toContain(BRUKKARG_BEATEN[5]!.line);
-    expect(talk()?.textContent).toContain("waves 6 to 10 harder");
+    expect(talk()?.textContent).toContain("waves 6 to 10 get harder. No\u00a0extra\u00a0prize.");
     expect(talk()?.querySelector(".frostmaw-answer--trash .inferno-popup__answer-icon")).not.toBeNull();
     expect(text()).not.toContain("Yard 1 is open!");
     button(BRUKKARG_BEATEN[5]!.trash).click();
@@ -76,6 +76,7 @@ describe("Brukkarg's talk", () => {
     const lost = result({ wave: 7, beaten: false, next: 7, talk: "lost" });
     const { answer, onNext } = show(lost);
     expect(talk()?.textContent).toContain(BRUKKARG_LOST_HARDER.line);
+    expect(talk()?.textContent).toContain("harder until wave 10. No\u00a0extra\u00a0prize.");
     button(BRUKKARG_LOST_HARDER.trash).click();
     await flush();
     expect(answer).toHaveBeenCalledWith("brukwar-1", 7, "trash");

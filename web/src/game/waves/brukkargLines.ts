@@ -38,9 +38,12 @@ export const BRUKKARG_LOST = "Squashed! Want another go?";
 /** After the last wave: his goodbye, one button. */
 export const BRUKKARG_GOODBYE = { line: "All of them? You'd make a fine swamp monster.", reply: "Good fight, Brukkarg." } as const;
 
+/** Kept on one line: a phone broke it after "No". */
+const NO_PRIZE = "No\u00a0extra\u00a0prize.";
 /** Under his words: what the red answer does. */
-export const beatenNote = (wave: number): string => `Trash talk makes waves ${wave + 1} to ${wave + TALK_EVERY} harder.`;
-export const LOST_NOTE = "“Bring it on!” keeps the waves harder.";
+export const beatenNote = (wave: number): string => `Trash talk: waves ${wave + 1} to ${wave + TALK_EVERY} get harder. ${NO_PRIZE}`;
+export const lostNote = (wave: number): string => `“Bring it on!”: ${lower(harderUntil(wave))}. ${NO_PRIZE}`;
+const lower = (words: string): string => words.charAt(0).toLowerCase() + words.slice(1);
 
 /** He talks after every this many waves. */
 export const TALK_EVERY = 5;
@@ -58,7 +61,7 @@ export const BRUKKARG_EVENT = "brukwar";
 /** The talk that waits for an answer after this wave, or null. */
 export const talkOf = (wave: Pick<WaveResult, "event" | "wave" | "talk">): (BrukkargTalk & { readonly note: string }) | null => {
   if (wave.event !== BRUKKARG_EVENT || !wave.talk) return null;
-  if (wave.talk === "lost") return { ...BRUKKARG_LOST_HARDER, note: LOST_NOTE };
+  if (wave.talk === "lost") return { ...BRUKKARG_LOST_HARDER, note: lostNote(wave.wave) };
   const talk = BRUKKARG_BEATEN[wave.wave];
   return talk ? { ...talk, note: beatenNote(wave.wave) } : null;
 };
