@@ -50,6 +50,8 @@ export interface Fortress {
   readonly academy: Readonly<Record<string, readonly [level: number, rank: number]>>;
   /** The caged champion: type (1 Gorgo, 2 Drull, 3 Fomor), level, power level. */
   readonly champion: { readonly t: number; readonly l: number; readonly pl: number };
+  /** A Champion Cage where the layout has none: without one its champion never comes out. */
+  readonly cage?: readonly [x: number, y: number];
   /** Its Strangler Vines: their level, and ground the layout leaves free. */
   readonly vines?: { readonly level: number; readonly at: readonly (readonly [x: number, y: number])[] };
 }
@@ -83,6 +85,7 @@ export const FORTRESSES: readonly Fortress[] = [
     bunkers: [{ C5: 1 }, { C12: 0.5, C4: 0.5 }, { C9: 1 }],
     academy: { C4: [5, 1], C5: [5, 2], C9: [4, 1], C12: [3, 1] },
     champion: { t: 3, l: 2, pl: 0 },
+    cage: [-85, 455],
     vines: { level: 2, at: [[-295, 215], [215, 215]] },
   },
   {
@@ -98,6 +101,7 @@ export const FORTRESSES: readonly Fortress[] = [
 ];
 
 const BUNKER = 22;
+const CAGE = 114;
 
 /** Fills a bunker of `level` with a mix (monster → share), by housing size. */
 const garrison = (level: number, mix: Readonly<Record<string, number>>): Record<string, number> =>
@@ -120,7 +124,10 @@ export const manned = (fortress: Fortress): SaveData => {
       ...(t === BUNKER ? { m: garrison(l, fortress.bunkers[bunker++ % fortress.bunkers.length]!) } : {}),
     };
   });
-  const rooted = (vines?.at ?? []).map(([X, Y], index) => ({ X, Y, t: ROOT_TOWER_TYPE, l: vines!.level, id: buildings.length + index }));
+  const added = [
+    ...(fortress.cage ? [{ at: fortress.cage, t: CAGE, l: 1 }] : []),
+    ...(vines?.at ?? []).map((at) => ({ at, t: ROOT_TOWER_TYPE, l: vines!.level })),
+  ].map(({ at: [X, Y], t, l }, index) => ({ X, Y, t, l, id: buildings.length + index }));
   const stats = championByType(caged.t)!;
   return {
     ...baseDefaults,
@@ -132,7 +139,7 @@ export const manned = (fortress: Fortress): SaveData => {
     academy: Object.fromEntries(
       Object.entries(fortress.academy).map(([id, [level, rank]]) => [id, rank > 0 ? { level, powerup: rank } : { level }])
     ),
-    buildingdata: Object.fromEntries([...buildings, ...rooted].map((one) => [String(one.id), one])),
+    buildingdata: Object.fromEntries([...buildings, ...added].map((one) => [String(one.id), one])),
   } as unknown as SaveData;
 };
 

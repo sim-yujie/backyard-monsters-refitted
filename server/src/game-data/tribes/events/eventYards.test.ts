@@ -64,7 +64,11 @@ describe("the Brukkarg fortresses (Refitted's layouts, `brukkargLayouts.ts`)", (
     expect(brukkargBases.map((yard) => buildingsOf(yard).find((b) => b.t === 14)?.l)).toEqual([6, 7, 8, 10]);
     for (const yard of brukkargBases) {
       const vines = buildingsOf(yard).filter((b) => b.t === ROOT_TOWER_TYPE).length;
-      expect(buildingsOf(yard).length - vines).toBe(BRUKKARG_LAYOUTS[yard.baseid as string]!.length);
+      const layout = BRUKKARG_LAYOUTS[yard.baseid as string]!;
+      // 903's layout has no Champion Cage, and a champion fights only from one.
+      const cage = layout.some(([type]) => type === 114) ? 0 : 1;
+      expect(buildingsOf(yard).filter((b) => b.t === 114)).toHaveLength(1);
+      expect(buildingsOf(yard).length - vines - cage).toBe(layout.length);
       for (const b of buildingsOf(yard)) {
         if (b.t === ROOT_TOWER_TYPE) continue;
         expect({ t: b.t, known: Boolean(COSTS[b.t]) }).toEqual({ t: b.t, known: true });
