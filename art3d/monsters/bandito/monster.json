@@ -1,0 +1,11 @@
+{
+  "id": "C7",
+  "output": "bandito-3d",
+  "ppu": 10,
+  "groundY": 33.9,
+  "actionShadow": [19.25, 35.45, 12.88, 4.2, 107],
+  "elevation": 15,
+  "bias": 10,
+  "portraitCol": 5,
+  "heroWidth": 3.25
+}
