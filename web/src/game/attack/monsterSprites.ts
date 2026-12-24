@@ -13,6 +13,7 @@ import { korath3dSheet } from "./korath3dTrial";
 import { krallen3dSheet, krallen3dSprite } from "./krallen3dTrial";
 import { drull3dLayouts, drull3dSheet } from "./drull3dTrial";
 import { krampus3dLayouts, krampus3dSheet } from "./krampus3dTrial";
+import { monsters3dLayouts, monsters3dSheet } from "./monsters3dTrial";
 import { championLookId } from "@/game/combat/rules/champions";
 
 /**
@@ -694,7 +695,8 @@ const champion3dLayoutCache = new WeakMap<object, Map<MonsterSheet, AnimatedShee
 /**
  * A 3D champion sheet's own layout, where it differs from the painting's
  * (Gorgo level 6's anchor, Fomor's added attack row, Drull's packed levels 4 and 6,
- * or Krampus's animated idle rows) and the 3D champions are on;
+ * or Krampus's animated idle rows) and the 3D champions are on, or a 3D
+ * monster's in the development trial (`monsters3dTrial.ts`);
  * the same object each time. Else undefined.
  */
 const champion3dLayout = (sheet: MonsterSheet): AnimatedSheet | undefined => {
@@ -702,7 +704,8 @@ const champion3dLayout = (sheet: MonsterSheet): AnimatedSheet | undefined => {
     gorgo3dLayouts(sheet.file) ??
     fomor3dLayouts(sheet.file) ??
     drull3dLayouts(sheet.file) ??
-    krampus3dLayouts(sheet.file);
+    krampus3dLayouts(sheet.file) ??
+    monsters3dLayouts(sheet.file);
   if (!layouts) return undefined;
   let bySheet = champion3dLayoutCache.get(layouts);
   if (!bySheet) champion3dLayoutCache.set(layouts, (bySheet = new Map()));
@@ -1100,7 +1103,9 @@ const versionedUrl = (copy: string, skin?: MonsterSkin): string => {
 /**
  * The Modern look's sheet for an original file: a 3D champion's render
  * (`champ3dSwitch.ts`; `?champ3d=0` in `search`, the page's query string,
- * turns them off), else its painting (`REPAINTED_SHEETS`). Undefined on the
+ * turns them off), a 3D monster's in the development trial
+ * (`monsters3dTrial.ts`, `?monsters3d=1`), else its painting
+ * (`REPAINTED_SHEETS`). Undefined on the
  * Classic look and where Flash's sheet is drawn.
  */
 export const modernSheet = (file: string, search?: string): string | undefined => {
@@ -1111,7 +1116,8 @@ export const modernSheet = (file: string, search?: string): string | undefined =
     korath3dSheet(file, search) ??
     krallen3dSheet(file, search) ??
     drull3dSheet(file, search) ??
-    krampus3dSheet(file, search);
+    krampus3dSheet(file, search) ??
+    monsters3dSheet(file, search);
   return render ?? REPAINTED_SHEETS[file];
 };
 
