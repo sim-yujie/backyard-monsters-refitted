@@ -43,6 +43,8 @@ Walk and attack follow `layouts.json`. Attack frame 2 is the hit. Row 0 is
 0/8 through 7/8, perched for C14. Stand is copied after dithering.
 Use `paint.paint` with linear RGB base and blotch colours, `streak` for vertical
 marks and `wear` for edge light. `paint.rust` and `paint.rivet` supply metal details.
+Use `paint.skin(name, lit, middle, shade, mottling=.16, crease=.85, crease_color=None)` for matte skin in linear RGB.
+`mottling` varies the washes. `crease` tints contacts and an optional 0–1 point float `crease` toward `crease_color` (default black).
 
 - Required keys are `id`, `output` (basename) and `ppu` (1x pixels per world unit).
   Optional `actionShadow` `[cx, cy, rx, ry, peak]` (1x pixels, alpha 0-255) replaces the

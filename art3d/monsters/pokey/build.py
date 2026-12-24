@@ -3,7 +3,7 @@ from math import pi
 import bpy
 import numpy as np
 from numpy import cos, sin, sqrt, exp
-from paint import paint
+from paint import paint, skin
 
 parts = {}
 colors = {}
@@ -19,11 +19,15 @@ def pigment(name, base, accent, rough=.55, glow=0, wear=.045):
 
 
 def palette():
-    pigment("berry", (1, .005, .065), (1, .034, .131), .45, .142, .012)
-    pigment("brow", (.852, .01, .147), (1, .07, .26), .39, .027)
-    pigment("lip", (1, .045, .166), (1, .153, .29), .43)
+    plum = (.079, .002, .036)
+    colors["berry"] = skin("berry", (1, .179, .325), (1.035, .021, .145), (.39, .010, .037),
+                           crease=.97, crease_color=plum)
+    colors["brow"] = skin("brow", (1, .31, .48), (.84, .04, .184), (.30, .008, .063),
+                          mottling=.095, crease=.97, crease_color=plum)
+    colors["lip"] = skin("lip", (1, .35, .46), (.92, .066, .196), (.38, .015, .077), mottling=.1)
+    colors["bud"] = skin("bud", (1, .239, .367), (.63, .037, .121), (.34, .009, .066),
+                         mottling=.055, crease=.66)
     pigment("thorn", (.087, .003, .142), (.189, .014, .259), .54, 0, .003)
-    pigment("socket", (.02, .001, .024), (.059, .004, .04), .57, 0, .001)
     pigment("eye", (.001, .354, 1), (.008, .569, 1), .39, .758, .01)
     pigment("ruby", (.87, .006, .029), (1, .055, .009), .31, .17)
     pigment("pupil", (.012, .001, .015), (.042, .002, .015), .48, 0, .002)
@@ -33,13 +37,12 @@ def palette():
     pigment("enamel", (.94, .628, .39), (1, .897, .737), .46, .097)
 
     colors["throat"].node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0
-    paint_relief("berry")
-    paint_relief("thorn")
+    paint_thorns()
 
 
-def paint_relief(name):
+def paint_thorns():
     """Light in world space so the turn keeps one upper-left highlight."""
-    tree = colors[name].node_tree
+    tree = colors["thorn"].node_tree
     shader = tree.nodes["Principled BSDF"]
     base = shader.inputs["Base Color"]
     albedo = base.links[0].from_socket
@@ -63,39 +66,29 @@ def paint_relief(name):
 
     normal = node("NewGeometry", {}, "Normal")
     shade = node("Attribute", {}, "Fac", attribute_name="shade")
-    if name == "berry":
-        alignment = node("VectorMath", {0: normal, 1: (-.61, -.27, .745)},
-                         "Value", operation="DOT_PRODUCT")
-        wash = tint((.32, .045, .078, 1), (1.65, 1.41, 1.28, 1), ramp(alignment, -.5, .58))
-        albedo = tint(albedo, wash, 1, "MULTIPLY")
-        albedo = tint(albedo, (1, .116, .242, 1), ramp(alignment, .69, 1))
-        albedo = tint(albedo, (.052, .014, .071, 1), shade, "MULTIPLY")
-        shader.inputs["Emission Color"].default_value = (1, .002, .011, 1)
-        shader.inputs["Specular IOR Level"].default_value = .121
-    else:
-        shader.inputs["Specular IOR Level"].default_value = .04
-        # Long narrow streak on the lit slope, fading before the root.
-        axis = node("Attribute", {}, "Vector", attribute_name="axis")
-        axis = node("VectorTransform", {0: axis}, vector_type="VECTOR",
-                    convert_from="OBJECT", convert_to="WORLD")
+    shader.inputs["Specular IOR Level"].default_value = .04
+    # Long narrow streak on the lit slope, fading before the root.
+    axis = node("Attribute", {}, "Vector", attribute_name="axis")
+    axis = node("VectorTransform", {0: axis}, vector_type="VECTOR",
+                convert_from="OBJECT", convert_to="WORLD")
 
-        def across(vector):
-            along = node("VectorMath", {0: vector, 1: axis}, operation="PROJECT")
-            radial = node("VectorMath", {0: vector, 1: along}, operation="SUBTRACT")
-            return node("VectorMath", {0: radial}, operation="NORMALIZE")
+    def across(vector):
+        along = node("VectorMath", {0: vector, 1: axis}, operation="PROJECT")
+        radial = node("VectorMath", {0: vector, 1: along}, operation="SUBTRACT")
+        return node("VectorMath", {0: radial}, operation="NORMALIZE")
 
-        light = (-.411, -.742, .521)
-        lit = node("VectorMath", {0: normal, 1: light}, "Value", operation="DOT_PRODUCT")
-        albedo = tint(albedo, (.264, .028, .354, 1), ramp(lit, .4, 1))
-        streak = node("VectorMath", {0: across(normal), 1: across(light)},
-                      "Value", operation="DOT_PRODUCT")
-        band = node("Math", {0: ramp(streak, .66, 1), 1: 6.8}, operation="POWER")
-        band = node("Math", {0: band, 1: ramp(lit, .12, .78)}, operation="MULTIPLY")
-        gleam = node("Math", {0: band, 1: ramp(shade, .166, .41)}, operation="MULTIPLY")
-        albedo = tint(albedo, (.59, .269, .814, 1), gleam)
-        shader.inputs["Emission Color"].default_value = (.195, .099, .278, 1)
-        tree.links.new(gleam, shader.inputs["Emission Strength"])
-        albedo = tint(albedo, (.742, .42, .95, 1), ramp(shade, .921, .997))
+    light = (-.411, -.742, .521)
+    lit = node("VectorMath", {0: normal, 1: light}, "Value", operation="DOT_PRODUCT")
+    albedo = tint(albedo, (.264, .028, .354, 1), ramp(lit, .4, 1))
+    streak = node("VectorMath", {0: across(normal), 1: across(light)},
+                  "Value", operation="DOT_PRODUCT")
+    band = node("Math", {0: ramp(streak, .66, 1), 1: 6.8}, operation="POWER")
+    band = node("Math", {0: band, 1: ramp(lit, .12, .78)}, operation="MULTIPLY")
+    gleam = node("Math", {0: band, 1: ramp(shade, .166, .41)}, operation="MULTIPLY")
+    albedo = tint(albedo, (.59, .269, .814, 1), gleam)
+    shader.inputs["Emission Color"].default_value = (.195, .099, .278, 1)
+    tree.links.new(gleam, shader.inputs["Emission Strength"])
+    albedo = tint(albedo, (.742, .42, .95, 1), ramp(shade, .921, .997))
     tree.links.new(albedo, base)
 
 
@@ -118,7 +111,7 @@ def patch(name, color, points, flip=False, split=None):
         return
     mesh = bpy.data.meshes.new(name)
     faces = []
-    wrap = color == "thorn"
+    wrap = color in ("thorn", "bud")
     for j in range(rows-1):
         for i in range(cols if wrap else cols-1):
             k = j*cols+i
@@ -178,6 +171,12 @@ def face(u, v, d=0, side=1):
     return base+jaw(u, v, side) if side else base
 
 
+def creases(name, shade):
+    mesh = parts[name]
+    field = mesh.attributes.get("crease") or mesh.attributes.new("crease", 'FLOAT', 'POINT')
+    field.data.foreach_set("value", shade.astype('f').ravel())
+
+
 def shell():
     a, t = grid(176, 96)
     mouth = -corner*cos(pi*a)
@@ -198,12 +197,18 @@ def shell():
     shade = .79*exp(-((skin_v-smile(u)+.151)/.082)**2)*exp(-(u/corner)**8)
     groove = skin_v-.552+.126*cos(u*4.92)
     shade += .879*exp(-((groove-.093)/.048)**2-(u/.742)**4)
+    shade += .48*exp(-((groove+.092)/.048)**2-(u/.70)**4)
+    # Feather the socket out from the moving eye perimeter onto the cheek.
+    h = (abs(u)-.506)/.415
+    centre = eye_height(h)
+    k = (skin_v-centre)/(.279*(1-.8*blink))
+    edge = np.maximum(0, np.hypot(h, k)-.97)
+    shade = np.maximum(shade, .93*exp(-(edge/.215)**2))
     for azimuth, latitude, size in quills():
         chord = np.sum(unit*radial(azimuth, latitude), axis=2)
-        shade = np.maximum(shade, .976*exp(-(np.maximum(0, 2-2*chord)/(.25*size)**2)**4))
-    mesh = parts['hide']
-    field = mesh.attributes.get('shade') or mesh.attributes.new('shade', 'FLOAT', 'POINT')
-    field.data.foreach_set("value", shade.astype('f').ravel())
+        distance_sq = np.maximum(0, 2-2*chord)/(.25*size)**2
+        shade = np.maximum(shade, .79*exp(-distance_sq**2))
+    creases("hide", shade)
     t = np.linspace(0, 1, 37)[:, None]
     u = mouth
     bottom = face(u, smile(u)-.101*gap(u), side=-1)
@@ -232,12 +237,15 @@ def shell():
     patch("smirk", "lip", face(pu, pv, .019+r*sin(t*2*pi), 0)+shift, True)
 
 
+def eye_height(h):
+    return .195+.11*h-.094*blink+.033*h*opening
+
+
 def eyes():
     a, r = grid(72, 24)
     x, z = r*cos(a*2*pi), r*sin(a*2*pi)
     for side in [-1, 1]:
         for name, dx, dy, rx, ry, lift in [
-            ('socket', 0, 0, 1.145, 1.182, .009),
             ('eye', 0, 0, 1, 1, .031),
             ('ruby', -.216, .016, .372, .571, .038),
             ('pupil', -.222, .024, .226, .351, .044),
@@ -245,12 +253,8 @@ def eyes():
         ]:
             h, k = dx+rx*x, dy+ry*z
             u = side*(.506+.415*h)
-            v = .195+.279*k*(1-blink)+.11*h-.094*blink+.033*h*opening
-            depth = lift+.078*(1-h*h-k*k)
-            if name == 'socket':
-                depth = .024+.052*(1-h*h-k*k)
-            if name != "socket":
-                depth -= .165*blink**4
+            v = eye_height(h)+.279*k*(1-blink)
+            depth = lift+.078*(1-h*h-k*k)-.165*blink**4
             depth -= .028*r**32
             patch(name+str(side), name, face(u, v, depth), side>0)
 
@@ -262,10 +266,13 @@ def eyes():
         radius = .149*sin(pi*a1**.72)**.38
         # Undercut just beneath the ridge.
         roll = sin(pi*a1**.6)**.48
-        patch('lid'+str(side), 'socket',
+        patch('lid'+str(side), 'brow',
               face(u, v-.042*roll+radius*cos(t*2*pi), .074*roll+radius*sin(t*2*pi)), side<0)
         patch('brow'+str(side), 'brow',
               face(u, v+radius*cos(t*2*pi), .107*roll+radius*sin(t*2*pi)), side<0)
+        for part, offset in [("lid", .042*roll), ("brow", 0)]:
+            down = offset-radius*cos(t*2*pi)
+            creases(part+str(side), np.clip((down+.015)/(.02+radius), 0, 1)**2)
         u = side*(.066+.026*x-.012*z)
         patch('slit'+str(side), 'throat', face(u, -.078+.047*z, .014-.026*r**22), side>0)
 
@@ -293,6 +300,12 @@ def spike(name, u, v, size):
     local = jaw(az, lat, 1 if v>0 else -1)
     center = jaw(u, v, 1 if v>0 else -1)
     shape += local+(center-local)*t[..., None]
+    if size < .5:
+        # Small points follow even the raised forehead folds.
+        shape += face(u, v, side=0)-n
+        patch(name, "bud", shape[:, :-1])
+        creases(name, np.broadcast_to(.48*(1-t)**2, shape[:, :-1, 0].shape))
+        return
     patch(name, "thorn", shape[:, :-1])
     mesh = parts[name]
     field = mesh.attributes.get("axis") or mesh.attributes.new("axis", 'FLOAT_VECTOR', 'POINT')
@@ -317,6 +330,21 @@ def quills():
     for side in [-1, 1]:
         yield side*1.132, .87, .968
         yield side*1.416, -.707, .751
+
+    # Smaller rose points in the gaps above the brows, along the flanks and down the back.
+    for side in [-1, 1]:
+        yield side*.554, .898, .381
+        yield side*.751, .718, .424
+        yield side*1.27, .269, .434
+        yield side*1.52, -.345, .357
+        yield side*1.969, -.656, .383
+    yield from [
+        (-2.10, .858, .38), (2.04, 1.046, .407), (2.849, .826, .339),
+        (-2.28, .346, .43), (2.742, .452, .358), (1.73, .681, .351),
+        (-1.574, .065, .436), (-2.195, -.052, .369), (2.102, .151, .378),
+        (3.031, -.008, .396), (2.54, -.377, .412), (-3.072, -.528, .354),
+        (-1.902, -1.139, .415), (2.807, -1.209, .372), (.013, -.98, .349),
+    ]
 
 
 def spikes():
