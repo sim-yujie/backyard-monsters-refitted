@@ -9,11 +9,12 @@ palette = {}
 
 
 def build():
-    global root, body, face, tongue, shell, bar
+    global root, body, throat, face, tongue, shell, spurs, bar
     root = bpy.data.objects.new("Bolt", None)
     bpy.context.scene.collection.objects.link(root)
     for key, tones in {
-        "pink":"531e2b c36c5d fabfa1", "lip":"52151b a8583c f1c494",
+        "pink":"4a0c10 d8512f f09a72", "lip":"52151b a8583c f1c494",
+        "claw":"39040c 8b0c14 c72f28",
         "blue":"090c17 111521 333745", "red":"580e1b c4201e ff6747",
         "pearl":"78504c cca385 f9deba", "plum":"432976 6747bc 8c6ae2",
         "root":"451720 913732 d58368", "ivory":"b57a61 f6dbb3 fff8e9",
@@ -22,10 +23,12 @@ def build():
     }.items():
         shade, mid, light = [[(n/255)**2.2 for n in bytes.fromhex(rgb)] for rgb in tones.split()]
         palette[key] = paint.skin(key, light, mid, shade, mottling=.105, crease=.88,
-                                  crease_color=(.061,.012,.019) if key=="pink" else None)
+                                  crease_color=(.078,.003,.009) if key=="pink" else None)
     glazes()
     shell = part("Carapace", root)
-    body = part("Chest and neck", root)
+    spurs = [part("Pearl spurs", shell) for _ in range(3)]
+    body = part("Chest", root)
+    throat = part("Neck", root)
     face = part("Hammerhead", root)
     bar = part("Eye drum", face)
     tongue = part("Tongue", face)
@@ -55,7 +58,28 @@ def look(scene):
     bar.rotation_euler.z = reveal*(radians(turn)*cos(theta)-face.rotation_euler.z)
     bar.rotation_euler.x = radians(24 if reach else 9)*cos(theta)*reveal
     bar.location.z = .26 + (.036*reveal*cos(theta)**2 if reach else 0)
-    shell.scale.x = 1+.094*back
+    # Compress the exposed neck above the chest at the two side views.
+    side = cos(theta)**6 * (1-reveal) if not motion.attacking else 0
+    tuck = (.28+.11*cos(theta))*side
+    if not reach:
+        tuck += (.29 if motion.hz > 16 else .14)*back**3
+    throat.scale.z = 1-tuck
+    throat.location.z = .61*tuck
+    face.location.z = .1*motion.hz - (.1*motion.hz-.61)*tuck
+
+    # Turn the carapace down around the middle plates to show the long
+    # dorsal taper. Slide the leading plate forward to meet the chest.
+    rear = max(0, (.12-sin(heading))/1.12)
+    stack = rear*(2-rear)
+    pitch = radians(23 if not reach else 12)*stack
+    if reach:
+        pitch -= radians(23)*front**12
+    shell.rotation_euler.y = -pitch
+    # Keep the spurs upright in their sockets as the plates tilt toward us.
+    for pair in spurs:
+        pair.rotation_euler.y = radians(30)*back**2
+    shell.scale.x = 1+.15*stack
+    shell.location = (.24*stack, 0, (.28+.07*motion.stretch)*stack)
     root.scale = (1, 1+.21*front+.035*back,
                   1.02-.146*cos(theta)**4 + .068*back)
     # Swing the soft tip away from the sight line while leaving its root
@@ -65,12 +89,18 @@ def look(scene):
         tongue.rotation_euler.z += radians(35)*min(0,cos(theta))
     tongue.scale.x = (1-.18*max(0,-cos(theta)) if reach else 1)*motion.extension
     # Raise the viewing angle from behind, pivoting near the hind feet.
-    angle = radians(26 if reach else 16)*back**2
-    root.rotation_euler.y = -angle
+    angle = radians(26 if reach else 16)*back**3
+
     depth = .22*front**2 if not reach else 0
-    rise = (1.165+.18*max(0,motion.stretch))*sin(angle)+.049*back
+    # Leave room for the tail and fork after downsampling.
+    rise = (1.165+.18*max(0,motion.stretch))*sin(angle)+.049*back+.06*stack
     if not reach:
         rise += .068*back**6
+    else:
+        # Show the back above the jaw on the head-on strike.
+        angle -= radians(13)*front**12
+        rise += (.18+.09*max(0, 8-motion.hz))*front**12 - .18*stack
+    root.rotation_euler.y = -angle
     # Keep the extended fork inside the left edge of the asymmetric cell.
     shift = .102*max(0,-cos(theta))**5 if reach else 0
     root.location = (depth*sin(heading)+shift*cos(heading),
@@ -119,7 +149,7 @@ def bulb(mat,p,x,y,z):
     band(mat,p,X,[(x*sin(a*pi/16),y*cos(a*pi/16)) for a in range(-8,9)],z/y,1)
 
 
-def tendril(mat, points, count=12):
+def tendril(mat, points, count=12, tip=False):
     samples = list(spline(points,4))
     rings = []
     a = None
@@ -129,12 +159,16 @@ def tendril(mat, points, count=12):
             a = (Y if abs(d.y)<.9 else Z).cross(d)
         b = d.cross(a).normalized()
         a = b.cross(d)
-        rings.append(lambda t,p=p,a=a,b=b:p.xyz+p.w*(cos(t)*a+sin(t)*b))
+        def ring(t,p=p,a=a,b=b):
+            if tip:
+                tint(highlight=max(0,1-p.w/.32))
+            return p.xyz+p.w*(cos(t)*a+sin(t)*b)
+        rings.append(ring)
     loft(mat,rings,count)
 
 
 def glazes():
-    for key in ("blue", "plum", "spark", "pink"):
+    for key in ("blue", "plum", "spark", "pink", "claw"):
         tree = palette[key].node_tree
         node, mix = paint._brushes(tree)
         shader = tree.nodes["Principled BSDF"]
@@ -147,7 +181,9 @@ def glazes():
             return node("Math",{0:node("Math",{0:dot,1:0},operation="MAXIMUM"),1:power},operation="POWER")
         stroke = node("Attribute", {}, "Fac", attribute_name="highlight")
         if key == "pink":
-            wash = mix(wash,(.95,.52,.35,1),stroke)
+            wash = mix(wash,(1,.38,.30,1),stroke)
+        elif key == "claw":
+            wash = mix(wash,(1,.38,.27,1),stroke)
         elif key == "blue":
             # Cool grazing light on the raised shoulders of the carapace.
             rim = node("Math",{0:facing,1:1.6},operation="POWER")
@@ -172,6 +208,7 @@ def glazes():
 
 
 def abdomen():
+    sockets = []
     for i,(x,r) in enumerate([(0,4.45),(-3.3,4.92),(-6.6,4.3),(-9.1,2.85)]):
         x -= .3*i*motion.stretch
         r += .095*motion.breath
@@ -192,15 +229,11 @@ def abdomen():
                    (1.51,.78,0,.85),(2.29,.52,0,.91),(2.46,.13,0,.9)]
         loft("blue",(plate(*p) for p in spline(profile,4)),48)
         if i<3:
+            h = z+.574*r
+            sockets.append((x,.65*r,h))
             for s in (-1,1):
-                y = s*.65*r
-                h = z+.574*r
-                size = 1.08-.075*i
                 axis = V((-.16,s*.48,1)).normalized()
-                band("root",(x-.07,y,h),axis,[(-.85,.63),(-.25,1.02),(.04,.99),(.24,.81),(.05,.58)])
-                tendril("pearl",[(x-.08,y,h-.19,.85*size),(x-.2,y+s*.23,h+.46,.73*size),
-                                 (x-.48,y+s*.55,h+1.12*size,.44*size),
-                                 (x-1.3,y+s*1.12,h+2.81*size,.018)],18)
+                band("root",(x-.07,s*.65*r,h),axis,[(-.85,.63),(-.25,1.02),(.04,.99),(.24,.81),(.05,.58)])
     # Two diminishing annuli turn up slightly at the pointed tip.
     def tail(u,r,edge):
         def ring(t):
@@ -218,8 +251,9 @@ def abdomen():
             step = .69*sin(stride) if motion.stride else 0
             up = .83*max(0,cos(stride)) if motion.stride else 0
             band("root",(x,s*(r-.36),2.39+high),s*Y-.5*Z,[(-.93,.67),(-.36,.91),(.19,.84),(.35,.56)])
-            tendril("red",[(x,s*(r-1.8),2.4+high,.66),(x+.17,s*r,1.99+high,.6),
-                           (x+.32+.53*step,s*(r+1.52),1.63+.59*high+.6*up,.38),(x-.34+step,s*(r+2.28),up,.02)])
+            tendril("claw",[(x,s*(r-1.8),2.4+high,.66),(x+.17,s*r,1.99+high,.6),
+                           (x+.32+.53*step,s*(r+1.52),1.63+.59*high+.6*up,.38),(x-.34+step,s*(r+2.28),up,.02)],tip=True)
+    return sockets
 
 
 def chest():
@@ -334,6 +368,7 @@ class Motion:
     arc = None
 
     def __init__(self, action, phase):
+        self.attacking = action == "attack"
         self.extension = 1.3 if action!="attack" or round(phase*5) in (2,3) else 1
         self.t = t = phase*tau
         if action == "walk":
@@ -407,8 +442,17 @@ def pose(row_name, phase):
         render.use_persistent_data = True
     verts,faces,mats,washes = [],[],[],{}
     offset,basis = V((0,0,0)),Matrix.Identity(3)
-    abdomen()
+    sockets = abdomen()
     finish(shell)
+    for i,(x,y,h) in enumerate(sockets):
+        verts,faces,mats,washes = [],[],[],{}
+        size = 1.08-.075*i
+        spurs[i].location = .1*V((x,0,h))
+        for s in (-1,1):
+            tendril("pearl",[(-.08,s*y,-.19,.85*size),(-.2,s*(y+.23),.46,.73*size),
+                             (-.48,s*(y+.55),1.12*size,.44*size),
+                             (-1.3,s*(y+1.12),2.81*size,.018)],18)
+        finish(spurs[i])
     verts,faces,mats,washes = [],[],[],{}
     basis = Matrix.Rotation(radians(motion.pitch),3,'Y')
     centre = V((4,0,3.88))
@@ -418,9 +462,11 @@ def pose(row_name, phase):
         basis = basis @ Matrix.Diagonal(V((.74,.89,.94)))
         offset = centre + V((motion.dx,0,motion.lift+.45)) - basis @ centre
     chest()
+    finish(body)
+    verts,faces,mats,washes = [],[],[],{}
     offset,basis = V((0,0,0)),Matrix.Identity(3)
     neck()
-    finish(body)
+    finish(throat)
     verts,faces,mats,washes = [],[],[],{}
     jaw()
     finish(face)
