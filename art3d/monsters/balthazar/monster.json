@@ -1,0 +1,12 @@
+{
+    "id": "IC5",
+    "output": "balthazar-3d",
+    "ppu": 20,
+    "elevation": 24,
+    "bias": 3,
+    "portraitCol": 10,
+    "groundX": 34,
+    "groundY": 46.5,
+    "heroWidth": 2.59,
+    "perchedIdle": true
+}
