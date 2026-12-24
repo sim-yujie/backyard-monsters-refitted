@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import type { Profile } from "./profiles";
+import { settings } from "./settings";
 
 /**
  * World chat open, then with the yards list open too (owner, beta 12, 16 Dec 2026: the
@@ -10,6 +11,9 @@ import type { Profile } from "./profiles";
  * - the open chat, its sign and its close disc are on the screen and the
  *   close disc, the room tabs and the input are not covered;
  * - the lines show at least one line's height;
+ * - its rows (the sign, Chat | My yards, the rooms, the lines, the input) lie
+ *   clear of each other, on an upright phone at two taller screens too (owner,
+ *   24 Dec 2026: Chat | My yards lay on the rooms on a phone 771 px tall);
  * - the chat covers none of the dock's buttons, the yard switcher's capsule
  *   or its open list, the Notice Board's button, the top bar and the account
  *   pill (a phone's full sheet is the whole screen on purpose: only the
@@ -20,6 +24,12 @@ import type { Profile } from "./profiles";
 
 /** Rounding and borders. */
 const TOLERANCE = 1;
+/** Upright iPhones under Safari's bars, taller than the profile with bars (390x664). */
+const TALLER_PHONES = [
+  { width: 402, height: 724 },
+  { width: 430, height: 771 },
+  { width: 440, height: 800 },
+] as const;
 /** One line of chat, the least the lines may show. */
 const MIN_LINES_PX = 30;
 
@@ -93,6 +103,16 @@ const measure = ({ tolerance, minLines, withList }: { tolerance: number; minLine
   const l = lines?.getBoundingClientRect();
   if (!l || l.height < minLines) problems.push(`the chat's lines are ${Math.round(l?.height ?? 0)} px tall: not one line`);
 
+  const rows = [".chat-box__title", ".chat-box__page-tab", ".chat-box__room", ".chat-box__rule", ".chat-box__lines", ".chat-box__form"].map(
+    (selector) => [...chat.querySelectorAll<HTMLElement>(selector)].filter(shown).map((part) => ({ selector, box: part.getBoundingClientRect() })),
+  );
+  rows.forEach((row, at) => {
+    for (const under of rows.slice(at + 1).flat()) {
+      const over = row.find((part) => overlap(part.box, under.box));
+      if (over) problems.push(`the chat's ${over.selector} ${fmt(over.box)} lies on its ${under.selector} ${fmt(under.box)}`);
+    }
+  });
+
   const headParts = [...chat.querySelectorAll<HTMLElement>(".chat-box__title, .chat-box__close")]
     .filter(shown)
     .map((part) => part.getBoundingClientRect());
@@ -143,6 +163,20 @@ export const checkChatLayouts = async (page: Page, profile: Profile): Promise<st
   const where = `World chat on ${profile.label} (${profile.width}x${profile.height})`;
   const alone = await page.evaluate(measure, { tolerance: TOLERANCE, minLines: MIN_LINES_PX, withList: false });
   expect.soft(alone.problems, `${where}: ${alone.notes.join("; ")}`).toEqual([]);
+  if (profile.touch && profile.width <= 620) {
+    // The click's mouse would hover over More on the next screen and open its fan, which hides the chat.
+    await page.mouse.move(4, 4);
+    for (const size of TALLER_PHONES) {
+      await page.setViewportSize(size);
+      await page.waitForTimeout(400);
+      await settled(page);
+      if (settings.allShots) await page.screenshot({ path: `e2e/layout/results/chat-${size.width}x${size.height}.png` });
+      const taller = await page.evaluate(measure, { tolerance: TOLERANCE, minLines: MIN_LINES_PX, withList: false });
+      expect.soft(taller.problems, `World chat on a phone ${size.width}x${size.height}: ${taller.notes.join("; ")}`).toEqual([]);
+    }
+    await page.setViewportSize({ width: profile.width, height: profile.height });
+    await page.waitForTimeout(400);
+  }
   // A full sheet (a phone on its side) stands over the dock: the yards
   // list is opened with the chat folded, as a player would.
   if (await page.locator('.chat-box--open[data-sheet="full"]').isVisible().catch(() => false)) {
