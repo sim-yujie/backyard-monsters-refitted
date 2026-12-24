@@ -41,7 +41,18 @@ import { acquireEventYardFinalLock, readEventYardSession, releaseEventYardFinalL
 import { fightTemplateOf } from "./yardEventGate.js";
 import { yardEventForRun, yardRunIdAt } from "./yardEventRun.js";
 import { payYardPrizes, type PaidPrize } from "./yardPrizes.js";
-import { landedState, readYardState, readYardStates, standingHealth, writeYardState, type YardState } from "./yardStore.js";
+import {
+  championsLeftAfter,
+  landedState,
+  readYardState,
+  readYardStates,
+  standingChampions,
+  standingHealth,
+  writeYardState,
+  yardStanding,
+  type ChampionsLeft,
+  type YardState,
+} from "./yardStore.js";
 
 type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
 
@@ -162,6 +173,8 @@ interface ServedYard {
   readonly state: YardState | null;
   /** The health the attack began with. */
   readonly health: JsonObject;
+  /** The champions' health it began with, where not full. */
+  readonly champions: ChampionsLeft;
 }
 
 const servedYard = async (user: User, baseid: string, session: AttackSession, now: number): Promise<ServedYard> => {
@@ -182,12 +195,13 @@ const servedYard = async (user: User, baseid: string, session: AttackSession, no
   }
   const state = await readYardState(postgres.em, user.userid, runId, baseid);
   // The health the load served: as it stood when the attack began.
-  return { baseid, event, runId, template, state, health: standingHealth(state, session.startedat || now) };
+  const from = session.startedat || now;
+  return { baseid, event, runId, template, state, health: standingHealth(state, from), champions: standingChampions(state, from) };
 };
 
 /** The yard as the response shows it. */
-const yardAsStored = (served: ServedYard, health: JsonObject = served.health): Save =>
-  Object.assign(new Save(), { ...structuredClone(served.template), baseid: served.baseid, buildinghealthdata: health });
+const yardAsStored = (served: ServedYard, health: JsonObject = served.health, champions: ChampionsLeft = served.champions): Save =>
+  Object.assign(new Save(), yardStanding(served.template, served.baseid, health, champions));
 
 const saveYardAttack = async (ctx: Context, user: User, saveData: BaseSaveData, finalises: boolean) => {
   const userSave = user.save!;
@@ -281,7 +295,7 @@ const writeYardLanding = async (
   const ref = { kind: "event" as const, userid: user.userid, baseid };
   const wasDestroyed = Boolean(state?.destroyed);
 
-  const { credited, hatched, landed, health } = await landRowlessOnce(ref, session, () =>
+  const { credited, hatched, landed, health, champions } = await landRowlessOnce(ref, session, () =>
     postgres.em.transactional(async (tx) => {
       // The attacker's main row as it stands now, locked: whatever was saved
       // on it while the replay ran (a build, a spend, a claim, a raid's
@@ -313,10 +327,13 @@ const writeYardLanding = async (
       // failing) only the loot count moves, nothing is won.
       const won = wasDestroyed || Boolean(battle?.won);
       const health = battle ? (battle.buildinghealthdata as JsonObject) : served.health;
+      // Its champions keep their wounds for the next attack, as a player's do.
+      const champions = battle ? championsLeftAfter(served.champions, battle.defenderChampions) : served.champions;
       const next = landedState(
         state,
         {
           health,
+          champions,
           destroyed: won,
           damage: battle ? (storedDamage(battle.damage) ?? 0) : (state?.damage ?? 0),
           looted: addLooted(state?.looted ?? {}, credit),
@@ -347,7 +364,7 @@ const writeYardLanding = async (
         ...(bonusOpen ? { bonusOpen } : {}),
         prizes,
       };
-      return { credited, hatched, landed, health };
+      return { credited, hatched, landed, health, champions };
     })
   );
 
@@ -381,7 +398,7 @@ const writeYardLanding = async (
   });
 
   await endRowlessAttack(ref, session.attackid);
-  return { save: yardAsStored(served, health), credited, landed };
+  return { save: yardAsStored(served, health, champions), credited, landed };
 };
 
 /** The attacker's main row, locked and read afresh. */

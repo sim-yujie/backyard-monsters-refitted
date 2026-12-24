@@ -27,7 +27,7 @@ Open the **Notice Board**'s **Events** tab and tap **Start wave N** on the event
 - **A wave fight costs only repairs.** Fired traps stay armed, bunkers keep their defenders, your champion keeps its health and no housed monster is lost.
 - Each wave pays **Glimmers**.
 - **Wild Monster Invasion:** your **Victory Totem** grows at waves 1, 10, 20, 30, 31 and 32. **Wild Monster Invasion 2** gives the **Inferno Totem**.
-- **Brukkarg War:** every 5 waves held opens the next **Brukkarg yard**, with an **Attack** button on the event card. Yards 1 to 4 pay Glimmers; yard 5 clears the event.
+- **Brukkarg War:** every 5 waves held opens the next **Brukkarg yard**, with an **Attack** button on the event card. Yards 1 to 4 pay Glimmers; yard 5 clears the event. After it, 3 **bonus yards** pay 40, 60 and 80 Glimmers.
 
 ## Brukkarg War: what to watch for
 
@@ -35,13 +35,15 @@ Open the **Notice Board**'s **Events** tab and tap **Start wave N** on the event
   - Waves 11 to 15: twigs. Waves 16 to 20: twigs and pebbles. Waves 21 to 25: twigs, pebbles and a Goo Jam that stops your towers for a short time.
   - Town Hall 1 to 6 faces small shots. From Town Hall 7 they are big enough to destroy towers.
   - What his catapult breaks is **repaired for free** the moment the wave ends. Damage from his monsters repairs as usual.
-- **Beat a yard with 90% damage.** Taking down the Town Hall alone is not enough. Damage stays for a day, so you can attack again.
+- **He talks to you** after waves 5, 10, 15 and 20. Trash talk him back and his monsters are one level and one Lab rank higher until he talks again. It pays nothing extra, so do it for the fun.
+- **Beat a yard with 90% damage.** Taking down the Town Hall alone is not enough. Damage stays for a day, so you can attack again. His champion stays hurt too.
 - **Special towers**, only in his yards. The first two fly Brukkarg's flag:
-  - **Twin Tesla:** hits 2 monsters at once, for 60% damage each.
-  - **Burning Laser:** sets monsters on fire for 4 seconds.
-  - **Strangler Vine:** holds up to 3 ground monsters still for 3 seconds. Flying monsters are safe, and a Goo Jam stops it.
-- **Poison mist** covers yards 2 to 5. Every 10 seconds your monsters lose 2% of their health in yard 2, 3% in yard 3, 4% in yard 4 and 2.5% in yard 5. **Slimeattikus** is immune.
-- **Yard 5 is your own yard**, scrambled: towers swap places, your Town Hall and towers are one level higher, and Strangler Vines join in.
+  - **Twin Tesla:** hits 2 monsters at once, for 60% damage each. In every yard.
+  - **Burning Laser:** sets monsters on fire for 4 seconds. From yard 2.
+  - **Strangler Vine:** holds up to 3 ground monsters still for 3 seconds. Flying monsters are safe, and a Goo Jam stops it. From yard 3, and every yard has one more.
+- **Poison mist** covers every yard from yard 2. Every 10 seconds your monsters lose 2% of their health in yard 2, 3% in yard 3, 4% in yard 4 and 2.5% in yard 5 and the bonus yards. **Slimeattikus** is immune.
+- **Yard 5 is your own yard**, scrambled: towers swap places, your Town Hall and towers are one level higher, and Strangler Vines join in. The copy is made the moment you win wave 25.
+- **The 3 bonus yards** are optional and need no more waves. Each is a scrambled copy of another player's yard, one Town Hall above yours if there is one, with towers 1, 2 and then 3 levels higher.
 
 ## Monster Madness
 

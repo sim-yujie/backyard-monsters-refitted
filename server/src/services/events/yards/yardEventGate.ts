@@ -20,7 +20,7 @@ import { brukwarScore } from "./brukwarScore.js";
 import { ensureBonusCopy } from "./bonusYardCopy.js";
 import { copyOfOwnYard } from "./ownYardCopy.js";
 import { liveYardEventRun } from "./yardEventRun.js";
-import { readBonusCopy, readYardCopy, readYardStates, repairsAt, standingHealth, writeYardCopyOnce, type YardState } from "./yardStore.js";
+import { readBonusCopy, readYardCopy, readYardStates, repairsAt, standingChampions, standingHealth, writeYardCopyOnce, yardStanding, type YardState } from "./yardStore.js";
 
 /**
  * Who may attack which Brukkarg event yard, and the event's yards as the
@@ -215,7 +215,7 @@ export const requireAttackableEventYard = async (
     event: live.event,
     runId: live.id,
     baseid,
-    yard: { ...structuredClone(template), baseid, buildinghealthdata: { ...standingHealth(state, now) } },
+    yard: yardStanding(template, baseid, standingHealth(state, now), standingChampions(state, now)),
     state,
   };
 };
@@ -274,5 +274,6 @@ export const viewEventYard = async (em: EntityManager, userid: number, baseid: s
   const template = await fightTemplateOf(em, userid, live.id, baseid);
   if (!template) return null;
   const states = await readYardStates(em, userid, live.id);
-  return { ...structuredClone(template), baseid, buildinghealthdata: { ...standingHealth(states.get(baseid), now) } };
+  const state = states.get(baseid);
+  return yardStanding(template, baseid, standingHealth(state, now), standingChampions(state, now));
 };
