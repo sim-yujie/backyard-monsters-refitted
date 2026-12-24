@@ -1,4 +1,4 @@
 portrait   shade #313913 h 72 s 65 l 51  middle #687739 h 75 s 52 l108  light #bbcf78 h 74 s 42 l191  body #68763a h 74 s 50 l107
 painting   shade #47690a h 81 s 90 l 84  middle #7da11c h 77 s 82 l136  light #c0e136 h 72 s 76 l196  body #7a9d1c h 76 s 82 l132
-3D         shade #485e18 h 79 s 74 l 80  middle #83a128 h 75 s 75 l139  light #c8e539 h 70 s 75 l201  body #7f9b26 h 74 s 75 l134
+3D         shade #4d611c h 77 s 71 l 84  middle #839e2a h 74 s 73 l137  light #c5e238 h 70 s 75 l198  body #809a29 h 73 s 73 l134
 COLOUR OK

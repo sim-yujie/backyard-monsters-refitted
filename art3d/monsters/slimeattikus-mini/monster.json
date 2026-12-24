@@ -3,11 +3,11 @@
   "portraitId": "C17",
   "output": "slimeattikus-mini-3d",
   "ppu": 5.65,
-  "groundX": 19.5,
-  "groundY": 24.05,
+  "groundX": 19.32,
+  "groundY": 24.42,
   "bias": 18,
-  "elevation": 19,
-  "portraitCol": 5,
+  "elevation": 17.5,
+  "portraitCol": 8,
   "lights": {"rim": 0.09, "key": 0.99},
   "heroWidth": 4.85
 }

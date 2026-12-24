@@ -1,10 +1,10 @@
 # Slimeattikus mini
 
-- A steep little mound pitched toward the bite, trailing off into a low back.
+- A taller rounded heap with full shoulders behind the eyes.
 - Scalloped puddle with bright yellow-green tongues and a deep olive waist.
-- A handful of large sagging boils, little satellites, freckles and stray bristles.
+- Overlapping tiers of bubbles with olive joins, freckles and stray bristles.
 - Two oversized uneven turrets with slanted lids over amber slit eyes.
-- Two outward-facing mouths filling the cheeks, with a narrow bridge between.
+- Two oversized mouths and a narrow third on the left cheek, moving on its own beat.
 - Cream hooks over dark gullets, rose gums, wet folded lips.
 - Two quick elastic hops per stride. Squash, rear up, bite forward, splat, recover.
 
