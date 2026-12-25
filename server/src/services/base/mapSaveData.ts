@@ -8,6 +8,7 @@ import { maskYardForViewer, masksFor } from "./viewMask.js";
 import { withoutStaleGift } from "../raids/giftFlag.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { liveFiredTraps } from "../yardplanner/firedTraps.js";
+import { freeMoveEnds } from "../maproom/v2/relocateRules.js";
 import { withAccountFreeSpeedups } from "../yard/freeSpeedups.js";
 
 type OwnerSave = Pick<Save, "resources">;
@@ -46,6 +47,8 @@ const mapOwnerState = (user: User, userSave: Save) => ({
   homebase: userSave.homebase,
   // The HCC's presets (beta 9): the owner's alone, from the main row in every yard.
   ...(userSave.hccpresets != null && { hccpresets: userSave.hccpresets }),
+  // The one free move onto an own outpost (patch 13.1), while it can be used.
+  freemoveuntil: freeMoveEnds(userSave.freemoveuntil, getCurrentDateTime()),
 });
 
 /**

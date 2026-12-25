@@ -1,7 +1,7 @@
 import type { RelocateResponse } from "@/api/maproom";
 import type { OffsetCell } from "@/game/HexGrid";
 import { ApiError } from "@/api/http";
-import { RELOCATE_TEXT, cooldownText, countsList, shortOf, type MonsterCount } from "@/game/maproom/moveYards";
+import { RELOCATE_TEXT, cooldownText, countsList, freeMoveText, shortOf, type MonsterCount } from "@/game/maproom/moveYards";
 import {
   OWN_MOVE_BASE,
   movePriceReason,
@@ -27,6 +27,9 @@ import { RESOURCE_KEYS, RESOURCE_NAMES, resourceAmount } from "@/ui/resourceIcon
  * red; when their storage cannot hold the price, the note says so. Paying is followed by a confirm that names the price again, since the
  * move cannot be undone.
  *
+ * A player with a free move (patch 13.1) sees "Free move" and its end date
+ * where the price is, and can use it whatever they hold.
+ *
  * The server decides: it may answer with the day's cooldown instead
  * (`movebase_warning`), refuse with a new price when it went up meanwhile
  * (nothing charged; the dialog then shows that one), or refuse for another
@@ -44,11 +47,13 @@ export interface RelocateDialogOptions {
   readonly held: () => Readonly<Record<string, number | undefined>> | null;
   /** The most of each resource the player can store; 0 when it is not known. */
   readonly storage: () => number;
-  /** Moves the main yard here at the price shown, of each resource; rejects with the server's refusal. */
+  /** When the player's free move ends, unix seconds; null or left out when they have none. */
+  readonly freeUntil?: number | null;
+  /** Moves the main yard here at the price shown, of each resource (0: the free move); rejects with the server's refusal. */
   readonly move: (price: number) => Promise<RelocateResponse>;
   /** The main yard is here now. The dialog has closed itself by then. */
   readonly onMoved: (coords: readonly [number, number] | null) => void;
-  /** Local unix seconds, for the cooldown. */
+  /** Unix seconds now, for the cooldown and the free move. */
   readonly now?: () => number;
 }
 
@@ -69,14 +74,19 @@ export class RelocateDialog {
   private readonly payButton: HTMLButtonElement;
   private readonly shortNote: HTMLElement;
   private readonly status: HTMLElement;
+  private readonly freeNote: HTMLElement;
   private price: number;
+  /** When the free move ends, while there is one to use. */
+  private freeUntil: number | null;
   private step: Step = "choose";
   /** Set once the server has said the day's cooldown runs: no button moves until then. */
   private coolingDown = false;
 
   constructor(options: RelocateDialogOptions) {
     this.options = options;
-    this.price = ownMovePrice(options.outposts);
+    const freeUntil = options.freeUntil ?? null;
+    this.freeUntil = freeUntil !== null && freeUntil > this.now() ? freeUntil : null;
+    this.price = this.freeUntil === null ? ownMovePrice(options.outposts) : 0;
     this.popup = new Popup({ title: RELOCATE_TEXT.title, className: "takeover-dialog relocate-dialog kit win-maproom" });
 
     this.lead = text("p", "takeover-dialog__lead", `Move your main yard to ${this.place}.`);
@@ -95,6 +105,8 @@ export class RelocateDialog {
     this.cost.className = "takeover-dialog__cost";
     this.cost.setAttribute("aria-label", "Price, of each resource");
     this.reason = text("p", "relocate-dialog__reason", "");
+    this.freeNote = document.createElement("div");
+    this.freeNote.className = "relocate-dialog__free";
 
     this.payButton = button("", "btn btn--primary relocate-dialog__pay");
     this.payButton.addEventListener("click", () => this.askConfirm());
@@ -120,7 +132,7 @@ export class RelocateDialog {
     this.status.setAttribute("aria-live", "polite");
     this.status.hidden = true;
 
-    this.popup.setContent(this.lead, warning, lostBlock, this.reason, this.cost, this.choice, this.confirm, this.status);
+    this.popup.setContent(this.lead, warning, lostBlock, this.freeNote, this.reason, this.cost, this.choice, this.confirm, this.status);
     this.setStep("choose");
   }
 
@@ -146,6 +158,16 @@ export class RelocateDialog {
 
   /** The price against what the player holds now, and whether they can pay it. */
   private drawPrice(): void {
+    if (this.freeUntil !== null) {
+      this.freeNote.replaceChildren(
+        text("p", "relocate-dialog__free-title", RELOCATE_TEXT.free),
+        text("p", "relocate-dialog__free-until", freeMoveText(this.freeUntil)),
+      );
+      this.shortNote.hidden = true;
+      this.payButton.textContent = RELOCATE_TEXT.useFree;
+      this.payButton.disabled = false;
+      return;
+    }
     const held = this.options.held();
     const short = held ? shortOf(held, this.price) : [];
     this.reason.textContent = `Price: ${movePriceReason(OWN_MOVE_BASE, this.price)}.`;
@@ -170,7 +192,7 @@ export class RelocateDialog {
   private askConfirm(): void {
     const lost = countsList(this.options.lost).reduce((sum, row) => sum + row.count, 0);
     this.confirmText.textContent =
-      `Move your main yard to ${this.place} for ${movePriceText(this.price)}? This outpost and its buildings are destroyed` +
+      `Move your main yard to ${this.place} ${this.freeUntil === null ? `for ${movePriceText(this.price)}` : "with your free move"}? This outpost and its buildings are destroyed` +
       (lost > 0 ? `, and its ${lost} monsters are lost.` : ".");
     this.status.hidden = true;
     this.setStep("confirm");
@@ -184,7 +206,12 @@ export class RelocateDialog {
     try {
       answer = await this.options.move(this.price);
     } catch (caught) {
-      this.price = newPriceOf(caught) ?? this.price;
+      const price = newPriceOf(caught);
+      if (price !== undefined) {
+        // A free move that ran out or was used meanwhile is refused with the normal price.
+        this.price = price;
+        this.freeUntil = null;
+      }
       this.showStatus(failureText(caught), true);
       this.setStep("choose");
       return;
@@ -192,6 +219,11 @@ export class RelocateDialog {
     if (typeof answer.cantMoveTill === "number") {
       const now = typeof answer.currenttime === "number" ? answer.currenttime : this.now();
       this.coolingDown = true;
+      if (this.freeUntil !== null) {
+        // The server has no free move left for them: used in another window.
+        this.freeUntil = null;
+        this.price = ownMovePrice(this.options.outposts);
+      }
       this.showStatus(cooldownText(answer.cantMoveTill, now), true);
       this.setStep("choose");
       return;
@@ -207,8 +239,10 @@ export class RelocateDialog {
     this.confirm.hidden = step === "choose";
     // The question names the spot and the price again, so the rest steps aside for it.
     this.lead.hidden = step !== "choose";
-    this.reason.hidden = step !== "choose";
-    this.cost.hidden = step !== "choose";
+    const free = this.freeUntil !== null;
+    this.freeNote.hidden = step !== "choose" || !free;
+    this.reason.hidden = step !== "choose" || free;
+    this.cost.hidden = step !== "choose" || free;
     this.confirmButton.disabled = step === "busy";
     this.backButton.disabled = step === "busy";
     if (step === "choose") this.drawPrice();
