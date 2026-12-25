@@ -56,6 +56,13 @@
   "battle": {
     "eyes": 1.05,
     "spikeLength": 1.2,
-    "spikeWidth": 1.14
+    "spikeWidth": 1.14,
+    "tones": {
+      "Horn": [
+        -10,
+        1.13,
+        1.72
+      ]
+    }
   }
 }

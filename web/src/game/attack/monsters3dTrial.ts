@@ -106,6 +106,7 @@ const battle = (name: string, trial: Trial): Trial => ({
  */
 const LEAN: Readonly<Record<string, Trial>> = {
   "monsters/sprite.1.v1.png": battle("pokey", walker("pokey", 36, 29, 14, 22)),
+  "monsters/fink.png": battle("fink", walker("fink", 46, 42, 21, 31)),
   "monsters/zafreeti.v2.png": battle("zafreeti", walker("zafreeti", 76, 88, 38, 47)),
 };
 const LEAN_LAYOUTS: Readonly<Record<string, SheetLayoutOverride>> = {

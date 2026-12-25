@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 from numpy import pi, sin, cos
 import flesh
+from common import part
 from flesh import xyz, wash
 import sculpt
 from sculpt import sat, grid, curve, sweep, tint
@@ -72,14 +73,16 @@ def carapace(body):
     turn = turn+np.where(other, sin(turn)*(.17*sin(2.3*turn+.6)+.05*sin(7*chart+2*turn)), 0)
     chart = np.where(other, chart+.05*sin(3*turn+1)*sin(pi*sat(chart)), chart)
     plan = 3.2-4.55*f+(2.95+6.37*f)*cos(a), (3.3+6.34*f)*sin(a)
-    back = winding(*plan)                                       # 0 in a valley, 1 on a fold's back
+    calm = part("calm", 0)                                      # battle sheets: fewer, shallower, paler folds
+    back = winding(*(p*(1-.45*calm) for p in plan))                                       # 0 in a valley, 1 on a fold's back
     # Each fold is a round roll: steep into the valley, broad on top.
     roll = np.sqrt(1-(1-back)**2)
     uneven = .8+.45*winding(plan[1]*.45+3, plan[0]*.45-2)       # some folds fat and high, some low
-    fold = (roll-.62)*uneven
+    fold = (roll-.62)*uneven*(1-.6*calm)
     # Colour: ochre on the backs, red-brown in the valleys, and the painter's own shifts of hue over it.
     ochre, deep = np.array(tint("a5823a")), np.array(tint("4d1a10"))
-    k = (roll**2)[..., None]
+    tone = 1-(1-roll)*(1-.7*calm)
+    k = (tone**2)[..., None]
     paint = .62*(deep+(ochre-deep)*k)+.38*sample(RGB, chart, turn)*(.3+.75*k)
     on = sat((seam-5.5)*1.6)*sat((16.6-seam)*.9)
     rim, lip = wash(seam-15.5, 1.1), wash(seam-4.45, 1.3)
@@ -104,7 +107,7 @@ def carapace(body):
     light = .75*lip*(.75+.25*ring)+.55*rim+.2*belt
     points = xyz(x, y, z)
     # The hole swallows the chart: paint only the top, so the lip and skirt take the plain shell colour.
-    body.patch("Mantle", shell, points, reverse=True, shade=sat(shade)*(1-.9*on)+on*.75*(1-roll), light=sat(light),
+    body.patch("Mantle", shell, points, reverse=True, shade=sat(shade)*(1-.9*on)+on*.75*(1-tone), light=sat(light),
                relief=on*fold*.8+.5*(lip*ring+rim*knob*(1-on))+.46*belt, paint=paint, painted=on)
 
     def thorn(t, a, seed):

@@ -11,7 +11,9 @@ import { fileURLToPath } from "node:url";
 const which = process.argv[2] ?? "today";
 const out = fileURLToPath(new URL("./work/", import.meta.url));
 mkdirSync(out, { recursive: true });
-const W = 1600, H = 900;
+// PHONE=1: a phone held sideways (touch, 3 pixels to the point), stills only at that sharpness.
+const PHONE = Boolean(process.env.PHONE);
+const [W, H] = PHONE ? [844, 390] : [1600, 900];
 const ZOOM = Number(process.env.ZOOM ?? 0);
 const SECONDS = Number(process.env.SECONDS ?? 16);
 const ARMY = JSON.parse(process.env.ARMY ?? '{"C1":10,"C12":3,"C14":4}');
@@ -22,7 +24,7 @@ const sheets = new Set();
 const problems = [];
 let video;
 try {
-  const context = await browser.newContext({ viewport: { width: W, height: H }, recordVideo: { dir: out, size: { width: W, height: H } } });
+  const context = await browser.newContext({ viewport: { width: W, height: H }, ...(PHONE ? { deviceScaleFactor: 3, isMobile: true, hasTouch: true } : {}), recordVideo: { dir: out, size: { width: W, height: H } } });
   await context.addInitScript(() => { try { localStorage.removeItem("bymr.look"); localStorage.setItem("bymr.quality", new URLSearchParams(location.search).get("q") ?? "high"); } catch {} });
   // GPU=1: count what really goes to the graphics card (RGBA bytes, mipmaps noted).
   if (process.env.GPU) await context.addInitScript(() => {

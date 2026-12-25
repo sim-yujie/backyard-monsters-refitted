@@ -80,7 +80,7 @@ describe("normal monsters in 3D (a trial: only with ?monsters3d=1)", () => {
     }
   });
 
-  it.each(["C1", "C15"])("?monsters3d=lean draws %s from its battle file, as big as the painting", (id) => {
+  it.each(["C1", "C4", "C15"])("?monsters3d=lean draws %s from its battle file, as big as the painting", (id) => {
     at("");
     const painted = spriteFor(id)!;
     at("?monsters3d=lean");

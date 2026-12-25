@@ -263,4 +263,4 @@ one good example first.
 ## Battle-only sizes (owner, 25 Dec)
 
 The large model follows the portrait. In the game sheets only, the parts that carry the look (spikes, eyes, blades, claws) may be a bit bigger, up to
-the size in today's painting. Use the `battle` setting (`kit/README.md`) and measure. Pokey is done; Fink's sheets are not made yet.
+the size in today's painting. Use the `battle` setting (`kit/README.md`) and measure. Colour may move to the painting's too (`tones`). Pokey and Fink are done.

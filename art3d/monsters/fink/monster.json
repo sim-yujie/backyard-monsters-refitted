@@ -10,7 +10,10 @@
   "heroWidth": 39.5,
   "heroPixels": 1800,
   "heroSamples": 160,
-  "lights": {"rim": 0.165, "fill": 0.69},
+  "lights": {
+    "rim": 0.165,
+    "fill": 0.69
+  },
   "closeups": {
     "portrait": [
       555,
@@ -48,5 +51,11 @@
         1.14
       ]
     }
+  },
+  "battle": {
+    "blades": 2.0,
+    "legs": 1.42,
+    "claws": 1.6,
+    "calm": 0.85
   }
 }

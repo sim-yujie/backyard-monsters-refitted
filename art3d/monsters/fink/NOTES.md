@@ -1,6 +1,6 @@
 # Fink · C4
 
-Large stills only, to the same standard as Pokey (25 Dec). `sheets/` and the game still hold the earlier Fink.
+Large stills approved by the owner (25 Dec); sheets and battle files made from the same model.
 
 - `build.py` holds the poses (timing, feet and blade paths of the earlier model), `sculpt.py` the head, neck, blades and legs, `shell.py` the shell.
 - The shell's folds are a pattern of broad winding rolls grown from the portrait's own (`folds.py`, run once, `paint/folds.npz`). Its colour is ochre
@@ -10,6 +10,7 @@ Large stills only, to the same standard as Pokey (25 Dec). `sheets/` and the gam
 - The head, neck, blades and legs are sculpted and coloured by hand; no portrait paint on them.
 - The game's camera looks lower than the portrait's, so the shell's top looks flatter than in the painting.
 - Back of the skull, rear legs and underside are our own idea: the portrait doesn't show them.
-- At battle size (`review/battle-size.png`, a test shot) the painting still reads stronger: thicker blades and legs, pale claws, a bigger head, calmer
-  shell. The sheets will need `battle` sizes for those. The strike is up to 23% narrower than the painted one from the front.
+- Battle sheets only (`battle`): blades twice as thick (forearms a third of that), legs 42% and claws 60% thicker, and `calm`, which makes the
+  shell's folds fewer, shallower and paler. The large still is unchanged.
+- At battle size the painting still reads better: pale claws, a bigger head, legs that fan out. Ours stands with folded blades that hide the front.
 - Left to do: the skull's top is plainer than the portrait's; the shell's front edge is taller than the portrait's.

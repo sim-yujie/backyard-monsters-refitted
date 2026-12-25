@@ -76,6 +76,8 @@ def pack(m, sharpen):
                         alpha = body.getchannel("A")
                         solid = alpha.point(lambda a: 255 if a == 255 else 0)
                         body = Image.merge("RGBA", (*Image.composite(sharp, lit, solid).split(), alpha))
+                    # Shrinking leaves a rim of all but invisible pixels that can reach the cell's edge.
+                    body.putalpha(body.getchannel("A").point(lambda a: 0 if a < 3 else a))
                     cell = Image.alpha_composite(backgrounds[s][0 < r < m.rows], body)
                     sheet.paste(cell, (c*m.w*s, r*m.h*s))
     m.sheet(4).parent.mkdir(exist_ok=True)

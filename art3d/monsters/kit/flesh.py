@@ -3,6 +3,7 @@ from math import pi
 import bpy
 import numpy as np
 from numpy import sin, cos, exp, sqrt
+from common import part
 from paint import _brushes
 
 
@@ -93,6 +94,10 @@ class Pigment:
         self.tree.links.new(value, self.shader[target])
 
     def finish(self, color):
+        tone = part("tones", {}).get(self.mat.name)             # battle sheets only: {"Horn": [hue in degrees, saturation, value]}
+        if tone:
+            hue, saturation, value = tone
+            color = self.node("HueSaturation", {"Hue": .5+hue/360, "Saturation": saturation, "Value": value, "Color": color}, "Color")
         self.connect(color, "Base Color")
         return self.mat
 

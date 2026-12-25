@@ -11,9 +11,9 @@ IDLES = 8
 _battle = {}                                                    # set by render.py for sheet cells only
 
 
-def part(name):
-    """How much bigger a part is in the battle sheets ("battle" in monster.json). Always 1 in a large still."""
-    return _battle.get(name, 1)
+def part(name, still=1):
+    """A part's factor in the battle sheets ("battle" in monster.json). Always `still` in a large still."""
+    return _battle.get(name, still)
 
 
 class Monster:

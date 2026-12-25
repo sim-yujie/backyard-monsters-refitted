@@ -4,6 +4,7 @@ import numpy as np
 from numpy import sin, cos, exp, sqrt
 from mathutils import Vector
 import flesh
+from common import part
 from flesh import xyz, wash, stroke, vein, wrinkle
 
 
@@ -372,8 +373,9 @@ def greave(parts, s, i, hip, knee, ankle, toe, d):
     seed = 3*i+s*.71
     lip = hip+d*1.22
     lip.z = hip.z+.11
-    plate(parts,f"Base{s}.{i}",hip-d*.31,lip,1.83-.115*i,seed,True)
-    plate(parts,f"Barrel{s}.{i}",lip-d*.28,knee,1.586+.079*sin(seed),seed+1.13)
+    fat = part("legs")
+    plate(parts,f"Base{s}.{i}",hip-d*.31,lip,(1.83-.115*i)*fat,seed,True)
+    plate(parts,f"Barrel{s}.{i}",lip-d*.28,knee,(1.586+.079*sin(seed))*fat,seed+1.13)
     # A shin seen nearly end-on still needs a plate of some length, or its rim folds over itself.
     shin = ankle-knee+d*.33
     top = ankle-shin*max(1, 2.0/shin.length)
@@ -381,16 +383,16 @@ def greave(parts, s, i, hip, knee, ankle, toe, d):
     t, a = grid(28, 40)
     parts.patch(f"Knee{s}.{i}", chitin, np.array(knee-d*.5)+.78*xyz(sin(pi*t)*cos(a), sin(pi*t)*sin(a), cos(pi*t)),
                 light=0*t, shade=.8+0*t, relief=0*t)
-    plate(parts,f"Plate{s}.{i}",top,ankle,1.339+.096*cos(seed),seed+2.39)
+    plate(parts,f"Plate{s}.{i}",top,ankle,(1.339+.096*cos(seed))*fat,seed+2.39)
 
     def talon(t,a,seed):
         ridge = wash(sin(a+.106*sin(seed+t)),.24)
         grain = flesh.growth_lines(a,t,seed,rings=False)
         return (1+.083*cos(3*a+seed)+.093*ridge, 0, (.119+.41*ridge)*sin(pi*t),
                 .85*wash(t,.29)+.46*wash(t-1,.21), .24*ridge+.34*grain)
-    sweep(parts, f"Claw{s}.{i}", claw, [(*(ankle+(knee-ankle)*.19),.346),
-          (*ankle,.768),(*((toe+ankle)*.5+vertical(.49)+d*.19),.623),
-          (*(toe-d*.29+vertical(.67)),.319),(*toe,.008)], axis=(0,0,1), profile=talon,
+    path = [(*(ankle+(knee-ankle)*.19),.346), (*ankle,.768), (*((toe+ankle)*.5+vertical(.49)+d*.19),.623),
+            (*(toe-d*.29+vertical(.67)),.319), (*toe,.008)]
+    sweep(parts, f"Claw{s}.{i}", claw, [(x,y,z,r*part("claws")) for x,y,z,r in path], axis=(0,0,1), profile=talon,
           flat=1.12, seed=seed)
 
 
@@ -419,6 +421,8 @@ def sickle(parts, s, i, anchor, bicep, elbow, joint, points, inward):
             (*(elbow+v*1.04),1.04),(*elbow.lerp(joint,.49),.696),
             (*(joint-v*1.29-w*.37),.633),(*joint,.73)]
     path += [(*p,r) for p,r in zip(points,(.658,.497,.278,.013))]
+    # The blade thickens fully, the forearm a third of it, or the folded arms close into a wall from the front.
+    path = [(x,y,z,r*(1+(part("blades")-1)*(0,.15,.3,.3,.35,.6,1,1,1,1,1)[j])) for j,(x,y,z,r) in enumerate(path)]
     line = sweep(parts, f"Scythe{s}.{i}", blade, path, rows=231, cols=56,
                  profile=sheen, seed=seed, flat=.89)
     def barb(t,a,seed):
