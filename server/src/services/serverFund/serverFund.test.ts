@@ -73,10 +73,62 @@ describe("serverFundView: what the game shows", () => {
   });
 });
 
+describe("serverFundView with automatic donations", () => {
+  const DEC = Date.parse("2026-12-15T04:00:00Z");
+  const JAN = Date.parse("2026-12-31T16:00:00Z");
+  /** A row from before the keys: $39 typed for December. */
+  const old = { goal: 50, donated: 39, month: "2026-12" };
+  const read = { amount: 39.49, complete: true };
+  const unread = { amount: 0, complete: false };
+  const donated = (...args: Parameters<typeof serverFundView>) => serverFundView(...args)?.donated;
+
+  test("the figure read replaces the typed one, never adds to it", () => {
+    expect(serverFundView(old, DEC, read)).toEqual({ goal: 50, donated: 39.49, month: "2026-12" });
+  });
+
+  test("an amount added by hand counts for its own month only", () => {
+    const stored = applyServerFundChange({ goal: 50, mode: "auto", extra: 5 }, DEC, old);
+    expect(stored).toEqual({ ...old, mode: "auto", extra: 5, extraMonth: "2026-12" });
+    expect(readServerFund(stored)).toEqual(stored);
+    expect(donated(stored, DEC, read)).toBe(44.49);
+    expect(donated(stored, JAN, { amount: 3, complete: true })).toBe(3);
+  });
+
+  test("typed by hand wins while it is chosen, and switching back keeps the added amount", () => {
+    const auto = applyServerFundChange({ goal: 50, mode: "auto", extra: 5 }, DEC, old);
+    const typed = applyServerFundChange({ goal: 50, mode: "typed", donated: 12 }, DEC, auto);
+    expect(donated(typed, DEC, read)).toBe(12);
+    expect(donated(typed, JAN, read)).toBe(0);
+    expect(typed.extra).toBe(5);
+  });
+
+  test("nothing read yet this month: the typed number, else no card rather than $0", () => {
+    expect(donated(old, DEC, unread)).toBe(39);
+    expect(serverFundView(old, JAN, unread)).toBeNull();
+    expect(donated(old, DEC, { amount: 22.01, complete: false })).toBe(39);
+    expect(donated(old, JAN, { amount: 22.01, complete: false })).toBe(22.01);
+  });
+
+  test("a month that really has nothing is $0, and refunds never show below it", () => {
+    expect(donated(old, JAN, { amount: 0, complete: true })).toBe(0);
+    expect(donated(old, JAN, { amount: -5, complete: true })).toBe(0);
+  });
+
+  test("no keys: a row saved with them reads as a typed one", () => {
+    expect(donated({ ...old, mode: "auto", extra: 5, extraMonth: "2026-12" }, DEC, null)).toBe(39);
+  });
+});
+
 describe("parseServerFundChange: what the dashboard sends", () => {
   test("numbers or typed strings, rounded to cents", () => {
     expect(parseServerFundChange({ goal: "30", donated: 18.256 })).toEqual({ ok: true, value: { goal: 30, donated: 18.26 } });
     expect(parseServerFundChange({ goal: 0, donated: 0 })).toEqual({ ok: true, value: { goal: 0, donated: 0 } });
+  });
+
+  test("automatic with an amount added by hand; an unknown way is refused", () => {
+    expect(parseServerFundChange({ goal: 30, mode: "auto", extra: "5" })).toEqual({ ok: true, value: { goal: 30, mode: "auto", extra: 5 } });
+    expect(parseServerFundChange({ goal: 30, mode: "auto" }).ok).toBe(false);
+    expect(parseServerFundChange({ goal: 30, mode: "other", donated: 5 }).ok).toBe(false);
   });
 
   test("refuses missing, negative, huge or non-numbers", () => {

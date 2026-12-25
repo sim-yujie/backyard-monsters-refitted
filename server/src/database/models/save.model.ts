@@ -264,6 +264,16 @@ export class Save {
   @Property({ type: 'number', nullable: true })
   randommoveat?: number | null;
 
+  /**
+   * When this main yard's one free move onto an own outpost ends, unix seconds
+   * (patch 13.1, `relocateRules.ts` `freeMoveEnds`). Given to everyone on Map
+   * Room 2 by the migration that added it; null once used, and for everybody
+   * else. Not a {@link FrontendKey}: only the owner is told (`mapSaveData.ts`),
+   * and only the server writes it.
+   */
+  @Property({ type: 'number', nullable: true })
+  freemoveuntil?: number | null;
+
   // Attack Objects
   @FrontendKey
   @Property({ columnType: "jsonb" })

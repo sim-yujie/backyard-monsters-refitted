@@ -794,7 +794,8 @@
 .nb-fund__side { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .nb-fund__amounts { margin: 0; font-family: var(--font-display); line-height: 1; color: var(--nb-ink); }
 .nb-fund__donated { font-size: 34px; color: #2f7a12; }
-.nb-fund__goal { font-size: 20px; color: var(--nb-ink-soft); }
+/* Drops to the next line whole when the amounts are long. */
+.nb-fund__goal { display: inline-block; white-space: pre; font-size: 20px; color: var(--nb-ink-soft); }
 .nb-fund__bar { flex: 0 0 auto; height: 18px; border-radius: 9px; }
 .nb-fund__bar .nb-bar__fill { border-radius: 9px; }
 .nb-fund--paid .nb-fund__bar .nb-bar__fill { background: linear-gradient(#ffe27a, #e0a213); box-shadow: 0 0 8px rgb(255 200 40 / 70%); }

@@ -149,3 +149,26 @@ describe("buildSaveData Inferno purse (desk outpost-juice1)", () => {
     expect(buildSaveData(outpost, userOf(VIEWER, mainWithPurse()), null).iresources).toEqual({});
   });
 });
+
+describe("buildSaveData freemoveuntil (patch 13.1)", () => {
+  const soon = Math.floor(Date.now() / 1000) + 3600;
+  const mainWith = (freemoveuntil: number | null) => Object.assign(yardOf(BaseType.MAIN), { freemoveuntil });
+
+  test("the owner is told when their free move ends, from the main yard and an outpost alike", () => {
+    const main = mainWith(soon);
+    expect(buildSaveData(main, userOf(OWNER, main), null).freemoveuntil).toBe(soon);
+    expect(buildSaveData(yardOf(BaseType.OUTPOST), userOf(OWNER, main), null).freemoveuntil).toBe(soon);
+  });
+
+  test("null when it was used, never given, or has ended", () => {
+    for (const until of [null, soon - 7200]) {
+      const main = mainWith(until);
+      expect(buildSaveData(main, userOf(OWNER, main), null).freemoveuntil).toBeNull();
+    }
+  });
+
+  test("nobody else is told, and no client save can write it", () => {
+    expect(buildSaveData(mainWith(soon), userOf(VIEWER, new Save()), null)).not.toHaveProperty("freemoveuntil");
+    expect([...Save.saveKeys, ...Save.attackSaveKeys]).not.toContain("freemoveuntil");
+  });
+});
