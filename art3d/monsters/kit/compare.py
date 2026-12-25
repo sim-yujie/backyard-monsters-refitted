@@ -51,7 +51,7 @@ def portrait(m):
             return
         design = Image.open(path).convert("RGB")
     c = m.config.get("portraitCol", round(3*m.dirs/8))
-    hero = Image.open(m.work / "hero" / m.cell(0, c).name)
+    hero = Image.open(m.work / "hero" / m.cell(0, c).name).convert("RGBA").resize((1200, 1200), Image.Resampling.LANCZOS)
     out = Image.new("RGB", (2400, 1200), (165, 162, 145))
     design = design.resize((1200, round(1200*design.height/design.width)), Image.Resampling.LANCZOS)
     out.paste(design, (0, (1200-design.height)//2))

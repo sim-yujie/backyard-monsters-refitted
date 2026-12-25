@@ -70,7 +70,7 @@ def stage(sc, m, hero):
     if hero:
         w = h = ppu * m.config.get("heroWidth", 3)
         x, y = w*.5, h*.82
-        sc.render.resolution_x = sc.render.resolution_y = 1200
+        sc.render.resolution_x = sc.render.resolution_y = m.config.get("heroPixels", 1200)
     else:
         sc.render.resolution_x, sc.render.resolution_y = 4*w, 4*h
     cam.data.ortho_scale = w / ppu
