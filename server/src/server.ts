@@ -66,6 +66,7 @@ import { startTelegramBridge } from "./services/telegramBridge/bridge.js";
 import { loadBridgeSwitch } from "./services/telegramBridge/bridgeSwitch.js";
 import { postAsGameTeam } from "./chat/chatGameTeamPost.js";
 import { startDailySummary } from "./services/alerts/dailySummary.js";
+import { startAutoFund } from "./services/serverFund/autoFund.js";
 import { trackResponseTimes } from "./services/health/responseTimes.js";
 import { turnstileSecretKey } from "./services/auth/turnstile.js";
 import { playTurnstileSecret } from "./services/user/playTurnstile.js";
@@ -369,6 +370,11 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
       }),
   });
   if (stopSummary) sweeps.push(["daily summary", stopSummary]);
+
+  // This month's donations for the server fund, read from Patreon and Stripe
+  // about once an hour (`services/serverFund/autoFund.ts`). Does nothing
+  // without the SERVER_FUND_* keys.
+  sweeps.push(["server fund", startAutoFund({ em: () => postgres.em.fork(), redis })]);
 
   // The Map Room 1 bot sweep (grow, repair, revenge) was removed in beta 9:
   // bots are decommissioned (owner, 12 + 13 Nov 2026). Their accounts stay,

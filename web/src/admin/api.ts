@@ -1583,14 +1583,41 @@ export const fetchModConversation = (threadid: number): Promise<Envelope<{ conve
 
 /**
  * The server fund (server `controllers/serverFund/routes.ts`, owner 15 Dec
- * 2026): this month's donations and the monthly server cost, both typed by
- * the owner; the game's Notice Board shows them on its News tab.
+ * 2026): this month's donations and the monthly server cost; the game's
+ * Notice Board shows them on its News tab. The owner types the cost, and the
+ * donations too unless the server has the keys to read them from Patreon and
+ * Stripe by itself (25 Dec 2026, `auto`).
  */
 export interface ServerFundStored {
   goal: number;
   donated: number;
   /** "YYYY-MM" (Philippine time) the donations were typed for; null if never. */
   month: string | null;
+  /** The owner's choice once there are keys; absent = automatic. */
+  mode?: "auto" | "typed";
+  /** Added by hand to the automatic donations of `extraMonth`. */
+  extra?: number;
+  extraMonth?: string;
+}
+
+/** Money the automatic total leaves out, for the owner to add by hand. */
+export interface ServerFundSkipped {
+  why: "currency" | "partRefund" | "refundPending" | "upgrade" | "noRate";
+  currency: string;
+  cents: number;
+  count: number;
+}
+
+/** One place donations are read from. Totals only: no donor details reach the dashboard. */
+export interface ServerFundSource {
+  id: "patreon" | "stripe";
+  /** "off": no keys; "wrong": keys missing or not usable (`problem` says which setting). */
+  state: "off" | "wrong" | "ready";
+  /** This month's last good total, US dollars; null before the first. */
+  total: { amount: number; gross: number; payments: number; skipped: ServerFundSkipped[] } | null;
+  readAt: string | null;
+  problem: string | null;
+  problemAt: string | null;
 }
 
 export interface ServerFundPanelView {
@@ -1599,6 +1626,8 @@ export interface ServerFundPanelView {
   month: string;
   /** What players see now; null while no monthly cost is set (no card). */
   fund: { goal: number; donated: number; month: string } | null;
+  /** The automatic donations; null when the server has no keys for them (all typed by hand). */
+  auto: { keepShare: number; sources: ServerFundSource[] } | null;
   updatedAt: string | null;
   updatedBy: number | null;
   max: number;
@@ -1606,5 +1635,9 @@ export interface ServerFundPanelView {
 
 export const fetchServerFundPanel = (): Promise<Envelope<ServerFundPanelView>> => adminGet(`${ADMIN}/server-fund`);
 
-export const changeServerFund = (change: { goal: number; donated: number }): Promise<Envelope<ServerFundPanelView>> =>
+export type ServerFundChange =
+  | { goal: number; mode?: "typed"; donated: number }
+  | { goal: number; mode: "auto"; extra: number };
+
+export const changeServerFund = (change: ServerFundChange): Promise<Envelope<ServerFundPanelView>> =>
   adminPost(`${ADMIN}/server-fund`, change as unknown as JsonBody);

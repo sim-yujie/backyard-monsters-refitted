@@ -6965,3 +6965,43 @@ tbody th {
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 12px;
 }
+
+.fund-admin .field[hidden] {
+  display: none;
+}
+
+.fund-admin__label {
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.fund-admin__modes {
+  align-self: start;
+}
+
+.fund-admin__sources {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fund-admin__source {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.fund-admin__source-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fund-admin__skipped {
+  color: var(--warn-text);
+  font-size: 0.8125rem;
+}
