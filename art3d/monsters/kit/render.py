@@ -32,7 +32,7 @@ def setup(m, mode):
         raise RuntimeError(f"Expected one visible CUDA card, got {devices}")
     print(f"GPU {card} {devices[0]}", flush=True)
     sc.cycles.device = "GPU"
-    sc.cycles.samples = {"draft": 5, "hero": 48, "final": 48}[mode]
+    sc.cycles.samples = {"draft": 5, "hero": m.config.get("heroSamples", 48), "final": 48}[mode]
     sc.cycles.use_denoising = False
     sc.cycles.use_adaptive_sampling = False
     sc.cycles.seed = 7
@@ -103,12 +103,11 @@ def main():
         modes.add_argument("--"+name, dest="mode", action="store_const", const=name)
     parser.add_argument("--cols", type=int, nargs="+")
     parser.add_argument("--rows", type=int, nargs="+")
+    parser.add_argument("--clean", action="store_true", help="draft cells with the samples of the final sheet")
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     m = Monster(args.monster)
     if args.mode == "final" and (args.cols or args.rows):
         parser.error("--final always renders the entire sheet")
-    if args.mode == "hero" and args.rows:
-        parser.error("--hero uses the stand")
     final = args.mode == "final"
     rows = range(m.rows + IDLES) if final else args.rows or [0]
     cols = range(m.dirs) if final else args.cols or [m.config.get("portraitCol", round(m.dirs*3/8))]
@@ -122,7 +121,7 @@ def main():
         for path in directory.glob("r??-c??.png"):
             path.unlink()
         stamp.write_text(key)
-    sc = setup(m, args.mode)
+    sc = setup(m, "final" if args.clean and not final else args.mode)
     sys.path.insert(0, str(m.folder))
     spec = importlib.util.spec_from_file_location("creature", m.folder / "build.py")
     model = importlib.util.module_from_spec(spec)

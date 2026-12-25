@@ -2,8 +2,8 @@
 
 Finished 05:52. Astra stopped at 05:42 with 11% of the weekly astra amount left (stop line 10%). All 28 sheets are done; six had one more round after 04:54, others were corrected by hand (times in the table).
 
-The verdicts below are for real battle size only, and the new bar is higher: seen large it must look like the portrait. See `POLISH.md` (25 Dec): 9 to rebuild, 17 to
-polish, 1 close; Pokey first. No sheet here is final.
+The verdicts below are for real battle size only, and the new bar is higher: seen large it must look like the portrait. See `POLISH.md` (25 Dec): 9 to rebuild, 16 to
+polish, 2 close; Pokey first (large stills done, sheets not yet). No sheet here is final.
 Better or worse is judged against today's painting at real battle size. Pictures: `<monster>/review/` (compare-1x.png = battle size, painting above
 3D, all headings; compare-4x-all-rows.jpg; portrait-vs-3d.jpg; films painting left, 3D right).
 

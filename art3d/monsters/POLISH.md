@@ -5,7 +5,37 @@ in battle. This replaces the "better / about equal" verdicts in PROGRESS.md, whi
 Judged on `<monster>/review/portrait-vs-3d.jpg` (portrait left, ours right). Pokey is worked on first and is not in this list.
 
 Grades: **close** = small corrections; **needs polish** = shape holds, face, surface or materials don't; **rebuild** = the shape or the character is off too.
-Result: 9 rebuild, 17 needs polish, 1 close.
+Result: 9 rebuild, 16 needs polish, 2 close. The owner named Eye-ra and Valgos as decent, so Valgos counts as close.
+
+## The target: detail on three levels (owner, 25 Dec)
+
+"Very blobby, like not an actual monster but more of a simple cheap figurine." Eye-ra and Valgos are decent. What those two have and the others lack:
+
+- **Layers inside layers.** Eye-ra: a ribbed collar, under it folds of slime over other folds, each with a drooping edge, drips and a dark gap below. Valgos: ringed lip,
+  ribbed throat, ringed cuffs round every eye stalk. The eye always finds a smaller shape inside the larger one.
+- **Many small parts that differ.** Valgos: eight eyes on stalks, side teeth, rows of back plates that shrink, claws in cuffs. The blobby ones have few parts, each a smooth
+  egg, tube or cone, often the same one copied.
+- **Surfaces that differ.** Eye-ra: glassy eye, soft collar, wet slime. Valgos: gloss balls, dry horn, moist throat, spotted hide. The blobby ones use one matt skin all over.
+- **Dark gaps.** Real depth between the forms, so there is shadow and not only a change of colour.
+
+What every monster needs before it counts as done:
+1. Big: uneven left and right, weight, muscle and fat; no perfect sphere; no two spikes or teeth alike.
+2. Middle: wrinkles round eyes, mouth and roots, veins, gum ridges, scars, skin cuffs; every join blended.
+3. Fine: pores, mottling, growth lines, hairline cracks; dark in creases, light on ridges; wet, dry and soft surfaces side by side.
+4. Colour in layers: warm light, cool or plum shadow, edge light.
+
+## How: what Pokey taught (`pokey/review/ways-compared.jpg`)
+
+- **Sculpted detail by script** gives the most: folds, cuffs, cracks and worn horn that hold from every side and move with the bite. `kit/flesh.py` has the tools. It does not
+  reach the loose, uneven hand of the painter: colour shifts, broken highlights, the small accidents.
+- **The portrait's own paint on the skin** (`pokey/paintover.py`, `pokey/build.py`) gives that part, and costs no modelling: colour and height for the front, a seamless
+  tile cut from calm skin for the sides and back. On the smooth sculpt it was the largest single gain; on the detailed one it is a smaller, visible one.
+- **Limits of the paint:** the model must match the portrait to a few pixels, so the shape comes first. On teeth and spikes it smeared, so those stay modelled. The painter's light is
+  partly in it. The portrait shows one side only, and at 1080 x 720 it has no pores to give. It suits round-faced skin (Fang, Wormzer, Bandito, Sabnox, Octo-ooze), less so thin
+  limbs, wings and tentacles.
+- **Use both:** sculpt to match, then paint.
+- **Game size:** in the 4x sheet, the largest the game has, Pokey is 46 pixels wide. Brow, eyes, fangs and spikes survive; pores, veins, cracks and cuffs do not
+  (`pokey/review/large-vs-game-size.png`). Portrait-sized eyes and spikes also read weaker in battle than the enlarged ones did.
 
 ## Wrong on nearly all of them
 
@@ -160,14 +190,7 @@ Result: 9 rebuild, 17 needs polish, 1 close.
 - Mouth: rounded peanut with a brown tube as lip. Portrait: wide, toothed all round, thin lip, tongue.
 - Legs: yellow sticks hanging down. Portrait: scaly green thighs, thin claws; tail feathers below.
 
-### 20. Valgos (IC4)
-- Skin: brown sandpaper. Portrait: light sand to orange, smooth scales, soft blue patches that fade.
-- Rim of the mouth: a clean pink ring. Portrait: thick wrinkled folds with a fleshy cuff round each eye stalk.
-- Back plates: flat blue leaves in two rows. Portrait: thick, curved, wave-like spikes in a crowded crest.
-- Beak and tusks: spotted cream. Portrait: polished, streaked horn.
-- Eye balls: speckled, larger. Portrait: smooth glossy orange on thin dark stalks.
-
-### 21. Bolt (C3)
+### 20. Bolt (C3)
 - Colour: bright terracotta. Portrait: dark flesh red with pale stretched skin at the chest.
 - Skin: regular rings like a spring. Portrait: fine wrinkles that follow the twist of the neck.
 - Chest mouth: a neat flower with a disc. Portrait: a wound-like hole with uneven ribs and light flesh.
@@ -175,7 +198,7 @@ Result: 9 rebuild, 17 needs polish, 1 close.
 - Back spikes too large and too many; legs red with see-through tips. Portrait: small dark red hooks.
 - Shell: folds like cloth. Portrait: hard glossy blue-black segments.
 
-### 22. Zafreeti (C15)
+### 21. Zafreeti (C15)
 - Orbs: pale turquoise glass with white dots. Portrait: larger, dark at the edge, bright in the middle, tiny stars, sunk in a wooden frame.
 - Shell: smooth leather ball. Portrait: root-like ridges and plates that wrap round the orbs.
 - Crystal stripe: flat light blue tiles with white lines. Portrait: clear ice with depth, violet and green inside, uneven blocks.
@@ -183,7 +206,7 @@ Result: 9 rebuild, 17 needs polish, 1 close.
 - Thorns: now too many and too long. Portrait: about ten short thick ones.
 - Red gills: a ball of rope. Portrait: soft open petals.
 
-### 23. D.A.V.E. (C12)
+### 22. D.A.V.E. (C12)
 - Metal: clean bronze and cream with soft clouds. Portrait: dirty grey steel, flaking paint, rust running from edges and rivets, violet in the shadows.
 - Horn: a smooth bell with a black cap. Portrait: one curved horn of bolted plates.
 - Eyes: red balls with two white dots. Portrait: lamp with a small white centre and a soft glow, in ringed sockets.
@@ -191,17 +214,17 @@ Result: 9 rebuild, 17 needs polish, 1 close.
 - Tracks: low, wide apart, plain planks. Portrait: closer together, heavy, with links.
 - Gears and pipes behind the teeth hardly visible.
 
-### 24. D.A.V.E., gold
+### 23. D.A.V.E., gold
 - Same model as D.A.V.E.; make it again from the corrected one. There is no gold portrait, and the game does not draw this sheet today.
 
-### 25. Project X (C11)
+### 24. Project X (C11)
 - Eye about a third too large for the body, iris with a white dot sticker. Portrait: smaller iris, soft light, faint veins.
 - Body warts: few, large, pale. Portrait: many small ones of the same green, in rows.
 - Tentacles: short, smooth, light violet. Portrait: long, thin at the end, with fine rings and spots.
 - Stem: three straight pipes. Portrait: four twisted vines, thorns of different sizes, some light green.
 - Leaves: plain. Portrait: toothed edge.
 
-### 26. Fang (C8)
+### 25. Fang (C8)
 - Body: small and flat. Portrait: high, heavy head with a hanging chin; the head is most of the picture.
 - Skin: flat bright red. Portrait: dark red with pink light, veins, cracks and fine wrinkles; wet lip.
 - Tail: thin with few rings. Portrait: thick at the root, many rings, high S curve, darker orange.
@@ -209,6 +232,13 @@ Result: 9 rebuild, 17 needs polish, 1 close.
 - Legs: mirror chrome with a bend. Portrait: brushed steel blades with an edge line.
 
 ## Close
+
+### 26. Valgos (IC4)
+- Skin: brown sandpaper. Portrait: light sand to orange, smooth scales, soft blue patches that fade.
+- Rim of the mouth: a clean pink ring. Portrait: thick wrinkled folds with a fleshy cuff round each eye stalk.
+- Back plates: flat blue leaves in two rows. Portrait: thick, curved, wave-like spikes in a crowded crest.
+- Beak and tusks: spotted cream. Portrait: polished, streaked horn.
+- Eye balls: speckled, larger. Portrait: smooth glossy orange on thin dark stalks.
 
 ### 27. Eye-ra (C5)
 - Slime: orange-red plastic. Portrait: darker blood red, see-through at the thin edges, smaller drips and rounded blobs.

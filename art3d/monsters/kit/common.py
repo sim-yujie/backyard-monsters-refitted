@@ -68,8 +68,8 @@ class Monster:
 
 
 def signature(m):
-    files = [KIT / name for name in ("common.py", "render.py", "paint.py")]
-    files.extend(sorted(m.folder.glob("*.py")))
+    files = [KIT / name for name in ("common.py", "render.py", "paint.py", "flesh.py")]
+    files.extend(sorted(m.folder.glob("*.py")) + sorted((m.folder / "paint").glob("*.png")))
     key = hashlib.sha256(repr((m.layout, m.config, m.ground)).encode())
     for path in files:
         key.update(path.read_bytes())
