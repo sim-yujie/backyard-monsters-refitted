@@ -2,6 +2,7 @@ import {
   changeServerFund,
   fetchServerFundPanel,
   type ServerFundChange,
+  type ServerFundConverted,
   type ServerFundPanelView,
   type ServerFundSkipped,
   type ServerFundSource,
@@ -56,12 +57,20 @@ const SKIPPED_WHY: Record<ServerFundSkipped["why"], string> = {
   partRefund: "partly refunded",
   refundPending: "refund under way",
   upgrade: "a change of tier",
-  noRate: "no exchange rate given",
+  noRate: "no exchange rate",
+  noCents: "",
 };
 
-/** "Not counted: 2 payments, EUR 8.00 (not in US dollars)." */
+/** "Includes EUR 13.50, about $14.44." */
+export const convertedLine = ({ currency, cents, dollars }: ServerFundConverted): string =>
+  `Includes ${currency} ${(cents / 100).toFixed(2)}, about $${dollars.toFixed(2)}.`;
+
+/** "Not counted: 2 payments, EUR 8.00 (no exchange rate)." */
 export const skippedLine = (skipped: ServerFundSkipped): string =>
-  `Not counted: ${skipped.count} payment${skipped.count === 1 ? "" : "s"}, ${skipped.currency} ${(skipped.cents / 100).toFixed(2)} (${SKIPPED_WHY[skipped.why]}).`;
+  // Patreon does not say what an amount without cents means, so no amount is shown.
+  skipped.why === "noCents"
+    ? `Not counted: ${skipped.count} payment${skipped.count === 1 ? "" : "s"} in ${skipped.currency} (Patreon's amounts are unclear for a currency without cents).`
+    : `Not counted: ${skipped.count} payment${skipped.count === 1 ? "" : "s"}, ${skipped.currency} ${(skipped.cents / 100).toFixed(2)} (${SKIPPED_WHY[skipped.why]}).`;
 
 const time = (iso: string): string => new Date(iso).toLocaleString();
 
@@ -115,6 +124,7 @@ export class ServerFundView {
         total && source.state !== "off" ? h("strong", {}, money(total.amount)) : null,
       ),
       h("p", { class: "hint" }, sourceLine(source, keepShare), readAt ? ` Last read ${time(readAt)}.` : null),
+      ...(source.state === "off" ? [] : (total?.converted ?? [])).map((line) => h("p", { class: "hint" }, convertedLine(line))),
       ...(source.state === "off" ? [] : (total?.skipped ?? [])).map((line) => h("p", { class: "fund-admin__skipped" }, skippedLine(line))),
       problem
         ? h(
