@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, setSystemTime, test } from "bun:test";
 import Router from "@koa/router";
 import { MikroORM } from "@mikro-orm/postgresql";
 import type { Server } from "node:http";
@@ -20,7 +20,8 @@ import { mountAdminEventScheduleRoutes } from "./eventSchedule.js";
  *
  * Opt-in: runs only when EVENTS_TEST_DB names a throwaway database with the
  * migrations applied, and refuses the shared `bym`. It EMPTIES
- * `bym.event_schedule` there and seeds it again at the real clock.
+ * `bym.event_schedule` there and seeds it again, at a set time when Christmas
+ * 2026 is still coming up.
  */
 const dbName = process.env.EVENTS_TEST_DB;
 
@@ -45,6 +46,7 @@ describe.skipIf(!dbName)("the Events page's API", () => {
 
   beforeAll(async () => {
     if (dbName === "bym") throw new Error("EVENTS_TEST_DB must be a throwaway database, not bym");
+    setSystemTime(new Date("2026-12-10T12:00:00Z"));
     orm = await MikroORM.init({ ...ormConfig, dbName, debug: false, pool: { min: 0, max: 8 } });
     await em().execute(`DELETE FROM bym.event_schedule`);
     resetHeldSchedule();
@@ -67,6 +69,7 @@ describe.skipIf(!dbName)("the Events page's API", () => {
   });
 
   afterAll(async () => {
+    setSystemTime();
     server?.close();
     resetHeldSchedule();
     await orm.close(true);
