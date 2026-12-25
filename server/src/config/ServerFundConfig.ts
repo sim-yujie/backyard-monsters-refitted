@@ -9,9 +9,10 @@ import { Env } from "../enums/Env.js";
  * - `SERVER_FUND_PATREON_CLIENT_ID`, `_CLIENT_SECRET`, `_ACCESS_TOKEN`,
  *   `_REFRESH_TOKEN`: one Patreon API client (version 2). All four or none.
  * - `SERVER_FUND_PATREON_KEEP_SHARE`: the share of a Patreon payment left after
- *   its fees (default 0.92). Patreon's API does not say what it took.
- * - `SERVER_FUND_TEST_API_URL`: local test servers in place of Patreon and
- *   Stripe. Obeyed only with ENV=local AND an http address on this same
+ *   its fees (default 0.80: Patreon's own page had 80% left in December 2026 and
+ *   82% in November). Patreon's API does not say what it took.
+ * - `SERVER_FUND_TEST_API_URL`: local test servers in place of Patreon,
+ *   Stripe and the European Central Bank (exchange rates, no key). Obeyed only with ENV=local AND an http address on this same
  *   machine, so on the live server it does nothing, and nowhere can it send a
  *   key to another machine.
  *
@@ -19,9 +20,10 @@ import { Env } from "../enums/Env.js";
  * only the NAMES of settings that are missing or wrong.
  */
 
-export const DEFAULT_KEEP_SHARE = 0.92;
+export const DEFAULT_KEEP_SHARE = 0.8;
 export const PATREON_API = "https://www.patreon.com";
 export const STRIPE_API = "https://api.stripe.com";
+export const RATES_API = "https://www.ecb.europa.eu";
 
 export interface PatreonKeys {
   readonly clientId: string;
@@ -42,6 +44,7 @@ export interface ServerFundConfig {
   readonly keepShare: number;
   readonly patreonApi: string;
   readonly stripeApi: string;
+  readonly ratesApi: string;
 }
 
 type EnvValues = Record<string, string | undefined>;
@@ -98,5 +101,6 @@ export const serverFundConfig = (env: EnvValues = process.env): ServerFundConfig
     keepShare: share > 0 && share <= 1 ? share : DEFAULT_KEEP_SHARE,
     patreonApi: test ? `${test}/patreon` : PATREON_API,
     stripeApi: test ? `${test}/stripe` : STRIPE_API,
+    ratesApi: test ? `${test}/ecb` : RATES_API,
   };
 };

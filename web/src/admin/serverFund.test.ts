@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ServerFundPanelView, ServerFundSource } from "./api";
-import { fundSentence, monthWords, skippedLine, sourceLine } from "./serverFund";
+import { convertedLine, fundSentence, monthWords, skippedLine, sourceLine } from "./serverFund";
 
 /** The dashboard's Server fund tab (owner, 15 Dec 2026): what players see, in one line. */
 
@@ -39,23 +39,31 @@ describe("the Server fund tab", () => {
   });
 
   it("says a card hidden for want of a first read is not missing its cost", () => {
-    const waiting = { ...panel(null), auto: { keepShare: 0.92, sources: [source({ total: null })] } };
+    const waiting = { ...panel(null), auto: { keepShare: 0.8, sources: [source({ total: null })] } };
     expect(fundSentence({ ...waiting, stored: { ...waiting.stored, goal: 30 } })).toBe("Hidden: this month's donations have not been read yet.");
     expect(fundSentence(waiting)).toBe("Hidden: set a monthly cost to show the card on the News tab.");
   });
 
   it("says what each source gave, and that Patreon's is an estimate", () => {
-    expect(sourceLine(source({}), 0.92)).toBe("3 payments, $26 before fees.");
-    expect(sourceLine(source({ id: "patreon", total: { amount: 0.92, gross: 1, payments: 1, skipped: [] } }), 0.92)).toBe(
-      "1 payment, $1 before fees. Estimate: 92% is kept.",
+    expect(sourceLine(source({}), 0.8)).toBe("3 payments, $26 before fees.");
+    expect(sourceLine(source({ id: "patreon", total: { amount: 0.8, gross: 1, payments: 1, skipped: [] } }), 0.8)).toBe(
+      "1 payment, $1 before fees. Estimate: 80% is kept.",
     );
-    expect(sourceLine(source({ total: null }), 0.92)).toBe("Not read yet this month.");
-    expect(sourceLine(source({ state: "off", total: null }), 0.92)).toBe("Not set up on this server.");
+    expect(sourceLine(source({ total: null }), 0.8)).toBe("Not read yet this month.");
+    expect(sourceLine(source({ state: "off", total: null }), 0.8)).toBe("Not set up on this server.");
   });
 
   it("names what was left out", () => {
     expect(skippedLine({ why: "currency", currency: "EUR", cents: 800, count: 2 })).toBe(
       "Not counted: 2 payments, EUR 8.00 (not in US dollars).",
     );
+    expect(skippedLine({ why: "noRate", currency: "TWD", cents: 9000, count: 1 })).toBe("Not counted: 1 payment, TWD 90.00 (no exchange rate).");
+    expect(skippedLine({ why: "noCents", currency: "JPY", cents: 500, count: 1 })).toBe(
+      "Not counted: 1 payment in JPY (Patreon's amounts are unclear for a currency without cents).",
+    );
+  });
+
+  it("says what was changed to dollars", () => {
+    expect(convertedLine({ currency: "EUR", cents: 1350, dollars: 14.4, count: 2 })).toBe("Includes EUR 13.50, about $14.40.");
   });
 });
