@@ -377,6 +377,106 @@ describe("migrateBase, type=outpost", () => {
     expect(delCalls).toEqual([]);
   });
 
+  describe("the free move (patch 13.1)", () => {
+    const soon = () => Math.floor(Date.now() / 1000) + 3600;
+
+    test("charges nothing, is used up, and starts the 24-hour wait", async () => {
+      Object.assign(mainSave, { freemoveuntil: soon(), resources: { r1: 5, r2: 0, r3: 7 } });
+      const result = await run({ baseid: MY_OUTPOST, price: "0" });
+      expect(result.body).toEqual({ error: 0, coords: [241, 208] });
+      expect(mainSave.resources).toEqual({ r1: 5, r2: 0, r3: 7 });
+      expect(mainSave.credits).toBe(2000);
+      expect(mainSave.freemoveuntil).toBeNull();
+      expect(mainSave.cantmovetill as number).toBeGreaterThan(Date.now() / 1000 + 86_000);
+      expect(mainSave.outposts).toEqual([]);
+      expect(removed.map((row) => row.baseid)).toEqual([MY_OUTPOST, MY_OUTPOST]);
+    });
+
+    test("works during the 24-hour wait", async () => {
+      const wait = soon();
+      Object.assign(mainSave, { freemoveuntil: soon(), cantmovetill: wait });
+      expect((await run({ baseid: MY_OUTPOST, price: "0" })).body).toEqual({ error: 0, coords: [241, 208] });
+      expect(mainSave.cantmovetill as number).toBeGreaterThan(wait);
+      expect(resources().r1).toBe(40_000_000);
+    });
+
+    test("a Beta 13 page naming the price, and an older one naming none, are not charged", async () => {
+      for (const posted of [{ price: String(COST) }, { shiny: "0" }]) {
+        Object.assign(mainSave, { freemoveuntil: soon(), cantmovetill: 0, outposts: [[241, 208, MY_OUTPOST]] });
+        expect((await run({ baseid: MY_OUTPOST, ...posted })).ok).toBe(true);
+        expect(resources().r1).toBe(40_000_000);
+      }
+    });
+
+    test("used once: the next move meets the wait, then the normal price", async () => {
+      mainSave.freemoveuntil = soon();
+      mainSave.outposts = [[241, 208, MY_OUTPOST], [240, 208, THEIR_OUTPOST]];
+      Object.assign(cells[1]!, { uid: ME });
+      Object.assign(cells[1]!.save as Row, { userid: ME, saveuserid: ME });
+      expect((await run({ baseid: MY_OUTPOST, price: "0" })).ok).toBe(true);
+      expect((await run({ baseid: THEIR_OUTPOST, price: "0" })).body).toHaveProperty("cantMoveTill");
+      mainSave.cantmovetill = 0;
+      expect(await run({ baseid: THEIR_OUTPOST, price: "0" })).toMatchObject({ reason: "priceChanged", price: COST });
+      expect(resources().r1).toBe(40_000_000);
+      expect(removed).toHaveLength(2);
+    });
+
+    test("another request used it while this one waited for the lock: this one moves nothing", async () => {
+      const until = soon();
+      mainSave.freemoveuntil = until;
+      const findOne = txEm.findOne;
+      let locks = 0;
+      // The catch-up locks the main yard first; the move's own lock is the second.
+      txEm.findOne = async (entity, where) => {
+        if (where.basesaveid === mainSave.basesaveid && ++locks === 2)
+          Object.assign(mainSave, { freemoveuntil: null, cantmovetill: until });
+        return findOne(entity, where);
+      };
+      try {
+        expect((await run({ baseid: MY_OUTPOST, price: "0" })).body).toMatchObject({ cantMoveTill: until });
+      } finally {
+        txEm.findOne = findOne;
+      }
+      untouched();
+    });
+
+    test("run out since the window opened: refused with the real price, nothing charged", async () => {
+      mainSave.freemoveuntil = Math.floor(Date.now() / 1000) - 1;
+      expect(await run({ baseid: MY_OUTPOST, price: "0" })).toMatchObject({ reason: "priceChanged", price: COST });
+      untouched();
+      expect((await run({ baseid: MY_OUTPOST, price: String(COST) })).ok).toBe(true);
+      expect(resources().r1).toBe(40_000_000 - COST);
+    });
+
+    test("never given (joined Map Room 2 later): the normal price", async () => {
+      mainSave.freemoveuntil = null;
+      expect(await run({ baseid: MY_OUTPOST, price: "0" })).toMatchObject({ reason: "priceChanged", price: COST });
+      untouched();
+    });
+
+    test("every other check still refuses, and the free move is kept", async () => {
+      const until = soon();
+      mainSave.freemoveuntil = until;
+      const reasonFor = async (baseid: string) => (await run({ baseid, price: "0" })).reason;
+      expect(await reasonFor(THEIR_OUTPOST)).toBe("notYours");
+      expect(await reasonFor(CAMP)).toBe("notAnOutpost");
+      expect(await reasonFor(FAR_OUTPOST)).toBe("wrongWorld");
+      for (const row of [900, 2526]) {
+        sessions = new Set([row]);
+        expect(await reasonFor(MY_OUTPOST)).toBe("underAttack");
+      }
+      sessions.clear();
+      grants.set(
+        "takeover-grant:900",
+        JSON.stringify({ attackerid: THEM, basesaveid: 900, baseid: MY_OUTPOST, expiresAt: until })
+      );
+      expect(await reasonFor(MY_OUTPOST)).toBe("takeoverOpen");
+      expect((await run({ baseid: MY_OUTPOST, shiny: "1500" })).reason).toBe("shinyGone");
+      untouched();
+      expect(mainSave.freemoveuntil).toBe(until);
+    });
+  });
+
   describe("sight cache invalidation (#329, #330 WP1)", () => {
     test("a completed relocate drops the caller's own cached sight", async () => {
       const result = await run({ baseid: MY_OUTPOST, price: String(COST) });
@@ -459,6 +559,14 @@ describe("migrateBase, type=random (Flash's lost-main-base gate, owner's answer 
     yardAt(0, 0, { mapversion: 3 });
     expect((await random()).reason).toBe("notMapRoom2");
     expect(moves).toEqual([]);
+  });
+
+  test("a free move onto an outpost does not lift its 24-hour wait", async () => {
+    const until = Math.floor(Date.now() / 1000) + 3600;
+    yardAt(0, 0, { cantmovetill: until, freemoveuntil: until });
+    expect((await random()).body).toMatchObject({ cantMoveTill: until });
+    expect(moves).toEqual([]);
+    expect(mainSave.freemoveuntil).toBe(until);
   });
 
   test("a member of an alliance is refused", async () => {

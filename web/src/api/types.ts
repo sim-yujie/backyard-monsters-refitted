@@ -788,6 +788,11 @@ export interface BaseLoadResponse extends ApiEnvelope {
    * or absent when it never has (issue #366). The next move opens 7 days later.
    */
   randommoveat?: number | null;
+  /**
+   * When the player's one free move of the main yard onto their own outpost
+   * ends, unix seconds (patch 13.1); null or absent when they have none.
+   */
+  freemoveuntil?: number | null;
   buildingdata?: BuildingDataMap | null;
   buildinghealthdata?: BuildingHealthData | null;
   /** The siege weapons (WP 6.3). Not a yard-state field: siege answers and `completed` keep it current. */

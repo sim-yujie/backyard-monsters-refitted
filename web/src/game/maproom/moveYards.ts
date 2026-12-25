@@ -25,7 +25,17 @@ export const RELOCATE_TEXT = {
   noPool: "Your resources could not be read. Close this and try again.",
   busy: "Relocating Main Yard...",
   problem: "There was a problem relocating your yard: ",
+  free: "Free move",
+  useFree: "Use free move",
 } as const;
+
+/** The free move's end (patch 13.1), in the player's own time: "You can use it once, until 8 January 2027, 14:30." */
+export const freeMoveText = (until: number): string => {
+  const end = new Date(until * 1000);
+  const day = end.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const time = end.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return `You can use it once, until ${day}, ${time}.`;
+};
 
 /** Flash's `movebase_warning`: "You have already moved your main yard. Try again in 5h 3m". */
 export const cooldownText = (cantMoveTill: number, now: number): string =>

@@ -2154,6 +2154,8 @@ export class MapRoom2Scene implements Scene {
         outposts: this.outpostCount(),
         held: () => this.resources,
         storage: () => this.storage(),
+        freeUntil: this.ownSave?.freemoveuntil ?? null,
+        now: () => Date.now() / 1000 + this.clockOffset,
         move: (price) => moveMainYard(payload.bid, price),
         onMoved: () => {
           if (oldHome) this.store.invalidateCell(oldHome.col, oldHome.row);

@@ -54,6 +54,8 @@
   min-width: 0;
 }
 
-:root section.chat-box .chat-box__field > .chat-box__input {
+/* Room for the smiley. The class twice: `chat-ticker.css` sets the padding too, and
+   must lose whichever file comes last. */
+:root section.chat-box.chat-box .chat-box__field > .chat-box__input {
   padding-right: 44px;
 }
