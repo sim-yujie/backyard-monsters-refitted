@@ -596,8 +596,8 @@ mountAnnouncementRoutes(router, {
 });
 
 /**  ────────────────────────────────────────────────
-* 📦 Server fund (beta 12): this month's donations and server cost, typed by the owner on the
-* dashboard, shown on the Notice Board's News tab (`controllers/serverFund/routes.ts`).
+* 📦 Server fund (beta 12): this month's donations (read from Patreon and Stripe, or typed by the owner on
+* the dashboard) and server cost, shown on the Notice Board's News tab (`controllers/serverFund/routes.ts`).
 * ──────────────────────────────────────────────── */
 mountServerFundRoutes(router, {
   em: () => postgres.em.fork(),
