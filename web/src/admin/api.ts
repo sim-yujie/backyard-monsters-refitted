@@ -1602,9 +1602,17 @@ export interface ServerFundStored {
 
 /** Money the automatic total leaves out, for the owner to add by hand. */
 export interface ServerFundSkipped {
-  why: "currency" | "partRefund" | "refundPending" | "upgrade" | "noRate";
+  why: "currency" | "partRefund" | "refundPending" | "upgrade" | "noRate" | "noCents";
   currency: string;
   cents: number;
+  count: number;
+}
+
+/** Payments in another currency that the total includes, and what they came to in US dollars. */
+export interface ServerFundConverted {
+  currency: string;
+  cents: number;
+  dollars: number;
   count: number;
 }
 
@@ -1614,7 +1622,7 @@ export interface ServerFundSource {
   /** "off": no keys; "wrong": keys missing or not usable (`problem` says which setting). */
   state: "off" | "wrong" | "ready";
   /** This month's last good total, US dollars; null before the first. */
-  total: { amount: number; gross: number; payments: number; skipped: ServerFundSkipped[] } | null;
+  total: { amount: number; gross: number; payments: number; skipped: ServerFundSkipped[]; converted?: ServerFundConverted[] } | null;
   readAt: string | null;
   problem: string | null;
   problemAt: string | null;

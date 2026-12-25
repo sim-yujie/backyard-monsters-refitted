@@ -1,6 +1,7 @@
 import type { PatreonKeys } from "../../config/ServerFundConfig.js";
+import { dollarsPerUnit, type EuroRates } from "./euroRates.js";
 import { FundReadError, fieldsOf, listOf, type FundFetch } from "./fundHttp.js";
-import { dollars, monthBounds, skippedTally, type FundTotal } from "./fundTotals.js";
+import { dollars, monthBounds, skippedTally, type FundConverted, type FundTotal } from "./fundTotals.js";
 import type { TokenPair, TokenStore } from "./patreonTokens.js";
 
 /**
@@ -11,6 +12,11 @@ import type { TokenPair, TokenStore } from "./patreonTokens.js";
  * currency, date, payment status and type, and for no field of the member: no
  * name, email or note is ever sent to us. Member and event ids come with
  * every answer; they are used to put events together and then forgotten.
+ *
+ * A payment in another currency is changed to US dollars at the European
+ * Central Bank's rate of its own day (`euroRates.ts`). Patreon gives amounts
+ * in "cents of the currency paid" and does not say what that means for a
+ * currency without cents (the yen), so those are left out and said.
  *
  * Patreon does not say what it kept, so the total after fees is an estimate:
  * the payments x `keepShare`.
@@ -30,6 +36,8 @@ export interface PatreonDeps {
   readonly keys: PatreonKeys;
   readonly keepShare: number;
   readonly tokens: TokenStore;
+  /** Asked for only when a payment needs it. */
+  readonly rates: () => Promise<EuroRates>;
 }
 
 interface PledgeEvent {
@@ -107,6 +115,10 @@ const eventOf = (attributes: Record<string, unknown>): PledgeEvent | null => {
   return { type, status, cents: cents as number, currency: currency.toUpperCase(), at };
 };
 
+/** Whether a currency has hundredths, as "amount_cents" takes for granted. */
+const hasCents = (currency: string): boolean =>
+  new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits === 2;
+
 /** The first payment can be written twice, as the pledge's start and as its first charge: the start is dropped then. */
 const withoutDoubles = (events: readonly PledgeEvent[]): PledgeEvent[] =>
   events.filter(
@@ -134,6 +146,8 @@ export const readPatreonPledges = async (deps: PatreonDeps, month: string): Prom
   const skipped = skippedTally();
   let cents = 0;
   let payments = 0;
+  /** Paid in other currencies: changed to dollars once every page is in. */
+  const foreign: PledgeEvent[] = [];
 
   const count = (event: PledgeEvent): void => {
     if (event.at < from || event.at >= to || event.cents <= 0) return;
@@ -147,9 +161,36 @@ export const readPatreonPledges = async (deps: PatreonDeps, month: string): Prom
     // The amount of a tier change may be the new price or only the difference: Patreon does not document which.
     if (event.type === "pledge_upgrade" || event.type === "pledge_downgrade") return leaveOut("upgrade");
     if (event.type !== "subscription" && event.type !== "pledge_start") return;
-    if (event.currency !== "USD") return leaveOut("currency");
+    if (event.currency !== "USD") {
+      if (!hasCents(event.currency)) return leaveOut("noCents");
+      foreign.push(event);
+      return;
+    }
     cents += event.cents;
     payments++;
+  };
+
+  const convert = async (): Promise<FundConverted[]> => {
+    const lines = new Map<string, FundConverted>();
+    const rates = foreign.length ? await deps.rates() : {};
+    for (const event of foreign) {
+      const rate = dollarsPerUnit(rates, event.currency, event.at);
+      if (rate === null) {
+        skipped.add("noRate", event.currency, event.cents);
+        continue;
+      }
+      const usd = event.cents * rate;
+      cents += usd;
+      payments++;
+      const line = lines.get(event.currency);
+      lines.set(event.currency, {
+        currency: event.currency,
+        cents: (line?.cents ?? 0) + event.cents,
+        dollars: (line?.dollars ?? 0) + usd / 100,
+        count: (line?.count ?? 0) + 1,
+      });
+    }
+    return [...lines.values()].map((line) => ({ ...line, dollars: dollars(line.dollars * 100) }));
   };
 
   let cursor: string | null = null;
@@ -175,7 +216,8 @@ export const readPatreonPledges = async (deps: PatreonDeps, month: string): Prom
     const pagination = fieldsOf(fieldsOf(answer["meta"])["pagination"]);
     const next = fieldsOf(pagination["cursors"])["next"];
     if (next === null || next === undefined || next === "") {
-      return { amount: dollars(cents * deps.keepShare), gross: dollars(cents), payments, skipped: skipped.lines() };
+      const converted = await convert();
+      return { amount: dollars(cents * deps.keepShare), gross: dollars(cents), payments, skipped: skipped.lines(), converted };
     }
     if (typeof next !== "string" || next === cursor) throw new FundReadError("Patreon's list could not be read to its end.");
     cursor = next;

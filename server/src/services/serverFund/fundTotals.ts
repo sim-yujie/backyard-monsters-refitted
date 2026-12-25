@@ -2,12 +2,24 @@ import { FUND_TIME_ZONE_OFFSET_MS } from "./serverFund.js";
 
 /** What a source's read gives: totals only, never who paid. */
 
-/** Money left out of the total, said on the dashboard so the owner can add it by hand. */
-export interface FundSkipped {
-  readonly why: "currency" | "partRefund" | "refundPending" | "upgrade" | "noRate";
+/** Payments in another currency that are in the total, said on the dashboard. */
+export interface FundConverted {
   /** ISO code, upper case. */
   readonly currency: string;
   /** In that currency's cents. */
+  readonly cents: number;
+  /** What they came to in US dollars, before fees. */
+  readonly dollars: number;
+  readonly count: number;
+}
+
+/** Money left out of the total, said on the dashboard so the owner can add it by hand. */
+export interface FundSkipped {
+  /** "currency" is only in rows stored before patch 13.2, which left every other currency out. */
+  readonly why: "currency" | "partRefund" | "refundPending" | "upgrade" | "noRate" | "noCents";
+  /** ISO code, upper case. */
+  readonly currency: string;
+  /** In that currency's cents ("noCents": in whatever unit Patreon meant). */
   readonly cents: number;
   readonly count: number;
 }
@@ -20,6 +32,8 @@ export interface FundTotal {
   /** How many payments were counted. */
   readonly payments: number;
   readonly skipped: readonly FundSkipped[];
+  /** Counted after a change to US dollars (Patreon only). */
+  readonly converted?: readonly FundConverted[];
 }
 
 /** The month's first moment and the next month's, epoch milliseconds, for "YYYY-MM" in Philippine time (no summer time there). */

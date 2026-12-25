@@ -1,7 +1,8 @@
 /**
  * For tests: stand-ins for the parts of Patreon's API v2 and Stripe's API the
  * server fund reads (`services/serverFund/`), behind one `fetch` handler:
- * `/patreon/...` and `/stripe/...`. The answers have the shapes of the two
+ * `/patreon/...` and `/stripe/...`, and of the European Central Bank's rates
+ * file (`/ecb/...`). The answers have the shapes of the two
  * sites' docs, donor details included where the real ones would send them, so
  * a test can check that none are kept.
  */
@@ -57,6 +58,37 @@ export const decemberPledges = (): FakeEvent[][] => [
   [pledge(100, "2026-12-09T10:00:00.000+00:00")],
 ];
 
+/** December 2026 as Patreon really had it: $25 in dollars, one payment recovered, and EUR 13.50. */
+export const realDecember = (): FakeEvent[][] => [
+  [pledge(1000, "2026-12-01T08:00:00.000+00:00")],
+  [pledge(500, "2026-12-02T08:00:00.000+00:00")],
+  [pledge(1000, "2026-12-04T08:00:00.000+00:00")],
+  // A Tuesday, and a Sunday (the Friday's rate).
+  [pledge(900, "2026-12-01T09:00:00.000+00:00", { currency_code: "EUR" })],
+  [pledge(450, "2026-12-13T09:00:00.000+00:00", { currency_code: "EUR" })],
+];
+
+/** What one euro is, on some working days. No TWD, as in the real file. */
+export const decemberRates = (): Record<string, Record<string, number>> => ({
+  "2026-12-24": { USD: 1.0695, JPY: 173.21, GBP: 0.83718 },
+  "2026-12-14": { USD: 2, JPY: 170, GBP: 0.8 },
+  "2026-12-11": { USD: 1.08, JPY: 170, GBP: 0.8 },
+  "2026-12-01": { USD: 1.07, JPY: 170, GBP: 0.8 },
+  "2026-11-30": { USD: 3, JPY: 170, GBP: 0.8 },
+});
+
+const ratesFile = (days: Record<string, Record<string, number>>): string =>
+  `<?xml version="1.0" encoding="UTF-8"?><gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01" xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref"><gesmes:subject>Reference rates</gesmes:subject><Cube>${Object.entries(
+    days
+  )
+    .map(
+      ([day, rates]) =>
+        `<Cube time="${day}">${Object.entries(rates)
+          .map(([currency, rate]) => `<Cube currency="${currency}" rate="${rate}"/>`)
+          .join("")}</Cube>`
+    )
+    .join("")}</Cube></gesmes:Envelope>`;
+
 const json = (body: unknown, status = 200): Response => Response.json(body, { status });
 
 export const fakeDonationServers = () => {
@@ -73,6 +105,8 @@ export const fakeDonationServers = () => {
     /** Answers every request to a source this way instead. */
     patreonAnswer: null as (() => Response | Promise<Response>) | null,
     stripeAnswer: null as (() => Response | Promise<Response>) | null,
+    rates: decemberRates(),
+    ratesAnswer: null as (() => Response | Promise<Response>) | null,
     requests: [] as { path: string; query: URLSearchParams; headers: Headers }[],
   };
 
@@ -139,6 +173,9 @@ export const fakeDonationServers = () => {
     state.requests.push({ path: url.pathname, query: url.searchParams, headers: request.headers });
     if (url.pathname.startsWith("/patreon")) return patreon(url.pathname.slice("/patreon".length), url, request);
     if (url.pathname.startsWith("/stripe")) return stripe(url.pathname.slice("/stripe".length), url, request);
+    if (url.pathname === "/ecb/stats/eurofxref/eurofxref-hist-90d.xml") {
+      return state.ratesAnswer?.() ?? new Response(ratesFile(state.rates), { headers: { "Content-Type": "text/xml" } });
+    }
     return json({}, 404);
   };
 

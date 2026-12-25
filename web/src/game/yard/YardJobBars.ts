@@ -9,7 +9,7 @@ import type { Yard, YardBuilding } from "./yardModel";
 
 /**
  * A small progress bar with the time left, drawn just above every building
- * that has a build or upgrade running (#139), the way the original drew one
+ * that has a build, upgrade or fortify running (#139, bug 123), the way the original drew one
  * over a building while it worked.
  *
  * Only on the player's own yard: the layer draws nothing until the scene
@@ -36,8 +36,7 @@ import type { Yard, YardBuilding } from "./yardModel";
  * A build, upgrade or fortify also wears a helper badge (beta 8, owner 15 Nov
  * 2026): the friends' painted critters and "2/5", how many friends have sped
  * the job up out of the 5 who may (`hl`, {@link helperBadgeOf}). It sits at
- * the right end of the job's bar; a fortify, which has no bar, wears it
- * beside its working mark. All 5 turns it green. It goes with the job.
+ * the right end of the job's bar. All 5 turns it green. It goes with the job.
  */
 
 /** Bar size in world pixels at zoom 1. */
@@ -71,14 +70,11 @@ const HELPER_FILL = 0x0f1c26;
 const HELPER_RIM = 0xd6ecff;
 const HELPER_FULL_FILL = 0x2f7a3a;
 const HELPER_FULL_RIM = 0x7fdc6b;
-/** Where a fortify's badge sits off its anchor: beside the 26 px working mark, 6 px over the art. */
-const NO_BAR_X = 16;
-const NO_BAR_Y = 19;
 
 /** What one bar reads at a moment. */
 export interface JobBarState {
   readonly id: number;
-  readonly kind: "build" | "upgrade" | "repair";
+  readonly kind: "build" | "upgrade" | "fortify" | "repair";
   /** 0 just started, 1 done; for a repair, the health now over full health. */
   readonly fraction: number;
   readonly remaining: number;
@@ -87,10 +83,10 @@ export interface JobBarState {
   readonly label: string;
 }
 
-/** The job kinds a bar is drawn for; the rest (fortify, rebuild) have no route yet. */
+/** The job kinds a bar is drawn for: all but a rebuild, which has no route yet. */
 const hasBar = (building: YardBuilding): building is YardBuilding & {
-  countdown: { kind: "build" | "upgrade" };
-} => building.countdown?.kind === "build" || building.countdown?.kind === "upgrade";
+  countdown: { kind: "build" | "upgrade" | "fortify" };
+} => building.countdown !== null && building.countdown.kind !== "rebuild";
 
 /**
  * A running repair's bar at `now`, read the way the building panel reads it
@@ -124,7 +120,7 @@ const repairBar = (
 
 /**
  * Every bar the yard should show at `now` (server clock), in depth order:
- * one per building with a build or upgrade still running or a repair under
+ * one per building with a build, upgrade or fortify still running or a repair under
  * way. None on a foreign yard. A job whose time is up is left out: the store
  * is about to flip it.
  */
@@ -275,18 +271,12 @@ export class YardJobBars {
     for (const [id, helper] of this.helpers) {
       const anchor = this.anchorOf(id);
       const bar = this.bars.get(id);
-      const onBar = bar !== undefined && bar.root.visible;
-      helper.root.visible =
-        anchor !== null && !helper.done && id !== this.hiddenId && (onBar || bar === undefined);
+      helper.root.visible = !helper.done && bar !== undefined && bar.root.visible;
       if (!anchor) continue;
-      if (onBar) {
-        helper.root.position.set(
-          anchor.x + (BAR_WIDTH / 2 + HELPER_BADGE_GAP) * scale,
-          anchor.y - BAR_GAP - (BAR_HEIGHT / 2) * scale,
-        );
-      } else {
-        helper.root.position.set(anchor.x + NO_BAR_X, anchor.y - NO_BAR_Y);
-      }
+      helper.root.position.set(
+        anchor.x + (BAR_WIDTH / 2 + HELPER_BADGE_GAP) * scale,
+        anchor.y - BAR_GAP - (BAR_HEIGHT / 2) * scale,
+      );
     }
   }
 

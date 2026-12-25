@@ -2,8 +2,9 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { serverFundConfig, type ServerFundConfig } from "../../config/ServerFundConfig.js";
 import { logger } from "../../utils/logger.js";
-import { FundReadError, fieldsOf, fundFetch, type FundFetch } from "./fundHttp.js";
-import type { FundSkipped, FundTotal } from "./fundTotals.js";
+import { loadEuroRates } from "./euroRates.js";
+import { FundReadError, fieldsOf, fundFetch, fundFetchText, type FundFetch } from "./fundHttp.js";
+import type { FundConverted, FundSkipped, FundTotal } from "./fundTotals.js";
 import { readPatreonPledges } from "./patreonPledges.js";
 import { databaseTokenStore } from "./patreonTokens.js";
 import { FUND_CACHE_MS, fundMonth, type AutoFigures } from "./serverFund.js";
@@ -15,7 +16,7 @@ import { readStripeTips } from "./stripeTips.js";
  * tips), after fees, and kept in `bym.game_setting` under {@link AUTO_KEY}:
  *
  *   { "month": "2026-12",
- *     "patreon": { "total": { amount, gross, payments, skipped }, "readAt": iso,
+ *     "patreon": { "total": { amount, gross, payments, skipped, converted }, "readAt": iso,
  *                  "problem": null, "problemAt": null },
  *     "stripe":  { ... } }
  *
@@ -64,13 +65,14 @@ const UNREAD: SourceRead = { total: null, readAt: null, problem: null, problemAt
 const textOf = (value: unknown): string | null => (typeof value === "string" ? value : null);
 
 const totalOf = (raw: unknown): FundTotal | null => {
-  const { amount, gross, payments, skipped } = fieldsOf(raw);
+  const { amount, gross, payments, skipped, converted } = fieldsOf(raw);
   if (![amount, gross, payments].every(Number.isFinite)) return null;
   return {
     amount: amount as number,
     gross: gross as number,
     payments: payments as number,
     skipped: Array.isArray(skipped) ? (skipped as FundSkipped[]) : [],
+    ...(Array.isArray(converted) ? { converted: converted as FundConverted[] } : {}),
   };
 };
 
@@ -205,6 +207,7 @@ export const runAutoFund = async (deps: AutoFundDeps, now: number = Date.now()):
                   keys: patreon.keys,
                   keepShare: config.keepShare,
                   tokens: databaseTokenStore(deps.em(), patreon.keys),
+                  rates: () => loadEuroRates({ em: deps.em(), fetchText: fundFetchText, api: config.ratesApi, now }),
                 },
                 month
               )

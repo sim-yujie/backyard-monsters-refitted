@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from "
 import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { serverFundConfig } from "../../config/ServerFundConfig.js";
-import { DONOR, decemberTips, fakeDonationServers, pledge, tip } from "../../testing/fakeDonationServers.js";
+import { DONOR, decemberTips, fakeDonationServers, pledge, realDecember, tip } from "../../testing/fakeDonationServers.js";
 import { logger } from "../../utils/logger.js";
 import {
   AUTO_KEY,
@@ -98,12 +98,12 @@ beforeEach(() => {
 afterEach(() => resetAutoFundCache());
 
 describe("December 2026's figures", () => {
-  test("Ko-fi: $26 of tips, SGD 28.64 after fees, is US$22.01; Patreon: $19 is about $17.48", async () => {
+  test("Ko-fi: $26 of tips, SGD 28.64 after fees, is US$22.01; Patreon: $19 is about $15.20", async () => {
     const w = world();
     expect(await w.run()).toBe("read");
     expect(w.row().stripe.total).toEqual({ amount: 22.01, gross: 26, payments: 3, skipped: [] });
-    expect(w.row().patreon.total).toEqual({ amount: 17.48, gross: 19, payments: 4, skipped: [] });
-    expect(await w.figures()).toEqual({ amount: 22.01 + 17.48, complete: true });
+    expect(w.row().patreon.total).toEqual({ amount: 15.2, gross: 19, payments: 4, skipped: [], converted: [] });
+    expect(await w.figures()).toEqual({ amount: 22.01 + 15.2, complete: true });
   });
 });
 
@@ -205,11 +205,9 @@ describe("Patreon", () => {
     expect((await read()).total).toMatchObject({ gross: 9, payments: 2, skipped: [] });
   });
 
-  test("other currencies, part refunds and tier changes are left out and said, not guessed", async () => {
+  test("part refunds and tier changes are left out and said, not guessed", async () => {
     const at = "2026-12-02T00:00:00.000+00:00";
     fake.state.members = [
-      [pledge(500, at, { currency_code: "EUR" })],
-      [pledge(300, at, { currency_code: "EUR" })],
       [pledge(500, at, { payment_status: "Partially Refunded" })],
       [pledge(1000, at, { type: "pledge_upgrade" })],
       [pledge(100, at)],
@@ -218,7 +216,6 @@ describe("Patreon", () => {
       gross: 1,
       payments: 1,
       skipped: [
-        { why: "currency", currency: "EUR", cents: 800, count: 2 },
         { why: "partRefund", currency: "USD", cents: 500, count: 1 },
         { why: "upgrade", currency: "USD", cents: 1000, count: 1 },
       ],
@@ -274,6 +271,121 @@ describe("Patreon", () => {
       total: null,
       problem: "Patreon refused the tokens: copy new ones from the Patreon client page to the server.",
     });
+  });
+});
+
+describe("Patreon payments in other currencies", () => {
+  const AT = "2026-12-02T00:00:00.000+00:00";
+  const inCurrency = (currency_code: string, cents = 1000, at = AT) => [pledge(cents, at, { currency_code })];
+  const ratesAsked = () => fake.state.requests.filter(({ path }) => path.startsWith("/ecb"));
+  const totalOf = (w: ReturnType<typeof world>) => w.row().patreon.total!;
+
+  test("December 2026 as it was: $25 and EUR 13.50 are about $31.59 (Patreon's page: $31.41)", async () => {
+    fake.state.members = realDecember();
+    const w = world();
+    expect(await w.run()).toBe("read");
+    // EUR 9.00 at the Tuesday's 1.07, EUR 4.50 on a Sunday at the Friday's 1.08.
+    expect(totalOf(w)).toEqual({
+      amount: 31.59,
+      gross: 39.49,
+      payments: 5,
+      skipped: [],
+      converted: [{ currency: "EUR", cents: 1350, dollars: 14.49, count: 2 }],
+    });
+  });
+
+  test("another currency goes through the euro", async () => {
+    fake.state.members = [inCurrency("GBP")];
+    const w = world();
+    await w.run();
+    expect(totalOf(w)).toMatchObject({ gross: 13.38, converted: [{ currency: "GBP", dollars: 13.38 }] });
+  });
+
+  test("the bank is asked for its public file, with nothing about us, and once a day", async () => {
+    fake.state.members = realDecember();
+    const w = world();
+    for (let hour = 0; hour < 24; hour++) await w.run(DEC + hour * HOUR);
+    expect(ratesAsked()).toHaveLength(2);
+    const [asked] = ratesAsked();
+    expect(asked!.query.size).toBe(0);
+    expect(asked!.headers.get("Authorization")).toBeNull();
+  });
+
+  test("only dollars: the bank is not asked", async () => {
+    await world().run();
+    expect(ratesAsked()).toHaveLength(0);
+  });
+
+  test("today's rate does not move an older payment", async () => {
+    fake.state.members = realDecember();
+    const w = world();
+    await w.run();
+    fake.state.rates["2026-12-28"] = { USD: 9, JPY: 1, GBP: 1 };
+    await w.run(DEC + 100 * HOUR);
+    expect(ratesAsked()).toHaveLength(2);
+    expect(totalOf(w).gross).toBe(39.49);
+  });
+
+  test("a currency the bank does not give, or no rate within a week: left out and said", async () => {
+    fake.state.members = [inCurrency("TWD"), inCurrency("EUR", 700, "2026-12-23T00:00:00.000+00:00"), [pledge(100, AT)]];
+    delete fake.state.rates["2026-12-24"];
+    const w = world();
+    expect(await w.run()).toBe("read");
+    expect(totalOf(w)).toMatchObject({
+      gross: 1,
+      converted: [],
+      skipped: [
+        { why: "noRate", currency: "TWD", cents: 1000, count: 1 },
+        { why: "noRate", currency: "EUR", cents: 700, count: 1 },
+      ],
+    });
+  });
+
+  test("a currency without cents is left out and said: Patreon does not say what its amount means", async () => {
+    fake.state.members = [inCurrency("JPY", 500), inCurrency("KRW", 9000)];
+    const w = world();
+    await w.run();
+    expect(totalOf(w)).toMatchObject({
+      gross: 0,
+      skipped: [
+        { why: "noCents", currency: "JPY", cents: 500, count: 1 },
+        { why: "noCents", currency: "KRW", cents: 9000, count: 1 },
+      ],
+    });
+    expect(ratesAsked()).toHaveLength(0);
+  });
+
+  const bad: Record<string, () => Response> = {
+    "an error": () => new Response("no", { status: 500 }),
+    "a web page": () => new Response("<h1>Sorry</h1>"),
+    "a rate that is no number": () => new Response(`<Cube><Cube time="2026-12-24"><Cube currency="USD" rate="N/A"/></Cube></Cube>`),
+    "a rate of zero": () => new Response(`<Cube><Cube time="2026-12-24"><Cube currency="USD" rate="0"/></Cube></Cube>`),
+    "no dollars": () => new Response(`<Cube><Cube time="2026-12-24"><Cube currency="JPY" rate="170"/></Cube></Cube>`),
+    "a redirect": () => Response.redirect("http://127.0.0.1:1/elsewhere"),
+  };
+  for (const [name, answer] of Object.entries(bad)) {
+    test(`rates answered with ${name}: the read goes on, the euros are left out, or use the last good rates`, async () => {
+      fake.state.members = realDecember();
+      fake.state.ratesAnswer = answer;
+      const w = world();
+      expect(await w.run()).toBe("read");
+      expect(totalOf(w)).toMatchObject({ gross: 25, skipped: [{ why: "noRate", currency: "EUR", cents: 1350, count: 2 }] });
+
+      fake.state.ratesAnswer = null;
+      await w.run(DEC + HOUR);
+      fake.state.ratesAnswer = answer;
+      await w.run(DEC + 30 * HOUR);
+      expect(totalOf(w)).toMatchObject({ gross: 39.49, skipped: [] });
+    });
+  }
+
+  test("figures stored before patch 13.2 still read", async () => {
+    const w = world();
+    const total = { amount: 23, gross: 25, payments: 3, skipped: [{ why: "currency", currency: "EUR", cents: 1350, count: 2 }] };
+    const source = { total, readAt: null, problem: null, problemAt: null };
+    w.rows.set(AUTO_KEY, { month: "2026-12", patreon: source, stripe: source });
+    expect((await loadAutoFund(w.em, { fresh: true, now: DEC })).patreon).toEqual(source as never);
+    expect(await w.figures()).toEqual({ amount: 46, complete: true });
   });
 });
 
@@ -367,6 +479,7 @@ describe("no donor details, no keys", () => {
 
   test("none is stored, logged or given to the dashboard, on a good read or a failed one", async () => {
     fake.state.access = "something-newer";
+    fake.state.members = realDecember();
     const w = world();
     await w.run();
     fake.state.stripeAnswer = () => Response.json({ error: DONOR }, { status: 400 });

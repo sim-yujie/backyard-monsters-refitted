@@ -85,6 +85,8 @@ export const takeoverCellMR3 = async (baseSave: Save, user: User, userSave: Save
   baseSave.tutorialstage = 205;
   baseSave.createtime = getCurrentDateTime();
   baseSave.takeoverDate = new Date();
+  // Traps that went off before are not the new owner's to arm (bug 125).
+  baseSave.firedtraps = [];
 
   // Clean up previous owner's save if the cell was player-owned
   const previousOwner = await postgres.em.findOne(
