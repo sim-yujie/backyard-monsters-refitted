@@ -456,12 +456,14 @@ button.chat-line__name {
    strip is on top: none of its buttons is ever under a dock button. Where
    even a 48px room does not fit with the strip's two rows (a laptop 650px
    tall, Classic), the box scrolls inside its frame rather than run the strip
-   out under it (the looks' frame rule sets overflow: visible, hence :root). */
+   out under it (the looks' frame rule sets overflow: visible, hence :root).
+   Not the ticker chat: its name sign and × hang over the frame, so clipping
+   the box hid both (player report, 25 Dec 2026); its lines give way instead. */
 .chat-box--open:has(> .chat-box__player:not([hidden])) {
   z-index: 1;
 }
 
-:root .chat-box.chat-box--open:has(> .chat-box__player:not([hidden])) {
+:root .chat-box.chat-box--open:not(.chat-box--ticker):has(> .chat-box__player:not([hidden])) {
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -943,8 +945,11 @@ button.chat-line__name {
   /* And on a phone too short even for that, the box scrolls inside its
      frame rather than run the strip under it (the looks' frame rule sets
      overflow: visible, hence :root). It stays over the dock's More. */
-  :root .chat-box.chat-box--open:has(> .chat-box__player:not([hidden])) {
+  .chat-box.chat-box--open:has(> .chat-box__player:not([hidden])) {
     z-index: 2;
+  }
+
+  :root .chat-box.chat-box--open:not(.chat-box--ticker):has(> .chat-box__player:not([hidden])) {
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;

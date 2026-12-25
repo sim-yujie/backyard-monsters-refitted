@@ -1545,3 +1545,12 @@ html[data-hud="new"][data-skin]:not(#_) section.chat-box.chat-box--ticker.chat-b
     left: 0;
   }
 }
+
+/* A very short phone with a player picked: the strip takes the message box's
+   place, as there is no room for both inside the frame (it no longer clips,
+   chat.css: its sign and × hang over it). */
+@media (max-height: 430px), (max-width: 620px) and (max-height: 600px) {
+  :root section.chat-box.chat-box--ticker.chat-box--open:has(> .chat-box__player:not([hidden])) > .chat-box__form {
+    display: none;
+  }
+}
