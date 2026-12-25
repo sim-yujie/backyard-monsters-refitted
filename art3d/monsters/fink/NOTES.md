@@ -3,9 +3,13 @@
 Large stills only, to the same standard as Pokey (25 Dec). `sheets/` and the game still hold the earlier Fink.
 
 - `build.py` holds the poses (timing, feet and blade paths of the earlier model), `sculpt.py` the head, neck, blades and legs, `shell.py` the shell.
-- The shell's folds are the portrait's own: `unroll.py` (run once) flattens the painted shell from the hole to the rim into colour and height
-  (`paint/shell.npz`). The portrait shows one half, so the other half is the same chart, bent a little.
+- The shell's folds are a pattern of broad winding rolls grown from the portrait's own (`folds.py`, run once, `paint/folds.npz`). Its colour is ochre
+  on the backs and red-brown in the valleys, mixed with the portrait's paint, which `unroll.py` (run once) laid flat (`paint/shell.npz`).
+- The neck is one fleshy column with six soft flutes. Its foot flares out to the collar in the shell's own space, so no pit opens when he strikes.
+- Changed after the owner's "neck feels weird, the back too" (25 Dec): neck, collar, folds, rim, thorns, back of the head, pink frill, blade pairs, knees.
 - The head, neck, blades and legs are sculpted and coloured by hand; no portrait paint on them.
 - The game's camera looks lower than the portrait's, so the shell's top looks flatter than in the painting.
 - Back of the skull, rear legs and underside are our own idea: the portrait doesn't show them.
-- Left to do: the plate under the middle right leg is thin and creased; the skull's top is plainer than the portrait's; the two blades of a pair read as one from the front.
+- At battle size (`review/battle-size.png`, a test shot) the painting still reads stronger: thicker blades and legs, pale claws, a bigger head, calmer
+  shell. The sheets will need `battle` sizes for those. The strike is up to 23% narrower than the painted one from the front.
+- Left to do: the skull's top is plainer than the portrait's; the shell's front edge is taller than the portrait's.

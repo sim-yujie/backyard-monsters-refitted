@@ -79,4 +79,18 @@ describe("normal monsters in 3D (a trial: only with ?monsters3d=1)", () => {
       expect(pngSize(name)).toEqual([sheet.width * scale, sheet.height * scale]);
     }
   });
+
+  it.each(["C1", "C15"])("?monsters3d=lean draws %s from its battle file, as big as the painting", (id) => {
+    at("");
+    const painted = spriteFor(id)!;
+    at("?monsters3d=lean");
+    const lean = spriteFor(id)!;
+    const file = modernSheet(lean.file)!;
+    expect(file).toMatch(/-3d-battle@4x\.png$/);
+    expect(lean.rows).toBe(painted.rows);
+    const copies = sheetCopies(file)!;
+    for (const [name, scale] of [[file, 4], [copies.medium, 2], [copies.low, 1]] as const) {
+      expect(pngSize(name)).toEqual([lean.width * scale, lean.height * scale]);
+    }
+  });
 });

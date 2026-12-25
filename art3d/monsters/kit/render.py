@@ -11,6 +11,7 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import common
 from common import IDLES, Monster, signature
 
 
@@ -122,6 +123,8 @@ def main():
             path.unlink()
         stamp.write_text(key)
     sc = setup(m, "final" if args.clean and not final else args.mode)
+    if args.mode != "hero":
+        common._battle.update(m.config.get("battle", {}))
     sys.path.insert(0, str(m.folder))
     spec = importlib.util.spec_from_file_location("creature", m.folder / "build.py")
     model = importlib.util.module_from_spec(spec)

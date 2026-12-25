@@ -49,7 +49,7 @@ try {
   const page = await context.newPage();
   video = page.video();
   const t0 = Date.now();
-  page.on("response", (r) => { if (/monsters\/.*-(3d|anim)(@|\.)/.test(r.url())) sheets.add(`${r.status()} ${r.url().replace(/^.*\/assets\//, "")}`); });
+  page.on("response", (r) => { if (/monsters\/.*-(3d|3d-battle|anim)(@|\.)/.test(r.url())) sheets.add(`${r.status()} ${r.url().replace(/^.*\/assets\//, "")}`); });
   page.on("console", (m) => { if (m.type() === "error") problems.push(`console: ${m.text().slice(0, 200)}`); });
   page.on("pageerror", (e) => problems.push(`page: ${String(e).slice(0, 200)}`));
   page.on("response", (r) => { if (r.status() >= 400) problems.push(`${r.status()} ${r.url().slice(0, 160)}`); });

@@ -110,15 +110,15 @@ def arms(bob, swing, attack, yaw):
             # Stagger each pair. Fan out only the far blades on the turn.
             far = max(0,s*cos(yaw))*max(0,-sin(yaw))
             fan = far*(.82 if i else -.93)
-            elbow = V((10.7-i*1.65+1.46*fan,s*(3.58+1.77*i),3.59+bob*.31))
-            joint = V((10.3-i*1.65+swing+1.46*fan+.48, s*(1.31+1.13*i+3.15*far),
-                       14.03-.88*i+bob+s*swing))
+            elbow = V((10.7-i*2.5+1.46*fan,s*(3.3+3.2*i),3.59+bob*.31))
+            joint = V((10.3-i*2.3+swing+1.46*fan+.48, s*(1.31+3.35*i+(3.15-1.6*i)*far),
+                       14.03-1.9*i+bob+s*swing))
             arc = ([(11.7,1.01,14.1),(14.23,.84,10.34),(15.39,1.05,5.7),(14.74,2.14,2.6)]
                    if not i else
-                   [(9.78,2.02,13.53),(11.62,2.39,10.02),(12.55,2.77,5.56),(12.1,3.88,3.11)])
+                   [(9.1,5.3,12.4),(10.9,6.5,9.3),(11.7,7,5.2),(11.2,6.9,2.7)])
             points = []
             for j,(x,lat,z) in enumerate(arc):
-                spread = far*(5.62,7.5,9.07,8.43)[j]
+                spread = far*(5.62,7.5,9.07,8.43)[j]*(1-.45*i)
                 reach = (.57+.19*j) + .55*abs(cos(yaw))
                 points.append(V((x+swing+reach+(1.82+.55*j)*fan,
                                  s*(lat+spread+1.15*i*abs(cos(yaw))), z+bob)))
@@ -227,21 +227,22 @@ def set_view(scene):
     if blink != last_blink:
         sculpt.mask(features, blink)
         last_blink = blink
-    base = mount((3.2,0,1.41))
-    stem = mount((3.2,0,4.88))
+    # The neck leaves the collar along the shell's own axis, then leans to the head in one easy curve.
     top = V(target)
-    curve = V((-1.11,0,.15))
-    if attack in (0,2,3):
-        curve = V((-.48,0,2.26))
-    elif attack == 1:
-        curve = V((.61,0,0))
-    shoulder = stem.lerp(top,.39)+curve
-    bend = stem.lerp(top,.74)+curve*.62
+    foot, stem = mount((3.05,0,3.6)), mount((2.75,0,6.6))
     if attack in (2,3):
-        stem += V((.76,0,.59))
-        shoulder = V((stem.x+1.68,top.y*.29,top.z-1.26))
-        bend = V((top.x-3.19,top.y*.7,top.z+.56))
-    sculpt.tendons(parts, (base, stem, shoulder, bend, top))
+        top += V((-1.1,0,-.35))
+        bow = V((.35,0,1.75))
+    elif attack == 0:
+        top += V((-.6,0,.2))
+        bow = V((.1,0,.9))
+    elif attack == 1:
+        bow = V((.35,0,0))
+    else:
+        bow = V((-.75,0,.1))
+    low = stem.lerp(top,.34)+bow
+    high = stem.lerp(top,.7)+bow*.75
+    sculpt.column(parts, [(*foot,2.6),(*stem,1.98),(*low,1.62),(*high,1.5),(*top,1.3)], mount)
     for s in (-1, 1):
         sculpt.tongue(features, s, .88*sin(wave*2+s*.45), wave, attack in (2,3))
     legs(walk,brace,yaw,attack)

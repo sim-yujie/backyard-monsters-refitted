@@ -70,7 +70,7 @@ Better or worse is judged against today's painting at real battle size. Pictures
 - What a phone loads: phones and tablets start on Medium and always take the 2x monster sheets, also on High. Counted at the graphics card in a battle with 11 kinds
   (Medium, desktop browser, not a real phone): 12 monster sheets take 254 MB painted, 427 MB in 3D, mipmaps included.
 - Cheapest reduction that keeps the look: battles do not need the idle rows, only the pen does. A second "battle" file without them is exactly as big on the card as the
-  painting. Tried on Zafreeti, the biggest: `zafreeti-3d-battle*.png`, switch `?monsters3d=lean`: 4864 x 2112 instead of 4864 x 3520 at 2x (55 MB instead
+  painting. Tried on Zafreeti, the biggest, and on Pokey: `zafreeti-3d-battle*.png`, `pokey-3d-battle*.png`, switch `?monsters3d=lean`: 4864 x 2112 instead of 4864 x 3520 at 2x (55 MB instead
   of 91), same pictures in walk and strike, no errors. In a battle a monster that stands and waits is then still, as the paintings are today.
   Price: about 60% more monster picture files on the server; a player downloads the full file only for the monsters in their own pen.
   All of them in one command (not done; about 95 MB of files, 110 with the frost copies): `art3d/monsters/kit/work/venv/bin/python art3d/monsters/kit/battle.py`

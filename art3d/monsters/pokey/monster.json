@@ -52,5 +52,10 @@
         0.8
       ]
     }
+  },
+  "battle": {
+    "eyes": 1.05,
+    "spikeLength": 1.2,
+    "spikeWidth": 1.14
   }
 }

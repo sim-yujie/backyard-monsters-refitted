@@ -39,12 +39,12 @@ def glaze(name, mid, dark, high, rough=.38, spec=.26, accent=None, mottle=1):
 
 def palette():
     global skin, chitin, blade, neck, pink, throat, eye, ivory
-    skin = glaze("Skin", "987227", "30101b", "e6cb74", .34, .34, "8d7027", .25)
+    skin = glaze("Skin", "8f6d2a", "38141b", "d8bb68", .43, .24, "80632a", .35)
     global claw
     chitin = glaze("Chitin", "14472a", "050c18", "a5cc52", .27, .5, "125048")
     claw = glaze("Chitin.Talon", "2c4420", "060e10", "b6c77a", .28, .45, "1b3a2c")
     blade = glaze("Blade", "13627c", "1a1240", "8cf2dc", .25, .5, "14527c")
-    neck = glaze("Neck", "725a28", "2a0620", "e6cb82", .28, .45)
+    neck = glaze("Neck", "86692f", "3d1230", "d2b56a", .42, .26, "7a5530")
     global gill
     gill = glaze("Skin.Fan", "ed3575", "750c32", "ffafba", .36)
     pink = glaze("Skin.Gill", "c75070", "420928", "ffadb0", .31)
@@ -132,12 +132,25 @@ def mask(head, blink):
     u = (a-pi)*4.46
     h = abs(u)
     # Temple lobes descend in a row behind the small eye.
-    lobe = wash(z+.045-.074*cos(h*3), .59)*sat((h-3.5)*2)
-    gather = .5+.5*cos(h*5.8+.46*sin(h*2.6)+z*.68)
-    height = lobe*(-.29+.573*gather)+.08*sin(2*u+.32)*wash(z-2.36, .65)*sat((13.6-h)/3)
+    lobe = wash(z+.045-.074*cos(h*3), .62)*sat((h-3.5)*2)
+    gather = abs(sin(h*1.75+.6*sin(h*1.3+1)+z*.45))**.55         # broad, soft lobes, not a fringe
+    gather = gather*(.78+.22*cos(h*2.3+u*.4))
+    height = lobe*(-.3+.66*gather)+.08*sin(2*u+.32)*wash(z-2.36, .65)*sat((13.6-h)/3)
     relief = lobe*(gather-.61)
     shade = .27*sat(-z)+.64*lobe*(1-gather)
     light = .31*wash(z-2.25, .52)+.76*lobe*gather
+    # Loose, lumpy folds on the crown and down the back of the skull, as on the portrait's temples.
+    import shell
+    flat = skull(u, z, 0)
+    crown = sat((z-1.1)/1.1)
+    lump = (1-crown)*shell.winding(u*2*26/28.02, z*1.5+4)+crown*shell.winding(flat[..., 0]*1.4+6, flat[..., 1]*1.4-5)
+    lump = np.sqrt(1-(1-lump)**2)
+    hind = sat((h-4.9)/1.3)
+    zone = np.maximum(hind, .55*sat((z-2.45)/.45))*(1-lobe)*sat((z+1.2)*1.5)
+    height += zone*(.6*lump-.36)
+    relief += zone*(lump-.5)*1.1
+    shade += zone*.7*(1-lump)
+    light += zone*.3*lump
     for s in (-1, 1):
         for temple, (cx, cz, rx, rz) in enumerate([(1.64, 1.09, 1.123, .827),
                                                    (4.14, 1.48, .753, .556)]):
@@ -203,7 +216,7 @@ def mask(head, blink):
     lip = np.hypot(u/1.35, (z+2.56)/1.22)
     height -= .54*wash(lip, .84)
     shade += .81*wash(lip, 1.14)
-    height *= sat((3.07-z)*2.29)*sat((z+4.01)*3)
+    height *= sat((3.07-z)*2.6)*sat((z+4.01)*3)
     points = skull(u, z, height)
     # Lift two uneven arches and the soft mound behind them on the existing cap.
     x, y = points[...,0], points[...,1]
@@ -221,11 +234,11 @@ def face(head):
     t, a = grid(122, 256)
     # Four pleats flaring back and up from the throat, beneath the jaw.
     pleat = sin(8*pi*t+.29*cos(5*a)+.22*sin(3*a))
-    r = (1.91+2.47*t+.215*pleat+.117*sin(6*a+3*t))*sat(23*t)*sat(23*(1-t))
+    r = (1.86+2.45*t+(.34+.09*sin(5*a+2))*pleat+.12*sin(6*a+3*t)+.07*sin(13*a+9*t))*sat(23*t)*sat(23*(1-t))
     gills = xyz(-.78+.81*r*cos(a), r*sin(a),
                 -3.72+3.44*t-.57*cos(a)+.075*sin(a*7+2*t))
     head.patch("Gills", gill, gills, light=sat(.52+pleat*.47), shade=sat(.09-.53*pleat),
-               relief=.43*pleat)
+               relief=.43*pleat+.12*sin(26*a+3*sin(4*a)))
     # The mouth turns back into a dark bowl just behind the edge of the lips.
     t, a = grid(73, 168)
     r, d = curve([(.005, 3.49), (.52, 3.55), (.79, 3.74), (.85, 4.02),
@@ -261,22 +274,41 @@ def face(head):
         tooth("Lower", (4, .39*s, -3.6), .158, .458-.038*s, (.12, -.037*s, .024*s), -1)
 
 
-def tendons(parts, path):
-    for i in range(6):
-        phase = tau*i/6+.162*sin(2.76*i)
-        line = []
-        for j, p in enumerate(path):
-            a = phase+.152*j+.118*cos(j*1.7+i)
-            r = (2.04, 1.37, .754, .781, .83)[j]*(1+.093*cos(i*3+j))
-            size = (.701, .469, .353, .36, .635)[j]*(1+.181*sin(4*i+.51))
-            line.append((p.x+r*cos(a), p.y+r*sin(a), p.z, size))
-
-        def cords(t, a, seed):
-            groove = .28*wrinkle(t-.29-.04*sin(2*a+seed), .018)
-            stripe = cos(a+seed*.97-.27*t)
-            return (1+.042*groove, 0, (.36+.31*stripe)*wash(t-.56, .184),
-                    1.11*wash(t-.189, .199)+.55*wash(t-.83,.137)+.23*(1-stripe), groove+.33*cos(3*a)+.32*wash(sin(a-seed),.19))
-        sweep(parts, f"Sinew{i}", neck, line, profile=cords, seed=i, rows=86)
+def column(parts, path, mount):
+    """One soft neck: a few deep flutes and slack wrinkles, opening at the foot into roots that grow out of the shell's collar."""
+    t, a = grid(170, 288)
+    line = curve(path, t[:, 0])
+    spine = line[:, :3]
+    tangent = unit(np.gradient(spine, axis=0))
+    side = np.array([1., 0, 0])
+    u = np.empty_like(spine)
+    for j, d in enumerate(tangent):
+        side = unit(side-d*(side @ d))
+        u[j] = side
+    v = np.cross(tangent, u)
+    # Six flutes of uneven width, slowly winding round.
+    phase = 3*a+.5*sin(2*a+.7)+.42*sin(a-1)+.9*t+.17*sin(6*t+a)
+    flute = abs(sin(phase))**.72
+    fine = abs(sin(2*phase+.6*sin(5*t)))**.7
+    foot = sat(1-t/.4)
+    foot = foot*foot*(3-2*foot)
+    slack = sum(k*wash(t-c-.02*sin(2*a+q)-.012*sin(5*a), .016) for c, k, q in
+                ((.5, .7, 0), (.57, 1, 2), (.66, .6, 4), (.77, .8, 1), (.85, .9, 3)))
+    slack = slack*(.55+.45*sin(a*2+9*t))
+    r = line[:, 3:4]*(.74+.34*flute+.03*fine-.05*slack)
+    column = spine[:, None]+r[..., None]*(cos(a)[..., None]*u[:, None]+sin(a)[..., None]*v[:, None])
+    # The foot in the shell's own space: from under the collar's lip, up and inward.
+    m = np.array(mount((0, 0, 0)))
+    turn = np.stack([np.array(mount(e))-m for e in ((1, 0, 0), (0, 1, 0), (0, 0, 1))])
+    q = sat(t/.4)
+    wide = 1.02-.52*q**.62+.075*(flute-.6)*(1-.4*q)
+    root = xyz(3.2+2.95*wide*cos(a), 3.3*wide*sin(a), 4.15+2.7*q**1.35-1.1*(1-.6*q)*cos(a)+.3*flute*sat(1-q*1.6))
+    root = m+root @ turn
+    pts = column+(root-column)*foot[..., None]
+    plum = sat((.66-t)/.5)
+    parts.patch("Neck", neck, pts, light=sat(.8*flute**5*(1-.45*plum)-.1*slack),
+                shade=sat(.62*(1-flute)*(.6+.6*plum)+.88*plum*(1.1-.42*flute)+.16*slack+.3*wash(t-1, .09)),
+                relief=.4*flute-.22+.1*fine-.2*slack)
 
 
 def tongue(parts, s, flick, wave, strike):
@@ -314,7 +346,7 @@ def plate(parts, name, start, end, radius, seed, basal=False):
                    (.37,.72),(.48,.73),(.55,.965),(.81,1),(.94,.997),
                    (1,.93),(1,.71),(.91,.52),(.87,.01)]
     else:
-        profile = [(-.29,.34),(-.17,.59),(.02,.74),(.3,.847),(.55,.79),
+        profile = [(-.29,.01),(-.17,.55),(.02,.74),(.3,.847),(.55,.79),
                    (.71,.857),(.8,.92),(.85,1.051),(.94,1.065),(.99,1.042),
                    (1,.936),(.997,.802),(.901,.73),(.89,.008)]
     length, width = curve(profile,t[:,0]).T[:,:,None]
@@ -342,7 +374,14 @@ def greave(parts, s, i, hip, knee, ankle, toe, d):
     lip.z = hip.z+.11
     plate(parts,f"Base{s}.{i}",hip-d*.31,lip,1.83-.115*i,seed,True)
     plate(parts,f"Barrel{s}.{i}",lip-d*.28,knee,1.586+.079*sin(seed),seed+1.13)
-    plate(parts,f"Plate{s}.{i}",knee-d*.33,ankle,1.339+.096*cos(seed),seed+2.39)
+    # A shin seen nearly end-on still needs a plate of some length, or its rim folds over itself.
+    shin = ankle-knee+d*.33
+    top = ankle-shin*max(1, 2.0/shin.length)
+    # The knee itself, so no plate shows an open end from any side.
+    t, a = grid(28, 40)
+    parts.patch(f"Knee{s}.{i}", chitin, np.array(knee-d*.5)+.78*xyz(sin(pi*t)*cos(a), sin(pi*t)*sin(a), cos(pi*t)),
+                light=0*t, shade=.8+0*t, relief=0*t)
+    plate(parts,f"Plate{s}.{i}",top,ankle,1.339+.096*cos(seed),seed+2.39)
 
     def talon(t,a,seed):
         ridge = wash(sin(a+.106*sin(seed+t)),.24)

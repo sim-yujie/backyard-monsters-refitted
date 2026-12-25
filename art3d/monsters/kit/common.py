@@ -8,6 +8,12 @@ ROOT = KIT.parents[2]
 ASSETS = ROOT / "server/public/assets"
 LAYOUTS = json.loads((KIT / "layouts.json").read_text())
 IDLES = 8
+_battle = {}                                                    # set by render.py for sheet cells only
+
+
+def part(name):
+    """How much bigger a part is in the battle sheets ("battle" in monster.json). Always 1 in a large still."""
+    return _battle.get(name, 1)
 
 
 class Monster:

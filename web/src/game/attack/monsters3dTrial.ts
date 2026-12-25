@@ -94,15 +94,19 @@ export const MONSTERS_3D_LAYOUTS: Readonly<Record<string, SheetLayoutOverride>> 
   Object.entries(MONSTERS_3D).map(([file, trial]) => [file, trial.layout]),
 );
 
+/** A walker's battle file: without the eight idle rows, so as big as its painting, and it stands as the painting does. */
+const battle = (name: string, trial: Trial): Trial => ({
+  sheet: `monsters/${name}-3d-battle@4x.png`,
+  layout: { ...trial.layout, rows: 12, animations: { ...WALKER, idle: { first: 0, count: 1, ticksPerFrame: 8 } } },
+});
+
 /**
- * A trial to save graphics memory (`?monsters3d=lean`): Zafreeti, the biggest sheet, from a battle file without the
- * eight idle rows, so as big as its painting. It stands still as the painting does; its pen would ask for the full file.
+ * A trial to save graphics memory (`?monsters3d=lean`): these monsters from their battle files (`art3d/monsters/kit/battle.py`).
+ * A pen would ask for the full file.
  */
 const LEAN: Readonly<Record<string, Trial>> = {
-  "monsters/zafreeti.v2.png": {
-    sheet: "monsters/zafreeti-3d-battle@4x.png",
-    layout: { ...walker("zafreeti", 76, 88, 38, 47).layout, rows: 12, animations: { ...WALKER, idle: { first: 0, count: 1, ticksPerFrame: 8 } } },
-  },
+  "monsters/sprite.1.v1.png": battle("pokey", walker("pokey", 36, 29, 14, 22)),
+  "monsters/zafreeti.v2.png": battle("zafreeti", walker("zafreeti", 76, 88, 38, 47)),
 };
 const LEAN_LAYOUTS: Readonly<Record<string, SheetLayoutOverride>> = {
   ...MONSTERS_3D_LAYOUTS,

@@ -9,3 +9,6 @@ The neutral head uses the original unit sphere as its measurement frame. At head
 - Owner's look (25 Dec): clean. No warts, scars, fang cracks, brown fang roots or frilly skin edges; forehead and nose wrinkles, lip folds and soft unevenness stay.
 - `sculpt.py` is the model. `build.py` lays the Locker portrait over the front of its hide and a tile of the same hide over the sides and back. `paintover.py` makes those pictures once from the portrait (`paint/`).
 - `sheets/` holds this look, with the crisper, lighter finish of `kit/pack.py`.
+- Battle sheets only (`battle` in monster.json): eyes 5% bigger, spikes 20% longer and 14% wider. By `measure.py` that is the painting's size
+  (spikes 169 against 168 px, tips 4.9 against 4.8, eyes 50 against 42). The painted spikes are bright violet, ours the portrait's dusty plum, so the
+  painted ones still stand out more at normal zoom.

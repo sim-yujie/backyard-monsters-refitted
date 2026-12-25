@@ -4,6 +4,7 @@ import bpy
 import numpy as np
 from numpy import sin, cos, sqrt, exp
 import flesh
+from common import part
 from flesh import xyz, wash
 
 
@@ -145,8 +146,10 @@ def quills():
 def eyes():
     for side, cx, cz, ix, iz, rx in [(-1, -.495, .193, -.416, .249, .196),
                                      (1, .202, .187, .15, .238, .23)]:
+        k = part("eyes")
+        ix, iz = cx+(ix-cx)*k, cz+(iz-cz)*k
         yield flesh.eye(surface, "Eye"+str(side), colors["eye"], deform, (cx, cz),
-                        (rx, .132), (ix, iz, .109), side, blink, .028*side*taunt)
+                        (rx*k, .132*k), (ix, iz, .109*k), side, blink, .028*side*taunt)
 
 
 def sculpt(x, z, lids):
@@ -439,8 +442,8 @@ def shell(lids, collars):
 def sculpt_pose():
     collars = []
     for i, (axis, r, length) in enumerate(quills()):
-        length *= 1+.086*sin(i*4.611)
-        r *= 1+.074*cos(i*3.692)
+        length *= (1+.086*sin(i*4.611))*part("spikeLength")
+        r *= (1+.074*cos(i*3.692))*part("spikeWidth")
         crest = max(0, axis[2])**2
         bend = xyz(-.041-.31*opening, .085*opening*axis[1]*crest, .303*opening*crest)
         collar = flesh.spike(surface, "Quill"+str(i), colors["spike"], deform, axis,

@@ -51,6 +51,8 @@ Use `paint.skin(name, lit, middle, shade, mottling=.16, crease=.85, crease_color
   stand's shadow in walk and attack rows, where a painting has a stronger one (Pokey's hop).
   Optional `poses` maps original action rows to name and phase, e.g. `{"9":["strike",0.4]}`.
   `lights` accepts `key`, `fill`, `rim` multipliers. `heroWidth` defaults to 3 world units.
+  `battle` makes parts bigger in the small game sheets only, never in a large still: `{"eyes": 1.05, "spikeLength": 1.2}`; the model
+  asks for its factor with `common.part("eyes")`. Measure against the painting (example: `pokey/measure.py`) and don't go past it.
 - `elevation` is 15–30°, default 16°. D.A.V.E.'s outer wheel hubs span about
   66 native pixels side-on. At column 5 they span roughly 36 across and 14 down.
   An orthographic estimate gives asin(14 / sqrt(66² − 36²)) ≈ 15°, with a few

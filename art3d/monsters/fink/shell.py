@@ -1,5 +1,5 @@
-"""Fink's shell: the painted folds of the portrait, unrolled (`unroll.py`), raised as real relief and laid on as colour. The portrait shows
-one half; the other half is the same chart, bent a little so the two sides are not twins."""
+"""Fink's shell: a low dome under broad winding folds (`folds.py`, grown from the portrait's own), tinted with the portrait's unrolled paint
+(`unroll.py`). The collar closes round the neck."""
 from pathlib import Path
 import numpy as np
 from numpy import pi, sin, cos
@@ -9,7 +9,19 @@ import sculpt
 from sculpt import sat, grid, curve, sweep, tint
 
 _data = np.load(Path(__file__).parent/"paint/shell.npz")
-RGB, HEIGHT = _data["rgb"]/255/4, _data["height"]/127
+RGB = _data["rgb"]/255/4
+_folds = np.load(Path(__file__).parent/"paint/folds.npz")
+FOLD, HALF = _folds["fold"]/65535, float(_folds["half"])
+
+
+def winding(x, y):
+    """The fold map at a point of its plan, in battle units. It repeats without a seam."""
+    n = len(FOLD)
+    u, v = (np.asarray(q)/(2*HALF)*n % n for q in (x, y))
+    i, j = v.astype(int) % n, u.astype(int) % n
+    p, q = v-np.floor(v), u-np.floor(u)
+    k, m = (i+1) % n, (j+1) % n
+    return (1-p)*((1-q)*FOLD[i, j]+q*FOLD[i, m])+p*((1-q)*FOLD[k, j]+q*FOLD[k, m])
 
 
 def sample(field, c, turn):
@@ -24,18 +36,18 @@ def sample(field, c, turn):
 
 
 def material():
-    p = flesh.Pigment("Shell", .34, .36)
+    p = flesh.Pigment("Shell", .42, .27)
     rest = p.node("Attribute", {}, "Vector", attribute_name="rest")
     grain = p.node("TexNoise", {"Vector": rest, "Scale": 26, "Detail": 3})
     cloud = p.node("TexNoise", {"Vector": rest, "Scale": 5, "Detail": 2})
-    color = p.mix((*tint("9c7a2c"), 1), (*tint("e3bd63"), 1), p.field("light"))
+    color = p.mix((*tint("8f6c2c"), 1), (*tint("c9a65a"), 1), p.field("light"))
     color = p.mix(color, p.node("Attribute", {}, "Color", attribute_name="paint"), p.field("painted"))
-    color = p.mix(color, p.ramp(cloud, .25, .78, .86, 1.12), 1, "MULTIPLY")
-    height = flesh.math_node(p, "ADD", p.field("relief"), p.ramp(grain, .23, .77, -.1, .1))
-    color = flesh.relief(p, color, height, tint("35121b"), tint("f0cf7a"), amount=.72, rough=.35, bump=.007)
-    color = p.mix(color, (*tint("2b0f16"), 1), p.field("shade"))
+    color = p.mix(color, p.ramp(cloud, .25, .78, .84, 1.14), 1, "MULTIPLY")
+    height = flesh.math_node(p, "ADD", p.field("relief"), p.ramp(grain, .23, .77, -.08, .08))
+    color = flesh.relief(p, color, height, tint("4a2118"), tint("d9b868"), amount=.5, rough=.43, bump=.006)
+    color = p.mix(color, (*tint("3a1714"), 1), p.field("shade"))
     occlusion = p.node("AmbientOcclusion", {"Distance": 1.3}, "AO", samples=6)
-    color = p.mix(color, p.ramp(occlusion, .15, .9, .3, 1), 1, "MULTIPLY")
+    color = p.mix(color, p.ramp(occlusion, .15, .9, .42, 1), 1, "MULTIPLY")
     return p.finish(color)
 
 
@@ -44,9 +56,9 @@ def carapace(body):
     t, a = grid(560, 1200)
     f, z, radius = curve([(0, -.8, .63), (0, 1.3, .76), (0, 3.76, .85),
                           (0, 4.53, .84), (0, 4.93, .92), (0, 4.97, 1.03),
-                          (.065, 4.72, 1), (.178, 4.8, 1), (.32, 4.7, 1),
-                          (.47, 4.5, 1), (.62, 4.16, 1), (.76, 3.68, 1),
-                          (.842, 3.24, 1), (.923, 2.62, 1), (.964, 2.2, 1),
+                          (.065, 4.86, 1), (.178, 5.24, 1), (.32, 5.36, 1),
+                          (.47, 5.2, 1), (.62, 4.76, 1), (.76, 4.08, 1),
+                          (.842, 3.5, 1), (.923, 2.72, 1), (.964, 2.22, 1),
                           (1.006, 2.45, 1), (1.047, 1.93, 1), (1.012, 1.43, 1),
                           (.94, 1.19, 1), (.863, .03, 1), (.698, -1.18, 1),
                           (.5, -2.07, 1), (.22, -2.48, 1), (0, -2.5, 0)],
@@ -59,23 +71,31 @@ def carapace(body):
     chart = f/1.035
     turn = turn+np.where(other, sin(turn)*(.17*sin(2.3*turn+.6)+.05*sin(7*chart+2*turn)), 0)
     chart = np.where(other, chart+.05*sin(3*turn+1)*sin(pi*sat(chart)), chart)
-    fold = sample(HEIGHT, chart, turn)
-    paint = sample(RGB, chart, turn)
+    plan = 3.2-4.55*f+(2.95+6.37*f)*cos(a), (3.3+6.34*f)*sin(a)
+    back = winding(*plan)                                       # 0 in a valley, 1 on a fold's back
+    # Each fold is a round roll: steep into the valley, broad on top.
+    roll = np.sqrt(1-(1-back)**2)
+    uneven = .8+.45*winding(plan[1]*.45+3, plan[0]*.45-2)       # some folds fat and high, some low
+    fold = (roll-.62)*uneven
+    # Colour: ochre on the backs, red-brown in the valleys, and the painter's own shifts of hue over it.
+    ochre, deep = np.array(tint("a5823a")), np.array(tint("4d1a10"))
+    k = (roll**2)[..., None]
+    paint = .62*(deep+(ochre-deep)*k)+.38*sample(RGB, chart, turn)*(.3+.75*k)
     on = sat((seam-5.5)*1.6)*sat((16.6-seam)*.9)
     rim, lip = wash(seam-15.5, 1.1), wash(seam-4.45, 1.3)
     knob = .55*cos(23*a+.73*sin(8*a))+.3*sin(37*a-.8)+.26*sin(14*a)
     ring = .5*cos(17*a+1.1*sin(5*a))+.35*cos(29*a+sin(3*a))
     swell = .33*sin(8*a+.33)+.23*cos(13*a+f)
     mouth = sat(22-seam)*(1-f)*(.09*sin(7*a)+.06*sin(13*a)+.09*lip*ring)
-    edge = f*(swell+rim*(.18*knob+.2*fold*on))
-    x = 3.2-4.55*f+(3.46*radius+5.86*f+mouth+edge)*cos(a)
-    y = (3.9*radius+5.74*f+mouth+edge)*sin(a)
+    edge = f*(swell+rim*(.3+.3*knob))+.75*f**3*fold*on
+    x = 3.2-4.55*f+(2.95*radius+6.37*f+mouth+edge)*cos(a)
+    y = (3.3*radius+6.34*f+mouth+edge)*sin(a)
     outer = sat((seam-6)/5)*sat((22-seam)/4)
-    z = z-1.18*cos(a)*(1-f)*sat(23-seam)+outer*swell*.3+.13*rim*knob+.12*lip*ring
+    z = z-1.18*cos(a)*(1-f)*sat(23-seam)+outer*swell*.3+.34*rim*(1+.8*knob)+.12*lip*ring
     z -= .71*sat(seam-6)*sat((20-seam)/6)
     # A saddle of broad lumps under the folds, then the folds.
     broad = .3*sin(5*f*pi+2*cos(2*a))*sin(3*a+.7)+.2*cos(4*a-6*f)
-    z += on*(.36*broad+.44*fold+.05)+.32*lip
+    z += on*(.3*broad+1.05*fold+.1)+.42*lip
     belt = wash(seam-19.18, .25)+.66*wash(seam-19.86, .18)
     x += .28*belt*cos(a)
     y += .28*belt*sin(a)
@@ -84,7 +104,7 @@ def carapace(body):
     light = .75*lip*(.75+.25*ring)+.55*rim+.2*belt
     points = xyz(x, y, z)
     # The hole swallows the chart: paint only the top, so the lip and skirt take the plain shell colour.
-    body.patch("Mantle", shell, points, reverse=True, shade=sat(shade)*(1-.9*on), light=sat(light),
+    body.patch("Mantle", shell, points, reverse=True, shade=sat(shade)*(1-.9*on)+on*.75*(1-roll), light=sat(light),
                relief=on*fold*.8+.5*(lip*ring+rim*knob*(1-on))+.46*belt, paint=paint, painted=on)
 
     def thorn(t, a, seed):
@@ -99,11 +119,11 @@ def carapace(body):
             d = xyz(cos(a[0, k]), sin(a[0, k]), 0)
             side = xyz(-sin(a[0, k]), cos(a[0, k]), 0)
             h = sizes[0]+sizes[1]*sin(4.3*i+seed0)
-            out, up = 1-lift, lift
-            lean = .3*sin(2.9*i+seed0)
-            path = [(*(p+h*(q*(out*d+up*xyz(0, 0, 1))+lean*q*q*side+bend*xyz(0, 0, 1))), r*h)
-                    for q, bend, r in [(-.35, 0, .5), (0, .0, .43), (.35, .05, .27), (.75, .17, .12), (1.12, .36, .006)]]
-            sweep(body, f"{name}{i}", shell, path, rows=40, cols=28, seed=i, profile=thorn)
+            lean = .22*sin(2.9*i+seed0)
+            # Short, wide at the foot, with a rounded tip.
+            path = [(*(p+h*(q*((1-lift)*d+lift*xyz(0, 0, 1))+lean*q*q*side+bend*xyz(0, 0, 1))), r*h)
+                    for q, bend, r in [(-.3, 0, .3), (0, .0, .45), (.36, .05, .33), (.74, .14, .19), (1.06, .25, .085), (1.12, .27, .004)]]
+            sweep(body, f"{name}{i}", shell, path, rows=48, cols=28, seed=i, profile=thorn)
 
-    horns("Thorn", 21, 15.6, (.95, .38), .42, 0)
-    horns("Crest", 9, 13.2, (1.25, .4), .72, 2)
+    horns("Thorn", 24, 14.9, (1.05, .3), .5, 0)
+    horns("Crest", 7, 13.4, (1.0, .25), .8, 2)

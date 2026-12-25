@@ -259,3 +259,8 @@ What every monster needs before it counts as done:
 Worst first is not the cheapest order. Skin, eyes, teeth, horns and collars made for Pokey go straight into Wormzer, Fang, Sabnox, Bandito, Ichi and Malphus.
 Slime (Slimeattikus, the mini, Zagnoid, Eye-ra, Octo-ooze) and hard shell or metal (D.A.V.E., Fink, Crabatron, Vorg) are two more families that each need
 one good example first.
+
+## Battle-only sizes (owner, 25 Dec)
+
+The large model follows the portrait. In the game sheets only, the parts that carry the look (spikes, eyes, blades, claws) may be a bit bigger, up to
+the size in today's painting. Use the `battle` setting (`kit/README.md`) and measure. Pokey is done; Fink's sheets are not made yet.
