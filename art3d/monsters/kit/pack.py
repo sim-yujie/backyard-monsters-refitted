@@ -40,6 +40,16 @@ def palette(img):
     return pal
 
 
+def finish(rgb, light=1.16, contrast=1.1, colour=1.1):
+    """Lighter, clearer colours for battle size. The same curve for every pixel of every cell, so nothing flickers; whites keep their detail."""
+    a = np.asarray(rgb, float)/255
+    grey = (a @ [.299, .587, .114])[..., None]
+    a = grey+(a-grey)*colour
+    a = np.clip((.4+(a-.4)*contrast)*light, 0, None)
+    a = np.where(a > .85, .85+.15*np.tanh((a-.85)/.15), a)
+    return Image.fromarray((a*255+.5).astype("u1"))
+
+
 def pack(m, sharpen):
     if (m.cells / "signature").read_text() != signature(m):
         raise ValueError("Cells are stale. Run --final again")
@@ -61,9 +71,11 @@ def pack(m, sharpen):
                     body = im.resize(backgrounds[s][0].size, Image.Resampling.LANCZOS)
                     if sharpen:
                         # Avoid pulling transparent black into the silhouette.
-                        sharp = body.convert("RGB").filter(ImageFilter.UnsharpMask(
-                            radius=.85, percent={4: 24, 2: 31, 1: 38}[s], threshold=4))
-                        body.paste(sharp, mask=body.getchannel("A").point(lambda a: 255 if a == 255 else 0))
+                        lit = finish(body.convert("RGB"), **m.config.get("finish", {}))
+                        sharp = lit.filter(ImageFilter.UnsharpMask(radius=.85, percent={4: 95, 2: 85, 1: 70}[s], threshold=2))
+                        alpha = body.getchannel("A")
+                        solid = alpha.point(lambda a: 255 if a == 255 else 0)
+                        body = Image.merge("RGBA", (*Image.composite(sharp, lit, solid).split(), alpha))
                     cell = Image.alpha_composite(backgrounds[s][0 < r < m.rows], body)
                     sheet.paste(cell, (c*m.w*s, r*m.h*s))
     m.sheet(4).parent.mkdir(exist_ok=True)

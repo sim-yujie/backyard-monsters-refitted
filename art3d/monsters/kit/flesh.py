@@ -40,18 +40,6 @@ def vein(distance, width):
     return wash(u, 1)-.28*wash(abs(u)-1.58, .73)
 
 
-def scar(distance, width):
-    """A healed cut with slightly raised margins."""
-    u = distance/width
-    return .76*wash(abs(u)-1.05, .61)-.84*wash(u, .62)
-
-
-def wart(distance, radius):
-    """Low dome with a folded base and a soft central dimple."""
-    r = distance/radius
-    return exp(-r**3)-.31*wash(r-1.23, .31)-.21*wash(r, .19)
-
-
 def branch_point(start, end, t, *, bow=0, wave=0, phase=0):
     """Sample the bent centreline of a stroke so a branch starts on its parent."""
     dx, dy = end[0]-start[0], end[1]-start[1]
@@ -119,8 +107,8 @@ def pores(p, position, scale):
     values = {"Vector": position, "Scale": scale, "Randomness": .92}
     edge = p.node("TexVoronoi", values, "Distance", feature="DISTANCE_TO_EDGE")
     pit = p.node("TexVoronoi", values, "Distance")
-    walls = p.ramp(edge, 0, .169, -.316, .176)
-    return math_node(p, "ADD", walls, p.ramp(pit, .025, .205, -.89, 0))
+    walls = p.ramp(edge, 0, .3, -.13, .1)
+    return math_node(p, "ADD", walls, p.ramp(pit, .025, .205, -.45, 0))
 
 
 def relief(p, color, height, dark, light, *, amount, rough, bump=0, wet=None):
@@ -189,6 +177,7 @@ def gum(name="Gum"):
     p = Pigment(name, .241, .285, .045)
     color = p.mix((.436, .045, .074, 1), (.039, .0005, .005, 1), p.field("recess"))
     color = p.mix(color, (.664, .064, .15, 1), p.field("tongue"))
+    p.connect(p.ramp(p.field("recess"), .15, .7, .285, 0), "Specular IOR Level")
     return p.finish(relief(p, color, p.field("relief"), (.091, .003, .02), (.701, .13, .214),
                            amount=.45, rough=.264, bump=.0013))
 
@@ -212,21 +201,8 @@ def eye_ball(name="Cornea", blue=(.079, .303, .819), iris=(.731, .011, .067)):
 
 
 def wear(angle, t, phase, *, horn):
-    """Irregular cuts in a tapered surface. Return height and exposed fibres."""
-    detail = growth_lines(angle, t, phase, rings=horn)
-    cuts = np.zeros_like(detail)
-    for j in range(4 if horn else 2):
-        start = phase*.61+2.4*j
-        level = .39+.257*sin(start*3)
-        if horn:
-            d = (t-level-.166*sin(angle-start))
-            mark = wash(d, .013)*wash(1-cos(angle-start), .172)
-        else:
-            # A fine longitudinal fissure wanders out from the base of the tooth.
-            direction = 1.571+.71*sin(start)+.14*sin(t*15+phase)+.047*sin(t*56)
-            mark = wash(sin((angle-direction)*.5), .018)*wash(t-level, .155)
-        cuts += mark
-    return detail-.775*cuts, cuts
+    """Soft growth lines along a tapered surface."""
+    return (.26 if horn else .3)*growth_lines(angle, t, phase, rings=horn)
 
 
 def _keratin(p, color, dry):
@@ -244,7 +220,7 @@ def _keratin(p, color, dry):
 def ivory(name="Ivory"):
     """Streaked enamel with a grey-brown root."""
     p = Pigment(name, .3, .39, .09)
-    color = p.mix((.27, .19, .15, 1), (.67, .655, .59, 1), p.ramp(p.field("length"), .01, .2))
+    color = p.mix((.36, .30, .27, 1), (.69, .675, .61, 1), p.ramp(p.field("length"), .04, .2))
     edge = p.node("LayerWeight", {}, "Facing")
     color = p.mix(color, (.146, .075, .076, 1), p.ramp(edge, .041, .578, 0, .97))
     color = p.mix(color, (.29, .153, .129, 1), p.ramp(p.field("length"), .6, 1, 0, .66))
@@ -371,7 +347,9 @@ def eye(surface, name, mat, deform, center, size, iris, side, blink, lift):
         upper = .5+.5*np.tanh(k*2.8)
         deep = np.clip((1.13-d)*5, 0, 1)
         height = -.078*deep + .019*wash(rim-.229, .157)
-        height += .109*upper*wash(rim-.481, .326)
+        # The roll slopes away to the forehead, but stays off the other eye.
+        own = np.clip((1.62-abs(h))/.55, 0, 1)
+        height += .076*upper*wash(rim-.5, np.where(rim > .5, .4+1.35*own*own*(3-2*own), .4))
         # A narrow contact band, then a lighter lower lid and a swollen upper roll.
         stain = np.clip((.256-rim)*10, 0, 1)
         stain += .33*wash(rim-.323, .078)*(1-upper)
@@ -379,7 +357,13 @@ def eye(surface, name, mat, deform, center, size, iris, side, blink, lift):
         flush += .167*(1-upper)*wash(rim-.517, .089)
         valley = .813*upper*wash(rim-.303, .15)
         liner = np.clip((1.157-d)*18, 0, 1)
-        return height*(1-.84*blink**5), stain, flush, liner, valley
+        shut = blink**5
+        wide = contour(x, z, 0)
+        dome = np.clip(1-(wide[2]/1.22)**2, 0, 1)
+        folds = wash(wide[1]-.62, .13)+.7*wash(wide[1]-.93, .13)-.6*wash(wide[1]-.78, .08)
+        height = height*(1-.84*shut)+shut*(.082*dome**.7+.013*folds*np.clip(1.4-abs(wide[0]), 0, 1))
+        valley = valley*(1-shut)+shut*.16*wash(wide[1]-.78, .07)*np.clip(1.3-abs(wide[0]), 0, 1)
+        return height, stain, flush+.35*shut*dome*np.clip(wide[1], 0, 1), liner, valley
     return lids
 
 
@@ -388,20 +372,20 @@ def tooth(surface, name, mat, deform, root, radius, length, bend, side=1):
     a = np.arange(96)[None, :]*pi/48
     t = np.linspace(0, 1, 67)[:, None]
     phase = root[1]*36.3+length*31
-    height, cuts = wear(a, t, phase, horn=False)
+    height = wear(a, t, phase, horn=False)
     # Ease the last part of the taper into a rounded tip.
     r = radius*(1-t)**.877*sqrt(1-(1-t)**10)*1.318
     r *= 1+.53*wash(1-t, .107)
     r = r*(1+.061*cos(3*a+phase+t)+.024*height)
     d, x, z = root
     forward, across, hook = bend
-    chip = .096*max(0, cos(phase))**4
+    chip = .04*max(0, cos(phase))**4
     along = t*(1-chip*(.88+.117*cos(a+phase)*(1-t**28)))
     r = np.maximum(r, radius*chip*1.1*np.clip((1-t)*45, 0, 1))
     points = xyz(d+forward*sin(along*pi*.78)+r*sin(a)*(.827+.079*cos(phase)),
                  x+across*along+hook*along*(1-along)*4+r*cos(a), z-length*along*side)
-    stain = (.485+.202*sin(phase))*wash(t-.181+.038*cos(7*a), .153)+.23*cuts
-    surface.patch(name, mat, deform(points, side), reverse=side<0,
+    stain = .1*wash(t-.13, .09)
+    surface.patch(name, mat, deform(points, side, np.array(root, dtype=float)[None, None, :]), reverse=side<0,
                   grain=xyz(cos(a), sin(a), t*.59), length=t, stain=stain, relief=height,
                   secondary=(.75 if side < 0 else 0)*wash(t-.65, .415),
                   wet=.48*wash(t-.356, .162)*wash(cos(a)+.24, .24))
@@ -415,10 +399,10 @@ def spike(surface, name, mat, deform, axis, radius, length, bend):
     tangent /= np.linalg.norm(tangent)
     ring = cos(a)[..., None]*tangent + sin(a)[..., None]*np.cross(axis, tangent)
     phase = 17*axis[0]+21*axis[1]+9*axis[2]
-    height, _ = wear(a, t, phase, horn=True)
-    chip = .23*max(0, sin(phase*1.72))**3
+    height = wear(a, t, phase, horn=True)
+    chip = .1*max(0, sin(phase*1.72))**3
     # A flaked edge exposes lighter fibres along one side.
-    flake = wash(1-cos(a-phase), .229)*wash(t-.742, .061)*max(0, cos(phase))
+    flake = 0*t*a
     # Resample instead of folding all the cut rings back onto the same plane.
     along = t*(1-chip*(.91+.106*sin(2*a+phase)*(1-t**23)))
     r = radius*(1-along)**(1.398+.119*cos(phase))*(1-.26*exp(-(t/.084)**2))*1.31
@@ -442,13 +426,10 @@ def spike(surface, name, mat, deform, axis, radius, length, bend):
         local = distance < 2.34
         patch = unit[local]
         az = np.arctan2(patch @ np.cross(axis, tangent), patch @ tangent)
-        radial = distance[local]
-        folds = sin(10*az+.72*sin(3*az)+phase+radial*1.65)
-        folds *= .79+.36*cos(3*az-phase)
-        ripple = np.zeros_like(distance)
-        ripple[local] = (folds-.29*cos(17*az+phase))*wash(radial-1.453, .518)
-        rim = wash(distance-1.221+.044*ripple, .182)
-        bank = wash(distance-1.55, .19)
-        form = .139*rim-.062*bank+.058*ripple
-        return radius*form, .969*wash(distance-1.023, .145), .129*rim, form*3.39
+        # One low, smooth ring, a little uneven in height so that no two are alike.
+        soft = np.ones_like(distance)
+        soft[local] = 1+.16*sin(az+phase)+.09*sin(2*az-phase)
+        rim = wash(distance-1.27, .21)*soft
+        form = .1*rim-.03*wash(distance-1.72, .2)
+        return radius*form, .9*wash(distance-1.02, .125), .11*rim, form*1.2
     return collar

@@ -54,7 +54,7 @@ def secondary(x, z):
 
 
 def skin_marks(p):
-    """Place branching vessels, healed cuts, loose rolls and clustered warts on the hide."""
+    """Faint branching vessels and loose rolls on the hide."""
     detail = np.zeros(p.shape[:-1])
     # Local tangent planes let the marks cross the back seam.
     for i, axis in enumerate([(.768, .574, .29), (.298, -.912, .177), (.533, .674, -.499),
@@ -77,39 +77,21 @@ def skin_marks(p):
         fork = flesh.branch_point(*path, .61, **curve)
         branch += .637*flesh.stroke(u, v, fork, (.149, .127), .014,
                                    flesh.vein, bow=.017, wave=.009, phase=i)
-        detail[zone] += (.735 if i < 4 else .841)*branch
-
-    for i, axis in enumerate([(.62, .742, -.295), (.571, -.578, .583), (-.92, -.271, .265)]):
-        zone, u, v = flesh.tangent_patch(p, axis, .31)
-        cut = flesh.stroke(u, v, (-.142, .136), (.167, -.169), .023 if i == 2 else .015,
-                           flesh.scar, bow=.028, wave=.008, phase=i)
-        cut += .51*flesh.stroke(u, v, (-.103, .153), (.025, -.008), .009,
-                                 flesh.scar, wave=.007)
-        detail[zone] += .692*cut
-
-    for i, axis in enumerate([(.426, .897, .153), (.316, -.807, -.358), (.441, .36, .818),
-                              (.718, -.247, -.641), (-.112, -.856, .428), (-.342, .721, -.574),
-                              (-.686, -.654, -.22), (-.872, .431, .204), (-.694, .18, -.693)]):
-        zone, u, v = flesh.tangent_patch(p, axis, .182)
-        for j in range(5):
-            a = 2.4*j+3.61*i
-            r = .057*sqrt(j)
-            size = (.028+.004*sin(i*12+j))/(1+.418*j)
-            detail[zone] += (.764-.061*j)*flesh.wart(np.hypot((u-r*cos(a))*(1+.203*sin(a+i)), v-r*sin(a)), size)
+        detail[zone] += .3*branch
 
     for i, axis in enumerate([(-.928, 0, -.386), (-.179, .958, -.189),
                               (-.345, -.931, .153), (-.83, .108, .574)]):
         zone, u, v = flesh.tangent_patch(p, axis, .557)
         for j in range(3):
             t = (j-1)*.104
-            detail[zone] += .7*flesh.stroke(u, v, (-.415, t), (.393, t+.083*sin(i)), .035,
+            detail[zone] += .6*flesh.stroke(u, v, (-.415, t), (.393, t+.083*sin(i)), .035,
                                               bow=.089*cos(i+1), wave=.029, phase=i)
     return detail
 
 
-def deform(points, side):
-    """Stretch both jaws, easing the pull out toward the cheeks and back."""
-    d, x, z = np.moveaxis(points, -1, 0)
+def deform(points, side, root=None):
+    """Stretch both jaws, easing the pull out toward the cheeks and back. With a root the whole part rides on it, unbent."""
+    d, x, z = np.moveaxis(points if root is None else root, -1, 0)
     weight = opening*np.clip(d*2, 0, 1)*np.clip(1-((x+.025)/.833)**4, 0, 1)
     weight *= np.clip(1-(z+.26)**2*.74, 0, 1)
     return mass(points)+xyz((.254 if side>0 else .182)*weight, .114*x*weight,
@@ -194,7 +176,7 @@ def sculpt(x, z, lids):
     ]:
         line = base-depth*wash(w, spread)-.145*wash(abs(w)-.641, .131)-.011*sin(8*w)
         y = z-line+.009*sin(x*24+base*12)+.004*sin(16*w+base*17)+.004*cos(48*x+base*31)+.005*sin(31*x-14*z)
-        fade = exp(-(w/span)**8)
+        fade = exp(-(w/span)**4)
         if base < .54:
             fade *= 1-.84*wash(w, .095)
         groove = wash(y, np.where(y > 0, .035, .018))*fade
@@ -281,13 +263,14 @@ def rest_detail(unit, collars):
     relief = np.zeros_like(z)
     for axis, r, collar in collars:
         # Bound the distance calculation to a cap around each root.
-        col = np.flatnonzero(abs(x[0]-axis[1]) < 2.35*r)
+        col = np.flatnonzero(abs(x[0]-axis[1]) < 2.5*r)
         sl = slice(col[0], col[-1]+1)
         roll, contact, light, puckers = collar(unit[:, sl])
         relief[:, sl] += puckers
         if axis[0] > 0 and axis[2] > .35:
             delta = np.sum((unit[:, sl]-axis)**2, axis=-1)
-            clear[:, sl] *= np.clip((delta/r**2-1.08)/.916, 0, 1)
+            near = np.clip((sqrt(delta)/r-1.05)/1.35, 0, 1)
+            clear[:, sl] *= near*near*(3-2*near)
         flush[:, sl] += light
         height[:, sl] += roll
         shade[:, sl] = np.maximum(shade[:, sl], contact)

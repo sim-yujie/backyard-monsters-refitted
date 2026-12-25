@@ -2,6 +2,7 @@
 from pathlib import Path
 import bpy
 import numpy as np
+import flesh
 import sculpt
 from paint import _brushes
 
@@ -30,7 +31,6 @@ def cover(mat, name, bump, gain):
     unit = node("Attribute", {}, "Vector", attribute_name="round")
     front = node("MapRange", {"Value": node("SeparateXYZ", {0: unit}, "X"), "From Min": .22, "From Max": .5},
                  interpolation_type="SMOOTHSTEP")
-    front = node("Math", {0: front, 1: tex(tree, "alpha-"+name, uv, True)}, operation="MULTIPLY")
     paint = mix(tex(tree, "paint-"+name, uv), (gain,)*3+(1,), 1, "MULTIPLY")
     height = tex(tree, "height-"+name, uv, True)
     side = own
@@ -39,6 +39,13 @@ def cover(mat, name, bump, gain):
         tile = tex(tree, "tile", box, True, projection="BOX", projection_blend=.35)
         side = mix(own, mix(tile, (2, 2, 2, 1), 1, "MULTIPLY"), 1, "MULTIPLY")
         height = mix(tile, height, front)
+    # Where the picture gives no hide of its own, the sculpt's creases and sockets draw the shadow.
+    field = lambda key: node("Attribute", {}, "Fac", attribute_name=key)
+    blank = mix((1, 1, 1, 1), tex(tree, "alpha-"+name, uv, True), 1, "SUBTRACT")
+    paint = mix(paint, (.251, .011, .072, 1), node("Math", {0: field("furrow"), 1: .55}, operation="MULTIPLY"))
+    paint = mix(paint, (.04, .001, .021, 1), node("Math", {0: field("crease"), 1: node("Math", {0: blank, 1: .25}, operation="MAXIMUM")},
+                                                  operation="MULTIPLY"))
+    paint = mix(paint, (*flesh.SOCKET_COLOR, 1), field("liner"))
     tree.links.new(mix(side, paint, front), shader["Base Color"])
     n = node("Bump", {"Height": height, "Strength": 1, "Distance": bump}, "Normal")
     if shader["Normal"].links:                                  # keep the sculpt's own fine bump under it

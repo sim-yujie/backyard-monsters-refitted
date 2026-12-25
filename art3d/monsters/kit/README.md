@@ -66,7 +66,8 @@ Use `paint.skin(name, lit, middle, shade, mottling=.16, crease=.85, crease_color
 
 ## Review
 
-`sheets/<output>{@4x,@2x,}.png` uses premultiplied Lanczos, light sharpening
+`sheets/<output>{@4x,@2x,}.png` uses premultiplied Lanczos, a crisper and lighter finish
+(`finish` in pack.py; per monster `"finish": {"light": …, "contrast": …, "colour": …}`), strong sharpening
 (disable with `--no-sharpen`) and a 256-colour palette. Inspect `work/<output>/`.
 
 - `check.txt` records dimensions, anchor, copy stamps, every body, ≥1 transparent

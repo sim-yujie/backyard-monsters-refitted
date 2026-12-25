@@ -24,7 +24,7 @@ for x, y in ((462, 294), (633, 300)):                          # the red irises 
     sockets |= np.hypot(xx/UP-x, yy/UP-y) < 42
 hide &= ~sockets
 mouth = (yy/UP > 340) & (yy/UP < 540)
-other = nd.binary_dilation(nd.binary_opening(ivory & mouth, iterations=9), iterations=27)
+other = nd.binary_dilation(nd.binary_opening(ivory & mouth, iterations=9), iterations=36)
 other |= nd.binary_dilation(nd.binary_opening(horn & (rad > .88), iterations=5), iterations=12)
 # The small painted spikes on the brow: root centre, half-width and tip, in portrait pixels.
 for x, y, r, tx, ty in [(497, 122, 24, 494, 92), (641, 128, 22, 650, 98), (408, 160, 32, 385, 118), (757, 160, 28, 775, 122),
@@ -52,14 +52,24 @@ def texture(name, mask, delight, sigma):
     alpha = np.clip((nd.distance_transform_edt(mask)-4)/22, 0, 1)
     alpha = alpha*alpha*(3-2*alpha)
     full = lin(a)
+    # Where the picture shows a tooth, spike or eye, spread the hide around it inward, near first, then ever wider.
+    fill, need = np.zeros_like(full), np.ones(mask.shape)[..., None]
+    for sg in (8, 16, 32, 64, 128, 256):
+        w = nd.gaussian_filter(mask.astype(float), sg)[..., None]
+        part = nd.gaussian_filter(full*mask[..., None], (sg, sg, 0))/np.maximum(w, 1e-6)
+        take = np.clip(w*4-.15, 0, 1)*need
+        fill += part*take
+        need = need-take
+    fill += part*need
+    full = fill+(full-fill)*alpha[..., None]
     lum = full @ [.3, .59, .11]
-    low = np.maximum(blur(lum[..., None], mask, sigma)[..., 0], .01)
+    low = np.maximum(nd.gaussian_filter(lum, sigma), .01)
     flat = full*np.minimum((lum[mask].mean()/low)**delight, 2)[..., None]
     rgba = np.clip(srgb(flat), 0, 1)
     Image.fromarray((rgba*255).astype("u1")).save(out/f"paint-{name}.png")
     Image.fromarray((alpha*255).astype("u1")).save(out/f"alpha-{name}.png")
     band = np.log(lum+.01)
-    height = blur(band[..., None], mask, 2)[..., 0]-blur(band[..., None], mask, 26)[..., 0]
+    height = nd.gaussian_filter(band, 2)-nd.gaussian_filter(band, 26)
     Image.fromarray((np.clip(.5+height*.45*alpha, 0, 1)*255).astype("u1")).save(out/f"height-{name}.png")
     return mask, full, lum
 
@@ -68,7 +78,7 @@ mask, full, lum = texture("hide", hide, .45, 60)
 
 
 # The sides and back: overlap random real patches of the painted hide, detail only, seamless.
-detail = full/np.maximum(blur(full, mask, 34), .004)
+detail = full/np.maximum(nd.gaussian_filter(full, (34, 34, 0)), .004)
 rng = np.random.default_rng(3)
 P, T = 132, 1056
 ok = nd.binary_erosion(mask, structure=np.ones((3, 3)), iterations=P//2-6)

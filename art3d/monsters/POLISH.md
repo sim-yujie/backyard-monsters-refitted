@@ -2,10 +2,16 @@
 
 The bar: seen large, side by side, it must look like the same creature by the same artist as the Locker portrait. Nothing is enlarged to read better
 in battle. This replaces the "better / about equal" verdicts in PROGRESS.md, which were judged at battle size only.
-Judged on `<monster>/review/portrait-vs-3d.jpg` (portrait left, ours right). Pokey is worked on first and is not in this list.
+Judged on `<monster>/review/portrait-vs-3d.jpg` (portrait left, ours right). Pokey is done (sheets too) and is the standard; it is not in this list.
 
 Grades: **close** = small corrections; **needs polish** = shape holds, face, surface or materials don't; **rebuild** = the shape or the character is off too.
 Result: 9 rebuild, 16 needs polish, 2 close. The owner named Eye-ra and Valgos as decent, so Valgos counts as close.
+
+## Clean, but detailed (owner, 25 Dec, on Pokey)
+
+"Good, but cleaner: no warts, cracks or frilly skin edges"; at game size "crisper and lighter". So: wrinkles, folds, lids, lips, layers and soft unevenness, yes. Scars, cracks,
+warts, torn edges and brown stains, only where the portrait itself shows them. A horn or claw comes out of a smooth, simple skin ring. Where a line further down says otherwise, this
+wins. The crisper, lighter finish is in `kit/pack.py`; other monsters get it when their sheets are packed again.
 
 ## The target: detail on three levels (owner, 25 Dec)
 
@@ -20,13 +26,13 @@ Result: 9 rebuild, 16 needs polish, 2 close. The owner named Eye-ra and Valgos a
 
 What every monster needs before it counts as done:
 1. Big: uneven left and right, weight, muscle and fat; no perfect sphere; no two spikes or teeth alike.
-2. Middle: wrinkles round eyes, mouth and roots, veins, gum ridges, scars, skin cuffs; every join blended.
-3. Fine: pores, mottling, growth lines, hairline cracks; dark in creases, light on ridges; wet, dry and soft surfaces side by side.
+2. Middle: wrinkles round eyes, mouth and roots, soft veins, gum ridges, smooth skin rings; every join blended.
+3. Fine: mottling, soft growth lines; dark in creases, light on ridges; wet, dry and soft surfaces side by side.
 4. Colour in layers: warm light, cool or plum shadow, edge light.
 
 ## How: what Pokey taught (`pokey/review/ways-compared.jpg`)
 
-- **Sculpted detail by script** gives the most: folds, cuffs, cracks and worn horn that hold from every side and move with the bite. `kit/flesh.py` has the tools. It does not
+- **Sculpted detail by script** gives the most: folds, lids and rings that hold from every side and move with the bite. `kit/flesh.py` has the tools. It does not
   reach the loose, uneven hand of the painter: colour shifts, broken highlights, the small accidents.
 - **The portrait's own paint on the skin** (`pokey/paintover.py`, `pokey/build.py`) gives that part, and costs no modelling: colour and height for the front, a seamless
   tile cut from calm skin for the sides and back. On the smooth sculpt it was the largest single gain; on the detailed one it is a smaller, visible one.
@@ -34,7 +40,7 @@ What every monster needs before it counts as done:
   partly in it. The portrait shows one side only, and at 1080 x 720 it has no pores to give. It suits round-faced skin (Fang, Wormzer, Bandito, Sabnox, Octo-ooze), less so thin
   limbs, wings and tentacles.
 - **Use both:** sculpt to match, then paint.
-- **Game size:** in the 4x sheet, the largest the game has, Pokey is 46 pixels wide. Brow, eyes, fangs and spikes survive; pores, veins, cracks and cuffs do not
+- **Game size:** in the 4x sheet, the largest the game has, Pokey is 46 pixels wide. Brow, eyes, fangs and spikes survive; fine folds and veins do not
   (`pokey/review/large-vs-game-size.png`). Portrait-sized eyes and spikes also read weaker in battle than the enlarged ones did.
 
 ## Wrong on nearly all of them
