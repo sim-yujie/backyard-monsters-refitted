@@ -1,12 +1,11 @@
-# Fink at battle scale
+# Fink · C4
 
-- Low, broad orange-gold dome with winding folds, thorns along the rim and a second row on the back.
-- The smaller head leans forward from a dark, gold-rimmed well in the front third.
-- Long fluted stalk with wine-red valleys and a flared root.
-- Overhanging brow, four purple glassy eyes, smaller at the temples.
-- Concertina of pink gills under golden cheek lobes.
-- Drooping muzzle with paired tusks, tiny teeth and two curling pink tongues.
-- Six squat green legs with flared rings and curved ivory claws.
-- Four blue sickles arch out in pairs. The far outer blade reaches forward through the three-quarter views to keep grass between the tips.
+Large stills only, to the same standard as Pokey (25 Dec). `sheets/` and the game still hold the earlier Fink.
 
-The 20° camera looks into the neck well. The outer arms rise on row 8. Both pairs drive forward on rows 9–10 as the front legs brace and the neck extends.
+- `build.py` holds the poses (timing, feet and blade paths of the earlier model), `sculpt.py` the head, neck, blades and legs, `shell.py` the shell.
+- The shell's folds are the portrait's own: `unroll.py` (run once) flattens the painted shell from the hole to the rim into colour and height
+  (`paint/shell.npz`). The portrait shows one half, so the other half is the same chart, bent a little.
+- The head, neck, blades and legs are sculpted and coloured by hand; no portrait paint on them.
+- The game's camera looks lower than the portrait's, so the shell's top looks flatter than in the painting.
+- Back of the skull, rear legs and underside are our own idea: the portrait doesn't show them.
+- Left to do: the plate under the middle right leg is thin and creased; the skull's top is plainer than the portrait's; the two blades of a pair read as one from the front.

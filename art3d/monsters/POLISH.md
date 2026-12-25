@@ -39,6 +39,8 @@ What every monster needs before it counts as done:
 - **Limits of the paint:** the model must match the portrait to a few pixels, so the shape comes first. On teeth and spikes it smeared, so those stay modelled. The painter's light is
   partly in it. The portrait shows one side only, and at 1080 x 720 it has no pores to give. It suits round-faced skin (Fang, Wormzer, Bandito, Sabnox, Octo-ooze), less so thin
   limbs, wings and tentacles.
+- **Unroll the paint** (`fink/unroll.py`, `fink/shell.py`): for a round or flat part whose outline is known, trace its inner and outer edge in the portrait, flatten the
+  paint between them, and use its brightness as real height and its colour as paint. No pixel match with the model is needed. Suits shells, bellies and collars.
 - **Use both:** sculpt to match, then paint.
 - **Game size:** in the 4x sheet, the largest the game has, Pokey is 46 pixels wide. Brow, eyes, fangs and spikes survive; fine folds and veins do not
   (`pokey/review/large-vs-game-size.png`). Portrait-sized eyes and spikes also read weaker in battle than the enlarged ones did.
@@ -102,6 +104,7 @@ What every monster needs before it counts as done:
 - Claw arms: thorns scattered over suckers. Portrait: an open mouth-like row of teeth along a purple inside.
 
 ### 7. Fink (C4)
+**Rebuilt as large stills (25 Dec), sheets not made yet: `fink/review/before-portrait-now.jpg`. The points below describe the old one.**
 - Head: rounded with bubbles on top. Portrait: long flat-topped skull, drooping cheeks ending in white tusks, small mouth between them.
 - Shell: soft cloth folds. Portrait: finely wrinkled, wet, warty shell with a knobbly rim.
 - Blades: bright turquoise tubes, too thick. Portrait: thin blue-green blades, dark at the root, with side hooks.

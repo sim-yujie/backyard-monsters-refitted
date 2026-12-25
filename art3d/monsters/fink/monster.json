@@ -1,5 +1,52 @@
 {
-  "id": "C4", "output": "fink-3d", "ppu": 0.925,
-  "groundX": 20.95, "groundY": 33.66, "elevation": 20, "bias": 6,
-  "portraitCol": 11, "heroWidth": 38
+  "id": "C4",
+  "output": "fink-3d",
+  "ppu": 0.925,
+  "groundX": 20.95,
+  "groundY": 33.66,
+  "elevation": 20,
+  "bias": 6,
+  "portraitCol": 10,
+  "heroWidth": 39.5,
+  "heroPixels": 1800,
+  "heroSamples": 160,
+  "lights": {"rim": 0.165, "fill": 0.69},
+  "closeups": {
+    "portrait": [
+      555,
+      400,
+      330
+    ],
+    "still": [
+      839,
+      1142,
+      601
+    ],
+    "views": {
+      "head": [
+        -0.42,
+        -1.2,
+        0.82,
+        0.92
+      ],
+      "shell": [
+        -0.52,
+        -0.46,
+        1.36,
+        0.98
+      ],
+      "blades": [
+        -1,
+        -0.17,
+        1.45,
+        1.08
+      ],
+      "legs": [
+        0.38,
+        -0.26,
+        0.9,
+        1.14
+      ]
+    }
+  }
 }
