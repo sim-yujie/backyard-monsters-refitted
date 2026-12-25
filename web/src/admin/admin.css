@@ -6963,6 +6963,7 @@ tbody th {
 .fund-admin__fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  align-items: start;
   gap: 12px;
 }
 

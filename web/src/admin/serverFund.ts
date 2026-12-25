@@ -169,7 +169,7 @@ export class ServerFundView {
     const donated = field("fund-donated", `Donations in ${thisMonth} (US$)`, donatedNow);
     const extra = field(
       "fund-extra",
-      `Added by hand in ${thisMonth} (US$)`,
+      "Added by hand (US$)",
       extraNow,
       "For donations neither place sees, such as a PayPal tip. Starts again at $0 on the 1st.",
     );
