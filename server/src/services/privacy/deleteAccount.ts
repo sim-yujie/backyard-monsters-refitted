@@ -354,6 +354,14 @@ const updateSteps = (u: number, username: string): UpdateStep[] => [
     params: [u],
   },
   {
+    label: "Discord suggestions they posted (their Discord id removed)",
+    table: "discord_suggestion",
+    set: `author_id = NULL`,
+    setParams: [],
+    where: `author_id = (SELECT discord_id FROM bym."user" WHERE userid = ?)`,
+    params: [u],
+  },
+  {
     label: "Shiny the dashboard gave from their account (account number removed)",
     table: "shiny_award",
     set: `awarded_by = NULL`,

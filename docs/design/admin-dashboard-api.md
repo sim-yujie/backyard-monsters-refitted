@@ -66,6 +66,16 @@ URL (`URL.createObjectURL`), since an `<img src>` cannot send the header.
 | `POST /api/:apiVersion/admin/suspicious/botcheck/:id` | body `{ why? }`; asks the player for the in-game bot check and writes a `botcheck` step in their moderation log; answers `{ sent: true, username }`; `404 noPlayer`, `409 alreadyPending` |
 | `GET /api/:apiVersion/admin/serviceaccount?before=` | `{ state, waiting, suggested, log: { entries, nextBefore } }`; with `before` only `{ log }` (docs/design/service-account.md) |
 | `POST /api/:apiVersion/admin/serviceaccount` | body `{ mode: "off" \| "suggest" \| "on" }`; answers as the GET; `400` for anything else |
+| `GET /api/:apiVersion/admin/discordbot` | `{ bot: { on, notSetUp, live, waiting, spent } }` (docs/design/discord-bot.md) |
+| `POST /api/:apiVersion/admin/discordbot` | body `{ on: true \| false }`; answers as the GET; `400` for anything else |
+| `GET /api/:apiVersion/admin/discordbot/suggestions?filter=&sort=&offset=` | `{ lines, counts, more }`, 50 a page; `filter`: `open` (default), `all` or a status; `sort`: `wanted` (default) or `newest` |
+| `POST /api/:apiVersion/admin/discordbot/suggestions/:id/tag` | body `{ status: "not_doing" \| "already_exists" \| "planned" \| "under_review" }`: puts that tag on the post on Discord; `409` with a `reason` when it cannot |
+| `POST /api/:apiVersion/admin/discordbot/suggestions/:id/apart` | takes the post off its line, for good |
+| `GET /api/:apiVersion/admin/discordbot/tickets?offset=` | `{ tickets, more }`: Discord tickets that are no bugs, 50 a page |
+
+A bug report has `source` (`game` or `discord`) and `discordNews`; its detail has
+`discord` (`{ url, pictures, sure, openedAt, changedAt, closedAt }`) for one from a
+Discord ticket. Such a report cannot be replied to (`409`, `discord`).
 
 Bug report list: `filter` is `all` (default), `open` (new or working),
 `closed` (fixed or won't fix), or one status; `limit` 1 to 100 (default 50);

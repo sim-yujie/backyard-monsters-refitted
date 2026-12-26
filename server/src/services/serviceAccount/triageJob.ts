@@ -61,7 +61,7 @@ export interface CheckDeps {
 type Stop = "limit" | "setup" | "busy" | "off" | "replies";
 
 const STOP_WORDS: Readonly<Record<Stop, string>> = {
-  limit: "Stopped: this month's $10 limit is reached.",
+  limit: "Stopped: this month's $20 limit is reached.",
   setup: "Stopped: Claude refused the API key or the account. Check the key and the credit in the Claude Console.",
   busy: "Stopped: Claude could not be reached. Trying again at the next check.",
   off: "Stopped: you switched it off.",
