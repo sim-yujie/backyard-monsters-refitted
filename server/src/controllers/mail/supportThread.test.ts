@@ -16,6 +16,9 @@ let threads: Array<Record<string, unknown>> = [];
 let written: unknown[] = [];
 /** The threads `mayAnswerTeam` finds a report of the player's for. */
 let reportThreads: number[] = [];
+/** The closed reports looked for after an answer: [thread, player]. */
+let reopened: unknown[][] = [];
+let reopenFails = false;
 
 const em = {
   find: async (entity: { name: string }) => (entity.name === "Thread" ? threads : []),
@@ -33,10 +36,16 @@ const em = {
   },
   flush: async () => {},
   count: async () => 0,
-  execute: async (sql: string, params: unknown[] = []) =>
-    /FROM bym\.bug_report r/.test(sql) && reportThreads.includes(params[0] as number) && params[1] === PLAYER
+  execute: async (sql: string, params: unknown[] = []) => {
+    if (/status IN \('fixed', 'wontfix'\)/.test(sql)) {
+      reopened.push(params);
+      if (reopenFails) throw new Error("database gone");
+      return [];
+    }
+    return /FROM bym\.bug_report r/.test(sql) && reportThreads.includes(params[0] as number) && params[1] === PLAYER
       ? [{ found: 1 }]
-      : [],
+      : [];
+  },
   transactional: async <T>(work: (tx: unknown) => Promise<T>) => work(em),
 };
 
@@ -63,6 +72,8 @@ const answer = (threadid: number, type = "message") => ({
 
 beforeEach(() => {
   written = [];
+  reopened = [];
+  reopenFails = false;
   reportThreads = [REPORT_THREAD];
   threads = [
     { threadid: REPORT_THREAD, userid: -1, targetid: PLAYER, messagecount: 1, lastMessage: { userid: -1 } },
@@ -84,6 +95,16 @@ describe("the game team in the mail routes", () => {
       message: "It was the map room",
     });
     expect(threads[0]!.messagecount).toBe(2);
+    // A closed report of theirs in this thread opens again.
+    expect(reopened).toEqual([[REPORT_THREAD, PLAYER]]);
+  });
+
+  test("the answer counts as sent even when its report cannot be opened again", async () => {
+    reopenFails = true;
+    const ctx = ctxFor(player(), answer(REPORT_THREAD));
+    await sendMessage(ctx);
+    expect(ctx.body).toEqual({ error: 0, messageid: 0, threadid: REPORT_THREAD });
+    expect(reopened).toHaveLength(1);
   });
 
   test("an answer to a Shiny notice, or to someone else's report thread, is refused and writes nothing", async () => {

@@ -9,7 +9,7 @@ import { creditsAsDelta } from "../base/creditsDelta.js";
 import { purchaseHandler } from "../../controllers/base/save/handlers/purchaseHandler.js";
 import { storeItems } from "../../game-data/store/storeItems.js";
 import { SUPPORT_SENDER } from "../mail/systemSender.js";
-import { getBugReport, listBugReports } from "./bugReportsAdmin.js";
+import { changeBugReportTicket, getBugReport, listBugReports, reopenAnsweredReport } from "./bugReportsAdmin.js";
 import { giveShiny, listShinyAwards, searchPlayers, type ShinyAwardRequest } from "./shinyAwards.js";
 import { mayAnswerTeam } from "../mail/teamThreads.js";
 import { replyToReport, TEAM_MESSAGE, TEAM_NOTICE } from "./supportMail.js";
@@ -134,6 +134,42 @@ describe.skipIf(!dbName)("the dashboard's replies and Shiny on a real database",
       ]);
       // The owner's own account is nowhere in the player's mail.
       expect(mail.some((one) => one.userid === OWNER)).toBe(false);
+    });
+
+    test("a player's answer opens a closed report again, once, and only their own", async () => {
+      const id = await report(PLAYER);
+      await replyToReport(orm.em.fork(), id, "This is fixed.", OWNER, NOW);
+      const threadid = (await mailTo(PLAYER))[0]!.threadid;
+      const status = async () => (await getBugReport(orm.em.fork(), id, false))!;
+      expect(await reopenAnsweredReport(orm.em.fork(), PLAYER, threadid)).toBe(false);
+      expect((await status()).status).toBe("new");
+      for (const closed of ["fixed", "wontfix"] as const) {
+        await changeBugReportTicket(orm.em.fork(), id, { status: closed }, OWNER);
+        expect(await reopenAnsweredReport(orm.em.fork(), OWNER, threadid)).toBe(false);
+        expect((await status()).status).toBe(closed);
+        expect(await reopenAnsweredReport(orm.em.fork(), PLAYER, threadid)).toBe(true);
+        expect(await reopenAnsweredReport(orm.em.fork(), PLAYER, threadid)).toBe(false);
+        const now = await status();
+        expect(now.status).toBe("working");
+        expect(now.changes.at(-1)).toMatchObject({ by: PLAYER, status: { from: closed, to: "working" } });
+      }
+    });
+
+    test("the replies list holds only reports with an answer not opened yet", async () => {
+      const [quiet, answered] = [await report(PLAYER), await report(PLAYER)];
+      await replyToReport(orm.em.fork(), quiet, "Hello.", OWNER, NOW);
+      await replyToReport(orm.em.fork(), answered, "Hello.", OWNER, NOW);
+      const [row] = await sql<{ mail_thread_id: number }>(`SELECT mail_thread_id FROM bym.bug_report WHERE id = ?`, [answered]);
+      await sql(
+        `INSERT INTO bym.message (id, threadid, userid, targetid, messagetype, user_unread, target_unread, subject, message, updatetime, created_at)
+         VALUES (gen_random_uuid(), ?, ?, ?, 'message', 0, 1, 'x', 'It still happens', ?, now())`,
+        [row!.mail_thread_id, PLAYER, SUPPORT_SENDER, NOW + 5]
+      );
+      const ids = async () => (await listBugReports(orm.em.fork(), { filter: "replies", limit: 100 })).reports.map((r) => r.id);
+      expect(await ids()).toContain(answered);
+      expect(await ids()).not.toContain(quiet);
+      await getBugReport(orm.em.fork(), answered);
+      expect(await ids()).not.toContain(answered);
     });
 
     test("a report sent signed out cannot be answered in the game", async () => {

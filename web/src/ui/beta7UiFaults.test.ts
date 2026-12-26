@@ -103,10 +103,12 @@ describe("6 Nov UI check: phone faults", () => {
     expect(chat).toMatch(
       new RegExp(String.raw`${strip} > :is\(\.chat-box__rooms, \.chat-box__rule\) \{\s*display: none;\s*\}`),
     );
-    // Last resort: it scrolls inside its frame, over the dock.
-    expect(chat).toMatch(
-      new RegExp(String.raw`:root ${strip} \{\s*z-index: 2;\s*overflow-x: hidden;\s*overflow-y: auto;`),
-    );
+    // It lies over the dock.
+    expect(chat).toMatch(new RegExp(String.raw`${strip} \{\s*z-index: 2;\s*\}`));
+    // Last resort: the old box scrolls inside its frame. The ticker chat must not
+    // (its sign and × hang over the frame, 25 Dec 2026): it drops its message box instead.
+    const old = strip.replace(":has", String.raw`:not\(\.chat-box--ticker\):has`);
+    expect(chat).toMatch(new RegExp(String.raw`:root ${old} \{\s*overflow-x: hidden;\s*overflow-y: auto;`));
     // These must outrank feat/profiles' `.chat-box--open:has(...) > .chat-box__lines` (0,4,0) and the
     // looks' `:root[data-skin] :is(..., .chat-box--open)` overflow: visible (0,3,0) in any order.
     expect(css("styles/skin.css")).toMatch(/:root\[data-skin\] :is\([^)]*\.chat-box--open[^)]*\) \{[^}]*overflow: visible;/);

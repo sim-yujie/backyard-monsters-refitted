@@ -173,6 +173,13 @@ export interface AbandonedInput {
    */
   fomorAerialFirst?: boolean;
   /**
+   * Whether a Defensive Fomor stays with the biggest group while nobody is
+   * hurt (patch 13.3, `BattleOptions.fomorStays`): false for an attack whose
+   * session was minted under older rules, which replays as it was fought.
+   * Absent is true.
+   */
+  fomorStays?: boolean;
+  /**
    * Whether a player's own Krampus fights with the abilities his crystals
    * unlocked (patch 12.4, `BattleOptions.krampusCrystals`): false for an
    * attack whose session was minted under older rules, which fights him by
@@ -462,6 +469,7 @@ export const replayAbandonedAttack = (
       ...(input.wallStopsChase === false && { wallStopsChase: false }),
       ...(input.footprintCells === false && { footprintCells: false }),
       ...(input.fomorAerialFirst === false && { fomorAerialFirst: false }),
+      ...(input.fomorStays === false && { fomorStays: false }),
       ...(input.krampusCrystals === false && { krampusCrystals: false }),
       ...(input.housedWounds === false && { housedWounds: false }),
       ...(input.outpostBank === false && { outpostBank: false }),

@@ -200,6 +200,7 @@ class Dashboard {
     onError: (message) => this.say(message),
     onSay: (message) => this.say(message),
     onAward: () => void this.shiny.refresh(),
+    onChanged: () => void this.loadHealth(),
   });
   private readonly shiny = new ShinyView({
     openReport: (id) => this.openBug(id),
@@ -352,6 +353,8 @@ class Dashboard {
   private newBugs: number | null = null;
   /** The newest new bug reports, for Home. */
   private newBugList: BugReportSummary[] = [];
+  /** Reports with a player's answer the owner has not opened. */
+  private bugReplies: BugReportSummary[] = [];
   /** Whether the owner opened the status strip's problems. */
   private statusOpen: boolean | null = null;
   private readonly homeNeeds = h("div", { class: "two-cols", attrs: { id: "home-needs" } });
@@ -615,8 +618,15 @@ class Dashboard {
       void this.loadLive();
       // A run that has started becomes locked: the open Events page reads again (not while a sheet is open).
       if (this.view === "service") void this.service.refresh();
+      if (this.view === "bugs") void this.bugs.poll();
       if (this.view === "events" && this.eventsRead && !this.events.hasSheet) void this.events.refresh();
     }, HEALTH_REFRESH_MS);
+    // Back on this tab: news from while it was hidden shows at once.
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible") return;
+      void this.loadHealth();
+      if (this.view === "bugs") void this.bugs.poll();
+    });
     // The game signing in again in another tab ends the token this page
     // started with and saves the new one; take it up straight away.
     window.addEventListener("storage", (event) => {
@@ -903,10 +913,15 @@ class Dashboard {
   private async loadHealth(): Promise<void> {
     let report: AdminHealthReport;
     try {
-      const [health, bugs] = await Promise.all([fetchHealth(), fetchBugReports("new").catch(() => null)]);
+      const [health, bugs, replies] = await Promise.all([
+        fetchHealth(),
+        fetchBugReports("new").catch(() => null),
+        fetchBugReports("replies").catch(() => null),
+      ]);
       report = health;
       this.newBugs = bugs ? bugs.reports.length : null;
       this.newBugList = bugs ? bugs.reports.slice(0, 1) : [];
+      if (replies) this.bugReplies = replies.reports;
       this.renderHomeNeeds();
     } catch (err) {
       this.showHealthFailure(err);
@@ -1008,12 +1023,21 @@ class Dashboard {
             )
           : undefined;
       if (level && server !== "bad") server = level;
-      if (id === "bugs" && this.newBugs) {
-        const text = this.newBugs >= 30 ? "30+" : String(this.newBugs);
-        const badge = () => h("span", { class: "count" }, text, h("span", { class: "sr-only" }, " new"));
+      // New reports and players' unread answers both wait for the owner.
+      const waiting = (this.newBugs ?? 0) + this.bugReplies.length;
+      if (id === "bugs" && waiting > 0) {
+        const upTo = (n: number) => (n >= 30 ? "30+" : String(n));
+        const words = [
+          this.newBugs ? `${upTo(this.newBugs)} new` : null,
+          this.bugReplies.length ? `${upTo(this.bugReplies.length)} unread ${this.bugReplies.length === 1 ? "reply" : "replies"}` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        const badge = () =>
+          h("span", { class: "count" }, h("span", { attrs: { "aria-hidden": "true" } }, upTo(waiting)), h("span", { class: "sr-only" }, words));
         this.setBadge(id, badge);
         this.setPageBadge("support", badge);
-        replace(state, h("span", { class: "chip chip-info" }, `${text} new`));
+        replace(state, h("span", { class: "chip chip-info" }, words));
         continue;
       }
       if (id === "bugs") this.setPageBadge("support", null);
@@ -1188,6 +1212,8 @@ class Dashboard {
     const counts = this.inboxCounts;
     const total = counts?.all ?? null;
     const bug = this.newBugList[0] ?? null;
+    const replies = this.bugReplies.length;
+    const replyLine = replies ? `${replies >= 30 ? "30+" : replies} ${replies === 1 ? "player's answer is" : "reports with answers are"} waiting to be read.` : null;
     const card = (href: string, iconName: "shield" | "support", title: string, sub: string, line: string | null, link: string) =>
       h(
         "a",
@@ -1219,12 +1245,12 @@ class Dashboard {
         "Open Moderation",
       ),
       card(
-        bug ? viewHash("bugs", { bug: bug.id }) : viewHash("bugs"),
+        bug ? viewHash("bugs", { bug: bug.id }) : replies ? viewHash("bugs", { list: "replies" }) : viewHash("bugs"),
         "support",
         this.newBugs === null ? "Bug reports" : this.newBugs === 0 ? "No new bug reports" : `${plural(this.newBugs >= 30 ? 30 : this.newBugs, "new bug report")}${this.newBugs >= 30 ? "+" : ""}`,
         bug ? `Newest from ${bug.username ?? "a signed-out player"}, ${ago(bug.createdAt)}` : "Reports from the game’s Help button",
-        bug ? `“${bug.preview}”` : null,
-        bug ? "Open the report" : "Open Player support",
+        [bug ? `“${bug.preview}”` : null, replyLine].filter(Boolean).join(" ") || null,
+        bug ? "Open the report" : replies ? "Read the answers" : "Open Player support",
       ),
     );
   }

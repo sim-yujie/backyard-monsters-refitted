@@ -37,12 +37,13 @@ import { awardForm, awardRow, errorWords } from "./shiny";
  * board would draw {@link BUG_LISTS} side by side with the same {@link bugRow}.
  */
 
-export type BugList = "new" | "working" | "closed" | "all";
+export type BugList = "new" | "working" | "replies" | "closed" | "all";
 
 /** The lists, in order: each one's words and what it asks the server for. */
 export const BUG_LISTS: readonly (readonly [BugList, string, BugFilter | TicketStatus])[] = [
   ["new", "New", "new"],
   ["working", "Working", "working"],
+  ["replies", "Replies", "replies"],
   ["closed", "Closed", "closed"],
   ["all", "All", "all"],
 ];
@@ -52,6 +53,7 @@ export const isBugList = (raw: string | undefined): raw is BugList => BUG_LISTS.
 const EMPTY_WORDS: Record<BugList, [string, string]> = {
   new: ["No new bug reports", "Nothing is waiting for you. New ones from players show up here."],
   working: ["Nothing being worked on", "Reports you mark Working show up here."],
+  replies: ["No unread replies", "When a player answers you, their report shows up here until you open it."],
   closed: ["No closed bug reports", "Reports marked Fixed or Won't fix show up here."],
   all: ["No bug reports yet", "When players send one from the game, it shows up here."],
 };
@@ -71,8 +73,13 @@ const STATUS_HINTS: Record<TicketStatus, string> = {
 /** The service account in a ticket's history (server `SERVICE_ACCOUNT_ID`). */
 const SERVICE_ACCOUNT_ID = -2;
 
-export const changeText = (change: TicketChange): string => {
-  const parts: string[] = change.by === SERVICE_ACCOUNT_ID ? ["Service account"] : [];
+export const changeText = (change: TicketChange, player: number | null = null): string => {
+  const parts: string[] =
+    change.by === SERVICE_ACCOUNT_ID
+      ? ["Service account"]
+      : change.by !== null && change.by === player && change.status?.to === "working"
+        ? ["Opened again by the player's answer"]
+        : [];
   if (change.status) {
     parts.push(
       change.status.from
@@ -131,6 +138,8 @@ export interface BugsOptions {
   onSay(message: string): void;
   /** Shiny was given from a report: the Shiny section's log is out of date. */
   onAward(): void;
+  /** A ticket changed or an answer was read: the counts elsewhere on the page are out of date. */
+  onChanged?(): void;
 }
 
 /** What the owner has typed on a report but not sent, kept when the page is drawn again. */
@@ -138,6 +147,8 @@ interface Draft {
   id: number;
   reply: string;
   award: { amount: string; reason: string };
+  /** The notes as typed, null while they are as saved. */
+  notes: string | null;
 }
 
 /** One report in a list: status, how long ago, the first words, who and where. */
@@ -197,6 +208,12 @@ export class BugsView {
   private reports: BugReportSummary[] = [];
   private nextBefore: number | null = null;
   private openId: number | null = null;
+  /** The report on show as last read, to tell whether a look for news found any. */
+  private shown: BugReportDetail | null = null;
+  /** Where the open report was in the list, for Previous and Next once it has left it. */
+  private openAt = -1;
+  /** Counts the list reads, so a slow answer never replaces a newer one. */
+  private listRead = 0;
   private images: string[] = [];
   private draft: Draft | null = null;
   /** Where the list was scrolled on a phone before a report opened full screen. */
@@ -236,17 +253,66 @@ export class BugsView {
     return BUG_LISTS.find(([id]) => id === list)![2];
   }
 
-  private async loadList(more = false): Promise<void> {
+  /**
+   * Looks for news without a press (each minute, and when the page is looked at
+   * again): new reports, answers and tags. The open report is drawn again only
+   * when it changed, and never while the owner is typing on it.
+   */
+  async poll(): Promise<void> {
+    if (!this.loaded) return;
+    await this.loadList(false, true);
+    const id = this.openId;
+    const shown = this.shown;
+    if (id === null || shown?.id !== id || this.isTyping()) return;
+    const row = this.reports.find((r) => r.id === id);
+    if (row && row.unreadReplies === 0 && row.status === shown.status) return;
+    try {
+      const { report } = await fetchBugReport(id);
+      if (this.openId !== id || this.shown !== shown || this.isTyping()) return;
+      this.answersRead(id);
+      const news =
+        report.status !== shown.status ||
+        report.thread.length !== shown.thread.length ||
+        report.ownerNotes !== shown.ownerNotes;
+      if (news) this.renderReport(report);
+    } catch {
+      // The next look tries again; what is on show stays.
+    }
+  }
+
+  /** Whether the owner is writing in the open report. */
+  private isTyping(): boolean {
+    const active = document.activeElement;
+    return (
+      (active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement) && this.detail.contains(active)
+    );
+  }
+
+  /** Report `id` was opened: its answers are read, here and in the page's counts. */
+  private answersRead(id: number): void {
+    if (!this.reports.some((r) => r.id === id && r.unreadReplies > 0)) return;
+    this.reports = this.reports.map((r) => (r.id === id ? { ...r, unreadReplies: 0 } : r));
+    this.renderList();
+    this.options.onChanged?.();
+  }
+
+  private async loadList(more = false, quiet = false): Promise<void> {
+    const read = ++this.listRead;
+    const list = this.list;
     try {
       const answer = await fetchBugReports(
-        this.filterFor(this.list),
+        this.filterFor(list),
         more ? (this.nextBefore ?? undefined) : undefined,
+        // As many as are on show, so "Show older" is not undone.
+        more ? undefined : Math.min(100, Math.max(30, quiet ? this.reports.length : 0)),
       );
+      if (read !== this.listRead || list !== this.list) return;
       this.loaded = true;
       this.reports = more ? [...this.reports, ...answer.reports] : answer.reports;
       this.nextBefore = answer.nextBefore;
       this.renderList();
     } catch (err) {
+      if (quiet) return;
       this.options.onError(`Bug reports could not be loaded: ${String(err)}`);
     }
   }
@@ -261,6 +327,8 @@ export class BugsView {
   }
 
   private renderList(): void {
+    const at = this.openId === null ? -1 : this.reports.findIndex((r) => r.id === this.openId);
+    if (at >= 0 || this.openId === null) this.openAt = at;
     const tabs = h(
       "div",
       { class: "segmented segments", attrs: { role: "group", "aria-label": "Which bug reports" } },
@@ -302,10 +370,17 @@ export class BugsView {
             "Show older",
           )
         : null;
+    // A list drawn again under the keyboard keeps its place.
+    const active = document.activeElement;
+    const focused = active instanceof HTMLElement && this.side.contains(active) ? active.dataset : null;
     replace(this.side, tabs, items, more);
+    const back = focused?.["bug"] ? `[data-bug="${focused["bug"]}"]` : focused?.["list"] ? `[data-list="${focused["list"]}"]` : null;
+    if (back) this.side.querySelector<HTMLElement>(back)?.focus({ preventScroll: true });
   }
 
   private markRows(): void {
+    const at = this.reports.findIndex((r) => r.id === this.openId);
+    if (at >= 0 || this.openId === null) this.openAt = at;
     for (const row of this.side.querySelectorAll<HTMLButtonElement>("[data-bug]")) {
       if (row.dataset["bug"] === String(this.openId)) row.setAttribute("aria-current", "true");
       else row.removeAttribute("aria-current");
@@ -348,9 +423,9 @@ export class BugsView {
     try {
       const { report } = await fetchBugReport(id);
       if (this.openId !== id) return;
-      // Opening it read the player's answers.
-      this.reports = this.reports.map((r) => (r.id === id ? { ...r, unreadReplies: 0 } : r));
       this.renderReport(report);
+      // Opening it read the player's answers.
+      this.answersRead(id);
     } catch {
       if (this.openId !== id) return;
       replace(
@@ -381,10 +456,14 @@ export class BugsView {
 
   /** Previous and Next in the list on show; the next page is read at its end. */
   private stepper(id: number): HTMLElement | null {
-    const at = this.reports.findIndex((r) => r.id === id);
+    const found = this.reports.findIndex((r) => r.id === id);
+    // A tag can move the open report out of this list: Next is then the one that took its place.
+    const left = found < 0;
+    const at = left ? Math.min(this.openAt, this.reports.length) : found;
     if (at < 0) return null;
+    const nextAt = left ? at : at + 1;
     const prev = this.reports[at - 1] ?? null;
-    const next = this.reports[at + 1] ?? null;
+    const next = this.reports[nextAt] ?? null;
     const step = (words: string, target: BugReportSummary | null, more: boolean, iconName: "back" | "chevron") =>
       h(
         "button",
@@ -397,7 +476,7 @@ export class BugsView {
               return;
             }
             void this.loadList(true).then(() => {
-              const after = this.reports[at + 1];
+              const after = this.reports[nextAt];
               if (after) this.options.onRoute(after.id);
             });
           },
@@ -410,12 +489,13 @@ export class BugsView {
       "div",
       { class: "bug-steps", attrs: { role: "group", "aria-label": "Step through the list" } },
       step("Previous", prev, false, "back"),
-      h("span", { class: "hint" }, `${at + 1} of ${this.reports.length}${this.nextBefore !== null ? "+" : ""}`),
+      h("span", { class: "hint" }, left ? "No longer in this list" : `${at + 1} of ${this.reports.length}${this.nextBefore !== null ? "+" : ""}`),
       step("Next", next, next === null && this.nextBefore !== null, "chevron"),
     );
   }
 
   private renderReport(report: BugReportDetail): void {
+    this.shown = report;
     this.releaseImages();
     const statusButtons = h(
       "div",
@@ -447,22 +527,25 @@ export class BugsView {
         placeholder: "What you found, what to do next…",
       },
     });
-    notes.value = report.ownerNotes;
+    const typed = this.draft?.id === report.id ? this.draft.notes : null;
+    notes.value = typed ?? report.ownerNotes;
     const saveNotes = h(
       "button",
       {
         class: "button primary",
-        attrs: { type: "button", disabled: "" },
+        attrs: { type: "button", ...(notes.value === report.ownerNotes ? { disabled: "" } : {}) },
         onClick: () => void this.save(report.id, { notes: notes.value }),
       },
       "Save notes",
     );
     notes.addEventListener("input", () => {
-      saveNotes.toggleAttribute("disabled", notes.value === report.ownerNotes);
+      const same = notes.value === report.ownerNotes;
+      if (this.draft?.id === report.id) this.draft.notes = same ? null : notes.value;
+      saveNotes.toggleAttribute("disabled", same);
     });
 
     if (this.draft?.id !== report.id)
-      this.draft = { id: report.id, reply: "", award: { amount: "", reason: "" } };
+      this.draft = { id: report.id, reply: "", award: { amount: "", reason: "" }, notes: null };
     const draft = this.draft;
 
     const facts: [string, Child][] = [
@@ -578,7 +661,7 @@ export class BugsView {
                       "li",
                       {},
                       h("span", { class: "history-when" }, dateTime(change.at)),
-                      h("span", {}, changeText(change)),
+                      h("span", {}, changeText(change, report.userid)),
                     ),
                   ),
               )
@@ -715,10 +798,15 @@ export class BugsView {
   ): Promise<void> {
     try {
       const { report } = await updateTicket(id, update);
-      // Keep the list in step without reloading it.
+      if (update.notes !== undefined && this.draft?.id === id) this.draft.notes = null;
       this.reports = this.reports.map((r) =>
         r.id === id ? { ...r, status: report.status, hasNotes: report.ownerNotes !== "" } : r,
       );
+      // The new tag can move the report to another list: read this one again, so it shows at once.
+      if (update.status !== undefined) {
+        await this.loadList(false, true);
+        this.options.onChanged?.();
+      } else this.renderList();
       if (this.openId === id) this.renderReport(report);
     } catch (err) {
       this.options.onError(`Not saved: ${String(err)}`);
