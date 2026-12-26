@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { retryOnlyBrowserCrashes } from "./crashRetry";
-import { openGame } from "./game";
+import { fillWorldChat, openGame } from "./game";
 import type { Profile } from "./profiles";
 import { settings } from "./settings";
 
@@ -172,9 +172,15 @@ for (const [width, height] of CHAT_SCREENS) {
       touch: true,
       context: { viewport: { width, height }, screen: { width, height }, deviceScaleFactor: 1, hasTouch: true, isMobile: true },
     };
-    const { context, page } = await openGame(browser, profile, info.workerIndex);
+    const { context, page } = await openGame(browser, profile, info.parallelIndex);
     try {
-      if ((await page.locator(".chat-box--open").count()) === 0) await page.locator(".chat-box__tab").first().click();
+      const said = await fillWorldChat(page, 2);
+      // A full room without waiting for one: the lines sent, shown again and again.
+      await page.evaluate(() => {
+        const box = document.querySelector<HTMLElement>(".chat-box--open > .chat-box__lines")!;
+        const sent = [...box.querySelectorAll(".chat-line")];
+        for (let copy = 0; copy < 20; copy += 1) box.append(...sent.map((line) => line.cloneNode(true)));
+      });
       const lines = await page.evaluate(async () => {
         const box = document.querySelector<HTMLElement>(".chat-box--open > .chat-box__lines")!;
         const found = new Set<string>();
@@ -191,7 +197,7 @@ for (const [width, height] of CHAT_SCREENS) {
         }
         return { room: most, found: [...found] };
       });
-      expect(lines.room, "the chat has lines to scroll").toBeGreaterThan(60);
+      expect(lines.room, `the chat has lines to scroll (${said})`).toBeGreaterThan(60);
       expect(lines.found, "no chat line takes taps outside its box").toEqual([]);
       await page.locator(".chat-box__form .emoji-button").tap();
       await page.locator(".emoji-picker__emoji img").first().waitFor({ timeout: 20_000 });
