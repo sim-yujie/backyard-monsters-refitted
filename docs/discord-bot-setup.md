@@ -79,6 +79,8 @@ In the Claude Console, also set a **monthly spend limit of $20**. That is a seco
 
 The keys count from the next release or server restart.
 
+First check that the new Privacy Policy is live and the in-game notice about it has been shown.
+
 1. Open the dashboard: **Player support**, **Discord bot**.
 2. Press **On**.
 3. It should say **Connected** within a minute. It then reads the old suggestions. **Still to read** shows how many are left.

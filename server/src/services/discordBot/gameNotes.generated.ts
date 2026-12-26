@@ -957,4 +957,7 @@ export const GAME_NOTES: readonly (readonly [version: string, section: string, t
   ["13.2","Notice Board","Server fund: donations in other currencies now count too."],
   ["13.3","Champions","Fomor in Defensive: when none of your monsters is hurt, he now stays with your biggest group and attacks what they attack."],
   ["13.3","Bug reports","Answer us on a report we closed and it opens again."],
+  ["13.4","Chat","The box you type in grows to a few lines, so you can read a long message and tap anywhere in it to fix a word."],
+  ["13.4","Frozen Wasteland","When you have been paid for 3 helps in a day, a friend's call says \"3 of 3 paid today\" instead of showing Shiny."],
+  ["13.4","Privacy","The Privacy Policy now says how we use Claude, an AI service, to help sort bug reports, and suggestions and tickets on our Discord server."],
 ];

@@ -96,9 +96,9 @@ in a fixed form (category, reply name, status, sure, a short note). So the
 worst a crafted report can do is pick a wrong approved reply, for its own
 sender. The model needs Anthropic's 30-day data retention.
 
-**Privacy page:** it does not name Anthropic yet. Update `web/privacy.html`
-before the check is first switched to Suggest only, because that already sends
-reports.
+**Privacy page:** `web/privacy.html` names Anthropic from patch 13.4 on ("Help
+from AI"). It must be live before the check is first switched to Suggest only,
+because that already sends reports.
 
 ## The key
 
