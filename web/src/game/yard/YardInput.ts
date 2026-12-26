@@ -41,7 +41,8 @@ export interface YardInputOptions {
   /**
    * Whether a find under the pointer wins over the building there: true for
    * the Thanksgiving turkeys, which stand in front of the buildings (never on
-   * ground a building's art covers) and are what the player is aiming at.
+   * ground a building's art covers) and are what the player is aiming at, and
+   * for the Christmas presents, which a building can stand in front of.
    */
   findsOnTop?: () => boolean;
   /** Keyboard `+` and `-`; the argument is +1 or -1. */
@@ -116,8 +117,8 @@ export class YardInput {
 
     // A click on bare ground clears the selection, which is how the panel is
     // dismissed without reaching for its close button. A mushroom counts only
-    // where no building is: buildings are drawn over it. A turkey counts
-    // first: it is drawn over the building (`findsOnTop`).
+    // where no building is: buildings are drawn over it. A turkey or a
+    // Christmas present counts first (`findsOnTop`).
     const building = this.buildingAt(event);
     const { pickMushroom, onMushroom, findsOnTop } = this.options;
     if ((!building || findsOnTop?.()) && pickMushroom && onMushroom) {

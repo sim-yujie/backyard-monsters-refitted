@@ -45,7 +45,10 @@ export interface BugReportSummary {
 /** One change to a report's ticket, oldest first in {@link BugReportDetail.changes}. */
 export interface TicketChange {
   readonly at: string;
-  /** The account number of the owner who made it; `SERVICE_ACCOUNT_ID` (-2) for the service account. */
+  /**
+   * The account number of the owner who made it; `SERVICE_ACCOUNT_ID` (-2) for the service account;
+   * the report's own player when their answer opened it again ({@link reopenAnsweredReport}).
+   */
   readonly by: number | null;
   /** Set when the status changed: from and to. */
   readonly status: { readonly from: TicketStatus | null; readonly to: TicketStatus } | null;
@@ -80,14 +83,14 @@ export interface BugReportListQuery {
   /** Only reports with an id below this (the next page). */
   readonly before?: number;
   readonly limit?: number;
-  /** `open`: new or working; `closed`: fixed or won't fix; or one status. */
+  /** `open`: new or working; `closed`: fixed or won't fix; `replies`: any with an answer not opened yet; or one status. */
   readonly filter?: BugReportFilter;
 }
 
-export type BugReportFilter = "all" | "open" | "closed" | TicketStatus;
+export type BugReportFilter = "all" | "open" | "closed" | "replies" | TicketStatus;
 
 export const isBugReportFilter = (value: unknown): value is BugReportFilter =>
-  value === "all" || value === "open" || value === "closed" || isTicketStatus(value);
+  value === "all" || value === "open" || value === "closed" || value === "replies" || isTicketStatus(value);
 
 const preview = (message: string): string => {
   const first = (message.split(/\r?\n/).find((line) => line.trim() !== "") ?? "").trim();
@@ -152,6 +155,7 @@ export const listBugReports = async (
   }
   if (query.filter === "open") where.push(`status IN ('new', 'working')`);
   else if (query.filter === "closed") where.push(`status IN ('fixed', 'wontfix')`);
+  else if (query.filter === "replies") where.push(`${UNREAD_REPLIES} > 0`);
   else if (isTicketStatus(query.filter)) {
     where.push("status = ?");
     params.push(query.filter);
@@ -346,6 +350,21 @@ export const changeBugReportTicket = async (
   if (changed) logger.info(`Dashboard: bug report ${id} ticket changed by ${by}`);
   return changed;
 };
+
+/**
+ * A player answered in their report's thread: a closed report (fixed or won't
+ * fix) goes back to working, so the answer is not missed (owner, 25 Dec 2026).
+ * Kept in the history as the player's change. An open report stays as it is.
+ */
+export const reopenAnsweredReport = async (em: EntityManager, userid: number, threadid: number): Promise<boolean> =>
+  em.transactional(async (tx) => {
+    const [row] = await tx.execute<{ id: number | string }[]>(
+      `SELECT id FROM bym.bug_report
+        WHERE mail_thread_id = ? AND userid = ? AND status IN ('fixed', 'wontfix') FOR UPDATE`,
+      [threadid, userid]
+    );
+    return row ? (await changeBugReportTicket(tx, Number(row.id), { status: "working" }, userid)) === true : false;
+  });
 
 /** {@link changeBugReportTicket} from the dashboard: answers the report as it is afterwards, or null when there is none. */
 export const updateBugReportTicket = async (

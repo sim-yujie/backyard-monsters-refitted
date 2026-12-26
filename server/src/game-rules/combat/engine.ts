@@ -1016,6 +1016,19 @@ export interface BattleOptions {
    */
   readonly fomorAerialFirst?: boolean;
   /**
+   * Whether an attacking Fomor in Defensive stays with his side's biggest
+   * group while nobody is hurt (patch 13.3, owner, 25 Dec 2026, reported by a
+   * player): he follows the monster with the most others round it, healers
+   * not counted, and takes on the building it is on. Before, he picked his
+   * own building whenever nobody was hurt, often a resource building far from
+   * his monsters. A hurt monster still comes first, and so does his "Aerial
+   * Defense first" habit; Hybrid and Offensive are as they were. Absent or
+   * true, he stays; false is the rule before, for an attack started under
+   * older rules (the server's replay of its session), which plays as it was
+   * fought.
+   */
+  readonly fomorStays?: boolean;
+  /**
    * Whether a player's own Krampus (G7) fights with the abilities the Monster
    * Madness crystals unlocked (owner, 20 Dec 2026, patch 12.4): his power
    * level is his count, 0 to 3, so at 0 he has no Frostbite and no freeze
@@ -2125,6 +2138,11 @@ interface Creep {
   /** A flying Fomor's waypoint is its ally's own point, which moves with it. */
   followHelper: boolean;
   /**
+   * An attacking Fomor in Defensive: with nobody hurt he stays with the
+   * biggest group ({@link BattleOptions.fomorStays}).
+   */
+  staysWithGroup: boolean;
+  /**
    * The standing wall a walking Fomor's route to its ally, or to its ally's
    * building, ran into, by building id, or -1. It shoots that wall when it
    * cannot shoot the building itself.
@@ -2336,6 +2354,7 @@ const NO_ABILITIES = {
   helpCreep: -1,
   hasHelpTarget: false,
   followHelper: false,
+  staysWithGroup: false,
   wallInWay: -1,
   spawnX: 0,
   spawnY: 0,
@@ -3186,6 +3205,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const wallStopsChaseRules = options.wallStopsChase !== false;
   /** Fomor's "Aerial Defense first" habit is real (`BattleOptions.fomorAerialFirst`). */
   const fomorAerialFirstRules = options.fomorAerialFirst !== false;
+  /** An attacking Fomor in Defensive stays with the biggest group (`BattleOptions.fomorStays`). */
+  const fomorStaysRules = options.fomorStays !== false;
   /** A player's own Krampus fights with his crystal abilities (`BattleOptions.krampusCrystals`). */
   const krampusCrystalsRules = options.krampusCrystals !== false;
   /** A Housing Bunker's defender keeps its wounds at home (`BattleOptions.housedWounds`). */
@@ -4485,6 +4506,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     byCreepId.set(creep.id, creep);
     boostDamage(creep);
     equipChampion(creep, power, at, undefined, lootAura);
+    creep.staysWithGroup = fomorStaysRules && id === FOMOR_ID && stance === "defensive";
     if (habits?.hv !== undefined && hasHabits(id)) {
       // Its Mode's instincts plus that Mode's habits, as the log froze them
       // (champion modes round 2, `habits.ts`), by the row of the log's `hv`;
@@ -8604,7 +8626,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    * `Fomor.findBuffTargets` (`Fomor.as:48-115`): the nearest ally within 1,500
    * that is wounded and not a healer, else the one it already follows while
    * that one is still wounded. It follows that ally; with none, it goes back
-   * to attacking buildings, and with no building left it leaves.
+   * to attacking buildings, and with no building left it leaves. In Defensive
+   * it stays with the biggest group before it does ({@link groupMate}).
    *
    * The ally is looked for among the attackers only: a fight with a defender
    * is issue #195's, which comes first, so `_targetCreep` is never live here.
@@ -8647,11 +8670,83 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     ) {
       followAlly(creep, helper);
     } else {
-      backToBuildings(creep);
-      return;
+      const mate = aerialFirst ? undefined : groupMate(creep);
+      if (!mate) {
+        backToBuildings(creep);
+        return;
+      }
+      creep.helpCreep = mate.id;
+      followAlly(creep, mate);
     }
     creep.support = true;
     creep.hasHelpTarget = true;
+  };
+
+  /** A monster of Fomor's side that can lead him: on the field, still fighting, and no healer. */
+  const leadsFomor = (creep: Creep, other: Creep): boolean =>
+    other !== creep &&
+    !other.friendly &&
+    !other.gone &&
+    other.hp > 0 &&
+    other.behaviour !== "heal" &&
+    other.behaviour !== "retreat";
+
+  /**
+   * Whom a Defensive Fomor stays with while nobody is hurt
+   * ({@link BattleOptions.fomorStays}): the monster within
+   * {@link FOMOR_BUFF_SEARCH} with the most others within
+   * {@link FOMOR_CROWD_RANGE}. A tie keeps the one he already follows, else
+   * goes to the nearest. None for any other champion or Mode, or with no such
+   * monster left.
+   */
+  const groupMate = (creep: Creep): Creep | undefined => {
+    if (!creep.staysWithGroup) return undefined;
+    let best: Creep | undefined;
+    let most = -1;
+    // Nearest first, so the first of a tie is the nearest.
+    const mask = oldStyleTargets(1);
+    for (const hit of index.inRange(FOMOR_BUFF_SEARCH, creep.x, creep.y, mask, creep.id)) {
+      const other = hit.creep;
+      if (!leadsFomor(creep, other)) continue;
+      let round = 0;
+      for (const by of index.inRange(FOMOR_CROWD_RANGE, other.x, other.y, mask, other.id)) {
+        if (leadsFomor(creep, by.creep)) round += 1;
+      }
+      if (round > most || (round === most && other.id === creep.helpCreep)) {
+        best = other;
+        most = round;
+      }
+    }
+    return best;
+  };
+
+  /**
+   * A Fomor with a group keeps up with it: to the monster he follows, or, once
+   * beside it while it fights a building he cannot reach from there, up to
+   * that building. Following alone left him hovering behind it, not shooting.
+   */
+  const closeUp = (creep: Creep, mate: Creep): void => {
+    const aim = mate.targetBuilding >= 0 ? buildingOf(mate.targetBuilding) : null;
+    const beside = screenPxCreepsSquared(creep, mate) < creep.range * creep.range;
+    if (aim && aim.hp > 0 && mate.atTarget && beside) headFor(creep, aim);
+    else followAlly(creep, mate);
+  };
+
+  /**
+   * Whether a Fomor with a group stays on the whole monster he follows, on a
+   * frame he may look again: it can still lead him, no other monster is hurt,
+   * no Aerial Defense comes first, and (every {@link FOMOR_LOOK_FRAMES}) no
+   * other group is bigger.
+   */
+  const keepsGroup = (creep: Creep, mate: Creep): boolean => {
+    if (!creep.staysWithGroup || !leadsFomor(creep, mate)) return false;
+    if (fomorAerialFirst(creep)) return false;
+    const mask = oldStyleTargets(1);
+    for (const hit of index.inRange(FOMOR_BUFF_SEARCH, creep.x, creep.y, mask, creep.id)) {
+      const other = hit.creep;
+      if (!other.gone && other.behaviour !== "heal" && other.hp !== other.maxHp) return false;
+    }
+    return creep.frame % FOMOR_LOOK_FRAMES !== 0 || groupMate(creep) === mate;
   };
 
   /**
@@ -8846,7 +8941,15 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     const reach = range * range;
     const toBuilding = buildingReach(creep);
     const stillSupporting = (): boolean => creep.support && creep.behaviour === "attack";
-    if (frame % FOMOR_LOOK_FRAMES === 0 && !creep.attacking) {
+    // In Defensive with nobody hurt: asked on every frame he may look again.
+    const mate =
+      creep.staysWithGroup && creep.hasHelpTarget ? byCreepId.get(creep.helpCreep) : undefined;
+    const staying =
+      mate !== undefined &&
+      mate.hp === mate.maxHp &&
+      frame % FOMOR_HEALED_FRAMES === 0 &&
+      keepsGroup(creep, mate);
+    if (frame % FOMOR_LOOK_FRAMES === 0 && !creep.attacking && !staying) {
       findBuffTargets(creep);
       if (!stillSupporting()) return;
     }
@@ -8854,7 +8957,11 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       const ally = byCreepId.get(creep.helpCreep);
       if (ally && ally.targetBuilding >= 0) creep.targetBuilding = ally.targetBuilding;
       const allyAim = ally && ally.targetBuilding >= 0 ? buildingOf(ally.targetBuilding) : null;
-      if (!ally || ally.hp <= 0 || (ally.hp === ally.maxHp && frame % FOMOR_HEALED_FRAMES === 0)) {
+      if (
+        !ally ||
+        ally.hp <= 0 ||
+        (ally.hp === ally.maxHp && frame % FOMOR_HEALED_FRAMES === 0 && !staying)
+      ) {
         creep.hasHelpTarget = false;
         creep.attacking = false;
         creep.atTarget = false;
@@ -8867,7 +8974,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
         inBuildingReach(creep, allyAim)
       ) {
         creep.atTarget = true;
-      } else if (!creep.attacking && frame % FOMOR_IDLE_FRAMES === 0) {
+      } else if (!creep.attacking && !staying && frame % FOMOR_IDLE_FRAMES === 0) {
         findBuffTargets(creep);
         if (!stillSupporting()) return;
       } else if (
@@ -8902,6 +9009,10 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       dropSupport(creep);
       findBuffTargets(creep);
       if (!stillSupporting()) return;
+    }
+    // On foot he asks the grid for a way, so less often.
+    if (staying && !creep.atTarget && (creep.flying || frame % FOMOR_LOOK_FRAMES === 0)) {
+      closeUp(creep, mate);
     }
 
     if (!creep.atTarget) {

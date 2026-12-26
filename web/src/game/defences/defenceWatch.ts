@@ -4,7 +4,7 @@ import type { AttackRoster, AttackTarget, SiegeInventory } from "@/game/attack/a
 import { flungOf } from "@/game/attack/attackSave";
 import { RESOURCE_KEYS, parseDefenderForces, type FlingEvent, type ResourceAmounts } from "@/game/combat/rules";
 import manifest from "@/game/combat/rules/MANIFEST.json";
-import { KRAMPUS_BY_LEVEL_RULES, rulesPlay } from "@/game/combat/rules/rulesCompat";
+import { fomorPickedAlone, KRAMPUS_BY_LEVEL_RULES, rulesPlay } from "@/game/combat/rules/rulesCompat";
 
 /**
  * Watch on a defence (issue #362, `docs/design/defence-replays.md` §7):
@@ -85,17 +85,31 @@ export const ownedKrampusFought = (replay: DefenceReplayPayload): boolean => {
   return (defence?.defenderChampions ?? []).some((one) => Number(one.t) === OWNED_KRAMPUS_TYPE);
 };
 
+/** Fomor's champion type (G3). */
+const FOMOR_TYPE = 3;
+
+/** Whether the attacker flung a Fomor in Defensive in the replay. */
+export const defensiveFomorFlung = (replay: DefenceReplayPayload): boolean =>
+  (replay.events ?? []).some((event) => {
+    const champion =
+      event && typeof event === "object" ? (event as { champion?: { t?: unknown; s?: unknown } }).champion : undefined;
+    return Number(champion?.t) === FOMOR_TYPE && champion?.s === "defensive";
+  });
+
 /**
  * {@link defenceRefusal} for a whole run, which also needs a payload this
  * client reads. A replay stamped with rules that fought a player's own
  * Krampus by his level (`KRAMPUS_BY_LEVEL_RULES`, before his crystals, patch
- * 12.4) plays the same here only without him in it.
+ * 12.4) plays the same here only without him in it, and one from before a
+ * Defensive Fomor stayed with his group (patch 13.3) only without such a Fomor.
  */
 export const defenceWatchRefusal = (run: DefenceWatch, ours: string = CLIENT_RULES_VERSION): DefenceRefusal | null => {
   const refusal = defenceRefusal(run.defence, ours) ?? (run.replay?.v === 1 ? null : "update");
   if (refusal) return refusal;
   const byLevel = run.defence.rulesVersion !== ours && KRAMPUS_BY_LEVEL_RULES.includes(run.defence.rulesVersion);
-  return byLevel && ownedKrampusFought(run.replay) ? "update" : null;
+  if (byLevel && ownedKrampusFought(run.replay)) return "update";
+  const alone = run.defence.rulesVersion !== ours && fomorPickedAlone(run.defence.rulesVersion);
+  return alone && defensiveFomorFlung(run.replay) ? "update" : null;
 };
 
 /**

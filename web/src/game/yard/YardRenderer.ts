@@ -104,6 +104,7 @@ import {
 } from "./towerRangeHover";
 import { artUrl } from "../../artUrl";
 import { PRESENT_SCALE, presentArtUrl, presentPicture } from "./presentArt";
+import { freeWorkers } from "./workers";
 
 /**
  * The yard's scene graph: ground, mushrooms, buildings and the selection
@@ -1932,9 +1933,15 @@ export class YardRenderer {
     return helped ?? this.buildings.pick(worldX, worldY);
   }
 
-  /** Whether a find under the pointer wins over the building there: the turkeys, drawn in front. */
+  /**
+   * Whether a find under the pointer wins over the building there: the turkeys, drawn in front, and
+   * the Christmas presents, which can stand mostly hidden behind a building that then took every
+   * tap (report 133, 26 Dec 2026). With no worker free a present cannot be picked, so the building
+   * under it still opens.
+   */
   get findsOnTop(): boolean {
-    return this.turkeysOn;
+    if (this.turkeysOn) return true;
+    return this.season === "christmas" && this.present !== null && !!this.yard && freeWorkers(this.yard) > 0;
   }
 
   /** The mushroom under a world point in the isometric yard, or null. */

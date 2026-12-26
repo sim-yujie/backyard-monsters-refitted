@@ -134,8 +134,15 @@ describe("chat.css: only the room gives way, and a strip never spills out of the
     );
   });
 
-  it("with a player's strip up the box scrolls inside its frame at every size", () => {
-    const strip = topRule(chatCss, ":root .chat-box.chat-box--open:has(> .chat-box__player:not([hidden]))");
+  // The ticker chat never clips: its sign and × hang over the frame (player report, 25 Dec 2026).
+  it("with a player's strip up the old box scrolls inside its frame at every size", () => {
+    const strip = topRule(chatCss, ":root .chat-box.chat-box--open:not(.chat-box--ticker):has(> .chat-box__player:not([hidden]))");
     expect(strip).toMatch(/overflow-y:\s*auto/);
+  });
+
+  it("the ticker chat is never clipped, so its sign and × stay in sight", () => {
+    const clips = [...chatCss.matchAll(/([^{}]*):has\(> \.chat-box__player:not\(\[hidden\]\)\)\s*\{([^}]*)\}/g)].filter((rule) => rule[2]!.includes("overflow"));
+    expect(clips).toHaveLength(2);
+    for (const rule of clips) expect(rule[1]).toContain(":not(.chat-box--ticker)");
   });
 });

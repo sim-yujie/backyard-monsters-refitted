@@ -23,7 +23,7 @@ const ADMIN = "/api/:apiVersion/admin";
 export type TicketStatus = "new" | "working" | "fixed" | "wontfix";
 export const TICKET_STATUSES: readonly TicketStatus[] = ["new", "working", "fixed", "wontfix"];
 
-export type BugFilter = "all" | "open" | "closed";
+export type BugFilter = "all" | "open" | "closed" | "replies";
 export type ErrorSource = "browser" | "server";
 export type DashboardSection = "health" | "backups" | "errors" | "bugs";
 
@@ -484,8 +484,9 @@ export const fetchHealth = (): Promise<Envelope<AdminHealthReport>> => adminGet(
 export const fetchBugReports = (
   filter: BugFilter | TicketStatus,
   before?: number,
+  limit = 30,
 ): Promise<Envelope<{ reports: BugReportSummary[]; nextBefore: number | null }>> =>
-  adminGet(`${ADMIN}/bugreports`, { filter, before, limit: 30 });
+  adminGet(`${ADMIN}/bugreports`, { filter, before, limit });
 
 export const fetchBugReport = (id: number): Promise<Envelope<{ report: BugReportDetail }>> =>
   adminGet(`${ADMIN}/bugreports/${id}`);

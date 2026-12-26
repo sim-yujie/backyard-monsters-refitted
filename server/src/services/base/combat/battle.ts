@@ -344,7 +344,7 @@ const FOMOR_AERIAL_FIRST_RULES: readonly string[] = ["e44cabcd987c9e9c", "70195a
  * gate would let its attacks fight him by crystals. When a later change moves
  * the version again, list the one it replaces here.
  */
-const KRAMPUS_CRYSTALS_RULES: readonly string[] = ["360e219400be7aa3", "9a8915907a969c6d", "6911a2cd02932ea0"];
+const KRAMPUS_CRYSTALS_RULES: readonly string[] = ["360e219400be7aa3", "9a8915907a969c6d", "6911a2cd02932ea0", "263b5454c9a18c59"];
 
 /**
  * The older rules versions under which a Housing Bunker's defender that walks
@@ -355,7 +355,7 @@ const KRAMPUS_CRYSTALS_RULES: readonly string[] = ["360e219400be7aa3", "9a891590
  * read "or a compatible one", since 12.3's and 12.4's stay compatible. When a
  * later change moves the version again, list the one it replaces here.
  */
-const HOUSED_WOUNDS_RULES: readonly string[] = ["9a8915907a969c6d", "6911a2cd02932ea0"];
+const HOUSED_WOUNDS_RULES: readonly string[] = ["9a8915907a969c6d", "6911a2cd02932ea0", "263b5454c9a18c59"];
 
 /**
  * The older rules versions under which an outpost already gives only what its
@@ -367,8 +367,10 @@ const HOUSED_WOUNDS_RULES: readonly string[] = ["9a8915907a969c6d", "6911a2cd029
  * change moves the version again, list the one it replaces here.
  * `6911a2cd02932ea0`, in all three lists, is beta 13's before its Christmas
  * present's giants (`RaidEvent.giant`).
+ * `263b5454c9a18c59`, in all three lists, is beta 13's to 13.2's, which a
+ * Defensive Fomor staying with his group (patch 13.3) replaced.
  */
-const OUTPOST_BANK_RULES: readonly string[] = ["9a8915907a969c6d", "6911a2cd02932ea0"];
+const OUTPOST_BANK_RULES: readonly string[] = ["9a8915907a969c6d", "6911a2cd02932ea0", "263b5454c9a18c59"];
 
 /**
  * The older rules versions that already fight Krallen by patch 8.6's rules
@@ -456,6 +458,11 @@ export const battleReplayInput = ({
   // under these rules or `FOMOR_AERIAL_FIRST_RULES`; one started under any
   // older ones replays with the habit as the nudge it was.
   const fomorAerialFirst = rulesNow || stampIn(FOMOR_AERIAL_FIRST_RULES);
+  // A Defensive Fomor stays with his group (patch 13.3): only an attack started
+  // under exactly these rules; every older version, the compatible ones
+  // included, had him pick his own building. When a later change moves the
+  // version again, list the one it replaces, as the lists above do.
+  const fomorStays = session?.rules === RULES_VERSION;
   // A player's own Krampus by his crystals (patch 12.4): only an attack started
   // under exactly these rules or `KRAMPUS_CRYSTALS_RULES`; any other, 12.3's
   // compatible one included, fights him by his level, as it was fought.
@@ -541,6 +548,9 @@ export const battleReplayInput = ({
     // Fomor goes for a standing Aerial Defense first when he has the habit
     // (patch 11.4) only in an attack started under these rules.
     fomorAerialFirst,
+    // A Defensive Fomor stays with the biggest group while nobody is hurt
+    // (patch 13.3) only in an attack started under these rules.
+    fomorStays,
     // A player's own Krampus fights with the abilities his crystals unlocked
     // (patch 12.4) only in an attack started under these rules.
     krampusCrystals,

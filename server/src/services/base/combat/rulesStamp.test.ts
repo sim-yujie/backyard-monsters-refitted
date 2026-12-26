@@ -13,10 +13,11 @@ mock.module("../../../utils/logger.js", () => ({
   logger: { info, warn: mock(() => {}), error: mock(() => {}), debug: mock(() => {}) },
 }));
 
-const { requirePageRules, pageMayAttack, stampPlays, stampOf, startedOnOldPage, stampForLog, RULES_FIELD } = await import(
+const { knowsBrukkargPowers, requirePageRules, pageMayAttack, stampPlays, stampOf, startedOnOldPage, stampForLog, RULES_FIELD } = await import(
   "./rulesStamp.js"
 );
 const { RULES_VERSION } = await import("../../defences/rulesVersion.js");
+const { COMPATIBLE_RULES_VERSIONS } = await import("../../../game-rules/combat/rulesCompat.js");
 const { newAttackSession, parseAttackSession, serialiseAttackSession } = await import("../attackSession.js");
 
 const ctx = { ip: "127.0.0.1" } as unknown as Context;
@@ -125,22 +126,22 @@ describe("a beta 10, patch 10.1 or patch 10.2 page after Korath's Breath of Fire
     expect(stampPlays(KEPT, RULES_VERSION, [KEPT])).toBe(true);
   });
 
-  test("the Goo Jam (beta 13): 12.6's battles still play and its page may go on attacking, without the goo row", () => {
+  test("the Goo Jam (beta 13): 12.6's battles still play and its page reloads before an attack since patch 13.3", () => {
     const BETA_12_6 = "9a8915907a969c6d";
     expect(RULES_VERSION).not.toBe(BETA_12_6);
     expect(stampPlays(BETA_12_6)).toBe(true);
     expect(startedOnOldPage(BETA_12_6)).toBe(false);
-    expect(pageMayAttack(BETA_12_6)).toBe(true);
+    expect(pageMayAttack(BETA_12_6)).toBe(false);
   });
 
-  test("Brukkarg War's powers (beta 13): the older pages may attack everything but his yards", () => {
+  test("Brukkarg War's powers (beta 13): the older pages reload before any attack since patch 13.3", () => {
     const ctx = { ip: "127.0.0.1" } as never;
     const user = { userid: 1, username: "raider" };
     for (const old of ["6911a2cd02932ea0", "9a8915907a969c6d"]) {
       expect(stampPlays(old)).toBe(true);
       expect(startedOnOldPage(old)).toBe(false);
-      expect(pageMayAttack(old)).toBe(true);
-      for (const other of ["906", "1234", undefined]) expect(() => requirePageRules(ctx, user, old, "base/load", other)).not.toThrow();
+      expect(pageMayAttack(old)).toBe(false);
+      for (const other of ["906", "1234", undefined]) expect(() => requirePageRules(ctx, user, old, "base/load", other)).toThrow();
       expect(() => requirePageRules(ctx, user, old, "base/load", "903")).toThrow();
     }
     // The page before the bonus yards would fight them without his powers.
@@ -149,6 +150,18 @@ describe("a beta 10, patch 10.1 or patch 10.2 page after Korath's Breath of Fire
       expect(() => requirePageRules(ctx, user, RULES_VERSION, "base/load", bonus)).not.toThrow();
     }
     expect(() => requirePageRules(ctx, user, RULES_VERSION, "base/load", "903")).not.toThrow();
+  });
+
+  test("a Defensive Fomor stays with his group (patch 13.3): beta 13's battles still play, its page reloads before an attack", () => {
+    const BETA_13 = "263b5454c9a18c59";
+    expect(RULES_VERSION).not.toBe(BETA_13);
+    expect(stampPlays(BETA_13)).toBe(true);
+    expect(startedOnOldPage(BETA_13)).toBe(false);
+    expect(pageMayAttack(BETA_13)).toBe(false);
+    // An attack one started on Brukkarg War's yards keeps his powers.
+    expect(knowsBrukkargPowers(BETA_13)).toBe(true);
+    // No compatible version had him stay with his group, so each page reloads.
+    for (const old of COMPATIBLE_RULES_VERSIONS) expect(pageMayAttack(old)).toBe(false);
   });
 
   test("bug #103 (a hurt defender keeps its health at home): 12.4's battles still play, its page reloads before an attack", () => {
