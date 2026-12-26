@@ -79,7 +79,7 @@ In the Claude Console, also set a **monthly spend limit of $20**. That is a seco
 
 The keys count from the next release or server restart.
 
-First check that the new Privacy Policy is live and the in-game notice about it has been shown.
+First check that the Privacy Policy with Anthropic in its list of services is live (patch 13.4).
 
 1. Open the dashboard: **Player support**, **Discord bot**.
 2. Press **On**.

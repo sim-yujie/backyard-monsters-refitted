@@ -96,8 +96,8 @@ in a fixed form (category, reply name, status, sure, a short note). So the
 worst a crafted report can do is pick a wrong approved reply, for its own
 sender. The model needs Anthropic's 30-day data retention.
 
-**Privacy page:** `web/privacy.html` names Anthropic from patch 13.4 on ("Help
-from AI"). It must be live before the check is first switched to Suggest only,
+**Privacy page:** `web/privacy.html` names Anthropic from patch 13.4 on
+(section 3). It must be live before the check is first switched to Suggest only,
 because that already sends reports.
 
 ## The key
@@ -187,6 +187,6 @@ All use a pretend Claude.
 
 ## Before Suggest only
 
-The privacy page (section 10) promises to announce big changes before they take
-effect. Publish a short in-game announcement and have the new privacy page live
-before choosing **Suggest only**, which already sends reports to Anthropic.
+The privacy page with Anthropic in its list must be live before choosing
+**Suggest only**, which already sends reports to Anthropic. The website's
+changelog for patch 13.4 announces it; no in-game notice (owner, 26 Dec 2026).
