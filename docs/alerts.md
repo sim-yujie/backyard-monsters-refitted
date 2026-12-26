@@ -19,6 +19,8 @@ dashboard (a hidden page on the game page, `/admin`) shows the server's health.
 | Each chat-filter flag (at most 10 an hour, the rest summed up) | the chat server, when the chat filter stores a flag (`alertChatFlag`, `chat/chatWatch.ts`) | `/admin#moderation?player=<id>` |
 | Each player's chat report (at most 30 an hour, the rest summed up) | the game server, when it saves one | `/admin#moderation?player=<id>` |
 | A brand-new account (joined in the last hour) uploading a profile photo (at most 10 an hour) | the game server, when it saves the photo | `/admin#moderation?player=<id>` |
+| This month's $20 for Claude is used up (once a month) | the Discord bot, when it wants to ask Claude something | `/admin#suggestions` |
+| The Discord bot stopped for good (key refused, message reading not switched on) | the Discord bot, once per start | none |
 | Daily summary of yesterday (not a problem; once a day) | the game server, just after 00:00 UTC (08:00 SGT) | `/admin#bugs`, or `#health` on a day without reports |
 
 The daily summary (`services/alerts/dailySummary.ts`) has yesterday's new and

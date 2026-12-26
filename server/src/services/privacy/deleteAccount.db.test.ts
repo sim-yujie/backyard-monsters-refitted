@@ -479,7 +479,11 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
 
   test("a kept thread goes once the player on its other side is deleted too", async () => {
     const { pq, qr } = await world();
+    // A suggestion they posted on Discord stays, without their Discord id.
+    await sql(`UPDATE bym."user" SET discord_id = '910000000000000077' WHERE username = 'zz_del_p'`);
+    await sql(`INSERT INTO bym.discord_suggestion (thread_id, title, author_id, posted_at) VALUES ('zz_del', 'An idea', '910000000000000077', now())`);
     await deleteAccount(orm.em, store.redis, await findAccount(orm.em, "zz_del_p"));
+    expect(await one(`DELETE FROM bym.discord_suggestion WHERE thread_id = 'zz_del' RETURNING author_id`)).toEqual({ author_id: null });
 
     const q = await findAccount(orm.em, "zz_del_q");
     const plan = await planAccountDeletion(orm.em, store.redis, q);

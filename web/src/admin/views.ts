@@ -52,6 +52,9 @@ export const VIEWS = [
   ["chatfilter", "Chat filter", "moderation"],
   ["modmail", "Moderator mail", "moderation"],
   ["bugs", "Bug reports", "support"],
+  // The Discord bot (owner 26 Dec 2026): players' suggestions, then its switch and the tickets that are no bugs.
+  ["suggestions", "Suggestions", "support"],
+  ["discord", "Discord bot", "support"],
   ["shiny", "Give Shiny", "support"],
   ["chat", "Game chat", "support"],
   // The service account (owner 22 Dec 2026): its switch, what it left for the owner and everything it did.
@@ -75,7 +78,7 @@ export type ViewId = (typeof VIEWS)[number][0];
  * three tabs and More.
  */
 export const MORE_VIEWS: ReadonlySet<ViewId> = new Set<ViewId>(["attacks", "moderators", "chatfilter", "modmail"]);
-export const PHONE_MORE_VIEWS: ReadonlySet<ViewId> = new Set<ViewId>(["photos", "find", "watch"]);
+export const PHONE_MORE_VIEWS: ReadonlySet<ViewId> = new Set<ViewId>(["photos", "find", "watch", "discord", "shiny", "chat", "service"]);
 
 /** Older addresses, and page names that are not a view themselves. */
 const ALIASES: Readonly<Record<string, ViewId>> = {

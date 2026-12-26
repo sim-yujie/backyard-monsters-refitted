@@ -328,6 +328,8 @@
   /* A thin bar that is always there when the list scrolls (neon, round 2). */
   scrollbar-width: thin;
   scrollbar-color: rgb(255 255 255 / 40%) transparent;
+  /* Chrome: a cut row (`content-visibility` below) would take taps outside the list (see emoji.css). */
+  clip-path: inset(0);
 }
 
 .yard-switcher__rows::-webkit-scrollbar {

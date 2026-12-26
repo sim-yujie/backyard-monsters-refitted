@@ -118,7 +118,7 @@ describe("with a country room", () => {
     expect(lineTexts()).toEqual(["[12] p6kumusta"]);
     expect(rule().hidden).toBe(true);
     expect(tabs().map((tab) => tab.getAttribute("aria-selected"))).toEqual(["false", "true"]);
-    const input = box.element.querySelector<HTMLInputElement>(".chat-box__input")!;
+    const input = box.element.querySelector<HTMLTextAreaElement>(".chat-box__input")!;
     expect(input.placeholder).toBe("Say something to Philippines…");
   });
 
@@ -135,7 +135,7 @@ describe("with a country room", () => {
     mount(true);
     box.setOpen(true);
     tabs()[1]!.click();
-    const input = box.element.querySelector<HTMLInputElement>(".chat-box__input")!;
+    const input = box.element.querySelector<HTMLTextAreaElement>(".chat-box__input")!;
     input.value = "kumusta po";
     box.element.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
     expect(socket.sent.at(-1)).toEqual({ type: "say", channel: PH, message: "kumusta po" });

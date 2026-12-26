@@ -230,6 +230,23 @@ describe("a bug report", () => {
     expect(view.element.querySelector("form.award")).toBeNull();
   });
 
+  it("shows a Discord ticket's report with its link and pictures, and no way to write or give Shiny", async () => {
+    const discord = { url: "https://discord.com/channels/1/2", pictures: "A black map.", sure: false, openedAt: null, changedAt: null, closedAt: null };
+    const { view } = await open(detail({ userid: null, username: null, source: "discord", cannotReply: "discord", discord }));
+    await view.show(7);
+    expect(view.element.querySelector(".discord-open")?.getAttribute("href")).toBe(discord.url);
+    expect(view.element.textContent).toContain("A black map.");
+    expect(view.element.textContent).toContain("not sure this is a bug");
+    expect(view.element.textContent).not.toContain("Signed out");
+    expect(view.element.querySelector("#reply-text")).toBeNull();
+    expect(view.element.querySelector("form.award")).toBeNull();
+    // Its ticket gone from Discord, the short summary stays without a link.
+    const gone = await open(detail({ userid: null, username: null, source: "discord", cannotReply: "discord", discord: { ...discord, url: null, pictures: "" } }));
+    await gone.view.show(7);
+    expect(gone.view.element.querySelector(".discord-open")).toBeNull();
+    expect(gone.view.element.textContent).toContain("deleted on Discord");
+  });
+
   it("gives Shiny from the report, shows it there and tells the Shiny log", async () => {
     const { view, said } = await open(detail());
     await view.show(7);
