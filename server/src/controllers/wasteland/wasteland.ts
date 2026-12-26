@@ -22,6 +22,7 @@ import {
   markHelpsSeen,
   markThanksSeen,
   markKrampusClaimed,
+  helpsPaidToday,
   paidHelps,
   readWasteland,
   writeWasteland,
@@ -73,14 +74,15 @@ export const wastelandState: KoaController = async (ctx) => {
   const [chain, stored] = await Promise.all([readFrostChain(em, ownerId), readWasteland(em, ownerId)]);
   const record = window ? wastelandInRun(stored, window) : stored;
   if (owner && !record.call) throw wastelandRefusedErr("noCall");
-  const [calls, helped, thanks] = window
+  const [calls, helped, thanks, paidToday] = window
     ? await Promise.all([
         owner ? [] : friendCalls(em, user.userid, window.startsAt),
         owner ? [] : paidHelps(em, user.userid, window.startsAt, window.helperMinDamage),
         // The player's own thank-you notes (patch 11.10); the room shows them on the player's own map.
         owner ? [] : helperThanks(em, user.userid, window.startsAt, window.helperMinDamage),
+        helpsPaidToday(em, user.userid, now, window.daySeconds),
       ])
-    : [[], [], []];
+    : [[], [], [], 0];
   // The "who helped" note offers fame for a friend who can get it now (beta 13).
   const unseen = helped.flatMap((help) => (help.seen || help.userid === undefined ? [] : [help.userid]));
   const gives = await fameGives(em, user.userid, unseen, new Date(now * 1000));
@@ -88,7 +90,7 @@ export const wastelandState: KoaController = async (ctx) => {
     !help.seen && help.userid !== undefined && gives.get(help.userid)?.can === true ? { ...help, fame: true } : help
   );
   ctx.status = Status.OK;
-  const view = wastelandView({ window, now, chain, record, owner, friendCalls: calls, helped: offered, thanks });
+  const view = wastelandView({ window, now, chain, record, owner, friendCalls: calls, helped: offered, thanks, helpsPaidToday: paidToday });
   // A friend's: their called yard alone (owner, 16 Dec 2026).
   ctx.body = { error: 0, ...(owner ? friendCallView(view) : view) };
 };
