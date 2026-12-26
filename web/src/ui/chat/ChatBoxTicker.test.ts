@@ -214,7 +214,7 @@ describe("the open dock", () => {
       mount([wire(5, "hello", 1)]);
       tab().click();
       expect(box.element.dataset["sheet"]).toBe("half");
-      box.element.querySelector<HTMLInputElement>(".chat-box__input")!.dispatchEvent(new FocusEvent("focus"));
+      box.element.querySelector<HTMLTextAreaElement>(".chat-box__input")!.dispatchEvent(new FocusEvent("focus"));
       expect(box.sheetHeight).toBe("full");
       box.setOpen(false);
       expect(box.element.dataset["sheet"]).toBe("half");

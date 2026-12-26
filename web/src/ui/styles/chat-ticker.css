@@ -776,18 +776,29 @@
 :root section.chat-box.chat-box--ticker .chat-box__input {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 40px;
-  padding: 0 12px;
+  /* One line's height here; the box grows by --tk-input-more, then its words scroll. */
+  --tk-input-height: 40px;
+  --tk-input-more: 60px;
+  box-sizing: border-box;
+  min-height: var(--tk-input-height);
+  max-height: calc(var(--tk-input-height) + var(--tk-input-more));
+  margin: 0;
+  padding: calc((var(--tk-input-height) - 23px) / 2) 12px;
   border: 1.5px solid var(--tk-input-border);
   border-radius: 8px;
   background: var(--tk-input-bg);
   color: var(--tk-input-text);
   font-family: var(--tk-body);
   font-size: 15px;
+  line-height: 20px;
   text-shadow: none;
+  resize: none;
+  scrollbar-width: none;
 }
 
 :root section.chat-box.chat-box--ticker .chat-box__input::placeholder {
+  overflow: hidden;
+  white-space: nowrap;
   color: var(--tk-placeholder);
   opacity: 1;
 }
@@ -819,7 +830,7 @@
   }
 
   :root section.chat-box.chat-box--ticker .chat-box__input {
-    min-height: 44px;
+    --tk-input-height: 44px;
     font-size: 16px;
   }
 
@@ -1258,7 +1269,7 @@ html[data-hud="new"][data-skin]:not(#_) section.chat-box.chat-box--ticker.chat-b
 
   /* A finger's composer: 48 px, words at 16 px (no zoom), Send as tall. */
   :root section.chat-box.chat-box--ticker .chat-box__input {
-    min-height: 48px;
+    --tk-input-height: 48px;
   }
 
   :root section.chat-box.chat-box--ticker .chat-box__send {
@@ -1395,7 +1406,8 @@ html[data-hud="new"][data-skin]:not(#_) section.chat-box.chat-box--ticker.chat-b
   }
 
   :root section.chat-box.chat-box--ticker.chat-box--open .chat-box__input {
-    min-height: 38px;
+    --tk-input-height: 38px;
+    --tk-input-more: 20px;
   }
 
   /* A picked player's strip is one row, their name and then the pictures. */
@@ -1478,7 +1490,7 @@ html[data-hud="new"][data-skin]:not(#_) section.chat-box.chat-box--ticker.chat-b
     gap: 2px;
   }
 
-  :root section.chat-box.chat-box--ticker.chat-box--typing :is(.chat-box__input, .chat-box__send) {
+  :root section.chat-box.chat-box--ticker.chat-box--typing .chat-box__send {
     min-height: 40px;
   }
 }
