@@ -105,6 +105,10 @@ export interface BugReportSummary {
   hasNotes: boolean;
   /** The player's answers in the report's mail thread not opened yet. */
   unreadReplies: number;
+  /** `discord`: from a Discord ticket (`discordBot.ts`); it has no player and is answered there. */
+  source?: "game" | "discord";
+  /** Its Discord ticket has something new since the owner last opened it. */
+  discordNews?: boolean;
 }
 
 export interface TicketChange {
@@ -125,7 +129,7 @@ export interface SupportMessage {
 }
 
 /** Why the owner cannot write to a report's player in the game. */
-export type NoReplyReason = "signedOut" | "noPlayer";
+export type NoReplyReason = "signedOut" | "noPlayer" | "discord";
 
 export interface ShinyAwardView {
   id: number;
@@ -175,6 +179,16 @@ export interface BugReportDetail extends Omit<BugReportSummary, "preview" | "unr
   changes: TicketChange[];
   thread: SupportMessage[];
   cannotReply: NoReplyReason | null;
+  /** Set for a report from a Discord ticket. */
+  discord?: {
+    /** Null once the ticket was deleted on Discord. */
+    url: string | null;
+    pictures: string;
+    sure: boolean;
+    openedAt: string | null;
+    changedAt: string | null;
+    closedAt: string | null;
+  } | null;
   awards: ShinyAwardView[];
 }
 

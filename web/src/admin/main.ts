@@ -53,7 +53,9 @@ import { ShinyView } from "./shiny";
 import { EventsView, liveLine, type EventsCalls } from "./events";
 import { fetchLive, type LiveSummary } from "./eventsApi";
 import { MaintenanceView } from "./maintenance";
+import { DiscordBotView } from "./discordBot";
 import { ServiceAccountView } from "./serviceAccount";
+import { SuggestionsView } from "./suggestions";
 import { MonstersView } from "./monsters";
 import { applyTheme, readTheme, themePicker } from "./theme";
 import {
@@ -292,6 +294,15 @@ class Dashboard {
   private readonly telegramBridge = new TelegramBridgeView({ say: (message) => this.say(message) });
   /** The Pepe emojis' switch, last on the Chat page (`pepeEmojis.ts`). */
   private readonly pepeEmojis = new PepeEmojisView({ say: (message) => this.say(message) });
+  /** Players' suggestions from Discord (`suggestions.ts`), and the bot that reads them (`discordBot.ts`). */
+  private readonly suggestions = new SuggestionsView({
+    say: (message) => this.say(message),
+    onFilter: (show) => history.replaceState(null, "", viewHash("suggestions", { show })),
+  });
+  private readonly discord = new DiscordBotView({
+    say: (message) => this.say(message),
+    onSwitch: () => void this.suggestions.refresh(),
+  });
   /** The service account: its switch, what waits for the owner and its log (`serviceAccount.ts`). */
   private readonly service = new ServiceAccountView({
     say: (message) => this.say(message),
@@ -495,6 +506,8 @@ class Dashboard {
       bugs: section("bugs"),
       shiny: section("shiny"),
       chat: section("chat"),
+      suggestions: section("suggestions"),
+      discord: section("discord"),
       service: section("service"),
       announcements: section("announcements"),
       serverfund: section("serverfund"),
@@ -517,6 +530,8 @@ class Dashboard {
     replace(this.sections.modmail.body, this.modMail.element);
     replace(this.sections.chat.body, this.chat.element, this.telegramBridge.element, this.pepeEmojis.element);
     replace(this.sections.shiny.body, this.shiny.element);
+    replace(this.sections.suggestions.body, this.suggestions.element);
+    replace(this.sections.discord.body, this.discord.element);
     replace(this.sections.service.body, this.service.element);
     replace(this.sections.announcements.body, this.announcements.element);
     replace(this.sections.serverfund.body, this.serverFund.element);
@@ -618,6 +633,7 @@ class Dashboard {
       void this.loadLive();
       // A run that has started becomes locked: the open Events page reads again (not while a sheet is open).
       if (this.view === "service") void this.service.refresh();
+      if (this.view === "discord") void this.discord.refresh();
       if (this.view === "bugs") void this.bugs.poll();
       if (this.view === "events" && this.eventsRead && !this.events.hasSheet) void this.events.refresh();
     }, HEALTH_REFRESH_MS);
@@ -665,6 +681,8 @@ class Dashboard {
       route.view === "events" ? this.readEvents(route.params) : Promise.resolve(),
       this.maintenance.refresh(),
       this.service.refresh(),
+      route.view === "suggestions" ? this.suggestions.show(route.params) : Promise.resolve(),
+      route.view === "discord" ? this.discord.refresh() : Promise.resolve(),
     ]);
   }
 
@@ -674,6 +692,8 @@ class Dashboard {
     this.show(route.view, route.params);
     if (route.view === "bugs") void this.bugs.show(route.bug, route.params);
     if (route.view === "moderation") void this.queue.show(route.params);
+    if (route.view === "suggestions") void this.suggestions.show(route.params);
+    if (route.view === "discord") void this.discord.refresh();
     if (route.view === "attacks") void this.attacks.show(route.params);
     if (route.view === "monsters") void this.monsters.show();
     // The live feed is open only while its tab is.
@@ -803,6 +823,8 @@ class Dashboard {
       this.eventsRead ? this.events.refresh() : Promise.resolve(),
       this.maintenance.refresh(),
       this.service.refresh(),
+      this.suggestions.refresh(),
+      this.discord.refresh(),
       this.monsters.reload(),
     ]);
     this.refreshButton.classList.remove("is-busy");

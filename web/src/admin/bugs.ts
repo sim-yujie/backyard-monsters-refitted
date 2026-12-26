@@ -13,6 +13,7 @@ import {
   type TicketChange,
   type TicketStatus,
 } from "./api";
+import { discordLink } from "./discordBot";
 import { h, replace, type Child } from "./dom";
 import { ago, count, dateTime, statusWord } from "./format";
 import { icon } from "./icons";
@@ -125,8 +126,8 @@ export const threadView = (thread: readonly SupportMessage[], playerName: string
       );
 
 /** Who sent it, as the list and the report show it. */
-export const sender = (report: Pick<BugReportSummary, "userid" | "username">): string =>
-  report.userid === null ? "Signed out" : `${report.username ?? "?"} (#${report.userid})`;
+export const sender = (report: Pick<BugReportSummary, "userid" | "username" | "source">): string =>
+  report.source === "discord" ? "Discord ticket" : report.userid === null ? "Signed out" : `${report.username ?? "?"} (#${report.userid})`;
 
 export interface BugsOptions {
   /** Called when a report is opened or closed, to put it in the address. */
@@ -177,6 +178,8 @@ export const bugRow = (report: BugReportSummary, open: (id: number) => void, cur
                 report.unreadReplies === 1 ? "New reply" : `${count(report.unreadReplies)} new replies`,
               )
             : null,
+          report.source === "discord" ? h("span", { class: "chip discord-kind" }, "Discord") : null,
+          report.discordNews ? h("span", { class: "chip chip-info" }, "News") : null,
           h("span", { class: "row-when" }, ago(report.createdAt)),
         ),
         h("span", { class: "row-title" }, report.preview || "(no text)"),
@@ -265,7 +268,7 @@ export class BugsView {
     const shown = this.shown;
     if (id === null || shown?.id !== id || this.isTyping()) return;
     const row = this.reports.find((r) => r.id === id);
-    if (row && row.unreadReplies === 0 && row.status === shown.status) return;
+    if (row && row.unreadReplies === 0 && !row.discordNews && row.status === shown.status) return;
     try {
       const { report } = await fetchBugReport(id);
       if (this.openId !== id || this.shown !== shown || this.isTyping()) return;
@@ -273,6 +276,7 @@ export class BugsView {
       const news =
         report.status !== shown.status ||
         report.thread.length !== shown.thread.length ||
+        report.discord?.changedAt !== shown.discord?.changedAt ||
         report.ownerNotes !== shown.ownerNotes;
       if (news) this.renderReport(report);
     } catch {
@@ -290,8 +294,8 @@ export class BugsView {
 
   /** Report `id` was opened: its answers are read, here and in the page's counts. */
   private answersRead(id: number): void {
-    if (!this.reports.some((r) => r.id === id && r.unreadReplies > 0)) return;
-    this.reports = this.reports.map((r) => (r.id === id ? { ...r, unreadReplies: 0 } : r));
+    if (!this.reports.some((r) => r.id === id && (r.unreadReplies > 0 || r.discordNews))) return;
+    this.reports = this.reports.map((r) => (r.id === id ? { ...r, unreadReplies: 0, discordNews: false } : r));
     this.renderList();
     this.options.onChanged?.();
   }
@@ -554,10 +558,10 @@ export class BugsView {
       ["Reply to", report.contactEmail],
       ["Where in the game", report.screen],
       ["Device", report.device],
-      ["Browser", report.browser],
+      ["Browser", report.source === "discord" ? null : report.browser],
       ["Screen size", report.screenSize],
       ["Game version", report.gameVersion],
-      ["Also emailed to you", report.emailedAt ? dateTime(report.emailedAt) : "no"],
+      ["Also emailed to you", report.source === "discord" ? null : report.emailedAt ? dateTime(report.emailedAt) : "no"],
     ];
 
     const pictures = h("div", { class: "pictures" });
@@ -612,8 +616,9 @@ export class BugsView {
         ),
         h("blockquote", { class: "message" }, report.message || "(no text)"),
         report.hasScreenshot || report.hasPicture ? pictures : null,
+        this.discordBlock(report),
         h("div", { class: "report-block" }, h("h4", {}, "Status"), statusButtons),
-        this.conversation(report, draft),
+        report.source === "discord" ? null : this.conversation(report, draft),
         this.shinyBlock(report, draft),
         h(
           "div",
@@ -630,7 +635,7 @@ export class BugsView {
         h(
           "div",
           { class: "report-block" },
-          h("h4", {}, "About the player's game"),
+          h("h4", {}, report.source === "discord" ? "About this report" : "About the player's game"),
           h(
             "dl",
             { class: "facts" },
@@ -638,7 +643,7 @@ export class BugsView {
               .filter(([, value]) => value)
               .flatMap(([name, value]) => [h("dt", {}, name), h("dd", {}, value)]),
           ),
-          technical(
+          report.source === "discord" ? null : technical(
             `Technical details${report.errors.length ? ` (${report.errors.length} game errors)` : ""}`,
             report.errors.length
               ? h("ol", { class: "code-list" }, ...report.errors.map((e) => h("li", {}, e)))
@@ -667,6 +672,34 @@ export class BugsView {
               )
             : h("p", { class: "note" }, "No changes yet."),
         ),
+      ),
+    );
+  }
+
+  /** For a report from a Discord ticket: the way there, and what its pictures show. The owner answers on Discord. */
+  private discordBlock(report: BugReportDetail): HTMLElement | null {
+    const { discord } = report;
+    if (!discord) return null;
+    return h(
+      "div",
+      { class: "report-block" },
+      h("h4", {}, "Discord ticket"),
+      discord.url
+        ? h("p", {}, discordLink(discord.url, "Open the ticket on Discord", "button discord-open"))
+        : h("p", { class: "note" }, "The ticket was deleted on Discord. Only this short summary is kept."),
+      discord.pictures ? h("p", {}, h("strong", {}, "Its pictures show: "), discord.pictures) : null,
+      h(
+        "p",
+        { class: "note" },
+        [
+          "The text above is Claude's summary, not the player's own words.",
+          discord.sure ? null : "Claude is not sure this is a bug.",
+          discord.closedAt ? `The ticket was closed ${ago(discord.closedAt)}.` : null,
+          discord.changedAt ? `Last read ${ago(discord.changedAt)}.` : null,
+          "Answer the player on Discord.",
+        ]
+          .filter(Boolean)
+          .join(" "),
       ),
     );
   }
