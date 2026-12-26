@@ -78,7 +78,7 @@ export type ViewId = (typeof VIEWS)[number][0];
  * three tabs and More.
  */
 export const MORE_VIEWS: ReadonlySet<ViewId> = new Set<ViewId>(["attacks", "moderators", "chatfilter", "modmail"]);
-export const PHONE_MORE_VIEWS: ReadonlySet<ViewId> = new Set<ViewId>(["photos", "find", "watch", "shiny", "chat", "service"]);
+export const PHONE_MORE_VIEWS: ReadonlySet<ViewId> = new Set<ViewId>(["photos", "find", "watch", "discord", "shiny", "chat", "service"]);
 
 /** Older addresses, and page names that are not a view themselves. */
 const ALIASES: Readonly<Record<string, ViewId>> = {

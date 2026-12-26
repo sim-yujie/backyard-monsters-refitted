@@ -4555,6 +4555,7 @@ tbody th {
 
 .subnav .more-phone,
 .subnav .more-dot,
+.subnav-more.is-phone-only,
 .subnav-menu .is-phone-only {
   display: none;
 }
@@ -4575,6 +4576,10 @@ tbody th {
 
   .subnav-menu .is-phone-only {
     display: inline-flex;
+  }
+
+  .subnav-more.is-phone-only {
+    display: block;
   }
 
   .subnav-more.is-phone-current > .subnav-more-button {

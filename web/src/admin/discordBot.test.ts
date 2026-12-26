@@ -39,7 +39,7 @@ const post = (threadId: string, over: Partial<SuggestionPost> = {}): SuggestionP
   archived: false,
   reactions: 2,
   state: "read",
-  suggested: { status: "already_exists", reason: "Release notes say so.", version: "beta 9" },
+  suggested: { status: "already_exists", reason: "Release notes say so.", version: "9" },
   ...over,
 });
 

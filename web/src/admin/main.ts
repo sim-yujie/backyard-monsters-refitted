@@ -449,7 +449,7 @@ class Dashboard {
         ? h(
             "details",
             {
-              class: `subnav-more${MORE_VIEWS.has(id) ? " is-current" : ""}${later.includes(id) ? " is-phone-current" : ""}`,
+              class: `subnav-more${MORE_VIEWS.has(id) ? " is-current" : ""}${later.includes(id) ? " is-phone-current" : ""}${later.some((view) => MORE_VIEWS.has(view)) ? "" : " is-phone-only"}`,
             },
             h(
               "summary",

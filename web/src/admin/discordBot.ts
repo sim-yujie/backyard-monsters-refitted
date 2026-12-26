@@ -226,6 +226,7 @@ export class DiscordBotView {
     const share = Math.min(100, (bot.spent.all / bot.spent.limit) * 100);
     const fill = h("span", { class: `meter-fill meter-${share >= 100 || bot.live?.halt === "limit" ? "bad" : share >= 80 ? "warn" : "ok"}` });
     fill.style.width = `${share}%`;
+    const other = bot.spent.all - bot.spent.bot;
     const waiting = [
       bot.waiting.tickets ? plural(bot.waiting.tickets, "ticket") : null,
       bot.waiting.suggestions ? plural(bot.waiting.suggestions, "suggestion") : null,
@@ -245,13 +246,13 @@ export class DiscordBotView {
             "span",
             {},
             h("span", { class: "meter", attrs: { "aria-hidden": "true" } }, fill),
-            `${dollars(bot.spent.bot)} by this bot, the rest by the service account`,
+            other >= 0.005 ? `${dollars(bot.spent.bot)} this bot, ${dollars(other)} service account` : "All of it by this bot",
           ),
         ),
         figure(
           "Discord",
           !line ? "Not connected" : { connected: "Connected", connecting: "Connecting", down: "Connecting again", refused: "Refused" }[line.state],
-          line?.lastEventAt ? `Last news ${ago(line.lastEventAt, this.now())}` : undefined,
+          line?.lastEventAt ? `Last activity ${ago(line.lastEventAt, this.now())}` : undefined,
         ),
         figure("Still to read", waiting.length ? waiting.join(", ") : "Nothing", line?.listing ? "Going through the whole list now" : undefined),
         figure("Last read", line?.lastReadAt ? ago(line.lastReadAt, this.now()) : "Not since it started"),
@@ -268,7 +269,7 @@ export class DiscordBotView {
         "h2",
         { class: "section-title", attrs: { id: "discord-tickets-title" } },
         "Other tickets",
-        open ? h("span", { class: "count" }, `${count(open)}${this.moreTickets ? "+" : ""}`, h("span", { class: "sr-only" }, " open")) : null,
+        open ? h("span", { class: "badge blue" }, `${count(open)}${this.moreTickets ? "+" : ""} open`) : null,
       ),
       h("p", { class: "hint" }, "Discord tickets that are not bugs. Bugs are in ", h("a", { attrs: { href: "#bugs" } }, "Bug reports"), "."),
       this.tickets.length

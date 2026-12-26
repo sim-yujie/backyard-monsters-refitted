@@ -179,7 +179,7 @@ export const bugRow = (report: BugReportSummary, open: (id: number) => void, cur
               )
             : null,
           report.source === "discord" ? h("span", { class: "chip discord-kind" }, "Discord") : null,
-          report.discordNews ? h("span", { class: "chip chip-info" }, "News") : null,
+          report.discordNews ? h("span", { class: "chip chip-info" }, "New messages") : null,
           h("span", { class: "row-when" }, ago(report.createdAt)),
         ),
         h("span", { class: "row-title" }, report.preview || "(no text)"),
@@ -683,24 +683,22 @@ export class BugsView {
     return h(
       "div",
       { class: "report-block" },
-      h("h4", {}, "Discord ticket"),
-      discord.url
-        ? h("p", {}, discordLink(discord.url, "Open the ticket on Discord", "button discord-open"))
-        : h("p", { class: "note" }, "The ticket was deleted on Discord. Only this short summary is kept."),
-      discord.pictures ? h("p", {}, h("strong", {}, "Its pictures show: "), discord.pictures) : null,
       h(
         "p",
         { class: "note" },
         [
-          "The text above is Claude's summary, not the player's own words.",
-          discord.sure ? null : "Claude is not sure this is a bug.",
-          discord.closedAt ? `The ticket was closed ${ago(discord.closedAt)}.` : null,
-          discord.changedAt ? `Last read ${ago(discord.changedAt)}.` : null,
-          "Answer the player on Discord.",
+          "Claude's summary of a Discord ticket",
+          discord.sure ? null : "not sure this is a bug",
+          discord.changedAt ? `last read ${ago(discord.changedAt)}` : null,
+          discord.closedAt ? `closed ${ago(discord.closedAt)}` : null,
         ]
           .filter(Boolean)
-          .join(" "),
+          .join(" · "),
       ),
+      discord.pictures ? h("p", {}, h("strong", {}, "Its pictures show: "), discord.pictures) : null,
+      discord.url
+        ? h("p", {}, discordLink(discord.url, "Answer on Discord", "button discord-open"))
+        : h("p", { class: "note" }, "The ticket was deleted on Discord. Only this short summary is kept."),
     );
   }
 

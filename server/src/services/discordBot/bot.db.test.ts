@@ -291,7 +291,7 @@ describe.skipIf(!dbName)("the Discord bot, end to end", () => {
 
     expect(await takeOutOfGroup(em(), second)).toBe(true);
     ({ lines } = await listSuggestions(em(), GUILD));
-    expect(lines.map((line) => line.title).sort()).toEqual(["Idea: Dark chat", "Idea: Night mode"]);
+    expect(lines.map((line) => line.title).sort()).toEqual(["Idea: Dark chat", "Night mode"]);
     // For good: an edit reads it again but does not put it back.
     discord.edit(second, second, { content: "Chat hurts my eyes at night" });
     await until(() => claude.asked.length === 3);

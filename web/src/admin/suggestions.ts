@@ -301,15 +301,15 @@ export class SuggestionsView {
     const untagged = line.posts.filter((post) => post.status === null);
     const statuses = once(line.posts.map((post) => post.status).filter((status) => status !== null));
     const listId = `idea-posts-${line.key}`;
-    const asked = line.players === 1 ? "1 player" : `${count(line.players)} players`;
+    const votes = line.players + line.reactions;
     return h(
       "li",
       { class: `idea${this.busy === line.key ? " is-busy" : ""}`, attrs: { "data-line": line.key } },
       h(
         "div",
-        { class: "idea-asked", attrs: { title: `${asked}, ${plural(line.reactions, "reaction")}` } },
-        h("strong", {}, count(line.players)),
-        h("span", {}, line.players === 1 ? "player" : "players"),
+        { class: "idea-asked", attrs: { title: `${plural(line.players, "player")} who asked, and ${plural(line.reactions, "reaction")}` } },
+        h("strong", {}, count(votes)),
+        h("span", {}, votes === 1 ? "vote" : "votes"),
       ),
       h(
         "div",
@@ -324,6 +324,7 @@ export class SuggestionsView {
             {},
             [
               once(line.posts.flatMap((post) => post.category.split(", ")).filter(Boolean)).join(", "),
+              `${plural(line.players, "player")} asked`,
               line.reactions ? plural(line.reactions, "reaction") : null,
               `${several ? "newest " : ""}${ago(newest.postedAt, this.now())}`,
             ]
@@ -366,7 +367,7 @@ export class SuggestionsView {
         },
         words,
       );
-    const some = untagged.length > 1 ? ` ${untagged.length} posts` : "";
+    const how = untagged.length > 1 ? ` (${untagged.length} posts)` : line.posts.length > 1 ? " (1 post)" : "";
     return h(
       "div",
       { class: "idea-decide" },
@@ -375,7 +376,7 @@ export class SuggestionsView {
         { class: "idea-why" },
         ...(suggested
           ? [
-              h("strong", {}, status ? `${STATUS_WORDS[status]}${suggested.version ? ` since ${suggested.version}` : ""}?` : "Not sure."),
+              h("strong", {}, status ? `${STATUS_WORDS[status]}${suggested.version ? ` since beta ${suggested.version}` : ""}?` : "Not sure."),
               " ",
               suggested.reason,
             ]
@@ -384,7 +385,7 @@ export class SuggestionsView {
       h(
         "div",
         { class: "idea-buttons", attrs: { role: "group", "aria-label": "Set the tag on Discord" } },
-        status ? press(status, true, `Tag${some} “${STATUS_WORDS[status]}”`) : null,
+        status ? press(status, true, `${STATUS_WORDS[status]}${how}`) : null,
         ...(others ? STATUSES.filter((other) => other !== status).map((other) => press(other, false, STATUS_WORDS[other])) : []),
         status
           ? h(
@@ -419,7 +420,7 @@ export class SuggestionsView {
       h(
         "button",
         {
-          class: "button quiet",
+          class: "button link",
           attrs: { type: "button", "data-key": `apart-${post.threadId}`, ...(this.busy ? { disabled: "" } : {}) },
           onClick: () => void this.apart(line, post),
         },

@@ -212,14 +212,15 @@ export const saveReading = (em: EntityManager, reading: SuggestionReading, now: 
 /** The owner's click: this post is not the same idea. It gets its own line, for good. False when there is nothing to take apart. */
 export const takeOutOfGroup = (em: EntityManager, threadId: string): Promise<boolean> =>
   em.transactional(async (tx) => {
-    const [row] = await tx.execute<{ summary: string; title: string; posts: string }[]>(
-      `SELECT s.summary, s.title, (SELECT count(*) FROM bym.discord_suggestion o WHERE o.group_id = s.group_id) AS posts
+    const [row] = await tx.execute<{ title: string; posts: string }[]>(
+      `SELECT s.title, (SELECT count(*) FROM bym.discord_suggestion o WHERE o.group_id = s.group_id) AS posts
          FROM bym.discord_suggestion s WHERE s.thread_id = ? AND s.group_id IS NOT NULL FOR UPDATE`,
       [threadId]
     );
     if (!row || Number(row.posts) < 2) return false;
     const [made] = await tx.execute<{ id: string }[]>(`INSERT INTO bym.discord_suggestion_group (title) VALUES (?) RETURNING id`, [
-      row.summary || row.title,
+      // The player's own title: Claude's line for it is the one it was wrongly put under.
+      row.title,
     ]);
     await tx.execute(`UPDATE bym.discord_suggestion SET group_id = ?, keep_apart = true WHERE thread_id = ?`, [made!.id, threadId]);
     return true;
