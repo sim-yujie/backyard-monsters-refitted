@@ -98,6 +98,9 @@ export interface WastelandState extends ApiEnvelope {
   readonly helperShiny: number;
   /** The damage, in points of the yard, a helper's attack must add itself to be paid without clearing it. */
   readonly helperMinDamage: number;
+  /** Helps the player was paid for today (UTC) and how many a day pay (patch 13.4); absent from an older server. */
+  readonly helpsPaidToday?: number;
+  readonly helpsPerDay?: number;
   /** Real seconds in one of the run's days: only on a dev server's fast Frostmaw clock; absent, a real day. */
   readonly daySeconds?: number;
 }

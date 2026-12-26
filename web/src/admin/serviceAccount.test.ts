@@ -10,7 +10,7 @@ const state = (extra: Partial<ServiceState> = {}): ServiceState => ({
   mode: "suggest",
   modeChangedAt: null,
   setup: { claudeKey: true, serviceKey: true },
-  spend: { month: "2026-12", usedUsd: 1.5, limitUsd: 10, reached: false },
+  spend: { month: "2026-12", usedUsd: 1.5, limitUsd: 20, reached: false },
   lastCheckAt: "2026-12-24T09:00:00Z",
   lastCheckResult: "2 suggested.",
   nextCheckAt: "2026-12-24T12:00:00Z",
@@ -106,7 +106,7 @@ describe("ServiceAccountView", () => {
   });
 
   it("a reached limit reads as paused, not as on", async () => {
-    const { view } = await open(page({ state: state({ mode: "on", spend: { month: "2026-12", usedUsd: 9.9, limitUsd: 10, reached: true } }) }));
+    const { view } = await open(page({ state: state({ mode: "on", spend: { month: "2026-12", usedUsd: 19.9, limitUsd: 20, reached: true } }) }));
     const panel = view.element.querySelector(".service-switch")!;
     expect(panel.querySelector("h2")!.textContent).toBe("Bug report checks are paused");
     expect(panel.textContent).not.toContain("It sorts new bug reports");

@@ -1,6 +1,7 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { logger } from "../../utils/logger.js";
+import { channelLink } from "../discordBot/types.js";
 import { awardsForReport, type ShinyAwardView } from "./shinyAwards.js";
 import { noReplyReason, readSupportThread, UNREAD_REPLIES, type NoReplyReason, type SupportMessage } from "./supportMail.js";
 
@@ -40,6 +41,22 @@ export interface BugReportSummary {
   readonly hasNotes: boolean;
   /** The player's answers in the report's mail thread the owner has not opened yet. */
   readonly unreadReplies: number;
+  /** `discord`: found by the Discord bot in a ticket (`services/discordBot/`); it has no player and is answered there. */
+  readonly source: "game" | "discord";
+  /** A Discord ticket with something new since the owner last opened this report. */
+  readonly discordNews: boolean;
+}
+
+/** What a report from a Discord ticket has besides its words. */
+export interface DiscordTicketDetail {
+  /** The ticket on Discord; null once it was deleted there. */
+  readonly url: string | null;
+  /** What the ticket's pictures show, in Claude's words; the pictures are not kept. */
+  readonly pictures: string;
+  readonly sure: boolean;
+  readonly openedAt: string | null;
+  readonly changedAt: string | null;
+  readonly closedAt: string | null;
 }
 
 /** One change to a report's ticket, oldest first in {@link BugReportDetail.changes}. */
@@ -77,6 +94,8 @@ export interface BugReportDetail extends Omit<BugReportSummary, "preview"> {
   readonly cannotReply: NoReplyReason | null;
   /** The Shiny given to the player from this report, oldest first (`shinyAwards.ts`). */
   readonly awards: readonly ShinyAwardView[];
+  /** Set for a report from a Discord ticket. */
+  readonly discord: DiscordTicketDetail | null;
 }
 
 export interface BugReportListQuery {
@@ -116,12 +135,15 @@ interface SummaryRow {
   has_notes: boolean;
   mail_thread_id: number | null;
   unread_replies: number | string;
+  source: string;
+  discord_news: boolean;
 }
 
 const SUMMARY_COLUMNS = `id, created_at, userid, username, message, game_version, screen, device,
   screenshot IS NOT NULL AS has_screenshot, picture IS NOT NULL AS has_picture, emailed_at,
   status, status_changed_at, owner_notes <> '' AS has_notes, mail_thread_id,
-  ${UNREAD_REPLIES} AS unread_replies`;
+  ${UNREAD_REPLIES} AS unread_replies, source,
+  EXISTS (SELECT 1 FROM bym.discord_ticket d WHERE d.bug_report_id = bug_report.id AND d.changed_at > coalesce(d.seen_at, '-infinity')) AS discord_news`;
 
 const summaryOf = (row: SummaryRow): BugReportSummary => ({
   id: Number(row.id),
@@ -139,6 +161,8 @@ const summaryOf = (row: SummaryRow): BugReportSummary => ({
   statusChangedAt: iso(row.status_changed_at),
   hasNotes: Boolean(row.has_notes),
   unreadReplies: Number(row.unread_replies) || 0,
+  source: row.source === "discord" ? "discord" : "game",
+  discordNews: Boolean(row.discord_news),
 });
 
 /** Reports newest first, a page at a time (at most 100), without their pictures. */
@@ -202,6 +226,35 @@ const errorsOf = (raw: unknown): string[] => {
   return Array.isArray(list) ? list.filter((line): line is string => typeof line === "string") : [];
 };
 
+/** A Discord report's ticket. `markRead` notes that the owner has seen it as it is now. */
+const discordDetail = async (em: EntityManager, id: number, markRead: boolean): Promise<DiscordTicketDetail> => {
+  const [row] = await em.execute<
+    {
+      channel_id: string;
+      pictures: string;
+      sure: boolean;
+      opened_at: Date | string;
+      changed_at: Date | string | null;
+      closed_at: Date | string | null;
+    }[]
+  >(
+    markRead
+      ? `UPDATE bym.discord_ticket SET seen_at = greatest(now(), changed_at) WHERE bug_report_id = ?
+         RETURNING channel_id, pictures, sure, opened_at, changed_at, closed_at`
+      : `SELECT channel_id, pictures, sure, opened_at, changed_at, closed_at FROM bym.discord_ticket WHERE bug_report_id = ?`,
+    [id]
+  );
+  const guildId = process.env.DISCORD_BOT_GUILD_ID?.trim();
+  return {
+    url: row && guildId ? channelLink(guildId, row.channel_id) : null,
+    pictures: row?.pictures ?? "",
+    sure: row?.sure ?? true,
+    openedAt: iso(row?.opened_at ?? null),
+    changedAt: iso(row?.changed_at ?? null),
+    closedAt: iso(row?.closed_at ?? null),
+  };
+};
+
 /** One report with everything but the picture bytes, or null when there is none. `markRead` false leaves the player's answers unread. */
 export const getBugReport = async (em: EntityManager, id: number, markRead = true): Promise<BugReportDetail | null> => {
   const [row] = await em.execute<DetailRow[]>(
@@ -232,8 +285,9 @@ export const getBugReport = async (em: EntityManager, id: number, markRead = tru
     notesChangedAt: iso(row.notes_changed_at),
     changes: changes.map(changeOf),
     thread: row.mail_thread_id === null ? [] : await readSupportThread(em, Number(row.mail_thread_id), markRead),
-    cannotReply: await noReplyReason(em, summary.userid),
+    cannotReply: await noReplyReason(em, summary.userid, summary.source),
     awards: await awardsForReport(em, id),
+    discord: summary.source === "discord" ? await discordDetail(em, id, markRead) : null,
   };
 };
 

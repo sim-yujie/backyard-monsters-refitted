@@ -446,7 +446,7 @@ describe.skipIf(!dbName)("the service account on a real database", () => {
     });
   });
 
-  describe("the month's $10", () => {
+  describe("the month's $20", () => {
     beforeEach(() => switchTo("on"));
 
     test("is never passed, even by calls at the same moment", async () => {
@@ -461,9 +461,9 @@ describe.skipIf(!dbName)("the service account on a real database", () => {
       const id = await report();
       await reserveCall(em(), id, MONTHLY_LIMIT_MICROS, now);
       const { client, requests } = claude(says(answer()));
-      expect(await check(client)).toContain("$10 limit is reached");
+      expect(await check(client)).toContain("$20 limit is reached");
       expect(requests).toEqual([]);
-      expect((await serviceState(em(), now)).spend).toMatchObject({ usedUsd: 10, limitUsd: 10, reached: true });
+      expect((await serviceState(em(), now)).spend).toMatchObject({ usedUsd: 20, limitUsd: 20, reached: true });
       expect((await readLog(em())).entries[0]!.action).toBe("limit");
       expect(await spentMicros(em(), Date.parse("2031-06-01T00:00:00Z"))).toBe(0);
     });

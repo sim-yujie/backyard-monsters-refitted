@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { retryOnlyBrowserCrashes } from "./crashRetry";
+import { fillWorldChat, openGame } from "./game";
+import type { Profile } from "./profiles";
 import { settings } from "./settings";
 
 /**
@@ -141,6 +143,100 @@ for (const [width, height] of SCREENS) {
         await closeCard(page);
       }
       expect(problems, "every yard card button takes its tap").toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+/**
+ * Android Chrome taps round the chat's emoji picker (live bug, 26 Dec 2026):
+ * emojis scrolled out of sight took the taps meant for Send, so each press
+ * added one more emoji (`emoji.css` `.emoji-picker__body`). The picker is scrolled bit by bit through a row and
+ * more; every button round its grid must be the top element all over, and a
+ * real tap on Send must send.
+ */
+const CHAT_SCREENS: readonly (readonly [number, number])[] = [
+  [412, 915],
+  [360, 740],
+  [915, 412],
+];
+
+for (const [width, height] of CHAT_SCREENS) {
+  test(`chat buttons take taps with the emojis open on Android Chrome, ${width}x${height}`, async ({ browser }, info) => {
+    const profile: Profile = {
+      id: `android-${width}x${height}`,
+      label: "Android phone",
+      width,
+      height,
+      touch: true,
+      context: { viewport: { width, height }, screen: { width, height }, deviceScaleFactor: 1, hasTouch: true, isMobile: true },
+    };
+    const { context, page } = await openGame(browser, profile, info.parallelIndex);
+    try {
+      const said = await fillWorldChat(page, 2);
+      // A full room without waiting for one: the lines sent, shown again and again.
+      await page.evaluate(() => {
+        const box = document.querySelector<HTMLElement>(".chat-box--open > .chat-box__lines")!;
+        const sent = [...box.querySelectorAll(".chat-line")];
+        for (let copy = 0; copy < 20; copy += 1) box.append(...sent.map((line) => line.cloneNode(true)));
+      });
+      const lines = await page.evaluate(async () => {
+        const box = document.querySelector<HTMLElement>(".chat-box--open > .chat-box__lines")!;
+        const found = new Set<string>();
+        const most = box.scrollHeight - box.clientHeight;
+        for (let scroll = Math.max(0, most - 120); scroll <= most; scroll += 6) {
+          box.scrollTop = scroll;
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          const { left, right, top, bottom } = box.getBoundingClientRect();
+          for (const y of [top - 3, top - 8, top - 16, bottom + 3, bottom + 8, bottom + 16]) {
+            for (const across of [0.15, 0.3, 0.5, 0.8]) {
+              if (document.elementFromPoint(left + (right - left) * across, y)?.closest(".chat-line")) found.add(`${y < top ? "above" : "under"} the lines`);
+            }
+          }
+        }
+        return { room: most, found: [...found] };
+      });
+      expect(lines.room, `the chat has lines to scroll (${said})`).toBeGreaterThan(60);
+      expect(lines.found, "no chat line takes taps outside its box").toEqual([]);
+      await page.locator(".chat-box__form .emoji-button").tap();
+      await page.locator(".emoji-picker__emoji img").first().waitFor({ timeout: 20_000 });
+      await page.waitForTimeout(600);
+      const covered = await page.evaluate(async () => {
+        const body = document.querySelector<HTMLElement>(".emoji-picker__body")!;
+        const found = new Set<string>();
+        for (let scroll = 0; scroll <= 176; scroll += 8) {
+          body.scrollTop = scroll;
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          const around = document.querySelectorAll<HTMLElement>(
+            ".chat-box__send, .chat-box__input, .chat-box__form .emoji-button, .emoji-picker__tab, .emoji-picker__close, .emoji-picker__search, .emoji-picker__jump",
+          );
+          const clip = document.querySelector(".emoji-picker__jumps")!.getBoundingClientRect();
+          for (const one of around) {
+            const box = one.getBoundingClientRect();
+            const jump = one.classList.contains("emoji-picker__jump");
+            for (const across of [0.1, 0.5, 0.9]) {
+              for (const down of [0.08, 0.3, 0.5, 0.7, 0.92]) {
+                const x = box.left + box.width * across;
+                const y = box.top + box.height * down;
+                if (box.width === 0 || (jump && (x < clip.left || x > clip.right))) continue;
+                const top = document.elementFromPoint(x, y);
+                if (top?.closest(".emoji-picker__emoji")) found.add(`${one.className}: an emoji is on top, scrolled ${scroll}`);
+              }
+            }
+          }
+        }
+        return [...found];
+      });
+      expect(covered, "no emoji lies over a button round the picker").toEqual([]);
+      const input = page.locator(".chat-box__input");
+      const emojis = page.locator(".emoji-picker__emoji:visible");
+      await emojis.nth(3).tap();
+      await expect(input).not.toHaveValue("");
+      const send = (await page.locator(".chat-box__send").boundingBox())!;
+      await page.touchscreen.tap(send.x + send.width / 2, send.y + send.height / 2);
+      await expect(input).toHaveValue("");
+      await expect(page.locator(".emoji-picker")).toHaveCount(0);
     } finally {
       await context.close();
     }

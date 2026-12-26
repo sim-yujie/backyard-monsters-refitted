@@ -170,6 +170,15 @@ export const helperPaidFacts = async (
 
 const points = (damage: number): number => Math.max(0, Math.min(100, Math.floor(damage)));
 
+/** How many helps `helper` was paid for today (UTC), for the Help cards: counted as {@link helperPaidFacts} counts. */
+export const helpsPaidToday = async (em: EntityManager, helper: number, now: number, daySeconds: number = REAL_DAY_SECONDS): Promise<number> => {
+  const [row] = await sql(em).execute<{ today: number | string }[]>(
+    `SELECT COUNT(*) AS today FROM bym.frostmaw_wasteland_help WHERE helper_userid = ? AND shiny > 0 AND at >= to_timestamp(?)`,
+    [helper, Math.floor(now / daySeconds) * daySeconds]
+  );
+  return Number(row?.today ?? 0);
+};
+
 /**
  * Records a paid help: the Shiny, `at` now (when it was paid), and the points
  * of damage the helper's attack added itself (`wasteland.ts`

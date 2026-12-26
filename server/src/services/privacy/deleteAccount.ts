@@ -270,6 +270,14 @@ const beforeDeleteSteps = (u: number): UpdateStep[] => [
     where: `userid IN (SELECT friend_userid FROM bym.friend WHERE userid = ?)`,
     params: [u],
   },
+  {
+    label: "Discord suggestions they posted (their Discord id removed)",
+    table: "discord_suggestion",
+    set: `author_id = NULL`,
+    setParams: [],
+    where: `author_id = (SELECT discord_id FROM bym."user" WHERE userid = ?)`,
+    params: [u],
+  },
 ];
 
 const updateSteps = (u: number, username: string): UpdateStep[] => [

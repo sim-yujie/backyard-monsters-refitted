@@ -130,6 +130,23 @@ describe("outpost income between answers (#207)", () => {
     expect(store.resources).toMatchObject({ r1: 530, r4: 1015 });
   });
 
+  it("a slow answer from before a tick already shown does not take it back (report 129)", async () => {
+    const state = vi.fn(() => Promise.resolve(answer(T0)));
+    const { store, changes, at } = await started(loadWith(), state);
+    at(8);
+    expect(store.resources.r1).toBe(1010);
+    // Worked out at T0 + 5, before the tick at T0 + 7, and 3 s on its way.
+    state.mockImplementation(() => Promise.resolve(answer(T0 + 5)));
+    const before = changes.length;
+    await store.refresh();
+    expect(changes.length).toBeGreaterThan(before);
+    expect(store.resources.r1).toBe(1010);
+    at(9);
+    expect(store.resources.r1).toBe(1010);
+    at(17);
+    expect(store.resources.r1).toBe(1020);
+  });
+
   it("fills to the cap and no further", async () => {
     const caps = { r1: 1015, r2: 1015, r3: 1015, r4: 1015 };
     const { store, at } = await started(loadWith(), vi.fn(() => Promise.resolve(answer(T0, POOL, caps))));

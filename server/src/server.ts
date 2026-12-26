@@ -61,6 +61,11 @@ import { startAllianceProgress } from "./services/alliance/progressFeed.js";
 import { setQuestFactsReader, sqlQuestFacts } from "./services/quests/facts.js";
 import { startGiftList } from "./services/raids/christmasGiftList.js";
 import { startServiceAccount } from "./services/serviceAccount/triageJob.js";
+import { CONTROL_CHANNEL as DISCORD_BOT_CONTROL, startDiscordBot } from "./services/discordBot/bot.js";
+import { listenTo } from "./services/discordBot/control.js";
+import { claudeApiKey } from "./config/ServiceAccountConfig.js";
+import { claudeClient } from "./services/serviceAccount/claudeTriage.js";
+import { sendTelegram } from "./services/alerts/telegram.js";
 import { startAlertSweep } from "./services/alerts/alertSweep.js";
 import { startTelegramBridge } from "./services/telegramBridge/bridge.js";
 import { loadBridgeSwitch } from "./services/telegramBridge/bridgeSwitch.js";
@@ -345,6 +350,18 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // The service account's 3-hourly bug report check (docs/design/service-account.md):
   // never runs without ANTHROPIC_API_KEY or while the owner's dashboard switch is off.
   sweeps.push(["service account", startServiceAccount(() => postgres.em.fork())]);
+  // The Discord bot (docs/design/discord-bot.md): nothing runs without its settings or while its switch is off.
+  const stopDiscordBot = startDiscordBot({
+    em: () => postgres.em.fork(),
+    redis: { send: (command, args) => redis.send(command, args) },
+    claude: () => {
+      const key = claudeApiKey();
+      return key ? claudeClient(key) : null;
+    },
+    telegram: (text) => sendTelegram(text),
+    onControl: (listener) => listenTo(process.env.REDIS_URL, DISCORD_BOT_CONTROL, listener),
+  });
+  if (stopDiscordBot) sweeps.push(["Discord bot", stopDiscordBot]);
   // Global chat <-> the owner's Telegram (owner 12 Dec 2026, beta 12; `services/telegramBridge/`).
   // Off unless TELEGRAM_CHAT_BRIDGE_TOKEN and TELEGRAM_CHAT_BRIDGE_CHAT_ID are set.
   await loadBridgeSwitch(postgres.em.fork());

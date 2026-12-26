@@ -78,6 +78,9 @@ export interface WastelandView {
   readonly helperShiny: number;
   /** The damage, in points of the yard, a helper's attack must add itself to be paid. */
   readonly helperMinDamage: number;
+  /** Helps the player was paid for today (UTC), and how many a day pay (patch 13.4). Absent from older servers. */
+  readonly helpsPaidToday: number;
+  readonly helpsPerDay: number;
   /** Real seconds in one of the run's days, only on a dev server's fast Frostmaw clock (`config/FrostmawDevClock.ts`); absent: a real day. */
   readonly daySeconds?: number;
 }
@@ -94,6 +97,8 @@ export const wastelandView = (args: {
   helped?: readonly PaidHelp[];
   /** The player's own unseen thank-you notes (`wastelandStore.ts` `helperThanks`); ignored on a friend's map. */
   thanks?: readonly PaidHelp[];
+  /** Helps the player asking was paid for today (`wastelandStore.ts` `helpsPaidToday`). */
+  helpsPaidToday?: number;
 }): WastelandView => {
   const { window, now, record } = args;
   const on = runOn(window, now);
@@ -143,6 +148,8 @@ export const wastelandView = (args: {
     },
     helperShiny: on ? window.helperShiny : 0,
     helperMinDamage: on ? window.helperMinDamage : 0,
+    helpsPaidToday: on ? (args.helpsPaidToday ?? 0) : 0,
+    helpsPerDay: on ? Math.max(0, Math.floor(window.helpsPerDay)) : 0,
     ...(on && window.daySeconds !== undefined && { daySeconds: window.daySeconds }),
   };
 };

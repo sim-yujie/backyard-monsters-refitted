@@ -57,6 +57,7 @@ const REFUSALS: Readonly<Record<KeyRefusal | "ownerMaintenance", string>> = {
   signedOut: "This report was sent signed out, so there is no player to write to.",
   noPlayer: "This player's account is gone.",
   notesFull: "The report's notes are full.",
+  fromDiscord: "This report came from a Discord ticket. The owner answers and closes those.",
   ownerMaintenance: "The owner turned maintenance on, so only the owner can change it.",
 };
 

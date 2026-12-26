@@ -314,7 +314,7 @@ export class ChatBox {
   private readonly reconnect: HTMLButtonElement;
   private readonly player: HTMLElement;
   private readonly form: HTMLFormElement;
-  private readonly input: HTMLInputElement;
+  private readonly input: HTMLTextAreaElement;
   private readonly send: HTMLButtonElement;
   private readonly unsubscribe: () => void;
 
@@ -532,6 +532,7 @@ export class ChatBox {
         const width = Math.round(entries[0]?.contentRect.width ?? 0);
         if (width !== this.linesWidth) {
           if (this.linesWidth > 0 && width > 0 && this.open) this.measureLines();
+          this.fitInput();
           this.linesWidth = width;
         }
         if (this.open && this.atEnd) this.scrollToEnd();
@@ -561,8 +562,10 @@ export class ChatBox {
 
     this.form = document.createElement("form");
     this.form.className = "chat-box__form";
-    this.input = document.createElement("input");
-    this.input.type = "text";
+    // Grows to a few lines, so a long message can be read and tapped anywhere (owner, 26 Dec 2026).
+    this.input = document.createElement("textarea");
+    this.input.rows = 1;
+    this.input.enterKeyHint = "send";
     this.input.className = "chat-box__input";
     // Room for codes, which count as two each; the emoji field keeps the line itself to its length (cutLine).
     this.input.maxLength = LINE_STORED;
@@ -589,11 +592,19 @@ export class ChatBox {
     this.form.append(field, this.send);
     this.form.addEventListener("submit", (event) => {
       event.preventDefault();
-      if (options.session.say(this.emojis.toSend())) this.emojis.text = "";
+      // A chat line is one line, whatever was pasted.
+      if (!options.session.say(this.emojis.toSend().replace(/\s*[\r\n]+\s*/g, " "))) return;
+      this.emojis.text = "";
+      this.emojis.close();
+      this.fitInput();
     });
     this.input.addEventListener("keydown", (event) => {
       if (event.key === "Escape") this.setOpen(false);
+      if (event.key !== "Enter" || event.isComposing || event.defaultPrevented) return;
+      event.preventDefault();
+      this.send.click();
     });
+    for (const event of ["input", "change"]) this.input.addEventListener(event, () => this.fitInput());
     // A phone's sheet goes full height while typing, its input kept over the keyboard.
     if (this.ticker) this.input.addEventListener("focus", () => this.typing());
 
@@ -932,7 +943,10 @@ export class ChatBox {
 
     this.input.disabled = !online;
     this.send.disabled = !online;
-    if (bounced && !this.input.value) this.emojis.text = bounced;
+    if (bounced && !this.input.value) {
+      this.emojis.text = bounced;
+      this.fitInput();
+    }
 
     if (this.picked && !online) this.pick(null);
     else this.renderPlayer();
@@ -1572,6 +1586,14 @@ export class ChatBox {
     words.append(...withEmojis(bodyNodes(entry.body).flatMap((node) => (node instanceof Text ? atNodes(node.data, me) : [node]))));
     row.append(name, words);
     return row;
+  }
+
+  /** The typing box as tall as its words, up to the few lines its style allows. */
+  private fitInput(): void {
+    const { input } = this;
+    input.style.height = "";
+    if (!input.value || input.scrollHeight <= input.clientHeight) return;
+    input.style.height = `${input.scrollHeight + input.offsetHeight - input.clientHeight}px`;
   }
 
   private scrollToEnd(): void {

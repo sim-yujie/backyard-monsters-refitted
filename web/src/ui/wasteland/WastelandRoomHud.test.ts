@@ -281,6 +281,23 @@ describe("the map room's HTML", () => {
     hud.destroy();
   });
 
+  it("with the day's paid helps used up, the card and the row say so instead of the Shiny (report 128)", () => {
+    const hud = new WastelandRoomHud(host(), actions());
+    const used = { helpsPaidToday: 3, helpsPerDay: 3 };
+    hud.setState({ ...busy(), ...used, friendCalls: [{ userid: 7, username: "pal", baseid: "305", at: NOW }] });
+    document.querySelector<HTMLButtonElement>(".wl-room__friends")!.click();
+    expect(document.querySelector(".wl-call__line")!.textContent).toBe("3 of 3 paid today");
+    hud.showFriendCall({ ...friendCall(), ...used });
+    const note = document.querySelector(".wl-card__note")!;
+    expect(note.textContent).toContain("3 of 3 paid today");
+    expect(note.getAttribute("aria-label")).toBe(
+      "Weaken it: pal lands the final blow. 3 of 3 paid today. Helps pay Shiny again from midnight UTC.",
+    );
+    hud.showFriendCall({ ...friendCall(), helpsPaidToday: 2, helpsPerDay: 3 });
+    expect(document.querySelector(".wl-card__note")!.textContent).not.toContain("paid today");
+    hud.destroy();
+  });
+
   it("a friend's call: their called yard's card over the OWN map, Help attack with their id, no Call for help (owner, 16 Dec 2026)", () => {
     const run = actions();
     const hud = new WastelandRoomHud(host(), run);

@@ -36,6 +36,8 @@ import { mountAdminWeekendRoutes } from "./weekend.js";
 import { mountAdminFrostRaidRoutes } from "./frostRaid.js";
 import { mountAdminInfernoRaidRoutes } from "./infernoRaid.js";
 import { mountAdminMaintenanceRoutes } from "./maintenance.js";
+import { CONTROL_CHANNEL as DISCORD_BOT_CONTROL } from "../../services/discordBot/bot.js";
+import { mountAdminDiscordBotRoutes } from "./discordBot.js";
 import { mountAdminServiceAccountRoutes } from "./serviceAccount.js";
 import { mountAdminBotCheckSwitchRoutes } from "./botCheckSwitches.js";
 import { mountAdminPepeEmojiRoutes } from "./pepeEmojis.js";
@@ -140,6 +142,7 @@ const refuse = (ctx: Context, status: number, message: string, reason: string): 
 };
 
 const NO_REPLY_WORDS = {
+  discord: "This report came from a Discord ticket. Answer the player on Discord.",
   signedOut: "This report was sent signed out, so there is no player to write to in the game.",
   noPlayer: "This player's account is gone.",
 } as const;
@@ -243,6 +246,13 @@ export const mountAdminRoutes = (router: Router): void => {
   mountAdminMaintenanceRoutes(router, admin, adminOnly, () => postgres.em.fork());
   // The service account's switch, spend and log (owner, 22 Dec 2026, `serviceAccount.ts`).
   mountAdminServiceAccountRoutes(router, admin, adminOnly, () => postgres.em.fork());
+
+  // The Discord bot: suggestions, other tickets, its switch (owner, 26 Dec 2026, `discordBot.ts`).
+  mountAdminDiscordBotRoutes(router, admin, adminOnly, {
+    em: () => postgres.em.fork(),
+    redis: { send: (command, args) => redis.send(command, args) },
+    announce: async () => void (await redis.publish(DISCORD_BOT_CONTROL, String(Date.now()))),
+  });
 
   // The bot checks' on/off switches, on the Suspicious play tab (`botCheckSwitches.ts`).
   mountAdminBotCheckSwitchRoutes(router, admin, adminOnly, () => postgres.em.fork());

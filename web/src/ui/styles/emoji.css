@@ -148,6 +148,9 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: rgb(255 255 255 / 28%) transparent;
+  /* Chrome does not hold the taps of a `content-visibility` group to the scrolling box: emojis
+     scrolled out of sight took the taps on Send (live bug, 26 Dec 2026). This cuts the taps too. */
+  clip-path: inset(0);
 }
 
 .emoji-picker__body.scroll-fade {
