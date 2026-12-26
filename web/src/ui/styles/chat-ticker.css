@@ -524,6 +524,8 @@
   scrollbar-width: thin;
   scrollbar-color: var(--tk-scroll) transparent;
   scrollbar-gutter: stable;
+  /* Chrome: a cut line (`content-visibility` below) took the taps on the tabs above it (see emoji.css). */
+  clip-path: inset(0);
 }
 
 /* A thumb that shows there is more above (astra: a cut row alone did not say so). */
