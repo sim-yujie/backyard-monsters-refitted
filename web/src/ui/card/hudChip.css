@@ -36,6 +36,46 @@
   background: linear-gradient(90deg, rgb(8 9 11 / 80%) 0%, rgb(8 9 11 / 62%) 55%, rgb(8 9 11 / 25%) 100%);
 }
 
+/* The pill shows only the painting's subject side, edge to edge (owner, 27 Dec
+   2026): a painting is dark on its left 55%, where the big card writes the
+   name. The painting is wider than the plate, and its subject's face
+   (--face-x, --face-y: plateFaces.ts) stands at --plate-face
+   across and halfway down. Never narrower than the px, so it covers a short
+   plate's height too. */
+.account-menu--carded .account-menu__button--pill .account-menu__banner {
+  --plate-face: 76%;
+}
+
+.account-menu--carded .account-menu__button--pill .account-menu__banner-image {
+  position: absolute;
+  top: 50%;
+  left: var(--plate-face);
+  width: 168%;
+  min-width: 400px;
+  max-width: none;
+  height: auto;
+  aspect-ratio: 3 / 1;
+  transform: translate(calc(var(--face-x) * -100%), calc(var(--face-y) * -100%));
+}
+
+/* A shade behind the words only, gone before the subject. */
+.account-menu--carded .account-menu__button--pill .account-menu__banner::after {
+  background: linear-gradient(90deg, rgb(8 9 11 / 62%) 0%, rgb(8 9 11 / 50%) 45%, rgb(8 9 11 / 0%) 78%);
+}
+
+.account-menu--carded .account-menu__pill-bar {
+  background: rgb(8 9 11 / 72%);
+  box-shadow: 0 0 0 1px rgb(8 9 11 / 72%);
+}
+
+/* Where the chip is stretched to the row under it (hud-new.css), the bar ends before the subject's face. */
+@media (min-width: 1120px) {
+  .account-menu--carded .account-menu__pill-bar {
+    width: 60%;
+    align-self: flex-start;
+  }
+}
+
 /* The pill on the banner: a little room round the critter and the words. */
 .account-menu--carded .account-menu__button--pill {
   border-radius: 12px;
@@ -111,6 +151,38 @@ html[data-hud="new"]:not(#_) .hud--corner:not(.hud--nameless) .account-menu--pea
 .account-menu--carded .account-menu__pill-level {
   color: #fff;
   text-shadow: 0 1px 2px #000;
+}
+
+/* An upright phone: the critter and, right of it, the painting's subject, as
+   wide as the room before Workers (--hn-plate-width, HudArranger.ts; unset
+   where there is too little, and the critter stands alone in its square).
+   Only with the Glimmers: without them the name has the room (yard-hud.css). */
+@media (max-width: 620px) {
+  html[data-hud="new"]:not(#_)
+    .hud--corner:has(.hud__resource--coins:not([hidden]))
+    .account-menu--carded
+    .account-menu__button--pill {
+    justify-content: flex-end; /* the row is reversed: the critter on the left */
+    width: var(--hn-plate-width);
+    max-width: none;
+  }
+
+  .hud--corner:has(.hud__resource--coins:not([hidden])) .account-menu--carded .account-menu__button--pill .account-menu__banner {
+    /* Halfway between the critter and the plate's end. */
+    --plate-face: calc(50% + 21px);
+
+    /* Into the corners of the skin's square frame. */
+    border-radius: 4px;
+  }
+
+  .hud--corner:has(.hud__resource--coins:not([hidden])) .account-menu--carded .account-menu__button--pill .account-menu__banner-image {
+    width: 300px;
+    min-width: 0;
+  }
+
+  .hud--corner:has(.hud__resource--coins:not([hidden])) .account-menu--carded .account-menu__button--pill .account-menu__banner::after {
+    background: linear-gradient(90deg, rgb(8 9 11 / 62%) 0, rgb(8 9 11 / 0%) 60px);
+  }
 }
 
 /* The menu's top row: the own card, a button into "Your card". */
