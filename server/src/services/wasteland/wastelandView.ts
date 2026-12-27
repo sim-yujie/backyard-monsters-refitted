@@ -83,6 +83,10 @@ export interface WastelandView {
   readonly helpsPerDay: number;
   /** Real seconds in one of the run's days, only on a dev server's fast Frostmaw clock (`config/FrostmawDevClock.ts`); absent: a real day. */
   readonly daySeconds?: number;
+  /** The everyday Wasteland (`everyday/`): solo, with no end, each ring's day counted from the player's own portal. */
+  readonly everyday?: true;
+  /** Everyday only: it is over for this player, buried in the snow (or its Throne fell in the event). */
+  readonly gone?: true;
 }
 
 /** The answer for `record` (already in the run, `wastelandInRun`). */

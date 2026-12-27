@@ -105,6 +105,7 @@ import { wastelandDevAttack, wastelandHelp, wastelandHelpedSeen, wastelandState,
 import { wastelandAnswer, wastelandAttackStart, wastelandYardView } from "./controllers/wasteland/wastelandAttack.js";
 import { loginTipClaim, loginTipQuiet, loginTipShown } from "./controllers/loginTip/loginTip.js";
 import { krampusNoticeSeen } from "./controllers/wasteland/krampusNotice.js";
+import { everydayWastelandGone } from "./controllers/wasteland/everydayWasteland.js";
 import { yardRoute } from "./controllers/yard/yardRoute.js";
 import { hccPeek } from "./controllers/yard/hccPeek.js";
 import { getNeighbours } from "./controllers/maproom/getNeighbours.js";
@@ -338,6 +339,8 @@ router.post("/api/:apiVersion/bm/wasteland/help", apiVersion, verifyUserAuth, ve
 router.post("/api/:apiVersion/bm/wasteland/helped/seen", apiVersion, verifyUserAuth, frostSeenLimiter, logRequest, wastelandHelpedSeen);
 // The helper's thank-you note shown (patch 11.10), likewise.
 router.post("/api/:apiVersion/bm/wasteland/thanks/seen", apiVersion, verifyUserAuth, frostSeenLimiter, logRequest, wastelandThanksSeen);
+// The everyday Wasteland's portal is gone under the snow (`controllers/wasteland/everydayWasteland.ts`).
+router.post("/api/:apiVersion/bm/wasteland/everyday/gone", apiVersion, verifyUserAuth, frostSeenLimiter, logRequest, everydayWastelandGone);
 // Its attacks: the start (`controllers/wasteland/wastelandAttack.ts`); `/base/save` lands them (`wastelandLanding.ts`).
 router.post("/api/:apiVersion/bm/wasteland/attack/start", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, wastelandAttackStart);
 // The player's answer to Frostmaw after a landed attack (owner, 13 Dec 2026): trash talk makes the next yard angry.

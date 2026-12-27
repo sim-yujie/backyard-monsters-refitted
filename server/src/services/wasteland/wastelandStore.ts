@@ -38,7 +38,11 @@ const json = <T>(value: T | string | null, fallback: T): T => {
 
 const sql = (em: EntityManager): SqlEntityManager => em as SqlEntityManager;
 
-const COLUMNS = `run_start, cleared, yards, throne_cleared_at, krampus_claimed_at, call_baseid, call_at`;
+// One Krampus ever: one claimed on the everyday map (`everyday/`) counts as claimed here too.
+const COLUMNS = `run_start, cleared, yards, throne_cleared_at,
+       COALESCE(krampus_claimed_at, (SELECT e.krampus_claimed_at FROM bym.everyday_wasteland e
+                                      WHERE e.userid = frostmaw_wasteland.userid)) AS krampus_claimed_at,
+       call_baseid, call_at`;
 
 const recordOf = (row: WastelandRow | undefined): WastelandRecord => {
   if (!row) return NO_WASTELAND;

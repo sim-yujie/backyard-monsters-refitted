@@ -1877,4 +1877,11 @@ export interface FrostChainLoadState {
    * it; absent from an older server (this browser's own mark then decides).
    */
   readonly seen?: boolean;
+  /**
+   * The everyday Frozen Wasteland's (server `services/wasteland/everyday/`),
+   * not the event's: solo, opened by a finished Town Hall 7.
+   */
+  readonly everyday?: true;
+  /** Everyday only: the Throne fell and Krampus is the player's; the snow takes the portal on this visit (`game/wasteland/riftLeaving.ts`). */
+  readonly leaving?: true;
 }

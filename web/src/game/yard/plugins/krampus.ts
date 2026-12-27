@@ -8,6 +8,7 @@ import {
   krampusNoRoomStep,
   type KrampusStep,
 } from "@/game/wasteland/krampusNotice";
+import { noteKrampusClaimed } from "@/game/wasteland/riftLeaving";
 import { bobOnScreen } from "@/ui/guide/BobBubble";
 import { krampusUnlocked } from "@/ui/wasteland/KrampusUnlocked";
 import { YARD_PLUGINS, type YardMounts } from "../yardPlugins";
@@ -76,10 +77,12 @@ export const krampusPlugin = (
       const result = await store.run({ key: "wasteland/krampus/claim", send: () => claimKrampus() });
       if (result.ok) {
         claimed = true;
+        noteKrampusClaimed(store.save.baseid);
         return krampusClaimedStep(store.save, result.report.into);
       }
       if (result.refusal.reason === "krampusClaimed") {
         claimed = true;
+        noteKrampusClaimed(store.save.baseid);
         return { kind: "claimed" };
       }
       if (result.refusal.reason === "krampusNoRoom") return krampusNoRoomStep(store.save);

@@ -25,6 +25,7 @@ import { SuspiciousSection } from "./suspicious";
 import { WatchView } from "./watch";
 import { BugsView } from "./bugs";
 import { ChatPanel } from "./chat";
+import { EverydayWastelandView } from "./everydayWasteland";
 import { PepeEmojisView } from "./pepeEmojis";
 import { TelegramBridgeView } from "./telegramBridge";
 import { h, replace, type Child } from "./dom";
@@ -294,6 +295,8 @@ class Dashboard {
   private readonly telegramBridge = new TelegramBridgeView({ say: (message) => this.say(message) });
   /** The Pepe emojis' switch, last on the Chat page (`pepeEmojis.ts`). */
   private readonly pepeEmojis = new PepeEmojisView({ say: (message) => this.say(message) });
+  /** The everyday Frozen Wasteland's switch, last on the Events page (`everydayWasteland.ts`). */
+  private readonly everydayWasteland = new EverydayWastelandView({ say: (message) => this.say(message) });
   /** Players' suggestions from Discord (`suggestions.ts`), and the bot that reads them (`discordBot.ts`). */
   private readonly suggestions = new SuggestionsView({
     say: (message) => this.say(message),
@@ -535,7 +538,7 @@ class Dashboard {
     replace(this.sections.service.body, this.service.element);
     replace(this.sections.announcements.body, this.announcements.element);
     replace(this.sections.serverfund.body, this.serverFund.element);
-    replace(this.sections.events.body, this.events.element);
+    replace(this.sections.events.body, this.events.element, this.everydayWasteland.element);
     // "+ Schedule event" beside the page title.
     const eventsTitle = this.sections.events.element.querySelector(".page-heading h1");
     if (eventsTitle) {
@@ -673,6 +676,7 @@ class Dashboard {
       this.modMail.refresh(),
       this.telegramBridge.refresh(),
       this.pepeEmojis.refresh(),
+      this.everydayWasteland.refresh(),
       this.shiny.refresh(),
       this.announcements.refresh(),
       this.serverFund.refresh(),
@@ -816,6 +820,7 @@ class Dashboard {
       this.modMail.refresh(),
       this.telegramBridge.refresh(),
       this.pepeEmojis.refresh(),
+      this.everydayWasteland.refresh(),
       this.shiny.refresh(),
       this.serverFund.refresh(),
       this.photos.refresh(),

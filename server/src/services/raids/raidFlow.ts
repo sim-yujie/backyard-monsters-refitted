@@ -34,9 +34,12 @@ import { fightSecondsOf, type RaidFightInput, type RaidFightOutcome } from "./ra
 import { landRaid, landedResult, type RaidResult } from "./raidLanding.js";
 import { raidFighting, readFightLock } from "./raidLock.js";
 import { planRaid, type RaidPlan } from "./raidPlan.js";
+import { everydayHoldsRaids } from "../wasteland/everyday/everydayPlaying.js";
+import { markEverydayStep } from "../wasteland/everyday/everydayStore.js";
 import { FROST_TRIBE, frostChanceAt, frostRollFor } from "./frostRaid.js";
 import { chainStepThreat, KRAMPUS_STEP } from "./frostChain.js";
 import { frostChainForRaids, markFrostPrize, markFrostStep } from "./frostChainStore.js";
+import { EVERYDAY_RUN } from "../../game-data/events/everydayWasteland.js";
 import { FROST_PRIZE_DECORATION } from "../../game-data/events/frostRaids.js";
 import { clampThreat } from "./raidThreat.js";
 import {
@@ -327,6 +330,8 @@ export const raidOnPing = async (
   // done, some of them are Frostmaw's (owner, 8 Dec 2026, `frostChain.ts`).
   const chain = await frostChainForRaids(em, user.userid, scheduled, now);
   if (chain.holds) return undefined;
+  // After the event, the everyday Wasteland's five steps do the same (`wasteland/everyday/`).
+  if (await everydayHoldsRaids(em, user.userid, scheduled, now)) return undefined;
 
   const stored = await em.findOne(Save, { basesaveid }, { refresh: true });
   if (!stored) return undefined;
@@ -405,7 +410,7 @@ export const raidOnPing = async (
  * load. Leaves the wild raids' schedule alone: they are paused meanwhile.
  *
  * @param save - The main yard, caught up by this load.
- * @param run - The Frostmaw run's start, unix seconds.
+ * @param run - The Frostmaw run's start, unix seconds; `EVERYDAY_RUN` for the everyday Wasteland's chain.
  * @returns The opened raid, or null.
  */
 export const openFrostChainRaid = async (
@@ -1173,13 +1178,16 @@ const settleRaid = async (
       // Frostmaw's chain: its raid step counts once its raid lands, win or
       // lose, and the next step's gap counts from now; step 5 opens the rift.
       const plan = planOf(raid) as Partial<RaidPlan>;
+      const everyday = plan.chainRun === EVERYDAY_RUN;
       if (typeof plan.chainStep === "number" && typeof plan.chainRun === "number") {
         const last = plan.chainStep >= KRAMPUS_STEP;
-        await markFrostStep(tx, user.userid, plan.chainRun, plan.chainStep, now, last);
+        if (everyday) await markEverydayStep(tx, user.userid, plan.chainStep, now);
+        else await markFrostStep(tx, user.userid, plan.chainRun, plan.chainStep, now, last);
       }
       // Beating step 5 or any frost raid after the chain (90%+) pays the
-      // winter decoration, once ever (owner, 8 and 22 Dec 2026).
-      const paysTrophy = raid.tribe === FROST_TRIBE && (plan.chainStep === undefined || plan.chainStep >= KRAMPUS_STEP);
+      // winter decoration, once ever (owner, 8 and 22 Dec 2026). The event's
+      // trophy: the everyday Wasteland's steps pay none (27 Dec 2026).
+      const paysTrophy = raid.tribe === FROST_TRIBE && !everyday && (plan.chainStep === undefined || plan.chainStep >= KRAMPUS_STEP);
       if (paysTrophy && landed.defended && (await markFrostPrize(tx, user.userid, now))) {
         const prize = FROST_PRIZE_DECORATION;
         const research = { ...((locked.researchdata ?? {}) as JsonObject) };

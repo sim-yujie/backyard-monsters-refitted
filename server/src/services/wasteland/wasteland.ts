@@ -131,7 +131,13 @@ export type WastelandRefusal =
   | "cleared"
   | "waiting"
   | "locked"
-  | "busy";
+  | "busy"
+  /** The everyday Wasteland (`everyday/everyday.ts`): another player's map. */
+  | "solo"
+  /** The everyday Wasteland: cleared, and buried in the snow. */
+  | "gone"
+  /** The everyday Wasteland: its portal may not go before the Throne has fallen and Krampus is claimed. */
+  | "notYet";
 
 /** Everything the start's rule reads, read beforehand. */
 export interface WastelandAttackFacts {
@@ -204,6 +210,9 @@ export const WASTELAND_REFUSAL_WORDS: Readonly<Record<WastelandRefusal, string>>
   waiting: "That ring has not opened yet.",
   locked: "Clear the yards before it first.",
   busy: "Someone is attacking that yard right now.",
+  solo: "You clear the Frozen Wasteland alone. Friends cannot help.",
+  gone: "The Frozen Wasteland is gone, buried in the snow.",
+  notYet: "The Frozen Rift stays until Krampus is yours.",
 };
 
 /**

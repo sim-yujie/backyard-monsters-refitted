@@ -132,6 +132,10 @@ export interface FrostChainLoadState {
    * back. False on the load that plays the step, and from step 3 on.
    */
   readonly seen: boolean;
+  /** The everyday Wasteland's (`wasteland/everyday/everydayOnLoad.ts`), not the event's: the player's alone, no friend's help. */
+  readonly everyday?: true;
+  /** Everyday only: the Throne fell and Krampus is the player's; the snowstorm that takes the portal plays on this visit. */
+  readonly leaving?: true;
 }
 
 /** The answer from the hook's result. Pure. */
