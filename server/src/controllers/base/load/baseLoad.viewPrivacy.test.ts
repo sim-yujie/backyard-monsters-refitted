@@ -178,6 +178,24 @@ describe("looking at someone else's yard", () => {
     expect(body.credits).toBe(0);
   });
 
+  test("a visitor sees a build that ended since the yard was last saved as finished (report 135)", async () => {
+    const yard = Object.assign(ownerYard(), { type: "outpost", savetime: now() - 5_000 });
+    yard.buildingdata = {
+      "5": { id: 5, t: SNIPER, X: 0, Y: 0, l: 3, prefab: 3, cB: 4_000, cL: 4_000 },
+      "6": { id: 6, t: SNIPER, X: 0, Y: 90, l: 3, prefab: 3, cB: 9_000, cL: 9_000 },
+    } as never;
+    const stored = structuredClone(yard.buildingdata);
+    tables.set(Save, [viewerYard() as unknown as Row, yard as unknown as Row]);
+    const ctx = contextOf({ type: "view", userid: String(VIEWER), baseid: OWNER_BASE, mapversion: "2" });
+    await baseLoad(ctx, async () => {});
+
+    const buildings = ctx.body.buildingdata as Record<string, Row>;
+    expect(buildings["5"]).not.toHaveProperty("cB");
+    expect(buildings["6"]!.cB).toBe(9_000);
+    // Only looked at: the row is as it was.
+    expect(yard.buildingdata).toEqual(stored);
+  });
+
   test("the old polling route, /base/updatesaved, is masked the same way", async () => {
     const ctx = contextOf({ type: "view", version: "1", lastupdate: "0", baseid: OWNER_BASE, mapversion: "2" });
     await updateSaved(ctx, async () => {});
