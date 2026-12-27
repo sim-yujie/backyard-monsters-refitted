@@ -9,7 +9,7 @@ import { mayVisit } from "../../services/friends/friendFlags.js";
 import { readFrostChain } from "../../services/raids/frostChainStore.js";
 import { frostWindowAt } from "../../services/raids/frostRaid.js";
 import { callRefusal, wastelandInRun } from "../../services/wasteland/wasteland.js";
-import { grantOwnedKrampus } from "../../services/wasteland/ownedKrampus.js";
+import { grantOwnedKrampus, type KrampusGrant } from "../../services/wasteland/ownedKrampus.js";
 import {
   landWastelandYard,
   wastelandAttackGate,
@@ -34,6 +34,9 @@ import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import type { KoaController } from "../../utils/KoaController.js";
 import { defineYardAction } from "../yard/yardAction.js";
 import { devCheckEnabled } from "../maproom/botCheck.js";
+import { markEverydayKrampusClaimed, readEveryday } from "../../services/wasteland/everyday/everydayStore.js";
+import { everydayOn } from "../../services/wasteland/everyday/everydaySwitch.js";
+import { everydayState } from "./everydayWasteland.js";
 
 /**
  * The Frozen Wasteland's routes (`services/wasteland/`):
@@ -65,6 +68,12 @@ export const wastelandState: KoaController = async (ctx) => {
   const window = frostWindowAt(now);
   const ownerId = userIdOf((ctx.query as Record<string, unknown>).owner) ?? user.userid;
   const em = postgres.em.fork();
+  // No Frostmaw run on: the everyday Wasteland, while it is switched on.
+  if (!window && (await everydayOn(em))) {
+    ctx.status = Status.OK;
+    ctx.body = { error: 0, ...(await everydayState(em, user.userid, ownerId, now)) };
+    return;
+  }
   let owner: { userid: number; username: string } | null = null;
   if (ownerId !== user.userid) {
     if (!(await mayVisit(em, user.userid, ownerId))) throw wastelandRefusedErr("notFriend");
@@ -140,9 +149,9 @@ export const wastelandHelp: KoaController = async (ctx) => {
   if (!parsed.success) throw wastelandRefusedErr("notWasteland");
   const now = getCurrentDateTime();
   const window = frostWindowAt(now);
-  if (!window) throw wastelandRefusedErr("off");
-  const baseid = parsed.data.baseid;
   const em = postgres.em.fork();
+  if (!window) throw wastelandRefusedErr((await everydayOn(em)) ? "solo" : "off");
+  const baseid = parsed.data.baseid;
   const chain = await readFrostChain(em, user.userid);
   const call = await em.transactional(async (tx) => {
     const record = await lockWasteland(tx, user.userid, window.startsAt);
@@ -160,6 +169,14 @@ export const wastelandHelp: KoaController = async (ctx) => {
   ctx.body = { error: 0, call };
 };
 
+const krampusClaimAnswer = (granted: KrampusGrant) => ({
+  report: { added: granted.added, into: granted.into },
+  slices: {
+    champion: granted.champions,
+    ...(granted.buildingdata ? { buildingdata: granted.buildingdata } : {}),
+  },
+});
+
 /** `wasteland/krampus/claim`: the throne's Krampus into the champion list, once ever. */
 export const krampusClaimAction = defineYardAction({
   schema: z.object({}).passthrough(),
@@ -167,6 +184,15 @@ export const krampusClaimAction = defineYardAction({
     if (!OWNED_KRAMPUS_READY) throw yardRefusedErr("krampusSoon", "Krampus is not ready to join yards yet. Your claim is kept.");
     // The claim is kept after the run ends: the stored map's run, whatever runs now.
     const stored = await readWasteland(em, user.userid);
+    // The everyday map's Throne, when the event's has no claim open.
+    const eventOpen = stored.throneClearedAt !== null && stored.krampusClaimedAt === null;
+    if (!eventOpen && (await everydayOn(em)) && (await readEveryday(em, user.userid)).record.throneClearedAt !== null) {
+      const granted = grantOwnedKrampus(save, now);
+      if (!(await markEverydayKrampusClaimed(em, user.userid, now))) {
+        throw yardRefusedErr("krampusClaimed", "You have claimed Krampus already.");
+      }
+      return krampusClaimAnswer(granted);
+    }
     if (stored.runStart === null || stored.throneClearedAt === null) throw yardRefusedErr("throneNotCleared", "Clear the Ice Throne first.");
     if (stored.krampusClaimedAt !== null) throw yardRefusedErr("krampusClaimed", "You have claimed Krampus already.");
     // Into the cage, else the Chamber; `409 krampusNoRoom` (claim kept) when neither has room.
@@ -174,13 +200,9 @@ export const krampusClaimAction = defineYardAction({
     if (!(await markKrampusClaimed(em, user.userid, stored.runStart, now))) {
       throw yardRefusedErr("krampusClaimed", "You have claimed Krampus already.");
     }
-    return {
-      report: { added: granted.added, into: granted.into },
-      slices: {
-        champion: granted.champions,
-        ...(granted.buildingdata ? { buildingdata: granted.buildingdata } : {}),
-      },
-    };
+    // One Krampus ever: a Throne fallen on the everyday map too is settled with him, so its portal can go.
+    await markEverydayKrampusClaimed(em, user.userid, now);
+    return krampusClaimAnswer(granted);
   },
 });
 
@@ -209,6 +231,7 @@ export const wastelandDevAttack: KoaController = async (ctx) => {
       health: {},
       loot: { r1: 0, r2: 0, r3: 0, r4: 0 },
       now,
+      ...(grant.everyday && { everyday: true }),
     })
   );
   ctx.status = Status.OK;

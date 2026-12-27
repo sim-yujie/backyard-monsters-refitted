@@ -23,6 +23,9 @@ import { coinStore } from "../events/eventCoins.js";
 import { gameSchedule } from "../events/eventSchedule/scheduleCache.js";
 import type { FrostWindow } from "../events/eventSchedule/scheduleGame.js";
 import { mayVisit } from "../friends/friendFlags.js";
+import { everydayMap, everydayMapWindow, everydayRefusal, openedChain } from "./everyday/everyday.js";
+import { lockEveryday, readEveryday, writeEverydayMap } from "./everyday/everydayStore.js";
+import { everydayOn } from "./everyday/everydaySwitch.js";
 import { payFrostPrize, readFrostChain } from "../raids/frostChainStore.js";
 import { frostWindowAt } from "../raids/frostRaid.js";
 import {
@@ -68,6 +71,12 @@ import {
  *   lets the yard's lock go.
  * - {@link releaseWastelandYard} when an attack ends without landing (called
  *   off in its warning, the session lapsed).
+ *
+ * With no Frostmaw run on, the same calls serve the everyday Wasteland
+ * (`everyday/`) while the owner has it switched on: the player's own map
+ * only, in its own table. An attack carries which of the two it is
+ * (`everyday`), so it lands on the map it started on whatever has begun or
+ * ended meanwhile.
  */
 
 /** A refused Wasteland attack or call: 409, its reason and plain words. */
@@ -103,6 +112,8 @@ export interface WastelandAttackGrant {
   readonly runStart: number;
   /** The yard fresh: its layout under its base id, with its ring's loot (`resources`). Put the frost defences on it. */
   readonly yard: SaveData;
+  /** The everyday Wasteland's yard, not a run's: pass it back too. */
+  readonly everyday?: true;
   /** What it kept from earlier attacks on this map; undefined: fresh. Apply as Descent does (`servedDescentYard`). */
   readonly kept: WastelandYardState | undefined;
 }
@@ -163,13 +174,20 @@ export const wastelandViewGate = async (
   return { ...grantOf(facts, slot), status: yardStatus(slot, facts.owner, facts.window!, facts.now) };
 };
 
-/** What the attack's gate and the View read, read once: the run, the owner's chain and map in it, the two being friends. */
+type GateFacts = WastelandAttackFacts & { readonly everyday?: true };
+
+/**
+ * What the attack's gate and the View read, read once: the run, the owner's
+ * chain and map in it, the two being friends. With no run on, the everyday
+ * Wasteland's while it is switched on, whose own refusals are thrown here.
+ */
 const readGateFacts = async (
   em: EntityManager,
   args: { attackerId: number; ownerId: number; baseid: string; now: number; window?: FrostWindow | null }
-): Promise<WastelandAttackFacts> => {
+): Promise<GateFacts> => {
   const { attackerId, ownerId, baseid, now } = args;
   const window = args.window === undefined ? frostWindowAt(now) : args.window;
+  if (args.window === undefined && window === null && (await everydayOn(em))) return everydayGateFacts(em, args);
   const [ownerChain, stored, friends] = await Promise.all([
     readFrostChain(em, ownerId),
     readWasteland(em, ownerId),
@@ -179,8 +197,30 @@ const readGateFacts = async (
   return { window, now, baseid, attackerId, ownerId, ownerChain, owner, friends };
 };
 
+/** The everyday Wasteland's facts, in the event's shape: its own window, never a friend's map. */
+const everydayGateFacts = async (
+  em: EntityManager,
+  { attackerId, ownerId, baseid, now }: { attackerId: number; ownerId: number; baseid: string; now: number }
+): Promise<GateFacts> => {
+  const player = await readEveryday(em, attackerId);
+  const refusal = everydayRefusal(player, { attackerId, ownerId, baseid });
+  if (refusal) throw wastelandRefusedErr(refusal, { baseid });
+  const { record } = player;
+  return {
+    window: everydayMapWindow(record.openedAt!),
+    now,
+    baseid,
+    attackerId,
+    ownerId,
+    ownerChain: openedChain(record),
+    owner: everydayMap(record),
+    friends: true,
+    everyday: true,
+  };
+};
+
 /** The yard both serve, once the rules passed (the run is on): its fresh layout and loot, and what it kept. */
-const grantOf = (facts: WastelandAttackFacts, slot: WastelandSlot): WastelandAttackGrant => {
+const grantOf = (facts: GateFacts, slot: WastelandSlot): WastelandAttackGrant => {
   const window = facts.window!;
   return {
     slot,
@@ -188,6 +228,7 @@ const grantOf = (facts: WastelandAttackFacts, slot: WastelandSlot): WastelandAtt
     // On Drift, Gate and Hollow the yard the map's owner is dealt (`wastelandYardPools.ts`).
     yard: wastelandYardOf(slot, ringPayout(window, slot.ring), facts.ownerId),
     kept: facts.owner.yards[slot.baseid],
+    ...(facts.everyday && { everyday: true as const }),
   };
 };
 
@@ -226,23 +267,28 @@ const NO_PRIZE: WastelandClearPrize = { glimmers: 0, shiny: 0 };
 /** The award key of a yard's clear prize: once per player, run and yard. */
 export const wastelandPrizeKey = (runStart: number, baseid: string): string => `wasteland:${runStart}:${baseid}`;
 
+/** The same on the everyday map: once per player and yard, ever (a yard cleared in the event pays again here). */
+export const everydayPrizeKey = (baseid: string): string => `wasteland-everyday:${baseid}`;
+
 /**
  * Pays `userid` the clear prize of `baseid`'s ring (`WASTELAND_CLEAR_PRIZES`):
  * Glimmers through the event coin store under an award key per run and yard
  * (a second call pays nothing), Shiny to the main yard. Called once per clear,
  * inside the landing's transaction, after the yard's clear was written.
+ *
+ * @param key - The award key: {@link wastelandPrizeKey} or {@link everydayPrizeKey}.
  */
 export const payWastelandClearPrize = async (
   em: EntityManager,
   userid: number,
-  runStart: number,
+  key: string,
   baseid: string,
 ): Promise<WastelandClearPrize> => {
   const slot = wastelandSlotOf(baseid);
   const prize = slot ? (WASTELAND_CLEAR_PRIZES[slot.ring] ?? NO_PRIZE) : NO_PRIZE;
   let glimmers = 0;
   if (prize.glimmers > 0) {
-    const paid = await coinStore().grant(em, userid, prize.glimmers, "wasteland-clear", wastelandPrizeKey(runStart, baseid));
+    const paid = await coinStore().grant(em, userid, prize.glimmers, "wasteland-clear", key);
     if (paid !== null) glimmers = prize.glimmers;
   }
   if (prize.shiny > 0) await addShinyToMainYard(em, userid, prize.shiny);
@@ -276,9 +322,12 @@ export const landWastelandYard = async (
     monsters?: Readonly<Record<string, number>>;
     loot: ResourceAmounts;
     now: number;
+    /** The attack's grant said so ({@link WastelandAttackGrant.everyday}): it lands on the everyday map. */
+    everyday?: boolean;
   }
 ): Promise<WastelandLandingReport> => {
   const { attackerId, ownerId, runStart, baseid, now } = args;
+  if (args.everyday) return landEverydayYard(em, args);
   const record = await lockWasteland(em, ownerId, runStart);
   // What earlier attacks left, for the helper's own share; null: cleared before this attack landed (a race).
   const damageBefore = record.cleared[baseid] !== undefined ? null : (record.yards[baseid]?.damage ?? 0);
@@ -312,7 +361,7 @@ export const landWastelandYard = async (
     }
   }
   // The owner clearing their own yard: the ring's prize (a clear is written once, under the record's lock).
-  const prize = attackerId === ownerId && landing.cleared ? await payWastelandClearPrize(em, ownerId, runStart, baseid) : NO_PRIZE;
+  const prize = attackerId === ownerId && landing.cleared ? await payWastelandClearPrize(em, ownerId, wastelandPrizeKey(runStart, baseid), baseid) : NO_PRIZE;
   const decoration = attackerId === ownerId && landing.throneCleared ? await payFrostPrize(em, ownerId, now) : null;
   await releaseWastelandYard(ownerId, baseid, attackerId);
   const fought = Math.max(0, Math.min(100, Math.floor(args.damage)));
@@ -326,5 +375,40 @@ export const landWastelandYard = async (
     helperShiny,
     prize,
     decoration,
+  };
+};
+
+/**
+ * The same on the everyday map: always the player's own, so no cap and no
+ * helper. The clear pays the event's Glimmers and Shiny; the Throne pays no
+ * trophy and no title, the event's marks (owner, 27 Dec 2026).
+ */
+const landEverydayYard = async (
+  em: EntityManager,
+  args: Parameters<typeof landWastelandYard>[1]
+): Promise<WastelandLandingReport> => {
+  const { attackerId, ownerId, baseid, now } = args;
+  if (attackerId !== ownerId) throw wastelandRefusedErr("solo", { baseid });
+  const map = everydayMap(await lockEveryday(em, ownerId));
+  const landing = wastelandAfter(map, {
+    baseid,
+    damage: args.damage,
+    health: args.health,
+    loot: args.loot,
+    now,
+    ...(args.monsters && { monsters: args.monsters }),
+  });
+  if (landing.record !== map) await writeEverydayMap(em, ownerId, landing.record);
+  const prize = landing.cleared ? await payWastelandClearPrize(em, ownerId, everydayPrizeKey(baseid), baseid) : NO_PRIZE;
+  await releaseWastelandYard(ownerId, baseid, attackerId);
+  return {
+    damage: Math.max(0, Math.min(100, Math.floor(args.damage))),
+    capped: false,
+    cleared: landing.cleared,
+    throneCleared: landing.throneCleared,
+    mapCleared: landing.mapCleared,
+    helperShiny: 0,
+    prize,
+    decoration: null,
   };
 };

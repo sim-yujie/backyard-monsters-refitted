@@ -188,7 +188,7 @@ export const startWastelandAttack = async (
     await startWastelandSession(
       user.userid,
       { baseid: grant.slot.baseid, flingerCapacity: 0, session },
-      { ownerId, runStart: grant.runStart, served, krampusHp, ...(angry && { angry: true as const }) }
+      { ownerId, runStart: grant.runStart, served, krampusHp, ...(angry && { angry: true as const }), ...(grant.everyday && { everyday: true as const }) }
     );
     // Spent on this attack, whatever becomes of it (owner, 13 Dec 2026: lost or left, it is gone).
     if (angry) await clearWastelandAngry(user.userid);
