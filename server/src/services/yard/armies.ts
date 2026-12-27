@@ -6,6 +6,7 @@ import { postgres } from "../../server.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { catchUpLockedYard } from "../../controllers/yard/yardAction.js";
+import { finishEndedTimers } from "../base/advanceBuildingTimers.js";
 import { isAttackActive } from "../base/isAttackActive.js";
 import { ownYardsInReach } from "../maproom/v2/ownYardsInReach.js";
 import type { CellCoords } from "../maproom/v2/rangeCheck.js";
@@ -98,7 +99,8 @@ const applyArmy = (row: Save, owner: ArmyOwner, now: number): QuestEvents => {
  * attacker's yards housed then (`entryHoused`, kept in the attack session).
  *
  * - The defender's main yard gets the full locked catch-up its owner's load
- *   would give it; a defending outpost, its monsters.
+ *   would give it; a defending outpost, its monsters, and the buildings whose
+ *   countdown has ended stand finished, so its towers fight (report 135).
  * - The attacker's main yard gets the full locked catch-up, unless someone is
  *   attacking it right now (their save owns the row): then it is only
  *   measured. Every outpost of theirs whose own flinger reaches the target
@@ -151,6 +153,11 @@ export const catchUpArmiesForAttack = async ({
       { fields: ["academy", "storedata"] }
     );
     defenderHatched = applyArmy(defender, owner, now);
+    // After the monsters, which read when each building finished off the same row. `savetime` stays: the
+    // attack's landing moves it, and brings the countdowns still running forward (`advanceBuildingTimers`).
+    if (defender.buildingdata && Number(defender.savetime) > 0) {
+      defender.buildingdata = finishEndedTimers(defender.buildingdata, defender.buildinghealthdata, now - defender.savetime);
+    }
   }
 
   // Map Room 2 and Map Room 1 attacks settle their roster through

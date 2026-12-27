@@ -2,6 +2,7 @@ import { BaseType } from "../../enums/Base.js";
 import { Save } from "../../database/models/save.model.js";
 import { User } from "../../database/models/user.model.js";
 import { FilterFrontendKeys } from "../../utils/FrontendKey.js";
+import { finishEndedTimers } from "./advanceBuildingTimers.js";
 import { getOutpostOwnerSave } from "./getOutpostOwnerSave.js";
 import { isShinyLocked, visibleCredits } from "../user/shinyLock.js";
 import { maskYardForViewer, masksFor } from "./viewMask.js";
@@ -139,6 +140,17 @@ export const buildSaveData = (
       const ids = new Set(Object.entries(listed).map(([key, building]) => String(building?.id ?? key)));
       filteredSave.buildinghealthdata = Object.fromEntries(Object.entries(health).filter(([id]) => ids.has(id)));
     }
+  }
+
+  // A visitor sees what has finished since the yard was last written as finished (report 135): the row
+  // itself is brought up to date only when its owner opens it. Not an attack's yard, which the attack's
+  // own start has seen to (`catchUpArmiesForAttack`): the page and the server fight the same list.
+  if (!options.attack && filteredSave.buildingdata && Number(save.savetime) > 0 && masksFor(save, user.userid)) {
+    filteredSave.buildingdata = finishEndedTimers(
+      filteredSave.buildingdata,
+      save.buildinghealthdata,
+      getCurrentDateTime() - save.savetime
+    );
   }
 
   // Someone only looking at a player's yard gets no traps and no levels
