@@ -5,8 +5,8 @@ import { artUrl } from "@/artUrl";
  * `game-data/banners.ts` keeps who owns which): each banner's picture, the
  * wide painting behind a player card (`ui/card/playerCard.ts`).
  *
- * One file per banner, `web/public/ui/cards/banners/<id>.webp`, 1536 x 512
- * (3:1); the card crops it to its own shape, so a painting keeps its text
+ * One file per banner, `web/public/ui/cards/banners/<id>.webp` (or its `file`),
+ * 1536 x 512 (3:1); the card crops it to its own shape, so a painting keeps its text
  * side (the left 55%) dark and its subject in the right middle (the banner
  * spec, cards-banner-spec.md in the lead's handoffs). The rows are the
  * server's, in its order (`server/src/game-data/banners.test.ts` checks it).
@@ -22,6 +22,8 @@ export interface BannerArt {
   readonly focus: string;
   /** Only an event's winners own it (the server's `obtain.kind` "winner"): its edge always glows pearl (owner, 23 Dec 2026). */
   readonly winner?: true;
+  /** Its picture's file name when it is not the id: a repainted banner takes a new one, as browsers keep the old file. */
+  readonly file?: string;
 }
 
 export const DEFAULT_BANNER = "backyard";
@@ -31,7 +33,7 @@ export const BANNER_ART: readonly BannerArt[] = [
   { id: "moonlit-yard", name: "Moonlit Yard", how: "Every player owns it", focus: "82% 34%" },
   { id: "pokey-stampede", name: "Pokey Stampede", how: "Every player owns it", focus: "82% 58%" },
   { id: "frostmaws-throne", name: "Frostmaw's Throne", how: "Clear Frostmaw's throne yard", focus: "78% 28%" },
-  { id: "swamp-tyrant", name: "Swamp Tyrant", how: "Beat the 5th yard of Brukkarg War", focus: "78% 28%" },
+  { id: "swamp-tyrant", name: "Swamp Tyrant", how: "Beat the 5th yard of Brukkarg War", focus: "78% 38%", file: "swamp-tyrant-mound" },
   { id: "krallens-hunt", name: "Krallen's Hunt", how: "Win Krallen (or level her up) in a Krallen Hunt", focus: "76% 45%" },
   { id: "molten-fury", name: "Molten Fury", how: "Reach 100M points in Monster Madness", focus: "76% 42%" },
   { id: "last-wave", name: "Last Wave", how: "Beat wave 30 of Wild Monster Invasion", focus: "80% 38%" },
@@ -57,5 +59,7 @@ export const bannerArt = (id: string | null | undefined): BannerArt =>
   BANNER_ART.find((banner) => banner.id === id) ?? BANNER_ART.find((banner) => banner.id === DEFAULT_BANNER)!;
 
 /** The banner's picture address. */
-export const bannerSrc = (id: string | null | undefined): string =>
-  artUrl(`${import.meta.env.BASE_URL}ui/cards/banners/${bannerArt(id).id}.webp`);
+export const bannerSrc = (id: string | null | undefined): string => {
+  const art = bannerArt(id);
+  return artUrl(`${import.meta.env.BASE_URL}ui/cards/banners/${art.file ?? art.id}.webp`);
+};
