@@ -57,6 +57,8 @@
 import { setText } from "@/ui/setText";
 import type { OwnCard } from "@/api/ownPhoto";
 import { cardBanner, cardTitleLine, pearlEdge } from "@/ui/card/playerCard";
+import { plateFace } from "@/ui/card/plateFaces";
+import { bannerArt } from "@/game/banners";
 import { DISCORD_URL } from "@/config";
 import { avatarUrl, type AvatarId } from "@/game/avatars";
 import { waitingText } from "@/game/friends/friendText";
@@ -570,7 +572,12 @@ export class AccountMenu {
       const banner = document.createElement("span");
       banner.className = "account-menu__banner";
       banner.setAttribute("aria-hidden", "true");
-      banner.append(cardBanner(card.banner, "account-menu__banner-image"));
+      const painting = cardBanner(card.banner, "account-menu__banner-image");
+      // Where the subject is: the pill shows the part of the painting round it (hudChip.css).
+      const [x, y] = plateFace(bannerArt(card.banner).id);
+      painting.style.setProperty("--face-x", String(x));
+      painting.style.setProperty("--face-y", String(y));
+      banner.append(painting);
       holder.prepend(banner);
     }
     this.element.classList.toggle("account-menu--carded", card !== null);
