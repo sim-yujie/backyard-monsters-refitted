@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { CountrySettings } from "@/api/country";
 import { openCountryPrompt, PROMPT_TEXT, resetCountryPrompt } from "./CountryPrompt";
 
@@ -11,8 +11,8 @@ import { openCountryPrompt, PROMPT_TEXT, resetCountryPrompt } from "./CountryPro
 const PH: CountrySettings = { country: "PH", countryAsked: true, countryChannel: "chat:country:PH" };
 const ASKED: CountrySettings = { country: null, countryAsked: true, countryChannel: null };
 
-let api: { setCountry: ReturnType<typeof vi.fn>; putOff: ReturnType<typeof vi.fn> };
-let onSaved: ReturnType<typeof vi.fn>;
+let api: { setCountry: Mock; putOff: Mock };
+let onSaved: Mock;
 
 const open = () => openCountryPrompt({ container: document.body, onSaved, api });
 

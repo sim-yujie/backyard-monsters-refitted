@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { ChatApi, ChatLineWire } from "@/api/chat";
 import { ALLIANCE_ROOM, ChatSession, type ChatSocket } from "@/game/chat/chatSession";
 import { setAllianceOpener } from "@/game/alliance/allianceView";
@@ -47,8 +47,8 @@ const wire = (userId: number, body: string, extra: Partial<ChatLineWire> = {}): 
 
 let socket: ReturnType<typeof fakeSocket>;
 let session: ChatSession;
-let api: { report: ReturnType<typeof vi.fn>; yardOf: ReturnType<typeof vi.fn> };
-let onShowOnMap: ReturnType<typeof vi.fn>;
+let api: { report: Mock; yardOf: Mock };
+let onShowOnMap: Mock;
 let box: ChatBox;
 
 const mount = (withMap = true) => {

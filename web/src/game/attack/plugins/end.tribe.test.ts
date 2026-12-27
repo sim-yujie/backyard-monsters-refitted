@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { AttackSavePayload, BaseLoadResponse, BaseSaveResponse } from "@/api/types";
 import { AttackPresentation } from "@/game/attack/attackPresentation";
 import { AttackSession } from "@/game/attack/AttackSession";
@@ -69,9 +69,9 @@ const landing = (won: boolean) => ({
 describe("a Moloch tribe attack's end", () => {
   let modal: HTMLElement;
   let notices: Notices;
-  let goToOutpost: ReturnType<typeof vi.fn>;
-  let goToMap: ReturnType<typeof vi.fn>;
-  let showResources: ReturnType<typeof vi.fn>;
+  let goToOutpost: Mock;
+  let goToMap: Mock;
+  let showResources: Mock;
   let teardown: (() => void) | void;
 
   beforeEach(() => {

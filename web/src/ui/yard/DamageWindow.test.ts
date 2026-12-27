@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { setClassicLook } from "@/game/classicLook";
 import {
   damageCountText,
@@ -11,7 +11,7 @@ import {
 /** Flash's "Call the repairman!": its words, its picture per look, and no way out but an answer. */
 
 let view: DamageWindow | null;
-let onStart: ReturnType<typeof vi.fn>;
+let onStart: Mock;
 
 const open = (count = 48): DamageWindow =>
   (view = openDamageWindow({ container: document.body, count, onStart }));

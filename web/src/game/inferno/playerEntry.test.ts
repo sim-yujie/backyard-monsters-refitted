@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { InfernoMapResponse, InfernoNeighbourView, InfernoNeighboursResponse, PlayerAttackStart } from "@/api/inferno";
 import { ApiError, NetworkError } from "@/api/http";
 import type { BaseLoadResponse } from "@/api/types";
@@ -83,13 +83,13 @@ const settle = async (): Promise<void> => {
 describe("the Players tab", () => {
   let modal: HTMLElement;
   let deps: TribeEntryDeps & {
-    notice: ReturnType<typeof vi.fn>;
-    openAttack: ReturnType<typeof vi.fn>;
-    openView: ReturnType<typeof vi.fn>;
-    confirm: ReturnType<typeof vi.fn>;
+    notice: Mock;
+    openAttack: Mock;
+    openView: Mock;
+    confirm: Mock;
   };
-  let neighbours: ReturnType<typeof vi.fn>;
-  let startPlayer: ReturnType<typeof vi.fn>;
+  let neighbours: Mock;
+  let startPlayer: Mock;
   let own: BaseLoadResponse;
 
   beforeEach(() => {
