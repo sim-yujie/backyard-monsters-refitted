@@ -20,16 +20,16 @@ import { liquidGlass } from "./liquidGlass";
 /**
  * The painted posters that exist, by name (`public/noticeboard/poster-<name>-modern.webp`). The
  * board shows the Modern painting and the Modern banners in both looks (owner, desk one-ui2,
- * 17 Dec 2026: posters = Modern; `poster-brukkarg-classic.webp`, `poster-frostmaw-classic.webp`
- * are no longer used).
+ * 17 Dec 2026: posters = Modern; `poster-frostmaw-classic.webp`
+ * is no longer used).
  * neon painted `frostmaw`; Codex sol painted the rest (prompts and takes in `art-samples/nb-posters2`;
  * `christmas`, Octo-ooze trimming the tree, in `art-samples/nb-comingup`, owner's pick 17 Dec 2026).
  */
-export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "christmas", "frostmaw", "krallen", "monster-madness", "rookie", "weekend"]);
+export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg-war", "christmas", "frostmaw", "krallen", "monster-madness", "rookie", "weekend"]);
 
 /** Which painted poster an event would wear, painted yet or not. */
 export const paintedName = (event: Pick<EventView, "id" | "kind">): string | null => {
-  if (event.id.startsWith("brukwar-")) return "brukkarg";
+  if (event.id.startsWith("brukwar-")) return "brukkarg-war";
   if (event.kind === "monster-madness") return "monster-madness";
   if (event.kind === "frostmaw") return "frostmaw";
   if (event.kind === "krallen") return "krallen";

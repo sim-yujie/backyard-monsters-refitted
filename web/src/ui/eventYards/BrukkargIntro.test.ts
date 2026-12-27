@@ -16,7 +16,7 @@ describe("Brukkarg War's arrival (beta 12, astra direction 1)", () => {
     document.body.append(host);
     brukkargIntroPopup(() => undefined, () => undefined).mount(host);
     const picture = host.querySelector<HTMLImageElement>(".bruk-intro__portrait");
-    expect(picture?.getAttribute("src")).toMatch(/tribes\/brukkarg-modern\.webp$/);
+    expect(picture?.getAttribute("src")).toMatch(/tribes\/brukkarg-mound-modern\.webp$/);
     expect([...host.querySelectorAll(".bruk-intro__line")].map((line) => line.textContent)).toEqual([...BRUKKARG_INTRO_LINES]);
     expect(host.querySelectorAll(".bruk-intro__actions button")).toHaveLength(1);
     expect(host.querySelector(".bruk-intro__view")?.textContent).toBe(BRUKKARG_INTRO_BUTTON);
@@ -30,7 +30,7 @@ describe("Brukkarg War's arrival (beta 12, astra direction 1)", () => {
     const host = document.createElement("div");
     document.body.append(host);
     brukkargIntroPopup(() => undefined, () => undefined).mount(host);
-    expect(host.querySelector(".bruk-intro__portrait")?.getAttribute("src")).toMatch(/tribes\/brukkarg-classic\.webp$/);
+    expect(host.querySelector(".bruk-intro__portrait")?.getAttribute("src")).toMatch(/tribes\/brukkarg-mound-classic\.webp$/);
   });
 
   it("View event closes it (marking it seen) and opens the event; the X only closes", () => {

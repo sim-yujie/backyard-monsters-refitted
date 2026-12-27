@@ -119,10 +119,15 @@ describe("the banner catalogue", () => {
   it("starts with the backyard, the default, and has a painting for every banner", () => {
     expect(DEFAULT_BANNER).toBe("backyard");
     expect(BANNER_ART[0]?.id).toBe(DEFAULT_BANNER);
-    for (const { id } of BANNER_ART) {
-      const file = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), `../../../public/ui/cards/banners/${id}.webp`));
+    for (const { id, file: name } of BANNER_ART) {
+      const file = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), `../../../public/ui/cards/banners/${name ?? id}.webp`));
       expect(file.subarray(8, 12).toString("latin1")).toBe("WEBP");
     }
+  });
+
+  it("a repainted banner keeps its id and wears its new file", () => {
+    expect(bannerArt("swamp-tyrant").id).toBe("swamp-tyrant");
+    expect(bannerSrc("swamp-tyrant")).toContain("ui/cards/banners/swamp-tyrant-mound.webp");
   });
 
   it("an unknown banner (a newer server's) wears the default's picture", () => {
