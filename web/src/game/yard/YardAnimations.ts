@@ -96,9 +96,10 @@ export const buildAnimLayers = (building: YardBuilding, art: ResolvedArt): AnimL
  *
  * `textures.strip` starts the fetch on the first ask and returns null until it
  * lands, so this is safe to call every frame; the caller stops asking once it
- * returns false. A strip that failed is left unresolved for ever and its sprite
- * stays hidden, which for a tower means a base with no gun — the same thing
- * this client did before, and better than a hole where the building was.
+ * returns false, until another picture arrives. A strip that failed is left
+ * unresolved and its sprite hidden, and is not waited for; it is taken up if a
+ * later try brings it. Meanwhile the building's still picture stands in
+ * (`YardBuildings.updateStandIn`).
  */
 export const resolveAnimLayers = (
   layers: readonly AnimLayer[],
