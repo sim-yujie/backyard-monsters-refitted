@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { BaseLoadResponse, BuildingData, FiredTrap, YardResponse } from "@/api/types";
 import type { YardApi } from "@/api/yard";
 import { repairActions, type RepairApi, type RepairReport } from "@/api/yardRepair";
@@ -43,8 +43,8 @@ const answer = (buildings: BuildingData[]): YardResponse<RepairReport> =>
 let notices: Notices;
 let stop: (() => void) | void;
 let busy: boolean;
-let sound: ReturnType<typeof vi.fn>;
-let openShop: ReturnType<typeof vi.fn>;
+let sound: Mock;
+let openShop: Mock;
 let api: RepairApi;
 let store: YardStore;
 

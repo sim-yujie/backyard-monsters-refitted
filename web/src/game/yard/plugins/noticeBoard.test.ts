@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { NoticeBoardActions, NoticeBoardMarks, NoticeBoardReport, NoticeBoardView } from "@/api/noticeBoard";
 import type { GameNotification, NotificationsApi } from "@/api/notifications";
 import type { QuestsActions, QuestsView } from "@/api/quests";
@@ -476,7 +476,7 @@ describe.each(["outpost", "inferno"] as const)("on an %s (owner, 15 Dec 2026: th
     // Never by itself here, even when the main yard's day is new.
     expect(yard.modal.querySelector(".nb")).toBeNull();
     // Not through this yard's store, which would merge the main yard's answer into it.
-    expect((yard.mounts.store.run as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(0);
+    expect((yard.mounts.store.run as Mock).mock.calls).toHaveLength(0);
     window.__noticeBoard?.open("today");
     expect(yard.modal.querySelector('.nb[data-tab="today"]')).not.toBeNull();
     // Leaving the yard: the board, its button and its hooks go, and nothing holds the screen.
@@ -502,7 +502,7 @@ describe.each(["outpost", "inferno"] as const)("on an %s (owner, 15 Dec 2026: th
     expect(await door.claimLogin()).toBeNull();
     // No yard argument: the main yard's quests.
     expect(claimLogin).toHaveBeenCalledWith();
-    expect((yard.mounts.store.run as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(0);
+    expect((yard.mounts.store.run as Mock).mock.calls).toHaveLength(0);
     expect(yard.mounts.store.refresh).toHaveBeenCalledTimes(1);
     vi.restoreAllMocks();
   });
@@ -520,7 +520,7 @@ describe("in the Inferno (owner, 15 Dec 2026: \"Yes appear in inferno too\")", (
         quests: { claimLogin } as unknown as QuestsActions,
       });
       await door.claimLogin();
-      const show = yard.mounts.notices.show as ReturnType<typeof vi.fn>;
+      const show = yard.mounts.notices.show as Mock;
       expect(show).toHaveBeenCalledTimes(1);
       const line = show.mock.calls[0]![1] as HTMLElement;
       const icons = [...line.querySelectorAll<HTMLElement>(".res-icon")];

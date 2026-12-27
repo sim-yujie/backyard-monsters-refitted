@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, type Mock } from "vitest";
 import { mapRoom1Fixture } from "@/game/maproom1/mr1Fixture";
 import { readMapRoom1, type Mr1Own } from "@/game/maproom1/mr1Model";
 import { avatar, healthMeter, targetCard, type CardHandlers } from "./TargetCard";
@@ -18,7 +18,7 @@ const own: Mr1Own = {
   champion: false,
 };
 
-const handlers = (): CardHandlers & Record<string, ReturnType<typeof vi.fn>> => ({
+const handlers = (): CardHandlers & Record<string, Mock> => ({
   onClose: vi.fn(),
   onView: vi.fn(),
   onAttack: vi.fn(),

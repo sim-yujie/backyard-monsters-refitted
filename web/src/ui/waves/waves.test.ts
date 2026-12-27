@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { RaidResult } from "@/api/raid";
 import type { WaveStatus } from "@/api/waves";
 import { rememberWaveArmy, waveCounter, waveStripLine, waveTip } from "@/game/waves/waveText";
@@ -255,14 +255,14 @@ describe("startWave", () => {
   const mounts = () => ({
     store: { save: { baseid: "1" } } as never,
     scene: { openRaid: vi.fn() } as never as { openRaid: () => void },
-    notices: { show: vi.fn() } as never as { show: ReturnType<typeof vi.fn> },
+    notices: { show: vi.fn() } as never as { show: Mock },
   });
 
   it("hands the fought wave to the raid scene", async () => {
     const m = mounts();
     const next = vi.fn(async () => ({ error: 0, raid: { id: "r_1" }, fight: {}, wave: status() }) as never);
     expect(await startWave(m as never, { next })).toBe(true);
-    expect((m.scene as { openRaid: ReturnType<typeof vi.fn> }).openRaid).toHaveBeenCalled();
+    expect((m.scene as { openRaid: Mock }).openRaid).toHaveBeenCalled();
   });
 
   it("says why the server refused, in its own words", async () => {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { Camera } from "@/game/Camera";
 import { YardInput, type YardInputOptions } from "./YardInput";
 import type { YardBuilding, YardMushroom } from "./yardModel";
@@ -25,7 +25,7 @@ afterEach(() => {
 const mount = (
   pick: YardBuilding | null,
   extra: Partial<YardInputOptions> = {},
-): { canvas: HTMLCanvasElement; onSelect: ReturnType<typeof vi.fn> } => {
+): { canvas: HTMLCanvasElement; onSelect: Mock } => {
   const canvas = document.createElement("canvas");
   document.body.append(canvas);
   const onSelect = vi.fn();

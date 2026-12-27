@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { AllianceTradeApi, TradeRequest, TradeStorage, TradeView } from "@/api/allianceTrade";
 import { acceptBlock, arriveFor, carryCap, fitToRoom, postCap, sentFor } from "@/game/alliance/tradeRules";
 import { resourceName } from "@/ui/resourceIcon";
@@ -66,7 +66,7 @@ const withView = (extra: Partial<TradeView>) => fakeApi({ view: vi.fn(() => ok({
 const mount = async (api: AllianceTradeApi) => {
   const root = document.createElement("div");
   document.body.append(root);
-  const host: TradeHost & { said: (string | null)[]; traded: ReturnType<typeof vi.fn> } = {
+  const host: TradeHost & { said: (string | null)[]; traded: Mock } = {
     said: [],
     redraw: () => root.replaceChildren(...tab.render()),
     say: (text) => host.said.push(text),

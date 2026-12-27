@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * The page's start (`main.ts`) when the browser has graphics switched off:
@@ -46,6 +46,9 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
 });
+
+// `main.ts` also starts loading parts nobody here waits for: let them finish before the file ends.
+afterAll(() => vi.dynamicImportSettled());
 
 describe("starting the page", () => {
   it("shows the graphics-off message and reports it once, as info, when WebGL is off", async () => {

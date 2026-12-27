@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { Container } from "pixi.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { BaseLoadResponse } from "@/api/types";
 import { ATTACK_TAP_CLAIMS } from "@/game/attack/AttackInput";
 import { AttackPresentation } from "@/game/attack/attackPresentation";
@@ -31,7 +31,7 @@ import { clearTestHistory, recentTests, replayOf } from "./testHistory";
  */
 
 /** A recorder that only remembers what it was told. */
-const spyRecorder = (): BaiterRecorder & { start: ReturnType<typeof vi.fn>; finish: ReturnType<typeof vi.fn> } => ({
+const spyRecorder = (): BaiterRecorder & { start: Mock; finish: Mock } => ({
   start: vi.fn(),
   finish: vi.fn(),
 });
@@ -131,7 +131,7 @@ describe("the Baiter scene's packages", () => {
 });
 
 describe("a Baiter test", () => {
-  let fetchSpy: ReturnType<typeof vi.fn>;
+  let fetchSpy: Mock;
   let modal: HTMLElement;
   let dock: HTMLElement;
   let canvas: HTMLCanvasElement;

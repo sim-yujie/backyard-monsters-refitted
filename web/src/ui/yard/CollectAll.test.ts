@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { BaseLoadResponse, BuildingData } from "@/api/types";
 import type { BankReport } from "@/api/yardBank";
 import type { YardActionResult, YardStore, YardUiBinding } from "@/game/yard/YardStore";
@@ -45,8 +45,8 @@ describe("CollectAll", () => {
   let notices: Notices;
   let clock: number;
   let save: BaseLoadResponse;
-  let run: ReturnType<typeof vi.fn>;
-  let refresh: ReturnType<typeof vi.fn>;
+  let run: Mock;
+  let refresh: Mock;
   let binding: YardUiBinding;
   let collect: CollectAll;
 
