@@ -204,6 +204,12 @@ interface BuildingView {
    */
   readonly topIsAnim: boolean;
   /**
+   * True while the building's one whole picture (`ResolvedArt.still`) is on
+   * the top sprite and its strips are kept hidden, because one of them did not
+   * load: without it a Storage Silo is a lid over a hole (report 134).
+   */
+  standIn: boolean;
+  /**
    * How battered the building is drawn, 0 (untouched) to 4 (destroyed); see
    * `damageStep`. Zero for every building outside a live battle: the read-only
    * yard draws the save's condition through `art` and never calls `setDamage`.
@@ -521,6 +527,7 @@ export class YardBuildings {
         shadowResolved: shadow === null,
         animsPending: anims.length > 0,
         topIsAnim: art?.topIsAnim === true,
+        standIn: false,
         damageStep: 0,
         swap: null,
         swapResolved: true,
@@ -621,7 +628,7 @@ export class YardBuildings {
       // A building drawn entirely from its first strip keeps its still top only
       // until that strip is playing; both at once would show cell 0 through the
       // transparent parts of every other cell.
-      const animsOn = on && !view.animsSuppressed;
+      const animsOn = on && !view.animsSuppressed && !view.standIn;
       view.top.visible =
         on && !(view.topIsAnim && animsOn && view.anims[0]?.resolved === true);
       if (view.shadow) view.shadow.visible = on && view.shadowResolved;
@@ -892,6 +899,7 @@ export class YardBuildings {
       return;
     }
     view.swap = wanted;
+    view.standIn = false;
     view.swapResolved = false;
     view.swapShadowResolved = false;
     view.animsSuppressed = wanted.anims.length === 0;
@@ -920,7 +928,7 @@ export class YardBuildings {
     const layer = this.byId.get(id)?.anims[layerIndex];
     if (!layer) return;
     layer.hidden = !on;
-    layer.sprite.visible = on && layer.resolved;
+    layer.sprite.visible = on && layer.resolved && this.byId.get(id)?.standIn !== true;
   }
 
   /**
@@ -1002,7 +1010,8 @@ export class YardBuildings {
   crownOf(id: number): number | null {
     const view = this.byId.get(id);
     if (!view) return null;
-    const picture = view.swap?.top ?? view.art?.top;
+    const art = view.swap ?? view.art;
+    const picture = view.standIn ? art?.still : art?.top;
     let top =
       picture && !this.textures.isMissing(picture)
         ? view.building.worldY + picture.y + view.offsetY
@@ -1141,11 +1150,13 @@ export class YardBuildings {
       if (view.rune && !view.rune.resolved) this.resolveRune(view.rune);
       if (!view.plateResolved) this.resolvePlate(view);
       if (view.swap && !(view.swapResolved && view.swapShadowResolved)) this.resolveSwap(view);
-      if (view.resolved && view.shadowResolved && !view.animsPending) continue;
+      const strips = view.anims.every((layer) => layer.resolved);
+      if (view.resolved && view.shadowResolved && strips && !view.standIn) continue;
       const art = view.art;
       if (!art) continue;
 
-      if (view.animsPending) {
+      // A strip that failed may have come on a later try (`STRIP_RETRY_MS`).
+      if (!strips) {
         view.animsPending = resolveAnimLayers(view.anims, this.textures);
       }
 
@@ -1170,9 +1181,47 @@ export class YardBuildings {
           view.shadowResolved = true;
         }
       }
+
+      this.updateStandIn(view);
     }
     this.markArtReady();
     this.markAllArtReady();
+  }
+
+  /**
+   * Puts the building's whole still picture in place of its body and strips
+   * while a strip it shows is absent, and takes it off once they are all in.
+   * Only for art that has one (`ResolvedArt.still`): Flash's tops are whole
+   * already. A firing film kept hidden is no reason for it.
+   */
+  private updateStandIn(view: BuildingView): void {
+    const art = view.swap ?? view.art;
+    if (!art?.still) return;
+    // The body goes on first, so that it does not land on the still.
+    if (!(view.swap ? view.swapResolved : view.resolved || this.textures.isMissing(art.top))) return;
+    const wanted = view.anims.some(
+      (layer) => !layer.resolved && !layer.anim.hidden && this.textures.isStripAbsent(layer.anim),
+    );
+    if (wanted === view.standIn) return;
+    const image = wanted ? art.still : art.top;
+    const texture = this.textures.get(image);
+    if (texture) {
+      applyArt(view.top, texture, view.building, image);
+      view.top.position.set(view.top.position.x + view.offsetX, view.top.position.y + view.offsetY);
+      view.top.tint = this.tintOf(view);
+      view.top.alpha = this.alphaOf(view);
+      view.resolved = true;
+      view.label?.destroy();
+      view.label = null;
+    } else if (wanted || !this.textures.isMissing(image)) {
+      return;
+    }
+    view.standIn = wanted;
+    // Baked from the other picture: `setHelpLit` bakes it again.
+    view.helpGlow?.destroy();
+    view.helpGlow = null;
+    view.helpLift?.destroy();
+    view.helpLift = null;
   }
 
   /**

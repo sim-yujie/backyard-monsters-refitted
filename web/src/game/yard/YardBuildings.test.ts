@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // jsdom: a colour-matrix filter asks for a canvas when it is made.
 import { describe, expect, it, vi } from "vitest";
-import { Assets, RenderTexture, Sprite, Texture, type ColorMatrixFilter, type Renderer } from "pixi.js";
+import { Assets, RenderTexture, Sprite, Texture, TextureSource, type ColorMatrixFilter, type Renderer } from "pixi.js";
 import { creepZIndex } from "@/game/attack/AttackBattleLayer";
 import type { BaseLoadResponse } from "@/api/types";
 import type { YardArtAtlas } from "./yardAtlas";
@@ -11,6 +11,7 @@ import { litTint } from "./helpGlow";
 import { rowOf } from "./buildingCosts";
 import { artFor, readYard } from "./yardModel";
 import { RETRY_DELAYS_MS, versionedArt } from "./retryLoad";
+import { STRIP_RETRY_MS } from "./YardTextures";
 
 /**
  * The frame setter a battle turns a tower's gun with (issue #67), and the
@@ -717,5 +718,87 @@ describe("YardBuildings.pick on a used trap's mark", () => {
     // Beside the mark the wall is still the wall.
     const behind = yard.buildings.find((one) => one.id === 2)!;
     expect(buildings.pick(behind.centreX - 15, behind.centreY)?.id).toBe(2);
+  });
+});
+
+describe("YardBuildings: a strip that does not load (report 134)", () => {
+  const everywhere = { x: -10_000, y: -10_000, width: 20_000, height: 20_000 };
+  /** Every picture a texture of its own, labelled with its file; the strips fail while `broken.now`. */
+  const withArt = async (
+    broken: { now: boolean },
+    run: (step: (ms: number) => Promise<void>, buildings: YardBuildings, seen: (id: number) => string[]) => Promise<void>,
+  ): Promise<void> => {
+    vi.useFakeTimers();
+    const made = new Map<string, Texture>();
+    const load = vi.spyOn(Assets, "load").mockImplementation((async (url: string) => {
+      if (broken.now && /turret|anim|strip/.test(url)) throw new Error("gone");
+      const texture = made.get(url) ?? new Texture({ source: new TextureSource({ width: 2048, height: 512 }) });
+      texture.source.label = url;
+      made.set(url, texture);
+      return texture;
+    }) as typeof Assets.load);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const buildings = new YardBuildings();
+    const step = async (ms: number): Promise<void> => {
+      await vi.advanceTimersByTimeAsync(ms);
+      buildings.draw(everywhere);
+      await vi.advanceTimersByTimeAsync(0);
+      buildings.draw(everywhere);
+    };
+    const seen = (id: number): string[] =>
+      buildings.picturesOf(id).map((sprite) => /([^/]+)@/.exec(sprite.texture.source.label)?.[1] ?? sprite.texture.source.label);
+    try {
+      await run(step, buildings, seen);
+    } finally {
+      buildings.destroy();
+      load.mockRestore();
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
+  };
+  /** A Storage Silo (6) and a Sniper Tower (21). */
+  const siloYard = () => {
+    const response = yardResponse();
+    response.buildingdata = {
+      "1": { id: 1, t: 6, l: 10, X: 0, Y: 0 },
+      "2": { id: 2, t: 21, l: 1, X: 200, Y: 200 },
+    } as unknown as NonNullable<BaseLoadResponse["buildingdata"]>;
+    return readYard(response);
+  };
+
+  it("draws the whole still picture in its place, moved with the building, until a later try brings the strip", async () => {
+    const broken = { now: true };
+    await withArt(broken, async (step, buildings, seen) => {
+      buildings.show(siloYard(), fakeAtlas());
+      await step(0);
+      expect(seen(1)).toEqual(["body.3d1"]);
+      await step(5_000);
+      expect(seen(1)).toEqual(["top.3d1"]);
+      // A tower with its gun on, not an empty turntable.
+      expect(seen(2)).toEqual(["top.t1"]);
+
+      const at = buildings.picturesOf(1)[0]!.x;
+      buildings.offsetBuilding(1, 40, 20);
+      broken.now = false;
+      await step(STRIP_RETRY_MS[0]!);
+      expect(seen(1)).toEqual(["body.3d1", "anim.3d1"]);
+      expect(seen(2)[0]).toBe("body.t1");
+      expect(seen(2)).toHaveLength(2);
+      expect(buildings.picturesOf(1)[0]!.x).toBe(at + 40);
+    });
+  });
+
+  it("gives way to the damaged and destroyed pictures in a battle", async () => {
+    await withArt({ now: true }, async (step, buildings, seen) => {
+      buildings.show(siloYard(), fakeAtlas());
+      await step(0);
+      await step(5_000);
+      buildings.setDamage(1, 0.4);
+      await step(0);
+      expect(seen(1)).toEqual(["top.3d1.damaged"]);
+      buildings.setDamage(1, 0);
+      await step(0);
+      expect(seen(1)).toEqual(["top.3d1.destroyed"]);
+    });
   });
 });

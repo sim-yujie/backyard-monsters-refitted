@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type * as Pixi from "pixi.js";
-import { Texture } from "pixi.js";
+import { Assets, Texture, TextureSource } from "pixi.js";
 import type { BaseLoadResponse } from "@/api/types";
 import type { YardArtAtlas } from "@/game/yard/yardAtlas";
 import { YardRenderer, YardView } from "@/game/yard/YardRenderer";
@@ -231,5 +231,39 @@ describe("BlueprintLayer reference layer", () => {
     // The tower's ghost is named; the wall's is too narrow to carry a name.
     expect(layer.ghostLabels.children).toHaveLength(1);
     renderer.destroy();
+  });
+});
+
+describe("BlueprintLayer: a strip that does not load (report 134)", () => {
+  it("draws the tile from the building's whole still picture", async () => {
+    vi.useFakeTimers();
+    const load = vi.spyOn(Assets, "load").mockImplementation((async (url: string) => {
+      // The ground is baked on a canvas, which node has not got.
+      if (!url.includes("/buildings/")) return new Promise(() => {});
+      if (/turret/.test(url)) throw new Error("gone");
+      const texture = new Texture({ source: new TextureSource({ width: 64, height: 64 }) });
+      texture.source.label = url;
+      return texture;
+    }) as typeof Assets.load);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const { renderer } = rendererOf();
+      renderer.setView(YardView.BLUEPRINT);
+      await vi.advanceTimersByTimeAsync(6_000);
+      const labels: string[] = [];
+      const walk = (node: Pixi.Container): void => {
+        const label = (node as Pixi.Sprite).texture?.source?.label;
+        if (label?.includes("snipertower")) labels.push(label);
+        for (const child of node.children) walk(child);
+      };
+      walk((renderer as unknown as { blueprint: { root: Pixi.Container } }).blueprint.root);
+      expect(labels).toHaveLength(1);
+      expect(labels[0]).toContain("top.t1");
+      renderer.destroy();
+    } finally {
+      load.mockRestore();
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });
