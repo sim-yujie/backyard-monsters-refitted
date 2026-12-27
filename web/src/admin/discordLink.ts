@@ -112,7 +112,7 @@ export class DiscordLinkView {
           h(
             "div",
             { class: "segmented", attrs: { role: "group", "aria-labelledby": "discord-link-switch" } },
-            ...[true, false].map((value) =>
+            ...[false, true].map((value) =>
               h(
                 "button",
                 {
