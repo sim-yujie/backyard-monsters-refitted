@@ -286,6 +286,7 @@ export class NoticeBoardDoor implements BoardContext {
   }
 
   changed(): void {
+    if (this.destroyed) return;
     this.refreshButton();
     this.board?.update();
   }
@@ -483,6 +484,8 @@ export class NoticeBoardDoor implements BoardContext {
   }
 
   private refreshButton(): void {
+    // A yard that has gone counts nothing: counting makes the tabs follow it again.
+    if (this.destroyed) return;
     const count = this.board ? 0 : this.newTotal();
     this.badge.hidden = count === 0;
     setText(this.badge, count > 99 ? "99+" : String(count));
