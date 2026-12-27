@@ -43,7 +43,7 @@
    across and halfway down. Never narrower than the px, so it covers a short
    plate's height too. */
 .account-menu--carded .account-menu__button--pill .account-menu__banner {
-  --plate-face: 76%;
+  --plate-face: 80%;
 }
 
 .account-menu--carded .account-menu__button--pill .account-menu__banner-image {
@@ -60,16 +60,23 @@
 
 /* A shade behind the words only, gone before the subject. */
 .account-menu--carded .account-menu__button--pill .account-menu__banner::after {
-  background: linear-gradient(90deg, rgb(8 9 11 / 62%) 0%, rgb(8 9 11 / 50%) 45%, rgb(8 9 11 / 0%) 78%);
+  background: linear-gradient(90deg, rgb(8 9 11 / 62%) 0%, rgb(8 9 11 / 56%) 45%, rgb(8 9 11 / 40%) 60%, rgb(8 9 11 / 0%) 80%);
 }
 
 .account-menu--carded .account-menu__pill-bar {
   background: rgb(8 9 11 / 72%);
-  box-shadow: 0 0 0 1px rgb(8 9 11 / 72%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 24%),
+    0 1px 2px rgb(0 0 0 / 75%);
 }
 
-/* Where the chip is stretched to the row under it (hud-new.css), the bar ends before the subject's face. */
+/* Where the chip is stretched to the row under it (hud-new.css), the bar ends
+   before the subject's face and a very long name is cut (16 letters fit). */
 @media (min-width: 1120px) {
+  html[data-hud="new"]:not(#_) .hud--corner:not(.hud--nameless, .hud-new--measuring) .account-menu--carded .account-menu__pill-name {
+    max-width: 76%;
+  }
+
   .account-menu--carded .account-menu__pill-bar {
     width: 60%;
     align-self: flex-start;
@@ -175,13 +182,18 @@ html[data-hud="new"]:not(#_) .hud--corner:not(.hud--nameless) .account-menu--pea
     border-radius: 4px;
   }
 
+  /* The level under the middle of the critter, not over the painting. */
+  .hud--corner:has(.hud__resource--coins:not([hidden])) .account-menu--carded .account-menu__button--pill .account-menu__ring-level {
+    left: 22px;
+  }
+
   .hud--corner:has(.hud__resource--coins:not([hidden])) .account-menu--carded .account-menu__button--pill .account-menu__banner-image {
     width: 300px;
     min-width: 0;
   }
 
   .hud--corner:has(.hud__resource--coins:not([hidden])) .account-menu--carded .account-menu__button--pill .account-menu__banner::after {
-    background: linear-gradient(90deg, rgb(8 9 11 / 62%) 0, rgb(8 9 11 / 0%) 60px);
+    background: linear-gradient(90deg, rgb(8 9 11 / 48%) 0, rgb(8 9 11 / 0%) 46px);
   }
 }
 

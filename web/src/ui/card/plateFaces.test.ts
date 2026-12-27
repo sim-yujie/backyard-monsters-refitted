@@ -10,8 +10,8 @@ describe("the name plate's part of each banner", () => {
   it("fills the plate from edge to edge for every banner", () => {
     // The plates hudChip.css draws: [plate width, plate height, painting width, the face's place across].
     const plates = [
-      [267, 56, 449, 0.76],
-      [160, 58, 400, 0.76],
+      [267, 56, 449, 0.8],
+      [160, 58, 400, 0.8],
       [118, 42, 300, 0.5 + 21 / 118],
       [78, 42, 300, 0.5 + 21 / 78],
     ] as const;
