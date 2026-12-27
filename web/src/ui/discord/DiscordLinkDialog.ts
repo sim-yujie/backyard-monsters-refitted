@@ -22,22 +22,24 @@ import "./discord.css";
 
 export const DISCORD_TEXT = {
   title: "Connect Discord",
-  offer: (shiny: number): string => (shiny > 0 ? `Join our Discord server and get ${shiny} Shiny.` : "Join our Discord server."),
+  yours: "Your Discord",
+  offer: (shiny: number): string => (shiny > 0 ? `Connect Discord to join our server and get ${shiny} Shiny.` : "Connect Discord to join our server."),
   once: "Paid once per player. Your Discord account must be at least 7 days old.",
   paidBefore: "You already got the Shiny for this.",
-  sees: "Discord asks you to approve. The game sees your Discord name, never your email or messages.",
+  sees: "Discord will ask you to approve this. The game sees your Discord name, never your email or messages.",
   connect: "Connect Discord",
   justOpen: "Just open our Discord",
   opening: "Opening Discord…",
   connecting: "Connecting…",
   paid: (shiny: number): string => `You got ${shiny} Shiny!`,
   connected: "Discord connected",
-  notPaid: "No Shiny this time: it was already paid for this Discord account or this player.",
+  notPaid: "No Shiny this time. This Discord account or your game account already got it.",
   as: (name: string): string => `Connected as ${name}`,
   open: "Open our Discord",
   disconnect: "Disconnect",
-  sure: "Disconnect Discord? The game forgets your Discord name. You stay in our Discord server. Connecting again gives no Shiny.",
-  keep: "Keep it",
+  sure: "Disconnect Discord?",
+  sureWhy: "The game forgets your Discord name. You stay in our Discord server. Connecting again gives no Shiny.",
+  keep: "Keep connected",
   cancelled: "You cancelled on Discord. Nothing was connected.",
   failed: "That did not work. Try again.",
   again: "Try again",
@@ -114,9 +116,9 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
     step = next;
     draw();
   };
-  const fail = (error: unknown): void => {
+  const fail = (error: unknown, retry = true): void => {
     const reason = linkRefusal(error);
-    show({ kind: "refused", words: error instanceof Error ? error.message : DISCORD_TEXT.failed, again: reason === null || !FINAL.has(reason) });
+    show({ kind: "refused", words: error instanceof Error ? error.message : DISCORD_TEXT.failed, again: retry && (reason === null || !FINAL.has(reason)) });
   };
 
   const connect = async (): Promise<void> => {
@@ -175,7 +177,8 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
       setDiscordLink(now.available ? now : null);
       popup.close();
     } catch (error) {
-      fail(error);
+      // No "Try again" here: that button connects.
+      fail(error, false);
     }
   };
 
@@ -217,11 +220,13 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
         buttons.append(invite(DISCORD_TEXT.open, "btn--primary discord-link__invite"), button(DISCORD_TEXT.disconnect, "btn--ghost discord-link__disconnect", () => show({ kind: "sure" })));
         break;
       case "sure":
-        words.append(say("discord-link__ask", DISCORD_TEXT.sure));
+        words.append(say("support__why", DISCORD_TEXT.sure), say("discord-link__small", DISCORD_TEXT.sureWhy));
         buttons.append(button(DISCORD_TEXT.keep, "btn--primary discord-link__keep", () => show({ kind: "linked" })), button(DISCORD_TEXT.disconnect, "btn--ghost discord-link__really", () => void disconnect()));
         break;
     }
     body.append(picture, words, buttons);
+    const title = popup.backdrop.querySelector(".panel__title");
+    if (title) title.textContent = step.kind === "linked" || step.kind === "sure" ? DISCORD_TEXT.yours : DISCORD_TEXT.title;
     popup.setContent(body);
     // The pressed button is gone: keep the keyboard inside the window.
     if (popup.backdrop.isConnected) popup.focusFirst();

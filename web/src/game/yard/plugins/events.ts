@@ -239,7 +239,11 @@ export class EventsDoor {
       this.noteTierReady(before, this.events, kind);
     });
     this.unwatchWeekend = onWeekendChange(() => this.refresh());
-    this.unwatchDiscord = onDiscordLink(() => this.refresh());
+    this.unwatchDiscord = onDiscordLink(() => {
+      // Connected once, the step stays ticked, as on the server, also after disconnecting.
+      if (discordLink()?.linked) this.discordTapped = true;
+      this.refresh();
+    });
     this.badge = document.createElement("span");
     this.badge.className = "yard-dock__badge events-badge";
     this.badge.hidden = true;

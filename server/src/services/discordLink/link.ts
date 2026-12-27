@@ -27,8 +27,9 @@ import { linkAndPay, linkedElsewhere, readLinkState, unlink } from "./store.js";
  *
  * How spare accounts could farm the Shiny, and what stops it: each payment
  * needs a game account past the tutorial and a Discord account at least 7
- * days old that was never paid before, and Shiny cannot be moved between
- * players, so 100 Shiny only ever helps the account that did the work.
+ * days old that was never paid before, and starts and finishes are limited
+ * per hour. Shiny cannot be sent to another player; the one way it helps
+ * somebody else is a friend's Map Room 2 move with a shared cost.
  */
 
 export interface LinkRedis {

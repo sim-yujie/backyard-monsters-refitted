@@ -84,13 +84,22 @@ describe("Connect Discord", () => {
     }
   });
 
+  it("a failed disconnect offers no Try again, which would connect", async () => {
+    setDiscordLink(linked);
+    openDiscordLink({ container: document.body, api: fakeApi({ disconnect: () => Promise.reject(new Error("offline")) }) });
+    press("disconnect");
+    press("really");
+    await settle();
+    expect([step(), document.querySelector(".discord-link__again")]).toEqual(["refused", null]);
+  });
+
   it("disconnects only after asking", async () => {
     setDiscordLink(linked);
     const api = fakeApi();
     openDiscordLink({ container: document.body, api });
     expect(words()).toBe("Connected as swamp_tester");
     press("disconnect");
-    expect([step(), words()]).toEqual(["sure", DISCORD_TEXT.sure]);
+    expect([step(), words()]).toEqual(["sure", DISCORD_TEXT.sure + DISCORD_TEXT.sureWhy]);
     expect(api.disconnect).not.toHaveBeenCalled();
     press("really");
     await settle();
