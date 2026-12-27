@@ -27,6 +27,11 @@
   font-size: var(--text-sm);
   line-height: var(--leading-normal);
   color: var(--colour-text-strong);
+  text-wrap: balance;
+}
+
+.discord-link__words .support__why {
+  text-wrap: balance;
 }
 
 .discord-link__ask {
@@ -55,11 +60,8 @@
   text-decoration: none;
 }
 
-/* The account menu's item: the Shiny it gives, after the words. */
+/* The account menu's item: what it gives, on a second line. */
 .account-menu__discord-shiny {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  margin-inline-start: auto;
+  display: block;
   white-space: nowrap;
 }

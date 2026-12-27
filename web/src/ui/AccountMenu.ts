@@ -72,7 +72,6 @@ import { formatAmount, formatCompact } from "@/ui/format";
 import { SoundSliders } from "@/ui/SoundSliders";
 import { fullscreenAvailable, isFullscreen, toggleFullscreen } from "@/ui/fullscreen";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
-import { resourceIcon } from "@/ui/resourceIcon";
 import { openSupportPanel, SUPPORT_TEXT } from "@/ui/support/SupportPanel";
 import "@/ui/friends/friends.css";
 import "@/ui/card/hudChip.css";
@@ -474,13 +473,19 @@ export class AccountMenu {
     discord.append(discordWords);
     const drawDiscord = (): void => {
       const link = discordLink();
-      discordWords.textContent = link === null ? "Join the Discord" : link.linked ? "Your Discord" : "Connect Discord";
-      discord.querySelector(".account-menu__discord-shiny")?.remove();
-      if (link && !link.linked && link.shiny > 0) {
+      // Two short lines fit the menu's narrow button; the whole sentence is its name.
+      const offer = link !== null && !link.linked && link.shiny > 0 ? link.shiny : 0;
+      discordWords.textContent = offer > 0 ? "Discord" : link === null ? "Join the Discord" : link.linked ? "Your Discord" : "Connect Discord";
+      if (offer > 0) {
         const shiny = document.createElement("span");
         shiny.className = "account-menu__discord-shiny";
-        shiny.append(resourceIcon("shiny"), String(link.shiny));
-        discord.append(shiny);
+        shiny.textContent = `+${offer} Shiny`;
+        discordWords.append(shiny);
+        discord.setAttribute("aria-label", `Connect Discord: ${offer} Shiny`);
+        discord.title = `Connect Discord: ${offer} Shiny`;
+      } else {
+        discord.removeAttribute("aria-label");
+        discord.removeAttribute("title");
       }
     };
     drawDiscord();
