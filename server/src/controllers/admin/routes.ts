@@ -37,6 +37,7 @@ import { mountAdminFrostRaidRoutes } from "./frostRaid.js";
 import { mountAdminInfernoRaidRoutes } from "./infernoRaid.js";
 import { mountAdminMaintenanceRoutes } from "./maintenance.js";
 import { CONTROL_CHANNEL as DISCORD_BOT_CONTROL } from "../../services/discordBot/bot.js";
+import { mountAdminDiscordLinkRoutes } from "./discordLink.js";
 import { mountAdminDiscordBotRoutes } from "./discordBot.js";
 import { mountAdminServiceAccountRoutes } from "./serviceAccount.js";
 import { mountAdminBotCheckSwitchRoutes } from "./botCheckSwitches.js";
@@ -253,6 +254,9 @@ export const mountAdminRoutes = (router: Router): void => {
     redis: { send: (command, args) => redis.send(command, args) },
     announce: async () => void (await redis.publish(DISCORD_BOT_CONTROL, String(Date.now()))),
   });
+
+  // "Connect Discord": its switch and figures (owner, 27 Dec 2026, `discordLink.ts`).
+  mountAdminDiscordLinkRoutes(router, admin, adminOnly, () => postgres.em.fork());
 
   // The bot checks' on/off switches, on the Suspicious play tab (`botCheckSwitches.ts`).
   mountAdminBotCheckSwitchRoutes(router, admin, adminOnly, () => postgres.em.fork());

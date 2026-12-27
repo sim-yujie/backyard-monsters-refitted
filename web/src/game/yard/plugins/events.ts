@@ -1,3 +1,5 @@
+import { discordLink, onDiscordLink, setDiscordLink } from "@/game/discord/discordLink";
+import { openDiscordLinkHere } from "@/ui/discord/DiscordLinkDialog";
 import { canTakeCrystal, crystalsHeld } from "@/game/events/crystals";
 import { showCrystalEarned } from "@/ui/monsters/CrystalAbilities";
 import { pickClearPrizeIn } from "@/api/eventClears";
@@ -192,6 +194,7 @@ export class EventsDoor {
   private readonly unwatchHunts: () => void;
   /** Stops following the weekend event. */
   private readonly unwatchWeekend: () => void;
+  private readonly unwatchDiscord: () => void;
   /** Stops following the wave event (its card and the swords mark). */
   private readonly unwatchWaves: () => void;
   /** The swords mark: a wave can be started. */
@@ -236,6 +239,7 @@ export class EventsDoor {
       this.noteTierReady(before, this.events, kind);
     });
     this.unwatchWeekend = onWeekendChange(() => this.refresh());
+    this.unwatchDiscord = onDiscordLink(() => this.refresh());
     this.badge = document.createElement("span");
     this.badge.className = "yard-dock__badge events-badge";
     this.badge.hidden = true;
@@ -318,6 +322,7 @@ export class EventsDoor {
       this.welcome = body.mr2Welcome ?? null;
       this.rookie = body.rookiePass ?? null;
       this.checklist = body.starterChecklist ?? null;
+      setDiscordLink(body.discordLink ?? null);
       setClears(body.clears);
       this.welcomeAhead = this.welcome !== null && body.now < this.welcome.startsAt;
       // An event that started since the yard loaded dresses it now. The yard's
@@ -632,7 +637,7 @@ export class EventsDoor {
     if (this.destroyed) return;
     const steps = checklistPlacement() === "yard" ? this.checklistSteps() : null;
     const hidden = steps === null || guideRunning(this.mounts.store.save?.onboarding?.guide.state);
-    const key = hidden ? "" : JSON.stringify([steps, this.checklistFolded]);
+    const key = hidden ? "" : JSON.stringify([steps, this.checklistFolded, discordLink()?.available === true]);
     if ((this.checklistCard?.dataset["key"] ?? "") === key) return;
     this.checklistCard?.remove();
     this.checklistCard = null;
@@ -646,6 +651,7 @@ export class EventsDoor {
         this.drawChecklist();
       },
       onDiscord: () => void this.tapDiscord(),
+      ...(discordLink()?.available && { onConnectDiscord: () => void openDiscordLinkHere() }),
     });
     card.dataset["key"] = key;
     this.mounts.overlay.content.append(card);
@@ -823,6 +829,7 @@ export class EventsDoor {
     setStarterChecklistFeed(null);
     this.unwatchHunts();
     this.unwatchWeekend();
+    this.unwatchDiscord();
     this.unwatchWaves();
     this.unwatchClearRequests();
     this.unwatchStore();

@@ -45,6 +45,9 @@ import {
  * is old enough. Kept as they are: chat reports, which hold a user id but no
  * name and go with the daily clean-up after `CHAT_REPORT_RETENTION_DAYS`.
  *
+ * The row that says a Discord account was paid for connecting stays with only
+ * a keyed scramble of its id, so a new account is not paid for it again.
+ *
  * Fame they gave (beta 13) stays with the players they gave it to, with
  * nothing left that says who gave it; fame they received goes.
  *
@@ -268,6 +271,14 @@ const beforeDeleteSteps = (u: number): UpdateStep[] => [
     set: `friendcount = (SELECT count(*) FROM bym.friend f WHERE f.userid = "user".userid AND f.friend_userid <> ?)`,
     setParams: [u],
     where: `userid IN (SELECT friend_userid FROM bym.friend WHERE userid = ?)`,
+    params: [u],
+  },
+  {
+    label: "the Shiny paid for connecting Discord (player number removed; the scrambled Discord id stays)",
+    table: "discord_link_reward",
+    set: `userid = NULL`,
+    setParams: [],
+    where: `userid = ?`,
     params: [u],
   },
   {

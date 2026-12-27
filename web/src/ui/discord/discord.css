@@ -1,0 +1,65 @@
+/*
+ * "Connect Discord" (`DiscordLinkDialog.ts`): the Support window's frame and
+ * type (support.css, `win-support` in kit-dialogs.css) with its own words and
+ * buttons, one under the other so a phone's thumb finds them.
+ */
+
+.discord-link__picture {
+  flex: none;
+}
+
+.discord-link__picture.res-icon {
+  width: 48px;
+  height: auto;
+}
+
+.discord-link__words {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.discord-link__small,
+.discord-link__ask {
+  margin: 0;
+  max-width: 36ch;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--colour-text-strong);
+}
+
+.discord-link__ask {
+  font-size: var(--text-md);
+}
+
+.discord-link__paid {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--colour-text-strong);
+}
+
+.discord-link__buttons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(100%, 280px);
+}
+
+.discord-link__buttons .btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  text-decoration: none;
+}
+
+/* The account menu's item: the Shiny it gives, after the words. */
+.account-menu__discord-shiny {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}

@@ -10,8 +10,9 @@
  *
  * - `true`  — both gates as before, on a production server (`ENV=production`)
  *             only; a local server never asks for Discord.
- * - anything else, or unset — no Discord needed anywhere. A verified account's
- *             Discord ID is still used for its avatar.
+ * - anything else, or unset — no Discord needed anywhere, and an account
+ *             connected with "Connect Discord" (`services/discordLink/`) keeps
+ *             its Discord ID out of the login and its avatar as it is.
  *
  * Read on each call rather than once at import, so tests can flip it.
  */
