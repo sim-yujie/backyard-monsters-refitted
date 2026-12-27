@@ -106,5 +106,5 @@ export const startEventYardAttack = async ({
     )
   );
 
-  return { save, defenderForces, championBrains, championHealth, attackerAcademy, attackerRanks, flingRoom };
+  return { save, defenderForces, championBrains, championHealth, attackerAcademy, attackerRanks, flingRoom, attackerHoused: armies.entryHoused };
 };

@@ -93,6 +93,13 @@ export const ownCellsIn = (zones: Iterable<{ data: AreaCellGrid; fetchedAt?: num
   return [...latest.values()].flatMap(({ own }) => (own ? [own] : []));
 };
 
+/** The player's yards whose Flinger reaches `target`: the ones an attack on it takes its army from. */
+export const yardsInReach = <Own extends OwnCell>(ownCells: readonly Own[], target: OffsetCell): Own[] =>
+  ownCells.filter((own) => {
+    const reach = cellReach(own.cell);
+    return reach > 0 && cellDistance(own, target) <= reach;
+  });
+
 /**
  * The player's outposts whose zones the map has not loaded, so it can fetch
  * them (#187). The roster is read off the loaded zones, and an outpost far
@@ -177,9 +184,7 @@ export const rosterInRange = (
 ): AttackRoster => {
   const sources: RosterSource[] = [];
   let flingerLevel = 0;
-  for (const own of ownCells) {
-    const reach = cellReach(own.cell);
-    if (reach === 0 || cellDistance(own, target) > reach) continue;
+  for (const own of yardsInReach(ownCells, target)) {
     flingerLevel = Math.max(flingerLevel, own.cell.f ?? 0);
 
     const m = own.cell.m;
@@ -297,6 +302,21 @@ export const rosterWithHousing = (
   }
   const sources = [...byId.values()].sort((a, b) => (a.baseid < b.baseid ? -1 : a.baseid > b.baseid ? 1 : 0));
   return { ...roster, sources, monsters: monstersOf(sources) };
+};
+
+/**
+ * The roster with the army the attack load served (`attackerhoused`), which is
+ * all the server's replay lets the attack fling: a yard it does not name gives
+ * nothing. The map's copy can be old, as after a Repeat that spent the army
+ * while the yard's zone was off the screen. Unchanged when none was served.
+ */
+export const rosterServed = (roster: AttackRoster, served: unknown): AttackRoster => {
+  if (typeof served !== "object" || served === null || Array.isArray(served)) return roster;
+  const housed: Record<string, Record<string, number>> = {};
+  for (const [baseid, counts] of Object.entries(served)) {
+    if (typeof counts === "object" && counts !== null) housed[baseid] = counts as Record<string, number>;
+  }
+  return rosterWithHousing({ ...roster, sources: roster.sources.filter(({ baseid }) => baseid in housed) }, housed);
 };
 
 /** A champion that may be flung (`combat.md:750-751`). */

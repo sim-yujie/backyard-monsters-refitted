@@ -343,6 +343,11 @@ describe("what the landing adds to the loot, served for the battle's counter", (
     expect(answered.lootextras).toEqual({ camp: 15 });
   });
 
+  test("the army the replay holds the attack to is served, as the session keeps it", async () => {
+    expect(await load(NEAR_CAMP, 2)).toBeNull();
+    expect(answered.attackerhoused).toEqual({ [String(attackerRow().baseid)]: expect.any(Object) });
+  });
+
   for (const type of [AllianceType.MIDAS, AllianceType.CONQUEST]) {
     test(`a ${type} member's alliance change with it`, async () => {
       alliance = { type, stars: {} };

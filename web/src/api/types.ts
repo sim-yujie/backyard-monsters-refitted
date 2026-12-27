@@ -904,6 +904,13 @@ export interface BaseLoadResponse extends ApiEnvelope {
     readonly housed: Readonly<Record<string, Readonly<Record<string, number>>>>;
   };
   /**
+   * Attack modes only: what each own yard the attack can fling from housed when
+   * it started, by base id, as the attack session holds it. The server's replay
+   * flings no more than this, so it wins over the map's copy, which can be old.
+   * Absent from an older server and where the attack has no such record.
+   */
+  attackerhoused?: unknown;
+  /**
    * Attack modes only: the attacker's Monster Lab ranks, by monster id, frozen
    * with the academy (issue #352). Absent when nothing is researched.
    */
