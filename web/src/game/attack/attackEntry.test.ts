@@ -13,6 +13,7 @@ import {
   rosterInRange,
   targetKind,
   WIPED_OUT,
+  yardsInReach,
 } from "./attackEntry";
 
 /** A real area response around the first seeded player's home cell. */
@@ -65,6 +66,16 @@ describe("cellReach", () => {
     expect([0, 1, 2, 3, 4, 5].map((f) => cellReach(playerCell({ b: 3, f })))).toEqual([
       0, 1, 2, 3, 4, 4,
     ]);
+  });
+});
+
+describe("yardsInReach", () => {
+  it("names the yards that give an attack its army, whether on screen or not", () => {
+    const home = ownCell(10, 10);
+    const near = ownCell(12, 10, { b: 3, bid: "2" });
+    const far = ownCell(40, 40, { b: 3, bid: "3" });
+    const noFlinger = ownCell(12, 11, { b: 3, bid: "4", f: 0 });
+    expect(yardsInReach([home, near, far, noFlinger], { col: 13, row: 10 })).toEqual([home, near]);
   });
 });
 

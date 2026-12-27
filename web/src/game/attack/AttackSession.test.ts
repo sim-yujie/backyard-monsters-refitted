@@ -864,3 +864,32 @@ describe("a held clock (the Christmas present's banner, beta 13)", () => {
     expect(session.battle()!.creeps()).toHaveLength(1);
   });
 });
+
+describe("the army of the attack", () => {
+  const roster = {
+    ...targetOf().roster,
+    monsters: { C1: 30 },
+    sources: [
+      { baseid: "1", m: { housed: { C1: 25 }, saved: 5 } },
+      { baseid: "2", m: { housed: { C1: 5 } } },
+    ],
+  } as unknown as AttackTarget["roster"];
+
+  it("is what the server housed at the start, not an old map copy", () => {
+    // A Repeat spent the army and the map had not read the yard again (26 Dec 2026).
+    const session = new AttackSession({ target: targetOf({ roster }), seed: 1 });
+    session.load({ ...towerYard(), attackerhoused: { "1": { C1: 10 } } });
+    session.start();
+    expect(session.remaining()).toEqual({ C1: 10 });
+    expect(session.target.roster.sources).toEqual([{ baseid: "1", m: { housed: { C1: 10 }, saved: 5 } }]);
+    expect(() => session.appendFling({ x: -100, y: -100, monsters: { C1: 11 } })).toThrow(/exceeds the 10 left/);
+    session.appendFling({ x: -100, y: -100, monsters: { C1: 10 } });
+    expect(session.remaining().C1 ?? 0).toBe(0);
+  });
+
+  it("stays the map's from a server that does not say", () => {
+    const session = new AttackSession({ target: targetOf({ roster }), seed: 1 });
+    session.load(towerYard());
+    expect(session.remaining()).toEqual({ C1: 30 });
+  });
+});

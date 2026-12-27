@@ -182,6 +182,8 @@ describe("an event yard attack's start", () => {
     entryHoused = { [MAIN_BASEID]: { C1: 10 } };
     infernoAcademy = null;
     const started = await startEventYardAttack({ user: user() as never, baseid: YARD });
+    // The army the page is told is the one the replay holds it to.
+    expect(started.attackerHoused).toEqual({ [MAIN_BASEID]: { C1: 10 } });
     expect(started.attackerAcademy).toEqual({ C1: 3 });
   });
 
