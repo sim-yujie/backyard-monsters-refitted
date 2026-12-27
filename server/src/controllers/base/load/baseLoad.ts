@@ -90,6 +90,7 @@ import { settleRaidOnYardLoad } from "../../../services/raids/raidFlow.js";
 import type { RaidResult } from "../../../services/raids/raidLanding.js";
 import { readSchedule } from "../../../services/raids/raidSchedule.js";
 import { giftView } from "../../../services/raids/christmasGift.js";
+import type { EntryHoused } from "../../../services/yard/attackRoster.js";
 import { startWithSmartMoves, type SmartMoved } from "../../../services/base/autoAttack/smartMove.js";
 import { readAttackSession } from "../../../services/base/attackSessionStore.js";
 import { activeEventKinds } from "../../../services/yard/season.js";
@@ -201,6 +202,8 @@ export const baseLoad: KoaController = async (ctx) => {
   let attackerRanks: AcademyRanks | undefined;
   // What one fling of the attack may carry (patch 10.1), served as `flingroom`.
   let flingRoom: number | undefined;
+  /** What each yard the attack can fling from housed at its start, as the session holds it: served as `attackerhoused`. */
+  let attackerHoused: EntryHoused | undefined;
   /** No presence mark before this load: the game had been closed (#226, `raidStore.ts`). */
   let gameWasClosed = false;
   /** Smart moving (beta 9): the moves made before this attack started. */
@@ -238,7 +241,7 @@ export const baseLoad: KoaController = async (ctx) => {
       if (!ctx.meetsDiscordAgeCheck) throw discordAgeErr();
 
       await validateAttack(user, attackData, mapversion, oldPageLog);
-      ({ save: baseSave, defenderForces, championBrains, championHealth, attackerAcademy, attackerRanks, flingRoom } =
+      ({ save: baseSave, defenderForces, championBrains, championHealth, attackerAcademy, attackerRanks, flingRoom, attackerHoused } =
         await baseModeAttack({
         user,
         baseid,
@@ -266,7 +269,7 @@ export const baseLoad: KoaController = async (ctx) => {
         smartmoves === undefined
           ? await start(shields === "keep")
           : await startWithSmartMoves(user, baseid, smartmoves, start, shields === "use");
-      ({ save: baseSave, defenderForces, championBrains, championHealth, attackerAcademy, attackerRanks, flingRoom } =
+      ({ save: baseSave, defenderForces, championBrains, championHealth, attackerAcademy, attackerRanks, flingRoom, attackerHoused } =
         started);
       smartMoved = (started as { smartMoved?: SmartMoved }).smartMoved;
       break;
@@ -753,6 +756,10 @@ export const baseLoad: KoaController = async (ctx) => {
     // The fling room the session holds (patch 10.1): the attack meter's "of",
     // and what the server judges every fling by. Absent: 2,250.
     ...(flingRoom !== undefined && { flingroom: flingRoom }),
+    // The army the replay lets the attack fling (`fightableLog`). The map's copy
+    // of it can be old (a Repeat just spent it), and the browser then fought with
+    // monsters the replay left out, so the result was refused (26 Dec 2026).
+    ...(attackerHoused && { attackerhoused: attackerHoused }),
     ...(completed && { completed }),
     ...(notifications !== undefined && { notifications }),
     // The Trojan Horse was just placed on this load (issue #324): the

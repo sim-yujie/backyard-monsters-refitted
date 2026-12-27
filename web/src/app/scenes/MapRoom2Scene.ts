@@ -51,6 +51,7 @@ import {
   rosterInRange,
   targetKind,
   targetName,
+  yardsInReach,
 } from "@/game/attack/attackEntry";
 import {
   setAttackTarget,
@@ -1997,6 +1998,9 @@ export class MapRoom2Scene implements Scene {
             if (yard) this.store.invalidateCell(yard.x, yard.y);
           }
         }
+        // The yards in reach gave the army: their zones too, on screen or not, so the
+        // next Attack window does not count monsters that are gone (26 Dec 2026).
+        for (const own of yardsInReach(this.store.ownCells(), cell)) this.store.invalidateCell(own.col, own.row);
         this.store.refreshVisible();
         void this.refreshOwnSave();
         // The army and the pool are spent: what the session remembers for the tribe and level goes,

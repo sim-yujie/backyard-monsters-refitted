@@ -28,7 +28,7 @@ mock.module("../reportManager.js", () => ({
   logBanReport: async () => {},
 }));
 
-const { recordBattleMismatches, saveReplayDeadline } = await import("./saveBattle.js");
+const { flingsLeftOut, recordBattleMismatches, saveReplayDeadline } = await import("./saveBattle.js");
 const { FINALISE_REPLAY_DEADLINE_MS, SAVE_REPLAY_DEADLINE_MS } = await import("./replayRunner.js");
 const { DEFAULT_COMBAT_VALIDATION_MODE } = await import("../../../config/CombatConfig.js");
 
@@ -217,6 +217,23 @@ describe("recordBattleMismatches", () => {
  * the server's own lands, but the player is not flagged: no `Report` row, no
  * `attack-replay-mismatch` warning, one `attack-save-old-page` line instead.
  */
+describe("flingsLeftOut", () => {
+  const fling = (t: number, monsters: Record<string, number>) => ({ kind: "fling" as const, t, x: 0, y: 0, r: 100, monsters });
+
+  test("names the monsters the page flung and the server had not housed", async () => {
+    const sent = { v: 1, seed: 1, events: [fling(10, { C6: 30, C2: 4 }), fling(20, { C6: 5 })] };
+    const fought = { v: 1 as const, seed: 1, events: [fling(10, { C6: 16, C2: 4 })] };
+    const leftOut = flingsLeftOut(sent, fought);
+    expect(leftOut).toEqual({ C6: 19 });
+    expect(flingsLeftOut(sent, sent as never)).toEqual({});
+    expect(flingsLeftOut("not a log", fought)).toEqual({});
+
+    warn.mockClear();
+    await recordBattleMismatches(ctx, user, base, crafted, battle, stored, "log", { leftOut });
+    expect(warn.mock.calls[0]![1]).toMatchObject({ leftOut: { C6: 19 }, sentDamage: 100, replayedDamage: 12.5 });
+  });
+});
+
 describe("an old page's save", () => {
   const oldPageLines = () =>
     info.mock.calls.filter((call) => (call[1] as { event?: string })?.event === "attack-save-old-page");

@@ -4,6 +4,9 @@ import { User } from "../../../database/models/user.model.js";
 import { attackReplayRejectedErr, attackResultPendingErr } from "../../../errors/errors.js";
 import type { JsonObject } from "../../../types/JsonObject.js";
 import { logger } from "../../../utils/logger.js";
+import { parseFlingLog } from "../attackCheckpoint.js";
+import type { FlingLog } from "../../../game-rules/combat/index.js";
+import type { Counts } from "../../yard/attackRoster.js";
 import { logReport } from "../reportManager.js";
 import type { AbandonedInput, AbandonedOutcome } from "./abandonedAttack.js";
 import { battleMismatches, mismatchFigures, type ClientBattle } from "./battle.js";
@@ -157,6 +160,24 @@ export const replayBattleForSave = async (
  *   is not log-only. Only ever true with `refuse: false`; otherwise it throws.
  * @throws {ClientSafeError} `attackReplayRejectedErr` in `reject` mode, unless `refuse` is false.
  */
+/** What the save's log flung and the replay's fightable log did not, by monster id: the page's army was not the server's. */
+export const flingsLeftOut = (sent: unknown, fought: FlingLog): Counts => {
+  const counted = (log: FlingLog | null): Counts => {
+    const out: Counts = {};
+    for (const event of log?.events ?? []) {
+      if (event.kind !== "fling") continue;
+      for (const [id, count] of Object.entries(event.monsters)) out[id] = (out[id] ?? 0) + count;
+    }
+    return out;
+  };
+  const kept = counted(fought);
+  return Object.fromEntries(
+    Object.entries(counted(parseFlingLog(sent)))
+      .map(([id, count]) => [id, count - (kept[id] ?? 0)] as const)
+      .filter(([, short]) => short > 0)
+  );
+};
+
 /**
  * Fields a disagreement on is logged but never refused (issue #201). The server
  * never writes the client's `attackersiege` (it writes the replay's), and the
@@ -179,6 +200,7 @@ export const recordBattleMismatches = async (
     oldPage = false,
     pageRules,
     onFlagged,
+    leftOut = {},
   }: {
     readonly refuse?: boolean;
     /**
@@ -187,6 +209,8 @@ export const recordBattleMismatches = async (
      * claimed over the limit: owner's count once, 17 Dec 2026).
      */
     readonly onFlagged?: () => void;
+    /** The monsters the save flung and the replay did not ({@link flingsLeftOut}), for the log line only. */
+    readonly leftOut?: Counts;
     /** The attack was started on a page with older battle rules (`startedOnOldPage`). */
     readonly oldPage?: boolean;
     /** The stamp the save itself carried, for the log line only. */
@@ -221,7 +245,7 @@ export const recordBattleMismatches = async (
 
   // Each side's loot and champions' health, so a remaining disagreement can be told apart.
   const figures = mismatchFigures(client, battle);
-  logger.warn("Attack save {outcome} for {username} on base {baseid}: disagrees with the replay on {fields}", {
+  logger.warn("Attack save {outcome} for {username} on base {baseid}: disagrees with the replay on {fields}; damage sent {sentDamage}, replayed {replayedDamage}; monsters the server did not house {leftOut}", {
     event: "attack-replay-mismatch",
     outcome: rejected ? "rejected" : "flagged",
     mode,
@@ -231,6 +255,9 @@ export const recordBattleMismatches = async (
     basesaveid: base.basesaveid,
     rowless: base.rowless,
     fields,
+    sentDamage: client.damage,
+    replayedDamage: battle.damage,
+    leftOut,
     sent: { damage: client.damage, destroyed: client.destroyed, ...figures.sent },
     derived: { damage: battle.damage, destroyed: battle.destroyed, tick: battle.tick, ...figures.derived },
     ip: ctx.ip,
