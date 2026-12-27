@@ -127,7 +127,7 @@ describe("POST /bm/yard/mushroom/pick", () => {
     expect(db.row).toMatchObject({ credits: 13 });
   });
 
-  test("no free worker: 409 workers, nothing written", async () => {
+  test("a busy worker blocks the pick until the upgrade finishes, then stays free", async () => {
     db.row = rowOf({
       buildingdata: {
         "0": { id: 0, t: 14, x: 0, y: 0, X: 0, Y: 0, l: 3 },
@@ -135,14 +135,31 @@ describe("POST /bm/yard/mushroom/pick", () => {
       },
     });
     const before = structuredClone(db.row);
+    const mushroom = { id: 0, x: 200, y: 100 };
+    const random = sequence(0.1, 0.5);
 
-    const answer = await pick({ id: 0 }, sequence(0.1));
+    const refused = await pick(mushroom, random);
 
-    expect(answer).toMatchObject({
+    expect(refused).toMatchObject({
       status: 409,
       body: { reason: "workers", workers: { total: 1, busy: 1 } },
     });
     expect(db.row).toEqual(before);
+
+    db.row!.savetime = getCurrentDateTime() - 5100;
+    const answer = await pick(mushroom, random);
+
+    expect(answer).toMatchObject({
+      status: 200,
+      body: {
+        credits: 18,
+        mushrooms: { l: [[5, -300, 40]] },
+        report: { ...mushroom, golden: true, shiny: 8 },
+        workers: { total: 1, busy: 0 },
+      },
+    });
+    expect(db.row).toMatchObject({ credits: 18, mushrooms: { l: [[5, -300, 40]] } });
+    expect(readOnboarding({ onboarding: db.row!.onboarding }).counters).toMatchObject({ mushrooms: 1, goldMushrooms: 1 });
   });
 
   test("a malformed id is 400; a stale position is 409 moved", async () => {

@@ -1,0 +1,63 @@
+name: bymr-mr3-trial
+x-game: &game
+  image: oven/bun:1.4.4
+  working_dir: /app
+  volumes:
+    - ./refitted/server:/app:ro
+    - ${MR3_ART:?Set MR3_ART}:/art/public:ro
+  environment:
+    ENV: local
+    BASE_URL: http://localhost
+    PORT: 5303
+    DB_NAME: vanilla_mr3
+    DB_HOST: db
+    DB_USER: trial
+    DB_PASSWORD: ${DBPASS}
+    DB_PORT: 5432
+    SECRET_KEY: ${KEY}
+    SESSION_LIFETIME: 2d
+    USE_VERSION_MANAGEMENT: disabled
+    REDIS_URL: redis://cache:6379
+    CHAT_WS_HOST: localhost:5313
+    CHAT_WS_PORT: 5313
+    TRIAL_PASS: ${TRIAL_PASS}
+  depends_on:
+    db:
+      condition: service_healthy
+    cache:
+      condition: service_started
+  logging:
+    options: { max-size: 5m, max-file: "2" }
+services:
+  db:
+    image: postgres:18.1
+    environment:
+      POSTGRES_DB: vanilla_mr3
+      POSTGRES_USER: trial
+      POSTGRES_PASSWORD: ${DBPASS}
+    volumes:
+      - data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "trial", "-d", "vanilla_mr3"]
+      interval: 2s
+      timeout: 3s
+      retries: 18
+  cache:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+  game:
+    <<: *game
+    command: ["bun", "src/server.ts"]
+  web:
+    image: oven/bun:1.4.4
+    working_dir: /trial
+    environment:
+      TRIAL_PASS: ${TRIAL_PASS}
+    volumes:
+      - ./site:/trial/site:ro
+      - ./launcher:/trial/launcher:ro
+    command: ["bun", "launcher/web.ts"]
+    ports: ["127.0.0.1:5303:5303"]
+    depends_on: [game]
+volumes:
+  data:

@@ -1,3 +1,4 @@
+import { trialButton, vanillaMr3Enabled } from "./VanillaMr3Scene";
 import {
   fetchSignUpOptions,
   login,
@@ -342,6 +343,7 @@ export class LoginScene implements Scene {
     this.maintenanceSlot = document.createElement("div");
     this.maintenanceSlot.className = "login-stack__maintenance";
     stack.append(brand(), this.maintenanceSlot, this.panel.element, footerLinks(this.turnstileSiteKey));
+    if (import.meta.env.DEV && vanillaMr3Enabled()) stack.append(trialButton());
     this.wrapper.append(stack);
     context.overlay.content.append(this.wrapper);
 

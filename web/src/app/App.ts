@@ -1,3 +1,4 @@
+import { TRIAL_SCENE, VanillaMr3Scene, wantsVanillaMr3 } from "./scenes/VanillaMr3Scene";
 import { Application, Container, UPDATE_PRIORITY } from "pixi.js";
 // Pixi teaches the renderer to draw each kind of object (tiling sprites,
 // meshes, text, bitmap text, nine-slice sprites, graphics) when that kind's
@@ -582,6 +583,11 @@ export class App {
     });
     this.maintenance.start();
 
+    if (import.meta.env.DEV && wantsVanillaMr3()) {
+      this.scenes.register(TRIAL_SCENE, () => new VanillaMr3Scene());
+      await this.scenes.start(TRIAL_SCENE);
+      return;
+    }
     await this.scenes.start(SceneName.BOOT);
   }
 

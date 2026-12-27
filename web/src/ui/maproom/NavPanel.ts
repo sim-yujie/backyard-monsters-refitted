@@ -1,3 +1,4 @@
+import { trialButton, vanillaMr3Enabled } from "@/app/scenes/VanillaMr3Scene";
 import type { Bookmark } from "@/api/bookmarks";
 import { devStats } from "@/app/devDetails";
 import { onOutpostLabels } from "@/game/yard/outpostLabels";
@@ -63,6 +64,8 @@ export class NavPanel {
       button("Home", "Centre on your main yard", options.onHome),
       button("Refresh", "Refetch every visible zone now", options.onRefresh),
     );
+
+    if (import.meta.env.DEV && vanillaMr3Enabled()) actions.append(trialButton());
 
     this.outposts = document.createElement("div");
     this.outposts.className = "map-outposts";

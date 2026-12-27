@@ -20,19 +20,26 @@ written up in `docs/specs/`, and new features in `docs/design/`.
   tested it**.
 - Keep each pull request to one change. Small is easier to review.
 
+## While editing
+
+From the repository root, run `python3 tools/dev/focused_tests.py` to preview tests
+for your branch and local edits. Add `--run` to execute the selection. See the
+[development helpers](tools/dev/README.md) for individual paths, patch branches
+and how to check for CI that is already running.
+
 ## Before you send it
 
 ```bash
-cd web && bun run typecheck && bun run lint && bun run test
-cd server && bun run typecheck && bun run lint && bun test
+(cd web && bun run typecheck && bun run lint && bun run test)
+(cd server && bun run typecheck && bun run lint && bun run test)
 ```
 
 Both must pass. Add or update tests for the behaviour you change.
 
 CI (`.github/workflows/ci.yml`) runs only the parts your pull request touches:
 a change to `web/` runs the web checks, the layout check and the tutorial walk;
-a change to `server/` runs the web and server checks; a change to docs alone
-runs none of the slow jobs. A new push to the pull request cancels its older run.
+a change to `server/` runs the web and server checks; release notes trigger web checks, while
+other documentation alone skips the slow jobs. A new push to the pull request cancels its older run.
 
 ## Code
 

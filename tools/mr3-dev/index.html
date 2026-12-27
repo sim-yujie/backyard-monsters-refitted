@@ -1,0 +1,118 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Map Room 3 · Refitted 1.9.9</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #151f1a;
+        color: #ecefe2;
+        font:
+          14px system-ui,
+          sans-serif;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 8px 16px;
+        min-height: 30px;
+        flex-wrap: wrap;
+        background: #172820;
+        border-bottom: 1px solid #415044;
+      }
+      b {
+        font-size: 15px;
+        color: #f1dc92;
+      }
+      span {
+        color: #cbd9cf;
+      }
+      button {
+        color: #f2edd2;
+        background: #364c3e;
+        border: 1px solid #586c5b;
+        border-radius: 6px;
+        font: inherit;
+        padding: 5px 12px;
+        cursor: pointer;
+        margin-left: auto;
+      }
+      #game {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        place-items: center;
+      }
+      ruffle-player {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      #game:fullscreen {
+        background: #141914;
+      }
+    </style>
+    <script src="/ruffle.js"></script>
+  </head>
+  <body>
+    <header>
+      <b>Map Room 3</b><span>Refitted 1.9.9 · Private test world</span
+      ><button onclick="document.getElementById('game').requestFullscreen()">
+        Full screen
+      </button>
+    </header>
+    <main id="game">Loading your test yard…</main>
+    <script>
+      (async () => {
+        if (window.parent !== window) document.querySelector("header").remove();
+        const qa = new URLSearchParams(location.search).has("qa");
+        const resp = await fetch("/trial-session" + (qa ? "?qa" : ""), {
+          method: "POST",
+          headers: { "x-mr3": "local" },
+        });
+        if (!resp.ok)
+          throw Error("Could not start the test account. Reload to try again.");
+        const { token } = await resp.json();
+        if (window.parent !== window)
+          window.parent.postMessage("mr3-ready", "http://localhost:5304");
+        const player = window.RufflePlayer.newest().createPlayer();
+        document.getElementById("game").replaceChildren(player);
+        await player.ruffle().load({
+          url: "/game.swf",
+          parameters: {
+            token,
+            language: "english",
+            serverUrl: location.origin + "/",
+          },
+          allowScriptAccess: false,
+          socketProxy: [
+            {
+              host: "localhost",
+              port: 5313,
+              proxyUrl: "ws://localhost:5303/trial-chat",
+            },
+          ],
+          autoplay: "on",
+          unmuteOverlay: "hidden",
+          maxExecutionDuration: 8,
+          logLevel: "warn",
+          backgroundColor: "#182b23",
+          openUrlMode: "deny",
+          showSwfDownload: false,
+        });
+      })().catch((e) => {
+        document.getElementById("game").textContent = e.message;
+        console.error(e);
+      });
+    </script>
+  </body>
+</html>
