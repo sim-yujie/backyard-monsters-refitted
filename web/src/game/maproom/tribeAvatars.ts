@@ -39,7 +39,7 @@ const AVATAR_FILES: Record<string, string> = {
   // Beta 10's Christmas frost tribe, led by Krampus (Codex, art-samples/frost-tribe/av1).
   Frost: "frost-256.png",
   // Beta 12's Brukkarg War boss (Codex sol, branch art/brukkarg-art). No map camp yet: the event's face.
-  Brukkarg: "brukkarg-256.png",
+  Brukkarg: "brukkarg-mound-256.png",
 };
 
 /**
@@ -64,7 +64,7 @@ export const tribePictureUrl = (tribe: string): string | null => {
  * above is the Modern one cut down, for the small tribe faces.
  */
 export const brukkargPicture = (classic: boolean = classicLook()): string =>
-  urlFor(`brukkarg-${classic ? "classic" : "modern"}.webp`);
+  urlFor(`brukkarg-mound-${classic ? "classic" : "modern"}.webp`);
 
 export class TribeAvatars {
   private readonly textures = new Map<string, Texture>();

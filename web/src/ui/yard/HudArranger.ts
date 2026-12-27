@@ -50,7 +50,12 @@ export const PHONE_SIDE = "(min-width: 621px) and (max-height: 500px), (min-widt
 const PURSE = ".hud__workers, .hud__resource--shiny, .hud__resource--coins";
 
 /** The sizes {@link HudArranger} measures for the top-left box, set on the page's root. */
-const BOX_SIZES = ["--hn-chip-width", "--hn-row-width", "--hn-bar-bottom", "--hn-purse-right"] as const;
+const BOX_SIZES = ["--hn-chip-width", "--hn-row-width", "--hn-bar-bottom", "--hn-purse-right", "--hn-plate-width"] as const;
+
+/** On an upright phone the name plate keeps this far from Workers, and is never wider or (else it is the critter's square) narrower than these. */
+const PLATE_GAP = 6;
+const PLATE_MAX = 124;
+const PLATE_MIN = 84;
 
 /**
  * Set on the HUD for the moment {@link HudArranger} measures the chip: the
@@ -239,6 +244,7 @@ export class HudArranger {
       const grown = style.getPropertyValue(HUD_ZOOMS.top) !== "";
       for (const name of Object.values(HUD_ZOOMS)) style.removeProperty(name);
       if (!grown) {
+        this.fitPlate();
         this.placeView();
         return;
       }
@@ -372,7 +378,26 @@ export class HudArranger {
     // Beside the box on a narrow screen the readouts may take a third line: the column stays under them.
     // (On a phone on its side the bar has no box of its own: its readouts' foot, and the rail's padding.)
     style.setProperty("--hn-bar-bottom", `${Math.ceil(this.barBottom())}px`);
+    this.fitPlate();
     this.fitColumn();
+  }
+
+  /**
+   * An upright phone's name plate (hudChip.css): the critter and the banner's
+   * subject, in the room left before Workers and no more. The readouts have
+   * their own places in the top row's grid, so the plate never moves them.
+   */
+  private fitPlate(): void {
+    const style = document.documentElement.style;
+    const workers = this.purse.find((element) => element.matches(".hud__workers"));
+    let width = 0;
+    if (this.media?.matches === true && this.chip && workers && workers.getClientRects().length > 0) {
+      const zoom = Number(style.getPropertyValue(HUD_ZOOMS.top)) || 1;
+      const room = (workers.getBoundingClientRect().left - this.chip.getBoundingClientRect().left) / zoom;
+      width = Math.min(PLATE_MAX, Math.floor(room - PLATE_GAP));
+    }
+    if (width >= PLATE_MIN) style.setProperty("--hn-plate-width", `${width}px`);
+    else style.removeProperty("--hn-plate-width");
   }
 
   /** The foot of the readouts' bar, or of the rail behind them where the bar has no box (a phone on its side). */

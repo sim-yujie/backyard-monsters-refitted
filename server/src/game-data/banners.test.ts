@@ -7,7 +7,11 @@ import { FAME_BANNER } from "./fame.js";
 import { titleById } from "./titles.js";
 import { winnerTitleById } from "./winnerTitles.js";
 
-const painting = (id: string): string => new URL(`../../../web/public/ui/cards/banners/${id}.webp`, import.meta.url).pathname;
+const page = readFileSync(new URL("../../../web/src/game/banners.ts", import.meta.url), "utf8");
+/** The page's own file names, for the banners whose picture is not named by their id (a repainted one). */
+const files = new Map([...page.matchAll(/\{ id: "([^"]+)",[^}]*, file: "([^"]+)"[^}]*\}/g)].map(([, id, file]) => [id, file]));
+
+const painting = (id: string): string => new URL(`../../../web/public/ui/cards/banners/${files.get(id) ?? id}.webp`, import.meta.url).pathname;
 
 describe("banners and their paintings", () => {
   test("a banner waits for its painting exactly while there is none", () => {
@@ -18,8 +22,7 @@ describe("banners and their paintings", () => {
   });
 
   test("the page's list has the same banners, names and words, in the same order", () => {
-    const page = readFileSync(new URL("../../../web/src/game/banners.ts", import.meta.url), "utf8");
-    const rows = [...page.matchAll(/\{ id: "([^"]+)", name: "([^"]+)", how: "([^"]+)", focus: "\d+% \d+%"(, winner: true)? \}/g)];
+    const rows = [...page.matchAll(/\{ id: "([^"]+)", name: "([^"]+)", how: "([^"]+)", focus: "\d+% \d+%"(, winner: true)?(?:, file: "[^"]+")? \}/g)];
     expect(rows.map(([, id, name, how, winner]) => ({ id, name, how, winner: winner !== undefined }))).toEqual(
       ALL_BANNERS.map(({ id, name, how, obtain }) => ({ id, name, how, winner: obtain.kind === "winner" })),
     );

@@ -78,7 +78,7 @@ describe("painted posters (owner, desk one-ui2, 17 Dec 2026: the Modern painting
   });
 
   it("shows the Modern painting, Brukkarg and Frostmaw too", () => {
-    for (const name of ["christmas", "krallen", "monster-madness", "weekend", "rookie", "brukkarg", "frostmaw"]) {
+    for (const name of ["christmas", "krallen", "monster-madness", "weekend", "rookie", "brukkarg-war", "frostmaw"]) {
       expect(paintedArt(name)).toMatch(new RegExp(`noticeboard/poster-${name}-modern\\.webp$`));
     }
     expect(paintedArt("halloween")).toBeNull();
