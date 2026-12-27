@@ -38,6 +38,8 @@ export interface WastelandAttackFacts {
    * its loot pays 25% more at the landing. Absent for a normal attack.
    */
   readonly angry?: true;
+  /** The everyday Wasteland's yard (`everyday/`): it lands on that map, not on a run's. */
+  readonly everyday?: true;
 }
 
 export type WastelandSession = DescentSession;
@@ -94,6 +96,7 @@ export const readWastelandFacts = async (userid: number, baseid: string, attacki
       served: parsed.served,
       krampusHp: typeof hp === "number" && hp >= 0 ? hp : null,
       ...(parsed.angry === true && { angry: true as const }),
+      ...(parsed.everyday === true && { everyday: true as const }),
     };
   } catch {
     return null;

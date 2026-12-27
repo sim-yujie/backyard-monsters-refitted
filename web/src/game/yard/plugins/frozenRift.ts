@@ -1,9 +1,11 @@
 import { frostChainOf } from "@/game/raid/frostChain";
 import { FrozenRift, RIFT_SPOT, RIFT_TAP, riftTake } from "@/game/wasteland/FrozenRift";
 import { handToRoom } from "@/game/wasteland/roomEntry";
+import { riftGone, riftLeaves } from "@/game/wasteland/riftLeaving";
 import { takeWastelandReturn, wastelandReturnEntry } from "@/game/wasteland/wastelandAttack";
 import { yardToWorld } from "@/game/yard/YardGrid";
 import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
+import { playRiftLeaving, type RiftLeaving } from "./riftLeaving";
 import "@/ui/styles/frozen-rift.css";
 
 /**
@@ -14,7 +16,9 @@ import "@/ui/styles/frozen-rift.css";
  * `RIFT_SPOT`, behind where the Trojan Horse waits) with a small "Frozen
  * Wasteland" badge over it. A tap on either opens the Frozen
  * Wasteland's map room (`app/scenes/WastelandScene.ts`). It goes with the
- * event: the load stops saying so.
+ * event: the load stops saying so. The everyday Wasteland's portal
+ * (`frostchain.everyday`) goes under the snow once it is cleared
+ * (`riftLeaving.ts`).
  */
 
 /** Pointer travel in CSS px above which a press is a drag, not a tap (as `YardInput`). */
@@ -23,7 +27,8 @@ const DRAG_SLOP = 6;
 export const frozenRiftPlugin: YardPlugin = (mounts) => {
   const { store, renderer, camera, canvas, overlay } = mounts;
   if (store.kind !== "main") return;
-  if (frostChainOf(store.save)?.rift !== true) return;
+  const state = frostChainOf(store.save);
+  if (state?.rift !== true || riftGone(state, store.save.baseid)) return;
 
   const rift = new FrozenRift(riftTake());
   renderer.standAmongBuildings(rift.view);
@@ -59,6 +64,19 @@ export const frozenRiftPlugin: YardPlugin = (mounts) => {
     return { bounds, at: yardToWorld(bounds, RIFT_SPOT.x, RIFT_SPOT.y) };
   };
 
+  // The everyday portal's end: by this load, or once Krampus is claimed on this visit (`riftLeaving.ts`).
+  // From its first look on, the portal no longer opens.
+  let leaving: RiftLeaving | null = null;
+  let gone = false;
+  const leave = (): void => {
+    if (leaving) return;
+    badge.remove();
+    leaving = playRiftLeaving(mounts, rift, () => {
+      gone = true;
+      renderer.leaveBuildings(rift.view);
+    });
+  };
+
   // A tap on the portal itself (it stands outside the plot; only a player's decoration out there could compete).
   let press: { x: number; y: number } | null = null;
   const down = (event: PointerEvent): void => {
@@ -69,7 +87,7 @@ export const frozenRiftPlugin: YardPlugin = (mounts) => {
     press = null;
     if (!from || Math.hypot(event.clientX - from.x, event.clientY - from.y) > DRAG_SLOP) return;
     const placed = world();
-    if (!placed) return;
+    if (!placed || leaving) return;
     const box = canvas.getBoundingClientRect();
     const point = camera.screenToWorld({ x: event.clientX - box.left, y: event.clientY - box.top });
     const dx = point.x - placed.at.x;
@@ -82,6 +100,8 @@ export const frozenRiftPlugin: YardPlugin = (mounts) => {
   let frame = 0;
   const started = performance.now();
   const step = (now: number): void => {
+    if (!leaving && riftLeaves(state, store.save.baseid)) leave();
+    if (gone) return;
     const placed = world();
     if (placed) {
       rift.place(placed.bounds);
@@ -102,6 +122,8 @@ export const frozenRiftPlugin: YardPlugin = (mounts) => {
     (globalThis as Record<string, unknown>)["__frozenRift"] = {
       focus: () => mounts.scene.centreOn(RIFT_SPOT.x - 70, RIFT_SPOT.y - 70),
       open: () => open(),
+      // Seconds into the portal's end, null before it plays.
+      leaving: () => leaving?.since() ?? null,
     };
   }
 
@@ -110,6 +132,7 @@ export const frozenRiftPlugin: YardPlugin = (mounts) => {
     canvas.removeEventListener("pointerdown", down);
     canvas.removeEventListener("pointerup", up);
     badge.remove();
+    leaving?.stop();
     renderer.leaveBuildings(rift.view);
     rift.destroy();
     if (import.meta.env.DEV) delete (globalThis as Record<string, unknown>)["__frozenRift"];

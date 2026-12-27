@@ -348,6 +348,7 @@ export const NOT_REAL_ACTION_ROUTES: readonly string[] = [
   // Marked seen.
   "POST /api/:apiVersion/bm/inferno/korath/seen",
   "POST /api/:apiVersion/bm/wasteland/krampus/seen",
+  "POST /api/:apiVersion/bm/wasteland/everyday/gone",
   "POST /api/:apiVersion/bm/login-tip/claim",
   "POST /api/:apiVersion/bm/login-tip/shown",
   "POST /api/:apiVersion/bm/login-tip/quiet",

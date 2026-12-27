@@ -100,6 +100,7 @@ import {
   keepDefenceReplayLoad,
 } from "../../../services/defences/defenceReplayLoad.js";
 import { noteLiveSeen } from "../../../services/maproom/live/liveOnline.js";
+import { everydayLoadState, everydayOnLoad, type EverydayOnLoad } from "../../../services/wasteland/everyday/everydayOnLoad.js";
 import { krampusClaimState } from "../../../services/wasteland/krampusNotice.js";
 
 type Stronghold = { level: number; cell?: { x: number; y: number } | null };
@@ -334,6 +335,8 @@ export const baseLoad: KoaController = async (ctx) => {
   let krallenPenalties: KrallenPenaltyNotice[] = [];
   let emergence: EmergenceOnLoad | undefined;
   let frostChain: FrostChainOnLoad | undefined;
+  /** The everyday Wasteland's five steps and portal, when no Frostmaw run is on (`wasteland/everyday/`). */
+  let everyday: EverydayOnLoad | undefined;
   let underHall: number | undefined;
   /** Inferno monsters the main yard's HCC may hatch, at their Inferno Academy levels (13 Dec 2026). */
   let infernoHatch: Record<string, number> | null = null;
@@ -384,6 +387,10 @@ export const baseLoad: KoaController = async (ctx) => {
       screen ?? "unknown",
       quietLoginOn()
     );
+    // After the event, a finished Town Hall 7 plays the same steps by itself, while the owner has it switched on.
+    if (!frostChain) {
+      everyday = await everydayOnLoad(postgres.em, user.userid, baseSave, getCurrentDateTime(), screen ?? "unknown", quietLoginOn());
+    }
     // Moloch's emergence (docs/design/inferno.md §2.2, §3.2): with the new
     // Inferno on, the cave goes up a level when its next raid is due, written
     // before the raid starts. After the raid cancel above, so a raid this load
@@ -398,7 +405,7 @@ export const baseLoad: KoaController = async (ctx) => {
       infernoConfig.enabled,
       quietLoginOn(),
       screen ?? "unknown",
-      frostChain !== undefined && (frostChain.played !== null || frostChain.raidStep !== null)
+      [frostChain, everyday].some((chain) => chain !== undefined && (chain.played !== null || chain.raidStep !== null))
     );
     // The Under Hall the main yard's Inferno buildings count by (WP 6.1).
     underHall = emergence && (await underHallOnceDescended(postgres.em, user.userid, emergence.progress, baseSave));
@@ -782,6 +789,8 @@ export const baseLoad: KoaController = async (ctx) => {
     // Frostmaw's Christmas chain, while its run is on: the storm and the
     // watcher this load played, and the watcher's footprints.
     ...(frostChain && { frostchain: frostChainLoadState(frostChain) }),
+    // The everyday Wasteland's, in the same field, marked `everyday`.
+    ...(everyday && { frostchain: everydayLoadState(everyday) }),
     ...(isOwner && {
       chatenabled: 1,
       chattoken,

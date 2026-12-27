@@ -1096,6 +1096,26 @@ export const WINDOWS: readonly WindowCase[] = [
     open: (page) => openWastelandRoom(page, "classic"),
   },
   {
+    // The everyday Wasteland's room (docs/design/everyday-wasteland.md): solo, so no friends' calls button and no call for help.
+    id: "wasteland-room-everyday",
+    label: "Everyday Frozen Wasteland map room",
+    panel: ".wl-room__card",
+    items: null,
+    tabs: false,
+    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-card__view, .wl-card__go",
+    open: (page) => openWastelandRoom(page, "modern", false, false, true),
+  },
+  {
+    // The everyday Wasteland's room (docs/design/everyday-wasteland.md): solo, so no friends' calls button and no call for help.
+    id: "wasteland-room-everyday-classic",
+    label: "Everyday Frozen Wasteland map room, Classic",
+    panel: ".wl-room__card",
+    items: null,
+    tabs: false,
+    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-card__view, .wl-card__go",
+    open: (page) => openWastelandRoom(page, "classic", false, false, true),
+  },
+  {
     // The Wasteland's "who helped" note (patch 11.9): once, over the map room, a line a friend's paid help and OK.
     id: "wasteland-helped-note",
     label: "Frozen Wasteland who-helped note",
