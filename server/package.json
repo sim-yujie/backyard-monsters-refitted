@@ -53,7 +53,7 @@
     "bcrypt": "6.0.0",
     "jpeg-js": "0.4.4",
     "jsonwebtoken": "9.0.3",
-    "koa": "3.2.1",
+    "koa": "3.3.1",
     "koa-bodyparser": "4.4.1",
     "koa-static": "5.0.0",
     "koa2-ratelimit": "1.1.3",

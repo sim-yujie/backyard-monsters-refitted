@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { PlannerTool, type PlannerState } from "@/game/yard/planner/PlannerSession";
 import { YardView } from "@/game/yard/YardRenderer";
 import { lineTip, PlannerBar, type PlannerBarActions } from "./PlannerBar";
@@ -831,7 +831,7 @@ describe("PlannerBar Upgrade walls", () => {
 describe("the yard picture button (owner, 2026-11-11)", () => {
   const withSnapshot = (
     options: { readOnly?: boolean } = {},
-  ): { bar: PlannerBar; onSnapshot: ReturnType<typeof vi.fn> } => {
+  ): { bar: PlannerBar; onSnapshot: Mock } => {
     const container = document.createElement("div");
     document.body.append(container);
     const onSnapshot = vi.fn();

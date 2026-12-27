@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { ChatApi, ChatLineWire } from "@/api/chat";
 import { ApiError } from "@/api/http";
 import {
@@ -53,8 +53,8 @@ const wire = (
 
 let socket: ReturnType<typeof fakeSocket>;
 let session: ChatSession;
-let api: { report: ReturnType<typeof vi.fn>; yardOf: ReturnType<typeof vi.fn> };
-let onViewYard: ReturnType<typeof vi.fn>;
+let api: { report: Mock; yardOf: Mock };
+let onViewYard: Mock;
 let box: ChatBox;
 let friends: ReturnType<typeof makeFriends>;
 

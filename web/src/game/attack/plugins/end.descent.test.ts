@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { ApiError } from "@/api/http";
 import type { AttackSavePayload, BaseLoadResponse, BaseSaveResponse } from "@/api/types";
 import { AttackPresentation } from "@/game/attack/attackPresentation";
@@ -63,8 +63,8 @@ const landing = (won: boolean, captured = false) => ({
 describe("a Descent attack's end", () => {
   let modal: HTMLElement;
   let notices: Notices;
-  let goToOutpost: ReturnType<typeof vi.fn>;
-  let goToMap: ReturnType<typeof vi.fn>;
+  let goToOutpost: Mock;
+  let goToMap: Mock;
   let teardown: (() => void) | void;
 
   beforeEach(() => {

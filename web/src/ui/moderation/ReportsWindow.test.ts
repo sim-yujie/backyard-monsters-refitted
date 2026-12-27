@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import { ApiError } from "@/api/http";
 import type { ModActBody, ModList, ModPlayer, ModQueueRow, ModReportsApi } from "@/api/modReports";
 import { ReportsWindow } from "./ReportsWindow";
@@ -229,11 +229,11 @@ describe("ReportsWindow", () => {
     expect(button("[data-confirm]").disabled).toBe(false);
 
     const changed = new ApiError("Something new came in for this player. Look again before deciding.", { status: 409, body: { reason: "changed" } });
-    (api.act as ReturnType<typeof vi.fn>).mockRejectedValueOnce(changed);
-    const before = (api.player as ReturnType<typeof vi.fn>).mock.calls.length;
+    (api.act as Mock).mockRejectedValueOnce(changed);
+    const before = (api.player as Mock).mock.calls.length;
     button("[data-confirm]").click();
     await settle();
-    expect((api.player as ReturnType<typeof vi.fn>).mock.calls.length).toBe(before + 1);
+    expect((api.player as Mock).mock.calls.length).toBe(before + 1);
     expect(q(".mod-reports__result--problem").textContent).toContain("Something new came in");
   });
 

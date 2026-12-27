@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, type Mock } from "vitest";
 import { lastLinkErrors, LINK_ERROR_MAX, ProgramWarmer, resetLinkErrors, warmPrograms } from "./shaderWarmup";
 
 const COMPLETION_STATUS_KHR = 0x91b1;
@@ -279,7 +279,7 @@ describe("a context lost and restored at once, mid-compile (patch 9.3)", () => {
     const realStatus = gl.getProgramParameter.getMockImplementation()!;
     gl.getProgramParameter.mockImplementation((program, name) => (restored ? null : realStatus(program, name)));
     if (!parallel) {
-      const realSync = (gl as unknown as { getSyncParameter: ReturnType<typeof vi.fn> }).getSyncParameter;
+      const realSync = (gl as unknown as { getSyncParameter: Mock }).getSyncParameter;
       const signalled = realSync.getMockImplementation()!;
       realSync.mockImplementation((fence: object) => (restored ? null : signalled(fence)));
     }

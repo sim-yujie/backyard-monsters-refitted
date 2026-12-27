@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { ApiError } from "@/api/http";
 import type { BaiterTestsApi, BaiterTestsResponse, FriendTestRow } from "@/api/baiterTests";
 import { BaiterFriends, leftText, lengthText } from "./BaiterFriends";
@@ -39,7 +39,7 @@ const data = (extra: Partial<BaiterTestsResponse> = {}): BaiterTestsResponse => 
   ...extra,
 });
 
-type FakeApi = BaiterTestsApi & { [K in keyof BaiterTestsApi]: ReturnType<typeof vi.fn> };
+type FakeApi = BaiterTestsApi & { [K in keyof BaiterTestsApi]: Mock };
 
 const fakeApi = (answer: BaiterTestsResponse = data()): FakeApi =>
   ({
