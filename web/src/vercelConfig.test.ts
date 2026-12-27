@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { DISCORD_RETURN_PATH } from "./app/discordReturn";
 import { RESET_PATH } from "./app/scenes/passwordReset";
 
 /**
@@ -163,6 +164,8 @@ describe("vercel.json", () => {
     // With cleanUrls on, "/index.html" is itself redirected, so a rewrite to it answers 404 on
     // Vercel (live bug, 7 Nov 2026): the reset page must rewrite to "/".
     expect(config.rewrites).toContainEqual({ source: RESET_PATH, destination: "/" });
+    // The same for the way back from Discord's approval page.
+    expect(config.rewrites).toContainEqual({ source: DISCORD_RETURN_PATH, destination: "/" });
     expect(config.rewrites.some((r: { destination: string }) => r.destination.endsWith(".html"))).toBe(false);
   });
 });

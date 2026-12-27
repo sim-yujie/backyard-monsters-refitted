@@ -10,6 +10,7 @@ import { ArtState, resolveArt } from "@/game/yard/buildingArt";
 import { CHRISTMAS_GIFT_TYPE, GIFT_TRIBE } from "@/game/gift/christmasGift";
 import { GiftLetter } from "@/ui/gift/GiftLetter";
 import { openAnnouncement } from "@/ui/announcements/AnnouncementDialog";
+import { openDiscordLink } from "@/ui/discord/DiscordLinkDialog";
 import { openWhatsNew } from "@/ui/events/WhatsNewDialog";
 import { openWeekendPopup } from "@/ui/events/weekendUi";
 import { openLoginPrompt } from "@/ui/loginPrompt/LoginPrompt";
@@ -190,4 +191,17 @@ export const previewStarterKits = (modal: HTMLElement): Close => {
     freeKit: async () => false,
   }).mount(modal);
   return () => picker.close();
+};
+
+/** "Connect Discord": the offer, or `refused` with its longest words and both buttons: `__discordLink()`, `__discordRefused()`. */
+export const previewDiscordLink = (modal: HTMLElement, refused = false): Close => {
+  const popup = openDiscordLink({
+    container: modal,
+    view: { available: true, linked: false, name: null, shiny: 100 },
+    go: () => undefined,
+    ...(refused && {
+      step: { kind: "refused", words: "You started this with another game account. Sign in to that one, or start again here.", again: true } as const,
+    }),
+  });
+  return () => popup.close();
 };

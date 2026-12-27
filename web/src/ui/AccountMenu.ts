@@ -41,7 +41,8 @@
  * form (`ui/bugReport/BugReportDialog.ts`). After it, always, "Support the
  * game" (the painted heart) opens the small Patreon / Ko-fi panel
  * (`ui/support/SupportPanel.ts`), and "Join the Discord" opens the community
- * invite in a new tab.
+ * invite in a new tab, or, with "Connect Discord" switched on, that window
+ * (`ui/discord/DiscordLinkDialog.ts`).
  *
  * Player cards (beta 12, owner 18 Dec 2026): `setCard` puts the player's
  * banner behind the pill and the menu's top row, and their title (in its
@@ -58,6 +59,8 @@ import { setText } from "@/ui/setText";
 import type { OwnCard } from "@/api/ownPhoto";
 import { cardBanner, cardTitleLine, pearlEdge } from "@/ui/card/playerCard";
 import { DISCORD_URL } from "@/config";
+import { discordLink, onDiscordLink } from "@/game/discord/discordLink";
+import { openDiscordLinkHere } from "@/ui/discord/DiscordLinkDialog";
 import { avatarUrl, type AvatarId } from "@/game/avatars";
 import { waitingText } from "@/game/friends/friendText";
 import { guideTourAvailable, startGuideTour } from "@/game/guide/tour";
@@ -191,7 +194,7 @@ export class AccountMenu {
   private readonly friendsCount: HTMLElement | null = null;
   private readonly buttonCount: HTMLElement | null = null;
   private friendsWaiting = 0;
-  /** The sound switches' subscriptions, let go on destroy. */
+  /** The sound switches' and the Discord item's subscriptions, let go on destroy. */
   private readonly stopSound: (() => void)[] = [];
   private readonly name: string;
   private current: AvatarId | null = null;
@@ -465,8 +468,34 @@ export class AccountMenu {
     discord.href = DISCORD_URL;
     discord.target = "_blank";
     discord.rel = "noopener noreferrer";
-    discord.textContent = "Join the Discord";
-    discord.addEventListener("click", () => this.toggle(false));
+    // With "Connect Discord" on (owner, 27 Dec 2026) it opens that window instead.
+    const discordWords = document.createElement("span");
+    discord.append(discordWords);
+    const drawDiscord = (): void => {
+      const link = discordLink();
+      // Two short lines fit the menu's narrow button; the whole sentence is its name.
+      const offer = link !== null && !link.linked && link.shiny > 0 ? link.shiny : 0;
+      discordWords.textContent = offer > 0 ? "Discord" : link === null ? "Join the Discord" : link.linked ? "Your Discord" : "Connect Discord";
+      if (offer > 0) {
+        const shiny = document.createElement("span");
+        shiny.className = "account-menu__discord-shiny";
+        shiny.textContent = `+${offer} Shiny`;
+        discordWords.append(shiny);
+        discord.setAttribute("aria-label", `Connect Discord: ${offer} Shiny`);
+        discord.title = `Connect Discord: ${offer} Shiny`;
+      } else {
+        discord.removeAttribute("aria-label");
+        discord.removeAttribute("title");
+      }
+    };
+    drawDiscord();
+    this.stopSound.push(onDiscordLink(drawDiscord));
+    discord.addEventListener("click", (event) => {
+      this.toggle(false);
+      if (!discordLink()) return;
+      event.preventDefault();
+      openDiscordLinkHere();
+    });
     community.append(discord);
     // Settings (profile, username, Shiny Lock) and Fullscreen, the original's top-bar button.
     const userid = options.userid;

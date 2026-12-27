@@ -164,6 +164,7 @@ import { getModerationNotice, seeModerationNotice } from "./controllers/moderati
 import { getDefenceReplay, getDefences } from "./controllers/defences/routes.js";
 import { mountFriendsRoutes } from "./controllers/friends/routes.js";
 import { mountBaiterRoutes } from "./controllers/baiter/routes.js";
+import { mountDiscordLinkRoutes } from "./controllers/discordLink/routes.js";
 import { mountEventsRoutes } from "./controllers/events/routes.js";
 import { mountSupportRoutes } from "./controllers/support/routes.js";
 import { adminOnly, moderationEffects, mountAdminRoutes } from "./controllers/admin/routes.js";
@@ -541,6 +542,8 @@ router.get("/alliance/news", verifyUserAuth, logRequest, allianceNewsController)
 * ──────────────────────────────────────────────── */
 // The Events page and "What's new" (`controllers/events/routes.ts`); the claims are yard actions.
 mountEventsRoutes(router);
+// "Connect Discord" (`controllers/discordLink/routes.ts`), off until its keys and its switch are on.
+mountDiscordLinkRoutes(router);
 // The rare "Support the game" reminder's record (`controllers/support/routes.ts`).
 mountSupportRoutes(router);
 

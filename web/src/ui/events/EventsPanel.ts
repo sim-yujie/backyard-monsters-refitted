@@ -1,3 +1,5 @@
+import { discordLink } from "@/game/discord/discordLink";
+import { openDiscordLinkHere } from "@/ui/discord/DiscordLinkDialog";
 import { classicLook } from "@/game/classicLook";
 import { CRYSTAL_ICON } from "@/game/events/crystals";
 import { crystalArt } from "@/ui/events/crystalArt";
@@ -728,6 +730,7 @@ export class EventsPanel {
         starterChecklistCard(view.checklist, {
           placement: "events",
           onDiscord: () => this.options.onChecklistDiscord?.(),
+          ...(discordLink()?.available && { onConnectDiscord: () => void openDiscordLinkHere() }),
         }),
       );
       page.append(frame);
