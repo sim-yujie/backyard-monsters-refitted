@@ -122,7 +122,7 @@ export const playRiftLeaving = (
       if (!look.portal) cover();
       if (!told && look.blow >= 1) {
         told = true;
-        notices.show("wasteland-gone", WASTELAND_GONE_LINE);
+        notices.show("wasteland-gone", WASTELAND_GONE_LINE, { level: "info", timeoutMs: 8_000 });
       }
       if (look.over) finish();
       else frame = requestAnimationFrame(step);

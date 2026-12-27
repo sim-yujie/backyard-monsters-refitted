@@ -73,7 +73,7 @@ describe("the portal goes under the snow", () => {
     vi.advanceTimersByTime(LEAVING.end * 1000);
     expect(tell).toHaveBeenCalledTimes(1);
     expect(gone).toHaveBeenCalledTimes(1);
-    expect(notices.show).toHaveBeenCalledWith("wasteland-gone", WASTELAND_GONE_LINE);
+    expect(notices.show).toHaveBeenCalledWith("wasteland-gone", WASTELAND_GONE_LINE, { level: "info", timeoutMs: 8_000 });
     expect(renderer.setFrostStorm).toHaveBeenLastCalledWith(false, "thaw");
     expect(guests.size).toBe(0);
   });

@@ -31,7 +31,7 @@ export interface LeavingTimes {
   readonly end: number;
 }
 
-export const LEAVING: LeavingTimes = { from: 1.2, covered: 5.5, clearing: 6.5, clear: 9.5, end: 12 };
+export const LEAVING: LeavingTimes = { from: 1.2, covered: 5.5, clearing: 5.8, clear: 9, end: 12 };
 /** For less motion or Low quality: a still cloud fades in over the portal and out again; no storm, no camera, no mound. */
 export const LEAVING_CALM: LeavingTimes = { from: 0, covered: 1.5, clearing: 2, clear: 3.5, end: 3.5 };
 
@@ -57,7 +57,7 @@ export const leavingLook = (t: number, times: LeavingTimes = LEAVING): LeavingLo
   solid: 1 - ramp(t, times.from + (times.covered - times.from) * 0.55, times.covered),
   gather: ramp(t, times.from, times.covered),
   blow: ramp(t, times.clearing, times.clear),
-  drift: Math.min(ramp(t, times.from + 1, times.covered), 1 - ramp(t, times.clear, times.end)),
+  drift: Math.min(ramp(t, times.from + 0.6, times.covered - 0.8), 1 - ramp(t, times.clear, times.end)),
   over: t >= times.end,
 });
 
