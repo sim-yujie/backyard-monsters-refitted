@@ -128,6 +128,24 @@ export const replayBattleForSave = async (
   }
 };
 
+/** What the save's log flung and the replay's fightable log did not, by monster id: the page's army was not the server's. */
+export const flingsLeftOut = (sent: unknown, fought: FlingLog): Counts => {
+  const counted = (log: FlingLog | null): Counts => {
+    const out: Counts = {};
+    for (const event of log?.events ?? []) {
+      if (event.kind !== "fling") continue;
+      for (const [id, count] of Object.entries(event.monsters)) out[id] = (out[id] ?? 0) + count;
+    }
+    return out;
+  };
+  const kept = counted(fought);
+  return Object.fromEntries(
+    Object.entries(counted(parseFlingLog(sent)))
+      .map(([id, count]) => [id, count - (kept[id] ?? 0)] as const)
+      .filter(([, short]) => short > 0)
+  );
+};
+
 /**
  * Where the client's save and the server's battle disagree (issue #23, C3),
  * under `COMBAT_SAVE_VALIDATION` (C7). The client's figures are never written
@@ -160,24 +178,6 @@ export const replayBattleForSave = async (
  *   is not log-only. Only ever true with `refuse: false`; otherwise it throws.
  * @throws {ClientSafeError} `attackReplayRejectedErr` in `reject` mode, unless `refuse` is false.
  */
-/** What the save's log flung and the replay's fightable log did not, by monster id: the page's army was not the server's. */
-export const flingsLeftOut = (sent: unknown, fought: FlingLog): Counts => {
-  const counted = (log: FlingLog | null): Counts => {
-    const out: Counts = {};
-    for (const event of log?.events ?? []) {
-      if (event.kind !== "fling") continue;
-      for (const [id, count] of Object.entries(event.monsters)) out[id] = (out[id] ?? 0) + count;
-    }
-    return out;
-  };
-  const kept = counted(fought);
-  return Object.fromEntries(
-    Object.entries(counted(parseFlingLog(sent)))
-      .map(([id, count]) => [id, count - (kept[id] ?? 0)] as const)
-      .filter(([, short]) => short > 0)
-  );
-};
-
 /**
  * Fields a disagreement on is logged but never refused (issue #201). The server
  * never writes the client's `attackersiege` (it writes the replay's), and the
