@@ -159,6 +159,8 @@
 
 .nb-painted { gap: 0; overflow: hidden; border-radius: inherit; container-type: inline-size; }
 .nb-painted__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; cursor: pointer; }
+/* Brukkarg stands right of the middle: a tall phone poster keeps his whole face, not half of it (13.6). */
+.nb-poster--wave-painted .nb-painted__img { object-position: 78% 30%; }
 
 .nb-painted__title {
   position: relative;
