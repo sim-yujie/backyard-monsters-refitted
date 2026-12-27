@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { WastelandState, WastelandYard } from "@/api/wasteland";
 import {
   armYards,
@@ -96,11 +96,11 @@ const friendCall = (baseid = "305"): WastelandState => {
 };
 
 const actions = (): RoomHudActions & {
-  attack: ReturnType<typeof vi.fn>;
-  callForHelp: ReturnType<typeof vi.fn>;
-  select: ReturnType<typeof vi.fn>;
-  view: ReturnType<typeof vi.fn>;
-  viewCall: ReturnType<typeof vi.fn>;
+  attack: Mock;
+  callForHelp: Mock;
+  select: Mock;
+  view: Mock;
+  viewCall: Mock;
 } => ({
   back: vi.fn(),
   select: vi.fn(),

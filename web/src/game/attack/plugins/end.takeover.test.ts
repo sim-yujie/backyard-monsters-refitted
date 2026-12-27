@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { AttackSavePayload, BaseLoadResponse, BaseSaveResponse, TakeoverQuoteResponse } from "@/api/types";
 import { AttackPresentation } from "@/game/attack/attackPresentation";
 import { AttackSession } from "@/game/attack/AttackSession";
@@ -73,10 +73,10 @@ describe("the end panel's takeover offer", () => {
   let clock: number;
   let modal: HTMLElement;
   let notices: Notices;
-  let goToMap: ReturnType<typeof vi.fn>;
-  let goToOutpost: ReturnType<typeof vi.fn>;
+  let goToMap: Mock;
+  let goToOutpost: Mock;
   let teardown: (() => void) | void;
-  let calls: { [K in keyof TakeoverCalls]: ReturnType<typeof vi.fn> };
+  let calls: { [K in keyof TakeoverCalls]: Mock };
 
   beforeEach(() => {
     vi.useFakeTimers();

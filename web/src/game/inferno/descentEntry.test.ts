@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { DescentAttackStart, InfernoState } from "@/api/inferno";
 import type { BaseLoadResponse } from "@/api/types";
 import type { AttackTarget } from "@/game/attack/attackTarget";
@@ -78,9 +78,9 @@ describe("the Descent's words and numbers", () => {
 
 describe("enterDescent", () => {
   let modal: HTMLElement;
-  let deps: DescentEntryDeps & { notice: ReturnType<typeof vi.fn>; openAttack: ReturnType<typeof vi.fn>; openInferno: ReturnType<typeof vi.fn> };
+  let deps: DescentEntryDeps & { notice: Mock; openAttack: Mock; openInferno: Mock };
   let state: InfernoState;
-  let start: ReturnType<typeof vi.fn>;
+  let start: Mock;
   let housed: Record<string, number>;
 
   beforeEach(() => {

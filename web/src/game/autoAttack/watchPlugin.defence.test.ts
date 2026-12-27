@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { AttackPresentation } from "@/game/attack/attackPresentation";
 import type { AttackMounts } from "@/game/attack/attackPlugins";
 import { AttackSession } from "@/game/attack/AttackSession";
@@ -27,10 +27,10 @@ const BATTLE_TIMEOUT_MS = 30_000;
 describe("the watch scene on a defence replay", { timeout: BATTLE_TIMEOUT_MS }, () => {
   let dock: HTMLElement;
   let modal: HTMLElement;
-  let fetchSpy: ReturnType<typeof vi.fn>;
-  let openWatch: ReturnType<typeof vi.fn>;
-  let goToYard: ReturnType<typeof vi.fn>;
-  let goToMap: ReturnType<typeof vi.fn>;
+  let fetchSpy: Mock;
+  let openWatch: Mock;
+  let goToYard: Mock;
+  let goToMap: Mock;
   let session: AttackSession;
   let presentation: AttackPresentation;
   let teardown: (() => void) | void;

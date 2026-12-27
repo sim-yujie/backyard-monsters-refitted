@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import {
   MR2_FIRST_FRAME,
   MR2_FULL_LOOK,
@@ -31,7 +31,7 @@ interface TimingWindow {
 
 const timing = (): TimingWindow => (globalThis as Record<string, unknown>)["__mr2Timing"] as TimingWindow;
 
-let printed: ReturnType<typeof vi.fn>;
+let printed: Mock;
 
 beforeEach(() => {
   resetOpenTiming();

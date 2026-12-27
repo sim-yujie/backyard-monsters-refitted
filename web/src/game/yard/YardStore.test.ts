@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, type Mock } from "vitest";
 import { ApiError, setAuthToken } from "@/api/http";
 import { clearPartCache } from "./startReadCache";
 import type { BaseLoadResponse, BuildingDataMap, YardResponse, YardState } from "@/api/types";
@@ -134,7 +134,7 @@ const stubApi = (
     speedUp: vi.fn(),
     shopBuy: vi.fn(),
     ...overrides,
-  }) as unknown as YardApi & { [K in keyof YardApi]: ReturnType<typeof vi.fn> };
+  }) as unknown as YardApi & { [K in keyof YardApi]: Mock };
 
 const storeWith = (
   save: BaseLoadResponse,

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, type Mock } from "vitest";
 import type { BaseLoadResponse, BuildingData } from "@/api/types";
 import { Plan } from "@/game/yard/planner/plan";
 import { readYard, type Yard } from "@/game/yard/yardModel";
@@ -45,7 +45,7 @@ interface Harness {
   panel: SearchPanel;
   root: HTMLElement;
   input: HTMLInputElement;
-  onSelect: ReturnType<typeof vi.fn>;
+  onSelect: Mock;
 }
 
 const open = (yard: Yard = YARD): Harness => {

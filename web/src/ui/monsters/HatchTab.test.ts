@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { BaseLoadResponse, BuildingData, YardResponse } from "@/api/types";
 import { yardApi, type YardApi } from "@/api/yard";
 import type { HatcheryActions } from "@/api/yardHatchery";
@@ -83,7 +83,7 @@ const setup = (
   clock: () => number = () => T0,
 ) => {
   const api = { state: vi.fn(() => never<YardResponse<null>>()) } as unknown as YardApi & {
-    state: ReturnType<typeof vi.fn>;
+    state: Mock;
   };
   const store = new YardStore({
     save,

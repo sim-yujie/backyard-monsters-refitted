@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { BaseLoadResponse, BuildingData, YardResponse } from "@/api/types";
 import type { YardApi } from "@/api/yard";
 import { DEV_DETAILS_KEY, setDevDetails } from "@/app/devDetails";
@@ -63,7 +63,7 @@ const fakeApi = () =>
     instantUpgrade: vi.fn(() => pendingForever()),
     speedUp: vi.fn(() => pendingForever()),
     shopBuy: vi.fn(() => pendingForever()),
-  }) as unknown as YardApi & Record<keyof YardApi, ReturnType<typeof vi.fn>>;
+  }) as unknown as YardApi & Record<keyof YardApi, Mock>;
 
 const setup = (
   buildings: BuildingData[],

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { GameNotification } from "@/api/notifications";
 import type { QuestsView, QuestView } from "@/api/quests";
 import { setFriendsOpener } from "@/game/friends/friendsView";
@@ -72,7 +72,7 @@ const alert = (id: number, over: Partial<GameNotification> = {}): GameNotificati
   ...over,
 });
 
-const feed = (over: Partial<AlertsFeed> = {}): AlertsFeed & { markRead: ReturnType<typeof vi.fn>; load: ReturnType<typeof vi.fn> } =>
+const feed = (over: Partial<AlertsFeed> = {}): AlertsFeed & { markRead: Mock; load: Mock } =>
   ({
     list: [alert(3), alert(2, { read: true }), alert(1, { kind: "friend", read: true, jobs: [{ event: "gift", userid: 9, username: "Bob" }] as never })],
     failed: false,

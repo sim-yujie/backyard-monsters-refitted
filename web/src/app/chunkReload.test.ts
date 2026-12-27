@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, type Mock } from "vitest";
 import { CHUNK_RELOAD_GAP_MS, installChunkErrorReload, reloadForMissingChunk, type ChunkReloadDeps } from "./chunkReload";
 
 /** A tab older than the live release reloads once for a missing script piece, never in a loop. */
@@ -11,7 +11,7 @@ const memoryStorage = () => {
   };
 };
 
-const deps = (now: () => number, storage = memoryStorage()): ChunkReloadDeps & { reload: ReturnType<typeof vi.fn> } => ({
+const deps = (now: () => number, storage = memoryStorage()): ChunkReloadDeps & { reload: Mock } => ({
   storage: () => storage,
   now,
   reload: vi.fn(),
@@ -41,7 +41,7 @@ describe("reloadForMissingChunk", () => {
   });
 
   it("does not reload when session storage cannot be used (it could not count)", () => {
-    const d: ChunkReloadDeps & { reload: ReturnType<typeof vi.fn> } = {
+    const d: ChunkReloadDeps & { reload: Mock } = {
       storage: () => {
         throw new Error("SecurityError");
       },
