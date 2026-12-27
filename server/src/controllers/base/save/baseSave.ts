@@ -89,7 +89,7 @@ import {
 import { battleReplayInput, battleTick, foughtLoot } from "../../../services/base/combat/battle.js";
 import { awardLootPoints } from "../../../services/base/combat/lootPoints.js";
 import { buildingDataWithout, withoutRefusedDrops } from "../../../services/base/combat/abandonedAttack.js";
-import { recordBattleMismatches, replayBattleForSave } from "../../../services/base/combat/saveBattle.js";
+import { flingsLeftOut, recordBattleMismatches, replayBattleForSave } from "../../../services/base/combat/saveBattle.js";
 import { startedOnOldPage, startedOnOtherStats, stampOf } from "../../../services/base/combat/rulesStamp.js";
 import { recordMonsterUsage, rowFacts } from "../../../services/stats/monsterUsage.js";
 import { combatCellHeight } from "../../../services/base/combat/cellHeight.js";
@@ -468,6 +468,7 @@ const saveBase = async (
       {
         oldPage: startedOnOldPage(session?.rules),
         pageRules: stampOf(body),
+        ...(battleInput && { leftOut: flingsLeftOut(saveData.flinglog, battleInput.log) }),
         onFlagged: () => {
           replayFlagged = true;
         },
