@@ -12,8 +12,10 @@ export const yardClockConfig = {
   compare: on("YARD_CLOCK_COMPARE"),
   /** Step 3, the map and armies: worker badge, Flinger sight and range, Housing room, hatching (W4-W7). */
   map: on("YARD_CLOCK_MAP"),
-  /** Step 3, visits and small readers: another player's yard, alliance gate, Baiter test, prices, levels (W8-W10, W12, W13). */
+  /** Step 3, visits and small readers: another player's yard (busy buildings without their time, `viewMask.ts`), alliance gate, Baiter test, prices, levels (W8-W10, W12, W13). */
   visits: on("YARD_CLOCK_VISITS"),
+  /** Step 5: a visit under way is told what changes in the yard, at the second it does (`chat/yardGateway.ts`). Needs `visits`. */
+  push: on("YARD_CLOCK_PUSH"),
   /** Step 3, the Yard Planner on the main yard: Apply and the wall batch under the lock, caught up (W3). */
   planner: on("YARD_CLOCK_PLANNER"),
   /** Step 3, attacks: an outpost caught up and paid as an attack starts, damage freezing the time left then (W1, W2). */

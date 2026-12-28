@@ -7,6 +7,7 @@ import { devConfig } from "../../../config/GameConfig.js";
 import { World } from "../../../database/models/world.model.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { matchesWhere } from "../../../testing/matchesWhere.js";
+import { withClock } from "../../../testing/clockSwitches.js";
 import { generateBaseId } from "../../../utils/generateBaseId.js";
 
 /**
@@ -187,11 +188,17 @@ describe("looking at someone else's yard", () => {
     const stored = structuredClone(yard.buildingdata);
     tables.set(Save, [viewerYard() as unknown as Row, yard as unknown as Row]);
     const ctx = contextOf({ type: "view", userid: String(VIEWER), baseid: OWNER_BASE, mapversion: "2" });
-    await baseLoad(ctx, async () => {});
+    await withClock([], () => baseLoad(ctx, async () => {}));
 
     const buildings = ctx.body.buildingdata as Record<string, Row>;
     expect(buildings["5"]).not.toHaveProperty("cB");
     expect(buildings["6"]!.cB).toBe(9_000);
+    // With YARD_CLOCK_VISITS on: the same buildings, the one still going up only as busy.
+    await withClock(["visits"], () => baseLoad(ctx, async () => {}));
+    const busy = ctx.body.buildingdata as Record<string, Row>;
+    expect(busy["5"]).toEqual(buildings["5"]!);
+    expect(busy["6"]).toMatchObject({ busy: "build", l: 0 });
+    expect(busy["6"]).not.toHaveProperty("cB");
     // Only looked at: the row is as it was.
     expect(yard.buildingdata).toEqual(stored);
   });

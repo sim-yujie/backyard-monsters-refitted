@@ -179,7 +179,7 @@ export const harvesterFullAt = (
   if (!HARVESTER_TYPES.has(building.t)) return null;
   const stats = rowOf(building.t)?.[6];
   if (!stats) return null;
-  if (building.cB || building.cU || building.cF) return null;
+  if (building.cB || building.cU || building.cF || (building.busy && building.busy !== "repair")) return null;
 
   const level = typeof building.l === "number" ? building.l : 1;
   const produce = stats.produce[level - 1];

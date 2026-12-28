@@ -5,6 +5,7 @@ import { User } from "../../database/models/user.model.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { infernoAttackRefusedErr } from "../../errors/errors.js";
 import { postgres } from "../../server.js";
+import { yardLive } from "../../services/yard/live/yardTicket.js";
 import { mapSaveData } from "../../services/base/mapSaveData.js";
 import { requireInfernoEnabled } from "../../services/inferno/infernoGate.js";
 import { attackedAt } from "../../services/inferno/infernoNeighbours.js";
@@ -47,8 +48,10 @@ export const viewInfernoYard = async (
   }
 
   const owner = await em.findOne(User, { userid: yard.userid }, { fields: ["username"] });
+  const sent = await mapSaveData(yard, user);
   return {
-    ...(await mapSaveData(yard, user)),
+    ...sent,
+    ...(await yardLive(yard, user.userid, sent)),
     error: 0,
     currenttime: now,
     level: infernoYardLevel(yard),

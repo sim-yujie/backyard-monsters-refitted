@@ -48,6 +48,7 @@ import { attackLootPercent } from "../../../services/alliance/allianceBonuses.js
 import { lootExtrasOf } from "../../../services/base/lootExtras.js";
 import { calculateBaseLevel, playerLevelOf, playerPointsOf } from "../../../services/base/calculateBaseLevel.js";
 import { RESOURCE_KEYS } from "../../../services/base/updateResources.js";
+import { yardLive } from "../../../services/yard/live/yardTicket.js";
 import { mapSaveData } from "../../../services/base/mapSaveData.js";
 import { outpostLabelsOnLoad } from "../../../services/outposts/outpostLabels.js";
 import { onboardingSummary } from "../../../services/onboarding/summary.js";
@@ -724,6 +725,7 @@ export const baseLoad: KoaController = async (ctx) => {
     ...(coins?.checkin && { weekendcheckin: coins.checkin }),
     ...(outpostLabels && { outpostlabels: outpostLabels }),
     chatservers: [process.env.CHAT_WS_HOST!],
+    ...((type === BaseMode.VIEW || type === BaseMode.HELP) && (await yardLive(baseSave, user.userid, filteredSave))),
     ...(type === BaseMode.HELP && { help: await helpBlockFor(user.userid, baseSave) }),
     ...(attackerLevel !== undefined && { attackerlevel: attackerLevel }),
     ...(lootExtras && { lootextras: lootExtras }),

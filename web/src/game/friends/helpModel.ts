@@ -128,10 +128,10 @@ export const spentRepairIds = (block: HelpBlock | null): Set<number> => {
 export const refusalStays = (reason: string): boolean =>
   reason !== "underAttack" && reason !== "notFriends" && reason !== "rateLimited";
 
-/** The seconds left on a building's job now; its frozen time when paused. Null with no job. */
+/** The seconds left on a building's job now; its frozen time when paused. Null with no job, or when the server keeps it to itself. */
 export const timeLeft = (building: YardBuilding, now: number): number | null => {
   const countdown = building.countdown;
-  if (!countdown || countdown.kind === "rebuild") return null;
+  if (!countdown || countdown.untold || countdown.kind === "rebuild") return null;
   return countdown.paused ? countdown.seconds : Math.max(0, Math.floor(countdown.endsAt - now));
 };
 
@@ -212,6 +212,17 @@ export const thanksText = (kind: HelpKind, result: HelpResult, owner: string, bu
   const earned = rewardText(result.reward);
   return `Thanks for helping! ${did}${earned ? ` You earned ${earned}.` : ""}`;
 };
+
+/** The block without the speed-ups of the buildings `done` names: their job has ended. */
+export const withoutSpeedups = (block: HelpBlock, done: (id: string) => boolean): HelpBlock => ({
+  ...block,
+  buildings: Object.fromEntries(
+    Object.entries(block.buildings).flatMap(([id, offer]): [string, HelpOffer][] => {
+      if (!offer.speedup || !done(id)) return [[id, offer]];
+      return offer.repair ? [[id, { repair: offer.repair }]] : [];
+    }),
+  ),
+});
 
 /** Every repair the block still offers, now refused with `repairedToday` (one repair a yard a day). */
 const repairsUsedUp = (buildings: Readonly<Record<string, HelpOffer>>): Record<string, HelpOffer> => {

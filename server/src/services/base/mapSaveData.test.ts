@@ -204,8 +204,10 @@ test("a visitor sees a tower that has been repaired and finished since, with YAR
   expect(on.buildingdata["8"].cU).toBeUndefined();
   expect(on.buildingdata["8"].rE).toBeUndefined();
   expect(on.buildinghealthdata["8"]).toBeUndefined();
-  // Still running: as stored, for the page to count from the row's own `savetime`.
-  expect(on.buildingdata["9"]).toEqual(off.buildingdata["9"]);
-  expect(on.savetime).toBe(savetime);
+  // Still running: only that it is busy, and nothing to count from (owner, 28 Dec 2026).
+  expect(off.buildingdata["9"].cU).toBeGreaterThan(0);
+  expect(on.buildingdata["9"]).toMatchObject({ busy: "upgrade" });
+  expect(on.buildingdata["9"].cU).toBeUndefined();
+  expect(on.savetime).toBeGreaterThan(savetime);
   for (const wire of [off, on, buildSaveData(yard, userOf(OWNER, yard as never), null)]) expect(wire).not.toHaveProperty("yardclock");
 });

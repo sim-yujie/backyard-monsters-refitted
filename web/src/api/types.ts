@@ -632,6 +632,12 @@ export interface BuildingData {
   hp?: number;
   /** 1 while a worker is repairing. */
   rE?: number;
+  /**
+   * On someone else's yard, in place of its countdowns: what the building is
+   * busy with, never for how long (owner, 28 Dec 2026; the server's
+   * `viewMask.ts`). A server from before that sends the countdowns.
+   */
+  busy?: "build" | "upgrade" | "fortify" | "repair";
   /** Harvester: units banked in the building's own buffer. */
   st?: number;
   /** Harvester: 1 while producing. */
@@ -718,6 +724,12 @@ export interface LootExtras {
   readonly plunder?: number;
   /** The most of one resource a player's outpost pays, before the percents. An amount, not a percent. */
   readonly most?: number;
+}
+
+/** The way to a visit's live yard: the chat server's `host:port`, and a ticket good once. */
+export interface YardLiveTicket {
+  readonly server: string;
+  readonly ticket: string;
 }
 
 /**
@@ -962,6 +974,8 @@ export interface BaseLoadResponse extends ApiEnvelope {
    * the player's Map Room) ride the owner's loads only.
    */
   chatservers?: string[];
+  /** A visit's: where to hear the yard's changes while it is on screen, and the one-use ticket for it (`api/yardSocket.ts`). */
+  yardlive?: YardLiveTicket;
   chattoken?: string;
   chatchannel?: string;
   /**
