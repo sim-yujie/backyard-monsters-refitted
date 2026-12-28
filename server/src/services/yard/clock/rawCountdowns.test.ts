@@ -33,6 +33,10 @@ const TODAY = new Set<string>([
   "services/base/economy/transitions.ts",
   "services/base/finaliseAttack.ts",
   "services/base/mapSaveData.ts",
+  // Monster Dominion's own worlds, older than this guard: no stored rows, and every build is instant.
+  "services/dominion/construction.ts",
+  "services/dominion/fight.ts",
+  "services/dominion/yardArmy.ts",
   "services/events/yards/bonusYardCopy.ts",
   "services/events/yards/ownYardCopy.ts",
   "services/friends/helpFacts.ts",
