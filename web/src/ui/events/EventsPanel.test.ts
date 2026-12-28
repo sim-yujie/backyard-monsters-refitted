@@ -126,7 +126,7 @@ describe("EventsPanel", () => {
     expect(panel.element.querySelector(".dominion-world-entry")).toBeNull();
     show({ ...season, phase: "battle", world: 4 });
     expect(panel.element.querySelector(".dominion-prepare")).toBeNull();
-    expect(panel.element.querySelector(".dominion-world-entry")?.textContent).toBe("Enter world");
+    expect(panel.element.querySelector(".dominion-world-entry")?.textContent).toBe("Play event");
     show({ ...season, phase: "results", world: 4 });
     expect(panel.element.querySelector(".dominion-world-entry")?.textContent).toBe("View standings");
     panel.close();

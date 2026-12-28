@@ -22,10 +22,6 @@ export function attackShortcut(view: PracticeView) {
   const active = view.attack;
   if (active) return { site: active.yard, label: active.events.length || active.tick ? "Finish battle" : "Return to battle" };
   const eligible = (site: PracticeCell) => attackRefusal(view, site) === null;
-  if (view.day > 1) {
-    const rival = view.cells.find(s => s.kind === "main" && eligible(s));
-    if (rival) return { site: rival, label: "Rival in range" };
-  }
   const camps = view.cells.filter(s => s.kind === "wild" && eligible(s));
   const trainer = camps.find(s => s.name.includes("Training camp"));
   if (trainer) return { site: trainer, label: "Training camp" };

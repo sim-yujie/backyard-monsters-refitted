@@ -85,7 +85,7 @@ export const dominionPracticeButton = (view: DominionView, actions: DominionActi
 
 export const dominionWorldButton = (view: DominionView, actions: DominionActions): HTMLButtonElement | null => {
   if (!actions.onPlay || view.unplayed || !view.registered || view.world === null || view.phase === "registration") return null;
-  const label = view.phase === "results" ? "View standings" : "Enter world";
+  const label = view.phase === "results" ? "View standings" : "Play event";
   const button = el("button", "btn btn--primary dominion-world-entry", label);
   button.type = "button";
   button.addEventListener("click", actions.onPlay);

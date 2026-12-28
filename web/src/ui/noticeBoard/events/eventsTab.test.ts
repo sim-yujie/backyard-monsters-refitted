@@ -292,7 +292,7 @@ describe("the Events tab's posters", () => {
       return [...poster.querySelectorAll<HTMLButtonElement>(".nb-ev__foot button")].map((button) => button.textContent);
     };
     expect(labels(dominion)).toEqual(["Prepare yard", "Play vs bots", "Rules"]);
-    expect(labels({ ...dominion, phase: "battle", world: 1 })).toEqual(["Enter world", "Play vs bots", "View"]);
+    expect(labels({ ...dominion, phase: "battle", world: 1 })).toEqual(["Play event", "Play vs bots", "View"]);
     expect(labels({ ...dominion, phase: "results", world: 1 })).toEqual(["View standings", "Play vs bots", "View"]);
   });
 
