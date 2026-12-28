@@ -209,6 +209,19 @@ describe("a Baiter test's report panel", () => {
     expect(visibleView().textContent).not.toContain("Caged champion");
   });
 
+  it("shows a destroyed trap with when, and dashes for the damage and kills it never did (report 137)", () => {
+    const traps = [...REPORT.traps, { id: 12, name: "Booby Trap", at: "Destroyed 0:52", damage: 0, kills: 0, destroyed: true as const }];
+    const { options } = mountPanel({ report: { ...REPORT, traps } });
+    document.querySelector<HTMLButtonElement>("#test-report-tab-towers")!.click();
+    const rows = [...visibleView().querySelectorAll("table")[1]!.querySelectorAll("tbody tr")];
+    expect(rows.map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([
+      ["Boom Trap", "0:20", "600", "3"],
+      ["Booby Trap", "Destroyed 0:52", "–", "–"],
+    ]);
+    rows[1]!.querySelector("button")!.click();
+    expect(options.onBuilding).toHaveBeenCalledWith(12);
+  });
+
   it("lists the attackers with sent, lost and building damage", () => {
     mountPanel();
     document.querySelector<HTMLButtonElement>("#test-report-tab-attackers")!.click();

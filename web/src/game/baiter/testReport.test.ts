@@ -292,4 +292,42 @@ describe("a Baiter test's report", () => {
       })),
     );
   });
+
+  /** Korath's Fists of Doom and Krampus's Blizzard Stomp break a trap before anything trips it (report 137). */
+  it.each([
+    ["Korath", 4],
+    ["Krampus", 7],
+  ])("lists a trap %s's quake destroyed, with when, among the ones that went off", (_name, t) => {
+    const yard: CombatBuildingDataMap = {
+      "1": { id: 1, t: 14, l: 8, X: 0, Y: 0 },
+      "2": { id: 2, t: 24, l: 1, X: 130, Y: 130 },
+    };
+    const battle = createBattle(yardOf(yard), { seed: 1 });
+    battle.apply({ kind: "fling", t: 0, x: -200, y: -200, r: 0, monsters: {}, champion: { t, l: 6, pl: 3 } });
+    const trapFell: Record<number, number> = {};
+    for (let step = 0; step < 1600; step += 1) {
+      battle.step();
+      if (trapFell[2] === undefined && battle.state().destroyedIds.includes(2)) trapFell[2] = battle.tick;
+    }
+    // The battle itself keeps no row for it: it never went off.
+    expect(battle.state().traps).toEqual([]);
+    expect(trapFell[2]).toBeGreaterThan(0);
+    const report = reportOf(battle, yard, { trapFell });
+    expect(report.traps).toEqual([
+      { id: 2, name: "Booby Trap", at: `Destroyed ${clockOf(trapFell[2]!)}`, damage: 0, kills: 0, destroyed: true },
+    ]);
+    // Not seen as it fell: still listed, without a time.
+    expect(reportOf(battle, yard).traps[0]!.at).toBe("Destroyed");
+  });
+
+  it("puts destroyed traps and the ones that went off in the order it happened", () => {
+    const battle = createBattle(yardOf(TWO_CANNONS), { seed: 1 });
+    const yard: CombatBuildingDataMap = { ...TWO_CANNONS, "8": { id: 8, t: 24, l: 1 }, "9": { id: 9, t: 117, l: 1 } };
+    const fired = (id: number, tick: number) => ({ id, type: 24, tick, damageDealt: 100, kills: 1 });
+    const state = { ...battle.state(), destroyedIds: [1, 8, 9], traps: [fired(5, 80), fired(6, 400)] };
+    const report = reportOf(battle, yard, { state, trapFell: { 8: 240, 9: 800 } });
+    expect(report.traps.map((trap) => trap.id)).toEqual([5, 8, 6, 9]);
+    // A fallen tower is no trap.
+    expect(report.traps.filter((trap) => trap.destroyed).map((trap) => trap.name)).toEqual(["Booby Trap", "Heavy Trap"]);
+  });
 });

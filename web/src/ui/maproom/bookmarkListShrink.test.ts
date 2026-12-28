@@ -34,3 +34,21 @@ describe("The Find panel's bookmark list", () => {
     expect(list).toMatch(/flex-shrink: 0;/);
   });
 });
+
+/* Report 136: on a PC or tablet the whole panel, its title too, fits between the top bar and the
+   chat's bar, and only its body scrolls. */
+describe("The Find panel on a PC or tablet", () => {
+  const from = css.indexOf("--find-chat-lift");
+  const block = css.slice(css.lastIndexOf("@media", from), css.indexOf("\n}\n", from));
+
+  it("is lifted over the chat's bar and gives up that height", () => {
+    expect(from).toBeGreaterThan(0);
+    expect(block).toMatch(/^@media \(min-width: 621px\) and \(min-height: 501px\)/);
+    expect(block).toMatch(/\.mr2-find__sheet \{\s*margin-bottom: var\(--find-chat-lift, 0px\);/);
+    expect(block).toMatch(/max-height: calc\(100dvh - var\(--hud-height\)[^;]*var\(--skin-title-lift, 0px\)[^;]*var\(--find-chat-lift, 0px\)\);/);
+  });
+
+  it("scrolls inside its body", () => {
+    expect(block).toMatch(/\.mr2-find__sheet \.panel__body \{\s*flex: 1 1 auto;\s*min-height: 0;\s*max-height: none;/);
+  });
+});
