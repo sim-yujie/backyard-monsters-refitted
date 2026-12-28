@@ -11,6 +11,7 @@ import { artUrl } from "../../artUrl";
 import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
 import { kitMeter } from "@/ui/kitMeter";
+import { openDiscordLinkHere } from "@/ui/discord/DiscordLinkDialog";
 import { whyWrap } from "@/ui/yard/whyBubble";
 
 /**
@@ -258,7 +259,9 @@ export class GoalsPanel {
     const { rows } = this.words;
     const ready = view.goals.filter((goal) => goal.status === "ready").slice(0, rows);
     const nextCount = rows === undefined ? NEXT_COUNT : rows - ready.length;
-    const next = view.goals.filter((goal) => goal.status === "open").slice(0, nextCount);
+    const open = view.goals.filter((goal) => goal.status === "open");
+    // A goal done with a button here (Fan-Tastic) is always in sight, after the others: in order it would wait for 60 goals.
+    const next = [...open.filter((goal) => !goal.connect).slice(0, nextCount), ...open.filter((goal) => goal.connect)];
     const claimed = view.goals.filter((goal) => goal.status === "claimed");
     const sections: HTMLElement[] = [];
 
@@ -332,6 +335,12 @@ export class GoalsPanel {
       foot.append(kitMeter(have, need, { label: `${goal.name} progress`, className: "goals-row__progress" }));
     }
     foot.append(rewardRow(goal));
+    if (goal.connect) {
+      const connect = el("button", "btn btn--primary goals-row__connect", "Connect Discord");
+      connect.type = "button";
+      connect.addEventListener("click", () => void openDiscordLinkHere());
+      foot.append(connect);
+    }
     row.append(foot);
     return row;
   }

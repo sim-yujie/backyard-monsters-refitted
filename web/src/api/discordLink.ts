@@ -12,13 +12,13 @@ export interface DiscordLinkView {
   readonly linked: boolean;
   /** The connected Discord username. */
   readonly name: string | null;
-  /** The Shiny connecting pays this player now; 0 once paid. */
+  /** The Shiny connecting earns this player now, to collect in Goals; 0 once earned. */
   readonly shiny: number;
 }
 
 export interface DiscordLinkFinish extends ApiEnvelope {
-  /** The Shiny just paid; 0 when this game account or Discord account was paid before. */
-  paid: number;
+  /** The Shiny now waiting in Goals; 0 when this game account or Discord account earned it before. */
+  waiting: number;
   discordLink: DiscordLinkView;
 }
 

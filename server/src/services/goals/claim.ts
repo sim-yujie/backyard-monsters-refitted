@@ -81,6 +81,8 @@ export interface GoalView {
   /** Marked claimed by the baseline, without a reward. */
   baseline?: true;
   progress?: GoalProgress;
+  /** FAN while open: the row has the Connect Discord button. */
+  connect?: "discord";
   /**
    * For a ready goal with monsters: whether Housing has room for all of them
    * now; with a siege weapon: whether the Chaos Factory can take it now.
@@ -156,18 +158,21 @@ const monstersView = (goal: GoalDef): GoalMonsters | undefined =>
 const siegeRewardView = (goal: GoalDef): GoalSiege | undefined =>
   goal.siege && { id: goal.siege, name: siegeData(goal.siege)?.name ?? goal.siege, count: 1 };
 
-/** Every shown goal of the yard's book, in order. */
+/** Every shown goal of the yard's book, in order; FAN only while Discord can be connected (`discord`), done or claimed. */
 export const goalViews = (
   save: Save,
   onboarding: Onboarding,
   now: number,
   book: GoalBook = goalBookOf(save),
+  discord = false,
 ): GoalView[] => {
   const views: GoalView[] = [];
   const records = book.records(onboarding);
   for (const goal of book.goals) {
     const status = goalStatus(goal, save, onboarding, book);
     if (status === "hidden") continue;
+    const connect = goal.condition.kind === "discord" && status === "open";
+    if (connect && !discord) continue;
     const monsters = monstersView(goal);
     const siege = siegeRewardView(goal);
     const progress = progressOf(goal.condition, onboarding);
@@ -183,6 +188,7 @@ export const goalViews = (
       status,
       ...(records[goal.id]?.claimed === "baseline" && { baseline: true as const }),
       ...(progress && status === "open" && { progress }),
+      ...(connect && { connect: "discord" as const }),
       ...(monsters && status === "ready" && { room: hasRoom(save, goal, now) }),
       ...(siege && status === "ready" && { room: siegeRewardRoom(save) }),
     });
@@ -193,11 +199,12 @@ export const goalViews = (
 /**
  * `goals/state`: applies the baseline if pending, marks newly met goals done,
  * and returns every shown goal. Writes the record only when it changed.
+ * `discord`: this player can connect Discord for FAN's Shiny (`discordGoal.ts`).
  */
-export const planGoalsState = (save: Save, now: number) => {
+export const planGoalsState = (save: Save, now: number, discord = false) => {
   const book = goalBookOf(save);
   const { onboarding, changed } = refreshed(save, now, book);
-  const report: GoalsStateReport = { goals: goalViews(save, onboarding, now, book) };
+  const report: GoalsStateReport = { goals: goalViews(save, onboarding, now, book, discord) };
   return { report, ...(changed && { slices: { onboarding } }) };
 };
 

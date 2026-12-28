@@ -41,7 +41,7 @@ const realCalls: DiscordLinkCalls = { fetch: () => adminGet(ADDRESS), change: (o
 /** How it is, in one line. */
 export const linkState = (panel: DiscordLinkPanel): string => {
   if (panel.notSetUp !== null) return `Not set up: ${panel.notSetUp}. Players see no button. The steps are in docs/discord-link-setup.md.`;
-  const sofar = `${count(panel.linked)} connected now. ${count(panel.shiny)} Shiny paid to ${count(panel.paid)} player${panel.paid === 1 ? "" : "s"}.`;
+  const sofar = `${count(panel.linked)} connected now. ${count(panel.shiny)} Shiny given to ${count(panel.paid)} player${panel.paid === 1 ? "" : "s"}.`;
   return panel.on ? `On. ${sofar}` : `Off: players see only the plain invite. ${sofar}`;
 };
 
@@ -104,7 +104,7 @@ export class DiscordLinkView {
             "div",
             { class: "botcheck-switch-text" },
             h("strong", { attrs: { id: "discord-link-switch" } }, "Button in the game"),
-            h("p", { class: "hint" }, `Players connect their Discord account, join the Discord server and get ${panel.each} Shiny once.`),
+            h("p", { class: "hint" }, `Players connect their Discord account, join the Discord server and collect ${panel.each} Shiny once in Goals.`),
             h("p", { class: "hint", attrs: { "data-state": "" } }, linkState(panel)),
             panel.redirectUrl ? h("p", { class: "hint" }, "Return address for Discord: ", h("code", {}, panel.redirectUrl)) : null,
             panel.problem ? h("p", { class: "form-error" }, `Last problem ${ago(panel.problem.at)}: ${panel.problem.words}`) : null,

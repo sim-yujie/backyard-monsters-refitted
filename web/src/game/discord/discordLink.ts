@@ -8,7 +8,7 @@ import type { DiscordLinkView } from "@/api/discordLink";
  */
 let current: { readonly userid: number | null; readonly view: DiscordLinkView | null } = { userid: null, view: null };
 const listeners = new Set<() => void>();
-const paidListeners = new Set<() => void>();
+const goalListeners = new Set<() => void>();
 
 const me = (): number | null => getSession()?.userId ?? null;
 
@@ -25,12 +25,12 @@ export const onDiscordLink = (listener: () => void): (() => void) => {
   return () => void listeners.delete(listener);
 };
 
-/** The Shiny was paid: the yard reads its balance again. */
-export const onDiscordPaid = (listener: () => void): (() => void) => {
-  paidListeners.add(listener);
-  return () => void paidListeners.delete(listener);
+/** The goal "Fan-Tastic" is done: the yard asks again, for the badge on Goals. */
+export const onDiscordGoal = (listener: () => void): (() => void) => {
+  goalListeners.add(listener);
+  return () => void goalListeners.delete(listener);
 };
 
-export const discordPaid = (): void => {
-  for (const listener of paidListeners) listener();
+export const discordGoalDone = (): void => {
+  for (const listener of goalListeners) listener();
 };

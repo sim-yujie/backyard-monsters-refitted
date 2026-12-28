@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/http";
 import type { DiscordLinkApi, DiscordLinkView } from "@/api/discordLink";
-import { discordLink, onDiscordPaid, setDiscordLink } from "@/game/discord/discordLink";
+import { discordLink, onDiscordGoal, setDiscordLink } from "@/game/discord/discordLink";
 import { DISCORD_TEXT, openDiscordLink } from "./DiscordLinkDialog";
 
 const getEvents = vi.hoisted(() => vi.fn());
@@ -15,7 +15,7 @@ const refusal = (reason: string, words: string) => new ApiError(words, { status:
 
 const fakeApi = (extra: Partial<DiscordLinkApi> = {}): DiscordLinkApi => ({
   start: vi.fn(async () => "https://discord.example/approve"),
-  finish: vi.fn(async () => ({ error: 0 as const, paid: 100, discordLink: linked })),
+  finish: vi.fn(async () => ({ error: 0 as const, waiting: 100, discordLink: linked })),
   disconnect: vi.fn(async () => view({ shiny: 0 })),
   ...extra,
 });
@@ -35,7 +35,7 @@ describe("Connect Discord", () => {
     const api = fakeApi();
     const go = vi.fn();
     openDiscordLink({ container: document.body, api, go });
-    expect(words()).toContain("get 100 Shiny");
+    expect(words()).toContain("collect 100 Shiny in Goals");
     const connect = document.querySelector<HTMLElement>(".discord-link__connect")!;
     connect.click();
     connect.click();
@@ -52,22 +52,22 @@ describe("Connect Discord", () => {
     expect(words()).toContain(DISCORD_TEXT.paidBefore);
   });
 
-  it("back from Discord: says what was paid and tells the yard", async () => {
+  it("back from Discord: says where the Shiny waits and tells the yard", async () => {
     const paid = vi.fn();
-    const stop = onDiscordPaid(paid);
+    const stop = onDiscordGoal(paid);
     const api = fakeApi();
     openDiscordLink({ container: document.body, api, back });
     expect(words()).toBe(DISCORD_TEXT.connecting);
     await settle();
     expect(api.finish).toHaveBeenCalledWith({ code: "abc", state: "xyz" });
-    expect([step(), words()]).toEqual(["done", "Discord connectedYou got 100 Shiny!"]);
+    expect([step(), words()]).toEqual(["done", "Discord connectedCollect your 100 Shiny in Goals."]);
     expect(paid).toHaveBeenCalledOnce();
     expect(discordLink()).toEqual(linked);
     stop();
   });
 
   it("back with nothing paid says why", async () => {
-    openDiscordLink({ container: document.body, api: fakeApi({ finish: async () => ({ error: 0, paid: 0, discordLink: linked }) }), back });
+    openDiscordLink({ container: document.body, api: fakeApi({ finish: async () => ({ error: 0, waiting: 0, discordLink: linked }) }), back });
     await settle();
     expect(words()).toContain(DISCORD_TEXT.notPaid);
   });

@@ -136,6 +136,18 @@ describe("goals/state", () => {
     expect(claim).toMatchObject({ status: 409, body: { reason: "alreadyClaimed" } });
   });
 
+  test("Fan-Tastic: not shown while Discord cannot be connected; once connected, 100 Shiny, once", async () => {
+    const fan = async () => ((await call(actions.state)).body.report as { goals: { id: string; status: string }[] }).goals.find(({ id }) => id === "FAN");
+    expect(await fan()).toBeUndefined();
+    expect(await call(actions.claim, { id: "FAN" })).toMatchObject({ status: 409, body: { reason: "notMet" } });
+    // What connecting writes (`services/discordLink/store.ts`); disconnecting leaves it.
+    db.row = rowOf({ onboarding: { v: 1, goals: { FAN: { done: 100 } } } });
+    expect(await fan()).toMatchObject({ status: "ready", shiny: 100 });
+    expect(await call(actions.claim, { id: "FAN" })).toMatchObject({ status: 200, body: { report: { shiny: 100 } } });
+    expect(await call(actions.claim, { id: "FAN" })).toMatchObject({ status: 409, body: { reason: "alreadyClaimed" } });
+    expect(db.row?.credits).toBe(110);
+  });
+
   test("no outpost policy: the wrapper refuses them on an outpost (notInOutpost)", () => {
     expect(actions.state.outposts).toBeUndefined();
     expect(actions.claim.outposts).toBeUndefined();

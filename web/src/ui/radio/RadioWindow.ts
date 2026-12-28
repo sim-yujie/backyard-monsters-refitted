@@ -3,7 +3,7 @@ import { getEvents } from "@/api/events";
 import { radioApi, RADIO_KIND_IDS, type RadioApi, type RadioChange, type RadioKind, type RadioView } from "@/api/radio";
 import type { DiscordReturn } from "@/app/discordReturn";
 import { DISCORD_URL } from "@/config";
-import { discordPaid, setDiscordLink } from "@/game/discord/discordLink";
+import { discordGoalDone, setDiscordLink } from "@/game/discord/discordLink";
 import { keepRadioConnect, RADIO_TOWER_TYPE } from "@/game/radio/radioTower";
 import { ArtState, resolveArt } from "@/game/yard/buildingArt";
 import { DISCORD_TEXT } from "@/ui/discord/DiscordLinkDialog";
@@ -266,9 +266,9 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
     busy = RADIO_TEXT.connecting;
     draw();
     try {
-      const { paid, discordLink } = await link.finish({ code: back.code, state: back.state });
+      const { waiting: shiny, discordLink } = await link.finish({ code: back.code, state: back.state });
       setDiscordLink(discordLink);
-      if (paid > 0) discordPaid();
+      if (shiny > 0) discordGoalDone();
       // They set out from the tower to get alerts: on, with its test message.
       take(await api.change({ on: true, tz }));
     } catch (error) {
