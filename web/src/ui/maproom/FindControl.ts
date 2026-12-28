@@ -17,6 +17,8 @@ export class FindControl {
   private readonly toggle: HTMLButtonElement;
   private readonly sheet: HTMLElement;
   private open = false;
+  /** Watches the chat's bar while the panel is open: it grows with its lines (report 136). */
+  private chatWatch: ResizeObserver | null = null;
 
   constructor(
     private readonly nav: NavPanel,
@@ -75,10 +77,29 @@ export class FindControl {
     this.sheet.hidden = !open;
     this.toggle.setAttribute("aria-expanded", String(open));
     this.element.classList.toggle("mr2-find--open", open);
+    this.watchChat(open);
     this.onOpenChange(open);
   }
 
+  /** Keeps the open panel above the map's folded chat, which stands over the button on a PC and a tablet (maproom.css). */
+  private watchChat(open: boolean): void {
+    this.chatWatch?.disconnect();
+    this.chatWatch = null;
+    if (!open) return;
+    const chat = this.element.closest(".overlay__layer")?.querySelector(":scope > .chat-box--map") ?? null;
+    const lift = (): void => {
+      const bar = chat && !chat.classList.contains("chat-box--open") ? chat.getBoundingClientRect() : null;
+      const taken = bar && bar.height > 0 ? this.toggle.getBoundingClientRect().top - bar.top : 0;
+      this.sheet.style.setProperty("--find-chat-lift", `${Math.max(0, Math.ceil(taken))}px`);
+    };
+    lift();
+    if (!chat || typeof ResizeObserver !== "function") return;
+    this.chatWatch = new ResizeObserver(lift);
+    this.chatWatch.observe(chat);
+  }
+
   destroy(): void {
+    this.watchChat(false);
     this.nav.destroy();
     this.element.remove();
   }
