@@ -4,6 +4,8 @@ import { MikroORM } from "@mikro-orm/postgresql";
 import ormConfig from "../../mikro-orm.config.js";
 import type { User } from "../../database/models/user.model.js";
 import type { AbandonedInput, AbandonedOutcome } from "../base/combat/abandonedAttack.js";
+import { buildEngineYard } from "../../game-rules/combat/yard.js";
+import { withClock } from "../../testing/clockSwitches.js";
 import { memoryRedis } from "../../testing/memoryRedis.js";
 
 /**
@@ -283,6 +285,34 @@ describe.skipIf(!dbName)("friend tests of a yard on a real database (beta 9 #4)"
     expect((replay.body as any).replay).toMatchObject({ v: 1, seed: 777, levels: { C1: 2 }, report: { result: "held" } });
     expect((replay.body as any).replay.load.buildingdata).toMatchObject(YARD);
     expect((await flow.testAnswer(em(), as(FRIEND), { id: done.id }, T0 + 120, deps())).status).toBe(404);
+  });
+
+  test("a job under way: the tester sees that, never until when; the server fights and keeps the whole yard (review 2, no. 13)", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const busy = { ...YARD, 90: { id: 90, t: 20, X: 300, Y: 0, l: 2, cU: 1_234, cL: 5_000 }, 91: { id: 91, t: 21, X: 400, Y: 0, cB: 77, prefab: 3 } };
+    await sql(`UPDATE bym.save SET buildingdata = ?::jsonb, savetime = ? WHERE userid = ? AND type = 'main'`, [JSON.stringify(busy), now, INVITER]);
+    try {
+      await withClock(["visits"], async () => {
+        await invite([FRIEND], now);
+        const started = await start(FRIEND, now + 10);
+        const shown = started.load.buildingdata;
+        expect(shown[90]).toMatchObject({ l: 2 });
+        expect(shown[90].cU).toBe(shown[91].cB);
+        expect(shown[90].cU).toBeGreaterThan(3_600);
+        expect(shown[90]).not.toHaveProperty("cL");
+        expect(shown[91]).toMatchObject({ prefab: 3 });
+        expect(started.load.savetime).toBe(now + 10);
+        expect(JSON.stringify(started)).not.toMatch(/1234|1224|5000/);
+
+        await finish(FRIEND, started.token, {}, now + 70);
+        expect(fought.at(-1)!.defender.buildingdata).toMatchObject({ 90: { cU: 1_224 }, 91: { cB: 67 } });
+        // To the fight the two are one yard.
+        const built = (load: any) => buildEngineYard({ buildingdata: load.buildingdata, buildinghealthdata: load.buildinghealthdata } as never).buildings;
+        expect(built(started.load)).toEqual(built(fought.at(-1)!.defender));
+      });
+    } finally {
+      await sql(`UPDATE bym.save SET buildingdata = ?::jsonb WHERE userid = ? AND type = 'main'`, [JSON.stringify(YARD), INVITER]);
+    }
   });
 
   test("a JSON body's lists and objects arrive as strings (middleware/jsonBody.ts) and are read all the same", async () => {

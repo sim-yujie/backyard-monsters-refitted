@@ -39,7 +39,7 @@ export interface VisitorYard {
 export const visitorYard = (save: VisitedSave, now: number = getCurrentDateTime()): VisitorYard => {
   const buildingdata = withoutStaleGift(save.buildingdata, save.aiattacks, now) ?? {};
   const seen = visitedRow({ ...save, buildingdata }, now) as Partial<Save>;
-  maskYardForViewer(seen, save);
+  maskYardForViewer(seen, save, true);
   return { buildings: seen.buildingdata ?? {}, health: seen.buildinghealthdata ?? {} };
 };
 

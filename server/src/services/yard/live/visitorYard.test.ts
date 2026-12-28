@@ -1,10 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
 
 import { Save } from "../../../database/models/save.model.js";
 import type { User } from "../../../database/models/user.model.js";
 import { BaseType } from "../../../enums/Base.js";
 import { withClock } from "../../../testing/clockSwitches.js";
 import { mapSaveData } from "../../base/mapSaveData.js";
+import { memoryRedis } from "../../../testing/memoryRedis.js";
 import { changesSince, markOf, marksOf, nextLook, visitorYard } from "./visitorYard.js";
 
 /** What is pushed to a visit is what its load shows, to the letter: otherwise every visit would be sent its yard twice. */
@@ -37,6 +38,38 @@ const yard = (over: Partial<Save> = {}): Save =>
     resources: {},
     ...over,
   });
+
+const redis = memoryRedis();
+mock.module("../../../server.js", () => ({ redis }));
+const { redeemYardTicket, yardLive } = await import("./yardTicket.js");
+
+/** The live socket's server is not always the one that served the visit, nor switched as it is (review 2, no. 12). */
+describe("a server with visits or live visits switched off", () => {
+  test("still says only what is busy, never until when", async () => {
+    await withClock([], () => {
+      const seen = visitorYard(yard({ buildingdata: { ...yard().buildingdata, "7": { id: 7, t: 20, X: 0, Y: 270, cB: 500, prefab: 3 } as never } }), NOW);
+      expect(seen.buildings["3"]).toMatchObject({ busy: "upgrade" });
+      expect(seen.buildings["7"]).toMatchObject({ busy: "build", l: 0 });
+      expect(JSON.stringify(seen)).not.toMatch(/"(c[BUFRL]|prefab)"/);
+    });
+  });
+
+  test("takes no ticket another gave out", async () => {
+    const host = process.env.CHAT_WS_HOST;
+    process.env.CHAT_WS_HOST = "chat.test";
+    try {
+      const ticket = () => withClock(["visits", "push"], async () => (await yardLive(yard(), 8, {})).yardlive!.ticket);
+      await withClock(["visits", "push"], async () => expect(await redeemYardTicket(await ticket())).toMatchObject({ viewer: 8, yard: 900 }));
+      for (const on of [[], ["push"], ["visits"]] as Parameters<typeof withClock>[0][]) {
+        const given = await ticket();
+        await withClock(on, async () => expect(await redeemYardTicket(given)).toBeNull());
+      }
+    } finally {
+      if (host === undefined) delete process.env.CHAT_WS_HOST;
+      else process.env.CHAT_WS_HOST = host;
+    }
+  });
+});
 
 describe("a yard as its visitors see it", () => {
   test("is what the visit's load sent", async () => {

@@ -223,6 +223,11 @@ export const memoryRedis = (strings: Map<string, string> = new Map(), { ages = t
           hashes.set(key, hash);
           return added;
         }
+        case "GETDEL": {
+          const value = strings.get(key) ?? null;
+          drop(key);
+          return value;
+        }
         case "EXPIRE":
           if (!exists(key)) return 0;
           expiry.set(key, Date.now() + Number(field) * 1000);

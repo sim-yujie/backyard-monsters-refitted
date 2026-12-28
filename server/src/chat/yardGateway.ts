@@ -49,9 +49,8 @@ export interface YardGatewayDeps {
 
 interface Watched {
   readonly id: number;
-  readonly sockets: Set<YardSocket>;
-  /** Visitors signed in and waiting for the read that levels them ({@link join}). */
-  joining: number;
+  /** Its visitors, each with the mark of the yard its load showed until the first read since has levelled it ({@link readNow}), then null. */
+  readonly sockets: Map<YardSocket, string | null>;
   /** What its visitors have, once it has been read. */
   marks: YardMarks | null;
   timer: ReturnType<typeof setTimeout> | null;
@@ -105,39 +104,41 @@ const signIn = async (ws: ServerWebSocket<SocketData>, text: string): Promise<vo
   count++;
   held.set(socket.viewer, (held.get(socket.viewer) ?? 0) + 1);
   let one = watched.get(socket.yard);
-  if (!one) watched.set(socket.yard, (one = { id: socket.yard, sockets: new Set(), joining: 0, marks: null, timer: null, readAt: 0, reading: null, again: false }));
+  if (!one) watched.set(socket.yard, (one = { id: socket.yard, sockets: new Map(), marks: null, timer: null, readAt: 0, reading: null, again: false }));
   sendTo(ws, { type: "yard.ok" });
-  await join(one, socket, ticket.mark);
+  one.sockets.set(socket, ticket.mark);
+  // The first at once; a crowd arriving together shares the next read.
+  if (!one.reading && Date.now() - one.readAt >= READ_EVERY_MS) await readNow(one);
+  else readSoon(one);
 };
 
-/** Brings a new visitor level with the yard's others: nothing to send, unless it changed since their load. */
-const join = async (one: Watched, socket: YardSocket, mark: string): Promise<void> => {
-  // Read before it is among the others, so that nothing sent to them is missed or sent on top of an older yard.
-  one.joining++;
-  const now = await readNow(one);
-  one.joining--;
-  if (socket.ws.data.yard !== socket) return drop(one);
-  one.sockets.add(socket);
-  if (!now) return;
-  if (markOf(one.marks!) !== mark) sendTo(socket.ws, { type: "yard.change", all: true, c: changesSince(new Map(), now, one.marks!) });
-};
-
-/** Reads the yard, tells its visitors what changed, sets the timer; the yard as read, or null. */
-const readNow = async (one: Watched): Promise<VisitorYard | null> => {
-  while (one.reading) await one.reading;
-  let seen: VisitorYard | null = null;
+/**
+ * Reads the yard, tells its visitors what changed, sets the timer. A visitor
+ * not levelled yet is sent the whole yard if it is not as their load showed
+ * it, and nothing if it is. That is asked at every read until one succeeds:
+ * the yard may have changed between the load and a read that failed.
+ */
+const readNow = async (one: Watched): Promise<void> => {
+  if (one.reading) return void (one.again = true);
   const reading = (async () => {
     one.again = false;
     one.readAt = Date.now();
+    // One that signs in while this reads may have loaded the yard after it was read here: the next read levels it.
+    const here = [...one.sockets.keys()];
     const found = await deps?.read(one.id);
     if (!found) return;
-    seen = found.yard;
     const marks = marksOf(found.yard);
     const changes: SeenBuilding[] = one.marks ? changesSince(one.marks, found.yard, marks) : [];
     one.marks = marks;
-    if (changes.length > 0) {
-      const frame = JSON.stringify({ type: "yard.change", c: changes });
-      for (const socket of one.sockets) socket.ws.send(frame);
+    const frame = changes.length > 0 ? JSON.stringify({ type: "yard.change", c: changes }) : null;
+    const mark = markOf(marks);
+    for (const socket of here) {
+      const loaded = one.sockets.get(socket);
+      if (loaded === undefined) continue; // Closed meanwhile.
+      one.sockets.set(socket, null);
+      if (loaded === null) {
+        if (frame) socket.ws.send(frame);
+      } else if (loaded !== mark) sendTo(socket.ws, { type: "yard.change", all: true, c: changesSince(new Map(), found.yard, marks) });
     }
     // A moment past the second, so that the read finds it begun.
     if (found.next !== null) wake(one, found.next * 1_000 - Date.now() + 50);
@@ -154,7 +155,12 @@ const readNow = async (one: Watched): Promise<VisitorYard | null> => {
     });
   one.reading = reading;
   await reading;
-  return seen;
+};
+
+/** Reads the yard once more, after the read under way if there is one. */
+const readSoon = (one: Watched): void => {
+  if (one.reading) one.again = true;
+  else wake(one, 0);
 };
 
 /** Reads the yard again in `ms`, at the soonest the limit allows. */
@@ -172,7 +178,7 @@ const wake = (one: Watched, ms: number): void => {
 
 /** Forgets a yard nobody watches. */
 const drop = (one: Watched): void => {
-  if (one.sockets.size > 0 || one.joining > 0 || one.reading) return;
+  if (one.sockets.size > 0 || one.reading) return;
   if (one.timer) clearTimeout(one.timer);
   one.timer = null;
   if (watched.get(one.id) === one) watched.delete(one.id);
@@ -204,9 +210,7 @@ export const yardsWritten = (payload: string): void => {
   if (!Array.isArray(ids)) return;
   for (const id of ids) {
     const one = watched.get(id as number);
-    if (!one) continue;
-    if (one.reading) one.again = true;
-    else wake(one, 0);
+    if (one) readSoon(one);
   }
 };
 

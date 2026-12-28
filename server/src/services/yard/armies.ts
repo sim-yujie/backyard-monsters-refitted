@@ -58,6 +58,8 @@ const ARMY_FIELDS = [
   "outposts",
   "mapversion",
   "points",
+  "attackid",
+  "attacks",
 ] as const;
 
 /** The player-level state an outpost's army is caught up with: its owner's main save. */

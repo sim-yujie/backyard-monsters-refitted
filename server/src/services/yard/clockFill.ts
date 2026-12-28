@@ -14,7 +14,8 @@ import type { LegacyYard } from "./clock/types.js";
  *   already done is passed over, so it can be ended and started at will.
  * - **Safe beside play.** It takes no lock while it works a clock out, and
  *   writes it only if the row has not been written since it was read
- *   (Postgres's own row version, `xmin`): the player's write wins.
+ *   (Postgres's own row version, `xmin`): the player's write wins. It never
+ *   waits for a row someone has locked, but leaves it for the next run.
  */
 
 /** Runs one statement with `$1`-style parameters; the caller's connection. */
@@ -73,7 +74,9 @@ export const fillClocks = async (run: RunSql, options: FillOptions = {}): Promis
       }
       const written = await run(
         `UPDATE bym.save SET yardclock = $1::text::jsonb
-          WHERE basesaveid = $2 AND xmin::text = $3 AND ${WITHOUT_CLOCK} RETURNING basesaveid`,
+          WHERE basesaveid = (SELECT basesaveid FROM bym.save
+                               WHERE basesaveid = $2 AND xmin::text = $3 AND ${WITHOUT_CLOCK} FOR UPDATE SKIP LOCKED)
+          RETURNING basesaveid`,
         [JSON.stringify(clock), row.basesaveid, row.version]
       );
       if (written.length > 0) count.filled++;

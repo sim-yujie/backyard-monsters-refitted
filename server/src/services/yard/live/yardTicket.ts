@@ -45,9 +45,9 @@ export const yardLive = async (
   }
 };
 
-/** Takes a ticket, once; null when it is unknown, used or too old. */
+/** Takes a ticket, once; null when it is unknown, used or too old, or live visits are off on this server, whoever gave it out. */
 export const redeemYardTicket = async (ticket: string): Promise<YardTicket | null> => {
-  if (!/^[\w-]{10,64}$/.test(ticket)) return null;
+  if (!yardClockConfig.push || !yardClockConfig.visits || !/^[\w-]{10,64}$/.test(ticket)) return null;
   const raw = await redis.send("GETDEL", [keyOf(ticket)]);
   if (typeof raw !== "string") return null;
   const { viewer, yard, mark } = JSON.parse(raw) as Partial<YardTicket>;

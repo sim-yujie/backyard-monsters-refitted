@@ -96,8 +96,10 @@ describe("a visit's live yard", () => {
   test("a building is finished at the second it is, for everyone watching, from two reads", async () => {
     const [a, b] = [await visit(1), await visit(2)];
     expect(a.sent).toEqual([{ type: "yard.ok" }]);
+    await pass(1);
     const joined = reads.length;
-    await pass(9);
+    expect(joined).toBe(2);
+    await pass(8);
     expect(reads).toHaveLength(joined);
     expect(a.sent).toHaveLength(1);
     await pass(1);
@@ -126,6 +128,30 @@ describe("a visit's live yard", () => {
     yardsWritten("[900]");
     await pass(1);
     expect(a.sent.at(-1)).toMatchObject({ type: "yard.change", c: [["5", { l: 7, busy: "upgrade" }, null]] });
+  });
+
+  test("the first read after a sign-in fails: whoever the yard changed under is still brought level by the next (review 2, no. 14)", async () => {
+    const loaded = mark();
+    await pass(11); // The job ends between the load and the sign-in.
+    broken = true;
+    const a = await visit(1, 900, loaded);
+    const b = await visit(2);
+    expect([a.sent, b.sent]).toEqual([[{ type: "yard.ok" }], [{ type: "yard.ok" }]]);
+    await pass(5);
+    broken = false;
+    await pass(31);
+    expect(a.sent[1]).toMatchObject({ type: "yard.change", all: true });
+    expect(a.sent[1]!.c).toContainEqual(["5", { id: 5, t: 20, X: 0, Y: 0, l: 5 }, null]);
+    expect(a.sent).toHaveLength(2);
+    // As it was when they loaded it: nothing to say.
+    expect(b.sent).toHaveLength(1);
+  });
+
+  test("a crowd signing in at once shares a read (review 2, no. 14)", async () => {
+    const all = await Promise.all(Array.from({ length: 200 }, (_, i) => visit(i + 1, 900, i % 2 ? "older" : mark())));
+    await pass(2);
+    expect(reads.length).toBeLessThanOrEqual(2);
+    expect(all.map((one) => one.sent.length)).toEqual(all.map((_, i) => (i % 2 ? 2 : 1)));
   });
 
   test("a yard that changed between its load and the sign-in is sent whole", async () => {

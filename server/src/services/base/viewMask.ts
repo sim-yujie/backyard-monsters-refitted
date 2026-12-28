@@ -88,6 +88,7 @@ const busyOnly = (masked: BuildingData): BuildingData => {
   const busy = JOB_FIELDS.find(([field]) => Number(masked[field]) > 0)?.[1] ?? (masked.rE ? "repair" : undefined);
   for (const [field] of JOB_FIELDS) delete masked[field];
   delete masked.prefab;
+  if (masked.rE) masked.rE = 1; // It can say since when.
   delete masked.wd;
   if (busy) masked.busy = busy;
   if (busy === "build") masked.l = 0;
@@ -99,27 +100,50 @@ const busyOnly = (masked: BuildingData): BuildingData => {
   return masked;
 };
 
+/**
+ * Buildings for someone who fights them without being told when a job ends (a
+ * friend's Baiter test): what is under construction still is, to the fight,
+ * with the same time left as any other.
+ */
+export const withoutEnds = (buildings: BuildingDataMap): BuildingDataMap =>
+  Object.fromEntries(
+    Object.entries(buildings).map(([key, building]) => {
+      if (!building) return [key, building];
+      const shown: BuildingData = { ...building };
+      const busy = JOB_FIELDS.filter(([field]) => Number(building[field]) > 0);
+      const { l } = building;
+      busyOnly(shown);
+      for (const [field] of busy) shown[field] = DAY;
+      delete shown.busy;
+      delete shown.cL;
+      if (building.prefab !== undefined) shown.prefab = building.prefab;
+      if (l === undefined) delete shown.l;
+      else shown.l = l;
+      return [key, shown];
+    })
+  );
+
 /** An end that says nothing, for work the page only animates: longer than any visit, and the same all day. */
 const someTimeOn = (): number => (Math.floor(getCurrentDateTime() / DAY) + 2) * DAY;
 const DAY = 24 * 60 * 60;
 
 /** One building as a viewer gets it; see the file comment. */
-export const maskBuilding = (building: BuildingData, kind: CombatTargetKind): BuildingData => {
+export const maskBuilding = (building: BuildingData, kind: CombatTargetKind, busy = yardClockConfig.visits): BuildingData => {
   const level = levelOf(building);
   const art = artLevelOf(building.t, level, true, kind);
   const masked: BuildingData = { ...building };
   delete masked.cL;
   if (typeof building.l === "number") masked.l = art;
   if (typeof building.hp === "number") masked.hp = maskedHp(building.hp, building.t, level, art, kind);
-  return yardClockConfig.visits ? busyOnly(masked) : masked;
+  return busy ? busyOnly(masked) : masked;
 };
 
 /** `buildingdata` without traps, every other building masked. */
-export const maskBuildings = (buildings: BuildingDataMap, kind: CombatTargetKind): BuildingDataMap => {
+export const maskBuildings = (buildings: BuildingDataMap, kind: CombatTargetKind, busy?: boolean): BuildingDataMap => {
   const out: BuildingDataMap = {};
   for (const [key, building] of Object.entries(buildings)) {
     if (!building || isTrap(Number(building.t))) continue;
-    out[key] = maskBuilding(building, kind);
+    out[key] = maskBuilding(building, kind, busy);
   }
   return out;
 };
@@ -151,8 +175,11 @@ export const maskHealth = (
 /**
  * Masks the yard fields of a save already shaped for the wire (`buildSaveData`),
  * in place. `save` is the row it was shaped from, for its type.
+ *
+ * @param busy - Say only what is busy, never for how long: with `YARD_CLOCK_VISITS`, or always for a
+ *   visit's live changes, whose server may have other switches on than the one that served the visit.
  */
-export const maskYardForViewer = (filtered: Partial<Save>, save: Pick<Save, "type">): void => {
+export const maskYardForViewer = (filtered: Partial<Save>, save: Pick<Save, "type">, busy = yardClockConfig.visits): void => {
   const kind = kindOf(save.type);
   const buildings = (filtered.buildingdata ?? {}) as BuildingDataMap;
   if (filtered.buildinghealthdata) {
@@ -162,9 +189,9 @@ export const maskYardForViewer = (filtered: Partial<Save>, save: Pick<Save, "typ
       kind
     ) as Save["buildinghealthdata"];
   }
-  if (filtered.buildingdata) filtered.buildingdata = maskBuildings(buildings, kind) as Save["buildingdata"];
+  if (filtered.buildingdata) filtered.buildingdata = maskBuildings(buildings, kind, busy) as Save["buildingdata"];
   if (filtered.buildingkeydata) filtered.buildingkeydata = {};
-  if (yardClockConfig.visits) hideEnds(filtered);
+  if (busy) hideEnds(filtered);
 };
 
 /**

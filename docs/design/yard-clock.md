@@ -98,19 +98,30 @@ battle's own last second (start plus ticks fought, `outcome.tick / 80`), `health
 
 **In step 3, on today's fields** (`landOnClock.ts`): the landing finishes nothing, so there is nothing it could fail
 to pay. It writes the yard as of the attack's start with the battle's health, `savetime` included, and the owner's next
-load runs on from there and pays. Only a hit repair has to start again from the battle's end; the row is then written
-as of that end, or of the second before anything on the yard ended if that is earlier (the repair then starts early
-by at most the battle's length). Saves in mid-attack leave timers and `savetime` alone. Wild camps are not touched by this:
+load runs on from there and pays. Only a hit repair has to start again from the battle's end: its `rE` then carries that
+second instead of 1 (`healsFrom`), and the row still stands at the attack's start. Saves in mid-attack leave timers and `savetime` alone. Wild camps are not touched by this:
 `savetime` stays the landing, and the 12 hours count from it.
 
 **The attack remembers its second.** `settleAndClaim.ts` settles, pays and marks the yard in one transaction, and the
 attack's own entry in `attacks` keeps that second as `asof`. The landing starts from there, not from the switch, so turning
-it during a battle changes nothing for that battle. A row is never written as of an earlier second than it already is: a
-landing that finds the yard changed under its lock starts again. Two yards are always locked by ascending `basesaveid`
-(`lockYards.ts`) and checked again under the lock.
+it during a battle changes nothing for that battle.
+
+**An attack holds the yard until it has landed.** Its timers stand and nobody writes it, for the attack's window and, once
+something was dropped, for up to 10 minutes more (`attackHeldUntil`), so that the server can land an attack whose player
+left. Normally that takes under a minute. If it has not landed by then and the owner has used the yard since, the attack is
+given up: no loot, no damage. The hold ends by the clock alone, so no yard can stay locked.
+
+**One way to settle.** `lockToSettle` and `lockManyYards` (`lockYards.ts`) lock every yard involved by ascending
+`basesaveid`, an attacker's source outposts included, read the rows again and only then read the second. The functions that
+settle an outpost take nothing but that second (`LockedSecond`, a type of its own). A row is never written as of an earlier
+second than it already is. None of this, nor the check for a running attack, depends on a switch.
+
+**What finished is told in the transaction that settles it,** or neither happens and the next request does both. The one
+exception is the player opening their own yard: the answer itself names the jobs, and the bell's line is written just after.
 
 A wild monster raid catches the yard up as it lands, as before; the jobs of what it hit are held over that catch-up
-(`holdHitJobs`). An attack on an Inferno yard never moved the target's `savetime` or timers, so it was right already.
+(`holdHitJobs`). The raid notes the second it began when it locks the yard, and its landing goes by that note, not by the
+switch. An attack on an Inferno yard never moved the target's `savetime` or timers, so it was right already.
 
 ## 5. Worked examples
 
@@ -253,8 +264,9 @@ new form is step 7, when the old one goes.
 | D8 | No 30-day cap. | Never reached (§5) |
 | D9 | A second countdown on one building starts when the first ends, not at the next visit; a health reading that is not a number no longer pauses a job for ever. | Odd old rows only |
 
-**How D7 is kept** (`YARD_CLOCK_ATTACKS`). Before a yard changes hands or goes, it is settled to that second and its owner
-of then is paid, in the same transaction and on the locked rows; a job still running pays the new owner when it ends.
+**How D7 is kept.** Before a yard changes hands or goes, it is settled to that second and its owner of then is paid, in the
+same transaction and on the locked rows; a job still running pays the new owner when it ends. This needs no switch (the
+settling as an attack starts is `YARD_CLOCK_ATTACKS`).
 
 | The yard | Who is paid for what had ended |
 | --- | --- |
@@ -262,7 +274,7 @@ of then is paid, in the same transaction and on the locked rows; a job still run
 | Taken over (`takeoverCell.ts`) | The old owner, before the owner changes. A takeover that is refused pays nobody and changes nothing |
 | Given to a friend who moves there (`migrateToFriend.ts`) | The one who invited them |
 | Left behind by a move to a random spot (`randomMove.ts`) | Its owner, for all outposts at once |
-| Replaced by the own main yard (`migrateBase.ts`) | Nobody yet: the outpost is deleted unsettled, as today |
+| Replaced by the own main yard (`migrateBase.ts`) | Its owner, before the outpost goes |
 | Leaving a world, an expired camp, a banned player's outposts released by a script, a deleted account | Nobody: there is no job, or no player left to pay |
 
 Everything else is equal. `againstToday.test.ts` holds the core to `catchUpRepairs` + `catchUpBuildings`,
@@ -284,6 +296,13 @@ times can be read from the network tab. With `YARD_CLOCK_VISITS` on they are gon
 that gives an end away: `savetime` is the moment of the visit, research, trainings and unlocks end "some time after
 tomorrow", and a friend's help no longer answers how many seconds it saved, which is 5% of the time left.
 
+The live socket (below) sends "busy" only whatever its own switches say, and takes no ticket while `PUSH` or `VISITS` is off
+on its server, so servers switched differently during a restart give nothing away.
+
+**A friend's Baiter test** is a visit too: what is under construction is sent as such with a day left, always the same, and
+`savetime` is the moment of the test. The fight only asks whether a building is busy, so the page's comes out as the server's,
+which goes by the whole yard.
+
 **An old page** draws a building site for a first build, because its level is sent as 0, and an upgrading building as
 standing still. It shows no wrong time, and a help says it helped without saying how much.
 
@@ -294,7 +313,8 @@ and sets itself again. No watcher, no timer. A page that reconnects loads the ya
 watched yard resets its timer. While an attack runs the timer waits for the landing.
 
 Built as `chat/yardGateway.ts` (`YARD_CLOCK_PUSH`). The load of a visit hands over a ticket good once and for a minute, so
-who may watch is decided where who may look is. The yard is read once as a visitor joins, then at its `next` and after a
+who may watch is decided where who may look is. The yard is read as a visitor joins (a crowd shares a read), and until a read
+succeeds each newcomer is held to be possibly out of date. Then it is read at its `next` and after a
 write, at most once a second; the server compares it with what the visitors have and sends only the buildings that differ.
 Servers tell each other which yards were written, half a second's worth in one message, by their row number only. A page that
 loses its connection waits 3 s or longer, twice as long each time and never the same as the others, and gives up after 6 tries.
@@ -348,7 +368,7 @@ is enough for the first three. Any of them can be turned off at any restart, in 
 | --- | --- | --- | --- |
 | 1 | `YARD_CLOCK_MAP` | Builder badge, Flinger sight and range, Housing room, hatching (W4-W7) | `map` and `army` lines still explained; map load time |
 | 2 | `YARD_CLOCK_VISITS` | Others' yards, alliance gate, friend tests, takeover price, levels (W8-W10, W12, W13) | `visit` lines; time to load another player's yard |
-| 3 | `YARD_CLOCK_PLANNER` | Apply and the wall batch on the main yard run under its lock (W3) | Refusals `underAttack` and lock waits on the planner routes |
+| 3 | `YARD_CLOCK_PLANNER` | Apply and the wall batch on the main yard catch it up first (W3); the lock and the attack check need no switch | Refusals `underAttack` and lock waits on the planner routes |
 | 4 | `YARD_CLOCK_ATTACKS` | Outposts settled and paid at an attack's start; damage freezes the time left at the start (W1, W2) | `landing` and `catchUp` lines (an outpost's attack start is counted under `catchUp` from here on); deadlocks and slow attack starts; the points board for jumps. Leave a few days |
 | 5 | `YARD_CLOCK_STORE` | The clock is stored, read and runs the catch-up | After an hour `yard-clock-fill.ts --check`: `different` must be 0. Then `yard-clock-fill.ts` once, and `--check` again. Database writes per second |
 | 6 | `YARD_CLOCK_PUSH` | A visit sees a building finish at the second it does (needs `VISITS`) | Open connections on the chat port; `Live yard` warnings |
@@ -363,7 +383,7 @@ what ended in all of a player's yards and nobody has opened yet. It writes and p
 The comparison keeps comparing with **today's** way after a switch is on: it works that out on a copy.
 
 **The slow batch** (`src/scripts/yard-clock-fill.ts`) takes 25 yards, writes each only if nobody has written it since it was
-read, and rests nine times as long as that took, at least 0.2 s. Ctrl+C at any moment; started again it goes on with what is left. Nothing
+read or holds its lock, and rests nine times as long as that took, at least 0.2 s. Ctrl+C at any moment; started again it goes on with what is left. Nothing
 waits for it: a row without a clock is read from its old fields.
 
 ## 11. Cost

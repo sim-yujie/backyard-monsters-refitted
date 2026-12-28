@@ -253,6 +253,11 @@ describe.skipIf(!dbName)("the stored yard clock, on a real database", () => {
     expect(Math.min(...rests)).toBeGreaterThanOrEqual(200);
     expect((await mine()).filter((row) => !row.yardclock).map((row) => Number(row.basesaveid))).toEqual([ids[6]!]);
 
+    // Locked by a player's request: left for the next run, never waited for.
+    await orm.em.fork().transactional(async (tx) => {
+      await tx.execute(`SELECT 1 FROM bym.save WHERE basesaveid = ? FOR UPDATE`, [ids[6]]);
+      expect(await fillClocks(run, { sleep })).toMatchObject({ filled: 0, passed: 1 });
+    });
     expect(await fillClocks(run, { sleep })).toMatchObject({ filled: 1, passed: 0 });
     expect(await fillClocks(run, { sleep })).toMatchObject({ filled: 0 });
     expect(await checkClocks(run, { sleep })).toMatchObject({ without: 0, different: 0 });

@@ -9,6 +9,8 @@ import { TICKS_PER_SECOND, type DefenderForces } from "../../game-rules/combat/i
 import { rulesPlay } from "../../game-rules/combat/rulesCompat.js";
 import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import type { JsonObject } from "../../types/JsonObject.js";
+import type { BuildingDataMap } from "../../types/BuildingData.js";
+import { withoutEnds } from "../base/viewMask.js";
 import { parseFlingLog } from "../base/attackCheckpoint.js";
 import type { AbandonedInput, AbandonedOutcome } from "../base/combat/abandonedAttack.js";
 import { defenceReplayLoadOf } from "../defences/defenceReplayFields.js";
@@ -273,6 +275,16 @@ export const testLoadOf = (save: Save, forces: DefenderForces, now: number): Jso
   };
 };
 
+/**
+ * What of {@link testLoadOf} the tester is sent: a visitor sees that a
+ * building is busy, never until when (owner, 28 Dec 2026). The fight goes by
+ * whether it is, so the page's comes out as the server's on the whole yard.
+ */
+const shownToTester = (load: JsonObject, now: number): JsonObject =>
+  yardClockConfig.visits
+    ? { ...load, buildingdata: withoutEnds(load.buildingdata as BuildingDataMap) as unknown as JsonObject[string], savetime: now }
+    : load;
+
 const randomSeed = (): number => Math.floor(Math.random() * 0x7fff_ffff) + 1;
 
 /** `POST /baiter/test/start { inviter }`: the yard to test, its seed and cap, and the ticket. */
@@ -299,7 +311,7 @@ export const startAnswer = async (em: EntityManager, user: User, body: unknown, 
     baiterLevel,
     inviter: { userid: inviter, name: card?.username ?? "" },
     expiresAt: invite.expiresAt,
-    load,
+    load: shownToTester(load, now),
   };
 };
 
