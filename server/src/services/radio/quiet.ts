@@ -9,39 +9,46 @@ export interface QuietHours {
   readonly to: number;
 }
 
+const newFormat = (tz: string): Intl.DateTimeFormat =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: tz,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+
+/** More than there are time zones, so only a mistake here ever fills it. */
+export const ZONES_MOST = 600;
+/** By the zone's own name; an unknown one is UTC. */
 const formats = new Map<string, Intl.DateTimeFormat>();
+export const zonesKept = (): number => formats.size;
 const formatOf = (tz: string): Intl.DateTimeFormat => {
-  let format = formats.get(tz);
-  if (!format) {
-    format = new Intl.DateTimeFormat("en-GB", {
-      timeZone: tz,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    });
-    formats.set(tz, format);
-  }
+  const kept = formats.get(tz);
+  if (kept) return kept;
+  const name = zoneNamed(tz) ?? "UTC";
+  const format = formats.get(name) ?? newFormat(name);
+  if (formats.size >= ZONES_MOST) formats.clear();
+  formats.set(name, format);
   return format;
 };
 
-/** Whether `tz` is a time zone's name this server knows. */
-export const isTimeZone = (tz: unknown): tz is string => {
-  if (typeof tz !== "string" || !/^[A-Za-z0-9_+\-/]{1,64}$/.test(tz)) return false;
+/** The one name of the time zone a player's browser calls `tz`, or null for none this server knows. Keeps nothing. */
+export const zoneNamed = (tz: unknown): string | null => {
+  if (typeof tz !== "string" || !/^[A-Za-z][A-Za-z0-9_+\-/]{0,63}$/.test(tz)) return null;
   try {
-    formatOf(tz);
-    return true;
+    return newFormat(tz).resolvedOptions().timeZone;
   } catch {
-    return false;
+    return null;
   }
 };
 
 /** The player's date ("2026-12-28") and minute of the day at `now` (Unix seconds). */
 export const localTime = (now: number, tz: string): { day: string; minute: number } => {
   const parts: Record<string, string> = {};
-  for (const { type, value } of formatOf(isTimeZone(tz) ? tz : "UTC").formatToParts(now * 1000)) parts[type] = value;
+  for (const { type, value } of formatOf(tz).formatToParts(now * 1000)) parts[type] = value;
   return { day: `${parts.year}-${parts.month}-${parts.day}`, minute: Number(parts.hour) * 60 + Number(parts.minute) };
 };
 

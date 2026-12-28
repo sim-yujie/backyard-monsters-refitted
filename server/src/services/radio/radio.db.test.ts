@@ -383,6 +383,11 @@ describe.skipIf(!dbName)("Radio Tower, end to end", () => {
     await attack();
     expect(await waiting()).toBe(1);
     expect(await change({ on: true })).toBe("off");
+    // Nor is anything saved or shown.
+    const row = await tower();
+    for (const what of [{ daily: 5 }, { kinds: { events: true } }, { on: false }] as const) expect(await change(what)).toBe("off");
+    expect(await tower()).toEqual(row);
+    expect(await radioView(em(), A, clock, setup())).toMatchObject({ available: false, on: false, discord: null });
   });
 
   test("an attack that is rolled back leaves no alert", async () => {
@@ -599,7 +604,7 @@ describe.skipIf(!dbName)("Radio Tower, end to end", () => {
     const N = 40_000;
     const drop = () => sql(`DELETE FROM bym."user" WHERE userid >= ? AND userid < ?`, [FIRST, FIRST + N]);
     const left = async (table: string) => Number((await sql(`SELECT count(*) AS n FROM bym.${table} WHERE userid >= ?`, [FIRST]))[0]!.n);
-    await drop(); 
+    await drop();
     await ready();
     try {
       await sql(
@@ -629,13 +634,13 @@ describe.skipIf(!dbName)("Radio Tower, end to end", () => {
       // Only a handful of the news became messages; the rest goes on joining.
       expect(await left("radio_message")).toBeLessThan(1_000);
       expect(discord.calls.length - calls).toBeLessThan(200);
-      await at(expires + 1); 
+      await at(expires + 1);
       for (let i = 0; i < 4; i += 1) await at(clock + 600);
       expect([await left("radio_alert"), await left("radio_message")]).toEqual([0, 0]);
     } finally {
       await sql(`DELETE FROM bym.radio_alert WHERE userid >= ?`, [FIRST]);
       await sql(`DELETE FROM bym.radio_message WHERE userid >= ?`, [FIRST]);
-      await drop(); 
+      await drop();
     }
   }, 120_000);
 

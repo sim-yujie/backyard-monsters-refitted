@@ -7,7 +7,7 @@ import { ATTACK_NOTICE_TYPES } from "../maproom/v2/outpostNotices.js";
 import { decide, type DecideInput } from "./decide.js";
 import { discordCalls, type CallFetch } from "./discordCalls.js";
 import { eventsOf, lookAt, type LookRow } from "./look.js";
-import { countOne, isTimeZone, localTime, newsExpiry, quietUntil, sentIn } from "./quiet.js";
+import { countOne, localTime, newsExpiry, quietUntil, sentIn, zoneNamed, ZONES_MOST, zonesKept } from "./quiet.js";
 import { hasRadioTower, RadioChangeSchema } from "./settings.js";
 import { forgetSignals, signalAttack, signalFriend, signalMail, signalsWaiting, takeSignals } from "./signal.js";
 import { setRadioOn } from "./state.js";
@@ -93,11 +93,23 @@ describe("quiet hours, in the player's time zone", () => {
     // Midnight in Singapore is 16:00 UTC: the day after the change is a long one, never a short one.
     expect(countOne(first, MIDNIGHT, "Asia/Singapore")).toEqual({ count: 1, endsAt: MIDNIGHT + 40 * HOUR });
   });
+  test("one name for a time zone, however it is written, and few are kept", () => {
+    const zone = "America/Argentina/Buenos_Aires";
+    const before = zonesKept();
+    for (let i = 1; i < 200; i += 1) {
+      const odd = [...zone].map((letter, at) => ((i >> at % 8) & 1 ? letter.toUpperCase() : letter.toLowerCase())).join("");
+      expect(zoneNamed(odd)).toBe(zoneNamed(zone));
+    }
+    expect(zonesKept()).toBe(before);
+    expect(RadioChangeSchema.parse({ tz: "asia/SINGAPORE" })).toEqual({ tz: "Asia/Singapore" });
+    for (let i = 0; i < 2000; i += 1) localTime(NOON, `Etc/GMT${i % 2 ? "+" : "-"}${i % 12}`.toLowerCase().replace("g", i % 3 ? "g" : "G"));
+    expect(zonesKept()).toBeLessThanOrEqual(ZONES_MOST);
+  });
   test("the day is the player's own, and a made-up zone is refused", () => {
     expect(localTime(Date.UTC(2026, 11, 28, 17) / 1000, "Asia/Singapore").day).toBe("2026-12-29");
-    expect(isTimeZone("Asia/Singapore")).toBe(true);
-    expect(isTimeZone("Moon/Base")).toBe(false);
-    expect(isTimeZone("'; DROP")).toBe(false);
+    expect(zoneNamed("Asia/Singapore")).toBe("Asia/Singapore");
+    expect(zoneNamed("Moon/Base")).toBeNull();
+    expect(zoneNamed("'; DROP")).toBeNull();
   });
 });
 

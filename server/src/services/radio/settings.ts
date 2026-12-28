@@ -6,7 +6,7 @@ import { RADIO_TOWER_TYPE } from "../yard/buildingJobs.js";
 import { yardAsOf } from "../yard/clock/asOf.js";
 import { fromLegacy } from "../yard/clock/legacy.js";
 import type { LegacyYard } from "../yard/clock/types.js";
-import { isTimeZone, sentIn } from "./quiet.js";
+import { sentIn, zoneNamed } from "./quiet.js";
 import type { RadioRefusal } from "./refusals.js";
 import { readRadioOn, wakeRadio } from "./state.js";
 import { budgetOf, dropAllAlerts, lockTower, readTower } from "./store.js";
@@ -51,7 +51,11 @@ export const RadioChangeSchema = z
     kinds: z.preprocess(fromText, KindsSchema),
     daily: z.union(DAILY_CHOICES.map((choice) => z.literal(choice)) as unknown as [z.ZodLiteral<5>, z.ZodLiteral<10>, z.ZodLiteral<20>]),
     quiet: z.preprocess(fromText, z.object({ on: z.boolean(), from: minute, to: minute }).strict()),
-    tz: z.string().refine(isTimeZone),
+    tz: z.string().transform((tz, ctx) => {
+      const name = zoneNamed(tz);
+      if (name === null) ctx.addIssue({ code: "custom", message: "Unknown time zone" });
+      return name ?? "UTC";
+    }),
   })
   .partial()
   .strict();
@@ -61,9 +65,24 @@ export type RadioChange = z.infer<typeof RadioChangeSchema>;
 export const hasRadioTower = (yard: LegacyYard | null | undefined, now: number): boolean =>
   Object.values(yardAsOf(fromLegacy(yard ?? {}, now), now).yard.buildings).some((one) => Number(one?.t) === RADIO_TOWER_TYPE && one.job?.k !== "build");
 
+/** What the window hears while the Radio Tower is off: nothing of the player's is read. */
+export const OFF_VIEW: RadioView = {
+  available: false,
+  discord: null,
+  on: false,
+  test: "none",
+  paused: null,
+  kinds: Object.fromEntries(RADIO_KINDS.map(({ id, first }) => [id, first])) as Record<RadioKind, boolean>,
+  daily: DAILY_FIRST,
+  dailyChoices: DAILY_CHOICES,
+  kept: KEPT_FOR_ATTACKS,
+  sentToday: 0,
+  quiet: { on: false, from: 1380, to: 480 },
+};
+
 export const radioView = async (em: EntityManager, userid: number, now: number, setup: RadioSetup | null = radioSetup()): Promise<RadioView> => {
-  const [available, tower, [user]] = await Promise.all([
-    readRadioOn(em, setup),
+  if (!(await readRadioOn(em, setup))) return OFF_VIEW;
+  const [tower, [user]] = await Promise.all([
     readTower(em, userid),
     em.execute<{ discord_id: string | null; discord_tag: string | null; testing: boolean }[]>(
       `SELECT CASE WHEN discord_verified THEN discord_id END AS discord_id, discord_tag,
@@ -76,7 +95,7 @@ export const radioView = async (em: EntityManager, userid: number, now: number, 
   const arrived = tower?.tested === true && tower.discord_id === user?.discord_id;
   const kinds = tower?.kinds ?? FIRST_KINDS;
   return {
-    available,
+    available: true,
     discord: linked ? user!.discord_tag || "Discord" : null,
     on: linked && tower?.is_on === true,
     test: user?.testing ? "sending" : tower?.test_failed ? "lost" : arrived ? "arrived" : "none",
@@ -86,7 +105,7 @@ export const radioView = async (em: EntityManager, userid: number, now: number, 
     dailyChoices: DAILY_CHOICES,
     kept: KEPT_FOR_ATTACKS,
     sentToday: tower ? sentIn(budgetOf(tower), now) : 0,
-    quiet: tower ? { on: tower.quiet_on, from: tower.quiet_from, to: tower.quiet_to } : { on: false, from: 1380, to: 480 },
+    quiet: tower ? { on: tower.quiet_on, from: tower.quiet_from, to: tower.quiet_to } : OFF_VIEW.quiet,
   };
 };
 
@@ -126,7 +145,7 @@ export const changeRadio = async (
   setup: RadioSetup | null = radioSetup()
 ): Promise<RadioRefusal | null> => {
   const starting = change.on === true || change.test === true;
-  if (starting && (!setup || !(await readRadioOn(em, setup)))) return "off";
+  if (!setup || !(await readRadioOn(em, setup))) return "off";
   if (!hasRadioTower(yard, now)) return "noTower";
   const refusal = await em.transactional(async (tx): Promise<RadioRefusal | null> => {
     await tx.execute(`INSERT INTO bym.radio_tower (userid, kinds, daily) VALUES (?, ?::text[], ?) ON CONFLICT DO NOTHING`, [userid, `{${FIRST_KINDS.join(",")}}`, DAILY_FIRST]);
@@ -139,7 +158,7 @@ export const changeRadio = async (
     );
     if (starting && !row!.account) return "notConnected";
     if (change.on !== false && (change.test || (change.on && !row!.reached))) {
-      if (!(await queueTest(tx, userid, row!.account!, row!.test_times.map(Number), now, setup!.gameUrl))) return "tooOften";
+      if (!(await queueTest(tx, userid, row!.account!, row!.test_times.map(Number), now, setup.gameUrl))) return "tooOften";
     }
 
     const kinds = RADIO_KINDS.map(({ id }) => id).filter((id) => change.kinds?.[id] ?? row!.kinds.includes(id));
