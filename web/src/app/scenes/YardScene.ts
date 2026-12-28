@@ -381,6 +381,10 @@ export const infernoViewFailureText = (name: string, caught: unknown): string =>
   return `Could not load ${name}'s Inferno yard.`;
 };
 
+/** Whether the yard on screen is another player's (not a camp's, nor a Frozen Wasteland yard's View). */
+export const visitsPlayer = (target: Pick<ViewTarget, "kind" | "wastelandLook"> | null): boolean =>
+  target !== null && !target.wastelandLook && target.kind !== "wild";
+
 /** "your yard", "your outpost", "your Inferno yard", "Name's yard" or "Name's Inferno yard" (WP 3.4). */
 export const whoseYard = (target: ViewTarget | null, own: OwnYardTarget): string => {
   // A Frozen Wasteland yard is anonymous: its name on the map ("Drift 3").
@@ -2182,6 +2186,8 @@ export class YardScene implements Scene {
         return;
       }
     }
+    // Another player's building opens nothing on a visit (owner, 28 Dec 2026: "not needed").
+    if (building && visitsPlayer(this.target)) return;
     this.selected = building;
     this.renderer.setSelected(building);
     this.tribeBar?.select(building?.id ?? null);
@@ -4012,7 +4018,7 @@ export class YardScene implements Scene {
 
   /* ── Own yards ──────────────────────────────────────────────────────── */
 
-  /** Whose yard this is ({@link whoseYard}), for the loading lines and the status line. */
+  /** Whose yard this is ({@link whoseYard}), for the loading lines and the help bar. */
   private whose(): string {
     if (isInfernoEdit(this.tribe)) return `the Inferno editor's yard (${this.tribe.name})`;
     if (isWastelandEdit(this.tribe)) return `Wasteland yard ${this.tribe.n} (${this.tribe.name})`;
@@ -4480,11 +4486,8 @@ export class YardScene implements Scene {
     // #56); the counts, the plot, the frame time and the selected id are a
     // developer's (#150), behind their own opt-in switch (`devStats`, beta 6).
     const parts = [
-      // A friend's yard in help mode names the yard in its one bar at the top
-      // (owner, 15 Nov 2026: one bar, not three); "read-only" would contradict
-      // helping (tester, 9 Nov). Any other visit says whose and read-only here.
-      // A Wasteland yard's View says "Viewing only" in its own bar (review r1).
-      ...(this.target && !this.helpBlock && !this.target.wastelandLook ? [`${this.whose()}, read-only`] : []),
+      // A visit says nothing here (owner, 28 Dec 2026: whose yard and
+      // "read-only" are redundant and clutter the screen).
       ...(this.hint ? [this.hint] : []),
       ...(devStats()
         ? [

@@ -17,7 +17,7 @@ import {
   SNOWFLAKE_LAYOUTS,
   type SnowflakeLayoutName,
 } from "@/game/wasteland/wastelandMap";
-import { frostTowerWords, lootAmounts, WastelandRoomHud, type RoomHudActions } from "./WastelandRoomHud";
+import { closingWords, frostTowerWords, lootAmounts, WastelandRoomHud, type RoomHudActions } from "./WastelandRoomHud";
 
 /** The Frozen Wasteland's map: its geometry and words, and the map room's HTML (its top bar, the yard's card) (one interface for both looks). */
 
@@ -484,5 +484,18 @@ describe("the map header's goal once the Ice Throne falls (patch 11.10, owner 16
     const goal = document.querySelector(".wl-room__goal")?.textContent ?? "";
     expect(goal).toContain("43/43 cleared");
     expect(goal).not.toContain("Clear inward");
+  });
+});
+
+describe("the event's last days (owner, 28 Dec 2026)", () => {
+  it("the map says when it closes and what is lost, in the last week only", () => {
+    const endsAt = START + 14 * DAY;
+    expect(closingWords({ endsAt, now: endsAt - 7 * DAY - 1 })).toBeNull();
+    expect(closingWords({ endsAt: null, now: endsAt })).toBeNull();
+    const said = closingWords({ endsAt, now: endsAt - 3 * DAY })!;
+    const end = new Date(endsAt * 1000);
+    expect(said.when).toContain(String(end.getDate()));
+    expect(said.when).toMatch(/^Closes \d+ \w+, \d\d:\d\d your time\.$/);
+    expect(`${said.lost} ${said.kept} ${said.back}`).toBe("Progress on this map will be lost. You keep what you have won. The event will return soon.");
   });
 });

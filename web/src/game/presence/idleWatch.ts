@@ -14,7 +14,8 @@
  *   player (owner, 18 Dec 2026, `game/yard/ambient/yardView.ts`).
  * - At 9 minutes a 1-minute "Still there?" countdown shows; any input cancels
  *   it.
- * - Never during an attack or a replay: a screen can defer the disconnect,
+ * - Never during an attack or a replay (after an attack's battle the ten
+ *   minutes count from its end): a screen can defer the disconnect,
  *   and when the last deferral ends a player still idle is disconnected at
  *   once (or warned, when the 9 minutes are up but not the 10).
  *
