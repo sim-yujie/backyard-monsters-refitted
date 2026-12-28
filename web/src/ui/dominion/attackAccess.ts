@@ -18,15 +18,8 @@ export function attackRefusal(state: PracticeView, site?: PracticeCell | null): 
   return null;
 }
 
+/** The way back to a battle left unfinished. Map Room 2 has no other shortcuts, so neither does the event's map. */
 export function attackShortcut(view: PracticeView) {
   const active = view.attack;
-  if (active) return { site: active.yard, label: active.events.length || active.tick ? "Finish battle" : "Return to battle" };
-  const eligible = (site: PracticeCell) => attackRefusal(view, site) === null;
-  const camps = view.cells.filter(s => s.kind === "wild" && eligible(s));
-  const trainer = camps.find(s => s.name.includes("Training camp"));
-  if (trainer) return { site: trainer, label: "Training camp" };
-  // Prefer a cheap capture when the trainer is already destroyed or taken.
-  const camp = camps.reduce<PracticeCell | undefined>((best, next) =>
-    !best || next.captureCost < best.captureCost ? next : best, undefined);
-  return camp && { site: camp, label: "Camp in range" };
+  return active && { site: active.yard, label: active.events.length || active.tick ? "Finish battle" : "Return to battle" };
 }

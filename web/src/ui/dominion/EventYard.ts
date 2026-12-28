@@ -124,6 +124,8 @@ export class EventYard implements Scene {
     // or a building on the same snapshot must not restart the countdown.
     if (this.previous !== state) this.work = eventYardWork(state, load);
     this.renderer.setWork(this.work);
+    // The normal yard's bars over its repairs, with the time left. Nobody else's yard gets any.
+    this.renderer.setJobClock(tile.mine ? this.now : null);
     const key = JSON.stringify([tile.kind, tile.mine, tile.buildingdata, tile.buildinghealthdata]);
     if (this.shown !== key) {
       this.walks.destroy();

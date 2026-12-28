@@ -202,12 +202,10 @@ class DominionWorldMap implements Scene {
     this.title = el("strong", "");
     this.status = el("span", "");
     words.append(this.title, this.status);
-    this.hint = el("button", "mr2-tool kit win-maproom dominion-map-hint", "Training camp");
+    this.hint = el("button", "mr2-tool kit win-maproom dominion-map-hint", "Return to battle");
     this.hint.type = "button";
     this.hint.addEventListener("click", () => {
-      const target = attackShortcut(this.state);
       if (this.state.attack) this.actions.attack(this.state.attack.cell);
-      else if (target) this.jump(offset(target.site));
     });
     const leave = el("button", "mr2-tool kit win-maproom dominion-map-leave", "Main yard");
     leave.type = "button";
