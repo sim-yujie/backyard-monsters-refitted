@@ -706,6 +706,29 @@ export const catchUpLockedOutpost = async (
   }));
 
 /**
+ * Brings an outpost up to now on rows the caller has locked, whoever is
+ * asking: what finished is paid to `main`, its owner's main yard. Not flushed.
+ * For an outpost about to be attacked ({@link catchUpAttackedOutpost}) or
+ * given away (`migrateToFriend.ts`).
+ *
+ * @returns What finished.
+ */
+export const settleLockedOutpost = async (
+  tx: EntityManager,
+  main: Save,
+  outpost: Save,
+  now: number
+): Promise<CompletedJob[]> => {
+  // The income first, from the outpost as last saved, as in `catchUpLockedOutpost`.
+  if (!isAttackActive(main)) await autobankYard(tx, main, now, [], outpost);
+  const completed = catchUpYard(poolView(outpost, main), now);
+  await recordAchievements(tx, main, now, builtEvents(completed), outpost);
+  await refreshQuestFacts(tx, main, now);
+  recordQuests(main, now, jobQuestEvents(completed));
+  return completed;
+};
+
+/**
  * An outpost brought up to now as an attack on it starts
  * (`YARD_CLOCK_ATTACKS`, W1 and W2 of `docs/design/yard-clock.md`), as its
  * owner's own load would: repairs done, and what finished paid to the owner it
@@ -732,13 +755,7 @@ export const catchUpAttackedOutpost = async (
     // Taken over, or attacked, since the caller read it.
     if (locked.saveuserid !== main.saveuserid || isAttackActive(locked)) return null;
 
-    const now = getCurrentDateTime();
-    // The income first, from the outpost as last saved, as in `catchUpLockedOutpost`.
-    if (!isAttackActive(main)) await autobankYard(tx, main, now, [], locked);
-    const completed = catchUpYard(poolView(locked, main), now);
-    await recordAchievements(tx, main, now, builtEvents(completed), locked);
-    await refreshQuestFacts(tx, main, now);
-    recordQuests(main, now, jobQuestEvents(completed));
+    const completed = await settleLockedOutpost(tx, main, locked, getCurrentDateTime());
     await tx.flush();
     return { completed, ownerId: main.userid };
   }));

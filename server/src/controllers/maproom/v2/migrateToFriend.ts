@@ -14,6 +14,9 @@ import { inviteClosedErr, mailboxErr, permissionErr } from "../../../errors/erro
 import { isShinyLocked } from "../../../services/user/shinyLock.js";
 import { yardUnderAttack } from "../../../services/base/yardUnderAttack.js";
 import { RELOCATE_COOLDOWN, chargeMove, costsMoreThanShown } from "../../../services/maproom/v2/relocateRules.js";
+import { settleLockedOutpost } from "../../yard/yardAction.js";
+import { countAfterCommit } from "../../../services/alliance/allianceProgress.js";
+import { notifyAndCount } from "../../../services/notifications/notifications.js";
 import { writeOutpostNotice } from "../../../services/maproom/v2/outpostNotices.js";
 import { invalidateSight } from "../../../services/maproom/sight/sightService.js";
 import {
@@ -79,7 +82,9 @@ const invitationTo = async (userid: number, threadid: number) => {
  *   `{ error: 1, message, reason, retryat?, price? }`, with nothing written or
  *   charged: the invitation stays open. Alliances no longer matter.
  *
- * On success the invitation is accepted, the caller's cooldown starts, and the
+ * On success the outpost is first brought up to now for its inviter
+ * (`settleLockedOutpost`), so an upgrade that finished there unseen still pays
+ * them; then the invitation is accepted, the caller's cooldown starts, and the
  * inviter is told by the game (`inviteaccepted`). Answers `{ error: 0, coords }`.
  */
 export const migrateToFriend: KoaController = async (ctx) => {
@@ -99,7 +104,7 @@ export const migrateToFriend: KoaController = async (ctx) => {
   const invitedId = user.save?.basesaveid;
   if (!invitedId) throw mailboxErr();
 
-  const outcome = await postgres.em.transactional(async (em) => {
+  const outcome = await countAfterCommit(() => postgres.em.transactional(async (em) => {
     const now = getCurrentDateTime();
 
     const inviterMainId = (await em.findOne(Save, { saveuserid: invite.userid, type: BaseType.MAIN }))?.basesaveid;
@@ -169,6 +174,9 @@ export const migrateToFriend: KoaController = async (ctx) => {
 
     invitedMain.resources = charge.resources;
 
+    // The outpost is about to go: what finished there since it was last saved is the inviter's.
+    const finished = await settleLockedOutpost(em, inviterMain, outpost, now);
+
     // The home cell takes the outpost's place; its old spot is left to the wild monsters.
     homeCell!.x = cell.x;
     homeCell!.y = cell.y;
@@ -196,12 +204,14 @@ export const migrateToFriend: KoaController = async (ctx) => {
       now,
     });
 
-    return { coords: [cell.x, cell.y] };
-  });
+    return { coords: [cell.x, cell.y], finished };
+  }));
 
   if ("closed" in outcome) throw inviteClosedErr();
 
   if (!("refusal" in outcome)) {
+    if (outcome.finished.length > 0)
+      await notifyAndCount(postgres.em, invite.userid, String(invite.baseid), "jobs", outcome.finished);
     // The invitee's main yard just moved onto the outpost's cell, and the
     // inviter lost the outpost: both change each player's own sight
     // (issue #329, #330 WP1). The inviter's own `User` was never loaded

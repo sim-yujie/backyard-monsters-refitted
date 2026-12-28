@@ -94,6 +94,22 @@ const em = {
     return rows.length;
   },
   flush: async () => {},
+  // What the outpost income reads as an accepted invitation settles the outpost: the inviter's other outposts.
+  tryFlush: async () => {},
+  // The inviter's bell (`notifications.ts`).
+  getConnection: () => ({ execute: async () => [] }),
+  nativeDelete: async () => 0,
+  insertMany: async (entity: Entity, list: Row[]) => void tables.get(entity.name)?.push(...list),
+  createQueryBuilder: (entity: Entity) => {
+    let wanted: Row = {};
+    const builder = {
+      select: () => builder,
+      where: (where: Row) => ((wanted = where), builder),
+      execute: async () => table(entity).filter((row) => matches(row, wanted)).map((row) => ({ buildingdata: {}, ...row })),
+    };
+    return builder;
+  },
+  getUnitOfWork: () => ({ getById: () => undefined }),
   populate: async () => {},
   // The moderators list (beta 7): nobody here is a moderator.
   // The thread number's sequence (`nextThreadId.ts`): one past the highest thread, as Postgres answers it (a string).
@@ -273,6 +289,7 @@ beforeEach(async () => {
     ]],
     ["Thread", []],
     ["Message", []],
+    ["Notification", []],
   ]);
 });
 
@@ -425,12 +442,40 @@ describe("accepting an invitation", () => {
     expect(cellOf(OUTPOST)).toBeUndefined();
     expect(rows("Save").some((row) => row.baseid === OUTPOST)).toBe(false);
     expect(mainOf(ALICE).outposts).toEqual([[242, 208, SECOND_OUTPOST]]);
-    expect(mainOf(ALICE).buildingresources).toEqual({ [`b${SECOND_OUTPOST}`]: { r1: 6 } });
+    expect(Object.keys(mainOf(ALICE).buildingresources as Row).sort()).toEqual([`b${SECOND_OUTPOST}`, "t"]);
 
     expect(invites()[0]).toMatchObject({ migratestate: "accepted" });
     expect(noticesTo(ALICE)).toMatchObject([
       { messagetype: "inviteaccepted", subject: "bob accepted your invitation to (241, 208)", coords: [241, 208] },
     ]);
+  });
+
+  test("an upgrade that finished on the outpost unseen pays Alice, not Bob, before it goes", async () => {
+    const threadid = (await invite()).threadid as number;
+    const outpost = rows("Save").find((row) => row.baseid === OUTPOST)!;
+    // A Sniper Tower's upgrade to level 2, over an hour ago.
+    Object.assign(outpost, { savetime: now() - 7200, buildingdata: { "5": { id: 5, t: 21, X: 0, Y: 0, l: 1, cU: 3600, cL: 3600 } } });
+    Object.assign(mainOf(ALICE), { points: "1000", basevalue: "1000" });
+    Object.assign(mainOf(BOB), { points: "1000", basevalue: "1000" });
+
+    expect(await accept(BOB, threadid)).toEqual({ error: 0, coords: [241, 208] });
+
+    expect(Number(mainOf(ALICE).points)).toBeGreaterThan(1000);
+    expect(mainOf(BOB).points).toBe("1000");
+    expect(mainOf(ALICE).buildingresources).not.toHaveProperty(`b${OUTPOST}`);
+    // And her bell says so.
+    expect(rows("Notification")).toMatchObject([{ userid: ALICE, baseid: OUTPOST, kind: "jobs", jobs: [{ kind: "upgrade", id: 5 }] }]);
+  });
+
+  test("a refused invitation leaves the outpost's finished upgrade waiting for its owner", async () => {
+    const threadid = (await invite()).threadid as number;
+    const outpost = rows("Save").find((row) => row.baseid === OUTPOST)!;
+    Object.assign(outpost, { savetime: now() - 7200, buildingdata: { "5": { id: 5, t: 21, X: 0, Y: 0, l: 1, cU: 3600, cL: 3600 } } });
+    Object.assign(mainOf(ALICE), { points: "1000", basevalue: "1000", resources: { r1: 0, r2: 0, r3: 0, r4: 0 } });
+
+    expect(await accept(BOB, threadid)).toMatchObject({ error: 1, reason: "hostCantPay" });
+    expect(mainOf(ALICE).points).toBe("1000");
+    expect((outpost.buildingdata as Record<string, Row>)["5"]).toMatchObject({ l: 1, cU: 3600 });
   });
 
   test("Alice wins outposts while it waits: she pays no more than she was shown", async () => {
