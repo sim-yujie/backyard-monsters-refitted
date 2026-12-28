@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { Save } from "../../database/models/save.model.js";
 import type { User } from "../../database/models/user.model.js";
 import { BaseType } from "../../enums/Base.js";
+import { watchedHour } from "../../testing/clockWatching.js";
 import { buildSaveData } from "./mapSaveData.js";
 
 /**
@@ -171,4 +172,17 @@ describe("buildSaveData freemoveuntil (patch 13.1)", () => {
     expect(buildSaveData(mainWith(soon), userOf(VIEWER, new Save()), null)).not.toHaveProperty("freemoveuntil");
     expect([...Save.saveKeys, ...Save.attackSaveKeys]).not.toContain("freemoveuntil");
   });
+});
+
+test("a visit is counted by the silent timer comparison, and answers the same with it on", async () => {
+  const savetime = Math.floor(Date.now() / 1000) - 600;
+  const yard = Object.assign(yardOf(BaseType.MAIN), {
+    savetime,
+    buildingdata: { "7": { id: 7, t: 20, X: 0, Y: 0, l: 1, cU: 60 }, "8": { id: 8, t: 20, X: 0, Y: 0, l: 1, cU: 60, hp: 1, rE: 1 } },
+    buildinghealthdata: { "8": 1 },
+  });
+  const visit = () => buildSaveData(yard, userOf(VIEWER, new Save()), null);
+  const off = visit();
+  const { points } = await watchedHour(() => expect(visit()).toEqual(off));
+  expect(points.visit).toMatchObject({ compared: 1, unexplained: 0, causes: { D4: 1 } });
 });

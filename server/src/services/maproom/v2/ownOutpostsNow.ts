@@ -4,6 +4,7 @@ import { postgres } from "../../../server.js";
 import type { BuildingDataMap } from "../../../types/BuildingData.js";
 import type { JsonObject } from "../../../types/JsonObject.js";
 import { catchUpArmyRow, type ArmyOwner } from "../../yard/armies.js";
+import { watchWorker } from "../../yard/clockWatch.js";
 import { outpostWorkerAt } from "./idleWorkers.js";
 
 /**
@@ -144,6 +145,7 @@ export const ownOutpostsNow = async (
 
     // As `outpostWorkerSaves`.
     const worker = outpostWorkerAt(yard, now);
+    watchWorker(yard, worker, now);
     if (worker.busy) answer.busy.set(row.basesaveid, worker.finishAt);
     else answer.idle.add(row.basesaveid);
   }

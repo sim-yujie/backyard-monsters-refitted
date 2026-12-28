@@ -257,6 +257,7 @@ const {
   landingRetryKey,
   releaseUnfoughtAttackOf,
 } = await import("./finaliseAttack.js");
+const { watchedHour } = await import("../../testing/clockWatching.js");
 const { storeCheckpoint, acquireFinalLock, releaseFinalLock } = await import("./attackCheckpointStore.js");
 const { attackCheckpointKey, MAX_CHECKPOINT_TICK } = await import("./attackCheckpoint.js");
 const { attackSessionKey, attackerSessionKey } = await import("./attackSession.js");
@@ -1473,6 +1474,16 @@ describe("a countdown the attack's catch-up finishes", () => {
 
     expect(defender.buildingdata["594"].l).toBe(4);
     expect(defender.points).toBe("0");
+  }, REPLAY_TIMEOUT_MS);
+
+  test("the silent comparison sees both, by their causes", async () => {
+    Object.assign(defender, { type: "outpost", mapversion: 2, savetime: now() - 2 * 3_600 });
+    defender.buildingdata["594"] = { ...defender.buildingdata["594"], l: 3, cU: 900, hp: 1, rE: 1 };
+    defender.buildinghealthdata = { "594": 1 };
+    await arm();
+    const { points, failed } = await watchedHour(() => finaliseAbandonedAttack(BASESAVEID, "test"));
+    expect(failed).toBe(0);
+    expect(points.landing).toMatchObject({ compared: 1, unexplained: 0, causes: { D2: 1 } });
   }, REPLAY_TIMEOUT_MS);
 
   test("a wild camp's flinger column is left alone", async () => {
