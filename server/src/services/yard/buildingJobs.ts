@@ -20,6 +20,9 @@ export const MAP_ROOM_TYPE = 11;
 /** The Observatory, this project's own building (`web/tools/gen-building-costs.mjs`). */
 export const OBSERVATORY_TYPE = 150;
 
+/** The Radio Tower (`client/scripts/YARD_PROPS.as:5949`), which sends alerts to Discord (`services/radio/`). */
+export const RADIO_TOWER_TYPE = 113;
+
 /**
  * The building a request names, or a `400` with `reason` `badRequest`: an id
  * the yard does not hold is the client sending something it could not have
@@ -111,3 +114,11 @@ export const finishBuildingJob = (
   const [job] = catchUpBuildings(one, now - 1, now) as BuildingJob[];
   return { building: one.buildingdata[key], job };
 };
+
+/**
+ * SQL: whether a stored layout has any build, upgrade or fortification at all.
+ * It only leaves out yards with nothing under way; what a job is worth now is
+ * for `yardAsOf` (`clock/asOf.ts`) to say. `\\?` is the ORM's plain `?`.
+ */
+export const someJobSql = (layout: string): string =>
+  `jsonb_path_exists(${layout}, '$.* \\? (exists(@.cB) || exists(@.cU) || exists(@.cF))')`;

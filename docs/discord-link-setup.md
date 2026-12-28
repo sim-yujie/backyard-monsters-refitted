@@ -35,7 +35,7 @@ Make a new one. Do not use the reader bot's: players see this name on Discord's 
 
 3. Open it in your browser. Pick your server. Press **Continue**, then **Authorize**.
 
-It asks for one permission, **Create Invite**. Discord needs that to let it add players. It cannot read or write messages.
+It asks for one permission, **Create Invite**. Discord needs that to let it add players. It cannot read or write in your channels.
 
 ## 4. Get the two keys
 
@@ -83,6 +83,18 @@ If something is wrong, the page says what:
 
 If Discord's own page says **Invalid OAuth2 redirect_uri**, do step 2 again.
 
+## 7. The Radio Tower (optional)
+
+The same bot can send players alerts as private messages, once they build a Radio Tower. It needs no extra permission and no new key.
+
+Do steps 1 to 6 first. Also check that the Privacy Policy with "Radio Tower" in it is live.
+
+1. Set `RADIO_TOWER=on` for the game server. It counts from the next release or server restart.
+2. Try it with your own account: build the tower, tap it, connect Discord. A test message arrives.
+3. If none arrives: on Discord, right-click your server, open **Privacy Settings** and switch **Direct Messages** on.
+
+To stop only the alerts, empty `RADIO_TOWER` and restart. Towers stay in the yards and send nothing.
+
 ## Stopping it
 
-Press **Off** on the same page. The button goes away. Players who connected stay connected and can still disconnect.
+Press **Off** on the same page. The button goes away, and Radio Towers stop sending. Players who connected stay connected and can still disconnect.

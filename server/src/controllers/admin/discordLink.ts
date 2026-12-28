@@ -6,6 +6,7 @@ import { DISCORD_LINK_SHINY, discordLinkSetup, type DiscordLinkSetup } from "../
 import { Status } from "../../enums/StatusCodes.js";
 import { apiVersion } from "../../middleware/apiVersioning.js";
 import { lastLinkProblem } from "../../services/discordLink/oauth.js";
+import { wakeRadio } from "../../services/radio/state.js";
 import { linkTotals, switchLink } from "../../services/discordLink/store.js";
 import { logger } from "../../utils/logger.js";
 import type { adminOnly as AdminGuard } from "./routes.js";
@@ -49,6 +50,8 @@ export const mountAdminDiscordLinkRoutes = (router: Router, admin: string, admin
       return;
     }
     await switchLink(em(), on, ctx.authUser.userid);
+    // The Radio Tower learns of it now, not at its next look in half a minute.
+    wakeRadio();
     logger.info(`Dashboard: Connect Discord switched ${on ? "on" : "off"} by ${ctx.authUser.userid}`);
     await answer(ctx);
   });

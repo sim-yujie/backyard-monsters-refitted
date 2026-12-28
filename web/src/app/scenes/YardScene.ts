@@ -269,6 +269,8 @@ import { guideBus, GuideScreen } from "@/game/guide/guideBus";
 import { registerCanvasTarget, TutTarget, type TargetRect } from "@/game/guide/targets";
 import { footprintBox } from "@/game/yard/YardGrid";
 import { OBSERVATORY_TYPE } from "@/game/yard/recycle";
+import { opensRadio } from "@/game/radio/radioTower";
+import { openRadioWindow } from "@/ui/radio/RadioWindow";
 import { mountYardPlugins, type YardSceneControls } from "@/game/yard/yardPlugins";
 import "@/game/yard/plugins";
 import { devStats } from "../devDetails";
@@ -2182,6 +2184,15 @@ export class YardScene implements Scene {
         return;
       }
     }
+    // A whole Radio Tower opens its own window at once (owner, 28 Dec 2026).
+    // Hurt or on a job, its card opens, with Repair and the window's button.
+    if (building && this.binding?.store.kind === "main" && opensRadio(building)) {
+      this.select(null);
+      closeCentreWindow();
+      this.buildMenu?.close();
+      if (this.context) openRadioWindow({ container: this.context.overlay.modal });
+      return;
+    }
     this.selected = building;
     this.renderer.setSelected(building);
     this.tribeBar?.select(building?.id ?? null);
@@ -3868,6 +3879,7 @@ export class YardScene implements Scene {
         },
         openShop: () => this.openShop(),
         openAlliance: () => this.alliance?.open(),
+        openRadio: () => void openRadioWindow({ container: context.overlay.modal }),
         openDecorations: (kind) => this.openDecorations(kind),
         startBank: (predicted) => this.startBank(predicted),
         markHatcheries: (marks) => this.markHatcheries(marks),

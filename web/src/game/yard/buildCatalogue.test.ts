@@ -1,3 +1,4 @@
+import { setRadioTowerOn } from "@/game/radio/radioTower";
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { BaseLoadResponse, BuildingData, ResourceCaps, Resources } from "@/api/types";
@@ -100,15 +101,15 @@ describe("the catalogue", () => {
   it("lists the server's buildable set exactly, each type once", () => {
     // `BUILDABLE_TYPES` in server/src/services/yard/build.ts.
     expect([...BUILDABLE_TYPES].sort((a, b) => a - b)).toEqual([
-      1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25, 26, 51, 114,
+      1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25, 26, 51, 113, 114,
       115, 116, 117, 118, 119, 129, 132, 133, 134, 150,
     ]);
     const all = BUILD_CATALOGUE.flatMap((category) => category.types);
     expect(new Set(all).size).toBe(all.length);
   });
 
-  it("leaves out the Radio, the Spurtz Cannons, Map Room 3 structures and the Town Hall", () => {
-    for (const type of [14, 18, 113, 136, 137, 138, 139, 140]) {
+  it("leaves out the Spurtz Cannons, Map Room 3 structures and the Town Hall", () => {
+    for (const type of [14, 18, 136, 137, 138, 139, 140]) {
       expect(BUILDABLE_TYPES.has(type)).toBe(false);
     }
   });
@@ -263,9 +264,20 @@ describe("buildOffer", () => {
 
   it("types the menu does not offer have no tile", () => {
     const context = contextOf({ buildings: [HALL(3)] });
-    expect(buildOffer(113, context)).toBeNull();
     expect(buildOffer(14, context)).toBeNull();
     expect(buildOffer(999, context)).toBeNull();
+  });
+
+  it("the Radio Tower has a tile only while it is on, one a yard from Town Hall 2", () => {
+    expect(buildOffer(113, contextOf({ buildings: [HALL(3)] }))).toBeNull();
+    setRadioTowerOn(true);
+    try {
+      expect(buildOffer(113, contextOf({ buildings: [HALL(3)] }))).toMatchObject({ allowed: 1, seconds: 300, cost: { r1: 2000, r2: 2000, r3: 2000, r4: 0 } });
+      expect(buildOffer(113, contextOf({ buildings: [HALL(1)] }))?.gate).toMatchObject({ reason: "townHall", need: 2 });
+      expect(buildOffer(113, contextOf({ buildings: [HALL(9), building(2, 113, { l: 1 })] }))?.status).toBe("maxed");
+    } finally {
+      setRadioTowerOn(false);
+    }
   });
 });
 

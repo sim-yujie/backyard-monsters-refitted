@@ -44,7 +44,7 @@ Owner decisions, binding (2026-09-27). "Where" names the section that applies ea
 | D12 | Harvesters: one "Collect all" HUD button; tapping a single harvester banks just that one. | §5.1 |
 | D13 | New walls and traps finish instantly with no worker (as the planner batch routes do). | §5.3 |
 | D14 | Mushrooms: as original (worker, 1 in 4 golden gives 3 or 8 Shiny, respawn). Reward decided on the server. | §5.6 |
-| D15 | General Store becomes an in-game Shiny shop for the kept items. Radio is dropped. | §5.7, §8.2 |
+| D15 | General Store becomes an in-game Shiny shop for the kept items. Radio is dropped (**back since 28 Dec 2026**, `docs/design/radio-tower.md`). | §5.7, §8.2 |
 | D16 | Map Room building level = map version (L2 = Map Room 2, L3 = Map Room 3). Cap the building at L2. Map Room 1 (below Town Hall 6) is a later separate project; keep the TH6 gate. | §5.7, §10 |
 | D17 | Korath (G4) stays unavailable. Krallen unchanged (event reward). | §7.4 |
 | D18 | Wild Monster Baiter becomes the defence simulator and keeps its 7 levels. | §8.1 |
@@ -233,7 +233,7 @@ Everything not listed keeps its current shape.
 | `monsters.saved`, `space`, `hcount`, `finishtime` | Written by the server on every catch-up (`saved = now`; `space` = derived capacity; `finishtime` = first busy worker's end). The map reads them (MH §10). | Next write. |
 | `academy[id].time` | Always absolute. The original accepted ≤ 583,200 as relative (`client/scripts/com/monsters/player/Player.as:170-177`). | Catch-up converts a relative value once (`time + savetime`). |
 | Legacy id `C100` | Rewritten to `C12` once in every monster field (MH §12.2 item 9). | Catch-up, once. |
-| Radio (type 113) | Removed from `buildingdata`, its `costs[0]` refunded (capped). | Catch-up, once (§5.7). |
+| Radio (type 113) | **No longer: it stays** (28 Dec 2026, `docs/design/radio-tower.md`). Was: removed from `buildingdata`, its `costs[0]` refunded (capped). | Catch-up, once (§5.7). |
 | Map Room (type 11) | Capped at level 2. A save with `mr2upgraded` gets level 2. A level 3 Map Room is written back to 2 (nothing refunded; level 3 was free). **Owner decision 2026-09-28:** a save on Map Room 2 (`mr2upgraded` or `mapversion` 2) with no Map Room at all is given one, level 2 and finished, on a free spot the server picks, reported as a `mapRoomAdded` job ("A Map Room was added to your yard"). | Catch-up, once (§5.7). |
 | Empty main yard | **Owner decision 2026-09-28 (#154):** the original's starter base, as the Flash client placed it in a main yard that loaded empty (`client/scripts/BASE.as:1661-1702`): Town Hall, Twig Snapper holding 200 twigs, Pebble Shiner and General Store, all level 1, around the middle of the plot, plus 1,600 twigs and 1,600 pebbles (credited, capped). A new main save starts with it (`getDefaultBaseData`). Reported as a `starterBase` job ("Your yard is ready: a Town Hall and three starter buildings were placed"). Never for an outpost, Inferno yard or wild camp. | Catch-up, once, before the Map Room step (`services/yard/starterBase.ts`); the elapsed time is not replayed for that yard. |
 | Hatchery queue stacks | Unchanged `[id, count]`. | — |

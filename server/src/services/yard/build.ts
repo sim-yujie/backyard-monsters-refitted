@@ -36,8 +36,9 @@ import {
 import { withUsedTraps } from "../yardplanner/firedTraps.js";
 import { currentExpansion, overlaps, rectOf, withinBounds } from "../yardplanner/layoutGeometry.js";
 import { busyWorkers, sharperToolsMultiplier, workerCount } from "../yardplanner/workers.js";
-import { buildingOrThrow, finishBuildingJob } from "./buildingJobs.js";
+import { buildingOrThrow, finishBuildingJob, RADIO_TOWER_TYPE } from "./buildingJobs.js";
 import { fitCredit } from "./credit.js";
+import { radioOn } from "../radio/state.js";
 import { instantBuildPrice } from "./shiny.js";
 import {
   chargePurse,
@@ -67,7 +68,7 @@ import { yardBadRequestErr, yardRefusedErr } from "./yardErrors.js";
  *
  * {@link BUILDABLE_TYPES}: every main-yard type the original build menu listed
  * (`group` 1 to 3 without `block`, `client/scripts/BUILDINGSPOPUP.as:124`),
- * less what this project leaves out: the Radio (D15, §5.7), the Spurtz Cannons
+ * less what this project leaves out: the Spurtz Cannons
  * and the Map Room 3 structures (Stronghold, Resource Outpost, Outpost
  * Defender). The main yard's four Inferno buildings, the Quake and Magma
  * Towers, the Siege Factory and the Siege Lab, were left out too (D19) until
@@ -149,6 +150,8 @@ export const BUILDABLE_TYPES: ReadonlySet<number> = new Set([
   129, 132, 133, 134,
   // The Observatory, this project's pass into an alliance (alliances phase 0, 10 Nov 2026).
   150,
+  // The Radio Tower, offered while its alerts are on (`buildGates`; owner, 28 Dec 2026).
+  RADIO_TOWER_TYPE,
 ]);
 
 /** The Yard Planner, which an outpost no longer builds (owner decision 2026-09-30). */
@@ -290,6 +293,8 @@ export const nextBuildingId = (save: BuildSave): number => {
 export const buildGates =(save: BuildSave, request: BuildRequest): CostStep => {
   const { type } = request;
   const kind = yardKindOf(save);
+  // Off or without Connect Discord, nobody starts a tower that could do nothing (`services/radio/state.ts`).
+  if (type === RADIO_TOWER_TYPE && !radioOn()) throw yardBadRequestErr("The Radio Tower is switched off right now.", { type }, "notBuildable");
   const row = costOf(type, kind);
   const step = row?.costs[0];
   // Brukkarg War's Spurtz Cannons (beta 10): off the menu, but a main yard

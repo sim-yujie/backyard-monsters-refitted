@@ -11,7 +11,7 @@
 /** `<WEB_URL>/discord` on the server (`DiscordLinkConfig.ts`), a rewrite in `web/vercel.json`. */
 export const DISCORD_RETURN_PATH = "/discord";
 
-export type DiscordReturn = { readonly kind: "approved"; readonly code: string; readonly state: string } | { readonly kind: "cancelled" } | { readonly kind: "failed" };
+export type DiscordReturn = { readonly kind: "approved"; readonly code: string; readonly state: string } | { readonly kind: "cancelled" | "failed"; readonly state?: string | undefined };
 
 const KEY = "bymr.discordReturn";
 /** The server forgets the try after ten minutes too. */
@@ -22,12 +22,12 @@ export const discordReturnIn = (location: Pick<Location, "pathname" | "search">)
   if (location.pathname.replace(/\/+$/, "") !== DISCORD_RETURN_PATH) return null;
   const asked = new URLSearchParams(location.search);
   const code = asked.get("code");
-  const state = asked.get("state");
+  const state = asked.get("state") ?? undefined;
   if (code && state) return { kind: "approved", code, state };
   const error = asked.get("error");
-  if (error === "access_denied") return { kind: "cancelled" };
+  if (error === "access_denied") return { kind: "cancelled", state };
   // The bare address, typed or bookmarked, is only the game.
-  return error ? { kind: "failed" } : null;
+  return error ? { kind: "failed", state } : null;
 };
 
 /** Takes the return off the address bar and keeps it for the yard. */
@@ -49,7 +49,7 @@ export const takeDiscordReturn = (now = Date.now()): DiscordReturn | null => {
     if (!raw) return null;
     sessionStorage.removeItem(KEY);
     const kept = JSON.parse(raw) as { at: number; back: DiscordReturn };
-    return now - kept.at < KEEP_MS ? kept.back : { kind: "failed" };
+    return now - kept.at < KEEP_MS ? kept.back : { kind: "failed", state: kept.back.state };
   } catch {
     return null;
   }

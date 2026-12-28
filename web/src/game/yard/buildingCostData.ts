@@ -6,8 +6,8 @@
  * changes from `GLOBAL.changeNotMaproom3SpecificBuildings()`
  * (`client/scripts/GLOBAL.as:615-714`) applied on top, because this project
  * runs Map Room 2 as the default overworld. Two rows are this project's own
- * decisions: the Map Room (11) stops at level 2, and the Radio Tower (113) has
- * no row (`docs/design/yard-buildings.md` §5.7). Types 201 and up are this
+ * decisions: the Map Room (11) stops at level 2, and the Radio Tower (113)
+ * needs Town Hall 2 (`docs/design/yard-buildings.md` §5.7). Types 201 and up are this
  * project's own decorations, which Flash never had. Regenerate with
  * `node tools/gen-building-costs.mjs` from `web/`.
  *
@@ -674,6 +674,10 @@ export const BUILDING_COST_ROWS: readonly CostRow[] = [
   [111, "bdg_halloween_small", "decoration", 4, [
     [0,0,0,0,0,[]],
   ], [6]],
+  // 113 Radio Tower (special) — YARD_PROPS.as:5963
+  [113, "Radio Tower", "special", 2, [
+    [2000,2000,2000,0,300,[[14,1,2]]],
+  ], [0,0,1,1,1,1,1,1,1,1,1]],
   // 114 Champion Cage (cage) — YARD_PROPS.as:6005
   [114, "Champion Cage", "cage", 3, [
     [500000,500000,250000,0,86400,[[14,1,4]]],

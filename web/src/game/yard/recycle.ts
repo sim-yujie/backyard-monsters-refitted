@@ -1,4 +1,5 @@
 import type { BaseLoadResponse, BuildingData, ResourceCaps, Resources, UpgradeCost } from "@/api/types";
+import { RADIO_TOWER_TYPE } from "@/game/radio/radioTower";
 import { BUNKER_TYPE, bunkerContents } from "@/game/monsters/bunker";
 import { academyLevel, housingCapacity, HOUSING_TYPE } from "@/game/monsters/housing";
 import { housingSpace } from "@/game/monsters/monsterCatalogue";
@@ -158,6 +159,9 @@ export const recycleBlock = (
   }
   if (type === OBSERVATORY_TYPE) {
     return { reason: "observatory", message: "The Observatory cannot be recycled: it is your way into alliances." };
+  }
+  if (type === RADIO_TOWER_TYPE) {
+    return { reason: "radioTower", message: "The Radio Tower cannot be recycled. Turn its alerts off inside it." };
   }
   if (building.cB || building.cU || building.cF) {
     return { reason: "busy", message: "Finish or cancel this building's job first." };

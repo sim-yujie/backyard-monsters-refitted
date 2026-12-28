@@ -838,6 +838,14 @@ export class BuildingPanel {
       button.title = "Join or found an alliance, and lead it";
       return button;
     }
+    if (model?.open === "radio" && scene?.openRadio) {
+      const openRadio = scene.openRadio.bind(scene);
+      const button = actionButton("Discord alerts", () => openRadio(), "btn--primary");
+      button.classList.add("building-panel__planner");
+      button.setAttribute("aria-haspopup", "dialog");
+      button.title = "Choose what the tower tells you on Discord";
+      return button;
+    }
     const site = model?.open === "siege" ? siteOfType(building.type) : null;
     if (site && scene?.openSiege) {
       // Flash's Open button on these two, named for the popup's tab (`BUILDINGINFO.as:240-245`).

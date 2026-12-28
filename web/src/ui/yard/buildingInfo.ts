@@ -11,6 +11,7 @@ import {
   type CombatTargetKind,
   type TowerLevelStats,
 } from "@/game/combat/rules";
+import { RADIO_TOWER_TYPE, radioTowerOn } from "@/game/radio/radioTower";
 import { capacityNow } from "@/game/inferno/compoundRoom";
 import { outpostRange } from "@/game/maproom/rules/range";
 import { allowedAt, buildableTypesFor } from "@/game/yard/buildCatalogue";
@@ -425,6 +426,8 @@ export const townHallUnlocks = (level: number, yard: YardKind = "main"): UnlockI
   for (const [type, name, kind] of inferno ? INFERNO_COST_ROWS : BUILDING_COST_ROWS) {
     if (!COUNTED_KINDS.has(kind) || type === TOWN_HALL_TYPE) continue;
     if (!buildable.has(type) || isSurfaceInferno(type, yard)) continue;
+    // Offered, and built, only while it is on.
+    if (type === RADIO_TOWER_TYPE && !radioTowerOn()) continue;
     const before = quantityOf(type, level, yard);
     const after = quantityOf(type, level + 1, yard);
     if (after <= before) continue;
