@@ -247,6 +247,15 @@
   font-size: var(--text-md, 15px);
 }
 
+/* The event's last days: when it closes, and what is lost. */
+.wl-room__closing {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
+  text-align: center;
+  text-wrap: balance;
+}
+
 .wl-room__rings {
   display: flex;
   flex-basis: 100%;

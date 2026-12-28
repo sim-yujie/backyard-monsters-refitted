@@ -1,7 +1,7 @@
 import { dayOf, frostHours } from "../../config/FrostmawDevClock.js";
 import { BaseType } from "../../enums/Base.js";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
-import { FROST_CHAIN_GAP_HOURS, FROST_CHAIN_STEPS, FROST_KRAMPUS_STEP, FROST_MIN_LEVEL } from "../../game-data/events/frostRaids.js";
+import { FROST_CHAIN_GAP_HOURS, FROST_CHAIN_LAST_DAYS, FROST_CHAIN_STEPS, FROST_KRAMPUS_STEP, FROST_MIN_LEVEL } from "../../game-data/events/frostRaids.js";
 import { playerLevelOf } from "../base/calculateBaseLevel.js";
 import type { FrostWindow } from "../events/eventSchedule/scheduleGame.js";
 import { tutorialOver, type CaveSave } from "../inferno/emergence.js";
@@ -32,7 +32,7 @@ import { RAIDED_MAP_ROOMS, boughtProtection, yardDamaged, type RaidDueSave } fro
  * "pending" mark: `step` is the last step done, and the next is due on the
  * first load the gates below let through.
  *
- * The chain stops with the run: no step comes after its end. A chain belongs
+ * The chain stops {@link FROST_CHAIN_LAST_DAYS} days before the run ends ({@link chainClosing}): no step comes after that. A chain belongs
  * to its run (`run_start`): next year's run starts every player at step 0
  * again; the rift, once open, stays open.
  *
@@ -76,6 +76,10 @@ export const chainDone = (chain: Pick<FrostChainRecord, "step">): boolean => cha
 export const chainGapSeconds = (window: Partial<Pick<FrostWindow, "gapHours" | "daySeconds">>): number =>
   frostHours(Math.max(1, Math.floor(window.gapHours ?? FROST_CHAIN_GAP_HOURS)), dayOf(window));
 
+/** Whether the run is in its last days: nobody's chain starts or goes on, and an open rift stays open. */
+export const chainClosing = (window: Pick<FrostWindow, "endsAt" | "daySeconds">, now: number): boolean =>
+  now >= window.endsAt - FROST_CHAIN_LAST_DAYS * dayOf(window);
+
 /** The earliest the next step may come, unix seconds: 0 for the first; null once done. */
 export const nextStepAt = (chain: FrostChainRecord, window: Partial<Pick<FrostWindow, "gapHours" | "daySeconds">>): number | null => {
   if (chainDone(chain)) return null;
@@ -102,6 +106,7 @@ export const chainStepThreat = (step: number, threat: number): number =>
 /** Why no step is due; the gates in the order they are checked. */
 export type FrostChainNotDue =
   | "off"
+  | "closing"
   | "notMainYard"
   | "mapRoom"
   | "tutorial"
@@ -154,7 +159,8 @@ export interface FrostChainFacts {
  * yard: null when the next step plays now, else the first gate that holds it
  * back.
  *
- * 1. The Frostmaw event runs now (no step after its end).
+ * 1. The Frostmaw event runs now (no step after its end), and is not in its
+ *    last days ({@link chainClosing}).
  * 2. The player's main yard, on Map Room 1 or 2 (the yards wild raids reach).
  * 3. The guided start is over.
  * 3a. The chain has started in this run, or the player is level 30 or more
@@ -173,6 +179,7 @@ export interface FrostChainFacts {
 export const frostChainDueCheck = (facts: FrostChainFacts): FrostChainNotDue | null => {
   const { save, chain, window, now } = facts;
   if (!window || now < window.startsAt || now >= window.endsAt) return "off";
+  if (!chainDone(chain) && chainClosing(window, now)) return "closing";
   if (save.type !== BaseType.MAIN) return "notMainYard";
   if (!RAIDED_MAP_ROOMS.has(Number(save.mapversion ?? MapRoomVersion.V1))) return "mapRoom";
   if (!tutorialOver(save, facts.skipTutorial)) return "tutorial";
@@ -195,6 +202,7 @@ export const frostChainDueCheck = (facts: FrostChainFacts): FrostChainNotDue | n
  * their main yard on a raided Map Room, the guided start over, the chain
  * begun or the player level 30+ ({@link frostChainStarts}), and fewer than
  * five steps done (owner, 8 Dec 2026, as Moloch's emergence holds them).
+ * Never in the run's last days, when no step comes any more.
  */
 export const frostChainPausesWildRaids = (
   window: FrostWindow | null,
@@ -206,6 +214,7 @@ export const frostChainPausesWildRaids = (
   window !== null &&
   now >= window.startsAt &&
   now < window.endsAt &&
+  !chainClosing(window, now) &&
   save.type === BaseType.MAIN &&
   RAIDED_MAP_ROOMS.has(Number(save.mapversion ?? MapRoomVersion.V1)) &&
   tutorialOver(save, skipTutorial) &&

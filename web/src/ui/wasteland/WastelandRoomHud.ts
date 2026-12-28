@@ -96,6 +96,21 @@ const callDeal = (state: WastelandState, sentence: string, paid: string | null =
  * and "inner junctions" read as the map's own terms, not the game's).
  */
 /** Millions, one decimal at most: 3M, 1.2M. */
+/** The closing notice shows for this long before the run ends (owner, 28 Dec 2026). */
+export const CLOSING_NOTICE_SECONDS = 7 * 24 * 60 * 60;
+
+/** When the event closes and what that means, in the player's own time; null while the end is far off. */
+export const closingWords = ({ endsAt, now }: Pick<WastelandState, "endsAt" | "now">): { readonly when: string; readonly what: string } | null => {
+  if (endsAt === null || endsAt - now > CLOSING_NOTICE_SECONDS) return null;
+  const end = new Date(endsAt * 1000);
+  const day = end.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+  const time = end.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return {
+    when: `Closes ${day}, ${time} your time.`,
+    what: "Progress on this map will be lost. You keep what you have won. The event will return soon.",
+  };
+};
+
 const millions = (amount: number): string => `${Math.round(amount / 100_000) / 10}M`;
 
 /** A camp card's loot: each of Twigs, Pebbles, Putty and Goo a flatten pays; nothing while the ring's payout is unknown. */
@@ -417,7 +432,14 @@ export class WastelandRoomHud {
       when.append(el("span", "wl-room__sep", " · "), `${RING_CAMPS[next.ring] ?? next.name} open in `, this.countdown(next.opensAt, state.now));
       goal.append(when);
     }
-    this.top.append(title, goal, this.rings(state), this.key());
+    this.top.append(title, goal);
+    const closing = closingWords(state);
+    if (closing) {
+      const line = el("p", "wl-room__closing");
+      line.append(el("strong", "", closing.when), ` ${closing.what}`);
+      this.top.append(line);
+    }
+    this.top.append(this.rings(state), this.key());
     this.sideKey.replaceChildren(...this.key().children);
 
     this.friendsCount.textContent = String(state.friendCalls.length);

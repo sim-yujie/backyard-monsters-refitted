@@ -39,6 +39,13 @@ export const FROST_KRAMPUS_STEP = FROST_CHAIN_STEPS;
 export const FROST_CHAIN_GAP_HOURS = 23;
 
 /**
+ * The chain stops this many days before the run ends (owner, 28 Dec 2026):
+ * five steps with four waits between them take about four days, and whoever
+ * gets through them later has no time left for the Wasteland.
+ */
+export const FROST_CHAIN_LAST_DAYS = 4;
+
+/**
  * Once a player's chain is done, of every hundred of their wild raids in the
  * run this many are Frostmaw's (owner, 8 Dec 2026: 50%), the run's pre-fill.
  */
