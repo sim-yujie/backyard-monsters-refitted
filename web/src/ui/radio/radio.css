@@ -9,10 +9,7 @@
   max-width: min(780px, 100%);
 }
 
-/* A soft edge less deep than a row: a whole faded row looks switched off. */
 .radio-window .panel__body {
-  --scroll-fade-above: 32px;
-  --scroll-fade-below: 44px;
   display: flex;
   flex-direction: column;
 }
@@ -377,6 +374,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .radio-main {
+    padding-bottom: 14px;
+  }
+
   .radio-main > button {
     grid-area: 1 / 2;
   }
@@ -401,8 +402,9 @@
   .radio-offer {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--space-2) var(--space-4);
-    padding: 0;
+    align-items: center;
+    gap: var(--space-2) var(--space-5);
+    padding: 0 var(--space-5);
     text-align: left;
   }
 
