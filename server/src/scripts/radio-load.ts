@@ -5,9 +5,9 @@ import { User } from "../database/models/user.model.js";
 import ormConfig from "../mikro-orm.config.js";
 import { switchLink } from "../services/discordLink/store.js";
 import { makeRadio } from "../services/radio/run.js";
-import { signalAttack } from "../services/radio/signal.js";
+import { signalAttack, signalsWaiting } from "../services/radio/signal.js";
 import { setRadioOn } from "../services/radio/state.js";
-import { nextDue } from "../services/radio/store.js";
+import { duePlayers, nextDue } from "../services/radio/store.js";
 import { FAKE_KEYS } from "../testing/fakeDiscordLink.js";
 
 /**
@@ -55,6 +55,8 @@ const timed = async (run: () => Promise<unknown>): Promise<{ wall: number; cpu: 
 const each = ({ wall, cpu }: { wall: number; cpu: number }, n: number): string => `${(wall / n).toFixed(2)} ms each, ${(cpu / n).toFixed(2)} ms of it in the game server`;
 
 const clean = async () => {
+  await sql(`DELETE FROM bym.message WHERE id LIKE 'zz\\_load\\_%'`);
+  await sql(`DELETE FROM bym.radio_noted WHERE id LIKE 'zz\\_load\\_%'`);
   await sql(`DELETE FROM bym.radio_alert WHERE userid >= ?`, [FIRST]);
   await sql(`DELETE FROM bym.radio_message WHERE userid >= ?`, [FIRST]);
   await sql(`DELETE FROM bym.save WHERE saveuserid >= ?`, [FIRST]);
@@ -109,7 +111,14 @@ for (const n of [400, 4_000, MOST]) {
 }
 
 const N = 1000;
-say("noting an attack", each(await timed(async () => { for (let i = 1; i <= N; i += 1) await signalAttack(em(), FIRST + i, { what: "yard", subject: "Your yard was attacked", message: "Somebody took 5 Twigs." }, clock); }), N));
+const notice = (i: number) => `zz_load_${i}`;
+await sql(
+  `INSERT INTO bym.message (id, threadid, updatetime, userid, targetid, messagetype, user_unread, target_unread, message, subject, created_at)
+   SELECT 'zz_load_' || n, 0, ?, 0, ?::int + n, 'yardattacked', 0, 1, 'Somebody took 5 Twigs.', 'Somebody attacked your yard', now() FROM generate_series(1, ?::int) n`,
+  [clock, FIRST, N]
+);
+say("telling the worker of an attack, in the attack's own request", each(await timed(async () => { for (let i = 1; i <= N; i += 1) signalAttack(notice(i), clock); }), N));
+say("making an alert of it, in the background", each(await timed(async () => { while (signalsWaiting() > 0) await radio.news(); }), N));
 say("making and sending a message (no real network, no pacing)", each(await timed(() => radio.pass()), N));
 say("  calls answered", String(answered));
 
@@ -123,8 +132,23 @@ for (let i = 0; i < 3; i += 1) {
   await sql(`UPDATE bym.radio_tower SET look_at = NULL WHERE userid >= ?`, [FIRST]);
   await sql(`UPDATE bym.radio_tower SET look_at = ? WHERE userid = ?`, [clock, FIRST]);
   await sql(`DELETE FROM bym.radio_alert WHERE userid >= ?`, [FIRST]);
+  await sql(`UPDATE bym.radio_tower SET due_at = NULL WHERE userid >= ?`, [FIRST]);
   say("looking at a player with 1,600 outposts, each with a job", each(await timed(() => radio.pass()), 1));
 }
+
+// Discord away, with news waiting for everybody.
+await towers(MOST);
+await sql(`DELETE FROM bym.radio_alert WHERE userid >= ?`, [FIRST]);
+await sql(`UPDATE bym.radio_tower SET look_at = NULL, due_at = ? WHERE userid >= ?`, [clock, FIRST]);
+await sql(
+  `INSERT INTO bym.radio_alert (userid, kind, at, due_at, expires_at, detail) SELECT n, 'mail', ?, ?, ?, '{"from":"Zed"}' FROM generate_series(?::int, ?::int) n`,
+  [clock, clock, clock + 9000, FIRST, FIRST + MOST - 1]
+);
+say(`${MOST} players with news: finding the next 50 due`, each(await timed(async () => { for (let i = 0; i < 200; i += 1) await duePlayers(em(), clock, 50); }), 200));
+clock += 9001;
+say(`${MOST} players with news: dropping all of it as too old`, each(await timed(() => radio.pass()), 1));
+const [kept] = await sql(`SELECT count(*) AS n FROM bym.radio_alert WHERE userid >= ?`, [FIRST]);
+say("  left", String(kept!.n));
 await clean();
 await orm.close();
 process.exit(0);
