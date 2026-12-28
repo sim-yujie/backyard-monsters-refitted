@@ -100,9 +100,8 @@
   font-weight: 700;
 }
 
-.relocate-dialog__reason {
+.relocate-dialog__price {
   margin: 0;
-  font-size: var(--text-sm);
 }
 
 /* The free move (patch 13.1), where the price is. */
@@ -124,9 +123,9 @@
   font-weight: 700;
 }
 
-.relocate-dialog__choice {
-  display: grid;
-  gap: var(--space-2);
+/* The free move is the only way then: its button takes the whole row. */
+.relocate-dialog__choice:has(> [hidden]) {
+  grid-template-columns: 1fr;
 }
 
 .relocate-dialog__pay {
@@ -144,7 +143,7 @@
   min-height: 46px;
 }
 
-/* An upright phone: "120,000,000" beside its icon keeps inside the tile. */
+/* An upright phone: "30,000,000" beside its icon keeps inside the tile. */
 @media (max-width: 620px) {
   .relocate-dialog .takeover-dialog__cost .res-amount {
     font-size: var(--text-sm);
@@ -178,7 +177,7 @@
   }
 }
 
-/* Four across only where "120,000,000" fits its tile; narrower keeps two by two. */
+/* Four across only where "30,000,000" fits its tile; narrower keeps two by two. */
 @media (max-height: 500px) and (min-width: 660px) {
   .relocate-dialog .takeover-dialog__cost {
     grid-template-columns: repeat(4, minmax(0, 1fr));

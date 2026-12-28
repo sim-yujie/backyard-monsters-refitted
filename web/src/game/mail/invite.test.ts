@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  invitedPays,
   inviteCard,
   inviteIndex,
   invitePayDetail,
-  inviteSharePays,
+  invitePayLabel,
   inviteState,
   inviteTag,
   type InviteDeal,
@@ -12,6 +11,7 @@ import {
 import { threadItems, threadList } from "./mailbox";
 import type { MailItem } from "./mailbox";
 import type { MailMessage } from "@/api/mail";
+import { INVITE_PRICE, LEGACY_INVITE_PRICE } from "@/game/maproom/rules/movePrice";
 
 /** An invitation to move, and what the mailbox says about it (#205). */
 
@@ -60,7 +60,7 @@ describe("where an invitation stands", () => {
   });
 });
 
-const DEAL: InviteDeal = { shared: true, price: 15_450_000, hostShiny: false };
+const DEAL: InviteDeal = { shared: true, hostShiny: false };
 
 describe("the invitation's card", () => {
   it("to the one invited, while it waits: what it costs, what happens, when to answer by, and the answers", () => {
@@ -68,15 +68,15 @@ describe("the invitation's card", () => {
     expect(card).toMatchObject({ label: "Waiting", tone: "info", canAnswer: true, canWithdraw: false });
     expect(card.detail).toContain("Bramblefoot invites you to move your main yard onto their outpost at (241, 208)");
     expect(card.detail).toContain(
-      "for 15,450,000 of each resource (15M + 1% for each of your 3 outposts). Bramblefoot pays their own share.",
+      "for 15,000,000 of each resource or 750 Shiny. Bramblefoot pays their own share.",
     );
     expect(card.detail).toContain("Your outposts stay yours");
     expect(card.detail).toContain("(6 days left)");
   });
 
   it("one sent before both paid shows the old price, the invited player's alone", () => {
-    const card = inviteCard("pending", NOW + 6 * DAY, false, "Bramblefoot", CELL, NOW, { ...DEAL, shared: false, price: 10_300_000 });
-    expect(card.detail).toContain("for 10,300,000 of each resource (10M + 1% for each of your 3 outposts). Your outposts stay yours");
+    const card = inviteCard("pending", NOW + 6 * DAY, false, "Bramblefoot", CELL, NOW, { ...DEAL, shared: false });
+    expect(card.detail).toContain("for 10,000,000 of each resource or 1,200 Shiny. Your outposts stay yours");
     expect(card.detail).not.toContain("pays their own share");
   });
 
@@ -84,7 +84,7 @@ describe("the invitation's card", () => {
     const card = inviteCard("pending", NOW + DAY, true, "Bramblefoot", CELL, NOW, DEAL);
     expect(card).toMatchObject({ canAnswer: false, canWithdraw: true });
     expect(card.detail).toContain("Waiting for Bramblefoot to answer.");
-    expect(card.detail).toContain("your outpost at (241, 208) and everything on it is replaced by their yard, and you pay 15,450,000 of each resource.");
+    expect(card.detail).toContain("your outpost at (241, 208) and everything on it is replaced by their yard, and you pay 15,000,000 of each resource.");
   });
 
   it.each([
@@ -103,23 +103,23 @@ describe("the invitation's card", () => {
     expect(card.canAnswer || card.canWithdraw).toBe(false);
   });
 
-  it("tells the sender of one from before Beta 13 what they agreed to: Shiny, or nothing", () => {
+  it("tells the sender what they chose to pay: Shiny, or nothing on one sent before both paid", () => {
     const detail = (deal: InviteDeal) => inviteCard("pending", NOW + DAY, true, "Bramblefoot", CELL, NOW, deal).detail;
-    expect(detail({ shared: true, price: 750, hostShiny: true })).toContain("replaced by their yard, and you pay 750 Shiny.");
-    expect(detail({ shared: false, price: null, hostShiny: false })).toContain("replaced by their yard. It lapses");
+    expect(detail({ shared: true, hostShiny: true })).toContain("replaced by their yard, and you pay 750 Shiny.");
+    expect(detail({ shared: false, hostShiny: false })).toContain("replaced by their yard. It lapses");
   });
 
-  it("the price step: what happens, the price and why it costs that", () => {
-    expect(invitePayDetail(DEAL, "Bramblefoot", CELL)).toBe(
-      "Your main yard moves to (241, 208) at once, for 15,450,000 of each resource (15M + 1% for each of your 3 outposts). " +
+  it("the price step: what happens and both prices, or resources alone while the player's Shiny is locked", () => {
+    expect(invitePayDetail(INVITE_PRICE, true, "Bramblefoot", CELL, false)).toBe(
+      "Your main yard moves to (241, 208) at once, for 15,000,000 of each resource or 750 Shiny. " +
         "Bramblefoot pays their own share. Your outposts stay yours, and wild monsters claim your old spot. It cannot be undone.",
     );
-    expect(inviteSharePays(15_150_000)).toBe("15,150,000 of each resource (15M + 1% for your 1 outpost)");
-  });
-
-  it("shows the base until the server has said the price", () => {
-    expect(invitedPays({ ...DEAL, price: null })).toBe(15_000_000);
-    expect(invitedPays({ ...DEAL, price: null, shared: false })).toBe(10_000_000);
+    expect(invitePayDetail(LEGACY_INVITE_PRICE, false, "Bramblefoot", null, true)).toBe(
+      "Your main yard moves at once, for 10,000,000 of each resource (your Shiny is locked). " +
+        "Your outposts stay yours, and wild monsters claim your old spot. It cannot be undone.",
+    );
+    expect(invitePayLabel(INVITE_PRICE, "resources")).toBe("Pay 15M of each");
+    expect(invitePayLabel(LEGACY_INVITE_PRICE, "shiny")).toBe("Pay 1,200 Shiny");
   });
 });
 
@@ -137,7 +137,6 @@ describe("the invitation as the routes give it", () => {
     migratestate: "requested",
     migrateexpire: NOW + 7 * DAY,
     hostpayment: "resources",
-    moveprice: 15_150_000,
   };
 
   it("the thread list carries the thread's invitation", () => {
@@ -146,17 +145,10 @@ describe("the invitation as the routes give it", () => {
       until: NOW + 7 * DAY,
       cell: CELL,
       shared: true,
-      price: 15_150_000,
       hostShiny: false,
     });
-    expect(threadList([{ ...request, hostpayment: "shiny", moveprice: 750 }], {})[0]?.invite).toMatchObject({
-      price: 750,
-      hostShiny: true,
-    });
-    expect(threadList([{ ...request, hostpayment: null, moveprice: null }], {})[0]?.invite).toMatchObject({
-      shared: false,
-      price: null,
-    });
+    expect(threadList([{ ...request, hostpayment: "shiny" }], {})[0]?.invite).toMatchObject({ hostShiny: true });
+    expect(threadList([{ ...request, hostpayment: null }], {})[0]?.invite).toMatchObject({ shared: false });
     expect(threadList([{ ...request, migratestate: null }], {})[0]?.invite).toBeNull();
   });
 

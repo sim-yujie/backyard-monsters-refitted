@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MailApi } from "@/api/mail";
 import type { Conversation, ConversationMessage, ConversationRow, Person } from "@/api/messages";
+import { noteShinyLock, resetShinyLockForTests } from "@/game/shinyLock";
 import { MessagesPane, type MessagesPaneOptions } from "./MessagesPane";
 
 vi.mock("@/ui/profile/ProfileDialog", () => ({ openProfile: vi.fn() }));
@@ -41,6 +42,7 @@ const settle = (): Promise<void> => new Promise((done) => setTimeout(done, 0));
 
 afterEach(() => {
   pane.destroy();
+  resetShinyLockForTests();
   document.body.replaceChildren();
 });
 
@@ -128,30 +130,50 @@ describe("a conversation", () => {
     expect($(".mail-request__actions")).toBeNull();
   });
 
-  it("names the price before a move is accepted, and asks again when it went up", async () => {
+  const moveInvite = () => message("i", {
+    threadid: 50, messagetype: "migraterequest", migratestate: "requested", migrateexpire: NOW + 90_000, coords: [3, 4], hostpayment: "resources", current: 1,
+  });
+
+  it("names both prices before a move is accepted, and asks again when one went up", async () => {
     const onInviteAccepted = vi.fn();
-    const invite = message("i", {
-      threadid: 50, messagetype: "migraterequest", migratestate: "requested", migrateexpire: NOW + 90_000, coords: [3, 4], hostpayment: "resources", moveprice: 15_300_000, current: 1,
-    });
-    const { mail } = setup([], conversation([invite]), { onInviteAccepted });
+    const { mail } = setup([], conversation([moveInvite()]), { onInviteAccepted });
     pane.setShown(true);
     await pane.open({ userid: 7, name: "Bram" });
     press("Accept");
     await settle();
     expect(mail.acceptInvite).not.toHaveBeenCalled();
-    expect(pane.element.textContent).toContain("for 15,300,000 of each resource (15M + 1% for each of your 2 outposts)");
-    expect(pane.element.textContent).not.toContain("Shiny");
-    vi.mocked(mail.acceptInvite).mockResolvedValueOnce({ ok: false, reason: "Your share went up.", price: 15_450_000 } as never);
-    press("Move");
+    expect(pane.element.textContent).toContain("for 15,000,000 of each resource or 750 Shiny");
+    // Back stands where Accept was: a double tap must not pay.
+    expect([...pane.element.querySelectorAll(".mail-request__action")].map((one) => one.textContent)).toEqual(["Back", "Pay 15M of each", "Pay 750 Shiny"]);
+    vi.mocked(mail.acceptInvite).mockResolvedValueOnce({ ok: false, reason: "Your share went up.", price: 16_000_000 } as never);
+    press("Pay 15M of each");
     await settle();
-    expect(mail.acceptInvite).toHaveBeenCalledWith(50, 15_300_000);
+    expect(mail.acceptInvite).toHaveBeenCalledWith(50, "resources", 15_000_000);
     expect(onInviteAccepted).not.toHaveBeenCalled();
     expect($(".mail-request").textContent).toContain("New price");
-    expect($(".mail-request").textContent).toContain("Your share went up. Your main yard moves to (3, 4) at once, for 15,450,000");
-    press("Move");
+    expect($(".mail-request").textContent).toContain("Your share went up. Your main yard moves to (3, 4) at once, for 16,000,000");
+    press("Pay 16M of each");
     await settle();
-    expect(mail.acceptInvite).toHaveBeenLastCalledWith(50, 15_450_000);
+    expect(mail.acceptInvite).toHaveBeenLastCalledWith(50, "resources", 16_000_000);
     expect(onInviteAccepted).toHaveBeenCalledWith([3, 4]);
+  });
+
+  it("pays a move with Shiny, and does not offer it while Shiny is locked", async () => {
+    const { mail } = setup([], conversation([moveInvite()]));
+    pane.setShown(true);
+    await pane.open({ userid: 7, name: "Bram" });
+    press("Accept");
+    await settle();
+    press("Pay 750 Shiny");
+    await settle();
+    expect(mail.acceptInvite).toHaveBeenCalledWith(50, "shiny", 750);
+
+    noteShinyLock(true);
+    await pane.open({ userid: 7, name: "Bram" });
+    press("Accept");
+    await settle();
+    expect([...pane.element.querySelectorAll(".mail-request__action")].map((one) => one.textContent)).toEqual(["Back", "Pay 15M of each"]);
+    expect($(".mail-request").textContent).toContain("(your Shiny is locked)");
   });
 
   it("answers an alliance invite", async () => {
@@ -214,33 +236,53 @@ describe("from the maps", () => {
     expect(api.open).toHaveBeenCalledWith(7, 0);
   });
 
-  it("sends an invitation to move only once its box is ticked", async () => {
+  const INVITE = { to: { userid: 7, name: "Bram" }, outposts: [{ baseid: "88", cell: { col: 1, row: 2 } }], held: { r1: 1 } };
+  const paySelect = () => pane.element.querySelectorAll<HTMLSelectElement>(".messages__select")[1]!;
+  const submit = async () => {
+    $("form").dispatchEvent(new Event("submit", { cancelable: true }));
+    await settle();
+  };
+
+  it("sends an invitation to move only once its box is ticked, paid the way the player picked", async () => {
     const { mail } = setup([], conversation([]));
     pane.setShown(true);
-    pane.openInvite({ to: { userid: 7, name: "Bram" }, outposts: [{ baseid: "88", cell: { col: 1, row: 2 } }], share: 15_300_000, held: { r1: 1 }, storage: 23_050_000 });
-    expect($(".messages__share").textContent).toBe("You pay15,300,000 of each resource (15M + 1% for each of your 2 outposts)");
+    pane.openInvite({ ...INVITE, storage: 23_050_000 });
+    expect([...paySelect().options].map((one) => one.textContent)).toEqual(["15,000,000 of each resource", "750 Shiny"]);
     expect($(".messages__storage").hidden).toBe(true);
-    $("form").dispatchEvent(new Event("submit", { cancelable: true }));
-    await settle();
+    await submit();
     expect(mail.send).not.toHaveBeenCalled();
     $<HTMLInputElement>(".messages__tick").checked = true;
-    $("form").dispatchEvent(new Event("submit", { cancelable: true }));
-    await settle();
-    expect(mail.send).toHaveBeenCalledWith(expect.objectContaining({ type: "migraterequest", baseid: "88", targetid: 7, hostprice: 15_300_000 }));
+    vi.mocked(mail.send).mockResolvedValueOnce({ ok: false, reason: "Try again." } as never);
+    await submit();
+    expect(mail.send).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "migraterequest", baseid: "88", targetid: 7, hostpayment: "resources", hostprice: 15_000_000 }),
+    );
+    paySelect().value = "shiny";
+    await submit();
+    expect(mail.send).toHaveBeenLastCalledWith(expect.objectContaining({ hostpayment: "shiny", hostprice: 750 }));
+  });
+
+  it("offers resources alone while the player's Shiny is locked", () => {
+    setup([], conversation([]));
+    noteShinyLock(true);
+    pane.setShown(true);
+    pane.openInvite({ ...INVITE, storage: 23_050_000 });
+    expect([...paySelect().options].map((one) => one.value)).toEqual(["resources"]);
   });
 
   it("says before sending when the player's storage cannot hold their share, and shows a share that went up", async () => {
     const { mail } = setup([], conversation([]));
     pane.setShown(true);
-    pane.openInvite({
-      to: { userid: 7, name: "Bram" }, outposts: [{ baseid: "88", cell: { col: 1, row: 2 } }], share: 15_300_000, held: { r1: 1 }, storage: 10_570_000,
-    });
-    expect($(".messages__storage").textContent).toBe("Your share costs 15,300,000 of each resource, but you can store only 10,570,000 of each.");
-    vi.mocked(mail.send).mockResolvedValueOnce({ ok: false, reason: "Your share went up.", price: 15_450_000 } as never);
+    pane.openInvite({ ...INVITE, storage: 10_570_000 });
+    expect($(".messages__storage").textContent).toBe("Your share costs 15,000,000 of each resource, but you can store only 10,570,000 of each.");
+    vi.mocked(mail.send).mockResolvedValueOnce({ ok: false, reason: "Your share went up.", price: 16_000_000 } as never);
     $<HTMLInputElement>(".messages__tick").checked = true;
-    $("form").dispatchEvent(new Event("submit", { cancelable: true }));
-    await settle();
-    expect($(".messages__share").textContent).toContain("15,450,000");
+    await submit();
+    expect(paySelect().selectedOptions[0]!.textContent).toBe("16,000,000 of each resource");
+    // Shiny needs no storage.
+    paySelect().value = "shiny";
+    paySelect().dispatchEvent(new Event("change"));
+    expect($(".messages__storage").hidden).toBe(true);
   });
 });
 

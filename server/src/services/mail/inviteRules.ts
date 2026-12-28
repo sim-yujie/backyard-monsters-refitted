@@ -6,17 +6,14 @@ import { MapRoomVersion } from "../../enums/MapRoom.js";
 import { MessageType } from "../../enums/MessageType.js";
 import { spanText } from "./truceRules.js";
 import {
-  INVITE_BASE,
-  LEGACY_INVITE_BASE,
-  invitedMovePrice,
-  inviteMovePrice,
-  movePriceReason,
+  INVITE_PRICE,
   movePriceText,
   storageBelowText,
   storageTooSmall,
+  type MovePayment,
 } from "../../game-rules/maproom/movePrice.js";
 import { storageCap, type StorageCapSave } from "../base/economy/resourceBudget.js";
-import { chargeMove } from "../maproom/v2/relocateRules.js";
+import { chargeMove, type MovePurse } from "../maproom/v2/relocateRules.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 
 /**
@@ -35,13 +32,12 @@ import type { JsonObject } from "../../types/JsonObject.js";
  *   write `void` ({@link voidOutpostInvites}), so an outpost won back does not
  *   bring an old invitation back to life.
  * - An outpost holds at most one invitation still waiting.
- * - Accepting costs EACH player their own share, in resources: 15,000,000 of
- *   each plus 1% for every outpost that player owns (Beta 13,
- *   `game-rules/maproom/movePrice.ts`), counted when it is accepted. The
- *   inviter never pays more than the price they were shown when sending
- *   (`hostprice`). Invitations sent before Beta 13 keep what their sender
- *   agreed to ({@link hostShare}); one with no `hostpayment` (before beta 7)
- *   is paid by the invited player alone.
+ * - Accepting costs EACH player their own share: 15,000,000 of each resource
+ *   or 750 Shiny (`INVITE_PRICE`, `game-rules/maproom/movePrice.ts`), each
+ *   choosing their own way; the inviter chose when sending (`hostpayment`).
+ *   The inviter never pays more than the price they were shown then
+ *   (`hostprice`). One with no `hostpayment` (before beta 7) is paid by the
+ *   invited player alone (`LEGACY_INVITE_PRICE`).
  *   Accepting starts the invited player's relocation cooldown. It is refused
  *   softly, the invitation left open and nothing charged, while either yard is
  *   under attack, the invited player is cooling down or cannot pay, or the one
@@ -56,37 +52,23 @@ import type { JsonObject } from "../../types/JsonObject.js";
 /** How long an invitation waits for its answer, in seconds: 7 days. */
 export const INVITE_LIFETIME = 7 * 24 * 60 * 60;
 
-/**
- * What the one who invited agreed to on an invitation sent before Beta 13:
- * this much Shiny, or this much of each resource, whatever they own.
- */
-export const OLD_HOST_SHARE = { shiny: 750, resources: 15_000_000 } as const;
-
-/** What the one who invited pays once it is accepted: resources, Shiny (before Beta 13 only), or null for nothing. */
-export type HostShare = { resources: number } | { shiny: number } | null;
+/** What the one who invited pays once it is accepted, and how; null for nothing. */
+export type HostShare = { payment: MovePayment; amount: number } | null;
 
 /** The invitation's payment columns. */
 export type InviteTerms = { hostpayment?: string | null; hostprice?: number | null };
 
 /**
- * The inviter's share of an invitation, for the outposts they own now: never
- * more than they agreed to when sending it.
- *
- * - Sent since Beta 13: their price now, at most the one they were shown (`hostprice`).
- * - Sent before, paying in resources: the flat 15,000,000 they agreed to.
- * - Sent before, paying in Shiny: the 750 Shiny they agreed to. No new
- *   invitation can choose Shiny, so this ends 7 days after the release.
- * - Sent before both paid: nothing.
+ * The inviter's share of an invitation, the way they chose when sending:
+ * today's price, never more than the one they were shown (`hostprice`). So one
+ * sent from Beta 13 to patch 13.7, at 15,000,000 plus 1% for each outpost, is
+ * charged the flat 15,000,000. One sent before both paid costs them nothing.
  */
-export const hostShare = ({ hostpayment, hostprice }: InviteTerms, outposts: number): HostShare => {
+export const hostShare = ({ hostpayment, hostprice }: InviteTerms): HostShare => {
   if (!hostpayment) return null;
-  if (hostpayment === "shiny") return { shiny: OLD_HOST_SHARE.shiny };
-  return { resources: Math.min(inviteMovePrice(outposts), hostprice ?? OLD_HOST_SHARE.resources) };
+  const payment: MovePayment = hostpayment === "shiny" ? "shiny" : "resources";
+  return { payment, amount: Math.min(INVITE_PRICE[payment], hostprice ?? INVITE_PRICE[payment]) };
 };
-
-/** What the invited player pays, of each resource. */
-export const invitedPrice = ({ hostpayment }: InviteTerms, outposts: number): number =>
-  invitedMovePrice(!!hostpayment, outposts);
 
 /**
  * Charges the inviter's share.
@@ -94,16 +76,13 @@ export const invitedPrice = ({ hostpayment }: InviteTerms, outposts: number): nu
  * @returns The purse to write back, or null when they cannot pay it.
  */
 export const chargeHost = (
-  purse: { credits: number; resources: JsonObject | null | undefined },
-  share: Exclude<HostShare, null>,
+  purse: MovePurse,
+  { payment, amount }: Exclude<HostShare, null>,
   shinyLocked: boolean
 ): { credits: number; resources: JsonObject } | null => {
-  if ("shiny" in share) {
-    if (shinyLocked || !(purse.credits >= share.shiny)) return null;
-    return { credits: purse.credits - share.shiny, resources: { ...(purse.resources ?? {}) } };
-  }
-  const charge = chargeMove(purse.resources, share.resources);
-  return charge.ok ? { credits: purse.credits, resources: charge.resources } : null;
+  if (payment === "shiny" && shinyLocked) return null;
+  const charge = chargeMove(purse, payment, amount);
+  return charge.ok ? { credits: charge.credits, resources: charge.resources } : null;
 };
 
 /** The notices the game writes to the one who invited (`userid` 0, as `outpostNotices.ts` writes them). */
@@ -221,49 +200,12 @@ export const findInviteOutposts = async (
   return new Map(saves.map((save) => [save.baseid, { saveuserid: save.saveuserid, type: save.type }]));
 };
 
-/** The player reading an invitation, and how many outposts they own: it prices their side. */
-export interface InviteViewer {
-  userid: number;
-  outposts: number;
-}
-
-/** {@link InviteViewer} for a player, as their main yard stands now. */
-export const inviteViewer = async (em: EntityManager, userid: number): Promise<InviteViewer> => {
-  const main = await em.findOne(
-    Save,
-    { saveuserid: userid, type: BaseType.MAIN },
-    { fields: ["outposts"], disableIdentityMap: true }
-  );
-  return { userid, outposts: main?.outposts?.length ?? 0 };
-};
-
-/**
- * What the reader pays if the invitation is accepted now: of each resource,
- * or in Shiny for the sender of one from before Beta 13 with `hostpayment`
- * `shiny`. Null when they pay nothing.
- */
-export const viewerPrice = (
-  invite: InviteTerms & Pick<Message, "targetid">,
-  { userid, outposts }: InviteViewer
-): number | null => {
-  if (invite.targetid === userid) return invitedPrice(invite, outposts);
-  const share = hostShare(invite, outposts);
-  if (!share) return null;
-  return "shiny" in share ? share.shiny : share.resources;
-};
-
 /**
  * What the mail routes add to an invitation for the client: where it stands
- * now (`migratestate`, lapse and void included), when it lapses
- * (`migrateexpire`, unix seconds) and what the reader pays (`moveprice`).
+ * now (`migratestate`, lapse and void included) and when it lapses
+ * (`migrateexpire`, unix seconds).
  */
-export const inviteFields = (
-  invite: Message,
-  outposts: Map<string, InviteOutpost>,
-  now: number,
-  viewer: InviteViewer
-) => ({
-  moveprice: viewerPrice(invite, viewer),
+export const inviteFields = (invite: Message, outposts: Map<string, InviteOutpost>, now: number) => ({
   migratestate: inviteState(invite, (invite.baseid && outposts.get(invite.baseid)) || null, now),
   migrateexpire: inviteLapsesAt(invite),
 });
@@ -279,14 +221,15 @@ export type InviteRefusal =
   | "coolingDown"
   | "underAttack"
   | "noHomeCell"
-  | "shinyGone"
+  | "shinyLocked"
   | "priceChanged"
+  | "notEnoughShiny"
   | "notEnoughResources"
   | "hostCantPay";
 
 /**
  * The soft refusal the routes send: `{ error: 1, message, reason }`, `retryat`
- * when there is a wait, and `price` (of each resource) when it is about the price.
+ * when there is a wait, and `price` (in the way they chose to pay) when it is about the price.
  */
 export interface InviteSoftRefusal {
   error: 1;
@@ -302,8 +245,7 @@ const TO_INVITER: Partial<Record<InviteRefusal, string>> = {
   self: "You cannot invite yourself.",
   notMapRoom2: "They are not on Map Room 2, so they cannot move to your outpost.",
   otherWorld: "They are in another world, so they cannot move to your outpost.",
-  shinyGone:
-    "Moves can no longer be paid with Shiny, only with resources. Nothing was sent. Reload the game to see the new price.",
+  shinyLocked: "Your Shiny is locked, so it cannot be spent. Nothing was sent.",
 };
 
 /** The invited player's side (`movebase_warning`, `map_rel_res`). */
@@ -312,8 +254,7 @@ const TO_INVITEE: Partial<Record<InviteRefusal, string>> = {
   otherWorld: "That outpost is in another world. You can only move within your own.",
   underAttack: "Your yard or that outpost is under attack. Try again when the attack is over.",
   noHomeCell: "Your main yard has no place on the map to move from.",
-  shinyGone:
-    "Moves can no longer be paid with Shiny, only with resources. Nothing was charged. Reload the game to see the new price.",
+  shinyLocked: "Your Shiny is locked, so it cannot be spent. Nothing was charged.",
   hostCantPay: "They can't pay their share right now, so nothing was charged. Try again later.",
 };
 
@@ -339,24 +280,17 @@ export const inviteRefusal = (
   return { error: 1, message: words ?? "The invitation cannot go ahead.", reason };
 };
 
-/**
- * The soft refusal when a share costs more now than the player was shown.
- *
- * @param price - Of each resource, now.
- * @param base - The share before outposts.
- * @param oldPage - The page named no price: it is from before Beta 13 and cannot show the new one.
- */
+/** "Nothing was sent." to the inviter, whose share is only checked then; "Nothing was charged." to the invited player. */
+const nothingDone = (side: "inviter" | "invitee"): string => `Nothing was ${side === "inviter" ? "sent" : "charged"}.`;
+
+/** The soft refusal when a share costs more now than the player was shown: `price` is the new one. */
 export const invitePriceChanged = (
   price: number,
-  base: number,
-  side: "inviter" | "invitee",
-  oldPage: boolean
+  payment: MovePayment,
+  side: "inviter" | "invitee"
 ): InviteSoftRefusal => ({
   error: 1,
-  message:
-    `Your share is now ${movePriceText(price)} (${movePriceReason(base, price)}). ` +
-    `Nothing was ${side === "inviter" ? "sent" : "charged"}.` +
-    (oldPage ? " Reload the game to go on." : ""),
+  message: `Your share is now ${movePriceText(price, payment)}. ${nothingDone(side)}`,
   reason: "priceChanged",
   price,
 });
@@ -364,22 +298,22 @@ export const invitePriceChanged = (
 /** The soft refusal when a player cannot pay their share: with what they can store, when that is below it. */
 export const inviteTooDear = (
   price: number,
-  payer: StorageCapSave & { resources?: JsonObject | null }
+  payment: MovePayment,
+  payer: StorageCapSave & { resources?: JsonObject | null },
+  side: "inviter" | "invitee"
 ): InviteSoftRefusal => {
   const storage = storageCap(payer);
+  const why =
+    payment === "resources" && storageTooSmall(payer.resources, price, storage)
+      ? storageBelowText("Your share", price, storage)
+      : `You need ${movePriceText(price, payment)} for your share of the move.`;
   return {
     error: 1,
-    message:
-      storageTooSmall(payer.resources, price, storage)
-        ? storageBelowText("Your share", price, storage)
-        : `You need ${movePriceText(price)} for your share of the move.`,
-    reason: "notEnoughResources",
+    message: `${why} ${nothingDone(side)}`,
+    reason: payment === "shiny" ? "notEnoughShiny" : "notEnoughResources",
     price,
   };
 };
-
-/** The invited player's share before outposts. */
-export const invitedBase = ({ hostpayment }: InviteTerms): number => (hostpayment ? INVITE_BASE : LEGACY_INVITE_BASE);
 
 /** The invited player as the rules need them. */
 export interface InvitedPlayer {
@@ -410,7 +344,7 @@ export const inviteSendRefusal = (input: {
 
 /**
  * Whether the invited player may move now (checked again at accept, whatever
- * held when it was sent). The charges come after: {@link invitedPrice} for
+ * held when it was sent). The charges come after: `invitedMovePrice` for
  * them and {@link hostShare} for the one who invited.
  */
 export const inviteAcceptRefusal = (input: {
