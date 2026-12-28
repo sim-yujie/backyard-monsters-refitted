@@ -48,33 +48,26 @@ export const settledFor = (row: { attacks?: readonly { asof?: number }[] | null 
  * it had left when the attack started, one that was not hit loses nothing.
  *
  * Nothing is ever finished here, so there is nothing to pay: the columns stay
- * as of the second they are of (`savetime`), and the owner's next catch-up
- * runs on from there, the harvest of those minutes included. Only a repair
- * that was hit has to start again from the battle's end; then they are as of
- * that end, or of the second before anything on the yard ended, if that is
- * earlier.
+ * as of `asof`, the second the yard was settled at when the attack took it,
+ * and the owner's next catch-up runs on from there, the harvest of those
+ * minutes included, paying each job at the second it ends. A repair that was
+ * hit starts again from the battle's end and carries that second itself
+ * (`healsFrom`).
  *
- * **Never back in time.** The row is usually still as the attack's start left
- * it. When the attack was left and could not be landed for a while, its owner
- * may have opened and used the yard since: then the row is of a later second,
- * and stays of that second. What they were paid for stays finished, and a hit
- * job is given back the time that has run off it since the attack's start.
+ * The caller has checked that the row still is of that second: the attack
+ * holds the yard until it lands (`attackHold.ts`).
  *
  * @param asof - The second the yard was settled at for the attack ({@link settledFor}).
  * @param fought - Seconds the battle ran.
  * @param health - `buildinghealthdata` as the battle left it.
- * @param now - The landing, which the result is never later than.
+ * @param now - The landing, which the battle ended no later than.
  */
 export const yardAfterAttack = (
   row: AttackedRow,
   { asof, fought, health, now }: { asof: number; fought: number; health: BuildingHealthData; now: number }
 ): { buildingdata: BuildingDataMap; buildinghealthdata: BuildingHealthData; savetime: number } => {
-  const settled = clockStart(row, now);
-  const over = Math.max(settled, Math.min(now, asof + Math.max(0, Math.ceil(fought))));
-  const { yard, next } = afterAttack(fromLegacy(row, now), { start: Math.min(asof, settled), settled, over, health });
-  const mending = Object.values(yard.buildings).some((building) => building?.repair && building.repair.s > settled);
-  if (!mending) return toLegacy(yard, settled);
-  return toLegacy(yard, next !== null && next <= over ? next - 1 : over);
+  const over = Math.max(asof, Math.min(now, asof + Math.max(0, Math.ceil(fought))));
+  return toLegacy(afterAttack(fromLegacy({ ...row, savetime: asof }, now), { start: asof, over, health }).yard, asof);
 };
 
 /**

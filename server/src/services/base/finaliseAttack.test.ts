@@ -149,7 +149,11 @@ mock.module("../../server.js", () => ({
         return data;
       },
       count: async () => 0,
-      nativeUpdate: async () => 0,
+      nativeUpdate: async (_entity: unknown, where: Record<string, unknown>, data: { attackid?: number }) => {
+        if (data.attackid !== 0 || where.basesaveid !== BASESAVEID || where.attackid !== defender.attackid) return 0;
+        defender.attackid = 0;
+        return 1;
+      },
       persist: () => {},
       upsert,
       flush,
@@ -1516,22 +1520,20 @@ describe("a countdown the attack's catch-up finishes", () => {
     expect(defender.savetime).toBeGreaterThanOrEqual(now() - 2);
   }, REPLAY_TIMEOUT_MS);
 
-  test("landed late, after its owner used the yard: what they were paid for stays finished", async () => {
+  test("the owner has used the yard since: nothing of the attack lands, and the yard is let go", async () => {
     const start = now() - 7_200;
     const used = now() - 600;
-    Object.assign(defender, { type: "main", mapversion: 2, points: "77", savetime: used, storedata: {}, attacks: [{ name: "a", starttime: start, asof: start }] });
-    const jobs = Object.entries<Record<string, any>>(defender.buildingdata).filter(([, one]) => Number(one.l) > 1 && one.t !== 14).map(([id]) => id);
-    for (const id of jobs) defender.buildingdata[id].cU = 6_000;
-    const levels = Object.fromEntries(Object.entries<Record<string, any>>(defender.buildingdata).map(([id, one]) => [id, one.l]));
+    Object.assign(defender, { type: "main", mapversion: 2, points: "77", savetime: used, storedata: {}, attacks: [{ name: "a", starttime: start, asof: start, fought: true }] });
+    // Started after the battle: a late landing used to pause it with 6,600 s more than it takes.
+    defender.buildingdata["594"] = { ...defender.buildingdata["594"], cU: 3_600 };
+    const before = structuredClone(defender);
     await arm({ startedat: start });
-    expect(await withClock(["attacks"], () => finaliseAbandonedAttack(BASESAVEID, "test"))).toBe("finalised");
-    expect(defender.savetime).toBeGreaterThanOrEqual(used);
-    expect(defender.points).toBe("77");
-    for (const [id, one] of Object.entries<Record<string, any>>(defender.buildingdata)) expect(one.l).toBe(levels[id]);
-    // Hit: back to the time it had at the attack's start. Not hit: nothing changed.
-    const hit = jobs.filter((id) => id in defender.buildinghealthdata);
-    expect(hit.length).toBeGreaterThan(0);
-    for (const id of jobs) expect(defender.buildingdata[id].cU).toBe(hit.includes(id) ? 6_000 + used - start : 6_000);
+    // Switched off or on by then: the row says how it lands.
+    for (const on of [["attacks"], []] as const) {
+      expect(await withClock(on, () => finaliseAbandonedAttack(BASESAVEID, "test"))).toBe(on.length ? "stale" : "none");
+    }
+    expect(defender).toEqual({ ...before, attackid: 0 });
+    expect(store.has(attackCheckpointKey(BASESAVEID))).toBe(false);
   }, REPLAY_TIMEOUT_MS);
 
   test("on: a wild camp lands as before, its 12 hours to regrow counted from the landing", async () => {

@@ -79,6 +79,8 @@ const LIST = EVERYONE.join(",");
 const ATTACK_ID = 4242;
 const HOME = `${ATTACKER}00`;
 const CAMP = "99410299";
+/** An outpost of the attacker's, its row older than their main yard's, as one taken from another player can be. */
+const OUTPOST = "99410105";
 
 /** A small wild monster camp, so the replay is quick (as `baseSave.attack.test.ts`). */
 const YARD = {
@@ -99,6 +101,7 @@ describe.skipIf(!dbName)("an attack's result landing, on a real database (audit 
   let orm: MikroORM;
   let homeSaveId = 0;
   let campSaveId = 0;
+  let outpostSaveId = 0;
   const em = () => orm.em.fork();
   const sql = <R = Record<string, any>>(query: string, params: unknown[] = []) => em().execute<R[]>(query, params);
 
@@ -115,7 +118,7 @@ describe.skipIf(!dbName)("an attack's result landing, on a real database (audit 
   };
 
   /** The final save of the attack, as the web client sends it: in a request context of its own. */
-  const finalSave = async () => {
+  const finalSave = async (more: Record<string, string> = {}) => {
     const context = em();
     postgres.em = context;
     const user = await context.findOneOrFail(User, { userid: ATTACKER });
@@ -129,6 +132,7 @@ describe.skipIf(!dbName)("an attack's result landing, on a real database (audit 
           over: "1",
           attackloot: JSON.stringify(CLAIM),
           flinglog: JSON.stringify(LOG),
+          ...more,
         },
       },
       ip: "127.0.0.1",
@@ -206,6 +210,7 @@ describe.skipIf(!dbName)("an attack's result landing, on a real database (audit 
       );
       return Number(row!.basesaveid);
     };
+    outpostSaveId = await insertSave(ATTACKER, OUTPOST, "outpost");
     homeSaveId = await insertSave(ATTACKER, HOME, "main");
     campSaveId = await insertSave(OWNER, CAMP, "tribe");
     await sql(`UPDATE bym."user" SET save_basesaveid = ? WHERE userid = ?`, [homeSaveId, ATTACKER]);
@@ -334,6 +339,38 @@ describe.skipIf(!dbName)("an attack's result landing, on a real database (audit 
     expect(camp.attackid).toBe(0);
     expect(camp.resources.r3).toBe(55);
   });
+
+  test("a landing spends an outpost's monsters while its owner uses that outpost: neither deadlocks (review 2, no. 2)", async () => {
+    expect(outpostSaveId).toBeLessThan(homeSaveId);
+    const housed = { housed: { C4: 12 }, saved: Math.floor(Date.now() / 1000) };
+    for (const land of ["finaliser", "save"] as const) {
+      await reset();
+      await sql(`UPDATE bym.save SET monsters = ?::jsonb WHERE basesaveid = ?`, [JSON.stringify(housed), outpostSaveId]);
+      const entryHoused = { [OUTPOST]: { C4: 12 } };
+      const attack = { attackerid: ATTACKER, attackid: ATTACK_ID, startedat: Math.floor(Date.now() / 1000), entryHoused, defenderResources: CAMP_POOL };
+      await startAttackSession(campSaveId, attack as never);
+      if (land === "finaliser")
+        await storeCheckpoint(campSaveId, { ...attack, defenderid: OWNER, at: attack.startedat, tick: 3200, flinglog: LOG, sources: [OUTPOST] } as never);
+
+      let holding = () => {};
+      const held = new Promise<void>((resolve) => (holding = resolve));
+      // A yard action on the outpost: it, then the main yard, in the one order.
+      const action = orm.em.fork().transactional(async (tx) => {
+        await tx.execute(`SELECT 1 FROM bym.save WHERE basesaveid = ? FOR UPDATE`, [outpostSaveId]);
+        holding();
+        await Bun.sleep(1_500);
+        await tx.execute(`SELECT 1 FROM bym.save WHERE basesaveid = ? FOR UPDATE`, [homeSaveId]);
+        await tx.execute(`UPDATE bym.save SET flinger = 3 WHERE basesaveid = ?`, [outpostSaveId]);
+      });
+      await held;
+      const [acted, landed] = await Promise.allSettled([action, land === "finaliser" ? finalise() : finalSave({ monsterupdate: JSON.stringify([{ baseid: OUTPOST, m: { housed: {} } }]) })]);
+      expect([acted.status, landed.status], `${land}: ${(landed as PromiseRejectedResult).reason}`).toEqual(["fulfilled", "fulfilled"]);
+      expect((await rowOf(campSaveId)).attackid).toBe(0);
+      const [source] = await sql(`SELECT monsters, flinger FROM bym.save WHERE basesaveid = ?`, [outpostSaveId]);
+      expect(source!.monsters.housed.C4 ?? 0, land).toBe(0);
+      expect(source!.flinger, land).toBe(3);
+    }
+  }, 30_000);
 
   /**
    * The finaliser called inside a transaction that already holds the

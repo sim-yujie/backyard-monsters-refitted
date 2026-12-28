@@ -41,6 +41,11 @@ export interface RecordedAttackStart {
   starttime: number;
   /** The second the yard was settled at for it (`settleAndClaim.ts`), when it lands by the yard clock. */
   asof?: number;
+  /**
+   * Set once the server holds something of it to land (its first checkpoint):
+   * the yard then waits for the landing, not only for the window ({@link attackHeldUntil}).
+   */
+  fought?: boolean;
   /** Set when Declare War ran for the attacker; absent otherwise. */
   declarewar?: boolean;
 }
@@ -53,3 +58,22 @@ export interface RecordedAttackStart {
  */
 export const attackEndsAt = (attack: RecordedAttackStart): number =>
   Number(attack.starttime) + attackWindowSeconds(attack.declarewar === true);
+
+/**
+ * How long past its window an attack that lands by the yard clock may still
+ * hold its yard, when its attacker left and the server has yet to land it.
+ * The sweep lands it within a minute; a replay that runs past its deadline is
+ * tried again 2 and then 4 minutes later (`landingRetryDelaySeconds`), so
+ * this is room for those three tries. After it the owner has their yard back
+ * whatever became of the server.
+ */
+export const LANDING_HOLD_SECONDS = 10 * 60;
+
+/**
+ * The second the attack recorded on a yard's row stops holding it, if nothing
+ * ends it sooner (its landing sets `attackid` to 0). Until then nobody writes
+ * the yard and its timers stand at the attack's start, so what the landing
+ * finds is the yard the battle was fought on (`settleAndClaim.ts`).
+ */
+export const attackHeldUntil = (attack: RecordedAttackStart): number =>
+  attackEndsAt(attack) + (attack.asof && attack.fought ? LANDING_HOLD_SECONDS : 0);

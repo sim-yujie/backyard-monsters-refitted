@@ -16,6 +16,13 @@ let restore = () => {};
 beforeEach(() => void (restore = setClockSwitches("attacks")));
 afterEach(() => restore());
 
+/** Brings the yard to `at` and gives what building 7's health rose by. */
+const healthGained = (save: CatchUpSave, at: number): number => {
+  const before = Number(save.buildinghealthdata!["7"]);
+  catchUpYard(save, at);
+  return Number(save.buildinghealthdata!["7"]) - before;
+};
+
 const tower = (extra: object) => ({ id: 7, t: 20, x: 0, y: 0, l: 1, ...extra });
 const main = (building: object, health = {}) => ({
   type: "main",
@@ -61,52 +68,28 @@ describe("landing", () => {
     }
   });
 
-  test("a hit repair starts again from the battle's end, and never past the second something ends", () => {
+  test("a hit repair starts again from the battle's end, whatever ends in between, and the row stays of the start", () => {
     const row = main({ cU: HOUR, hp: 1_000, rE: 1 }, { "7": 1_000 });
-    const long = { ...row, buildingdata: { ...(row.buildingdata as object), "8": { id: 8, t: 20, l: 1, cU: HOUR } } } as never;
-    const landed = yardAfterAttack(long, { asof: T0, fought: 90, health: { "7": 5 }, now: T0 + 600 });
-    expect(landed.savetime).toBe(T0 + 90);
-    expect(landed.buildingdata["7"]).toMatchObject({ cU: HOUR, hp: 5, rE: 1 });
-    expect(landed.buildingdata["8"]).toMatchObject({ cU: HOUR - 90 });
+    const landed = yardAfterAttack(row, { asof: T0, fought: 150, health: { "7": 5 }, now: T0 + 600 });
+    expect(landed.savetime).toBe(T0);
+    expect(landed.buildingdata["7"]).toMatchObject({ cU: HOUR, hp: 5, rE: T0 + 150 });
+    expect(landed.buildingdata["8"]).toMatchObject({ l: 1, cU: 100 });
 
-    const early = yardAfterAttack(row, { asof: T0, fought: 150, health: { "7": 5 }, now: T0 + 600 });
-    expect(early.savetime).toBe(T0 + 99);
-    expect(early.buildingdata["8"]).toMatchObject({ l: 1, cU: 1 });
-  });
-
-  test("a yard its owner used after the attack was left is never put back", () => {
-    const row = { ...main({ cU: 1_000 }), points: "0", storedata: {}, resources: {} } as unknown as CatchUpSave;
-    const later = T0 + 2 * HOUR;
-    (row.buildingdata as Record<string, unknown>)["9"] = tower({ id: 9, cU: 3 * HOUR });
-    expect(catchUpYard(row, later).filter((job) => job.kind === "upgrade")).toHaveLength(2);
-    const points = row.points;
-
-    const landed = yardAfterAttack(row as never, { asof: T0, fought: 60, health: { "7": 5, "9": 5 }, now: later + 30 });
-    expect(landed.savetime).toBe(later);
-    expect(landed.buildingdata["7"]).toMatchObject({ l: 2, hp: 5 });
-    expect(landed.buildingdata["7"]!.cU).toBeUndefined();
-    // Hit at the attack's start with three hours left: it still has them.
-    expect(landed.buildingdata["9"]).toMatchObject({ l: 1, cU: 3 * HOUR });
-
-    const save = { ...row, ...landed } as unknown as CatchUpSave;
-    expect(catchUpYard(save, later + HOUR).filter((job) => job.kind === "upgrade")).toEqual([]);
-    expect(save.points).toBe(points);
-  });
-
-  test("on generated yards, however late the row: never back, and nothing ended is lost or left over", () => {
-    for (let seed = 1; seed <= 300; seed++) {
-      const rand = seeded(5_000 + seed);
-      const row = generate(rand);
-      if (row.type === "inferno") continue;
-      const settled = T0 + rand.int(0, 20 * HOUR);
-      const now = settled + rand.int(0, 10 * HOUR);
-      const at = { ...row, savetime: settled };
-      const health = Object.fromEntries(Object.keys(row.buildingdata as object).filter(() => rand.chance(0.3)).map((id) => [id, 1]));
-      const landed = yardAfterAttack(at as never, { asof: T0, fought: rand.int(1, 300), health, now });
-      expect(landed.savetime, `seed ${seed}`).toBeGreaterThanOrEqual(settled);
-      expect(landed.savetime).toBeLessThanOrEqual(now);
-      const levels = (data: object) => Object.values(data).map((one) => [one.id, one.l]);
-      expect(levels(landed.buildingdata), `seed ${seed}`).toEqual(levels(at.buildingdata as object));
+    // The catch-up of today and the clock's agree, with the switches on or off.
+    for (const on of [[], ["store"]] as const) {
+      restore();
+      restore = setClockSwitches(...on);
+      const healing = { ...landed, type: "main", points: "0", storedata: {}, resources: {} } as unknown as CatchUpSave;
+      const rate = healthGained(healing, T0 + 160) / 10;
+      expect(rate, String(on)).toBeGreaterThan(0);
+      const save = { ...landed, type: "main", points: "0", storedata: {}, resources: {} } as unknown as CatchUpSave;
+      const jobs = catchUpYard(save, T0 + 5 * HOUR);
+      const healed = T0 + 150 + Math.ceil((fullHealth("main", row.buildingdata!["7"] as never) - 5) / rate);
+      expect(jobs.filter((job) => job.kind !== "storeItem").map((job) => [job.kind, job.id, job.at])).toEqual([
+        ["upgrade", 8, T0 + 100],
+        ["repair", 7, healed],
+        ["upgrade", 7, healed + HOUR],
+      ]);
     }
   });
 
@@ -127,24 +110,20 @@ describe("landing", () => {
       }
       const now = over + rand.int(0, 5 * HOUR);
       const landed = yardAfterAttack(row as never, { asof: T0, fought, health, now });
-      expect(landed.savetime).toBeLessThanOrEqual(over);
+      expect(landed.savetime).toBe(T0);
       const later = now + rand.int(0, 50 * HOUR);
       const found = yardAsOf(fromLegacy({ type: row.type, ...landed }, later), later);
       const wanted = yardAsOf(afterAttack(before, { start: T0, over, health }).yard, later);
       for (const [id, one] of Object.entries(wanted.yard.buildings)) {
         const got = found.yard.buildings[id]!;
         const where = `seed ${seed}, building ${id}`;
-        // A repair that was hit starts again up to the battle's length early when something else ended during it.
-        const spare = before.buildings[id]!.repair && id in health && landed.savetime < over ? over - landed.savetime : 0;
-        exact += spare ? 0 : 1;
-        const end = (job: typeof one.job) => (job && "e" in job ? job.e : 0);
-        if (spare && got.l === one.l && got.job && one.job) {
-          expect(end(one.job) - end(got.job), where).toBeGreaterThanOrEqual(0);
-          expect(end(one.job) - end(got.job), where).toBeLessThanOrEqual(spare);
-        } else if (!spare) {
-          expect({ l: got.l, fort: got.fort, job: got.job }, where).toEqual({ l: one.l, fort: one.fort, job: one.job });
-          expect(Boolean(got.repair), where).toBe(Boolean(one.repair));
-        }
+        exact++;
+        expect({ l: got.l, fort: got.fort, job: got.job, repair: got.repair }, where).toEqual({
+          l: one.l,
+          fort: one.fort,
+          job: one.job,
+          repair: one.repair,
+        });
       }
     }
     expect(exact).toBeGreaterThan(3_000);

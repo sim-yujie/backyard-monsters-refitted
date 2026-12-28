@@ -1,7 +1,7 @@
 import { yardClockConfig } from "../../config/YardClockConfig.js";
 import type { BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
-import { attackEndsAt, type RecordedAttackStart } from "../base/attackWindow.js";
+import { attackHeldUntil, type RecordedAttackStart } from "../base/attackWindow.js";
 import { readingMoment, yardAsOf, type YardAsOf } from "./clock/asOf.js";
 import { endedInPlace, fromLegacy, isStill, toLegacy } from "./clock/legacy.js";
 import { fromStored, trustedClock } from "./clock/stored.js";
@@ -25,12 +25,12 @@ export interface TimedRow extends LegacyYard {
 
 /** The second the attack running on the row is over at the latest, or null; until then its timers stand still. */
 export const heldUntil = (row: TimedRow, now: number): number | null =>
-  attackStart(row, now) === null ? null : attackEndsAt(row.attacks!.at(-1)!);
+  attackStart(row, now) === null ? null : attackHeldUntil(row.attacks!.at(-1)!);
 
 /** The start of the attack running on the row at `now`, or null. */
 const attackStart = (row: TimedRow, now: number): number | null => {
   const last = row.attackid ? row.attacks?.at(-1) : undefined;
-  return last && now < attackEndsAt(last) ? Number(last.asof ?? last.starttime) : null;
+  return last && now < attackHeldUntil(last) ? Number(last.asof ?? last.starttime) : null;
 };
 
 /** The second a row is read at: now, or the start of the attack running on it. */

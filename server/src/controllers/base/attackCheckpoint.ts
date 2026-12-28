@@ -14,6 +14,7 @@ import {
   parseCheckpoint,
 } from "../../services/base/attackCheckpoint.js";
 import { readCheckpoint, storeCheckpoint } from "../../services/base/attackCheckpointStore.js";
+import { holdForLanding } from "../../services/base/attackHold.js";
 import { BaseType } from "../../enums/Base.js";
 import { combatConfig } from "../../config/CombatConfig.js";
 import { requireFlingsInRoom } from "../../services/base/combat/recordFlingRoom.js";
@@ -41,7 +42,8 @@ import {
  * finished by the server from here (`services/base/finaliseAttack.ts`) rather
  * than undone. Bound exactly as the attack save is (issue #25): only the
  * attacker the session names, inside its window, against the attack the row
- * still carries. It writes no game state; the checkpoint is kept in Redis.
+ * still carries. It writes no game state but the
+ * mark that the attack has something to land (`attackHold.ts`); the checkpoint is kept in Redis.
  *
  * An attack with nothing dropped yet has nothing to keep (#79), so an empty
  * log is answered `stored: false` rather than refused.
@@ -68,7 +70,7 @@ export const attackCheckpoint: KoaController = async (ctx) => {
   const baseSave = await postgres.em.findOne(
     Save,
     { basesaveid },
-    { fields: ["basesaveid", "attackid", "saveuserid", "type", "baseid"] }
+    { fields: ["basesaveid", "attackid", "attacks", "saveuserid", "type", "baseid"] }
   );
   if (!baseSave || baseSave.attackid === 0 || baseSave.saveuserid === user.userid) throw permissionErr();
 
@@ -116,7 +118,10 @@ export const attackCheckpoint: KoaController = async (ctx) => {
 
   const checkpoint = newCheckpoint(session, baseSave.saveuserid, input, now);
   if (inferno) await storeInfernoPlayerCheckpoint(basesaveid, checkpoint);
-  else await storeCheckpoint(basesaveid, checkpoint);
+  else {
+    await storeCheckpoint(basesaveid, checkpoint);
+    await holdForLanding(baseSave);
+  }
 
   ctx.status = Status.OK;
   ctx.body = { error: 0, stored: true, tick: input.tick };

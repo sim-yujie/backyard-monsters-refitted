@@ -68,6 +68,8 @@ export interface AttackDetails {
    * way, whatever the switch says by then.
    */
   asof?: number;
+  /** Something of it is kept for the server to land (`attackHold.ts`). */
+  fought?: boolean;
   seen: boolean;
 }
 

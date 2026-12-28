@@ -30,8 +30,6 @@ const paused = (job: ClockJob, at: number): ClockJob => (isRunning(job) ? { k: j
 export interface AttackOnYard {
   /** The attack's start: the battle is fought on the yard as of then. */
   readonly start: number;
-  /** The second the yard given was last settled at, when that is after `start`: its health is of then. */
-  readonly settled?: number;
   /** The battle's own last second (start plus the ticks fought), never the moment it was settled. */
   readonly over: number;
   /** `buildinghealthdata` as the battle left it. */
@@ -54,13 +52,12 @@ export interface AttackOnYard {
 export const afterAttack = (stored: ClockYard, attack: AttackOnYard): YardAsOf => {
   const over = Math.max(attack.start, attack.over);
   const settled = yardAsOf(stored, attack.start);
-  const seen = Math.max(attack.start, attack.settled ?? attack.start);
   const { type } = stored;
 
   const hit = withChanges(settled, attack.start, (building, id) => {
     const after = attack.health[id];
     if (after === undefined) return building;
-    const before = healthAt(type, building, seen) ?? (fullHealth(type, building) || Infinity);
+    const before = healthAt(type, building, attack.start) ?? (fullHealth(type, building) || Infinity);
     if (after >= before) return building;
 
     const { repair, hp: _before, job, ...rest } = building;

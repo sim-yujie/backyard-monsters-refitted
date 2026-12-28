@@ -1,7 +1,7 @@
 import { BaseType } from "../../../enums/Base.js";
 import type { BuildingData, BuildingDataMap, BuildingHealthData } from "../../../types/BuildingData.js";
 import { yardAsOf } from "./asOf.js";
-import { fullHealth, healthAt, repairFrom } from "./health.js";
+import { fullHealth, healsFrom, healthAt, repairFrom } from "./health.js";
 import type { ClockBuilding, ClockYard, JobKind, LegacyYard, PausedJob } from "./types.js";
 import { isRunning } from "./types.js";
 
@@ -77,7 +77,7 @@ const convertBuilding = (row: LegacyYard, key: string, stored: BuildingData, fro
   // with no health ladder keeps its reading, unless a repair clears it.
   const damaged = reading !== undefined && (full > 0 ? reading < full : !rE);
 
-  if (damaged && rE) building.repair = repairFrom(row.type, stored, Math.max(0, Math.floor(reading)), from);
+  if (damaged && rE) building.repair = repairFrom(row.type, stored, Math.max(0, Math.floor(reading)), healsFrom(rE, from));
   else if (damaged) building.hp = reading;
 
   const [job, ...queued] = jobs;
@@ -137,7 +137,8 @@ export const toLegacy = (
       legacy.hp = health;
       buildinghealthdata[String(building.id ?? key)] = health;
     }
-    if (repair) legacy.rE = 1;
+    // Healing from a second still to come, it keeps that second (`healsFrom`).
+    if (repair) legacy.rE = repair.s > at ? repair.s : 1;
     buildingdata[key] = legacy;
   }
   return { buildingdata, buildinghealthdata, savetime: at };

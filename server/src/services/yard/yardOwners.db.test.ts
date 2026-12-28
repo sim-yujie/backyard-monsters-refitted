@@ -36,6 +36,7 @@ const { onPlannerYard } = await import("../../controllers/yardplanner/plannerYar
 const { takeoverCell } = await import("../../controllers/maproom/v2/takeoverCell.js");
 const { randomMove } = await import("../../controllers/maproom/v2/randomMove.js");
 const { claimsOnClock, settleAndClaim } = await import("../base/settleAndClaim.js");
+const { holdForLanding } = await import("../base/attackHold.js");
 const { claimAttack } = await import("../base/claimAttack.js");
 const { catchUpArmiesForAttack } = await import("./armies.js");
 const { newTakeoverGrant } = await import("../maproom/v2/takeoverGrant.js");
@@ -274,6 +275,55 @@ describe.skipIf(!dbName)("whose yard it is, on a real database", () => {
     }
     expect(done).toBeGreaterThan(12);
   }, 60_000);
+
+  describe("an attack holds the yard until it has landed (review 2, no. 1)", () => {
+    /** A checkpoint of the running attack is stored. */
+    const checkpointed = () =>
+      request(async (em) => holdForLanding(await em.findOneOrFail(Save, { basesaveid: outpostId }, { refresh: true })));
+
+    test("its attacker gone, the window over and the landing late: the owner's load finishes nothing, and the hit job stops at the start", async () => {
+      await put(outpostId, now(), { ...CORE, ...tower(7, { cU: 30 }) });
+      await attack();
+      await checkpointed();
+      expect((await rowOf(outpostId)).attacks.at(-1).fought).toBe(true);
+      await wait(500);
+      expect(await open(OWNER)).toEqual([]);
+      await expect(request(async (em) => em.transactional(async (tx) => lockOwnYard(tx as EntityManager, await userOf(tx as EntityManager, OWNER), OUTPOST)))).rejects.toThrow();
+      expect(await points(ownerMain)).toBe(0);
+      await land({ "7": 0 });
+      expect((await rowOf(outpostId)).buildingdata["7"]).toMatchObject({ l: 1, cU: 30, hp: 0 });
+      await open(OWNER);
+      expect((await rowOf(outpostId)).buildingdata["7"]).toMatchObject({ l: 1, cU: 30 });
+      expect(await points(ownerMain)).toBe(0);
+    });
+
+    test("nothing dropped: it is over with its window; and no hold lasts for ever, whatever became of the landing", async () => {
+      await put(outpostId, now(), { ...CORE, ...tower(7, { cU: 30 }) });
+      await attack();
+      await wait(481);
+      expect((await open(OWNER)).map((job) => job.kind)).toEqual(["upgrade"]);
+
+      await sql(`UPDATE bym.save SET attackid = 0 WHERE basesaveid = ?`, [outpostId]);
+      await put(outpostId, now(), { ...CORE, ...tower(7, { cU: 30 }) });
+      await attack();
+      await checkpointed();
+      await wait(480 + 599);
+      expect(await open(OWNER)).toEqual([]);
+      await wait(2);
+      expect((await open(OWNER)).map((job) => job.kind)).toEqual(["upgrade"]);
+    });
+
+    test("the mark is the running attack's alone", async () => {
+      await put(outpostId, now(), CORE);
+      await attack();
+      await request(async (em) => {
+        const row = await em.findOneOrFail(Save, { basesaveid: outpostId });
+        await sql(`UPDATE bym.save SET attackid = attackid + 1 WHERE basesaveid = ?`, [outpostId]);
+        await holdForLanding(row);
+      });
+      expect((await rowOf(outpostId)).attacks.at(-1).fought).toBeUndefined();
+    });
+  });
 
   describe("the points of a finished job go to whoever owns the yard at the second it ends (owner, 28 Dec 2026)", () => {
     test("ended before the attack: the old owner, once", async () => {

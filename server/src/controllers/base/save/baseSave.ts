@@ -29,6 +29,7 @@ import { validateSave } from "../../../scripts/anticheat/anticheat.js";
 import { getHousingOwner, getOutpostOwnerSave } from "../../../services/base/getOutpostOwnerSave.js";
 import { advanceBuildingTimers } from "../../../services/base/advanceBuildingTimers.js";
 import { watchLanding } from "../../../services/yard/clockWatch.js";
+import { asTheAttackFoundIt } from "../../../services/base/attackHold.js";
 import { settledFor, yardAfterAttack } from "../../../services/yard/landOnClock.js";
 import { invalidateSightAfterLanding } from "../../../services/maproom/sight/sightService.js";
 import { syncAttackedYardLevels } from "../../../services/yard/derivedLevels.js";
@@ -524,10 +525,18 @@ const saveBase = async (
   // holding one already must not wait on. Only a replayed battle reads it.
   const housingOwner = battle ? await getHousingOwner(baseSave) : null;
   if (lands) {
-    await beginAttackLanding(userSave, baseSave, outpostOwnerSave);
+    await beginAttackLanding(
+      userSave,
+      baseSave,
+      outpostOwnerSave,
+      session?.entryHoused ? Object.keys(session.entryHoused) : (saveData.monsterupdate ?? []).map(({ baseid }: { baseid: string | number }) => String(baseid))
+    );
     // Under the lock, the row must still be this attack's: one another landing
     // has closed since lands nothing of this one.
     if (Number(baseSave.attackid) !== session!.attackid) throw attackNotBoundErr("superseded");
+    // And still the yard the battle was fought on (`attackHold.ts`).
+    const asof = settledFor(baseSave);
+    if (asof !== null && !asTheAttackFoundIt(baseSave, asof)) throw attackNotBoundErr("superseded");
     // An outpost's loot, no more than its owner's bank holds now.
     if (loot) loot = heldToOwnersBank(baseSave, outpostOwnerSave, loot, session?.attackerlevel);
   }

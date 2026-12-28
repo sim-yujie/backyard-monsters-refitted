@@ -57,6 +57,7 @@ import { landHousingLoss, lostCount, reportWithHousingLoss } from "./combat/hous
 import { getHousingOwner, getOutpostOwnerSave } from "./getOutpostOwnerSave.js";
 import { storedDamage } from "./storedDamage.js";
 import { armyQuestEvents, catchUpArmyRow } from "../yard/armies.js";
+import { asTheAttackFoundIt, giveUpAttack } from "./attackHold.js";
 import { settledFor, yardAfterAttack } from "../yard/landOnClock.js";
 import { watchLanding } from "../yard/clockWatch.js";
 import { addQuestEvents, type QuestEvents } from "../quests/state.js";
@@ -179,6 +180,10 @@ export interface Finalised {
   readonly landed?: LandedAttack;
 }
 
+/** The attacker's cells the attack was flung from, by `baseid`: the server's own list where the attack kept one. */
+const flungFrom = (checkpoint: AttackCheckpoint): string[] =>
+  checkpoint.entryHoused ? Object.keys(checkpoint.entryHoused) : checkpoint.sources;
+
 /** How often the sweep looks for expired attacks. */
 export const FINALISE_SWEEP_MS = 60_000;
 
@@ -201,7 +206,7 @@ const sourceCells = async (
   userSave: Save,
   now: number
 ): Promise<{ cells: SourceCell[]; rows: Map<string, Save>; hatched: QuestEvents }> => {
-  const listed = checkpoint.entryHoused ? Object.keys(checkpoint.entryHoused) : checkpoint.sources;
+  const listed = flungFrom(checkpoint);
   const others = listed.filter((baseid) => baseid !== userSave.baseid);
   const found =
     others.length === 0
@@ -359,6 +364,20 @@ export const attackLandingDeferred = async (basesaveid: number): Promise<boolean
   return checkpoint !== null && checkpoint.attackid === held.attackid;
 };
 
+/** Drops an attack that cannot land any more, and lets go of a yard it holds by the clock. */
+const giveUp = async (basesaveid: number, checkpoint: AttackCheckpoint, held: boolean, trigger: string, reason: string): Promise<Finalised> => {
+  if (held) await giveUpAttack(basesaveid, checkpoint.attackid);
+  await discardCheckpoint(basesaveid);
+  logger.warn("Abandoned attack on {basesaveid} was given up: {reason}", {
+    event: "attack-given-up",
+    basesaveid,
+    trigger,
+    attackid: checkpoint.attackid,
+    reason,
+  });
+  return { status: "stale" };
+};
+
 const finaliseLocked = async (basesaveid: number, trigger: string, options: LandOptions): Promise<Finalised> => {
   const checkpoint = await readCheckpoint(basesaveid);
   if (!checkpoint) return { status: "none" };
@@ -379,12 +398,14 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
     return { status: "stale" };
   }
 
+  // It held the yard for as long as it may, unlanded, and the owner has used it since: the jobs and buildings the
+  // battle was fought on are not these any more, so nothing of it can land.
+  const asof = settledFor(defender);
+  if (asof !== null && !asTheAttackFoundIt(defender, asof)) return giveUp(basesaveid, checkpoint, asof !== null, trigger, "yardUsedSince");
+
   const attacker = await postgres.em.findOne(User, { userid: checkpoint.attackerid }, { populate: ["save"] });
   const userSave = attacker?.save;
-  if (!attacker || !userSave) {
-    await discardCheckpoint(basesaveid);
-    return { status: "stale" };
-  }
+  if (!attacker || !userSave) return giveUp(basesaveid, checkpoint, asof !== null, trigger, "attackerGone");
 
   const now = getCurrentDateTime();
   const outpostOwnerSave = await getOutpostOwnerSave(defender, attacker);
@@ -424,10 +445,7 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
     // plan was held to the drop rule before it ran (patch 11.4).
     serverPlan: checkpoint.fightOn === true,
   });
-  if (!input) {
-    await discardCheckpoint(basesaveid);
-    return { status: "stale" };
-  }
+  if (!input) return giveUp(basesaveid, checkpoint, asof !== null, trigger, "nothingFought");
   let outcome: AbandonedOutcome;
   try {
     outcome = await replayAbandonedInWorker(input);
@@ -467,14 +485,7 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   // the save lands its attack (`beginAttackLanding`, audit 2026-10-29): the
   // loot commits with `attackid = 0` or not at all, so a failure part-way
   // leaves the checkpoint for the next pass to land once.
-  const foughtOn = Number(defender.savetime);
-  await beginAttackLanding(userSave, defender, outpostOwnerSave);
-  // An attack past its window locks nobody out: the owner may have used the yard while the battle was replayed
-  // on the yard as it was before. The checkpoint stays, and the next pass fights on what is there now.
-  if (settledFor(defender) !== null && Number(defender.savetime) !== foughtOn) {
-    await rollbackAttackLanding();
-    return { status: "busy" };
-  }
+  await beginAttackLanding(userSave, defender, outpostOwnerSave, flungFrom(checkpoint));
   if (defender.attackid !== checkpoint.attackid) {
     await rollbackAttackLanding();
     await discardCheckpoint(basesaveid);
@@ -486,6 +497,10 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
       storedAttackId: defender.attackid,
     });
     return { status: "stale" };
+  }
+  if (asof !== null && !asTheAttackFoundIt(defender, asof)) {
+    await rollbackAttackLanding();
+    return giveUp(basesaveid, checkpoint, asof !== null, trigger, "yardUsedSince");
   }
 
   // An outpost's loot, no more than its owner's bank holds now.
@@ -558,7 +573,6 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   defender.buildingdata = garrisonsAfterBattle(defender.buildingdata, outcome);
   // An attack started with `YARD_CLOCK_ATTACKS` on: a player's yard keeps the time each hit job had left at the
   // attack's start, and the row stays as of the second it was settled at (`landOnClock.ts`), landed late or not.
-  const asof = settledFor(defender);
   const landTimers = asof !== null
     ? () =>
         yardAfterAttack(
