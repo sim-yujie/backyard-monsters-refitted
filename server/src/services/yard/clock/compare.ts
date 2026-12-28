@@ -1,4 +1,5 @@
 import type { BuildingData, BuildingDataMap, BuildingHealthData } from "../../../types/BuildingData.js";
+import { advanceBuildingTimers } from "../../base/advanceBuildingTimers.js";
 import { yardAsOf } from "./asOf.js";
 import { afterAttack } from "./changes.js";
 import { fullHealth, healthAt } from "./health.js";
@@ -11,8 +12,9 @@ import { workerAsOf, type WorkerState } from "./worker.js";
  * for one stored row. Pure; `clockWatch.ts` decides when to ask, counts and
  * logs. It goes when the old fields go (step 7).
  *
- * A difference is put down to a cause of §8 only when today's value is exactly
- * what that cause predicts. Anything else is unexplained.
+ * A difference is put down to a cause of §8 only when today's answer is exactly
+ * what that cause predicts for that building ({@link asToday}), every field and
+ * event. Anything else is unexplained.
  */
 
 export type Cause = "D1" | "D2" | "D3" | "D4" | "D5" | "D8" | "D9";
@@ -157,9 +159,95 @@ const differences = (
   return found;
 };
 
-/** Whether today left this building exactly as it was stored: its timers stood still. */
-const stoodStill = (stored: BuildingData, today: BuildingData): boolean =>
-  FIELDS.every((field) => same(stored[field], today[field])) && same(stored.l, today.l) && same(stored.fort, today.fort);
+/** Whether the first of its two readings that is a number says it is whole: today's catch-up clears it (bug #79). */
+const readsWhole = (row: LegacyYard, building: BuildingData, key: string): boolean => {
+  const reading = [row.buildinghealthdata?.[String(building.id ?? key)], building.hp].find(
+    (one) => one != null && (one as unknown) !== "" && !badNumber(one)
+  );
+  const full = fullHealth(row.type, building);
+  return reading !== undefined && full > 0 && Number(reading) >= full;
+};
+
+/** Today's answer for one building, worked out from the clock's rules and the exceptions of §8 alone. */
+interface AsToday {
+  building: BuildingData;
+  reading: unknown;
+  events: { kind: string; id: unknown; at: number }[];
+}
+
+/**
+ * What today's code is expected to make of one stored building: the clock's
+ * answer, less what §8 changes. At most 30 days are replayed (D8); a second
+ * countdown waits as stored, a countdown is taken as it stands however odd,
+ * and a reading that is no number holds the building up (D9); and a reader
+ * that replays no repairs leaves a damaged building alone (D2-D4).
+ *
+ * @param repairs - Whether the caller replays the repairs (a catch-up does).
+ */
+const asToday = (row: LegacyYard, key: string, stored: BuildingData, from: number, at: number, repairs: boolean): AsToday => {
+  const reading = rawReading(stored, key, row.buildinghealthdata);
+  const held = heldToday(row, stored) && (!repairs || (!stored.rE && !readsWhole(row, stored, key)));
+  if (held) return { building: stored, reading, events: [] };
+
+  const elapsed = Math.min(Math.max(at - from, 0), MAX_REPLAY_SECONDS);
+  const until = from + elapsed;
+  const [first, ...waiting] = countdowns(stored);
+  const left = first ? Number(stored[first]) : 0;
+  // No time has passed, or the countdown is no number: it stays as it is.
+  const stuck = first !== undefined && (!Number.isFinite(left) || (elapsed === 0 && left <= 0));
+
+  const alone: BuildingData = { ...stored };
+  for (const field of stuck ? [first, ...waiting] : waiting) delete alone[field];
+  const yard = fromLegacy({ ...row, buildingdata: { [key]: alone } }, at);
+  let building = yard.buildings[key]!;
+  // Today adds a repair's seconds to the countdown; one below zero that comes to 0 so is no countdown any more.
+  const cancelled = building.job && building.repair && building.repair.e <= until && building.repair.e - from + left === 0;
+  if (cancelled) {
+    const { job: _job, ...jobless } = building;
+    building = jobless;
+  } else if (building.job) {
+    const { k } = building.job;
+    building = { ...building, job: isRunning(building.job) ? { k, e: from + Math.ceil(left) } : { k, left: Math.ceil(left) } };
+  }
+  const read = yardAsOf({ ...yard, buildings: { [key]: building } }, until);
+  const { job, repair, hp: _hp, queued: _queued, ...rest } = read.yard.buildings[key]!;
+
+  const after = rest as unknown as BuildingData;
+  if (repair) after.rE = 1;
+  if (first && job) after[first] = isRunning(job) ? job.e - until : job.left;
+  if (first && stuck) after[first] = stored[first];
+  for (const field of waiting) after[field] = stored[field];
+
+  const healed = read.events.find((event) => event.kind === "repair")?.at ?? from;
+  return {
+    building: after,
+    reading: healthAt(row.type, read.yard.buildings[key]!, until),
+    events: read.events.map(({ kind, id, at: ended }) => ({
+      kind,
+      id,
+      at: kind === "repair" ? ended : Math.max(from, Math.floor(healed + left)),
+    })),
+  };
+};
+
+/** The countdown as a whole number of seconds; none and one that is no number are 0. */
+const whole = (value: unknown): number => Math.ceil(Number(value)) || 0;
+
+/** Where today's building is not the one {@link asToday} expects. */
+const unlike = (expected: AsToday, today: BuildingData, reading?: { value: unknown }): Unexplained[] => {
+  const found: Unexplained[] = [];
+  const note = (field: string, mine: unknown, theirs: unknown): void => {
+    found.push({ id: Number(today.id ?? 0), t: Number(today.t), field, clock: shown(mine), today: shown(theirs) });
+  };
+  const { building } = expected;
+  for (const field of PLAIN) if (!same(building[field], today[field])) note(field, building[field], today[field]);
+  for (const field of FIELDS) if (whole(building[field]) !== whole(today[field])) note(field, building[field], today[field]);
+  if (Boolean(building.rE) !== Boolean(today.rE)) note("rE", Boolean(building.rE), Boolean(today.rE));
+  if (reading && !same(expected.reading, reading.value) && Number(expected.reading ?? NaN) !== Number(reading.value ?? NaN)) {
+    note("health", expected.reading, reading.value);
+  }
+  return found;
+};
 
 const finishedToday = (stored: BuildingData, today: BuildingData): boolean => {
   const [first] = countdowns(stored);
@@ -207,26 +295,38 @@ export const compareCatchUp = (
   const from = clockStart(row, at);
   const read = yardAsOf(fromLegacy(row, at), at);
   const excused = new Set<number>();
+  const expectedEvents: AsToday["events"] = [];
+  const long = isLong(from, at);
 
   eachBuilding(row, read.yard, after.buildingdata, (key, stored, mine, today) => {
-    const found = differences(row.type, mine, today, rawReading(today, key, after.buildinghealthdata), at);
-    const cause = isOdd(row, stored, key) ? "D9" : isLong(from, at) ? "D8" : null;
-    if (cause) excused.add(idOf(key, stored));
+    const reading = rawReading(today, key, after.buildinghealthdata);
+    const found = differences(row.type, mine, today, reading, at);
+    const cause = isOdd(row, stored, key) ? "D9" : long ? "D8" : null;
+    if (!cause) {
+      result.unexplained.push(...found);
+      return;
+    }
+    const expected = asToday(row, key, stored, from, at, true);
+    excused.add(idOf(key, stored));
+    expectedEvents.push(...expected.events);
     if (found.length === 0) return;
-    if (cause) blame(result, cause);
-    else result.unexplained.push(...found);
+    const rest = unlike(expected, today, { value: reading });
+    if (rest.length === 0) blame(result, cause);
+    else result.unexplained.push(...rest);
   });
 
   const nameOf = (one: TodaysJob | ClockEvent): string => `${one.kind}:${one.id}:${one.at}`;
-  const mine = new Set(read.events.map(nameOf));
+  const mine = new Set(
+    [...read.events.filter((event) => !excused.has(event.id)), ...expectedEvents].map((event) => nameOf(event as TodaysJob))
+  );
   const theirs = new Set(jobs.filter((job) => CLOCK_KINDS.has(job.kind)).map(nameOf));
   const only = (from: Set<string>, not: Set<string>): [string, string, number][] =>
     [...from].filter((name) => !not.has(name)).map((name) => name.split(":") as [string, string, string]).map(([k, id, s]) => [k, id, Number(s)]);
   for (const [kind, id, second] of only(mine, theirs)) {
-    if (!excused.has(Number(id))) result.unexplained.push({ id: Number(id), t: null, field: `${kind} event`, clock: second, today: null });
+    result.unexplained.push({ id: Number(id), t: null, field: `${kind} event`, clock: second, today: null });
   }
   for (const [kind, id, second] of only(theirs, mine)) {
-    if (!excused.has(Number(id))) result.unexplained.push({ id: Number(id), t: null, field: `${kind} event`, clock: null, today: second });
+    result.unexplained.push({ id: Number(id), t: null, field: `${kind} event`, clock: null, today: second });
   }
   return result;
 };
@@ -254,9 +354,23 @@ export const compareReader = (
     const found = differences(row.type, mine, after, rawReading(after, key, row.buildinghealthdata), at, behind);
     if (found.length === 0) {
       if (options.writes && finishedToday(stored, after)) blame(result, "D5");
-    } else if (isOdd(row, stored, key)) blame(result, "D9");
-    else if ((stored.rE || isStale(row, stored, key)) && stoodStill(stored, after)) blame(result, options.missed);
-    else if (isLong(from, at)) blame(result, "D8");
+      return;
+    }
+    const cause = isOdd(row, stored, key)
+      ? "D9"
+      : stored.rE || isStale(row, stored, key)
+        ? options.missed
+        : isLong(from, at)
+          ? "D8"
+          : null;
+    const expected = asToday(row, key, stored, from, at, false);
+    // What it leaves running still counts from the row's own second.
+    const running = options.running === "asStored" && FIELDS.some((field) => whole(expected.building[field]) > 0 && whole(after[field]) > 0);
+    const rest = unlike(running ? { ...expected, building: stored } : expected, after, {
+      value: rawReading(after, key, row.buildinghealthdata),
+    });
+    if (rest.length > 0) result.unexplained.push(...rest);
+    else if (cause) blame(result, cause);
     else result.unexplained.push(...found);
   });
   return result;
@@ -294,20 +408,23 @@ export const compareLanding = (
     const left = field ? Number(stored[field]) : 0;
     if (found.length === 0) {
       if (finishedToday(stored, today)) blame(result, "D5");
-    } else if (isOdd(row, stored, key)) blame(result, "D9");
-    else if (stored.rE || isStale(row, stored, key)) {
-      if (!stoodStill(stored, today)) result.unexplained.push(...found);
-      else blame(result, start - from > JUST_WRITTEN_SECONDS ? "D2" : "D3");
-    } else if (isLong(from, landedAt)) blame(result, "D8");
-    else if (
-      field &&
-      mine.job &&
-      !isRunning(mine.job) &&
-      mine.job.left === left - (start - from) &&
-      Math.max(0, left - (landedAt - from)) === (Number(today[field]) || 0)
-    ) {
-      blame(result, "D1");
-    } else result.unexplained.push(...found);
+      return;
+    }
+    const odd = isOdd(row, stored, key);
+    const mending = Boolean(stored.rE) || isStale(row, stored, key);
+    // Whatever the cause, the countdowns ran straight through the battle and no repair did.
+    const rest = unlike(asToday(row, key, stored, from, landedAt, false), today);
+    // The health is the battle's on both sides, but for a repair that ran on or a reading that is no number.
+    if (!mending && !odditiesOf(row.type, stored, key, row.buildinghealthdata).includes("badHealth")) {
+      rest.push(...found.filter((one) => one.field === "health"));
+    }
+    const heldAtStart = mine.job && !isRunning(mine.job) && mine.job.left === left - (start - from);
+    if (rest.length > 0) result.unexplained.push(...rest);
+    else if (odd) blame(result, "D9");
+    else if (mending) blame(result, start - from > JUST_WRITTEN_SECONDS ? "D2" : "D3");
+    else if (isLong(from, landedAt)) blame(result, "D8");
+    else if (heldAtStart) blame(result, "D1");
+    else result.unexplained.push(...found);
   });
   return result;
 };
@@ -317,15 +434,41 @@ export const compareWorker = (row: LegacyYard, today: WorkerState, at: number): 
   const result = verdict();
   const mine = workerAsOf(yardAsOf(fromLegacy(row, at), at).yard);
   if (same(mine, today)) return result;
-  const buildings = Object.entries(row.buildingdata ?? {}).filter((entry): entry is [string, BuildingData] => isBuilding(entry[1]));
-  if (buildings.some(([key, one]) => countdowns(one).length > 0 && isOdd(row, one, key))) blame(result, "D9");
-  else if (buildings.some(([key, one]) => countdowns(one).length > 0 && (one.rE || isStale(row, one, key)))) blame(result, "D4");
-  else if (isLong(clockStart(row, at), at)) blame(result, "D8");
-  else {
-    const say = (state: WorkerState): unknown => (state.busy ? (state.finishAt ?? "paused") : "free");
-    result.unexplained.push({ id: null, t: null, field: "worker", clock: say(mine), today: say(today) });
+  const from = clockStart(row, at);
+  const buildings = Object.entries(row.buildingdata ?? {}).filter(
+    (entry): entry is [string, BuildingData] => isBuilding(entry[1]) && countdowns(entry[1]).length > 0
+  );
+  const say = (state: WorkerState): unknown => (state.busy ? (state.finishAt ?? "paused") : "free");
+  const expected = workerToday(row, buildings, from, at);
+  const cause = buildings.some(([key, one]) => isOdd(row, one, key))
+    ? "D9"
+    : buildings.some(([key, one]) => one.rE || isStale(row, one, key))
+      ? "D4"
+      : isLong(from, at)
+        ? "D8"
+        : null;
+  if (cause && same(expected, today.busy && today.finishAt !== null ? { busy: true, finishAt: Math.ceil(today.finishAt) } : today)) {
+    blame(result, cause);
+  } else {
+    result.unexplained.push({ id: null, t: null, field: "worker", clock: say(cause ? expected : mine), today: say(today) });
   }
   return result;
+};
+
+/** The worker today's map is expected to show: each building's as {@link asToday} has it, a held one with no end. */
+const workerToday = (row: LegacyYard, buildings: [string, BuildingData][], from: number, at: number): WorkerState => {
+  let busy = false;
+  let paused = false;
+  let left = 0;
+  for (const [key, stored] of buildings) {
+    const { building } = asToday(row, key, stored, from, at, false);
+    const isBuild = whole(building.cB) > 0 && !(Number(building.prefab) > 0);
+    if (!isBuild && !(whole(building.cU) > 0) && !(whole(building.cF) > 0)) continue;
+    busy = true;
+    if (heldToday(row, stored)) paused = true;
+    else left = Math.max(left, whole(building.cU || building.cB || building.cF));
+  }
+  return busy ? { busy, finishAt: paused ? null : at + left } : { busy };
 };
 
 /** How a building's entry may change by being converted and converted back. */
@@ -336,6 +479,29 @@ export interface RoundTrip {
   tidied: Partial<Record<Tidied, number>>;
   unexplained: Unexplained[];
 }
+
+/**
+ * A building whose odd countdowns are put right the way the conversion must:
+ * part of a second counts as one, and one below zero or no number has run out,
+ * so its job is finished as today's code finishes it; a job held up by damage
+ * waits at 0.
+ */
+const withoutBadCountdowns = (stored: BuildingData, returned: BuildingData): BuildingData => {
+  let tidy: BuildingData = { ...stored };
+  for (const field of countdowns(stored)) {
+    if (!badCountdown(stored[field])) continue;
+    const seconds = Math.max(0, whole(stored[field]));
+    if (seconds > 0 || returned[field] === 0) tidy[field] = seconds;
+    else {
+      const { hp, rE, ...one } = tidy;
+      const others = FIELDS.filter((other) => other !== field && one[other]).map((other) => [other, one[other]]);
+      for (const [other] of others) delete one[other as string];
+      const done = advanceBuildingTimers({ one: { ...one, [field]: 1 } as BuildingData }, null, 1).one!;
+      tidy = { ...done, ...Object.fromEntries(others), ...(hp !== undefined && { hp }), ...(rE !== undefined && { rE }) };
+    }
+  }
+  return tidy;
+};
 
 /**
  * Whether a row converted to the clock and back at its own `savetime` is the
@@ -360,13 +526,15 @@ export const roundTrip = (row: LegacyYard, now: number): RoundTrip => {
     const id = String(stored.id ?? key);
     listed.add(id);
     const reasons = new Set<Tidied>();
-    const odd = isOdd(row, stored, key);
+    const odd = odditiesOf(row.type, stored, key, row.buildinghealthdata);
+    const tidy = odd.includes("badCountdown") ? withoutBadCountdowns(stored, returned) : stored;
+    const unreadable = odd.includes("badHealth");
     const before = rawReading(stored, key, row.buildinghealthdata);
     const after = back.buildinghealthdata[id];
 
     for (const field of new Set([...Object.keys(stored), ...Object.keys(returned)])) {
       if (field === "hp" || same(stored[field], returned[field])) continue;
-      if (odd) reasons.add("oddRow");
+      if (tidy !== stored && same(tidy[field], returned[field])) reasons.add("oddRow");
       else if (field === "rE" && !returned.rE && after === undefined) reasons.add("repairFlag");
       else if (Number(stored[field]) === returned[field]) reasons.add("rounded");
       else lose(Number(id), Number(stored.t), field, returned[field], stored[field]);
@@ -374,12 +542,12 @@ export const roundTrip = (row: LegacyYard, now: number): RoundTrip => {
 
     if (before != null && after === undefined) {
       const full = fullHealth(row.type, stored);
-      if (odd) reasons.add("oddRow");
+      if (unreadable) reasons.add("oddRow");
       else if (stored.rE || (full > 0 && Number(before) >= full)) reasons.add(stored.rE ? "repairFlag" : "staleHealth");
       else lose(Number(id), Number(stored.t), "health", after, before);
     } else if (before != null) {
       if (after !== Number(before)) {
-        if (odd) reasons.add("oddRow");
+        if (unreadable) reasons.add("oddRow");
         else if (stored.rE && after === Math.max(0, Math.floor(Number(before)))) reasons.add("rounded");
         else lose(Number(id), Number(stored.t), "health", after, before);
       } else if (!same(stored.hp, returned.hp) || row.buildinghealthdata?.[id] == null) reasons.add("healthInBothPlaces");
