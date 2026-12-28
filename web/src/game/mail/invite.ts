@@ -106,9 +106,12 @@ export type InviteDeal = Pick<MessageInvite, "shared" | "hostShiny">;
 const eitherPrice = (price: MovePrice): string =>
   `${movePriceText(price.resources)} or ${movePriceText(price.shiny, "shiny")}`;
 
-/** Accept's second step: the button that pays one way and moves, "Pay 750 Shiny". */
+/** Accept's second step: its state, over the two prices. */
+export const INVITE_PAY_STATE = "Choose how to pay";
+
+/** Accept's second step: the button that pays one way and moves, "15M of each" or "750 Shiny". */
 export const invitePayLabel = (price: MovePrice, payment: MovePayment): string =>
-  payment === "shiny" ? `Pay ${movePriceText(price.shiny, "shiny")}` : `Pay ${price.resources / 1_000_000}M of each`;
+  payment === "shiny" ? movePriceText(price.shiny, "shiny") : `${price.resources / 1_000_000}M of each`;
 
 /** Accept's second step: what happens and the price, above the buttons that pay it. */
 export const invitePayDetail = (

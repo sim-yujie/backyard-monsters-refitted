@@ -157,14 +157,15 @@
 }
 
 /* A phone on its side: wider, the four resources in one row, and without the
-   line under the title, so the price and the button show unscrolled. */
+   line under the title and the one that names the price (the tiles and buttons
+   say it), so the price and the buttons show unscrolled. */
 @media (max-height: 500px) and (min-width: 621px) {
   .takeover-dialog.relocate-dialog {
     width: min(100%, 800px);
     max-width: 800px;
   }
 
-  .relocate-dialog .takeover-dialog__lead {
+  .relocate-dialog :is(.takeover-dialog__lead, .relocate-dialog__price) {
     display: none;
   }
 

@@ -707,6 +707,11 @@ button.messages__who {
 .messages .mail-request__action {
   flex: 1 1 96px;
   min-height: 44px;
+  white-space: nowrap;
+}
+
+.messages .mail-request__action--wide {
+  flex-basis: 100%;
 }
 
 .messages :is(.mail-request__refusal, .messages__refusal) {

@@ -118,8 +118,8 @@ describe("the invitation's card", () => {
       "Your main yard moves at once, for 10,000,000 of each resource (your Shiny is locked). " +
         "Your outposts stay yours, and wild monsters claim your old spot. It cannot be undone.",
     );
-    expect(invitePayLabel(INVITE_PRICE, "resources")).toBe("Pay 15M of each");
-    expect(invitePayLabel(LEGACY_INVITE_PRICE, "shiny")).toBe("Pay 1,200 Shiny");
+    expect(invitePayLabel(INVITE_PRICE, "resources")).toBe("15M of each");
+    expect(invitePayLabel(LEGACY_INVITE_PRICE, "shiny")).toBe("1,200 Shiny");
   });
 });
 
