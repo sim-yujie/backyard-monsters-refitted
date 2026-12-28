@@ -275,6 +275,30 @@ describe.skipIf(!dbName)("loot out of a main yard's producers, on a real databas
     expect(await bankOf(homeSaveId)).toEqual(credited);
   });
 
+  test("one the server could not land in its two minutes: the defender loses nothing, the monsters flung are spent once (owner, 28 Dec 2026)", async () => {
+    const past = now() - 600;
+    await reset(500);
+    await sql(`UPDATE bym.save SET monsters = ? WHERE basesaveid = ?`, [JSON.stringify({ housed: { C4: 12, C1: 4 } }), homeSaveId]);
+    await startAttack(past);
+    await leaveAttack(past);
+    const outcomes = [(await finalise()).status, (await finalise()).status];
+    expect(outcomes).toEqual(["stale", "none"]);
+
+    const [yard] = await sql(`SELECT attackid, damage, buildinghealthdata FROM bym.save WHERE basesaveid = ?`, [yardSaveId]);
+    expect(yard).toEqual({ attackid: 0, damage: 0, buildinghealthdata: {} });
+    expect(await heldNow()).toEqual(each(HELD));
+    expect(await bankOf(yardSaveId)).toEqual(each(500));
+    expect(await bankOf(homeSaveId)).toEqual(each(0));
+    const [home] = await sql(`SELECT monsters FROM bym.save WHERE basesaveid = ?`, [homeSaveId]);
+    expect(home!.monsters.housed).toEqual({ C4: 0, C1: 4 });
+    // The page's own save, back too late, lands nothing and is told.
+    const late = await finalSave(3_200);
+    expect(late).toMatchObject({ alreadysaved: 1, landedbattle: { calledoff: 1, sent: 12, lost: 12 } });
+    expect(await bankOf(yardSaveId)).toEqual(each(500));
+    // The owner may use the yard again at once.
+    expect((await collectAll()).status).toBe(200);
+  });
+
   test("the same save sent twice, at once and again later, empties them once", async () => {
     const [one] = await Promise.allSettled([finalSave(), finalSave()]);
     const again = await finalSave();
@@ -303,9 +327,9 @@ describe.skipIf(!dbName)("loot out of a main yard's producers, on a real databas
   });
 
   test("collected between the battle and its landing (the window over): the bank pays, nothing is made or lost", async () => {
-    // An attack whose window has closed no longer locks the yard.
-    await startAttack(now() - 3_600);
-    await leaveAttack(now() - 3_600);
+    // An attack whose window has closed no longer locks the yard; it has two minutes more to land.
+    await startAttack(now() - 500);
+    await leaveAttack(now() - 500);
     duringReplay = async () => {
       expect((await collectAll()).status).toBe(200);
       expect(await bankOf(yardSaveId)).toEqual(each(HELD));
@@ -322,8 +346,8 @@ describe.skipIf(!dbName)("loot out of a main yard's producers, on a real databas
   test("collected at the same moment as the landing: whichever is first, nothing is made or lost", async () => {
     for (let round = 0; round < 4; round += 1) {
       await reset(0);
-      await startAttack(now() - 3_600);
-      await leaveAttack(now() - 3_600);
+      await startAttack(now() - 500);
+      await leaveAttack(now() - 500);
       let collecting: Promise<unknown> = Promise.resolve();
       duringReplay = async () => {
         collecting = collectAll();

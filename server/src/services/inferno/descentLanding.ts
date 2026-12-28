@@ -17,7 +17,8 @@ import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
 import { recordAchievementEvents } from "../achievements/events.js";
 import { awardLootPoints } from "../base/combat/lootPoints.js";
-import { MAX_CHECKPOINT_TICK, checkpointSession, parseFlingLog } from "../base/attackCheckpoint.js";
+import { checkpointSession, parseFlingLog } from "../base/attackCheckpoint.js";
+import { noteLandedBattle } from "../base/landedBattle.js";
 import type { AbandonedOutcome } from "../base/combat/abandonedAttack.js";
 import { flungInLog, recordMonsterUsage } from "../stats/monsterUsage.js";
 import { replayAbandonedInWorker } from "../base/combat/replayRunner.js";
@@ -29,6 +30,7 @@ import { battleReplayInput, battleTick } from "../base/combat/battle.js";
 import { championsAfterAttack, championsAfterBattle } from "../base/combat/attackerRow.js";
 import { championsAfterLessons } from "../base/combat/championBrain.js";
 import { recordBattleMismatches, replayBattleForSave } from "../base/combat/saveBattle.js";
+import { keepDeferredSave } from "../base/deferredSave.js";
 import { startedOnOldPage, stampOf } from "../base/combat/rulesStamp.js";
 import { creditableMR1Loot, mr1TribePool } from "../maproom/v1/mr1TribeRules.js";
 import {
@@ -89,8 +91,8 @@ type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
  * `attackResultPendingErr` and the session is kept for a resent save, as for
  * a Map Room 1 tribe. An attack left without a final save lands from its last
  * checkpoint, through this same landing (`landDescentFromCheckpoint`,
- * `finaliseRowlessAttack.ts`; owner, 2 Nov 2026), its battle fought on to its
- * natural end (owner's fix A, patch 10.2). A final save that comes after its
+ * `finaliseRowlessAttack.ts`; owner, 2 Nov 2026) as far as
+ * its battle had got. A final save that comes after its
  * attack has landed (a phone that slept through the fight, or a copy of a
  * save that landed) is told it is saved, with that landing's `descent`
  * (`alreadySaved`, `landedResult.ts`), not refused.
@@ -368,9 +370,8 @@ const writeDescentLanding = async (
 
 /**
  * The replay input for a Descent attack: the log cut to what the attack can
- * do (`descentFightableLog`), over the yard as an Inferno yard, to `tick`, or
- * with `fightOn` on to the battle's natural end. Shared by the save and the
- * finaliser.
+ * do (`descentFightableLog`), over the yard as an Inferno yard, to `tick`.
+ * Shared by the save and the finaliser.
  */
 const descentReplayInput = (
   user: User,
@@ -378,8 +379,7 @@ const descentReplayInput = (
   yard: Save,
   log: FlingLog,
   tick: number,
-  left: boolean | undefined,
-  fightOn = false
+  left: boolean | undefined
 ) => {
   const { session } = descent;
   return battleReplayInput({
@@ -397,7 +397,6 @@ const descentReplayInput = (
     attacker: { ...user.save!, catapult: 0, siege: null } as never,
     tick,
     left,
-    ...(fightOn && { fightOn }),
     // From yard 7 the fight burns surface monsters (WP 1.21), as the client's does.
     descentYard: descentIndexOf(String(yard.baseid))! + 1,
   });
@@ -424,7 +423,9 @@ const descentBattle = async (
   if (!input) return null;
 
   const base = { baseid: String(saveData.baseid), rowless: "descent" as const };
-  const fought = await replayBattleForSave(ctx, user, base, input, "the finaliser lands it from its checkpoint");
+  const fought = await replayBattleForSave(ctx, user, base, input, "the finaliser lands it from its checkpoint", (arrivedAt) =>
+      keepDeferredSave({ kind: "descent", baseid: String(saveData.baseid), flingerCapacity: descent.flingerCapacity }, session, saveData, arrivedAt)
+    );
   const battle: DescentBattle = { ...fought, log: input.log };
 
   // Where the save disagrees with it: flagged, and under
@@ -458,12 +459,8 @@ const descentBattle = async (
  * beaten only if the battle beat it, its damage and loot, and the Descent's
  * counter.
  *
- * The battle is fought on to its natural end (owner's fix A, patch 10.2, as
- * `landMR1TribeFromCheckpoint`): only what the checkpoint's log flung, never
- * a new drop, until the yard falls, every flung monster is dead or home, or
- * the countdown runs out (`AbandonedInput.fightOn`). It used to stop at the
- * moment the attacker was last seen, which for a phone put to sleep mid-fight
- * is the moment it slept, while the woken phone plays the same battle on.
+ * The battle stops at the moment the attacker was last seen, the checkpoint's
+ * tick: what it would still have won is lost (owner, 28 Dec 2026).
  *
  * With `replay` false (a replay that keeps
  * failing) there is no battle: the flung monsters are spent all the same and
@@ -485,11 +482,12 @@ export const landDescentFromCheckpoint = async (
 
   let battle: DescentBattle | null = null;
   if (replay && descent.session.entryHoused) {
-    // The checkpoint's tick is no cap: the battle is the log's, fought to its end.
-    const input = descentReplayInput(user, descent, served.yard, checkpoint.flinglog, MAX_CHECKPOINT_TICK, true, true);
+    // Up to the moment the attacker was last seen, and no further.
+    const input = descentReplayInput(user, descent, served.yard, checkpoint.flinglog, checkpoint.tick, checkpoint.saved !== "ended");
     if (input) battle = { ...(await replayAbandonedInWorker(input)), log: input.log };
   }
 
+  await noteLandedBattle(checkpoint, battle);
   return writeDescentLanding(
     user,
     descent,

@@ -76,6 +76,8 @@ mock.module("../../../server.js", () => ({
   postgres: { em },
   redis: {
     get: async () => null,
+    mget: async (...keys: string[]) => keys.map(() => null),
+    set: async () => "OK",
     setex: async (key: string) => {
       sessionKeys.push(key);
       return "OK";

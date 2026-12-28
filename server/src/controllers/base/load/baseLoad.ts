@@ -73,7 +73,8 @@ import { getChatChannel, getOrCreateChatToken } from "../../../chat/chatChannels
 import { getAllianceData } from "../../../services/alliance/allianceData.js";
 import { cellRelationship, findRelationships } from "../../../services/alliance/relationships.js";
 import { INFERNO_CHAT_CHANNEL, countryChannelFor } from "../../../config/ChatConfig.js";
-import { finaliseBeforeLoad } from "../../../services/base/finaliseAttack.js";
+import { finaliseBeforeLoad, finaliseExpiredOnBase } from "../../../services/base/finaliseAttack.js";
+import { startOnceLanded } from "../../../services/base/ownAttacks.js";
 import { requirePageRules, requirePageStats, stampForLog, stampOf, statsStampOf } from "../../../services/base/combat/rulesStamp.js";
 import { infernoConfig } from "../../../config/InfernoConfig.js";
 import { quietLoginOn } from "../../../config/QuietLoginConfig.js";
@@ -144,11 +145,12 @@ const ownCoinsOnLoad = async (
   }
 };
 
+type BaseLoadRequest = ReturnType<typeof BaseLoadSchema.parse>;
+
 export const baseLoad: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
-  const { baseid, type, mapversion: requestedVersion, attackData, screen, smartmoves, shields } = BaseLoadSchema.parse(
-    ctx.request.body
-  );
+  const request: BaseLoadRequest = BaseLoadSchema.parse(ctx.request.body);
+  const { baseid, type } = request;
 
   // The Flash Inferno's modes are gone: the Inferno loads through `/bm/inferno/*` (WP 7.1).
   if (INFERNO_MODES.has(type)) refuseOldInferno(ctx, user, `load ${type}`);
@@ -171,13 +173,32 @@ export const baseLoad: KoaController = async (ctx) => {
 
   // An attack the player left without saving is finished before anything
   // below reads a row it writes — the player's own save above all — so their
-  // yard shows its monsters spent and its bombs paid for, and a new attack
-  // cannot fling them again (issue #138, `finaliseAttack.ts`).
-  if (type === BaseMode.BUILD || ATTACK_MODES.has(type)) {
-    await finaliseBeforeLoad(user.userid, type, baseid, attacking);
-    // So is an Inferno player attack they left (`infernoPlayerFinalise.ts`).
-    if (infernoConfig.enabled) await closeInfernoPlayerAttacksOf(user.userid, type, attacking);
+  // yard shows its monsters spent and its bombs paid for (issue #138). A new
+  // attack waits until every one of them has landed (`ownAttacks.ts`), and
+  // lands the target's own last attack first.
+  if (attacking) {
+    return startOnceLanded(user.userid, type, async () => {
+      await finaliseExpiredOnBase(baseid);
+      await serveLoad(ctx, request, attacking, oldPageLog);
+    });
   }
+  if (type === BaseMode.BUILD) {
+    await finaliseBeforeLoad(user.userid, type);
+    // So is an Inferno player attack they left (`infernoPlayerFinalise.ts`).
+    if (infernoConfig.enabled) await closeInfernoPlayerAttacksOf(user.userid, type, false);
+  }
+  await serveLoad(ctx, request, attacking, oldPageLog);
+};
+
+/** The load itself, once `baseLoad` has settled what the player's last attacks left. */
+const serveLoad = async (
+  ctx: Parameters<KoaController>[0],
+  request: BaseLoadRequest,
+  attacking: boolean,
+  oldPageLog: Parameters<typeof validateAttack>[3]
+): Promise<void> => {
+  const user: User = ctx.authUser;
+  const { baseid, type, mapversion: requestedVersion, attackData, screen, smartmoves, shields } = request;
 
   await postgres.em.populate(user, ["save"]);
 

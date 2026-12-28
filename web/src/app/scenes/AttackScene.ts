@@ -4,7 +4,8 @@ import { tutTarget, TutTarget } from "@/game/guide/targets";
 import { Container } from "pixi.js";
 import { logout } from "@/api/auth";
 import { loadAttackOn } from "@/api/base";
-import { ApiError, NetworkError } from "@/api/http";
+import { tellAttackLeft } from "@/game/attack/tellAttackLeft";
+import { ApiError, NetworkError, getAuthToken } from "@/api/http";
 import { isNewVersionRefusal } from "@/api/rulesStamp";
 import type { BaseLoadResponse, Resources } from "@/api/types";
 import { clockReading, formatClock } from "@/game/attack/attackClock";
@@ -506,8 +507,13 @@ export class AttackScene implements Scene {
     let response: BaseLoadResponse;
     try {
       if (this.isolated && !target.load) throw new Error("The event battle did not load.");
+      const token = getAuthToken();
       response = target.load ?? (await loadAttackOn(target));
-      if (this.context !== context) return;
+      if (this.context !== context) {
+        // Left while it loaded: the attack has started, so the server is told it is over.
+        void tellAttackLeft({ ...target, load: response }, token);
+        return;
+      }
     } catch (caught) {
       if (this.context !== context) return;
       if (caught instanceof ApiError && caught.isAuthFailure) {

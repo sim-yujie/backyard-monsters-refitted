@@ -88,6 +88,13 @@ const FINAL_REASONS = new Set([
   "flingOverRoom",
 ]);
 
+/**
+ * Refusals that say the attack is over: the server landed it while this page
+ * was away, or it was opened again elsewhere. The battle on screen stops, and
+ * its final save is answered with what really landed (owner, 28 Dec 2026).
+ */
+const OVER_REASONS = new Set(["expired", "no-session", "wrong-attacker", "stale-attack"]);
+
 const refusalReason = (caught: unknown): string | null => {
   if (!(caught instanceof ApiError)) return null;
   const data = caught.details?.data;
@@ -169,6 +176,7 @@ export const createCheckpointPlugin = (deps: CheckpointPluginDeps = {}): AttackP
           const reason = refusalReason(caught);
           if (reason && FINAL_REASONS.has(reason)) {
             stopped = true;
+            if (OVER_REASONS.has(reason)) session.leave();
             return;
           }
           // Lost, hung or refused for now: try again shortly.

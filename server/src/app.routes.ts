@@ -87,6 +87,7 @@ import { baseLoad } from "./controllers/base/load/baseLoad.js";
 import { baseSave } from "./controllers/base/save/baseSave.js";
 import { updateSaved } from "./controllers/base/save/updateSaved.js";
 import { attackCheckpoint } from "./controllers/base/attackCheckpoint.js";
+import { leaveAttackRoute } from "./controllers/base/leaveAttack.js";
 import { migrateBase } from "./controllers/maproom/v2/migrateBase.js";
 import { randomMove } from "./controllers/maproom/v2/randomMove.js";
 import { migrateToFriend, rejectMigrateToFriend } from "./controllers/maproom/v2/migrateToFriend.js";
@@ -269,6 +270,8 @@ router.post("/base/migratetofriend", verifyUserAuth, verifyAccountStatus, logReq
 router.post("/base/rejectmigratetofriend", verifyUserAuth, verifyAccountStatus, logRequest, rejectMigrateToFriend);
 // Every few seconds during a web attack, so it is not echoed by logRequest (issue #138).
 router.post("/base/checkpoint", verifyUserAuth, attackCheckpoint);
+// The attack page left with no result to save: its yard is free at once.
+router.post("/base/leave", verifyUserAuth, leaveAttackRoute);
 
 /**  ────────────────────────────────────────────────
 * 📦 Map Room 1 / Inferno
