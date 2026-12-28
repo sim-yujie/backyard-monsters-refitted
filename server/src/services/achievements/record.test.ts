@@ -303,7 +303,7 @@ describe("recordAchievements", () => {
 
     expect(calls.find).toEqual([{ baseid: { $in: ["901"] }, userid: 2503, type: "outpost" }]);
     // Only the columns that say what stands there now, not the whole outpost row.
-    expect(calls.findOptions).toEqual([{ fields: ["type", "buildingdata", "buildinghealthdata", "savetime", "yardclock"] }]);
+    expect(calls.findOptions).toEqual([{ fields: ["type", "buildingdata"] }]);
     // 2 + 3 + 4 standing; the event's Block is already one of them.
     expect(stored(main).s.blocksbuilt).toBe(9);
     // An outpost owned: most first outposts are camps (§8).

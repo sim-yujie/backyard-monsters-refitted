@@ -39,6 +39,8 @@ export const LONGEST_ATTACK_WINDOW_SECONDS = attackWindowSeconds(true);
 /** An attack as the defender's row records it (`AttackDetails`). */
 export interface RecordedAttackStart {
   starttime: number;
+  /** The second the yard was settled at for it (`settleAndClaim.ts`), when it lands by the yard clock. */
+  asof?: number;
   /** Set when Declare War ran for the attacker; absent otherwise. */
   declarewar?: boolean;
 }

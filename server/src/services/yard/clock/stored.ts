@@ -1,5 +1,5 @@
 import type { BuildingData } from "../../../types/BuildingData.js";
-import { fromLegacy, withoutTimers } from "./legacy.js";
+import { clockAnchor, fromLegacy, withoutTimers } from "./legacy.js";
 import type { ClockBuilding, ClockRepair, ClockJob, ClockYard, LegacyYard, PausedJob } from "./types.js";
 
 /**
@@ -43,11 +43,15 @@ const timersOf = ({ job, queued, hp, repair }: ClockBuilding): StoredTimers | nu
  * The clock to store beside a row's old fields.
  *
  * @param row - The row as it is being written.
- * @param now - Used only for a row with no usable `savetime`.
  * @param write - This write's own number.
+ * @returns Null for a row that says no second its countdowns count from
+ *   ({@link clockAnchor}): until it is saved they start at whatever moment it
+ *   is read, and a stored second would run them down.
  */
-export const storedClockOf = (row: LegacyYard, now: number, write: number): StoredClock => {
-  const clock = fromLegacy(row, now);
+export const storedClockOf = (row: LegacyYard, write: number): StoredClock | null => {
+  const from = clockAnchor(row);
+  if (from === null) return null;
+  const clock = fromLegacy(row, from);
   const b: Record<string, StoredTimers> = {};
   for (const [key, building] of Object.entries(clock.buildings)) {
     const timers = building && typeof building === "object" ? timersOf(building) : null;
@@ -59,6 +63,26 @@ export const storedClockOf = (row: LegacyYard, now: number, write: number): Stor
     if (end !== null && (next === null || end < next)) next = end;
   }
   return { v: CLOCK_VERSION, w: write, next, b };
+};
+
+/** The columns a clock is worked out from. */
+export const TIMER_COLUMNS = ["buildingdata", "buildinghealthdata", "savetime"] as const;
+
+/**
+ * A clock on its way to the database, for a write that sets only some of the
+ * columns it was worked out from. `of` holds the others as this request read
+ * them: the trigger stores the clock only if the row still has exactly those,
+ * and takes `of` off (`20270210_AddYardClock`). Otherwise another request
+ * changed them in between, and the clock would be of a row that never was.
+ */
+export const clockForWrite = (
+  clock: StoredClock | null,
+  row: LegacyYard,
+  written: Readonly<Record<string, unknown>>
+): (StoredClock & { of?: Record<string, unknown> }) | null => {
+  const left = TIMER_COLUMNS.filter((column) => !(column in written));
+  if (!clock || left.length === 0) return clock;
+  return { ...clock, of: Object.fromEntries(left.map((column) => [column, row[column] ?? null])) };
 };
 
 /** A stored clock this code can trust, or null. */

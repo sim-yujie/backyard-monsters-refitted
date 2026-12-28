@@ -5,9 +5,7 @@ import { MapRoomVersion } from "../../enums/MapRoom.js";
 import { postgres } from "../../server.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
-import { yardClockConfig } from "../../config/YardClockConfig.js";
-import { catchUpAttackedOutpost, catchUpLockedYard } from "../../controllers/yard/yardAction.js";
-import { notifyAndCount } from "../notifications/notifications.js";
+import { catchUpLockedYard } from "../../controllers/yard/yardAction.js";
 import { finishEndedTimers } from "../base/advanceBuildingTimers.js";
 import { isAttackActive } from "../base/isAttackActive.js";
 import { ownYardsInReach } from "../maproom/v2/ownYardsInReach.js";
@@ -97,23 +95,6 @@ const applyArmy = (row: Save, owner: ArmyOwner, now: number): QuestEvents => {
 };
 
 /**
- * With `YARD_CLOCK_ATTACKS` on, a defending outpost gets the full catch-up a
- * main yard gets, and its owner is told what finished. The silent comparison
- * counts it as a catch-up then, no longer as an attack's start.
- *
- * @returns Whether it did; if not, the caller goes the old way.
- */
-const settleAttackedOutpost = async (outpost: Save): Promise<boolean> => {
-  if (!yardClockConfig.attacks) return false;
-  const settled = await catchUpAttackedOutpost(postgres.em, outpost);
-  if (!settled) return false;
-  if (settled.completed.length > 0) {
-    await notifyAndCount(postgres.em, settled.ownerId, String(outpost.baseid), "jobs", settled.completed);
-  }
-  return true;
-};
-
-/**
  * Attack entry (`baseModeAttack`): catches up and writes the defender and the
  * attacker's own yards that can be in the roster, and says what each of the
  * attacker's yards housed then (`entryHoused`, kept in the attack session).
@@ -121,7 +102,7 @@ const settleAttackedOutpost = async (outpost: Save): Promise<boolean> => {
  * - The defender's main yard gets the full locked catch-up its owner's load
  *   would give it; a defending outpost, its monsters, and the buildings whose
  *   countdown has ended stand finished, so its towers fight (report 135);
- *   with `YARD_CLOCK_ATTACKS` on, the full catch-up ({@link settleAttackedOutpost}).
+ *   with `settled`, nothing here: the claim does it (`settleAndClaim.ts`).
  * - The attacker's main yard gets the full locked catch-up, unless someone is
  *   attacking it right now (their save owns the row): then it is only
  *   measured. Every outpost of theirs whose own flinger reaches the target
@@ -146,6 +127,7 @@ export const catchUpArmiesForAttack = async ({
   cell,
   mapversion,
   keepShields = false,
+  settled = false,
 }: {
   user: User;
   defender: Save;
@@ -153,6 +135,8 @@ export const catchUpArmiesForAttack = async ({
   mapversion?: MapRoomVersion;
   /** Leave outposts whose shield is up out of the roster (desk card pvp-war1, `shieldedYards.ts`). */
   keepShields?: boolean;
+  /** The defender is caught up as the attack claims it (`YARD_CLOCK_ATTACKS`), not here. */
+  settled?: boolean;
 }): Promise<{
   defender: Save;
   entryHoused: EntryHoused | undefined;
@@ -165,10 +149,10 @@ export const catchUpArmiesForAttack = async ({
   let defenderHatched: QuestEvents = {};
   const attackerHatched: QuestEvents[] = [];
 
-  if (defender.type === BaseType.MAIN) {
+  if (settled) {
+    // Nothing yet.
+  } else if (defender.type === BaseType.MAIN) {
     ({ save: target } = await catchUpLockedYard(postgres.em, defender));
-  } else if (defender.type === BaseType.OUTPOST && (await settleAttackedOutpost(defender))) {
-    // Caught up in full, as a main yard is: nothing more to do.
   } else if (defender.type === BaseType.OUTPOST) {
     const owner = await postgres.em.findOne(
       Save,

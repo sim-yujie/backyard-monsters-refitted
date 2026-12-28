@@ -70,7 +70,7 @@ describe("the stored clock", () => {
     for (let seed = 1; seed <= 300; seed++) {
       const rand = seeded(seed);
       const row = generate(rand);
-      const stored = trustedClock(JSON.parse(JSON.stringify(storedClockOf(row as never, T0, seed))));
+      const stored = trustedClock(JSON.parse(JSON.stringify(storedClockOf(row as never, seed))));
       expect(stored).not.toBeNull();
       const yard = fromLegacy(row as never, T0);
       expect(fromStored(row as never, stored!)).toEqual(yard);

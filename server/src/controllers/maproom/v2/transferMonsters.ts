@@ -1,5 +1,5 @@
 import z from "zod";
-import { LockMode, type EntityManager } from "@mikro-orm/core";
+import type { EntityManager } from "@mikro-orm/core";
 
 import type { KoaController } from "../../../utils/KoaController.js";
 import { postgres } from "../../../server.js";
@@ -19,6 +19,7 @@ import { catchUpTransferYards } from "../../../services/yard/armies.js";
 import { recordUserQuestEvents } from "../../../services/quests/record.js";
 import type { QuestEvents } from "../../../services/quests/state.js";
 import { isAttackActive } from "../../../services/base/isAttackActive.js";
+import { lockYards } from "../../../services/base/lockYards.js";
 import { readAttackSession } from "../../../services/base/attackSessionStore.js";
 import { jsonField } from "../../../schemas/jsonField.js";
 import { highestAcademyLevels, housingCapacityNow, housingExpansionActive } from "../../../services/yard/housing.js";
@@ -127,13 +128,7 @@ export const transferMonsters: KoaController = async (ctx) => {
   await postgres.em.populate(currentUser, ["save"]);
 
   const hatched = await postgres.em.transactional(async (em) => {
-    // The main yard's row first, then the two yards in id order, as every
-    // route that touches more than one of a player's yards locks them.
-    const mainId = currentUser.save?.basesaveid;
-    const yardIds = [...new Set([fromBase.basesaveid, toBase.basesaveid])].sort((a, b) => a - b);
-
-    for (const basesaveid of mainId ? [mainId, ...yardIds.filter((id) => id !== mainId)] : yardIds)
-      await em.findOne(Save, { basesaveid }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
+    await lockYards(em, [currentUser.save?.basesaveid, fromBase.basesaveid, toBase.basesaveid]);
 
     if (fromBase.saveuserid !== currentUser.userid || toBase.saveuserid !== currentUser.userid)
       throw permissionErr();

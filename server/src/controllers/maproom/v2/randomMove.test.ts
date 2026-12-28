@@ -302,6 +302,7 @@ describe("randomMove", () => {
     sessionReads.length = 0;
     expect((await run()).ok).toBe(true);
     expect(saveFinds).toEqual([
+      { fields: ["basesaveid"], orderBy: { basesaveid: "asc" }, lockMode: LockMode.PESSIMISTIC_WRITE, disableIdentityMap: true },
       {
         fields: ["basesaveid", "baseid", "attackid", "attacks"],
         lockMode: LockMode.PESSIMISTIC_WRITE,

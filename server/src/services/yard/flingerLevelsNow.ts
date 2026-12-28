@@ -79,14 +79,14 @@ export const flingerClocksNow = async (
     Save,
     { baseid: { $in: unique } },
     {
-      fields: ["baseid", "type", "flingerdata", "savetime", "flinger", "yardclock"],
+      fields: ["baseid", "type", "flingerdata", "savetime", "flinger", "yardclock", "attackid", "attacks"],
       disableIdentityMap: true,
     },
   );
 
   const missing = rows.filter((row) => !flingerDataSave(row.flingerdata, row)).map((row) => row.baseid);
   const fallback = missing.length ? await postgres.em.find(Save, { baseid: { $in: missing } }, {
-    fields: ["baseid", "type", "flinger", "buildingdata", "buildinghealthdata", "savetime", "yardclock"],
+    fields: ["baseid", "type", "flinger", "buildingdata", "buildinghealthdata", "savetime", "yardclock", "attackid", "attacks"],
     disableIdentityMap: true,
   }) : [];
   const whole = new Map(fallback.map((row) => [row.baseid, row]));

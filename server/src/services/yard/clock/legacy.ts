@@ -25,11 +25,14 @@ const FIELD_OF: Record<JobKind, "cU" | "cB" | "cF"> = { upgrade: "cU", build: "c
  * `createtime` without one, else `now` (a yard never saved has no time to
  * replay), and never later than `now`.
  */
-export const clockStart = (row: LegacyYard, now: number): number => {
+export const clockStart = (row: LegacyYard, now: number): number => Math.min(clockAnchor(row) ?? now, now);
+
+/** The second the row itself gives for {@link clockStart}, or null. */
+export const clockAnchor = (row: LegacyYard): number | null => {
   const saved = Number(row.savetime);
-  if (Number.isFinite(saved) && saved > 0) return Math.min(saved, now);
+  if (Number.isFinite(saved) && saved > 0) return saved;
   const made = row.type === BaseType.INFERNO ? Number(row.createtime) : 0;
-  return Number.isFinite(made) && made > 0 ? Math.min(made, now) : now;
+  return Number.isFinite(made) && made > 0 ? made : null;
 };
 
 /** A building's entry without its timers and health, which the clock keeps in fields of its own. */

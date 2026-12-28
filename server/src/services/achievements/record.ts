@@ -9,7 +9,6 @@ import { tribeOfBase } from "../goals/counters.js";
 import { recordNotifications } from "../notifications/notifications.js";
 import { evaluateAchievements, type AchievementEvents, type AchievementView } from "./evaluate.js";
 import { readPast } from "./past.js";
-import { buildingsNow, type TimedRow } from "../yard/yardNow.js";
 import { needsBackfill, needsPast, readAchievements, type Achievements, type AchievementsSave } from "./state.js";
 
 /**
@@ -174,7 +173,8 @@ const mr1KozuDestroyed = async (em: EntityManager, main: ViewSave): Promise<bool
 /**
  * The `buildingdata` of each outpost the player owns, for the backfill (§8).
  * The outpost the request acts on is taken as it stands now (this request's
- * build included), the others as stored.
+ * build included), the others as stored: what finished there since is counted
+ * when that outpost is caught up, and would count twice if it were read here.
  */
 const outpostBuildings = async (
   em: EntityManager,
@@ -189,10 +189,10 @@ const outpostBuildings = async (
       ? await em.find(
           Save,
           { baseid: { $in: others }, userid: main.userid, type: BaseType.OUTPOST },
-          { fields: ["type", "buildingdata", "buildinghealthdata", "savetime", "yardclock"] }
+          { fields: ["type", "buildingdata"] }
         )
       : [];
-  return [...(current ? [current] : []), ...rows].map((row) => buildingsNow(row as TimedRow));
+  return [...(current ? [current] : []), ...rows].map((row) => row.buildingdata);
 };
 
 /**

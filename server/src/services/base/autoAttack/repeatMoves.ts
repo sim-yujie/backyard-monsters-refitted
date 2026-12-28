@@ -13,6 +13,7 @@ import { highestAcademyLevels, housingCapacityNow, housingExpansionActive } from
 import { countsOf } from "../../yard/attackRoster.js";
 import { readAttackSession } from "../attackSessionStore.js";
 import { isAttackActive } from "../isAttackActive.js";
+import { lockYards } from "../lockYards.js";
 import { yardsUnderAttack } from "../yardUnderAttack.js";
 import { planMoves, type Counts, type MovePlan, type PlanYard, type YardMove } from "./movePlan.js";
 import { shieldedOutpostsAmong, type ShieldedYard } from "../../maproom/v2/shieldedYards.js";
@@ -269,7 +270,7 @@ interface NamedYards {
 
 /**
  * Locks the player's main yard and the yards `baseids` names, as every
- * multi-yard route does (main yard first, then by save id), and reads them
+ * multi-yard route does (by save id, `lockYards.ts`), and reads them
  * afresh. No other yard is read or locked, so a Repeat with moves costs the
  * same however many outposts the player owns (fix B, 17 Dec 2026): a player
  * with 1,000 outposts paid for catching up, asking Redis about and diffing
@@ -283,11 +284,18 @@ interface NamedYards {
  * @returns The locked rows, or null when the main yard is gone.
  */
 const lockNamedYards = async (em: EntityManager, user: User, baseids: readonly string[]): Promise<NamedYards | null> => {
-  const main = await em.findOne(
-    Save,
-    { basesaveid: user.save!.basesaveid },
-    { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
-  );
+  const mainId = user.save!.basesaveid;
+  const named = [...new Set(baseids)];
+  // The player's own that are older than their main yard are locked before it, the rest after (`lockYards.ts`).
+  const older =
+    named.length === 0
+      ? []
+      : await em.find(
+          Save,
+          { baseid: { $in: named }, saveuserid: user.userid, basesaveid: { $lt: mainId } },
+          { fields: ["basesaveid"], disableIdentityMap: true },
+        );
+  const main = (await lockYards(em, [mainId, ...older.map((row) => row.basesaveid)])).get(mainId);
   if (!main) return null;
   const listed = new Set(outpostIdsOf(main));
   const ids = [...new Set(baseids)].filter((baseid) => baseid !== main.baseid && listed.has(baseid));

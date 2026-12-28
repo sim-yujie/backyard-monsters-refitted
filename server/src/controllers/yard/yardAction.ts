@@ -2,6 +2,7 @@ import { LockMode, type EntityManager } from "@mikro-orm/core";
 import type z from "zod";
 import { Save } from "../../database/models/save.model.js";
 import type { User } from "../../database/models/user.model.js";
+import { lockYards, yardIdOf } from "../../services/base/lockYards.js";
 import { emitLevelChange } from "../../chat/levelChangeBus.js";
 import { BaseType } from "../../enums/Base.js";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
@@ -447,12 +448,14 @@ export const applyOutcome = (save: Save, user: User, outcome: YardOutcome<unknow
  * on. The transaction's fork shares the request's identity map, so `refresh`
  * is what makes the read come from the locked row rather than from whatever
  * this request already held.
+ *
+ * @param outpostId - An outpost to lock with it, in the one order (`lockYards.ts`).
  */
-const lockMainYard = async (em: EntityManager, user: User): Promise<Save> => {
+const lockMainYard = async (em: EntityManager, user: User, outpostId: number | null = null): Promise<Save> => {
   const basesaveid = user.save?.basesaveid;
   if (basesaveid == null) throw notMainYardErr();
 
-  const save = await lockRow(em, basesaveid);
+  const save = (await lockYards(em, [basesaveid, outpostId])).get(basesaveid);
 
   if (!save || save.type !== BaseType.MAIN || save.userid !== user.userid) throw notMainYardErr();
   if (isAttackActive(save)) throw yardUnderAttackErr();
@@ -479,8 +482,8 @@ export interface OwnYard {
 
 /**
  * Locks the yard a request acts on: the caller's main yard, or, when `baseid`
- * names another yard, the main yard first and then that outpost, which must
- * be one of the caller's own Map Room 2 outposts: listed in the main yard's
+ * names another yard, the main yard and that outpost together, in the one
+ * order yards are locked in (`lockYards.ts`). The outpost must be one of the caller's own Map Room 2 outposts: listed in the main yard's
  * `outposts`, owned by the caller, in the main yard's world and not a Map
  * Room 3 structure (`403 notYourYard` otherwise). `409 underAttack` while
  * either row is being attacked: an attack on an outpost loots the main pool
@@ -498,7 +501,12 @@ export const lockOwnYard = async (
   user: User,
   baseid?: string
 ): Promise<OwnYard> => {
-  const main = await lockMainYard(em, user);
+  // Only the caller's own row is waited for, never one they merely name.
+  const outpostId =
+    baseid === undefined || baseid === String(user.save?.baseid)
+      ? null
+      : await yardIdOf(em, { baseid, saveuserid: user.userid, type: BaseType.OUTPOST });
+  const main = await lockMainYard(em, user, outpostId);
   if (baseid === undefined || baseid === String(main.baseid)) {
     return { save: main, main, outpost: null, inferno: null };
   }
@@ -510,11 +518,7 @@ export const lockOwnYard = async (
   const listed = (main.outposts ?? []).some(([, , id]) => String(id) === baseid);
   if (!listed) throw notYourYardErr();
 
-  const outpost = await em.findOne(
-    Save,
-    { baseid },
-    { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
-  );
+  const outpost = outpostId === null ? null : await em.findOne(Save, { basesaveid: outpostId });
   if (
     !outpost ||
     outpost.type !== BaseType.OUTPOST ||
@@ -708,8 +712,10 @@ export const catchUpLockedOutpost = async (
 /**
  * Brings an outpost up to now on rows the caller has locked, whoever is
  * asking: what finished is paid to `main`, its owner's main yard. Not flushed.
- * For an outpost about to be attacked ({@link catchUpAttackedOutpost}) or
- * given away (`migrateToFriend.ts`).
+ * For an outpost about to be attacked (`settleAndClaim.ts`), taken over
+ * (`takeoverCell.ts`) or given away (`migrateToFriend.ts`). The owner's main
+ * yard may be under attack itself: their outpost income is then left for
+ * later, as `autobankOwner` leaves it.
  *
  * @returns What finished.
  */
@@ -729,36 +735,39 @@ export const settleLockedOutpost = async (
 };
 
 /**
- * An outpost brought up to now as an attack on it starts
- * (`YARD_CLOCK_ATTACKS`, W1 and W2 of `docs/design/yard-clock.md`), as its
- * owner's own load would: repairs done, and what finished paid to the owner it
- * has at this moment, on their locked main row (points, the board, quests,
- * achievements). Unlike {@link catchUpLockedOutpost} it does not ask whether
- * the owner may act: their main yard may be under attack itself. Their outpost
- * income is then left for later, as `autobankOwner` leaves it.
+ * {@link settleLockedOutpost} for all of a player's outposts at once, as they
+ * are about to be deleted (`randomMove.ts`): the income and the player's
+ * records are worked out once, the yards a few at a time, since a player can
+ * own 1,000. The main yard is locked and not under attack. Flushed.
  *
- * @returns What finished and whose it was, or null when the row could not be
- *   caught up (no owner's main yard, or already attacked): it is as it was.
+ * @returns What finished on each outpost, by `baseid`.
  */
-export const catchUpAttackedOutpost = async (
-  em: EntityManager,
-  outpost: Save
-): Promise<{ completed: CompletedJob[]; ownerId: number } | null> =>
-  countAfterCommit(() => em.transactional(async (tx) => {
-    const main = await tx.findOne(
-      Save,
-      { saveuserid: outpost.saveuserid, type: BaseType.MAIN },
-      { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
-    );
-    const locked = await lockRow(tx, outpost.basesaveid);
-    if (!main || !locked || locked.type !== BaseType.OUTPOST || locked.mapversion === MapRoomVersion.V3) return null;
-    // Taken over, or attacked, since the caller read it.
-    if (locked.saveuserid !== main.saveuserid || isAttackActive(locked)) return null;
+export const settleOutpostsLeft = async (
+  tx: EntityManager,
+  main: Save,
+  ids: readonly number[],
+  now: number
+): Promise<Map<string, CompletedJob[]>> => {
+  const finished = new Map<string, CompletedJob[]>();
+  if (ids.length === 0) return finished;
+  await autobankYard(tx, main, now, []);
+  for (let i = 0; i < ids.length; i += LEFT_AT_ONCE) {
+    const outposts = await tx.find(Save, { basesaveid: { $in: ids.slice(i, i + LEFT_AT_ONCE) } }, { refresh: true });
+    for (const outpost of outposts) {
+      const completed = catchUpYard(poolView(outpost, main), now);
+      if (completed.length > 0) finished.set(String(outpost.baseid), completed);
+    }
+  }
+  const all = [...finished.values()].flat();
+  await recordAchievements(tx, main, now, builtEvents(all));
+  await refreshQuestFacts(tx, main, now);
+  recordQuests(main, now, jobQuestEvents(all));
+  await tx.flush();
+  return finished;
+};
 
-    const completed = await settleLockedOutpost(tx, main, locked, getCurrentDateTime());
-    await tx.flush();
-    return { completed, ownerId: main.userid };
-  }));
+/** How many outposts {@link settleOutpostsLeft} reads at once. */
+const LEFT_AT_ONCE = 50;
 
 /**
  * Marks the Inferno quests met now done on the Inferno yard's view, writing

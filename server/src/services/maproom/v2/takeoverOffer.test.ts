@@ -1,11 +1,12 @@
 import { describe, expect, mock, test } from "bun:test";
 import type { Save } from "../../../database/models/save.model.js";
 
+const kept: { resources: number; shiny: number }[] = [];
 let cell: { x: number; y: number } | null = { x: 240, y: 208 };
 
 mock.module("../../../server.js", () => ({
   postgres: { em: { findOne: async () => cell } },
-  redis: {},
+  redis: { set: async (_key: string, value: string) => void kept.push(JSON.parse(value).offered) },
 }));
 
 const { takeoverOffer } = await import("./takeoverOffer.js");
@@ -31,6 +32,19 @@ describe("takeoverOffer", () => {
       shiny: expect.any(Number),
       adjacent: false,
     });
+  });
+
+  test("never dearer than what they were shown before; cheaper is shown, and kept", async () => {
+    // The key lives as long as the chance does.
+    const live = { ...grant, expiresAt: Math.floor(Date.now() / 1000) + 600 };
+    kept.length = 0;
+    const lower = { ...live, offered: { resources: 9_000_000, shiny: 5 } };
+    expect(await takeoverOffer(lower, takerAt(["100", "100"]), outpost)).toMatchObject({ resources: 9_000_000, shiny: 5 });
+    expect(kept).toEqual([]);
+    const higher = { ...live, offered: { resources: 90_000_000, shiny: 90_000_000 } };
+    const { resources, shiny } = await takeoverOffer(higher, takerAt(["100", "100"]), outpost);
+    expect(resources).toBe(10_000_000);
+    expect(kept).toEqual([{ resources: 10_000_000, shiny: shiny! }]);
   });
 
   test("next to the taker's main yard it is half", async () => {

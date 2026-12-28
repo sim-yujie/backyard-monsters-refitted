@@ -1712,24 +1712,37 @@ describe("a countdown the attack save's catch-up finishes", () => {
     expect(points.landing).toMatchObject({ compared: 1, unexplained: 0, causes: { D5: 1 } });
   });
 
+  /** The attack settled the yard as it started (`settleAndClaim.ts`). */
+  const settled = () => void (defender.attacks = [{ name: "a", starttime: defender.savetime, asof: defender.savetime }]);
+
   // `YARD_CLOCK_ATTACKS` on (W1 and W2 of `docs/design/yard-clock.md`): nothing is finished here, so nothing goes unpaid.
-  test("on: a save in mid-attack leaves the timers and `savetime` alone", async () => {
+  // The attack's own entry says so: the switch turned off, or on, while it runs changes nothing.
+  test("started before the switch was turned on: saved the old way", async () => {
     withFinishingFlinger();
-    const { savetime } = defender;
+    defender.attacks = [{ name: "a", starttime: defender.savetime }];
     await withClock(["attacks"], () => baseSave(ctxFor({ flinglog: JSON.stringify(LOG) }), async () => {}));
+    expect(defender.buildingdata["2"].l).toBe(4);
+  });
+
+  test.each([[["attacks"]], [[]]] as const)("on, the switch now %p: a save in mid-attack leaves the timers and `savetime` alone", async (on) => {
+    withFinishingFlinger();
+    settled();
+    const { savetime } = defender;
+    await withClock(on, () => baseSave(ctxFor({ flinglog: JSON.stringify(LOG) }), async () => {}));
     expect(defender.buildingdata["2"]).toMatchObject({ l: 3, cU: 30 });
     expect(defender.savetime).toBe(savetime);
     expect(defender.flinger).toBe(3);
   });
 
-  test("on: the last save finishes nothing; the owner's next load does, and is paid; the Flinger that fell keeps its time", async () => {
+  test.each([[["attacks"]], [[]]] as const)("on, the switch now %p: the last save finishes nothing; the owner's next load does, and is paid; the Flinger that fell keeps its time", async (on) => {
     withFinishingFlinger();
+    settled();
     // A wall the attackers walk past.
     defender.buildingdata["9"] = { id: 9, t: 17, l: 1, X: 900, Y: 900, cU: 30 };
     Object.assign(defender, { points: "0", storedata: {} });
     const { savetime } = defender;
     const save = () => watchedHour(() => baseSave(ctxFor({ over: "1", tick: "3200", flinglog: JSON.stringify(LOG) }), async () => {}));
-    const { points, failed } = await withClock(["attacks"], save);
+    const { points, failed } = await withClock(on, save);
     expect(defender.buildingdata["2"]).toMatchObject({ l: 3, cU: 30 });
     expect(defender.savetime).toBeLessThan(savetime + 65);
     // The comparison still sees what today's code would have made of it.

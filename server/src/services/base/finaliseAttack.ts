@@ -57,7 +57,7 @@ import { landHousingLoss, lostCount, reportWithHousingLoss } from "./combat/hous
 import { getHousingOwner, getOutpostOwnerSave } from "./getOutpostOwnerSave.js";
 import { storedDamage } from "./storedDamage.js";
 import { armyQuestEvents, catchUpArmyRow } from "../yard/armies.js";
-import { landsOnClock, yardAfterAttack } from "../yard/landOnClock.js";
+import { settledFor, yardAfterAttack } from "../yard/landOnClock.js";
 import { watchLanding } from "../yard/clockWatch.js";
 import { addQuestEvents, type QuestEvents } from "../quests/state.js";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
@@ -467,7 +467,14 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   // the save lands its attack (`beginAttackLanding`, audit 2026-10-29): the
   // loot commits with `attackid = 0` or not at all, so a failure part-way
   // leaves the checkpoint for the next pass to land once.
+  const foughtOn = Number(defender.savetime);
   await beginAttackLanding(userSave, defender, outpostOwnerSave);
+  // An attack past its window locks nobody out: the owner may have used the yard while the battle was replayed
+  // on the yard as it was before. The checkpoint stays, and the next pass fights on what is there now.
+  if (settledFor(defender) !== null && Number(defender.savetime) !== foughtOn) {
+    await rollbackAttackLanding();
+    return { status: "busy" };
+  }
   if (defender.attackid !== checkpoint.attackid) {
     await rollbackAttackLanding();
     await discardCheckpoint(basesaveid);
@@ -549,9 +556,10 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   // fought with holds what it left it, as the save's own would (issues #130,
   // #195, `bunkerGarrison.ts`); the caged champion keeps what health it has.
   defender.buildingdata = garrisonsAfterBattle(defender.buildingdata, outcome);
-  // With `YARD_CLOCK_ATTACKS` on, a player's yard keeps the time each hit job had left at the attack's
-  // start, and the row is left as of that start or the battle's end (`landOnClock.ts`): settled late or not, the same yard.
-  const landTimers = landsOnClock(defender)
+  // An attack started with `YARD_CLOCK_ATTACKS` on: a player's yard keeps the time each hit job had left at the
+  // attack's start, and the row stays as of the second it was settled at (`landOnClock.ts`), landed late or not.
+  const asof = settledFor(defender);
+  const landTimers = asof !== null
     ? () =>
         yardAfterAttack(
           {
@@ -561,7 +569,7 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
             savetime: defender.savetime,
           },
           {
-            startedAt: session.startedat,
+            asof,
             fought: outcome.tick / TICKS_PER_SECOND,
             health: outcome.buildinghealthdata,
             now,

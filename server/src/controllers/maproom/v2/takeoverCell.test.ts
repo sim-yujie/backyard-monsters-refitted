@@ -193,6 +193,15 @@ beforeEach(() => {
     type: "main",
     outposts: [[240, 208, OUTPOST]],
     buildingresources: { [`b${OUTPOST}`]: {} },
+    attackid: 0,
+    attacks: [],
+    points: "0",
+    basevalue: "0",
+    savetime: now() - 60,
+    resources: {},
+    buildingdata: {},
+    quests: {},
+    stats: {},
   };
   cells = [
     cellRow(OUTPOST, OWNER, 3, {
@@ -453,9 +462,9 @@ describe("takeoverCell achievements (#204)", () => {
     expect(record().c["8"]).toBeUndefined();
   });
 
-  // Owner, 28 Dec 2026 (`docs/design/yard-clock.md` §12): a finished job nobody had seen pays the new owner.
-  for (const on of [[], ["map", "visits", "planner", "attacks", "store"]] as const) {
-    test(`clock ${on.length ? "on" : "off"}: an outpost with a finished upgrade nobody had seen pays its new owner, once, and the old one never`, async () => {
+  // With `YARD_CLOCK_ATTACKS` on it is the old owner's (`services/yard/yardOwners.db.test.ts`).
+  for (const on of [[], ["map", "visits", "planner", "store"]] as const) {
+    test(`attacks off, the rest of the clock ${on.length ? "on" : "off"}: an outpost with a finished upgrade nobody had seen pays its new owner, once, and the old one never`, async () => {
       const { catchUpYard } = await import("../../../services/yard/catchUp.js");
       const { poolView } = await import("../../../services/yard/poolView.js");
       takerSave.points = "0";

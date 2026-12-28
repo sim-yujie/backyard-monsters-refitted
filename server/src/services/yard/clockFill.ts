@@ -1,4 +1,5 @@
 import { CLOCK_VERSION, storedClockOf, type StoredClock } from "./clock/stored.js";
+import { clockAnchor } from "./clock/legacy.js";
 import type { LegacyYard } from "./clock/types.js";
 
 /**
@@ -38,6 +39,8 @@ export interface FillCount {
   passed: number;
   /** Rows whose clock could not be worked out; they go on being read as before. */
   failed: number;
+  /** Never saved, so nothing says when their countdowns began: they are read from the old fields. */
+  unsaved: number;
   last: number;
 }
 
@@ -45,7 +48,7 @@ type Read = LegacyYard & { basesaveid: number | string; version: string };
 
 export const fillClocks = async (run: RunSql, options: FillOptions = {}): Promise<FillCount> => {
   const { batch = 25, restMs = 200, stopped = () => false, sleep = Bun.sleep, onBatch } = options;
-  const count: FillCount = { filled: 0, passed: 0, failed: 0, last: 0 };
+  const count: FillCount = { filled: 0, passed: 0, failed: 0, unsaved: 0, last: 0 };
   while (!stopped()) {
     const began = performance.now();
     const rows = await run<Read>(
@@ -57,11 +60,15 @@ export const fillClocks = async (run: RunSql, options: FillOptions = {}): Promis
     for (const row of rows) {
       count.last = Number(row.basesaveid);
       const now = Date.now();
-      let clock: StoredClock;
+      let clock: StoredClock | null;
       try {
-        clock = storedClockOf(row, Math.floor(now / 1000), now);
+        clock = storedClockOf(row, now);
       } catch {
         count.failed++;
+        continue;
+      }
+      if (!clock) {
+        count.unsaved++;
         continue;
       }
       const written = await run(
@@ -82,6 +89,8 @@ export interface ClockCheck {
   rows: number;
   /** With no clock stored yet, or one of another version. */
   without: number;
+  /** Never saved: no clock is stored for them. */
+  unsaved: number;
   same: number;
   /** Stored clocks that do not say what the row's old fields say: must be 0. */
   different: number;
@@ -92,7 +101,7 @@ export interface ClockCheck {
 /** Reads every yard, slowly, and holds its stored clock against its old fields. Writes nothing. */
 export const checkClocks = async (run: RunSql, options: FillOptions = {}): Promise<ClockCheck> => {
   const { batch = 100, restMs = 100, stopped = () => false, sleep = Bun.sleep } = options;
-  const check: ClockCheck = { rows: 0, without: 0, same: 0, different: 0, examples: [] };
+  const check: ClockCheck = { rows: 0, without: 0, unsaved: 0, same: 0, different: 0, examples: [] };
   let last = 0;
   while (!stopped()) {
     const began = performance.now();
@@ -107,11 +116,11 @@ export const checkClocks = async (run: RunSql, options: FillOptions = {}): Promi
       check.rows++;
       const { yardclock: stored } = row;
       if (stored?.v !== CLOCK_VERSION) {
-        check.without++;
+        if (clockAnchor(row) === null) check.unsaved++;
+        else check.without++;
         continue;
       }
-      // A yard never saved counts from the moment its clock was made.
-      const again = storedClockOf(row, Math.floor(stored.w / 1000), stored.w);
+      const again = storedClockOf(row, stored.w);
       if (Bun.deepEquals(again, stored)) check.same++;
       else {
         check.different++;

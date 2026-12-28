@@ -1,4 +1,3 @@
-import { LockMode } from "@mikro-orm/core";
 import type { EntityManager } from "@mikro-orm/postgresql";
 import z from "zod";
 
@@ -10,6 +9,8 @@ import { helpsCounted, helpsToFriendToday } from "../../services/achievements/fr
 import { builtEvents, recordAchievements } from "../../services/achievements/record.js";
 import { storageCap } from "../../services/base/economy/resourceBudget.js";
 import { isAttackActive } from "../../services/base/isAttackActive.js";
+import { yardClockConfig } from "../../config/YardClockConfig.js";
+import { lockYards } from "../../services/base/lockYards.js";
 import { notifyFriend, type FriendNotice } from "../../services/friends/friendNotifications.js";
 import { LEGACY_HELPS_LEFT } from "../../services/friends/helpConfig.js";
 import { markHelped } from "../../services/friends/helpedMark.js";
@@ -57,7 +58,7 @@ import { countAfterCommit } from "../../services/alliance/allianceProgress.js";
  * `defineYardAction`:
  *
  * 1. Parse the body (a zod 400). Helping yourself is `self`.
- * 2. Lock **both** main saves `FOR UPDATE`, lower user id first, so two helps
+ * 2. Lock **both** main saves `FOR UPDATE` in the one order (`lockYards.ts`), so two helps
  *    on one yard, or two helps by one helper, run one after the other and
  *    never deadlock. The friend's yard under attack or being raided is
  *    `underAttack`; the helper's own under attack is `helperUnderAttack`
@@ -96,13 +97,9 @@ export const HelpSchema = z.object({
   kind: z.enum(["speedup", "repair"]),
 });
 
-/** `SELECT … FOR UPDATE` on one save row, refreshed into the identity map. */
-const lockSave = (tx: EntityManager, basesaveid: number) =>
-  tx.findOne(Save, { basesaveid }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
-
 /**
  * A help visit opened inside a transaction (steps 2 to 4 above): both main
- * saves locked, lower user id first, checked, caught up, and the gates
+ * saves locked (`lockYards.ts`), checked, caught up, and the gates
  * passed. One help (`helpAnswer`) and Help all (`helpAll.ts`) both open it
  * once and then give their helps on it (`giveOneHelp`).
  */
@@ -135,14 +132,9 @@ export const openHelpVisit = async (tx: EntityManager, helper: number, owner: nu
   if (early?.reason === "notFriends" || early?.reason === "cannotSend") throw friendRefusedErr(early.reason);
   if (!theirSide.basesaveid) throw friendRefusedErr("nothingToHelp");
 
-  const order = [
-    [helper, mySide.basesaveid],
-    [owner, theirSide.basesaveid],
-  ].sort((a, b) => a[0]! - b[0]!);
-  const locked = new Map<number, Save | null>();
-  for (const [userid, basesaveid] of order) locked.set(userid!, await lockSave(tx, basesaveid!));
-  const mine = locked.get(helper);
-  const theirs = locked.get(owner);
+  const locked = await lockYards(tx, [mySide.basesaveid, theirSide.basesaveid]);
+  const mine = locked.get(mySide.basesaveid);
+  const theirs = locked.get(theirSide.basesaveid);
 
   if (!mine || mine.type !== BaseType.MAIN || mine.userid !== helper) throw notMainYardErr();
   if (!theirs || theirs.type !== BaseType.MAIN || theirs.userid !== owner) throw friendRefusedErr("nothingToHelp");
@@ -277,6 +269,14 @@ export const helpNoticeOf = (helper: number, helperName: string, landed: LandedH
       }
     : { event: "helpRepair", userid: helper, username: helperName, building: Number(landed.building.t), buildingId: landed.buildingId };
 
+/**
+ * What the helper is told a help did. A speed-up takes 5% of the time left,
+ * so its seconds are the time left: with `YARD_CLOCK_VISITS` on they stay
+ * out, as the countdown does (`viewMask.ts`).
+ */
+export const savedFor = (landed: LandedHelp): { secondsSaved?: number; healed?: true } =>
+  landed.kind === "repair" ? { healed: true } : yardClockConfig.visits ? {} : { secondsSaved: landed.secondsSaved };
+
 /** What one help did, as the route answers it. */
 interface HelpDone {
   landed: LandedHelp;
@@ -326,7 +326,7 @@ export const helpAnswer = async (em: EntityManager, user: User, body: unknown, n
   const { landed } = done;
   return {
     error: 0,
-    ...(kind === "speedup" ? { secondsSaved: landed.secondsSaved } : { healed: true as const }),
+    ...savedFor(landed),
     reward: landed.reward,
     rewardsLeft: done.rewardsLeft,
     // Kept only for pre-7.6 clients: always `LEGACY_HELPS_LEFT`, so an old tab never locks its help buttons.

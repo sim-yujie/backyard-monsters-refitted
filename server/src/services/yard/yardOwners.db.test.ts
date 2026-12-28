@@ -1,0 +1,432 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { type EntityManager, MikroORM } from "@mikro-orm/postgresql";
+
+import { Save } from "../../database/models/save.model.js";
+import { User } from "../../database/models/user.model.js";
+import ormConfig from "../../mikro-orm.config.js";
+import { setClockSwitches } from "../../testing/clockSwitches.js";
+import { memoryRedis } from "../../testing/memoryRedis.js";
+
+/**
+ * Who is paid for a finished job when a yard is attacked, taken over or left,
+ * and what happens when two requests want the same yards at once
+ * (`docs/design/yard-clock.md` §4 and §8), against a real Postgres with a
+ * connection for each request.
+ *
+ * Opt-in: runs only when SAVE_TEST_DB names a throwaway database with the
+ * `bym` schema and migrations applied, and refuses the shared `bym`. Its
+ * players are `zz_yo_*`, user ids 994_400 and up.
+ */
+const dbName = process.env.SAVE_TEST_DB;
+
+/** Each request its own entity manager, as the server's middleware gives them. */
+const context = new (await import("node:async_hooks")).AsyncLocalStorage<EntityManager>();
+let shared: EntityManager;
+const postgres = {
+  get em() {
+    return context.getStore() ?? shared;
+  },
+  orm: null as unknown,
+};
+const redis = { ...memoryRedis(), sadd: async () => 1, srem: async () => 0, smembers: async () => [] as string[] };
+mock.module("../../server.js", () => ({ postgres, redis }));
+
+const { catchUpLockedOutpost, lockOwnYard } = await import("../../controllers/yard/yardAction.js");
+const { onPlannerYard } = await import("../../controllers/yardplanner/plannerYard.js");
+const { takeoverCell } = await import("../../controllers/maproom/v2/takeoverCell.js");
+const { randomMove } = await import("../../controllers/maproom/v2/randomMove.js");
+const { claimsOnClock, settleAndClaim } = await import("../base/settleAndClaim.js");
+const { claimAttack } = await import("../base/claimAttack.js");
+const { catchUpArmiesForAttack } = await import("./armies.js");
+const { newTakeoverGrant } = await import("../maproom/v2/takeoverGrant.js");
+const { offerTakeoverPrice, readTakeoverGrant, startTakeoverGrant } = await import("../maproom/v2/takeoverGrantStore.js");
+const { takeoverOffer } = await import("../maproom/v2/takeoverOffer.js");
+const { yardAfterAttack } = await import("./landOnClock.js");
+const { storedClockOf } = await import("./clock/stored.js");
+
+const OWNER = 994_401;
+const TAKER = 994_402;
+const LIST = [OWNER, TAKER].join(",");
+const WORLD = "zz_yo_world";
+const HOUR = 3_600;
+const now = () => Math.floor(Date.now() / 1000);
+
+describe.skipIf(!dbName)("whose yard it is, on a real database", () => {
+  let orm: MikroORM;
+  let outpostId = 0;
+  let ownerMain = 0;
+  let takerMain = 0;
+  const baseidOf = (userid: number) => `${userid}00`;
+  const OUTPOST = `${OWNER}01`;
+
+  const sql = <R = Record<string, any>>(query: string, params: unknown[] = []) => orm.em.fork().execute<R[]>(query, params);
+  const rowOf = async (id: number): Promise<any> => (await sql(`SELECT * FROM bym.save WHERE basesaveid = ?`, [id]))[0];
+  /** A request of its own: its own rows in memory, its own connection. */
+  const request = <T>(run: (em: EntityManager) => Promise<T>): Promise<T> => {
+    const em = orm.em.fork() as EntityManager;
+    return context.run(em, () => run(em));
+  };
+  const userOf = async (em: EntityManager, userid: number) => em.findOneOrFail(User, { userid }, { populate: ["save"] });
+
+  let restore = () => {};
+  const switches = (...on: Parameters<typeof setClockSwitches>) => {
+    restore();
+    restore = setClockSwitches(...on);
+  };
+  afterEach(() => restore());
+
+  const tower = (id: number, extra: object = {}) => ({ [id]: { id, t: 20, X: id * 100, Y: 300, l: 1, ...extra } });
+  const CORE = { "1": { id: 1, t: 112, X: 0, Y: 0, l: 1 } };
+  const put = (id: number, savetime: number, buildings: object, health: object = {}) =>
+    sql(`UPDATE bym.save SET savetime = ?, buildingdata = ?::jsonb, buildinghealthdata = ?::jsonb WHERE basesaveid = ?`, [
+      savetime,
+      JSON.stringify(buildings),
+      JSON.stringify(health),
+      id,
+    ]);
+  const points = async (id: number) => Number((await rowOf(id)).points);
+  const bells = async (userid: number) => Number((await sql(`SELECT count(*) AS n FROM bym.notification WHERE userid = ? AND kind = 'jobs'`, [userid]))[0]!.n);
+
+  /** An attack on the owner's outpost, up to its claim. */
+  const attack = (id = outpostId) =>
+    request(async (em) => {
+      const yard = await em.findOneOrFail(Save, { basesaveid: id });
+      const claims = await claimsOnClock(yard);
+      return settleAndClaim(claims!, { saveuserid: yard.saveuserid, attackid: yard.attackid }, (yard.attackid % 99_999) + 1, {
+        name: "zz",
+        friend: 0,
+        count: 1,
+        seen: false,
+      });
+    });
+
+  /** The attack lands: the timers by the clock, the yard destroyed, the attack over, the taker's chance made. */
+  const land = async (health: Record<string, number>) => {
+    const row = await rowOf(outpostId);
+    const landed = yardAfterAttack(row, { asof: row.attacks.at(-1).asof, fought: 60, health, now: now() });
+    await sql(
+      `UPDATE bym.save SET savetime = ?, buildingdata = ?::jsonb, buildinghealthdata = ?::jsonb, damage = 95, attackid = 0 WHERE basesaveid = ?`,
+      [landed.savetime, JSON.stringify(landed.buildingdata), JSON.stringify(landed.buildinghealthdata), outpostId]
+    );
+    await grantChance();
+  };
+  const grantChance = () => startTakeoverGrant(newTakeoverGrant(TAKER, { basesaveid: outpostId, baseid: OUTPOST }, now()));
+  const takeOver = () =>
+    request(async (em) => {
+      const ctx = { authUser: await userOf(em, TAKER), request: { body: { baseid: OUTPOST, shiny: "1" } } } as any;
+      await takeoverCell(ctx, (async () => {}) as never);
+      return ctx.body;
+    });
+  /** As if `seconds` had gone by for the outpost. */
+  const wait = async (seconds: number) => {
+    const row = await rowOf(outpostId);
+    const attacks = row.attacks.map((one: any) => ({ ...one, starttime: one.starttime - seconds, ...(one.asof && { asof: one.asof - seconds }) }));
+    await sql(`UPDATE bym.save SET savetime = savetime - ?, attacks = ?::jsonb WHERE basesaveid = ?`, [seconds, JSON.stringify(attacks), outpostId]);
+  };
+  /** The owner of a yard opens the outpost. */
+  const open = (userid: number) =>
+    request(async (em) => {
+      const outpost = await em.findOneOrFail(Save, { basesaveid: outpostId });
+      return (await catchUpLockedOutpost(em, await userOf(em, userid), outpost)).completed;
+    });
+
+  beforeAll(async () => {
+    if (dbName === "bym") throw new Error("SAVE_TEST_DB must be a throwaway database, not bym");
+    orm = await MikroORM.init({ ...ormConfig, dbName, debug: false, pool: { min: 0, max: 10 } });
+    shared = orm.em.fork() as EntityManager;
+    postgres.orm = orm;
+  });
+
+  const clean = async () => {
+    await sql(`DELETE FROM bym.notification WHERE userid IN (${LIST})`);
+    await sql(`UPDATE bym."user" SET save_basesaveid = NULL WHERE userid IN (${LIST})`);
+    await sql(`UPDATE bym.save SET cell_cellid = NULL WHERE userid IN (${LIST})`);
+    await sql(`DELETE FROM bym.world_map_cell WHERE world_id = ?`, [WORLD]);
+    await sql(`DELETE FROM bym.save WHERE userid IN (${LIST})`);
+    await sql(`DELETE FROM bym."user" WHERE userid IN (${LIST})`);
+    await sql(`DELETE FROM bym.world WHERE uuid = ?`, [WORLD]);
+  };
+  afterAll(async () => {
+    if (!orm) return;
+    await clean();
+    await orm.close(true);
+  });
+
+  beforeEach(async () => {
+    switches("attacks", "store", "planner");
+    await clean();
+    await redis.del(`takeover-grant:${outpostId}`);
+    await sql(`INSERT INTO bym.world (uuid, name, created_at, lastupdate_at) VALUES (?, 'zz', now(), now())`, [WORLD]);
+    for (const userid of [OWNER, TAKER])
+      await sql(`INSERT INTO bym."user" (userid, username, email, password, blocked_users) VALUES (?, ?, ?, 'x', '[]')`, [
+        userid,
+        `zz_yo_${userid}`,
+        `zz_yo_${userid}@test.invalid`,
+      ]);
+    const yard = async (userid: number, baseid: string, type: string, x: number, base_type: number) => {
+      const [cell] = await sql(
+        `INSERT INTO bym.world_map_cell (baseid, uid, x, y, base_type, world_id, terrain_height) VALUES (?, ?, ?, 50, ?, ?, 100) RETURNING cellid`,
+        [baseid, userid, x, base_type, WORLD]
+      );
+      const [row] = await sql(
+        `INSERT INTO bym.save (userid, saveuserid, baseid, type, points, basevalue, createtime, name, credits, attacks, mapversion, worldid, homebase,
+                               resources, buildingdata, buildinghealthdata, savetime, outposts, cell_cellid, takeover_date, created_at, lastupdate_at)
+         VALUES (?, ?, ?, ?, '0', '0', ?, 'yard', 9000000, '[]', 2, ?, ?::jsonb, '{"r1":0,"r2":0,"r3":0,"r4":0}', ?::jsonb, '{}', ?, '[]', ?, now(), now(), now())
+         RETURNING basesaveid`,
+        [userid, userid, baseid, type, now(), WORLD, JSON.stringify([String(x), "50"]), JSON.stringify(CORE), now(), cell!.cellid]
+      );
+      return Number(row!.basesaveid);
+    };
+    // The outpost's row is older than its owner's main yard, as one taken from another player can be.
+    outpostId = await yard(OWNER, OUTPOST, "outpost", 51, 3);
+    takerMain = await yard(TAKER, baseidOf(TAKER), "main", 50, 2);
+    ownerMain = await yard(OWNER, baseidOf(OWNER), "main", 53, 2);
+    expect(outpostId).toBeLessThan(ownerMain);
+    const keep = { "1": { id: 1, t: 14, X: 0, Y: 0, l: 5 }, "2": { id: 2, t: 11, X: 300, Y: 0, l: 2 }, "3": { id: 3, t: 5, X: 600, Y: 0, l: 4 } };
+    for (const [userid, id] of [[OWNER, ownerMain], [TAKER, takerMain]] as const) {
+      await put(id, now(), keep);
+      await sql(`UPDATE bym."user" SET save_basesaveid = ? WHERE userid = ?`, [id, userid]);
+    }
+    await sql(`UPDATE bym.save SET outposts = ?::jsonb WHERE basesaveid = ?`, [JSON.stringify([[51, 50, OUTPOST]]), ownerMain]);
+  });
+
+  describe("an attack settles and claims in one step (review, finding 3)", () => {
+    test("what the owner changed just before is in the yard that is claimed; after the claim they are refused", async () => {
+      await put(outpostId, now() - HOUR, { ...CORE, ...tower(7, { cU: 60 }) });
+      let go = () => {};
+      const held = new Promise<void>((resolve) => (go = resolve));
+      let locked = () => {};
+      const hasLock = new Promise<void>((resolve) => (locked = resolve));
+      const owner = request((em) =>
+        em.transactional(async (tx) => {
+          const yard = await lockOwnYard(tx as EntityManager, await userOf(tx as EntityManager, OWNER), OUTPOST);
+          locked();
+          await held;
+          yard.outpost!.buildingdata = { ...yard.outpost!.buildingdata, ...tower(8) } as never;
+        })
+      );
+      await hasLock;
+      const attacking = attack();
+      await Bun.sleep(100);
+      go();
+      await owner;
+      const claimed = await attacking;
+      expect(Object.keys(claimed.buildingdata!).sort()).toEqual(["1", "7", "8"]);
+      const row = await rowOf(outpostId);
+      expect(claimed.buildingdata).toEqual(row.buildingdata);
+      expect(row.buildingdata["7"].l).toBe(2);
+      expect(row.attacks.at(-1)).toMatchObject({ asof: Number(row.savetime), starttime: Number(row.savetime) });
+      expect(row.yardclock).toEqual(storedClockOf({ ...row, savetime: Number(row.savetime) }, row.yardclock.w));
+
+      await expect(request(async (em) => em.transactional(async (tx) => lockOwnYard(tx as EntityManager, await userOf(tx as EntityManager, OWNER), OUTPOST)))).rejects.toThrow();
+    });
+
+    test("with the switch off, as today: an owner's change between the attack's read of an outpost and its claim is overwritten", async () => {
+      switches();
+      await put(outpostId, now() - HOUR, { ...CORE, ...tower(7, { cU: 60 }) });
+      await request(async (em) => {
+        const defender = await em.findOneOrFail(Save, { basesaveid: outpostId });
+        const save = await em.findOneOrFail(Save, { basesaveid: takerMain });
+        await put(outpostId, now(), { ...CORE, ...tower(7, { l: 2 }), ...tower(8) });
+        await catchUpArmiesForAttack({ user: { userid: TAKER, save } as never, defender, cell: { x: 51, y: 50 }, mapversion: 2 });
+        await claimAttack(outpostId, 0, 5, [], now());
+        await em.flush();
+      });
+      expect((await rowOf(outpostId)).buildingdata["8"]).toBeUndefined();
+    });
+
+    test("two attacks at once: one gets the yard, and the owner is paid once", async () => {
+      await put(outpostId, now() - HOUR, { ...CORE, ...tower(7, { cU: 60 }) });
+      const results = await Promise.allSettled([attack(), attack()]);
+      expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+      const paid = await points(ownerMain);
+      expect(paid).toBeGreaterThan(0);
+      expect(await bells(OWNER)).toBe(1);
+    });
+  });
+
+  test("attack, open, plan and take over at once, the outpost's row older than its owner's: nobody deadlocks (finding 4)", async () => {
+    let done = 0;
+    for (let round = 0; round < 12; round++) {
+      await put(outpostId, now() - HOUR, { ...CORE, ...tower(7, { cU: 60 }) });
+      await sql(`UPDATE bym.save SET attackid = 0, attacks = '[]', damage = 95 WHERE basesaveid = ?`, [outpostId]);
+      if (round % 4 === 3) await grantChance();
+      const results = await Promise.allSettled([
+        attack(),
+        open(OWNER),
+        request(async (em) => onPlannerYard(await userOf(em, OWNER), { baseid: OUTPOST }, () => null)),
+        request(async (em) => onPlannerYard(await userOf(em, OWNER), {}, () => null)),
+        attack(ownerMain),
+        ...(round % 4 === 3 ? [takeOver()] : []),
+      ]);
+      for (const result of results) {
+        if (result.status === "fulfilled") done++;
+        // Refused by the rules is fine; Postgres giving up is not.
+        else expect(String(result.reason?.code ?? ""), String(result.reason)).not.toBe("40P01");
+        if (result.status === "rejected") expect((result.reason as Error).name).toBe("ClientSafeError");
+      }
+      const row = await rowOf(outpostId);
+      if (row.yardclock) expect(row.yardclock).toEqual(storedClockOf({ ...row, savetime: Number(row.savetime) }, row.yardclock.w));
+      await sql(`UPDATE bym.save SET attackid = 0, attacks = '[]' WHERE basesaveid = ?`, [ownerMain]);
+    }
+    expect(done).toBeGreaterThan(12);
+  }, 60_000);
+
+  describe("the points of a finished job go to whoever owns the yard at the second it ends (owner, 28 Dec 2026)", () => {
+    test("ended before the attack: the old owner, once", async () => {
+      await put(outpostId, now() - HOUR, { ...CORE, ...tower(7, { cU: 60 }) });
+      await attack();
+      const paid = await points(ownerMain);
+      expect(paid).toBeGreaterThan(0);
+      await land({ "7": 0 });
+      expect((await takeOver()).error).toBe(0);
+      expect(await points(ownerMain)).toBe(paid);
+      expect(await open(TAKER)).toEqual([]);
+      expect(await points(takerMain)).toBe(0);
+      expect(await bells(OWNER)).toBe(1);
+      expect((await rowOf(outpostId)).userid).toBe(TAKER);
+    });
+
+    test("ended during it, or between the landing and the takeover: the old owner, with the quest, the achievements and the notice", async () => {
+      // One ends 30 s into the battle, one 5 minutes after it; a third was hit and keeps its time.
+      await put(outpostId, now(), { ...CORE, ...tower(7, { cU: 30 }), ...tower(8, { cU: 360 }), ...tower(9, { cU: 60 }) });
+      await attack();
+      expect(await points(ownerMain)).toBe(0);
+      await wait(420);
+      await land({ "9": 0 });
+      await takeOver();
+      const main = await rowOf(ownerMain);
+      expect(Number(main.points)).toBeGreaterThan(0);
+      expect(main.achievements).not.toBeNull();
+      expect(main.dailyquests).not.toBeNull();
+      expect(await bells(OWNER)).toBe(1);
+      const row = await rowOf(outpostId);
+      expect(row.buildingdata["7"].l).toBe(2);
+      expect(row.buildingdata["8"].l).toBe(2);
+      expect(row.buildingdata["9"]).toMatchObject({ l: 1, cU: 60 });
+      expect((await open(TAKER)).filter((job) => job.kind === "upgrade")).toEqual([]);
+      expect(await points(takerMain)).toBe(0);
+    });
+
+    test("ends one second after the takeover: the new owner", async () => {
+      await put(outpostId, now(), { ...CORE, ...tower(7, { cU: 600 }) });
+      await attack();
+      await land({});
+      await wait(595);
+      await takeOver();
+      const left = (await rowOf(outpostId)).buildingdata["7"].cU;
+      expect(left).toBeGreaterThan(0);
+      expect(left).toBeLessThanOrEqual(5);
+      expect(await points(ownerMain)).toBe(0);
+      await wait(left);
+      expect((await open(TAKER)).map((job) => job.kind)).toContain("upgrade");
+      expect(await points(takerMain)).toBeGreaterThan(0);
+      expect(await points(ownerMain)).toBe(0);
+    });
+
+    test("a takeover that fails pays nobody; tried again it pays once; a third time it is refused", async () => {
+      await put(outpostId, now(), { ...CORE, ...tower(7, { cU: 30 }) });
+      await attack();
+      await wait(120);
+      await land({});
+      await sql(`UPDATE bym.save SET credits = 0 WHERE basesaveid = ?`, [takerMain]);
+      await expect(takeOver()).rejects.toThrow();
+      expect(await points(ownerMain)).toBe(0);
+      expect(await bells(OWNER)).toBe(0);
+      expect((await rowOf(outpostId)).buildingdata["7"]).toMatchObject({ l: 1, cU: 30 });
+
+      await sql(`UPDATE bym.save SET credits = 9000000 WHERE basesaveid = ?`, [takerMain]);
+      const both = await Promise.allSettled([takeOver(), takeOver()]);
+      expect(both.filter((one) => one.status === "fulfilled")).toHaveLength(1);
+      const paid = await points(ownerMain);
+      expect(paid).toBeGreaterThan(0);
+      await expect(takeOver()).rejects.toThrow();
+      expect(await points(ownerMain)).toBe(paid);
+      expect(await bells(OWNER)).toBe(1);
+    });
+
+    test("off, as today: the finished job goes to the new owner", async () => {
+      switches();
+      await put(outpostId, now() - HOUR, { ...CORE, ...tower(7, { cU: 60 }) });
+      await sql(`UPDATE bym.save SET damage = 95 WHERE basesaveid = ?`, [outpostId]);
+      await grantChance();
+      await takeOver();
+      expect(await points(ownerMain)).toBe(0);
+      await open(TAKER);
+      expect(await points(takerMain)).toBeGreaterThan(0);
+    });
+
+    test("a move to a random spot pays for what finished on the outposts it leaves behind", async () => {
+      const move = () =>
+        request(async (em) => {
+          const ctx = { authUser: await userOf(em, OWNER), request: { body: {} } } as any;
+          await randomMove(ctx, (async () => {}) as never);
+          return ctx.body;
+        });
+      await put(outpostId, now() - HOUR, { ...CORE, ...tower(7, { cU: 60 }) });
+      expect(await move()).toMatchObject({ error: 0, outpostsLost: 1 });
+      expect(await rowOf(outpostId)).toBeUndefined();
+      expect(await points(ownerMain)).toBeGreaterThan(0);
+      expect(await bells(OWNER)).toBe(1);
+    });
+  });
+
+  test("a takeover costs no more than the attacker was shown, however the outpost grew meanwhile (finding 5)", async () => {
+    switches("attacks", "store", "visits");
+    // A Heavy Trap's worth of tower, about to finish.
+    await put(outpostId, now(), { ...CORE, ...tower(7, { l: 9, cU: 300 }) });
+    await sql(`UPDATE bym.save SET damage = 95 WHERE basesaveid = ?`, [outpostId]);
+    await grantChance();
+    const offer = () =>
+      request(async (em) =>
+        takeoverOffer(
+          (await readTakeoverGrant(outpostId))!,
+          await em.findOneOrFail(Save, { basesaveid: takerMain }),
+          await em.findOneOrFail(Save, { basesaveid: outpostId })
+        )
+      );
+    const shown = await offer();
+    await wait(400);
+    expect((await offer()).shiny).toBe(shown.shiny!);
+    const before = Number((await rowOf(takerMain)).credits);
+    await takeOver();
+    expect(before - Number((await rowOf(takerMain)).credits)).toBe(shown.shiny!);
+    // A chance already used is not made again by a late quote.
+    const used = newTakeoverGrant(TAKER, { basesaveid: outpostId, baseid: OUTPOST }, now());
+    await offerTakeoverPrice(used, { resources: 1, shiny: 1 });
+    expect(await readTakeoverGrant(outpostId)).toBeNull();
+  });
+
+  test("two writes that each set a part of a yard's timers never leave a clock of neither (finding 7)", async () => {
+    switches("store");
+    await put(outpostId, now(), { ...CORE, ...tower(7, { cU: HOUR }) });
+    const mine = orm.em.fork();
+    const theirs = orm.em.fork();
+    const a = await mine.findOneOrFail(Save, { basesaveid: outpostId });
+    const b = await theirs.findOneOrFail(Save, { basesaveid: outpostId });
+    // Only the buildings, by one; only the second they count from, by the other.
+    a.buildingdata = { ...a.buildingdata, ...tower(8, { cU: 2 * HOUR }) } as never;
+    b.savetime = Number(b.savetime) - 100;
+    await theirs.flush();
+    expect((await rowOf(outpostId)).yardclock).not.toBeNull();
+    await mine.flush();
+    expect((await rowOf(outpostId)).yardclock).toBeNull();
+    // The next whole read stores it again, with nothing extra on it.
+    const em = orm.em.fork();
+    const save = await em.findOneOrFail(Save, { basesaveid: outpostId });
+    save.savetime = Number(save.savetime) + 1;
+    await em.flush();
+    const row = await rowOf(outpostId);
+    expect(row.yardclock).toEqual(storedClockOf({ ...row, savetime: Number(row.savetime) }, row.yardclock.w));
+  });
+
+  test("a yard never saved gets no clock (finding 8)", async () => {
+    switches("store");
+    await put(outpostId, 0, CORE);
+    const em = orm.em.fork();
+    const save = await em.findOneOrFail(Save, { basesaveid: outpostId });
+    save.buildingdata = { ...CORE, ...tower(7, { cU: HOUR }) } as never;
+    await em.flush();
+    expect((await rowOf(outpostId)).yardclock).toBeNull();
+  });
+});

@@ -19,7 +19,7 @@ import { rangeCheckV2 } from "../../../services/maproom/v2/validateRange.js";
 import { quoteTakeover, type TakeoverQuote } from "../../../services/maproom/v2/takeoverCost.js";
 import { takeoverRefusal, type TakeoverRefusal } from "../../../services/maproom/v2/takeoverRules.js";
 import { holdsTakeoverGrant } from "../../../services/maproom/v2/takeoverGrant.js";
-import { readTakeoverGrant } from "../../../services/maproom/v2/takeoverGrantStore.js";
+import { offerTakeoverPrice, readTakeoverGrant } from "../../../services/maproom/v2/takeoverGrantStore.js";
 import { onMapRoom2, readWelcome, welcomeReady } from "../../../services/events/mr2Welcome.js";
 
 const TakeoverQuoteSchema = z.object({
@@ -119,7 +119,7 @@ export const takeoverQuote: KoaController = async (ctx) => {
     quoted.isWildMonster &&
     welcomeReady(await readWelcome(postgres.em, currentUser.userid, onMapRoom2(userSave), now), "takeover", now);
 
-  const price = quoteTakeover({
+  let price = quoteTakeover({
     cell: quoted,
     isWildMonster: quoted.isWildMonster,
     buildingdata: save && buildingsNow(save, now),
@@ -139,7 +139,10 @@ export const takeoverQuote: KoaController = async (ctx) => {
     const grant = await readTakeoverGrant(save.basesaveid);
     const holdsGrant = holdsTakeoverGrant(grant, currentUser.userid, now);
 
-    if (holdsGrant) grantExpiresAt = grant!.expiresAt;
+    if (holdsGrant) {
+      grantExpiresAt = grant!.expiresAt;
+      if (!quoted.isWildMonster) price = await offerTakeoverPrice(grant!, price);
+    }
 
     reason = takeoverRefusal({
       takerId: currentUser.userid,

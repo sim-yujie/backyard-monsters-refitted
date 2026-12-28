@@ -935,9 +935,10 @@ describe("Smart Repeat attack: moves into the yards in range", () => {
     for (let index = 0; index < 400; index++) addOutpost(100 + (index % 40), 150 + Math.floor(index / 40), 1, index % 10 ? {} : { C1: 5 });
     const watched = await watchingReads(() => runAutoAttack(user() as never, CAMP, `${FAR}>${HOME}:C1=90`));
     expect(watched.result.moved).toEqual([{ from: FAR, to: HOME, monsters: { C1: 90 } }]);
-    // One locking query, for the one outpost the moves name, in save-id order; the main yard is locked on its own.
+    // One locking query, for the one outpost the moves name, in save-id order; the main yard is locked on its own, after it.
     expect(watched.locks()).toEqual([{ asked: [FAR], locked: true, rows: 1, orderBy: { basesaveid: "asc" } }]);
-    expect(watched.rowReads).toEqual([]);
+    // It is older than the main yard, so it is locked before it.
+    expect(watched.rowReads).toEqual([outpostRows[0]!.basesaveid]);
     expect(outpostRows[0]!.monsters.housed).toEqual({ C1: 110 });
   });
 

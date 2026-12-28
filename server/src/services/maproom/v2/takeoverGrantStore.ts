@@ -1,5 +1,6 @@
 import { redis } from "../../../server.js";
-import { TAKEOVER_GRANT_SECONDS, type TakeoverGrant } from "./takeoverGrant.js";
+import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
+import { atMostOffered, TAKEOVER_GRANT_SECONDS, type OfferedPrice, type TakeoverGrant } from "./takeoverGrant.js";
 
 /**
  * Where takeover grants are kept (`takeoverGrant.ts`): Redis, one key per
@@ -43,6 +44,28 @@ export const readTakeoverGrant = async (basesaveid: number): Promise<TakeoverGra
   } catch {
     return null;
   }
+};
+
+/**
+ * What to show the holder of a grant, kept with it so that the takeover
+ * charges no more. A grant that ended meanwhile is not made again.
+ *
+ * @returns The price, or the lower one they were shown before.
+ */
+export const offerTakeoverPrice = async <Price extends OfferedPrice>(grant: TakeoverGrant, price: Price): Promise<Price> => {
+  const shown = atMostOffered(price, grant);
+  const { resources, shiny } = shown;
+  if (grant.offered?.resources === resources && grant.offered.shiny === shiny) return shown;
+  const life = grant.expiresAt - getCurrentDateTime() + KEY_SLACK_SECONDS;
+  if (life > 0)
+    await redis.set(
+      takeoverGrantKey(grant.basesaveid),
+      JSON.stringify({ ...grant, offered: { resources, shiny } } satisfies TakeoverGrant),
+      "EX",
+      String(life),
+      "XX"
+    );
+  return shown;
 };
 
 /**

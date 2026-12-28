@@ -364,6 +364,33 @@ export const notificationView = (row: Notification): NotificationView => ({
 });
 
 /**
+ * Writes what finished in the transaction that pays for it, so a server that
+ * stops in between leaves neither or both: for jobs finished by something
+ * other than their owner's own request (an attack's start, a takeover, a yard
+ * given away), which no later load could tell again. In a savepoint: a notice
+ * that cannot be written is logged, and the caller's transaction goes on.
+ *
+ * @param tx - The caller's transaction, everything else already flushed.
+ */
+export const tellFinished = async (
+  tx: EntityManager,
+  userid: number,
+  baseid: string | null,
+  completed: readonly JobLike[],
+): Promise<void> => {
+  const batches = liveBatches(completed);
+  if (batches.length === 0) return;
+  try {
+    await tx.transactional((inner) => recordNotifications(inner, userid, baseid, "jobs", batches));
+  } catch (err) {
+    logger.warn("Notifications for user {userid} failed: {error}", {
+      userid,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+};
+
+/**
  * Writes what a catch-up finished and returns the player's unread count, for
  * the answer to carry to the bell. Never throws: the yard's answer matters
  * more than its notifications, so a failure is logged and the count left out.

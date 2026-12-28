@@ -70,6 +70,7 @@ mock.module("../../../server.js", () => ({
   },
   redis: {
     get: async (key: string) => store.get(key) ?? null,
+    set: async (key: string, value: string) => (store.has(key) ? (store.set(key, value), "OK") : null),
   },
 }));
 

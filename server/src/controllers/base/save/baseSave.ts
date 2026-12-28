@@ -29,7 +29,7 @@ import { validateSave } from "../../../scripts/anticheat/anticheat.js";
 import { getHousingOwner, getOutpostOwnerSave } from "../../../services/base/getOutpostOwnerSave.js";
 import { advanceBuildingTimers } from "../../../services/base/advanceBuildingTimers.js";
 import { watchLanding } from "../../../services/yard/clockWatch.js";
-import { landsOnClock, yardAfterAttack } from "../../../services/yard/landOnClock.js";
+import { settledFor, yardAfterAttack } from "../../../services/yard/landOnClock.js";
 import { invalidateSightAfterLanding } from "../../../services/maproom/sight/sightService.js";
 import { syncAttackedYardLevels } from "../../../services/yard/derivedLevels.js";
 import { championHandler } from "./handlers/championHandler.js";
@@ -540,12 +540,13 @@ const saveBase = async (
   // The yard's damage before this attack, for its defence replay (#359).
   const damageBefore = baseSave.damage ?? 0;
 
-  // With `YARD_CLOCK_ATTACKS` on (`landOnClock.ts`), a player's yard keeps the
+  // For an attack started with `YARD_CLOCK_ATTACKS` on (`landOnClock.ts`), a player's yard keeps the
   // time each hit job had left at the attack's start: a save in mid-attack
   // leaves its timers and `savetime` alone, and the last one leaves the row as
   // of the attack's start or the battle's end, not now. A Map Room 3 attack, which the server
   // does not fight, lands as before.
-  const onClock = isAttack && session !== null && !mapRoom3 && landsOnClock(baseSave);
+  const asof = isAttack && session !== null && !mapRoom3 ? settledFor(baseSave) : null;
+  const onClock = asof !== null;
   const landTimers =
     onClock && lands
       ? () =>
@@ -557,8 +558,8 @@ const saveBase = async (
               savetime: baseSave.savetime,
             },
             {
-              startedAt: session.startedat,
-              fought: battle ? battle.tick / TICKS_PER_SECOND : now - session.startedat,
+              asof,
+              fought: battle ? battle.tick / TICKS_PER_SECOND : now - session!.startedat,
               health: (battle ?? baseSave).buildinghealthdata ?? {},
               now,
             }

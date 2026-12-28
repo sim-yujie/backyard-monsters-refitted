@@ -145,10 +145,10 @@ describe("transferMonsters, world and attack checks", () => {
     expect(flushed).toBe(0);
   });
 
-  test("a quiet same-world transfer goes through, with the main row locked first", async () => {
+  test("a quiet same-world transfer goes through, locked by save id", async () => {
     const result = await run(body(OUTPOST, MAIN));
     expect(result.ok).toBe(true);
-    expect(locked).toEqual([2526, 900]);
+    expect(locked).toEqual([900, 2526]);
     expect(saves[0]!.monsters).toMatchObject({ housed: { C1: 15 } });
     expect(saves[1]!.monsters).toMatchObject({ housed: { C1: 5 } });
     expect(flushed).toBe(1);

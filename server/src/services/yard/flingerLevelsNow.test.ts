@@ -11,7 +11,7 @@ mock.module("../../server.js", () => ({ postgres: { em: {
 } } }));
 const { flingerLevelsWithNextChange } = await import("./flingerLevelsNow.js");
 
-const SLICE = ["baseid", "type", "flingerdata", "savetime", "flinger", "yardclock"];
+const SLICE = ["baseid", "type", "flingerdata", "savetime", "flinger", "yardclock", "attackid", "attacks"];
 
 test("valid slices read neither layout nor health; own, alliance and range share this loader", async () => {
   calls.length = 0;
@@ -33,5 +33,5 @@ test("missing, malformed and old slices fall back in one batch; absent rows stay
   const result = await flingerLevelsWithNextChange(["0", "1", "2", "3", "gone"], 300);
   expect([...result.levels.values()]).toEqual([3, 3, 3, 3]);
   expect(result.levels.has("gone")).toBe(false);
-  expect(calls).toEqual([SLICE, ["baseid", "type", "flinger", "buildingdata", "buildinghealthdata", "savetime", "yardclock"]]);
+  expect(calls).toEqual([SLICE, ["baseid", "type", "flinger", "buildingdata", "buildinghealthdata", "savetime", "yardclock", "attackid", "attacks"]]);
 });

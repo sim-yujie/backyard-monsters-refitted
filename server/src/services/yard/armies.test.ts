@@ -234,35 +234,17 @@ describe("catchUpArmiesForAttack", () => {
       expect(attacksHave() + Number(owned.points)).toBe(Number(owned.points));
     });
 
-    test("on: healed, caught up and paid to its owner's main yard, once", async () => {
-      await attack(["attacks"]);
-      expect(owned.buildingdata["20"]).toMatchObject({ l: 2 });
-      expect(owned.buildingdata["21"]).toMatchObject({ l: 2 });
-      expect(owned.buildingdata["21"].hp).toBeUndefined();
-      expect(owned.buildinghealthdata).toEqual({});
-      expect(owned.buildingdata["22"].cU).toBeGreaterThan(5 * HOUR);
-      expect(owned.savetime).toBeGreaterThanOrEqual(now() - 2);
-      const paid = attacksHave();
-      expect(paid).toBeGreaterThan(0);
-      expect(Number(owned.points)).toBe(0);
-      await attack(["attacks"]);
-      expect(attacksHave()).toBe(paid);
-    });
-
-    test("on, its owner's main yard under attack itself: still paid, its income left for later", async () => {
-      Object.assign(defenderMain, { attackid: 3, attacks: [{ starttime: now() - 10 }] });
-      const bank = structuredClone(defenderMain.resources);
-      await attack(["attacks"]);
-      expect(owned.buildingdata["20"].l).toBe(2);
-      expect(attacksHave()).toBeGreaterThan(0);
-      expect(defenderMain.resources).toEqual(bank);
-    });
-
-    test("on, no owner's main yard to pay: as before", async () => {
-      rows = rows.filter((row) => row !== defenderMain);
-      await attack(["attacks"]);
-      expect(owned.buildingdata["20"].l).toBe(2);
-      expect(owned.buildingdata["21"]).toMatchObject({ l: 1, rE: 1 });
+    test("settled by the claim itself: the defender is not touched here", async () => {
+      const before = structuredClone(owned);
+      const { defenderHatched } = await catchUpArmiesForAttack({
+        user: user(),
+        defender: owned as never,
+        cell: { x: 241, y: 209 },
+        mapversion: MapRoomVersion.V2,
+        settled: true,
+      });
+      expect(owned).toEqual(before);
+      expect(defenderHatched).toEqual({});
     });
   });
 

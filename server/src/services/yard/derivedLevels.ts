@@ -6,7 +6,7 @@ import { levelOf } from "../yardplanner/costs.js";
 import { yardClockConfig } from "../../config/YardClockConfig.js";
 import { yardAsOf } from "./clock/asOf.js";
 import type { ClockYard } from "./clock/types.js";
-import { clockYardOf, type TimedRow } from "./yardNow.js";
+import { clockYardOf, heldUntil, readingSecond, type TimedRow } from "./yardNow.js";
 
 /**
  * `save.flinger` and `save.catapult`: two numbers the save caches from its own
@@ -127,7 +127,10 @@ export const flingerLevelAt = (save: FlingerClockSave, now: number): number | un
   }
   // No Flinger on record (a row written without its buildings): keep the stored level.
   if (!Object.keys(flingers).length) return save.flinger;
-  if (yardClockConfig.map) return flingerOf(clockYardOf({ ...save, buildingdata: flingers }, now), now);
+  if (yardClockConfig.map) {
+    const row = { ...save, buildingdata: flingers };
+    return flingerOf(clockYardOf(row, now), readingSecond(row, now));
+  }
 
   const savedAt = Number(save.savetime);
   const elapsed = Number.isFinite(savedAt) && savedAt > 0 ? now - savedAt : 0;
@@ -153,8 +156,11 @@ export const secondsUntilFlingerLevelChanges = (
   horizon: number,
 ): number | undefined => {
   if (yardClockConfig.map) {
+    const held = heldUntil(save, now);
+    if (held !== null && held > now + horizon) return undefined;
+    if (held !== null && flingerLevelAt(save, held) !== level) return held - now;
     const clock = clockYardOf(save, now);
-    for (let { next } = yardAsOf(clock, now); next !== null && next <= now + horizon; { next } = yardAsOf(clock, next)) {
+    for (let { next } = yardAsOf(clock, held ?? now); next !== null && next <= now + horizon; { next } = yardAsOf(clock, next)) {
       if (flingerLevelAt(save, next) !== level) return next - now;
     }
     return undefined;

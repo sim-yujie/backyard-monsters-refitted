@@ -10,6 +10,11 @@ import { MapRoomCell, MapRoomVersion } from "../../../enums/MapRoom.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { randomMoveRefusedErr } from "../../../errors/errors.js";
 import { yardUnderAttack, yardsUnderAttack } from "../../../services/base/yardUnderAttack.js";
+import { yardClockConfig } from "../../../config/YardClockConfig.js";
+import { tellFinished } from "../../../services/notifications/notifications.js";
+import type { CompletedJob } from "../../../services/yard/catchUp.js";
+import { countAfterCommit } from "../../../services/alliance/allianceProgress.js";
+import { lockManyYards } from "../../../services/base/lockYards.js";
 import { isPlayerAttacking } from "../../../services/base/playerAttacking.js";
 import { voidInvitesFrom } from "../../../services/mail/inviteRules.js";
 import { findFreeCell } from "../../../services/maproom/v2/findFreeCell.js";
@@ -20,7 +25,7 @@ import {
   randomMoveAvailableAt,
   randomMoveRefusal,
 } from "../../../services/maproom/v2/randomMoveRules.js";
-import { catchUpLockedYard } from "../../yard/yardAction.js";
+import { catchUpLockedYard, settleOutpostsLeft } from "../../yard/yardAction.js";
 
 /**
  * "Move to a random spot" (`POST /worldmapv2/randommove`, issue #366): the
@@ -42,8 +47,7 @@ import { catchUpLockedYard } from "../../yard/yardAction.js";
  * Refused while an attack runs on the main yard or an outpost, whose save
  * would land on a yard that moved or no longer exists, and while the caller
  * is in an attack of their own. Every write lands in one transaction under
- * locks on the main yard row and then each outpost's, the order every route
- * that touches two of a player's yards takes, so a second copy of the request
+ * locks on the main yard row and each outpost's (`lockYards.ts`), so a second copy of the request
  * waits and then meets the cooldown the first one set.
  *
  * Answers `{ coords, outpostsLost, randommoveat }`.
@@ -65,7 +69,15 @@ export const randomMove: KoaController = async (ctx) => {
   // The live map (beta 9): outposts this removes around the ORM, marked once it commits.
   let removed: CellRowLike[] = [];
 
-  const outcome = await postgres.em.transactional(async (em) => {
+  const outcome = await countAfterCommit(() => postgres.em.transactional(async (em) => {
+    // The main yard and every outpost, in the one order (`lockYards.ts`); read below, under the locks.
+    const held = await em.find(
+      Save,
+      { userid: currentUser.userid, type: BaseType.OUTPOST },
+      { fields: ["basesaveid"], disableIdentityMap: true }
+    );
+    await lockManyYards(em, [userSave.basesaveid, ...held.map((outpost) => outpost.basesaveid)]);
+
     const save = await em.findOne(
       Save,
       { basesaveid: userSave.basesaveid },
@@ -91,7 +103,7 @@ export const randomMove: KoaController = async (ctx) => {
         )
       : null;
 
-    // Locked after the main yard's, in the same order as `migrateBase.ts`. Only the columns the
+    // Locked above. Only the columns the
     // attack check and the delete read, as plain rows: a player can own 1,000 outposts.
     const outposts = await em.find(
       Save,
@@ -142,6 +154,11 @@ export const randomMove: KoaController = async (ctx) => {
       ...outpostCells.map((cell) => cell.baseid),
     ]).size;
 
+    // What finished on them since they were last saved is still the player's (`YARD_CLOCK_ATTACKS`).
+    const finished = yardClockConfig.attacks
+      ? await settleOutpostsLeft(em, save, outposts.map((outpost) => outpost.basesaveid), now)
+      : new Map<string, CompletedJob[]>();
+
     await voidInvitesFrom(em, currentUser.userid);
     if (outposts.length > 0)
       await em.nativeDelete(Save, { basesaveid: { $in: outposts.map((outpost) => outpost.basesaveid) } });
@@ -165,9 +182,10 @@ export const randomMove: KoaController = async (ctx) => {
 
     em.persist([homeCell, save]);
     await em.flush();
+    for (const [baseid, completed] of finished) await tellFinished(em, currentUser.userid, baseid, completed);
 
     return { coords: [target.x, target.y], outpostsLost, randommoveat: now };
-  });
+  }));
   markCellRows(removed);
 
   // A new home cell and no outposts: the caller's sight (and their alliance's

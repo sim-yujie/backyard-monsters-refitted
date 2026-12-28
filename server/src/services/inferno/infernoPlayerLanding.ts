@@ -36,6 +36,7 @@ import { recordBattleMismatches, replayBattleForSave } from "../base/combat/save
 import { startedOnOldPage, stampOf } from "../base/combat/rulesStamp.js";
 import { recordMonsterUsage, safely } from "../stats/monsterUsage.js";
 import { isAttackActive } from "../base/isAttackActive.js";
+import { lockYards, yardIdOf } from "../base/lockYards.js";
 import { storedDamage } from "../base/storedDamage.js";
 import { createNeighbourData } from "../maproom/createNeighbourData.js";
 import { damageProtection } from "../maproom/v2/damageProtection.js";
@@ -346,6 +347,13 @@ export const writePlayerLanding = async (
 ): Promise<InfernoPlayerLanding> => {
   const em = postgres.em;
   const landed = await em.transactional(async (tx) => {
+    // All four rows in the one order (`lockYards.ts`): two players attacking each other each hold two the other wants.
+    await lockYards(tx, [
+      user.save!.basesaveid,
+      yard.basesaveid,
+      await yardIdOf(tx, { baseid: String(user.save!.baseid_inferno), type: BaseType.INFERNO }),
+      await yardIdOf(tx, { userid: yard.userid, type: BaseType.MAIN }),
+    ]);
     const main = await lockRow(tx, { basesaveid: user.save!.basesaveid });
     const inferno = await lockArmyYard(tx, user, main);
     const defenderMain = await tx.findOne(

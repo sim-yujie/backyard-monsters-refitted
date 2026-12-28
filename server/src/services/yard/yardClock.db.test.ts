@@ -25,7 +25,6 @@ const redis = { ...memoryRedis(), sadd: async () => 1, srem: async () => 0, smem
 mock.module("../../server.js", () => ({ postgres, redis }));
 
 const { catchUpLockedYard } = await import("../../controllers/yard/yardAction.js");
-const { catchUpArmiesForAttack } = await import("./armies.js");
 const { catchUpYard } = await import("./catchUp.js");
 const { checkClocks, fillClocks } = await import("./clockFill.js");
 const { storedClockOf } = await import("./clock/stored.js");
@@ -142,7 +141,7 @@ describe.skipIf(!dbName)("the stored yard clock, on a real database", () => {
     const row = await rowOf(mainId);
     expect(row.yardclock.b).toEqual({ "7": { job: { k: "upgrade", e: Number(row.savetime) + row.buildingdata["7"].cU } } });
     expect(row.yardclock.next).toBe(row.yardclock.b["7"].job.e);
-    expect(row.yardclock).toEqual(storedClockOf({ ...row, savetime: Number(row.savetime) }, now(), row.yardclock.w));
+    expect(row.yardclock).toEqual(storedClockOf({ ...row, savetime: Number(row.savetime) }, row.yardclock.w));
   });
 
   test("a write that says nothing of the timers leaves the clock; one that does, and brings none, clears it", async () => {
@@ -271,37 +270,6 @@ describe.skipIf(!dbName)("the stored yard clock, on a real database", () => {
     await sql(`DELETE FROM bym.save WHERE basesaveid IN (${ids.join(",")})`);
   });
 
-  test("an outpost attacked with an upgrade finished unseen: its owner gets the points, the quest and the achievements, once (W2)", async () => {
-    const attack = async () => {
-      postgres.em = orm.em.fork();
-      const defender = await postgres.em.findOneOrFail(Save, { basesaveid: outpostId });
-      const save = await postgres.em.findOneOrFail(Save, { userid: ATTACKER, type: "main" });
-      await catchUpArmiesForAttack({ user: { userid: ATTACKER, save } as never, defender, cell: { x: 5, y: 5 }, mapversion: 2 });
-      await postgres.em.flush();
-    };
-    const finished = { "1": { id: 1, t: 112, X: 0, Y: 0, l: 1 }, ...tower(7, { cU: HOUR }), ...tower(8, { cU: HOUR, hp: 1, rE: 1 }) };
-    const paid: Record<string, string> = {};
-    for (const name of ["off", "on"] as const) {
-      await put(mainId, now(), KEEP);
-      await put(outpostId, now() - 5 * HOUR, finished, { "8": 1 });
-      switches(...(name === "on" ? (["attacks", "store"] as const) : []));
-      await attack();
-      const row = await rowOf(outpostId);
-      expect(row.buildingdata["7"].l).toBe(2);
-      expect(row.buildingdata["8"].l).toBe(name === "on" ? 2 : 1);
-      expect(row.yardclock !== null).toBe(name === "on");
-      await attack();
-      const main = await rowOf(mainId);
-      paid[name] = main.points;
-      expect(main.achievements !== null).toBe(name === "on");
-      expect(main.dailyquests !== null).toBe(name === "on");
-    }
-    expect(paid.off).toBe("0");
-    expect(Number(paid.on)).toBeGreaterThan(0);
-    const [bell] = await sql(`SELECT count(*) AS n FROM bym.notification WHERE userid = ?`, [OWNER]);
-    expect(Number(bell!.n)).toBeGreaterThan(0);
-  });
-
   test("the clock of a generated yard, stored and read back, is its row's", async () => {
     for (let seed = 1; seed <= 40; seed++) {
       const { buildingdata, buildinghealthdata } = generate(seeded(seed));
@@ -311,7 +279,7 @@ describe.skipIf(!dbName)("the stored yard clock, on a real database", () => {
       Object.assign(save, { buildingdata, buildinghealthdata, savetime: PAST + seed });
       await em.flush();
       const row = await rowOf(outpostId);
-      expect(row.yardclock).toEqual(storedClockOf({ ...row, savetime: Number(row.savetime) }, now(), row.yardclock.w));
+      expect(row.yardclock).toEqual(storedClockOf({ ...row, savetime: Number(row.savetime) }, row.yardclock.w));
       // A second flush of the same request has nothing more to write.
       const [{ xmin }] = (await sql(`SELECT xmin::text AS xmin FROM bym.save WHERE basesaveid = ?`, [outpostId])) as any;
       await em.flush();
