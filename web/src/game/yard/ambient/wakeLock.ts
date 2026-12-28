@@ -1,7 +1,8 @@
 /**
- * Keeps the screen awake while Daydream is open (Screen Wake Lock API):
- * asked for on open, asked for again whenever the page is shown again (the
- * browser lets go of it when the tab is hidden), and failing silently where
+ * Keeps the screen awake while Daydream is open or a battle runs (Screen Wake
+ * Lock API): asked for on open, asked for again whenever the page is shown
+ * again (the browser lets go of it when the tab is hidden) and, while it is
+ * not held, at each touch, and failing silently where
  * the browser has none (older Safari, Firefox before 126) or says no (low
  * battery, no user gesture yet). Returns the release.
  */
@@ -22,22 +23,29 @@ export const keepScreenAwake = (
   if (!wakeLock || !doc) return () => {};
   let sentinel: WakeLockSentinelLike | null = null;
   let stopped = false;
+  let asking = false;
   const ask = (): void => {
-    if (stopped || doc.visibilityState !== "visible" || (sentinel && !sentinel.released)) return;
+    if (stopped || asking || doc.visibilityState !== "visible" || (sentinel && !sentinel.released)) return;
+    asking = true;
     wakeLock.request("screen").then(
       (got) => {
+        asking = false;
         if (stopped) void got.release().catch(() => {});
         else sentinel = got;
       },
-      () => {},
+      () => {
+        asking = false;
+      },
     );
   };
-  const onVisibility = (): void => ask();
-  doc.addEventListener("visibilitychange", onVisibility);
+  doc.addEventListener("visibilitychange", ask);
+  // Capture: the canvas may keep its touches to itself.
+  doc.addEventListener("pointerdown", ask, true);
   ask();
   return () => {
     stopped = true;
-    doc.removeEventListener("visibilitychange", onVisibility);
+    doc.removeEventListener("visibilitychange", ask);
+    doc.removeEventListener("pointerdown", ask, true);
     void sentinel?.release().catch(() => {});
     sentinel = null;
   };

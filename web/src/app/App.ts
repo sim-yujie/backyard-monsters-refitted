@@ -30,6 +30,7 @@ import { holdReload } from "./settingsReload";
 import { withIdle } from "./idleScene";
 import { withMusic } from "./musicScene";
 import { withWatchYardLeave } from "@/game/watchYard";
+import { onBattleOver } from "@/game/presence/battleOver";
 import { type DisconnectReason, IdleWatch, idleDurationText, idleTimingsFor } from "@/game/presence/idleWatch";
 import { IdleWarning } from "@/ui/IdleWarning";
 import { dreamOnDisconnect, enterYardView, setYardViewDisconnect, yardViewAvailable } from "@/game/yard/ambient/yardView";
@@ -460,11 +461,12 @@ export class App {
 
     // Every screen past sign-in keeps the player online (#242, `presenceScene.ts`)
     // and is watched for the idle disconnect, which an attack or a replay
-    // (the Baiter's practice and a Watch included) holds off until it is left.
+    // (the Baiter's practice and a Watch included) holds off until it is left,
+    // an attack until its battle is over.
     // "Stay protected?" waits while a Baiter test or its replay is up (#308).
-    const game = (factory: SceneFactory, defer = false, simulation = false): SceneFactory =>
+    const game = (factory: SceneFactory, defer = false, simulation = false, over?: typeof onBattleOver): SceneFactory =>
       withPresence(
-        withHold(withHold(withProtection(withIdle(factory, idle, { defer }), protection, { simulation }), botCheck), playTurnstile),
+        withHold(withHold(withProtection(withIdle(factory, idle, { defer, ...(over && { over }) }), protection, { simulation }), botCheck), playTurnstile),
       );
     // Every screen asks for its own tune as it opens (`musicScene.ts`).
     // Every screen but the watched yard's own reload stops the dashboard's live yard watch (patch 11.4).
@@ -484,7 +486,7 @@ export class App {
     register(SceneName.YARD, game(later("yard")));
     // A fight on screen holds back the reload a Style, Music or Monster detail change asks for (`settingsReload.ts`).
     const fight = (factory: SceneFactory): SceneFactory => withHold(factory, { hold: () => holdReload(() => "fight") });
-    register(SceneName.ATTACK, fight(game(later("attack"), true)));
+    register(SceneName.ATTACK, fight(game(later("attack"), true, false, onBattleOver)));
     register(SceneName.BAITER, fight(game(later("baiter"), true, true)));
     register(SceneName.BAITER_REPLAY, fight(game(later("baiterReplay"), true, true)));
     register(SceneName.WATCH, fight(game(later("watch"), true)));
